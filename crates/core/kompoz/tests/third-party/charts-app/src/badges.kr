@@ -1,0 +1,25 @@
+// The library's badge: a name Material 3 has too, this file's by its import.
+
+package com.example.chartsapp.badges
+
+import com.example.charts.*
+import com.example.charts.Badge
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+
+@Kompozable
+fun ChartBadges(counts: List<Int>) {
+    Column {
+        for (count in counts) {
+            Badge(count)
+        }
+        // (the package's other names by its wildcard import)
+        LineChart(listOf(0f, 10f), label = "Starred")
+    }
+}
+
+/** Two badges: what the test composes. */
+@Kompozable
+fun TwoChartBadges() {
+    ChartBadges(listOf(1, 7))
+}

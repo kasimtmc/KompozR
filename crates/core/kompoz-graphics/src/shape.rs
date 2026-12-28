@@ -110,8 +110,24 @@ pub struct CornerSize {
 pub const ZeroCornerSize: CornerSize = CornerSize::Zero;
 
 /// `CornerSize(16.dp())`, `CornerSize(4.0)` (px), `CornerSize(50)` (percent): Compose's three constructors.
+///
+/// Kotlin: `CornerSize(size: Dp)`
 pub fn CornerSize(size: impl Into<CornerSize>) -> CornerSize {
     size.into()
+}
+
+/// A corner of `size` px (Compose's `CornerSize(size: Float)`).
+///
+/// Kotlin: `CornerSize(size: Float)`
+pub fn corner_size_of_px(size: f32) -> CornerSize {
+    CornerSize::px(size)
+}
+
+/// A corner of `percent` of the shape's shorter side (Compose's `CornerSize(percent: Int)`).
+///
+/// Kotlin: `CornerSize(percent: Int)`
+pub fn corner_size_of_percent(percent: i32) -> CornerSize {
+    CornerSize::percent(percent)
 }
 
 impl CornerSize {
@@ -285,15 +301,6 @@ macro_rules! corner_based_shape {
             pub bottom_start: CornerSize,
         }
 
-        #[doc = concat!("A [`", stringify!($name), "`](struct@", stringify!($name),
-            ") of the same size at all four corners: `", stringify!($name),
-            "(16.dp())`, `", stringify!($name), "(4.0)` (px), `", stringify!($name),
-            "(50)` (percent) or a [`CornerSize`](struct@CornerSize) (Compose's one-size constructors).")]
-        pub fn $name(corner: impl Into<CornerSize>) -> $name {
-            let c = corner.into();
-            $name { top_start: c.clone(), top_end: c.clone(), bottom_end: c.clone(), bottom_start: c }
-        }
-
         impl $name {
             #[doc = concat!("Each corner its own (", $ts, ", ", $te, ", ", $be, ", ", $bs,
                 "): dp, px, a percentage or a [`CornerSize`](struct@CornerSize) each (Compose's four-corner \
@@ -447,6 +454,395 @@ corner_based_shape!(
         cut_outline(size, corners)
     }
 );
+
+// ---- The corner-based shapes' constructors: Compose's overloads, each a function of its own (the Kotlin syntax and
+// the editors know them by their `Kotlin:` lines, a call by parameter name picking one as Kotlin's resolution does) ---
+
+/// A [`RoundedCornerShape`](struct@RoundedCornerShape) of the same size at all four corners: dp (`16.dp()`), px
+/// (`4.0`), a percentage (`50`) or a [`CornerSize`](struct@CornerSize).
+///
+/// Kotlin: `RoundedCornerShape(corner: CornerSize)`
+pub fn RoundedCornerShape(corner: impl Into<CornerSize>) -> RoundedCornerShape {
+    let c = corner.into();
+    RoundedCornerShape::new(c.clone(), c.clone(), c.clone(), c)
+}
+
+/// A rect with rounded corners, all four of `size`.
+///
+/// Kotlin: `RoundedCornerShape(size: Dp)`
+pub fn rounded_corner_shape_of_size(size: Dp) -> RoundedCornerShape {
+    RoundedCornerShape(size)
+}
+
+/// A rect with rounded corners, all four of `size` px.
+///
+/// Kotlin: `RoundedCornerShape(size: Float)`
+pub fn rounded_corner_shape_of_px(size: f32) -> RoundedCornerShape {
+    RoundedCornerShape(size)
+}
+
+/// A rect with rounded corners, all four of `percent` of the shape's shorter side.
+///
+/// Kotlin: `RoundedCornerShape(percent: Int)`
+pub fn rounded_corner_shape_of_percent(percent: i32) -> RoundedCornerShape {
+    RoundedCornerShape(CornerSize::percent(percent))
+}
+
+/// A rect with rounded corners, each corner its own [`CornerSize`](struct@CornerSize).
+///
+/// Kotlin: `RoundedCornerShape(topStart: CornerSize, topEnd: CornerSize, bottomEnd: CornerSize, bottomStart: CornerSize)`
+pub fn rounded_corner_shape_of_corners(
+    top_start: CornerSize,
+    top_end: CornerSize,
+    bottom_end: CornerSize,
+    bottom_start: CornerSize,
+) -> RoundedCornerShape {
+    RoundedCornerShape::new(top_start, top_end, bottom_end, bottom_start)
+}
+
+/// A rect with rounded corners, each corner its own size, none where left out.
+///
+/// Kotlin: `RoundedCornerShape(topStart: Dp = 0.dp, topEnd: Dp = 0.dp, bottomEnd: Dp = 0.dp, bottomStart: Dp = 0.dp)`
+#[named]
+pub fn rounded_corner_shape_dp(
+    #[default(Dp(0.0))] top_start: Dp,
+    #[default(Dp(0.0))] top_end: Dp,
+    #[default(Dp(0.0))] bottom_end: Dp,
+    #[default(Dp(0.0))] bottom_start: Dp,
+) -> RoundedCornerShape {
+    RoundedCornerShape::new(
+        CornerSize::dp(top_start),
+        CornerSize::dp(top_end),
+        CornerSize::dp(bottom_end),
+        CornerSize::dp(bottom_start),
+    )
+}
+
+/// A rect with rounded corners, each corner its own size in px, none where left out.
+///
+/// Kotlin: `RoundedCornerShape(topStart: Float = 0.0f, topEnd: Float = 0.0f, bottomEnd: Float = 0.0f, bottomStart: Float = 0.0f)`
+#[named]
+pub fn rounded_corner_shape_px(
+    #[default(0.0)] top_start: f32,
+    #[default(0.0)] top_end: f32,
+    #[default(0.0)] bottom_end: f32,
+    #[default(0.0)] bottom_start: f32,
+) -> RoundedCornerShape {
+    RoundedCornerShape::new(
+        CornerSize::px(top_start),
+        CornerSize::px(top_end),
+        CornerSize::px(bottom_end),
+        CornerSize::px(bottom_start),
+    )
+}
+
+/// A rect with rounded corners, each corner its own percentage of the shape's shorter side, none where left out.
+///
+/// Kotlin: `RoundedCornerShape(topStartPercent: Int = 0, topEndPercent: Int = 0, bottomEndPercent: Int = 0, bottomStartPercent: Int = 0)`
+#[named]
+pub fn rounded_corner_shape_percent(
+    #[default(0)] top_start_percent: i32,
+    #[default(0)] top_end_percent: i32,
+    #[default(0)] bottom_end_percent: i32,
+    #[default(0)] bottom_start_percent: i32,
+) -> RoundedCornerShape {
+    RoundedCornerShape::new(
+        CornerSize::percent(top_start_percent),
+        CornerSize::percent(top_end_percent),
+        CornerSize::percent(bottom_end_percent),
+        CornerSize::percent(bottom_start_percent),
+    )
+}
+
+/// A [`CutCornerShape`](struct@CutCornerShape) of the same size at all four corners: dp (`16.dp()`), px
+/// (`4.0`), a percentage (`50`) or a [`CornerSize`](struct@CornerSize).
+///
+/// Kotlin: `CutCornerShape(corner: CornerSize)`
+pub fn CutCornerShape(corner: impl Into<CornerSize>) -> CutCornerShape {
+    let c = corner.into();
+    CutCornerShape::new(c.clone(), c.clone(), c.clone(), c)
+}
+
+/// A rect with cut corners, all four of `size`.
+///
+/// Kotlin: `CutCornerShape(size: Dp)`
+pub fn cut_corner_shape_of_size(size: Dp) -> CutCornerShape {
+    CutCornerShape(size)
+}
+
+/// A rect with cut corners, all four of `size` px.
+///
+/// Kotlin: `CutCornerShape(size: Float)`
+pub fn cut_corner_shape_of_px(size: f32) -> CutCornerShape {
+    CutCornerShape(size)
+}
+
+/// A rect with cut corners, all four of `percent` of the shape's shorter side.
+///
+/// Kotlin: `CutCornerShape(percent: Int)`
+pub fn cut_corner_shape_of_percent(percent: i32) -> CutCornerShape {
+    CutCornerShape(CornerSize::percent(percent))
+}
+
+/// A rect with cut corners, each corner its own [`CornerSize`](struct@CornerSize).
+///
+/// Kotlin: `CutCornerShape(topStart: CornerSize, topEnd: CornerSize, bottomEnd: CornerSize, bottomStart: CornerSize)`
+pub fn cut_corner_shape_of_corners(
+    top_start: CornerSize,
+    top_end: CornerSize,
+    bottom_end: CornerSize,
+    bottom_start: CornerSize,
+) -> CutCornerShape {
+    CutCornerShape::new(top_start, top_end, bottom_end, bottom_start)
+}
+
+/// A rect with cut corners, each corner its own size, none where left out.
+///
+/// Kotlin: `CutCornerShape(topStart: Dp = 0.dp, topEnd: Dp = 0.dp, bottomEnd: Dp = 0.dp, bottomStart: Dp = 0.dp)`
+#[named]
+pub fn cut_corner_shape_dp(
+    #[default(Dp(0.0))] top_start: Dp,
+    #[default(Dp(0.0))] top_end: Dp,
+    #[default(Dp(0.0))] bottom_end: Dp,
+    #[default(Dp(0.0))] bottom_start: Dp,
+) -> CutCornerShape {
+    CutCornerShape::new(
+        CornerSize::dp(top_start),
+        CornerSize::dp(top_end),
+        CornerSize::dp(bottom_end),
+        CornerSize::dp(bottom_start),
+    )
+}
+
+/// A rect with cut corners, each corner its own size in px, none where left out.
+///
+/// Kotlin: `CutCornerShape(topStart: Float = 0.0f, topEnd: Float = 0.0f, bottomEnd: Float = 0.0f, bottomStart: Float = 0.0f)`
+#[named]
+pub fn cut_corner_shape_px(
+    #[default(0.0)] top_start: f32,
+    #[default(0.0)] top_end: f32,
+    #[default(0.0)] bottom_end: f32,
+    #[default(0.0)] bottom_start: f32,
+) -> CutCornerShape {
+    CutCornerShape::new(
+        CornerSize::px(top_start),
+        CornerSize::px(top_end),
+        CornerSize::px(bottom_end),
+        CornerSize::px(bottom_start),
+    )
+}
+
+/// A rect with cut corners, each corner its own percentage of the shape's shorter side, none where left out.
+///
+/// Kotlin: `CutCornerShape(topStartPercent: Int = 0, topEndPercent: Int = 0, bottomEndPercent: Int = 0, bottomStartPercent: Int = 0)`
+#[named]
+pub fn cut_corner_shape_percent(
+    #[default(0)] top_start_percent: i32,
+    #[default(0)] top_end_percent: i32,
+    #[default(0)] bottom_end_percent: i32,
+    #[default(0)] bottom_start_percent: i32,
+) -> CutCornerShape {
+    CutCornerShape::new(
+        CornerSize::percent(top_start_percent),
+        CornerSize::percent(top_end_percent),
+        CornerSize::percent(bottom_end_percent),
+        CornerSize::percent(bottom_start_percent),
+    )
+}
+
+/// A [`AbsoluteRoundedCornerShape`](struct@AbsoluteRoundedCornerShape) of the same size at all four corners: dp
+/// (`16.dp()`), px (`4.0`), a percentage (`50`) or a [`CornerSize`](struct@CornerSize).
+///
+/// Kotlin: `AbsoluteRoundedCornerShape(corner: CornerSize)`
+pub fn AbsoluteRoundedCornerShape(corner: impl Into<CornerSize>) -> AbsoluteRoundedCornerShape {
+    let c = corner.into();
+    AbsoluteRoundedCornerShape::new(c.clone(), c.clone(), c.clone(), c)
+}
+
+/// A rect with rounded corners named left and right, all four of `size`.
+///
+/// Kotlin: `AbsoluteRoundedCornerShape(size: Dp)`
+pub fn absolute_rounded_corner_shape_of_size(size: Dp) -> AbsoluteRoundedCornerShape {
+    AbsoluteRoundedCornerShape(size)
+}
+
+/// A rect with rounded corners named left and right, all four of `size` px.
+///
+/// Kotlin: `AbsoluteRoundedCornerShape(size: Float)`
+pub fn absolute_rounded_corner_shape_of_px(size: f32) -> AbsoluteRoundedCornerShape {
+    AbsoluteRoundedCornerShape(size)
+}
+
+/// A rect with rounded corners named left and right, all four of `percent` of the shape's shorter side.
+///
+/// Kotlin: `AbsoluteRoundedCornerShape(percent: Int)`
+pub fn absolute_rounded_corner_shape_of_percent(percent: i32) -> AbsoluteRoundedCornerShape {
+    AbsoluteRoundedCornerShape(CornerSize::percent(percent))
+}
+
+/// A rect with rounded corners named left and right, each corner its own [`CornerSize`](struct@CornerSize).
+///
+/// Kotlin: `AbsoluteRoundedCornerShape(topLeft: CornerSize, topRight: CornerSize, bottomRight: CornerSize, bottomLeft: CornerSize)`
+pub fn absolute_rounded_corner_shape_of_corners(
+    top_left: CornerSize,
+    top_right: CornerSize,
+    bottom_right: CornerSize,
+    bottom_left: CornerSize,
+) -> AbsoluteRoundedCornerShape {
+    AbsoluteRoundedCornerShape::new(top_left, top_right, bottom_right, bottom_left)
+}
+
+/// A rect with rounded corners named left and right, each corner its own size, none where left out.
+///
+/// Kotlin: `AbsoluteRoundedCornerShape(topLeft: Dp = 0.dp, topRight: Dp = 0.dp, bottomRight: Dp = 0.dp, bottomLeft: Dp = 0.dp)`
+#[named]
+pub fn absolute_rounded_corner_shape_dp(
+    #[default(Dp(0.0))] top_left: Dp,
+    #[default(Dp(0.0))] top_right: Dp,
+    #[default(Dp(0.0))] bottom_right: Dp,
+    #[default(Dp(0.0))] bottom_left: Dp,
+) -> AbsoluteRoundedCornerShape {
+    AbsoluteRoundedCornerShape::new(
+        CornerSize::dp(top_left),
+        CornerSize::dp(top_right),
+        CornerSize::dp(bottom_right),
+        CornerSize::dp(bottom_left),
+    )
+}
+
+/// A rect with rounded corners named left and right, each corner its own size in px, none where left out.
+///
+/// Kotlin: `AbsoluteRoundedCornerShape(topLeft: Float = 0.0f, topRight: Float = 0.0f, bottomRight: Float = 0.0f, bottomLeft: Float = 0.0f)`
+#[named]
+pub fn absolute_rounded_corner_shape_px(
+    #[default(0.0)] top_left: f32,
+    #[default(0.0)] top_right: f32,
+    #[default(0.0)] bottom_right: f32,
+    #[default(0.0)] bottom_left: f32,
+) -> AbsoluteRoundedCornerShape {
+    AbsoluteRoundedCornerShape::new(
+        CornerSize::px(top_left),
+        CornerSize::px(top_right),
+        CornerSize::px(bottom_right),
+        CornerSize::px(bottom_left),
+    )
+}
+
+/// A rect with rounded corners named left and right, each corner its own percentage of the shape's shorter side,
+/// none where left out.
+///
+/// Kotlin: `AbsoluteRoundedCornerShape(topLeftPercent: Int = 0, topRightPercent: Int = 0, bottomRightPercent: Int = 0, bottomLeftPercent: Int = 0)`
+#[named]
+pub fn absolute_rounded_corner_shape_percent(
+    #[default(0)] top_left_percent: i32,
+    #[default(0)] top_right_percent: i32,
+    #[default(0)] bottom_right_percent: i32,
+    #[default(0)] bottom_left_percent: i32,
+) -> AbsoluteRoundedCornerShape {
+    AbsoluteRoundedCornerShape::new(
+        CornerSize::percent(top_left_percent),
+        CornerSize::percent(top_right_percent),
+        CornerSize::percent(bottom_right_percent),
+        CornerSize::percent(bottom_left_percent),
+    )
+}
+
+/// A [`AbsoluteCutCornerShape`](struct@AbsoluteCutCornerShape) of the same size at all four corners: dp (`16.dp()`), px
+/// (`4.0`), a percentage (`50`) or a [`CornerSize`](struct@CornerSize).
+///
+/// Kotlin: `AbsoluteCutCornerShape(corner: CornerSize)`
+pub fn AbsoluteCutCornerShape(corner: impl Into<CornerSize>) -> AbsoluteCutCornerShape {
+    let c = corner.into();
+    AbsoluteCutCornerShape::new(c.clone(), c.clone(), c.clone(), c)
+}
+
+/// A rect with cut corners named left and right, all four of `size`.
+///
+/// Kotlin: `AbsoluteCutCornerShape(size: Dp)`
+pub fn absolute_cut_corner_shape_of_size(size: Dp) -> AbsoluteCutCornerShape {
+    AbsoluteCutCornerShape(size)
+}
+
+/// A rect with cut corners named left and right, all four of `size` px.
+///
+/// Kotlin: `AbsoluteCutCornerShape(size: Float)`
+pub fn absolute_cut_corner_shape_of_px(size: f32) -> AbsoluteCutCornerShape {
+    AbsoluteCutCornerShape(size)
+}
+
+/// A rect with cut corners named left and right, all four of `percent` of the shape's shorter side.
+///
+/// Kotlin: `AbsoluteCutCornerShape(percent: Int)`
+pub fn absolute_cut_corner_shape_of_percent(percent: i32) -> AbsoluteCutCornerShape {
+    AbsoluteCutCornerShape(CornerSize::percent(percent))
+}
+
+/// A rect with cut corners named left and right, each corner its own [`CornerSize`](struct@CornerSize).
+///
+/// Kotlin: `AbsoluteCutCornerShape(topLeft: CornerSize, topRight: CornerSize, bottomRight: CornerSize, bottomLeft: CornerSize)`
+pub fn absolute_cut_corner_shape_of_corners(
+    top_left: CornerSize,
+    top_right: CornerSize,
+    bottom_right: CornerSize,
+    bottom_left: CornerSize,
+) -> AbsoluteCutCornerShape {
+    AbsoluteCutCornerShape::new(top_left, top_right, bottom_right, bottom_left)
+}
+
+/// A rect with cut corners named left and right, each corner its own size, none where left out.
+///
+/// Kotlin: `AbsoluteCutCornerShape(topLeft: Dp = 0.dp, topRight: Dp = 0.dp, bottomRight: Dp = 0.dp, bottomLeft: Dp = 0.dp)`
+#[named]
+pub fn absolute_cut_corner_shape_dp(
+    #[default(Dp(0.0))] top_left: Dp,
+    #[default(Dp(0.0))] top_right: Dp,
+    #[default(Dp(0.0))] bottom_right: Dp,
+    #[default(Dp(0.0))] bottom_left: Dp,
+) -> AbsoluteCutCornerShape {
+    AbsoluteCutCornerShape::new(
+        CornerSize::dp(top_left),
+        CornerSize::dp(top_right),
+        CornerSize::dp(bottom_right),
+        CornerSize::dp(bottom_left),
+    )
+}
+
+/// A rect with cut corners named left and right, each corner its own size in px, none where left out.
+///
+/// Kotlin: `AbsoluteCutCornerShape(topLeft: Float = 0.0f, topRight: Float = 0.0f, bottomRight: Float = 0.0f, bottomLeft: Float = 0.0f)`
+#[named]
+pub fn absolute_cut_corner_shape_px(
+    #[default(0.0)] top_left: f32,
+    #[default(0.0)] top_right: f32,
+    #[default(0.0)] bottom_right: f32,
+    #[default(0.0)] bottom_left: f32,
+) -> AbsoluteCutCornerShape {
+    AbsoluteCutCornerShape::new(
+        CornerSize::px(top_left),
+        CornerSize::px(top_right),
+        CornerSize::px(bottom_right),
+        CornerSize::px(bottom_left),
+    )
+}
+
+/// A rect with cut corners named left and right, each corner its own percentage of the shape's shorter side,
+/// none where left out.
+///
+/// Kotlin: `AbsoluteCutCornerShape(topLeftPercent: Int = 0, topRightPercent: Int = 0, bottomRightPercent: Int = 0, bottomLeftPercent: Int = 0)`
+#[named]
+pub fn absolute_cut_corner_shape_percent(
+    #[default(0)] top_left_percent: i32,
+    #[default(0)] top_right_percent: i32,
+    #[default(0)] bottom_right_percent: i32,
+    #[default(0)] bottom_left_percent: i32,
+) -> AbsoluteCutCornerShape {
+    AbsoluteCutCornerShape::new(
+        CornerSize::percent(top_left_percent),
+        CornerSize::percent(top_right_percent),
+        CornerSize::percent(bottom_right_percent),
+        CornerSize::percent(bottom_left_percent),
+    )
+}
 
 /// A circle, or the pill or round-ended shape of a rect that isn't square (Compose's CircleShape: corners of 50
 /// percent).

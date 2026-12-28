@@ -1,6 +1,9 @@
 //! Compose for desktop's popup position providers (DesktopPopup.desktop.kt): at a point of the anchor (a tooltip by
 //! the mouse, a context menu where it was opened), at the mouse cursor, or by the anchor's bounds — kept in the window
 //! by a margin, turned the other way where they would leave it.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/window/DesktopPopup.desktop.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::popup::PopupPositionProvider;
 use crate::alignment::Alignment;

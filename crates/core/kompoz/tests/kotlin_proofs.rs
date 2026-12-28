@@ -37,14 +37,14 @@ mod class_names {
 fn class_names_are_kotlin_s() {
     assert_eq!(
         class_names::names(),
-        "RoundedCornerShape plyg.kompozr.graphics.RoundedCornerShape Box Box Int kotlin.Int String kotlin.String \
+        "RoundedCornerShape dev.kompozr.graphics.RoundedCornerShape Box Box Int kotlin.Int String kotlin.String \
          Float kotlin.Int String"
     );
     // (Kotlin's own, the JVM's, the API's in its package, one Kotlin names otherwise by its name there)
     assert_eq!(
         class_names::others(),
-        "Duration kotlin.time.Duration plyg.kompozr.foundation.PaddingValues plyg.kompozr.graphics.Shape \
-         plyg.kompozr.ui.Modifier.Node"
+        "Duration kotlin.time.Duration dev.kompozr.foundation.PaddingValues dev.kompozr.graphics.Shape \
+         dev.kompozr.ui.Modifier.Node"
     );
 }
 

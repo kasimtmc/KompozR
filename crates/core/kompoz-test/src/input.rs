@@ -4,6 +4,10 @@
 //! them to the host's input entry points at their times, the rule's virtual clock run up to each (frames, delays
 //! and timeouts due run first). What a gesture leaves (pointers still down, the cursor, keys held, the lock keys)
 //! carries over to the next `perform_*`.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/test/VelocityPathFinder.kt`
+//! (Copyright 2021 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::{FRAME_NANOS, KompozTestRule, SemanticsNodeInteraction};
 use kompoz_foundation::text::DesktopPlatform;

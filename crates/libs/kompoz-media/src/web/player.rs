@@ -356,6 +356,7 @@ pub(super) mod page {
     use crate::web::software::{self, Decoder, RemoteOrigin, SharedBytes, Soft, StreamPicture};
     use crate::web::stream::{Manifest, Stream};
     use crate::web::sys;
+    use kompoz_media_engine::audio::AudioTap;
     use kompoz_media_engine::engine::{FailedSession, MediaProbeLoader};
     use kompoz_media_engine::probe::{Budget, Fetched, ProbeOutcome, probe_source};
     use kompoz_media_engine::software_video::demux::VideoDemuxer;
@@ -363,7 +364,7 @@ pub(super) mod page {
     use kompoz_media_engine::{
         EngineConfig, EqualizerBand, ExtensionRendererMode, Fetcher, FrameLoader, GpuVideoFrame, PlaybackEngine,
         PlaybackSession, PlaybackStats, SeekMode, SessionErrorKind, SessionListener, TrackType, VideoFrame,
-        VideoOutput, set_playback_engine_factory,
+        VideoOutput, set_platform_playback_engine_factory,
     };
     use kompoz_platform::backend::web as backend;
     use kompoz_video::container::Bytes;
@@ -414,6 +415,8 @@ pub(super) mod page {
         volume: Cell<f32>,
         looping: Cell<bool>,
         to_key: Cell<bool>,
+        /// (stage 20) The player's tap (for the sound KompozR plays, once it does).
+        tap: RefCell<Option<Arc<AudioTap>>>,
     }
 
     enum Origin {
@@ -440,6 +443,7 @@ pub(super) mod page {
                 volume: Cell::new(1.0),
                 looping: Cell::new(false),
                 to_key: Cell::new(false),
+                tap: RefCell::new(None),
             }
         }
 
@@ -729,6 +733,9 @@ pub(super) mod page {
             };
             kompoz_platform_sys::system::log(&format!("kompoz: media: its sound ({}) KompozR's alone", codec.mime()));
             soft.set_volume(ours.volume.get());
+            if let Some(tap) = ours.tap.borrow().clone() {
+                soft.set_audio_tap(tap);
+            }
             *ours.soft.borrow_mut() = Some(Rc::new(soft));
             sys::request_frame();
             return true;
@@ -806,6 +813,9 @@ pub(super) mod page {
             return false;
         };
         soft.set_volume(ours.volume.get());
+        if let Some(tap) = ours.tap.borrow().clone() {
+            soft.set_audio_tap(tap);
+        }
         *ours.soft.borrow_mut() = Some(Rc::new(soft));
         sys::request_frame();
         true
@@ -872,9 +882,10 @@ pub(super) mod page {
         })
     }
 
-    /// The web's engine, set as the platform starts.
+    /// The web's engine, set as the platform starts (the page has one thread: its frames and probes are loaded
+    /// asynchronously there).
     pub(crate) fn install() {
-        set_playback_engine_factory(Some(Rc::new(|config: &EngineConfig| {
+        set_platform_playback_engine_factory(Some(Arc::new(|config: &EngineConfig| {
             Rc::new(WebEngine { audio_only: config.audio_only, mode: config.extension_renderer_mode })
                 as Rc<dyn PlaybackEngine>
         })));
@@ -1271,88 +1282,92 @@ pub(super) mod page {
 
         /// A thumbnail: decoded by an element of its own, drawn into a canvas; (stage 18) by KompozR's decoders
         /// where the browser doesn't decode the video (the element failed, or the file's bytes say so) or the mode
-        /// prefers them.
+        /// prefers them. (Stage 20) [`SeekMode::CLOSEST_SYNC`]: the element sought with `fastSeek` (a key frame near
+        /// the time, where the browser has it), KompozR's decoders to the key frame nearest.
         fn frame_loader(&self) -> Option<FrameLoader> {
             let mode = self.mode;
-            Some(Rc::new(move |uri: &str, position_ms: i64, max_size: i32, headers: &BTreeMap<String, String>| {
-                let (uri, headers) = (uri.to_string(), header_lines(headers));
-                let (ms, max) = (position_ms.max(0) as f64, max_size.max(1) as u32);
-                Box::pin(async move {
-                    let source = super::source_of(&uri, |p| backend::read_file(p).is_some());
-                    let known = match &source {
-                        Source::Picked(picked) => backend::picked_bytes(picked).map(|b| Arc::new(b.to_vec())),
-                        Source::Kept(path) => backend::read_file(path).map(Arc::new),
-                        _ => None,
-                    };
-                    let us = position_ms.max(0) * 1000;
-                    // (stage 18) KompozR's decoders: in the decoding worker (a URL read there by ranges), else on the
-                    // page's thread from the whole file
-                    let ours = |origin: RemoteOrigin| async move {
-                        let by_worker = job(|id| {
-                            sys::remote_thumbnail(id, origin.source(), us, max);
-                            true
-                        })
-                        .await
-                        .and_then(rgba_frame);
-                        if by_worker.is_some() {
-                            return by_worker;
-                        }
-                        let bytes = match &origin {
-                            RemoteOrigin::Bytes(b) => b.clone(),
-                            RemoteOrigin::Url { url, headers, .. } => {
-                                whole(&Origin::Url(url.clone(), headers.clone())).await?
-                            }
-                            RemoteOrigin::Cached(key) => whole(&Origin::Cached(key.clone())).await?,
+            Some(Rc::new(
+                move |uri: &str, position_ms, seek: SeekMode, max_size, headers: &BTreeMap<String, String>| {
+                    let (uri, headers) = (uri.to_string(), header_lines(headers));
+                    let (ms, max) = (position_ms.max(0) as f64, max_size.max(1) as u32);
+                    let sync = seek == SeekMode::CLOSEST_SYNC;
+                    Box::pin(async move {
+                        let source = super::source_of(&uri, |p| backend::read_file(p).is_some());
+                        let known = match &source {
+                            Source::Picked(picked) => backend::picked_bytes(picked).map(|b| Arc::new(b.to_vec())),
+                            Source::Kept(path) => backend::read_file(path).map(Arc::new),
+                            _ => None,
                         };
-                        software::decode_thumbnail(bytes, us, max as i32)
-                    };
-                    if let Some(b) = &known
-                        && thumbnail_by_ours(mode, b)
-                        && let Some(frame) = ours(RemoteOrigin::Bytes(b.clone())).await
-                    {
-                        return Some(frame);
-                    }
-                    let by_element = async {
-                        let bytes = |b: &[u8], name: &str| {
-                            let (b, mime) = (b.to_vec(), mime_of(name));
-                            move |id| {
-                                sys::media_thumbnail_bytes(id, &b, mime, ms, max);
+                        let us = position_ms.max(0) * 1000;
+                        // (stage 18) KompozR's decoders: in the decoding worker (a URL read there by ranges), else on the
+                        // page's thread from the whole file
+                        let ours = |origin: RemoteOrigin| async move {
+                            let by_worker = job(|id| {
+                                sys::remote_thumbnail(id, origin.source(), us, max, sync);
                                 true
+                            })
+                            .await
+                            .and_then(rgba_frame);
+                            if by_worker.is_some() {
+                                return by_worker;
                             }
+                            let bytes = match &origin {
+                                RemoteOrigin::Bytes(b) => b.clone(),
+                                RemoteOrigin::Url { url, headers, .. } => {
+                                    whole(&Origin::Url(url.clone(), headers.clone())).await?
+                                }
+                                RemoteOrigin::Cached(key) => whole(&Origin::Cached(key.clone())).await?,
+                            };
+                            software::decode_thumbnail(bytes, us, seek, max as i32)
                         };
-                        let found = match &source {
-                            Source::Url(url) => {
-                                job(|id| {
-                                    sys::media_thumbnail(id, url, ms, max, &headers);
-                                    true
-                                })
-                                .await
-                            }
-                            Source::Picked(name) | Source::Kept(name) => match &known {
-                                Some(b) => job(bytes(b, name)).await,
-                                None => None,
-                            },
-                            Source::Unreadable(_) => None,
-                        }?;
-                        rgba_frame(found)
-                    };
-                    if let Some(frame) = by_element.await {
-                        return Some(frame);
-                    }
-                    if mode == ExtensionRendererMode::OFF {
-                        return None;
-                    }
-                    // (the element couldn't: KompozR's decoders)
-                    let origin = match (&source, known) {
-                        (_, Some(b)) => RemoteOrigin::Bytes(b),
-                        (Source::Url(url), None) => {
-                            RemoteOrigin::Url { url: url.clone(), headers: headers.clone(), length: 0 }
+                        if let Some(b) = &known
+                            && thumbnail_by_ours(mode, b)
+                            && let Some(frame) = ours(RemoteOrigin::Bytes(b.clone())).await
+                        {
+                            return Some(frame);
                         }
-                        _ => return None,
-                    };
-                    ours(origin).await
-                }) as Pin<Box<dyn Future<Output = Option<VideoFrame>>>>
-            }))
+                        let by_element = async {
+                            let bytes = |b: &[u8], name: &str| {
+                                let (b, mime) = (b.to_vec(), mime_of(name));
+                                move |id| {
+                                    sys::media_thumbnail_bytes(id, &b, mime, ms, max, sync);
+                                    true
+                                }
+                            };
+                            let found = match &source {
+                                Source::Url(url) => {
+                                    job(|id| {
+                                        sys::media_thumbnail(id, url, ms, max, &headers, sync);
+                                        true
+                                    })
+                                    .await
+                                }
+                                Source::Picked(name) | Source::Kept(name) => match &known {
+                                    Some(b) => job(bytes(b, name)).await,
+                                    None => None,
+                                },
+                                Source::Unreadable(_) => None,
+                            }?;
+                            rgba_frame(found)
+                        };
+                        if let Some(frame) = by_element.await {
+                            return Some(frame);
+                        }
+                        if mode == ExtensionRendererMode::OFF {
+                            return None;
+                        }
+                        // (the element couldn't: KompozR's decoders)
+                        let origin = match (&source, known) {
+                            (_, Some(b)) => RemoteOrigin::Bytes(b),
+                            (Source::Url(url), None) => {
+                                RemoteOrigin::Url { url: url.clone(), headers: headers.clone(), length: 0 }
+                            }
+                            _ => return None,
+                        };
+                        ours(origin).await
+                    }) as Pin<Box<dyn Future<Output = Option<VideoFrame>>>>
+                },
+            ))
         }
 
         fn media_probe_loader(&self) -> Option<MediaProbeLoader> {
@@ -1660,6 +1675,21 @@ pub(super) mod page {
         }
         fn output_level_db(&self) -> Option<f32> {
             sys::media_level(self.element()?)
+        }
+        /// (stage 20) The sound KompozR plays feeds it; the element's is read from its WebAudio graph
+        /// (`heard_audio`).
+        fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+            if let Some(soft) = self.ours.soft.borrow().as_ref() {
+                soft.set_audio_tap(tap.clone());
+            }
+            *self.ours.tap.borrow_mut() = Some(tap);
+            true
+        }
+        /// (stage 20) The sound the element plays as its WebAudio graph's analyser has it now (the graph made for it
+        /// the first time: a media of another origin without CORS gets none, as for the effects); the sound KompozR
+        /// plays, from the tap.
+        fn heard_audio(&self, out: &mut [f32]) -> Option<u32> {
+            sys::media_heard(self.sound()?, out)
         }
         fn loops_natively(&self) -> bool {
             true

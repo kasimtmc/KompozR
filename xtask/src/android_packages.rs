@@ -25,7 +25,7 @@ use crate::libraries::{TABLE, Table};
 const ROOT: &str = "dev.kompozr";
 
 pub fn run(root: &Path) -> Result<(), String> {
-    let table = Table::parse(&fs::read_to_string(root.join(TABLE)).map_err(|e| format!("{TABLE}: {e}"))?)?;
+    let table = crate::libraries::table(root)?;
     let mut errors = Vec::new();
     let mut classes = BTreeSet::new();
     let mut modules = 0;
@@ -357,9 +357,11 @@ mod tests {
 
     fn table() -> Table {
         Table::parse(
-            "library core - kompoz_platform kompoz_ui\nlibrary webview webview kompoz_webview\n\
+            "format 1.1\nlibrary core - kompoz_platform kompoz_ui\nlibrary webview webview kompoz_webview\n\
              library storage-volumes storage-volumes kompoz_storage_volumes\n\
              library media-streaming media-streaming kompoz_media_hls kompoz_media_dash\n",
+            TABLE,
+            kompoz_api_index::libraries::Mode::Strict,
         )
         .unwrap()
     }

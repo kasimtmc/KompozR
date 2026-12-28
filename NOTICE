@@ -4,12 +4,173 @@ Copyright 2026 The KompozR Authors
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 KompozR is an independent, cross-platform application framework written in Rust. It follows the behavior and public API
-of Jetpack Compose (Copyright The Android Open Source Project, Apache License 2.0). No source files of it are included.
+of Jetpack Compose (Copyright The Android Open Source Project, Apache License 2.0).
+
+Parts of KompozR are translated from, or closely adapted from, source files of the Android Open Source Project
+(Jetpack Compose and the other AndroidX libraries, https://android.googlesource.com/platform/frameworks/support, and
+Android's framework, https://android.googlesource.com/platform/frameworks/base) and of the other projects named below,
+all licensed under the Apache License, Version 2.0. Each such file says so in its leading documentation comment
+(the files xtask generates from Compose's data, material3's tokens and translated texts, too): the upstream file or
+files it comes from, their copyright line and licence, and that it was changed (translated to Rust and adapted for
+KompozR). By crate, the upstream packages they come from (the years are those of
+the upstream files' copyright lines):
+
+  crates/core/kompoz-animation (27 files): Jetpack Compose's androidx.compose.animation,
+    androidx.compose.animation.core and androidx.compose.foundation.layout; Copyright 2019-2026 The Android Open
+    Source Project.
+  crates/core/kompoz-foundation (146 files): Jetpack Compose's androidx.compose.foundation (with its gestures,
+    layout, lazy, pager, relocation, style, text and v2 packages) and androidx.compose.ui.platform; Android's
+    framework (frameworks/base/core/java/android/widget/EdgeEffect.java); Copyright 2019-2026 The Android Open
+    Source Project.
+  crates/core/kompoz-graphics (21 files): Jetpack Compose's androidx.compose.ui.geometry, androidx.compose.ui.graphics
+    (with colorspace and vector), androidx.compose.ui.unit and androidx.compose.material3 (with
+    internal.colorUtil); AndroidX graphics-shapes 1.1's androidx.graphics.shapes; Android's hwui
+    (frameworks/base/libs/hwui/effects/StretchEffect.cpp); Copyright 2018-2024 The Android Open Source Project.
+  crates/core/kompoz-lifecycle (6 files): AndroidX's androidx.lifecycle (with compose and viewmodel) and
+    androidx.savedstate; Copyright 2017-2026 The Android Open Source Project.
+  crates/core/kompoz-navigationevent (5 files): AndroidX's androidx.navigationevent (with compose) and
+    androidx.activity; Copyright 2023-2025 The Android Open Source Project.
+  crates/core/kompoz-platform (1 file): Jetpack Compose's androidx.compose.ui.input.key; Copyright 2020 The Android
+    Open Source Project.
+  crates/core/kompoz-test (3 files): Jetpack Compose's androidx.compose.ui.test; Copyright 2019-2021 The Android Open
+    Source Project.
+  crates/core/kompoz-text (9 files): Jetpack Compose's androidx.compose.ui.text (with input and android); Copyright
+    2019 The Android Open Source Project.
+  crates/core/kompoz-ui (24 files): Jetpack Compose's androidx.compose.ui (focus, graphics, input.pointer, layout,
+    node, semantics, spatial, text, window) and androidx.compose.foundation.text.input.internal; AndroidX's
+    androidx.activity.compose; Android's framework (frameworks/base/core/java/android/content/res/Configuration.java);
+    Copyright 2019-2025 The Android Open Source Project.
+  crates/libs/kompoz-animation-graphics (5 files): Jetpack Compose's androidx.compose.animation.graphics.vector and
+    androidx.compose.ui.graphics.vector; Android's framework and hwui
+    (frameworks/base/core/java/android/view/animation/PathInterpolator.java, frameworks/base/libs/hwui/jni/Path.cpp);
+    Copyright 2019-2022 The Android Open Source Project.
+  crates/libs/kompoz-coil (1 file): Coil 3.4's coil3.compose.internal (https://github.com/coil-kt/coil); Copyright
+    2025 Coil Contributors.
+  crates/libs/kompoz-material-ripple (2 files): Jetpack Compose's androidx.compose.material.ripple; Copyright
+    2019-2020 The Android Open Source Project.
+  crates/libs/kompoz-material3 (132 files): Jetpack Compose's androidx.compose.material3 (with carousel, internal,
+    l10n, pulltorefresh and tokens), some as Compose Multiplatform has them
+    (https://github.com/JetBrains/compose-multiplatform-core); Copyright 2021-2026 The Android Open Source Project.
+  crates/libs/kompoz-material3-adaptive (19 files): Jetpack Compose's androidx.compose.material3.adaptive (with layout
+    and navigation); AndroidX's androidx.window.core.layout; Copyright 2022-2025 The Android Open Source Project.
+  crates/libs/kompoz-material3-adaptive-navigation-suite (2 files): Jetpack Compose's
+    androidx.compose.material3.adaptive.navigationsuite; Copyright 2023-2025 The Android Open Source Project.
+  crates/libs/kompoz-material3-ripple (3 files): Jetpack Compose's androidx.compose.material3.ripple and
+    androidx.compose.material3.internal.ripple; Copyright 2026 The Android Open Source Project.
+  crates/libs/kompoz-navigation (9 files): AndroidX's androidx.navigation (with compose and internal); Copyright
+    2017-2025 The Android Open Source Project.
+  crates/libs/kompoz-navigation3 (7 files): AndroidX's androidx.navigation3 (runtime, scene, ui) and
+    androidx.lifecycle.viewmodel.navigation3; Copyright 2024-2026 The Android Open Source Project.
+  crates/libs/kompoz-resources (3 files): Compose Multiplatform 1.11's org.jetbrains.compose.resources
+    (https://github.com/JetBrains/compose-multiplatform); Copyright 2020-2024 JetBrains s.r.o. and respective authors
+    and developers.
 
 crates/core/kompoz-gpu/shaders/stretch.slang and crates/core/kompoz-graphics/src/stretch.rs are ported from Android's
 hwui (frameworks/base/libs/hwui/effects/StretchEffect.h and StretchEffect.cpp, the Android Open Source Project),
 Copyright 2021 The Android Open Source Project, licensed under the Apache License, Version 2.0; changed as each file
 says.
+
+crates/core/kompoz-graphics/src/path/curves.rs is ported from Skia (https://skia.org: SkGeometry, SkCubicClipper and
+SkPathPriv's winding and convexity), licensed under the BSD 3-Clause License:
+
+  Copyright (c) 2011 Google Inc. All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are
+  met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in
+      the documentation and/or other materials provided with the
+      distribution.
+
+    * Neither the name of the copyright holder nor the names of its
+      contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+  "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+  LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+  OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+  THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Jetpack Compose's and Compose Multiplatform's data, converted by KompozR's xtask (Copyright The Android Open Source
+Project; Compose Multiplatform: Copyright JetBrains s.r.o. and respective authors and developers), licensed under the
+Apache License, Version 2.0:
+  - the translated texts: crates/core/kompoz-ui/src/strings_l10n.rs and
+    crates/core/kompoz-platform/android/src/main/res/values*/strings.xml (Compose ui-android 1.14.0-alpha01's
+    resources); crates/libs/kompoz-material3/src/internal/l10n (Compose Multiplatform material3-desktop
+    1.11.0-alpha07's texts and material3-android 1.6.0-alpha01's resources);
+    crates/libs/kompoz-material3-adaptive/src/layout/internal/l10n (Compose Multiplatform adaptive-layout-desktop
+    1.2.0's texts);
+  - material3's design tokens: crates/libs/kompoz-material3/src/tokens (material3 1.6.0-alpha01's);
+  - the Material icons (Google's Material Design icons, as Compose's material-icons-core and material-icons-extended
+    1.7.8 build them): crates/libs/kompoz-material-icons-core and crates/libs/kompoz-material-icons-extended (data/,
+    src/generated), and the copies of a few in crates/libs/kompoz-material3/src/internal/icons.rs,
+    crates/core/kompoz-platform/src/app/title_bar.rs and crates/libs/kompoz-pip/src/controls.rs;
+  - CLDR's plural rules as Compose Multiplatform's CLDRPluralRuleLists.kt has them:
+    crates/libs/kompoz-resources/src/plural/cldr.rs (the rules themselves are CLDR's data, under the Unicode License
+    V3 below).
+
+crates/core/kompoz-ui/src/text_format/relative_l10n.txt is CLDR's relative times as ICU 78's data has them, and
+crates/libs/kompoz-resources/src/plural/cldr.rs CLDR's plural rules (the Unicode Common Locale Data Repository,
+https://cldr.unicode.org), licensed under the Unicode License V3:
+
+  UNICODE LICENSE V3
+
+  COPYRIGHT AND PERMISSION NOTICE
+
+  Copyright © 2016-2025 Unicode, Inc.
+
+  NOTICE TO USER: Carefully read the following legal agreement. BY
+  DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+  SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+  TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+  DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of data files and any associated documentation (the "Data Files") or
+  software and any associated documentation (the "Software") to deal in the
+  Data Files or Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, and/or sell
+  copies of the Data Files or Software, and to permit persons to whom the
+  Data Files or Software are furnished to do so, provided that either (a)
+  this copyright and permission notice appear with all copies of the Data
+  Files or Software, or (b) this copyright and permission notice appear in
+  associated Documentation.
+
+  THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+  KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+  THIRD PARTY RIGHTS.
+
+  IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+  BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+  OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+  WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+  ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+  FILES OR SOFTWARE.
+
+  Except as contained in this notice, the name of a copyright holder shall
+  not be used in advertising or otherwise to promote the sale, use or other
+  dealings in these Data Files or Software without prior written
+  authorization of the copyright holder.
+
+crates/core/kompoz-platform/src/web/fonts holds Noto Sans (Regular, Medium and Bold 2.015), Copyright 2022 The Noto
+Project Authors (https://github.com/notofonts/latin-greek-cyrillic), and
+crates/libs/kompoz-resources/samples/kompozResources/font Noto Sans Hebrew (3.001, as sans_regular.ttf and
+sans_bold.ttf), Copyright 2024 The Noto Project Authors (https://github.com/notofonts/hebrew), licensed under the SIL
+Open Font License, Version 1.1 (its text: crates/core/kompoz-platform/src/web/fonts/OFL.txt and
+crates/libs/kompoz-resources/samples/OFL.txt).
 
 crates/core/kompoz-gpu/src/glyph (the coverage rasterizer and the automatic hinter) follows FreeType's code. Portions of
 this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved. FreeType is
@@ -81,6 +242,10 @@ crates/core/kompoz-platform/src/linux/wayland/protocols/appmenu.xml is KDE's app
 Public License, version 2.1 or later (its SPDX header);
 crates/core/kompoz-platform/src/linux/wayland/generated/appmenu.rs is generated from it (`cargo xtask wayland`): the
 protocol's interface, for speaking it with the compositor.
+crates/core/kompoz-platform/src/linux/wayland/protocols/kde-blur.xml (KDE's blur protocol, Copyright 2015 Martin
+Gräßlin and Marco Martin) is under the same licence, and crates/core/kompoz-platform/src/linux/wayland/generated/
+kde_blur.rs is generated from it. The other protocols there (Wayland's own, wayland-protocols' and wlroots') are each
+under the MIT-style licence its XML's copyright gives.
 
 crates/libs/kompoz-av1 is ported from rav1d (https://github.com/memorysafety/rav1d, commit
 2e7216c20ac2a75de204d6c8d7268b75a45959b4), a Rust port of dav1d (https://code.videolan.org/videolan/dav1d), and
@@ -328,3 +493,10 @@ crates/libs/kompoz-flac is written from RFC 9639 (FLAC) and RFC 1321 (MD5; its c
 the RFC's formula); crates/libs/kompoz-mp3 from ISO/IEC 11172-3 and ISO/IEC 13818-3 (their tables written in the
 standards' own form; MPEG-2.5's bands as its crate says). Neither holds code or tables of another decoder; libFLAC,
 FFmpeg and mpg123 are only run by their tests, to compare their output.
+
+xtask/src/hyphen_patterns.rs ports AOSP's frameworks/minikin/tools/mk_hyb_file.py (the Android Open Source Project),
+Copyright (C) 2015 The Android Open Source Project, licensed under the Apache License, Version 2.0. The hyphenation
+patterns in crates/libs/kompoz-hyphenation-patterns (data/, made from sources/: AOSP's external/hyphenation-patterns
+and hyph-utf8's TeX patterns) are each under their own licence, as that crate's THIRD-PARTY-NOTICES.txt gives it
+(MIT, BSD, the LaTeX Project Public License, the Unicode data licence, the FSF's all-permissive licence, the
+Unlicense and their authors' permissive terms).

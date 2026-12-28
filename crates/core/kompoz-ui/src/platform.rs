@@ -11,7 +11,7 @@ use crate::graphics_context::GraphicsContext;
 use crate::layout::LayoutCoordinates;
 use crate::modifier::{Modifier, ModifierNode, ModifierNodeElement, NodeCx};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
-use kompoz_graphics::{Density, ImageBitmap, IntRect, IntSize, LayoutDirection, Offset, Path, Rect, Size};
+use kompoz_graphics::{Color, Density, ImageBitmap, IntRect, IntSize, LayoutDirection, Offset, Path, Rect, Size};
 use kompoz_runtime::{KompozitionLocal, MutableState, SnapshotMutationPolicy, mutable_state_of};
 use kompoz_text::{AnnotatedString, FakeFontFamilyResolver, FontFamilyResolver, FontFamilyResolverImpl};
 use std::cell::Cell;
@@ -177,6 +177,16 @@ pub enum PointerIcon {
     /// A stylus over a field it can write into by hand (Compose's `handwritingPointerIcon`: Android 14's
     /// `PointerIcon.TYPE_HANDWRITING`; the text cursor where the platform has none).
     Handwriting,
+    /// (stage 20) Resizing a window from an edge or corner (AWT's `N_RESIZE_CURSOR`… that Compose Desktop's
+    /// undecorated windows' resizer shows; CSS's `n-resize`…): the desktop's own cursor for it — Windows' and older
+    /// macOS's have one for both ends of a side or a diagonal.
+    Resize(crate::window::ResizeEdge),
+    /// (stage 20, KompozR's own: Compose has none) No cursor at all while the pointer is over the node (a full-screen
+    /// video's controls hidden after a while: the cursor with them), shown again as the node asks for another
+    /// (`Default` on the next move): Wayland's `wl_pointer.set_cursor` without a surface, X11's empty cursor on the
+    /// window, Windows' `SetCursor(NULL)`, an empty `NSCursor` on macOS, CSS's `cursor: none`, Android's
+    /// `PointerIcon.TYPE_NULL`.
+    Hidden,
 }
 
 /// Whether the platform's input method takes handwriting from a stylus over a text field (Compose's
@@ -477,9 +487,12 @@ pub trait PlatformCallbacks {
     fn clipboard_watch_support(&self) -> crate::clipboard_watch::ClipboardWatchSupport {
         crate::clipboard_watch::ClipboardWatchSupport::Unsupported
     }
-    /// Dark icons over light system bars (true) or light icons over dark ones.
-    fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
-        let _ = (light_status_bars, light_navigation_bars);
+    /// The window edge to edge with its system bars looking as `style` says (the app's
+    /// [`enable_edge_to_edge`](crate::edge_to_edge::EnableEdgeToEdge::enable_edge_to_edge), worked out for the
+    /// configuration now): each bar's scrim, the navigation bar's contrast, dark icons over light bars or light ones
+    /// over dark. Android's; the platforms without system bars ignore it.
+    fn enable_edge_to_edge(&self, style: crate::edge_to_edge::EdgeToEdgeStyle) {
+        let _ = style;
     }
     /// The screen shown changed (a NavHost's top entry, as its path): the web puts it in the address.
     fn location_changed(&self, path: &str) {
@@ -552,6 +565,63 @@ pub trait PlatformCallbacks {
     }
     /// Hides the text toolbar.
     fn hide_text_toolbar(&self) {}
+    /// (stage 20, KompozR's own) Shows `menu` as the platform's own context menu (Windows' popup menu, macOS's
+    /// `NSMenu`, Android's floating toolbar), or — the same number again, a floating toolbar shown — moves it and
+    /// shows its items: whether the platform shows it (none where it has no menu of its own, or not of that style).
+    /// Once it closes the platform tells the host which item was picked, if any
+    /// ([`KompozHost::platform_context_menu_closed`](crate::KompozHost::platform_context_menu_closed), with its
+    /// number), however it closed but by [`dismiss_context_menu`](Self::dismiss_context_menu).
+    fn show_context_menu(&self, menu: &crate::context_menu::PlatformContextMenuRequest<'_>) -> bool {
+        let _ = menu;
+        false
+    }
+    /// (stage 20) Closes context menu `id` if it is still shown (the app closed it: nothing is told back).
+    fn dismiss_context_menu(&self, id: u64) {
+        let _ = id;
+    }
+    /// (stage 20, KompozR's own) The color the platform's context menus of `style` draw their items' texts in, in
+    /// their dark form or their light one (`dark`: the app's, [`PlatformContextMenuRequest::dark`]) — what an item's
+    /// icon drawn by the app is drawn in, as the app's own menus draw a leading icon in the item's color: none where
+    /// it doesn't say.
+    ///
+    /// [`PlatformContextMenuRequest::dark`]: crate::context_menu::PlatformContextMenuRequest::dark
+    fn context_menu_content_color(
+        &self,
+        style: crate::context_menu::PlatformContextMenuStyle,
+        dark: bool,
+    ) -> Option<Color> {
+        let _ = (style, dark);
+        None
+    }
+    /// (stage 20, KompozR's own) The app set its night mode ([`set_default_night_mode`]: told at each call, and as
+    /// the callbacks are given to a host if it was set before): the platform draws its own UI light or dark with it
+    /// — Android's app night mode, Windows' frames and menus, macOS's app appearance, X11's frames, the web page's
+    /// `color-scheme`. Nothing on a headless host.
+    ///
+    /// [`set_default_night_mode`]: crate::night_mode::set_default_night_mode
+    fn night_mode_changed(&self, mode: crate::night_mode::NightMode) {
+        let _ = mode;
+    }
+    /// (stage 20, KompozR's own) Other apps' actions on a selected text the platform offers (Android's
+    /// `ACTION_PROCESS_TEXT` activities: Translate, a dictionary's, …), in the system's order: none where it has
+    /// none.
+    fn process_text_actions(&self) -> Vec<crate::context_menu::ProcessTextAction> {
+        Vec::new()
+    }
+    /// (stage 20, KompozR's own) Runs `action` on `text` (a text's selection): whether it started. An editable
+    /// text's action may give back a text to put in place of the selection: the platform tells it to the host
+    /// ([`KompozHost::process_text_result`](crate::KompozHost::process_text_result), with `id`); a read-only text's
+    /// gives nothing back.
+    fn process_text(
+        &self,
+        id: u64,
+        action: &crate::context_menu::ProcessTextAction,
+        text: &str,
+        editable: bool,
+    ) -> bool {
+        let _ = (id, action, text, editable);
+        false
+    }
     /// Starts the platform's own drag and drop of `drag`, a drag within the app that left the window (as Compose's
     /// drags are the platform's: Wayland's data device with an icon surface of its decoration, X11's XDND source):
     /// whether it took it. It reports the drag over the window again as `external_drag_*` (the host knows it for
@@ -587,10 +657,18 @@ pub trait PlatformCallbacks {
     fn set_content_min_size(&self, owner: u64, size: Option<IntSize>) {
         let _ = (owner, size);
     }
-    /// (stage 19, KompozR's own) The size of the screen the window is on, px (none: not told): a `SmoothScaling`
-    /// asks its window to show whole only what can fit on it.
-    fn screen_size(&self) -> Option<IntSize> {
-        None
+    /// (stage 20, KompozR's own) What a window's own chrome asks of the window the host is in (an undecorated
+    /// window's title bar and frame the app draws: `WindowDraggableArea`, `Modifier.window_resize_handle`), at `at`
+    /// (px in the window): done by the platform's app core once the host's events are handled (the window manager's
+    /// move, resizing, maximizing, menu). Nothing where the platform has no windows of the app's to move.
+    fn window_action(&self, action: crate::window::WindowAction, at: Offset) {
+        let _ = (action, at);
+    }
+    /// (stage 20, KompozR's own) What a part of the window's own chrome is to the window system, `owner` its
+    /// node's number: `area` at `bounds` (px in the window), or none (it left the tree). Windows answers its hit test
+    /// there by it (`HTMAXBUTTON`: its snap layouts; `HTLEFT`…: its own sizing); elsewhere nothing needs it.
+    fn set_window_hit_area(&self, owner: u64, area: Option<(crate::window::WindowHitArea, Rect)>) {
+        let _ = (owner, area);
     }
     /// The platform's own window the UI is in (what a platform view is laid over: a `WebView`'s page on Windows,
     /// macOS and the web); none for a headless host.
@@ -1917,9 +1995,47 @@ pub static LocalHdrCapabilities: KompozitionLocal<HdrCapabilities> = Kompozition
 /// The system's palettes as Android 12+ gives them ("Material You"; on a Linux
 /// desktop made from its accent color): what a dynamic color scheme reads; none where the system has none.
 pub static LocalDynamicTonalPalette: KompozitionLocal<Option<DynamicTonalPalette>> = KompozitionLocal::new(|| None);
-/// Palettes made from the wallpaper's own colors where the platform reads them: what a wallpaper color scheme reads;
-/// none where it can't.
+/// Palettes made from the wallpaper's own colors where they are read: what a wallpaper color scheme reads (Material
+/// 3's, its baseline without them); none where they aren't. (stage 20 U2) The core's hook: the KompozR library
+/// kompoz-wallpaper-color-scheme reads the wallpaper and sets them ([`set_wallpaper_tonal_palette`]); without it, none.
 pub static LocalWallpaperTonalPalette: KompozitionLocal<Option<DynamicTonalPalette>> = KompozitionLocal::new(|| None);
+
+kompoz_runtime::tls::thread_local! {
+    /// The wallpaper's palettes as kompoz-wallpaper-color-scheme last set them on this (UI) thread: what every host's
+    /// root provides as [`LocalWallpaperTonalPalette`].
+    static WALLPAPER_PALETTE: MutableState<Option<DynamicTonalPalette>> = mutable_state_of(None);
+    /// What hears the system's theme change (a library's: kompoz-wallpaper-color-scheme' dark picture).
+    static THEME_HOOKS: std::cell::RefCell<Vec<fn(SystemTheme)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// (stage 20 U2) The wallpaper's palettes every host of this (UI) thread provides as [`LocalWallpaperTonalPalette`]
+/// from now on (none: none): the core's hook the KompozR library kompoz-wallpaper-color-scheme sets as the wallpaper is
+/// read and changes. What reads them is composed again.
+pub fn set_wallpaper_tonal_palette(palette: Option<DynamicTonalPalette>) {
+    WALLPAPER_PALETTE.with(|p| {
+        if p.peek() != palette {
+            p.set(palette);
+        }
+    });
+}
+
+/// The wallpaper's palettes as last set on this thread ([`set_wallpaper_tonal_palette`]); read in a composition, it
+/// is composed again as they change.
+pub fn wallpaper_tonal_palette() -> Option<DynamicTonalPalette> {
+    WALLPAPER_PALETTE.with(MutableState::get)
+}
+
+/// (stage 20 U2) `hook` hears the system's theme as a platform tells it a different one (on the UI thread; the same
+/// hook again: kept once): a KompozR library's (kompoz-wallpaper-color-scheme reads a wallpaper's picture for the dark
+/// theme).
+pub fn on_system_theme_changed(hook: fn(SystemTheme)) {
+    THEME_HOOKS.with(|h| {
+        let mut hooks = h.borrow_mut();
+        if !hooks.iter().any(|known| std::ptr::fn_addr_eq(*known, hook)) {
+            hooks.push(hook);
+        }
+    });
+}
 /// The platform's accessibility settings (Compose's LocalAccessibilityManager): the host's
 /// ([`DefaultAccessibilityManager`], as Compose for desktop's owner gives); none outside a host.
 pub static LocalAccessibilityManager: KompozitionLocal<Option<Rc<dyn AccessibilityManager>>> =
@@ -1967,7 +2083,8 @@ static SYSTEM_THEME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::
 static SYSTEM_DENSITY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// The system's theme as the platform last told a host (skiko's `currentSystemTheme`: what code outside a
-/// composition reads, CMP's `getSystemResourceEnvironment`); light until told.
+/// composition reads, CMP's `getSystemResourceEnvironment`), the app's night mode applied (as the hosts'
+/// `is_system_in_dark_theme`); light until told.
 pub fn current_system_theme() -> SystemTheme {
     match SYSTEM_THEME.load(std::sync::atomic::Ordering::Relaxed) {
         1 => SystemTheme::Dark,
@@ -1988,7 +2105,12 @@ pub(crate) fn set_current_system_theme(theme: SystemTheme) {
         SystemTheme::Dark => 1,
         SystemTheme::Unknown => 2,
     };
-    SYSTEM_THEME.store(v, std::sync::atomic::Ordering::Relaxed);
+    if SYSTEM_THEME.swap(v, std::sync::atomic::Ordering::Relaxed) != v {
+        let hooks = THEME_HOOKS.with(|h| h.borrow().clone());
+        for hook in hooks {
+            hook(theme);
+        }
+    }
 }
 
 pub(crate) fn set_current_system_density(density: f32) {
@@ -1996,7 +2118,9 @@ pub(crate) fn set_current_system_density(density: f32) {
 }
 
 /// Whether the system is in its dark theme (Compose's `isSystemInDarkTheme`): reading it recomposes the reader when
-/// the platform says otherwise.
+/// the platform says otherwise. (stage 20) The app's night mode
+/// ([`set_default_night_mode`](crate::night_mode::set_default_night_mode)) decides where it is set: it answers the
+/// app's choice then, as Compose's does on Android under AppCompat's night mode.
 pub fn is_system_in_dark_theme() -> bool {
     LocalSystemTheme.current() == SystemTheme::Dark
 }

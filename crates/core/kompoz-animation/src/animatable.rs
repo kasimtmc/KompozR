@@ -1,4 +1,7 @@
 //! A value that animates (Compose's Animatable.kt, AnimationEndReason.kt).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/core/Animatable.kt` (Copyright 2019 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::animation::{Animation, DecayAnimation, TargetBasedAnimation};
 use crate::converter::{TwoWayConverter, VectorConverter};

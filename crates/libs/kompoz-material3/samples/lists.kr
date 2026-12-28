@@ -1,0 +1,75 @@
+// Samples of kompoz-material3's list items, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(ListItem)
+@Kompozable
+fun ListItemSample() {
+    Column {
+        ListItem(
+            content = { Text("Ada Lovelace") },
+            overlineContent = { Text("CONTACT") },
+            supportingContent = { Text("ada@example.com") },
+            leadingContent = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
+            trailingContent = { Text("Mobile") },
+        )
+        HorizontalDivider()
+    }
+}
+
+@Sample(ListItem)
+@Kompozable
+fun ClickableListItemSample() {
+    Column {
+        repeat(3) { index ->
+            var count by rememberSaveable { mutableIntStateOf(0) }
+            ListItem(
+                onClick = { count++ },
+                leadingContent = { Icon(Icons.Default.Home, contentDescription = null) },
+                trailingContent = { Text("$count") },
+                supportingContent = { Text("Clicked $count times") },
+                content = { Text("Item ${index + 1}") },
+            )
+            HorizontalDivider()
+        }
+    }
+}
+
+@Sample(ListItem)
+@Kompozable
+fun SingleSelectionListItemSample() {
+    var selectedIndex: Int? by rememberSaveable { mutableStateOf(null) }
+    Column(Modifier.selectableGroup()) {
+        listOf("Standard", "Express", "Overnight").forEachIndexed { index, option ->
+            val selected = selectedIndex == index
+            ListItem(
+                selected = selected,
+                onClick = { selectedIndex = index },
+                leadingContent = { RadioButton(selected = selected, onClick = null) },
+                content = { Text(option) },
+            )
+        }
+    }
+}
+
+@Sample(ListItem)
+@Kompozable
+fun MultiSelectionListItemSample() {
+    Column {
+        listOf("Email", "Push", "SMS").forEach { channel ->
+            var checked by rememberSaveable { mutableStateOf(false) }
+            ListItem(
+                checked = checked,
+                onCheckedChange = { checked = it },
+                leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
+                supportingContent = { Text("Notify me by ${channel.lowercase()}") },
+                content = { Text(channel) },
+            )
+        }
+    }
+}

@@ -1,5 +1,9 @@
 //! NavigationEventHandler.kt: a handler's state (its infos, its transition state, whether it takes back and
 //! forward) and what it does (Kotlin's open `on…` methods: [`NavigationEventHandlerCallbacks`]).
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/navigationevent/NavigationEventHandler.kt`
+//! (Copyright 2025 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::dispatcher::{DispatcherCore, NavigationEventDispatcher};
 use crate::event::{NavigationEvent, NavigationEventInfo, NavigationEventTransitionState};

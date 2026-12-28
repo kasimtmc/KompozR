@@ -2,8 +2,8 @@
 // Media3's Smooth Streaming module, found by ExoPlayer's DefaultMediaSourceFactory and DefaultDownloaderFactory on the
 // classpath (Nucleus's media-smoothstreaming; Media3's own pattern). A module of its own so that an app playing no
 // Smooth Streaming carries none of it: an app's Gradle project includes it as `:kompoz-media-smoothstreaming` beside
-// `:kompoz-media` (the showcase's settings.gradle.kts, what `cargo xtask new --android` writes); without it, opening
-// an `.ism/Manifest` fails saying the app has no Smooth Streaming.
+// `:kompoz-media-exoplayer` (the showcase's settings.gradle.kts, what `cargo xtask new --android` writes); without it,
+// opening an `.ism/Manifest` fails saying the app has no Smooth Streaming.
 
 plugins {
     id("com.android.library")

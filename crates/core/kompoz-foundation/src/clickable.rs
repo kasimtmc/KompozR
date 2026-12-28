@@ -11,6 +11,9 @@
 //!
 //! What the node does in user code (`on_click`, a long or double click) runs once the node is no longer borrowed:
 //! right after the event that set it off.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/Clickable.kt` (Copyright 2019 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (Compose's parameter lists: the methods of a `#[named]` trait carry no attributes of their own)
 #![allow(clippy::too_many_arguments)]
@@ -383,6 +386,7 @@ impl ModifierNodeElement for CombinedClickableElement {
             tap_job: RefCell::new(None),
             is_second_tap: Cell::new(false),
             long_press_triggered: Cell::new(false),
+            owns_long_press: Cell::new(false),
             first_tap_up_time: Cell::new(-1),
             ignore_next_up: Cell::new(false),
         };
@@ -519,6 +523,9 @@ struct CombinedState {
     tap_job: RefCell<Option<Job>>,
     is_second_tap: Cell<bool>,
     long_press_triggered: Cell<bool>,
+    /// (stage 20) The press's long press is its long click's (`PointerInputChange::claim_long_press`): not a
+    /// handler's inside it (a context menu's) first.
+    owns_long_press: Cell<bool>,
     first_tap_up_time: Cell<i64>,
     ignore_next_up: Cell<bool>,
 }
@@ -1127,6 +1134,7 @@ impl ClickableCore {
         down.consume();
         let (position, uptime) = (down.position, down.uptime_millis);
         *state.down_event.borrow_mut() = Some(down);
+        state.owns_long_press.set(false);
         if !self.enabled.get() {
             return;
         }
@@ -1145,7 +1153,11 @@ impl ClickableCore {
         }
         state.long_press_triggered.set(false);
         self.handle_press_interaction_start(position);
-        if state.on_long_click.borrow().is_some() {
+        // (the long press taken unless a context menu inside took it first: the menu's then)
+        let owns = state.on_long_click.borrow().is_some()
+            && state.down_event.borrow().as_ref().is_some_and(PointerInputChange::claim_long_press);
+        state.owns_long_press.set(owns);
+        if owns {
             let me = self.me.clone();
             let timeout = self.view_configuration().long_press_timeout_millis();
             let job = self.launch(async move {
@@ -1208,7 +1220,7 @@ impl ClickableCore {
     /// A deep press is a long click at once (Compose's `handleDeepPress`).
     fn handle_deep_press(&self, state: &CombinedState) {
         let on_long_click = state.on_long_click.borrow().clone();
-        if state.long_press_triggered.get() || !self.enabled.get() {
+        if state.long_press_triggered.get() || !self.enabled.get() || !state.owns_long_press.get() {
             return;
         }
         let Some(f) = on_long_click else { return };

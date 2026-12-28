@@ -1,6 +1,9 @@
 //! lifecycle-viewmodel-savedstate's SavedStateHandle.kt (SavedStateHandleImpl, its non-Android actual),
 //! SavedStateHandleSupport.kt, SavedStateViewModelFactory.kt, SavedStateHandleController.kt and serialization's
 //! SavedStateHandleDelegate.kt; viewmodel-compose's SavedStateHandleSaver.kt (`saveable`).
+//!
+//! Translated from AndroidX's `androidx/lifecycle/SavedStateHandleSupport.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::provider::{CreationExtras, CreationExtrasKey, VIEW_MODEL_KEY, ViewModelProvider, ViewModelProviderFactory};
 use super::store::{ViewModelStore, ViewModelStoreOwner};

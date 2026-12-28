@@ -1,6 +1,6 @@
 //! What Rust's lexer rejects of the Kotlin in a `kompoz! { … }`. rustc reads a macro's input before the macro does,
 //! reports what it can't read (the build fails whatever the macro does) and runs the macro on what it could; these
-//! errors say what it was and what to write instead — or that a `.kt` file read by `kompoz_file!`, which Rust's
+//! errors say what it was and what to write instead — or that a `.kr` file read by `kompoz_file!`, which Rust's
 //! lexer never reads, takes it as it is.
 //!
 //! Found from the leaf tokens rustc gave and the text they came from:
@@ -21,9 +21,9 @@ use kompoz_kotlin::{Diagnostic, Loc, Pos, TextSource};
 /// Why, at the start of every message.
 const RUST_READS_FIRST: &str = "Rust's lexer, which reads `kompoz! { … }` before KompozR does,";
 
-/// What a `.kt` file spares, at the end of every message.
+/// What a `.kr` file spares, at the end of every message.
 const IN_A_FILE: &str =
-    "put this Kotlin in a `.kt` file read by `kompoz_file!(\"….kt\")`, which Rust's lexer doesn't read";
+    "put this Kotlin in a `.kr` file read by `kompoz_file!(\"….kr\")`, which Rust's lexer doesn't read";
 
 /// What Rust's lexer rejected of `text` (at `base`; its leaf tokens `entries`, by start offset), in order.
 pub(crate) fn find(text: &str, base: Pos, entries: &[Entry], source: TextSource) -> Vec<Diagnostic> {

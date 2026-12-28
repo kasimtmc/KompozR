@@ -101,7 +101,9 @@ mod macos {
 fn main() {
     #[cfg(target_os = "macos")]
     {
-        macos::now_playing_shows_the_track_and_listens();
-        println!("ok     now_playing_shows_the_track_and_listens");
+        kompoz_test_runner::run(&[(
+            "now_playing_shows_the_track_and_listens",
+            macos::now_playing_shows_the_track_and_listens,
+        )]);
     }
 }

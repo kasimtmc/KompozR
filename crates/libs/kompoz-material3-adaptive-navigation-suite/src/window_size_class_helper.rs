@@ -2,6 +2,10 @@
 //! material3-adaptive-navigation-suite (the adaptive crate keeps one of its own): the width and height size classes'
 //! lower bounds ([`DpWidthSizeClasses`], [`DpHeightSizeClasses`]) and a window size class's bounds in dp
 //! ([`WindowSizeClassDp`]).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/material3/adaptive/navigationsuite/WindowSizeClassHelper.kt` (Copyright 2025 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_graphics::Dp;
 use kompoz_material3_adaptive::WindowSizeClass;

@@ -1,0 +1,46 @@
+// Samples of kompoz-ui's drawing helpers: a graphics layer recorded and drawn again, and text measured to draw it.
+package dev.kompozr.ui.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.*
+import dev.kompozr.ui.*
+
+@Sample(rememberGraphicsLayer)
+@Kompozable
+fun RememberGraphicsLayerSample() {
+    val layer = rememberGraphicsLayer()
+    // The content recorded once into the layer, then drawn twice: as it is and as a faded reflection below it.
+    Box(
+        modifier = Modifier
+            .size(160.dp, 80.dp)
+            .drawWithContent {
+                record(layer) { drawContent() }
+                drawLayer(layer)
+                layer.topLeft = IntOffset(0, size.height.toInt())
+                layer.scaleY = -1f
+                layer.alpha = 0.3f
+                drawLayer(layer)
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Reflection", style = MaterialTheme.typography.headlineSmall)
+    }
+}
+
+@Sample(rememberTextMeasurer)
+@Kompozable
+fun RememberTextMeasurerSample() {
+    val textMeasurer = rememberTextMeasurer()
+    // Text measured to be drawn centered on a canvas.
+    Canvas(modifier = Modifier.size(120.dp)) {
+        drawCircle(Color.Blue)
+        val label = textMeasurer.measure("75%", style = TextStyle(fontSize = 24.sp, color = Color.White))
+        drawText(
+            label,
+            topLeft = Offset(center.x - label.size.width / 2, center.y - label.size.height / 2),
+        )
+    }
+}

@@ -147,11 +147,44 @@ pub fn create_kompoz_rule() -> KompozTestRule {
     KompozTestRule::empty()
 }
 
+/// The runner of `harness = false` test programs ([`run_tests`] is its `run` on the UI thread): its deadlines
+/// ([`runner::Runner::deadline_of`] for a slow test), a test's steps ([`runner::step`]), a run driven test by test.
+pub use kompoz_test_runner as runner;
+
+/// Runs the tests of a `harness = false` test program one after the other on this thread, made the UI thread: those
+/// the program's arguments name (all without any), each under a deadline — one still running past it ends the
+/// program, saying which test it was and where every thread stood ([`runner`]'s rules); exits with 1 if one failed.
+///
+/// ```no_run
+/// fn the_counter_counts() {
+///     let rule = kompoz_test::KompozTestRule::empty();
+///     rule.wait_for_idle();
+/// }
+/// fn main() {
+///     kompoz_test::run_tests(&[("the_counter_counts", the_counter_counts)]);
+/// }
+/// ```
+pub fn run_tests(tests: &[(&str, fn())]) {
+    kompoz_runtime::set_ui_thread();
+    runner::run(tests);
+}
+
+/// The `main` of a `harness = false` test program from its tests' names ([`run_tests`]):
+/// `kompoz_test::tests!(the_counter_counts, it_resets);`.
+#[macro_export]
+macro_rules! tests {
+    ($($name:ident),* $(,)?) => {
+        fn main() {
+            $crate::run_tests(&[$((stringify!($name), $name as fn())),*]);
+        }
+    };
+}
+
 /// Runs `test` on the tests' UI thread — one thread of its own, made the UI thread as it starts — and waits for it,
 /// a panic in it this test's (KompozR's): for tests on Rust's default harness, which runs them on threads side by
 /// side, each a UI thread of its own were it to compose there — which KompozR refuses (a warning; a panic in debug
 /// builds: there is one UI thread). The tests given to it run one after the other, as the UI runs; a test file of
-/// `harness = false` whose `main` calls `set_ui_thread()` needs none of it.
+/// `harness = false` ([`run_tests`]) needs none of it.
 ///
 /// ```
 /// // (a `#[test]`'s body)
@@ -212,7 +245,7 @@ impl KompozTestRule {
     /// The same in a viewport of `viewport` px. Text is measured by kompoz-text's fake backend (fixed
     /// numbers, independent of fonts) unless the test installs another resolver (`host().set_font_family_resolver`).
     pub fn with_viewport(content: impl Content + 'static, viewport: IntSize) -> KompozTestRule {
-        let rule = KompozTestRule::host_with(content, viewport);
+        let rule = KompozTestRule::host_with(content, viewport, CoroutineContext::new());
         rule.wait_for_idle();
         rule
     }
@@ -225,12 +258,22 @@ impl KompozTestRule {
 
     /// The same in a viewport of `viewport` px.
     pub fn empty_with_viewport(viewport: IntSize) -> KompozTestRule {
-        KompozTestRule::host_with(kompozable_lambda!(|| {}), viewport)
+        KompozTestRule::host_with(kompozable_lambda!(|| {}), viewport, CoroutineContext::new())
+    }
+
+    /// A rule with nothing composed yet whose effects run with `effect_context` too (Compose's
+    /// `createComposeRule(effectContext)`): a `MotionDurationScale` of 0 there is the system's animations turned off.
+    pub fn empty_with_effect_context(effect_context: CoroutineContext) -> KompozTestRule {
+        KompozTestRule::host_with(kompozable_lambda!(|| {}), IntSize::new(400, 800), effect_context)
     }
 
     /// The host composing `content`, its effects running with the rule's infinite animation policy (Compose's test
-    /// rule's: infinite animations cancelled while the clock advances on its own).
-    fn host_with(content: impl Content + 'static, viewport: IntSize) -> KompozTestRule {
+    /// rule's: infinite animations cancelled while the clock advances on its own) and `effect_context`.
+    fn host_with(
+        content: impl Content + 'static,
+        viewport: IntSize,
+        effect_context: CoroutineContext,
+    ) -> KompozTestRule {
         let auto_advance = Rc::new(Cell::new(true));
         let a = auto_advance.clone();
         let policy = InfiniteAnimationPolicy::new(move |operation| {
@@ -241,7 +284,8 @@ impl KompozTestRule {
                 operation
             }
         });
-        let host = KompozHost::with_effect_coroutine_context(content, CoroutineContext::of(policy));
+        let host =
+            KompozHost::with_effect_coroutine_context(content, CoroutineContext::of(policy).plus(&effect_context));
         host.set_font_family_resolver(kompoz_ui::platform::fake_resolver());
         host.set_viewport_size(viewport);
         host.set_layout_check(true);

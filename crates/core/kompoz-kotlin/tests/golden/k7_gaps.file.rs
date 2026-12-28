@@ -4491,9 +4491,9 @@ pub fn local_names() -> ::std::string::String {
         let l = LocalNamesLocal(3);
         let p = LocalNamesPair2(1, 2);
         return ::kompoz::runtime::kt::template!(
-            ::core::option::Option::map(KClass::of_value(&l).simple_name(), ::std::string::String::from),
+            ::core::option::Option::map({ KClass::of_value(&l) }.simple_name(), ::std::string::String::from),
             " ",
-            ::core::option::Option::map(KClass::of_value(&p).simple_name(), ::std::string::String::from),
+            ::core::option::Option::map({ KClass::of_value(&p) }.simple_name(), ::std::string::String::from),
             " ",
             ::core::option::Option::map(
                 KClass::of_type::<LocalNamesLocal>()
@@ -4706,10 +4706,12 @@ pub fn generic_local_name<T: ::core::clone::Clone + 'static>(v: T) -> ::std::str
     ::kompoz::runtime::named_args!(types(GenericLocalNameWrap(r)), {
         return ::kompoz::runtime::kt::elvis(
             ::core::option::Option::map(
-                KClass::of_value(&{
-                    let __kz_made: GenericLocalNameWrap<T> = GenericLocalNameWrap(v.clone());
-                    __kz_made
-                })
+                {
+                    KClass::of_value(&{
+                        let __kz_made: GenericLocalNameWrap<T> = GenericLocalNameWrap(v.clone());
+                        __kz_made
+                    })
+                }
                 .simple_name(),
                 ::std::string::String::from,
             ),
@@ -4950,7 +4952,7 @@ impl Tables {
             self.__kz_this.names.init(::core::convert::identity::<
                 ::kompoz::runtime::kt::MutableMap<::std::string::String, i32>,
             >(::kompoz::runtime::kt::mutable_map_of([])));
-            self.__kz_this.events.init(MutableSharedFlow::new((0 as usize)));
+            self.__kz_this.events.init(MutableSharedFlow::new(0));
             self.__kz_this.likes.init(MutableStateFlow::new(::core::convert::identity::<
                 ::kompoz::runtime::kt::KtMap<i32, i32>,
             >(::kompoz::runtime::kt::map_of([]))));
@@ -5082,7 +5084,7 @@ pub fn Lines(expanded: bool) {
     ::kompoz::runtime::key(&(339u32, 5u32), || {
         Text(
             "one two three",
-            max_lines = (if expanded { i32::MAX } else { 2 } as usize),
+            max_lines = ::kompoz::runtime::kt::exact::<usize, _>(if expanded { i32::MAX } else { 2 }),
             modifier = Modifier.test_tag("lines"),
         )
     });
@@ -5093,9 +5095,9 @@ pub fn Densities(out: MutableState<::std::string::String>) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     let density = LocalDensity.current();
-    let inset = ::kompoz::runtime::kt::with(density.clone(), |this: &mut _| this.to_px(4.dp()));
-    let window = ::kompoz::runtime::kt::with(density.clone(), |this: &mut _| this.to_dp(((300 as i32) as f32)));
-    let sides = ::kompoz::runtime::kt::with(density.clone(), |this: &mut _| this.to_dp((inset * 2.0)));
+    let inset = ::kompoz::runtime::kt::with(density, |this: &mut _| this.to_px(4.dp()));
+    let window = ::kompoz::runtime::kt::with(density, |this: &mut _| this.to_dp(((300 as i32) as f32)));
+    let sides = ::kompoz::runtime::kt::with(density, |this: &mut _| this.to_dp((inset * 2.0)));
     ::kompoz::runtime::key(&(348u32, 5u32), || Box(modifier = Modifier.width(window.clone()).padding(sides)));
     let size = IntSize(300, 200);
     out.set_value(::kompoz::runtime::kt::template!(

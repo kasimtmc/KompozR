@@ -1,0 +1,116 @@
+// Samples of kompoz-foundation's lazy grids and staggered grids, shown in the editors' documentation of the
+// composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import kotlinx.coroutines.launch
+
+@Sample(LazyVerticalGrid)
+@Kompozable
+fun LazyVerticalGridSample() {
+    val itemsList = (0..100).toList()
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 96.dp),
+        contentPadding = PaddingValues(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) { Text("All items") }
+        items(itemsList) { item ->
+            Box(Modifier.aspectRatio(1f).background(Color.LightGray), contentAlignment = Alignment.Center) {
+                Text("Item $item")
+            }
+        }
+    }
+}
+
+@Sample(LazyHorizontalGrid)
+@Kompozable
+fun LazyHorizontalGridSample() {
+    LazyHorizontalGrid(
+        rows = GridCells.Fixed(3),
+        modifier = Modifier.height(240.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(60) { index ->
+            Box(Modifier.width(96.dp).fillMaxHeight().background(Color.Cyan), contentAlignment = Alignment.Center) {
+                Text("Item $index")
+            }
+        }
+    }
+}
+
+@Sample(rememberLazyGridState)
+@Kompozable
+fun RememberLazyGridStateSample() {
+    val state = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    Column {
+        Text(
+            "First visible: ${state.firstVisibleItemIndex} (jump to 50)",
+            modifier = Modifier.padding(8.dp).clickable { scope.launch { state.animateScrollToItem(50) } },
+        )
+        LazyVerticalGrid(columns = GridCells.Fixed(4), state = state) {
+            items(200) { index -> Text("Item $index", modifier = Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(LazyVerticalStaggeredGrid)
+@Kompozable
+fun LazyVerticalStaggeredGridSample() {
+    val heights = remember { (0 until 100).map { (60 + (it * 37) % 120).dp } }
+    LazyVerticalStaggeredGrid(
+        columns = StaggeredGridCells.Adaptive(minSize = 120.dp),
+        verticalItemSpacing = 8.dp,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(8.dp),
+    ) {
+        item(span = StaggeredGridItemSpan.FullLine) { Text("Cards of their own heights") }
+        items(heights.size) { index ->
+            Box(Modifier.fillMaxWidth().height(heights[index]).background(Color.LightGray), contentAlignment = Alignment.Center) {
+                Text("Card $index")
+            }
+        }
+    }
+}
+
+@Sample(LazyHorizontalStaggeredGrid)
+@Kompozable
+fun LazyHorizontalStaggeredGridSample() {
+    LazyHorizontalStaggeredGrid(
+        rows = StaggeredGridCells.Fixed(2),
+        modifier = Modifier.height(160.dp),
+        horizontalItemSpacing = 8.dp,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(100) { index ->
+            Box(Modifier.width((48 + (index * 29) % 100).dp).fillMaxHeight().background(Color.Cyan), contentAlignment = Alignment.Center) {
+                Text("$index")
+            }
+        }
+    }
+}
+
+@Sample(rememberLazyStaggeredGridState)
+@Kompozable
+fun RememberLazyStaggeredGridStateSample() {
+    val state = rememberLazyStaggeredGridState()
+    val scope = rememberCoroutineScope()
+    Column {
+        Text(
+            "Back to top",
+            modifier = Modifier.padding(8.dp).clickable { scope.launch { state.animateScrollToItem(0) } },
+        )
+        LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Fixed(3), state = state) {
+            items(300) { index ->
+                Box(Modifier.fillMaxWidth().height((40 + index % 5 * 20).dp).background(Color.LightGray)) {
+                    Text("Item $index")
+                }
+            }
+        }
+    }
+}

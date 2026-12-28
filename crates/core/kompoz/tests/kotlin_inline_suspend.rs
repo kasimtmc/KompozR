@@ -2,7 +2,7 @@
 //! functions (`with(anim) { animateTo(…) }`, `run`, `let`, `apply`, `also`, `takeIf`, `run { }`), `repeat`, a list's
 //! `forEach`/`map`/`filter`/`fold`/`any`, a string's `forEachIndexed`, `getOrPut`, `List(n) { }`, `require`'s message,
 //! in a `suspend fun` too, `return@forEach`/`return@run` from such a lambda; a safe call and `?:` that suspend. The
-//! lambdas really suspend: the coroutine is seen part way. And in a `.kt` file (kompoz_file!). Locals bound to what a
+//! lambdas really suspend: the coroutine is seen part way. And in a `.kr` file (kompoz_file!). Locals bound to what a
 //! generic callee gives are typed as Kotlin infers them (`val got = anim.let { …; it.value }`, `anim.run { … }`,
 //! `xs.map { … }`, an `Animatable(0f)`'s value); `it` is the nearest lambda's that has one (`xs.forEach {
 //! scope.launch { delay(it.toLong()) } }`).
@@ -146,7 +146,7 @@ kompoz! {
     }
 }
 
-kompoz_file!("tests/kt/inline_suspend.kt");
+kompoz_file!("tests/kr/inline_suspend.kr");
 
 fn width(rule: &KompozTestRule, tag: &str) -> f32 {
     rule.on_node_with_tag(tag).get_unclipped_bounds_in_root().width()

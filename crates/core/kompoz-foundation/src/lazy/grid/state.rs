@@ -3,6 +3,10 @@
 //! kept by the item's key as items change), what its last layout showed, scrolling (a `ScrollableState` whose
 //! deltas measure the grid again at once), scrolling to an item at once or animated, and prefetching lines as it
 //! scrolls.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/lazy/grid/LazyGridScrollPosition.kt` (Copyright 2021 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::grid::LazyGridItemProvider;
 use super::layout_info::LazyGridLayoutInfo;

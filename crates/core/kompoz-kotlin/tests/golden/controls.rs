@@ -32,7 +32,7 @@ pub fn Controls() {
                 colors = CheckboxDefaults.colors(checked_color = Color::Blue),
             );
             TriStateCheckbox(
-                state = ToggleableState::On,
+                state = ::kompoz::ui::state::ToggleableState::On,
                 on_click = ::core::option::Option::None,
                 colors = CheckboxDefaults.colors_of_parts(checked_box_color = Color::Blue),
             );

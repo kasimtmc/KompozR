@@ -4,19 +4,19 @@
 
 `Canvas` (ve `Modifier.drawBehind`, `drawWithContent`, `drawWithCache`) bir `DrawScope` verir: çizgiler, dikdörtgenler, daireler, yaylar, yollar, resimler, metin, renk geçişleri; öğenin boyutunda, piksel cinsinden. KompozR'ın GPU çizicisi bunları Vulkan, Metal, WebGPU ya da (Windows'ta) Direct3D 11 ile; kenarları yumuşatılmış yollar, bulanık gölgeler, katmanlar ve karıştırma kiplerine kadar çizer.
 
-<!-- example: kt/graphics_animation/gauge.kt -->
+<!-- example: kr/graphics_animation/gauge.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.Offset
-import plyg.kompozr.graphics.Size
-import plyg.kompozr.graphics.Stroke
-import plyg.kompozr.graphics.StrokeCap
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.Size
+import dev.kompozr.graphics.Stroke
+import dev.kompozr.graphics.StrokeCap
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 // A Canvas draws with DrawScope's functions, in pixels of its size.
 @Kompozable
@@ -73,22 +73,24 @@ pub fn Gauge(fraction: f32) {
 
 `graphicsLayer` (saydamlık, ölçek, döndürme, kırpma, gölgeler, çizim efektleri), `Path` ve işlemleri, `ImageVector` ve Android'in vektör çizimleri, `ImageBitmap` (PNG, JPEG, WebP, GIF, BMP) ve renk uzayları Compose'daki gibi vardır.
 
+Kendi ressamınız Compose'daki gibi yazılır: `object : Painter() { override val intrinsicSize … ; override fun DrawScope.onDraw() { … } }`; saydamlığı, renk süzgecini ya da yerleşim yönünü kendisi uyguluyorsa `applyAlpha`, `applyColorFilter` ve `applyLayoutDirection` da ezilir (`true` döndürerek); bıraktıkları için `draw` onu bir katmana koyar. Rust'ta bu `Painter` özelliğidir (`intrinsic_size`, `on_draw`, `apply_…` kancaları; `AppliedPaint` bir ressamın aldıklarını tutar). `Modifier.dropShadow` ve `innerShadow`, `ui.graphics.shadow`'un dp cinsinden `Shadow(radius = 8.dp, spread = …, offset = DpOffset(…), color = …)`'unu (Rust'ta `ShapeShadow`) ya da onu piksel olarak kuran bir bloğu alır.
+
 ## Resimler: çözme, ekran dışında çizme, kaydetme
 
 Resimler gösterildikleri boyutta çözülür: `ImageRequestSize` (ve Coil'in istek boyutu) büyük bir fotoğrafın ikinin kuvvetleriyle küçültülerek çözülmesini sağlar; ekrana gidenin bir dokuya sığması için varsayılan olarak her yönde en çok 4096 px (Coil'in `maxBitmapSize`'ı). Bir fotoğrafı tam boyutunda düzenlemek için bunu isteyin: Rust'ta `ImageRequestSize::original()` (`decode_image(bytes, ImageRequestSize::original())`, BitmapFactory'nin `inSampleSize = 1`'i), bir Coil isteğinde ya da yükleyicisinde `maxBitmapSize(Size.ORIGINAL)`. `decode_image_oriented` bir kamera fotoğrafını EXIF yönünün dediği gibi dik çevirir.
 
 Bir resim, dosyasının söylediği renklerde gösterilir: JPEG'in, PNG'nin ya da WebP'nin ICC profili (Display P3, Adobe RGB, ProPhoto RGB ve benzerleri), PNG'nin cICP, sRGB, gAMA ve cHRM parçaları; ayarlanacak bir şey yoktur. Hangisi olduğunu `colorSpace` söyler (Rust: `color_space()`). Pikselleri o renklerde kalır, çizici onları çizerken çevirir; bu yüzden Display P3 bir fotoğraf sRGB olan kadar hızlı çözülür, geniş renkleri de HDR çıkışındaki ya da geniş gamuttaki bir pencerede görünür: `Modifier.windowColorMode(ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT)` (Android'in `Window.colorMode`'u), yerleşimi oradayken Android'de, macOS'ta ve web'de, ekran gösterebiliyorsa Display P3 ister. Bir fotoğraf görüntüleyici bunu ister; kareleri yarım kayan noktalı yaptığından, istemeyen bir pencere olduğu gibi kalır. `readPixels` ve `compress` sRGB verir. Uygulamanın elindeki ham pikseller de neyin içinde oldukları söylenirse aynı biçimde çizilir: `ImageBitmap::from_pixels_with_color_space(width, height, rgba, &ColorSpaces::DisplayP3)` ya da fotoğrafın kendi profiliyle `from_pixels_with_icc_profile` (Kotlin yazımında `ImageBitmap.fromPixelsWithColorSpace`, `fromPixelsWithIccProfile`); `from_pixels` onları sRGB sayar.
 
-Daha küçük çözülen bir JPEG bütünüyle çözülür, sonra piksellerinin ortalaması alınır; bir Coil isteğinde ya da yükleyicisinde `allowJpegDctScaling(true)` ile (isteğin seçimi yükleyicisininkinden önce gelir; Rust: `allow_jpeg_dct_scaling`, `decode_image` için `ImageRequestSize::with_jpeg_dct_scaling`), libjpeg'in `scale_denom`'u ve BitmapFactory'nin `inSampleSize`'ı gibi, çözülürken 1/2, 1/4 ya da 1/8'ine küçültülür. 37 MB'lik 8064 x 4536 bir fotoğraf o zaman 1/2'de yaklaşık yarı sürede, 1/4'te üçte birinde çözülür (tek masaüstü çekirdeğinde 340, 184 ve 130 ms), yolda da 146 MB yerine gösterilen bitmap kadar yer tutar. Resim iki yolda da aynı boyuttadır ve EXIF yönüne göre aynı biçimde çevrilir; pikselleri biraz farklıdır, bu yüzden her yolun resmi bellek önbelleğinde ayrıdır. Yalnız JPEG'ler içindir; web'de tarayıcının çözdüğü http(s) adreslerine etkisi yoktur.
+Daha küçük çözülen bir JPEG'in satırlarının ortalaması, her resminki gibi (aşağıda), çözülürken alınır; bir Coil isteğinde ya da yükleyicisinde `allowJpegDctScaling(true)` ile (isteğin seçimi yükleyicisininkinden önce gelir; Rust: `allow_jpeg_dct_scaling`, `decode_image` için `ImageRequestSize::with_jpeg_dct_scaling`), libjpeg'in `scale_denom`'u ve BitmapFactory'nin `inSampleSize`'ı gibi, çözülürken 1/2, 1/4 ya da 1/8'ine küçültülür. 37 MB'lik 8064 x 4536 bir fotoğraf o zaman 1/2'de yaklaşık yarı sürede, 1/4'te üçte birinde çözülür (tek masaüstü çekirdeğinde 340, 184 ve 130 ms). Resim iki yolda da aynı boyuttadır ve EXIF yönüne göre aynı biçimde çevrilir; pikselleri biraz farklıdır, bu yüzden her yolun resmi bellek önbelleğinde ayrıdır. Yalnız JPEG'ler içindir; web'de tarayıcının çözdüğü http(s) adreslerine etkisi yoktur.
 
-<!-- example: kt/graphics_animation/photo.kt -->
+<!-- example: kr/graphics_animation/photo.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.graphics.ContentScale
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.coil.*
+import dev.kompozr.graphics.ContentScale
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
 
 // A camera's photo in a gallery: a JPEG much bigger than its place, scaled down as it is decoded.
 @Kompozable
@@ -121,21 +123,51 @@ pub fn GalleryPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 }
 ```
 
-Daha küçük istenen bir PNG ya da WebP çözülürken satır satır küçültülür, yani hiçbir zaman bütünüyle bellekte olmaz: 1/8'e çözülen 3000 x 2000'lik bir PNG 24 MB yerine en çok 0,7 MB tutar, pikselleri de bütün resmin ortalamasıyla bitine kadar aynıdır. HEIC ve AVIF fotoğraflarını sistemin çözücüsü küçük çözer (Android'in BitmapFactory'si, Windows'un WIC'i, macOS'un ImageIO'su); dosyada istenenden küçük olmayan bir küçük resim varsa (bir telefonun HEIC'inde vardır) onun yerine o çözülür: bir PC'de 250 px'te gösterilen 4000 x 3000'lik bir HEIC 254 ms yerine 65 ms sürdü. İkisi için de ayarlanacak bir şey yoktur.
+Daha küçük istenen bir PNG, WebP, JPEG, GIF ya da BMP çözülürken satır satır küçültülür, yani hiçbir zaman bütünüyle bellekte olmaz: 1/8'e çözülen 3000 x 2000'lik bir PNG, JPEG ya da BMP 24 MB yerine en çok 0,4 ile 0,8 MB tutar, pikselleri de bütün resmin ortalamasıyla bitine kadar aynıdır. HEIC ve AVIF fotoğraflarını sistemin çözücüsü küçük çözer (Android'in BitmapFactory'si, Windows'un WIC'i, macOS'un ImageIO'su); dosyada istenenden küçük olmayan bir küçük resim varsa (bir telefonun HEIC'inde vardır) onun yerine o çözülür: bir PC'de 250 px'te gösterilen 4000 x 3000'lik bir HEIC 254 ms yerine 65 ms sürdü. İkisi için de ayarlanacak bir şey yoktur.
 
-Boyutun ne kadar tam tutturulacağı Coil'in `precision`'ıdır. Bir isteğin varsayılanı olan `Precision.EXACT` resmi tam çözülen boyuta getirir (`scale`'in dediği gibi içine sığdırarak ya da onu kaplayarak, büyüterek de): önce ikinin bir kuvvetiyle küçük çözer, kalanının ortalamasını alır; istek bir şey demediğinde `AsyncImage`'ın istediği `Precision.INEXACT` ikinin kuvvetinde kalır (resim en az o kadar büyüktür) ve çizerken ölçeklemeyi boyayıcıya bırakır. `ImageRequest.Builder(context).data(uri).size(300, 300).precision(Precision.EXACT)`, bir yükleyicinin istekleri için `ImageLoader.Builder(context).precision(…)` (Rust: `.precision(Precision::Exact)`). Coil olmadan `decodeImage(bytes, ImageRequestSize.new(300, 300, false).withExact(true))` 4000 x 3000'lik bir fotoğraf için 300 x 225 verir (Rust: `decode_image(&bytes, ImageRequestSize::new(300, 300, false).with_exact(true))`); `exactImageSize` bunun hangi boyut olduğunu söyler, `resizeExact` bir bitmap'i öyle yeniden örnekler.
+Elde yalnızca çözüldüğü bitmap (küçültülmüş bir bitmap) varken bir resmin kendi boyutu, hiçbir şey çözülmeden yalnızca dosyasının üstbilgisinden okunur — Android'in `BitmapFactory.Options(inJustDecodeBounds = true)`'su: `imageSize(path)` boyutu gösterildiği gibi, dosyanın EXIF yönü uygulanmış olarak verir (yan yatık saklanan bir fotoğrafın eni boyu yer değiştirir); JPEG, PNG, WebP, GIF, BMP, HEIC ve AVIF için; Android'de sistemin seçicisinden gelen bir `content://` URI'si için de. Dosyanın yalnızca baş kısmı okunur, aradakinin üstünden atlanır (ağ diskindeki 50 MB'lık bir fotoğraf birkaç küçük okumaya mal olur); resim olmayan bir dosya için sonuç yoktur. `imageSizeOfBytes(bytes)` aynısını baytlar için yapar; Rust'ta `image_size_of_reader` herhangi bir `Read + Seek`'ten okur, `decode_image_bounds(reader, policy)` de saklandığı haliyle boyutu, bir politikanın okuduğu yönü ve MIME türünü verir (BitmapFactory'nin `outWidth`, `outHeight`, `outMimeType`'ı). Yön, `decodeImageOriented`'ın bir resmi döndürdüğü kodla okunur; boyut, resmin tam çözüldüğündeki boyutudur.
 
-Bir Ultra HDR fotoğraf (Android kameralarının yazdığı gibi kazanç haritalı bir JPEG), istek fazlasına izin vermedikçe SDR resmiyle gösterilir: bir Coil isteğinde ya da yükleyicisinde `allowHdr(true)` ile (Rust: `allow_hdr`, `decode_image` için `ImageRequestSize::with_allow_hdr`) ekranın o an gösterebildiği kadar parlaktır; fotoğraf oradayken penceresi, HDR videoda olduğu gibi HDR çıkışındadır. Tek fotoğraf gösteren bir görüntüleyici bunu ister, bir fotoğraf ızgarası istemez. Kırpma, yakınlaştırma ve EXIF yönü iki yolda da aynıdır; ekranda ya da platformda HDR yoksa SDR resmi gösterilir. Bir `ImageBitmap`'in kazanç haritası, Android'in `Bitmap.getGainmap`'i gibi `gainmap()`'tir (`set_gainmap` ona bir tane verir); `decode_gainmap` bir dosyanınkini bütünüyle okur.
-
-<!-- example: kt/graphics_animation/viewed.kt -->
+<!-- example: kr/graphics_animation/resolution.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.graphics.ContentScale
-import plyg.kompozr.lifecycle.ActivityInfo
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.*
+import dev.kompozr.graphics.*
+
+// A file's "Resolution" row in its details: the picture's size as shown (a camera's portrait photo, stored on its
+// side, turned by its EXIF orientation), read from the file's header alone, nothing decoded. Null for what isn't an
+// image.
+fun resolution(path: String): String? {
+    val size = imageSize(path) ?: return null
+    return "${size.width} × ${size.height}"
+}
+```
+
+<!-- example: rs/graphics_animation/resolution.rs -->
+```rust
+use kompoz::graphics::*;
+
+// A file's "Resolution" row in its details: the picture's size as shown (a camera's portrait photo, stored on its
+// side, turned by its EXIF orientation), read from the file's header alone, nothing decoded. None for what isn't an
+// image.
+pub fn resolution(path: &str) -> Option<String> {
+    let size = image_size(path)?;
+    Some(format!("{} × {}", size.width, size.height))
+}
+```
+
+Boyutun ne kadar tam tutturulacağı Coil'in `precision`'ıdır. Bir isteğin varsayılanı olan `Precision.EXACT` resmi tam çözülen boyuta getirir (`scale`'in dediği gibi içine sığdırarak ya da onu kaplayarak, büyüterek de): önce ikinin bir kuvvetiyle küçük çözer, kalanının ortalamasını alır; istek bir şey demediğinde `AsyncImage`'ın istediği `Precision.INEXACT` ikinin kuvvetinde kalır (resim en az o kadar büyüktür) ve çizerken ölçeklemeyi boyayıcıya bırakır. `ImageRequest.Builder(context).data(uri).size(300, 300).precision(Precision.EXACT)`, bir yükleyicinin istekleri için `ImageLoader.Builder(context).precision(…)` (Rust: `.precision(Precision::Exact)`). Coil olmadan `decodeImage(bytes, ImageRequestSize(300, 300, false).withExact(true))` 4000 x 3000'lik bir fotoğraf için 300 x 225 verir (Rust: `decode_image(&bytes, ImageRequestSize::new(300, 300, false).with_exact(true))`); `exactImageSize` bunun hangi boyut olduğunu söyler, `resizeExact` bir bitmap'i öyle yeniden örnekler.
+
+Bir Ultra HDR fotoğraf (Android kameralarının yazdığı gibi kazanç haritalı bir JPEG), istek fazlasına izin vermedikçe SDR resmiyle gösterilir: bir Coil isteğinde ya da yükleyicisinde `allowHdr(true)` ile (Rust: `allow_hdr`, `decode_image` için `ImageRequestSize::with_allow_hdr`) ekranın o an gösterebildiği kadar parlaktır; fotoğraf oradayken penceresi, HDR videoda olduğu gibi HDR çıkışındadır. Tek fotoğraf gösteren bir görüntüleyici bunu ister, bir fotoğraf ızgarası istemez. Kırpma, yakınlaştırma ve EXIF yönü iki yolda da aynıdır; ekranda ya da platformda HDR yoksa SDR resmi gösterilir. Bir `ImageBitmap`'in kazanç haritası, Android'in `Bitmap.getGainmap`'i gibi `gainmap()`'tir (`set_gainmap` ona bir tane verir); `decode_gainmap` bir dosyanınkini bütünüyle okur.
+
+<!-- example: kr/graphics_animation/viewed.kr -->
+```kotlin
+package guide.graphics
+
+import dev.kompozr.coil.*
+import dev.kompozr.graphics.ContentScale
+import dev.kompozr.lifecycle.ActivityInfo
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.*
 
 // One photo, looked at: an Ultra HDR one as bright as the display shows it, a Display P3 one in all its colors.
 @Kompozable
@@ -170,13 +202,13 @@ pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 
 Animasyonlu GIF'leri ve WebP'leri `AsyncImage` ve boyacılar, bir URI'den ya da baytlardan, her platformda KompozR'ın kendi çözücüleriyle oynatır: her kareyi dosyanın dediği kadar (10 ms ve daha kısasını, tarayıcılar gibi, 100 ms), dosyanın dediği kez. Yeni bir kare yalnızca çizilir (yeniden birleştirme de yerleşim de olmaz), hemen öncesinde bir işçi iş parçacığında çözülür; kaç kare olursa olsun bellekte iki kadarı durur. Çizilmediği yerde — kaydırılıp gittiğinde, pencere simge durumundayken, uygulama arka plandayken — durur, sonra kaldığı yerden sürer. İstekte coil-gif'teki gibi `repeatCount` (`ImageRequest.REPEAT_INFINITE`, varsayılan olarak `ENCODED_LOOP_COUNT`), `onAnimationStart`, `onAnimationEnd` vardır; bir istekte ya da yükleyicide `allowAnimation(false)` yalnız ilk kareyi gösterir. `decode_image` ilk kareyi verir; `ImageRequestSize::with_allow_animation(true)` ile ötekileri bitmap'in `animation()`'ı verir.
 
-<!-- example: kt/graphics_animation/sticker.kt -->
+<!-- example: kr/graphics_animation/sticker.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.coil.*
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
 
 // An animated sticker (a GIF or a WebP) played twice, then told of; where `still`, its first frame alone.
 @Kompozable
@@ -223,13 +255,13 @@ Bitmap'ler PNG ya da JPEG olarak yazılır: Android'in `Bitmap.compress`'i gibi 
 
 Bir bitmap üzerindeki tuvalin çizdiği, tuval giderken — deyiminin ya da bloğunun sonunda — bitmap'e ulaşır; pikselleri ondan sonra okuyun.
 
-<!-- example: kt/graphics_animation/framed.kt -->
+<!-- example: kr/graphics_animation/framed.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.graphics.*
-import plyg.kompozr.ui.Canvas
-import plyg.kompozr.ui.Paint
+import dev.kompozr.graphics.*
+import dev.kompozr.ui.Canvas
+import dev.kompozr.ui.Paint
 
 // A photo at its full size with a frame round it, written as a JPEG with the photo's EXIF metadata (marked
 // upright: its pixels were turned as it said). A bitmap bigger than the GPU's textures is drawn in tiles.
@@ -274,13 +306,13 @@ pub fn framed(photo_file: &[u8], border: i32) -> Option<Vec<u8>> {
 
 Bir JPEG, renklerinin ICC profilini ve bir kazanç haritasını da alır: `JpegOptions.withIccProfile(readIccProfile(photoFile))` bir bitmap'in piksellerini fotoğrafın kendi renklerinde yazar (örneğin Display P3; o olmadan sRGB; `encodeJpegWith` zaten o renklerde olan ham pikselleri alır), `withGainmap(gainmap)` onu bir Ultra HDR fotoğraf yapar; kazanç haritası bilmeyen, SDR resmi gösterir. `decodeGainmap(photoFile)` bir dosyanın kazanç haritasını saklandığı gibi, `withAllowHdr(true)` ile çözülen bir fotoğrafın `gainmap()`'i onunla birlikte çevrilmiş ve küçültülmüş olanı verir: `gainmapContents`'i, fotoğraf gibi kırpılacak, çevrilecek, bükülecek bir bitmap'tir.
 
-<!-- example: kt/graphics_animation/cropped.kt -->
+<!-- example: kr/graphics_animation/cropped.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.graphics.*
-import plyg.kompozr.ui.Canvas
-import plyg.kompozr.ui.Paint
+import dev.kompozr.graphics.*
+import dev.kompozr.ui.Canvas
+import dev.kompozr.ui.Paint
 
 // A part of a photo written as a JPEG: an Ultra HDR one stays one, its gain map (a smaller picture of its own,
 // stretched over the photo) cropped the same, and a photo in colors of its own (a phone's, Display P3) is written in
@@ -336,21 +368,21 @@ pub fn cropped(photo_file: &[u8], left: f32, top: f32, width: f32, height: f32) 
 
 `animate*AsState`, hedefi her değiştiğinde bir değeri hedefine doğru canlandırır; `AnimatedVisibility` içeriği canlandırarak gösterip gizler.
 
-<!-- example: kt/graphics_animation/expand.kt -->
+<!-- example: kr/graphics_animation/expand.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.animation.AnimatedVisibility
-import plyg.kompozr.animation.animateColorAsState
-import plyg.kompozr.animation.animateDpAsState
-import plyg.kompozr.animation.tween
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.testTag
+import dev.kompozr.animation.AnimatedVisibility
+import dev.kompozr.animation.animateColorAsState
+import dev.kompozr.animation.animateDpAsState
+import dev.kompozr.animation.tween
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.testTag
 
 @Kompozable
 fun ExpandingCard() {

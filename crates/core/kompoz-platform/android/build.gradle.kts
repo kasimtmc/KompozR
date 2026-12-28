@@ -24,3 +24,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    // How a Bundle crosses JNI (KompozBundleWire: plain Kotlin) tested on the host: `testDebugUnitTest`.
+    testImplementation("junit:junit:4.13.2")
+}

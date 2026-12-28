@@ -7,6 +7,9 @@
 //! [`InputFieldWithExpanded`](SearchBarDefaults::InputFieldWithExpanded) (`InputField(state, onSearch, expanded,
 //! onExpandedChange, …)`) and [`StringInputField`](SearchBarDefaults::StringInputField) (`InputField(query:
 //! String, onQueryChange, …)`); the last two are deprecated, as Compose's 1.6 deprecated them for the first.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/SearchBar.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated members, kept public as Compose has them, are built and called as the others)
 #![allow(deprecated)]
@@ -175,9 +178,7 @@ impl SearchBarDefaults {
     /// `initial_offset_limit` until the bar is measured, the content's from `initial_content_offset`).
     ///
     /// Kotlin: `enterAlwaysSearchBarScrollBehavior(initialOffset: Float = 0f, initialOffsetLimit: Float = -Float.MAX_VALUE, initialContentOffset: Float = 0f, canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float> = MotionSchemeKeyTokens.DefaultEffects.value(), flingAnimationSpec: DecayAnimationSpec<Float> = rememberSplineBasedDecay(), reverseLayout: Boolean = false): SearchBarScrollBehavior`
-    #[deprecated(
-        note = "Use `enterAlwaysSearchBarScrollBehavior` that accepts a `SearchBarScrollState` parameter. (Rust: `enter_always_search_bar_scroll_behavior(scroll_state = …)`)"
-    )]
+    #[deprecated(note = "Use `enterAlwaysSearchBarScrollBehavior` that accepts a `SearchBarScrollState` parameter.")]
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn enter_always_search_bar_scroll_behavior_with_offsets(

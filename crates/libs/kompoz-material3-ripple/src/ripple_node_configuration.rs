@@ -1,5 +1,8 @@
 //! What a ripple node shows (Compose's RippleNodeConfiguration.kt): its bounds, radius and color, and for each kind
 //! of interaction how it shows it.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/ripple/RippleNodeConfiguration.kt` (Copyright 2026 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_animation::{AnimationSpec, FiniteAnimationSpec};
 use kompoz_graphics::{ColorProducer, Dp, Shape};

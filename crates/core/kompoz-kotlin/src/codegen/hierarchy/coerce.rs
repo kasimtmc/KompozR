@@ -67,10 +67,11 @@ impl Gen<'_, '_> {
         {
             return self.user_class_rust(&f).is_some_and(|c| !c.is_dyn() && c.shape != Shape::Interface);
         }
-        let (Ty::Named(f, _), Ty::Named(t, _)) = (from.non_null(), to.non_null()) else { return false };
+        let (Ty::Named(f, fa), Ty::Named(t, _)) = (from.non_null(), to.non_null()) else { return false };
         // ((stage 18) an API class's value where an API interface it is is, Rust's conversion: `HslAdjustment` an
-        // `Effect`)
-        if self.api_converts(&f, &t) {
+        // `Effect`; (stage 20) not one of type arguments the place tells — `Arrangement.spacedBy(8.dp)`'s
+        // `HorizontalOrVerticalArrangement<A>`, a Row's or a Column's by where it goes —, only a value of the type itself)
+        if fa.is_empty() && self.api_converts(&f, &t) {
             return true;
         }
         // ((stage 14 FINAL-T) one class of other type arguments: by its variance; (stage 16 K4) an interface's
@@ -219,6 +220,15 @@ impl Gen<'_, '_> {
         } else if is_any(&to.non_null()) {
             let kt = self.kt(span);
             let f = self.fresh("any", span);
+            // ((stage 20) a nullable value — `other()` of a `String?` given to a `vararg Any?` —: what it holds made
+            // the shared object, `null` left null)
+            if from.is_nullable() {
+                let x = self.fresh("x", span);
+                return quote_spanned!(span=> ::core::option::Option::map(#v, |#x| {
+                    let #f: ::std::rc::Rc<dyn #kt::KtObject> = ::std::rc::Rc::new(#x);
+                    #f
+                }));
+            }
             quote_spanned!(span=> { let #f: ::std::rc::Rc<dyn #kt::KtObject> = ::std::rc::Rc::new(#v); #f })
         } else if let Ty::Named(f, _) = from.non_null()
             && self.api_converts(&f, &t)

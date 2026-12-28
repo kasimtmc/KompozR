@@ -1,5 +1,8 @@
 //! Compose's MyersDiff (a port of the Myers diff algorithm in androidx.compose.ui.node): the fewest insertions and
 //! removals that turn one list into the other, as diagonals of matches; no moves.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/node/MyersDiff.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 /// What the diff asks and tells: whether two items match, and the steps that turn the old list into the new one.
 pub(crate) trait DiffCallback {

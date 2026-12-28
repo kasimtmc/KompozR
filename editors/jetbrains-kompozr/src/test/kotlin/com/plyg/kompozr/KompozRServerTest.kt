@@ -1,5 +1,6 @@
 package com.plyg.kompozr
 
+import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,9 +39,28 @@ class KompozRServerTest {
     fun `Rust sources with kompoz are told from plain Rust`() {
         assertTrue(KompozRServer.hasKompoz("kompoz! {\n    fun A() {}\n}\n"))
         assertTrue(KompozRServer.hasKompoz("let p = kompoz![Text(\"a\")];"))
-        assertTrue(KompozRServer.hasKompoz("kompoz::kompoz_file!(\"src/main.kt\");"))
+        assertTrue(KompozRServer.hasKompoz("kompoz::kompoz_file!(\"src/main.kr\");"))
         assertFalse(KompozRServer.hasKompoz("fn main() { println!(\"kompoz\"); }"))
         assertFalse(KompozRServer.hasKompoz("my_kompoz! {}"))
+    }
+
+    @Test
+    fun `a Cargo toml that names a KompozR package is the server's, as TOML`() {
+        assertTrue(KompozRServer.isManifest("Cargo.toml"))
+        assertFalse(KompozRServer.isManifest("Cargo.lock"))
+        assertFalse(KompozRServer.isManifest("rustfmt.toml"))
+        assertTrue(KompozRServer.namesKompozR("[dependencies]\nkompoz = \"0.4\"\n"))
+        assertTrue(KompozRServer.namesKompozR("[dependencies]\nkompoz-camera = { version = \"0.4\", optional = true }\n"))
+        assertTrue(KompozRServer.namesKompozR("[dependencies.kompoz-camera]\nversion = \"0.4\"\n"))
+        assertTrue(KompozRServer.namesKompozR("[dependencies]\nkompoz-camera.workspace = true\n"))
+        assertTrue(KompozRServer.namesKompozR("[dependencies]\ncamera = { package = \"kompoz-camera\", version = \"0.4\" }\n"))
+        assertTrue(KompozRServer.namesKompozR("[workspace.dependencies]\n\"kompoz\" = \"0.4\"\n"))
+        assertFalse(KompozRServer.namesKompozR("[package]\nname = \"app\"\n\n[dependencies]\nserde = \"1\"\n"))
+        assertFalse(KompozRServer.namesKompozR("[dependencies]\nmy-kompoz = \"1\"\nkompozer = \"1\"\n"))
+        assertFalse(KompozRServer.namesKompozR("# about kompoz, a word in a comment's sentence\n"))
+        assertEquals("toml", KompozRServer.languageId("Cargo.toml"))
+        assertEquals("kompozr", KompozRServer.languageId("main.KR"))
+        assertEquals("rust", KompozRServer.languageId("main.rs"))
     }
 
     private val linux = KompozRServer.Platform.OTHER
@@ -131,6 +151,57 @@ class KompozRServerTest {
         assertEquals(inWorkspace.path, KompozRServer.find("", emptyMap(), member, linux, emptyList()).server)
         val inCheckout = built(File(checkout, "target/release/kompoz-lsp"), 2_000_000)
         assertEquals(inCheckout.path, KompozRServer.find("", emptyMap(), member, linux, emptyList()).server)
+    }
+
+    // editors/server-lookup.json: the rule both editors find kompoz-lsp by, and its cases, which the VS Code
+    // extension's tests run too.
+    @Test
+    fun `kompoz-lsp is found for a file as editors' server-lookup json says`() {
+        val cases = JsonParser.parseString(File("../server-lookup.json").readText()).asJsonObject.getAsJsonArray("cases")
+        assertTrue(cases.size() > 0)
+        for (element in cases) {
+            val case = element.asJsonObject
+            val name = case.get("name").asString
+            val root = temp.newFolder()
+            fun at(path: String) = File(root, path)
+            for ((path, value) in case.getAsJsonObject("files").entrySet()) {
+                val file = at(path)
+                if (value.asJsonPrimitive.isNumber) {
+                    built(file, value.asLong * 1000)
+                } else {
+                    file.parentFile.mkdirs()
+                    file.writeText(value.asString)
+                }
+            }
+            val env = buildMap {
+                case.getAsJsonObject("env")?.entrySet()?.forEach { (k, v) -> put(k, at(v.asString).path) }
+                case.getAsJsonObject("rawEnv")?.entrySet()?.forEach { (k, v) -> put(k, v.asString) }
+                putIfAbsent("PATH", at("none").path)
+            }
+            val open = at(case.get("open").asString)
+            val folder = case.getAsJsonArray("folders").firstOrNull()?.let { at(it.asString) }
+            fun expected(key: String) = case.get(key).takeUnless { it.isJsonNull }?.let { at(it.asString).path }
+            assertEquals(name, expected("workspace"), KompozRServer.workspaceOf(open)?.path)
+            val setting = case.get("setting")?.asString ?: ""
+            val found = KompozRServer.find(setting, env, KompozRServer.projectOf(open, folder), linux, emptyList(), file = open)
+            assertEquals(name, expected("server"), found.server)
+            case.getAsJsonArray("looked")?.let { looked ->
+                assertEquals(name, looked.map { if (it.asString == "PATH") "PATH" else at(it.asString).path }, found.looked)
+            }
+        }
+    }
+
+    @Test
+    fun `a file's server runs for its workspace, else the project it is in, else its own directory`() {
+        val project = temp.newFolder("project")
+        val nested = File(project, "checkout").apply { mkdirs() }
+        File(nested, "Cargo.toml").writeText("[workspace]\n")
+        assertEquals(nested, KompozRServer.rootOf(File(nested, "src/app.kr"), project))
+        assertEquals(project, KompozRServer.rootOf(File(project, "ui/app.kr"), project))
+        val elsewhere = temp.newFolder("notes")
+        assertEquals(elsewhere, KompozRServer.rootOf(File(elsewhere, "a.kr"), project))
+        assertEquals(null, KompozRServer.projectOf(File(elsewhere, "a.kr"), project))
+        assertEquals(null, KompozRServer.projectOf(File(temp.root, "project-two/a.kr"), project))
     }
 
     @Test

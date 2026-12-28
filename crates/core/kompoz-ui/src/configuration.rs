@@ -16,6 +16,10 @@
 //! touchscreen of the media the platform reports (a physical keyboard: `KEYBOARD_QWERTY`; a coarse pointer:
 //! `TOUCHSCREEN_FINGER`). A Java `Configuration` is a mutable object: [`Configuration`] is shared as one (clones are
 //! the same object), its fields Kotlin's properties.
+//!
+//! Closely adapted, in whole or in part, from the Android Open Source Project's
+//! `frameworks/base/core/java/android/content/res/Configuration.java` (Copyright The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use std::cell::RefCell;
 use std::fmt;

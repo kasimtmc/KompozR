@@ -1,9 +1,9 @@
-//! (stage 18) Where KompozR's own engine plays its sound on the web: an `AudioContext` per stream (media.js's
-//! `soundOpen`), the engine's [`SoundFeed`] read at each turn of the platform's loop (the module has no threads:
+//! (stage 18) Where KompozR's own engine plays its sound on the web: an `AudioContext` per stream (kompoz-audio's
+//! [`WebSound`](kompoz_audio::device::web::WebSound): its audio.js's `soundOpen`, since stage 20), the engine's [`SoundFeed`] read at each turn of the platform's loop (the module has no threads:
 //! [`SoundDevice::service`]) and scheduled on it as buffers one after another, a few hundred milliseconds ahead. The
 //! clock is the frame being heard: what was taken less what is scheduled and not played and the context's latency.
 //! While the page is hidden (no animation frames, its timers slowed) the turns come from a worker's timer and the
-//! sound is scheduled further ahead (media.js's `soundTicker`, `soundTarget`).
+//! sound is scheduled further ahead (audio.js's `soundTicker`, `soundTarget`).
 //!
 //! A context that isn't heard — a browser with no sound output (Firefox's context doesn't start then, as its media
 //! elements fail to play), one the page's user hasn't allowed yet, or one whose time stands still — would hold that
@@ -74,8 +74,8 @@ impl Hearing {
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod device {
-    use super::super::sys;
     use super::{Hearing, Turn};
+    use kompoz_audio::device::web::WebSound;
     use kompoz_media_engine::software_video::sound::{SoundDevice, SoundDeviceOpener, SoundFeed, SoundFormat};
     use std::sync::Arc;
 
@@ -83,7 +83,7 @@ mod device {
     const LEAST_FRAMES: usize = 1024;
 
     struct WebSoundDevice {
-        handle: u32,
+        sound: WebSound,
         feed: Arc<SoundFeed>,
         format: SoundFormat,
         running: bool,
@@ -95,7 +95,7 @@ mod device {
 
     impl WebSoundDevice {
         fn latency_us(&self) -> i64 {
-            (sys::sound_latency(self.handle) * 1e6) as i64
+            (self.sound.latency() * 1e6) as i64
         }
 
         fn now_us(&self) -> i64 {
@@ -125,9 +125,9 @@ mod device {
             }
             self.running = running;
             // (the clock stands at the frame heard: what is scheduled counted as the device's while paused)
-            let ahead = sys::sound_ahead(self.handle).unwrap_or(0.0);
+            let ahead = self.sound.ahead().unwrap_or(0.0);
             self.feed.set_latency_us(self.latency_us() + (ahead * 1e6) as i64);
-            sys::sound_run(self.handle, running);
+            self.sound.run(running);
             self.feed.set_running(running);
             if running {
                 let now = self.now_us();
@@ -148,7 +148,7 @@ mod device {
                 return;
             }
             // (a context that isn't heard: its sound taken at real time and dropped, the clock going on)
-            let time = sys::sound_time(self.handle);
+            let time = self.sound.time();
             match self.hearing.turn(time, self.now_us(), self.format.rate) {
                 Turn::Unheard { first, frames } => {
                     if first {
@@ -157,7 +157,7 @@ mod device {
                              silent",
                             if time.is_some() { "runs, its time standing still" } else { "doesn't run" }
                         ));
-                        sys::sound_flush(self.handle);
+                        self.sound.flush();
                     }
                     self.drop_frames(frames);
                     return;
@@ -168,9 +168,9 @@ mod device {
                 Turn::Heard { again: false } | Turn::Waiting => {}
             }
             // (the context not running yet: nothing taken, the clock waits)
-            let Some(ahead) = sys::sound_ahead(self.handle) else { return };
+            let Some(ahead) = self.sound.ahead() else { return };
             let rate = f64::from(self.format.rate);
-            let want = ((sys::sound_target() - ahead) * rate) as usize;
+            let want = ((WebSound::target() - ahead) * rate) as usize;
             if want < LEAST_FRAMES {
                 return;
             }
@@ -178,19 +178,13 @@ mod device {
             self.samples.resize(want * c, 0.0);
             let frames = self.feed.pull_scheduled(&mut self.samples, (ahead * rate) as i64);
             if frames > 0 {
-                sys::sound_queue(self.handle, &self.samples[..frames * c], c);
+                self.sound.queue(&self.samples[..frames * c]);
             }
             self.feed.set_latency_us(self.latency_us());
         }
 
         fn flush(&mut self) {
-            sys::sound_flush(self.handle);
-        }
-    }
-
-    impl Drop for WebSoundDevice {
-        fn drop(&mut self) {
-            sys::sound_close(self.handle);
+            self.sound.flush();
         }
     }
 
@@ -198,12 +192,9 @@ mod device {
     pub(in crate::web) fn opener() -> SoundDeviceOpener {
         Arc::new(|format: SoundFormat, feed: Arc<SoundFeed>| {
             let format = SoundFormat { rate: format.rate, channels: format.channels.clamp(1, 2) };
-            let handle = sys::sound_open(format.rate, format.channels as u32);
-            if handle == 0 {
-                return Err("no AudioContext".into());
-            }
+            let sound = WebSound::open(format.rate, format.channels, false).ok_or("no AudioContext")?;
             Ok(Box::new(WebSoundDevice {
-                handle,
+                sound,
                 feed,
                 format,
                 running: false,

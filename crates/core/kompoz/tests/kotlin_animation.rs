@@ -1,7 +1,7 @@
 //! animation-core's value layer in Kotlin's syntax, as a Compose user writes it: an Animatable animated to targets
 //! in a LaunchedEffect (`anim.animateTo(1f, tween(300))`), along a spring, keyframes (`1.3f at 100 using …`) with a
 //! block of the Animatable as its receiver, an infinite repeat; bounds and a decay; an Animatable of offsets given
-//! as `Animatable<Offset, AnimationVector2D>`; the suspend `animate`; and in a `.kt` file (kompoz_file!) a color
+//! as `Animatable<Offset, AnimationVector2D>`; the suspend `animate`; and in a `.kr` file (kompoz_file!) a color
 //! Animatable, an AnimationState's decay, `animate` of offsets through their converter, a MutatorMutex. The same
 //! behaviour crates/core/kompoz-animation/tests checks in Rust.
 
@@ -93,7 +93,7 @@ kompoz! {
     }
 }
 
-kompoz_file!("tests/kt/animation.kt");
+kompoz_file!("tests/kr/animation.kr");
 
 // ---- kompoz! ----------------------------------------------------------------------------------------------------
 

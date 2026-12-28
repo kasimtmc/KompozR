@@ -290,6 +290,9 @@ pub fn init_segment(track: &StreamTrack) -> Result<Vec<u8>, String> {
         sample_rate: get("SamplingRate").and_then(|r| r.parse().ok()).unwrap_or(48000),
         codec,
         language: track.language.as_deref().map(iso639_2).unwrap_or("und").to_string(),
+        rotation_degrees: 0,
+        colour: None,
+        edit_media_time: None,
     }]))
 }
 

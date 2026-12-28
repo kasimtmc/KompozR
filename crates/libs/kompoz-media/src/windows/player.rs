@@ -96,10 +96,11 @@ use ::windows::Win32::System::Variant::{VT_CLSID, VT_I8, VT_LPWSTR, VT_UI4, VT_U
 use ::windows_core::{BSTR, GUID, HRESULT, Interface, implement};
 use kompoz_gpu::device::{ExternalTarget, Format as GpuFormat};
 use kompoz_gpu::{HdrEncoding, VideoTarget};
-use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
+use kompoz_media_engine::audio::{AudioEffects, AudioTap, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FailedSession, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind,
-    SessionListener, UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
+    SessionListener, UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client,
+    set_platform_playback_engine_factory,
 };
 use kompoz_media_engine::software_video::SoftwareEngine;
 use kompoz_media_engine::{
@@ -138,6 +139,17 @@ const SEEK_DETOUR_MS: i64 = 1_000;
 const KEY_FRAME_SEARCH: usize = 1000;
 /// How long the audio stream asked for stays the same before the playing engine is switched to it.
 const AUDIO_SETTLE: Duration = Duration::from_millis(100);
+/// An audio stream switch (`ApplyStreamSelections`, which reconfigures the engine's pipeline on its own threads) is
+/// taken as landed once this long has passed, the engine isn't seeking and — playing — its position has moved on;
+/// whatever it says, after [`SWITCH_LIMIT`]. The source isn't opened again (a variant chosen) before.
+const SWITCH_SETTLE: Duration = Duration::from_millis(500);
+const SWITCH_LIMIT: Duration = Duration::from_secs(4);
+/// A source opened again (a variant chosen) plays on once its position is this far past where it was taken back.
+const RELOAD_PLAYED_ON_MS: i64 = 100;
+/// How long a release waits for the render thread to end, and for the engine to shut down (before and after the
+/// session's media sources are shut down to free a session stuck on them): a release returns whatever the engine
+/// does.
+const RELEASE_WAIT: Duration = Duration::from_secs(3);
 const TICK: Duration = Duration::from_millis(4);
 const IDLE_TICK: Duration = Duration::from_millis(50);
 const ACTIVE: Duration = Duration::from_secs(1);
@@ -273,7 +285,10 @@ fn acquire_device() -> Result<Arc<Device>, String> {
 // ---- PROPVARIANTs ----
 
 /// A PROPVARIANT's value read by `read`, the variant cleared after.
-fn with_variant<T>(v: ::windows_core::Result<PROPVARIANT>, read: impl FnOnce(&PROPVARIANT) -> Option<T>) -> Option<T> {
+pub(super) fn with_variant<T>(
+    v: ::windows_core::Result<PROPVARIANT>,
+    read: impl FnOnce(&PROPVARIANT) -> Option<T>,
+) -> Option<T> {
     let mut v = v.ok()?;
     let out = read(&v);
     // SAFETY: a variant the call gave us, cleared once.
@@ -281,7 +296,7 @@ fn with_variant<T>(v: ::windows_core::Result<PROPVARIANT>, read: impl FnOnce(&PR
     out
 }
 
-fn variant_u64(v: &PROPVARIANT) -> Option<u64> {
+pub(super) fn variant_u64(v: &PROPVARIANT) -> Option<u64> {
     // SAFETY: the union read as its type says.
     unsafe {
         let a = &v.Anonymous.Anonymous;
@@ -311,7 +326,7 @@ fn variant_guid(v: &PROPVARIANT) -> Option<GUID> {
     }
 }
 
-fn i8_variant(value: i64) -> PROPVARIANT {
+pub(super) fn i8_variant(value: i64) -> PROPVARIANT {
     let mut v = PROPVARIANT::default();
     // SAFETY: a zeroed variant made a VT_I8 one (nothing to free).
     unsafe {
@@ -457,7 +472,7 @@ fn classify(code: i32, hr: i32) -> SessionErrorKind {
 
 /// What `uri` is opened as: the engine's URL (a path made a `file:` URL), whether it is a local file, whether that
 /// file is missing.
-fn engine_url(uri: &str) -> (String, bool, bool) {
+pub(super) fn engine_url(uri: &str) -> (String, bool, bool) {
     let lower = uri.to_ascii_lowercase();
     if lower.starts_with("file:") {
         let path = percent_decode(uri.trim_start_matches("file:").trim_start_matches('/'));
@@ -729,6 +744,13 @@ struct Inner {
     frame_retries: u32,
     /// When the audio stream wanted was last asked for.
     audio_asked_at: Instant,
+    /// An audio stream switch in flight: since when, and the position then ([`SWITCH_SETTLE`]).
+    switch_since: Option<(Instant, i64)>,
+    /// A variant chosen while an audio stream switch was in flight (its index, and its URL served): the source is
+    /// opened again once the switch has landed ([`Shared::reloading`] meanwhile).
+    reload_queued: Option<(i64, proxy::Proxied)>,
+    /// When the source opened again was taken back where it was (`Shared::reload_landing`).
+    landing_since: Instant,
     closest_sync: bool,
     /// (stage 17 V7) A native layer's visual the frames are presented into instead (its swapchain).
     native: Option<NativeTarget>,
@@ -845,17 +867,26 @@ struct Shared {
     default_audio: AtomicU32,
     reported_size: Mutex<(i32, i32)>,
     text: Mutex<Text>,
-    /// The container's audio tracks are known and their default not chosen yet (the render thread chooses it; the
-    /// tracks are reported after).
+    /// The container's audio tracks are known and their default not chosen yet (chosen as the engine gets ready, or
+    /// by the render thread when they come after; the tracks are reported after).
     audio_pending: AtomicBool,
     /// The audio stream asked for and not switched to yet (`u32::MAX`: none). Media Foundation's switch reconfigures
     /// the engine for seconds, and a paused engine whose streams were reselected leaves its next seek unfinished
     /// until it plays: the stream is switched to as playback starts, or while playing once the asks have settled
-    /// and no seek is in flight (a choice taken back meanwhile costs nothing). It is reported as selected from the
-    /// ask on (nothing is heard of it before).
+    /// and no seek is in flight (a choice taken back meanwhile costs nothing); never while the source is being opened
+    /// again (a variant chosen) and can't play yet. It is reported as selected from the ask on (nothing is heard of
+    /// it before).
     audio_wanted: AtomicU32,
-    /// One track report at a time: the last delivered is the last read.
+    /// The audio track the app chose (`None`: the source's own default), as it is told apart from the others: kept
+    /// through a source opened again (a variant chosen), whose streams may be numbered otherwise, and switched to
+    /// there once it plays on (Media3's selection, applied after its reload).
+    audio_choice: Mutex<Option<AudioChoice>>,
+    /// The audio tracks last reported (their streams and languages, in order): what the app's `a:` ids name.
+    reported_audio: Mutex<Vec<(u32, Option<String>)>>,
+    /// One track report at a time: the last delivered is the last read (the first, with ready, ahead of it).
     report_tracks_lock: Mutex<()>,
+    /// The engine said its tracks changed (`MF_MEDIA_ENGINE_EVENT_TRACKSCHANGE`): reported by the render thread.
+    tracks_changed: AtomicBool,
     /// The loudness and equalizer asked for, and the level measured (by the audio effect, when it is in).
     effects: Arc<AudioEffects>,
     /// Silences skipped (fed by the audio effect).
@@ -871,6 +902,8 @@ struct Shared {
     /// Wakes the render thread (a command), and the reader (a text track chosen, the session released).
     wake: (Mutex<Instant>, Condvar),
     reader_wake: Condvar,
+    /// The render thread has ended (a release waits for it, at most [`RELEASE_WAIT`]).
+    render_ended: Ended,
     /// (stage 17 V6a) An adaptive stream's manifest as kompoz-media-engine's formats read it (the engine plays it
     /// itself but tells none of its variants): its video variants are the `v:` tracks, its events (DASH's) delivered
     /// as playback crosses them.
@@ -878,17 +911,44 @@ struct Shared {
     /// The variant chosen (an index among the video tracks), -1: the engine's own choice.
     variant_choice: AtomicI64,
     /// The source is being opened again (a variant chosen: the manifest served with it alone): the position to go
-    /// back to once it can play, -1 for none; and whether to play then.
+    /// back to once it can play, -1 for none (played on then if the session is playing).
     reload_at: AtomicI64,
-    reload_play: AtomicBool,
+    /// A variant chosen waits for an audio switch in flight to land before the source is opened again.
+    reload_waiting: AtomicBool,
     /// The position to go back to, for the render thread (the notification that tells it can't command the engine).
     reload_resume: AtomicI64,
+    /// The source opened again has been taken back to this position and isn't playing on from it yet (paused: its
+    /// seek hasn't landed yet), -1 for none: no audio switch meanwhile — Media3's track selection during a reload
+    /// is applied once it is over ([`Shared::reloading`]); at most [`SWITCH_LIMIT`].
+    reload_landing: AtomicI64,
     events_from: AtomicI64,
     /// The source as opened (a stored download's place, else the item's URI) and its headers.
     source: String,
     source_headers: Vec<(String, String)>,
     /// The source's URL through the header proxy (its port served while this is kept), until the session is released.
     proxied: Mutex<Option<proxy::Proxied>>,
+}
+
+/// An audio track as the app chose it: its language, and its place among the audio streams.
+#[derive(Clone, Debug, PartialEq)]
+struct AudioChoice {
+    language: Option<String>,
+    ordinal: usize,
+}
+
+impl AudioChoice {
+    /// The stream it is among `streams` (each with its language, in order): the one of its language where exactly
+    /// one has it, else the one at its place.
+    fn among(&self, streams: &[(u32, Option<String>)]) -> Option<u32> {
+        let same: Vec<u32> = match &self.language {
+            Some(l) => streams.iter().filter(|(_, sl)| sl.as_ref() == Some(l)).map(|&(i, _)| i).collect(),
+            None => Vec::new(),
+        };
+        match same[..] {
+            [one] => Some(one),
+            _ => streams.get(self.ordinal).map(|&(i, _)| i),
+        }
+    }
 }
 
 /// What an adaptive stream's manifest tells that the engine doesn't.
@@ -908,6 +968,27 @@ struct Notify {
 struct MfSession {
     shared: Arc<Shared>,
     render: Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+/// A thread's end, waited for with a time limit (a thread can't be joined so).
+#[derive(Default)]
+struct Ended {
+    done: Mutex<bool>,
+    told: Condvar,
+}
+
+impl Ended {
+    fn set(&self) {
+        *lock(&self.done) = true;
+        self.told.notify_all();
+    }
+
+    /// Whether it ended within `limit`.
+    fn wait(&self, limit: Duration) -> bool {
+        let done = lock(&self.done);
+        let (done, _) = self.told.wait_timeout_while(done, limit, |d| !*d).unwrap_or_else(|e| e.into_inner());
+        *done
+    }
 }
 
 /// Windows' engine: Media Foundation's media engine for each session (an audio player's without a picture).
@@ -951,7 +1032,7 @@ impl MfEngine {
         let uri = kompoz_media_engine::downloads::playable_uri(uri);
         own_container_of(&uri, headers, true, self.config.extension_renderer_mode).map(|()| {
             OWN_ENGINES.fetch_add(1, Ordering::Relaxed);
-            SoftwareEngine::new(&self.config).with_sound_output(super::sound_output::opener())
+            SoftwareEngine::new(&self.config).with_sound_output(crate::sound_output::opener())
         })
     }
 }
@@ -1142,7 +1223,8 @@ impl PlaybackEngine for MfEngine {
         self.register_decoders();
         let mode = self.config.extension_renderer_mode;
         let own = mode != ExtensionRendererMode::OFF;
-        Some(Arc::new(move |uri: &str, position_ms: i64, headers: &BTreeMap<String, String>| {
+        Some(Arc::new(move |uri: &str, position_ms: i64, seek: SeekMode, headers: &BTreeMap<String, String>| {
+            let position_ms = position_ms.max(0);
             // (stage 18) IVF and Ogg Media Foundation doesn't read: KompozR's demuxer and decoder (files)
             let file = kompoz_media_engine::http::local_path(&kompoz_media_engine::downloads::playable_uri(uri));
             if own
@@ -1150,7 +1232,7 @@ impl PlaybackEngine for MfEngine {
                 && own_container_of(&path.display().to_string(), headers, false, mode).is_some()
             {
                 let source = std::fs::File::open(path).ok()?;
-                return kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000);
+                return kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000, seek);
             }
             // (stage 18) A video KompozR's decoder decodes in this mode: its frame as the player shows it (its own
             // colours and layout, its dynamic HDR), not the source reader's RGB32 conversion.
@@ -1159,12 +1241,12 @@ impl PlaybackEngine for MfEngine {
                 && let Some(codec) = own_codec_of(path)
                 && mode.uses_ours(decoder::system_decoder(codec) && windows_decodes_file(path), codec.decodes())
                 && let Some(frame) = std::fs::File::open(path).ok().and_then(|source| {
-                    kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000)
+                    kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000, seek)
                 })
             {
                 return Some(frame);
             }
-            decode_frame(uri, position_ms, headers)
+            decode_frame(uri, position_ms, seek, headers)
         }))
     }
 }
@@ -1186,7 +1268,7 @@ fn windows_decodes_file(path: &std::path::Path) -> bool {
 /// (stage 18) What a file's video stream is as its headers and container say (no decoding): whether Windows' own
 /// decoders decode it right ([`windows_decodes_file`]), and its colours and whether it is luma alone, where its
 /// headers are read here (AV1, VP8, VP9, Theora: the video effect takes Windows' decoders' frames of it so).
-fn file_stream(path: &std::path::Path) -> (bool, Option<VideoFacts>) {
+pub(super) fn file_stream(path: &std::path::Path) -> (bool, Option<VideoFacts>) {
     use kompoz_media_engine::software_video::{
         CodedSource, SourceNext, demux::VideoDemuxer, stream_color, stream_layout,
     };
@@ -1213,20 +1295,12 @@ fn file_stream(path: &std::path::Path) -> (bool, Option<VideoFacts>) {
     (decoder_pack::windows_decodes(codec, layout), facts)
 }
 
-/// The frame of `uri` containing `position_ms`, decoded by a source reader of its own (no engine, no texture),
-/// turned as displayed: (stage 18) the decoder's own frame converted by KompozR, else (a decoder that gives none
-/// without the reader's video processor) the reader's RGB32.
-fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
-    decode_frame_as(uri, position_ms, headers, true).or_else(|| decode_frame_as(uri, position_ms, headers, false))
-}
-
-/// [`decode_frame`], the decoder's own format taken where `as_decoded` and the effect reads it.
-fn decode_frame_as(
-    uri: &str,
-    position_ms: i64,
-    headers: &BTreeMap<String, String>,
-    as_decoded: bool,
-) -> Option<VideoFrame> {
+/// The frame of `uri` containing `position_ms`, or (stage 20, [`SeekMode::CLOSEST_SYNC`]) its key frame nearest it
+/// (found by a reader of the compressed samples, as a player's key-frame seeks find it: [`nearest_key_frame`]),
+/// decoded by a source reader of its own (no engine, no texture), turned as displayed: (stage 18) the decoder's own
+/// frame converted by KompozR, else (a decoder that gives none without the reader's video processor) the reader's
+/// RGB32.
+fn decode_frame(uri: &str, position_ms: i64, seek: SeekMode, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
     media_foundation().ok()?;
     let (url, _, missing) = engine_url(uri);
     if missing {
@@ -1234,7 +1308,68 @@ fn decode_frame_as(
     }
     // (its proxy's port served while the frame is read)
     let proxied = proxy::uri_for(&url, &header_list(headers));
-    let url = proxied.url.clone();
+    let url = proxied.url.as_str();
+    // 100 ns units.
+    let mut target = position_ms.max(0) * 10_000;
+    if seek == SeekMode::CLOSEST_SYNC {
+        // SAFETY: a source reader of its own, its first video stream read in its native (compressed) type, released
+        // here.
+        let key = unsafe {
+            MFCreateSourceReaderFromURL(&::windows_core::HSTRING::from(url), None).ok().and_then(|reader| {
+                let _ = reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false);
+                reader.SetStreamSelection(MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32, true).ok()?;
+                nearest_key_frame(&reader, target)
+            })
+        };
+        target = key.unwrap_or(target);
+    }
+    decode_frame_as(uri, url, target, true).or_else(|| decode_frame_as(uri, url, target, false))
+}
+
+/// The key frame of a source reader's first video stream nearest `target` (its start; both in 100 ns units): the
+/// reader (reading compressed samples) is moved to the target — a source starts reading at the key frame at or
+/// before it — and read on to the first key frame after it; the one before on a tie. None where it can't be read so.
+///
+/// Media Foundation's own approximate seek mode can't stand in for this: the position it lands on is the target
+/// itself, wherever decoding started.
+pub(super) fn nearest_key_frame(reader: &IMFSourceReader, target: i64) -> Option<i64> {
+    let video = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+    let (mut before, mut after) = (None, None);
+    // SAFETY: the caller's reader, used by this thread alone meanwhile; the out values written; each sample's
+    // attribute read.
+    unsafe {
+        reader.SetCurrentPosition(&GUID::zeroed(), &i8_variant(target)).ok()?;
+        for _ in 0..KEY_FRAME_SEARCH {
+            let (mut flags, mut at) = (0u32, 0i64);
+            let mut sample = None;
+            if reader.ReadSample(video, 0, None, Some(&mut flags), Some(&mut at), Some(&mut sample)).is_err() {
+                break;
+            }
+            if let Some(sample) = sample
+                && sample.GetUINT32(&MFSampleExtension_CleanPoint).is_ok_and(|c| c != 0)
+            {
+                if at <= target {
+                    before = Some(at);
+                } else {
+                    after = Some(at);
+                    break;
+                }
+            }
+            if flags & (MF_SOURCE_READERF_ENDOFSTREAM.0 | MF_SOURCE_READERF_ERROR.0) as u32 != 0 {
+                break;
+            }
+        }
+    }
+    media_log(|| format!("key frames around {target}: {before:?}, {after:?} (100 ns)"));
+    match (before, after) {
+        (Some(b), Some(a)) => Some(if target - b <= a - target { b } else { a }),
+        (b, a) => b.or(a),
+    }
+}
+
+/// [`decode_frame`] at `target` (100 ns) of `uri` read at `url`, the decoder's own format taken where `as_decoded`
+/// and the effect reads it.
+fn decode_frame_as(uri: &str, url: &str, target: i64, as_decoded: bool) -> Option<VideoFrame> {
     // SAFETY: a source reader of its own, used and released here; the sample's buffer locked while read.
     unsafe {
         let mut attributes = None;
@@ -1242,7 +1377,7 @@ fn decode_frame_as(
         let attributes = attributes?;
         // Any decoder's output converted to RGB32.
         attributes.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1).ok()?;
-        let reader = MFCreateSourceReaderFromURL(&::windows_core::HSTRING::from(url.as_str()), &attributes).ok()?;
+        let reader = MFCreateSourceReaderFromURL(&::windows_core::HSTRING::from(url), &attributes).ok()?;
         let video = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
         let _ = reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false);
         reader.SetStreamSelection(video, true).ok()?;
@@ -1304,8 +1439,8 @@ fn decode_frame_as(
         .map(ratio)
         .find(|&r| r > 0.0)
         .unwrap_or(1.0);
-        // 100 ns units. The frame containing the target is the last one starting at or before it.
-        let target = position_ms.max(0) * 10_000;
+        // The frame containing the target is the last one starting at or before it (one starting at it: that one,
+        // nothing more decoded — a key frame's own time).
         let _ = reader.SetCurrentPosition(&GUID::zeroed(), &i8_variant(target));
         let mut best = None;
         for _ in 0..1000 {
@@ -1316,13 +1451,14 @@ fn decode_frame_as(
                 break;
             }
             if let Some(sample) = sample {
-                if at > target {
-                    if best.is_none() {
-                        best = Some(sample);
-                    }
+                if at > target && best.is_some() {
                     break;
                 }
+                let reached = at >= target;
                 best = Some(sample);
+                if reached {
+                    break;
+                }
             }
             if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
                 break;
@@ -1377,7 +1513,7 @@ struct SourceFacts {
 }
 
 /// A packed ratio (MF_MT_FRAME_RATE's numerator and denominator) as a number.
-fn ratio(packed: u64) -> f32 {
+pub(super) fn ratio(packed: u64) -> f32 {
     let (num, den) = ((packed >> 32) as u32, packed as u32);
     if den == 0 { 0.0 } else { num as f32 / den as f32 }
 }
@@ -1400,7 +1536,7 @@ fn source_facts(url: &str) -> Option<SourceFacts> {
     }
 }
 
-/// Windows' media engine, set as the platform starts (on the UI thread): Media Foundation's, every open failing with
+/// Windows' media engine, set as the platform starts (the process's, every thread's): Media Foundation's, every open failing with
 /// an error saying so where it isn't installed; `KOMPOZ_MEDIA=0` turns playback off. The media modules fetch their
 /// side files (subtitles) with the images' HTTP client.
 pub fn install_media_engine() {
@@ -1408,7 +1544,7 @@ pub fn install_media_engine() {
     // (stage 17 V6a) The downloads, fetched with WinHTTP (the adaptive streams' formats — variants, events — are
     // their libraries', registered as they are linked).
     crate::downloads::install_desktop_downloads(Arc::new(crate::downloads::WinHttp));
-    set_playback_engine_factory(Some(Rc::new(move |config: &EngineConfig| {
+    set_platform_playback_engine_factory(Some(Arc::new(move |config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
                 as Rc<dyn PlaybackEngine>;
@@ -1420,6 +1556,37 @@ pub fn install_media_engine() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An audio track chosen is found again among a source opened again: by its language where exactly one stream
+    /// has it (numbered otherwise there), else at its place.
+    #[test]
+    fn an_audio_choice_is_found_again_in_a_source_opened_again() {
+        let fr = |ordinal| AudioChoice { language: Some("fr".into()), ordinal };
+        let streams = [(1, Some("en".to_string())), (2, Some("fr".to_string()))];
+        assert_eq!(fr(1).among(&streams), Some(2));
+        let renumbered = [(3, Some("fr".to_string())), (4, Some("en".to_string()))];
+        assert_eq!(fr(1).among(&renumbered), Some(3), "its language, wherever it is");
+        let unnamed = [(1, None), (2, None)];
+        assert_eq!(fr(1).among(&unnamed), Some(2), "its place where none is named");
+        let twice = [(1, Some("fr".to_string())), (2, Some("fr".to_string()))];
+        assert_eq!(fr(1).among(&twice), Some(2), "its place where its language is twice");
+        assert_eq!(AudioChoice { language: None, ordinal: 0 }.among(&streams), Some(1));
+        assert_eq!(fr(2).among(&unnamed), None, "none where it has no place");
+    }
+
+    /// A thread's end is waited for at most the time given: told, at once; not told, not past it.
+    #[test]
+    fn a_threads_end_is_waited_for_with_a_limit() {
+        let ended = Arc::new(Ended::default());
+        let t = Instant::now();
+        assert!(!ended.wait(Duration::from_millis(50)));
+        assert!(t.elapsed() >= Duration::from_millis(50));
+        let told = ended.clone();
+        let thread = std::thread::spawn(move || told.set());
+        assert!(ended.wait(Duration::from_secs(10)));
+        thread.join().unwrap();
+        assert!(ended.wait(Duration::ZERO), "told stays told");
+    }
 
     /// (stage 18) Never no picture: a session whose frames come from the link holds the frame shown while the link
     /// has none for a time of the engine's (a loop's flush, a frame on its way), shows the engine's once it has had

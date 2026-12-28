@@ -24,15 +24,17 @@ use kompoz_lifecycle::{
 };
 use kompoz_platform::headless::{EventQueue, HeadlessPlatform, run_core};
 use kompoz_platform::{
-    AppConfig, AppCore, Event, GpuPriority, Metrics, MouseButton, PipChange, PipWindow, Platform, TitleBar,
-    WindowAction, WindowButton, WindowSpec,
+    AppConfig, AppCore, Event, GpuPriority, Metrics, MouseButton, PipChange, PipWindow, Platform, PresentThread,
+    TitleBar, WindowAction, WindowButton, WindowSpec,
 };
 use kompoz_runtime::*;
 use kompoz_ui::KompozHost;
-use kompoz_ui::draganddrop::{DragAndDropEvent, DragAndDropTarget};
+use kompoz_ui::clipboard::ClipEntry;
+use kompoz_ui::clipboard_watch::ClipboardChangedEffect;
+use kompoz_ui::draganddrop::{DragAndDropEvent, DragAndDropTarget, DragAndDropTransferData};
 use kompoz_ui::input::*;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
-use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, TextEditState};
+use kompoz_ui::platform::{ImeOptions, LocalClipboard, PlatformCallbacks, TextEditState, ViewConfiguration};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowPlacement};
@@ -82,6 +84,15 @@ struct TestPlatform {
     /// window (picture-in-picture, minimized, to the front, opened) is logged in `window_actions`.
     pip: PipChange,
     screen: Option<(i32, i32, i32, i32)>,
+    /// (stage 20) Its clipboard is the system's, as a window's platform's: a script's clipboard commands refused.
+    system_clipboard: bool,
+    /// (stage 20) Where its window's frames are presented, as the core tells it; what it was told (and its window
+    /// closed), in order.
+    presenting: Option<PresentThread>,
+    presents: Log,
+    /// (stage 20) The system's double click time it sets as the view configuration's double tap timeout (none:
+    /// Compose's).
+    double_click_ms: Option<u64>,
 }
 
 /// A picture-in-picture window as the test's log has it.
@@ -110,6 +121,10 @@ impl TestPlatform {
             presented: None,
             pip: PipChange::Unsupported,
             screen: None,
+            system_clipboard: false,
+            presenting: None,
+            presents: new_log(),
+            double_click_ms: None,
         }
     }
 }
@@ -147,6 +162,10 @@ impl Platform for TestPlatform {
     fn set_minimized(&mut self, minimized: bool) {
         push(&self.window_actions, format!("minimized {minimized}"));
     }
+    fn set_clip_entry_from_another_app(&mut self, entry: Option<ClipEntry>) -> bool {
+        // (a platform with the system's clipboard — a window's — leaves the trait's refusal as it is)
+        !self.system_clipboard && self.inner.set_clip_entry_from_another_app(entry)
+    }
     fn set_placement(&mut self, placement: WindowPlacement) {
         push(&self.window_actions, format!("placement {placement:?}"));
         self.inner.set_placement(placement);
@@ -161,7 +180,12 @@ impl Platform for TestPlatform {
         self.screen
     }
     fn close_window(&mut self) {
+        push(&self.presents, "closed");
         self.inner.close_window();
+    }
+    fn presenting(&mut self, thread: Option<PresentThread>) {
+        push(&self.presents, if thread.is_some() { "presenting" } else { "not presenting" });
+        self.presenting = thread;
     }
     fn show_error(&mut self, message: &str) {
         push(&self.log, message);
@@ -208,6 +232,12 @@ impl Platform for TestPlatform {
     }
     fn composed(&mut self, host: &KompozHost, redraw: bool, frame_time: i64) {
         self.inner.composed(host, redraw, frame_time);
+    }
+    fn metrics_updated(&mut self, host: &KompozHost) {
+        if let Some(ms) = self.double_click_ms {
+            let double_tap_timeout = std::time::Duration::from_millis(ms);
+            host.set_view_configuration(ViewConfiguration { double_tap_timeout, ..ViewConfiguration::default() });
+        }
     }
 }
 
@@ -417,6 +447,48 @@ fn frames_are_paced_on_the_displays_beat() {
     );
     core.idle(5_000_000);
     assert!(ran.get());
+}
+
+/// (stage 20) A script in virtual time holds its next frame, in real time, while background work is in flight (a
+/// media opening on a thread of its own, an image read): no frame meanwhile, its virtual time unmoved, so what the
+/// work brings lands at the same frame however long it takes; the frames go on once it is done. In real time
+/// (`realtime`) nothing is held.
+fn a_scripts_frames_wait_for_background_work() {
+    let seen = Rc::new(Cell::new(-1));
+    let mut core = started(TestPlatform::new(&[("KOMPOZ_SCRIPT", "wait 20;quit")]), 100.0, 100.0, counter(&seen));
+    core.frame(None);
+    core.frame(None);
+    let time = |core: &AppCore<TestPlatform>| core.host().unwrap().frame_time();
+    let before = time(&core);
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let work = kompoz_coroutines::BackgroundWork::begin();
+    for _ in 0..5 {
+        assert!(core.frame(None).busy, "held, to be called again");
+    }
+    assert_eq!(time(&core), before, "no frame while the work runs");
+    let d = done.clone();
+    let thread = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        d.store(true, std::sync::atomic::Ordering::SeqCst);
+        drop(work);
+    });
+    // (the frames called on, as the platform's loop does: the next one comes once the work is done)
+    while time(&core) == before {
+        core.frame(None);
+    }
+    assert!(done.load(std::sync::atomic::Ordering::SeqCst), "a frame before the work was done");
+    assert_eq!(time(&core), before + 16_666_667, "the next frame at the next virtual time");
+    thread.join().unwrap();
+    // In real time a script's frames don't wait.
+    let mut real =
+        started(TestPlatform::new(&[("KOMPOZ_SCRIPT", "realtime;wait 20;quit")]), 100.0, 100.0, counter(&seen));
+    real.frame(None);
+    let work = kompoz_coroutines::BackgroundWork::begin();
+    let at = time(&real);
+    std::thread::sleep(std::time::Duration::from_millis(2));
+    real.frame(None);
+    assert_ne!(time(&real), at, "a frame in real time with the work in flight");
+    drop(work);
 }
 
 /// A target recording drops.
@@ -949,6 +1021,8 @@ fn an_unseen_window_is_not_drawn() {
 /// stopped —, the expand button brings it back to the front), entered by itself as the window is minimized while its
 /// parameters say so; on a platform that changes the window in place and on one that opens it anew (Wayland's).
 fn picture_in_picture_on_a_desktop() {
+    // (stage 20 U2: kompoz-pip's backend, as the library gives it as an app starts)
+    kompoz_platform::set_pip_backend(Some(kompoz_pip::backend()));
     for support in [PipChange::InPlace, PipChange::Reopen] {
         let mut platform = TestPlatform::new(&[]);
         platform.pip = support;
@@ -1096,6 +1170,23 @@ impl Drop for GatedDevice {
     }
 }
 
+/// Notes a thread's end in a device's log: kept in the thread's own storage, which the thread lets go of as its
+/// function has returned — before a `join` of it returns.
+struct ThreadEnd(DeviceLog, String);
+
+impl Drop for ThreadEnd {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().push(format!("ended {}", self.1));
+    }
+}
+
+thread_local! {
+    // (const already: clippy's missing_const_for_thread_local still names it on Android's targets, where std's
+    // thread_local! expands a value that needs dropping through its lazy form)
+    #[allow(clippy::missing_const_for_thread_local)]
+    static THREAD_END: RefCell<Option<ThreadEnd>> = const { RefCell::new(None) };
+}
+
 impl Device for GatedDevice {
     passed_on! {
         backend(&self) -> Backend;
@@ -1131,6 +1222,10 @@ impl Device for GatedDevice {
         self.gate.wait();
         let (w, h) = (self.drawable)();
         let thread = std::thread::current().name().unwrap_or("?").to_string();
+        // (the thread that draws: its end noted where this device's doings are)
+        THREAD_END.with(|end| {
+            end.borrow_mut().get_or_insert_with(|| ThreadEnd(self.log.clone(), thread.clone()));
+        });
         self.note(format!("begin {w}x{h} on {thread}"));
         self.inner.begin_frame();
     }
@@ -1154,10 +1249,20 @@ impl Device for GatedDevice {
 /// A core on the headless platform drawing the counter on the render thread, through a gated device; the gate and
 /// what the device did.
 fn gated_core(width: f32, height: f32, seen: &Rc<Cell<i32>>) -> (AppCore<TestPlatform>, Arc<Gate>, DeviceLog) {
+    gated_core_of(TestPlatform::new(&[]), width, height, counter(seen))
+}
+
+/// The same with a platform and content of the test's.
+fn gated_core_of(
+    platform: TestPlatform,
+    width: f32,
+    height: f32,
+    content: impl Content + 'static,
+) -> (AppCore<TestPlatform>, Arc<Gate>, DeviceLog) {
     let gate = Arc::new(Gate::default());
     gate.set(true);
     let log = DeviceLog::default();
-    let mut core = AppCore::new(TestPlatform::new(&[]), config(width, height), Rc::new(counter(seen)));
+    let mut core = AppCore::new(platform, config(width, height), Rc::new(content));
     let (g, l) = (gate.clone(), log.clone());
     core.set_render_device_factory(Arc::new(move |backend, surface: Surface| {
         let Surface { drawable_size, pipeline_cache, .. } = surface;
@@ -1262,17 +1367,12 @@ fn the_surface_lost_and_back_waits_for_the_frame_in_flight() {
     drop(core);
 }
 
-/// The render thread's threads, by their names (Linux tells: /proc).
-fn render_threads() -> usize {
-    let Ok(tasks) = std::fs::read_dir("/proc/self/task") else { return 0 };
-    tasks
-        .flatten()
-        .filter(|t| std::fs::read_to_string(t.path().join("comm")).is_ok_and(|c| c.trim() == "kompoz-render"))
-        .count()
-}
-
 /// The core dropped while a frame is in flight: the frame ends, the GPU goes idle and the device goes on the render
-/// thread, then the thread ends (the app's last core let go of it).
+/// thread, then the thread ends (the app's last core let go of it) — all of it before the drop returns: the drop
+/// joins the thread. (The thread's end is what the thread itself notes as it lets go of its storage, which a join
+/// waits for. The system's list of the process's threads, /proc/self/task, is no witness of it: the kernel wakes the
+/// joiner before it takes the thread off that list, so a joined thread is still listed for a moment — one join in
+/// some hundreds on an idle machine, nearly every one when both threads share a CPU.)
 fn ending_with_a_frame_in_flight_lets_it_finish() {
     let seen = Rc::new(Cell::new(-1));
     let (mut core, gate, log) = gated_core(200.0, 160.0, &seen);
@@ -1288,9 +1388,7 @@ fn ending_with_a_frame_in_flight_lets_it_finish() {
     let at = |what: &str| after.iter().position(|l| l.starts_with(what)).unwrap_or_else(|| panic!("{what}: {after:?}"));
     assert!(at("begin") < at("end") && at("end") < at("idle") && at("idle") < at("dropped"), "{after:?}");
     assert!(after.iter().any(|l| l == "dropped on kompoz-render"), "{after:?}");
-    if cfg!(target_os = "linux") {
-        assert_eq!(render_threads(), 0, "the render thread ended");
-    }
+    assert!(at("dropped") < at("ended kompoz-render"), "the render thread ended, its device gone: {after:?}");
 }
 
 /// What a photo tool does on the UI thread while the app runs: a bitmap of a panorama with its frame (5000 x 600,
@@ -1340,8 +1438,35 @@ fn a_bitmap_bigger_than_a_texture_is_drawn_on_the_ui_thread() {
     assert!(!taken(&log).iter().any(|l| l.contains("GPU validation")));
 }
 
+/// (stage 20) A script's click, select-all key and typing in one frame (`click …; key ctrl+a; type yeni.txt`): the
+/// typing replaces the whole text of a value-based field, each starting from what the one before it did (it went in
+/// front of the text, at the cursor the field was composed with).
+fn a_scripts_select_all_then_typing_replaces_a_fields_text() {
+    #[kompozable]
+    fn Field(name: MutableState<String>) {
+        let n = name.clone();
+        Box(
+            modifier = Modifier.fill_max_size().background(Color::White),
+            content = move || {
+                let n = n.clone();
+                BasicTextFieldString(n.get(), move |it: String| n.set(it), modifier = Modifier.width(180.dp()));
+            },
+        );
+    }
+    let name = mutable_state_of("deneme.txt".to_string());
+    let n = name.clone();
+    let content = kompozable_lambda!(move || Field(n.clone()));
+    // (the platform's select-all: Cmd+A on macOS, where Ctrl+A goes to the line's start)
+    let select_all = if cfg!(target_os = "macos") { "cmd+a" } else { "ctrl+a" };
+    let script = format!("wait 3;click 170 8;key {select_all};type yeni.txt;wait 2;quit");
+    let mut core = started(TestPlatform::new(&[("KOMPOZ_SCRIPT", &script)]), 200.0, 100.0, content);
+    run(&mut core);
+    drop(core);
+    assert_eq!(name.peek(), "yeni.txt");
+}
+
 /// (stage 19) A script's mouse commands with modifier keys: held for each alone, a click the mouse's; a key's own let
-/// go after it.
+/// go after it. (stage 20) The wheel by two amounts, sideways (right) and up, as a platform's wheel.
 fn a_scripts_mouse_holds_its_modifiers() {
     #[kompozable]
     fn Recorder(log: Log) {
@@ -1356,7 +1481,9 @@ fn a_scripts_mouse_holds_its_modifiers() {
                         .map(|(n, _)| format!(" {n}"))
                         .collect();
                 let kind = if e.changes[0].r#type == PointerType::Mouse { "mouse" } else { "touch" };
-                push(&log, format!("{label} {kind}{held}"));
+                let d = e.changes[0].scroll_delta;
+                let delta = if label == "scroll" { format!(" {},{}", d.x, d.y) } else { String::new() };
+                push(&log, format!("{label} {kind}{held}{delta}"));
             }
         };
         Box(
@@ -1372,14 +1499,305 @@ fn a_scripts_mouse_holds_its_modifiers() {
     let l = log.clone();
     let content = kompozable_lambda!(move || Recorder(l.clone()));
     let script = "wait 3;click ctrl 70 70;wait 1;wheel shift 70 70 1;wait 1;click ctrl+alt 70 70;wait 1;key ctrl+=;\
-                  click 70 70;wait 1;quit";
+                  click 70 70;wait 1;wheel 70 70 3 -2;wait 1;wheel 70 70 0 -10 5;wait 1;quit";
     let mut core = started(TestPlatform::new(&[("KOMPOZ_SCRIPT", script)]), 200.0, 200.0, content);
     run(&mut core);
     drop(core);
     assert_eq!(
         taken(&log),
-        ["press mouse ctrl", "scroll mouse shift", "press mouse ctrl alt", "press touch"],
-        "each with its own modifiers, none after"
+        ["press mouse ctrl", "scroll mouse shift 0,-1", "press mouse ctrl alt", "press touch", "scroll mouse 3,2"],
+        "each with its own modifiers, none after; (stage 20) the wheel sideways and down at once, a line off its form \
+         left out"
+    );
+}
+
+/// The target of `a_scripts_mouse_drags_a_command_at_a_time`: green while a drag is over it, what is dropped logged.
+struct Highlighted {
+    log: Log,
+    over: MutableState<bool>,
+}
+
+impl DragAndDropTarget for Highlighted {
+    fn on_drop(&self, event: &DragAndDropEvent) -> bool {
+        push(&self.log, format!("drop {}", event.text()));
+        true
+    }
+    fn on_entered(&self, _: &DragAndDropEvent) {
+        self.over.set(true);
+    }
+    fn on_exited(&self, _: &DragAndDropEvent) {
+        self.over.set(false);
+    }
+    fn on_ended(&self, _: &DragAndDropEvent) {
+        self.over.set(false);
+    }
+}
+
+/// (stage 20) A mouse's drag a command at a time (`mdown`, `mmove`, `mup`): each the mouse's own event (moved there
+/// before the press), with the modifiers its line names; frames and a shot between them see the drag in progress —
+/// the target it is over shows it, which `mdrag`'s drag in one step never lets a shot see.
+fn a_scripts_mouse_drags_a_command_at_a_time() {
+    #[kompozable]
+    fn Board(log: Log) {
+        let over = remember(|| mutable_state_of(false));
+        let record = |label: &'static str, log: &Log| {
+            let log = log.clone();
+            move |_: &AwaitPointerEventScope, e: &PointerEvent| {
+                let kind = if e.changes[0].r#type == PointerType::Mouse { "mouse" } else { "touch" };
+                let ctrl = if e.keyboard_modifiers.is_ctrl_pressed() { " ctrl" } else { "" };
+                push(&log, format!("{label} {kind}{ctrl}"));
+            }
+        };
+        let target: Rc<dyn DragAndDropTarget> =
+            remember(|| Rc::new(Highlighted { log: log.clone(), over: over.clone() }) as Rc<dyn DragAndDropTarget>);
+        Column(
+            modifier = Modifier.fill_max_size().background(Color::White),
+            content = move || {
+                Box(
+                    modifier = Modifier
+                        .size_wh(100.dp(), 50.dp())
+                        .background(Color::Blue)
+                        .on_pointer_event(PointerEventType::Press, on_event = record("press", &log))
+                        .on_pointer_event(PointerEventType::Move, on_event = record("move", &log))
+                        .on_pointer_event(PointerEventType::Release, on_event = record("release", &log))
+                        .drag_and_drop_source(|_| {
+                            Some(DragAndDropTransferData {
+                                clip_entry: ClipEntry::with_plain_text("kutu"),
+                                ..Default::default()
+                            })
+                        }),
+                    content = || {},
+                );
+                Box(
+                    modifier = Modifier
+                        .fill_max_width()
+                        .height(100.dp())
+                        .background(if over.get() { Color::Green } else { Color::White })
+                        .drag_and_drop_target(|_: &DragAndDropEvent| true, target.clone()),
+                    content = || {},
+                );
+            },
+        );
+    }
+    let dir = temp_dir("mouse-drag");
+    let (mid, after) = (dir.join("mid.png"), dir.join("after.png"));
+    let log = new_log();
+    let l = log.clone();
+    let content = kompozable_lambda!(move || Board(l.clone()));
+    // (a click first, the mouse's: pressed and let go where it is)
+    let script = format!(
+        "wait 3;mdown 20 20;wait 1;mup 20 20;wait 1;mdown ctrl 20 20;wait 1;mmove 30 30;wait 1;mmove 50 100;wait 2;\
+         shot {};mup 50 100;wait 2;shot {};quit",
+        mid.display(),
+        after.display()
+    );
+    let mut core = started(TestPlatform::new(&[("KOMPOZ_SCRIPT", script.as_str())]), 200.0, 200.0, content);
+    run(&mut core);
+    drop(core);
+    assert_eq!(
+        taken(&log),
+        ["press mouse", "release mouse", "press mouse ctrl", "move mouse", "release mouse", "drop kutu"],
+        "each its own event; past the touch slop the in-app drag's (its pointer's moves move it, not the nodes), the \
+         release the nodes' too"
+    );
+    let at = |img: &ImageBitmap, x: usize, y: usize| img.pixels()[(y * 200 + x) * 4..][..4].to_vec();
+    let (mid, after) = (picture(&mid), picture(&after));
+    assert_eq!(at(&mid, 150, 100), [0, 255, 0, 255], "the target shows the drag over it");
+    assert_eq!(at(&after, 150, 100), [255, 255, 255, 255], "and no longer once dropped");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[kompozable]
+fn DoubleClickable(log: Log) {
+    let (single, double) = (log.clone(), log.clone());
+    Box(
+        modifier = Modifier.fill_max_size().background(Color::White).combined_clickable(
+            on_double_click = Some(Rc::new(move || push(&double, "double"))),
+            on_click = move || push(&single, "click"),
+        ),
+        content = || {},
+    );
+}
+
+/// The double clicks a script's clicks on a double-clickable make: the log of clicks and double clicks.
+fn double_clicks(script: &str, double_click_ms: Option<u64>) -> Vec<String> {
+    let log = new_log();
+    let l = log.clone();
+    let content = kompozable_lambda!(move || DoubleClickable(l.clone()));
+    let mut platform = TestPlatform::new(&[("KOMPOZ_SCRIPT", script)]);
+    platform.double_click_ms = double_click_ms;
+    let mut core = started(platform, 200.0, 200.0, content);
+    run(&mut core);
+    drop(core);
+    taken(&log)
+}
+
+/// (stage 20) A double-clickable's single click in a script: after the double tap's timeout a click, in virtual time
+/// and in real time (`realtime`); in real time two clicks a sleep apart are as far apart on the gestures' clock
+/// (each command at the time it runs — one in `realtime`'s own step too —, not at the last frame's: the first was
+/// at the virtual clock's time, seconds before the second, its timeout run out as the clock jumped); two clicks
+/// 350 ms apart a double click where the system's double click time (the view configuration the platform sets) is
+/// longer than that, Compose's 300 ms not.
+fn a_scripts_clicks_on_a_double_clickable() {
+    assert_eq!(double_clicks("wait 3;click 70 70;wait 30;quit", None), ["click"], "virtual time");
+    assert_eq!(double_clicks("wait 3;realtime;click 70 70;wait 40;quit", None), ["click"], "real time");
+    assert_eq!(double_clicks("wait 3;realtime;click 70 70;sleep 600;quit", None), ["click"], "real time, idle");
+    let script = "wait 3;realtime;click 70 70;sleep 100;click 70 70;sleep 600;quit";
+    assert_eq!(double_clicks(script, None), ["double"], "real time, 100 ms apart");
+    let script = "wait 3;realtime;click 70 70;sleep 500;click 70 70;sleep 600;quit";
+    assert_eq!(double_clicks(script, None), ["click", "click"], "real time, 500 ms apart");
+    // 350 ms apart (21 frames of 16.7 ms): Compose's 300 ms timeout passed, the system's 400 not.
+    let script = "wait 3;click 70 70;wait 21;click 70 70;wait 40;quit";
+    assert_eq!(double_clicks(script, None), ["click", "click"], "Compose's 300 ms");
+    assert_eq!(double_clicks(script, Some(400)), ["double"], "the system's 400 ms");
+}
+
+/// (stage 20) Raf's list row in a script: the mouse rests over a `TooltipArea` in a clickable row until the tooltip
+/// shows (16 dp below the cursor), then `mdown` and `mup` where it is — with frames between them and without —
+/// hide the tooltip and click the row once each (the tooltip's popup isn't focusable: a press outside it goes on to
+/// the window below, as in Compose for desktop); the same click before the tooltip shows clicks it too; a click on
+/// the tooltip is the tooltip's.
+fn a_scripts_click_while_a_tooltip_shows_reaches_the_row() {
+    #[kompozable]
+    fn ListRow(log: Log) {
+        let shown = log.clone();
+        Row(
+            modifier = Modifier.fill_max_width().height(30.dp()).clickable(on_click = move || push(&log, "row")),
+            content = move || {
+                let shown = shown.clone();
+                TooltipArea(
+                    tooltip = move || {
+                        let shown = shown.clone();
+                        Box(
+                            modifier = Modifier
+                                .size_wh(60.dp(), 20.dp())
+                                .on_pointer_event(PointerEventType::Press, on_event = move |_, _| push(&shown, "tip")),
+                            content = || {},
+                        );
+                    },
+                    modifier = Modifier.weight(1.0, fill = false),
+                    content = || BasicText("uzun bir dosya adı.txt"),
+                );
+            },
+        );
+    }
+    let clicks = |script: &str| {
+        let log = new_log();
+        let l = log.clone();
+        let content = kompozable_lambda!(move || ListRow(l.clone()));
+        let mut core = started(TestPlatform::new(&[("KOMPOZ_SCRIPT", script)]), 200.0, 200.0, content);
+        run(&mut core);
+        drop(core);
+        taken(&log)
+    };
+    // (60 frames of 16.7 ms: the tooltip's 500 ms passed)
+    assert_eq!(
+        clicks("wait 3;mmove 10 10;wait 60;mdown 10 10;wait 1;mup 10 10;wait 3;quit"),
+        ["row"],
+        "frames between"
+    );
+    assert_eq!(clicks("wait 3;mmove 10 10;wait 60;mdown 10 10;mup 10 10;wait 3;quit"), ["row"], "in one step");
+    assert_eq!(clicks("wait 3;mmove 10 10;wait 60;click 10 10;wait 3;quit"), ["row"], "a touch's click");
+    assert_eq!(
+        clicks("wait 3;mmove 10 10;wait 3;mdown 10 10;wait 1;mup 10 10;wait 3;quit"),
+        ["row"],
+        "before it shows"
+    );
+    assert_eq!(
+        clicks(
+            "wait 3;mmove 10 10;wait 60;mdown 10 10;wait 1;mup 10 10;wait 3;mmove 11 10;wait 60;mdown 10 10;mup 10 10;wait 3;quit"
+        ),
+        ["row", "row"],
+        "twice"
+    );
+    assert_eq!(
+        clicks("wait 3;mmove 10 10;wait 60;mdown 15 31;wait 1;mup 15 31;wait 3;quit"),
+        ["tip"],
+        "on the tooltip"
+    );
+}
+
+/// (stage 20) A script fills the clipboard as another app would (`clipfiles`, `cliptext`, `cliphtml`, `clipclear`):
+/// the content reads what a file manager's copy, a text's, a page's would leave, and is told each change while it
+/// follows the clipboard; on a platform whose clipboard is the system's each is an error in the log and nothing is
+/// written.
+fn a_script_fills_the_clipboard_as_another_app_would() {
+    #[kompozable]
+    fn Reader(log: Log) {
+        let clipboard = LocalClipboard.current();
+        let read = {
+            let (clipboard, log) = (clipboard.clone(), log.clone());
+            move |what: &str| {
+                let line = match clipboard.get_clip_entry_now() {
+                    Some(e) => format!(
+                        "{what}: types {:?} files {:?} text {:?} html {:?}",
+                        e.clip_metadata().mime_types(),
+                        e.files(),
+                        e.read_plain_text(),
+                        e.get_item_at(0).and_then(|i| i.html_text())
+                    ),
+                    None => format!("{what}: nothing"),
+                };
+                push(&log, line);
+            }
+        };
+        let changed = read.clone();
+        ClipboardChangedEffect(move || changed("changed"));
+        Box(modifier = Modifier.fill_max_size().clickable(on_click = move || read("read")), content = || {});
+    }
+    let script = "wait 3;click 70 70;wait 1;clipfiles \"/tmp/kompoz test/a b.png\" /tmp/c.txt;wait 2;click 70 70;wait 1;\
+                  cliptext merhaba  dünya;wait 2;cliphtml <b>kalın</b> yazı;wait 2;clipclear;wait 2;clipfiles;wait 1;quit";
+    let run_with = |system_clipboard: bool| {
+        let log = new_log();
+        let l = log.clone();
+        let mut platform = TestPlatform::new(&[("KOMPOZ_SCRIPT", script)]);
+        platform.system_clipboard = system_clipboard;
+        let platform_log = platform.log.clone();
+        let mut core = started(platform, 200.0, 200.0, kompozable_lambda!(move || Reader(l.clone())));
+        run(&mut core);
+        drop(core);
+        let said: Vec<String> = taken(&platform_log).into_iter().filter(|l| l.contains("script")).collect();
+        (taken(&log), said)
+    };
+    let (seen, said) = run_with(false);
+    // (the paths as the system writes them: on Windows a drive's, with backslashes)
+    let paths = ClipEntry::with_files(vec!["/tmp/kompoz test/a b.png".into(), "/tmp/c.txt".into()]).files();
+    let files = format!(r#"types ["text/uri-list"] files {paths:?} text None html None"#);
+    assert_eq!(
+        seen,
+        [
+            "read: nothing".to_string(),
+            format!("changed: {files}"),
+            format!("read: {files}"),
+            r#"changed: types ["text/plain"] files [] text Some("merhaba  dünya") html None"#.to_string(),
+            r#"changed: types ["text/html", "text/plain"] files [] text Some("kalın yazı") html Some("<b>kalın</b> yazı")"#
+                .to_string(),
+            "changed: nothing".to_string(),
+        ]
+    );
+    assert_eq!(
+        said,
+        ["kompoz: script: 'clipfiles': expected clipfiles path path… (a path with blanks in double quotes)"]
+    );
+    // A window's platform: each command said to be the headless platform's, the clipboard as it was.
+    let (seen, said) = run_with(true);
+    assert_eq!(seen, ["read: nothing", "read: nothing"]);
+    let refused = |name: &str| {
+        format!(
+            "kompoz: script: '{name}' is the headless platform's only (KOMPOZ_HEADLESS=1): the system's clipboard is \
+             left as it is"
+        )
+    };
+    assert_eq!(
+        said,
+        [
+            refused("clipfiles"),
+            refused("cliptext"),
+            refused("cliphtml"),
+            refused("clipclear"),
+            "kompoz: script: 'clipfiles': expected clipfiles path path… (a path with blanks in double quotes)"
+                .to_string()
+        ]
     );
 }
 
@@ -1434,6 +1852,77 @@ fn the_content_takes_its_main_window_full_screen() {
     assert_eq!(seen, ["content false", "content true", "content false", "content true", "content false"]);
 }
 
+/// (stage 20) A platform's own commits of its window's surface go where the frames are presented (Wayland's, whose
+/// driver commits each frame with its explicit sync points from the render thread: a commit of the UI thread's in
+/// the middle of one broke a downstream app's connection as picture-in-picture rebuilt its window's device). The
+/// platform is told the render thread just after the device starts and told no more once the device is let go,
+/// before its window closes — around each window picture-in-picture opens anew too —; what it runs there waits for
+/// the frames handed over before: a commit asked while a frame is held on the render thread (a slow device, the
+/// window being rebuilt) comes after that frame's present, on the render thread, never inside it.
+fn the_platforms_commits_go_between_the_frames() {
+    kompoz_platform::set_pip_backend(Some(kompoz_pip::backend()));
+    let mut platform = TestPlatform::new(&[]);
+    platform.pip = PipChange::Reopen;
+    platform.screen = Some((0, 0, 1920, 1080));
+    let presents = platform.presents.clone();
+    let activity: Rc<RefCell<Option<Rc<dyn ComponentActivity>>>> = Rc::default();
+    let a = activity.clone();
+    let content = kompozable_lambda!(move || {
+        *a.borrow_mut() = LocalActivity.current();
+        Box(modifier = Modifier.fill_max_size().background(Color::White));
+    });
+    let (mut core, gate, log) = gated_core_of(platform, 400.0, 300.0, content);
+    settle(&mut core);
+    assert_eq!(taken(&presents), ["presenting"]);
+    let commit = |core: &AppCore<TestPlatform>| {
+        let thread = core.platform().presenting.clone().expect("where the frames are presented");
+        assert!(thread.threaded());
+        let log = log.clone();
+        thread.run(move || {
+            let on = std::thread::current().name().unwrap_or("?").to_string();
+            log.lock().unwrap().push(format!("commit on {on}"));
+        });
+        thread
+    };
+    // A frame held on the render thread; the platform commits meanwhile (a frame callback, a layer's size).
+    gate.set(false);
+    core.host().unwrap().request_redraw();
+    core.frame(None);
+    log.lock().unwrap().clear();
+    let thread = commit(&core);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert!(log.lock().unwrap().iter().all(|l| !l.starts_with("commit")), "{:?}", log.lock().unwrap());
+    gate.set(true);
+    thread.wait();
+    let after = log.lock().unwrap().clone();
+    assert_eq!(after.iter().filter(|l| l.starts_with("commit")).count(), 1, "{after:?}");
+    let end = after.iter().position(|l| l == "end").expect("the held frame presented");
+    let committed = after.iter().position(|l| l == "commit on kompoz-render").expect("committed on the render thread");
+    assert!(end < committed, "{after:?}");
+    // Picture-in-picture: the window opened anew, its device rebuilt — told no more before the old window closes,
+    // told again for the new one —, the platform's commits there again between its frames.
+    let activity = activity.borrow().clone().expect("the activity");
+    let params = PictureInPictureParamsBuilder().set_aspect_ratio(Some(Rational(16, 9))).build();
+    assert!(activity.enter_picture_in_picture_mode(&params));
+    settle(&mut core);
+    assert!(core.in_picture_in_picture());
+    assert_eq!(taken(&presents), ["not presenting", "closed", "presenting"]);
+    log.lock().unwrap().clear();
+    gate.set(false);
+    core.host().unwrap().request_redraw();
+    core.frame(None);
+    let thread = commit(&core);
+    gate.set(true);
+    thread.wait();
+    let after = log.lock().unwrap().clone();
+    let end = after.iter().rposition(|l| l == "end").expect("the frame presented");
+    let committed = after.iter().position(|l| l == "commit on kompoz-render").expect("committed on the render thread");
+    assert!(end < committed, "{after:?}");
+    // The app ends: no more where the frames were presented, then the window closes.
+    drop(core);
+    assert_eq!(taken(&presents), ["not presenting", "closed"]);
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -1448,13 +1937,25 @@ fn main() {
         ("a_scripts_click_changes_the_shot", a_scripts_click_changes_the_shot),
         ("a_resize_gives_the_window_its_size", a_resize_gives_the_window_its_size),
         ("a_scripts_mouse_holds_its_modifiers", a_scripts_mouse_holds_its_modifiers),
+        ("a_scripts_mouse_drags_a_command_at_a_time", a_scripts_mouse_drags_a_command_at_a_time),
+        ("a_scripts_clicks_on_a_double_clickable", a_scripts_clicks_on_a_double_clickable),
+        (
+            "a_scripts_click_while_a_tooltip_shows_reaches_the_row",
+            a_scripts_click_while_a_tooltip_shows_reaches_the_row,
+        ),
+        (
+            "a_scripts_select_all_then_typing_replaces_a_fields_text",
+            a_scripts_select_all_then_typing_replaces_a_fields_text,
+        ),
         ("the_content_takes_its_main_window_full_screen", the_content_takes_its_main_window_full_screen),
+        ("a_script_fills_the_clipboard_as_another_app_would", a_script_fills_the_clipboard_as_another_app_would),
         (
             "a_platform_presenting_pixels_is_handed_each_changed_frame",
             a_platform_presenting_pixels_is_handed_each_changed_frame,
         ),
         ("the_saved_state_goes_to_its_file_and_comes_back", the_saved_state_goes_to_its_file_and_comes_back),
         ("frames_are_paced_on_the_displays_beat", frames_are_paced_on_the_displays_beat),
+        ("a_scripts_frames_wait_for_background_work", a_scripts_frames_wait_for_background_work),
         ("the_platforms_events_are_the_hosts_input", the_platforms_events_are_the_hosts_input),
         ("the_title_bar_frames_the_content_and_asks_the_window", the_title_bar_frames_the_content_and_asks_the_window),
         ("metrics_are_read_once_before_the_next_input_or_frame", metrics_are_read_once_before_the_next_input_or_frame),
@@ -1468,22 +1969,11 @@ fn main() {
             the_surface_lost_and_back_waits_for_the_frame_in_flight,
         ),
         ("ending_with_a_frame_in_flight_lets_it_finish", ending_with_a_frame_in_flight_lets_it_finish),
+        ("the_platforms_commits_go_between_the_frames", the_platforms_commits_go_between_the_frames),
         (
             "a_bitmap_bigger_than_a_texture_is_drawn_on_the_ui_thread",
             a_bitmap_bigger_than_a_texture_is_drawn_on_the_ui_thread,
         ),
     ];
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(test).is_ok();
-        failed += usize::from(!ok);
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-    }
-    if failed > 0 {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(tests);
 }

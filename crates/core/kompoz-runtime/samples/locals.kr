@@ -1,0 +1,41 @@
+// Samples of kompoz-runtime's composition locals provided: a value given to everything composed below.
+package dev.kompozr.runtime.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+val LocalUserName = compositionLocalOf { "Guest" }
+
+@Kompozable
+fun Greeting() {
+    Text("Hello, ${LocalUserName.current}!")
+}
+
+@Sample(KompozitionLocalProvider)
+@Kompozable
+fun KompozitionLocalProviderSample() {
+    Column {
+        Greeting()  // Hello, Guest!
+        CompositionLocalProvider(LocalUserName provides "Ada") {
+            // Everything composed here reads "Ada", without passing it down as a parameter.
+            Greeting()
+        }
+    }
+}
+
+@Sample(KompozitionLocalProviderContext)
+@Kompozable
+fun KompozitionLocalProviderContextSample() {
+    CompositionLocalProvider(LocalUserName provides "Ada") {
+        // Everything provided here, captured: to provide the same values to content composed somewhere else.
+        val context = currentCompositionLocalContext
+        CompositionLocalProvider(LocalUserName provides "Grace") {
+            Greeting()  // Hello, Grace!
+            KompozitionLocalProviderContext(context) {
+                Greeting()  // Hello, Ada!
+            }
+        }
+    }
+}

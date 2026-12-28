@@ -6,6 +6,9 @@
 //!
 //! The progress keeps a gap from its track (4 dp, and the round caps' room), the bar ends in a stop indicator. What
 //! they tell accessibility is a progress in 0..1 (an endless one: an indeterminate one).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/ProgressIndicator.kt` (Copyright 2022 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated forms' own generated items name them; the deprecated circularTrackColor is their default)
 #![allow(deprecated)]
@@ -333,7 +336,7 @@ pub fn IndeterminateCircularProgressIndicator(
     let stroke = circular_stroke(LocalDensity.current().to_px(stroke_width), stroke_cap);
 
     let infinite_transition = remember_infinite_transition();
-    // A global rotation that does a 360 degrees rotation in 6 seconds.
+    // A global rotation that does a 1080 degrees rotation in 6 seconds.
     let global_rotation = infinite_transition.animate_float(
         0.0,
         CircularGlobalRotationDegreesTarget,

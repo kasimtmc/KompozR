@@ -17,10 +17,12 @@
 use super::handwriting::{self, Gesture, kind};
 use super::ime::{EditorConfig, Utf16State, commands_of, decode_ops, ime_action_of};
 use super::jni::{Env, Global, JNIEnv, JObject, MethodId, Vm, jboolean, jfloat, jint, jvalue, native};
+use crate::app::context_menu::process_text_actions_of;
 use kompoz_graphics::Rect;
 use kompoz_text::TextRange;
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};
+use kompoz_ui::context_menu::ProcessTextAction;
 use kompoz_ui::platform::{
     ImeOptions, PointerIcon, TextEditState, TextToolbarActions, is_stylus_handwriting_supported,
 };
@@ -44,6 +46,11 @@ struct ViewCalls {
     set_stylus_pointer_icon: MethodId,
     show_text_toolbar: MethodId,
     hide_text_toolbar: MethodId,
+    show_context_menu: MethodId,
+    dismiss_context_menu: MethodId,
+    context_menu_content_color: MethodId,
+    process_text_actions: MethodId,
+    process_text: MethodId,
 }
 
 impl ViewCalls {
@@ -64,15 +71,26 @@ impl ViewCalls {
             set_stylus_pointer_icon: m(c"setStylusPointerIconType", c"(I)V")?,
             show_text_toolbar: m(c"showTextToolbar", c"([FI)V")?,
             hide_text_toolbar: m(c"hideTextToolbar", c"()V")?,
+            show_context_menu: m(c"showContextMenu", c"(J[FZZ[Ljava/lang/String;[I[I)V")?,
+            dismiss_context_menu: m(c"dismissContextMenu", c"(J)V")?,
+            context_menu_content_color: m(c"contextMenuContentColor", c"(Z)I")?,
+            process_text_actions: m(c"processTextActions", c"()[Ljava/lang/String;")?,
+            process_text: m(c"processText", c"(JLjava/lang/String;Ljava/lang/String;Z)Z")?,
         })
     }
 
     /// `f` with the UI thread's env and the view (the host calls its callbacks there): it makes the call's
     /// arguments (its local references deleted as they go) and calls.
     fn with(&self, f: impl FnOnce(&Env<'static>, JObject) -> Option<()>) {
+        self.get(f);
+    }
+
+    /// The same, giving what `f` gives (none: no view, or the call failed).
+    fn get<R>(&self, f: impl FnOnce(&Env<'static>, JObject) -> Option<R>) -> Option<R> {
         let view = self.view.borrow().as_ref().map(Global::object);
-        if let (Some(env), Some(view)) = (self.vm.env(), view) {
-            let _ = f(&env, view);
+        match (self.vm.env(), view) {
+            (Some(env), Some(view)) => f(&env, view),
+            _ => None,
         }
     }
 
@@ -95,6 +113,16 @@ pub fn pointer_icon_type(icon: PointerIcon) -> i32 {
         PointerIcon::ResizeHorizontal => 1014, // TYPE_HORIZONTAL_DOUBLE_ARROW
         PointerIcon::ResizeVertical => 1015,   // TYPE_VERTICAL_DOUBLE_ARROW
         PointerIcon::Handwriting => 1022,      // TYPE_HANDWRITING (Android 14)
+        PointerIcon::Hidden => 0,              // TYPE_NULL (stage 20)
+        PointerIcon::Resize(edge) => {
+            use kompoz_ui::window::ResizeEdge as E;
+            match edge {
+                E::Left | E::Right => 1014,          // TYPE_HORIZONTAL_DOUBLE_ARROW
+                E::Top | E::Bottom => 1015,          // TYPE_VERTICAL_DOUBLE_ARROW
+                E::TopRight | E::BottomLeft => 1016, // TYPE_TOP_RIGHT_DIAGONAL_DOUBLE_ARROW
+                E::TopLeft | E::BottomRight => 1017, // TYPE_TOP_LEFT_DIAGONAL_DOUBLE_ARROW
+            }
+        }
     }
 }
 
@@ -126,6 +154,9 @@ pub(super) struct TextInput {
     content: Cell<bool>,
     /// The text toolbar's actions while it shows.
     toolbar: RefCell<TextToolbarActions>,
+    /// (stage 20) The context menu shown (KompozContextMenu's): its number, and each of its entries' paths in its
+    /// items (the entries as KompozContextMenu has them, in order).
+    context_menu: RefCell<Option<(u64, Vec<Vec<usize>>)>>,
     /// The field's text layout as last told (none before it is laid out, or without a session).
     layout: RefCell<Option<PlatformTextLayout>>,
     /// The layout and the Editable's state KompozIme's cursor anchor was last told of.
@@ -149,6 +180,7 @@ impl TextInput {
             told_cursor: Cell::new(None),
             content: Cell::new(false),
             toolbar: RefCell::new(TextToolbarActions::default()),
+            context_menu: RefCell::new(None),
             layout: RefCell::new(None),
             told_layout: RefCell::new(None),
             reattached: Cell::new(false),
@@ -514,6 +546,85 @@ impl TextInput {
     pub fn hide_text_toolbar(&self) {
         *self.toolbar.borrow_mut() = TextToolbarActions::default();
         self.calls.call(self.calls.hide_text_toolbar, &[]);
+    }
+
+    /// (stage 20) The platform's own context menu `id` (KompozContextMenu's floating `ActionMode`) over `anchor` (px
+    /// in the view): its items flattened for it ([`flatten`](crate::app::context_menu::flatten)), a floating toolbar
+    /// (`floating`: a text selection's, kept as the screen is touched) or a menu (closed by a touch elsewhere), light
+    /// or dark as `dark` says (the app's); the same number again moves it.
+    pub fn show_context_menu(
+        &self,
+        id: u64,
+        anchor: Rect,
+        floating: bool,
+        dark: bool,
+        items: &[crate::app::TrayMenuItem],
+    ) {
+        let flat = crate::app::context_menu::flatten(items);
+        *self.context_menu.borrow_mut() = Some((id, flat.paths.clone()));
+        let values = [anchor.left, anchor.top, anchor.right, anchor.bottom];
+        let method = self.calls.show_context_menu;
+        self.calls.with(|env, view| {
+            let rect = env.new_floats(&values)?;
+            let titles = env.new_strings(&flat.titles)?;
+            let info = env.new_ints(&flat.info)?;
+            let pixels = env.new_ints(&flat.pixels)?;
+            let args = [
+                (id as i64).into(),
+                rect.object().into(),
+                floating.into(),
+                dark.into(),
+                titles.object().into(),
+                info.object().into(),
+                pixels.object().into(),
+            ];
+            env.call_void(view, method, &args).then_some(())
+        });
+    }
+
+    /// (stage 20) Context menu `id` closed by the app (nothing told back).
+    pub fn dismiss_context_menu(&self, id: u64) {
+        let shown = self.context_menu.borrow_mut().take_if(|(shown, _)| *shown == id);
+        if shown.is_some() {
+            self.calls.call(self.calls.dismiss_context_menu, &[(id as i64).into()]);
+        }
+    }
+
+    /// (stage 20) KompozContextMenu closed menu `id`, entry `picked` picked (-1: none): the entry's path in the
+    /// menu's items, for the app core's `Event::ContextMenuClosed`; none for a menu no longer shown (replaced).
+    pub fn context_menu_closed(&self, id: u64, picked: i32) -> Option<Option<Vec<usize>>> {
+        let (_, paths) = self.context_menu.borrow_mut().take_if(|(shown, _)| *shown == id)?;
+        Some(usize::try_from(picked).ok().and_then(|i| paths.get(i).cloned()))
+    }
+
+    /// (stage 20) The color the floating toolbar's texts are drawn in, in its dark or its light theme (`dark`)
+    /// (KompozContextMenu's, of the toolbar's DeviceDefault theme).
+    pub fn context_menu_content_color(&self, dark: bool) -> Option<kompoz_graphics::Color> {
+        let method = self.calls.context_menu_content_color;
+        let argb = self.calls.get(|env, view| env.call_int(view, method, &[dark.into()]))?;
+        Some(kompoz_graphics::Color::from_argb(argb as u32))
+    }
+
+    /// (stage 20) Other apps' text actions (`ACTION_PROCESS_TEXT` activities, KompozView's `processTextActions`:
+    /// each one's label, then its component, one after another).
+    pub fn process_text_actions(&self) -> Vec<ProcessTextAction> {
+        let method = self.calls.process_text_actions;
+        let flat = self.calls.get(|env, view| env.strings(env.call_object(view, method, &[])?.object()));
+        process_text_actions_of(flat.unwrap_or_default())
+    }
+
+    /// (stage 20) Runs `action` on `text` (KompozView's `processText`): whether it started; an editable text's
+    /// result comes back as `nativeProcessTextResult(id, text)`.
+    pub fn process_text(&self, id: u64, action: &ProcessTextAction, text: &str, editable: bool) -> bool {
+        let method = self.calls.process_text;
+        self.calls
+            .get(|env, view| {
+                let component = env.new_string(&action.component)?;
+                let text = env.new_string(text)?;
+                let args = [(id as i64).into(), component.object().into(), text.object().into(), editable.into()];
+                Some(env.call_boolean(view, method, &args))
+            })
+            .unwrap_or(false)
     }
 
     /// A toolbar item clicked (its `ITEM_*`): its action (run by the caller with nothing of the host borrowed).

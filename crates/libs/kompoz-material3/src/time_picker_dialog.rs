@@ -4,6 +4,9 @@
 //! [`VibrantTimePickerDialog`]: no title, closer edges), its defaults ([`TimePickerDialogDefaults`]: the shapes,
 //! the container colors, the title and the buttons toggling between the dial, the text input and the scroll input)
 //! and which of the three it shows ([`TimePickerDisplayMode`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/TimePickerDialog.kt` (Copyright 2025 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::icon::VectorIcon;
 use crate::icon_button::IconButton;

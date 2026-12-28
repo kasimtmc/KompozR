@@ -1,5 +1,9 @@
 //! lifecycle-runtime-compose's DropUnlessLifecycle.kt (`dropUnlessStarted`, `dropUnlessResumed`) and
 //! RememberLifecycleOwner.kt (`rememberLifecycleOwner`).
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/lifecycle/compose/RememberLifecycleOwner.kt`
+//! (Copyright 2025 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::compose::LocalLifecycleOwner;
 use crate::lifecycle::{Lifecycle, LifecycleEvent, LifecycleObserver, LifecycleOwner, LifecycleState};

@@ -28,9 +28,13 @@ pub mod clipboard;
 pub mod clipboard_watch;
 // (stage 15 closing) Android's Configuration and Context, LocalConfiguration and LocalContext, on every platform.
 pub mod configuration;
+// (stage 20) Android's ContentResolver.call: another app's content provider called with a string and a Bundle.
+pub mod content_resolver;
+pub mod context_menu;
 pub mod display_list;
 pub mod draganddrop;
 pub mod draw;
+pub mod edge_to_edge;
 pub mod focus;
 pub mod graphics_context;
 pub mod host;
@@ -42,6 +46,7 @@ pub mod media_query;
 pub mod modifier;
 pub mod motion_duration_scale;
 pub(crate) mod navigationevent;
+pub mod night_mode;
 pub mod node;
 pub mod permissions;
 pub mod platform;
@@ -54,19 +59,24 @@ pub mod spatial;
 pub mod state;
 pub mod strings;
 pub mod text;
+pub mod text_format;
 pub mod text_input;
 // (WP4a: tooling preview)
 pub mod tooling;
 pub mod unit;
+// (stage 20) Android's android.net.Uri: a URI's text read in parts (navigation's NavUri is it).
+pub mod uri;
 pub mod user_dirs;
 pub mod util;
 pub mod window;
+pub mod window_layout;
 
 pub use activity_window::{SystemBarsBehavior, SystemBarsType, WindowManagerLayoutParams};
 pub use alignment::{
     AbsoluteAlignment, Alignment, BiasAbsoluteAlignment, BiasAlignment, HorizontalAlignment, VerticalAlignment,
 };
 pub use display_list::{DisplayFrame, DisplayList};
+pub use edge_to_edge::{DefaultDarkScrim, DefaultLightScrim, EnableEdgeToEdge, SystemBarStyle};
 pub use host::{HostHandle, KompozHost};
 pub use idle::{IdleScope, IdleWorkQueue, LocalIdleWorkQueue};
 pub use infinite_animation_policy::InfiniteAnimationPolicy;

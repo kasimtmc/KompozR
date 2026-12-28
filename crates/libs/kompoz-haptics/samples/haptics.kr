@@ -1,0 +1,31 @@
+// Samples of kompoz-haptics: a haptic pattern played, looped, by a remembered player.
+package dev.kompozr.haptics.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.haptics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberHapticPlayer)
+@Kompozable
+fun RememberHapticPlayerSample() {
+    val heartbeat = remember {
+        HapticPattern(
+            listOf(HapticTransient(), HapticTransient(timeMillis = 150, intensity = 0.6f, sharpness = 0.2f)),
+            durationMillis = 900,
+        )
+    }
+    val player = rememberHapticPlayer(heartbeat, isLooping = true)
+    val intensity = rememberSliderState(value = 1f)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { if (player.isPlaying()) player.stop() else player.start() }) {
+            Text(if (player.isPlaying()) "Stop the heartbeat" else "Start the heartbeat")
+        }
+        Text("Intensity")
+        Slider(state = intensity, onValueChange = {
+            intensity.value = it
+            player.intensity = it
+        })
+    }
+}

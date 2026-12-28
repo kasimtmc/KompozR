@@ -1,12 +1,14 @@
 # KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
 # Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
-# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
+# :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
 * kompozable AdaptiveRow ddddddr crates/libs/kompoz-scaling/src/adaptive_row.rs
 * lambdas AdaptiveRow 7/6:content:F0 crates/libs/kompoz-scaling/src/adaptive_row.rs
 * super AdaptiveRowPolicy - MeasurePolicy
 kompoz-scaling/minimum kompozable Drawn rrr crates/libs/kompoz-scaling/tests/minimum.rs
 * super FallbackShown - ShownArea
+kompoz-scaling/minimum kompozable FileCard rr crates/libs/kompoz-scaling/tests/minimum.rs
 kompoz-scaling/scaling kompozable Items rrr crates/libs/kompoz-scaling/tests/scaling.rs
 kompoz-scaling/minimum kompozable ListShell rrr crates/libs/kompoz-scaling/tests/minimum.rs
 * super MeasureState - MeasurePolicy
@@ -24,7 +26,9 @@ kompoz-scaling/minimum kompozable ListShell rrr crates/libs/kompoz-scaling/tests
 * super ReadableWidthElement - ModifierNodeElement
 * super ReadableWidthNode - LayoutModifierNode
 * super ReadableWidthNode - ModifierNode
-kompoz-scaling/minimum kompozable Shell rrr crates/libs/kompoz-scaling/tests/minimum.rs
+kompoz-scaling/minimum kompozable ScreenPage r crates/libs/kompoz-scaling/tests/minimum.rs
+kompoz-scaling/minimum kompozable ScrollingScreen rr crates/libs/kompoz-scaling/tests/minimum.rs
+kompoz-scaling/minimum kompozable Shell rrrrr crates/libs/kompoz-scaling/tests/minimum.rs
 * super SmoothReflowElement - ModifierNodeElement
 * super SmoothReflowNode - ApproachLayoutModifierNode
 * super SmoothReflowNode - LayoutModifierNode

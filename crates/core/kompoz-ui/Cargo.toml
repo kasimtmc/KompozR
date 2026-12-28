@@ -4,7 +4,9 @@ description = "KompozR's UI core (androidx.compose.ui): layout nodes, modifier n
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# KompozR's (Apache-2.0), with what NOTICE lists: src/text_format/relative_l10n.txt, CLDR's relative times from
+# ICU's data (Unicode-3.0).
+license = "Apache-2.0 AND Unicode-3.0"
 repository.workspace = true
 
 [package.metadata.kompoz]
@@ -24,10 +26,16 @@ kompoz-navigationevent = { path = "../kompoz-navigationevent", version = "0.4.0"
 kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
 kompoz-text = { path = "../kompoz-text", version = "0.4.0" }
 parking_lot.workspace = true
+# (stage 20) DateUtils' relative times: CLDR's plural rules and digits (the runtime's ICU4X has them already: its
+# date formats' crates).
+icu_decimal = "2.4.0"
+icu_locale_core = "2.4.0"
+icu_plurals = "2.4.0"
 
 [dev-dependencies]
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-test = { path = "../kompoz-test" }
+kompoz-test-runner = { path = "../kompoz-test-runner" }
 
 [[test]]
 name = "graphics_context"

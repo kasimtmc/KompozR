@@ -65,8 +65,7 @@
 //! - `graphics_forms_take_compose_named_arguments`, its Material part (its stage-11 parts above): the wavy
 //!   indicators, ContainedLoadingIndicator, `MaterialShapes.Heart.toShape()`, `Morph(Heart, Pill)`.
 //! - `drawing_forms_take_compose_named_arguments` (nowhere else but its text part, crates/core/kompoz-ui/
-//!   tests/text.rs): whole, its Material piece the drawn text's `typography.labelSmall` (Kotlin's `sign` of an Int
-//!   is Float's there: kt has no `Int.sign`).
+//!   tests/text.rs): whole, its Material piece the drawn text's `typography.labelSmall`.
 //! - Elsewhere: `navigation_rail_items_take_their_options` is whole in crates/libs/kompoz-material3/tests/
 //!   navigation_rail.rs (Rust) and crates/core/kompoz/tests/kotlin_navigation.rs `RailItemOptions` (Kotlin); the layout
 //!   forms' pane scaffolds are in kotlin_adaptive.rs (`NamedPaneScaffolds`, `RustNamedPaneScaffolds`); the scroll
@@ -2483,9 +2482,7 @@ kompoz! {
             Rect(0f, -3f, 18f, 3f) == Rect(Offset(0f, -3f), Size(18f, 6f)),
             Rect(Offset(1f, 2f), Size(3f, 4f)) == Rect(1f, 2f, 4f, 6f),
             CornerSize(50).toPx(box, Density(1f)) == 50f && CornerSize(6f).toPx(box, Density(1f)) == 6f,
-            // (an Int's sign is Kotlin's `(-3).sign`, which kompoz-runtime's kt shims lack for Int:
-            // Float's `sign(-3f)`)
-            max(0f, 2f) == 2f && min(3, 1) == 1 && abs(-2.5f) == 2.5f && round(2.5f) == 2f && sign(-3f) == -1f && (-3).toFloat() == -3f,
+            max(0f, 2f) == 2f && min(3, 1) == 1 && abs(-2.5f) == 2.5f && round(2.5f) == 2f && sign(-3f) == -1f && (-3).sign == -1 && (-3).toFloat() == -3f,
             PI.toFloat() > 3.14f && PI.toFloat() < 3.15f && sqrt(16f) == 4f && sin(0f) == 0f,
             Offset.Zero == Offset(0f, 0f) && IntOffset.Zero == IntOffset(0, 0) && Size.Zero == Size(0f, 0f),
             // (Compose's measure.length)
@@ -2689,11 +2686,11 @@ fn drawing_forms_take_compose_named_arguments() {
 // ---- State factories named as their interfaces ---------------------------------------------------------------------
 // Compose's factory functions named as the interface they make (`BottomAppBarState(…)` making a `BottomAppBarState`),
 // with their defaults: `#[named(dyn)]`, their builders the trait objects' (stage 16 MD). Kotlin's in
-// kt/state_factories.kt, with a user's interface and its factory (and a generic one); the Rust form beside it.
+// kr/state_factories.kr, with a user's interface and its factory (and a generic one); the Rust form beside it.
 
-kompoz_file!("tests/kt/state_factories.kt");
+kompoz_file!("tests/kr/state_factories.kr");
 
-/// The Rust form of kt/state_factories.kt's `factoryStates()`: the parameters without a default plain, the others by
+/// The Rust form of kr/state_factories.kr's `factoryStates()`: the parameters without a default plain, the others by
 /// name through `named_args!`.
 fn rust_factory_states() -> Vec<String> {
     let bar = BottomAppBarState();

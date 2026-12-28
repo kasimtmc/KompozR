@@ -1,0 +1,79 @@
+// The platform's types the prelude doesn't have (`ClipboardManager`, `FocusDirection`, `FocusManager`) in every place
+// a Kotlin file writes a type, Konrul's devices screen first: a composable's parameter after a parameter of the app's
+// Rust type, in a file of its own (kompoz_file!) whose composable another file calls.
+package com.example.apptypes
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Kompozable
+fun DeviceList(app: AppModel, clipboard: ClipboardManager) {
+    val scope = rememberCoroutineScope()
+    Text("${app.name}: ${clipboard.hasText()}")
+    Button(onClick = { scope.launch { clipboard.setText(AnnotatedString(app.name)) } }) { Text("kopyala") }
+}
+
+// (a function's parameter and its result, nullable and not)
+fun sameManager(clipboard: ClipboardManager): ClipboardManager = clipboard
+fun maybeManager(clipboard: ClipboardManager?): ClipboardManager? = clipboard
+fun nextOf(direction: FocusDirection): FocusDirection = if (direction == FocusDirection.Next) FocusDirection.Previous else FocusDirection.Next
+
+// (a property's type, a local's)
+val firstDirection: FocusDirection = FocusDirection.Next
+fun localTyped(clipboard: ClipboardManager): Boolean {
+    val same: ClipboardManager = clipboard
+    val none: ClipboardManager? = null
+    return same.hasText() || none != null
+}
+
+// (generic arguments: a list's, a state's, a map's, a call's)
+fun directions(): List<FocusDirection> = listOf<FocusDirection>(FocusDirection.Next, FocusDirection.Up)
+fun managers(clipboard: ClipboardManager): List<ClipboardManager> = listOf(clipboard, clipboard)
+fun stateOf(direction: FocusDirection): MutableState<FocusDirection> = mutableStateOf(direction)
+fun read(state: State<FocusDirection>): FocusDirection = state.value
+fun byName(): Map<String, FocusDirection> = mapOf("sonraki" to FocusDirection.Next)
+fun noDirections(): List<FocusDirection> = emptyList<FocusDirection>()
+
+// (function types: a parameter's, a local's, a lambda's typed parameter, a receiver's)
+fun applied(direction: FocusDirection, f: (FocusDirection) -> FocusDirection): FocusDirection = f(direction)
+fun lambdas(): FocusDirection {
+    val next: (FocusDirection) -> FocusDirection = { nextOf(it) }
+    val typed = { d: FocusDirection -> nextOf(d) }
+    return typed(next(FocusDirection.Next))
+}
+class Hooks(val check: ClipboardManager.() -> Boolean, val turn: (FocusDirection) -> FocusDirection)
+
+// (a class's constructor parameters, a data class's, an interface's members)
+class Holder(val clipboard: ClipboardManager, var direction: FocusDirection)
+data class DirectionPath(val steps: List<FocusDirection>, val more: List<FocusDirection> = listOf(FocusDirection.Down))
+interface Directed {
+    val direction: FocusDirection
+    fun turned(by: FocusDirection): FocusDirection
+}
+class Turner(override val direction: FocusDirection) : Directed {
+    override fun turned(by: FocusDirection): FocusDirection = if (by == FocusDirection.Next) nextOf(direction) else direction
+}
+
+// (casts and checks)
+fun asDirection(x: Any): FocusDirection? = x as? FocusDirection
+fun isDirection(x: Any): Boolean = x is FocusDirection
+fun castDirection(x: Any): FocusDirection = x as FocusDirection
+
+// (a receiver's type: an extension function and property)
+fun ClipboardManager.hasNoText(): Boolean = !hasText()
+val FocusDirection.isNext: Boolean get() = this == FocusDirection.Next
+
+// (inferred: a result's type, a generic class's argument)
+class Kept<T>(val value: T)
+fun keptManager(clipboard: ClipboardManager) = Kept(clipboard)
+fun keptDirection() = Kept(FocusDirection.Left)
+fun captured(clipboard: ClipboardManager): Boolean {
+    val same = clipboard
+    val probe = object {
+        fun has(): Boolean = same.hasText()
+    }
+    return probe.has()
+}

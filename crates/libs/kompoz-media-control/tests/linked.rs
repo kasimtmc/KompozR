@@ -7,7 +7,7 @@ use kompoz_platform::library::{self, Library};
 
 kompoz_platform::link_libraries!(kompoz_media_control);
 
-fn main() {
+fn the_linked_library_takes_the_apps_identity() {
     // SAFETY: the test's one thread, before anything reads the environment.
     unsafe {
         std::env::set_var("KOMPOZ_HEADLESS", "1");
@@ -29,4 +29,11 @@ fn main() {
         )
     );
     println!("linked: passed");
+}
+
+fn main() {
+    kompoz_test_runner::run(&[(
+        "the_linked_library_takes_the_apps_identity",
+        the_linked_library_takes_the_apps_identity,
+    )]);
 }

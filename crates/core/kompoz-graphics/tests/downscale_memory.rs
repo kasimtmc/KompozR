@@ -1,5 +1,6 @@
-//! A picture decoded smaller never holds itself whole (stage 19 WP-K): the most memory in use at once while a big PNG
-//! or WebP is decoded to 1/8 is a small part of what its pixels take, where decoding it whole takes more than them.
+//! A picture decoded smaller never holds itself whole (stage 19 WP-K; JPEG, GIF and BMP since stage 20): the most
+//! memory in use at once while a big PNG, WebP, JPEG, GIF or BMP is decoded to 1/8 is a small part of what its pixels
+//! take, where decoding it whole takes more than them.
 //! (A test binary of its own: its allocator counts what this thread has, the one test there is.)
 
 use kompoz_graphics::{ImageRequestSize, decode_image};
@@ -120,12 +121,95 @@ fn big_png(w: usize, h: usize, interlaced: bool) -> Vec<u8> {
     out
 }
 
+/// A big BMP (24 bits, `w` x `h`, the bottom row first).
+fn big_bmp(w: usize, h: usize) -> Vec<u8> {
+    let stride = (w * 3).div_ceil(4) * 4;
+    let mut out = b"BM".to_vec();
+    for v in [54 + (stride * h) as u32, 0, 54, 40, w as u32, h as u32] {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    out.extend_from_slice(&[1, 0, 24, 0]);
+    out.extend_from_slice(&[0; 24]);
+    for y in (0..h).rev() {
+        let row = out.len();
+        out.extend((0..w).flat_map(|x| [(x / 12) as u8, (y / 8) as u8, ((x + y) / 20) as u8]));
+        out.resize(row + stride, 0);
+    }
+    out
+}
+
+/// A big GIF (`w` x `h`, interlaced or not, of 256 grays): each index a code of its own, the table cleared before it
+/// grows past 9 bits.
+fn big_gif(w: usize, h: usize, interlaced: bool) -> Vec<u8> {
+    let mut out = b"GIF89a".to_vec();
+    out.extend_from_slice(&(w as u16).to_le_bytes());
+    out.extend_from_slice(&(h as u16).to_le_bytes());
+    out.extend_from_slice(&[0xF7, 0, 0]);
+    out.extend((0..=255u8).flat_map(|i| [i, i, i]));
+    out.extend_from_slice(&[0x2C, 0, 0, 0, 0]);
+    out.extend_from_slice(&(w as u16).to_le_bytes());
+    out.extend_from_slice(&(h as u16).to_le_bytes());
+    out.extend_from_slice(&[(interlaced as u8) << 6, 8]);
+    let rows: Vec<usize> = if interlaced {
+        [(0, 8), (4, 8), (2, 4), (1, 2)].iter().flat_map(|&(first, step)| (first..h).step_by(step)).collect()
+    } else {
+        (0..h).collect()
+    };
+    let (mut bits, mut count, mut data) = (0u64, 0u32, Vec::new());
+    let mut put = |code: u64| {
+        bits |= code << count;
+        count += 9;
+        while count >= 8 {
+            data.push(bits as u8);
+            bits >>= 8;
+            count -= 8;
+        }
+    };
+    let mut n = 0;
+    for y in rows {
+        for x in 0..w {
+            if n % 250 == 0 {
+                put(256);
+            }
+            put(((x / 12 + y / 8) % 256) as u64);
+            n += 1;
+        }
+    }
+    put(257);
+    put(0);
+    for block in data.chunks(255) {
+        out.push(block.len() as u8);
+        out.extend_from_slice(block);
+    }
+    out.extend_from_slice(&[0, 0x3B]);
+    out
+}
+
+/// A big JPEG (baseline, 4:2:0).
+fn big_jpeg(w: usize, h: usize) -> Vec<u8> {
+    let rgba: Vec<u8> = (0..w * h)
+        .flat_map(|i| {
+            let (x, y) = (i % w, i / w);
+            [(x / 12) as u8, (y / 8) as u8, ((x + y) / 20) as u8, 255]
+        })
+        .collect();
+    kompoz_graphics::encode_jpeg(w as i32, h as i32, &rgba, 90).expect("a JPEG")
+}
+
 #[test]
 fn a_big_picture_decoded_smaller_is_never_held_whole() {
     let (w, h) = (3000usize, 2000usize);
     let whole_pixels = w * h * 4; // 24 MB
     let webp = std::fs::read(format!("{}/tests/data/webp/lossy_big.webp", env!("CARGO_MANIFEST_DIR"))).expect("a file");
-    let cases = [("PNG", big_png(w, h, false)), ("interlaced PNG", big_png(w, h, true)), ("lossy WebP", webp)];
+    let cases = [
+        ("PNG", big_png(w, h, false)),
+        ("interlaced PNG", big_png(w, h, true)),
+        ("lossy WebP", webp),
+        ("JPEG", big_jpeg(w, h)),
+        ("GIF", big_gif(w, h, false)),
+        ("interlaced GIF", big_gif(w, h, true)),
+        ("BMP", big_bmp(w, h)),
+    ];
     let mut notes = Vec::new();
     for (name, bytes) in &cases {
         let eighth = ImageRequestSize::new((w / 8) as i32, 0, false);

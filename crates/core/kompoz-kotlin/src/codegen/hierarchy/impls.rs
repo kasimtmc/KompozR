@@ -1,7 +1,7 @@
 //! What a class implements of its hierarchy: its traits' impls, the casts its object answers, its base
 //! class's items and the API's overrides.
 
-use super::super::{callbacks, class, object_expr, variance};
+use super::super::{class, object_expr, variance};
 use super::*;
 
 impl Gen<'_, '_> {
@@ -246,7 +246,8 @@ impl Gen<'_, '_> {
                             })
                             .flat_map(object_expr::api_chain)
                             .collect();
-                        let caps = object_expr::self_accessors("ModifierNode", &implemented, span);
+                        let caps =
+                            object_expr::self_accessors("ModifierNode", &implemented, &self.outside_paths(), span);
                         out.extend(quote_spanned! {span=>
                             #allow
                             impl #g_decl #ui::ModifierNode for #name #g_use {
@@ -289,7 +290,7 @@ impl Gen<'_, '_> {
                         };
                         let str_ = self.ancestor_trait(&sa, false, span);
                         let mut its = self.api_overrides(d, st, &sa.args, place, &own_members, span);
-                        its.extend(object_expr::self_accessors(st, &implemented, span));
+                        its.extend(object_expr::self_accessors(st, &implemented, &self.outside_paths(), span));
                         if let Some(item) = index::ITEMS
                             .iter()
                             .find(|i| i.via == st && i.rust == as_self && i.receiver == index::Receiver::Value)
@@ -302,7 +303,7 @@ impl Gen<'_, '_> {
                                 .map(|p| p.to_string())
                                 .zip(targs)
                                 .collect();
-                            let r = callbacks::substituted(item.ret, &binds, span);
+                            let r = self.api_substituted(item.ret, &binds, span);
                             its.push(quote_spanned! {span=>
                                 fn #m(self: ::std::rc::Rc<Self>) -> #r { ::core::option::Option::Some(self) }
                             });
@@ -465,7 +466,7 @@ impl Gen<'_, '_> {
                         f.params.iter().map(|p| ident(&snake(&p.name.name), span)).collect();
                     quote_spanned!(span=> #t::#h(self, #(#names),*))
                 };
-                out.push(api_method(item, body, span));
+                out.push(api_method(item, body, &self.outside_paths(), span));
             }
         }
         // (a ViewModel: Kotlin's reflective constructor a factory calls — none, or a SavedStateHandle —)
@@ -520,7 +521,9 @@ impl Gen<'_, '_> {
         let targs: Vec<TokenStream> = args.iter().map(|x| self.type_arg(x)).collect();
         let binds: HashMap<String, TokenStream> =
             index::generics(t).unwrap_or_default().iter().map(|p| p.to_string()).zip(targs).collect();
-        let api_method = |item: &index::Item, body: TokenStream, span: Span| api_method_bound(item, body, &binds, span);
+        let paths = self.outside_paths();
+        let api_method =
+            |item: &index::Item, body: TokenStream, span: Span| api_method_bound(item, body, &binds, &paths, span);
         let name = ident(&d.info.rust, span);
         // ((stage 14 WPD) an overriding property — `override val distanceFraction get() = …`, a constructor's
         // `override val message: String` —: the trait's method its getter; a nullable one Kotlin narrows, `override

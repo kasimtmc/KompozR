@@ -3,6 +3,9 @@
 //! the scaffold's motion, a levitated pane's shape, shadow and drag-to-resize handle) and its scope
 //! ([`AnimatedPaneScope`]). (1.4 removed the override API, `AnimatedPaneOverride` and `LocalAnimatedPaneOverride`, with
 //! the others of material3 1.6.)
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/adaptive/layout/Pane.kt` (Copyright 2024 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::animate_bounds_modifier::animate_bounds;
 use super::drag_to_resize_state::{DragToResizeState, drag_to_resize};

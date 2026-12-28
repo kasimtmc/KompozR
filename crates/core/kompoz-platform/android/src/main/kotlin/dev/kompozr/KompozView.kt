@@ -32,20 +32,24 @@ import java.util.function.Consumer
  * lets go of a surface before [surfaceDestroyed] returns); its input passed on — every pointer of a MotionEvent
  * with its tool, pressure and historical samples, a touchpad's gestures, the keys with a dead key's accent composed
  * —; the input method's editor while a text field has a session ([KompozIme]: this view is its text editor, as
- * Compose's is), the pointer's icons, the floating text toolbar ([KompozTextToolbar]), the input devices and the
- * system's gesture thresholds ([KompozInputDevices]); accessibility over its virtual views ([KompozAccessibility]),
+ * Compose's is), the pointer's icons, the floating text toolbar ([KompozTextToolbar]), the platform's own context
+ * menus and other apps' text actions (stage 20: [KompozContextMenu], [KompozProcessText]), the input devices and the
+ * system's gesture thresholds ([KompozInputDevices]), a foldable's folds ([KompozWindowLayout]); accessibility
+ * over its virtual views ([KompozAccessibility]),
  * autofill ([KompozAutofill]), content capture and translation ([KompozContentCapture]) and long screenshots
  * ([KompozScrollCapture]), all of them from the app's semantics. The display's frames come to the app from the
  * NDK's choreographer itself. Opaque (the compositor's fast path) unless an external surface is behind it
  * ([setExternalSurfaces]).
  *
- * Its methods named `ime*`, `set*PointerIconType`, `*TextToolbar`, `accessibilityChanged`, `frameDone`, `autofillNotify` and
+ * Its methods named `ime*`, `set*PointerIconType`, `*TextToolbar`, `*ContextMenu*`, `processText*`, `accessibilityChanged`, `frameDone`, `autofillNotify` and
  * `scrollCapture*` are the app's to call (by name, from the native side, on this thread).
  */
 open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
     private val ime = KompozIme(this)
     private val toolbar = KompozTextToolbar(this)
+    private val contextMenu = KompozContextMenu(this)
     private val devices = KompozInputDevices(this)
+    private val windowLayout = KompozWindowLayout(this)
     private val accessibility = KompozAccessibility(this)
     private val autofill = KompozAutofill(this)
     private val contentCapture = KompozContentCapture(this)
@@ -83,13 +87,16 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         devices.start()
+        windowLayout.start()
         accessibility.attached()
         if (windowVisibility == View.VISIBLE) contentCapture.start()
     }
 
     override fun onDetachedFromWindow() {
         devices.stop()
+        windowLayout.stop()
         toolbar.hide()
+        contextMenu.hide()
         contentCapture.stop()
         accessibility.detached()
         super.onDetachedFromWindow()
@@ -162,7 +169,7 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     // ---- Pointers ----
 
-    override fun onTouchEvent(event: MotionEvent): Boolean = motion(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean = contextMenu.touched(event) || motion(event)
 
     /** A screen reader's finger exploring (touch exploration) finds a virtual view; else the app's hover. */
     override fun dispatchHoverEvent(event: MotionEvent): Boolean = accessibility.hover(event) || super.dispatchHoverEvent(event)
@@ -262,10 +269,10 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     // ---- Keys ----
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
-        (!systemKey(keyCode) && key(event, true)) || super.onKeyDown(keyCode, event)
+        contextMenu.key(event) || (!systemKey(keyCode) && key(event, true)) || super.onKeyDown(keyCode, event)
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
-        (!systemKey(keyCode) && key(event, false)) || super.onKeyUp(keyCode, event)
+        contextMenu.key(event) || (!systemKey(keyCode) && key(event, false)) || super.onKeyUp(keyCode, event)
 
     /**
      * A key and what it types: a dead key types nothing and its accent goes onto the next key's character
@@ -357,6 +364,30 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     @Suppress("unused") // (the app's)
     private fun hideTextToolbar() = toolbar.hide()
+
+    @Suppress("unused") // (the app's: stage 20)
+    private fun showContextMenu(
+        id: Long,
+        rect: FloatArray,
+        floating: Boolean,
+        dark: Boolean,
+        titles: Array<String>,
+        info: IntArray,
+        pixels: IntArray,
+    ) = contextMenu.show(id, rect, floating, dark, titles, info, pixels)
+
+    @Suppress("unused") // (the app's: stage 20)
+    private fun dismissContextMenu(id: Long) = contextMenu.dismiss(id)
+
+    @Suppress("unused") // (the app's: stage 20)
+    private fun contextMenuContentColor(dark: Boolean): Int = contextMenu.contentColor(dark)
+
+    @Suppress("unused") // (the app's: stage 20)
+    private fun processTextActions(): Array<String> = KompozProcessText.actions(context)
+
+    @Suppress("unused") // (the app's: stage 20)
+    private fun processText(id: Long, component: String, text: String, editable: Boolean): Boolean =
+        KompozProcessText.run(this, id, component, text, editable)
 
     // ---- Accessibility, autofill, content capture, translation, scroll capture ----
 
@@ -468,8 +499,14 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     internal fun toolbarAction(item: Int) = nativeToolbarAction(item)
 
+    internal fun contextMenuClosed(id: Long, picked: Int) = nativeContextMenuClosed(id, picked)
+
+    internal fun processTextResult(id: Long, text: String) = nativeProcessTextResult(id, text)
+
     internal fun devices(mediaInfo: IntArray, viewConfiguration: FloatArray) =
         nativeDevices(mediaInfo, viewConfiguration)
+
+    internal fun windowLayout(layout: IntArray) = nativeWindowLayout(layout)
 
     private external fun nativeSurface(surface: Surface?, width: Int, height: Int)
 
@@ -491,6 +528,8 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     private external fun nativeDevices(mediaInfo: IntArray, viewConfiguration: FloatArray)
 
+    private external fun nativeWindowLayout(layout: IntArray)
+
     private external fun nativeImeEdit(session: Int, ops: IntArray, texts: ByteArray, text: ByteArray, offsets: IntArray)
 
     private external fun nativeImeAction(session: Int, editorAction: Int)
@@ -498,6 +537,10 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private external fun nativeImeContent(session: Int, mimeTypes: ByteArray, uri: ByteArray, linkUri: ByteArray?): Boolean
 
     private external fun nativeToolbarAction(item: Int)
+
+    private external fun nativeContextMenuClosed(id: Long, picked: Int)
+
+    private external fun nativeProcessTextResult(id: Long, text: String)
 
     private external fun nativeAccessibilityTree(withEvents: Boolean): ByteArray?
 

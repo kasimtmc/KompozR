@@ -5,7 +5,8 @@
 //! - a SubcomposeLayout (lazy lists, `BoxWithConstraints`, Scaffold) answers with its composed children's sizes, as a
 //!   box would, instead of panicking (Compose's `NoIntrinsicsMessage`): what it has composed now is what it shows;
 //! - a scroller needs nothing along the axis it scrolls ([`content_needs_scroll_axis`]): it can be as short as you
-//!   like, its content scrolls;
+//!   like, its content scrolls — nothing in it (a switch's touch target, a clickable row, a scroller nested in it)
+//!   needs any of that axis; across it, its content's need is its need;
 //! - a default minimum size (`defaultMinSize`) needs nothing where words may wrap: it yields to its parent; so does
 //!   an "at least" bound (`widthIn(min = …)`, a search bar's 360 dp);
 //! - a required size (`requiredWidth`, `requiredSize`) makes no room in its parent, as in its layout, where it
@@ -17,6 +18,8 @@
 //! - a picture (`Painter::is_picture`: a bitmap, a decoded image) needs no room of its own: it scales; an icon's
 //!   vector keeps its size;
 //! - a text field needs no width for its text, which it scrolls;
+//! - a text needs its longest word, a word being at most [`content_needs_word_limit`] characters: a longer stretch
+//!   without a break opportunity (a file's name, a link) is broken inside wherever it doesn't fit, as it is laid out;
 //! - a button group needs its overflow indicator's width: every item can go into its menu;
 //! - what a layout writes as it measures for an intrinsic size is discarded (a mutable snapshot never applied): the
 //!   question changes nothing the real layout reads.
@@ -28,21 +31,12 @@
 //! there (a window's least width keeps it). What two or more weighted children of a row hold wraps in their shares
 //! (kompoz-foundation's row: the room is the row's, divided by the weights); a sole weighted child keeps its labels.
 //!
-//! [`layout_needs`] reads the laid-out tree under a layout for what intrinsic sizes can't tell: how much taller its
-//! window must be for the content of each scroller that could fit on the screen to show whole, without scrolling,
-//! and for nothing floating over it (a floating action button) to cover any of it. The layouts say what they are by
-//! [`set_content_role`].
-//!
 //! Outside them every layout answers as Compose's does.
 
-use crate::layout::LayoutCoordinates;
-use crate::modifier::NodeKind;
 use crate::node::LayoutNode;
 use crate::unit::Constraints;
-use kompoz_graphics::Rect;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::rc::Rc;
 
 kompoz_runtime::tls::thread_local! {
     static ASKING: Cell<u32> = const { Cell::new(0) };
@@ -155,12 +149,22 @@ pub fn content_needs_label_limit() -> Option<u32> {
 /// "0") wide — while labels are asked unwrapped; else its longest word (`min`). A text of more characters is a
 /// paragraph however narrow its letters are (a proportional font's average letter is narrower than its "0": a line
 /// of 90 of them can be under 75 "0" wide): kept whole, it would need a line longer than a readable one — and in a
-/// row's weighted share, that line times the row's weights.
+/// row's weighted share, that line times the row's weights. Nor is a text whose longest stretch between line break
+/// opportunities (`longest_stretch`, characters) is longer than a word ([`content_needs_word_limit`]) a label: a
+/// file's name, a link — cut or broken inside wherever it doesn't fit, it needs only its words (`min` leaves the
+/// longer stretches out).
 #[doc(hidden)]
-pub fn content_needs_text_width(min: i32, max: i32, text: &str, zero: impl FnOnce() -> f32) -> i32 {
+pub fn content_needs_text_width(
+    min: i32,
+    max: i32,
+    longest_stretch: usize,
+    text: &str,
+    zero: impl FnOnce() -> f32,
+) -> i32 {
     match content_needs_label_limit() {
         Some(limit)
             if max > min
+                && longest_stretch <= ContentNeedsWordLength
                 && text.lines().map(|l| l.chars().count()).max().unwrap_or(0) <= limit as usize
                 && max as f32 <= limit as f32 * zero() =>
         {
@@ -168,6 +172,23 @@ pub fn content_needs_text_width(min: i32, max: i32, text: &str, zero: impl FnOnc
         }
         _ => min,
     }
+}
+
+/// The most characters a stretch of text between line break opportunities has and still counts as a word kept
+/// whole as a content's needs ([`content_needs_word_limit`]).
+#[allow(non_upper_case_globals)]
+const ContentNeedsWordLength: usize = 24;
+
+/// How many characters (its trailing whitespace not counted) a text's stretch between line break opportunities has
+/// at most to be a word, kept whole as a content's needs: a text's least width is its longest such word. The longest
+/// words of the languages written with spaces — German's and Finnish's compounds, Turkish's suffixed words — run to
+/// about two dozen letters; a longer stretch is a file's name, a link, a hash or a number, which the line breaker
+/// breaks inside wherever it doesn't fit (as Compose's does), at any width: it needs no room of its own. Kept whole,
+/// it asked for a window wider than a phone's — a 79-character name in a 4-column grid's cell laid the whole screen
+/// out 1.4 times wider than the window, scrolling sideways.
+#[doc(hidden)]
+pub fn content_needs_word_limit() -> usize {
+    ContentNeedsWordLength
 }
 
 /// A scroller's min intrinsic size along the axis it scrolls while a content's needs are asked: none (else what its
@@ -178,28 +199,20 @@ pub fn content_needs_scroll_axis(child: impl FnOnce() -> i32) -> i32 {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// What the laid-out tree shows
+// What a layout is
 
-/// What a layout is to [`layout_needs`] (set by the modifier or the layout that makes it so).
+/// What a layout is to a content's needs (set by the modifier [`Modifier::content_role`](crate::Modifier::content_role)).
 #[doc(hidden)]
-#[derive(Clone)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContentRole {
-    /// A scroller (`vertical` or across): its viewport's coordinates and how far its content is scrolled (px) now,
-    /// none while it isn't placed. Its content is what is in its layout.
-    Scroller { vertical: bool, viewport: Rc<dyn Fn() -> Option<(LayoutCoordinates, f32)>> },
-    /// What scrolls by its nature (a lazy list: its items are composed as they scroll in): it needs nothing more.
+    /// What scrolls by its nature (a lazy list: its items are composed as they scroll in): its width is the widest
+    /// of every item it has had composed as its needs were asked, not only of those in view.
     ScrollsByNature,
-    /// What floats over the content, anchored to the window's bottom (a floating action button): none of the
-    /// content of the scrollers shown whole may be under it.
-    Floating,
-    /// A navigation component at the window's start or along its bottom (a navigation suite's): the room it takes.
-    Navigation,
 }
 
-/// `node` is `role` to [`layout_needs`] (none: nothing particular). The modifier node or layout that sets it takes
-/// it back as it leaves.
-#[doc(hidden)]
-pub fn set_content_role(node: &LayoutNode, role: Option<ContentRole>) {
+/// `node` is `role` to a content's needs (none: nothing particular). The modifier node that sets it takes it back as
+/// it leaves.
+fn set_content_role(node: &LayoutNode, role: Option<ContentRole>) {
     let id = node.id();
     ROLES.with(|r| match role {
         Some(role) => {
@@ -211,26 +224,16 @@ pub fn set_content_role(node: &LayoutNode, role: Option<ContentRole>) {
     });
 }
 
-/// A layout's fixed role to [`layout_needs`], as a modifier: what scrolls by its nature, floats or is a navigation
-/// component (a scroller's comes from its scroll modifier).
-#[doc(hidden)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FixedContentRole {
-    ScrollsByNature,
-    Floating,
-    Navigation,
-}
-
 impl crate::Modifier {
-    /// Its layout is `role` to a window's minimum ([`layout_needs`]; KompozR's own, hidden from Kotlin).
+    /// Its layout is `role` to a content's needs (a window's minimum; KompozR's own, hidden from Kotlin).
     #[doc(hidden)]
-    pub fn content_role(self, role: FixedContentRole) -> crate::Modifier {
+    pub fn content_role(self, role: ContentRole) -> crate::Modifier {
         self.then_element(ContentRoleElement(role))
     }
 }
 
 #[derive(PartialEq)]
-struct ContentRoleElement(FixedContentRole);
+struct ContentRoleElement(ContentRole);
 
 impl crate::ModifierNodeElement for ContentRoleElement {
     type Node = ContentRoleNode;
@@ -241,7 +244,7 @@ impl crate::ModifierNodeElement for ContentRoleElement {
         if node.0 != self.0 {
             node.0 = self.0;
             if let Some(n) = node.1.as_ref().and_then(|h| h.cx()).and_then(|cx| cx.layout_node()) {
-                set_content_role(&n, Some(node.role()));
+                set_content_role(&n, Some(node.0));
             }
         }
     }
@@ -250,23 +253,13 @@ impl crate::ModifierNodeElement for ContentRoleElement {
     }
 }
 
-struct ContentRoleNode(FixedContentRole, Option<crate::modifier::NodeHandle>);
-
-impl ContentRoleNode {
-    fn role(&self) -> ContentRole {
-        match self.0 {
-            FixedContentRole::ScrollsByNature => ContentRole::ScrollsByNature,
-            FixedContentRole::Floating => ContentRole::Floating,
-            FixedContentRole::Navigation => ContentRole::Navigation,
-        }
-    }
-}
+struct ContentRoleNode(ContentRole, Option<crate::modifier::NodeHandle>);
 
 impl crate::ModifierNode for ContentRoleNode {
     fn on_attach(&mut self, cx: &crate::modifier::NodeCx) {
         self.1 = Some(cx.handle());
         if let Some(n) = cx.layout_node() {
-            set_content_role(&n, Some(self.role()));
+            set_content_role(&n, Some(self.0));
         }
     }
 
@@ -280,162 +273,10 @@ impl crate::ModifierNode for ContentRoleNode {
 
 /// Whether `node` scrolls by its nature (a lazy layout, [`ContentRole::ScrollsByNature`]).
 pub(crate) fn scrolls_by_nature(node: &LayoutNode) -> bool {
-    matches!(role_of(node), Some(ContentRole::ScrollsByNature))
-}
-
-fn role_of(node: &LayoutNode) -> Option<ContentRole> {
     if ROLES.with(|r| r.borrow().is_empty()) {
-        return None;
+        return false;
     }
-    ROLES.with(|r| r.borrow().get(&node.id()).cloned())
-}
-
-/// What a layout's laid-out tree needs of its window beyond what intrinsic sizes say ([`layout_needs`]), px.
-#[doc(hidden)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct LayoutNeeds {
-    /// How much taller the layout must be (negative: how much shorter it may be) for the content of each scroller
-    /// that fits under `max_height` to show whole at its scroll's start, and for nothing floating to cover any of
-    /// it; none where it has no such content.
-    pub extra_height: Option<f32>,
-    /// The room a navigation component takes in it: its width at its start, its height along its bottom.
-    pub navigation_start: f32,
-    pub navigation_bottom: f32,
-}
-
-/// What `root`'s laid-out tree needs (see [`LayoutNeeds`]): the content of each vertical scroller under it, as if it
-/// were scrolled to its start — what draws in it (its leaves that draw: texts, icons, controls; not a card's surface
-/// or an empty padding at its end) — must reach no lower than its viewport's bottom, and no floating layout may
-/// cover any of it; a scroller whose content would make the layout taller than `max_height` (px) scrolls by its
-/// nature, as lazy lists do, and needs nothing. Content outside scrollers isn't read: its intrinsic size says what
-/// it needs. A walk of the tree, no measuring: cheap next to a layout pass.
-#[doc(hidden)]
-pub fn layout_needs(root: &LayoutNode, max_height: Option<f32>) -> LayoutNeeds {
-    let mut needs = LayoutNeeds::default();
-    if !root.is_placed() && root.parent().is_some() {
-        return needs;
-    }
-    let base = root.coordinates();
-    let size = base.size();
-    let mut walk = Walk {
-        base: base.clone(),
-        height: size.height as f32,
-        max_height: max_height.unwrap_or(f32::INFINITY),
-        shown: Vec::new(),
-        floating: Vec::new(),
-        extra: None,
-        navigation: None,
-    };
-    for child in root.children() {
-        walk.visit(&child, 0.0, None);
-    }
-    for f in &walk.floating {
-        for l in &walk.shown {
-            if l.left < f.right && l.right > f.left {
-                raise(&mut walk.extra, l.bottom - f.top);
-            }
-        }
-    }
-    needs.extra_height = walk.extra;
-    if let Some(n) = walk.navigation {
-        let (w, h) = (size.width as f32, size.height as f32);
-        // Along the bottom: as wide as the layout, ending at its bottom; else at its start.
-        if n.width() >= w * 0.5 && (n.bottom - h).abs() <= 1.0 {
-            needs.navigation_bottom = n.height();
-        } else {
-            needs.navigation_start = n.width();
-        }
-    }
-    needs
-}
-
-fn raise(extra: &mut Option<f32>, by: f32) {
-    *extra = Some(extra.map_or(by, |e| e.max(by)));
-}
-
-struct Walk {
-    base: LayoutCoordinates,
-    height: f32,
-    max_height: f32,
-    /// What draws in the scrollers shown whole, as if they were at their start (the base's coordinates).
-    shown: Vec<Rect>,
-    floating: Vec<Rect>,
-    extra: Option<f32>,
-    navigation: Option<Rect>,
-}
-
-impl Walk {
-    fn bounds(&self, node: &LayoutNode) -> Rect {
-        self.base.local_bounding_box_of(&node.coordinates(), false)
-    }
-
-    /// `node` and what is in it, `shift` px down to where it would be with the scrollers it is in at their starts;
-    /// `shown`: the list its drawing leaves go to (in a scroller), none outside scrollers.
-    fn visit(&mut self, node: &Rc<LayoutNode>, shift: f32, shown: Option<&mut Vec<Rect>>) {
-        if !node.is_placed() || node.is_deactivated() {
-            return;
-        }
-        match role_of(node) {
-            Some(ContentRole::ScrollsByNature) => return,
-            Some(ContentRole::Floating) => {
-                let b = self.bounds(node);
-                self.floating.push(b);
-                return;
-            }
-            // (the app's own: outside scrollers, the outermost; a navigation shown in a screen is its content)
-            Some(ContentRole::Navigation) if shown.is_none() && self.navigation.is_none() => {
-                let b = self.bounds(node);
-                if b.width() > 0.0 && b.height() > 0.0 {
-                    self.navigation = Some(b);
-                }
-            }
-            Some(ContentRole::Scroller { vertical: true, viewport }) => {
-                let Some((coords, offset)) = viewport() else { return };
-                let port = self.base.local_bounding_box_of(&coords, false).translate_by(0.0, shift);
-                let mut leaves = Vec::new();
-                for child in node.children() {
-                    self.visit(&child, shift + offset, Some(&mut leaves));
-                }
-                let Some(bottom) = leaves.iter().map(|l| l.bottom).reduce(f32::max) else { return };
-                let extra = bottom - port.bottom;
-                // (what would make the layout taller than the screen allows scrolls by its nature)
-                if self.height + extra > self.max_height {
-                    return;
-                }
-                raise(&mut self.extra, extra);
-                match shown {
-                    Some(outer) => outer.extend(leaves),
-                    None => self.shown.extend(leaves),
-                }
-                return;
-            }
-            _ => {}
-        }
-        let children = node.children();
-        if children.is_empty() {
-            if let Some(shown) = shown
-                && node.has_kind(NodeKind::Draw)
-            {
-                let b = self.bounds(node).translate_by(0.0, shift);
-                if b.width() > 0.0 && b.height() > 0.0 {
-                    shown.push(b);
-                }
-            }
-            return;
-        }
-        match shown {
-            Some(shown) => {
-                for child in children {
-                    self.visit(&child, shift, Some(shown));
-                }
-            }
-            None => {
-                for child in children {
-                    self.visit(&child, shift, None);
-                }
-            }
-        }
-    }
+    ROLES.with(|r| r.borrow().get(&node.id()).copied()) == Some(ContentRole::ScrollsByNature)
 }
 
 /// Runs `f` once the layout pass `node` is laid out in has ended (every layout placed; Compose's
@@ -469,19 +310,33 @@ mod tests {
     fn labels_need_their_line_paragraphs_their_longest_word() {
         // (outside: Compose's, the longest word)
         let label = "twenty characters ok";
-        assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 40);
-        with_content_needs(|| assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 40));
+        assert_eq!(content_needs_text_width(40, 200, 10, label, || 10.0), 40);
+        with_content_needs(|| assert_eq!(content_needs_text_width(40, 200, 10, label, || 10.0), 40));
         with_unwrapped_labels(20, || {
             assert_eq!(content_needs_label_limit(), Some(20));
             // (20 "0"s of 10 px: a line of 200 px is a label, 201 a paragraph)
-            assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 200);
-            assert_eq!(content_needs_text_width(40, 201, label, || 10.0), 40);
+            assert_eq!(content_needs_text_width(40, 200, 10, label, || 10.0), 200);
+            assert_eq!(content_needs_text_width(40, 201, 10, label, || 10.0), 40);
             // (more than 20 characters is a paragraph, however narrow; its lines counted apart)
-            assert_eq!(content_needs_text_width(40, 150, "twenty-one characters", || 10.0), 40);
-            assert_eq!(content_needs_text_width(40, 150, "twenty characters ok\nand another line", || 10.0), 150);
-            with_unwrapped_labels(0, || assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 40));
+            assert_eq!(content_needs_text_width(40, 150, 10, "twenty-one characters", || 10.0), 40);
+            assert_eq!(content_needs_text_width(40, 150, 10, "twenty characters ok\nand another line", || 10.0), 150);
+            with_unwrapped_labels(0, || assert_eq!(content_needs_text_width(40, 200, 10, label, || 10.0), 40));
             assert_eq!(content_needs_label_limit(), Some(20));
         });
         assert_eq!(content_needs_label_limit(), None);
+    }
+
+    #[test]
+    fn a_stretch_longer_than_a_word_makes_no_label() {
+        // A file's name of 30 characters without a break opportunity, its line 25 "0"s wide: no label kept whole,
+        // its words' width (`min`, the longer stretch left out) is its need.
+        let name = "dji_fly_20260101_120000_0001_x";
+        assert!(content_needs_word_limit() < 30);
+        with_unwrapped_labels(75, || {
+            assert_eq!(content_needs_text_width(0, 250, 30, name, || 10.0), 0);
+            // (a word of the limit's length is still a word: a label)
+            let word = content_needs_word_limit();
+            assert_eq!(content_needs_text_width(0, 250, word, name, || 10.0), 250);
+        });
     }
 }

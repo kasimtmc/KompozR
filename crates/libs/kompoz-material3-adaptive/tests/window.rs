@@ -27,6 +27,7 @@ tests!(
     current_window_adaptive_info_follows_the_window,
     current_window_adaptive_info_v2_has_the_large_widths,
     postures_and_their_hinges,
+    folding_features_are_collected_as_a_state,
 );
 
 const W: i32 = WindowSizeClass::WIDTH_DP_MEDIUM_LOWER_BOUND;
@@ -131,10 +132,26 @@ fn current_window_adaptive_info_follows_the_window() {
     assert_eq!(info.window_size_class, WindowSizeClass(W, HE));
     assert_eq!(large.window_size_class, WindowSizeClass(W, HE));
     assert_eq!((dp, px), (DpSize::new(700.dp(), 1000.dp()), IntSize::new(700, 1000)));
-    // The desktop's posture: the default one (Compose for desktop's `calculatePosture`; Compose's posture comes from
-    // Android's folding features, which KompozR's Android host doesn't read yet).
+    // Without folding features (the desktop, a phone): the default posture (Compose for desktop's `calculatePosture`).
+    // The posture comes from the window's folding features (Compose's Android `calculatePosture`), not from the
+    // media's posture alone.
     assert_eq!(info.window_posture, Posture());
     rule.host().set_media_info(MediaInfo { window_posture: media_query::Posture::Tabletop, ..MediaInfo::default() });
+    rule.wait_for_idle();
+    assert_eq!(last().0.window_posture, Posture());
+    // A foldable half open across the window (a laptop's posture): tabletop, its fold a hinge of its bounds; flat
+    // again, not tabletop, the hinge flat.
+    use kompoz_ui::window_layout::{FoldingFeature, FoldingFeatureState, FoldingFeatureType};
+    let fold = |state| FoldingFeature::new(IntRect::new(0, 500, 700, 500), FoldingFeatureType::Fold, state).unwrap();
+    rule.host().set_folding_features(&[fold(FoldingFeatureState::HalfOpened)]);
+    rule.wait_for_idle();
+    let hinge = HingeInfo(Rect::new(0.0, 500.0, 700.0, 500.0), false, false, true, false);
+    assert_eq!(last().0.window_posture, named_args!(Posture(is_tabletop = true, hinge_list = vec![hinge])));
+    rule.host().set_folding_features(&[fold(FoldingFeatureState::Flat)]);
+    rule.wait_for_idle();
+    let flat = HingeInfo(Rect::new(0.0, 500.0, 700.0, 500.0), true, false, false, false);
+    assert_eq!(last().0.window_posture, named_args!(Posture(is_tabletop = false, hinge_list = vec![flat])));
+    rule.host().set_folding_features(&[]);
     rule.wait_for_idle();
     assert_eq!(last().0.window_posture, Posture());
     // Wider: the large classes only when asked for.
@@ -191,6 +208,30 @@ fn current_window_adaptive_info_v2_has_the_large_widths() {
         assert_eq!(v2.window_size_class, WindowSizeClass(class, H));
         assert_eq!(v2.window_posture, Posture());
     }
+}
+
+fn folding_features_are_collected_as_a_state() {
+    // Compose's `collectFoldingFeaturesAsState`: the window's folds as the platform tells them, its reader composed
+    // again as they change; none on a window without any.
+    use kompoz_ui::window_layout::{FoldingFeature, FoldingFeatureState, FoldingFeatureType};
+    let seen: Rc<RefCell<Vec<Vec<FoldingFeature>>>> = Rc::default();
+    let s = seen.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let folds = collect_folding_features_as_state();
+        s.borrow_mut().push(folds.value());
+    }));
+    assert_eq!(seen.borrow().last(), Some(&Vec::new()));
+    let hinge =
+        FoldingFeature::new(IntRect::new(190, 0, 210, 800), FoldingFeatureType::Hinge, FoldingFeatureState::Flat)
+            .unwrap();
+    rule.host().set_folding_features(&[hinge]);
+    rule.wait_for_idle();
+    assert_eq!(seen.borrow().last(), Some(&vec![hinge]));
+    // Told again the same: not composed again.
+    let count = seen.borrow().len();
+    rule.host().set_folding_features(&[hinge]);
+    rule.wait_for_idle();
+    assert_eq!(seen.borrow().len(), count);
 }
 
 fn postures_and_their_hinges() {

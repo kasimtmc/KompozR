@@ -121,5 +121,5 @@ mod linux {
 
 fn main() {
     #[cfg(target_os = "linux")]
-    kompoz_platform_sys::linux::dbus::testing::run_tests(&[("polkit_is_asked", linux::polkit_is_asked)]);
+    kompoz_test_runner::run(&[("polkit_is_asked", linux::polkit_is_asked)]);
 }

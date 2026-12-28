@@ -21,8 +21,11 @@ use crate::types::{
     MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace, RepeatMode,
     SeekMode, TimedMetadata, TrackType, VideoPlayerError,
 };
-use crate::util::{PlatformFileUri, TaggedLogger, format_time};
+#[cfg(feature = "filekit")]
+use crate::util::PlatformFileUri;
+use crate::util::{TaggedLogger, format_time};
 use kompoz_coroutines::{CoroutineContext, CoroutineScope, Dispatcher, Job as CoroutineJob, delay_ms};
+#[cfg(feature = "filekit")]
 use kompoz_filekit::PlatformFile;
 use kompoz_runtime::{MutableState, mutable_state_of};
 use std::cell::{Cell, RefCell};
@@ -94,6 +97,11 @@ struct Inner {
     /// Target (ms) of the latest seek not yet applied, or `NO_SEEK`.
     pending_seek: Cell<i64>,
     reconcile_queued: Cell<bool>,
+    /// (stage 20) The current item's session released by [`stop`](MediaPlaybackState::stop) (a media that can't be
+    /// sought in, or one still opening: Media3's `STATE_IDLE` after `ExoPlayer.stop()`): the item and the playlist
+    /// kept, no engine session, the events of the released one ignored; [`play`](MediaPlaybackState::play) opens it
+    /// anew from its start (Media3's `prepare()`), any other open forgets it.
+    released_by_stop: Cell<bool>,
 
     // ---- Engine side: only touched on the serialized queue ----
     session: RefCell<Option<Rc<dyn PlaybackSession>>>,
@@ -105,6 +113,8 @@ struct Inner {
     /// `VideoEffects`, held here without this crate knowing them).
     video_look: RefCell<Option<kompoz_video::VideoLook>>,
     video_effects: RefCell<Option<Rc<dyn std::any::Any>>>,
+    /// (stage 20) The sound heard, for a spectrum: handed to each session as it opens (kept only while observed).
+    audio_tap: Arc<crate::audio::AudioTap>,
     /// The listener of the current session (its events are the current one's).
     session_listener: Cell<u64>,
     ready: Cell<bool>,
@@ -167,6 +177,8 @@ struct Inner {
     equalizer: MutableState<Vec<EqualizerBand>>,
     seek_mode: MutableState<SeekMode>,
     is_live: MutableState<bool>,
+    /// (stage 20) Whether the media can be sought in (the engine's [`MediaInfo::seekable`]).
+    seekable: MutableState<bool>,
     seekable_start_ms: MutableState<i64>,
     seekable_end_ms: MutableState<i64>,
 
@@ -257,11 +269,13 @@ impl MediaPlaybackState {
             want_playing: Cell::new(false),
             pending_seek: Cell::new(NO_SEEK),
             reconcile_queued: Cell::new(false),
+            released_by_stop: Cell::new(false),
             session: RefCell::new(None),
             native_surface: Cell::new(None),
             color_transform: RefCell::new(kompoz_video::ColorTransform::None),
             video_look: RefCell::new(None),
             video_effects: RefCell::new(None),
+            audio_tap: crate::audio::AudioTap::new(),
             session_listener: Cell::new(0),
             ready: Cell::new(false),
             ended: Cell::new(false),
@@ -310,6 +324,7 @@ impl MediaPlaybackState {
             equalizer: mutable_state_of(Vec::new()),
             seek_mode: mutable_state_of(SeekMode::EXACT),
             is_live: mutable_state_of(false),
+            seekable: mutable_state_of(false),
             seekable_start_ms: mutable_state_of(0),
             seekable_end_ms: mutable_state_of(0),
             on_playback_ended: RefCell::new(None),
@@ -597,6 +612,23 @@ impl MediaPlaybackState {
         let session = self.0.session.borrow().clone();
         session.and_then(|s| s.output_level_db())
     }
+    /// (stage 20) The sound this player plays, kept by the time it is heard at while it is observed
+    /// ([`AudioTap::observe`](crate::audio::AudioTap::observe)): what kompoz-audio-spectrum analyses. The same tap for
+    /// every media the player opens.
+    pub fn audio_tap(&self) -> Arc<crate::audio::AudioTap> {
+        self.0.audio_tap.clone()
+    }
+    /// (stage 20) The sound heard now: the last `out.len()` samples (mixed to mono, oldest first) and their rate —
+    /// what the listener hears at this moment, the output's latency accounted for —; none when nothing is heard (no
+    /// media, not decoded there yet), the engine can't give its sound, or the tap isn't observed
+    /// ([`audio_tap`](Self::audio_tap)).
+    pub fn heard_audio(&self, out: &mut [f32]) -> Option<u32> {
+        let session = self.0.session.borrow().clone()?;
+        if let Some(rate) = session.heard_audio(out) {
+            return Some(rate);
+        }
+        self.0.audio_tap.heard(session.heard_time_us()?, out)
+    }
     /// How seeks land: [`SeekMode::EXACT`] (the frame containing the target, the default) or
     /// [`SeekMode::CLOSEST_SYNC`] (the closest key frame: faster, the position then moves to it). Kept across opens.
     pub fn seek_mode(&self) -> SeekMode {
@@ -625,6 +657,12 @@ impl MediaPlaybackState {
     /// Whether the media is a live stream (no end; duration 0).
     pub fn is_live(&self) -> bool {
         self.0.is_live.get()
+    }
+    /// (stage 20) Whether the media can be sought in (Media3's `isCurrentMediaItemSeekable`): false until it is open,
+    /// and for a stream read as it arrives (a live stream served as one progressive file: no length, no byte ranges),
+    /// which [`seek_to`](Self::seek_to) and [`seek_to_millis`](Self::seek_to_millis) leave where it is.
+    pub fn is_seekable(&self) -> bool {
+        self.0.seekable.get()
     }
     /// Start of a live stream's seekable window (its DVR window), in ms; 0 otherwise.
     pub fn seekable_start_ms(&self) -> i64 {
@@ -779,9 +817,11 @@ impl MediaPlaybackState {
         i.open_index(start);
     }
 
-    /// Opens a local file picked with FileKit.
+    /// Opens a local file picked with FileKit. (stage 20) Where the app has FileKit (the crate's `filekit` feature,
+    /// the umbrella's `filekit` library beside `media`).
     ///
     /// Kotlin: `openFile(file: PlatformFile, initializeplayerState: InitialPlayerState = InitialPlayerState.PLAY)`
+    #[cfg(feature = "filekit")]
     pub fn open_file(
         &self,
         file: &PlatformFile,
@@ -849,13 +889,20 @@ impl MediaPlaybackState {
 
     // ---- Transport ----
 
-    /// Starts or resumes playback (from the start once the end was reached).
+    /// Starts or resumes playback (from the start once the end was reached). (stage 20) After a
+    /// [`stop`](Self::stop) that released the media (one that can't be sought in, or one still opening), the current
+    /// item is opened anew from its start — a live stream's live edge, on a new connection —, loading meanwhile, as
+    /// Media3's `prepare()` after `stop()`.
     pub fn play(&self) {
         let i = &self.0;
         if i.disposed.get() {
             return;
         }
         i.want_playing.set(true);
+        if i.released_by_stop.get() {
+            i.open_index(i.index());
+            return;
+        }
         if i.has_media.peek() {
             i.is_playing.set(true);
         }
@@ -873,7 +920,14 @@ impl MediaPlaybackState {
         i.request_reconcile();
     }
 
-    /// Pauses and goes back to the start.
+    /// Pauses and goes back to the start. (stage 20) A media that can't be sought in
+    /// ([`is_seekable`](Self::is_seekable) false: a live stream served as one progressive file) has no start to go
+    /// back to: its session is released instead, as Media3's `ExoPlayer.stop()` releases the media and its loading,
+    /// so its connection closes at once (the server's producer told so) — the same for a media still opening
+    /// ([`is_loading`](Self::is_loading) before [`has_media`](Self::has_media)), whose seekability isn't known yet.
+    /// The current item and the playlist stay ([`has_media`](Self::has_media) as it was, the position 0, not
+    /// playing, no tracks), and [`play`](Self::play) opens it anew from its start (a live stream's live
+    /// edge). A seekable media keeps its session: paused at its start, its first frame shown, played again at once.
     pub fn stop(&self) {
         let i = &self.0;
         if i.disposed.get() {
@@ -881,6 +935,11 @@ impl MediaPlaybackState {
         }
         i.want_playing.set(false);
         i.is_playing.set(false);
+        let opening = !i.has_media.peek() && i.is_loading.peek();
+        if (i.has_media.peek() && !i.seekable.peek()) || opening {
+            i.release_for_stop();
+            return;
+        }
         if i.has_media.peek() {
             i.slider_pos.set(0.0);
             i.current_time.set(0.0);
@@ -893,6 +952,10 @@ impl MediaPlaybackState {
     pub fn seek_to(&self, value: f32) {
         let i = &self.0;
         if i.disposed.get() || !i.has_media.peek() {
+            return;
+        }
+        // (stage 20: an unseekable media isn't sought in: Media3's isCurrentMediaItemSeekable false)
+        if !i.seekable.peek() {
             return;
         }
         let v = value.clamp(0.0, SLIDER_MAX);
@@ -918,6 +981,9 @@ impl MediaPlaybackState {
     pub fn seek_to_millis(&self, position_ms: i64) {
         let i = &self.0;
         if i.disposed.get() || !i.has_media.peek() {
+            return;
+        }
+        if !i.seekable.peek() {
             return;
         }
         if i.engine_duration_ms.get() <= 0 {
@@ -1090,6 +1156,7 @@ impl Inner {
 
     fn open_index(self: &Rc<Self>, target: i32) {
         let Some(item) = self.item(target) else { return };
+        self.released_by_stop.set(false);
         self.set_index(target);
         self.current_index.set(target);
         self.open_request.set(self.open_request.get() + 1);
@@ -1116,6 +1183,7 @@ impl Inner {
         self.tracks.set(Vec::new());
         self.cues.set(Vec::new());
         self.is_live.set(false);
+        self.seekable.set(false);
         self.seekable_start_ms.set(0);
         self.seekable_end_ms.set(0);
         self.metadata.clear();
@@ -1134,6 +1202,9 @@ impl Inner {
         }));
         match opened {
             Ok(session) => {
+                // (a new media: what the tap kept is none of what is heard next)
+                self.audio_tap.clear();
+                session.set_audio_tap(self.audio_tap.clone());
                 self.video_output.set(session.video_output());
                 if let Some(output) = session.video_output() {
                     output.set_color_transform(self.color_transform.borrow().clone());
@@ -1212,6 +1283,7 @@ impl Inner {
         }));
         match opened {
             Ok(session) => {
+                session.set_audio_tap(self.audio_tap.clone());
                 *self.prepared.borrow_mut() =
                     Some(Prepared { index: next, session, listener: id, queued: false, info: None, tracks: None });
             }
@@ -1274,6 +1346,26 @@ impl Inner {
         if let Some(cb) = self.on_item_changed.borrow().clone() {
             self.call_back(move || cb(index));
         }
+    }
+
+    /// (stage 20) [`stop`](MediaPlaybackState::stop)'s release of the current session (and of the next item
+    /// prepared): what is read says so at once, the engine is released on the serialized queue, after the commands
+    /// queued before; the released session's events still queued are ignored from now on.
+    fn release_for_stop(self: &Rc<Self>) {
+        self.released_by_stop.set(true);
+        self.pending_seek.set(NO_SEEK);
+        self.is_loading.set(false);
+        self.slider_pos.set(0.0);
+        self.current_time.set(0.0);
+        self.tracks.set(Vec::new());
+        self.cues.set(Vec::new());
+        self.post(|i| {
+            // (a play() since: its open, queued after this, closes what this would)
+            if i.released_by_stop.get() {
+                i.drop_prepared();
+                i.close_session();
+            }
+        });
     }
 
     fn close_session(&self) {
@@ -1395,6 +1487,7 @@ impl Inner {
 
     fn is_current(&self, listener: u64, generation: u64) -> bool {
         !self.disposed.get()
+            && !self.released_by_stop.get()
             && generation == self.open_request.get()
             && listener != 0
             && listener == self.session_listener.get()
@@ -1402,6 +1495,7 @@ impl Inner {
 
     fn is_prepared(&self, listener: u64, generation: u64) -> bool {
         !self.disposed.get()
+            && !self.released_by_stop.get()
             && generation == self.open_request.get()
             && self.prepared.borrow().as_ref().is_some_and(|p| !p.queued && p.listener == listener)
     }
@@ -1516,6 +1610,7 @@ impl Inner {
     fn apply_info(&self, info: &MediaInfo) {
         let duration = info.duration_ms.max(0);
         self.engine_duration_ms.set(duration);
+        self.seekable.set(info.seekable);
         self.duration.set(duration as f64 / MILLIS);
         let m = &self.metadata;
         m.set_title(info.title.clone());
@@ -1614,6 +1709,10 @@ impl Inner {
 
     /// One tick of the position; false once there is no session (the ticker stops).
     fn tick(self: &Rc<Self>) -> bool {
+        // (released by stop(): the position stays at its 0 until the release on the queue stops the ticker)
+        if self.released_by_stop.get() {
+            return false;
+        }
         let Some(s) = self.session() else { return false };
         if self.seek_hold_ticks.get() > 0 {
             self.seek_hold_ticks.set(self.seek_hold_ticks.get() - 1);

@@ -2,6 +2,10 @@
 //! of everything text layout depends on — the shown text, the field's style and single-lineness (the inputs that
 //! don't come from the measure pass) and the density, direction, resolver of fonts and constraints (those that
 //! do) — laid out again only when one of them changes in a way that matters to it.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/input/internal/TextFieldLayoutStateCache.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::text::input::internal::TransformedTextFieldState;
 use crate::text::input::{PlacedAnnotation, TextFieldCharSequence};

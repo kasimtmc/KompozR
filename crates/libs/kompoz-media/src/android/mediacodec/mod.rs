@@ -1,13 +1,13 @@
 //! KompozR's own media engine on Android (stage 17 V8): the NDK's MediaExtractor and MediaCodec, AAudio for the
 //! sound — no ExoPlayer, no Google or AndroidX library in the app (`AndroidEngine::MediaCodec`, and what
-//! `AndroidEngine::Auto` means for an app whose Gradle project leaves `:kompoz-media` out).
+//! `AndroidEngine::Auto` means for an app without kompoz-media-exoplayer: the `media` feature alone).
 //!
 //! One thread per session ([`player`]) demuxes, decodes, plays the sound and shows each picture at its time on the
 //! sound's clock; the session (the contract's calls, on the UI thread) sends it commands and reads its clock
 //! without waiting. Pictures go to the output as V7's frames — the decoder's AHardwareBuffers where the renderer
 //! imports them, else its images in memory — or straight into a native layer's window (a SurfaceView's). The little
 //! of the framework's Java it needs (a `content://` URI's descriptor, the audio focus) is KompozMediaCodecSupport's,
-//! in the core module.
+//! in this library's own Gradle module (`:kompoz-media`, which carries no AndroidX and no Media3).
 //!
 //! What it plays: what the device's MediaExtractor reads (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV,
 //! AAC/ADTS, AMR, 3GP…) and its decoders decode (H.264, HEVC with HDR10/HLG/HDR10+, VP8, VP9, AV1, Dolby Vision
@@ -15,8 +15,9 @@
 //! device decodes them, read from Matroska and MPEG-TS by KompozR itself: the extractor leaves such tracks out), from
 //! files, descriptors,
 //! `content://` URIs, the APK's assets and http(s) URLs (read range by range through Java's HttpURLConnection with the
-//! session's headers; no disk cache). Adaptive streams (HLS, DASH, Smooth Streaming), offline downloads and the media session stay
-//! ExoPlayer's (`:kompoz-media`).
+//! session's headers; no disk cache). Adaptive streams (HLS, DASH, Smooth Streaming) and offline downloads are
+//! ExoPlayer's (kompoz-media-exoplayer): without it opening one fails and a download is refused, each saying so. The
+//! media session (kompoz-media-session) shows this engine's playback as any other's.
 //!
 //! An FFI module: each `unsafe` block says why it holds.
 
@@ -37,13 +38,13 @@ pub(super) mod video_layer;
 use super::VM;
 use super::guard;
 use super::jni::{Env, Global, JNIEnv, JObject, MethodId, jint, jlong, jvalue, native};
-use kompoz_media_engine::audio::AudioEffects;
+use kompoz_media_engine::audio::{AudioEffects, AudioTap};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaProber, PlaybackEngine, PlaybackSession, SessionListener, VideoOutput,
 };
 use kompoz_media_engine::{EqualizerBand, InterruptionMode, NativeVideoSurface, PlaybackStats, SeekMode, TrackType};
 use player::{Command, Player, Status};
-pub(super) use probe::prober;
+pub use probe::prober;
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::c_void;
@@ -52,11 +53,14 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// KompozMediaCodecSupport's class and methods (the core module's: always there).
+/// KompozMediaCodecSupport's class and methods (`:kompoz-media`'s, there wherever this library is: an app without
+/// the module, its Gradle project leaving it out, has no `content://` media nor audio focus, as `load` logs).
 struct Java {
     class: Global,
     open_content: MethodId,
-    http_length: MethodId,
+    http_open: MethodId,
+    http_stream_read: MethodId,
+    http_close: MethodId,
     http_read: MethodId,
     http_part: MethodId,
     request_focus: MethodId,
@@ -138,18 +142,24 @@ fn video_path(
     super::ndk_media::video_path(format, mode, has_decoder, has_decoder_profile)
 }
 
-/// (stage 18) The frame at `position_ms` of `uri` as this engine's thumbnails decode it (the device's decoder, else
-/// KompozR's own): the ExoPlayer engine's too, where MediaMetadataRetriever can't decode it.
-pub(super) fn frame_at(uri: &str, position_ms: i64, headers: &[u8]) -> Option<kompoz_media_engine::engine::VideoFrame> {
-    thumbnail::frame_at(uri, position_ms, headers)
+/// (stage 18) The frame at `position_ms` of `uri` (or, stage 20, its key frame nearest it, by `mode`) as this
+/// engine's thumbnails decode it (the device's decoder, else KompozR's own): the ExoPlayer engine's too, where
+/// MediaMetadataRetriever can't decode it.
+pub fn frame_at(
+    uri: &str,
+    position_ms: i64,
+    mode: SeekMode,
+    headers: &[u8],
+) -> Option<kompoz_media_engine::engine::VideoFrame> {
+    thumbnail::frame_at(uri, position_ms, mode, headers)
 }
 
 /// (stage 18) Whether `uri` has a video only KompozR's own reader lists (Theora's): local media by its first bytes,
 /// HTTP by its name (`.ogv`: nothing read on the calling thread, the UI thread).
-pub(super) fn has_own_video(uri: &str, headers: &[u8]) -> bool {
+pub fn has_own_video(uri: &str, headers: &[u8]) -> bool {
     let lower = uri.to_ascii_lowercase();
     if lower.starts_with("http://") || lower.starts_with("https://") {
-        return super::media3::named_ogg_video(uri);
+        return super::wire::named_ogg_video(uri);
     }
     source::Source::open(uri, headers).is_ok_and(|s| player::own_video_format(&s).is_some())
 }
@@ -179,7 +189,7 @@ pub(super) fn has_encoder(mime: &str, hdr: bool) -> bool {
 /// (stage 17 V9) What the container of `uri` says of its video's colours, read through this engine's sources (files,
 /// content and fd URIs, assets, HTTP with `headers`), the device's decoders deciding Dolby Vision as every engine
 /// does: for ExoPlayer's engine too. Opened on the calling thread (attached to the VM).
-pub(super) fn container_color(uri: &str, headers: &[u8]) -> crate::color::MediaColor {
+pub fn container_color(uri: &str, headers: &[u8]) -> crate::color::MediaColor {
     let Some(reader) = source::Source::open(uri, headers).ok().and_then(|s| s.reader()) else {
         return crate::color::MediaColor::default();
     };
@@ -198,7 +208,9 @@ pub(super) fn load(env: &Env<'_>) {
         let s = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.static_method(&class, name, signature);
         let java = Java {
             open_content: s(c"openContent", c"([B)[J")?,
-            http_length: s(c"httpLength", c"([B[B)J")?,
+            http_open: s(c"httpOpen", c"([B[B)[J")?,
+            http_stream_read: s(c"httpStreamRead", c"(JI)[B")?,
+            http_close: s(c"httpClose", c"(J)V")?,
             http_read: s(c"httpRead", c"([B[BJI)[B")?,
             http_part: s(c"httpPart", c"([B[BJI)[B")?,
             request_focus: s(c"requestFocus", c"(JI)Z")?,
@@ -221,6 +233,28 @@ pub(super) fn load(env: &Env<'_>) {
     }
 }
 
+/// (stage 20) The offline downloads without ExoPlayer's engine (whose DownloadManager stores them): refused, saying
+/// what to add, rather than the desktop's quiet "no downloads on this platform".
+pub(super) fn no_downloads() {
+    struct NoDownloads;
+    const WHY: &str = "offline downloads on Android are ExoPlayer's: add the kompoz-media-exoplayer library (the \
+                       `media-exoplayer` feature of `kompoz`)";
+    impl kompoz_media_engine::downloads::DownloadsBackend for NoDownloads {
+        fn downloads(&self) -> kompoz_coroutines::StateFlow<Vec<kompoz_media_engine::MediaDownload>> {
+            static NONE: OnceLock<kompoz_coroutines::MutableStateFlow<Vec<kompoz_media_engine::MediaDownload>>> =
+                OnceLock::new();
+            NONE.get_or_init(|| kompoz_coroutines::MutableStateFlow::new(Vec::new())).as_state_flow()
+        }
+        fn download(&self, uri: &str, _headers: &BTreeMap<String, String>) {
+            super::log_error(&format!("kompoz: media downloads: {uri}: {WHY}"));
+        }
+        fn pause(&self, _uri: &str) {}
+        fn resume(&self, _uri: &str) {}
+        fn remove(&self, _uri: &str) {}
+    }
+    kompoz_media_engine::downloads::set_downloads_backend(Some(Arc::new(NoDownloads)));
+}
+
 /// The APK's asset manager for the engine's `asset:///` sources (the app's, as it starts).
 pub(super) fn set_assets(env: &Env<'_>, manager: JObject) {
     if manager.is_null() {
@@ -241,12 +275,35 @@ fn open_content(uri: &str) -> Option<(i32, i64, i64)> {
     (v.len() == 3 && v[0] >= 0).then(|| (v[0] as i32, v[1], v[2]))
 }
 
-/// An http(s) media's length with `headers` (NUL-ended texts): -1 unreachable, -2 an error status, -3 unknown.
-fn http_length(url: &str, headers: &[u8]) -> i64 {
-    let (Some(java), Some(env)) = (JAVA.get(), super::thread_env()) else { return -1 };
-    let (Some(u), Some(h)) = (env.new_bytes(url.as_bytes()), env.new_bytes(headers)) else { return -1 };
+/// (stage 20) What a request of an http(s) media with `headers` (NUL-ended texts) and no range was answered:
+/// its connection's handle (0: none, for a status that isn't 2xx), its status, its body's length (none: unknown, a
+/// live stream's) and what its `Accept-Ranges` says (`bytes` true, `none` false); none if there was no answer.
+fn http_open(url: &str, headers: &[u8]) -> Option<(i64, u16, Option<u64>, Option<bool>)> {
+    let java = JAVA.get()?;
+    let env = super::thread_env()?;
+    let (u, h) = (env.new_bytes(url.as_bytes())?, env.new_bytes(headers)?);
     let args = [jvalue::from(u.object()), jvalue::from(h.object())];
-    env.call_static_long(java.class.object(), java.http_length, &args).unwrap_or(-1)
+    let answer = env.call_static_object(java.class.object(), java.http_open, &args)?;
+    let v = env.longs(answer.object());
+    let (handle, status, length, ranges) = (*v.first()?, *v.get(1)?, *v.get(2)?, *v.get(3)?);
+    let status = u16::try_from(status).unwrap_or(0);
+    Some((handle, status, u64::try_from(length).ok(), (ranges >= 0).then_some(ranges == 1)))
+}
+
+/// (stage 20) The next bytes of [`http_open`]'s body `handle`, no more than `max`: waits for some; empty at the
+/// body's end, none if the connection failed or was closed.
+fn http_stream_read(handle: i64, max: i32) -> Option<Vec<u8>> {
+    let java = JAVA.get()?;
+    let env = super::thread_env()?;
+    let bytes = env.call_static_object(java.class.object(), java.http_stream_read, &[handle.into(), max.into()])?;
+    env.bytes(bytes.object())
+}
+
+/// (stage 20) Closes [`http_open`]'s connection `handle` (a read waiting on it fails at once).
+fn http_close(handle: i64) {
+    if let (Some(java), Some(env)) = (JAVA.get(), super::thread_env()) {
+        env.call_static_void(java.class.object(), java.http_close, &[handle.into()]);
+    }
 }
 
 /// `length` bytes of an http(s) media from `offset` (fewer at its end), none if the request failed.
@@ -297,7 +354,7 @@ extern "system" fn native_interruption(_: *mut JNIEnv, _: JObject, id: jlong, ki
 }
 
 /// The engine for one configuration.
-pub(super) fn engine(config: &EngineConfig) -> Rc<dyn PlaybackEngine> {
+pub fn engine(config: &EngineConfig) -> Rc<dyn PlaybackEngine> {
     Rc::new(MediaCodecEngine { config: *config })
 }
 
@@ -312,7 +369,22 @@ impl PlaybackEngine for MediaCodecEngine {
         listener: SessionListener,
         headers: &BTreeMap<String, String>,
     ) -> Rc<dyn PlaybackSession> {
-        let headers = super::media3::headers_bytes(headers);
+        // (stage 20) An adaptive stream is ExoPlayer's (Media3's HLS, DASH and Smooth Streaming modules): said, rather
+        // than a manifest read as a media and refused as an unknown container.
+        if let Some(stream) = super::wire::adaptive_stream(uri) {
+            let why = if super::exoplayer_engine_registered() {
+                format!("{stream} plays through ExoPlayer's engine on Android, not KompozR's MediaCodec engine")
+            } else {
+                format!(
+                    "{stream} plays through ExoPlayer on Android: add the kompoz-media-exoplayer library (the \
+                     `media-exoplayer` feature of `kompoz`; `media-streaming` brings it)"
+                )
+            };
+            super::log_error(&format!("kompoz: media player: {why}"));
+            listener.on_error(kompoz_media_engine::engine::SessionErrorKind::Source, why);
+            return Rc::new(kompoz_media_engine::engine::FailedSession);
+        }
+        let headers = super::wire::headers_bytes(headers);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let output = (!self.config.audio_only).then(VideoOutput::new);
         let status = Arc::new(Status::default());
@@ -369,9 +441,9 @@ impl PlaybackEngine for MediaCodecEngine {
 
     /// A frame at a time, decoded by its own extractor and decoder (off the UI thread).
     fn frame_decoder(&self) -> Option<FrameDecoder> {
-        Some(Arc::new(|uri: &str, position_ms: i64, headers: &BTreeMap<String, String>| {
+        Some(Arc::new(|uri: &str, position_ms: i64, mode: SeekMode, headers: &BTreeMap<String, String>| {
             let _ = super::thread_env();
-            thumbnail::frame_at(uri, position_ms, &super::media3::headers_bytes(headers))
+            thumbnail::frame_at(uri, position_ms, mode, &super::wire::headers_bytes(headers))
         }))
     }
 }
@@ -452,6 +524,15 @@ impl PlaybackSession for MediaCodecSession {
         self.effects.level_db()
     }
 
+    fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+        self.effects.set_tap(tap);
+        true
+    }
+
+    fn heard_time_us(&self) -> Option<i64> {
+        Some(self.status.position_us())
+    }
+
     fn set_native_surface(&self, surface: Option<NativeVideoSurface>) -> bool {
         // (stage 18: a picture KompozR's own decoder decodes goes to the window's layer of KompozR's)
         let window = match surface {
@@ -517,7 +598,11 @@ impl PlaybackSession for MediaCodecSession {
             return;
         }
         // (nothing of it reaches the output from now on: the thread checks before it hands a frame over)
-        self.status.released.store(true, Ordering::Relaxed);
+        self.status.released.store(true, Ordering::Release);
+        // (stage 20: a stream read as it arrives closed: the player's thread, waiting for its bytes, goes on at once)
+        if let Some(stream) = self.status.stream.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            stream.close();
+        }
         let _ = self.tx.send(Command::Release);
         if let Some(output) = &self.output {
             output.clear();

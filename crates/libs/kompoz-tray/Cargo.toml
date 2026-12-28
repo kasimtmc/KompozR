@@ -76,6 +76,7 @@ kompoz-foundation = { path = "../../core/kompoz-foundation" }
 kompoz-gpu = { path = "../../core/kompoz-gpu" }
 # (the headless platform the app runs on)
 kompoz-platform = { path = "../../core/kompoz-platform" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # The tray icon in an app on the headless platform (a GPU device: its icon drawn by the app's renderer): its menu and
 # notifications reaching the recording backend, its clicks its callbacks, a panel opened at a click.

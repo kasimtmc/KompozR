@@ -3,7 +3,7 @@
 //!
 //! Rust's stable toolchain has no native thread-locals for Android: each of std's takes one of the process's pthread
 //! keys at its first use, and Android has 128 of them, the system's own libraries' included. KompozR's and an app's
-//! `.kt` files' thread-locals together are more, and past the last key std aborts the process. Here each takes a number
+//! `.kr` files' thread-locals together are more, and past the last key std aborts the process. Here each takes a number
 //! instead, and every thread keeps one table of its values by number: one key for all.
 //!
 //! As std's: a value is made at its thread's first use and dropped as the thread ends, the last made first;

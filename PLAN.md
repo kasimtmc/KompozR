@@ -19,7 +19,7 @@ deneyimi ve sürümleme ilkeleri, 20. ve 22. aşamalar).
 | Platform | Hepsi bizim: Wayland, X11, Win32, AppKit, Android, web katmanları ve GPU arka uçları. Pencere soyutlaması ya da hazır çizim kütüphanesi (winit, wgpu, SDL) yok |
 | GPU | Vulkan, Metal, WebGPU; Windows'ta seçilebilir Direct3D 11 (19. aşama); eski ve sınırlı donanım için OpenGL ES 3 / WebGL 2 (20. aşama; kullanıcının kararı 2026-12-15, eski "OpenGL ES / WebGL 2 yok" kararının yerine) |
 | Metin | Saf Rust: `skrifa`/`swash` (yazı tipi okuma, glif çizimi), `harfrust` (şekillendirme), `fontique` (sistem yazı tipleri, yedek yazı tipleri) |
-| Lisans | Apache 2.0 |
+| Lisans | Apache 2.0; çevirilerin bağımsız yeniden yazımından sonra paket paket `MIT OR Apache-2.0` (lisans aşaması, 4. bölüm; kullanıcının kararı 2026-12-27) |
 | Dil sürümü | Rust 2024 baskısı, kararlı derleyici; en düşük sürüm ilk yayında sabitlenir |
 | Rust yazımında çağrılar | A biçimi (Aşama 0 prototipinden): `#[kompozable]` gövdesinde Kotlin'deki gibi adlı bağımsız değişkenler (`ad = değer`), varsayılanlar ve sondaki kapanış; büyük harfli çağrılar her zaman, küçük harfli işlev ve yöntem çağrıları adlı bir değişken olduğunda kurucuya çevrilir |
 | Rust yazımında adlar | İşlevler Compose'daki gibi (`Column`, `Text`), parametre ve yöntemler Rust'taki gibi (`vertical_arrangement`, `fill_max_width()`) |
@@ -330,6 +330,28 @@ tarayıcıda denenmesi; tarayıcıda IME, pano ve `sessionStorage` uçtan uca te
 (bir Mac bulunduğunda); NVIDIA'nın CUDA karelerinin kopyasız alınması. Sürümleme ve uyumluluk (1. bölümdeki ilke, 2026-12-17): her paketin bildiriminde çekirdek aralığı ve kardeş kütüphane sürümleri, Android modülleri ve Rust dışı parçalar için aynı bilgi; CI'da kütüphane × çekirdek sürümü uyumluluk matrisi; birlikte denenmiş sürüm takımı (BOM gibi); `kompoz add`'in uyumlu sürümü seçmesi ya da çekirdek yükseltmesini etkilenenlerle birlikte önermesi; `kompoz doctor`'un uyumluluk raporu; derlemenin en başında anlaşılır uyumsuzluk hatası; kullanımdan kaldırma işaretleri ve uyarıları. Bağımlılık ekleme, çıkarma ve uyumluluk uyarıları desteklenen her geliştirme ortamında aynı biçimde çalışır (VS Code, JetBrains ailesi, Kate). Eski ve sınırlı donanım için OpenGL ES 3 / WebGL 2 arka ucu (kullanıcının kararı, 2026-12-15): tek arka uç, Android'de ve Linux'ta EGL ile OpenGL ES 3.0, web'de WebGL 2 (masaüstü OpenGL yok); gölgelendiriciler Slang'den GLSL ES 3.00'e (Direct3D 11'in HLSL yolu gibi); 19. aşamanın arka uç seçicisine yeni bir seçenek olarak girer, geliştirici kendisi de seçebilir. Otomatik seçim yalnız o platformda olan arka uçlar arasından yapılır (Linux: Vulkan → OpenGL ES 3 → lavapipe; Android: Vulkan → OpenGL ES 3; web: WebGPU → WebGL 2; Windows: Vulkan → Direct3D 11 → WARP → lavapipe; Apple: Metal) ve bozuk sürücü listesindeki aygıtları atlar. Sıra: önce web (WebGPU'suz tarayıcılarda uygulama bugün hiç açılmıyor), sonra Android (Vulkan'ı olmayan ya da sürücüsü sorunlu eski cihazlar), sonra Linux (eski Intel, eski sürücülü kartlar, virgl'li sanal makineler). Zayıf kalanlar belgelenir (HDR, web'de kopyasız video yok); başvuru resimleri her ortamda doğrulanır. *Doğrulama:* derleme süresi ve paket boyutu
 ölçümü önce ve sonra, profil ölçümleri, fuzz ve Miri işlerinin CI'da temiz koşması, cihazlarda deneme.
 
+**Lisans aşaması — Çevirilerin bağımsız yeniden yazımı ve `MIT OR Apache-2.0`** (kullanıcının kararı, 2026-12-27; 20.
+aşamadan sonra, 21. aşamadan önce). 20. aşamadaki bir denetim, KompozR'ın bazı dosyalarının Apache-2.0 lisanslı
+kaynaklardan (Jetpack Compose ve öbür AndroidX kütüphaneleri, AOSP çatısı ve hwui, graphics-shapes, Coil, Compose
+Multiplatform) satır satır çeviri (A sınıfı) ya da yakın uyarlama (B sınıfı) olduğunu buldu; 20. aşamada KompozR
+Apache-2.0 kalır, bu dosyalar NOTICE'ta ve başlıklarında kaynaklarıyla anılır. Bu aşamada her A ve B dosyası bağımsız
+olarak yeniden yazılır: aynı genel API ve aynı gözlenebilir davranış, testler geçmeye devam eder; kaynağın yapısı, özel
+yardımcıları, yerel adları ve yorumları alınmaz. İş paket paket yürür; bir paketin çeviri dosyası kalmayınca lisansı
+`MIT OR Apache-2.0` olur, NOTICE'taki ve başlıklarındaki anılma kaldırılır (hazır lisans değişikliği
+`origin/s20-dual-license` dalında bekler: MIT lisans dosyası, README ve CONTRIBUTING metni, paketlerin lisans ifadeleri).
+Denetimin diskte kaynağını bulamadıkları da tamamlanır: Vico'nun kaynakları ve üçüncü taraf Compose kütüphanelerinin
+(taşınanların) kaynakları kullanıcının onayıyla indirilip aynı yolla denetlenir. Denetimin sayıları (A/B; ayrıntı:
+araç notlarındaki `port-audit/ab_all.tsv`): kompoz-foundation 92/44, kompoz-material3 96/34, kompoz-animation 22/5,
+kompoz-graphics 15/6, kompoz-ui 9/14, kompoz-material3-adaptive 10/8, kompoz-text 4/5, kompoz-navigation 4/5,
+kompoz-navigation3 2/4, kompoz-lifecycle 2/3, kompoz-navigationevent 3/2, kompoz-animation-graphics 3/2, kompoz-test
+0/3, kompoz-resources 1/2, kompoz-material-ripple 2/0, kompoz-material3-ripple 1/1,
+kompoz-material3-adaptive-navigation-suite 1/1, kompoz-coil 0/1, kompoz-platform 0/1; elle bakınca bunlara 17 dosya
+daha eklendi (kompoz-foundation 11, kompoz-material3 2, kompoz-ui, kompoz-lifecycle, kompoz-navigation3,
+kompoz-material3-adaptive ve kompoz-material3-ripple birer; denetimin C sayıları üst sınırdır, küçük dosyaları
+kaçırır: aşamanın başında her paket yeniden taranır), kompoz-audio-tags ve kompoz-richtext'in birer dosyası ise elle
+bakınca C çıktı. *Doğrulama:* her paketin testleri yeniden yazımdan önce ve sonra aynı geçer; denetimin betikleri
+yeniden koşunca paketin A ve B dosyası kalmaz; `cargo deny` lisans listesi.
+
 **Aşama 21 — Dosya ve ses eklentileri** (kullanıcının kararı, 2026-12-15; Raf'ın ve Player'ın istekleri). 20. aşamanın
 çekirdeği üzerine ayrı eklenti kütüphaneleri olarak yazılır; yalnız ekleyen derler ve taşır. Sıra: önce Raf'ın ilk
 aşamasının istedikleri, sonra Player'ın en önemlileri, sonra kalanlar. *Dosya sistemi ve masaüstü kabuğu:* Linux'ta
@@ -343,10 +365,11 @@ Android'de SAF'ta dosya tanıtıcısıyla ve akışla okuma/yazma, yeniden adlan
 kısayolu. *Ses:* AndroidX'siz Android medya oturumu (platform `MediaSession`, `Notification.MediaStyle`,
 `mediaPlayback` ön plan hizmeti, kulaklık ve Bluetooth tuşları, kilit ekranı) KompozR'ın kendi MediaCodec motoru için;
 Android'in MediaCodec motorunda ve Linux'ta örnek düzeyinde gerçek boşluksuz geçiş (LAME/Xing gecikme ve dolgu, MP4
-iTunSMPB ve düzenleme listesi) ve isteğe bağlı çapraz geçiş; ses etiketi okuyucusu (ID3v2/v1, Vorbis yorumu, MP4
-atomları, APE; ReplayGain; gömülü kapak); kendi ALAC çözücümüz, AIFF/AIFF-C, DSD'den (DSF, DFF) PCM'e dönüştürme;
+iTunSMPB ve düzenleme listesi) ve isteğe bağlı çapraz geçiş; (ses etiketi okuyucusu yazmasıyla birlikte 20. aşamaya
+taşındı: kompoz-audio-tags); kendi ALAC çözücümüz, AIFF/AIFF-C, DSD'den (DSF, DFF) PCM'e dönüştürme;
 yeniden örneklemesiz hi-res çıkış (AAudio dosyanın hızında ve bit derinliğinde, PipeWire'a dosyanın hızı; isteğe bağlı
-USB DAC'a bit-perfect); çıkış cihazı seçimi ve değişiklik olayı; çalan sesin spektrum verisi; WavPack ve APE
+USB DAC'a bit-perfect); çıkış cihazı seçimi ve değişiklik olayı; (çalan sesin spektrum verisi 20. aşamaya taşındı:
+kompoz-audio-spectrum); WavPack ve APE
 çözücüleri. *Doğrulama:* her eklentinin yalnız başına derlenmesi, testler ve başvuru dosyaları, gerçek cihazda ve
 masaüstlerinde (GNOME, KDE) deneme.
 

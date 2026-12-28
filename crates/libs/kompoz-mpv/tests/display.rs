@@ -233,15 +233,6 @@ fn main() -> ExitCode {
     if x11 {
         tests.extend([("texture_on_x11", texture_on_x11 as fn()), ("native_layer_on_x11", native_layer_on_x11)]);
     }
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(test).is_ok();
-        failed += usize::from(!ok);
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-    }
-    if failed > 0 { ExitCode::FAILURE } else { ExitCode::SUCCESS }
+    let outcome = kompoz_test_runner::Runner::new().run(&tests);
+    if outcome.passed() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

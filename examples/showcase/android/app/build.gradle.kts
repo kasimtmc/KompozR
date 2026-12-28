@@ -1,3 +1,4 @@
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
@@ -89,7 +90,7 @@ abstract class CargoNdk : DefaultTask() {
             args(cargo)
             environment("ANDROID_NDK_HOME", ndkDirectory.get())
         }
-        val target = System.getenv("CARGO_TARGET_DIR")?.let(::File) ?: File(workspace.get(), "target")
+        val target = cargoTargetDirectory()
         val profileDir = if (profile.get() == "dev") "debug" else profile.get()
         val triples = mapOf(
             "arm64-v8a" to "aarch64-linux-android",
@@ -105,6 +106,26 @@ abstract class CargoNdk : DefaultTask() {
             built.copyTo(File(out, "$abi/$library"), overwrite = true)
         }
     }
+
+    /**
+     * Where cargo built the library: the target directory cargo itself resolves for the crate (`cargo metadata`'s
+     * `target_directory`) — `CARGO_TARGET_DIR`, a `build.target-dir` of its configuration, or the target/ of the
+     * workspace the crate is a member of, which may be above its own folder (an app inside another workspace).
+     */
+    private fun cargoTargetDirectory(): File {
+        val metadata = ByteArrayOutputStream()
+        exec.exec {
+            workingDir = File(workspace.get())
+            executable = "cargo"
+            args("metadata", "--no-deps", "--format-version", "1", "--offline")
+            standardOutput = metadata
+        }
+        val json = metadata.toString("UTF-8")
+        val found = Regex("\"target_directory\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(json)
+            ?: throw GradleException("cargo metadata named no target directory")
+        // (a JSON string: a path's backslashes, Windows', and quotes escaped)
+        return File(found.groupValues[1].replace(Regex("\\\\(.)"), "$1"))
+    }
 }
 
 val cargoNdk = tasks.register<CargoNdk>("cargoNdk") {
@@ -118,15 +139,27 @@ val cargoNdk = tasks.register<CargoNdk>("cargoNdk") {
     outputs.upToDateWhen { false }
 }
 
-// (the app's manifest's part for the media library, where it has one and its crate the library: Android Auto's
-// listing, which names :kompoz-media's resource)
+// (the app's manifest's part for the media session, where it has one and its crate the library: Android Auto's
+// listing, which names :kompoz-media-session's resource; the kompoz tool merges `src/<library>/AndroidManifest.xml`
+// the same way without Gradle)
 @Suppress("UNCHECKED_CAST")
-val mediaManifest: File? = file("src/media/AndroidManifest.xml")
-    .takeIf { it.isFile && ":kompoz-media" in gradle.extra["kompozrModules"] as List<String> }
+val mediaManifest: File? = file("src/media-session/AndroidManifest.xml")
+    .takeIf { it.isFile && ":kompoz-media-session" in gradle.extra["kompozrModules"] as List<String> }
+
+// (the showcase's own permissions — the network for AsyncImage, the permissions section's microphone, location and
+// all files access —, merged only into the showcase: a check app hosted here asks for its modules' alone, as a real
+// app does)
+val showcaseManifest: File? = file("src/showcase/AndroidManifest.xml").takeIf { rustCrate == "showcase" }
+
+// (stage 20) The app's own part of its manifest that its Cargo.toml says (`[package.metadata.kompoz.android]`: the
+// other apps it sees, `<queries>`), made by the settings for the crate built (none where it says nothing)
+val cargoManifest: File? = rootProject.file("build/kompozr-manifest/AndroidManifest.xml").takeIf { it.isFile }
 
 androidComponents {
     onVariants { variant ->
         mediaManifest?.let { variant.sources.manifests.addStaticManifestFile(it.path) }
+        showcaseManifest?.let { variant.sources.manifests.addStaticManifestFile(it.path) }
+        cargoManifest?.let { variant.sources.manifests.addStaticManifestFile(it.path) }
         variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdk, CargoNdk::output)
     }
 }

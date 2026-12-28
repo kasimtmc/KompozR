@@ -1,0 +1,153 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_textviewer's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_textviewer
+doc	syntax	TokenClass	Annotation	An annotation, an attribute, a decorator (`@Kompozable`, `#[derive`, `@property`).
+doc	document		BLOCK_CACHE	Blocks kept read (the last ones asked for): `BLOCK_CACHE * ROWS_PER_BLOCK` rows.
+doc	syntax	TokenClass	Comment	A comment.
+doc			HIGHLIGHT_LOOKBACK_BLOCKS	How many blocks back highlighting starts where what is open before a block isn't known yet.
+doc	document		INDEX_STEP	How much of the file one step of `TextDocument.indexMore` reads by default.
+doc	syntax	TokenClass	Keyword	A keyword of the language (`fun`, `if`, `return`; `true`, `null`).
+doc	viewer		MAX_MATCHES	The most matches a search keeps (`TextViewerState.isSearchTruncated` past them).
+doc	document		MAX_ROW_BYTES	A line's bytes a row holds at most: a longer line goes on in the rows after it.
+doc	syntax	TokenClass	Number	A number.
+doc	syntax	TokenClass	Plain	Anything else (names, operators): the text's own color.
+doc	document		ROWS_PER_BLOCK	Rows between two checkpoints: what is read at once to show one of them.
+doc	syntax	TokenClass	String	A string or a character literal.
+doc	document		TAB_WIDTH	The columns a tab stop is apart (tabs are shown as spaces to the next stop).
+doc	viewer		TextViewer	A text file's viewer: its rows in a lazy list (only those in view composed, the file read a block at a time — a file of gigabytes as one of a few lines), its lines' numbers beside them (kept in view as it scrolls sideways), its text highlighted in its language (`TextViewerState.language`), its search's matches marked, in a monospace font. `softWrap`: rows wrapped to its width (else as long as they are, scrolled sideways); `selectable`: its text selected and copied as a `SelectionContainer`'s; `scrollbar`: a scrollbar at its end (desktop's). Without a document it is empty; `TextViewerState.error` says why one couldn't be read.
+param	softWrap	: rows wrapped to its width (else as long as they are, scrolled sideways)
+param	selectable	: its text selected and copied as a `SelectionContainer`'s
+param	scrollbar	: a scrollbar at its end (desktop's)
+default	textStyle	TextViewerDefaults.textStyle()
+default	colors	TextViewerDefaults.colors()
+sample	TextViewerSample	val state = rememberTextViewerState("/var/log/pacman.log")\nTextViewer(state, modifier = Modifier.fillMaxSize(), softWrap = true)
+doc	syntax	TokenClass	Type	A type's name (the language's own, `Int`, `u32`; a capitalized name where the language names types so).
+doc	syntax	SyntaxLanguage	annotation	An annotation's start.
+doc	syntax	SyntaxLanguage	annotations	What starts an annotation, the name after it with it (`@`, `#[`).
+doc	syntax	SyntaxLanguage	block_comment	A block comment.
+doc	syntax	SyntaxLanguage	block_comments	What opens and closes a block comment (`/*`, `*/`).
+doc	syntax	SyntaxLanguage	built_in	Every built-in language.
+doc	document	TextDocument	byte_len	How many bytes it has.
+doc	syntax	SyntaxLanguage	c	C.
+doc	syntax	SyntaxLanguage	capitalized_types	Whether a name starting with a capital letter is a type's (Kotlin, Java, Rust).
+doc	viewer	TextViewerState	clear_search	Clears the search.
+doc	viewer	TextViewerDefaults	colors	The theme's colors: Material 3's surface, its text and line numbers, token colors for a light or a dark surface, its tertiary container behind matches, its primary container behind the selected one.
+doc	syntax	SyntaxLanguage	cpp	C++.
+doc	syntax	SyntaxLanguage	csharp	C#.
+doc	syntax	SyntaxLanguage	css	CSS (and SCSS, Less).
+doc	viewer	TextViewerState	current_match	The match selected, if one is.
+doc	viewer	TextViewerState	current_match_index	The match selected (its index among the matches), if one is.
+doc	syntax	SyntaxLanguage	dart	Dart.
+doc	viewer	TextViewerState	document	The document shown, if one is.
+doc	document	TextMatch	end	Where it ends.
+doc	document	TextRow	ends_line	Whether its line ends with it (a long line's last piece; every other line's only one).
+doc	viewer	TextViewerState	error	Why the document couldn't be opened or read, if it couldn't.
+doc	document		find_in_row	Where `query` is in `text`: each match's byte range, none overlapping; `ignoreCase` compares the characters' lowercase forms.
+param	ignoreCase	compares the characters' lowercase forms
+doc	syntax	SyntaxLanguage	for_file_name	The built-in language of a file by its name (its extension, or its whole name: `Makefile`, `Dockerfile`, `CMakeLists.txt`); none for one of no language (a `.txt`, a log: plain text).
+doc	syntax	SyntaxLanguage	for_first_line	The built-in language a text's first line says (a script's `#!` line, an XML declaration).
+doc	document	TextDocument	from_bytes	Bytes in memory, named `name` (what its language is told by).
+doc	document	TextDocument	from_source	An app's own source, named `name`.
+doc	syntax	SyntaxLanguage	go	Go.
+doc	syntax	SyntaxLanguage	highlight	A row's tokens, what was open at the row before's end `state`, and what is open at its end. `endsLine`: whether its line ends with it (a string that doesn't go on over lines ends there; a long line's piece carries it on).
+param	endsLine	: whether its line ends with it (a string that doesn't go on over lines ends there; a long line's piece carries it on)
+doc	viewer	TextViewerState	horizontal_scroll_state	The sideways scroll (rows not wrapped).
+doc	syntax	SyntaxLanguage	ignore_case	Whether its words are told whatever their case (SQL's).
+doc	document	TextDocument	index_all	Reads all of it for its rows (blocking).
+doc	document	TextDocument	index_more	Reads up to `budget` more bytes for its rows: whether it has more to read. Blocking (a file's reads): off the UI thread.
+doc	document	TextDocument	index_progress	How much of it was read for its rows, 0 to 1.
+doc	document	TextRow	is_continuation	Whether it goes on a line the row before it started (a long line's piece after its first).
+doc	document		is_empty	Whether it has none.
+doc	document	TextDocument	is_indexed	Whether all of it was read for its rows.
+doc	viewer	TextViewerState	is_loading	Whether its rows are still being found (a big file's are shown as they are).
+doc	viewer	TextViewerState	is_search_truncated	Whether the search stopped at `MAX_MATCHES`.
+doc	viewer	TextViewerState	is_searching	Whether the search is still going.
+doc	syntax	SyntaxLanguage	java	Java.
+doc	syntax	SyntaxLanguage	javascript	JavaScript.
+doc	syntax	SyntaxLanguage	json	JSON (and JSON with comments).
+doc	syntax	SyntaxLanguage	keywords	Its keywords (sorted as they are given: looked up by search).
+doc	syntax	SyntaxLanguage	kotlin	Kotlin (and KompozR's `.kr` files).
+doc	viewer	TextViewerState	language	The language its text is highlighted in: the one set, else the document's (by its name, else its first line); none: plain text.
+doc	document		len	How many bytes it has.
+doc	syntax	SyntaxLanguage	line_comment	A comment to the line's end.
+doc	syntax	SyntaxLanguage	line_comments	What starts a comment to the line's end (`//`, `#`, `--`).
+doc	document	TextDocument	line_count	The lines found so far.
+doc	viewer	TextViewerState	line_count	The lines found so far.
+doc	document	TextRow	line_number	Its line's number, from 1.
+doc	viewer	TextViewerState	list_state	The list's state (where its rows are scrolled).
+doc	viewer	TextViewerState	load	Shows `document` and finds its rows, a piece at a time off the UI thread (rows found before are kept).
+doc	viewer	TextViewerState	load_progress	How much of the document was read for its rows, 0 to 1.
+doc	syntax	SyntaxLanguage	lua	Lua.
+doc	syntax	SyntaxLanguage	makefile	A Makefile.
+doc	viewer	TextViewerState	match_count	How many matches were found so far.
+doc	viewer	TextViewerState	matches	The matches found so far, in the document's order.
+doc	document	TextDocument	max_columns	The most columns a row found has (tabs to their stops): how wide its text is in a monospace font.
+doc	syntax	StringRule	multiline	The same going on over lines.
+doc	document	TextDocument	name	Its name (its file's).
+doc	syntax	SyntaxLanguage	name	Its name ("Rust").
+doc	syntax	SyntaxLanguage	name_characters	Characters a name may hold besides letters, digits and `` (`$` in JavaScript, `-` in CSS).
+doc	syntax	SyntaxLanguage	nested_comments	Whether block comments nest (Rust's, Kotlin's, Swift's).
+doc	syntax	StringRule	new	A string from `open` to `close`, `\\` escaping, on one line.
+doc	syntax	SyntaxLanguage	new	A language of that name with nothing to tell but its numbers, to add to.
+doc	viewer	TextViewerState	new	A state without a document, scrolled by `list` (its rows) and `horizontal` (sideways, rows not wrapped).
+doc	viewer	TextViewerState	next_match	Selects the next match (the first after the last) and scrolls to it.
+doc	syntax	SyntaxLanguage	numbers	Whether its numbers are told (every language's but plain text's).
+doc	viewer	TextViewerColors	of	A token class's color (the text's own for plain text: `Color.Unspecified`).
+doc	document	TextDocument	open	The file at `path` (its length as it is now; nothing read yet: `indexMore`).
+doc	viewer	TextViewerState	open	Opens the file at `path` and finds its rows, a piece at a time off the UI thread, until all are found (or the coroutine is cancelled): what `rememberTextViewerState` runs.
+doc	syntax	SyntaxLanguage	php	PHP.
+doc	syntax	SyntaxLanguage	plain_text	Plain text: nothing highlighted.
+doc	viewer	TextViewerState	previous_match	Selects the match before (the last before the first) and scrolls to it.
+doc	syntax	SyntaxLanguage	python	Python.
+doc	syntax	StringRule	raw	The same without an escape (a raw string).
+doc	document		read_at	Its bytes from `offset` into `buf`: how many were read (fewer at its end; 0 past it).
+doc	viewer		remember_text_viewer_state	A viewer's state for the file at `path`: the file opened and its rows found off the UI thread (shown as they are), opened again as `path` changes; its search run as it is set (`TextViewerState.search`).
+sample	RememberTextViewerStateSample	val state = rememberTextViewerState("/home/user/project/src/main.rs")\nval scope = rememberCoroutineScope()\nval query = rememberTextFieldState()\nLaunchedEffect(query.text.toString()) { state.search(query.text.toString(), true) }\nColumn(Modifier.fillMaxSize()) {\n    Row(verticalAlignment = Alignment.CenterVertically) {\n        TextField(state = query, modifier = Modifier.weight(1f))\n        Text("${state.currentMatchIndex()?.plus(1) ?: 0} / ${state.matchCount()}")\n        TextButton(onClick = { scope.launch { state.nextMatch() } }) { Text("Next") }\n    }\n    if (state.isLoading()) {\n        LinearProgressIndicator(progress = { state.loadProgress() }, modifier = Modifier.fillMaxWidth())\n    }\n    TextViewer(state, modifier = Modifier.weight(1f))\n}
+doc	viewer		remember_text_viewer_state_of	A viewer's state for `document` (bytes in memory, an app's own source): its rows found off the UI thread, found again for another document.
+sample	RememberTextViewerStateSample	val state = rememberTextViewerState("/home/user/project/src/main.rs")\nval scope = rememberCoroutineScope()\nval query = rememberTextFieldState()\nLaunchedEffect(query.text.toString()) { state.search(query.text.toString(), true) }\nColumn(Modifier.fillMaxSize()) {\n    Row(verticalAlignment = Alignment.CenterVertically) {\n        TextField(state = query, modifier = Modifier.weight(1f))\n        Text("${state.currentMatchIndex()?.plus(1) ?: 0} / ${state.matchCount()}")\n        TextButton(onClick = { scope.launch { state.nextMatch() } }) { Text("Next") }\n    }\n    if (state.isLoading()) {\n        LinearProgressIndicator(progress = { state.loadProgress() }, modifier = Modifier.fillMaxWidth())\n    }\n    TextViewer(state, modifier = Modifier.weight(1f))\n}
+doc	document	TextDocument	row	Row `row` (from 0) as found so far; none past the rows found or where it can't be read.
+doc	document	TextMatch	row	Its row, from 0.
+doc	viewer	TextViewerState	row	Row `row` (from 0) as found so far.
+doc	document	TextDocument	row_count	The rows found so far (all of them once `isIndexed`).
+doc	viewer	TextViewerState	row_count	The rows found so far (all of them once loaded).
+doc	document	TextDocument	row_of_line	The row a line (from 1) starts at, as found so far: the last row for a line past them.
+doc	document	TextDocument	rows	The rows `from` to `to` (excluded), as found so far.
+doc	syntax	SyntaxLanguage	ruby	Ruby.
+doc	viewer	TextViewerState	run_search	Runs the search (its query's), the matches set as they are found: what `rememberTextViewerState` relaunches as the query or the document changes.
+doc	syntax	SyntaxLanguage	rust	Rust.
+doc	viewer	TextViewerState	scroll_to_line	Scrolls to line `lineNumber` (from 1).
+doc	viewer	TextViewerState	scroll_to_row	Scrolls to row `row` where it isn't in view: it a few rows from the top.
+doc	viewer	TextViewerState	search	Searches the document for `query` (`ignoreCase`: its characters' case aside), a piece at a time off the UI thread, the matches coming as they are found; an empty query clears the search.
+doc	viewer	TextViewerState	search_query	What is searched for (empty: nothing).
+doc	document		search_rows	The matches of `query` in rows `from` to `to` (excluded) as found so far, at most `limit` (a search goes a piece at a time: `to` the piece's end).
+doc	viewer	TextViewerState	select_match	Selects match `index` and scrolls to it (where it isn't in view: its row a few from the top; sideways to it where rows aren't wrapped).
+doc	viewer	TextViewerState	set_language	Sets the language (none: the document's own again).
+doc	syntax	SyntaxLanguage	shell	A shell script (sh, bash, zsh).
+doc	syntax	StringRule	short	The same holding one character (a character literal).
+doc	syntax	SyntaxLanguage	sql	SQL (its words whatever their case).
+doc	document	TextMatch	start	Where it starts in the row's text (a byte offset, as an `AnnotatedString`'s).
+doc	syntax	SyntaxLanguage	string	A literal.
+doc	syntax	SyntaxLanguage	strings	Its literals, tried in their order (the longest opening first: `"""` before `"`).
+doc	syntax	SyntaxLanguage	swift	Swift.
+doc	document	TextDocument	text	The text of rows `from` to `to` (excluded): a continuation joined to the row before it, lines ended by `\\n` (what a copy of them gives).
+doc	document	TextRow	text	Its text: its line end left out, tabs as spaces to the next stop, bytes that aren't UTF-8 as U+FFFD.
+doc	viewer	TextViewerState	text	The text of rows `from` to `to` (excluded), lines ended by `\\n` (what copying them gives).
+doc	viewer	TextViewerDefaults	text_style	The theme's text style in the monospace font, 13 sp.
+doc	syntax	SyntaxLanguage	toml	TOML (and INI files, Java's properties).
+doc	syntax	SyntaxLanguage	types	Its own types' names.
+doc	syntax	SyntaxLanguage	typescript	TypeScript.
+doc	syntax	SyntaxLanguage	xml	XML, HTML and SVG.
+doc	syntax	SyntaxLanguage	yaml	YAML.
+type	document	TextDocument	A text read in pieces (see the module's doc): its rows found off the UI thread, a row read with its block when it is shown. Shared between threads (`Arc`).
+type	document	TextDocumentSource	Where a text's bytes come from: a file (`TextDocument.open`), bytes in memory (`TextDocument.fromBytes`), or an app's own (a content URI's descriptor, a network range): read at any offset, from any thread.
+type	document	TextMatch	A match of a search: its row, its bytes in the row's text.
+type	document	TextRow	A row of the text: a line, or a piece of a long one.
+type	syntax	HighlightState	What is open at a row's end, carried to the next: nothing, a block comment (its rule, how deep where they nest), a string (its rule).
+type	syntax	StringRule	A language's string or character literal: from `open` to `close`, `escape` taking the character after it as text, going on over lines where `multiline` says; `short` for a character literal that holds one character (or one escape) — Rust's `'a'` and not its lifetime `'a`.
+type	syntax	SyntaxLanguage	A language as the highlighter knows it: its words, comments and literals. The built-in ones by name (`SyntaxLanguage.rust` …) or by a file's name (`SyntaxLanguage.forFileName`); an app's own made the same way (`SyntaxLanguage.new("Zig").keywords(&[…]).lineComment("//")`).
+type	syntax	Token	A token: a row's bytes `start` to `end` (as an `AnnotatedString`'s offsets) and what they are.
+type	syntax	TokenClass	What a token of a row is (its color: the viewer's colors).
+type	viewer	TextViewerColors	A viewer's colors: its background, text, line numbers, each token class's, its matches' backgrounds.
+type	viewer	TextViewerDefaults	The viewer's defaults (Compose's `…Defaults` objects).
+type	viewer	TextViewerState	A text viewer's state (as Compose's `LazyListState` is a list's): the document shown and its rows as they are found, its language, its search and where it is scrolled. Made by `rememberTextViewerState` (a file) or `rememberTextViewerState` (any `TextDocument`); clones are the same state.

@@ -6,10 +6,13 @@
 //! `blur` also takes a [`BlurRadiusSpec`] (a progressive blur, Compose 1.13's), a block read while drawing, and a
 //! [`BlurType`] (KompozR's: what is blurred — the node and its children as Compose's, only what the node
 //! draws itself, or what is behind it).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/GraphicsLayerModifier.kt` (Copyright 2020 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::layer_draw::{DRAW_PART, DrawPart, LayerDraw, StateOnly, draw_layer, push_outline_clip};
 use super::{ContentDrawScope, DrawModifierNode, DrawScope, GraphicsLayer};
-use crate::graphics_context::{DefaultShadowColor, Shadow};
+use crate::graphics_context::{ClipOp, DefaultShadowColor, Shadow};
 use crate::layout::{
     CompositingStrategy, DefaultCameraDistance, GraphicsLayerScope, LayerBlock, LayerOutsets, LayoutModifierNode,
     Measurable, MeasureResult, MeasureScope, TransformOrigin,
@@ -20,7 +23,7 @@ use crate::platform::LocalPlatform;
 use crate::unit::Constraints;
 use kompoz_graphics::{
     BlendMode, BlurEffect, BlurRadiusSpec, Brush, Color, ColorFilter, Density, Dp, IntOffset, IntSize, LayoutDirection,
-    Offset, Outline, Rect, RectangleShape, RenderEffect, Shape, Size, TileMode,
+    Offset, Outline, Rect, RectangleShape, RenderEffect, Shape, ShapeShadow, Size, TileMode,
 };
 use kompoz_runtime::{KotlinProperties, named};
 use std::cell::{Cell, RefCell};
@@ -561,12 +564,26 @@ impl Modifier {
 
     /// The shadow of `shape` under it (Compose's `Modifier.dropShadow`): its outline spread, moved and blurred, in
     /// its color or brush, at its alpha, by its blend mode; before what comes after.
-    pub fn drop_shadow(self, shape: impl Shape + 'static, shadow: Shadow) -> Modifier {
+    pub fn drop_shadow(self, shape: impl Shape + 'static, shadow: ShapeShadow) -> Modifier {
         self.then_element(ShapeShadowElement {
             shape: Arc::new(shape),
             shadow: Some(shadow),
             block: None,
             inner: false,
+            outside: false,
+        })
+    }
+
+    /// (stage 20) [`drop_shadow`](Self::drop_shadow) drawn only outside `shape` (KompozR's own: as CSS's
+    /// `box-shadow` and a window's shadow are), so that translucent content over it doesn't show it through: an
+    /// undecorated glass window's shadow.
+    pub fn drop_shadow_outside(self, shape: impl Shape + 'static, shadow: ShapeShadow) -> Modifier {
+        self.then_element(ShapeShadowElement {
+            shape: Arc::new(shape),
+            shadow: Some(shadow),
+            block: None,
+            inner: false,
+            outside: true,
         })
     }
 
@@ -583,13 +600,20 @@ impl Modifier {
             shadow: None,
             block: Some(Rc::new(block)),
             inner: false,
+            outside: false,
         })
     }
 
     /// The shadow of `shape` inside it (Compose's `Modifier.innerShadow`): its color where the outline worn away by
     /// the spread and moved isn't, blurred, cut to the outline; over what comes before, under what comes after.
-    pub fn inner_shadow(self, shape: impl Shape + 'static, shadow: Shadow) -> Modifier {
-        self.then_element(ShapeShadowElement { shape: Arc::new(shape), shadow: Some(shadow), block: None, inner: true })
+    pub fn inner_shadow(self, shape: impl Shape + 'static, shadow: ShapeShadow) -> Modifier {
+        self.then_element(ShapeShadowElement {
+            shape: Arc::new(shape),
+            shadow: Some(shadow),
+            block: None,
+            inner: true,
+            outside: false,
+        })
     }
 
     /// The same, set by `block` as it is drawn (Compose's innerShadow(shape) { }).
@@ -605,6 +629,7 @@ impl Modifier {
             shadow: None,
             block: Some(Rc::new(block)),
             inner: true,
+            outside: false,
         })
     }
 }
@@ -923,9 +948,11 @@ type ShadowBlock = Rc<dyn Fn(&mut ShadowScope)>;
 
 struct ShapeShadowElement {
     shape: Arc<dyn Shape>,
-    shadow: Option<Shadow>,
+    shadow: Option<ShapeShadow>,
     block: Option<ShadowBlock>,
     inner: bool,
+    /// (stage 20) A drop shadow drawn only outside the shape.
+    outside: bool,
 }
 
 impl PartialEq for ShapeShadowElement {
@@ -935,7 +962,11 @@ impl PartialEq for ShapeShadowElement {
             (Some(a), Some(b)) => Rc::ptr_eq(a, b),
             _ => false,
         };
-        *self.shape == *o.shape && self.shadow == o.shadow && same_block && self.inner == o.inner
+        *self.shape == *o.shape
+            && self.shadow == o.shadow
+            && same_block
+            && self.inner == o.inner
+            && self.outside == o.outside
     }
 }
 
@@ -947,6 +978,7 @@ impl ModifierNodeElement for ShapeShadowElement {
             shadow: self.shadow.clone(),
             block: self.block.clone(),
             inner: self.inner,
+            outside: self.outside,
         }
     }
     fn update(&self, node: &mut ShapeShadowNode) {
@@ -954,6 +986,7 @@ impl ModifierNodeElement for ShapeShadowElement {
         node.shadow = self.shadow.clone();
         node.block = self.block.clone();
         node.inner = self.inner;
+        node.outside = self.outside;
     }
     fn name(&self) -> &'static str {
         if self.inner { "innerShadow" } else { "dropShadow" }
@@ -964,9 +997,10 @@ impl ModifierNodeElement for ShapeShadowElement {
 /// shape's shadow drawn through the context's `draw_shape_shadow`, then the content.
 pub struct ShapeShadowNode {
     shape: Arc<dyn Shape>,
-    shadow: Option<Shadow>,
+    shadow: Option<ShapeShadow>,
     block: Option<ShadowBlock>,
     inner: bool,
+    outside: bool,
 }
 
 impl ModifierNode for ShapeShadowNode {
@@ -976,7 +1010,7 @@ impl ModifierNode for ShapeShadowNode {
 impl DrawModifierNode for ShapeShadowNode {
     fn draw(&mut self, scope: &mut ContentDrawScope) {
         let shadow = match (&self.shadow, &self.block) {
-            (Some(s), _) => s.clone(),
+            (Some(s), _) => s.to_px(&scope.density),
             (None, Some(block)) => {
                 let mut s = ShadowScope::new(scope.density);
                 block(&mut s);
@@ -986,7 +1020,13 @@ impl DrawModifierNode for ShapeShadowNode {
         };
         let rect = scope.area();
         let (direction, density) = (scope.layout_direction, scope.density);
+        if self.outside {
+            scope.canvas.push_clip_shape(rect, &*self.shape, direction, &density, ClipOp::Difference);
+        }
         scope.canvas.draw_shape_shadow(rect, &*self.shape, direction, &density, &shadow, self.inner);
+        if self.outside {
+            scope.canvas.pop_clip();
+        }
         scope.draw_content();
     }
 }

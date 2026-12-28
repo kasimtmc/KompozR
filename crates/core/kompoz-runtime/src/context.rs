@@ -13,10 +13,66 @@ use std::panic::Location;
 use std::rc::{Rc, Weak};
 
 /// What a root composition's child compositions share (Compose's Recomposer, as far as they need one): the time
-/// of the frame it last composed, which a child composing at once (in a measure pass) composes at.
+/// of the frame it last composed, which a child composing at once (in a measure pass) composes at, and what waits
+/// for the end of a frame.
 #[derive(Default)]
 pub(crate) struct Recomposer {
     pub(crate) frame_time: Cell<i64>,
+    /// The frame (its time) the root composition last recomposed in: a recomposition at another time starts a frame.
+    last_frame: Cell<Option<i64>>,
+    /// What runs at the end of the next frame (Compose's NextFrameEndCallbackQueue).
+    frame_end: RefCell<Vec<Rc<FrameEndCallback>>>,
+}
+
+/// A callback waiting for a frame's end; cancelled, it holds nothing.
+struct FrameEndCallback(RefCell<Option<Box<dyn FnOnce()>>>);
+
+/// What cancels a callback scheduled for a frame's end (Compose's `CancellationHandle`).
+pub(crate) struct CancellationHandle(Weak<FrameEndCallback>);
+
+impl CancellationHandle {
+    /// Takes the callback out of the queue (nothing if it ran already).
+    pub(crate) fn cancel(&self) {
+        if let Some(callback) = self.0.upgrade() {
+            let action = callback.0.borrow_mut().take();
+            drop(action);
+        }
+    }
+}
+
+impl Recomposer {
+    /// Runs `action` when the current frame finishes composing, or, outside a frame, at the end of the next
+    /// (Compose's `Composer.scheduleFrameEndCallback`); the root composition asks for that frame
+    /// ([`Composition::has_frame_scopes`](crate::Composition::has_frame_scopes)).
+    pub(crate) fn schedule_frame_end_callback(&self, action: impl FnOnce() + 'static) -> CancellationHandle {
+        let callback = Rc::new(FrameEndCallback(RefCell::new(Some(Box::new(action)))));
+        let handle = CancellationHandle(Rc::downgrade(&callback));
+        self.frame_end.borrow_mut().push(callback);
+        handle
+    }
+
+    /// Whether a callback waits for a frame's end.
+    pub(crate) fn has_frame_end_callbacks(&self) -> bool {
+        self.frame_end.borrow().iter().any(|c| c.0.borrow().is_some())
+    }
+
+    /// The root composition recomposes at `frame_time`: whether that starts a frame (its first recomposition at
+    /// that time).
+    pub(crate) fn start_frame(&self, frame_time: i64) -> bool {
+        self.last_frame.replace(Some(frame_time)) != Some(frame_time)
+    }
+
+    /// The frame finished composing: what waited for it runs, in the order it was scheduled (what one schedules
+    /// waits for the next frame).
+    pub(crate) fn complete_frame(&self) {
+        let callbacks = std::mem::take(&mut *self.frame_end.borrow_mut());
+        for callback in callbacks {
+            let action = callback.0.borrow_mut().take();
+            if let Some(action) = action {
+                action();
+            }
+        }
+    }
 }
 
 /// A context's state: where it was taken, what is provided there, the compositions made from it.

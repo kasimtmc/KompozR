@@ -1,0 +1,34 @@
+// (stage 20 gap 13) Names two crates have, bare, without an import: each the item a Compose app's import means
+// (crates/core/kompoz/libraries.txt's picks).
+
+// (the UI core's `Alignment`, not text's `LineHeightStyle.Alignment`)
+fun alignmentName(alignment: Alignment): String = if (alignment == Alignment.Center) "center" else "other"
+
+// (text's `TextGranularity`, not the UI's platform text layout's)
+fun granularityName(granularity: TextGranularity): String = when (granularity) {
+    TextGranularity.Word -> "word"
+    else -> "character"
+}
+
+// (graphics' `ImageRequestSize`, not the UI's platform request)
+fun keptRequest(size: ImageRequestSize): ImageRequestSize = size
+
+// (graphics' `Interval`, ui-graphics' top-level one)
+fun keptInterval(interval: Interval<String>): Interval<String> = interval
+
+// (the media effects' `Effect`, Media3's)
+fun effectCount(effects: List<Effect>): Int = effects.size
+
+// (the media engine's `MediaItem`, the player's playlist's)
+fun playlistItem(): MediaItem = MediaItem("a.mp4", title = "A")
+
+// (the UI core's `Layout` composable)
+@Kompozable
+fun Stacked(content: @Kompozable () -> Unit) {
+    Layout(content = content) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeables.forEach { it.place(0, 0) }
+        }
+    }
+}

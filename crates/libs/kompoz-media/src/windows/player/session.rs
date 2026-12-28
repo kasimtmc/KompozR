@@ -5,7 +5,8 @@ use super::*;
 
 impl MfSession {
     /// (stage 17 V6a) Plays the variant `index` alone (-1: the engine's own choice again): the source opened again,
-    /// its manifest served by the proxy with that variant its only one, and played on from where it was.
+    /// its manifest served by the proxy with that variant its only one, and played on from where it was — once an
+    /// audio switch in flight has landed; the app's audio choice switched to again there.
     fn choose_variant(&self, index: i64) {
         let sh = &self.shared;
         let url = {
@@ -25,18 +26,18 @@ impl MfSession {
                 None => proxy::uri_for(&sh.source, &sh.source_headers),
             }
         };
-        // (the source opened before served until the engine is told the new one: its requests in flight end)
-        let (url, proxied) = (url.url.clone(), url);
         sh.variant_choice.store(index, Ordering::Release);
-        self.with_engine(|sh, _inner, engine| {
-            sh.reload_at.store(sh.position_ms.load(Ordering::Acquire), Ordering::Release);
-            sh.reload_play.store(sh.playing.load(Ordering::Acquire), Ordering::Release);
-            media_log(|| format!("variant {index}: opened again as {url}"));
-            let source = BSTR::from(url.as_str());
-            // SAFETY: the session's engine under its lock; the BSTR lives through the call.
-            let _ = unsafe { engine.SetSource(&source) };
+        self.with_engine(|sh, inner, engine| {
+            if inner.switch_since.is_some() {
+                // (an audio switch in flight: the source opened again once it has landed — the engine opening
+                // another source while its pipeline is being reconfigured gets stuck, its release with it)
+                media_log(|| format!("variant {index}: waits for the audio switch in flight"));
+                inner.reload_queued = Some((index, url));
+                sh.reload_waiting.store(true, Ordering::Release);
+            } else {
+                sh.reload(inner, engine, index, url);
+            }
         });
-        *lock(&sh.proxied) = Some(proxied);
         sh.report_tracks();
     }
 
@@ -54,6 +55,8 @@ impl MfSession {
 
     fn select_audio(&self, stream: Option<u32>) {
         self.with_engine(|sh, inner, _| {
+            // (the app's choice as it is told apart: kept through a source opened again)
+            *lock(&sh.audio_choice) = stream.and_then(|s| sh.audio_choice_of(s));
             let default = Some(sh.default_audio.load(Ordering::Acquire)).filter(|&a| a != u32::MAX);
             let Some(chosen) = stream.or(default) else { return };
             sh.audio_wanted.store(chosen, Ordering::Release);
@@ -104,7 +107,13 @@ impl PlaybackSession for MfSession {
 
     fn play(&self) {
         self.with_engine(|sh, inner, engine| {
-            let chosen = sh.audio_wanted.swap(u32::MAX, Ordering::AcqRel);
+            // (a source being opened again has its streams selected once it can play, a switch asked during another
+            // in flight once that has landed: by the render thread then)
+            let chosen = if sh.reloading() || inner.switch_since.is_some() {
+                u32::MAX
+            } else {
+                sh.audio_wanted.swap(u32::MAX, Ordering::AcqRel)
+            };
             if chosen != u32::MAX {
                 sh.select_audio_stream(inner, chosen);
             }
@@ -128,6 +137,10 @@ impl PlaybackSession for MfSession {
         self.with_engine(|sh, inner, _| {
             // (the app's seek is reported, even if it lands where a jump over a silence was going)
             sh.skip_seek.store(false, Ordering::Release);
+            // (a source opened again plays on from here now)
+            if sh.reload_landing.load(Ordering::Acquire) >= 0 {
+                sh.reload_landing.store(position_ms, Ordering::Release);
+            }
             if inner.closest_sync && !sh.audio_only {
                 // The render thread finds the key frame (`with_engine` wakes it).
                 sh.position_ms.store(position_ms, Ordering::Release);
@@ -179,6 +192,11 @@ impl PlaybackSession for MfSession {
 
     fn output_level_db(&self) -> Option<f32> {
         self.shared.effect_in.load(Ordering::Acquire).then(|| self.shared.effects.level_db()).flatten()
+    }
+
+    fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+        self.shared.effects.set_tap(tap);
+        self.shared.effect_in.load(Ordering::Acquire)
     }
 
     fn loops_natively(&self) -> bool {
@@ -312,23 +330,64 @@ impl PlaybackSession for MfSession {
             let _text = lock(&sh.text);
             sh.reader_wake.notify_all();
         }
-        if let Some(t) = lock(&self.render).take() {
-            let _ = t.join();
-        }
-        {
-            let mut inner = lock(&sh.inner);
-            if let Some(engine) = inner.engine.take() {
-                // SAFETY: the session's engine, shut down once, under its lock; no thread of ours uses it after.
-                let _ = unsafe { engine.Shutdown() };
+        // (a render thread stuck in a call of a stuck engine isn't waited for past RELEASE_WAIT: let go of, it ends
+        // when the call does and finds the session released)
+        let render = lock(&self.render).take();
+        let render_ended = match render {
+            Some(t) if sh.render_ended.wait(RELEASE_WAIT) => {
+                let _ = t.join();
+                true
             }
-            inner.engine_ex = None;
-            inner.targets.clear();
-            inner.device = None;
-            *lock(&sh.engine_ref) = None;
+            Some(_) => {
+                media_log(|| format!("{}: the render thread didn't end in time: let go of", sh.uri));
+                false
+            }
+            None => true,
+        };
+        // The engine shut down on a thread of its own, waited for at most RELEASE_WAIT: IMFMediaEngine::Shutdown
+        // closes and shuts down its media session and source and waits for them, and a session stuck on its source
+        // never closes. Then the session's media sources are shut down (Media Foundation's way out: the source's
+        // operations in flight end, the session closes) and it is waited for once more; if the engine still hasn't
+        // shut down, it is left to its thread and the release goes on.
+        let shut = Arc::new(Ended::default());
+        let spawned = std::thread::Builder::new().name("kompoz-media-shutdown".into()).spawn({
+            let (sh, shut) = (sh.clone(), shut.clone());
+            move || {
+                // SAFETY: the thread in COM's multithreaded apartment (Media Foundation's objects are free-threaded).
+                let _ = unsafe {
+                    ::windows::Win32::System::Com::CoInitializeEx(
+                        None,
+                        ::windows::Win32::System::Com::COINIT_MULTITHREADED,
+                    )
+                };
+                sh.shut_down_engine();
+                shut.set();
+            }
+        });
+        let shut_down = match spawned {
+            Ok(_) => {
+                shut.wait(RELEASE_WAIT) || {
+                    let sources = sh.link.as_ref().map_or(0, |l| l.shut_down_sources());
+                    media_log(|| {
+                        format!("{}: the engine didn't shut down in time: {sources} sources shut down", sh.uri)
+                    });
+                    shut.wait(RELEASE_WAIT)
+                }
+            }
+            Err(_) => {
+                sh.shut_down_engine();
+                true
+            }
+        };
+        if !shut_down {
+            media_log(|| format!("{}: the engine didn't shut down: left to its thread", sh.uri));
         }
-        // (the render thread, its only user, has ended: the file let go of now; the engine shut down, the proxy's port
-        // closed)
-        *lock(&sh.key_reader) = None;
+        // (the render thread, its only user, has ended: the file let go of now — else it is when the thread ends, the
+        // reader dropped with the session; the engine shut down, the proxy's port closed — or closed now anyway: what
+        // a stuck source still waits on fails)
+        if render_ended {
+            *lock(&sh.key_reader) = None;
+        }
         *lock(&sh.proxied) = None;
         if let Some(output) = &sh.output {
             output.clear();
@@ -427,6 +486,9 @@ pub(super) fn open_session(
             frame_wanted_since: None,
             frame_retries: 0,
             audio_asked_at: Instant::now(),
+            switch_since: None,
+            reload_queued: None,
+            landing_since: Instant::now(),
             closest_sync: false,
             native: None,
             own_shown: None,
@@ -482,7 +544,10 @@ pub(super) fn open_session(
         text: Mutex::new(Text { choice: -1, ..Text::default() }),
         audio_pending: AtomicBool::new(false),
         audio_wanted: AtomicU32::new(u32::MAX),
+        audio_choice: Mutex::new(None),
+        reported_audio: Mutex::new(Vec::new()),
         report_tracks_lock: Mutex::new(()),
+        tracks_changed: AtomicBool::new(false),
         effects: AudioEffects::new(),
         skipper: SilenceSkipper::new(),
         effect_in: AtomicBool::new(false),
@@ -491,11 +556,13 @@ pub(super) fn open_session(
         fast: AtomicBool::new(false),
         wake: (Mutex::new(Instant::now() + ACTIVE), Condvar::new()),
         reader_wake: Condvar::new(),
+        render_ended: Ended::default(),
         stream: Mutex::new(None),
         variant_choice: AtomicI64::new(-1),
         reload_at: AtomicI64::new(-1),
-        reload_play: AtomicBool::new(false),
+        reload_waiting: AtomicBool::new(false),
         reload_resume: AtomicI64::new(-1),
+        reload_landing: AtomicI64::new(-1),
         events_from: AtomicI64::new(-1),
         source: source.clone(),
         source_headers: header_list(headers),

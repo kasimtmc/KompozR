@@ -722,6 +722,51 @@ fn dynamic_locals_are_read_live_and_static_ones_compose_their_keepers_again() {
     assert_eq!(runs(&KEEPER_RUNS), 2);
 }
 
+// Locals made with the policy functions are statics, as Compose's top-level `compositionLocalOf(policy) { … }`.
+static LocalStructural: KompozitionLocal<i32> = kompozition_local_of_with_policy(structural_equality_policy(), || 0);
+static LocalNeverEqual: KompozitionLocal<i32> = kompozition_local_of_with_policy(never_equal_policy(), || 0);
+
+thread_local! {
+    static STRUCTURAL_RUNS: Cell<u32> = const { Cell::new(0) };
+    static NEVER_EQUAL_RUNS: Cell<u32> = const { Cell::new(0) };
+}
+
+#[kompozable]
+fn StructuralReader() {
+    bump(&STRUCTURAL_RUNS);
+    Text(format!("structural={}", LocalStructural.current()));
+}
+
+#[kompozable]
+fn NeverEqualReader() {
+    bump(&NEVER_EQUAL_RUNS);
+    Text(format!("never={}", LocalNeverEqual.current()));
+}
+
+fn static_locals_made_with_the_policy_functions_follow_their_policies() {
+    reset(&STRUCTURAL_RUNS);
+    reset(&NEVER_EQUAL_RUNS);
+    let (tick, value) = (mutable_state_of(0), mutable_state_of(7));
+    let (t, v) = (tick.clone(), value.clone());
+    let rule = Rule::new(kompozable_lambda!(move || {
+        let _ = t.get();
+        KompozitionLocalProvider(&[LocalStructural.provides(v.get()), LocalNeverEqual.provides(v.get())], || {
+            StructuralReader();
+            NeverEqualReader();
+        });
+    }));
+    assert!(rule.has("structural=7") && rule.has("never=7"));
+    assert_eq!((runs(&STRUCTURAL_RUNS), runs(&NEVER_EQUAL_RUNS)), (1, 1));
+    // Provided again with the same value: the same by `==`, but never by never_equal_policy.
+    tick.set(1);
+    rule.wait_for_idle();
+    assert_eq!((runs(&STRUCTURAL_RUNS), runs(&NEVER_EQUAL_RUNS)), (1, 2));
+    value.set(8);
+    rule.wait_for_idle();
+    assert!(rule.has("structural=8") && rule.has("never=8"));
+    assert_eq!((runs(&STRUCTURAL_RUNS), runs(&NEVER_EQUAL_RUNS)), (2, 3));
+}
+
 // ---- Computed locals (Compose 1.7's providesComputed, compositionLocalWithComputedDefaultOf) ----------------------
 
 static LocalBase: KompozitionLocal<i32> = KompozitionLocal::new(|| 1);
@@ -878,6 +923,84 @@ fn partial_recomposition_keeps_node_order() {
     n.set(0);
     rule.wait_for_idle();
     assert_eq!(col.child_names(), ["header", "footer"]);
+}
+
+thread_local! {
+    static RESTARTED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+#[kompozable]
+fn OrderedReader(name: &'static str, state: MutableState<i32>) {
+    let value = state.get();
+    RESTARTED.with(|r| r.borrow_mut().push(format!("{name}={value}")));
+    Text(format!("{name}={value}"));
+}
+
+/// Writes `to` while it composes (a write to what an earlier scope read: behind the pass).
+#[kompozable]
+fn WritingReader(state: MutableState<i32>, to: MutableState<i32>) {
+    let value = state.get();
+    RESTARTED.with(|r| r.borrow_mut().push(format!("writer={value}")));
+    if value > 0 {
+        to.set(value * 10);
+    }
+}
+
+fn restarted_scopes_run_in_the_slot_tables_order() {
+    // Compose recomposes the invalid scopes in the order of their groups' locations in the slot table: a deep
+    // scope called early before a shallow one called after it, an outer scope before the ones inside it.
+    let (a, b, c, d) = (mutable_state_of(0), mutable_state_of(0), mutable_state_of(0), mutable_state_of(0));
+    let (a2, b2, c2, d2) = (a.clone(), b.clone(), c.clone(), d.clone());
+    let rule = Rule::new(kompozable_lambda!(move || {
+        let (a2, b2, c2, d2) = (a2.clone(), b2.clone(), c2.clone(), d2.clone());
+        Column("outer", move || {
+            let a2 = a2.clone();
+            Column("deep", move || {
+                let a2 = a2.clone();
+                Column("deeper", move || OrderedReader("deep_early", a2.clone()));
+            });
+            OrderedReader("shallow_middle", b2.clone());
+            let (c2, d2) = (c2.clone(), d2.clone());
+            Column("late", move || {
+                OrderedReader("late", c2.clone());
+                let d2 = d2.clone();
+                Column("latest", move || OrderedReader("deep_latest", d2.clone()));
+            });
+        });
+    }));
+    RESTARTED.with(|r| r.borrow_mut().clear());
+    // Set from the last to the first: the order they run in is the slot table's, not the order of the writes nor
+    // of their depths.
+    d.set(1);
+    c.set(1);
+    b.set(1);
+    a.set(1);
+    rule.wait_for_idle();
+    let ran = RESTARTED.with(|r| std::mem::take(&mut *r.borrow_mut()));
+    assert_eq!(ran, ["deep_early=1", "shallow_middle=1", "late=1", "deep_latest=1"]);
+}
+
+fn a_scope_invalidated_behind_the_pass_runs_after_the_ones_ahead() {
+    // A scope that composes writes a state an earlier scope read: that one is behind the pass, and runs once the
+    // scopes ahead have (Compose: invalidated where the composer already passed, it is composed in the
+    // recomposer's next round of the frame), not before them.
+    let (first, writer, last) = (mutable_state_of(0), mutable_state_of(0), mutable_state_of(0));
+    let (f2, w2, l2) = (first.clone(), writer.clone(), last.clone());
+    let rule = Rule::new(kompozable_lambda!(move || {
+        let (f2, w2, l2) = (f2.clone(), w2.clone(), l2.clone());
+        Column("all", move || {
+            OrderedReader("first", f2.clone());
+            WritingReader(w2.clone(), f2.clone());
+            OrderedReader("last", l2.clone());
+        });
+    }));
+    RESTARTED.with(|r| r.borrow_mut().clear());
+    writer.set(1);
+    last.set(1);
+    rule.wait_for_idle();
+    let ran = RESTARTED.with(|r| std::mem::take(&mut *r.borrow_mut()));
+    assert_eq!(ran, ["writer=1", "last=1", "first=10"]);
+    assert!(rule.has("first=10") && rule.has("last=1"));
 }
 
 #[derive(Clone)]
@@ -1663,11 +1786,14 @@ tests!(
     changed_argument_reruns_child,
     local_change_reaches_reader_under_skipped_parent,
     dynamic_locals_are_read_live_and_static_ones_compose_their_keepers_again,
+    static_locals_made_with_the_policy_functions_follow_their_policies,
     computed_locals_are_computed_where_they_are_read,
     a_computed_local_is_followed_by_its_readers_alone,
     a_context_provided_again_follows_its_provider,
     values_registered_by_key_are_saved_and_given_back_once,
     partial_recomposition_keeps_node_order,
+    restarted_scopes_run_in_the_slot_tables_order,
+    a_scope_invalidated_behind_the_pass_runs_after_the_ones_ahead,
     a_restarted_scope_leaves_nothing_provided_held,
     restarted_scope_disposes_what_it_no_longer_calls,
     state_set_from_another_thread,

@@ -1,0 +1,59 @@
+// Samples of kompoz-animation's AnimatedVisibility: content coming in and going out with enter and exit transitions.
+package dev.kompozr.animation.samples
+
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(AnimatedVisibility)
+@Kompozable
+fun AnimatedVisibilitySample() {
+    var visible by remember { mutableStateOf(true) }
+    Box(
+        modifier = Modifier.fillMaxSize().clickable { visible = !visible },
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn() + scaleIn(initialScale = 0.8f),
+            exit = fadeOut() + scaleOut(targetScale = 0.8f),
+        ) {
+            Box(modifier = Modifier.size(120.dp).background(Color.Blue, RoundedCornerShape(16.dp)))
+        }
+    }
+}
+
+@Sample(ColumnScope.AnimatedVisibility)
+@Kompozable
+fun ColumnAnimatedVisibilitySample() {
+    var showDetails by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.padding(16.dp)) {
+        Text("Order #1024", style = MaterialTheme.typography.titleMedium)
+        TextButton(onClick = { showDetails = !showDetails }) {
+            Text(if (showDetails) "Hide details" else "Show details")
+        }
+        // In a Column it expands and shrinks vertically by default.
+        AnimatedVisibility(visible = showDetails) {
+            Column {
+                Text("2 items · Shipped yesterday")
+                Text("Arrives on Friday")
+            }
+        }
+    }
+}
+
+@Sample(RowScope.AnimatedVisibility)
+@Kompozable
+fun RowAnimatedVisibilitySample() {
+    val query = rememberTextFieldState()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextField(state = query, modifier = Modifier.weight(1f), label = { Text("Search") })
+        // In a Row it expands and shrinks horizontally by default.
+        AnimatedVisibility(visible = query.text.isNotEmpty()) {
+            TextButton(onClick = { query.clearText() }) { Text("Clear") }
+        }
+    }
+}

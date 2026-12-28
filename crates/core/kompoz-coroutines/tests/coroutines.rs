@@ -303,6 +303,34 @@ fn background_failures_reach_the_awaiting_coroutine() {
     assert_eq!(*seen.borrow(), ["behind (expected in this test)"]);
 }
 
+/// (stage 20) Work on a thread of its own counts as background work while its `BackgroundWork` lasts: what waits for
+/// the background work (a test's idle, a headless script's frame) waits for it, and it no longer counts once dropped,
+/// on whichever thread.
+fn a_threads_own_work_counts_as_background_work_while_it_lasts() {
+    let (rule, _scope) = scope_rule();
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let before = background_work_in_flight();
+    let work = BackgroundWork::begin();
+    assert_eq!(background_work_in_flight(), before + 1);
+    let d = done.clone();
+    let thread = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(50));
+        d.store(true, std::sync::atomic::Ordering::SeqCst);
+        drop(work);
+    });
+    rule.wait_for_idle();
+    assert!(done.load(std::sync::atomic::Ordering::SeqCst), "idle before the thread's work was done");
+    assert_eq!(background_work_in_flight(), before);
+    thread.join().unwrap();
+    // (two at once, each counted)
+    let (a, b) = (BackgroundWork::begin(), BackgroundWork::begin());
+    assert_eq!(background_work_in_flight(), before + 2);
+    drop(a);
+    assert_eq!(background_work_in_flight(), before + 1);
+    drop(b);
+    assert_eq!(background_work_in_flight(), before);
+}
+
 /// (stage 16 K5) Kotlin's `withContext(Dispatchers.IO) { … }`: a suspending block on a worker (its `delay` waiting there
 /// in real time), its value given back on the UI thread, its failure thrown there; the awaiting coroutine cancelled,
 /// the block is cancelled at its suspension and never goes on.
@@ -824,6 +852,74 @@ fn flows_produce_on_demand_and_operators_shape_them() {
     assert_eq!(*log.borrow(), ["make 1", "take 1", "make 2"]);
     rule.advance_time_by(300);
     assert_eq!(*log.borrow(), ["make 1", "take 1", "make 2", "take 2", "make 3", "take 3"]);
+}
+
+/// (stage 20) kotlinx's `first()`, `firstOrNull()` and `catch { }` (what Jetpack DataStore's reads use).
+fn flows_give_their_first_value_and_catch_what_they_throw() {
+    let rule = CoRule::new(kompozable_lambda!(|| {}));
+    let scope = CoroutineScope::new(&rule.dispatcher);
+    let alive = Rc::new(Cell::new(0));
+    let endless = numbers(&alive, 1);
+    let log = new_log();
+    let l = log.clone();
+    scope.launch(async move {
+        // (the endless producer stopped after its first value)
+        push(&l, format!("first {}", endless.first().await));
+        push(&l, format!("or null {:?}", empty_flow::<i32>().first_or_null().await));
+        push(&l, format!("second {:?}", flow_of([7, 8]).first_or_null().await));
+        let empty = kompoz_runtime::kt::catching_async(empty_flow::<i32>().first()).await;
+        push(&l, format!("empty {}", empty.unwrap_err()));
+    });
+    rule.dispatcher.run_ready();
+    assert_eq!(
+        *log.borrow(),
+        ["first 1", "or null None", "second Some(7)", "empty NoSuchElementException: Expected at least one element."]
+    );
+    assert_eq!(alive.get(), 0);
+    // An exception of the flow above: its values so far, then what the action emits in its place.
+    let failing = flow(|emit| async move {
+        emit.emit(1).await;
+        emit.emit(2).await;
+        kompoz_runtime::kt::throw(kompoz_runtime::kt::exception("IOException", Some("disk".into()), None));
+    });
+    let log = new_log();
+    let l = log.clone();
+    let f = failing.clone();
+    scope.launch(async move {
+        let l2 = l.clone();
+        f.catch(move |emit, e| {
+            let l2 = l2.clone();
+            async move {
+                push(&l2, format!("caught {e} (an IOException: {})", e.is_a("IOException")));
+                emit.emit(-1).await;
+            }
+        })
+        .collect(move |v| push(&l, v.to_string()))
+        .await;
+    });
+    rule.dispatcher.run_ready();
+    assert_eq!(*log.borrow(), ["1", "2", "caught IOException: disk (an IOException: true)", "-1"]);
+    // What the collector below throws passes the catch as it was: the coroutine fails with it.
+    let caught = Rc::new(Cell::new(false));
+    let c = caught.clone();
+    let outcome = Rc::new(RefCell::new(None));
+    let o = outcome.clone();
+    scope.launch(async move {
+        let collecting = flow_of([1, 2])
+            .catch(move |_, _| {
+                c.set(true);
+                async {}
+            })
+            .collect(|v| {
+                if v == 2 {
+                    kompoz_runtime::kt::throw(kompoz_runtime::kt::exception("IllegalStateException", None, None));
+                }
+            });
+        *o.borrow_mut() = Some(kompoz_runtime::kt::catching_async(collecting).await.map_err(|e| e.to_string()));
+    });
+    rule.dispatcher.run_ready();
+    assert!(!caught.get());
+    assert_eq!(*outcome.borrow(), Some(Err("IllegalStateException".to_string())));
 }
 
 fn flow_collection_stops_with_its_coroutine() {
@@ -2143,6 +2239,7 @@ tests!(
     launched_effect_ticks_and_is_cancelled_on_leave,
     coroutines_give_back_values_and_work_in_the_background,
     background_failures_reach_the_awaiting_coroutine,
+    a_threads_own_work_counts_as_background_work_while_it_lasts,
     with_context_runs_suspending_blocks_on_workers,
     launch_gives_a_job_and_async_a_deferred,
     coroutine_scopes_wait_for_their_children_and_fail_with_them,
@@ -2154,6 +2251,7 @@ tests!(
     snapshot_flow_reports_each_new_value,
     state_flow_is_collected_as_state,
     flows_produce_on_demand_and_operators_shape_them,
+    flows_give_their_first_value_and_catch_what_they_throw,
     flow_collection_stops_with_its_coroutine,
     flows_combine_debounce_and_follow_the_latest_into_a_state_flow,
     shared_flows_hand_every_value_to_every_collector,

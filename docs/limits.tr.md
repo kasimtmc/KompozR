@@ -8,11 +8,14 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
 
 - crates.io'da yayımlanmadı: KompozR'ı git deposundan (ya da sürümün kaynak arşivinden) kullanın.
 - Hiçbir yerde kod imzalama kimliği kullanılmıyor: macOS uygulamaları geçici (ad hoc) imzalı (Gatekeeper onları
-  tanınmayan bir geliştiricinin sayar), Android APK'ları hata ayıklama anahtarıyla imzalı, Windows programları
-  imzasız.
+  tanınmayan bir geliştiricinin sayar), Android APK'ları, uygulamanın kendi anahtar deposu verilmedikçe
+  (`kompoz package android --release --keystore`), hata ayıklama anahtarıyla imzalı, Windows programları imzasız.
 - Düzenleyici eklentileri henüz VS Code Marketplace'te ya da JetBrains Marketplace'te yok; `editors/` altından
   derlenir.
 - Flatpak, uygulamanın programından yerelde oluşturulur; Flathub'a bir şey yayımlanmadı.
+- (aşama 20) Önceden derlenmiş paketler (GStreamer, WPE WebKit, libmpv, lavapipe ve Vulkan yükleyicisi, Android
+  köprüleri) kompoz aracının GitHub'daki `packages-1` sürümünün dosyalarıdır; her biri kurulurken SHA-256'sıyla
+  denetlenir, imzalı değildir. Nelerin olduğu ve olmadığı: "Paketleme ve yayın".
 
 ## Linux
 
@@ -30,7 +33,15 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   masaüstlerinde gitmez.
 - Giriş yöntemleri zengin içerik (resim, dosya) gönderemez: text-input-v3 yalnızca metin taşır.
 - PRIMARY seçimi (orta tıkla yapıştırma) desteklenmez; Compose for Desktop'ta da yoktur.
+- (aşama 20) ext-data-control ya da wlr-data-control yoksa (GNOME'un Mutter'ı, Weston) uygulama yalnızca kendi
+  penceresinde klavye varken kopyalayabilir: wl_data_device'ın seçimini yalnızca odaktaki istemci belirleyebilir.
+  Bunlardan biri varsa (KDE Plasma, wlroots birleştiricileri) arka planda ve hiçbir pencere açık değilken de kopyalar.
 - Kalem bir pencereyi başlık çubuğundan taşıyamaz: basışı, taşımanın sıra numarası olarak birleştiriciye verilmez.
+- (aşama 20) Çerçevesiz bir pencerenin gölgesi (`Window(shadow = …)`) ve yuvarlak köşeleri, KDE Plasma'nın kwin'inin
+  gösterdiğinden geri okundu (görüntü testlerinde kendine ait bir kwin ile); GNOME'un Mutter'ına, Sway'e ve Weston'a
+  bakılmadı. Girdi bölgesi gölgenin yerinin ve yuvarlak köşelerin gerektirdiği gibi ayarlanır; bunların üstünden
+  arkadaki pencereye bir tıklama test birleştiricisinde betiklenemez (uygulamanın kendi betiği uygulamanın içine
+  tıklar) ve elle denenmedi.
 
 ## Linux (X11)
 
@@ -38,27 +49,52 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
 - Pano, `MULTIPLE` ve `TIMESTAMP` hedeflerini yanıtlamaz.
 - X giriş yöntemi açılırken sürecin yerel ayarı bir anlığına değiştirilir (SDL'nin yaptığı gibi); o sırada başka
   bir iş parçacığı yerel ayarı okursa bu güvenli değildir.
+- (aşama 20) Çerçevesiz bir pencerenin X11'deki gölgesi ve yuvarlak köşeleri bir birleştirme yöneticisi (onun 32 bitlik
+  görseli) ve girdisi için X Shape uzantısı ister; `_GTK_FRAME_EXTENTS`'i (pencerenin gölge yeri olmadan geometrisi)
+  KWin, Mutter ve GTK'yi bilen pencere yöneticileri izler, ötekiler gölgenin yerini de pencereyle birlikte yerleştirir
+  ve yaslar. Yalnızca XWayland altında sınandı, Xorg'da elle denenmedi.
+- (aşama 20) Xorg altında bir dokunmatik yüzeyin dokunarak tıklamayla çift dokunuşu bir tıklama olabilir: Xorg'un
+  libinput sürücüsü olaylara gönderdiği anın zamanını verir, libinput'un beklettiği ilk dokunuşun bırakılışı sonraki
+  basılışın zamanını alır, Compose'un 40 ms'lik çift dokunma alt süresinin altında kalır. Wayland'de bileşikçinin
+  zamanları dokunuşların kendi zamanlarıdır ve bu bir çift tıklamadır.
 
 ## Windows
 
 Windows GitHub'ın `windows-latest` çalıştırıcılarında, wine altında ve (18. aşamada) gerçek bir bilgisayarda çalıştı
 (Windows 11, Ryzen 5 7600, Radeon RX 6600 ve Ryzen'in Radeon tümleşik GPU'su): medyası (Media Foundation'ın ve
 KompozR'ın çözücüleri, HDR10, HLG, Dolby Vision, yerel video katmanı, ses, Bluetooth kulaklık), platform paketinin
-testleri ve gösteri uygulaması elle bakılarak. Aşağıdakiler elle denenmedi.
+testleri ve gösteri uygulaması elle bakılarak; (20. aşamada) aynı bilgisayarda yeniden (Windows 11 25H2) gösteri
+uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) ve NVDA ile. Aşağıdakiler elle denenmedi.
 
 - Kalemler (basınç eğrisi, silgi, yan düğme, havada tutma), dokunmatik ekranlar ve hassas dokunmatik yüzeyler
   (kıstırma, kaydırma, savurma): sürekli tümleştirme yalnızca bir dokunuş ve bir kalem basışı gönderir.
-- Giriş yöntemleri: gerçek TSF metin hizmetleri (Japonca, Çince, Korece birleştirmeler, yeniden dönüştürme),
-  dokunmatik klavye, el yazısı paneli, sesle yazma ve IMM32 giriş yöntemleri denenmedi.
+- Giriş yöntemleri: (aşama 20) gerçek TSF metin hizmetleri o bilgisayarda, gösteri uygulamasının metin alanında
+  denendi: Microsoft'un Japonca giriş yöntemi (birleştirme alanın içinde altı çizili, aday penceresi imlecin yanında,
+  metnin onaylanması), Çince (Basitleştirilmiş, Pinyin) ve Korece giriş yöntemleri. Yeniden dönüştürme, dokunmatik
+  klavye, el yazısı paneli, sesle yazma ve IMM32 giriş yöntemleri denenmedi.
 - Explorer, Outlook, tarayıcılar ve Word ile sürükle-bırak ve sürükleme resimleri elle denenmedi.
-- UI Automation, Ekran Okuyucusu (Narrator), NVDA ya da Accessibility Insights ile denenmedi; sağdan sola yatay
-  listelerin kaydırma yüzdeleri aynalanmaz.
+- UI Automation: (aşama 20) Ekran Okuyucusu (Narrator) ve NVDA gösteri uygulamasını o bilgisayarda okudu (Sekme
+  tuşuyla düğmeler, alanlar ve onay kutuları; Ekran Okuyucusu'nun fareyle okuma ayarı açıkken farenin altındaki her
+  öğe). Accessibility Insights ile denenmedi; sağdan sola yatay listelerin kaydırma yüzdeleri aynalanmaz.
 - Ayarlar'dan tema, vurgu rengi ve duvar kâğıdı değiştirme, slayt gösterisi ve ekran başına duvar kâğıtları
   denenmedi; yüksek karşıtlık yalnızca birim testleriyle sınandı.
-- Pencere çerçevesi (yerleşim düzenleri açılır penceresi, Mica, koyu başlık çubukları, katmanlı pencereler)
+- Pencere çerçevesi (yerleşim düzenleri açılır penceresi, Mica, koyu başlık çubukları, saydam pencereler)
   yalnızca sürekli tümleştirme testleriyle sınandı; `KOMPOZ_DECORATIONS=kompoz` ile Windows 10'un ince üst
-  kenarlığı çizilmez.
-- Saydam (katmanlı) pencereler, değişen her karede karenin tamamını geri okur; bu, büyük pencerelerde pahalıdır.
+  kenarlığı çizilmez. (aşama 20) Çerçevesiz bir pencerenin boyutlandırma şeridi, başlık çubuğu düğmelerinin Windows'a
+  bildirilmesi (`Modifier.windowCaptionButton`: uygulamanın Büyüt düğmesinin üstünde yaslama düzenleri), gölge yerinin
+  işaretçiyi geçirmesi ve opak çerçevesiz bir pencerenin yuvarlak köşeleri (Windows 11'in kendi yarıçapı:
+  `cornerRadius` orada yalnızca onları açar) birim testleriyle ve sürekli tümleştirmenin gerçek Windows'unda sınandı,
+  elle denenmedi. Katmanlı bir pencere (wine) piksellerinin alfasıyla isabeti kendisi sınar: orada boyutlandırma şeridi
+  yalnızca pencerenin çizdiği yerdedir.
+- Saydam bir pencere DirectComposition üzerinden gösterilir (çizicinin bağdaştırıcısı dokularını paylaşıyorsa hiçbir
+  kare geri okunmaz; paylaşmıyorsa, sürekli tümleştirmenin lavapipe'ındaki gibi, geri okunup yüklenir);
+  DirectComposition'ın olmadığı yerde (wine) katmanlı bir penceredir ve değişen her karede karenin tamamı geri okunur.
+  Çizmediği yerlerdeki tıklamalar, katmanlı pencerede olduğu gibi arkasındaki pencereye gider; çizilmiş sayılan yer
+  piksel geri okunmadan karenin çizimlerinden anlaşılır: şekiller, çizgiler ve kırpmalar geometrileriyle (yuvarlak
+  köşeli bir kartın köşesinin dışındaki tıklama arkaya geçer), ama yazılar, resimler ve efektli ya da esnetilmiş bir
+  katmandaki çizimler kutularıyla; bu yüzden bir resmin ya da bir yazının harfleri arasındaki saydam bir piksel,
+  katmanlı pencerede almayacağı tıklamayı alır. Gerçek farenin tıklamasının onun içinden başka bir programın
+  penceresine geçişi yalnızca sürekli tümleştirmenin gerçek Windows'unda sınanır.
 - Gerçek bildirim alanındaki simgeler, bildirim balonları ve bildirim merkezi, Explorer'ın yeniden başlaması,
   odak yardımı, ekran başına DPI değişimleri ve çok ekranlı çalışma alanları elle denenmedi.
 - Yanında gönderilen lavapipe'ın yetkili bir süreçte doğrudan yüklenmesi yalnızca sürekli tümleştirmede çalıştı.
@@ -81,14 +117,21 @@ hiç çalışmadı.
 - Sürekli tümleştirmede bazı pencere durumu adımları (simge durumuna küçültme, tam ekran, etkinleştirme) sanal
   Mac'te atlanabilir; o adımlar o zaman bir şey kanıtlamaz.
 - Kalemin eğimi okunur ama iletilmez (işaretçi olayları Compose'daki gibi yalnızca basıncı taşır).
+- (aşama 20) Çerçevesiz bir pencerenin gölgesi macOS'un kendisinindir, pencerenin çizdiğinden çıkarılır:
+  `Window(shadow = …)` onu açar ya da kapatır; yarıçapı, rengi, kayması ve yayılması izlenmez. Boyutlandırma şeridi ve
+  başlık çubuğunda çift tıklama (Sistem Ayarları'nın `AppleActionOnDoubleClick`'i) yalnızca sürekli tümleştirmenin
+  sanal Mac'inde sınandı; macOS'ta sağ tıklama için pencere menüsü yoktur.
+- (aşama 20) Çift tıklama süresi (`NSEvent.doubleClickInterval`) ölçüler güncellenirken okunur: AppKit onun
+  değiştiğini bildirmez, Sistem Ayarları'ndaki bir değişiklik açık bir pencereye sonraki ölçü değişikliğiyle ulaşır.
 
 ## Android
 
 Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirmede API 34 öykünücüsünde denendi.
 
 - Bir aygıtta denenmeyenler: gerçek bir otomatik doldurma hizmeti, canlı çeviri, içerik yakalama, uzun ekran
-  görüntüsü arayüzü, ADPF, kare hızı oylarının kategorileri, gerçek bir duvar kâğıdından dinamik renkler, başka
-  uygulamalardan ve başka uygulamalara sürüklemeler.
+  görüntüsü arayüzü, ADPF, kare hızı oylarının kategorileri, başka uygulamalardan ve başka uygulamalara
+  sürüklemeler. (Aşama 20, 2026-12-25: gösteri uygulamasının telefonun gerçek duvar kâğıdından aldığı renkler
+  (`kompoz-wallpaper-color-scheme`) ve videosunun resim içinde resim penceresi (`kompoz-pip`) telefonda denendi.)
 - Kalemle el yazısı ve kalem hareketleri (API 34 ve sonrası) hiçbir aygıtta denenmedi: telefonda kalem yok,
   öykünücü de kalem taklit edemiyor.
 - (aşama 20) Vulkan sürücüsü olmayan ya da sürücüsü bozuk sürücüler listesinde olan bir aygıt, uygulama `gles`
@@ -107,17 +150,19 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   Compose'un Android'deki gibi dışarıda bırakır (her düğüm, dokunma sınırlarının hiçbir şeyin örtmediği kısmıyla
   bildirilir); masaüstleri ve web, Compose Desktop'taki gibi onları tutar. Süreç içinde (konağın ağacı
   Android'in okuduğu gibi) ve bir telefonda sınandı (Xiaomi 14 Ultra: bir yüzeyin altındaki düğme
-  `uiautomator dump`'ta yok); TalkBack ile henüz gezilmedi.
+  `uiautomator dump`'ta yok; TalkBack, gösteri uygulamasının gezinme çekmecesi açıkken yalnızca çekmecenin
+  öğelerini okudu, altındaki sayfayı okumadı).
 - Sıcak yeniden başlatma (`kompoz dev android`) bir telefonda (Xiaomi 14 Ultra) çalıştı: uygulamanın kendi
   kaynaklarının ya da platformun bir değişikliği derlenir, yüklenir ya da durumu korunarak yeniden başlatılır;
   Gradle ile de Gradle'sız da (20. aşama); öykünücüde denenmedi.
-- Katlanabilir bir aygıtın duruşu okunmaz: `windowPosture` hep varsayılandır (menteşe yok, masa üstü duruşu değil),
-  masaüstündeki gibi.
-- Hassas işaretçi boyutlandırması (fare ve klavye takılıyken daha küçük bileşenler) açılmaz: Android'in giriş
-  aygıtları dinlenmez, bu yüzden masaüstündeki gibi kapalı kalır.
-- Android TV'nin eksen kaydırması (`PivotBringIntoViewSpec`) yok: kaydırılabilirler öğeleri masaüstündeki gibi görünüme
-  getirir.
-- Esneyen kaydırma taşması Android'in "animasyonları kaldır" ayarına uymaz: yine esner.
+- Katlanabilir bir aygıtın katları aygıtın WindowManager eklentilerinden (`androidx.window.extensions`, yansımayla
+  erişilir: KompozR androidx.window bağımlılığı eklemez) gelir; bunlar olmayan bir aygıtta (çoğu telefon, öykünücünün
+  varsayılan kalıpları) kat yoktur, duruş varsayılandır. Süreç içinde denendi (konağa bildirilen katlar, onlardan
+  çıkan duruş); henüz katlanabilir bir aygıtta ya da katlanabilir öykünücüde denenmedi.
+- Hassas işaretçi boyutlandırması, Android TV'nin eksen kaydırması, sistemin animasyonları kapalıyken esneyen kaydırma
+  taşması ve uygulamanın kenardan kenara biçemleri süreç içinde denendi; aygıtta Android'in bildirdiğine (klavyeleri
+  ve fareleri, `FEATURE_LEANBACK`, `ANIMATOR_DURATION_SCALE`, pencerenin çubukları) dayanırlar, henüz birinde
+  denenmedi.
 - Dinamik renkler her sürümde Android 12'nin eşlemesini alır: Android 14'ün kendi şema renkleri
   (`system_primary_light` ve ötekiler, Compose'un `dynamicLightColorScheme34`'ü) okunmaz.
 
@@ -127,18 +172,29 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   uygulama `gles` kütüphanesini (kompoz-gpu-gles) eklediyse WebGL 2 ile çizer; eklemediyse desteklenmez.
 - Yalnızca başsız Chrome'da (SwiftShader'ın WebGPU'su) ve Firefox'ta sınandı; sürekli tümleştirmede gerçek GPU
   yok. Gerçek bir NVIDIA GPU'lu başsız Chrome yerel denemelerde aygıtını yitirdi.
-- Giriş yöntemi (gizli metin alanı), pano, bırakmalar ve `sessionStorage`'daki kayıtlı durum yalnızca birim
-  testleriyle doğrulandı, bir tarayıcıda sürülerek denenmedi.
+- (aşama 20) Giriş yöntemi (gizli metin alanı), pano ve `sessionStorage`'daki kayıtlı durum başsız Chrome'da ve
+  Firefox'ta `cargo xtask web test` ile uçtan uca sürülür: bir giriş yönteminin birleştirmesi tarayıcının kendi
+  yolundan (Chrome'da DevTools'un `Input.imeSetComposition`'ı, Firefox'ta WebDriver BiDi üstünden TextInputProcessor)
+  — birleştirilen metin büyür, imleci içinde kayar, onaylanır, iptal edilir —, her adımda alanın metni, imleci ve
+  birleştirilen aralığı denetlenir; Ctrl+A, Ctrl+C ve Ctrl+V ile metin araç çubuğunun Kopyala ve Yapıştır'ı
+  tarayıcının panosuyla (sayfanın başka bir parçasının kopyaladığı yapıştırılarak); durum yeniden yüklemeden sonra
+  geri gelir, yeni bir sekmede gelmez. Sürülmeyenler: gerçek bir giriş yönteminin kendi arayüzü (CJK giriş yönteminin
+  aday penceresi, telefon klavyesinin önerileri: bir telefonun Chrome'unda elle denendi), başka bir uygulamanın
+  kopyaladığı (başsız tarayıcıların panosu kendilerinindir) ve bırakmalar (yalnızca birim testleri).
 - Uygulamanın bir sürüklemesi sayfadan yalnızca tarayıcının `dragstart`'ıyla başladıysa (basılı tutulup
   kaydırılınca) çıkabilir; tuvalden sonradan çıkan bir sürükleme çıkamaz.
 - Dosya seçiciler gerçek bir tarayıcıda açılmadı (başsız tarayıcılar onları gösteremez).
-- Sıcak yeniden başlatma (`kompoz dev web`) henüz gerçek bir tarayıcıda çalıştırılmadı.
+- Sıcak yeniden başlatma (`kompoz dev web`) gerçek bir tarayıcıda, bir Android telefondaki Chrome'da çalıştı
+  (uygulamadaki bir değişiklik derlendi, sayfa yeniden yüklendi, kaydedilen durumu korundu); bir masaüstünün
+  tarayıcısında elle çalıştırılmadı.
 - Kalemin eğimi iletilmez.
-- (aşama 20) Dokunarak seçme: gerçek bir telefonda (Android 16'da Chrome) seçim ve tutamakları ile klavyenin
-  önerileriyle Türkçe yazma denendi. Metin araç çubuğu ve seçim kaydıkça klavyenin açık kalması başsız Chrome'da
-  (CDP'nin dokunma olaylarıyla: Kopyala, Kes, Yapıştır — uygulamanın kopyaladığı ve başka bir uygulamanınki —, panoya
-  yazılıp panodan okunarak) ve `cargo xtask web test`'in betiğiyle sınandı; bir telefonda henüz denenmedi. Araç
-  çubuğu tarayıcının menüsü değil, sayfanın kendi öğesidir (Paylaş, Çevir ya da sistemin öbür öğeleri yok); pano boş
+- (aşama 20) Dokunarak seçme: gerçek bir telefonda (Android 16'da Chrome) seçim ve tutamakları, metin araç çubuğu
+  (Kopyala, Kes, Tümünü seç ve Chrome'un pano izni verildikten sonra Yapıştır; yazıları tarayıcının dilinde),
+  bunlar ve uzun basışlar boyunca klavyenin açık kalması ve klavyenin önerileriyle Türkçe yazma denendi; başka bir
+  telefonda ya da tarayıcıda denenmedi. Araç çubuğu ve klavye başsız Chrome'da da (CDP'nin dokunma olaylarıyla:
+  Kopyala, Kes, Yapıştır — uygulamanın kopyaladığı ve başka bir uygulamanınki —, panoya yazılıp panodan okunarak)
+  ve `cargo xtask web test`'in betiğiyle sınanır. Araç çubuğu tarayıcının menüsü değil, sayfanın kendi öğesidir
+  (Paylaş, Çevir ya da sistemin öbür öğeleri yok); pano boş
   olsa bile bir alanda Yapıştır sunulur (sayfa sormadan bilemez) ve ilk Yapıştır tarayıcının iznini sorar (Chrome) ya
   da yapıştırma düğmesini gösterir (Safari, Firefox); düz http ile sunulan bir sayfada (localhost değilse) tarayıcının
   Clipboard API'si yoktur, Yapıştır yalnızca uygulamanın kopyaladığını yapıştırır. Web'de otomatik doldurma hiç
@@ -152,9 +208,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - (aşama 20) Eski ve sınırlı donanımın arka ucu OpenGL ES 3 / WebGL 2 (kompoz-gpu-gles), ötekilerin çizdiğini aynı
   gölgelendiricilerle (GLSL ES 3.00'leri) çizer, ama eksiği vardır: HDR çıktı yok (EGL'in pencereleri de WebGL'in
   tuvali de SDR gösterilir); kopyasız video yok (dmabuf, `AHardwareBuffer` ya da paylaşılan doku içe alınmaz: çözülen
-  kareler yüklenir, web'in `<video>` kareleri `texSubImage2D` ile kopyalanır); GPU zamanlaması yok; ardışık düzenler
+  kareler yüklenir, web'in `<video>` kareleri `texSubImage2D` ile kopyalanır); GPU zamanlaması yok; boru hatları
   yalnızca çizim iş parçacığında yapılır (başka birinde ısıtılan yok) ve uygulama çalışırken kaynaktan derlenir
-  (ardışık düzen önbelleği yok: bir ardışık düzenin ilk kullanımı her çalıştırmada uzun sürer); `R16`/`Rg16` dokular
+  (boru hattı önbelleği yok: bir boru hattının ilk kullanımı her çalıştırmada uzun sürer); `R16`/`Rg16` dokular
   yalnızca `EXT_texture_norm16` ile (video düzlemleri yarım kayan noktalıya düşer), kayan noktalı hedefler yalnızca
   sürücü onlara çizebiliyorsa (`EXT_color_buffer_float` ya da `_half_float`, OpenGL ES 3.2); pencere bir dokuya
   çizilir ve her karenin sonunda pencerenin arabelleğine kopyalanır (arabelleğin yaşı tutulmaz: her kare baştan
@@ -168,19 +224,25 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   kanalı vardır (bir bağlamınki yerel bir katman geldiğinde değişemez), içinden bir şey görünmediği sürece her karenin
   sonunda opak yapılır. GPU testleri Linux'ta (Mesa'nın Intel sürücüsü ve llvmpipe, NVIDIA'nınki) ve web'de başsız
   Chrome'da, Firefox'ta (Xvfb'de, llvmpipe: Linux'ta başsız Firefox WebGL bağlamı yapamıyor) ve WebKit'te
-  çalıştı; CI, Sayaç'ı ve yerel video katmanını llvmpipe üzerinde Wayland (Weston) ve X11 (Xvfb) pencerelerinde
-  çalıştırır; gerçek pencereler bir dizüstünün Intel iGPU'sunda ve NVIDIA RTX 4060'ında KDE Plasma'nın Wayland
-  oturumunda ve Xwayland'inde çalıştı (Sayaç tıklandı ve yeniden boyutlandı, yerel video katmanı, saydam bir
-  pencere); Android'de bir telefonda (Adreno 750) elle denendi. Bir pencerenin GPU'su pencere sisteminindir (ekranın;
-  `__NV_PRIME_RENDER_OFFLOAD=1` ya da `DRI_PRIME=1` ile PRIME'ın yük aktarım GPU'su), meğer ki `KOMPOZ_GPU_DEVICE`
-  ya da Discrete önceliği başkasını istesin (`EGL_EXT_explicit_device`; o GPU ekran için çizemiyorsa, iç içe bir
-  bileşikleştiricinin altındaki gibi, yine pencere sisteminin GPU'su); penceresiz bir aygıt EGL'in aygıtları
-  arasından Vulkan'ın GPU'larını seçtiği gibi seçer.
+  çalıştı; sürekli tümleştirme, Sayaç'ı ve yerel video katmanını llvmpipe üzerinde Wayland (Weston) ve X11 (Xvfb)
+  pencerelerinde çalıştırır; gerçek pencereler bir dizüstünün Intel tümleşik GPU'sunda ve NVIDIA RTX 4060'ında KDE
+  Plasma'nın Wayland oturumunda ve Xwayland'inde çalıştı (Sayaç tıklandı ve yeniden boyutlandı, yerel video katmanı,
+  saydam bir pencere); Android'de bir telefonda (Adreno 750) elle denendi. Bir pencerenin GPU'su pencere sisteminindir
+  (ekranın; `__NV_PRIME_RENDER_OFFLOAD=1` ya da `DRI_PRIME=1` ile PRIME'ın yük aktarım GPU'su), meğer ki
+  `KOMPOZ_GPU_DEVICE` ya da Discrete önceliği başkasını istesin (`EGL_EXT_explicit_device`; o GPU ekran için
+  çizemiyorsa, iç içe bir birleştiricinin altındaki gibi, yine pencere sisteminin GPU'su); penceresiz bir aygıt EGL'in
+  aygıtları arasından Vulkan'ın GPU'larını seçtiği gibi seçer.
 - Direct3D 11'in gölgelendiricileri uygulama çalışırken Windows'un kendi `d3dcompiler_47.dll`'i ile derlenir (DXBC
   getirilmez: derleyicisi yalnızca Windows'ta çalışır): bir boru hattının uygulamanın ilk çalışmasındaki ilk
   kullanımı daha uzun sürer; bayt kodu sonra uygulamanın önbellek dizininde, KompozR ya da derleyici
   güncellenene dek tutulur (`KOMPOZ_GPU_TRACE=1` önbellekte bulunanları, bulunmayanları ve derlemenin süresini
-  günlüğe yazar). Eniyilenmeden derlenir (sürücü
+  günlüğe yazar). Sürekli tümleştirmede ölçüldü (WARP, Sayaç, hata ayıklama derlemesi, 2026-12-26): ilk açılış
+  220-280 ms, sonrakiler 97-111 ms sürer; fark, derlenen 7 giriş noktasıdır (pencere ve yazı tipleriyle yan yana,
+  kendi iş parçacıklarında ~245 ms derleme). `d3dcompiler_47.dll` işlemcide derler, yani gerçek bir GPU'nun ilk açılışı da
+  aşağı yukarı bu kadar öder. Bunun için önceden derlenmiş DXBC getirilmez: onu yalnızca Windows'un fxc'si yapar,
+  yani her gölgelendirici değişikliğinde bayt kodunu yeniden yapmak için bir Windows makinesi gerekirdi
+  (KompozR'ın gölgelendiricileri her makinede yapılır), sabitlerin çeşitlerini de çizici çizerken seçer; bedel ise
+  makine ve KompozR sürümü başına bir kez ödenir. Eniyilenmeden derlenir (sürücü
   kendi kodunu yaparken eniyiler): `d3dcompiler_47.dll` eniyilediğinde dalları AMD'nin sürücüsünde yanlış çizdi. Takas zinciri FLIP_DISCARD'dır: her kare tutulan kareyi bütünüyle ona kopyalar
   (Vulkan'ınki bir görüntünün hâlâ tuttuğunu yeniden kullanır). Kaldırılan bir aygıt (TDR) yeniden yapılır ve her şey
   yeniden çizilir; Vulkan kaybedilen bir aygıttan henüz dönmez. Üç düzlemli paylaşılan video dokuları (I420) alınmaz
@@ -195,10 +257,17 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   (`KOMPOZ_GPU_DEVICE` öteki GPU'yu adlandırarak) orada sürücüde takıldı, süreci yeniden başlatmaya dek
   sonlandırılamadı; nedeni henüz anlaşılmadı. Otomatik seçim ekranın GPU'sunda çizer; 10 s'de bitirmeyen bir GPU
   artık kaybedilmiş sayılır (planın sonraki seçimi çizer).
-- Profil çıkarırken ilk kez çizilen içerikte (yeni glifler, yollar, boru hatları) seyrek olarak 40–58 ms'lik tek
-  kareler görüldü; araştırılmadı. Bir yazı tipinin ipuçlayıcıdaki ilk kullanımı bir karenin yaklaşık 34 ms'sini alır.
-- Bir NVIDIA RTX GPU'da çizgiyle çizilmiş bir yolun son pikselinin saydamlığı çizicinin bir durumunda 18, ötekinde 17
-  görüldü (başvuru resimlerinin hoşgörüsü içinde); nedeni araştırılmadı.
+- (aşama 20) İlk karenin 40–58 ms'lik takılmaları ölçüldü, nedenleri giderildi: sistemin yazı tiplerinin taranması
+  (artık uygulama başlarken kendi iş parçacığında) ve ilk başlatmada karenin içinde yapılan boru hatları (artık
+  önce yerleşik bir listeden, sonra uygulamanın kendi listesinden önceden hazırlanır). Kalan: sürücünün önbelleği
+  olmayan bir başlatma, ilk karesinin gerek duyduğu boru hatlarını sürücü derlerken bekler (bir dizüstünün Intel
+  GPU'sunda, Sayaç'ta 47–72 ms); listede olmayıp sonradan ilk kez gereken bir boru hattı da kendi karesinde yapılır
+  (orada, sürücünün önbelleği yokken, her biri yaklaşık 45–55 ms). Glifler, ipuçlayıcı ve yolların bölünmesi o ilk
+  karenin toplam 5–8 ms'sini aldı. Yalnızca Linux'ta (dizüstü Intel ve NVIDIA GPU'larında) ölçüldü.
+- (aşama 20) Bir kütüphanenin kendi gölgelendiricileri (çizicinin eklenti yolu, kompoz-video'nunkiler gibi)
+  KompozR'ın `cargo xtask shaders` komutuyla derlenir; bu, KompozR'ın deposunun bir kopyasını ve gölgelendirici
+  araçlarını (Slang, SPIRV-Cross, spirv-val, glslang) ister; `kompoz` aracının bunun için bir komutu yoktur.
+  Derlenmiş dosyalar depoya işlenir; kütüphaneyi derlemek için bu araçların hiçbiri gerekmez.
 - Bir karodan (4096 px; aygıtın dokuları daha küçükse daha az) büyük bir bitmap'e karolar hâlinde çizilir, karolar
   hâlinde tutulur ve çizilir. Tuttuğu, hepsini tutan tek bir dokunun tuttuğuyla bit bit aynıdır (bir bitmap'in
   çiziminin her pikseli bitmap'te bulunduğu yerden hesaplanır, resimlerin dokuları kaynakta bulundukları yerden
@@ -210,11 +279,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   birine kadarında). Bir arka plan efekti (altındakinin bulanıklaştırılması) bir karonun parçasından en çok 16 px
   öteye okur; bir resim gölgelendiricisi, bir maske ya da bir ağ böyle bir bitmap'i bir karoya küçültülmüş olarak
   örnekler.
-- Daha küçük istenen bir resim çözülürken küçültülür, hiçbir zaman bütünüyle tutulmaz: PNG (geçmeli olan da) ve WebP
-  (kayıplı, kayıpsız, alfalı, animasyonlu olanın ilk karesi) satır satır; pikselleri, bütün resmin ortalamasıyla
-  bitine kadar aynıdır (1/8'e çözülen 3000 x 2000'lik biri 24 MB yerine en çok 0,7 ile 2,2 MB tutar). JPEG'ler, bir
-  istek ya da yükleyicisi öyle derse (`allowJpegDctScaling(true)`) küçültülür (aşamalı olanın gereken katsayıları yine
-  tutulur: 37 MP için 1/2'de yaklaşık 70 MB); yoksa JPEG, GIF ve BMP önce bütünüyle çözülür. Animasyonlu bir WebP'nin
+- Daha küçük istenen bir resim çözülürken küçültülür, hiçbir zaman bütünüyle tutulmaz: PNG (geçmeli olan da), WebP
+  (kayıplı, kayıpsız, alfalı, animasyonlu olanın ilk karesi), JPEG, GIF (geçmeli olan da, animasyonlu olanın ilk
+  karesi) ve BMP satır satır (JPEG, iş parçacıklarının her biriyle blok satırı blok satırı); pikselleri, bütün resmin
+  ortalamasıyla bitine kadar aynıdır (1/8'e çözülen 3000 x 2000'lik biri 24 MB yerine en çok 0,4 ile 2,2 MB tutar).
+  Bir istek ya da yükleyicisi öyle derse (`allowJpegDctScaling(true)`) JPEG önce ters DCT'leriyle en çok 1/8'ine
+  küçültülür. Aşamalı bir JPEG'in gereken katsayıları yine tutulur (DCT ile 1/2'de 37 MP için yaklaşık 70 MB; DCT'siz
+  hepsi), bileşenleri ayrı taramalarda gelen birinin de örnekleri. Animasyonlu bir WebP'nin
   ya da GIF'in tuvali oynarken bütünüyle tutulur (kareleri gösterilirken küçültülür). HEIC ve AVIF'i sistemin çözücüsü
   küçük çözer (Windows'un kendi küçültmesi, macOS'un küçük resimleri, Android'in `inSampleSize`'ı), ama HEVC ve AV1
   çözücüleri içeride bütün kareyi çözer, o arada onu tutarlar (4000 x 3000'lik bir HEIC: Windows'ta, istenen boyut ne
@@ -238,10 +309,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Bellek önbelleği yerel bir dosyanın değiştiğini, resmi yeniden gösterilirken görür, gösterilip dururken değil;
   yalnız zamanından ve boyutundan anlar, `content://` olanınkini de sağlayıcısında böyle bir sütun varsa. Uygulamanın
   varlıklarına ve http(s) adreslerine bakılmaz.
-- SVG resimleri (kaynakların `.svg`'leri): `text`, `image` ve `foreignObject` öğeleri çizilmez; `filter`, `mask`,
-  `pattern` ve `marker` okunmaz (değiştirecekleri şey onlarsız çizilir).
-- Animasyonlu bir vektör (`<animated-vector>`), `painterResource`'un kullandığından daha eski bir vektör okuyucusuyla
-  okunur; bu okuyucu vektörün `alpha`'sını yollarının saydamlığına katar, Compose ise ayrı tutar.
+- SVG resimleri (kaynakların `.svg`'leri): `feImage`, `feDiffuseLighting`, `feSpecularLighting`,
+  `feConvolveMatrix` ve `feDisplacementMap` süzgeç adımları atlanır (süzgeç onlarsız sürer); bir süzgeç bölgesinin
+  pikselleri üzerinde CPU'da yapılır, çizildiği yer için GPU'dan bir kez geri okunarak. Işınsal bir geçişin odak
+  noktası alınmaz. Yazı bir parça bir satırda soldan sağa dizilir; `textLength`, `lengthAdjust`, `baseline-shift` ve
+  süslemeler yoktur. Bir `foreignObject`'in XHTML'i yazısı olarak çizilir, bir blok bir paragraf, CSS'siz. Bir
+  işaretçinin özellikleri kendisininkidir, atalarınınkiler devralınmaz. Kaynakların dışındaki bir resim dosyası (bir
+  http(s) adresi) okunmaz.
 - Aritmetik kodlamalı, 12 bit örnekli, kayıpsız ya da hiyerarşik JPEG'leri KompozR'ın çözücüsü çözmez.
 - Renk profilleri: bir JPEG'in, PNG'nin ya da WebP'nin ICC profili, bir matris ve eğrilerse ya da grinin eğrisiyse
   okunur; yalnız tablolardan oluşan (yazıcıların, kimi tarayıcıların), CMYK ya da bozuk bir profil dikkate alınmaz,
@@ -254,9 +328,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   hiç açılmaz: telefon fotoğraflarının çoğu Display P3'tür, her geçiş de ekranın kipini değiştirir. Kareler ve ekran dışı
   katmanlar o sırada yarım kayan noktalıdır, her karede pencerenin tümü kodlanır. SDR video sRGB'de kalır, HDR'siz bir
   ekranda HDR video ona ton eşlenir. macOS'ta her pencere renk uzayını (sRGB, Display P3 ya da HDR'ınki)
-  sisteme bildirir, arayüzün renkleri hepsinde aynıdır. Windows'ta (SDR masaüstü uygulamalar için sRGB'dir) ve Linux'ta (bir bileşikleyicinin bir
-  sRGB rengi Display P3 yüzeyde aynı gösterdiği doğrulanmadı) yoktur: orada sRGB. Yalnızca bir Android telefonda
-  (Xiaomi 14 Ultra) elle denendi.
+  sisteme bildirir, arayüzün renkleri hepsinde aynıdır. Windows'ta (SDR masaüstü uygulamalar için sRGB'dir) ve Linux'ta
+  (bir birleştiricinin bir sRGB rengi Display P3 yüzeyde aynı gösterdiği doğrulanmadı) yoktur: orada sRGB. Yalnızca bir
+  Android telefonda (Xiaomi 14 Ultra) elle denendi.
 - Ultra HDR: kazanç haritaları JPEG'lerden okunur (Adobe'nin XMP `hdrgm` 1.0'ı, ISO 21496-1), HEIF ya da AVIF'ten
   okunmaz; istendiğinde JPEG'lere yazılır (`JpegOptions.withGainmap`; `compress`, Android'inki gibi bitmap'in kendi
   haritasını yazmaz); kendi resmi HDR olan bir dosya olduğu gibi gösterilir. Bir istek izin verdiğinde (`allowHdr`)
@@ -264,32 +338,42 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   resim gölgelendiricisi ya da maske olarak ve bir bitmap'e çizildiğinde SDR resmidir. Android'de HDR çıkışı HDR10'dur,
   SDR beyazı ekran parlaklığı ne olursa olsun 203 cd/m² olarak gönderilir: pencerenin kalanı o sırada, HDR videonun
   yanında olduğu gibi, daha parlak ya da daha koyu görünebilir. `KOMPOZ_HDR=extended` (Android 14+) bunu SDR beyazına
-  göre gönderir; henüz bir cihazda sınanmadı. Web'de, isteği HDR'ye izin veriyorsa, ekran HDR ise ve dosyada kazanç
+  göre gönderir; henüz bir aygıtta sınanmadı. Web'de, isteği HDR'ye izin veriyorsa, ekran HDR ise ve dosyada kazanç
   haritası varsa, bir http(s) JPEG'ini tarayıcı değil KompozR çözer.
 - JPEG temel kipte yazılır (aşamalı taramalar, en iyilenmiş Huffman tabloları yok); bir EXIF bloğu, bir
   JPEG kesiminin tuttuğu 64 KB'a kadar bütünüyle konur (daha büyüğü kesilmez, reddedilir).
 
 ## Metin ve metin girişi
 
-- Compose 1.12'nin yeni metin bağlam menüsü (`isNewContextMenuEnabled`, Compose'da Android'in varsayılanı)
-  aktarılmadı; her platform masaüstünün bağlam menüsünü ve metin araç çubuğunu kullanır.
-- Android'in akıllı seçimi (`PlatformSelectionBehaviors`) aktarılmadı.
+- Compose 1.12'nin yeni metin bağlam menüsü her platformda varsayılan olarak kapalıdır (Compose for desktop'ın
+  varsayılanı; Compose'un Android varsayılanı açıktır). (aşama 20) Android'de varsayılan araç çubuğu, menünün etkin
+  her öğesini, uygulamanın kendi öğelerini de gösteren yüzen araç çubuğudur ("Platformun kendi bağlam menüleri"ne
+  bakın); web'de yalnızca standart öğeleri (kes, kopyala, yapıştır, tümünü seç, otomatik doldur) gösteren sayfanın
+  metin araç çubuğudur: uygulamanın kendi öğeleri orada açılır menüde ya da `LocalTextContextMenuToolbarProvider`
+  olarak verdiği kendi araç çubuğunda görünür. Bir öğenin baştaki simgesi (bir kompozable) Android'in araç çubuğu için
+  onun yazı renginde çizilir ve Android'in simge gösterdiği yerde görünür: taşma panelinde öğenin yazısının yanında,
+  sırasında değil (Android orada yalnızca kendi akıllı eyleminin simgesini gösterir). Android'de başka uygulamaların
+  metin eylemleri (`ACTION_PROCESS_TEXT`: Çevir, bir sözlüğünki) Compose 1.8'den beri olduğu gibi, akıllı seçim
+  açıkken metnin kendi öğelerinin ardından menülerinde yer alır; öteki platformlarda yoktur.
+- Akıllı seçim her platformda KompozR'ın kendisinindir: URL'leri, e-posta adreslerini ve telefon numaralarını bulur,
+  Android'in TextClassifier varlıklarını (adresler, tarihler, uçuş numaraları) bulmaz ve menüde bir varlığın
+  eylemlerini (ara, haritada aç) sunmaz.
 - Unicode'un varsayılan olarak metin gösterdiği karakterler Android'de, Compose'daki gibi, sistemin kendi yazı tipi
   sırasını izler: ↕ ve ↔ metin, ☀, ☎, ♥ ve ❤ emoji olur (U+FE0E ve U+FE0F seçer). Windows, macOS ve Linux'ta bir metin
   yazı tipinde bulundukları sürece metindirler; Windows ve macOS'ta bu, Compose Multiplatform'la karşılaştırılmadı.
 - Kalemin eğimi ve dönüşü ile dokunuşun temas boyutu hiçbir platformda iletilmez (Compose yalnızca basıncı taşır).
-- `Hyphens.Auto` hiçbir sözcüğü hecelerinden bölmez: KompozR heceleme örüntüleriyle gelmez, platformlarınkiler de
-  kullanılmaz.
-- Metindeki madde imli listeler (`withBulletList`) aktarılmadı.
+- `hyphenation-patterns` kütüphanesinde Macarca, Ermenice ve Letonca örüntüler yoktur (lisansları yalnızca GPL, LGPL
+  ya da MPL'dir), Rumence de yoktur (lisans belirtilmemiş), Fince olarak da yalnızca hyph-utf8'in "okul" Fincesi
+  (`fi-x-school`) vardır; platformda da yoksa (Windows, web, `hyphen-*` sözlükleri kurulu olmayan Linux) bu diller
+  yalnızca uygulamanın verdiği örüntülerle hecelenir. Rusça ve İsveççesi Android'inkiler değil hyph-utf8'inkilerdir
+  (Android'inkiler LGPL ve MPL), bu yüzden birkaç sözcük Android'dekinden farklı bölünür.
 
 ## Çalışma zamanı
 
-- `retain { }` (Compose'un saklanan değerleri: kaydedilmeden bir yapılandırma değişikliğinden geçenler) aktarılmadı.
-- Birlikte geçersizleşen kapsamlar, Compose'daki gibi yuva tablosundaki sıralarıyla değil, derinliklerine göre en
-  dıştakinden başlayarak yeniden oluşturulur; oluşturulan şey aynıdır.
 - `Channel.CONFLATED` yok (`Channel(capacity, onBufferOverflow)` var).
-- `compositionLocalOf(policy) { … }` Rust'ta `static` olamaz (ilke işlevleri `const fn` değildir);
-  `compositionLocalOf { … }` olabilir.
+- Hiçbir platform, Compose'un Android etkinliğinin bir yapılandırma değişikliği için yaptığı gibi köke bir
+  `RetainedValuesStore` kurmaz: KompozR'ın etkinliği yapılandırma değişikliklerinde korunur (`configChanges`), bu
+  yüzden arasında saklanacak bir şey yoktur; kökün deposu unutkan depodur.
 
 ## Gezinme
 
@@ -300,20 +384,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   fikri `NavController.deepLinkTo(route)`'dur (bir hedefin derin bağlantısı, bağımsız değişkenleriyle doldurulmuş),
   yanında `androidIntentUri` (bir bildirimin `PendingIntent`'inin yapıldığı niyet) ve `webAddress` vardır; yığında
   tek hedef varken `navigateUp()`, Compose'un Android denetleyicisinin etkinliğini yeniden başlattığı gibi, üst
-  grafiğin yığınına gider.
-- KompozR'ın kendi bildirimleri yoktur: uygulama bildiriminin `PendingIntent`'ini `androidIntentUri`'nin niyetinden
-  (`Intent.parseUri`) kendi Android kodunda yapar. Uygulamanın etkinliğinin, bağlantılarının şeması için bir niyet
-  süzgeci olmalıdır (vitrininkinde `kompoz` vardır; `kompoz new --android`'in yaptığında, uygulama kendininkini
-  ekleyene kadar yoktur).
-- Bir `NavType`'ın float ve double bağımsız değişkenleri Java'nın on altılık kayan noktalı sayılarını (`0x1.8p1`)
-  okumaz.
+  çizgenin yığınına gider.
+- `notifications` kütüphanesinin bir bildirimi bağlantı taşımaz: tıklanması uygulamayı açar ve uygulamanın
+  `NotificationActionHandler`'ına bildirilir; gezinmeyi o yapar. Derin bağlantıyı kendi başına açan bir bildirim
+  uygulamanın kendi Android kodunun işidir: `PendingIntent`'i `androidIntentUri`'nin niyetinden (`Intent.parseUri`)
+  yapılır. Uygulamanın etkinliğinin, bağlantılarının şeması için bir niyet süzgeci olmalıdır (vitrininkinde `kompoz`
+  vardır; `kompoz new --android`'in yaptığında, uygulama kendininkini ekleyene kadar yoktur).
 
 ## Rust yazımı
 
-- `Some(Rc::new(…))` içinde verilen bir kapanış belleğe alınmaz: onu alan bir oluşturulabilir işlev atlanmaz (Compose
-  boş olabilen lambdaları belleğe alır). Kapanışı onu alan bir parametreye adıyla verin.
-- Kurucu olmayan bir işleve sırayla verilen bağımsız değişkenler parametrelerinin türlerine dönüştürülmez; bir
-  `Option<Option<T>>` parametresine verilen `None` belirsizdir.
 - Kotlin'in lambda biçimleri (`content = { … }`, `on_click = n += 1`, `it`, `remember(mutable_state_of(0))`),
   Rust'ın dilbilgisinin izin vermediği yerde yoktur: `{ v -> … }` (rustc oradaki `->`'yu hiçbir makro çalışmadan
   reddeder: `|v| …` ya da `it`), bir çağrının ardından bir blok, `Row { … }` (bir yapı değişmezi: `Row(content = { …
@@ -333,12 +412,22 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 - `kompoz! { }` içindeki metni önce Rust'ın sözcük çözümleyicisi okur; onun kabul etmediği şeyler orada
   yazılamaz: ters tırnaklı adlar, `\$`, `\b` ve dört basamaklı `\u` kaçışları, ters eğik çizgili ham dizgiler,
-  tırnaktan hemen önceki bir ad. `kompoz_file!` ile bir `.kt` dosyası kullanın (orada bu sınırlar yok) ya da
+  tırnaktan hemen önceki bir ad. `kompoz_file!` ile bir `.kr` dosyası kullanın (orada bu sınırlar yok) ya da
   `${'$'}`, `\u{8}`, `\u{41}` yazın.
-- Bir `.kt` dosyasında rustc'nin kendi hataları (tür uyuşmazlığı) Kotlin satırını değil `kompoz_file!` çağrısını
-  gösterir; kompoz-lsp onları Kotlin satırında gösterir.
-- Kotlin'in `import` ve `package` bildirimleri çevrilmez: içe aktarımlar KompozR'ın paketlerine göre denetlenir
-  (`plyg.kompozr.…`; Compose'un `androidx.*` paketleri hatadır), ama adlar Rust modülünün `use`'larından (prelude'dan) gelir.
+- Bir `.kr` dosyasında rustc'nin kendi hataları ve uyarıları (tür uyuşmazlığı, kullanımdan kalkan bir ad) Kotlin
+  satırını ve sütununu gösterir, ama rustc'nin yazdığı yol dosyanın kendisi değil hedef klasöründeki kopyasıdır
+  (`target/<profil>/kompoz-kr/<paket>/<yol>`: aynı metin, aynı konumlarda): kararlı Rust'ın bir makrosu yalnızca
+  derleyicinin Rust olarak okuduğu bir dosyanın içini gösterebilir. Bir düzenleyicide (rust-analyzer'ın makro
+  sunucusunda kopyanın tutulacağı bir hedef klasörü yoktur) `kompoz_file!` çağrısını gösterirler; kompoz-lsp onları
+  dosyanın kendisinde gösterir.
+- Kotlin'in `package` bildirimi çevrilmez; bir `import` ise denetlenir ama gerekli değildir: adlar, içe aktarılsın
+  aktarılmasın, Rust modülünün `use`'larından (ön yüklemeden) ve KompozR'ın API dizininden gelir. Bir içe aktarım
+  KompozR'ın paketlerine göre denetlenir (`dev.kompozr.…`, pakete ya da altındaki modüle göre; Compose'un
+  `androidx.*` paketleri hatadır) ve (aşama 20) birkaç pakette bulunan bir adın hangisi olduğunu belirler: o olmadan
+  böyle bir ad ön yüklemeninkidir, hiçbiri varsayılan değilse içe aktarımları sayan bir hatadır.
+- (aşama 20) Üçüncü tarafların kütüphanelerinin henüz kendi API dizini yoktur (`kompoz` aracı yazmaz; KompozR'ın
+  kendi dizinlerini `cargo xtask kotlin-index` yazar): böyle bir kütüphanenin arayüzü Rust yazımından çağrılır, bir
+  Kotlin dosyası ona kendi paketinin Rust'ı üstünden ulaşır.
 - KompozR'da yeri olmadığı için bilerek hata verilenler: bağlam parametreleri (`context(…)`), kesin boş olmayan
   türler (`T & Any`), tür bağımsız değişkenli bir türe çağrılabilir başvurular, ek açıklamalar dışında koleksiyon
   değişmezleri.
@@ -362,10 +451,29 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
     gerekir (Rust'ın varsayılanı).
   - Java'nın tarih sınıfları ICU4X üzerinde çalışır: saat dilimlerinin kısa adları CLDR'ninkidir, `Y` yıl olarak
     okunur, `SimpleDateFormat()` yoktur.
+  - (20. aşama) Bir iskeletin en iyi kalıbı (`getBestDateTimePattern`, `DateUtils.formatDateTime`), alanları için
+    ICU4X'in tek bir uzunluktaki kalıbıdır; uzunluğa ayın genişliği karar verir (sayıyla kısa, kısaltmayla orta, tam
+    adıyla uzun): genişlikleri karışık ya da ICU4X'in alan kümelerinde yeri olmayan alanlı (çeyrek, yılın haftası)
+    bir iskelet ICU'nun kendi en iyi kalıbından ayrılabilir (Almanca `yMMMd`, `d. MMM y` değil `dd.MM.y`'dir;
+    ikincisi kalıp olarak yazılır). Göreli zamanların verisi ICU'nunkidir (CLDR 48), sistemden okunmaz, platforma
+    üretilerek gömülüdür.
   - Android dışında Android'in arayüzleri: `Build.VERSION.SDK_INT` 36'dır, aygıtın adları `Build.UNKNOWN`'dur,
     uygulama tek bir etkinliktir.
   - Android kaynak kimlikleri bir `Res`'in kendi kimlikleridir.
+  - (aşama 20) Rust'ın tamsayı türleri Kotlin'de kendi türlerini korur (`u32` `UInt`'tir, `u64` `ULong`, …), ama
+    arayüzün `usize` ve `isize` değerleri, Compose'un sıra numaraları ve sayıları gibi, `Int`'tir: `Int`'in aralığı
+    dışındaki bir değer okunduğu yerde `ArithmeticException` fırlatır, bir `usize`'a verilen eksi bir `Int` de öyle
+    (hiçbir değer kırpılmaz). `i128` ve `u128`'in Kotlin türü yoktur: böyle bir değer Rust'ın türünü korur ve
+    aritmetikte `Int` ve `Long` ile karışmaz.
   - Bir üye özelliğin `saved { }` anahtarı, sınıfın yalın adı ile özelliğin adıdır.
+  - (aşama 20) Arayüzün bir yapısının açık bir alanı Kotlin'in özelliği olarak, değerinin bir kopyası olarak okunur;
+    ona yazılmaz (`action.enabled = false`, değerle yeni bir tane yapmayı söyleyen bir hatadır): yapı bir Rust
+    değeridir, Kotlin ise tek bir nesneyi paylaşırdı.
+  - (aşama 20) Compose'un iki `Shadow` sınıfı KompozR'ın `Shadow`'u (metninki, piksel olarak) ve `ShapeShadow`'udur
+    (`ui.graphics.shadow`'unki, dp olarak; `dropShadow`, `innerShadow` ve bir stilin gölgelerinin aldığı).
+    `Shadow(radius = …)` ve `Shadow(radius = …, brush = …)` ikincisini, başka her `Shadow(…)` birincisini yapar;
+    `Shadow` diye yazılan bir tür metninkidir, bu yüzden ikincisinin bir değişkeni `ShapeShadow` diye yazılır ya da
+    türü çıkarıma bırakılır.
   - Üst düzeydeki bir `var`, sabit olmayan üst düzey bir `val` ve bir `object`'in durumu her iş parçacığının
     kendisinindir: başka bir iş parçacığındaki kod (`withContext(Dispatchers.IO)` içinde) orada yeniden yapılmış bir
     kopyasını görür.
@@ -377,8 +485,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   ölçeklenemez, soldurulamaz, yuvarlak ya da başka bir biçime kırpılamaz.
 - Linux (WPE WebKit), Android ve Windows (WebView2) sayfayı uygulamanın içeriğine çizer; bu yüzden kırpılabilir,
   dönüştürülebilir ve üstüne çizilebilir.
-- Linux'ta WPE WebKit'in kurulu olması gerekir (çalışırken yüklenir); Windows'ta WebView2 çalışma zamanı gerekir.
-  Motor yoksa WebView sayfaların burada gösterilemeyeceğini söyler.
+- Linux'ta WPE WebKit gerekir (2.50 ya da sonrası, WPE Platform API'siyle; çalışırken yüklenir): sisteminki, ya da
+  (aşama 20) kompoz aracının önceden derlenmiş `wpewebkit` paketi (x86_64, aarch64 ve ARMv7; medyasının gerek
+  duyduğu beş GStreamer paketiyle birlikte). `kompoz add webview` onu onay aldıktan sonra indirir, `kompoz dev`
+  uygulamayı onunla çalıştırır, `kompoz package linux` onu .tar.gz'ye, AppImage'a ve Flatpak'a koyar (sıkıştırılmış
+  olarak yaklaşık 70 MB). Windows'ta WebView2 çalışma zamanı gerekir. Motor yoksa WebView sayfaların burada
+  gösterilemeyeceğini söyler.
 - Web'de başka kökenden bir sayfa betik çalıştıramaz (`evaluateJavaScript`, JS köprüsü), konsolunu bildiremez,
   çerezlerini paylaşamaz, gezinmeleri araya girilerek değiştirilemez, gezindikçe adresini, geçmişini ve başlığını
   bildiremez (tarayıcı yasaklar); kendi başına gittiği yer sekmenin geçmişinde bir kayıt olur ve WebView onu geri
@@ -396,9 +508,25 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 - Linux'un motoru GStreamer'dır (`playbin3` ile 1.22 ya da sonrası; yaygın biçimler için gst-plugins-base ve -good,
   H.264 ve ötekiler için gst-libav ya da -bad), çalışırken yüklenir: yoksa bir ortam açmak bunu söyleyen bir hatayla
-  biter. Android'inki Media3'ün ExoPlayer'ıdır (1.11), KompozR'ın `:kompoz-media` Gradle modülünden (vitrininki ve
-  `kompoz new --android`'inki içerir), ya da KompozR'ın kendi MediaCodec motoru (onu içermeyen bir uygulamada,
-  ya da istendiğinde: aşağıda "Android'in iki motoru"). Windows'unki Media Foundation'ın ortam motorudur (kare sunucusu kipinde; Windows N'de Media Feature Pack,
+  biter. (aşama 20) Bu, sistemin GStreamer'ıdır ya da kompoz aracının önceden derlenmiş paketleridir
+  (`gstreamer-core`, `-base` ve `-good`; `kompoz add media` onları onay aldıktan sonra indirir; x86_64, aarch64 ve
+  ARMv7): `kompoz dev` uygulamayı onlarla çalıştırır, `kompoz package linux` onları .tar.gz'ye, AppImage'a ve
+  Flatpak'a koyar. Paketlerle çalışan bir uygulama yalnızca onların eklentilerini görür, sisteminkileri (başka bir
+  derlemenin) hiç görmez; paketler de GStreamer'ın yalnızca LGPL parçalarıdır: H.264, H.265, AAC ve AC-3'ü
+  `gstreamer-libav` çözer (FFmpeg onun eklentisine bağlanmıştır), MPEG-TS ile donanım çözücüleri `gstreamer-bad`'dedir
+  — VA-API'ninkiler x86_64, aarch64 ve ARMv7'de; NVIDIA'nın NVDEC'i (`nvcodec`; sürücünün CUDA ve NVDEC
+  kitaplıklarını çalışırken yükler) x86_64 ve aarch64'te; V4L2'nin durumsuz çözücüleri (`v4l2codecs`: Rockchip'in,
+  Allwinner'ın, NXP i.MX 8'in video birimleri ve Raspberry Pi 5'in HEVC'si) aarch64 ve ARMv7'de — ve bu ikisi yalnızca WebView'ın
+  paketiyle ya da adıyla kurulunca (`kompoz packages install`) gelir — pakete de ancak uygulamanın bir kütüphanesi
+  onlara gerek duyuyorsa konur; bu yüzden yalnızca `media` kullanan bir uygulama, paketlerle, KompozR'ın kendi
+  çözdüklerini (AV1, VP9, VP8, Theora, Opus, Vorbis, FLAC, MP3) oynatır, H.264 ya da AAC oynatmaz. Paketlerde
+  waylandsink de bir X video çıkışı da yoktur (yerel katmandaki video onlarla içerik olarak çizilir), bu üçünden
+  başka donanım çözücüsü yoktur (V4L2'nin durumlu çözücüleri — gst-plugins-good'un `v4l2`'si, Raspberry Pi 4'ün
+  H.264'ü — yok, Intel'in `qsv`'si yok), gst-plugins-ugly yoktur, bir dışa aktarımın aradığı yazılım H.264, HEVC ve AAC kodlayıcılarının (x264, OpenH264,
+  x265, fdk-aac, FFmpeg'inki) hiçbiri yoktur. Android'inki KompozR'ın kendi MediaCodec motorudur (`media`
+  kütüphanesininki: AndroidX yok, Media3 yok),
+  ya da uygulama `media-exoplayer` kütüphanesini eklediğinde (kompoz-media-exoplayer, `:kompoz-media-exoplayer` Gradle
+  modülü) Media3'ün ExoPlayer'ı (1.11): aşağıda "Android'in iki motoru". Windows'unki Media Foundation'ın ortam motorudur (kare sunucusu kipinde; Windows N'de Media Feature Pack,
   Windows Server'da Media Foundation özelliği gerekir), macOS'unki AVFoundation'ın `AVQueuePlayer`'ı, web'inki her
   oturum için bir HTML `<video>`.
 - Kareler GPU'ya çözücünün verdiği gibi gider (aşama 17 V7): YCbCr (4:2:0, 8-16 bit) çizici tarafından akışın
@@ -426,8 +554,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   çevirme yok). (aşama 20) NVIDIA'nın kendi çözücüleri (GStreamer'ın `nvh264dec`, `nvh265dec`, `nvav1dec`,
   `nvvp9dec`… öğeleri: NVDEC'inkiler), çizici o NVIDIA GPU'sunda Vulkan'la çiziyorsa kareleri CUDA'nın belleğinde
   verir: CUDA belleğini Vulkan'a olduğu gibi veremediğinden her kareyi GPU'nun içinde, çizicinin yapıp ona dışa
-  aktardığı görüntülere kopyalar (video belleğinde tek kopya; işlemciden ya da veri yolundan geçen bayt yok; 8 bitte
-  NV12, P010, P012, 4:4:4 ve G'B'R'; CUDA'nın sürücü arayüzü ile GStreamer'ın CUDA kitaplığı yalnızca o zaman, çalışma
+  aktardığı görüntülere kopyalar (video belleğinde tek kopya; işlemciden ya da veri yolundan geçen bayt yok; NV12,
+  P010, P012, 4:4:4 ve 8 bitte G'B'R'; CUDA'nın sürücü arayüzü ile GStreamer'ın CUDA kitaplığı yalnızca o zaman, çalışma
   anında yüklenir). Başka bir GPU çiziyorsa (bir dizüstünün tümleşik GPU'su: kendiliğinden seçilen), OpenGL ES'te,
   CUDA yoksa ya da `KOMPOZ_NO_CUDA=1` ile kareler eskisi gibi bellekte gelir (çözücü GPU'dan dışarı kopyalar, çizici
   yeniden yükler). Burada ölçülen (bir Intel GPU'nun yanında bir RTX 4060 dizüstü GPU'su; her kareyi çizen bir
@@ -441,10 +569,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   GPU'sunda çizdiği OpenGL'e NVDEC ile kendisi çözer (burada denendi: `hwdec-current` `nvdec`, dmabuf'lara çizim).
   macOS: piksel tamponlarının IOSurface'ları
   yerinde örneklenir. Windows: motorun Direct3D 11 dokuları ikisi aynı bağdaştırıcıdaysa Vulkan'la paylaşılır (yoksa
-  belleğe okunur: CI'daki lavapipe gibi yazılım Vulkan'da). Küçük resimler bellekte RGBA'dır. Paylaşılan doku,
-  dmabuf ve CUDA yolları GPU olan yerde sınanır (dmabuf bu makinenin Intel GPU'sunda, CUDA onun NVIDIA GPU'sunda —
-  bir RTX 4060 dizüstü GPU'su, 620 sürücüsü —, başka yerde atlanır; Direct3D 11 içe alımı CI'da GPU olmadığından
-  orada çalışmaz).
+  belleğe okunur: sürekli tümleştirmedeki lavapipe gibi yazılım Vulkan'da). Küçük resimler bellekte RGBA'dır. Paylaşılan
+  doku, dmabuf ve CUDA yolları GPU olan yerde sınanır (dmabuf bu makinenin Intel GPU'sunda, CUDA onun NVIDIA GPU'sunda —
+  bir RTX 4060 dizüstü GPU'su, 620 sürücüsü —, başka yerde atlanır; Direct3D 11 içe alımı sürekli tümleştirmede GPU
+  olmadığından orada çalışmaz).
 - (aşama 18) AV1, VP9, VP8 ve Theora'yı, platformun video için, profili ya da bit derinliği için çözücüsü olmadığı
   yerde (`ExtensionRendererMode.ON`, varsayılan), çözebildiği her videoda (`PREFER`) ya da hiçbir zaman (`OFF`)
   KompozR'ın kendisi çözer (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`). İşlemcide çözerler (platformda varsa birden
@@ -476,16 +604,16 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   verisiyle; öteki renkler ve düzenler ile renk dönüşümünün ya da video efektlerinin görünüşünün uygulandığı her kare,
   KompozR'ın çizicisi tarafından GPU'da arabelleğe RGB olarak çizilir (katmanların donanım arabelleklerini içe alan
   bir Vulkan aygıtı; yalnızca o yoksa işlemcinin modeli, milyon piksel başına kare başına milisaniyeler);
-  arabellekler, bileştiricinin kuyruğunun gerektirdiği kadar büyüyen bir havuzdan gelir (en çok altı), her biri
+  arabellekler, birleştiricinin kuyruğunun gerektirdiği kadar büyüyen bir havuzdan gelir (en çok altı), her biri
   bırakma çiti sinyal verince yeniden kullanılır. Her karenin dinamik HDR üst verisinin (HDR10+, Dolby Vision'ın 1.
-  düzeyi) NDK'da bileştiriciye kendi yolu yoktur, bu yüzden: SDR ekranda KompozR bu kareleri kendisi ton eşler, her
+  düzeyi) NDK'da birleştiriciye kendi yolu yoktur, bu yüzden: SDR ekranda KompozR bu kareleri kendisi ton eşler, her
   sahneyi kendi tepesine göre; Android 14'ten itibaren HDR ekranda onları genişletilmiş aralıkta ekranın o anki payına
   ton eşler (`setExtendedRangeBrightness`, içeriğinkini isteyerek; sonraki kareler sistemin verdiğine uyar); Android
   14'ten önce sahnenin tepesi ve ortalaması her karenin MaxCLL ve MaxFALL değeri olarak, çözüldüğü gibi gider
-  (bileştiricinin ya da ekranın bunları her karede yeniden okuması cihaza kalmıştır); Android 15'e HDR içeriğin
+  (birleştiricinin ya da ekranın bunları her karede yeniden okuması aygıta kalmıştır); Android 15'e HDR içeriğin
   istediği pay söylenir (`setDesiredHdrHeadroom`). Ekranın payı pencerenin son okuduğu `Display.getHdrSdrRatio`'dur;
   ExoPlayer HTTP üzerinden Theora'yı MediaCodec motoruna yalnızca `.ogv` adından tanıyıp verir; MediaCodec motorunun
-  anahtar kare atlamaları önceki ya da aynı andaki anahtar kareye iner (cihazınki: en yakınına). Web: KompozR'ın
+  anahtar kare atlamaları önceki ya da aynı andaki anahtar kareye iner (aygıtınki: en yakınına). Web: KompozR'ın
   çözücüleri (ve onlar için WebCodecs) tek bir çözme işçisinde çalışır. Çapraz köken yalıtımlı bir sayfada
   (`Cross-Origin-Opener-Policy: same-origin` ve `Cross-Origin-Embedder-Policy: require-corp` başlıklarıyla sunulan,
   uygulaması `decoder-threads.wasm`'ı ekleyen `--threads` ile derlenmiş) işçi iş parçacıklı çözme modülünü (paylaşılan
@@ -501,7 +629,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   başka kodekteki sürümlere geçilmez); sesi içine katılmış bir taşıma akışı, tarayıcı onu oynatıyorsa tarayıcıda kalır
   (yoksa görüntüsü sessiz oynar); ayrı ses sürümü olmayan ve yalnızca KompozR'ın görüntüsü olan bir yayın kendi
   saatiyle oynar. Sesli `PREFER`, `<video>`'yu bir `<audio>` ile değiştirir (bir yayında değil: ses arabelleği öğenin
-  MediaSource'unundur). macOS'ta AV1 ya da VP9 içeren uyarlanabilir yayınlar AVFoundation'da kalır. KompozR'ın yolunda
+  MediaSource'unundur). macOS'ta AV1 ya da VP9 içeren uyarlanabilir akışlar AVFoundation'da kalır. KompozR'ın yolunda
   her kare dinamik HDR üst verisini her motorda taşır: AV1'in T.35 üst veri OBU'ları (HDR10+ ve Dolby Vision profil
   10'un RPU'su — onun 1. düzeyi) zaman biriminin gösterdiği kareye verilir; VP9'un HDR10+'sı her karenin yanındaki
   WebM/Matroska BlockAdditional kimlik 4'ten alınır, aktarımı ne olursa olsun her kare kendisininkini alır: KompozR'ın
@@ -530,7 +658,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   işçinin zamanlayıcısıyla beslenir (işçileri de kısan ya da sekmeyi donduran bir tarayıcıda yine tükenebilir);
   `AudioContext`, kendiliğinden oynatmadaki gibi sayfadaki ilk kullanıcı hareketini bekler. macOS ve Windows
   varsayılan çıkışı her akış için bir kez açar (varsayılan çıkış değişirse macOS'ta Core Audio izler; Windows'ta akış,
-  cihazı gidene dek onda kalır, sonra yeni varsayılan açılır, sesin bir anı yiter); gecikme, sistemin söylediği cihaz
+  aygıtı gidene dek onda kalır, sonra yeni varsayılan açılır, sesin bir anı yiter); gecikme, sistemin söylediği aygıt
   gecikmesidir (Bluetooth'unki kısa söylenebilir). Blokları zamansız olan bir Matroska dosyasındaki ses
   (`DefaultDuration` olmadan bağlanmış) ve içindekiler tablosu olmayan değişken bit hızlı bir MP3'te atlama, zamanının
   örneğine değil yakınına iner. Opus çözücüsü libopus 1.6'ya (son aralık, RFC 8251'in `opus_compare` ölçüsü),
@@ -539,63 +667,75 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   sınanmıştır.
 - HDR (PQ, HLG): SDR ekranda SDR beyazına ton eşlenir (BT.2390 EETF, BT.2020 BT.709'a); ekran HDR
   ise HDR gösterilir (`LocalHdrCapabilities`: macOS'ta EDR payı, Windows'ta monitörde HDR açık; Linux'ta
-  `KOMPOZ_HDR=1` ile): HDR video gösterilirken pencere HDR renk uzayına geçer (Vulkan HDR10 ya da scRGB takas zinciri
-  ve içeriğin üst verisi, Metal EDR), 2 sn sonra geri döner; `KOMPOZ_HDR=0` SDR'de tutar. SDR beyazı BT.2408'in 203
-  cd/m²'si sayılır. Elde HDR ekran yoktu: HDR takas zincirleri gerçek bir ekranda sınanmadı; kodlamalar ve ton eşleme
-  lavapipe'te piksel piksel sınandı. Windows: Windows'un çözücülerinin her karesi verdiği gibi gelir (HDR'ın P010 ya da
-  P016, SDR'ın NV12 Direct3D 11 dokuları; ortam motorundaki bir KompozR video etkisi onları alır, çiziciyle paylaşır ya
-  da çizici başka bir bağdaştırıcıdaysa belleğe okur; paketli 4:2:2 ve 4:4:4, yalnız parlaklık ve RGB belleğe okunup
-  düzlemlere ayrılır; bir Radeon'da sınandı), görünen bölümüyle, akışın kendi başlıklarının söylediği renklerle —
-  motorun kendi dönüşümü HDR'ı Windows'un gösterdiği ekrana ton eşler, SDR'da dolguyu, tek sayılı boyutları, renk
-  örneklerinin yerini ve G, B, R düzlemlerini yanlış alır; o yüzden yalnızca etkinin okumadığı bir biçimde gösterilir
-  (hiç görülmedi) —; Windows'un çözücülerinin kendilerinin yitirdiği yitik kalır: VP9'un 4:2:2, 4:4:0 ve 4:4:4'ü 4:2:0,
-  12 biti 10 ya da 8 bit, AV1'in 12 biti 8 bit verilir (yalnızca `OFF`'ta: `ON` bunları KompozR'ın çözücülerine
-  çözdürür), Web Media Extensions'ın Theora çözücüsü 4:2:2 ve 4:4:4'ü 4:2:0 verir (yalnızca `OFF`'ta: bir Ogg'un
-  Theora'sı `PREFER`'da, `ON`'da da bu düzenlerde KompozR'ındır; 4:2:0'ı libtheora'nınki gibi çözülür); Windows'un AV1
-  çözücüsü 4:2:2 bir akışa ara sıra hiç kare vermez (`OFF`: ortam motoru da göstermez — motorun bir karesi olup
-  çözücünün kopyası olmadığında, hiç resim yerine 300 ms sonra motorunki gösterilir); HEVC sistemin eklentisini ister
-  (CI sunucusunda yok: HDR
-  sınaması orada onu atlar; VP9 ve AV1, aşama 18'den beri onlar olmadan KompozR'ın çözücüleriyle oynar). Android:
-  ExoPlayer bir ImageReader'a (PRIVATE, GPU'da örneklenen) çözer, AHardwareBuffer'larını Vulkan yerinde alır, çözücünün
-  dış biçimi bir YCbCr çevirimiyle
-  örneklenir (Xiaomi 14 Ultra'da HDR10+ ve Dolby Vision'ın kendi çözücüsüyle birlikte sınandı; emülatörün sürücüsü
-  kendi çözücülerinin renk düzlemlerini yanlış yerleşimle okur: orada kareler bellekten geçer); alamayan cihaz kalıcı
-  olarak GLES ile RGBA kopyalarına döner; HDR video gösterilirken pencerenin renk kipi HDR olur (Android 8+, HDR
-  ekran). Web: tarayıcının verdiği
-  (`copyExternalImageToTexture`), aktarımını WebCodecs söyler; ekran HDR ise (`(dynamic-range: high)`) ve tarayıcıda
-  varsa HDR video tuvali WebGPU'nun genişletilmiş ton eşlemesiyle yarım kayan noktalı yapar (başsız tarayıcıda
-  `KOMPOZ_HDR=1` ile sınandı), yoksa SDR (reddeden tarayıcıya bir daha sorulmaz).
+  `KOMPOZ_HDR=1` ile; orada HDR'ı birleştirici yönetir ve uygulamalara bir şey söylemez): HDR video gösterilirken
+  pencere HDR renk uzayına geçer (Vulkan HDR10 ya da scRGB takas zinciri ve içeriğin üst verisi, Metal EDR), 2 sn sonra
+  geri döner; `KOMPOZ_HDR=0` SDR'de tutar. SDR beyazı BT.2408'in 203 cd/m²'si sayılır (Windows'un "SDR içerik
+  parlaklığı" okunmaz). Elde HDR ekran yoktu: HDR takas zincirleri gerçek bir ekranda sınanmadı; kodlamalar ve ton
+  eşleme lavapipe'te piksel piksel sınandı. Windows: Windows'un çözücülerinin her karesi verdiği gibi gelir (HDR'ın P010
+  ya da P016, SDR'ın NV12 Direct3D 11 dokuları; ortam motorundaki bir KompozR video etkisi onları alır, çiziciyle
+  paylaşır ya da çizici başka bir bağdaştırıcıdaysa belleğe okur; paketli 4:2:2 ve 4:4:4, yalnız parlaklık ve RGB
+  belleğe okunup düzlemlere ayrılır; bir Radeon'da sınandı), görünen bölümüyle, akışın kendi başlıklarının söylediği
+  renklerle — motorun kendi dönüşümü HDR'ı Windows'un gösterdiği ekrana ton eşler, SDR'da dolguyu, tek sayılı boyutları,
+  renk örneklerinin yerini ve G, B, R düzlemlerini yanlış alır; o yüzden yalnızca etkinin okumadığı bir biçimde
+  gösterilir (hiç görülmedi) —; Windows'un çözücülerinin kendilerinin yitirdiği yitik kalır: VP9'un 4:2:2, 4:4:0 ve
+  4:4:4'ü 4:2:0, 12 biti 10 ya da 8 bit, AV1'in 12 biti 8 bit verilir (yalnızca `OFF`'ta: `ON` bunları KompozR'ın
+  çözücülerine çözdürür), Web Media Extensions'ın Theora çözücüsü 4:2:2 ve 4:4:4'ü 4:2:0 verir (yalnızca `OFF`'ta: bir
+  Ogg'un Theora'sı `PREFER`'da, `ON`'da da bu düzenlerde KompozR'ındır; 4:2:0'ı libtheora'nınki gibi çözülür);
+  Windows'un AV1 çözücüsü 4:2:2 bir akışa ara sıra hiç kare vermez (`OFF`: ortam motoru da göstermez — motorun bir
+  karesi olup çözücünün kopyası olmadığında, hiç resim yerine 300 ms sonra motorunki gösterilir); HEVC sistemin
+  eklentisini ister (sürekli tümleştirme sunucusunda yok: HDR sınaması orada onu atlar; VP9 ve AV1, aşama 18'den beri
+  onlar olmadan KompozR'ın çözücüleriyle oynar). Android: ExoPlayer bir ImageReader'a (PRIVATE, GPU'da örneklenen)
+  çözer, AHardwareBuffer'larını Vulkan yerinde alır, çözücünün dış biçimi bir YCbCr çevirimiyle örneklenir (Xiaomi 14
+  Ultra'da HDR10+ ve Dolby Vision'ın kendi çözücüsüyle birlikte sınandı; öykünücünün sürücüsü kendi çözücülerinin renk
+  düzlemlerini yanlış yerleşimle okur: orada kareler bellekten geçer); alamayan aygıt kalıcı olarak GLES ile RGBA
+  kopyalarına döner; HDR video gösterilirken pencerenin renk kipi HDR olur (Android 8+, HDR ekran). Web: tarayıcının
+  verdiği (`copyExternalImageToTexture`), aktarımını WebCodecs söyler; ekran HDR ise (`(dynamic-range: high)`) ve
+  tarayıcıda varsa HDR video tuvali WebGPU'nun genişletilmiş ton eşlemesiyle yarım kayan noktalı yapar (başsız
+  tarayıcıda `KOMPOZ_HDR=1` ile sınandı), yoksa SDR (reddeden tarayıcıya bir daha sorulmaz).
 - Video yüzeyi varsayılan olarak kareleri içerik olarak çizer (`VideoSurfaceType::Texture`, media3'ün `TextureView`
   yolu: kırpılır, etkilerin altında). `VideoSurfaceType::NativeLayer` (media3'ün `SurfaceView` yolu) videoyu
-  sistemin birleştirdiği kendi katmanında gösterir (dikdörtgen dışında KompozR kırpması, resimde dönüşüm, saydamlık ya da etki yok; (stage 18) `content_scale` neyse öyle ölçeklenir, içerik olarak çizilen kareler gibi — katman
-  resim kadar büyüktür, ortalanır, taştığı yerde yüzeyin kutusu keser (Crop, FillWidth, FillHeight), delik yalnızca
-  resmin olduğu yerdedir; Wayland'de alt yüzeyi penceresi kesmez, bu yüzden alt yüzey görünen kısımdır ve waylandsink'in
-  önündeki bir videocrop gerisini keser, bu bir kırpma metasıdır ve hedef onu görünüm alanından (viewport) gösterir —
-  duraklatılmışken gösterilen karenin metası yeniden ayarlanır, metası yoksa kare yeniden çözülür; döndürülmüş
+  sistemin birleştirdiği kendi katmanında gösterir (dikdörtgen dışında KompozR kırpması, resimde dönüşüm, saydamlık ya
+  da etki yok; (aşama 18) `content_scale` neyse öyle ölçeklenir, içerik olarak çizilen kareler gibi — katman resim kadar
+  büyüktür, ortalanır, taştığı yerde yüzeyin kutusu keser (Crop, FillWidth, FillHeight), delik yalnızca resmin olduğu
+  yerdedir; Wayland'de alt yüzeyi penceresi kesmez, bu yüzden alt yüzey görünen kısımdır ve waylandsink'in önündeki bir
+  videocrop gerisini keser, bu bir kırpma üst verisidir ve hedef onu görünüm alanından (viewport) gösterir —
+  duraklatılmışken gösterilen karenin üst verisi yeniden ayarlanır, üst verisi yoksa kare yeniden çözülür; döndürülmüş
   saklanan bir video dik gösterilir, katman döndürülmüş resmin biçimindedir — GStreamer 1.24'ten beri waylandsink onu
-  kendisi döndürür (`rotate-method`: tamponun dönüşümü, kopya yok; 1.24'ten önce önündeki bir videoflip, bir kopya),
-  X hedeflerinin önünde bir videoflip, Windows'ta Media Foundation saklandığı gibi verdiğinde çizici (katmanların
-  Vulkan çizicisi gerekir: yoksa saklandığı gibi görünür), AVFoundation, tarayıcı ve Android'in çözücüsü kendileri —
-  yalnızca Linux'ta denendi (waylandsink'in dönüşümü ve kesmesi iç içe bir KWin'de); macOS, Windows, web ve Android
-  denenmedi): Android'de ExoPlayer pencerenin
-  arkasındaki bir `AndroidExternalSurface`'a; Wayland'de GStreamer'ın waylandsink'i pencereninkinin altındaki bir alt
-  yüzeye (katman varken pencere alfasıyla birleştirilir; birleştirici dmabuf almıyorsa paylaşılan belleğe çevrilir);
-  web'de `<video>` öğesi tuvalin altındaki bir kutuya; macOS'ta görünümün Metal katmanının altındaki bir AVPlayerLayer'a
-  (görünümün kendi katmanı düz bir katmandır, Metal katmanı onun alt katmanı; altında bir katman varken önceden
-  çarpılmış alfasıyla birleştirilir); Windows'ta Media Foundation'ın sunduğu (bir birleştirme takas zinciri), arayüzün
-  görselinin altındaki bir DirectComposition görseline — bir pencerede yerel katman varken pencere DirectComposition
-  üzerinden gösterilir, çizicinin kareleri önceden çarpılmış alfalı bir birleştirme takas zincirine gider (aynı
-  bağdaştırıcıda paylaşılan Direct3D 11 dokuları; bağdaştırıcılar farklıysa, CI'ın lavapipe'ındaki gibi, geri okunup
-  yüklenir: daha yavaş), hiç kalmayınca yeniden Vulkan takas zincirine (öbür pencereler ve katmansız bir pencere eskisi
-  gibi sunar; saydam, katmanlı bir pencerede yoktur: kareleri içerik olarak çizilir). Bunlarda composable saydam bir
-  deliktir ve uygulamanın resmin üstüne çizdiği her şey — yarı saydam denetimler, kenarı yumuşatılmış altyazılar,
-  gölgeler — onunla karışır. X11 (bir X video çıkışının çizdiği çocuk pencere) katmanı pencerenin içeriğinin üstüne
-  koyar, uygulamanın üstüne çizdiği yerden kesilir: opak denetimler ve altyazılar görünür, ama resmin üstündeki yarı
-  saydam ya da kenarı yumuşatılmış bir kısım orada resmi değil uygulamanın karesini gösterir (X11, uygulamanın kendi
-  birleştiricisi olmadan çocuk pencereleri karıştırmaz). Platformda yoksa kareler içerik olarak çizilir. Birleştiricinin
-  resminin görüntüleriyle sınanır, uygulamanın çubukların üstündeki yarı saydam şeridi onlarla karışmış bulunur
-  (Weston'ın screenshooter'ı, Chrome'un DevTools'u, macOS'un screencapture'ı, Windows'un ekran kopyası, yerelde KDE;
-  X11'in Xvfb'sinde yalnızca çubuklar ve denetimler).
+  kendisi döndürür (`rotate-method`: tamponun dönüşümü, kopya yok; 1.24'ten önce önündeki bir videoflip, bir kopya), X
+  hedeflerinin önünde bir videoflip, Windows'ta Media Foundation saklandığı gibi verdiğinde çizici (katmanların Vulkan
+  çizicisi gerekir: yoksa saklandığı gibi görünür), AVFoundation, tarayıcı ve Android'in çözücüsü kendileri — yalnızca
+  Linux'ta denendi (waylandsink'in dönüşümü ve kesmesi iç içe bir KWin'de); macOS, Windows, web ve Android denenmedi):
+  Android'de ExoPlayer pencerenin arkasındaki bir `AndroidExternalSurface`'a; Wayland'de GStreamer'ın waylandsink'i
+  pencereninkinin altındaki bir alt yüzeye (katman varken pencere alfasıyla birleştirilir; birleştirici dmabuf almıyorsa
+  paylaşılan belleğe çevrilir); web'de `<video>` öğesi tuvalin altındaki bir kutuya; macOS'ta görünümün Metal katmanının
+  altındaki bir AVPlayerLayer'a (görünümün kendi katmanı düz bir katmandır, Metal katmanı onun alt katmanı; altında bir
+  katman varken önceden çarpılmış alfasıyla birleştirilir); Windows'ta Media Foundation'ın sunduğu (bir birleştirme
+  takas zinciri), arayüzün görselinin altındaki bir DirectComposition görseline — bir pencerede yerel katman varken
+  pencere DirectComposition üzerinden gösterilir, çizicinin kareleri önceden çarpılmış alfalı bir birleştirme takas
+  zincirine gider (aynı bağdaştırıcıda paylaşılan Direct3D 11 dokuları; bağdaştırıcılar farklıysa, sürekli
+  tümleştirmenin lavapipe'ındaki gibi, geri okunup yüklenir: daha yavaş), hiç kalmayınca yeniden Vulkan takas zincirine
+  (öbür pencereler ve katmansız bir pencere eskisi gibi sunar; saydam bir pencere en baştan DirectComposition
+  üzerinden gösterilir, yerel katmanları normal bir pencereninki gibi altındadır; DirectComposition'ın olmadığı yerdeki
+  katmanlı bir pencerede yoktur: kareleri içerik olarak çizilir). Bunlarda oluşturulabilir işlev saydam bir deliktir ve uygulamanın resmin üstüne çizdiği her şey —
+  yarı saydam denetimler, kenarı yumuşatılmış altyazılar, gölgeler — onunla karışır. X11 (bir X video çıkışının çizdiği
+  çocuk pencere) katmanı pencerenin içeriğinin üstüne koyar, uygulamanın üstüne çizdiği yerden kesilir: opak denetimler
+  ve altyazılar görünür, ama resmin üstündeki yarı saydam ya da kenarı yumuşatılmış bir kısım orada resmi değil
+  uygulamanın karesini gösterir (X11, uygulamanın kendi birleştiricisi olmadan çocuk pencereleri karıştırmaz).
+  Platformda yoksa kareler içerik olarak çizilir. Birleştiricinin resminin görüntüleriyle sınanır, uygulamanın
+  çubukların üstündeki yarı saydam şeridi onlarla karışmış bulunur (Weston'ın screenshooter'ı, Chrome'un DevTools'u,
+  macOS'un screencapture'ı, Windows'un ekran kopyası, yerelde KDE; X11'in Xvfb'sinde yalnızca çubuklar ve denetimler).
+- (20. aşama) Tek bir aşamalı dosya olarak sunulan canlı bir akışı (uzunluk yok ya da bayt aralığı sunulmuyor: parçalar
+  hâlinde gönderilen parçalı bir MP4) ortamı kendisi okuyan motorlar — KompozR'ın MediaCodec motoru ve yazılım motoru —
+  geldikçe okur: süresi yoktur ve içinde atlanamaz (`is_seekable` false, Media3'ün `isCurrentMediaItemSeekable`'ı);
+  bir atlama onu olduğu yerde bırakır, yeniden oynatılması ya da döngüsü sunucusundan başından yeniden ister (bir
+  uygulama URL'sini sunucusunun aldığı başlangıçla yeniden açarak atlar). KompozR'ın kendi ayrıştırıcısı böyle yalnızca
+  bir MP4 (parçalı, ya da başlığı başta olan) okur — geldikçe okunan Matroska, WebM ve Ogg reddedilir (okuyucuları
+  dosyanın sonuna bakar) ve platform motorlarına kalır —; geldikçe okunan bir ortamın küçük resmi olmaz
+  (`load_video_thumbnail` vermez) ve ayrıca kare okunmaz (`FrameDecoder`), geç başlayan bir okuyucu (tutulan ilk
+  2 MiB'ın ötesinde 8 MiB'tan fazlası geçtikten sonra seçilen bir ses izi) bir şey bulamaz ve artık çalmaz, yazılım
+  motoru da baytları beklenirken arabelleğe almayı bildirmez (MediaCodec motoru bildirir). Bağlantısı HTTP
+  istemcisinin süresi boyunca (Android, Linux ve macOS'ta 20 sn, Windows'ta WinHTTP'nin 30 sn'si) hiç bayt gelmezse
+  başarısız olur; hiçbir şey onu yeniden bağlamaz.
 - Windows: ortam motoru bir seferde tek kaynak oynatır, bu yüzden bir çalma listesinin sonraki öğesi sonda yerine
   geçer (önceden açılır ama boşluksuz değildir; macOS'un kuyruk oynatıcısı boşluksuz sürer); başka bir hızda perde
   motorundur (`preservesPitch` görmezden gelinir); ortamın kendi altyazılarını KompozR kabın içinden okur (Media
@@ -608,8 +748,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   durumlarını ana iş parçacığında değiştirir, bu yüzden kendi programı olan biri (AppKit döngüsü ya da başsız döngüsü
   bunu çalıştıran bir KompozR uygulaması değil) ana çalışma döngüsünü çalıştırır
   (`kompoz_platform::macos::run_main_loop`).
-- Windows'un motoru CI'ın Windows makinesinde sınanır (wine'ın Media Foundation'ı eksiktir: CI işine bakın);
-  macOS'unki yalnızca CI'ın macOS makinesinde.
+- Windows'un motoru sürekli tümleştirmenin Windows makinesinde sınanır (wine'ın Media Foundation'ı eksiktir: sürekli
+  tümleştirme işine bakın); macOS'unki yalnızca sürekli tümleştirmenin macOS makinesinde.
 - Web'in motoru her oturum için bir HTML `<video>`'dur: tarayıcının çözdüğünü oynatır (Chrome ve Firefox: VP8, VP9,
   AV1, Vorbis, Opus ile WebM ve Matroska; sistemde varsa H.264 ve AAC ile MP4), kareleri WebGPU içeriğine GPU'da
   kopyalanır (kopyası `<video>` almayan Firefox'ta bir 2D tuval üzerinden). Başka bir kökenin ortamı yalnızca
@@ -622,6 +762,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   yerde (Firefox, Safari); Chrome tam arar. HLS, DASH ve Smooth Streaming: "Uyarlanabilir akışlar ve
   çevrimdışı indirmeler"e bakın. FileKit'in seçtiği ya da bırakılan bir dosya baytlarının blob kopyasından oynatılır (ikisi de bellekte).
   `Res.getUri` orada paketlenmiş bir dosyanın `blob:` URL'sini verir.
+- Bir videonun bir karesinin resim olarak alınması (`loadVideoThumbnail`) ortamı oynatacak motorca çözülür, yani o
+  motorun sınırları onda da vardır: GStreamer olmayan Linux'ta hiçbiri (kompoz aracının paketlerinden de
+  `gstreamer-libav` olmadan H.264 karesi yok), platformun motorunun da KompozR'ın kod çözücülerinin de bilmediği bir
+  biçimde hiçbiri. Zamana en yakın anahtar kare (`SeekMode.CLOSEST_SYNC`) öncekinden sonraki en çok 1000 kodlanmış
+  karede aranır (KompozR'ın ayrıştırıcısında 2000; daha uzun bir resim grubu öncesindeki anahtar kareyi verir; Linux'ta KompozR'ın ayrıştırıcısının okumadığı ya da HTTP üzerinden gelen bir ortamda kapsayıcının dizinine göre yerleşen GStreamer'ın anahtar birim aramasıyla); web'de
+  bir öğeninki (KompozR'ın kod çözücülerininki değil) tarayıcının `fastSeek`'i olan yerde (Firefox, Safari),
+  ötekilerde (Chrome) tam kare; Android'in `MediaMetadataRetriever`'ı (ExoPlayer'ın yedeği) kendisi seçer. Bütünüyle
+  çözülür ve işlemcide küçültülür (bir kutu süzgeci); askıya alınır (bir eş yordamınki), onun engelleyen bir çağrısı
+  yoktur.
 - Kendiliğinden oynatma: bir tarayıcı kullanıcının ilk hareketinden önce sesli oynatmayı başlatmayı reddedebilir;
   oynatıcı o zaman kendini duraklatılmış bildirir (`isPlaying` false), sistem duraklattığında olduğu gibi.
 - Android aygıtın çözücülerinin oynattığını oynatır (MP4, WebM ve Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH ve
@@ -629,17 +778,22 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   android media-check [--engine exoplayer|mediacodec]`) ve bir telefonda (Xiaomi 14 Ultra) elle denendi.
 - Android'in iki motoru vardır (aşama 17 V8), `AndroidEngine` ile seçilir (`EngineConfig.android_engine`,
   `create_media_playback_state(android_engine = …)` ya da uygulama genelinde `set_default_android_engine`): ExoPlayer
-  (`:kompoz-media` ve onun AndroidX Media3 kitaplıkları) ve KompozR'ın kendi MediaCodec motoru (NDK'nin
-  MediaExtractor'ı, MediaCodec'i ve AAudio'su: uygulamada Google ya da AndroidX kitaplığı yok). `Auto` (varsayılan),
-  uygulamanın Gradle projesi `:kompoz-media`'yı içeriyorsa ExoPlayer, yoksa MediaCodec'tir; o modül olmadan ExoPlayer
-  istemek bunu söyleyen bir hatayla biter. Yalnızca ExoPlayer'ın yaptıkları: HLS, DASH ve Smooth Streaming, çevrimdışı
-  indirmeler, disk önbelleği (`CacheConfig`), medya oturumu ve Android Auto (`:kompoz-media`'nın), boşluksuz oynatma
-  listeleri (MediaCodec'te sonraki öğe önceden açılır ve sonda yerine geçer, Windows'taki gibi), TTML altyazıları,
-  zamanlı üst veri (ID3/EMSG). MediaCodec motoru aygıtın MediaExtractor'ının okuduğunu (MP4/MOV, Matroska/WebM,
+  (aşama 20: `media-exoplayer` kütüphanesi, kompoz-media-exoplayer, `:kompoz-media-exoplayer` modülü ve onun AndroidX
+  Media3 kitaplıkları; `media-streaming` onu getirir) ve KompozR'ın kendi MediaCodec motoru (`media` kütüphanesininki:
+  NDK'nin MediaExtractor'ı, MediaCodec'i ve AAudio'su, Java yanı Google ya da AndroidX kitaplığı taşımayan
+  `:kompoz-media`). `Auto` (varsayılan), uygulamada `media-exoplayer` varsa (motoru bağlanırken kaydolur ve modülü
+  bulunur) ExoPlayer, yoksa MediaCodec'tir; o olmadan ExoPlayer istemek neyin ekleneceğini söyleyen bir hatayla biter.
+  Yalnızca ExoPlayer'ın yaptıkları: HLS, DASH ve Smooth Streaming (MediaCodec motorunda açılınca bir kaynak hatası
+  ExoPlayer'ın olduklarını söyler), çevrimdışı indirmeler (o olmadan reddedilir, günlük bunu söyler), disk önbelleği
+  (`CacheConfig`), boşluksuz oynatma listeleri (MediaCodec'te sonraki öğe önceden açılır ve sonda yerine geçer,
+  Windows'taki gibi), TTML altyazıları, zamanlı üst veri (ID3/EMSG). MediaCodec motoru aygıtın MediaExtractor'ının okuduğunu (MP4/MOV, Matroska/WebM,
   MPEG-TS, Ogg, MP3, FLAC, WAV, AAC, AMR, 3GP) ve çözücülerinin çözdüğünü oynatır: dosyalardan ve `file:` URI'lerinden,
   `fd:N`'den (başka bir uygulamanın verdiği bir tanımlayıcı: "birlikte aç"), `content://` URI'lerinden (sağlayıcıları
   açar), APK'nın varlıklarından ve http(s) URL'lerinden (Java'nın `HttpURLConnection`'ıyla aralık aralık, her istekte
-  oturumun başlıklarıyla okunur; aralıkları yok sayan bir sunucu her blok için baştan okunur); akış içi altyazıları
+  oturumun başlıklarıyla okunur; (20. aşama) sunucusu uzunluk söylemeyen ya da aralık sunmayan biri — tek bir aşamalı
+  dosya olarak sunulan canlı bir akış — hiçbir aralık istemeyen ilk bağlantısında geldikçe okunur: süresi yoktur,
+  içinde atlanamaz, başından yeniden oynatılır; aşağıda canlı akışın satırına bkz.); akış içi
+  altyazıları
   MediaExtractor'ın metin izleridir (MP4'ün zamanlı metni, Matroska'nın SubRip, ASS ve WebVTT'si, aygıtın çıkarıcısı
   listelediğinde). MediaExtractor'ın listelemediği ses izlerini — Matroska'da AC-3, E-AC-3 ve DTS; MPEG-TS'te DTS ve
   biri dışındaki bütün ses izleri — KompozR dosyadan kendisi okur ve aygıtta çözücüsü varsa çalar (ortamın uzunluğu
@@ -650,7 +804,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   kaydırır; döngüsü sonda başa sarar (ExoPlayer'ın boşluksuz sarması değil, bir anlık boşluk); ses odağı ve "gürültülü
   oluyor" (kulaklık çıkarıldı) onu ExoPlayer'ınkiler gibi duraklatır (geri gelen odak sürdürmez). Sesinin saati
   AAudio'nun sunum zamanıdır; çıkışı hiç çalmayan bir aygıt (ses aygıtı yok) bir saniye sonra anlaşılır ve resim
-  tekdüze saatle sürer. Kareler, işleyici içe aktarabiliyorsa çözücünün AHardwareBuffer'larıdır (kendi özel biçiminde
+  tekdüze saatle sürer. Kareler, çizici içe aktarabiliyorsa çözücünün AHardwareBuffer'larıdır (kendi özel biçiminde
   bir ImageReader, her biri çiti beklendikten sonra), yoksa bellekteki görüntüleri (YUV 4:2:0; 10 bit için Android 12+
   ile P010) düzlemler olarak yüklenir; yerel katman, çözücünün çıkışının SurfaceView'ın penceresine çevrilmesidir
   (`AMediaCodec_setOutputSurface`, yeniden başlatmadan).
@@ -658,10 +812,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   listeler; onu seçmek bir şey yapmaz ve başka sesi olmayan bir video hatasız, sessiz oynar. Yalnızca o sesten oluşan bir
   ortam (görüntüsüz ya da yalnızca sesi için açılmış) ikisinde de `CodecError` ile açılamaz ("format not supported: …",
   biçimleri adlandırır). `MediaTrack.sample_mime_type` kodlamanın motorun söylediği adıdır: webde bir ortam öğesinin
-  izleri kendininkini söylemez (uyarlanır bir akışınkiler söyler). ExoPlayer yalnızca 188
-  baytlık paketli MPEG-TS açar (`.m2ts` açmaz) ve bir aktarım akışının 0x82 türünü, ffmpeg'in yazdığı gibi, DTS sayması
+  izleri kendininkini söylemez (uyarlanabilir bir akışınkiler söyler). ExoPlayer yalnızca 188
+  baytlık paketli MPEG-TS açar (`.m2ts` açmaz) ve bir taşıma akışının 0x82 türünü, ffmpeg'in yazdığı gibi, DTS sayması
   söylenir: orada SCTE-27 altyazıları olan eski bir ABD kablo yayını kaydı onda başlamayabilir.
-- Akışın etiketlerinin ötesinde renk (aşama 17 V8, V9'dan beri her motorda), her platformun karelerinde (işleyicinin LUT
+- Akışın etiketlerinin ötesinde renk (aşama 17 V8, V9'dan beri her motorda), her platformun karelerinde (çizicinin LUT
   aşaması ve CPU modeli aynı; tarayıcının RGB olarak kopyaladığı web kareleri de kopyadan sonra aynı LUT geçişinden
   geçer, yalnızca SDR olanlar — bir HDR öğenin kopyası dönüştürülmez): kamera log görüntüsü (Sony S-Log3, Panasonic
   V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm F-Log) varsayılan olarak log gösterilir (kod değerleri olduğu
@@ -698,9 +852,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   yanlış renklerle gösterilmez (ExoPlayer başlamadan önce; web'in öğesi başı getirilince).
 - Ses efektleri (`loudnessGainDb`, `equalizer`, `outputLevelDb`) her yerel motorda KompozR'ın kendi işlemesidir
   (Nucleus'unki: Q 1.41'lik tepe süzgeçleri, bir kazanç, onlardan sonraki RMS düzeyi) ve her motorun çözülmüş sesi
-  verdiği yerde çalışır: GStreamer'ın ses süzgeci, motora eklenen bir Media Foundation dönüştürücüsü, ögenin ses
+  verdiği yerde çalışır: GStreamer'ın ses süzgeci, motora eklenen bir Media Foundation dönüştürücüsü, öğenin ses
   karışımındaki bir `MTAudioProcessingTap`, bir ExoPlayer ses işleyicisi. macOS: AVFoundation ses karışımını yalnızca
-  dosyalara uygular, bu yüzden orada bir HLS akışı efekt de düzey de almaz. Web: ögenin sesi bir WebAudio çizgesinden
+  dosyalara uygular, bu yüzden orada bir HLS akışı efekt de düzey de almaz. Web: öğenin sesi bir WebAudio çizgesinden
   geçer (tepe `BiquadFilterNode`'ları, bir kazanç, bir çözümleyici); çizge düz olmayan bir efekt ya da atlama ilk
   istendiğinde kurulur; sunucusu CORS'a izin vermeyen başka kökenli bir ortam çizge almaz (WebAudio onu susturur:
   sesini korur, efektsiz, düzeysiz, atlamasız); çizgenin `AudioContext`'i oynatmayla başlar ve tarayıcı bunu
@@ -713,27 +867,27 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   bırakarak — daha kısa duraklar olduğu gibi çalar ve her atlama bir konum değiştirmedir (bir videonun resmi orada
   bir an durabilir). Sessizliğin sonunun ne kadar önceden bilindiği motorun ara belleğine bağlıdır (Linux: bunun için
   2 sn ses tutulur; Windows: motorun önceden çözdüğü kadar), bu yüzden uzun bir sessizlik birden çok atlamada
-  geçilebilir. Önceden hiçbir şeyin görülmediği yerde — webin ögesi, macOS'un dinleyicisi (AVFoundation sesi ona tam
+  geçilebilir. Önceden hiçbir şeyin görülmediği yerde — webin öğesi, macOS'un dinleyicisi (AVFoundation sesi ona tam
   çalınırken verir) — bir sessizlik, içine 100 ms girildikten ilk sese kadar 4 kat hızlı çalınır (4 katın üstünde
   oynatıcılar sesi kapatır) ve ilk ses hoparlöre biraz hızlı ulaşabilir; Windows da efektinin konumdan ötesini
   görmediği yerde aynısını yapar. 3 sn sessizlikli 8 sn Linux, Android ve webde yaklaşık 5,8 sn'de, macOS'ta 6,2
   sn'de çalar.
 - `probeMedia` MP4/QuickTime, Matroska/WebM, MPEG-TS (188 ve 192 baytlık paketler), AVI, MPEG program akışı, FLV ve
   ASF/WMV dosyalarını her platformda kendisi okur, başlıklarını bir okuma bütçesi içinde; yereldeki Ogg, FLAC, MP3,
-  WAV ve IVF dosyalarını da KompozR'ın kendi ayrıştırıcısıyla. Bir AVI'nin süresi ana başlığındaki kare sayısıdır
+  WAV ve IVF dosyalarını da KompozR'ın kendi ayırıcısıyla. Bir AVI'nin süresi ana başlığındaki kare sayısıdır
   (OpenDML dosyasında, varsa genişletilmiş sayı), bir program akışınınki ilk ve son zaman damgaları arasıdır, bir
   FLV'ninki `onMetaData`'sındakidir (yoksa son etiketinin zamanı), bir ASF'ninki dosya özelliklerindeki oynatma süresi
   eksi ön yüklemesidir. Bir MPEG-TS dosyasının izleri PMT'sindekilerdir (tanımlayıcısı olmayan özel bir
   akış listelenmez); bulamadığı resim boyutu ya da süre platforma sorulur. Ne
   süresi ne dizini olan parçalı bir MP4 yalnızca dosyadan ölçülür (HTTP üzerinden `durationMs`'i null'dır), bir Matroska
   izinin `bitrate`'i yalnızca onu yazanın istatistik etiketlerinden bilinir, HDR10+ ilk üç resimde aranır. Öteki ortamları
-  platform söyler: Android'de NDK'nin MediaExtractor'ı (HDR10+ olmadan); masaüstünde ve web'de, uyarlamalı akışlar için
-  her yerde, motorun duraklatılmış, sessiz bir oturumu (aynı anda bir tane, 15 saniye sonra bırakılır); o, çözücülerin MIME
+  platform söyler: Android'de NDK'nin MediaExtractor'ı (HDR10+ olmadan); masaüstünde ve web'de, uyarlanabilir akışlar için
+  her yerde, motorun duraklatılmış, sessiz bir oturumu (bir iş parçacığında aynı anda bir tane, 15 saniye sonra bırakılır); o, çözücülerin MIME
   türlerini ve `codecs`'i, Dolby Vision'ı söylemez, kanalları ve örnekleme hızını yalnızca çalacak ses izi için söyler ve
   yalnızca motorun açabildiği ortamları bilir. Bayt aralığı vermeyen bir sunucu 4 MiB'a kadar okunur. Web'de başka kökenli, CORS'suz bir ortamı
   tarayıcının öğesi söyler: boyutunu ve süresini.
-- Windows: CI'ın makinesinde ses aygıtı yoktur ve yalnızca sesten oluşan bir ortam orada çalınamaz (motor "ses
-  aygıtı yok" der): oynatmada efektler ve sessizlikler Windows'ta çalışmadı; efektin kendisi (motora verilen
+- Windows: sürekli tümleştirmenin makinesinde ses aygıtı yoktur ve yalnızca sesten oluşan bir ortam orada çalınamaz
+  (motor "ses aygıtı yok" der): oynatmada efektler ve sessizlikler Windows'ta çalışmadı; efektin kendisi (motora verilen
   dönüştürücü) Media Foundation'ın sürdüğü gibi sınanır, wine altında da.
 - Resim içinde resim etkinliğindir, Android'de: bkz. "Android'in dış yüzeyleri ve bir videonun penceresi".
 - Linux'ta duraklatılmışken seçilen bir ses ya da altyazı izi oynatma sürünce değişir (GStreamer'ın `playbin3`'ü
@@ -742,25 +896,66 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Başsız çalışmada (`KOMPOZ_HEADLESS=1`, kompoz-test) orada hiçbir platform motorunun oynatmadığı medyalar dağıtıcının
   saatiyle oynar (`kompoz_media_engine::clocked`): süreleri, resim boyutları ve izleri KompozR'ın başlık okuyucusundan,
   konum testin saatiyle ilerler, kareleri KompozR'ın çözdüğü yerde (VP8, VP9, AV1, Theora) kendileridir, yoksa
-  resmin biçiminde koyu bir karedir. Orada ses duyulmaz; H.264, HEVC ve AAC çözülmez.
+  resmin biçiminde koyu bir karedir. Orada ses duyulmaz; H.264, HEVC ve AAC çözülmez. Orada ağ da yoktur: bir http(s)
+  adresi, `ClockedEngine::with_media` onu tanımlamadıkça, çevrimdışı bir cihazdaki gibi açılamaz (ExoPlayer'ın
+  `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`'ı: `NetworkError`).
 
 ## Video düzenleme ve dışa aktarma
 
-- Ortam dönüştürücü (`kompoz-media-transformer`, Media3'ün Transformer'ı) yalnızca Android'de dışa aktarır
-  (MediaCodec'in çözücüleri ve kodlayıcıları, MediaMuxer). Linux, Windows, macOS ve web dinleyicinin `on_error`'ına
+- Ortam dönüştürücü (`kompoz-media-transformer`, Media3'ün Transformer'ı) Android'de (MediaCodec'in çözücüleri ve
+  kodlayıcıları, MediaMuxer), Linux'ta (GStreamer), Windows'ta (Media Foundation: bir `IMFSourceReader`'ın kareleri,
+  Windows'un H.264, HEVC ve AAC kodlayıcıları, bir `IMFSinkWriter`'ın yazdığı MP4) ve macOS'ta (AVFoundation: bir
+  `AVAssetReader`'ın kareleri, VideoToolbox'ın H.264 ve HEVC'si, AudioToolbox'ın AAC'si, bir `AVAssetWriter`'ın
+  yazdığı MP4; yol `.mov` ile bitiyorsa QuickTime dosyası) dışa aktarır; bir pencerede de ekransız platformda da
+  (bir uygulamanın arayüz testleri de dışa aktarır). Web dinleyicinin `on_error`'ına
   (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) orada henüz desteklenmediğini söyler; bir oynatıcının
-  `set_video_effects`'i her yerde çalışır.
+  `set_video_effects`'i her yerde çalışır. Aygıtın neler yapabildiğini `Transformer::is_supported()`,
+  `supported_output_mime_types()` ve `is_hdr_output_supported()` söyler (KompozR'ındır: Media3'te böyle bir sorgu
+  yok); resimler için bir GPU aygıtı gerekir (yazılımla çalışan biri, lavapipe ya da llvmpipe, yeter).
+- (aşama 20) Linux'ta çözücüler ve kodlayıcılar GStreamer'ın eklentileridir, dışa aktarma çalışırken bulunur (bir
+  pencerede de ekransız platformda da): H.264
+  için çalışan bir VA-API, NVIDIA, Quick Sync ya da V4L2 kodlayıcısı, yoksa x264 (gst-plugins-ugly) ya da OpenH264;
+  HEVC için de öyle, yoksa x265; AAC için fdk-aac, gst-libav'ın `avenc_aac`'ı, VisualOn'unki ya da FAAC; Opus için
+  `opusenc`; dosyayı `mp4mux` (ya da `qtmux`) yazar. İstenen biçimin kodlayıcısı olmayan bir aygıt kendi türünün
+  ötekine geçer (HEVC ile H.264, AAC ile Opus: `on_fallback_applied`); ikisi de yoksa, ya da bir ortamın çözücüsü
+  eksikse, hata GStreamer'da eksik olanın adını verir. Bir donanım kodlayıcısı kullanılmadan önce çıktının
+  boyutunda bir deneme resmiyle sınanır (her boyut için bir kez, birkaç yüz milisaniye). Bazı VA-API sürücüleri HEVC
+  Main 10 başlıklarını ffprobe'un Main olarak okuduğu biçimde yazar. Kompoz aracının önceden derlenmiş GStreamer
+  paketlerinde Opus'unki dışında yazılım kodlayıcısı yoktur ("Video oynatıcı"): onlarla çalışan bir uygulama H.264
+  ya da HEVC'yi ancak, paketlerde varsa, bir donanım kodlayıcısının eklentisiyle dışa aktarır.
+- (aşama 20) Windows'ta HEVC için HEVC Video Uzantıları ya da bir ekran kartının kodlayıcısı gerekir (yoksa
+  dönüştürücü H.264 yazar ve bunu `on_fallback_applied` ile söyler); HDR (HEVC Main 10) için P010 alan bir kodlayıcı
+  (bir ekran kartınınki) gerekir, yoksa video SDR'a ton eşlenir. Media Foundation'ın AAC kodlayıcısı yalnızca 44,1
+  ve 48 kHz alır: başka hızdaki ses 48 kHz'e yeniden örneklenir. Windows ve macOS Opus yazmaz (Opus istenen bir
+  çıktı AAC'ye geçer). Media Foundation özelliği kurulu olmayan bir Windows Server'da kodlayıcı yoktur:
+  `Transformer::is_supported()` orada false döner.
+- (aşama 20) Windows'ta ve macOS'ta çözülen kareler bellekte gelir (dışa aktarmanın çizicisi orada çözücü
+  arabelleklerini içe almaz): her kare için bir kopya. `ExportResult`'taki kodlayıcı adları platformunkilerdir
+  (Windows'ta MFT'lerin görünen adları; macOS'ta VideoToolbox'ın o kodek için ilk kodlayıcısı, AudioToolbox'ın
+  AAC'si).
 - Öğeleri video ve ses dosyalarıdır; resim öğeleri (Media3'ün `setImageDurationMs`'i) desteklenmez,
   `set_transmux_audio` / `set_transmux_video` yok sayılır: her şey yeniden çözülür ve kodlanır.
   `set_flatten_for_slow_motion` saklanır ama bir şey yapmaz.
+- (aşama 20) Akış olarak gönderilen parçalı MP4 (`InAppFragmentedMp4Muxer`; `start_to_stream`) parçalarının dizinini
+  taşımaz (`sidx` yok, `mfra` yok; Android'in ve Linux'un yazdığı dosya bir `mfra` ile biter): bir oynatıcı onda ancak
+  hepsine sahip olunca atlar (ExoPlayer onun bir akışını atlanamaz olarak
+  oynatır); bir akışta atlamak için uygulama o konumdan başka bir dışa aktarma başlatır (bir kırpmanın başlangıcı
+  ondan önceki anahtar karede başlar). Media3'ün öteki `Muxer.Factory`'leri (`DefaultMuxer`, bir uygulamanın kendi
+  `Muxer`'ı) alınmaz: KompozR'ın birleştiricileri platformunkilerdir. Linux'un parçalı çıktısı ses kodlayıcısının
+  hazırlık örnekleri için düzenleme listesi yazmaz (`mp4mux` dosyası da yazmaz): ses izi videodan bir iki AAC
+  çerçevesi uzun olabilir. macOS'ta parçalı bir dışa aktarma macOS 11 ister (AVAssetWriter'ın kesimleri) ve
+  yalnızca AAC yazar (Apple'ın HLS profili); 11'den önce bunu söyleyerek başarısız olur. Windows'ta parçalar, her
+  anahtar karede bir tane, Media Foundation'ın parçalı MP4 hedefinindir; hedefin bir kutuyu düzeltmek için geri
+  döndüğü yerde akış (onu zaten almış olan) ilk baytları tutar. Web henüz bir şey dışa aktarmaz (başvuruya bakın:
+  WebCodecs'in kodlayıcıları ve KompozR'ın birleştiricisi yapabilirdi).
 - Bir öğenin renk efektleri (`RgbMatrix`, `HslAdjustment`, `SingleColorLut`) tek bir tabloya pişirilir: zamanla
   değişemezler (matrisi zamana bağlı bir `RgbMatrix` 0 anındaki haliyle alınır) ve bindirme listenin neresinde olursa
   olsun yalnızca kareyi boyarlar, bindirmeleri asla (Media3 bir renk efektinden önce çizilen bindirmeyi boyar).
 - Çıktının kare hızı ilk video öğesininkidir (en çok 60); sonraki, daha yüksek hızlı bir öğenin kareleri ona göre
   atılır. Boyutu ilk öğenin efektlerinden sonraki boyutudur (çift sayıya yuvarlanır); öteki öğeler ortalanarak içine
   sığdırılır.
-- Çıktının sesi ilk ses öğesinin örnekleme hızında (8 ile 48 kHz arası), tek ya da çift kanallı AAC'dir (daha çok
-  kanal aşağı karıştırılır). Kompozisyonun kendi ses işlemcilerine akışın sonu söylenmez: örnekleri geride tutan
+- Çıktının sesi ilk ses öğesinin örnekleme hızında (8 ile 48 kHz arası), tek ya da çift kanallı AAC'dir (aygıtta
+  AAC kodlayıcısı yoksa ya da `set_audio_mime_type` isterse Opus; daha çok kanal aşağı karıştırılır). Kompozisyonun kendi ses işlemcilerine akışın sonu söylenmez: örnekleri geride tutan
   biri (bir gecikme, bir zaman uzatma) son örneklerini yitirir.
 - HDR: HLG, 1000 cd/m²'lik bir ekranın OOTF'siyle yapılır; Dolby Vision, temel katmanının HDR'ı (HDR10 ya da HLG)
   olarak dışa aktarılır, asla Dolby Vision olarak değil. HEVC Main 10 kodlayıcısı olmayan bir aygıt SDR alır
@@ -775,11 +970,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   hiçbir şey göstermez (`onSurface` hiç çağrılmaz), `screenBrightness`, `screenOrientation` ve `hideSystemBars` bir şey
   yapmaz. Masaüstünün tam ekranı `WindowState.placement`'tır (`WindowPlacement.Fullscreen`), web'inki tarayıcının
   kendisininki; masaüstlerinde pencere parlaklığı ya da yönü yoktur.
+- (aşama 20 U2) Resim içinde resim, her platformda, `pip` kütüphanesini (kompoz-pip) gerektirir; o yoksa
+  `enterPictureInPictureMode` false döndürür ve `maxNumPictureInPictureActions` 0'dır. Duvar kâğıdının kendi renkleri
+  (`wallpaperLightColorScheme` …) `wallpaper-color-scheme` kütüphanesini (kompoz-wallpaper-color-scheme)
+  gerektirir; o yoksa vurgu renginin şemalarıdır (`dynamicLightColorScheme` …), vurgu rengi de yoksa Material'ın temel şemasıdır. (Sistemin kendi renkleri, Android 12'ninkiler ve vurgu rengi, çekirdeğindir.)
 - (aşama 19) Masaüstlerinde ve web'de resim içinde resim (etkinliğin penceresi, kılavuzun 10. bölümü):
   - Wayland bir pencereyi ötekilerin üstüne koyamaz, yerini de belirleyemez. wlr-layer-shell varsa (KDE Plasma, Sway,
     Hyprland) pencere bir kaplama katman yüzeyi olarak yeniden açılır (GPU yüzeyi yeniden yapılır: bir karelik
     duraklama), KompozR onu kendi çıkışı içinde taşır ve boyutlar, başka bir çıkışa değil; yoksa (GNOME)
-    bileşikleştiricinin yerleştirdiği, ötekiler öne alındıkça altlarında kalan küçük, çerçevesiz bir penceredir.
+    birleştiricinin yerleştirdiği, ötekiler öne alındıkça altlarında kalan küçük, çerçevesiz bir penceredir.
     Gelmekte olan `xx_pip_v1` protokolü (KWin 6.8'de `KWIN_WAYLAND_SUPPORT_XX_PIP_V1` arkasında) kullanılmıyor: XML'i
     KompozR'ın taşıdığı protokoller arasında değil.
   - X11'in pencere yöneticileri farklıdır: en-boy oranı bir boyut ipucudur; KWin, Mutter ve Xfwm korur, her döşemeli
@@ -791,25 +990,26 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
     Chromium'da ve Safari'de `<video>`'nunkidir; Firefox hiçbir sayfanın açmasına izin vermez, bu yüzden orada bir
     KompozR uygulamasının resim içinde resmi yoktur.
   - macOS'ta AVKit'in resim içinde resmi, video içerik olarak çizilirken pencerenin içeriğinin altındaki gizli bir
-    oynatıcı katmanından oynar; bir Mac'te elle çalışmadı (CI derler), Windows'un penceresi de gerçek bir masaüstünde
-    çalışmadı (wine biçemleri, boyutları ve boyutlandırmayı sınar).
+    oynatıcı katmanından oynar; bir Mac'te elle çalışmadı (sürekli tümleştirme derler), Windows'un penceresi de gerçek
+    bir masaüstünde çalışmadı (wine biçemleri, boyutları ve boyutlandırmayı sınar).
   - Denetimler KompozR'ın uygulamanın üstüne çizdikleridir: sistem denetimleri yok (bir masaüstünün resim içinde
     resminin verecek denetimi yok); ilk üçünden sonraki eylemler gösterilmez.
-- `AndroidExternalSurface`, composable'ın sınırlarına yerleştirilmiş bir `SurfaceView`'dur (görünen kısmına kırpılır,
-  hiçbir yeri görünmeyince pencerenin dışına alınır): Compose'daki gibi bir dikdörtgendir, composable'ın saydamlığıyla,
-  dönüşümüyle ya da biçimiyle çizilmez. İçeriğin arkasındayken (`Behind`, `MediaOverlay`) composable, katmanında
-  altına çizilende saydam bir delik bırakır; ekran dışında çizilen bir `graphicsLayer`'ın içinde (1'den küçük bir
-  saydamlık, bir karışım kipi, ekran dışı bir birleştirme stratejisi) delik yalnızca o katmana ulaşır, orada görüntü
-  yerine katmanın altındaki görünür (Android'in deliği pencereye ulaşır). Yeri composable'ınkini bir kare kadar
-  içinde izler (görünümün hareketleri sistemin, KompozR'nin kareleri Vulkan'ındır).
+- `AndroidExternalSurface`, oluşturulabilir işlevin sınırlarına yerleştirilmiş bir `SurfaceView`'dur (görünen kısmına
+  kırpılır, hiçbir yeri görünmeyince pencerenin dışına alınır): Compose'daki gibi bir dikdörtgendir, oluşturulabilir
+  işlevin saydamlığıyla, dönüşümüyle ya da biçimiyle çizilmez. İçeriğin arkasındayken (`Behind`, `MediaOverlay`)
+  oluşturulabilir işlev, katmanında altına çizilende saydam bir delik bırakır; ekran dışında çizilen bir
+  `graphicsLayer`'ın içinde (1'den küçük bir saydamlık, bir karışım kipi, ekran dışı bir birleştirme stratejisi) delik
+  yalnızca o katmana ulaşır, orada görüntü yerine katmanın altındaki görünür (Android'in deliği pencereye ulaşır). Yeri
+  oluşturulabilir işlevinkini bir kare kadar içinde izler (görünümün hareketleri sistemin, KompozR'ın kareleri
+  Vulkan'ındır).
 - KompozView (uygulamanın kendi yüzeyi) yalnızca arkasında bir yüzey varken yarı saydam yapılır ve Vulkan
-  swapchain'i alfasıyla sunar; böyle bir yüzeyi olmayan uygulama opak yüzeyini korur. Her değişiklik KompozView'un
+  takas zinciri alfasıyla sunar; böyle bir yüzeyi olmayan uygulama opak yüzeyini korur. Her değişiklik KompozView'un
   yüzeyini (biçimini) yeniden yapar; ardından gelen ilk kare gecikebilir. Android 16'dan önce
   (`SurfaceView.setCompositionOrder`), bir `MediaOverlay` yüzeyi varken KompozView pencerenin üstüne konur; bir
   `OnTop` yüzeyin ona göre sırası o zaman sistemindir.
 - `AndroidEmbeddedExternalSurface`'ın kareleri GLES ile bir RGBA görüntüsüne çizilir, kopyalanır ve yüklenir (ortam
   oynatıcısının Android kareleri gibi): ötekinden pahalıdır; arayüzün efektlerine katılması gereken bir görüntü için.
-- Resim içinde resim: uygulamanın manifest'i buna izin vermelidir (etkinliğinde
+- Resim içinde resim: uygulamanın bildirim dosyası buna izin vermelidir (etkinliğinde
   `android:supportsPictureInPicture="true"`: vitrininkinde var, `kompoz new`'un şablonu nereye yazılacağını
   söyler); Android'in 1:2.39 ile 2.39:1 aralığı dışındaki bir en-boy oranı aralığa getirilir; bir eylemin simgesi
   kodlanmış bir görüntü ya da paketi ve adıyla anılan bir drawable'dır (sistemin `android` ortam simgeleri), vektör
@@ -826,12 +1026,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   gst-plugins-good ve -bad'de; H.264 akışlar gst-libav ister), Windows'ta Media Foundation'ın ortam motoruyla,
   Android'de Media3'ün modülleriyle (`:kompoz-media-hls`, `:kompoz-media-dash` ve `:kompoz-media-smoothstreaming`
   Gradle modülleri: birini içermeyen bir uygulama projesi o biçimi oynatamaz ve bunu söyler), macOS'ta HLS
-  AVFoundation'la, DASH ve Smooth Streaming KompozR'ın köprüsüyle (loopback'te HLS olarak sunulur), web'de KompozR'ın
-  Media Source Extensions üstündeki kendi oynatıcısıyla (olmadığı yerde öge oynatabildiğini kendisi oynatır:
+  AVFoundation'la, DASH ve Smooth Streaming KompozR'ın köprüsüyle (yerel bir vekilden HLS olarak sunulur), web'de
+  KompozR'ın Media Source Extensions üstündeki kendi oynatıcısıyla (olmadığı yerde öğe oynatabildiğini kendisi oynatır:
   Safari'nin HLS'i).
 - Türler her yerde video izleridir; biri seçilince uyarlama onunla sınırlanır. Linux ayırıcının bit hızı aralığını
   ona sabitler (bir HLS türü varsa `AVERAGE-BANDWIDTH`'iyle: hlsdemux2 onu karşılaştırır); Windows kaynağı, bildirimi
-  (loopback vekiliyle) yalnızca o türle sunularak yeniden açar ve oynadığı yere döner — geçişte kısa bir duraklama;
+  (yerel vekille) yalnızca o türle sunularak yeniden açar ve oynadığı yere döner — geçişte kısa bir duraklama;
   Android ve web hemen geçer (konumun ötesinde başka türden tamponlanmış olan atılır); macOS AVPlayer'ın en yüksek bit
   hızını sınırlar.
 - Bir akışın altyazıları: WebVTT (HLS'in sunumları, DASH'in dosyaları) Linux'ta, Android'de, macOS'ta ve web'de
@@ -845,8 +1045,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   uyar (kayan bir ortalamanın %80'i), 30 sn ilerisini tutar ve canlı bir bildirimi onun dediği sıklıkta yeniden okur.
 - İndirmeler (`MediaDownloads`): canlı bir akış saklanamaz. Masaüstü: uygulamanın veri dizininde (yerine
   `KOMPOZ_MEDIA_DOWNLOADS_DIR`), bir dosya 4 MiB'lık aralıklarla, bir akış kaynak kaynak, her türü ve sunumuyla
-  (neyin saklanacağı seçilmez) alınır; saklanmış bir akış motora loopback'te sunulur. Web: Cache Storage, bir seferde
-  bir kaynak (duraklatılan bir dosya baştan başlar), tarayıcının kotası içinde. Android: Media3'ün
+  (neyin saklanacağı seçilmez) alınır; saklanmış bir akış motora yerel bir vekilden sunulur. Web: Cache Storage, bir
+  seferde bir kaynak (duraklatılan bir dosya baştan başlar), tarayıcının kotası içinde. Android: Media3'ün
   `DownloadManager`'ı; önbelleği URL'ye göredir: bölütlerinin URL'leri ortak iki indirme onları paylaşır.
 
 ## Ortam oturumu, ortam denetimleri ve ses oynatıcı
@@ -867,14 +1067,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - macOS: Now Playing ve uzak komut merkezi; yalnızca sürekli tümleştirmenin macOS çalıştırıcısında denendi
   (`tests/now_playing.rs`); uygulamanın adı ve simgesi paketininkidir (paket dışında çalışan bir program kendi
   çalıştırılabilir dosyası olarak görünür); uygulamaya ait ses düzeyi yoktur.
-- Android: Nucleus'taki gibi `:kompoz-media`'nın bir `MediaLibraryService`'inde Media3'ün oturumu (media3-session
-  1.11.1, oynatıcının sürümü): Media3'ün kendi ortam bildirimi (küçük simgesi Media3'ünkü, kanalının adı Media3'ün
-  metinlerinden) ve oturum ilk çaldığında başlatılan ön plan hizmeti; hizmetin arka plandan başlatılmasını Android
+- Android: Nucleus'taki gibi `:kompoz-media-session`'ın (aşama 20: `media-control` kütüphanesinin kendi modülü; iki
+  motorun oynatmasını da gösterir, hizmetin kendi oynatmayı sürdürmesi kendine ait bir ExoPlayer ile çalar) bir
+  `MediaLibraryService`'inde Media3'ün oturumu (media3-session 1.11.1, oynatıcının sürümü): Media3'ün kendi ortam
+  bildirimi (küçük simgesi Media3'ünkü, kanalının adı Media3'ün metinlerinden) ve oturum ilk çaldığında başlatılan ön plan hizmeti; hizmetin arka plandan başlatılmasını Android
   reddedebilir (oturumun denetimleri bildirimsiz de çalışır). Uygulamanın süreci yokken bir kulaklığın ya da
   arabanın çalma tuşu, Media3'ün `MediaButtonReceiver`'ı (modülün bildirgesinde) üzerinden çalmayı sürdürür:
-  hizmetin kendi oynatıcısı en son çalınan kitaplık ögesini, klasörüyle ondan başlayarak çalar (hiçbir kitaplık
-  ögesi çalınmadıysa hiçbir şey: uygulamanın kendi açtığı bir oynatıcı sürdürülmez). Bir denetleyicinin çalma
-  listesinde yaptığı değişiklikler (öge ekleme, taşıma, silme) alınmaz: çalma listesi uygulamanındır. Yalnızca API
+  hizmetin kendi oynatıcısı en son çalınan kitaplık öğesini, klasörüyle ondan başlayarak çalar (hiçbir kitaplık
+  öğesi çalınmadıysa hiçbir şey: uygulamanın kendi açtığı bir oynatıcı sürdürülmez). Bir denetleyicinin çalma
+  listesinde yaptığı değişiklikler (öğe ekleme, taşıma, silme) alınmaz: çalma listesi uygulamanındır. Yalnızca API
   34 öykünücüsünde denendi (`cargo xtask android media-check`, çalma tuşuna `adb shell input keyevent` ile
   basılarak).
 - Ortam kitaplığı (`MediaLibraryEffect`, `MediaLibraryBinding`: `LibraryItem`'lardan bir ağaç) yalnızca Android'de
@@ -887,13 +1088,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   `android:resource="@xml/kompoz_automotive_app_desc" />`
   (vitrinde var). Ağaç uygulamanın dosyalarında saklanır: uygulama çalışmazken bağlanan bir tarayıcı (süreci hizmet
   için başlatılmış) onu gezer ve hizmetin kendi ExoPlayer'ıyla çalar; uygulamanın `MediaLibraryEffect`'i bileşimden
-  çıktığında da öyle olur. Uygulama kitaplığını gösterirken bir tarayıcıdan çalınan öge uygulamanın `onPlay`'ine
-  gider (klasörünün çalınabilir ögeleri, ondan başlayarak: Android Auto'nun yolu) ve tarayıcının çalarken gördüğü,
+  çıktığında da öyle olur. Uygulama kitaplığını gösterirken bir tarayıcıdan çalınan öğe uygulamanın `onPlay`'ine
+  gider (klasörünün çalınabilir öğeleri, ondan başlayarak: Android Auto'nun yolu) ve tarayıcının çalarken gördüğü,
   oturumda gösterilen (`MediaSessionEffect`) uygulamanın oynatıcısıdır. Arama (Android Auto'nun arama kutusu ve
-  sesli komutu) çalınabilir ögeleri, sorgunun her sözcüğü başlıklarında, sanatçılarında ya da albümlerinde geçenler
-  olarak bulur. Kapak resimleri diğer uygulamalara `:kompoz-media`'nın salt okunur sağlayıcısının `content:`
+  sesli komutu) çalınabilir öğeleri, sorgunun her sözcüğü başlıklarında, sanatçılarında ya da albümlerinde geçenler
+  olarak bulur. Kapak resimleri diğer uygulamalara `:kompoz-media-session`'ın salt okunur sağlayıcısının `content:`
   adresleri olarak verilir (yalnızca uygulamanın kapak yaptığı adresler; bir URL'nin resmi uygulamanın önbelleğine bir
-  kez indirilir). Ögeler HTTP üst bilgisi almaz (uygulamanın `onPlay`'i ekleyebilir; hizmetin kendi oynatıcısı
+  kez indirilir). Öğeler HTTP başlığı almaz (uygulamanın `onPlay`'i ekleyebilir; hizmetin kendi oynatıcısı
   onlarsız çalar). Vitrinin ortam denetiminde hizmete bağlanan çerçevenin ve Media3'ün tarayıcılarıyla API 34
   öykünücüsünde denetlendi; bir arabada ya da Desktop Head Unit'te değil.
 - Web: `navigator.mediaSession` (tarayıcının gösterdiği tarayıcıya ve işletim sistemine bağlıdır); `cargo xtask web
@@ -906,14 +1107,17 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## mpv
 
-- libmpv KompozR ile gelmez: uygulamanın kullanıcıları onu kurar (Linux'un `mpv`/`libmpv` paketi; Windows'ta
-  uygulamanın yanında ya da `PATH`'te `libmpv-2.dll`; macOS'ta Homebrew'un `mpv`'si), ya da uygulama kendi kopyasını
-  getirip onu `KOMPOZ_MPV_LIBRARY` ile adlandırır. Yalnızca libmpv 2 (istemci API'si 2.x) yüklenir.
+- libmpv KompozR'ın paketlerinin bir parçası değildir, çalışırken yüklenir: sisteminki (Linux'un `mpv`/`libmpv`
+  paketi; Windows'ta uygulamanın yanında ya da `PATH`'te `libmpv-2.dll`; macOS'ta Homebrew'un `mpv`'si), uygulamanın
+  `KOMPOZ_MPV_LIBRARY` ile adlandırdığı kendi kopyası, ya da (aşama 20) kompoz aracının önceden derlenmiş `libmpv`
+  paketi; `kompoz add mpv` onu onay aldıktan sonra indirir: Linux (x86_64, aarch64: GPL parçaları olmadan derlenmiş
+  mpv) ve Windows (x86_64, ARM64: mpv'nin kendi LGPL derlemesi); ARMv7 Linux ve macOS için yoktur. Yalnızca libmpv 2
+  (istemci API'si 2.x) yüklenir.
 - Android'de ve web'de mpv yoktur: oradaki `MpvPlayerState` kullanılamaz (`error`'ı nedenini söyler), `MpvPlayer` bunu
   kendi yerinde gösterir. Onlarda KompozR'ın kendi medya motoru oynatır.
 - Windows ve macOS: burada yalnızca derlendi ve sahte mpv ile denendi (onlarda gerçek bir libmpv'ye karşı henüz
   çalıştırılmadı). Resmi mpv'nin yazılım çizicisi (işlemcinin) çizer, büyük videolarda yavaştır; mpv'nin Direct3D 11
-  render API'si ve bir OpenGL/Metal yolu kullanılmaz, `MpvSurfaceType.NativeLayer` orada `Texture`'dır (mpv o
+  çizim API'si ve bir OpenGL/Metal yolu kullanılmaz, `MpvSurfaceType.NativeLayer` orada `Texture`'dır (mpv o
   platformların katmanlarına çizemez).
 - Linux, `Texture`: kareler KompozR'ın çizicisine, mpv'nin EGL aygıtı çizicinin GPU'su olduğunda ve çizici sürücünün
   biçimini ve değiştiricisini içe aldığında (her boyut için denetlenir) dmabuf olarak gider; yoksa her kare belleğe geri
@@ -922,12 +1126,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   ve saydamlığı ona ulaşmaz, uygulamanın üzerine çizdiği onu keser (X11'in şekli), kareleri KompozR değil mpv
   zamanlar. Wayland'de alt yüzey KompozR'ın hiçbir şeyiyle eşzamanlanmaz (desync): bir boyut değişiminde bir an eski
   boyutta bir kare görünebilir. Katman yapılamadığında ya da Wayland'de EGL başarısız olduğunda `Texture`'a döner.
-- Bir durumun videosunu bir anda bir `MpvPlayer` gösterir (mpv'nin bir video çıkışı vardır); bu arada kompoze edilen
+- Bir durumun videosunu bir anda bir `MpvPlayer` gösterir (mpv'nin bir video çıkışı vardır); bu arada oluşturulan
   ikincisi hiçbir şey göstermez.
-- Durumun özellikleri mpv'nin iş parçacığından UI iş parçacığının olay pompasıyla gelir: bir kompozisyon onları mpv'den
-  bir kare kadar sonra görür. `property(name)` bir özelliği durum yaşadıkça izler (hiçbir kompozisyon artık okumadığında
-  mpv'nin gözlemcileri kaldırılmaz).
-- Donanım çözme açıkken (varsayılan, `hwdec=auto-safe`) mpv'nin render API'si oynatıcının bağlamı yapılırken
+- Durumun özellikleri mpv'nin iş parçacığından arayüz iş parçacığının olay pompasıyla gelir: bir kompozisyon onları
+  mpv'den bir kare kadar sonra görür. `property(name)` bir özelliği durum yaşadıkça izler (hiçbir kompozisyon artık
+  okumadığında mpv'nin gözlemcileri kaldırılmaz).
+- Donanım çözme açıkken (varsayılan, `hwdec=auto-safe`) mpv'nin çizim API'si oynatıcının bağlamı yapılırken
   donanım çözücülerinin birlikte çalışma katmanlarını yükler: uyuyan bir GPU'da (bir dizüstünün NVIDIA'sı, CUDA'nınki)
   bu ilk resimden önce saniyeler sürebilir (mpv bu arada oynamayı sürdürür). `hwdec=no` hiçbirini yüklemez (onunla
   `gpu-hwdec-interop=no`); sonradan çalışırken açılan `hwdec` o zaman belleğe çözer (`*-copy`).
@@ -954,6 +1158,92 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 - Sürükleme, fırlatma, iki parmakla ve fare tekerleğiyle yakınlaştırma, fareyle üzerinde durma ve pastanın dönüşü
   yalnızca başsız testlerde, verilen imleç olaylarıyla denendi; bir pencerede ya da aygıtta elle denenmedi.
 
+## Dosyaların türleri, büyük metin dosyaları ve PDF sayfaları
+
+- `kompoz-mime`'ın tablosu Android'inkidir (MimeTypeMap'in, 330 kadar uzantı), birkaç yaygın uzantı eklenmiştir;
+  baytlara göre tahmini ilk 16 KiB'ı okur ve yalnızca yaygın biçimleri tanır (libmagic veritabanı yok): tanımadığı bir
+  biçim, baytları metinse metindir, değilse `application/octet-stream`. Bir ZIP'in türü (APK, JAR, OpenDocument,
+  Office, EPUB) ilk girdilerinin adlarından anlaşılır.
+- `kompoz-file-icons`'ın türleri KompozR'ın kendi gruplamasıdır (Compose'da ya da Android'de karşılığı yok); simgeleri
+  Material'ın genişletilmiş setinindir, bir temanın simgeleri uygulamaya o temanın özelliğiyle derlenir.
+- `kompoz-textviewer` satır satır, basit kurallarla renklendirir (anahtar sözcükler, dizgeler, yorumlar, sayılar, ek
+  açıklamalar), bir ayrıştırıcıyla değil: bir dilin her yapısı tanınmaz (Rust'ın ömürleri, Kotlin'in dizge
+  şablonlarındaki kod, bir here-doc), kesilen uzun bir satırın üstünden süren bir dizge ya da yorum kesimden yeniden
+  anlaşılır. Metin UTF-8 olarak okunur (BOM atlanır; UTF-16 dosyalar çözülmez). Uzun satırlar (4 KiB'tan uzun) kendi
+  satırlarına kesilir, satırın numarasıyla numaralanır. Seçim, oluşturulmuş satırlarındır: bir ekrandan fazla satırı
+  kopyalamak `state.text(from, to)` ile olur. Sekmeler sekme durakları olarak değil, 4 boşluk genişliğinde gösterilir.
+  Arama düz metindir (düzenli ifade yok), bir satırın içindedir (kesilmiş uzun bir satırın satırlarına yayılan
+  eşleşme bulunmaz), en çok bir milyon eşleşme.
+- `kompoz-pdf`: masaüstlerinin burada kendi PDF motoru yok: kuruluysa PDFium ya da Poppler'ın GLib API'si çalışma
+  anında yüklenir (ikisi de KompozR'ın parçası değildir, kompoz aracı da henüz birini getirmez ya da paketlemez),
+  yoksa belgeler açılamaz (`PdfError.Unsupported`). macOS'in kendi PDFKit'i ve Windows'un `Windows.Data.Pdf`'i
+  kullanılmaz. PDFium burada yalnızca API'siyle denetlendi (geliştirme makinelerinde PDFium yok); Poppler Linux'ta.
+  Web'de motor yok (pdf.js uygulamanın kendi betiği olmalıydı, çevrim dışı da yok). Sayfalar bit eşlemlere bütün
+  olarak çizilir (döşeme yok, metin katmanı yok, bağlantı, form ya da seçim yok); parola orada Android 15 ister.
+  Çizilmekte olan bir sayfa iptal edilemez: sonucu atılır.
+- Android'in `KompozPdf`'i (`:kompoz-pdf`) ve PDF bileşenleri yalnızca başsız testlerde, bir testin motoruyla çalıştı;
+  henüz bir cihazda ya da öykünücüde değil.
+
+## Ses etiketleri
+
+- `kompoz-audio-tags` şunları okumaz ve yazmaz: Ogg FLAC (reddedilir), birkaç akışı iç içe geçmiş bir Ogg dosyası
+  (okunur, yazılmaz), RF64 (4 GiB'tan büyük WAV'lar), Matroska/WebM, WMA/ASF, DSF/DFF, WavPack ve Monkey's Audio
+  dosyaları, Lyrics3 ve bir MP3'ün sonuna eklenmiş bir ID3v2 etiketi (oldukları gibi kalırlar), MP4 bölümleri. Parçalı
+  (fragmented) bir MP4 yalnızca `moov`'u boyutunu koruyor ya da küçülüyorsa yazılır.
+- Bir MP3'ün ID3v2 etiketi kendi sürümünde yazılır (yenisi: 2.4), eşzamansızlaştırmasız, genişletilmiş başlıksız (CRC'si
+  yanlış olurdu) ve altbilgisiz; bunlara sahip bir etiket onları yitirir. ID3v1 ve APEv2 dosyada varsa güncellenir,
+  hiç eklenmez; yalnızca ilk ID3v2 etiketi okunur ve yazılır (sonrakiler olduğu gibi kalır). ID3v2.2 ve 2.3'te metin
+  sığıyorsa ISO-8859-1, değilse UTF-16 yazılır. Şifreli çerçeveler korunur, okunmaz. Bu kütüphanenin bilmediği türde
+  bir çerçeve yalnızca metin olarak ayarlanabilir (`TXXX:…`, `COMM:…`, `USLT:…`, bir `T…` ya da `W…` çerçevesi) ya da
+  kaldırılabilir.
+- Sesin özellikleri (`sampleRate`, `bitsPerSample`, `bitrate`, `channels`, `durationMs`) yalnızca başlıklardan okunur,
+  hiçbir şey çözülmez ya da sayılmaz: ADTS içindeki AAC'ın uzunluğu ve bit hızı yoktur (çerçevelerinin sayılması
+  gerekirdi); Xing ya da VBRI başlığı olmayan değişken bit hızlı bir MP3 ilk çerçevesinin bit hızını ve ondan
+  hesaplanan bir uzunluğu söyler; SBR'sini yalnızca örtük olarak bildiren (`AudioSpecificConfig`'inde değil) HE-AAC,
+  çekirdeğinin hızını, duyulan hızın yarısını söyler; birkaç akışı iç içe geçmiş bir Ogg dosyası bit hızına her akışın
+  sayfalarını katar.
+- Bir MP4'ün kapakları ön kapak olarak okunur ve bir resmin açıklamasını yitirir (`covr`'da ikisi de yok); APEv2 bir
+  resmin açıklamasını dosya adının yerinde tutar. ID3v2.2'nin resimleri PNG ya da JPEG olarak yazılır (üç harfli resim
+  biçimleri; başka bir tür JPEG diye yazılır).
+- Bir parçanın ya da diskin numarasız toplamı ID3v2'nin `TRCK`/`TPOS`'unda ya da APEv2'nin `Track`/`Disc`'inde
+  söylenemez (`numara[/toplam]`; `0/12` çoğu okuyucu için 0 numarasıdır): kendi başına bir `TXXX` ya da `TRACKTOTAL` /
+  `DISCTOTAL` öğesi olarak yazılır; yalnızca `TRCK`/`TPOS`'u okuyan oynatıcılar onu görmez. ID3v1 ve bir WAV
+  INFO'sunun `ITRK`'si toplam tutmaz (onu yanlarındaki ID3 etiketi ya da parçası tutar; bir WAV INFO'sunun `IPRT`'si
+  onu yalnızca bir numaranın yanında tutar). 0 numarası her biçimde yok diye okunur ve hiç yazılmaz.
+- Bir tanımlayıcı üzerinden kaydetmek (`saveFd`, `save_to`) bölünmez olamaz: bir FLAC'ın, bir MP3'ün ya da bir Ogg
+  dosyasının sesi taşınırken gelen bir kesinti, kaydetme yeniden yapılana dek sesin bir kesimini iki kez bırakır
+  (kılavuz her biçimin ne yaptığını söyler). Bir tanımlayıcı üzerinden kaydedilen bir MP4 eski `moov`'unu bir `free`
+  atomu olarak, yenisini sesin ardında tutar; dosya artık "hızlı başlangıçlı" değildir; bir yol üzerinden kaydetme onu
+  yeniden sıkı yazar. Bir yolun kaydetmesi başka katı bağları olan bir dosyanın yerine yeni bir dosya koyar: öbür
+  bağlar eski dosyayı tutar. Windows başka yerde açık bir dosyanın yerine yalnızca onu açanlar izin veriyorsa yenisini
+  koyar (`save` o zaman başarısız olur, dosyaya dokunulmaz).
+- Uzunluk (`durationMs`) dosyanın başlıklarının söylediğidir: Xing/Info ya da VBRI başlığı olmayan değişken bit hızlı
+  bir MP3 ilk çerçevesinin bit hızıyla ölçülür.
+- Yazılan dosyalar burada ffprobe/FFmpeg, `flac -t` ve `metaflac` ile denetlendi; henüz foobar2000, Mp3tag, iTunes ya da
+  bir cihazda Android'in `MediaMetadataRetriever`'ı ile değil.
+
+## Çalan sesin spektrumu
+
+- mpv'nin istemci API'si örnek vermez: bir `MpvPlayer`'ın spektrumu yoktur (`lavfi` süzgeçleri ölçebilirdi, ama aynı
+  sayıları aynı saatte değil).
+- Web'de öğenin sesi WebAudio grafiği üzerinden çözümlenir; grafik bir spektrum ilk istediğinde yapılır (ses bundan
+  sonra, ses etkilerindeki gibi onun üzerinden çalar): CORS olmadan sunulan başka kökenli bir medyanın spektrumu
+  yoktur. Çözümleyicinin zaman damgası yoktur: grafiğin şu an işlediğini tutar; bu, duyulanın bağlamın çıkış
+  gecikmesi kadar önündedir (birkaç on ms; Bluetooth'ta daha çok).
+- AVFoundation ses karışımını dosyalara uygular, HLS akışlarına değil: macOS'te bir HLS akışının spektrumu yoktur.
+  Muslukları, bir spektrum oynatıcıyı ilk gözlemlediğinde konur (öğenin ses karışımı o çalarken ayarlanır).
+- Media Foundation'ın sesini KompozR'ın efektinden geçiremediği bir medyanın, ya da Android'in ses boşaltmasının ve
+  doğrudan geçişinin (sıkıştırılmış sesin çıkışa olduğu gibi gönderilmesi), ses etkileri olmadığı gibi spektrumu da
+  yoktur.
+- Başka bir hızda, sesi musluklarından sonra geren motorlar (KompozR'ın kendisi, MediaCodec, ExoPlayer, Media
+  Foundation) medyanın sesini kendi perdesinde çözümler; GStreamer'ın ve AVFoundation'ın muslukları germeden
+  sonradır (duyulan). Saatli test motoru ses çalmaz.
+- `beat` bir başlangıçtır (son saniyenin ortalamasının ve yayılımının üstünde spektral akı), bir tempo değil: BPM
+  yok, vuruş ızgarası yok.
+- Burada KompozR'ın kendi motorunda (başsız, saati ve bir test aygıtının gecikmesiyle) ve GStreamer'da denendi; Media
+  Foundation'ın ve AVFoundation'ın muslukları yalnızca CI'da çalışır; MediaCodec'inki ve ExoPlayer'ınki (alıcısının
+  saati) derlenir ve clippy'den geçer ama henüz bir aygıtta çalışmadı.
+
 ## Dosya pencereleri
 
 - Windows (`IFileDialog`) ve macOS (`NSOpenPanel`/`NSSavePanel`) pencereleri yalnızca sürekli tümleştirmede
@@ -973,7 +1263,7 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
   masaüstlerinin çalıştırdığı bir polkit aracısını ister. AppImage ve Flatpak böyle bir eylem kuramaz, bu yüzden
   istemleri yoktur. Metni isteğin değil eylemindir; parmak izinin kabul edilip edilmeyeceği sistemin PAM ayarına
   bağlıdır.
-- Android'de `android.permission.USE_BIOMETRIC` iznini uygulamanın kendi manifesti bildirir; bildirilmezse
+- Android'de `android.permission.USE_BIOMETRIC` iznini uygulamanın kendi bildirim dosyası bildirir; bildirilmezse
   `availability` ve `authenticate` `MissingPermission` yanıtını verir.
 - Kayıtlı biyometrisi olmayan Android 10, sistemin kilit ekranı doğrulamasını yalnızca başlık ve metinlerle gösterir.
   Windows, iptal edilen bir Hello istemini kullanıcı kapatana kadar açık bırakabilir.
@@ -984,19 +1274,42 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 - Android 10 ve 11'de pencerenin yüzeyi, güvenli olurken ve güvenliliği biterken yeniden yapılır; bu bir kare
   boyunca görülebilir.
 
+## DataStore
+
+- Burada Linux'ta sınandı (geçici bir klasördeki dosyalar, tercihler kodlayıcısı androidx DataStore 1.2.1'in yazdığı
+  baytlara karşı, veriyi toplayan bir birleştirme); Windows, macOS ve web klasörleri için burada derlenir ve clippy ile
+  denetlenir, sürekli tümleştirmede çalışır; Android'in klasörü ve androidx DataStore'un yazdığı bir dosya sürekli
+  tümleştirmenin öykünücüsünde denetlenir (`cargo xtask android datastore-check`).
+- Tek süreç: DataStore'un `MultiProcessDataStoreFactory`'si (süreçler arasında paylaşılan bir kilit dosyası ve sürüm)
+  aktarılmadı; bir depo başka bir sürecin kendi dosyasına yazdıklarını görmez, tek dosyaya yazan iki süreç birbirinin
+  değişikliklerini kaybeder. Bir masaüstü uygulaması kendini tek örnekli yapar (`App::single_instance`).
+- `scope` parametresi yoktur: bir depo tutamaçları yaşadıkça yaşar (Rust'ın sahipliği); sonuncusu bırakılınca dosyası
+  başka bir depoya açılır. `preferencesDataStore` ve `dataStore` kendilerininkini program boyunca tutar.
+- Değeri başka türden olan bir anahtarın `Preferences.get`'i null verir (Kotlin'in denetimsiz dönüşümü değer
+  kullanılırken fırlatır).
+- Göçler işçideki engelleyen çağrılardır (`shouldMigrate`, `migrate`, `cleanUp` askıya alınmaz);
+  `SharedPreferencesMigration` yoktur (KompozR uygulamalarının SharedPreferences'ı yoktur).
+- Web: bir depo sayfanın `localStorage` değeridir (base64), yazmaları arayüz iş parçacığında eşzamanlıdır (web'de bunun
+  için işçi yoktur); bütün köken için birkaç megabayt; depolaması olmayan korumalı bir çerçeve `IOException` ile
+  başarısız olur.
+- Bir yazma sırasında çökme eski dosyayı bırakır (yeniden adlandırma atomiktir); yeniden adlandırmadan sonra klasörün
+  eşitlenmesi Linux, macOS ve Android'de yapılır (Windows'ta klasör eşitleme yoktur: `MoveFileEx`'in yeniden
+  adlandırması verdiğidir).
+
 ## Gizli bilgi deposu
 
 - Burada sınamanın kendi Secret Service'ine (tamamlanan, kapatılan, iptal edilen istemlerle) ve masaüstünün GNOME
-  Keyring'ine karşı sınandı; anahtar zinciri ve Kimlik Bilgisi Yöneticisi arka uçlarının sınamaları CI'da çalışır;
-  Android'in Keystore dosyaları en çok öykünücüde ve bir telefonda elle denendi.
+  Keyring'ine karşı sınandı; anahtar zinciri ve Kimlik Bilgisi Yöneticisi arka uçlarının sınamaları sürekli
+  tümleştirmede çalışır; Android'in Keystore dosyaları en çok öykünücüde ve bir telefonda elle denendi.
 - Webde yoktur (`Unavailable`): bir sayfanın, kendi betiklerinin okuyamadığı bir deposu yoktur. Dışarı verilemeyen bir
   WebCrypto anahtarıyla IndexedDB seçilmedi: o anahtarı kökenin her betiği yine kullanabilir, yalnızca daha güvenli
   görünürdü.
 - Linux: gizli bilgiler oturum veri yolundan Secret Service'in `plain` oturumuyla geçer (libsecret'in şifreli oturumu
   Diffie-Hellman ve AES ister, KompozR bu şifrelemeyi taşımaz); veri yolu kullanıcının kendisinindir. İstem
   uygulamanın hiçbir penceresine bağlı değildir. Secret portalı (`org.freedesktop.portal.Secret`) kullanılmaz: bir
-  Flatpak'ın `--talk-name=org.freedesktop.secrets` izni olmalıdır, yoksa `Unavailable` alır. Varsayılan koleksiyon
-  yoksa yapılan koleksiyonun adı "Login"dir.
+  Flatpak'ın `--talk-name=org.freedesktop.secrets` izni olmalıdır, yoksa `Unavailable` alır (aşama 20:
+  `kompoz package linux`'un Flatpak'ı, uygulamada `secrets` kütüphanesi varsa bu izni ister; başka yolla yapılan
+  bir Flatpak kendisi istemelidir). Varsayılan koleksiyon yoksa yapılan koleksiyonun adı "Login"dir.
 - macOS: öğeler oturum anahtar zincirinindir (veri koruma anahtar zinciri yetkili, imzalı bir program ister). Erişim
   listeleri onları yapan programdır; bu yüzden başka bir derleme (başka imzalı ya da imzasız) için sistem sorar;
   reddedilen istem `UserCanceled` yanıtını verir.
@@ -1029,6 +1342,30 @@ yerlerde desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl his
 - Linux: feedbackd aracılığıyla (Phosh ya da Plasma Mobile telefonlar); gerçeğiyle hiç çalıştırılmadı. Masaüstünde yok.
 - Windows: yok. `VibrationDevice` telefonlar içindir; bilgisayarların titreşimli dokunmatik yüzeylerine ulaşmaz.
 
+## Ses çıkışı (AudioTrack)
+
+PulseAudio'nun boş çıkışında ve sürekli tümleştirme makinelerinin çıkışlarında duyuldu (Windows ve macOS makinelerinde
+çıkış olmayabilir: sınama bunu söyler ve geçer); 2026-12-25'te gerçek aygıtlarda da denendi: bir telefon (aygıt
+sınaması ve AAudio'dan temiz duyulan bir ton), bir Linux dizüstünün hoparlörü (PipeWire'ın pulse sunucusundan temiz
+duyulan bir ton) ve bir Windows 11 bilgisayar (aynı ton, WASAPI'den). (aşama 20) Bir Android öykünücüsünde, sürekli
+tümleştirmenin öykünücü işinde (`cargo xtask android audio-check`): aygıt sınaması AAudio'da (geri çağrısı kareleri
+aygıtın hızında çeker), öykünücünün ses kartı makinede bir WAV dosyasına kaydedilir ve sınamanın 440 Hz'lik tonu onda
+bulunur — yerelde API 36 öykünücüsünde denendi; sürekli tümleştirmenin (API 34) öykünücü işi onu çalıştırır.
+
+- Yalnızca `MODE_STREAM` vardır: `MODE_STATIC` (bir kez yüklenen bütün bir ses), `ByteBuffer` ile yazma, işaretler,
+  dönemsel konumlar, döngü noktaları ve `setPlaybackRate` yoktur. Doğrusal PCM dışındaki kodlamalar (AC-3, Opus, …)
+  geri çevrilir.
+- İkiden çok kanal ikiye karıştırılır; macOS her zaman iki kanal açar (tek kanal ikisinde de çalar).
+- Linux'ta PulseAudio'nun kütüphanesi gerekir (`libpulse.so.0`; PipeWire'ın pulse sunucusu yeter): yoksa `build()`
+  `NoOutput` ile başarısız olur. `KOMPOZ_AUDIO_SINK` varsayılandan başka bir çıkışı adlandırır.
+- Akışın adı ve rolü PulseAudio'ya, PipeWire'a ve Windows'un oturumuna ulaşır; macOS ikisini de göstermez, Android'de
+  ve web'de ad yoktur. AAudio kullanım ve içerik türünü alır; Windows onları kendi az sayıdaki akış türüne eşler.
+- `getPlaybackHeadPosition` çıkışa verilen kareleri sayar, `getTimestamp` platformun bildirdiği çıkış gecikmesini
+  çıkarır: bunun duyulana ne kadar yakın olduğu aygıta bağlıdır.
+- Web'de `WRITE_BLOCKING` bekleyemez (sayfanın tek iş parçacığı vardır): `WRITE_NON_BLOCKING` gibi sığanı alır.
+  Tarayıcı bir `AudioContext`'i ancak kullanıcı sayfaya dokunduktan sonra başlatabilir.
+- Ses düzeyi (`setVolume`) örneklere uygulanır; sistemin akış ses düzeyi kullanıcınındır.
+
 ## QR kodları ve kamera
 
 Kodlayıcı ve çözücü ISO 18004'ün örneğiyle, her sürüm ve düzeyle ve çizilmiş resimlerle (döndürülmüş, perspektif
@@ -1042,45 +1379,55 @@ Android telefon).
 - Bir kod karede modül başına yaklaşık 3 piksel ister (sınanan en azı; sürüm 10 bir kod: 200 piksel kadar
   genişlik); bulanıklık ve parlama yerel eşiklerin izin verdiği kadar okunur, ML Kit'in yaptığı bulanıklık gidermesi
   yoktur.
-- `QrScanner` UI iş parçacığının dışında bir seferde bir kare okur: arada gelen kareler gösterilir, okunmaz. Bir karedeki
-  ilk kodu bildirir (`decodeQrCodes` hepsini verir).
+- `QrScanner` arayüz iş parçacığının dışında bir seferde bir kare okur: arada gelen kareler gösterilir, okunmaz. Bir
+  karedeki ilk kodu bildirir (`decodeQrCodes` hepsini verir).
 - Kameralar: uygulama başına bir seferde bir tane; fener, yakınlaştırma, odak ya da pozlama denetimi yoktur; karelerin
   boyutu kameranın 1280 × 720'ye en yakın olanıdır.
 - Android: `android.permission.CAMERA` iznini uygulamanın kendi bildirim dosyası istemelidir; iznin gerekçesi, ilk
-  "hayır"dan sonra tarayıcının kendi metnidir (Android'in `shouldShowRequestPermissionRationale`'ı).
+  "hayır"dan sonra QR tarayıcısının kendi metnidir (Android'in `shouldShowRequestPermissionRationale`'ı).
 - macOS: Info.plist'inde `NSCameraUsageDescription` olmayan bir uygulama paketi kamera alamaz (sormak uygulamayı
   kapatırdı); uçbirimden çalıştırılan bir programa izni uçbirim verir.
 - Linux: YUYV ya da Motion JPEG veren V4L2 aygıtları (her UVC web kamerası); PipeWire kamera portalı kullanılmaz, bu
-  yüzden bir Flatpak `--device=all` ister. İzin aygıt dosyasınındır: sorulmaz; `DeniedPermanently` kullanıcının `video`
-  grubunda (ya da oturum yerinin ACL'sinde) olmadığı anlamına gelir.
-- Windows: Media Foundation kaynakları; reddeden gizlilik ayarı `DeniedPermanently` olarak görünür, sayfası tarayıcının
-  düğmesiyle açılır.
-- Web ve ekransız çalışma: kamera yok (`LocalCamera.current.isAvailable()` yanlıştır; tarayıcı bunu söyler).
+  yüzden bir Flatpak `--device=all` ister (aşama 20: `kompoz package linux`'un Flatpak'ı, uygulamada `camera`
+  kütüphanesi varsa bunu ister: yalnızca kamerayı değil, her aygıtı). İzin aygıt dosyasınındır: sorulmaz;
+  `DeniedPermanently` kullanıcının `video` grubunda (ya da oturum yerinin ACL'sinde) olmadığı anlamına gelir.
+- Windows: Media Foundation kaynakları; reddeden gizlilik ayarı `DeniedPermanently` olarak görünür, sayfası QR
+  tarayıcısının düğmesiyle açılır.
+- Web ve ekransız çalışma: kamera yok (`LocalCamera.current.isAvailable()` yanlıştır; QR tarayıcısı bunu söyler).
 
 ## Panoyu izlemek ve tek örnek
 
 - Pano değişiklikleri her platformun bildirme yoluna bağlıdır, ama her platform bildirmez:
-  - ext-data-control ya da wlr-data-control'ü olmayan Wayland bileşikleri (GNOME'un Mutter'ı) yalnız odaktaki
+  - ext-data-control ya da wlr-data-control'ü olmayan Wayland birleştiricileri (GNOME'un Mutter'ı) yalnız odaktaki
     istemciye bildirir: `watchSupport()` `WhileFocused` döner; uygulamanın klavye odağı yokken yapılan bir değişiklik,
     odak geri gelince tek bir değişiklik olarak görünür (metin aynıysa hiç görünmez).
   - X11 yalnız CLIPBOARD'u izler, PRIMARY'yi izlemez: KompozR'ın birincil seçim için bir API'si yok.
   - macOS bildirmez: dinleyen varken panonun değişiklik sayacı yarım saniyede bir okunur.
-  - Android 10 ve sonrası yalnız öndeki uygulamaya (ya da giriş yöntemine) bildirir.
+  - Android 10 ve sonrası yalnız öndeki uygulamaya (ya da giriş yöntemine) bildirir: `watchSupport()` `WhileFocused`
+    döner; bu arada başka bir uygulamada kopyalanan bir içerik, uygulamanın penceresi odağı geri alınca tek bir
+    değişiklik olarak görünür (panodaki içeriğin tanımının zaman damgasından bulunur, Android 8 ve sonrası, içerik
+    okunmadan; bu arada boşaltıldıysa hiç görünmez).
   - Web'de olay yok; panoyu bir hareket olmadan okumak kullanıcıya sorar: `Unsupported`.
 - Pano değişiklikleri testlerde X11'de, Wayland'de (data-control ile ve onsuz) ve başsız çalıştı; Windows'unki ve
-  macOS'unki CI için derlenir ama henüz bir masaüstünde denenmedi, Android'inki henüz bir telefonda denenmedi.
+  macOS'unki sürekli tümleştirme için derlenir ama henüz bir masaüstünde denenmedi, Android'inki henüz bir telefonda
+  denenmedi.
 - `watchSupport()` içerik oluşturulurken okunur: platformun geri çağrıları sonradan değişirse onu izlemez.
 - Tek örneğin sonraki bir başlatması testlerde Linux'ta (oturum veri yolu, yoksa soyut bir soket) duyuldu; Windows'un
-  adlı borusu ile macOS'un soketi, yeniden açılması ve açılan URL'leri yalnız CI için derlenir; Android'in yeni
-  niyetleri (intent) henüz bir telefonda denenmedi.
+  adlı borusu ile macOS'un soketi, yeniden açılması ve açılan URL'leri yalnız sürekli tümleştirme için derlenir;
+  Android'in yeni niyetleri (intent) henüz bir telefonda denenmedi.
 - macOS'ta yeniden açılan (Dock simgesi, Finder) ya da URL'lerle açılan bir uygulama, tek örnek istese de istemese de
-  hep sonraki bir başlatma olarak bildirilir: sistem bir paketin tek örneğini tutar. Bir terminalden birden çok kez
+  hep sonraki bir başlatma olarak bildirilir: sistem bir paketin tek örneğini tutar. Bir uçbirimden birden çok kez
   çalıştırılan bir program yeniden açılan bir paket değildir: yalnız isterse tek örnektir.
 - Windows'ta muteks ve boru oturumundur: başka bir kullanıcı, ya da aynı kullanıcı başka bir oturumda, kendi örneğini
   çalıştırır. Sonraki başlatma ilkinin onu işleyip işlemediğini bilemez: boru komut satırını alınca biter.
 - X11'de sonraki başlatmanın başlatma kimliği pencereye konur ve `_TIME`'ı isteğin zamanıdır; uygulamalardan gelen
   `_NET_ACTIVE_WINDOW`'u yok sayan pencere yöneticileri pencereyi öne getirmez.
-- Web'de yoktur (her sekme kendi uygulamasıdır), başsız da yoktur (her çalıştırma kendinindir).
+- Web'de yoktur (her sekme kendi uygulamasıdır). Başsız her çalıştırma kendinindir, `KOMPOZ_HEADLESS_SINGLE_INSTANCE` bir
+  grup adı vermedikçe: o zaman o grubun başsız çalıştırmaları birbirini bulur (sahiplendikleri ad
+  `<uygulama kimliği>.headless.<grup>`'tur, her sistemin kendi yoluyla), ekranda çalışan uygulamayı da başka bir
+  grubun çalıştırmalarını da hiç bulmaz. Uygulamanın çizicisi pencere olmasa da başlar; bu yüzden devrin testi bir GPU
+  aygıtı ister: sürekli tümleştirme onu Windows'ta ve macOS'ta çalıştırır; Linux'un test işinde aygıt yoktur (orada
+  atlanır), test bir Linux masaüstünde çalıştı.
 
 ## Bildirimler ve uzun işler
 
@@ -1090,19 +1437,29 @@ Android telefon).
 - Linux: `value` ipucunu ilerleme çubuğu olarak çizdiği bilinen yalnızca dunst ve SwayNC'dir; başka yerlerde (KDE
   Plasma, GNOME, mako) yüzde metnin altına yazılır. KDE'nin iş ilerlemesi (JobView) kullanılmaz. Eylemleri olmayan
   bir sunucu (`notify-osd`, kimi küçük sunucular) düğme göstermez. Flatpak'te portalın bildirimleri her masaüstünde
-  yeniden uyarmadan güncellenemez ve ilerlemeleri yoktur.
-- Windows: uygulama kapandıktan sonra tıklanan bir toast onu yeniden başlatmaz (bunun için uygulamaya kayıtlı bir COM
-  etkinleştiricisi gerekir); uygulama çalışırken düğmeler ve tıklamalar ona ulaşır. Paketlenmemiş bir uygulama
+  yeniden uyarmadan güncellenemez ve ilerlemeleri yoktur. Uygulamanın simgesi, bildirimler başlarken `XDG_DATA_HOME` ve
+  `XDG_DATA_DIRS`'in bir simge teması klasöründe kimliğiyle aranır (yoksa kurulmamış bir paketin programının yanında);
+  uygulama çalışırken kurulursa bir sonraki açılışta görülür. `desktop-entry`'yi ve `image-data`'yı yok sayan bir
+  sunucu (kimi küçük sunucular) yalnızca uygulamanın adını ve türünün simgesini gösterir. Bir bildirimin kendi resmi
+  (`largeIcon`) veri yolundan sıkıştırılmadan, her yönde en çok 256 piksel olarak geçer.
+- Windows: uygulama kapandıktan sonra tıklanan bir bildirim balonu onu yeniden başlatmaz (bunun için uygulamaya kayıtlı
+  bir COM etkinleştiricisi gerekir); uygulama çalışırken düğmeler ve tıklamalar ona ulaşır. Paketlenmemiş bir uygulama
   AppUserModelID'sini ilk bildirimde kullanıcının `Software\Classes\AppUserModelId` anahtarına kaydeder (Windows App
-  SDK'nın yaptığı gibi); orada kalır. Bir toast'un düğmeleri değişince yerinde değil, yeniden (açılır pencere
-  olmadan) gösterilir.
+  SDK'nın yaptığı gibi); orada kalır. Bir bildirim balonunun düğmeleri değişince yerinde değil, yeniden (açılır pencere
+  olmadan) gösterilir. Paketlenmemiş bir uygulamanın oradaki simgesi (`IconUri`'si) uygulamanın simgesidir (kendi
+  simgesi, yoksa penceresininki, o da yoksa tepsi simgesininki), önbellek klasöründe bir PNG: bunların hiçbiri olmayan
+  bir uygulamanınki Windows'un kendisininkidir. Bildirimlerinin kendi resimleri (`appLogoOverride`) aynı klasörde, her
+  resim için bir PNG dosyasıdır ve orada kalır.
 - macOS: ilerleme çubuğu yok (Bildirim Merkezi'nde yoktur): yüzde metnin altına yazılır. Bir uygulama paketi dışında
   çalışan bir program bildirimleri `osascript` ile gösterir (Script Editor'ünkü olarak): düğme yok, tıklama geri
-  gelmez, güncelleme ve kaldırma yok. Bir düğmenin tıklanması uygulamayı öne getirmez.
+  gelmez, güncelleme, kaldırma ve kendi resmi (`largeIcon`) yok, simgesi Script Editor'ünküdür. Bir düğmenin tıklanması
+  uygulamayı öne getirmez.
 - Android: çerçevenin `Notification.Builder`'ı (AndroidX yok); gruplama, büyük resimler, satır içi yanıtlar, kişiler
   ve mesajlaşma biçemleri sunulmaz. Bir `DataSync` işinin Android 15'te günde altı saati vardır; `ShortService`'in üç
   dakika kadar; sonra işler iptal edilir. Uygulamanın süreci öldürülürse işleri biter (süreçteki iş parçacıklarıdır,
-  WorkManager'ın işi değil: hiçbiri sürdürülmez).
+  WorkManager'ın işi değil: hiçbiri sürdürülmez). Küçük simge uygulamanın `dev.kompozr.notification_icon`
+  meta-data'sıdır, yoksa bir zil: başlatıcı simgesi alınmaz (durum çubuğu yalnızca saydamlığını çizer, tam renkli bir
+  simge beyaz bir kare olurdu).
 - Web: düğme yok (bir sayfanın bildirimlerinin yoktur; yalnızca bir service worker'ınkilerin vardır), ilerleme çubuğu
   yok (yüzde metinde; her güncelleme, bildirimin etiketiyle sessizce yeniden gösterilmesidir, en çok saniyede bir),
   kanal yok; Android için Chrome'da hiç yok (yalnızca bir service worker'ınkileri gösterir). Windows'taki Chrome ve Edge bir
@@ -1111,11 +1468,12 @@ Android telefon).
   parçacığında çalışır: orada `sleep` hemen döner ve iş tek bir turda sonuna kadar çalışır; bu yüzden bildirimi
   ilerlemesini değil, yalnızca işin bittiği yeri gösterir (bir kez ekrana çıkar, dört saniye sonra kaldırılır).
   İlerlemesi görünecek bir iş `launchForegroundJob`'undur (bir eşyordam: gecikmeleri gerçek zamanlayıcılardır).
-  Gizli bir sayfa kare çizmez; eşyordamlarını bir worker'ın zamanlayıcısı zamanında uyandırır. Sayfanın Notification
+  Gizli bir sayfa kare çizmez; eşyordamlarını bir işçinin zamanlayıcısı zamanında uyandırır. Sayfanın Notification
   API'ye verdiği ve gizli bir sayfanın turları başsız denetlenir (`cargo xtask web notifications-check`); Windows'taki
   Edge'in sonra gösterdiği (bildirim merkezinde ilerleyen yüzde, ekrana çıkan bildirimin ilk hâli) elle denetlendi,
-  burada değil.
-- Headless ve testlerde: bildirimler gösterilmez, yazılır (her headless platform başlarken izinli bir
+  burada değil. Uygulamanın simgesi sayfanın `<link rel="icon">`'udur; yalnızca sitenin kendi simgesini gösteren bir
+  tarayıcı (Safari) onu da bir bildirimin kendi resmini de yok sayar.
+- Başsız çalışmada ve testlerde: bildirimler gösterilmez, yazılır (her başsız platform başlarken izinli bir
   `RecordingNotifications`); okumak isteyen test kendininkini verir (`set_notifications_backend`).
 
 ## Fareyle kaydırma
@@ -1164,26 +1522,85 @@ Android telefon).
 - Masaüstünde açılır pencereler ve iletişim kutuları penceresinin katmanlarıdır (kendi pencereleri değil): onların
   `LocalWindowInfo`'su pencereninkidir.
 
+## Yayın alıcıları
+
+- Yalnızca uygulama çalışırken çalışma zamanında kaydedilen alıcılar (`registerReceiver`,
+  `ContextCompat.registerReceiver`): manifestte bildirilen alıcı, uygulamayı başlatan yayın ve `goAsync()` yok (yanıt,
+  `onReceive`'in dönerken bıraktığıdır). Yayın göndermek (`sendBroadcast`, `sendOrderedBroadcast`) yok.
+- `onReceive` UI iş parçacığında çalışır: `registerReceiver`'a verilen bir `Handler` ana döngünün olmalıdır
+  (`Handler(Looper.getMainLooper())`, var olan tek `Looper`); UI iş parçacığı dışında kaydedilen bir alıcı kaydedilmez.
+- Bir sonucun ve bir intent'in ekleri KompozR'ın `Bundle`'ıdır (kaydedilen durumun değerleri): bir tam sayı sığıyorsa
+  `Int`, sığmıyorsa `Long` olarak, bir kayan noktalı sayı `Double` olarak (Android'in verdiği bir `Float` ondalık
+  değeriyle gelir), bir `Char` `String` olarak geçer; türleri karışık bir liste ve `Bundle` dışındaki bir `Parcelable`
+  (bir `Uri` metni olarak gelir) taşınmaz. Bir intent'in `data`'sı metnidir (`dataString`); bileşeni, türü, klip
+  verisi ve seçicisi okunmaz.
+- Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Android'de yalnızca öykünücüde
+  denendi (CI'ın yayın denetimi: `am broadcast`'ten sıralı bir yayın, öncelikleri, izinleri ve sonucun ekleri,
+  uygulama duraklayınca alıcının gitmesi); henüz gerçek bir telefonda Konrul ile denenmedi.
+
+## JSON
+
+- kotlinx.serialization.json'ın öğe API'si ve bir Rust uygulamasının kendi türleri için türlü serileştirmesi
+  (`#[derive(Serializable)]`, `Json.encodeToString(value)`, `Json.decodeFromString<T>(text)`:
+  [türlü JSON başvurusu](reference/tr/json-serialization.md)). Olmayanlar: `SerializersModule` (bağlamsal
+  serileştiriciler, açık çok biçimlilik: çok biçimlilik mühürlü bir enum'dur, varsayılanı `#[default_deserializer]`),
+  `JsonTransformingSerializer`, `JsonContentPolymorphicSerializer`, JSON'dan başka biçimler, demetler. Kotlin
+  sözdiziminin `@Serializable` sınıfları savedstate'indir (`Saveable`): onlardan birinin `Json.encodeToString(value)`'ı
+  türlü yola çevrilmez. `Json { … }` içinde `prettyPrint`, `prettyPrintIndent`, `allowSpecialFloatingPointValues`,
+  `encodeDefaults`, `explicitNulls`, `ignoreUnknownKeys`, `classDiscriminator`, `coerceInputValues`,
+  `useAlternativeNames` ve `decodeEnumsCaseInsensitive` var; `isLenient`, `allowComments`, `allowTrailingComma`,
+  `allowStructuredMapKeys`, `useArrayPolymorphism`, `classDiscriminatorMode` ve adlandırma stratejileri (yerine bir
+  türün `#[serial_names]`'i) yok; `JsonUnquotedLiteral` ve akışların `decodeFromStream` / `encodeToStream`'i de yok.
+- Bir `@Serializable` değerin kayan noktalı sayısı serde_json'ın yazdığı gibi yazılır (`1e+16`, `0.1`), bir
+  `Double`'dan yapılan öğeninki Kotlin'in yazdığı gibi (`1.0E16`); bir `NaN` reddedilir (serde_json `null` yazar).
+- Okuma her zaman katı RFC 8259'dur. Bir belge 512 düzey iç içe dizi ve nesne içerebilir; daha derini reddedilir (bir
+  `SerializationException`), kotlinx ise yığın bitene kadar sürer. Bir nesnede iki kez geçen bir anahtar ilk yerini
+  ve son değerini korur, kotlinx'in eşlemi gibi.
+- Çıplak bir `null` ile `put(anahtar, null)` Rust'ta belirsizdir: `JsonNull` yazın (`put(anahtar, JsonNull)`) ya da
+  türlü bir null (`null as String?`).
+- Bir hatanın iletisi kotlinx'in biçimindedir (`Unexpected JSON token at offset …: … at path: …`), satır ve sütun
+  eklenmiştir; sözcükleri her zaman kotlinx'inkiyle birebir aynı değildir.
+
+## Başka bir uygulamanın içerik sağlayıcısı (ContentResolver)
+
+- Yalnızca `ContentResolver.call` (URI ile ve yetkiyle): bir sağlayıcının `query`, `insert`, `update`, `delete`,
+  `openInputStream` / `openOutputStream`, `getType`, gözlemcileri (`registerContentObserver`) ve
+  `acquireContentProviderClient` yok (bir `content://` URI'sinin baytlarını resim ve varlık yükleyicileri Android'in
+  kendi yoluyla okur). Uygulamanın kendi içerik sağlayıcısını bildirmek de yok.
+- Çağrının `extras`'ında ve yanıtında geçen, yayınların taşıdığı gibi KompozR'ın `Bundle`'ıdır: bir tam sayı `Int` ya
+  da `Long`, bir kayan noktalı sayı `Double` olarak geçer; türleri karışık bir liste taşınmaz, bir yanıtta `Bundle`
+  dışındaki bir `Parcelable` (bir `Uri`, bir `PendingIntent`, bir dosya tanımlayıcısı) metni olarak gelir ve bir
+  `Binder` dışarıda kalır.
+- Çağrı, yapıldığı iş parçacığını sağlayıcı yanıtlayana kadar bekletir; KompozR onu uygulama için UI iş parçacığının
+  dışına taşımaz, süre sınırı da koymaz (Android'in binder çağrısı da koymaz). Sağlayıcının `SecurityException` ya da
+  `IllegalArgumentException` dışındaki bir istisnası sınıfının kısa adı ve iletisiyle gelir (bir Kotlin
+  `catch (e: Exception)` onu yakalar), kendi sınıfı olarak gelmez.
+- Masaüstlerinde ve web'de içerik sağlayıcı yoktur: çağrı `UnsupportedOperationException` fırlatır. Oralarda yerel bir
+  API bir Unix soketi ya da adlandırılmış bir borudur, Rust'ın standart kütüphanesiyle ulaşılır; KompozR'ın bunlar
+  için kendi satır protokolü istemcisi de, `java.net` soketleri için bir Kotlin sözdizimi de yoktur. Testin sahtesiyle
+  ve JNI'dan geçen baytların JVM birim testiyle denendi; henüz gerçek bir telefonda Konrul ile denenmedi.
+
 ## Akıcı ölçekleme
 
 - Canlı boyutlandırma yalnızca Linux'ta ölçüldü: iç içe bir KWin'de (Wayland ve Xwayland'i, 16 ms arayla 230
   boyutlandırma) her kare pencerenin aldığı boyuttaydı (hiçbiri gerilmedi ya da kesilmedi), istendikten 12–14 ms sonra
   (ortanca). Windows ve macOS derleniyor (çapraz hedefleriyle) ama henüz elle sürüklenmedi; GNOME'un Mutter'ı ve
   `_NET_WM_SYNC_REQUEST`'e uymayan diğer X11 pencere yöneticileri, önceki gibi, eski kareyi bir sonrakine kadar gösterir.
-- Pencerenin en küçük boyutu gösterilen ekrandan, her yerleşim geçişinden sonra bir kez bulunur (yerleşmiş ağacın
-  gezilmesiyle, ölçmeden): genişliği etiketler tek satırdayken en küçük doğal genişlik, yüksekliği her dikey kaydırıcının
-  içeriği başına kaydırılmış gibi bütün görünecek, hiçbir yüzen düğme üstünü örtmeyecek kadar. Okuyamadığını yalnızca en
-  küçük doğal boyutlarıyla alır: tembel listeler (doğaları gereği kayarlar), bir kaydırıcının dışındaki içerik, içeriği
-  ekran yüksekliğinin %90'ından fazlasını isteyecek bir kaydırıcı (o da doğası gereği kayar) ve Scaffold'unki ile
-  gezinme takımınınki dışındaki bir `SubcomposeLayout`'un oluşturduğu. Yükseklik pencerenin o anki genişliğinde gerekendir
-  (daha dar bir pencere daha fazlasını isteyebilir, bu da genişlik küçüldükçe verilir: pencerenin en küçük yüksekliği
-  sürüklenirken genişliğini izler). Çizilen, mürekkebiyle değil yerleşiminin sınırlarıyla okunur: genişliğini dolduran
-  ortalanmış bir metin, yanındaki yüzen bir düğmece örtülmüş sayılır (onu metni kadar geniş yapın). En küçük boyut
-  gösterilen ekran için bulunur: uygulamanın başka bir ekranı gösterildiğinde kendininkini bulur.
-- En küçük boyut içeriğin bir değişimini o durulduğunda izler: sorduğu bir düğümün yeniden ölçülmek istemesi (bir
-  animasyon, kayan bir tembel liste, gösterilen başka bir ekran) onu 200 ms (kare zamanıyla) sonra yeniden buldurur,
-  saniyede en çok beş kez, asla her karede değil; yeni bir pencere boyutu ise hemen. İçeriğin doğal boyutları o zaman
-  sorulur, her düğümünki bir kez (maliyeti ekranın düğüm sayısıyla artar; sürüm derlemesinde henüz ölçülmedi).
+- Pencerenin en küçük boyutu gösterilen ekrandan bulunur: genişliği etiketler tek satırdayken en küçük doğal genişlik,
+  yüksekliği en küçük doğal yükseklik; bir kaydırıcının içindeki hiçbir şey (dikey ya da yana, tembel ya da değil, iç
+  içe ya da değil) kaydırıcının kaydığı eksenden pay istemez — kayan bir ekran, çevresindekinin izin verdiği kadar
+  kısaltılabilir, içeriği kayar (o eksenin karşısında içeriği yine gerekeni ister: dikey bir kaydırıcıdaki geniş bir
+  satır genişliğini). Altındaki bir `NavigationSuiteScaffold`, hangi biçimi gösterirse göstersin, gezinmesinin en dar
+  biçimine göre yanıt verir (içeriğinin gereksinimi ve çubuğun yeri), böylece en küçük boyut o biçiminkidir. Yükseklik
+  pencerenin o anki genişliğinde gerekendir (daha dar bir pencere daha fazlasını isteyebilir, bu da genişlik
+  küçüldükçe verilir: pencerenin en küçük yüksekliği sürüklenirken genişliğini izler). En küçük boyut gösterilen ekran
+  için bulunur: uygulamanın başka bir ekranı gösterildiğinde, küçük de olsa büyük de, kendininkini bulur.
+- En küçük boyut içeriğin bir değişimini o durulduğunda, pencerenin boyutu ne olursa olsun izler (bir ekranın en küçük
+  boyutuna büyümüş bir pencere, pencere yöneticisince ya da elle, başka bir ekran daha azını isteyince yine
+  küçültülebilir): sorduğu bir düğümün yeniden ölçülmek istemesi (bir animasyon, kayan bir tembel liste, gösterilen
+  başka bir ekran) onu 200 ms (kare zamanıyla) sonra yeniden buldurur, saniyede en çok beş kez, asla her karede değil;
+  küçültülen bir pencere ise hemen. İçeriğin doğal boyutları o zaman sorulur, her düğümünki bir kez (maliyeti ekranın
+  düğüm sayısıyla artar; sürüm derlemesinde henüz ölçülmedi).
 - En küçük boyut için içeriğe sorulan doğal boyutlar hiçbir şeyi değiştirmez: bir yerleşimin onlar için ölçerken
   yazdığı (bir sekme satırının konumları, bir kaydırıcının genişliği) hiç uygulanmayan bir anlık görüntüde atılır.
   Ölçümünde başka yan etkileri olan bir yerleşim (başlatılan bir eşyordam, kendi önbelleği) onları gerçek ölçüme
@@ -1194,7 +1611,10 @@ Android telefon).
 - En küçük boyut, bir içeriğin neye ihtiyacı olduğunu söyledikleri yerde Compose'un doğal boyutlarıdır, fazla
   söyledikleri yerde KompozR'ınkiler: bir sütun çocuklarının genişliğini istedikleri bütün yükseklikle sorar (bir akış
   satırının öğeleri alt satıra geçer), bir resim (bir bitmap, Coil'in resimleri) ölçeklendiği için kendine yer istemez
-  (bir simge boyutunu korur), bir metin alanı metni için yer istemez (onu kaydırır), bir Vico grafiği de istemez
+  (bir simge boyutunu korur), bir metin alanı metni için yer istemez (onu kaydırır), bir yazının sözcükten uzun bir
+  parçası (içinde satır kırılabilecek bir yer olmayan 24 karakterden uzunu: bir dosyanın adı, bir bağlantı) istemez
+  (Compose'unki gibi sığmadığı yerde içinden kırılır; böyle bir parça taşıyan yazı da bütün tutulan bir etiket
+  sayılmaz), bir Vico çizelgesi de istemez
   (genişliğine sığar), bir düğme grubu taşma göstergesininkini, bir çip metin alanı en geniş çipininkini, gerekli bir
   boyut (`requiredWidth`) içeriğininkini ister (yerleşiminde olduğu gibi daha dar bir üst yerleşimden taşar) ve bir "en
   az" sınırı (`widthIn(min = …)`) sözcüklerin alt satıra geçebildiği yerde hiçbir şey istemez. Bir uygulamanın doğal
@@ -1239,19 +1659,183 @@ Android telefon).
   seçicisi kendi işidir), webde yalnızca tarayıcının sekmeyi açmaya izin verip vermediği (sayfanın yüklenip
   yüklenmediği değil). Android yereldeki bir dosyayı KompozR'ın `KompozFileProvider`'ıyla açar (açan uygulamaya izin
   verilen bir `content://` adresi).
+- (aşama 20) `openApp(packageName)` başka bir uygulamayı paket adıyla yalnızca Android'de açar; masaüstleri ve web
+  `OpenAppResult.Unsupported` yanıtını verir (oralarda uygulamaların onları başlatacak paket adları yoktur). Android
+  11+'da yalnızca uygulamanın `[package.metadata.kompoz.android.queries]` içinde adlandırdığı paketleri bulur
+  (ötekiler `NotFound`), Android'in arka plandan etkinlik başlatma sınırları da geçerlidir (uygulama öndeyken
+  çağırın). Telefonda `cargo xtask android open-app-check` ile denetlenir.
 - İçerikten tam ekran: masaüstü penceresi ve web (Fullscreen API: tarayıcının istediği gibi bir basıştan; sayfa
   Esc ile kendisi çıkar); Android'de sistem çubukları gizlenir (kaydırınca bir anlığına gelir). Telefon ve Windows
-  elle denenmedi.
+  elle denenmedi. Başsız tam ekran ya da büyütülmüş bir pencere başsız ekranı kaplar (`KOMPOZ_HEADLESS_SCREEN`,
+  varsayılanı 1920x1080; panelleri yoktur) ve yeniden serbest kalınca kendi boyutuna döner; orada bunu kendiliğinden
+  yapan bir tuş yoktur (F11 masaüstündeki gibi uygulamanındır: bir betiğin `key F11`'i uygulamanın işleyişine ulaşır).
+
+## Pencere arka planları
+
+`Window(backdrop = …)` KompozR'ın kendisinindir (Compose for Desktop'ta yoktur). `transparent` bir pencere ister;
+opak bir pencerenin arka planı bırakılır (bir kez günlüğe yazılır). `LocalWindowBackdrop.current.isBlurred` sistemin
+şu an bulanıklaştırıp bulanıklaştırmadığını söyler. (stage 20) Çerçeveli bir pencerenin bulanıklığı içeriğini (istemci
+alanını) kaplar, çevresindeki çerçeve sistemindir; çerçevesiz bir pencereninki pencerenin kendi şekli, `cornerRadius`'u
+(`WindowFrameStyle`'ınki ya da parametre), gölgesi için ayrılan yer hiçbir zaman değil; büyütülmüş ya da tam ekranken
+köşeleri düzdür.
+
+- Wayland: bileşikleyici bulanıklık yeteneğiyle sunuyorsa ext-background-effect-v1 (`set_blur_region`; KWin 6.5 ve
+  sonrası), yoksa KDE'nin `org_kde_kwin_blur`'ı (eski KWin); bölge, gölgenin yerinin içinde (pencere geometrisi)
+  pencerenin yuvarlak dikdörtgeninin satır satır dikdörtgenleridir (köşeler tam mantıksal piksellerle basamaklanır);
+  çerçeveli bir pencereninki (xdg-decoration üzerinden KWin'in sunucu taraflı süslemeleri) bütün yüzeyidir, KWin'in
+  çerçevesi onun dışındadır. İkisi de iç içe bir KWin'de gerçek ekran testleriyle denetlenir (protokol trafiğinde
+  bölgelerin satırları, ekran görüntülerinde çerçeveli pencerenin yarı saydam içeriği ve bileşikleyicinin çerçevesi). Malzemeyi bileşikleyici seçmez: her malzeme
+  bileşikleyicinin tek bulanıklığıdır, gücü kullanıcınındır (KWin'in bulanıklık efektinin ayarları). GNOME'un
+  Mutter'ı, Weston ve wlroots bileşikleyicileri (bu yazıldığında) iki protokolü de sunmaz: pencere yalnızca saydam
+  kalır. KWin 6.8'de elle denendi (ext-background-effect); KDE'nin kendi protokolü yalnızca onu artık sunmayan
+  KWin'in sanal oturumuyla.
+- X11: istemci penceresinde KWin'in `_KDE_NET_WM_BLUR_BEHIND_REGION`'ı (gölgenin yerinin içinde yuvarlak bölgesi
+  dikdörtgenlerle; çerçeveli bir pencerenin bütün istemci alanı, çerçeve pencere yöneticisinindir); KWin'in bulanıklık
+  efekti yüklüyken okunur (efekt özelliği kök pencerede duyurur; KompozR onun gelip gidişini izler). Öteki pencere
+  yöneticileri ve bileşikleyiciler (picom'un kendi kuralları dışında) onu yok sayar. KWin'in Xwayland'inde elle
+  denendi; çerçevesiz ve çerçeveli bir pencerenin bölgesi (ikincisinin çevresinde `_NET_FRAME_EXTENTS`) X11 ekran
+  testleriyle denetlenir.
+- Windows 11 22H2 ve sonrası: saydam bir pencerenin DirectComposition içeriğinin arkasında DWM'nin sistem arka planı
+  (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt; `Blur` ve macOS'un malzemeleri en yakınına eşlenir), DWM'nin
+  çerçevesi istemci alanına genişletilmiş olarak (onunla ince bir kenarlık ve DWM'nin gölgesi gelir). Çerçeveli bir
+  pencere arka planla açıldığında standart başlık çubuğunu, düğmelerini ve boyutlandırma kenarlıklarını korur (malzeme
+  başlık çubuğunun altında da sürer, köşeler DWM'nin varsayılanıdır; çerçevesi açılırken seçilir: arka planı sonradan
+  verilen bir pencere, her saydam pencere gibi KompozR'ın başlık çubuğunu korur, malzeme onun altında); onda Windows'un
+  kendi menü çubuğu gösterilmez (menüleri uygulama çizer); çerçevesiz bir pencerenin köşeleri DWM'nindir (`cornerRadius`'a göre
+  yuvarlak, küçük ya da kare: 2 dp'nin altı kare, 6 dp'nin altı küçük), tam yarıçap değil; arka planla açılan bir
+  pencerenin DWM'nin gölgesi olur, KompozR `shadow` için yer ayırmaz. Acrylic yalnızca pencere etkinken görünür (DWM etkin olmayanı düz doldurur); saydamlık efektleri kapalıyken ya
+  da yüksek karşıtlıkta DWM onu yine düz doldurur (`isBlurred` yanlış). Cam pencerenindir: işaretçi, saydam bir
+  pencerenin boş yerlerinden geçtiği gibi ondan geçmez. Windows 10, wine ve katmanlı bir pencere (DirectComposition'ın
+  olmadığı yerde): yalnızca saydam. Yalnızca CI'nın Windows'unda (ve özniteliği reddeden wine'da) denendi.
+- macOS: uygulamanın görünümünün altında bir NSVisualEffectView (pencerenin arkasıyla karışan, hep etkin tutulan);
+  malzemesi arka planınkidir (`Blur` `underWindowBackground`, `Acrylic` `hudWindow`, `Mica` `windowBackground`,
+  `MicaAlt` `underPageBackground`), çerçevesiz bir pencerenin köşeleri katmanıyla (`cornerRadius`'uyla) yuvarlanır;
+  başlıklı bir pencerenin görünümü içeriğini AppKit'in başlık çubuğunun altında doldurur. Saydamlığı azalt açıkken
+  AppKit düz bir renk çizer (`isBlurred` yanlış). Yalnızca CI'nın macOS'unda denendi (çerçevesiz ve başlıklı bir
+  pencere). `WindowFrameStyle(resizeBand = false)` KompozR'ın şeridini kaldırır, ama AppKit boyutlandırılabilir bir
+  pencereyi kenarlarından yine boyutlandırır.
+- Web ve Android: hiçbir şey (pencere, sayfa ya da etkinlik olduğu gibi kalır).
+
+## Platformun kendi bağlam menüleri
+
+`Modifier.platformContextMenu`, `PlatformContextMenu` ve `PlatformContextMenuRepresentation` KompozR'ın kendisinindir
+(Compose'da yok).
+
+- Linux'ta ve web'de gösterilecek platforma ait bir menü yoktur: `show` hayır der ve değiştirici `fallback`'ini çağırır
+  (bir masaüstü portalı ya da bir araç takımının menüsü masaüstününkini değil kendi görünüşünü çizerdi; orada dürüst
+  olan uygulamanın kendi menüsüdür). Başsız platform onları yalnızca `KOMPOZ_HEADLESS_CONTEXT_MENUS` öyle derse
+  gösterir.
+- İç içe menüler: en içteki açılır. Bir basışın uzun basışında hangi işleyicinin davranacağı KompozR'ın kendi
+  kuralıdır (`PointerInputChange.claimLongPress`/`claimLongPressForMenu`, Compose'da yok); basış inerken, basış
+  tüketilmeden alınır (tüketmek bir üst öğenin tıklamasını da alırdı): bir menü onda yalnızca içindeki hiçbir menü ya
+  da uzun basış işleyicisi onu almadıysa açılır (bir uzun tıklama, `detectTapGestures`'ın `onLongPress`'i, uzun
+  basıştan sonraki bir sürükleme, bir metnin seçimi); bu işleyiciler onu yalnızca içlerindeki bir menüye bırakır,
+  yoksa Compose'daki gibi birlikte davranırlar. Bir ipucunun uzun basışı (Material'ın) yalnızca ipucunu gösterir,
+  hiçbirini almaz: bir ipucunun çapasının çevresindeki menü onunla birlikte açılır.
+- Windows: pencerenin bir açılır menüsü (`TrackPopupMenuEx`), Windows'un menüleri gibi kipli (gösterilirken uygulama
+  bir zamanlayıcıyla adım atmayı sürdürür); koyu teması uygulamanın temasını (gece modu uygulanmış) uxtheme'in
+  belgelenmemiş `SetPreferredAppMode`/`FlushMenuThemes` işlevleriyle izler (Windows 10 1903'ten itibaren; öncekiler
+  açık). Radyo
+  öğeleri Windows'un noktasını gösterir, simgeler pencerenin DPI'sının küçük simge boyutunda bit eşlemlerdir. CI'ın
+  Windows testi gösterip kapatır; elle denenmedi.
+- macOS: görünümde açılan bir `NSMenu` (`popUpMenuPositioningItem:atLocation:inView:`), kipli (uygulama menünün izleme
+  kipinde bir zamanlayıcıyla adım atar). CI'ın macOS ekran testi denetler (gösterilir, uygulama adım atar, uygulama
+  kapatır); bir öğenin seçilmesi yalnızca elle.
+- Android: yüzen araç çubuğu (yüzen bir `ActionMode`, Android 6'dan itibaren). Alt menüsü yoktur: araç çubuğu bir alt
+  menünün öğelerini onun yerinde, ötekilerin arasında listeler; işaret göstermez (bir onay kutusu ya da radyo öğesi
+  orada düz bir öğedir) ve devre dışı öğeleri dışarıda bırakır. Simgeler yalnızca taşma panelindeki yazıların yanında
+  görünür, araç çubuğunun sırası yazıları gösterir (Android simgeleri yalnızca metin yardımı grubu için gösterir,
+  simgesi olan öğeler o gruba konur; sıra yalnızca kendi akıllı eyleminin simgesini gösterir). Yeri, Android'in
+  yerleştirdiği gibi çapanın üstüdür (yer yoksa altı). Menü olarak ekranın başka bir yerine dokunulduğunda (o dokunuş
+  dışarıda bırakılır) ya da geri tuşuna basıldığında kapanır; metin seçiminin araç çubuğu kalır. Yalnızca derleme
+  denetimleriyle denendi; liderin cihaz adımları bir telefonda denetler.
+- Başka uygulamaların metin eylemleri (`PlatformContextMenu.processTextActions`, Android 6'dan itibaren: uygulamanın
+  başlatabildiği `ACTION_PROCESS_TEXT` etkinlikleri, Compose'un listelediği gibi), `KompozFoundationFlags.isSmartSelectionEnabled`
+  açıkken (Compose'un bayrağı, menü kurulurken okunur) bir seçim kabının ve bir metin alanının öğelerinin ardından
+  gelir; parola alanında gelmez (Android'in metin görünümlerindeki gibi). Salt okunur bir metnin eylemi Compose'un
+  başlattığı gibi başlatılır; düzenlenebilir bir metninki KompozR'ın saydam bir etkinliğinden sonucu için başlatılır,
+  geri verdiği metin Android'in metin görünümlerinin yaptığı gibi seçimin yerine konur (Compose onu bırakır), geri
+  alma geçmişinde tek bir adım olarak. Compose `EXTRA_PROCESS_TEXT_READONLY`'yi metnin düzenlenebilir oluşu olarak
+  gönderir; KompozR onu Android'in metin görünümleri gibi gönderir (salt okunur metin için doğru). Öteki platformlar
+  hiçbirini sunmaz (macOS'un Hizmetler menüsü eklenmez). Yalnızca derleme denetimleriyle ve sahte bir platformla
+  denendi; liderin cihaz adımları bir telefonda denetler.
+- Kısayolların yazıları Windows'un ve macOS'un menülerinde görünür (orada tuş eşdeğerleri olarak), Android'in araç
+  çubuğunda görünmez; anımsatıcı harfler yalnızca Windows'un menüsünde.
+
+## Uygulamanın gece modu
+
+`set_default_night_mode` ve `NightMode` KompozR'ın kendisinindir (Compose'da yok; örnekleri AndroidX AppCompat'ın
+`setDefaultNightMode`'u, onun `MODE_NIGHT_AUTO_BATTERY`'si ve kullanımdan kalkmış `MODE_NIGHT_AUTO_TIME`'ı olmadan).
+
+- Uygulamanın `MaterialTheme`'inden ayarlanmaz: bir temanın renkleri "sistem koyu olduğu için koyu" ile "uygulama
+  seçtiği için koyu"yu ayıramaz. Uygulama onu kendi ayarından ayarlar.
+- Gece modu UI iş parçacığınındır (onun her ana makinesinin); başka bir iş parçacığında ayarlanırsa yalnızca o iş
+  parçacığının olur.
+- Android 12 ve sonrası: `UiModeManager.setApplicationNightMode`; sistem onu uygulama için açılışlar arasında saklar —
+  onu ayarlamayı bırakan bir uygulama `NightMode::FollowSystem` ayarlayana dek son modunda kalır. Yapılandırma
+  değişikliği etkinliğe `onConfigurationChanged` olarak yalnızca bildirimindeki `configChanges`'te `uiMode` varsa
+  ulaşır (KompozR'ın örneklerindeki gibi); yoksa etkinlik yeniden yapılır (her böyle değişiklikteki gibi uygulama
+  korunur). Android 10 ve 11: etkinliğin kendi yapılandırması (AppCompat'ın yolu); KompozR'ın öteki etkinlikleri (izin
+  isteği, başka bir uygulamanın metin eylemi) ve başka süreçlerin çizdikleri (sistemin seçicileri, paylaşım sayfası,
+  klavye, bildirimler) orada sisteme uyar. Kayan araç çubukları temalarını etkinliğin `android:isLightTheme`'inden
+  alır; KompozR onu bildirimdeki temanın üstünde uygulamanınki yapar. Yalnızca derleme denetimi; liderin cihaz adımları
+  bir telefonda denetler.
+- Windows: açılır menülerin koyu modu uxtheme'in belgelenmemiş tercih edilen uygulama modudur (Windows 10 1903'ten
+  itibaren) ve sürecindir: Windows'un açık bir sistemde tek bir menüyü ya da tek bir pencerenin menülerini koyu yapmak
+  için belgelenmiş bir yolu yok (`AllowDarkModeForWindow` yalnızca bir pencerenin sistemin koyu moduna uymasına izin
+  verir). Menü çubuğunun şeridi Windows'un çizdiği gibi kalır (açık: koyusu çubuğun uygulamaca çizilmesini ister).
+  Sistemin dosya pencereleri ve ileti kutuları sisteme uyar. Burada derleme denetimi; Windows testleri CI'da çalışır.
+- macOS: uygulamanın görünümü pencerelerini, menülerini, uyarılarını ve panellerini kapsar; başka süreçlerin çizdikleri
+  (bildirimler, korumalı alandaki bir uygulamanın açma ve kaydetme panelleri) onun kapsamında değil. Burada derleme
+  denetimi; macOS testleri CI'da çalışır.
+- Linux: platformun kendi menüsü yok (uygulama kendininkini `is_system_in_dark_theme` ile çizer). X11'de pencerenin
+  çerçevesi, pencere yöneticisi `_GTK_THEME_VARIANT`'ı okuyorsa uyar (Mutter, xfwm4; KWin onun yerine kendi renk
+  düzeni dosyasını okur, o ayarlanmaz). Wayland'da sunucu tarafı bir çerçevenin (KWin'in, xdg-decoration ile)
+  protokolde pencere başına teması yok: masaüstününki kalır (GNOME'da sunucu tarafı çerçeve yok: KompozR'ın kendi
+  başlık çubuğu uyar). Portalın pencereleri (dosya seçici) ve tepsinin menüleri (kabuğun çizdiği) masaüstüne uyar.
+- Web: sayfanın `color-scheme`'i tarayıcının çizdiklerini değiştirir (kaydırma çubukları, form denetimleri); sayfanın
+  kendi CSS medya sorguları (`prefers-color-scheme`) yine sistemin temasını söyler.
 
 ## Araçlar ve düzenleyiciler
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç
-  çalıştırılmadı; bildirimleri ve önizleme paneli çalışan bir IDE'de görülmedi.
-- VS Code: eklenti birim testleriyle sınanır; bildirimleri çalışan bir düzenleyicide görülmedi.
-- Kate: `.kt` dosyalarının KompozR vurgulamasına yönlendirilmesi çalışan bir Kate'te doğrulanmadı.
-- kompoz-lsp: tamamlama 400 öğeyle sınırlıdır; arayüz imzaları Rust türleriyle gösterilir; Kotlin satırlarına
-  yalnızca rustc'nin hataları (uyarıları değil) eşlenir; birkaç paketli bir çalışma alanında ilk paketin hedef
-  dizini kullanılır.
+  çalıştırılmadı; bildirimleri ve önizleme paneli çalışan bir IDE'de görülmedi. (aşama 20) Her Cargo çalışma
+  alanı için bir sunucusu ve bir LightEdit dosyası için sunucuyu dosyanın kendi dizininden araması yalnızca birim
+  testleriyle ve doğrulayıcıyla sınandı, çalışan bir IDE'de henüz denenmedi. Diskten yeniden başlatmadan
+  kurulunca (RustRover 2026.3) `.kr` renklendirmesi geldi ama kompoz-lsp zaten açık dosyalar için başlamadı (yeniden
+  başlatınca hepsi çalıştı); eklenti artık yüklenirken onlar için sunucuyu başlatıyor, kaldırılmadan önce de
+  sunucularını durduruyor: RustRover 2026.3'te yine böyle kurulunca (2026-12-25) açık `.kr` dosyası tam
+  renklendirmesini, tamamlamasını ve hatalarını yeniden başlatmadan aldı, sunucu kendiliğinden bulundu (yol
+  ayarlanmadan). Kaldırma yalnızca birim testleriyle sınandı.
+- VS Code: eklenti birim testleriyle sınanır; renklendirmesi, tamamlaması (paylaşılan adlar paketleriyle,
+  eklenen içe aktarmalar) ve hızlı düzeltmeleri çalışan bir VS Code'da kullanıldı (2026-12-25); bildirimleri orada
+  görülmedi.
+- Kate: `kompoz-lsp --kate`'in `.kr` dosyalarını vurgulaması ve sunucunun tamamlaması çalışan bir Kate'te kullanıldı
+  (2026-12-25). (aşama 20) Tamamlamanın yazdığı çağrılar, "add parentheses" seçeneği açıkken Kate'e kod parçacığı
+  olarak gider, Kate de onları durakları olmadan ekler: bu Kate 26.08'in dil istemcisinden okundu, orada henüz
+  denenmedi.
+- VS Code: (aşama 20) pencereye tek bir `kompoz-lsp` hizmet eder, onu başlatan dosya için bulunur: aynı pencerede
+  açılan ikinci bir Cargo çalışma alanının dosyalarına (klasörün içine yerleşmiş bir kopya) da o hizmet eder.
+- kompoz-lsp: (aşama 20) tamamlama, yazılana en iyi uyan 150 öğeyi verir ve daha çok yazıldıkça düzenleyicinin
+  yeniden sormasını ister (`isIncomplete`). Ön yüklemenin, kendi adında bir işlevi ya da kurucusu olmayan türlerini
+  sunmaz: `MutableState`, `State`, `SnapshotStateList`, `SnapshotStateMap` (elle yazıldıklarında çalışırlar, içe
+  aktarım da gerekmez).
+- kompoz-lsp: (aşama 20) üzerine gelince çıkan bilgi ve tamamlama, bir öğenin belgesini Rust belgesinden kurala göre
+  çevrilmiş olarak gösterir: bir parametre yalnızca belge ona kendine ait bir cümle ayırdığında ayrıca listelenir
+  (KompozR'ınkilerden 466 parametre), ötekiler açıklamanın metninde anlatılır; Rust'la yazılmış örnekler gösterilmez
+  (yerine her birleşenin, crate'inin `samples/` klasöründeki bir `.kr` dosyasında yazılmış örneği gösterilir:
+  çözülmüş bir çağrının kendi aşırı yüklemesininkiler, adın birkaç aşırı yüklemesi varsa her biri kendi aşırı
+  yüklemesiyle işaretli; örnek, dosyasının içe aktarmalarıyla değil öğenin paketinin joker içe aktarmasıyla
+  çevrilerek bulunur — çağrısı böyle çözülemeyen bir örnek her aşırı yükleme için gösterilir); Kotlin'in gösterdiği, Rust varsayılanının çevirisinden başka bir varsayılan öğenin
+  `Kotlin:` belge satırından gelir (882 parametre, aralarında foundation'ın tembel listeleri, ızgaraları ve sayfa
+  çeviricileri), ötekiler Rust varsayılanlarının çevirisidir. Bir çağrının tamamlanmasından sonra açılan imza yardımı
+  VS Code'da, Parameter Info olarak da RustRover ve CLion'da çalışır (yalnızca birim testleri ve doğrulayıcıyla
+  denendi, çalışan bir IDE'de henüz denenmedi); Kate'e komut gitmez (o, imza yardımını tamamlama listesinin içinde
+  kendisi gösterir), bir komutu çalıştırdığını söylemeyen hiçbir istemciye de gitmez.
+- (aşama 20) Test çalıştırıcısı (`kompoz::test::run_tests`, `tests!`), bir test süre sınırını aşınca bütün programı
+  bitirir: ondan sonraki testler çalışmaz. Her iş parçacığının nerede durduğunu yalnızca Linux, Android ve macOS'ta
+  söyler (Windows'ta yalnızca testi ve son adımını); web için derlenmiş bir test programının süre sınırı yoktur
+  (gözetleyecek bir iş parçacığı yok).
 - Sıcak yeniden başlatma ve önizlemeler: Windows ve macOS'taki dosya izleyiciler derlenir ama o sistemlerde
   çalıştırılmadı.
 - `kompoz` aracı crates.io'da yayımlanana dek Git deposundan kurulur; yeni bir uygulama da KompozR'ı, KompozR orada
@@ -1259,16 +1843,37 @@ Android telefon).
 
 ## Paketleme ve yayın
 
-- Windows, macOS ve Android paketleri yalnızca sürekli tümleştirmede (yayın iş akışında) oluşturulup denetlenir;
-  Linux ve web paketleri yerelde de denetlendi.
+- Windows ve macOS paketleri yalnızca sürekli tümleştirmede (yayın iş akışında) oluşturulup denetlenir; Linux ve
+  web paketleri yerelde de denetlendi, (aşama 20) Android'inkiler de: gösteri uygulamasının Gradle'sız derlenen
+  APK'sı bir telefona kuruldu (Xiaomi 14 Ultra; kaynakları denetlendi, medya sayfası oynatıldı).
+- (aşama 20) Gradle'sız Android, kendi Kotlin ya da Java kodu olmayan uygulamalar içindir (etkinlikleri içi boş
+  olarak KompozActivity'yi genişletir): başka her uygulama Gradle ile derlenir. Önceden derlenmiş köprüler
+  uygulamanın bağlandığı KompozR'ınkiler olmalıdır; yayımlananlar (`kompozr-android-bridges`) ise bir sürümünküdür
+  (0.4.0'ınki): başka bir KompozR kullanan bir uygulama (bir yoldan, o sürümden sonraki bir Git sürümünden) Gradle
+  ile, ya da o KompozR'ın deposundan yapılan köprülerle derlenir (`cargo xtask android bridges`; Gradle ve JDK
+  ister).
+- (aşama 20) Önceden derlenmiş paketlerden var olanlar: Linux için, x86_64, aarch64 ve ARMv7'de, beş pakette
+  GStreamer 1.28 ve WPE WebKit 2.54; Linux için x86_64 ve aarch64'te, Windows için x86_64 ve ARM64'te libmpv 0.42;
+  Windows için x86_64'te Mesa'nın lavapipe'ı ve Vulkan yükleyicisi; Android köprüleri. macOS için hiçbiri yoktur
+  (motorları sistemindir; libmpv Homebrew'unkidir), ARMv7 Linux için libmpv, ARM'daki Windows için lavapipe yoktur.
+  Linux paketleri Debian 12'de derlenir (glibc 2.36 ya da sonrası) ve GLib'i, GPU'nun ve ekranın kitaplıklarını, ses
+  sunucularınınkileri, yazı tiplerini ve C++ çalışma zamanını sisteme bırakır. .tar.gz'ye, AppImage'a ve Flatpak'a
+  ancak paket yapılırken aracın saklama yerinde kuruluysalar konurlar (değilse paketleme bunu söyler, uygulama
+  sisteminkini kullanır); .deb, .rpm ve AUR paketi onları her zaman sistemden ister. GStreamer paketlerinin
+  dışarıda bıraktıkları: "Video oynatıcı".
 - .deb, .rpm ve AUR paketleri dpkg-deb, rpmbuild ve makepkg'nin olduğu yerde yapılır (sürekli tümleştirme .deb ile
   .rpm'yi yapar; AUR paketi yalnızca Arch'ta yapılır, PKGBUILD'i her yerde yazılır) ve apt, dnf ya da pacman ile
   kurularak değil, açılıp programı çalıştırılarak denetlenir. Bağımlılıkları Debian'ın, RPM'in kitaplık adlarıyla ve
   Arch'ın adlarıyladır: başka dağıtımların paket adları farklıdır. AUR'un PKGBUILD'i yanındaki .tar.gz'yi adlandırır:
   yayımlamadan önce onu `source`'un söylediği yere (bir sürümün adresine) koyun.
-- libmpv ile oynatan bir uygulama onu AppImage'ında ve Flatpak'ında, masaüstünde olmayan gereksinimleriyle birlikte
-  taşır (yüz megabayt ya da daha fazla); derlemesinin yoluyla adlandırdığı bir kitaplık (Arch'ın mujs'u) taşınamaz,
-  sistemin olmalıdır. libmpv'li AppImage yalnızca sürekli tümleştirmede yapıldı (appimagetool geliştirme makinesinde
-  çalıştırılmadı).
+- libmpv ile oynatan bir uygulama onu AppImage'ında ve Flatpak'ında taşır: (aşama 20) kuruluysa aracın önceden
+  derlenmiş `libmpv` paketini (.tar.gz'de de), değilse sistemin libmpv'sini, masaüstünde olmayan gereksinimleriyle
+  birlikte (yüz megabayt ya da daha fazla); sisteminkinin, derlemesinin yoluyla adlandırdığı bir kitaplığı (Arch'ın
+  mujs'u) taşınamaz, sistemin olmalıdır. libmpv'li AppImage yalnızca sürekli tümleştirmede yapıldı (appimagetool
+  geliştirme makinesinde çalıştırılmadı).
+- .deb, WPE WebKit'i `libwpewebkit-2.0-1` adıyla önerir (ad Debian'ın paket dizininde denetlendi, 2026-12-26: bu
+  paketin `libWPEWebKit-2.0.so.1`'i WPE Platform API'sini içerir, -dev paketinde `wpe-platform-2.0` var). Yeterince
+  yeni olanı (2.54) yalnızca Debian forky ve sid'de var; trixie'ninki 2.48'dir (WPE Platform API'si yok: WebView
+  bunu çalışırken söyler), bookworm'da hiç yok. Bir Debian makinesine kurulup denenmedi.
 - `scripts/install.ps1` gözden geçirildi ama çalıştırılmadı (geliştirme makinesinde PowerShell yok).
 - İmzalama ve yayımlama için "Dağıtım ve imzalama" bölümüne bakın.

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's picture-in-picture (KompozPip), merged into the app's manifest: no permission (the app's activity allows
+     picture-in-picture itself: android:supportsPictureInPicture="true" in the app's manifest). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

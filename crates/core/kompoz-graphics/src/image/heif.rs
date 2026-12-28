@@ -82,13 +82,13 @@ fn thumbnails_of(b: &[u8], meta: &[([u8; 4], usize, usize)], item: u32) -> Vec<(
 }
 
 /// An item's `ispe` (its width and height as stored); none if it has none.
-fn spatial_extent(b: &[u8], meta: &[([u8; 4], usize, usize)], item: u32) -> Option<(i32, i32)> {
+pub(super) fn spatial_extent(b: &[u8], meta: &[([u8; 4], usize, usize)], item: u32) -> Option<(i32, i32)> {
     let (iprp_start, iprp_end) = child(meta, b"iprp")?;
     let iprp = iso_children(b, iprp_start, iprp_end);
     let (ipco_start, ipco_end) = child(&iprp, b"ipco")?;
     let properties = iso_children(b, ipco_start, ipco_end);
     let (ipma_start, ipma_end) = child(&iprp, b"ipma")?;
-    let version = b[ipma_start];
+    let version = *b.get(ipma_start)?;
     let flags = be32(b, ipma_start)? & 0xFF_FFFF;
     let count = be32(b, ipma_start + 4)?;
     let mut at = ipma_start + 8;

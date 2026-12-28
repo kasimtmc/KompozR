@@ -152,7 +152,7 @@ pub(crate) fn remember_equal<T: PartialEq + Clone + 'static>(made: T) -> T {
 /// A component's paint (Vico's `Fill`): a color, or a brush. In Rust `kompoz_vico::Fill` too; by this name in the
 /// prelude, beside Compose's `Fill` (the draw style).
 ///
-/// Kotlin: `plyg.kompozr.vico.Fill`
+/// Kotlin: `dev.kompozr.vico.Fill`
 #[derive(Clone, PartialEq, Debug, KotlinProperties)]
 pub struct VicoFill {
     pub color: Color,
@@ -242,7 +242,7 @@ pub(crate) fn fill_color_at(fill: &VicoFill, area: Rect, point: Offset) -> Color
 /// Space around something (Vico's `Insets`): start and end follow the layout direction. In Rust
 /// `kompoz_vico::Insets` too; by this name in the prelude, beside the window insets' `Insets`.
 ///
-/// Kotlin: `plyg.kompozr.vico.Insets`
+/// Kotlin: `dev.kompozr.vico.Insets`
 #[derive(Clone, Copy, PartialEq, Debug, Default, KotlinProperties)]
 pub struct VicoInsets {
     pub start: Dp,

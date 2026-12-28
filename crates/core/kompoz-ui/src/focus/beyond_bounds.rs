@@ -7,6 +7,8 @@ use crate::modifier::{NodeKind, NodeRc};
 use std::rc::Rc;
 
 /// Which way a layout is asked to lay out more (Compose's BeyondBoundsLayout.LayoutDirection).
+///
+/// Kotlin: `BeyondBoundsLayout.LayoutDirection`
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BeyondBoundsDirection {
     Before,

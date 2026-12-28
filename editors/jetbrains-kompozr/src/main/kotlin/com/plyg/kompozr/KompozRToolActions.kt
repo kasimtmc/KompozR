@@ -87,7 +87,7 @@ class KompozRNewAppAction : KompozRToolAction() {
         override fun createCenterPanel(): JComponent = panel {
             row("Name:") { textField().bindText(::name).comment("Its crate's: lowercase letters, digits, - and _.") }
             row("Folder:") { textField().bindText(::folder).comment("The app is made in <folder>/<name>.") }
-            row { checkBox("Its UI in Rust (else in Kotlin's syntax, src/app.kt)").bindSelected(::rust) }
+            row { checkBox("Its UI in Rust (else in Kotlin's syntax, src/app.kr)").bindSelected(::rust) }
             row { checkBox("With its Android project (android/)").bindSelected(::android) }
             row { checkBox("With its web page").bindSelected(::web) }
         }

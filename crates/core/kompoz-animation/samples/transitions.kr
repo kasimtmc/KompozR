@@ -1,0 +1,85 @@
+// Samples of kompoz-animation's transitions: several values animated together from one state, seeked, or forever.
+package dev.kompozr.animation.samples
+
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(updateTransition)
+@Kompozable
+fun UpdateTransitionSample() {
+    var expanded by remember { mutableStateOf(false) }
+    // One transition drives every value of the card: they start, run and finish together.
+    val transition = updateTransition(targetState = expanded, label = "card")
+    val size by transition.animateDp(label = "size") { isExpanded -> if (isExpanded) 200.dp else 100.dp }
+    val color by transition.animateColor(label = "color") { isExpanded -> if (isExpanded) Color.Blue else Color.Gray }
+    val corner by transition.animateDp(
+        transitionSpec = { spring(stiffness = Spring.StiffnessLow) },
+        label = "corner",
+    ) { isExpanded -> if (isExpanded) 8.dp else 50.dp }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .background(color, RoundedCornerShape(corner))
+            .clickable { expanded = !expanded },
+    )
+}
+
+@Sample(rememberTransition)
+@Kompozable
+fun RememberTransitionSample() {
+    val slider = rememberSliderState()
+    // A seekable state: the slider sets how far the transition to `true` has gone.
+    val state = remember { SeekableTransitionState(false) }
+    val transition = rememberTransition(state, label = "reveal")
+    val alpha by transition.animateFloat(label = "alpha") { visible -> if (visible) 1f else 0f }
+    val scale by transition.animateFloat(label = "scale") { visible -> if (visible) 1f else 0.5f }
+    LaunchedEffect(slider.value) {
+        state.seekTo(slider.value, targetState = true)
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Slider(state = slider, onValueChange = { slider.value = it })
+        Box(
+            modifier = Modifier
+                .size(120.dp)
+                .graphicsLayer {
+                    this.alpha = alpha
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .background(Color.Blue),
+        )
+    }
+}
+
+@Sample(rememberInfiniteTransition)
+@Kompozable
+fun RememberInfiniteTransitionSample() {
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 0.8f,
+        targetValue = 1.2f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 800), RepeatMode.Reverse),
+        label = "scale",
+    )
+    val color by infiniteTransition.animateColor(
+        initialValue = Color.Red,
+        targetValue = Color.Magenta,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 800), RepeatMode.Reverse),
+        label = "color",
+    )
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(80.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .background(color, CircleShape),
+        )
+    }
+}

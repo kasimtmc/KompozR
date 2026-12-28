@@ -4,19 +4,19 @@
 
 `Canvas` (and `Modifier.drawBehind`, `drawWithContent`, `drawWithCache`) gives a `DrawScope`: lines, rectangles, circles, arcs, paths, images, text, gradients, in pixels of the element's size. KompozR's GPU renderer draws them with Vulkan, Metal, WebGPU or (on Windows) Direct3D 11, with anti-aliased paths, blurred shadows, layers and blend modes.
 
-<!-- example: kt/graphics_animation/gauge.kt -->
+<!-- example: kr/graphics_animation/gauge.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.Offset
-import plyg.kompozr.graphics.Size
-import plyg.kompozr.graphics.Stroke
-import plyg.kompozr.graphics.StrokeCap
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.Size
+import dev.kompozr.graphics.Stroke
+import dev.kompozr.graphics.StrokeCap
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 // A Canvas draws with DrawScope's functions, in pixels of its size.
 @Kompozable
@@ -73,22 +73,24 @@ pub fn Gauge(fraction: f32) {
 
 `graphicsLayer` (alpha, scale, rotation, clips, shadows, render effects), `Path` and its operations, `ImageVector` and Android's vector drawables, `ImageBitmap` (PNG, JPEG, WebP, GIF, BMP) and color spaces are there as in Compose.
 
+A painter of your own is written as Compose's: `object : Painter() { override val intrinsicSize … ; override fun DrawScope.onDraw() { … } }`, and `applyAlpha`, `applyColorFilter` and `applyLayoutDirection` overridden where it draws those itself (returning `true`); what it leaves, `draw` puts it in a layer for. In Rust it is the `Painter` trait (`intrinsic_size`, `on_draw`, the `apply_…` hooks; `AppliedPaint` keeps what a painter took). `Modifier.dropShadow` and `innerShadow` take `ui.graphics.shadow`'s `Shadow(radius = 8.dp, spread = …, offset = DpOffset(…), color = …)` in dp (Rust's `ShapeShadow`), or a block setting it in pixels.
+
 ## Images: decoding, drawing offscreen, saving
 
 Images are decoded at the size they are shown at: `ImageRequestSize` (and Coil's request size) lets a big photo be decoded smaller, by a power of two, and at most 4096 px each way by default — Coil's `maxBitmapSize` — so that what goes to the screen fits a texture. To edit a photo at its full size, ask for it: `ImageRequestSize::original()` in Rust (`decode_image(bytes, ImageRequestSize::original())`, BitmapFactory's `inSampleSize = 1`), `maxBitmapSize(Size.ORIGINAL)` on a Coil request or loader. `decode_image_oriented` turns a camera's photo upright as its EXIF orientation says.
 
 A picture is shown in the colors its file says: the ICC profile of a JPEG, PNG or WebP (Display P3, Adobe RGB, ProPhoto RGB and the like), a PNG's cICP, sRGB, gAMA and cHRM chunks; there is nothing to set. `colorSpace` tells which (Rust: `color_space()`). Its pixels stay in those colors and the renderer converts them as it draws, so a Display P3 photo decodes as fast as an sRGB one, and its wide colors show where a window is in HDR output or in a wide gamut: `Modifier.windowColorMode(ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT)` (Android's `Window.colorMode`) asks for Display P3 while its layout is there, on Android, macOS and the web, where the display shows it. A photo viewer wants it; it costs half-float frames, so a window without it stays as it is. `readPixels` and `compress` give sRGB. Raw pixels an app has itself are drawn the same way when it says what they are in: `ImageBitmap::from_pixels_with_color_space(width, height, rgba, &ColorSpaces::DisplayP3)`, or `from_pixels_with_icc_profile` with a photo's own profile (`ImageBitmap.fromPixelsWithColorSpace`, `fromPixelsWithIccProfile` in Kotlin's syntax); `from_pixels` takes them as sRGB.
 
-Where a JPEG is decoded smaller, it is decoded whole and its pixels averaged; with `allowJpegDctScaling(true)` on a Coil request or loader (the request's choice over its loader's; Rust: `allow_jpeg_dct_scaling`, `ImageRequestSize::with_jpeg_dct_scaling` for `decode_image`) it is scaled down to 1/2, 1/4 or 1/8 as it is decoded, as libjpeg's `scale_denom` and BitmapFactory's `inSampleSize` do. An 8064 x 4536 photo of 37 MB then takes about half the time at 1/2 and a third at 1/4 (340, 184 and 130 ms on one desktop core), and the bitmap shown rather than 146 MB on the way. The image is as big either way and turned by its EXIF orientation the same; its pixels differ a little, so each way has its own in the memory cache. It is for JPEGs only; on the web it does nothing to http(s) URLs, which the browser decodes.
+Where a JPEG is decoded smaller, its rows are averaged as they are decoded (as any picture's, below); with `allowJpegDctScaling(true)` on a Coil request or loader (the request's choice over its loader's; Rust: `allow_jpeg_dct_scaling`, `ImageRequestSize::with_jpeg_dct_scaling` for `decode_image`) it is scaled down to 1/2, 1/4 or 1/8 as it is decoded, as libjpeg's `scale_denom` and BitmapFactory's `inSampleSize` do. An 8064 x 4536 photo of 37 MB then takes about half the time at 1/2 and a third at 1/4 (340, 184 and 130 ms on one desktop core). The image is as big either way and turned by its EXIF orientation the same; its pixels differ a little, so each way has its own in the memory cache. It is for JPEGs only; on the web it does nothing to http(s) URLs, which the browser decodes.
 
-<!-- example: kt/graphics_animation/photo.kt -->
+<!-- example: kr/graphics_animation/photo.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.graphics.ContentScale
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.coil.*
+import dev.kompozr.graphics.ContentScale
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
 
 // A camera's photo in a gallery: a JPEG much bigger than its place, scaled down as it is decoded.
 @Kompozable
@@ -121,21 +123,51 @@ pub fn GalleryPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 }
 ```
 
-A PNG or a WebP asked for smaller is scaled down a row at a time as it is decoded, so it is never in memory whole: a 3000 x 2000 PNG decoded to 1/8 holds 0.7 MB at most rather than 24 MB, and its pixels are those of the whole picture averaged, to the bit. HEIC and AVIF photos are decoded smaller by the system's decoder (Android's BitmapFactory, Windows' WIC, macOS' ImageIO), and where the file has a thumbnail at least as big as asked — a phone's HEIC has one — that is decoded in its place: on one PC a 4000 x 3000 HEIC shown at 250 px took 65 ms rather than 254 ms. Nothing is to be set for either.
+A PNG, WebP, JPEG, GIF or BMP asked for smaller is scaled down a row at a time as it is decoded, so it is never in memory whole: a 3000 x 2000 PNG, JPEG or BMP decoded to 1/8 holds 0.4 to 0.8 MB at most rather than 24 MB, and its pixels are those of the whole picture averaged, to the bit. HEIC and AVIF photos are decoded smaller by the system's decoder (Android's BitmapFactory, Windows' WIC, macOS' ImageIO), and where the file has a thumbnail at least as big as asked — a phone's HEIC has one — that is decoded in its place: on one PC a 4000 x 3000 HEIC shown at 250 px took 65 ms rather than 254 ms. Nothing is to be set for either.
 
-How exactly the size is met is Coil's `precision`. `Precision.EXACT`, a request's default, makes the image exactly the size resolved — fitted in it or covering it as `scale` says, scaled up too — by decoding it smaller by a power of two first, then averaging the rest; `Precision.INEXACT`, what `AsyncImage` asks when the request says nothing, keeps the power of two (the image at least that big) and lets the painter scale it as it draws. `ImageRequest.Builder(context).data(uri).size(300, 300).precision(Precision.EXACT)`, or `ImageLoader.Builder(context).precision(…)` for a loader's requests (Rust: `.precision(Precision::Exact)`). Without Coil, `decodeImage(bytes, ImageRequestSize.new(300, 300, false).withExact(true))` gives 300 x 225 for a 4000 x 3000 photo (Rust: `decode_image(&bytes, ImageRequestSize::new(300, 300, false).with_exact(true))`); `exactImageSize` says what size that is, `resizeExact` resamples a bitmap so.
+An image's own size, where only the bitmap it is decoded to is at hand (a scaled down one), is read from its file's header alone, nothing decoded — Android's `BitmapFactory.Options(inJustDecodeBounds = true)`: `imageSize(path)` gives the size as shown, the file's EXIF orientation applied (a photo stored on its side is the other way round), for JPEG, PNG, WebP, GIF, BMP, HEIC and AVIF; on Android a `content://` URI from the system's picker too. Only the head of the file is read, what lies between seeked past (a 50 MB photo on a network disk costs a few small reads); none for what isn't an image. `imageSizeOfBytes(bytes)` is the same for bytes; in Rust `image_size_of_reader` reads any `Read + Seek`, and `decode_image_bounds(reader, policy)` gives the size as stored, the orientation as a policy reads it and the MIME type (BitmapFactory's `outWidth`, `outHeight`, `outMimeType`). The orientation is read by the code `decodeImageOriented` turns a picture by, so the size is the one its full decode has.
 
-An Ultra HDR photo (a JPEG with a gain map, as Android's cameras write) is shown as its SDR picture unless the request allows more: with `allowHdr(true)` on a Coil request or loader (Rust: `allow_hdr`, `ImageRequestSize::with_allow_hdr` for `decode_image`) it is as bright as the display shows now, its window in HDR output while the photo is there, as for an HDR video. A viewer of one photo wants that, a grid of them doesn't. Crop, zoom and the EXIF orientation are the same either way, and where the display or the platform has no HDR it is the SDR picture. An `ImageBitmap`'s gain map is `gainmap()` (`set_gainmap` gives it one), as Android's `Bitmap.getGainmap`; `decode_gainmap` reads a file's whole.
-
-<!-- example: kt/graphics_animation/viewed.kt -->
+<!-- example: kr/graphics_animation/resolution.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.graphics.ContentScale
-import plyg.kompozr.lifecycle.ActivityInfo
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.*
+import dev.kompozr.graphics.*
+
+// A file's "Resolution" row in its details: the picture's size as shown (a camera's portrait photo, stored on its
+// side, turned by its EXIF orientation), read from the file's header alone, nothing decoded. Null for what isn't an
+// image.
+fun resolution(path: String): String? {
+    val size = imageSize(path) ?: return null
+    return "${size.width} × ${size.height}"
+}
+```
+
+<!-- example: rs/graphics_animation/resolution.rs -->
+```rust
+use kompoz::graphics::*;
+
+// A file's "Resolution" row in its details: the picture's size as shown (a camera's portrait photo, stored on its
+// side, turned by its EXIF orientation), read from the file's header alone, nothing decoded. None for what isn't an
+// image.
+pub fn resolution(path: &str) -> Option<String> {
+    let size = image_size(path)?;
+    Some(format!("{} × {}", size.width, size.height))
+}
+```
+
+How exactly the size is met is Coil's `precision`. `Precision.EXACT`, a request's default, makes the image exactly the size resolved — fitted in it or covering it as `scale` says, scaled up too — by decoding it smaller by a power of two first, then averaging the rest; `Precision.INEXACT`, what `AsyncImage` asks when the request says nothing, keeps the power of two (the image at least that big) and lets the painter scale it as it draws. `ImageRequest.Builder(context).data(uri).size(300, 300).precision(Precision.EXACT)`, or `ImageLoader.Builder(context).precision(…)` for a loader's requests (Rust: `.precision(Precision::Exact)`). Without Coil, `decodeImage(bytes, ImageRequestSize(300, 300, false).withExact(true))` gives 300 x 225 for a 4000 x 3000 photo (Rust: `decode_image(&bytes, ImageRequestSize::new(300, 300, false).with_exact(true))`); `exactImageSize` says what size that is, `resizeExact` resamples a bitmap so.
+
+An Ultra HDR photo (a JPEG with a gain map, as Android's cameras write) is shown as its SDR picture unless the request allows more: with `allowHdr(true)` on a Coil request or loader (Rust: `allow_hdr`, `ImageRequestSize::with_allow_hdr` for `decode_image`) it is as bright as the display shows now, its window in HDR output while the photo is there, as for an HDR video. A viewer of one photo wants that, a grid of them doesn't. Crop, zoom and the EXIF orientation are the same either way, and where the display or the platform has no HDR it is the SDR picture. An `ImageBitmap`'s gain map is `gainmap()` (`set_gainmap` gives it one), as Android's `Bitmap.getGainmap`; `decode_gainmap` reads a file's whole.
+
+<!-- example: kr/graphics_animation/viewed.kr -->
+```kotlin
+package guide.graphics
+
+import dev.kompozr.coil.*
+import dev.kompozr.graphics.ContentScale
+import dev.kompozr.lifecycle.ActivityInfo
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.*
 
 // One photo, looked at: an Ultra HDR one as bright as the display shows it, a Display P3 one in all its colors.
 @Kompozable
@@ -170,13 +202,13 @@ pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 
 Animated GIFs and WebPs are played by `AsyncImage` and the painters, from a URI or bytes, on every platform by KompozR's own decoders: each frame for as long as the file says (one of 10 ms or less for 100, as browsers do), as many times as it says. A new frame is only drawn (no recomposition, no layout), decoded on a worker thread just before; two or so are in memory however many there are. It stops where it isn't drawn — scrolled away, the window minimized, the app in the background — and goes on from there. As coil-gif has them on a request: `repeatCount` (`ImageRequest.REPEAT_INFINITE`, `ENCODED_LOOP_COUNT` by default), `onAnimationStart`, `onAnimationEnd`; `allowAnimation(false)` on a request or loader shows the first frame alone. `decode_image` gives the first frame; with `ImageRequestSize::with_allow_animation(true)` the bitmap's `animation()` gives the others.
 
-<!-- example: kt/graphics_animation/sticker.kt -->
+<!-- example: kr/graphics_animation/sticker.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.coil.*
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.coil.*
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.ui.Modifier
 
 // An animated sticker (a GIF or a WebP) played twice, then told of; where `still`, its first frame alone.
 @Kompozable
@@ -223,13 +255,13 @@ Bitmaps are written as PNG or JPEG: `ImageBitmap.compress(CompressFormat.JPEG, q
 
 What a canvas over a bitmap draws reaches the bitmap as the canvas goes — at the end of its statement or block —, so read the pixels after it.
 
-<!-- example: kt/graphics_animation/framed.kt -->
+<!-- example: kr/graphics_animation/framed.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.graphics.*
-import plyg.kompozr.ui.Canvas
-import plyg.kompozr.ui.Paint
+import dev.kompozr.graphics.*
+import dev.kompozr.ui.Canvas
+import dev.kompozr.ui.Paint
 
 // A photo at its full size with a frame round it, written as a JPEG with the photo's EXIF metadata (marked
 // upright: its pixels were turned as it said). A bitmap bigger than the GPU's textures is drawn in tiles.
@@ -274,13 +306,13 @@ pub fn framed(photo_file: &[u8], border: i32) -> Option<Vec<u8>> {
 
 A JPEG also takes the ICC profile its colors are in and a gain map: `JpegOptions.withIccProfile(readIccProfile(photoFile))` writes a bitmap's pixels in the photo's own colors (Display P3, say; without it, sRGB; `encodeJpegWith` takes raw pixels that are in them already), and `withGainmap(gainmap)` makes it an Ultra HDR photo, which what knows nothing of gain maps shows as the SDR picture. `decodeGainmap(photoFile)` gives a file's gain map as it is stored, `gainmap()` on a photo decoded with `withAllowHdr(true)` the one turned and scaled with it: its `gainmapContents` is a bitmap to crop, turn and warp as the photo.
 
-<!-- example: kt/graphics_animation/cropped.kt -->
+<!-- example: kr/graphics_animation/cropped.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.graphics.*
-import plyg.kompozr.ui.Canvas
-import plyg.kompozr.ui.Paint
+import dev.kompozr.graphics.*
+import dev.kompozr.ui.Canvas
+import dev.kompozr.ui.Paint
 
 // A part of a photo written as a JPEG: an Ultra HDR one stays one, its gain map (a smaller picture of its own,
 // stretched over the photo) cropped the same, and a photo in colors of its own (a phone's, Display P3) is written in
@@ -336,21 +368,21 @@ pub fn cropped(photo_file: &[u8], left: f32, top: f32, width: f32, height: f32) 
 
 `animate*AsState` animates a value to its target each time the target changes; `AnimatedVisibility` animates content in and out.
 
-<!-- example: kt/graphics_animation/expand.kt -->
+<!-- example: kr/graphics_animation/expand.kr -->
 ```kotlin
 package guide.graphics
 
-import plyg.kompozr.animation.AnimatedVisibility
-import plyg.kompozr.animation.animateColorAsState
-import plyg.kompozr.animation.animateDpAsState
-import plyg.kompozr.animation.tween
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.testTag
+import dev.kompozr.animation.AnimatedVisibility
+import dev.kompozr.animation.animateColorAsState
+import dev.kompozr.animation.animateDpAsState
+import dev.kompozr.animation.tween
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.testTag
 
 @Kompozable
 fun ExpandingCard() {

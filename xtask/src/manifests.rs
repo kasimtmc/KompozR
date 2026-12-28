@@ -8,8 +8,8 @@
 //!
 //! `--keys` prints the standard's keys (what the pages' tables are written from).
 
+use kompoz_api_index::json::{self, Json};
 use kompoz_api_index::manifest::{self, APP, Key, PACKAGE};
-use kompoz_api_index::{JsonValue, parse_json};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -45,22 +45,25 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     if !out.status.success() {
         return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
-    let meta = parse_json(&String::from_utf8_lossy(&out.stdout))?;
+    let meta = json::parse(&String::from_utf8_lossy(&out.stdout))?;
     let mut problems = Vec::new();
     let (mut apps, mut packages) = (0, 0);
-    for p in meta.get("packages").map(JsonValue::items).unwrap_or_default() {
-        let name = p.get("name").and_then(JsonValue::as_str).unwrap_or_default();
-        let Some(table) = p.get("metadata").and_then(|m| m.get("kompoz")) else { continue };
+    for p in meta.get("packages").as_array() {
+        let name = p.get("name").as_str().unwrap_or_default();
+        let table = p.get("metadata").get("kompoz");
+        if table.is_null() {
+            continue;
+        }
         problems.extend(manifest::check(name, table));
-        if table.get("part").is_some() {
+        if !table.get("part").is_null() {
             packages += 1;
             continue;
         }
         apps += 1;
-        let dir = PathBuf::from(p.get("manifest_path").and_then(JsonValue::as_str).unwrap_or_default());
+        let dir = PathBuf::from(p.get("manifest_path").as_str().unwrap_or_default());
         let dir = dir.parent().unwrap_or(Path::new("."));
         for key in ["icons", "licenses", "include"] {
-            for f in table.get(key).map(JsonValue::items).unwrap_or_default().iter().filter_map(JsonValue::as_str) {
+            for f in table.get(key).as_array().iter().filter_map(Json::as_str) {
                 if !dir.join(f).exists() {
                     problems.push(format!("{name}: `{key}`: {f} isn't there (beside its Cargo.toml)"));
                 }

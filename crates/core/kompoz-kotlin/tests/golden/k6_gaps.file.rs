@@ -1013,7 +1013,7 @@ pub fn likes_are_counted() {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({
-        let rule = create_kompoz_rule();
+        let rule = ::kompoz::test::create_kompoz_rule();
         rule.set_content(::kompoz::runtime::kompozable_lambda!(move || {
             Likes();
         }));
@@ -1027,7 +1027,7 @@ pub fn likes_by_reference() -> bool {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({
-        let rule = create_kompoz_rule();
+        let rule = ::kompoz::test::create_kompoz_rule();
         rule.set_content(::kompoz::runtime::kompozable_lambda!(move || { Likes() }));
         rule.on_node_with_text("Likes: 0").perform_click();
         rule.on_node_with_text("Likes: 1").perform_click();

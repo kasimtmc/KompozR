@@ -33,7 +33,9 @@ fn an_instance_starts_with_the_defaults_then_the_apps_options() {
     let f = fake::fake(handle(&s));
     assert!(f.initialized);
     let names: Vec<&str> = f.options.iter().map(|(n, _)| n.as_str()).collect();
-    assert_eq!(names[0], "vo");
+    // (the start hook's first: the app's name for the sound system's mixers, then the defaults)
+    assert_eq!(f.options[0], ("audio-client-name".to_string(), kompoz_platform_sys::system::app_name()));
+    assert_eq!(names[1], "vo");
     assert_eq!(f.props.get("vo"), Some(&MpvNode::String("null".into())));
     // (the app's after the defaults: its hwdec wins)
     let hwdec: Vec<&str> = f.options.iter().filter(|(n, _)| n == "hwdec").map(|(_, v)| v.as_str()).collect();
@@ -53,6 +55,23 @@ fn an_instance_starts_with_the_defaults_then_the_apps_options() {
             options.iter().filter(|(n, _)| *n == "gpu-hwdec-interop").map(|(_, v)| *v).collect::<Vec<_>>()
         );
     }
+}
+
+#[test]
+fn an_instance_reports_the_apps_name_to_the_mixers_unless_the_app_names_another() {
+    let (s, _d) = state(&[]);
+    let f = fake::fake(handle(&s));
+    assert_eq!(f.props.get("audio-client-name"), Some(&MpvNode::String(kompoz_platform_sys::system::app_name())));
+    assert_ne!(f.props.get("audio-client-name"), Some(&MpvNode::String("mpv".into())));
+    drop(f);
+    let (s, _d) = state(&[("audio-client-name", "Night Radio")]);
+    let f = fake::fake(handle(&s));
+    assert_eq!(f.props.get("audio-client-name"), Some(&MpvNode::String("Night Radio".into())));
+    drop(f);
+    // (the client alone, without a player's state, too)
+    let mpv = Mpv::with_api(&API, &[]).unwrap();
+    let f = fake::fake(mpv.handle());
+    assert_eq!(f.options.first().map(|(n, _)| n.as_str()), Some("audio-client-name"));
 }
 
 #[test]
@@ -545,6 +564,8 @@ fn real_mpv_says_why_a_file_fails() {
     assert!(s.error().unwrap().code().is_some());
     assert!(!s.command(vec!["no-such-command"]));
     let mpv = s.mpv().unwrap();
+    // (libmpv took the app's name for the mixers)
+    assert_eq!(mpv.get_property_string("audio-client-name").unwrap(), kompoz_platform_sys::system::app_name());
     assert!(matches!(mpv.get_property("no-such-property"), Err(MpvError::Api { .. })));
     let r = mpv.command_node(MpvNode::Array(vec!["expand-path".into(), "~/x".into()])).unwrap();
     assert!(r.as_str().is_some_and(|p| p.ends_with("/x")), "{r:?}");
@@ -669,4 +690,16 @@ fn the_libraries_shipped_with_libmpv_are_the_ones_loaded() {
     assert!(!maps.lines().any(|l| l.ends_with(&*system.to_string_lossy())), "not the system's");
     assert!(crate::ffi::open_shipped(&dir.join("nothing-here/libmpv.so.2")).is_empty(), "no list: nothing");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The names an app's packages ship libmpv's files by are the packaging's (kompoz-api-index's `shipped`, which the
+/// kompoz tool writes them by), and the list reads as it writes it.
+#[test]
+fn the_shipped_files_are_named_and_read_as_the_packaging_writes_them() {
+    use kompoz_api_index::shipped;
+    assert_eq!(crate::ffi::SHIPPED_FOLDER, shipped::MPV_FOLDER);
+    assert_eq!(crate::ffi::SHIPPED_LIST, shipped::MPV_LIBRARIES);
+    let libraries = ["libavutil.so.60".to_string(), "libz.so.1".to_string()];
+    let text = shipped::libraries_text(&libraries);
+    assert_eq!(crate::ffi::shipped_names(&text).collect::<Vec<_>>(), libraries);
 }

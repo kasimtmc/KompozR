@@ -9,6 +9,9 @@
 //! size: kept, but the warp itself doesn't read it, as hwui's doesn't). The warp is the GPU renderer's port of hwui's
 //! shader; [`StretchEffect::uniforms`] works out what hwui's `getShader` gives that shader, and
 //! [`StretchUniforms::content_position`] is the shader's own mapping, on the CPU.
+//!
+//! Translated from hwui's `frameworks/base/libs/hwui/effects/StretchEffect.cpp` (above: Copyright 2021 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::geometry::Offset;
 use crate::matrix::Matrix;

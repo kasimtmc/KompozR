@@ -1,0 +1,159 @@
+// Samples of kompoz-material3's floating action buttons and FAB menu, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(FloatingActionButton)
+@Kompozable
+fun FloatingActionButtonSample() {
+    // A FAB should have a tooltip associated with it.
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text("New message") } },
+        state = rememberTooltipState(),
+    ) {
+        FloatingActionButton(onClick = { /* do something */ }) {
+            Icon(Icons.Filled.Add, contentDescription = "New message")
+        }
+    }
+}
+
+@Sample(MediumFloatingActionButton)
+@Kompozable
+fun MediumFloatingActionButtonSample() {
+    MediumFloatingActionButton(onClick = { /* do something */ }) {
+        Icon(
+            Icons.Filled.Add,
+            contentDescription = "Localized description",
+            modifier = Modifier.size(FloatingActionButtonDefaults.MediumIconSize),
+        )
+    }
+}
+
+@Sample(LargeFloatingActionButton)
+@Kompozable
+fun LargeFloatingActionButtonSample() {
+    LargeFloatingActionButton(
+        onClick = { /* do something */ },
+        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+    ) {
+        Icon(
+            Icons.Filled.Edit,
+            contentDescription = "Compose",
+            modifier = Modifier.size(FloatingActionButtonDefaults.LargeIconSize),
+        )
+    }
+}
+
+@Sample(ExtendedFloatingActionButton)
+@Kompozable
+fun ExtendedFloatingActionButtonSample() {
+    ExtendedFloatingActionButton(
+        onClick = { /* do something */ },
+        icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+        text = { Text(text = "Extended FAB") },
+    )
+}
+
+@Sample(ExtendedFloatingActionButton)
+@Kompozable
+fun AnimatedExtendedFloatingActionButtonSample() {
+    val listState = rememberLazyListState()
+    // The FAB is expanded at the top of the list and collapses once it is scrolled.
+    val expandedFab by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    Scaffold(
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { /* do something */ },
+                expanded = expandedFab,
+                icon = { Icon(Icons.Filled.Add, contentDescription = "New item") },
+                text = { Text(text = "New item") },
+            )
+        },
+        floatingActionButtonPosition = FabPosition.End,
+    ) { innerPadding ->
+        LazyColumn(state = listState, contentPadding = innerPadding, modifier = Modifier.fillMaxSize()) {
+            items(100) { index -> Text(text = "List item - $index", modifier = Modifier.padding(24.dp)) }
+        }
+    }
+}
+
+@Sample(MediumExtendedFloatingActionButton)
+@Kompozable
+fun MediumExtendedFloatingActionButtonSample() {
+    MediumExtendedFloatingActionButton(
+        onClick = { /* do something */ },
+        icon = {
+            Icon(
+                Icons.Filled.Add,
+                contentDescription = null,
+                modifier = Modifier.size(FloatingActionButtonDefaults.MediumIconSize),
+            )
+        },
+        text = { Text(text = "Medium Extended FAB") },
+    )
+}
+
+@Sample(LargeExtendedFloatingActionButton)
+@Kompozable
+fun LargeExtendedFloatingActionButtonSample() {
+    LargeExtendedFloatingActionButton(
+        onClick = { /* do something */ },
+        icon = {
+            Icon(
+                Icons.Filled.Add,
+                contentDescription = null,
+                modifier = Modifier.size(FloatingActionButtonDefaults.LargeIconSize),
+            )
+        },
+        text = { Text(text = "Large Extended FAB") },
+    )
+}
+
+@Sample(FloatingActionButtonMenu)
+@Kompozable
+fun FloatingActionButtonMenuSample() {
+    val items =
+        listOf(
+            Icons.AutoMirrored.Filled.Send to "Reply",
+            Icons.Filled.Share to "Forward",
+            Icons.Filled.Email to "Email",
+            Icons.Filled.Delete to "Delete",
+        )
+    var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxSize()) {
+        FloatingActionButtonMenu(
+            modifier = Modifier.align(Alignment.BottomEnd),
+            expanded = fabMenuExpanded,
+            button = {
+                ToggleFloatingActionButton(
+                    checked = fabMenuExpanded,
+                    onCheckedChange = { fabMenuExpanded = !fabMenuExpanded },
+                ) {
+                    val imageVector by remember {
+                        derivedStateOf { if (checkedProgress > 0.5f) Icons.Filled.Close else Icons.Filled.Add }
+                    }
+                    Icon(
+                        painter = rememberVectorPainter(imageVector),
+                        contentDescription = "Toggle menu",
+                        modifier = Modifier.animateIcon({ checkedProgress }),
+                    )
+                }
+            },
+        ) {
+            items.forEach { item ->
+                FloatingActionButtonMenuItem(
+                    onClick = { fabMenuExpanded = false },
+                    icon = { Icon(item.first, contentDescription = null) },
+                    text = { Text(text = item.second) },
+                )
+            }
+        }
+    }
+}

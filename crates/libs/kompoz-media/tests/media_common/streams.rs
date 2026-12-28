@@ -314,8 +314,79 @@ pub fn variants_are_video_tracks(engine: Rc<dyn PlaybackEngine>, x: &StreamExpec
         "{}: French",
         x.engine
     );
+    // (the demuxer's own choice again while the language switch may still be in flight: its seek waits for the
+    // switch, then lands — playback goes on)
+    let before = p.current_time();
     p.clear_track_selection(TrackType::VIDEO);
+    assert!(
+        t.until(Duration::from_secs(10), |p| p.current_time() > (before + 0.5).min(p.duration() - 0.3)),
+        "{}: {manifest}: playing on after the variant is the demuxer's again: {} from {before}",
+        x.engine,
+        p.current_time()
+    );
     assert_eq!(p.error(), None, "{}: {manifest}", x.engine);
+}
+
+/// An audio language chosen outlasts a variant change, in either order, and playback goes on (Media3's track
+/// selection made during a reload is applied after it): a variant chosen at once after the language (the source
+/// opened again while the language is asked: the language found again in it); the variant back to the demuxer's own
+/// choice while a language switch is in flight (the source opened again once the switch has landed). Released at
+/// once after, whatever the engine is doing (a stuck one isn't waited for long).
+pub fn an_audio_choice_outlasts_a_variant_change(engine: Rc<dyn PlaybackEngine>, x: &StreamExpect, manifest: &str) {
+    let server = serve_streams();
+    let t = Player::new(engine);
+    let p = &t.player;
+    t.open(&server.url(manifest), PLAY);
+    let audio = |p: &MediaPlaybackState, language: &str| {
+        p.tracks()
+            .into_iter()
+            .find(|t| t.r#type == TrackType::AUDIO && t.language.as_deref().is_some_and(|l| l.starts_with(language)))
+    };
+    assert!(
+        t.until(Duration::from_secs(30), |p| {
+            p.tracks().iter().filter(|t| t.r#type == TrackType::VIDEO).count() >= 2
+                && audio(p, "fr").is_some()
+                && p.current_time() > 0.2
+        }),
+        "{}: {manifest} plays with its variants and languages: {:?} {:?}",
+        x.engine,
+        p.tracks(),
+        p.error()
+    );
+    let playing_on = |p: &MediaPlaybackState, from: f64| p.current_time() > (from + 0.5).min(p.duration() - 0.3);
+    // The variant, then the language at once (the source being opened again).
+    let small = p.tracks().into_iter().find(|t| t.r#type == TrackType::VIDEO && t.height == 120).expect("small");
+    let before = p.current_time();
+    p.select_track(&small);
+    p.select_track(&audio(p, "fr").expect("French"));
+    assert!(
+        t.until(Duration::from_secs(15), |p| {
+            track(p, &small.id).is_some_and(|t| t.selected)
+                && audio(p, "fr").is_some_and(|t| t.selected)
+                && playing_on(p, before)
+        }),
+        "{}: {manifest}: French and the small variant, playing on: {} from {before}, {:?}",
+        x.engine,
+        p.current_time(),
+        p.tracks()
+    );
+    // The language, then — its switch in flight — the variant back to the demuxer's own choice.
+    p.select_track(&audio(p, "en").expect("English"));
+    t.wait(Duration::from_millis(300));
+    let before = p.current_time();
+    p.clear_track_selection(TrackType::VIDEO);
+    assert!(
+        t.until(Duration::from_secs(15), |p| audio(p, "en").is_some_and(|t| t.selected) && playing_on(p, before)),
+        "{}: {manifest}: English and the demuxer's variant, playing on: {} from {before}, {:?}",
+        x.engine,
+        p.current_time(),
+        p.tracks()
+    );
+    assert_eq!(p.error(), None, "{}: {manifest}", x.engine);
+    let started = Instant::now();
+    t.player.dispose();
+    t.dispatcher.run_ready();
+    assert!(started.elapsed() < Duration::from_secs(10), "{}: released in {:?}", x.engine, started.elapsed());
 }
 
 /// HLS's WebVTT subtitles chosen show their cues at their times.

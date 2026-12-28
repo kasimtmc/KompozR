@@ -12,9 +12,10 @@ use std::sync::{Arc, Mutex};
 
 type Colors = (ColorTransfer, ColorPrimaries, YCbCrMatrix);
 
-/// A session's container colours.
+/// A session's container colours. (Public for kompoz-media-exoplayer's engine, stage 20: not an app's API.)
+#[doc(hidden)]
 #[derive(Clone, Default)]
-pub(crate) struct MediaColor {
+pub struct MediaColor {
     pub container: ContainerColor,
     /// A Dolby Vision base layer's colours (its decoder doesn't know them from the stream alone).
     pub forced: Option<Colors>,

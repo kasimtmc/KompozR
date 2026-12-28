@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-media"
-description = "KompozR's media library: each platform's own media engine behind kompoz-media-engine's contract — GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS, Media3's ExoPlayer and the NDK's MediaCodec on Android, the page's <video> and WebCodecs on the web, KompozR's own engine on the headless platform —, their sound outputs, thumbnails, exports and the desktop's downloads, installed as the platform starts"
+description = "KompozR's media library: each platform's own media engine behind kompoz-media-engine's contract — GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS, KompozR's own engine on the NDK's MediaCodec on Android (Media3's ExoPlayer is kompoz-media-exoplayer's), the page's <video> and WebCodecs on the web, KompozR's own engine on the headless platform —, thumbnails, exports and the desktop's downloads (the own engine's sound through kompoz-audio's outputs), installed as the platform starts"
 version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -16,18 +16,17 @@ module = "android"
 namespace = "dev.kompozr.media"
 min-sdk = 29
 compile-sdk = 36
-maven = [
-    "androidx.media3:media3-database:1.11.1",
-    "androidx.media3:media3-datasource:1.11.1",
-    "androidx.media3:media3-exoplayer:1.11.1",
-    "androidx.media3:media3-session:1.11.1",
-]
+maven = []
 
 # (stage 20) Its JavaScript on the web: a part of the page's glue (`module`, its `imports` the page's), loaded as the
 # library is linked, and the files served beside it (`cargo xtask web`).
 [package.metadata.kompoz.web]
 module = "src/web/media.js"
 files = ["src/web/decoder-worker.js"]
+
+# (stage 20) The kompoz tool's prebuilt packages it needs, by platform (`kompoz add` installs them)
+[package.metadata.kompoz.prebuilt]
+linux = ["gstreamer-core", "gstreamer-base", "gstreamer-good"]
 
 # (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
 # `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
@@ -44,7 +43,9 @@ files = [
     "libgstallocators-1.0.so.0",
 ]
 required = false
-note = "playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation"
+license = "LGPL-2.1-or-later"
+shipped = "gstreamer-core"
+note = "playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation; the media transformer's exports: an H.264 or HEVC encoder (x264 of -ugly, x265, or a hardware one) and an AAC or Opus encoder (gst-libav's avenc_aac, fdk-aac)"
 
 # (stage 20) NVIDIA's decoders' frames copied inside the GPU (loaded only where the renderer draws on an NVIDIA GPU)
 [[package.metadata.kompoz.system]]
@@ -58,6 +59,9 @@ note = "NVIDIA's driver's CUDA and gst-plugins-bad's CUDA library: NVIDIA's deco
 workspace = true
 
 [dependencies]
+# (stage 20) The platform's sound outputs the own engine plays through on Windows, macOS and the web (WASAPI, Core
+# Audio, an AudioContext): kompoz-audio's
+kompoz-audio = { path = "../kompoz-audio", version = "0.4.0" }
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
 # (the native video layers' frames drawn by KompozR's renderer: Windows', Android's)
 kompoz-gpu = { path = "../../core/kompoz-gpu", version = "0.4.0" }
@@ -70,8 +74,8 @@ kompoz-video = { path = "../kompoz-video", version = "0.4.0" }
 
 # The Windows engine: Media Foundation's media engine (frame-server mode) over a Direct3D 11 device, its source
 # reader (thumbnails, the media's own subtitles), KompozR's decoders as transforms (COM objects of our own:
-# `windows-core`'s `#[implement]`), the video layer's DirectComposition swapchain, WASAPI for the own engine's sound,
-# WinHTTP for the downloads.
+# `windows-core`'s `#[implement]`), the video layer's DirectComposition swapchain, WinHTTP for the downloads (the own
+# engine's sound is kompoz-audio's WASAPI output).
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62.2"
 windows-numerics = "0.3.1"
@@ -85,7 +89,6 @@ features = [
     "Win32_Graphics_DirectComposition",
     "Win32_Graphics_Dxgi",
     "Win32_Graphics_Dxgi_Common",
-    "Win32_Media_Audio",
     "Win32_Media_KernelStreaming",
     "Win32_Media_MediaFoundation",
     "Win32_Networking_WinHttp",
@@ -118,14 +121,27 @@ kompoz-web = { path = "../../core/kompoz-web", version = "0.4.0" }
 libc = "0.2"
 
 [dev-dependencies]
-# (the engines' tests decode with KompozR's own decoders too)
-kompoz-media-engine = { path = "../kompoz-media-engine", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"] }
+# (the engines' tests decode with KompozR's own decoders too: every codec library, linked by the tests'
+# `link_codecs!`)
+kompoz-media-codec = { path = "../kompoz-media-codec" }
+kompoz-media-codec-av1 = { path = "../kompoz-media-codec-av1" }
+kompoz-media-codec-vpx = { path = "../kompoz-media-codec-vpx" }
+kompoz-media-codec-theora = { path = "../kompoz-media-codec-theora" }
+kompoz-media-codec-opus = { path = "../kompoz-media-codec-opus" }
+kompoz-media-codec-vorbis = { path = "../kompoz-media-codec-vorbis" }
+kompoz-media-codec-flac = { path = "../kompoz-media-codec-flac" }
+kompoz-media-codec-mp3 = { path = "../kompoz-media-codec-mp3" }
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 kompoz-graphics = { path = "../../core/kompoz-graphics" }
 # (the adaptive streams' fixtures, tests/media/streams, read by their formats)
 kompoz-media-dash = { path = "../kompoz-media-dash" }
 kompoz-media-hls = { path = "../kompoz-media-hls" }
 kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming" }
+# (stage 20) The media transformer over the platform's exports (tests/gstreamer_export.rs, tests/platform_export.rs)
+kompoz-media-transformer = { path = "../kompoz-media-transformer" }
+# (stage 20) A video's thumbnail asked on a thread of the app's own (tests/any_thread.rs)
+kompoz-media-player = { path = "../kompoz-media-player" }
 
 # (stage 17) The media player on Linux's engine, GStreamer, for real (fixtures made with gst-launch-1.0, the sound
 # into a fake sink): playback, seeks, tracks, subtitles, the end, loops, speed, a playlist, errors, HTTP headers, a
@@ -156,6 +172,14 @@ harness = false
 [[test]]
 name = "media_foundation_player"
 harness = false
+
+# (stage 20) The media transformer's exports on the desktop platforms' own decoders and encoders, for real: Media
+# Foundation's on Windows, AVFoundation's (VideoToolbox, AudioToolbox) on macOS — the bundled clip trimmed and
+# exported to H.264 and AAC in MP4, then to HEVC (H.264 where the platform has no HEVC encoder: the transformer's
+# fallback), each output checked by its boxes and decoded again (skipped without an H.264 or AAC encoder unless
+# KOMPOZ_EXPORT_REQUIRED=1; other platforms skip it).
+[[test]]
+name = "platform_export"
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2 = "0.6.5"

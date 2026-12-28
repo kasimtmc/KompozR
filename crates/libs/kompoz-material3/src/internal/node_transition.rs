@@ -5,6 +5,10 @@
 //!
 //! Compose's lambdas read the node's state as they run; here the node's shared state, `C`, is given to them (the
 //! values live in that state, so they can't hold it themselves without a cycle).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/internal/NodeTransition.kt`
+//! (Copyright 2026 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use kompoz_animation::{
     Animatable, AnimationSpec, AnimationValue, AnimationVector, AnimationVector1D, AnimationVector4D,

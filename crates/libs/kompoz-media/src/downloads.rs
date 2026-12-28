@@ -43,6 +43,28 @@ impl kompoz_media_engine::http::MediaHttp for CurlHttp {
     ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
         curl_get(url, headers, Some(part(first, length)), usize::try_from(length).unwrap_or(usize::MAX))
     }
+
+    /// (stage 20) The body as it arrives (a live stream's): libcurl's write callback hands each part over.
+    fn stream(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        sink: &mut dyn kompoz_media_engine::http::HttpBodySink,
+    ) -> Result<(), String> {
+        use kompoz_media_engine::http::HttpHead;
+        // (both callbacks hand over to the one sink: never at the same time, on libcurl's one thread)
+        let sink = std::cell::RefCell::new(sink);
+        kompoz_platform_sys::linux::curl::stream(
+            url,
+            headers,
+            &mut |status, fields| {
+                let status = status.clamp(0, i64::from(u16::MAX)) as u16;
+                sink.borrow_mut().head(&HttpHead::of_headers(status, fields, None))
+            },
+            &mut |bytes| sink.borrow_mut().data(bytes),
+            &|| sink.try_borrow().is_ok_and(|s| s.cancelled()),
+        )
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -85,6 +107,43 @@ impl kompoz_media_engine::http::MediaHttp for WinHttp {
         length: u64,
     ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
         WinHttp::get_up_to(url, headers, Some(part(first, length)), usize::try_from(length).unwrap_or(usize::MAX))
+    }
+
+    /// (stage 20) The body as it arrives (a live stream's): each part WinHTTP has handed over as it reads it.
+    fn stream(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        sink: &mut dyn kompoz_media_engine::http::HttpBodySink,
+    ) -> Result<(), String> {
+        use ::windows::Win32::Networking::WinHttp::{
+            WINHTTP_QUERY_ACCEPT_RANGES, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_CONTENT_TYPE,
+            WINHTTP_QUERY_TRANSFER_ENCODING,
+        };
+        let request = kompoz_platform_sys::windows::http::request(url, "GET", headers)?;
+        let mut found = Vec::new();
+        for (name, info) in [
+            ("content-length", WINHTTP_QUERY_CONTENT_LENGTH),
+            ("content-type", WINHTTP_QUERY_CONTENT_TYPE),
+            ("accept-ranges", WINHTTP_QUERY_ACCEPT_RANGES),
+            ("transfer-encoding", WINHTTP_QUERY_TRANSFER_ENCODING),
+        ] {
+            if let Some(v) = request.header(info) {
+                found.push((name.to_string(), v));
+            }
+        }
+        let status = u16::try_from(request.status).unwrap_or(0);
+        if !sink.head(&kompoz_media_engine::http::HttpHead::of_headers(status, &found, None)) {
+            return Ok(());
+        }
+        let mut part = vec![0u8; 64 * 1024];
+        while !sink.cancelled() {
+            let n = request.read(&mut part)?;
+            if n == 0 || !sink.data(&part[..n]) {
+                break;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -158,5 +217,90 @@ mod tests {
         assert_eq!((r.status, r.total_length), (206, Some(900)));
         let r = super::response(200, vec![1], &[("content-length".into(), "1".into())], None);
         assert_eq!(r.total_length, Some(1));
+    }
+
+    /// (stage 20) libcurl's body handed over as it arrives: a chunked body of no length, its first part before the
+    /// rest is sent, asked for with no range; and a cancel ends the transfer.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn libcurl_streams_a_chunked_body_as_it_arrives() {
+        use kompoz_media_engine::http::{HttpBodySink, HttpHead, MediaHttp};
+        use std::io::{BufRead, BufReader, Write};
+        use std::sync::mpsc;
+        if kompoz_platform_sys::linux::curl::load().is_err() {
+            eprintln!("no libcurl here: not checked");
+            return;
+        }
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (gate_tx, gate) = mpsc::channel::<()>();
+        let (request_tx, requests) = mpsc::channel::<String>();
+        let server = std::thread::spawn(move || {
+            for round in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut head = String::new();
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                        break;
+                    }
+                    head.push_str(&line);
+                }
+                request_tx.send(head).unwrap();
+                let _ = stream
+                    .write_all(b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nTransfer-Encoding: chunked\r\n\r\n");
+                let _ = stream.write_all(b"5\r\nfirst\r\n");
+                let _ = stream.flush();
+                if round == 0 {
+                    gate.recv().unwrap();
+                    let _ = stream.write_all(b"4\r\nrest\r\n0\r\n\r\n");
+                } else {
+                    // (the client cancels: the connection is left open until it goes)
+                    use std::io::Read;
+                    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(10)));
+                    let _ = reader.read(&mut [0; 1]);
+                }
+            }
+        });
+        struct Sink {
+            head: Option<HttpHead>,
+            body: Vec<u8>,
+            gate: Option<mpsc::Sender<()>>,
+            cancel_after_first: bool,
+        }
+        impl HttpBodySink for Sink {
+            fn head(&mut self, head: &HttpHead) -> bool {
+                self.head = Some(head.clone());
+                true
+            }
+            fn data(&mut self, bytes: &[u8]) -> bool {
+                self.body.extend_from_slice(bytes);
+                // (the first part came before the server sent the rest)
+                if self.body == b"first"
+                    && let Some(gate) = self.gate.take()
+                {
+                    gate.send(()).unwrap();
+                }
+                true
+            }
+            fn cancelled(&self) -> bool {
+                self.cancel_after_first && !self.body.is_empty()
+            }
+        }
+        let url = format!("http://127.0.0.1:{port}/live.mp4");
+        let mut sink = Sink { head: None, body: Vec::new(), gate: Some(gate_tx), cancel_after_first: false };
+        super::CurlHttp.stream(&url, &[("X-Check".into(), "1".into())], &mut sink).unwrap();
+        let head = sink.head.unwrap();
+        assert_eq!((head.status, head.total_length, head.accepts_ranges), (200, None, None));
+        assert_eq!(sink.body, b"firstrest");
+        let request = requests.recv().unwrap().to_ascii_lowercase();
+        assert!(request.contains("x-check: 1") && !request.contains("range:"), "{request}");
+        let started = std::time::Instant::now();
+        let mut sink = Sink { head: None, body: Vec::new(), gate: None, cancel_after_first: true };
+        let _ = super::CurlHttp.stream(&url, &[], &mut sink);
+        assert_eq!(sink.body, b"first");
+        assert!(started.elapsed() < std::time::Duration::from_secs(4), "the cancel took {:?}", started.elapsed());
+        server.join().unwrap();
     }
 }

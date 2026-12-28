@@ -2,14 +2,12 @@
 //! AndroidComposeView's and its platform pieces): the haptic feedback types in KompozServices' order, the back
 //! gesture's steps (KompozBack's) as the host's `BackEventCompat`s, the refresh rate the app votes for (its own
 //! preference, and the display's fastest while it is busy and a second after: Android 15's frame rate categories,
-//! as KompozR votes), the system's palettes (Android 12's 65 system colours, the wallpaper's colours), the bold text
+//! as KompozR votes), the system's palettes (Android 12's 65 system colours), the bold text
 //! setting as the fonts' weights (Compose's AndroidFontResolveInterceptor) and the animator duration scale. Pure:
 //! tested on the host.
 
 use kompoz_graphics::Color;
-use kompoz_graphics::material_color::hct::Hct;
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
-use kompoz_graphics::material_color::wallpaper::GOOGLE_BLUE;
 use kompoz_runtime::State;
 use kompoz_text::font::{
     FontFamily, FontFamilyResolver, FontLoadError, FontStyle, FontSynthesis, FontWeight, Typeface,
@@ -173,18 +171,6 @@ pub fn dynamic_palette(colors: &[i32]) -> Option<DynamicTonalPalette> {
     Some(DynamicTonalPalette { accent1: key(0), accent2: key(1), accent3: key(2), neutral1: key(3), neutral2: key(4) })
 }
 
-/// The palettes made from the wallpaper's colours (`WallpaperColors`' primary, secondary, tertiary; 0: none):
-/// from the first colourful enough to seed one (chroma 5 or more), else Google blue's. None without
-/// colours.
-pub fn wallpaper_palette(colors: &[i32]) -> Option<DynamicTonalPalette> {
-    let given: Vec<u32> = colors.iter().map(|&c| c as u32).filter(|&c| c != 0).collect();
-    if given.is_empty() {
-        return None;
-    }
-    let seed = given.iter().copied().find(|&c| Hct::from_int(c).chroma() >= 5.0).unwrap_or(GOOGLE_BLUE);
-    Some(DynamicTonalPalette::from_seed(Color::from_argb(seed)))
-}
-
 // ---- Bold text ----
 
 /// A weight with the system's adjustment (Android 12's bold text: `Configuration.fontWeightAdjustment`, 300 when
@@ -288,17 +274,6 @@ mod tests {
         assert_eq!(p.accent2[0], Color::from_argb(0xff00_000d));
         assert_eq!(p.neutral2[12], Color::from_argb(0xff00_0040));
         assert!(dynamic_palette(&colors[..64]).is_none());
-        // A grey wallpaper seeds Google blue's; a colourful one its own.
-        assert_eq!(
-            wallpaper_palette(&[0xff80_8080u32 as i32, 0, 0]),
-            Some(DynamicTonalPalette::from_seed(Color::from_argb(GOOGLE_BLUE)))
-        );
-        let red = 0xffd0_2020u32 as i32;
-        assert_eq!(
-            wallpaper_palette(&[0xff80_8080u32 as i32, red, 0]),
-            Some(DynamicTonalPalette::from_seed(Color::from_argb(red as u32)))
-        );
-        assert_eq!(wallpaper_palette(&[0, 0, 0]), None);
     }
 
     #[test]

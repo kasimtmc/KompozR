@@ -1,0 +1,158 @@
+// Samples of kompoz-material3's bottom sheet states, drag handles, swipe to dismiss and pull to refresh, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Sample(rememberModalBottomSheetState)
+@Suppress("DEPRECATION")
+@Kompozable
+fun RememberModalBottomSheetStateSample() {
+    var showSheet by rememberSaveable { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    Button(onClick = { showSheet = true }) { Text("Share") }
+    if (showSheet) {
+        ModalBottomSheet(onDismissRequest = { showSheet = false }, sheetState = sheetState) {
+            listOf("Copy link", "Email", "Messages").forEach { option ->
+                ListItem(content = { Text(option) })
+            }
+            Button(
+                onClick = {
+                    // Hide the sheet with its animation, then remove it.
+                    scope.launch { sheetState.hide() }.invokeOnCompletion {
+                        if (!sheetState.isVisible) showSheet = false
+                    }
+                },
+                modifier = Modifier.padding(16.dp),
+            ) {
+                Text("Cancel")
+            }
+        }
+    }
+}
+
+@Sample(rememberBottomSheetScaffoldState, rememberStandardBottomSheetState)
+@Suppress("DEPRECATION")
+@Kompozable
+fun RememberBottomSheetScaffoldStateSample() {
+    val scaffoldState =
+        rememberBottomSheetScaffoldState(
+            bottomSheetState = rememberStandardBottomSheetState(initialValue = SheetValue.PartiallyExpanded)
+        )
+    val scope = rememberCoroutineScope()
+    BottomSheetScaffold(
+        scaffoldState = scaffoldState,
+        sheetPeekHeight = 96.dp,
+        sheetContent = {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("Now playing", style = MaterialTheme.typography.titleMedium)
+                Text("Up next: 12 songs")
+            }
+        },
+    ) { innerPadding ->
+        Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
+            Button(onClick = { scope.launch { scaffoldState.bottomSheetState.expand() } }) {
+                Text("Show the queue")
+            }
+        }
+    }
+}
+
+@Sample(rememberBottomSheetState)
+@Kompozable
+fun RememberBottomSheetStateSample() {
+    var showSheet by remember { mutableStateOf(false) }
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Button(onClick = { showSheet = true }) { Text("Show filters") }
+    }
+    if (showSheet) {
+        Scrim(contentDescription = "Close the filters", onClick = { showSheet = false })
+        BottomSheet(state = sheetState, onDismissRequest = { showSheet = false }) {
+            Text("Filters", Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+    // Animate the sheet in and out as it is shown and hidden.
+    LaunchedEffect(showSheet) {
+        if (showSheet) sheetState.show() else sheetState.hide()
+    }
+}
+
+@Sample(VerticalDragHandle)
+@Kompozable
+fun VerticalDragHandleSample() {
+    var paneWidth by remember { mutableStateOf(240.dp) }
+    val density = LocalDensity.current
+    Row(Modifier.fillMaxSize()) {
+        Surface(Modifier.width(paneWidth).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Text("List pane", Modifier.padding(16.dp))
+        }
+        // Dragging the handle resizes the pane before it.
+        VerticalDragHandle(
+            modifier =
+                Modifier.align(Alignment.CenterVertically).draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta ->
+                        paneWidth = (paneWidth + with(density) { delta.toDp() }).coerceIn(120.dp, 480.dp)
+                    },
+                )
+        )
+        Text("Detail pane", Modifier.padding(16.dp))
+    }
+}
+
+@Sample(SwipeToDismissBox, rememberSwipeToDismissBoxState)
+@Kompozable
+fun SwipeToDismissBoxSample() {
+    val emails = remember { mutableStateListOf("Meeting notes", "Your receipt", "Weekend plans") }
+    LazyColumn {
+        items(emails, key = { it }) { email ->
+            val dismissState = rememberSwipeToDismissBoxState()
+            SwipeToDismissBox(
+                state = dismissState,
+                enableDismissFromStartToEnd = false,
+                backgroundContent = {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(16.dp), contentAlignment = Alignment.CenterEnd) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                    }
+                },
+                onDismiss = { emails.remove(email) },
+            ) {
+                ListItem(content = { Text(email) })
+            }
+        }
+    }
+}
+
+@Sample(PullToRefreshBox, rememberPullToRefreshState)
+@Kompozable
+fun PullToRefreshBoxSample() {
+    var itemCount by remember { mutableIntStateOf(15) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val state = rememberPullToRefreshState()
+    val scope = rememberCoroutineScope()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            isRefreshing = true
+            scope.launch {
+                delay(2000)
+                itemCount += 5
+                isRefreshing = false
+            }
+        },
+        state = state,
+    ) {
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(itemCount) { ListItem(content = { Text("Item ${itemCount - it}") }) }
+        }
+    }
+}

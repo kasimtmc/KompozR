@@ -23,6 +23,9 @@ pub const WAYLAND_TEXT_TYPES: &[&str] = &["text/plain;charset=utf-8", "text/plai
 pub const X11_TEXT_TYPES: &[&str] = &["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT"];
 /// Files and URIs.
 pub const URI_LIST: &str = MIMETYPE_TEXT_URILIST;
+/// (stage 20) Files as GNOME's file manager and GTK's apps copy them (Nautilus pastes these, not a uri-list alone):
+/// `copy`, then a `file:` URI a line.
+pub const GNOME_COPIED_FILES: &str = "x-special/gnome-copied-files";
 
 /// Where a type's bytes come from.
 #[derive(Clone, Debug)]
@@ -31,6 +34,10 @@ enum Source {
     UriList,
     /// The items' text, a line between each.
     Text,
+    /// (stage 20) The files' paths, a line each: the text of an entry of files alone on the Linux clipboard.
+    Paths,
+    /// (stage 20) The files as [`GNOME_COPIED_FILES`].
+    GnomeCopiedFiles,
     /// The first item's HTML that has some.
     Html,
     /// The first image an item holds, as PNG.
@@ -102,6 +109,24 @@ impl Payload {
         Payload { entry, sources, actions: Vec::new(), encoded: RefCell::default() }
     }
 
+    /// (stage 20) What `entry` holds as the Linux clipboard offers it (Wayland's, X11's): [`of_entry`]'s types, and
+    /// for local files also [`GNOME_COPIED_FILES`] (Nautilus' and GTK's apps' paste) and, where the entry has no
+    /// text of its own, their paths as its text (a terminal's or an editor's paste, as the file managers offer them).
+    ///
+    /// [`of_entry`]: Payload::of_entry
+    pub fn for_linux_clipboard(entry: &ClipEntry) -> Payload {
+        let mut payload = Payload::of_entry(entry);
+        if payload.entry.files().is_empty() {
+            return payload;
+        }
+        let after_uris = payload.sources.iter().position(|(_, s)| matches!(s, Source::UriList)).map_or(0, |i| i + 1);
+        payload.sources.insert(after_uris, (GNOME_COPIED_FILES.into(), Source::GnomeCopiedFiles));
+        if !payload.sources.iter().any(|(_, s)| matches!(s, Source::Text)) {
+            payload.sources.insert(after_uris + 1, ("text".into(), Source::Paths));
+        }
+        payload
+    }
+
     /// What it holds.
     pub fn entry(&self) -> &ClipEntry {
         &self.entry
@@ -113,7 +138,7 @@ impl Payload {
         let mut types = Vec::new();
         for (name, source) in &self.sources {
             match source {
-                Source::Text => types.extend(text_types.iter().map(|t| t.to_string())),
+                Source::Text | Source::Paths => types.extend(text_types.iter().map(|t| t.to_string())),
                 _ => types.push(name.clone()),
             }
         }
@@ -122,10 +147,11 @@ impl Payload {
 
     /// Where `mime_type`'s bytes come from (a type it is offered as, with `text_types` its text's names).
     fn source(&self, mime_type: &str, text_types: &[&str]) -> Option<&Source> {
+        let text = |s: &Source| matches!(s, Source::Text | Source::Paths);
         if text_types.contains(&mime_type) {
-            return self.sources.iter().find(|(_, s)| matches!(s, Source::Text)).map(|(_, s)| s);
+            return self.sources.iter().find(|(_, s)| text(s)).map(|(_, s)| s);
         }
-        self.sources.iter().find(|(n, s)| n == mime_type && !matches!(s, Source::Text)).map(|(_, s)| s)
+        self.sources.iter().find(|(n, s)| n == mime_type && !text(s)).map(|(_, s)| s)
     }
 
     /// What it is as `mime_type` (a type it is offered as): the uri-list (a URI a line, each ended by CRLF: RFC
@@ -140,6 +166,8 @@ impl Payload {
                 self.entry.uris().iter().map(|u| u.clone() + "\r\n").collect::<String>().into_bytes().into()
             }
             Source::Text => encode_text(&self.entry.read_plain_text().unwrap_or_default(), mime_type).into(),
+            Source::Paths => encode_text(&self.entry.files().join("\n"), mime_type).into(),
+            Source::GnomeCopiedFiles => gnome_copied_files(&self.entry.uris()).into_bytes().into(),
             Source::Html => {
                 let html: Vec<String> = self.entry.items().iter().filter_map(|i| i.html_text()).collect();
                 html.join("\n").into_bytes().into()
@@ -173,6 +201,13 @@ impl Payload {
     }
 }
 
+/// (stage 20) `uris`' local files as [`GNOME_COPIED_FILES`] holds them: `copy`, then each `file:` URI on a line of
+/// its own (`\n`, none after the last: Nautilus' own).
+pub fn gnome_copied_files(uris: &[String]) -> String {
+    let files = uris.iter().filter(|u| u.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("file://")));
+    std::iter::once("copy").chain(files.map(String::as_str)).collect::<Vec<_>>().join("\n")
+}
+
 /// An icon's pixels (an image of straight RGBA) as premultiplied ARGB words (what `wl_shm`'s ARGB8888 and an X
 /// window of depth 32 take), `width` × `height` of them, the image at their top left (rows and columns past it
 /// transparent).
@@ -196,7 +231,7 @@ pub fn premultiplied_argb(image: &ImageBitmap, width: i32, height: i32) -> Vec<u
 mod tests {
     use super::*;
     use kompoz_graphics::decode_to_image_bitmap;
-    use kompoz_ui::clipboard::{ClipDataReader, ClipItem, files_in_uri_list};
+    use kompoz_ui::clipboard::{ClipDataReader, ClipItem, ClipMetadata, files_in_uri_list};
     use kompoz_ui::draganddrop::drag_and_drop_transfer_data;
 
     fn payload(text: &str, files: &[&str], mime_types: &[&str]) -> Payload {
@@ -233,6 +268,77 @@ mod tests {
         assert_eq!(bytes(&p, "text/plain", WAYLAND_TEXT_TYPES), None); // (no text)
         // (Back as the receiving side reads it.)
         assert_eq!(files_in_uri_list(&list), [abs("/home/kasim/a b.png"), abs("/tmp/çay%.txt")]);
+    }
+
+    #[test]
+    fn files_on_the_linux_clipboard_are_a_uri_list_gnomes_copied_files_and_their_paths() {
+        let (a, b) = (abs("/home/kasim/a b.png"), abs("/tmp/çay%.txt"));
+        let p = Payload::for_linux_clipboard(&ClipEntry::with_files(vec![a.clone(), b.clone()]));
+        assert_eq!(
+            p.offered(WAYLAND_TEXT_TYPES),
+            ["text/uri-list", GNOME_COPIED_FILES, "text/plain;charset=utf-8", "text/plain", "UTF8_STRING"]
+        );
+        let f = file_scheme();
+        let (ua, ub) = (format!("{f}/home/kasim/a%20b.png"), format!("{f}/tmp/%C3%A7ay%25.txt"));
+        // RFC 2483: a URI a line, each ended by CRLF, percent-encoded.
+        assert_eq!(bytes(&p, "text/uri-list", WAYLAND_TEXT_TYPES).unwrap(), format!("{ua}\r\n{ub}\r\n").as_bytes());
+        // Nautilus': "copy", then a URI a line, no line ending after the last.
+        assert_eq!(bytes(&p, GNOME_COPIED_FILES, WAYLAND_TEXT_TYPES).unwrap(), format!("copy\n{ua}\n{ub}").as_bytes());
+        // A paste into a terminal or an editor: the paths, a line each, under each name of text.
+        for t in WAYLAND_TEXT_TYPES {
+            assert_eq!(bytes(&p, t, WAYLAND_TEXT_TYPES).unwrap(), format!("{a}\n{b}").as_bytes());
+        }
+        // X11's targets alike (STRING as Latin-1: ç is its 0xe7).
+        assert_eq!(p.offered(X11_TEXT_TYPES)[..2], ["text/uri-list".to_string(), GNOME_COPIED_FILES.into()]);
+        assert!(bytes(&p, "STRING", X11_TEXT_TYPES).unwrap().ends_with(b"\xe7ay%.txt"));
+        // Elsewhere (Windows, macOS, a drag) the entry's own types alone.
+        let generic = Payload::of_entry(&ClipEntry::with_files(vec![a.clone()]));
+        assert!(!generic.offered(WAYLAND_TEXT_TYPES).iter().any(|t| t == GNOME_COPIED_FILES));
+    }
+
+    #[test]
+    fn files_with_text_of_their_own_keep_it_and_uris_are_no_files() {
+        let entry = ClipEntry::new(vec![ClipItem::with_file(&abs("/a")), ClipItem::with_text("iki")]);
+        let p = Payload::for_linux_clipboard(&entry);
+        assert_eq!(
+            p.offered(WAYLAND_TEXT_TYPES)[..3],
+            ["text/uri-list", GNOME_COPIED_FILES, "text/plain;charset=utf-8"]
+        );
+        assert_eq!(bytes(&p, "text/plain", WAYLAND_TEXT_TYPES).unwrap(), b"iki");
+        // A web address is no file: no GNOME files, its uri-list alone.
+        let p = Payload::for_linux_clipboard(&ClipEntry::with_uris(vec!["https://kompoz.dev/".into()]));
+        assert!(!p.offered(WAYLAND_TEXT_TYPES).iter().any(|t| t == GNOME_COPIED_FILES));
+        assert_eq!(gnome_copied_files(&["https://kompoz.dev/".into(), "FILE:///x".into()]), "copy\nFILE:///x");
+        assert_eq!(gnome_copied_files(&[]), "copy");
+        // Text alone: as before.
+        let p = Payload::for_linux_clipboard(&ClipEntry::with_plain_text("metin"));
+        assert_eq!(p.offered(WAYLAND_TEXT_TYPES), WAYLAND_TEXT_TYPES);
+    }
+
+    #[test]
+    fn a_sensitive_entry_carries_the_password_managers_hint() {
+        let entry = ClipEntry::with_metadata(
+            vec![ClipItem::with_text("parola")],
+            ClipMetadata::new(vec!["text/plain".into()]).with_sensitive(true),
+        );
+        for p in [Payload::for_linux_clipboard(&entry), Payload::of_entry(&entry)] {
+            assert_eq!(
+                p.offered(WAYLAND_TEXT_TYPES),
+                ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "x-kde-passwordManagerHint"]
+            );
+            assert_eq!(bytes(&p, "x-kde-passwordManagerHint", WAYLAND_TEXT_TYPES).unwrap(), b"secret");
+            assert_eq!(bytes(&p, "text/plain", WAYLAND_TEXT_TYPES).unwrap(), b"parola");
+        }
+        // Files kept out of histories too.
+        let files = ClipEntry::with_metadata(
+            vec![ClipItem::with_file(&abs("/s"))],
+            ClipMetadata::new(vec!["text/uri-list".into()]).with_sensitive(true),
+        );
+        let offered = Payload::for_linux_clipboard(&files).offered(X11_TEXT_TYPES);
+        assert_eq!(offered.last().map(String::as_str), Some(PASSWORD_MANAGER_HINT));
+        // Not sensitive: no hint.
+        let plain = Payload::for_linux_clipboard(&ClipEntry::with_plain_text("açık"));
+        assert!(!plain.offered(WAYLAND_TEXT_TYPES).iter().any(|t| t == PASSWORD_MANAGER_HINT));
     }
 
     #[test]

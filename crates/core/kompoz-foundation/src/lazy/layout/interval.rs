@@ -1,6 +1,9 @@
 //! What a lazy layout's DSL builds (Compose's IntervalList.kt and LazyLayoutIntervalContent.kt): a list of
 //! intervals, each a run of items sharing how their keys, content types and content are made, found by an item's
 //! index with a binary search.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/layout/IntervalList.kt` (Copyright 2022 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::key::{LazyKey, get_default_lazy_layout_key};
 use kompoz_ui::layout::SlotKey;
@@ -8,6 +11,8 @@ use std::cell::Cell;
 
 /// One interval of an [`IntervalList`] (Compose's `IntervalList.Interval`): its first item's index, how many items
 /// it has, and what it holds for them.
+///
+/// Kotlin: `IntervalList.Interval`
 pub struct Interval<T> {
     /// The index of the first item in it.
     pub start_index: i32,
@@ -137,6 +142,8 @@ fn binary_search<T>(intervals: &[Interval<T>], item_index: i32) -> usize {
 
 /// What an interval of a lazy layout's content tells of its items (Compose's `LazyLayoutIntervalContent.Interval`):
 /// their keys and content types, by their index in the interval.
+///
+/// Kotlin: `LazyLayoutIntervalContent.Interval`
 pub trait LazyLayoutInterval: kompoz_runtime::kt::KtClassOf {
     /// The key of its item `index` (local to it), none if it gives no keys (Compose's `key`, a null function).
     fn key(&self, index: i32) -> Option<LazyKey> {

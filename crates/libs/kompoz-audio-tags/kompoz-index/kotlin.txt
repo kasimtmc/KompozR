@@ -1,0 +1,280 @@
+kompoz-kotlin-index 1.2
+# KompozR's API index for the Kotlin front end: kompoz_audio_tags's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_audio_tags
+item	ALL	ALL	Constant	model	TagKey		None	[TagKey; 16]	
+item	Aiff	Aiff	Variant	model	AudioFormat		None	AudioFormat	
+item	AiffText	AiffText	Variant	model	TagFormat		None	TagFormat	
+item	Album	Album	Variant	model	TagKey		None	TagKey	
+item	AlbumArtist	AlbumArtist	Variant	model	TagKey		None	TagKey	
+item	Ape	Ape	Variant	model	TagFormat		None	TagFormat	
+item	Artist	Artist	Variant	model	PictureType		None	PictureType	
+item	Artist	Artist	Variant	model	TagKey		None	TagKey	
+item	AudioTags.read	read	Function		AudioTags		None	Result<AudioTags, TagError>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+item	AudioTags.readBytes	read_bytes	Function		AudioTags		None	Result<AudioTags, TagError>	REACHABLE
+param	bytes	bytes	&[u8]	none		0
+item	AudioTags.readFd	read_fd	Function		AudioTags		None	Result<AudioTags, TagError>	REACHABLE
+param	fd	fd	i32	none		0
+item	BackCover	BackCover	Variant	model	PictureType		None	PictureType	
+item	Band	Band	Variant	model	PictureType		None	PictureType	
+item	BandLogo	BandLogo	Variant	model	PictureType		None	PictureType	
+item	BrightColouredFish	BrightColouredFish	Variant	model	PictureType		None	PictureType	
+item	Comment	Comment	Variant	model	TagKey		None	TagKey	
+item	Composer	Composer	Variant	model	PictureType		None	PictureType	
+item	Composer	Composer	Variant	model	TagKey		None	TagKey	
+item	Conductor	Conductor	Variant	model	PictureType		None	PictureType	
+item	Date	Date	Variant	model	TagKey		None	TagKey	
+item	DiscNumber	DiscNumber	Variant	model	TagKey		None	TagKey	
+item	DiscTotal	DiscTotal	Variant	model	TagKey		None	TagKey	
+item	DuringPerformance	DuringPerformance	Variant	model	PictureType		None	PictureType	
+item	DuringRecording	DuringRecording	Variant	model	PictureType		None	PictureType	
+item	FileIcon	FileIcon	Variant	model	PictureType		None	PictureType	
+item	Flac	Flac	Variant	model	AudioFormat		None	AudioFormat	
+item	FrontCover	FrontCover	Variant	model	PictureType		None	PictureType	
+item	Genre	Genre	Variant	model	TagKey		None	TagKey	
+item	Id3v1	Id3v1	Variant	model	TagFormat		None	TagFormat	
+item	Id3v2	Id3v2	Variant	model	TagFormat		None	TagFormat	
+item	Illustration	Illustration	Variant	model	PictureType		None	PictureType	
+item	InPlace	InPlace	Variant	model	SaveOutcome		None	SaveOutcome	
+item	Io	Io	Variant	error	TagError		None	TagError	
+param	0	0	String	none		0
+item	LeadArtist	LeadArtist	Variant	model	PictureType		None	PictureType	
+item	LeafletPage	LeafletPage	Variant	model	PictureType		None	PictureType	
+item	Lyricist	Lyricist	Variant	model	PictureType		None	PictureType	
+item	Malformed	Malformed	Variant	error	TagError		None	TagError	
+param	0	0	String	none		0
+item	Media	Media	Variant	model	PictureType		None	PictureType	
+item	MovieScreenCapture	MovieScreenCapture	Variant	model	PictureType		None	PictureType	
+item	Mp3	Mp3	Variant	model	AudioFormat		None	AudioFormat	
+item	Mp4	Mp4	Variant	model	AudioFormat		None	AudioFormat	
+item	Mp4	Mp4	Variant	model	TagFormat		None	TagFormat	
+item	OggOpus	OggOpus	Variant	model	AudioFormat		None	AudioFormat	
+item	OggVorbis	OggVorbis	Variant	model	AudioFormat		None	AudioFormat	
+item	Other	Other	Variant	model	PictureType		None	PictureType	
+item	OtherFileIcon	OtherFileIcon	Variant	model	PictureType		None	PictureType	
+item	Picture	new	Function	model	Picture		None	Picture	
+param	picture_type	pictureType	PictureType	none		0
+param	mime_type	mimeType	&str	none		0
+param	description	description	&str	none		0
+param	data	data	Vec<u8>	none		0
+item	PublisherLogo	PublisherLogo	Variant	model	PictureType		None	PictureType	
+item	RecordingLocation	RecordingLocation	Variant	model	PictureType		None	PictureType	
+item	Replaced	Replaced	Variant	model	SaveOutcome		None	SaveOutcome	
+item	ReplayGainAlbumGain	ReplayGainAlbumGain	Variant	model	TagKey		None	TagKey	
+item	ReplayGainAlbumPeak	ReplayGainAlbumPeak	Variant	model	TagKey		None	TagKey	
+item	ReplayGainTrackGain	ReplayGainTrackGain	Variant	model	TagKey		None	TagKey	
+item	ReplayGainTrackPeak	ReplayGainTrackPeak	Variant	model	TagKey		None	TagKey	
+item	Resized	Resized	Variant	model	SaveOutcome		None	SaveOutcome	
+item	RiffInfo	RiffInfo	Variant	model	TagFormat		None	TagFormat	
+item	Shifted	Shifted	Variant	model	SaveOutcome		None	SaveOutcome	
+item	Title	Title	Variant	model	TagKey		None	TagKey	
+item	TrackNumber	TrackNumber	Variant	model	TagKey		None	TagKey	
+item	TrackTotal	TrackTotal	Variant	model	TagKey		None	TagKey	
+item	Unchanged	Unchanged	Variant	model	SaveOutcome		None	SaveOutcome	
+item	UnknownFormat	UnknownFormat	Variant	error	TagError		None	TagError	
+item	Unsupported	Unsupported	Variant	error	TagError		None	TagError	
+param	0	0	String	none		0
+item	VorbisComment	VorbisComment	Variant	model	TagFormat		None	TagFormat	
+item	Wav	Wav	Variant	model	AudioFormat		None	AudioFormat	
+item	album	album	Method		AudioTags		Ref	Option<String>	REACHABLE
+item	albumArtist	album_artist	Method		AudioTags		Ref	Option<String>	REACHABLE
+field	albumGain	album_gain	model	ReplayGain	Option<f32>
+field	albumPeak	album_peak	model	ReplayGain	Option<f32>
+item	artist	artist	Method		AudioTags		Ref	Option<String>	REACHABLE
+item	bitrate	bitrate	Method		AudioTags		Ref	Option<u32>	REACHABLE
+item	bitsPerSample	bits_per_sample	Method		AudioTags		Ref	Option<u32>	REACHABLE
+item	channels	channels	Method		AudioTags		Ref	Option<u32>	REACHABLE
+item	code	code	Method	model	PictureType		Value	u32	
+item	comment	comment	Method		AudioTags		Ref	Option<String>	REACHABLE
+item	composer	composer	Method		AudioTags		Ref	Option<String>	REACHABLE
+field	data	data	model	Picture	Vec<u8>
+field	data	data	model	RawTag	Vec<u8>
+item	date	date	Method		AudioTags		Ref	Option<String>	REACHABLE
+field	description	description	model	Picture	String
+item	discNumber	disc_number	Method		AudioTags		Ref	Option<u32>	REACHABLE
+item	discTotal	disc_total	Method		AudioTags		Ref	Option<u32>	REACHABLE
+item	durationMs	duration_ms	Method		AudioTags		Ref	Option<i64>	REACHABLE
+item	format	format	Method		AudioTags		Ref	AudioFormat	REACHABLE
+field	format	format	model	RawTag	TagFormat
+item	fromCode	from_code	Function	model	PictureType		None	PictureType	
+param	code	code	u32	none		0
+item	frontCover	front_cover	Method		AudioTags		Ref	Option<Picture>	REACHABLE
+item	frontCover	front_cover	Function	model	Picture		None	Picture	
+param	data	data	Vec<u8>	none		0
+item	genre	genre	Method		AudioTags		Ref	Option<String>	REACHABLE
+item	get	get	Method		AudioTags		Ref	Option<String>	REACHABLE
+param	key	key	TagKey	none		0
+item	getAll	get_all	Method		AudioTags		Ref	Vec<String>	REACHABLE
+param	key	key	TagKey	none		0
+item	isModified	is_modified	Method		AudioTags		Ref	bool	REACHABLE
+field	key	key	model	RawTag	String
+field	mimeType	mime_type	model	Picture	String
+item	new	new	Function		Parsed		None	Parsed	REACHABLE
+param	format	format	AudioFormat	none		0
+item	new	new	Function	model	ReplayGain		None	ReplayGain	
+field	pictureType	picture_type	model	Picture	PictureType
+item	pictures	pictures	Method		AudioTags		Ref	Vec<Picture>	REACHABLE
+item	rawTags	raw_tags	Method		AudioTags		Ref	Vec<RawTag>	REACHABLE
+item	readFrom	read_from	Function		AudioTags		None	Result<AudioTags, TagError>	REACHABLE
+param	reader	reader	&mut R	none		0
+item	removeAllPictures	remove_all_pictures	Method		AudioTags		RefMut	()	REACHABLE
+item	removePictures	remove_pictures	Method		AudioTags		RefMut	()	REACHABLE
+param	picture_type	pictureType	PictureType	none		0
+item	removeRaw	remove_raw	Method		AudioTags		RefMut	()	REACHABLE
+param	key	key	&str	none		0
+item	replayGain	replay_gain	Method		AudioTags		Ref	ReplayGain	REACHABLE
+item	sampleRate	sample_rate	Method		AudioTags		Ref	Option<u32>	REACHABLE
+item	save	save	Method		AudioTags		RefMut	Result<SaveOutcome, TagError>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+item	saveFd	save_fd	Method		AudioTags		RefMut	Result<SaveOutcome, TagError>	REACHABLE
+param	fd	fd	i32	none		0
+item	saveTo	save_to	Method		AudioTags		RefMut	Result<SaveOutcome, TagError>	REACHABLE
+param	file	file	&mut F	none		0
+item	set	set	Method		AudioTags		RefMut	()	REACHABLE
+param	key	key	TagKey	none		0
+param	value	value	Option<String>	none		0
+item	setAlbum	set_album	Method		AudioTags		RefMut	()	REACHABLE
+param	album	album	Option<String>	none		0
+item	setAlbumArtist	set_album_artist	Method		AudioTags		RefMut	()	REACHABLE
+param	album_artist	albumArtist	Option<String>	none		0
+item	setAll	set_all	Method		AudioTags		RefMut	()	REACHABLE
+param	key	key	TagKey	none		0
+param	values	values	Vec<String>	none		0
+item	setArtist	set_artist	Method		AudioTags		RefMut	()	REACHABLE
+param	artist	artist	Option<String>	none		0
+item	setComment	set_comment	Method		AudioTags		RefMut	()	REACHABLE
+param	comment	comment	Option<String>	none		0
+item	setComposer	set_composer	Method		AudioTags		RefMut	()	REACHABLE
+param	composer	composer	Option<String>	none		0
+item	setDate	set_date	Method		AudioTags		RefMut	()	REACHABLE
+param	date	date	Option<String>	none		0
+item	setDiscNumber	set_disc_number	Method		AudioTags		RefMut	()	REACHABLE
+param	disc_number	discNumber	Option<u32>	none		0
+item	setDiscTotal	set_disc_total	Method		AudioTags		RefMut	()	REACHABLE
+param	disc_total	discTotal	Option<u32>	none		0
+item	setGenre	set_genre	Method		AudioTags		RefMut	()	REACHABLE
+param	genre	genre	Option<String>	none		0
+item	setLen	set_len	Method	io		TagFile	RefMut	io::Result<()>	
+param	len	len	u64	none		0
+item	setPicture	set_picture	Method		AudioTags		RefMut	()	REACHABLE
+param	picture	picture	Picture	none		0
+item	setPictures	set_pictures	Method		AudioTags		RefMut	()	REACHABLE
+param	pictures	pictures	Vec<Picture>	none		0
+item	setRaw	set_raw	Method		AudioTags		RefMut	()	REACHABLE
+param	key	key	&str	none		0
+param	values	values	Vec<String>	none		0
+item	setReplayGain	set_replay_gain	Method		AudioTags		RefMut	()	REACHABLE
+param	replay_gain	replayGain	ReplayGain	none		0
+item	setTitle	set_title	Method		AudioTags		RefMut	()	REACHABLE
+param	title	title	Option<String>	none		0
+item	setTrackNumber	set_track_number	Method		AudioTags		RefMut	()	REACHABLE
+param	track_number	trackNumber	Option<u32>	none		0
+item	setTrackTotal	set_track_total	Method		AudioTags		RefMut	()	REACHABLE
+param	track_total	trackTotal	Option<u32>	none		0
+item	setYear	set_year	Method		AudioTags		RefMut	()	REACHABLE
+param	year	year	Option<i32>	none		0
+item	sync	sync	Method	io		TagFile	RefMut	io::Result<()>	
+item	title	title	Method		AudioTags		Ref	Option<String>	REACHABLE
+field	trackGain	track_gain	model	ReplayGain	Option<f32>
+item	trackNumber	track_number	Method		AudioTags		Ref	Option<u32>	REACHABLE
+field	trackPeak	track_peak	model	ReplayGain	Option<f32>
+item	trackTotal	track_total	Method		AudioTags		Ref	Option<u32>	REACHABLE
+field	values	values	model	RawTag	Vec<String>
+item	vorbisName	vorbis_name	Method	model	TagKey		Value	&'static str	
+item	year	year	Method		AudioTags		Ref	Option<i32>	REACHABLE
+deref	File	TagFile
+deref	TagFile	Read
+deref	TagFile	Seek
+deref	TagFile	Write
+type	AudioFormat	AudioFormat
+type	AudioTags	AudioTags
+type	Picture	Picture
+type	PictureType	PictureType
+type	RawTag	RawTag
+type	ReplayGain	ReplayGain
+type	SaveOutcome	SaveOutcome
+type	TagError	TagError
+type	TagFormat	TagFormat
+type	TagKey	TagKey
+fn-bounds		AudioTags	read_from	1	R	Read + Seek
+fn-bounds		AudioTags	save_to	1	F	TagFile
+copy	AudioFormat
+copy	PictureType
+copy	ReplayGain
+copy	SaveOutcome
+copy	TagFormat
+copy	TagKey
+package	AudioFormat
+package	AudioTags
+package	Picture
+package	PictureType
+package	RawTag
+package	ReplayGain
+package	SaveOutcome
+package	TagError
+package	TagFile
+package	TagFormat
+package	TagKey
+package	album
+package	albumArtist
+package	all
+package	artist
+package	bitrate
+package	bitsPerSample
+package	channels
+package	code
+package	comment
+package	composer
+package	date
+package	discNumber
+package	discTotal
+package	durationMs
+package	format
+package	frontCover
+package	genre
+package	get
+package	getAll
+package	isModified
+package	len
+package	picture
+package	pictures
+package	raw
+package	rawTags
+package	removeAllPictures
+package	removePictures
+package	removeRaw
+package	replayGain
+package	sampleRate
+package	save
+package	saveFd
+package	saveTo
+package	set
+package	setAlbum
+package	setAlbumArtist
+package	setAll
+package	setArtist
+package	setComment
+package	setComposer
+package	setDate
+package	setDiscNumber
+package	setDiscTotal
+package	setGenre
+package	setLen
+package	setPicture
+package	setPictures
+package	setRaw
+package	setReplayGain
+package	setTitle
+package	setTrackNumber
+package	setTrackTotal
+package	setYear
+package	sync
+package	title
+package	trackNumber
+package	trackTotal
+package	vorbisName
+package	year
+outside	RawTag	
+outside	TagFile	
+outside	TagFormat	

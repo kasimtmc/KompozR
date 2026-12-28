@@ -9,6 +9,9 @@
 //! ([`IconButtonWithShapes`], …), its corners animating from shape to shape; the overloads of `IconButton` and
 //! `IconToggleButton` without a `shape` (deprecated and hidden from Kotlin source, kept for binary compatibility)
 //! are [`IconButtonWithoutShape`] and [`IconToggleButtonWithoutShape`].
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/IconButton.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated overloads' own generated items name them)
 #![allow(deprecated)]

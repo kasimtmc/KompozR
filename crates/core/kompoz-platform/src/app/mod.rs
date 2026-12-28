@@ -10,7 +10,13 @@
 //! ```
 
 mod app_core;
+mod app_icon;
+// (stage 20: a transparent window's backdrop as each platform asks for it)
+pub mod backdrop;
 mod content_min;
+// (used by Android's platform; tested on every host)
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) mod context_menu;
 // (stage 16 T1: hot restart's side in the app, `cargo xtask dev`)
 mod dev;
 pub mod entry;
@@ -35,17 +41,20 @@ pub use event::{Event, MouseButton};
 pub use kompoz_gpu::device::{Backend as GpuApi, GpuBackend, GpuFallback, GpuPriority};
 pub use menu_bar::{MENU_BAR_HEIGHT, MENU_BAR_ID, MenuBarColors, MenuBarFrame, MenuBarView, MenuNav};
 pub use pip::{
-    PIP_MAX_ACTIONS, PipControlsView, PipMediaControl, PipOverlay, PipOverlayAction, PipRequest, named_icon,
-    pip_media_controls, pip_window, pip_window_resized, resized,
+    ActivityPip, DocumentPip, PIP_MAX_ACTIONS, PipBackend, PipControls, PipOverlay, PipOverlayAction, PipRequest,
+    pip_backend, resized, set_pip_backend,
 };
+#[cfg(feature = "picture-in-picture")]
+pub use pip::{pip_window, pip_window_resized};
 pub use platform::{
     MenuBarShown, Metrics, PipChange, PipWindow, Platform, ResizeEdge, TitleBar, TitleBarStyle, TrayImage,
     TrayMenuItem, WindowAction, WindowButton, WindowSpec, popup_position,
 };
+pub use render_thread::PresentThread;
 pub use title_bar::{
-    CaptionPart, PipFrame, PipWindowFrame, TITLE_BAR_BUTTON, TITLE_BAR_GAP, TITLE_BAR_HEIGHT, TITLE_BAR_ID,
-    TitleBarColors, WINDOWS_CAPTION_BUTTON, WINDOWS_CAPTION_HEIGHT, WindowActions, WindowFrame, button_action,
-    button_icon, caption_button_colors, caption_button_icon, caption_part,
+    CaptionPart, PipFrame, PipWindowFrame, ShapedWindowFrame, TITLE_BAR_BUTTON, TITLE_BAR_GAP, TITLE_BAR_HEIGHT,
+    TITLE_BAR_ID, TitleBarColors, WINDOWS_CAPTION_BUTTON, WINDOWS_CAPTION_HEIGHT, WindowActions, WindowChrome,
+    WindowFrame, button_action, button_icon, caption_button_colors, caption_button_icon, caption_part, resizer_handles,
 };
 pub use windows::{AppWindows, MakeWindow, key_name, menu_item};
 
@@ -55,7 +64,10 @@ use kompoz_runtime::Content;
 use kompoz_runtime::kompozable_block;
 use kompoz_ui::draw::Painter;
 use kompoz_ui::input::KeyEvent;
-use kompoz_ui::window::{ApplicationScope, FrameWindowScope, SingleWindowApplicationScope, Window, WindowState};
+use kompoz_ui::window::{
+    ApplicationScope, FrameWindowScope, SingleWindowApplicationScope, Window, WindowBackdrop, WindowFrameStyle,
+    WindowState,
+};
 use std::process::ExitCode;
 use std::rc::Rc;
 
@@ -194,6 +206,31 @@ impl App {
         self
     }
 
+    /// (stage 20) Its own icon: what the system services show of the app where the system knows no icon of its own
+    /// for it — its notifications on Linux run from its build folder (`cargo run`, no icon installed under its id),
+    /// Windows' of an unpackaged app —, from its start, with no window (an app started in the background, its tray
+    /// icon only) and before any is drawn. It comes before a `Window`'s `icon` and a `Tray`'s, which are the app's
+    /// where it gives none ([`kompoz_ui::window::app_icon`]); it isn't a window's (each window's is its `icon`).
+    /// Painted at a notification's size by the app's renderer as it starts; [`icon_bytes`](App::icon_bytes) has it
+    /// at once. `application(icon = …)` gives it too.
+    pub fn icon(self, icon: Rc<dyn Painter>) -> App {
+        kompoz_ui::window::set_app_icon_painter(kompoz_ui::window::AppIconSource::Explicit, 0, Some(icon));
+        self
+    }
+
+    /// (stage 20) Its own icon, as [`icon`](App::icon), from an image file's bytes (a PNG: `kompoz::app_icon!()`'s,
+    /// the icon its manifest declares for its packages, embedded at build time): decoded now, so that it is there
+    /// before the app's renderer (a notification sent at once has it). Bytes that aren't a picture (an empty
+    /// `app_icon!()`: the manifest declares none) give none.
+    pub fn icon_bytes(self, bytes: &[u8]) -> App {
+        if let Some(icon) = app_icon::decoded(bytes) {
+            // (a painter given before goes first: its pixels are replaced, not taken away after)
+            kompoz_ui::window::set_app_icon_painter(kompoz_ui::window::AppIconSource::Explicit, 0, None);
+            crate::system::set_app_icon(Some(icon));
+        }
+        self
+    }
+
     /// Its window's first size (desktops).
     pub fn size(mut self, width: Dp, height: Dp) -> App {
         self.config.width = width;
@@ -238,9 +275,11 @@ impl App {
     /// the new process hands its arguments, the directory it was started in and its activation token to this one and
     /// ends (exit code 0) before opening a window; this one hears it through
     /// [`SecondInstanceHandler`](kompoz_ui::single_instance::SecondInstanceHandler), its window brought to the front
-    /// first. The app is known by its [`id`](App::id) (one per user and session). Not on the headless
-    /// platform (each run its own), nor on the web; on Android the activity's `launchMode` decides (each new intent
-    /// is a second instance). See [`single_instance`](crate::single_instance).
+    /// first. The app is known by its [`id`](App::id) (one per user and session). Not on the web; on Android the
+    /// activity's `launchMode` decides (each new intent is a second instance). (stage 20) On the headless platform
+    /// each run is its own, unless `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<group>` names a group: the headless runs of that
+    /// group are then a single instance among themselves (a test of the handover), never handing a launch to the
+    /// app running on the display, nor to another group's runs. See [`single_instance`](crate::single_instance).
     pub fn single_instance(mut self, single_instance: bool) -> App {
         self.config.single_instance = single_instance;
         self
@@ -312,16 +351,21 @@ impl App {
 
     /// Runs `content` as it is (no preview instead).
     fn run_now(self, content: AppContent) -> ExitCode {
-        if crate::headless::headless_requested() {
-            return crate::headless::run_headless(&self.config, content);
-        }
-        // (stage 19) Another launch of the app runs: this one handed to it, nothing opened.
+        let headless = crate::headless::headless_requested();
+        // (stage 19) Another launch of the app runs: this one handed to it, nothing opened. (stage 20) A headless
+        // run claims a name of its own group's (`KOMPOZ_HEADLESS_SINGLE_INSTANCE`), never the app's: it never hands
+        // its command line to the user's running app, nor a test's to another test's run; none named: its own.
+        let group = headless.then(|| kompoz_runtime::environment::var("KOMPOZ_HEADLESS_SINGLE_INSTANCE")).flatten();
         if self.config.single_instance
             && !cfg!(target_os = "android")
-            && crate::single_instance::claim(&crate::system::app_id(), &self.config.args)
-                == crate::single_instance::Claim::HandedOver
+            && let Some(name) =
+                crate::single_instance::instance_name(&crate::system::app_id(), headless, group.as_deref())
+            && crate::single_instance::claim(&name, &self.config.args) == crate::single_instance::Claim::HandedOver
         {
             return ExitCode::SUCCESS;
+        }
+        if headless {
+            return crate::headless::run_headless(&self.config, content);
         }
         let only = kompoz_runtime::environment::var("KOMPOZ_PLATFORM").filter(|p| !p.is_empty());
         if DISPLAY_PLATFORMS.is_empty() {
@@ -360,12 +404,14 @@ pub fn single_window_content(
     enabled: bool,
     focusable: bool,
     always_on_top: bool,
+    backdrop: WindowBackdrop,
+    frame_style: WindowFrameStyle,
     on_preview_key_event: Rc<dyn Fn(&KeyEvent) -> bool>,
     on_key_event: Rc<dyn Fn(&KeyEvent) -> bool>,
     content: Rc<dyn Fn(&SingleWindowApplicationScope)>,
 ) -> impl Fn(&ApplicationScope) + 'static {
     move |app: &ApplicationScope| {
-        let (state, title, icon) = (state.clone(), title.clone(), icon.clone());
+        let (state, title, icon, style) = (state.clone(), title.clone(), icon.clone(), frame_style.clone());
         let (preview, after, content) = (on_preview_key_event.clone(), on_key_event.clone(), content.clone());
         let (closer, scope) = (app.clone(), app.clone());
         kompozable_block!({
@@ -381,6 +427,8 @@ pub fn single_window_content(
                 enabled = enabled,
                 focusable = focusable,
                 always_on_top = always_on_top,
+                backdrop = backdrop,
+                frame_style = style,
                 on_preview_key_event = move |e: &KeyEvent| preview(e),
                 on_key_event = move |e: &KeyEvent| after(e),
                 content = move |frame: &FrameWindowScope| {

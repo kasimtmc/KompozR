@@ -1,0 +1,33 @@
+// Samples of kompoz-notifications: a notification sent with actions, and what the user pressed on it heard.
+package dev.kompozr.notifications.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.notifications.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(NotificationActionHandler)
+@Kompozable
+fun NotificationActionHandlerSample() {
+    val notifications = LocalNotificationManager.current
+    var answer by remember { mutableStateOf("No answer yet") }
+    NotificationActionHandler { event ->
+        answer = if (event.isDefault()) "The notification was clicked" else "Pressed: ${event.actionId}"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = {
+            notifications.notify(1, Notification("Ada", "Shall we meet tomorrow?",
+                actions = listOf(NotificationAction("yes", "Yes"), NotificationAction("later", "Later"))))
+        }) { Text("Send a message") }
+        Text(answer)
+    }
+}
+
+@Sample(rememberNotification)
+@Kompozable
+fun RememberNotificationSample() {
+    val notifications = LocalNotificationManager.current
+    val notification = rememberNotification("Download finished", "report.pdf is in your Downloads folder", Notification.Type.Info)
+    Button(onClick = { notifications.notify(2, notification) }) { Text("Notify") }
+}

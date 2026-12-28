@@ -1,6 +1,9 @@
 //! AnimatedImageVector (Compose's AnimatedImageVector.kt): a vector and its targets' animators; read from an
 //! `<animated-vector>`'s XML (Compose's `loadAnimatedVectorResource`), and seen at a time of playing it
 //! ([`vector_at`](AnimatedImageVector::vector_at), KompozR's).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/vector/ImageVector.kt` (Copyright 2019 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::animator::{
     Animator, PathTimestamp, PropertyState, PropertyValues, PropertyValuesMap, StateVectorConfig,

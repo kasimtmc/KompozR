@@ -26,6 +26,7 @@ kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
 kompoz-foundation = { path = "../../core/kompoz-foundation" }
 kompoz-shimmer = { path = "../kompoz-shimmer" }
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # The placeholder and shimmer tests (placeholder_highlights_and_defaults,
 # placeholder_and_shimmer_compose_and_go), one thread, in sequence.

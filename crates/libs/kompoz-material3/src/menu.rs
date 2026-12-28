@@ -14,6 +14,9 @@
 //! names they had here. The overloads Compose keeps hidden for binary compatibility (the `DropdownMenuItem(checked,
 //! …)`/`(selected, …)` ones 1.6 renamed, the `…Legacy` ones taking `MenuItemColors`) can't be called from Kotlin
 //! and aren't ported.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Menu.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::content_color::LocalContentColor;
 use crate::internal::animated_shape::remember_animated_shape;

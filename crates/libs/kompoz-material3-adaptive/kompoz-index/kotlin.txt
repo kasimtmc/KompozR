@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_material3_adaptive's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_material3_adaptive
@@ -275,6 +275,7 @@ param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	rus
 item	canNavigateBackWith	can_navigate_back_with	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	bool	
 param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	none		0
 item	clear	clear	Method	layout::pane_expansion_state	PaneExpansionState		Ref	()	
+item	collectFoldingFeaturesAsState	collect_folding_features_as_state	Function	window_adaptive_info			None	State<Vec<FoldingFeature>>	KOMPOZABLE
 item	compute	compute	Function	window_core	WindowSizeClass		None	WindowSizeClass	REACHABLE
 param	dp_width	dpWidth	f32	none		0
 param	dp_height	dpHeight	f32	none		0
@@ -463,6 +464,7 @@ item	preferredWidth	preferred_width_proportion	Method	layout::pane_scaffold		Pan
 param	modifier	modifier	Modifier	none		0
 param	proportion	proportion	f32	none		0
 item	preferredWidthInProportion	preferred_width_in_proportion	Method	layout::pane_scaffold		PaneScaffoldParentData	Ref	f32	
+field	primary	primary	layout::three_pane_scaffold_value	ThreePaneScaffoldValue	PaneAdaptedValue
 item	progressFraction	progress_fraction	Method	layout::three_pane_scaffold_state		ThreePaneScaffoldState	Ref	f32	
 item	rememberDragToResizeState	remember_drag_to_resize_state	Function	layout::drag_to_resize_state			None	DragToResizeState	KOMPOZABLE|NAMED
 param	docked_edge	dockedEdge	DockedEdge	none		0
@@ -509,6 +511,7 @@ item	scaffoldSize	scaffold_size	Method	layout::pane_motion		PaneScaffoldMotionDa
 item	scaffoldState	scaffold_state	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	Rc<dyn ThreePaneScaffoldState>	
 item	scaffoldStateTransition	scaffold_state_transition	Method	layout::pane_scaffold		PaneScaffoldTransitionScope	Ref	Transition<Self::ScaffoldValue>	
 item	scaffoldValue	scaffold_value	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	ThreePaneScaffoldValue	
+field	secondary	secondary	layout::three_pane_scaffold_value	ThreePaneScaffoldValue	PaneAdaptedValue
 item	seekBack	seek_back	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigatorExt	Ref	LocalFuture<'static, ()>	NAMED|SUSPEND
 param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	rust	BackNavigationBehavior::PopUntilScaffoldValueChange	0
 param	fraction	fraction	f32	rust	1.0	0
@@ -534,6 +537,7 @@ param	target_state	targetState	ThreePaneScaffoldValue	none		0
 item	targetPosition	target_position	Method	layout::pane_motion	PaneMotionData		Ref	IntOffset	
 item	targetSize	target_size	Method	layout::pane_motion	PaneMotionData		Ref	IntSize	
 item	targetState	target_state	Method	layout::three_pane_scaffold_state		ThreePaneScaffoldState	Ref	ThreePaneScaffoldValue	
+field	tertiary	tertiary	layout::three_pane_scaffold_value	ThreePaneScaffoldValue	PaneAdaptedValue
 item	type	type_	Method	layout::pane_motion	PaneMotion		Ref	PaneMotionType	
 item	value	value	Method	layout::pane_motion	PaneMotionType		Value	i32	
 item	verticalPartitionSpacerSize	vertical_partition_spacer_size	Property	layout::pane_scaffold_directive	PaneScaffoldDirective		Ref	Dp	
@@ -622,6 +626,23 @@ alias	ThreePanePane	Rc<dyn Fn(&ThreePaneScaffoldPaneScope)>
 param-bounds	DefaultThreePaneScaffoldNavigator	1	1	NavigatorContentKey
 param-bounds	DelayedVectorizedSpringSpec	1	1	AnimationVector
 param-bounds	DynThreePaneScaffoldNavigator	1	1	NavigatorContentKey
+copy	BackNavigationBehavior
+copy	DockedEdge
+copy	HingeInfo
+copy	HingePolicy
+copy	PaneExpansionAnchor
+copy	PaneExpansionAnchorOffset
+copy	PaneExpansionAnchorOffsetDirection
+copy	PaneExpansionStateKey
+copy	PaneMotion
+copy	PaneMotionType
+copy	ThreePaneMotion
+copy	ThreePaneScaffoldHorizontalOrder
+copy	ThreePaneScaffoldRole
+copy	TwoPaneExpansionStateKeyImpl
+copy	WindowHeightSizeClass
+copy	WindowSizeClass
+copy	WindowWidthSizeClass
 supertraits-only	NavigatorContentKey
 package	AdaptStrategy
 package	AnimatedPane
@@ -710,6 +731,7 @@ package	calculateThreePaneScaffoldValue
 package	canNavigateBack
 package	canNavigateBackWith
 package	clear
+package	collectFoldingFeaturesAsState
 package	computeWindowSizeClass
 package	computeWindowSizeClassPreferHeight
 package	copy
@@ -815,3 +837,78 @@ package	type
 package	value
 package	windowHeightSizeClass
 package	windowWidthSizeClass
+module	AdaptStrategy	layout
+module	AnimatedPaneScope	layout
+module	BackNavigationBehavior	navigation
+module	DockedEdge	layout
+module	DragToResizeState	layout
+module	DynPaneScaffoldRole	layout
+module	DynThreePaneScaffoldNavigator	navigation
+module	HingePolicy	layout
+module	LevitatedPaneScrim	layout
+module	LevitatedPaneScrimDefaults	layout
+module	ListDetailPaneScaffold	layout
+module	ListDetailPaneScaffoldDefaults	layout
+module	ListDetailPaneScaffoldRole	layout
+module	MutableThreePaneScaffoldState	layout
+module	NavigableListDetailPaneScaffold	navigation
+module	NavigableSupportingPaneScaffold	navigation
+module	NavigatorContentKey	navigation
+module	PaneAdaptedValue	layout
+module	PaneExpansionAnchor	layout
+module	PaneExpansionAnchorOffset	layout
+module	PaneExpansionAnchorOffsetDirection	layout
+module	PaneExpansionState	layout
+module	PaneExpansionStateKey	layout
+module	PaneExpansionStateKeyProvider	layout
+module	PaneMargins	layout
+module	PaneMotion	layout
+module	PaneMotionData	layout
+module	PaneMotionDefaults	layout
+module	PaneMotionType	layout
+module	PaneScaffoldDirective	layout
+module	PaneScaffoldHorizontalOrder	layout
+module	PaneScaffoldMotionDataProvider	layout
+module	PaneScaffoldMotionDataProviderExt	layout
+module	PaneScaffoldPaneScope	layout
+module	PaneScaffoldParentData	layout
+module	PaneScaffoldRole	layout
+module	PaneScaffoldScope	layout
+module	PaneScaffoldTransitionScope	layout
+module	PaneScaffoldValue	layout
+module	PaneScrim	layout
+module	SemanticsProperties	layout
+module	StateListDetailPaneScaffold	layout
+module	StateSupportingPaneScaffold	layout
+module	SupportingPaneScaffold	layout
+module	SupportingPaneScaffoldDefaults	layout
+module	SupportingPaneScaffoldRole	layout
+module	ThreePaneDragHandle	layout
+module	ThreePaneMotion	layout
+module	ThreePanePane	layout
+module	ThreePaneScaffoldAdaptStrategies	layout
+module	ThreePaneScaffoldDestinationItem	layout
+module	ThreePaneScaffoldHorizontalOrder	layout
+module	ThreePaneScaffoldNavigator	navigation
+module	ThreePaneScaffoldPaneScope	layout
+module	ThreePaneScaffoldPredictiveBackHandler	navigation
+module	ThreePaneScaffoldRole	layout
+module	ThreePaneScaffoldScope	layout
+module	ThreePaneScaffoldState	layout
+module	ThreePaneScaffoldValue	layout
+module	TwoPaneExpansionStateKeyImpl	layout
+module	WindowHeightSizeClass	window_core
+module	WindowSizeClass	window_core
+module	WindowSizeClassSelectors	window_core
+module	WindowWidthSizeClass	window_core
+module	calculate_pane_scaffold_directive	layout
+module	calculate_pane_scaffold_directive_with_two_panes_on_medium_width	layout
+module	calculate_three_pane_scaffold_value	layout
+module	calculate_three_pane_scaffold_value_of_destination	layout
+module	remember_drag_to_resize_state	layout
+module	remember_list_detail_pane_scaffold_navigator	navigation
+module	remember_list_detail_pane_scaffold_navigator_of_any	navigation
+module	remember_pane_expansion_state	layout
+module	remember_pane_expansion_state_of_key_provider	layout
+module	remember_supporting_pane_scaffold_navigator	navigation
+module	remember_supporting_pane_scaffold_navigator_of_any	navigation

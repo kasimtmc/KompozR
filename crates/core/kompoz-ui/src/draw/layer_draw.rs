@@ -1,6 +1,9 @@
 //! Drawing through a graphics layer: its matrix as Android's RenderNode makes it, its
 //! elevation shadow, its clip to its outline, its alpha, blend mode, color filter, render effect and stretch,
 //! offscreen only where it has to be; and what a blur of the node's own drawing needs to draw a node in two parts.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/GraphicsLayerModifier.kt` (Copyright 2020 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::graphics_context::{
     ClipOp, CornerRadii, DefaultShadowColor, ElevationShadow, GraphicsContext, LayerTransform, TextDraw,

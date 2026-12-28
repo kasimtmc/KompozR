@@ -8,7 +8,7 @@ use kompoz::test::KompozTestRule;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/tools/preview.kt");
+    kompoz_file!("kr/tools/preview.kr");
 }
 
 #[path = "../rs/tools/preview.rs"]
@@ -16,7 +16,7 @@ mod preview;
 
 fn registered(module: &str, few: impl Content + 'static, many: impl Content + 'static) {
     let mut entries: Vec<_> = kompoz::preview::previews().into_iter().filter(|p| p.module.ends_with(module)).collect();
-    // (by name: a .kt file's previews all have the line of its kompoz_file!)
+    // (by name: a .kr file's previews all have the line of its kompoz_file!)
     entries.sort_by_key(|p| p.function);
     let names: Vec<_> = entries.iter().map(|p| (p.function, p.name)).collect();
     assert_eq!(

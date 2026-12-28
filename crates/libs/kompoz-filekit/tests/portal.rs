@@ -241,10 +241,9 @@ mod linux {
 fn main() {
     #[cfg(target_os = "linux")]
     {
-        let ok = std::panic::catch_unwind(linux::file_chooser_asks_the_portal_then_zenity_and_kdialog).is_ok();
-        println!("{} file_chooser_asks_the_portal_then_zenity_and_kdialog", if ok { "ok    " } else { "FAILED" });
-        if !ok {
-            std::process::exit(1);
-        }
+        kompoz_test_runner::run(&[(
+            "file_chooser_asks_the_portal_then_zenity_and_kdialog",
+            linux::file_chooser_asks_the_portal_then_zenity_and_kdialog,
+        )]);
     }
 }

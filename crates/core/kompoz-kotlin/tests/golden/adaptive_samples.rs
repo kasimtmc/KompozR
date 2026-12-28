@@ -7,7 +7,7 @@ pub fn Described(selected: impl ::core::convert::Into<::core::option::Option<i32
     use ::kompoz::runtime::kt::ext::*;
     let title: ::std::string::String;
     let description: ::std::string::String;
-    if let ::core::option::Option::Some(selected) = selected.clone() {
+    if let ::core::option::Option::Some(selected) = selected {
         title = ::kompoz::runtime::kt::template!("Item ", selected);
         description = ::kompoz::runtime::kt::template!("This is a description about ", title, ".");
     } else {

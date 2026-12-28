@@ -9,9 +9,9 @@ use kompoz::test::{KompozTestRule, RecordingCanvas};
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/charts/sales.kt");
-    kompoz_file!("kt/charts/visits.kt");
-    kompoz_file!("kt/charts/budget.kt");
+    kompoz_file!("kr/charts/sales.kr");
+    kompoz_file!("kr/charts/visits.kr");
+    kompoz_file!("kr/charts/budget.kr");
 }
 
 #[path = "../rs/charts/budget.rs"]

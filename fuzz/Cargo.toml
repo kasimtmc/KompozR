@@ -1,5 +1,5 @@
 # (stage 20) KompozR's fuzz targets (cargo-fuzz, libFuzzer): what reads untrusted input — the Kotlin front end, the
-# D-Bus and Wayland decoders, XML, vector drawables, SVG and path data, images, the media codecs, containers and
+# D-Bus and Wayland decoders, JSON, XML, vector drawables, SVG and path data, images, the media codecs, containers and
 # streaming manifests. A workspace of its own: no other build builds it or resolves its dependencies (nobody builds
 # what they didn't add). Run them with `cargo xtask fuzz` (list, run with a time limit; CONTRIBUTING.md), weekly in
 # CI (.github/workflows/fuzz-weekly.yml). Each target needs its group's feature (`required-features`), so a group
@@ -19,6 +19,7 @@ members = ["."]
 
 [features]
 kotlin = ["dep:kompoz-kotlin"]
+json = ["dep:kompoz-json"]
 linux = ["dep:kompoz-platform-sys", "dep:kompoz-platform"]
 graphics = ["dep:kompoz-graphics", "dep:kompoz-resources"]
 codecs = [
@@ -31,7 +32,11 @@ codecs = [
     "dep:kompoz-flac",
 ]
 media = [
+    "dep:kompoz-audio-tags",
     "dep:kompoz-media-engine",
+    "dep:kompoz-media-codec",
+    "dep:kompoz-media-codec-vorbis",
+    "dep:kompoz-media-codec-flac",
     "dep:kompoz-video",
     "dep:kompoz-media-dash",
     "dep:kompoz-media-hls",
@@ -41,6 +46,7 @@ media = [
 [dependencies]
 libfuzzer-sys = "0.4.13"
 kompoz-kotlin = { path = "../crates/core/kompoz-kotlin", optional = true }
+kompoz-json = { path = "../crates/libs/kompoz-json", optional = true }
 kompoz-platform-sys = { path = "../crates/core/kompoz-platform-sys", optional = true }
 kompoz-platform = { path = "../crates/core/kompoz-platform", optional = true }
 kompoz-graphics = { path = "../crates/core/kompoz-graphics", optional = true }
@@ -56,15 +62,13 @@ kompoz-opus = { path = "../crates/libs/kompoz-opus", optional = true }
 kompoz-vorbis = { path = "../crates/libs/kompoz-vorbis", optional = true }
 kompoz-mp3 = { path = "../crates/libs/kompoz-mp3", optional = true }
 kompoz-flac = { path = "../crates/libs/kompoz-flac", optional = true }
-kompoz-media-engine = { path = "../crates/libs/kompoz-media-engine", features = [
-    "av1",
-    "vpx",
-    "theora",
-    "opus",
-    "vorbis",
-    "flac",
-    "mp3",
-], optional = true }
+kompoz-media-engine = { path = "../crates/libs/kompoz-media-engine", optional = true }
+# (stage 20: a music file's tags read and written)
+kompoz-audio-tags = { path = "../crates/libs/kompoz-audio-tags", optional = true }
+# (the demuxers time Ogg's Vorbis and FLAC packets with their codec libraries: linked by media_demux's `link_codecs!`)
+kompoz-media-codec = { path = "../crates/libs/kompoz-media-codec", optional = true }
+kompoz-media-codec-vorbis = { path = "../crates/libs/kompoz-media-codec-vorbis", optional = true }
+kompoz-media-codec-flac = { path = "../crates/libs/kompoz-media-codec-flac", optional = true }
 kompoz-video = { path = "../crates/libs/kompoz-video", optional = true }
 kompoz-media-dash = { path = "../crates/libs/kompoz-media-dash", optional = true }
 kompoz-media-hls = { path = "../crates/libs/kompoz-media-hls", optional = true }
@@ -73,6 +77,14 @@ kompoz-media-smoothstreaming = { path = "../crates/libs/kompoz-media-smoothstrea
 # Fuzzing's own build: optimized, with line tables for the crashes' backtraces.
 [profile.release]
 debug = "line-tables-only"
+
+[[bin]]
+name = "json"
+path = "fuzz_targets/json.rs"
+required-features = ["json"]
+test = false
+doc = false
+bench = false
 
 [[bin]]
 name = "kotlin_parse"
@@ -141,6 +153,14 @@ bench = false
 [[bin]]
 name = "image"
 path = "fuzz_targets/image.rs"
+required-features = ["graphics"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "image_size"
+path = "fuzz_targets/image_size.rs"
 required-features = ["graphics"]
 test = false
 doc = false
@@ -229,6 +249,14 @@ bench = false
 [[bin]]
 name = "manifests"
 path = "fuzz_targets/manifests.rs"
+required-features = ["media"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "audio_tags"
+path = "fuzz_targets/audio_tags.rs"
 required-features = ["media"]
 test = false
 doc = false

@@ -1,0 +1,66 @@
+// A file importing ui's types by their module paths, as their Rust paths are: one the prelude doesn't bring into
+// scope (`PointerEventType`, `kompoz::ui::input`'s) and one it does (`FocusRequester`, `kompoz::ui::focus`'s). The
+// Rust around it has no `use` of them.
+package com.example.appcalls
+
+import dev.kompozr.material3.*
+import dev.kompozr.ui.focus.FocusRequester
+import dev.kompozr.ui.input.PointerEventType
+
+@Kompozable
+fun Wheel() {
+    var wheel by remember { mutableStateOf(0f) }
+    val focus = remember { FocusRequester() }
+    Box(modifier = Modifier.size(100.dp).focusRequester(focus)
+            .onPointerEvent(PointerEventType.Scroll) { e ->
+                wheel += e.changes.first().scrollDelta.y
+                e.changes.first().consume()
+            }) {
+        Text("tekerlek: $wheel")
+    }
+}
+
+// ui's traits outside the prelude as supertypes, their members' types too (`ContentDrawScope`, `TextToolbarStatus`)
+// (the trait's own methods called on the node: `invalidateDraw()`)
+class DimNode : Modifier.Node(), DrawModifierNode {
+    var dim = false
+
+    fun toggle() {
+        dim = !dim
+        invalidateDraw()
+    }
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+    }
+}
+
+class QuietToolbar : TextToolbar {
+    var shown = false
+
+    override fun showMenu(
+        rect: Rect,
+        onCopyRequested: (() -> Unit)?,
+        onPasteRequested: (() -> Unit)?,
+        onCutRequested: (() -> Unit)?,
+        onSelectAllRequested: (() -> Unit)?,
+        onAutofillRequested: (() -> Unit)?,
+    ) {
+        shown = true
+    }
+
+    override fun hide() {
+        shown = false
+    }
+
+    override val status: TextToolbarStatus
+        get() = if (shown) TextToolbarStatus.Shown else TextToolbarStatus.Hidden
+}
+
+fun toolbarShown(): Boolean {
+    val t = QuietToolbar()
+    t.showMenu(Rect.Zero, null, null, null, null, null)
+    return t.status == TextToolbarStatus.Shown
+}
+
+fun dimNode(): DimNode = DimNode()

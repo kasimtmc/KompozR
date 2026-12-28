@@ -1,0 +1,21 @@
+package guide.resources
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.DateUtils
+import dev.kompozr.ui.rememberDateFormat
+import dev.kompozr.ui.relativeTimeSpanString
+import java.text.DateFormat
+
+@Kompozable
+fun FileRow(name: String, modified: Long, now: Long) {
+    // A date and time in the app's language, the system's time zone and its clock: made again as they change.
+    val format = rememberDateFormat(DateFormat.MEDIUM, DateFormat.SHORT)
+    Column {
+        Text(name)
+        Text(format.format(modified))
+        // "5 minutes ago", "Yesterday", or the date a week or more away.
+        Text(relativeTimeSpanString(modified, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_MONTH))
+    }
+}

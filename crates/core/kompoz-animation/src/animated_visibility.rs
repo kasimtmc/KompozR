@@ -3,6 +3,9 @@
 //! AnimatedVisibility` of a state of a transition, `DeferredTransition::DeferredAnimatedVisibility`; the content's
 //! [`AnimatedVisibilityScope`] (its own transition, `animate_enter_exit` for its children's own transitions). Content
 //! on its way out takes no input (KompozR's choice over Compose 1.12).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/AnimatedVisibility.kt` (Copyright 2020 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::deferred_enter_exit::{MutableTransform, SharedMutableTransformState};
 use crate::enter_exit::{

@@ -1,4 +1,4 @@
-//! (stage 16 KN) KompozR's own names: imports of its packages (`plyg.kompozr.<crate>`) resolve, wildcards too;
+//! (stage 16 KN) KompozR's own names: imports of its packages (`dev.kompozr.<crate>`) resolve, wildcards too;
 //! Compose's imports and names (`androidx.*`, `@Composable`, `createComposeRule`) are errors naming KompozR's.
 
 use kompoz_kotlin::names::{crates, names_of, package_of};
@@ -43,9 +43,9 @@ fn the_package_map_is_the_crates() {
     }
     assert_eq!(
         package_of("kompoz_material3_adaptive_navigation_suite"),
-        "plyg.kompozr.material3.adaptive.navigation.suite"
+        "dev.kompozr.material3.adaptive.navigation.suite"
     );
-    assert_eq!(package_of("kompoz_material_icons_core"), "plyg.kompozr.material.icons.core");
+    assert_eq!(package_of("kompoz_material_icons_core"), "dev.kompozr.material.icons.core");
 }
 
 #[test]
@@ -58,19 +58,19 @@ fn every_packages_names_and_wildcards_resolve() {
         assert_eq!(diagnose(&text), Vec::<String>::new(), "{text}");
     }
     let text = "\
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.Text
-import plyg.kompozr.material3.FloatingToolbarDefaults.ScreenOffset
-import plyg.kompozr.foundation.Arrangement.Absolute
-import plyg.kompozr.foundation.padding
-import plyg.kompozr.runtime.getValue
-import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.coroutines.LaunchedEffect
-import plyg.kompozr.navigation.kompozable
-import plyg.kompozr.material.icons.core.Icons
-import plyg.kompozr.material.icons.extended.AccountBalance
-import plyg.kompozr.material3.WindowWidthSizeClass as Width
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.Text
+import dev.kompozr.material3.FloatingToolbarDefaults.ScreenOffset
+import dev.kompozr.foundation.Arrangement.Absolute
+import dev.kompozr.foundation.padding
+import dev.kompozr.runtime.getValue
+import dev.kompozr.runtime.Kompozable
+import dev.kompozr.coroutines.LaunchedEffect
+import dev.kompozr.navigation.kompozable
+import dev.kompozr.material.icons.core.Icons
+import dev.kompozr.material.icons.extended.AccountBalance
+import dev.kompozr.material3.WindowWidthSizeClass as Width
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.util.Locale
@@ -88,9 +88,9 @@ fn composes_names_are_errors_naming_kompozrs() {
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import plyg.kompozr.foundation.Text
-import plyg.kompozr.nothing.Thing
-import plyg.kompozr.material3.NoSuchName
+import dev.kompozr.foundation.Text
+import dev.kompozr.nothing.Thing
+import dev.kompozr.material3.NoSuchName
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.util.fastForEachIndexed
 
@@ -108,13 +108,13 @@ fun B() { createComposeRule() }
             "11:17: `@Composable` is Compose's name: use `@Kompozable`",
             "13:2: `@ReadOnlyComposable` is Compose's name: use `@ReadOnlyKompozable`",
             "15:11: `createComposeRule` is Compose's name: use `createKompozRule`",
-            "1:1: `import androidx.compose.ui.graphics.Color` is Compose's package: use `import plyg.kompozr.graphics.Color`",
-            "2:1: `import androidx.compose.material3.*` is Compose's package: use `import plyg.kompozr.material3.*`",
-            "3:1: `import androidx.compose.runtime.Composable` is Compose's package: use `import plyg.kompozr.runtime.Kompozable`",
-            "4:1: `Text` isn't in `plyg.kompozr.foundation`: use `import plyg.kompozr.material3.Text`",
-            "5:1: `import plyg.kompozr.nothing.Thing`: no such package of KompozR's",
-            "6:1: `plyg.kompozr.material3` has no `NoSuchName`",
-            "7:1: `import org.jetbrains.compose.resources.stringResource` isn't KompozR's package: use `import plyg.kompozr.resources.stringResource`",
+            "1:1: `import androidx.compose.ui.graphics.Color` is Compose's package: use `import dev.kompozr.graphics.Color`",
+            "2:1: `import androidx.compose.material3.*` is Compose's package: use `import dev.kompozr.material3.*`",
+            "3:1: `import androidx.compose.runtime.Composable` is Compose's package: use `import dev.kompozr.runtime.Kompozable`",
+            "4:1: `Text` isn't in `dev.kompozr.foundation`: use `import dev.kompozr.material3.Text`",
+            "5:1: `import dev.kompozr.nothing.Thing`: no such package of KompozR's",
+            "6:1: `dev.kompozr.material3` has no `NoSuchName`",
+            "7:1: `import org.jetbrains.compose.resources.stringResource` isn't KompozR's package: use `import dev.kompozr.resources.stringResource`",
             "8:1: `import androidx.compose.ui.util.fastForEachIndexed` is Compose's package: `fastForEachIndexed` is Kotlin's own in KompozR, it needs no import",
         ]
     );
@@ -139,8 +139,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.InternalComposeApi
 import androidx.annotation.OptIn
 import kotlin.OptIn
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.Kompozable
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.Kompozable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
@@ -162,8 +162,8 @@ fun C() { Text(\"c\") }
     let plain = "\
 package com.example.ported
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.Kompozable
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.Kompozable
 
 @Kompozable
 fun Notes() {
@@ -184,14 +184,19 @@ fun C() { Text(\"c\") }
 }
 
 #[test]
-fn kompozrs_own_apis_are_under_their_own_root() {
-    // (stage 19) KompozR's own APIs, no port's, are under `dev.kompozr`: kompoz-motion's `dev.kompozr.motion`, its
-    // names imported from there only.
-    use kompoz_kotlin::names::crate_of;
+fn kompozrs_apis_are_under_one_root() {
+    // (stage 20) Every crate's package is under `dev.kompozr`, KompozR's own APIs' (kompoz-motion's, under it since
+    // stage 19) as the ports'. The old root, `plyg.kompozr`, is no package's: its imports are read as the new
+    // root's (below).
+    use kompoz_kotlin::names::{LEGACY_ROOT, ROOT, crate_of};
+    assert_eq!((ROOT, LEGACY_ROOT), ("dev.kompozr", "plyg.kompozr"));
     assert_eq!(package_of("kompoz_motion"), "dev.kompozr.motion");
     assert_eq!(package_of("kompoz-motion"), "dev.kompozr.motion");
+    assert_eq!(package_of("kompoz-media-player"), "dev.kompozr.media.player");
     assert_eq!(crate_of("dev.kompozr.motion"), Some("kompoz_motion"));
+    assert_eq!(crate_of("dev.kompozr.material3"), Some("kompoz_material3"));
     assert_eq!(crate_of("plyg.kompozr.motion"), None);
+    assert_eq!(crate_of("plyg.kompozr.material3"), None);
     assert!(crates().contains(&"kompoz_motion"));
     let text = "\
 import dev.kompozr.motion.*
@@ -201,8 +206,7 @@ fun f() {}
 ";
     assert_eq!(diagnose(text), Vec::<String>::new());
     let text = "\
-import plyg.kompozr.motion.SunThumb
-import plyg.kompozr.material3.SunThumb
+import dev.kompozr.material3.SunThumb
 import dev.kompozr.motion.Text
 import dev.kompozr.nothing.Thing
 fun f() {}
@@ -210,10 +214,225 @@ fun f() {}
     assert_eq!(
         diagnose(text),
         [
-            "1:1: `import plyg.kompozr.motion.SunThumb`: no such package of KompozR's: use `import dev.kompozr.motion.SunThumb`",
-            "2:1: `SunThumb` isn't in `plyg.kompozr.material3`: use `import dev.kompozr.motion.SunThumb`",
-            "3:1: `Text` isn't in `dev.kompozr.motion`: use `import plyg.kompozr.material3.Text`",
-            "4:1: `import dev.kompozr.nothing.Thing`: no such package of KompozR's",
+            "1:1: `SunThumb` isn't in `dev.kompozr.material3`: use `import dev.kompozr.motion.SunThumb`",
+            "2:1: `Text` isn't in `dev.kompozr.motion`: use `import dev.kompozr.material3.Text`",
+            "3:1: `import dev.kompozr.nothing.Thing`: no such package of KompozR's",
         ]
     );
+}
+
+/// Each diagnostic as `line:column: warning|error: message`.
+fn diagnose_all(text: &str) -> Vec<String> {
+    let t = translate(text, Pos::start(1, 1), &OneSpan::default(), &Options::default());
+    t.diagnostics
+        .iter()
+        .map(|d| format!("{}: {}: {}", d.loc.start, if d.is_error() { "error" } else { "warning" }, d.message))
+        .collect()
+}
+
+#[test]
+fn the_old_root_still_translates_with_one_warning_per_import() {
+    // (stage 20) `plyg.kompozr` imports, deprecated: the same Rust as `dev.kompozr`'s, one warning on each import
+    // line naming its new import (an editor's quick fix), none for the new ones
+    let old = "\
+import plyg.kompozr.material3.Text
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.Color as Tint
+import plyg.kompozr.runtime.Kompozable
+import dev.kompozr.motion.SunThumb
+
+@Kompozable
+fun A() { Column { Text(\"a\", color = Tint.Red) } }
+";
+    let new = old.replace("plyg.kompozr", "dev.kompozr");
+    let translated = |text: &str| translate(text, Pos::start(1, 1), &OneSpan::default(), &Options::default());
+    let (o, n) = (translated(old), translated(&new));
+    assert_eq!(diagnose_all(&new), Vec::<String>::new());
+    assert_eq!(o.tokens.to_string(), n.tokens.to_string());
+    let deprecated = "(`plyg.kompozr` imports are deprecated and removed in a later release)";
+    assert_eq!(
+        diagnose_all(old),
+        [
+            format!(
+                "1:1: warning: `plyg.kompozr.material3` is now `dev.kompozr.material3` {deprecated}: use \
+                 `import dev.kompozr.material3.Text`"
+            ),
+            format!(
+                "2:1: warning: `plyg.kompozr.foundation` is now `dev.kompozr.foundation` {deprecated}: use \
+                 `import dev.kompozr.foundation.*`"
+            ),
+            format!(
+                "3:1: warning: `plyg.kompozr.graphics` is now `dev.kompozr.graphics` {deprecated}: use \
+                 `import dev.kompozr.graphics.Color`"
+            ),
+            format!(
+                "4:1: warning: `plyg.kompozr.runtime` is now `dev.kompozr.runtime` {deprecated}: use \
+                 `import dev.kompozr.runtime.Kompozable`"
+            ),
+        ]
+    );
+    // (the warning's stretch is the import without its alias: a quick fix replacing it keeps `as Tint`)
+    let w = &o.diagnostics[2];
+    assert_eq!(&old[w.loc.start.offset..w.loc.end.offset], "import plyg.kompozr.graphics.Color");
+    let w = &o.diagnostics[1];
+    assert_eq!(&old[w.loc.start.offset..w.loc.end.offset], "import plyg.kompozr.foundation.*");
+}
+
+#[test]
+fn an_old_import_is_checked_as_the_new_one() {
+    // (stage 20) the warning, then what the new import's check says: a name not in the package, a package that
+    // isn't one; a `package` line and names elsewhere are the text's own, never renamed or warned about
+    let deprecated = "(`plyg.kompozr` imports are deprecated and removed in a later release)";
+    let text = "\
+package plyg.kompozr.app
+
+import plyg.kompozr.material3.SunThumb
+import plyg.kompozr.nothing.Thing
+    import plyg.kompozr.motion.*
+fun f() { val plyg = 1 }
+";
+    assert_eq!(
+        diagnose_all(text),
+        [
+            format!(
+                "3:1: warning: `plyg.kompozr.material3` is now `dev.kompozr.material3` {deprecated}: use \
+                 `import dev.kompozr.material3.SunThumb`"
+            ),
+            format!(
+                "4:1: warning: `plyg.kompozr` is now `dev.kompozr` {deprecated}: use `import dev.kompozr.nothing.Thing`"
+            ),
+            format!(
+                "5:5: warning: `plyg.kompozr.motion` is now `dev.kompozr.motion` {deprecated}: use \
+                 `import dev.kompozr.motion.*`"
+            ),
+            "3:1: error: `SunThumb` isn't in `dev.kompozr.material3`: use `import dev.kompozr.motion.SunThumb`"
+                .to_string(),
+            "4:1: error: `import dev.kompozr.nothing.Thing`: no such package of KompozR's".to_string(),
+        ]
+    );
+}
+
+/// (stage 20, Konrul's) A name of a package by its Rust module in the crate, as its Rust path is: every type the
+/// prelude doesn't bring into scope (the index's `outside` records), the free functions and values; a module path
+/// that isn't the name's is an error naming the right imports.
+#[test]
+fn a_name_by_its_module_path() {
+    let text = "\
+import dev.kompozr.ui.platform.ClipboardManager
+import dev.kompozr.ui.focus.FocusDirection
+import dev.kompozr.ui.platform.LocalClipboardManager
+import dev.kompozr.ui.platform.*
+import dev.kompozr.ui.ClipboardManager
+fun f(c: ClipboardManager): FocusDirection = FocusDirection.Next
+";
+    assert_eq!(diagnose(text), Vec::<String>::new());
+    // (every outside record of the index, by its module path; one at its crate's root by the package)
+    // ((stage 20) a free function or value by its Kotlin name: `isRtlLanguage` of `is_rtl_language`)
+    for (name, krate, module) in kompoz_kotlin::index::OUTSIDE.iter() {
+        // ((stage 20) not a type Kotlin names otherwise: its record is the generated Rust's path of its Kotlin name,
+        // `TextFieldBuffer.ChangeList`, no import)
+        if kompoz_kotlin::index::kotlin_type(name) != *name {
+            continue;
+        }
+        let item =
+            kompoz_kotlin::index::ITEMS.iter().find(|i| i.rust == *name && i.krate == *krate && i.owner.is_empty());
+        // (a layout scope's extension, `RowScope.AnimatedVisibility`: imported by its own name, not this test's)
+        let kotlin = item.map_or(*name, |i| i.kotlin);
+        // (and a Kotlin keyword, `var` of `kompoz_runtime::environment`: an import writes it in backticks)
+        const KEYWORDS: [&str; 12] =
+            ["var", "val", "fun", "in", "is", "as", "object", "when", "do", "try", "typeof", "this"];
+        if kotlin.contains('.') || KEYWORDS.contains(&kotlin) {
+            continue;
+        }
+        let path = [package_of(krate), module.replace("::", "."), kotlin.to_string()];
+        let text = format!(
+            "import {}\nfun f() {{}}\n",
+            path.iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(".")
+        );
+        assert_eq!(diagnose(&text), Vec::<String>::new(), "{text}");
+    }
+    // (another module: the name's, and its package)
+    assert_eq!(
+        diagnose("import dev.kompozr.ui.focus.ClipboardManager\nfun f() {}\n"),
+        [
+            "1:1: `ClipboardManager` isn't in `dev.kompozr.ui.focus`: use `import dev.kompozr.ui.platform.ClipboardManager` \
+          or `import dev.kompozr.ui.ClipboardManager`"
+        ]
+    );
+    // (another crate's package: the name's crate)
+    assert_eq!(
+        diagnose("import dev.kompozr.foundation.platform.ClipboardManager\nfun f() {}\n"),
+        ["1:1: `ClipboardManager` isn't in `dev.kompozr.foundation.platform`: use \
+          `import dev.kompozr.ui.platform.ClipboardManager` or `import dev.kompozr.ui.ClipboardManager`"]
+    );
+    // (a name two modules have outside the prelude: the one the import's path names is the one written; its package
+    // alone, the crate's first)
+    let rust = |text: &str| {
+        let opts = Options {
+            paths: kompoz_kotlin::Paths::umbrella(&proc_macro2::Ident::new("kompoz", proc_macro2::Span::call_site())),
+            ..Default::default()
+        };
+        translate(text, Pos::start(1, 1), &OneSpan::default(), &opts).tokens.to_string().replace(' ', "")
+    };
+    let undo = ["text::input::internal::undo", "text::undo_manager"];
+    for module in undo {
+        let r = rust(&format!(
+            "import dev.kompozr.foundation.{}.UndoManager\nfun f(u: UndoManager?): UndoManager? = u\n",
+            module.replace("::", ".")
+        ));
+        assert!(r.contains(&format!("u:::core::option::Option<::kompoz::foundation::{module}::UndoManager>")), "{r}");
+    }
+    // (and a type inferred, an API type outside the prelude its argument: by its path too)
+    let r = rust("class Kept<T>(val value: T)\nfun kept(c: ClipboardManager) = Kept(c)\n");
+    assert!(r.contains("->Kept<::kompoz::ui::platform::ClipboardManager>"), "{r}");
+    // (a module the crate hasn't, and a name no package has: as before)
+    assert_eq!(diagnose("import dev.kompozr.ui.nowhere.*\nfun f() {}\n"), ["1:1: `dev.kompozr.ui` has no `nowhere`"]);
+    assert_eq!(
+        diagnose("import dev.kompozr.ui.platform.NoSuchThing\nfun f() {}\n"),
+        ["1:1: `dev.kompozr.ui` has no `platform`"]
+    );
+}
+
+#[test]
+fn functions_and_values_outside_the_prelude_by_their_paths() {
+    // (stage 20) window's Dialog (defined in the private `window::dialog`, re-exported by `window`), a plain function,
+    // a value: by their names alone or imported by their module paths, written by their paths; a private module isn't
+    // one an import names
+    let rust = |text: &str| {
+        let opts = Options {
+            paths: kompoz_kotlin::Paths::umbrella(&proc_macro2::Ident::new("kompoz", proc_macro2::Span::call_site())),
+            ..Default::default()
+        };
+        let t = translate(text, Pos::start(1, 1), &OneSpan::default(), &opts);
+        let d: Vec<String> = t.diagnostics.iter().map(|d| format!("{}: {}", d.loc.start, d.message)).collect();
+        (t.tokens.to_string().replace(' ', ""), d)
+    };
+    for imports in ["", "import dev.kompozr.ui.window.Dialog\nimport dev.kompozr.ui.strings.isRtlLanguage\n"] {
+        let (r, d) = rust(&format!(
+            "{imports}@Kompozable\nfun Card(show: Boolean) {{\n    if (show) Dialog(onDismissRequest = {{}}) {{ Text(\"x\") }}\n}}\n\
+             fun rtl(): Boolean = isRtlLanguage(\"ar\")\nfun plain(): String = MIMETYPE_TEXT_PLAIN\n"
+        ));
+        assert_eq!(d, Vec::<String>::new(), "{imports}");
+        assert!(r.contains("::kompoz::ui::window::Dialog("), "{r}");
+        assert!(r.contains("::kompoz::ui::strings::is_rtl_language("), "{r}");
+        assert!(r.contains("::kompoz::ui::clipboard::MIMETYPE_TEXT_PLAIN"), "{r}");
+    }
+    let d = diagnose("import dev.kompozr.ui.window.dialog.Dialog\nfun f() {}\n");
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(d[0].starts_with("1:1: `Dialog` isn't in `dev.kompozr.ui.window.dialog`: use"), "{d:?}");
+    assert!(d[0].contains("`import dev.kompozr.ui.window.Dialog`"), "{d:?}");
+}
+
+/// (stage 20) An import names a type by the public module its Rust path reaches it by, whether the prelude brings it
+/// into scope or not (`PointerEventType` is `kompoz::ui::input`'s, `FocusRequester` `kompoz::ui::focus`'s); a wrong
+/// module's hint names the defining crate's module.
+#[test]
+fn types_by_their_module_paths_whether_the_prelude_reaches_them_or_not() {
+    for import in ["dev.kompozr.ui.input.PointerEventType", "dev.kompozr.ui.focus.FocusRequester"] {
+        let d = diagnose(&format!("import {import}\nfun f() {{}}\n"));
+        assert!(d.is_empty(), "{import}: {d:?}");
+    }
+    let d = diagnose("import dev.kompozr.ui.gesture.PointerEventType\nfun f() {}\n");
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(d[0].contains("`import dev.kompozr.ui.input.PointerEventType`"), "{d:?}");
 }

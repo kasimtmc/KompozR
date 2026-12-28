@@ -106,6 +106,7 @@ pub trait PlatformFileUri {
     fn get_uri(&self) -> String;
 }
 
+#[cfg(feature = "filekit")]
 impl PlatformFileUri for kompoz_filekit::PlatformFile {
     fn get_uri(&self) -> String {
         self.path()

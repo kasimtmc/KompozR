@@ -3,7 +3,7 @@
 //! `containers_as_compose_writes_them` (its buttons, lazy list, badges,
 //! segmented list items, extended FAB and bottom app bar; its LoadingIndicator in kotlin_progress.rs) through
 //! `kompoz!`, and
-//! material3's samples of buttons, icon buttons, FABs, cards and chips from a `.kt` file (kompoz_file!).
+//! material3's samples of buttons, icon buttons, FABs, cards and chips from a `.kr` file (kompoz_file!).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 // (Compose's deprecated overloads are tested too: their uses warn since `#[deprecated]` reaches callers)
@@ -115,9 +115,9 @@ fn containers_as_compose_writes_them() {
     assert!((action.center().x - (bar.left + 4.0 + 24.0)).abs() <= 0.5, "{action:?}");
 }
 
-// ---- material3's samples (kt/buttons.kt) ----------------------------------------------------------------------------
+// ---- material3's samples (kr/buttons.kr) ----------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/buttons.kt");
+kompoz_file!("tests/kr/buttons.kr");
 
 /// The samples in a MaterialTheme, in a column that scrolls.
 fn themed(content: impl Fn() + 'static) -> KompozTestRule {
@@ -381,7 +381,7 @@ fn chip_group_reflow_sample() {
     assert!(last.top > first.bottom, "{first:?} {last:?}");
 }
 
-// ---- FloatingActionButtonSamples' animated FABs (kt/buttons.kt: each a Scaffold's FAB over a LazyColumn) ---------
+// ---- FloatingActionButtonSamples' animated FABs (kr/buttons.kr: each a Scaffold's FAB over a LazyColumn) ---------
 
 /// The list dragged `dy` (up: negative; above the FABs) over 20 frames, let go, settled with the FAB's animations.
 fn drag_list(rule: &KompozTestRule, dy: f32) {

@@ -3,6 +3,9 @@
 //! `detectTapGestures(matcher, keyboardModifiers, …)` (TapGesturesDetector.skiko.kt: the events a
 //! [`PointerMatcher`] takes, with the keyboard modifiers asked for), which `detect_tap_gestures` is given a matcher
 //! or a keyboard modifiers test.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/TapGestureDetector.kt` (Copyright 2020 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::for_each::await_each_gesture;
 use crate::pointer_matcher::PointerMatcher;
@@ -455,7 +458,8 @@ impl TapGesture {
         let mut reset_job =
             named_args!(self.cs.launch(start = CoroutineStart::UNDISPATCHED, async move { press.reset().await }));
         self.launch_on_press(&reset_job, down.position);
-        let up_or_cancel = match &self.on_long_press {
+        // (its long press, unless a context menu inside took it first: `PointerInputChange::claim_long_press`)
+        let up_or_cancel = match self.on_long_press.as_ref().filter(|_| down.claim_long_press()) {
             None => wait_for_up_or_cancellation(s, PointerEventPass::Main).await,
             Some(on_long_press) => match wait_for_long_press(s, PointerEventPass::Main).await {
                 LongPressResult::Success => {
@@ -490,7 +494,7 @@ impl TapGesture {
             press.reset().await;
         }));
         self.launch_on_press(&reset_job, second_down.position);
-        let second_up = match &self.on_long_press {
+        let second_up = match self.on_long_press.as_ref().filter(|_| second_down.claim_long_press()) {
             None => wait_for_up_or_cancellation(s, PointerEventPass::Main).await,
             Some(on_long_press) => match wait_for_long_press(s, PointerEventPass::Main).await {
                 LongPressResult::Success => {
@@ -649,13 +653,19 @@ impl MatchedTapGesture {
         }
     }
 
-    /// Waits for the press's release (within the long press timeout when there is a long press to tell).
-    async fn await_press_end(&self, s: &AwaitPointerEventScope) -> PressEnd {
+    /// Whether the press's long press is its to tell: it has one, and no context menu inside took it first
+    /// (`PointerInputChange::claim_long_press`).
+    fn claims_long_press(&self, press: &PointerEvent) -> bool {
+        self.on_long_press.is_some() && press.changes.first().is_some_and(PointerInputChange::claim_long_press)
+    }
+
+    /// Waits for the press's release (within the long press timeout when it has a `long_press` to tell).
+    async fn await_press_end(&self, s: &AwaitPointerEventScope, long_press: bool) -> PressEnd {
         let wait = |s: AwaitPointerEventScope| async move {
             let cancel_if = |e: &PointerEvent| !(self.keyboard_modifiers)(&e.keyboard_modifiers);
             await_release_or_cancelled(&s, false, &cancel_if, &|e| self.filter(e)).await
         };
-        let release = if self.on_long_press.is_none() {
+        let release = if !long_press {
             Some(wait(s.clone()).await)
         } else {
             // (Compose's `withTimeoutOrNull(longPressTimeout) { awaitReleaseOrCancelled(…) }`)
@@ -691,7 +701,8 @@ impl MatchedTapGesture {
         down.changes[0].consume();
         let down_at = down.changes[0].position;
         self.launch_on_press(cs, press, down_at);
-        let first_release = match self.await_press_end(s).await {
+        let long_press = self.claims_long_press(&down);
+        let first_release = match self.await_press_end(s, long_press).await {
             PressEnd::Cancelled => {
                 let p = press.clone();
                 cs.launch(async move { p.cancel() });
@@ -724,7 +735,8 @@ impl MatchedTapGesture {
         cs.launch(async move { p.reset().await });
         let second_at = second_press.changes[0].position;
         self.launch_on_press(cs, press, second_at);
-        match self.await_press_end(s).await {
+        let long_press = self.claims_long_press(&second_press);
+        match self.await_press_end(s, long_press).await {
             PressEnd::Cancelled => {
                 let p = press.clone();
                 cs.launch(async move { p.cancel() });

@@ -3,6 +3,9 @@
 //! state, an animation) composes it again, and made the same it stays the same vector (an equal painter, its
 //! bitmaps kept). [`RenderVectorGroup`] makes a vector's tree again as such content, each group and path with the
 //! values a [`VectorConfig`] of its name gives (an animated vector's).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/vector/ImageVector.kt` (Copyright 2019 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::painter::{VectorPainter, VectorSource};
 use crate::platform::LocalDensity;

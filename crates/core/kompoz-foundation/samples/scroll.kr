@@ -1,0 +1,95 @@
+// Samples of kompoz-foundation's scroll states and overscroll effects, shown in the editors' documentation of the
+// composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+
+@Sample(rememberScrollState)
+@Kompozable
+fun RememberScrollStateSample() {
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    Column {
+        Text(
+            "Scrolled ${scrollState.value} of ${scrollState.maxValue} px (tap to go back to top)",
+            modifier = Modifier.padding(8.dp).clickable { scope.launch { scrollState.animateScrollTo(0) } },
+        )
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(scrollState)) {
+            repeat(50) { index -> Text("Line $index", modifier = Modifier.padding(8.dp)) }
+        }
+    }
+}
+
+@Sample(rememberScrollableState)
+@Kompozable
+fun RememberScrollableStateSample() {
+    // A counter scrolled by dragging or with the mouse wheel: the state takes what keeps it within 0..1000.
+    var offset by remember { mutableStateOf(0f) }
+    val state = rememberScrollableState { delta ->
+        val newOffset = (offset + delta).coerceIn(0f, 1000f)
+        val consumed = newOffset - offset
+        offset = newOffset
+        consumed
+    }
+    Box(
+        Modifier.size(200.dp).scrollable(state, Orientation.Vertical).background(Color.LightGray),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Scrolled: ${offset.roundToInt()}")
+    }
+}
+
+@Sample(rememberScrollable2DState)
+@Kompozable
+fun RememberScrollable2DStateSample() {
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    val state = rememberScrollable2DState { delta ->
+        offset = Offset(offset.x + delta.x, offset.y + delta.y)
+        delta
+    }
+    Box(
+        Modifier.size(200.dp).scrollable2D(state).background(Color.LightGray),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("x: ${offset.x.roundToInt()}, y: ${offset.y.roundToInt()}")
+    }
+}
+
+@Sample(rememberOverscrollEffect)
+@Kompozable
+fun RememberOverscrollEffectSample() {
+    var offset by remember { mutableStateOf(0f) }
+    val state = rememberScrollableState { delta ->
+        val newOffset = (offset + delta).coerceIn(0f, 500f)
+        val consumed = newOffset - offset
+        offset = newOffset
+        consumed
+    }
+    // What the scrollable leaves at its ends is given to the effect, which draws it (a stretch, a glow).
+    val overscroll = rememberOverscrollEffect()
+    Box(
+        Modifier.size(200.dp)
+            .overscroll(overscroll)
+            .scrollable(state, Orientation.Vertical, overscrollEffect = overscroll)
+            .background(Color.LightGray),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Pull past the ends: ${offset.roundToInt()}")
+    }
+}
+
+@Sample(rememberPlatformOverscrollFactory)
+@Kompozable
+fun RememberPlatformOverscrollFactorySample() {
+    // Android's overscroll for every scrollable below, with a glow of the app's color (before Android 12).
+    val factory: OverscrollFactory? = rememberPlatformOverscrollFactory(glowColor = Color.Blue)
+    CompositionLocalProvider(LocalOverscrollFactory provides factory) {
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(50) { index -> Text("Item $index", modifier = Modifier.padding(16.dp)) }
+        }
+    }
+}

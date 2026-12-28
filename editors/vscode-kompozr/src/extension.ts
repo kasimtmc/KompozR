@@ -1,5 +1,5 @@
-// KompozR in VS Code. KompozR's UI code is Kotlin: inside kompoz! { … } blocks of Rust sources, and in whole .kt
-// files read by kompoz_file!. The Kotlin is highlighted as Kotlin (a grammar of .kt files' own, and one injected
+// KompozR in VS Code. KompozR's UI code is Kotlin: inside kompoz! { … } blocks of Rust sources, and in whole .kr
+// files read by kompoz_file!. The Kotlin is highlighted as Kotlin (a grammar of .kr files' own, and one injected
 // into Rust's for kompoz!), and kompoz-lsp, KompozR's language server, answers for it: the generator's errors on
 // the Kotlin's lines (rustc's too, through its shadow-project bridge), hovers, completion, going to definitions.
 // In front of the toolchain's rust-analyzer it answers for the Rust around it as well, unless the rust-analyzer
@@ -12,7 +12,7 @@ import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions, State } from "vscode-languageclient/node";
 import { PreviewsMessage } from "./preview";
 import { PreviewPanel } from "./previewPanel";
-import { findServer, notFoundMessage, onPath, proxiesRust, RustAnalyzerMode, serverArguments, startsServer } from "./server";
+import { findServer, isManifest, notFoundMessage, onPath, proxiesRust, RustAnalyzerMode, serverArguments, startsServer, workspaceOf } from "./server";
 import * as tool from "./tool";
 
 const rustAnalyzerExtension = "rust-lang.rust-analyzer";
@@ -28,9 +28,9 @@ export function activate(context: vscode.ExtensionContext): void {
     context.subscriptions.push(
         output,
         vscode.workspace.onDidOpenTextDocument(check),
-        // (After a pause in the typing: a Rust source gains its first kompoz!.)
+        // (After a pause in the typing: a Rust source gains its first kompoz!, a Cargo.toml its first KompozR package.)
         vscode.workspace.onDidChangeTextDocument((e) => {
-            if (client || e.document.languageId !== "rust") return;
+            if (client || (e.document.languageId !== "rust" && !isManifest(e.document.fileName))) return;
             const key = e.document.uri.toString();
             clearTimeout(pending.get(key));
             pending.set(key, setTimeout(() => {
@@ -56,7 +56,7 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.commands.registerCommand("kompozr.showPreview", async () => {
             const document = vscode.window.activeTextEditor?.document;
             if (document) check(document);
-            await start(true);
+            await start(true, fileOf(document));
             previews.show(document);
         }),
         vscode.commands.registerCommand("kompozr.newApp", newApp),
@@ -93,24 +93,34 @@ let runningProxied = false;
 /** A document that wants the server: started if it isn't. */
 function check(document: vscode.TextDocument): void {
     if (client || document.uri.scheme !== "file") return;
-    if (startsServer(document.languageId, () => document.getText(), proxying())) void start();
+    if (startsServer(document.languageId, () => document.getText(), proxying(), document.fileName)) void start(false, fileOf(document));
 }
 
-/** The server started if it isn't (`always`: asked for with the restart command, a missing server said again). */
-async function start(always = false): Promise<void> {
+/** A document's file on disk, if it is one. */
+function fileOf(document: vscode.TextDocument | undefined): string | undefined {
+    return document?.uri.scheme === "file" ? document.uri.fsPath : undefined;
+}
+
+/**
+ * The server started if it isn't, found for the document that asks for it (`always`: asked for with the restart
+ * command, a missing server said again). One serves the window: the Rust it may answer for, in front of
+ * rust-analyzer, is the whole window's, and a document filter can't leave a folder's nested checkout out.
+ */
+async function start(always = false, file?: string): Promise<void> {
     if (client) return;
     if (starting) return starting;
-    starting = startClient(always).finally(() => {
+    starting = startClient(always, file).finally(() => {
         starting = undefined;
     });
     return starting;
 }
 
-async function startClient(always: boolean): Promise<void> {
+async function startClient(always: boolean, file: string | undefined): Promise<void> {
     const config = settings();
     const windows = process.platform === "win32";
     const folders = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
-    const found = findServer({ setting: config.get<string>("server.path", ""), env: process.env, folders, platform: process.platform });
+    // (the file's Cargo workspace's kompoz-lsp first: a checkout nested in the folder opened has its own)
+    const found = findServer({ setting: config.get<string>("server.path", ""), env: process.env, folders, file, platform: process.platform });
     const command = found.server;
     if (!command) {
         // (not started: the next file opened, after kompoz-lsp is installed, looks again)
@@ -138,15 +148,22 @@ async function startClient(always: boolean): Promise<void> {
         bundledRustAnalyzer: bundled,
     });
     output.appendLine(`starting ${command} ${args.join(" ")}`);
-    const server: ServerOptions = { command, args, options: { cwd: folders[0] } };
+    const server: ServerOptions = { command, args, options: { cwd: (file && workspaceOf(file)) || folders[0] } };
     const options: LanguageClientOptions = {
         documentSelector: [
             { scheme: "file", language: "rust" },
-            { scheme: "file", language: "kotlin" },
+            { scheme: "file", language: "kompozr" },
+            // (a package's manifest, whatever language an extension gives TOML: the compatibility of its KompozR
+            // libraries, on their dependency lines, with quick fixes)
+            { scheme: "file", pattern: "**/Cargo.toml" },
         ],
         outputChannel: output,
-        // (the previews drawn as sources are saved, for the pane: kompoz-lsp's `kompoz/previews`)
-        initializationOptions: { previews: config.get<boolean>("previews.onSave", true) },
+        // (the previews drawn as sources are saved, for the pane: kompoz-lsp's `kompoz/previews`; (stage 20) the
+        // editor commands VS Code runs, which a completion item may carry: signature help opened once a call is written)
+        initializationOptions: {
+            previews: config.get<boolean>("previews.onSave", true),
+            commands: ["editor.action.triggerParameterHints"],
+        },
     };
     const created = new LanguageClient("kompozr", "KompozR (kompoz-lsp)", server, options);
     created.onDidChangeState((e) => {
@@ -171,9 +188,11 @@ async function restart(always = false): Promise<void> {
     client = undefined;
     await old?.stop();
     const proxied = proxying();
-    if (always || vscode.workspace.textDocuments.some((d) => d.uri.scheme === "file" && startsServer(d.languageId, () => d.getText(), proxied))) {
-        await start(always);
-    }
+    const wants = (d: vscode.TextDocument) => d.uri.scheme === "file" && startsServer(d.languageId, () => d.getText(), proxied, d.fileName);
+    // (found for the active document when it wants the server, else for the first open one that does)
+    const active = vscode.window.activeTextEditor?.document;
+    const document = active && wants(active) ? active : vscode.workspace.textDocuments.find(wants);
+    if (always || document) await start(always, fileOf(document ?? active));
 }
 
 // The kompoz tool's commands (tool.ts): each run as a task in the terminal, where it says what it does and asks
@@ -226,7 +245,7 @@ async function newApp(): Promise<void> {
     const name = await vscode.window.showInputBox({ prompt: "The app's name (its crate's)", placeHolder: "my-app", validateInput: (v) => tool.validAppName(v.trim()) });
     if (!name) return;
     const syntax = await vscode.window.showQuickPick(
-        [{ label: "Kotlin", description: "its UI in Kotlin's syntax (src/app.kt)", value: "kotlin" as const }, { label: "Rust", description: "its UI in Rust (src/lib.rs)", value: "rust" as const }],
+        [{ label: "Kotlin", description: "its UI in Kotlin's syntax (src/app.kr)", value: "kotlin" as const }, { label: "Rust", description: "its UI in Rust (src/lib.rs)", value: "rust" as const }],
         { placeHolder: "The UI's syntax" },
     );
     if (!syntax) return;

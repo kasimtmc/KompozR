@@ -9,6 +9,10 @@
 //! The drawing is the internal modifiers' (internal/linear_wavy_progress_modifiers.rs,
 //! internal/circular_wavy_progress_modifiers.rs); their nodes run the indeterminate cycle themselves on an
 //! animation clock (`animate_indeterminate_cycle`).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/WavyProgressIndicator.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::internal::accessibility_util::IncreaseVerticalSemanticsBounds;
 use crate::internal::circular_wavy_progress_modifiers::CircularWavyProgressModifiers;

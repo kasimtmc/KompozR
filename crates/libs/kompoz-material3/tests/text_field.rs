@@ -1611,19 +1611,19 @@ fn the_label_position_is_compared_and_printed_as_compose_s() {
     );
     assert_eq!(
         format!("{attached:?}"),
-        "Attached(alwaysMinimize=false, minimizedAlignment=Horizontal(bias=-1), expandedAlignment=Horizontal(bias=-1))"
+        "Attached(alwaysMinimize=false, minimizedAlignment=Horizontal(bias=-1.0), expandedAlignment=Horizontal(bias=-1.0))"
     );
     assert_eq!(
         format!("{inside:?}"),
-        "Inside(isAlwaysMinimized=false, minimizedAlignment=Horizontal(bias=-1), expandedAlignment=Horizontal(bias=-1))"
+        "Inside(isAlwaysMinimized=false, minimizedAlignment=Horizontal(bias=-1.0), expandedAlignment=Horizontal(bias=-1.0))"
     );
     assert_eq!(
         format!("{:?}", TextFieldLabelPosition::cutout(true, Alignment::End, Alignment::CenterHorizontally)),
-        "Cutout(isAlwaysMinimized=true, minimizedAlignment=Horizontal(bias=1), expandedAlignment=Horizontal(bias=0))"
+        "Cutout(isAlwaysMinimized=true, minimizedAlignment=Horizontal(bias=1.0), expandedAlignment=Horizontal(bias=0.0))"
     );
     assert_eq!(
         format!("{:?}", TextFieldLabelPosition::above(Alignment::CenterHorizontally)),
-        "Above(alignment=Horizontal(bias=0))"
+        "Above(alignment=Horizontal(bias=0.0))"
     );
 }
 

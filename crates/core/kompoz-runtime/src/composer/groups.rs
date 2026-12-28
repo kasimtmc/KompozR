@@ -43,10 +43,7 @@ impl Composer {
                 }
                 g
             }
-            None => {
-                let depth = st.groups.get(parent.0).depth + 1;
-                GroupId(st.groups.insert(Group::new(Some(parent), depth, id)))
-            }
+            None => GroupId(st.groups.insert(Group::new(Some(parent), id))),
         };
         st.frames.last_mut().unwrap().children.push(g);
         st.seq += 1;

@@ -2,6 +2,10 @@
 //! the fling is fast enough to cover the approach offset, else an animation to it along the snap spec — then an
 //! animation to the snap offset, along the snap spec, from the velocity the approach left; what is left to go is
 //! told as it goes.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/snapping/SnapFlingBehavior.kt` (Copyright
+//! 2022 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::SnapLayoutInfoProvider;
 use crate::gestures::fling::{TargetedFlingBehavior, default_scroll_motion_duration_scale};

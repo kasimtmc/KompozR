@@ -6,6 +6,7 @@
 #![allow(non_snake_case)]
 
 use crate::subtitle::SubtitleTrack;
+#[cfg(feature = "filekit")]
 use kompoz_filekit::PlatformFile;
 use kompoz_graphics::Color;
 use kompoz_graphics::UnitExt;
@@ -166,7 +167,10 @@ pub trait VideoPlayerState: kompoz_runtime::kt::KtClassOf {
     fn play(&self);
     /// Pauses playback.
     fn pause(&self);
-    /// Stops: pauses and goes back to the start.
+    /// Stops: pauses and goes back to the start. (stage 20) A media that can't be sought in (`is_seekable` false: a
+    /// live stream served as one progressive file) or one still opening is released instead — its connection closed
+    /// at once, as Media3's `ExoPlayer.stop()` —, the item kept, and [`play`](Self::play) opens it anew from its start
+    /// (a live stream's live edge).
     fn stop(&self);
     /// Seeks to `value`, a slider's position between 0 and 1000.
     fn seek_to(&self, value: f32);
@@ -296,12 +300,17 @@ pub trait VideoPlayerState: kompoz_runtime::kt::KtClassOf {
         let item = MediaItem { headers, ..MediaItem::new(uri) };
         self.set_playlist_full(vec![item], 0, initializeplayer_state);
     }
-    /// Opens a local file picked with FileKit.
+    /// Opens a local file picked with FileKit: its URI opened (`open_uri`). (stage 20) Where the app has FileKit (the
+    /// crate's `filekit` feature, the umbrella's `filekit` library beside `media`).
     ///
     /// Every argument given: Rust's calls with Kotlin's defaults are [`VideoPlayerStateCalls::open_file`]'s.
     ///
     /// Kotlin: `openFile(file: PlatformFile, initializeplayerState: InitialPlayerState = InitialPlayerState.PLAY)`
-    fn open_file_full(&self, file: &PlatformFile, initializeplayer_state: InitialPlayerState);
+    // (a body of its own: a state implemented without FileKit still is one where another crate turns FileKit on)
+    #[cfg(feature = "filekit")]
+    fn open_file_full(&self, file: &PlatformFile, initializeplayer_state: InitialPlayerState) {
+        self.open_uri_full(file.path(), initializeplayer_state);
+    }
     /// Opens a media file bundled with the application (Android's `assets/`, the iOS app bundle).
     ///
     /// # Panics
@@ -390,6 +399,7 @@ impl Rc<dyn VideoPlayerState> {
     }
 
     /// [`VideoPlayerState::open_file`], playing at once unless told otherwise.
+    #[cfg(feature = "filekit")]
     fn open_file(
         &self,
         file: &PlatformFile,
@@ -698,10 +708,6 @@ impl VideoPlayerState for DefaultVideoPlayerState {
     fn open_uri_full(&self, uri: String, initializeplayer_state: InitialPlayerState) {
         let p = &self.0.playback;
         kompoz_runtime::named_args!(p.open_uri(uri, initializeplayer_state = initializeplayer_state));
-    }
-    fn open_file_full(&self, file: &PlatformFile, initializeplayer_state: InitialPlayerState) {
-        let p = &self.0.playback;
-        kompoz_runtime::named_args!(p.open_file(file, initializeplayer_state = initializeplayer_state));
     }
     fn open_asset_full(&self, file_name: String, initializeplayer_state: InitialPlayerState) {
         let p = &self.0.playback;
@@ -1021,7 +1027,6 @@ impl VideoPlayerState for PreviewableVideoPlayerState {
     fn seek_to(&self, _: f32) {}
     fn toggle_fullscreen(&self) {}
     fn open_uri_full(&self, _: String, _: InitialPlayerState) {}
-    fn open_file_full(&self, _: &PlatformFile, _: InitialPlayerState) {}
     fn error(&self) -> Option<VideoPlayerError> {
         self.error.clone()
     }

@@ -1,0 +1,160 @@
+// Samples of kompoz-material3's text, text fields, secure, number and one-time-code fields, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.*
+import dev.kompozr.ui.*
+
+@Sample(Text)
+@Kompozable
+fun TextSample() {
+    Column(Modifier.padding(16.dp)) {
+        Text("Welcome back", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            text = "You have 3 unread messages and 2 upcoming events this week.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text("Last synced 5 minutes ago", fontStyle = FontStyle.Italic, fontSize = 12.sp)
+    }
+}
+
+@Sample(ProvideTextStyle)
+@Kompozable
+fun ProvideTextStyleSample() {
+    ProvideTextStyle(MaterialTheme.typography.titleLarge) {
+        Column {
+            // Both texts take the provided style.
+            Text("Order summary")
+            Text("3 items", color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Sample(TextField)
+@Kompozable
+fun TextFieldSample() {
+    TextField(
+        state = rememberTextFieldState(),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        label = { Text("Email") },
+        placeholder = { Text("name@example.com") },
+        leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) },
+        supportingText = { Text("We'll never share your email") },
+    )
+}
+
+@Sample(TextField)
+@Kompozable
+fun TextFieldWithErrorSample() {
+    val name = rememberTextFieldState()
+    val tooLong = name.text.length > 20
+    TextField(
+        state = name,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        label = { Text("Name") },
+        isError = tooLong,
+        supportingText = { Text(if (tooLong) "At most 20 characters" else "${name.text.length} / 20") },
+    )
+}
+
+@Sample(OutlinedTextField)
+@Kompozable
+fun OutlinedTextFieldSample() {
+    OutlinedTextField(
+        state = rememberTextFieldState(),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        label = { Text("City") },
+        trailingIcon = { Icon(Icons.Filled.LocationOn, contentDescription = null) },
+    )
+}
+
+@Sample(OutlinedTextField)
+@Kompozable
+fun OutlinedTextFieldMultilineSample() {
+    OutlinedTextField(
+        state = rememberTextFieldState(),
+        label = { Text("Note") },
+        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Sample(SecureTextField)
+@Kompozable
+fun SecureTextFieldSample() {
+    var passwordHidden by rememberSaveable { mutableStateOf(true) }
+    SecureTextField(
+        state = rememberTextFieldState(),
+        label = { Text("Password") },
+        leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+        textObfuscationMode =
+            if (passwordHidden) TextObfuscationMode.RevealLastTyped else TextObfuscationMode.Visible,
+        trailingIcon = {
+            TextButton(onClick = { passwordHidden = !passwordHidden }) {
+                Text(if (passwordHidden) "Show" else "Hide")
+            }
+        },
+    )
+}
+
+@Sample(OutlinedSecureTextField)
+@Kompozable
+fun OutlinedSecureTextFieldSample() {
+    val password = rememberTextFieldState()
+    OutlinedSecureTextField(
+        state = password,
+        label = { Text("New password") },
+        isError = password.text.length in 1..7,
+        supportingText = { Text("At least 8 characters") },
+    )
+}
+
+@Sample(NumberField)
+@Kompozable
+fun NumberFieldSample() {
+    var quantity by remember { mutableStateOf(1) }
+    NumberField(
+        value = quantity,
+        onValueChange = { quantity = it },
+        valueRange = 1..99,
+        label = { Text("Quantity") },
+        supportingText = { Text("Between 1 and 99") },
+    )
+}
+
+@Sample(OutlinedNumberField)
+@Kompozable
+fun OutlinedNumberFieldSample() {
+    var weight by remember { mutableStateOf(2.5) }
+    OutlinedNumberField(
+        value = weight,
+        onValueChange = { weight = it },
+        valueRange = 0.0..20.0,
+        step = 0.5,
+        label = { Text("Weight") },
+        suffix = { Text("kg") },
+    )
+}
+
+@Sample(OtpField)
+@Kompozable
+fun OtpFieldSample() {
+    var code by remember { mutableStateOf("") }
+    var verified by remember { mutableStateOf(false) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Enter the code we sent you")
+        OtpField(
+            value = code,
+            onValueChange = { code = it },
+            length = 6,
+            onComplete = { verified = it == "123456" },
+        )
+        if (verified) Text("Verified", color = MaterialTheme.colorScheme.primary)
+    }
+}

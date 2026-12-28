@@ -1,11 +1,11 @@
 //! What Android's own media engine (stage 17 V8: `mediacodec`, the NDK's MediaExtractor + MediaCodec + AAudio, no
 //! ExoPlayer) decides and reads in plain Rust, built and tested on every host: a track's format (MediaFormat's keys,
 //! read into [`TrackFormat`]) as the contract's [`MediaTrack`] and [`MediaInfo`], its colours as V7's
-//! [`VideoDescription`](super::media3::VideoDescription) (MediaFormat's colour constants are media3's), Dolby
+//! [`VideoDescription`](super::wire::VideoDescription) (MediaFormat's colour constants are media3's), Dolby
 //! Vision's decoder choice, an in-stream subtitle sample's text, the audio output's timeline (which media time the
 //! frame being heard is), and a camera's log encoding named in an MP4's metadata boxes.
 
-use super::media3::VideoDescription;
+use super::wire::VideoDescription;
 use kompoz_media_engine::engine::MediaInfo;
 use kompoz_media_engine::sound::{ContainerSound, DTS_EXPRESS, SoundContainer, SoundTrack};
 use kompoz_media_engine::{

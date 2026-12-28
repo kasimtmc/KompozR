@@ -2,10 +2,13 @@
 //! `xdg-open`, the files a dropped `text/uri-list` names, the title bar's
 //! buttons as the desktop lays them out, and the desktop's services ([`DesktopServices`]), each on a thread of its
 //! own that wakes the platform's loop: the accent color, the light or dark preference, GNOME's window buttons and
-//! the system's text size (the settings portal: [`portal`](super::portal)), the wallpaper's colors
-//! ([`wallpaper`](super::wallpaper)), the screen readers (AT-SPI: [`atspi`](super::atspi)), the windows' menu bars
+//! the system's text size and GNOME's clock (the settings portal: [`portal`](super::portal)), the system's time zone
+//! ([`zone_watch`](super::zone_watch)), (stage 20) the mouse's settings — the double click time, the drag threshold,
+//! the cursor's blink — as the view configuration (GSettings' through the portal, KDE's kdeglobals followed, X11's
+//! XSETTINGS as its platform tells them: [`pointer_settings`](super::pointer_settings)), the screen readers (AT-SPI:
+//! [`atspi`](super::atspi)), the windows' menu bars
 //! on a global menu ([`global_menu`](super::global_menu)); (stage 20 WP4c: the tray icons are the KompozR library
-//! kompoz-tray's)
+//! kompoz-tray's; stage 20 U2: the wallpaper's colors the library kompoz-wallpaper-color-scheme')
 //! the screen saver held off over D-Bus,
 //! a microphone and a camera ([`media`](super::media)).
 //!
@@ -22,8 +25,10 @@
 //! m.dark_theme = self.desktop.dark_theme();
 //! m.font_scale = KOMPOZ_FONT_SCALE, else self.desktop.font_scale().unwrap_or(1.0);
 //! m.title_bar = own_decorations.then(|| self.desktop.title_bar(maximized, can_minimize, can_maximize));
-//! // Platform::metrics_updated, handled, composed, wants_frames, media:
-//! fn metrics_updated(&mut self, _: &KompozHost) { self.desktop.metrics_updated() }
+//! // Platform::metrics_updated (stage 20): the mouse's settings at the window's scale; (X11) the XSETTINGS
+//! // manager's told as they change: `if self.desktop.set_xsettings(read) { MetricsChanged }`.
+//! host.set_view_configuration(self.desktop.view_configuration(px_per_dp));
+//! // Platform::handled, composed, wants_frames, media:
 //! // (each for the window the call is for: its id; every window's tree is published, a frame each under the app)
 //! fn handled(&mut self, host: &KompozHost, e: &Event) { self.desktop.handled(id, host, e) }
 //! fn composed(&mut self, host: &KompozHost, redraw: bool, t: i64) {
@@ -43,16 +48,19 @@ use super::atspi::{AtspiBridge, AtspiOptions, Window as AtspiWindow};
 use super::dbus::Connection;
 use super::global_menu::GlobalMenu;
 use super::media::MediaDevices;
+use super::pointer_settings::{self, KdeGlobals, PointerSettings};
 use super::portal::{DesktopSettings, PortalOptions, Settings};
-use super::wallpaper::{WallpaperColors, WallpaperOptions};
-use crate::app::{Event, MenuBarShown, TitleBar, TrayMenuItem, WindowButton};
+use super::zone_watch::ZoneWatch;
+use crate::app::{Event, MenuBarShown, TitleBar, TrayMenuItem, WindowAction, WindowButton};
 use crate::system::log;
 use kompoz_graphics::Rect;
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_ui::KompozHost;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
+use kompoz_ui::platform::ViewConfiguration;
 use kompoz_ui::window::WindowId;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -87,20 +95,37 @@ const DEFAULT_LAYOUT: &str = "appmenu:minimize,maximize,close";
 pub struct DesktopOptions {
     pub portal: PortalOptions,
     pub atspi: AtspiOptions,
-    pub wallpaper: WallpaperOptions,
     /// The session bus the windows' menu bars go to where the desktop has a global menu (none: drawn in the
     /// windows).
     pub global_menu: Option<String>,
+    /// (stage 20) KDE's kdeglobals, read and followed for the mouse's settings (none: not KDE Plasma).
+    pub kdeglobals: Option<KdeGlobalsOptions>,
+}
+
+/// (stage 20) Where KDE's kdeglobals are: the user's config directory (followed), the files to read (the most
+/// important last).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct KdeGlobalsOptions {
+    pub config_home: PathBuf,
+    pub files: Vec<PathBuf>,
 }
 
 impl DesktopOptions {
     /// As the environment says.
     pub fn from_env() -> DesktopOptions {
+        let current_desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        let kdeglobals = pointer_settings::kde_desktop(&current_desktop)
+            .then(pointer_settings::config_home)
+            .flatten()
+            .map(|config_home| {
+                let dirs = std::env::var("XDG_CONFIG_DIRS").unwrap_or_default();
+                KdeGlobalsOptions { files: pointer_settings::kdeglobals_files(&config_home, &dirs), config_home }
+            });
         DesktopOptions {
             portal: PortalOptions::from_env(),
             atspi: AtspiOptions::from_env(),
-            wallpaper: WallpaperOptions::from_env(),
             global_menu: super::dbus::session_bus_address(),
+            kdeglobals,
         }
     }
 }
@@ -109,9 +134,9 @@ impl DesktopOptions {
 #[derive(Default)]
 struct Told {
     settings: AtomicBool,
-    wallpaper: AtomicBool,
     accessibility: AtomicBool,
     menus: AtomicBool,
+    zone: AtomicBool,
 }
 
 /// A window's tree as the screen readers were last given it: whether the window has the focus, whether its tree
@@ -135,7 +160,15 @@ pub struct DesktopServices {
     settings: Option<DesktopSettings>,
     /// The settings as the app was last told them.
     known: Settings,
-    wallpaper: Option<WallpaperColors>,
+    /// (stage 20) KDE's kdeglobals followed (on KDE Plasma), the XSETTINGS manager's mouse settings (X11, as its
+    /// platform tells them), the mouse's settings as the app was last told them.
+    kde: bool,
+    kdeglobals: Option<KdeGlobals>,
+    /// (stage 20) KWin's configuration files (on KDE Plasma: what a title bar's double click does), the later over
+    /// the earlier.
+    kwinrc: Vec<std::path::PathBuf>,
+    xsettings: Option<PointerSettings>,
+    pointer: PointerSettings,
     a11y: Option<AtspiBridge>,
     /// Each window's tree as the screen readers were last given it.
     a11y_windows: HashMap<WindowId, A11yWindow>,
@@ -143,6 +176,8 @@ pub struct DesktopServices {
     /// The session bus connection holding the screen saver off (closing it lets it go).
     screen_saver: Option<Connection>,
     media: MediaDevices,
+    /// `/etc`'s zone files watched.
+    zone_watch: Option<ZoneWatch>,
 }
 
 impl Default for DesktopServices {
@@ -158,12 +193,17 @@ impl DesktopServices {
             told: Arc::new(Told::default()),
             settings: None,
             known: Settings::default(),
-            wallpaper: None,
+            kde: false,
+            kdeglobals: None,
+            kwinrc: Vec::new(),
+            xsettings: None,
+            pointer: PointerSettings::default(),
             a11y: None,
             a11y_windows: HashMap::new(),
             global_menu: None,
             screen_saver: None,
             media: MediaDevices::default(),
+            zone_watch: None,
         }
     }
 
@@ -183,13 +223,20 @@ impl DesktopServices {
             })
         };
         self.settings = Some(DesktopSettings::new(notify(|t| &t.settings), options.portal));
-        self.wallpaper = Some(WallpaperColors::new(self.dark_theme(), notify(|t| &t.wallpaper), options.wallpaper));
+        self.kde = options.kdeglobals.is_some();
+        self.kwinrc = options
+            .kdeglobals
+            .as_ref()
+            .map_or_else(Vec::new, |k| k.files.iter().map(|f| f.with_file_name("kwinrc")).collect());
+        self.kdeglobals = options.kdeglobals.map(|k| KdeGlobals::new(k.config_home, k.files, notify(|t| &t.settings)));
+        self.pointer = self.pointer_settings();
         self.a11y = Some(AtspiBridge::new(title, notify(|t| &t.accessibility), options.atspi));
         self.global_menu = Some(GlobalMenu::new(notify(|t| &t.menus), options.global_menu));
+        self.zone_watch = ZoneWatch::new(std::path::Path::new("/etc"), notify(|t| &t.zone));
     }
 
     /// What they told since, as events for the app core: AccentChanged when the accent color changed,
-    /// MetricsChanged when the light or dark preference, the window buttons or the text size did, WallpaperChanged,
+    /// MetricsChanged when the light or dark preference, the window buttons or the text size did,
     /// AccessibilityRequest (an assistive technology's requests, or its wish for the tree), what the user did with
     /// the windows' menus on a global menu (MenuBarItem) and the global menu coming or going (MenuBarHostChanged).
     pub fn take_events(&mut self) -> Vec<Event> {
@@ -201,16 +248,24 @@ impl DesktopServices {
             if now.accent != self.known.accent {
                 events.push(Event::AccentChanged);
             }
+            let pointer = self.pointer_settings_with(&now);
             if now.dark != self.known.dark
                 || now.button_layout != self.known.button_layout
                 || now.text_scaling_factor != self.known.text_scaling_factor
+                || pointer != self.pointer
             {
                 events.push(Event::MetricsChanged);
             }
+            // (GNOME's clock: what the app's times are written by, heard by what shows them)
+            if now.clock_24 != self.known.clock_24 {
+                kompoz_runtime::environment::set_system_24_hour_format(now.clock_24);
+            }
             self.known = now;
+            self.pointer = pointer;
         }
-        if self.told.wallpaper.swap(false, Ordering::SeqCst) {
-            events.push(Event::WallpaperChanged);
+        if self.told.zone.swap(false, Ordering::SeqCst) {
+            // (found again as the system has it now; what shows times hears of it)
+            kompoz_runtime::environment::set_system_time_zone(None);
         }
         if self.told.accessibility.swap(false, Ordering::SeqCst) {
             events.push(Event::AccessibilityRequest);
@@ -273,6 +328,55 @@ impl DesktopServices {
         self.known.text_scaling_factor
     }
 
+    /// (stage 20) The mouse's settings as the desktop gives them (see [`PointerSettings::of_desktop`]), as the app
+    /// was last told.
+    pub fn pointer(&self) -> PointerSettings {
+        self.pointer
+    }
+
+    /// (stage 20) The view configuration at `scale` px per dp, the mouse's settings in it:
+    /// [`PointerSettings::view_configuration`] (`Platform::metrics_updated`).
+    pub fn view_configuration(&self, scale: f32) -> ViewConfiguration {
+        self.pointer.view_configuration(scale)
+    }
+
+    /// (stage 20) The XSETTINGS manager's mouse settings, as the X11 platform reads them (none: no manager): whether
+    /// the mouse's settings changed with them (the platform's MetricsChanged to tell).
+    pub fn set_xsettings(&mut self, xsettings: Option<PointerSettings>) -> bool {
+        self.xsettings = xsettings;
+        let now = self.pointer_settings();
+        std::mem::replace(&mut self.pointer, now) != now
+    }
+
+    fn pointer_settings(&self) -> PointerSettings {
+        self.pointer_settings_with(&self.known)
+    }
+
+    /// The mouse's settings with the portal's `portal` (what it says now, or as the app was told).
+    fn pointer_settings_with(&self, portal: &Settings) -> PointerSettings {
+        let kdeglobals = self.kdeglobals.as_ref().and_then(KdeGlobals::settings);
+        PointerSettings::of_desktop(self.kde, kdeglobals, self.xsettings, portal.pointer)
+    }
+
+    /// (stage 20) What a title bar's double click does, as the desktop says (`Platform::caption_double_click`): on
+    /// KDE Plasma KWin's `[Windows]` `TitlebarDoubleClickCommand` (read as it is asked), else GNOME's
+    /// `action-double-click-titlebar` through the portal; maximizing or restoring the window where neither says.
+    pub fn caption_double_click(&self) -> Option<WindowAction> {
+        let kde = self.kde.then(|| {
+            let mut command = None;
+            for file in &self.kwinrc {
+                if let Ok(text) = std::fs::read_to_string(file)
+                    && let Some(c) = kwin_titlebar_double_click(&text)
+                {
+                    command = Some(c);
+                }
+            }
+            command
+        });
+        let gnome = self.settings.as_ref().and_then(|s| s.settings().titlebar_double_click);
+        caption_double_click_of(kde.flatten().as_deref(), gnome.as_deref())
+    }
+
     /// The title bar KompozR draws, its buttons as the desktop lays them out (elsewhere Minimize, Maximize and
     /// Close at the end), those the window manager can do.
     pub fn title_bar(&self, maximized: bool, can_minimize: bool, can_maximize: bool) -> TitleBar {
@@ -280,24 +384,12 @@ impl DesktopServices {
         title_bar_from_layout(&layout, maximized, can_minimize, can_maximize)
     }
 
-    /// `Platform::metrics_updated`: the wallpaper's picture for the theme now.
-    pub fn metrics_updated(&mut self) {
-        if let Some(w) = &self.wallpaper {
-            w.set_dark_theme(self.dark_theme());
-        }
-    }
-
-    /// `Platform::handled` for window `window`: the accent's and the wallpaper's palettes set, assistive
+    /// `Platform::handled` for window `window`: the accent's palettes set, assistive
     /// technologies' requests for this window's nodes performed, the window's focus kept for the screen readers.
     pub fn handled(&mut self, window: WindowId, host: &KompozHost, event: &Event) {
         match event {
             Event::AccentChanged if self.settings.is_some() => {
                 host.set_dynamic_tonal_palette(self.known.accent.map(DynamicTonalPalette::from_seed));
-            }
-            Event::WallpaperChanged => {
-                if let Some(w) = &self.wallpaper {
-                    host.set_wallpaper_tonal_palette(w.palette());
-                }
             }
             Event::AccessibilityRequest => {
                 if let Some(a11y) = &self.a11y {
@@ -397,14 +489,14 @@ impl DesktopServices {
         }
     }
 
-    /// Their threads ended (before the loop they wake goes), the screen saver let go; at once, a wallpaper's palette
-    /// still being worked out told to stop and not waited for (it wakes nothing).
+    /// Their threads ended (before the loop they wake goes), the screen saver let go.
     pub fn stop(&mut self) {
         self.keep_screen_on(false, "");
         self.global_menu = None;
         self.a11y = None;
-        self.wallpaper = None;
         self.settings = None;
+        self.kdeglobals = None;
+        self.zone_watch = None;
     }
 }
 
@@ -437,5 +529,76 @@ mod tests {
                     file://host/tmp/a%20b.txt\nfile:///bad%2\r\n";
         assert_eq!(files_in_uri_list(list), ["/home/kasim/Görüntü.png", "/tmp/a b.txt", "/bad%2"]);
         assert!(files_in_uri_list("").is_empty());
+    }
+}
+
+/// (stage 20) KWin's `[Windows]` group's `TitlebarDoubleClickCommand` in `text` (KConfig's INI); none where it isn't
+/// there.
+pub fn kwin_titlebar_double_click(text: &str) -> Option<String> {
+    let mut in_windows = false;
+    let mut found = None;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_windows = line == "[Windows]";
+        } else if in_windows
+            && let Some((key, value)) = line.split_once('=')
+            && key.trim().split('[').next() == Some("TitlebarDoubleClickCommand")
+        {
+            found = Some(value.trim().to_string());
+        }
+    }
+    found
+}
+
+/// (stage 20) What a title bar's double click does, from KWin's `TitlebarDoubleClickCommand` (`kde`, on KDE Plasma)
+/// or else GNOME's `action-double-click-titlebar` (`gnome`): maximizing or restoring the window (either's maximizing,
+/// one way only too: KompozR's windows are maximized both ways), minimizing it, closing it (KDE), the window
+/// manager's menu, or nothing (`Nothing`, `none`, and what an app can't ask of a window manager: shading it,
+/// lowering it, …); maximizing or restoring it where neither says.
+pub fn caption_double_click_of(kde: Option<&str>, gnome: Option<&str>) -> Option<WindowAction> {
+    if let Some(command) = kde {
+        return match command {
+            c if c.starts_with("Maximize") => Some(WindowAction::ToggleMaximize),
+            "Minimize" => Some(WindowAction::Minimize),
+            "Close" => Some(WindowAction::Close),
+            "Window Operations Menu" => Some(WindowAction::Menu),
+            _ => None,
+        };
+    }
+    match gnome {
+        None => Some(WindowAction::ToggleMaximize),
+        Some(a) if a.starts_with("toggle-maximize") => Some(WindowAction::ToggleMaximize),
+        Some("minimize") => Some(WindowAction::Minimize),
+        Some("menu") => Some(WindowAction::Menu),
+        Some(_) => None,
+    }
+}
+
+#[cfg(test)]
+mod caption_double_click_tests {
+    use super::*;
+
+    #[test]
+    fn a_title_bars_double_click_does_what_the_desktop_says() {
+        let kwinrc =
+            "[Desktops]\nNumber=2\n\n[Windows]\nFocusPolicy=ClickToFocus\nTitlebarDoubleClickCommand=Minimize\n";
+        assert_eq!(kwin_titlebar_double_click(kwinrc).as_deref(), Some("Minimize"));
+        assert_eq!(kwin_titlebar_double_click("[Windows]\nFocusPolicy=ClickToFocus\n"), None);
+        assert_eq!(kwin_titlebar_double_click("[Other]\nTitlebarDoubleClickCommand=Close\n"), None);
+        let kde = |c| caption_double_click_of(Some(c), Some("menu"));
+        assert_eq!(kde("Maximize"), Some(WindowAction::ToggleMaximize));
+        assert_eq!(kde("Maximize (vertical only)"), Some(WindowAction::ToggleMaximize));
+        assert_eq!(kde("Minimize"), Some(WindowAction::Minimize));
+        assert_eq!(kde("Close"), Some(WindowAction::Close));
+        assert_eq!(kde("Window Operations Menu"), Some(WindowAction::Menu));
+        assert_eq!(kde("Shade"), None);
+        assert_eq!(kde("Nothing"), None);
+        let gnome = |a| caption_double_click_of(None, a);
+        assert_eq!(gnome(None), Some(WindowAction::ToggleMaximize));
+        assert_eq!(gnome(Some("toggle-maximize-vertically")), Some(WindowAction::ToggleMaximize));
+        assert_eq!(gnome(Some("minimize")), Some(WindowAction::Minimize));
+        assert_eq!(gnome(Some("menu")), Some(WindowAction::Menu));
+        assert_eq!(gnome(Some("none")), None);
+        assert_eq!(gnome(Some("toggle-shade")), None);
     }
 }

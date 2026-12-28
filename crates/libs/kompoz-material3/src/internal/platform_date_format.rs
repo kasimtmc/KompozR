@@ -4,6 +4,10 @@
 //!
 //! Dates are Gregorian whatever the locale's own calendar (Compose's date pickers count in kotlinx-datetime's ISO
 //! calendar; Java's `SimpleDateFormat` would switch to Thai Buddhist years in `th-TH`, a JDK quirk not kept).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/internal/CalendarModel.kt`
+//! (Copyright 2022 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use std::rc::Rc;
 

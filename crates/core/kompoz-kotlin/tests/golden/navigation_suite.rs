@@ -54,7 +54,7 @@ pub fn Items(r#type: NavigationSuiteType, on_click: impl ::core::ops::Fn() + 'st
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     NavigationSuite(
-        r#type.clone(),
+        r#type,
         Modifier.test_tag("suite"),
         vertical_arrangement = Arrangement::Bottom,
         content = || {
@@ -70,7 +70,7 @@ pub fn Items(r#type: NavigationSuiteType, on_click: impl ::core::ops::Fn() + 'st
                     });
                     __kz_f2
                 }),
-                navigation_suite_type = r#type.clone(),
+                navigation_suite_type = r#type,
             );
         },
     );

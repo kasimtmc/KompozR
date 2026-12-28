@@ -29,6 +29,7 @@ kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
 
 [dev-dependencies]
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # Smooth scaling at several window sizes: fluid values, size classes with hysteresis, AdaptiveRow's overflow
 # policies, reflow animations, the window's least size, the scrolling fallback, readable widths and target sizes.
@@ -36,8 +37,9 @@ kompoz-test = { path = "../../core/kompoz-test" }
 name = "scaling"
 harness = false
 
-# The window's least size a SmoothScaling finds by itself (labels whole, scrollers shown whole, floating buttons not
-# over them, the navigation's narrowest form) and the navigation's change of form.
+# The window's least size a SmoothScaling finds by itself (labels whole, nothing in a scroller asking for the axis it
+# scrolls along, the navigation's narrowest form, following the content down as well as up) and the navigation's
+# change of form.
 [[test]]
 name = "minimum"
 harness = false

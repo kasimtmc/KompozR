@@ -12,13 +12,13 @@ use std::rc::Rc;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/layout/profile.kt");
-    kompoz_file!("kt/layout/list.kt");
-    kompoz_file!("kt/layout/staircase.kt");
-    kompoz_file!("kt/layout/mouse_scroll.kt");
-    kompoz_file!("kt/layout/article.kt");
-    kompoz_file!("kt/layout/smooth_shell.kt");
-    kompoz_file!("kt/layout/density.kt");
+    kompoz_file!("kr/layout/profile.kr");
+    kompoz_file!("kr/layout/list.kr");
+    kompoz_file!("kr/layout/staircase.kr");
+    kompoz_file!("kr/layout/mouse_scroll.kr");
+    kompoz_file!("kr/layout/article.kr");
+    kompoz_file!("kr/layout/smooth_shell.kr");
+    kompoz_file!("kr/layout/density.kr");
 
     // (the test's side, in Kotlin too: a hundred contacts, the opened one's name handed out)
     kompoz! {
@@ -244,7 +244,7 @@ fn article_rust() {
     );
 }
 
-/// What a `SmoothScaling` asks of its window (px, by owner), on a screen of 1920 × 1080.
+/// What a `SmoothScaling` asks of its window (px, by owner).
 #[derive(Default)]
 struct MinSizes(RefCell<std::collections::BTreeMap<u64, IntSize>>);
 
@@ -255,9 +255,6 @@ impl kompoz::ui::platform::PlatformCallbacks for MinSizes {
             Some(size) => sizes.insert(owner, size),
             None => sizes.remove(&owner),
         };
-    }
-    fn screen_size(&self) -> Option<IntSize> {
-        Some(IntSize::new(1920, 1080))
     }
 }
 

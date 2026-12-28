@@ -13,6 +13,9 @@
 //!     });
 //! });
 //! ```
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/SharedTransitionScope.kt` (Copyright 2024 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::bounds::BoundsTransform;
 use crate::bounds_animation::BoundsAnimation;

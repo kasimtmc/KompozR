@@ -12,13 +12,14 @@ use std::rc::Rc;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/graphics_animation/gauge.kt");
-    kompoz_file!("kt/graphics_animation/expand.kt");
-    kompoz_file!("kt/graphics_animation/framed.kt");
-    kompoz_file!("kt/graphics_animation/cropped.kt");
-    kompoz_file!("kt/graphics_animation/photo.kt");
-    kompoz_file!("kt/graphics_animation/viewed.kt");
-    kompoz_file!("kt/graphics_animation/sticker.kt");
+    kompoz_file!("kr/graphics_animation/gauge.kr");
+    kompoz_file!("kr/graphics_animation/expand.kr");
+    kompoz_file!("kr/graphics_animation/framed.kr");
+    kompoz_file!("kr/graphics_animation/cropped.kr");
+    kompoz_file!("kr/graphics_animation/photo.kr");
+    kompoz_file!("kr/graphics_animation/viewed.kr");
+    kompoz_file!("kr/graphics_animation/sticker.kr");
+    kompoz_file!("kr/graphics_animation/resolution.kr");
 }
 
 #[path = "../rs/graphics_animation/cropped.rs"]
@@ -31,6 +32,8 @@ mod framed;
 mod gauge;
 #[path = "../rs/graphics_animation/photo.rs"]
 mod photo;
+#[path = "../rs/graphics_animation/resolution.rs"]
+mod resolution;
 #[path = "../rs/graphics_animation/sticker.rs"]
 mod sticker;
 #[path = "../rs/graphics_animation/viewed.rs"]
@@ -300,6 +303,23 @@ fn sticker_rust() {
     );
 }
 
+/// A camera's photo (stored 16 x 8, its EXIF orientation 6) is 8 x 16 as shown; what isn't an image, or no file, has
+/// none.
+fn resolutions(resolution: impl Fn(String) -> Option<String>) {
+    let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../crates/core/kompoz-graphics/tests/data");
+    assert_eq!(resolution(format!("{data}/rotated.jpg")).as_deref(), Some("8 × 16"));
+    assert_eq!(resolution(format!("{data}/heif/plain.heic")).as_deref(), Some("800 × 600"));
+    assert_eq!(resolution(format!("{data}/jpeg/make.sh")), None);
+    assert_eq!(resolution(format!("{data}/no such file.png")), None);
+}
+
+fn resolution_kotlin() {
+    resolutions(kotlin::resolution);
+}
+fn resolution_rust() {
+    resolutions(|path| resolution::resolution(&path));
+}
+
 guide_examples::checks!(
     gauge_kotlin,
     gauge_rust,
@@ -314,5 +334,7 @@ guide_examples::checks!(
     sticker_kotlin,
     sticker_rust,
     cropped_kotlin,
-    cropped_rust
+    cropped_rust,
+    resolution_kotlin,
+    resolution_rust
 );

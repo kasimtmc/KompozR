@@ -1,0 +1,40 @@
+// Samples of kompoz-runtime's reusable content: state reset while the nodes are kept, and content deactivated.
+package dev.kompozr.runtime.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(ReusableContent)
+@Kompozable
+fun ReusableContentSample() {
+    var userId by remember { mutableStateOf(1) }
+    Column {
+        // Another user: the draft below is forgotten and starts empty, but the text field's nodes are reused
+        // instead of being made again.
+        ReusableContent(userId) {
+            val draft = rememberTextFieldState()
+            TextField(state = draft, label = { Text("Message to user #$userId") })
+        }
+        Button(onClick = { userId++ }) { Text("Next user") }
+    }
+}
+
+@Sample(ReusableContentHost)
+@Kompozable
+fun ReusableContentHostSample() {
+    var showFilters by remember { mutableStateOf(true) }
+    Column {
+        Button(onClick = { showFilters = !showFilters }) { Text(if (showFilters) "Hide filters" else "Show filters") }
+        // Hidden, the filters' state is forgotten and their effects disposed of, but their nodes are kept to be
+        // reused when they are shown again.
+        ReusableContentHost(active = showFilters) {
+            var onlyUnread by remember { mutableStateOf(false) }
+            Row {
+                Checkbox(checked = onlyUnread, onCheckedChange = { onlyUnread = it })
+                Text("Only unread")
+            }
+        }
+    }
+}

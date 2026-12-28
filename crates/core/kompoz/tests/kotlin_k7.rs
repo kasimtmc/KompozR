@@ -1,4 +1,4 @@
-//! (stage 17 K7) Kotlin the stage 16 packages left as KompozR's errors or wrote another way (kt/k7_gaps.kt), run as
+//! (stage 17 K7) Kotlin the stage 16 packages left as KompozR's errors or wrote another way (kr/k7_gaps.kr), run as
 //! Kotlin runs it: object expressions in a generic class's accessors, with generic overrides or member extensions
 //! anywhere (a member function, a lambda) using `var`s, local functions and untyped `val`s around them, with inner
 //! classes; a local class's `::class.simpleName`; Kotlin's numeric promotion (`Int / Float`, `Long` and `Int`),
@@ -12,7 +12,7 @@ mod common;
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 
-kompoz_file!("tests/kt/k7_gaps.kt");
+kompoz_file!("tests/kr/k7_gaps.kr");
 
 fn objects_in_generic_accessors() {
     assert_eq!(accessor_objects(), "4 pear held 4, last 7");

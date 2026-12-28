@@ -6,20 +6,20 @@ Text is KompozR's own and pure Rust: fonts are read with `skrifa`, shaped with H
 
 An `AnnotatedString` gives parts of one text their own styles; `maxLines` and `overflow` cut a text that doesn't fit.
 
-<!-- example: kt/text_input/styled.kt -->
+<!-- example: kr/text_input/styled.kr -->
 ```kotlin
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.FontWeight
-import plyg.kompozr.text.SpanStyle
-import plyg.kompozr.text.TextOverflow
-import plyg.kompozr.text.buildAnnotatedString
-import plyg.kompozr.text.withStyle
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.FontWeight
+import dev.kompozr.text.SpanStyle
+import dev.kompozr.text.TextOverflow
+import dev.kompozr.text.buildAnnotatedString
+import dev.kompozr.text.withStyle
+import dev.kompozr.ui.Modifier
 
 @Kompozable
 fun Headline(author: String, title: String) {
@@ -66,19 +66,40 @@ pub fn Headline(author: String, title: String) {
 
 Links (`withLink`, `LinkAnnotation`), inline content, `TextMeasurer` for drawing text yourself, auto-sized text and `SelectionContainer` are there too.
 
+Bulleted lists are paragraphs of an AnnotatedString (`withBulletList`, `withBulletListItem`, a `Bullet`'s shape, size and brush), drawn as Android draws them. `Hyphens.Auto` hyphenates words with the Knuth–Liang patterns of the text's locale, as Android's Minikin does (see [Hyphenation patterns](#hyphenation-patterns)).
+
+## Hyphenation patterns
+
+`Hyphens.Auto` (with `LineBreak.Paragraph` or `Heading`) breaks a word that doesn't fit at the points the Knuth–Liang patterns of the text's locale give, as Android's Minikin does, with Android's table of languages: the fewest letters each keeps before and after a point (two and three in English), its aliases (`en` hyphenates as British English, `de` as the 1996 orthography, `no` as Bokmål, a script's languages as its main one's), a locale looked up from its most specific tag down. Where its patterns come from, first found first:
+
+1. **What the app gives**: `HyphenatorMap::system().add("tr", hyphenator)`, a `PatternHyphenator` read from a minikin `.hyb` file (`from_hyb`), TeX's patterns (`from_tex`) or a libhyphen dictionary (`from_libhyphen`); `add_alias("la", "la-x-classic")` makes a language hyphenate as another.
+2. **The `hyphenation-patterns` library** (crate kompoz-hyphenation-patterns), if the app has it: 71 languages' patterns carried in the program, the same everywhere — Android's languages from the very files Android ships (AOSP's `external/hyphenation-patterns`), and the other languages of TeX's hyph-utf8 whose licences allow it: Turkish, Russian, Swedish, Esperanto, Icelandic, Kazakh, Serbo-Croatian (Serbian in both scripts and Bosnian), Upper Sorbian, Occitan, Romansh, Ancient and polytonic Greek, Pinyin and more. Each language is a feature named by its tag (`en-us`, `de-1996`, `tr`, …): the umbrella's feature `hyphenation-patterns` brings them all; to carry only some, add the crate yourself with `default-features = false` and those languages, and anchor it once in `main.rs` with `kompoz::text::link_hyphenation_patterns!(kompoz_hyphenation_patterns);`. Together they are 1.6 MB; most languages are a few kilobytes (Turkish 1.1 KB, French 8 KB, American English 58 KB, German 118 KB).
+3. **The platform's**: Android's own (`/system/usr/hyphen-data`); on Linux and the BSDs the hyphenation dictionaries of the languages installed (libhyphen's, the `hyphen-*` packages); on macOS and iOS CoreFoundation's hyphenation. Windows and the web have none: there only the first two hyphenate.
+
+A locale with none of them is broken after its hyphens and soft hyphens only.
+
+```toml
+[dependencies]
+kompoz = { version = "0.4", features = ["material3"] }
+# Turkish and American English only (the umbrella's `hyphenation-patterns` would bring every language)
+kompoz-hyphenation-patterns = { version = "0.4", default-features = false, features = ["tr", "en-us"] }
+```
+
+**Licences.** The library carries only patterns whose licences are compatible with KompozR's: MIT, BSD, the LaTeX Project Public License, the Unicode data licence, the FSF's all-permissive licence, the Unlicense, and permissive terms of their authors'. Hungarian, Armenian and Latvian are left out (GPL, LGPL or MPL only), as are Romanian (no licence given) and the Finnish of hyph-utf8 (distribution only; its MIT "school" Finnish, `fi-x-school`, is there); Android's Russian (LGPL) and Swedish (MPL) are hyph-utf8's instead. Catalan stays as Android hyphenates it, by rule. Each language's notice is in the crate's `THIRD-PARTY-NOTICES.txt`: an app that ships the patterns ships that file with its other notices. `cargo xtask hyphen-patterns` makes the data from the patterns' sources, the way AOSP makes Android's (`--check` makes it again and compares).
+
 ## Text that changes smoothly
 
 A text that keeps changing can wrap to another line and back, and then everything below it jumps. `SmoothText { … }` (KompozR's own; Compose has none) makes every text inside it glide to its new height instead, and what is below it moves with it: around the app's content for the whole app, around a screen or a single text for just those. `SmoothText(TextTransitionDefaults.crossfade())` also fades the old words out as the new ones come in; it suits a text that changes now and then (a status), not one that changes every frame (a count following a scroll), which a fade would keep half shown.
 
-<!-- example: kt/text_input/smooth.kt -->
+<!-- example: kr/text_input/smooth.kr -->
 ```kotlin
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
 
 @Kompozable
 fun SyncStatus(sent: Int, total: Int, slow: Boolean) {
@@ -132,29 +153,29 @@ pub fn SyncStatus(sent: i32, total: i32, slow: bool) {
 
 ## Text fields
 
-A text field shows a value and gives back what the user types. Kotlin's `OutlinedTextField(value, onValueChange)` is `StringOutlinedTextField` in Rust; `OutlinedTextField` and `TextField` take a `TextFieldState` (`rememberTextFieldState()`), as Compose's newer fields do.
+A text field keeps what the user types in a `TextFieldState` (`rememberTextFieldState()`), its text read as `state.text`. An `InputTransformation` filters what comes in (`InputTransformation.maxLength(20)` refuses an edit that would make the text longer), `lineLimits` says how many lines it has. The value-based `OutlinedTextField(value, onValueChange)` (`StringOutlinedTextField` in Rust) is deprecated, as in Compose's Material 3 1.6: use the state-based fields, as below.
 
-<!-- example: kt/text_input/field.kt -->
+<!-- example: kr/text_input/field.kr -->
 ```kotlin
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun NameField() {
-    var name by remember { mutableStateOf("") }
+    val name = rememberTextFieldState()
     Column {
-        // The field shows `name`; what the user types comes back through onValueChange.
+        // The field keeps what the user types in `name`; an edit that would make it longer than 20 is refused.
         OutlinedTextField(
-            value = name,
-            onValueChange = { name = it.take(20) },
+            state = name,
             label = { Text("Name") },
-            singleLine = true,
+            inputTransformation = InputTransformation.maxLength(20),
+            lineLimits = TextFieldLineLimits.SingleLine,
         )
-        Text("${name.length} / 20")
-        if (name.isNotBlank()) Text("Hello, $name")
+        Text("${name.text.length} / 20")
+        if (name.text.isNotBlank()) Text("Hello, ${name.text}")
     }
 }
 ```
@@ -166,21 +187,20 @@ use std::rc::Rc;
 
 #[kompozable]
 pub fn NameField() {
-    let mut name = remember(mutable_state_of(String::new()));
+    let name = remember_text_field_state();
     Column(
         content = {
-            // The field shows `name`; what the user types comes back through on_value_change, as `it`. (Kotlin's
-            // OutlinedTextField(value, onValueChange) is StringOutlinedTextField: OutlinedTextField takes a
-            // TextFieldState.)
-            StringOutlinedTextField(
-                name,
-                { name = it.chars().take(20).collect() },
-                label = Some(Rc::new(kompozable_lambda!(|| Text("Name")))),
-                single_line = true,
+            // The field keeps what the user types in `name`; an edit that would make it longer than 20 is refused.
+            OutlinedTextField(
+                name.clone(),
+                label = Some(Rc::new(|_: &dyn TextFieldLabelScope| Text("Name"))),
+                input_transformation = Some(InputTransformation.max_length(20)),
+                line_limits = TextFieldLineLimits::SingleLine,
             );
-            Text(format!("{} / 20", name.chars().count()));
-            if !name.trim().is_empty() {
-                Text(format!("Hello, {name}"));
+            let text = name.text();
+            Text(format!("{} / 20", text.chars().count()));
+            if !text.trim().is_empty() {
+                Text(format!("Hello, {text}"));
             }
         },
     );
@@ -188,6 +208,8 @@ pub fn NameField() {
 ```
 
 Input goes through each platform's own input method: Wayland's text-input, X11's XIM, Windows' TSF and IMM, macOS's NSTextInputClient, Android's InputConnection, the web's composition events; Android's software keyboard and its IME actions, `KeyboardOptions` and `KeyboardActions`, `BasicSecureTextField` for passwords, input transformations and output transformations.
+
+A right click in a text field or a `SelectionContainer` opens its text context menu (cut, copy, paste, select all). With `KompozFoundationFlags::set_is_new_context_menu_enabled(true)` it is Compose 1.12's new text context menu: an app adds its own items with `Modifier.appendTextContextMenuComponents { item(...) }`, takes items away with `Modifier.filterTextContextMenuComponents`, and can show the menu itself by providing `LocalTextContextMenuDropdownProvider` or `LocalTextContextMenuToolbarProvider`. A double click or a long press on a URL, an email address or a phone number selects all of it (smart selection, `KompozFoundationFlags::is_smart_selection_enabled`).
 
 ## How typed text arrives
 
@@ -200,15 +222,15 @@ So a text field is what you want for text. A view without one, a game or a termi
 
 - Keys only (a game's WASD, shortcuts, a terminal's Ctrl+C and arrows, plain typing on a hardware keyboard): make it focusable, ask for the focus, read `onKeyEvent`. Key events go only to the focused element, so `focusRequester` + `focusable()` + `requestFocus()` are needed; the window's own `onPreviewKeyEvent` (desktop's `Window` and `singleWindowApplication`) sees every key before the focused element, its `onKeyEvent` every key the focused path didn't take.
 
-<!-- example: kt/text_input/keys.kt -->
+<!-- example: kr/text_input/keys.kr -->
 ```kotlin
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A game's or a terminal's keys, no text field: the focused element gets each key event, with the character the
 // key types (0 for none: arrows, Shift, a dead key).
@@ -287,15 +309,15 @@ pub fn KeyPad() {
 
 - All typed text (an input method's, a phone's software keyboard's): open a text input session yourself, with `LocalTextInputService.current.startInput(…)`. While it is open the input method is on, the software keyboard is asked for (`ImeOptions`' keyboard type and action say which), and every edit comes to your callback; `dispose()` it when the view leaves (a `DisposableEffect`). An `EditProcessor` applies the commands as a field does; in Rust you can also match them yourself (`EditCommand::CommitText { text, .. }`, `SetComposingText`, `Backspace`…). `notifyFocusedRect` tells the input method where your caret is, for its candidate window. Only one session is open at a time: a text field focused later takes over, and yours ends.
 
-<!-- example: kt/text_input/console.kt -->
+<!-- example: kr/text_input/console.kr -->
 ```kotlin
 package guide.text
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.text.EditProcessor
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.EditProcessor
+import dev.kompozr.ui.*
 
 // Typed text with the input method (accents, Chinese, Japanese, the phone's keyboard) and no text field: a text
 // input session of its own. The input method sends edit commands (text committed, text still being composed,

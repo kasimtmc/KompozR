@@ -1,7 +1,7 @@
 //! KompozR — a cross-platform application framework for Rust with Jetpack Compose's runtime, Material 3, navigation,
 //! lifecycle and tooling — under one name: its crates as modules (`kompoz::runtime`, `kompoz::ui`, …), a [`prelude`]
 //! for what an app writes with, and Kotlin's syntax: [`kompoz!`] (Kotlin declarations in a Rust source) and
-//! [`kompoz_file!`] (a `.kt` file's).
+//! [`kompoz_file!`] (a `.kr` file's).
 //!
 //! ```ignore
 //! use kompoz::prelude::*;
@@ -23,7 +23,7 @@
 //! The Kotlin syntax translates Kotlin as Compose apps write it: composables, classes (data, enum, sealed, open and
 //! abstract, inner, generic), interfaces and objects, companions, extension functions and properties, delegates,
 //! overloads, operators, exceptions, suspending functions, jumps out of lambdas (what differs from Kotlin, and why:
-//! kompoz-kotlin's `codegen` docs). The declarations of a crate's other `kompoz!` blocks and `.kt` files are seen as
+//! kompoz-kotlin's `codegen` docs). The declarations of a crate's other `kompoz!` blocks and `.kr` files are seen as
 //! a package's are. Exceptions and jumps out of lambdas unwind: keep `panic = "unwind"` (Rust's default). For the
 //! editor: `kompoz-lsp`, the language server (VS Code and CLion/RustRover plugins under `editors/`, Kate through
 //! `kompoz-lsp --kate`).
@@ -194,11 +194,48 @@ pub use kompoz_webview as webview;
 // (stage 16: vinceglb's FileKit: the system's file dialogs, PlatformFile)
 #[cfg(feature = "filekit")]
 pub use kompoz_filekit as filekit;
+// (stage 20: files' MIME types — Android's MimeTypeMap, URLConnection's guesses by name and by bytes —, a file type's
+// Material icon, a huge text or code file viewed, PDF pages rendered)
+#[cfg(feature = "file-icons")]
+pub use kompoz_file_icons as file_icons;
+#[cfg(feature = "mime")]
+pub use kompoz_mime as mime;
+#[cfg(feature = "pdf")]
+pub use kompoz_pdf as pdf;
+#[cfg(feature = "textviewer")]
+pub use kompoz_textviewer as textviewer;
+// (stage 20: a music file's tags read and written — FLAC, MP3, MP4, Ogg Vorbis and Opus, WAV, AIFF)
+#[cfg(feature = "audio-tags")]
+pub use kompoz_audio_tags as audio_tags;
+// (stage 20: the spectrum of the sound a player plays — bands, level, beats, FFT, waveform — frame by frame)
+#[cfg(feature = "audio-spectrum")]
+pub use kompoz_audio_spectrum as audio_spectrum;
+// (stage 20: hyphenation patterns, what Hyphens.Auto hyphenates with where the platform has none)
+#[cfg(feature = "hyphenation-patterns")]
+pub use kompoz_hyphenation_patterns as hyphenation_patterns;
 // (stage 17: Nucleus's media-engine — playback without UI, the engine contract — and media-player — the video player)
 #[cfg(feature = "media")]
 pub use kompoz_media_engine as media_engine;
 #[cfg(feature = "media")]
 pub use kompoz_media_player as media_player;
+// (stage 20, the media-codecs unit: the codecs' contract — the codec libraries a program has, one added explicitly —
+// and the engine's own decoders, each codec family a codec library its feature adds)
+#[cfg(feature = "media")]
+pub use kompoz_media_codec as media_codec;
+#[cfg(feature = "media-codecs-av1")]
+pub use kompoz_media_codec_av1 as media_codec_av1;
+#[cfg(feature = "media-codecs-flac")]
+pub use kompoz_media_codec_flac as media_codec_flac;
+#[cfg(feature = "media-codecs-mp3")]
+pub use kompoz_media_codec_mp3 as media_codec_mp3;
+#[cfg(feature = "media-codecs-opus")]
+pub use kompoz_media_codec_opus as media_codec_opus;
+#[cfg(feature = "media-codecs-theora")]
+pub use kompoz_media_codec_theora as media_codec_theora;
+#[cfg(feature = "media-codecs-vorbis")]
+pub use kompoz_media_codec_vorbis as media_codec_vorbis;
+#[cfg(feature = "media-codecs-vpx")]
+pub use kompoz_media_codec_vpx as media_codec_vpx;
 // (stage 18: Media3's Transformer — editing and exporting video to MP4 — and its effects, a player's too)
 #[cfg(feature = "media")]
 pub use kompoz_media_effect as media_effect;
@@ -230,21 +267,36 @@ pub use kompoz_video as video;
 // (stage 20 WP2: the platforms' media engines, out of the core)
 #[cfg(feature = "media")]
 pub use kompoz_media as media;
+// (stage 20: Media3's ExoPlayer, Android's engine where the app adds it, out of kompoz-media)
+#[cfg(feature = "media-exoplayer")]
+pub use kompoz_media_exoplayer as media_exoplayer;
 // (stage 20 WP4: the system services, each a KompozR library carrying its platforms' backends: the secret store)
 #[cfg(feature = "secrets")]
 pub use kompoz_secrets as secrets;
+// (the app's settings and data kept in files: Jetpack DataStore)
+#[cfg(feature = "datastore")]
+pub use kompoz_datastore as datastore;
+// (JSON: kotlinx.serialization.json's elements)
+#[cfg(feature = "json")]
+pub use kompoz_json as json;
 // (folders watched)
 #[cfg(feature = "folder-watch")]
 pub use kompoz_folder_watch as folder_watch;
 // (the storage volumes)
 #[cfg(feature = "storage-volumes")]
 pub use kompoz_storage_volumes as storage_volumes;
+// (Android's broadcast receivers)
+#[cfg(feature = "broadcast")]
+pub use kompoz_broadcast as broadcast;
 // (the authentication prompt)
 #[cfg(feature = "authentication")]
 pub use kompoz_authentication as authentication;
 // (the haptics engine)
 #[cfg(feature = "haptics")]
 pub use kompoz_haptics as haptics;
+// (the sound output: Android's AudioTrack)
+#[cfg(feature = "audio")]
+pub use kompoz_audio as audio;
 // (stage 20: the OpenGL ES 3 / WebGL 2 GPU backend, registered as the app starts: `GpuBackend::Gles`, and after the
 // platform's own backends in its automatic order)
 #[cfg(feature = "gles")]
@@ -261,6 +313,12 @@ pub use kompoz_tray as tray;
 // (how a desktop app's launches find each other: App::single_instance's claim)
 #[cfg(feature = "single-instance")]
 pub use kompoz_single_instance as single_instance;
+// (stage 20 U2: the wallpaper's colors, what Material 3's wallpaper color schemes read)
+#[cfg(feature = "wallpaper-color-scheme")]
+pub use kompoz_wallpaper_color_scheme as wallpaper_color_scheme;
+// (stage 20 U2: the activity's picture-in-picture, its controls on desktops)
+#[cfg(feature = "pip")]
+pub use kompoz_pip as pip;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
@@ -269,6 +327,24 @@ pub use kompoz_single_instance as single_instance;
 kompoz_platform::link_libraries!(kompoz_mpv);
 #[cfg(feature = "media")]
 kompoz_platform::link_libraries!(kompoz_media);
+#[cfg(feature = "media-exoplayer")]
+kompoz_platform::link_libraries!(kompoz_media_exoplayer);
+// (stage 20: the codec libraries the features add, anchored as the libraries are: found by the engine through
+// their linked section)
+#[cfg(feature = "media-codecs-av1")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_av1);
+#[cfg(feature = "media-codecs-vpx")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_vpx);
+#[cfg(feature = "media-codecs-theora")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_theora);
+#[cfg(feature = "media-codecs-opus")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_opus);
+#[cfg(feature = "media-codecs-vorbis")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_vorbis);
+#[cfg(feature = "media-codecs-flac")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_flac);
+#[cfg(feature = "media-codecs-mp3")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_mp3);
 #[cfg(feature = "media-control")]
 kompoz_platform::link_libraries!(kompoz_media_control);
 #[cfg(feature = "media-control")]
@@ -285,16 +361,27 @@ kompoz_platform::link_libraries!(kompoz_webview);
 kompoz_platform::link_libraries!(kompoz_filekit);
 #[cfg(feature = "preview")]
 kompoz_platform::link_libraries!(kompoz_preview);
+#[cfg(feature = "pdf")]
+kompoz_platform::link_libraries!(kompoz_pdf);
+// (stage 20: the hyphenation patterns, found by the hyphenator map through their linked section)
+#[cfg(feature = "hyphenation-patterns")]
+kompoz_text::link_hyphenation_patterns!(kompoz_hyphenation_patterns);
 #[cfg(feature = "secrets")]
 kompoz_platform::link_libraries!(kompoz_secrets);
+#[cfg(feature = "datastore")]
+kompoz_platform::link_libraries!(kompoz_datastore);
 #[cfg(feature = "folder-watch")]
 kompoz_platform::link_libraries!(kompoz_folder_watch);
 #[cfg(feature = "storage-volumes")]
 kompoz_platform::link_libraries!(kompoz_storage_volumes);
+#[cfg(feature = "broadcast")]
+kompoz_platform::link_libraries!(kompoz_broadcast);
 #[cfg(feature = "authentication")]
 kompoz_platform::link_libraries!(kompoz_authentication);
 #[cfg(feature = "haptics")]
 kompoz_platform::link_libraries!(kompoz_haptics);
+#[cfg(feature = "audio")]
+kompoz_platform::link_libraries!(kompoz_audio);
 #[cfg(feature = "camera")]
 kompoz_platform::link_libraries!(kompoz_camera);
 #[cfg(feature = "single-instance")]
@@ -303,10 +390,20 @@ kompoz_platform::link_libraries!(kompoz_single_instance);
 kompoz_platform::link_libraries!(kompoz_notifications);
 #[cfg(feature = "tray")]
 kompoz_platform::link_libraries!(kompoz_tray);
+#[cfg(feature = "wallpaper-color-scheme")]
+kompoz_platform::link_libraries!(kompoz_wallpaper_color_scheme);
+#[cfg(feature = "pip")]
+kompoz_platform::link_libraries!(kompoz_pip);
 #[cfg(feature = "gles")]
 kompoz_platform::link_libraries!(kompoz_gpu_gles);
 
+/// What `kompoz_file!` has rustc read a `.kr` file as (its mirror, written under the target directory).
+#[doc(hidden)]
+pub use kompoz_kotlin_macro::__kompoz_kr;
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
+/// (stage 20) The crate's app icon at build time (a PNG its manifest's `[package.metadata.kompoz] icons` names, else
+/// `icons/*.png`; empty without one): `App::new(title).icon_bytes(kompoz::app_icon!())`.
+pub use kompoz_macros::app_icon;
 /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
 /// `App::new(title).id(kompoz::app_id!())`.
 pub use kompoz_macros::app_id;
@@ -328,8 +425,10 @@ pub use kompoz_runtime::{kompozable, kompozable_block, kompozable_lambda, named,
 /// with what to enable: `Icons::Outlined::Search()` warns "`Icons::Outlined` needs the `icons-outlined` library
 /// (feature `icons-outlined` of `kompoz`)" beside rustc's "not found" (the Kotlin syntax's `Icons.Outlined.Search`
 /// fails with "`Icons.Outlined.Search` needs the `icons-outlined` library …", and its `Icons.Filled.Alarm`, an
-/// extended icon, with "… needs the `icons-filled` library …"; in Rust an extended filled icon without `icons-filled`
-/// is only not found: `Filled` has the core set's, and a placeholder an icon would be thousands of items).
+/// extended icon, with "… needs the `icons-filled` library …"). (stage 20) So does Rust's extended filled icon without
+/// `icons-filled`: `Icons::Filled::Alarm()` fails, deprecated with "an extended icon of `Icons::Filled` needs the
+/// `icons-filled` library (feature `icons-filled` of `kompoz`)" — `Filled` has a unit type of each extended icon's
+/// name then (`libraries.rs`, generated from the extended set's data), which isn't an icon.
 #[cfg(feature = "icons")]
 #[allow(non_snake_case)]
 pub mod Icons {
@@ -339,6 +438,10 @@ pub mod Icons {
         pub use kompoz_material_icons_core::Icons::Filled::*;
         #[cfg(feature = "icons-filled")]
         pub use kompoz_material_icons_extended::Icons::Filled::*;
+        // ((stage 20) without it, the extended icons' names say what to enable)
+        #[cfg(not(feature = "icons-filled"))]
+        #[allow(deprecated)]
+        pub use crate::libraries::__unavailable_icons::Filled::*;
     }
     /// Compose's `Icons.Outlined`: its icons, with the `icons-outlined` feature of `kompoz`.
     #[cfg(feature = "icons-outlined")]
@@ -392,6 +495,9 @@ pub mod Icons {
         /// Compose's `Icons.AutoMirrored.Filled`: the core set's icons with the `icons` feature, every filled icon with
         /// `icons-filled`.
         pub mod Filled {
+            #[cfg(not(feature = "icons-filled"))]
+            #[allow(deprecated)]
+            pub use crate::libraries::__unavailable_icons::AutoMirrored::Filled::*;
             pub use kompoz_material_icons_core::Icons::AutoMirrored::Filled::*;
             #[cfg(feature = "icons-filled")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::Filled::*;
@@ -523,7 +629,7 @@ pub mod prelude {
     // (stage 19: io.github.alexzhirkevich.qrose{,.options,.options.dsl})
     #[cfg(feature = "qr")]
     pub use kompoz_qr::prelude::*;
-    // (stage 19 WP-N: plyg.kompozr.scaling — SmoothScaling, fluid, AdaptiveRow…)
+    // (stage 19 WP-N: dev.kompozr.scaling — SmoothScaling, fluid, AdaptiveRow…)
     #[cfg(feature = "scaling")]
     pub use kompoz_scaling::prelude::*;
     // (stage 19: dev.kompozr.motion, KompozR's own)
@@ -566,10 +672,33 @@ pub mod prelude {
     // (stage 16: io.github.vinceglb.filekit's dialogs and files: rememberFilePickerLauncher…, FileKit, PlatformFile)
     #[cfg(feature = "filekit")]
     pub use kompoz_filekit::prelude::*;
+    // (stage 20: android.webkit.MimeTypeMap; a file type and its icon; the text viewer; android.graphics.pdf's
+    // PdfRenderer and the PDF pages' composables)
+    #[cfg(feature = "file-icons")]
+    pub use kompoz_file_icons::FileType;
+    #[cfg(feature = "mime")]
+    pub use kompoz_mime::MimeTypeMap;
+    #[cfg(feature = "pdf")]
+    pub use kompoz_pdf::{
+        PdfDocumentState, PdfError, PdfPage, PdfPageImage, PdfRenderMode, PdfRenderer, remember_pdf_document,
+        remember_pdf_page,
+    };
+    #[cfg(feature = "textviewer")]
+    pub use kompoz_textviewer::{
+        SyntaxLanguage, TextDocument, TextMatch, TextViewer, TextViewerColors, TextViewerDefaults, TextViewerState,
+        remember_text_viewer_state, remember_text_viewer_state_of,
+    };
+    // (stage 20: a music file's tags; its `Picture` and `AudioFormat` named by their path, `audio_tags::Picture` —
+    // the prelude's are the UI's and the audio's)
+    #[cfg(feature = "audio-tags")]
+    pub use kompoz_audio_tags::{AudioTags, PictureType, ReplayGain, SaveOutcome, TagError, TagKey};
+    // (stage 20: the spectrum of the sound playing — rememberAudioSpectrum, AudioSpectrumState, SpectrumSmoothing…)
+    #[cfg(feature = "audio-spectrum")]
+    pub use kompoz_audio_spectrum::prelude::*;
     // (stage 17: dev.nucleusframework.mediaplayer — rememberVideoPlayerState, VideoPlayerSurface, MediaItem,
     // MediaTrack, SubtitleTrack, createMediaPlaybackState…; its `RepeatMode` is `media_engine::RepeatMode`, the
     // prelude's the animations' as before — the Kotlin syntax names the player's by its path, or by the file's import
-    // of `plyg.kompozr.media.engine.RepeatMode`: the index's `PRELUDE_PICKS`)
+    // of `dev.kompozr.media.engine.RepeatMode`: the index's `PRELUDE_PICKS`)
     #[cfg(feature = "media")]
     pub use kompoz_media_player::prelude::*;
     // (stage 17 V6b: dev.nucleusframework.mediaplayer.session — MediaSessionEffect, MediaSessionBinding,
@@ -577,7 +706,7 @@ pub mod prelude {
     // dev.nucleusframework.media.control — MediaControlService, MediaControlEvent, MediaMetadata… —; both media-engine
     // and media-control have a `MediaPlaybackState`: the prelude's is the playback's, the media center's named by its
     // path — `kompoz::media_control::MediaPlaybackState`, or the Kotlin syntax's import of
-    // `plyg.kompozr.media.control.MediaPlaybackState`: the index's `PRELUDE_PICKS`)
+    // `dev.kompozr.media.control.MediaPlaybackState`: the index's `PRELUDE_PICKS`)
     #[cfg(feature = "media")]
     pub use kompoz_audio_player::prelude::*;
     #[cfg(feature = "media-control")]
@@ -587,12 +716,12 @@ pub mod prelude {
     // (stage 18: androidx.media3.effect and .transformer — Effect, HslAdjustment, Presentation, OverlayEffect…,
     // Transformer, EditedMediaItem…; Media3's `MediaItem` and `Composition` are the transformer's, the prelude's the
     // player's and the runtime's: named by their path, or the Kotlin syntax's import of
-    // `plyg.kompozr.media.transformer.MediaItem`: the index's `PRELUDE_PICKS`)
+    // `dev.kompozr.media.transformer.MediaItem`: the index's `PRELUDE_PICKS`)
     #[cfg(feature = "media")]
     pub use kompoz_media_effect::prelude::*;
     #[cfg(feature = "media")]
     pub use kompoz_media_transformer::prelude::*;
-    // (stage 19: plyg.kompozr.mpv — MpvPlayer, rememberMpvPlayerState, MpvPlayerState, MpvSurfaceType, MpvNode…)
+    // (stage 19: dev.kompozr.mpv — MpvPlayer, rememberMpvPlayerState, MpvPlayerState, MpvSurfaceType, MpvNode…)
     #[cfg(feature = "mpv")]
     pub use kompoz_mpv::prelude::*;
 
@@ -650,6 +779,9 @@ pub mod prelude {
     include!("prelude_picks.rs");
 
     pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
+    /// (stage 20) The crate's app icon at build time (a PNG its manifest's `[package.metadata.kompoz] icons` names,
+    /// else `icons/*.png`; empty without one): `App::new(title).icon_bytes(kompoz::app_icon!())`.
+    pub use kompoz_macros::app_icon;
     /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
     /// `App::new(title).id(kompoz::app_id!())`.
     pub use kompoz_macros::app_id;
@@ -699,6 +831,22 @@ pub mod prelude {
     // (stage 19 E: the system's secret store; stage 20 WP4: the KompozR library kompoz-secrets)
     #[cfg(feature = "secrets")]
     pub use kompoz_secrets::{SecretStore, SecretStoreError};
+    // (stage 20: the app's settings and data kept in files, Jetpack DataStore's; the KompozR library kompoz-datastore)
+    #[cfg(feature = "datastore")]
+    pub use kompoz_datastore::{
+        DataStore, DataStoreFactory, MutablePreferences, PreferenceDataStoreFactory, Preferences, PreferencesKey,
+        boolean_preferences_key, byte_array_preferences_key, double_preferences_key, empty_preferences,
+        float_preferences_key, int_preferences_key, long_preferences_key, mutable_preferences_of,
+        preferences_data_store, preferences_of, string_preferences_key, string_set_preferences_key,
+    };
+    // (stage 20: JSON, kotlinx.serialization.json's elements — Json.parseToJsonElement, JsonObject, buildJsonObject …;
+    // and its typed JSON, `#[derive(Serializable)]` and Json.encodeToString(value); the KompozR library kompoz-json)
+    #[cfg(feature = "json")]
+    pub use kompoz_json::{
+        Json, JsonArray, JsonArrayBuilder, JsonBuilder, JsonDecodingException, JsonElement, JsonNull, JsonObject,
+        JsonObjectBuilder, JsonPrimitive, MutableJsonObject, Serializable, SerializationException, build_json_array,
+        build_json_object, json_of,
+    };
     // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs; stage 20 WP4b: the
     // KompozR library kompoz-notifications; WP4c: a notification's action and progress too)
     #[cfg(feature = "notifications")]
@@ -721,6 +869,12 @@ pub mod prelude {
         LocalStorageManager, StorageManager, StorageVolume, StorageVolumeChange, StorageVolumeChangeHandler,
         StorageVolumeKind, StorageVolumeState, remember_storage_volumes,
     };
+    // (stage 20: Android's broadcast receivers, an ordered broadcast answered while the screen is resumed)
+    #[cfg(feature = "broadcast")]
+    pub use kompoz_broadcast::{
+        BroadcastReceiver, BroadcastReceiverCallbacks, ContextCompat, ContextReceivers, Handler, Intent, IntentFilter,
+        Looper,
+    };
     // (the clipboard's entries, Compose's androidx.compose.ui.platform.ClipEntry & co.)
     pub use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};
     // (stage 19: the clipboard's changes followed — `ClipboardChangedEffect { … }`, what the platform can tell —, and
@@ -728,14 +882,24 @@ pub mod prelude {
     pub use kompoz_ui::clipboard_watch::{ClipboardChangedEffect, ClipboardWatchSupport};
     pub use kompoz_ui::single_instance::{LocalSecondInstances, SecondInstance, SecondInstanceHandler};
     // (stage 19: the desktop's services from content: folders watched, the user's folders, a file shown in its
-    // folder and a link opened with its answer, the window full screen)
+    // folder and a link opened with its answer, the window full screen; stage 20: another app opened by its package
+    // name)
     #[cfg(feature = "folder-watch")]
     pub use kompoz_folder_watch::{
         FolderEvent, FolderWatchEffect, FolderWatchError, FolderWatchOptions, FolderWatcher,
     };
-    pub use kompoz_ui::shell::{ShellError, open_uri_for_result, show_in_folder};
+    pub use kompoz_ui::shell::{OpenAppResult, ShellError, open_app, open_uri_for_result, show_in_folder};
     pub use kompoz_ui::user_dirs::{UserDirectory, user_directory, user_directory_path};
     pub use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
+    // (stage 20) KompozR's own: a transparent window's backdrop (frosted glass, the platforms' materials) and what the
+    // content reads of it
+    pub use kompoz_ui::window::{LocalWindowBackdrop, WindowBackdrop, WindowBackdropInfo, WindowBackdropMaterial};
+    // (stage 20) KompozR's own: an undecorated window's own frame (rounded corners, shadow, backdrop, resize band)
+    pub use kompoz_ui::window::WindowFrameStyle;
+    // (stage 20) KompozR's own: the platform's own context menu (Modifier.platform_context_menu is foundation's
+    // prelude's), its items' place in Android's floating toolbar and their text actions
+    pub use kompoz_ui::context_menu::{LocalPlatformContextMenu, PlatformContextMenu, PlatformContextMenuStyle};
+    pub use kompoz_ui::window::{MenuItem, MenuItemPlacement, MenuItemRole, menu_items};
     // (stage 18 H: haptic patterns, their players, the ready-made effects; stage 20 WP4: the KompozR library
     // kompoz-haptics)
     #[cfg(feature = "haptics")]
@@ -743,6 +907,13 @@ pub mod prelude {
         HapticCapabilities, HapticContinuous, HapticCurvePoint, HapticEffect, HapticEngine, HapticEvent,
         HapticParameter, HapticParameterCurve, HapticPattern, HapticPatternError, HapticPlayer, HapticPrimitive,
         HapticTransient, LocalHapticEngine, remember_haptic_player,
+    };
+    // (stage 20: sound played as it is written — Android's AudioTrack, AudioFormat, AudioAttributes —, the KompozR
+    // library kompoz-audio)
+    #[cfg(feature = "audio")]
+    pub use kompoz_audio::{
+        AudioAttributes, AudioAttributesBuilder, AudioData, AudioFormatBuilder, AudioTimestamp, AudioTrack,
+        AudioTrackBuilder, AudioTrackError,
     };
     pub use kompoz_ui::platform::{
         LocalClipboard, LocalClipboardManager, LocalCursorBlinkEnabled, LocalDeepLinks, LocalDensity,
@@ -756,9 +927,15 @@ pub mod prelude {
     pub use kompoz_ui::configuration::{
         Configuration, Context, DisplayMetrics, LocalConfiguration, LocalContext, Resources,
     };
+    // (stage 20: android.content's ContentResolver — another app's content provider called — and android.net's Uri)
+    pub use kompoz_ui::content_resolver::{ContentResolver, ContentResolverError};
+    pub use kompoz_ui::uri::Uri;
     // (the system's theme, Compose's androidx.compose.foundation.isSystemInDarkTheme: what a theme picks its scheme
     // by)
     pub use kompoz_ui::platform::is_system_in_dark_theme;
+    // (stage 20) KompozR's own: the app's night mode, AppCompat's `setDefaultNightMode` — what
+    // `is_system_in_dark_theme` and the platform's own UI (context menus, frames, system bars) follow
+    pub use kompoz_ui::night_mode::{NightMode, default_night_mode, set_default_night_mode};
     pub use kompoz_ui::semantics::Role;
     // (a layer's transform origin, Compose's androidx.compose.ui.graphics.TransformOrigin: `scaleIn(transformOrigin =
     // TransformOrigin(0f, 0f))`)

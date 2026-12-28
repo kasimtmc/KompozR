@@ -596,11 +596,11 @@ fn a_thumbnail_comes_from_the_engines_loader_where_it_has_one() {
     let engine = TestEngine::new();
     // (the decoder, off the UI thread, is the loader's fallback: the loader is asked first)
     engine.set_frame_decoder(Some(solid_frame_decoder(640, 360)));
-    let asked: Rc<RefCell<Vec<(String, i64, i32)>>> = Rc::default();
+    let asked: Rc<RefCell<Vec<(String, i64, SeekMode, i32)>>> = Rc::default();
     let a = asked.clone();
     engine.set_frame_loader(Some(Rc::new(
-        move |uri: &str, position_ms, max_size, _: &std::collections::BTreeMap<String, String>| {
-            a.borrow_mut().push((uri.to_string(), position_ms, max_size));
+        move |uri: &str, position_ms, seek_mode, max_size, _: &std::collections::BTreeMap<String, String>| {
+            a.borrow_mut().push((uri.to_string(), position_ms, seek_mode, max_size));
             let fail = uri == "kayıp.mp4";
             Box::pin(async move {
                 // (already fitted, as the web's canvas draws it)
@@ -615,7 +615,7 @@ fn a_thumbnail_comes_from_the_engines_loader_where_it_has_one() {
         let g = g.clone();
         LaunchedEffect((), async move {
             let found = load_video_thumbnail("a.webm", -5, max_size = 64).await;
-            let missing = load_video_thumbnail("kayıp.mp4", 1_000).await;
+            let missing = load_video_thumbnail("kayıp.mp4", 1_000, seek_mode = SeekMode::CLOSEST_SYNC).await;
             g.borrow_mut().extend([found, missing]);
         });
     }));
@@ -627,7 +627,10 @@ fn a_thumbnail_comes_from_the_engines_loader_where_it_has_one() {
     assert!(got[1].is_none(), "a media that can't be read: none");
     assert_eq!(
         *asked.borrow(),
-        [("a.webm".to_string(), 0, 64), ("kayıp.mp4".to_string(), 1_000, DEFAULT_THUMBNAIL_SIZE)]
+        [
+            ("a.webm".to_string(), 0, SeekMode::EXACT, 64),
+            ("kayıp.mp4".to_string(), 1_000, SeekMode::CLOSEST_SYNC, DEFAULT_THUMBNAIL_SIZE)
+        ]
     );
     drop(rule);
     set_playback_engine_factory(None);
@@ -726,19 +729,25 @@ fn a_thumbnail_is_a_frame_fitted() {
     let engine = TestEngine::new();
     engine.set_frame_decoder(Some(solid_frame_decoder(640, 360)));
     engine.install();
-    let got: Rc<RefCell<Option<Option<ImageBitmap>>>> = Rc::default();
+    let got: Rc<RefCell<Option<[Option<ImageBitmap>; 2]>>> = Rc::default();
     let g = got.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
         let g = g.clone();
         LaunchedEffect((), async move {
-            let bitmap = load_video_thumbnail("a.mp4", 1_500, max_size = 320).await;
-            *g.borrow_mut() = Some(bitmap);
+            let bitmap = load_video_thumbnail("a.mp4", 1_400, max_size = 320).await;
+            // (stage 20) a gallery's cover: the key frame nearest (the test decoder's: one each second)
+            let cover = load_video_thumbnail("a.mp4", 1_400, max_size = 96, seek_mode = SeekMode::CLOSEST_SYNC).await;
+            *g.borrow_mut() = Some([bitmap, cover]);
         });
     }));
     assert!(wait_until(&rule, || got.borrow().is_some()));
-    let bitmap = got.borrow().clone().flatten().expect("a thumbnail");
+    let [bitmap, cover] = got.borrow().clone().unwrap();
+    let bitmap = bitmap.expect("a thumbnail");
     assert_eq!((bitmap.width(), bitmap.height()), (320, 180));
-    assert_eq!(bitmap.pixels()[..4], [15, 0, 0, 255], "the frame at 1.5 s");
+    assert_eq!(bitmap.pixels()[..4], [14, 0, 0, 255], "the frame at 1.4 s");
+    let cover = cover.expect("a cover");
+    assert_eq!((cover.width(), cover.height()), (96, 54), "fitted, its aspect ratio kept");
+    assert_eq!(cover.pixels()[..4], [10, 0, 0, 255], "the key frame at 1 s");
     drop(rule);
     set_playback_engine_factory(None);
 }
@@ -979,21 +988,5 @@ fn main() {
         ("webvtt_files_are_read_with_their_cue_settings", webvtt_files_are_read_with_their_cue_settings),
         ("subtitle_tracks_are_values", subtitle_tracks_are_values),
     ];
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = Vec::new();
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        if std::panic::catch_unwind(test).is_err() {
-            failed.push(*name);
-            println!("FAILED {name}");
-        } else {
-            println!("ok     {name}");
-        }
-    }
-    println!("\n{} failed", failed.len());
-    if !failed.is_empty() {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(tests);
 }

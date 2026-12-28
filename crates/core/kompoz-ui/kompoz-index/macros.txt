@@ -1,6 +1,7 @@
 # KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
 # Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
-# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
+# :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
 * super AccessibilityManager - KtClassOf
 * super AlignmentOffsetPositionProvider - PopupPositionProvider
@@ -11,6 +12,7 @@
 * super ApproachLayoutModifierNodeImpl - ModifierNode
 * super ApproachMeasureScope - LookaheadScope
 * super ApproachMeasureScope - MeasureScope
+* super Apps - ShellBackend
 * kompozable BackHandler dr crates/core/kompoz-ui/src/back.rs
 * lambdas BackHandler 2/1:on_back:F0 crates/core/kompoz-ui/src/back.rs
 * super BeyondBoundsLayout - KtClassOf
@@ -32,8 +34,8 @@ kompoz-ui/semantics lambdas Button 2/1:content:f0 crates/core/kompoz-ui/tests/se
 * super CacheDrawModifierNode - ObserverModifierNode
 * lambdas CacheDrawModifierNode 1/0:on_build_draw_cache:V1 crates/core/kompoz-ui/src/draw/modifiers.rs
 * super CacheDrawScope - Density
-* method CheckboxItem rrddddr crates/core/kompoz-ui/src/window/menu.rs MenuScope
-* method-lambdas CheckboxItem 7/6:on_checked_change:F1 crates/core/kompoz-ui/src/window/menu.rs MenuScope
+* method CheckboxItem rrdddddr crates/core/kompoz-ui/src/window/menu.rs MenuScope
+* method-lambdas CheckboxItem 8/7:on_checked_change:F1 crates/core/kompoz-ui/src/window/menu.rs MenuScope
 * super ClipDataReader - KtClassOf
 * kompozable ClipboardChangedEffect r crates/core/kompoz-ui/src/clipboard_watch.rs
 * lambdas ClipboardChangedEffect 1/0:on_change:F0 crates/core/kompoz-ui/src/clipboard_watch.rs
@@ -75,11 +77,14 @@ kompoz-ui/tree kompozable Counted rr crates/core/kompoz-ui/tests/tree.rs
 * super DrawWithContentModifier - DrawModifierNode
 * super DrawWithContentModifier - ModifierNode
 * super Fake - ShellBackend
+* super FakeContentProviders - PlatformContentResolver
 * super FakePermissions - PlatformPermissions
+* super FakePlatform - PlatformCallbacks
 kompoz-ui/draw kompozable Fixed - crates/core/kompoz-ui/tests/draw.rs
 * super FixedCountSubcomposeSlotReusePolicy - SubcomposeSlotReusePolicy
 * super FixedSize - PlaceTarget
 * super Fn - ActionFn
+* super Fn - FakeProvider
 * super Fn - SubcomposeMeasureBlock
 * super FocusEventElement - ModifierNodeElement
 * super FocusEventModifierNode - KtClassOf
@@ -129,8 +134,8 @@ kompoz-ui/tree kompozable GapLeaf - crates/core/kompoz-ui/tests/tree.rs
 * lambdas InterceptPlatformTextInput 2/1:content:F0 crates/core/kompoz-ui/src/platform_text_input.rs
 * super InterceptedKeyInputNode - ModifierNode
 * super InterceptedKeyInputNode - SoftKeyboardInterceptionModifierNode
-* method Item rddddr crates/core/kompoz-ui/src/window/menu.rs MenuScope
-* method-lambdas Item 6/5:on_click:F0 crates/core/kompoz-ui/src/window/menu.rs MenuScope
+* method Item rdddddr crates/core/kompoz-ui/src/window/menu.rs MenuScope
+* method-lambdas Item 7/6:on_click:F0 crates/core/kompoz-ui/src/window/menu.rs MenuScope
 kompoz-ui/layouts kompozable Items r crates/core/kompoz-ui/tests/layouts.rs
 * super KeepScreenOnElement - ModifierNodeElement
 * super KeepScreenOnNode - ModifierNode
@@ -176,6 +181,7 @@ kompoz-ui/ui kompozable Leaf rrrd crates/core/kompoz-ui/tests/ui.rs
 * super Measurable - IntrinsicMeasurable
 * super MeasurePolicy - KtClassOf
 * super MeasureScope - Density
+* super Measured - PlaceTarget
 * method Menu rddr crates/core/kompoz-ui/src/window/menu.rs MenuBarScope
 * method Menu rddr crates/core/kompoz-ui/src/window/menu.rs MenuScope
 * method-lambdas Menu 4/3:content:F1 crates/core/kompoz-ui/src/window/menu.rs MenuBarScope
@@ -250,8 +256,8 @@ kompoz-ui/ui kompozable Leaf rrrd crates/core/kompoz-ui/tests/ui.rs
 * kompozable PredictiveBackHandler dr crates/core/kompoz-ui/src/back.rs
 * lambdas PredictiveBackHandler 2/1:on_back:S1 crates/core/kompoz-ui/src/back.rs
 * super PreviewParameterProvider - KtClassOf
-* method RadioButtonItem rrddddr crates/core/kompoz-ui/src/window/menu.rs MenuScope
-* method-lambdas RadioButtonItem 7/6:on_click:F0 crates/core/kompoz-ui/src/window/menu.rs MenuScope
+* method RadioButtonItem rrdddddr crates/core/kompoz-ui/src/window/menu.rs MenuScope
+* method-lambdas RadioButtonItem 8/7:on_click:F0 crates/core/kompoz-ui/src/window/menu.rs MenuScope
 * super RecomposeHighlighterElement - ModifierNodeElement
 * super RecomposeHighlighterNode - DrawModifierNode
 * super RecomposeHighlighterNode - ModifierNode
@@ -319,12 +325,14 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * super VectorConfig - KtClassOf
 * super VectorPainter - Painter
 * super VirtualLayoutNode - Node
-* kompozable Window rdddddddddddddr crates/core/kompoz-ui/src/window/application.rs
-* lambdas Window 15/0:on_close_request:F0,12:on_preview_key_event:V1,13:on_key_event:V1,14:content:F1 crates/core/kompoz-ui/src/window/application.rs
+* kompozable Window rdddddddddddddddddr crates/core/kompoz-ui/src/window/application.rs
+* lambdas Window 19/0:on_close_request:F0,16:on_preview_key_event:V1,17:on_key_event:V1,18:content:F1 crates/core/kompoz-ui/src/window/application.rs
 * kompozable WindowBackHandler rrr crates/core/kompoz-ui/src/navigationevent.rs
+* fn WindowBackdrop r crates/core/kompoz-ui/src/window/backdrop.rs
 * super WindowControlElement - ModifierNodeElement
 * super WindowControlNode - GlobalPositionAwareModifierNode
 * super WindowControlNode - ModifierNode
+* fn WindowFrameStyle dddd crates/core/kompoz-ui/src/window/frame_style.rs
 * super WindowInsetsRulersElement - ModifierNodeElement
 * super WindowInsetsRulersNode - LayoutModifierNode
 * super WindowInsetsRulersNode - ModifierNode
@@ -336,16 +344,19 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * super ZIndexNode - ModifierNode
 * lambdas add_group 2/1:content:f0 crates/core/kompoz-ui/src/draw/vector.rs
 * method-lambdas add_handler 2/1:handle:V1 crates/core/kompoz-ui/src/platform.rs DeepLinks
+* method-lambdas add_provider 2/1:provider:V3 crates/core/kompoz-ui/src/content_resolver.rs FakeContentProviders
 * lambdas after_layout 2/1:f:F0 crates/core/kompoz-ui/src/layout/content_needs.rs
 * method-lambdas all 1/0:predicate:v1 crates/core/kompoz-ui/src/modifier/mod.rs Modifier
 * method-lambdas any 1/0:predicate:v1 crates/core/kompoz-ui/src/modifier/mod.rs Modifier
 * method approach_layout rdr crates/core/kompoz-ui/src/layout/lookahead.rs Modifier
 * method-lambdas approach_layout 3/0:is_measurement_approach_in_progress:V1,2:approach_measure:V3 crates/core/kompoz-ui/src/layout/lookahead.rs Modifier
+* method-lambdas auto_with 3/2:detect_dark_mode:V1 crates/core/kompoz-ui/src/edge_to_edge.rs SystemBarStyle
 * method-lambdas await_pointer_event_scope 1/0:block:s1 crates/core/kompoz-ui/src/input/suspending.rs PointerInputScope
 * method blur rdd crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
 * method-lambdas blur_block 1/0:block:F1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
 * method blur_spec rddd crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
 * method blur_xy rrdd crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
+* method-lambdas checkbox 3/2:on_checked_change:F1 crates/core/kompoz-ui/src/window/menu.rs MenuItem
 * method-lambdas clear_and_set_semantics 1/0:properties:F1 crates/core/kompoz-ui/src/semantics/modifier.rs Modifier
 * method clear_text_substitution dr crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas clear_text_substitution 2/1:action:V0 crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
@@ -354,7 +365,9 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method collapse dr crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas collapse 2/1:action:V0 crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * lambdas content_needs_scroll_axis 1/0:child:v0 crates/core/kompoz-ui/src/layout/content_needs.rs
-* lambdas content_needs_text_width 4/3:zero:v0 crates/core/kompoz-ui/src/layout/content_needs.rs
+* lambdas content_needs_text_width 5/4:zero:v0 crates/core/kompoz-ui/src/layout/content_needs.rs
+* method copy d crates/core/kompoz-ui/src/window/backdrop.rs WindowBackdrop
+* method copy dddd crates/core/kompoz-ui/src/window/frame_style.rs WindowFrameStyle
 * method copy_text dr crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas copy_text 2/1:action:V0 crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas create_paused_precomposition 2/1:content:F0 crates/core/kompoz-ui/src/layout/subcompose.rs SubcomposeLayoutState
@@ -388,6 +401,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas draw_with_cache 1/0:on_build_draw_cache:V1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
 * method-lambdas draw_with_content 1/0:on_draw:F1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
 * method-lambdas drop_shadow_block 2/1:block:F1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
+* method enable_edge_to_edge dd crates/core/kompoz-ui/src/edge_to_edge.rs {T} as EnableEdgeToEdge
 * lambdas establish_text_input_session 3/2:block:S1 crates/core/kompoz-ui/src/platform_text_input.rs
 * method expand dr crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas expand 2/1:action:V0 crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
@@ -410,6 +424,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas insert_text_at_cursor 2/1:action:V1 crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * builder inset - crates/core/kompoz-ui/src/draw/scope.rs DrawTransform
 * method inset_hv dd crates/core/kompoz-ui/src/draw/scope.rs DrawTransform
+* method-lambdas item 2/1:on_click:F0 crates/core/kompoz-ui/src/window/menu.rs MenuItem
 * method-lambdas key_handlers 2/1:accelerators:V0 crates/core/kompoz-ui/src/window/application.rs WindowRequest
 * method launch dr crates/core/kompoz-ui/src/platform_text_input.rs PlatformTextInputSessionScope
 * method-lambdas launch 2/1:coroutine:A crates/core/kompoz-ui/src/platform_text_input.rs PlatformTextInputSessionScope
@@ -423,6 +438,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method local_lookahead_position_of rdd crates/core/kompoz-ui/src/layout/coordinates.rs LayoutCoordinates
 * lambdas measure_policy 1/0:measure:V3 crates/core/kompoz-ui/src/layout/composables.rs
 * lambdas media_query 1/0:query:v1 crates/core/kompoz-ui/src/media_query.rs
+* lambdas menu_items 1/0:content:f1 crates/core/kompoz-ui/src/window/menu.rs
 * method nested_scroll rd crates/core/kompoz-ui/src/input/nested_scroll.rs Modifier
 * method-lambdas new 1/0:block:S1 crates/core/kompoz-ui/src/input/suspending.rs SuspendingPointerInputModifierNode
 * method-lambdas new 1/0:content:F0 crates/core/kompoz-ui/src/host.rs KompozHost
@@ -496,6 +512,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas post 1/0:task:F0 crates/core/kompoz-ui/src/host.rs HostHandle
 * method-lambdas post 1/0:task:F0 crates/core/kompoz-ui/src/host.rs KompozHost
 * method-lambdas precompose 2/1:content:F0 crates/core/kompoz-ui/src/layout/subcompose.rs SubcomposeLayoutState
+* method-lambdas process_text 4/3:on_result:F1 crates/core/kompoz-ui/src/context_menu.rs PlatformContextMenu
 * method record rdr crates/core/kompoz-ui/src/draw/graphics_layer.rs ContentDrawScope
 * method record rdr crates/core/kompoz-ui/src/draw/graphics_layer.rs DrawScope
 * method-lambdas record 2/1:block:f1 crates/core/kompoz-ui/src/draw/modifiers.rs CacheDrawScope
@@ -507,8 +524,10 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas record_with 3/2:block:f1 crates/core/kompoz-ui/src/draw/graphics_layer.rs DrawScope
 * kompozable register rrrr crates/core/kompoz-ui/src/back.rs
 * method-lambdas register_on_layout_rect_changed 3/2:callback:F1 crates/core/kompoz-ui/src/spatial.rs NodeCx
+* kompozable relative_time_span_string rrrr crates/core/kompoz-ui/src/text_format/mod.rs
 * kompozable remember_component_rect_position_provider ddd crates/core/kompoz-ui/src/window/desktop_popup.rs
 * kompozable remember_cursor_position_provider ddd crates/core/kompoz-ui/src/window/desktop_popup.rs
+* kompozable remember_date_format rr crates/core/kompoz-ui/src/text_format/mod.rs
 * kompozable remember_graphics_layer - crates/core/kompoz-ui/src/draw/graphics_layer.rs
 * kompozable remember_multiple_permissions_state rd crates/core/kompoz-ui/src/permissions.rs
 * lambdas remember_multiple_permissions_state 2/1:on_permissions_result:F1 crates/core/kompoz-ui/src/permissions.rs
@@ -559,6 +578,8 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method set_text_substitution_action dr crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas set_text_substitution_action 2/1:action:V1 crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method shadow rdddd crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
+* method-lambdas show 3/2:on_dismiss:F0 crates/core/kompoz-ui/src/context_menu.rs PlatformContextMenu
+* method-lambdas show_floating_toolbar 3/2:on_dismiss:F0 crates/core/kompoz-ui/src/context_menu.rs PlatformContextMenu
 * method show_text_substitution dr crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas show_text_substitution 2/1:action:V1 crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas side_effect 1/0:effect:F0 crates/core/kompoz-ui/src/modifier/node.rs NodeCx

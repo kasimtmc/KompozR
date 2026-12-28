@@ -14,6 +14,8 @@ use std::rc::{Rc, Weak};
 
 /// What a navigator is given beyond the options (Compose's `Navigator.Extras`: shared elements, an activity's
 /// options…), each navigator its own kind.
+///
+/// Kotlin: `Navigator.Extras`
 pub trait NavigatorExtras: kompoz_runtime::kt::KtClassOf + Any {}
 
 /// The base of every navigator (Kotlin's `Navigator`'s own fields): the state it is attached to.

@@ -5,7 +5,7 @@
 //! view's surface has followed (another after the background: the GPU device's surface made again, before the old
 //! window is let go), its state saved into the activity's Bundle and given back after a process death; what the
 //! system's services tell (`services`) handed over: the insets, back's steps, deep links, drags, the animator scale
-//! and the wallpaper's colours.
+//! and the system's colours.
 //!
 //! Everything runs on the UI thread: the natives (`natives`) and the looper's and choreographer's callbacks find the
 //! app in a thread-local. A call that comes while the app is busy (Java calling back into native code from inside a
@@ -146,6 +146,7 @@ impl Running {
             restored: RefCell::new(restored),
             waker: Waker::new(wake),
             media: Cell::new(None),
+            folding_features: RefCell::new(Vec::new()),
             view_configuration: Cell::new(None),
             text_input,
             services: RefCell::new(None),
@@ -302,6 +303,7 @@ impl Running {
         kompoz_runtime::environment::set_system_languages(Some(configuration.languages.clone()));
         let zone = configuration.time_zone.clone();
         kompoz_runtime::environment::set_system_time_zone((!zone.is_empty()).then_some(zone));
+        kompoz_runtime::environment::set_system_24_hour_format(configuration.hour_24);
         *self.shared.configuration.borrow_mut() = configuration;
         self.deliver(Event::MetricsChanged);
     }
@@ -469,9 +471,9 @@ impl Running {
         self.request_frame();
     }
 
-    /// The wallpaper's colours changed: the system's palettes read again.
-    pub fn wallpaper_changed(&mut self) {
-        self.deliver(Event::WallpaperChanged);
+    /// The system's colours (Android 12's, made from the wallpaper) may have changed: its palettes read again.
+    pub fn system_colors_changed(&mut self) {
+        self.deliver(Event::SystemColorsChanged);
     }
 
     /// A drag over the view (`drag`'s events), handed to the core; for a drop, whether a target took it.
@@ -500,6 +502,13 @@ impl Running {
         self.shared.view_configuration.set(Some(super::devices::view_configuration(view_configuration, density)));
         self.deliver(Event::DevicesChanged);
         self.deliver(Event::MetricsChanged); // (the view configuration set on the host again)
+    }
+
+    /// The window's layout (KompozWindowLayout's: the WindowManager extensions' folding features), as the view is
+    /// attached and as a foldable is folded, unfolded or the window moves across its fold.
+    pub fn window_layout(&mut self, values: &[i32]) {
+        *self.shared.folding_features.borrow_mut() = super::devices::folding_features(values);
+        self.deliver(Event::DevicesChanged);
     }
 
     /// `f` with the input method's side and the host (`text_input`'s own natives), a frame asked for after.
@@ -539,6 +548,21 @@ impl Running {
             action();
             self.request_frame();
         }
+    }
+
+    /// (stage 20) The platform's own context menu `id` closed (KompozContextMenu's), its entry `picked` picked (-1:
+    /// none): to the app core, the item's click and the menu's dismissal.
+    pub fn context_menu_closed(&mut self, id: u64, picked: i32) {
+        let told = self.shared.text_input.as_ref().and_then(|t| t.context_menu_closed(id, picked));
+        if let Some(picked) = told {
+            self.deliver(Event::ContextMenuClosed { id, picked });
+        }
+    }
+
+    /// (stage 20) Text action `id` (another app's, on an editable text) gave back `text`: to the app core, which
+    /// puts it in place of the selection.
+    pub fn process_text_result(&mut self, id: u64, text: String) {
+        self.deliver(Event::ProcessTextResult { id, text });
     }
 
     /// A key (its code, meta state and flags); whether KompozR took it (every key is Compose's, so all of them).

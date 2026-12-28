@@ -4,11 +4,19 @@ description = "KompozR's GPU renderer: the device layer (Vulkan, Metal, WebGPU) 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# KompozR's (Apache-2.0), with what NOTICE lists: src/glyph's rasterizer and automatic hinter, which follow
+# FreeType's code (the FreeType License); src/glyph/autohint's closure.rs and gsub.rs, which follow
+# HarfBuzz's (its "Old MIT" licence). The hinter's skrifa code (MIT OR Apache-2.0) and shaders/stretch.slang,
+# ported from Android's hwui (Apache-2.0), are under KompozR's own terms.
+license = "Apache-2.0 AND FTL AND MIT-Modern-Variant"
 repository.workspace = true
 
 [package.metadata.kompoz]
 part = "core"
+
+# (stage 20) The kompoz tool's prebuilt packages it needs, by platform (`kompoz add` installs them)
+[package.metadata.kompoz.prebuilt]
+windows = ["lavapipe", "vulkan-loader"]
 
 # (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
 # `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
@@ -24,7 +32,18 @@ name = "Vulkan loader"
 platforms = ["windows"]
 files = ["vulkan-1.dll"]
 required = false
+license = "Apache-2.0"
+shipped = "vulkan-loader"
 note = "Vulkan 1.1, else Direct3D 11 (WARP); cargo xtask windows-dist ships the loader and lavapipe"
+
+[[package.metadata.kompoz.system]]
+name = "Mesa's lavapipe"
+platforms = ["windows"]
+files = ["vulkan_lvp.dll"]
+required = false
+license = "MIT AND Apache-2.0 WITH LLVM-exception AND Zlib AND BSD-3-Clause"
+shipped = "lavapipe"
+note = "Vulkan on the CPU where the computer has no Vulkan driver (with LLVM, zlib, Zstandard); kompoz windows-dist ships it"
 
 [lints]
 workspace = true
@@ -86,6 +105,9 @@ objc2-core-graphics = { version = "0.3.2", default-features = false, features = 
 [target.'cfg(target_family = "wasm")'.dependencies]
 kompoz-web = { path = "../kompoz-web", version = "0.4.0" }
 
+
+[dev-dependencies]
+kompoz-test-runner = { path = "../kompoz-test-runner" }
 
 # The GPU tests: one binary on one device, the tests in sequence (harness = false).
 [[test]]

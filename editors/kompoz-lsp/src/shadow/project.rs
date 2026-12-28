@@ -21,6 +21,7 @@ use quote::quote;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 /// A package of the editor's, as its shadow is made.
 pub struct Package {
@@ -44,8 +45,13 @@ pub struct Package {
 impl Package {
     /// The package in `dir` (`cargo metadata` of it; `cargo`: the command, `$CARGO` or `cargo`).
     pub fn load(dir: &Path) -> Result<Package, String> {
+        Package::load_until(dir, &AtomicBool::new(false))
+    }
+
+    /// [`Package::load`], given up (its `cargo metadata` killed) once `stop` is set.
+    pub fn load_until(dir: &Path, stop: &AtomicBool) -> Result<Package, String> {
         let dir = workspace::key(dir);
-        let meta = metadata(&dir, |_| {})?;
+        let meta = metadata_until(&dir, |_| {}, Some(stop))?;
         let manifest_path = dir.join("Cargo.toml");
         let pkg = meta["packages"]
             .array()
@@ -98,16 +104,26 @@ impl Package {
 /// `build.target-dir` of the `.cargo/config.toml` files above it (found from the working directory, `dir`, not the
 /// server's), else `target/` of the workspace root — so each package of a multi-package editor session gets its own.
 pub fn metadata(dir: &Path, configure: impl FnOnce(&mut std::process::Command)) -> Result<Json, String> {
+    metadata_until(dir, configure, None)
+}
+
+/// [`metadata`], given up (cargo killed) once `stop` is set.
+pub fn metadata_until(
+    dir: &Path,
+    configure: impl FnOnce(&mut std::process::Command),
+    stop: Option<&AtomicBool>,
+) -> Result<Json, String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut cmd = std::process::Command::new(cargo);
     configure(&mut cmd);
-    let out = cmd
-        .current_dir(dir)
+    cmd.current_dir(dir)
         .args(["metadata", "--no-deps", "--format-version", "1", "--offline", "--manifest-path"])
-        .arg(dir.join("Cargo.toml"))
-        .stderr(std::process::Stdio::piped())
-        .output()
-        .map_err(|e| format!("cargo metadata: {e}"))?;
+        .arg(dir.join("Cargo.toml"));
+    let out = match stop {
+        Some(stop) => crate::process::output_until(&mut cmd, stop),
+        None => cmd.stderr(std::process::Stdio::piped()).output(),
+    }
+    .map_err(|e| format!("cargo metadata: {e}"))?;
     if !out.status.success() {
         return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
@@ -397,7 +413,7 @@ fn patches(workspace_root: &Path) -> String {
     out
 }
 
-/// A Kotlin origin: a `.rs` file with `kompoz!` blocks, or a `.kt` file, as its shadow was made of it.
+/// A Kotlin origin: a `.rs` file with `kompoz!` blocks, or a `.kr` file, as its shadow was made of it.
 #[derive(Debug)]
 pub struct Origin {
     pub path: PathBuf,
@@ -428,7 +444,7 @@ pub struct ShadowFile {
     pub text: String,
     pub lines: Lines,
     pub map: ShadowMap,
-    /// Its origins (the `.rs` file first, then the `.kt` files it reads), by [`map::Block::origin`].
+    /// Its origins (the `.rs` file first, then the `.kr` files it reads), by [`map::Block::origin`].
     pub origins: Vec<Arc<Origin>>,
 }
 
@@ -519,7 +535,7 @@ fn generate(text: &str, base: Pos, opts: &Options) -> (Printed, bool) {
     (map::print(t.tokens), failed)
 }
 
-/// A `.rs` source with its Kotlin made Rust (`kt`: a `.kt` file's text by path, the editor's or the disk's). None:
+/// A `.rs` source with its Kotlin made Rust (`kt`: a `.kr` file's text by path, the editor's or the disk's). None:
 /// no Kotlin in it.
 pub fn shadow_source(
     pkg: &Package,
@@ -538,6 +554,10 @@ pub fn shadow_source(
         parts.push((start..invocation_end(src, b.end), Kotlin::Block(b.clone())));
     }
     for (name, lit) in &found.kt_files {
+        // (a `.kt` file isn't read: the macro's error, which the server shows at its name)
+        if kompoz_kotlin::check_file_name(name).is_err() {
+            continue;
+        }
         let open = skip_ws_back(src, lit.start);
         let close = skip_ws(src, lit.end);
         if open == 0 || !src[..open].ends_with('(') || !src[close..].starts_with(')') {
@@ -684,7 +704,7 @@ impl Mirror {
                 continue;
             }
             let norm = Normalized::new(text).text;
-            let kt_file = p.extension().is_some_and(|e| e == "kt");
+            let kt_file = p.extension().is_some_and(|e| e == kompoz_kotlin::FILE_EXTENSION);
             let blocks = if kt_file {
                 vec![(norm, Pos::start(1, 1))]
             } else {
@@ -875,7 +895,7 @@ mod tests {
 
     #[test]
     fn invocations_whole() {
-        let src = "x;\n::kompoz :: kompoz ! {\n fun A() {}\n};\nkompoz_file!(\"a.kt\") ;\ny";
+        let src = "x;\n::kompoz :: kompoz ! {\n fun A() {}\n};\nkompoz_file!(\"a.kr\") ;\ny";
         let k = module::kotlin_in(src);
         let b = &k.blocks[0];
         let s = invocation_start(src, b.start - 1, "kompoz").unwrap();
@@ -883,7 +903,7 @@ mod tests {
         let (_, lit) = &k.kt_files[0];
         let open = skip_ws_back(src, lit.start) - 1;
         let s = invocation_start(src, open, "kompoz_file").unwrap();
-        assert_eq!(&src[s..invocation_end(src, lit.end)], "kompoz_file!(\"a.kt\") ;");
+        assert_eq!(&src[s..invocation_end(src, lit.end)], "kompoz_file!(\"a.kr\") ;");
     }
 
     #[test]

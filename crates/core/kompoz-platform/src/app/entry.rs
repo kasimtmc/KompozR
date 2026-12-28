@@ -13,7 +13,9 @@
 use super::{App, GpuBackend, GpuFallback, single_window_content};
 use kompoz_ui::draw::Painter;
 use kompoz_ui::input::KeyEvent;
-use kompoz_ui::window::{ApplicationScope, SingleWindowApplicationScope, WindowState};
+use kompoz_ui::window::{
+    ApplicationScope, SingleWindowApplicationScope, WindowBackdrop, WindowFrameStyle, WindowState,
+};
 use std::process::ExitCode;
 use std::rc::Rc;
 
@@ -44,7 +46,10 @@ fn ended(code: ExitCode, exit_process_on_exit: bool) -> ExitCode {
 /// others and the rest of its configuration. With `single_instance` (KompozR's) the app runs once: launched again,
 /// the new process hands its command line to this one and ends ([`App::single_instance`]). (stage 19) `gpu_backend`
 /// and `gpu_fallback` (KompozR's): the graphics API it draws with where the platform has several, and what happens
-/// if it can't be had ([`App::gpu_backend`]: Windows' Vulkan or Direct3D 11).
+/// if it can't be had ([`App::gpu_backend`]: Windows' Vulkan or Direct3D 11). (stage 20) `icon` (KompozR's, as
+/// `singleWindowApplication`'s): the app's own icon ([`App::icon`]), what its notifications show where the system
+/// knows none of its own for it, from its start — with no window (its tray icon only) and before any is drawn; it
+/// comes before its windows' `icon` and its tray icons', which are the app's where it gives none.
 ///
 /// ```text
 /// fn main() -> ExitCode {
@@ -60,9 +65,13 @@ pub fn application(
     #[default(false)] single_instance: bool,
     #[default(GpuBackend::Auto)] gpu_backend: GpuBackend,
     #[default(GpuFallback::Auto)] gpu_fallback: GpuFallback,
+    #[default(None)] icon: Option<Rc<dyn Painter>>,
     content: impl Fn(&ApplicationScope) + 'static,
 ) -> ExitCode {
-    let app = App::new(program_name()).single_instance(single_instance).gpu_backend(gpu_backend, gpu_fallback);
+    let mut app = App::new(program_name()).single_instance(single_instance).gpu_backend(gpu_backend, gpu_fallback);
+    if let Some(icon) = icon {
+        app = app.icon(icon);
+    }
     ended(app.application(content), exit_process_on_exit)
 }
 
@@ -71,7 +80,9 @@ pub fn application(
 /// its `window`, its `MenuBar`, `exit_application`). The window's parameters are [`Window`]'s; `state` isn't
 /// remembered (made once by the caller: Compose's `WindowState()`). With `exit_process_on_exit` the process ends as
 /// the app does; with `single_instance` (KompozR's) it runs once ([`App::single_instance`]); `gpu_backend` and
-/// `gpu_fallback` (KompozR's) as [`App::gpu_backend`]'s.
+/// `gpu_fallback` (KompozR's) as [`App::gpu_backend`]'s; (stage 20) `backdrop` and `frame_style` (KompozR's) the window's,
+/// as `Window`'s ([`WindowBackdrop`]: what the system blurs behind the transparent window; [`WindowFrameStyle`]: an
+/// undecorated window's own rounded frame).
 #[allow(clippy::too_many_arguments)]
 #[kompoz_runtime::named]
 pub fn single_window_application(
@@ -91,6 +102,8 @@ pub fn single_window_application(
     #[default(false)] single_instance: bool,
     #[default(GpuBackend::Auto)] gpu_backend: GpuBackend,
     #[default(GpuFallback::Auto)] gpu_fallback: GpuFallback,
+    #[default(WindowBackdrop::None)] backdrop: WindowBackdrop,
+    #[default(WindowFrameStyle::None)] frame_style: WindowFrameStyle,
     content: impl Fn(&SingleWindowApplicationScope) + 'static,
 ) -> ExitCode {
     let app = App::new(program_name()).single_instance(single_instance).gpu_backend(gpu_backend, gpu_fallback);
@@ -105,6 +118,8 @@ pub fn single_window_application(
         enabled,
         focusable,
         always_on_top,
+        backdrop,
+        frame_style,
         Rc::new(on_preview_key_event),
         Rc::new(on_key_event),
         Rc::new(content),

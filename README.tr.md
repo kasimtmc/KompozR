@@ -6,22 +6,22 @@
 
 English: [README.md](README.md).
 
-- **İki yazım, tek API.** Compose uygulamalarının yazdığı Kotlin, `.kt` dosyalarında (`kompoz_file!`) ya da `kompoz! { }` bloklarında; derleme sırasında Rust'a çevrilir — ne JVM ne Kotlin derleyicisi gerekir. Ya da Rust: Compose'un adlı bağımsız değişkenlerini alan `#[kompozable]` işlevler. İkisi aynı pakette birbirini çağırır.
+- **İki yazım, tek API.** Compose uygulamalarının yazdığı Kotlin, `.kr` dosyalarında (`kompoz_file!`) ya da `kompoz! { }` bloklarında; derleme sırasında Rust'a çevrilir — ne JVM ne Kotlin derleyicisi gerekir. Ya da Rust: Compose'un adlı bağımsız değişkenlerini alan `#[kompozable]` işlevler. İkisi aynı pakette birbirini çağırır.
 - **Compose'un davranışı.** Çalışma zamanı (anlık görüntüler, yuva tablosu, yeniden oluşturma kapsamları, etkiler, kaydedilen durum), düğüm temelli değiştiriciler, ölçme ve yerleştirme geçişleri, tembel yerleşimler, hareketler, animasyon, Material 3 (1.6, Expressive) ve uyarlanabilir yerleşimleri, Navigation ve Navigation 3, yaşam döngüsü ve ViewModel, Compose Multiplatform'un kaynakları, arayüz sınama API'si. [Bileşenler listesi](docs/components.tr.md) her bileşeni ve API ailesini sayar.
 - **Kendi platform katmanları.** Arada pencere ya da çizim kitaplığı yok: KompozR'ın kendi Wayland ve X11 (XDG portalları, AT-SPI), Win32 (UI Automation, TSF), AppKit (NSAccessibility), Android (etkinliği, giriş bağlantısı, erişilebilirliği) ve web (DOM girişi, ARIA) kodu; her biri giriş yöntemleri, panosu, sürükle-bırakı, dosya pencereleri, sistem tepsisi, bildirimleri ve WebView'ıyla.
-- **Kendi GPU çizicisi**: Vulkan, Metal ve WebGPU üzerinde, gölgelendiricileri Slang ile bir kez yazılmış; saf Rust metin (yazı tipi okuma, HarfRust ile şekillendirme, çift yönlü metnin tamamı, emoji).
+- **Kendi GPU çizicisi**: Vulkan, Metal ve WebGPU üzerinde (eski donanım ve WebGPU'su olmayan tarayıcılar için, bir kütüphane olarak, OpenGL ES 3 ve WebGL 2), gölgelendiricileri Slang ile bir kez yazılmış; saf Rust metin (yazı tipi okuma, HarfRust ile şekillendirme, çift yönlü metnin tamamı, emoji).
 
 ## Bir sayaç
 
 Kotlin yazımıyla:
 
-<!-- example: kt/state/counter.kt -->
+<!-- example: kr/state/counter.kr -->
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Counter() {
@@ -82,9 +82,9 @@ cargo xtask android install             # bir Android cihazında ya da öykünü
 ## Belgeler
 
 - [Rehber](docs/guide/tr/README.md) (Türkçe) · [The guide](docs/guide/en/README.md) (English)
-- [Bileşenler listesi](docs/components.tr.md) · [Bilinen sınırlar](docs/limits.tr.md) · [Değişiklik günlüğü](CHANGELOG.md) (İngilizce)
+- [Katalog](docs/catalog.tr.md) (çekirdek ve bütün kütüphaneler: özellikler, paketler, yollar) · [Bileşenler listesi](docs/components.tr.md) · [Bilinen sınırlar](docs/limits.tr.md) · [Değişiklik günlüğü](CHANGELOG.md) (İngilizce)
 - Araçlar: [sıcak yeniden başlatma](docs/reference/tr/hot-restart.md), [önizlemeler](docs/reference/tr/previews.md), [`kompoz` aracı](https://github.com/kasimtmc/kompoz-tool) (yeni uygulamalar, kütüphaneler, paketleme, `kompoz doctor`), düzenleyiciler ([VS Code](editors/vscode-kompozr/README.md), [RustRover ve CLion](editors/jetbrains-kompozr/README.md), `kompoz-lsp --kate` ile Kate)
-- Video: [AV1 çözücüsü](docs/reference/tr/av1-decoder.md), lisansı ve patentleri; ses: [yazılım ses çözücüleri](docs/reference/tr/software-sound-decoders.md) (Opus, Vorbis, FLAC, MPEG sesi)
+- Video: [AV1 çözücüsü](docs/reference/tr/av1-decoder.md), lisansı ve patentleri; ses: [yazılım ses çözücüleri](docs/reference/tr/software-sound-decoders.md) (Opus, Vorbis, FLAC, MPEG sesi); dışa aktarmalar: [parçalı MP4](docs/reference/tr/fragmented-mp4.md) (yapıldıkça yazılır ve akıtılır); veri: [türlü JSON](docs/reference/tr/json-serialization.md) (`#[derive(Serializable)]`, serde_json'ın metni)
 - KompozR üzerine yapmak: [manifest standardı](docs/reference/tr/manifest.md) (bir uygulamanın ve bir kütüphanenin `Cargo.toml`'unun söyledikleri), [KompozR üzerine kütüphaneler](docs/reference/tr/libraries.md) (üçüncü bir tarafın kütüphanesinin uyduğu kurallar; `kompoz new --library`)
 - [Katkı rehberi](CONTRIBUTING.tr.md)
 

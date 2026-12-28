@@ -18,18 +18,17 @@ use super::configuration::{Configuration, option_file, option_value, turned_off}
 use super::delegate::{Pending, queue_autofill};
 use super::performance::{Hints, set_frame_rate};
 use super::services::Services;
-use super::system::{
-    AdjustedResolver, FrameRateVoter, animator_scale, category_index, dynamic_palette, surface_rate, wallpaper_palette,
-};
+use super::system::{AdjustedResolver, FrameRateVoter, animator_scale, category_index, dynamic_palette, surface_rate};
 use super::text_input::TextInput;
 use super::vulkan;
-use crate::app::{Event, Metrics, Platform, WindowSpec};
+use crate::app::{Event, Metrics, Platform, TrayMenuItem, WindowSpec};
 use crate::unix::waker::Waker;
 use kompoz_gpu::device::{Backend, SharedSize, Surface};
 use kompoz_graphics::{IntRect, Rect};
 use kompoz_text::font::FontFamilyResolver;
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
+use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
@@ -59,6 +58,8 @@ pub(super) struct Shared {
     pub waker: Waker,
     /// The input devices as KompozInputDevices told them (none yet: the configuration's touchscreen and keyboard).
     pub media: Cell<Option<MediaInfo>>,
+    /// The window's folds and hinges as KompozWindowLayout told them (the WindowManager extensions' folding features).
+    pub folding_features: RefCell<Vec<kompoz_ui::window_layout::FoldingFeature>>,
     /// The system's gesture thresholds (none yet: the defaults at the density).
     pub view_configuration: Cell<Option<ViewConfiguration>>,
     /// The input method's side (none: KompozView's methods weren't found; logged).
@@ -142,6 +143,7 @@ struct Told {
     brightness: Option<Option<f32>>,
     orientation: Option<i32>,
     system_bars: Option<(i32, i32)>,
+    #[cfg(feature = "picture-in-picture")]
     pip_params: Option<Option<kompoz_lifecycle::PictureInPictureParams>>,
     wants_back: Option<bool>,
     voter: FrameRateVoter,
@@ -242,6 +244,33 @@ impl PlatformCallbacks for AndroidCallbacks {
             t.hide_text_toolbar();
         }
     }
+    // (stage 20) The floating toolbar's text color, other apps' text actions (KompozContextMenu's, KompozView's).
+    fn context_menu_content_color(
+        &self,
+        _style: PlatformContextMenuStyle,
+        dark: bool,
+    ) -> Option<kompoz_graphics::Color> {
+        self.text_input.as_ref()?.context_menu_content_color(dark)
+    }
+    /// (stage 20) The app's night mode: the app's configuration's (KompozActivity's `setAppNightMode`), so its
+    /// theme, the system bars' icons and the floating toolbars follow it.
+    fn night_mode_changed(&self, mode: kompoz_ui::night_mode::NightMode) {
+        if let Some(s) = self.shared.services() {
+            s.set_night_mode(mode);
+        }
+    }
+    fn process_text_actions(&self) -> Vec<kompoz_ui::context_menu::ProcessTextAction> {
+        self.text_input.as_ref().map(|t| t.process_text_actions()).unwrap_or_default()
+    }
+    fn process_text(
+        &self,
+        id: u64,
+        action: &kompoz_ui::context_menu::ProcessTextAction,
+        text: &str,
+        editable: bool,
+    ) -> bool {
+        self.text_input.as_ref().is_some_and(|t| t.process_text(id, action, text, editable))
+    }
     // Autofill (Compose's AndroidAutofillManager over the AutofillManager): told after the frame (`delegate`).
     fn autofill_focus(&self, id: u64, bounds: Rect, entered: bool) {
         let Some(id) = autofill_id(id) else { return };
@@ -288,9 +317,9 @@ impl PlatformCallbacks for AndroidCallbacks {
     fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
         kompoz_ui::clipboard_watch::ClipboardWatchSupport::WhileFocused
     }
-    fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
+    fn enable_edge_to_edge(&self, style: kompoz_ui::edge_to_edge::EdgeToEdgeStyle) {
         if let Some(s) = self.shared.services() {
-            s.system_bars_appearance(light_status_bars, light_navigation_bars);
+            s.enable_edge_to_edge(style);
         }
     }
     fn open_uri(&self, uri: &str) {
@@ -324,16 +353,18 @@ impl PlatformCallbacks for AndroidCallbacks {
     fn start_drag_and_drop(&self, drag: &PlatformDragAndDrop) -> bool {
         self.shared.services().is_some_and(|s| s.start_drag(drag))
     }
-    // The activity's window (KompozWindow's).
+    // The activity's window (KompozWindow's; stage 20 U2: its picture-in-picture kompoz-pip's, KompozPip).
+    #[cfg(feature = "picture-in-picture")]
     fn enter_picture_in_picture(&self, params: &kompoz_lifecycle::PictureInPictureParams) -> bool {
-        let Some(s) = self.shared.services() else {
-            super::log_line("kompoz: picture-in-picture: KompozWindow isn't there");
+        let Some(activity) = activity_pip() else {
+            super::log_line("kompoz: picture-in-picture: kompoz-pip isn't in the app");
             return false;
         };
-        s.enter_picture_in_picture(params)
+        (activity.enter)(params)
     }
+    #[cfg(feature = "picture-in-picture")]
     fn max_picture_in_picture_actions(&self) -> i32 {
-        self.shared.services().map_or(0, |s| s.max_picture_in_picture_actions())
+        activity_pip().map_or(0, |a| (a.max_actions)())
     }
     fn set_recents_screenshot_enabled(&self, enabled: bool) {
         if let Some(s) = self.shared.services() {
@@ -366,6 +397,37 @@ impl AndroidPlatform {
 impl Platform for AndroidPlatform {
     fn option(&self, name: &str) -> Option<String> {
         self.read_option(name)
+    }
+
+    /// (stage 20) Android's floating toolbar (KompozContextMenu's floating `ActionMode`), as a menu and as a text
+    /// selection's toolbar, where KompozView's methods are there.
+    fn shows_context_menus(&self, _style: PlatformContextMenuStyle) -> bool {
+        self.shared.text_input.is_some()
+    }
+
+    /// (stage 20) 24 dp (a toolbar's icon), at the screen's density.
+    fn context_menu_icon_size(&self) -> i32 {
+        let density = self.number("KOMPOZ_SCALE").unwrap_or(self.shared.configuration.borrow().density);
+        (24.0 * density).round().max(1.0) as i32
+    }
+
+    fn show_context_menu(
+        &mut self,
+        id: u64,
+        anchor: Rect,
+        style: PlatformContextMenuStyle,
+        dark: bool,
+        items: &[TrayMenuItem],
+    ) {
+        if let Some(t) = &self.shared.text_input {
+            t.show_context_menu(id, anchor, style == PlatformContextMenuStyle::FloatingToolbar, dark, items);
+        }
+    }
+
+    fn dismiss_context_menu(&mut self, id: u64) {
+        if let Some(t) = &self.shared.text_input {
+            t.dismiss_context_menu(id);
+        }
     }
 
     /// (stage 19) Full screen: the system bars hidden (immersive) at the next frame; maximized and floating are the
@@ -472,20 +534,31 @@ impl Platform for AndroidPlatform {
     /// The input devices as KompozInputDevices told them (the most precise pointer, a physical keyboard, a
     /// microphone, a camera, a TV's or a car's distance); before it has, the touchscreen and the keyboard as the
     /// configuration says. None with `KOMPOZ_SYSTEM_DEVICES=0` (a run compared with the headless platform's, which
-    /// has none: what the app shows of them, the showcase's media line, as there).
+    /// has none: what the app shows of them, the showcase's media line, as there). The window's posture from its
+    /// folds (KompozWindowLayout's: Compose's media scope's `resolvePosture`).
     fn media(&mut self, _probe: bool) -> MediaInfo {
         if self.shared.turned_off("KOMPOZ_SYSTEM_DEVICES") {
             return MediaInfo::default();
         }
+        let window_posture = kompoz_ui::window_layout::resolve_posture(&self.shared.folding_features.borrow());
         if let Some(media) = self.shared.media.get() {
-            return media;
+            return MediaInfo { window_posture, ..media };
         }
         let c = self.shared.configuration.borrow();
         MediaInfo {
             pointer_precision: if c.touchscreen { PointerPrecision::Coarse } else { PointerPrecision::None },
             physical_keyboard: c.physical_keyboard,
+            window_posture,
             ..MediaInfo::default()
         }
+    }
+
+    /// The window's folds and hinges as KompozWindowLayout told them (none with `KOMPOZ_SYSTEM_DEVICES=0`).
+    fn folding_features(&mut self) -> Vec<kompoz_ui::window_layout::FoldingFeature> {
+        if self.shared.turned_off("KOMPOZ_SYSTEM_DEVICES") {
+            return Vec::new();
+        }
+        self.shared.folding_features.borrow().clone()
     }
 
     fn attach(&mut self, _: &KompozHost) -> Rc<dyn PlatformCallbacks> {
@@ -526,13 +599,13 @@ impl Platform for AndroidPlatform {
     }
 
     /// The fingers on the screen counted (the app is busy while there are); the palettes read again as the
-    /// wallpaper's colours change; the performance hints' session closed in the background.
+    /// system's colours change (the wallpaper's: stage 20 U2, the library kompoz-wallpaper-color-scheme'); the performance hints' session closed in the background.
     fn handled(&mut self, host: &KompozHost, event: &Event) {
         match event {
             Event::TouchDown { .. } => self.told.fingers += 1,
             Event::TouchUp { .. } => self.told.fingers = (self.told.fingers - 1).max(0),
             Event::TouchCancel | Event::WillEnterBackground => self.told.fingers = 0,
-            Event::WallpaperChanged => self.palettes(host),
+            Event::SystemColorsChanged => self.palettes(host),
             Event::DidEnterBackground => self.told.hints = None,
             _ => {}
         }
@@ -592,7 +665,7 @@ impl Platform for AndroidPlatform {
 }
 
 impl AndroidPlatform {
-    /// Android 12's system palette (and the wallpaper's colours' palettes) as the host's, read now (none with
+    /// Android 12's system palette as the host's, read now (none with
     /// `KOMPOZ_SYSTEM_PALETTE=0`: a run compared with the headless platform's).
     fn palettes(&self, host: &KompozHost) {
         let Some(s) = self.shared.services() else { return };
@@ -600,7 +673,6 @@ impl AndroidPlatform {
             return;
         }
         host.set_dynamic_tonal_palette(s.dynamic_colors().and_then(|c| dynamic_palette(&c)));
-        host.set_wallpaper_tonal_palette(s.wallpaper_colors().and_then(|c| wallpaper_palette(&c)));
     }
 
     /// Bold text: the host's fonts resolved heavier by the system's adjustment (Compose's
@@ -676,12 +748,15 @@ impl AndroidPlatform {
             }
             told.system_bars = Some(bars);
         }
-        let params = host.picture_in_picture_params();
-        if told.pip_params.as_ref() != Some(&params) {
-            if let Some(p) = &params {
-                s.set_picture_in_picture_params(p);
+        #[cfg(feature = "picture-in-picture")]
+        {
+            let params = host.picture_in_picture_params();
+            if told.pip_params.as_ref() != Some(&params) {
+                if let (Some(p), Some(activity)) = (&params, activity_pip()) {
+                    (activity.set_params)(p);
+                }
+                told.pip_params = Some(params);
             }
-            told.pip_params = Some(params);
         }
         let window = self.shared.window.load(Ordering::Acquire);
         if window != told.voted_window {
@@ -696,4 +771,10 @@ impl AndroidPlatform {
             s.frame_rate(vote.rate, category_index(vote.category));
         }
     }
+}
+
+/// (stage 20 U2) The activity's picture-in-picture, as kompoz-pip gave it (none without the library).
+#[cfg(feature = "picture-in-picture")]
+fn activity_pip() -> Option<crate::app::ActivityPip> {
+    crate::app::pip_backend().and_then(|b| b.activity)
 }

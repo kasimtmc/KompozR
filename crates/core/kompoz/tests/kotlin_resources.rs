@@ -1,5 +1,5 @@
-//! Resources in Kotlin's syntax: tests/kompozResources' `Res` (`kompoz_resources!`) read by a `.kt` file
-//! (kompoz_file!, kt/resources.kt) as Compose Multiplatform's users write it and as Android's do (`R.*`, `id =`,
+//! Resources in Kotlin's syntax: tests/kompozResources' `Res` (`kompoz_resources!`) read by a `.kr` file
+//! (kompoz_file!, kr/resources.kr) as Compose Multiplatform's users write it and as Android's do (`R.*`, `id =`,
 //! `count =`), and by `kompoz! { … }`: strings in the UI's language (switched by LocalStrings), formatted, quantity
 //! strings, arrays, a bitmap's and a vector's painters, their bitmap and vector, a font of a font resource, the dark
 //! theme's drawable; AsyncImage of a resource file's URI (`Res.getUri`).
@@ -14,7 +14,7 @@ use kompoz::ui::strings::{LocalStrings, Strings};
 
 kompoz_resources!(dir = "tests/kompozResources");
 
-kompoz_file!("tests/kt/resources.kt");
+kompoz_file!("tests/kr/resources.kr");
 
 kompoz! {
     @Kompozable
@@ -49,7 +49,7 @@ fn screen(locale: MutableState<String>, count: MutableState<i32>) -> KompozTestR
     }))
 }
 
-/// kt/resources.kt's screen in English, then switched to Turkish and to another count.
+/// kr/resources.kr's screen in English, then switched to Turkish and to another count.
 fn resources_as_kotlin_writes_them() {
     let (locale, count) = (mutable_state_of("en-US".to_string()), mutable_state_of(1));
     let rule = screen(locale.clone(), count.clone());

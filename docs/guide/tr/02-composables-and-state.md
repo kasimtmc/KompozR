@@ -6,13 +6,13 @@ Oluşturulabilir (composable) işlev, arayüzü tarif eden bir işlevdir. Okudu�
 
 `mutableStateOf` gözlenebilir bir değer yapar; `remember` onu yeniden oluşturmalar boyunca saklar.
 
-<!-- example: kt/state/counter.kt -->
+<!-- example: kr/state/counter.kr -->
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Counter() {
@@ -56,7 +56,7 @@ Bir `#[kompozable]` gövdesinde lambda alan bir parametreye (bir kapanış, `imp
 | `on_click = handler`, `on_click = \|\| …`, `async { … }` | bir ad, bir kapanış, bir `async` bloğu: yazıldığı gibi verilir |
 | `on_click = make_handler()` | bir çağrı, Kotlin'deki gibi, değeridir; adıyla verilen ve `()` döndüren bir çağrı, süslü ayraç yazmayı söyleyen bir hatadır: `on_click = { vm.save() }` |
 
-Bir oluşturulabilir çağrısının sıradaki son bağımsız değişkeni son parametresine gider, Kotlin'in sondaki lambdası gibi: `AppTheme({ … })`. Bu lambdalar aşağıdaki kapanışlar gibi yakalar: `move` ile ve kullandıklarının kopyalarıyla. Önceden yazılan kapanışlar (`move || …`, `|v| …`) derlenmeye ve aynı anlama gelmeye devam eder; birden çok parametre alan bir lambda için (`|a, b| …`) ya da parametrenin adı daha açık olduğunda (`|padding| …`) kapanış yazın.
+Bir oluşturulabilir çağrısının sıradaki son bağımsız değişkeni bir lambda ya da kapanış olduğunda, Kotlin'in sondaki lambdasının gittiği parametreye gider: işlev alıyorsa son parametreye (`AppTheme({ … })`), değilse yazıldığı hâliyle kapanış alan son parametreye (`DropdownMenuItem(|| Text("Kopyala"), || copy())`: `on_click`, ondan sonrakiler varsayılanlarında kalır). Bir `None` parametrenin kendisinindir (`Option<Option<Dp>>` için `border = None` dıştaki `None`'dır, `Some(None)` içteki), `Some(Rc::new(…))` içinde verilen bir kapanış, Compose'un boş olabilen bir lambdayı hatırladığı gibi yakaladıklarıyla hatırlanır (onu alan oluşturulabilir işlev bunlar aynı kaldıkça atlanır) ve kurucusu olmayan bir işlevin ya da demet yapının sıradaki bağımsız değişkenleri, düz bir çağrıdaki gibi parametrelerinin türleriyle alınır. Bu lambdalar aşağıdaki kapanışlar gibi yakalar: `move` ile ve kullandıklarının kopyalarıyla. Önceden yazılan kapanışlar (`move || …`, `|v| …`) derlenmeye ve aynı anlama gelmeye devam eder; birden çok parametre alan bir lambda için (`|a, b| …`) ya da parametrenin adı daha açık olduğunda (`|padding| …`) kapanış yazın.
 
 Durum değişkeni, hatırlanan bir durumun `let mut` ile bağlanmasıdır: `mutable_state_of`, `mutable_int_state_of` ve benzerleri, `remember_saveable`, `derived_state_of`, `collect_as_state` ve öteki `…_as_state` işlevleri, `produce_state`. Bundan sonra:
 
@@ -81,13 +81,13 @@ Bir `#[kompozable]` gövdesinin dışında (düz bir işlevde, bir özelliğin (
 
 Kendi durumunu tutmayan bir oluşturulabilir kolay yeniden kullanılır ve kolay sınanır: bir değeri gösterir ve değişmesini istediğinde haber verir. Durumu çağıran tutar ve paylaşabilir. `rememberSaveable` değeri uygulama yeniden başladığında da korur (Android onu arka planda kapattıktan sonra, sıcak yeniden başlatmada, `KOMPOZ_STATE_FILE` ile).
 
-<!-- example: kt/state/hoisting.kt -->
+<!-- example: kr/state/hoisting.kr -->
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 // Stateless: shows a value and says when the user wants it changed.
 @Kompozable
@@ -143,14 +143,14 @@ Bir Rust oluşturulabilirinin kapanış parametresi `impl Fn(…) + 'static`'tir
 
 `LaunchedEffect(key)` oluşturmaya girdiğinde ve anahtarı her değiştiğinde bir eşyordam başlatır, öncekini iptal eder. `derivedStateOf` başka durumlardan bir değer hesaplar ve okuyanlara yalnızca sonuç değişince haber verir. `delay` kare saatinde bekler; bu yüzden bir sınama saati ileri alabilir (12. bölüm).
 
-<!-- example: kt/state/effects.kt -->
+<!-- example: kr/state/effects.kr -->
 ```kotlin
 package guide.state
 
 import kotlinx.coroutines.delay
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Stopwatch() {
@@ -199,3 +199,7 @@ pub fn Stopwatch() {
 ```
 
 Compose'un çalışma zamanının geri kalanı da Compose'daki adlarıyla vardır: `DisposableEffect`, `SideEffect`, `rememberCoroutineScope`, `produceState`, `snapshotFlow`, `rememberUpdatedState`, `CompositionLocal`'lar, `mutableStateListOf` ve `mutableStateMapOf`, `key`, `movableContentOf`. Eşyordamlar Rust'ın `async`'idir: `Flow`, `StateFlow`, `SharedFlow`, `Channel`, `Job`, `withTimeout`, `collectAsState`.
+
+## Saklanan değerler
+
+`retain { … }` bir değeri `remember` gibi tutar; onu çağıran içerik bir süre yokken de, saklandığı `RetainedValuesStore` o sırada saklıyorsa tutar: içerik geri geldiğinde aynı nesneyi geri alır (`rememberSaveable`'daki gibi kaydedilip geri yüklenmez); böylece bir oynatıcı, bir önbellek ya da bir bağlantı, ekranı gizliyken yaşamaya devam eder. Hiçbir depo kurulmamışsa depo unutkan depodur ve `retain` bir `remember`'dır. `retainManagedRetainedValuesStore()`, `LocalRetainedValuesStoreProvider(store) { … }` ile birlikte, içeriğin sakladıklarını içerik yokken tutar; `retainRetainedValuesStoreRegistry()` gelip giden sayfalar ya da sekmeler için anahtar başına bir depo tutar (`registry.LocalRetainedValuesStoreProvider(key) { … }`). `RetainedEffect(key) { …; onRetire { … } }` değeri saklandığında çalışır ve değer emekliye ayrıldığında temizler; içeriği yalnızca bir süreliğine ayrıldığında değil. `RetainObserver` uygulayan bir değere geri çağrıları (saklandı, girdi, çıktı, emekliye ayrıldı, kullanılmadı) Compose'daki gibi bildirilir; Rust'ta böyle bir değer `retain_observer` ile saklanır (Kotlin'in onun için yazılmış `retain { … }`'i ona dönüşür), `retain(keys) { … }` ise `retain_keyed`'dir.

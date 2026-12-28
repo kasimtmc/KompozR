@@ -1,4 +1,7 @@
 //! A carousel's state and what its items know as they are drawn (Compose's `CarouselState.kt`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/carousel/CarouselState.kt` (Copyright 2024 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_animation::{AnimationSpec, MutatePriority, animate, spring};
 use kompoz_foundation::gestures::{LocalFuture, Orientation, ScrollBlock, ScrollScope, ScrollableState};

@@ -1,0 +1,65 @@
+// Samples of kompoz-markdown's Markdown renderer and the colors, typography, padding and components it takes.
+package dev.kompozr.markdown.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(Markdown)
+@Kompozable
+fun MarkdownSample() {
+    val content = """
+        # Release notes
+
+        This version brings **faster startup** and a few *small* fixes.
+
+        - Smaller binaries
+        - A new `--quiet` flag
+        - [Full changelog](https://example.com/changelog)
+    """.trimIndent()
+    Markdown(content = content, modifier = Modifier.fillMaxWidth().padding(16.dp))
+}
+
+@Sample(markdownColor, markdownTypography, markdownPadding)
+@Kompozable
+fun MarkdownStylingSample() {
+    Markdown(
+        content = "## Styled\n\nLinks like [this one](https://example.com) and `inline code` in the theme's colors.",
+        colors = markdownColor(
+            linkText = MaterialTheme.colorScheme.primary,
+            inlineCodeBackground = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+        typography = markdownTypography(
+            h2 = MaterialTheme.typography.headlineSmall,
+            paragraph = MaterialTheme.typography.bodyLarge,
+        ),
+        padding = markdownPadding(block = 12.dp, listIndent = 16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Sample(markdownComponents)
+@Kompozable
+fun MarkdownComponentsSample() {
+    Markdown(
+        content = "# Tips\n\n> Save often: drafts are kept for 30 days.\n\nEverything else is drawn as usual.",
+        components = markdownComponents(
+            blockQuote = { model ->
+                // A quote of one's own: a colored bar beside the quote's blocks, drawn as Markdown draws them.
+                Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                    Box(modifier = Modifier.width(4.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+                    Column(modifier = Modifier.padding(start = 12.dp)) { MarkdownBlocks(model) }
+                }
+            },
+        ),
+    )
+}
+
+@Sample(buildMarkdownAnnotatedString)
+@Kompozable
+fun BuildMarkdownAnnotatedStringSample() {
+    // Markdown's inline styling (bold, italic, code, links) in a Text of one's own.
+    val inlines = remember { parseInlines("Your order **#1042** has shipped: *track it* [here](https://example.com/track).") }
+    Text(buildMarkdownAnnotatedString(inlines), style = MaterialTheme.typography.bodyLarge)
+}

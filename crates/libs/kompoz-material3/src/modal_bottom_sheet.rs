@@ -3,6 +3,9 @@
 //! opening as it is composed; its properties ([`ModalBottomSheetProperties`], [`ModalBottomSheetDefaults`]) and
 //! its state ([`remember_modal_bottom_sheet_state`], deprecated by material3 1.5.0-alpha20 for
 //! [`remember_bottom_sheet_state`](crate::remember_bottom_sheet_state)).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/ModalBottomSheet.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated rememberModalBottomSheetState is defined here)
 #![allow(deprecated)]

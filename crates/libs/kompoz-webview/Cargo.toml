@@ -23,6 +23,10 @@ maven = []
 [package.metadata.kompoz.web]
 module = "src/web/webview.js"
 
+# (stage 20) The kompoz tool's prebuilt packages it needs, by platform (`kompoz add` installs them)
+[package.metadata.kompoz.prebuilt]
+linux = ["wpewebkit"]
+
 # (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
 # `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
 [[package.metadata.kompoz.system]]
@@ -31,6 +35,8 @@ version = ">=2.50, <3"
 platforms = ["linux"]
 files = ["libWPEWebKit-2.0.so.1"]
 required = false
+license = "LGPL-2.1-or-later AND BSD-2-Clause"
+shipped = "wpewebkit"
 note = "its platform API (2.5x's class sizes, checked as it loads)"
 
 [[package.metadata.kompoz.system]]
@@ -47,6 +53,8 @@ workspace = true
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
 kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.4.0" }
 kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+# (the JSON the JS bridge and the console speak: kotlinx.serialization.json's elements)
+kompoz-json = { path = "../kompoz-json", version = "0.4.0" }
 # (the libraries' registry, its installers; JNI, Win32's and the log's helpers the engines use)
 kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
@@ -109,6 +117,7 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std"
 kompoz-test = { path = "../../core/kompoz-test" }
 # (webview_display: the app in a real window of the platform's)
 kompoz-platform = { path = "../../core/kompoz-platform" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # (webview_display's macOS steps: the WKWebView's clip, its mask's path and its hit testing read from the app)
 [target.'cfg(target_os = "macos")'.dev-dependencies]

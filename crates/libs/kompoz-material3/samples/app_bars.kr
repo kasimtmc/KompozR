@@ -1,0 +1,294 @@
+// Samples of kompoz-material3's top and bottom app bars and their overflowing rows and columns of items, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.*
+import dev.kompozr.ui.*
+
+@Sample(CenterAlignedTopAppBar)
+@Kompozable
+fun CenterAlignedTopAppBarSample() {
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text("Centered TopAppBar", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(imageVector = Icons.Filled.Menu, contentDescription = "Menu")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(imageVector = Icons.Filled.Favorite, contentDescription = "Add to favorites")
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(contentPadding = innerPadding) {
+            items(75) { index -> Text("Item $index", modifier = Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(MediumTopAppBar)
+@Kompozable
+fun MediumTopAppBarSample() {
+    // The title shrinks into the bar as the content scrolls up, and stays collapsed until it is scrolled back.
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            MediumTopAppBar(
+                title = { Text("Medium TopAppBar", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(contentPadding = innerPadding) {
+            items(75) { index -> Text("Item $index", modifier = Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(LargeTopAppBar)
+@Kompozable
+fun LargeTopAppBarSample() {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = { Text("Large TopAppBar", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(imageVector = Icons.Filled.Menu, contentDescription = "Menu")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(imageVector = Icons.Filled.Search, contentDescription = "Search")
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(contentPadding = innerPadding) {
+            items(75) { index -> Text("Item $index", modifier = Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(MediumFlexibleTopAppBar)
+@Kompozable
+fun MediumFlexibleTopAppBarSample() {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            MediumFlexibleTopAppBar(
+                title = { Text("Inbox", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                subtitle = { Text("12 unread", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                titleHorizontalAlignment = Alignment.CenterHorizontally,
+                navigationIcon = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(imageVector = Icons.Filled.Menu, contentDescription = "Menu")
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(contentPadding = innerPadding) {
+            items(75) { index -> Text("Message $index", modifier = Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(LargeFlexibleTopAppBar)
+@Kompozable
+fun LargeFlexibleTopAppBarSample() {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text("Photos", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                subtitle = { Text("2,481 items", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(imageVector = Icons.Filled.Share, contentDescription = "Share")
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(contentPadding = innerPadding) {
+            items(75) { index -> Text("Photo $index", modifier = Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(BottomAppBar)
+@Kompozable
+fun BottomAppBarWithFabSample() {
+    BottomAppBar(
+        actions = {
+            IconButton(onClick = { /* doSomething() */ }) {
+                Icon(Icons.Filled.Check, contentDescription = "Mark as done")
+            }
+            IconButton(onClick = { /* doSomething() */ }) {
+                Icon(Icons.Filled.Edit, contentDescription = "Edit")
+            }
+            IconButton(onClick = { /* doSomething() */ }) {
+                Icon(Icons.Filled.Delete, contentDescription = "Delete")
+            }
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { /* do something */ },
+                containerColor = BottomAppBarDefaults.bottomAppBarFabColor,
+                elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
+            ) {
+                Icon(Icons.Filled.Add, "Add")
+            }
+        },
+    )
+}
+
+@Sample(BottomAppBar)
+@Kompozable
+fun ExitAlwaysBottomAppBarSample() {
+    // The bar slides away while the content scrolls down and comes back when it scrolls up.
+    val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        bottomBar = {
+            BottomAppBar(
+                actions = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(Icons.Filled.Search, contentDescription = "Search")
+                    }
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(Icons.Filled.Share, contentDescription = "Share")
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(contentPadding = innerPadding) {
+            items(75) { index -> Text("Item $index", modifier = Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(FlexibleBottomAppBar)
+@Kompozable
+fun FlexibleBottomAppBarSample() {
+    val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        bottomBar = {
+            FlexibleBottomAppBar(
+                horizontalArrangement = Arrangement.SpaceAround,
+                contentPadding = PaddingValues(horizontal = 0.dp),
+                scrollBehavior = scrollBehavior,
+            ) {
+                IconButton(onClick = { /* doSomething() */ }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+                IconButton(onClick = { /* doSomething() */ }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward")
+                }
+                FilledIconButton(modifier = Modifier.width(56.dp), onClick = { /* doSomething() */ }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add")
+                }
+                IconButton(onClick = { /* doSomething() */ }) {
+                    Icon(Icons.Filled.Check, contentDescription = "Check")
+                }
+                IconButton(onClick = { /* doSomething() */ }) {
+                    Icon(Icons.Filled.Edit, contentDescription = "Edit")
+                }
+            }
+        },
+    ) { innerPadding ->
+        LazyColumn(contentPadding = innerPadding) {
+            items(75) { index -> Text("Item $index", modifier = Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Sample(AppBarRow, AppBarOverflowIndicator)
+@Kompozable
+fun AppBarRowSample() {
+    val icons =
+        listOf(
+            Icons.AutoMirrored.Filled.ArrowBack,
+            Icons.AutoMirrored.Filled.ArrowForward,
+            Icons.Filled.Add,
+            Icons.Filled.Check,
+            Icons.Filled.Edit,
+            Icons.Filled.Favorite,
+        )
+    val labels = listOf("Back", "Forward", "Add", "Check", "Edit", "Favorite")
+    FlexibleBottomAppBar(horizontalArrangement = BottomAppBarDefaults.FlexibleFixedHorizontalArrangement) {
+        // The items that don't fit are moved to the overflow indicator's menu.
+        AppBarRow(overflowIndicator = { menuState -> AppBarOverflowIndicator(menuState) }) {
+            labels.forEachIndexed { index, label ->
+                clickableItem(
+                    onClick = { /* doSomething() */ },
+                    icon = { Icon(icons[index], contentDescription = label) },
+                    label = label,
+                )
+            }
+        }
+    }
+}
+
+@Sample(AppBarColumn)
+@Kompozable
+fun AppBarColumnSample() {
+    var starred by remember { mutableStateOf(false) }
+    VerticalFloatingToolbar(expanded = true) {
+        AppBarColumn(maxItemCount = 3) {
+            clickableItem(
+                onClick = { /* doSomething() */ },
+                icon = { Icon(Icons.Filled.Edit, contentDescription = "Edit") },
+                label = "Edit",
+            )
+            toggleableItem(
+                checked = starred,
+                onCheckedChange = { starred = it },
+                icon = { Icon(Icons.Filled.Star, contentDescription = "Star") },
+                label = "Star",
+            )
+            clickableItem(
+                onClick = { /* doSomething() */ },
+                icon = { Icon(Icons.Filled.Share, contentDescription = "Share") },
+                label = "Share",
+            )
+            clickableItem(
+                onClick = { /* doSomething() */ },
+                icon = { Icon(Icons.Filled.Delete, contentDescription = "Delete") },
+                label = "Delete",
+            )
+        }
+    }
+}

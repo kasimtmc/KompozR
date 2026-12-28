@@ -1,0 +1,21 @@
+package guide.text
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+
+@Kompozable
+fun NameField() {
+    val name = rememberTextFieldState()
+    Column {
+        // The field keeps what the user types in `name`; an edit that would make it longer than 20 is refused.
+        OutlinedTextField(
+            state = name,
+            label = { Text("Name") },
+            inputTransformation = InputTransformation.maxLength(20),
+            lineLimits = TextFieldLineLimits.SingleLine,
+        )
+        Text("${name.text.length} / 20")
+        if (name.text.isNotBlank()) Text("Hello, ${name.text}")
+    }
+}

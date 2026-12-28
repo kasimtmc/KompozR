@@ -1,6 +1,7 @@
 //! The window's least size a `SmoothScaling` finds by itself (stage 19, WP-N2): labels on one line and paragraphs
-//! wrapping, a scroller's content shown whole, a floating button not over it, what scrolls by nature asking nothing,
-//! the navigation's narrowest form; and the navigation's change of form, gliding or (animations off) at once.
+//! wrapping, nothing in a scroller asking for any of the axis it scrolls along (still for the other), the navigation's
+//! narrowest form, the least size following the content down as well as up; and the navigation's change of form,
+//! gliding or (animations off) at once.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -16,6 +17,7 @@ use kompoz_material3_adaptive_navigation_suite::prelude::*;
 use kompoz_runtime::*;
 use kompoz_scaling::prelude::*;
 use kompoz_test::KompozTestRule;
+use kompoz_text::{FontWeight, TextAlign, TextOverflow};
 use kompoz_ui::platform::PlatformCallbacks;
 use kompoz_ui::*;
 use std::cell::RefCell;
@@ -24,8 +26,7 @@ use std::rc::Rc;
 
 tests!(
     labels_stay_on_one_line_paragraphs_wrap,
-    a_scroller_shows_its_content_whole,
-    the_floating_button_doesnt_cover_the_content,
+    a_scroller_under_a_floating_button_needs_no_height,
     what_scrolls_by_nature_asks_nothing,
     what_fits_any_width_needs_none,
     the_navigation_takes_the_form_that_fits,
@@ -37,9 +38,14 @@ tests!(
     what_scrolls_sideways_needs_no_width,
     a_long_line_in_a_weighted_share_is_a_paragraph,
     weighted_shares_wrap_a_sole_weighted_label_stays_whole,
+    nothing_in_a_scroller_needs_height,
+    a_scrollers_content_still_needs_width,
+    the_least_size_follows_the_content_down,
+    a_word_longer_than_a_line_needs_no_room,
+    a_long_word_scrolled_into_view_needs_no_room,
 );
 
-/// The platform's side: what each owner asks of the window (px), on a screen of 1920 × 1080.
+/// The platform's side: what each owner asks of the window (px).
 #[derive(Default)]
 struct MinSizes(RefCell<BTreeMap<u64, IntSize>>);
 
@@ -52,9 +58,6 @@ impl PlatformCallbacks for Recorder {
             Some(size) => sizes.insert(owner, size),
             None => sizes.remove(&owner),
         };
-    }
-    fn screen_size(&self) -> Option<IntSize> {
-        Some(IntSize::new(1920, 1080))
     }
 }
 
@@ -122,67 +125,50 @@ fn labels_stay_on_one_line_paragraphs_wrap() {
     assert!(bounds(&rule, "paragraph").height() > height * 2.0);
 }
 
-fn a_scroller_shows_its_content_whole() {
-    let (rule, sizes) = rule_with(
-        800,
-        300,
-        kompozable_lambda!(move || {
-            SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
-                Column(
-                    modifier = Modifier.fill_max_size().vertical_scroll(&remember_scroll_state()).padding(Dp(16.0)),
-                    content = move || {
-                        Drawn(300.0, 200.0, "a");
-                        Drawn(300.0, 200.0, "b");
-                        // (room at the end, as for a button over it: not content to show)
-                        Spacer(modifier = Modifier.height(Dp(96.0)));
-                    },
-                );
-            });
-        }),
-    );
-    // Its top padding and the two boxes: the trailing room (the spacer, the bottom padding) isn't asked for.
-    assert_eq!(sizes.least().height, 16 + 200 + 200);
-    // Scrolled, the same: the content as if at its start.
-    rule.on_node_with_tag("b").perform_scroll_to();
-    rule.wait_for_idle();
-    assert_eq!(sizes.least().height, 16 + 200 + 200);
-}
-
-fn the_floating_button_doesnt_cover_the_content() {
-    let (rule, sizes) = rule_with(
-        800,
-        400,
-        kompozable_lambda!(move || {
-            SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
-                Scaffold(
-                    floating_action_button = {
-                        Box(modifier = Modifier.size(Dp(56.0)).background(Color::Blue).test_tag("fab"));
-                    },
-                    content = |padding: PaddingValues| {
-                        Column(
-                            modifier = Modifier
-                                .fill_max_size()
-                                .vertical_scroll(&remember_scroll_state())
-                                .padding_values(padding),
-                            content = move || {
-                                Box(modifier = Modifier.fill_max_width().height(Dp(200.0)).background(Color::Red));
-                                Box(modifier = Modifier.fill_max_width().height(Dp(100.0)).background(Color::Red));
-                            },
-                        );
-                    },
-                );
-            });
-        }),
-    );
-    let fab = bounds(&rule, "fab");
-    // The content (300) above the button: the button's height and its margin under it (16 dp).
-    let room_under_fab = 400.0 - fab.bottom;
-    let expected = 300.0 + fab.height() + room_under_fab;
-    assert!((sizes.least().height as f32 - expected).abs() <= 1.0, "{:?} vs {expected}", sizes.least());
+/// A scaffold whose content scrolls under its floating button (`content`: its boxes, 300 dp, or none) asks for no
+/// more height with its content than without: the content scrolls from under the button (Compose's apps leave room at
+/// its end for it), and nothing in a scroller needs any of the height it scrolls along. (Before, the window was made
+/// tall enough to show the scroller's content whole above the button.)
+fn a_scroller_under_a_floating_button_needs_no_height() {
+    let least = |content: bool| {
+        let (_rule, sizes) = rule_with(
+            800,
+            400,
+            kompozable_lambda!(move || {
+                SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
+                    Scaffold(
+                        floating_action_button = {
+                            Box(modifier = Modifier.size(Dp(56.0)).background(Color::Blue).test_tag("fab"));
+                        },
+                        content = move |padding: PaddingValues| {
+                            Column(
+                                modifier = Modifier
+                                    .fill_max_size()
+                                    .vertical_scroll(&remember_scroll_state())
+                                    .padding_values(padding),
+                                content = move || {
+                                    if content {
+                                        Box(modifier =
+                                            Modifier.fill_max_width().height(Dp(200.0)).background(Color::Red));
+                                        Box(modifier =
+                                            Modifier.fill_max_width().height(Dp(100.0)).background(Color::Red));
+                                    }
+                                },
+                            );
+                        },
+                    );
+                });
+            }),
+        );
+        sizes.least()
+    };
+    let (with, without) = (least(true), least(false));
+    assert_eq!(with.height, without.height);
+    assert!(with.height < 300, "{with:?}");
 }
 
 fn what_scrolls_by_nature_asks_nothing() {
-    // A column taller than the screen (90% of 1080 at most): it scrolls, as a lazy list does.
+    // A scroller and a lazy list of fixed heights: their own heights, nothing of what scrolls in them.
     let (_rule, sizes) = rule_with(
         800,
         400,
@@ -248,9 +234,11 @@ fn what_fits_any_width_needs_none() {
 }
 
 /// A shell: a navigation suite of three items whose type `smooth_navigation_suite_type` picks (`seen`), and a
-/// screen `screen` dp wide at least, `animations` off with a motion scale of 0.
+/// screen `screen` dp wide and `tall` dp tall at least (it doesn't scroll), `animations` off with a motion scale of 0;
+/// where `beside` isn't 0, a box that tall beside the navigation suite, over the same room (as a modal drawer's sheet
+/// is).
 #[kompozable]
-fn Shell(screen: f32, seen: Rc<RefCell<Vec<NavigationSuiteType>>>, animations: bool) {
+fn Shell(screen: f32, tall: f32, beside: f32, seen: Rc<RefCell<Vec<NavigationSuiteType>>>, animations: bool) {
     SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
         let kind = smooth_navigation_suite_type();
         seen.borrow_mut().push(kind);
@@ -270,14 +258,23 @@ fn Shell(screen: f32, seen: Rc<RefCell<Vec<NavigationSuiteType>>>, animations: b
                 },
                 content = move || {
                     Column(
-                        modifier =
-                            Modifier.fill_max_size().vertical_scroll(&remember_scroll_state()).test_tag("screen"),
+                        modifier = Modifier.fill_max_size().test_tag("screen"),
                         content = move || {
-                            Drawn(screen, 300.0, "content");
+                            Drawn(screen, tall, "content");
                         },
                     );
                 },
             );
+        };
+        let shell = move || {
+            if beside > 0.0 {
+                Box(content = move || {
+                    Drawn(100.0, beside, "beside");
+                    shell();
+                });
+            } else {
+                shell();
+            }
         };
         if animations {
             shell();
@@ -291,7 +288,7 @@ fn Shell(screen: f32, seen: Rc<RefCell<Vec<NavigationSuiteType>>>, animations: b
 fn the_navigation_takes_the_form_that_fits() {
     let seen: Rc<RefCell<Vec<NavigationSuiteType>>> = Rc::default();
     let s = seen.clone();
-    let (rule, _) = rule_with(400, 800, kompozable_lambda!(move || Shell(300.0, s.clone(), true)));
+    let (rule, _) = rule_with(400, 800, kompozable_lambda!(move || Shell(300.0, 300.0, 0.0, s.clone(), true)));
     let last = || *seen.borrow().last().expect("composed");
     assert_eq!(last(), NavigationSuiteType::ShortNavigationBarCompact);
     // Medium: a collapsed rail (the screen, 300, fits beside 96).
@@ -313,7 +310,7 @@ fn the_navigation_takes_the_form_that_fits() {
     // A screen too wide for a rail beside it: the bar, on a medium window too.
     let seen: Rc<RefCell<Vec<NavigationSuiteType>>> = Rc::default();
     let s = seen.clone();
-    let (rule, _) = rule_with(700, 800, kompozable_lambda!(move || Shell(650.0, s.clone(), true)));
+    let (rule, _) = rule_with(700, 800, kompozable_lambda!(move || Shell(650.0, 300.0, 0.0, s.clone(), true)));
     let last = || *seen.borrow().last().expect("composed");
     assert_eq!(last(), NavigationSuiteType::ShortNavigationBarMedium);
     // Wide enough for the collapsed rail, not the expanded one (650 + 220 > 860).
@@ -326,26 +323,35 @@ fn the_navigation_takes_the_form_that_fits() {
     assert_eq!(last(), NavigationSuiteType::ShortNavigationBarMedium);
 }
 
+/// The same least size from a rail's form as from the bar's: the screen's width, its height above the bar — also for
+/// a screen shorter than the rail's items (the rail's own height is no need: the window's least size is the bar's
+/// form's) — and where a box beside the navigation suite is taller than that (a modal drawer's sheet), the box's
+/// height, from either form (the bar's room is the navigation suite's, not added to what is beside it: the showcase's
+/// home screen asked for 413 dp with its rail, its drawer's 349 with its bar).
 fn the_least_size_is_the_bars_whatever_the_form() {
-    let seen: Rc<RefCell<Vec<NavigationSuiteType>>> = Rc::default();
-    let s = seen.clone();
-    let (rule, sizes) = rule_with(1000, 800, kompozable_lambda!(move || Shell(300.0, s.clone(), false)));
-    assert!(seen.borrow().last().is_some_and(|t| *t == NavigationSuiteType::WideNavigationRailExpanded));
-    let wide = sizes.least();
-    resize(&rule, 400, 800);
-    assert_eq!(*seen.borrow().last().unwrap(), NavigationSuiteType::ShortNavigationBarCompact);
-    let narrow = sizes.least();
-    assert_eq!(wide, narrow);
-    // The screen's width, its content's height above a bar.
-    assert_eq!(narrow.width, 300);
-    let bar = 800.0 - bounds(&rule, "screen").bottom;
-    assert!((narrow.height as f32 - (300.0 + bar)).abs() <= 1.0, "{narrow:?}, a bar {bar} tall");
+    for (tall, beside) in [(300.0, 0.0), (40.0, 0.0), (300.0, 500.0), (300.0, 200.0)] {
+        let seen: Rc<RefCell<Vec<NavigationSuiteType>>> = Rc::default();
+        let s = seen.clone();
+        let (rule, sizes) =
+            rule_with(1000, 800, kompozable_lambda!(move || Shell(300.0, tall, beside, s.clone(), false)));
+        assert!(seen.borrow().last().is_some_and(|t| *t == NavigationSuiteType::WideNavigationRailExpanded));
+        let wide = sizes.least();
+        resize(&rule, 400, 800);
+        assert_eq!(*seen.borrow().last().unwrap(), NavigationSuiteType::ShortNavigationBarCompact);
+        let narrow = sizes.least();
+        assert_eq!(wide, narrow, "a screen {tall} tall, a box {beside} tall beside it");
+        // The screen's width, its content's height above a bar (or the box's, where that is taller).
+        assert_eq!(narrow.width, 300);
+        let bar = 800.0 - bounds(&rule, "screen").bottom;
+        let height = (tall + bar).max(beside);
+        assert!((narrow.height as f32 - height).abs() <= 1.0, "{narrow:?}, a bar {bar} tall, a box {beside} beside");
+    }
 }
 
 fn a_change_of_form_glides() {
     let seen: Rc<RefCell<Vec<NavigationSuiteType>>> = Rc::default();
     let s = seen.clone();
-    let (rule, _) = rule_with(400, 800, kompozable_lambda!(move || Shell(300.0, s.clone(), true)));
+    let (rule, _) = rule_with(400, 800, kompozable_lambda!(move || Shell(300.0, 300.0, 0.0, s.clone(), true)));
     assert_eq!(bounds(&rule, "screen").left, 0.0);
     rule.main_clock().set_auto_advance(false);
     rule.host().set_viewport_size(IntSize::new(700, 800));
@@ -363,7 +369,7 @@ fn a_change_of_form_glides() {
 fn a_change_of_form_is_instant_without_animations() {
     let seen: Rc<RefCell<Vec<NavigationSuiteType>>> = Rc::default();
     let s = seen.clone();
-    let (rule, _) = rule_with(400, 800, kompozable_lambda!(move || Shell(300.0, s.clone(), false)));
+    let (rule, _) = rule_with(400, 800, kompozable_lambda!(move || Shell(300.0, 300.0, 0.0, s.clone(), false)));
     rule.main_clock().set_auto_advance(false);
     rule.host().set_viewport_size(IntSize::new(700, 800));
     rule.main_clock().advance_time_by_frame();
@@ -651,4 +657,385 @@ fn weighted_shares_wrap_a_sole_weighted_label_stays_whole() {
     );
     // The sole weighted label's line (51 × 7 px) and the two boxes beside it; not the halves' 2 × 280.
     assert_eq!(sizes.least().width, 51 * 7 + 48);
+}
+
+/// Its needs worked out again after a change of its content (once it has settled: 200 ms of frame time).
+fn settle(rule: &KompozTestRule) {
+    rule.wait_for_idle();
+    rule.main_clock().advance_time_by(500);
+    rule.wait_for_idle();
+}
+
+/// Raf's settings screen: a side panel (150 dp tall, what the window needs in height) beside a screen that scrolls
+/// vertically (`fillMaxSize().verticalScroll().padding()`), its content `page`'s — each page a screen of its own, as
+/// a tab's (`inner`: its content changed in the same screen instead).
+#[kompozable]
+fn ScrollingScreen(page: MutableState<u32>, inner: bool) {
+    SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
+        let page = page.clone();
+        Row(content = move || {
+            Drawn(200.0, 150.0, "side");
+            let shown = page.get();
+            key(&if inner { 0 } else { shown }, || {
+                Column(
+                    modifier = Modifier
+                        .weight(1.0)
+                        .fill_max_height()
+                        .vertical_scroll(&remember_scroll_state())
+                        .padding(Dp(16.0)),
+                    content = move || ScreenPage(shown),
+                );
+            });
+        });
+    });
+}
+
+/// What `ScrollingScreen` shows on page `page`.
+#[kompozable]
+fn ScreenPage(page: u32) {
+    match page {
+        // A lazy list (as a home screen).
+        0 => LazyColumn(
+            modifier = Modifier.height(Dp(300.0)),
+            content = |this: &mut LazyListScope| this.items(100, |_| Drawn(100.0, 50.0, "item")),
+        ),
+        // Plain texts.
+        1 => {
+            for i in 0..30 {
+                Text(format!("Line {i}"));
+            }
+        }
+        // Rows of segmented buttons.
+        2 => {
+            for _ in 0..12 {
+                SingleChoiceSegmentedButtonRow(
+                    content = |row: &SingleChoiceSegmentedButtonRowScope| {
+                        for i in 0..3 {
+                            row.SegmentedButton(
+                                i == 0,
+                                || {},
+                                SegmentedButtonDefaults.item_shape(i, 3),
+                                label = move || Text(format!("S{i}")),
+                            );
+                        }
+                    },
+                );
+            }
+        }
+        // Switches (touch targets).
+        3 => {
+            for _ in 0..12 {
+                Switch(true, None);
+            }
+        }
+        // Clickable rows.
+        4 => {
+            for i in 0..20 {
+                Row(
+                    modifier = Modifier.fill_max_width().clickable(|| {}).padding_hv(Dp(0.0), Dp(8.0)),
+                    content = move || Text(format!("Setting {i}")),
+                );
+            }
+        }
+        // Scrollers in it: one of a fixed height, one sideways holding what is tall.
+        5 => {
+            Column(
+                modifier = Modifier.height(Dp(200.0)).vertical_scroll(&remember_scroll_state()),
+                content = || {
+                    for _ in 0..3 {
+                        Drawn(100.0, 100.0, "inner");
+                    }
+                },
+            );
+            Row(
+                modifier = Modifier.horizontal_scroll(&remember_scroll_state()),
+                content = || {
+                    for _ in 0..4 {
+                        Drawn(300.0, 400.0, "tall");
+                    }
+                },
+            );
+        }
+        // Nothing.
+        _ => {}
+    }
+}
+
+/// Nothing in a scroller needs any of the height it scrolls along (Raf's finding: the window grew for a settings
+/// screen's switches and clickable rows, which fit on the screen, and couldn't be made shorter): its content
+/// scrolls. Whatever the screen holds — a lazy list, texts, segmented buttons, switches, clickable rows, scrollers of
+/// its own (vertical, or sideways holding what is tall) — the window's least height is the side panel's, as with
+/// nothing in it; scrolled, the same. Shown first or after another page, as a screen of its own or in the same one.
+fn nothing_in_a_scroller_needs_height() {
+    for inner in [false, true] {
+        for first in 0..7u32 {
+            let page = mutable_state_of(first);
+            let p = page.clone();
+            let (rule, sizes) = rule_with(1000, 500, kompozable_lambda!(move || ScrollingScreen(p.clone(), inner)));
+            assert_eq!(sizes.least().height, 150, "page {first} first (inner {inner})");
+            for shown in (0..7).filter(|&s| s != first) {
+                page.set(shown);
+                settle(&rule);
+                assert_eq!(sizes.least().height, 150, "page {shown} after {first} (inner {inner})");
+            }
+        }
+    }
+    // (scrolled to its end: the same)
+    let page = mutable_state_of(5u32);
+    let p = page.clone();
+    let (rule, sizes) = rule_with(1000, 500, kompozable_lambda!(move || ScrollingScreen(p.clone(), false)));
+    named_args!(rule.on_all_nodes_with_tag("tall", use_unmerged_tree = true)).on_last().perform_scroll_to();
+    settle(&rule);
+    assert_eq!(sizes.least().height, 150, "scrolled");
+}
+
+/// Across its axis a scroller's content still needs what it needs: in a vertical scroller a wide box needs its
+/// width, also inside a vertical scroller nested in it; a sideways scroller in it needs none of its content's width,
+/// and still its height — in the window's height, where it isn't itself in a vertical scroller.
+fn a_scrollers_content_still_needs_width() {
+    let (_rule, sizes) = rule_with(
+        1200,
+        600,
+        kompozable_lambda!(move || {
+            SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
+                Column(
+                    content = || {
+                        Row(
+                            modifier = Modifier.horizontal_scroll(&remember_scroll_state()),
+                            content = || {
+                                for _ in 0..6 {
+                                    Drawn(300.0, 120.0, "card");
+                                }
+                            },
+                        );
+                        Column(
+                            modifier = Modifier.height(Dp(100.0)).vertical_scroll(&remember_scroll_state()),
+                            content = || {
+                                Drawn(400.0, 300.0, "wide");
+                                Column(
+                                    modifier = Modifier.height(Dp(50.0)).vertical_scroll(&remember_scroll_state()),
+                                    content = || Drawn(500.0, 300.0, "wider"),
+                                );
+                                Row(
+                                    modifier = Modifier.horizontal_scroll(&remember_scroll_state()),
+                                    content = || Drawn(900.0, 700.0, "sideways"),
+                                );
+                            },
+                        );
+                    },
+                );
+            });
+        }),
+    );
+    // The widest in the vertical scrollers (500), not the sideways ones' (1800, 900); the sideways row's height
+    // (120) and the vertical scroller's own (100), nothing of what scrolls in it.
+    assert_eq!(sizes.least(), IntSize::new(500, 120 + 100));
+}
+
+/// The window's least size follows the content down as well as up (no ratchet): a screen needing more grows the
+/// window to it (as a window manager does), and once the screen needs less again the least size is the smaller one —
+/// the window can be made smaller again. (Before, a window grown past what was last worked out kept that answer
+/// whatever its content became, and couldn't be made smaller than it.)
+fn the_least_size_follows_the_content_down() {
+    let big = mutable_state_of(false);
+    let b = big.clone();
+    let (rule, sizes) = rule_with(
+        800,
+        500,
+        kompozable_lambda!(move || {
+            let b = b.clone();
+            SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
+                let b = b.clone();
+                Column(
+                    content = move || {
+                        if b.get() {
+                            Drawn(700.0, 700.0, "big");
+                        } else {
+                            Drawn(300.0, 200.0, "small");
+                        }
+                    },
+                );
+            });
+        }),
+    );
+    assert_eq!(sizes.least(), IntSize::new(300, 200));
+    big.set(true);
+    settle(&rule);
+    assert_eq!(sizes.least(), IntSize::new(700, 700));
+    // The window grown to it (the window manager's part), the content needing less again: the least size with it.
+    resize(&rule, 800, 700);
+    big.set(false);
+    settle(&rule);
+    assert_eq!(sizes.least(), IntSize::new(300, 200));
+    // Larger again (the user's maximised window) and back: the same both ways.
+    resize(&rule, 1600, 1000);
+    big.set(true);
+    settle(&rule);
+    assert_eq!(sizes.least(), IntSize::new(700, 700));
+    big.set(false);
+    settle(&rule);
+    assert_eq!(sizes.least(), IntSize::new(300, 200));
+    // And smaller: the window at its least, the content's needs worked out there.
+    resize(&rule, 300, 200);
+    assert_eq!(sizes.least(), IntSize::new(300, 200));
+}
+
+// ---- A long unbreakable name in a grid's cell (Raf's phone folder) ---------------------------------------------
+
+/// File names of Raf's folders without a space: 79 and 63 characters, far wider than a 93 px cell (6 px letters),
+/// the second still under a readable line (75 characters).
+const LONG_NAMES: [&str; 2] = [
+    "dji_fly_20260101_120000_0001_1767268800000_photo_very_long_name_indeed.jpg.bin",
+    "photo_090_dji_fly_20260101_120000_0001_1767268800000_photo.jpg",
+];
+
+/// A file card of Raf's compact grid: an icon over its centered name, two lines at most, cut with "…".
+#[kompozable]
+fn FileCard(v: i32, name: String) {
+    Box(
+        modifier = Modifier.fill_max_width().test_tag(format!("cell{v}")),
+        content = move || {
+            let name = name.clone();
+            Column(
+                modifier = Modifier.fill_max_width(),
+                horizontal_alignment = Alignment::CenterHorizontally,
+                content = move || {
+                    Box(modifier = Modifier.size(Dp(48.0)));
+                    Text(
+                        name.clone(),
+                        max_lines = 2,
+                        overflow = TextOverflow::Ellipsis,
+                        text_align = Some(TextAlign::Center),
+                        style = MaterialTheme::typography().label_medium,
+                        font_weight = Some(FontWeight::SemiBold),
+                        modifier = Modifier.test_tag(format!("name{v}")),
+                    );
+                },
+            );
+        },
+    );
+}
+
+/// Raf's compact folder view under the phone's SmoothScaling: a tab bar and a toolbar over a row holding a column
+/// holding a 4-column grid of `items` [`FileCard`]s, item `long_at` named `long_name`, the others short.
+fn file_grid(items: i32, long_at: i32, long_name: &'static str, state: LazyGridState) -> impl Content + 'static {
+    kompozable_lambda!(move || {
+        let state = state.clone();
+        SmoothScaling(SmoothScalingDefaults::phone(), Modifier, move || {
+            let state = state.clone();
+            Column(
+                modifier = Modifier.fill_max_size().test_tag("screen"),
+                content = move || {
+                    Box(modifier = Modifier.fill_max_width().height(Dp(48.0)).test_tag("tabs"));
+                    Box(modifier = Modifier.fill_max_width().height(Dp(56.0)).test_tag("toolbar"));
+                    let state = state.clone();
+                    Row(
+                        modifier = Modifier.fill_max_width().weight(1.0),
+                        content = move || {
+                            let state = state.clone();
+                            Column(
+                                modifier = Modifier.weight(1.0).fill_max_height(),
+                                content = move || {
+                                    LazyVerticalGrid(
+                                        columns = GridCells::Fixed(4),
+                                        state = Some(state.clone()),
+                                        modifier = Modifier.fill_max_size().test_tag("grid"),
+                                        content_padding = PaddingValues::all(Dp(8.0)),
+                                        vertical_arrangement = Some(Arrangement::spaced_by(Dp(4.0))),
+                                        horizontal_arrangement = Arrangement::spaced_by(Dp(4.0)),
+                                        content = move |this: &mut LazyGridScope| {
+                                            this.items_list(
+                                                (0..items).collect::<Vec<i32>>(),
+                                                key = kompoz_foundation::lazy::item_key(|v: &i32| *v),
+                                                item_content = move |v: &i32| {
+                                                    let name = if *v == long_at {
+                                                        long_name.to_string()
+                                                    } else {
+                                                        format!("f{v}.jpg")
+                                                    };
+                                                    FileCard(*v, name);
+                                                },
+                                            );
+                                        },
+                                    );
+                                },
+                            );
+                        },
+                    );
+                },
+            );
+        });
+    })
+}
+
+/// The screen, its bars and the grid as wide as the 400 px window, and the window asked no wider; the 4 cells of
+/// the line of item `first` (400 - 2 · 8 - 3 · 4) / 4 = 93 wide, 97 apart; the long name, while shown, in its cell.
+fn assert_fits(rule: &KompozTestRule, sizes: &MinSizes, first: i32, long_at: i32) {
+    for tag in ["screen", "tabs", "toolbar", "grid"] {
+        let b = bounds(rule, tag);
+        assert!(b.left.abs() < 0.5 && (b.width() - 400.0).abs() < 0.5, "{tag}: {b:?}");
+    }
+    assert!(sizes.least().width <= 400, "{:?}", sizes.least());
+    let line = first - first % 4;
+    for i in 0..4 {
+        let cell = bounds(rule, &format!("cell{}", line + i));
+        assert!(
+            (cell.left - (8.0 + 97.0 * i as f32)).abs() < 0.5 && (cell.width() - 93.0).abs() < 0.5,
+            "cell{}: {cell:?}",
+            line + i
+        );
+    }
+    let name = format!("name{long_at}");
+    if rule.on_node_with_tag(&name).exists() {
+        let (n, cell) = (bounds(rule, &name), bounds(rule, &format!("cell{long_at}")));
+        assert!(n.left >= cell.left - 0.5 && n.right <= cell.right + 0.5, "{name}: {n:?} in {cell:?}");
+    }
+}
+
+/// A stretch longer than a word (a file's name of 79 or 63 characters, no break opportunity in it) needs no room: it
+/// breaks inside, as it does when laid out. Kept whole as a need — the text's min intrinsic width —, it made the
+/// phone's whole screen, the bars too, lay out 1.4 times the window's width and scroll sideways, the grid's 4 columns
+/// 145 px apart, only 3 shown; the shorter one, of a readable line's length, kept whole as a label, asked for a
+/// window wider than the phone's.
+fn a_word_longer_than_a_line_needs_no_room() {
+    for name in LONG_NAMES {
+        let (rule, sizes) = rule_with(400, 860, file_grid(40, 5, name, LazyGridState::new(0, 0)));
+        settle(&rule);
+        assert_fits(&rule, &sizes, 0, 5);
+        assert_fits(&rule, &sizes, 4, 5);
+    }
+}
+
+/// Such a name composed only as it scrolls into view (item 90 of 130, swiped up 600 px at a time): the screen as wide
+/// as the window as it comes and after it has gone (a lazy grid's needs count every item it has had composed: kept
+/// whole, the extra width stayed until the folder was left).
+fn a_long_word_scrolled_into_view_needs_no_room() {
+    let state = LazyGridState::new(0, 0);
+    let (rule, sizes) = rule_with(400, 860, file_grid(130, 90, LONG_NAMES[1], state.clone()));
+    assert_fits(&rule, &sizes, 0, 90);
+    // (the swipes' lookahead passes retain the lines the approach still shows, placed below the view — Compose's
+    // linesRetainedForLookahead, path dependent by design: the layout check, laying the lookahead out from scratch,
+    // can't agree with it; off, as in kompoz-foundation's lookahead tests)
+    rule.set_layout_check(false);
+    let mut shown = false;
+    for _ in 0..6 {
+        let h = rule.host();
+        let (from, to) = (Offset::new(200.0, 750.0), Offset::new(200.0, 150.0));
+        h.pointer_down(from, -1, 0, kompoz_ui::input::PointerType::Touch);
+        for i in 1..=3 {
+            rule.advance_frame();
+            h.pointer_move(from + (to - from) * (i as f32 / 3.0), -1, 0);
+        }
+        h.pointer_up(to, -1, 0);
+        rule.advance_frame();
+        settle(&rule);
+        assert_fits(&rule, &sizes, state.first_visible_item_index(), 90);
+        shown |= rule.on_node_with_tag("name90").exists();
+    }
+    assert!(shown, "item 90 never scrolled into view");
+    // Back at the top, item 90 long gone.
+    state.request_scroll_to_item(0);
+    settle(&rule);
+    assert!(!rule.on_node_with_tag("name90").exists());
+    assert_fits(&rule, &sizes, 0, 90);
 }

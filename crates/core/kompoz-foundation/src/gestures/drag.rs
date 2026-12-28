@@ -1,5 +1,8 @@
 //! Drags, as Compose's `DragGestureDetector.kt`: the touch slop (`await_touch_slop_or_cancellation`), following a
 //! pointer (`await_drag_or_cancellation`, `drag`), and the detectors made of them.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/DragGestureDetector.kt` (Copyright 2020 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::Orientation;
 use super::for_each::await_each_gesture;
@@ -589,7 +592,13 @@ impl IntoFuture for DetectDragGesturesAfterLongPress {
                 async move {
                     let mut guard = CancelOnDrop(Some(d.on_drag_cancel.clone()));
                     let down = await_first_down(&s, false, PointerEventPass::Main).await;
-                    if let Some(drag) = await_long_press_or_cancellation(&s, down.id).await {
+                    // (its long press, unless a context menu inside took it first:
+                    // `PointerInputChange::claim_long_press`)
+                    let long_press = match down.claim_long_press() {
+                        true => await_long_press_or_cancellation(&s, down.id).await,
+                        false => None,
+                    };
+                    if let Some(drag) = long_press {
                         (d.on_drag_start)(drag.position);
                         let ended = drag_until_up(&s, drag.id, |c| {
                             (d.on_drag)(c, c.position_change());

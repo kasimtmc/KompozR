@@ -3,12 +3,33 @@
      one's components are merged into it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- (stage 20) Other apps' text actions in a selected text's menu (KompozProcessText): the activities taking
+         ACTION_PROCESS_TEXT, which Android 11 on lists only for an app declaring that it looks for them. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
+    </queries>
+
     <application>
+        <!-- (stage 20) A foldable's folds and hinges (KompozWindowLayout): the WindowManager extensions, the system's
+             shared library a foldable's maker ships (as androidx.window's manifest uses it), not required. -->
+        <uses-library
+            android:name="androidx.window.extensions"
+            android:required="false" />
         <!-- (stage 19) The app's run-time permissions (kompoz-ui's Permissions; the camera's and the notifications'
              among them, their libraries' modules declaring them): a transparent activity asking for them (the system's dialogs, all
              files access's settings page), the answers its own. (The app's manifest declares what it asks for.) -->
         <activity
             android:name="dev.kompozr.KompozPermissions$Request"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- (stage 20) An editable text's action of another app (KompozProcessText): a transparent activity starting it
+             for the text it gives back, as Android's text views do. -->
+        <activity
+            android:name="dev.kompozr.KompozProcessText$Request"
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />

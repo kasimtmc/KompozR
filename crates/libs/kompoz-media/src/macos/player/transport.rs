@@ -37,53 +37,59 @@ impl Shared {
 
     /// The key frame closest to `target` on the video track, or none when the track can't tell (an HLS stream).
     pub(super) fn closest_key_frame(item: &Item, target: CMTime) -> Option<CMTime> {
-        let track = item.video_track.as_ref()?;
-        // SAFETY: AVAssetTrack's sample cursors (macOS 10.10), copied to walk each way; their sync info and
-        // presentation times.
-        unsafe {
-            let can: bool = msg_send![&**track, canProvideSampleCursors];
-            if !can {
-                return None;
+        closest_key_frame_of(item.video_track.as_ref()?, target)
+    }
+}
+
+/// The key frame closest to `target` on a video `track` (an `AVAssetTrack`; the one before on a tie), or none when
+/// the track can't tell (an HLS stream).
+pub(super) fn closest_key_frame_of(track: &AnyObject, target: CMTime) -> Option<CMTime> {
+    // SAFETY: AVAssetTrack's sample cursors (macOS 10.10), copied to walk each way; their sync info and
+    // presentation times.
+    unsafe {
+        let can: bool = msg_send![track, canProvideSampleCursors];
+        if !can {
+            return None;
+        }
+        let at: Option<Retained<AnyObject>> = msg_send![track, makeSampleCursorWithPresentationTimeStamp: target];
+        let at = at?;
+        let mut before: Option<CMTime> = None;
+        let c: Retained<AnyObject> = msg_send![&*at, copy];
+        for _ in 0..KEY_FRAME_SEARCH {
+            let sync: SyncInfo = msg_send![&*c, currentSampleSyncInfo];
+            if sync.full_sync.as_bool() {
+                before = Some(msg_send![&*c, presentationTimeStamp]);
+                break;
             }
-            let at: Option<Retained<AnyObject>> =
-                msg_send![&**track, makeSampleCursorWithPresentationTimeStamp: target];
-            let at = at?;
-            let mut before: Option<CMTime> = None;
-            let c: Retained<AnyObject> = msg_send![&*at, copy];
-            for _ in 0..KEY_FRAME_SEARCH {
-                let sync: SyncInfo = msg_send![&*c, currentSampleSyncInfo];
-                if sync.full_sync.as_bool() {
-                    before = Some(msg_send![&*c, presentationTimeStamp]);
-                    break;
-                }
-                let stepped: i64 = msg_send![&*c, stepInDecodeOrderByCount: -1i64];
-                if stepped != -1 {
-                    break;
-                }
-            }
-            let mut after: Option<CMTime> = None;
-            let c: Retained<AnyObject> = msg_send![&*at, copy];
-            for _ in 0..KEY_FRAME_SEARCH {
-                let stepped: i64 = msg_send![&*c, stepInDecodeOrderByCount: 1i64];
-                if stepped != 1 {
-                    break;
-                }
-                let sync: SyncInfo = msg_send![&*c, currentSampleSyncInfo];
-                if sync.full_sync.as_bool() {
-                    after = Some(msg_send![&*c, presentationTimeStamp]);
-                    break;
-                }
-            }
-            match (before.filter(|t| t.numeric()), after.filter(|t| t.numeric())) {
-                (Some(b), Some(a)) => {
-                    let t = target.seconds();
-                    Some(if t - b.seconds() <= a.seconds() - t { b } else { a })
-                }
-                (b, a) => b.or(a),
+            let stepped: i64 = msg_send![&*c, stepInDecodeOrderByCount: -1i64];
+            if stepped != -1 {
+                break;
             }
         }
+        let mut after: Option<CMTime> = None;
+        let c: Retained<AnyObject> = msg_send![&*at, copy];
+        for _ in 0..KEY_FRAME_SEARCH {
+            let stepped: i64 = msg_send![&*c, stepInDecodeOrderByCount: 1i64];
+            if stepped != 1 {
+                break;
+            }
+            let sync: SyncInfo = msg_send![&*c, currentSampleSyncInfo];
+            if sync.full_sync.as_bool() {
+                after = Some(msg_send![&*c, presentationTimeStamp]);
+                break;
+            }
+        }
+        match (before.filter(|t| t.numeric()), after.filter(|t| t.numeric())) {
+            (Some(b), Some(a)) => {
+                let t = target.seconds();
+                Some(if t - b.seconds() <= a.seconds() - t { b } else { a })
+            }
+            (b, a) => b.or(a),
+        }
     }
+}
 
+impl Shared {
     pub(super) fn seek(self: &Arc<Self>, core: &mut Core, mut ms: i64) {
         self.wake(core);
         core.seek_token += 1;

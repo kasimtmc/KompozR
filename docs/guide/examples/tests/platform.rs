@@ -1,16 +1,16 @@
-//! The platform-services part: windows, a tray icon and a notification; the clipboard, its changes followed; a single
+//! The platform-services part: windows, a tray icon and a notification; a window's backdrop; the clipboard, its changes followed; a single
 //! instance's later launches; drag and drop; the file dialog; the authentication prompt; the secret store (a memory
-//! backend of the test's); haptics; QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
-//! test's own); the WebView;
-//! a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
+//! backend of the test's); haptics; a sound output (a recorder of the test's); QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
+//! test's own); an ordered broadcast answered; JSON lines built and read; another app's content provider called (a
+//! fake of the test's); a music file's tags (a sample copied into the test's folder); the spectrum of the sound a player
+//! plays (the test engine's); the WebView;
+//! a video's window on Android; a video's cover; another app opened by its package name (a platform of the
+//! test's). Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows as the platform sees them (the host's window registry) and the tray (kompoz-tray's), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
 //! test's own, picture-in-picture a platform of the test's, the notifications written down by the test's own.
 
 #![allow(non_snake_case)]
-// (the guide writes Material's value-based text fields and value sliders, the Compose code most apps still have,
-// which Compose deprecated for the state-based ones: their uses warn since `#[deprecated]` reaches callers)
-#![allow(deprecated)]
 
 use kompoz::filekit::file_dialog::{FileDialogDone, FileDialogRequest, FileDialogResult};
 use kompoz::filekit::{FileDialogs, set_file_dialogs};
@@ -18,6 +18,7 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 use kompoz::ui::input::PointerType;
 use kompoz::ui::platform::PlatformCallbacks;
+use kompoz::ui::window::WindowAction;
 use kompoz::webview::engine::{EngineContext, EngineEvents, PointerKind, WebEngine, set_web_engine_factory};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -26,55 +27,100 @@ use std::rc::Rc;
 #[allow(dead_code)]
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/platform/windows.kt");
-    kompoz_file!("kt/platform/clipboard.kt");
-    kompoz_file!("kt/platform/clipboard_watch.kt");
-    kompoz_file!("kt/platform/single_instance.kt");
-    kompoz_file!("kt/platform/gpu_backend.kt");
-    kompoz_file!("kt/platform/dragdrop.kt");
-    kompoz_file!("kt/platform/files.kt");
-    kompoz_file!("kt/platform/authentication.kt");
-    kompoz_file!("kt/platform/secrets.kt");
-    kompoz_file!("kt/platform/haptics.kt");
-    kompoz_file!("kt/platform/qr.kt");
-    kompoz_file!("kt/platform/notifications.kt");
-    kompoz_file!("kt/platform/permissions.kt");
-    kompoz_file!("kt/platform/storage_volumes.kt");
-    kompoz_file!("kt/platform/webview.kt");
-    kompoz_file!("kt/platform/video.kt");
-    kompoz_file!("kt/platform/media_engine.kt");
-    kompoz_file!("kt/platform/media_probe.kt");
-    kompoz_file!("kt/platform/software_decoders.kt");
-    kompoz_file!("kt/platform/mpv.kt");
-    kompoz_file!("kt/platform/desktop_services.kt");
+    kompoz_file!("kr/platform/windows.kr");
+    kompoz_file!("kr/platform/backdrop.kr");
+    kompoz_file!("kr/platform/glass_window.kr");
+    kompoz_file!("kr/platform/title_bar.kr");
+    kompoz_file!("kr/platform/clipboard.kr");
+    kompoz_file!("kr/platform/clipboard_watch.kr");
+    kompoz_file!("kr/platform/context_menu.kr");
+    kompoz_file!("kr/platform/night_mode.kr");
+    kompoz_file!("kr/platform/single_instance.kr");
+    kompoz_file!("kr/platform/gpu_backend.kr");
+    kompoz_file!("kr/platform/dragdrop.kr");
+    kompoz_file!("kr/platform/files.kr");
+    kompoz_file!("kr/platform/authentication.kr");
+    kompoz_file!("kr/platform/secrets.kr");
+    kompoz_file!("kr/platform/datastore.kr");
+    kompoz_file!("kr/platform/haptics.kr");
+    kompoz_file!("kr/platform/audio_track.kr");
+    kompoz_file!("kr/platform/qr.kr");
+    kompoz_file!("kr/platform/notifications.kr");
+    kompoz_file!("kr/platform/permissions.kr");
+    kompoz_file!("kr/platform/storage_volumes.kr");
+    kompoz_file!("kr/platform/broadcast.kr");
+    kompoz_file!("kr/platform/json.kr");
+    kompoz_file!("kr/platform/provider_call.kr");
+    kompoz_file!("kr/platform/file_types.kr");
+    kompoz_file!("kr/platform/text_viewer.kr");
+    kompoz_file!("kr/platform/pdf_pages.kr");
+    kompoz_file!("kr/platform/audio_tags.kr");
+    kompoz_file!("kr/platform/audio_spectrum.kr");
+    kompoz_file!("kr/platform/webview.kr");
+    kompoz_file!("kr/platform/video.kr");
+    kompoz_file!("kr/platform/media_engine.kr");
+    kompoz_file!("kr/platform/media_probe.kr");
+    kompoz_file!("kr/platform/video_cover.kr");
+    kompoz_file!("kr/platform/software_decoders.kr");
+    kompoz_file!("kr/platform/mpv.kr");
+    kompoz_file!("kr/platform/desktop_services.kr");
+    kompoz_file!("kr/platform/open_app.kr");
 }
 
+#[path = "../rs/platform/audio_spectrum.rs"]
+mod audio_spectrum;
+#[path = "../rs/platform/audio_tags.rs"]
+mod audio_tags;
+#[path = "../rs/platform/audio_track.rs"]
+mod audio_track;
 #[path = "../rs/platform/authentication.rs"]
 mod authentication;
+#[path = "../rs/platform/backdrop.rs"]
+mod backdrop;
+#[path = "../rs/platform/broadcast.rs"]
+mod broadcast;
 #[path = "../rs/platform/clipboard.rs"]
 mod clipboard;
 #[path = "../rs/platform/clipboard_watch.rs"]
 mod clipboard_watch;
+#[path = "../rs/platform/context_menu.rs"]
+mod context_menu;
+#[path = "../rs/platform/datastore.rs"]
+mod datastore;
 #[path = "../rs/platform/desktop_services.rs"]
 mod desktop_services;
 #[path = "../rs/platform/dragdrop.rs"]
 mod dragdrop;
+#[path = "../rs/platform/file_types.rs"]
+mod file_types;
 #[path = "../rs/platform/files.rs"]
 mod files;
+#[path = "../rs/platform/glass_window.rs"]
+mod glass_window;
 #[path = "../rs/platform/gpu_backend.rs"]
 mod gpu_backend;
 #[path = "../rs/platform/haptics.rs"]
 mod haptics;
+#[path = "../rs/platform/json.rs"]
+mod json;
 #[path = "../rs/platform/media_engine.rs"]
 mod media_engine;
 #[path = "../rs/platform/media_probe.rs"]
 mod media_probe;
 #[path = "../rs/platform/mpv.rs"]
 mod mpv;
+#[path = "../rs/platform/night_mode.rs"]
+mod night_mode;
 #[path = "../rs/platform/notifications.rs"]
 mod notifications;
+#[path = "../rs/platform/open_app.rs"]
+mod open_app;
+#[path = "../rs/platform/pdf_pages.rs"]
+mod pdf_pages;
 #[path = "../rs/platform/permissions.rs"]
 mod permissions;
+#[path = "../rs/platform/provider_call.rs"]
+mod provider_call;
 #[path = "../rs/platform/qr.rs"]
 mod qr;
 #[path = "../rs/platform/secrets.rs"]
@@ -85,8 +131,14 @@ mod single_instance;
 mod software_decoders;
 #[path = "../rs/platform/storage_volumes.rs"]
 mod storage_volumes;
+#[path = "../rs/platform/text_viewer.rs"]
+mod text_viewer;
+#[path = "../rs/platform/title_bar.rs"]
+mod title_bar;
 #[path = "../rs/platform/video.rs"]
 mod video;
+#[path = "../rs/platform/video_cover.rs"]
+mod video_cover;
 #[path = "../rs/platform/webview.rs"]
 mod webview;
 #[path = "../rs/platform/windows.rs"]
@@ -132,11 +184,147 @@ fn messenger(kotlin: bool) {
     let _: fn() -> std::process::ExitCode = windows::main;
 }
 
+/// A platform of the test's: the window actions asked of it.
+#[derive(Default)]
+struct WindowActions(RefCell<Vec<WindowAction>>);
+
+impl PlatformCallbacks for WindowActions {
+    fn window_action(&self, action: WindowAction, _: Offset) {
+        self.0.borrow_mut().push(action);
+    }
+}
+
+fn studio(kotlin: bool) {
+    use kotlin::ApplicationScopeStudioExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.Studio();
+            } else {
+                title_bar::Studio(app.clone());
+            }
+        }),
+        IntSize::new(640, 420),
+    );
+    let window = rule.host().window_registry().windows()[0].clone();
+    let p = window.properties();
+    assert!(p.undecorated && p.transparent && p.resizable);
+    assert_eq!(p.corner_radius, 12.dp());
+    assert_eq!(p.shadow.as_ref().map(|s| (s.radius, s.alpha)), Some((16.dp(), 0.35)));
+    // Its content in a host of its own, the window's platform the test's.
+    let content = window.content();
+    let scope = FrameWindowScope::new(KompozWindow::new(&window));
+    let inside = KompozTestRule::with_viewport(kompozable_lambda!(move || content(&scope)), IntSize::new(640, 420));
+    let actions = Rc::new(WindowActions::default());
+    inside.host().set_callbacks(actions.clone());
+    inside.wait_for_idle();
+    inside.on_node_with_text("Studio").assert_exists();
+    // The bar double-clicked: the title bar's double click; its Maximize: the window maximized; Close: the app ends.
+    inside.on_node_with_text("Studio").perform_mouse_input(|m| m.double_click());
+    inside.wait_for_idle();
+    assert_eq!(actions.0.take(), [WindowAction::CaptionDoubleClick]);
+    inside.main_clock().advance_time_by(500);
+    inside.on_node_with_text("□").perform_click();
+    inside.wait_for_idle();
+    assert_eq!(window.state().placement(), WindowPlacement::Maximized);
+    inside.on_node_with_text("×").perform_click();
+    inside.wait_for_idle();
+    assert!(exited.get());
+    let _: fn() -> std::process::ExitCode = title_bar::main;
+}
+
+fn title_bar_kotlin() {
+    studio(true);
+}
+fn title_bar_rust() {
+    studio(false);
+}
+
 fn windows_kotlin() {
     messenger(true);
 }
 fn windows_rust() {
     messenger(false);
+}
+
+/// (stage 20) The glass notes' window: decorated (the system's title bar kept), transparent, its backdrop Mica, no
+/// shape of its own; closing it ends the app.
+fn glass_notes(kotlin: bool) {
+    use kotlin::ApplicationScopeGlassNotesExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.GlassNotes();
+            } else {
+                backdrop::GlassNotes(app.clone());
+            }
+        }),
+        IntSize::new(500, 400),
+    );
+    let registry = rule.host().window_registry().clone();
+    let window = registry.windows()[0].clone();
+    assert_eq!(window.title(), "Notes");
+    let properties = window.properties();
+    assert!(properties.transparent && !properties.undecorated, "transparent, the system's frame kept");
+    assert_eq!(properties.backdrop, WindowBackdrop::Mica);
+    assert_eq!((properties.corner_radius, properties.shadow.is_none()), (0.dp(), true));
+    window.close_requested();
+    assert!(exited.get());
+}
+
+/// (stage 20) The glass window: undecorated, transparent, its frame style giving its 14 dp corners, the default soft
+/// shadow, a blur behind it and KompozR's resize band; its own title bar (a draggable area); closing it ends the app.
+fn glass_window(kotlin: bool) {
+    use kotlin::ApplicationScopeGlassWindowExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.GlassWindow();
+            } else {
+                glass_window::GlassWindow(app.clone());
+            }
+        }),
+        IntSize::new(500, 400),
+    );
+    let registry = rule.host().window_registry().clone();
+    let window = registry.windows()[0].clone();
+    assert_eq!(window.title(), "Glass");
+    let properties = window.properties();
+    assert!(properties.transparent && properties.undecorated);
+    assert_eq!(properties.corner_radius, 14.dp());
+    assert_eq!(properties.backdrop, WindowBackdrop::Blur);
+    assert_eq!(properties.shadow, Some(WindowFrameStyle::default_shadow()));
+    assert!(properties.resize_band);
+    window.close_requested();
+    assert!(exited.get());
+}
+
+fn backdrop_kotlin() {
+    glass_notes(true);
+}
+fn backdrop_rust() {
+    glass_notes(false);
+}
+fn glass_window_kotlin() {
+    glass_window(true);
+}
+fn glass_window_rust() {
+    glass_window(false);
 }
 
 // ---- haptics --------------------------------------------------------------------------------------------------------
@@ -186,6 +374,35 @@ fn haptics_kotlin() {
 }
 fn haptics_rust() {
     heart(kompozable_lambda!(|| haptics::Heart()));
+}
+
+// ---- a sound output ------------------------------------------------------------------------------------------------
+
+/// The track the example builds, on a recorder of the test's (its time moved by the test): what it played.
+fn phone_sound(open: fn() -> AudioTrack, beep: fn(&AudioTrack) -> i32) {
+    use kompoz::audio::device::{RecordingOutput, set_output_backend};
+    let rec = RecordingOutput::new();
+    set_output_backend(Some(std::sync::Arc::new(rec.clone())));
+    let track = open();
+    assert_eq!((track.sample_rate(), track.channel_count()), (48_000, 1));
+    assert_eq!(beep(&track), 4800);
+    assert_eq!(track.play_state(), AudioTrack::PLAYSTATE_PLAYING);
+    rec.advance(4800);
+    let out = rec.last().expect("an output");
+    assert!(out.running);
+    assert_eq!(out.samples.len(), 4800);
+    assert_eq!((out.samples[0], out.samples[55]), (1000.0 / 32768.0, -1000.0 / 32768.0));
+    assert_eq!(track.playback_head_position(), 4800);
+    track.release();
+    assert!(rec.last().expect("an output").closed);
+    set_output_backend(None);
+}
+
+fn audio_track_kotlin() {
+    phone_sound(kotlin::phone_sound, |t| kotlin::beep(t.clone()));
+}
+fn audio_track_rust() {
+    phone_sound(audio_track::phone_sound, audio_track::beep);
 }
 
 // ---- QR codes -------------------------------------------------------------------------------------------------------
@@ -372,6 +589,250 @@ fn storage_volumes_rust() {
     backup_targets(kompozable_lambda!(|| storage_volumes::BackupTargets()));
 }
 
+// ---- an ordered broadcast answered while on screen ------------------------------------------------------------------
+
+/// Konrul's fling, as another app sends it (a fake platform of the test's): answered with the selection while the
+/// screen is resumed, the answer following the selection; not at all once paused, nor to a sender without the
+/// permission.
+fn fling_answer(kotlin: bool) {
+    use kompoz::broadcast::{BroadcastResult, FakeBroadcasts, set_broadcast_receivers_backend};
+    let fake = FakeBroadcasts::new();
+    set_broadcast_receivers_backend(Some(fake.clone()));
+    let selection = mutable_state_of(vec!["file:///sdcard/a.txt".to_string()]);
+    let s = selection.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if kotlin { kotlin::FlingAnswer(s.get()) } else { broadcast::FlingAnswer(s.get()) }
+    }));
+    let fling = |permissions: &[&str]| {
+        fake.send_ordered_broadcast(
+            &Intent::with_action(Some("com.plyg.airlink.action.FLUNG")),
+            permissions,
+            0,
+            None,
+            None,
+        )
+    };
+    let uris =
+        |r: &BroadcastResult| r.extras.as_ref().and_then(|e| e.get_string_array_list("com.plyg.airlink.extra.URIS"));
+    rule.on_node_with_text("1 selected").assert_exists();
+    let answer = fling(&["com.plyg.permission.AIRLINK_API"]);
+    assert_eq!(answer.code, Activity::RESULT_OK);
+    assert_eq!(uris(&answer), Some(vec!["file:///sdcard/a.txt".to_string()]));
+    selection.set(Vec::new());
+    rule.wait_for_idle();
+    assert_eq!(uris(&fling(&["com.plyg.permission.AIRLINK_API"])), Some(Vec::new()));
+    assert_eq!(fling(&[]), BroadcastResult::default());
+    rule.host().set_lifecycle_state(kompoz::lifecycle::LifecycleState::Started);
+    assert_eq!(fling(&["com.plyg.permission.AIRLINK_API"]), BroadcastResult::default());
+    drop(rule);
+    set_broadcast_receivers_backend(None);
+}
+
+fn broadcast_kotlin() {
+    fling_answer(true);
+}
+fn broadcast_rust() {
+    fling_answer(false);
+}
+
+// ---- files: their types and icons, huge text files, PDF pages -------------------------------------------------------
+
+/// A row of a PDF and one of a file of no known type: their MIME types shown.
+fn file_row(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    rule.on_node_with_text("report.pdf").assert_exists();
+    rule.on_node_with_text("application/pdf").assert_exists();
+    rule.on_node_with_text("unknown").assert_exists();
+}
+
+fn file_types_kotlin() {
+    file_row(kompozable_lambda!(|| {
+        kotlin::FileRow("report.pdf".to_string());
+        kotlin::FileRow("data.zzz".to_string());
+    }));
+}
+fn file_types_rust() {
+    file_row(kompozable_lambda!(|| {
+        file_types::FileRow("report.pdf".to_string());
+        file_types::FileRow("data.zzz".to_string());
+    }));
+}
+
+/// Waits (the clock and the background work going) until `done` holds.
+fn wait_until(rule: &KompozTestRule, done: impl Fn(&KompozTestRule) -> bool) {
+    for _ in 0..500 {
+        rule.wait_for_idle();
+        if done(rule) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("never came");
+}
+
+/// A log of 10 000 lines: its first rows shown, a search's matches counted; a file that isn't there says why.
+fn log_viewer<C: Content + 'static>(content: impl Fn(String) -> C) {
+    let path = std::env::temp_dir().join(format!("guide-log-{}.txt", std::process::id()));
+    let log: String =
+        (1..=10_000).map(|i| format!("{i}: {}\n", if i % 1000 == 0 { "ERROR disk" } else { "ok" })).collect();
+    std::fs::write(&path, log).unwrap();
+    let rule = KompozTestRule::new(content(path.to_string_lossy().into_owned()));
+    wait_until(&rule, |r| named_args!(r.on_node_with_text("1: ok", use_unmerged_tree = true)).exists());
+    let field = rule.on_node(kompoz::test::has_set_text_action());
+    field.perform_text_input("error");
+    wait_until(&rule, |r| r.on_node_with_text("10 found").exists());
+    drop(rule);
+    std::fs::remove_file(&path).unwrap();
+    let rule = KompozTestRule::new(content("/nonexistent/guide.log".into()));
+    wait_until(&rule, |r| named_args!(r.on_node_with_text("Can't open it", substring = true)).exists());
+}
+
+fn text_viewer_kotlin() {
+    log_viewer(|path| kompozable_lambda!(move || kotlin::LogViewer(path.clone())));
+}
+fn text_viewer_rust() {
+    log_viewer(|path| kompozable_lambda!(move || text_viewer::LogViewer(path.clone())));
+}
+
+/// A PDF document of the test's engine: its three pages counted and shown; a damaged one says why.
+fn pdf_pages<C: Content + 'static>(content: impl Fn(String) -> C) {
+    use kompoz::pdf::{PdfBackend, PdfBackendDocument, PdfEngine, PdfError, PdfRenderMode, set_pdf_backend};
+    struct Engine;
+    struct Document;
+    impl PdfBackend for Engine {
+        fn engine(&self) -> PdfEngine {
+            PdfEngine::Other
+        }
+        fn open(&self, source: &str, _: Option<&str>) -> Result<Box<dyn PdfBackendDocument>, PdfError> {
+            if source == "damaged.pdf" {
+                return Err(PdfError::NotPdf("no trailer".into()));
+            }
+            Ok(Box::new(Document))
+        }
+    }
+    impl PdfBackendDocument for Document {
+        fn page_count(&self) -> i32 {
+            3
+        }
+        fn page_size(&self, _: i32) -> Result<(f32, f32), PdfError> {
+            Ok((595.0, 842.0))
+        }
+        fn render(&self, _: i32, w: i32, h: i32, _: PdfRenderMode) -> Result<Vec<u8>, PdfError> {
+            Ok(vec![255; (w * h * 4) as usize])
+        }
+    }
+    set_pdf_backend(Some(std::sync::Arc::new(Engine)));
+    let rule = KompozTestRule::new(content("manual.pdf".into()));
+    wait_until(&rule, |r| r.on_node_with_text("3 pages").exists());
+    drop(rule);
+    let rule = KompozTestRule::new(content("damaged.pdf".into()));
+    wait_until(&rule, |r| named_args!(r.on_node_with_text("Can't show it: not a PDF", substring = true)).exists());
+    drop(rule);
+    set_pdf_backend(None);
+}
+
+fn pdf_pages_kotlin() {
+    pdf_pages(|path| kompozable_lambda!(move || kotlin::PdfPages(path.clone())));
+}
+fn pdf_pages_rust() {
+    pdf_pages(|path| kompozable_lambda!(move || pdf_pages::PdfPages(path.clone())));
+}
+
+// ---- a music file's tags ---------------------------------------------------------------------------------------------
+
+/// A FLAC file of the tag library's samples (copied into a folder of the test's own) shown, retitled with a cover,
+/// shown again; its audio frames the same bytes; a file that isn't music says why.
+fn track_row<C: Content + 'static>(name: &str, content: impl Fn(String, Vec<u8>) -> C) {
+    let samples =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../crates/libs/kompoz-audio-tags/tests/data");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("guide-audio-tags").join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("tone.flac");
+    let original = std::fs::read(samples.join("tone.flac")).unwrap();
+    std::fs::write(&path, &original).unwrap();
+    let cover = vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
+    let rule = KompozTestRule::new(content(path.to_string_lossy().into_owned(), cover.clone()));
+    rule.on_node_with_text("Şarkı Türkçe — Işıl Ğüneş (300 ms)").assert_exists();
+    // (its audio's properties: 8 kHz 16-bit FLAC, its frames' 26.8 kbps)
+    rule.on_node_with_text("Flac · 8.0 kHz · 16-bit · 27 kbps").assert_exists();
+    rule.on_node_with_text("Retitle").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Yeni başlık — Işıl Ğüneş (300 ms)").assert_exists();
+    rule.on_node_with_text("Flac · 8.0 kHz · 16-bit · 27 kbps").assert_exists();
+    let tags = AudioTags::read(&path).unwrap();
+    assert_eq!(tags.front_cover().unwrap().data, cover);
+    assert_eq!(tags.album().as_deref(), Some("Çağ"));
+    // (the FLAC frames: after the metadata blocks, the same bytes at the end of the file)
+    let saved = std::fs::read(&path).unwrap();
+    assert!(saved.ends_with(&original[original.len() - 4000..]));
+    drop(rule);
+    let not_music = dir.join("notes.txt");
+    std::fs::write(&not_music, "not music").unwrap();
+    let rule = KompozTestRule::new(content(not_music.to_string_lossy().into_owned(), cover));
+    named_args!(rule.on_node_with_text("Can't read it:", substring = true)).assert_exists();
+}
+
+fn audio_tags_kotlin() {
+    track_row("kotlin", |path, cover| kompozable_lambda!(move || kotlin::TrackRow(path.clone(), cover.clone())));
+}
+fn audio_tags_rust() {
+    track_row("rust", |path, cover| kompozable_lambda!(move || audio_tags::TrackRow(path.clone(), cover.clone())));
+}
+
+// ---- the spectrum of the sound playing ------------------------------------------------------------------------------
+
+/// A player (the test engine's) playing a 1.5 kHz tone: the bar of its band (1 to 1.78 kHz, the fifth) the tallest,
+/// drawn again frame by frame as the sound heard moves on; past the tone, the bars fall to nothing.
+fn spectrum_bars<C: Content + 'static>(content: impl Fn(MediaPlaybackState) -> C) {
+    use kompoz::media_engine::engine::{EngineConfig, PlaybackEngine, set_playback_engine_factory};
+    use kompoz::media_engine::test_engine::TestEngine;
+    const RATE: u32 = 48_000;
+    let engine = TestEngine::new();
+    let e = engine.clone();
+    set_playback_engine_factory(Some(Rc::new(move |_: &EngineConfig| e.clone() as Rc<dyn PlaybackEngine>)));
+    let rule = KompozTestRule::new(kompozable_lambda!(|| {}));
+    let player = rule.run_on_idle(create_media_playback_state);
+    rule.set_content(content(player.clone()));
+    rule.main_clock().set_auto_advance(false);
+    player.open_uri("https://example.org/song.flac");
+    rule.wait_for_idle();
+    let session = engine.last();
+    session.ready(10_000, 0, 0);
+    player.play();
+    rule.wait_for_idle();
+    // Two seconds of the tone, decoded ahead (as an engine does), heard as the position moves.
+    let tone: Vec<f32> =
+        (0..2 * RATE as usize).map(|i| 0.5 * (std::f32::consts::TAU * 1500.0 * i as f32 / RATE as f32).sin()).collect();
+    assert!(session.feed_audio(0, RATE, 1, &tone));
+    let mut heights = Vec::new();
+    for frame in 1..=20 {
+        session.set_position_ms(500 + frame * 16);
+        rule.main_clock().advance_time_by_frame();
+        heights = rule.draw().rects.iter().map(|r| r.height()).collect::<Vec<_>>();
+    }
+    assert_eq!(heights.len(), 8, "a bar a band: {heights:?}");
+    let tallest = (0..8).max_by(|a, b| heights[*a].total_cmp(&heights[*b])).unwrap();
+    assert_eq!(tallest, 4, "{heights:?}");
+    assert!(heights[4] > 20.0, "{heights:?}");
+    // Past the tone: nothing heard, the bars fall back (250 ms to fall by two thirds: at rest in about 2.5 s).
+    for frame in 1..=180 {
+        session.set_position_ms(2_500 + frame * 16);
+        rule.main_clock().advance_time_by_frame();
+        heights = rule.draw().rects.iter().map(|r| r.height()).collect::<Vec<_>>();
+    }
+    assert!(heights.iter().all(|h| *h == 0.0), "{heights:?}");
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+fn audio_spectrum_kotlin() {
+    spectrum_bars(|player| kompozable_lambda!(move || kotlin::SpectrumBars(player.clone())));
+}
+fn audio_spectrum_rust() {
+    spectrum_bars(|player| kompozable_lambda!(move || audio_spectrum::SpectrumBars(player.clone())));
+}
+
 // ---- the clipboard --------------------------------------------------------------------------------------------------
 
 /// The system's clipboard, as the test gives it: one entry.
@@ -432,6 +893,98 @@ fn copied(content: impl Content + 'static) {
     system.set_clip_entry(Some(ClipEntry::with_plain_text("ours")));
     rule.wait_for_idle();
     rule.on_node_with_text("Copied: ours").assert_exists();
+}
+
+// ---- the platform's own context menu --------------------------------------------------------------------------------
+
+/// A platform with context menus of its own (or none), the items' texts of the last one shown.
+struct ContextMenus {
+    shows: Cell<bool>,
+    shown: RefCell<Option<(u64, Vec<String>)>>,
+}
+
+impl PlatformCallbacks for ContextMenus {
+    fn show_context_menu(&self, menu: &kompoz::ui::context_menu::PlatformContextMenuRequest<'_>) -> bool {
+        if self.shows.get() {
+            *self.shown.borrow_mut() = Some((menu.id, menu.items.iter().map(|i| i.text.clone()).collect()));
+        }
+        self.shows.get()
+    }
+}
+
+fn context_menu(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    let platform = Rc::new(ContextMenus { shows: Cell::new(true), shown: RefCell::new(None) });
+    rule.host().set_callbacks(platform.clone());
+    rule.wait_for_idle();
+    let row = rule.on_node_with_text("notes.txt: nothing yet").fetch_semantics_node().bounds_in_root().center();
+    let right_click = |p: Offset| {
+        rule.host().mouse_button(p, -1, kompoz::ui::input::PointerButton::Secondary, true);
+        rule.host().mouse_button(p, -1, kompoz::ui::input::PointerButton::Secondary, false);
+        rule.wait_for_idle();
+    };
+    // The system's menu, its items as built; Open picked.
+    right_click(row);
+    let (id, texts) = platform.shown.borrow().clone().expect("the platform's menu");
+    assert_eq!(texts, ["Open", "Hidden", "Sort", "", "Delete"]);
+    rule.host().platform_context_menu_closed(id, Some(&[0]));
+    rule.wait_for_idle();
+    rule.on_node_with_text("notes.txt: opened").assert_exists();
+    // No menus of the platform's own: the app's dropdown.
+    platform.shows.set(false);
+    right_click(row);
+    rule.on_node_with_text("Delete").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("notes.txt: deleted").assert_exists();
+}
+
+// ---- the app's night mode ------------------------------------------------------------------------------------------
+
+/// A platform hearing the app's night mode.
+#[derive(Default)]
+struct NightModes(RefCell<Vec<NightMode>>);
+
+impl PlatformCallbacks for NightModes {
+    fn night_mode_changed(&self, mode: NightMode) {
+        self.0.borrow_mut().push(mode);
+    }
+}
+
+fn night_mode(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    let platform = Rc::new(NightModes::default());
+    rule.host().set_callbacks(platform.clone());
+    // The system dark, the app following it: dark.
+    rule.host().set_system_dark_theme(true);
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is dark").assert_exists();
+    // Light by the app's choice, the system still dark; then dark by it with the system light.
+    rule.on_node_with_text("Light").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is light").assert_exists();
+    rule.host().set_system_dark_theme(false);
+    rule.on_node_with_text("Dark").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is dark").assert_exists();
+    rule.on_node_with_text("System").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is light").assert_exists();
+    assert_eq!(platform.0.borrow().last(), Some(&NightMode::FollowSystem));
+    assert!(platform.0.borrow().ends_with(&[NightMode::No, NightMode::Yes, NightMode::FollowSystem]));
+}
+
+fn night_mode_kotlin() {
+    night_mode(kompozable_lambda!(|| kotlin::ThemeSetting()));
+}
+fn night_mode_rust() {
+    night_mode(kompozable_lambda!(|| night_mode::ThemeSetting()));
+}
+
+fn context_menu_kotlin() {
+    context_menu(kompozable_lambda!(|| kotlin::FileActions("notes.txt".to_string())));
+}
+fn context_menu_rust() {
+    context_menu(kompozable_lambda!(|| context_menu::FileActions("notes.txt".to_string())));
 }
 
 fn clipboard_watch_kotlin() {
@@ -780,6 +1333,128 @@ fn media_probe_rust() {
     let _ = media_probe::is_hdr_online;
 }
 
+/// (stage 20) A gallery's cover of a video (the key frame nearest its first second, KompozR's decoders on the
+/// headless platform), "No video" for a file that isn't there; a seek bar's preview, fitted.
+fn covers<C: Content + 'static, F: std::future::Future<Output = Option<ImageBitmap>> + 'static>(
+    cover: fn(String) -> C,
+    preview: fn(String, i64) -> F,
+) {
+    kompoz::media_engine::engine::set_playback_engine_factory(None);
+    let media =
+        |name: &str| format!("{}/../../../crates/libs/kompoz-media/tests/media/{name}", env!("CARGO_MANIFEST_DIR"));
+    let wait = |rule: &KompozTestRule, what: &str, found: &dyn Fn(&KompozTestRule) -> bool| {
+        // (decoded off the UI thread)
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !found(rule) {
+            assert!(std::time::Instant::now() < end, "no {what}");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            rule.wait_for_idle();
+        }
+    };
+    let rule = KompozTestRule::new(cover(media("sw-vp9.webm")));
+    wait(&rule, "cover", &|r| !r.on_all_nodes_with_content_description("Cover").fetch_semantics_nodes().is_empty());
+    drop(rule);
+    let rule = KompozTestRule::new(cover(media("no-such-file.mp4")));
+    wait(&rule, "\"No video\"", &|r| !r.on_all_nodes_with_text("No video").fetch_semantics_nodes().is_empty());
+    rule.on_node_with_content_description("Cover").assert_does_not_exist();
+    drop(rule);
+    let got: Rc<RefCell<Option<Option<ImageBitmap>>>> = Rc::default();
+    let g = got.clone();
+    let uri = media("sw-vp9.webm");
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (g, uri) = (g.clone(), uri.clone());
+        LaunchedEffect((), async move {
+            *g.borrow_mut() = Some(preview(uri, 1_250).await);
+        });
+    }));
+    wait(&rule, "preview", &|_| got.borrow().is_some());
+    let frame = got.borrow().clone().flatten().expect("a preview");
+    assert_eq!((frame.width(), frame.height()), (160, 96), "160 px wide: as it is");
+    drop(rule);
+}
+
+fn video_cover_kotlin() {
+    covers(|uri| kompozable_lambda!(move || kotlin::VideoCover(uri.clone())), kotlin::seek_preview);
+}
+fn video_cover_rust() {
+    covers(|uri| kompozable_lambda!(move || video_cover::VideoCover(uri.clone())), video_cover::seek_preview);
+}
+
+// ---- JSON: a local API's line built and its answer read ------------------------------------------------------------
+
+/// Konrul's request on one line, and its answer's devices read; the answer written for people.
+fn konrul_lines(
+    request_line: impl Fn(i32, &str, bool) -> String,
+    device_names: impl Fn(&str) -> Vec<String>,
+    pretty: impl Fn(&str) -> String,
+) {
+    assert_eq!(request_line(7, "devices", true), r#"{"id":7,"method":"devices","params":{"visibleOnly":true}}"#);
+    let answer = r#"{"id":7,"result":[{"name":"Kasım's phone","id":"a1"},{"id":"b2"}]}"#;
+    assert_eq!(device_names(answer), ["Kasım's phone", "?"]);
+    assert!(device_names(r#"{"id":7,"error":{"code":-32601}}"#).is_empty());
+    assert_eq!(
+        pretty(r#"{"a":[1,{}],"b":null}"#),
+        "{\n    \"a\": [\n        1,\n        {}\n    ],\n    \"b\": null\n}"
+    );
+}
+
+fn json_kotlin() {
+    konrul_lines(
+        |id, method, visible| kotlin::request_line(id, method.to_string(), visible),
+        |answer| kotlin::device_names(answer.to_string()),
+        |answer| kotlin::pretty(answer.to_string()),
+    );
+}
+fn json_rust() {
+    konrul_lines(json::request_line, json::device_names, json::pretty);
+}
+
+// ---- another app's content provider called ---------------------------------------------------------------------------
+
+/// Konrul's provider, a fake of the test's: its status asked off the UI thread and shown; with no Konrul (no
+/// provider of the authority), what the screen says then.
+fn konrul_status(kotlin: bool) {
+    use kompoz::ui::content_resolver::{FakeContentProviders, set_content_resolver_backend};
+    let fake = FakeContentProviders::new();
+    fake.add_provider("com.plyg.airlink.api", |method, arg, _| {
+        assert_eq!(method, "request");
+        assert!(arg.is_some_and(|a| a.contains(r#""method":"status""#)), "{arg:?}");
+        let answer = Bundle::new();
+        answer.put_string("response", Some(r#"{"id":1,"result":"ready"}"#.to_string()));
+        Ok(Some(answer))
+    });
+    let wait_for = |rule: &KompozTestRule, text: &str| {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while rule.on_all_nodes_with_text(text).fetch_semantics_nodes().is_empty() {
+            assert!(std::time::Instant::now() < end, "no {text}");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            rule.wait_for_idle();
+        }
+    };
+    let status = move || {
+        KompozTestRule::new(kompozable_lambda!(move || {
+            if kotlin { kotlin::KonrulStatus() } else { provider_call::KonrulStatus() }
+        }))
+    };
+    set_content_resolver_backend(Some(fake.clone()));
+    let rule = status();
+    wait_for(&rule, "ready");
+    assert_eq!(fake.calls().len(), 1);
+    drop(rule);
+    set_content_resolver_backend(Some(FakeContentProviders::new()));
+    let rule = status();
+    wait_for(&rule, "Konrul isn't there");
+    drop(rule);
+    set_content_resolver_backend(None);
+}
+
+fn provider_call_kotlin() {
+    konrul_status(true);
+}
+fn provider_call_rust() {
+    konrul_status(false);
+}
+
 // ---- the authentication prompt --------------------------------------------------------------------------------------
 
 /// The platform's prompt: what comes of it, the test's (kompoz-authentication's backend).
@@ -860,6 +1535,48 @@ fn secrets_kotlin() {
 }
 fn secrets_rust() {
     token_box(kompozable_lambda!(|| secrets::TokenBox()));
+}
+
+// ---- the app's settings: DataStore ----------------------------------------------------------------------------------
+
+/// The settings shown from a file written before (a store of the test's in a folder of its own), changed by the
+/// buttons (a key set, one incremented, one removed), each change in the file.
+fn settings_screen<C: Content + 'static>(name: &str, content: impl FnOnce(DataStore<Preferences>) -> C) {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("guide-datastore").join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("settings.preferences_pb");
+    let store = |file: &std::path::Path| {
+        let file = file.to_path_buf();
+        PreferenceDataStoreFactory::create(None, Vec::new(), move || file.clone())
+    };
+    {
+        let first = store(&file);
+        kompoz::resources::run_blocking(first.edit(|p| p.set(&int_preferences_key("grid_columns"), 4)));
+    }
+    let settings = store(&file);
+    let rule = KompozTestRule::new(content(settings.clone()));
+    let shown = |text: &str| rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == text));
+    shown("4 columns");
+    shown("Dark theme: off");
+    rule.on_node_with_text("Dark theme: off").perform_click();
+    shown("Dark theme: on");
+    rule.on_node_with_text("4 columns").perform_click();
+    shown("5 columns");
+    rule.on_node_with_text("Reset the columns").perform_click();
+    shown("3 columns");
+    let prefs = kompoz::resources::run_blocking(settings.data().first());
+    assert_eq!(prefs.get(&boolean_preferences_key("dark_theme")), Some(true));
+    assert_eq!(prefs.get(&int_preferences_key("grid_columns")), None);
+    // (in the file, in DataStore's format: the one preference left)
+    assert_eq!(std::fs::read(&file).unwrap(), b"\x0a\x10\x0a\x0adark_theme\x12\x02\x08\x01");
+}
+
+fn datastore_kotlin() {
+    settings_screen("kotlin", |s| kompozable_lambda!(move || kotlin::SettingsScreen(s.clone())));
+}
+fn datastore_rust() {
+    settings_screen("rust", |s| kompozable_lambda!(move || datastore::SettingsScreen(s.clone())));
 }
 
 /// (stage 19) mpv's player: its controls there; where libmpv loads, a test source played (no sound: lavfi's
@@ -1006,19 +1723,88 @@ fn desktop_services_rust() {
     inbox(false);
 }
 
+/// Android's apps, as its backend answers (the test's): the gallery installed while `installed` says so.
+struct Apps {
+    installed: Cell<bool>,
+    sent: Rc<Cell<u32>>,
+}
+
+impl kompoz::ui::shell::ShellBackend for Apps {
+    fn show_in_folder(&self, _: &[std::path::PathBuf], answer: kompoz::ui::shell::ShellAnswer) {
+        answer.give(Err(ShellError::Unsupported));
+    }
+    fn open(&self, _: &str, answer: kompoz::ui::shell::ShellAnswer) {
+        answer.give(Err(ShellError::Unsupported));
+    }
+    fn open_app(&self, package_name: &str) -> OpenAppResult {
+        assert_eq!(package_name, "com.example.gallery");
+        assert!(self.sent.get() > 0, "the message sent first");
+        if self.installed.get() { OpenAppResult::Opened } else { OpenAppResult::NotFound }
+    }
+}
+
+fn show_in_gallery(kotlin: bool) {
+    let sent = Rc::new(Cell::new(0));
+    let apps = Rc::new(Apps { installed: Cell::new(false), sent: sent.clone() });
+    let counter = sent.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let counter = counter.clone();
+        let send = move || counter.set(counter.get() + 1);
+        if kotlin {
+            kotlin::ShowInGallery(send);
+        } else {
+            open_app::ShowInGallery(send);
+        }
+    }));
+    // A platform without apps by package name (the desktop's: no backend): the user told to open it.
+    kompoz::ui::shell::set_shell_backend(None);
+    rule.on_node_with_text("Show in the gallery").perform_click();
+    rule.on_node_with_text("Open the gallery yourself").assert_exists();
+    // Android, the gallery not installed (or not visible to the app), then installed: brought to the front.
+    kompoz::ui::shell::set_shell_backend(Some(apps.clone()));
+    rule.on_node_with_text("Show in the gallery").perform_click();
+    rule.on_node_with_text("Install the gallery to see it there").assert_exists();
+    apps.installed.set(true);
+    rule.on_node_with_text("Show in the gallery").perform_click();
+    rule.wait_for_idle();
+    assert!(!rule.drawn_texts().iter().any(|t| t.contains("gallery") && t != "Show in the gallery"));
+    assert_eq!(sent.get(), 3);
+    drop(rule);
+    kompoz::ui::shell::set_shell_backend(None);
+}
+
+fn open_app_kotlin() {
+    show_in_gallery(true);
+}
+fn open_app_rust() {
+    show_in_gallery(false);
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
+    backdrop_kotlin,
+    backdrop_rust,
+    glass_window_kotlin,
+    glass_window_rust,
+    title_bar_kotlin,
+    title_bar_rust,
     clipboard_kotlin,
     clipboard_rust,
     clipboard_watch_kotlin,
     clipboard_watch_rust,
+    context_menu_kotlin,
+    context_menu_rust,
+    night_mode_kotlin,
+    night_mode_rust,
     single_instance_kotlin,
     single_instance_rust,
     gpu_backend_kotlin,
     gpu_backend_rust,
     haptics_kotlin,
     haptics_rust,
+    audio_track_kotlin,
+    audio_track_rust,
     qr_kotlin,
     qr_rust,
     notifications_kotlin,
@@ -1027,6 +1813,22 @@ guide_examples::checks!(
     permissions_rust,
     storage_volumes_kotlin,
     storage_volumes_rust,
+    broadcast_kotlin,
+    broadcast_rust,
+    json_kotlin,
+    json_rust,
+    provider_call_kotlin,
+    provider_call_rust,
+    file_types_kotlin,
+    file_types_rust,
+    text_viewer_kotlin,
+    text_viewer_rust,
+    pdf_pages_kotlin,
+    pdf_pages_rust,
+    audio_tags_kotlin,
+    audio_tags_rust,
+    audio_spectrum_kotlin,
+    audio_spectrum_rust,
     dragdrop_kotlin,
     dragdrop_rust,
     files_kotlin,
@@ -1035,6 +1837,8 @@ guide_examples::checks!(
     authentication_rust,
     secrets_kotlin,
     secrets_rust,
+    datastore_kotlin,
+    datastore_rust,
     webview_kotlin,
     webview_rust,
     video_kotlin,
@@ -1043,10 +1847,14 @@ guide_examples::checks!(
     media_engine_rust,
     media_probe_kotlin,
     media_probe_rust,
+    video_cover_kotlin,
+    video_cover_rust,
     software_decoders_kotlin,
     software_decoders_rust,
     mpv_kotlin,
     mpv_rust,
     desktop_services_kotlin,
     desktop_services_rust,
+    open_app_kotlin,
+    open_app_rust,
 );

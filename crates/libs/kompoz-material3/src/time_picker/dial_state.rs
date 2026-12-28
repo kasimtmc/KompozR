@@ -1,5 +1,9 @@
 //! The dial's state (Compose's `AnalogTimePickerState`): the selector's angle animated round the dial, and the
 //! angle arithmetic that turns it into an hour or a minute.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/TimePicker.kt` (Copyright
+//! 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::*;
 

@@ -419,6 +419,13 @@ impl NodeCx {
         self.cell.layout_node().and_then(|n| n.owner()).map(|o| o.dispatcher())
     }
 
+    /// What the coroutines of the host it is in run with, while it is in one (Compose's `Owner.coroutineContext`):
+    /// its [`MotionDurationScale`](crate::motion_duration_scale::MotionDurationScale) the system's animator scale
+    /// where the platform has one (what Android's `ValueAnimator.areAnimatorsEnabled` is to a view).
+    pub fn effect_coroutine_context(&self) -> Option<kompoz_coroutines::CoroutineContext> {
+        self.cell.layout_node().and_then(|n| n.owner()).map(|o| o.effect_coroutine_context())
+    }
+
     /// A scope for its coroutines: made when first asked for, cancelled when the node is detached (Compose's
     /// `Modifier.Node.coroutineScope`), running them in its host's effect context (Compose's
     /// `Owner.coroutineContext`). Panics on a node that isn't attached.
@@ -901,6 +908,10 @@ impl NodeHandle {
     pub fn dispatcher(&self) -> Option<kompoz_coroutines::Dispatcher> {
         self.cx().and_then(|c| c.dispatcher())
     }
+    /// Its host's coroutine context (see [`NodeCx::effect_coroutine_context`]).
+    pub fn effect_coroutine_context(&self) -> Option<kompoz_coroutines::CoroutineContext> {
+        self.cx().and_then(|c| c.effect_coroutine_context())
+    }
     /// The node's coroutine scope (see [`NodeCx::coroutine_scope`]); none once it is gone or detached.
     pub fn coroutine_scope(&self) -> Option<CoroutineScope> {
         self.cx().filter(|c| c.is_attached()).map(|c| c.coroutine_scope())
@@ -1005,6 +1016,8 @@ pub trait TraversableNode: kompoz_runtime::kt::KtClassOf {
 }
 
 /// What a traversal does after a node (Compose's TraversableNode.Companion.TraverseDescendantsAction).
+///
+/// Kotlin: `TraversableNode.Companion.TraverseDescendantsAction`
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TraversalDecision {
     ContinueTraversal,

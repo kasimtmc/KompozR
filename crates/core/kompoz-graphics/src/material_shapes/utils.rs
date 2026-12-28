@@ -1,5 +1,8 @@
 //! What the shapes library works with (androidx.graphics.shapes' Utils and Point): points as offsets, Kotlin's
 //! float math (worked out in double, as the JVM does), the epsilons it compares with.
+//!
+//! Translated from AndroidX graphics-shapes' `androidx/graphics/shapes/Utils.kt` (Copyright 2022 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::geometry::Offset;
 

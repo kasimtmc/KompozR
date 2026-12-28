@@ -3,6 +3,9 @@
 //! items, its measure policy (the cells worked out for the constraints, the first visible item's line found again
 //! by key), its modifiers (remeasurement, waiting for the first layout, semantics, beyond-bounds layout, item
 //! animations, a scrollable area of its state).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/grid/LazyGrid.kt` (Copyright 2021 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::cells::LazyGridSlotsProvider;
 use super::dsl::LazyGridScope;

@@ -22,6 +22,7 @@ kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
 kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-test = { path = "../kompoz-test" }
 kompoz-ui = { path = "../kompoz-ui" }
+kompoz-test-runner = { path = "../kompoz-test-runner" }
 
 [[test]]
 name = "navigationevent"

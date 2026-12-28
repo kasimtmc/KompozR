@@ -3,6 +3,9 @@
 //! "H" and one line tall (`text_field_min_size`), and as tall as its min and max lines say
 //! (`height_in_lines`); a state-based single-line field is as tall as its laid out line
 //! (`height_for_single_line_field`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/HeightInLinesModifier.kt` (Copyright 2026 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::input::internal::TextLayoutState;
 use kompoz_graphics::{Constraints, Density, Dp, IntSize, LayoutDirection};

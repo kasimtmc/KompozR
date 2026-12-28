@@ -18,13 +18,12 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 use kompoz::ui::input::PointerType;
 use kompoz::ui::semantics::SemanticsProperties;
-use kompoz::ui::text::remember_text_measurer;
 use std::rc::Rc;
 
 // (the samples' TooltipBox types its position provider with the window's trait)
 use kompoz::ui::window::PopupPositionProvider;
 
-kompoz_file!("tests/kt/material_fields.kt");
+kompoz_file!("tests/kr/material_fields.kr");
 
 fn bounds(rule: &KompozTestRule, tag: &str) -> Rect {
     rule.on_node_with_tag(tag).get_unclipped_bounds_in_root()

@@ -1,5 +1,8 @@
 //! UriDeepLinkMatcher.kt: a matcher of a URI pattern ([`UriDeepLinkMatcher`]) and its results ([`UriMatchResult`]),
 //! the pattern's parts as regexes (`UriPatternParser`), a request's arguments by them (`UriRequestParser`).
+//!
+//! Translated from AndroidX's `androidx/navigation3/runtime/deeplink/UriDeepLinkMatcher.kt` (Copyright 2026 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::decoder::DeepLinkDecoder;
 use super::matcher::{DeepLinkFilter, DeepLinkMatcher, MatchResultOf, equals_ignore_case};

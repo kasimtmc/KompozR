@@ -15,6 +15,8 @@ mod imports {
             body: *const u8,
             length: usize,
             silent: u32,
+            icon: *const u8,
+            icon_length: usize,
         );
         pub(super) fn web_notify_close(id: i32);
         pub(super) fn web_notify_end(id: i32);
@@ -25,10 +27,22 @@ mod imports {
 
 /// The app's notification `id` shown by the Notification API (where the user allowed it; in place of the one shown
 /// under the same id, silently — no sound, no banner of its own — where `silent`; the page shows an id's at most once
-/// a second, the last always); clicked, it is a `notification` record.
-pub fn notify(id: i32, title: &str, body: &str, silent: bool) {
+/// a second, the last always); clicked, it is a `notification` record. `icon`: its own picture's URL (empty: the
+/// page's icon).
+pub fn notify(id: i32, title: &str, body: &str, silent: bool, icon: &str) {
     // SAFETY: a number, each string's bytes at its pointer, a number.
-    unsafe { imports::web_notify(id, title.as_ptr(), title.len(), body.as_ptr(), body.len(), silent as u32) }
+    unsafe {
+        imports::web_notify(
+            id,
+            title.as_ptr(),
+            title.len(),
+            body.as_ptr(),
+            body.len(),
+            silent as u32,
+            icon.as_ptr(),
+            icon.len(),
+        )
+    }
 }
 
 /// The app's notification `id` closed.

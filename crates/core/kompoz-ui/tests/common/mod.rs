@@ -7,25 +7,7 @@
 /// run (all if none).
 pub fn run(tests: &[(&str, fn())]) {
     kompoz_runtime::set_ui_thread();
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = Vec::new();
-    let mut ran = 0;
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        ran += 1;
-        if std::panic::catch_unwind(test).is_err() {
-            failed.push(*name);
-            println!("FAILED {name}");
-        } else {
-            println!("ok     {name}");
-        }
-    }
-    println!("\n{ran} run, {} failed", failed.len());
-    if !failed.is_empty() {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(tests);
 }
 
 #[macro_export]
@@ -46,4 +28,18 @@ pub fn settle(rule: &kompoz_test::KompozTestRule) {
     clock.set_auto_advance(true);
     rule.wait_for_idle();
     clock.set_auto_advance(was);
+}
+
+/// A shape's shadow (dp) that draws as `s` (px) at the tests' density, 1.
+pub fn dp_shadow(s: &kompoz_graphics::Shadow) -> kompoz_graphics::ShapeShadow {
+    use kompoz_graphics::{Dp, DpOffset, ShapeShadow};
+    ShapeShadow::new(
+        Dp(s.blur_radius),
+        Dp(s.spread),
+        DpOffset::new(Dp(s.offset.x), Dp(s.offset.y)),
+        s.color,
+        s.brush.clone(),
+        s.alpha,
+        s.blend_mode,
+    )
 }

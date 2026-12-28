@@ -511,6 +511,36 @@ fn strings_and_right_to_left_languages() {
     assert_eq!(rule.host().strings(), Strings::turkish());
 }
 
+fn date_formats_follow_the_apps_language_and_the_users_clock() {
+    // rememberDateFormat: the app's language's patterns, made again as it or the system's clock changes.
+    use kompoz_runtime::kt::DateFormat;
+    use kompoz_ui::text_format::remember_date_format;
+    let log = new_log();
+    let l = log.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        push(&l, remember_date_format(Some(DateFormat::SHORT), Some(DateFormat::SHORT)).to_pattern())
+    }));
+    // (where the platform says nothing, the system's own word, if it has one: Windows' user's time format; else
+    // Turkish's own clock)
+    let (h24, h12) = ("d.MM.y HH:mm", "d.MM.y h:mm\u{202f}a");
+    let system = || match kompoz_runtime::environment::system_24_hour_format() {
+        Some(false) => h12,
+        _ => h24,
+    };
+    rule.host().set_strings(Strings::for_language("tr"));
+    rule.wait_for_idle();
+    let first = system();
+    kompoz_runtime::environment::set_system_24_hour_format(Some(false));
+    rule.wait_for_idle();
+    kompoz_runtime::environment::set_system_24_hour_format(Some(true));
+    rule.wait_for_idle();
+    kompoz_runtime::environment::set_system_24_hour_format(None);
+    rule.wait_for_idle();
+    let patterns = taken(&log);
+    assert_eq!(patterns.len(), 5, "{patterns:?}");
+    assert_eq!(&patterns[1..], [first, h12, h24, system()]);
+}
+
 fn accessibility_inspection_and_the_screen() {
     // Compose's LocalAccessibilityManager (the desktop's: timeouts as they are), LocalInspectionMode (off unless
     // provided), a layout's position on the screen (the window's position added), a node's required density and
@@ -574,7 +604,7 @@ fn palettes_reach_their_locals() {
     let palette = DynamicTonalPalette::from_seed(Color::from_argb(0xff3366cc));
     rule.host().set_dynamic_tonal_palette(Some(palette));
     rule.wait_for_idle();
-    rule.host().set_wallpaper_tonal_palette(Some(palette));
+    kompoz_ui::platform::set_wallpaper_tonal_palette(Some(palette));
     rule.wait_for_idle();
     rule.host().set_dynamic_tonal_palette(Some(palette)); // (the same: nothing composed)
     rule.wait_for_idle();
@@ -855,7 +885,159 @@ fn picture_in_picture_through_the_activity() {
     assert_eq!(h.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_LANDSCAPE);
 }
 
+/// A platform with system bars (Android's): the edge to edge looks it is told.
+struct BarsPlatform(Rc<RefCell<Vec<kompoz_ui::edge_to_edge::EdgeToEdgeStyle>>>);
+
+impl PlatformCallbacks for BarsPlatform {
+    fn enable_edge_to_edge(&self, style: kompoz_ui::edge_to_edge::EdgeToEdgeStyle) {
+        self.0.borrow_mut().push(style);
+    }
+}
+
+fn system_bars_follow_the_apps_theme_edge_to_edge() {
+    // As Compose's apps (NowInAndroid): `enableEdgeToEdge` in an effect keyed on the app's dark theme, its styles
+    // detecting the theme; the platform told each look, again when the system's night mode changes for a style that
+    // follows it, not told what it was told already.
+    use kompoz_lifecycle::LocalActivity;
+    use kompoz_ui::edge_to_edge::EdgeToEdgeStyle;
+    use kompoz_ui::{DefaultDarkScrim, DefaultLightScrim, EnableEdgeToEdge, SystemBarStyle};
+    let dark_theme = mutable_state_of(false);
+    let follow_system = mutable_state_of(false);
+    let (d, f) = (dark_theme.clone(), follow_system.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let activity = LocalActivity.current();
+        let dark = d.get();
+        let follow = f.get();
+        DisposableEffect((dark, follow), move || {
+            if let Some(activity) = &activity {
+                if follow {
+                    // (androidx's default styles: the night mode's)
+                    named_args!(activity.enable_edge_to_edge());
+                } else {
+                    named_args!(activity.enable_edge_to_edge(
+                        status_bar_style = SystemBarStyle::auto_with(0, 0, move |_| dark),
+                        navigation_bar_style =
+                            SystemBarStyle::auto_with(DefaultLightScrim, DefaultDarkScrim, move |_| dark),
+                    ));
+                }
+            }
+            on_dispose(|| {})
+        });
+        Text("App");
+    }));
+    let told = Rc::new(RefCell::new(Vec::new()));
+    let h = rule.host();
+    h.set_callbacks(Rc::new(BarsPlatform(told.clone())));
+    let look = |light| EdgeToEdgeStyle {
+        status_bar_scrim: 0,
+        navigation_bar_scrim: 0,
+        navigation_bar_contrast_enforced: true,
+        light_status_bars: light,
+        light_navigation_bars: light,
+    };
+    // (the effect ran before the platform was set: enabled again, as an app's first frame with its platform)
+    dark_theme.set(true);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last(), Some(&look(false)));
+    dark_theme.set(false);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last(), Some(&look(true)));
+    // The app's theme, not the system's: the night mode changes nothing.
+    let count = told.borrow().len();
+    h.set_system_dark_theme(true);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().len(), count);
+    // Styles following the night mode: dark now, light again with the system.
+    follow_system.set(true);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last(), Some(&look(false)));
+    h.set_system_dark_theme(false);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last(), Some(&look(true)));
+    let count = told.borrow().len();
+    h.set_system_dark_theme(false);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().len(), count);
+}
+
+/// A platform that shows context menus: the night modes it is told, whether each menu was asked dark, the text
+/// color of the form asked.
+#[derive(Default)]
+struct NightPlatform {
+    modes: RefCell<Vec<kompoz_ui::night_mode::NightMode>>,
+    menus: RefCell<Vec<bool>>,
+}
+
+impl PlatformCallbacks for NightPlatform {
+    fn night_mode_changed(&self, mode: kompoz_ui::night_mode::NightMode) {
+        self.modes.borrow_mut().push(mode);
+    }
+    fn show_context_menu(&self, menu: &kompoz_ui::context_menu::PlatformContextMenuRequest<'_>) -> bool {
+        self.menus.borrow_mut().push(menu.dark);
+        true
+    }
+    fn context_menu_content_color(
+        &self,
+        _: kompoz_ui::context_menu::PlatformContextMenuStyle,
+        dark: bool,
+    ) -> Option<Color> {
+        Some(if dark { Color::White } else { Color::Black })
+    }
+}
+
+fn the_apps_night_mode_decides_the_theme_and_reaches_the_platform() {
+    // (stage 20) Raf's case: the system dark, the app light by its own choice — `is_system_in_dark_theme`,
+    // LocalConfiguration's night bits, the platform's context menus (asked light, their text color the light
+    // form's) and the platform itself (told each mode set) follow the app; following the system again, the system.
+    use kompoz_ui::configuration::{Configuration, LocalConfiguration};
+    use kompoz_ui::context_menu::{LocalPlatformContextMenu, PlatformContextMenuStyle};
+    use kompoz_ui::night_mode::{NightMode, default_night_mode, set_default_night_mode};
+    use kompoz_ui::platform::{SystemTheme, current_system_theme, is_system_in_dark_theme};
+    let seen = Rc::new(RefCell::new((false, 0, None)));
+    let s = seen.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let menu = LocalPlatformContextMenu.current();
+        let night = LocalConfiguration.current().ui_mode() & Configuration::UI_MODE_NIGHT_MASK;
+        *s.borrow_mut() = (is_system_in_dark_theme(), night, menu.content_color(PlatformContextMenuStyle::Menu));
+        Text("App");
+    }));
+    let platform = Rc::new(NightPlatform::default());
+    let h = rule.host();
+    h.set_callbacks(platform.clone());
+    h.set_system_dark_theme(true);
+    rule.wait_for_idle();
+    assert_eq!(*seen.borrow(), (true, Configuration::UI_MODE_NIGHT_YES, Some(Color::White)));
+    assert!(platform.modes.borrow().is_empty(), "not set: nothing told");
+    set_default_night_mode(NightMode::No);
+    rule.wait_for_idle();
+    assert_eq!(default_night_mode(), NightMode::No);
+    assert_eq!(*seen.borrow(), (false, Configuration::UI_MODE_NIGHT_NO, Some(Color::Black)));
+    assert_eq!(current_system_theme(), SystemTheme::Light);
+    let open = || vec![kompoz_ui::window::MenuItem::item("Open", || {})];
+    h.platform_context_menu().show(Rect::Zero, open(), || {});
+    // The system changing its theme changes nothing while the app decides.
+    h.set_system_dark_theme(false);
+    h.set_system_dark_theme(true);
+    rule.wait_for_idle();
+    assert!(!seen.borrow().0);
+    set_default_night_mode(NightMode::Yes);
+    h.set_system_dark_theme(false);
+    rule.wait_for_idle();
+    assert_eq!(*seen.borrow(), (true, Configuration::UI_MODE_NIGHT_YES, Some(Color::White)));
+    h.platform_context_menu().show(Rect::Zero, open(), || {});
+    set_default_night_mode(NightMode::FollowSystem);
+    rule.wait_for_idle();
+    assert_eq!(*seen.borrow(), (false, Configuration::UI_MODE_NIGHT_NO, Some(Color::Black)));
+    assert_eq!(*platform.modes.borrow(), [NightMode::No, NightMode::Yes, NightMode::FollowSystem]);
+    assert_eq!(*platform.menus.borrow(), [false, true]);
+    // A platform given to a host after the app set its night mode is told it at once.
+    let late = Rc::new(NightPlatform::default());
+    h.set_callbacks(late.clone());
+    assert_eq!(*late.modes.borrow(), [NightMode::FollowSystem]);
+}
+
 tests!(
+    the_apps_night_mode_decides_the_theme_and_reaches_the_platform,
     edit_commands_apply_as_composes_editing_buffer,
     input_methods_place_the_caret_inside_their_composing_text,
     text_input_sessions_take_what_the_input_method_does,
@@ -865,6 +1047,7 @@ tests!(
     zooms_and_pinches_are_scale_events,
     drags_from_outside_reach_the_targets_under_them,
     strings_and_right_to_left_languages,
+    date_formats_follow_the_apps_language_and_the_users_clock,
     accessibility_inspection_and_the_screen,
     palettes_reach_their_locals,
     the_media_scope_follows_the_window_and_the_device,
@@ -873,4 +1056,5 @@ tests!(
     frames_are_wanted_for_what_shows,
     a_video_players_window_controls_hold_while_laid_out,
     picture_in_picture_through_the_activity,
+    system_bars_follow_the_apps_theme_edge_to_edge,
 );

@@ -615,6 +615,114 @@ fn stop_rewinds_pauses_and_keeps_the_media() {
     });
 }
 
+/// (stage 20) A media that can't be sought in (a live stream served as one progressive file) has no start to go back
+/// to: stop() releases its session — its connection closed —, as Media3's `ExoPlayer.stop()`, the item and the
+/// playlist kept; play() opens it anew (Media3's `prepare()`), a new session, from its start.
+fn stop_releases_an_unseekable_media_and_play_opens_it_anew() {
+    traced(|c| {
+        let p = &c.player;
+        let live = MediaInfo { seekable: false, ..MediaInfo::new(0, 320, 240) };
+        open(p, "http://phone.local/live.mp4", PLAY);
+        c.run_current();
+        let first = c.last();
+        first.listener().on_ready(live.clone());
+        c.run_current();
+        assert!(p.is_playing() && !p.is_seekable());
+        first.set_position_ms(42_000);
+        c.advance_time_by(POSITION_TICK_MS + 1);
+        c.run_current();
+        assert_eq!(p.current_time(), 42.0);
+        p.stop();
+        // (what is read says so at once)
+        assert!(!p.is_playing());
+        assert_eq!((p.current_time(), p.slider_pos()), (0.0, 0.0));
+        assert!(p.has_media() && !p.is_loading());
+        assert!(!first.released(), "released on the serialized queue");
+        c.run_current();
+        assert!(first.released(), "{:?}", first.commands());
+        assert!(!first.commands().iter().any(|c| c.starts_with("seek")), "{:?}", first.commands());
+        assert_eq!(c.engine.sessions().len(), 1, "nothing opened until play()");
+        assert_eq!((p.current_index(), p.playlist().len()), (0, 1));
+        assert!(p.has_media() && !p.is_playing() && !p.is_loading() && p.error().is_none());
+        assert!(p.tracks().is_empty());
+        assert_eq!(
+            c.trace().last(),
+            Some(&PlayerTrace::State { has_media: true, is_loading: false, is_playing: false, error: None })
+        );
+        // (the released session's events are none of the state's; the position stays at 0)
+        let (ended, on_ended) = counter();
+        p.set_on_playback_ended(Some(on_ended));
+        first.listener().on_buffering(true);
+        first.listener().on_ended();
+        c.advance_time_by(POSITION_TICK_MS * 3);
+        c.run_current();
+        assert_eq!((ended.get(), p.current_time(), p.is_loading()), (0, 0.0, false));
+        // (a seek has nowhere to go; pause and stop again change nothing)
+        p.seek_to_millis(1_000);
+        p.pause();
+        p.stop();
+        c.run_current();
+        assert_eq!((c.engine.sessions().len(), p.current_time()), (1, 0.0));
+        p.play();
+        assert!(p.is_loading() && !p.has_media() && !p.is_playing(), "opening anew");
+        c.run_current();
+        let second = c.last();
+        assert_eq!(c.engine.sessions().len(), 2);
+        assert_eq!(second.uri(), "http://phone.local/live.mp4");
+        second.listener().on_ready(live);
+        c.run_current();
+        assert!(p.has_media() && p.is_playing() && !p.is_loading());
+        assert_eq!(second.commands().last().unwrap(), "play");
+        assert!(!second.commands().iter().any(|c| c.starts_with("seek")), "{:?}", second.commands());
+        assert_eq!(p.current_index(), 0);
+    });
+}
+
+/// (stage 20) stop() while a media is still opening (its seekability not known yet) releases it too; play() opens it
+/// anew, and any other open (next, a new playlist) forgets the stop.
+fn stop_while_opening_releases_it_and_play_opens_it_anew() {
+    contract(|c| {
+        let p = &c.player;
+        open(p, "http://phone.local/live.mp4", PLAY);
+        // (stopped before the queue even opened it)
+        p.stop();
+        assert!(!p.is_loading() && !p.has_media() && !p.is_playing());
+        c.run_current();
+        let first = c.last();
+        assert!(first.released());
+        first.ready(0, 320, 240);
+        c.run_current();
+        assert!(!p.has_media() && !p.is_loading(), "the released session's ready is ignored");
+        p.play();
+        c.run_current();
+        let second = c.last();
+        assert_eq!(c.engine.sessions().len(), 2);
+        second.ready(10_000, 320, 240);
+        c.run_current();
+        assert!(p.has_media() && p.is_playing());
+        // (once ready, a seekable media keeps its session on stop: paused at its start)
+        p.stop();
+        c.run_current();
+        assert!(!second.released());
+        let commands = second.commands();
+        assert_eq!(commands[commands.len() - 2..], ["pause", "seek:0"]);
+        // (another open after a releasing stop opens what it asks for, once)
+        playlist(p, vec![MediaItem::new("http://phone.local/a.mp4"), MediaItem::new("file:///b.mp4")], 0, PLAY);
+        c.run_current();
+        p.stop();
+        c.run_current();
+        p.next();
+        c.run_current();
+        assert_eq!(c.last().uri(), "file:///b.mp4");
+        assert_eq!(c.engine.sessions().len(), 4);
+        c.last().ready(10_000, 320, 240);
+        c.run_current();
+        // (stopped, it opens paused, as next() after any stop does)
+        assert!(p.has_media() && !p.is_playing());
+        assert_eq!(p.current_index(), 1);
+    });
+}
+
 fn restart_after_the_end_plays_from_the_start() {
     contract(|c| {
         let p = &c.player;
@@ -857,6 +965,45 @@ fn tracks_cues_and_key_frame_seeks() {
         c.run_current();
         assert_eq!(p.position_ms(), 4_000, "a key-frame seek lands on the key frame");
     });
+}
+
+/// (KompozR's own) An engine's tracks come before its ready (ExoPlayer's onTracksChanged before STATE_READY): a UI
+/// that reads them as the media gets ready sees them, whichever way the engine reports the two — one after the
+/// other from its thread, or together.
+fn the_tracks_are_known_as_the_media_gets_ready() {
+    let audio = MediaTrack { language: Some("en".into()), selected: true, ..MediaTrack::new("a:0", TrackType::AUDIO) };
+    let text = MediaTrack { language: Some("tr".into()), ..MediaTrack::new("t:0", TrackType::TEXT) };
+    let tracks = vec![audio, text];
+    for together in [false, true] {
+        contract(|c| {
+            let p = &c.player;
+            // What a UI reading the tracks as the state turns ready (the trace's first state with the media) sees.
+            let seen = Rc::new(RefCell::new(None));
+            let (reader, record) = (p.clone(), seen.clone());
+            p.set_trace_observer(Some(Rc::new(move |t| {
+                if let PlayerTrace::State { has_media: true, .. } = t
+                    && record.borrow().is_none()
+                {
+                    *record.borrow_mut() = Some(reader.tracks());
+                }
+            })));
+            open(p, "file:///clip.mp4", PLAY);
+            c.run_current();
+            let s = c.last();
+            let info = MediaInfo::new(10_000, 320, 240);
+            if together {
+                s.listener().on_tracks_and_ready(tracks.clone(), info);
+            } else {
+                s.listener().on_tracks(tracks.clone());
+                s.listener().on_ready(info);
+            }
+            c.run_current();
+            assert!(p.has_media());
+            assert_eq!(seen.borrow().as_ref(), Some(&tracks), "ready knows its tracks (together: {together})");
+            assert_eq!(p.tracks(), tracks);
+            p.set_trace_observer(None);
+        });
+    }
 }
 
 // ---- PlaylistContractTest ----
@@ -1232,7 +1379,9 @@ fn video_metadata() {
 }
 
 /// (KompozR's own) Without a platform engine, media play on the clock (stage 19: `clocked`): a file there plays, one
-/// that isn't fails with a source error; a test engine installed is what `create_media_playback_state` opens through.
+/// that isn't fails with a source error; an http(s) URL it wasn't given fails as on a device offline (it fetches
+/// nothing: ExoPlayer's connection failure, the network's error); a test engine installed is what
+/// `create_media_playback_state` opens through.
 fn the_platforms_engine_or_the_clock() {
     let dispatcher = Dispatcher::new();
     dispatcher.make_main();
@@ -1241,6 +1390,13 @@ fn the_platforms_engine_or_the_clock() {
     open(&p, "a.mp4", PLAY);
     dispatcher.run_ready();
     assert!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "{:?}", p.error());
+    open(&p, "http://127.0.0.1:9/clip.mkv", PLAY);
+    dispatcher.run_ready();
+    assert!(
+        matches!(p.error(), Some(VideoPlayerError::NetworkError { ref message }) if message.contains("127.0.0.1:9")),
+        "a URL: {:?}",
+        p.error()
+    );
     p.dispose();
     let p = kompoz_runtime::named_args!(create_media_playback_state());
     open(&p, &format!("{}/../kompoz-media/tests/media/tone.flac", env!("CARGO_MANIFEST_DIR")), PLAY);
@@ -1302,6 +1458,14 @@ fn main() {
         ("looping_restarts_and_calls_on_restart", looping_restarts_and_calls_on_restart),
         ("a_native_loop_is_delegated_and_reported_the_same_way", a_native_loop_is_delegated_and_reported_the_same_way),
         ("stop_rewinds_pauses_and_keeps_the_media", stop_rewinds_pauses_and_keeps_the_media),
+        (
+            "stop_releases_an_unseekable_media_and_play_opens_it_anew",
+            stop_releases_an_unseekable_media_and_play_opens_it_anew,
+        ),
+        (
+            "stop_while_opening_releases_it_and_play_opens_it_anew",
+            stop_while_opening_releases_it_and_play_opens_it_anew,
+        ),
         ("restart_after_the_end_plays_from_the_start", restart_after_the_end_plays_from_the_start),
         ("a_pause_by_the_engine_is_reflected_and_stays", a_pause_by_the_engine_is_reflected_and_stays),
         ("buffering_is_loading", buffering_is_loading),
@@ -1325,6 +1489,7 @@ fn main() {
         ("assets_resolve_through_the_engine", assets_resolve_through_the_engine),
         ("millisecond_seeks_land_exactly_and_clamp", millisecond_seeks_land_exactly_and_clamp),
         ("tracks_cues_and_key_frame_seeks", tracks_cues_and_key_frame_seeks),
+        ("the_tracks_are_known_as_the_media_gets_ready", the_tracks_are_known_as_the_media_gets_ready),
         (
             "the_next_item_is_prepared_ahead_and_swapped_in_without_loading",
             the_next_item_is_prepared_ahead_and_swapped_in_without_loading,
@@ -1354,21 +1519,5 @@ fn main() {
         ("video_metadata", video_metadata),
         ("the_platforms_engine_or_the_clock", the_platforms_engine_or_the_clock),
     ];
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = Vec::new();
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        if std::panic::catch_unwind(test).is_err() {
-            failed.push(*name);
-            println!("FAILED {name}");
-        } else {
-            println!("ok     {name}");
-        }
-    }
-    println!("\n{} failed", failed.len());
-    if !failed.is_empty() {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(tests);
 }

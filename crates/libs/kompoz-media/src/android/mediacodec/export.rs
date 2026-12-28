@@ -1,7 +1,8 @@
 //! The media transformer's Android side (kompoz-media-engine's `export` contract): media decoded by MediaCodec
 //! (pictures into an ImageReader — hardware buffers the renderer samples, or planes in memory — sound as PCM), the
 //! output encoded by MediaCodec's encoders (H.264 or HEVC, HDR as HEVC Main 10 with its colours and metadata; AAC)
-//! from buffers in memory and written by MediaMuxer.
+//! from buffers in memory and written by MediaMuxer, or (stage 20) as fragmented MP4 by KompozR's own muxer
+//! (kompoz-media-engine's `FragmentedMp4Muxer`: MediaMuxer writes no fragments an app can have as they are made).
 
 use super::ffi::*;
 use super::frames;
@@ -9,9 +10,11 @@ use super::source::Source;
 use crate::android::ndk_media::{self, VideoDecoderChoice};
 use kompoz_media_engine::TrackType;
 use kompoz_media_engine::export::{
-    AudioDecoder, AudioEncoding, ExportPlatform, MediaSink, PcmFormat, SinkResult, SinkSettings, VideoDecoder,
-    VideoEncoding, VideoTrackInfo, YuvLayout,
+    AudioDecoder, AudioEncoding, ExportPlatform, MediaSink, PcmFormat, SinkOutput, SinkResult, SinkSettings,
+    VideoDecoder, VideoEncoding, VideoTrackInfo, YuvLayout,
 };
+use kompoz_media_engine::fragmented_mp4::FragmentedMp4Muxer;
+use kompoz_media_engine::mp4;
 use kompoz_video::{ColorTransfer, GpuVideoFrame, HdrMetadata};
 use std::sync::Arc;
 
@@ -45,7 +48,7 @@ struct Video {
     reader: Arc<ImageReader>,
     reader_format: i32,
     hardware: bool,
-    desc: crate::android::media3::VideoDescription,
+    desc: crate::android::wire::VideoDescription,
     /// What the description was made of (followed as the decoder's output format changes).
     format: crate::android::ndk_media::TrackFormat,
     forced: Option<(ColorTransfer, kompoz_media_engine::ColorPrimaries, kompoz_media_engine::YCbCrMatrix)>,
@@ -253,13 +256,19 @@ fn hdr_static_info(m: &HdrMetadata) -> Vec<u8> {
     out
 }
 
-fn video_format(v: &VideoEncoding) -> Option<Format> {
+/// `v`'s encoder format, a key frame each `key_frame_interval_us` (whole seconds as MediaFormat first took them,
+/// else in a float, as Android 7.1 and later take them).
+fn video_format(v: &VideoEncoding, key_frame_interval_us: i64) -> Option<Format> {
     let f = Format::new()?;
     f.set_string(c"mime", &v.mime);
     f.set_int(c"width", v.width);
     f.set_int(c"height", v.height);
     f.set_float(c"frame-rate", v.frame_rate);
-    f.set_int(c"i-frame-interval", 1);
+    if key_frame_interval_us % 1_000_000 == 0 {
+        f.set_int(c"i-frame-interval", (key_frame_interval_us / 1_000_000).max(1) as i32);
+    } else {
+        f.set_float(c"i-frame-interval", key_frame_interval_us as f32 / 1e6);
+    }
     // (Media3's default: about 0.1 bits a pixel at 30 fps, more for HDR's 10 bits)
     let pixels = v.width as f32 * v.height as f32 * v.frame_rate;
     let bitrate = v.bitrate.unwrap_or((pixels * if v.hdr.is_some() { 0.14 } else { 0.1 }) as i32).max(500_000);
@@ -298,12 +307,13 @@ fn audio_format(a: &AudioEncoding) -> Option<Format> {
 }
 
 /// The frames a sound encoder (its output `format`) begins with before the sound: what it says, else AAC-LC's
-/// 2048 (c2.android.aac.encoder says nothing; 2048 measured on a phone, the FDK encoder's delay). Taken off the
-/// times, the first below 0: MediaMuxer then writes the edit list that leaves them unplayed, as Media3's muxers
-/// do for an encoder's delay. None before Android 11, whose MediaMuxer refuses times below 0 (Media3 there
-/// shifts the track back, the priming played).
-fn priming(format: &Format) -> i64 {
-    if crate::android::ndk::api_level() < 30 {
+/// 2048 (c2.android.aac.encoder says nothing; 2048 measured on a phone, the FDK encoder's delay). Into MediaMuxer:
+/// taken off the times, the first below 0, MediaMuxer then writing the edit list that leaves them unplayed, as
+/// Media3's muxers do for an encoder's delay; none before Android 11, whose MediaMuxer refuses times below 0 (Media3
+/// there shifts the track back, the priming played). (stage 20) Into KompozR's fragmented muxer (`own_muxer`): the
+/// track's edit list, on every version.
+fn priming(format: &Format, own_muxer: bool) -> i64 {
+    if !own_muxer && crate::android::ndk::api_level() < 30 {
         return 0;
     }
     match format.int(c"encoder-delay") {
@@ -324,11 +334,19 @@ struct Track {
     /// The sound encoder's priming (µs), taken off its times: the muxer writes the edit list that leaves it
     /// unplayed (the first sound otherwise 42.7 ms late at 48 kHz).
     delay_us: i64,
+    /// (stage 20) Its priming in frames, for KompozR's fragmented muxer's edit list (its times left as they are).
+    priming_frames: i64,
+}
+
+/// What the encoded samples are written by: MediaMuxer into an MP4 file, or (stage 20) KompozR's fragmented MP4
+/// muxer.
+enum Output {
+    File { muxer: Muxer, path: String },
+    Fragments { muxer: Option<FragmentedMp4Muxer>, settings: SinkSettings },
 }
 
 struct Sink {
-    path: String,
-    muxer: Muxer,
+    output: Output,
     video: Option<Track>,
     audio: Option<Track>,
     layout: Option<YuvLayout>,
@@ -341,6 +359,87 @@ struct Sink {
     audio_channels: usize,
 }
 
+impl Output {
+    /// A track of the encoder's output `format` (`video`'s or the sound's, its priming in frames), its index.
+    fn add_track(&mut self, video: bool, format: &Format, priming_frames: i64) -> Result<usize, String> {
+        match self {
+            Output::File { muxer, .. } => muxer.add_track(format).ok_or_else(|| "the muxer refused a track".into()),
+            Output::Fragments { muxer, settings } => {
+                let muxer = muxer.as_mut().ok_or("the muxer has ended")?;
+                let csd = |key: &std::ffi::CStr| format.buffer(key).unwrap_or_default();
+                let config = match (video, &settings.video, &settings.audio) {
+                    (true, Some(v), _) => {
+                        let sets = [csd(c"csd-0"), csd(c"csd-1")].concat();
+                        let codec = mp4::video_codec_of_parameter_sets(v.mime == "video/hevc", &sets)
+                            .ok_or_else(|| format!("the {} encoder gave no parameter sets", v.mime))?;
+                        v.track(codec, settings.orientation_degrees)
+                    }
+                    (false, _, Some(a)) => {
+                        let codec = if a.mime == "audio/opus" {
+                            let head = csd(c"csd-0");
+                            let config = mp4::opus_config_of_head(&head)
+                                .unwrap_or_else(|| mp4::opus_config(a.channels as u8, 312, a.sample_rate));
+                            mp4::Codec::Opus { config }
+                        } else {
+                            let config = csd(c"csd-0");
+                            let config = if config.is_empty() {
+                                let index =
+                                    mp4::AAC_FREQUENCIES.iter().position(|r| *r == a.sample_rate).unwrap_or(3) as u8;
+                                mp4::aac_config(2, index, a.channels as u8)
+                            } else {
+                                config
+                            };
+                            mp4::Codec::Aac { config }
+                        };
+                        a.track(codec, priming_frames.max(0) as u64)
+                    }
+                    _ => return Err("a track the export doesn't have".into()),
+                };
+                muxer.add_track(config)
+            }
+        }
+    }
+
+    fn start(&mut self) -> Result<(), String> {
+        match self {
+            Output::File { muxer, .. } => muxer.start().then_some(()).ok_or_else(|| "the muxer couldn't start".into()),
+            Output::Fragments { .. } => Ok(()),
+        }
+    }
+
+    /// A sample of `index` (an access unit of `video`'s, Annex B, written length-prefixed into fragments).
+    fn write(&mut self, index: usize, video: bool, bytes: &[u8], info: &AMediaCodecBufferInfo) -> Result<(), String> {
+        match self {
+            Output::File { muxer, .. } => {
+                muxer.write(index, bytes, info).then_some(()).ok_or_else(|| "the muxer refused a sample".into())
+            }
+            Output::Fragments { muxer, .. } => {
+                let muxer = muxer.as_mut().ok_or("the muxer has ended")?;
+                let key = !video || info.flags & AMEDIACODEC_BUFFER_FLAG_KEY_FRAME != 0;
+                let data = if video { mp4::length_prefixed(bytes) } else { bytes.to_vec() };
+                muxer.write_sample(index, &data, info.presentation_time_us, key)
+            }
+        }
+    }
+
+    /// Its end written, the bytes written.
+    fn stop(&mut self) -> Result<i64, String> {
+        match self {
+            Output::File { muxer, path } => {
+                if !muxer.stop() {
+                    return Err("the muxer couldn't write the file's end".into());
+                }
+                Ok(std::fs::metadata(&*path).map_or(0, |m| m.len() as i64))
+            }
+            Output::Fragments { muxer, .. } => Ok(muxer.take().ok_or("the muxer has ended")?.finish()? as i64),
+        }
+    }
+
+    fn own_muxer(&self) -> bool {
+        matches!(self, Output::Fragments { .. })
+    }
+}
+
 impl Sink {
     fn track(&mut self, video: bool) -> &mut Option<Track> {
         if video { &mut self.video } else { &mut self.audio }
@@ -350,6 +449,7 @@ impl Sink {
     fn drain(&mut self, video: bool, until_end: bool) -> Result<(), String> {
         let start = monotonic_ns();
         let rate = self.audio_rate.max(1) as i64;
+        let own_muxer = self.output.own_muxer();
         loop {
             let Some(t) = self.track(video).as_mut() else { return Ok(()) };
             if t.done {
@@ -362,7 +462,13 @@ impl Sink {
             if i == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED {
                 t.format = t.codec.output_format();
                 if !video && let Some(f) = &t.format {
-                    t.delay_us = priming(f) * 1_000_000 / rate;
+                    // (into MediaMuxer: taken off the times; into fragments: the track's edit list)
+                    let frames = priming(f, own_muxer);
+                    if own_muxer {
+                        t.priming_frames = frames;
+                    } else {
+                        t.delay_us = frames * 1_000_000 / rate;
+                    }
                 }
                 self.start_muxer()?;
                 continue;
@@ -385,11 +491,7 @@ impl Sink {
             if !bytes.is_empty() {
                 let index = t.index;
                 match (self.started, index) {
-                    (true, Some(index)) => {
-                        if !self.muxer.write(index, &bytes, &info) {
-                            return Err("the muxer refused a sample".into());
-                        }
-                    }
+                    (true, Some(index)) => self.output.write(index, video, &bytes, &info)?,
                     _ => self.pending.push((video, bytes, info)),
                 }
             }
@@ -405,20 +507,18 @@ impl Sink {
         if !ready {
             return Ok(());
         }
-        for t in [&mut self.video, &mut self.audio].into_iter().flatten() {
-            let f = t.format.as_ref().ok_or("no track format")?;
-            t.index = Some(self.muxer.add_track(f).ok_or("the muxer refused a track")?);
+        for (video, t) in [(true, &mut self.video), (false, &mut self.audio)] {
+            if let Some(t) = t {
+                let f = t.format.as_ref().ok_or("no track format")?;
+                t.index = Some(self.output.add_track(video, f, t.priming_frames)?);
+            }
         }
-        if !self.muxer.start() {
-            return Err("the muxer couldn't start".into());
-        }
+        self.output.start()?;
         self.started = true;
         for (video, bytes, info) in std::mem::take(&mut self.pending) {
             let index = if video { &self.video } else { &self.audio }.as_ref().and_then(|t| t.index);
-            if let Some(index) = index
-                && !self.muxer.write(index, &bytes, &info)
-            {
-                return Err("the muxer refused a sample".into());
+            if let Some(index) = index {
+                self.output.write(index, video, &bytes, &info)?;
             }
         }
         Ok(())
@@ -514,11 +614,9 @@ impl MediaSink for Sink {
         if !self.started {
             return Err("nothing was encoded".into());
         }
-        if !self.muxer.stop() {
-            return Err("the muxer couldn't write the file's end".into());
-        }
+        let file_size = self.output.stop()?;
         Ok(SinkResult {
-            file_size: std::fs::metadata(&self.path).map_or(0, |m| m.len() as i64),
+            file_size,
             video_encoder_name: self.video.as_ref().map(|t| t.name.clone()),
             audio_encoder_name: self.audio.as_ref().map(|t| t.name.clone()),
             video_frames: self.video_frames,
@@ -527,9 +625,15 @@ impl MediaSink for Sink {
     }
 
     fn abandon(self: Box<Self>) {
-        let path = self.path.clone();
+        // (fragments: the transformer abandons their output)
+        let path = match &self.output {
+            Output::File { path, .. } => Some(path.clone()),
+            Output::Fragments { .. } => None,
+        };
         drop(self);
-        let _ = std::fs::remove_file(path);
+        if let Some(path) = path {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }
 
@@ -630,11 +734,22 @@ impl ExportPlatform for AndroidExport {
     }
 
     fn create_sink(&self, settings: &SinkSettings) -> Result<Box<dyn MediaSink>, String> {
-        let fd = open_write(&settings.path).ok_or_else(|| format!("{} can't be written", settings.path))?;
-        let muxer = Muxer::mp4(fd).ok_or("no MediaMuxer")?;
-        if settings.orientation_degrees != 0 {
-            muxer.set_orientation(settings.orientation_degrees);
-        }
+        let output = match &settings.output {
+            SinkOutput::Mp4(path) => {
+                let fd = open_write(path).ok_or_else(|| format!("{path} can't be written"))?;
+                let muxer = Muxer::mp4(fd).ok_or("no MediaMuxer")?;
+                if settings.orientation_degrees != 0 {
+                    muxer.set_orientation(settings.orientation_degrees);
+                }
+                Output::File { muxer, path: path.clone() }
+            }
+            // (stage 20) KompozR's own muxer (MediaMuxer writes no fragments the app can have as they are made)
+            SinkOutput::FragmentedMp4 { output, fragment_duration_us } => Output::Fragments {
+                muxer: Some(FragmentedMp4Muxer::new(output.clone(), *fragment_duration_us)),
+                settings: settings.clone(),
+            },
+        };
+        let key_frame_interval_us = settings.output.key_frame_interval_us().unwrap_or(1_000_000);
         let start = |mime: &str, hdr: bool, format: Option<Format>| -> Result<Track, String> {
             let format = format.ok_or("no MediaFormat")?;
             let codec = Codec::encoder(mime, hdr).ok_or_else(|| format!("no {mime} encoder on this device"))?;
@@ -642,10 +757,10 @@ impl ExportPlatform for AndroidExport {
             if !codec.start_encoder(&format) {
                 return Err(format!("the {mime} encoder ({name}) refused its format"));
             }
-            Ok(Track { codec, name, index: None, format: None, done: false, delay_us: 0 })
+            Ok(Track { codec, name, index: None, format: None, done: false, delay_us: 0, priming_frames: 0 })
         };
         let video = match &settings.video {
-            Some(v) => Some(start(&v.mime, v.hdr.is_some(), video_format(v))?),
+            Some(v) => Some(start(&v.mime, v.hdr.is_some(), video_format(v, key_frame_interval_us))?),
             None => None,
         };
         let layout = match (&settings.video, &video) {
@@ -670,8 +785,7 @@ impl ExportPlatform for AndroidExport {
             None => None,
         };
         Ok(Box::new(Sink {
-            path: settings.path.clone(),
-            muxer,
+            output,
             video,
             audio,
             layout,

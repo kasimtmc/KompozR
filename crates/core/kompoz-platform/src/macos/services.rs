@@ -17,7 +17,8 @@ use objc2_app_kit::{
     NSColor, NSColorSpace, NSCursor, NSImage, NSScreen, NSWorkspace,
 };
 use objc2_foundation::{
-    NSArray, NSBundle, NSData, NSDictionary, NSLocale, NSObjectProtocol, NSSize, NSString, NSTimeZone, NSURL,
+    NSArray, NSBundle, NSData, NSDateFormatter, NSDictionary, NSLocale, NSObjectProtocol, NSSize, NSString, NSTimeZone,
+    NSURL,
 };
 use std::path::PathBuf;
 
@@ -28,6 +29,26 @@ pub fn dark_mode(app: &NSApplication) -> bool {
     let (aqua, dark) = unsafe { (NSAppearanceNameAqua, NSAppearanceNameDarkAqua) };
     let names = NSArray::from_slice(&[aqua, dark]);
     app.effectiveAppearance().bestMatchFromAppearancesWithNames(&names).is_some_and(|name| &*name == dark)
+}
+
+/// (stage 20) AppKit's Aqua (`dark` false) or Dark Aqua appearance.
+pub fn appearance(dark: bool) -> Option<Retained<objc2_app_kit::NSAppearance>> {
+    // SAFETY: AppKit's appearance names, static strings valid for the process.
+    let name = unsafe { if dark { NSAppearanceNameDarkAqua } else { NSAppearanceNameAqua } };
+    objc2_app_kit::NSAppearance::appearanceNamed(name)
+}
+
+/// (stage 20) The app's appearance as its night mode says (`NSApp.appearance`: Aqua, Dark Aqua, or none — the
+/// system's): its windows' frames, its menus, alerts and panels with it, and its views' effective appearance (what
+/// [`dark_mode`] reads, the views telling the change).
+pub fn set_night_mode(app: &NSApplication, mode: kompoz_ui::night_mode::NightMode) {
+    use kompoz_ui::night_mode::NightMode;
+    let appearance = match mode {
+        NightMode::FollowSystem => None,
+        NightMode::No => appearance(false),
+        NightMode::Yes => appearance(true),
+    };
+    app.setAppearance(appearance.as_deref());
 }
 
 /// The user's accent color (System Settings > Appearance; "multicolor" is the system's blue), in sRGB; none with
@@ -46,6 +67,11 @@ pub fn reduce_motion() -> bool {
     NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
 }
 
+/// (stage 20) Accessibility's Reduce transparency on: AppKit's visual effect views show a plain color, no blur.
+pub fn reduce_transparency() -> bool {
+    NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceTransparency()
+}
+
 /// The languages the user prefers (System Settings > Language & Region, "tr-TR" …) and the system's time zone, to
 /// the runtime's environment (what KompozR's locale and zones read where the environment says nothing).
 pub fn publish_locale() {
@@ -54,6 +80,15 @@ pub fn publish_locale() {
     NSTimeZone::resetSystemTimeZone();
     let zone = NSTimeZone::systemTimeZone().name().to_string();
     kompoz_runtime::environment::set_system_time_zone(Some(zone));
+    // The user's clock: the hours of the current locale's best pattern for "j" (System Settings' "24-hour time"
+    // makes it `HH`; changing it posts NSCurrentLocaleDidChangeNotification, which publishes again).
+    let pattern = NSDateFormatter::dateFormatFromTemplate_options_locale(
+        &NSString::from_str("j"),
+        0,
+        Some(&NSLocale::currentLocale()),
+    );
+    let hour_24 = pattern.map(|p| kompoz_runtime::environment::is_24_hour_pattern(&p.to_string()));
+    kompoz_runtime::environment::set_system_24_hour_format(hour_24);
 }
 
 /// The system's cursor for `icon` (a closed hand for moving; the wait cursor is the system's own to show). (The
@@ -69,6 +104,46 @@ pub fn cursor(icon: PointerIcon) -> Retained<NSCursor> {
         PointerIcon::ResizeHorizontal => NSCursor::resizeLeftRightCursor(),
         PointerIcon::ResizeVertical => NSCursor::resizeUpDownCursor(),
         PointerIcon::NotAllowed => NSCursor::operationNotAllowedCursor(),
+        PointerIcon::Resize(edge) => resize_cursor(edge),
+        PointerIcon::Hidden => empty_cursor(),
+    }
+}
+
+/// (stage 20) A cursor showing nothing (an empty 1 by 1 point image), set as the view's while the pointer is over
+/// what asks for none: the pointer hidden over the window alone (not `NSCursor.hide`'s counted hiding everywhere).
+fn empty_cursor() -> Retained<NSCursor> {
+    let image = NSImage::initWithSize(NSImage::alloc(), NSSize::new(1.0, 1.0));
+    NSCursor::initWithImage_hotSpot(NSCursor::alloc(), &image, objc2_foundation::NSPoint::new(0.0, 0.0))
+}
+
+/// (stage 20) The cursor for resizing a window's frame from `edge`: macOS 15's frame resize cursor for that position
+/// (outward and inward), else the older side cursors (a corner: the crosshair AppKit had for it before).
+#[allow(deprecated)]
+fn resize_cursor(edge: kompoz_ui::window::ResizeEdge) -> Retained<NSCursor> {
+    use kompoz_ui::window::ResizeEdge as E;
+    use objc2_app_kit::{NSCursorFrameResizeDirections, NSCursorFrameResizePosition as P};
+    let position = match edge {
+        E::Top => P::Top,
+        E::Bottom => P::Bottom,
+        E::Left => P::Left,
+        E::Right => P::Right,
+        E::TopLeft => P::TopLeft,
+        E::TopRight => P::TopRight,
+        E::BottomLeft => P::BottomLeft,
+        E::BottomRight => P::BottomRight,
+    };
+    // (macOS 15's frame resize cursors; before it, the side's cursors and a crosshair at the corners)
+    // SAFETY: `respondsToSelector:` asked of the NSCursor class, a selector and a BOOL.
+    let modern: bool = unsafe {
+        objc2::msg_send![objc2::class!(NSCursor), respondsToSelector: objc2::sel!(frameResizeCursorFromPosition:inDirections:)]
+    };
+    if modern {
+        return NSCursor::frameResizeCursorFromPosition_inDirections(position, NSCursorFrameResizeDirections::All);
+    }
+    match edge {
+        E::Left | E::Right => NSCursor::resizeLeftRightCursor(),
+        E::Top | E::Bottom => NSCursor::resizeUpDownCursor(),
+        _ => NSCursor::crosshairCursor(),
     }
 }
 

@@ -279,7 +279,11 @@ pub(crate) fn open_chrome(
 /// (stage 20) WebGL 2 on a renderer on the CPU, JSPI and wasm's exception references, in a profile of its own.
 /// `KOMPOZ_FIREFOX_HEADLESS=0` opens it on the display instead: headless Firefox on Linux has no GL of its own to
 /// make a WebGL context with ("Exhausted GL driver options"), so CI's WebGL 2 run has it on Xvfb (Mesa's GL there).
-pub(crate) fn open_firefox(out: &Path, url: &str) -> Result<Child, String> {
+/// (stage 20) `driven` (`web test`'s runs): WebDriver BiDi on a port of the system's choosing, its address in
+/// browser.log, the browser window's privileged script open to it (bidi.rs: an input method's composition through
+/// Gecko's TextInputProcessor), and the asynchronous clipboard read without asking (its paste button: a page's
+/// read, within a click the protocol made, as with the permission Chrome is given).
+pub(crate) fn open_firefox(out: &Path, url: &str, driven: bool) -> Result<Child, String> {
     let binary = std::env::var_os("KOMPOZ_FIREFOX")
         .map(PathBuf::from)
         .or_else(|| on_path(&["firefox", "firefox-esr"]))
@@ -311,13 +315,22 @@ pub(crate) fn open_firefox(out: &Path, url: &str) -> Result<Child, String> {
         ("datareporting.policy.dataSubmissionEnabled", "false"),
         ("toolkit.telemetry.reportingpolicy.firstRun", "false"),
     ];
-    let user: String = prefs.iter().map(|(name, value)| format!("user_pref(\"{name}\", {value});\n")).collect();
+    let clipboard = [
+        ("dom.events.asyncClipboard.readText", "true"),
+        ("dom.events.asyncClipboard.clipboardItem", "true"),
+        ("dom.events.testing.asyncClipboard", "true"),
+    ];
+    let prefs = prefs.iter().chain(if driven { &clipboard[..] } else { &[] });
+    let user: String = prefs.map(|(name, value)| format!("user_pref(\"{name}\", {value});\n")).collect();
     std::fs::write(profile.join("user.js"), user).map_err(|e| format!("user.js: {e}"))?;
     let log = browser_log(out)?;
     let headless = std::env::var("KOMPOZ_FIREFOX_HEADLESS").map_or(true, |v| v.trim() != "0");
     let mut firefox = Command::new(binary);
     if headless {
         firefox.arg("--headless");
+    }
+    if driven {
+        firefox.arg("--remote-debugging-port=0").env("MOZ_REMOTE_ALLOW_SYSTEM_ACCESS", "1");
     }
     firefox
         .args(["--no-remote", "--width=1000", "--height=1000", "--profile"])
@@ -400,10 +413,16 @@ impl Browser {
 
     /// Opened headless at `url`, its output into `out`'s browser.log (`gpu`: Chrome on the machine's GPU).
     pub(crate) fn open(self, out: &Path, url: &str, gpu: bool) -> Result<Child, String> {
-        self.open_in(out, url, gpu, None)
+        match self {
+            Browser::Chrome => open_chrome(out, url, gpu, None),
+            Browser::Firefox => open_firefox(out, url, false),
+            Browser::WebKit => open_webkit(out, url),
+        }
     }
 
-    /// As [`open`](Browser::open), in `languages` where given (Chrome's: the others are opened in the machine's).
+    /// As [`open`](Browser::open), in `languages` where given (Chrome's: the others are opened in the machine's), and
+    /// (stage 20) driven: `web test`'s hands (drive.rs) — Chrome's DevTools port is always open, Firefox's WebDriver
+    /// BiDi opened.
     pub(crate) fn open_in(
         self,
         out: &Path,
@@ -413,7 +432,7 @@ impl Browser {
     ) -> Result<Child, String> {
         match self {
             Browser::Chrome => open_chrome(out, url, gpu, languages),
-            Browser::Firefox => open_firefox(out, url),
+            Browser::Firefox => open_firefox(out, url, true),
             Browser::WebKit => open_webkit(out, url),
         }
     }

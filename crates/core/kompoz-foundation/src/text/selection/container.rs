@@ -3,6 +3,7 @@
 
 use super::handles::{OffsetProvider, SelectionHandle};
 use super::manager::{SelectionManager, calculate_selection_magnifier_center};
+use super::platform_selection_behaviors::{SelectedTextType, remember_platform_selection_behaviors};
 use super::registrar::{LocalSelectionRegistrar, SelectionRegistrar, SelectionRegistrarImpl, SelectionRegistrarRef};
 use super::selection::Selection;
 use super::state::{SelectionState, remember_selection_state};
@@ -110,6 +111,10 @@ fn selection_container_impl(
             }
         });
         manager.set_coroutine_scope(Some(coroutine_scope));
+        manager.set_platform_selection_behaviors(remember_platform_selection_behaviors(
+            SelectedTextType::StaticText,
+            None,
+        ));
 
         let magnifier = selection_magnifier(&manager);
         let inner_manager = manager.clone();
@@ -119,7 +124,7 @@ fn selection_container_impl(
             let manager = inner_manager.clone();
             let content = content.clone();
             let inner_registrar = inner_registrar.clone();
-            // (the desktop's text context menu: copy, select all)
+            // (the text context menu: copy, select all)
             let area_manager = manager.clone();
             crate::text::context_menu_area::selection_context_menu_area(
                 &area_manager,

@@ -6,7 +6,7 @@ use super::demux::{Container, VideoDemuxer};
 use super::presenter::{CodedSource, PresentationClock, PresenterEvent, SoftwareVideo, SourceNext};
 use super::{SoftwareVideoDecoder, VideoCodec, xiph_lace, xiph_unlace};
 use crate::engine::{SerialQueue, SessionEvent, SessionListener, VideoOutput};
-use crate::types::{ExtensionRendererMode, TrackType};
+use crate::types::{ExtensionRendererMode, SeekMode, TrackType};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -306,6 +306,68 @@ fn damaged_files_end_without_panicking() {
     }
 }
 
+#[test]
+fn ivf_frame_times_past_an_i64_of_us_are_no_overflow() {
+    // (the weekly fuzz run's finding, run 51679848052: two frames i64::MAX µs apart, the duration (the last frame's
+    // time and that step) overflowed; now the furthest time there is)
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/fuzz/far-frame-times.ivf");
+    let mut d = VideoDemuxer::open_bytes(std::fs::read(path).unwrap()).expect("an IVF");
+    assert_eq!(d.info().duration_us, i64::MAX);
+    assert_eq!(frames(&mut d).iter().map(|f| f.0).collect::<Vec<_>>(), [0, i64::MAX]);
+    // A frame whose time is past an i64 of µs (10^13 s) ends the index; times further apart than an i64 say no
+    // frame rate.
+    let ivf = |pts: [i64; 2]| {
+        let mut b = b"DKIF\0\0\x20\0VP80\x10\0\x10\0\x01\0\0\0\x01\0\0\0\x02\0\0\0\0\0\0\0".to_vec();
+        for p in pts {
+            b.extend([4, 0, 0, 0]);
+            b.extend(p.to_le_bytes());
+            b.extend([0; 4]);
+        }
+        b
+    };
+    let mut d = VideoDemuxer::open_bytes(ivf([0, 10_000_000_000_000])).expect("an IVF");
+    assert_eq!(frames(&mut d).iter().map(|f| f.0).collect::<Vec<_>>(), [0]);
+    let mut d = VideoDemuxer::open_bytes(ivf([-9_000_000_000_000, 9_000_000_000_000])).expect("an IVF");
+    assert_eq!(d.info().video.as_ref().and_then(|v| v.frame_rate), None);
+    assert_eq!(frames(&mut d).len(), 2);
+}
+
+#[test]
+fn an_mpeg_audio_header_inside_the_id3v1_tag_is_no_frame() {
+    // (found fuzzing this branch: a header in a file's last 128 bytes, an ID3v1 tag's; the stream's end, where the tag
+    // starts, was before its first frame, and their difference underflowed)
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/fuzz/frame-in-id3v1-tag.mp3");
+    assert!(VideoDemuxer::open_bytes(std::fs::read(path).unwrap()).is_none());
+    // The same frame before the tag is the stream's.
+    let mut file = std::fs::read(path).unwrap()[10..].to_vec();
+    file.resize(417, 0);
+    file.extend(std::fs::read(path).unwrap());
+    let d = VideoDemuxer::open_bytes(file).expect("an MPEG audio file");
+    assert_eq!(d.info().container, Container::Mpa);
+}
+
+#[test]
+fn matroska_times_past_an_i64_of_us_are_refused() {
+    // Clusters at timestamps of i64::MAX and u64::MAX ticks of a millisecond: their blocks' times are past any i64 of
+    // µs (the first one's tick after it overflowed), refused, read or walked to in a seek; an empty DiscardPadding
+    // says nothing (it was shifted by 64 bits).
+    let entry = [ebml(0xD7, &[1]), ebml(0x83, &[1]), ebml(0x86, b"V_VP8")].concat();
+    let block = |ms: i16| [&[0x81u8][..], &ms.to_be_bytes(), &[0x80], &[0u8; 4]].concat();
+    let group = [ebml(0xA1, &block(0)), ebml(0x75A2, &[])].concat();
+    let early = [ebml(0xE7, &[0]), ebml(0xA0, &group), ebml(0xA3, &block(33))].concat();
+    let later = [ebml(0xE7, &i64::MAX.to_be_bytes()), ebml(0xA3, &block(1))].concat();
+    let late = [ebml(0xE7, &[0xFF; 8]), ebml(0xA3, &block(-1)), ebml(0xA0, &ebml(0xA1, &block(0)))].concat();
+    let info = ebml(0x1549_A966, &ebml(0x2A_D7B1, &1_000_000u32.to_be_bytes()));
+    let tracks = ebml(0x1654_AE6B, &ebml(0xAE, &entry));
+    let segment =
+        [info, tracks, ebml(0x1F43_B675, &early), ebml(0x1F43_B675, &later), ebml(0x1F43_B675, &late)].concat();
+    let file = [ebml(0x1A45_DFA3, &ebml(0x4282, b"webm")), ebml(0x1853_8067, &segment)].concat();
+    let mut d = VideoDemuxer::open_bytes(file).expect("a WebM");
+    assert_eq!(frames(&mut d).iter().map(|f| f.0).collect::<Vec<_>>(), [0, 33_000]);
+    d.seek(i64::MAX);
+    assert!(frames(&mut d).iter().all(|f| f.0 <= 33_000));
+}
+
 /// A clock a test sets.
 #[derive(Default)]
 struct TestClock {
@@ -374,6 +436,38 @@ fn frames_show_when_the_clock_reaches_them() {
         // (frames passed by the clock's jumps were dropped, not shown)
         assert!(stats.dropped > 0 && stats.shown >= 6, "{}: {stats:?}", path.display());
         video.release();
+    }
+}
+
+/// (stage 20) The start's and each seek's first frame is background work until it is shown (what a test's idle and a
+/// headless script's frames wait for); a seek waited for from the moment it is asked; nothing once released.
+#[test]
+fn first_frames_are_background_work_until_shown() {
+    for (path, _, _) in streams() {
+        let (video, _clock, events, _) = presenter(&path);
+        wait_for("the first frame no longer waited for", || !video.waits_for_first_frame());
+        assert_eq!(video.displayed_us(), Some(0), "{}", path.display());
+        let n = video.seek(500_000, true);
+        let told =
+            || events.lock().unwrap().iter().any(|e| matches!(e, PresenterEvent::Shown { seek, .. } if *seek == n));
+        // (from the seek asked until its frame is shown and told: no longer waited for only once it is told)
+        for _ in 0..200 {
+            let waits = video.waits_for_first_frame();
+            assert!(waits || told(), "{}: a seek's frame not waited for before it was told", path.display());
+            if !waits {
+                break;
+            }
+            std::thread::sleep(Duration::from_micros(200));
+        }
+        wait_for("the seek's frame no longer waited for", || !video.waits_for_first_frame());
+        assert!(told(), "{}", path.display());
+        // (a seek past the end: the last frame, then no wait)
+        video.seek(5_000_000, true);
+        wait_for("the seek past the end", || !video.waits_for_first_frame());
+        // (released with a seek asked: nothing left waited for)
+        video.seek(100_000, true);
+        video.release();
+        assert!(!video.waits_for_first_frame(), "{}", path.display());
     }
 }
 
@@ -501,12 +595,398 @@ fn the_engine_of_our_own_plays_seeks_and_ends() {
     off.release();
 }
 
+/// (stage 20) A loopback HTTP client of the test's own (the platform's isn't there): a GET without a range, its
+/// answer's head and its chunked body handed over as they arrive.
+struct LoopbackHttp;
+
+impl crate::http::MediaHttp for LoopbackHttp {
+    fn get(
+        &self,
+        _: &str,
+        _: &[(String, String)],
+        _: Option<(u64, Option<u64>)>,
+    ) -> Result<crate::http::HttpResponse, String> {
+        Err("the loopback client reads streams only".into())
+    }
+
+    fn stream(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        sink: &mut dyn crate::http::HttpBodySink,
+    ) -> Result<(), String> {
+        use std::io::{BufRead, Read, Write};
+        let rest = url.strip_prefix("http://").ok_or("not http")?;
+        let (host, path) = rest.split_once('/').ok_or("no path")?;
+        let mut c = std::net::TcpStream::connect(host).map_err(|e| e.to_string())?;
+        let mut request = format!("GET /{path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
+        for (k, v) in headers {
+            request += &format!("{k}: {v}\r\n");
+        }
+        c.write_all(format!("{request}\r\n").as_bytes()).map_err(|e| e.to_string())?;
+        let mut r = std::io::BufReader::new(c);
+        let mut line = String::new();
+        r.read_line(&mut line).map_err(|e| e.to_string())?;
+        let status: u16 = line.split(' ').nth(1).and_then(|s| s.parse().ok()).ok_or("no status")?;
+        let mut fields = Vec::new();
+        loop {
+            line.clear();
+            r.read_line(&mut line).map_err(|e| e.to_string())?;
+            let Some((k, v)) = line.trim_end().split_once(':') else { break };
+            fields.push((k.to_string(), v.trim().to_string()));
+        }
+        let head = crate::http::HttpHead::of_headers(status, &fields, None);
+        if !sink.head(&head) {
+            return Ok(());
+        }
+        loop {
+            line.clear();
+            r.read_line(&mut line).map_err(|e| e.to_string())?;
+            let size = usize::from_str_radix(line.trim(), 16).map_err(|e| format!("{e}: {line:?}"))?;
+            if size == 0 {
+                return Ok(());
+            }
+            let mut chunk = vec![0; size + 2];
+            r.read_exact(&mut chunk).map_err(|e| e.to_string())?;
+            if !sink.data(&chunk[..size]) || sink.cancelled() {
+                return Ok(());
+            }
+        }
+    }
+}
+
+/// (stage 20) A live stream's fragmented MP4 (VP9 and Opus) in its parts as a live server sends them: the header —
+/// `ftyp`, `moov` —, then each `moof` with its `mdat`, the `mfra` index left out (a live stream has none); none
+/// without FFmpeg.
+fn live_fragments() -> Option<Vec<Vec<u8>>> {
+    let fragmented = ["-c:a", "libopus", "-movflags", "+frag_keyframe+empty_moov+default_base_moof"];
+    let path = stream("live-vp9.mp4", VP9, true, &fragmented)?;
+    let file = std::fs::read(&path).unwrap();
+    let mut parts: Vec<Vec<u8>> = vec![Vec::new()];
+    let mut at = 0;
+    while at + 8 <= file.len() {
+        let size = u32::from_be_bytes(file[at..at + 4].try_into().unwrap()) as usize;
+        match &file[at + 4..at + 8] {
+            b"moof" => parts.push(file[at..at + size].to_vec()),
+            b"mfra" => {}
+            _ => parts.last_mut().unwrap().extend_from_slice(&file[at..at + size]),
+        }
+        at += size;
+    }
+    assert!(parts.len() >= 4, "a header and fragments: {}", parts.len());
+    Some(parts)
+}
+
+/// (stage 20) A live producer's server as an HTTP client of the test's own sees it: each request answered with no
+/// length and no ranges, the header and the first fragment sent, then the connection held open — the producer's next
+/// fragment not made yet — until the client closes it (a real client's cancel, polled as libcurl's progress callback
+/// polls it); with `withheld`, nothing is sent after the head (a producer not started yet). How many requests it had,
+/// and how many of their connections are open now.
+struct HeldLive {
+    parts: Vec<Vec<u8>>,
+    withheld: std::sync::atomic::AtomicBool,
+    requests: std::sync::atomic::AtomicUsize,
+    open: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl crate::http::MediaHttp for HeldLive {
+    fn get(
+        &self,
+        _: &str,
+        _: &[(String, String)],
+        _: Option<(u64, Option<u64>)>,
+    ) -> Result<crate::http::HttpResponse, String> {
+        Err("a live stream is read as it arrives".into())
+    }
+
+    fn stream(&self, _: &str, _: &[(String, String)], sink: &mut dyn crate::http::HttpBodySink) -> Result<(), String> {
+        struct Open(Arc<std::sync::atomic::AtomicUsize>);
+        impl Drop for Open {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
+        self.requests.fetch_add(1, Ordering::SeqCst);
+        self.open.fetch_add(1, Ordering::SeqCst);
+        let _open = Open(Arc::clone(&self.open));
+        if !sink.head(&crate::http::HttpHead { status: 200, ..crate::http::HttpHead::default() }) {
+            return Ok(());
+        }
+        let sent = if self.withheld.load(Ordering::SeqCst) { 0 } else { 2 };
+        for part in &self.parts[..sent] {
+            if !sink.data(part) {
+                return Ok(());
+            }
+        }
+        while !sink.cancelled() {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        Ok(())
+    }
+}
+
+/// (stage 20) The state's stop() of a live stream read as it arrives, through the engine of our own: its session
+/// released and its connection closed at once (the producer told so: Media3's `ExoPlayer.stop()` releases the media
+/// and its loading), the item kept; play() asks the server anew (Media3's `prepare()` after `stop()`), a new
+/// connection, and plays. Stopped while its header is still awaited (opening), its connection closes at once too.
+#[test]
+fn a_stopped_live_stream_closes_its_connection_and_play_opens_a_new_one() {
+    use crate::state::MediaPlaybackState;
+    use crate::types::InitialPlayerState;
+    let Some(parts) = live_fragments() else { return };
+    let open = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let http = Arc::new(HeldLive {
+        parts,
+        withheld: Default::default(),
+        requests: Default::default(),
+        open: Arc::clone(&open),
+    });
+    let client = Arc::clone(&http);
+    let engine = super::SoftwareEngine::with_opener(
+        &crate::engine::EngineConfig::default(),
+        Arc::new(move |uri: &str, headers: &std::collections::BTreeMap<String, String>| {
+            super::session::open_uri_with(Some(Arc::clone(&client) as Arc<dyn crate::http::MediaHttp>), uri, headers)
+        }),
+    );
+    let dispatcher = kompoz_coroutines::Dispatcher::new();
+    let player = MediaPlaybackState::with_engine(std::rc::Rc::new(engine), &dispatcher);
+    let settle = |what: &str, f: &dyn Fn() -> bool| {
+        wait_for(what, || {
+            dispatcher.run_ready();
+            assert!(player.error().is_none(), "{:?}", player.error());
+            f()
+        })
+    };
+    kompoz_runtime::named_args!(
+        player.open_uri("http://phone.local/live.mp4", initializeplayer_state = InitialPlayerState::PLAY)
+    );
+    settle("ready and playing", &|| player.has_media() && player.is_playing());
+    assert!(!player.is_seekable());
+    assert_eq!((http.requests.load(Ordering::SeqCst), open.load(Ordering::SeqCst)), (1, 1));
+    let stopped = Instant::now();
+    player.stop();
+    settle("the connection closed", &|| open.load(Ordering::SeqCst) == 0);
+    assert!(stopped.elapsed() < Duration::from_secs(2), "{:?}", stopped.elapsed());
+    assert!(player.has_media() && !player.is_playing() && !player.is_loading());
+    assert_eq!((player.position_ms(), player.current_index()), (0, 0));
+    assert_eq!(http.requests.load(Ordering::SeqCst), 1, "nothing asked of the server until play()");
+    player.play();
+    settle("opened anew and playing", &|| player.has_media() && player.is_playing());
+    assert_eq!((http.requests.load(Ordering::SeqCst), open.load(Ordering::SeqCst)), (2, 1));
+    // (opened again, its header not sent yet: stopped while it waits for it)
+    http.withheld.store(true, Ordering::SeqCst);
+    kompoz_runtime::named_args!(
+        player.open_uri("http://phone.local/live.mp4?start_ms=0", initializeplayer_state = InitialPlayerState::PLAY)
+    );
+    settle("asked anew", &|| http.requests.load(Ordering::SeqCst) == 3 && open.load(Ordering::SeqCst) == 1);
+    assert!(player.is_loading());
+    player.stop();
+    settle("the waiting connection closed", &|| open.load(Ordering::SeqCst) == 0);
+    assert!(!player.is_loading() && !player.has_media() && player.error().is_none());
+    player.dispose();
+    settle("its connection closed with the player", &|| open.load(Ordering::SeqCst) == 0);
+}
+
+/// (stage 20) A live stream served as one progressive fragmented MP4 (CMAF's: a `moov` of empty sample tables and
+/// `trex` defaults, then `moof` + `mdat` pairs) over plain HTTP — sent in chunks, no `Content-Length`, no byte
+/// ranges, its fragments a while apart, its end where the connection closes —, as a desktop shrunk live by another
+/// app is: the engine of our own plays its picture and its sound as the fragments arrive, before the stream ends,
+/// reads it on that one connection with no `Range` header, tells no duration and that it can't be sought in
+/// (Media3's TIME_UNSET and isCurrentMediaItemSeekable false), ends as the connection closes; a seek (here, a replay
+/// after the end) asks the server for it anew from its start (Media3's restart of an unseekable media), and a
+/// session released while it waits for bytes that don't come is released at once.
+#[test]
+fn a_progressive_fragmented_mp4_plays_as_its_fragments_arrive() {
+    use crate::engine::PlaybackEngine;
+    use std::io::{Read, Write};
+    let Some(parts) = live_fragments() else { return };
+    let server_socket = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/live.mp4?start_ms=0", server_socket.local_addr().unwrap());
+    let requests = Arc::new(Mutex::new(Vec::<String>::new()));
+    let (go, gate) = std::sync::mpsc::channel::<()>();
+    let server = {
+        let (requests, parts) = (Arc::clone(&requests), parts.clone());
+        std::thread::spawn(move || {
+            for n in 0..3 {
+                let (mut c, _) = server_socket.accept().unwrap();
+                let mut request = Vec::new();
+                let mut byte = [0u8; 1];
+                while !request.ends_with(b"\r\n\r\n") && c.read(&mut byte).unwrap() == 1 {
+                    request.push(byte[0]);
+                }
+                requests.lock().unwrap().push(String::from_utf8_lossy(&request).into_owned());
+                let answer = "HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nTransfer-Encoding: chunked\r\n\
+                              Cache-Control: no-store\r\n\r\n";
+                let _ = c.write_all(answer.as_bytes());
+                let mut send = |data: &[u8]| {
+                    let _ = c.write_all(format!("{:x}\r\n", data.len()).as_bytes());
+                    let _ = c.write_all(data);
+                    let _ = c.write_all(b"\r\n");
+                    let _ = c.flush();
+                };
+                // (the header and the first fragment; the rest once the test saw them play, a while apart)
+                send(&parts[0]);
+                send(&parts[1]);
+                if n != 1 {
+                    gate.recv().unwrap();
+                }
+                if n == 2 {
+                    // (the third session's stream: nothing more, the session released meanwhile)
+                    continue;
+                }
+                for part in &parts[2..] {
+                    std::thread::sleep(Duration::from_millis(150));
+                    send(part);
+                }
+                let _ = c.write_all(b"0\r\n\r\n");
+            }
+        })
+    };
+    let engine = super::SoftwareEngine::with_opener(
+        &crate::engine::EngineConfig::default(),
+        Arc::new(|uri: &str, headers: &std::collections::BTreeMap<String, String>| {
+            super::session::open_uri_with(Some(Arc::new(LoopbackHttp)), uri, headers)
+        }),
+    );
+    let queue = Arc::new(SerialQueue::default());
+    let session = engine.open(&url, SessionListener::new(1, Arc::clone(&queue)), &Default::default());
+    let events = Arc::new(Mutex::new(Vec::<SessionEvent>::new()));
+    let poll = |queue: &SerialQueue, events: &Arc<Mutex<Vec<SessionEvent>>>| {
+        while let std::task::Poll::Ready(job) = queue.poll_next(std::task::Waker::noop()) {
+            if let crate::engine::Job::Event { event, .. } = job {
+                if let SessionEvent::Error(kind, why) = &event {
+                    panic!("{kind:?}: {why}");
+                }
+                events.lock().unwrap().push(event);
+            }
+        }
+    };
+    let has = |events: &Arc<Mutex<Vec<SessionEvent>>>, f: &dyn Fn(&SessionEvent) -> bool| {
+        poll(&queue, events);
+        events.lock().unwrap().iter().any(f)
+    };
+    wait_for("ready", || has(&events, &|e| matches!(e, SessionEvent::Ready(_))));
+    let ready = events.lock().unwrap().iter().find_map(|e| match e {
+        SessionEvent::Ready(i) => Some(i.clone()),
+        _ => None,
+    });
+    let ready = ready.unwrap();
+    // (no duration — Media3's C.TIME_UNSET —, not seekable, its picture and its sound)
+    assert_eq!((ready.duration_ms, ready.seekable), (0, false));
+    assert_eq!((ready.width, ready.height, ready.has_audio), (64, 48, true));
+    assert_eq!(ready.mime_type.as_deref(), Some("video/mp4"));
+    session.play();
+    // (the first fragment's pictures shown and its sound heard while the rest isn't sent yet)
+    wait_for("the first fragment's pictures", || session.displayed_frame_ms().is_some_and(|ms| ms >= 200));
+    wait_for("the first fragment's sound", || session.position_ms() >= 200);
+    assert!(session.stats().rendered_frames >= 5, "{:?}", session.stats());
+    assert!(!has(&events, &|e| *e == SessionEvent::Ended), "not ended before the stream is");
+    go.send(()).unwrap();
+    wait_for("the end, as the connection closes", || has(&events, &|e| *e == SessionEvent::Ended));
+    assert!(session.stats().rendered_frames >= 25, "{:?}", session.stats());
+    {
+        let requests = requests.lock().unwrap();
+        // (one connection for the picture and the sound, no range asked for)
+        assert_eq!(requests.len(), 1, "{requests:?}");
+        assert!(requests[0].starts_with("GET /live.mp4?start_ms=0 "), "{}", requests[0]);
+        assert!(!requests[0].to_ascii_lowercase().contains("range:"), "{}", requests[0]);
+    }
+    // (a seek — a replay from the end — asks the server anew, from the start)
+    session.seek_to(500);
+    wait_for("the restart", || has(&events, &|e| *e == SessionEvent::SeekCompleted(0)));
+    session.play();
+    wait_for("its pictures again", || session.displayed_frame_ms().is_some_and(|ms| ms >= 100));
+    assert_eq!(requests.lock().unwrap().len(), 2);
+    assert!(!requests.lock().unwrap()[1].to_ascii_lowercase().contains("range:"));
+    session.release();
+    // (released while its reads wait for bytes that don't come: at once)
+    let queue3 = Arc::new(SerialQueue::default());
+    let third = engine.open(&url, SessionListener::new(1, Arc::clone(&queue3)), &Default::default());
+    let events3 = Arc::new(Mutex::new(Vec::<SessionEvent>::new()));
+    wait_for("the third session ready", || {
+        poll(&queue3, &events3);
+        events3.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Ready(_)))
+    });
+    third.play();
+    wait_for("its first fragment played out", || third.displayed_frame_ms().is_some_and(|ms| ms >= 200));
+    std::thread::sleep(Duration::from_millis(300));
+    let released = Instant::now();
+    third.release();
+    assert!(released.elapsed() < Duration::from_secs(2), "{:?}", released.elapsed());
+    go.send(()).unwrap();
+    server.join().unwrap();
+}
+
+/// What the engine of our own can't open fails with ExoPlayer's kind of error, as its opener says it: a missing file
+/// and a folder the source's (IO_FILE_NOT_FOUND); an http(s) URL with no HTTP client (no network: this test process
+/// sets none) the network's (IO_NETWORK_CONNECTION_FAILED); an opener's own kind passed on.
+#[test]
+fn what_the_engine_of_our_own_cant_open_fails_with_exoplayers_kind() {
+    use crate::engine::{PlaybackEngine, SessionErrorKind};
+    let error_of = |engine: &super::SoftwareEngine, uri: &str| {
+        let queue = Arc::new(SerialQueue::default());
+        let session = engine.open(uri, SessionListener::new(1, Arc::clone(&queue)), &Default::default());
+        let mut error = None;
+        wait_for("the error", || {
+            if let std::task::Poll::Ready(crate::engine::Job::Event { event: SessionEvent::Error(kind, why), .. }) =
+                queue.poll_next(std::task::Waker::noop())
+            {
+                error = Some((kind, why));
+            }
+            error.is_some()
+        });
+        session.release();
+        error.unwrap()
+    };
+    let engine = super::SoftwareEngine::new(&crate::engine::EngineConfig::default());
+    let missing = std::env::temp_dir().join(format!("kompoz-software-missing-{}.webm", std::process::id()));
+    let (kind, why) = error_of(&engine, missing.to_str().unwrap());
+    assert_eq!((kind, why.contains("no such file")), (SessionErrorKind::Source, true), "{why}");
+    let (kind, why) = error_of(&engine, std::env::temp_dir().to_str().unwrap());
+    assert_eq!((kind, why.contains("a folder")), (SessionErrorKind::Source, true), "{why}");
+    let (kind, why) = error_of(&engine, "http://127.0.0.1:9/clip.webm");
+    assert_eq!((kind, why.contains("127.0.0.1:9")), (SessionErrorKind::Network, true), "{why}");
+    let refusing = super::SoftwareEngine::with_opener(
+        &crate::engine::EngineConfig::default(),
+        Arc::new(|uri: &str, _: &std::collections::BTreeMap<String, String>| {
+            Err((SessionErrorKind::Network, format!("{uri}: timed out")))
+        }),
+    );
+    let (kind, why) = error_of(&refusing, "blob:clip");
+    assert_eq!((kind, why.as_str()), (SessionErrorKind::Network, "blob:clip: timed out"));
+}
+
 #[test]
 fn thumbnails_are_decoded_at_their_time() {
     let Some(path) = stream("av1.mp4", AV1, true, &["-c:a", "aac"]) else { return };
-    let frame = super::decode_frame(Box::new(std::fs::File::open(&path).unwrap()), 500_000).unwrap();
+    let frame = super::decode_frame(Box::new(std::fs::File::open(&path).unwrap()), 500_000, SeekMode::EXACT).unwrap();
     assert_eq!((frame.width, frame.height), (64, 48));
     assert_eq!(frame.rgba.len(), 64 * 48 * 4);
+}
+
+/// (stage 20) A thumbnail of the key frame nearest its time ([`SeekMode::CLOSEST_SYNC`]) is that key frame, the
+/// one before or the one after, in every container: the frame an exact thumbnail at the key frame's time is.
+#[test]
+fn closest_sync_thumbnails_are_the_nearest_key_frame() {
+    let decode = |path: &PathBuf, us: i64, mode: SeekMode| {
+        super::decode_frame(Box::new(std::fs::File::open(path).unwrap()), us, mode)
+            .unwrap_or_else(|| panic!("{} at {us}: no frame", path.display()))
+    };
+    for (path, _, _) in streams() {
+        let mut d = VideoDemuxer::open_file(&path).unwrap();
+        // (key frames at frames 0, 10 and 20: 0, 333 and 667 ms)
+        for (target, key) in [(100_000, 0), (340_000, 10), (420_000, 10), (600_000, 20), (900_000, 20), (0, 0)] {
+            let found = super::session::nearest_key_frame(&mut d, target);
+            assert!(found.is_some_and(|k| near(k, key * FRAME_US)), "{} near {target}: {found:?}", path.display());
+            let synced = decode(&path, target, SeekMode::CLOSEST_SYNC);
+            let exact = decode(&path, found.unwrap(), SeekMode::EXACT);
+            assert_eq!((synced.width, synced.height), (64, 48), "{}", path.display());
+            assert!(synced.rgba == exact.rgba, "{} near {target}: the key frame's picture", path.display());
+        }
+        // (testsrc2 moves: frame 18's picture isn't the key frame 20's it lands on)
+        let off = decode(&path, 600_000, SeekMode::EXACT);
+        assert!(off.rgba != decode(&path, 600_000, SeekMode::CLOSEST_SYNC).rgba, "{}", path.display());
+    }
 }
 
 // ---- (stage 18) dynamic HDR metadata and Dolby Vision on KompozR's decoders ----

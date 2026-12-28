@@ -8,7 +8,7 @@ Türkçesi: [../tr/README.md](../tr/README.md).
 
 ## Parts
 
-1. [Getting started](01-getting-started.md): installing, a new app, features (the core and the libraries), the two syntaxes, running.
+1. [Getting started](01-getting-started.md): installing, a new app, features (the core and the libraries), bringing names in, the two syntaxes, running.
 2. [Composables and state](02-composables-and-state.md): `remember`, state hoisting, saved state, effects, derived state; how Rust's closures capture.
 3. [Layout](03-layout.md): rows, columns, boxes, weights, lazy lists, a layout of your own, pixels and dp.
 4. [Modifiers](04-modifiers.md): their order, modifiers of your own, drawing behind content.
@@ -24,4 +24,4 @@ Türkçesi: [../tr/README.md](../tr/README.md).
 14. [The Kotlin syntax](14-kotlin-syntax.md): what is supported, how it maps to Rust, its limits.
 15. [Charts](15-charts.md): lines and columns, their data, axes and colors.
 
-See also: [the components list](../../components.md), [the known limits](../../limits.md), [CONTRIBUTING](../../../CONTRIBUTING.md).
+See also: [the catalog of the core and the libraries](../../catalog.md), [the components list](../../components.md), [the known limits](../../limits.md), [CONTRIBUTING](../../../CONTRIBUTING.md).

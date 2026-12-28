@@ -1,4 +1,7 @@
 //! A style for a stretch of text (Compose's SpanStyle) and what paints its glyphs (Compose's TextForegroundStyle).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/text/SpanStyle.kt` (Copyright 2019 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::font::{FontFamily, FontStyle, FontSynthesis, FontWeight, lerp_font_weight};
 use crate::intl::LocaleList;

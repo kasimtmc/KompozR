@@ -4,6 +4,9 @@
 //! optional label under it, a pill behind the icon growing in as the item is picked (the ripple in the pill, where
 //! it was pressed), the colors of [`NavigationRailItemColors`]. (material3 1.6 removed the experimental
 //! override API that could replace how a rail is made.)
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/NavigationRail.kt` (Copyright 2021 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::badge::badge_bounds;
 use crate::color_scheme::{ColorScheme, DisabledAlpha, content_color_for};

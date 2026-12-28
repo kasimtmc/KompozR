@@ -10,7 +10,7 @@
 
 mod asf;
 mod avi;
-mod codec;
+pub(crate) mod codec;
 mod flv;
 mod fourcc;
 mod input;
@@ -224,7 +224,12 @@ pub enum ProbeOutcome {
 /// are read by KompozR itself, the same on every platform, their headers alone (a transport or program stream's start
 /// and end); local Ogg, FLAC, MP3, WAV and IVF files by KompozR's own demuxer; other media (adaptive streams, those over
 /// HTTP…) are asked of the platform, which may tell less: Android's MediaExtractor, elsewhere a paused, silent session
-/// of the platform's engine (one at a time, given up after 15 seconds).
+/// of the platform's engine (one at a time on a thread, given up after 15 seconds).
+///
+/// (stage 20) It may be called from any thread: a coroutine on the UI thread, or a thread of the app's own polling it
+/// with an executor of its own — the platform's engine is the process's (a session it opens runs where its engine's
+/// sessions live: ExoPlayer's on Java's main thread), its time limits then the wall clock's. Called on such a thread
+/// before the platform started, only what KompozR reads itself is told (no engine yet: logged once).
 ///
 /// Kotlin: `probeMedia(uri: String, headers: Map<String, String> = emptyMap()): MediaProbe?`
 #[kompoz_runtime::named]
@@ -238,7 +243,8 @@ pub async fn probe_media(
     let headers: BTreeMap<String, String> = headers.into_iter().collect();
     // (a session that never plays: other apps' sound goes on)
     let audio_mode = AudioMode { interruption_mode: InterruptionMode::MixWithOthers, ..AudioMode::default() };
-    let engine = make_playback_engine(&EngineConfig { audio_mode, ..EngineConfig::default() });
+    let config = EngineConfig { audio_mode, ..EngineConfig::default() };
+    let engine = make_playback_engine(&config);
     let outcome = match engine.media_probe_loader() {
         // (the web's: no thread to block, the page fetches)
         Some(loader) => loader(&uri, &headers).await,
@@ -254,11 +260,11 @@ pub async fn probe_media(
     };
     match outcome {
         ProbeOutcome::Known(probe) if lacks(&probe) && engine.plays() => {
-            Some(completed(probe, session::probe(engine, uri, headers).await))
+            Some(completed(probe, session::probe(engine, config, uri, headers).await))
         }
         ProbeOutcome::Known(probe) => Some(probe),
         ProbeOutcome::Unreadable if !MediaDownloads::is_stored(&asked) => None,
-        _ if engine.plays() => session::probe(engine, uri, headers).await,
+        _ if engine.plays() => session::probe(engine, config, uri, headers).await,
         _ => None,
     }
 }

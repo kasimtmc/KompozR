@@ -1,27 +1,27 @@
 {
   "name": "kompozr-kotlin",
   "displayName": "Kotlin (KompozR)",
-  "description": "KompozR's Kotlin: .kt files read by kompoz_file!",
+  "description": "KompozR's Kotlin: .kr files read by kompoz_file!",
   "version": "0.1.0",
   "publisher": "plyground",
   "license": "Apache-2.0",
   "contributes": {
     "languages": [
       {
-        "id": "kotlin",
+        "id": "kompozr",
         "aliases": [
-          "Kotlin",
-          "kotlin"
+          "KompozR (Kotlin syntax)",
+          "kompozr"
         ],
         "extensions": [
-          ".kt"
+          ".kr"
         ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "kotlin",
+        "language": "kompozr",
         "scopeName": "source.kotlin.kompozr",
         "path": "./syntaxes/kotlin.tmLanguage.json"
       }

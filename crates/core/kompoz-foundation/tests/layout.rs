@@ -1094,7 +1094,96 @@ fn layouts_recomposed_with_equal_arguments_arent_measured_again() {
     assert_eq!(measures(), before + 3);
 }
 
+/// A leaf that takes 1000 × 100 px whatever it is given (a text whose word runs past its width, before it breaks).
+struct Overflowing;
+
+impl MeasurePolicy for Overflowing {
+    fn measure(&self, scope: &MeasureScope, _: &[&dyn Measurable], _: Constraints) -> MeasureResult {
+        scope.layout(1000, 100, |_| {})
+    }
+}
+
+fn a_child_larger_than_its_constraints_leaves_its_parent_within_its_own() {
+    // In a 400 px window, a child 1000 px wide in Box, Row, Column, a lazy column and a 4-column lazy grid: each
+    // parent as wide as the window at most; the child counts in it as what its constraints allow (Compose's
+    // Placeable.width, its measured size coerced into its constraints), centered over that room; what follows it
+    // placed after that room, not after its 1000 px.
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(|| {
+            Column(
+                Modifier.fill_max_size().test_tag("screen"),
+                content = || {
+                    Box(
+                        Modifier.test_tag("box"),
+                        content = || Layout(modifier = Modifier.test_tag("in box"), measure_policy = Overflowing),
+                    );
+                    Row(
+                        Modifier.test_tag("row"),
+                        content = || {
+                            Layout(modifier = Modifier.test_tag("in row"), measure_policy = Overflowing);
+                        },
+                    );
+                    Column(
+                        Modifier.test_tag("column"),
+                        content = || {
+                            Layout(modifier = Modifier.test_tag("in column"), measure_policy = Overflowing);
+                            Box(Modifier.size(10.dp()).test_tag("after in column"));
+                        },
+                    );
+                    kompoz_foundation::lazy::LazyColumn(
+                        modifier = Modifier.height(250.dp()).test_tag("list"),
+                        content = |this: &mut kompoz_foundation::lazy::LazyListScope| {
+                            this.items(
+                                2,
+                                item_content = |i: i32| {
+                                    Layout(
+                                        modifier = Modifier.test_tag(format!("item{i}")),
+                                        measure_policy = Overflowing,
+                                    );
+                                },
+                            );
+                        },
+                    );
+                    kompoz_foundation::lazy::grid::LazyVerticalGrid(
+                        columns = kompoz_foundation::lazy::grid::GridCells::Fixed(4),
+                        modifier = Modifier.height(250.dp()).test_tag("grid"),
+                        content = |this: &mut kompoz_foundation::lazy::grid::LazyGridScope| {
+                            this.items(
+                                5,
+                                item_content = |i: i32| {
+                                    if i == 1 {
+                                        Layout(modifier = Modifier.test_tag("cell1"), measure_policy = Overflowing);
+                                    } else {
+                                        Box(Modifier.fill_max_width().height(100.dp()).test_tag(format!("cell{i}")));
+                                    }
+                                },
+                            );
+                        },
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 860),
+    );
+    for tag in ["screen", "box", "row", "column", "list", "grid"] {
+        assert_eq!(bounds(&rule, tag)[2], 400.0, "{tag}");
+    }
+    // (1000 px centered over the 400 the parent counts: from -300)
+    for tag in ["in box", "in row", "in column", "item0"] {
+        assert_eq!(bounds(&rule, tag), [-300.0, bounds(&rule, tag)[1], 1000.0, 100.0], "{tag}");
+    }
+    assert_eq!(bounds(&rule, "after in column")[1], bounds(&rule, "column")[1] + 100.0);
+    assert_eq!(bounds(&rule, "item1")[1], bounds(&rule, "list")[1] + 100.0);
+    // The grid's cells 100 px wide each, the second's 1000 centered over its 100; the third and the next line's
+    // first where they would be without it.
+    let grid = bounds(&rule, "grid");
+    assert_eq!(bounds(&rule, "cell1")[0], 100.0 - 450.0);
+    assert_eq!(bounds(&rule, "cell2"), [200.0, grid[1], 100.0, 100.0]);
+    assert_eq!(bounds(&rule, "cell4"), [0.0, grid[1] + 100.0, 100.0, 100.0]);
+}
+
 tests!(
+    a_child_larger_than_its_constraints_leaves_its_parent_within_its_own,
     row_distributes_weight,
     padding_offsets_content,
     column_arrangement_and_alignment,

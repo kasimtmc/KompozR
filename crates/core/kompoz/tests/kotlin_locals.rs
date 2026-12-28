@@ -1,7 +1,7 @@
 //! Composition locals computed where they are read (Compose 1.7's), in Kotlin's syntax as a Compose user writes them:
 //! `compositionLocalWithComputedDefaultOf { LocalX.currentValue … }`, `LocalX providesComputed { … }` reading the other
 //! locals as the reader sees them (a provider below the computed one's counts), several values given to one
-//! `CompositionLocalProvider`; and in a `.kt` file (kompoz_file!)
+//! `CompositionLocalProvider`; and in a `.kr` file (kompoz_file!)
 //! a_local_provided_from_an_animated_state_is_followed_by_its_readers_alone in Compose's form (`LocalTint
 //! providesComputed { color.value }`) and a computed default reading `LocalDensity.currentValue` through `with`. The
 //! same behaviour crates/core/kompoz-runtime/tests/runtime.rs and crates/core/kompoz-animation/tests/as_state.rs check
@@ -49,7 +49,7 @@ fn computed_locals_as_compose_writes_them() {
 
 // ---- kompoz_file! ------------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/locals.kt");
+kompoz_file!("tests/kr/locals.kr");
 
 fn a_computed_local_follows_an_animated_state_in_its_readers_alone() {
     // A local provided from an animated state is followed by its readers alone, as Compose writes it.

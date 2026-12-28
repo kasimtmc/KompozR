@@ -1,0 +1,54 @@
+// Samples of kompoz-material3's cards, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(Card)
+@Kompozable
+fun CardSample() {
+    Card(Modifier.size(width = 180.dp, height = 100.dp)) {
+        Box(Modifier.fillMaxSize()) { Text("Card content", Modifier.align(Alignment.Center)) }
+    }
+}
+
+@Sample(Card)
+@Kompozable
+fun ClickableCardSample() {
+    var opened by remember { mutableStateOf(0) }
+    Card(
+        onClick = { opened++ },
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Weekly report", style = MaterialTheme.typography.titleMedium)
+            Text("Opened $opened times", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Sample(ElevatedCard)
+@Kompozable
+fun ElevatedCardSample() {
+    ElevatedCard(
+        modifier = Modifier.size(width = 180.dp, height = 100.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+    ) {
+        Box(Modifier.fillMaxSize()) { Text("Card content", Modifier.align(Alignment.Center)) }
+    }
+}
+
+@Sample(ElevatedCard)
+@Kompozable
+fun ClickableElevatedCardSample() {
+    ElevatedCard(
+        onClick = { /* Do something */ },
+        modifier = Modifier.size(width = 180.dp, height = 100.dp),
+    ) {
+        Box(Modifier.fillMaxSize()) { Text("Clickable", Modifier.align(Alignment.Center)) }
+    }
+}

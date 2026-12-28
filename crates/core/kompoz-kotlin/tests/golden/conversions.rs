@@ -4,7 +4,9 @@
 pub fn Conversions(
     log: impl ::core::ops::Fn(::std::string::String) + 'static,
     on_lines: impl ::core::ops::Fn(i32) + 'static,
-    # [default (:: std :: sync :: Arc :: new (RoundedCornerShape (4 . dp ())))] shape: ::std::sync::Arc<dyn Shape>,
+    # [default (:: std :: sync :: Arc :: new (rounded_corner_shape_of_size (4 . dp ())))] shape: ::std::sync::Arc<
+        dyn Shape,
+    >,
 ) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
@@ -34,7 +36,7 @@ pub fn Conversions(
                     let __kz_f2: ::std::rc::Rc<dyn ::core::ops::Fn(&TextLayoutResult)> = ::std::rc::Rc::new({
                         let on_lines = ::kompoz::runtime::__private::capture(&on_lines);
                         move |it: &TextLayoutResult| {
-                            on_lines((it.line_count() as i32));
+                            on_lines(::kompoz::runtime::kt::exact::<i32, _>(it.line_count()));
                         }
                     });
                     __kz_f2

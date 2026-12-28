@@ -35,8 +35,15 @@ jobs:
   # own change to this file would run everything). Every other job needs this one and runs if its `jobs` output
   # names it; ci-ok, last, is the check branch protection requires; ci-times, after it, the run's times against its
   # kind's target (xtask/ci-times.txt).
+  #
+  # Every job has a `timeout-minutes` (`affected --check` fails one without): about twice its longest measured time
+  # (xtask/ci-times.txt and the full runs since), never under 15. A job that stops answering is cancelled then, not
+  # after GitHub's six hours (run 51449036640's linux job, a test hung); a job whose honest time nears its limit
+  # gets a new limit here with its new measure. A test program's own tests end sooner still, each under
+  # kompoz-test-runner's deadline, which says which test it was and where every thread stood.
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       full: ${{ steps.affected.outputs.full }}
       kind: ${{ steps.affected.outputs.kind }}
@@ -87,6 +94,12 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'linux')
     runs-on: ubuntu-latest
+    timeout-minutes: 140
+    # (the budgets' build time reads its earlier measurements back: the runs' jobs and their annotations)
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -99,12 +112,14 @@ jobs:
       # 127.0.0.1 (KOMPOZ_CURL_REQUIRED); GStreamer, the media player's engine, with gst-launch-1.0 (its test makes
       # its fixtures with it: VP8, Vorbis, subtitles in Matroska) and the fake audio sink it plays into
       # (KOMPOZ_GSTREAMER_REQUIRED); gst-libav for the adaptive stream fixtures' H.264 (tests/media/streams/).
+      # (stage 20) The media transformer's exports on GStreamer (kompoz-media's gstreamer_export): x264enc of
+      # gst-plugins-ugly, gst-libav's avenc_aac and H.264 decoder, -bad's h264parse, -good's mp4mux.
       - name: xkbcommon and its data, dbus-daemon, libcurl, GStreamer
         run: |
           sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libxkbcommon0 libxkbcommon-x11-0 xkb-data libx11-data dbus \
             curl gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
-            gstreamer1.0-libav
+            gstreamer1.0-plugins-ugly gstreamer1.0-libav
       - run: cargo fmt --all --check
       # The API index (each package's kompoz-index/ fragments, the umbrella's libraries table, prelude picks and
       # feature markers) as the sources say; the prelude additive in every feature combination.
@@ -135,6 +150,9 @@ jobs:
       - run: cargo xtask publish --dry-run
       # (the web's time zone database against the runner's zoneinfo: skipped where its version is another)
       - run: cargo xtask tzdata --check
+      # (stage 20) kompoz-hyphenation-patterns' .hyb files, languages, features and notices as its sources make them
+      # (mk_hyb_file.py's conversion, each file read back and compared with its patterns)
+      - run: cargo xtask hyphen-patterns --check
       # The other generators' output as their sources make it: the Wayland protocols' bindings (from the XML in the
       # repository) and what is converted from Compose's published sources — material3's tokens and texts, the
       # adaptive layout's texts, Compose ui's accessibility texts, the material icons. Those sources (pinned
@@ -171,6 +189,26 @@ jobs:
       - run: cargo clippy $CARGO_ARGS --all-targets
         env:
           CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
+      # (stage 20 U2) The core as an app without the libraries builds it: their libraries alone (no dev-dependency
+      # bringing kompoz-pip in, so kompoz-platform's `picture-in-picture` off), the umbrella with no features.
+      - name: The core without the libraries
+        run: cargo clippy -p kompoz-platform -p kompoz-ui -p kompoz
+      # (stage 20) kompoz-media-engine's library without FileKit: its tests and the workspace's other builds have it
+      # (its dev-dependency on itself), so only this sees what code the `filekit` cfgs leave behind (a warning there
+      # fails, as RUSTFLAGS says).
+      - name: kompoz-media-engine without FileKit
+        if: contains(fromJSON(needs.changes.outputs.packages), 'kompoz-media-engine')
+        run: cargo clippy -p kompoz-media-engine
+      # (stage 20) kompoz-audio's real stream: a PulseAudio of the job's own with a null sink (what is played goes
+      # nowhere), which its device test plays silence and a quiet tone into (KOMPOZ_AUDIO_SINK names it,
+      # KOMPOZ_AUDIO_REQUIRED makes a missing output a failure).
+      - name: PulseAudio and a null sink
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --daemonize=yes --exit-idle-time=-1 --log-target=stderr
+          for i in $(seq 1 20); do pactl info >/dev/null 2>&1 && break; sleep 0.5; done
+          pactl load-module module-null-sink sink_name=kompoz_null
+          pactl list short sinks
       - run: cargo test $CARGO_ARGS
         env:
           CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
@@ -178,6 +216,8 @@ jobs:
           KOMPOZ_DBUS_REQUIRED: "1"
           KOMPOZ_CURL_REQUIRED: "1"
           KOMPOZ_GSTREAMER_REQUIRED: "1"
+          KOMPOZ_AUDIO_SINK: kompoz_null
+          KOMPOZ_AUDIO_REQUIRED: "1"
       # (stage 20) The compatibility matrix's pairs crossed with the releases (a v* tag whose tree has a set: the
       # releases' packages with this core, this tree's with the releases' cores), each built; the tree's own pairs
       # are this job's clippy and tests above.
@@ -187,17 +227,23 @@ jobs:
           cargo xtask compat
       # (stage 20) The budgets' sizes: the counter's release binary (this job's target directory and cache), a
       # stripped copy measured against xtask/budgets.txt — the bytes CI measured plus the line's tolerance, over it
-      # fails —; its build time a warning only. The numbers, and the lines to record, in the job's summary.
+      # fails —; its build time over its line a warning, a failure when the measurement before was over too (each
+      # run's number a notice of this job, read back through the API: xtask/src/budget_history.rs). The numbers, and
+      # the lines to record, in the job's summary.
       - run: cargo xtask budgets --size
         if: contains(fromJSON(needs.changes.outputs.packages), 'counter')
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   # The docs as the code says: the guide's and the READMEs' quoted examples the same as docs/guide/examples
   # (which the linux job's tests compile and run, both syntaxes), each in both languages' pages; the components list
-  # (docs/components.md, .tr.md) the API index's. (stage 20: its own job, the one a docs-only change runs)
+  # (docs/components.md, .tr.md) the API index's; the catalog (docs/catalog.md, .tr.md) what the manifests, the
+  # umbrella's table and sources and the API index record. (stage 20: its own job, the one a docs-only change runs)
   docs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'docs')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -206,6 +252,7 @@ jobs:
           key: docs
       - run: cargo xtask docs --check
       - run: cargo xtask components-list --check
+      - run: cargo xtask catalog --check
 
   # The WebView's engine on Linux, WPE WebKit with its WPE Platform API, for real (kompoz-webview's wpe_webview test:
   # pages from a server of the test's own, their frames, title, scripts, the JS bridge and the console, history,
@@ -216,6 +263,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'linux-wpe')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container: archlinux:latest
     steps:
       - name: WPE WebKit, a toolchain, git
@@ -239,6 +287,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'linux-display')
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -251,10 +300,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Weston, Xvfb, dbus, Vulkan on lavapipe with the validation layers, the platforms' libraries, a font
+      # (stage 20) Sway (wlroots' headless backend: wlr-data-control) and wl-clipboard for the clipboard's writes
+      # with no window open, read back by another app.
+      - name: Weston, Sway, wl-clipboard, Xvfb, dbus, Vulkan on lavapipe with the validation layers, the platforms' libraries, a font
         run: |
           sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
-          sudo apt-get install -y --no-install-recommends weston xvfb xauth dbus mesa-vulkan-drivers libvulkan1 \
+          sudo apt-get install -y --no-install-recommends weston sway wl-clipboard xvfb xauth dbus mesa-vulkan-drivers libvulkan1 \
             vulkan-validationlayers libwayland-client0 libwayland-cursor0 libxkbcommon0 libxkbcommon-x11-0 xkb-data \
             libx11-6 libxi6 libxcursor1 libxrandr2 libx11-xcb1 libxext6 libxtst6 fonts-dejavu-core
       # Lavapipe for every run; a runtime directory of the job's own (Weston's socket goes there); what checks a run.
@@ -387,13 +438,14 @@ jobs:
           name: display-shots
           path: shots/
           if-no-files-found: ignore
-      - name: The display tests (Wayland on Weston; X11 and the Counter's on Xvfb)
+      - name: The display tests (Wayland on Weston, the clipboard's writes on Sway too; X11 and the Counter's on Xvfb)
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
           KOMPOZ_TEST_COMPOSITOR: weston
           KOMPOZ_XKB_REQUIRED: "1"
         run: |
           cargo test -p kompoz-platform --test wayland_display
+          KOMPOZ_TEST_COMPOSITOR=sway cargo test -p kompoz-platform --test wayland_display clipwrite
           xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p kompoz-platform --lib display_tests
           xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p kompoz-platform --test x11_windows
           KOMPOZ_X11_XTEST=1 xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p kompoz-platform --test drag_display
@@ -415,6 +467,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'gpu')
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -460,6 +513,16 @@ jobs:
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
           cargo test -p kompoz-platform --test app_core
+      # (stage 20) A single instance on the headless platform: two headless launches of one app in one group
+      # (KOMPOZ_HEADLESS_SINGLE_INSTANCE), the later one handing its command line and directory to the first; each
+      # starts the app's renderer, which the linux job has no device for (skipped there).
+      - name: kompoz-single-instance's headless handover (Vulkan on lavapipe, validated)
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+        run: |
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
+          cargo test -p kompoz-single-instance --test headless
       # (stage 17 V6d) The video player's surface drawn by the app core: an upright phone's picture in the page and
       # fullscreen, its shape kept (an anamorphic video's frames), Crop filling the screen.
       - name: The video surface's pictures (Vulkan on lavapipe, validated)
@@ -487,7 +550,7 @@ jobs:
             if cmp -s before.png shot.png; then echo "the click changed nothing"; exit 1; fi
             if grep -q "GPU validation" counter.log; then exit 1; fi
           done
-      # The Kotlin Counter (examples/counter-kotlin: its UI a .kt file) run headless by the same script: its shots,
+      # The Kotlin Counter (examples/counter-kotlin: its UI a .kr file) run headless by the same script: its shots,
       # before the click and after, the Rust Counter's pixels.
       - name: The Kotlin Counter, headless, drawing the Rust Counter's pixels
         env:
@@ -496,7 +559,7 @@ jobs:
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
           cargo test -p counter-kotlin --test headless
-      # The showcase (examples/showcase: KompozR's components in an app, its UI .kt files): each section composed,
+      # The showcase (examples/showcase: KompozR's components in an app, its UI .kr files): each section composed,
       # its shell, deep links and menu bar driven; run headless through its screens page by page (light and dark,
       # scales 1 and 2), its parts against its approved pictures (examples/showcase/reference) outside the listed
       # regions.
@@ -536,6 +599,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'shaders')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       SLANG_VERSION: "2026.20"
       SLANG_SHA256: e863e568c204810d6e8bc31852f056aef6763c55ea9925db2db7affa060347c9
@@ -594,6 +658,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'miri')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -601,13 +666,16 @@ jobs:
           - name: runtime
             run: cargo miri test -p kompoz-runtime --lib --test runtime --test macros
           # The decoders' own tests: AV1's DisjointMut and aligned buffers, VP8/VP9's scoped workers, the JPEG
-          # decoder's SSE2 code against the plain code, the sound decoders' transforms; the core count (its tests
-          # write their /proc and /sys trees in a temporary directory: no isolation).
+          # decoder's SSE2 code against the plain code and (stage 20) its NEON code too, interpreted for 64-bit Arm
+          # (Miri builds that target's standard library from rust-src; the two saturating narrows it lacks are
+          # written as they are defined there), the sound decoders' transforms; the core count (its tests write their
+          # /proc and /sys trees in a temporary directory: no isolation).
           - name: decoders
             run: |
               cargo miri test -p kompoz-av1 --lib
               cargo miri test -p kompoz-vpx --lib
               cargo miri test -p kompoz-graphics --lib jpeg::simd
+              cargo miri test -p kompoz-graphics --lib --target aarch64-unknown-linux-gnu jpeg::simd
               cargo miri test -p kompoz-vorbis --lib
               cargo miri test -p kompoz-mp3 --lib
               cargo miri test -p kompoz-flac --lib
@@ -630,6 +698,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'lsp')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -649,7 +718,7 @@ jobs:
           KOMPOZ_RUST_ANALYZER_REQUIRED: "1"
           KOMPOZ_KATE_REQUIRED: "1"
       # (stage 20) The Kotlin Counter's `cargo check` through the language server's shadow project (`kompoz-lsp
-      # --check`): rustc's errors and warnings on its .kt lines, as a user's `cargo xtask check` shows them; any
+      # --check`): rustc's errors and warnings on its .kr lines, as a user's `cargo xtask check` shows them; any
       # error fails the step. (`cargo xtask check` runs the kompoz tool: the pinned one installed first.)
       - name: The kompoz tool
         run: cargo xtask tool install
@@ -671,6 +740,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'msrv')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       MSRV: "1.95"
       RUSTFLAGS: ""
@@ -691,6 +761,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'api')
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       KOMPOZ_API_TOOLCHAIN: nightly-2026-11-13
       # (one that reads that nightly's rustdoc JSON: xtask/src/api/semver.rs's VERSION, held to it by its test)
@@ -728,6 +799,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'features')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -745,6 +817,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'cross')
     runs-on: ubuntu-latest
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -783,9 +856,11 @@ jobs:
         run: |
           for target in x86_64-linux-android x86_64-apple-darwin; do
             cargo clippy -p kompoz-runtime -p kompoz-text -p kompoz-gpu -p kompoz-platform -p kompoz-webview \
-              -p kompoz-filekit -p kompoz-secrets -p kompoz-folder-watch -p kompoz-storage-volumes \
+              -p kompoz-filekit -p kompoz-secrets -p kompoz-folder-watch -p kompoz-storage-volumes -p kompoz-broadcast \
               -p kompoz-authentication -p kompoz-haptics -p kompoz-camera -p kompoz-single-instance \
-              -p kompoz-notifications -p kompoz-tray --target "$target" \
+              -p kompoz-notifications -p kompoz-tray -p kompoz-wallpaper-color-scheme -p kompoz-pip -p kompoz-audio \
+              -p kompoz-datastore --target "$target" \
+              -p kompoz-pdf --target "$target" \
               -- -A clippy::missing_const_for_thread_local
           done
 
@@ -798,6 +873,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'android')
     runs-on: ubuntu-latest
+    timeout-minutes: 135
     env:
       NDK_VERSION: "29.0.14206865"
       CARGO_NDK_VERSION: "4.1.2"
@@ -856,6 +932,11 @@ jobs:
       # files go to the emulator job (resources-check, media-check on the APK built without Gradle).
       - name: KompozR's prebuilt Android bridges
         run: cargo xtask android bridges --online
+      # (stage 20) The Android modules' host tests (each `android/src/test`: plain Kotlin on the JVM, JUnit), by Gradle
+      # on the same project as the bridges' classes (xtask/src/android/unit_tests.rs): every module with tests ran
+      # some, none failed. The build without Gradle has no test runner; its bridges are these modules' classes.
+      - name: The Android modules' host tests
+        run: gradle-retry-on-429 cargo xtask android unit-tests --online
       - name: The kompoz tool
         run: cargo xtask tool install
       - name: The showcase's APK and app bundle without Gradle (both ABIs)
@@ -874,6 +955,12 @@ jobs:
           name: kompozr-android-bridges
           path: target/android-bridges/
           if-no-files-found: error
+      # (stage 20) The budgets' APK sizes: the counter's release APK for arm64-v8a built by the kompoz tool with Gradle
+      # and without it (the bridges above), each measured against its `apk` line of xtask/budgets.txt — the bytes CI
+      # measured plus the line's tolerance, over it fails. The numbers, and the lines to record, in the job's summary.
+      - name: cargo xtask budgets --apk
+        if: contains(fromJSON(needs.changes.outputs.packages), 'counter')
+        run: gradle-retry-on-429 cargo xtask budgets --apk
       # (examples/webview's app, the WebView's engine checked on the emulator: the same project, another crate's
       # library; x86_64 only, the emulator's)
       - name: The WebView check's APK (x86_64)
@@ -925,13 +1012,14 @@ jobs:
   # the deep link (cold and to the running app), process death (HOME, `am kill`, relaunch: state restored),
   # rotation (the landscape layout's shots against the headless run's). Then the WebView's, FileKit's and the media
   # player's engines and a video's window (external surfaces, picture-in-picture) checked by their apps (their logs'
-  # verdicts). Logcat and the shots kept as an artifact.
+  # verdicts); (stage 20) kompoz-audio's AAudio output heard, the emulator's sound captured to a WAV file. Logcat and
+  # the shots kept as an artifact.
   # On main and by hand only (about 20 minutes); the system image and the AVD (with its booted snapshot) cached.
   android-emulator:
     needs: [changes, android]
     if: github.event_name != 'pull_request' && contains(fromJSON(needs.changes.outputs.jobs), 'android-emulator')
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       NDK_VERSION: "29.0.14206865"
       CARGO_NDK_VERSION: "4.1.2"
@@ -982,11 +1070,13 @@ jobs:
       - name: cargo-ndk
         run: cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
       # (Built before the emulator runs, as the xtask builds them: there they are up to date.)
-      - name: xtask and the showcase's headless program for x86_64
+      - name: xtask, the showcase's headless program and kompoz-audio's device test for x86_64
         run: |
           cargo build -p xtask
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" \
             cargo ndk -t x86_64 --platform 29 build -p showcase --bin showcase --profile android
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" \
+            cargo ndk -t x86_64 --platform 29 test -p kompoz-audio --test audio_device --no-run
       - name: KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -1062,6 +1152,39 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: cargo xtask android filekit-check --serial emulator-5554 --apk filekit-apk/filekit-debug.apk --out android-ci
+      # (stage 20: kompoz-datastore in DataStore's own folder of the app — a file androidx DataStore wrote read, edits
+      # from many coroutines, the file read back in DataStore's bytes —: the showcase's check, its log's verdict)
+      - name: cargo xtask android datastore-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android datastore-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
+      # (stage 20: kompoz-broadcast — receivers registered while the showcase's check is resumed answer the shell's
+      # ordered broadcast from the app's state, its priorities, permissions and result extras as Android's; once the
+      # app is paused, no answer —: am broadcast's results)
+      - name: cargo xtask android broadcast-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android broadcast-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
       # (a video's window: examples/videowindow's check — an external surface's picture behind the app's controls and an
       # embedded one on the screen's pixels, the brightness, picture-in-picture entered as HOME is pressed and by the
       # app, its action pressed in its menu, landscape and immersive —, its log's verdict)
@@ -1114,6 +1237,29 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: cargo xtask android media-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci --engine mediacodec
+      # (stage 20) kompoz-audio's output on AAudio, heard: the emulator started with its sound (no -noaudio) and its
+      # sound card written to a WAV file by QEMU's wav driver (QEMU_AUDIO_DRV, QEMU_WAV_PATH: the emulator inherits
+      # the step's environment), cold (the cached snapshot was made without sound); the device test run on AAudio,
+      # then its 440 Hz tone looked for in what the run added to the file (xtask/src/android/audio.rs).
+      - name: cargo xtask android audio-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QEMU_AUDIO_DRV: wav
+          QEMU_WAV_PATH: ${{ runner.temp }}/emulator-audio.wav
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: >-
+            -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect
+            -feature ForceLavapipeForSoftwareRendering -no-boot-anim -camera-back none
+          disable-animations: false
+          script: cargo xtask android audio-check --serial emulator-5554 --out android-ci --wav ${{ runner.temp }}/emulator-audio.wav
       - name: The APK built without Gradle, named for the checks
         if: success() || failure()
         run: ls gradle-free-apk && cp gradle-free-apk/showcase-*-android.apk gradle-free-apk/showcase-android.apk
@@ -1174,6 +1320,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-clippy')
     runs-on: windows-latest
+    timeout-minutes: 35
     defaults:
       run:
         shell: bash
@@ -1200,6 +1347,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-tests')
     runs-on: windows-latest
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -1250,9 +1398,19 @@ jobs:
           echo "shard $SHARD: ${CARGO_ARGS:-no workspace packages}"
           if [ -n "$CARGO_ARGS" ]; then cargo test $CARGO_ARGS --no-fail-fast; fi
           if [ "$SHARD" = showcase ] && [ "$SHOWCASE" = true ]; then
-            cargo test -p showcase --lib
-            cargo test -p showcase --test headless
+            # (one build: its library's tests and the headless program side by side)
+            cargo test -p showcase --lib --test headless --no-fail-fast
           fi
+      # (stage 20) The media transformer's exports on Media Foundation for real: the bundled clip trimmed and exported
+      # to H.264 and AAC in MP4 by Windows' encoders through a sink writer, then to HEVC (H.264 where the runner has no
+      # HEVC encoder: the transformer's fallback), each output checked by its boxes and decoded again. Required here:
+      # Media Foundation is installed above. The encoders found are logged.
+      - name: Video export on Media Foundation
+        if: (success() || failure()) && matrix.shard == 'rest'
+        env:
+          KOMPOZ_EXPORT_REQUIRED: "1"
+          KOMPOZ_MEDIA_TRACE: "1"
+        run: cargo test -p kompoz-media --test platform_export -- --nocapture
       - name: The showcase's headless pictures
         if: always() && matrix.shard == 'showcase'
         uses: actions/upload-artifact@v4
@@ -1272,6 +1430,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-display')
     runs-on: windows-latest
+    timeout-minutes: 110
     defaults:
       run:
         shell: bash
@@ -1362,9 +1521,11 @@ jobs:
         run: |
           pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
           cargo test -p kompoz-platform --test desktop_windows
-      # (The frames through the app core: Windows' menu bar, a layered transparent window's frames, KompozR's own
-      # title bar with KOMPOZ_DECORATIONS=kompoz. The lib's tests, with the workspace's, check WM_NCCALCSIZE,
-      # WM_NCHITTEST — snap layouts' HTMAXBUTTON —, the accelerators and UpdateLayeredWindow on a real DWM.)
+      # (The frames through the app core: Windows' menu bar, a transparent window's frames — (stage 20) shown through
+      # DirectComposition, its pixels on the screen as DWM composes it: its square, and what is behind where it draws
+      # nothing —, KompozR's own title bar with KOMPOZ_DECORATIONS=kompoz. The lib's tests, with the workspace's, check
+      # WM_NCCALCSIZE, WM_NCHITTEST — snap layouts' HTMAXBUTTON —, the accelerators, the transparent window's
+      # DirectComposition styles and sink, and (wine's) UpdateLayeredWindow.)
       - name: The windows' frames, menu bars and transparent windows (lavapipe)
         if: success() || failure()
         env:
@@ -1391,12 +1552,14 @@ jobs:
       # under the UI's — the renderer's frames read back on lavapipe into a premultiplied composition swapchain) shot
       # from the screen as DWM composites it, its colours checked: the bars, the green controls, the translucent band
       # blended with the bars; (stage 18) each bar where the check's logged layout puts it (FillBounds stretched,
-      # Crop cut).
+      # Crop cut). (stage 20) The showcase its windows test built, and the Counter below the Counter's: built alone
+      # (`cargo build -p showcase`), without the tests' dev-dependencies, the workspace's crates were built again with
+      # other features, 6 and twice 2 minutes.
       - name: The video's native layer (a DirectComposition visual under the app's translucent content), shot from the screen
         if: success() || failure()
         run: |
           pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
-          cargo build -p showcase
+          cargo test -p showcase --test windows --no-run
           mkdir -p target/tmp/native-layer
           KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
             target/debug/showcase.exe > target/tmp/native-layer/showcase.log 2>&1 &
@@ -1450,7 +1613,7 @@ jobs:
           KOMPOZ_SCALE: "1"
         run: |
           pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
-          cargo build -p counter
+          cargo test -p counter --test windows --no-run
           mkdir -p shots
           KOMPOZ_SCRIPT="wait 30;shot shots/before.png;click 70 70;wait 30;shot shots/after.png;resize 500 400;sleep 1500;wait 10;shot shots/resized.png;quit" \
             target/debug/counter.exe 2>&1 | tee shots/counter.log
@@ -1477,7 +1640,7 @@ jobs:
           KOMPOZ_INFO: "1"
           KOMPOZ_SCRIPT: "wait 12;quit"
         run: |
-          cargo build -p counter
+          cargo test -p counter --test windows --no-run
           mkdir -p shots/d3d11-start
           {
             echo "### Direct3D 11 cold start (WARP, the Counter headless, debug build)"
@@ -1522,6 +1685,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-dist')
     runs-on: windows-latest
+    timeout-minutes: 100
     defaults:
       run:
         shell: bash
@@ -1546,7 +1710,6 @@ jobs:
       # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
       # xtask/kompoz-tool.toml pins.
       - name: The kompoz tool
-        if: success() || failure()
         run: cargo xtask tool install
       # The showcase as an app ships it, run from its folder on the lavapipe it ships: the shot it takes, the log
       # telling where the driver came from (handed to the loader directly: the runner's process is elevated).
@@ -1610,51 +1773,147 @@ jobs:
           path: shots/
           if-no-files-found: ignore
 
-  # macOS on Apple silicon (the runner's paravirtual Apple GPU), Metal: kompoz-gpu's tests against the same goldens
-  # as lavapipe's, strictly (the renderer's y-up clip space runs here), Metal's API validation on (MTL_DEBUG_LAYER=1:
-  # an error it finds aborts the run; KOMPOZ_GPU_VALIDATION=1 counts what Metal reports to the device), then the app
-  # core and the Counters and the showcase on the headless platform (Metal drawing only into the kept frame; the
-  # showcase's sections and its pictures against its approved ones, its text in the showcase's
-  # fonts alone through KOMPOZ_FONTS, as CoreText's aren't narrowed), then the macOS platform in real windows on
-  # the runner's display (its own tests, the Counter's and the showcase's window shots against their headless runs',
-  # the Counter by CI's script), then the workspace's tests. Each step runs
-  # whether those before failed or not (each tells something of its own); the pictures that differ are kept.
-  macos:
+  # macOS on Apple silicon (the runner's paravirtual Apple GPU), Metal, its API validation on everything drawn
+  # (MTL_DEBUG_LAYER=1: an error it finds aborts the run; KOMPOZ_GPU_VALIDATION=1 counts what Metal reports to the
+  # device), in two jobs side by side on four runners (stage 20: one job took about 2 hours, run 51777358568: its
+  # build 42 minutes, the workspace's tests 64, the real windows 15): macos-tests, the workspace's tests in three
+  # shards; macos-display, the macOS platform in real windows on the runner's display (run 51855009351: the shards
+  # 22, 23 and 27 minutes, the real windows 17). Each step runs whether those
+  # before failed or not (each tells something of its own); the pictures that differ are kept.
+  # The workspace's tests (the affected packages and the job's own, the whole workspace on a full run), in three
+  # shards of about the same length, each building only what it tests (one cargo selection: building it first and
+  # testing it after built the workspace's crates twice, the tests' selection another time): `showcase`, the
+  # showcase's (its sections and its pictures against its approved ones on the headless platform, Metal drawing only
+  # into the kept frame, its text in the showcase's fonts alone through KOMPOZ_FONTS, as CoreText's aren't narrowed);
+  # `core`, the umbrella's and the renderer's (kompoz's compile-fail tests; kompoz-gpu's against the same goldens as
+  # lavapipe's, strictly: the renderer's y-up clip space runs here); `rest`, every other package's — the Kotlin
+  # syntax's goldens and the language server's previews, kompoz-video's, kompoz-platform's app core and its
+  # macOS unit tests (its keys, its input methods' replacement ranges, what NSAccessibility says of the semantics
+  # tree — roles, values, actions, notifications — and that its names are AppKit's constants', what a tray icon's
+  # click does, a notification's AppleScript), the video surface's pictures, the Counters (the Kotlin Counter drawing
+  # the Rust Counter's pixels), the media player on AVFoundation, the media controls on Now Playing, the exports on
+  # VideoToolbox, the keychain's secrets.
+  macos-tests:
+    name: macos-tests (${{ matrix.shard }})
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'macos')
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'macos-tests')
     runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [showcase, core, rest]
+    env:
+      # (the affected packages and the packages the job always tests; `--workspace` with them on a full run: each
+      # shard takes its own of them below)
+      CARGO_ARGS: >-
+        ${{ needs.changes.outputs.cargo-args }} -p kompoz-gpu -p kompoz-video -p kompoz-platform -p kompoz-media-player
+        -p counter -p counter-kotlin -p showcase -p kompoz-media -p kompoz-media-control -p kompoz-webview -p kompoz-filekit
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --workspace --all-targets
-      - name: kompoz-gpu's tests (Metal, validated, against tests/golden)
-        env:
-          KOMPOZ_GPU_REQUIRED: "1"
-          KOMPOZ_GPU_VALIDATION: "1"
-          MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-gpu
-      - name: kompoz-video's tests (Metal, validated)
+        with:
+          key: macos-tests-${{ matrix.shard }}
+      # (stage 20) The keychain kompoz-secrets' test keeps its secrets in (the rest shard's): one of the job's own (a
+      # file keychain in the runner's temp folder, its password random and masked), unlocked, set never to lock (no
+      # timeout, not on sleep), the user's default keychain (where SecItemAdd adds) and first in the search list, the
+      # login keychain after it; the test may not skip (KOMPOZ_KEYCHAIN_REQUIRED). The runner's login keychain refused
+      # writes now and then with "UNIX[Input/output error] (100005)" (runs 51219302599 and 51363188173, attempt 1
+      # each, green on rerun): the backend now tries such an I/O error again, and the test no longer depends on the
+      # state of the login keychain the runner's image and its daemons share. Put back after the tests.
+      - name: A keychain of the job's own, unlocked, the default for the tests
+        if: matrix.shard == 'rest'
+        run: |
+          keychain="$RUNNER_TEMP/kompoz-ci.keychain-db"
+          password="$(uuidgen)"
+          echo "::add-mask::$password"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$keychain"
+          security default-keychain -d user
+          security list-keychains -d user
+      # The rest shard's (stage 17) media player on AVFoundation for real, the bundled fixtures (tests/media/):
+      # playback, exact and key-frame seeks, a turned picture, tracks and subtitle cues, the end, loops, speed, a
+      # playlist going on gaplessly in the queue player, errors in their kinds, HTTP headers, thumbnails, release;
+      # (stage 17 V6a) HLS natively, DASH and Smooth Streaming through the bridge (played, variants, subtitles, a live
+      # window, DASH events, downloads stored and played offline); (stage 17 V6d) pictures' shapes (an anamorphic clip,
+      # variants of three shapes chosen and adapted), players of other servers not waiting for each other; (stage 17
+      # V6b) the system's media controls: Now Playing told a track and its state, read back from
+      # MPNowPlayingInfoCenter, the remote commands on while listening and off after stop; (stage 20) the media
+      # transformer's exports on AVFoundation for real (kompoz-media's platform_export, required here): the bundled
+      # clip trimmed and exported to H.264 and AAC in MP4 by VideoToolbox and AudioToolbox through an AVAssetWriter,
+      # then to HEVC, each output checked by its boxes and decoded again; the probe against the encoders found.
+      - name: The workspace's tests, shard ${{ matrix.shard }} (Metal, validated; the affected packages and the job's own, the whole workspace on a full run)
         if: success() || failure()
         env:
+          SHARD: ${{ matrix.shard }}
+          KOMPOZ_KEYCHAIN_REQUIRED: "1"
+          KOMPOZ_EXPORT_REQUIRED: "1"
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-video
-      - name: kompoz-platform's app core tests (Metal, validated)
-        if: success() || failure()
-        env:
-          KOMPOZ_GPU_REQUIRED: "1"
-          KOMPOZ_GPU_VALIDATION: "1"
-          MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-platform --test app_core
-      - name: The video surface's pictures (Metal, validated)
-        if: success() || failure()
-        env:
-          KOMPOZ_GPU_REQUIRED: "1"
-          KOMPOZ_GPU_VALIDATION: "1"
-          MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-media-player --test video_surface
+          KOMPOZ_MEDIA_TRACE: "1"
+        run: |
+          # (the shard's packages, of the selection: the showcase; the core shard's; the rest shard's, the others)
+          showcase="" core="" rest=""
+          if [[ "$CARGO_ARGS" == --workspace* ]]; then
+            showcase="-p showcase"
+            core="-p kompoz -p kompoz-gpu"
+            rest="--workspace --exclude showcase --exclude kompoz --exclude kompoz-gpu"
+          else
+            set -- $CARGO_ARGS
+            while [ $# -ge 2 ]; do
+              case "$2" in
+                showcase) showcase="-p showcase" ;;
+                kompoz | kompoz-gpu) core="$core -p $2" ;;
+                *) rest="$rest -p $2" ;;
+              esac
+              shift 2
+            done
+          fi
+          case "$SHARD" in showcase) CARGO_ARGS="$showcase" ;; core) CARGO_ARGS="$core" ;; *) CARGO_ARGS="$rest" ;; esac
+          echo "shard $SHARD: ${CARGO_ARGS:-no workspace packages}"
+          if [ -n "$CARGO_ARGS" ]; then cargo test $CARGO_ARGS --no-fail-fast; fi
+      - name: The login keychain the default again
+        if: always() && matrix.shard == 'rest'
+        run: |
+          security default-keychain -d user -s "$HOME/Library/Keychains/login.keychain-db"
+          security list-keychains -d user -s "$HOME/Library/Keychains/login.keychain-db"
+          security delete-keychain "$RUNNER_TEMP/kompoz-ci.keychain-db" || true
+      - name: The pictures that differ from their goldens, the showcase's headless pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: macos-tests-${{ matrix.shard }}-shots
+          path: |
+            crates/core/kompoz-gpu/tests/golden/*.actual.png
+            crates/core/kompoz-gpu/tests/golden/*.diff.png
+            target/tmp/showcase-shots/*/*.png
+          if-no-files-found: ignore
+
+  # The macOS platform (AppKit) in real windows on the runner's display, Metal validated: the Counter headless and in
+  # a window by CI's script, the showcase's native video layer shot from the screen, the platform's own display tests,
+  # the Counter's and the showcase's window shots against their headless runs', the app through the Accessibility API
+  # and VoiceOver, the WebView, the file panels. Every step builds one selection (the packages whose display tests run
+  # here, named alike in each step): its first builds it, and the apps the steps run (target/debug/counter, showcase)
+  # are that build's; a step naming fewer packages would build the workspace's crates again with other features.
+  macos-display:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'macos-display')
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: The display tests and the apps, built
+        run: |
+          cargo test -p kompoz-platform -p counter -p showcase -p kompoz-webview -p kompoz-filekit --no-run \
+            --test macos_display --test macos --test macos_assistive --test webview_display --test file_dialog_display
       - name: The Counter, headless, clicked by a script
         if: success() || failure()
         env:
@@ -1668,45 +1927,14 @@ jobs:
           test -s before.png && test -s shot.png
           if cmp -s before.png shot.png; then echo "the click changed nothing"; exit 1; fi
           if grep -qE "GPU validation|Metal: " counter.log; then exit 1; fi
-      - name: The Kotlin Counter, headless, drawing the Rust Counter's pixels
-        if: success() || failure()
-        env:
-          KOMPOZ_GPU_REQUIRED: "1"
-          KOMPOZ_GPU_VALIDATION: "1"
-          MTL_DEBUG_LAYER: "1"
-        run: cargo test -p counter-kotlin --test headless
-      - name: The showcase, headless
-        if: success() || failure()
-        env:
-          KOMPOZ_GPU_REQUIRED: "1"
-          KOMPOZ_GPU_VALIDATION: "1"
-          MTL_DEBUG_LAYER: "1"
-        run: cargo test -p showcase --test headless
-      # The macOS platform's own unit tests: its keys, its input methods' replacement ranges, what NSAccessibility
-      # says of the semantics tree (roles, values, actions, notifications) and that its names are AppKit's constants',
-      # what a tray icon's click does, a notification's AppleScript.
-      - name: The macOS platform's unit tests (NSAccessibility's names against AppKit's)
-        if: success() || failure()
-        run: cargo test -p kompoz-platform --lib macos
-      # (stage 17) The media player on AVFoundation for real, the bundled fixtures (tests/media/): playback, exact and
-      # key-frame seeks, a turned picture, tracks and subtitle cues, the end, loops, speed, a playlist going on
-      # gaplessly in the queue player, errors in their kinds, HTTP headers, thumbnails, release; (stage 17 V6a) HLS
-      # natively, DASH and Smooth Streaming through the bridge (played, variants, subtitles, a live window, DASH
-      # events, downloads stored and played offline); (stage 17 V6d) pictures' shapes (an anamorphic clip, variants of
-      # three shapes chosen and adapted), players of other servers not waiting for each other.
-      - name: The media player on AVFoundation
-        if: success() || failure()
-        env:
-          KOMPOZ_MEDIA_TRACE: "1"
-        run: cargo test -p kompoz-media --test avfoundation_player
       # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (an AVPlayerLayer under
       # the view's non-opaque Metal layer) shot from the screen as the window server composites it (screencapture) and
       # its colours checked: the bars, the green controls, the translucent band blended with the bars;
-      # (stage 18) each bar where the check's logged layout puts it (FillBounds stretched, Crop cut).
+      # (stage 18) each bar where the check's logged layout puts it (FillBounds stretched, Crop cut). (The showcase
+      # the first step built, as the Counter above.)
       - name: The video's native layer (AVPlayerLayer under the app's translucent content), shot from the screen
         if: success() || failure()
         run: |
-          cargo build -p showcase
           mkdir -p target/tmp/native-layer
           KOMPOZ_MEDIA_CHECK=native KOMPOZ_MEDIA_NATIVE_HOLD=20 KOMPOZ_MEDIA_TRACE=1 \
             target/debug/showcase > target/tmp/native-layer/showcase.log 2>&1 &
@@ -1720,18 +1948,14 @@ jobs:
           sips -s format png -s formatOptions default target/tmp/native-layer/screen.png --out target/tmp/native-layer/screen8.png > /dev/null || true
           python3 scripts/check-native-layer.py --blended --layout target/tmp/native-layer/showcase.log \
             target/tmp/native-layer/screen.png
-      # (stage 17 V6b) The system's media controls on macOS: Now Playing told a track and its state, read back from
-      # MPNowPlayingInfoCenter, the remote commands on while listening and off after stop.
-      - name: The system's media controls on Now Playing
-        if: success() || failure()
-        run: cargo test -p kompoz-media-control --test now_playing
       # The macOS platform (AppKit) in real windows on the runner's display: the Counter by CI's script, the app's
       # windows, a transparent borderless one with a native menu bar, the Counter read and pressed through
       # NSAccessibility from inside the app (its elements, roles, values, a text field's selection); the windows'
       # states followed both ways (moved, resized, zoomed, minimized, full screen, focused, closed by AppKit and by
       # their states), tray icons in the status bar (their buttons and menus, a menu item chosen, an action), a
       # notification from the bare program (osascript) and from an app bundle made of it (UNUserNotificationCenter);
-      # the Counter's and the showcase's window shots their headless runs', pixel for pixel.
+      # the Counter's and the showcase's window shots their headless runs', pixel for pixel. (kompoz-platform's
+      # macos_display, the Counter's and the showcase's macos tests: the only test targets of those names.)
       - name: The macOS platform in real windows (Metal, validated)
         if: success() || failure()
         env:
@@ -1740,9 +1964,8 @@ jobs:
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
         run: |
-          cargo test -p kompoz-platform --test macos_display
-          cargo test -p counter --test macos
-          cargo test -p showcase --test macos
+          cargo test -p kompoz-platform -p counter -p showcase -p kompoz-webview -p kompoz-filekit \
+            --test macos_display --test macos
       # (stage 20) The app as VoiceOver reads it: from another process through the macOS Accessibility API
       # (AXUIElement; the runner image grants it to the runner's agent) — its window's elements, their roles, labels,
       # values, frames and parents, the element at a point, presses, a slider stepped and set, a field focused and
@@ -1758,7 +1981,8 @@ jobs:
           KOMPOZ_VOICEOVER_REQUIRED: "1"
         run: |
           scripts/macos-voiceover-setup.sh
-          cargo test -p kompoz-platform --test macos_assistive
+          cargo test -p kompoz-platform -p counter -p showcase -p kompoz-webview -p kompoz-filekit \
+            --test macos_assistive
       - name: VoiceOver off
         if: always()
         run: pkill -x VoiceOver || true
@@ -1772,14 +1996,18 @@ jobs:
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-webview --test webview_display
+        run: |
+          cargo test -p kompoz-platform -p counter -p showcase -p kompoz-webview -p kompoz-filekit \
+            --test webview_display
       # (macOS's file panels, free-standing: a save panel with its suggested name and folder ok-ed, an open panel for
       # images — UTType's public.image — cancelled.)
       - name: The file panels
         if: success() || failure()
         env:
           KOMPOZ_DISPLAY_TESTS: "1"
-        run: cargo test -p kompoz-filekit --test file_dialog_display
+        run: |
+          cargo test -p kompoz-platform -p counter -p showcase -p kompoz-webview -p kompoz-filekit \
+            --test file_dialog_display
       - name: The Counter in a window by CI's script, clicked and resized
         if: success() || failure()
         env:
@@ -1796,12 +2024,7 @@ jobs:
           if cmp -s shots/before.png shots/after.png; then echo "the click changed nothing"; exit 1; fi
           test "$(sips -g pixelWidth -g pixelHeight shots/before.png | awk '/pixel/ {print $2}' | paste -sd x -)" = 360x480
           test "$(sips -g pixelWidth -g pixelHeight shots/resized.png | awk '/pixel/ {print $2}' | paste -sd x -)" = 500x400
-      - name: The workspace's tests (the affected packages, the whole workspace on a full run)
-        if: success() || failure()
-        env:
-          CARGO_ARGS: ${{ needs.changes.outputs.cargo-args }}
-        run: cargo test $CARGO_ARGS --no-fail-fast
-      - name: The Counter's shots, and the pictures that differ from their goldens
+      - name: The Counter's shots, the windows' shots and what VoiceOver read
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -1810,9 +2033,6 @@ jobs:
           path: |
             before.png
             shot.png
-            crates/core/kompoz-gpu/tests/golden/*.actual.png
-            crates/core/kompoz-gpu/tests/golden/*.diff.png
-            target/tmp/showcase-shots/*/*.png
             shots/
             target/tmp/macos-display/
             target/tmp/counter-macos-*/
@@ -1829,6 +2049,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'web-check')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       WEB_NIGHTLY: nightly-2026-11-13
       RUSTFLAGS: -D warnings -Cpanic=unwind -Cllvm-args=-wasm-use-legacy-eh=false
@@ -1855,6 +2076,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'web-gpu')
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -1898,6 +2120,11 @@ jobs:
           else
             cargo xtask web-gpu-test
           fi
+      # (stage 20) The kompoz tool, at the revision xtask/kompoz-tool.toml pins: it builds the apps' pages the web
+      # checks below serve (`kompoz web build`), and `cargo xtask package|windows-dist|web serve|new` run it.
+      - name: The kompoz tool
+        if: success() || failure()
+        run: cargo xtask tool install
       - name: The apps in ${{ matrix.browser }}
         run: cargo xtask web test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       # (the WebView's engine on the web, an iframe over the canvas: examples/webview's check, its log's verdict)
@@ -1952,6 +2179,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'package')
     runs-on: ubuntu-latest
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -1978,6 +2206,12 @@ jobs:
         env:
           KOMPOZ_NEW_APP_TEST: "1"
         run: cargo xtask tool test -p kompoz-tool --test new_app -- --nocapture
+      # (stage 20) KompozR compiled as an app's downloaded dependency, cold: its files where cargo keeps a git
+      # checkout, an app with the umbrella (material3, resources) checked in an empty target directory outside it
+      # with an empty temporary directory (Tını's build of a git dependency; xtask/src/downstream.rs). Its target
+      # directory is deleted after it, never cached.
+      - name: KompozR as a downloaded dependency, from a cold start
+        run: cargo xtask downstream
       - uses: actions/upload-artifact@v4
         with:
           retention-days: 7
@@ -2010,6 +2244,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'vscode')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: editors/vscode-kompozr
@@ -2035,6 +2270,7 @@ jobs:
     needs: changes
     if: github.event_name == 'workflow_dispatch' && contains(fromJSON(needs.changes.outputs.jobs), 'jetbrains')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: editors/jetbrains-kompozr
@@ -2054,9 +2290,10 @@ jobs:
   # (stage 20) The one check branch protection requires: it passes when no job failed or was cancelled (a job the
   # change doesn't need is skipped, and a skipped job passes), and fails when the selection itself failed.
   ci-ok:
-    needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, msrv, api, features, cross, android, android-emulator, windows-clippy, windows-tests, windows-display, windows-dist, macos, web-check, web-gpu, package, packages, vscode, jetbrains]
+    needs: [changes, docs, linux, linux-wpe, linux-display, gpu, shaders, miri, lsp, msrv, api, features, cross, android, android-emulator, windows-clippy, windows-tests, windows-display, windows-dist, macos-tests, macos-display, web-check, web-gpu, package, packages, vscode, jetbrains]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Every job passed or was skipped
         env:
@@ -2068,14 +2305,17 @@ jobs:
           done
 
   # (stage 20) The run's times against its kind's target (xtask/ci-times.txt: wall clock and runner minutes, from the
-  # run's own jobs as GitHub has them): over a target is a warning in the summary, never a failure (a queue's and a
-  # runner's noise). After every other job; not a required check.
+  # run's own jobs as GitHub has them): over a target is a warning in the summary, and a failure when the branch's run
+  # of the same kind before was over too (one queue's and runner's noise never fails; each run's numbers are notices
+  # of this job, read back through the API: xtask/src/budget_history.rs). After every other job; not a required check.
   ci-times:
     needs: [changes, ci-ok]
     if: always() && needs.changes.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       actions: read
+      checks: read
       contents: read
     steps:
       - uses: actions/checkout@v7
@@ -2090,5 +2330,8 @@ jobs:
           KIND: ${{ needs.changes.outputs.kind }}
         run: |
           gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs > "$RUNNER_TEMP/jobs.json"
-          cargo xtask affected --times "$RUNNER_TEMP/jobs.json" --kind "$KIND" | tee "$RUNNER_TEMP/times.txt"
-          grep -v '^::' "$RUNNER_TEMP/times.txt" >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          cargo xtask affected --times "$RUNNER_TEMP/jobs.json" --kind "$KIND" > "$RUNNER_TEMP/times.txt" || status=$?
+          cat "$RUNNER_TEMP/times.txt"
+          grep -v '^::' "$RUNNER_TEMP/times.txt" >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"

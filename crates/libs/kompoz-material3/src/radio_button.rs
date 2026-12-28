@@ -1,6 +1,9 @@
 //! Material's radio buttons, as Compose's RadioButton.kt: a ring, a dot growing in it when selected, its color
 //! easing between the states, the ripple in a 40 dp circle, at least 48 dp of room to touch it when it takes clicks
 //! itself. Put a group's in a `selectable_group`.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/RadioButton.kt` (Copyright 2021 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::ColorScheme;
 use crate::interactive_component_size::InteractiveComponentSizeModifiers;

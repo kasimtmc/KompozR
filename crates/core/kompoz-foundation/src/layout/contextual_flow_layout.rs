@@ -1,6 +1,9 @@
 //! `ContextualFlowRow` and `ContextualFlowColumn`, as Compose's ContextualFlowLayout.kt: flow layouts of
 //! `item_count` items composed as they are measured (a `SubcomposeLayout`), each knowing the line it goes in and
 //! the room left there, only as many as show; their overflow indicators composed knowing how many show.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/layout/ContextualFlowLayout.kt` (Copyright 2023 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::Arrangement;
 use super::arrangement::{HorizontalArrangement, VerticalArrangement};

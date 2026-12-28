@@ -2175,3 +2175,17 @@ impl BlurRadiusSpec {
         RenderEffect { steps: vec![RenderEffectStep::ProgressiveBlur { edge_treatment: edges, progressive: p }] }
     }
 }
+
+/// Between two brushes either of which may be missing (Compose's `Interpolatable.lerp(a, b, t)`): equal ones switch
+/// half way; else `a`'s interpolation to `b` (a missing one as transparent), or `b`'s back to `a`, or a switch half
+/// way.
+pub fn lerp_brush_nullable(a: Option<&Brush>, b: Option<&Brush>, t: f32) -> Option<Brush> {
+    if a == b {
+        return if t < 0.5 { a.cloned() } else { b.cloned() };
+    }
+    let mut result = a.and_then(|a| a.lerp(b, t));
+    if result.is_none() {
+        result = b.and_then(|b| b.lerp(a, 1.0 - t));
+    }
+    result.or_else(|| if t < 0.5 { a.cloned() } else { b.cloned() })
+}

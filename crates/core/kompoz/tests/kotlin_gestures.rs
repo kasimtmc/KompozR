@@ -2,7 +2,7 @@
 //! `enum class DragValue`, `draggable` by name, `anchoredDraggable` of a state with `DraggableAnchors { … at … }`,
 //! `pointerInput { detectTapGestures(onTap = { }) }`, a drag's points in a state list, `dragAndDropTarget` by name of
 //! an `object : DragAndDropTarget`; `remember { AnchoredDraggableState(…) }` for its
-//! `rememberAnchoredDraggableState`, which Compose 1.12 hasn't), through `kompoz!`; and in a `.kt` file (kompoz_file!)
+//! `rememberAnchoredDraggableState`, which Compose 1.12 hasn't), through `kompoz!`; and in a `.kr` file (kompoz_file!)
 //! 2976-3020's `draggable2D`/`scrollable2D` of their remembered states, a `transformable` with `canPan`, and a
 //! `dragAndDropSource` carrying text. The same behaviour crates/core/kompoz-foundation/tests/gestures2d.rs and
 //! drag_and_drop.rs check in Rust.
@@ -41,7 +41,7 @@ fn text_with(rule: &KompozTestRule, part: &str) -> String {
     texts.and_then(|t| t.first().map(|t| t.text().to_string())).unwrap_or_default()
 }
 
-/// A target noting the texts dropped on it (kt/gestures.kt's `Fruit` takes it from Rust).
+/// A target noting the texts dropped on it (kr/gestures.kr's `Fruit` takes it from Rust).
 struct Dropped(Rc<RefCell<Vec<String>>>);
 
 impl DragAndDropTarget for Dropped {
@@ -128,7 +128,7 @@ fn gestures_as_compose_writes_them() {
     assert_eq!(*log.borrow(), ["tap", "long", "elma"]);
 }
 
-kompoz_file!("tests/kt/gestures.kt");
+kompoz_file!("tests/kr/gestures.kr");
 
 fn draggable2d_and_scrollable2d_from_a_kt_file() {
     let rule = KompozTestRule::new(Pulled);

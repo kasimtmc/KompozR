@@ -10,6 +10,10 @@
 //! starts a lookahead — a scope's top layouts, a layout with an approach node outside any scope, or what a
 //! subcomposing layout composes only in its approach — is a lookahead root: its main measure measures it in
 //! lookahead first, its main placement places it in lookahead first.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/node/LookaheadPassDelegate.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::alignment_lines::{AlignmentLines, NOT_PLACED};
 use super::{LayoutNode, LayoutState, NodeCoordinator, UsageByParent};
@@ -597,8 +601,10 @@ impl LookaheadPassDelegate {
 
     fn on_intrinsics_queried(&self) {
         let node = self.node();
-        // (asked for a content's needs, its intrinsics users aren't told, as the main pass's)
-        node.request_lookahead_remeasure(false, !crate::layout::asking_content_needs());
+        // (asked for a content's needs, its intrinsics users aren't told, as the main pass's; told otherwise, a query
+        // is no change of its content's)
+        let asking = crate::layout::asking_content_needs();
+        LayoutNode::querying_intrinsics(|| node.request_lookahead_remeasure(false, !asking));
         if let Some(parent) = node.parent()
             && node.intrinsics_usage_by_parent.get() == UsageByParent::NotUsed
         {
@@ -627,6 +633,9 @@ impl LookaheadPassDelegate {
                 None => break,
             }
         }
+        // (as the main pass's: its content changed, what a SmoothScaling's least size follows — a lookahead scope's
+        // content tells it this way)
+        user.note_intrinsics_invalidated();
         let in_scope = user.lookahead_root.borrow().is_some();
         match usage {
             UsageByParent::InMeasureBlock if in_scope => user.request_lookahead_remeasure(force, true),

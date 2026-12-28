@@ -8,8 +8,10 @@
 //! plain dark frame of the picture's shape — what a surface lays out the same way.
 //!
 //! What a media is can also be given for a URI no file is behind ([`ClockedEngine::with_media`]: a remote URL in a
-//! test). It is the engine of a thread with no platform engine (`make_playback_engine` without a maker set: a
-//! kompoz-test rule's), and the headless platform's for the media KompozR doesn't decode.
+//! test). It fetches nothing: an http(s) URL it wasn't given fails as on a device offline, with the network's error
+//! (ExoPlayer's `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`). It is the engine of a KompozR host's thread when no platform
+//! started (`make_playback_engine` without a maker set: a kompoz-test rule's), and the headless platform's for the
+//! media KompozR doesn't decode.
 //!
 //! ```ignore
 //! let engine = ClockedEngine::new();
@@ -22,7 +24,7 @@ use crate::engine::{
     VideoOutput, set_playback_engine_factory,
 };
 use crate::probe::{MediaProbe, ProbeOutcome, probe_uri};
-use crate::types::{MediaTrack, TrackType};
+use crate::types::{MediaTrack, SeekMode, TrackType};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -110,9 +112,17 @@ impl ClockedEngine {
         if let Some(media) = self.media.borrow().get(uri) {
             return Ok(media.probe());
         }
-        if crate::http::local_path(uri).is_none() {
+        let Some(path) = crate::http::local_path(uri) else {
+            // (it fetches nothing: an http(s) URL fails as on a device offline, ExoPlayer's connection failure)
+            if crate::http::is_http(uri) {
+                return Err(crate::http::no_network(uri));
+            }
             let why = format!("{uri}: the clocked engine plays local files and the media it was given");
             return Err((SessionErrorKind::Source, why));
+        };
+        // (missing, a folder, refused: ExoPlayer's kinds of a file that doesn't open)
+        if let Some(error) = crate::http::local_file_error(&path) {
+            return Err(error);
         }
         match probe_uri(uri, headers) {
             ProbeOutcome::Known(probe) => Ok(probe),
@@ -142,15 +152,17 @@ impl PlaybackEngine for ClockedEngine {
             return None;
         }
         // (a thumbnail: the file's own frame where KompozR decodes it)
-        Some(Arc::new(|uri: &str, position_ms: i64, _: &BTreeMap<String, String>| decoded_frame(uri, position_ms)))
+        Some(Arc::new(|uri: &str, position_ms: i64, mode: SeekMode, _: &BTreeMap<String, String>| {
+            decoded_frame(uri, position_ms, mode)
+        }))
     }
 }
 
-/// The frame of a local file at `position_ms`, where KompozR decodes its video.
-fn decoded_frame(uri: &str, position_ms: i64) -> Option<VideoFrame> {
+/// The frame of a local file at `position_ms` (or its key frame nearest it), where KompozR decodes its video.
+fn decoded_frame(uri: &str, position_ms: i64, mode: SeekMode) -> Option<VideoFrame> {
     let path = crate::http::local_path(uri)?;
     let file = std::fs::File::open(path).ok()?;
-    crate::software_video::decode_frame(Box::new(file), position_ms.max(0) * 1000)
+    crate::software_video::decode_frame(Box::new(file), position_ms.max(0) * 1000, mode)
 }
 
 /// The time now, in ns: the UI thread's dispatcher's, else the wall clock's.
@@ -261,11 +273,14 @@ impl ClockedSession {
             frame_rate: probe.video.as_ref().and_then(|v| v.frame_rate),
             audio_channels: audio.and_then(|a| a.channels),
             audio_sample_rate: audio.and_then(|a| a.sample_rate),
+            seekable: true,
         };
-        self.listener.on_ready(info);
-        if !tracks.is_empty() {
+        // The tracks before ready, as ExoPlayer's onTracksChanged before STATE_READY.
+        if tracks.is_empty() {
+            self.listener.on_ready(info);
+        } else {
             *self.tracks.borrow_mut() = tracks.clone();
-            self.listener.on_tracks(tracks);
+            self.listener.on_tracks_and_ready(tracks, info);
         }
         self.show_frame(0);
     }
@@ -291,7 +306,7 @@ impl ClockedSession {
     fn show_frame(&self, position_ms: i64) {
         let Some(output) = self.output.borrow().clone() else { return };
         if self.decodes.get()
-            && let Some(frame) = decoded_frame(&self.uri, position_ms)
+            && let Some(frame) = decoded_frame(&self.uri, position_ms, SeekMode::EXACT)
         {
             output.publish(frame);
             return;

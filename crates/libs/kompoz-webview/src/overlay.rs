@@ -11,7 +11,7 @@
 //! WebView2 has only the one.
 
 use crate::engine::visible_parts;
-use crate::json::{JsonValue, quoted};
+use crate::json::{integer, parse, quoted, string_of};
 use kompoz_graphics::IntRect;
 use std::path::Path;
 
@@ -37,17 +37,17 @@ pub(crate) fn page_message(text: &str) -> Option<PageMessage> {
     match kind {
         'b' => Some(PageMessage::Bridge(rest.to_string())),
         'c' => {
-            let v = JsonValue::parse(rest).ok()?;
-            let level = v.get("level").and_then(JsonValue::as_str).unwrap_or("log").to_string();
-            let content = v.get("content").and_then(JsonValue::as_str).unwrap_or("").to_string();
-            let source_id = v.get("sourceId").and_then(JsonValue::as_str).map(str::to_string);
-            let line_number = v.get("lineNumber").and_then(JsonValue::as_i64).unwrap_or(0) as i32;
+            let v = parse(rest).ok()?;
+            let level = v.get("level").and_then(string_of).unwrap_or_else(|| "log".to_string());
+            let content = v.get("content").and_then(string_of).unwrap_or_default();
+            let source_id = v.get("sourceId").and_then(string_of);
+            let line_number = v.get("lineNumber").and_then(integer).unwrap_or(0) as i32;
             Some(PageMessage::Console { level, content, source_id, line_number })
         }
         's' => {
-            let v = JsonValue::parse(rest).ok()?;
-            let x = v.get("x").and_then(JsonValue::as_i64).unwrap_or(0) as i32;
-            let y = v.get("y").and_then(JsonValue::as_i64).unwrap_or(0) as i32;
+            let v = parse(rest).ok()?;
+            let x = v.get("x").and_then(integer).unwrap_or(0) as i32;
+            let y = v.get("y").and_then(integer).unwrap_or(0) as i32;
             Some(PageMessage::Scroll(x, y))
         }
         'k' => Some(PageMessage::Cursor(rest.to_string())),

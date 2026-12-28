@@ -66,6 +66,10 @@ fn templates_nulls_and_collections() {
     assert_eq!(template!(("x", 1)), "(x, 1)");
     assert_eq!(template!((1, 2.0f32, 'c')), "(1, 2.0, c)");
     assert_eq!(template!(Vec::<i32>::new()), "[]");
+    // (a path as Java's File/Path writes it, alone and in a list)
+    let path = std::path::PathBuf::from("/tmp/a b.txt");
+    assert_eq!(template!("from ", path), "from /tmp/a b.txt");
+    assert_eq!(template!(vec![path.clone()]), "[/tmp/a b.txt]");
     // (a Display type of another crate: its Display, in a template; in a list through KtDisplay)
     struct Other;
     impl std::fmt::Display for Other {
@@ -214,6 +218,41 @@ fn numbers_from_text() {
 }
 
 #[test]
+fn hexadecimal_floats_from_text_as_java_reads_them() {
+    assert_eq!("0x1.8p1".to_double(), 3.0);
+    assert_eq!("0x1.8p1".to_float(), 3.0);
+    assert_eq!(" 0X1P-2d ".to_double(), 0.25);
+    assert_eq!("-0x.8p0".to_double(), -0.5);
+    assert_eq!("+0x10p+0f".to_float(), 16.0);
+    assert_eq!("0xA.8p0".to_double(), 10.5);
+    assert_eq!("0x0p0".to_double(), 0.0);
+    assert_eq!("-0x0.0p0".to_double().to_bits(), (-0.0f64).to_bits());
+    // The range's ends: the largest, past it infinity, the smallest subnormal, under half of it zero.
+    assert_eq!("0x1.fffffffffffffp1023".to_double(), f64::MAX);
+    assert_eq!("0x1p1024".to_double(), f64::INFINITY);
+    assert_eq!("0x1p-1074".to_double(), f64::from_bits(1));
+    assert_eq!("0x1p-1075".to_double(), 0.0);
+    assert_eq!("0x1.8p-1075".to_double(), f64::from_bits(1));
+    assert_eq!("0x1p-149".to_float(), f32::from_bits(1));
+    assert_eq!("0x1p128".to_float(), f32::INFINITY);
+    assert_eq!("0x1.fffffep127".to_float(), f32::MAX);
+    // One rounding, to the nearest, ties to even, a float's own (not through a double). (The powers of two exact,
+    // from integers: Miri adds its noise to powi.)
+    let two_to = |n: u32| (1u128 << n) as f64;
+    assert_eq!("0x1.fffffffffp0".to_double(), 2.0 - 1.0 / two_to(36));
+    assert_eq!("0x1.fffffffffp0".to_float(), 2.0);
+    assert_eq!("0x1.000001p0".to_float(), 1.0);
+    assert_eq!("0x1.000003p0".to_float(), 1.0 + 1.0 / two_to(22) as f32);
+    assert_eq!("0x1.0000010000000000000001p0".to_float(), 1.0 + 1.0 / two_to(23) as f32);
+    assert_eq!("0x100000000000000000000p0".to_double(), two_to(80));
+    // Not numbers: no binary exponent, no digits, anything after it, a second sign.
+    for s in ["0x1.8", "0xp1", "0x.p1", "0x1.8p", "0x1.8p1x", "0x", "0x1.8pf", "0x1g", "+-1", "--0x1p0", "0x1p1.5"] {
+        assert_eq!(s.to_double_or_null(), None, "{s}");
+        assert_eq!(s.to_float_or_null(), None, "{s}");
+    }
+}
+
+#[test]
 fn string_format_as_java() {
     let args: [&dyn KtToString; 4] = [&1.25f32, &7, &"ab", &255];
     assert_eq!("%.1f km · %03d dk · %-4s| · %x".format(&args), "1.3 km · 007 dk · ab  | · ff");
@@ -328,6 +367,105 @@ fn collection_functions() {
     state.reverse();
     assert_eq!(state.to_vec(), [3, 2, 1]);
     assert_eq!(List(3, |i| i * i), [0, 1, 4]);
+}
+
+#[test]
+fn array_list_constructors_are_javas() {
+    // `ArrayList()`, `ArrayList(16)`, `ArrayList(elements)`: a new object each, a copy of the elements given.
+    let empty: MutableList<String> = ArrayList(());
+    assert!(empty.is_empty());
+    let sized: MutableList<i32> = ArrayList(16);
+    assert!(sized.is_empty());
+    let xs = mutable_list_of([1, 2]);
+    let copy = ArrayList(&xs);
+    copy.add(3);
+    assert!(!copy.same(&xs));
+    assert_eq!((xs.to_vec(), copy.to_vec()), (vec![1, 2], vec![1, 2, 3]));
+    assert_eq!(ArrayList(&vec!["a"]).to_vec(), ["a"]);
+    assert_eq!(ArrayList(&set_of([2, 1, 2])).to_vec(), [2, 1]);
+    assert_eq!(thrown(|| drop(ArrayList::<i32>(-1))), "IllegalArgumentException: Illegal Capacity: -1");
+}
+
+#[test]
+fn hash_collection_constructors_are_javas() {
+    // Empty, of a capacity (and a load factor), a copy of a collection or a map: a new object each.
+    let empty: MutableSet<String> = HashSet(());
+    assert!(empty.is_empty());
+    let sized: MutableSet<i32> = LinkedHashSet((8, 0.5));
+    assert!(sized.is_empty());
+    let xs = mutable_list_of([2, 1, 2]);
+    let set = HashSet(&xs);
+    set.add(3);
+    assert_eq!((xs.to_vec(), template!(set)), (vec![2, 1, 2], "[2, 1, 3]".to_string()));
+    let linked = LinkedHashSet(&set);
+    assert!(!linked.same(&set) && linked == set);
+    let m = mutable_map_of([("a", 1)]);
+    let copy = HashMap(&m);
+    copy.put("b", 2);
+    assert_eq!((template!(m), template!(copy)), ("{a=1}".to_string(), "{a=1, b=2}".to_string()));
+    assert_eq!(template!(LinkedHashMap(&map_of([("x", 9)]))), "{x=9}");
+    let typed: MutableMap<i32, i32> = HashMap((16, 0.75));
+    assert!(typed.is_empty());
+    let _: MutableMap<i32, i32> = LinkedHashMap(4);
+    assert_eq!(thrown(|| drop(HashSet::<i32>(-1))), "IllegalArgumentException: Illegal initial capacity: -1");
+    assert_eq!(thrown(|| drop(HashMap::<i32, i32>((4, 0.0)))), "IllegalArgumentException: Illegal load factor: 0.0");
+    assert_eq!(
+        thrown(|| drop(LinkedHashMap::<i32, i32>((4, f32::NAN)))),
+        "IllegalArgumentException: Illegal load factor: NaN"
+    );
+}
+
+#[test]
+fn linked_hash_maps_in_access_order_and_of_subclasses() {
+    // Access order: each use moves its entry last, `containsKey` isn't a use.
+    let m: MutableMap<&str, i32> = LinkedHashMap((16, 0.75, true));
+    m.put("a", 1);
+    m.put("b", 2);
+    m.put("c", 3);
+    assert_eq!(m.get("a"), Some(1));
+    assert!(m.contains_key("b"));
+    m.put("b", 20);
+    assert_eq!(template!(m), "{c=3, a=1, b=20}");
+    assert_eq!(m.get_or_put("c", || 0), 3);
+    assert_eq!(template!(m), "{a=1, b=20, c=3}");
+    // (not asked: insertion order, a put of a key it has keeping its place)
+    let plain: MutableMap<&str, i32> = LinkedHashMap((16, 0.75, false));
+    plain.put("a", 1);
+    plain.put("b", 2);
+    plain.get("a");
+    plain.put("a", 3);
+    assert_eq!(template!(plain), "{a=3, b=2}");
+    // A subclass's `removeEldestEntry`: an LRU cache of 2, asked after each new entry only, `this` the map.
+    struct Lru(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
+    impl LinkedHashMapCallbacks<&'static str, i32> for Lru {
+        fn remove_eldest_entry(
+            &self,
+            map: &MutableMap<&'static str, i32>,
+            eldest: MutableEntry<&'static str, i32>,
+        ) -> bool {
+            self.0.borrow_mut().push(format!("{}={}", eldest.key(), eldest.value()));
+            map.size() > 2
+        }
+    }
+    let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let lru = MutableMap::linked(16, 0.75, true, Lru(asked.clone()));
+    lru.put("a", 1);
+    lru.put("b", 2);
+    lru.get("a");
+    lru.put("c", 3);
+    lru.put("c", 30);
+    assert_eq!(template!(lru), "{a=1, c=30}");
+    assert_eq!(*asked.borrow(), ["a=1", "a=1", "b=2"]);
+    lru.put_all([("d", 4), ("e", 5)]);
+    assert_eq!(template!(lru), "{d=4, e=5}");
+    // (the entry given is the map's: its `setValue` writes into it, not a use)
+    let m2 = lru.clone();
+    m2.entry_list()[0].set_value(40);
+    assert_eq!(template!(lru), "{d=40, e=5}");
+    assert_eq!(
+        thrown(|| drop(LinkedHashMap::<i32, i32>((-1, 0.75, true)))),
+        "IllegalArgumentException: Illegal initial capacity: -1"
+    );
 }
 
 #[test]
@@ -537,6 +675,12 @@ fn numbers_and_math() {
     assert_eq!(sqrt(16f32), 4.0f32);
     assert!((sin(PI / 2.0) - 1.0).abs() < 1e-12);
     assert_eq!(sign(-3.0f32), -1.0);
+    // (Int's and Long's `sign` and `absoluteValue`: an Int, and MIN_VALUE its own absolute value, as Kotlin's)
+    {
+        use super::math::KtInteger;
+        assert_eq!(((-3).sign(), 7.sign(), 0.sign(), (-9i64).sign(), i64::MAX.sign()), (-1, 1, 0, -1, 1));
+        assert_eq!(((-4).absolute_value(), (-4i64).absolute_value(), i32::MIN.absolute_value()), (4, 4, i32::MIN));
+    }
     assert!((2f32.pow(3.0) - 8.0).abs() < 1e-5); // (Miri adds its noise to powf)
     assert_eq!(to_char(65), 'A');
 }

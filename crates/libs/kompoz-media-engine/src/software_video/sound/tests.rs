@@ -7,7 +7,7 @@
 
 use super::super::demux::VideoDemuxer;
 use super::output::{SoundDevice, SoundDeviceOpener, SoundFeed, SoundFormat};
-use super::{MediaClock, SoftwareSound, SoundDecoder, SoundEvent, SoundOutput, SoundTiming};
+use super::{MediaClock, SoftwareSound, SoundDecoder, SoundEvent, SoundOutput, SoundSettings, SoundTiming};
 use crate::audio::{AudioEffects, SilenceSkipper};
 use crate::engine::{PlaybackEngine, PlaybackSession, SerialQueue, SessionEvent, SessionListener};
 use crate::types::TrackType;
@@ -143,6 +143,55 @@ fn test_output(heard: &Arc<Heard>, realtime: bool) -> SoundDeviceOpener {
     })
 }
 
+/// A device whose samples the test takes itself ([`step`](Stepped::step)): the heard clock moves on only as the test
+/// says, whatever the machine's load (a real-time device's thread, and a test's sleeps, can be late by tens of
+/// milliseconds on a busy machine).
+#[derive(Default)]
+struct Stepped {
+    feed: Mutex<Option<Arc<SoundFeed>>>,
+}
+
+struct SteppedDevice {
+    format: SoundFormat,
+    feed: Arc<SoundFeed>,
+}
+
+impl SoundDevice for SteppedDevice {
+    fn set_running(&mut self, running: bool) {
+        self.feed.set_running(running);
+    }
+
+    fn latency_us(&self) -> i64 {
+        0
+    }
+
+    fn format(&self) -> SoundFormat {
+        self.format
+    }
+}
+
+impl Stepped {
+    fn output(self: &Arc<Self>) -> SoundDeviceOpener {
+        let stepped = Arc::clone(self);
+        Arc::new(move |format: SoundFormat, feed: Arc<SoundFeed>| {
+            *stepped.feed.lock().unwrap() = Some(Arc::clone(&feed));
+            Ok(Box::new(SteppedDevice { format, feed }) as Box<dyn SoundDevice>)
+        })
+    }
+
+    /// Takes `frames` frames of sound (heard), waiting for the decoder to write them where it hasn't yet.
+    fn step(&self, frames: usize) {
+        let mut got = 0;
+        wait_for("the sound to take", || {
+            let Some(feed) = self.feed.lock().unwrap().clone() else { return false };
+            let c = feed.format().channels;
+            let mut buf = vec![0f32; (frames - got) * c];
+            got += feed.pull(&mut buf);
+            got == frames
+        });
+    }
+}
+
 fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
     let start = Instant::now();
     while !f() {
@@ -151,8 +200,9 @@ fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
     }
 }
 
-/// A file's first sound track played on a test device from `from_us`; what was heard.
-fn play(path: &std::path::Path, realtime: bool, from_us: i64, setup: impl FnOnce(&SoftwareSound)) -> Arc<Heard> {
+/// A file's first sound track played on a test device from `from_us` with `settings` (from its first sample: the
+/// decoding starts as the sound does); what was heard.
+fn play(path: &std::path::Path, realtime: bool, from_us: i64, settings: SoundSettings) -> Arc<Heard> {
     let info = VideoDemuxer::open_file(path).unwrap_or_else(|| panic!("{}: not read", path.display())).info().clone();
     let stream = info.sound.first().unwrap_or_else(|| panic!("{}: no sound", path.display())).clone();
     let codec = stream.codec.unwrap_or_else(|| panic!("{}: a codec KompozR doesn't know", path.display()));
@@ -169,12 +219,12 @@ fn play(path: &std::path::Path, realtime: bool, from_us: i64, setup: impl FnOnce
         AudioEffects::new(),
         SilenceSkipper::new(),
         SoundOutput(Some(test_output(&heard, realtime))),
+        settings,
         Box::new(move |ev| e.lock().unwrap().push(ev)),
     );
     if from_us > 0 {
         sound.seek(from_us);
     }
-    setup(&sound);
     sound.play();
     wait_for("the end", || sound.ended());
     sound.release();
@@ -239,7 +289,7 @@ fn every_container_and_codec_decodes_as_ffmpeg_does() {
             eprintln!("  ({name}: {} isn't in this build; skipped)", codec.mime());
             continue;
         }
-        let ours = play(&path, false, 0, |_| {}).samples();
+        let ours = play(&path, false, 0, SoundSettings::default()).samples();
         let Some(theirs) = reference(&path) else { continue };
         let (n, m) = (ours.len() / 2, theirs.len() / 2);
         let diff = ours.iter().zip(&theirs).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
@@ -278,7 +328,7 @@ fn seeks_land_on_the_sample_of_their_time() {
     ] {
         let Some(path) = made(name, &[RAMP], args) else { continue };
         for at_ms in [0i64, 750, 1333, 2500] {
-            let heard = play(&path, false, at_ms * 1000, |_| {}).samples();
+            let heard = play(&path, false, at_ms * 1000, SoundSettings::default()).samples();
             let first = heard.first().copied().unwrap_or(f32::NAN);
             let want = at_ms as f32 / 4000.0;
             // (one sample at 48 kHz is 1/192000 of the ramp (5.2e-6); 16 bits' step is 3e-5)
@@ -315,7 +365,7 @@ fn lossy_seeks_land_near_their_time() {
         }
         let channels = VideoDemuxer::open_file(&path).unwrap().info().sound[0].channels;
         for at_ms in [300i64, 1100] {
-            let heard = play(&path, false, at_ms * 1000, |_| {}).samples();
+            let heard = play(&path, false, at_ms * 1000, SoundSettings::default()).samples();
             let first = &heard[..(4800 * channels).min(heard.len())];
             let f = frequency(first, channels, 48000.0);
             let want = 300.0 + 100.0 * (at_ms / 200) as f64;
@@ -332,16 +382,18 @@ fn volume_and_speed_apply() {
     let Some(path) = made("tone.flac", &["aevalsrc=0.5*sin(2*PI*500*t):s=48000:d=2"], &["-c:a", "flac"]) else {
         return;
     };
-    let full = play(&path, false, 0, |_| {}).samples();
-    let half = play(&path, false, 0, |s| s.set_volume(0.5)).samples();
+    let full = play(&path, false, 0, SoundSettings::default()).samples();
+    let half = play(&path, false, 0, SoundSettings { volume: 0.5, ..SoundSettings::default() }).samples();
     let peak = |s: &[f32]| s.iter().fold(0f32, |m, x| m.max(x.abs()));
     assert!((peak(&half) * 2.0 - peak(&full)).abs() < 1e-3);
     // (twice as fast, the pitch kept: half as long, 500 Hz still; the pitch following: 1000 Hz)
-    let kept = play(&path, false, 0, |s| s.set_speed(2.0, true)).samples();
+    let kept =
+        play(&path, false, 0, SoundSettings { speed: 2.0, keep_pitch: true, ..SoundSettings::default() }).samples();
     assert!(kept.len().abs_diff(full.len() / 2) < 4800, "{} against {}", kept.len(), full.len());
     let f = frequency(&kept[..48000], 1, 48000.0);
     assert!((f - 500.0).abs() < 25.0, "{f}");
-    let tape = play(&path, false, 0, |s| s.set_speed(2.0, false)).samples();
+    let tape =
+        play(&path, false, 0, SoundSettings { speed: 2.0, keep_pitch: false, ..SoundSettings::default() }).samples();
     assert!(tape.len().abs_diff(full.len() / 2) < 4800);
     let f = frequency(&tape[..24000], 1, 48000.0);
     assert!((f - 1000.0).abs() < 25.0, "{f}");
@@ -356,10 +408,15 @@ struct Session {
 
 impl Session {
     fn open(path: &std::path::Path, heard: &Arc<Heard>) -> Session {
+        Session::open_on(path, test_output(heard, true))
+    }
+
+    /// The session on a sound output of the test's.
+    fn open_on(path: &std::path::Path, output: SoundDeviceOpener) -> Session {
         let queue = Arc::new(SerialQueue::default());
         let listener = SessionListener::new(1, Arc::clone(&queue));
-        let engine = super::super::SoftwareEngine::new(&crate::engine::EngineConfig::default())
-            .with_sound_output(test_output(heard, true));
+        let engine =
+            super::super::SoftwareEngine::new(&crate::engine::EngineConfig::default()).with_sound_output(output);
         let session = engine.open(path.to_str().unwrap(), listener, &Default::default());
         Session { session, queue, events: Vec::new() }
     }
@@ -491,10 +548,77 @@ fn long_silences_are_skipped() {
     assert!(took < Duration::from_millis(2200), "{took:?}");
 }
 
+/// (stage 20) The player's tap: what is heard at the session's heard clock is the file's very samples at that time —
+/// a WAV written here (no FFmpeg needed), heard 16 ms at a time as the test takes it (a stepped device: every window
+/// checked, however busy the machine); nothing kept before the tap is observed.
+#[test]
+fn the_tap_holds_the_samples_heard_at_the_heard_clock() {
+    let rate = 48_000usize;
+    // (a ramp-like signal no two windows of which are alike: a chirp)
+    let pcm: Vec<i16> = (0..rate * 3 / 2)
+        .map(|i| {
+            let t = i as f64 / rate as f64;
+            (0.5 * (2.0 * std::f64::consts::PI * (200.0 + 400.0 * t) * t).sin() * 32767.0) as i16
+        })
+        .collect();
+    let data: Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
+    let mut file = b"RIFF".to_vec();
+    file.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+    file.extend_from_slice(b"WAVEfmt ");
+    for v in [16u32, 1 | (1 << 16), rate as u32, rate as u32 * 2, 2 | (16 << 16)] {
+        file.extend_from_slice(&v.to_le_bytes());
+    }
+    file.extend_from_slice(b"data");
+    file.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    file.extend_from_slice(&data);
+    let path = dir().join("chirp.wav");
+    std::fs::write(&path, file).unwrap();
+    let stepped = Arc::new(Stepped::default());
+    let mut s = Session::open_on(&path, stepped.output());
+    let tap = crate::audio::AudioTap::new();
+    assert!(s.session.set_audio_tap(tap.clone()));
+    s.wait("ready", |e| matches!(e, SessionEvent::Ready(_)));
+    s.session.play();
+    // (16 ms a time: a frame's)
+    let step = rate * 16 / 1000;
+    for _ in 0..12 {
+        stepped.step(step);
+    }
+    let mut out = vec![0.0f32; 1024];
+    let at = s.session.heard_time_us().unwrap();
+    assert!(at >= 150_000, "heard to {at} µs");
+    assert_eq!(tap.heard(at, &mut out), None, "not observed: nothing kept");
+    // (observed, then sought back: what is decoded from there is kept)
+    let _observer = tap.observe();
+    s.session.seek_to(0);
+    s.wait("the seek", |e| *e == SessionEvent::SeekCompleted(0));
+    // (before the file's start: silence)
+    let sample = |i: i64| if i < 0 { 0.0 } else { pcm.get(i as usize).map_or(0.0, |s| f32::from(*s) / 32768.0) };
+    let mut last = -1;
+    for _ in 0..60 {
+        // (what is heard was decoded, and kept, before the device took it: every window is there)
+        stepped.step(step);
+        let at = s.session.heard_time_us().unwrap();
+        assert!(at >= last, "the heard clock went back from {last} to {at} µs");
+        last = at;
+        let r = tap.heard(at, &mut out).unwrap_or_else(|| panic!("at {at} µs nothing kept"));
+        assert_eq!(r, rate as u32);
+        // (the window ends at the sample of the time heard: within a sample of it, rounding)
+        let end = (at as f64 * rate as f64 / 1e6).round() as i64;
+        let matches = (end - 1..=end + 1).any(|e| {
+            let first = e - out.len() as i64;
+            out.iter().enumerate().all(|(i, a)| (a - sample(first + i as i64)).abs() < 1e-4)
+        });
+        assert!(matches, "at {at} µs the tap's window isn't the file's samples ending there");
+    }
+    // (60 frames heard after the seek: near a second of the file)
+    assert!(last >= 900_000, "heard to {last} µs");
+    s.session.release();
+}
+
 /// (stage 18) FLAC with none of its metadata kept (Windows' FLAC source gives a type of rate, channels and bits per
 /// sample alone): a STREAMINFO made of those decodes a file's frames to the very samples its own STREAMINFO does,
 /// at 16 and 24 bits.
-#[cfg(feature = "flac")]
 #[test]
 fn flac_without_its_metadata_decodes_as_with_it() {
     use super::{SoundCodec, flac_config};
@@ -528,7 +652,6 @@ fn flac_without_its_metadata_decodes_as_with_it() {
 /// its metadata first, in pieces of its own size) decode, made of only the rate, channels and bits, to the very
 /// samples the file's frames decode to one by one; the file's own STREAMINFO is read as it comes. After a reset (a
 /// seek) the bytes from a frame on decode as from the start.
-#[cfg(feature = "flac")]
 #[test]
 fn a_flac_streams_bytes_decode_as_its_frames() {
     use super::{SoundCodec, flac_config};
@@ -586,7 +709,6 @@ fn a_flac_streams_bytes_decode_as_its_frames() {
 /// one by one — the Info frame to nothing, every Layer III frame with the reservoir of those before it — at
 /// MPEG-1's and MPEG-2's rates, and Layer II. After a reset (a seek) the bytes from a frame on decode as the frames
 /// from there do after one.
-#[cfg(feature = "mp3")]
 #[test]
 fn mpeg_audios_bytes_decode_as_its_frames() {
     use crate::software_video::{CodedSource, SourceNext};

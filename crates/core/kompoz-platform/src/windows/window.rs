@@ -8,9 +8,13 @@
 //! KompozR's own (`KOMPOZ_DECORATIONS=kompoz`: the caption taken out of the frame by WM_NCCALCSIZE, the app's title
 //! bar drawn in its place in Windows' style, WM_NCHITTEST telling Windows where its caption, its buttons (snap
 //! layouts over Maximize) and the top resizing edge are, the buttons' non-client mouse messages the app's), or none
-//! (undecorated: Compose Desktop's inner resizing edges told to Windows as the frame's). A transparent window is
-//! layered: its frames' pixels, read back, shown by `UpdateLayeredWindow` (Windows' Vulkan drivers present win32
-//! swapchains opaque), its title bar KompozR's where it is decorated.
+//! (undecorated: Compose Desktop's inner resizing edges told to Windows as the frame's). A transparent window is shown
+//! through DirectComposition (stage 20): made without a redirection surface, its frames in a premultiplied
+//! composition swapchain (Windows' Vulkan drivers present win32 swapchains opaque, Direct3D 11's flip model too), its
+//! title bar KompozR's where it is decorated ([`super::native_layer`]); where DirectComposition can't be had (wine)
+//! it is layered, its frames' pixels read back and shown by `UpdateLayeredWindow`. Where its last frame paints
+//! nothing it lets the pointer through to the window behind it, any program's, as a layered window's transparent
+//! pixels do (WM_NCHITTEST's HTTRANSPARENT, WS_EX_LAYERED | WS_EX_TRANSPARENT while the cursor is there).
 //!
 //! Win32 calls a window's procedure from inside the calls that change it (`SetWindowPos`, `ShowWindow`,
 //! `DestroyWindow`) and from inside Windows' own loops (resizing, moving, the system menu): the procedure touches
@@ -18,7 +22,7 @@
 //! frames are stepped through the loop's stepper, which skips a step while one runs.
 
 use super::clipboard::Clipboard;
-use super::desktop::{self, Desktop, WM_DESKTOP_KEY, WM_DESKTOP_WALLPAPER};
+use super::desktop::{self, Desktop, WM_DESKTOP_KEY};
 use super::event_loop::{EventLoop, Waker};
 use super::frame::{self, Frame, HitFrame};
 use super::input_method::{self, InputMethod};
@@ -43,12 +47,13 @@ use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_graphics::{Color, ImageBitmap, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
+use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::semantics::{SemanticsAction, SemanticsProperties};
-use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{WindowBackdrop, WindowHitArea, WindowId, WindowPlacement, WindowPopup};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -62,6 +67,12 @@ const CLASS: &str = "KompozWindow";
 const MODAL_TIMER: usize = 1;
 const MODAL_TIMER_MS: u32 = 10;
 
+/// (stage 20) The timer that follows the cursor while a transparent window lets the pointer through (no mouse
+/// message of its own comes then: it is WS_EX_TRANSPARENT), to take it again where it paints, or as the cursor
+/// leaves it: about a frame's time.
+const THROUGH_TIMER: usize = 3;
+const THROUGH_TIMER_MS: u32 = 16;
+
 /// The largest a window gets (Windows' own limit for a window's coordinates).
 const MAX_SIZE: i32 = 32_767;
 
@@ -74,10 +85,31 @@ const WM_NCMOUSELEAVE: u32 = 0x02A2;
 /// lParam: posted, so that its modal loop runs out of the app's frame.
 const WM_SYSTEM_MENU: u32 = wm::WM_APP + 0x62;
 
+/// (stage 20) A context menu of the app's to show (`Platform::show_context_menu`, kept in the window's state):
+/// posted, so that its modal loop runs out of the app's frame.
+const WM_CONTEXT_MENU: u32 = wm::WM_APP + 0x63;
+
+/// (stage 20) A context menu of the app's asked for: its number, its anchor (px in the client area), its dark form
+/// or its light one (the app's), and its items.
+#[derive(Clone, Debug)]
+struct ContextMenuAsk {
+    id: u64,
+    anchor: Rect,
+    dark: bool,
+    items: Vec<TrayMenuItem>,
+}
+
+/// (stage 20) Whether the app is dark: the system's apps' theme, the app's night mode applied
+/// (`kompoz_ui::night_mode`).
+fn app_dark(desktop: &Desktop) -> bool {
+    kompoz_ui::night_mode::default_night_mode().is_dark(desktop.dark())
+}
+
 /// The command moving a window by the mouse (SC_MOVE with HTCAPTION in its low bits: what a press on a caption
 /// starts).
 const SC_DRAGMOVE: usize = 0xF012;
 
+#[cfg(feature = "picture-in-picture")]
 /// (stage 19) A window in picture-in-picture: its styles, rectangle, frame and placement before, its aspect ratio.
 #[derive(Clone, Copy, Debug)]
 struct WinPip {
@@ -90,12 +122,18 @@ struct WinPip {
 }
 
 // DWM's window attributes (dwmapi.h) and their values.
+/// Whether DWM renders the window's non-client area (a BOOL), read back: the policy below is only set.
+#[cfg(test)]
+const DWMWA_NCRENDERING_ENABLED: u32 = 1;
 const DWMWA_NCRENDERING_POLICY: u32 = 2;
 const DWMNCRP_DISABLED: u32 = 1;
+const DWMNCRP_ENABLED: u32 = 2;
 const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
 /// The same before Windows 10 20H1.
 const DWMWA_USE_IMMERSIVE_DARK_MODE_OLD: u32 = 19;
 const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+/// DWM's own corners for the window's kind (a framed window's round on Windows 11).
+const DWMWCP_DEFAULT: u32 = 0;
 const DWMWCP_DONOTROUND: u32 = 1;
 const DWMWCP_ROUND: u32 = 2;
 const DWMWA_CAPTION_COLOR: u32 = 35;
@@ -104,6 +142,7 @@ const DWMWA_TEXT_COLOR: u32 = 36;
 const DWMWA_COLOR_DEFAULT: u32 = 0xFFFF_FFFF;
 const DWMWA_SYSTEMBACKDROP_TYPE: u32 = 38;
 const DWMSBT_MAINWINDOW: u32 = 2; // (Mica)
+const DWMSBT_NONE: u32 = 1;
 
 /// What the platform's windows share: the loop's wait, the platform's own window, the clipboard, the cursors, the
 /// windows' states (by their cores' ids), the platform's own events, the stepper of Windows' modal loops, OLE's drags.
@@ -133,10 +172,10 @@ pub struct Shared {
     windows: RefCell<Vec<Rc<WindowState>>>,
     routed: RefCell<VecDeque<(Route, Event)>>,
     stepper: RefCell<Option<Rc<dyn Fn(StepKind)>>>,
-    cursors: RefCell<[Option<Cursor>; 9]>,
+    cursors: RefCell<[Option<Cursor>; 11]>,
     /// The root core's id.
     app_id: WindowId,
-    /// The desktop's settings (the apps' theme, the accent, the text size …) and the wallpaper's colors, followed.
+    /// The desktop's settings (the apps' theme, the accent, the text size …), followed.
     pub(super) desktop: Desktop,
     /// A microphone and a camera, once looked for.
     probed: Cell<Option<(bool, bool)>>,
@@ -168,7 +207,7 @@ impl Shared {
             windows: RefCell::new(Vec::new()),
             routed: RefCell::new(VecDeque::new()),
             stepper: RefCell::new(None),
-            cursors: RefCell::new([None; 9]),
+            cursors: RefCell::new([None; 11]),
             app_id,
             desktop: Desktop::new(),
             probed: Cell::new(None),
@@ -293,6 +332,8 @@ impl Shared {
     /// The system's cursor for `icon` (loaded once).
     fn cursor(&self, icon: PointerIcon) -> Option<Cursor> {
         let (i, id) = match icon {
+            // (stage 20) None at all over the window (WM_SETCURSOR's `SetCursor(NULL)`).
+            PointerIcon::Hidden => return Some(Cursor::hidden()),
             PointerIcon::Default => (0, wm::IDC_ARROW),
             PointerIcon::Hand => (1, wm::IDC_HAND),
             PointerIcon::Text | PointerIcon::Handwriting => (2, wm::IDC_IBEAM),
@@ -302,6 +343,16 @@ impl Shared {
             PointerIcon::ResizeVertical => (6, wm::IDC_SIZENS),
             PointerIcon::NotAllowed => (7, wm::IDC_NO),
             PointerIcon::Wait => (8, wm::IDC_WAIT),
+            // (Windows' resize cursors are a side's or a diagonal's, both ends alike.)
+            PointerIcon::Resize(edge) => {
+                use kompoz_ui::window::ResizeEdge as E;
+                match edge {
+                    E::Left | E::Right => (5, wm::IDC_SIZEWE),
+                    E::Top | E::Bottom => (6, wm::IDC_SIZENS),
+                    E::TopLeft | E::BottomRight => (9, wm::IDC_SIZENWSE),
+                    E::TopRight | E::BottomLeft => (10, wm::IDC_SIZENESW),
+                }
+            }
         };
         let mut cursors = self.cursors.borrow_mut();
         if cursors[i].is_none() {
@@ -367,16 +418,19 @@ impl Shared {
     }
 }
 
-/// The system's caption (DWM's frame, KompozR leaving it to the system) in the system's theme: dark or light;
-/// Mica behind it where Windows 11 has the backdrop (22H2), else the caption and its text in the colors KompozR's own
+/// The system's caption (DWM's frame, KompozR leaving it to the system) in the app's theme (the system's, the app's
+/// night mode applied): dark or light;
+/// Mica behind it where Windows 11 has the backdrop (22H2) and `mica` lets it (an opaque window's caption; a
+/// transparent window's backdrop taken back has none: DWM's system backdrop is the window's `backdrop`, `None`
+/// there), else the caption and its text in the colors KompozR's own
 /// title bar would have (Material 3's surface container and on-surface: the accent's palette's where the system has
 /// one, else the baseline's) — DWM's own (the accent) where the user shows the accent on the title bars; the borders
 /// DWM's (the accent there too, as the user chose); round corners (Windows 11). What DWM doesn't know (Windows 10,
 /// wine) it refuses: the frame stays as it is.
-fn caption(hwnd: Hwnd, dark: bool, palette: Option<&DynamicTonalPalette>, accent_on_title_bars: bool) {
+fn caption(hwnd: Hwnd, dark: bool, palette: Option<&DynamicTonalPalette>, accent_on_title_bars: bool, mica: bool) {
     dark_mode(hwnd, dark);
     hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
-    if !hwnd.set_dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW) {
+    if !(mica && hwnd.set_dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW)) {
         let (caption, text) = if accent_on_title_bars {
             (DWMWA_COLOR_DEFAULT, DWMWA_COLOR_DEFAULT)
         } else {
@@ -438,7 +492,7 @@ impl WindowHandler for Helper {
             }
             // (The theme's "ImmersiveColorSet", the language's "intl", a system parameter's SPI_SET… among them.)
             wm::WM_SETTINGCHANGE => {
-                let changes = shared.desktop.setting_changed(w, m.setting_name().as_deref());
+                let changes = shared.desktop.setting_changed(m.setting_name().as_deref());
                 shared.desktop_changed(changes);
                 None
             }
@@ -453,11 +507,7 @@ impl WindowHandler for Helper {
                 None
             }
             WM_DESKTOP_KEY => {
-                shared.desktop_changed(shared.desktop.key_changed(w));
-                Some(0)
-            }
-            WM_DESKTOP_WALLPAPER => {
-                shared.push(Route::All, Event::WallpaperChanged);
+                shared.desktop_changed(shared.desktop.key_changed());
                 Some(0)
             }
             wm::WM_TIMECHANGE => {
@@ -485,6 +535,19 @@ impl WindowHandler for Helper {
     }
 }
 
+/// (stage 20) How a window shows what is behind it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Transparency {
+    /// It doesn't (not `transparent`).
+    Opaque,
+    /// Shown through DirectComposition whole (WS_EX_NOREDIRECTIONBITMAP): its frames in a premultiplied composition
+    /// swapchain, none read back where the renderer shares its textures.
+    Composed,
+    /// Layered (WS_EX_LAYERED), where DirectComposition can't be had (wine): its frames' pixels read back and shown by
+    /// `UpdateLayeredWindow`.
+    Layered,
+}
+
 /// A window's state as its procedure keeps it: what the core reads through its
 /// handle, the events for its core.
 pub struct WindowState {
@@ -503,6 +566,10 @@ pub struct WindowState {
     minimized: Cell<bool>,
     /// In Windows' own loop (resizing or moving it, its system menu): its frames stepped by a timer.
     modal: Cell<bool>,
+    /// (stage 20) The context menu of the app's to show (posted: `WM_CONTEXT_MENU`), and the one shown now (its
+    /// number: what `dismiss_context_menu` ends).
+    context_menu: RefCell<Option<ContextMenuAsk>>,
+    context_menu_shown: Cell<Option<u64>>,
     /// WM_MOUSELEAVE asked for.
     tracking_leave: Cell<bool>,
     /// The child window that has the keyboard's focus (a WebView2's input window: the page's keys), or had it as
@@ -518,15 +585,27 @@ pub struct WindowState {
     characters: RefCell<Characters>,
     cursor: Cell<PointerIcon>,
     title: RefCell<String>,
-    /// Who frames it, and whether it is layered (transparent): as it opened.
+    /// Who frames it, and how it is transparent: as it opened.
     frame: Cell<Frame>,
-    layered: Cell<bool>,
+    transparency: Cell<Transparency>,
     /// (stage 17 V7) Its DirectComposition tree while it has native layers, shared with the render thread's sink.
     composition: super::native_layer::CompositionSlot,
     /// A tray icon's panel (`WindowSpec::popup`): a `WS_POPUP` tool window, topmost, placed at its anchor.
     panel: Cell<Option<WindowPopup>>,
     /// What a layered window shows (its frames' pixels), kept between frames.
     surface: RefCell<Option<LayeredSurface>>,
+    /// (stage 20) A transparent window shown through DirectComposition: its last frame (where it paints), and
+    /// whether it lets the pointer through to what is behind it now (WS_EX_LAYERED | WS_EX_TRANSPARENT).
+    drawn: RefCell<Option<kompoz_ui::DisplayFrame>>,
+    through: Cell<bool>,
+    /// (stage 20) The room an undecorated transparent window keeps around itself for its shadow while it floats, dp:
+    /// left, top, right, bottom (`WindowSpec::shadow`; none: no shadow). Its client area is the window and that room.
+    shadow_dp: Cell<Option<[f32; 4]>>,
+    /// (stage 20) An undecorated window's rounded corners' radius, dp (`WindowSpec::corner_radius`): a transparent
+    /// one's input follows them (the pointer outside them let through), an opaque one is rounded by DWM.
+    corner_radius: Cell<f32>,
+    /// (stage 20) What the parts of the window's own chrome are, where (client px): its hit test's answers there.
+    hit_areas: RefCell<Vec<(WindowHitArea, IntRect)>>,
     /// `KOMPOZ_SCALE`: px per dp instead of the DPI's.
     scale_override: Cell<Option<f64>>,
     /// WM_NCMOUSELEAVE asked for (the pointer over KompozR's caption).
@@ -541,6 +620,7 @@ pub struct WindowState {
     min_size: Cell<Option<(i32, i32)>>,
     /// What full screen left: its styles and its rectangle, to go back to.
     windowed: Cell<Option<(u32, u32, sys::Rect)>>,
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The activity's picture-in-picture: what the window was (to go back to), its aspect ratio (kept as
     /// the user resizes it).
     pip: Cell<Option<WinPip>>,
@@ -565,6 +645,10 @@ pub struct WindowState {
     stylus_icon: Cell<Option<PointerIcon>>,
     /// Its touchpads' pinches and pans while it is open (none: DirectManipulation isn't there, or is off).
     manipulation: RefCell<Option<Manipulation>>,
+    /// (stage 20) Its backdrop as its `Window` asks for it, and whether DWM shows it (Windows 11 22H2 took the
+    /// system backdrop, the transparency effects on, the window shown through DirectComposition).
+    backdrop: Cell<WindowBackdrop>,
+    backdrop_shown: Cell<bool>,
 }
 
 impl WindowState {
@@ -582,6 +666,8 @@ impl WindowState {
             placement: Cell::new(WindowPlacement::Floating),
             minimized: Cell::new(false),
             modal: Cell::new(false),
+            context_menu: RefCell::new(None),
+            context_menu_shown: Cell::new(None),
             tracking_leave: Cell::new(false),
             focus_child: Cell::new(Hwnd::NONE),
             focused: Cell::new(false),
@@ -591,10 +677,15 @@ impl WindowState {
             cursor: Cell::new(PointerIcon::Default),
             title: RefCell::new("KompozR".into()),
             frame: Cell::new(Frame::System),
-            layered: Cell::new(false),
+            transparency: Cell::new(Transparency::Opaque),
             composition: Default::default(),
             panel: Cell::new(None),
             surface: RefCell::new(None),
+            drawn: RefCell::new(None),
+            through: Cell::new(false),
+            shadow_dp: Cell::new(None),
+            corner_radius: Cell::new(0.0),
+            hit_areas: RefCell::new(Vec::new()),
             scale_override: Cell::new(None),
             tracking_nc_leave: Cell::new(false),
             menus: RefCell::new(None),
@@ -603,6 +694,7 @@ impl WindowState {
             resizable: Cell::new(true),
             min_size: Cell::new(None),
             windowed: Cell::new(None),
+            #[cfg(feature = "picture-in-picture")]
             pip: Cell::new(None),
             icon: RefCell::new(None),
             icons: RefCell::new(None),
@@ -615,6 +707,8 @@ impl WindowState {
             pointer: PointerInput::default(),
             stylus_icon: Cell::new(None),
             manipulation: RefCell::new(None),
+            backdrop: Cell::new(WindowBackdrop::None),
+            backdrop_shown: Cell::new(false),
         }
     }
 
@@ -661,17 +755,30 @@ impl WindowState {
         }
     }
 
-    /// Whether the window has no frame of the system's (undecorated, or layered): a popup, its client area the whole
-    /// window.
+    /// Whether the window has no frame of the system's (undecorated, or transparent without a backdrop under the
+    /// system's frame): a popup, its client area the whole window.
     fn popup(&self) -> bool {
-        self.frame.get() == Frame::None || self.layered.get()
+        match self.frame.get() {
+            Frame::None => true,
+            Frame::Own => self.transparency.get() != Transparency::Opaque,
+            Frame::System => false,
+        }
+    }
+
+    /// Whether it is a layered window (transparent where DirectComposition can't be had): its frames its pixels.
+    fn layered(&self) -> bool {
+        self.transparency.get() == Transparency::Layered
     }
 
     /// The window's styles for how it is to be (framed, layered, resizable). A popup keeps WS_THICKFRAME while it is
     /// resizable (Windows sizes only such windows by their edges: those WM_NCHITTEST names), its client area still
     /// the whole window (WM_NCCALCSIZE).
     fn styles(&self) -> (wm::WINDOW_STYLE, wm::WINDOW_EX_STYLE) {
-        let layered = if self.layered.get() { wm::WS_EX_LAYERED } else { wm::WINDOW_EX_STYLE(0) };
+        let layered = match self.transparency.get() {
+            Transparency::Opaque => wm::WINDOW_EX_STYLE(0),
+            Transparency::Composed => wm::WS_EX_NOREDIRECTIONBITMAP,
+            Transparency::Layered => wm::WS_EX_LAYERED,
+        };
         if self.panel.get().is_some() {
             // (A tray icon's panel: no frame, above the other windows, out of the taskbar and Alt+Tab.)
             return (wm::WS_POPUP, wm::WS_EX_TOOLWINDOW | wm::WS_EX_TOPMOST | layered);
@@ -729,7 +836,7 @@ impl WindowState {
     }
 
     /// What WM_NCHITTEST is answered by in the client area: KompozR's caption and its buttons, the top resizing
-    /// band of its own frame (floating: the system's top border is left out), an undecorated or layered window's
+    /// band of its own frame (floating: the system's top border is left out), an undecorated or transparent window's
     /// inner resizing edges (floating, resizable).
     fn hit(&self, hwnd: Hwnd, x: i32, y: i32) -> isize {
         let bar = self.title_bar();
@@ -742,24 +849,131 @@ impl WindowState {
             0
         };
         let scale = self.scale();
-        let resizer =
-            if resizing && self.popup() { (frame::RESIZER_THICKNESS.0 as f64 * scale).round() as i32 } else { 0 };
-        let f = HitFrame { width, height, scale: scale as f32, top_band, resizer, title_bar: bar.as_ref() };
+        // (An undecorated window's band is KompozR's own resize handles: `areas`.)
+        let resizer = if resizing && self.popup() && self.frame.get() == Frame::Own {
+            (frame::RESIZER_THICKNESS.0 as f64 * scale).round() as i32
+        } else {
+            0
+        };
+        let areas = self.hit_areas.borrow();
+        let f =
+            HitFrame { width, height, scale: scale as f32, top_band, resizer, title_bar: bar.as_ref(), areas: &areas };
         frame::hit(&f, x, y)
+    }
+
+    /// (stage 20) Whether the window takes the pointer at (x, y), client px, as its last frame paints there (a
+    /// pixel's center; none: no frame drawn yet): a part of its own chrome takes it (a resize handle, a title bar's
+    /// button), the room around it for its shadow doesn't (the shadow lets the pointer through to what is behind it),
+    /// all of the window inside its rounded corners does where DWM shows its backdrop (the glass is the window's).
+    fn paints_at(&self, x: i32, y: i32) -> Option<bool> {
+        if frame::area_at(&self.hit_areas.borrow(), x, y).is_some() {
+            return Some(true);
+        }
+        let (width, height) = self.size.get();
+        let margin = self.shadow_margin();
+        if frame::in_margin(margin, width, height, x, y) {
+            return Some(false);
+        }
+        // (outside its rounded corners: let through)
+        let floating = self.placement.get() == WindowPlacement::Floating && self.windowed.get().is_none();
+        let radius = if floating && !self.in_pip() { self.corner_radius.get() } else { 0.0 };
+        if radius > 0.0
+            && !kompoz_ui::window::WindowShape::window(width, height, margin, (radius as f64 * self.scale()) as f32)
+                .contains(x, y)
+        {
+            return Some(false);
+        }
+        if self.backdrop_shown.get() {
+            return Some(true);
+        }
+        self.drawn.borrow().as_ref().map(|f| f.paints_at(x as f32 + 0.5, y as f32 + 0.5))
+    }
+
+    /// (stage 20) The room the window keeps around itself now for its shadow, client px (left, top, right, bottom):
+    /// its shadow's while it floats, none otherwise (maximized, minimized, full screen, picture-in-picture).
+    pub(super) fn shadow_margin(&self) -> [i32; 4] {
+        let floating = self.placement.get() == WindowPlacement::Floating && self.windowed.get().is_none();
+        match self.shadow_dp.get() {
+            Some(m) if floating && !self.in_pip() => m.map(|d| (d as f64 * self.scale()).round() as i32),
+            _ => [0; 4],
+        }
+    }
+
+    /// (stage 20) A transparent window shown through DirectComposition lets the pointer through where the cursor is
+    /// over what it doesn't paint ([`frame::lets_through`]), or takes it: asked as a frame is recorded (what it
+    /// paints under a resting cursor changed) and by the timer while it lets through.
+    fn follow_cursor(&self, hwnd: Hwnd) {
+        if self.transparency.get() != Transparency::Composed || hwnd.is_none() {
+            return;
+        }
+        let at = sys::cursor_position().filter(|_| hwnd.is_visible()).and_then(|(sx, sy)| {
+            let r = hwnd.window_rect();
+            (sx >= r.left && sx < r.right && sy >= r.top && sy < r.bottom).then(|| hwnd.screen_to_client(sx, sy))
+        });
+        let held = self.buttons.get() != 0;
+        let through = at.is_some_and(|(x, y)| frame::lets_through(true, self.paints_at(x, y), held));
+        self.let_through(hwnd, through);
+    }
+
+    /// (stage 20) The pointer let through to the windows under it, any program's, or taken again: Windows' own
+    /// pass-through, WS_EX_LAYERED | WS_EX_TRANSPARENT (WM_NCHITTEST's HTTRANSPARENT reaches only this thread's
+    /// windows; a layered window's alpha 255 shows the DirectComposition content as it is). While it lets through,
+    /// no mouse message of its own comes: a timer follows the cursor.
+    fn let_through(&self, hwnd: Hwnd, on: bool) {
+        if hwnd.is_none() || self.through.replace(on) == on {
+            return;
+        }
+        let bits = wm::WS_EX_LAYERED.0 | wm::WS_EX_TRANSPARENT.0;
+        let ex = hwnd.ex_style().0;
+        if on {
+            hwnd.set_ex_style(wm::WINDOW_EX_STYLE(ex | bits));
+            hwnd.set_layered_alpha(255);
+            hwnd.set_timer(THROUGH_TIMER, THROUGH_TIMER_MS);
+        } else {
+            hwnd.set_ex_style(wm::WINDOW_EX_STYLE(ex & !bits));
+            hwnd.kill_timer(THROUGH_TIMER);
+        }
     }
 
     /// DWM's look of the window as its frame has it: the system's caption in the system's theme (`caption`); KompozR's
     /// own frame's borders and corners in it (no backdrop: the app draws the caption); an undecorated window
     /// without DWM's border, shadow and round corners (Compose Desktop's undecorated windows are plain); a layered
-    /// window DWM doesn't frame.
+    /// window DWM doesn't frame, a transparent one shown through DirectComposition is plain as an undecorated one —
+    /// unless it has a backdrop (`backdrop_frame`).
     fn dwm_frame(&self, hwnd: Hwnd, desktop: &Desktop) {
-        if self.layered.get() {
-            return;
-        }
-        let dark = desktop.dark();
-        match self.frame.get() {
-            Frame::System => caption(hwnd, dark, desktop.accent_palette().as_ref(), desktop.accent_on_title_bars()),
+        let frame = match self.transparency.get() {
+            Transparency::Layered => {
+                self.backdrop_shown.set(false); // (DWM shows nothing behind a layered window)
+                return;
+            }
+            Transparency::Composed => {
+                if self.backdrop_frame(hwnd, desktop) {
+                    return;
+                }
+                // (a decorated one's backdrop taken back: still the system's caption)
+                if self.frame.get() == Frame::System { Frame::System } else { Frame::None }
+            }
+            Transparency::Opaque => self.frame.get(),
+        };
+        // (the app's popup menus — its context menus, its menu bar's and its tray icons', the system menu — with
+        // it: uxtheme's preferred app mode, the process's)
+        let dark = app_dark(desktop);
+        sys::menus_dark(dark);
+        match frame {
+            Frame::System => {
+                // (Mica under an opaque window's caption; a transparent one's backdrop taken back leaves DWM's
+                // system backdrop none, as `backdrop_frame` set it: the caption in KompozR's title bar's colors)
+                let mica = self.transparency.get() == Transparency::Opaque;
+                let palette = desktop.accent_palette();
+                caption(hwnd, dark, palette.as_ref(), desktop.accent_on_title_bars(), mica);
+            }
             Frame::Own => {
+                dark_mode(hwnd, dark);
+                hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+            }
+            // (stage 20) An opaque undecorated window asking rounded corners: DWM's (Windows 11's radius, its shadow
+            // and border); a transparent one draws its own corners and shadow.
+            Frame::None if self.corner_radius.get() > 0.0 && self.transparency.get() == Transparency::Opaque => {
                 dark_mode(hwnd, dark);
                 hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
             }
@@ -770,11 +984,60 @@ impl WindowState {
         }
     }
 
+    /// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`) as DWM shows it, behind its
+    /// DirectComposition content: DWM's frame rendered and extended over the whole client area, the system backdrop
+    /// (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt), DWM's corners (round, small, square:
+    /// `DWMWA_WINDOW_CORNER_PREFERENCE`) and its frame dark or light with the app's theme (Mica's tint follows
+    /// it). Whether it has one (none asked: the system backdrop, the extended frame and the corners taken back, the
+    /// window plain again). Shown where DWM takes the attribute (Windows 11 22H2 on; Windows 10 and wine refuse it:
+    /// the window stays just transparent) and the transparency effects are on (else DWM fills it with a plain color,
+    /// told as not shown).
+    fn backdrop_frame(&self, hwnd: Hwnd, desktop: &Desktop) -> bool {
+        let backdrop = self.backdrop.get();
+        if backdrop.is_none() {
+            if self.backdrop_shown.replace(false)
+                || hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE).is_some_and(|t| t > DWMSBT_NONE)
+            {
+                hwnd.set_dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_NONE);
+                hwnd.extend_frame(false);
+            }
+            return false;
+        }
+        dark_mode(hwnd, app_dark(desktop));
+        hwnd.set_dwm_attribute(DWMWA_NCRENDERING_POLICY, DWMNCRP_ENABLED);
+        hwnd.extend_frame(true);
+        // (A decorated window's corners DWM's own, its caption's colors DWM's (a caption color of KompozR's, set while
+        // its backdrop was taken back, would cover the material under the title bar); an undecorated one's the
+        // nearest to its corner radius, KompozR's own title bar's DWM's round ones.)
+        match self.frame.get() {
+            Frame::System => {
+                hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT);
+                hwnd.set_dwm_attribute(DWMWA_CAPTION_COLOR, DWMWA_COLOR_DEFAULT);
+                hwnd.set_dwm_attribute(DWMWA_TEXT_COLOR, DWMWA_COLOR_DEFAULT);
+            }
+            Frame::Own => {
+                hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+            }
+            Frame::None => {
+                let floating = self.placement.get() == WindowPlacement::Floating && self.windowed.get().is_none();
+                let radius = if floating && !self.in_pip() { self.corner_radius.get() } else { 0.0 };
+                let corners = crate::app::backdrop::dwm_corner_preference(kompoz_graphics::Dp(radius));
+                hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, corners);
+            }
+        }
+        let kind = crate::app::backdrop::dwm_system_backdrop(backdrop.material);
+        let taken = hwnd.set_dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE, kind);
+        self.backdrop_shown.set(taken && desktop.transparency_effects());
+        true
+    }
+
     /// The app's menus shown as Windows' menu bar where the window has the system's frame (else none: the app
     /// draws them), its shortcuts as the window's accelerators; who shows them.
     fn show_menus(&self, hwnd: Hwnd) -> MenuBarShown {
         let menus = self.menus.borrow().clone();
-        let native = self.frame.get() == Frame::System && !self.popup();
+        // (A transparent window's non-client area has no surface of GDI's to draw Windows' menu bar on: drawn.)
+        let native =
+            self.frame.get() == Frame::System && !self.popup() && self.transparency.get() == Transparency::Opaque;
         let made = match (&menus, native, hwnd.is_none()) {
             // (No menus: no row of Windows' at all, nothing drawn either.)
             (Some(menus), true, false) if !menus.is_empty() => {
@@ -833,6 +1096,40 @@ impl WindowState {
     /// `cancelPointerInput`, rather than left held with no release ever coming; the release Windows may still send
     /// is left out. Not while the app's own drag runs through OLE (its modal loop holds the mouse; `run_drag` tells
     /// the release as it ends, AWT's drag gesture's end), nor as the window releases it or takes it again itself.
+    /// (stage 20) The context menu asked for (`WM_CONTEXT_MENU`), if it is still asked: built as the menu bar is
+    /// ([`MenuModel`]: mnemonics, shortcuts written after a tab, checks, radio dots, submenus, icons), in the app's
+    /// theme (dark menus where the app is dark, as the window's frame: its night mode applied), shown at its anchor
+    /// in Windows' own loop
+    /// (the app's frames stepped meanwhile by the modal timer); then the app told the item picked, if any.
+    fn show_context_menu(&self, hwnd: Hwnd) {
+        let Some(ask) = self.context_menu.borrow_mut().take() else { return };
+        let model = MenuModel::of(&ask.items, &sys::key_of_character);
+        let picked = Menu::popup(&model.menus).and_then(|popup| {
+            sys::menus_dark(ask.dark);
+            let (ox, oy) = hwnd.client_origin();
+            let a = ask.anchor;
+            let anchor = sys::Rect {
+                left: ox + a.left.floor() as i32,
+                top: oy + a.top.floor() as i32,
+                right: ox + a.right.ceil() as i32,
+                bottom: oy + a.bottom.ceil() as i32,
+            };
+            self.context_menu_shown.set(Some(ask.id));
+            let was_modal = self.modal.replace(true);
+            if !was_modal {
+                hwnd.set_timer(MODAL_TIMER, MODAL_TIMER_MS);
+            }
+            let command = hwnd.track_context_menu(&popup, anchor);
+            if !was_modal {
+                self.modal.set(false);
+                hwnd.kill_timer(MODAL_TIMER);
+            }
+            self.context_menu_shown.set(None);
+            u16::try_from(command).ok().and_then(|id| model.path_of(id)).map(<[usize]>::to_vec)
+        });
+        self.push(Event::ContextMenuClosed { id: ask.id, picked });
+    }
+
     fn capture_changed(&self, shared: &Shared, hwnd: Hwnd, taker: isize) {
         if taker == hwnd.value() {
             return;
@@ -971,6 +1268,7 @@ impl WindowState {
         *self.icons.borrow_mut() = made; // (those before destroyed once the window shows these)
     }
 
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The window as the activity's picture-in-picture: no frame (resized by its inner edges), above the
     /// other windows, out of the taskbar and Alt+Tab (a tool window), at `pip`'s place and size (its client area),
     /// its aspect ratio kept as the user resizes it (WM_SIZING); `None`: back as it was (its styles, rectangle,
@@ -997,6 +1295,7 @@ impl WindowState {
             self.pip.set(Some(saved));
         } else {
             self.set_fullscreen(hwnd, false);
+            self.let_through(hwnd, false);
             let maximized = hwnd.is_maximized();
             if maximized || hwnd.is_minimized() {
                 hwnd.show(wm::SW_RESTORE);
@@ -1010,7 +1309,7 @@ impl WindowState {
                 aspect,
             }));
             self.frame.set(Frame::None);
-            let layered = hwnd.ex_style() & wm::WS_EX_LAYERED;
+            let layered = hwnd.ex_style() & (wm::WS_EX_LAYERED | wm::WS_EX_NOREDIRECTIONBITMAP);
             hwnd.show(wm::SW_HIDE);
             hwnd.set_styles(
                 wm::WS_POPUP | wm::WS_THICKFRAME | wm::WS_SYSMENU,
@@ -1026,6 +1325,14 @@ impl WindowState {
         self.push(Event::MetricsChanged);
     }
 
+    /// Whether the window is the activity's picture-in-picture (never without kompoz-pip).
+    fn in_pip(&self) -> bool {
+        #[cfg(feature = "picture-in-picture")]
+        return self.pip.get().is_some();
+        #[cfg(not(feature = "picture-in-picture"))]
+        false
+    }
+
     /// Full screen (the monitor's whole rectangle, no frame) or back to how it was.
     fn set_fullscreen(&self, hwnd: Hwnd, on: bool) {
         let flags = wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
@@ -1033,6 +1340,8 @@ impl WindowState {
             if self.windowed.get().is_some() {
                 return;
             }
+            // (its styles kept to go back to: not the pointer's pass-through's, which follows the cursor)
+            self.let_through(hwnd, false);
             if hwnd.is_maximized() {
                 hwnd.show(wm::SW_RESTORE);
             }
@@ -1119,6 +1428,28 @@ impl WindowHandler for WindowState {
                 m.set_calc_rect(sys::Rect { left: r[0], top: r[1], right: r[2], bottom: r[3] });
                 Some(0)
             }
+            // (stage 20) A transparent window shown through DirectComposition: the pointer let through where its last
+            // frame paints nothing, as a layered window's fully transparent pixels let it through (Windows hit-tests
+            // those, not DirectComposition's content); its frame's answer where it paints.
+            wm::WM_NCHITTEST if self.transparency.get() == Transparency::Composed => {
+                // (A decorated window's frame first, the system's: its caption, buttons and borders Windows' answers,
+                // never let through.)
+                if self.frame.get() == Frame::System && !self.popup() && self.windowed.get().is_none() {
+                    let system = hwnd.default_procedure(message, w, l);
+                    if system != frame::HTCLIENT {
+                        self.let_through(hwnd, false);
+                        return Some(system);
+                    }
+                }
+                let (sx, sy) = point_of(l);
+                let (x, y) = hwnd.screen_to_client(sx, sy);
+                if frame::lets_through(true, self.paints_at(x, y), self.buttons.get() != 0) {
+                    self.let_through(hwnd, true);
+                    return Some(frame::HTTRANSPARENT);
+                }
+                self.let_through(hwnd, false);
+                framed.then(|| self.hit(hwnd, x, y))
+            }
             wm::WM_NCHITTEST if framed => {
                 // (The system's borders around KompozR's own frame first: Windows' answer for them.)
                 if !self.popup() {
@@ -1134,7 +1465,7 @@ impl WindowHandler for WindowState {
             // KompozR's caption's buttons: their mouse messages the app's (not Windows' old buttons' tracking); the
             // pointer over the caption followed (the buttons' hover ends), its presses Windows' (a drag moves the
             // window, a double click maximizes it, the secondary button shows the system menu).
-            wm::WM_NCMOUSEMOVE if framed && self.frame.get() == Frame::Own => {
+            wm::WM_NCMOUSEMOVE if framed && (self.frame.get() == Frame::Own || frame::is_button(w as isize)) => {
                 self.caption_mouse(hwnd, message, l);
                 frame::is_button(w as isize).then_some(0)
             }
@@ -1155,6 +1486,10 @@ impl WindowHandler for WindowState {
             WM_SYSTEM_MENU => {
                 let (x, y) = point_of(l);
                 hwnd.show_system_menu(x, y, self.resizable.get());
+                Some(0)
+            }
+            WM_CONTEXT_MENU => {
+                self.show_context_menu(hwnd);
                 Some(0)
             }
             // A menu bar's item clicked, or its shortcut typed (lParam 0: a menu's or an accelerator's command).
@@ -1227,12 +1562,17 @@ impl WindowHandler for WindowState {
                 shared.step(StepKind::Frame);
                 Some(0)
             }
+            wm::WM_TIMER if w == THROUGH_TIMER => {
+                self.follow_cursor(hwnd);
+                Some(0)
+            }
             wm::WM_PAINT => {
                 hwnd.validate(); // (KompozR draws it)
                 self.push(Event::Exposed);
                 Some(0)
             }
             wm::WM_ERASEBKGND => Some(1),
+            #[cfg(feature = "picture-in-picture")]
             // (stage 19) Picture-in-picture resized by the user: its aspect ratio kept.
             wm::WM_SIZING if self.pip.get().is_some_and(|p| p.aspect.is_some()) => {
                 let (n, d) = self.pip.get().and_then(|p| p.aspect)?;
@@ -1249,9 +1589,10 @@ impl WindowHandler for WindowState {
                 // picture-in-picture: their sizes are their own).
                 if let Some((w, h)) = self.min_size.get()
                     && self.windowed.get().is_none()
-                    && self.pip.get().is_none()
+                    && !self.in_pip()
                 {
-                    let (fw, fh) = self.outer_size(hwnd, w, h);
+                    let [l, t, r, b] = self.shadow_margin();
+                    let (fw, fh) = self.outer_size(hwnd, w + l + r, h + t + b);
                     m.set_min_track_size(fw, fh);
                 }
                 // (A popup maximized over its monitor's work area, not over the taskbar too.)
@@ -1526,11 +1867,20 @@ impl PlatformCallbacks for Win32Callbacks {
         Some(self.waker.as_fn())
     }
 
+    /// (stage 20) The app's night mode: the window's frame (DWM's dark mode, the caption's colors) and the app's
+    /// popup menus with it (`dwm_frame`; KompozR's own title bar draws with the host's theme).
+    fn night_mode_changed(&self, _mode: kompoz_ui::night_mode::NightMode) {
+        let hwnd = self.state.hwnd.get();
+        if !hwnd.is_none() {
+            self.state.dwm_frame(hwnd, &self.shared.desktop);
+        }
+    }
+
     /// (stage 17 V7) A DirectComposition visual under the content, the window shown through DirectComposition while
-    /// it has one ([`super::native_layer`]); none for a layered (transparent) window.
+    /// it has one ([`super::native_layer`]; a transparent window's is so whole); none for a layered window.
     fn native_layer(&self) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
         let hwnd = self.state.hwnd.get();
-        if hwnd.is_none() || self.state.layered.get() {
+        if hwnd.is_none() || self.state.layered() {
             return None;
         }
         let hwnd = ::windows::Win32::Foundation::HWND(hwnd.value() as *mut std::ffi::c_void);
@@ -1693,10 +2043,35 @@ impl Platform for Win32Window {
         let state = &self.state;
         *state.title.borrow_mut() = spec.title.clone();
         let own = self.option("KOMPOZ_DECORATIONS").is_some_and(|v| v.trim() == "kompoz");
-        state.frame.set(Frame::of(spec.undecorated || spec.popup.is_some(), spec.transparent, own));
-        state.layered.set(spec.transparent);
+        // (A transparent window: shown through DirectComposition where it can be had, made for it — no redirection
+        // surface, a style fixed as the window is made —, else layered.)
+        state.transparency.set(match spec.transparent {
+            false => Transparency::Opaque,
+            true if super::native_layer::available() => Transparency::Composed,
+            true => Transparency::Layered,
+        });
+        // (stage 20) A decorated transparent window opened with a backdrop keeps the system's frame, DWM's material
+        // under its caption (shown through DirectComposition: a layered window has no backdrop); decided as the
+        // window is made, its style with it.
+        let backdrop = !spec.backdrop.is_none() && state.transparency.get() == Transparency::Composed;
+        state.frame.set(Frame::of(spec.undecorated || spec.popup.is_some(), spec.transparent, own, backdrop));
+        // (nothing drawn in it yet, nothing let through: a window opened again starts afresh)
+        state.drawn.borrow_mut().take();
+        state.through.set(false);
         state.panel.set(spec.popup);
         state.resizable.set(spec.resizable);
+        // (stage 20) KompozR's shadow in room round the window; a window opened with a backdrop has DWM's instead
+        // (DWM's backdrop fills all of the window: none in the room)
+        let composed = state.transparency.get() == Transparency::Composed;
+        let dwm_shadow = composed && !spec.backdrop.is_none();
+        state.shadow_dp.set(spec.shadow.as_ref().filter(|_| spec.undecorated && spec.transparent && !dwm_shadow).map(
+            |s| {
+                let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(s);
+                [l.0, t.0, r.0, b.0]
+            },
+        ));
+        state.hit_areas.borrow_mut().clear();
+        state.corner_radius.set(if spec.undecorated { spec.corner_radius.0.max(0.0) } else { 0.0 });
         state
             .scale_override
             .set(self.option("KOMPOZ_SCALE").and_then(|v| v.trim().parse::<f64>().ok()).filter(|&s| s > 0.0));
@@ -1713,20 +2088,35 @@ impl Platform for Win32Window {
             .and_then(|v| v.trim().parse::<f64>().ok())
             .filter(|&s| s > 0.0)
             .unwrap_or(sys::system_dpi() as f64 / 96.0);
+        // (stage 20) The position is the window's own (its geometry, as `set_position` and `window_position` have
+        // it): a floating window's room for its shadow is outside it, the HWND that much up and to the left.
+        let px = |d: f32| (d as f64 * system_scale).round() as i32;
+        let [room_left, room_top] = match state.shadow_dp.get() {
+            Some([l, t, ..]) if spec.placement == WindowPlacement::Floating => [px(l), px(t)],
+            _ => [0; 2],
+        };
         let at = match (spec.popup.and_then(|p| p.anchor), spec.position) {
             // (a panel made at its anchor — the screen's pixels —, so that its DPI is that monitor's)
             (Some(anchor), _) => Placed { x: anchor.x, y: anchor.y, width: 100, height: 100 },
-            (None, Some((x, y))) => Placed {
-                x: (x.0 as f64 * system_scale).round() as i32,
-                y: (y.0 as f64 * system_scale).round() as i32,
-                width: 100,
-                height: 100,
-            },
+            (None, Some((x, y))) => Placed { x: px(x.0) - room_left, y: px(y.0) - room_top, width: 100, height: 100 },
             (None, None) => Placed { x: wm::CW_USEDEFAULT, y: wm::CW_USEDEFAULT, width: 100, height: 100 },
         };
-        let hwnd = sys::create_window(super::window::CLASS, &spec.title, style, ex_style, at, state.clone())
+        let mut hwnd = sys::create_window(super::window::CLASS, &spec.title, style, ex_style, at, state.clone())
             .ok_or_else(|| format!("the window couldn't be made ({})", sys::last_error()))?;
         state.hwnd.set(hwnd);
+        if state.transparency.get() == Transparency::Composed
+            && !state.composition.make_whole(::windows::Win32::Foundation::HWND(hwnd.value() as *mut std::ffi::c_void))
+        {
+            // (No DirectComposition target for it after all: made again layered.)
+            log("kompoz: Windows: no DirectComposition target for the transparent window: it is layered");
+            hwnd.destroy();
+            state.transparency.set(Transparency::Layered);
+            let (style, layered) = state.styles();
+            let ex_style = (ex_style & !wm::WS_EX_NOREDIRECTIONBITMAP) | layered;
+            hwnd = sys::create_window(super::window::CLASS, &spec.title, style, ex_style, at, state.clone())
+                .ok_or_else(|| format!("the window couldn't be made ({})", sys::last_error()))?;
+            state.hwnd.set(hwnd);
+        }
         state.ime.attach(hwnd, input_method::mode());
         if UiaBridge::enabled() {
             *state.uia.borrow_mut() = Some(UiaBridge::new(hwnd, self.shared.waker().as_fn()));
@@ -1757,14 +2147,17 @@ impl Platform for Win32Window {
         state.dpi.set(hwnd.dpi());
         state.show_menus(hwnd);
         let scale = self.scale();
-        let width = ((spec.width.0 as f64 * scale).round() as i32).max(1);
-        let height = ((spec.height.0 as f64 * scale).round() as i32).max(1);
+        let [ml, mt, mr, mb] = state.shadow_margin();
+        let width = ((spec.width.0 as f64 * scale).round() as i32).max(1) + ml + mr;
+        let height = ((spec.height.0 as f64 * scale).round() as i32).max(1) + mt + mb;
         let (fw, fh) = state.outer_size(hwnd, width, height);
         // (SWP_FRAMECHANGED: the client area as the frame has it, WM_NCCALCSIZE asked again.)
         let flags = wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
         hwnd.set_pos(None, 0, 0, fw, fh, flags);
         state.place_panel(hwnd);
         state.client_size(hwnd);
+        state.backdrop.set(spec.backdrop);
+        state.backdrop_shown.set(false);
         state.dwm_frame(hwnd, &self.shared.desktop);
         state.refresh_rate.set(hwnd.monitor().and_then(|m| m.refresh_rate()).unwrap_or(60.0));
         state.show_icons(hwnd);
@@ -1786,15 +2179,16 @@ impl Platform for Win32Window {
         Ok(Surface {
             // (A layered window shows the frames' pixels the core hands it: `present_pixels`. Windows' Vulkan drivers
             // present win32 swapchains opaque only — composite alpha OPAQUE —, so a swapchain can't be transparent.)
-            // (stage 17 V7) Shown through DirectComposition while a native layer is under the content.
-            vulkan: (!spec.transparent && backend == Backend::Vulkan).then(|| {
+            // (stage 17 V7) Shown through DirectComposition while a native layer is under the content; (stage 20) a
+            // transparent window always, its frames the sink's alone (no swapchain made).
+            vulkan: (!state.layered() && backend == Backend::Vulkan).then(|| {
                 let mut surface = super::vulkan::surface(hwnd);
                 surface.frame_sink = Some(state.composition.sink());
                 surface
             }),
-            // (stage 19) Direct3D 11's flip-model swapchain is opaque too: a transparent window's frames are its
-            // pixels, as Vulkan's.
-            d3d11: (!spec.transparent && backend == Backend::D3D11).then(|| kompoz_gpu::device::d3d11::D3D11Surface {
+            // (stage 19) Direct3D 11's flip-model swapchain is opaque too: a transparent window's frames go to
+            // DirectComposition's swapchain, or are its pixels where the window is layered, as Vulkan's.
+            d3d11: (!state.layered() && backend == Backend::D3D11).then(|| kompoz_gpu::device::d3d11::D3D11Surface {
                 hwnd: hwnd.value(),
                 frame_sink: Some(state.composition.sink()),
             }),
@@ -1831,6 +2225,8 @@ impl Platform for Win32Window {
         self.state.accelerators.borrow_mut().take();
         self.state.surface.borrow_mut().take();
         self.state.tracking_nc_leave.set(false);
+        // (Its DirectComposition tree is the window's: a window opened again makes its own.)
+        self.state.composition.clear();
         hwnd.destroy();
     }
 
@@ -1880,6 +2276,7 @@ impl Platform for Win32Window {
             language: preferred_language().unwrap_or_default(),
             // (KompozR's own frame's: the app draws the caption in Windows' style; the system's frame: DWM does.)
             title_bar: self.state.title_bar(),
+            shadow_margin: self.state.shadow_margin(),
         }
     }
 
@@ -1893,9 +2290,60 @@ impl Platform for Win32Window {
         if hwnd.is_none() {
             return;
         }
-        let (fw, fh) = self.state.outer_size(hwnd, width.max(1), height.max(1));
+        // (the window itself: the room for its shadow around it)
+        let [l, t, r, b] = self.state.shadow_margin();
+        let (fw, fh) = self.state.outer_size(hwnd, width.max(1) + l + r, height.max(1) + t + b);
         hwnd.set_pos(None, 0, 0, fw, fh, wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
         self.state.place_panel(hwnd); // (a panel at the bottom grows upwards)
+    }
+
+    /// (stage 20) The parts of the window's own chrome: its hit test's answers there; what it lets through
+    /// followed again.
+    fn set_window_hit_areas(&mut self, areas: &[(WindowHitArea, IntRect)]) {
+        *self.state.hit_areas.borrow_mut() = areas.to_vec();
+        self.state.follow_cursor(self.hwnd());
+    }
+
+    /// (stage 20) Windows' popup menus (`TrackPopupMenuEx`); no floating toolbar.
+    fn shows_context_menus(&self, style: PlatformContextMenuStyle) -> bool {
+        style == PlatformContextMenuStyle::Menu
+    }
+
+    /// (stage 20) A small icon's size at the window's DPI (`SM_CXSMICON`: what Windows' own menus show).
+    fn context_menu_icon_size(&self) -> i32 {
+        sys::system_metric_for_dpi(wm::SM_CXSMICON, self.state.dpi.get()).max(1)
+    }
+
+    /// (stage 20) Kept and posted (`WM_CONTEXT_MENU`): shown as the loop takes the message, out of the app's frame
+    /// (the window's points are its pixels).
+    fn show_context_menu(
+        &mut self,
+        id: u64,
+        anchor: Rect,
+        _style: PlatformContextMenuStyle,
+        dark: bool,
+        items: &[TrayMenuItem],
+    ) {
+        let hwnd = self.hwnd();
+        if hwnd.is_none() {
+            self.state.push(Event::ContextMenuClosed { id, picked: None });
+            return;
+        }
+        // (one asked before and not shown yet: called off, as the host has it)
+        let ask = ContextMenuAsk { id, anchor, dark, items: items.to_vec() };
+        let before = self.state.context_menu.borrow_mut().replace(ask);
+        if before.is_none() {
+            hwnd.post(WM_CONTEXT_MENU, 0, 0);
+        }
+    }
+
+    /// (stage 20) Not shown yet: not shown at all; shown: ended (`EndMenu`; its loop then returns as it would for a
+    /// press outside it).
+    fn dismiss_context_menu(&mut self, id: u64) {
+        self.state.context_menu.borrow_mut().take_if(|a| a.id == id);
+        if self.state.context_menu_shown.get() == Some(id) {
+            sys::end_menu();
+        }
     }
 
     /// What KompozR's title bar asks (Linux's): moved by the mouse it was dragged with (Windows'
@@ -1935,6 +2383,7 @@ impl Platform for Win32Window {
                 hwnd.show(if hwnd.is_maximized() { wm::SW_RESTORE } else { wm::SW_MAXIMIZE });
             }
             WindowAction::Close => self.state.push(Event::CloseRequest),
+            WindowAction::CaptionDoubleClick => {} // (the core's: maximizing or restoring, Windows' own)
             WindowAction::Menu => {
                 let (ox, oy) = hwnd.client_origin();
                 let (sx, sy) = (ox + x.round() as i32, oy + y.round() as i32);
@@ -1969,27 +2418,16 @@ impl Platform for Win32Window {
         }
     }
 
-    /// The desktop's palettes on the new host: the accent's and the wallpaper's (where they are known already).
+    /// The desktop's palettes on the new host: the accent's (where it is known already).
     fn started(&mut self, host: &KompozHost) {
         if let Some(palette) = self.shared.desktop.accent_palette() {
             host.set_dynamic_tonal_palette(Some(palette));
         }
-        if let Some(palette) = self.shared.desktop.wallpaper_palette() {
-            host.set_wallpaper_tonal_palette(Some(palette));
-        }
     }
 
-    /// The mouse's and the caret's settings as the view configuration at the window's scale; the main window's
-    /// monitor the wallpaper's.
+    /// The mouse's and the caret's settings as the view configuration at the window's scale.
     fn metrics_updated(&mut self, host: &KompozHost) {
         host.set_view_configuration(self.shared.desktop.view_configuration(self.scale() as f32));
-        let hwnd = self.hwnd();
-        if self.state.id == self.shared.app_id
-            && !hwnd.is_none()
-            && let Some(monitor) = hwnd.monitor()
-        {
-            self.shared.desktop.set_monitor(monitor.rect);
-        }
     }
 
     /// The client area's animations off: the app's end at once (read as each asks).
@@ -2019,9 +2457,8 @@ impl Platform for Win32Window {
                 }
             }
             Event::FocusGained | Event::FocusLost => self.state.uia_dirty.set(true),
-            // (The desktop's accent and wallpaper, as Linux's desktop services set them.)
+            // (The desktop's accent, as Linux's desktop services set it.)
             Event::AccentChanged => host.set_dynamic_tonal_palette(self.shared.desktop.accent_palette()),
-            Event::WallpaperChanged => host.set_wallpaper_tonal_palette(self.shared.desktop.wallpaper_palette()),
             _ => {}
         }
     }
@@ -2065,9 +2502,9 @@ impl Platform for Win32Window {
         self.state.drop.over(wanted);
     }
 
-    /// A transparent window's frames are its pixels (a layered window).
+    /// A layered window's frames are its pixels (a transparent window where DirectComposition can't be had).
     fn presents_pixels(&self) -> bool {
-        self.state.layered.get() && !self.hwnd().is_none()
+        self.state.layered() && !self.hwnd().is_none()
     }
 
     /// A layered window's frame shown: its pixels into the window's surface (made again at another size), shown by
@@ -2090,6 +2527,17 @@ impl Platform for Win32Window {
         }
         drop(slot);
         sys::dwm_flush();
+    }
+
+    /// (stage 20) A transparent window shown through DirectComposition keeps its frame to answer where it paints
+    /// (WM_NCHITTEST: the pointer let through elsewhere), and lets the pointer through or takes it as what the
+    /// frame paints under the cursor changed.
+    fn frame_recorded(&mut self, frame: &kompoz_ui::DisplayFrame) {
+        if self.state.transparency.get() != Transparency::Composed {
+            return;
+        }
+        *self.state.drawn.borrow_mut() = Some(frame.clone());
+        self.state.follow_cursor(self.hwnd());
     }
 
     /// One more frame publishes the tree to UI Automation (it changed, or a client wants it); a touchpad's gesture
@@ -2145,7 +2593,8 @@ impl Platform for Win32Window {
     fn set_position(&mut self, x: i32, y: i32) {
         let hwnd = self.hwnd();
         if !hwnd.is_none() {
-            hwnd.set_pos(None, x, y, 0, 0, wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+            let [l, t, ..] = self.state.shadow_margin();
+            hwnd.set_pos(None, x - l, y - t, 0, 0, wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
         }
     }
 
@@ -2195,10 +2644,28 @@ impl Platform for Win32Window {
         }
     }
 
+    /// (stage 20) DWM's system backdrop behind a transparent window shown through DirectComposition (Windows 11
+    /// 22H2 on), its corners DWM's.
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        self.state.backdrop.set(*backdrop);
+        let hwnd = self.hwnd();
+        if !hwnd.is_none() {
+            self.state.dwm_frame(hwnd, &self.shared.desktop);
+            // (what it lets through changed with it)
+            self.state.follow_cursor(hwnd);
+        }
+    }
+
+    fn backdrop_shown(&self) -> bool {
+        self.state.backdrop_shown.get() && !self.hwnd().is_none()
+    }
+
+    #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::InPlace
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
         let hwnd = self.hwnd();
         if !hwnd.is_none() {
@@ -2229,7 +2696,8 @@ impl Platform for Win32Window {
         let hwnd = self.hwnd();
         (!hwnd.is_none() && !hwnd.is_minimized()).then(|| {
             let r = hwnd.window_rect();
-            (r.left, r.top)
+            let [l, t, ..] = self.state.shadow_margin();
+            (r.left + l, r.top + t)
         })
     }
 
@@ -2298,6 +2766,30 @@ mod tests {
 
     fn hit_at(hwnd: Hwnd, x: i32, y: i32) -> isize {
         hwnd.send(wm::WM_NCHITTEST, 0, screen_at(hwnd, x, y))
+    }
+
+    /// (stage 20) A point of the system's caption, as the client area's x, that is neither a caption button nor the
+    /// window's icon: 12 px at 96 DPI left of its buttons (DWM's caption button bounds). The test windows are narrow (200 dp),
+    /// so the middle of the client area's width is under the minimize button (HTMINBUTTON), not the caption.
+    fn caption_x(hwnd: Hwnd) -> i32 {
+        let buttons = hwnd.caption_button_bounds().expect("DWM's caption button bounds");
+        let window_left = hwnd.window_rect().left;
+        let (client_left, _) = hwnd.client_origin();
+        let buttons_left = buttons.left + window_left - client_left;
+        buttons_left - (12.0 * hwnd.dpi() as f64 / 96.0).round() as i32
+    }
+
+    /// (stage 20) A `width` × `height` px frame that paints its top, down to `bottom` px, and nothing below.
+    fn painted(width: i32, height: i32, bottom: f32) -> kompoz_ui::DisplayFrame {
+        use kompoz_ui::display_list::DisplayList;
+        use kompoz_ui::graphics_context::{CornerRadii, GraphicsContext};
+        let mut list = DisplayList::new();
+        list.begin(kompoz_graphics::Size::new(width as f32, height as f32));
+        list.begin_node(1);
+        list.fill_round_rect(Rect::new(0.0, 0.0, width as f32, bottom), CornerRadii::Zero, Color::White);
+        list.end_node();
+        list.end();
+        list.frame()
     }
 
     /// The events of the real mouse left out (under wine, the host's: its moves and leaving).
@@ -2403,11 +2895,23 @@ mod tests {
         assert_eq!((r.width(), r.height()), (cw, ch));
         assert!(w.metrics().title_bar.is_none());
         let edge = (8.0 * w.scale()).round() as i32;
+        // (The band is KompozR's resize handles, laid over the content by the app as Compose Desktop's
+        // UndecoratedWindowResizer — its window's `resizer`, while resizable and floating —: none yet, the edges are
+        // the client area's; the handles placed, their edges'.)
+        assert_eq!(hit_at(hwnd, 1, ch / 2), HTCLIENT);
+        use kompoz_ui::window::ResizeEdge;
+        w.set_window_hit_areas(&[
+            (WindowHitArea::Resize(ResizeEdge::Left), IntRect::new(0, edge, edge, ch - edge)),
+            (WindowHitArea::Resize(ResizeEdge::Top), IntRect::new(edge, 0, cw - edge, edge)),
+            (WindowHitArea::Resize(ResizeEdge::BottomRight), IntRect::new(cw - edge, ch - edge, cw, ch)),
+        ]);
         assert_eq!(hit_at(hwnd, 1, ch / 2), HTLEFT);
         assert_eq!(hit_at(hwnd, cw - 1, ch - 1), HTBOTTOMRIGHT);
         assert_eq!(hit_at(hwnd, cw / 2, edge - 1), HTTOP);
         assert_eq!(hit_at(hwnd, cw / 2, edge), HTCLIENT);
+        // (not resizable: the app takes its handles away)
         w.set_resizable(false);
+        w.set_window_hit_areas(&[]);
         assert_eq!(hit_at(hwnd, 1, ch / 2), HTCLIENT);
         assert_eq!(w.set_menu_bar(Some(&[])), MenuBarShown::Drawn);
         assert!(!w.presents_pixels());
@@ -2420,20 +2924,70 @@ mod tests {
             assert_eq!(hwnd.window_rect(), work);
         }
         drop(w);
-        // Transparent and decorated: layered, its frames its pixels; KompozR's title bar over it, its edges inside.
+        // Transparent and decorated: shown through DirectComposition whole (no redirection surface, its frames the
+        // composition's, not its pixels) where DirectComposition is there, else (wine) layered, its frames its
+        // pixels; KompozR's title bar over it, its edges inside.
         let mut w = open_as(&shared, WindowId::MAIN, "Saydam", |s| s.transparent = true, &[]);
         let hwnd = w.hwnd();
-        assert_ne!(hwnd.ex_style().0 & wm::WS_EX_LAYERED.0, 0);
-        assert!(w.presents_pixels());
+        let composed = super::super::native_layer::available();
+        let ex = hwnd.ex_style().0;
+        assert_eq!(ex & wm::WS_EX_NOREDIRECTIONBITMAP.0 != 0, composed, "{ex:#x}");
+        assert_eq!(ex & wm::WS_EX_LAYERED.0 != 0, !composed, "{ex:#x}");
+        assert_eq!(w.presents_pixels(), !composed);
+        assert_eq!(w.state.composition.whole(), composed);
+        if composed {
+            // (Its frames go to the composition's swapchain alone: the device makes no swapchain of its own.)
+            let mut sink = w.state.composition.sink();
+            assert!(sink.active() && sink.only());
+        }
         let bar = w.metrics().title_bar.expect("KompozR's title bar over a transparent window");
         assert_eq!(bar.style, TitleBarStyle::Windows);
         let (cw, ch) = hwnd.client_size();
         assert_eq!((hwnd.window_rect().width(), hwnd.window_rect().height()), (cw, ch));
         let edge = (8.0 * w.scale()).round() as i32;
+        let through = wm::WS_EX_LAYERED.0 | wm::WS_EX_TRANSPARENT.0;
+        if composed {
+            // (stage 20) Nothing drawn yet: the pointer let through, to any program's window under it
+            // (WS_EX_TRANSPARENT), as a layered window's transparent pixels let it.
+            assert_eq!(hit_at(hwnd, cw / 2, ch / 2), frame::HTTRANSPARENT);
+            assert_eq!(hwnd.ex_style().0 & through, through);
+            // A frame painting its top two thirds: its frame's answers there, the pointer let through below.
+            w.frame_recorded(&painted(cw, ch, (ch * 2 / 3) as f32));
+        }
         assert_eq!(hit_at(hwnd, cw / 2, 1), HTTOP);
         assert_eq!(hit_at(hwnd, edge + 20, edge + 2), HTCAPTION);
         assert_eq!(hit_at(hwnd, cw - edge - 2, edge + 2), HTCLOSE);
         assert_eq!(hit_at(hwnd, cw / 2, ch / 2), HTCLIENT);
+        if composed {
+            assert_eq!(hwnd.ex_style().0 & through, 0, "taken again over what it paints");
+            // (below what it paints, inside its resizing edges)
+            let low = ch - edge - 10;
+            assert_eq!(hit_at(hwnd, cw / 2, low), frame::HTTRANSPARENT);
+            assert_eq!(hwnd.ex_style().0 & through, through);
+            // (a press of its own holds the mouse: the window's still, though it paints nothing there)
+            w.state.buttons.set(1);
+            assert_eq!(hit_at(hwnd, cw / 2, low), HTCLIENT);
+            assert_eq!(hwnd.ex_style().0 & through, 0);
+            w.state.buttons.set(0);
+            // (its styles for full screen kept without the pass-through's bits, which follow the cursor)
+            assert_eq!(hit_at(hwnd, cw / 2, low), frame::HTTRANSPARENT);
+            w.state.set_fullscreen(hwnd, true);
+            assert!(w.state.windowed.get().is_some_and(|(_, ex, _)| ex & through == 0));
+            w.state.set_fullscreen(hwnd, false);
+        }
+        if composed {
+            w.close_window();
+            assert!(!w.state.composition.whole(), "the window's tree let go of as it closes");
+            drop(w);
+            // An opaque window opened after it: no tree, the sink idle (its frames the swapchain's).
+            let w = open_as(&shared, WindowId::MAIN, "Opak", |_| {}, &[]);
+            assert_eq!(w.hwnd().ex_style().0 & (wm::WS_EX_NOREDIRECTIONBITMAP.0 | wm::WS_EX_LAYERED.0), 0);
+            let mut sink = w.state.composition.sink();
+            assert!(!sink.active() && !sink.only());
+            drop(w);
+            shared.close();
+            return;
+        }
         // A frame shown: half transparent red over what is behind; one of another size than the window's isn't.
         let pixels: Vec<u8> = std::iter::repeat_n([128u8, 0, 0, 128], (cw * ch) as usize).flatten().collect();
         w.present_pixels(cw, ch, &pixels);
@@ -2451,9 +3005,165 @@ mod tests {
         shared.close();
     }
 
+    /// (stage 20) An undecorated transparent window's backdrop (KompozR's `Window(backdrop = …)`, its corners the
+    /// window's `cornerRadius`, 12 dp): where DWM takes the system backdrop (Windows 11 22H2 on), Mica asked for and
+    /// read back, DWM's frame rendered, its corners round; shown as the transparency effects are on; no room kept for
+    /// KompozR's shadow (DWM's shadow instead: its backdrop fills all of the window); the pointer not let through the
+    /// glass where its frame paints nothing; changed live (Acrylic), then taken back: the window plain again, the
+    /// pointer let through. Where DWM refuses it (Windows 10, wine): just transparent, not shown.
+    #[test]
+    fn a_transparent_window_s_backdrop() {
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut w = open_as(
+            &shared,
+            WindowId::MAIN,
+            "Buzlu",
+            |s| {
+                s.transparent = true;
+                s.undecorated = true;
+                s.corner_radius = Dp(12.0);
+                s.shadow = Some(kompoz_graphics::ShapeShadow::new(
+                    Dp(12.0),
+                    Dp(0.0),
+                    kompoz_graphics::DpOffset::Zero,
+                    Color::Black,
+                    None,
+                    0.5,
+                    kompoz_graphics::BlendMode::SrcOver,
+                ));
+                s.backdrop = WindowBackdrop::Mica;
+            },
+            &[],
+        );
+        let hwnd = w.hwnd();
+        let composed = super::super::native_layer::available();
+        let taken = hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE);
+        if !composed || taken.is_none_or(|t| t <= DWMSBT_NONE) {
+            println!("  (no system backdrop here: composed {composed}, DWM's answer {taken:?})");
+            assert!(!w.backdrop_shown(), "not shown where DWM refuses it");
+            drop(w);
+            shared.close();
+            return;
+        }
+        assert_eq!(taken, Some(2), "Mica (DWMSBT_MAINWINDOW)");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_ENABLED), Some(1), "DWM's frame rendered");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_ROUND));
+        assert_eq!(w.state.shadow_margin(), [0; 4], "DWM's shadow: no room for KompozR's");
+        assert_eq!(w.backdrop_shown(), shared.desktop.transparency_effects(), "shown as the effects are on");
+        let (cw, ch) = hwnd.client_size();
+        if w.backdrop_shown() {
+            // (nothing painted below its top third: the glass still the window's)
+            w.frame_recorded(&painted(cw, ch, (ch / 3) as f32));
+            assert_eq!(hit_at(hwnd, cw / 2, ch * 2 / 3), frame::HTCLIENT);
+        }
+        // Changed live: Acrylic, the corners still the window's.
+        w.set_backdrop(&WindowBackdrop::Acrylic);
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(3), "Acrylic (DWMSBT_TRANSIENTWINDOW)");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_ROUND));
+        // Taken back: plain, the pointer let through where it paints nothing.
+        w.set_backdrop(&WindowBackdrop::None);
+        assert!(!w.backdrop_shown());
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(DWMSBT_NONE));
+        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_DONOTROUND));
+        w.frame_recorded(&painted(cw, ch, (ch / 3) as f32));
+        assert_eq!(hit_at(hwnd, cw / 2, ch * 2 / 3), frame::HTTRANSPARENT);
+        // Asked again: the material, DWM's frame rendered and the window's corners back.
+        w.set_backdrop(&WindowBackdrop::Mica);
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(2));
+        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_ENABLED), Some(1));
+        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_ROUND));
+        assert_eq!(w.backdrop_shown(), shared.desktop.transparency_effects());
+        drop(w);
+        shared.close();
+    }
+
+    /// (stage 20) A decorated transparent window's backdrop (the system's title bar kept, `Window(transparent = true,
+    /// backdrop = WindowBackdrop.Mica)`): the system's frame and caption as any window's — its title bar dragging
+    /// (HTCAPTION), its own close button (HTCLOSE) — and, where DWM takes the system backdrop, Mica under the title
+    /// bar and the client area alike (DWM's frame extended over it, rendered), DWM's own corners (no preference of
+    /// KompozR's), its edges resizing (HTLEFT, HTBOTTOMRIGHT) and the glass not let through where nothing is painted;
+    /// taken back, the window plain transparent, its caption still the system's; asked again (Acrylic) and taken back
+    /// again alike.
+    #[test]
+    fn a_decorated_transparent_window_s_backdrop() {
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut w = open_as(
+            &shared,
+            WindowId::MAIN,
+            "Buzlu çerçeveli",
+            |s| {
+                s.transparent = true;
+                s.backdrop = WindowBackdrop::Mica;
+            },
+            &[],
+        );
+        let hwnd = w.hwnd();
+        let (cw, ch) = hwnd.client_size();
+        let composed = super::super::native_layer::available();
+        if !composed {
+            // (layered where DirectComposition can't be had (wine): no backdrop, KompozR's title bar as any
+            // transparent window's)
+            assert_eq!(w.state.frame.get(), Frame::Own);
+            assert!(!w.backdrop_shown(), "no backdrop behind a layered window");
+            drop(w);
+            shared.close();
+            return;
+        }
+        assert_eq!(w.state.frame.get(), Frame::System, "the system's frame");
+        assert_eq!(w.state.shadow_margin(), [0; 4]);
+        assert_eq!(w.metrics().title_bar, None, "no title bar of KompozR's");
+        // (the system's caption: its bar, left of its buttons, drags; its close button closes)
+        let caption = caption_x(hwnd);
+        assert_eq!(hit_at(hwnd, caption, -8), frame::HTCAPTION, "its title bar");
+        assert_eq!(hit_at(hwnd, cw - 12, -8), frame::HTCLOSE, "its close button");
+        let taken = hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE);
+        if !composed || taken.is_none_or(|t| t <= DWMSBT_NONE) {
+            println!("  (no system backdrop here: composed {composed}, DWM's answer {taken:?})");
+            assert!(!w.backdrop_shown(), "not shown where DWM refuses it");
+            drop(w);
+            shared.close();
+            return;
+        }
+        assert_eq!(taken, Some(2), "Mica (DWMSBT_MAINWINDOW)");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_ENABLED), Some(1), "DWM's frame rendered");
+        assert_eq!(
+            hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE),
+            Some(0),
+            "DWM's own corners (DWMWCP_DEFAULT): none of KompozR's"
+        );
+        assert_eq!(hit_at(hwnd, -2, ch / 2), frame::HTLEFT, "its left edge resizes");
+        assert_eq!(hit_at(hwnd, cw + 2, ch + 2), frame::HTBOTTOMRIGHT, "its corner resizes");
+        assert_eq!(w.backdrop_shown(), shared.desktop.transparency_effects(), "shown as the effects are on");
+        if w.backdrop_shown() {
+            w.frame_recorded(&painted(cw, ch, (ch / 3) as f32));
+            assert_eq!(hit_at(hwnd, cw / 2, ch * 2 / 3), frame::HTCLIENT, "the glass is the window's");
+        }
+        w.set_backdrop(&WindowBackdrop::None);
+        assert!(!w.backdrop_shown());
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(DWMSBT_NONE));
+        assert_eq!(w.state.frame.get(), Frame::System);
+        assert_eq!(hit_at(hwnd, caption, -8), frame::HTCAPTION, "its title bar still the system's");
+        // (asked again, another material: DWM's frame extended and rendered again, DWM's own corners, the frame
+        // still the system's; taken back again, none)
+        w.set_backdrop(&WindowBackdrop::Acrylic);
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(3), "Acrylic (DWMSBT_TRANSIENTWINDOW)");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_ENABLED), Some(1));
+        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(0), "DWM's own corners again");
+        assert_eq!(w.backdrop_shown(), shared.desktop.transparency_effects());
+        assert_eq!(w.state.frame.get(), Frame::System);
+        assert_eq!(hit_at(hwnd, caption, -8), frame::HTCAPTION);
+        w.set_backdrop(&WindowBackdrop::None);
+        assert!(!w.backdrop_shown());
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(DWMSBT_NONE));
+        assert_eq!(hit_at(hwnd, caption, -8), frame::HTCAPTION);
+        drop(w);
+        shared.close();
+    }
+
     /// (stage 19) Picture-in-picture: the window a frameless tool window kept on top (out of the taskbar), at its
     /// place and size, no title bar; resized by the user at its aspect ratio (WM_SIZING), from an edge by Windows'
     /// own sizing (`WindowAction::Resize`); back as it was.
+    #[cfg(feature = "picture-in-picture")]
     #[test]
     fn picture_in_picture_is_a_topmost_tool_window_keeping_its_aspect() {
         use crate::app::{PipChange, PipWindow, ResizeEdge};
@@ -2501,6 +3211,8 @@ mod tests {
             shortcut: None,
             icon: None,
             items,
+            placement: Default::default(),
+            role: None,
         };
         let mut open_item = item("Aç", MenuItemKind::Item, Some('a'), vec![]);
         open_item.shortcut = Some((KeyModifiers::Ctrl, "o".into()));
@@ -2568,6 +3280,78 @@ mod tests {
         shared.close();
     }
 
+    /// (stage 20) The platform's own context menu: its popup menu made of the items (texts, shortcuts after a tab,
+    /// checks, disabled items, separators, a submenu; each command's path); shown after the app's turn (a posted
+    /// message) and closed by Windows' cancel (`WM_CANCELMODE`, as a press elsewhere): nothing picked told back;
+    /// dismissed by the app before it shows: never shown, nothing told.
+    #[test]
+    fn a_context_menu_of_windows_own() {
+        use crate::app::TrayMenuItem;
+        use kompoz_ui::window::MenuItemKind;
+        let item = |text: &str, kind: MenuItemKind, items: Vec<TrayMenuItem>| TrayMenuItem {
+            kind,
+            text: text.into(),
+            enabled: true,
+            mnemonic: None,
+            shortcut: None,
+            icon: None,
+            items,
+            placement: Default::default(),
+            role: None,
+        };
+        let mut open_item = item("Aç", MenuItemKind::Item, vec![]);
+        open_item.shortcut = Some((KeyModifiers::None, "F2".into()));
+        let mut hidden = item("Gizli", MenuItemKind::Checkbox { checked: true }, vec![]);
+        hidden.enabled = false;
+        hidden.icon = Some(TrayImage { width: 2, height: 2, rgba: vec![255; 16] });
+        let items = vec![
+            open_item,
+            item("", MenuItemKind::Separator, vec![]),
+            hidden,
+            item("Sırala", MenuItemKind::Menu, vec![item("Ada göre", MenuItemKind::Item, vec![])]),
+        ];
+        // The popup menu as it is made.
+        let model = MenuModel::of(&items, &sys::key_of_character);
+        let popup = Menu::popup(&model.menus).expect("a popup menu");
+        let top = popup.items(&[]);
+        assert_eq!(
+            top[..3],
+            [("Aç\tF2".into(), false, false, 1), ("-".into(), false, false, 0), ("Gizli".into(), true, true, 2),]
+        );
+        // (a submenu's id is its menu's: not a command)
+        assert_eq!((top[3].0.as_str(), top[3].1, top[3].2), ("Sırala", false, false));
+        assert_eq!(popup.items(&[3]), [("Ada göre".into(), false, false, 3)]);
+        assert_eq!(model.path_of(3), Some(&[3, 0][..]));
+        drop(popup);
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut w = open(&shared, WindowId::MAIN, "Bağlam");
+        let hwnd = w.hwnd();
+        events(&shared, WindowId::MAIN);
+        assert!(w.shows_context_menus(PlatformContextMenuStyle::Menu));
+        assert!(!w.shows_context_menus(PlatformContextMenuStyle::FloatingToolbar));
+        // Shown (its loop Windows', modal) and cancelled from another thread as it shows.
+        w.show_context_menu(7, Rect::new(20.0, 30.0, 20.0, 30.0), PlatformContextMenuStyle::Menu, true, &items);
+        let raw = hwnd.value();
+        let canceller = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            Hwnd::from_value(raw).post(::windows::Win32::UI::WindowsAndMessaging::WM_CANCELMODE, 0, 0);
+        });
+        let closed: Vec<Event> = events(&shared, WindowId::MAIN)
+            .into_iter()
+            .filter(|e| matches!(e, Event::ContextMenuClosed { .. }))
+            .collect();
+        canceller.join().unwrap();
+        assert_eq!(closed, [Event::ContextMenuClosed { id: 7, picked: None }]);
+        // Dismissed before its message came: never shown.
+        w.show_context_menu(8, Rect::new(20.0, 30.0, 20.0, 30.0), PlatformContextMenuStyle::Menu, false, &items);
+        w.dismiss_context_menu(8);
+        let closed =
+            events(&shared, WindowId::MAIN).into_iter().filter(|e| matches!(e, Event::ContextMenuClosed { .. }));
+        assert_eq!(closed.count(), 0);
+        drop(w);
+        shared.close();
+    }
+
     fn pump() {
         while let Some(m) = sys::peek_message() {
             sys::dispatch(&m);
@@ -2584,9 +3368,16 @@ mod tests {
         }
     }
 
+    /// The window's events, without focus changes: Windows gives the focus when its foreground rules allow (a CI
+    /// runner's desktop moves it at any time), and no test here is about it.
     fn events(shared: &Shared, id: WindowId) -> Vec<Event> {
         pump();
-        shared.take_events().into_iter().filter(|(w, _)| *w == id).map(|(_, e)| e).collect()
+        shared
+            .take_events()
+            .into_iter()
+            .filter(|(w, e)| *w == id && !matches!(e, Event::FocusGained | Event::FocusLost))
+            .map(|(_, e)| e)
+            .collect()
     }
 
     /// A key message's lParam: its scan code, extended or not, going up or not.

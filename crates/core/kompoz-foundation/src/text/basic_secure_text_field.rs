@@ -2,6 +2,9 @@
 //! obfuscation characters (the last one typed revealed for a moment where the mode says), never copies or cuts it
 //! (by keys, the toolbar or accessibility), tells accessibility and autofill it is a password, and hides a revealed
 //! character as it loses the focus.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/BasicSecureTextField.kt` (Copyright 2023 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::basic_text_field::{BasicTextFieldArgs, BasicTextFieldDefaults, TextFieldDecorator, basic_text_field_impl};
 use super::input::internal::{CodepointTransformation, OnTextFieldLayout};

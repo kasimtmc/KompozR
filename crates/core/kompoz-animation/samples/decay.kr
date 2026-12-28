@@ -1,0 +1,47 @@
+// Samples of kompoz-animation's decay specs: a fling that slows down from the speed it was given.
+package dev.kompozr.animation.samples
+
+import kotlin.math.roundToInt
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberSplineBasedDecay)
+@Kompozable
+fun RememberSplineBasedDecaySample() {
+    // The platform's fling curve for this screen's density.
+    val decay = rememberSplineBasedDecay<Float>()
+    val offsetX = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    offsetX.updateBounds(lowerBound = 0f, upperBound = 800f)
+    Box(modifier = Modifier.fillMaxWidth().height(80.dp)) {
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .size(64.dp)
+                .background(Color.Blue, CircleShape)
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta -> scope.launch { offsetX.snapTo(offsetX.value + delta) } },
+                    // Thrown, the ball slides on from the finger's speed and slows down.
+                    onDragStopped = { velocity -> offsetX.animateDecay(velocity, decay) },
+                ),
+        )
+    }
+}
+
+@Sample(defaultDecayAnimationSpec)
+@Kompozable
+fun DefaultDecayAnimationSpecSample() {
+    val decay = defaultDecayAnimationSpec()
+    val position = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    Column {
+        Text("Position: ${position.value.roundToInt()} px")
+        // Flung at 2000 px/s, the value goes on and slows down until it stops.
+        Button(onClick = { scope.launch { position.animateDecay(2000f, decay) } }) { Text("Fling") }
+    }
+}

@@ -1,11 +1,11 @@
 //! The module table: what the other sources of the crate being compiled declare, so that a `kompoz!` block or a
-//! `.kt` file sees them as Kotlin sees a package's declarations (another file's classes, objects, functions,
+//! `.kr` file sees them as Kotlin sees a package's declarations (another file's classes, objects, functions,
 //! properties and type aliases), and the Rust items of the crate (its `pub` functions, structs, enums, constants,
 //! `thread_local!`s, type aliases) as it sees the API index's.
 //!
 //! [`scan`] reads a crate's sources the way rustc does: from its root file (found by the crate's name among its
 //! targets' files, or by the file a macro is called from) through its `mod` declarations, the `kompoz! { … }` blocks
-//! (their Kotlin text as written, at its file's lines and columns) and the `.kt` files `kompoz_file!("…")` reads in
+//! (their Kotlin text as written, at its file's lines and columns) and the `.kr` files `kompoz_file!("…")` reads in
 //! them, and a `syn` scan of the `pub` Rust items. [`cached`] keeps one table per crate root for the life of the
 //! process (a rustc, rust-analyzer's proc-macro server, a language server), made again when one of the files it read
 //! changes (their modification times and lengths are checked on each use).
@@ -18,7 +18,7 @@
 mod rust_items;
 mod scan;
 
-pub use rust_items::{private_items, rust_items};
+pub use rust_items::{default_impls, private_items, rust_items};
 pub use scan::{RustFileKotlin, cached, call_file, kotlin_in, pos_in, scan};
 
 use crate::pos::Pos;
@@ -27,7 +27,7 @@ use std::path::PathBuf;
 /// A crate's other sources, as the generator sees them.
 #[derive(Clone, Debug, Default)]
 pub struct ModuleTable {
-    /// The Kotlin sources: each `kompoz!` block's text, each `.kt` file `kompoz_file!` reads.
+    /// The Kotlin sources: each `kompoz!` block's text, each `.kr` file `kompoz_file!` reads.
     pub sources: Vec<ModuleSource>,
     /// The crate's own `pub` Rust items.
     pub rust: Vec<RustItem>,
@@ -38,7 +38,7 @@ pub struct ModuleTable {
     /// (an inline `mod`'s too), so that the Kotlin it translates sees the private functions of that module only, as
     /// Rust's own code there does ([`ModuleTable::call_module`]).
     pub calls: Vec<MacroCall>,
-    /// The files read (a dependency of whatever uses the table): `.kt` files and the crate's `.rs` files.
+    /// The files read (a dependency of whatever uses the table): `.kr` files and the crate's `.rs` files.
     pub files: Vec<PathBuf>,
 }
 
@@ -51,7 +51,7 @@ pub struct MacroCall {
     pub line: u32,
     /// The Rust module it is in, `::`-separated from the crate's root (empty at the root).
     pub module: String,
-    /// The `.kt` file a `kompoz_file!` reads (canonical).
+    /// The `.kr` file a `kompoz_file!` reads (canonical).
     pub kt: Option<PathBuf>,
 }
 
@@ -92,14 +92,14 @@ impl ModuleTable {
 /// One Kotlin source of the crate.
 #[derive(Clone, Debug)]
 pub struct ModuleSource {
-    /// The file it is in (a `.rs` file holding a `kompoz!` block, or a `.kt` file).
+    /// The file it is in (a `.rs` file holding a `kompoz!` block, or a `.kr` file).
     pub file: PathBuf,
     /// The Kotlin text: a `kompoz!` block's from just after its opening delimiter to just before its closing one, a
-    /// `.kt` file whole (no byte order mark, LF line ends).
+    /// `.kr` file whole (no byte order mark, LF line ends).
     pub text: String,
-    /// Where the text starts in its file (a `.kt` file: 1:1).
+    /// Where the text starts in its file (a `.kr` file: 1:1).
     pub base: Pos,
-    /// It is a `.kt` file (read by `kompoz_file!`), not a `kompoz!` block.
+    /// It is a `.kr` file (read by `kompoz_file!`), not a `kompoz!` block.
     pub kt_file: bool,
 }
 

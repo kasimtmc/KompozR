@@ -1,6 +1,10 @@
 //! The date pickers' `java.time` forms (Compose's jvmAndAndroidMain DatePicker.jvmAndAndroid.kt, as Compose for
 //! desktop has it): states made of, and read as, [`LocalDate`]s and [`YearMonth`]s — the dates' UTC midnights, the
 //! months' first days' — beside the UTC milliseconds the states hold.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/material3/DatePicker.jvmAndAndroid.kt` (Copyright 2024 The Android Open Source Project, Apache
+//! License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use std::ops::RangeInclusive;
 use std::rc::Rc;

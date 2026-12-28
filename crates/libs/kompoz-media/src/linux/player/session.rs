@@ -917,6 +917,19 @@ impl PlaybackSession for GstSession {
         self.shared.effects.level_db()
     }
 
+    fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+        self.shared.effects.set_tap(tap);
+        !self.shared.audio_bin.is_null()
+    }
+
+    fn heard_time_us(&self) -> Option<i64> {
+        let (seeking, target) = {
+            let s = lock(&self.shared.state);
+            (s.seeking, s.seek_target)
+        };
+        Some(if seeking { target * 1000 } else { self.shared.query_position_us() })
+    }
+
     fn loops_natively(&self) -> bool {
         true
     }
@@ -1116,9 +1129,9 @@ impl Drop for Shared {
         let f = self.f();
         let s = self.state.get_mut().unwrap_or_else(|e| e.into_inner());
         // SAFETY: the references the session holds, released once, after the pipeline stopped (release) and the bus
-        // thread ended; the events never sent are ours too.
+        // thread ended; the events never sent (and a seek held) are ours too.
         unsafe {
-            for event in s.outbox.drain(..) {
+            for event in s.outbox.drain(..).chain((s.held_seek != 0).then_some(s.held_seek)) {
                 (f.gst_mini_object_unref)(event as Ptr);
             }
             if s.collection != 0 {

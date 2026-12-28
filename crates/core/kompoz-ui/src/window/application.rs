@@ -24,11 +24,13 @@
 //!
 //! On Android and the web, which give an app one window, a `Window` isn't shown (the platforms report one window).
 
+use super::backdrop::WindowBackdrop;
+use super::frame_style::WindowFrameStyle;
 use super::menu::{MenuBarScope, MenuItem, MenuItemKind, item_at, same_items, shortcut_item};
 use crate::alignment::Alignment;
 use crate::draw::Painter;
 use crate::input::KeyEvent;
-use kompoz_graphics::{Dp, DpSize, IntOffset, Offset};
+use kompoz_graphics::{Dp, DpSize, IntOffset, Offset, ShapeShadow};
 use kompoz_runtime::{
     DisposableEffect, KompozitionLocal, KompozitionLocalContext, MutableState, SavedValue, Saver, SideEffect,
     current_kompozition_local_context, kompozable, kompozable_block, mutable_confined_state_of,
@@ -339,11 +341,20 @@ pub struct WindowProperties {
     pub undecorated: bool,
     pub transparent: bool,
     pub resizable: bool,
+    /// (stage 20, KompozR's own) An undecorated transparent window's rounded corners (0: square).
+    pub corner_radius: Dp,
+    /// (stage 20, KompozR's own) The shadow around an undecorated transparent window, outside its bounds.
+    pub shadow: Option<ShapeShadow>,
+    /// (stage 20, KompozR's own) Whether KompozR's band inside an undecorated resizable window's edges resizes it
+    /// (`WindowFrameStyle::resize_band`).
+    pub resize_band: bool,
     pub enabled: bool,
     pub focusable: bool,
     pub always_on_top: bool,
     /// A tray icon's panel ([`WindowPopup`]; none: a window of its own). Read as it opens.
     pub popup: Option<WindowPopup>,
+    /// (stage 20) What the system draws behind the transparent window ([`WindowBackdrop`], KompozR's).
+    pub backdrop: WindowBackdrop,
 }
 
 impl PartialEq for WindowProperties {
@@ -359,10 +370,14 @@ impl PartialEq for WindowProperties {
             && self.undecorated == o.undecorated
             && self.transparent == o.transparent
             && self.resizable == o.resizable
+            && self.corner_radius == o.corner_radius
+            && self.shadow == o.shadow
+            && self.resize_band == o.resize_band
             && self.enabled == o.enabled
             && self.focusable == o.focusable
             && self.always_on_top == o.always_on_top
             && self.popup == o.popup
+            && self.backdrop == o.backdrop
     }
 }
 
@@ -375,10 +390,14 @@ impl fmt::Debug for WindowProperties {
             .field("undecorated", &self.undecorated)
             .field("transparent", &self.transparent)
             .field("resizable", &self.resizable)
+            .field("corner_radius", &self.corner_radius)
+            .field("shadow", &self.shadow)
+            .field("resize_band", &self.resize_band)
             .field("enabled", &self.enabled)
             .field("focusable", &self.focusable)
             .field("always_on_top", &self.always_on_top)
             .field("popup", &self.popup)
+            .field("backdrop", &self.backdrop)
             .finish()
     }
 }
@@ -392,10 +411,14 @@ impl Default for WindowProperties {
             undecorated: false,
             transparent: false,
             resizable: true,
+            corner_radius: Dp(0.0),
+            shadow: None,
+            resize_band: true,
             enabled: true,
             focusable: true,
             always_on_top: false,
             popup: None,
+            backdrop: WindowBackdrop::None,
         }
     }
 }
@@ -803,8 +826,23 @@ impl KompozWindow {
 /// the window's (X11's `_NET_WM_ICON`; Wayland's xdg-toplevel-icon, else the app's by its desktop entry; macOS's Dock
 /// shows the main window's, else the first window's that has one; Windows: its taskbar button's, its caption's and
 /// Alt+Tab's, at the sizes of the window's DPI).
+/// (stage 20, KompozR's own) `corner_radius` and `shadow` shape an undecorated transparent window (an app drawing
+/// its own title bar and frame): its content clipped to corners rounded by `corner_radius`, `shadow` (Compose's
+/// `Shadow` of `Modifier.dropShadow`) around it outside its bounds — the room for it kept around the window while it
+/// floats, outside its geometry (what the window manager places, snaps and resizes) and its input (the clicks there
+/// going to what is behind it); on macOS the system's own shadow instead. Ignored on other windows.
+/// An undecorated resizable window is resized from a band 8 dp inside its edges (Compose Desktop's
+/// `UndecoratedWindowResizer`), reaching as far out into its shadow where it has one; `Modifier.window_resize_handle`
+/// places handles of the app's own.
 /// `popup` makes it a tray icon's panel, at the point the icon was clicked ([`WindowPopup`]: no title bar, above the
 /// others, closed as Escape goes unused or the focus goes elsewhere).
+/// (stage 20) `backdrop` (KompozR's) has the system blur what is behind a `transparent` window, where its content
+/// leaves it translucent ([`WindowBackdrop`]: a material behind all of the content — a decorated window's client
+/// area, the system's frame and title bar kept —, an undecorated one's corners its `corner_radius`; what the system
+/// did, followed live: [`LocalWindowBackdrop`](super::LocalWindowBackdrop)); nothing where the platform can't.
+/// (stage 20) `frame_style` (KompozR's) gives an undecorated transparent window's own frame as one value
+/// ([`WindowFrameStyle`]: `WindowFrameStyle(corner_radius, shadow, backdrop, resize_band)`), each part it gives over
+/// the parameter of its own (`corner_radius`, `shadow`, `backdrop`); [`WindowFrameStyle::None`], the default, gives none.
 /// `on_preview_key_event` and `on_key_event` see the window's keys before and after its focused path. Its menu bar:
 /// [`FrameWindowScope::MenuBar`].
 #[kompozable]
@@ -817,15 +855,20 @@ pub fn Window(
     #[default(false)] undecorated: bool,
     #[default(false)] transparent: bool,
     #[default(true)] resizable: bool,
+    #[default(Dp(0.0))] corner_radius: Dp,
+    #[default(None)] shadow: Option<ShapeShadow>,
     #[default(true)] enabled: bool,
     #[default(true)] focusable: bool,
     #[default(false)] always_on_top: bool,
     #[default(None)] popup: Option<WindowPopup>,
+    #[default(WindowBackdrop::None)] backdrop: WindowBackdrop,
+    #[default(WindowFrameStyle::None)] frame_style: WindowFrameStyle,
     #[default(|_: &KeyEvent| false)] on_preview_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     #[default(|_: &KeyEvent| false)] on_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     content: impl Fn(&FrameWindowScope) + 'static,
 ) {
     let Some(registry) = LocalWindowRegistry.current() else { return };
+    let (corner_radius, shadow, backdrop, resize_band) = frame_style.applied_to(corner_radius, shadow, backdrop);
     let properties = WindowProperties {
         title,
         visible,
@@ -833,10 +876,14 @@ pub fn Window(
         undecorated,
         transparent,
         resizable,
+        corner_radius,
+        shadow,
+        resize_band,
         enabled,
         focusable,
         always_on_top,
         popup,
+        backdrop,
     };
     let content: WindowContent = Rc::new(content);
     let locals = current_kompozition_local_context();
@@ -850,11 +897,15 @@ pub fn Window(
     *request.on_preview_key_event.borrow_mut() = Rc::new(on_preview_key_event);
     *request.on_key_event.borrow_mut() = Rc::new(on_key_event);
     let changed = *request.properties.borrow() != properties || *request.state.borrow() != state;
+    let icon = properties.icon.clone();
     *request.properties.borrow_mut() = properties;
     *request.state.borrow_mut() = state;
     {
         let (request, registry) = (request.clone(), registry.clone());
         SideEffect(move || {
+            // (stage 20) Its icon the app's as it is composed (before it is drawn, hidden too): the system services'
+            // where the app gives none of its own (super::app_icon).
+            super::app_icon::set_app_icon_painter(super::app_icon::AppIconSource::Window, request.id.0, icon);
             request.content.set(content);
             if request.locals.peek() != locals {
                 request.locals.set(locals);
@@ -868,7 +919,10 @@ pub fn Window(
     let id = request.id;
     DisposableEffect((), move || {
         registry.add_window(request);
-        on_dispose(move || registry.remove_window(id))
+        on_dispose(move || {
+            registry.remove_window(id);
+            super::app_icon::set_app_icon_painter(super::app_icon::AppIconSource::Window, id.0, None);
+        })
     });
 }
 

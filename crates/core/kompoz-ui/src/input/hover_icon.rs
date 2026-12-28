@@ -1,6 +1,10 @@
 //! The cursor over a layout, as Compose's `PointerIcon.kt`: `Modifier.pointer_hover_icon` (and
 //! `stylus_hover_icon`) shows its icon while the pointer is over it — unless a node inside it, the pointer over
 //! that too, shows its own, or one around it overrides its descendants — through the platform's callbacks.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/input/pointer/PointerIcon.kt`
+//! (Copyright 2021 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::hit_test::{DpTouchBoundsExpansion, TouchBoundsExpansion};
 use super::{

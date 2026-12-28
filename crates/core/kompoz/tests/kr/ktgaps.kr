@@ -1,0 +1,247 @@
+// (stage 20) Kotlin-syntax gaps the samples found, closed: constructors and anonymous objects of types outside the
+// prelude, public fields as properties, Kotlin's precedence of infix calls, collections' `plus` and `minus`, the
+// imported package's `WindowWidthSizeClass`, constructors' overloads by parameter name, Arrangement's overloads,
+// nested types by Compose's names.
+
+import dev.kompozr.material3.*
+import dev.kompozr.ui.UiMediaScope.KeyboardKind
+
+// ---- constructors and anonymous objects of types outside the prelude --------------------------------------------
+
+fun outside(): String {
+    // (a fun interface's SAM constructor: `OffsetProvider { … }`)
+    val p = OffsetProvider { Offset(1f, 2f) }
+    val pinned = LazyLayoutPinnedItemList()
+    val registry = SaveableStateRegistry(null)
+    val provider = object : LazyLayoutItemProvider {
+        override val itemCount: Int
+            get() = 3
+
+        @Kompozable
+        override fun item(index: Int, key: LazyKey) {
+            BasicText("Item $index")
+        }
+    }
+    return "${p.provide().y} ${pinned.isEmpty()} ${registry.consumeRestored("k") == null} ${provider.itemCount}"
+}
+
+@Kompozable
+fun Items(provider: LazyLayoutItemProvider) {
+    LazyLayout(itemProvider = { provider }, modifier = Modifier.fillMaxSize()) { constraints ->
+        layout(constraints.maxWidth, constraints.maxHeight) {}
+    }
+}
+
+// ---- public fields read as properties --------------------------------------------------------------------------
+
+fun fields(): String {
+    val blocks = parse("# Notes\n\n- one\n- two\n")
+    val heading = blocks[0]
+    val list = blocks[1]
+    var done = 0
+    val action = TextContextMenuAction(true) { done++ }
+    action.execute()
+    action.execute()
+    return "${heading.level} ${heading.kind == BlockKind.Heading} ${list.tight} ${list.children.size} ${action.enabled} $done"
+}
+
+// ---- Kotlin's precedence: an infix call binds looser than `+`, tighter than `?:` and comparisons ------------------
+
+infix fun Int.join(other: Int): Int = this * 10 + other
+
+fun precedence(none: Int?): String {
+    val a = 1 + 2 join 3
+    val b = none ?: 1 join 2
+    val c = 1 join 2 > 11
+    val d = -2 join 3
+    val e = 2 * 3 join 4 - 1
+    val f = 1 join 2 in setOf(12)
+    val enter = fadeIn() + slideInVertically { it } togetherWith fadeOut()
+    return "$a $b $c $d $e $f ${enter.targetContentZIndex}"
+}
+
+// ---- `plus` and `minus` of sets and maps -------------------------------------------------------------------------
+
+fun collections(): String {
+    val s = setOf(1, 2) + 3
+    val s2 = setOf(1, 2, 3) - 2
+    val s3 = setOf(1) + listOf(1, 4)
+    val s4 = setOf(1, 2, 3) - setOf(1, 3)
+    val ms = mutableSetOf(5)
+    val s5 = ms + 6
+    var acc = setOf("x")
+    acc += "y"
+    acc -= "x"
+    val m = mapOf(1 to "a") + (2 to "b")
+    val m2 = m + mapOf(3 to "c")
+    val m3 = m + listOf(4 to "d", 1 to "z")
+    val m4 = m2 - listOf(1, 3)
+    val m5 = m2 - 2
+    val sets = listOf(s, s2, s3, s4, s5).joinToString(" ") { it.joinToString(",") }
+    val maps = listOf(m2, m3, m4, m5).joinToString(" ") { it.entries.joinToString(",") { e -> "${e.key}${e.value}" } }
+    return "$sets ${acc.joinToString(",")} ${s is Set<Int>} $maps"
+}
+
+// ---- the imported package's `WindowWidthSizeClass`, Material 3's ------------------------------------------------
+
+fun sizeClass(): String {
+    val w: WindowWidthSizeClass = WindowWidthSizeClass.Compact
+    return "${w == WindowWidthSizeClass.Compact} ${w == WindowWidthSizeClass.Expanded}"
+}
+
+// ---- constructors' overloads by parameter name -------------------------------------------------------------------
+
+fun shapes(): String {
+    val named = RoundedCornerShape(topStart = 4.dp, bottomEnd = 8.dp)
+    val each = RoundedCornerShape(4.dp, 0.dp, 8.dp, 0.dp)
+    val percent = RoundedCornerShape(50)
+    val px = RoundedCornerShape(4f)
+    val size = RoundedCornerShape(size = 2.dp)
+    val corner = CornerSize(12.dp)
+    val cut = CutCornerShape(topStartPercent = 20)
+    val absolute = AbsoluteRoundedCornerShape(topLeft = 3f)
+    return listOf(
+        named == each,
+        percent == CircleShape,
+        px == RoundedCornerShape(CornerSize(4f)),
+        size == RoundedCornerShape(2.dp, 2.dp, 2.dp, 2.dp),
+        RoundedCornerShape(corner) == RoundedCornerShape(12.dp),
+        RoundedCornerShape(CornerSize(percent = 10)) == RoundedCornerShape(10),
+        cut == CutCornerShape(CornerSize(20), CornerSize(0), CornerSize(0), CornerSize(0)),
+        absolute == AbsoluteRoundedCornerShape(3f, 0f, 0f, 0f),
+    ).joinToString(" ")
+}
+
+// ---- Arrangement's overloads by the alignment's axis, and `Arrangement.HorizontalOrVertical` as a type ------------
+
+@Kompozable
+fun BothWays(arrangement: Arrangement.HorizontalOrVertical = Arrangement.SpaceBetween) {
+    Row(horizontalArrangement = arrangement) { Text("a") }
+    Column(verticalArrangement = arrangement) { Text("b") }
+}
+
+fun spacingOf(arrangement: Arrangement.HorizontalOrVertical): Dp = arrangement.spacing
+
+fun arrangements(): String {
+    val both: Arrangement.HorizontalOrVertical = Arrangement.spacedBy(4.dp)
+    val row: Arrangement.Horizontal = both
+    val column: Arrangement.Vertical = both
+    val end: Arrangement.Horizontal = Arrangement.spacedBy(6.dp, Alignment.End)
+    val bottom: Arrangement.Vertical = Arrangement.spacedBy(2.dp, Alignment.Bottom)
+    val centered = Arrangement.aligned(Alignment.CenterHorizontally)
+    val top = Arrangement.aligned(Alignment.Top)
+    val absolute = Arrangement.Absolute.spacedBy(3.dp, Alignment.Top)
+    return listOf(
+        row.spacing, column.spacing, end.spacing, bottom.spacing, spacingOf(Arrangement.spacedBy(5.dp)),
+        centered.spacing, top.spacing, absolute.spacing,
+    ).joinToString(" ") + " ${end == Arrangement.spacedBy(6.dp, Alignment.End)}"
+}
+
+// ---- nested types by Compose's names: `UiMediaScope.Posture`, `AnnotatedString.Range`, an import of one ----------
+
+fun nested(): String {
+    val posture: UiMediaScope.Posture = UiMediaScope.Posture.Tabletop
+    val keyboard: KeyboardKind = KeyboardKind.Physical
+    val precision = UiMediaScope.PointerPrecision.Fine
+    val distance: UiMediaScope.ViewingDistance = UiMediaScope.ViewingDistance.Far
+    // (material3-adaptive's `Posture`, bare)
+    val adaptive: Posture = Posture()
+    val text = buildAnnotatedString {
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("ab") }
+        append("c")
+    }
+    val ranges = text.spanStyles
+    return listOf(
+        posture == UiMediaScope.Posture.Tabletop,
+        keyboard == KeyboardKind.Physical,
+        precision != UiMediaScope.PointerPrecision.Coarse,
+        distance == UiMediaScope.ViewingDistance.Far,
+        !adaptive.isTabletop,
+    ).joinToString(" ") + " ${ranges.size} ${startOf(ranges[0])} ${ranges[0].end}"
+}
+
+fun startOf(range: AnnotatedString.Range<SpanStyle>): Int = range.start
+
+// ---- (stage 20) more gaps: an indexed array field's element, nested constructors, ui.graphics.shadow's Shadow,
+// Int.sign, variance of collections, an API variant's fields after `is`, a static local with a policy, a retained
+// RetainObserver ----------------------------------------------------------------------------------------------------
+
+fun matrixValues(): String {
+    // (an array field's element: a Float, its type known to the local)
+    val v = ColorMatrix().values[1]
+    val scaled = ColorMatrix().apply { setToScale(2f, 1f, 1f, 1f) }
+    return "${ColorMatrix().values[0].toInt()} ${v.toInt()} ${(scaled.values[0] * 3).toInt()}"
+}
+
+fun builders(): String {
+    // (`Owner.Nested(…)` constructors: the local of the nested type, its members known)
+    val b = AnnotatedString.Builder()
+    b.append("ab")
+    b.withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("c") }
+    val sized = AnnotatedString.Builder(16)
+    sized.append("d")
+    val from = AnnotatedString.Builder("xy")
+    from.append("z")
+    val built = b.toAnnotatedString()
+    val again = AnnotatedString.Builder(built).toAnnotatedString()
+    return "${built.text} ${built.spanStyles.size} ${sized.toAnnotatedString().text} ${from.toAnnotatedString().text} ${again.text} ${again.spanStyles.size}"
+}
+
+fun shapeShadows(): String {
+    // (ui.graphics.shadow's Shadow, in dp: by its radius; by a brush, a solid one its color)
+    val soft = Shadow(radius = 4.dp, spread = 1.dp, offset = DpOffset(0.dp, 2.dp), alpha = 2f)
+    val solid = Shadow(radius = 2.dp, brush = SolidColor(Color.Red))
+    return "${soft.radius.value} ${soft.spread.value} ${soft.offset.y.value} ${soft.alpha} ${solid.color == Color.Red}"
+}
+
+fun signs(): String {
+    val n = -3
+    return "${n.sign} ${7.sign} ${0.sign} ${(-9L).sign} ${n.absoluteValue} ${(-4L).absoluteValue}"
+}
+
+open class Animal(val name: String)
+class Dog(name: String) : Animal(name)
+
+fun names(all: Iterable<Animal>): String = all.joinToString(",") { it.name }
+fun count(all: Collection<Animal>): Int = all.size
+
+fun variance(): String {
+    // (a Set<Dog> where an Iterable<Animal> or a Collection<Animal> is taken, a List<Dog> too)
+    val dogs = setOf(Dog("a"), Dog("b"))
+    val list = listOf(Dog("c"))
+    return "${names(dogs)} ${count(dogs)} ${names(list)} ${count(list)}"
+}
+
+fun edit(command: EditCommand): String = when (command) {
+    // (a case the API has as an enum's variant: its fields read after `is`)
+    is EditCommand.CommitText -> "${command.text} ${command.newCursorPosition}"
+    is EditCommand.SetSelection -> "${command.start}-${command.end}"
+    else -> "-"
+}
+
+fun committed(command: EditCommand): String {
+    if (command is EditCommand.CommitText) return command.text
+    return ""
+}
+
+// (a static local made with a policy: `compositionLocalOf(structuralEqualityPolicy()) { … }`)
+val LocalLevel = compositionLocalOf(structuralEqualityPolicy()) { 3 }
+
+class Tracked : RetainObserver {
+    val log = mutableStateOf("")
+    override fun onRetained() { log.value += "r" }
+    override fun onEnteredComposition() { log.value += "e" }
+    override fun onExitedComposition() { log.value += "x" }
+    override fun onRetired() { log.value += "t" }
+    override fun onUnused() { log.value += "u" }
+}
+
+@Kompozable
+fun Retained() {
+    // (`retain { … }` of a RetainObserver: told of its retention)
+    val tracked = retain { Tracked() }
+    BasicText("${LocalLevel.current} ${tracked.log.value}")
+    CompositionLocalProvider(LocalLevel provides 5) {
+        BasicText("inner ${LocalLevel.current}")
+    }
+}

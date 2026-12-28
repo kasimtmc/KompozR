@@ -1,6 +1,10 @@
 //! A state-based field's text layout node (Compose's TextFieldTextLayoutModifier): it lays the shown text out
 //! (through the layout state's cache), is that size, provides the baselines, tells the layout state where it is,
 //! a single-line field's line height, and is what the field's bring-into-view requests start from.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/internal/TextFieldTextLayoutModifier.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::text_layout_state::{OnTextFieldLayout, TextLayoutState};
 use super::transformed_text_field_state::TransformedTextFieldState;

@@ -1,6 +1,9 @@
 //! What a pager's pages are and what its last layout showed (Compose's PageSize.kt, PagerSnapDistance.kt,
 //! PageInfo.kt, PagerLayoutInfo.kt). Compose's PagerScope, the page content's receiver, has no
 //! members: a page's content is a closure of its index.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/pager/PagerLayoutInfo.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::gestures::Orientation;
 use crate::gestures::snapping::SnapPosition;

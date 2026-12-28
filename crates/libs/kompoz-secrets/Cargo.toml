@@ -31,6 +31,9 @@ kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
 version = "0.62.2"
 features = ["Win32_Foundation", "Win32_Security_Credentials"]
 
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
 # The Secret Service of a test's own on a D-Bus of its own (Linux; skipped without dbus-daemon unless
 # KOMPOZ_DBUS_REQUIRED=1), and the desktop's own where it runs unlocked.
 [[test]]

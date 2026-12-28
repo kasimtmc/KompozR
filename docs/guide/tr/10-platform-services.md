@@ -6,16 +6,16 @@ Bir uygulamanın sistemden istedikleri her platformun kendi arayüzlerinden geç
 
 Çok pencereli bir uygulama Compose Desktop'takidir: `application { }` onu çalıştırır, her `Window` oluşturmada kaldıkça sistemin bir penceresidir, `Tray` sistem tepsisine bir simge koyar (Linux'ta StatusNotifierItem, Windows'ta bildirim alanı, macOS'ta menü çubuğunun ek öğeleri) ve durumu üzerinden bildirim gönderir.
 
-<!-- example: kt/platform/windows.kt -->
+<!-- example: kr/platform/windows.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.DpSize
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An app of a window and a tray icon; the window can be closed and opened again from the tray.
 @Kompozable
@@ -90,6 +90,310 @@ pub fn main() -> ExitCode {
 
 `singleWindowApplication`, `rememberWindowState` (yerleşim, konum, boyut; sıcak yeniden başlatmada korunur), `MenuBar` (pencerenin menü çubuğu), `Popup` ve `Dialog`, sistemin çizmediği yerde KompozR'ın kendi başlık çubuğu da vardır. Bir tepsi simgesinin `onAction`'ı Windows'ta, Compose Desktop'takindeki gibi çift tıklamada çalışır; `Tray(actionOnSingleClick = true)` onu orada tek tıklama yapar (çift tıklama yine tek eylemdir, simgedeki Enter de; menü sağ tıklamanın kalır). Linux'ta tek tıklama zaten eylemdir (StatusNotifierItem'ın `Activate`'i: KompozR'ın öğesi yalnızca bir menü olduğunu söylemediğinden KDE Plasma ve öteki konaklar onu sol tıklamada gönderir; menü sağ tıklamanındır), macOS'ta da tıklamalar Compose Desktop'taki gibi tektir (sol tıklama menüyü açar, sağ tıklama eylemdir; menü yoksa sol tıklama da eylemdir): parametre ikisinde de bir şey değiştirmez. Android'de ve webde uygulama tek penceredir: `App::new(…).run(Content)` her platform için programdır.
 
+### Sıradan bir pencerenin arkasında buzlu cam
+
+`Window(transparent = true, backdrop = …)` (ve `singleWindowApplication(backdrop = …)`, Rust'ta `single_window_application(backdrop = …)`) sistemden pencerenin arkasındakini, içeriğinin hiçbir şey çizmediği ya da yarı saydam çizdiği her yerde bulanıklaştırmasını ister: KompozR'ın kendisinindir — Compose for Desktop'ta böyle bir parametre yoktur. Pencere sistemin başlık çubuğunu ve çerçevesini korur: bulanıklık içeriğinin tamamını (istemci alanını) kaplar, çevresindeki çerçeve sistemin kendisinindir — KDE Plasma'da KWin'in süslemeleri (Wayland'ın xdg-decoration'ı, X11'in çerçevesi), Windows'un düğmeleri, yaslaması ve boyutlandırmasıyla başlık çubuğu, macOS'un başlık çubuğu. Windows 11'de malzeme, sistemin kendi uygulamalarındaki gibi başlık çubuğunun altında da sürer (DWM'nin çerçevesi istemci alanının üstüne genişletilir).
+
+`WindowBackdrop.Blur`, bulanıklaştırabilen her platformdaki düz bulanıklıktır; `WindowBackdrop.Mica`, `Acrylic` ve `MicaAlt` Windows 11'in malzemeleridir (`Mica` uygulamanın ana penceresininki, `Acrylic` bir açılır pencerenin ya da panelinki, `MicaAlt` sekmeli bir pencereninki), `WindowBackdrop(material)` ise `WindowBackdropMaterial`'ın herhangi birini adlandırır, macOS'un NSVisualEffectView malzemeleri de aralarındadır (`Sidebar`, `HudWindow`, `Popover`, `Menu`, `Titlebar`, …). Her platform ötekileri kendisinin en yakınına eşler. Pencere `transparent` olmalıdır: opak bir pencerenin kendi arka planı onu örteceğinden arka planı bırakılır (bir kez günlüğe yazılır).
+
+`LocalWindowBackdrop.current` içeriğe ne aldığını söyler: `isBlurred`, sistem pencerenin arkasını bulanıklaştırdıkça doğrudur; canlı izlenen bir durumdur (bileşikleyicinin bulanıklığı kapatılıp açıldıkça, Windows'un saydamlık efektleri, macOS'un Saydamlığı azalt ayarı), böylece içerik bir şey bulanıklaşmayan yerde kendi daha koyu tonunu çizebilir. Platformun bulanıklaştıramadığı yerde pencere yalnızca saydam kalır: GNOME (Mutter), Weston ve protokolleri olmayan öteki bileşikleyiciler, Windows 10, web ve Android. Her platformun bunu nasıl yaptığı: [sınırlar](../../limits.tr.md#pencere-arka-planları).
+
+<!-- example: kr/platform/backdrop.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
+@Kompozable
+fun ApplicationScope.GlassNotes() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Notes",
+        transparent = true,
+        backdrop = WindowBackdrop.Mica,
+        state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        val tint = Color.White.copy(alpha = if (blurred) 0.25f else 0.9f)
+        Column(Modifier.fillMaxSize().background(tint).padding(16.dp)) {
+            Text("Notes")
+            Text(if (blurred) "The desktop shows through, blurred" else "Just transparent here")
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/backdrop.rs -->
+```rust
+use kompoz::prelude::*;
+
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
+#[kompozable]
+pub fn GlassNotes(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Notes".to_string(),
+        transparent = true,
+        backdrop = WindowBackdrop::Mica,
+        state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
+        content = {
+            let blurred = LocalWindowBackdrop.current().is_blurred();
+            let tint = Color::White.copy(alpha = if blurred { 0.25 } else { 0.9 });
+            Column(
+                modifier = Modifier.fill_max_size().background(tint).padding(16.dp()),
+                content = {
+                    Text("Notes");
+                    Text(if blurred { "The desktop shows through, blurred" } else { "Just transparent here" });
+                },
+            );
+        },
+    );
+}
+```
+
+Rust'taki adlar: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material = …)`; `.copy(material = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (bir `WindowBackdropInfo`: `is_blurred()`, `backdrop()`). Kendi platformunuz `Platform::set_backdrop` ile bulanıklaştırır, bunu yapıp yapmadığını `Platform::backdrop_shown` ile söyler. Çerçevesiz bir pencerenin arka planı onun şeklini izler: yuvarlak köşelerini, gölgesi için ayrılan yeri ise hiçbir zaman (sonraki bölüm).
+
+### Kendi görünümünde bir pencere
+
+`Window(undecorated = true)` pencerenin sistem çerçevesi olmadan açılmasıdır: başlık çubuğunu uygulama kendisi çizer; Compose Desktop'ın `WindowDraggableArea`'sı (pencerenin `FrameWindowScope`'unda) bir alanın sürüklenince pencereyi taşımasını sağlar. KompozR'da bu alan tam bir başlık çubuğudur: çift tıklama, masaüstü başlık çubuğunda çift tıklamanın ne yapacağını nasıl söylüyorsa onu yapar (KDE'nin `kwinrc`'si, GNOME'un `action-double-click-titlebar`'ı, macOS'un Sistem Ayarları; hiçbiri bir şey söylemiyorsa ve Windows'ta pencereyi büyütür ya da eski boyutuna getirir); ikincil düğmeye basmak pencere yöneticisinin menüsünü orada açar (Wayland'ın `show_window_menu`'sü, X11'in `_GTK_SHOW_WINDOW_MENU`'sü, Windows'un sistem menüsü; macOS'ta yoktur). `resizable` olan (varsayılan budur) çerçevesiz bir pencere her pencere gibi kenarlarından boyutlandırılır: KompozR, Compose Desktop'ın `UndecoratedWindowResizer`'ı gibi kenarların içine, içeriğin üstüne 8 dp genişliğinde bir şerit koyar; her kenar ve köşe için sistemin boyutlandırma imleci gösterilir, boyutlandırmayı (yaslama ve döşemesiyle birlikte) pencere yöneticisi yapar. Şerit pencere serbestken vardır (büyütülmüş ya da tam ekranken yoktur). `Modifier.windowResizeHandle(edge)` (KompozR'a özgü) herhangi bir yerleşimi böyle bir tutamak yapar: köşede bir tutamak, içeriden çizilmiş bir çerçeve.
+
+`Modifier.windowCaptionButton(button)` (KompozR'a özgü) uygulamanın kendi başlık çubuğundaki bir düğmeyi işaretler: Windows'ta yeri sisteme başlık çubuğunun küçültme, büyütme ya da kapatma düğmesi olarak bildirilir; böylece işaretçi uygulamanın Büyüt düğmesinin üstünde durunca Windows 11 yaslama düzenlerini gösterir. Düğmenin üstüne gelme, basma ve tıklama yine uygulamanındır. Başka platformlarda bir şey değiştirmez.
+
+Saydam ve çerçevesiz bir pencerede `cornerRadius` köşeleri yuvarlar, `shadow` (Compose'un `Modifier.dropShadow`'daki `Shadow`'u) çevresine gölge koyar; ikisi de KompozR'a özgüdür ve pencere açılırken okunur. Gölge pencerenin dışındadır: Wayland'da ve X11'de KompozR pencerenin çevresinde gölgeye yer ayırır ve bileşiğe pencerenin geometrisini bu yer olmadan bildirir (`xdg_surface.set_window_geometry`, `_GTK_FRAME_EXTENTS`); böylece masaüstü pencerenin kendisini yerleştirir, yaslar ve döşer. Windows'ta bu yer pencerenin kendisinindir ve işaretçiyi geçirir. Girdi yuvarlak köşeleri izler: gölgeye ya da bir köşenin dışına yapılan tıklama arkadaki pencereye gider (Wayland'ın girdi bölgesi, X11'in girdi şekli, Windows'ta işaretçinin geçirilmesi). Boyutlandırma şeridi ise yerel pencereler kenarlarının hemen dışından boyutlandırıldığı gibi gölgenin 8 dp içine uzanır. macOS pencerenin gölgesini, pencerenin çizdiğinden (yuvarlak köşeleri de dahil) kendisi çizer: orada `shadow` gölgeyi yalnızca açar ya da kapatır. Büyütülmüş ya da tam ekran pencerenin gölge yeri, gölgesi yoktur, köşeleri düzdür. `shadow` verilmezse gölge yoktur. Opak ve çerçevesiz bir pencerede `cornerRadius`, Windows 11'den onun yuvarlak köşelerini (ve gölgesini) ister; yarıçap sistemin yarıçapıdır.
+
+Hepsini tek bir yarıçap biçimlendirir: içeriğin kırpılması, gölge, girdi ve arka planın bulanık bölgesi (Windows'ta DWM'nin köşeleri de) pencerenin `cornerRadius`'unu izler; pencere büyütülmüş ya da tam ekranken köşeler düzdür. Gölge yalnızca pencerenin dışına çizilir (`Modifier.dropShadowOutside`, KompozR'a özgü, CSS'in `box-shadow`'u gibi); böylece yarı saydam içeriği ya da camı hiçbir zaman koyulaştırmaz. Arka planı olan bir pencerede bulanık bölge, gölgenin yerinin içindeki pencerenin kendisidir; arka planı bütün pencereyi dolduran Windows 11'de, arka planla açılan bir pencerenin KompozR'ın ayırdığı yer yerine DWM'nin kendi gölgesi ve yuvarlak köşeleri olur.
+
+`frameStyle` (KompozR'a özgü) bunların hepsini tek bir değer olarak verir: `WindowFrameStyle(cornerRadius = 12.dp, shadow = WindowFrameStyle.defaultShadow(), backdrop = WindowBackdrop.None, resizeBand = true)` köşeleri yuvarlar, pencerenin çevresine yumuşak bir gölge koyar (16 dp, biraz aşağıda), arka planını belirler ve KompozR'ın boyutlandırma şeridini tutar (şerit olmadan pencereyi yalnızca uygulamanın kendi `Modifier.windowResizeHandle`'ları boyutlandırır). Verdiği her parça kendi parametresinin (`cornerRadius`, `shadow`, `backdrop`) üstüne geçer; vermediği bir parça (`null` bir `shadow`, 0 yarıçap, arka plan yok) parametreninkidir. Varsayılan olan `WindowFrameStyle.None` hiçbir şey vermez; sıradan bir pencere değişmez. Uygulamanın kendi görünümünde, cam bir pencere:
+
+<!-- example: kr/platform/glass_window.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A glass window of the app's own look: no system frame; its corners rounded, a soft shadow round it and the blur
+// behind it as one frame style (one radius for all of them); its own title bar dragging it; resized from its edges.
+@Kompozable
+fun ApplicationScope.GlassWindow() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Glass",
+        undecorated = true,
+        transparent = true,
+        frameStyle = WindowFrameStyle(cornerRadius = 14.dp, backdrop = WindowBackdrop.Blur),
+        state = rememberWindowState(size = DpSize(420.dp, 280.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        Column(Modifier.fillMaxSize().background(Color.White.copy(alpha = if (blurred) 0.3f else 0.9f))) {
+            WindowDraggableArea(Modifier.fillMaxWidth().height(36.dp)) {
+                Text("Glass", Modifier.padding(start = 12.dp, top = 8.dp))
+            }
+            Text("Content", Modifier.padding(12.dp))
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/glass_window.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A glass window of the app's own look: no system frame; its corners rounded, a soft shadow round it and the blur
+// behind it as one frame style (one radius for all of them); its own title bar dragging it; resized from its edges.
+#[kompozable]
+pub fn GlassWindow(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Glass".to_string(),
+        undecorated = true,
+        transparent = true,
+        frame_style = WindowFrameStyle(corner_radius = 14.dp(), backdrop = WindowBackdrop::Blur),
+        state = remember_window_state(size = DpSize(420.dp(), 280.dp())),
+        content = |scope: &FrameWindowScope| {
+            let blurred = LocalWindowBackdrop.current().is_blurred();
+            Column(
+                modifier =
+                    Modifier.fill_max_size().background(Color::White.copy(alpha = if blurred { 0.3 } else { 0.9 })),
+                content = || {
+                    scope.WindowDraggableArea(
+                        modifier = Modifier.fill_max_width().height(36.dp()),
+                        content = || Text("Glass", modifier = Modifier.padding_sides(start = 12.dp(), top = 8.dp())),
+                    );
+                    Text("Content", modifier = Modifier.padding(12.dp()));
+                },
+            );
+        },
+    );
+}
+```
+
+Kendi başlık çubuğu ve yuvarlak köşeleriyle, parçaları tek tek parametreler olarak verilmiş pencere:
+
+<!-- example: kr/platform/title_bar.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A window of its own look: no system frame, its corners rounded and a soft shadow round it (KompozR's own), its
+// own title bar; resized from its edges as any window (the band inside them is KompozR's).
+@Kompozable
+fun ApplicationScope.Studio() {
+    val state = rememberWindowState(size = DpSize(640.dp, 420.dp))
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Studio",
+        undecorated = true,
+        transparent = true,
+        cornerRadius = 12.dp,
+        shadow = Shadow(radius = 16.dp, alpha = 0.35f),
+        state = state,
+    ) {
+        Column(Modifier.fillMaxSize().background(Color.White)) {
+            TitleBar(state, onClose = ::exitApplication)
+            Text("Content", Modifier.padding(16.dp))
+        }
+    }
+}
+
+// The title bar: dragged, double-clicked (maximized, or what the desktop says) and right-clicked (the window's menu)
+// as the system's; its buttons the app's, told to Windows as its own (Maximize: Windows 11's snap layouts).
+@Kompozable
+fun FrameWindowScope.TitleBar(state: WindowState, onClose: () -> Unit) {
+    WindowDraggableArea(Modifier.fillMaxWidth().height(40.dp).background(Color(0xFFF3EDF7))) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Studio", Modifier.padding(start = 12.dp).weight(1f))
+            TextButton(
+                onClick = { state.isMinimized = true },
+                modifier = Modifier.windowCaptionButton(WindowButton.Minimize),
+            ) { Text("–") }
+            TextButton(
+                onClick = {
+                    state.placement = if (state.placement == WindowPlacement.Maximized) {
+                        WindowPlacement.Floating
+                    } else {
+                        WindowPlacement.Maximized
+                    }
+                },
+                modifier = Modifier.windowCaptionButton(WindowButton.Maximize),
+            ) { Text("□") }
+            TextButton(onClick = onClose, modifier = Modifier.windowCaptionButton(WindowButton.Close)) { Text("×") }
+        }
+    }
+}
+
+fun studioMain() = application { Studio() }
+```
+
+<!-- example: rs/platform/title_bar.rs -->
+```rust
+use kompoz::prelude::*;
+use std::process::ExitCode;
+use std::rc::Rc;
+
+// A window of its own look: no system frame, its corners rounded and a soft shadow round it (KompozR's own), its
+// own title bar; resized from its edges as any window (the band inside them is KompozR's).
+#[kompozable]
+pub fn Studio(app: ApplicationScope) {
+    let state = remember_window_state(size = DpSize(640.dp(), 420.dp()));
+    let close: Rc<dyn Fn()> = Rc::new(move || app.exit_application());
+    Window(
+        on_close_request = { close() },
+        title = "Studio".to_string(),
+        undecorated = true,
+        transparent = true,
+        corner_radius = 12.dp(),
+        shadow = Some(ShapeShadow(16.dp(), alpha = 0.35)),
+        state = state.clone(),
+        content = move |scope: &FrameWindowScope| {
+            Column(
+                modifier = Modifier.fill_max_size().background(Color::White),
+                content = || {
+                    TitleBar(scope.clone(), state.clone(), close.clone());
+                    Text("Content", modifier = Modifier.padding(16.dp()));
+                },
+            );
+        },
+    );
+}
+
+// The title bar: dragged, double-clicked (maximized, or what the desktop says) and right-clicked (the window's menu)
+// as the system's; its buttons the app's, told to Windows as its own (Maximize: Windows 11's snap layouts).
+#[kompozable]
+pub fn TitleBar(scope: FrameWindowScope, state: WindowState, close: Rc<dyn Fn()>) {
+    scope.WindowDraggableArea(
+        modifier = Modifier.fill_max_width().height(40.dp()).background(Color(0xFFF3EDF7_i64)),
+        content = || {
+            Row(
+                modifier = Modifier.fill_max_size(),
+                vertical_alignment = Alignment::CenterVertically,
+                content = || {
+                    Text("Studio", modifier = Modifier.padding_sides(start = 12.dp()).weight(1.0));
+                    let minimize = state.clone();
+                    TextButton(
+                        on_click = move || minimize.set_is_minimized(true),
+                        modifier = Modifier.window_caption_button(WindowButton::Minimize),
+                        content = || Text("–"),
+                    );
+                    let maximize = state.clone();
+                    TextButton(
+                        on_click = move || {
+                            maximize.set_placement(match maximize.placement() {
+                                WindowPlacement::Maximized => WindowPlacement::Floating,
+                                _ => WindowPlacement::Maximized,
+                            })
+                        },
+                        modifier = Modifier.window_caption_button(WindowButton::Maximize),
+                        content = || Text("□"),
+                    );
+                    let close = close.clone();
+                    TextButton(
+                        on_click = move || close(),
+                        modifier = Modifier.window_caption_button(WindowButton::Close),
+                        content = || Text("×"),
+                    );
+                },
+            );
+        },
+    );
+}
+
+pub fn main() -> ExitCode {
+    application(kompozable_lambda!(|app: &ApplicationScope| Studio(app.clone())))
+}
+```
+
+## Farenin ayarları
+
+Çift tıklama, bir sürüklemenin başlaması ve metin imlecinin yanıp sönmesi, sistemin kendi uygulamalarındaki gibi sistemin ayarlarına uyar: çift dokunmanın süresi (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, `combinedClickable`'ın `onDoubleClick`'inin ve `detectTapGestures`'ın `onDoubleTap`'inin beklediği) sistemin çift tıklama süresidir, dokunma eşiği sürükleme eşiğidir. Windows `GetDoubleClickTime`'ı, sürükleme dikdörtgenini ve imlecin yanıp sönmesini okur; macOS `NSEvent.doubleClickInterval`'ı; Android ViewConfiguration'ını. Linux'ta her masaüstünün kendi yeri okunur ve değiştikçe izlenir: KDE Plasma'da kdeglobals'ın `[KDE]` grubu (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, Qt'nin KDE temasının okuduğu gibi, ayarlanmamış bir anahtar için onun varsayılanları), GNOME'da ve GTK masaüstlerinde ayarlar portalı üzerinden GSettings'in `org.gnome.desktop.peripherals.mouse`'u (`double-click`, `drag-threshold`) ve `org.gnome.desktop.interface`'i (`cursor-blink`, `cursor-blink-time`), X11'de de önce, GTK'nin okuduğu gibi XSETTINGS yöneticisinin `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` ve `Net/CursorBlinkTime`'ı. Hiçbiri bir şey söylemiyorsa çift tıklama süresi GTK'nin, GNOME'un, Qt'nin ve KDE'nin varsayılanı olan 400 ms'dir (Compose for Desktop sistem ne derse desin Android'in 300 ms'sini tutar). Webde sistemin bir değeri yoktur: Compose'un 300 ms'si.
+
+Girdi olayları pencere sisteminin kendi zamanını taşır, Compose'unkilerin bir olayın kendi zamanını aldığı gibi (AWT'nin `MouseEvent.when`'i, Android'in `eventTime`'ı): Linux'ta bileşikçinin ya da X sunucusunun. Bir dokunmatik yüzeyin dokunarak tıklamasını libinput bekletir (bir dokunuşun bırakılışı ancak dokun-sürükle süresi bitince, arkasından hemen sonraki dokunuşun basılışıyla gönderilir); dokunuşların yapıldığı zamanlarla çift dokunuş bir çift tıklamadır.
+
+Bir düğüm, işaretçi üstündeyken onu gizleyebilir: `Modifier.pointerHoverIcon(PointerIcon.Hidden)` (KompozR'a özgü; Compose'ta böyle bir simge yoktur). Örneğin tam ekran bir videonun denetimleri birkaç saniye hareketsizlikten sonra gizlenir, işaretçi de onlarla birlikte; bir sonraki harekette varsayılan simge geri gelir. İşaretçiyi yalnızca o düğümün alanı, o pencerede gizler: Wayland'da yüzeysiz `wl_pointer.set_cursor` (cursor-shape-v1 olsun olmasın), X11'de pencerenin kendine ait boş bir imleç (XFixes'in her yerde gizlemesi değil), Windows'ta `SetCursor(NULL)`, macOS'ta boş bir `NSCursor` (sayılan `NSCursor.hide` değil), webde CSS'in `cursor: none`'ı, Android'de `PointerIcon.TYPE_NULL`.
+
 ## Uygulamanın kimliği
 
 Her uygulamanın ters alan adı biçiminde bir kimliği vardır (`com.example.notes`): Wayland'in `app_id`'si, X11'in `WM_CLASS`'ı, Windows'un AppUserModelID'si (görev çubuğundaki gruplama, bildirimler), macOS günlüğünün alt sistemi; ayrıca paketlerin adları: `StartupWMClass`'ıyla masaüstü girdisi, macOS'un paket kimliği, Android'in uygulama kimliği, Flatpak'inki. Onu uygulamanın `Cargo.toml`'una bir kez yazın:
@@ -105,8 +409,8 @@ ve uygulamaya, başlarken programlarının (1. bölüm) yaptığı gibi verin: `
 ## KompozR kütüphaneleri ve kurucuları
 
 Bazı KompozR kütüphaneleri kendi platform parçalarını taşır — mpv oynatıcısı; her platformun medya motorları
-(`kompoz-media`: GStreamer, Media Foundation, AVFoundation, Media3 ve MediaCodec, web'in `<video>`'su ve KompozR'ın
-kendi oynatıcısı); sistemin medya denetimleri (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
+(`kompoz-media`: GStreamer, Media Foundation, AVFoundation, MediaCodec, web'in `<video>`'su ve KompozR'ın kendi
+oynatıcısı; `kompoz-media-exoplayer`: Android'de Media3'ün ExoPlayer'ı); sistemin medya denetimleri (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
 Playing); Android'in ve web'in medya oturumları (`kompoz-media-session`); HLS, DASH ve Smooth Streaming (her biri kendi
 biçimini kaydeder); WebView'in motorları (`kompoz-webview`); FileKit'in dosya pencereleri (`kompoz-filekit`);
 uygulamanın girişinin uygulama yerine çalıştırdığı önizlemeler (`kompoz-preview`); sistem hizmetleri (gizli
@@ -127,8 +431,8 @@ kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session,
 ```
 
 Kütüphanenin öbür yarıları da onunla aynı yoldan gelir. Android'de paketinin yanında kendi Gradle modülü vardır
-(`kompoz-media/android`, `:kompoz-media`'dır; manifestosunun izinleri ve servisleriyle; `kompoz-webview/android`
-`:kompoz-webview`, `kompoz-filekit/android` FileKit'in pencere etkinliğiyle `:kompoz-filekit`'tir); uygulamanın
+(`kompoz-media/android`, `:kompoz-media`'dır; `kompoz-media-session/android`, manifestosunun oynatma servisi ve
+izinleriyle `:kompoz-media-session`'dır; `kompoz-webview/android` `:kompoz-webview`, `kompoz-filekit/android` FileKit'in pencere etkinliğiyle `:kompoz-filekit`'tir); uygulamanın
 settings.gradle.kts'i, `kompoz new --android`'in yazdığı gibi, her paketin klasörünü `cargo metadata` ile bulur.
 Web'de manifestosunda adı geçen kendi JavaScript modülü vardır:
 
@@ -150,7 +454,7 @@ yazar, gereken kancalarla (`kompoz_platform_sys::library`: süreç başına bir 
 `on_info`, medya kütüphanesinin motorunu adlandırdığı gibi); `KOMPOZ_LOG_LIBRARIES=1` platformun başlattığı
 kütüphaneleri günlüğe yazar. Bir kütüphanenin arka ucunun çekirdekten kompoz-platform-sys'in FFI yardımcılarının
 (paylaşılan `dl` yükleyicisi, JNI, HTTP istemcisi …) ötesinde istedikleri belgelenmiş `kompoz_platform::backend`
-modülündedir: ekranın tepe parlaklığı ve HDR payı, çekirdeğin resim içinde resim denetimlerinin gösterdiği etkin medya,
+modülündedir: ekranın tepe parlaklığı ve HDR payı, kompoz-pip'in resim içinde resim denetimlerinin gösterdiği etkin medya,
 web sayfasının kayıtları ve turları, seçilen dosyaları ve indirmeleri, bir de uygulama girişinin kancası
 (`set_entry_hook`: kompoz-preview'un uygulama yerine çalıştırdığı). Ana makinenin kendi penceresi
 `PlatformCallbacks::native_window`'dur (masaüstü portalı için de `portal_parent_window`); bir kütüphanenin Android kodu
@@ -159,7 +463,7 @@ uygulamaya çekirdek modülün herkese açık `KompozRuntime.applicationContext`
 
 Her Android parçasının tek bir Kotlin paketi vardır: çekirdeğinki (`KompozRuntime`, `KompozActivity`, `KompozService`,
 …) `dev.kompozr`, bir kütüphaneninki `dev.kompozr.<kütüphane>`'dir (`dev.kompozr.webview.KompozWebView`,
-`dev.kompozr.filekit.KompozFiles`, `dev.kompozr.media.KompozMediaPlayer`); crate adının her sözcüğü için bir nokta
+`dev.kompozr.filekit.KompozFiles`, `dev.kompozr.media.exoplayer.KompozMediaPlayer`); crate adının her sözcüğü için bir nokta
 (`kompoz-storage-volumes`: `dev.kompozr.storage.volumes`, `kompoz-media-dash`: `dev.kompozr.media.dash`). Gradle
 modülünün `namespace`'i o pakettir; `cargo xtask android-packages --check` ikisini de ve Rust tarafının adını verdiği
 her sınıfın (`find_class`, bir JNI imzasının `Ldev/kompozr/…;`'u, bir `Java_dev_kompozr_…` sembolü) var olduğunu
@@ -179,7 +483,7 @@ denetler.
 | `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (eski yerinden de dışa aktarılır) |
 
 Dosya pencerelerini `rule.host().set_callbacks(…)` ile yanıtlayan bir sınama artık `set_file_dialogs(Some(…))`'a bir
-`FileDialogs` verir; Kotlin'de `FileKitType`, `plyg.kompozr.filekit.FileKitType`'tır.
+`FileDialogs` verir; Kotlin'de `FileKitType`, `dev.kompozr.filekit.FileKitType`'tır.
 
 ### KompozR kütüphaneleri olarak sistem hizmetleri
 
@@ -187,9 +491,11 @@ Dosya pencerelerini `rule.host().set_callbacks(…)` ile yanıtlayan bir sınama
 `kompoz-secrets` (gizli bilgi deposu), `kompoz-folder-watch` (izlenen klasörler), `kompoz-storage-volumes` (depolama
 birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics` (dokunsal geri bildirim motoru),
 `kompoz-camera` (kamera; `kompoz-qr` onu kullanır), `kompoz-single-instance` (bir masaüstü uygulamasının
-açılışlarının birbirini bulması), `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda) ve
-`kompoz-tray` (masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle birlikte). Şemsiye
-hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
+açılışlarının birbirini bulması), `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda),
+`kompoz-tray` (masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle birlikte),
+`kompoz-wallpaper-color-scheme` (Material 3'ün duvar kâğıdı renk şemalarının okuduğu, duvar kâğıdının kendi renkleri),
+`kompoz-pip` (etkinliğin resim içinde resmi, aşağıda) ve `kompoz-audio` (yazıldıkça çalan ses, Android'in
+`AudioTrack`'i). Şemsiye hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
 `kompoz::ui::haptics` gibi eski yollar da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
 
 ```rust
@@ -214,9 +520,25 @@ ekranın yüksekliği; bir tepsi simgesi uygulamayı penceresizken kompoz-ui'nin
 Çekirdek, kendi bileşenlerinin ve uygulamanın yapısının gerektirdiklerini tutar: `LocalHapticFeedback` (uzun basmanın
 ya da bir metin tutamacının istediği, sistemin kendi geri bildirimi), çalışma zamanı izinleri, güvenli pencereler,
 aygıtta kamera olup olmadığı (medya sorgusununki), tek örnek isteği ve çalışan uygulamanın duyduğu açılışlar
-(Android'in yeni intent'leri, yeniden açılan bir macOS paketi), `dynamicColorScheme`'in okuduğu duvar kâğıdı paleti
-(koyu tema ve vurgu rengi gibi sistemin görünüşünün bir parçası) ve resim içinde resim (uygulamanın bir penceresi ya da
-Android'de etkinliğin kipi). Bir kütüphanenin çekirdekten istedikleri belgelenmiş `kompoz_platform::backend`
+(Android'in yeni intent'leri, yeniden açılan bir macOS paketi), `dynamicColorScheme`'in okuduğu sistemin kendi renkleri
+(Android 12'ninkiler, vurgu rengi: koyu tema gibi sistemin görünüşünün bir parçası) ve etkinliğin resim içinde resim
+API'si (kompoz-lifecycle'ınki: uygulamanın çağırdığı; işi `kompoz-pip` yapar).
+
+20. aşamanın U2 adımından beri sistemin görünüşünden ve pencerelerinden iki parça daha çekirdekten çıktı. Duvar
+kâğıdının kendi renkleri `kompoz-wallpaper-color-scheme`'tır (`wallpaper-color-scheme` özelliği): Android'in
+WallpaperManager'ı (Gradle modülü `:kompoz-wallpaper-color-scheme`), Linux masaüstlerinin duvar kâğıdı (KDE Plasma'nın ayar dosyası, GNOME
+ailesinin ayarları) ve Windows'unki (her ekranınki), değiştikçe izlenir. Çekirdek, kütüphanenin ayarladığı
+`LocalWallpaperTonalPalette`'i tutar (`kompoz_ui::platform::set_wallpaper_tonal_palette`); kütüphane yoksa `None`
+kalır ve Material 3'ün `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()`'sı vurgu renginin şemalarına
+(`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), sistemin vurgu rengi de yoksa temel şemasına döner —
+duvar kâğıdının resmi kayıp ya da okunamıyorken de öyle (kütüphane bunu her resim için bir kez günlüğe yazar). Resim içinde
+resim `kompoz-pip`'tir (`pip` özelliği): Android'in sistem penceresi (Gradle modülü `:kompoz-pip`), masaüstlerinin
+KompozR denetimli küçük penceresi ve tarayıcının Document Picture-in-Picture'ı; kompoz-platform'un `picture-in-picture`
+özelliğini açar, bu yüzden onsuz bir uygulama masaüstlerinin resim içinde resminden hiçbir şey derlemez, orada da
+`enterPictureInPictureMode` `false` döndürür ve `maxNumPictureInPictureActions` 0'dır. Kütüphane, başlarken
+çekirdeğe arka ucunu verir (`kompoz_platform::set_pip_backend`: denetimlerini, Android'in ve tarayıcının çağrılarını).
+
+Bir kütüphanenin çekirdekten istedikleri belgelenmiş `kompoz_platform::backend`
 modülündedir: ekranınkiler ve medyanınkilerin yanında konakların yaşam döngüsü (`on_lifecycle_changed`), bir
 masaüstünün kendisinin sorduğu bir iznin sağlayıcısı (`set_permission_provider`: kameranınki, bildirimlerinki),
 Windows'ta platformun, iletilerine bir kütüphanenin bağlandığı yardımcı penceresi (ve açılır menüsü: bir tepsi
@@ -230,13 +552,13 @@ bir bildirim).
 
 Bir kez çalışması gereken bir uygulama (bir düzenleyici, bir oynatıcı, bağlantılarla açılan bir uygulama) bunu başlarken ister: `App::new("Düzenleyici").single_instance(true)`, Kotlin sözdiziminde `application(singleInstance = true)`. Çalışırken yeniden başlatılınca yeni süreç komut satırını, başlatıldığı dizini ve etkinleştirme jetonunu çalışana verir ve pencere açmadan biter (çıkış kodu 0). Çalışan uygulama penceresini öne getirir (bunu başlatmanın jetonu izinli kılar: Wayland'in xdg-activation'ı, X11'in başlatma bildirimi, Windows'un `AllowSetForegroundWindow`'u), argümanlardaki bir adresi derin bağlantı olarak açar (8. bölüm) ve başlatmayı `SecondInstanceHandler`'larına verir: `args` (önce programın adı), `cwd`, `activationToken`.
 
-<!-- example: kt/platform/single_instance.kt -->
+<!-- example: kr/platform/single_instance.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An editor that runs once: started again with files, it opens them in the window already there.
 fun editorMain() = application(singleInstance = true) { Editor() }
@@ -290,7 +612,7 @@ pub fn OpenedFiles() {
 }
 ```
 
-Uygulama kimliğiyle (yukarıda) tanınır: her kullanıcı ve oturum için bir örnek. Linux'ta kimlik oturum veri yolunda bir addır, masaüstünün `org.freedesktop.Application` arayüzüyle (böylece `DBusActivatable` bir masaüstü dosyası da onu etkinleştirebilir); oturum veri yolu yoksa soyut bir Unix soketi. Windows'ta oturumun adlı bir muteksi ve adlı bir borusu; macOS'ta kullanıcının geçici dizininde bir Unix soketi, bir de sistemin kendisi: yeniden açılan bir paket (Dock simgesi, Finder, `open`) ya da URL'lerle açılması, istense de istenmese de çalışan uygulamaya sonraki bir başlatma olarak gelir. Android tek bir etkinlik tutar (bildirimin `launchMode`'u, `singleTask` ya da `singleTop`): her yeni niyet (intent) sonraki bir başlatmadır, VIEW verisi argümanlarda. Web'de yoktur, her sekme kendi uygulamasıdır; başsız platformda da yoktur, her çalıştırma kendinindir. Bkz. [sınırlar](../../limits.tr.md).
+Uygulama kimliğiyle (yukarıda) tanınır: her kullanıcı ve oturum için bir örnek. Linux'ta kimlik oturum veri yolunda bir addır, masaüstünün `org.freedesktop.Application` arayüzüyle (böylece `DBusActivatable` bir masaüstü dosyası da onu etkinleştirebilir); oturum veri yolu yoksa soyut bir Unix soketi. Windows'ta oturumun adlı bir muteksi ve adlı bir borusu; macOS'ta kullanıcının geçici dizininde bir Unix soketi, bir de sistemin kendisi: yeniden açılan bir paket (Dock simgesi, Finder, `open`) ya da URL'lerle açılması, istense de istenmese de çalışan uygulamaya sonraki bir başlatma olarak gelir. Android tek bir etkinlik tutar (bildirimin `launchMode`'u, `singleTask` ya da `singleTop`): her yeni niyet (intent) sonraki bir başlatmadır, VIEW verisi argümanlarda. Web'de yoktur, her sekme kendi uygulamasıdır. Başsız platformda (`KOMPOZ_HEADLESS=1`) her çalıştırma kendinindir, `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<grup>` bir grup adı vermedikçe: o zaman o grubun başsız çalıştırmaları kendi aralarında tek örnektir, sonraki biri başlatmasını yukarıdaki gibi ilkine verir; böylece bir test bu devri sınayabilir (12. bölüm). Kimliği değil `<uygulama kimliği>.headless.<grup>` adını sahiplenirler: bir testin çalıştırması komut satırını kullanıcının çalışan uygulamasına da başka bir grubun çalıştırmalarına da hiç vermez. Bkz. [sınırlar](../../limits.tr.md).
 
 ## Windows'ta GPU arka ucunu seçmek
 
@@ -303,13 +625,13 @@ KompozR'ın çizicisi Windows'ta Vulkan ya da Direct3D 11 ile çizer; iki yolda 
 
 `gpuFallback`, seçilen arka uç bulunamazsa ne olacağını söyler: `GpuFallback.Auto` (varsayılan) sırada `Auto`'nun sırasını dener; uygulama çalışır, günlüğü neyin çizdiğini yazar. `GpuFallback.Fail` uygulamayı başlatmaz (hiç GPU yokken olduğu gibi bir hata gösterilir). Öteki platformlarda tek bir arayüz vardır (Linux'ta ve Android'de Vulkan, Apple'ın sistemlerinde Metal, web'de WebGPU): orada olmayan bir seçim hiç denenmez: `Auto` olur ya da `Fail` ile uygulama başlamaz, günlük nedenini yazar. İki GPU olan yerde hangisinin çizeceği (`App::gpu_priority`, `KOMPOZ_GPU_PRIORITY=auto|integrated|discrete`: ekranınki, tümleşik olan, ayrık olan) ayrı bir seçimdir, iki arka uçta da aynıdır.
 
-<!-- example: kt/platform/gpu_backend.kt -->
+<!-- example: kr/platform/gpu_backend.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A tool that draws with Direct3D 11 on Windows (elsewhere, and where it can't be had, the platform's own order).
 fun toolMain() = application(gpuBackend = GpuBackend.Direct3D11, gpuFallback = GpuFallback.Auto) { Tool() }
@@ -354,7 +676,7 @@ Direct3D 11'de uygulama Vulkan'da aldığı her şeyi alır: yollar, kırpmalar,
 
 Vulkan'ın ya da WebGPU'nun bulunamadığı yerde de çalışması gereken bir uygulama — Vulkan sürücüsü olmayan ya da KompozR'ın atladığı bir sürücüsü olan bir GPU; WebGPU'su olmayan bir tarayıcı (26'dan önceki Safari, Linux'ta WebKit) — `gles` kütüphanesini ekler: `kompoz = { …, features = ["gles"] }` (doğrudan sandıklar üzerindeki bir uygulama `kompoz-gpu-gles`'i ekler ve bir kez adını verir: `kompoz_platform::link_libraries!(kompoz_gpu_gles);`). OpenGL ES 3.0 ile (Linux'ta — Wayland, X11 — ve Android'de EGL üzerinden) ve web'de WebGL 2 ile çizer; öteki arka uçlarla aynı gölgelendiriciler (aynı kaynaklardan üretilen GLSL ES'leri), aynı resimler. Onu eklemeyen uygulama ondan hiçbir şey taşımaz: ne arka ucu ne gölgelendiricilerin GLSL ES'ini.
 
-Eklendiğinde platformun kendiliğinden sırası onu kendi arka uçlarından sonra alır: Linux'ta GPU'da Vulkan, sonra GPU'da OpenGL ES, sonra işlemcide Vulkan (lavapipe), sonra işlemcide OpenGL ES (llvmpipe: hiç Vulkan sürücüsü olmayan yerde); Android'de Vulkan, sonra OpenGL ES; web'de WebGPU, sonra WebGL 2; ekransız (headless) çalıştırmalar (testler, ekran görüntüleri) kendi arka uçlarını önde tutar, resimleri lavapipe'ınki kalır. Uygulama da onu seçebilir: `GpuBackend.Gles` (`GpuBackend::Gles`), yedek seçim yukarıdaki gibi; `KOMPOZ_GPU=gles` ikisinin de önüne geçer. Masaüstü OpenGL yoktur; Windows'ta ve Apple'ın sistemlerinde de bir şey yoktur (kütüphane orada hiçbir şey kaydetmez).
+Eklendiğinde platformun kendiliğinden sırası onu kendi arka uçlarından sonra alır: Linux'ta GPU'da Vulkan, sonra GPU'da OpenGL ES, sonra işlemcide Vulkan (lavapipe), sonra işlemcide OpenGL ES (llvmpipe: hiç Vulkan sürücüsü olmayan yerde); Android'de Vulkan, sonra OpenGL ES; web'de WebGPU, sonra WebGL 2; ekransız çalıştırmalar (testler, ekran görüntüleri) yerel arka ucu önde tutar, resimleri lavapipe'ınki kalır. Uygulama da onu seçebilir: `GpuBackend.Gles` (`GpuBackend::Gles`), yedek seçim yukarıdaki gibi; `KOMPOZ_GPU=gles` ikisinin de önüne geçer. Masaüstü OpenGL yoktur; Windows'ta ve Apple'ın sistemlerinde de bir şey yoktur (kütüphane orada hiçbir şey kaydetmez).
 
 Öteki arka uçlardan eksiği vardır: HDR pencere yok, çözücülerle kopyasız paylaşılan video kareleri yok (yüklenirler; web bir `<video>`'nun karelerini kopyalar), GPU zamanlaması yok, ardışık düzenler uygulama çalışırken kaynaktan derlenir (çalıştırmalar arasında saklanmaz), 16 bitlik video düzlemleri yalnızca sürücüde `EXT_texture_norm16` varsa. Bkz. [sınırlar](../../limits.tr.md).
 
@@ -362,16 +684,16 @@ Eklendiğinde platformun kendiliğinden sırası onu kendi arka uçlarından son
 
 `LocalClipboard` sistemin panosudur; Compose'daki gibi okuması ve yazması askıya alınır (suspend), bu yüzden bir eşyordamda çalışırlar. Metin, HTML, resimler ve dosyalar her platformun biçimlerinden geçer.
 
-<!-- example: kt/platform/clipboard.kt -->
+<!-- example: kr/platform/clipboard.kr -->
 ```kotlin
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.ClipEntry
-import plyg.kompozr.ui.LocalClipboard
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.ClipEntry
+import dev.kompozr.ui.LocalClipboard
 
 // The system's clipboard: its reads and writes suspend, so they run in a coroutine.
 @Kompozable
@@ -418,6 +740,29 @@ pub fn ShareCode(code: String) {
 }
 ```
 
+### Arka planda ve hiçbir pencere açıkken kopyalamak
+
+`LocalClipboard` bir pencereye gerek duymaz: `application { }`'in kendi bileşiminde de vardır; böylece yalnızca bir
+bildirim alanı simgesi olan ya da arka planda çalışan bir uygulama da öndeki bir uygulama gibi kopyalar — örneğin
+genel bir kısayolla ya da başka bir yerden metin geldikçe. Her platform, kopyalananı başka bir kopya onun yerini
+alana dek sunar; pencere açık olsun olmasın: Windows uygulamanın gizli yardımcı penceresiyle, macOS sistemin panosuyla,
+X11 panonun kendine ait gizli bir penceresiyle (uygulama yaşadıkça seçimin sahibi odur). Wayland'de
+uygulama, birleştiricide varsa ext-data-control ya da wlr-data-control ile kopyalar (KDE Plasma, Sway, Hyprland ve
+öbür wlroots birleştiricileri); odakta olsun olmasın: bu yol klavye odağı, bir girdinin sıra numarası ya da yüzey
+istemez, bu yüzden bir pencere odaktayken de kullanılır (odağın nerede olduğuna ve son girdinin ne kadar eski
+olduğuna bağlı olmayan tek bir yol). data-control yoksa (GNOME'un Mutter'ı, Weston) kopya wl_data_device'tan geçer;
+birleştirici bunu yalnızca penceresinde klavye olan uygulamadan kabul eder. Klavye yokken yapılan bir kopyanın büyük
+olasılıkla reddedileceği günlüğe yazılır.
+
+Dosyalar (`ClipEntry.withFiles`) Linux'ta `text/uri-list` olarak (RFC 2483: yüzde kodlamalı `file://` adresleri, her
+biri bir satırda, CRLF ile biten), `x-special/gnome-copied-files` olarak (`copy`, ardından her satırda bir adres:
+Nautilus'un ve GTK uygulamalarının yapıştırdığı) ve girdinin kendi metni yoksa metin olarak yollarıyla (bir uçbirime
+ya da düzenleyiciye yapıştırmak için) sunulur. `ClipMetadata`'sı hassas olan bir girdi (`withSensitive(true)`: bir
+parola) ayrıca içinde `secret` yazan `x-kde-passwordManagerHint` olarak sunulur; Wayland'de de X11'de de, odakta olsun
+olmasın: KDE'nin Klipper'ı ve aynı ipucuna bakan pano geçmişleri (örneğin wlroots'ta cliphist) onu dışarıda bırakır;
+GNOME'un buna uyacak kendi geçmişi yoktur. Windows onu `ExcludeClipboardContentFromMonitorProcessing` ile, macOS
+`org.nspasteboard.ConcealedType` ile işaretler.
+
 ### Panoyu izlemek
 
 `ClipboardChangedEffect`, oluşturulduğu sürece pano her değiştiğinde (başka bir uygulama ya da bu uygulama kopyalayınca) bloğunu çalıştırır (KompozR'ın: Compose'da yok; Android'in `OnPrimaryClipChangedListener`'ı bir oluşturulabilir olarak). `Clipboard`'un `addPrimaryClipChangedListener` ve `removePrimaryClipChangedListener`'ı oluşturulabilir olmadan aynısıdır. Platform panoyu yalnız dinleyen varken izler. Neyi bildirebildiğini `watchSupport()` söyler, içerik oluşturulurken platformdan okunur:
@@ -426,14 +771,14 @@ pub fn ShareCode(code: String) {
 - `WhileFocused`: yalnız uygulama klavye odağındayken: data-control'süz Wayland (seçim yalnız odaktaki istemciye bildirilir), Android 10 ve sonrası (sistem yalnız öndeki uygulamaya ya da giriş yöntemine bildirir);
 - `Unsupported`: hiç: web (böyle bir olay yok; panoyu bir hareket olmadan okumak kullanıcıdan izin ister).
 
-<!-- example: kt/platform/clipboard_watch.kt -->
+<!-- example: kr/platform/clipboard_watch.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // The texts copied while the app runs, newest first: in this app or another, as the platform tells.
 @Kompozable
@@ -481,21 +826,259 @@ pub fn CopiedTexts() {
 }
 ```
 
+## Sistemin kendi bağlam menüsü
+
+`Modifier.platformContextMenu` (KompozR'ın kendisinin; Compose'da yok) uygulamanın bir parçası — bir dosyanın
+satırı, bir resim — için platformun kendi bağlam menüsünü, platformun menülerini açtığı yerde açar: ikincil tık
+(farenin sağ düğmesi), bir parmağın ya da kalemin uzun basışı, parça ya da içindeki bir şey odaktayken Menü tuşu veya
+Shift+F10. Öğeleri Compose Desktop'ın menü öğeleridir, bir tepsi simgesininkiler gibi bir `MenuScope` içinde kurulur:
+`Item`, `CheckboxItem`, `RadioButtonItem`, `Separator` ve `Menu` (alt menü); simgeleri, etkin olup olmamaları ve
+işaretleriyle. Her platform onları kendi yoluyla gösterir:
+
+- Windows: işaretçide bir açılır menü (`TrackPopupMenuEx`), uygulamanın açık ya da koyu temasında; alt menüler,
+  işaretler, devre dışı öğeler, simgeler ve kısayolların yazılarıyla;
+- macOS: pencerede işaretçide açılan bir `NSMenu`;
+- Android: yerin üstünde yüzen araç çubuğu (yüzen bir `ActionMode`); öğeleri yer oldukça sırada, gerisi taşma
+  düğmesinin arkasında (`placement = MenuItemPlacement.Overflow` birini doğrudan oraya koyar); başka yere dokunmak ya da
+  geri tuşu onu kapatır.
+
+Platformun kendi menüsü olmayan yerde — Linux, web — `fallback`, menünün istendiği yerle (parçanın koordinatlarında:
+işaretçi, tuşlarla ise parçanın sol alt köşesi) çağrılır ve uygulama kendi menüsünü gösterir: örneğin bir
+`DropdownMenu`. Seçilen öğenin tıklaması menü kapandıktan sonra UI iş parçacığında çalışır.
+
+Menüler iç içe olabilir: bir klasörün zemininin bir menüsü, içindeki her dosyanın da kendi menüsü olabilir; işaretçinin
+altındaki en içteki açılır — bir dosyanın üstünde dosyanınki, aralarında klasörünki; tuşlar odaktaki parçanın en
+yakınını açar. Bir parçanın içindeki tıklama menüsünü engellemez (tıklama yalnızca birincil düğmeyi alır, bir
+parmağın basışı da basılı tutulunca menüyü yine açar); içindeki uzun tıklama (`combinedClickable(onLongClick = …)`)
+Compose'daki gibi uzun basışı alır, menüye ikincil tıklama kalır.
+
+<!-- example: kr/platform/context_menu.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file's row with the system's own context menu: a right click, a long press, the Menu key or Shift+F10 open it
+// (Windows' popup menu, macOS's menu, Android's floating toolbar). Where the platform has none (Linux, the web)
+// the app's own dropdown opens instead.
+@Kompozable
+fun FileActions(name: String) {
+    var last by remember { mutableStateOf("nothing yet") }
+    var hidden by remember { mutableStateOf(false) }
+    var ownMenu by remember { mutableStateOf(false) }
+    Box(
+        Modifier.fillMaxWidth().padding(8.dp).platformContextMenu(fallback = { ownMenu = true }) {
+            Item("Open", onClick = { last = "opened" })
+            CheckboxItem("Hidden", checked = hidden, onCheckedChange = { hidden = it })
+            Menu("Sort") {
+                Item("By name", onClick = { last = "sorted by name" })
+                Item("By date", onClick = { last = "sorted by date" })
+            }
+            Separator()
+            // (behind the overflow button of Android's floating toolbar)
+            Item("Delete", placement = MenuItemPlacement.Overflow, onClick = { last = "deleted" })
+        },
+    ) {
+        Text("$name: $last")
+        DropdownMenu(expanded = ownMenu, onDismissRequest = { ownMenu = false }) {
+            DropdownMenuItem(text = { Text("Open") }, onClick = {
+                last = "opened"
+                ownMenu = false
+            })
+            DropdownMenuItem(text = { Text("Delete") }, onClick = {
+                last = "deleted"
+                ownMenu = false
+            })
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/context_menu.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// A file's row with the system's own context menu: a right click, a long press, the Menu key or Shift+F10 open it
+// (Windows' popup menu, macOS's menu, Android's floating toolbar). Where the platform has none (Linux, the web)
+// the app's own dropdown opens instead.
+#[kompozable]
+pub fn FileActions(name: String) {
+    let mut last = remember(mutable_state_of("nothing yet".to_string()));
+    let mut hidden = remember(mutable_state_of(false));
+    let own_menu = remember(mutable_state_of(false));
+    let open_own_menu = own_menu.clone();
+    Box(
+        modifier = Modifier.fill_max_width().padding(8.dp()).platform_context_menu(
+            fallback = Some(Rc::new(move |_: Offset| open_own_menu.set(true)) as Rc<dyn Fn(Offset)>),
+            items = |menu: &MenuScope| {
+                menu.Item(text = "Open".to_string(), on_click = last = "opened".to_string());
+                menu.CheckboxItem(text = "Hidden".to_string(), checked = hidden, on_checked_change = |it| hidden = it);
+                menu.Menu(
+                    text = "Sort".to_string(),
+                    content = |sort: &MenuScope| {
+                        sort.Item(text = "By name".to_string(), on_click = last = "sorted by name".to_string());
+                        sort.Item(text = "By date".to_string(), on_click = last = "sorted by date".to_string());
+                    },
+                );
+                menu.Separator();
+                // (behind the overflow button of Android's floating toolbar)
+                menu.Item(
+                    text = "Delete".to_string(),
+                    placement = MenuItemPlacement::Overflow,
+                    on_click = last = "deleted".to_string(),
+                );
+            },
+        ),
+        content = {
+            Text(format!("{name}: {last}"));
+            DropdownMenu(
+                expanded = own_menu.get(),
+                on_dismiss_request = { own_menu.set(false) },
+                content = {
+                    DropdownMenuItem(
+                        text = { Text("Open") },
+                        on_click = {
+                            last = "opened".to_string();
+                            own_menu.set(false);
+                        },
+                    );
+                    DropdownMenuItem(
+                        text = { Text("Delete") },
+                        on_click = {
+                            last = "deleted".to_string();
+                            own_menu.set(false);
+                        },
+                    );
+                },
+            );
+        },
+    );
+}
+```
+
+Değiştirici olmadan `LocalPlatformContextMenu.current.show(anchor, items, onDismiss)`, `MenuItem`'lardan bir menüyü
+(`menuItems { … }` onları bir `MenuScope` içinde kurar) pencerenin piksellerinde bir çapada gösterir ve platformun onu
+gösterip göstermediğini söyler. `LocalContextMenuRepresentation`'a verilen `PlatformContextMenuRepresentation(fallback)`
+her `ContextMenuArea`'nın menüsünü platformun kendisininki olarak gösterir; olmayan yerde KompozR'ın çizdiğine döner.
+
+Bir metnin dokunarak seçimi araç çubuğunu da aynı yolla gösterir: Android'de metnin bağlam menüsünün etkin her öğesi —
+uygulamanın `appendTextContextMenuComponents` (Compose 1.8'inki) ile eklediği kendi öğeleri de, gruplarına göre
+ayrılmış olarak — yüzen araç çubuğuna girer; kes, kopyala, yapıştır, tümünü seç ve otomatik doldur sistemin kendi
+yazılarıyla adlanır. Bir öğenin `leadingIcon`'u araç çubuğu için onun yazı renginde çizilir ve taşma panelinde öğenin
+yazısının yanında görünür. Metnin kendi öğelerinden sonra başka uygulamaların metin eylemleri gelir — Çevir, bir
+sözlüğünki: Compose'un Android menülerindeki gibi Android'in `ACTION_PROCESS_TEXT` etkinlikleri —,
+`KompozFoundationFlags.isSmartSelectionEnabled` açıkken; seçilen biri seçimin üzerinde çalışır, bir metin alanında da
+geri verdiği metin seçimin yerini alır. Anahtarları `TextContextMenuKey.ProcessText`'tir, `filterTextContextMenuComponents`
+onları dışarıda bırakabilsin diye. Web'de sayfanın araç çubuğu beş standart öğeyi tutar; uygulamanın öğeleri orada sağ
+tıkın açılır menüsünde görünür.
+
+## Uygulamanın kendi açık ya da koyu teması: gece modu
+
+Kendi tema ayarı olan bir uygulama — sistemin, açık, koyu — seçimini KompozR'a `setDefaultNightMode(mode)` ile
+söyler (KompozR'ın kendisinin; Compose'da yok, Android'de AndroidX AppCompat'ın
+`AppCompatDelegate.setDefaultNightMode`'u gibi çalışır): `NightMode.FollowSystem` (varsayılan), `NightMode.No` (açık)
+ya da `NightMode.Yes` (koyu). Bundan sonra `isSystemInDarkTheme()` uygulamanın seçimini söyler (Android'de AppCompat'ın
+gece modu altında Compose'unki gibi: yapılandırmanın `uiMode`'u uygulamanınkidir); uygulamanın teması renk düzenini
+eskisi gibi ona göre seçer ve platformun uygulama için çizdiği her şey sisteme göre değil, uygulamaya göre açık ya da
+koyu olur:
+
+- Android: uygulamanın gece modu yapılandırmasınındır (Android 12'den beri `UiModeManager.setApplicationNightMode`;
+  sistem onu açılışlar arasında saklar, uygulama onunla açılır; Android 10 ve 11'de etkinliğin kendisininki); bağlam
+  menülerinin ve metin seçiminin kayan araç çubuğu, sistem çubuklarının simgeleri ve etkinliğin teması (DayNight bir
+  tema) ona uyar;
+- Windows: pencerenin çerçevesi (DWM'nin koyu modu, başlığın renkleri) ve açılır menüler — bağlam menüleri, menü
+  çubuğununkiler, tepsi simgelerininkiler, sistem menüsü;
+- macOS: uygulamanın görünümü (Aqua ya da Dark Aqua); böylece pencereleri, menüleri ve panelleri;
+- X11'de Linux: pencere yöneticisinin pencerenin tema türüne göre çizdiği çerçeve (GNOME'unki, Xfce'ninki); web:
+  sayfanın `color-scheme`'i (tarayıcının açık ya da koyu çizdikleri) ve metin araç çubuğu;
+- her yerde KompozR'ın kendi başlık çubuğu ve menü çubuğu.
+
+`PlatformContextMenu.contentColor` menülerin yazılarının rengini uygulamanın biçiminde söyler; onunla boyanan simgeler
+araç çubuğuna uyar. Gece modu uygulamanındır (her penceresinin); onu uygulamanın ayarından, ayar değiştikçe bir efektte
+ayarlayın — tema `MaterialTheme`'in renklerinden tahmin edilmez; onlar "sistem koyu olduğu için koyu" ile "seçildiği
+için koyu"yu ayıramaz.
+
+<!-- example: kr/platform/night_mode.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// The app's own theme setting (the system's, light, dark) as its night mode: `isSystemInDarkTheme()` answers it,
+// and what the platform draws for the app — its context menus and text toolbar, the window's frame, the system
+// bars' icons, its menus — is light or dark with the app, whatever the system's theme is.
+@Kompozable
+fun ThemeSetting() {
+    var choice by remember { mutableStateOf(NightMode.FollowSystem) }
+    LaunchedEffect(choice) { setDefaultNightMode(choice) }
+    val dark = isSystemInDarkTheme()
+    MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+        Column {
+            Text(if (dark) "The app is dark" else "The app is light")
+            Row {
+                TextButton(onClick = { choice = NightMode.FollowSystem }) { Text("System") }
+                TextButton(onClick = { choice = NightMode.No }) { Text("Light") }
+                TextButton(onClick = { choice = NightMode.Yes }) { Text("Dark") }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/night_mode.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The app's own theme setting (the system's, light, dark) as its night mode: `is_system_in_dark_theme()` answers
+// it, and what the platform draws for the app — its context menus and text toolbar, the window's frame, the system
+// bars' icons, its menus — is light or dark with the app, whatever the system's theme is.
+#[kompozable]
+pub fn ThemeSetting() {
+    let mut choice = remember(mutable_state_of(NightMode::FollowSystem));
+    LaunchedEffect(choice, {
+        set_default_night_mode(choice);
+    });
+    let dark = is_system_in_dark_theme();
+    MaterialTheme(
+        color_scheme = if dark { dark_color_scheme() } else { light_color_scheme() },
+        content = {
+            Column(
+                content = {
+                    Text(if dark { "The app is dark" } else { "The app is light" });
+                    Row(content = {
+                        TextButton(on_click = { choice = NightMode::FollowSystem }, content = { Text("System") });
+                        TextButton(on_click = { choice = NightMode::No }, content = { Text("Light") });
+                        TextButton(on_click = { choice = NightMode::Yes }, content = { Text("Dark") });
+                    });
+                },
+            );
+        },
+    );
+}
+```
+
 ## Sürükle-bırak
 
 `Modifier.dragAndDropSource` ve `Modifier.dragAndDropTarget` Compose'unkilerdir ve uygulamalar arasında da çalışır: sistemin dosya yöneticisinden ya da tarayıcıdan sürüklenen metin, dosya ve resimler içeri, uygulamadan dışarı; Wayland'de, X11'de (XDND), Windows'ta (OLE), macOS'ta, Android'de ve webde. `contentReceiver`, bir metin alanına bırakılanı ya da yapıştırılanı alır.
 
 Bir kaynak, sürükleme başlarken sürüklenenin taşıdığını verir; bir hedef, her sürükleme başlarken onu isteyip istemediğini söyler (burada: metin taşıyabilen birini) ve üzerine bırakılanı alır. `event.dragData()` onu Compose'un masaüstündeki gibi okur: aşağıdaki sepet meyveleri de başka bir uygulamadan bırakılan metni de aynı biçimde alır.
 
-<!-- example: kt/platform/dragdrop.kt -->
+<!-- example: kr/platform/dragdrop.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // Fruits dragged into a basket: each fruit a source carrying its name as text, the basket a target taking text —
 // from the fruits, or dropped from another app.
@@ -584,22 +1167,26 @@ pub fn FruitBasket() {
 }
 ```
 
+Bir kaynak ile bir tıklanabilir aynı düğümde olabilir, Compose'daki gibi: farenin tıklamaları, çift tıklamaları ve uzun tıklamaları zincirde hangisi önce gelirse gelsin tıklanabilirindir; sürüklemeyi yalnızca dokunma eşiğini aşan bir sürükleme başlatır. Bir parmağın basışı ise içteki değiştiriciye gider ve orada tüketilir (Compose'un tıklanabiliri de kaynağın uzun basma algılayıcısı da onu tüketilmemiş ister): kaynak önce gelirse (`Modifier.dragAndDropSource { … }.combinedClickable(…)`) parmak tıklar, çift ve uzun tıklar, fare sürükler; kaynak sonra gelirse parmağın uzun basışı sürükler ve dokunuşları hiçbir şeyi tıklamaz.
+
+Hedefi hatırlayın (yukarıdaki gibi `remember { object : DragAndDropTarget { … } }`): bir yeniden oluşturmada `dragAndDropTarget`'e verilen yeni bir hedef — örneğin değiştiricinin yanında yapılmış ve üzerindeki sürükleme onu yeniden oluşturan bir durumu değiştirdiğinde — Compose'daki gibi eskisinin düğümünün yerini alır ve süren sürükleme artık o düğümün değildir: ne bırakma ne bitiş bildirilir.
+
 ## Dosya pencereleri
 
 FileKit'in API'si (`kompoz-filekit`) sistemin kendi pencerelerini açar: Linux'ta XDG portalının dosya seçicisi, Windows'ta `IFileOpenDialog`, macOS'ta `NSOpenPanel`/`NSSavePanel`, Android'de Storage Access Framework, webde tarayıcının seçicileri. Bir `PlatformFile` seçileni okur ve yazar.
 
-<!-- example: kt/platform/files.kt -->
+<!-- example: kr/platform/files.kr -->
 ```kotlin
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.filekit.FileKitType
-import plyg.kompozr.filekit.name
-import plyg.kompozr.filekit.readString
-import plyg.kompozr.filekit.rememberFilePickerLauncher
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.filekit.FileKitType
+import dev.kompozr.filekit.name
+import dev.kompozr.filekit.readString
+import dev.kompozr.filekit.rememberFilePickerLauncher
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 // The system's file dialog (FileKit): a launcher remembered, launched from a click, its result a PlatformFile.
 @Kompozable
@@ -660,17 +1247,17 @@ pub fn OpenNote() {
 
 `Modifier.secureWindow()`, yerleşim ağaçta olduğu sürece (`keepScreenOn` gibi) pencereyi ekran görüntülerinin, ekran kayıtlarının ve paylaşımlarının, resmini de Android'in son uygulamalar ekranının dışında tutar: bir iletişim kutusunda ya da açılır pencerede de, güvenli bir pencerenin açtığı `Window`'lar için de. Android'de, Windows'ta ve macOS'ta vardır; Linux ve web, bir pencerenin kendini ekran yakalamalarının dışında tutmasına izin vermez.
 
-<!-- example: kt/platform/authentication.kt -->
+<!-- example: kr/platform/authentication.kr -->
 ```kotlin
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.authentication.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.authentication.*
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.rememberIsTopResumedActivity
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A note shown once the user proved it is them. While it is shown, screenshots, recordings and the recents screen
 // don't have the window; as the swipe to the recents screen starts, the note is covered.
@@ -764,16 +1351,16 @@ Her çağrı bir `Result` verir: Kotlin'de `getOrThrow()`, `getOrNull()`, `isSuc
 
 Değerler verildiği gibi saklanır: üstüne kendi şifrelemesini isteyen uygulama bunu `set`'ten önce, dilediği araçla yapar.
 
-<!-- example: kt/platform/secrets.kt -->
+<!-- example: kr/platform/secrets.kr -->
 ```kotlin
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.secrets.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.secrets.*
+import dev.kompozr.ui.*
 
 // A token kept in the system's secret store, under the app's id: its calls suspend and give a Result, and a key with
 // nothing kept reads as null.
@@ -863,21 +1450,131 @@ pub fn TokenBox() {
 
 Web'in gizli bilgi deposu yoktur: bir sayfanın sakladığını kendi kökenindeki her betik okur; bu yüzden orada `isSupported()` yanlıştır ve her çağrı `Unavailable` yanıtını verir; bir web uygulamasının jetonları sunucunun oturumunda (bir `HttpOnly` çerezinde) tutulmalıdır. Bir Flatpak, Secret Service'e bildirimine yazılan `--talk-name=org.freedesktop.secrets` ile ulaşır. Bir test, sistemin deposu yerine bir `MemorySecretBackend` koyar (`setSecretBackend`).
 
+## Ayarlar ve veriler: DataStore
+
+`kompoz-datastore` (çatı paketin `datastore` özelliği) Jetpack DataStore'dur: uygulamanın küçük verileri (ayarları, durumu, birkaç yapısı) kendine ait bir dosyada tutulur, bir akış olarak okunur ve işlemlerle değiştirilir. Her değişiklik tek başına çalışan bir oku-değiştir-yaz işlemidir: işlemler kendinden öncekileri bekler, dönüştürücü veriyi bir önceki işlemin bıraktığı gibi alır ve verdiği atomik olarak yazılır (önce eşitlenen bir geçici dosya, sonra dosyanın üstüne yeniden adlandırma); bu iş arayüz iş parçacığında değil, eş yordamların işçilerinde (`Dispatchers.IO`) yapılır. Başarısız bir yazma veriyi olduğu gibi bırakır. Bir veritabanı değildir: bir depo tek bir değer tutar ve her seferinde onu bütün olarak yazar; sınırsız büyüyen ya da sorgu isteyen veriler başka yerde tutulmalıdır.
+
+**Preferences DataStore** türü belli anahtarları ve değerlerini şemasız tutar: anahtarları `booleanPreferencesKey`, `intPreferencesKey`, `longPreferencesKey`, `floatPreferencesKey`, `doublePreferencesKey`, `stringPreferencesKey`, `stringSetPreferencesKey` ve `byteArrayPreferencesKey` yapar; `preferencesDataStore("settings")` uygulamanın `settings.preferences_pb` deposudur ve her istendiğinde (hangi birleştirilebilir işlevde ya da iş parçacığında olursa olsun) aynı depodur. `data` bir `Flow<Preferences>`'dır: önce şimdiki veri, sonra yazılan her yeni değer; `prefs[KEY]` bir anahtarı okur (değeri yoksa ya da başka türdeyse null). `edit { it[KEY] = value }` onları değiştirir (`it -= KEY` birini, `it.clear()` hepsini siler) ve tercihleri diske yazıldıktan sonra verir; hiçbir şeyi değiştirmeyen bir dönüştürücü hiçbir şey yazmaz. `updateData { … }` genel biçimdir: bütün değer girer, yenisi çıkar ve dönüştürücü askıya alınabilir.
+
+Birleştirilebilir bir işlevde kalıp `data.collectAsState(initial)`'dır; DataStore'un kendine ait bir birleştirilebilir arayüzü yoktur, gerekmez de. `data` her okunduğunda aynı akıştır, bu yüzden onu işlevin gövdesinde toplamak doğrudur; orada ondan yapılan bir akış (`data.map { it[KEY] }`) her yeniden birleştirmede yeni bir akıştır: onu `remember` ile saklayın ya da anahtarı aşağıdaki gibi toplanan tercihlerden okuyun. Bir birleştirmenin dışında tek bir değer için `data.first()` şimdiki veriyi okur.
+
+<!-- example: kr/platform/datastore.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.datastore.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferencesDataStore("settings")`.
+val DarkTheme = booleanPreferencesKey("dark_theme")
+val GridColumns = intPreferencesKey("grid_columns")
+
+@Kompozable
+fun SettingsScreen(settings: DataStore<Preferences>) {
+    val prefs by settings.data.collectAsState(emptyPreferences())
+    val scope = rememberCoroutineScope()
+    val dark = prefs[DarkTheme] ?: false
+    val columns = prefs[GridColumns] ?: 3
+    Column {
+        Button(onClick = { scope.launch { settings.edit { it[DarkTheme] = !dark } } }) {
+            Text(if (dark) "Dark theme: on" else "Dark theme: off")
+        }
+        Button(onClick = {
+            scope.launch { settings.edit { it[GridColumns] = (it[GridColumns] ?: 3) + 1 } }
+        }) { Text("$columns columns") }
+        Button(onClick = { scope.launch { settings.edit { it -= GridColumns } } }) { Text("Reset the columns") }
+    }
+}
+```
+
+<!-- example: rs/platform/datastore.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferences_data_store("settings")`.
+fn dark_theme() -> PreferencesKey<bool> {
+    boolean_preferences_key("dark_theme")
+}
+fn grid_columns() -> PreferencesKey<i32> {
+    int_preferences_key("grid_columns")
+}
+
+#[kompozable]
+pub fn SettingsScreen(settings: DataStore<Preferences>) {
+    let prefs = settings.data().collect_as_state(empty_preferences());
+    let scope = remember_coroutine_scope();
+    let dark = prefs.value().get(&dark_theme()).unwrap_or(false);
+    let columns = prefs.value().get(&grid_columns()).unwrap_or(3);
+    Column(
+        content = {
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        if let Err(e) = settings.try_edit(|p| p.set(&dark_theme(), !dark)).await {
+                            eprintln!("The setting wasn't saved: {e}");
+                        }
+                    });
+                },
+                content = { Text(if dark { "Dark theme: on" } else { "Dark theme: off" }) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        // (`edit` throws what `try_edit` gives as an error, as Kotlin's)
+                        settings
+                            .edit(|p| {
+                                let n = p.get(&grid_columns()).unwrap_or(3);
+                                p.set(&grid_columns(), n + 1);
+                            })
+                            .await;
+                    });
+                },
+                content = { Text(format!("{columns} columns")) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        settings.edit(|p| *p -= &grid_columns()).await;
+                    });
+                },
+                content = { Text("Reset the columns") },
+            );
+        },
+    );
+}
+```
+
+**Türü belli bir DataStore** uygulamanın kendi türünden tek bir değer tutar: `DataStoreFactory.create(serializer, produceFile = { dataStoreFile("places.json") })`, ya da uygulamanın tekil deposu için `dataStore("places.json", serializer)`. `Serializer<T>` dosya yokken değeri verir (`defaultValue`), onu okur ve yazar (`readFrom`, `writeTo`). `datastore-serde` özelliğiyle `JsonSerializer` her serde türünü (`#[derive(Serialize, Deserialize)]`) JSON olarak yazar; sonradan `#[serde(default)]` ile eklenen bir alan eski dosyaları da okur.
+
+Bir serileştiricinin okuyamadığı baytlar bir `CorruptionException`'dır: deponun okumaları ve yazmaları onunla başarısız olur (akış onu fırlatır; akışın `catch { }`'i onu yakalar), meğer ki deponun verisi dosyanınkinin yerine geçen bir `ReplaceFileCorruptionHandler { emptyPreferences() }`'ı olsun. `DataMigration`'lar (`shouldMigrate`, `migrate`, `cleanUp`) ilk okuma verisini vermeden önce sırayla çalışır, sonuçları bir kez yazılır. Bir başarısızlık, Kotlin'deki gibi fırlatılır: `edit`, `updateData` ve akış, nesnesi `DataStoreError` (`Io`, `Corruption`, `IllegalState`) olan bir `IOException`, `CorruptionException` ya da `IllegalStateException` fırlatır; Rust'ta `try_edit` ve `try_update_data` onu bunun yerine bir `Result` olarak verir.
+
+**Her dosyaya tek depo.** Bir dosyada etkin ikinci bir depo okuma ve yazmalarında başarısız olur (DataStore'daki gibi `IllegalStateException`); bu yüzden depoyu tekil tutun: `preferencesDataStore` ve `dataStore` bunu verir. Bir depo son kopyası bırakılana dek etkindir. **Tek süreç:** bir depo başka bir sürecin kendi dosyasına yazdıklarını görmez (DataStore'un `MultiProcessDataStoreFactory`'si yoktur); iki kez başlatılabilecek bir masaüstü uygulaması kendini tek örnekli yapar (yukarıdaki `App::single_instance`).
+
+Dosyalar `dataStoreDirectory()` içindedir: Android'de uygulamanın `filesDir/datastore` klasörü, DataStore'un kendi klasörü; böylece androidx DataStore'un yazdığı bir dosya olduğu gibi okunur, tersi de geçerlidir (tercihler dosyası bayt bayt DataStore'un protokol arabelleğidir); Linux'ta `$XDG_CONFIG_HOME/<uygulama kimliği>/datastore` (`~/.config/…`), Windows'ta `%APPDATA%\<uygulama kimliği>\datastore`, macOS'ta `~/Library/Application Support/<uygulama kimliği>/datastore`; web'de sayfanın `localStorage`'ı (kökene göre tutulur, toplam birkaç megabayt). `dataStoreFile(name)` ve `preferencesDataStoreFile(name)` orada bir dosya verir.
+
 ## Titreşim
 
 `LocalHapticFeedback`, Compose'daki gibi, sistemin kendi geri bildirimini anlamıyla ister. `LocalHapticEngine`, Apple'ın Core Haptics'i gibi, daha ileri gider: `perform` hazır etkileri verir (hafiften serte çarpmalar, seçim, başarı, uyarı, hata); `HapticPattern` ise uygulamanın kendi desenidir: zamanı, gücü (0 ile 1 arası) ve keskinliği (boğuk bir vuruş olan 0'dan net bir tık olan 1'e) belli vuruşlar (`HapticTransient`) ve süren titreşimler (`HapticContinuous`), bir de ikisini zamanla değiştiren eğriler. Desen kurulurken denetlenir: `HapticPattern::checked` yanlışı hata olarak verir, `HapticPattern(…)` fırlatır.
 
 `rememberHapticPlayer` (ya da motorun `prepare` işlevi) deseni önceden hazırlar; `start` yalnızca sisteme haber verir. Yineleyen bir oynatıcı desenin `durationMillis` süresi dolunca baştan başlar; `intensity` ve `sharpness` değerleri çalarken değiştirilebilir. Aynı anda tek şey hissedilir: başlayan, ötekini durdurur; uygulama gizlenince hepsi durur.
 
-<!-- example: kt/platform/haptics.kt -->
+<!-- example: kr/platform/haptics.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.haptics.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.haptics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // Two taps, the second weaker and duller, every 0.9 seconds.
 val heartbeat = HapticPattern(
@@ -890,13 +1587,13 @@ val heartbeat = HapticPattern(
 fun Heart() {
     val haptics = LocalHapticEngine.current
     val beat = rememberHapticPlayer(heartbeat, isLooping = true)
-    var strength by remember { mutableStateOf(1f) }
+    val strength = rememberSliderState(value = 1f)
     Column {
         Button(onClick = { if (beat.isPlaying()) beat.stop() else beat.start() }) {
             Text(if (beat.isPlaying()) "Stop" else "Beat")
         }
-        Slider(value = strength, onValueChange = {
-            strength = it
+        Slider(state = strength, onValueChange = {
+            strength.value = it
             beat.intensity = it
         })
         Button(onClick = { haptics.perform(HapticEffect.Success) }) { Text("Save") }
@@ -921,7 +1618,7 @@ fn heartbeat() -> HapticPattern {
 pub fn Heart() {
     let haptics = LocalHapticEngine.current();
     let beat = remember_haptic_player(remember(heartbeat), is_looping = true);
-    let mut strength = remember(mutable_state_of(1.0f32));
+    let strength = remember_slider_state(value = 1.0);
     Column(
         content = {
             Button(
@@ -934,10 +1631,10 @@ pub fn Heart() {
                 },
                 content = { Text(if beat.is_playing() { "Stop" } else { "Beat" }) },
             );
-            Slider(
-                value = strength,
+            StateSlider(
+                strength.clone(),
                 on_value_change = {
-                    strength = it;
+                    strength.set_value(it);
                     beat.set_intensity(it);
                 },
             );
@@ -958,21 +1655,121 @@ Motor, KompozR kütüphanesi `kompoz-haptics`'tir (şemsiye onu `kompoz::haptics
 <uses-permission android:name="android.permission.VIBRATE" />
 ```
 
+## Yazıldıkça çalan ses
+
+`AudioTrack`, Android'in akışla çalışan ses çıkışıdır: sesini kendisi üreten ya da alan bir uygulama (bir
+sentezleyici, bir görüşme, ağdan gelen bir telefonun medya sesi) ona ham PCM örnekleri yazar; o da kendisine verileni
+sırasıyla çalar. `AudioFormat.Builder` örnekleri tanımlar (`setSampleRate`; `CHANNEL_OUT_MONO`, `CHANNEL_OUT_STEREO`
+ve ötekileriyle `setChannelMask`; `setEncoding`: 8, 16, 24 ve 32 bitlik tamsayılar ya da kayan noktalı sayılar),
+`AudioAttributes.Builder` sesin ne olduğunu söyler (`setUsage`, `setContentType`, `FLAG_LOW_LATENCY`),
+`AudioTrack.Builder` da parçayı bir arabellekle (`setBufferSizeInBytes`, en az `AudioTrack.getMinBufferSize(…)`)
+`MODE_STREAM` kipinde kurar.
+
+`play` çalmayı başlatır; `write` (bir `ByteArray`, `ShortArray` ya da `FloatArray`, bir başlangıç ve bir boyutla)
+örnekleri arabelleğe koyar: `WRITE_BLOCKING` yer açılmasını bekler, `WRITE_NON_BLOCKING` sığanı alır ve ne kadarını
+aldığını söyler. `pause` yazılanı bekletir, `flush` atar, `stop` önce sonuna kadar çalar, `release` çıkışı kapatır.
+Arabellek boşalınca çıkış sessizlik çalar ve sürer (`getUnderrunCount` kaç kez olduğunu sayar);
+`getPlaybackHeadPosition` ve `getTimestamp` hangi karenin duyulduğunu söyler. Bir parça her iş parçacığından
+kullanılabilir.
+
+<!-- example: kr/platform/audio_track.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.*
+
+// A phone's media sound as it arrives over the network: 48 kHz mono 16-bit, played as it is written.
+fun phoneSound(): AudioTrack {
+    val format = AudioFormat.Builder()
+        .setSampleRate(48000)
+        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+        .build()
+    val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+    val least = AudioTrack.getMinBufferSize(48000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+    return AudioTrack.Builder()
+        .setAudioAttributes(attributes)
+        .setAudioFormat(format)
+        .setBufferSizeInBytes(least * 10)
+        .setTransferMode(AudioTrack.MODE_STREAM)
+        .build()
+}
+
+// A tenth of a second of a quiet square wave (about 436 Hz), written as a chunk would arrive.
+fun beep(track: AudioTrack): Int {
+    val chunk = ShortArray(4800) { i -> if ((i / 55) % 2 == 0) 1000.toShort() else (-1000).toShort() }
+    track.play()
+    return track.write(chunk, 0, chunk.size)
+}
+```
+
+<!-- example: rs/platform/audio_track.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A phone's media sound as it arrives over the network: 48 kHz mono 16-bit, played as it is written.
+pub fn phone_sound() -> AudioTrack {
+    let format = AudioFormatBuilder()
+        .set_sample_rate(48_000)
+        .set_channel_mask(AudioFormat::CHANNEL_OUT_MONO)
+        .set_encoding(AudioFormat::ENCODING_PCM_16BIT)
+        .build();
+    let attributes = AudioAttributesBuilder()
+        .set_usage(AudioAttributes::USAGE_MEDIA)
+        .set_content_type(AudioAttributes::CONTENT_TYPE_MUSIC)
+        .build();
+    let least = AudioTrack::get_min_buffer_size(48_000, AudioFormat::CHANNEL_OUT_MONO, AudioFormat::ENCODING_PCM_16BIT);
+    AudioTrackBuilder()
+        .set_audio_attributes(attributes)
+        .set_audio_format(format)
+        .set_buffer_size_in_bytes(least * 10)
+        .set_transfer_mode(AudioTrack::MODE_STREAM)
+        .build()
+}
+
+// A tenth of a second of a quiet square wave (about 436 Hz), written as a chunk would arrive.
+pub fn beep(track: &AudioTrack) -> i32 {
+    let chunk: Vec<i16> = (0..4800).map(|i| if (i / 55) % 2 == 0 { 1000 } else { -1000 }).collect();
+    track.play();
+    track.write(&chunk, 0, chunk.len() as i32)
+}
+```
+
+Her platform onu kendi çıkışında çalar: Linux'ta uygulama çalışırken yüklenen PulseAudio'nunkinde (PipeWire'ınkinde
+de); akışın adı uygulamanınkidir ya da `setStreamName` ile verilir, rolü niteliklerden gelir (`media.role`: video,
+müzik, oyun, telefon). Windows'ta WASAPI'nin paylaşılan kipinde, akışın türü niteliklerden gelir ve oturuma ad
+verilir; macOS'ta Core Audio'nun varsayılan çıkışında; Android'de AAudio ile, niteliklerin kullanım ve içerik türü ve
+başarım kipiyle (aygıtta varsa MMAP üzerinden düşük gecikme); web'de bir `AudioContext` üzerinde; başsız platformda
+örnekleri gerçek zamanda çeken bir kaydedicide (`kompoz::audio::device::RecordingOutput`; bir sınama ona
+`set_output_backend` ile kendi zamanını verir). Linux'ta PulseAudio yoksa `build()` `AudioTrackError.NoOutput` ile
+başarısız olur. Medya motorunun kendi sesi de aynı çıkışlardan çalar. `MODE_STATIC`, `ByteBuffer` ile yazma,
+işaretler ve döngü noktaları yoktur (sınırlara bakın).
+
+Çıkış, KompozR kütüphanesi `kompoz-audio`'dur (şemsiyenin `audio` özelliği, `kompoz::audio`; `media` onun üstüne
+kurulur). Android'de izin istemez. Her platformdaki çıkışı gerçek bir akışta sınanır
+(`crates/libs/kompoz-audio/tests/audio_device.rs`; çıkış yoksa geçilir, `KOMPOZ_AUDIO_REQUIRED=1` ise başarısız olur);
+bir Android öykünücüsünde `cargo xtask android audio-check --wav <dosya>` o sınamayı AAudio'da çalıştırır ve tonunu
+öykünücünün sesinde bulur; ses, QEMU'nun wav sürücüsüyle dosyaya yazılır (öykünücü başlarken
+`QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<dosya>` verilir, `-noaudio` verilmez).
+
 ## QR kodları ve kamera
 
 `kompoz-qr` QR kodlarını alexzhirkevich'in qrose'u gibi çizer (Compose'un kendisinde yoktur): `rememberQrCodePainter(data) { … }` kodun bir `Painter`'ıdır; seçenekleri qrose'daki gibi kurulur — `shapes { }` (koyu ve açık pikseller, gözlerin topları ve çerçeveleri, kodun kendi dış çizgisi), `colors { }` (düz, kurulan, rastgele ve resimli fırçalar), `logo { }` (ortada bir painter; çevresi tam temizlenir ya da değdiği pikseller bırakılır), `background { }`, hata düzeltme düzeyi (`Auto` logo varken onu yükseltir) ve dört göz. KompozR kodun çevresine bir sessiz bölge ekler (`quietZone`, standardın istediği gibi varsayılanı 4 modül): böylece her okuyucu onu her arka planda okur.
 
 `QrScanner(onResult, onCancel)` aygıtın kamerasından kod okur: yerini bir vizörün altında kameranın görüntüsüyle doldurur, her kareyi geldikçe UI iş parçacığının dışında okur ve okunan her kodu, görüşte kaldığı sürece bir kez `onResult`'a verir. Kamera iznini kendisi ister: kullanıcıya hiç sorulmadıysa hemen; bir "hayır"dan sonra nedenini söyler ve yeniden sormak için bir düğme gösterir; kalıcı bir "hayır"dan sonra sistem ayarlarına giden bir düğme gösterir (uygulama geri geldiğinde izne yeniden bakar); kamera yoksa bunu söyler. Kapatma düğmesi ve sistemin geri hareketi `onCancel`'ı çağırır; kamera yalnızca uygulama öndeyken çalışır. Kodlayıcı ve çözücü KompozR'ın kendisinindir, saf Rust'tır; Play hizmetleri ya da ML Kit kullanılmaz: `decodeQrCode(bitmap)` bir resmi de okur.
 
-<!-- example: kt/platform/qr.kt -->
+<!-- example: kr/platform/qr.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.qr.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.qr.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A pairing screen: this device's link as a QR code (qrose's rounded pixels and round eyes, in green), and a button
 // that scans the other device's code instead; the scanner asks for the camera itself.
@@ -1052,7 +1849,7 @@ Kamera `LocalCamera`'nınkidir (`isAvailable()`, `permission()`, `requestPermiss
 
 ## Uygulamanın bildirimleri ve uzun işler
 
-`LocalNotificationManager` uygulamanın kendi bildirimleridir, Android'in `NotificationManager`'ı gibi (masaüstlerinin tepsisi için bir tepsi simgesinin `sendNotification`'ı yine vardır). Bunlar KompozR kütüphanesi `kompoz-notifications`'tır (`kompoz::notifications`; `kompoz::ui::notifications` da durur), Android modülü `:kompoz-notifications`. `notify(id, Notification(…))` bir bildirim gösterir ya da aynı kimlikle gösterileni yerinde değiştirir (metnini, ilerlemesini), yeniden uyarmadan; `cancel(id)` onu kaldırır. Bir `Notification`'ın başlığı, metni ve türü dışında birkaç düğmesi (`actions = listOf(NotificationAction(id, title))`), bir ilerlemesi (`progress`: `NotificationProgress(progress, max = 100, indeterminate = false)`), bir `channelId`'si ve `ongoing`'i (kullanıcı onu kaydırıp atamaz) olabilir. `createNotificationChannel(NotificationChannel(id, name, importance))` bir Android kanalı yapar (başka yerlerde sessiz bir kanalın bildirimleri ses çıkarmaz). `requestPermission()` kullanıcıya sorar (yanıtlayana dek bekler; izin verdiyse `true`), `areNotificationsEnabled()` izin verip vermediğini söyler.
+`LocalNotificationManager` uygulamanın kendi bildirimleridir, Android'in `NotificationManager`'ı gibi (masaüstlerinin tepsisi için bir tepsi simgesinin `sendNotification`'ı yine vardır). Bunlar KompozR kütüphanesi `kompoz-notifications`'tır (`kompoz::notifications`; `kompoz::ui::notifications` da durur), Android modülü `:kompoz-notifications`. `notify(id, Notification(…))` bir bildirim gösterir ya da aynı kimlikle gösterileni yerinde değiştirir (metnini, ilerlemesini), yeniden uyarmadan; `cancel(id)` onu kaldırır. Bir `Notification`'ın başlığı, metni ve türü dışında birkaç düğmesi (`actions = listOf(NotificationAction(id, title))`), bir ilerlemesi (`progress`: `NotificationProgress(progress, max = 100, indeterminate = false)`), bir `channelId`'si, `ongoing`'i (kullanıcı onu kaydırıp atamaz) ve bir `largeIcon`'ı (bir `ImageBitmap`: metninin yanında kendi resmi, Android'in `setLargeIcon`'ı gibi: bir kişinin fotoğrafı, bir albümün kapağı) olabilir. `createNotificationChannel(NotificationChannel(id, name, importance))` bir Android kanalı yapar (başka yerlerde sessiz bir kanalın bildirimleri ses çıkarmaz). `requestPermission()` kullanıcıya sorar (yanıtlayana dek bekler; izin verdiyse `true`), `areNotificationsEnabled()` izin verip vermediğini söyler.
 
 Kullanıcının bir bildirimle yaptığı, en son oluşturulan `NotificationActionHandler`'a bir `NotificationActionEvent` olarak gelir: bildirimin kimliği ve düğmenin `actionId`'si (bildirimin kendisi tıklandıysa boş: `isDefault()`). Hiçbiri oluşturulmamışken gelen olaylar birini bekler; platform hangi iş parçacığında söylerse oradan gelirler.
 
@@ -1060,14 +1857,14 @@ Kullanıcının bir bildirimle yaptığı, en son oluşturulan `NotificationActi
 
 `launchForegroundJob(id, notification, cancelTitle = …, serviceType = …) { … }` aynı uzun işi arayüz iş parçacığının bir eşyordamı olarak çalıştırır: lambdası askıya alınır, `delay(ms)` ile bekler (`sleep` ile değil: o arayüz iş parçacığını tutar), ağır işi `withBackground`'a verir; arayüz bu arada sürer. Bildirim, İptal düğmesi, Android'in ön plan hizmeti ve `ForegroundJob` yukarıdaki gibidir. İptal edilince, iptal edilen bir eşyordam gibi bir sonraki askıya alınışında durur. Sayfanın bir işe verecek iş parçacığı olmayan webde ilerlemesi görünen bir işin yolu budur (aşağıda); başka yerlerde ikisi de olur.
 
-<!-- example: kt/platform/notifications.kt -->
+<!-- example: kr/platform/notifications.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // Copies files as a long job: its progress in an ongoing notification (on Android a foreground service), with a
 // Cancel button there. When it is done, a notification with two buttons; what the user presses comes back here.
@@ -1179,7 +1976,11 @@ Google Play, ön plan hizmeti bildiren uygulamalara nedenini sorar (Play Console
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
 ```
 
-Bildirimlerin küçük simgesi beyaz bir zildir; bir uygulama kendininkini `<application>`'ının `dev.kompozr.notification_icon` meta-data'sıyla (bir drawable) verir. Bir bildirime tıklamak uygulamayı açar ve işleyiciye söylenir; düğmeleri uygulamayı açmadan söylenir.
+Bildirimlerin küçük simgesi beyaz bir zildir; bir uygulama kendininkini `<application>`'ının `dev.kompozr.notification_icon` meta-data'sıyla (bir drawable: uygulamanın işaretinin beyaz bir silueti; durum çubuğu yalnızca saydamlığını çizer, başlatıcı simgesinin alınmamasının nedeni budur) verir. Bir bildirime tıklamak uygulamayı açar ve işleyiciye söylenir; düğmeleri uygulamayı açmadan söylenir.
+
+Bir bildirim her platformda, hiçbir ayar gerekmeden uygulamanın kendi simgesini gösterir. Linux'ta bu, uygulamanın kurulu olduğu simgedir: `[package.metadata.kompoz]`'daki kimliği, `kompoz package linux`'un masaüstü girdisine (`<id>.desktop`, `Icon=<id>`) ve hicolor simgelerine verdiği ad, bildirimin `app_icon`'ı ve `desktop-entry` ipucudur; böylece sunucu bildirimi uygulamaya bağlar. Kurulmamış bir paketin (açılmış bir .tar.gz, bir AppImage) programının yanındaki simgesi dosya olarak gönderilir. Derleme klasöründen çalıştırılan bir uygulamanın (`cargo run`) kurulu simgesi yoktur: uygulamanın simgesi (aşağıda) bildirimin resmi olarak, türünün simgesi (`dialog-information`, `dialog-warning`, `dialog-error`) de simgesi olarak gönderilir. Simgesi kuruluyken bir uyarının ya da bir hatanın metninin yanındaki resim türünün simgesidir. Flatpak içinde portal Flatpak'in simgesini gösterir. Windows'ta paketlenmiş bir uygulamanın toast'ları paketinin logosunu, paketlenmemiş birininkiler AppUserModelID'siyle kaydedilen simgeyi gösterir (uygulamanın aşağıdaki simgesi; önbellek klasörüne PNG olarak yazılır). macOS'ta Bildirim Merkezi uygulama paketinin simgesini gösterir (paketsiz bir programın `osascript` ile gösterilen bildirimleri Script Editor'ünküdür). Android'de yukarıdaki küçük simge; web'de sayfanın simgesi (`<link rel="icon">`'u). Bir bildirimin `largeIcon`'ı metninin yanında gösterilir: Linux'ta `image-data` ipucu (portalda `icon`), Windows'ta `appLogoOverride`, macOS'ta bir ek (yalnızca uygulama paketinden: `osascript` göstermez), Android'de `setLargeIcon`, web'de `icon`; her yönde en çok 256 piksel olarak gönderilir.
+
+Sistemin uygulama için kendi simgesini bilmediği yerde (Linux'ta derleme klasöründen çalışan, Windows'ta paketlenmemiş bir uygulama) uygulamanın simgesi üç kaynaktan ilk bulunanıdır: uygulamanın kendi simgesi, `application(icon = …)`'a (`singleWindowApplication`'ın `icon`'ı gibi bir `Painter`) ya da `App::new(…).icon(painter)`'a verilen; yoksa simgesi olan ilk `Window`'unun `icon`'ı; o da yoksa ilk `Tray`'inin `icon`'ı. Böylece penceresiz başlayan bir uygulamanın (arka planda, yalnızca tepsi simgesiyle) da simgesi olur. Her biri verildiği anda geçerlidir: uygulamanın kendi simgesi başlangıcından, bir pencereninki pencere çizildiğinde değil oluşturulduğunda (gizliyken de). Bu yüzden hemen, pencereyi isteyen oluşturmada gönderilen bir bildirimde de simge vardır. Compose'da böyle bir parametre yoktur (bir Android uygulamasının simgesi manifest'indeki `android:icon`'dur, bir masaüstü uygulamasınınki paketlemesininki): KompozR'ınki, uygulama isterse aynı yerden, kendi manifest'inden gelir. `kompoz::app_icon!()`, `[package.metadata.kompoz]`'daki `icons`'un paketler için saydığı PNG'lerden birini derleme sırasında programa gömer (varsayılanı `icons/*.png`: en az 128 piksel genişliğindekilerin en küçüğü, yoksa en büyüğü; hiç yoksa boş), `App::new(…).icon_bytes(kompoz::app_icon!())` de onu uygulamanın kendi simgesi yapar: hiçbir çizici yokken hemen çözülür, böylece penceresiz bir `cargo run` bile ilk anından paketlerinin simgesine sahip olur. Resmi yalnızca makroyu yazan uygulama taşır.
 
 Linux'ta onları masaüstünün bildirim sunucusu gösterir (`org.freedesktop.Notifications`: eylemleri varsa düğmeler, `value` ipucunu çiziyorsa ilerleme çubuğu, yoksa metinde yüzde); Flatpak içinde portalınki (`org.freedesktop.portal.Notification`). Windows'ta uygulamanın AppUserModelID'siyle toast'lardır (paketlenmemiş bir uygulamanınki ilk bildirimde kullanıcı için kaydedilir), ilerleme çubukları yerinde güncellenir. macOS'ta Bildirim Merkezi'nindir, uygulamanın paketinden (düğmeler kategorilerle; ilerleme metinde); paketsiz bir program onları `osascript` ile gösterir, düğmesiz ve güncellemesiz. Web'de kullanıcı izin verdiyse Notification API'ninkidir: düğme ve ilerleme çubuğu yoktur. Bir kimlikle ilk gösterilen bildirim ekrana çıkar (sessiz bir kanalınki sessizce); bir güncelleme, aynı etiketle yeniden gösterilen bildirimdir, öncekinin yerini sessizce alır (`renotify: false`), ilerleme metninde yazılıdır — Windows'taki Chrome ve Edge böyle bir güncellemeyi, webin istediği gibi, ekrana çıkarmadan bildirim merkezine koyar: ekrana çıkan bildirim ilk hâlinde kalırken bildirim merkezi ilerlemeyi gösterir (KompozR web'de ilerlemeyi ekrana çıkan bildirimlerle göstermez; bu bilerek böyle). Sayfa bir kimliğin bildirimini en çok saniyede bir gösterir, son durumu her zaman. Sayfa gizliyken (sekmesi arka planda, penceresi simge durumunda ya da örtülü: bildirimlere bakılırken) uygulamanın eşyordamları sürer — tarayıcı o sırada kare çizmez, ama gecikmeleri zamanında dolar, sayfayı bir worker'ın zamanlayıcısı uyandırır —, böylece bir ilerleme gösterilmeye devam eder. `launchForegroundJob`'un bir işi ilerlemesini masaüstlerindeki gibi zamanla gösterir, bitince son durumunu dört saniye. `startForegroundJob`'unki sayfanın iş parçacığında çalışır, `sleep`'i beklemez: işi sayfanın tek bir turunda sonuna kadar çalışır; bu yüzden bildirimi işin bittiği yerle (son ilerlemesi ve metniyle) bir kez ekrana çıkar ve dört saniye sonra kaldırılır; aradaki ilerlemesi görünmez. Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
@@ -1187,16 +1988,16 @@ Linux'ta onları masaüstünün bildirim sunucusu gösterir (`org.freedesktop.No
 
 `LocalPermissions` uygulamanın izinleridir, Android'deki gibi. Bir izin Android'in manifest'inin onu adlandırdığı gibi adlandırılır: `Manifest.permission.CAMERA`, `RECORD_AUDIO`, `ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS`, `READ_MEDIA_IMAGES`… (başka her ad da alınır: bir uygulamanın kendi izni, daha yeni bir Android'inki). `status(permission)` bir `PermissionStatus`'tur: `Granted`, `NotDetermined` (henüz sorulmadı), `Denied` (kullanıcı hayır dedi ve yeniden sorulabilir: önce nedenini söyleyin), `DeniedPermanently` (artık yalnızca sistemin ayarları verebilir), `Unavailable` (manifest onu bildirmiyor ya da işe yarayacağı bir şey yok). `request(permissions)` birkaçını birden sorar ve kullanıcı yanıtlayana dek askıya alınır; `openAppSettings()` sistem ayarlarının uygulamaya ait sayfasını açar.
 
-Bir composable'da Accompanist'in yoluyla: `rememberPermissionState(permission) { granted -> … }` `status`'u okunan (`isGranted`, `shouldShowRationale`, `isPermanentlyDenied`, `canRequest`) ve `launchPermissionRequest()`'i bir olay işleyicisinden çağrılan bir durum verir; `rememberMultiplePermissionsState(permissions) { result -> … }` aynısını birkaçı için verir (`permissions`, `allPermissionsGranted`, `revokedPermissions`, `shouldShowRationale`, `launchMultiplePermissionRequest()`; sonuç, sorulan her iznin verilip verilmediğinin bir eşlemidir). İkisi de uygulama ön plana dönünce durumlarını yeniden okur: kullanıcı bu arada onları ayarlarda değiştirmiş olabilir.
+Bir oluşturulabilir işlevde Accompanist'in yoluyla: `rememberPermissionState(permission) { granted -> … }` `status`'u okunan (`isGranted`, `shouldShowRationale`, `isPermanentlyDenied`, `canRequest`) ve `launchPermissionRequest()`'i bir olay işleyicisinden çağrılan bir durum verir; `rememberMultiplePermissionsState(permissions) { result -> … }` aynısını birkaçı için verir (`permissions`, `allPermissionsGranted`, `revokedPermissions`, `shouldShowRationale`, `launchMultiplePermissionRequest()`; sonuç, sorulan her iznin verilip verilmediğinin bir eşlemidir). İkisi de uygulama ön plana dönünce durumlarını yeniden okur: kullanıcı bu arada onları ayarlarda değiştirmiş olabilir.
 
-<!-- example: kt/platform/permissions.kt -->
+<!-- example: kr/platform/permissions.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A photo button that needs the camera: asked for on the first press, a word on why after a no, the app's settings
 // after a no for good. As the user comes back from the settings, the status is read again.
@@ -1266,15 +2067,15 @@ Google Play `MANAGE_EXTERNAL_STORAGE`'ı yalnızca asıl işi onu gerektiren uyg
 
 `LocalStorageManager` (Android'in `StorageManager`'ı gibi) sistemin depolama birimlerini listeler: `storageVolumes`, `primaryStorageVolume` ve `storageVolumeOf(path)`. Bir `StorageVolume`'un `id`'si, `uuid`'si, `description`'ı (sistemin gösterdiği gibi: "Dahili depolama", "SanDisk", bir sürücünün etiketi), `directory`'si, `isPrimary`, `isRemovable`, `isEmulated` olup olmadığı, `state`'i (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Removed`…), `kind`'ı (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`'i, `totalBytes` ve `freeBytes`'ı vardır. `rememberStorageVolumes()` listeyi bir durum olarak verir, bir kart ya da sürücü takılıp çıkarıldıkça güncel tutulur; `StorageVolumeChangeHandler { change -> … }`'a her değişiklik söylenir (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
 
-<!-- example: kt/platform/storage_volumes.kt -->
+<!-- example: kr/platform/storage_volumes.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.storage.volumes.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.storage.volumes.*
+import dev.kompozr.ui.*
 
 // The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
 // come and go; a line says what changed last.
@@ -1335,6 +2136,704 @@ pub fn BackupTargets() {
 
 Android'de bunlar StorageManager'ın birimleridir (bir kartın ya da USB sürücünün yolundan okumak tüm dosyalara erişim ister); Android 11 ve sonrasında `StorageVolumeCallback`'i (öncesinde ortam yayınları) değişiklikleri söyler. Linux'ta bir dosya yöneticisinin gösterdiği bağlamalardır (GIO'nun kuralları: kök, `/media`, `/run/media`, `/mnt` ve ev klasörü altına bağlananlar, çıkarılabilir ortamlar ve ağ paylaşımları), `/proc/self/mountinfo` üzerinden izlenir; Windows'ta harfi olan sürücüler, `WM_DEVICECHANGE` ile izlenir; macOS'ta NSFileManager'ın bağlı birimleri, NSWorkspace'in bildirimleriyle izlenir. Web'de hiç yok (`isAvailable()` yanlış). Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
+## Ekrandayken bir yayını yanıtlamak
+
+Başka bir uygulama, sizinki ekrandayken ona bir şey sorabilir: hemen yanıtlanmasını beklediği sıralı bir yayınla (örneğin bir paylaşım uygulamasının bir dosya yöneticisine seçili dosyaları sorması). `kompoz-broadcast` kütüphanesi (`broadcast` özelliği) Android'in alıcılarını Compose kodunun kaydettiği gibi sunar: `object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) { … } }`, bir `LifecycleResumeEffect` içinde `ContextCompat.registerReceiver(context, receiver, IntentFilter(action), permission, null, ContextCompat.RECEIVER_EXPORTED)` (ya da `context.registerReceiver(receiver, filter, flags)`) ile kaydedilir ve `onPauseOrDispose { context.unregisterReceiver(receiver) }` içinde kaydı silinir; bağlam `LocalContext.current`'tır. `onReceive` içinde alıcı `Intent`'i okur (`action`, `getStringExtra`, `getStringArrayListExtra`, `extras` …) ve sonucu Android'in alıcıları gibi verir: `resultCode = Activity.RESULT_OK`, `resultData`, `setResultExtras(bundleOf(anahtar to değer, …))`, `getResultExtras(true)`, `setResult(code, data, extras)`, `abortBroadcast()`. Bir `IntentFilter`'ın eylemleri, kategorileri, veri şemaları ve `priority`'si vardır; verilen izin, gönderenin alıcıya ulaşmak için sahip olması gereken izindir.
+
+<!-- example: kr/platform/broadcast.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.broadcast.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file manager's answer to another app's ordered broadcast: while the app is on screen (resumed), a receiver of
+// FLUNG — only senders holding the permission reach it — answers there and then with the selected files' URIs.
+@Kompozable
+fun FlingAnswer(selected: List<String>) {
+    val context = LocalContext.current
+    val currentSelected by rememberUpdatedState(selected)
+    LifecycleResumeEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                resultCode = Activity.RESULT_OK
+                setResultExtras(bundleOf("com.plyg.airlink.extra.URIS" to currentSelected.toMutableList()))
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, receiver, IntentFilter("com.plyg.airlink.action.FLUNG"),
+            "com.plyg.permission.AIRLINK_API", null, ContextCompat.RECEIVER_EXPORTED,
+        )
+        onPauseOrDispose { context.unregisterReceiver(receiver) }
+    }
+    Text("${selected.size} selected")
+}
+```
+
+<!-- example: rs/platform/broadcast.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::configuration::Context;
+
+// A file manager's answer to another app's ordered broadcast: while the app is on screen (resumed), a receiver of
+// FLUNG — only senders holding the permission reach it — answers there and then with the selected files' URIs.
+#[kompozable]
+pub fn FlingAnswer(selected: Vec<String>) {
+    let context = LocalContext.current();
+    let current_selected = remember_updated_state!(selected.clone());
+    LifecycleResumeEffect(
+        context.clone(),
+        effects = move |scope: &LifecycleResumePauseEffectScope| {
+            let current_selected = current_selected.clone();
+            let receiver = BroadcastReceiver::from_fn(move |receiver: &BroadcastReceiver, _: &Context, _: &Intent| {
+                receiver.set_result_code(Activity::RESULT_OK);
+                let extras = Bundle::new();
+                extras.put_string_array_list("com.plyg.airlink.extra.URIS", Some(current_selected.get()));
+                receiver.set_result_extras(Some(extras));
+            });
+            ContextCompat::register_receiver_with_permission(
+                &context,
+                &receiver,
+                &IntentFilter::with_action("com.plyg.airlink.action.FLUNG"),
+                Some("com.plyg.permission.AIRLINK_API"),
+                None,
+                ContextCompat::RECEIVER_EXPORTED,
+            );
+            let context = context.clone();
+            scope.on_pause_or_dispose(move |_| context.unregister_receiver(&receiver))
+        },
+    );
+    Text(format!("{} selected", selected.len()));
+}
+```
+
+`onReceive` UI iş parçacığında çalışır (Android'in ana iş parçacığı, alıcının kaydedildiği yer); bu yüzden uygulamanın durumunu o anki hâliyle okur ve yanıtı, döner dönmez yayının sonucu olur: hiçbir iş parçacığı beklenmez. `rememberUpdatedState`, ekran açıkken bir kez kaydedilen alıcıya en son değeri verir. Android'de her alıcı, uygulamanın bağlamıyla kaydedilen bir `BroadcastReceiver`'dır (Android 13'ten önce dışa açık olmayan bir alıcıya, `ContextCompat`'ın yaptığı gibi androidx'in `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` izni verilir); gönderenin sahip olduğu izni uygulama kendi manifestinde bildirir (`<uses-permission>`), imza izninde uygulama iznin sahibiyle aynı imzayı taşımalıdır. Bir sonucun ekleri Android'in kendi türlerinden bir `Bundle` olarak geçer. Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Testler bir `FakeBroadcasts` kurar (`set_broadcast_receivers_backend`) ve uygulamaya yayınları kendileri gönderir. Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
+
+## JSON
+
+`kompoz-json` kütüphanesi (`json` özelliği) kotlinx.serialization.json'ın öğe API'sidir; JSON'ı öğeler olarak okuyan ve yazan Kotlin kodu `import kotlinx.serialization.json.*` ile olduğu gibi taşınır: `Json.parseToJsonElement(metin)` bir belgeyi (katı RFC 8259: yorum yok, sondaki virgül yok, tırnaksız anahtar ya da değer yok, belgeden sonra bir şey yok) bir `JsonElement`'e okur — bir `JsonObject` (anahtarları kendi sıralarıyla; `nesne["anahtar"]`, `keys`, `entries`, `containsKey` … ile okunur), bir `JsonArray` (bir liste: `dizi[0]`, `map { … }` …), bir `JsonPrimitive` ya da `JsonNull`. Her değer olması gereken tür olarak okunur: `element.jsonObject`, `.jsonArray`, `.jsonPrimitive` (değilse bir `IllegalArgumentException`), `primitive.content`, `contentOrNull`, `int`, `long`, `double`, `boolean` ve bunların `…OrNull`'ları, `isString`. `buildJsonObject { put(anahtar, değer); putJsonObject(anahtar) { … }; putJsonArray(anahtar) { … } }` ve `buildJsonArray { add(değer) … }` bir öğe kurar; `toString()` onu kotlinx'in kaçışlarıyla tek satıra yazar. `Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), element)` onu insanlar için yazar (`prettyPrintIndent` de var).
+
+<!-- example: kr/platform/json.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.serialization.json.*
+
+// One request of a local API that speaks a JSON object per line (Konrul's): built, written on one line; its answer
+// read as elements — what is there, looked up by key, each value as the type it should be.
+fun requestLine(id: Int, method: String, visibleOnly: Boolean): String {
+    val request = buildJsonObject {
+        put("id", id)
+        put("method", method)
+        putJsonObject("params") {
+            put("visibleOnly", visibleOnly)
+        }
+    }
+    return request.toString()
+}
+
+fun deviceNames(answerLine: String): List<String> {
+    val answer = Json.parseToJsonElement(answerLine).jsonObject
+    val devices = answer["result"]?.jsonArray ?: return emptyList()
+    return devices.map { it.jsonObject["name"]?.jsonPrimitive?.content ?: "?" }
+}
+
+// The same element written for people to read.
+fun pretty(answerLine: String): String {
+    val answer = Json.parseToJsonElement(answerLine)
+    return Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), answer)
+}
+```
+
+<!-- example: rs/platform/json.rs -->
+```rust
+use kompoz::prelude::*;
+
+// One request of a local API that speaks a JSON object per line (Konrul's): built, written on one line; its answer
+// read as elements — what is there, looked up by key, each value as the type it should be.
+pub fn request_line(id: i32, method: &str, visible_only: bool) -> String {
+    let request = build_json_object(|o| {
+        o.put("id", id);
+        o.put("method", method);
+        o.put_json_object("params", |p| {
+            p.put("visibleOnly", visible_only);
+        });
+    });
+    request.to_string()
+}
+
+pub fn device_names(answer_line: &str) -> Vec<String> {
+    let answer = Json.parse_to_json_element(answer_line).json_object();
+    let Some(devices) = answer.get("result").map(|r| r.json_array()) else { return Vec::new() };
+    devices
+        .iter()
+        .map(|d| d.json_object().get("name").map(|n| n.json_primitive().content()).unwrap_or_else(|| "?".into()))
+        .collect()
+}
+
+// The same element written for people to read.
+pub fn pretty(answer_line: &str) -> String {
+    let answer = Json.parse_to_json_element(answer_line);
+    Json::new(|j| j.pretty_print = true).encode_to_string_with(JsonElement::serializer(), &answer)
+}
+```
+
+Bir sayı metnini korur (`12345678901234567890`, `1e2`): sayı olarak okunana kadar hiçbir şey kaybolmaz ve okunduğu gibi geri yazılır. JSON olmayan bir belge kotlinx'in `SerializationException`'ını fırlatır (Rust'ta `try_parse_to_json_element` bir `JsonDecodingException` verir): iletisi neyin yanlış olduğunu ve nerede olduğunu söyler — bayt konumu, yol (`$.result[2].name`), satır ve sütun — çevresindeki metinle birlikte. Diziler ve nesneler 512 düzey iç içe olabilir; daha derin bir belge okunmaz, reddedilir. `json-serde` özelliğiyle öğeler serde'nin `Serialize` ve `Deserialize`'ıdır; kendi serde türleri olan bir Rust uygulaması için.
+
+Bir Rust uygulamasının kendi türleri `#[derive(Serializable)]` ile kotlinx'in `@Serializable` sınıflarıdır: `Json.encode_to_string(&değer)` birini yazar, `Json.decode_from_string::<T>(metin)` onu geri okur, `Json::new(|j| { j.ignore_unknown_keys = true; j.encode_defaults = true; })` onları `Json { … }` gibi yapılandırır — bir yapı özelliklerinin bir nesnesidir, birim değişkenli bir enum girdisinin adı, alanları olan bir enum mühürlü bir sınıf (`{"type":"file_offer",…}`); kotlinx'in `@SerialName`, `@Transient`, varsayılan değerler, `@EncodeDefault` ve `@JsonClassDiscriminator`'ı nitelik olarak vardır. Serde'den geçen bir uygulamanın biçimleri için metin bayt bayt serde_json'ınkidir; böylece uygulama serde kullanan sürümleriyle konuşmayı sürdürür: [türlü JSON başvurusu](../../reference/tr/json-serialization.md) her niteliği, yapılandırmayı, yanlarında serde'nin niteliklerini ve metinlerin ayrıldığı yerleri anlatır. Kotlin sözdiziminin `@Serializable` sınıfları savedstate'indir; hoşgörülü kip de KompozR'da yoktur: bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
+
+### Rust'ın kendi biçimleri ve serde_json'ın `Value`'sundan geçiş
+
+Kotlin öğeleri kurucularla kurar ve güvenli çağrılarla okur, çünkü sözdiziminde başka bir şey yoktur; Rust'ta bir yazım biçimi, dizinleme ve ödünç alma vardır ve kompoz-json'ın bunlara ait biçimleri kotlinx'inkilerin yanında durur; böylece JSON'ını serde_json'ın `Value`'su olarak tutan bir Rust uygulaması, kodunun biçimi değişmeden öğelere geçer:
+
+- `json_of!` bir öğeyi JSON olarak yazar: `json_of!({ "id": id, "method": "devices.list", "params": { "online": true, "name": name }, "fields": ["name", "address"] })`, `buildJsonObject { put("id", id); … putJsonObject("params") { … }; putJsonArray("fields") { … } }`'un kurduğunu kurar (üyeleri yazıldıkları sırayla). Bir değer `null`, iç içe bir nesne ya da dizi veya değeri bir öğe olan herhangi bir Rust ifadesidir — bir metin (`&str`, `String`, `Cow<str>`), herhangi bir tamsayı ya da kayan noktalı sayı, bir `bool`, bir `Option` (yoksa `null`), bir `Vec`, bir dilim ya da bir dizi, metin anahtarlı bir `HashMap` ya da `BTreeMap`, bir `JsonElement`, `JsonObject` ya da `JsonArray` veya bunlardan birine bir başvuru. Bir anahtar bir metin ya da metin veren herhangi bir ifadedir (`name: 1`, `format!("k{i}"): 2`); sondaki virgüle izin verilir. Adı `json!` değil `json_of!`'dur (Kotlin'in `listOf`'u, `mapOf`'u gibi): geçiş sürerken ikisine birden sahip bir uygulama birini ötekiyle hiç karıştırmaz ve `kompoz::json` kütüphanenin modülü olarak kalır.
+- Değiştirmek: kotlinx'in `JsonObject`'i salt okunur bir eşlemdir, paylaşılır ve yerinde hiç değişmez; Kotlin onu kopyalayarak değiştirir — `JsonObject(obj.toMutableMap().apply { put("k", v) })` —, bu yüzden Rust'ınki `obj.to_mutable_map()`'tir: bir `MutableJsonObject` (`put`, `put_all`, `remove`, `get`, `get_mut`, olmayan bir üyeyi koyan `m["k"] = v`), `into_json_object()` ile (kopyasız) yeniden bir nesne yapılır. `into_mutable_map()` başka hiçbir şeyin paylaşmadığı bir nesneyi (yeni okunmuş birini) kopyalamadan alır. Bir kerede değişmiş bir kopya Kotlin'in `obj + ("k" to v)` ve `obj - "k"`'sıdır: `obj.plus("k", v)`, `obj.minus("k")`; bir dizininkiler `array.to_mutable_list()` (bir `Vec`), `JsonArray::from(list)` ile geri dönüş ve `array.plus(e)`'dir.
+- Paniksiz okumak: `element["result"]["devices"][0]`, orada bir şey olmadığında — olmayan bir üye, aralık dışında bir dizin, bir metne, bir sayıya ya da null'a atılan bir adım — serde_json'ın dizinlemesinde olduğu gibi `JsonNull`'dır; öğede, değer orada değilse ya da istenen türde değilse hiçbir şey vermeyen okuyucular vardır: öğenin kendisinde kotlinx'in `jsonPrimitive.…OrNull`'ları (`content_or_null`, `int_or_null`, `long_or_null`, `double_or_null`, `float_or_null`, `boolean_or_null`: bir ilkelin içeriği kotlinx'in okuduğu gibi okunur, `"12"` metni de bir `Int`'tir) ve JSON türününkiler (`as_str`, `as_i64`, `as_u64`, `as_f64`, `as_bool`: serde_json'ınkiler gibi, metin yalnızca bir metinden, sayı yalnızca bir sayıdan). `e["a"]["b"].int_or_null()`, Kotlin'in `e.jsonObject["a"]?.jsonObject?.get("b")?.jsonPrimitive?.intOrNull`'udur.
+
+serde_json'ın her çağrısı ve kompoz-json'daki biçimi:
+
+| serde_json | kompoz-json |
+|---|---|
+| `Value`, `Value::Null` | `JsonElement`, `JsonNull` |
+| `Value::Object(map)`, `Value::Array(vec)` | `JsonElement::Object(object)`, `JsonElement::Array(array)` |
+| `Value::String`, `Value::Number`, `Value::Bool` | `JsonElement::Primitive(p)`: `e.is_string()`, `e.is_number()`, `e.is_boolean()` |
+| `json!({ "a": x, "b": [1, null] })` | `json_of!({ "a": x, "b": [1, null] })` |
+| `serde_json::from_str::<Value>(metin)` | `Json.try_parse_to_json_element(metin)` (nerede olduğunu söyleyen bir `JsonDecodingException`); `.unwrap_or_default()`, serde_json'ınki `Value::Null` olduğu gibi `JsonNull`'dır |
+| `value.to_string()`, `serde_json::to_string(&value)` | `element.to_string()` |
+| `serde_json::to_string_pretty(&value)` | `Json::new(\|j\| j.pretty_print = true).encode_to_string(&element)` (kotlinx'teki gibi düzey başına dört boşluk) |
+| `v["a"]["b"]`, `v[0]`, `v.get("a")` | aynısı: `e["a"]["b"]`, `e[0]` (bir şey olmadığında `JsonNull`), `e.get("a")` (`Option<&JsonElement>`) |
+| `v.as_str()`, `as_i64()`, `as_u64()`, `as_f64()`, `as_bool()` | aynı adlar; üslü yazılmış bir tamsayı (`1e3`), kotlinx'in okuduğu gibi bir tamsayıdır |
+| `v.is_null()`, `is_object()`, `is_array()`, `is_string()`, `is_number()`, `is_boolean()` | aynı adlar |
+| `v.as_object()`, `v.as_array()` | aynı adlar: `Option<&JsonObject>` (`get`, `iter`, `keys`, `len`), `Option<&JsonArray>` (bir dilim: `iter`, `len`, `first`) |
+| `v.as_object_mut()`, `let Value::Object(mut m) = v` | `let JsonElement::Object(o) = e else { … }; let mut m = o.into_mutable_map()` (başka hiçbir şey paylaşmıyorsa kopyasız) ya da bir kopya için `object.to_mutable_map()` |
+| `v["k"] = x.into()`, `m.insert("k".into(), x)`, `m.remove("k")` | `m["k"] = x.into()`, `m.put("k", x)`, `m.remove("k")` (ötekiler sıralarını korur) |
+| değişmiş nesne bir değer olarak: `v` | `m.into_json_object()`, `JsonElement::from(m)` |
+| `Value::from(vec)`, `Value::Array(vec)` | `JsonElement::from(vec)`, `JsonArray::from(vec)` |
+| `Value::from(map)` (`String` anahtarlı bir eşlem) | `JsonElement::from(map)`, `JsonObject::from(map)` (metin anahtarlı bir `HashMap` ya da `BTreeMap`) |
+| `serde_json::to_string(&my_struct)`, `from_str::<MyStruct>(metin)` (bir `#[derive(Serialize, Deserialize)]` türü) | `#[derive(Serializable)]`: `json.encode_to_string(&v)`, `json.try_decode_from_string::<MyStruct>(metin)`, aynı metin (serde niteliklerinin her birinin karşılığı [türlü JSON başvurusunda](../../reference/tr/json-serialization.md)) |
+| `serde_json::to_value(&v)`, `from_value::<T>(value)` | `json.encode_to_json_element(&v)`, `json.try_decode_from_json_element::<T>(&öğe)` |
+
+Farklı olan: bir öğe paylaşılır ve değişmez — bir kopyası bir başvuru sayacı adımıdır, böylece bir iş parçacığında okunan bir belge arayüz iş parçacığına bütün olarak gider — ve yalnızca kopyası üzerinden değişir; bir nesne üyelerini geldikleri sırayla tutar (serde_json'ınki bunu yalnızca `preserve_order` özelliğiyle yapar); bir sayı metnini korur, böylece `18446744073709551615`'in `as_u64`'ü tamdır ve bir tamsayı okunduğu gibi geri yazılır.
+
+## Başka bir uygulamanın yerel API'siyle konuşmak
+
+Başkalarına yerel bir API sunan bir uygulama genellikle platformun bir kanalı üzerinden satır başına bir JSON nesnesi konuşur: Linux'ta ve macOS'te bir Unix soketi, Windows'ta adlandırılmış bir boru, Android'de bir içerik sağlayıcı. Örneğin Konrul'unki: bir istek `{"id":1,"method":"status"}` tek satır olarak yazılır, yanıtı `{"id":1,"result":"ready"}` tek satır olarak okunur.
+
+Android'de bir sağlayıcının yöntemi, Android'deki gibi `context.contentResolver.call(Uri.parse("content://<yetki>"), yöntem, arg, extras)` ile çağrılır: istek satırı `arg`'a girer, yanıt `Bundle` içinde döner (Konrul'unki `"response"` içinde). `ContentResolver` ve `Uri` (`android.net.Uri`: `Uri.parse`, `getAuthority()`, `getPathSegments()`, `getQueryParameter(anahtar)`, `Uri.encode` …) KompozR'ın kendisinindir; `Bundle` yaşam döngüsü kütüphanesininkidir (`getString`, `bundleOf` …). Çağrı sağlayıcı yanıtlayana kadar bekler, bu da saniyeler sürebilir; bu yüzden UI iş parçacığının dışında yapılır (`withContext(Dispatchers.IO)`); UI iş parçacığında yapılırsa Android'deki gibi çalışır ve dönene kadar kareyi tutar. Android'inki gibi fırlatır: kurulu hiçbir uygulamada o yetki yoksa bir `IllegalArgumentException`, sağlayıcı bu uygulamanın çağırmasına izin vermiyorsa bir `SecurityException`, yoksa sağlayıcının kendi istisnası (Rust'ta `try_call` her birini bir `ContentResolverError` olarak verir).
+
+<!-- example: kr/platform/provider_call.kr -->
+```kotlin
+package guide.platform
+
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// Another app's local API on Android (Konrul's): one JSON request in a content provider call's arg, its JSON answer
+// in the bundle's "response" — called off the UI thread, as a provider may take seconds to answer. Null when the app
+// isn't installed (IllegalArgumentException) or doesn't let this one call (SecurityException).
+suspend fun konrulRequest(context: Context, method: String): JsonObject? {
+    val line = buildJsonObject {
+        put("id", 1)
+        put("method", method)
+    }.toString()
+    val resolver = context.contentResolver
+    val response = withContext(Dispatchers.IO) {
+        try {
+            resolver.call(Uri.parse("content://com.plyg.airlink.api"), "request", line, null)?.getString("response")
+        } catch (e: IllegalArgumentException) {
+            null
+        } catch (e: SecurityException) {
+            null
+        }
+    } ?: return null
+    return Json.parseToJsonElement(response).jsonObject
+}
+
+@Kompozable
+fun KonrulStatus() {
+    val context = LocalContext.current
+    var status by remember { mutableStateOf("Asking Konrul…") }
+    LaunchedEffect(context) {
+        val answer = konrulRequest(context, "status")
+        status = answer?.get("result")?.jsonPrimitive?.content ?: "Konrul isn't there"
+    }
+    Text(status)
+}
+```
+
+<!-- example: rs/platform/provider_call.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::configuration::Context;
+
+// Another app's local API on Android (Konrul's): one JSON request in a content provider call's arg, its JSON answer
+// in the bundle's "response" — called off the UI thread, as a provider may take seconds to answer. None when the app
+// isn't installed or doesn't let this one call (the call's error).
+pub async fn konrul_request(context: &Context, method: &str) -> Option<JsonObject> {
+    let line = build_json_object(|o| {
+        o.put("id", 1);
+        o.put("method", method);
+    })
+    .to_string();
+    let resolver = context.content_resolver();
+    let response = with_context_background(Dispatchers::IO, move || async move {
+        let uri = Uri::parse("content://com.plyg.airlink.api");
+        let answer = resolver.try_call(&uri, "request", Some(&line), None).ok().flatten();
+        answer.and_then(|a| a.get_string("response"))
+    })
+    .await?;
+    Json.try_parse_to_json_element(&response).ok().map(|e| e.json_object())
+}
+
+#[kompozable]
+pub fn KonrulStatus() {
+    let context = LocalContext.current();
+    let status = remember(|| mutable_state_of("Asking Konrul…".to_string()));
+    let s = status.clone();
+    LaunchedEffect(context.clone(), async move {
+        let answer = konrul_request(&context, "status").await;
+        s.set(
+            answer
+                .and_then(|a| a.get("result"))
+                .map(|r| r.json_primitive().content())
+                .unwrap_or_else(|| "Konrul isn't there".into()),
+        );
+    });
+    Text(status.get());
+}
+```
+
+Android 11'den beri bir uygulama yalnızca adını verdiği uygulamaları görür: başkasının sağlayıcısını çağıran uygulama onu manifestinin `<queries>` kısmında adlandırır (`<provider android:authorities="com.plyg.airlink.api" />`) ve sağlayıcının istediği izne sahip olur (`<uses-permission>`). Masaüstlerinde ve web'de içerik sağlayıcı yoktur: çağrı `UnsupportedOperationException` fırlatır. Testler bir `FakeContentProviders` kurar (`set_content_resolver_backend`); sağlayıcıları testin dediği gibi yanıtlar.
+
+Linux'ta ve macOS'te aynı satırlar bir Unix soketinden, Windows'ta adlandırılmış bir borudan, Rust'ın standart kütüphanesiyle geçer: `std::os::unix::net::UnixStream::connect(yol)` ve `std::fs::OpenOptions::new().read(true).write(true).open(r"\\.\pipe\<ad>")`; her satır `write_all` ile yazılır, bir `std::io::BufReader`'ın `read_line`'ıyla geri okunur, sonra `Json.parseToJsonElement` ile çözümlenir. KompozR'ın bunlar için kendi satır protokolü yardımcısı yoktur: Kotlin sözdiziminden uygulamanın bir Rust işleviyle ulaşılır.
+
+## Dosyaların türleri ve simgeleri
+
+`mime` kütüphanesi (kompoz-mime crate'i) Android'in `MimeTypeMap`'i ve `URLConnection`'ın tahminleridir, her platformda aynı tablo: `MimeTypeMap.getSingleton().getMimeTypeFromExtension("pdf")` `"application/pdf"`'tir; `getExtensionFromMimeType`, `hasMimeType`, `hasExtension` ve `MimeTypeMap.getFileExtensionFromUrl(url)` Android'dekiler gibidir. `guessContentTypeFromName(name)` bir adı okur (uzantısını, `.tar.gz` gibi olanları ve `Makefile`, `Dockerfile`, `.bashrc` gibi adları); `guessContentTypeFromBytes(bytes)` bir dosyanın ilk baytlarını okur — resimler, ses ve video kapsayıcıları, PDF, ZIP ve ondan yapılan biçimler (APK, JAR, OpenDocument ve Office dosyaları, EPUB), arşivler, çalıştırılabilir dosyalar, yazı tipleri, SQLite ve metin (bir betiğin `#!`'i, HTML, SVG, XML) —; `guessContentTypeFromFile(path)` ikisini de yapar, bir klasörün türü `MIME_TYPE_DIR`'dir (`inode/directory`; Android'in kendi `vnd.android.document/directory`'si `ANDROID_MIME_TYPE_DIR`). FileKit'in `PlatformFile.mimeType()`'ı da aynı tabloyu okur.
+
+`file-icons` kütüphanesi (kompoz-file-icons crate'i) bir dosyayı bir `FileType`'a çevirir — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` ya da `Unknown` —: MIME türüne (`FileType.ofMimeType`), adına (`ofFileName`, `ofExtension`), ikisine (`FileType.of(name, mimeType, isDirectory)`) ya da baytlarına (`ofFile(path)`) göre; ve onun Material simgesini her temada verir: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (her biri o temanın `icons-<tema>` özelliğiyle; genişletilmiş setin simgeleri, bir belgeninki, bir kitabınki ve düz bir dosyanınki otomatik aynalananlar).
+
+<!-- example: kr/platform/file_types.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.file.icons.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.mime.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+@Kompozable
+fun FileRow(name: String) {
+    val type = FileType.ofFileName(name)
+    val mimeType = guessContentTypeFromName(name) ?: "unknown"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(type.outlinedIcon(), contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(name)
+            Text(mimeType, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/file_types.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+#[kompozable]
+pub fn FileRow(name: String) {
+    let file_type = FileType::of_file_name(&name);
+    let mime_type = kompoz::mime::guess_content_type_from_name(&name).unwrap_or("unknown");
+    Row(
+        vertical_alignment = Alignment::CenterVertically,
+        content = || {
+            VectorIcon(file_type.outlined_icon(), None);
+            Spacer(Modifier.width(8.dp()));
+            Column(
+                content = || {
+                    Text(name.clone());
+                    Text(mime_type, style = MaterialTheme::typography().body_small);
+                },
+            );
+        },
+    );
+}
+```
+
+## Büyük metin dosyalarını görüntüleme
+
+`textviewer` kütüphanesi (kompoz-textviewer crate'i) bir metin ya da kod dosyasını ne kadar büyük olursa olsun gösterir: `TextViewer(state)`, `rememberTextViewerState(path)` ile (ya da bellekteki baytların veya uygulamanın kendi `TextDocumentSource`'unun bir `TextDocument`'i için `rememberTextViewerState(document)`). Dosya hiçbir zaman bütün olarak okunmaz: satırları arayüz iş parçacığının dışında parça parça bulunur (geldikçe gösterilir; `isLoading()` ve `loadProgress()` ne kadar ilerlediğini söyler), bir satır gösterildiğinde okunur (birkaç blok saklanır), 4 KiB'tan uzun bir satır kendi satırlarına bölünür. Görüntüleyicide metin yana kaydıkça yerinde duran bir kenar boşluğunda satır numaraları (`lineNumbers`), kaydırılan ya da kaydırılmayan uzun satırlar (`softWrap`), seçme ve kopyalama (`selectable`), masaüstlerinde bir kaydırma çubuğu (`scrollbar`), eş aralıklı bir yazı stili (`TextViewerDefaults.textStyle()`) ve temadan gelen renkler (`TextViewerDefaults.colors()`, ya da sizin bir `TextViewerColors`'unuz) vardır.
+
+Sözdizimi renklendirmesi basittir ve satır satır yapılır (anahtar sözcükler, türler, dizgeler, yorumlar, sayılar, ek açıklamalar; sonraki satırlara süren bir blok yorumu ya da dizge): `SyntaxLanguage`'da Rust, Kotlin, Java, C, C++, C#, JavaScript, TypeScript, Python, Go, Swift, Dart, kabuk, Ruby, PHP, Lua, SQL, JSON, YAML, TOML, XML/HTML, CSS ve makefile'lar vardır; dosyanın adına (`SyntaxLanguage.forFileName`) ya da ilk satırına (bir `#!`) göre seçilir; `state.setLanguage(…)` başka birini koyar, sizin bir diliniz de anahtar sözcükleri, yorumları ve dizgeleri verilmiş bir `SyntaxLanguage(name)`'dir. `state.search(query, ignoreCase)` her eşleşmeyi arayüz iş parçacığının dışında bulur (`matchCount()`, `matches()`; en çok bir milyon), işaretler, ilkine kaydırır; `nextMatch()`, `previousMatch()`, `selectMatch(i)`, `scrollToLine(n)` onu taşır.
+
+<!-- example: kr/platform/text_viewer.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.textviewer.*
+import dev.kompozr.ui.*
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+@Kompozable
+fun LogViewer(path: String) {
+    val state = rememberTextViewerState(path)
+    val scope = rememberCoroutineScope()
+    val query = rememberTextFieldState()
+    // A search for what is typed, run again as it changes.
+    LaunchedEffect(query.text.toString()) { state.search(query.text.toString(), true) }
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(state = query, modifier = Modifier.weight(1f))
+            Text("${state.matchCount()} found")
+            TextButton(onClick = { scope.launch { state.nextMatch() } }) { Text("Next") }
+        }
+        val error = state.error()
+        if (error != null) {
+            Text("Can't open it: $error")
+        }
+        TextViewer(state, modifier = Modifier.weight(1f))
+    }
+}
+```
+
+<!-- example: rs/platform/text_viewer.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+#[kompozable]
+pub fn LogViewer(path: String) {
+    let state = remember_text_viewer_state(path);
+    let scope = remember_coroutine_scope();
+    let query = remember_text_field_state();
+    // A search for what is typed, run again as it changes.
+    let typed = query.text().to_string();
+    LaunchedEffect(typed.clone(), {
+        let state = state.clone();
+        async move { state.search(&typed, true) }
+    });
+    Column(
+        modifier = Modifier.fill_max_size(),
+        content = || {
+            Row(
+                vertical_alignment = Alignment::CenterVertically,
+                content = || {
+                    OutlinedTextField(query.clone(), modifier = Modifier.weight(1.0));
+                    Text(format!("{} found", state.match_count()));
+                    let (scope, s) = (scope.clone(), state.clone());
+                    TextButton(
+                        on_click = move || {
+                            let s = s.clone();
+                            scope.launch(async move { s.next_match().await });
+                        },
+                        content = || Text("Next"),
+                    );
+                },
+            );
+            if let Some(error) = state.error() {
+                Text(format!("Can't open it: {error}"));
+            }
+            TextViewer(state.clone(), modifier = Modifier.weight(1.0));
+        },
+    );
+}
+```
+
+## PDF sayfaları
+
+`pdf` kütüphanesi (kompoz-pdf crate'i) bir PDF belgesinin sayfalarını Android'in `android.graphics.pdf.PdfRenderer`'ının API'siyle bit eşlemlere çizer: `PdfRenderer.open(path)` (bir yol; Android'de bir `content://` URI'si de; şifreli bir belge için `openWithPassword`), `pageCount()`, `openPage(i)` genişliği (`width`) ve yüksekliği (`height`) punto (1/72 inç) cinsinden bir `PdfPage`, `page.render(width, height, mode)` bir `ImageBitmap` (sayfanın arkası beyaz; `PdfRenderMode.ForDisplay` ya da `ForPrint`), `renderScaled(scale)` punto başına bir piksel sayısıyla. Çizmek bekletir: bir kompozisyonda `rememberPdfDocument(path)` belgeyi arayüz iş parçacığının dışında açar (`error()`, `isLoading()`, `pageCount()`, `pageSize(i)`), `rememberPdfPage(document, pageIndex, width)` bir sayfanın bit eşlemidir (bir durum olarak), `PdfPageImage(document, pageIndex)` de bir sayfayı yerleştirildiği genişlikte, yüksekliği sayfanın en-boy oranıyla gösterir.
+
+<!-- example: kr/platform/pdf_pages.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.pdf.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+@Kompozable
+fun PdfPages(path: String) {
+    val document = rememberPdfDocument(path)
+    val error = document.error()
+    if (error != null) {
+        Text("Can't show it: $error")
+    } else if (document.isLoading()) {
+        Text("Opening…")
+    } else {
+        Text("${document.pageCount()} pages")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(document.pageCount()) { index ->
+                PdfPageImage(document, index, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/pdf_pages.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+#[kompozable]
+pub fn PdfPages(path: String) {
+    let document = remember_pdf_document(path);
+    if let Some(error) = document.error() {
+        Text(format!("Can't show it: {error}"));
+    } else if document.is_loading() {
+        Text("Opening…");
+    } else {
+        Text(format!("{} pages", document.page_count()));
+        LazyColumn(
+            vertical_arrangement = Arrangement::spaced_by(8.dp()),
+            content = |scope: &mut LazyListScope| {
+                let document = document.clone();
+                scope.items(
+                    document.page_count(),
+                    item_content = move |index: i32| {
+                        PdfPageImage(document.clone(), index, modifier = Modifier.fill_max_width());
+                    },
+                );
+            },
+        );
+    }
+}
+```
+
+Motor platformunkidir: Android'de kendi `PdfRenderer`'ı (kütüphanenin Gradle modülü, `:kompoz-pdf`; parola Android 15 ister); Linux'ta, Windows'ta ve macOS'te uygulama çalışırken yüklenen, hiç bağlanmayan bir PDF motoru — PDFium (`libpdfium.so`, `pdfium.dll`, `libpdfium.dylib`; sistemin ya da uygulamanın programının yanındaki kendi kopyası; `KOMPOZ_PDFIUM_LIBRARY` bir dosya adı verir), yoksa Poppler'ın GLib API'si (cairo ile `libpoppler-glib.so.8`: Debian ve Ubuntu'da `libpoppler-glib8`, Fedora ve Arch'ta `poppler-glib`). Hangisinin çizdiğini `currentPdfEngine()` söyler; hiçbiri yoksa `PdfRenderer.open` `PdfError.Unsupported` ile başarısız olur ve nedenini `pdfUnavailableReason()` söyler. `KOMPOZ_PDF_ENGINE=pdfium|poppler|none` birini seçer. Web'de motor yok: pdf.js tarayıcınınki olurdu, o da çevrim dışı yok. Sizin bir motorunuz (MuPDF, bir testinki) `setPdfBackend`'e verilen bir `PdfBackend`'dir. Bkz. [KompozR'ın yapmadıkları](../../limits.md).
+
+## Ses etiketleri
+
+`audio-tags` kütüphanesi (kompoz-audio-tags crate'i; KompozR'ın kendi, Rust'ta yazılmış, hiçbir sistem kütüphanesi istemez) bir müzik dosyasının etiketlerini okur ve yazar: FLAC (Vorbis yorumu, PICTURE blokları), MP3 (ID3v2.2, 2.3 ve 2.4 — eşzamansızlaştırma, genişletilmiş başlıklar, sıkıştırılmış çerçeveler —, ID3v1 ve v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` öğeleri, `covr`, serbest biçimli `----` öğeleri), Ogg Vorbis ve Opus (yorum başlıkları, `METADATA_BLOCK_PICTURE`), WAV (bir `id3 ` parçası, LIST INFO) ve AIFF/AIFF-C (bir `ID3 ` parçası, metin parçaları). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; bir `Result`) alanları özellik olarak verir — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —; ayrıca `replayGain` (parçanın ve albümün kazancı ve tepe değeri; bir Opus dosyasının R128 kazançları ReplayGain'inkiler olarak), `pictures()` (her biri bir `Picture`: `pictureType`, `mimeType`, `description` ve `data`) ve `frontCover()`, `format` ve `rawTags()`: her etiket dosyadaki hâliyle. `get(key)` ve `getAll(key)` bir alanı `TagKey`'iyle okur; birkaç değer (iki sanatçı) birkaç değer olarak kalır. 0 olan bir parça ya da disk numarası (ya da toplamı), okunsa da ayarlansa da yoktur: numarasız bir toplam (bazı etiketleyicilerin yazdığı `0/12`) `trackNumber == null`, `trackTotal == 12` diye okunur ve her biçimin kendi yoluyla kaydedilir, hiçbir zaman 0 numarası olarak değil (Vorbis yorumlarında yalnız `TRACKTOTAL`, MP4'ün `trkn`'inde iTunes'un "numara yok"u, ID3v2'de ve APEv2'de kendi başına bir `TRACKTOTAL` alanı).
+
+Sesin özellikleri, hiçbir şey çözülmeden, dosya söylüyorsa başlıklarından okunur (söylemiyorsa her biri `null`): `durationMs`; Hz cinsinden `sampleRate` (bir Opus akışınınki 48000, çözüldüğü hız; HE-AAC'ınki SBR uzantısının söylediği hız); yalnızca kayıpsız ya da sıkıştırılmamış sesin `bitsPerSample`'ı — FLAC, ALAC, PCM ya da kayan noktalı bir WAV (`WAVE_FORMAT_EXTENSIBLE` ise geçerli bitleri), bir AIFF ya da sıkıştırılmamış bir AIFF-C —, böyle bir derinliği olmayan MP3, AAC, Vorbis ve Opus için `null`; saniyedeki bit cinsinden `bitrate` — bir MP3'ün Xing ya da VBRI başlığından ortalaması, yoksa çerçevelerinden sabit bit hızı (LAME `Info` başlıklı bir dosyanınki de), AAC'ın `esds`'i söylüyorsa ortalaması, bir WAV'ın bayt hızı, bunların dışında sesin baytları bölü uzunluğu (FLAC'ın çerçeveleri, bir MP4'ün örnekleri, bir Ogg akışının ses sayfaları, bir AIFF'in `SSND`'si; etiketler, resimler ve dolgu hariç) —; ve `channels`. Bir masaüstü oynatıcının "WAV · 44.1 kHz · 16-bit · 1411 kbps" satırı bu dördüdür. Salt okunurdur: bir kayıt onları hiçbir zaman değiştirmez.
+
+Bir alanın ayarlayıcısı (`tags.title = "…"`, kaldırmak için `null`), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (kendi türündeki resimlerin yerine), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` ve `removeRaw(key)` etiketleri bellekte değiştirir; `save(path)` onları yazar. Bir kaydetme yalnızca dosya okunduğundan beri değişeni yazar: başka her etiket, çerçeve, atom ve yorum — bu kütüphanenin bilmedikleri de — ve ses bayt bayt aynı kalır. Yeni etiketler dosyanın dolgusuna sığıyorsa (FLAC'ın PADDING bloğu, ID3v2'nin dolgusu, MP4'ün `free` atomları, bir Ogg yorum başlığının dolgusu) yerinde yazılır (`SaveOutcome.InPlace`): yalnızca o baytlar. Sığmıyorsa `save(path)` yeni dosyanın tamamını eskisinin yanına yazar, eşitler, ona eskisinin izinlerini verir ve onu eskisinin üzerine yeniden adlandırır (`SaveOutcome.Replaced`): bir kesinti eski dosyayı bütün bırakır. Büyüyen bir dosya yeni dolgu alır; böylece sonraki düzenlemeleri yerinde yapılır.
+
+<!-- example: kr/platform/audio_tags.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.tags.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A music player's line of a track: its title and artist from the file's tags, and its length.
+fun trackLine(path: String): String {
+    val read = AudioTags.read(path)
+    if (!read.isSuccess) return "Can't read it: ${read.exceptionOrNull()}"
+    val tags = read.getOrThrow()
+    val title = tags.title ?: "Untitled"
+    val artist = tags.artist ?: "Unknown artist"
+    return "$title — $artist (${tags.durationMs ?: 0} ms)"
+}
+
+// What a player shows of the audio, read from its headers (nothing decoded): "Wav · 44.1 kHz · 16-bit · 1411 kbps".
+fun qualityLine(path: String): String {
+    val read = AudioTags.read(path)
+    if (!read.isSuccess) return ""
+    val tags = read.getOrThrow()
+    var line = "${tags.format}"
+    val rate = tags.sampleRate
+    if (rate != null) line += " · ${rate / 1000}.${rate % 1000 / 100} kHz"
+    val bits = tags.bitsPerSample
+    if (bits != null) line += " · $bits-bit"
+    val bitrate = tags.bitrate
+    if (bitrate != null) line += " · ${(bitrate + 500) / 1000} kbps"
+    return line
+}
+
+// Its title changed and a front cover set: only those written, every other tag and the audio as they were.
+fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
+    val tags = AudioTags.read(path).getOrThrow()
+    tags.title = title
+    tags.setPicture(Picture.frontCover(cover))
+    return tags.save(path).getOrThrow()
+}
+
+@Kompozable
+fun TrackRow(path: String, cover: ByteArray) {
+    var line by remember(path) { mutableStateOf(trackLine(path)) }
+    val quality = remember(path) { qualityLine(path) }
+    Column {
+        Text(line)
+        Text(quality)
+        Button(onClick = {
+            retag(path, "Yeni başlık", cover)
+            line = trackLine(path)
+        }) { Text("Retitle") }
+    }
+}
+```
+
+<!-- example: rs/platform/audio_tags.rs -->
+```rust
+use kompoz::audio_tags::Picture;
+use kompoz::prelude::*;
+
+// A music player's line of a track: its title and artist from the file's tags, and its length.
+pub fn track_line(path: &str) -> String {
+    let tags = match AudioTags::read(path) {
+        Ok(tags) => tags,
+        Err(e) => return format!("Can't read it: {e}"),
+    };
+    let title = tags.title().unwrap_or_else(|| "Untitled".into());
+    let artist = tags.artist().unwrap_or_else(|| "Unknown artist".into());
+    format!("{title} — {artist} ({} ms)", tags.duration_ms().unwrap_or(0))
+}
+
+// What a player shows of the audio, read from its headers (nothing decoded): "Wav · 44.1 kHz · 16-bit · 1411 kbps".
+pub fn quality_line(path: &str) -> String {
+    let Ok(tags) = AudioTags::read(path) else { return String::new() };
+    let mut line = format!("{:?}", tags.format());
+    if let Some(rate) = tags.sample_rate() {
+        line += &format!(" · {}.{} kHz", rate / 1000, rate % 1000 / 100);
+    }
+    if let Some(bits) = tags.bits_per_sample() {
+        line += &format!(" · {bits}-bit");
+    }
+    if let Some(bitrate) = tags.bitrate() {
+        line += &format!(" · {} kbps", (bitrate + 500) / 1000);
+    }
+    line
+}
+
+// Its title changed and a front cover set: only those written, every other tag and the audio as they were.
+pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, TagError> {
+    let mut tags = AudioTags::read(path)?;
+    tags.set_title(Some(title.to_string()));
+    tags.set_picture(Picture::front_cover(cover));
+    tags.save(path)
+}
+
+#[kompozable]
+pub fn TrackRow(path: String, cover: Vec<u8>) {
+    let mut line = remember_keyed(path.clone(), mutable_state_of(track_line(&path)));
+    let quality = remember_keyed(path.clone(), quality_line(&path));
+    Column(
+        content = {
+            Text(line.clone());
+            Text(quality.clone());
+            Button(
+                on_click = {
+                    retag(&path, "Yeni başlık", cover.clone()).expect("saved");
+                    line = track_line(&path);
+                },
+                content = { Text("Retitle") },
+            );
+        },
+    );
+}
+```
+
+Okumak ve kaydetmek dosyanın G/Ç'sini çağrıldıkları yerde yapar: bir oynatıcı onları arayüz iş parçacığının dışında çağırır (`withContext(Dispatchers.IO)`); örnek kısa kalsın diye bunu yapmıyor. Kotlin'de `Picture`, `dev.kompozr.audio.tags` içe aktarıldığında etiketlerinkidir; ön tanımlı olan Compose'unkidir (Rust'ta: `kompoz::audio_tags::Picture`).
+
+Android'de Depolama Erişim Çerçevesi'yle seçilen bir belgenin yerine yeni bir dosya konamaz: onu `contentResolver.openFileDescriptor(uri, "rw")` ile açıp `fd`'sini `readFd(fd)`'ye ve `saveFd(fd)`'ye verin (Rust'ta: okumaya ve yazmaya açık her dosya üzerinde `save_to`, `save_fd`); tanımlayıcı açık ve sizin kalır. Açık bir dosya üzerinde hiçbir şey yeniden adlandırılmaz; bu yüzden etiketleri büyüten bir kaydetme her biçimin izin verdiği en güvenli yolu izler. Etiketler sesin ardındaysa ya da oraya konabiliyorsa (bir MP3'ün APEv2'si ve ID3v1'i, bir WAV'ın ya da AIFF'in parçası, bir MP4'ün `moov`'u — yenisi sona eklenir, eskisi tek bir 4 baytlık yazmayla `free` atomu yapılır) sesin baytlarına hiç yazılmaz (`SaveOutcome.Resized`): bir kesinti bir MP4'ü, WAV'ı ya da AIFF'i eski ya da yeni etiketleriyle bütün ve çalınabilir bırakır. Etiketlerin sesin önünde kalması gerekiyorsa (bir FLAC'ın üst verisi, bir MP3'ün ID3v2 etiketi, bir Ogg dosyasının yorum başlığı) ses sonundan geriye doğru 1 MiB'lık parçalarla sona doğru taşınır, eşitlenir, yeni etiketler ancak ondan sonra yazılır (`SaveOutcome.Shifted`): taşınırken gelen bir kesinti eski etiketleri ve sesin her baytını dosyada bırakır, büyüme kadar uzun bir kesimi iki kez — yeniden kaydetmekle kurtarılır, ama o zamana dek o noktadan sonrası temiz çalmayabilir. Bir tanımlayıcı üzerinden kaydedilen bir MP4 eski `moov`'unu bir `free` atomu olarak, yenisini sonda tutar; bir yol üzerinden kaydetme onu sıkı yazar, parça konumları (`stco`, `co64`) onunla birlikte kayar. Bkz. [KompozR'ın yapmadıkları](../../limits.md).
+
+## Çalan sesin spektrumu
+
+`audio-spectrum` kütüphanesi (kompoz-audio-spectrum crate'i; KompozR'ın kendi, `media` üzerine kurulu) bir `MediaPlaybackState`'in çaldığı sesi kare kare çözümler: bir müzik çaların çubukları ya da telleri kendi bantlarıyla titreyen bir konum çubuğu. `rememberAudioSpectrum(player, bands = 32, minHz = 20f, maxHz = 20000f, smoothing = SpectrumSmoothing(), fftSize = 2048)` bir `AudioSpectrumState` verir: `bands`, `minHz` ile `maxHz` arasında logaritmik aralıklı `bands` bandın enerjisidir (1 ile 256 bant; `fftSize` 256 ile 32768 arası, ikinin bir kuvveti), her biri 0..1 (-60 dBFS'den 0 dBFS'ye: bir banttaki tam ölçekli bir sinüs 1 okunur); `level` aynı ölçekte RMS düzeyidir, `rms` ve `peak` doğrusal olanlar; `beat` bir vuruşta (bantların enerjisinde son saniyeninkinin epey üstünde bir sıçrama, spektral akı) 1 olur ve 0'a iner, `beats` onları sayar; `fft` her FFT kutusunun büyüklüğüdür (`fftSize / 2 + 1` tane, her biri bir sinüsün genliği), `waveform` da çözümlenen örnek penceresi (tek kanal, -1..1). `SpectrumSmoothing(attackMs = 20f, releaseMs = 250f, beatReleaseMs = 150f)` bantların ve düzeyin ne hızla yükselip düşeceğini belirler (`SpectrumSmoothing.NONE`: oldukları gibi).
+
+Durum her ekran karesinde bir kez değişir. Bir `Canvas`'ın çiziminde (ya da bir `drawBehind`'da, bir `graphicsLayer`'da) okunursa, bir animasyonun yaptığı gibi hiçbir şeyi yeniden oluşturmadan onu her karede yeniden çizer; bir oluşturulabilirde okunursa onu her karede yeniden oluşturur. Bu, *duyulanın* çözümlemesidir: her motor çaldığı sesi, ses etkilerinden sonra, duyulduğu medya zamanıyla damgalanmış olarak oynatıcının musluğuna verir; spektrum onu dinleyicinin şu an duyduğu konumda okur (çıkışın gecikmesi, motorun konumunun saydığı gibi sayılır). Duraklatılmışken, durmuşken, öğeler arasında ya da konum atlanırken hiçbir şey duyulmaz ve çubuklar bırakma hızıyla 0'a döner; dinginken ve çalmıyorken kare istemeyi bırakır.
+
+Kullanılmadıkça hiçbir maliyeti yoktur: musluk bir spektrum onu gözlemleyene dek hiçbir şey tutmaz (o zaman yaklaşık 5,5 saniyelik tek kanallı örneklerin arabelleği; son spektrum oluşumdan çıkınca bırakılır) ve kütüphaneyi yalnızca onu ekleyen bir uygulama derler. Çözümleme — bir Hann penceresi ve KompozR'ın kendi taban-2 FFT'si, bantlar kapsadıkları kutular üzerinden toplanır — her karede bir kez arayüz iş parçacığında çalışır.
+
+<!-- example: kr/platform/audio_spectrum.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.spectrum.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.Size
+import dev.kompozr.graphics.dp
+import dev.kompozr.media.engine.MediaPlaybackState
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+
+// The sound a player plays as bars: 8 bands from 100 Hz to 10 kHz. Read while drawing, the spectrum draws the Canvas
+// again every frame without composing anything again; a beat makes the bars brighter for a moment.
+@Kompozable
+fun SpectrumBars(player: MediaPlaybackState) {
+    val spectrum = rememberAudioSpectrum(player, bands = 8, minHz = 100f, maxHz = 10000f)
+    Canvas(modifier = Modifier.size(160.dp, 64.dp)) {
+        val bands = spectrum.bands
+        val width = size.width / bands.size
+        for (i in bands.indices) {
+            val height = size.height * bands[i]
+            drawRect(
+                Color(0xFF6750A4),
+                topLeft = Offset(i * width, size.height - height),
+                size = Size(width * 0.8f, height),
+                alpha = 0.6f + 0.4f * spectrum.beat,
+            )
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/audio_spectrum.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::draw::DrawScope;
+
+// The sound a player plays as bars: 8 bands from 100 Hz to 10 kHz. Read while drawing, the spectrum draws the Canvas
+// again every frame without composing anything again; a beat makes the bars brighter for a moment.
+#[kompozable]
+pub fn SpectrumBars(player: MediaPlaybackState) {
+    let spectrum = named_args!(remember_audio_spectrum(player, bands = 8, min_hz = 100.0, max_hz = 10_000.0));
+    Canvas(
+        Modifier.size_wh(160.dp(), 64.dp()),
+        on_draw = move |scope: &mut DrawScope| {
+            let bands = spectrum.bands();
+            let size = scope.size();
+            let width = size.width / bands.len() as f32;
+            for (i, band) in bands.iter().enumerate() {
+                let height = size.height * band;
+                named_args!(scope.draw_rect(
+                    Color(0xFF6750A4_i64),
+                    top_left = Offset::new(i as f32 * width, size.height - height),
+                    size = Size::new(width * 0.8, height),
+                    alpha = 0.6 + 0.4 * spectrum.beat(),
+                ));
+            }
+        },
+    );
+}
+```
+
+Bir video oynatıcının `playerState.playback`'i onun `MediaPlaybackState`'idir; bir ses oynatıcı `createMediaPlaybackState(audioOnly = true)`'dur. Compose olmadan `AudioSpectrum::new(&player, SpectrumConfig { .. })` musluğu gözlemler ve `update(frame_time_nanos)` o karede duyulanı çözümler; `frame()`'i aynı `SpectrumFrame`'dir. `SpectrumAnalyzer` her örneği çözümler (`analyze(samples, rate, dt_s)`), `player.heard_audio(&mut window)` de şu an duyulan örnekleri verir.
+
+KompozR'ın üzerinden çaldığı her motor musluğu besler: kendi motoru (yazılım motoru, her platformda), Linux'ta GStreamer, Windows'ta Media Foundation, macOS'te AVFoundation (medyanın ses karışımı bir spektrum onu gözlemleyince konur), Android'de KompozR'ın MediaCodec motoru ve ExoPlayer (ses zincirleri: `Visualizer` yok, kayıt izni yok), web'de de öğenin WebAudio grafiği (ses etkilerindeki gibi ilk seferde onun için yapılır) ya da KompozR'ın orada çaldığı ses. mpv'nin istemci API'si örnek vermez; bu yüzden bir `MpvPlayer`'ın spektrumu yoktur; CORS olmadan sunulan başka kökenli bir web medyasının da (sayfa sesini okuyamaz), bir AVFoundation HLS akışının da (ses karışımı ona uygulanmaz). Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
+
 ## Android: etkinlik olmadan ve yeniden yapılan bir etkinlik
 
 KompozR'ın yerel yanı etkinlikle değil, uygulamanın süreciyle başlar: `KompozRuntime.ensureStarted(context)` uygulamanın kitaplık dosyasını yükler ve ona varlıklarını, dosyalarını ve önbelleğini, medya motorlarının bağlamını ve ana iş parçacığında bir kuyruk verir. `KompozActivity` onu çağırır, `KompozApplication` (sürecle başlatmak için bir uygulamanın `<application>`'ındaki `android:name`'i), `KompozService` ve bildirimlerin alıcısı ile iş hizmeti de: uygulamanın arayüzü kapalıyken basılan bir bildirim düğmesi Rust kodunu etkinlik olmadan çalıştırır. `android_app!(App, Content, process = on_start)` süreç başlarken `on_start`'ı bir kez çalıştırır (`set_background_notification_action_handler`, `register_service` için bir yer); `android::runtime::run_on_main_thread` ve `spawn_on_main_thread` işi ana iş parçacığında çalıştırır, orada bir etkinlik olsun ya da olmasın.
@@ -1349,17 +2848,17 @@ Android'de her açılır pencerenin ve iletişim kutusunun kendi `LocalWindowInf
 
 `kompoz-webview`, compose-webview-multiplatform'un API'sidir; her platformun kendi motoruyla çalışır: Linux'ta WPE WebKit ve Android'in `WebView`'ı (ikisi de KompozR'ın kendi içeriğine çizilir), Windows'ta WebView2 (o da içeriğe çizilir; başka içerik üstüne çizilebilir), macOS'ta WKWebView ve webde bir `iframe` (ikisi de pencerenin üstüne konur; görünen kısımlarına ve uygulamanın üstlerine çizdiği yerlere göre kırpılırlar, ama döndürülemez, ölçeklenemez, biçimlendirilemezler).
 
-<!-- example: kt/platform/webview.kt -->
+<!-- example: kr/platform/webview.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.webview.WebView
-import plyg.kompozr.webview.rememberWebViewNavigator
-import plyg.kompozr.webview.rememberWebViewState
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.webview.WebView
+import dev.kompozr.webview.rememberWebViewNavigator
+import dev.kompozr.webview.rememberWebViewState
 
 // A web page in the UI, by the platform's own engine; its state says what it shows.
 @Kompozable
@@ -1411,17 +2910,17 @@ Uygulamanın kendi oynatıcısının (libmpv, MediaCodec, kendi çizicisi) çizd
 
 Resim içinde resim etkinliğindir (`LocalActivity.current`): Android'in `PictureInPictureParams.Builder()`'ıyla (en-boy oranı, kendiliğinden girme, kesintisiz boyutlanma, bir lambda çalıştıran `RemoteAction` eylemleri) `enterPictureInPictureMode` ve `setPictureInPictureParams`; penceresinin nereden büyüyeceği için `Modifier.pictureInPictureSourceRectHint()`; arayüzün orada yalnızca görüntüyü göstermesi için `rememberIsInPipMode()`. Kullanıcı uygulamadan çıkarken yalnızca bir video oynuyorsa kendiliğinden girmesi için (Android'in önerdiği yol) parametrelerde `setAutoEnterEnabled(isPlaying)` oynatma değiştikçe güncel tutulur (ona bağlı bir efektle) ve oynatıcının ekranı kompozisyondan çıkarken `false` yapılır (`DisposableEffect`'in `onDispose`'u); KompozR'ın etkinliği eski Android'lerde de girer (`onUserLeaveHint`). Uygulamanın kökü orada yalnızca videoyu gösteriyorsa oynatıcı, bu sırada kompozisyondan çıkan ekranın dışında tutulur (bir ViewModel'de): oynamayı sürdürür, ekran geri gelince onu yeniden bulur. Pencereyi X'iyle kapatmak, etkinliği resim içinde resimdeyken ya da ondan yeni çıkmışken, bir `ON_RESUME`'dan önce durdurur (`ON_STOP`): Android'in önerdiği gibi video o zaman duraklatılır, tam ekrana dönerken (sürdürülünce) duraklatılmaz. Etkinliğin, uygulamanın manifest'inde `android:supportsPictureInPicture="true"` olması gerekir. `Modifier.screenBrightness`, `Modifier.screenOrientation` ve `Modifier.hideSystemBars`, `keepScreenOn` gibi, yerleşim ağaçta durdukça geçerlidir.
 
-<!-- example: kt/platform/video.kt -->
+<!-- example: kr/platform/video.kr -->
 ```kotlin
 package guide.platform
 
 import android.util.Rational
 import android.view.Surface
-import plyg.kompozr.foundation.*
-import plyg.kompozr.lifecycle.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // What draws the video: a player of the app's own (libmpv, MediaCodec, a renderer), given the surface itself.
 interface VideoRenderer {
@@ -1537,9 +3036,12 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
 
 Yüzeyler ve pencere denetimleri Android'indir: başka yerlerde yüzeyler yerleşir ve hiçbir şey göstermez, pencere denetimleri bir şey yapmaz (masaüstünde tam ekran `WindowState.placement`'tır). Resim içinde resim öyle değil: sonraki bölüm. Bkz. docs/limits.tr.md.
 
+KompozR'ın etkinliği baştan kenardan kenaradır, androidx.activity'nin `enableEdgeToEdge()`'i nasıl yapıyorsa: içerik saydam sistem çubuklarının altında, simgeleri gece kipine uyar. Kendi koyu teması (bir anahtarı) olan bir uygulama çubukları Compose'un uygulamaları gibi ona uydurur: bir `DisposableEffect(activity, darkTheme)` içinde `activity?.enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { darkTheme }, navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim) { darkTheme })` (vitrinin `ShowcaseApp`'i böyle yapar). `SystemBarStyle.dark(scrim)` ve `SystemBarStyle.light(scrim, darkScrim)` bir çubuğun görünüşünü sabitler ve perdesini çizer. Biçemlere yapılandırma değiştikçe yeniden bakılır. Başka yerlerde çağrı bir şey değiştirmez.
+
 ## Masaüstünde ve web'de resim içinde resim
 
-Aynı API bir masaüstünün ya da web'in penceresini resim içinde resme alır: etkinliğin `enterPictureInPictureMode(params)` ve `setPictureInPictureParams(params)`'ı, `rememberIsInPipMode()`, `isInPictureInPictureMode`, `LocalActivity.current?.maxNumPictureInPictureActions` (platformda varsa 0'dan büyük: bir düğme göstermeden önce sorulacak yer), içindeyken yaşam döngüsü `STARTED` (duraklatılmış), penceresi kapatılınca `ON_STOP`, `framesPaused` ve `lifecycleState` Android'deki gibi. Uygulamanın kendi penceresi küçük pencere olur: ötekilerin üstünde, görev çubuğunun dışında, parametrelerin en-boy oranında, ekranın genişliğinin dörtte biri (240 ile 560 dp arası), sağ alt köşesinde; uygulamanın orada oluşturduğu Android'dekiyle aynıdır (`rememberIsInPipMode()`: yalnızca video). İşaretçi üstüne gelince KompozR denetimlerini üstüne çizer: kapat (pencere geri döner ve simge durumuna küçülür, etkinlik durur), uygulamaya dön (pencere eskisi gibi, önde) ve parametrelerin `RemoteAction`'ları (ilk üçü, simgeleriyle: bir kaynağın kodlanmış resmi ya da KompozR'ın çizdiği sistemin `ic_media_play`, `ic_media_pause`, `ic_media_next`, `ic_media_previous`'ı); sürüklenerek taşınır, kenarlarından ve köşelerinden en-boy oranı korunarak boyutlanır. `setAutoEnterEnabled(true)` ile pencere simge durumuna küçültülünce kendiliğinden girer (Android'inki kullanıcı uygulamadan çıkınca girdiği gibi); kapatıldıktan sonra pencere geri getirilene dek yeniden girilmez.
+Resim içinde resim, Android'de de, `kompoz-pip` kütüphanesinindir (şemsiyenin `pip` özelliği, `full`'da vardır;
+doğrudan crate'lerle: `kompoz_platform::link_libraries!(kompoz_pip);`). Aynı API bir masaüstünün ya da web'in penceresini resim içinde resme alır: etkinliğin `enterPictureInPictureMode(params)` ve `setPictureInPictureParams(params)`'ı, `rememberIsInPipMode()`, `isInPictureInPictureMode`, `LocalActivity.current?.maxNumPictureInPictureActions` (platformda varsa 0'dan büyük: bir düğme göstermeden önce sorulacak yer), içindeyken yaşam döngüsü `STARTED` (duraklatılmış), penceresi kapatılınca `ON_STOP`, `framesPaused` ve `lifecycleState` Android'deki gibi. Uygulamanın kendi penceresi küçük pencere olur: ötekilerin üstünde, görev çubuğunun dışında, parametrelerin en-boy oranında, ekranın genişliğinin dörtte biri (240 ile 560 dp arası), sağ alt köşesinde; uygulamanın orada oluşturduğu Android'dekiyle aynıdır (`rememberIsInPipMode()`: yalnızca video). İşaretçi üstüne gelince KompozR denetimlerini üstüne çizer: kapat (pencere geri döner ve simge durumuna küçülür, etkinlik durur), uygulamaya dön (pencere eskisi gibi, önde) ve parametrelerin `RemoteAction`'ları (ilk üçü, simgeleriyle: bir kaynağın kodlanmış resmi ya da KompozR'ın çizdiği sistemin `ic_media_play`, `ic_media_pause`, `ic_media_next`, `ic_media_previous`'ı); sürüklenerek taşınır, kenarlarından ve köşelerinden en-boy oranı korunarak boyutlanır. `setAutoEnterEnabled(true)` ile pencere simge durumuna küçültülünce kendiliğinden girer (Android'inki kullanıcı uygulamadan çıkınca girdiği gibi); kapatıldıktan sonra pencere geri getirilene dek yeniden girilmez.
 
 - Windows: çerçevesiz bir `WS_EX_TOPMOST` araç penceresi (görev çubuğunun ve Alt+Tab'ın dışında); en-boy oranını Windows'un kendi boyutlandırması korur.
 - macOS: yüzen düzeyde, her Space'te ve tam ekran uygulamaların üstünde kenarlıksız bir pencere, içeriğinin en-boy oranı ayarlı; önce tam ekran pencereden çıkılır.
@@ -1678,11 +3180,11 @@ Platformların kendi motorları KompozR'ın ses çözücülerini kendi içlerind
 AAC, AC-3, E-AC-3, DTS, TrueHD ve KompozR'ın çözücüsü olmayan öbür sesler platforma bırakılır: platformda da çözücü
 yoksa izleri `playable` değeri false olarak listelenir.
 
-<!-- example: kt/platform/software_decoders.kt -->
+<!-- example: kr/platform/software_decoders.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.media.engine.*
+import dev.kompozr.media.engine.*
 
 // A player of a video library made of AV1 and VP9 files: KompozR's own decoders decode them on every device, the
 // same pictures everywhere, rather than the platform's where it has one (Media3's EXTENSION_RENDERER_MODE_PREFER).
@@ -1705,17 +3207,21 @@ pub fn library_player() -> MediaPlaybackState {
 
 ## Android'in medya motorları
 
-Android'de aynı oynatıcının arkasında iki motor vardır. ExoPlayer (Media3, KompozR'ın `:kompoz-media` Gradle modülü ve
-onun AndroidX kitaplıkları) uyarlamalı akışları (HLS, DASH, Smooth Streaming) oynatır, ortamları çevrimdışı oynatmak
-için indirir, bir disk önbelleği tutar, sistemin medya oturumunu ve Android Auto'yu verir. KompozR'ın kendi MediaCodec
-motoru yalnızca NDK'nin MediaExtractor'ını, MediaCodec'ini ve AAudio'sunu kullanır — hiçbir Google ya da AndroidX
-kitaplığı taşımaması gereken bir uygulama `:kompoz-media`'yı Gradle projesine almaz ve yine de dosyaları, `content://`
-ve `fd:` kaynaklarını ("birlikte aç"ın verdiği), varlıkları ve http(s) ortamlarını oynatır: çözücünün donanım
-arabellekleri GPU'da, HDR10/HLG/HDR10+, Dolby Vision (çözücüsüyle ya da uyumlu temel katmanıyla), izleri ve akış içi
-altyazıları, perdesi korunan hız, döngüler, atlamalar, yerel katman ve küçük resimlerle. `AndroidEngine::Auto`
-(varsayılan) uygulama `:kompoz-media`'yı içeriyorsa ExoPlayer'ı, yoksa MediaCodec'i seçer;
-`set_default_android_engine` bunu bütün uygulama için, `create_media_playback_state(android_engine = …)` tek bir
-oynatıcı için söyler.
+Android'de aynı oynatıcının arkasında iki motor vardır. KompozR'ın kendi MediaCodec motoru `media` kütüphanesinindir:
+yalnızca NDK'nin MediaExtractor'ını, MediaCodec'ini ve AAudio'sunu kullanır, Java yanı (`:kompoz-media`) hiçbir AndroidX
+ve Media3 taşımaz — hiçbir Google ya da AndroidX kitaplığı taşımaması gereken bir uygulama yalnızca `media`'yı ekler ve
+dosyaları, `content://` ve `fd:` kaynaklarını ("birlikte aç"ın verdiği, bir galerinin MediaStore videoları),
+varlıkları ve http(s) ortamlarını oynatır: çözücünün donanım arabellekleri GPU'da, HDR10/HLG/HDR10+, Dolby Vision
+(çözücüsüyle ya da uyumlu temel katmanıyla), izleri ve akış içi altyazıları, perdesi korunan hız, döngüler, atlamalar,
+yerel katman ve küçük resimlerle. ExoPlayer (Media3) ayrı bir kütüphanedir, `media-exoplayer` (kompoz-media-exoplayer;
+Gradle modülü Media3'ün ExoPlayer'ıyla `:kompoz-media-exoplayer`): uyarlamalı akışları (HLS, DASH, Smooth Streaming;
+`media-streaming` özelliği onu getirir) oynatır, ortamları çevrimdışı oynatmak için indirir, bir disk önbelleği tutar.
+Eklendiğinde bağlanırken kendini kaydeder ve `AndroidEngine::Auto` (varsayılan) onu seçer; o yokken `Auto`
+MediaCodec'tir, ExoPlayer'ı istemek neyin ekleneceğini söyleyerek başarısız olur, MediaCodec motorunda açılan bir
+uyarlamalı akış ExoPlayer'ın olduğunu söyleyen bir kaynak hatasıyla başarısız olur, bir indirme de günlükte bunu
+söyleyerek reddedilir. `set_default_android_engine` motoru bütün uygulama için,
+`create_media_playback_state(android_engine = …)` tek bir oynatıcı için söyler. Sistemin medya oturumu ve Android Auto
+`media-control`'ündür (`:kompoz-media-session`, Media3'ün oturum kitaplığı) ve iki motorun oynatmasını da gösterir.
 
 Hiçbir motor bir oynatıcı açılırken ya da giderken arayüz iş parçacığını bekletmez: görünüme kaydırılıp yeniden
 çıkarılan bir video bölümü kaydırmayı akıcı bırakır. ExoPlayer'ın oynatıcısı kendine ait bir iş parçacığında kurulur
@@ -1732,19 +3238,19 @@ iki motorda da aynı biçimde açılamaz: `VideoPlayerError.CodecError`, iletisi
 supported: …" (çözücüsü olmadığında GStreamer motoru da böyle yapar).
 
 
-<!-- example: kt/platform/media_engine.kt -->
+<!-- example: kr/platform/media_engine.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.media.engine.*
+import dev.kompozr.media.engine.*
 
-// An app that carries no Google or AndroidX library leaves `:kompoz-media` out of its Gradle project: its players
-// play through KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
+// An app that carries no Google or AndroidX library has `media` without `media-exoplayer`: its players play through
+// KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
 fun useOwnEngine() {
     setDefaultAndroidEngine(AndroidEngine.MediaCodec)
 }
 
-// One player on ExoPlayer whatever the app's default: an HLS stream, which only ExoPlayer plays.
+// One player on ExoPlayer (`media-exoplayer`) whatever the app's default: an HLS stream, only ExoPlayer plays it.
 fun streamPlayer(): MediaPlaybackState = createMediaPlaybackState(androidEngine = AndroidEngine.ExoPlayer)
 ```
 
@@ -1754,17 +3260,45 @@ use kompoz::media_engine::{
     AndroidEngine, MediaPlaybackState, create_media_playback_state, set_default_android_engine,
 };
 
-// An app that carries no Google or AndroidX library leaves `:kompoz-media` out of its Gradle project: its players
-// play through KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
+// An app that carries no Google or AndroidX library has `media` without `media-exoplayer`: its players play through
+// KompozR's own MediaCodec engine. Said here too, an app with both picks it for every player.
 pub fn use_own_engine() {
     set_default_android_engine(AndroidEngine::MediaCodec);
 }
 
-// One player on ExoPlayer whatever the app's default: an HLS stream, which only ExoPlayer plays.
+// One player on ExoPlayer (`media-exoplayer`) whatever the app's default: an HLS stream, only ExoPlayer plays it.
 pub fn stream_player() -> MediaPlaybackState {
     kompoz::named_args!(create_media_playback_state(android_engine = AndroidEngine::ExoPlayer))
 }
 ```
+
+## Tek bir dosya olarak sunulan canlı bir akış
+
+Canlı bir kodlayıcının sunucusu akışını çoğu zaman düz HTTP üzerinden tek bir aşamalı dosya olarak gönderir —
+kodlandıkça yazılan parçalı bir MP4 (CMAF: örneğin H.264 ya da HEVC ve AAC) —; `Content-Length` olmadan (ya da
+parçalar hâlinde), sonu bilinmeden ve bayt aralıkları sunulmadan. KompozR onu Media3 gibi oynatır: ilk istek hiçbir
+aralık istemez, uzunluk söylemeyen ya da aralık sunmayan (`Accept-Ranges: none`) bir sunucu o tek bağlantı üzerinden
+akış geldikçe okunur, parçaları geldikçe oynatılır; hiçbir şey bir aralık istemez ya da dosyanın sonunu aramaz,
+ortamın başlığının örnek tablolarına da gerek yoktur. Böyle bir ortam süresiz hazır olur (`duration_ms` 0, Media3'ün
+`C.TIME_UNSET`'i) ve içinde atlanamaz: `is_seekable` (Kotlin'de `isSeekable`) Media3'ün
+`isCurrentMediaItemSeekable`'ı gibi false'tur, böylece bir uygulama atlama çubuğunu gizler; `seek_to`/`seek_to_millis`
+onu olduğu yerde bırakır. Baytları beklenirken oynatıcı arabelleğe alır; sunucu bağlantıyı kapattığı yerde biter.
+Bitişinden sonra yeniden oynatılınca ya da döngüye alınınca sunucusundan başından yeniden istenir. `stop()` onu
+bırakır, Media3'ün `ExoPlayer.stop()`'unun ortamı ve yüklemesini bırakması gibi: bağlantısı hemen kapanır (sunucunun
+üreticisi istemcinin gittiğini görür ve durabilir: örneğin okundukça kodlayan bir masaüstüne yayın yapan bir telefon),
+ileriye doğru daha fazla okunmaz ve öğe geçerli kalır, 0 konumunda, oynamadan (`has_media` true kalır, izler boşalır);
+`play()` sonra onu sunucusundan başından (canlı bir akışın canlı ucundan) yeniden ister, bu arada yükleniyor olur,
+Media3'ün `stop()`'tan sonraki `prepare()`'i gibi. Hâlâ açılmakta olan bir ortam da `stop()` ile aynı biçimde bırakılır.
+İçinde atlanabilen bir ortam `stop()`'ta oturumunu korur (başında duraklatılmış, ilk karesi gösterili, hemen yeniden
+oynatılır). Böyle bir akışta
+atlayan bir uygulama URL'sini sunucusunun aldığı başlangıçla yeniden açar (örneğin Konrul'un `?start_ms=…`'i).
+
+Ortamı kendisi okuyan her motor onu böyle oynatır: Android'de KompozR'ın MediaCodec motoru (NDK'nin MediaExtractor'ı
+akışı geldikçe okur, Java'nın bağlantısı hiçbir aralık istemez) ve her platformda KompozR'ın kendi yazılım motoru (MP4
+ayrıştırıcısı parça parça okur, platformun HTTP istemcisi — libcurl, WinHTTP, NSURLSession — gövdeyi geldikçe verir).
+ExoPlayer, GStreamer, Media Foundation ve AVFoundation böyle bir akışı kendi HTTP kaynaklarıyla okur. Geldikçe okunan
+bir ortamın küçük resmi olmaz, KompozR'ın ayrıştırıcısı da böyle yalnızca bir MP4 okur (bkz. [KompozR'ın
+yapmadıkları](../../limits.tr.md)).
 
 ## Bir ortamın ne olduğu
 
@@ -1779,13 +3313,13 @@ ortam okunamıyorsa null:
   temel katmanının uyumluluk numarasıyla `DolbyVision`), `color` ve bir kameranın `logCurve`'ü;
 - `audioTracks` (`mimeType`, `channels`, `sampleRate`, `language`, `label`, `isDefault`) ve `subtitleTracks`.
 
-<!-- example: kt/platform/media_probe.kt -->
+<!-- example: kr/platform/media_probe.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.material3.*
-import plyg.kompozr.media.engine.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.material3.*
+import dev.kompozr.media.engine.*
+import dev.kompozr.runtime.*
 
 // What a gallery says of a video: its size as shown, its length, its HDR. Nothing is played or decoded for it.
 suspend fun describeVideo(uri: String): String {
@@ -1857,6 +3391,113 @@ pub async fn is_hdr_online(url: String, token: String) -> bool {
 Arayüz iş parçacığı onu hiç beklemez. KompozR MP4/QuickTime, Matroska/WebM ve MPEG-TS dosyalarını her platformda aynı
 biçimde kendisi okur, yalnızca başlıklarını (bir taşıma akışının başını ve sonunu; HTTP üzerinden birkaç aralık isteği); öteki ortamlar platforma sorulur ve o daha azını
 söyleyebilir: [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
+
+## Bir videonun kapağı
+
+`loadVideoThumbnail` (Rust'ta `load_video_thumbnail`, Nucleus'unki) bir videonun bir karesini, herhangi bir oynatıcıdan
+ayrı çözülmüş bir `ImageBitmap` olarak verir: bir galerinin kapağı, bir arama çubuğunun önizlemesi, bir bölümün resmi.
+Bir oynatıcının açtıklarını alır (bir yol, bir `file:` URI'si, `headers`'ıyla bir http(s) adresi; Android'de
+`content://`, `fd:N` ve `asset:///` de), milisaniye olarak zamanı ve `maxSize`'ı, uzun kenarın sınırını (öntanımlı 320):
+kare sığacak kadar küçültülür, biçimi korunur, hiç büyütülmez. Ortam okunamıyorsa ya da videosu yoksa null'dır.
+
+`seekMode` hangi kare olduğunu söyler: `SeekMode.EXACT` (öntanımlı) duraklatılmış bir oynatıcının o zamanda gösterdiği
+karedir, öncesindeki anahtar kareden çözülür; `SeekMode.CLOSEST_SYNC` zamana en yakın anahtar karedir, yalnızca o kare
+çözülür — bir galerinin kapaklarının istediği, anahtar kareler saniyelerce aralıklıysa çok daha hızlı (Android'in
+`MediaMetadataRetriever`'ı buna `OPTION_CLOSEST_SYNC` der). Kare bir oynatıcının gösterdiği gibidir: anamorfik bir
+videonun pikselleri biçimlerine göre gerilmiş, bir telefonun dik çekimi dik döndürülmüş, HDR bir SDR resim için ton
+eşlenmiş.
+
+<!-- example: kr/platform/video_cover.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.media.player.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A gallery's cover of a video: the key frame nearest its first second (that frame alone decoded: fast), fitted to
+// 256 px with its shape kept, decoded on a background thread; a grey box until it comes, "No video" where none does.
+@Kompozable
+fun VideoCover(uri: String, modifier: Modifier = Modifier) {
+    var cover by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
+    var missing by remember(uri) { mutableStateOf(false) }
+    LaunchedEffect(uri) {
+        cover = loadVideoThumbnail(uri, positionMs = 1_000, maxSize = 256, seekMode = SeekMode.CLOSEST_SYNC)
+        missing = cover == null
+    }
+    val bitmap = cover
+    if (bitmap != null) {
+        Image(bitmap = bitmap, contentDescription = "Cover", modifier = modifier, contentScale = ContentScale.Crop)
+    } else {
+        Box(modifier.background(Color.LightGray)) {
+            if (missing) Text("No video")
+        }
+    }
+}
+
+// A seek bar's preview: exactly the frame at the time (decoded from the key frame before it).
+suspend fun seekPreview(uri: String, positionMs: Long): ImageBitmap? =
+    loadVideoThumbnail(uri, positionMs, maxSize = 160)
+```
+
+<!-- example: rs/platform/video_cover.rs -->
+```rust
+use kompoz::graphics::ImageBitmap;
+use kompoz::media_player::{SeekMode, load_video_thumbnail};
+use kompoz::prelude::*;
+
+// A gallery's cover of a video: the key frame nearest its first second (that frame alone decoded: fast), fitted to
+// 256 px with its shape kept, decoded on a background thread; a grey box until it comes, "No video" where none does.
+#[kompozable]
+pub fn VideoCover(uri: String, #[default(Modifier)] modifier: Modifier) {
+    let mut cover = remember_keyed(uri.clone(), mutable_state_of(None::<ImageBitmap>));
+    let mut missing = remember_keyed(uri.clone(), mutable_state_of(false));
+    LaunchedEffect(uri.clone(), {
+        cover =
+            kompoz::named_args!(load_video_thumbnail(uri, 1_000, max_size = 256, seek_mode = SeekMode::CLOSEST_SYNC))
+                .await;
+        missing = cover.is_none();
+    });
+    match cover.clone() {
+        Some(bitmap) => {
+            BitmapImage(bitmap, Some("Cover".into()), modifier = modifier, content_scale = ContentScale::Crop)
+        }
+        None => Box(
+            modifier = modifier.background(Color::LightGray),
+            content = || {
+                if missing {
+                    Text("No video");
+                }
+            },
+        ),
+    }
+}
+
+// A seek bar's preview: exactly the frame at the time (decoded from the key frame before it).
+pub async fn seek_preview(uri: String, position_ms: i64) -> Option<ImageBitmap> {
+    kompoz::named_args!(load_video_thumbnail(uri, position_ms, max_size = 160)).await
+}
+```
+
+Kare arka planda bir iş parçacığında çözülürken askıya alınır (arayüz iş parçacığı hiç beklemez); aynı anda birçok
+kapak her biri kendi başına çözülür. Ortamı oynatacak motor onu çözer, kod çözücüsünü oynatırken seçeceği gibi seçerek:
+Linux'ta kendine ait bir GStreamer hattı (GStreamer'ın akış için kod çözücüsü olmadığında KompozR'ın AV1, VP9, VP8 ve
+Theora kod çözücüleri), Windows'ta bir Media Foundation kaynak okuyucusu (IVF ve Ogg için KompozR'ın ayrıştırıcısı ve kod
+çözücüleri), macOS'ta `AVAssetImageGenerator` (AVFoundation'ın açmadıkları için KompozR'ın kod çözücüleri), Android'de
+MediaCodec üzerinden cihazın kod çözücüsü (ya da ExoPlayer'ın `MediaMetadataRetriever`'ı), başsız platformda KompozR'ın
+kod çözücüleri, web'de kendine ait bir `<video>` (başka bir kökenin ortamı CORS ister). Bir videonun onu çözmeden ne
+olduğu — boyutu, uzunluğu, HDR'ı — [`probeMedia`'nın](#bir-ortamın-ne-olduğu) işidir.
+
+İkisi de, Android'in `MediaMetadataRetriever`'ı gibi, herhangi bir iş parçacığından çağrılabilir: bir eşyordamdan ya da
+uygulamanın onları kendi yürütücüsüyle (`block_on`) bekleyen kendi bir iş parçacığından. Platformun motoru sürecindir,
+platform başlarken kurulur; böyle bir iş parçacığı da arayüz iş parçacığının yapacağı gibi çözer ve inceler
+(`probeMedia`'nın süre sınırları o zaman duvar saatinindir; açtığı bir oturum motorunun oturumlarının yaşadığı yerde
+çalışır: ExoPlayer'ınki Java'nın ana iş parçacığında). Platform başlamadan önce böyle bir iş parçacığında henüz motor
+yoktur: `loadVideoThumbnail` null'dır, `probeMedia` yalnızca KompozR'ın kendi okuduğunu söyler ve bu bir kez günlüğe
+yazılır.
 
 ## Log görüntü ve LUT'lar
 
@@ -1938,7 +3579,7 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   `Effect` beklenen yerde bir `Effect`'tir; `TextOverlay` ile `BitmapOverlay` da Kotlin'deki gibi birer
   `TextureOverlay`'dir
   (`setVideoEffects(listOf(HslAdjustment.Builder().adjustSaturation(-100f).build(), Presentation.createForHeight(720)))`,
-  Guava'nın `ImmutableList.of(…)`'u da); şemsiye crate'in prelude'unda efekt ve dönüştürücü sınıfları vardır.
+  Guava'nın `ImmutableList.of(…)`'u da); şemsiye crate'in ön yüklemesinde efekt ve dönüştürücü sınıfları vardır.
 - **HDR.** `Composition::HDR_MODE_KEEP_HDR` (varsayılan) PQ ve HLG videoyu HDR tutar: çıktı, girdinin aktarım
   eğrisinde ve HDR10 üst verisiyle HEVC Main 10'dur; SDR için yapılmış bir `.cube` görünümü ışığa SDR'ın aralığında
   uygulanıp geri getirilir (SDR beyazının ötesindeki parlak yerler parlaklığını korur).
@@ -1951,13 +3592,52 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   kodlayıcılarıyla (varsa donanım kodlayıcıları; istenen biçimin kodlayıcısı yoksa başka biçim, `on_fallback_applied`
   ile söylenir). Dinleyicilere arayüz iş parçacığında söylenir; arayüz iş parçacığı yoksa (bir araç, bir sınama)
   `wait_for_completion()` bekler ve onlara çağıran iş parçacığında söyler.
+- **Yapıldıkça parçalı MP4.** `set_muxer_factory(InAppFragmentedMp4Muxer::Factory(fragment_duration_ms))`
+  (Media3'ün `Muxer.Factory`'si; varsayılan `InAppMp4Muxer::Factory()`, bir MP4 dosyası) parçalı MP4 yazar: başlatma
+  kesimi (`ftyp`, `moov`), ardından her biri bir anahtar karede başlayan, yaklaşık o süredeki parçalar (`moof`,
+  `mdat`) (video her parça süresinde bir anahtar kareyle kodlanır; süre verilmezse 2 sn). `start` onları yapıldıkça
+  dosyaya yazar; `start_to_stream(composition, stream)` uygulamanın bir `impl Write + Send`'ine verir — bir soket, bir
+  HTTP yanıtının gövdesi, bir kanalın göndericisi —, `start_to_file_and_stream` ikisine birden. Her parça (başlatma
+  kesimi, ardından her parça) yapılır yapılmaz dışa aktarmanın iş parçacığında tek bir `write_all` ile bütün olarak
+  yazılır ve boşaltılır (`flush`); böylece bir sunucu onu hemen gönderir, bir oynatıcı dışa aktarma bitmeden başlar.
+  Akışın bir parçayı geri çevirmesi (istemci gitmiş) dışa aktarmayı `ERROR_CODE_MUXING_FAILED` ile bitirir;
+  `cancel()` onu durdurur.
+- **Bir videonun içlerinden başlamak.** Bir kırpmanın başlangıcına (`ClippingConfiguration::set_start_position_ms`)
+  her platformda ondan önceki anahtar kareye atlanarak varılır: dışa aktarma yalnızca o anahtar kareden sonraki
+  resimleri çözer, medyayı hiçbir zaman başından çözmez. Kendisine gönderilen bir akışta atlayan bir oynatıcı
+  (parçalı MP4 parçalarının dizinini taşımaz), uygulamanın yeni konumdan başka bir dışa aktarma başlatmasıdır.
+
+```rust
+use kompoz::media_effect::*;
+use kompoz::media_transformer::*;
+
+// Masaüstündeki bir video 720p H.264 ve AAC'ye küçültülür, telefonun istediği yerden, yapıldıkça akıtılır.
+fn stream_from(uri: &str, position_ms: i64, response_body: impl std::io::Write + Send + 'static) -> Transformer {
+    let clip = ClippingConfiguration::Builder().set_start_position_ms(position_ms).build();
+    let item = EditedMediaItem::Builder(MediaItem::Builder().set_uri(uri).set_clipping_configuration(clip).build())
+        .set_effects(Effects::new(vec![], vec![Presentation::create_for_height(720).into()]))
+        .build();
+    let transformer = Transformer::Builder()
+        .set_video_mime_type(VIDEO_H264)
+        .set_audio_mime_type(AUDIO_AAC)
+        .set_muxer_factory(InAppFragmentedMp4Muxer::Factory(1_000))
+        .build();
+    transformer.start_to_stream(Composition::of_item(item), response_body);
+    transformer // (istemci gitti ya da atladı: transformer.cancel())
+}
+```
 - **Önizleme.** `VideoPlayerState::set_video_effects(effects)` (ExoPlayer'ın `setVideoEffects`'i) oynayan bir videoyu
   aynı efektlerle çizer, HDR'ı HDR tutarak — `VideoPlayerSurface`'in doku kipinde (varsayılan) ve KompozR'ın içine
   çizdiği yerel katmanında (Windows; Android'de KompozR'ın çözücülerinin kareleri); platformun çözücüsünün karelerini
   kendisinin gösterdiği yerde değil.
 
-Dışa aktarma Android'de çalışır (MediaCodec ve MediaMuxer); öteki platformlar dinleyicinin `on_error`'ına orada henüz
-desteklenmediğini söyler (sınırlara bakın).
+Dışa aktarma Android'de (MediaCodec ve MediaMuxer), Linux'ta (GStreamer), Windows'ta (Media Foundation'ın kaynak
+okuyucusu, kodlayıcıları ve hedef yazıcısı) ve macOS'ta (AVFoundation'ın AVAssetReader'ı ve AVAssetWriter'ı,
+VideoToolbox'ın ve AudioToolbox'ın kodlayıcıları) çalışır; öteki platformlar dinleyicinin `on_error`'ına orada henüz
+desteklenmediğini söyler (sınırlara bakın). Parçalı MP4'ü Android'de ve Linux'ta KompozR'ın kendi birleştiricisi
+yazar (MediaMuxer ve GStreamer'ın `mp4mux`'u, bir uygulamanın yapıldıkça alabileceği parçalar yazmaz), Windows'ta
+Media Foundation'ın parçalı MP4 hedefi, macOS 11 ve sonrasında AVAssetWriter'ın kesimleri; her birinin ne yazdığını
+[parçalı MP4 başvurusu](../../reference/tr/fragmented-mp4.md) söyler.
 
 ## Pencerenin içinde mpv
 
@@ -1982,15 +3662,15 @@ sonucunu bekleyen `commandAsync`, `events` (mpv'nin olaylarının akışı: dosy
 atlamalar, günlük iletileri…) ve örneğin kendisi için `state.mpv`. mpv'nin reddettiği bir komut ya da oynatamadığı bir
 dosya durumun `error`'ıdır.
 
-<!-- example: kt/platform/mpv.kt -->
+<!-- example: kr/platform/mpv.kr -->
 ```kotlin
 package guide.platform
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.mpv.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.mpv.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // A video played by mpv in the window: libmpv loaded as the app runs, the picture drawn as the app's content, the
 // position and the pause followed as states, a property and a command of mpv's own at hand. Where libmpv can't be
@@ -2001,7 +3681,10 @@ fun MpvScreen(url: String) {
     LaunchedEffect(url) { mpv.load(url) }
     Column(modifier = Modifier.fillMaxSize()) {
         MpvPlayer(mpv, modifier = Modifier.fillMaxWidth().weight(1f), surfaceType = MpvSurfaceType.Texture)
-        Slider(value = mpv.progress, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
+        // The slider shows the position as mpv tells it; a drag seeks.
+        val position = rememberSliderState()
+        position.value = mpv.progress
+        Slider(state = position, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
         Row {
             Button(onClick = { mpv.togglePause() }) { Text(if (mpv.isPaused) "Play" else "Pause") }
             Button(onClick = { mpv.command(listOf("cycle", "sub")) }) { Text("Subtitles") }
@@ -2034,12 +3717,11 @@ pub fn MpvScreen(url: String) {
                 modifier = Modifier.fill_max_width().weight(1.0),
                 surface_type = MpvSurfaceType::Texture,
             );
+            // The slider shows the position as mpv tells it; a drag seeks.
+            let position = remember_slider_state();
+            position.set_value(mpv.progress());
             let m = mpv.clone();
-            Slider(
-                value = mpv.progress(),
-                on_value_change = move |p: f32| m.seek_to_percent(f64::from(p) * 100.0),
-                enabled = mpv.is_seekable(),
-            );
+            StateSlider(position, move |p: f32| m.seek_to_percent(f64::from(p) * 100.0), enabled = mpv.is_seekable());
             Row(content = || {
                 let m = mpv.clone();
                 Button(
@@ -2075,7 +3757,7 @@ Resmin nasıl gösterildiğini `VideoPlayerSurface`'inki gibi `surfaceType` söy
   OpenGL ile KompozR'ın Vulkan çizicisinin içe aldığı dmabuf'lara çizer (kopyasız; çizicinin GPU'sunda), olmazsa belleğe
   geri okunan bir dokuya; Windows ve macOS'ta mpv'nin yazılım çizicisi çizer (işlemcinin: küçük videolara yeter,
   büyüklerde yavaştır). Hangisi olduğunu `state.videoOutput` söyler.
-- **`MpvSurfaceType.NativeLayer`**: resim pencerenin yerel bir katmanında, sistemin birleştirdiği; composable onun
+- **`MpvSurfaceType.NativeLayer`**: resim pencerenin yerel bir katmanında, sistemin birleştirdiği; oluşturulabilir işlev onun
   üzerinde bir deliktir (uygulamanın üzerine çizdiği resmin üzerinde görünür; KompozR'ın kırpmaları, dönüşümleri ve
   saydamlığı ona ulaşmaz). X11'de katmanın içinde mpv'nin kendi penceresidir (mpv'nin `wid`'i: kendi video çıkışı,
   kendi zamanlaması ve donanım çözmesi); Wayland'de katmanın, mpv'nin render API'sinin EGL ile içine çizdiği bir alt
@@ -2083,7 +3765,9 @@ Resmin nasıl gösterildiğini `VideoPlayerSurface`'inki gibi `surfaceType` söy
 
 Bir durumun videosunu bir anda bir `MpvPlayer` gösterir (mpv'nin bir video çıkışı vardır); hiçbiri göstermezken mpv
 resimsiz oynamayı sürdürür (`vo=null`). Donanımla çözme mpv'nindir (varsayılan `hwdec=auto-safe`); mpv'nin kendi klavye
-ve fare bağları ile ekran denetimcisi kapalıdır: onu uygulamanın arayüzü sürer. mpv bir masaüstü oynatıcısıdır:
+ve fare bağları ile ekran denetimcisi kapalıdır: onu uygulamanın arayüzü sürer. Sesi sistemin ses karıştırıcısında
+uygulamanın adıyla görünür (`audio-client-name`; yoksa mpv'nin "mpv"si; uygulamanın bir `audio-client-name`
+seçeneği buna üstün gelir). mpv bir masaüstü oynatıcısıdır:
 Android'de ve web'de `load` başarısız olur, `isMpvAvailable()` `false`'tur, `mpvUnavailableReason()` nedenini söyler
 (orada KompozR'ın kendi motoru oynatır).
 
@@ -2114,16 +3798,16 @@ dönünce önceki yerleşimine), `FullscreenEffect()` de oluşturuldukça tam ek
 Fullscreen API'dir (tarayıcıların istediği gibi bir basıştan), Android'de sistem çubukları gizlenir (sürükleyici
 kip: kaydırınca bir anlığına görünürler).
 
-<!-- example: kt/platform/desktop_services.kt -->
+<!-- example: kr/platform/desktop_services.kr -->
 ```kotlin
 package guide.platform
 
 import kotlinx.coroutines.launch
-import plyg.kompozr.folder.watch.*
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.*
+import dev.kompozr.folder.watch.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
 
 // An inbox folder followed as files come and go (the system's own notifications, a burst told at once), its newest
 // file shown selected in the file manager, the user's Downloads folder named, and the window taken full screen.
@@ -2240,3 +3924,77 @@ Rust'taki adları: `FolderWatchEffect`, `FolderWatcher::start`, `FolderEvent` (t
 `from()` ve `to()` Kotlin'in metinleridir), `user_directory` (`user_directory_path`: bir `PathBuf`), `show_in_folder`,
 `open_uri_for_result`, `LocalWindowFullscreen`, `FullscreenEffect`. Kendi platformunuz arka uçlarını
 `set_folder_watch_backend`, `set_user_dirs_backend` ve `set_shell_backend` ile verir.
+
+## Başka bir uygulamayı açmak
+
+`openApp(packageName)` yüklü başka bir uygulamayı başlatıcının açtığı gibi açar — Android'in
+`context.packageManager.getLaunchIntentForPackage(packageName)` ile aldığı niyet `FLAG_ACTIVITY_NEW_TASK` ile ve ek
+veri olmadan başlatılır —, böylece çalışan bir uygulama bırakıldığı hâliyle öne gelir (başka bir uygulamaya az önce
+ileti gönderen bir uygulama onu öne getirir). Bir tıklamadan ya da bir etkiden çağrılır, hemen yanıt verir:
+`OpenAppResult.Opened`; uygulama yüklü değilse, başlatıcı etkinliği yoksa ya da sizinkine görünmüyorsa `NotFound`;
+sistemin sözleriyle `Failed` (bir `SecurityException` ya da paket adı olmayan bir ad: `com.example.gallery`);
+uygulamaları paket adıyla bilmeyen masaüstlerinde ve web'de `Unsupported`. Android 11'den bu yana bir uygulama
+yalnızca bildirdiği uygulamaları görür: açtığı her birini `Cargo.toml` dosyasında adlandırın, kompoz aracı onu
+manifestin `<queries>` öğesine koyar (manifest standardının `android.queries.packages` anahtarı; asla
+`QUERY_ALL_PACKAGES` değil):
+
+```toml
+[package.metadata.kompoz.android.queries]
+packages = ["com.example.gallery"]
+```
+
+<!-- example: kr/platform/open_app.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A message sent to the gallery app, then the gallery brought to the front, as the launcher opens it (its package
+// named in the app's [package.metadata.kompoz.android.queries], so Android 11+ lets the app see it).
+@Kompozable
+fun ShowInGallery(send: () -> Unit) {
+    var status by remember { mutableStateOf("") }
+    Button(onClick = {
+        send()
+        status = when (val opened = openApp("com.example.gallery")) {
+            OpenAppResult.Opened -> ""
+            OpenAppResult.NotFound -> "Install the gallery to see it there"
+            OpenAppResult.Unsupported -> "Open the gallery yourself"
+            else -> "The gallery didn't open: $opened"
+        }
+    }) { Text("Show in the gallery") }
+    if (status.isNotEmpty()) Text(status)
+}
+```
+
+<!-- example: rs/platform/open_app.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A message sent to the gallery app, then the gallery brought to the front, as the launcher opens it (its package
+// named in the app's [package.metadata.kompoz.android.queries], so Android 11+ lets the app see it).
+#[kompozable]
+pub fn ShowInGallery(send: impl Fn() + Clone + 'static) {
+    let mut status = remember(mutable_state_of(String::new()));
+    Button(
+        on_click = {
+            send();
+            status = match open_app("com.example.gallery") {
+                OpenAppResult::Opened => String::new(),
+                OpenAppResult::NotFound => "Install the gallery to see it there".to_string(),
+                OpenAppResult::Unsupported => "Open the gallery yourself".to_string(),
+                OpenAppResult::Failed(why) => format!("The gallery didn't open: {why}"),
+            };
+        },
+        content = { Text("Show in the gallery") },
+    );
+    if !status.is_empty() {
+        Text(status);
+    }
+}
+```
+
+Rust'taki adları: `open_app` (herhangi bir `AsRef<str>`), `OpenAppResult` (`Failed(String)`). Kendi platformunuz onu
+`ShellBackend::open_app` ile yanıtlar (yapamadığı yerde `Unsupported`).

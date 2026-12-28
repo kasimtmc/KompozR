@@ -5,6 +5,10 @@
 //!
 //! Offsets are UTF-8 bytes: a move by a character steps over a grapheme cluster (Compose's character
 //! BreakIterator), a word move searches the layout's words character by character (Compose's UTF-16 unit by unit).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/selection/TextPreparedSelection.kt` (Copyright
+//! 2021 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::text::text_layout_result_proxy::TextLayoutResultProxy;
 use kompoz_graphics::{Offset, Rect};

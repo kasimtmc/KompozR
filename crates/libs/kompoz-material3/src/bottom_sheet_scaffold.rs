@@ -3,6 +3,9 @@
 //! and its state ([`BottomSheetScaffoldState`], [`remember_bottom_sheet_scaffold_state`],
 //! [`remember_standard_bottom_sheet_state`], deprecated by material3 1.5.0-alpha20 for
 //! [`remember_bottom_sheet_state`](crate::remember_bottom_sheet_state)).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/BottomSheetScaffold.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated rememberStandardBottomSheetState is defined here)
 #![allow(deprecated)]

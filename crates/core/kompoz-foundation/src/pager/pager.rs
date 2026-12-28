@@ -1,6 +1,9 @@
 //! `HorizontalPager` and `VerticalPager` (Compose's Pager.kt): pages of a page size laid out lazily, snapping to
 //! a page when let go; [`PagerDefaults`] (the snapping fling, the pages' nested scroll connection); the pager's
 //! paging semantics.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/pager/Pager.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::layout_info::{PageSize, PagerSnapDistance};
 use super::lazy_layout_pager::Pager;
@@ -33,11 +36,13 @@ use std::sync::Arc;
 /// `user_scroll_enabled`; `key` keeps a page's state and its place as pages change; `page_nested_scroll_connection`
 /// is what scrolls inside a page meet first ([`PagerDefaults::page_nested_scroll_connection`]); `overscroll_effect`
 /// (`None`: `remember_overscroll_effect()`; `Some(None)`: none).
+///
+/// Kotlin: `HorizontalPager(flingBehavior: TargetedFlingBehavior = PagerDefaults.flingBehavior(state = state), pageNestedScrollConnection: NestedScrollConnection = PagerDefaults.pageNestedScrollConnection(state, Orientation.Horizontal), overscrollEffect: OverscrollEffect? = rememberOverscrollEffect())`
 #[kompozable]
 pub fn HorizontalPager(
     state: PagerState,
     #[default(Modifier)] modifier: Modifier,
-    #[default(PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0)))] content_padding: PaddingValues,
+    #[default(PaddingValues::all(Dp(0.0)))] content_padding: PaddingValues,
     #[default(PageSize::Fill)] page_size: PageSize,
     #[default(PagerDefaults::BeyondViewportPageCount)] beyond_viewport_page_count: i32,
     #[default(Dp(0.0))] page_spacing: Dp,
@@ -86,11 +91,13 @@ pub fn HorizontalPager(
 
 /// A pager turning vertically (Compose's `VerticalPager`): as [`HorizontalPager`], along its height;
 /// `horizontal_alignment` aligns the pages across.
+///
+/// Kotlin: `VerticalPager(flingBehavior: TargetedFlingBehavior = PagerDefaults.flingBehavior(state = state), pageNestedScrollConnection: NestedScrollConnection = PagerDefaults.pageNestedScrollConnection(state, Orientation.Vertical), overscrollEffect: OverscrollEffect? = rememberOverscrollEffect())`
 #[kompozable]
 pub fn VerticalPager(
     state: PagerState,
     #[default(Modifier)] modifier: Modifier,
-    #[default(PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0)))] content_padding: PaddingValues,
+    #[default(PaddingValues::all(Dp(0.0)))] content_padding: PaddingValues,
     #[default(PageSize::Fill)] page_size: PageSize,
     #[default(PagerDefaults::BeyondViewportPageCount)] beyond_viewport_page_count: i32,
     #[default(Dp(0.0))] page_spacing: Dp,

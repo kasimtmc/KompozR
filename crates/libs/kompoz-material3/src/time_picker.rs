@@ -16,6 +16,10 @@
 //! where they are asked for. Compose's overloads taking `shapes` (and a `toggle`) are functions of their own:
 //! [`ShapedTimePicker`], [`ShapedTimeInput`], [`ToggleTimeInput`], [`TimeScroll`], [`ToggleTimeScroll`] (in Kotlin's
 //! syntax all `TimePicker(…)`, `TimeInput(…)`, `TimeScroll(…)`).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/TimePicker.kt` (Copyright
+//! 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::button::{ButtonDefaults, TextButton, corner_based_shape_of};
 use crate::calendar_locale::{default_locale, to_local_string_min};

@@ -13,7 +13,8 @@ use std::collections::BTreeMap;
 
 const MICROS: f64 = 1_000_000.0;
 
-/// An ISO 8601 duration (`PT1H2M3.5S`, `P1DT2H`) in seconds.
+/// An ISO 8601 duration (`PT1H2M3.5S`, `P1DT2H`) in seconds; none for one that isn't (or a number of seconds
+/// past a double's range).
 pub fn parse_duration(text: &str) -> Option<f64> {
     let t = text.trim();
     let negative = t.starts_with('-');
@@ -39,37 +40,71 @@ pub fn parse_duration(text: &str) -> Option<f64> {
             }
         }
     }
-    number.is_empty().then_some(if negative { -total } else { total })
+    (number.is_empty() && total.is_finite()).then_some(if negative { -total } else { total })
 }
 
-/// An ISO 8601 date and time (`2024-05-01T10:00:00.5Z`, `+02:00` offsets) in Unix milliseconds.
+/// An ISO 8601 date and time, as XML Schema's `dateTime` writes it (`2024-05-01T10:00:00.5Z`, `+02:00` offsets,
+/// none: UTC), in Unix milliseconds; none for one that isn't: a field not of digits or out of its range (months 1
+/// to 12, the month's days, hours to 24:00:00, minutes and seconds below 60, offsets to 14:00), or a time further
+/// from 1970 than an `i64` of milliseconds reaches.
 pub fn parse_date_time(text: &str) -> Option<i64> {
+    // (decimal digits only: `str::parse` would take a sign, and a float's `inf`, `NaN` or `1e3`)
+    fn digits(text: &str) -> Option<i64> {
+        if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        text.parse().ok()
+    }
     let t = text.trim();
     let (date, time) = t.split_once('T')?;
     let mut d = date.split('-');
-    let (y, m, day): (i64, i64, i64) = (d.next()?.parse().ok()?, d.next()?.parse().ok()?, d.next()?.parse().ok()?);
+    let (y, m, day) = (digits(d.next()?)?, digits(d.next()?)?, digits(d.next()?)?);
+    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    let month_days = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if d.next().is_some() || !(1..=12).contains(&m) || !(1..=month_days[m as usize - 1]).contains(&day) {
+        return None;
+    }
     let (clock, offset_s) = if let Some(c) = time.strip_suffix('Z') {
         (c, 0)
     } else if let Some(at) = time.rfind(['+', '-']) {
         let (c, o) = time.split_at(at);
         let sign = if o.starts_with('-') { -1 } else { 1 };
         let mut parts = o[1..].split(':');
-        let (h, mi): (i64, i64) = (parts.next()?.parse().ok()?, parts.next().unwrap_or("0").parse().ok()?);
+        let (h, mi) = (digits(parts.next()?)?, parts.next().map_or(Some(0), digits)?);
+        if parts.next().is_some() || mi >= 60 || h.checked_mul(60)?.checked_add(mi)? > 14 * 60 {
+            return None;
+        }
         (c, sign * (h * 3600 + mi * 60))
     } else {
         (time, 0)
     };
     let mut c = clock.split(':');
-    let (h, mi): (i64, i64) = (c.next()?.parse().ok()?, c.next()?.parse().ok()?);
-    let s: f64 = c.next().unwrap_or("0").parse().ok()?;
-    // Days from the civil date (Howard Hinnant's algorithm).
+    let (h, mi) = (digits(c.next()?)?, digits(c.next()?)?);
+    let s = match c.next() {
+        // (whole seconds' digits, then a fraction's)
+        Some(s) => {
+            let (whole, fraction) = s.split_once('.').unwrap_or((s, "0"));
+            if digits(whole).is_none() || fraction.is_empty() || !fraction.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            s.parse::<f64>().ok()?
+        }
+        None => 0.0,
+    };
+    if c.next().is_some() || mi >= 60 || s >= 60.0 || h > 24 || (h == 24 && (mi > 0 || s > 0.0)) {
+        return None;
+    }
+    // Days from the civil date (Howard Hinnant's algorithm), in i128: a year of 18 digits is a time beyond reach,
+    // not an overflow.
+    let (y, m, day) = (i128::from(y), i128::from(m), i128::from(day));
     let (y2, m2) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
     let era = y2.div_euclid(400);
     let yoe = y2 - era * 400;
     let doy = (153 * m2 + 2) / 5 + day - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     let days = era * 146_097 + doe - 719_468;
-    Some(((days * 86400 + h * 3600 + mi * 60 - offset_s) as f64 * 1000.0 + s * 1000.0).round() as i64)
+    let whole_s = days * 86400 + i128::from(h * 3600 + mi * 60 - offset_s);
+    i64::try_from(whole_s * 1000 + (s * 1000.0).round() as i128).ok()
 }
 
 fn children<'a, 'i>(node: Node<'a, 'i>, name: &'a str) -> impl Iterator<Item = Node<'a, 'i>> + 'a {
@@ -130,8 +165,12 @@ impl<'a, 'i> Segmenting<'a, 'i> {
     }
 }
 
-/// `$RepresentationID$`, `$Bandwidth$`, `$Number$`, `$Time$` (each with an optional `%0<n>d` width) and `$$`
-/// replaced in a template.
+/// The widest a template's `%0<n>d` pads a number to: past a `u64`'s 20 digits it adds only zeros, and a width of
+/// millions would be that many bytes in each of a representation's segment URLs (as many as `MAX_SEGMENTS`).
+const MAX_WIDTH: usize = 64;
+
+/// `$RepresentationID$`, `$Bandwidth$`, `$Number$`, `$Time$` (each with an optional `%0<n>d` width, at most
+/// 64) and `$$` replaced in a template; an identifier of another name or width is left as it is written.
 pub fn expand_template(template: &str, id: &str, bandwidth: u64, number: u64, time: u64) -> String {
     let mut out = String::with_capacity(template.len() + 8);
     let mut rest = template;
@@ -147,7 +186,11 @@ pub fn expand_template(template: &str, id: &str, bandwidth: u64, number: u64, ti
             Some(p) => (&token[..p], Some(&token[p..])),
             None => (token, None),
         };
+        let width = format
+            .and_then(|f| f.strip_prefix("%0"))
+            .and_then(|f| f.trim_end_matches(['d', 'i', 'u']).parse::<usize>().ok());
         let value = match name {
+            _ if width.is_some_and(|w| w > MAX_WIDTH) => None,
             "" => Some("$".to_string()),
             "RepresentationID" => Some(id.to_string()),
             "Bandwidth" => Some(bandwidth.to_string()),
@@ -156,15 +199,10 @@ pub fn expand_template(template: &str, id: &str, bandwidth: u64, number: u64, ti
             _ => None,
         };
         match value {
-            Some(v) => {
-                let width = format
-                    .and_then(|f| f.strip_prefix("%0"))
-                    .and_then(|f| f.trim_end_matches(['d', 'i', 'u']).parse::<usize>().ok());
-                match width {
-                    Some(w) if name != "RepresentationID" => out.push_str(&format!("{v:0>w$}")),
-                    _ => out.push_str(&v),
-                }
-            }
+            Some(v) => match width {
+                Some(w) if name != "RepresentationID" => out.push_str(&format!("{v:0>w$}")),
+                _ => out.push_str(&v),
+            },
             None => {
                 out.push('$');
                 out.push_str(token);
@@ -254,7 +292,9 @@ pub fn parse_mpd(text: &str, url: &str, now_ms: i64) -> Result<Presentation, Str
             .or_else(|| next_start.map(|n| n - start))
             .or_else(|| total.map(|t| t - start));
         previous_end = start + duration.unwrap_or(0.0);
-        let availability = Availability { dynamic, now_in_period: (now_ms - ast_ms) as f64 / 1000.0 - start, depth };
+        // (in f64: an availability start time may be any i64 of milliseconds, a difference past an i64's range)
+        let now_in_period = (now_ms as f64 - ast_ms as f64) / 1000.0 - start;
+        let availability = Availability { dynamic, now_in_period, depth };
         let period_base = base_of(*period, &mpd_base);
         let period_seg = Segmenting::default().merge(*period);
         for stream in children(*period, "EventStream") {
@@ -426,12 +466,13 @@ fn segments_of(
     let timescale = seg.number("timescale").unwrap_or(1).max(1) as f64;
     let pto = seg.number("presentationTimeOffset").unwrap_or(0) as f64;
     let start_number = seg.number("startNumber").unwrap_or(1);
-    let to_us = |t: f64| ((period_start + (t - pto) / timescale) * MICROS).round() as i64;
+    // (µs as an f64: differences of times are taken before they are made integers, which saturate)
+    let to_us = |t: f64| ((period_start + (t - pto) / timescale) * MICROS).round();
     let mut info =
         SegmentInfo { init: None, segments: Vec::new(), index: None, pto_seconds: pto / timescale, max_duration: 0.0 };
     let make = |url: String, t: f64, d: f64, number: u64| {
         let start = to_us(t);
-        let mut s = Segment::new(url, start, to_us(t + d) - start, number);
+        let mut s = Segment::new(url, start as i64, (to_us(t + d) - start) as i64, number);
         s.time = Some(t as u64);
         s
     };
@@ -443,10 +484,11 @@ fn segments_of(
         let mut out = Vec::new();
         let mut time = 0.0;
         for (i, s) in entries.iter().enumerate() {
-            if let Some(t) = s.attribute("t").and_then(|t| t.parse::<f64>().ok()) {
-                time = t;
+            // (`t` and `d` are unsigned integers, `r` an integer: the schema's types)
+            if let Some(t) = s.attribute("t").and_then(|t| t.parse::<u64>().ok()) {
+                time = t as f64;
             }
-            let d: f64 = s.attribute("d").and_then(|d| d.parse().ok()).unwrap_or(0.0);
+            let d = s.attribute("d").and_then(|d| d.parse::<u64>().ok()).unwrap_or(0) as f64;
             if d <= 0.0 {
                 continue;
             }
@@ -457,10 +499,11 @@ fn segments_of(
                 let until = entries
                     .get(i + 1)
                     .and_then(|n| n.attribute("t"))
-                    .and_then(|t| t.parse::<f64>().ok())
+                    .and_then(|t| t.parse::<u64>().ok())
+                    .map(|t| t as f64)
                     .or(end_time)
                     .unwrap_or(time + d);
-                (((until - time) / d).ceil() as i64 - 1).max(0)
+                (((until - time) / d).ceil() - 1.0).max(0.0) as i64
             };
             // (as many as `MAX_SEGMENTS` all told)
             for _ in 0..=repeats.min((MAX_SEGMENTS - out.len()) as i64 - 1) {
@@ -514,18 +557,19 @@ fn segments_of(
                 }
                 info.max_duration = d / timescale;
                 let (first, count) = if availability.dynamic {
-                    // Segments whose end has passed, within the time-shift window.
+                    // Segments whose end has passed, within the time-shift window (counted in f64, made integers
+                    // once: a time an MPD says may be any number of seconds).
                     let now = availability.now_in_period * timescale;
-                    let last = ((now / d).floor() as i64 - 1).max(-1);
+                    let last = ((now / d).floor() - 1.0).max(-1.0);
                     let from = match availability.depth {
-                        Some(depth) => (((now - depth * timescale) / d).floor() as i64).max(0),
-                        None => 0,
+                        Some(depth) => ((now - depth * timescale) / d).floor().max(0.0),
+                        None => 0.0,
                     };
                     let last = match period_duration {
-                        Some(pd) => last.min(((pd * timescale) / d).ceil() as i64 - 1),
+                        Some(pd) => last.min(((pd * timescale) / d).ceil() - 1.0),
                         None => last,
                     };
-                    (from, (last - from + 1).max(0))
+                    (from as i64, (last - from + 1.0).max(0.0) as i64)
                 } else {
                     let pd = period_duration.ok_or("DASH: a period of unknown duration")?;
                     (0, ((pd * timescale) / d - 1e-9).ceil().max(0.0) as i64)
@@ -537,8 +581,8 @@ fn segments_of(
                     let mut s = make(url, t, d, number);
                     // The last segment ends with the period.
                     if let Some(pd) = period_duration {
-                        let end = ((period_start + pd) * MICROS).round() as i64;
-                        s.duration_us = s.duration_us.min(end - s.start_us).max(0);
+                        let end = ((period_start + pd) * MICROS).round();
+                        s.duration_us = s.duration_us.min((end - s.start_us as f64) as i64).max(0);
                     }
                     info.segments.push(s);
                 }
@@ -623,6 +667,48 @@ mod tests {
         assert_eq!(parse_date_time("1970-01-01T00:00:01Z"), Some(1000));
         assert_eq!(parse_date_time("2024-05-01T10:00:00.5Z"), Some(1_714_557_600_500));
         assert_eq!(parse_date_time("2024-05-01T12:00:00+02:00"), Some(1_714_557_600_000));
+        assert_eq!(parse_date_time("2024-02-29T24:00:00-00:30"), Some(1_709_253_000_000));
+        assert_eq!(parse_duration(&format!("P{}Y", "9".repeat(400))), None);
+    }
+
+    #[test]
+    fn dates_out_of_range_are_refused() {
+        // (the weekly fuzz run's input, run 51679848052: an offset of 3333333333333333 hours overflowed)
+        assert_eq!(parse_date_time("0-0-2T3333333333\0\0\0?-3333333333333333"), None);
+        assert_eq!(parse_date_time("2024-05-01T10:00:00-3333333333333333"), None);
+        for bad in [
+            "2024-05-01T10:00:00+15:00",
+            "2024-05-01T10:00:00+02:60",
+            "2024-05-01T10:00:00+-2:00",
+            "2024-13-01T10:00:00Z",
+            "2024-00-01T10:00:00Z",
+            "2023-02-29T10:00:00Z",
+            "2024-05-01T25:00:00Z",
+            "2024-05-01T24:00:01Z",
+            "2024-05-01T10:60:00Z",
+            "2024-05-01T10:00:60Z",
+            "2024-05-01T10:00:inf",
+            "2024-05-01T10:00:1e1Z",
+            "2024-05-01T10:00:05.Z",
+            "+2024-05-01T10:00:00Z",
+            "2024-05-01-01T10:00:00Z",
+            "999999999999999999-12-31T23:59:59Z",
+        ] {
+            assert_eq!(parse_date_time(bad), None, "{bad}");
+        }
+        // (the furthest an i64 of milliseconds reaches: year 292278994)
+        assert_eq!(parse_date_time("292278994-08-17T07:12:55.807Z"), Some(i64::MAX));
+        assert_eq!(parse_date_time("292278994-08-17T07:12:55.808Z"), None);
+    }
+
+    #[test]
+    fn a_far_availability_start_or_timeline_is_no_overflow() {
+        // (tests/media/fuzz/far-times.mpd: a period starting and lasting minus 10^19 seconds, counted from an
+        // availability start at the furthest time there is; its segment counts overflowed)
+        let mpd = std::fs::read_to_string(format!("{FIXTURES}/../fuzz/far-times.mpd")).unwrap();
+        let live = parse_mpd(&mpd, "https://example.com/live.mpd", 1_700_000_000_000).unwrap();
+        assert!(live.tracks.iter().all(|t| t.segments.len() <= MAX_SEGMENTS));
+        let _ = parse_mpd(&mpd.replace("dynamic", "static"), "https://example.com/live.mpd", 1_700_000_000_000);
     }
 
     #[test]
@@ -630,6 +716,12 @@ mod tests {
         assert_eq!(expand_template("$RepresentationID$/seg-$Number%05d$.m4s", "v1", 0, 42, 0), "v1/seg-00042.m4s");
         assert_eq!(expand_template("t$Time$-$Bandwidth$$$.m4s", "x", 800, 0, 9000), "t9000-800$.m4s");
         assert_eq!(expand_template("$Unknown$.m4s", "x", 0, 0, 0), "$Unknown$.m4s");
+        // (a width past 64: not padded to, the identifier left as written)
+        assert_eq!(expand_template("$Number%064d$", "x", 0, 7, 0), format!("{:0>64}", 7));
+        assert_eq!(
+            expand_template("$Number%065d$/$Time%09999999999999d$", "x", 0, 7, 0),
+            "$Number%065d$/$Time%09999999999999d$"
+        );
     }
 
     // Nucleus's fixtures: dash.mpd, dash-tracks.mpd, dash-events.mpd.

@@ -4,6 +4,9 @@
 //!
 //! The offsets checked are the texts' character boundaries (KompozR's offsets are UTF-8 bytes on character
 //! boundaries; Compose checks each UTF-16 index).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/ValidatingOffsetMapping.kt` (Copyright 2022 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_text::AnnotatedString;
 use kompoz_text::input::{MapOffsets, OffsetMapping, TransformedText, VisualTransformation};

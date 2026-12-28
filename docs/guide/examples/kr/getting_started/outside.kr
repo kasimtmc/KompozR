@@ -1,0 +1,18 @@
+// A type the prelude doesn't bring into scope, imported by its module path, as its Rust path is.
+
+package guide.start
+
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.AnnotatedString
+import dev.kompozr.ui.platform.ClipboardManager
+
+fun copyGreeting(clipboard: ClipboardManager, name: String) {
+    clipboard.setText(AnnotatedString("Hello, $name!"))
+}
+
+@Kompozable
+fun CopyGreeting(name: String) {
+    val clipboard: ClipboardManager = LocalClipboardManager.current
+    Button(onClick = { copyGreeting(clipboard, name) }) { Text("Copy the greeting") }
+}

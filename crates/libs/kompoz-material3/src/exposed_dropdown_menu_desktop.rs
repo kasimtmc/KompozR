@@ -2,6 +2,10 @@
 //! window's bounds (its container's size), following them as they change, and whether the menu's popup takes the
 //! focus by its anchor's type — or, where the popups follow Android ([`LocalWindowBehavior`]), Android's actual
 //! (ExposedDropdownMenu.android.kt) of that last one, whose popup also lets a touch outside it through.
+//!
+//! Translated from Compose Multiplatform's `androidx/compose/material3/ExposedDropdownMenu.skiko.kt` (Copyright 2023
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::exposed_dropdown_menu::ExposedDropdownMenuAnchorType;
 use crate::internal::accessibility_service_state_provider::remember_accessibility_service_state;

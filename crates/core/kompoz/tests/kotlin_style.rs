@@ -6,7 +6,7 @@
 //! (`remember(interactionSource) { MutableStyleState(interactionSource) }`, `styleable(styleState) { shape(…);
 //! background(…); focused { animate(spec) { background(…); border(…) } } }`), styles combined (`Style(a, b)`,
 //! `a then b`, the empty `Style`), composition locals read in a style (`LocalX.currentValue`) and the state read
-//! (`state.isPressed`); and in a `.kt` file (kompoz_file!) the same. The behaviour crates/core/kompoz-foundation/tests/
+//! (`state.isPressed`); and in a `.kr` file (kompoz_file!) the same. The behaviour crates/core/kompoz-foundation/tests/
 //! style.rs checks in Rust.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -422,7 +422,7 @@ fn locals_and_the_state_read_in_a_style() {
 
 // ---- kompoz_file! ------------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/style.kt");
+kompoz_file!("tests/kr/style.kr");
 
 fn a_kt_files_styles() {
     let rule = KompozTestRule::new(StyleFile);
@@ -434,8 +434,9 @@ fn a_kt_files_styles() {
     // (its layer moved 4 dp right, the content 8 dp in by the padding)
     let inside = bounds(&rule, "kart iç");
     assert_eq!((inside.left, inside.top, inside.width()), (12.0, 4.0, 48.0));
-    // (a drop shadow under it)
+    // (a drop shadow under it: `Shadow(radius = 2.dp, …)`, ui.graphics.shadow's, 2 px at density 1)
     assert_eq!(c.shadows.len(), 1);
+    assert_eq!(c.shadows[0].shadow.blur_radius, 2.0);
     let center = card.center();
     rule.host().pointer_move(center, -1, 0);
     rule.wait_for_idle();

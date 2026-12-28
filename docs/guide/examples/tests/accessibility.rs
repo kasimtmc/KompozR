@@ -8,7 +8,7 @@ use kompoz::test::{KompozTestRule, is_heading};
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/accessibility/settings.kt");
+    kompoz_file!("kr/accessibility/settings.kr");
 }
 
 #[path = "../rs/accessibility/settings.rs"]

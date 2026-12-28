@@ -3,20 +3,17 @@
 //! syntax and in Rust, composed headless, typed into.
 
 #![allow(non_snake_case)]
-// (the guide writes Material's value-based text fields and value sliders, the Compose code most apps still have,
-// which Compose deprecated for the state-based ones: their uses warn since `#[deprecated]` reaches callers)
-#![allow(deprecated)]
 
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/text_input/styled.kt");
-    kompoz_file!("kt/text_input/field.kt");
-    kompoz_file!("kt/text_input/smooth.kt");
-    kompoz_file!("kt/text_input/keys.kt");
-    kompoz_file!("kt/text_input/console.kt");
+    kompoz_file!("kr/text_input/styled.kr");
+    kompoz_file!("kr/text_input/field.kr");
+    kompoz_file!("kr/text_input/smooth.kr");
+    kompoz_file!("kr/text_input/keys.kr");
+    kompoz_file!("kr/text_input/console.kr");
 }
 
 #[path = "../rs/text_input/console.rs"]
@@ -57,9 +54,13 @@ fn name_field(content: impl Content + 'static) {
     rule.on_node_with_text("Name").perform_text_input("Grace");
     rule.on_node_with_text("5 / 20").assert_exists();
     rule.on_node_with_text("Hello, Grace").assert_exists();
-    // (no more than 20 characters kept)
+    // (an edit that would make it longer than 20 characters refused whole, as Compose's maxLength does)
     rule.on_node_with_text("Grace").perform_text_input(" Brewster Murray Hopper");
-    rule.on_node_with_text("20 / 20").assert_exists();
+    rule.on_node_with_text("5 / 20").assert_exists();
+    rule.on_node_with_text("Hello, Grace").assert_exists();
+    rule.on_node_with_text("Grace").perform_text_input(" Hopper");
+    rule.on_node_with_text("12 / 20").assert_exists();
+    rule.on_node_with_text("Hello, Grace Hopper").assert_exists();
 }
 
 fn field_kotlin() {

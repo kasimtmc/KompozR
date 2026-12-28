@@ -2,20 +2,20 @@
 
 Screen readers and other assistive technologies read the *semantics tree*: what each element is, says, holds and does. KompozR gives it to each platform's own accessibility API: AT-SPI on Linux (Orca), UI Automation on Windows (Narrator, NVDA), NSAccessibility on macOS (VoiceOver), Android's accessibility nodes (TalkBack) and ARIA in the web page's DOM. Material's and foundation's components describe themselves; your own UI says what it is with `Modifier.semantics`, and with `clickable`, `toggleable` and `selectable`, which give their role and state.
 
-<!-- example: kt/accessibility/settings.kt -->
+<!-- example: kr/accessibility/settings.kr -->
 ```kotlin
 package guide.accessibility
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material.icons.core.Icons
-import plyg.kompozr.material.icons.core.Refresh
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.Role
-import plyg.kompozr.ui.heading
-import plyg.kompozr.ui.semantics
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.Icons
+import dev.kompozr.material.icons.core.Refresh
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.Role
+import dev.kompozr.ui.heading
+import dev.kompozr.ui.semantics
 
 @Kompozable
 fun WifiSettings() {

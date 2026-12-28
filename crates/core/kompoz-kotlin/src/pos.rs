@@ -2,7 +2,7 @@
 //!
 //! A position is a byte offset into the text the front end was given plus the line and column it is at in the
 //! file the text came from: `kompoz!`'s text keeps the file's lines and columns (the macro rebuilds the gaps
-//! between tokens from their line and column), `kompoz_file!`'s is the `.kt` file itself. Columns count
+//! between tokens from their line and column), `kompoz_file!`'s is the `.kr` file itself. Columns count
 //! characters (Unicode scalar values), as rustc's spans do — not bytes, not Kotlin's UTF-16 units — so a Kotlin
 //! line:column and the Rust error at the same token agree.
 
@@ -91,7 +91,7 @@ pub trait SpanMap {
     }
 }
 
-/// Every offset at one span: a `.kt` file read by `kompoz_file!` (its tokens have no spans of their own; the
+/// Every offset at one span: a `.kr` file read by `kompoz_file!` (its tokens have no spans of their own; the
 /// diagnostics name the file's line and column in their message), and tests.
 #[derive(Clone, Copy, Debug)]
 pub struct OneSpan(pub Span);

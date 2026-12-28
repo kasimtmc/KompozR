@@ -4,6 +4,10 @@
 //! item isn't composed again for nothing, their `remember_saveable` state kept by key while they are away, the
 //! compositions of items that left kept for reuse by items of the same content type (up to 7 each, as
 //! RecyclerView), and items prefetched through its [`LazyLayoutPrefetchState`].
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/lazy/layout/LazyLayoutMeasureScope.kt` (Copyright 2021 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::item_provider::LazyLayoutItemProvider;
 use super::key::LazyKey;
@@ -89,7 +93,7 @@ pub fn LazyLayout(
             state = Some(subcompose_layout_state),
             // (stage 19: a lazy layout scrolls by its nature; a window's minimum needs none of its items shown whole)
             modifier = traversable_prefetch_state(modifier.clone(), prefetch_state.clone())
-                .content_role(kompoz_ui::layout::FixedContentRole::ScrollsByNature),
+                .content_role(kompoz_ui::layout::ContentRole::ScrollsByNature),
             measure_policy = move |scope: &SubcomposeMeasureScope, constraints: Constraints| {
                 let scope = LazyLayoutMeasureScope::new(factory.clone(), scope.clone());
                 measure_policy.measure(&scope, constraints)

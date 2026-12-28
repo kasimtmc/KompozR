@@ -26,6 +26,7 @@ kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
 
 [dev-dependencies]
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # The models, ranges, item placers and layouts, and charts drawn headless; one thread, in sequence.
 [[test]]

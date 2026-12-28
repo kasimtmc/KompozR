@@ -4,6 +4,9 @@
 //!
 //! Compose's ResolvedStyle is the StyleScope a style runs on as well; here a resolution runs the style on a
 //! [`BuildScope`], each of whose setters records into the resolved style.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/style/ResolvedStyle.kt` (Copyright 2025 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::animations::{
     FloatSpec, StyleAnimations, default_spring_spec, is_null_or_empty, property_sets_to_animation_set, same_spec,
@@ -14,7 +17,7 @@ use super::scope::*;
 use super::state::StyleState;
 use super::styles::Style;
 use kompoz_coroutines::CoroutineScope;
-use kompoz_graphics::{Brush, Color, ColorFilter, Density, Dp, Shadow, Shape, TextUnit};
+use kompoz_graphics::{Brush, Color, ColorFilter, Density, Dp, Shape, ShapeShadow, TextUnit};
 use kompoz_text::{
     BaselineShift, FontFamily, FontStyle, FontSynthesis, FontWeight, Hyphens, LineBreak, TextAlign, TextDecoration,
     TextDirection, TextIndent, TextMotion, TextStyle,
@@ -570,18 +573,18 @@ impl ShapeScope for BuildScope<'_> {
 }
 
 impl ShadowScope for BuildScope<'_> {
-    fn drop_shadow(&self, value: Shadow) {
+    fn drop_shadow(&self, value: ShapeShadow) {
         self.write_object(DropShadowId, |p| p.set_drop_shadow(Some(ShadowValue::One(value))));
     }
-    fn drop_shadows(&self, value: &[Shadow]) {
-        let many: Vec<Option<Shadow>> = value.iter().cloned().map(Some).collect();
+    fn drop_shadows(&self, value: &[ShapeShadow]) {
+        let many: Vec<Option<ShapeShadow>> = value.iter().cloned().map(Some).collect();
         self.write_object(DropShadowId, |p| p.set_drop_shadow(Some(ShadowValue::Many(many.into()))));
     }
-    fn inner_shadow(&self, value: Shadow) {
+    fn inner_shadow(&self, value: ShapeShadow) {
         self.write_object(InnerShadowId, |p| p.set_inner_shadow(Some(ShadowValue::One(value))));
     }
-    fn inner_shadows(&self, value: &[Shadow]) {
-        let many: Vec<Option<Shadow>> = value.iter().cloned().map(Some).collect();
+    fn inner_shadows(&self, value: &[ShapeShadow]) {
+        let many: Vec<Option<ShapeShadow>> = value.iter().cloned().map(Some).collect();
         self.write_object(InnerShadowId, |p| p.set_inner_shadow(Some(ShadowValue::Many(many.into()))));
     }
 }

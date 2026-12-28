@@ -4,6 +4,10 @@
 //! time for its next step, judged by what that step took before for items of its content type (moving averages);
 //! an urgent one (it will show next frame) runs whenever there is any time. Nested lazy layouts in a prefetched
 //! item prefetch their first items with it.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/layout/LazyLayoutPrefetchState.kt` (Copyright
+//! 2021 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::lazy_layout::LazyLayoutItemContentFactory;
 use kompoz_graphics::IntSize;
@@ -272,6 +276,8 @@ impl LazyLayoutPrefetchState {
 
 /// A prefetch scheduled (Compose's `LazyLayoutPrefetchState.PrefetchHandle`): it can be cancelled (what it
 /// composed is disposed of), or marked urgent (the item shows next frame: it runs whenever there is any time).
+///
+/// Kotlin: `LazyLayoutPrefetchState.PrefetchHandle`
 #[derive(Clone)]
 pub struct PrefetchHandle(Option<Rc<HandleAndRequest>>);
 

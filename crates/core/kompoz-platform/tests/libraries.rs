@@ -34,7 +34,7 @@ fn stop(stop: &Stop) {
     record(format!("stop {:?}", stop.platform));
 }
 
-fn main() {
+fn an_apps_libraries_run_their_hooks_once() {
     // SAFETY: the test's one thread, before anything reads the environment.
     unsafe {
         std::env::set_var("KOMPOZ_HEADLESS", "1");
@@ -59,4 +59,8 @@ fn main() {
     // The linked library's start hook, once.
     assert_eq!(*LINKED_STARTS.lock().unwrap_or_else(|e| e.into_inner()), ["Headless"], "the linked library's start");
     println!("libraries: passed");
+}
+
+fn main() {
+    kompoz_test_runner::run(&[("an_apps_libraries_run_their_hooks_once", an_apps_libraries_run_their_hooks_once)]);
 }

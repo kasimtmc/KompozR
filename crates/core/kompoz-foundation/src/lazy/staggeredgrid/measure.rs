@@ -5,6 +5,10 @@
 //! all), until every lane fills the viewport; scrolled back when the end leaves room. Lanes found misaligned (items
 //! removed or resized) start the measure again once from a clean slate; the items out of view are dropped, the
 //! pinned ones kept, the rest positioned lane by lane.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/staggeredgrid/LazyStaggeredGridMeasure.kt`
+//! (Copyright 2022 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::cells::LazyStaggeredGridSlots;
 use super::dsl::LazyStaggeredGridScope;

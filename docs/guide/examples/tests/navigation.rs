@@ -8,8 +8,8 @@ use kompoz::test::KompozTestRule;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/navigation/routes.kt");
-    kompoz_file!("kt/navigation/viewmodel.kt");
+    kompoz_file!("kr/navigation/routes.kr");
+    kompoz_file!("kr/navigation/viewmodel.kr");
 }
 
 #[path = "../rs/navigation/routes.rs"]

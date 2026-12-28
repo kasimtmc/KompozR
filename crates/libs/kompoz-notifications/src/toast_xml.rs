@@ -3,8 +3,8 @@
 //!
 //! The title, the text and the progress are bound (`{title}`, `{message}`, `{progressValue}`…), so that an update
 //! changes them through the toast's `NotificationData` without showing it again; what isn't bound (the buttons,
-//! whether there is a bar, whether it is silent) is the toast's [`ToastShape`]: a change of it shows the toast anew, in
-//! place of the old one.
+//! whether there is a bar, whether it is silent, its own picture: `appLogoOverride`) is the toast's [`ToastShape`]: a
+//! change of it shows the toast anew, in place of the old one.
 
 use crate::{FOREGROUND_JOB_CANCEL_ACTION, Notification};
 
@@ -21,11 +21,13 @@ pub struct ToastShape {
     pub silent: bool,
     /// Kept on screen until it is answered (a running job: Windows' "reminder" scenario).
     pub ongoing: bool,
+    /// (stage 20) Its own picture, in place of the app's icon (`appLogoOverride`): a file's URI.
+    pub logo: Option<String>,
 }
 
 impl ToastShape {
     /// Notification `n`'s; `silent` where its channel is quiet.
-    pub fn of(n: &Notification, silent: bool) -> ToastShape {
+    pub fn of(n: &Notification, silent: bool, logo: Option<String>) -> ToastShape {
         let actions = n
             .actions
             .iter()
@@ -35,7 +37,7 @@ impl ToastShape {
                 (a.id.clone(), title.to_string())
             })
             .collect();
-        ToastShape { actions, progress: n.progress.is_some(), silent: silent || n.ongoing, ongoing: n.ongoing }
+        ToastShape { actions, progress: n.progress.is_some(), silent: silent || n.ongoing, ongoing: n.ongoing, logo }
     }
 }
 
@@ -53,6 +55,21 @@ fn escaped(text: &str) -> String {
         }
     }
     out
+}
+
+/// A file's `file:///` URI (Windows' `C:\dir\a b.png`: `file:///C:/dir/a%20b.png`), as a toast's image takes it.
+pub fn file_uri(path: &str) -> String {
+    let mut uri = String::from("file:///");
+    for c in path.trim_start_matches(['/', '\\']).chars() {
+        match c {
+            '\\' => uri.push('/'),
+            ' ' => uri.push_str("%20"),
+            '%' => uri.push_str("%25"),
+            '#' => uri.push_str("%23"),
+            c => uri.push(c),
+        }
+    }
+    uri
 }
 
 /// The arguments a toast's activation carries: `kompoz:<id>:<action>` (the action empty: the toast itself).
@@ -81,6 +98,9 @@ pub fn toast_xml(id: i32, shape: &ToastShape) -> String {
         );
     } else {
         xml.push_str("<text>{message}</text>");
+    }
+    if let Some(logo) = &shape.logo {
+        xml.push_str(&format!("<image placement=\"appLogoOverride\" src=\"{}\"/>", escaped(logo)));
     }
     xml.push_str("</binding></visual>");
     if !shape.actions.is_empty() {
@@ -126,7 +146,7 @@ mod tests {
             NotificationAction { id: "open".into(), title: "Aç <hemen>".into() },
             NotificationAction { id: FOREGROUND_JOB_CANCEL_ACTION.into(), title: String::new() },
         ];
-        let shape = ToastShape::of(&n, false);
+        let shape = ToastShape::of(&n, false, None);
         assert_eq!(
             toast_xml(4, &shape),
             "<toast launch=\"kompoz:4:\" activationType=\"foreground\"><visual><binding template=\"ToastGeneric\">\
@@ -137,7 +157,7 @@ mod tests {
         );
         n.progress = Some(NotificationProgress { progress: 1, max: 3, indeterminate: false });
         n.ongoing = true;
-        let shape = ToastShape::of(&n, false);
+        let shape = ToastShape::of(&n, false, None);
         let xml = toast_xml(4, &shape);
         assert!(xml.contains("scenario=\"reminder\"") && xml.contains("status=\"{message}\""), "{xml}");
         assert!(xml.ends_with("<audio silent=\"true\"/></toast>"), "{xml}");
@@ -147,5 +167,25 @@ mod tests {
         assert_eq!(parse_arguments("kompoz:4:dev.kompozr.cancel"), Some((4, FOREGROUND_JOB_CANCEL_ACTION.into())));
         assert_eq!(parse_arguments("kompoz:-2:"), Some((-2, String::new())));
         assert_eq!(parse_arguments("other"), None);
+    }
+
+    /// (stage 20) A notification's own picture: the toast's `appLogoOverride`, its file's URI (a change of it shows
+    /// the toast anew: it is the shape's).
+    #[test]
+    fn a_toasts_own_picture_is_its_logo() {
+        let n = Notification::new("Ali", "Merhaba", NotificationType::None);
+        let uri = file_uri(r"C:\Users\Ali Veli\AppData\Local\KompozR\app\notifications\0a1b.png");
+        assert_eq!(uri, "file:///C:/Users/Ali%20Veli/AppData/Local/KompozR/app/notifications/0a1b.png");
+        assert_eq!(file_uri("/home/ali/a#1.png"), "file:///home/ali/a%231.png");
+        let shape = ToastShape::of(&n, false, Some(uri.clone()));
+        assert_ne!(shape, ToastShape::of(&n, false, None));
+        let xml = toast_xml(9, &shape);
+        assert!(
+            xml.contains(&format!(
+                "<text>{{message}}</text><image placement=\"appLogoOverride\" src=\"{uri}\"/></binding>"
+            )),
+            "{xml}"
+        );
+        assert!(!toast_xml(9, &ToastShape::of(&n, false, None)).contains("<image"));
     }
 }

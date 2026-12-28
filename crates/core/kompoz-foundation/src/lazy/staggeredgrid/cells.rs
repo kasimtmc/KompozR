@@ -1,6 +1,10 @@
 //! A lazy staggered grid's lanes and spans (Compose's LazyStaggeredGridCells.kt, LazyStaggeredGridSpan.kt): how
 //! many columns (or rows) and how wide each is, whether an item takes a lane or the whole line; the lanes' sizes and
 //! positions a measure works out from them.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/lazy/grid/LazyGridDsl.kt`
+//! (Copyright 2022 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::lazy::grid::GridCellsCalculator;
 use kompoz_graphics::{Constraints, Density, Dp};

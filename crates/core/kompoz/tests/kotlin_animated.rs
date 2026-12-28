@@ -3,7 +3,7 @@
 //! `AnimatedContent(transitionSpec = { if (targetState > initialState) slideInVertically { it } togetherWith … else
 //! (…) using SizeTransform(clip = false) })`, `Crossfade`) and its GraphicsForms' stage-11 parts
 //! (`remember { MutableTransitionState(false).apply { targetState = true } }`, `AnimatedVisibility(visibleState = …)`,
-//! `Modifier.animateEnterExit(enter = …, exit = …)`); `AnimatedVisibility` in a Row (RowScope's); and in a `.kt` file
+//! `Modifier.animateEnterExit(enter = …, exit = …)`); `AnimatedVisibility` in a Row (RowScope's); and in a `.kr` file
 //! (kompoz_file!) every enter and exit transition, the forms of a transition, seeking, sliding into the container,
 //! a ContentTransform made by hand, the deferred forms with MutableTransform blocks. The same behaviour
 //! crates/core/kompoz-animation/tests/animated.rs checks in Rust.
@@ -125,7 +125,7 @@ fn a_visible_state_comes_in_as_it_first_shows() {
 
 // ---- kompoz_file! ------------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/animated.kt");
+kompoz_file!("tests/kr/animated.kr");
 
 fn every_transition_in_a_kt_file() {
     let shown = mutable_state_of(false);

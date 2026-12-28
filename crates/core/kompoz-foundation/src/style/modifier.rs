@@ -8,6 +8,10 @@
 //! Compose's outer node is found by its inner node and by the text inside through a traversal; the outer node's
 //! part is shared here and found through a modifier local, so a node below finds it while the outer node is busy
 //! (measuring or drawing what it wraps).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/style/StyleModifier.kt`
+//! (Copyright 2026 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::properties::*;
 use super::resolved::{BuildContext, ResolvedStyle};
@@ -666,11 +670,11 @@ fn draw_shadows(
     let (direction, density) = (scope.layout_direction(), scope.density());
     match value {
         ShadowValue::One(shadow) => {
-            scope.context().draw_shape_shadow(rect, &*shape, direction, &density, shadow, inner);
+            scope.context().draw_shape_shadow(rect, &*shape, direction, &density, &shadow.to_px(&density), inner);
         }
         ShadowValue::Many(shadows) => {
             for shadow in shadows.iter().flatten() {
-                scope.context().draw_shape_shadow(rect, &*shape, direction, &density, shadow, inner);
+                scope.context().draw_shape_shadow(rect, &*shape, direction, &density, &shadow.to_px(&density), inner);
             }
         }
     }

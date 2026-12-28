@@ -3,6 +3,9 @@
 //! the nested scroll chain and the overscroll effect ([`ScrollingLogic2D`], the 2D [`ScrollLogic`]: drag → pre
 //! scroll → the state → post scroll → the overscroll), and accessibility's scrolls. As Compose's, it takes no mouse
 //! wheel, trackpad pan, key or bring-into-view request (those go on to what is around it).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/Scrollable2D.kt` (Copyright 2025 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::draggable::{DragDelta, DragGestureCore, DragGestureOwner, DragStopped, ForEachDelta};
 use super::fling::{DefaultFlingBehavior, FlingBehavior, ScrollableDefaultFlingBehavior, same_fling_behavior};

@@ -620,6 +620,10 @@ kompoz! {
         fun slot() = Slot(2.5)
     }
 
+    // ((stage 20) a generic nested class made by its outer's name as an expression body's value: of the type
+    // argument its argument tells)
+    fun outerSlot() = Wizard.Slot(7)
+
     fun wizardReport(): String {
         val kinds = Wizard().steps().joinToString(",") { s ->
             when (s) {
@@ -633,7 +637,8 @@ kompoz! {
         val source = object : Wizard.Source<Int> {
             override fun next() = 9
         }
-        return "sihirbaz $kinds ${slot.value} ${Wizard().slot().value} ${holder.twice()} ${source.next()}"
+        return "sihirbaz $kinds ${slot.value} ${Wizard().slot().value} ${holder.twice()} ${source.next()} " +
+            "${outerSlot().value + 1}"
     }
 
     @Kompozable
@@ -645,7 +650,7 @@ kompoz! {
 fn nested_sealed_and_generic_declarations() {
     let rule = KompozTestRule::new(WizardForms);
     rule.wait_for_idle();
-    line(&rule, "sihirbaz", "sihirbaz baş0,orta1,son32 k 2.5 [4, 4] 9");
+    line(&rule, "sihirbaz", "sihirbaz baş0,orta1,son32 k 2.5 [4, 4] 9 8");
 }
 
 // ---- inner_classes_of_values -------------------------------------------------------------------------------------
@@ -1549,7 +1554,7 @@ fn closing_pass_classes_and_types() {
 // ---- Modifier.Node classes (stage 14 M3NODE) ----------------------------------------------------------------------
 
 // (Kotlin's imports of them)
-use kompoz::ui::draw::{ContentDrawScope, DrawModifierNode};
+use kompoz::ui::draw::DrawModifierNode;
 use kompoz::ui::modifier::CompositionLocalConsumerModifierNode;
 
 kompoz! {

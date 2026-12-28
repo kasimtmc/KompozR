@@ -2,6 +2,10 @@
 //! pointer events a [`PointerMatcher`] takes (a mouse's secondary button, fingers only, …), with the keyboard
 //! modifiers asked for — input only: unlike `clickable`, no indication, hover, focus, Enter key or accessibility
 //! click (add them when wanted). A click moves the focus to the layout's focus target, if it has one.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/OnClick.skiko.kt`
+//! (Copyright 2022 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 #![allow(clippy::too_many_arguments)]
 

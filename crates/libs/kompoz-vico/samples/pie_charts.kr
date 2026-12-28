@@ -1,0 +1,52 @@
+// Samples of kompoz-vico's pie charts: a donut of a model producer's values, turned by a drag.
+package dev.kompozr.vico.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.vico.*
+
+@Sample(PieChartHost, rememberPieChart)
+@Kompozable
+fun PieChartHostSample() {
+    val modelProducer = remember { PieChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction { pieModel { series(45, 30, 15, 10) } }
+    }
+    val label = rememberTextComponent()
+    PieChartHost(
+        rememberPieChart(
+            sliceProvider =
+                PieChart.SliceProvider.series(
+                    PieChart.Slice(Fill(Color(0xFF1E88E5)), label = PieChart.SliceLabel.Inside(label)),
+                    PieChart.Slice(Fill(Color(0xFF43A047)), label = PieChart.SliceLabel.Inside(label)),
+                    PieChart.Slice(Fill(Color(0xFFFDD835)), label = PieChart.SliceLabel.Inside(label)),
+                    PieChart.Slice(Fill(Color(0xFFE53935)), label = PieChart.SliceLabel.Inside(label)),
+                ),
+            spacing = 2.dp,
+            innerSize = PieSize.Inner.fixed(64.dp),
+            valueFormatter = { _, value, _ -> "${value.toInt()}%" },
+        ),
+        modelProducer,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Sample(rememberPieRotationState)
+@Kompozable
+fun RememberPieRotationStateSample() {
+    val modelProducer = remember { PieChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction { pieModel { series(3, 2, 1) } }
+    }
+    // Turned by a drag around its center, starting with its first slice at the right.
+    val rotationState = rememberPieRotationState(rotationEnabled = true, initialRotation = 0f)
+    PieChartHost(
+        rememberPieChart(),
+        modelProducer,
+        modifier = Modifier.size(240.dp),
+        rotationState = rotationState,
+    )
+}

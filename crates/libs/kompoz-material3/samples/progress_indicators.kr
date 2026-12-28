@@ -1,0 +1,168 @@
+// Samples of kompoz-material3's progress and loading indicators, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.animation.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(LinearProgressIndicator)
+@Kompozable
+fun LinearProgressIndicatorSample() {
+    val sliderState = rememberSliderState(0.1f)
+    val animatedProgress by
+        animateFloatAsState(
+            targetValue = sliderState.value,
+            animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+        )
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        LinearProgressIndicator(progress = { animatedProgress })
+        Spacer(Modifier.requiredHeight(30.dp))
+        Text("Set progress:")
+        Slider(state = sliderState, onValueChange = { sliderState.value = it }, modifier = Modifier.width(300.dp))
+    }
+}
+
+@Sample(LinearProgressIndicator)
+@Kompozable
+fun IndeterminateLinearProgressIndicatorSample() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Syncing…")
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(16.dp))
+    }
+}
+
+@Sample(LinearWavyProgressIndicator)
+@Kompozable
+fun LinearWavyProgressIndicatorSample() {
+    val sliderState = rememberSliderState(0.1f)
+    val animatedProgress by
+        animateFloatAsState(
+            targetValue = sliderState.value,
+            animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
+        )
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        LinearWavyProgressIndicator(progress = { animatedProgress })
+        Spacer(Modifier.requiredHeight(30.dp))
+        Text("Set progress:")
+        Slider(state = sliderState, onValueChange = { sliderState.value = it }, modifier = Modifier.width(300.dp))
+    }
+}
+
+@Sample(LinearWavyProgressIndicator)
+@Kompozable
+fun IndeterminateLinearWavyProgressIndicatorSample() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) { LinearWavyProgressIndicator() }
+}
+
+@Sample(CircularProgressIndicator)
+@Kompozable
+fun CircularProgressIndicatorSample() {
+    val sliderState = rememberSliderState(0.1f)
+    val animatedProgress by
+        animateFloatAsState(
+            targetValue = sliderState.value,
+            animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+        )
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        CircularProgressIndicator(progress = { animatedProgress })
+        Spacer(Modifier.requiredHeight(30.dp))
+        Text("Set progress:")
+        Slider(state = sliderState, onValueChange = { sliderState.value = it }, modifier = Modifier.width(300.dp))
+    }
+}
+
+@Sample(CircularProgressIndicator)
+@Kompozable
+fun IndeterminateCircularProgressIndicatorSample() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(color = MaterialTheme.colorScheme.secondary, strokeWidth = 6.dp)
+    }
+}
+
+@Sample(CircularWavyProgressIndicator)
+@Kompozable
+fun CircularWavyProgressIndicatorSample() {
+    val sliderState = rememberSliderState(0.1f)
+    val animatedProgress by
+        animateFloatAsState(
+            targetValue = sliderState.value,
+            animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
+        )
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        CircularWavyProgressIndicator(progress = { animatedProgress })
+        Spacer(Modifier.requiredHeight(30.dp))
+        Text("Set progress:")
+        Slider(state = sliderState, onValueChange = { sliderState.value = it }, modifier = Modifier.width(300.dp))
+    }
+}
+
+@Sample(CircularWavyProgressIndicator)
+@Kompozable
+fun IndeterminateCircularWavyProgressIndicatorSample() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularWavyProgressIndicator() }
+}
+
+@Sample(LoadingIndicator)
+@Kompozable
+fun LoadingIndicatorSample() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) { LoadingIndicator() }
+}
+
+@Sample(LoadingIndicator)
+@Kompozable
+fun DeterminateLoadingIndicatorSample() {
+    val sliderState = rememberSliderState()
+    val animatedProgress by
+        animateFloatAsState(
+            targetValue = sliderState.value,
+            animationSpec =
+                spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessVeryLow,
+                    visibilityThreshold = 1 / 1000f,
+                ),
+        )
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        LoadingIndicator(progress = { animatedProgress })
+        Spacer(Modifier.requiredHeight(30.dp))
+        Text("Set loading progress:")
+        Slider(state = sliderState, onValueChange = { sliderState.value = it }, modifier = Modifier.width(300.dp))
+    }
+}
+
+@Sample(ContainedLoadingIndicator)
+@Kompozable
+fun ContainedLoadingIndicatorSample() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) { ContainedLoadingIndicator() }
+}
+
+@Sample(ContainedLoadingIndicator)
+@Kompozable
+fun DeterminateContainedLoadingIndicatorSample() {
+    val sliderState = rememberSliderState()
+    val animatedProgress by
+        animateFloatAsState(
+            targetValue = sliderState.value,
+            animationSpec =
+                spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessVeryLow,
+                    visibilityThreshold = 1 / 1000f,
+                ),
+        )
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        ContainedLoadingIndicator(progress = { animatedProgress })
+        Spacer(Modifier.requiredHeight(30.dp))
+        Text("Set loading progress:")
+        Slider(state = sliderState, onValueChange = { sliderState.value = it }, modifier = Modifier.width(300.dp))
+    }
+}

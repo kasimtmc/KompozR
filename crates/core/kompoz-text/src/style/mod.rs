@@ -326,6 +326,8 @@ pub fn lerp_text_geometric_transform(
 }
 
 /// How glyphs' positions are rounded (Compose's TextMotion.Linearity, Android's).
+///
+/// Kotlin: `TextMotion.Linearity`
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Linearity {
     /// Positions and sizes as they are, not snapped to pixels (text that moves or scales stays smooth).

@@ -6,13 +6,20 @@
 //! window (a 32-bit visual) with an icon and a menu bar: its menu bar drawn and driven by the keyboard, or, with a
 //! global menu's registrar on the session bus, registered with it by the X window's id (the bar not drawn, its
 //! item's shortcut still the app's). (stage 19) And picture-in-picture: the window above the others, sticky, out of
-//! the taskbar, at 16:9. Run in a process of its own (this test run again).
+//! the taskbar, at 16:9. (stage 20) And a transparent window's backdrop: KWin's blur region on its X window, its
+//! rounded corners as rectangles. And an undecorated transparent window with rounded corners and a shadow of
+//! KompozR's: its X window the window and 12 px of room round it for the shadow (`_GTK_FRAME_EXTENTS` telling the
+//! window manager so, where there is one), the shadow drawn there following the rounded corners, nothing of the window
+//! outside them. Run in a process of its own (this test run again).
 
 #![allow(non_snake_case)]
 
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::*;
 use kompoz_platform::App;
+
+// (stage 20 U2: the activity's picture-in-picture is the kompoz-pip library's, started with the app)
+kompoz_platform::link_libraries!(kompoz_pip);
 use kompoz_runtime::*;
 use kompoz_ui::Modifier;
 use kompoz_ui::input::Key;
@@ -30,6 +37,40 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const CHILD: &str = "KOMPOZ_X11_WINDOWS_CHILD";
+
+/// (stage 20) An undecorated transparent window, "Gölgeli X11" (160 by 120 dp, blue) at 300, 200 dp (its own
+/// position: the room for its shadow outside it), its corners rounded by 14 dp, a shadow of KompozR's 12 dp round
+/// it; its state's position (what the platform tells back of where it is) logged. A click on it moves it to 340, 240
+/// dp (the mapped window moved).
+#[kompozable]
+fn Shaped() {
+    Box(modifier = Modifier.fill_max_size().background(Color::White));
+    let state = remember_window_state(
+        position = WindowPosition::Absolute { x: 300.dp(), y: 200.dp() },
+        size = DpSize(160.dp(), 120.dp()),
+    );
+    let told = state.clone();
+    let mover = state.clone();
+    Window(
+        on_close_request = || {},
+        title = "Gölgeli X11".to_string(),
+        transparent = true,
+        undecorated = true,
+        corner_radius = 14.dp(),
+        shadow = Some(ShapeShadow::new(12.dp(), 0.dp(), DpOffset::Zero, Color::Black, None, 0.6, BlendMode::SrcOver)),
+        state = state,
+        content = move |_: &FrameWindowScope| {
+            let line = format!("kompoz-test: position {:?}", told.position());
+            SideEffect(move || eprintln!("{line}"));
+            let mover = mover.clone();
+            let moving = move || {
+                eprintln!("kompoz-test: moving");
+                mover.set_position(WindowPosition::Absolute { x: 340.dp(), y: 240.dp() });
+            };
+            Box(modifier = Modifier.fill_max_size().background(Color::Blue).clickable(on_click = moving));
+        },
+    );
+}
 
 /// The main window white; a click shows "İkinci" (160 by 120 dp at 40, 50, red) and "Üçüncü" (maximized, blue); the
 /// second's close request takes it out.
@@ -109,6 +150,38 @@ fn Extras() {
                 );
             });
             Box(modifier = Modifier.padding_sides(top = 40.dp()).size(60.dp()).background(Color::Red));
+        },
+    );
+}
+
+/// (stage 20) A transparent window with a backdrop (KompozR's `Window(backdrop = …)`: a blur), undecorated, its
+/// corners 12 dp (`cornerRadius`) — or, with `KOMPOZ_TEST_DECORATED`, decorated by the window manager, square —, its
+/// content a translucent card; what its content reads of it (`LocalWindowBackdrop`) logged.
+#[kompozable]
+fn Backdrop() {
+    Box(modifier = Modifier.fill_max_size().background(Color::White));
+    let decorated = std::env::var_os("KOMPOZ_TEST_DECORATED").is_some();
+    Window(
+        on_close_request = || {},
+        title = "Glass".to_string(),
+        transparent = true,
+        undecorated = !decorated,
+        backdrop = kompoz_ui::window::WindowBackdrop::Blur,
+        // (stage 20) undecorated, its frame as one style: 12 dp corners, the default shadow round it, the blur
+        frame_style = if decorated {
+            kompoz_ui::window::WindowFrameStyle::None
+        } else {
+            kompoz_ui::window::WindowFrameStyle(
+                corner_radius = 12.dp(),
+                backdrop = kompoz_ui::window::WindowBackdrop::Blur,
+            )
+        },
+        state = remember_window_state(size = DpSize(200.dp(), 150.dp())),
+        content = |_: &FrameWindowScope| {
+            let info = kompoz_ui::window::LocalWindowBackdrop.current();
+            let line = format!("kompoz-test: blurred {}", info.is_blurred());
+            SideEffect(move || eprintln!("{line}"));
+            Box(modifier = Modifier.padding(20.dp()).fill_max_size().background(Color::White.copy(alpha = 0.5)));
         },
     );
 }
@@ -421,10 +494,263 @@ fn pip_on_x11() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// (stage 20) A transparent window's backdrop on X11: KWin's blur region set on its X window
+/// (`_KDE_NET_WM_BLUR_BEHIND_REGION`, read by `xprop` where there is one), undecorated (its rounded corners' rows,
+/// 12 pixels' arc — the first row inset 9, whole rows from the 9th —, its middle the whole width) or decorated (the
+/// whole client window, the window manager's frame its own: `_NET_FRAME_EXTENTS` round it where a window manager
+/// decorates it); its content told it is blurred where KWin's blur effect announces the property on the root window
+/// (kwin's Xwayland here; CI's bare Xvfb: not); see-through around its card; no X or validation errors.
+#[cfg(target_os = "linux")]
+fn backdrop_on_x11() {
+    backdrop_run(false);
+}
+
+/// (stage 20) The same, the window decorated (the system's title bar kept: the case apps mostly take).
+#[cfg(target_os = "linux")]
+fn decorated_backdrop_on_x11() {
+    backdrop_run(true);
+}
+
+#[cfg(target_os = "linux")]
+fn backdrop_run(decorated: bool) {
+    let dir: PathBuf = std::env::temp_dir().join(format!("kompoz-x11-backdrop-{decorated}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = "wait 40;@Glass: shot glass.png;sleep 2500;quit";
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    if decorated {
+        command.env("KOMPOZ_TEST_DECORATED", "1");
+    }
+    let mut child = command
+        .current_dir(&dir)
+        .env(CHILD, "backdrop")
+        .env("KOMPOZ_ATSPI", "0")
+        .env("KOMPOZ_PLATFORM", "x11")
+        .env("KOMPOZ_GPU_VALIDATION", "1")
+        .env("KOMPOZ_SCALE", "1")
+        .env("KOMPOZ_SCRIPT", script)
+        .env("VK_DRIVER_FILES", lavapipe_icd())
+        .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
+        .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
+        .env_remove("KOMPOZ_HEADLESS")
+        .env_remove("WAYLAND_DISPLAY")
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the app starts");
+    let deadline = Instant::now() + Duration::from_secs(90);
+    while !dir.join("glass.png").exists() && Instant::now() < deadline && child.try_wait().ok().flatten().is_none() {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // (xprop, where there is one, finds the window by its name: no window manager needed)
+    let xprop = |args: &[&str]| {
+        let out = Command::new("xprop").args(args).output().ok()?;
+        Some(String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let region = xprop(&["-name", "Glass", "_KDE_NET_WM_BLUR_BEHIND_REGION"]);
+    let root = xprop(&["-root", "_KDE_NET_WM_BLUR_BEHIND_REGION"]);
+    let extents = xprop(&["-name", "Glass", "_NET_FRAME_EXTENTS"]);
+    let room = xprop(&["-name", "Glass", "_GTK_FRAME_EXTENTS"]);
+    let status = child.wait().expect("the app's status");
+    let mut log = String::new();
+    if let Some(mut e) = child.stderr.take() {
+        use std::io::Read;
+        let _ = e.read_to_string(&mut log);
+    }
+    assert!(status.success(), "the app failed ({status}):\n{log}");
+    for line in ["GPU validation:", "no window", "couldn't be opened", "kompoz: vulkan:", "X error"] {
+        assert!(!log.lines().any(|l| l.contains(line)), "logged '{line}':\n{log}");
+    }
+    // (stage 20: an undecorated window inside the room for its shadow — the frame style's default shadow's insets at
+    // scale 1: left, right, top, bottom —; none round a decorated one. Where there is xprop, the room told the
+    // window manager (`_GTK_FRAME_EXTENTS`: left, right, top, bottom) is that; CI's bare Xvfb has no xprop, the
+    // shot's size checks the room there.)
+    let expected: [i64; 4] = if decorated {
+        [0; 4]
+    } else {
+        let shadow = kompoz_ui::window::WindowFrameStyle::default_shadow();
+        let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(&shadow);
+        [l, r, t, b].map(|d| d.0.round() as i64)
+    };
+    if let Some(room) = room {
+        let told: Vec<i64> = room
+            .split_once(" = ")
+            .map(|(_, v)| v.split(',').filter_map(|n| n.trim().parse().ok()).collect())
+            .unwrap_or_default();
+        if decorated {
+            assert!(told.is_empty(), "no shadow's room round a decorated window: {room:?}");
+        } else {
+            assert_eq!(told, expected, "the shadow's room told the window manager: {room:?}");
+        }
+    }
+    backdrop_checked(decorated, &dir, region, root, extents, log, expected);
+}
+
+/// The backdrop's run checked: the shot (the window and the room for its shadow), its blur region, the content told.
+#[cfg(target_os = "linux")]
+fn backdrop_checked(
+    decorated: bool,
+    dir: &Path,
+    region: Option<String>,
+    root: Option<String>,
+    extents: Option<String>,
+    log: String,
+    [l, r, t, b]: [i64; 4],
+) {
+    let glass = shot(dir, "glass.png");
+    assert_eq!((glass.width as i64, glass.height as i64), (200 + l + r, 150 + t + b), "the window and its room");
+    assert_eq!(pixel(&glass, l as i32 + 5, t as i32 + 5)[3], 0, "see-through around its card");
+    let card = pixel(&glass, l as i32 + 100, t as i32 + 75)[3];
+    assert!((100..=160).contains(&card), "the card translucent: alpha {card}");
+    let blurred = log.lines().rfind(|l| l.contains("kompoz-test: blurred")).unwrap_or_default().to_string();
+    match (region, root) {
+        (Some(region), Some(root)) => {
+            let value = region.split_once(" = ").map(|(_, v)| v.trim().to_string()).unwrap_or_default();
+            if decorated {
+                assert_eq!(value, "0, 0, 200, 150", "the whole client window, square: {region:?}");
+                // (a window manager's frame round it, where one decorates it: its extents' top its title bar)
+                let frame = extents.unwrap_or_default();
+                let sides: Vec<i64> = frame
+                    .split_once(" = ")
+                    .map(|(_, v)| v.split(',').filter_map(|n| n.trim().parse().ok()).collect())
+                    .unwrap_or_default();
+                println!("  (the window manager's frame round it: {sides:?})");
+                if let [_, _, top, _] = sides[..] {
+                    assert!(top > 0, "a decorated window's title bar the window manager's: {frame:?}");
+                }
+            } else {
+                println!("  (the shadow's room: {:?})", [l, r, t, b]);
+                assert!(l > 0 && t > 0, "a shadow's room round the window");
+                let first = format!("{}, {t}, 182, 1, {}, {}, 188, 1,", l + 9, l + 6, t + 1);
+                assert!(value.starts_with(&first), "its region's first rows, inside the room: {region:?}");
+                assert!(value.contains(&format!("{l}, {}, 200, 132", t + 9)), "its middle the whole width: {region:?}");
+                // Every rectangle inside the window: none of the shadow's room blurred.
+                let words: Vec<i64> = value.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+                for r in words.chunks(4) {
+                    if let [x, y, w, h] = r[..] {
+                        assert!(x >= l && y >= t && x + w <= l + 200 && y + h <= t + 150, "outside: {r:?}");
+                    }
+                }
+            }
+            let kwin_blurs = !root.contains("not found") && root.contains('(');
+            println!("  (KWin's blur effect announced on the root: {kwin_blurs}; {blurred})");
+            assert_eq!(blurred.ends_with("true"), kwin_blurs, "the content told it is blurred as KWin says:\n{log}");
+        }
+        _ => {
+            println!("  (no xprop: its region not read; {blurred})");
+            assert!(blurred.contains("kompoz-test: blurred"), "the content read its backdrop:\n{log}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// (stage 20) The shaped window: its frame (the window and the room round it, the shadow there following its
+/// rounded corners), and the room told the window manager (xprop, where there is one and a window manager).
+#[cfg(target_os = "linux")]
+fn shaped_on_x11() {
+    let dir: PathBuf = std::env::temp_dir().join(format!("kompoz-x11-shaped-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = format!(
+        "wait 40;@Gölgeli X11: shot {}/shaped.png;sleep 1500;@Gölgeli X11: click 80 60;wait 40;sleep 1500;quit",
+        dir.display()
+    );
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .env(CHILD, "shaped")
+        .env("KOMPOZ_ATSPI", "0")
+        .env("KOMPOZ_PLATFORM", "x11")
+        .env("KOMPOZ_GPU_VALIDATION", "1")
+        .env("KOMPOZ_SCALE", "1")
+        .env("KOMPOZ_SCRIPT", script)
+        .env("VK_DRIVER_FILES", lavapipe_icd())
+        .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
+        .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
+        .env_remove("KOMPOZ_HEADLESS")
+        .env_remove("WAYLAND_DISPLAY")
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the app starts");
+    let deadline = Instant::now() + Duration::from_secs(90);
+    while !dir.join("shaped.png").exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    let xprop = |args: &[&str]| {
+        let out = Command::new("xprop").args(args).output().ok()?;
+        Some(format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+    };
+    let managed = xprop(&["-root", "_NET_SUPPORTING_WM_CHECK"]).filter(|w| w.contains("window id #"));
+    let props = managed.map(|_| {
+        let clients = xprop(&["-root", "_NET_CLIENT_LIST"]).unwrap_or_default();
+        let id = clients
+            .split(['#', ','])
+            .skip(1)
+            .map(str::trim)
+            .find(|id| xprop(&["-id", id, "_NET_WM_NAME"]).is_some_and(|n| n.contains("\"Gölgeli X11\"")))
+            .unwrap_or_else(|| panic!("the app's window among {clients:?}"))
+            .to_string();
+        xprop(&["-id", &id, "_GTK_FRAME_EXTENTS", "WM_NORMAL_HINTS"]).unwrap_or_default()
+    });
+    let status = child.wait().expect("the app's status");
+    let mut log = String::new();
+    if let Some(mut e) = child.stderr.take() {
+        use std::io::Read;
+        let _ = e.read_to_string(&mut log);
+    }
+    assert!(status.success(), "the app failed ({status}):\n{log}");
+    for line in ["GPU validation:", "no window", "kompoz: vulkan:", "X error"] {
+        assert!(!log.lines().any(|l| l.contains(line)), "logged '{line}':\n{log}");
+    }
+    if log.contains("no 32-bit visual") {
+        println!("  (no compositing manager: the window opaque, its shape unchecked)");
+        let _ = std::fs::remove_dir_all(&dir);
+        return;
+    }
+    let shaped = shot(&dir, "shaped.png");
+    assert_eq!((shaped.width, shaped.height), (184, 144), "the window and 12 px of room round it");
+    assert_eq!(pixel(&shaped, 92, 72), [0, 0, 255, 255], "its content");
+    let side = pixel(&shaped, 9, 72)[3];
+    let corner = pixel(&shaped, 9, 9)[3];
+    println!("  (the shadow's alpha beside it {side}, off its corner {corner})");
+    assert!(side >= 20, "its shadow beside it: {side}");
+    assert!(corner * 2 < side, "a rectangular shadow's corner off the rounded one: {corner} by {side}");
+    assert_ne!(pixel(&shaped, 13, 13)[2], 255, "nothing of the window outside its rounded corner");
+    // (stage 20) The room told the window manager, and the place the app asked for as the user's own (ICCCM's
+    // USPosition | PPosition, as AWT asks for it): the X window's, 12 px up and to the left of the window's own.
+    match props {
+        Some(p) => {
+            assert!(p.contains("= 12, 12, 12, 12"), "the room told the window manager: {p:?}");
+            assert!(p.contains("user specified location: 288, 188"), "the place the user's own: {p:?}");
+            assert!(p.contains("program specified location: 288, 188"), "and the program's: {p:?}");
+        }
+        None => println!("  (no window manager, or no xprop: _GTK_FRAME_EXTENTS and WM_NORMAL_HINTS not checked)"),
+    }
+    // (stage 20) Where it was put: its own position, the X window 12 px up and to the left of it for the room (as
+    // `set_position` and `window_position` have it); its state told back the same — with no window manager (CI's
+    // bare Xvfb) and with one keeping the place asked for as the user's (KWin).
+    // Then moved (a click: its state's position set) to 340, 240 dp, the window manager following.
+    let (before, after) = log.split_once("kompoz-test: moving").unwrap_or_else(|| panic!("the click moved it:\n{log}"));
+    let last = |part: &str| part.lines().rfind(|l| l.contains("kompoz-test: position")).unwrap_or_default().to_string();
+    let asked = format!("{:?}", WindowPosition::Absolute { x: 300.dp(), y: 200.dp() });
+    let position = last(before);
+    assert!(position.ends_with(&asked), "its position its own, the room outside it: {position:?}\n{log}");
+    let moved = format!("{:?}", WindowPosition::Absolute { x: 340.dp(), y: 240.dp() });
+    let position = last(after);
+    assert!(position.ends_with(&moved), "moved there: {position:?}\n{log}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn main() -> ExitCode {
     if let Some(child) = std::env::var_os(CHILD) {
+        if child == "shaped" {
+            return App::new("Gölge X11").size(360.dp(), 480.dp()).run(Shaped);
+        }
         if child == "pip" {
             return App::new("PiP X11").size(360.dp(), 480.dp()).run(PictureInPicture);
+        }
+        if child == "backdrop" {
+            return App::new("Arka plan X11").size(360.dp(), 480.dp()).run(Backdrop);
         }
         if child == "extras" {
             return App::new("Ekstralar").size(360.dp(), 480.dp()).run(Extras);
@@ -436,21 +762,18 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     assert!(std::env::var_os("DISPLAY").is_some(), "KOMPOZ_DISPLAY_TESTS=1 but DISPLAY isn't set");
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
     #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut tests: Vec<(&str, fn())> = vec![("windows_on_x11", windows_on_x11)];
     #[cfg(target_os = "linux")]
     tests.push(("extras_on_x11", extras_on_x11));
     #[cfg(target_os = "linux")]
     tests.push(("pip_on_x11", pip_on_x11));
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(test).is_ok();
-        failed += usize::from(!ok);
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-    }
-    if failed == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    #[cfg(target_os = "linux")]
+    tests.push(("backdrop_on_x11", backdrop_on_x11));
+    #[cfg(target_os = "linux")]
+    tests.push(("decorated_backdrop_on_x11", decorated_backdrop_on_x11));
+    #[cfg(target_os = "linux")]
+    tests.push(("shaped_on_x11", shaped_on_x11));
+    let outcome = kompoz_test_runner::Runner::new().run(&tests);
+    if outcome.passed() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

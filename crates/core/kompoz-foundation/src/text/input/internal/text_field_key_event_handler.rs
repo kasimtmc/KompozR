@@ -4,6 +4,10 @@
 //! selections and deletions by characters, words, paragraphs, lines and pages, the clipboard, undo and redo, new
 //! lines and tabs (or submitting a single-line field, the focus moving on with Tab), the keyboard shown again. A key
 //! down it takes, its key up is taken too.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/input/internal/TextFieldKeyEventHandler.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::text_layout_state::TextLayoutState;
 use super::text_prepared_selection::{SelectionMovementDeletionContext, TextFieldPreparedSelectionState};

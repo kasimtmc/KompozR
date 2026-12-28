@@ -1,0 +1,19 @@
+// The file calling the devices screen (Konrul's home): the manager from `LocalClipboardManager`, given on; the
+// platform's types imported explicitly by their module paths, as their Rust paths are.
+package com.example.apptypes
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.platform.ClipboardManager
+import dev.kompozr.ui.focus.FocusDirection
+
+@Kompozable
+fun Home(app: AppModel) {
+    val clipboard: ClipboardManager = LocalClipboardManager.current
+    var tab by remember { mutableStateOf(0) }
+    Column {
+        if (tab == 0) DeviceList(app, clipboard)
+        Text("yön: ${firstDirection == FocusDirection.Next}")
+    }
+}

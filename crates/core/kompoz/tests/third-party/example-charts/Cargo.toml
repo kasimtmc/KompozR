@@ -1,0 +1,19 @@
+[package]
+name = "example-charts"
+description = "A third party's library as KompozR's tests have one (docs/reference/en/libraries.md's rules): a line chart, its style and a function, with a Kotlin package of its own (com.example.charts) and a sub-package (com.example.charts.axis)"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz = { path = "../../..", version = "0.4", default-features = false }

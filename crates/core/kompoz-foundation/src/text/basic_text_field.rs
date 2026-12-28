@@ -4,6 +4,9 @@
 //! [`input::internal`](super::input::internal): the decorator node (focus, input session, keys, gestures,
 //! semantics) on the decoration box, the core node (scroll, cursor, selection, drawing) on the inner field, the
 //! text layout node inside it; and the selection state's handles, magnifier and toolbar.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/BasicTextField.kt` (Copyright 2020 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::core_text_field::{CoreTextFieldArgs, DecorationBox, core_text_field};
 use super::handwriting::StylusHandwritingModifiers;
@@ -33,6 +36,7 @@ use crate::layout::{Box, SizeModifiers, Spacer};
 use crate::scroll::{ScrollState, remember_scroll_state};
 use crate::text::long_press_text_drag_observer::Handle;
 use crate::text::selection::LocalTextSelectionColors;
+use crate::text::selection::platform_selection_behaviors::{SelectedTextType, remember_platform_selection_behaviors};
 use kompoz_graphics::{BlendMode, Brush, Color, Dp, DpSize, Offset, Rect, Size, SolidColor};
 use kompoz_runtime::{
     DisposableEffect, SideEffect, derived_state_of, kompozable, on_dispose, remember, remember_keyed,
@@ -267,6 +271,10 @@ pub(crate) fn basic_text_field_impl(args: BasicTextFieldArgs) {
         let text_field_selection_state = remember_keyed(transformed_state.clone(), move || {
             TextFieldSelectionState::new(ts, ls, density, enabled, read_only, is_password, cb)
         });
+        text_field_selection_state.set_platform_selection_behaviors(remember_platform_selection_behaviors(
+            SelectedTextType::EditableText,
+            text_style.locale_list.clone(),
+        ));
         let current_haptic_feedback = LocalHapticFeedback.current();
         let current_text_toolbar = LocalTextToolbar.current();
         let toolbar_key = Rc::as_ptr(&current_text_toolbar) as *const () as usize;
@@ -338,6 +346,10 @@ pub(crate) fn basic_text_field_impl(args: BasicTextFieldArgs) {
                 interaction_source: interaction_source.clone(),
                 is_password,
             })
+            .then(crate::text::context_menu_area::add_basic_text_field_text_context_menu_components(
+                Modifier,
+                &text_field_selection_state,
+            ))
             .then(crate::gestures::scrollable::text_field_scrollable(
                 Modifier,
                 Rc::new(scroll_state.clone()),
@@ -394,8 +406,13 @@ pub(crate) fn basic_text_field_impl(args: BasicTextFieldArgs) {
                     keyboard_options: resolved_keyboard_options.clone(),
                 };
                 let selection_state = text_field_selection_state.clone();
+                // (the new text context menu's toolbar handler: Compose's core node delegates to one)
+                let core_modifier = crate::text::context_menu_area::basic_text_field_toolbar_handler(
+                    text_field_size.clip_to_bounds().then_element(core),
+                    &selection_state,
+                );
                 Box(
-                    modifier = text_field_size.clip_to_bounds().then_element(core),
+                    modifier = core_modifier,
                     propagate_min_constraints = true,
                     content = move || {
                         Box(modifier = Modifier.then_element(layout));
@@ -414,7 +431,7 @@ pub(crate) fn basic_text_field_impl(args: BasicTextFieldArgs) {
             decoration_modifiers,
             propagate_min_constraints = true,
             content = move || {
-                // (the desktop's text context menu: cut, copy, paste, select all)
+                // (the text context menu: cut, copy, paste, select all)
                 crate::text::context_menu_area::text_field_context_menu_area(
                     &menu_selection_state,
                     enabled,

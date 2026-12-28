@@ -2,20 +2,20 @@
 
 Ekran okuyucular ve öbür yardımcı teknolojiler *anlam ağacını* okur: her öğenin ne olduğunu, ne söylediğini, ne tuttuğunu ve ne yaptığını. KompozR bu ağacı her platformun kendi erişilebilirlik arayüzüne verir: Linux'ta AT-SPI (Orca), Windows'ta UI Automation (Ekran Okuyucu, NVDA), macOS'ta NSAccessibility (VoiceOver), Android'in erişilebilirlik düğümleri (TalkBack) ve web sayfasının DOM'unda ARIA. Material'ın ve foundation'ın bileşenleri kendilerini tanıtır; kendi arayüzünüz ne olduğunu `Modifier.semantics` ile, rolünü ve durumunu veren `clickable`, `toggleable` ve `selectable` ile söyler.
 
-<!-- example: kt/accessibility/settings.kt -->
+<!-- example: kr/accessibility/settings.kr -->
 ```kotlin
 package guide.accessibility
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material.icons.core.Icons
-import plyg.kompozr.material.icons.core.Refresh
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.Role
-import plyg.kompozr.ui.heading
-import plyg.kompozr.ui.semantics
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.Icons
+import dev.kompozr.material.icons.core.Refresh
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.Role
+import dev.kompozr.ui.heading
+import dev.kompozr.ui.semantics
 
 @Kompozable
 fun WifiSettings() {

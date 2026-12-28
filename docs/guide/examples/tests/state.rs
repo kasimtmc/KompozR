@@ -8,9 +8,9 @@ use kompoz::test::KompozTestRule;
 
 mod kotlin {
     use kompoz::prelude::*;
-    kompoz_file!("kt/state/counter.kt");
-    kompoz_file!("kt/state/hoisting.kt");
-    kompoz_file!("kt/state/effects.kt");
+    kompoz_file!("kr/state/counter.kr");
+    kompoz_file!("kr/state/hoisting.kr");
+    kompoz_file!("kr/state/effects.kr");
 }
 
 // (each Rust example a module of its own; the modules' paths from tests/)

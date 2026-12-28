@@ -1,6 +1,6 @@
 //! (stage 18) KompozR's threaded decoding module on the web: the decoding worker's side of kompoz-media's web
 //! engines (its `kompoz_dw_*` exports, the decoders) and kompoz-thread's threads (`kompoz_thread_*`), built for
-//! wasm32 with shared memory (`+atomics,+bulk-memory`: `cargo xtask web build <app> --threads` puts it beside the
+//! wasm32 with shared memory (`+atomics,+bulk-memory`: `kompoz web build --threads` puts it beside the
 //! app's module as `decoder-threads.wasm`).
 //!
 //! The page's decoding worker loads it where the page is cross-origin isolated (`crossOriginIsolated`: served with
@@ -15,3 +15,20 @@ extern crate kompoz_media;
 extern crate kompoz_media_engine;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 extern crate kompoz_thread;
+
+// (stage 20) The codec libraries the module was built with (the app's), anchored: the worker finds them through their
+// linked section, as the app's module does.
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-av1"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_av1);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-vpx"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_vpx);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-theora"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_theora);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-opus"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_opus);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-vorbis"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_vorbis);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-flac"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_flac);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-mp3"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_mp3);

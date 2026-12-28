@@ -1,4 +1,7 @@
 //! NavigationEvent.kt, NavigationEventInfo.kt, NavigationEventTransitionState.kt, NavigationEventHistory.kt.
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/activity/BackEventCompat.kt` (Copyright 2023 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_runtime::named;
 use std::any::Any;

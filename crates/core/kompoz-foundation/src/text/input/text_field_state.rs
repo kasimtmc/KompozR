@@ -3,6 +3,9 @@
 //! keys, gestures: the internal `edit_as_user`, through the field's [`InputTransformation`](super::
 //! InputTransformation)), with an undo history ([`undo_state`](TextFieldState::undo_state)). Snapshot state: what
 //! reads it hears of its changes.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/input/TextFieldState.kt` (Copyright 2024 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::change_tracker::{ChangeList, ChangeTracker};
 use super::input_transformation::InputTransformation;

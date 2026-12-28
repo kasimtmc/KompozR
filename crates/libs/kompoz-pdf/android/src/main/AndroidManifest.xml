@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's PDF pages (KompozPdf): no component and no permission of its own (a document is read through a path the
+     app may read, or a content:// URI the app was granted). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

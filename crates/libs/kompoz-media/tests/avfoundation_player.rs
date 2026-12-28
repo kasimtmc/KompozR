@@ -7,6 +7,17 @@
 //! The audio effects and their level, silences skipped (on a WAV made by the test).
 //! macOS always has AVFoundation: nothing is skipped there. One thread, in sequence.
 
+// (stage 20) KompozR's own decoders, as an app that added them links them.
+kompoz_media_codec::link_codecs!(
+    kompoz_media_codec_av1,
+    kompoz_media_codec_vpx,
+    kompoz_media_codec_theora,
+    kompoz_media_codec_opus,
+    kompoz_media_codec_vorbis,
+    kompoz_media_codec_flac,
+    kompoz_media_codec_mp3,
+);
+
 #[cfg(target_os = "macos")]
 #[path = "media_common/mod.rs"]
 mod common;
@@ -120,6 +131,14 @@ fn main() {
             ),
             ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
             ("a_playlist_goes_on_gaplessly", Box::new(macos::a_playlist_goes_on_gaplessly)),
+            // (stage 20) The player's tap, what a spectrum analyses: the sound heard at the heard clock
+            (
+                "the_audio_tap_holds_the_sound_heard",
+                Box::new({
+                    let dir = dir.clone();
+                    move || the_audio_tap_holds_the_sound_heard(e(), &dir)
+                }),
+            ),
             (
                 "audio_effects_change_the_sound_and_its_level",
                 Box::new({

@@ -1,4 +1,4 @@
-//! KompozR's FileKit: Notes as FileKit's README writes an app (`src/notes.kt`, Kotlin's syntax through
+//! KompozR's FileKit: Notes as FileKit's README writes an app (`src/notes.kr`, Kotlin's syntax through
 //! `kompoz_file!`), on the platform's own file dialogs; and a check of those dialogs (`KOMPOZ_FILEKIT_CHECK=1`, or a
 //! file `kompoz-filekit-check` in the app's files on Android), driven from outside (`cargo xtask android
 //! filekit-check` answers the system's pickers): a file saved where the save dialog says, written and read back, its
@@ -13,7 +13,7 @@
 
 use kompoz::prelude::*;
 
-kompoz_file!("src/notes.kt");
+kompoz_file!("src/notes.kr");
 
 /// The app: Notes, or the dialogs' check.
 #[kompozable]
@@ -81,6 +81,13 @@ async fn steps() -> Result<(), String> {
         return Err("the new folder is still there".into());
     }
     say("a folder picked, a file made in a new folder of it, read and deleted");
+    // Its bookmark: the folder again, its access kept for later runs (on Android its tree's grant persisted, which
+    // the driver looks for in the system's grants after the app ends).
+    let bookmark = folder.bookmark_data();
+    if PlatformFile::from_bookmark_data(&bookmark) != folder {
+        return Err("the folder's bookmark gives another file".into());
+    }
+    say(&format!("bookmark: {}", String::from_utf8_lossy(&bookmark)));
     Ok(())
 }
 

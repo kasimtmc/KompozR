@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-lsp"
-description = "KompozR's language server: the Kotlin syntax (kompoz! { … } blocks, .kt files) read by kompoz-kotlin, the Rust around it by the toolchain's rust-analyzer, behind one server"
+description = "KompozR's language server: the Kotlin syntax (kompoz! { … } blocks, .kr files) read by kompoz-kotlin, the Rust around it by the toolchain's rust-analyzer, behind one server"
 version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -21,6 +21,11 @@ path = "src/lib.rs"
 [[bin]]
 name = "kompoz-lsp"
 path = "src/main.rs"
+
+# (its own executable is the rust-analyzer that never answers, and the `cargo metadata` that hangs: no harness)
+[[test]]
+name = "shutdown"
+harness = false
 
 [dependencies]
 kompoz-kotlin = { path = "../../crates/core/kompoz-kotlin", version = "0.4.0" }

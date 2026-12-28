@@ -2,7 +2,7 @@
 //! mutableStateOf("") }` and `BasicTextField(value = text, onValueChange = { text = it })` (the String overload,
 //! chosen by the value's type), a `TextFieldValue` one keeping its selection (that overload), a password shown by
 //! `PasswordVisualTransformation()` or not (`VisualTransformation.None`), a decoration box around the inner field,
-//! and the state overload beside them — through `kompoz!`; and in a `.kt` file (kompoz_file!) a sign-in form of
+//! and the state overload beside them — through `kompoz!`; and in a `.kr` file (kompoz_file!) a sign-in form of
 //! String fields with keyboard options and actions (its password masked by `PasswordVisualTransformation(mask =
 //! '*')`), and a TextFieldValue field the app selects all of (`note.copy(selection = TextRange(0, …))`). The same
 //! behaviour crates/core/kompoz-foundation/tests/text_field_value.rs checks in Rust.
@@ -188,9 +188,9 @@ fn a_decoration_box_and_the_state_overload() {
     assert_eq!(shown(&rule, "durum"), "durum!");
 }
 
-kompoz_file!("tests/kt/text_field_value.kt");
+kompoz_file!("tests/kr/text_field_value.kr");
 
-/// A sign-in form from a `.kt` file: the user's name (Next moves the focus on), its password masked with a mask
+/// A sign-in form from a `.kr` file: the user's name (Next moves the focus on), its password masked with a mask
 /// character of its own (Done signs in); a clear button empties the name — the input method told.
 fn a_sign_in_form_from_a_kt_file() {
     let signed_in = Rc::new(RefCell::new(Vec::new()));
@@ -210,7 +210,7 @@ fn a_sign_in_form_from_a_kt_file() {
     assert_eq!(shown(&rule, "kullanıcı"), "");
 }
 
-/// A TextFieldValue field the app selects all in from a `.kt` file (`value.copy(selection = TextRange(0, …))`),
+/// A TextFieldValue field the app selects all in from a `.kr` file (`value.copy(selection = TextRange(0, …))`),
 /// typed over.
 fn the_app_selects_in_a_value_field_from_a_kt_file() {
     let rule = KompozTestRule::new(Note);

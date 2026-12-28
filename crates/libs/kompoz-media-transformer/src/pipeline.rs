@@ -6,10 +6,11 @@
 use crate::audio::{AudioFormat, AudioProcessor, ChannelMixingMatrix, Resampler, mix_into};
 use crate::composition::{Composition, EditedMediaItem, HdrMode};
 use crate::speed::TimeMap;
-use crate::transformer::{ExportException, ExportResult};
+use crate::transformer::{AUDIO_AAC, AUDIO_OPUS, ExportException, ExportResult, VIDEO_H264, VIDEO_H265};
 use kompoz_media_effect::{Effect, VideoEffects};
 use kompoz_media_engine::export::{
-    AudioDecoder, AudioEncoding, ExportPlatform, MediaSink, SinkSettings, VideoDecoder, VideoEncoding, YuvLayout,
+    AudioDecoder, AudioEncoding, ExportPlatform, FragmentOutput, MediaSink, SinkOutput, SinkSettings, VideoDecoder,
+    VideoEncoding, YuvLayout,
 };
 use kompoz_media_engine::time_stretch::TimeStretch;
 use kompoz_video::{ColorTransfer, LookHdr, VideoLook};
@@ -57,7 +58,12 @@ pub fn gpu_renderer() -> RendererFactory {
 /// What an export runs with.
 pub struct Job {
     pub composition: Composition,
-    pub path: String,
+    /// The file written (none: the stream alone).
+    pub path: Option<String>,
+    /// (stage 20) The app's stream the fragmented MP4 is written to too (taken as the sink is made).
+    pub output_stream: Mutex<Option<Box<dyn std::io::Write + Send>>>,
+    /// (stage 20) Fragmented MP4 in fragments of this (µs), none: an MP4 file.
+    pub fragment_duration_us: Option<i64>,
     pub video_mime: Option<String>,
     pub audio_mime: Option<String>,
     pub platform: Arc<dyn ExportPlatform>,
@@ -107,6 +113,14 @@ fn open(job: &Job, hardware: bool) -> Result<Vec<Sequence>, ExportException> {
         let mut items = Vec::new();
         for edited in &seq.edited_media_items {
             let uri = &edited.media_item.uri;
+            if let Some(path) = local_path(uri)
+                && !path.is_file()
+            {
+                return Err(ExportException::new(
+                    ExportException::ERROR_CODE_IO_FILE_NOT_FOUND,
+                    format!("{uri}: no such file"),
+                ));
+            }
             let video = if edited.remove_video {
                 None
             } else {
@@ -153,6 +167,54 @@ fn open(job: &Job, hardware: bool) -> Result<Vec<Sequence>, ExportException> {
         sequences.push(Sequence { items, looping: seq.is_looping, duration_us });
     }
     Ok(sequences)
+}
+
+/// The file a URI names on this device (a path, a `file://` URI without escapes), if it names one.
+fn local_path(uri: &str) -> Option<&std::path::Path> {
+    let path = if uri.starts_with('/') { uri } else { uri.strip_prefix("file://").filter(|p| !p.contains('%'))? };
+    Some(std::path::Path::new(path))
+}
+
+/// The output's video format: `wanted` (H.264 by default), else the other one the platform encodes (said as a
+/// fallback); neither: the export can't be done here.
+fn choose_video_mime(
+    platform: &dyn ExportPlatform,
+    wanted: &str,
+    fallbacks: &Mutex<Vec<String>>,
+) -> Result<String, ExportException> {
+    if platform.can_encode(wanted, false) {
+        return Ok(wanted.to_string());
+    }
+    let other = if wanted == VIDEO_H265 { VIDEO_H264 } else { VIDEO_H265 };
+    if platform.can_encode(other, false) {
+        fallbacks.lock().unwrap_or_else(|e| e.into_inner()).push(format!("no {wanted} encoder: {other}"));
+        return Ok(other.to_string());
+    }
+    Err(ExportException::new(
+        ExportException::ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED,
+        format!("this device has no video encoder the export can use (neither {wanted} nor {other})"),
+    ))
+}
+
+/// The output's sound format: `wanted` (AAC by default), else the other one the platform encodes (AAC or Opus, said
+/// as a fallback); neither: the export can't be done here.
+fn choose_audio_mime(
+    platform: &dyn ExportPlatform,
+    wanted: &str,
+    fallbacks: &Mutex<Vec<String>>,
+) -> Result<String, ExportException> {
+    if platform.can_encode(wanted, false) {
+        return Ok(wanted.to_string());
+    }
+    let other = if wanted == AUDIO_OPUS { AUDIO_AAC } else { AUDIO_OPUS };
+    if platform.can_encode(other, false) {
+        fallbacks.lock().unwrap_or_else(|e| e.into_inner()).push(format!("no {wanted} encoder: {other}"));
+        return Ok(other.to_string());
+    }
+    Err(ExportException::new(
+        ExportException::ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED,
+        format!("this device has no audio encoder the export can use (neither {wanted} nor {other})"),
+    ))
 }
 
 /// An even size at least 2 × 2 (what encoders take).
@@ -408,15 +470,11 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
                 .unwrap_or_else(|e| e.into_inner())
                 .push("this device can't encode HDR (HEVC Main 10): the video is tone mapped to SDR".to_string());
         }
-        let wanted = job.video_mime.clone().unwrap_or_else(|| "video/avc".into());
+        let wanted = job.video_mime.clone().unwrap_or_else(|| VIDEO_H264.into());
         let mime = if hdr.is_some() {
-            "video/hevc".to_string()
-        } else if job.platform.can_encode(&wanted, false) {
-            wanted
+            VIDEO_H265.to_string()
         } else {
-            let other = if wanted == "video/hevc" { "video/avc" } else { "video/hevc" };
-            job.fallbacks.lock().unwrap_or_else(|e| e.into_inner()).push(format!("no {wanted} encoder: {other}"));
-            other.to_string()
+            choose_video_mime(job.platform.as_ref(), &wanted, &job.fallbacks)?
         };
         let frame_rate = info.frame_rate.filter(|f| *f > 0.0).unwrap_or(30.0).min(60.0);
         video_encoding = Some(VideoEncoding {
@@ -429,21 +487,22 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         });
     }
     // The output's sound: the first sound item's rate, stereo (mono where it is mono).
-    let audio_encoding = has_audio.then(|| {
+    let audio_mime = match has_audio {
+        true => {
+            let wanted = job.audio_mime.clone().unwrap_or_else(|| AUDIO_AAC.into());
+            Some(choose_audio_mime(job.platform.as_ref(), &wanted, &job.fallbacks)?)
+        }
+        false => None,
+    };
+    let audio_encoding = audio_mime.map(|mime| {
         let first = sequences.iter().flat_map(|s| &s.items).find_map(|i| i.audio.as_ref()).unwrap().format();
         AudioEncoding {
-            mime: job.audio_mime.clone().unwrap_or_else(|| "audio/mp4a-latm".into()),
+            mime,
             sample_rate: first.sample_rate.clamp(8000, 48_000),
             channels: first.channels.clamp(1, 2),
             bitrate: 128_000 * first.channels.clamp(1, 2) as i32 / 2,
         }
     });
-    let settings = SinkSettings {
-        path: job.path.clone(),
-        video: video_encoding.clone(),
-        audio: audio_encoding.clone(),
-        orientation_degrees: 0,
-    };
     let mut renderer = match &video_encoding {
         Some(v) => Some(
             (job.renderer)(v.width, v.height, v.hdr.map(|h| h.0))
@@ -464,10 +523,22 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
             }
         }
     }
-    let mut sink = job
-        .platform
-        .create_sink(&settings)
-        .map_err(|e| ExportException::new(ExportException::ERROR_CODE_ENCODER_INIT_FAILED, e))?;
+    // Where it goes: an MP4 file, or fragmented MP4 to the file and/or the app's stream (the file made now).
+    let output = match job.fragment_duration_us {
+        Some(fragment_duration_us) => {
+            let stream = job.output_stream.lock().unwrap_or_else(|e| e.into_inner()).take();
+            let output = FragmentOutput::create(job.path.as_deref(), stream)
+                .map_err(|e| ExportException::new(ExportException::ERROR_CODE_IO_UNSPECIFIED, e))?;
+            SinkOutput::FragmentedMp4 { output, fragment_duration_us }
+        }
+        None => SinkOutput::Mp4(job.path.clone().unwrap_or_default()),
+    };
+    let settings =
+        SinkSettings { output, video: video_encoding.clone(), audio: audio_encoding.clone(), orientation_degrees: 0 };
+    let mut sink = job.platform.create_sink(&settings).map_err(|e| {
+        settings.output.abandon();
+        ExportException::new(ExportException::ERROR_CODE_ENCODER_INIT_FAILED, e)
+    })?;
     let mut writer = Writer {
         sequences: Vec::new(),
         audio: audio_encoding.clone(),
@@ -565,10 +636,22 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         Ok(f) => f,
         Err(e) => {
             sink.abandon();
-            return Err(e);
+            settings.output.abandon();
+            // (the app's stream refusing a piece: the output's failure, not the encoder's that met it)
+            return Err(match &settings.output {
+                SinkOutput::FragmentedMp4 { output, .. } if e != ExportException::cancelled() => match output.failure()
+                {
+                    Some(why) => ExportException::new(ExportException::ERROR_CODE_MUXING_FAILED, why),
+                    None => e,
+                },
+                _ => e,
+            });
         }
     };
-    let written = sink.finish().map_err(|e| ExportException::new(ExportException::ERROR_CODE_MUXING_FAILED, e))?;
+    let written = sink.finish().map_err(|e| {
+        settings.output.abandon();
+        ExportException::new(ExportException::ERROR_CODE_MUXING_FAILED, e)
+    })?;
     job.progress.store(100, Ordering::Relaxed);
     Ok(ExportResult {
         duration_ms: total_us / 1000,

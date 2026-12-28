@@ -7,6 +7,17 @@
 //! release, the audio effects and their level, silences skipped (on a WAV made by the test). Skipped where Media Foundation's media engine can't be made (Windows N without its Media Feature Pack,
 //! a server without Media Foundation), unless `KOMPOZ_MEDIA_FOUNDATION_REQUIRED=1`. One thread, in sequence.
 
+// (stage 20) KompozR's own decoders, as an app that added them links them.
+kompoz_media_codec::link_codecs!(
+    kompoz_media_codec_av1,
+    kompoz_media_codec_vpx,
+    kompoz_media_codec_theora,
+    kompoz_media_codec_opus,
+    kompoz_media_codec_vorbis,
+    kompoz_media_codec_flac,
+    kompoz_media_codec_mp3,
+);
+
 #[cfg(windows)]
 #[path = "media_common/mod.rs"]
 mod common;
@@ -124,6 +135,14 @@ fn main() {
                 }),
             ),
             ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
+            // (stage 20) The player's tap, what a spectrum analyses: the sound heard at the heard clock
+            (
+                "the_audio_tap_holds_the_sound_heard",
+                Box::new({
+                    let dir = dir.clone();
+                    move || the_audio_tap_holds_the_sound_heard(e(), &dir)
+                }),
+            ),
             (
                 "audio_effects_change_the_sound_and_its_level",
                 Box::new({
@@ -197,6 +216,14 @@ fn main() {
             (
                 "dash_variants_are_video_tracks",
                 Box::new(move || streams::variants_are_video_tracks(e(), &sx(), "dash.mpd")),
+            ),
+            (
+                "hls_audio_choice_outlasts_a_variant_change",
+                Box::new(move || streams::an_audio_choice_outlasts_a_variant_change(e(), &sx(), "hls-master.m3u8")),
+            ),
+            (
+                "dash_audio_choice_outlasts_a_variant_change",
+                Box::new(move || streams::an_audio_choice_outlasts_a_variant_change(e(), &sx(), "dash.mpd")),
             ),
             ("dash_events_arrive", Box::new(move || streams::dash_events_arrive(e(), &sx()))),
             ("a_live_stream_has_a_window", Box::new(move || streams::a_live_stream_has_a_window(e(), &sx()))),

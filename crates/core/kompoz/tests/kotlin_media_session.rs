@@ -26,10 +26,10 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 kompoz! {
-    import plyg.kompozr.media.control.MediaControlEvent
-    import plyg.kompozr.media.control.MediaControlService
-    import plyg.kompozr.media.control.MediaMetadata
-    import plyg.kompozr.media.control.MediaPlaybackState
+    import dev.kompozr.media.control.MediaControlEvent
+    import dev.kompozr.media.control.MediaControlService
+    import dev.kompozr.media.control.MediaMetadata
+    import dev.kompozr.media.control.MediaPlaybackState
 
     @Kompozable
     fun AudioScreen() {

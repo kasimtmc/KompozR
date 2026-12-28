@@ -1,6 +1,10 @@
 //! Drags of an indirect pointer (a touchpad not over the window, a remote's swipe surface), as Compose's
 //! IndirectPointerInputDragCycleDetector.kt: the same detection as a pointer's, along the device's main axis
 //! mapped onto the drag's, its moves and the velocity smoothed over the last few events.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/IndirectPointerInputDragCycleDetector.kt`
+//! (Copyright 2025 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::Orientation;
 use super::drag::{TouchSlopDetector, pointer_slop};

@@ -1,0 +1,28 @@
+package guide.platform
+
+import kotlinx.serialization.json.*
+
+// One request of a local API that speaks a JSON object per line (Konrul's): built, written on one line; its answer
+// read as elements — what is there, looked up by key, each value as the type it should be.
+fun requestLine(id: Int, method: String, visibleOnly: Boolean): String {
+    val request = buildJsonObject {
+        put("id", id)
+        put("method", method)
+        putJsonObject("params") {
+            put("visibleOnly", visibleOnly)
+        }
+    }
+    return request.toString()
+}
+
+fun deviceNames(answerLine: String): List<String> {
+    val answer = Json.parseToJsonElement(answerLine).jsonObject
+    val devices = answer["result"]?.jsonArray ?: return emptyList()
+    return devices.map { it.jsonObject["name"]?.jsonPrimitive?.content ?: "?" }
+}
+
+// The same element written for people to read.
+fun pretty(answerLine: String): String {
+    val answer = Json.parseToJsonElement(answerLine)
+    return Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), answer)
+}

@@ -1,0 +1,65 @@
+// Samples of kompoz-lifecycle's ViewModels in composables: a screen's ViewModel, and ViewModel store owners of a
+// part of the screen.
+package dev.kompozr.lifecycle.samples
+
+import kotlinx.coroutines.flow.*
+import dev.kompozr.foundation.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+class CounterViewModel : ViewModel() {
+    val count = MutableStateFlow(0)
+
+    fun increment() {
+        count.update { it + 1 }
+    }
+}
+
+class NoteViewModel(val title: String) : ViewModel()
+
+@Sample(viewModel)
+@Kompozable
+fun ViewModelSample() {
+    // The same instance on every recomposition (and configuration change), until its owner is gone.
+    val counter = viewModel<CounterViewModel>()
+    val count by counter.count.collectAsStateWithLifecycle()
+    Button(onClick = { counter.increment() }) {
+        Text("Clicked $count times")
+    }
+}
+
+@Sample(rememberViewModelStoreOwner)
+@Kompozable
+fun RememberViewModelStoreOwnerSample() {
+    var showNote by remember { mutableStateOf(false) }
+    Column {
+        Button(onClick = { showNote = !showNote }) { Text(if (showNote) "Close note" else "Open note") }
+        if (showNote) {
+            // ViewModels of this call site only: cleared when the note leaves the composition.
+            val noteOwner = rememberViewModelStoreOwner()
+            CompositionLocalProvider(LocalViewModelStoreOwner provides noteOwner) {
+                val note = viewModel { NoteViewModel("Shopping list") }
+                Text(note.title)
+            }
+        }
+    }
+}
+
+@Sample(rememberViewModelStoreProvider)
+@Kompozable
+fun RememberViewModelStoreProviderSample() {
+    val storeProvider = rememberViewModelStoreProvider()
+    val tabs = listOf("Inbox", "Sent", "Drafts")
+    Column {
+        for (tab in tabs) {
+            // One owner (and ViewModel) for each tab, found again by its key.
+            val tabOwner = rememberViewModelStoreOwner(provider = storeProvider, key = tab)
+            CompositionLocalProvider(LocalViewModelStoreOwner provides tabOwner) {
+                val note = viewModel { NoteViewModel(tab) }
+                Text(note.title)
+            }
+        }
+    }
+}

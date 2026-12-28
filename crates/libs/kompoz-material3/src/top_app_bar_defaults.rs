@@ -5,6 +5,9 @@
 //! defaults ([`TopAppBarDefaults`]: colors, heights, insets, padding, the behaviors and their specs). As material3 1.6:
 //! the scroll behaviors over a lazy list or a scroll state became ones over any [`ScrollableState`] (its scroll
 //! indicator state telling whether the content is at its start); the one taking that as a closure is deprecated.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/AppBar.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated colors functions and scroll behavior are defined here)
 #![allow(deprecated)]

@@ -52,6 +52,7 @@ kompoz-material3-adaptive = { path = "../kompoz-material3-adaptive" }
 # link this crate's one library, so the dev-dependency cycle makes no second copy of its types)
 kompoz-material3-adaptive-navigation-suite = { path = "../kompoz-material3-adaptive-navigation-suite" }
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # The theme: color schemes (baseline, dynamic, wallpaper), MaterialTheme, typography, shapes, motion, the content
 # color, the scrollbar style (Compose's behaviour).

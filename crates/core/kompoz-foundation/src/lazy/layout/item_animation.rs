@@ -3,6 +3,10 @@
 //! glides from where it was to where it is when items around it change (an `Animatable` of its offset delta), fades
 //! in when it appears, and fades out where it was when it goes — drawn by the layout through the graphics layer it
 //! was placed with, after its composition is gone. A scroll isn't animated.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/layout/LazyLayoutItemAnimator.kt` (Copyright
+//! 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::item_provider::LazyLayoutKeyIndexMap;
 use super::key::LazyKey;

@@ -10,7 +10,12 @@
 //! extension functions), and the composable functions that remember or read state (`rememberScrollState`,
 //! `collectAsState`). Kotlin's names, as an app in either syntax finds them in Compose's documentation (the Rust
 //! name is that name in snake case).
+//!
+//! Each is listed under the module a path from outside its crate names it by: an item defined in a private module
+//! (`remember_notification` of kompoz-notifications' private `data`, re-exported at the crate's root) under the
+//! public module that makes it public ([`crate::reachable::public_module_of`]), never under the private one.
 
+use kompoz_api_index::fragment::{self, Kind, Record};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -25,7 +30,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
     (
         "runtime",
         &[
-            ("kompoz_runtime", "androidx.compose.runtime (+ runtime-saveable)"),
+            ("kompoz_runtime", "androidx.compose.runtime (+ runtime-saveable, runtime-retain)"),
             ("kompoz_coroutines", "kotlinx.coroutines (Flow, Job, delay)"),
         ],
     ),
@@ -36,6 +41,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_graphics", "androidx.compose.ui.graphics, ui.geometry, ui.unit"),
             ("kompoz_text", "androidx.compose.ui.text"),
             ("kompoz_platform", "Compose for Desktop's application, Window"),
+            ("kompoz_preview", "androidx.compose.ui.tooling.preview (@Preview)"),
         ],
     ),
     ("foundation", &[("kompoz_foundation", "androidx.compose.foundation")]),
@@ -53,6 +59,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_material3_ripple", "androidx.compose.material3 (ripple)"),
             ("kompoz_material_ripple", "androidx.compose.material.ripple"),
             ("kompoz_material_icons_core", "androidx.compose.material.icons"),
+            ("kompoz_material_icons_extended", "androidx.compose.material.icons (material-icons-extended)"),
         ],
     ),
     (
@@ -85,8 +92,11 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_media_transformer", "Media3's transformer"),
             ("kompoz_media_effect", "Media3's effect"),
             ("kompoz_media_session", "Nucleus's media-session"),
+            ("kompoz_media_exoplayer", "Media3's ExoPlayer"),
             ("kompoz_media_control", "Nucleus's media-control"),
             ("kompoz_audio_player", "Nucleus's audio-player"),
+            // (stage 20: the spectrum of the sound playing, KompozR's own)
+            ("kompoz_audio_spectrum", ""),
             ("kompoz_media_hls", "Nucleus's media-hls"),
             ("kompoz_media_dash", "Nucleus's media-dash"),
             ("kompoz_media_smoothstreaming", "Nucleus's media-smoothstreaming"),
@@ -117,27 +127,57 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
     (
         "services",
         &[
+            ("kompoz_secrets", ""),
+            ("kompoz_datastore", "Jetpack DataStore"),
+            ("kompoz_json", "kotlinx.serialization.json"),
             ("kompoz_folder_watch", ""),
             ("kompoz_storage_volumes", ""),
+            ("kompoz_broadcast", ""),
             ("kompoz_authentication", ""),
             ("kompoz_haptics", ""),
             ("kompoz_camera", ""),
             ("kompoz_single_instance", ""),
             ("kompoz_notifications", ""),
             ("kompoz_tray", ""),
+            ("kompoz_wallpaper_color_scheme", ""),
+            ("kompoz_pip", ""),
+            ("kompoz_audio", ""),
+        ],
+    ),
+    // (stage 20: files — their MIME types, Android's MimeTypeMap's; a file type's Material icon; a huge text or code
+    // file viewed; PDF pages, Android's PdfRenderer's; a music file's tags, KompozR's own)
+    (
+        "files",
+        &[
+            ("kompoz_mime", "Android's MimeTypeMap"),
+            ("kompoz_file_icons", ""),
+            ("kompoz_textviewer", ""),
+            ("kompoz_pdf", "Android's PdfRenderer"),
+            ("kompoz_audio_tags", ""),
         ],
     ),
 ];
+
+/// What a crate follows (its Compose, AndroidX or other library's counterpart, `GROUPS`' second field): `None` for a
+/// crate `GROUPS` doesn't have, `Some("")` for one that is KompozR's own (the catalog's counterparts too).
+pub fn follows(krate: &str) -> Option<&'static str> {
+    GROUPS.iter().flat_map(|(_, cs)| cs.iter()).find(|(c, _)| *c == krate).map(|(_, f)| *f)
+}
 
 /// An item of the index, the fields the list needs.
 #[derive(Debug, PartialEq)]
 struct Item {
     kotlin: String,
-    kind: String,
+    kind: Kind,
     krate: String,
     module: String,
     owner: String,
+    /// Its Rust name, and the trait its method is of (an extension's: `PaddingModifiers`), as the index has them.
+    rust: String,
+    via: String,
     kompozable: bool,
+    /// Every module on the way to it is public (`REACHABLE`): `module` is where a path names it.
+    reachable: bool,
 }
 
 /// The list's words in a language.
@@ -204,6 +244,11 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
             items.extend(parse(&text).map_err(|e| format!("{}: {e}", path.display()))?);
         }
     }
+    let mut public = BTreeMap::new();
+    for krate in items.iter().filter(|i| !i.reachable).map(|i| i.krate.clone()).collect::<BTreeSet<_>>() {
+        public.insert(krate.clone(), crate::reachable::public_modules(root, &krate)?);
+    }
+    to_public_places(&mut items, &public);
     if items.is_empty() {
         return Err("components-list: no Kotlin index fragments found (run `cargo xtask kotlin-index`)".into());
     }
@@ -233,33 +278,45 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// A fragment's items (its `item` records, under its `crate` record; the other records aren't read).
-fn parse(fragment: &str) -> Result<Vec<Item>, String> {
-    let mut krate = None;
+/// A fragment's items (its `item` records; the other records aren't kept), read by the fragments' one parser.
+fn parse(text: &str) -> Result<Vec<Item>, String> {
+    let mut reader = fragment::Reader::open(text, fragment::Mode::Strict)?;
+    let krate = reader.krate.to_string();
     let mut items = Vec::new();
-    for line in fragment.lines().filter(|l| kompoz_api_index::is_record(l)) {
-        let fields: Vec<String> =
-            kompoz_api_index::fields(line).map(|f| kompoz_api_index::unescape(f).into_owned()).collect();
-        match fields.first().map(String::as_str) {
-            Some("crate") => krate = fields.get(1).cloned(),
-            Some("item") => {
-                let [_, kotlin, _rust, kind, module, owner, _via, _receiver, _ret, flags] = fields.as_slice() else {
-                    return Err(format!("an item record not understood: {line}"));
-                };
-                let krate = krate.clone().ok_or("an item before the crate record")?;
-                items.push(Item {
-                    kotlin: kotlin.clone(),
-                    kind: kind.clone(),
-                    krate,
-                    module: module.clone(),
-                    owner: owner.clone(),
-                    kompozable: flags.split('|').any(|f| f == "KOMPOZABLE"),
-                });
-            }
-            _ => {}
+    for record in reader.by_ref() {
+        if let (_, Record::Item { kotlin, rust, kind, module, owner, via, flags, .. }) = record? {
+            items.push(Item {
+                kotlin: kotlin.into_owned(),
+                kind,
+                krate: krate.clone(),
+                module: module.into_owned(),
+                owner: owner.into_owned(),
+                rust: rust.into_owned(),
+                via: via.into_owned(),
+                kompozable: flags & fragment::flags::KOMPOZABLE != 0,
+                reachable: flags & fragment::flags::REACHABLE != 0,
+            });
         }
     }
     Ok(items)
+}
+
+/// The items no public path of modules reaches moved to the public module that names them (`public`: each crate's
+/// public modules and the names each makes public, [`crate::reachable::public_modules`]) — a function by its name,
+/// a method by its trait's (an extension's) or its type's. One no public module names stays where it is.
+fn to_public_places(items: &mut [Item], public: &BTreeMap<String, Vec<(String, BTreeSet<String>)>>) {
+    for item in items.iter_mut().filter(|i| !i.reachable) {
+        let Some(modules) = public.get(&item.krate) else { continue };
+        let name = match (item.owner.is_empty(), item.via.is_empty()) {
+            (true, _) => item.rust.as_str(),
+            (false, false) => item.via.as_str(),
+            (false, true) => item.owner.as_str(),
+        };
+        if let Some(module) = crate::reachable::public_module_of(name, &item.module, modules) {
+            item.module = module.to_string();
+            item.reachable = true;
+        }
+    }
 }
 
 /// What a crate has, by module.
@@ -280,17 +337,19 @@ fn lists(items: &[Item]) -> BTreeMap<&str, CrateList> {
         let list = crates.entry(item.krate.as_str()).or_default();
         // (the module's first segment: a crate's file, as its documentation groups it)
         let module = item.module.split("::").next().unwrap_or_default().to_string();
-        match (item.kind.as_str(), item.owner.as_str()) {
-            ("Function", "") if item.kompozable && capitalized(&item.kotlin) => {
+        match (item.kind, item.owner.as_str()) {
+            (Kind::Function, "") if item.kompozable && capitalized(&item.kotlin) => {
                 list.composables.entry(module).or_default().insert(item.kotlin.clone());
             }
-            ("Function", "") if item.kompozable => {
+            (Kind::Function, "") if item.kompozable => {
                 list.state.entry(module).or_default().insert(item.kotlin.clone());
             }
-            ("Method" | "Function", owner) if item.kompozable && capitalized(&item.kotlin) && owner != "Modifier" => {
+            (Kind::Method | Kind::Function, owner)
+                if item.kompozable && capitalized(&item.kotlin) && owner != "Modifier" =>
+            {
                 list.composables.entry(module).or_default().insert(format!("{owner}.{}", item.kotlin));
             }
-            ("Method", "Modifier") => {
+            (Kind::Method, "Modifier") => {
                 list.modifiers.entry(module).or_default().insert(item.kotlin.clone());
             }
             _ => {}
@@ -370,20 +429,30 @@ fn render(items: &[Item], words: &Words) -> Result<String, String> {
 mod tests {
     use super::*;
 
-    const LINES: &str = "kompoz-kotlin-index 1
+    const FRAGMENTS: [&str; 3] = [
+        "kompoz-kotlin-index 1.2
 crate\tkompoz_material3
 item\tButton\tButton\tFunction\tbutton\t\t\tNone\t()\tKOMPOZABLE|NAMED
 param\ton_click\tonClick\timpl Fn() + 'static\tnone\t\t0
+",
+        "kompoz-kotlin-index 1.2
 crate\tkompoz_foundation
 item\tpadding\tpadding\tMethod\tlayout::padding\tModifier\tPaddingModifiers\tValue\tModifier\t
 item\trememberScrollState\tremember_scroll_state\tFunction\tscroll\t\t\tNone\tScrollState\tKOMPOZABLE|NAMED|REACHABLE
+",
+        "kompoz-kotlin-index 1.2
 crate\tkompoz_graphics
 item\tRed\tRed\tConstant\tcolor\tColor\t\tNone\tColor\t
-";
+",
+    ];
+
+    fn items() -> Vec<Item> {
+        FRAGMENTS.iter().flat_map(|f| parse(f).unwrap()).collect()
+    }
 
     #[test]
     fn the_index_lines_are_read() {
-        let items = parse(LINES).unwrap();
+        let items = items();
         assert_eq!(items.len(), 4);
         assert_eq!(items[0].kotlin, "Button");
         assert!(items[0].kompozable);
@@ -394,12 +463,51 @@ item\tRed\tRed\tConstant\tcolor\tColor\t\tNone\tColor\t
 
     #[test]
     fn each_kind_goes_to_its_list() {
-        let text = render(&parse(LINES).unwrap(), &EN).unwrap();
+        let text = render(&items(), &EN).unwrap();
         assert!(text.contains("### kompoz-material3 — follows androidx.compose.material3\n"));
         assert!(text.contains("- *button*: `Button`\n"));
         assert!(text.contains("- *layout*: `padding`\n"));
         assert!(text.contains("- *scroll*: `rememberScrollState`\n"));
         assert!(!text.contains("`Red`"));
         assert!(text.contains("In all: 1 composables, 1 modifiers, 1 state and effects."));
+    }
+
+    /// An item of a private module (not `REACHABLE`) is listed under the public module that makes it public: the
+    /// crate's root for `rememberNotification` of kompoz-notifications' `data`, re-exported there; a method under
+    /// its trait's; one that no public module names stays where it is.
+    #[test]
+    fn an_item_of_a_private_module_is_listed_where_its_public_path_is() {
+        let fragment = "kompoz-kotlin-index 1.2
+crate\tkompoz_notifications
+item\trememberNotification\tremember_notification\tFunction\tdata\t\t\tNone\tNotification\tKOMPOZABLE|NAMED
+item\tNavHost\tNavHost\tFunction\tcompose::host\t\t\tNone\t()\tKOMPOZABLE|NAMED
+item\ttinted\ttinted\tMethod\tlook::tint\tModifier\tTintModifiers\tValue\tModifier\t
+item\tHidden\tHidden\tFunction\tsecret\t\t\tNone\t()\tKOMPOZABLE
+";
+        let mut items = parse(fragment).unwrap();
+        assert!(!items[0].reachable);
+        let modules = vec![
+            (String::new(), BTreeSet::from(["remember_notification".to_string()])),
+            ("compose".to_string(), BTreeSet::from(["NavHost".to_string()])),
+            ("look".to_string(), BTreeSet::from(["TintModifiers".to_string()])),
+        ];
+        let public = BTreeMap::from([("kompoz_notifications".to_string(), modules)]);
+        to_public_places(&mut items, &public);
+        let places: Vec<&str> = items.iter().map(|i| i.module.as_str()).collect();
+        assert_eq!(places, ["", "compose", "look", "secret"]);
+        let lists = lists(&items);
+        let list = &lists["kompoz_notifications"];
+        assert!(list.state[""].contains("rememberNotification"));
+        assert!(!list.state.contains_key("data"));
+        assert!(list.composables["compose"].contains("NavHost"));
+        assert!(list.modifiers["look"].contains("tinted"));
+    }
+
+    /// The real crate: `rememberNotification` under kompoz-notifications' root, not its private `data`.
+    #[test]
+    fn remember_notification_is_listed_at_its_crates_root() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let modules = crate::reachable::public_modules(root, "kompoz_notifications").unwrap();
+        assert_eq!(crate::reachable::public_module_of("remember_notification", "data", &modules), Some(""));
     }
 }

@@ -1,13 +1,13 @@
 //! `cargo xtask web test|webview-check|media-check|notifications-check`: KompozR's apps checked on the web. (`cargo
 //! xtask web build|serve` are the kompoz tool's `kompoz web build|serve`: tool.rs.)
 //!
-//! The apps are built for the web as the tool builds them (wasm32-unknown-unknown on the web's pinned nightly, std
-//! rebuilt with unwinding, as `cargo check-web`) and put with their page into target/web/<app>/: index.html and
-//! app.js (kompoz-platform's web/page), the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js,
-//! kompoz-platform's web.js as platform.js), app.wasm, and the JavaScript of the KompozR libraries the app links
-//! (each library's module, `<crate>.js`, listed in libraries.js, which app.js loads: [`web_libraries`]); with
-//! threads (stage 18) also the threaded decoding module, decoder-threads.wasm (kompoz-web-decoder built with shared
-//! memory, in target/wasm-threads), served cross-origin isolated.
+//! The apps are built for the web by the tool (`kompoz web build`, [`build_dist`]: one implementation of the page,
+//! the tool's) and put with their page into target/web/<app>/: index.html and app.js (kompoz-platform's web/page),
+//! the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js, kompoz-platform's web.js as platform.js),
+//! app.wasm, and the JavaScript of the KompozR libraries the app links (each library's module, `<crate>.js`, listed
+//! in libraries.js, which app.js loads); with threads (stage 18) also the threaded decoding module,
+//! decoder-threads.wasm (kompoz-web-decoder built with shared memory and the codecs the app links, in
+//! target/wasm-threads), served cross-origin isolated.
 //!
 //! - `test [--firefox|--webkit] [--gpu] [--release] [apps…]`: the Counter and the showcase (or those named) run by
 //!   scripts in a headless browser — Chrome on SwiftShader's WebGPU (with `--gpu` on the machine's GPU), Firefox with
@@ -41,8 +41,8 @@
 //! The environment: KOMPOZ_CHROME, KOMPOZ_FIREFOX, KOMPOZ_WEBKIT, KOMPOZ_WEB_TOOLCHAIN, KOMPOZ_WEB_TIMEOUT as
 //! `web-gpu-test` reads them. Nothing is downloaded: the browsers are the machine's.
 
-use crate::png::{self, Picture};
-use crate::web_gpu_test::{Browser, BrowserLanguages, json_string, percent_decoded, percent_encoded, web_toolchain};
+use crate::web_gpu_test::{Browser, BrowserLanguages, json_string, percent_decoded, percent_encoded};
+use kompoz_api_index::png::{self, Picture};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -58,13 +58,11 @@ pub(crate) struct WebApp {
     pub name: String,
     pub package: String,
     pub binary: String,
-    /// Its manifest where it isn't a package of KompozR's workspace (`cargo xtask package web --manifest-path`).
-    pub manifest: Option<PathBuf>,
 }
 
 pub(crate) fn app_of(name: &str) -> WebApp {
     let (package, binary) = name.split_once(':').unwrap_or((name, name));
-    WebApp { name: package.to_string(), package: package.to_string(), binary: binary.to_string(), manifest: None }
+    WebApp { name: package.to_string(), package: package.to_string(), binary: binary.to_string() }
 }
 
 pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
@@ -80,36 +78,6 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
                   notifications-check [--firefox|--webkit]"
             .into()),
     }
-}
-
-/// The app built for the web; its module's path.
-pub(crate) fn build_wasm(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, String> {
-    let toolchain = web_toolchain();
-    let mut cargo = Command::new("cargo");
-    cargo
-        .current_dir(app.manifest.as_deref().and_then(Path::parent).unwrap_or(workspace))
-        .env_remove("RUSTUP_TOOLCHAIN")
-        .env_remove("CARGO")
-        // (No debug info: a module's size is limited, the showcase's with it is over a gigabyte.)
-        .env("CARGO_PROFILE_DEV_DEBUG", "false")
-        .env("CARGO_PROFILE_RELEASE_DEBUG", "false")
-        // (A release module without its functions' names either — the `name` section, a quarter of the showcase's
-        // module, which only a stack trace reads: `wasm-function[…]` there instead —; a debug build's keeps them.)
-        .env("CARGO_PROFILE_RELEASE_STRIP", "symbols")
-        .arg(format!("+{toolchain}"))
-        .args(["build", "-p", &app.package, "--bin", &app.binary, "--message-format=json-render-diagnostics"])
-        .args(["--target", "wasm32-unknown-unknown", "-Zbuild-std=std,panic_unwind", "--config"])
-        .arg("target.wasm32-unknown-unknown.rustflags = ['-Cpanic=unwind', '-Cllvm-args=-wasm-use-legacy-eh=false']")
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit());
-    if release {
-        cargo.arg("--release");
-    }
-    if let Some(manifest) = &app.manifest {
-        cargo.arg("--manifest-path").arg(manifest);
-    }
-    println!("web: building {} for the web ({toolchain})", app.name);
-    artifact(cargo, "web: the web build")
 }
 
 /// The app built natively; its program's path.
@@ -146,159 +114,25 @@ pub(crate) fn artifact(mut cargo: Command, what: &str) -> Result<PathBuf, String
     built.ok_or_else(|| format!("{what}: cargo named no program"))
 }
 
-/// The page's files, with the module: target/web/<app>/.
-pub(crate) fn build_dist(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, String> {
-    let wasm = build_wasm(workspace, app, release)?;
-    let dist = workspace.join("target").join("web").join(&app.name);
-    put_page(workspace, app, &wasm, &dist)?;
-    Ok(dist)
-}
-
-/// (stage 18) How the threaded decoding module is built: wasm32 with shared memory (`atomics`, `bulk-memory`; the
-/// memory imported, shared, at most 2 GiB) — std rebuilt with it —, and what each thread's Worker sets exported (its
-/// stack pointer, its thread-locals' initialization and their size and alignment).
-const THREADS_RUSTFLAGS: [&str; 10] = [
-    "-Cpanic=unwind",
-    "-Cllvm-args=-wasm-use-legacy-eh=false",
-    "-Ctarget-feature=+atomics,+bulk-memory,+mutable-globals",
-    "-Clink-arg=--shared-memory",
-    "-Clink-arg=--import-memory",
-    "-Clink-arg=--max-memory=2147483648",
-    "-Clink-arg=--export=__stack_pointer",
-    "-Clink-arg=--export=__wasm_init_tls",
-    "-Clink-arg=--export=__tls_size",
-    "-Clink-arg=--export=__tls_align",
-];
-
-/// The flags the threaded module is built with: those of `RUSTFLAGS` (a CI's `-D warnings`), then its own. (Given
-/// as `CARGO_ENCODED_RUSTFLAGS`: a `RUSTFLAGS` set replaces a configuration's `target.….rustflags` altogether — the
-/// module was then built without shared memory.)
-fn threads_rustflags(rustflags: Option<&str>) -> String {
-    let mut flags: Vec<&str> = rustflags.map(|f| f.split_whitespace().collect()).unwrap_or_default();
-    flags.extend(THREADS_RUSTFLAGS);
-    flags.join("\x1f")
-}
-
-/// (stage 18) With `threads`, the threaded decoding module (kompoz-web-decoder, built with shared memory in
-/// target/wasm-threads: its own std) put into `dist` as decoder-threads.wasm, which a cross-origin isolated page's
-/// decoding worker loads; without, one an earlier build put there taken away.
-pub(crate) fn put_threads(workspace: &Path, dist: &Path, release: bool, threads: bool) -> Result<(), String> {
-    let to = dist.join("decoder-threads.wasm");
-    if !threads {
-        let _ = std::fs::remove_file(&to);
-        return Ok(());
-    }
-    let toolchain = web_toolchain();
-    let target_dir = workspace.join("target/wasm-threads");
-    let mut cargo = Command::new("cargo");
-    cargo
-        .current_dir(workspace)
-        .env_remove("RUSTUP_TOOLCHAIN")
-        .env_remove("CARGO")
-        .env("CARGO_PROFILE_DEV_DEBUG", "false")
-        .env("CARGO_PROFILE_RELEASE_DEBUG", "false")
-        .env_remove("RUSTFLAGS")
-        .env("CARGO_ENCODED_RUSTFLAGS", threads_rustflags(std::env::var("RUSTFLAGS").ok().as_deref()))
-        .arg(format!("+{toolchain}"))
-        .args(["build", "-p", "kompoz-web-decoder", "--lib", "--target", "wasm32-unknown-unknown"])
-        .args(["-Zbuild-std=std,panic_unwind", "--target-dir"])
-        .arg(&target_dir);
+/// The page's files, with the module, as the kompoz tool puts them (`kompoz web build`, tool.rs: one implementation of
+/// the page, the tool's): `<target dir>/web/<package>/` — the package's name, the tool's app; a run's own name (the
+/// Counter's session run's `counter-session`) is the xtask's alone —; with `threads` also the threaded decoding module.
+pub(crate) fn build_dist(workspace: &Path, app: &WebApp, release: bool, threads: bool) -> Result<PathBuf, String> {
+    let named = format!("{}:{}", app.package, app.binary);
+    let mut args = vec!["build", "-p", &named];
     if release {
-        cargo.arg("--release");
+        args.push("--release");
     }
-    println!("web: building the threaded decoding module ({toolchain})");
-    let status = cargo.status().map_err(|e| format!("cargo: {e}"))?;
-    if !status.success() {
-        return Err("web: the threaded decoding module's build failed".into());
+    if threads {
+        args.push("--threads");
     }
-    let built = target_dir
-        .join("wasm32-unknown-unknown")
-        .join(if release { "release" } else { "debug" })
-        .join("kompoz_web_decoder.wasm");
-    std::fs::copy(&built, &to).map_err(|e| format!("{}: {e}", built.display()))?;
-    Ok(())
-}
-
-/// The page's files and the module `wasm` of `app` put into `dist`: everything the page is, served from one folder —
-/// the core's (index.html, app.js, the glue, platform.js) and the JavaScript of the KompozR libraries the app links
-/// (stage 20: [`web_libraries`]), listed in libraries.js, which app.js loads.
-pub(crate) fn put_page(workspace: &Path, app: &WebApp, wasm: &Path, dist: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(dist).map_err(|e| format!("{}: {e}", dist.display()))?;
-    let page = workspace.join("crates/core/kompoz-platform/src/web/page");
-    for (from, to) in [
-        (page.join("index.html"), "index.html"),
-        (page.join("app.js"), "app.js"),
-        (workspace.join("crates/core/kompoz-web/js/kompoz.js"), "kompoz.js"),
-        (workspace.join("crates/core/kompoz-gpu/src/device/webgpu/webgpu.js"), "webgpu.js"),
-        (workspace.join("crates/core/kompoz-platform/src/web/web.js"), "platform.js"),
-        (wasm.to_path_buf(), "app.wasm"),
-    ] {
-        std::fs::copy(&from, dist.join(to)).map_err(|e| format!("{}: {e}", from.display()))?;
+    crate::tool::run(workspace, "web", &args)?;
+    let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| workspace.join("target"));
+    let dist = target.join("web").join(&app.package);
+    if !dist.join("app.wasm").is_file() {
+        return Err(format!("web: the kompoz tool put no page into {}", dist.display()));
     }
-    let libraries = web_libraries(workspace, app)?;
-    for library in &libraries {
-        for (from, to) in std::iter::once((&library.module, library.module_name())).chain(
-            library
-                .files
-                .iter()
-                .map(|f| (f, f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())),
-        ) {
-            std::fs::copy(from, dist.join(&to)).map_err(|e| format!("{}: {e}", from.display()))?;
-        }
-    }
-    let list = libraries_js(&libraries);
-    std::fs::write(dist.join("libraries.js"), list).map_err(|e| format!("{}: {e}", dist.display()))?;
-    Ok(())
-}
-
-/// A KompozR library's JavaScript on the web (its manifest's `[package.metadata.kompoz.web]`): its module (`module`,
-/// a part of the page's glue: its `imports(glue)` the module's imports of its own) and the files served beside it
-/// (`files`: a worker's script, …).
-#[derive(Debug, PartialEq)]
-pub(crate) struct WebLibrary {
-    pub crate_name: String,
-    pub module: PathBuf,
-    pub files: Vec<PathBuf>,
-}
-
-impl WebLibrary {
-    /// The name its module is served by: `<crate>.js`.
-    fn module_name(&self) -> String {
-        format!("{}.js", self.crate_name)
-    }
-}
-
-/// The KompozR libraries with JavaScript of their own among what `app` links on the web: its crates for
-/// wasm32-unknown-unknown (linked.rs: its own graph, its features as its manifest enables them), each whose manifest
-/// names a web module, in the order the graph meets them (a library before those it links).
-pub(crate) fn web_libraries(workspace: &Path, app: &WebApp) -> Result<Vec<WebLibrary>, String> {
-    let linked = crate::linked::linked(workspace, app.manifest.as_deref(), &app.package, crate::linked::WEB_TARGET)?;
-    Ok(web_libraries_of(&linked))
-}
-
-/// [`web_libraries`] of the app's crates.
-pub(crate) fn web_libraries_of(linked: &crate::linked::Linked) -> Vec<WebLibrary> {
-    linked
-        .crates
-        .iter()
-        .filter_map(|c| {
-            Some(WebLibrary { crate_name: c.name.clone(), module: c.web_module.clone()?, files: c.web_files.clone() })
-        })
-        .collect()
-}
-
-/// libraries.js: the page's list of the libraries' modules (app.js adds each one's `imports` to the glue's parts).
-pub(crate) fn libraries_js(libraries: &[WebLibrary]) -> String {
-    let mut out = String::from(
-        "// The KompozR libraries' JavaScript the app links (written by `cargo xtask web`: each library's module, a part\n\
-         // of the page's glue).\n",
-    );
-    for (i, l) in libraries.iter().enumerate() {
-        out.push_str(&format!("import * as library{i} from \"./{}\";\n", l.module_name()));
-    }
-    let names: Vec<String> = (0..libraries.len()).map(|i| format!("library{i}")).collect();
-    out.push_str(&format!("export const libraries = [{}];\n", names.join(", ")));
-    out
+    Ok(dist)
 }
 
 /// What the page sends.
@@ -309,8 +143,12 @@ pub(crate) enum Message {
 
 /// Serves `dist`'s files and takes what the page sends (its log, its files into `out`, its end).
 fn serve(listener: TcpListener, dist: PathBuf, out: PathBuf, messages: mpsc::Sender<Message>) {
+    TEST_SERVER.store(true, std::sync::atomic::Ordering::Relaxed);
     serve_with(listener, dist, out, messages, None)
 }
+
+/// (stage 20) The server is a test's (`web test`'s, its `/drive`): a request each on its own thread.
+static TEST_SERVER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// (stage 16 T1) `cargo xtask dev web`'s server: the page's files, and the builds it reloads at
 /// (`/kompoz-dev/build`, which the page served with [`DEV_RELOAD`] asks for).
@@ -336,9 +174,11 @@ pub(crate) fn serve_isolated(
 ) {
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
-        // (with `dev`, a request each on its own thread: the page's ask waits for the next build)
+        // (with `dev`, a request each on its own thread: the page's ask waits for the next build; (stage 20) a
+        // test's page's too — what it asks of its browser (`/drive`) may wait for the page's own requests: a new
+        // tab's page loaded from here. Its own posts come one after another: their order kept.)
         let (dist, out, messages, dev) = (dist.clone(), out.clone(), messages.clone(), dev.clone());
-        let threaded = dev.is_some() || isolated;
+        let threaded = dev.is_some() || isolated || TEST_SERVER.load(std::sync::atomic::Ordering::Relaxed);
         let run = move || {
             let end = stream.try_clone().ok();
             if let Err(why) = answer(stream, &dist, &out, &messages, dev.as_deref(), isolated)
@@ -573,6 +413,20 @@ fn answer(
                         }
                     };
                 }
+                "/drive" => {
+                    // (stage 20) What the page asks done as a user does it, through the browser's own input
+                    // (drive.rs: Chrome's DevTools, Firefox's WebDriver BiDi); told it can't where the browser has
+                    // neither (WebKit).
+                    let what = String::from_utf8_lossy(&body);
+                    return match crate::drive::drive(out, &what) {
+                        Ok(true) => respond(&mut stream, "204 No Content", "text/plain", b""),
+                        Ok(false) => respond(&mut stream, "501 Not Implemented", "text/plain", b"no driver"),
+                        Err(why) => {
+                            let _ = messages.send(Message::Line(format!("web: {what:?} failed: {why}")));
+                            respond(&mut stream, "500 Internal Server Error", "text/plain", why.as_bytes())
+                        }
+                    };
+                }
                 "/done" => {
                     let text = String::from_utf8_lossy(&body);
                     let code = text
@@ -624,7 +478,7 @@ fn gzipped(path: &Path) -> Option<std::sync::Arc<Vec<u8>>> {
 fn gzip(data: &[u8]) -> Vec<u8> {
     let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff];
     out.extend_from_slice(&miniz_oxide::deflate::compress_to_vec(data, 6));
-    out.extend_from_slice(&crate::png::crc32(data).to_le_bytes());
+    out.extend_from_slice(&kompoz_api_index::png::crc32(data).to_le_bytes());
     out.extend_from_slice(&(data.len() as u32).to_le_bytes());
     out
 }
@@ -640,13 +494,16 @@ struct Run {
     /// showcase's own comparison fonts, which it registers there).
     fonts: PathBuf,
     shots: Vec<&'static str>,
-    /// The screen readers' mirror as the page dumped it (`aria:<file>` among the page's actions): each file's lines
-    /// that must be there (a line holding each: its pieces between ` … `, in that order).
+    /// The screen readers' mirror as the page dumped it (`aria:<file>` among the page's actions; the other files it
+    /// writes too: the text toolbar's, the field's, the clipboard's…): each file's lines that must be there (a line
+    /// holding each: its pieces between ` … `, in that order).
     aria: Vec<(&'static str, Vec<&'static str>)>,
+    /// (stage 20) More of the page's query: the actions after a reload, in a new tab (app.js's `reload`, `newtab`).
+    extra: Vec<(&'static str, String)>,
 }
 
 fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
-    let names = if names.is_empty() { vec!["counter", "showcase"] } else { names.to_vec() };
+    let names = if names.is_empty() { vec!["counter", "showcase", "session"] } else { names.to_vec() };
     names
         .into_iter()
         .map(|name| match name {
@@ -672,6 +529,7 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                     ("c.aria.txt", vec!["button \"+1\" @24,24 120x80", "\"Sayaç: 1\""]),
                     ("d.aria.txt", vec!["button \"+1\" @24,24 120x80", "\"Sayaç: 2\""]),
                 ],
+                extra: vec![],
             }),
             // The Windows test's: the Material tab's first page, the next as the page is dragged up, then the
             // theme switched (the app bar's moon) and the page again; the app below the window's menu bar (28 dp:
@@ -688,15 +546,26 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                 // last shot (the web's script waits before it quits), a screen reader activates the e-mail field and types into
                 // it (the text area linked to it), then the password field (a password input linked), then a message
                 // row's custom action (its button beside the row: the count of unread messages, a live region, said).
-                // (stage 20) Then a finger's long press on the e-mail field's first word ("ali"), the text toolbar it
-                // shows (its items, the framework's Turkish texts) and its Copy tapped; another long press on its last
-                // word ("ornek.com") and Paste tapped (the app's own copy pasted: a script's tap may not read the
-                // browser's clipboard), then ".tr" typed after it; meanwhile the text area's keyboard attributes (and `aria-multiline`) never
+                // (stage 20) Then a finger's long press on the e-mail field's first word ("ali"), its selection grown
+                // to the whole address by smart selection (Compose's `isSmartSelectionEnabled`, on by default), the text
+                // toolbar it shows (its items, the framework's Turkish texts: no Select All, all of it selected) and its
+                // Copy tapped; another long press on its last word ("ornek.com"), the whole address selected again, and
+                // Paste tapped (the app's own copy pasted: a script's tap may not read the browser's clipboard), then
+                // ".tr" typed after it; meanwhile the text area's keyboard attributes (and `aria-multiline`) never
                 // written again nor its focus lost, as the selection moved or the long press ended (a phone's keyboard
                 // closed and opened again). In Chrome the fingers are a touch screen's (devtools.rs), the browser's
                 // gestures with them. (Headless Chrome on Linux makes no context menu of a long press: the focus
                 // Chrome on Android took at its end is checked on a phone.)
-                let web = s.replace("shot 02.png; quit", "shot 02.png; wait 300; quit");
+                // (stage 20) Then, in the e-mail field (its text "ali@ornek.com.tr", the caret at its end), the browser's
+                // own input (drive.rs: Chrome's DevTools protocol, Firefox's WebDriver BiDi): an input method's
+                // composition as a Japanese one's — its composing text grown, its caret moved inside it, committed as
+                // its conversion; another called off —, the field as the app told the platform checked at each step
+                // (its text, its caret, the span composed, which the field underlines); then the clipboard, the
+                // browser's own: Ctrl+A and Ctrl+C (the app's copy in the browser's copy event: the clipboard holds
+                // it), another part of the page's copy, Ctrl+V (the browser's paste event bringing it), and the text
+                // toolbar's Copy and Paste clicked (a user's gesture: the clipboard written, and read, within it), each
+                // after a long press selecting the whole address the field then holds.
+                let web = s.replace("shot 02.png; quit", "shot 02.png; wait 800; quit");
                 let drive = "72:aria:00.aria.txt;166:aria:01.aria.txt;228:aria:02.aria.txt;\
                              262:ariaclick:textbox:E-posta E-posta;268:watch;270:type:ali@ornek.com;278:watched:03.watch.txt;\
                              280:aria:03.aria.txt;\
@@ -707,7 +576,23 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                              410:touchdown:textbox:E-posta:130;450:touchup:textbox:E-posta:130;\
                              462:toolbar:07.toolbar.txt;464:toolbarclick:Yapıştır;\
                              470:type:.tr;480:aria:08.aria.txt;\
-                             482:watched:08.watch.txt"
+                             482:watched:08.watch.txt;\
+                             500:ime:compose か;520:field:09.field.txt;\
+                             526:ime:compose かな;546:field:10.field.txt;\
+                             552:ime:compose 1 1 かんな;572:field:11.field.txt;\
+                             578:ime:commit 仮名;598:field:12.field.txt;\
+                             604:ime:compose あ;624:field:13.field.txt;\
+                             630:ime:cancel;650:field:14.field.txt;652:aria:14.aria.txt;\
+                             660:permitclipboard;\
+                             664:realkey:ctrl+a;684:field:15.field.txt;\
+                             690:realkey:ctrl+c;710:clipboard:16.clipboard.txt;\
+                             716:outsidecopy:dış@pano.tr;736:clipboard:17.clipboard.txt;\
+                             742:realkey:ctrl+v;762:field:18.field.txt;\
+                             770:touchdown:textbox:E-posta:40;810:touchup:textbox:E-posta:40;\
+                             822:toolbar:19.toolbar.txt;826:realtoolbarclick:Kopyala;846:clipboard:20.clipboard.txt;\
+                             852:outsidecopy:pano;872:clipboard:21.clipboard.txt;\
+                             880:touchdown:textbox:E-posta:40;920:touchup:textbox:E-posta:40;\
+                             932:toolbar:22.toolbar.txt;936:realtoolbarclick:Yapıştır;960:field:23.field.txt"
                     .to_string();
                 Ok(Run {
                     app: app_of("showcase"),
@@ -768,14 +653,63 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                             vec!["\"Ayşe: Toplantı yarın 10'da Son eylem: okundu\"", "polite: 2 okunmamış ileti"],
                         ),
                         ("03.watch.txt", vec!["attribute writes: 0", "blurs: 0"]),
-                        ("06.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
-                        ("07.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
-                        ("08.aria.txt", vec!["  textbox \"E-posta E-posta … value=\"ali@ali.tr\" (text area) focused"]),
+                        // (a long press in an address selects all of it: no Select All)
+                        ("06.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes"]),
+                        ("07.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes"]),
+                        (
+                            "08.aria.txt",
+                            vec!["  textbox \"E-posta E-posta … value=\"ali@ornek.com.tr\" (text area) focused"],
+                        ),
                         ("08.watch.txt", vec!["attribute writes: 0", "blurs: 0"]),
+                        // (the composition: UTF-16 offsets)
+                        ("09.field.txt", vec!["text=\"ali@ornek.com.trか\" selection=17,17 composition=16,17"]),
+                        ("10.field.txt", vec!["text=\"ali@ornek.com.trかな\" selection=18,18 composition=16,18"]),
+                        ("11.field.txt", vec!["text=\"ali@ornek.com.trかんな\" selection=17,17 composition=16,19"]),
+                        ("12.field.txt", vec!["text=\"ali@ornek.com.tr仮名\" selection=18,18 composition=none"]),
+                        ("13.field.txt", vec!["text=\"ali@ornek.com.tr仮名あ\" selection=19,19 composition=18,19"]),
+                        ("14.field.txt", vec!["text=\"ali@ornek.com.tr仮名\" selection=18,18 composition=none"]),
+                        (
+                            "14.aria.txt",
+                            vec!["  textbox \"E-posta E-posta … value=\"ali@ornek.com.tr仮名\" (text area) focused"],
+                        ),
+                        // (the clipboard)
+                        ("15.field.txt", vec!["text=\"ali@ornek.com.tr仮名\" selection=0,18 composition=none"]),
+                        ("16.clipboard.txt", vec!["clipboard: \"ali@ornek.com.tr仮名\""]),
+                        ("17.clipboard.txt", vec!["clipboard: \"dış@pano.tr\""]),
+                        ("18.field.txt", vec!["text=\"dış@pano.tr\" selection=11,11 composition=none"]),
+                        ("19.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes"]),
+                        ("20.clipboard.txt", vec!["clipboard: \"dış@pano.tr\""]),
+                        ("21.clipboard.txt", vec!["clipboard: \"pano\""]),
+                        ("22.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes"]),
+                        ("23.field.txt", vec!["text=\"pano\" selection=4,4 composition=none"]),
+                    ],
+                    extra: vec![],
+                })
+            }
+            // (stage 20) The tab's session: the Counter's count (`remember_saveable`) kept in sessionStorage as the
+            // page goes, back after a reload; not in a new tab (its sessionStorage its own). Clicked twice, the page
+            // reloaded (the drive's actions after it `KOMPOZ_WEB_DRIVE_RELOADED`'s), the count read; then a new tab
+            // opened by the browser (drive.rs), the count read there. No native run: nothing to compare.
+            "session" => {
+                let script = "resize 360 480;wait 400";
+                Ok(Run {
+                    app: WebApp { name: "counter-session".into(), ..app_of("counter") },
+                    script: script.into(),
+                    web: Some((script.into(), "30:click:70,70;40:click:70,70;60:aria:s1.aria.txt;70:reload".into())),
+                    fonts: workspace.join("crates/core/kompoz-platform/src/web/fonts"),
+                    shots: vec![],
+                    aria: vec![
+                        ("s1.aria.txt", vec!["\"Sayaç: 2\""]),
+                        ("s2.aria.txt", vec!["\"Sayaç: 2\""]),
+                        ("s3.aria.txt", vec!["\"Sayaç: 0\""]),
+                    ],
+                    extra: vec![
+                        ("KOMPOZ_WEB_DRIVE_RELOADED", "40:aria:s2.aria.txt;50:newtab".into()),
+                        ("KOMPOZ_WEB_DRIVE_NEWTAB", "40:aria:s3.aria.txt;50:end".into()),
                     ],
                 })
             }
-            other => Err(format!("web test: no script for {other} (counter, showcase)")),
+            other => Err(format!("web test: no script for {other} (counter, showcase, session)")),
         })
         .collect()
 }
@@ -879,6 +813,7 @@ fn run_web(dist: &Path, run: &Run, dir: &Path, engine: Browser, gpu: bool) -> Re
     if !drive.is_empty() {
         query.push(format!("KOMPOZ_WEB_DRIVE={}", percent_encoded(&drive)));
     }
+    query.extend(run.extra.iter().map(|(name, value)| format!("{name}={}", percent_encoded(value))));
     let url = format!("http://127.0.0.1:{port}/?{}", query.join("&"));
     watch_page(&run.app.name, &url, messages, dir, engine, gpu, languages)
 }
@@ -953,6 +888,14 @@ fn watch_page(
             Err(mpsc::RecvTimeoutError::Disconnected) => break Err("web test: the server stopped".into()),
         }
     };
+    // (Firefox closed through its protocol first, where it has it: a Flatpak's isn't the process started)
+    if engine == Browser::Firefox && crate::bidi::close(dir) {
+        let until = Instant::now() + Duration::from_secs(30);
+        while Instant::now() < until && matches!(browser.try_wait(), Ok(None)) {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+    crate::devtools::forget();
     let _ = browser.kill();
     let _ = browser.wait();
     result?;
@@ -970,10 +913,9 @@ fn watch_page(
 /// the display said to be HDR, KOMPOZ_HDR=1: the canvas HDR while the HDR clip's frame shows).
 fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool) -> Result<(), String> {
     let app = app_of("showcase");
-    let dist = build_dist(workspace, &app, release)?;
-    // (stage 18) The threaded decoding module and the decoding benchmark's page (xtask/web-bench), for the pass on a
-    // cross-origin isolated page
-    put_threads(workspace, &dist, release, true)?;
+    // (stage 18) With the threaded decoding module, and the decoding benchmark's page (xtask/web-bench), for the pass
+    // on a cross-origin isolated page
+    let dist = build_dist(workspace, &app, release, true)?;
     for (name, text) in [
         ("decode-bench.html", include_str!("../web-bench/decode-bench.html")),
         ("decode-bench.js", include_str!("../web-bench/decode-bench.js")),
@@ -1509,7 +1451,7 @@ fn html_escaped(s: &str) -> String {
 /// (`KOMPOZ_WEBVIEW_CHECK=1`) in a headless browser: its log followed to its verdict and its end.
 fn webview_check(workspace: &Path, engine: Browser, release: bool) -> Result<(), String> {
     let app = app_of("webview");
-    let dist = build_dist(workspace, &app, release)?;
+    let dist = build_dist(workspace, &app, release, false)?;
     let dir = workspace.join("target/web-test/webview-check");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -1696,11 +1638,14 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
         failures.push(why);
     }
     for run in runs(workspace, names)? {
-        let dist = build_dist(workspace, &run.app, release)?;
-        let native_binary = build_native(workspace, &run.app, release)?;
+        let dist = build_dist(workspace, &run.app, release, false)?;
         let out = workspace.join("target").join("web-test").join(&run.app.name);
         let (native, web) = (out.join("native"), out.join("web"));
-        run_native(&native_binary, &run, &native)?;
+        // (a run without shots has nothing to compare: no native run — the session's)
+        if !run.shots.is_empty() {
+            let native_binary = build_native(workspace, &run.app, release)?;
+            run_native(&native_binary, &run, &native)?;
+        }
         if let Err(why) = run_web(&dist, &run, &web, engine, gpu) {
             failures.push(why);
             continue;
@@ -1718,64 +1663,34 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
 
 #[cfg(test)]
 mod tests {
+    use kompoz_api_index::linked::{Graph, Linked, WEB_TARGET};
+
+    /// The real examples' graphs for the web (`cargo tree`, `cargo metadata`: offline where cargo is), their
+    /// libraries by the checkout's table: the counter (the core's crates alone: no library's JavaScript) and the
+    /// showcase (`full`: the JavaScript of every crate that declares one).
     #[test]
-    fn the_page_loads_the_linked_libraries_javascript() {
-        // (the app's graph as `cargo tree` lists it: a dev-dependency's crate, kompoz-test, isn't there)
-        let metadata = crate::json::parse(
-            r#"{"packages":[
-                {"id":"app 0.1","name":"app","version":"0.1.0","manifest_path":"/w/app/Cargo.toml","metadata":null},
-                {"id":"media 0.1","name":"kompoz-media","version":"0.1.0","manifest_path":"/w/media/Cargo.toml",
-                 "metadata":{"kompoz":{"web":{"module":"src/web/media.js","files":["src/web/decoder-worker.js"]}}}},
-                {"id":"session 0.1","name":"kompoz-media-session","version":"0.1.0",
-                 "manifest_path":"/w/session/Cargo.toml","metadata":{"kompoz":{"web":{"module":"src/web/session.js"}}}},
-                {"id":"test 0.1","name":"kompoz-test","version":"0.1.0","manifest_path":"/w/test/Cargo.toml",
-                 "metadata":{"kompoz":{"web":{"module":"t.js"}}}},
-                {"id":"core 0.1","name":"kompoz-platform","version":"0.1.0","manifest_path":"/w/core/Cargo.toml",
-                 "metadata":null}]}"#,
-        )
-        .unwrap();
-        let tree = "app v0.1.0 (/w/app)\nkompoz-media v0.1.0 (/w/media)\nkompoz-media-session v0.1.0 (/w/session)\n\
-                    kompoz-platform v0.1.0 (/w/core)\nkompoz-platform v0.1.0 (/w/core) (*)\n";
-        let linked = crate::linked::linked_of(&metadata, tree, &crate::libraries::Table::default());
-        let found = super::web_libraries_of(&linked);
-        // (linked through another library too; a dev-dependency's not)
-        assert_eq!(
-            found,
-            [
-                super::WebLibrary {
-                    crate_name: "kompoz-media".into(),
-                    module: "/w/media/src/web/media.js".into(),
-                    files: vec!["/w/media/src/web/decoder-worker.js".into()],
-                },
-                super::WebLibrary {
-                    crate_name: "kompoz-media-session".into(),
-                    module: "/w/session/src/web/session.js".into(),
-                    files: vec![],
-                },
-            ]
-        );
-        assert_eq!(
-            super::libraries_js(&found).lines().skip(2).collect::<Vec<_>>(),
-            [
-                r#"import * as library0 from "./kompoz-media.js";"#,
-                r#"import * as library1 from "./kompoz-media-session.js";"#,
-                "export const libraries = [library0, library1];",
-            ]
-        );
-        assert!(super::web_libraries_of(&crate::linked::Linked::default()).is_empty());
+    fn the_examples_get_the_javascript_of_what_they_added() {
+        let root = crate::workspace();
+        let table = crate::libraries::table(&root).unwrap();
+        let linked = |app: &str| Graph::of(&root, None, app, WEB_TARGET).unwrap().linked(&table).unwrap();
+        let with_javascript = |linked: &Linked| -> std::collections::BTreeSet<String> {
+            linked.crates.iter().filter(|c| c.web_module.is_some()).map(|c| c.name.clone()).collect()
+        };
+        let counter = linked("counter");
+        assert_eq!(counter.libraries(), std::collections::BTreeSet::from(["core"]), "{:?}", counter.crates);
+        assert!(with_javascript(&counter).is_empty(), "{:?}", counter.crates);
+        let modules = with_javascript(&linked("showcase"));
+        let declared: std::collections::BTreeSet<String> = crate::crate_dirs(&root)
+            .unwrap()
+            .into_iter()
+            .filter(|d| {
+                std::fs::read_to_string(d.join("Cargo.toml")).is_ok_and(|m| m.contains("[package.metadata.kompoz.web]"))
+            })
+            .map(|d| d.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(modules, declared);
     }
     use super::*;
-
-    #[test]
-    fn the_threaded_module_keeps_its_shared_memory_under_a_ci_s_rustflags() {
-        // (a CI's RUSTFLAGS kept, the module's own after them: a RUSTFLAGS would replace a configuration's)
-        let flags = threads_rustflags(Some("-D warnings"));
-        let flags: Vec<&str> = flags.split('\x1f').collect();
-        assert_eq!(&flags[..2], ["-D", "warnings"]);
-        assert!(flags.contains(&"-Clink-arg=--shared-memory") && flags.contains(&"-Clink-arg=--import-memory"));
-        assert_eq!(threads_rustflags(None).split('\x1f').count(), THREADS_RUSTFLAGS.len());
-        assert_eq!(threads_rustflags(Some("  ")).split('\x1f').count(), THREADS_RUSTFLAGS.len());
-    }
 
     #[test]
     fn a_module_gzipped_inflates_back_with_its_crc_and_size() {
@@ -1785,7 +1700,7 @@ mod tests {
         let n = packed.len();
         let body = &packed[10..n - 8];
         assert_eq!(miniz_oxide::inflate::decompress_to_vec(body).unwrap(), data);
-        assert_eq!(packed[n - 8..n - 4], crate::png::crc32(&data).to_le_bytes());
+        assert_eq!(packed[n - 8..n - 4], kompoz_api_index::png::crc32(&data).to_le_bytes());
         assert_eq!(packed[n - 4..], (data.len() as u32).to_le_bytes());
         assert!(n < data.len() / 4);
     }

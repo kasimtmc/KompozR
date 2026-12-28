@@ -1,0 +1,86 @@
+// Samples of kompoz-colorpicker's pickers: the HSV wheel, a palette image, and the sliders and tile sharing a controller.
+package dev.kompozr.colorpicker.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberColorPickerController, HsvColorPicker)
+@Kompozable
+fun HsvColorPickerSample() {
+    val controller = rememberColorPickerController()
+    var hexCode by remember { mutableStateOf("") }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        HsvColorPicker(
+            modifier = Modifier.size(240.dp).padding(10.dp),
+            controller = controller,
+            initialColor = Color(0xFF6750A4),
+            onColorChanged = { envelope: ColorEnvelope -> hexCode = envelope.hexCode },
+        )
+        Text("#$hexCode")
+        OutlinedButton(onClick = { controller.selectByColor(Color(0xFF0B57D0), fromUser = false) }) {
+            Text("Pick blue")
+        }
+    }
+}
+
+@Sample(ImageColorPicker)
+@Kompozable
+fun ImageColorPickerSample() {
+    val controller = rememberColorPickerController()
+    var hexCode by remember { mutableStateOf("") }
+    // A hue palette drawn into a bitmap; an app would usually load its own image, e.g. with imageResource.
+    val palette = remember {
+        val bitmap = ImageBitmap(360, 60)
+        val canvas = Canvas.fromImage(bitmap)
+        val paint = Paint()
+        for (x in 0 until 360) {
+            paint.color = Color.hsv(x.toFloat(), 1f, 1f, 1f)
+            canvas.drawRect(Rect(x.toFloat(), 0f, x + 1f, 60f), paint)
+        }
+        bitmap
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        ImageColorPicker(
+            modifier = Modifier.fillMaxWidth().height(120.dp),
+            controller = controller,
+            paletteImageBitmap = palette,
+            onColorChanged = { envelope: ColorEnvelope -> hexCode = envelope.hexCode },
+        )
+        AlphaTile(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)), controller = controller)
+        Text("#$hexCode")
+    }
+}
+
+@Sample(BrightnessSlider, AlphaSlider, AlphaTile)
+@Kompozable
+fun AlphaSliderSample() {
+    val controller = rememberColorPickerController()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HsvColorPicker(modifier = Modifier.size(200.dp), controller = controller, initialColor = Color(0xFF146C2E))
+        BrightnessSlider(modifier = Modifier.fillMaxWidth().height(32.dp), controller = controller)
+        AlphaSlider(modifier = Modifier.fillMaxWidth().height(32.dp), controller = controller, tileSize = 8.dp)
+        AlphaTile(modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), controller = controller)
+    }
+}
+
+@Sample(HueSlider, SaturationSlider)
+@Kompozable
+fun HueSliderSample() {
+    val controller = rememberColorPickerController()
+    var hexCode by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HueSlider(modifier = Modifier.fillMaxWidth().height(32.dp), controller = controller, initialColor = Color(0xFFE91E63))
+        SaturationSlider(
+            modifier = Modifier.fillMaxWidth().height(32.dp),
+            controller = controller,
+            onColorChanged = { envelope: ColorEnvelope -> hexCode = envelope.hexCode },
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AlphaTile(modifier = Modifier.size(40.dp).clip(CircleShape), controller = controller)
+            Text("#$hexCode")
+        }
+    }
+}

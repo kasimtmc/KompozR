@@ -3,6 +3,9 @@
 //! defers (a predictive back gesture, a drag), a [`MutableTransform`]'s block sets the content's alpha, scale, transform
 //! origin, offset and veil through a [`MutableTransformScope`] as the gesture goes; when the transition takes over, its
 //! animations start from where the block left the content (its values and velocities handed over).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/DeferredEnterExitTransition.kt` (Copyright 2026 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::vector::{AnimationVector1D, AnimationVector2D};
 use kompoz_graphics::{Color, IntOffset, IntSize, Offset};

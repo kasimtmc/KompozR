@@ -6,19 +6,19 @@ A modifier decorates or changes the element it is given to: its size, padding, b
 
 A chain applies from the outside in. Padding before `background` and `clickable` is space outside them; padding after is space inside, colored and clickable.
 
-<!-- example: kt/modifiers/order.kt -->
+<!-- example: kr/modifiers/order.kr -->
 ```kotlin
 package guide.modifiers
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.RoundedCornerShape
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.clip
-import plyg.kompozr.ui.testTag
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.RoundedCornerShape
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.clip
+import dev.kompozr.ui.testTag
 
 // Modifiers apply in order, from the outside in.
 @Kompozable
@@ -62,19 +62,19 @@ Kotlin's overloads have names of their own in Rust where Rust needs them: `paddi
 
 A modifier of your own is a function that chains others. In Kotlin it is an extension function of `Modifier`; in Rust, a method of a trait of yours, implemented for `Modifier`. `drawBehind` draws under the content in the element's size.
 
-<!-- example: kt/modifiers/custom.kt -->
+<!-- example: kr/modifiers/custom.kr -->
 ```kotlin
 package guide.modifiers
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.Offset
-import plyg.kompozr.graphics.RoundedCornerShape
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.drawBehind
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.RoundedCornerShape
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.drawBehind
 
 // A modifier of your own is a function of Modifier that chains others.
 fun Modifier.outlined(color: Color): Modifier =

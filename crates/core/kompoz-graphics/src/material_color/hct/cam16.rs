@@ -1,4 +1,8 @@
 //! Material Color Utilities' Cam16: the CAM16 color appearance model.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/material3/internal/colorUtil/Cam.android.kt` (Copyright 2024 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::viewing_conditions::ViewingConditions;
 use crate::material_color::utils::color_utils::{argb_from_xyz, linearized};

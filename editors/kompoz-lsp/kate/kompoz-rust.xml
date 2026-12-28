@@ -8,7 +8,7 @@
   there, Kotlin's way: those in its strings, raw strings ("""…"""), characters and comments (which nest, as
   Kotlin's do) aren't, a template's ${…} is code (its braces counted to its own end). Only Rust's code starts the
   Kotlin: kompoz! { in a Rust comment or string is Rust's comment or string, as Kate's Rust's own contexts take
-  them. A source without kompoz! is Kate's Rust throughout; .kt files (kompoz_file!'s) stay Kate's Kotlin.
+  them. A source without kompoz! is Kate's Rust throughout; .kr files (kompoz_file!'s) are "KompozR Kotlin" (Kate's Kotlin).
 -->
 <language name="KompozR" section="Sources" version="2" kateversion="5.79" extensions="*.rs"
           mimetype="text/rust" priority="20" indenter="cstyle" license="Apache-2.0" author="plyGround">
@@ -75,7 +75,7 @@
         <DetectChar attribute="String" context="String" char="&quot;"/>
         <RegExpr attribute="Char" String="'(?:\\(?:u[0-9A-Fa-f]{4}|[tbnr'&quot;\\$])|[^'\\])'"/>
         <RegExpr attribute="Annotation" String="@[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?::[A-Za-z_][A-Za-z0-9_]*)?"/>
-        <!-- import plyg.kompozr.material3.Text, package a.b: the path (KompozR's packages, plyg.kompozr.<crate>) -->
+        <!-- import dev.kompozr.material3.Text, package a.b: the path (KompozR's packages, dev.kompozr.<crate>) -->
         <WordDetect attribute="Keyword" context="ImportPath" String="import"/>
         <WordDetect attribute="Keyword" context="ImportPath" String="package"/>
         <!-- fun <T> Receiver.name, class Name, val name -->

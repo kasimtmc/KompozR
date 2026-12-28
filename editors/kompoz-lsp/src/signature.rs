@@ -68,6 +68,9 @@ struct TypeParser<'a> {
     at: usize,
     /// What `Self` is (a method's owner, Kotlin's name).
     this: &'a str,
+    /// (stage 20) The crate whose item's types these are (empty: unknown): its own type of a Rust name another crate
+    /// has too is its Kotlin name (the UI's `Posture`, `UiMediaScope.Posture`).
+    krate: &'a str,
 }
 
 /// Bounds of an `impl`/`dyn` type that say nothing in Kotlin.
@@ -271,8 +274,23 @@ impl TypeParser<'_> {
             "Path" | "PathBuf" => Kt::plain("String"),
             "Duration" => Kt::plain("Duration"),
             _ => {
-                let kotlin = index::kotlin_type(&name);
-                if args.is_empty() { Kt::plain(kotlin) } else { Kt::plain(format!("{kotlin}<{}>", join(&args))) }
+                // ((stage 20) one written by the standard library's path, `std::ops::Range`: Rust's own)
+                let std = segs.first().is_some_and(|(n, _, _)| matches!(n.as_str(), "std" | "core" | "alloc"));
+                let kotlin = if std {
+                    name.as_str()
+                } else if self.krate.is_empty() {
+                    index::kotlin_type(&name)
+                } else {
+                    index::kotlin_type_in(&name, self.krate)
+                };
+                // (a type Kotlin names otherwise and doesn't declare generic — a generic alias's Kotlin name,
+                // `HorizontalOrVerticalArrangement<A>`'s `Arrangement.HorizontalOrVertical` —: its arguments are
+                // Rust's alone)
+                if args.is_empty() || (kotlin != name && index::generics(&name).is_none()) {
+                    Kt::plain(kotlin)
+                } else {
+                    Kt::plain(format!("{kotlin}<{}>", join(&args)))
+                }
             }
         }
     }
@@ -296,8 +314,8 @@ fn join(items: &[Kt]) -> String {
     items.iter().map(|k| k.text.as_str()).collect::<Vec<_>>().join(", ")
 }
 
-fn kt_of(rust: &str, this: &str) -> Kt {
-    let mut p = TypeParser { toks: tokens(rust), at: 0, this };
+fn kt_of(rust: &str, this: &str, krate: &str) -> Kt {
+    let mut p = TypeParser { toks: tokens(rust), at: 0, this, krate };
     let k = p.ty();
     if p.at < p.toks.len() { Kt::plain(rust) } else { k }
 }
@@ -305,12 +323,24 @@ fn kt_of(rust: &str, this: &str) -> Kt {
 /// Kotlin's type of a Rust type (`Option<Rc<dyn Fn(Offset)>>` → `((Offset) -> Unit)?`, `impl Into<String>` →
 /// `String`, `&[f32]` → `FloatArray`); `this`: what `Self` is.
 pub fn kotlin_type(rust: &str, this: &str) -> String {
-    kt_of(rust, this).text
+    kt_of(rust, this, "").text
+}
+
+/// (stage 20) [`kotlin_type`] of a type of an item of `krate` (its own types by their Kotlin names where another
+/// crate has the Rust name too).
+pub fn kotlin_type_in(rust: &str, this: &str, krate: &str) -> String {
+    kt_of(rust, this, krate).text
 }
 
 /// A parameter's Kotlin type: its lambda's as Kotlin declares it (a receiver's `DrawScope.() -> Unit`, a suspending
 /// one's `suspend`), else its type's.
 pub fn param_type(p: &Param, this: &str) -> String {
+    param_type_in(p, this, "")
+}
+
+/// (stage 20) [`param_type`] of a parameter of an item of `krate` ([`kotlin_type_in`]).
+pub fn param_type_in(p: &Param, this: &str, krate: &str) -> String {
+    let kotlin_type = |t: &str, this: &str| kotlin_type_in(t, this, krate);
     let Some(l) = p.lambda else { return kotlin_type(p.ty, this) };
     let nullable = p.ty.trim_start().starts_with("Option");
     let suspend = if l.suspend || l.kind == LambdaKind::Future { "suspend " } else { "" };
@@ -330,108 +360,57 @@ pub fn param_type(p: &Param, this: &str) -> String {
 
 // ---- Rust's defaults as Kotlin's -------------------------------------------------------------------------------
 
-/// `snake_case` → `camelCase` (other names as they are).
-fn camel(name: &str) -> String {
-    if !name.contains('_') || name.chars().any(|c| c.is_uppercase()) || name.starts_with('_') {
-        return name.to_string();
+/// Kotlin's names of the API's items and types, as the index of the document's package has them: what a Rust
+/// default is written with (kompoz-api-index's `kotlin_text`, the rule the documentation is written by too).
+struct IndexNames;
+
+impl kompoz_api_index::kotlin_text::Names for IndexNames {
+    fn item(&self, owner: &str, rust: &str) -> Option<String> {
+        index::item_of(owner, rust).map(|i| i.kotlin.to_string())
     }
-    let mut out = String::new();
-    let mut up = false;
-    for c in name.chars() {
-        if c == '_' {
-            up = true;
-        } else if up {
-            out.extend(c.to_uppercase());
-            up = false;
-        } else {
-            out.push(c);
-        }
+
+    fn ty(&self, rust: &str) -> Option<String> {
+        let k = index::kotlin_type(rust);
+        (k != rust).then(|| k.to_string())
     }
-    out
 }
 
-/// A Rust default expression (`#[default(…)]`) as Kotlin writes it: `None` → `null`, `Color::Unspecified` →
-/// `Color.Unspecified`, `Dp(8.0)` → `8.dp`, `|| { }` → `{}`, `X::default()` → `X()`, `usize::MAX` →
+/// A Rust default expression (`#[default(…)]`) as Kotlin writes it, by kompoz-api-index's `kotlin_text::expr`: `None`
+/// → `null`, `Color::Unspecified` → `Color.Unspecified`, `Dp(8.0)` → `8.dp`, `|| { }` → `{}`, `X::default()` →
+/// `X()`, `PaddingValues::all(Dp(0.0))` → `PaddingValues(0.dp)` (the index's name of `all`), `usize::MAX` →
 /// `Int.MAX_VALUE`, names in camelCase; `ty`: the parameter's Rust type (a `Float`'s literals get their `f`).
 pub fn kotlin_default(rust: &str, ty: &str) -> String {
-    let d = rust.trim();
-    // (a closure: its body as a lambda's)
-    if let Some(rest) = d.strip_prefix('|') {
-        let body = rest.split_once('|').map_or("", |(_, b)| b).trim();
-        let body = body.strip_prefix('{').and_then(|b| b.strip_suffix('}')).unwrap_or(body).trim();
-        return if body.is_empty() { "{}".into() } else { format!("{{ {} }}", kotlin_default(body, "")) };
-    }
-    match d {
-        "None" => return "null".into(),
-        "Vec::new()" | "Vec::default()" => return "emptyList()".into(),
-        "String::new()" | "String::default()" => return "\"\"".into(),
-        "usize::MAX" | "i32::MAX" | "u32::MAX" => return "Int.MAX_VALUE".into(),
-        "i64::MAX" | "u64::MAX" => return "Long.MAX_VALUE".into(),
-        "f32::NAN" => return "Float.NaN".into(),
-        "f32::INFINITY" => return "Float.POSITIVE_INFINITY".into(),
-        "f32::MAX" => return "Float.MAX_VALUE".into(),
-        _ => {}
-    }
-    for wrapper in ["Some(", "Arc::new(", "Rc::new(", "Box::new("] {
-        if let Some(inner) = d.strip_prefix(wrapper).and_then(|r| r.strip_suffix(')')) {
-            return kotlin_default(inner, "");
-        }
-    }
-    if let Some(n) = d.strip_prefix("Dp(").and_then(|r| r.strip_suffix(')')) {
-        return format!("{}.dp", number(n, false));
-    }
-    if let Some(n) = d.strip_suffix(".dp()") {
-        return format!("{}.dp", number(n, false));
-    }
-    if d.parse::<f64>().is_ok() {
-        return number(d, ty.trim() == "f32");
-    }
-    for ctor in ["::default()", "::new()"] {
-        if let Some(t) = d.strip_suffix(ctor)
-            && t.chars().all(|c| c.is_alphanumeric() || c == '_')
-        {
-            return format!("{}()", index::kotlin_type(t));
-        }
-    }
-    // (the rest: paths with dots, the names in camelCase, a turbofish's types Kotlin's, `self.` left out)
-    let d =
-        d.strip_prefix("self.").unwrap_or(d).replace("::<", "<").replace("::", ".").replace(".current()", ".current");
-    let mut out = String::new();
-    let mut word = String::new();
-    let mut in_string = false;
-    let flush = |word: &mut String, out: &mut String| {
-        if !word.is_empty() {
-            let w = match word.as_str() {
-                "f32" => "Float".to_string(),
-                "f64" => "Double".to_string(),
-                "i32" | "usize" => "Int".to_string(),
-                w => camel(w),
-            };
-            out.push_str(&w);
-            word.clear();
-        }
-    };
-    for c in d.chars() {
-        if in_string {
-            out.push(c);
-            in_string = c != '"';
-        } else if c.is_alphanumeric() || c == '_' {
-            word.push(c);
-        } else {
-            flush(&mut word, &mut out);
-            in_string = c == '"';
-            out.push(c);
-        }
-    }
-    flush(&mut word, &mut out);
-    out
+    kompoz_api_index::kotlin_text::expr(rust, ty, &IndexNames)
 }
 
-/// A number literal as Kotlin writes it: `8.0` → `8`, a `Float`'s with its `f` (`0.5f`, `1f`).
-fn number(n: &str, float: bool) -> String {
-    let n = n.trim().trim_end_matches("f32").trim_end_matches('_');
-    let n = n.strip_suffix(".0").unwrap_or(n);
-    if float { format!("{n}f") } else { n.to_string() }
+/// A parameter's default as Kotlin shows it, and its type: the documentation's (`docs.txt`'s `default`, where `None`
+/// stands for a value the function makes: `state: LazyListState = rememberLazyListState()`, the type then not
+/// nullable — Kotlin's `null` is the same as leaving it out —, but an `Option<Option<T>>`'s, whose `null` is a value
+/// of its own: `overscrollEffect: OverscrollEffect? = rememberOverscrollEffect()`), else the index's, written as
+/// Kotlin.
+pub fn param_shown(p: &Param, this: &str, krate: &str, docs: Option<&index::ItemDoc>) -> (String, Option<String>) {
+    let ty = param_type_in(p, this, krate);
+    if let Some(shown) = docs.and_then(|d| d.default_of(p.kotlin)) {
+        let t = p.ty.trim();
+        let single = t.strip_prefix("Option<").is_some_and(|inner| !inner.trim_start().starts_with("Option<"));
+        let ty = if single && shown != "null" { non_null(&ty) } else { ty };
+        return (ty, Some(shown.to_string()));
+    }
+    let default = match p.default {
+        index::Default::None => None,
+        index::Default::Kotlin(d) => Some(d.to_string()),
+        index::Default::Rust(d) => Some(kotlin_default(d, p.ty)),
+    };
+    (ty, default)
+}
+
+/// A nullable Kotlin type's non-null one: `T?` → `T`, `(() -> Unit)?` → `() -> Unit`.
+fn non_null(ty: &str) -> String {
+    let Some(t) = ty.strip_suffix('?') else { return ty.to_string() };
+    match t.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
+        Some(inner) if t.contains("->") => inner.to_string(),
+        _ => t.to_string(),
+    }
 }
 
 // ---- Signatures ------------------------------------------------------------------------------------------------
@@ -439,13 +418,14 @@ fn number(n: &str, float: bool) -> String {
 /// An API item's Kotlin declaration (`@Kompozable fun Text(text: String, modifier: Modifier = Modifier, …)`), and
 /// each parameter's byte range in it (signature help's parameter labels).
 pub fn item_signature_parts(i: &Item) -> (String, Vec<Range<usize>>) {
-    let this = if i.owner.is_empty() { "" } else { index::kotlin_type(i.owner) };
+    let this = owner_type(i);
     let owner = if this.is_empty() || i.kind == Kind::Variant || i.kind == Kind::Constant && i.owner == i.rust {
         String::new()
     } else {
         format!("{this}.")
     };
-    let ret_kt = if i.ret.is_empty() { "Unit".to_string() } else { kotlin_type(i.ret, this) };
+    let ret_kt = if i.ret.is_empty() { "Unit".to_string() } else { kotlin_type_in(i.ret, this, i.krate) };
+    let docs = index::docs_of(i);
     let ret = if ret_kt == "Unit" { String::new() } else { format!(": {ret_kt}") };
     let mut ranges = Vec::new();
     let params = |head: &mut String, ranges: &mut Vec<Range<usize>>| {
@@ -463,11 +443,11 @@ pub fn item_signature_parts(i: &Item) -> (String, Vec<Range<usize>>) {
                 head.push_str(p.kotlin);
                 head.push_str(": ");
             }
-            head.push_str(&param_type(p, this));
-            match p.default {
-                index::Default::None => {}
-                index::Default::Kotlin(d) => head.push_str(&format!(" = {d}")),
-                index::Default::Rust(d) => head.push_str(&format!(" = {}", kotlin_default(d, p.ty))),
+            let (ty, default) = param_shown(p, this, i.krate, docs);
+            head.push_str(&ty);
+            if let Some(d) = default {
+                head.push_str(" = ");
+                head.push_str(&d);
             }
             ranges.push(start..head.len());
         }
@@ -509,6 +489,11 @@ pub fn item_signature_parts(i: &Item) -> (String, Vec<Range<usize>>) {
     (text, ranges)
 }
 
+/// The Kotlin type an API item belongs to (what `Self` is in its types), or nothing (a free item).
+pub fn owner_type(i: &Item) -> &'static str {
+    if i.owner.is_empty() { "" } else { index::kotlin_type_in(i.owner, i.krate) }
+}
+
 /// [`item_signature_parts`]'s text.
 pub fn item_signature(i: &Item) -> String {
     item_signature_parts(i).0
@@ -516,7 +501,7 @@ pub fn item_signature(i: &Item) -> String {
 
 /// The parameters' byte ranges of a declaration's Kotlin line (`fun total(a: Int, b: Int = 2): Int`): its top-level
 /// parentheses' commas.
-fn declared_params(detail: &str) -> Vec<Range<usize>> {
+pub fn declared_params(detail: &str) -> Vec<Range<usize>> {
     let Some(open) = detail.find('(') else { return Vec::new() };
     let mut ranges = Vec::new();
     let (mut depth, mut start) = (0i32, open + 1);
@@ -551,7 +536,8 @@ fn declared_params(detail: &str) -> Vec<Range<usize>> {
 // ---- Signature help ----------------------------------------------------------------------------------------------
 
 /// The call around offset `k` of a Kotlin text: the callee's name, its start, whether it is a member's (after `.`),
-/// the argument being written (its index), and the name it is given (`name = `), if any.
+/// the argument being written (its index), and the name it is given (`name = `), if any; (stage 20) or the trailing
+/// lambda being written (`LazyColumn { | }`, `Button(onClick = {}) { | }`: Android Studio's parameter info there).
 #[derive(Debug, PartialEq)]
 pub struct CallAt {
     pub name: String,
@@ -559,18 +545,13 @@ pub struct CallAt {
     pub member: bool,
     pub arg: usize,
     pub named: Option<String>,
+    /// In the braces of the call's trailing lambda: its last parameter is the one being written.
+    pub trailing: bool,
 }
 
-/// The innermost unclosed call's parenthesis before `k` (strings, characters and comments skipped; none where a
-/// brace or bracket is open inside it: a lambda's body, an index).
-pub fn call_at(text: &str, k: usize) -> Option<CallAt> {
-    let k = crate::text::floor_char(text, k.min(text.len()));
-    let stack = crate::rank::open_brackets(text, k);
-    let &(c, open) = stack.last()?;
-    if c != b'(' {
-        return None;
-    }
-    // (the callee: the name before the parenthesis, a type's arguments `<…>` between them skipped)
+/// The callee whose parenthesis or trailing lambda's brace opens at `open`: its name and start (a type's arguments
+/// `<…>` between them skipped); none for a control flow keyword's (`if (`, `when (`) or no name.
+fn callee_before(text: &str, open: usize) -> Option<(String, usize)> {
     let mut end = text[..open].trim_end().len();
     if text[..end].ends_with('>') {
         let mut depth = 0;
@@ -601,6 +582,22 @@ pub fn call_at(text: &str, k: usize) -> Option<CallAt> {
     if ["if", "while", "for", "when", "catch", "fun", "return"].contains(&name) {
         return None;
     }
+    Some((name.to_string(), start))
+}
+
+/// The innermost unclosed call's parenthesis before `k` (strings, characters and comments skipped; none where a
+/// bracket is open inside it, an index, or a brace that isn't the call's trailing lambda's: a lambda argument's
+/// body). (stage 20) In the braces of a trailing lambda (`LazyColumn { | }`), that call's, its lambda the argument.
+pub fn call_at(text: &str, k: usize) -> Option<CallAt> {
+    let k = crate::text::floor_char(text, k.min(text.len()));
+    let stack = crate::rank::open_brackets(text, k);
+    let &(c, open) = stack.last()?;
+    match c {
+        b'(' => {}
+        b'{' => return trailing_call(text, open),
+        _ => return None,
+    }
+    let (name, start) = callee_before(text, open)?;
     let member = text[..start].trim_end().ends_with('.');
     // (the argument being written: the commas at the call's own depth before `k`)
     let mut arg = 0;
@@ -626,7 +623,45 @@ pub fn call_at(text: &str, k: usize) -> Option<CallAt> {
         (!rest.starts_with('=') && !n.is_empty() && n.chars().all(kompoz_kotlin::lexer::ident_part))
             .then(|| n.to_string())
     });
-    Some(CallAt { name: name.to_string(), name_start: start, member, arg, named })
+    Some(CallAt { name, name_start: start, member, arg, named, trailing: false })
+}
+
+/// The call whose trailing lambda's brace opens at `open` (`Name {`, `Name(…) {`, `Name<T> {`): none for a
+/// declaration's body (`fun f() {`, `class X : Y {`) or a block of control flow (`if (…) {`, `else {`, `try {`).
+fn trailing_call(text: &str, open: usize) -> Option<CallAt> {
+    let before = text[..open].trim_end();
+    let paren = if before.ends_with(')') {
+        // (the parenthesis opening the call's arguments)
+        let mut depth = 0i32;
+        let mut found = None;
+        for (j, ch) in before.char_indices().rev() {
+            match ch {
+                ')' => depth += 1,
+                '(' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        found = Some(j);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        found?
+    } else {
+        open
+    };
+    let (name, start) = callee_before(text, paren)?;
+    if ["else", "try", "finally", "do", "init", "object", "get", "set", "constructor"].contains(&name.as_str()) {
+        return None;
+    }
+    let lead = text[..start].trim_end();
+    let word = lead.rsplit(|c: char| !kompoz_kotlin::lexer::ident_part(c)).next().unwrap_or("");
+    if lead.ends_with(':') || ["fun", "class", "interface", "object", "enum", "typealias"].contains(&word) {
+        return None;
+    }
+    let member = lead.ends_with('.');
+    Some(CallAt { name, name_start: start, member, arg: 0, named: None, trailing: true })
 }
 
 /// UTF-16 length of a text (LSP's parameter label offsets).
@@ -652,6 +687,9 @@ fn signature_json(label: &str, ranges: &[Range<usize>], doc: Option<String>) -> 
 /// The parameter a call's argument is for: the named one's place, else its place in order (a trailing vararg takes
 /// the rest).
 fn active_param(names: &[&str], call: &CallAt, vararg_last: bool) -> usize {
+    if call.trailing {
+        return names.len().saturating_sub(1);
+    }
     if let Some(n) = &call.named
         && let Some(i) = names.iter().position(|p| p == n)
     {
@@ -666,7 +704,8 @@ pub fn signature_help(doc: &Doc, offset: usize) -> Option<Json> {
     let (region, k) = doc.region_at(offset)?;
     let text = doc.kotlin(region);
     let call = call_at(text, k)?;
-    let mut sigs: Vec<(Json, Vec<String>, bool)> = Vec::new();
+    // (each signature with its parameters' names, whether its last is a vararg, and whether a lambda)
+    let mut sigs: Vec<(Json, Vec<String>, bool, bool)> = Vec::new();
     // (what the generator says the name is, where it says so)
     let target =
         doc.translated.get(region).and_then(|t| t.analysis.reference_at(call.name_start).map(|r| r.target.clone()));
@@ -695,7 +734,8 @@ pub fn signature_help(doc: &Doc, offset: usize) -> Option<Json> {
                         .iter()
                         .map(|r| d.detail[r.clone()].split(':').next().unwrap_or("").trim().to_string())
                         .collect();
-                    sigs.push((signature_json(&d.detail, &ranges, None), names, false));
+                    let lambda = ranges.last().is_some_and(|r| crate::skeleton::declared_lambda(&d.detail[r.clone()]));
+                    sigs.push((signature_json(&d.detail, &ranges, None), names, false, lambda));
                 }
             }
         }
@@ -713,7 +753,8 @@ pub fn signature_help(doc: &Doc, offset: usize) -> Option<Json> {
                     .iter()
                     .map(|r| d.detail[r.clone()].split(':').next().unwrap_or("").trim().to_string())
                     .collect();
-                sigs.push((signature_json(&d.detail, &ranges, None), names, false));
+                let lambda = ranges.last().is_some_and(|r| crate::skeleton::declared_lambda(&d.detail[r.clone()]));
+                sigs.push((signature_json(&d.detail, &ranges, None), names, false, lambda));
             }
         }
         if sigs.is_empty() {
@@ -727,21 +768,35 @@ pub fn signature_help(doc: &Doc, offset: usize) -> Option<Json> {
     }
     for i in api {
         let (label, ranges) = item_signature_parts(i);
-        let path = crate::kotlin::item_path(i.krate, i.module, i.owner, i.rust);
         let names = i.params.iter().map(|p| p.kotlin.to_string()).collect();
+        let mut json = signature_json(
+            &label,
+            &ranges,
+            Some(crate::kotlin::api_markdown(i, false, crate::kotlin::Samples::None, None, None)),
+        );
+        // ((stage 20) each parameter's description, where the documentation has one)
+        if let (Some(docs), Some(params)) = (index::docs_of(i), json.entry("parameters").array_mut()) {
+            for (j, p) in params.iter_mut().zip(i.params) {
+                if let Some(d) = docs.param(p.kotlin) {
+                    j.set("documentation", Json::object([("kind", "markdown".into()), ("value", d.into())]));
+                }
+            }
+        }
         sigs.push((
-            signature_json(&label, &ranges, Some(format!("Rust: `{path}`"))),
+            json,
             names,
             i.params.last().is_some_and(|p| p.vararg),
+            i.params.last().is_some_and(|p| p.lambda.is_some()),
         ));
     }
     if sigs.is_empty() {
         return None;
     }
     // (the first signature the argument fits: one with that many parameters, or that name)
-    let fits = |(_, names, vararg): &(Json, Vec<String>, bool)| {
+    let fits = |(_, names, vararg, lambda): &(Json, Vec<String>, bool, bool)| {
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         match &call.named {
+            _ if call.trailing => *lambda,
             Some(n) => names.contains(&n.as_str()),
             None => *vararg || call.arg < names.len().max(1),
         }
@@ -750,7 +805,7 @@ pub fn signature_help(doc: &Doc, offset: usize) -> Option<Json> {
     let names: Vec<&str> = sigs[active].1.iter().map(String::as_str).collect();
     let param = active_param(&names, &call, sigs[active].2);
     Some(Json::object([
-        ("signatures", Json::Array(sigs.into_iter().map(|(s, _, _)| s).collect())),
+        ("signatures", Json::Array(sigs.into_iter().map(|(s, _, _, _)| s).collect())),
         ("activeSignature", (active as i64).into()),
         ("activeParameter", (param as i64).into()),
     ]))
@@ -830,6 +885,59 @@ mod tests {
         // (inside a lambda's body: no call)
         assert_eq!(call_at("Button(onClick = { x", 20), None);
         assert_eq!(call_at("if (a", 5), None);
+        // ((stage 20) in a trailing lambda's braces: its call, the lambda the argument)
+        let trailing = |text: &str| call_at(text, text.len()).map(|c| (c.name, c.member, c.trailing));
+        assert_eq!(trailing("LazyColumn { "), Some(("LazyColumn".to_string(), false, true)));
+        assert_eq!(trailing("Button(onClick = {}) {\n  Text(\"a\")\n  "), Some(("Button".to_string(), false, true)));
+        assert_eq!(trailing("Modifier.pointerInput(Unit) { "), Some(("pointerInput".to_string(), true, true)));
+        assert_eq!(trailing("remember<Int> { "), Some(("remember".to_string(), false, true)));
+        for text in
+            ["fun f() { ", "fun f(a: Int) { ", "if (a) { ", "} else { ", "class X : Y { ", "when (x) { ", "x = { "]
+        {
+            assert_eq!(call_at(text, text.len()), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn arrangements_as_compose_s_overloads() {
+        // ((stage 20) `Arrangement.spacedBy`'s and `aligned`'s overloads by the alignment's axis, Compose's types)
+        let shown = |name: &str, owner: &str| -> Vec<String> {
+            let mut v: Vec<String> =
+                index::lookup(name).iter().filter(|i| i.owner == owner).map(item_signature).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(
+            shown("spacedBy", "Arrangement"),
+            [
+                "fun Arrangement.spacedBy(space: Dp): Arrangement.HorizontalOrVertical",
+                "fun Arrangement.spacedBy(space: Dp, alignment: Alignment.Horizontal): Arrangement.Horizontal",
+                "fun Arrangement.spacedBy(space: Dp, alignment: Alignment.Vertical): Arrangement.Vertical",
+            ]
+        );
+        assert_eq!(
+            shown("aligned", "Arrangement"),
+            [
+                "fun Arrangement.aligned(alignment: Alignment.Horizontal): Arrangement.Horizontal",
+                "fun Arrangement.aligned(alignment: Alignment.Vertical): Arrangement.Vertical",
+            ]
+        );
+        assert_eq!(shown("spacedBy", "AbsoluteArrangement").len(), 3);
+    }
+
+    #[test]
+    fn nested_types_by_compose_s_names() {
+        // ((stage 20) a crate's own type by its Kotlin name where another crate has the Rust name: the UI's
+        // `UiMediaScope.Posture` beside material3-adaptive's `Posture`; the standard library's `Range` as Rust's)
+        assert_eq!(kotlin_type_in("Posture", "", "kompoz_ui"), "UiMediaScope.Posture");
+        assert_eq!(kotlin_type_in("Posture", "", "kompoz_material3_adaptive"), "Posture");
+        assert_eq!(kotlin_type("Posture", ""), "Posture");
+        assert_eq!(kotlin_type_in("Interval<T>", "", "kompoz_foundation"), "IntervalList.Interval<T>");
+        assert_eq!(kotlin_type("Interval<T>", ""), "Interval<T>");
+        assert_eq!(kotlin_type("Range<SpanStyle>", ""), "AnnotatedString.Range<SpanStyle>");
+        assert_eq!(kotlin_type("std::ops::Range<usize>", ""), "Range<Int>");
+        let kind = index::lookup("keyboardKind").iter().find(|i| i.owner == "UiMediaScope").map(item_signature);
+        assert_eq!(kind.as_deref(), Some("fun UiMediaScope.keyboardKind(): UiMediaScope.KeyboardKind"));
     }
 
     #[test]

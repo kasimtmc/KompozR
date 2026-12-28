@@ -413,9 +413,9 @@ impl ImageRequestBuilder {
         self.request.max_bitmap_size = Some(size);
         self
     }
-    /// Whether a JPEG decoded smaller than it is gets there as it is decoded (by default the loader's: no, it is decoded
-    /// whole and its pixels averaged). To 1/2, 1/4 or 1/8 with smaller inverse DCTs, as libjpeg's `scale_denom` and
-    /// BitmapFactory's `inSampleSize`: a big photo is there several times as fast, with a fraction of the memory. The
+    /// Whether a JPEG decoded smaller than it is gets there by its inverse DCTs (by default the loader's: no, it is
+    /// decoded at its full size, its rows averaged as they come). To 1/2, 1/4 or 1/8 with smaller inverse DCTs, as
+    /// libjpeg's `scale_denom` and BitmapFactory's `inSampleSize`: a big photo is there several times as fast. The
     /// image is as big either way, its pixels a little different; each way has its own in the memory cache. Nothing
     /// to other formats, nor on the web to http(s) URLs (the browser decodes those).
     pub fn allow_jpeg_dct_scaling(mut self, enable: bool) -> Self {

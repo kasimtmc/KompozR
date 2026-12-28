@@ -4,12 +4,20 @@
 //! (stage 20) Its [`compat`] module is the other thing each package tells the tools: the core versions it works with,
 //! the tested version set and the compatibility matrix.
 //!
+//! (stage 20) And it is where the files of KompozR's that other programs read have their one model and parser, so
+//! that no reader keeps a copy that a change of the format breaks: the umbrella's table of libraries
+//! ([`libraries`]), the crates of an app's build with their libraries and JavaScript ([`linked`]), the prebuilt
+//! Android bridges' index and sources' hash ([`bridges`]). A file that outlives the parser reading it says its
+//! format's version, and [`format`] is the rule for what a parser does with another version.
+//!
 //! Every library ships its own part of the index, a *fragment*, in a `kompoz-index/` directory beside its
 //! `Cargo.toml` (published with the package): the macros and the Kotlin front end read the fragments of the
 //! packages the crate being compiled depends on ([`discover`]), so a crate sees the API of the libraries it has and
 //! nothing else — a library added is known at once, one left out costs nothing. KompozR's own fragments are written
 //! by `cargo xtask kotlin-index` from the sources (checked in, `--check` in CI); a third-party library writes the
-//! same files (its own generator, or by hand: the format is plain text, below) and is found the same way.
+//! same files (its own generator, or by hand: the format is plain text, below) and is found the same way; its
+//! fragment says the Kotlin package its names are imported by ([`packages`]), and [`fragment::check`] is the check
+//! of what it wrote (`kompoz index check`; `cargo xtask kotlin-index` runs it on KompozR's own tests' library).
 //!
 //! # The files
 //!
@@ -22,6 +30,11 @@
 //!   feature of the umbrella each crate is, the names of every library's Kotlin packages (so a name of a library
 //!   that isn't enabled is told as such: "`VideoPlayerSurface` needs the `media` library (feature `media` of
 //!   `kompoz`)"), and the prelude's picks of names two libraries have.
+//! - `kompoz-index/docs.txt` ([`DOCS`]), (stage 20) the library's documentation for the editors: each item's
+//!   description, its parameters' and the defaults Kotlin shows, as Markdown for a Kotlin reader ([`docs`], its format
+//!   and its one parser; [`kotlin_text`], how Rust's documentation is written for Kotlin), and the samples of its
+//!   composables (written in `.kr` files of its `samples/` directory, [`samples`]). Tools read it, a build never
+//!   does.
 //!
 //! # The text format of `kotlin.txt` and `umbrella.txt`
 //!
@@ -30,8 +43,10 @@
 //! field is an empty string. A field written `<name…>` below is a list: its length, then its elements, each a field
 //! (`fn-bounds`' elements are pairs of fields, `param-bounds`' lists themselves). Flags are `0` or `1`.
 //!
-//! `kotlin.txt` starts with the line `kompoz-kotlin-index 1` ([`KOTLIN_HEADER`]), then `crate <name>`: the crate's
-//! name as Rust writes it (`kompoz_foundation`), whose items every record is. Then the records:
+//! `kotlin.txt` starts with the line `kompoz-kotlin-index <major>[.<minor>]`, its format's version (`kompoz-kotlin-
+//! index 1.1`: [`fragment::header`]; the versions and what a parser does with another one: [`fragment`], the file's
+//! one parser), then `crate <name>`: the crate's name as Rust writes it (`kompoz_foundation`), whose items every
+//! record is. Then the records:
 //!
 //! ```text
 //! item <kotlin> <rust> <kind> <module> <owner> <via> <receiver> <ret> <flags>
@@ -48,6 +63,10 @@
 //! thread-safe <trait>
 //! supertraits-only <trait>
 //! package <name>
+//! outside <name> <module>
+//! copy <type>
+//! module <name> <module>
+//! kotlin-package <package> <module>
 //! ```
 //!
 //! - `item`: an item of the API: `kind` one of `Function`, `Method`, `Property`, `Value`, `Constant`, `Variant`,
@@ -66,6 +85,24 @@
 //! - `alias`: a `pub type`; `base`: an abstract or open class (a trait whose doc line says so); `subtype`: Kotlin's
 //!   subtyping Rust has as a conversion; `thread-safe`, `supertraits-only`: traits.
 //! - `package`: a name the crate's Kotlin package has (what `import <package>.<name>` imports).
+//! - `outside`: a public item of the crate's Kotlin package that the umbrella's prelude doesn't bring into scope — a
+//!   type, a free function, a value, by Rust's name —, and the public module a path reaches it by (`ClipboardManager`,
+//!   `platform`; `Dialog`, `window`): the Kotlin syntax names it bare, the generated Rust by its path.
+//! - `module`: a public item of the crate's Kotlin package the prelude does bring into scope, and the public module a
+//!   path reaches it by (`FocusRequester`, `focus`): what an import may name it by (the generated Rust names it bare).
+//! - `copy`: a public type that is `Copy` (`#[derive(Copy)]`, `impl Copy`), not generic, and no other crate's type of
+//!   its name isn't: the generated Rust copies its values, no `.clone()`.
+//! - `kotlin-package` (format 1.1): the Kotlin package of a library that isn't one of KompozR's own crates — what a
+//!   Kotlin file imports its names by (`kotlin-package com.example.charts` with an empty `module`: the crate's
+//!   package, `import com.example.charts.LineChart`), and each module's that is a package of its own (`kotlin-package
+//!   com.example.charts.axis axis`: the names of the Rust module `axis`, `import com.example.charts.axis.AxisStyle`).
+//!   KompozR's own crates have none: theirs is their name's (`kompoz-material3` → `dev.kompozr.material3`). The rules:
+//!   [`packages`].
+//!
+//! A library that isn't KompozR's own is outside the umbrella's prelude whole: each of its types, free functions and
+//! values has an `outside` record (the module empty for one its crate's root has), and the generated Rust names it
+//! by its path in the library's crate (`::example_charts::axis::AxisStyle`), the app depending on the library under
+//! its own name.
 //!
 //! `umbrella.txt` starts with `kompoz-umbrella-index 1` ([`UMBRELLA_HEADER`]), then `crate <name>`, then:
 //!
@@ -86,25 +123,46 @@
 //!   of the theme (listed by `icon-core`), the feature only the rest.
 //! - `icon-core`: an icon of the core set in a `core` theme (`Filled`, `AutoMirrored.Filled`).
 
+pub mod add;
+pub mod bridges;
 pub mod compat;
+pub mod dependencies;
 pub mod discover;
-mod json;
+pub mod docs;
+pub mod format;
+pub mod fragment;
+#[cfg(feature = "archives")]
+pub mod jar;
+pub mod json;
+pub mod kotlin_text;
+pub mod libraries;
+pub mod linked;
 pub mod manifest;
-
-pub use json::{Value as JsonValue, parse as parse_json};
+pub mod packages;
+#[cfg(feature = "archives")]
+pub mod png;
+pub mod samples;
+pub mod sha256;
+pub mod shipped;
+pub mod xml;
 
 use std::borrow::Cow;
+
+/// The first line of a `kotlin.txt` of format 1.0, KompozR 0.4.0's. A fragment says its format's version now:
+/// [`fragment::header`] writes the line, [`fragment::Reader`] reads it.
+#[deprecated(note = "a fragment's first line says its format's version: use `fragment::header(fragment::FORMAT)`")]
+pub const KOTLIN_HEADER: &str = "kompoz-kotlin-index 1";
 
 /// The directory of a package's fragments, beside its `Cargo.toml`.
 pub const DIR: &str = "kompoz-index";
 /// The Kotlin front end's fragment.
 pub const KOTLIN: &str = "kotlin.txt";
+/// (stage 20) The library's documentation for the editors ([`docs`]).
+pub const DOCS: &str = "docs.txt";
 /// The macros' fragment.
 pub const MACROS: &str = "macros.txt";
 /// The umbrella crate's table of libraries, catalog and prelude picks.
 pub const UMBRELLA: &str = "umbrella.txt";
-/// The first line of [`KOTLIN`].
-pub const KOTLIN_HEADER: &str = "kompoz-kotlin-index 1";
 /// The first line of [`UMBRELLA`].
 pub const UMBRELLA_HEADER: &str = "kompoz-umbrella-index 1";
 

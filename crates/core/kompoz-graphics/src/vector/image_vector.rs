@@ -2,6 +2,9 @@
 //! viewport of its own, made by an [`ImageVectorBuilder`], Compose's defaults for them (Vector.kt), and what a
 //! painter needs to know of one before it draws it (whether it paints in one color, the filter it is drawn
 //! through).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/vector/ImageVector.kt` (Copyright 2019 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::builder::{PathBuilder, PathData};
 use super::node::PathNode;
@@ -331,8 +334,8 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 /// its own (24 x 24 for Material icons), its size where nothing else gives one, the color it is tinted with and how
 /// (unspecified: it draws in its own colors), and whether it is drawn mirrored in a right-to-left layout (a back
 /// arrow points to the start). Made by an [`ImageVectorBuilder`] ([`ImageVector::Builder`]), from SVG path data
-/// ([`from_svg_path`](ImageVector::from_svg_path)) or an Android vector drawable
-/// ([`from_vector_xml`](ImageVector::from_vector_xml)). Copies share it; equal by all of it, not by its id.
+/// ([`from_svg_path`](ImageVector::from_svg_path)), or read from an Android vector drawable by kompoz-resources'
+/// reader. Copies share it; equal by all of it, not by its id.
 #[derive(Clone)]
 pub struct ImageVector {
     data: Arc<ImageVectorData>,
@@ -537,6 +540,8 @@ impl fmt::Debug for ImageVector {
 /// ```
 ///
 /// Single use, as Compose's: a call after [`build`](ImageVectorBuilder::build) panics, as Compose throws.
+///
+/// Kotlin: `ImageVector.Builder`
 #[derive(Clone, Debug)]
 pub struct ImageVectorBuilder {
     name: String,

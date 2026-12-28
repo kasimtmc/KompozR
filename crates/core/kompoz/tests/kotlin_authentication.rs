@@ -12,7 +12,6 @@ use kompoz::authentication::{
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 use kompoz::ui::platform::PlatformCallbacks;
-use kompoz::ui::window::Dialog;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering};

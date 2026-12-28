@@ -6,6 +6,10 @@
 //!
 //! Compose's overloads by the color's type are two composables here: [`Text`] (a color) and [`TextColorProducer`]
 //! (a color read as it draws); each takes a plain or an annotated text (with its inline content).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/Text.kt` (Copyright 2021
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::content_color::LocalContentColor;
 use crate::material_theme::MaterialTheme;

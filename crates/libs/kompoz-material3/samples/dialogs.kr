@@ -1,0 +1,63 @@
+// Samples of kompoz-material3's dialogs, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(AlertDialog)
+@Kompozable
+fun AlertDialogSample() {
+    var openDialog by remember { mutableStateOf(false) }
+
+    Button(onClick = { openDialog = true }) { Text("Delete draft") }
+
+    if (openDialog) {
+        AlertDialog(
+            // Dismiss the dialog when the user clicks outside it or presses back.
+            onDismissRequest = { openDialog = false },
+            icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+            title = { Text(text = "Delete draft?") },
+            text = { Text(text = "This draft will be removed from all your devices.") },
+            confirmButton = {
+                TextButton(onClick = { openDialog = false }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { openDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Sample(BasicAlertDialog)
+@Kompozable
+fun BasicAlertDialogSample() {
+    var openDialog by remember { mutableStateOf(false) }
+
+    Button(onClick = { openDialog = true }) { Text("Open dialog") }
+
+    if (openDialog) {
+        BasicAlertDialog(onDismissRequest = { openDialog = false }) {
+            Surface(
+                modifier = Modifier.wrapContentWidth().wrapContentHeight(),
+                shape = MaterialTheme.shapes.large,
+                tonalElevation = AlertDialogDefaults.TonalElevation,
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text =
+                            "This area typically contains the supportive text " +
+                                "which presents the details regarding the Dialog's purpose."
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                    TextButton(onClick = { openDialog = false }, modifier = Modifier.align(Alignment.End)) {
+                        Text("Confirm")
+                    }
+                }
+            }
+        }
+    }
+}

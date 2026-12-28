@@ -1,5 +1,8 @@
 //! savedstate's SavedStateRegistry.kt, SavedStateRegistryImpl.kt, SavedStateRegistryOwner.kt and
 //! SavedStateRegistryController.kt.
+//!
+//! Translated from AndroidX's `androidx/savedstate/internal/SavedStateRegistryImpl.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::{SavedState, saved_state};
 use crate::lifecycle::{LifecycleEvent, LifecycleObserver, LifecycleOwner, LifecycleState};
@@ -10,6 +13,8 @@ use std::rc::{Rc, Weak};
 /// What a component saves its state with (Compose's `SavedStateRegistry.SavedStateProvider`, a fun interface): asked
 /// as its owner's state is saved, what it gives is restored under its key ([`SavedStateRegistry::
 /// consume_restored_state_for_key`]). A closure `|| saved_state(…)` is one.
+///
+/// Kotlin: `SavedStateRegistry.SavedStateProvider`
 pub trait SavedStateProvider: kompoz_runtime::kt::KtClassOf + Any {
     /// The state to save (Kotlin's `saveState()`).
     fn save_state(&self) -> SavedState;

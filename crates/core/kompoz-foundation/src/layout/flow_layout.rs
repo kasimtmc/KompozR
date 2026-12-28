@@ -3,6 +3,9 @@
 //! line has as many as it may, each line measured as a Row or a Column is (weights, alignments,
 //! `fill_max_row_height`); at most `max_lines` lines, what doesn't fit clipped or replaced by an indicator
 //! (expand, collapse). The flow layouts' measuring, shared with the contextual ones (contextual_flow_layout.rs).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/layout/FlowLayout.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::arrangement::{HorizontalArrangement, VerticalArrangement};
 use super::orientation::{LayoutOrientation, OrientationIndependentConstraints};

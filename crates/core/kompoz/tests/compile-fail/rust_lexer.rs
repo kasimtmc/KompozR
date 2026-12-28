@@ -1,6 +1,6 @@
 // Kotlin that Rust's lexer, which reads `kompoz! { … }` first, rejects: a backticked name, the escapes `\$`, `\b`
 // and `\uXXXX`, a raw string's backslash, a name right before a quote. rustc's errors, and ours saying what to
-// write instead or to put the Kotlin in a `.kt` file.
+// write instead or to put the Kotlin in a `.kr` file.
 
 use kompoz::prelude::*;
 

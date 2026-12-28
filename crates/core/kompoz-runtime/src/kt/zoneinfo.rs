@@ -513,6 +513,43 @@ pub(crate) fn system_zone() -> Option<(String, Arc<ZoneRules>)> {
     own_system_zone()
 }
 
+/// What the system's zone was read from, as it is: `TZ`, and on Unix (not Android, whose platform says when its zone
+/// changes) `/etc/localtime`'s link and file and `/etc/timezone`'s file (what `timedatectl set-timezone` replaces).
+/// Equal stamps: the same zone. (The platform's word is followed apart: it forgets the zone as it changes.)
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct SystemZoneStamp {
+    tz: Option<String>,
+    files: Vec<Option<FileStamp>>,
+}
+
+/// A file as the system has it: where its link leads, its inode, size and when it last changed.
+#[derive(Clone, Debug, PartialEq)]
+struct FileStamp {
+    link: Option<PathBuf>,
+    inode: u64,
+    len: u64,
+    modified: Option<std::time::SystemTime>,
+}
+
+/// [`SystemZoneStamp`] now.
+pub(crate) fn system_zone_stamp() -> SystemZoneStamp {
+    let files = if cfg!(all(unix, not(target_os = "android"))) {
+        ["/etc/localtime", "/etc/timezone"].iter().map(|path| file_stamp(Path::new(path))).collect()
+    } else {
+        Vec::new()
+    };
+    SystemZoneStamp { tz: crate::environment::var("TZ"), files }
+}
+
+fn file_stamp(path: &Path) -> Option<FileStamp> {
+    let meta = std::fs::metadata(path).ok()?;
+    #[cfg(unix)]
+    let inode = std::os::unix::fs::MetadataExt::ino(&meta);
+    #[cfg(not(unix))]
+    let inode = 0;
+    Some(FileStamp { link: std::fs::read_link(path).ok(), inode, len: meta.len(), modified: meta.modified().ok() })
+}
+
 #[cfg(all(unix, not(target_os = "android")))]
 fn own_system_zone() -> Option<(String, Arc<ZoneRules>)> {
     let localtime = Path::new("/etc/localtime");
@@ -1179,5 +1216,102 @@ mod tests {
         assert_eq!(android::zone_in(&bundle, "Europe/Istanbul"), Some(&b"TZif-istanbul"[..]));
         assert_eq!(android::zone_in(&bundle, "Europe"), None);
         assert_eq!(android::zone_in(&bundle[..30], "UTC"), None);
+    }
+}
+
+/// A TZif file to test with: New York's zone of 2006 and 2007 (the US's rules changed in 2007: daylight time from
+/// April's first Sunday to October's last, then from March's second to November's first), its footer's rule after.
+#[cfg(test)]
+pub(crate) mod fixture {
+    /// The transitions (UTC seconds, the type then: 0 EST, 1 EDT).
+    pub(crate) const TRANSITIONS: [(i64, u8); 4] = [
+        (1_143_961_200, 1), // 2006-04-02 07:00 UTC, 02:00 EST → 03:00 EDT
+        (1_162_101_600, 0), // 2006-10-29 06:00 UTC, 02:00 EDT → 01:00 EST
+        (1_173_596_400, 1), // 2007-03-11 07:00 UTC
+        (1_194_156_000, 0), // 2007-11-04 06:00 UTC
+    ];
+
+    /// The TZif bytes (version 2: a version 1 block of 32-bit times, the same of 64-bit ones, the footer).
+    pub(crate) fn new_york() -> Vec<u8> {
+        let mut out = Vec::new();
+        for wide in [false, true] {
+            out.extend_from_slice(b"TZif2");
+            out.extend_from_slice(&[0; 15]);
+            // isutcnt, isstdcnt, leapcnt, timecnt, typecnt, charcnt
+            for count in [0u32, 0, 0, TRANSITIONS.len() as u32, 2, 8] {
+                out.extend_from_slice(&count.to_be_bytes());
+            }
+            for (at, _) in TRANSITIONS {
+                if wide {
+                    out.extend_from_slice(&at.to_be_bytes());
+                } else {
+                    out.extend_from_slice(&(at as i32).to_be_bytes());
+                }
+            }
+            out.extend(TRANSITIONS.iter().map(|(_, ty)| *ty));
+            for (offset, dst, chars_at) in [(-18_000i32, 0u8, 0u8), (-14_400, 1, 4)] {
+                out.extend_from_slice(&offset.to_be_bytes());
+                out.extend_from_slice(&[dst, chars_at]);
+            }
+            out.extend_from_slice(b"EST\0EDT\0");
+        }
+        out.extend_from_slice(b"\nEST5EDT,M3.2.0,M11.1.0\n");
+        out
+    }
+}
+
+#[cfg(test)]
+mod fixture_tests {
+    use super::*;
+
+    #[test]
+    fn a_tzif_files_transitions_then_its_footers_rule() {
+        let ny = ZoneRules::from_tzif(&fixture::new_york()).expect("a TZif file");
+        let utc = |y, m, d, h: i64, min: i64| days_from_civil(y, m, d) * 86_400 + h * 3600 + min * 60;
+        let at = |t: i64| {
+            let o = ny.at(t);
+            (o.total / 3600, o.dst, o.abbreviation)
+        };
+        // Before the table: its first standard type.
+        assert_eq!(at(utc(2005, 7, 1, 12, 0)), (-5, false, "EST".into()));
+        // 2006's old rules, from the table: April 2 and October 29.
+        assert_eq!(at(utc(2006, 4, 2, 6, 59)), (-5, false, "EST".into()));
+        assert_eq!(at(utc(2006, 4, 2, 7, 0)), (-4, true, "EDT".into()));
+        assert_eq!(at(utc(2006, 10, 29, 5, 59)), (-4, true, "EDT".into()));
+        assert_eq!(at(utc(2006, 10, 29, 6, 0)), (-5, false, "EST".into()));
+        // 2007's new ones: March 11, not April 1.
+        assert_eq!(at(utc(2007, 3, 11, 7, 0)), (-4, true, "EDT".into()));
+        assert_eq!(at(utc(2007, 11, 4, 5, 59)), (-4, true, "EDT".into()));
+        // After the table: the footer's rule, 2026's March 8 and November 1.
+        assert_eq!(at(utc(2026, 3, 8, 6, 59)), (-5, false, "EST".into()));
+        assert_eq!(at(utc(2026, 3, 8, 7, 0)), (-4, true, "EDT".into()));
+        assert_eq!(at(utc(2026, 11, 1, 5, 59)), (-4, true, "EDT".into()));
+        assert_eq!(at(utc(2026, 11, 1, 6, 0)), (-5, false, "EST".into()));
+        assert_eq!(ny.raw_offset(), -18_000);
+        assert_eq!(ny.dst_savings(), 3600);
+        // Wall times a change skips (02:30 on 2026-03-08) or repeats (01:30 on 2026-11-01), as Java resolves them.
+        let wall = |y, m, d, h: i64, min: i64| days_from_civil(y, m, d) * 86_400 + h * 3600 + min * 60;
+        assert_eq!(ny.offset_by_wall(wall(2026, 3, 8, 2, 30)), -18_000);
+        assert_eq!(ny.offset_by_wall(wall(2026, 11, 1, 1, 30)), -18_000);
+        assert_eq!(ny.offset_by_wall(wall(2006, 4, 2, 3, 30)), -14_400);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore = "reads the system's files")]
+    fn what_the_systems_zone_is_read_from_is_stamped() {
+        assert_eq!(system_zone_stamp(), system_zone_stamp());
+        let dir = std::env::temp_dir().join(format!("kompoz-zone-stamp-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("localtime");
+        std::fs::write(&file, b"TZif-one").unwrap();
+        let before = file_stamp(&file);
+        assert!(before.is_some());
+        // (another file put in its place, as `timedatectl` does: another inode, or another size)
+        let other = dir.join("localtime.new");
+        std::fs::write(&other, b"TZif-another").unwrap();
+        std::fs::rename(&other, &file).unwrap();
+        assert_ne!(file_stamp(&file), before);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(file_stamp(&file), None);
     }
 }

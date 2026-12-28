@@ -34,6 +34,9 @@ mime_types = ["text/markdown", "x-scheme-handler/notes"]
 opens = "uris"
 include = ["assets"]
 licenses = ["fonts/OFL.txt"]
+
+[package.metadata.kompoz.android.queries]
+packages = ["com.example.gallery"]  # açtığı diğer uygulamalar (Android 11+'ın paket görünürlüğü)
 ```
 
 ### Cargo'nun alanları
@@ -58,14 +61,18 @@ KompozR'ın kendi deposundaki bir uygulama için her anahtar isteğe bağlıdır
 | `summary` | metin | açıklamanın ilk cümlesi | Ne olduğunu söyleyen tek satır (AppStream, .deb, .rpm) |
 | `developer` | metin | kimliğin alan adı | Onu yapan (AppStream'in geliştiricisi, macOS'un telif satırı) |
 | `maintainer` | metin | adresi olan ilk yazar | `Ad <posta@example.com>`: .deb, .rpm ve AUR paketlerinin bakımcısı (Debian'ın araçları bir adres ister) |
-| `icons` | metinler | `icons/*.png` | Simgeleri: manifestin yanındaki kare PNG dosyaları (16, 32, 48, 256 piksel ve daha büyükleri); her platform gereken boyutları alır (Windows'un .ico'su, macOS'un .icns'i, masaüstünün hicolor teması, Android'in başlatıcısı) |
+| `icons` | metinler | `icons/*.png` | Simgeleri: manifestin yanındaki kare PNG dosyaları (16, 32, 48, 256 piksel ve daha büyükleri); her platform gereken boyutları alır (Windows'un .ico'su, macOS'un .icns'i, masaüstünün hicolor teması, Android'in başlatıcısı); `kompoz::app_icon!()` birini derleme anında programa gömer (en az 128 piksel genişliğindekilerin en küçüğünü), çalışan uygulamanın kendi simgesi için (`App::icon_bytes`: hiçbir pencereden önce bildirimlerininki) |
 | `categories` | metinler | `["Utility"]` | Menü kategorileri, [freedesktop'unkiler](https://specifications.freedesktop.org/menu-spec/latest/category-registry.html) (`AudioVideo`, `Development`, `Graphics`, `Office` …); ilki ana kategoridir (.deb'in bölümü, .rpm'in grubu) |
 | `mime_types` | metinler | yok | Açtığı dosya türleri (`image/png`) ve karşıladığı URI şemaları (`x-scheme-handler/notes`): masaüstü girdisinin `MimeType` değeri, böylece "Birlikte aç" onu önerir |
 | `opens` | metin | türler arasında bir şema varsa `"uris"`, yoksa `"files"`, tür yoksa `"nothing"` | Birden çoğu birden nasıl verilir: `"files"` (yollar, `%F`), `"uris"` (`%U`), `"nothing"` |
 | `include` | metinler | yok | Programın yanında gönderilen, çalışırken okuduğu dosyalar ve klasörler |
 | `licenses` | metinler | yok | Crate'inkinin dışındaki kendi lisans dosyaları (bir yazı tipinin OFL'si, çizimlerinki), onunla gönderilir |
 | `authentication` | metin | yok | Neden kimlik doğrulaması istediği: kimlik doğrulama kütüphanesinin istemi (`kompoz-authentication`; Linux'ta polkit'in iletisi). Uygulamada kütüphane yoksa paketleme bunu söyler |
-| `mpv` | doğru ya da yanlış | mpv kütüphanesini bağlayıp bağlamadığı | Paketlerinin libmpv'yi taşıyıp taşımadığı (AppImage ve Flatpak taşır; .deb, .rpm ve AUR paketi sistemdekine bağlanır) |
+| `mpv` | doğru, yanlış ya da bir tablo | mpv kütüphanesini bağlayıp bağlamadığı | Paketlerinin libmpv'yi taşıyıp taşımadığı (AppImage ve Flatpak taşır; .deb, .rpm ve AUR paketi sistemdekine bağlanır); bir tablo (`mpv = { codecs_left_out = ["hevc", "vvc"] }`) onu tablonun dediği gibi derlenmiş olarak taşır |
+| `mpv.codecs_left_out` | metinler | yok (her kodek) | Taşınan libmpv'nin ne çözdüğü ne kodladığı kodekler, FFmpeg'in adlarıyla (`["hevc", "vvc"]`: patent lisansı): her kodeğin çözücüleri ve kodlayıcıları, kendisininkiler ve donanımınkiler, derlemenin dışında bırakılır. kompoz aracı böyle derlenmiş hazır paketi (`libmpv-no-hevc-vvc`) AppImage'a ve Flatpak'e koyar, paketini sunmadığı bir kümeyi reddeder; .deb, .rpm ve AUR paketi yine sistemin libmpv'sine bağlanır, onun kodekleri dağıtımındır (HEVC içerebilir) |
+| `android` | tablo | yok | Android paketinin kütüphanelerininkinin ötesinde söyledikleri: Android manifestinin uygulamanın kendi parçası (aşağıda) |
+| `android.queries` | tablo | yok | Android 11 ve sonrasında gördüğü diğer uygulamalar: manifestinin `<queries>` öğesi |
+| `android.queries.packages` | metinler | yok | Açtığı ya da sorduğu uygulamaların paket adları (`com.example.gallery`; iki ya da daha çok parça, harfler, rakamlar ve `_`, her biri bir kez): her biri `<queries>` içinde bir `<package android:name="…" />`. `open_app` adını vermediği bir uygulamayı bulamaz. Asla bütün uygulamalar değil (`QUERY_ALL_PACKAGES`: Play onu yalnızca birkaç tür uygulamaya tanır) |
 
 ### Sürümü
 
@@ -78,6 +85,10 @@ Bir uygulama KompozR kütüphanelerinin izinlerini bildirmez: her kütüphane ke
 ### Dosya türleri ve URI şemaları
 
 `mime_types` ve `opens` masaüstü girdisinin `MimeType` ve `Exec` (`%F`, `%U`) değerlerini yapar: Linux masaüstleri uygulamayı "Birlikte aç" içinde önerir ve onu dosyalarla ya da URI ile başlatır (`xdg-open notes://item/42`). Yollar ya da URI'lar uygulamaya programının argümanları olarak ulaşır.
+
+### Açtığı diğer uygulamalar (Android)
+
+Android 11'den bu yana bir uygulama yalnızca bildirdiği diğer uygulamaları görür (paket görünürlüğü): `PackageManager` ötekiler yüklü değilmiş gibi yanıt verir. Başka bir uygulamayı paket adıyla açan bir uygulama (`open_app("com.example.gallery")`, rehberin 10. bölümü) o paketi `[package.metadata.kompoz.android.queries]` tablosunun `packages` anahtarında adlandırır. kompoz aracı anahtarı uygulamanın manifestindeki `<queries>` öğesine çevirir (her biri için `<package android:name="com.example.gallery" />`), uygulamanın kendi manifestiyle ve kütüphanelerininkilerle birleştirir; Gradle ile de onsuz da (`kompoz package android`, `kompoz dev android`; `--check` APK'nın manifestinde eksik olanı söyler); KompozR'ın vitrin uygulaması da onu aynı yolla alır (`cargo xtask android build`). Kendi `android/` projesi olan bir uygulama `<queries>` öğesini `app/src/main/AndroidManifest.xml` dosyasına elle de yazabilir; ikisi birleştirilir. Adlandırmadığı bir paket, yüklü olmayan bir paket gibi `OpenAppResult::NotFound` olur.
 
 ### İmzalama
 
@@ -94,7 +105,7 @@ core = "0.3.0"
 
 [package.metadata.kompoz.android]
 module = "android"
-namespace = "dev.kompozr.media"
+namespace = "dev.kompozr.media.exoplayer"
 min-sdk = 29
 compile-sdk = 36
 maven = ["androidx.media3:media3-exoplayer:1.11.1"]
@@ -118,6 +129,7 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | `core` | metin | Bir kütüphanenin ve bir aracın: çalıştığı çekirdek sürümleri, Cargo'nun gereksinim sözdizimiyle (`"0.3.0"`, `">=0.3, <0.5"`). Çekirdeğin crate'lerine bağımlılıkları da aynısını ister. Bir çekirdek crate'inde olmaz |
 | `android` | tablo | Crate'inin yanındaki Android modülü: |
 | `android.module` | metin | modülün manifestin yanındaki klasörü (`android`) |
+| `android.project` | metin | modülün Gradle proje yolu (`:kompoz`, kompoz-platform'unki: kütüphanelerin modüllerinin karşısında derlendiği); yoksa `:` ve crate'in adı. Bir uygulamanın Gradle ayarları ve kompoz aracı, uygulamanın derlemesindeki `android.module` bildiren her crate'in modülünü dahil eder |
 | `android.namespace` | metin | modülün ad alanı, Kotlin paketi (`dev.kompozr.media`; üçüncü bir tarafınki kendi alan adında) |
 | `android.min-sdk` | tam sayı | üzerinde çalıştığı en düşük Android SDK düzeyi |
 | `android.compile-sdk` | tam sayı | derlendiği SDK düzeyi |
@@ -132,5 +144,13 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | `system.files` | metinler | yüklenen dosyalar (`libmpv.so.2`, `libmpv-2.dll`) |
 | `system.required` | doğru ya da yanlış | paketin onsuz başarısız olup olmadığı (yoksa kullanılamadığını söyler ya da başka yola geçer) |
 | `system.note` | metin | bilinmesi gereken başka şeyler (gereken eklentiler, daha yeni bir sürümün kazandırdıkları) |
+| `system.license` | metin | lisansı (SPDX: `LGPL-2.1-or-later`): uygulama paketi bağladığında uygulamanın lisans raporu (`kompoz package`'ın `licenses/`'ı) onu listeler |
+| `system.shipped` | metin | onu içeren hazır paket (`prebuilt`'tekilerden biri: `libmpv`, `gstreamer-core`): hedef için kuruluysa uygulamayla birlikte taşınır ve sistemde kütüphane yoksa `kompoz doctor` onu arar; o yoksa kütüphane yalnızca sistemindir |
+| `prebuilt` | tablo | kompoz aracının gerektirdiği hazır paketleri, platforma göre: `linux`, `windows`, `macos`, `android`, `web`, her biri paket adlarının bir dizisi (`linux = ["gstreamer-core", "gstreamer-base"]`); `kompoz add` onları kurar, `kompoz dev` ve paketler onları kullanır |
+| `prebuilt.linux` | metinler | Linux'takiler |
+| `prebuilt.windows` | metinler | Windows'takiler |
+| `prebuilt.macos` | metinler | macOS'takiler |
+| `prebuilt.android` | metinler | Android'dekiler |
+| `prebuilt.web` | metinler | web'dekiler |
 
 Rehberin 1. bölümü ("Sürümler ve uyumluluk") çekirdek gereksiniminin, test edilmiş kümenin ve uyumluluk matrisinin birlikte nasıl çalıştığını anlatır.

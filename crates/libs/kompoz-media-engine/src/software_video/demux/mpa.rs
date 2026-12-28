@@ -170,24 +170,25 @@ impl Mpa {
             let size = id3[6..10].iter().fold(0u64, |v, &b| (v << 7) | u64::from(b & 0x7F));
             at = 10 + size + if id3[5] & 0x10 != 0 { 10 } else { 0 };
         }
-        // (the first header followed by another of the same stream where its length says)
-        let head = source.read(at, SEARCH);
+        // (the stream ends where an ID3v1 tag starts: its 128 bytes are no frame's)
+        let mut end = source.len;
+        if end >= 128 && source.read(end - 128, 3) == b"TAG" {
+            end -= 128;
+        }
+        // (the first header before the end followed by another of the same stream where its length says)
+        let head = source.read(at, SEARCH.min(end.checked_sub(at)?));
         let mut found = None;
         for i in 0..head.len().saturating_sub(4) {
             let Some(h) = parse(&head[i..]) else { continue };
             let len = if h.len == 0 { free_len(&head[i..], &h) } else { Some(h.len) };
             let Some(len) = len else { continue };
             let next = source.read(at + (i + len) as u64, 4);
-            if parse(&next).is_some_and(|n| same(&n, &h)) || (at + (i + len) as u64) >= source.len {
+            if parse(&next).is_some_and(|n| same(&n, &h)) || (at + (i + len) as u64) >= end {
                 found = Some((at + i as u64, h, len));
                 break;
             }
         }
         let (first_at, first, first_len) = found?;
-        let mut end = source.len;
-        if end >= 128 && source.read(end - 128, 3) == b"TAG" {
-            end -= 128;
-        }
         let frame = source.read(first_at, first_len as u64);
         let vbr = vbr(&frame, &first);
         let start = if vbr.is_some() { first_at + first_len as u64 } else { first_at };
@@ -197,7 +198,11 @@ impl Mpa {
                 let samples = i64::from(*n) * first.samples as i64 - delay - padding;
                 samples.max(0) * 1_000_000 / rate
             }
-            _ if first.kbps > 0 => ((end - start) as i64 * 8_000 / i64::from(first.kbps)).max(0),
+            // (`start` is the first frame's, before `end`; a length a server says may be any u64: at most the
+            // furthest time there is)
+            _ if first.kbps > 0 => {
+                i64::try_from(u128::from(end - start) * 8_000 / u128::from(first.kbps)).unwrap_or(i64::MAX)
+            }
             _ => 0,
         };
         let skip = vbr.as_ref().map_or(0, |v| v.delay + DECODER_DELAY);

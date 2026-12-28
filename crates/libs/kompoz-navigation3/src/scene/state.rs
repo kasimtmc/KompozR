@@ -1,5 +1,8 @@
 //! SceneState.kt, SceneSetupNavEntryDecorator.kt, SharedEntryInSceneNavEntryDecorator.kt,
 //! BackStackAwareLifecycleNavEntryDecorator.kt.
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/navigation3/scene/SceneState.kt` (Copyright 2025 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::scene::{
     OverlayScene, Scene, SceneDecoratorStrategy, SceneDecoratorStrategyScope, SceneStrategy,

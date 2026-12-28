@@ -11,7 +11,8 @@ use super::scope::*;
 use super::state::{MutableStyleState, StyleState, StyleStateKey};
 use super::styles::{EmptyStyle, Style, combined_style, combined_style3, combined_styles, same_style};
 use kompoz_graphics::{
-    Brush, Color, ColorFilter, Density, Dp, Offset, RectangleShape, RoundedCornerShape, Shadow, SolidColor, UnitExt,
+    BlendMode, Brush, Color, ColorFilter, Density, Dp, DpOffset, RectangleShape, RoundedCornerShape, ShapeShadow,
+    SolidColor, UnitExt,
 };
 use kompoz_text::{FontStyle, FontWeight, TextAlign, TextDecoration, TextMotion, TextStyle};
 use kompoz_ui::state::ToggleableState;
@@ -353,18 +354,25 @@ fn interpolation_of_lengths_colors_and_switches() {
 
 #[test]
 fn shadows_interpolate_to_and_from_none() {
-    let one =
-        Shadow { color: Color::Black, blur_radius: 8.0, spread: 2.0, offset: Offset::new(2.0, 2.0), ..Shadow::None };
+    let one = ShapeShadow::new(
+        Dp(8.0),
+        Dp(2.0),
+        DpOffset::new(Dp(2.0), Dp(2.0)),
+        Color::Black,
+        None,
+        1.0,
+        BlendMode::SrcOver,
+    );
     let o = one.clone();
     let a = resolve(&move |s: &dyn StyleScope| s.drop_shadow(o.clone()));
-    let b = resolve(&|s: &dyn StyleScope| s.drop_shadows(&[Shadow::None, Shadow::None]));
+    let b = resolve(&|s: &dyn StyleScope| s.drop_shadows(&[none_shadow(), none_shadow()]));
     // (one shadow and an array: an array, place by place)
     let mut r = StyleProperties::default();
     lerp_properties(&a, &b, &StyleAnimations::default(), 0, u32::MAX, &mut r);
     match &r.drop_shadow {
         Some(ShadowValue::Many(m)) => {
             assert_eq!(m.len(), 2);
-            assert_eq!(m[0].as_ref().map(|s| s.blur_radius), Some(8.0));
+            assert_eq!(m[0].as_ref().map(|s| s.radius.0), Some(8.0));
             // (its second place from none: the other end made transparent)
             assert_eq!(m[1].as_ref().map(|s| s.color), Some(Color::Transparent));
         }
@@ -490,10 +498,15 @@ fn brushes_compare_by_value_shadow_arrays_by_identity() {
     let q = resolve(&|s: &dyn StyleScope| s.background_brush(SolidColor(Color::Red)));
     assert_eq!(p.diff(&q, PhaseFlagMask), 0);
     // (Compose compares the shadow property with `==`: an array by its identity)
-    let p = resolve(&|s: &dyn StyleScope| s.drop_shadow(Shadow::None));
-    let q = resolve(&|s: &dyn StyleScope| s.drop_shadow(Shadow::None));
+    let p = resolve(&|s: &dyn StyleScope| s.drop_shadow(none_shadow()));
+    let q = resolve(&|s: &dyn StyleScope| s.drop_shadow(none_shadow()));
     assert_eq!(p.diff(&q, PhaseFlagMask), 0);
-    let p = resolve(&|s: &dyn StyleScope| s.drop_shadows(&[Shadow::None]));
-    let q = resolve(&|s: &dyn StyleScope| s.drop_shadows(&[Shadow::None]));
+    let p = resolve(&|s: &dyn StyleScope| s.drop_shadows(&[none_shadow()]));
+    let q = resolve(&|s: &dyn StyleScope| s.drop_shadows(&[none_shadow()]));
     assert_eq!(p.diff(&q, PhaseFlagMask), DrawFlag);
+}
+
+/// A shadow of nothing: no radius, transparent (what text's `Shadow.None` is).
+fn none_shadow() -> ShapeShadow {
+    ShapeShadow::new(Dp(0.0), Dp(0.0), DpOffset::Zero, Color::Transparent, None, 1.0, BlendMode::SrcOver)
 }

@@ -3,6 +3,10 @@
 //! values gathered by property with the time each starts at (a `Timestamp`), played by a `Transition<Boolean>` as
 //! states (a keyframes spec per timestamp, combined, reversed going back; path data by a time state through the
 //! keyframes), a group's or path's states a `StateVectorConfig`.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/animation/graphics/vector/Animator.kt` (Copyright 2021 The Android Open Source Project, Apache
+//! License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::specs::{combined, reversed};
 use kompoz_animation::{

@@ -1,0 +1,67 @@
+// Samples of kompoz-chiptextfield's chip text fields: tags typed one after another, each becoming a chip.
+package dev.kompozr.chiptextfield.samples
+
+import dev.kompozr.chiptextfield.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberChipTextFieldState, ChipTextField)
+@Kompozable
+fun ChipTextFieldSample() {
+    val state = rememberChipTextFieldState(chips = listOf(Chip("Kotlin"), Chip("Compose")))
+    var value by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChipTextField(
+            state = state,
+            value = value,
+            onValueChange = { value = it },
+            onSubmit = { text -> Chip(text.trim()) },
+            label = { Text("Tags") },
+            placeholder = { Text("Type a tag and press Enter") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text("${state.chips.size} tags: ${state.chips.joinToString { it.text }}")
+    }
+}
+
+@Sample(OutlinedChipTextField, CloseButton)
+@Kompozable
+fun OutlinedChipTextFieldSample() {
+    val state = rememberChipTextFieldState<Chip>()
+    var value by remember { mutableStateOf("") }
+    val tooMany = state.chips.size > 5
+    Column {
+        OutlinedChipTextField(
+            state = state,
+            value = value,
+            onValueChange = { value = it },
+            onSubmit = { text -> Chip(text) },
+            label = { Text("Recipients") },
+            isError = tooMany,
+            chipTrailingIcon = { chip -> CloseButton(state, chip) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (tooMany) {
+            Text("At most 5 recipients", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Sample(BasicChipTextField)
+@Kompozable
+fun BasicChipTextFieldSample() {
+    val state = rememberChipTextFieldState<Chip>()
+    var value by remember { mutableStateOf("") }
+    BasicChipTextField(
+        state = state,
+        value = value,
+        onValueChange = { value = it },
+        onSubmit = { text -> Chip(text) },
+        modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp)),
+        innerModifier = Modifier.padding(8.dp),
+        onChipClick = { chip -> state.removeChip(chip) },
+    )
+}

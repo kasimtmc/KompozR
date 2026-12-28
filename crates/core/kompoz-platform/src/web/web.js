@@ -68,8 +68,12 @@ class WebPlatform {
         this.canvas = null;
         this.textArea = null;
         this.fieldActive = false;
+        // (stage 20) The focused field as the app last told it: its text, selection and composing span (UTF-16).
+        this.fieldState = null;
         // (stage 20) The text toolbar's element, once shown.
         this.toolbar = null;
+        // (stage 20) The app's night mode (kompoz-ui's set_default_night_mode): 0 the system's, 1 light, 2 dark.
+        this.nightMode = 0;
         this.devicePixels = [0, 0];
         this.refresh = 60;
         this.lastFrame = 0;
@@ -340,108 +344,8 @@ class WebPlatform {
     }
 
     // ---- (stage 19) Picture-in-picture: Document Picture-in-Picture (Chromium's) ----
-
-    // Whether the browser has it.
-    pipSupported() {
-        const d = window.documentPictureInPicture;
-        return !!(d && typeof d.requestWindow === "function");
-    }
-
-    // Into picture-in-picture, `width` × `height` CSS pixels: the browser's picture-in-picture window asked for (a
-    // click's or the media session's user activation needed), the canvas, its typing surfaces and its ARIA mirror
-    // moved into it as it opens. Again while in it: that size. 0: the browser has none (Firefox, Safari).
-    pipEnter(width, height) {
-        if (this.pipWindow) {
-            try {
-                this.pipWindow.resizeTo(Math.round(width), Math.round(height));
-            } catch {}
-            return 1;
-        }
-        if (!this.pipSupported()) return 0;
-        if (this.pipAsked) return 1;
-        this.pipAsked = true;
-        const size = { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) };
-        window.documentPictureInPicture
-            .requestWindow(size)
-            .then((w) => this.pipOpened(w))
-            .catch((e) => {
-                this.glue.log(1, `kompoz: picture-in-picture: ${(e && e.message) || e}`);
-                this.pipAsked = false;
-                this.record("page", "pip");
-            });
-        return 1;
-    }
-
-    pipOpened(w) {
-        this.pipAsked = false;
-        this.pipWindow = w;
-        const doc = w.document;
-        doc.title = document.title;
-        doc.documentElement.style.height = "100%";
-        Object.assign(doc.body.style, { margin: "0", height: "100%", overflow: "hidden", background: "black" });
-        const c = this.canvas;
-        const moved = [c, ...this.surfaces];
-        if (this.aria !== null) moved.push(this.aria.root, this.aria.polite, this.aria.assertive);
-        this.pipHome = moved.map((el) => ({ el, parent: el.parentNode, next: el.nextSibling }));
-        this.pipCanvasSize = [c.style.width, c.style.height];
-        for (const el of moved) doc.body.appendChild(el);
-        Object.assign(c.style, { width: "100vw", height: "100vh" });
-        for (const [type, f] of this.pageListeners.window) w.addEventListener(type, f);
-        for (const [type, f] of this.pageListeners.document) doc.addEventListener(type, f);
-        w.addEventListener("resize", () => this.record("page", "resize"));
-        w.addEventListener("focus", () => this.record("page", "focus"));
-        w.addEventListener("blur", () => this.record("page", "focus"));
-        // (closed by the user, or by the page: everything back where it was)
-        w.addEventListener("pagehide", () => this.pipClosed(w), { once: true });
-        this.devicePixels = [0, 0];
-        this.pipObserver = this.observeCanvas(w);
-        this.framePending = false; // (the page's frame asked may never come while its tab is hidden)
-        this.record("page", "pip");
-        this.record("page", "resize");
-    }
-
-    pipClosed(w) {
-        if (this.pipWindow !== w) return;
-        if (this.pipObserver) this.pipObserver.disconnect();
-        this.pipObserver = null;
-        for (const { el, parent, next } of this.pipHome) {
-            if (!parent) continue;
-            if (next && next.parentNode === parent) parent.insertBefore(el, next);
-            else parent.appendChild(el);
-        }
-        this.pipHome = [];
-        const [width, height] = this.pipCanvasSize || ["100vw", "100vh"];
-        Object.assign(this.canvas.style, { width, height });
-        this.pipWindow = null;
-        this.devicePixels = [0, 0];
-        this.framePending = false;
-        this.record("page", "pip");
-        this.record("page", "resize");
-    }
-
-    // Out of picture-in-picture: its window closed (the elements back as it goes).
-    pipLeave() {
-        this.pipAsked = false;
-        if (this.pipWindow) this.pipWindow.close();
-    }
-
-    // The browser's own entering of picture-in-picture (the media session's "enterpictureinpicture" action: Chromium
-    // offers it as a page playing media is left, its user activation the action's) at `width` × `height`; 0 by 0: not.
-    pipAutoEnter(width, height) {
-        const ms = navigator.mediaSession;
-        if (!ms || typeof ms.setActionHandler !== "function" || !this.pipSupported()) return;
-        const on = width > 0 && height > 0;
-        if (on === (this.pipAuto !== null)) {
-            this.pipAuto = on ? [width, height] : null;
-            return;
-        }
-        this.pipAuto = on ? [width, height] : null;
-        try {
-            ms.setActionHandler("enterpictureinpicture", on ? () => this.pipEnter(...this.pipAuto) : null);
-        } catch (e) {
-            this.glue.log(1, `kompoz: picture-in-picture by itself: ${(e && e.message) || e}`);
-        }
-    }
+    // (stage 20 U2) Its methods kompoz-pip's part of the glue (pip.js: `pipEnter` …); the window it opens is
+    // `pipWindow` here (null: none), the page's frames, focus and state reading it.
 
     // The canvas fills the page (or not: the app's size).
     fill(on) {
@@ -1294,7 +1198,8 @@ class WebPlatform {
             bar.addEventListener("contextmenu", (e) => e.preventDefault());
         }
         if (bar.ownerDocument !== doc || !bar.isConnected) doc.body.appendChild(bar);
-        const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+        // (light or dark as the app is: its night mode, else the system's)
+        const dark = this.nightMode === 2 || (this.nightMode !== 1 && matchMedia("(prefers-color-scheme: dark)").matches);
         const key = `${items}\t${labels}\t${dark}`;
         if (bar._kzKey !== key) {
             bar._kzKey = key;
@@ -1770,6 +1675,12 @@ class WebPlatform {
             web_set_title: (p, l) => {
                 document.title = s(p, l);
             },
+            // (stage 20) The app's night mode: the page's color-scheme (what the browser draws in it light or dark
+            // with the app: scroll bars, form controls), the text toolbar's look.
+            web_set_night_mode: (mode) => {
+                this.nightMode = mode;
+                document.documentElement.style.colorScheme = mode === 1 ? "light" : mode === 2 ? "dark" : "";
+            },
             web_set_language: (p, l) => {
                 const tag = s(p, l);
                 if (tag && document.documentElement.lang !== tag) document.documentElement.lang = tag;
@@ -1777,10 +1688,6 @@ class WebPlatform {
             web_set_cursor: (p, l) => {
                 this.canvas.style.cursor = s(p, l);
             },
-            web_pip_enter: (w, h) => this.pipEnter(w, h),
-            web_pip_leave: () => this.pipLeave(),
-            web_pip_auto: (w, h) => this.pipAutoEnter(w, h),
-            web_pip_supported: () => (this.pipSupported() ? 1 : 0),
             web_fullscreen: (on) => {
                 const done = on
                     ? document.fullscreenElement || document.documentElement.requestFullscreen()
@@ -1789,6 +1696,11 @@ class WebPlatform {
             },
             web_text_input: (active, x, y, w, h, p, l) => this.textInput(active, x, y, w, h, s(p, l)),
             web_text_set: (p, l, start, end) => this.textSet(s(p, l), start, end),
+            // (stage 20) the field as the app last told it (its composing span `from`..`to`, -1 none): read by what
+            // checks it (`cargo xtask web test`), as a developer's console may
+            web_field_state: (p, l, start, end, from, to) => {
+                this.fieldState = { text: s(p, l), selection: [start, end], composition: from < 0 ? null : [from, to] };
+            },
             web_toolbar_show: (x, y, w, h, items, p, l) => this.toolbarShow(x, y, w, h, items, s(p, l)),
             web_toolbar_hide: () => this.toolbarHide(),
             web_clip_begin: () => {

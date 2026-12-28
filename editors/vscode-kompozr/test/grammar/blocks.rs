@@ -5,9 +5,9 @@ use kompoz::prelude::*;
 kompoz! {
 // <------- meta.macro.kompoz.rust entity.name.function.macro.rust
 //      ^ meta.macro.kompoz.rust punctuation.brackets.curly.rust
-    import plyg.kompozr.foundation.*
+    import dev.kompozr.foundation.*
 //  ^^^^^^ meta.embedded.block.kotlin storage.type.kotlin
-//         ^^^^^^^^^^^^^^^^^^^^^^^ meta.embedded.block.kotlin entity.name.namespace.kotlin
+//         ^^^^^^^^^^^^^^^^^^^^^^ meta.embedded.block.kotlin entity.name.namespace.kotlin
     @Kompozable
 //  ^ meta.embedded.block.kotlin storage.type.annotation.kotlin punctuation.definition.annotation.kotlin
     fun Greeting(name: String) {
@@ -92,7 +92,7 @@ fn after_all() {
 //                       ^^^^ meta.embedded.block.kotlin entity.name.function.call.kotlin
 //                                      ^ punctuation.brackets.curly.rust
 //                                       ^ - meta.macro.kompoz.rust
-    kompoz::kompoz_file!("src/main.kt");
+    kompoz::kompoz_file!("src/main.kr");
 //          ^^^^^^^^^^^^ entity.name.function.macro.rust
 //          ^^^^^^^^^^^^ - meta.macro.kompoz.rust
 //                       ^^^^^^^^^^^^^ string.quoted.double.rust

@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_navigation's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_navigation
@@ -9,9 +9,15 @@ item	Class	Class	Variant	builder	StartDestination		None	StartDestination
 param	0	0	RouteClass	none		0
 item	DialogHost	DialogHost	Function	compose::dialog			None	()	KOMPOZABLE
 param	dialog_navigator	dialogNavigator	Rc<DialogNavigator>	none		0
+item	DialogNavigator	new	Function	compose::dialog	DialogNavigator		None	DialogNavigator	
 item	DialogNavigator.Destination	new	Function	compose::dialog	DialogNavigatorDestination		None	DialogNavigatorDestination	
 param	navigator	navigator	&DialogNavigator	none		0
 param	dialog_properties	dialogProperties	DialogProperties	kotlin	DialogProperties()	0
+param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
+item	DialogNavigatorDestinationBuilder	new	Function	compose::builder	DialogNavigatorDestinationBuilder		None	Self	
+param	navigator	navigator	Rc<DialogNavigator>	none		0
+param	route	route	&str	none		0
+param	dialog_properties	dialogProperties	DialogProperties	none		0
 param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
 item	EnumType	EnumType	Function	nav_type	NavType		None	NavType	TURBOFISH
 item	FloatArrayType	FloatArrayType	Constant	nav_type	NavType		None	NavType	
@@ -22,8 +28,13 @@ param	0	0	i32	none		0
 item	IntArrayType	IntArrayType	Constant	nav_type	NavType		None	NavType	
 item	IntListType	IntListType	Constant	nav_type	NavType		None	NavType	
 item	IntType	IntType	Constant	nav_type	NavType		None	NavType	
+item	KompozNavigator	new	Function	compose::navigator	KompozNavigator		None	KompozNavigator	
 item	KompozNavigator.Destination	new	Function	compose::navigator	KompozNavigatorDestination		None	KompozNavigatorDestination	
 param	navigator	navigator	&KompozNavigator	none		0
+param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
+item	KompozNavigatorDestinationBuilder	new	Function	compose::builder	KompozNavigatorDestinationBuilder		None	Self	
+param	navigator	navigator	Rc<KompozNavigator>	none		0
+param	route	route	&str	none		0
 param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
 item	LocalOwnersProvider	LocalOwnersProvider	Method	compose::provider	NavBackStackEntry		Ref	()	
 param	saveable_state_holder	saveableStateHolder	&SaveableStateHolder	none		0
@@ -34,8 +45,36 @@ item	LongType	LongType	Constant	nav_type	NavType		None	NavType
 item	NAME	NAME	Constant	compose::dialog	DialogNavigator		None	&'static str	
 item	NAME	NAME	Constant	compose::navigator	KompozNavigator		None	&'static str	
 item	NAME	NAME	Constant	navigator	NavGraphNavigator		None	&'static str	
+item	NavArgumentBuilder	new	Function	argument	NavArgumentBuilder		None	Self	
+item	NavArgumentBuilderBase	new	Function	argument	NavArgumentBuilderBase		None	Self	
+item	NavArguments	new	Function	argument	NavArguments		None	Self	
 item	NavBackStackEntryInfo	NavBackStackEntryInfo	Function	compose::host			None	NavBackStackEntryInfo	
 param	visible_entry	visibleEntry	Option<NavBackStackEntry>	none		0
+item	NavBackStackEntryState	new	Function	entry	NavBackStackEntryState		None	NavBackStackEntryState	
+param	entry	entry	&NavBackStackEntry	none		0
+item	NavController	new	Function	controller	NavController		None	NavController	
+item	NavDeepLink	new	Function	deep_link	NavDeepLink		None	NavDeepLink	
+param	uri_pattern	uriPattern	Option<String>	none		0
+param	action	action	Option<String>	none		0
+param	mime_type	mimeType	Option<String>	none		0
+item	NavDeepLinkDslBuilder	new	Function	deep_link	NavDeepLinkDslBuilder		None	Self	
+item	NavDeepLinkRequest	new	Function	deep_link	NavDeepLinkRequest		None	NavDeepLinkRequest	
+param	uri	uri	Option<NavUri>	none		0
+param	action	action	Option<String>	none		0
+param	mime_type	mimeType	Option<String>	none		0
+item	NavDestination	new	Function	destination	NavDestination		None	NavDestination	
+param	navigator_name	navigatorName	impl Into<String>	none		0
+item	NavDestinationBuilder	new	Function	builder	NavDestinationBuilder		None	NavDestinationBuilder	
+param	navigator	navigator	Rc<dyn Navigator>	none		0
+param	route	route	Option<String>	none		0
+item	NavGraph	new	Function	destination	NavGraph		None	NavGraph	
+param	navigator_name	navigatorName	impl Into<String>	none		0
+item	NavGraphBuilder	new	Function	builder	NavGraphBuilder		None	NavGraphBuilder	
+param	provider	provider	&NavigatorProvider	none		0
+param	start_destination	startDestination	&str	none		0
+param	route	route	Option<&str>	none		0
+item	NavGraphNavigator	new	Function	navigator	NavGraphNavigator		None	NavGraphNavigator	
+param	navigator_provider	navigatorProvider	&NavigatorProvider	none		0
 item	NavHost	NavHost	Function	compose::host			None	()	INLINE|KOMPOZABLE|NAMED
 param	nav_controller	navController	NavController	none		0
 param	start_destination	startDestination	&str	none		0
@@ -77,10 +116,18 @@ param	predictive_pop_enter_transition	predictivePopEnterTransition	impl Fn(&Anim
 param	predictive_pop_exit_transition	predictivePopExitTransition	impl Fn(&AnimatedContentTransitionScope<NavBackStackEntry>, i32) -> ExitTransition + 'static	rust	DefaultNavTransitions::predictive_pop_exit_transition	0	Fn	2	&AnimatedContentTransitionScope<NavBackStackEntry>	i32	ExitTransition	AnimatedContentTransitionScope	0	0
 param	size_transform	sizeTransform	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	rust	DefaultNavTransitions::size_transform()	0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	Option<Rc<dyn SizeTransform>>	AnimatedContentTransitionScope	0	0
 param	builder	builder	impl Fn(&mut NavGraphBuilder)	none		0	Fn	1	&mut NavGraphBuilder	()	NavGraphBuilder	0	0
+item	NavOptionsBuilder	new	Function	options	NavOptionsBuilder		None	Self	
+item	NavType	new	Function	nav_type	NavType		None	NavType	
+param	imp	imp	impl NavTypeImpl	none		0
 item	NavUri	NavUri	Function	uri			None	NavUri	
 param	uri_string	uriString	impl Into<String>	none		0
 item	NavViewModelStoreProvider	NavViewModelStoreProvider	Function	entry			None	Rc<dyn NavViewModelStoreProvider>	
 param	view_model_store	viewModelStore	Option<ViewModelStore>	none		0
+item	NavigatorBase	new	Function	navigator	NavigatorBase		None	Self	
+item	NavigatorProvider	new	Function	navigator	NavigatorProvider		None	NavigatorProvider	
+item	NavigatorState	new	Function	navigator	NavigatorState		None	NavigatorState	
+param	imp	imp	impl NavigatorStateImpl	none		0
+item	NoOpNavigator	new	Function	navigator	NoOpNavigator		None	NoOpNavigator	
 item	Object	Object	Variant	builder	StartDestination		None	StartDestination	
 param	0	0	Rc<dyn AnyRoute>	none		0
 item	Object	Object	Variant	controller	DestinationTarget		None	DestinationTarget	
@@ -100,11 +147,6 @@ item	StringListType	StringListType	Constant	nav_type	NavType		None	NavType
 item	StringType	StringType	Constant	nav_type	NavType		None	NavType	
 item	Uri	Uri	Variant	controller	NavTarget		None	NavTarget	
 param	0	0	NavUri	none		0
-item	Uri.decode	decode	Function	uri	Uri		None	String	
-param	s	s	&str	none		0
-item	Uri.encode	encode	Function	uri	Uri		None	String	
-param	s	s	&str	none		0
-param	allow	allow	Option<&str>	kotlin	null	0
 item	action	action	Method	deep_link	NavDeepLink		Ref	Option<String>	
 item	action	action	Method	deep_link	NavDeepLinkDslBuilder		Ref	Option<String>	
 item	action	action	Method	deep_link	NavDeepLinkRequest		Ref	Option<String>	
@@ -154,7 +196,7 @@ item	asDestination	as_destination	Method	destination	NavGraph		Ref	NavDestinatio
 item	asGraph	as_graph	Method	destination	NavDestination		Ref	Option<NavGraph>	
 item	asLifecycleOwner	as_lifecycle_owner	Method	entry	NavBackStackEntry		Ref	Rc<dyn LifecycleOwner>	
 item	asSavedStateRegistryOwner	as_saved_state_registry_owner	Method	entry	NavBackStackEntry		Ref	Rc<dyn SavedStateRegistryOwner>	
-item	asStr	as_str	Method	uri	NavUri		Ref	&str	
+item	asUri	as_uri	Method	uri	NavUri		Ref	&Uri	
 item	asViewModelStoreOwner	as_view_model_store_owner	Method	entry	NavBackStackEntry		Ref	Rc<dyn ViewModelStoreOwner>	
 item	attach	attach	Method	navigator	NavigatorBase		Ref	()	
 param	state	state	NavigatorState	none		0
@@ -197,6 +239,7 @@ item	buildWith	build_with	Method	builder	NavDestinationBuilder		Value	NavDestina
 param	destination	destination	NavDestination	none		0
 item	builder	builder	Function	options	NavOptions		None	NavOptionsBuilderBase	
 item	childHierarchy	child_hierarchy	Method	destination	NavGraph		Ref	Vec<NavDestination>	
+field	className	class_name	destination	NavDestinationKind	&'static str
 item	clear	clear	Method	destination	NavGraph		Ref	()	
 item	clear	clear	Method	entry		NavViewModelStoreProvider	Ref	()	
 param	key	key	&str	none		0
@@ -209,8 +252,6 @@ item	component1	component1	Method	argument	NamedNavArgument		Ref	String
 item	component2	component2	Method	argument	NamedNavArgument		Ref	NavArgument	
 item	containsKey	contains_key	Method	argument	NavArguments		Ref	bool	
 param	name	name	&str	none		0
-item	containsKey	contains_key	Method	saved_state		BundleGetters	Ref	bool	
-param	key	key	&str	none		0
 item	create	create	Function	entry	NavBackStackEntry		None	NavBackStackEntry	
 param	destination	destination	NavDestination	none		0
 param	arguments	arguments	Option<SavedState>	none		0
@@ -245,8 +286,6 @@ item	currentBackStackEntry	current_back_stack_entry	Method	controller	NavControl
 item	currentBackStackEntryAsState	current_back_stack_entry_as_state	Method	compose::host	NavController		Ref	State<Option<NavBackStackEntry>>	
 item	currentBackStackEntryFlow	current_back_stack_entry_flow	Method	controller	NavController		Ref	SharedFlow<NavBackStackEntry>	
 item	currentDestination	current_destination	Method	controller	NavController		Ref	Option<NavDestination>	
-item	decode	decode	Function	uri			None	String	
-param	s	s	&str	none		0
 item	decodeArguments	decode_arguments	Function	serialization			None	T	TURBOFISH
 param	bundle	bundle	&SavedState	none		0
 param	type_map	typeMap	&[(String, NavType)]	none		0
@@ -299,15 +338,15 @@ item	downcastRef	downcast_ref	Method	nav_type	NavType		Ref	Option<&N>	TURBOFISH
 item	emptyCollection	empty_collection	Method	nav_type		CollectionNavType	Ref	Self::Value	
 item	enableDeepLinkSaveState	enable_deep_link_save_state	Function	controller	NavController		None	()	
 param	save_state	saveState	bool	none		0
-item	encode	encode	Function	uri			None	String	
-param	s	s	&str	none		0
-param	allow	allow	Option<&str>	none		0
+field	enterTransition	enter_transition	compose::builder	KompozNavigatorDestinationBuilder	Option<DestinationEnterTransition>
 item	enterTransition	enter_transition	Function	compose::host	DefaultNavTransitions		None	EnterTransition	
 param	_		&AnimatedContentTransitionScope<NavBackStackEntry>	none		0
 item	entries	entries	Function	nav_type		NavEnum	None	&'static [Self]	
+field	exitTransition	exit_transition	compose::builder	KompozNavigatorDestinationBuilder	Option<DestinationExitTransition>
 item	exitTransition	exit_transition	Function	compose::host	DefaultNavTransitions		None	ExitTransition	
 param	_		&AnimatedContentTransitionScope<NavBackStackEntry>	none		0
 item	extra	extra	Method	destination	NavDestination		Ref	Option<Rc<T>>	TURBOFISH
+field	extra	extra	destination	NavDestinationKind	Option<Rc<dyn Any>>
 item	findDestination	find_destination	Method	controller	NavController		Ref	Option<NavDestination>	
 param	route	route	&str	none		0
 item	findDestinationId	find_destination_id	Method	controller	NavController		Ref	Option<NavDestination>	
@@ -331,6 +370,7 @@ item	findNodeSearching	find_node_searching	Method	destination	NavGraph		Ref	Opti
 param	route	route	&str	none		0
 param	search_parents	searchParents	bool	none		0
 item	findStartDestination	find_start_destination	Method	destination	NavGraph		Ref	NavDestination	
+field	floatingWindow	floating_window	destination	NavDestinationKind	bool
 item	fromAction	from_action	Function	deep_link	NavDeepLinkBuilder		None	Self	
 param	action	action	impl Into<String>	none		0
 item	fromAction	from_action	Function	deep_link	NavDeepLinkRequestBuilder		None	Self	
@@ -383,27 +423,6 @@ param	route	route	impl IntoDestinationTarget	none		0
 item	getBackStackEntry	get_back_stack_entry_of	Method	controller	NavController		Ref	NavBackStackEntry	TURBOFISH
 item	getBackStackEntryClass	get_back_stack_entry_class	Method	controller	NavController		Ref	NavBackStackEntry	
 param	route	route	RouteClass	none		0
-item	getBoolean	get_boolean	Method	saved_state		BundleGetters	Ref	bool	
-param	key	key	&str	none		0
-item	getBooleanArray	get_boolean_array	Method	saved_state		BundleGetters	Ref	Option<Vec<bool>>	
-param	key	key	&str	none		0
-item	getDouble	get_double	Method	saved_state		BundleGetters	Ref	f64	
-param	key	key	&str	none		0
-item	getEncodedPath	get_encoded_path	Method	uri	NavUri		Ref	Option<String>	
-item	getEncodedQuery	get_encoded_query	Method	uri	NavUri		Ref	Option<String>	
-item	getFloat	get_float	Method	saved_state		BundleGetters	Ref	f32	
-param	key	key	&str	none		0
-item	getFloatArray	get_float_array	Method	saved_state		BundleGetters	Ref	Option<Vec<f32>>	
-param	key	key	&str	none		0
-item	getFragment	get_fragment	Method	uri	NavUri		Ref	Option<String>	
-item	getInt	get_int	Method	saved_state		BundleGetters	Ref	i32	
-param	key	key	&str	none		0
-item	getIntArray	get_int_array	Method	saved_state		BundleGetters	Ref	Option<Vec<i32>>	
-param	key	key	&str	none		0
-item	getLong	get_long	Method	saved_state		BundleGetters	Ref	i64	
-param	key	key	&str	none		0
-item	getLongArray	get_long_array	Method	saved_state		BundleGetters	Ref	Option<Vec<i64>>	
-param	key	key	&str	none		0
 item	getMatchingArguments	get_matching_arguments	Method	deep_link	NavDeepLink		Ref	Option<SavedState>	
 param	deep_link	deepLink	&NavUri	none		0
 param	arguments	arguments	&NavArguments	none		0
@@ -412,19 +431,6 @@ param	mime_type	mimeType	&str	none		0
 item	getNavigator	get_navigator	Method	navigator	NavigatorProvider		Ref	Rc<dyn Navigator>	
 param	name	name	&str	none		0
 item	getNavigatorOf	get_navigator_of	Method	navigator	NavigatorProvider		Ref	Rc<N>	TURBOFISH
-item	getPath	get_path	Method	uri	NavUri		Ref	Option<String>	
-item	getPathSegments	get_path_segments	Method	uri	NavUri		Ref	Vec<String>	
-item	getQuery	get_query	Method	uri	NavUri		Ref	Option<String>	
-item	getQueryParameter	get_query_parameter	Method	uri	NavUri		Ref	Option<String>	
-param	key	key	&str	none		0
-item	getQueryParameterNames	get_query_parameter_names	Method	uri	NavUri		Ref	Vec<String>	
-item	getQueryParameters	get_query_parameters	Method	uri	NavUri		Ref	Vec<String>	
-param	key	key	&str	none		0
-item	getScheme	get_scheme	Method	uri	NavUri		Ref	Option<String>	
-item	getString	get_string	Method	saved_state		BundleGetters	Ref	Option<String>	
-param	key	key	&str	none		0
-item	getStringArray	get_string_array	Method	saved_state		BundleGetters	Ref	Option<Vec<String>>	
-param	key	key	&str	none		0
 item	getViewModelStoreOwner	get_view_model_store_owner	Method	controller	NavController		Ref	NavBackStackEntry	
 param	nav_graph_id	navGraphId	i32	none		0
 item	graph	graph	Method	controller	NavController		Ref	NavGraph	
@@ -480,7 +486,6 @@ item	isEmpty	is_empty	Method	argument	NavArguments		Ref	bool
 item	isExactDeepLink	is_exact_deep_link	Method	deep_link	NavDeepLink		Ref	bool	
 item	isFloatingWindow	is_floating_window	Method	destination	NavDestination		Ref	bool	
 item	isGraph	is_graph	Method	destination	NavDestination		Ref	bool	
-item	isHierarchical	is_hierarchical	Method	uri	NavUri		Ref	bool	
 item	isNavigating	is_navigating	Method	navigator	NavigatorState		Ref	bool	
 item	isNullable	is_nullable	Method	argument	NavArgument		Ref	bool	
 item	isNullableAllowed	is_nullable_allowed	Method	nav_type		NavTypeImpl	Ref	bool	
@@ -490,7 +495,6 @@ item	isSavedStateRegistryAttached	is_saved_state_registry_attached	Method	entry	
 item	isSupportingPane	is_supporting_pane	Method	destination	NavDestination		Ref	bool	
 item	iter	iter	Method	argument	NavArguments		Ref	impl Iterator<Item = (&String, &NavArgument)>	
 item	iter	iter	Method	destination	NavGraph		Ref	std::vec::IntoIter<NavDestination>	
-item	keySet	key_set	Method	saved_state		BundleGetters	Ref	Vec<String>	
 item	keys	keys	Method	argument	NavArguments		Ref	impl Iterator<Item = &String>	
 item	kompozable	kompozable	Method	compose::builder	NavGraphBuilder		RefMut	()	NAMED
 param	route	route	&str	none		0
@@ -633,54 +637,7 @@ item	navigator	navigator	Method	builder	NavDestinationBuilder		Ref	Rc<dyn Naviga
 item	navigatorName	navigator_name	Method	destination	NavDestination		Ref	String	
 item	navigatorProvider	navigator_provider	Method	controller	NavController		Ref	NavigatorProvider	
 item	navigators	navigators	Method	navigator	NavigatorProvider		Ref	Vec<(String, Rc<dyn Navigator>)>	
-item	new	new	Function	argument	NavArgumentBuilder		None	Self	
-item	new	new	Function	argument	NavArgumentBuilderBase		None	Self	
-item	new	new	Function	argument	NavArguments		None	Self	
-item	new	new	Function	builder	NavDestinationBuilder		None	NavDestinationBuilder	
-param	navigator	navigator	Rc<dyn Navigator>	none		0
-param	route	route	Option<String>	none		0
-item	new	new	Function	builder	NavGraphBuilder		None	NavGraphBuilder	
-param	provider	provider	&NavigatorProvider	none		0
-param	start_destination	startDestination	&str	none		0
-param	route	route	Option<&str>	none		0
-item	new	new	Function	compose::builder	DialogNavigatorDestinationBuilder		None	Self	
-param	navigator	navigator	Rc<DialogNavigator>	none		0
-param	route	route	&str	none		0
-param	dialog_properties	dialogProperties	DialogProperties	none		0
-param	content	content	impl Fn(NavBackStackEntry) + 'static	none		0	Fn	1	NavBackStackEntry	()		0	0
-item	new	new	Function	compose::builder	KompozNavigatorDestinationBuilder		None	Self	
-param	navigator	navigator	Rc<KompozNavigator>	none		0
-param	route	route	&str	none		0
-param	content	content	impl Fn(&AnimatedContentScope, NavBackStackEntry) + 'static	none		0	Fn	2	&AnimatedContentScope	NavBackStackEntry	()	AnimatedContentScope	0	0
-item	new	new	Function	compose::dialog	DialogNavigator		None	DialogNavigator	
-item	new	new	Function	compose::navigator	KompozNavigator		None	KompozNavigator	
-item	new	new	Function	controller	NavController		None	NavController	
-item	new	new	Function	deep_link	NavDeepLink		None	NavDeepLink	
-param	uri_pattern	uriPattern	Option<String>	none		0
-param	action	action	Option<String>	none		0
-param	mime_type	mimeType	Option<String>	none		0
 item	new	new	Function	deep_link	NavDeepLinkBuilder		None	Self	
-item	new	new	Function	deep_link	NavDeepLinkDslBuilder		None	Self	
-item	new	new	Function	deep_link	NavDeepLinkRequest		None	NavDeepLinkRequest	
-param	uri	uri	Option<NavUri>	none		0
-param	action	action	Option<String>	none		0
-param	mime_type	mimeType	Option<String>	none		0
-item	new	new	Function	destination	NavDestination		None	NavDestination	
-param	navigator_name	navigatorName	impl Into<String>	none		0
-item	new	new	Function	destination	NavGraph		None	NavGraph	
-param	navigator_name	navigatorName	impl Into<String>	none		0
-item	new	new	Function	entry	NavBackStackEntryState		None	NavBackStackEntryState	
-param	entry	entry	&NavBackStackEntry	none		0
-item	new	new	Function	nav_type	NavType		None	NavType	
-param	imp	imp	impl NavTypeImpl	none		0
-item	new	new	Function	navigator	NavGraphNavigator		None	NavGraphNavigator	
-param	navigator_provider	navigatorProvider	&NavigatorProvider	none		0
-item	new	new	Function	navigator	NavigatorBase		None	Self	
-item	new	new	Function	navigator	NavigatorProvider		None	NavigatorProvider	
-item	new	new	Function	navigator	NavigatorState		None	NavigatorState	
-param	imp	imp	impl NavigatorStateImpl	none		0
-item	new	new	Function	navigator	NoOpNavigator		None	NoOpNavigator	
-item	new	new	Function	options	NavOptionsBuilder		None	Self	
 item	new	new	Function	options	NavOptionsBuilderBase		None	Self	
 item	new	new	Function	uri	NavUri		None	NavUri	
 param	uri_string	uriString	impl Into<String>	none		0
@@ -788,8 +745,10 @@ item	popBackStack	pop_back_stack	Method	navigator		Navigator	Ref	bool
 item	popBackStackTo	pop_back_stack_to	Method	navigator		Navigator	Ref	()	
 param	pop_up_to	popUpTo	&NavBackStackEntry	none		0
 param	saved_state	savedState	bool	none		0
+field	popEnterTransition	pop_enter_transition	compose::builder	KompozNavigatorDestinationBuilder	Option<DestinationEnterTransition>
 item	popEnterTransition	pop_enter_transition	Function	compose::host	DefaultNavTransitions		None	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> EnterTransition>	
 param	enter_transition	enterTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> EnterTransition>	none		0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	EnterTransition	AnimatedContentTransitionScope	0	0
+field	popExitTransition	pop_exit_transition	compose::builder	KompozNavigatorDestinationBuilder	Option<DestinationExitTransition>
 item	popExitTransition	pop_exit_transition	Function	compose::host	DefaultNavTransitions		None	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> ExitTransition>	
 param	exit_transition	exitTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> ExitTransition>	none		0	Fn	1	&AnimatedContentTransitionScope<NavBackStackEntry>	ExitTransition	AnimatedContentTransitionScope	0	0
 item	popUpTo	pop_up_to	Method	options	NavOptionsBuilder		RefMut	()	
@@ -854,27 +813,9 @@ item	put	put	Method	nav_type	NavType		Ref	()
 param	bundle	bundle	&SavedState	none		0
 param	key	key	&str	none		0
 param	value	value	Option<&T>	none		0
-item	putBoolean	put_boolean	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	bool	none		0
 item	putDefaultValue	put_default_value	Method	argument	NavArgument		Ref	()	
 param	name	name	&str	none		0
 param	bundle	bundle	&SavedState	none		0
-item	putDouble	put_double	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	f64	none		0
-item	putFloat	put_float	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	f32	none		0
-item	putInt	put_int	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	i32	none		0
-item	putLong	put_long	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	i64	none		0
-item	putString	put_string	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	Option<String>	none		0
 item	rememberNavController	remember_nav_controller	Function	compose::host			None	NavController	KOMPOZABLE|NAMED
 param	navigators	navigators	&[Rc<dyn Navigator>]	rust	&[]	1
 item	remove	remove	Method	argument	NavArguments		RefMut	Option<NavArgument>	
@@ -1015,12 +956,14 @@ item	shouldLaunchSingleTop	should_launch_single_top	Method	options	NavOptions		R
 item	shouldPopUpToSaveState	should_pop_up_to_save_state	Method	options	NavOptions		Ref	bool	
 item	shouldRestoreState	should_restore_state	Method	options	NavOptions		Ref	bool	
 item	simpleName	simple_name	Method	serialization	RouteClass		Ref	&'static str	
+field	sizeTransform	size_transform	compose::builder	KompozNavigatorDestinationBuilder	Option<DestinationSizeTransform>
 item	sizeTransform	size_transform	Function	compose::host	DefaultNavTransitions		None	Option<Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<Rc<dyn SizeTransform>>>>	
 item	startDestDisplayName	start_dest_display_name	Method	destination	NavGraph		Ref	String	
 item	startDestinationId	start_destination_id	Method	destination	NavGraph		Ref	i32	
 item	startDestinationRoute	start_destination_route	Method	destination	NavGraph		Ref	Option<String>	
 item	state	state	Method	navigator		Navigator	Ref	NavigatorState	
 item	state	state	Method	navigator	NavigatorBase		Ref	NavigatorState	
+field	supportingPane	supporting_pane	destination	NavDestinationKind	bool
 item	toNavValue	to_nav_value	Method	serialization		RouteValue	Ref	Option<Box<dyn Any>>	
 item	toRoute	to_route	Method	entry	NavBackStackEntry		Ref	T	TURBOFISH
 item	toRoute	to_route	Method	serialization		SavedStateHandleRoutes	Ref	T	TURBOFISH
@@ -1048,6 +991,7 @@ item	viewModelStore	view_model_store	Method	entry	NavBackStackEntry		Ref	ViewMod
 item	viewModelStoreProvider	view_model_store_provider	Method	controller	NavController		Ref	Option<Rc<dyn NavViewModelStoreProvider>>	
 item	viewModelStoreProvider	view_model_store_provider	Method	entry	NavBackStackEntry		Ref	Option<Rc<dyn NavViewModelStoreProvider>>	
 item	visibleEntries	visible_entries	Method	controller	NavController		Ref	StateFlow<Vec<NavBackStackEntry>>	
+field	visibleEntry	visible_entry	compose::host	NavBackStackEntryInfo	Option<NavBackStackEntry>
 item	webAddress	web_address	Function	app_link			None	String	
 param	page	page	&str	none		0
 param	link	link	&str	none		0
@@ -1083,6 +1027,7 @@ deref	NavGraphNavigator	Navigator
 deref	NavTarget	IntoNavTarget
 deref	NavTypeImpl	KtClassOf
 deref	NavUri	IntoNavTarget
+deref	NavUri	Uri
 deref	NavViewModelStoreProvider	KtClassOf
 deref	Navigator	KtClassOf
 deref	NavigatorExtras	KtClassOf
@@ -1091,8 +1036,6 @@ deref	NoOpNavigator	Navigator
 deref	OnDestinationChangedListener	KtClassOf
 deref	Option	RouteValue
 deref	RouteClass	IntoStartDestination
-deref	SavedState	BundleGetters
-deref	SavedState	BundleSetters
 deref	SavedStateHandle	SavedStateHandleRoutes
 deref	SavedStateViewModel	ViewModel
 deref	String	IntoDestinationTarget
@@ -1107,9 +1050,11 @@ deref	i32	IntoDestinationTarget
 deref	i8	RouteValue
 type	DialogNavigator.Destination	DialogNavigatorDestination
 type	KompozNavigator.Destination	KompozNavigatorDestination
+type	NavController.OnDestinationChangedListener	OnDestinationChangedListener
 type	NavDeepLink.Builder	NavDeepLinkBuilder
 type	NavDeepLinkRequest.Builder	NavDeepLinkRequestBuilder
 type	NavOptions.Builder	NavOptionsBuilderBase
+type	Navigator.Extras	NavigatorExtras
 fn-bounds	nav_type	NavType	EnumType	1	E	NavEnum
 fn-bounds	navigator	NavigatorProvider	add_navigator	1	N	Navigator
 fn-bounds	controller	NavController	clear_back_stack_of	1	T	Route
@@ -1141,7 +1086,6 @@ fn-bounds	destination	NavGraph	set_start_destination_of	1	T	Route
 fn-bounds	deep_link	NavDeepLinkBuilder	set_uri_pattern_of	1	T	Route
 fn-bounds	entry	NavBackStackEntry	to_route	1	T	Route
 fn-bounds	serialization		to_route	1	T	Route
-alias	Bundle	SavedState
 alias	DestinationContent	Rc<dyn Fn(&AnimatedContentScope, NavBackStackEntry)>
 alias	DestinationEnterTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>
 alias	DestinationExitTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>
@@ -1155,11 +1099,10 @@ alias	NavHostSizeTransform	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStac
 alias	NavTransitionScope	AnimatedContentTransitionScope<NavBackStackEntry>
 alias	TypeMap	KtMap<KType, NavType>
 base	NavType	NavTypeImpl	0	NavType	5	is_nullable_allowed	put	get	parse_value	serialize_as_value	1	isNullableAllowed	1	Value
+copy	PopUpToBuilder
+copy	RouteClass
 supertraits-only	NavigatorExtras
 package	AnyRoute
-package	Bundle
-package	BundleGetters
-package	BundleSetters
 package	CollectionNavType
 package	DeepLinkMatch
 package	DefaultNavTransitions
@@ -1216,7 +1159,6 @@ package	NavUri
 package	NavViewModelStoreProvider
 package	Navigator
 package	NavigatorBase
-package	NavigatorExtras
 package	NavigatorProvider
 package	NavigatorState
 package	NavigatorStateImpl
@@ -1229,7 +1171,6 @@ package	RouteValue
 package	SavedStateHandleRoutes
 package	StartDestination
 package	TypeMap
-package	Uri
 package	action
 package	addAll
 package	addArgument
@@ -1253,7 +1194,7 @@ package	asDestination
 package	asGraph
 package	asLifecycleOwner
 package	asSavedStateRegistryOwner
-package	asStr
+package	asUri
 package	asViewModelStoreOwner
 package	attach
 package	backQueue
@@ -1288,7 +1229,6 @@ package	currentBackStackEntry
 package	currentBackStackEntryAsState
 package	currentBackStackEntryFlow
 package	currentDestination
-package	decode
 package	decodeArguments
 package	deepLink
 package	deepLinkHandled
@@ -1309,7 +1249,6 @@ package	dialogProperties
 package	displayName
 package	downcastRef
 package	emptyCollection
-package	encode
 package	entries
 package	extra
 package	findDestination
@@ -1330,31 +1269,10 @@ package	generateRouteWithArgs
 package	get
 package	getBackStackEntry
 package	getBackStackEntryClass
-package	getBoolean
-package	getBooleanArray
-package	getDouble
-package	getEncodedPath
-package	getEncodedQuery
-package	getFloat
-package	getFloatArray
-package	getFragment
-package	getInt
-package	getIntArray
-package	getLong
-package	getLongArray
 package	getMatchingArguments
 package	getMimeTypeMatchRating
 package	getNavigator
 package	getNavigatorOf
-package	getPath
-package	getPathSegments
-package	getQuery
-package	getQueryParameter
-package	getQueryParameterNames
-package	getQueryParameters
-package	getScheme
-package	getString
-package	getStringArray
 package	getViewModelStoreOwner
 package	graph
 package	graphWithArgs
@@ -1386,7 +1304,6 @@ package	isEmpty
 package	isExactDeepLink
 package	isFloatingWindow
 package	isGraph
-package	isHierarchical
 package	isNavigating
 package	isNullable
 package	isNullableAllowed
@@ -1394,7 +1311,6 @@ package	isPopUpToInclusive
 package	isSavedStateRegistryAttached
 package	isSupportingPane
 package	iter
-package	keySet
 package	keys
 package	kompozable
 package	label
@@ -1460,13 +1376,7 @@ package	provider
 package	push
 package	pushWithTransition
 package	put
-package	putBoolean
 package	putDefaultValue
-package	putDouble
-package	putFloat
-package	putInt
-package	putLong
-package	putString
 package	rememberNavController
 package	remove
 package	removeArgument

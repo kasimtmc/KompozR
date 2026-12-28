@@ -5,13 +5,15 @@
 //! and go —; and Android's `ViewConfiguration` (touch slop, the long press and double tap timeouts, the fling
 //! velocities, the handwriting slop) as the host's. Pure: tested on the host.
 
-use kompoz_graphics::Size;
+use kompoz_graphics::{IntRect, Size};
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision, ViewingDistance};
 use kompoz_ui::platform::ViewConfiguration;
+use kompoz_ui::window_layout::{FoldingFeature, FoldingFeatureState, FoldingFeatureType};
 use std::time::Duration;
 
-/// KompozInputDevices' `mediaInfo()` (`[pointer, keyboard, microphone, camera, distance]`: the pointer 0 none, 1
-/// blunt, 2 coarse, 3 fine; the distance 0 near, 1 medium, 2 far) as the host's media info.
+/// KompozInputDevices' `mediaInfo()` (`[pointer, keyboard, microphone, camera, distance, keyboard and mouse]`: the
+/// pointer 0 none, 1 blunt, 2 coarse, 3 fine; the distance 0 near, 1 medium, 2 far; a keyboard and a mouse as
+/// Compose's Material counts them, 1) as the host's media info.
 pub fn media_info(values: &[i32]) -> MediaInfo {
     let at = |i: usize| values.get(i).copied().unwrap_or(0);
     MediaInfo {
@@ -29,8 +31,51 @@ pub fn media_info(values: &[i32]) -> MediaInfo {
             2 => ViewingDistance::Far,
             _ => ViewingDistance::Near,
         },
+        keyboard_and_mouse: at(5) != 0,
         ..MediaInfo::default()
     }
+}
+
+// The WindowManager extensions' FoldingFeature codes (androidx.window.extensions.layout.FoldingFeature).
+const TYPE_FOLD: i32 = 1;
+const TYPE_HINGE: i32 = 2;
+const STATE_FLAT: i32 = 1;
+const STATE_HALF_OPENED: i32 = 2;
+
+/// KompozWindowLayout's window layout (`[window width, window height, then each folding feature's left, top, right,
+/// bottom, type, state]`: the WindowManager extensions' features, in the window, px) as the window's folding
+/// features, as androidx.window's `ExtensionsWindowLayoutInfoAdapter.translate` makes them: a feature of a type or a
+/// state it doesn't know, or of bounds that aren't a fold's across the whole window (none; neither as wide nor as
+/// tall as it; the window itself), is left out.
+pub fn folding_features(values: &[i32]) -> Vec<FoldingFeature> {
+    let [window_width, window_height, features @ ..] = values else { return Vec::new() };
+    let valid_bounds = |b: IntRect| {
+        let (width, height) = (b.right - b.left, b.bottom - b.top);
+        let is_zero = b.left == 0 && b.top == 0 && b.right == 0 && b.bottom == 0;
+        !is_zero
+            && (width == *window_width || height == *window_height)
+            && !(width < *window_width && height < *window_height)
+            && !(width == *window_width && height == *window_height)
+    };
+    features
+        .as_chunks::<6>()
+        .0
+        .iter()
+        .filter_map(|&[left, top, right, bottom, r#type, state]| {
+            let r#type = match r#type {
+                TYPE_FOLD => FoldingFeatureType::Fold,
+                TYPE_HINGE => FoldingFeatureType::Hinge,
+                _ => return None,
+            };
+            let state = match state {
+                STATE_FLAT => FoldingFeatureState::Flat,
+                STATE_HALF_OPENED => FoldingFeatureState::HalfOpened,
+                _ => return None,
+            };
+            let bounds = IntRect::new(left, top, right, bottom);
+            if valid_bounds(bounds) { FoldingFeature::new(bounds, r#type, state) } else { None }
+        })
+        .collect()
 }
 
 /// KompozInputDevices' `viewConfiguration()` (`[touchSlop px, longPressTimeout ms, doubleTapTimeout ms,
@@ -64,10 +109,38 @@ mod tests {
         assert_eq!(tv.pointer_precision, PointerPrecision::Blunt);
         assert!(!tv.physical_keyboard && tv.has_microphone && !tv.has_camera);
         assert_eq!(tv.viewing_distance, ViewingDistance::Far);
-        let tablet = media_info(&[3, 1, 1, 1, 0]);
+        let tablet = media_info(&[3, 1, 1, 1, 0, 1]);
         assert_eq!(tablet.pointer_precision, PointerPrecision::Fine);
-        assert!(tablet.physical_keyboard && tablet.has_camera);
+        assert!(tablet.physical_keyboard && tablet.has_camera && tablet.keyboard_and_mouse && !tv.keyboard_and_mouse);
         assert_eq!(media_info(&[]), MediaInfo::default());
+    }
+
+    #[test]
+    fn the_window_layout_is_its_folding_features() {
+        use kompoz_ui::window_layout::{FoldingFeatureOrientation, resolve_posture};
+        // A book-style foldable's 2208 by 1840 window: its fold down the middle, half open (a book); a hinge across.
+        let features = folding_features(&[2208, 1840, 1104, 0, 1104, 1840, TYPE_FOLD, STATE_HALF_OPENED]);
+        assert_eq!(features.len(), 1);
+        assert_eq!(features[0].bounds(), IntRect::new(1104, 0, 1104, 1840));
+        assert_eq!(features[0].orientation(), FoldingFeatureOrientation::Vertical);
+        assert!(features[0].is_separating());
+        assert_eq!(resolve_posture(&features), kompoz_ui::media_query::Posture::Book);
+        let hinge = folding_features(&[1800, 2400, 0, 1180, 1800, 1220, TYPE_HINGE, STATE_FLAT]);
+        assert_eq!(hinge[0].state(), FoldingFeatureState::Flat);
+        assert!(hinge[0].is_separating());
+        // Left out: an unknown type or state; bounds not across the whole window, the window itself, none; a fold
+        // not from the top or left edge.
+        let left_out = folding_features(&[
+            2208, 1840, //
+            1104, 0, 1104, 1840, 3, STATE_FLAT, //
+            1104, 0, 1104, 1840, TYPE_FOLD, 0, //
+            1104, 0, 1104, 900, TYPE_FOLD, STATE_FLAT, //
+            0, 0, 2208, 1840, TYPE_FOLD, STATE_FLAT, //
+            0, 0, 0, 0, TYPE_FOLD, STATE_FLAT, //
+            1104, 10, 1104, 1850, TYPE_FOLD, STATE_FLAT,
+        ]);
+        assert!(left_out.is_empty(), "{left_out:?}");
+        assert!(folding_features(&[]).is_empty() && folding_features(&[2208, 1840]).is_empty());
     }
 
     #[test]

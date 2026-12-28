@@ -2,6 +2,9 @@
 //! flings leave at its ends and shows it (Android's stretch: [`crate::overscroll_android`]); `Modifier.overscroll`
 //! draws an effect (a scrollable with an effect of its own only sends it events); [`LocalOverscrollFactory`]
 //! makes the effects scroll containers use by default.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/Overscroll.kt` (Copyright 2021 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::gestures::LocalFuture;
 use kompoz_graphics::Offset;

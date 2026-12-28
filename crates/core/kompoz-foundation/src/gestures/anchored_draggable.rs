@@ -4,6 +4,9 @@
 //! mutation ([`AnchoredDraggableState::anchored_drag`], restarted when the anchors change), animated or snapped to a
 //! value; `Modifier.anchored_draggable` drags it along an axis and settles it with a fling that snaps to an anchor
 //! ([`AnchoredDraggableDefaults::fling_behavior`]: Compose's snapping fling over the anchors).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/AnchoredDraggable.kt` (Copyright 2022 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (Compose's parameter lists: the methods of a `#[named]` trait carry no attributes of their own)
 #![allow(clippy::too_many_arguments)]

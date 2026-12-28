@@ -3,6 +3,9 @@
 //! scrolls and bring-into-view requests along one axis; [`ScrollingLogic`] takes each delta through the nested
 //! scroll chain and the overscroll effect (drag → pre scroll → the state → post scroll → the overscroll), a fling
 //! through them with its [`FlingBehavior`].
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/Scrollable.kt` (Copyright 2020 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (Compose's parameter lists: the methods of a `#[named]` trait carry no attributes of their own)
 #![allow(clippy::too_many_arguments)]

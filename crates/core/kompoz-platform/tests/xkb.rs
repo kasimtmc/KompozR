@@ -291,18 +291,10 @@ fn main() {
             ("the_keysym_table_has_every_kind_of_key", linux::the_keysym_table_has_every_kind_of_key),
             ("a_held_key_repeats_as_the_compositor_says", linux::a_held_key_repeats_as_the_compositor_says),
         ];
-        let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-        let mut failed = 0;
+        let mut run = kompoz_test_runner::Runner::new().start();
         for (name, test) in tests {
-            if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-                continue;
-            }
-            let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| test(&c))).is_ok();
-            failed += usize::from(!ok);
-            println!("{} {name}", if ok { "ok    " } else { "FAILED" });
+            run.test(name, || test(&c));
         }
-        if failed > 0 {
-            std::process::exit(1);
-        }
+        run.finish().exit_if_failed();
     }
 }

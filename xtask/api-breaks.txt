@@ -6,3 +6,145 @@
 # one, and either by `any` or a line for the lint alone, `semver:<lint> <path pattern> <why>` (the api check leaves
 # those lines to it).
 base v0.4.0
+removed kompoz_media::android::media3::** ExoPlayer's engine left kompoz-media for kompoz-media-exoplayer (stage 20, `media` without Media3 on Android): kompoz_media_exoplayer::media3; what both engines share is kompoz_media::android::wire, re-exported there
+removed kompoz::media::android::media3::** the same, through the umbrella: kompoz::media_exoplayer::media3 (feature `media-exoplayer`)
+changed kompoz::prelude::Contrast not a break: seen only under the new `media-exoplayer` feature, compared with v0.4.0's core (no such feature there); it enables `media`, whose prelude names these as v0.4.0's `media` did
+changed kompoz::prelude::MediaPlaybackState the same: the `media` prelude's, under the new `media-exoplayer` feature compared with v0.4.0's core
+changed kompoz::prelude::Presentation the same: the `media` prelude's, under the new `media-exoplayer` feature compared with v0.4.0's core
+changed kompoz::prelude::Icon not a break: seen only under the new `textviewer` feature (stage 20), compared with v0.4.0's core (no such feature there); it enables `material3`, whose prelude names Icon as v0.4.0's `material3` did
+changed kompoz::prelude::Surface the same: the `material3` prelude's, under the new `textviewer` feature compared with v0.4.0's core
+semver:constructible_struct_adds_field kompoz_kotlin::index::Index::* the front end's API index gained the records of package types, functions and values the prelude does not reach (`outside`, stage 20: such names are written by their paths), of `Copy` types (`copy`), of the prelude's names' modules (`module`) and of the modules an import may name (`importable`); fields added to a struct built with its fields
+any kompoz_notifications::Notification::impl*UnwindSafe a notification's own picture (stage 20): its `large_icon: Option<ImageBitmap>` field, and an ImageBitmap (shared pixels behind a lock) is neither UnwindSafe nor RefUnwindSafe
+any kompoz_tray::RecordingTray::impl*UnwindSafe the same: what it records holds Notifications, which carry an ImageBitmap
+changed **::linux::notify_message the app's icon on Linux (stage 20): it takes the app as `linux::App` (its name, id and installed icon or pixels) and the notification's own picture's pixels, not the app's name and id alone
+changed **::linux::portal_notification the portal's `icon` (stage 20): it takes the notification's own picture's pixels
+semver:constructible_struct_adds_field kompoz_notifications::Notification::large_icon a notification's own picture (stage 20): a field added to a struct built with its fields (`..Notification::new(…)` keeps building it)
+removed **::shaders::VIDEO_* the video conversion's shaders moved into the video library (stage 20: an app without video builds and carries none): kompoz-video's own generated shaders; the window's present pass, which video.slang held too, is the core's present.slang (PRESENT_VS, PRESENT_FS)
+removed **::shaders::VideoPassUniforms the same: video.slang's uniforms are kompoz_video::draw::VideoPassUniforms; the present pass has its own PresentUniforms
+removed **::shaders::layout::VideoPassUniforms the same, by the layout module's path
+semver:constructible_struct_adds_field kompoz_gpu::shaders::ShaderSource::* a library's own shaders (stage 20): ShaderSource's forms are under no cfg (a generated module includes each only on the targets that read it, empty elsewhere), so a library's generated module builds one as kompoz-gpu's does; fields seen added on the host where they were cfg'd out
+removed **::wallpaper_palette::** the wallpaper's colors left the core for kompoz-wallpaper-color-scheme (stage 20 U2): its `palette` module (feature `wallpaper-color-scheme`, kompoz::wallpaper_color_scheme::palette)
+removed **::linux::wallpaper::** the same: the Linux watch is kompoz_wallpaper_color_scheme::linux
+removed **::linux::desktop::DesktopOptions::wallpaper the same: the desktop's services no longer watch the wallpaper
+removed **::linux::desktop::DesktopServices::metrics_updated the same: it told the wallpaper watch the window's monitor
+removed **::Event::WallpaperChanged renamed Event::SystemColorsChanged (stage 20 U2): what it tells now is Android's system colors changed (the wallpaper's own colors are kompoz-wallpaper-color-scheme')
+removed **::KompozHost::set_wallpaper_tonal_palette the wallpaper's palette is set by kompoz-wallpaper-color-scheme through the free kompoz_ui::platform::set_wallpaper_tonal_palette (stage 20 U2): no host needed
+removed **::PipControlsView picture-in-picture left the core for kompoz-pip (stage 20 U2): kompoz_pip::PipControlsView (feature `pip`), given the core through set_pip_backend
+removed **::PipMediaControl the same: kompoz_pip::PipMediaControl
+removed **::pip_media_controls the same: kompoz_pip::pip_media_controls
+removed **::app::named_icon the same: kompoz_pip::named_icon (the controls' icons)
+removed **::android::window::encode_params the same: the parameters' encoding is kompoz_pip::encoding (its Kotlin half, KompozPip, reads it)
+removed **::android::window::*_* the same: the encoding's flags, kompoz_pip::encoding's
+removed **::android::window::SEAMLESS the same: an encoding flag, kompoz_pip::encoding's
+gated **::app::pip_window the desktop's picture-in-picture machinery is built with kompoz-platform's `picture-in-picture` feature only (stage 20 U2), which kompoz-pip enables
+gated **::app::pip_window_resized the same
+semver:enum_variant_added **::Event::SystemColorsChanged Event::WallpaperChanged renamed (stage 20 U2): a variant of an exhaustive enum added
+removed **::dbus::testing::run_tests the test programs' one runner is kompoz-test-runner (stage 20): kompoz_test_runner::run, each test under a deadline
+changed kompoz_kotlin::index::Index the front end's API index keeps a table of its items by owner and Rust name, made when a tool first asks (stage 20, the editors' documentation): a private field, so a struct of public fields no more; it gained public fields this release already (constructible_struct_adds_field above), and is built by its readers (`Index::current`, `Index::default` with `add_library`), not with its fields
+changed kompoz_kotlin::index::load::Index the same, by its module's path
+any kompoz_kotlin::index::Index::impl*Freeze the same: the table is made once behind a `OnceLock` (`Freeze`, the compiler's internal trait, is no one's bound)
+any kompoz_kotlin::index::load::Index::impl*Freeze the same, by its module's path
+changed kompoz_foundation::**::Arrangement::Center not a break: the same type written by a new alias, `HorizontalOrVerticalArrangement<A>` = `Arrangement<A>` (stage 20: the editors show it as Compose's `Arrangement.HorizontalOrVertical`)
+changed kompoz_foundation::**::Arrangement::SpaceAround the same alias of the same type
+changed kompoz_foundation::**::Arrangement::SpaceBetween the same alias of the same type
+changed kompoz_foundation::**::Arrangement::SpaceEvenly the same alias of the same type
+changed kompoz_foundation::**::Arrangement::spaced_by the same alias of the same type
+changed kompoz_foundation::**::AbsoluteArrangement::spaced_by the same alias of the same type
+changed kompoz_runtime::structural_equality_policy not a break: made a `const fn` (stage 20), callable as before and now in a `static` too (a local made with a policy)
+changed kompoz_runtime::never_equal_policy the same: a `const fn` (stage 20)
+removed kompoz_api_index::JsonValue (stage 20) one JSON model for every KompozR program: kompoz_api_index::json::Json (numbers as written, members in their order)
+removed kompoz_api_index::parse_json (stage 20) kompoz_api_index::json::parse
+changed kompoz_api_index::manifest::check (stage 20) takes the one JSON model, json::Json
+removed kompoz_graphics::**::ImageVector::from_vector_xml one reader of Android vector drawables (stage 20): kompoz-resources' `element_to_android_image_vector`, as Android's resources read them; this one folded the vector's alpha into its paths
+removed kompoz_graphics::**::ImageVector::from_vector_xml_with the same reader with color references: gone with it
+changed kompoz_animation_graphics::**::load_animated_vector_resource takes the density its drawable's px sizes are read at (stage 20: the one reader, Android's units)
+removed **::PlatformCallbacks::system_bars_appearance replaced by PlatformCallbacks::enable_edge_to_edge(EdgeToEdgeStyle) (stage 20, androidx.activity's EdgeToEdge): the platform is told each bar's scrim and the navigation bar's contrast with the icons' look, worked out from the app's SystemBarStyles; nothing called the old one
+semver:constructible_struct_adds_field **::MediaInfo::keyboard_and_mouse whether a precision keyboard and mouse are attached (stage 20, Compose's Android precision pointer listeners): a field added to a struct built with its fields (`..MediaInfo::default()` keeps building it)
+gated kompoz::filekit::** media no longer turns on FileKit (stage 20): with `media` alone an app carries no file dialogs (on Android no `:kompoz-filekit` module); FileKit is the umbrella's `filekit` feature, which also turns on the player's `open_file(PlatformFile)`
+gated kompoz::ui::file_dialog::** the same: FileKit's dialogs in `kompoz::ui` come with the `filekit` feature, no longer with `media`
+gated kompoz::prelude::FileKit* the same: FileKit's prelude names come with the `filekit` feature, no longer with `media`
+gated kompoz::prelude::*Launcher the same
+gated kompoz::prelude::PlatformFile the same
+gated kompoz::prelude::*_launcher* the same
+removed **::MediaPlaybackState::open_file the same: a FileKit file opened by the engine is its `filekit` feature's (kompoz-media-engine?/filekit, turned on by the umbrella's `filekit`); `open_uri(file.path())` opens one elsewhere
+removed **::VideoPlayerStateCalls::open_file the same: the player's `filekit` feature (kompoz-media-player?/filekit)
+removed **::VideoPlayerState::open_file_full the same; with the feature it is a provided method (it opens the file's path), so an implementation of the trait need not write it
+changed **::VideoPlayerState::open_file_full the same: provided now (its default opens the file's path), not required
+removed *::**::SoftwareFrame KompozR's decoders are codec libraries of their own (stage 20, the media-codecs unit): each describes its decoder's frame as a PlanarFrame (`kompoz_media_codec_av1::planar`, `kompoz_media_codec_vpx::planar`, `kompoz_media_codec_theora::planar`), which `PlanarFrame::into_video_frame` makes a GpuVideoFrame; kompoz-video's `av1`, `vpx` and `theora` features are gone
+any kompoz_media_engine::software_video::SoftwareVideoDecoder::impl* the same: it holds its codec library's decoder (`Box<dyn kompoz_media_codec::VideoDecoder>`, Send: what a decoding thread needs), so it is no longer Sync, UnwindSafe or RefUnwindSafe
+any kompoz_media_engine::software_video::sound::SoundDecoder::impl* the same: it holds its codec library's decoder (`Box<dyn kompoz_media_codec::SoundDecoder>`, Send)
+changed kompoz_runtime::**::SimpleDateFormat::format not a break for its callers: a `Date` is still taken (stage 20: `impl Into<Date>`, a `SystemTime` and epoch milliseconds too)
+changed kompoz_filekit::ContentFiles::persist (stage 20) a persist says why the system didn't keep a grant (`Result<(), String>`): a picked folder's bookmark logs it, never swallows it
+changed **::Painter::on_draw Compose's Painter (stage 20): `onDraw` takes the DrawScope alone; the alpha, color filter and layout direction reach a painter through its `apply_*` hooks, as Compose's `applyAlpha`/`applyColorFilter`/`applyLayoutDirection`
+removed **::Painter::applies_alpha the same: Compose's `applyAlpha` hook (`apply_alpha`, returning whether the painter took it) in its place
+removed **::Painter::applies_color_filter the same: Compose's `applyColorFilter` hook (`apply_color_filter`)
+removed **::Painter::as_any the same: `as_any` is on `dyn Painter` itself, not a method each painter writes
+changed **::*Painter the same: a painter keeps what its hooks were given (a private `AppliedPaint` field), as Compose's painters do
+any **::*Painter::impl* the same: what a painter's hooks were given is kept in cells, as Compose's painters keep it in fields, so a painter is neither Sync nor Freeze (ColorPainter neither Copy nor RefUnwindSafe); KompozR draws on the UI thread
+changed **::Modifier::drop_shadow ui.graphics.shadow's Shadow (stage 20): `dropShadow` takes a `ShapeShadow` (Kotlin's `Shadow(radius: Dp, …)`, sizes in dp), not text's Shadow (in pixels)
+changed **::Modifier::inner_shadow the same: `innerShadow` takes a `ShapeShadow`
+changed **::ShadowScope::* the same: a style's `dropShadow`/`innerShadow` take ShapeShadows
+changed **::KeyframesSpec a clone of a keyframes spec is the same spec (stage 20): a private identity field, compared by pointer as Kotlin compares the one object
+changed kompoz_media_engine::software_video::SourceOpener a source that cannot be read says why (stage 20): `Result<…, (SessionErrorKind, String)>`, not an `Option`, so an http(s) URL with no answer fails as ExoPlayer's HttpDataSource does (NetworkError), a bad status or a missing file as the source's
+changed kompoz_runtime::kt::ArrayList Java's three ArrayList constructors in the Kotlin syntax (stage 20): it takes `impl ArrayListArgs<T>` as Kotlin's overloads (`()` empty, an `i32` initial capacity, a lent collection copied); `ArrayList()` from Rust is `ArrayList(())`
+changed kompoz_runtime::kt::collections::ArrayList the same, by its module's path
+changed kompoz_runtime::kt::HashSet Java's HashSet constructors in the Kotlin syntax (stage 20): it takes `impl HashSetArgs<T>` as Kotlin's overloads (`()` empty, an `i32` initial capacity, `(i32, f32)` with a load factor, a lent collection copied); `HashSet()` from Rust is `HashSet(())`
+changed kompoz_runtime::kt::collections::HashSet the same, by its module's path
+changed kompoz_runtime::kt::LinkedHashSet the same as HashSet, by `impl LinkedHashSetArgs<T>`
+changed kompoz_runtime::kt::collections::LinkedHashSet the same, by its module's path
+changed kompoz_runtime::kt::HashMap Java's HashMap constructors in the Kotlin syntax (stage 20): it takes `impl HashMapArgs<K, V>` (`()`, an `i32` initial capacity, `(i32, f32)`, a lent map copied); `HashMap()` from Rust is `HashMap(())`
+changed kompoz_runtime::kt::collections::HashMap the same, by its module's path
+changed kompoz_runtime::kt::LinkedHashMap the same as HashMap, by `impl LinkedHashMapArgs<K, V>`
+changed kompoz_runtime::kt::collections::LinkedHashMap the same, by its module's path
+any **::WindowSpec::impl*UnwindSafe an undecorated window's shadow (stage 20): `WindowSpec::shadow` is a `ShapeShadow`, whose optional `Brush` (a shader brush's source among its kinds) is neither UnwindSafe nor RefUnwindSafe
+any kompoz_ui::platform::PointerIcon::impl*KtToString the resize cursors (stage 20): `PointerIcon::Resize(ResizeEdge)` carries its edge, so the generated Kotlin `toString` table of plain variants no longer covers the enum
+changed kompoz_platform::app::single_window_content a window's backdrop (stage 20, KompozR's `Window(backdrop = …)`): `singleWindowApplication`'s content takes the backdrop its window asks for (`WindowBackdrop`, after `always_on_top`) and its frame style (`WindowFrameStyle`, after the backdrop)
+any kompoz_platform::headless::HeadlessWindow::impl*UnwindSafe an undecorated window's shape recorded as it opened (stage 20, `WindowFrameStyle`): `HeadlessWindow::shadow` is a `ShapeShadow`, whose brush isn't unwind-safe
+changed **::software_video::sound::SoftwareSound::start a sound starts with the player's settings (stage 20): a `SoundSettings` argument (volume, speed, pitch kept), so that what its decoding fills the feed with before the first set_volume/set_speed already has them
+changed **::MutableMap::impl*Unpin access-ordered LinkedHashMaps and their subclasses (stage 20): `MutableMap` holds an optional private `Linked` (access order, `removeEldestEntry`), its auto traits' bounds naming it beside the entries' cell (an `Rc` each: the same for every `K` and `V`)
+changed **::MutableMap::impl*Freeze access-ordered LinkedHashMaps and their subclasses (stage 20): `MutableMap` holds an optional private `Linked` (access order, `removeEldestEntry`), its auto traits' bounds naming it beside the entries' cell (an `Rc` each: the same for every `K` and `V`)
+removed **::PlatformCallbacks::screen_size a SmoothScaling no longer asks a scroller's content to show whole when the screen can hold it (stage 20: what is in a scroller needs nothing along the axis it scrolls), so nothing asks the screen's size; a platform that told it has nothing to tell
+any kompoz_media_engine::audio::AudioEffects::impl*UnwindSafe the players' audio tap (stage 20, kompoz-audio-spectrum): `AudioEffects` holds the tap once a session is given it (`set_tap`), and the tap's ring sits behind a lock the real-time threads only try, which isn't unwind-safe
+removed **::webview::JsonValue kompoz-webview's JSON is kompoz-json's (stage 20): its own JSON model gone, kotlinx.serialization.json's `JsonElement` (kompoz_json, the `json` feature) in its place
+removed **::webview::json::JsonValue the same, by its module's path
+removed **::webview::json::quote kompoz-webview's JSON is kompoz-json's (stage 20): `kompoz_json::quote` writes a JSON string
+removed **::webview::json::quoted the same (`kompoz_json::quote`)
+removed kompoz_webview::JsonValue kompoz-webview's JSON is kompoz-json's (stage 20): kotlinx.serialization.json's `JsonElement` (kompoz_json) in its place
+removed kompoz_webview::json::JsonValue the same, by its module's path
+removed kompoz_webview::json::quote kompoz-webview's JSON is kompoz-json's (stage 20): `kompoz_json::quote` writes a JSON string
+removed kompoz_webview::json::quoted the same (`kompoz_json::quote`)
+removed kompoz_navigation::NavUri::* Android's `Uri` is kompoz-ui's (stage 20, `kompoz_ui::uri::Uri`, what `ContentResolver.call` takes): a `NavUri` derefs to it, its readers (`get_scheme`, `get_path_segments`, `get_query_parameter` …) that `Uri`'s, called on a `NavUri` as before
+changed kompoz_navigation::Uri Android's `Uri` is kompoz-ui's (stage 20): navigation's `Uri` (its static encoding helpers alone until now) is that type, its `Uri::encode` / `Uri::decode` the same functions, `Uri::parse` beside them
+changed **::FrameDecoder a thumbnail's frame at a time or the key frame nearest it (stage 20, `load_video_thumbnail`'s `seek_mode`): the decoder takes the `SeekMode` after the position
+changed **::FrameLoader the same: the loader takes the `SeekMode` after the position
+changed **::software_video::decode_frame the same: it takes the `SeekMode` last
+semver:enum_variant_added kompoz_api_index::**::Type::BoolOrTable an app's libmpv without chosen codecs (stage 20): the manifest standard's `mpv` takes a table besides a bool, a variant of an exhaustive enum added
+semver:enum_variant_added kompoz_foundation::**::TextContextMenuKey::ProcessText other apps' text actions (stage 20, Compose 1.8's ProcessText items): a key of an exhaustive enum added to filter them
+semver:enum_variant_added kompoz_platform::Event::ProcessTextResult the same: an app's text action's result, a variant of an exhaustive enum added
+semver:enum_variant_added kompoz_platform::Event::ContextMenuClosed the platform's own context menus (stage 20): the menu closed and the item picked, a variant of an exhaustive enum added
+semver:constructible_struct_adds_field kompoz_platform::headless::HeadlessWindow::context_menu the same: the headless window records the context menu shown; a field added to a struct built with its fields (its readers are tests, the platform builds it)
+semver:constructible_struct_adds_field kompoz_platform::headless::HeadlessWindow::night_modes the app's night mode (stage 20, AppCompat's setDefaultNightMode): the headless window records the night modes its host told it
+semver:constructible_struct_adds_field kompoz_platform::TrayMenuItem::placement the platform's own context menus (stage 20): an item's placement (Android's toolbar row or its overflow), a field added to a struct built with its fields
+semver:constructible_struct_adds_field kompoz_platform::TrayMenuItem::role the same: an item's role (cut, copy, paste, select all, autofill, which Android labels itself)
+semver:constructible_struct_adds_field kompoz_ui::window::MenuItem::placement the same, kompoz-ui's MenuItem (`MenuItem::item`, `checkbox`, `separator`, `submenu` and `with_*` build one without naming every field)
+semver:constructible_struct_adds_field kompoz_ui::window::MenuItem::role the same
+semver:constructible_struct_adds_field kompoz_platform::Metrics::shadow_margin an undecorated window's own frame (stage 20, `Window(cornerRadius, shadow)`): the room it keeps round itself for KompozR's shadow, a field added to a struct built with its fields
+semver:constructible_struct_adds_field kompoz_platform::WindowSpec::* the same and its backdrop (stage 20, `WindowFrameStyle`, `Window(backdrop = …)`): `corner_radius`, `shadow`, `resize_band`, `backdrop` added to a struct built with its fields (`..WindowSpec::default()` keeps building it)
+semver:constructible_struct_adds_field kompoz_ui::window::WindowProperties::* the same: `corner_radius`, `shadow`, `resize_band`, `backdrop` (`..WindowProperties::default()` keeps building it)
+semver:constructible_struct_adds_field kompoz_platform::headless::HeadlessWindow::* the same: the headless window records its `backdrop`, `corner_radius`, `shadow` and `resize_band` as it opened
+semver:enum_variant_added kompoz_platform::linux::wayland::generated::Event::ExtBackgroundEffectManagerV1 a backdrop's blur on Wayland (stage 20): ext-background-effect-v1's interface generated, a variant of the generated exhaustive enum of every interface's events
+semver:enum_variant_added kompoz_platform::linux::x11::ffi::Decoded::Destroy the XSETTINGS manager followed (stage 20): its window's DestroyNotify decoded, a variant of an exhaustive enum added
+semver:constructible_struct_adds_field kompoz_platform::linux::desktop::DesktopOptions::kdeglobals the mouse's settings on KDE Plasma (stage 20): kdeglobals read and followed, a field added to a struct built with its fields
+semver:constructible_struct_adds_field kompoz_platform::linux::portal::Settings::* the desktop's settings the portal tells (stage 20): the title bar's double click, the mouse's settings and the user's clock (`titlebar_double_click`, `pointer`, `clock_24`), fields added to a struct built with its fields (`..Settings::default()` keeps building it)
+semver:enum_variant_added kompoz_text::**::Annotation::Bullet bulleted lists in an AnnotatedString (stage 20, Compose's `Bullet`): a variant of an exhaustive enum added
+semver:enum_variant_added kompoz_text::**::TextPaintOp::Bullet the same: a bullet drawn, a variant of an exhaustive enum added
+semver:enum_variant_added kompoz_ui::**::PointerIcon::* `PointerIcon::Hidden` (stage 20, Kotlin's `PointerIcon.Hidden`) and the resize cursors (`PointerIcon::Resize(ResizeEdge)`, an undecorated window's resize band): variants of an exhaustive enum added
+semver:enum_discriminants_undefined_variant_fields kompoz_ui::**::PointerIcon the same: `PointerIcon::Resize` carries its edge, so the enum's variants are no longer all unit variants (its discriminants no longer defined by an `as` cast)
+removed kompoz_media_engine::export::SinkSettings::path fragmented MP4 exports (stage 20, `InAppFragmentedMp4Muxer`, `Transformer::start_to_stream`): where the export goes is `SinkSettings::output` (a `SinkOutput`: an MP4 file's path, or fragmented MP4 to a `FragmentOutput`), not a path; an export platform reads the path of `SinkOutput::Mp4`
+semver:constructible_struct_adds_field kompoz_media_engine::export::SinkSettings::output the same
+semver:constructible_struct_adds_field kompoz_media_engine::mp4::TrackConfig::* the MP4 writer's tracks for fragmented exports (stage 20): `rotation_degrees`, `colour` and `edit_media_time` added to a struct built with its fields (`TrackConfig::video` and `TrackConfig::audio` build one, `..` the rest)
+semver:enum_variant_added kompoz_media_engine::mp4::Codec::Opus the same: Opus tracks (`dOps`), a variant of an exhaustive enum added
+changed kompoz_media_transformer::pipeline::Job::path fragmented MP4 exports (stage 20): a job's file is optional (`start_to_stream` writes no file), `Option<String>`
+any kompoz_media_transformer::pipeline::Job::impl*Freeze the same: a job holds the app's stream (`output_stream: Mutex<Option<Box<dyn Write + Send>>>`), a Mutex being no Freeze
+semver:constructible_struct_adds_field kompoz_media_transformer::pipeline::Job::* the same: a job's fragmented MP4 output (`output_stream`, the app's stream it is written to, and `fragment_duration_us`, the fragments' length), fields added to a struct built with its fields
+semver:constructible_struct_adds_field kompoz_media_engine::**::MediaInfo::seekable a live stream served as one progressive file (stage 20): whether the media can be sought in, as Media3's isCurrentMediaItemSeekable; a field added to a struct built with its fields (`..MediaInfo::new(…)` keeps building it)

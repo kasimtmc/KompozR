@@ -1,0 +1,522 @@
+kompoz-kotlin-index 1.2
+# KompozR's API index for the Kotlin front end: kompoz_json's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_json
+item	Always	Always	Variant	serial::derive	EncodeDefault		None	EncodeDefault	
+item	Array	Array	Variant	element	JsonElement		None	JsonElement	
+param	0	0	JsonArray	none		0
+item	Default	Default	Constant	format	Json		None	Json	
+item	Json	Json	Value	format			None	Json	
+item	Json	new	Function	format	Json		None	Json	
+param	builder_action	builderAction	impl FnOnce(&mut JsonBuilder)	none		0	FnOnce	1	&mut JsonBuilder	()	JsonBuilder	0	0
+item	Json	with_base	Function	format	Json		None	Json	
+param	from	from	&Json	none		0
+param	builder_action	builderAction	impl FnOnce(&mut JsonBuilder)	none		0	FnOnce	1	&mut JsonBuilder	()	JsonBuilder	0	0
+item	JsonArray	new	Function	element	JsonArray		None	JsonArray	
+param	content	content	impl IntoIterator<Item = V>	none		0
+item	JsonNull	JsonNull	Value	element			None	JsonElement	
+item	JsonObject	new	Function	element	JsonObject		None	JsonObject	
+param	content	content	impl IntoIterator<Item = (K, V)>	none		0
+item	JsonPrimitive	new	Function	element	JsonPrimitive		None	JsonPrimitive	
+param	value	value	impl Into<JsonPrimitive>	none		0
+item	MAX_DEPTH	MAX_DEPTH	Value	parse			None	usize	
+item	MutableJsonObject	new	Function	mutable	MutableJsonObject		None	MutableJsonObject	
+item	NULL	NULL	Constant	element	JsonPrimitive		None	JsonPrimitive	
+item	Never	Never	Variant	serial::derive	EncodeDefault		None	EncodeDefault	
+item	Object	Object	Variant	element	JsonElement		None	JsonElement	
+param	0	0	JsonObject	none		0
+item	Primitive	Primitive	Variant	element	JsonElement		None	JsonElement	
+param	0	0	JsonPrimitive	none		0
+item	SerializationException	new	Function	serial	SerializationException		None	SerializationException	
+param	message	message	impl Into<String>	none		0
+item	StructureEncoder	new	Function	serial::derive	StructureEncoder		None	StructureEncoder	
+item	add	add	Method	build	JsonArrayBuilder		RefMut	bool	
+param	element	element	impl Into<JsonElement>	none		0
+item	addAll	add_all	Method	build	JsonArrayBuilder		RefMut	bool	
+param	elements	elements	impl IntoIterator<Item = V>	none		0
+item	addJsonArray	add_json_array	Method	build	JsonArrayBuilder		RefMut	bool	ASYNC_TWIN
+param	builder_action	builderAction	impl FnOnce(&mut JsonArrayBuilder)	none		0	FnOnce	1	&mut JsonArrayBuilder	()	JsonArrayBuilder	0	0
+item	addJsonObject	add_json_object	Method	build	JsonArrayBuilder		RefMut	bool	ASYNC_TWIN
+param	builder_action	builderAction	impl FnOnce(&mut JsonObjectBuilder)	none		0	FnOnce	1	&mut JsonObjectBuilder	()	JsonObjectBuilder	0	0
+item	allowSpecialFloatingPointValues	allow_special_floating_point_values	Property	format	JsonBuilder		Ref	bool	SETTER
+item	allowSpecialFloatingPointValues	allow_special_floating_point_values	Property	format	JsonConfiguration		Ref	bool	
+item	asArray	as_array	Method	element	JsonElement		Ref	Option<&JsonArray>	
+item	asBool	as_bool	Method	read	JsonElement		Ref	Option<bool>	
+item	asF64	as_f64	Method	read	JsonElement		Ref	Option<f64>	
+item	asI64	as_i64	Method	read	JsonElement		Ref	Option<i64>	
+item	asObject	as_object	Method	element	JsonElement		Ref	Option<&JsonObject>	
+item	asPrimitive	as_primitive	Method	element	JsonElement		Ref	Option<&JsonPrimitive>	
+item	asSlice	as_slice	Method	element	JsonArray		Ref	&[JsonElement]	
+item	asStr	as_str	Method	element	JsonPrimitive		Ref	&str	
+item	asStr	as_str	Method	read	JsonElement		Ref	Option<&str>	
+item	asU64	as_u64	Method	read	JsonElement		Ref	Option<u64>	
+item	beginPolymorphic	begin_polymorphic	Function	serial::derive			None	Result<usize, SerializationException>	
+param	decoder	decoder	&mut JsonDecoder<'_>	none		0
+param	element	element	&JsonElement	none		0
+param	base	base	&'static str	none		0
+param	key	key	Option<&'static str>	none		0
+param	names	names	&[&'static str]	none		0
+param	default_index	defaultIndex	Option<usize>	none		0
+item	beginStructure	begin_structure	Function	serial::derive			None	Result<StructureDecoder<'e>, SerializationException>	
+param	decoder	decoder	&mut JsonDecoder<'_>	none		0
+param	element	element	&'e JsonElement	none		0
+param	serial_name	serialName	&'static str	none		0
+item	boolean	boolean	Method	element	JsonPrimitive		Ref	bool	
+item	booleanOrNull	boolean_or_null	Method	element	JsonPrimitive		Ref	Option<bool>	
+item	booleanOrNull	boolean_or_null	Method	read	JsonElement		Ref	Option<bool>	
+item	build	build	Method	build	JsonArrayBuilder		Value	JsonArray	
+item	build	build	Method	build	JsonObjectBuilder		Value	JsonObject	
+item	buildJsonArray	build_json_array	Function	build			None	JsonArray	ASYNC_TWIN
+param	builder_action	builderAction	impl FnOnce(&mut JsonArrayBuilder)	none		0	FnOnce	1	&mut JsonArrayBuilder	()	JsonArrayBuilder	0	0
+item	buildJsonObject	build_json_object	Function	build			None	JsonObject	ASYNC_TWIN
+param	builder_action	builderAction	impl FnOnce(&mut JsonObjectBuilder)	none		0	FnOnce	1	&mut JsonObjectBuilder	()	JsonObjectBuilder	0	0
+item	checkUnknownKeys	check_unknown_keys	Method	serial::derive	StructureDecoder		Ref	Result<(), SerializationException>	
+param	decoder	decoder	&JsonDecoder<'_>	none		0
+param	known	known	&[&'static str]	none		0
+param	ignore_unknown_keys	ignoreUnknownKeys	bool	none		0
+item	classDiscriminator	class_discriminator	Property	format	JsonBuilder		Ref	String	SETTER
+item	classDiscriminator	class_discriminator	Property	format	JsonConfiguration		Ref	String	
+item	clear	clear	Method	mutable	MutableJsonObject		RefMut	()	
+item	coerceInputValues	coerce_input_values	Property	format	JsonBuilder		Ref	bool	SETTER
+item	coerceInputValues	coerce_input_values	Property	format	JsonConfiguration		Ref	bool	
+item	coerces	coerces	Function	serial		Serializable	None	bool	
+param	decoder	decoder	&JsonDecoder<'_>	none		0
+param	element	element	&JsonElement	none		0
+field	column	column	parse	JsonDecodingException	usize
+item	configuration	configuration	Method	format	Json		Ref	JsonConfiguration	
+item	containsKey	contains_key	Method	element	JsonObject		Ref	bool	
+param	key	key	&str	none		0
+item	containsKey	contains_key	Method	mutable	MutableJsonObject		Ref	bool	
+param	key	key	&str	none		0
+item	containsValue	contains_value	Method	element	JsonObject		Ref	bool	
+param	value	value	&JsonElement	none		0
+item	content	content	Method	element	JsonPrimitive		Ref	String	
+item	contentOrNull	content_or_null	Method	element	JsonPrimitive		Ref	Option<String>	
+item	contentOrNull	content_or_null	Method	read	JsonElement		Ref	Option<String>	
+item	decode	decode	Method	serial	JsonDecoder		RefMut	Result<T, SerializationException>	TURBOFISH
+param	element	element	&JsonElement	none		0
+item	decodeEnum	decode_enum	Function	serial::derive			None	Result<usize, SerializationException>	
+param	decoder	decoder	&mut JsonDecoder<'_>	none		0
+param	element	element	&JsonElement	none		0
+param	serial_name	serialName	&'static str	none		0
+param	names	names	&[(&'static str, &[&'static str])]	none		0
+param	default_index	defaultIndex	Option<usize>	none		0
+item	decodeEnumsCaseInsensitive	decode_enums_case_insensitive	Property	format	JsonBuilder		Ref	bool	SETTER
+item	decodeEnumsCaseInsensitive	decode_enums_case_insensitive	Property	format	JsonConfiguration		Ref	bool	
+item	decodeFromJsonElement	decode_from_json_element	Method	serial	Json		Ref	T	TURBOFISH
+param	element	element	&JsonElement	none		0
+item	decodeFromString	decode_from_string_with	Method	format	Json		Ref	S::Value	
+param	serializer	deserializer	S	none		0
+param	string	string	&str	none		0
+item	decodeFromString	decode_from_string	Method	serial	Json		Ref	T	TURBOFISH
+param	string	string	&str	none		0
+item	decodeItem	decode_item	Method	serial	JsonDecoder		RefMut	Result<T, SerializationException>	TURBOFISH
+param	index	index	usize	none		0
+param	element	element	&JsonElement	none		0
+item	decodeMapKey	decode_map_key	Method	serial	JsonDecoder		RefMut	Result<K, SerializationException>	TURBOFISH
+param	key	key	&str	none		0
+item	decodeMember	decode_member	Method	serial	JsonDecoder		RefMut	Result<T, SerializationException>	TURBOFISH
+param	key	key	&str	none		0
+param	element	element	&JsonElement	none		0
+item	deserialize	deserialize	Function	serial		Serializable	None	Result<Self, SerializationException>	
+param	decoder	decoder	&mut JsonDecoder<'_>	none		0
+param	element	element	&JsonElement	none		0
+item	double	double	Method	element	JsonPrimitive		Ref	f64	
+item	doubleOrNull	double_or_null	Method	element	JsonPrimitive		Ref	Option<f64>	
+item	doubleOrNull	double_or_null	Method	read	JsonElement		Ref	Option<f64>	
+item	encode	encode	Method	serial	JsonEncoder		RefMut	Result<JsonElement, SerializationException>	
+param	value	value	&T	none		0
+item	encodeDefaults	encode_defaults	Property	format	JsonBuilder		Ref	bool	SETTER
+item	encodeDefaults	encode_defaults	Property	format	JsonConfiguration		Ref	bool	
+item	encodeDouble	encode_double	Method	serial	JsonEncoder		RefMut	Result<JsonElement, SerializationException>	
+param	value	value	f64	none		0
+item	encodeFloat	encode_float	Method	serial	JsonEncoder		RefMut	Result<JsonElement, SerializationException>	
+param	value	value	f32	none		0
+item	encodeToJsonElement	encode_to_json_element	Method	serial	Json		Ref	JsonElement	
+param	value	value	&T	none		0
+item	encodeToString	encode_element_to_string	Method	format	Json		Ref	String	
+param	value	value	&JsonElement	none		0
+item	encodeToString	encode_to_string_with	Method	format	Json		Ref	String	
+param	serializer	serializer	S	none		0
+param	value	value	&S::Value	none		0
+item	encodeToString	encode_to_string	Method	serial	Json		Ref	String	
+param	value	value	&T	none		0
+item	end	end	Method	serial::derive	StructureEncoder		Value	JsonElement	
+item	endPolymorphic	end_polymorphic	Function	serial::derive			None	()	
+param	decoder	decoder	&mut JsonDecoder<'_>	none		0
+item	entries	entries	Method	element	JsonObject		Ref	Vec<(String, JsonElement)>	
+item	enumCoerces	enum_coerces	Function	serial::derive			None	bool	
+param	decoder	decoder	&JsonDecoder<'_>	none		0
+param	element	element	&JsonElement	none		0
+param	names	names	&[(&'static str, &[&'static str])]	none		0
+item	error	error	Method	serial	JsonDecoder		Ref	SerializationException	
+param	message	message	impl Into<String>	none		0
+item	explicitNulls	explicit_nulls	Property	format	JsonBuilder		Ref	bool	SETTER
+item	explicitNulls	explicit_nulls	Property	format	JsonConfiguration		Ref	bool	
+item	flatten	flatten	Method	serial::derive	StructureEncoder		RefMut	Result<(), SerializationException>	
+param	encoder	encoder	&JsonEncoder<'_>	none		0
+param	element	element	JsonElement	none		0
+param	serial_name	serialName	&'static str	none		0
+item	float	float	Method	element	JsonPrimitive		Ref	f32	
+item	floatOrNull	float_or_null	Method	element	JsonPrimitive		Ref	Option<f32>	
+item	floatOrNull	float_or_null	Method	read	JsonElement		Ref	Option<f32>	
+item	fromElement	from_element	Function	format		ElementSerializer	None	Option<Self::Value>	
+param	element	element	JsonElement	none		0
+item	get	get	Method	element	JsonElement		Ref	Option<&JsonElement>	
+param	key	key	&str	none		0
+item	get	get	Method	element	JsonObject		Ref	Option<JsonElement>	
+param	key	key	&str	none		0
+item	get	get	Method	mutable	MutableJsonObject		Ref	Option<&JsonElement>	
+param	key	key	&str	none		0
+item	getMut	get_mut	Method	mutable	MutableJsonObject		RefMut	Option<&mut JsonElement>	
+param	key	key	&str	none		0
+item	getOrNull	get_or_null	Method	element	JsonArray		Ref	Option<JsonElement>	
+param	index	index	i32	none		0
+item	getRef	get_ref	Method	element	JsonObject		Ref	Option<&JsonElement>	
+param	key	key	&str	none		0
+item	ignoreUnknownKeys	ignore_unknown_keys	Property	format	JsonBuilder		Ref	bool	SETTER
+item	ignoreUnknownKeys	ignore_unknown_keys	Property	format	JsonConfiguration		Ref	bool	
+field	input	input	parse	JsonDecodingException	String
+item	int	int	Method	element	JsonPrimitive		Ref	i32	
+item	intOrNull	int_or_null	Method	element	JsonPrimitive		Ref	Option<i32>	
+item	intOrNull	int_or_null	Method	read	JsonElement		Ref	Option<i32>	
+item	intoJsonObject	into_json_object	Method	mutable	MutableJsonObject		Value	JsonObject	
+item	intoMutableList	into_mutable_list	Method	mutable	JsonArray		Value	Vec<JsonElement>	
+item	intoMutableMap	into_mutable_map	Method	mutable	JsonObject		Value	MutableJsonObject	
+item	isArray	is_array	Method	read	JsonElement		Ref	bool	
+item	isBoolean	is_boolean	Method	read	JsonElement		Ref	bool	
+item	isEmpty	is_empty	Method	element	JsonArray		Ref	bool	
+item	isEmpty	is_empty	Method	element	JsonObject		Ref	bool	
+item	isEmpty	is_empty	Method	mutable	MutableJsonObject		Ref	bool	
+item	isNull	is_null	Method	element	JsonElement		Ref	bool	
+item	isNull	is_null	Method	element	JsonPrimitive		Ref	bool	
+item	isNumber	is_number	Method	read	JsonElement		Ref	bool	
+item	isObject	is_object	Method	read	JsonElement		Ref	bool	
+item	isString	is_string	Method	element	JsonPrimitive		Ref	bool	
+item	isString	is_string	Method	read	JsonElement		Ref	bool	
+item	iter	iter	Method	element	JsonArray		Ref	std::slice::Iter<'_, JsonElement>	
+item	iter	iter	Method	element	JsonObject		Ref	impl ExactSizeIterator<Item = (&str, &JsonElement)>	
+item	iter	iter	Method	mutable	MutableJsonObject		Ref	impl ExactSizeIterator<Item = (&str, &JsonElement)>	
+item	json	json	Method	serial	JsonDecoder		Ref	&'a Json	
+item	json	json	Method	serial	JsonEncoder		Ref	&'a Json	
+item	jsonArray	json_array	Method	element	JsonElement		Ref	JsonArray	
+item	jsonNull	json_null	Method	element	JsonElement		Ref	JsonPrimitive	
+item	jsonObject	json_object	Method	element	JsonElement		Ref	JsonObject	
+item	jsonPrimitive	json_primitive	Method	element	JsonElement		Ref	JsonPrimitive	
+item	keys	keys	Method	element	JsonObject		Ref	Vec<String>	
+item	len	len	Method	element	JsonArray		Ref	usize	
+item	len	len	Method	element	JsonObject		Ref	usize	
+item	len	len	Method	mutable	MutableJsonObject		Ref	usize	
+field	line	line	parse	JsonDecodingException	usize
+item	long	long	Method	element	JsonPrimitive		Ref	i64	
+item	longOrNull	long_or_null	Method	element	JsonPrimitive		Ref	Option<i64>	
+item	longOrNull	long_or_null	Method	read	JsonElement		Ref	Option<i64>	
+item	message	message	Method	parse	JsonDecodingException		Ref	String	
+item	message	message	Method	serial	SerializationException		Ref	&str	
+item	minus	minus	Method	mutable	JsonObject		Ref	JsonObject	
+param	key	key	&str	none		0
+item	new	new	Function	build	JsonArrayBuilder		None	JsonArrayBuilder	
+item	new	new	Function	build	JsonObjectBuilder		None	JsonObjectBuilder	
+field	offset	offset	parse	JsonDecodingException	usize
+item	parseToJsonElement	parse_to_json_element	Method	format	Json		Ref	JsonElement	
+param	string	string	&str	none		0
+field	path	path	parse	JsonDecodingException	String
+item	path	path	Method	serial	JsonDecoder		Ref	String	
+item	plus	plus	Method	mutable	JsonArray		Ref	JsonArray	
+param	element	element	impl Into<JsonElement>	none		0
+item	plus	plus	Method	mutable	JsonObject		Ref	JsonObject	
+param	key	key	&str	none		0
+param	value	value	impl Into<JsonElement>	none		0
+item	polymorphic	polymorphic	Function	serial::derive	StructureEncoder		None	StructureEncoder	
+param	encoder	encoder	&JsonEncoder<'_>	none		0
+param	key	key	Option<&'static str>	none		0
+param	base	base	&'static str	none		0
+param	serial_name	serialName	&'static str	none		0
+item	prettyPrint	pretty_print	Property	format	JsonBuilder		Ref	bool	SETTER
+item	prettyPrint	pretty_print	Property	format	JsonConfiguration		Ref	bool	
+item	prettyPrintIndent	pretty_print_indent	Property	format	JsonBuilder		Ref	String	SETTER
+item	prettyPrintIndent	pretty_print_indent	Property	format	JsonConfiguration		Ref	String	
+item	property	property	Method	serial::derive	StructureDecoder		Ref	Result<T, SerializationException>	TURBOFISH
+param	decoder	decoder	&mut JsonDecoder<'_>	none		0
+param	key	key	&'static str	none		0
+param	alternatives	alternatives	&[&'static str]	none		0
+item	property	property	Method	serial::derive	StructureEncoder		RefMut	Result<(), SerializationException>	
+param	encoder	encoder	&mut JsonEncoder<'_>	none		0
+param	key	key	&'static str	none		0
+param	value	value	&T	none		0
+item	propertyOr	property_or	Method	serial::derive	StructureDecoder		Ref	Result<T, SerializationException>	
+param	decoder	decoder	&mut JsonDecoder<'_>	none		0
+param	key	key	&'static str	none		0
+param	alternatives	alternatives	&[&'static str]	none		0
+param	default	default	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	propertyWithDefault	property_with_default	Method	serial::derive	StructureEncoder		RefMut	Result<(), SerializationException>	
+param	encoder	encoder	&mut JsonEncoder<'_>	none		0
+param	key	key	&'static str	none		0
+param	value	value	&T	none		0
+param	mode	mode	Option<EncodeDefault>	none		0
+param	default	default	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	put	put	Method	build	JsonObjectBuilder		RefMut	Option<JsonElement>	
+param	key	key	&str	none		0
+param	element	element	impl Into<JsonElement>	none		0
+item	put	put	Method	mutable	MutableJsonObject		RefMut	Option<JsonElement>	
+param	key	key	&str	none		0
+param	value	value	impl Into<JsonElement>	none		0
+item	putAll	put_all	Method	mutable	MutableJsonObject		RefMut	()	
+param	from	from	impl IntoIterator<Item = (K, V)>	none		0
+item	putJsonArray	put_json_array	Method	build	JsonObjectBuilder		RefMut	Option<JsonElement>	ASYNC_TWIN
+param	key	key	&str	none		0
+param	builder_action	builderAction	impl FnOnce(&mut JsonArrayBuilder)	none		0	FnOnce	1	&mut JsonArrayBuilder	()	JsonArrayBuilder	0	0
+item	putJsonObject	put_json_object	Method	build	JsonObjectBuilder		RefMut	Option<JsonElement>	ASYNC_TWIN
+param	key	key	&str	none		0
+param	builder_action	builderAction	impl FnOnce(&mut JsonObjectBuilder)	none		0	FnOnce	1	&mut JsonObjectBuilder	()	JsonObjectBuilder	0	0
+item	quote	quote	Function				None	String	REACHABLE
+param	s	s	&str	none		0
+field	reason	reason	parse	JsonDecodingException	String
+item	remove	remove	Method	mutable	MutableJsonObject		RefMut	Option<JsonElement>	
+param	key	key	&str	none		0
+item	serialize	serialize	Method	serial		Serializable	Ref	Result<JsonElement, SerializationException>	
+param	encoder	encoder	&mut JsonEncoder<'_>	none		0
+item	serializer	serializer	Function	element	JsonElement		None	crate::JsonElementSerializer	
+item	serializer	serializer	Function	format	JsonArray		None	JsonArraySerializer	
+item	serializer	serializer	Function	format	JsonObject		None	JsonObjectSerializer	
+item	serializer	serializer	Function	format	JsonPrimitive		None	JsonPrimitiveSerializer	
+item	size	size	Method	element	JsonObject		Ref	i32	
+item	size	size	Method	mutable	MutableJsonObject		Ref	i32	
+item	string	string	Function	element	JsonPrimitive		None	JsonPrimitive	
+param	text	text	impl Into<Arc<str>>	none		0
+item	string	string	Function	serial::derive			None	JsonElement	
+param	text	text	&'static str	none		0
+item	toElement	to_element	Function	format		ElementSerializer	None	JsonElement	
+param	value	value	&Self::Value	none		0
+item	toMutableList	to_mutable_list	Method	mutable	JsonArray		Ref	Vec<JsonElement>	
+item	toMutableMap	to_mutable_map	Method	mutable	JsonObject		Ref	MutableJsonObject	
+item	tryDecodeFromJsonElement	try_decode_from_json_element	Method	serial	Json		Ref	Result<T, JsonDecodingException>	TURBOFISH
+param	element	element	&JsonElement	none		0
+item	tryDecodeFromString	try_decode_from_string	Method	serial	Json		Ref	Result<T, JsonDecodingException>	TURBOFISH
+param	string	string	&str	none		0
+item	tryDecodeFromStringWith	try_decode_from_string_with	Method	format	Json		Ref	Result<S::Value, JsonDecodingException>	
+param	_serializer	serializer	S	none		0
+param	string	string	&str	none		0
+item	tryEncodeToJsonElement	try_encode_to_json_element	Method	serial	Json		Ref	Result<JsonElement, JsonEncodingException>	
+param	value	value	&T	none		0
+item	tryEncodeToString	try_encode_to_string	Method	serial	Json		Ref	Result<String, JsonEncodingException>	
+param	value	value	&T	none		0
+item	tryEncodeToStringWith	try_encode_to_string_with	Method	format	Json		Ref	Result<String, JsonEncodingException>	
+param	_serializer	serializer	S	none		0
+param	value	value	&S::Value	none		0
+item	tryParseToJsonElement	try_parse_to_json_element	Method	format	Json		Ref	Result<JsonElement, JsonDecodingException>	
+param	string	string	&str	none		0
+item	useAlternativeNames	use_alternative_names	Property	format	JsonBuilder		Ref	bool	SETTER
+item	useAlternativeNames	use_alternative_names	Property	format	JsonConfiguration		Ref	bool	
+item	values	values	Method	element	JsonObject		Ref	Vec<JsonElement>	
+deref	BTreeMap	Serializable
+deref	BTreeSet	Serializable
+deref	HashMap	Serializable
+deref	HashSet	Serializable
+deref	JsonArray	[JsonElement]
+deref	JsonElement	Serializable
+deref	Option	Serializable
+deref	PathBuf	Serializable
+deref	String	Serializable
+deref	Vec	Serializable
+deref	VecDeque	Serializable
+deref	bool	Serializable
+deref	char	Serializable
+deref	f32	Serializable
+deref	f64	Serializable
+type	kotlinx.serialization.SerializationException	SerializationException
+type	kotlinx.serialization.json.Json	Json
+type	kotlinx.serialization.json.JsonArray	JsonArray
+type	kotlinx.serialization.json.JsonArrayBuilder	JsonArrayBuilder
+type	kotlinx.serialization.json.JsonBuilder	JsonBuilder
+type	kotlinx.serialization.json.JsonConfiguration	JsonConfiguration
+type	kotlinx.serialization.json.JsonDecoder	JsonDecoder
+type	kotlinx.serialization.json.JsonElement	JsonElement
+type	kotlinx.serialization.json.JsonEncoder	JsonEncoder
+type	kotlinx.serialization.json.JsonObject	JsonObject
+type	kotlinx.serialization.json.JsonObjectBuilder	JsonObjectBuilder
+type	kotlinx.serialization.json.JsonPrimitive	JsonPrimitive
+type	kotlinx.serialization.json.internal.JsonDecodingException	JsonDecodingException
+fn-bounds	element	JsonArray	new	1	V	Into<JsonElement>
+fn-bounds	element	JsonObject	new	2	K	AsRef<str>	V	Into<JsonElement>
+fn-bounds	build	JsonArrayBuilder	add_all	1	V	Into<JsonElement>
+fn-bounds	serial	JsonDecoder	decode	1	T	Serializable
+fn-bounds	serial	Json	decode_from_json_element	1	T	Serializable
+fn-bounds	format	Json	decode_from_string_with	1	S	ElementSerializer
+fn-bounds	serial	Json	decode_from_string	1	T	Serializable
+fn-bounds	serial	JsonDecoder	decode_item	1	T	Serializable
+fn-bounds	serial	JsonDecoder	decode_map_key	1	K	Serializable
+fn-bounds	serial	JsonDecoder	decode_member	1	T	Serializable
+fn-bounds	serial	JsonEncoder	encode	1	T	Serializable
+fn-bounds	serial	Json	encode_to_json_element	1	T	Serializable
+fn-bounds	format	Json	encode_to_string_with	1	S	ElementSerializer
+fn-bounds	serial	Json	encode_to_string	1	T	Serializable
+fn-bounds	serial::derive	StructureDecoder	property	1	T	Serializable
+fn-bounds	serial::derive	StructureEncoder	property	1	T	Serializable
+fn-bounds	serial::derive	StructureDecoder	property_or	1	T	Serializable
+fn-bounds	serial::derive	StructureEncoder	property_with_default	1	T	Serializable + PartialEq
+fn-bounds	mutable	MutableJsonObject	put_all	2	K	AsRef<str>	V	Into<JsonElement>
+fn-bounds	serial	Json	try_decode_from_json_element	1	T	Serializable
+fn-bounds	serial	Json	try_decode_from_string	1	T	Serializable
+fn-bounds	format	Json	try_decode_from_string_with	1	S	ElementSerializer
+fn-bounds	serial	Json	try_encode_to_json_element	1	T	Serializable
+fn-bounds	serial	Json	try_encode_to_string	1	T	Serializable
+fn-bounds	format	Json	try_encode_to_string_with	1	S	ElementSerializer
+copy	EncodeDefault
+copy	JsonArraySerializer
+copy	JsonElementSerializer
+copy	JsonObjectSerializer
+copy	JsonPrimitiveSerializer
+package	ElementSerializer
+package	EncodeDefault
+package	Json
+package	JsonArray
+package	JsonArrayBuilder
+package	JsonArraySerializer
+package	JsonBuilder
+package	JsonConfiguration
+package	JsonDecoder
+package	JsonDecodingException
+package	JsonElement
+package	JsonElementSerializer
+package	JsonEncoder
+package	JsonEncodingException
+package	JsonNull
+package	JsonObject
+package	JsonObjectBuilder
+package	JsonObjectSerializer
+package	JsonPrimitive
+package	JsonPrimitiveSerializer
+package	MAX_DEPTH
+package	MutableJsonObject
+package	Serializable
+package	SerializationException
+package	StructureDecoder
+package	StructureEncoder
+package	add
+package	addAll
+package	addJsonArray
+package	addJsonObject
+package	asArray
+package	asBool
+package	asF64
+package	asI64
+package	asObject
+package	asPrimitive
+package	asSlice
+package	asStr
+package	asU64
+package	beginPolymorphic
+package	beginStructure
+package	boolean
+package	booleanOrNull
+package	build
+package	buildJsonArray
+package	buildJsonObject
+package	checkUnknownKeys
+package	clear
+package	coerces
+package	configuration
+package	containsKey
+package	containsValue
+package	content
+package	contentOrNull
+package	decode
+package	decodeEnum
+package	decodeFromJsonElement
+package	decodeFromString
+package	decodeItem
+package	decodeMapKey
+package	decodeMember
+package	deserialize
+package	double
+package	doubleOrNull
+package	encode
+package	encodeDouble
+package	encodeFloat
+package	encodeToJsonElement
+package	encodeToString
+package	end
+package	endPolymorphic
+package	entries
+package	enumCoerces
+package	error
+package	flatten
+package	float
+package	floatOrNull
+package	fromElement
+package	get
+package	getMut
+package	getOrNull
+package	getRef
+package	int
+package	intOrNull
+package	intoJsonObject
+package	intoMutableList
+package	intoMutableMap
+package	isArray
+package	isBoolean
+package	isEmpty
+package	isNull
+package	isNumber
+package	isObject
+package	isString
+package	iter
+package	json
+package	jsonArray
+package	jsonNull
+package	jsonObject
+package	jsonPrimitive
+package	keys
+package	kotlinx
+package	len
+package	long
+package	longOrNull
+package	message
+package	minus
+package	parseToJsonElement
+package	path
+package	plus
+package	property
+package	propertyOr
+package	propertyWithDefault
+package	put
+package	putAll
+package	putJsonArray
+package	putJsonObject
+package	quote
+package	remove
+package	serialize
+package	size
+package	string
+package	toElement
+package	toMutableList
+package	toMutableMap
+package	tryDecodeFromJsonElement
+package	tryDecodeFromString
+package	tryDecodeFromStringWith
+package	tryEncodeToJsonElement
+package	tryEncodeToString
+package	tryEncodeToStringWith
+package	tryParseToJsonElement
+package	values
+outside	ElementSerializer	
+outside	EncodeDefault	__private
+outside	JsonArraySerializer	
+outside	JsonConfiguration	
+outside	JsonDecoder	
+outside	JsonElementSerializer	
+outside	JsonEncoder	
+outside	JsonEncodingException	
+outside	JsonObjectSerializer	
+outside	JsonPrimitiveSerializer	
+outside	MAX_DEPTH	
+outside	StructureDecoder	__private
+outside	StructureEncoder	__private
+outside	begin_polymorphic	__private
+outside	begin_structure	__private
+outside	decode_enum	__private
+outside	end_polymorphic	__private
+outside	enum_coerces	__private
+outside	quote	
+outside	string	__private

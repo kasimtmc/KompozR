@@ -2,7 +2,7 @@
 //! `String` → `impl Into<String>`, a function type → `impl Fn(…) -> R + 'static`; and the generator's own view of a
 //! type ([`Ty`]).
 
-use super::resolve::{FunTy, LInfo, Ty};
+use super::resolve::{FunTy, IntConversion, IntTy, LInfo, Ty, int_conversion};
 use super::{Gen, last_segment, respan};
 use crate::ast::*;
 use crate::index::LambdaKind;
@@ -170,7 +170,12 @@ impl Gen<'_, '_> {
                     "String" | "CharSequence" => Ty::String,
                     "Unit" => Ty::Unit,
                     "Any" if args.is_empty() => Ty::Named("Rc".into(), vec![Ty::named("KtObject")]),
-                    "Short" | "Byte" | "UInt" | "ULong" | "UShort" | "UByte" => Ty::OtherInt,
+                    "Short" => Ty::OtherInt(IntTy::I16),
+                    "Byte" => Ty::OtherInt(IntTy::I8),
+                    "UInt" => Ty::OtherInt(IntTy::U32),
+                    "ULong" => Ty::OtherInt(IntTy::U64),
+                    "UShort" => Ty::OtherInt(IntTy::U16),
+                    "UByte" => Ty::OtherInt(IntTy::U8),
                     "List" | "Collection" | "Iterable" | "Array" => Ty::List(Box::new(first())),
                     // ((stage 14 LISTS) Kotlin's mutable collections: kt's shared ones, Kotlin's references)
                     "MutableList" | "ArrayList" => Ty::Named("MutableList".into(), vec![first()]),
@@ -189,8 +194,10 @@ impl Gen<'_, '_> {
                     "MutableCollection" | "MutableIterable" => Ty::Named("MutableList".into(), vec![first()]),
                     "IntArray" => Ty::List(Box::new(Ty::Int)),
                     // ((stage 16) a file's bytes, FileKit's: Rust's `Vec<u8>`)
-                    "ByteArray" => Ty::List(Box::new(Ty::OtherInt)),
+                    "ByteArray" => Ty::List(Box::new(Ty::OtherInt(IntTy::U8))),
                     "FloatArray" => Ty::List(Box::new(Ty::Float)),
+                    // ((stage 20) 16-bit samples, an AudioTrack's: Rust's `Vec<i16>`)
+                    "ShortArray" => Ty::List(Box::new(Ty::OtherInt(IntTy::I16))),
                     "Set" => Ty::Set(Box::new(first())),
                     "Map" => Ty::Map(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
                     "Pair" => Ty::Pair(Box::new(first()), Box::new(args.get(1).cloned().unwrap_or(Ty::Unknown))),
@@ -399,7 +406,15 @@ impl Gen<'_, '_> {
             if let Some(rust) = crate::index::rust_type(&kotlin)
                 && segs[..segs.len() - 1].iter().all(|s| s.args.is_empty())
             {
-                let i = proc_macro2::Ident::new(rust, span);
+                // ((stage 20) by its path where the prelude doesn't bring it into scope: `TextFieldBuffer.ChangeList`;
+                // its crate's where the prelude has another's of the Rust name, `UiMediaScope.Posture`)
+                let i = match self.outside_path(rust, crate::index::type_crate(&kotlin), span) {
+                    Some(p) => p,
+                    None => {
+                        let i = proc_macro2::Ident::new(rust, span);
+                        quote!(#i)
+                    }
+                };
                 // ((stage 14 WPD) its arguments the last segment's: `DeepLinkMatcher.MatchResult<ImageKey>`)
                 let last = &segs[segs.len() - 1];
                 if !last.args.is_empty() {
@@ -543,6 +558,7 @@ impl Gen<'_, '_> {
             "IntArray" => quote_spanned!(span=> ::std::vec::Vec<i32>),
             "ByteArray" => quote_spanned!(span=> ::std::vec::Vec<u8>),
             "LongArray" => quote_spanned!(span=> ::std::vec::Vec<i64>),
+            "ShortArray" => quote_spanned!(span=> ::std::vec::Vec<i16>),
             "FloatArray" => quote_spanned!(span=> ::std::vec::Vec<f32>),
             "DoubleArray" => quote_spanned!(span=> ::std::vec::Vec<f64>),
             "BooleanArray" => quote_spanned!(span=> ::std::vec::Vec<bool>),
@@ -595,7 +611,13 @@ impl Gen<'_, '_> {
             // (an interface the API has as a trait: its object shared, as Kotlin's references are — `shape: Shape` is
             // an `Arc<dyn Shape>`, as the API's own shapes are; `AnimationSpec<Float>` an `Arc<dyn AnimationSpec<f32>>`)
             _ if super::resolve::trait_object(name).is_some() => {
-                let i = self.name_ident(name, last.name.loc);
+                let i = match self.outside_path(name, None, span) {
+                    Some(p) => p,
+                    None => {
+                        let i = self.name_ident(name, last.name.loc);
+                        quote!(#i)
+                    }
+                };
                 let g = if args.is_empty() { quote!() } else { quote_spanned!(span=> <#(#args),*>) };
                 match super::resolve::trait_object(name) {
                     Some("Arc") => quote_spanned!(span=> ::std::sync::Arc<dyn #i #g>),
@@ -612,7 +634,14 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> #i)
             }
             _ => {
-                let i = self.name_ident(name, last.name.loc);
+                // ((stage 20) an API type the prelude doesn't bring into scope, `ClipboardManager`: by its path)
+                let i = match self.outside_path(name, None, span) {
+                    Some(p) => p,
+                    None => {
+                        let i = self.name_ident(name, last.name.loc);
+                        quote!(#i)
+                    }
+                };
                 if args.is_empty() { quote_spanned!(span=> #i) } else { quote_spanned!(span=> #i<#(#args),*>) }
             }
         }
@@ -627,6 +656,24 @@ impl Gen<'_, '_> {
         if c.is_dyn() { quote_spanned!(span=> ::std::rc::Rc<dyn #i #g>) } else { quote_spanned!(span=> #i #g) }
     }
 
+    /// (stage 20) A value `v` of the integer type `from` as one of the integer type `to`, as [`int_conversion`] says:
+    /// as it is, through Rust's `as` where every value or every bit is kept, else checked (`kt::exact`, Kotlin's
+    /// `ArithmeticException` for a value that doesn't fit); none if either isn't an integer type.
+    pub(crate) fn int_convert(&self, v: TokenStream, from: &Ty, to: &Ty, span: Span) -> Option<TokenStream> {
+        let t = self.rust_of_ty(to, span);
+        Some(match int_conversion(from, to)? {
+            IntConversion::Same => v,
+            IntConversion::Exact => {
+                let v = super::cast_operand(v);
+                quote_spanned!(span=> (#v as #t))
+            }
+            IntConversion::Checked => {
+                let kt = self.kt(span);
+                quote_spanned!(span=> #kt::exact::<#t, _>(#v))
+            }
+        })
+    }
+
     /// A type the generator inferred, as Rust's (for a function's result it wasn't written for).
     pub(crate) fn rust_of_ty(&self, ty: &Ty, span: Span) -> TokenStream {
         let kt = self.kt(span);
@@ -634,6 +681,10 @@ impl Gen<'_, '_> {
             Ty::Unit => quote_spanned!(span=> ()),
             Ty::Int => quote_spanned!(span=> i32),
             Ty::Long => quote_spanned!(span=> i64),
+            Ty::OtherInt(i) => {
+                let i = proc_macro2::Ident::new(i.rust(), span);
+                quote_spanned!(span=> #i)
+            }
             Ty::Float => quote_spanned!(span=> f32),
             Ty::Double => quote_spanned!(span=> f64),
             Ty::Bool => quote_spanned!(span=> bool),
@@ -686,7 +737,10 @@ impl Gen<'_, '_> {
             {
                 let inner = match &args[0] {
                     Ty::Named(t, a) => {
-                        let i = proc_macro2::Ident::new(t, span);
+                        let i = self.outside_path(t, None, span).unwrap_or_else(|| {
+                            let i = proc_macro2::Ident::new(t, span);
+                            quote_spanned!(span=> #i)
+                        });
                         // ((stage 14 FINAL-T) a generic trait's arguments not known: Rust's inference, `Scene<_>`)
                         let n = crate::index::generics(t).map_or(0, |g| g.len());
                         if n > 0 && (a.is_empty() || a.contains(&Ty::Unknown)) {
@@ -717,7 +771,11 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> #i<#(#a),*>)
             }
             Ty::Named(n, args) => {
-                let i = proc_macro2::Ident::new(n, span);
+                // ((stage 20) an API type the prelude doesn't bring into scope, `Kept<ClipboardManager>`: by its path)
+                let i = self.outside_path(n, None, span).unwrap_or_else(|| {
+                    let i = proc_macro2::Ident::new(n, span);
+                    quote_spanned!(span=> #i)
+                });
                 let t = if args.is_empty() || args.contains(&Ty::Unknown) {
                     quote_spanned!(span=> #i)
                 } else {

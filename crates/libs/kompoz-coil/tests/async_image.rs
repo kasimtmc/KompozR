@@ -409,9 +409,9 @@ fn placeholders_errors_and_fallbacks_are_painters() {
     let model = mutable_state_of(Some("a.png".to_string()));
     let told: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
     let (m, t) = (model.clone(), told.clone());
-    let red: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter { color: Color::Red });
-    let blue: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter { color: Color::Blue });
-    let green: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter { color: Color::Green });
+    let red: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter(Color::Red));
+    let blue: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter(Color::Blue));
+    let green: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter(Color::Green));
     let painters = (red.clone(), blue.clone(), green.clone());
     let seen: Rc<RefCell<Option<Rc<AsyncImagePainter>>>> = Rc::new(RefCell::new(None));
     let sn = seen.clone();
@@ -769,21 +769,5 @@ fn main() {
         ("jpeg_dct_scaling_is_the_requests_and_its_loaders", jpeg_dct_scaling_is_the_requests_and_its_loaders),
         ("precision_is_the_requests", precision_is_the_requests),
     ];
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = Vec::new();
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        if std::panic::catch_unwind(test).is_err() {
-            failed.push(*name);
-            println!("FAILED {name}");
-        } else {
-            println!("ok     {name}");
-        }
-    }
-    println!("\n{} failed", failed.len());
-    if !failed.is_empty() {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(tests);
 }

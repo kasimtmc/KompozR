@@ -1,14 +1,14 @@
 //! The media session and the media library on Android (kompoz-media-session's platform session and library;
-//! Nucleus's AndroidMediaSession): Media3's `MediaLibrarySession` of `:kompoz-media` (a Gradle module beside the
-//! player's) — KompozMediaSession showing a binding's playback in it, KompozMediaLibrary its browsable tree (sent as
-//! android/media_library.rs's JSON), KompozPlaybackService publishing it (Media3's media notification, background
-//! playback, Android Auto's and the system's other browsers). The calls are made on the UI thread (Java's main
-//! thread); the callbacks come back as `nativeCommand` with the session's id and `nativePlay` with the items' numbers,
-//! on the main looper too, and reach the binding through a queue its dispatcher reads (so they run in the loop's
-//! turn, as every event).
+//! Nucleus's AndroidMediaSession): Media3's `MediaLibrarySession` of `:kompoz-media-session` (this library's own
+//! Gradle module, stage 20; whichever engine plays) — KompozMediaSession showing a binding's playback in it,
+//! KompozMediaLibrary its browsable tree (sent as android/library.rs's JSON), KompozPlaybackService publishing it
+//! (Media3's media notification, background playback, Android Auto's and the system's other browsers). The calls are
+//! made on the UI thread (Java's main thread); the callbacks come back as `nativeCommand` with the session's id and
+//! `nativePlay` with the items' numbers, on the main looper too, and reach the binding through a queue its dispatcher
+//! reads (so they run in the loop's turn, as every event).
 //!
-//! Without `:kompoz-media` in the app the platform's session is the desktop's (kompoz-media-control's), which has no
-//! backend here, and the library is none: nothing is shown, as Nucleus without its service.
+//! Without `:kompoz-media-session` in the app the platform's session is the desktop's (kompoz-media-control's), which
+//! has no backend here, and the library is none: nothing is shown, as Nucleus without its service.
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
 
@@ -66,17 +66,17 @@ fn senders<R>(f: impl FnOnce(&mut HashMap<jlong, UiSender<SessionCommand>>) -> R
 }
 
 /// KompozMediaSession found and its native registered (JNI_OnLoad, where the app's classes are), the platform's
-/// session set; without it (no `:kompoz-media` in the app) nothing.
+/// session set; without it (no `:kompoz-media-session` in the app) nothing.
 pub(crate) fn load(env: &Env<'_>) {
     let found = (|| {
-        let class = env.find_class(c"dev/kompozr/media/KompozMediaSession")?;
+        let class = env.find_class(c"dev/kompozr/media/session/KompozMediaSession")?;
         let m = |name: &CStr, signature: &CStr| env.method(&class, name, signature);
         let s = |name: &CStr, signature: &CStr| env.static_method(&class, name, signature);
-        let library = env.find_class(c"dev/kompozr/media/KompozMediaLibrary")?;
-        let check = env.find_class(c"dev/kompozr/media/KompozMediaLibraryCheck")?;
+        let library = env.find_class(c"dev/kompozr/media/session/KompozMediaLibrary")?;
+        let check = env.find_class(c"dev/kompozr/media/session/KompozMediaLibraryCheck")?;
         let java = Java {
             attach: s(c"attach", c"(Landroid/content/Context;)V")?,
-            create: s(c"create", c"(J)Ldev/kompozr/media/KompozMediaSession;")?,
+            create: s(c"create", c"(J)Ldev/kompozr/media/session/KompozMediaSession;")?,
             show: m(c"show", c"([B[B[BZJJZZ)V")?,
             release: m(c"release", c"()V")?,
             control: m(c"control", c"(IJ)[B")?,
@@ -93,7 +93,9 @@ pub(crate) fn load(env: &Env<'_>) {
         (env.register_natives(&class, &natives) && env.register_natives(&library, &library_natives)).then_some(java)
     })();
     let Some(java) = found else {
-        log_line("kompoz: no KompozMediaSession (no :kompoz-media in the app): the system's media controls are off");
+        log_line(
+            "kompoz: no KompozMediaSession (no :kompoz-media-session in the app): the system's media controls are off",
+        );
         return;
     };
     let _ = JAVA.set(java);

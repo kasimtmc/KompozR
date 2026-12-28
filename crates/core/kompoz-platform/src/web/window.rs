@@ -296,6 +296,11 @@ impl PlatformCallbacks for WebCallbacks {
         Some(Arc::new(sys::request_frame))
     }
 
+    /// (stage 20) The app's night mode: the page's `color-scheme`, the text toolbar's look.
+    fn night_mode_changed(&self, mode: kompoz_ui::night_mode::NightMode) {
+        sys::set_night_mode(mode);
+    }
+
     /// The text area over the field (its area from px to CSS pixels), its keyboard for the field's options, the
     /// field's text and selection in it; or let go of (the on-screen keyboard hidden).
     fn text_input(&self, active: bool, area: Rect, state: &TextEditState, options: &ImeOptions) {
@@ -317,6 +322,7 @@ impl PlatformCallbacks for WebCallbacks {
         if let Some(c) = contents {
             sys::text_set(&c.text, c.start, c.end);
         }
+        tell_field(active.then_some(state));
         // (A field that doesn't show the on-screen keyboard still takes the typing: its text area focused with
         // `inputmode=none`.)
         let kind = keyboard_kind(options);
@@ -338,6 +344,7 @@ impl PlatformCallbacks for WebCallbacks {
         if let Some(c) = self.shared.text_area.borrow_mut().field(state) {
             sys::text_set(&c.text, c.start, c.end);
         }
+        tell_field(Some(state));
         self.shared.field_place.borrow_mut().1 = state.clone();
         self.shared.place_text_area();
     }
@@ -560,6 +567,7 @@ impl Platform for WebWindow {
             dark_theme: page.dark,
             language: preferred_language().unwrap_or_default(),
             title_bar: None,
+            shadow_margin: [0; 4], // (the page's canvas: no window of its own)
         }
     }
 
@@ -689,36 +697,35 @@ impl Platform for WebWindow {
     }
 
     /// (stage 19) Document Picture-in-Picture where the browser has it (Chromium's): the canvas moved into the
-    /// browser's picture-in-picture window.
+    /// browser's picture-in-picture window. (stage 20 U2: kompoz-pip's part of the page's glue.)
+    #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
-        if self.owns_canvas() && sys::pip_supported() {
+        if self.owns_canvas() && document_pip().is_some_and(|d| (d.supported)()) {
             crate::app::PipChange::InPlace
         } else {
             crate::app::PipChange::Unsupported
         }
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
-        if !self.owns_canvas() {
-            return;
-        }
+        let Some(document) = document_pip().filter(|_| self.owns_canvas()) else { return };
         match pip {
             Some(p) => {
-                if sys::pip_enter(p.width as f64, p.height as f64) {
+                if (document.enter)(p.width as f64, p.height as f64) {
                     // (asked: a refusal — no user activation — is told back as it comes, the core out of it again)
                     self.shared.page.borrow_mut().pip = true;
                 }
             }
-            None => {
-                sys::pip_leave();
-            }
+            None => (document.leave)(),
         }
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture_auto(&mut self, pip: Option<&crate::app::PipWindow>) {
-        if self.owns_canvas() {
+        if let Some(document) = document_pip().filter(|_| self.owns_canvas()) {
             let (w, h) = pip.map_or((0.0, 0.0), |p| (p.width as f64, p.height as f64));
-            sys::pip_auto(w, h);
+            (document.auto)(w, h);
         }
     }
 
@@ -734,4 +741,24 @@ impl Platform for WebWindow {
         sys::file_save(path, bytes);
         true
     }
+}
+
+/// (stage 20) The focused field as the app told it (none: no field) told to the page, its offsets UTF-16 (sys.rs's
+/// `field_state`: what `web test` checks an input method's composition by). A long field's isn't (its copy at each
+/// change would cost): the page is told none.
+fn tell_field(state: Option<&TextEditState>) {
+    match state.filter(|s| s.text.len() <= super::ime::WINDOW) {
+        Some(state) => {
+            let at = |byte: usize| super::ime::utf16_offset(&state.text, byte);
+            let composition = state.composition.map(|(a, b)| (at(a), at(b)));
+            sys::field_state(&state.text, (at(state.selection_start), at(state.selection_end)), composition);
+        }
+        None => sys::field_state("", (0, 0), None),
+    }
+}
+
+/// (stage 20 U2) The browser's own picture-in-picture, as kompoz-pip gave it (none without the library).
+#[cfg(feature = "picture-in-picture")]
+fn document_pip() -> Option<crate::app::DocumentPip> {
+    crate::app::pip_backend().and_then(|b| b.document)
 }

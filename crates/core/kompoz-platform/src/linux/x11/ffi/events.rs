@@ -101,6 +101,10 @@ pub enum Decoded {
     Mapping {
         request: i32,
     },
+    /// (stage 20) A window followed (its StructureNotify selected) was destroyed: an XSETTINGS manager's.
+    Destroy {
+        window: Window,
+    },
     /// An extension's (XInput 2's: [`Display::xi_event`]; XRandR's: [`Display::is_randr_event`]).
     Other,
 }
@@ -160,6 +164,8 @@ impl XEvent {
                 },
                 SELECTION_CLEAR => Decoded::SelectionClear { selection: e.selection_clear.selection },
                 MAPPING_NOTIFY => Decoded::Mapping { request: e.mapping.request },
+                // (XDestroyWindowEvent: its `event`, where XAnyEvent's window is, the window followed itself)
+                DESTROY_NOTIFY => Decoded::Destroy { window: e.any.window },
                 _ => Decoded::Other,
             }
         }

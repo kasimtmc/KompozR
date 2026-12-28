@@ -461,7 +461,10 @@ impl Gen<'_, '_> {
 
     /// A trait's path by its Rust name and type arguments (`PlateOpen`, `Feed<i32>`).
     pub(super) fn ancestor_trait_named(&mut self, t: &str, args: &[Type], span: Span) -> TokenStream {
-        let i = ident(t, span);
+        let i = self.outside_trait(t, span).unwrap_or_else(|| {
+            let i = ident(t, span);
+            quote!(#i)
+        });
         let a: Vec<TokenStream> = args.iter().map(|x| self.type_arg(x)).collect();
         if a.is_empty() { quote_spanned!(span=> #i) } else { quote_spanned!(span=> #i<#(#a),*>) }
     }
@@ -492,12 +495,12 @@ impl Gen<'_, '_> {
                     }
                 }
                 SuperKind::Base(b) => {
-                    if let Some(x) = api_sig(b.rust, name, arity, a.kind.clone()) {
+                    if let Some(x) = api_sig(b.rust, name, arity, a.kind.clone(), &self.outside_paths()) {
                         return Some(x);
                     }
                 }
                 SuperKind::Api(t) => {
-                    if let Some(x) = api_sig(t, name, arity, a.kind.clone()) {
+                    if let Some(x) = api_sig(t, name, arity, a.kind.clone(), &self.outside_paths()) {
                         return Some(x);
                     }
                 }
@@ -514,6 +517,7 @@ impl Gen<'_, '_> {
         span: Span,
     ) -> Vec<TokenStream> {
         let mut out = Vec::new();
+        let paths = self.outside_paths();
         for (name, arity, body, _) in overrides {
             let Some(item) = index::lookup(name)
                 .iter()
@@ -521,7 +525,7 @@ impl Gen<'_, '_> {
             else {
                 continue;
             };
-            out.push(api_method(item, body.clone(), span));
+            out.push(api_method(item, body.clone(), &paths, span));
         }
         out
     }

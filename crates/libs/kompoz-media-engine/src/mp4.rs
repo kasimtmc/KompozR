@@ -73,6 +73,17 @@ pub enum Codec {
     Ac3 { config: Vec<u8> },
     /// Enhanced AC-3: its `dec3` box's body.
     Eac3 { config: Vec<u8> },
+    /// (stage 20) Opus: its `dOps` box's body ([`opus_config`]).
+    Opus { config: Vec<u8> },
+}
+
+/// (stage 20) A video's colours as a `colr` box of type `nclx` says them (ITU-T H.273's code points).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Nclx {
+    pub primaries: u16,
+    pub transfer: u16,
+    pub matrix: u16,
+    pub full_range: bool,
 }
 
 /// One track of an initialization segment.
@@ -89,6 +100,51 @@ pub struct TrackConfig {
     pub codec: Codec,
     /// ISO 639-2/T (`und` when unknown).
     pub language: String,
+    /// (stage 20) The turn a player shows the video at (degrees clockwise: 0, 90, 180, 270), its track's matrix.
+    pub rotation_degrees: i32,
+    /// (stage 20) The video's colours (a `colr` box in its sample entry), none: what its stream says.
+    pub colour: Option<Nclx>,
+    /// (stage 20) An edit moving the whole track (its `edts`): what is at this time (the track's timescale) is shown
+    /// at 0 — an encoder's priming left unplayed; none: no edit.
+    pub edit_media_time: Option<u64>,
+}
+
+impl TrackConfig {
+    /// (stage 20) A video track `id` of `codec`, `width` × `height`, timed in 90 kHz units.
+    pub fn video(id: u32, codec: Codec, width: u16, height: u16) -> TrackConfig {
+        TrackConfig {
+            id,
+            kind: TrackType::VIDEO,
+            timescale: 90_000,
+            width,
+            height,
+            channels: 0,
+            sample_rate: 0,
+            codec,
+            language: "und".into(),
+            rotation_degrees: 0,
+            colour: None,
+            edit_media_time: None,
+        }
+    }
+
+    /// (stage 20) A sound track `id` of `codec`, `channels` at `sample_rate`, timed in its samples.
+    pub fn audio(id: u32, codec: Codec, sample_rate: u32, channels: u16) -> TrackConfig {
+        TrackConfig {
+            id,
+            kind: TrackType::AUDIO,
+            timescale: sample_rate.max(1),
+            width: 0,
+            height: 0,
+            channels,
+            sample_rate,
+            codec,
+            language: "und".into(),
+            rotation_degrees: 0,
+            colour: None,
+            edit_media_time: None,
+        }
+    }
 }
 
 /// One sample of a fragment.
@@ -153,7 +209,20 @@ pub fn init_segment(tracks: &[TrackConfig]) -> Vec<u8> {
 }
 
 fn matrix(w: &mut BoxWriter) {
-    for v in [0x0001_0000, 0, 0, 0, 0x0001_0000, 0, 0, 0, 0x4000_0000u32] {
+    turned_matrix(w, 0);
+}
+
+/// A track's matrix turning its picture `degrees` clockwise (ISO 14496-12's 8.2.2.3, 16.16 fixed point; what
+/// Media3's muxer writes).
+fn turned_matrix(w: &mut BoxWriter, degrees: i32) {
+    let (one, minus) = (0x0001_0000u32, 0xffff_0000u32);
+    let (a, b, c, d) = match degrees.rem_euclid(360) {
+        90 => (0, one, minus, 0),
+        180 => (minus, 0, 0, minus),
+        270 => (0, minus, one, 0),
+        _ => (one, 0, 0, one),
+    };
+    for v in [a, b, 0, c, d, 0, 0, 0, 0x4000_0000u32] {
         w.u32(v);
     }
 }
@@ -172,10 +241,22 @@ fn trak(w: &mut BoxWriter, t: &TrackConfig) {
     w.u16(0);
     w.u16(if video { 0 } else { 0x0100 });
     w.u16(0);
-    matrix(w);
+    turned_matrix(w, if video { t.rotation_degrees } else { 0 });
     w.u32(if video { u32::from(t.width) << 16 } else { 0 });
     w.u32(if video { u32::from(t.height) << 16 } else { 0 });
     w.end(tkhd);
+    if let Some(media_time) = t.edit_media_time {
+        // (one edit of no duration: the whole timeline moved, as fragmented files say an encoder's delay)
+        let edts = w.begin(b"edts");
+        let elst = w.begin_full(b"elst", 1, 0);
+        w.u32(1);
+        w.u64(0);
+        w.u64(media_time);
+        w.u16(1);
+        w.u16(0);
+        w.end(elst);
+        w.end(edts);
+    }
     let mdia = w.begin(b"mdia");
     let mdhd = w.begin_full(b"mdhd", 0, 0);
     w.u32(0);
@@ -255,12 +336,22 @@ fn sample_entry(w: &mut BoxWriter, t: &TrackConfig) {
             let c = w.begin(cfg);
             w.bytes(config);
             w.end(c);
+            if let Some(n) = t.colour {
+                let colr = w.begin(b"colr");
+                w.bytes(b"nclx");
+                w.u16(n.primaries);
+                w.u16(n.transfer);
+                w.u16(n.matrix);
+                w.u8(if n.full_range { 0x80 } else { 0 });
+                w.end(colr);
+            }
             w.end(e);
         }
-        Codec::Aac { .. } | Codec::Mp3 | Codec::Ac3 { .. } | Codec::Eac3 { .. } => {
+        Codec::Aac { .. } | Codec::Mp3 | Codec::Ac3 { .. } | Codec::Eac3 { .. } | Codec::Opus { .. } => {
             let kind: &[u8; 4] = match t.codec {
                 Codec::Ac3 { .. } => b"ac-3",
                 Codec::Eac3 { .. } => b"ec-3",
+                Codec::Opus { .. } => b"Opus",
                 _ => b"mp4a",
             };
             let e = w.begin(kind);
@@ -279,6 +370,11 @@ fn sample_entry(w: &mut BoxWriter, t: &TrackConfig) {
                 }
                 Codec::Eac3 { config } => {
                     let b = w.begin(b"dec3");
+                    w.bytes(config);
+                    w.end(b);
+                }
+                Codec::Opus { config } => {
+                    let b = w.begin(b"dOps");
                     w.bytes(config);
                     w.end(b);
                 }
@@ -362,6 +458,52 @@ pub fn fragment(sequence: u32, runs: &[TrackRun]) -> Vec<u8> {
         at = w.out.len();
     }
     w.end(mdat);
+    w.out
+}
+
+/// (stage 20) A sync sample a fragmented file's index points at: its presentation time (the track's timescale), the
+/// offset of the `moof` holding it in the file, and its place there (its `traf`, `trun` and sample, from 1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RandomAccess {
+    pub time: u64,
+    pub moof_offset: u64,
+    pub traf: u32,
+    pub trun: u32,
+    pub sample: u32,
+}
+
+/// (stage 20) A fragmented file's index (ISO 14496-12's 8.8.9–8.8.11): an `mfra` of one `tfra` per track (version
+/// 1: 64-bit times and offsets; the numbers in as few bytes as their largest takes), then its `mfro` (the `mfra`'s
+/// size, for a reader seeking from the file's end).
+pub fn mfra(tracks: &[(u32, Vec<RandomAccess>)]) -> Vec<u8> {
+    let mut w = BoxWriter::new();
+    let mfra = w.begin(b"mfra");
+    for (track_id, entries) in tracks {
+        let bytes = |n: fn(&RandomAccess) -> u32| {
+            let largest = entries.iter().map(n).max().unwrap_or(0);
+            (1..4u32).find(|b| u64::from(largest) < 1u64 << (8 * b)).unwrap_or(4)
+        };
+        let sizes = [bytes(|e| e.traf), bytes(|e| e.trun), bytes(|e| e.sample)];
+        let tfra = w.begin_full(b"tfra", 1, 0);
+        w.u32(*track_id);
+        w.u32(((sizes[0] - 1) << 4) | ((sizes[1] - 1) << 2) | (sizes[2] - 1));
+        w.u32(entries.len() as u32);
+        for e in entries {
+            w.u64(e.time);
+            w.u64(e.moof_offset);
+            for (value, size) in [e.traf, e.trun, e.sample].into_iter().zip(sizes) {
+                w.bytes(&value.to_be_bytes()[4 - size as usize..]);
+            }
+        }
+        w.end(tfra);
+    }
+    let size_at = w.out.len();
+    let mfro = w.begin_full(b"mfro", 0, 0);
+    w.u32(0);
+    w.end(mfro);
+    w.end(mfra);
+    let size = w.out.len() as u32;
+    w.out[size_at + 12..size_at + 16].copy_from_slice(&size.to_be_bytes());
     w.out
 }
 
@@ -733,6 +875,117 @@ pub fn aac_config(object_type: u8, frequency_index: u8, channels: u8) -> Vec<u8>
     vec![(object_type << 3) | (frequency_index >> 1), ((frequency_index & 1) << 7) | (channels << 3)]
 }
 
+/// (stage 20) An `HEVCDecoderConfigurationRecord` (ISO 14496-15's 8.3.3) of a stream's parameter sets (NAL units
+/// without start codes): its profile, tier, level, chroma format and depths read from the first SPS, NAL units of 4
+/// bytes' length. None without an SPS that reads.
+pub fn hevc_config(vps: &[&[u8]], sps: &[&[u8]], pps: &[&[u8]]) -> Option<Vec<u8>> {
+    use crate::probe::codec::Bits;
+    let rbsp = kompoz_video::dynamic::unescape(sps.first()?.get(2..)?);
+    let mut b = Bits::new(&rbsp);
+    b.u(4)?;
+    let sub_layers = b.u(3)? as usize;
+    let nested = b.u(1)?;
+    // (the general profile, tier and level: 12 bytes as they are)
+    let general = rbsp.get(1..13)?.to_vec();
+    b.skip(96)?;
+    let mut present = Vec::new();
+    for _ in 0..sub_layers {
+        present.push((b.flag()?, b.flag()?));
+    }
+    if sub_layers > 0 {
+        b.skip(2 * (8 - sub_layers))?;
+    }
+    for (profile, level) in present {
+        b.skip(if profile { 88 } else { 0 } + if level { 8 } else { 0 })?;
+    }
+    b.ue()?;
+    let chroma = b.ue()?.min(3);
+    if chroma == 3 {
+        b.u(1)?;
+    }
+    b.ue()?;
+    b.ue()?;
+    if b.flag()? {
+        for _ in 0..4 {
+            b.ue()?;
+        }
+    }
+    let (luma, chroma_depth) = (b.ue()?.min(7), b.ue()?.min(7));
+    let mut c = vec![1];
+    c.extend_from_slice(&general);
+    c.extend_from_slice(&[0xf0, 0x00, 0xfc, 0xfc | chroma as u8, 0xf8 | luma as u8, 0xf8 | chroma_depth as u8, 0, 0]);
+    c.push((((sub_layers as u8) + 1) << 3) | ((nested as u8) << 2) | 3);
+    let arrays: Vec<(u8, &[&[u8]])> =
+        [(32u8, vps), (33, sps), (34, pps)].into_iter().filter(|(_, units)| !units.is_empty()).collect();
+    c.push(arrays.len() as u8);
+    for (kind, units) in arrays {
+        c.push(0x80 | kind);
+        c.extend_from_slice(&(units.len() as u16).to_be_bytes());
+        for u in units {
+            c.extend_from_slice(&(u.len() as u16).to_be_bytes());
+            c.extend_from_slice(u);
+        }
+    }
+    Some(c)
+}
+
+/// (stage 20) The body of an `Opus` sample entry's `dOps` box (the Opus in ISO BMFF spec's 4.3.2): mapping family 0
+/// (mono or stereo).
+pub fn opus_config(channels: u8, pre_skip: u16, input_sample_rate: u32) -> Vec<u8> {
+    let mut c = vec![0, channels];
+    c.extend_from_slice(&pre_skip.to_be_bytes());
+    c.extend_from_slice(&input_sample_rate.to_be_bytes());
+    c.extend_from_slice(&[0, 0, 0]);
+    c
+}
+
+/// (stage 20) The `dOps` body of an Ogg Opus identification header (`OpusHead`, RFC 7845's 5.1: little-endian where
+/// `dOps` is big-endian; a channel mapping table kept as it is). None if it isn't one.
+pub fn opus_config_of_head(head: &[u8]) -> Option<Vec<u8>> {
+    if head.len() < 19 || &head[..8] != b"OpusHead" {
+        return None;
+    }
+    let mut c = vec![0, head[9]];
+    c.extend_from_slice(&u16::from_le_bytes([head[10], head[11]]).to_be_bytes());
+    c.extend_from_slice(&u32::from_le_bytes([head[12], head[13], head[14], head[15]]).to_be_bytes());
+    c.extend_from_slice(&i16::from_le_bytes([head[16], head[17]]).to_be_bytes());
+    c.push(head[18]);
+    c.extend_from_slice(&head[19..]);
+    Some(c)
+}
+
+/// (stage 20) An access unit of H.264 or HEVC as MP4 holds it: its NAL units each after its length in 4 bytes (an
+/// encoder's Annex B start codes replaced; already so: as it is).
+/// (stage 20) An H.264 or HEVC encoder's parameter sets in Annex B (MediaCodec's `csd-0` and `csd-1`, joined) as
+/// the MP4 sample entry's codec: `avcC` from its SPS and PPS, `hvcC` from its VPS, SPS and PPS. None without an
+/// SPS.
+pub fn video_codec_of_parameter_sets(hevc: bool, annex_b: &[u8]) -> Option<Codec> {
+    let units = kompoz_video::dynamic::nal_units(annex_b, 4);
+    if hevc {
+        let of = |kind: u8| -> Vec<&[u8]> {
+            units.iter().copied().filter(|u| u.first().is_some_and(|b| (b >> 1) & 0x3f == kind)).collect()
+        };
+        let config = hevc_config(&of(32), &of(33), &of(34))?;
+        Some(Codec::Hevc { config })
+    } else {
+        let sps = units.iter().copied().find(|u| u.first().is_some_and(|b| b & 0x1f == 7))?;
+        let pps: Vec<&[u8]> = units.iter().copied().filter(|u| u.first().is_some_and(|b| b & 0x1f == 8)).collect();
+        Some(Codec::Avc { config: avc_config(sps, &pps) })
+    }
+}
+
+pub fn length_prefixed(access_unit: &[u8]) -> Vec<u8> {
+    if !(access_unit.starts_with(&[0, 0, 1]) || access_unit.starts_with(&[0, 0, 0, 1])) {
+        return access_unit.to_vec();
+    }
+    let mut out = Vec::with_capacity(access_unit.len() + 16);
+    for nal in kompoz_video::dynamic::nal_units(access_unit, 4) {
+        out.extend_from_slice(&(nal.len() as u32).to_be_bytes());
+        out.extend_from_slice(nal);
+    }
+    out
+}
+
 /// AAC's sampling frequencies by index.
 pub const AAC_FREQUENCIES: [u32; 13] =
     [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
@@ -742,31 +995,32 @@ mod tests {
     use super::*;
 
     fn avc_track() -> TrackConfig {
-        TrackConfig {
-            id: 1,
-            kind: TrackType::VIDEO,
-            timescale: 90000,
-            width: 320,
-            height: 240,
-            channels: 0,
-            sample_rate: 0,
-            codec: Codec::Avc { config: avc_config(&[0x67, 0x42, 0xc0, 0x14, 0xaa], &[&[0x68, 0xce]]) },
-            language: "und".into(),
-        }
+        TrackConfig::video(
+            1,
+            Codec::Avc { config: avc_config(&[0x67, 0x42, 0xc0, 0x14, 0xaa], &[&[0x68, 0xce]]) },
+            320,
+            240,
+        )
+    }
+
+    #[test]
+    fn an_encoders_parameter_sets_become_its_sample_entrys_configuration() {
+        // (MediaCodec's csd-0 and csd-1: the SPS and PPS with their start codes; an access unit made length-prefixed)
+        let sets = [&[0, 0, 0, 1, 0x67, 0x42, 0xc0, 0x14, 0xaa][..], &[0, 0, 0, 1, 0x68, 0xce]].concat();
+        let Some(Codec::Avc { config }) = video_codec_of_parameter_sets(false, &sets) else { panic!("no avcC") };
+        assert_eq!(config, avc_config(&[0x67, 0x42, 0xc0, 0x14, 0xaa], &[&[0x68, 0xce]]));
+        assert!(video_codec_of_parameter_sets(false, &[0, 0, 0, 1, 0x68, 0xce]).is_none());
+        assert_eq!(
+            length_prefixed(&[0, 0, 0, 1, 0x65, 1, 2, 0, 0, 1, 0x06, 3]),
+            [0, 0, 0, 3, 0x65, 1, 2, 0, 0, 0, 2, 0x06, 3]
+        );
     }
 
     #[test]
     fn an_init_segment_reads_back() {
         let aac = TrackConfig {
-            id: 2,
-            kind: TrackType::AUDIO,
-            timescale: 48000,
-            channels: 2,
-            sample_rate: 48000,
-            codec: Codec::Aac { config: aac_config(2, 3, 2) },
             language: "eng".into(),
-            width: 0,
-            height: 0,
+            ..TrackConfig::audio(2, Codec::Aac { config: aac_config(2, 3, 2) }, 48000, 2)
         };
         let init = init_segment(&[avc_track(), aac]);
         let top: Vec<[u8; 4]> = boxes(&init).iter().map(|b| b.kind).collect();

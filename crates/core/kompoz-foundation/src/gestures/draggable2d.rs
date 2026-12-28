@@ -1,6 +1,10 @@
 //! Dragging both ways, as Compose's Draggable2D.kt: a [`Draggable2DState`] takes 2D drag deltas inside a mutation
 //! ([`Draggable2DState::drag_block`]); `Modifier.draggable2d` gives it the user's drags, any way they go (a drag
 //! gesture node with no orientation: [`DragGestureCore`] as `draggable`'s).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/gestures/Draggable2D.kt`
+//! (Copyright 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 // (Compose's parameter lists: the methods of a `#[named]` trait carry no attributes of their own)
 #![allow(clippy::too_many_arguments)]

@@ -15,7 +15,7 @@
 //! text verbatim, at its line and column) and the `kompoz_file!("…")` ones; each file's `pub` items are read by
 //! [`rust_items`]. A file is read as rustc reads it: no byte order mark, LF line ends.
 
-use super::{ModuleSource, ModuleTable, private_items, rust_items};
+use super::{ModuleSource, ModuleTable, default_impls, private_items, rust_items};
 use crate::pos::Pos;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -281,6 +281,8 @@ struct Walker<'a> {
     stamps: Vec<(PathBuf, Stamp)>,
     canonical: HashSet<PathBuf>,
     visited: HashSet<PathBuf>,
+    /// (stage 20) The types the crate implements `Default` for by hand ([`default_impls`]).
+    defaults: HashSet<String>,
 }
 
 impl<'a> Walker<'a> {
@@ -291,11 +293,23 @@ impl<'a> Walker<'a> {
             stamps: Vec::new(),
             canonical: HashSet::new(),
             visited: HashSet::new(),
+            defaults: HashSet::new(),
         }
     }
 
     fn finish(mut self, root: PathBuf, probes: &[(PathBuf, Stamp)]) -> Scanned {
         self.stamps.extend(probes.iter().cloned());
+        // ((stage 20) a struct of Kotlin's properties with an `impl Default` of the crate's: its omitted fields that
+        // `Default`'s, as a derived one's are)
+        for it in self.table.rust.iter_mut().filter(|i| {
+            i.flags & crate::index::flags::RECORD != 0
+                && i.kind == crate::index::Kind::Value
+                && self.defaults.contains(&i.rust)
+        }) {
+            for p in &mut it.params {
+                p.default = Some("Default::default()".to_string());
+            }
+        }
         Scanned { table: self.table, root, stamps: self.stamps, canonical: self.canonical }
     }
 
@@ -315,6 +329,7 @@ impl<'a> Walker<'a> {
         let Some(src) = read_source(path) else { return };
         self.table.files.push(path.to_path_buf());
         self.table.rust.extend(rust_items(&src, module));
+        self.defaults.extend(default_impls(&src));
         self.table.private.extend(private_items(&src, module).into_iter().map(|i| (canonical.clone(), i)));
         self.canonical.insert(canonical);
         let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -477,7 +492,7 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// A `kompoz_file!("…")`'s `.kt` file, relative to the manifest's directory.
+    /// A `kompoz_file!("…")`'s `.kr` file, relative to the manifest's directory.
     /// (stage 17 K10) A macro call at `offset` of the file `path`, in `module`.
     fn call(&mut self, path: &Path, src: &str, offset: usize, module: &str, kt: Option<PathBuf>) {
         let file = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
@@ -486,6 +501,10 @@ impl<'a> Walker<'a> {
     }
 
     fn kt_file(&mut self, name: &str) {
+        // (a `.kt` file isn't read: `kompoz_file!` refuses it, saying to rename it to `.kr`)
+        if crate::check_file_name(name).is_err() {
+            return;
+        }
         let path = self.manifest_dir.join(name);
         self.stamps.push((path.clone(), stamp(&path)));
         let Some(text) = read_source(&path) else { return };
@@ -519,7 +538,7 @@ pub struct RustFileKotlin {
     /// Each `kompoz!` invocation's text: byte offsets from just after its opening delimiter to just before its
     /// closing one (what the macro reads), in order.
     pub blocks: Vec<std::ops::Range<usize>>,
-    /// Each `kompoz_file!("…")`: the `.kt` file's path as written (relative to the crate's directory), and the
+    /// Each `kompoz_file!("…")`: the `.kr` file's path as written (relative to the crate's directory), and the
     /// byte range of its string literal.
     pub kt_files: Vec<(String, std::ops::Range<usize>)>,
 }
@@ -940,17 +959,22 @@ mod tests {
     }
 
     #[test]
-    fn kompoz_file_reads_the_kt() {
+    fn kompoz_file_reads_the_kr() {
         let c = TempCrate::new(&[
             ("Cargo.toml", MANIFEST),
-            ("src/main.rs", "kompoz_file!(\"src/ui.kt\");\n// kompoz_file!(\"src/gone.kt\");\nfn main() {}"),
-            ("src/ui.kt", "\u{feff}fun Ui() {\r\n}\r\n"),
+            (
+                "src/main.rs",
+                "kompoz_file!(\"src/ui.kr\");\n// kompoz_file!(\"src/gone.kr\");\nkompoz_file!(\"src/old.kt\");\nfn main() {}",
+            ),
+            ("src/ui.kr", "\u{feff}fun Ui() {\r\n}\r\n"),
+            // (a `.kt` file isn't read: the macro refuses it)
+            ("src/old.kt", "fun Old() {}\n"),
         ]);
         let t = scan(&c.0, Some("demo_app"), None);
         assert_eq!(t.sources.len(), 1);
         let s = &t.sources[0];
         assert_eq!((s.text.as_str(), s.base, s.kt_file), ("fun Ui() {\n}\n", Pos::start(1, 1), true));
-        assert_eq!(t.files, [c.0.join("src/main.rs"), c.0.join("src/ui.kt")]);
+        assert_eq!(t.files, [c.0.join("src/main.rs"), c.0.join("src/ui.kr")]);
     }
 
     #[test]
@@ -965,12 +989,12 @@ mod tests {
     #[test]
     fn one_files_kotlin_for_an_editor() {
         let src = "macro_rules! m { () => { kompoz! { no } } }\n// kompoz! { no }\nconst S: &str = \"kompoz! { no }\";\n\
-                   kompoz! {\n    fun A() { f((x) }\n}\nkompoz_file!(\"src/ui.kt\");\nkompoz::kompoz!(fun B())\nkompoz! { open";
+                   kompoz! {\n    fun A() { f((x) }\n}\nkompoz_file!(\"src/ui.kr\");\nkompoz::kompoz!(fun B())\nkompoz! { open";
         let found = kotlin_in(src);
         let texts: Vec<&str> = found.blocks.iter().map(|b| &src[b.clone()]).collect();
         assert_eq!(texts, ["\n    fun A() { f((x) }\n", "fun B()"]);
         assert_eq!(found.kt_files.len(), 1);
-        assert_eq!((found.kt_files[0].0.as_str(), &src[found.kt_files[0].1.clone()]), ("src/ui.kt", "\"src/ui.kt\""));
+        assert_eq!((found.kt_files[0].0.as_str(), &src[found.kt_files[0].1.clone()]), ("src/ui.kr", "\"src/ui.kr\""));
         assert_eq!(pos_in(src, found.blocks[0].start), Pos::start(4, 10));
     }
 
@@ -1019,17 +1043,17 @@ mod tests {
 
     /// (stage 17 K10) Kotlin's `private` is the file's, Rust's the module's: the Kotlin a call translates sees the
     /// private functions of the Rust module the call is in, not a sibling inline module's (another module's, named
-    /// only through a path Kotlin doesn't write); a `.kt` file's call is found by the file.
+    /// only through a path Kotlin doesn't write); a `.kr` file's call is found by the file.
     #[test]
     fn private_functions_of_the_calls_module() {
         let lib = "fn at_root(text: &str) -> String { text.into() }\n\
                    kompoz! { fun a() = 1 }\n\
                    mod sibling {\n    fn in_sibling(text: &str) -> String { text.into() }\n}\n\
-                   mod screen {\n    fn in_screen(text: &str) -> String { text.into() }\n    kompoz_file!(\"ui.kt\");\n}\n";
-        let c = TempCrate::new(&[("Cargo.toml", MANIFEST), ("src/lib.rs", lib), ("ui.kt", "fun b() = 2\n")]);
+                   mod screen {\n    fn in_screen(text: &str) -> String { text.into() }\n    kompoz_file!(\"ui.kr\");\n}\n";
+        let c = TempCrate::new(&[("Cargo.toml", MANIFEST), ("src/lib.rs", lib), ("ui.kr", "fun b() = 2\n")]);
         let t = scan(&c.0, Some("demo_app"), None);
         let file = c.0.join("src/lib.rs").canonicalize().unwrap();
-        let kt = c.0.join("ui.kt").canonicalize().unwrap();
+        let kt = c.0.join("ui.kr").canonicalize().unwrap();
         let calls: Vec<(u32, &str, bool)> =
             t.calls.iter().map(|c| (c.line, c.module.as_str(), c.kt.is_some())).collect();
         assert_eq!(calls, [(2, "", false), (8, "screen", true)]);
@@ -1058,5 +1082,46 @@ mod tests {
         let at_root = rust(2).tokens.to_string().replace(' ', "");
         assert!(at_root.contains("at_root(&"), "{at_root}");
         assert!(!at_root.contains("in_screen(&") && !at_root.contains("in_sibling(&"), "{at_root}");
+    }
+
+    /// (stage 20) A struct of Kotlin's properties is Kotlin's data class: built with its fields named or in order, the
+    /// rest its `Default`'s — a derived one, or an `impl Default` in another file of the crate —, copied; one without
+    /// `Default` needs every field, the error naming those missing.
+    #[test]
+    fn structs_of_kotlin_properties_are_data_classes() {
+        let lib = "mod defaults;\n\
+                   #[derive(Clone, KotlinProperties)]\n#[kotlin(set)]\npub struct Settings { pub dark: bool, pub font_size: i32 }\n\
+                   #[derive(Clone, KotlinProperties)]\npub struct Span2 { pub start: i32, pub end: i32 }\n\
+                   #[derive(Clone, Default, KotlinProperties)]\npub struct Plain { pub a: i32, b: i32 }\n";
+        let defaults = "impl Default for crate::Settings {\n    fn default() -> Self { crate::Settings { dark: false, font_size: 14 } }\n}\n";
+        let c = TempCrate::new(&[("Cargo.toml", MANIFEST), ("src/lib.rs", lib), ("src/defaults.rs", defaults)]);
+        let t = scan(&c.0, Some("demo_app"), None);
+        let record =
+            |name: &str| t.rust.iter().find(|i| i.rust == name && i.kind == crate::index::Kind::Value).unwrap();
+        let settings = record("Settings");
+        assert_ne!(settings.flags & crate::index::flags::RECORD, 0);
+        let ps: Vec<(&str, &str, bool)> =
+            settings.params.iter().map(|p| (p.kotlin.as_str(), p.ty.as_str(), p.default.is_some())).collect();
+        assert_eq!(ps, [("dark", "bool", true), ("fontSize", "i32", true)]);
+        assert!(record("Span2").params.iter().all(|p| p.default.is_none()));
+        // (a private field: no data class, Kotlin can't give it)
+        assert_eq!(record("Plain").flags & crate::index::flags::RECORD, 0);
+        assert!(t.rust.iter().any(|i| i.rust == "font_size" && i.flags & crate::index::flags::SETTER != 0));
+        let opts = crate::Options { module: Some(Arc::new(t.clone())), ..Default::default() };
+        let text = "fun a() = Settings(fontSize = 16)\nfun b(s: Settings) = s.copy(dark = true)\n\
+                    fun c(s: Settings): Settings {\n    val d = s\n    d.dark = true\n    return d\n}\nfun e() = Span2(1, 2)\n";
+        let out = crate::translate(text, Pos::start(1, 1), &crate::OneSpan::default(), &opts);
+        assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+        let rust = out.tokens.to_string().replace(' ', "");
+        assert!(rust.contains("Settings{font_size:16,..::core::default::Default::default()}"), "{rust}");
+        assert!(rust.contains(".dark=true;"), "{rust}");
+        assert!(rust.contains("letmutd="), "{rust}");
+        assert!(rust.contains("Span2{start:1,end:2}"), "{rust}");
+        let out = crate::translate("fun f() = Span2(end = 2)\n", Pos::start(1, 1), &crate::OneSpan::default(), &opts);
+        let messages: Vec<&str> = out.diagnostics.iter().map(|d| d.message.as_str()).collect();
+        assert_eq!(
+            messages,
+            ["`Span2` needs `start` (its struct has no `Default` to take the properties left out from)"]
+        );
     }
 }

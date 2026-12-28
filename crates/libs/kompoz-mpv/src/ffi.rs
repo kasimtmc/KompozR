@@ -299,8 +299,9 @@ fn load_now() -> Result<Api, String> {
     Err(format!("libmpv isn't installed ({}): {}", names.join(", "), failures.join("; ")))
 }
 
-/// The folder an app's own libmpv is shipped in, beside its program (`cargo xtask package linux`'s AppImage and
-/// Flatpak: `lib/<package>/mpv/`).
+/// The folder an app's own libmpv is shipped in, beside its program (`kompoz package linux`'s AppImage and Flatpak:
+/// `lib/<package>/mpv/`): kompoz-api-index's `shipped::MPV_FOLDER`, the packaging's name (this library doesn't
+/// depend on that crate; the tests hold the two the same).
 pub const SHIPPED_FOLDER: &str = "mpv";
 
 /// The app's own libmpv beside its program, if it ships one (Linux's: elsewhere the system's loader looks beside the
@@ -314,7 +315,8 @@ fn shipped_beside() -> Option<String> {
     path.is_file().then(|| path.to_string_lossy().into_owned())
 }
 
-/// The file listing the libraries shipped with an app's libmpv, beside it (`cargo xtask package linux` writes it).
+/// The file listing the libraries shipped with an app's libmpv, beside it (`kompoz package linux` writes it):
+/// kompoz-api-index's `shipped::MPV_LIBRARIES` (held the same by the tests, as its text's reading: [`shipped_names`]).
 pub const SHIPPED_LIST: &str = "kompoz-mpv-libraries.txt";
 
 /// The libraries an app ships with its own libmpv (an AppImage's, a Flatpak's: `cargo xtask package linux`), opened
@@ -327,13 +329,18 @@ pub(crate) fn open_shipped(libmpv: &std::path::Path) -> Vec<String> {
     let Some(dir) = libmpv.parent() else { return Vec::new() };
     let Ok(list) = std::fs::read_to_string(dir.join(SHIPPED_LIST)) else { return Vec::new() };
     let mut failures = Vec::new();
-    for name in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+    for name in shipped_names(&list) {
         let path = dir.join(name);
         if let Err(why) = library::Library::open(&path.to_string_lossy()) {
             failures.push(why);
         }
     }
     failures
+}
+
+/// The libraries a [`SHIPPED_LIST`]'s text names, in its order (a name a line, `#` a comment).
+pub(crate) fn shipped_names(list: &str) -> impl Iterator<Item = &str> {
+    list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'))
 }
 
 /// The table of an opened library (kept open for the process: its functions are called until it ends).

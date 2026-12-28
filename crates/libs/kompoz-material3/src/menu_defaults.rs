@@ -10,6 +10,9 @@
 //! keeps hidden for binary compatibility (`selectableItemColorsLegacy`, `selectableItemVibrantColorsLegacy`, of
 //! `MenuItemColors`) can't be called from Kotlin and aren't ported; the deprecated `LabelWithSupportingText` is
 //! gone as in 1.6 (the items' `supporting_text`), and `Label` is 1.6's `DropdownMenuGroupLabel`.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/MenuDefaults.kt` (Copyright 2025 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::ColorScheme;
 use crate::internal::menu_position::DropdownMenuPositionProvider;

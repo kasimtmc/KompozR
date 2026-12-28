@@ -277,18 +277,18 @@ mod page {
     use super::{Decoder, SharedBytes, Shown};
     use crate::web::decoder_worker::FrameHeader;
     use crate::web::sys;
-    use kompoz_media_engine::audio::{AudioEffects, SilenceSkipper};
+    use kompoz_media_engine::audio::{AudioEffects, AudioTap, SilenceSkipper};
     use kompoz_media_engine::software_video::demux::{Demuxed, VideoDemuxer};
     use kompoz_media_engine::software_video::sound::{
-        MediaClock, SoftwareSound, SoundDecoder, SoundEvent, SoundOutput, SoundTiming,
+        MediaClock, SoftwareSound, SoundDecoder, SoundEvent, SoundOutput, SoundSettings, SoundTiming,
     };
     use kompoz_media_engine::software_video::{
         CodedFrame, CodedSource, PresentationClock, PresenterEvent, SoftwareVideo, SoftwareVideoDecoder, SourceNext,
         WallClock,
     };
     use kompoz_media_engine::{
-        ColorRange, ColorTransfer, GpuVideoFrame, MediaInfo, PlaybackStats, SessionListener, TrackType, VideoBuffer,
-        VideoColor, VideoFrame, VideoOutput, VideoPixelFormat,
+        ColorRange, ColorTransfer, GpuVideoFrame, MediaInfo, MediaTrack, PlaybackStats, SessionListener, TrackType,
+        VideoBuffer, VideoColor, VideoFrame, VideoOutput, VideoPixelFormat,
     };
     use kompoz_video::software::StreamHints;
     use std::cell::{Cell, RefCell};
@@ -753,6 +753,8 @@ mod page {
         keys: RefCell<Option<VideoDemuxer>>,
         /// (stage 18) The sound KompozR plays where the element plays none.
         own: RefCell<Option<OwnSound>>,
+        /// (stage 20) Its processing (the session's tap: what a spectrum analyses of it).
+        effects: Arc<AudioEffects>,
         /// The picture has ended (the media ends once the sound KompozR plays has too).
         picture_ended: Cell<bool>,
         /// (stage 18) The sound alone (no picture: a sound-only file, an audio-only player).
@@ -825,6 +827,7 @@ mod page {
             which: Cell::new(decoder),
             keys: RefCell::new(None),
             own: RefCell::new(None),
+            effects: AudioEffects::new(),
             picture_ended: Cell::new(false),
             sound_only: false,
             volume: Cell::new(1.0),
@@ -872,8 +875,8 @@ mod page {
                 "no sound played"
             }
         ));
-        soft.tell_tracks();
-        soft.listener.on_ready(media);
+        // (its tracks, then ready: ExoPlayer's onTracksChanged before STATE_READY)
+        soft.listener.on_tracks_and_ready(soft.tracks(), media);
         Some(soft)
     }
 
@@ -917,6 +920,7 @@ mod page {
             which: Cell::new(Decoder::Wasm),
             keys: RefCell::new(None),
             own: RefCell::new(None),
+            effects: AudioEffects::new(),
             picture_ended: Cell::new(true),
             sound_only: true,
             volume: Cell::new(1.0),
@@ -932,8 +936,8 @@ mod page {
         let mime = soft.info.container.mime(soft.info.webm).replace("video/", "audio/");
         let media =
             MediaInfo { mime_type: Some(mime), has_audio: true, ..MediaInfo::new(soft.info.duration_us / 1000, 0, 0) };
-        soft.tell_tracks();
-        soft.listener.on_ready(media);
+        // (its tracks, then ready: ExoPlayer's onTracksChanged before STATE_READY)
+        soft.listener.on_tracks_and_ready(soft.tracks(), media);
         Some(soft)
     }
 
@@ -1036,14 +1040,17 @@ mod page {
                 decoder,
                 SoundTiming { preroll_us: codec.preroll_us(), end_us: stream.end_us },
                 clock.clone(),
-                AudioEffects::new(),
+                self.effects.clone(),
                 SilenceSkipper::new(),
                 SoundOutput::default(),
+                SoundSettings {
+                    volume: self.volume.get(),
+                    speed: f64::from_bits(self.clock.rate.load(Ordering::Acquire)) as f32,
+                    keep_pitch: true,
+                },
                 Box::new(move |ev| e.lock().unwrap_or_else(|e| e.into_inner()).push(ev)),
             );
             sound.seek(at);
-            sound.set_volume(self.volume.get());
-            sound.set_speed(f64::from_bits(self.clock.rate.load(Ordering::Acquire)) as f32, true);
             if self.playing.get() {
                 sound.play();
             }
@@ -1103,10 +1110,14 @@ mod page {
         }
 
         fn tell_tracks(&self) {
-            // (the one KompozR plays chosen; the element's as it was)
+            self.listener.on_tracks(self.tracks());
+        }
+
+        /// Its tracks: the one KompozR plays chosen; the element's as it was.
+        fn tracks(&self) -> Vec<MediaTrack> {
             let own = self.own.borrow().as_ref().map(|o| o.id);
             let sound = self.sound.get() || own.is_some();
-            let tracks = kompoz_media_engine::software_video::tracks_of(&self.info, own)
+            kompoz_media_engine::software_video::tracks_of(&self.info, own)
                 .into_iter()
                 .map(|mut t| {
                     if t.r#type == TrackType::AUDIO && own.is_none() {
@@ -1115,8 +1126,7 @@ mod page {
                     }
                     t
                 })
-                .collect();
-            self.listener.on_tracks(tracks);
+                .collect()
         }
 
         /// A turn of the loop: the decoding's due work done, the frames due shown, what happened told. Whether it
@@ -1426,6 +1436,11 @@ mod page {
             self.wake();
         }
 
+        /// (stage 20) The session's tap, fed by the sound KompozR plays (the element's has its own graph's).
+        pub(crate) fn set_audio_tap(&self, tap: Arc<AudioTap>) {
+            self.effects.set_tap(tap);
+        }
+
         /// (stage 18) The volume of the sound KompozR plays (the element's is set by the session).
         pub(crate) fn set_volume(&self, volume: f32) {
             self.volume.set(volume);
@@ -1703,9 +1718,15 @@ mod page {
         }
     }
 
-    /// The frame at `us` of a file's bytes decoded by KompozR's decoders, fitted to `max` (a thumbnail).
-    pub(crate) fn decode_thumbnail(bytes: Arc<Vec<u8>>, us: i64, max: i32) -> Option<VideoFrame> {
-        let frame = kompoz_media_engine::software_video::decode_frame(Box::new(SharedBytes(bytes)), us)?;
+    /// The frame at `us` of a file's bytes (or its key frame nearest it, by `mode`) decoded by KompozR's decoders,
+    /// fitted to `max` (a thumbnail).
+    pub(crate) fn decode_thumbnail(
+        bytes: Arc<Vec<u8>>,
+        us: i64,
+        mode: kompoz_media_engine::SeekMode,
+        max: i32,
+    ) -> Option<VideoFrame> {
+        let frame = kompoz_media_engine::software_video::decode_frame(Box::new(SharedBytes(bytes)), us, mode)?;
         let (w, h) = super::fit(frame.width, frame.height, max);
         if (w, h) == (frame.width, frame.height) {
             return Some(frame);

@@ -1,5 +1,6 @@
-//! Images decoded smaller as they are decoded (PNG, WebP; stage 19 WP-K): what comes out is what decoding the whole
-//! image and scaling it down gives (`scale_down`: the same averages, to the bit, for every kind of PNG and WebP), at
+//! Images decoded smaller as they are decoded (PNG, WebP; stage 19 WP-K; JPEG without DCT scaling, stage 20; GIF and
+//! BMP: tests/animation.rs, tests/image.rs): what comes out is what decoding the whole image and scaling it down gives
+//! (`scale_down`: the same averages, to the bit, for every kind of PNG, WebP and JPEG), at
 //! every size the request makes (odd sides too), turned as the file says; and an exact size (Coil's
 //! `Precision.EXACT`) is met exactly, its pixels near the whole image's area average.
 
@@ -261,6 +262,33 @@ fn a_rotated_png_is_decoded_smaller_by_its_upright_size() {
     let small = decode_image_oriented(&bytes, ImageRequestSize::new(5, 20, false), policy).expect("decodes");
     assert_eq!((small.width(), small.height()), (5, 20));
     assert!(stored(&small) == stored(&scale_down(&whole, 4)));
+}
+
+// ---- JPEG ---------------------------------------------------------------------------------------------------------
+
+/// Every JPEG of the tests (baseline, progressive, in scans of a component each, with restart markers, every sampling,
+/// gray, RGB, CMYK; one big enough for several threads), and one cut short.
+fn jpegs() -> Vec<(String, Vec<u8>)> {
+    let dir = format!("{}/tests/data/jpeg", env!("CARGO_MANIFEST_DIR"));
+    let mut names: Vec<String> = std::fs::read_dir(&dir)
+        .expect("the JPEGs")
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.ends_with(".jpg"))
+        .map(|name| format!("jpeg/{name}"))
+        .collect();
+    names.sort();
+    names.extend(["cmyk.jpg", "gray.jpg", "halves.jpg", "progressive.jpg", "rotated.jpg"].map(String::from));
+    let mut files: Vec<(String, Vec<u8>)> = names.into_iter().map(|name| (name.clone(), data(&name))).collect();
+    let whole = data("jpeg/2x2.jpg");
+    files.push(("cut short".into(), whole[..whole.len() - 250].to_vec()));
+    files
+}
+
+#[test]
+fn a_jpeg_decoded_smaller_without_dct_scaling_is_the_whole_one_scaled_down() {
+    for (name, bytes) in jpegs() {
+        same_as_scaled_down(&bytes, &name);
+    }
 }
 
 // ---- An exact size ------------------------------------------------------------------------------------------------

@@ -8,6 +8,10 @@
 //!
 //! The legacy `OnBackPressedDispatcher` (activity's, which activity-compose falls back to without a navigation event
 //! dispatcher owner) isn't KompozR's: the host always provides an owner.
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/activity/compose/PredictiveBackHandler.kt`
+//! (Copyright 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use kompoz_coroutines::{Channel, CoroutineScope, Flow, Job, flow, remember_coroutine_scope};
 use kompoz_lifecycle::{LifecycleStartEffect, LifecycleStartStopEffectScope};

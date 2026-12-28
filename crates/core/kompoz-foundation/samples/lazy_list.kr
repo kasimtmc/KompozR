@@ -1,0 +1,75 @@
+// Samples of kompoz-foundation's lazy lists, shown in the editors' documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import kotlinx.coroutines.launch
+
+@Sample(LazyColumn)
+@Kompozable
+fun LazyColumnSample() {
+    val itemsList = (0..5).toList()
+    val itemsIndexedList = listOf("A", "B", "C")
+    LazyColumn {
+        items(itemsList) { Text("Item is $it") }
+        item { Text("Single item") }
+        itemsIndexed(itemsIndexedList) { index, item -> Text("Item at index $index is $item") }
+    }
+}
+
+@Sample(LazyRow)
+@Kompozable
+fun LazyRowSample() {
+    val photos = (1..50).map { "Photo $it" }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item { Text("Recent", modifier = Modifier.padding(8.dp)) }
+        items(photos, key = { it }) { photo ->
+            Box(Modifier.size(96.dp).background(Color.LightGray), contentAlignment = Alignment.Center) {
+                Text(photo)
+            }
+        }
+    }
+}
+
+@Sample(rememberLazyListState)
+@Kompozable
+fun RememberLazyListStateSample() {
+    val state = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val showScrollToTop by remember { derivedStateOf { state.firstVisibleItemIndex > 0 } }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = state) {
+            items(100) { index -> Text("Item $index", modifier = Modifier.padding(16.dp)) }
+        }
+        if (showScrollToTop) {
+            Text(
+                "Back to top",
+                modifier = Modifier.align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .clickable { scope.launch { state.animateScrollToItem(0) } },
+            )
+        }
+    }
+}
+
+@Sample(rememberSnapFlingBehavior)
+@Kompozable
+fun RememberSnapFlingBehaviorSample() {
+    val state = rememberLazyListState()
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().height(160.dp),
+        state = state,
+        flingBehavior = rememberSnapFlingBehavior(lazyListState = state, snapPosition = SnapPosition.Center),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(20) { index ->
+            Box(Modifier.size(240.dp, 160.dp).background(Color.Cyan), contentAlignment = Alignment.Center) {
+                Text("Card ${index + 1}")
+            }
+        }
+    }
+}

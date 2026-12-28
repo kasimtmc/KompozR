@@ -1,4 +1,8 @@
 //! `Box`, as Compose's: its children one over the other, each where its alignment puts it.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/layout/Box.kt` (Copyright
+//! 2019 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use kompoz_graphics::{IntSize, LayoutDirection};
 use kompoz_runtime::{kompozable, remember_keyed};

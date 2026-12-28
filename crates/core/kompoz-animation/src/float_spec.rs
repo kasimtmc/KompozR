@@ -1,4 +1,7 @@
 //! Specs of one float (Compose's FloatAnimationSpec.kt): a spring and a tween.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/core/FloatAnimationSpec.kt` (Copyright 2019 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::MillisToNanos;
 use crate::easing::{Easing, FastOutSlowInEasing, easing_eq};

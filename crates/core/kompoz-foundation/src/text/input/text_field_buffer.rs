@@ -6,6 +6,10 @@
 //! Offsets are UTF-8 byte offsets (Compose's are UTF-16 units). An offset off a character boundary is moved to one:
 //! a replaced range covers whole characters (its start back, its end forward), a caret goes back, a selection
 //! covers whole characters.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/TextFieldBuffer.kt` (Copyright 2024 The Android Open Source Project, Apache
+//! License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::change_tracker::ChangeTracker;
 use super::internal::offset_mapping_calculator::OffsetMappingCalculator;

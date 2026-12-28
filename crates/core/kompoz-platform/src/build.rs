@@ -4,7 +4,9 @@
 //! starts, UTF-8 as the process's code page, Windows 10 and 11 as the systems it is made for, long paths, run as the
 //! user who starts it), its version information and its main thread's stack (8 MiB, as Linux's) — compiled by the
 //! toolchain's resource compiler (MinGW's `windres` or LLVM's for the GNU target; the Windows SDK's `rc.exe` or
-//! `llvm-rc` for MSVC's) and linked into the program's binaries. Nothing for the other targets.
+//! `llvm-rc` for MSVC's) and linked into the program's binaries; for the GNU target also MinGW's C++ runtime linked
+//! in where a dependency built with C++ asks for it, so the program imports none of MinGW's DLLs
+//! ([`static_cxx_runtime`]). Nothing for the other targets.
 //!
 //! ```text
 //! // build.rs, with `kompoz-platform = { path = "…", default-features = false }` among the build-dependencies
@@ -122,6 +124,9 @@ pub fn windows_resources(resources: &WindowsResources) {
     let rc = out.join("resources.rc");
     std::fs::write(&rc, lines.join("\n") + "\n").expect("resources.rc written");
     let compiled = if msvc { compile_msvc(&rc, &out) } else { compile_gnu(&rc, &out) };
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
+        static_cxx_runtime(&out);
+    }
     println!("cargo:rustc-link-arg-bins={}", compiled.display());
     if msvc {
         // (The manifest is the resource's: the linker makes none of its own beside it.)
@@ -132,6 +137,55 @@ pub fn windows_resources(resources: &WindowsResources) {
     println!("cargo:rustc-link-arg-bins={}", if msvc { "/STACK:8388608" } else { "-Wl,--stack,8388608" });
     println!("cargo:rerun-if-env-changed=RC");
     println!("cargo:rerun-if-env-changed=WINDRES");
+}
+
+/// (stage 20) The GNU target's C++ runtime linked into the program, not imported from MinGW's DLLs. A dependency
+/// built with C++ (cc's `cpp(true)`, a CMake build) asks for `-lstdc++`, which rustc passes after `-Bdynamic`: the
+/// linker takes MinGW's import library, `libstdc++.dll.a`, and the program then imports `libstdc++-6.dll` (and
+/// through it `libgcc_s_seh-1.dll` and `libwinpthread-1.dll`), which Windows doesn't have and `kompoz windows-dist`
+/// won't ship a program without. A copy of the toolchain's static `libstdc++.a`, alone in a folder of the build that
+/// the linker searches before the toolchain's own, is what `-lstdc++` finds instead (a dynamic search takes a static
+/// archive where a folder has no import library): its code is linked in. The rest of the runtime it needs, libgcc's
+/// unwinder and winpthreads, rustc links in statically already. libstdc++'s licence (the GPL with the GCC Runtime
+/// Library Exception) allows this for a program of any licence. Nothing changes where nothing asks for `-lstdc++`,
+/// nor where no MinGW C++ compiler is found (the build links as before; the dist's check says what is missing).
+fn static_cxx_runtime(out: &Path) {
+    let target = std::env::var("TARGET").unwrap_or_default();
+    let arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_else(|_| "x86_64".into());
+    // (the C++ compiler as cc-rs finds it — `CXX_<target>`, `TARGET_CXX`, `CXX` —, else MinGW-w64's for the target;
+    // the host's own `g++` only on a Windows host, where it is MinGW's)
+    let variables =
+        [format!("CXX_{target}"), format!("CXX_{}", target.replace('-', "_")), "TARGET_CXX".into(), "CXX".into()];
+    let mut compilers: Vec<PathBuf> = Vec::new();
+    for v in &variables {
+        println!("cargo:rerun-if-env-changed={v}");
+        compilers.extend(std::env::var_os(v).filter(|c| !c.is_empty()).map(PathBuf::from));
+    }
+    compilers.push(format!("{arch}-w64-mingw32-g++").into());
+    if cfg!(windows) {
+        compilers.push("g++".into());
+    }
+    let Some(archive) = compilers.iter().find_map(|cxx| library_of(cxx, "libstdc++.a")) else { return };
+    println!("cargo:rerun-if-changed={}", archive.display());
+    let dir = out.join("static-cxx");
+    let copy = dir.join("libstdc++.a");
+    let same = |a: &Path, b: &Path| {
+        let (Ok(a), Ok(b)) = (std::fs::metadata(a), std::fs::metadata(b)) else { return false };
+        a.len() == b.len() && a.modified().ok() <= b.modified().ok()
+    };
+    if !same(&archive, &copy) {
+        std::fs::create_dir_all(&dir).expect("OUT_DIR/static-cxx made");
+        std::fs::copy(&archive, &copy).unwrap_or_else(|e| panic!("{} copied: {e}", archive.display()));
+    }
+    println!("cargo:rustc-link-search=native={}", dir.display());
+}
+
+/// Where the compiler `cxx` has the library `name` (`-print-file-name`: its path where it has it, else the name
+/// back); none where it doesn't run or has none.
+fn library_of(cxx: &Path, name: &str) -> Option<PathBuf> {
+    let output = Command::new(cxx).arg(format!("-print-file-name={name}")).output().ok()?;
+    let printed = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
+    (output.status.success() && printed.is_absolute() && printed.is_file()).then_some(printed)
 }
 
 /// The manifest: per-monitor DPI awareness v2 (Windows 10 1703; per-monitor before that, system-aware before 8.1),
@@ -349,6 +403,31 @@ mod tests {
         assert_eq!(&ico[22..24], &[0, 0]);
         assert!(ico_of_pngs(&[png(512, 512)]).is_err());
         assert!(ico_of_pngs(&[b"GIF89a".to_vec()]).is_err());
+    }
+
+    /// A compiler's library found where it prints a path to a file; not where it prints the name back (it has none)
+    /// or doesn't run.
+    #[cfg(unix)]
+    #[test]
+    fn a_compilers_static_library_is_found_by_its_printed_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("kompoz-static-cxx-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let archive = dir.join("libstdc++.a");
+        std::fs::write(&archive, b"!<arch>\n").unwrap();
+        let compiler = |name: &str, prints: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, format!("#!/bin/sh\necho '{prints}'\n")).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            path
+        };
+        let has = compiler("has-g++", &archive.display().to_string());
+        let hasnt = compiler("hasnt-g++", "libstdc++.a");
+        assert_eq!(library_of(&has, "libstdc++.a"), Some(archive.clone()));
+        assert_eq!(library_of(&hasnt, "libstdc++.a"), None);
+        assert_eq!(library_of(&dir.join("no-such-g++"), "libstdc++.a"), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

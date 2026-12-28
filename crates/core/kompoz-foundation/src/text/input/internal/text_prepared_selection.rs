@@ -1,6 +1,10 @@
 //! A state-based field's caret and selection moves and deletions by characters, words, paragraphs, lines and pages
 //! (Compose's SelectionMovementDeletionContext and TextFieldPreparedSelectionState), what its key commands do: as
 //! the text is shown (visual lines, bidi directions, transformations kept whole), the selection applied at the end.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/internal/selection/TextPreparedSelection.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::transformed_text_field_state::{
     IndexTransformationType, SelectionWedgeAffinity, TransformedTextFieldState, WedgeAffinity,

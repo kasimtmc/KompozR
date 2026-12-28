@@ -1,6 +1,6 @@
-//! Material's progress indicators in Kotlin's syntax, as a Compose user writes them (kt/progress.kt through
+//! Material's progress indicators in Kotlin's syntax, as a Compose user writes them (kr/progress.kr through
 //! `kompoz_file!`): the progress lines of a sample app's GraphicsForms
-//! (`graphics_forms_as_compose_writes_them`, checked in detail; MaterialForms and GraphicsForms' Material lines are
+//! (`graphics_forms_as_compose_writes_them`, checked in detail; MaterialForms and GraphicsForms are
 //! whole in kotlin_material_sources.rs), material3 1.6's ProgressIndicatorSamples (determinate,
 //! endless, wavy, thick, legacy, indeterminate to determinate) and the deprecated value forms and the defaults by name; the loading indicators of
 //! the sample's Containers and GraphicsForms (`containers_as_compose_writes_them`,
@@ -17,7 +17,7 @@ use kompoz::prelude::*;
 use kompoz::test::{KompozTestRule, RecordingCanvas};
 use kompoz::ui::semantics::{ProgressBarRangeInfo, SemanticsActions, SemanticsNode, SemanticsProperties};
 
-kompoz_file!("tests/kt/progress.kt");
+kompoz_file!("tests/kr/progress.kr");
 
 /// The progress indicators' nodes (a progress, not settable: a slider's is), in order.
 fn indicators(rule: &KompozTestRule) -> Vec<SemanticsNode> {

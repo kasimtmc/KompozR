@@ -1,12 +1,12 @@
-//! `cargo xtask android media-check`: the media player's engine on Android (Media3's ExoPlayer through
-//! KompozMediaPlayer) checked on a device or an emulator: the showcase's app installed and started with its media
-//! check asked for (a file `kompoz-media-check` in its files: examples/showcase/src/media_check.rs), its bundled clips
-//! played, its log followed until the check says "passed" or "FAILED". Beside them, a fixture made here with ffmpeg
-//! (3 s of VP8 with a key frame every 500 ms, two Vorbis tones in English and French, Turkish SubRip subtitles, in
-//! Matroska: nothing downloaded) pushed into its files (subtitle cues, a key-frame seek), and an HTTP server of this
-//! task's own serving it through `adb reverse` (127.0.0.1 on the device, cleartext the showcase allows for it alone),
-//! refusing any request without the header `X-Kompoz-Check: v2` (the headers on every request: the media's and each
-//! range the player reads).
+//! `cargo xtask android media-check`: the media player's engines on Android (Media3's ExoPlayer through
+//! kompoz-media-exoplayer's KompozMediaPlayer, KompozR's own MediaCodec engine) checked on a device or an emulator: the
+//! showcase's app installed and started with its media check asked for (a file `kompoz-media-check` in its files:
+//! examples/showcase/src/media_check.rs), its bundled clips played, its log followed until the check says "passed" or
+//! "FAILED". Beside them, a fixture made here with ffmpeg (3 s of VP8 with a key frame every 500 ms, two Vorbis tones
+//! in English and French, Turkish SubRip subtitles, in Matroska: nothing downloaded) pushed into its files (subtitle
+//! cues, a key-frame seek), and an HTTP server of this task's own serving it through `adb reverse` (127.0.0.1 on the
+//! device, cleartext the showcase allows for it alone), refusing any request without the header `X-Kompoz-Check: v2`
+//! (the headers on every request: the media's and each range the player reads).
 //!
 //! The media session and library (stage 17 V6b, V6c): the app's own steps drive its Media3 session through the
 //! system's media session service and browse and play its library through a browser bound to its playback service
@@ -24,6 +24,11 @@
 //!
 //! The engine (stage 17 V8): `--engine mediacodec` runs the check on KompozR's own MediaCodec engine (a file
 //! `kompoz-media-engine` in the app's files says it), `--engine exoplayer` on ExoPlayer's; CI runs both.
+//!
+//! A live stream (stage 20): a third server of this task's own serves a fragmented MP4 made here with ffmpeg (H.264
+//! and AAC, a fragment every 500 ms) as a live encoder's server does — in chunks, with no length and no ranges, each
+//! fragment sent as its time comes, the connection closed at its end — and fails the check for any request asking for
+//! a range: the app plays it as it arrives, its duration unknown and not seekable, to its end.
 
 use super::{Options, adb, adb_output, quoted};
 use std::io::{BufRead, BufReader, Write};
@@ -35,8 +40,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 const PACKAGE: &str = "dev.kompozr.showcase";
-/// The playback service (`:kompoz-media`'s), as the device names it.
-const SERVICE: &str = "dev.kompozr.showcase/dev.kompozr.media.KompozPlaybackService";
+/// The playback service (`:kompoz-media-session`'s), as the device names it.
+const SERVICE: &str = "dev.kompozr.showcase/dev.kompozr.media.session.KompozPlaybackService";
 /// The browsers' actions it answers.
 const BROWSER_ACTIONS: [&str; 2] =
     ["android.media.browse.MediaBrowserService", "androidx.media3.session.MediaLibraryService"];
@@ -46,11 +51,16 @@ const HEADER: (&str, &str) = ("x-kompoz-check", "v2");
 /// How late the stream server answers each file.
 const STREAM_DELAY: Duration = Duration::from_millis(120);
 
-/// What a server serves: the fixture at every path, or a folder's files by their paths.
+/// What a server serves: the fixture at every path, or a folder's files by their paths, or (stage 20) a fragmented
+/// MP4 at every path as a live stream (in chunks, no length, no ranges, a fragment every [`LIVE_FRAGMENT`]).
 pub(crate) enum Files {
     One(Vec<u8>),
     Folder(PathBuf),
+    Live(Vec<u8>),
 }
+
+/// (stage 20) How long each fragment of the live fixture is, and how long after the one before it is sent.
+const LIVE_FRAGMENT: Duration = Duration::from_millis(500);
 
 /// A served file's type, by its name (Media3 reads the manifests' by their URIs; the segments' sniffed).
 fn content_type(path: &str) -> &'static str {
@@ -125,6 +135,72 @@ fn fixture(dir: &Path) -> Result<PathBuf, String> {
         return Err(format!("ffmpeg: {made}"));
     }
     Ok(out)
+}
+
+/// (stage 20) The live fixture (see above): 4 s of H.264 and AAC in a fragmented MP4 whose header tells no samples
+/// and no duration (`empty_moov`), a fragment at each key frame ([`LIVE_FRAGMENT`] apart), made with ffmpeg into
+/// `dir` once.
+fn live_fixture(dir: &Path) -> Result<PathBuf, String> {
+    let out = dir.join("kompoz-media-live.mp4");
+    if out.is_file() {
+        return Ok(out);
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let made = Command::new("ffmpeg")
+        .args(["-y", "-loglevel", "error"])
+        .args(["-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30:duration=4"])
+        .args(["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=4"])
+        .args(["-c:v", "libx264", "-profile:v", "baseline", "-pix_fmt", "yuv420p", "-g", "15", "-keyint_min", "15"])
+        .args(["-sc_threshold", "0", "-c:a", "aac", "-ac", "2", "-b:a", "96k"])
+        .args(["-movflags", "+frag_keyframe+empty_moov+default_base_moof", "-f", "mp4"])
+        .arg(&out)
+        .status()
+        .map_err(|e| format!("ffmpeg (the live fixture's maker): {e}"))?;
+    if !made.success() {
+        let _ = std::fs::remove_file(&out);
+        return Err(format!("ffmpeg: {made}"));
+    }
+    Ok(out)
+}
+
+/// (stage 20) Where a fragmented MP4's fragments start: the offsets of its `moof` boxes.
+fn fragment_starts(mp4: &[u8]) -> Vec<usize> {
+    let (mut starts, mut at) = (Vec::new(), 0usize);
+    while at + 8 <= mp4.len() {
+        let size = u32::from_be_bytes([mp4[at], mp4[at + 1], mp4[at + 2], mp4[at + 3]]) as usize;
+        if &mp4[at + 4..at + 8] == b"moof" {
+            starts.push(at);
+        }
+        if size < 8 {
+            break;
+        }
+        at += size;
+    }
+    starts
+}
+
+/// (stage 20) The live fixture sent as a live encoder's server sends it: its header and first fragment at once, each
+/// next fragment [`LIVE_FRAGMENT`] later, each as a chunk; the terminating chunk at its end. False if the peer left.
+fn send_live(mut stream: &TcpStream, mp4: &[u8]) -> bool {
+    let mut cuts = fragment_starts(mp4);
+    cuts.retain(|&c| c > 0);
+    cuts.push(mp4.len());
+    let mut from = 0;
+    for (i, &to) in cuts.iter().enumerate().skip(1) {
+        if i > 1 {
+            std::thread::sleep(LIVE_FRAGMENT);
+        }
+        let part = &mp4[from..to];
+        let sent = stream.write_all(format!("{:x}\r\n", part.len()).as_bytes()).is_ok()
+            && stream.write_all(part).is_ok()
+            && stream.write_all(b"\r\n").is_ok()
+            && stream.flush().is_ok();
+        if !sent {
+            return false;
+        }
+        from = to;
+    }
+    stream.write_all(b"0\r\n\r\n").is_ok()
 }
 
 /// (stage 18) The fixtures of KompozR's own decoders in the engines (examples/showcase/src/media_check/own.rs): the
@@ -226,12 +302,72 @@ fn args(parts: &[&[&str]]) -> Vec<String> {
     parts.iter().flat_map(|p| p.iter().map(|a| a.to_string())).collect()
 }
 
-/// (stage 18) The own decoders' steps held to what each expected (`own: <file> <mode>: expect …` in the app's log,
-/// then the engines' "KompozR's <mime> decoder (…)" lines until the next step): what each step's decoders were.
+/// The format the app's log is read in: each line's time in microseconds since 1970, its process and thread.
+const LOG_FORMAT: [&str; 6] = ["-v", "threadtime", "-v", "epoch", "-v", "usec"];
+
+/// The main log buffer's size as `logcat -G` takes it (`256K`, `16M`), from `logcat -g`; None where it isn't said.
+fn log_buffer(o: &Options) -> Option<String> {
+    let out = adb_output(o, &["logcat", "-b", "main", "-g"], None).ok()?;
+    buffer_size(&String::from_utf8_lossy(&out))
+}
+
+/// `main: ring buffer is 256 KiB (…)` (or `256Kb`, `2 MiB`) as `256K`, `2M`.
+fn buffer_size(said: &str) -> Option<String> {
+    let rest = said.split_once("ring buffer is ")?.1;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    let unit = rest[digits.len()..].trim_start().chars().next()?;
+    let n: u64 = digits.parse().ok()?;
+    match unit.to_ascii_uppercase() {
+        'K' => Some(format!("{n}K")),
+        'M' => Some(format!("{n}M")),
+        'B' if n >= 1024 => Some(format!("{}K", n / 1024)),
+        _ => None,
+    }
+}
+
+/// A line of [`LOG_FORMAT`]'s time: microseconds since 1970.
+fn micros(line: &str) -> Option<u64> {
+    let (seconds, fraction) = line.split_whitespace().next()?.split_once('.')?;
+    let fraction = format!("{fraction:0<6}");
+    Some(seconds.parse::<u64>().ok()? * 1_000_000 + fraction.get(..6)?.parse::<u64>().ok()?)
+}
+
+/// The streamed copy of the app's log and the device's dump of it at the end, as one log in the order of the lines'
+/// times: either copy may lack lines the other has (a streaming reader's lines skipped, the buffer's oldest pruned),
+/// and a line written after another — the step's line before its player is made, its decoder's after — has a later
+/// time whichever copy it came from.
+fn merged(streamed: &str, dumped: &str) -> String {
+    let mut seen = std::collections::HashSet::new();
+    let mut lines: Vec<(u64, usize, &str)> = Vec::new();
+    for line in streamed.lines().chain(dumped.lines()) {
+        let line = line.trim_end();
+        if let Some(t) = micros(line)
+            && seen.insert(line)
+        {
+            lines.push((t, lines.len(), line));
+        }
+    }
+    lines.sort_unstable();
+    lines.iter().map(|(_, _, l)| format!("{l}\n")).collect()
+}
+
+/// (stage 18) The own decoders' steps held to what each expected (`own #<n>: <file> <mode>: expect …` in the app's
+/// log, numbered from 1, then the engines' "KompozR's <mime> decoder (…)" lines until the next step): what each
+/// step's decoders were. A step's number missing is a line the log lost, said as such: its decoders would be the step
+/// before's.
 fn own_decoders_as_expected(log: &str) -> Result<Vec<String>, String> {
     let mut steps: Vec<(String, String, Vec<String>)> = Vec::new();
     for line in log.lines() {
-        if let Some((_, step)) = line.split_once("media check: own: ") {
+        if let Some((_, step)) = line.split_once("media check: own #") {
+            let (n, step) = step.split_once(": ").unwrap_or((step, ""));
+            let n: usize = n.trim().parse().map_err(|_| format!("a step's number unread: {line}"))?;
+            if n != steps.len() + 1 {
+                return Err(format!(
+                    "the log lost the line of KompozR's own decoders' step {} (the next read is step {n}: {step}); \
+                     its decoders can't be told from the step before's",
+                    steps.len() + 1
+                ));
+            }
             let (what, expect) = step.split_once(": expect ").unwrap_or((step, ""));
             steps.push((what.trim().to_string(), expect.trim().to_string(), Vec::new()));
         } else if let Some((_, decoder)) = line.split_once("media player: KompozR's ")
@@ -260,11 +396,12 @@ fn own_decoders_as_expected(log: &str) -> Result<Vec<String>, String> {
     Ok(said)
 }
 
-/// What the server saw: requests served, and refused (no header).
+/// What the server saw: requests served, and refused (no header); (stage 20) and asking for a range.
 #[derive(Default)]
 pub(crate) struct Seen {
     served: AtomicUsize,
     refused: AtomicUsize,
+    ranged: AtomicUsize,
 }
 
 /// A request's range (`bytes=a-` or `bytes=a-b`) within `len` bytes: its first and last byte.
@@ -327,9 +464,24 @@ fn answer(stream: &TcpStream, files: &Files, seen: &Seen, stop: &AtomicBool) {
         return;
     }
     seen.served.fetch_add(1, Ordering::Relaxed);
+    if asked.is_some() {
+        seen.ranged.fetch_add(1, Ordering::Relaxed);
+    }
+    // (stage 20) A live stream: in chunks, no length, no ranges (a request with one is counted: the check fails)
+    if let Files::Live(mp4) = files {
+        let _ = stream.write_all(
+            b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nTransfer-Encoding: chunked\r\nCache-Control: no-store\r\n\
+              Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",
+        );
+        if !head {
+            send_live(stream, mp4);
+        }
+        return;
+    }
     let empty = b"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
     let (body, kind) = match files {
         Files::One(body) => (std::borrow::Cow::Borrowed(body.as_slice()), "video/x-matroska"),
+        Files::Live(_) => return,
         Files::Folder(_) if target == "/__stop" => {
             stop.store(true, Ordering::Relaxed);
             let _ = stream.write_all(empty);
@@ -435,9 +587,22 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     }
     let (stream_seen, stream_stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
     let stream_port = server(Files::Folder(streams), stream_seen.clone(), stream_stop.clone())?;
+    let live = live_fixture(&workspace.join("target/android-media"))?;
+    let live = std::fs::read(&live).map_err(|e| format!("{}: {e}", live.display()))?;
+    if fragment_starts(&live).len() < 4 {
+        return Err("the live fixture has too few fragments".into());
+    }
+    let (live_seen, live_stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
+    let live_port = server(Files::Live(live), live_seen.clone(), live_stop.clone())?;
+    // (the main log buffer large enough for the whole run, nothing of it pruned; the device's own size back after)
+    let buffer = log_buffer(o);
+    if buffer.is_some() {
+        let _ = adb(o, &["logcat", "-b", "main", "-G", "16M"]);
+    }
     let result = (|| {
         adb(o, &["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")])?;
         adb(o, &["reverse", &format!("tcp:{stream_port}"), &format!("tcp:{stream_port}")])?;
+        adb(o, &["reverse", &format!("tcp:{live_port}"), &format!("tcp:{live_port}")])?;
         adb(o, &["install", "-r", "-t", &apk.to_string_lossy()])?;
         adb(o, &["shell", "am", "force-stop", PACKAGE])?;
         browsers_find(o, &apk)?;
@@ -461,6 +626,7 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
                 "mkdir -p files && cp /data/local/tmp/kompoz-media-fixture.mkv files/ && \
                  echo http://127.0.0.1:{port} > files/kompoz-media-server && \
                  echo http://127.0.0.1:{stream_port} > files/kompoz-media-streams && \
+                 echo http://127.0.0.1:{live_port} > files/kompoz-media-live && \
                  echo {engine} > files/kompoz-media-engine && touch files/kompoz-media-check",
                 engine = o.engine.as_deref().unwrap_or("")
             ),
@@ -470,11 +636,14 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         let import = if o.engine.as_deref() == Some("exoplayer") { "1" } else { "''" };
         adb(o, &["shell", "setprop", "debug.kompoz.hardware_buffers", import])?;
         adb(o, &["logcat", "-c"])?;
-        // (the app's log kept from its start: a long run's first lines may leave the device's buffer)
+        // (the app's log kept from its start: a long run's first lines may leave the device's buffer — so the main
+        // buffer is made large for the run, and a copy streamed beside it)
         let kept = std::env::temp_dir().join(format!("kompoz-media-log-{}.txt", std::process::id()));
         let file = std::fs::File::create(&kept).map_err(|e| format!("{}: {e}", kept.display()))?;
         let mut logcat = super::adb_command(o)
-            .args(["logcat", "-v", "brief", "-s", "kompoz:*"])
+            .args(["logcat"])
+            .args(LOG_FORMAT)
+            .args(["-s", "kompoz:*"])
             .stdout(file)
             .spawn()
             .map_err(|e| format!("adb logcat: {e}"))?;
@@ -482,17 +651,32 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         let followed = follow(o);
         let _ = logcat.kill();
         let _ = logcat.wait();
-        let log = std::fs::read_to_string(&kept).unwrap_or_default();
+        let streamed = std::fs::read_to_string(&kept).unwrap_or_default();
         let _ = std::fs::remove_file(&kept);
         followed?;
+        let mut dump = vec!["logcat", "-d"];
+        dump.extend(LOG_FORMAT);
+        dump.extend(["-s", "kompoz:*"]);
+        let dumped = String::from_utf8_lossy(&adb_output(o, &dump, None).unwrap_or_default()).into_owned();
+        let log = merged(&streamed, &dumped);
         for step in own_decoders_as_expected(&log)? {
             println!("media check: {step}");
         }
+        // (stage 20) The live stream asked for, never by a range (Media3 asks for none of an unseekable stream)
+        let (served, ranged) = (live_seen.served.load(Ordering::Relaxed), live_seen.ranged.load(Ordering::Relaxed));
+        if served == 0 || ranged > 0 {
+            return Err(format!("the live server served {served} requests, {ranged} of them asking for a range"));
+        }
+        println!("media check: the live server served {served} requests, none asking for a range");
         resumed_by_play_key(o)
     })();
     let _ = adb(o, &["shell", "setprop", "debug.kompoz.hardware_buffers", "''"]);
+    if let Some(size) = &buffer {
+        let _ = adb(o, &["logcat", "-b", "main", "-G", size]);
+    }
     stop.store(true, Ordering::Relaxed);
     stream_stop.store(true, Ordering::Relaxed);
+    live_stop.store(true, Ordering::Relaxed);
     println!(
         "media check: the server served {} requests with the header, refused {} without it; the stream server {} and {}",
         seen.served.load(Ordering::Relaxed),
@@ -511,7 +695,8 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     }
     let _ = run_as(
         o,
-        "rm -f files/kompoz-media-check files/kompoz-media-server files/kompoz-media-streams files/kompoz-media-fixture.mkv \
+        "rm -f files/kompoz-media-check files/kompoz-media-server files/kompoz-media-streams files/kompoz-media-live \
+         files/kompoz-media-fixture.mkv \
          files/kompoz-media-engine files/kompoz-media-advanced files/kompoz-media-own && rm -rf files/advanced files/own",
     );
     let _ = adb(o, &["shell", "rm", "-rf", "/data/local/tmp/kompoz-own"]);
@@ -521,6 +706,7 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     }
     let _ = adb(o, &["reverse", "--remove", &format!("tcp:{port}")]);
     let _ = adb(o, &["reverse", "--remove", &format!("tcp:{stream_port}")]);
+    let _ = adb(o, &["reverse", "--remove", &format!("tcp:{live_port}")]);
     let _ = adb(o, &["shell", "am", "force-stop", PACKAGE]);
     result
 }
@@ -697,19 +883,20 @@ mod tests {
 
     #[test]
     fn the_service_is_found_by_its_component() {
-        let output = "dev.kompozr.other/.Player\ndev.kompozr.showcase/dev.kompozr.media.KompozPlaybackService\n";
+        let output =
+            "dev.kompozr.other/.Player\ndev.kompozr.showcase/dev.kompozr.media.session.KompozPlaybackService\n";
         assert!(lists(output, SERVICE));
         assert!(!lists("No services found\n", SERVICE));
-        assert!(!lists("dev.kompozr.showcase/dev.kompozr.media.KompozPlaybackServiceX\n", SERVICE));
+        assert!(!lists("dev.kompozr.showcase/dev.kompozr.media.session.KompozPlaybackServiceX\n", SERVICE));
     }
 
     #[test]
     fn the_own_decoders_steps_are_held_to_what_they_expect() {
-        let log = "I/kompoz: media check: own: a.webm PREFER: expect KompozR's\n\
+        let log = "I/kompoz: media check: own #1: a.webm PREFER: expect KompozR's\n\
                    I/kompoz: media player: KompozR's video/x-vnd.on2.vp9 decoder (ExoPlayer)\n\
                    I/kompoz: media check: frame 0\n\
-                   I/kompoz: media check: own: a.webm ON: expect the device's\n\
-                   I/kompoz: media check: own: b.mkv ON: expect either\n\
+                   I/kompoz: media check: own #2: a.webm ON: expect the device's\n\
+                   I/kompoz: media check: own #3: b.mkv ON: expect either\n\
                    I/kompoz: media player: KompozR's video/av01 decoder (MediaCodec engine)\n\
                    I/kompoz: media check: own: done\n\
                    I/kompoz: media player: KompozR's audio/opus decoder (ExoPlayer)\n";
@@ -721,6 +908,40 @@ mod tests {
         let wrong = log.replace("b.mkv ON: expect either", "b.mkv ON: expect the device's");
         assert!(own_decoders_as_expected(&wrong).is_err());
         assert!(own_decoders_as_expected("I/kompoz: media check: passed\n").is_err());
+        // (a step's line lost: said as such, not its decoders given to the step before — run 51160047367's flake)
+        let lost = log.replace("I/kompoz: media check: own #2: a.webm ON: expect the device's\n", "");
+        assert!(
+            own_decoders_as_expected(&lost).unwrap_err().contains("lost the line of KompozR's own decoders' step 2")
+        );
+    }
+
+    #[test]
+    fn the_two_copies_of_the_log_make_one_in_time_order() {
+        // (run 51160047367: the streamed copy without the step's line, which the dump has)
+        let step = "1766439470.724000  3567  3567 I kompoz  : kompoz: media check: own #23: sw-vp9-p2.webm PREFER: \
+                    expect KompozR's";
+        let decoder = "1766439470.781000  3567  4371 I kompoz  : kompoz: media player: KompozR's video/x-vnd.on2.vp9 \
+                       decoder (ExoPlayer)";
+        let before = "1766439470.187000  3567  3567 I kompoz  : kompoz: media check: own #22: sw-av1.mkv OFF: expect \
+                      the device's";
+        let streamed = format!("--------- beginning of main\n{before}\n{decoder}\n");
+        let dumped = format!("{before}\n{step}\n{decoder}\n");
+        assert_eq!(merged(&streamed, &dumped), format!("{before}\n{step}\n{decoder}\n"));
+        // (and the other way round: the dump's oldest lines pruned, the stream has them)
+        assert_eq!(merged(&dumped, &format!("{decoder}\n")), format!("{before}\n{step}\n{decoder}\n"));
+        assert_eq!(micros("  1766439470.5  1  2 I kompoz: x"), Some(1_766_439_470_500_000));
+        assert_eq!(micros("--------- beginning of main"), None);
+    }
+
+    #[test]
+    fn the_log_buffers_size_is_read() {
+        assert_eq!(
+            buffer_size("main: ring buffer is 256 KiB (85 KiB consumed, 85 KiB readable), max entry is 5120 B"),
+            Some("256K".into())
+        );
+        assert_eq!(buffer_size("main: ring buffer is 2Mb (1Mb consumed), max entry is 5120b"), Some("2M".into()));
+        assert_eq!(buffer_size("main: ring buffer is 262144 B (…)"), Some("256K".into()));
+        assert_eq!(buffer_size("logcat: unknown"), None);
     }
 
     #[test]
@@ -796,5 +1017,57 @@ mod tests {
         assert!(part.ends_with(&[10, 11, 12]));
         stop.store(true, Ordering::Relaxed);
         assert_eq!((seen.served.load(Ordering::Relaxed), seen.refused.load(Ordering::Relaxed)), (1, 1));
+    }
+
+    /// (stage 20) The live server: its fixture in chunks, a fragment at a time [`LIVE_FRAGMENT`] apart, no length, no
+    /// ranges; a request asking for one counted.
+    #[test]
+    fn the_live_server_sends_its_fragments_in_chunks_as_their_time_comes() {
+        let boxed = |kind: &[u8; 4], body: &[u8]| {
+            let mut b = ((body.len() + 8) as u32).to_be_bytes().to_vec();
+            b.extend_from_slice(kind);
+            b.extend_from_slice(body);
+            b
+        };
+        let mut mp4 = [boxed(b"ftyp", b"isom"), boxed(b"moov", &[1; 20])].concat();
+        for i in 0..3u8 {
+            mp4.extend(boxed(b"moof", &[i; 12]));
+            mp4.extend(boxed(b"mdat", &[i; 30]));
+        }
+        assert_eq!(fragment_starts(&mp4), vec![40, 98, 156]);
+        let (seen, stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
+        let port = server(Files::Live(mp4.clone()), seen.clone(), stop.clone()).unwrap();
+        let get = |extra: &str| {
+            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(s, "GET /live.mp4?start_ms=0 HTTP/1.1\r\nHost: x\r\nX-Kompoz-Check: v2\r\n{extra}\r\n").unwrap();
+            let started = Instant::now();
+            let mut out = Vec::new();
+            s.read_to_end(&mut out).unwrap();
+            (out, started.elapsed())
+        };
+        let (out, took) = get("");
+        assert!(took >= LIVE_FRAGMENT * 2, "sent in {took:?}");
+        let end = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+        let head = String::from_utf8_lossy(&out[..end]).to_ascii_lowercase();
+        assert!(head.starts_with("http/1.1 200") && head.contains("transfer-encoding: chunked"), "{head}");
+        assert!(!head.contains("content-length") && !head.contains("accept-ranges"), "{head}");
+        // (the chunks: the header with the first fragment, then one a fragment)
+        let (mut decoded, mut sizes, mut i) = (Vec::new(), Vec::new(), end + 4);
+        loop {
+            let line = out[i..].windows(2).position(|w| w == b"\r\n").unwrap();
+            let size = usize::from_str_radix(std::str::from_utf8(&out[i..i + line]).unwrap(), 16).unwrap();
+            i += line + 2;
+            if size == 0 {
+                break;
+            }
+            decoded.extend_from_slice(&out[i..i + size]);
+            sizes.push(size);
+            i += size + 2;
+        }
+        assert_eq!(decoded, mp4);
+        assert_eq!(sizes, vec![98, 58, 58]);
+        let _ = get("Range: bytes=10-\r\n");
+        stop.store(true, Ordering::Relaxed);
+        assert_eq!((seen.served.load(Ordering::Relaxed), seen.ranged.load(Ordering::Relaxed)), (2, 1));
     }
 }

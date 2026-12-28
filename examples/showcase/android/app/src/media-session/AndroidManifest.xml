@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The showcase's manifest where its crate has the media session (`:kompoz-media-session` included:
+     app/build.gradle.kts adds this file then, the kompoz tool's Gradle-free build too): Android Auto lists it as a
+     media app, its library (the audio player's MediaLibraryEffect) browsed and played through
+     :kompoz-media-session's playback service. Another crate packaged in this project without it
+     (`-Pkompozr.crate=webview`) has neither the module nor this. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/kompoz_automotive_app_desc" />
+    </application>
+</manifest>

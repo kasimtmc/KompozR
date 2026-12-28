@@ -1,13 +1,15 @@
 //! The shadow's rust-analyzer: one process for every shadow project (its linked projects), started when the first
 //! shadow is made, its `cargo check` (flycheck: rustc's own errors) building into each package's target directory.
+//! Its process is kept in a [`Slot`] the bridge takes at the server's exit: the server stops it with its own
+//! rust-analyzer, against one deadline ([`crate::process::stop_all`]), whatever the worker is busy with.
 
 use crate::json::Json;
+use crate::process::Process;
 use crate::rpc;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::Sender;
-use std::time::{Duration, Instant};
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex};
 
 /// What the analyzer's reader thread passes on.
 pub enum Incoming {
@@ -15,9 +17,32 @@ pub enum Incoming {
     Closed,
 }
 
+/// Where the analyzer's process is kept: shared by the worker (which sends it messages) and the bridge (which takes
+/// it at the server's exit, to stop it with the server's own rust-analyzer). Once taken it is closed: no analyzer is
+/// started after.
+#[derive(Default)]
+pub struct Slot {
+    process: Option<Process>,
+    closed: bool,
+}
+
+impl Slot {
+    /// Its process, taken, and the slot closed.
+    pub fn take(&mut self) -> Option<Process> {
+        self.closed = true;
+        self.process.take()
+    }
+
+    /// Sends the process a message (none when there is none).
+    pub fn send(&self, m: Json) {
+        if let Some(p) = &self.process {
+            p.send(m);
+        }
+    }
+}
+
 pub struct Analyzer {
-    child: Child,
-    tx: Sender<Json>,
+    slot: Arc<Mutex<Slot>>,
     /// Its `initialize` answered.
     pub ready: bool,
     /// What is sent once it is.
@@ -44,12 +69,18 @@ impl Analyzer {
     /// Starts `cmd` for the shadow `projects` (manifests); its messages to `out`. Each shadow's cargo builds into its
     /// package's target directory, which the shadow's `.cargo/config.toml` names (no `CARGO_TARGET_DIR` for them
     /// all: the packages of a multi-package session may be of workspaces building in different places).
+    /// The process is kept in `slot`, spawned under its lock: none once the slot is closed.
     pub fn start(
         cmd: &Path,
         projects: Vec<PathBuf>,
+        slot: Arc<Mutex<Slot>>,
         out: impl Fn(Incoming) -> bool + Send + 'static,
     ) -> Result<Analyzer, String> {
         let root = projects.first().and_then(|p| p.parent()).map(Path::to_path_buf).unwrap_or_default();
+        let mut kept = slot.lock().map_err(|_| "the analyzer's slot is poisoned".to_string())?;
+        if kept.closed {
+            return Err("the server is exiting".into());
+        }
         let mut child = Command::new(cmd)
             .current_dir(&root)
             .stdin(Stdio::piped())
@@ -86,21 +117,30 @@ impl Analyzer {
             ("initializationOptions", settings(&projects)),
         ]);
         let _ = tx.send(rpc::request(0, "initialize", params));
-        Ok(Analyzer { child, tx, ready: false, queue: Vec::new(), projects })
+        kept.process = Some(Process::new(child, tx));
+        drop(kept);
+        Ok(Analyzer { slot, ready: false, queue: Vec::new(), projects })
+    }
+
+    /// Sends the process a message now (none once it is taken).
+    fn post(&self, m: Json) {
+        if let Ok(slot) = self.slot.lock() {
+            slot.send(m);
+        }
     }
 
     /// Its `initialize` answered: `initialized`, then what waited.
     pub fn initialized(&mut self) {
         self.ready = true;
-        let _ = self.tx.send(rpc::notification("initialized", Json::new_object()));
+        self.post(rpc::notification("initialized", Json::new_object()));
         for m in std::mem::take(&mut self.queue) {
-            let _ = self.tx.send(m);
+            self.post(m);
         }
     }
 
     pub fn send(&mut self, m: Json) {
         if self.ready {
-            let _ = self.tx.send(m);
+            self.post(m);
         } else {
             self.queue.push(m);
         }
@@ -120,21 +160,6 @@ impl Analyzer {
         } else {
             Json::Null
         };
-        let _ = self.tx.send(rpc::response(m["id"].clone(), result));
-    }
-
-    /// Shuts it down (killed when it doesn't exit in a few seconds).
-    pub fn stop(mut self) {
-        let _ = self.tx.send(rpc::request(-1, "shutdown", Json::Null));
-        let _ = self.tx.send(rpc::notification("exit", Json::Null));
-        let deadline = Instant::now() + Duration::from_secs(3);
-        while Instant::now() < deadline {
-            if let Ok(Some(_)) = self.child.try_wait() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        self.post(rpc::response(m["id"].clone(), result));
     }
 }

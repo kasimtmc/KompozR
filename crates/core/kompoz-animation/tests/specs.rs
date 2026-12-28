@@ -410,6 +410,11 @@ fn keyframes_go_through_their_frames() {
     let k2: Arc<dyn AnimationSpec<f32>> = Arc::new(keyframes_of(100, 0, &[]));
     let same = k1.clone();
     assert!(*k1 == *same && *k1 != *k2);
+    // (a clone is the same spec, as Kotlin's reference to the one object a lambda captures)
+    let k3 = keyframes_of(100, 0, &[]);
+    assert!(k3.clone() == k3 && k3 != keyframes_of(100, 0, &[]));
+    let s: KeyframesWithSplineSpec<f32> = KeyframesWithSplineSpec::new(KeyframesWithSplineSpecConfig::new());
+    assert!(s.clone() == s && s != KeyframesWithSplineSpec::new(KeyframesWithSplineSpecConfig::new()));
 }
 
 fn keyframes_velocity_is_composes() {

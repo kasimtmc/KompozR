@@ -34,9 +34,9 @@ pub(crate) struct Seeds {
 }
 
 const KOTLIN: &[Seeds] = &[
-    Seeds { dir: "crates/core/kompoz-kotlin/tests", suffixes: &[".kt"], max: 32 << 10 },
-    Seeds { dir: "examples", suffixes: &[".kt"], max: 32 << 10 },
-    Seeds { dir: "docs/guide/examples", suffixes: &[".kt"], max: 32 << 10 },
+    Seeds { dir: "crates/core/kompoz-kotlin/tests", suffixes: &[".kr"], max: 32 << 10 },
+    Seeds { dir: "examples", suffixes: &[".kr"], max: 32 << 10 },
+    Seeds { dir: "docs/guide/examples", suffixes: &[".kr"], max: 32 << 10 },
 ];
 const XML: &[Seeds] = &[
     Seeds { dir: "crates/libs/kompoz-resources/tests", suffixes: &[".xml", ".svg"], max: 32 << 10 },
@@ -58,7 +58,8 @@ const MEDIA: &str = "crates/libs/kompoz-media/tests/media";
 const CONTAINERS: &[Seeds] = &[Seeds {
     dir: MEDIA,
     suffixes: &[
-        ".mp4", ".mkv", ".webm", ".m4s", ".ts", ".mpg", ".flv", ".wmv", ".avi", ".ogg", ".ogv", ".wav", ".flac", ".mp3",
+        ".mp4", ".mkv", ".webm", ".m4s", ".ts", ".mpg", ".flv", ".wmv", ".avi", ".ogg", ".ogv", ".wav", ".flac",
+        ".mp3", ".ivf",
     ],
     max: 64 << 10,
 }];
@@ -67,6 +68,8 @@ const CONTAINERS: &[Seeds] = &[Seeds {
 pub(crate) const TARGETS: &[Target] = &[
     Target { name: "kotlin_parse", group: "kotlin", seeds: KOTLIN },
     Target { name: "kotlin_translate", group: "kotlin", seeds: KOTLIN },
+    // (stage 20; fuzz/seeds/json: documents of every kind of value, escapes, numbers' edges)
+    Target { name: "json", group: "json", seeds: &[] },
     // (fuzz/seeds/dbus_message: a few messages as the bus sends them)
     Target { name: "dbus_message", group: "linux", seeds: &[] },
     Target { name: "wayland_events", group: "linux", seeds: &[] },
@@ -76,6 +79,7 @@ pub(crate) const TARGETS: &[Target] = &[
     // (fuzz/seeds/path_data: path data of every command)
     Target { name: "path_data", group: "graphics", seeds: &[] },
     Target { name: "image", group: "graphics", seeds: IMAGES },
+    Target { name: "image_size", group: "graphics", seeds: IMAGES },
     Target {
         name: "av1",
         group: "codecs",
@@ -106,6 +110,19 @@ pub(crate) const TARGETS: &[Target] = &[
     Target { name: "flac", group: "codecs", seeds: &[Seeds { dir: MEDIA, suffixes: &[".flac"], max: 64 << 10 }] },
     Target { name: "media_probe", group: "media", seeds: CONTAINERS },
     Target { name: "media_demux", group: "media", seeds: CONTAINERS },
+    // (stage 20) A music file's tags read, changed and written: the tag reader's samples, the media's sound files.
+    Target {
+        name: "audio_tags",
+        group: "media",
+        seeds: &[
+            Seeds {
+                dir: "crates/libs/kompoz-audio-tags/tests/data",
+                suffixes: &[".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aiff"],
+                max: 64 << 10,
+            },
+            Seeds { dir: MEDIA, suffixes: &[".mp3", ".flac", ".ogg", ".wav", ".mp4"], max: 64 << 10 },
+        ],
+    },
     Target {
         name: "manifests",
         group: "media",

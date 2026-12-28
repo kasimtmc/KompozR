@@ -88,6 +88,10 @@ enum Runner {
     Thread { jobs: RefCell<Option<mpsc::Sender<Job>>>, thread: RefCell<Option<std::thread::JoinHandle<()>>> },
 }
 
+/// The app's last core letting go of the render thread waits for it to end: when this returns the thread's last
+/// jobs are done, what was left on it is gone (devices, the bitmaps' renderer) and its function has returned (it is
+/// joined). What the system still says of the thread then is the system's: Linux lists a joined thread among the
+/// process's tasks for a moment more.
 impl Drop for Runner {
     fn drop(&mut self) {
         if let Runner::Thread { jobs, thread } = self {
@@ -222,6 +226,38 @@ impl RenderThread {
             Runner::Inline(world) => Some(job(world)),
             Runner::Thread { .. } => None,
         }
+    }
+}
+
+/// (stage 20) Where a window's frames are presented, as its platform reaches it while the window's GPU device lives
+/// ([`Platform::presenting`](super::Platform::presenting)): the app's render thread, or the UI thread itself where
+/// the frames are drawn inline. A platform whose window surface the presenting code commits itself — Wayland's,
+/// where the driver's WSI attaches each frame's buffer with its explicit sync points (`wp_linux_drm_syncobj_v1`'s
+/// acquire and release points) and commits it — makes its own commits of that surface here, between the frames,
+/// never in the middle of a present: a commit of the UI thread's landing between the WSI's acquire point and its
+/// release point is a protocol error that breaks the connection ("explicit sync is used, but no release point is
+/// set").
+#[derive(Clone)]
+pub struct PresentThread(RenderThread);
+
+impl PresentThread {
+    pub(super) fn new(thread: RenderThread) -> PresentThread {
+        PresentThread(thread)
+    }
+
+    /// `job` run where the frames are presented, after the frames handed over before it (at once, inline).
+    pub fn run(&self, job: impl FnOnce() + Send + 'static) {
+        self.0.post(move |_| job());
+    }
+
+    /// Returns once what was handed over before is done (the frames, the jobs `run` gave it).
+    pub fn wait(&self) {
+        self.0.call(|_| ());
+    }
+
+    /// Whether it is a thread of its own (else the jobs run at once on the caller's).
+    pub fn threaded(&self) -> bool {
+        self.0.threaded()
     }
 }
 

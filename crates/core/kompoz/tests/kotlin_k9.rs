@@ -1,4 +1,4 @@
-//! (stage 17 K9) What a class inherits of `Any`'s members (kt/k9_inherited.kt), run as Kotlin runs it: an open
+//! (stage 17 K9) What a class inherits of `Any`'s members (kr/k9_inherited.kr), run as Kotlin runs it: an open
 //! class's `toString()`, `equals()` and `hashCode()` overrides its subclasses' (a class of its own, one two levels
 //! down, an object) wherever their objects are seen — called, in a template, through a generic `T`, through the
 //! base's type, in a list's text, a set, a map's keys —, a subclass's own override (calling `super`'s) theirs; a
@@ -11,7 +11,7 @@ mod common;
 
 use kompoz::prelude::*;
 
-kompoz_file!("tests/kt/k9_inherited.kt");
+kompoz_file!("tests/kr/k9_inherited.kr");
 
 fn inherited_to_string() {
     assert_eq!(

@@ -2,6 +2,9 @@
 //! provider says, on a long press (touch, stylus), while the mouse is over it, from accessibility's long click, or
 //! from code (its [`BasicTooltipState`]); one tooltip at a time (they share a mutator mutex), for a while or until
 //! dismissed.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/BasicTooltip.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::gestures::{AwaitPointerEventScopeGestures, LocalFuture, PointerInputScopeGestures};
 use crate::gestures::{LongPressResult, wait_for_long_press};

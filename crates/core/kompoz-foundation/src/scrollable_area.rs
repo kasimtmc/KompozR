@@ -1,6 +1,9 @@
 //! A scroll container of a layout placing its content itself, as Compose's ScrollableArea.kt:
 //! `Modifier.scrollable_area` is a scrollable reversed so its content moves with the finger (right to left too),
 //! clipped along its axis, its overscroll effect (the factory's or its own) drawn over it.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/ScrollableArea.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (Compose's parameter lists: the methods of a `#[named]` trait carry no attributes of their own)
 #![allow(clippy::too_many_arguments)]

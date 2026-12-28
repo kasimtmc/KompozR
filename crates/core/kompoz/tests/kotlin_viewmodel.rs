@@ -1,7 +1,7 @@
 //! ViewModels and saved state in Kotlin's syntax, as a Compose user writes them: a sample app's TodoScreen
 //! (`classes_as_kotlin_writes_them`, whole: its classes, `viewModel<T>()`, a ViewModel's state
 //! flow and function, `LifecycleResumeEffect`; QueryViewModel's `state["query"] = q`), and
-//! lifecycle-viewmodel-compose's and savedstate's samples from kt/viewmodel.kt (kompoz_file!). The same behaviour
+//! lifecycle-viewmodel-compose's and savedstate's samples from kr/viewmodel.kr (kompoz_file!). The same behaviour
 //! crates/core/kompoz-lifecycle/tests/viewmodel.rs checks in Rust.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -11,7 +11,7 @@ mod common;
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 
-kompoz_file!("tests/kt/viewmodel.kt");
+kompoz_file!("tests/kr/viewmodel.kr");
 
 // ---- tests ----------------------------------------------------------------------------------------------------------
 

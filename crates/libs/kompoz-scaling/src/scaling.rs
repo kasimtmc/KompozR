@@ -7,7 +7,7 @@ use kompoz_coroutines::{CoroutineScope, remember_coroutine_scope, with_frame_nan
 use kompoz_foundation::gestures::{Orientation, remember_scrollable_state};
 use kompoz_foundation::prelude::ScrollableModifiers;
 use kompoz_graphics::{Dp, DpSize, IntOffset, IntSize};
-use kompoz_material3_adaptive_navigation_suite::LocalNavigationSuiteFormTransition;
+use kompoz_material3_adaptive_navigation_suite::{LocalNavigationSuiteFormTransition, NavigationSuiteFormTransition};
 use kompoz_runtime::{
     DisposableEffect, KompozitionLocal, KompozitionLocalProvider, MutableState, SideEffect, kompozable,
     mutable_state_of, named_args, on_dispose, remember, remember_keyed,
@@ -15,7 +15,7 @@ use kompoz_runtime::{
 use kompoz_ui::input::{PointerEvent, PointerEventPass, PointerInputModifierNode, PointerType};
 use kompoz_ui::layout::{
     LocalShownArea, LookaheadScope, Measurable, MeasurePolicy, MeasureResult, MeasureScope, ShownArea, ShownAreaRef,
-    after_layout, layout_into, layout_needs, with_content_needs, with_unwrapped_labels,
+    after_layout, layout_into, with_content_needs, with_unwrapped_labels,
 };
 use kompoz_ui::platform::{LocalDensity, LocalPlatform, LocalWindowInfo, PlatformHandle, WindowInfo};
 use kompoz_ui::{Constraints, Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle, node_capabilities};
@@ -60,26 +60,27 @@ pub struct SmoothScalingInfo(Rc<Inner>);
 
 struct Inner {
     policy: MutableState<SmoothScalingPolicy>,
-    window: WindowSizeDp,
+    /// The window's size in dp, as last composed (its density followed).
+    window: RefCell<WindowSizeDp>,
     /// The last pointer's type seen under it (none before any).
     pointer: MutableState<Option<PointerType>>,
     lookahead: RefCell<Option<Rc<dyn LookaheadScope>>>,
     /// The room it was last given (its size where that is unbounded), px: what a reflow tells a layout's own jump
     /// from the window's change by.
     container: Cell<IntSize>,
-    /// Its layout's node, while attached (what the minimum reads the laid-out tree from).
+    /// Its layout's node, while attached.
     node: RefCell<Option<NodeHandle>>,
     /// The least width its content needs beside its navigation component (dp; none before it is worked out): what
     /// `smooth_navigation_suite_type` gives a rail only where it fits beside.
     content_width: MutableState<Option<f32>>,
     /// The room its navigation's narrowest form takes (start, bottom; dp), as its navigation says
-    /// (`set_narrowest_navigation`): the window's minimum is that form's.
+    /// (`set_narrowest_navigation`): a navigation suite scaffold under it answers its least size for that form.
     narrowest_navigation: Cell<Option<(f32, f32)>>,
     /// The window's least size it found (dp), as last told to the platform.
     minimum: MutableState<Option<DpSize>>,
-    /// A read of the laid-out tree waits for the layout pass to end.
+    /// Telling the least size waits for the layout pass to end.
     reading: Cell<bool>,
-    /// What it reads with, the latest measure's: the needs, the chrome around it (px) and the density.
+    /// What it tells, the latest measure's: the needs, the chrome around it (px) and the density.
     to_read: Cell<Option<(Needs, IntSize, f32)>>,
     /// Whether its least size was read once since it was attached.
     read_once: Cell<bool>,
@@ -107,7 +108,7 @@ impl SmoothScalingInfo {
     fn new(policy: SmoothScalingPolicy, window: WindowSizeDp) -> SmoothScalingInfo {
         SmoothScalingInfo(Rc::new(Inner {
             policy: mutable_state_of(policy),
-            window,
+            window: RefCell::new(window),
             pointer: mutable_state_of(None),
             lookahead: RefCell::new(None),
             container: Cell::new(IntSize::Zero),
@@ -131,12 +132,12 @@ impl SmoothScalingInfo {
 
     /// The window's width, dp (what its fluid values follow).
     pub fn width(&self) -> f32 {
-        self.0.window.width()
+        self.0.window.borrow().width()
     }
 
     /// The window's height, dp.
     pub fn height(&self) -> f32 {
-        self.0.window.height()
+        self.0.window.borrow().height()
     }
 
     /// The input its targets are sized for: the policy's, or (`Auto`) the last pointer's under it — a finger's
@@ -170,8 +171,9 @@ impl SmoothScalingInfo {
     }
 
     /// The window's least size it found from its content (dp; none before its first layout, or where its policy's
-    /// `window_min_size` isn't `FromContent`): the size at which nothing under it wraps, is cut or is covered — what a
-    /// desktop window can't be made smaller than. Read as a state.
+    /// `window_min_size` isn't `FromContent`): the size at which no label under it wraps and nothing is cut (what
+    /// scrolls needing nothing along the way it scrolls) — what a desktop window can't be made smaller than. It
+    /// follows the content shown, down as well as up. Read as a state.
     pub fn minimum_size(&self) -> Option<DpSize> {
         self.0.minimum.get()
     }
@@ -185,8 +187,10 @@ impl SmoothScalingInfo {
 
     /// Its navigation component changes form with the window (a bar, a rail…), the narrowest of them taking `start` of
     /// the width at the window's start and `bottom` of the height along its bottom: the window's least size is worked
-    /// out for that form, wherever the component is now (a rail on a wide window becomes a bar as it narrows). What
-    /// `smooth_navigation_suite_type` tells; an app's own adaptive navigation tells it the same.
+    /// out for that form, wherever the component is now (a rail on a wide window becomes a bar as it narrows) — a
+    /// `NavigationSuiteScaffold` under it answers its least size for that form (its content's with that room), and
+    /// what is beside the scaffold is compared with that. What `smooth_navigation_suite_type` tells; an app's own
+    /// adaptive navigation answers its min intrinsic size for its narrowest form itself.
     pub fn set_narrowest_navigation(&self, start: Dp, bottom: Dp) {
         self.0.narrowest_navigation.set(Some((start.0.max(0.0), bottom.0.max(0.0))));
     }
@@ -234,6 +238,10 @@ pub fn SmoothScaling(
                 info.0.policy.set(policy);
             }
         });
+    }
+    // (the density followed: the window moved to a screen of another scale; what reads its size in dp is keyed by it)
+    if *info.0.window.borrow() != window {
+        *info.0.window.borrow_mut() = window;
     }
     let owner = remember(|| NEXT_OWNER.fetch_add(1, Ordering::Relaxed));
     {
@@ -303,10 +311,22 @@ pub fn SmoothScaling(
             }) as Rc<dyn Fn()>
         })
     };
+    // (the room its navigation's narrowest form takes, read as a navigation suite scaffold is asked its least size)
+    let narrowest: Rc<dyn Fn() -> Option<(Dp, Dp)>> = {
+        let info = info.clone();
+        remember_keyed(info.clone(), move || {
+            let info = info.clone();
+            Rc::new(move || info.0.narrowest_navigation.get().map(|(start, bottom)| (Dp(start), Dp(bottom))))
+                as Rc<dyn Fn() -> Option<(Dp, Dp)>>
+        })
+    };
     KompozitionLocalProvider(
         &[
             LocalSmoothScaling.provides(Some(provided)),
-            LocalNavigationSuiteFormTransition.provides_unequal(Some(settled.clone())),
+            LocalNavigationSuiteFormTransition.provides_unequal(Some(NavigationSuiteFormTransition {
+                settled: settled.clone(),
+                narrowest: narrowest.clone(),
+            })),
             LocalShownArea.provides(Some(ShownAreaRef(shown as Rc<dyn ShownArea>))),
         ],
         move || {
@@ -476,9 +496,8 @@ impl MeasurePolicy for MeasureState {
         self.scroll.y.set_max((content.height - size.height) as f32);
         self.info.0.container.set(available(constraints, size));
         // The window's least size: what the content needs, with what is around it in the window (a title bar, a
-        // scaffold's bars), or the app's own; none where the policy says. From the content, it is finished once the
-        // layout pass has ended: what the laid-out tree shows (scrollers' content shown whole, nothing floating over
-        // it) is read then.
+        // scaffold's bars), or the app's own; none where the policy says. From the content, it is told once the layout
+        // pass has ended (the content's width with it, which its navigation reads).
         let window = self.window.container_size();
         let chrome = IntSize::new(
             if constraints.has_bounded_width() { (window.width - constraints.max_width).max(0) } else { 0 },
@@ -513,24 +532,31 @@ impl MeasureState {
     /// is laid out at, asked as a content's needs (`with_content_needs`: subcomposing layouts by their composed
     /// children, scrollers needing nothing along their axis); whole, its min intrinsic width with its labels kept
     /// whole (`with_unwrapped_labels`: a text of at most `line_length` characters on one line). Worked out again as
-    /// the content changes (the same constraints as before: what remeasured it is its content), as the window gets
-    /// smaller, and while it overflows; a window growing past what it needed keeps the last answer (fluid values grow
-    /// slower than the window).
+    /// the content changes (whatever the window's size), as the window gets smaller, and while it overflows; a window
+    /// growing past what it needed keeps the last answer while its content doesn't change (fluid values grow slower
+    /// than the window).
     fn needs_now(&self, measurables: &[&dyn Measurable], constraints: Constraints, line_length: i32) -> (Needs, bool) {
         let force = self.info.0.force.replace(false);
-        if let Some((needs, before)) = self.needs.get() {
+        if let Some((needs, before)) = self.needs.get()
+            && !force
+        {
+            // Measured again at the same constraints, or at larger ones it fits in (a window growing past what it
+            // needed: fluid values grow slower than the window): its needs stand unless its content changed (a node
+            // whose intrinsics they were asked asked to be measured again: an animation, a lazy list scrolling, a
+            // screen shown) — worked out once that has settled, at most once in a cooldown, not at every frame of it
+            // (each would ask the whole content's intrinsics). (A window grown to them — by the window manager, to
+            // the least size they gave — follows its content down again: it isn't held at what it needed once.)
             let grew = constraints.max_width >= before.max_width && constraints.max_height >= before.max_height;
             let fits = needs.least.width <= constraints.max_width && needs.least.height <= constraints.max_height;
-            if grew && fits && constraints != before {
-                return (needs, false);
-            }
-            // Measured again at the same constraints: its needs stand unless its content changed (a node whose
-            // intrinsics they were asked asked to be measured again: an animation, a lazy list scrolling, a screen
-            // shown) — worked out once that has settled, at most once in a cooldown, not at every frame of it
-            // (each would ask the whole content's intrinsics).
-            if constraints == before && !force {
-                let changed = self.layout_node().is_some_and(|n| n.take_intrinsics_invalidated());
+            if constraints == before || (grew && fits) {
+                let node = self.layout_node();
+                let changed = node.as_ref().is_some_and(|n| n.take_intrinsics_invalidated());
                 if !changed || self.defer() {
+                    // (what they were worked out from is still what they say: a node in it asking to be measured
+                    // again still tells the container, which measuring it cleared)
+                    if let Some(node) = node {
+                        node.keep_intrinsics_usage();
+                    }
                     return (needs, false);
                 }
             }
@@ -604,8 +630,8 @@ impl MeasureState {
         tell(&self.info, &self.platform, self.owner, report, density);
     }
 
-    /// Once the layout pass has ended: the window's least size from `needs` and what the laid-out tree shows, with
-    /// what is around it in the window (`chrome`), px — told to the platform.
+    /// Once the layout pass has ended: the window's least size from `needs`, with what is around it in the window
+    /// (`chrome`), px — told to the platform — and the content's width told to its navigation.
     fn read_after_layout(&self, needs: Needs, chrome: IntSize, density: f32) {
         let Some(node) = self.info.0.node.borrow().as_ref().and_then(NodeHandle::cx).and_then(|cx| cx.layout_node())
         else {
@@ -621,23 +647,23 @@ impl MeasureState {
             return;
         }
         let (info, platform, owner) = (self.info.clone(), self.platform.clone(), self.owner);
-        let screen = platform.get().screen_size();
         let weak = Rc::downgrade(&node);
         after_layout(&node, move || {
             info.0.reading.set(false);
             // (gone meanwhile: it took its request back as it left)
-            let Some(node) = weak.upgrade().filter(|_| info.0.node.borrow().is_some()) else { return };
+            if weak.upgrade().is_none() || info.0.node.borrow().is_none() {
+                return;
+            }
             let Some((needs, chrome, density)) = info.0.to_read.get() else { return };
-            // (what would make the window taller than the screen allows isn't shown whole: it scrolls)
-            let max_height = screen.map(|s| s.height as f32 * 0.9 - chrome.height as f32);
-            let shown = layout_needs(&node, max_height);
-            let size = node.size();
-            let (width, height) = whole_size(needs, size, &shown, info.0.narrowest_navigation.get(), density);
-            let content_width = needs.whole_width as f32 / density;
+            // (the content's own width, its navigation's narrowest form's room taken away: what a rail is shown
+            // beside)
+            let start = info.0.narrowest_navigation.get().map_or(0.0, |(start, _)| start);
+            let content_width = needs.whole_width as f32 / density - start;
             if info.0.content_width.peek().is_none_or(|w| (w - content_width).abs() >= 0.5) {
                 info.0.content_width.set(Some(content_width));
             }
-            tell(&info, &platform, owner, Some(IntSize::new(width + chrome.width, height + chrome.height)), density);
+            let report = IntSize::new(needs.whole_width + chrome.width, needs.least.height + chrome.height);
+            tell(&info, &platform, owner, Some(report), density);
             // (its first answer was asked before a subcomposing layout in it had composed its children: asked once
             // more, now that they are)
             if !info.0.read_once.replace(true)
@@ -648,26 +674,6 @@ impl MeasureState {
             }
         });
     }
-}
-
-/// The content's least size with its labels whole (px): its width with them unwrapped and its height — the larger of
-/// what it needs at least and what shows its scrollers' content whole and uncovered (`shown`, at its layout's
-/// `size`) — in its navigation's narrowest form (`narrowest`, dp: start and bottom room), where it says one.
-fn whole_size(
-    needs: Needs,
-    size: IntSize,
-    shown: &kompoz_ui::layout::LayoutNeeds,
-    narrowest: Option<(f32, f32)>,
-    density: f32,
-) -> (i32, i32) {
-    let mut width = needs.whole_width as f32;
-    let mut height = (needs.least.height as f32).max(shown.extra_height.map_or(0.0, |e| size.height as f32 + e));
-    // (the width is the content's alone: a navigation suite under a SmoothScaling asks nothing for its component)
-    if let Some((start, bottom)) = narrowest {
-        width += start * density;
-        height += bottom * density - shown.navigation_bottom;
-    }
-    (width.ceil().max(0.0) as i32, height.ceil().max(0.0) as i32)
 }
 
 /// The platform told `owner`'s least size of the window (px), and the info the minimum (dp), as they change.

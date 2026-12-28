@@ -2,7 +2,7 @@
 //! (a `DeferredTargetAnimation` of sizes and `Modifier.approachLayout`, Compose's
 //! spelling of them: the converter given, the spec at `updateTarget`, `approachMeasure` a `MeasureScope`-style block);
 //! a `LookaheadScope { }` whose layouts read `isLookingAhead`, take their `lookaheadSize`, and map their coordinates
-//! with `toLookaheadCoordinates()` / `localLookaheadPositionOf`; and in a `.kt` file (kompoz_file!) a scroller placing
+//! with `toLookaheadCoordinates()` / `localLookaheadPositionOf`; and in a `.kr` file (kompoz_file!) a scroller placing
 //! its content on its own frame of reference (`withMotionFrameOfReferencePlacement`) and an approach placed by its
 //! placement approach. The same behaviour crates/core/kompoz-ui/tests/lookahead.rs and
 //! crates/core/kompoz-animation/tests/lookahead.rs check in Rust.
@@ -117,7 +117,7 @@ fn a_lookahead_scope_as_compose_writes_it() {
 
 // ---- kompoz_file! ------------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/lookahead.kt");
+kompoz_file!("tests/kr/lookahead.kr");
 
 fn a_motion_frame_of_reference_in_a_kt_file() {
     let scrolled = mutable_state_of(30);

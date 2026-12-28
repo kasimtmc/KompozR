@@ -1,0 +1,43 @@
+// Samples of kompoz-media-session: a player shown in the system's media controls, and a library it plays from.
+package dev.kompozr.media.session.samples
+
+import dev.kompozr.audio.player.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.media.session.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(MediaSessionEffect)
+@Kompozable
+fun MediaSessionEffectSample() {
+    val live = rememberAudioPlayerLiveState()
+    val player = live.player
+    // The system's media controls (the lock screen, the notification, the media keys) show and drive this player
+    // while it is composed.
+    MediaSessionEffect(player.playback)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Button(onClick = { if (player.isPlaying) player.pause() else player.play("https://example.com/podcast.mp3") }) {
+            Text(if (player.isPlaying) "Pause" else "Play")
+        }
+        Text("${live.position / 1000} / ${live.duration / 1000} s", modifier = Modifier.padding(start = 16.dp))
+    }
+}
+
+@Sample(MediaLibraryEffect)
+@Kompozable
+fun MediaLibraryEffectSample() {
+    val player = rememberAudioPlayerLiveState().player
+    val library = remember {
+        LibraryItem("root", "Music", browsableStyle = LibraryContentStyle.GRID, children = listOf(
+            LibraryItem("album", "Greatest Hits", artworkUri = "https://example.com/cover.png", children = listOf(
+                LibraryItem("one", "First Song", artist = "The Band", uri = "https://example.com/one.mp3"),
+                LibraryItem("two", "Second Song", artist = "The Band", uri = "https://example.com/two.mp3"),
+            )),
+        ))
+    }
+    // Media browsers (Android Auto, Wear OS) show the library; what they pick is played from it on.
+    MediaLibraryEffect(library) { request -> player.play(request.mediaItems(), startIndex = request.startIndex) }
+    MediaSessionEffect(player.playback)
+    Text("Now playing: ${player.currentIndex + 1} of ${library.children[0].children.size}")
+}

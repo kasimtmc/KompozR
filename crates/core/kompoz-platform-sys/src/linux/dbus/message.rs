@@ -376,6 +376,22 @@ mod tests {
     }
 
     #[test]
+    fn a_double_nan_round_trips_bit_for_bit() {
+        // (the weekly fuzz run's input, run 51679848052: a return whose body is a NaN, sign and payload set; the
+        // fuzz target's round trip compared messages with `==`, which no NaN is of itself)
+        let bytes: [u8; 56] = [
+            0x6c, 0x02, 0x00, 0x01, 0x08, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x05, 0x01,
+            0x75, 0x00, 0x06, 0x00, 0x00, 0x00, 0x07, 0x01, 0x73, 0x00, 0x04, 0x00, 0x00, 0x00, 0x3a, 0x31, 0x2e, 0x34,
+            0x00, 0x00, 0x00, 0x00, 0x08, 0x01, 0x67, 0x00, 0x01, 0x64, 0x00, 0x00, 0xff, 0x8a, 0xff, 0xff, 0xfe, 0xff,
+            0xff, 0xff,
+        ];
+        let m = Message::decode(&bytes).unwrap();
+        let Some(Value::Double(d)) = m.arg(0) else { panic!("a double: {m:?}") };
+        assert_eq!(d.to_bits(), 0xffff_fffe_ffff_8aff);
+        assert_eq!(m.encode(m.serial).unwrap(), bytes);
+    }
+
+    #[test]
     fn bad_messages_are_refused() {
         let call = Message::method_call(None, "/", None, "Ping");
         assert!(call.encode(0).is_err());

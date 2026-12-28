@@ -1,5 +1,9 @@
 //! The layout node: what a layout composable emits (Compose's LayoutNode) — its children, its modifier's chain and
 //! coordinators, its measure policy, and its place in the measure and layout passes.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/node/LayoutNode.kt` (Copyright
+//! 2019 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::alignment_lines::{AlignmentLines, NOT_PLACED};
 use super::lookahead::{LookaheadPassDelegate, LookaheadRoot};

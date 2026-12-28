@@ -361,7 +361,15 @@ fn platform_file_reaches_content_uris_through_the_platform() {
             Some(format!("{parent}/{name}"))
         }),
         remove: Arc::new(move |uri| std::fs::remove_dir_all(a6(uri)).is_ok()),
-        persist: Arc::new(move |uri| p.lock().unwrap().push(uri.to_string())),
+        persist: Arc::new(move |uri| {
+            p.lock().unwrap().push(uri.to_string());
+            // (a file whose access can't be kept: why, logged; the bookmark still its URI)
+            if uri.ends_with("a.txt") {
+                Err("SecurityException: No persistable permission grants found".into())
+            } else {
+                Ok(())
+            }
+        }),
     }));
     let picked = PlatformFile("content://t/picked");
     assert!(picked.is_directory() && picked.name() == "picked" && picked.parent().is_none() && picked.is_absolute());
@@ -371,6 +379,8 @@ fn platform_file_reaches_content_uris_through_the_platform() {
     assert_eq!(children[0].last_modified(), SystemTime::UNIX_EPOCH + Duration::from_secs(1));
     assert!(!picked.bookmark_data().is_empty());
     assert_eq!(*persisted.lock().unwrap(), ["content://t/picked"]);
+    assert_eq!(children[0].bookmark_data(), b"content://t/picked/a.txt");
+    assert_eq!(*persisted.lock().unwrap(), ["content://t/picked", "content://t/picked/a.txt"]);
     let (rule, scope) = scope_rule();
     let log: Log = Rc::default();
     let (l, pk) = (log.clone(), picked.clone());
@@ -412,21 +422,5 @@ fn main() {
             platform_file_reaches_content_uris_through_the_platform,
         ),
     ];
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = Vec::new();
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        if std::panic::catch_unwind(test).is_err() {
-            failed.push(*name);
-            println!("FAILED {name}");
-        } else {
-            println!("ok     {name}");
-        }
-    }
-    println!("\n{} failed", failed.len());
-    if !failed.is_empty() {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(tests);
 }

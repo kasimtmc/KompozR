@@ -1,5 +1,8 @@
 //! Features from SVG path data and to and from text (androidx.graphics.shapes' SvgPathParser and
 //! FeatureSerializer).
+//!
+//! Translated from AndroidX graphics-shapes' `androidx/graphics/shapes/SvgPathParser.kt` (Copyright 2024 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::cubic::Cubic;
 use super::features::{Feature, detect_features};

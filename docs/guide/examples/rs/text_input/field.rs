@@ -3,21 +3,20 @@ use std::rc::Rc;
 
 #[kompozable]
 pub fn NameField() {
-    let mut name = remember(mutable_state_of(String::new()));
+    let name = remember_text_field_state();
     Column(
         content = {
-            // The field shows `name`; what the user types comes back through on_value_change, as `it`. (Kotlin's
-            // OutlinedTextField(value, onValueChange) is StringOutlinedTextField: OutlinedTextField takes a
-            // TextFieldState.)
-            StringOutlinedTextField(
-                name,
-                { name = it.chars().take(20).collect() },
-                label = Some(Rc::new(kompozable_lambda!(|| Text("Name")))),
-                single_line = true,
+            // The field keeps what the user types in `name`; an edit that would make it longer than 20 is refused.
+            OutlinedTextField(
+                name.clone(),
+                label = Some(Rc::new(|_: &dyn TextFieldLabelScope| Text("Name"))),
+                input_transformation = Some(InputTransformation.max_length(20)),
+                line_limits = TextFieldLineLimits::SingleLine,
             );
-            Text(format!("{} / 20", name.chars().count()));
-            if !name.trim().is_empty() {
-                Text(format!("Hello, {name}"));
+            let text = name.text();
+            Text(format!("{} / 20", text.chars().count()));
+            if !text.trim().is_empty() {
+                Text(format!("Hello, {text}"));
             }
         },
     );

@@ -4,6 +4,10 @@
 //! [`LookaheadAnimationVisualDebugging`] turns it on for its content — `animate_bounds` (and shared elements) then
 //! draw where they are going, the path they take there and where they are on it — and
 //! [`CustomizedLookaheadAnimationVisualDebugging`] gives its content's animations a color of their own.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/LookaheadAnimationVisualDebugHelper.kt` (Copyright
+//! 2025 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::converter::VectorConverter;
 use crate::{

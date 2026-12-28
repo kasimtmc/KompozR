@@ -3,6 +3,10 @@
 //! visible as the text or the cursor moves.
 //!
 //! [`ViewConfiguration::cursor_blink_interval`]: kompoz_ui::platform::ViewConfiguration::cursor_blink_interval
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/internal/CursorAnimationState.kt` (Copyright 2023 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_coroutines::{Job, coroutine_scope, delay_ms};
 use kompoz_runtime::{MutableState, mutable_state_of};

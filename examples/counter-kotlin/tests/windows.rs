@@ -114,11 +114,10 @@ fn main() {
             return;
         }
     }
-    let ok = std::panic::catch_unwind(on_windows::it_draws_as_the_rust_counter_in_a_window).is_ok();
-    println!("{} it_draws_as_the_rust_counter_in_a_window", if ok { "ok    " } else { "FAILED" });
-    if !ok {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(&[(
+        "it_draws_as_the_rust_counter_in_a_window",
+        on_windows::it_draws_as_the_rust_counter_in_a_window,
+    )]);
 }
 
 #[cfg(not(windows))]

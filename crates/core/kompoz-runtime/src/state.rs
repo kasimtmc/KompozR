@@ -25,13 +25,19 @@ impl<T> SnapshotMutationPolicy<T> {
     }
 }
 
-/// Equal by `==`: the default.
-pub fn structural_equality_policy<T: PartialEq>() -> SnapshotMutationPolicy<T> {
-    SnapshotMutationPolicy::new(|a, b| a == b)
+/// Equal by `==`: the default. A `const fn`, as the other policies, so that a local made with one is a `static`
+/// (`static LocalX: KompozitionLocal<T> = kompozition_local_of_with_policy(structural_equality_policy(), …)`, Compose's
+/// top-level `val LocalX = compositionLocalOf(structuralEqualityPolicy()) { … }`).
+pub const fn structural_equality_policy<T: PartialEq>() -> SnapshotMutationPolicy<T> {
+    SnapshotMutationPolicy::new(structurally_equal::<T>)
+}
+
+fn structurally_equal<T: PartialEq>(a: &T, b: &T) -> bool {
+    a == b
 }
 
 /// Never equivalent: every `set` recomposes the readers, the same value too.
-pub fn never_equal_policy<T>() -> SnapshotMutationPolicy<T> {
+pub const fn never_equal_policy<T>() -> SnapshotMutationPolicy<T> {
     SnapshotMutationPolicy { equivalent: None }
 }
 

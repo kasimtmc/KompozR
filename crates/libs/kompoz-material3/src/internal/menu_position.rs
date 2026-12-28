@@ -7,6 +7,9 @@
 //! In 1.6 the positions carry neither the menu's offset nor the window's margins any more: the provider adds the
 //! offset to every candidate and keeps the last one within the margins itself, so that a
 //! [`MenuAnchorPosition::Custom`]'s candidates are treated as the built-in ones.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/MenuPosition.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::menu::{DropdownMenuPopupPositionProvider, MenuPositionScope};
 use crate::menu::{MenuAnchorPosition, MenuHorizontalMargin, MenuVerticalMargin, calculate_transform_origin};

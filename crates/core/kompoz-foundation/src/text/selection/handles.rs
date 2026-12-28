@@ -1,5 +1,9 @@
 //! Selection handles (Compose's SelectionHandles.kt and AndroidSelectionHandles.android.kt): a drop under each
 //! end of a selection, in a popup of its own, pointing up at its end.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/selection/SelectionHandles.skiko.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::colors::LocalTextSelectionColors;
 use crate::layout::{AbsoluteArrangement, Row, SizeModifiers, Spacer};
@@ -27,6 +31,9 @@ pub const HandleHeight: Dp = Dp(25.0);
 pub struct OffsetProvider(pub Rc<dyn Fn() -> Offset>);
 
 impl OffsetProvider {
+    /// The provider giving what `provide` gives (Compose's `OffsetProvider { … }`, its SAM constructor).
+    ///
+    /// Kotlin: `OffsetProvider(provide: () -> Offset)`
     pub fn new(provide: impl Fn() -> Offset + 'static) -> OffsetProvider {
         OffsetProvider(Rc::new(provide))
     }

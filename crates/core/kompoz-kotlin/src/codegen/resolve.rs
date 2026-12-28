@@ -24,8 +24,10 @@ pub(crate) enum Ty {
     Bool,
     Char,
     String,
-    /// Another of Rust's numbers (`usize`, `u8`, `i16`, …): copied, an integer.
-    OtherInt,
+    /// Another of Rust's integers (`usize`, `u8`, `u64`, …), which one told: copied, an integer, kept as that type
+    /// (Kotlin's `Byte`, `Short`, `UByte`, `UShort`, `UInt`, `ULong`; `usize` and `isize` the API's `Int`s), converted
+    /// where it meets another integer type only as [`int_conversion`] says: never cut silently.
+    OtherInt(IntTy),
     Nullable(Box<Ty>),
     List(Box<Ty>),
     Set(Box<Ty>),
@@ -38,6 +40,128 @@ pub(crate) enum Ty {
     Fun(Box<FunTy>),
     /// Any other type, by its Rust name (`Dp`, `Modifier`, `MutableState`) and arguments.
     Named(String, Vec<Ty>),
+}
+
+/// One of Rust's integer types other than `i32` (Kotlin's `Int`) and `i64` (`Long`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum IntTy {
+    I8,
+    I16,
+    U8,
+    U16,
+    U32,
+    U64,
+    Usize,
+    Isize,
+    I128,
+    U128,
+}
+
+impl IntTy {
+    /// The type Rust names `name` (`u64`), if it is one of these.
+    pub fn of_rust(name: &str) -> Option<IntTy> {
+        Some(match name {
+            "i8" => IntTy::I8,
+            "i16" => IntTy::I16,
+            "u8" => IntTy::U8,
+            "u16" => IntTy::U16,
+            "u32" => IntTy::U32,
+            "u64" => IntTy::U64,
+            "usize" => IntTy::Usize,
+            "isize" => IntTy::Isize,
+            "i128" => IntTy::I128,
+            "u128" => IntTy::U128,
+            _ => return None,
+        })
+    }
+
+    /// Rust's name of it.
+    pub fn rust(self) -> &'static str {
+        match self {
+            IntTy::I8 => "i8",
+            IntTy::I16 => "i16",
+            IntTy::U8 => "u8",
+            IntTy::U16 => "u16",
+            IntTy::U32 => "u32",
+            IntTy::U64 => "u64",
+            IntTy::Usize => "usize",
+            IntTy::Isize => "isize",
+            IntTy::I128 => "i128",
+            IntTy::U128 => "u128",
+        }
+    }
+
+    /// Kotlin's name of it: `UInt` for `u32`, `ULong` for `u64`, …; `Int` for `usize` and `isize` (the API's indices
+    /// and counts, Kotlin's `Int`s); Rust's own name for `i128` and `u128`, which Kotlin has none of.
+    pub fn kotlin(self) -> &'static str {
+        match self {
+            IntTy::I8 => "Byte",
+            IntTy::I16 => "Short",
+            IntTy::U8 => "UByte",
+            IntTy::U16 => "UShort",
+            IntTy::U32 => "UInt",
+            IntTy::U64 => "ULong",
+            IntTy::Usize | IntTy::Isize => "Int",
+            IntTy::I128 => "i128",
+            IntTy::U128 => "u128",
+        }
+    }
+}
+
+/// An integer type's bits and whether it is signed, for [`int_conversion`] (`usize` and `isize`, as wide as a pointer
+/// — 32 or 64 bits —, have `0`).
+fn int_shape(t: &Ty) -> Option<(u32, bool)> {
+    Some(match t {
+        Ty::Int => (32, true),
+        Ty::Long => (64, true),
+        Ty::OtherInt(i) => match i {
+            IntTy::I8 => (8, true),
+            IntTy::I16 => (16, true),
+            IntTy::U8 => (8, false),
+            IntTy::U16 => (16, false),
+            IntTy::U32 => (32, false),
+            IntTy::U64 => (64, false),
+            IntTy::Usize => (0, false),
+            IntTy::Isize => (0, true),
+            IntTy::I128 => (128, true),
+            IntTy::U128 => (128, false),
+        },
+        _ => return None,
+    })
+}
+
+/// How a value of one integer type becomes one of another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum IntConversion {
+    /// The same type: as it is.
+    Same,
+    /// Every value fits (`UInt` to `Long`, `UByte` to `Int`), or the two are as wide and every bit is kept (`ULong` to
+    /// `Long` and back, `UInt` to `Int` and back: Kotlin's `toLong()` and `toULong()`, an ARGB color's `Int`): Rust's
+    /// `as`, which gives the value back unchanged when converted back.
+    Exact,
+    /// Not every value fits (`ULong` or `usize` to `Int`, `Int` to `UByte` or to `usize`): checked, a value that
+    /// doesn't fit throwing Kotlin's `ArithmeticException` (`kt::exact`), never cut silently.
+    Checked,
+}
+
+/// How a value of the integer type `from` becomes one of the integer type `to` (none if either isn't one).
+pub(crate) fn int_conversion(from: &Ty, to: &Ty) -> Option<IntConversion> {
+    let (fb, fs) = int_shape(from)?;
+    let (tb, ts) = int_shape(to)?;
+    if from == to {
+        return Some(IntConversion::Same);
+    }
+    // (a narrower type's values fit in a wider one of the same signedness, an unsigned one's in a wider signed one;
+    // `usize` and `isize` are wider than 16 bits, at least 32 and at most 64)
+    let widens = |fs: bool, ts: bool| fs == ts || !fs;
+    let exact = match (fb, tb) {
+        (0, 0) => true,
+        (0, t) => t == 64 || (t == 128 && widens(fs, ts)),
+        (f, 0) => (f < 32 && widens(fs, ts)) || (f == 32 && !(fs && !ts)),
+        (f, t) if f == t => true,
+        (f, t) => t > f && widens(fs, ts),
+    };
+    Some(if exact { IntConversion::Exact } else { IntConversion::Checked })
 }
 
 /// A function type: `(A, B) -> R`, `Scope.() -> R`, `suspend () -> R`.
@@ -73,20 +197,21 @@ impl Ty {
     /// Whether a value of it is copied by Rust as it is (no `.clone()` needed to use it again).
     pub fn is_copy(&self) -> bool {
         match self {
-            Ty::Unit | Ty::Int | Ty::Long | Ty::Float | Ty::Double | Ty::Bool | Ty::Char | Ty::OtherInt => true,
+            Ty::Unit | Ty::Int | Ty::Long | Ty::Float | Ty::Double | Ty::Bool | Ty::Char | Ty::OtherInt(_) => true,
             Ty::Nullable(t) => t.is_copy(),
-            Ty::Named(n, _) => {
+            // ((stage 20) the API's types the index says are `Copy`: `FocusDirection`, …)
+            Ty::Named(n, a) => {
                 matches!(
                     n.as_str(),
                     "Dp" | "TextUnit" | "Offset" | "Size" | "IntSize" | "IntOffset" | "Constraints" | "Color" | "UUID"
-                )
+                ) || (a.is_empty() && index::is_copy(n))
             }
             _ => false,
         }
     }
 
     pub fn is_number(&self) -> bool {
-        matches!(self, Ty::Int | Ty::Long | Ty::Float | Ty::Double | Ty::OtherInt)
+        matches!(self, Ty::Int | Ty::Long | Ty::Float | Ty::Double | Ty::OtherInt(_))
     }
 
     pub fn is_float(&self) -> bool {
@@ -128,6 +253,17 @@ impl Ty {
         }
     }
 
+    /// (stage 20) Whether it is a list of Kotlin's, read-only or not: a value (`List`), kt's shared mutable list or its
+    /// view (`MutableList`, `ListView`), a state list, navigation3's back stack. Given where Rust takes a slice or an
+    /// iterable, it is the elements, not one element.
+    pub fn is_list_like(&self) -> bool {
+        match self {
+            Ty::List(_) => true,
+            Ty::Named(n, _) => matches!(n.as_str(), "SnapshotStateList" | "NavBackStack" | "MutableList" | "ListView"),
+            _ => false,
+        }
+    }
+
     /// An element of it, when it is a collection or a range.
     pub fn element(&self) -> Ty {
         match self {
@@ -153,6 +289,9 @@ impl Ty {
             Ty::Named(n, a) if n == "Result" => a.first().cloned().unwrap_or(Ty::Unknown),
             Ty::Map(k, v) => Ty::Pair(k.clone(), v.clone()),
             Ty::String => Ty::Char,
+            // ((stage 20) an API type that derefs to a slice is Kotlin's `List` of its elements: kompoz-json's
+            // `JsonArray`, a `List<JsonElement>`)
+            Ty::Named(n, _) => slice_element(n).map_or(Ty::Unknown, Ty::from_rust),
             _ => Ty::Unknown,
         }
     }
@@ -243,12 +382,15 @@ impl Ty {
             Ty::Named(n, _) if n == "SnapshotStateMap" => &["KtMapExt", "KtScope"],
             Ty::Char => &["KtChar", "KtScope"],
             Ty::Float | Ty::Double => &["KtFloat", "KtNumber", "KtScope"],
-            Ty::Int | Ty::Long | Ty::OtherInt => &["KtNumber", "KtScope"],
+            Ty::Int | Ty::Long | Ty::OtherInt(_) => &["KtNumber", "KtScope"],
             // ((stage 16 K3) a map's entry is a pair: `entry.key`, `entry.value` Kotlin's `Map.Entry`'s)
             Ty::Pair(_, _) => &["KtPair", "KtMapEntry", "KtComponents", "KtComponent3", "KtTriple", "KtScope"],
             // ((stage 16 K4) a mutable map's entry: `setValue` its own)
             Ty::Named(n, _) if n == "MutableEntry" => &["KtMapEntry", "KtComponents", "KtScope"],
             Ty::ClosedRange(_) => &["KtClosedRange", "KtScope"],
+            // ((stage 20) an API type that derefs to a slice: Kotlin's `List` of its elements — kompoz-json's
+            // `JsonArray` —, its reads a list's)
+            Ty::Named(n, _) if slice_element(n).is_some() => &["KtList", "KtScope"],
             _ => &["KtScope"],
         }
     }
@@ -539,7 +681,7 @@ impl TypeText<'_, '_> {
             "f64" => Ty::Double,
             "bool" => Ty::Bool,
             "char" => Ty::Char,
-            "u8" | "u16" | "u32" | "u64" | "usize" | "i8" | "i16" | "isize" | "i128" | "u128" => Ty::OtherInt,
+            n if IntTy::of_rust(n).is_some() => IntTy::of_rust(n).map_or(Ty::Unknown, Ty::OtherInt),
             "String" | "str" => Ty::String,
             "Arc" | "Rc" | "Box" if matches!(args.first(), Some(Ty::String)) => Ty::String,
             // (a shared closure is a Kotlin function value, one marked shared: `val threshold =
@@ -772,6 +914,13 @@ pub(crate) struct Callee {
 impl Callee {
     pub fn from_item(item: &'static Item) -> Callee {
         let mut params: Vec<PInfo> = item.params.iter().map(param_of_item).collect();
+        // ((stage 20) a vararg of a type parameter converting to a type — `FileKitType.File(vararg extensions:
+        // String)`'s `impl IntoIterator<Item = S>`, `S: Into<String>` —: of what it converts from, so its elements are
+        // made as that type's are and none given is a list of that type, not of a type Rust can't infer)
+        let bounds = index::fn_bounds(item);
+        for p in params.iter_mut().filter(|p| p.vararg) {
+            p.ty = vararg_of_bound(&p.ty, bounds);
+        }
         // (Kotlin's inline function with a suspending twin: its lambdas run in place may suspend in a coroutine)
         if item.has(index::flags::ASYNC_TWIN) {
             for l in params.iter_mut().filter_map(|p| p.lambda.as_mut()).filter(|l| !l.stored) {
@@ -848,7 +997,23 @@ fn snapshot_block(item: &Item) -> bool {
         )
 }
 
-fn param_of_item(p: &'static index::Param) -> PInfo {
+/// A vararg's Rust type `impl IntoIterator<Item = S>` with its element a type parameter of one `Into<X>` bound written
+/// `impl Into<X>` (`bounds`: the function's type parameters' bounds); as it is otherwise.
+fn vararg_of_bound(ty: &str, bounds: &[(&str, &str)]) -> String {
+    for (open, close) in [("impl IntoIterator<Item = ", ">"), ("impl IntoIterator<Item=", ">")] {
+        let Some(inner) = ty.trim().strip_prefix(open).and_then(|r| r.strip_suffix(close)) else { continue };
+        let inner = inner.trim();
+        let Some((_, bound)) = bounds.iter().find(|(name, _)| *name == inner) else { return ty.to_string() };
+        let bound = bound.replace(' ', "");
+        if bound.starts_with("Into<") && bound.ends_with('>') && !bound.contains('+') {
+            return format!("{open}impl {bound}{close}");
+        }
+        return ty.to_string();
+    }
+    ty.to_string()
+}
+
+pub(crate) fn param_of_item(p: &'static index::Param) -> PInfo {
     let ty = p.ty.trim();
     let measure_policy = ty.replace(' ', "") == "implMeasurePolicy";
     let lambda = if measure_policy {
@@ -946,7 +1111,24 @@ pub(crate) fn free_functions(kotlin: &str) -> impl Iterator<Item = &'static Item
 /// Whether the API changes a value of Rust type `owner` in place: it has a `&mut self` method (`Path`'s `line_to`,
 /// `PathMeasure`'s `set_path`).
 pub(crate) fn changed_in_place(owner: &str) -> bool {
-    index::ITEMS.iter().any(|i| i.owner == owner && i.kind == Kind::Method && i.receiver == index::Receiver::RefMut)
+    if index::ITEMS.iter().any(|i| i.owner == owner && i.kind == Kind::Method && i.receiver == index::Receiver::RefMut)
+    {
+        return true;
+    }
+    // ((stage 20) the app's struct of Kotlin's properties with one it sets, `#[kotlin(set)]`'s `set_x(&mut self, …)`:
+    // `val s = saved; s.x = v` writes the `val`'s own value)
+    record_of(owner).is_some()
+        && index::overlay::items()
+            .iter()
+            .any(|i| i.owner == owner && i.kind == Kind::Property && i.has(index::flags::SETTER))
+}
+
+/// (stage 20) The app's struct of Kotlin's properties of a name ([`index::flags::RECORD`]): built and copied as
+/// Kotlin's data class.
+pub(crate) fn record_of(name: &str) -> Option<&'static Item> {
+    lookup(name)
+        .iter()
+        .find(|i| i.kind == Kind::Value && i.owner == name && i.rust == name && i.has(index::flags::RECORD))
 }
 
 /// Kotlin's constructors of a type that a Rust type's associated functions are (their doc line naming them
@@ -971,6 +1153,12 @@ pub(crate) fn members_of(owner: &str, kotlin: &str) -> impl Iterator<Item = &'st
                 && (i.owner == o || (i.owner.is_empty() && i.via.starts_with(o)))
         }));
     }
+    // ((stage 20) a public field is no property where its type has a getter of the name: the getter is)
+    let getter =
+        |f: &Item| found.iter().any(|g| !g.has(index::flags::FIELD) && g.owner == f.owner && g.params.is_empty());
+    let shadowed: Vec<bool> = found.iter().map(|f| f.has(index::flags::FIELD) && getter(f)).collect();
+    let mut keep = shadowed.into_iter().map(|s| !s);
+    found.retain(|_| keep.next().unwrap_or(true));
     found.into_iter()
 }
 
@@ -1112,6 +1300,18 @@ pub(crate) fn is_value_object(name: &str) -> bool {
 /// The index's items owned by a type of Rust name `owner` (its associated functions, constants, entries); a function
 /// Kotlin names qualified (`TextFieldLineLimits.MultiLine(…)`, Rust's `multi_line`: a doc line's name) too.
 pub(crate) fn associated(owner: &str, kotlin: &str) -> Vec<&'static Item> {
+    // ((stage 20) an alias of a type is that type: `DateFormat.SHORT`, `DateFormat` being `SimpleDateFormat`)
+    if let Some(target) = crate::index::alias(owner).filter(|t| t.chars().all(|c| c.is_alphanumeric() || c == '_'))
+        && target != owner
+    {
+        let own = associated_of(owner, kotlin);
+        return if own.is_empty() { associated_of(target, kotlin) } else { own };
+    }
+    associated_of(owner, kotlin)
+}
+
+/// [`associated`]'s, of the type `owner` itself.
+fn associated_of(owner: &str, kotlin: &str) -> Vec<&'static Item> {
     // (an interface's companion is the trait object's own items, `impl dyn TextAutoSize`: owner `dyn TextAutoSize`,
     // its doc lines naming it `TextAutoSize.StepBased`)
     let named = owner.strip_prefix("dyn ").unwrap_or(owner);
@@ -1138,11 +1338,16 @@ pub(crate) fn qualified_functions(owner: &str, kotlin: &str) -> (Vec<&'static It
 }
 
 /// (stage 18 E) The constructors of the nested type Kotlin names `Owner.kotlin`: `ExtraStore.Key()`,
-/// `ExtraStoreKey::new()`.
+/// `ExtraStoreKey::new()`. Those its doc lines name so (`AnnotatedString.Builder(capacity: Int)`), else (stage 20)
+/// the Rust type's `new`s and the functions Kotlin names after it, as a type's constructors are.
 pub(crate) fn nested_constructors(owner: &str, kotlin: &str) -> Vec<&'static Item> {
     let name = format!("{owner}.{kotlin}");
     let Some(t) = crate::index::rust_type(&name) else { return Vec::new() };
-    lookup(&name).iter().filter(|i| i.owner == t && i.kind == Kind::Function).collect()
+    let named: Vec<&'static Item> = lookup(&name).iter().filter(|i| i.owner == t && i.kind == Kind::Function).collect();
+    if !named.is_empty() {
+        return named;
+    }
+    lookup("new").iter().filter(|i| i.owner == t && i.kind == Kind::Function).chain(constructor_overloads(t)).collect()
 }
 
 /// The functions `Owner.kotlin(…)` calls: the type's associated ones, or, for an interface, its companion's — the
@@ -1199,8 +1404,14 @@ pub(crate) struct Local {
     /// Kotlin's definite assignment, Rust's deferred initialization (`let title: String;`), which rustc checks the
     /// same way.
     pub deferred: bool,
+    /// (stage 20) Smart-cast to non-null (`if (x != null)`, `if (x == null) return`): its value is the one `Some`
+    /// held, whatever its type is known to be — `x!!` is `x`, `x ?: y` is `x`, `x?.f()` a call in `Some`.
+    pub narrowed: bool,
     /// Its name's place where it is declared (for the analysis).
     pub at: Option<crate::pos::Loc>,
+    /// (stage 20) Smart-cast to a case the API has as an enum's variant (`is EditCommand.CommitText`): the variant,
+    /// whose fields are its properties (`command.text`).
+    pub variant: Option<&'static crate::index::Item>,
 }
 
 /// An implicit receiver: an extension function's `self`, a receiver lambda's scope parameter.
@@ -1319,8 +1530,18 @@ pub(crate) struct FileTable {
     /// (stage 16 K3) The file's package (`com.example.app`; empty: none): its classes' qualified names.
     pub package: String,
     /// (stage 17 K8) The types the file imports from another crate's package than the one the prelude takes their
-    /// name from (`import plyg.kompozr.media.engine.RepeatMode`, the prelude's the animations'): name → crate.
+    /// name from (`import dev.kompozr.media.engine.RepeatMode`, the prelude's the animations'): name → crate.
     pub crate_imports: HashMap<String, &'static str>,
+    /// (stage 20) The types outside the prelude the file imports by package or module path
+    /// (`import dev.kompozr.ui.platform.ClipboardManager`) where the name alone doesn't say which (several crates or
+    /// modules have it): name → (crate, module), the path the file's name is written by.
+    pub outside_imports: HashMap<String, (&'static str, &'static str)>,
+    /// (stage 20) Every name the file binds anywhere (`libraries::bound_in_file`): a type parameter or a local of a
+    /// name the prelude doesn't have is the file's, not an API type's to be named by its path.
+    pub bound: std::collections::BTreeSet<String>,
+    /// (stage 20) The API traits outside the prelude the file's classes and objects implement, by their paths: in
+    /// scope (`use … as _`) for their methods the class's code calls (`invalidateDraw()` of `DrawModifierNode`).
+    pub trait_uses: std::collections::BTreeMap<String, proc_macro2::TokenStream>,
 }
 
 impl FileTable {
@@ -1365,6 +1586,15 @@ pub(crate) fn owner_name(kotlin: &str) -> String {
     }
 }
 
+/// (stage 20) The element of the slice the API type `name` derefs to (`JsonArray` → `JsonElement`: Kotlin's
+/// `List<JsonElement>`), if it derefs to one.
+fn slice_element(name: &str) -> Option<&'static str> {
+    crate::index::DEREFS
+        .iter()
+        .find(|(from, _)| *from == name)
+        .and_then(|(_, to)| to.strip_prefix('[')?.strip_suffix(']'))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1392,5 +1622,53 @@ mod tests {
         assert_eq!(state.through_shared(), &Ty::Named("State".into(), vec![Ty::Float]));
         // (a shared closure is no type's)
         assert_eq!(Ty::from_rust("Rc<dyn Fn()>").owner(), None);
+    }
+
+    #[test]
+    fn rusts_integers_keep_their_types() {
+        assert_eq!(Ty::from_rust("u64"), Ty::OtherInt(IntTy::U64));
+        assert_eq!(Ty::from_rust("Option<usize>"), Ty::Nullable(Box::new(Ty::OtherInt(IntTy::Usize))));
+        assert_eq!(Ty::from_rust("i64"), Ty::Long);
+        for (rust, kotlin) in [("u8", "UByte"), ("i16", "Short"), ("u32", "UInt"), ("u64", "ULong"), ("usize", "Int")] {
+            assert_eq!(IntTy::of_rust(rust).map(IntTy::kotlin), Some(kotlin));
+            assert_eq!(IntTy::of_rust(rust).map(IntTy::rust), Some(rust));
+        }
+        assert_eq!(IntTy::of_rust("i32"), None);
+    }
+
+    #[test]
+    fn integer_conversions_never_cut_silently() {
+        use IntConversion::{Checked, Exact, Same};
+        let t = |r: &str| Ty::from_rust(r);
+        let cases = [
+            // (the same type; every value fits; as wide, every bit kept and given back)
+            ("u64", "u64", Same),
+            ("u32", "i64", Exact),
+            ("u8", "i32", Exact),
+            ("i16", "i32", Exact),
+            ("u64", "i64", Exact),
+            ("i64", "u64", Exact),
+            ("u32", "i32", Exact),
+            ("i32", "u32", Exact),
+            ("usize", "u64", Exact),
+            ("usize", "i64", Exact),
+            ("u32", "usize", Exact),
+            ("usize", "isize", Exact),
+            ("u64", "u128", Exact),
+            // (not every value fits: checked)
+            ("u64", "i32", Checked),
+            ("usize", "i32", Checked),
+            ("i64", "i32", Checked),
+            ("i32", "usize", Checked),
+            ("i32", "u64", Checked),
+            ("i32", "u8", Checked),
+            ("i64", "usize", Checked),
+            ("u128", "u64", Checked),
+            ("isize", "u128", Checked),
+        ];
+        for (from, to, want) in cases {
+            assert_eq!(int_conversion(&t(from), &t(to)), Some(want), "{from} to {to}");
+        }
+        assert_eq!(int_conversion(&Ty::Float, &Ty::Int), None);
     }
 }

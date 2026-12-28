@@ -1867,7 +1867,7 @@ pub fn NavigateBackButton(nav_controller: NavController) {
 pub fn NavHostPreview() {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
-    KompozitionLocalProvider(&[LocalInspectionMode.provides(true)], || {
+    KompozitionLocalProvider(&[::kompoz::ui::platform::LocalInspectionMode.provides(true)], || {
         Box(
             Modifier.fill_max_size().background(Color::Red),
             content = || {

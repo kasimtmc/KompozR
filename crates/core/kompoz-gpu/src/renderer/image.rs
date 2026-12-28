@@ -682,22 +682,6 @@ impl Renderer {
             }
         }
     }
-
-    /// `texture` into the target as it is, texel for pixel (written, not blended; drawn into a bitmap over what it
-    /// held), at `area` (where the target is in the bitmap's pixels: a tile's).
-    fn copy_in(&mut self, texture: TextureId, area: IRect) {
-        let (x0, y0) = (area.x as f32, area.y as f32);
-        let (x1, y1) = (x0 + texture.width() as f32, y0 + texture.height() as f32);
-        let p = Prim {
-            bounds: [x0, y0, x1, y1],
-            shape: [x0, y0, x1, y1], // (an image's texels go across its shape)
-            uv: [0.0, 0.0, 1.0, 1.0],
-            params: [1.0, 0.0, 0.0, 0.0],
-            ..Prim::default()
-        };
-        let sampler = Sampler { filter: Filter::Nearest, ..Sampler::default() }; // (texel for pixel, on any GPU)
-        self.add(IMAGE, &p, Inputs { opaque: true, ..Inputs::texture(texture, sampler) });
-    }
 }
 
 /// Sampled as `quality` says: the nearest texel, bilinearly, bilinearly from the mipmap level nearest the size it is
@@ -961,7 +945,7 @@ impl Renderer {
                 pass.exact = true;
             }
             if let Some(&held) = before.get(i) {
-                self.copy_in(held, area);
+                self.blit_at(held, (area.x, area.y), 0, false, None); // (texel for pixel, over what it held)
             }
             draws.replay(self);
             if alpha8 {

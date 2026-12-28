@@ -1,4 +1,8 @@
 //! A minimum number of lines as a minimum height (Compose's MinLinesConstrainer).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/modifiers/MinLinesConstrainer.kt` (Copyright 2023 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::layout_utils::round_to_int;
 use kompoz_graphics::{Constraints, Density, LayoutDirection};

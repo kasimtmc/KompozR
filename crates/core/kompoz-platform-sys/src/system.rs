@@ -64,6 +64,59 @@ pub fn set_app_name(name: &str) {
     *APP_NAME.write().unwrap_or_else(|e| e.into_inner()) = name;
 }
 
+/// (stage 20) The app's icon: straight RGBA pixels, the top row first.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct AppIcon {
+    pub width: i32,
+    pub height: i32,
+    pub rgba: std::sync::Arc<[u8]>,
+}
+
+/// (stage 20) Where an icon of the app's comes from, the most important last (its order is the priority): a tray
+/// icon's, a window's, the app's own.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum AppIconSource {
+    /// A tray icon's (the app's where nothing else gives one: an app of no window).
+    Tray,
+    /// A window's `icon` (as the window is composed).
+    Window,
+    /// The app's own (`application(icon = …)`, `App::icon`, the icon its manifest declares).
+    Explicit,
+}
+
+/// The app's icons as [`set_app_icon_of`] made them, by source (a tray's, a window's, the app's own).
+static APP_ICONS: RwLock<[Option<AppIcon>; 3]> = RwLock::new([None, None, None]);
+
+/// (stage 20) The app's icon: its own (`application(icon = …)`, `App::icon`, [`set_app_icon`]), else its first
+/// window's `icon`, else its first tray icon's — painted by the platform as they are given, before any window is
+/// drawn (none where nothing gave one): what a system service shows of the app where the system knows no icon of its
+/// own for it (Linux's notifications of an app run from its build folder, with no icon installed under its id;
+/// Windows' of an unpackaged app). Any thread.
+pub fn app_icon() -> Option<AppIcon> {
+    let icons = APP_ICONS.read().unwrap_or_else(|e| e.into_inner());
+    [AppIconSource::Explicit, AppIconSource::Window, AppIconSource::Tray]
+        .iter()
+        .find_map(|&s| icons[s as usize].clone())
+}
+
+/// (stage 20) The icon `source` gives the app now (none: none).
+pub fn app_icon_of(source: AppIconSource) -> Option<AppIcon> {
+    APP_ICONS.read().unwrap_or_else(|e| e.into_inner())[source as usize].clone()
+}
+
+/// The app's own icon from now on (none: it gives none, a window's or a tray's is the app's then); a picture
+/// without its pixels is none. Any thread.
+pub fn set_app_icon(icon: Option<AppIcon>) {
+    set_app_icon_of(AppIconSource::Explicit, icon);
+}
+
+/// (stage 20) The icon `source` gives the app from now on (the platform's, as it paints a window's or a tray's); a
+/// picture without its pixels is none. Any thread.
+pub fn set_app_icon_of(source: AppIconSource, icon: Option<AppIcon>) {
+    let icon = icon.filter(|i| i.width > 0 && i.height > 0 && i.rgba.len() >= i.width as usize * i.height as usize * 4);
+    APP_ICONS.write().unwrap_or_else(|e| e.into_inner())[source as usize] = icon;
+}
+
 fn resolved_app_id(id: Option<&str>) -> String {
     let set = |name: &str| std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
     set("FLATPAK_ID")
@@ -208,6 +261,24 @@ pub fn preferred_language() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_apps_own_icon_wins_then_a_windows_then_a_trays() {
+        let icon = |v: u8| AppIcon { width: 1, height: 1, rgba: vec![v; 4].into() };
+        set_app_icon_of(AppIconSource::Tray, Some(icon(1)));
+        assert_eq!(app_icon(), Some(icon(1)));
+        set_app_icon_of(AppIconSource::Window, Some(icon(2)));
+        assert_eq!(app_icon(), Some(icon(2)));
+        set_app_icon(Some(icon(3)));
+        assert_eq!(app_icon(), Some(icon(3)));
+        assert_eq!(app_icon_of(AppIconSource::Window), Some(icon(2)));
+        set_app_icon(Some(AppIcon { width: 2, height: 2, rgba: vec![0; 4].into() }));
+        assert_eq!(app_icon(), Some(icon(2)), "a picture short of its pixels is none");
+        set_app_icon_of(AppIconSource::Window, None);
+        assert_eq!(app_icon(), Some(icon(1)));
+        set_app_icon_of(AppIconSource::Tray, None);
+        assert_eq!(app_icon(), None);
+    }
 
     #[test]
     fn app_names_make_directories() {

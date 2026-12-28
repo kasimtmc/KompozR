@@ -14,7 +14,7 @@ fn sink(line: &str) {
     LOG.lock().unwrap_or_else(|e| e.into_inner()).push(line.to_string());
 }
 
-fn main() {
+fn the_anchored_library_is_linked_and_run() {
     let (start, stop, slots) = library::linked_layout();
     println!("the libraries' section: {start:#x}..{stop:#x}, {slots} slots");
     let names: Vec<&str> = library::linked().iter().map(|l| l.name()).collect();
@@ -34,4 +34,8 @@ fn main() {
         "the anchored library's hooks"
     );
     println!("anchored: passed");
+}
+
+fn main() {
+    kompoz_test_runner::run(&[("the_anchored_library_is_linked_and_run", the_anchored_library_is_linked_and_run)]);
 }

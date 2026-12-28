@@ -93,5 +93,5 @@ export class PreviewPanel {
 }
 
 function isSource(document: vscode.TextDocument): boolean {
-    return document.uri.scheme === "file" && (document.languageId === "rust" || document.languageId === "kotlin");
+    return document.uri.scheme === "file" && (document.languageId === "rust" || document.languageId === "kompozr");
 }

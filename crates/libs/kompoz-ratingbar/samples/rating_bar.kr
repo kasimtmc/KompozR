@@ -1,0 +1,31 @@
+// Samples of kompoz-ratingbar: stars pressed or dragged across to rate, and an indicator showing a rating.
+package dev.kompozr.ratingbar.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.ratingbar.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(RatingBar)
+@Kompozable
+fun RatingBarSample() {
+    var rating by remember { mutableStateOf(3f) }
+    var submitted by remember { mutableStateOf(0f) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RatingBar(
+            value = rating,
+            stepSize = StepSize.HALF,
+            style = RatingBarStyle.Fill(activeColor = Color(0xFFFFC107)),
+            onValueChange = { rating = it },
+            onRatingChanged = { submitted = it },
+        )
+        Text("Your rating: $submitted")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RatingBar(value = 4.3f, isIndicator = true, size = 16.dp, spaceBetween = 2.dp, style = RatingBarStyle.Fill(),
+                      onValueChange = {}, onRatingChanged = {})
+            Text("4.3 (1,284 reviews)", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}

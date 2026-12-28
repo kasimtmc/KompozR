@@ -3,6 +3,10 @@
 //! a double click or a long press selects the word around an offset; letters, digits and emoji run together
 //! across ICU's boundaries; hiragana meeting katakana is a boundary; a run of punctuation is a word of its own;
 //! spaces are no word.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/ui/text/android/selection/WordIterator.android.kt` (Copyright 2019 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::intl::Locale;
 use crate::range::TextRange;

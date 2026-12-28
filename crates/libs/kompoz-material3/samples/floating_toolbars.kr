@@ -1,0 +1,81 @@
+// Samples of kompoz-material3's horizontal floating toolbars, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.material3.FloatingToolbarDefaults.ScreenOffset
+import dev.kompozr.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(HorizontalFloatingToolbar)
+@Kompozable
+fun HorizontalFloatingToolbarSample() {
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    Scaffold { innerPadding ->
+        Box(Modifier.padding(innerPadding)) {
+            // Placed first so that it gets focus before the content, and drawn above it.
+            HorizontalFloatingToolbar(
+                modifier = Modifier.align(Alignment.BottomCenter).offset(y = -ScreenOffset).zIndex(1f),
+                expanded = expanded,
+                leadingContent = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(Icons.Filled.Check, contentDescription = "Mark as done")
+                    }
+                },
+                trailingContent = {
+                    IconButton(onClick = { /* doSomething() */ }) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                    }
+                },
+            ) {
+                FilledIconButton(modifier = Modifier.width(64.dp), onClick = { /* doSomething() */ }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add")
+                }
+            }
+            LazyColumn(
+                // Collapses the toolbar while the list scrolls down and expands it when it scrolls up.
+                modifier =
+                    Modifier.floatingToolbarVerticalNestedScroll(
+                        expanded = expanded,
+                        onExpand = { expanded = true },
+                        onCollapse = { expanded = false },
+                    ),
+                contentPadding = innerPadding,
+            ) {
+                items(75) { index -> Text("Item $index", modifier = Modifier.padding(16.dp)) }
+            }
+        }
+    }
+}
+
+@Sample(HorizontalFloatingToolbar)
+@Kompozable
+fun HorizontalFloatingToolbarWithFabSample() {
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    Box(Modifier.fillMaxSize()) {
+        HorizontalFloatingToolbar(
+            expanded = expanded,
+            floatingActionButton = {
+                FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = { expanded = !expanded }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Toggle toolbar")
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomEnd).offset(x = -ScreenOffset, y = -ScreenOffset),
+            colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+        ) {
+            // Buttons hidden with the collapsed toolbar must not take keyboard focus.
+            IconButton(onClick = { /* doSomething() */ }, Modifier.focusProperties { canFocus = expanded }) {
+                Icon(Icons.Filled.Person, contentDescription = "Profile")
+            }
+            IconButton(onClick = { /* doSomething() */ }, Modifier.focusProperties { canFocus = expanded }) {
+                Icon(Icons.Filled.Edit, contentDescription = "Edit")
+            }
+            IconButton(onClick = { /* doSomething() */ }, Modifier.focusProperties { canFocus = expanded }) {
+                Icon(Icons.Filled.Favorite, contentDescription = "Favorite")
+            }
+        }
+    }
+}

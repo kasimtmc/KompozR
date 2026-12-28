@@ -1,4 +1,4 @@
-//! The Kotlin Counter: it counts (its `.kt` composed by the test rule, a click on its button), and run headless
+//! The Kotlin Counter: it counts (its `.kr` composed by the test rule, a click on its button), and run headless
 //! (`KOMPOZ_HEADLESS=1`) with the script CI gives the Rust Counter it draws the Rust Counter's pixels — both shots,
 //! before the click and after, the same as the Rust Counter's (examples/counter's, drawn here on the same headless
 //! platform), the click changing them. The drawing needs a GPU device (lavapipe in CI): without one it is skipped,
@@ -17,7 +17,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 // The Kotlin Counter, as the example's binary has it.
-kompoz::kompoz_file!("src/counter.kt");
+kompoz::kompoz_file!("src/counter.kr");
 
 /// The Rust Counter (examples/counter's), drawn beside it.
 #[path = "../../counter/src/counter.rs"]
@@ -126,17 +126,5 @@ fn main() {
         Err(why) if required => panic!("no GPU device (KOMPOZ_GPU_REQUIRED=1): {why}"),
         Err(why) => println!("skipped it_draws_as_the_rust_counter: {why}"),
     }
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(test).is_ok();
-        failed += usize::from(!ok);
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-    }
-    if failed > 0 {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(&tests);
 }

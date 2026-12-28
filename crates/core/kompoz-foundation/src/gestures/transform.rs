@@ -1,5 +1,9 @@
 //! Pans, zooms and rotations, as Compose's `TransformGestureDetector.kt`: `detect_transform_gestures` and what the
 //! pointers of an event did together.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/TransformGestureDetector.kt` (Copyright 2020
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::PointerEventTransforms;
 use super::for_each::await_each_gesture;

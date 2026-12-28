@@ -1,0 +1,92 @@
+// Samples of kompoz-navigation3's NavDisplay: a back stack of navigation keys shown entry by entry, the entries'
+// state kept by their decorators, and a display of its own of decorated entries.
+package dev.kompozr.navigation3.samples
+
+import kotlinx.serialization.Serializable
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.lifecycle.ViewModel
+import dev.kompozr.lifecycle.viewModel
+import dev.kompozr.material3.*
+import dev.kompozr.navigation3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Serializable object ContactList : NavKey
+
+@Serializable data class ContactDetail(val id: Int) : NavKey
+
+@Sample(NavDisplay, rememberNavBackStack)
+@Kompozable
+fun NavDisplaySample() {
+    // The back stack, saved across configuration changes and process death.
+    val backStack = rememberNavBackStack(ContactList)
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        entryProvider =
+            entryProvider {
+                entry<ContactList> {
+                    LazyColumn {
+                        items(20) { id ->
+                            ListItem(onClick = { backStack.add(ContactDetail(id)) }) { Text("Contact $id") }
+                        }
+                    }
+                }
+                entry<ContactDetail> { key -> Text("Details of contact ${key.id}", Modifier.padding(16.dp)) }
+            },
+    )
+}
+
+@Serializable object CounterHome : NavKey
+
+@Serializable object CounterScreen : NavKey
+
+class CounterViewModel : ViewModel() {
+    var count by mutableStateOf(0)
+}
+
+@Sample(rememberSaveableStateHolderNavEntryDecorator, rememberViewModelStoreNavEntryDecorator)
+@Kompozable
+fun NavEntryDecoratorsSample() {
+    val backStack = rememberNavBackStack(CounterHome)
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        // Each entry's saveable state, and its view models, kept while it is on the back stack, cleared once popped.
+        entryDecorators =
+            listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+            ),
+        entryProvider =
+            entryProvider {
+                entry<CounterHome> {
+                    var visits by rememberSaveable { mutableStateOf(0) }
+                    Button(onClick = { visits++; backStack.add(CounterScreen) }) { Text("Open the counter ($visits)") }
+                }
+                entry<CounterScreen> {
+                    val viewModel = viewModel<CounterViewModel>()
+                    Button(onClick = { viewModel.count++ }) { Text("Count: ${viewModel.count}") }
+                }
+            },
+    )
+}
+
+@Sample(rememberDecoratedNavEntries)
+@Kompozable
+fun RememberDecoratedNavEntriesSample() {
+    val backStack = remember { mutableStateListOf("Home") }
+    // The back stack's entries, each decorated, for a display of one's own: here only the top one is shown.
+    val entries =
+        rememberDecoratedNavEntries(backStack, listOf(rememberSaveableStateHolderNavEntryDecorator())) { key ->
+            NavEntry(key) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Screen: $key")
+                    Button(onClick = { backStack.add("Details ${backStack.size}") }) { Text("Go deeper") }
+                }
+            }
+        }
+    BackHandler(backStack.size > 1) { backStack.removeLastOrNull() }
+    entries.last().Content()
+}

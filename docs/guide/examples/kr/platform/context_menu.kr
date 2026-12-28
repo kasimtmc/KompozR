@@ -1,0 +1,41 @@
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file's row with the system's own context menu: a right click, a long press, the Menu key or Shift+F10 open it
+// (Windows' popup menu, macOS's menu, Android's floating toolbar). Where the platform has none (Linux, the web)
+// the app's own dropdown opens instead.
+@Kompozable
+fun FileActions(name: String) {
+    var last by remember { mutableStateOf("nothing yet") }
+    var hidden by remember { mutableStateOf(false) }
+    var ownMenu by remember { mutableStateOf(false) }
+    Box(
+        Modifier.fillMaxWidth().padding(8.dp).platformContextMenu(fallback = { ownMenu = true }) {
+            Item("Open", onClick = { last = "opened" })
+            CheckboxItem("Hidden", checked = hidden, onCheckedChange = { hidden = it })
+            Menu("Sort") {
+                Item("By name", onClick = { last = "sorted by name" })
+                Item("By date", onClick = { last = "sorted by date" })
+            }
+            Separator()
+            // (behind the overflow button of Android's floating toolbar)
+            Item("Delete", placement = MenuItemPlacement.Overflow, onClick = { last = "deleted" })
+        },
+    ) {
+        Text("$name: $last")
+        DropdownMenu(expanded = ownMenu, onDismissRequest = { ownMenu = false }) {
+            DropdownMenuItem(text = { Text("Open") }, onClick = {
+                last = "opened"
+                ownMenu = false
+            })
+            DropdownMenuItem(text = { Text("Delete") }, onClick = {
+                last = "deleted"
+                ownMenu = false
+            })
+        }
+    }
+}

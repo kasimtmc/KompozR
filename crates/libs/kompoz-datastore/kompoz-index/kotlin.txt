@@ -1,0 +1,260 @@
+kompoz-kotlin-index 1.2
+# KompozR's API index for the Kotlin front end: kompoz_datastore's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_datastore
+item	Boolean	Boolean	Variant	preferences	PreferencesValue		None	PreferencesValue	
+param	0	0	bool	none		0
+item	ByteArray	ByteArray	Variant	preferences	PreferencesValue		None	PreferencesValue	
+param	0	0	Vec<u8>	none		0
+item	Corruption	Corruption	Variant	error	DataStoreError		None	DataStoreError	
+param	0	0	CorruptionException	none		0
+item	CorruptionException	new	Function	error	CorruptionException		None	CorruptionException	
+param	message	message	impl Into<String>	none		0
+param	cause	cause	Option<String>	none		0
+item	DataStoreFactory.create	create	Function	factory	DataStoreFactory		None	DataStore<T>	
+param	serializer	serializer	impl Serializer<T>	none		0
+param	corruption_handler	corruptionHandler	Option<ReplaceFileCorruptionHandler<T>>	kotlin	null	0
+param	migrations	migrations	Vec<Arc<dyn DataMigration<T>>>	kotlin	listOf()	0
+param	produce_file	produceFile	impl Fn() -> PathBuf + Send + Sync + 'static	none		0	Fn	0	PathBuf		0	0
+item	Double	Double	Variant	preferences	PreferencesValue		None	PreferencesValue	
+param	0	0	f64	none		0
+item	Float	Float	Variant	preferences	PreferencesValue		None	PreferencesValue	
+param	0	0	f32	none		0
+item	IllegalState	IllegalState	Variant	error	DataStoreError		None	DataStoreError	
+param	0	0	String	none		0
+item	Int	Int	Variant	preferences	PreferencesValue		None	PreferencesValue	
+param	0	0	i32	none		0
+item	Io	Io	Variant	error	DataStoreError		None	DataStoreError	
+param	message	message	String	none		0
+param	kind	kind	std::io::ErrorKind	none		0
+item	JsonSerializer	new	Function	json	JsonSerializer		None	JsonSerializer<T>	
+param	default_value	defaultValue	impl Fn() -> T + Send + Sync + 'static	none		0	Fn	0	T		0	0
+item	Long	Long	Variant	preferences	PreferencesValue		None	PreferencesValue	
+param	0	0	i64	none		0
+item	PREFERENCES_FILE_EXTENSION	PREFERENCES_FILE_EXTENSION	Value	proto			None	&str	
+item	PreferenceDataStoreFactory.create	create	Function	factory	PreferenceDataStoreFactory		None	DataStore<Preferences>	
+param	corruption_handler	corruptionHandler	Option<ReplaceFileCorruptionHandler<Preferences>>	kotlin	null	0
+param	migrations	migrations	Vec<Arc<dyn DataMigration<Preferences>>>	kotlin	listOf()	0
+param	produce_file	produceFile	impl Fn() -> PathBuf + Send + Sync + 'static	none		0	Fn	0	PathBuf		0	0
+item	ReplaceFileCorruptionHandler	new	Function	serializer	ReplaceFileCorruptionHandler		None	Self	
+param	produce_new_data	produceNewData	impl Fn(&CorruptionException) -> T + Send + Sync + 'static	none		0	Fn	1	&CorruptionException	T		0	0
+item	String	String	Variant	preferences	PreferencesValue		None	PreferencesValue	
+param	0	0	String	none		0
+item	StringSet	StringSet	Variant	preferences	PreferencesValue		None	PreferencesValue	
+param	0	0	KtSet<String>	none		0
+item	asMap	as_map	Method	preferences	Preferences		Ref	KtMap<String, PreferencesValue>	
+item	booleanPreferencesKey	boolean_preferences_key	Function	preferences			None	PreferencesKey<bool>	
+param	name	name	&str	none		0
+item	byteArrayPreferencesKey	byte_array_preferences_key	Function	preferences			None	PreferencesKey<Vec<u8>>	
+param	name	name	&str	none		0
+item	cause	cause	Method	error	CorruptionException		Ref	Option<&str>	
+item	cleanUp	clean_up	Method	serializer		DataMigration	Ref	Result<(), DataStoreError>	
+item	clear	clear	Method	preferences	MutablePreferences		RefMut	()	
+item	contains	contains	Method	preferences	Preferences		Ref	bool	
+param	key	key	&PreferencesKey<T>	none		0
+item	data	data	Method	store	DataStore		Ref	Flow<T>	
+item	dataStore	data_store	Function	factory			None	DataStore<T>	
+param	file_name	fileName	&str	none		0
+param	serializer	serializer	impl Serializer<T>	none		0
+item	dataStore	data_store_with	Function	factory			None	DataStore<T>	
+param	file_name	fileName	&str	none		0
+param	serializer	serializer	impl Serializer<T>	none		0
+param	corruption_handler	corruptionHandler	Option<ReplaceFileCorruptionHandler<T>>	kotlin	null	0
+param	produce_migrations	produceMigrations	Vec<Arc<dyn DataMigration<T>>>	kotlin	listOf()	0
+item	dataStoreDirectory	data_store_directory	Function	location			None	PathBuf	
+item	dataStoreFile	data_store_file	Function	location			None	PathBuf	
+param	file_name	fileName	&str	none		0
+item	defaultValue	default_value	Method	serializer		Serializer	Ref	T	
+item	doublePreferencesKey	double_preferences_key	Function	preferences			None	PreferencesKey<f64>	
+param	name	name	&str	none		0
+item	edit	edit	Method	preferences	DataStore		Ref	Preferences	ASYNC_TWIN|SUSPEND
+param	transform	transform	impl FnOnce(&mut MutablePreferences)	none		0	FnOnce	1	&mut MutablePreferences	()		0	0
+item	emptyPreferences	empty_preferences	Function	preferences			None	Preferences	
+item	floatPreferencesKey	float_preferences_key	Function	preferences			None	PreferencesKey<f32>	
+param	name	name	&str	none		0
+item	get	get	Method	preferences	Preferences		Ref	Option<T>	
+param	key	key	&PreferencesKey<T>	none		0
+item	handleCorruption	handle_corruption	Method	serializer		CorruptionHandler	Ref	Result<T, DataStoreError>	
+param	ex	ex	&CorruptionException	none		0
+item	intPreferencesKey	int_preferences_key	Function	preferences			None	PreferencesKey<i32>	
+param	name	name	&str	none		0
+item	io	io	Function	error	DataStoreError		None	DataStoreError	
+param	what	what	&str	none		0
+param	e	e	&std::io::Error	none		0
+item	isCorruption	is_corruption	Method	error	DataStoreError		Ref	bool	
+item	isEmpty	is_empty	Method	preferences	Preferences		Ref	bool	
+item	isIoException	is_io_exception	Method	error	DataStoreError		Ref	bool	
+item	kotlinClass	kotlin_class	Method	error	DataStoreError		Ref	&'static str	
+item	len	len	Method	preferences	Preferences		Ref	usize	
+item	longPreferencesKey	long_preferences_key	Function	preferences			None	PreferencesKey<i64>	
+param	name	name	&str	none		0
+item	message	message	Method	error	CorruptionException		Ref	&str	
+item	migrate	migrate	Method	serializer		DataMigration	Ref	Result<T, DataStoreError>	
+param	current_data	currentData	T	none		0
+item	minusAssign	minus_assign	Method	preferences	MutablePreferences		RefMut	()	
+param	key	key	&PreferencesKey<T>	none		0
+item	mutablePreferencesOf	mutable_preferences_of	Function	preferences			None	MutablePreferences	
+param	pairs	pairs	impl IntoIterator<Item = PreferencesPair>	none		1
+item	name	name	Method	preferences	PreferencesKey		Ref	&str	
+item	plusAssign	plus_assign	Method	preferences	MutablePreferences		RefMut	()	
+param	prefs	prefs	&Preferences	none		0
+item	plusAssign	plus_assign_pair	Method	preferences	MutablePreferences		RefMut	()	
+param	pair	pair	PreferencesPair	none		0
+item	preferencesDataStore	preferences_data_store	Function	factory			None	DataStore<Preferences>	
+param	name	name	&str	none		0
+item	preferencesDataStore	preferences_data_store_with	Function	factory			None	DataStore<Preferences>	
+param	name	name	&str	none		0
+param	corruption_handler	corruptionHandler	Option<ReplaceFileCorruptionHandler<Preferences>>	kotlin	null	0
+param	produce_migrations	produceMigrations	Vec<Arc<dyn DataMigration<Preferences>>>	kotlin	listOf()	0
+item	preferencesDataStoreFile	preferences_data_store_file	Function	location			None	PathBuf	
+param	name	name	&str	none		0
+item	preferencesOf	preferences_of	Function	preferences			None	Preferences	
+param	pairs	pairs	impl IntoIterator<Item = PreferencesPair>	none		1
+item	putAll	put_all	Method	preferences	MutablePreferences		RefMut	()	
+param	pairs	pairs	impl IntoIterator<Item = PreferencesPair>	none		1
+item	readFrom	read_from	Method	serializer		Serializer	Ref	Result<T, DataStoreError>	
+param	input	input	&mut dyn Read	none		0
+item	remove	remove	Method	preferences	MutablePreferences		RefMut	Option<T>	
+param	key	key	&PreferencesKey<T>	none		0
+item	set	set	Method	preferences	MutablePreferences		RefMut	()	
+param	key	key	&PreferencesKey<T>	none		0
+param	value	value	T	none		0
+item	shouldMigrate	should_migrate	Method	serializer		DataMigration	Ref	Result<bool, DataStoreError>	
+param	current_data	currentData	&T	none		0
+item	stringPreferencesKey	string_preferences_key	Function	preferences			None	PreferencesKey<String>	
+param	name	name	&str	none		0
+item	stringSetPreferencesKey	string_set_preferences_key	Function	preferences			None	PreferencesKey<KtSet<String>>	
+param	name	name	&str	none		0
+item	suppressed	suppressed	Method	error	CorruptionException		Ref	&[String]	
+item	throw	throw	Method	error	DataStoreError		Value	!	
+item	to	to	Method	preferences	PreferencesKey		Ref	PreferencesPair	
+param	value	value	T	none		0
+item	toMutablePreferences	to_mutable_preferences	Method	preferences	Preferences		Ref	MutablePreferences	
+item	toPreferences	to_preferences	Method	preferences	Preferences		Ref	Preferences	
+item	tryEdit	try_edit	Method	preferences	DataStore		Ref	Result<Preferences, DataStoreError>	SUSPEND
+param	transform	transform	impl FnOnce(&mut MutablePreferences)	none		0	FnOnce	1	&mut MutablePreferences	()		0	0
+item	tryUpdateData	try_update_data	Method	store	DataStore		Ref	Result<T, DataStoreError>	SUSPEND
+param	transform	transform	impl FnOnce(T) -> Fut	none		0	FnOnce	1	T	T		1	0
+item	updateData	update_data	Method	store	DataStore		Ref	T	SUSPEND
+param	transform	transform	impl FnOnce(T) -> Fut	none		0	FnOnce	1	T	T		1	0
+item	value	value	Method	preferences	Preferences		Ref	Option<&PreferencesValue>	
+param	name	name	&str	none		0
+item	writeTo	write_to	Method	serializer		Serializer	Ref	Result<(), DataStoreError>	
+param	t	t	&T	none		0
+param	output	output	&mut dyn Write	none		0
+deref	JsonSerializer	Serializer
+deref	MutablePreferences	Preferences
+deref	PreferencesSerializer	Serializer
+deref	ReplaceFileCorruptionHandler	CorruptionHandler
+deref	Text	Serializer
+type	Preferences.Key	PreferencesKey
+type	Preferences.Pair	PreferencesPair
+generics	CorruptionHandler	1	T
+generics	DataMigration	1	T
+generics	DataStore	1	T
+generics	JsonSerializer	1	T
+generics	PreferencesKey	1	T
+generics	ReplaceFileCorruptionHandler	1	T
+generics	Serializer	1	T
+fn-bounds	factory	DataStoreFactory	create	1	T	Clone + PartialEq + Send + Sync
+fn-bounds	factory		data_store	1	T	Clone + PartialEq + Send + Sync
+fn-bounds	factory		data_store_with	1	T	Clone + PartialEq + Send + Sync
+fn-bounds	preferences	Preferences	get	1	T	PreferenceValue
+fn-bounds	preferences	MutablePreferences	remove	1	T	PreferenceValue
+fn-bounds	preferences	MutablePreferences	set	1	T	PreferenceValue
+fn-bounds	store	DataStore	try_update_data	1	Fut	Future<Output = T>
+fn-bounds	store	DataStore	update_data	1	Fut	Future<Output = T>
+param-bounds	PreferencesKey	1	1	PreferenceValue
+thread-safe	CorruptionHandler
+thread-safe	DataMigration
+thread-safe	PreferenceValue
+thread-safe	Serializer
+copy	DataStoreFactory
+copy	PreferenceDataStoreFactory
+copy	PreferencesSerializer
+package	CorruptionException
+package	CorruptionHandler
+package	DataMigration
+package	DataStore
+package	DataStoreError
+package	DataStoreFactory
+package	JsonSerializer
+package	MutablePreferences
+package	PREFERENCES_FILE_EXTENSION
+package	PreferenceDataStoreFactory
+package	PreferenceValue
+package	Preferences
+package	PreferencesSerializer
+package	PreferencesValue
+package	ReplaceFileCorruptionHandler
+package	Sealed
+package	Serializer
+package	asMap
+package	booleanPreferencesKey
+package	byteArrayPreferencesKey
+package	cause
+package	cleanUp
+package	clear
+package	contains
+package	data
+package	dataStore
+package	dataStoreDirectory
+package	dataStoreFile
+package	defaultValue
+package	doublePreferencesKey
+package	edit
+package	emptyPreferences
+package	floatPreferencesKey
+package	get
+package	handleCorruption
+package	intPreferencesKey
+package	isCorruption
+package	isEmpty
+package	isIoException
+package	kotlinClass
+package	len
+package	longPreferencesKey
+package	message
+package	migrate
+package	minusAssign
+package	mutablePreferencesOf
+package	name
+package	plusAssign
+package	preferencesDataStore
+package	preferencesDataStoreFile
+package	preferencesOf
+package	putAll
+package	readFrom
+package	remove
+package	set
+package	shouldMigrate
+package	stringPreferencesKey
+package	stringSetPreferencesKey
+package	suppressed
+package	throw
+package	to
+package	toMutablePreferences
+package	toPreferences
+package	tryEdit
+package	tryUpdateData
+package	updateData
+package	value
+package	writeTo
+outside	CorruptionException	
+outside	CorruptionHandler	
+outside	DataMigration	
+outside	DataStoreError	
+outside	JsonSerializer	
+outside	PREFERENCES_FILE_EXTENSION	
+outside	PreferenceValue	
+outside	PreferencesPair	
+outside	PreferencesSerializer	
+outside	PreferencesValue	
+outside	ReplaceFileCorruptionHandler	
+outside	Serializer	
+outside	data_store	
+outside	data_store_directory	
+outside	data_store_file	
+outside	data_store_with	
+outside	preferences_data_store_file	
+outside	preferences_data_store_with	

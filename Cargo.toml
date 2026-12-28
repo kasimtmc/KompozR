@@ -1,6 +1,17 @@
 [workspace]
 resolver = "3"
-members = ["crates/core/*", "crates/libs/*", "editors/kompoz-lsp", "examples/*", "docs/guide/examples", "xtask"]
+# (stage 20) The last of the members: a third party's library and an app with it as the tests have them (packages that
+# aren't KompozR's own: `cargo xtask`'s checks of KompozR's packages leave them out, its check of a third party's
+# index fragment reads theirs).
+members = [
+    "crates/core/*",
+    "crates/libs/*",
+    "editors/kompoz-lsp",
+    "examples/*",
+    "docs/guide/examples",
+    "xtask",
+    "crates/core/kompoz/tests/third-party/*",
+]
 
 [workspace.package]
 version = "0.4.0"
@@ -14,6 +25,7 @@ repository = "https://github.com/kasimtmc/KompozR"
 [workspace.dependencies]
 parking_lot = "0.13"
 proc-macro2 = "1"
+unicode-ident = "1"
 quote = "1"
 syn = { version = "3", features = ["full", "visit", "visit-mut", "extra-traits"] }
 
@@ -30,3 +42,11 @@ arc_with_non_send_sync = "allow"
 [profile.android]
 inherits = "release"
 debug = "line-tables-only"
+
+# (stage 20) The renderer optimized in every build of the workspace, tests too (its debug assertions and overflow
+# checks kept, as the dev profile's): its GPU tests' models of what is drawn (blurs, elevation shadows: per pixel, in
+# double) ran 8 of every 9 minutes of the renderer's GPU tests unoptimized, on every GPU job and in both browsers;
+# optimized they take a quarter of that, for about 7 seconds more of the renderer's own build. A dependent's build
+# keeps its own profile (a workspace's profiles are its own).
+[profile.dev.package.kompoz-gpu]
+opt-level = 2

@@ -8,7 +8,7 @@ English: [../en/README.md](../en/README.md).
 
 ## Bölümler
 
-1. [Başlarken](01-getting-started.md): kurulum, yeni bir uygulama, özellikler (çekirdek ve kütüphaneler), iki yazım, çalıştırma.
+1. [Başlarken](01-getting-started.md): kurulum, yeni bir uygulama, özellikler (çekirdek ve kütüphaneler), adları almak, iki yazım, çalıştırma.
 2. [Oluşturulabilirler ve durum](02-composables-and-state.md): `remember`, durumu yukarı taşımak, kaydedilen durum, etkiler, türetilmiş durum; Rust kapanışlarının neyi nasıl yakaladığı.
 3. [Yerleşim](03-layout.md): satırlar, sütunlar, kutular, ağırlıklar, tembel listeler, kendi yerleşiminiz, pikseller ve dp.
 4. [Değiştiriciler](04-modifiers.md): sıraları, kendi değiştiricileriniz, içeriğin arkasına çizim.
@@ -24,4 +24,4 @@ English: [../en/README.md](../en/README.md).
 14. [Kotlin yazımı](14-kotlin-syntax.md): neyin desteklendiği, Rust'a nasıl karşılık geldiği, sınırları.
 15. [Çizelgeler](15-charts.md): çizgiler ve sütunlar, verileri, eksenleri ve renkleri.
 
-Ayrıca: [bileşenler listesi](../../components.tr.md), [bilinen sınırlar](../../limits.tr.md), [katkı rehberi](../../../CONTRIBUTING.tr.md).
+Ayrıca: [çekirdeğin ve kütüphanelerin kataloğu](../../catalog.tr.md), [bileşenler listesi](../../components.tr.md), [bilinen sınırlar](../../limits.tr.md), [katkı rehberi](../../../CONTRIBUTING.tr.md).

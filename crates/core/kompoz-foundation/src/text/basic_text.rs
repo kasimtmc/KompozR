@@ -1,6 +1,9 @@
 //! `BasicText`, as Compose's BasicText.kt: text that lays itself out, draws itself and says itself to
 //! accessibility — a plain string through its fast node, an annotated string through its own, links' and inline
 //! content's nodes over it, its text node a selectable one in a selection container.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/BasicText.kt` (Copyright 2020 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::auto_size::TextAutoSize;
 use super::inline_content::{InlineChildren, InlineContentMap, has_inline_content, resolve_inline_content};

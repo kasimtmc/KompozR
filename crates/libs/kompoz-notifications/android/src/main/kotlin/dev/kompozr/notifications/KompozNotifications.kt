@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
@@ -31,7 +32,9 @@ import dev.kompozr.KompozRuntime
  * two out of its merged manifest (`tools:node="remove"`), so that Google Play doesn't ask it about foreground
  * services.
  *
- * Texts cross JNI as UTF-8 byte arrays; a notification's buttons as one, `id \u0000 title \u0000 …`. A button pressed
+ * Texts cross JNI as UTF-8 byte arrays; a notification's buttons as one, `id \u0000 title \u0000 …`; (stage 20) its own
+ * picture (`setLargeIcon`) as its ARGB pixels and width (null: none). The small icon is the app's
+ * `dev.kompozr.notification_icon` meta-data (a white silhouette, as the status bar draws only its alpha), else a bell. A button pressed
  * with the app's UI closed starts KompozR for the process ([KompozRuntime.ensureStarted]) and goes to the app's
  * background handler where it set one (else it waits for the app's handler to be composed); one pressed before the
  * library is loaded waits for it ([attached]).
@@ -164,7 +167,8 @@ internal object KompozNotifications {
 
     /** The notification as the app gives it. */
     private fun build(context: Context, id: Int, title: ByteArray, text: ByteArray, channel: ByteArray,
-                      actions: ByteArray, progress: Int, max: Int, flags: Int): Notification {
+                      actions: ByteArray, progress: Int, max: Int, flags: Int, largeIcon: IntArray?,
+                      largeIconWidth: Int): Notification {
         val builder = Notification.Builder(context, channel(context, channel.utf8()))
             .setSmallIcon(smallIcon(context))
             .setContentTitle(title.utf8())
@@ -174,6 +178,10 @@ internal object KompozNotifications {
             .setOngoing(flags and ONGOING != 0)
             .setAutoCancel(flags and ONGOING == 0)
         if (flags and HAS_PROGRESS != 0) builder.setProgress(max, progress, flags and INDETERMINATE != 0)
+        if (largeIcon != null && largeIconWidth > 0 && largeIcon.size >= largeIconWidth) {
+            builder.setLargeIcon(Bitmap.createBitmap(largeIcon, largeIconWidth, largeIcon.size / largeIconWidth,
+                                                     Bitmap.Config.ARGB_8888))
+        }
         if (Build.VERSION.SDK_INT >= 31 && flags and ONGOING != 0) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }
@@ -198,9 +206,10 @@ internal object KompozNotifications {
     /** Notification `id` shown, in place of the one shown under it. */
     @JvmStatic
     fun notify(id: Int, title: ByteArray, text: ByteArray, channel: ByteArray, actions: ByteArray, progress: Int,
-               max: Int, flags: Int) {
+               max: Int, flags: Int, largeIcon: IntArray?, largeIconWidth: Int) {
         val context = context() ?: return
-        val notification = build(context, id, title, text, channel, actions, progress, max, flags)
+        val notification = build(context, id, title, text, channel, actions, progress, max, flags, largeIcon,
+                                 largeIconWidth)
         synchronized(jobs) { jobs[id]?.let { jobs[id] = notification to it.second } }
         post(context, id, notification)
     }
@@ -226,9 +235,10 @@ internal object KompozNotifications {
     /** A long job starts, shown by its notification: the foreground service runs while it does. */
     @JvmStatic
     fun startJob(id: Int, title: ByteArray, text: ByteArray, channel: ByteArray, actions: ByteArray, progress: Int,
-                 max: Int, flags: Int, type: Int) {
+                 max: Int, flags: Int, largeIcon: IntArray?, largeIconWidth: Int, type: Int) {
         val context = context() ?: return
-        val notification = build(context, id, title, text, channel, actions, progress, max, flags or ONGOING)
+        val notification = build(context, id, title, text, channel, actions, progress, max, flags or ONGOING,
+                                 largeIcon, largeIconWidth)
         val running = synchronized(jobs) {
             jobs[id] = notification to type
             service

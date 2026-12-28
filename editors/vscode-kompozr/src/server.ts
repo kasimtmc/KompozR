@@ -11,6 +11,8 @@ export interface Where {
     setting: string;          // kompozr.server.path
     env: NodeJS.ProcessEnv;
     folders: string[];        // the workspace folders' paths
+    /** The file the server is started for (its Cargo workspace's kompoz-lsp first). */
+    file?: string;
     platform: NodeJS.Platform;
     /** The install directories looked in after PATH; installDirectories(env, platform) when not given. */
     installed?: string[];
@@ -27,41 +29,99 @@ export interface Found {
 }
 
 /**
- * Where kompoz-lsp is: the setting; else KOMPOZ_LSP from the environment (a set one that isn't there is none: the
- * one asked for, not another); else the newest built in a Cargo target directory (targetDirectories, builtIn);
- * else kompoz-lsp on PATH; else in a directory programs are installed in that an editor started from the desktop
- * may not have on its PATH (installDirectories: ~/.cargo/bin first); else none.
+ * Where kompoz-lsp is for a file (editors/server-lookup.json is the rule, and the cases both editors' tests run): the
+ * setting; else KOMPOZ_LSP from the environment (a set one that isn't there is none: the one asked for, not another;
+ * a relative path is the file's Cargo workspace's, else the first folder's); else the newest built in the file's own
+ * Cargo workspace (workspaceOf, workspaceTargets); else the newest built in a target directory of the workspace
+ * folders the file is in (targetDirectories, builtIn; all of them for no file); else kompoz-lsp on PATH; else in a
+ * directory programs are installed in that an editor started from the desktop may not have on its PATH
+ * (installDirectories: ~/.cargo/bin first); else none.
  */
 export function findServer(where: Where): Found {
     const windows = where.platform === "win32";
     const name = windows ? "kompoz-lsp.exe" : "kompoz-lsp";
+    const workspace = where.file ? workspaceOf(where.file) : undefined;
     const setting = where.setting.trim();
     const fromEnv = where.env.KOMPOZ_LSP?.trim();
     if (setting || fromEnv) {
         const by = setting ? "kompozr.server.path" : "KOMPOZ_LSP";
         const value = setting || fromEnv || "";
-        const server = executable(value, where);
+        const server = executable(value, where, workspace ?? where.folders[0]);
         return server ? { server, looked: [] } : { set: { by, value }, looked: [`${by} (${value})`] };
     }
-    const targets = targetDirectories(where);
-    let newest: { file: string; time: number } | undefined;
-    for (const target of targets) {
-        const found = builtIn(target, name);
-        if (found && (!newest || found.time > newest.time)) newest = found;
-    }
+    const own = workspace ? workspaceTargets(where.env, workspace) : [];
+    const folders = where.file ? foldersOf(where.file, where.folders) : where.folders;
+    const project = targetDirectories({ env: where.env, folders }).filter((dir) => !own.includes(dir));
     const installed = where.installed ?? installDirectories(where.env, where.platform);
-    const looked = [...targets, "PATH", ...installed];
-    if (newest) return { server: newest.file, looked };
+    const looked = [...own, ...project, "PATH", ...installed];
+    for (const targets of [own, project]) {
+        let newest: { file: string; time: number } | undefined;
+        for (const target of targets) {
+            const found = builtIn(target, name);
+            if (found && (!newest || found.time > newest.time)) newest = found;
+        }
+        if (newest) return { server: newest.file, looked };
+    }
     const server = onPath(name, where.env, windows) ?? installed.map((dir) => path.join(dir, name)).find((f) => program(f) !== undefined);
     return { server, looked };
 }
 
-// A path as it is (a relative one from the first workspace folder, where the server runs), where it is a program; a
-// name on PATH or in the install directories (on Windows with .exe added, as the server's own name has it).
-function executable(command: string, where: Where): string | undefined {
+/** The workspace folders a file is in (none: a file opened from elsewhere). */
+export function foldersOf(file: string, folders: string[]): string[] {
+    const resolved = path.resolve(file);
+    return folders.filter((folder) => {
+        const relative = path.relative(path.resolve(folder), resolved);
+        return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+    });
+}
+
+/** A Cargo.toml as the workspace lookup reads it: a [workspace] table, package.workspace. */
+function manifest(file: string): { workspace: boolean; named?: string } | undefined {
+    let text: string;
+    try {
+        text = fs.readFileSync(file, "utf8");
+    } catch {
+        return undefined;  // (not there)
+    }
+    const named = /^\s*workspace\s*=\s*["']([^"']+)["']/m.exec(text)?.[1];
+    return { workspace: /^\s*\[workspace[.\]]/m.test(text), named };
+}
+
+/**
+ * A file's Cargo workspace: the nearest directory above it whose Cargo.toml has a [workspace] table (or the one its
+ * package's package.workspace names), else the nearest one with a Cargo.toml (a package of its own), else none.
+ */
+export function workspaceOf(file: string): string | undefined {
+    let pkg: string | undefined;
+    for (let dir = path.dirname(path.resolve(file)); ; dir = path.dirname(dir)) {
+        const found = manifest(path.join(dir, "Cargo.toml"));
+        if (found?.workspace) return dir;
+        if (found && pkg === undefined) {
+            if (found.named) return path.resolve(dir, found.named);
+            pkg = dir;
+        }
+        if (dir === path.dirname(dir)) return pkg;
+    }
+}
+
+/** A Cargo workspace's own target directories: its target/, CARGO_TARGET_DIR's (a relative one the workspace's). */
+export function workspaceTargets(env: NodeJS.ProcessEnv, workspace: string): string[] {
+    const targets = [path.join(workspace, "target")];
+    const cargoTarget = (env.CARGO_TARGET_DIR || env.CARGO_BUILD_TARGET_DIR)?.trim();
+    if (cargoTarget) {
+        const dir = path.isAbsolute(cargoTarget) ? cargoTarget : path.join(workspace, cargoTarget);
+        if (!targets.includes(dir)) targets.push(dir);
+    }
+    return targets;
+}
+
+// A path as it is (a relative one from the directory given: the file's workspace, else the first workspace folder,
+// where the server runs), where it is a program; a name on PATH or in the install directories (on Windows with .exe
+// added, as the server's own name has it).
+function executable(command: string, where: Where, base: string | undefined): string | undefined {
     const windows = where.platform === "win32";
     if (command.includes("/") || command.includes("\\")) {
-        const file = path.isAbsolute(command) || where.folders.length === 0 ? command : path.join(where.folders[0], command);
+        const file = path.isAbsolute(command) || base === undefined ? command : path.join(base, command);
         return program(file) !== undefined ? file : undefined;
     }
     const file = windows && !command.toLowerCase().endsWith(".exe") ? command + ".exe" : command;
@@ -173,7 +233,7 @@ export function installDirectories(env: NodeJS.ProcessEnv, platform: NodeJS.Plat
 
 /** What the notification says when kompoz-lsp isn't found: where it was looked for, how to install it or set it. */
 export function notFoundMessage(found: Found): string {
-    const what = "KompozR's language server, kompoz-lsp, answers for the Kotlin in kompoz! blocks and .kt files.";
+    const what = "KompozR's language server, kompoz-lsp, answers for the Kotlin in kompoz! blocks and .kr files.";
     const install =
         "Install it with `cargo install --path editors/kompoz-lsp` in KompozR's repository (or build it there with " +
         "`cargo build -p kompoz-lsp`), then open the file again; or set its path in the kompozr.server.path setting.";
@@ -228,12 +288,28 @@ export function hasKompoz(text: string): boolean {
     return /\bkompoz(?:_file)?!/.test(text);
 }
 
+/** Whether a file is a package's manifest: by its name (VS Code has no language of its own for TOML). */
+export function isManifest(fileName: string): boolean {
+    return /(^|[\\/])Cargo\.toml$/.test(fileName);
+}
+
 /**
- * Whether an opened document starts the server: a .kt file; a Rust source with kompoz! in it; any Rust source when
- * kompoz-lsp is the one in front of rust-analyzer (there is no other server for the Rust then).
+ * Whether a manifest names a KompozR package (kompoz, kompoz-camera …): as a dependency's key, a table's name or a
+ * renamed dependency's `package`. Such a manifest is an app's, or a library's, whose KompozR packages kompoz-lsp
+ * checks for going together.
  */
-export function startsServer(languageId: string, text: () => string, proxying: boolean): boolean {
-    if (languageId === "kotlin") return true;
+export function namesKompozR(text: string): boolean {
+    return /(^|[\s.\[{,])kompoz(-[A-Za-z0-9_-]+)?\s*[=.\]]|["']kompoz(-[A-Za-z0-9_-]+)?["']/m.test(text);
+}
+
+/**
+ * Whether an opened document starts the server: a .kr file; a Rust source with kompoz! in it; any Rust source when
+ * kompoz-lsp is the one in front of rust-analyzer (there is no other server for the Rust then); a Cargo.toml that
+ * names a KompozR package (its compatibility warnings and their quick fixes are the server's).
+ */
+export function startsServer(languageId: string, text: () => string, proxying: boolean, fileName = ""): boolean {
+    if (languageId === "kompozr") return true;
+    if (isManifest(fileName)) return namesKompozR(text());
     if (languageId !== "rust") return false;
     return proxying || hasKompoz(text());
 }

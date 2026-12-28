@@ -2,6 +2,10 @@
 //! field's focus (a focusable), its input method session while focused and editable, its keys, its gestures (taps,
 //! selection, through the selection state), its semantics (the text, the selection, the editing actions,
 //! autofill's), its focus rect, the autofill highlight, and the toolbar's and handles' observers while focused.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/input/internal/TextFieldDecoratorModifier.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::selection::{TextFieldSelectionState, TextToolbarState};
 use super::text_field_key_event_handler::{ClipboardKeyCommandsHandler, TextFieldKeyEventHandler};

@@ -7,6 +7,14 @@
 //! a keychain-access-groups entitlement). Its access list is the program that made an item: another build of it
 //! (signed otherwise, or not at all) is asked about by the system ("… wants to use your confidential information"),
 //! and a locked keychain is unlocked by the system's own prompt. A prompt closed: [`SecretStoreError::UserCanceled`].
+//!
+//! An I/O error of the keychain's file (`errSecIO`, or `UNIX[Input/output error]`, 100005, from securityd) is
+//! transient: securityd failing to write the keychain's database this once, as the login keychain of CI's macOS runners
+//! did now and then, on an item added (a new one, and one replaced by an empty value), the reads around it working and
+//! a rerun passing. An operation that gets it is tried again whole a few times, waiting a little longer each time
+//! (`IO_RETRY_DELAYS`, 0.75 s in all), unless the caller cancels; then the error is the caller's
+//! ([`SecretStoreError::Platform`]). The other statuses aren't tried again: a locked keychain, a prompt refused or no
+//! keychain don't change by waiting.
 
 #![allow(unsafe_code)]
 
@@ -14,6 +22,7 @@ use crate::{SecretBackend, SecretCancel, SecretStoreError};
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::Arc;
+use std::time::Duration;
 
 type CFTypeRef = *const c_void;
 type OSStatus = i32;
@@ -75,6 +84,40 @@ const NO_SUCH_KEYCHAIN: OSStatus = -25294;
 const ITEM_NOT_FOUND: OSStatus = -25300;
 const INTERACTION_NOT_ALLOWED: OSStatus = -25308;
 const MISSING_ENTITLEMENT: OSStatus = -34018;
+/// `errSecIO`.
+const IO: OSStatus = -36;
+/// `EIO` in the keychain's UNIX error domain (securityd's errno plus 100000), what the file keychain says of an I/O
+/// error of its database.
+const UNIX_IO: OSStatus = 100_000 + 5;
+
+/// The waits before an operation that got an I/O error is tried again (then its error is the caller's).
+const IO_RETRY_DELAYS: [Duration; 4] =
+    [Duration::from_millis(50), Duration::from_millis(100), Duration::from_millis(200), Duration::from_millis(400)];
+
+/// Whether a status is a transient I/O error of the keychain's file, which an operation is tried again after.
+fn is_transient(status: OSStatus) -> bool {
+    matches!(status, IO | UNIX_IO)
+}
+
+/// The status of `op`, tried again after the delays while it is a transient I/O error and `cancel` isn't cancelled
+/// (`wait` waits: `std::thread::sleep` but in tests). An operation is tried again whole: each of this module's is
+/// one that may be (a replacement, a read, a deletion: what an earlier try did is found by the next).
+fn retrying(
+    cancel: &SecretCancel,
+    delays: &[Duration],
+    mut wait: impl FnMut(Duration),
+    mut op: impl FnMut() -> OSStatus,
+) -> OSStatus {
+    let mut status = op();
+    for delay in delays {
+        if !is_transient(status) || cancel.is_cancelled() {
+            break;
+        }
+        wait(*delay);
+        status = op();
+    }
+    status
+}
 
 /// A CoreFoundation object of ours, released when dropped.
 struct Owned(CFTypeRef);
@@ -163,12 +206,12 @@ impl SecretBackend for Keychain {
         kompoz_platform_sys::system::app_id()
     }
 
-    fn set(&self, service: &str, key: &str, value: &[u8], _: &SecretCancel) -> Result<(), SecretStoreError> {
+    fn set(&self, service: &str, key: &str, value: &[u8], cancel: &SecretCancel) -> Result<(), SecretStoreError> {
         let value_is_empty = value.is_empty();
         let value = data(value);
         let label = string(&format!("{service}: {key}"));
         // SAFETY: Security's constants; the dictionaries alive for the calls.
-        let status = unsafe {
+        let status = retrying(cancel, &IO_RETRY_DELAYS, std::thread::sleep, || unsafe {
             let changes = dictionary(&[(kSecValueData, value.0)]);
             // The file keychain takes an update to no bytes as success but keeps the old ones: an empty value
             // replaces the item instead.
@@ -188,18 +231,21 @@ impl SecretBackend for Keychain {
                 }
                 status => status,
             }
-        };
+        });
         if status == SUCCESS { Ok(()) } else { Err(error_of(status, message)) }
     }
 
-    fn get(&self, service: &str, key: &str, _: &SecretCancel) -> Result<Option<Vec<u8>>, SecretStoreError> {
-        let mut result: CFTypeRef = ptr::null();
-        // SAFETY: Security's constants; the query alive for the call, which gives a copied CFData.
-        let status = unsafe {
+    fn get(&self, service: &str, key: &str, cancel: &SecretCancel) -> Result<Option<Vec<u8>>, SecretStoreError> {
+        let mut result = Owned(ptr::null());
+        // SAFETY: Security's constants; the query alive for the call, which gives a copied CFData (held by
+        // `result`, an earlier try's released).
+        let status = retrying(cancel, &IO_RETRY_DELAYS, std::thread::sleep, || unsafe {
             let extra = [(kSecReturnData, kCFBooleanTrue), (kSecMatchLimit, kSecMatchLimitOne)];
-            with_query(service, key, &extra, |query| SecItemCopyMatching(query, &mut result))
-        };
-        let result = Owned(result);
+            let mut copied: CFTypeRef = ptr::null();
+            let status = with_query(service, key, &extra, |query| SecItemCopyMatching(query, &mut copied));
+            result = Owned(copied);
+            status
+        });
         match status {
             SUCCESS if result.0.is_null() => Ok(Some(Vec::new())),
             // SAFETY: the CFData the call copied, read while it is held.
@@ -216,9 +262,10 @@ impl SecretBackend for Keychain {
         }
     }
 
-    fn delete(&self, service: &str, key: &str, _: &SecretCancel) -> Result<bool, SecretStoreError> {
+    fn delete(&self, service: &str, key: &str, cancel: &SecretCancel) -> Result<bool, SecretStoreError> {
         // SAFETY: the query alive for the call.
-        match with_query(service, key, &[], |query| unsafe { SecItemDelete(query) }) {
+        let delete = || with_query(service, key, &[], |query| unsafe { SecItemDelete(query) });
+        match retrying(cancel, &IO_RETRY_DELAYS, std::thread::sleep, delete) {
             SUCCESS => Ok(true),
             ITEM_NOT_FOUND => Ok(false),
             status => Err(error_of(status, message)),
@@ -242,10 +289,40 @@ mod tests {
         assert_eq!(error_of(INTERACTION_NOT_ALLOWED, m), SecretStoreError::Locked);
         assert!(error_of(NO_SUCH_KEYCHAIN, m).is_unavailable());
         assert!(matches!(error_of(-50, m), SecretStoreError::Platform(_)));
+        assert!(matches!(error_of(UNIX_IO, m), SecretStoreError::Platform(_)));
     }
 
-    /// A secret of a test-only service kept, read, replaced and deleted in the user's keychain (skipped where it
-    /// can't be reached without the user: a locked keychain, none).
+    /// An I/O error is tried again after each delay until the operation gets something else; other statuses, and a
+    /// cancelled caller's, aren't; the last try's status is the caller's.
+    #[test]
+    fn io_errors_are_tried_again() {
+        let none = SecretCancel::new();
+        let delays = [Duration::from_millis(1), Duration::from_millis(2), Duration::from_millis(3)];
+        let run = |statuses: &[OSStatus], cancel: &SecretCancel| {
+            let (mut calls, mut waited) = (0, Vec::new());
+            let status = retrying(
+                cancel,
+                &delays,
+                |d| waited.push(d),
+                || {
+                    calls += 1;
+                    statuses[calls - 1]
+                },
+            );
+            (status, calls, waited)
+        };
+        assert_eq!(run(&[UNIX_IO, IO, SUCCESS], &none), (SUCCESS, 3, delays[..2].to_vec()));
+        assert_eq!(run(&[UNIX_IO, ITEM_NOT_FOUND], &none), (ITEM_NOT_FOUND, 2, delays[..1].to_vec()));
+        assert_eq!(run(&[UNIX_IO; 4], &none), (UNIX_IO, 4, delays.to_vec()));
+        assert_eq!(run(&[INTERACTION_NOT_ALLOWED], &none), (INTERACTION_NOT_ALLOWED, 1, Vec::new()));
+        let cancelled = SecretCancel::new();
+        cancelled.cancel();
+        assert_eq!(run(&[IO, SUCCESS], &cancelled), (IO, 1, Vec::new()));
+    }
+
+    /// A secret of a test-only service kept, read, replaced and deleted in the user's default keychain (CI's own,
+    /// made for the job; skipped where it can't be reached without the user: a locked keychain, none; unless
+    /// `KOMPOZ_KEYCHAIN_REQUIRED=1`, CI's, makes that a failure).
     #[test]
     fn the_keychain_keeps_secrets() {
         let (store, none) = (Keychain, SecretCancel::new());
@@ -253,6 +330,7 @@ mod tests {
         match store.set(service, &key, b"kompoz", &none) {
             Ok(()) => {}
             Err(e @ (SecretStoreError::Unavailable(_) | SecretStoreError::Locked | SecretStoreError::UserCanceled)) => {
+                assert!(std::env::var_os("KOMPOZ_KEYCHAIN_REQUIRED").is_none_or(|v| v != "1"), "{e}");
                 return println!("({e}: skipped)");
             }
             Err(e) => panic!("{e}"),

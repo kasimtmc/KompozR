@@ -1,0 +1,72 @@
+// Samples of kompoz-material3's button groups and multi-choice segmented button rows, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(ButtonGroup)
+@Kompozable
+fun ButtonGroupSample() {
+    var lastClicked by remember { mutableStateOf("none") }
+    Column {
+        // The buttons that don't fit are moved to the overflow indicator's menu.
+        ButtonGroup(
+            overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
+            verticalAlignment = Alignment.Top,
+        ) {
+            for (i in 0 until 10) {
+                clickableItem(onClick = { lastClicked = "$i" }, label = "$i")
+            }
+        }
+        Text("Last clicked: $lastClicked")
+    }
+}
+
+@Sample(ButtonGroup)
+@Kompozable
+fun ButtonGroupWithToggleItemsSample() {
+    val options = listOf("Bold", "Italic", "Underline")
+    val checked = rememberSaveable { mutableStateListOf(false, false, false) }
+    ButtonGroup(
+        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        options.forEachIndexed { index, label ->
+            toggleableItem(checked = checked[index], onCheckedChange = { checked[index] = it }, label = label)
+        }
+    }
+}
+
+@Sample(MultiChoiceSegmentedButtonRow)
+@Kompozable
+fun MultiChoiceSegmentedButtonRowSample() {
+    val checkedList = remember { mutableStateListOf<Int>() }
+    val options = listOf("Favorites", "Starred", "Shared")
+    val icons = listOf(Icons.Filled.Favorite, Icons.Filled.Star, Icons.Filled.Share)
+    MultiChoiceSegmentedButtonRow {
+        options.forEachIndexed { index, label ->
+            SegmentedButton(
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                icon = {
+                    SegmentedButtonDefaults.Icon(active = index in checkedList) {
+                        Icon(
+                            imageVector = icons[index],
+                            contentDescription = null,
+                            modifier = Modifier.size(SegmentedButtonDefaults.IconSize),
+                        )
+                    }
+                },
+                onCheckedChange = {
+                    if (index in checkedList) checkedList.remove(index) else checkedList.add(index)
+                },
+                checked = index in checkedList,
+            ) {
+                Text(label)
+            }
+        }
+    }
+}

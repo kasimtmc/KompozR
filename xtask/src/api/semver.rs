@@ -194,7 +194,9 @@ fn parse(output: &str) -> Result<Vec<Lint>, String> {
 
 /// What a line of a lint names: the package's path, when the tool writes it (`enum kompoz::Icons::Outlined,
 /// previously in file …`), or the last segments of one (`field Surface.gpu_only in …`, `field hlsl of struct
-/// ShaderCode, …`, `method m of trait T, …`, `variant E::V 3 -> 4 in …`, `NAME in file …`).
+/// ShaderCode, …`, `method m of trait T, …`, `variant E::V 3 -> 4 in …`, `variant E:V in …`, `NAME in file …`); a
+/// trait impl a type lost (`type T is no longer Sync, …`, `type T no longer derives Copy, …`) as the api check names
+/// it, the type's `impl Sync` member.
 #[derive(Debug, PartialEq, Eq)]
 enum Named {
     Path(Vec<String>),
@@ -207,20 +209,42 @@ fn named(krate: &str, line: &str) -> Named {
     let text = text.rfind(" in ").map_or(text, |i| &text[..i]);
     let words: Vec<&str> = text.split_whitespace().map(|w| w.trim_matches(|c| c == ',' || c == ':')).collect();
     let own = format!("{krate}::");
+    let segments = |w: &str| -> Vec<String> {
+        // (`a::b`, `Type.field`, and the tool's `Enum:Variant` alike)
+        w.split([':', '.']).filter(|s| !s.is_empty()).map(String::from).collect()
+    };
+    // (`type T is no longer Send`, `type T no longer derives Copy`: T's impl of the trait, as the api check names a
+    // trait impl, `impl Send`)
+    if let Some(i) = words.iter().position(|w| *w == "longer")
+        && i >= 2
+        && words[i - 1] == "no"
+        && words.first() == Some(&"type")
+    {
+        let rest = &words[i + 1..];
+        let rest = if matches!(rest.first(), Some(&("derives" | "implements"))) { &rest[1..] } else { rest };
+        if let Some(t) = rest.first() {
+            let ty = words[1];
+            let mut path = segments(ty);
+            path.push(format!("impl {t}"));
+            return if ty.starts_with(&own) { Named::Path(path) } else { Named::Tail(path) };
+        }
+    }
     if let Some(w) = words.iter().find(|w| w.starts_with(&own)) {
         return Named::Path(w.split("::").map(String::from).collect());
     }
-    // (`<kind> <member> of <kind> <owner>`)
+    // (`<kind> <member> of <kind> <owner>`; not `T::m now takes 1 instead of 3 parameters`)
+    const KINDS: [&str; 9] = ["struct", "enum", "union", "trait", "type", "impl", "function", "method", "variant"];
     if let Some(i) = words.iter().position(|w| *w == "of")
         && i >= 1
+        && words.get(i + 1).is_some_and(|k| KINDS.contains(k))
         && let Some(owner) = words.get(i + 2)
     {
-        let mut tail: Vec<String> = owner.split("::").map(String::from).collect();
+        let mut tail = segments(owner);
         tail.push(words[i - 1].to_string());
         return Named::Tail(tail);
     }
-    let word = words.iter().find(|w| w.contains("::") || w.contains('.')).or(words.last()).copied().unwrap_or_default();
-    Named::Tail(word.split("::").flat_map(|s| s.split('.')).map(String::from).collect())
+    let word = words.iter().find(|w| w.contains(':') || w.contains('.')).or(words.last()).copied().unwrap_or_default();
+    Named::Tail(segments(word))
 }
 
 /// A line's path in the package: the one it names, or the shortest path of these flattened ones (the api check's:
@@ -252,6 +276,15 @@ fn path_of(krate: &str, line: &str, flats: &[&Flat]) -> Vec<String> {
             }
         }
         best
+    });
+    // (else the member under its owner's path, where the owner is found without it: an impl neither tree's
+    // documentation lists)
+    let found = found.or_else(|| {
+        let (last, owner) = tail.split_last()?;
+        let owner = flats.iter().find_map(|flat| {
+            flat.keys().filter(|k| !owner.is_empty() && k.ends_with(owner)).min_by_key(|k| (k.len(), *k)).cloned()
+        })?;
+        Some([owner, vec![last.clone()]].concat())
     });
     let mut path = vec![krate.to_string()];
     path.extend(found.unwrap_or(tail));
@@ -472,6 +505,18 @@ Failed in:
             t("GpuBackend::Software")
         );
         assert_eq!(named("kompoz_ui", "LocalCamera in file crates/kompoz-ui/src/camera.rs:195"), t("LocalCamera"));
+        // (cargo-semver-checks 0.52's other forms: an enum's variant with one colon, a method's parameters, an impl)
+        assert_eq!(named("kompoz_ui", "variant PointerIcon:Hidden in crates/x.rs:189"), t("PointerIcon::Hidden"));
+        assert_eq!(
+            named("kompoz_ui", "Painter::on_draw now takes 1 instead of 3 parameters, in file crates/x.rs:50"),
+            t("Painter::on_draw")
+        );
+        let imp = |ty: &str, tr: &str| Named::Tail(vec![ty.to_string(), format!("impl {tr}")]);
+        assert_eq!(named("kompoz_ui", "type Modifier is no longer Send, in crates/x.rs:10"), imp("Modifier", "Send"));
+        assert_eq!(
+            named("kompoz_ui", "type ColorPainter no longer derives Copy, in crates/x.rs:269"),
+            imp("ColorPainter", "Copy")
+        );
 
         let node = |members: &[&str]| {
             let entry = |kind| Entry { kind, sig: String::new(), deprecated: false };
@@ -491,6 +536,15 @@ Failed in:
         assert_eq!(path_of("kompoz_gpu", line, &[&flat]), p("kompoz_gpu::Surface::gpu_only"), "the shortest");
         assert_eq!(path_of("kompoz_ui", "LocalCamera in file x.rs:1", &[&flat]), p("kompoz_ui::camera::LocalCamera"));
         assert_eq!(path_of("kompoz_ui", "Gone in file x.rs:1", &[&flat]), p("kompoz_ui::Gone"));
+        let line = "type Surface is no longer Sync, in x.rs:1";
+        let mut with_impl = flat.clone();
+        with_impl.insert(p("Surface"), node(&["gpu_only", "impl Sync"]));
+        assert_eq!(
+            path_of("kompoz_gpu", line, &[&flat, &with_impl]),
+            p("kompoz_gpu::Surface::impl Sync"),
+            "the release's"
+        );
+        assert_eq!(path_of("kompoz_gpu", line, &[&flat]), p("kompoz_gpu::Surface::impl Sync"), "its owner's");
     }
 
     #[test]

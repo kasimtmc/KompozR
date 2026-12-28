@@ -1,8 +1,8 @@
 //! The server: the editor on stdin/stdout, rust-analyzer (the toolchain's) as a child behind it.
 //!
 //! A `.rs` file goes to rust-analyzer as it is — it reads the Rust around the Kotlin itself, and expands `kompoz!`
-//! with the macro as rustc does —, a `.kt` file never does (it isn't Rust). Inside the Kotlin (a `kompoz!` block, a
-//! `.kt` file) the server answers from the generator's translation of it ([`crate::kotlin`]): its diagnostics,
+//! with the macro as rustc does —, a `.kr` file never does (it isn't Rust). Inside the Kotlin (a `kompoz!` block, a
+//! `.kr` file) the server answers from the generator's translation of it ([`crate::kotlin`]): its diagnostics,
 //! semantic tokens, completion, hover, definition, highlights, document symbols; formatting there is refused (there
 //! is no Kotlin formatter: rustfmt's edits touching the Kotlin are dropped, a range or a keystroke in it gets none).
 //! Everywhere else rust-analyzer answers, and what it answers about a document with Kotlin is kept off the Kotlin
@@ -13,17 +13,32 @@
 //! capabilities make them) and one semantic tokens legend for both. Positions are UTF-16 (LSP's default) on both
 //! sides. Without rust-analyzer (not installed, `--no-rust-analyzer`, or gone) the Kotlin's answers remain.
 //!
+//! (stage 20) A `Cargo.toml` is the server's alone: the compatibility of its KompozR libraries with the app's core as
+//! diagnostics on its dependency lines, with quick fixes ([`crate::compat`]); the app is read offline, on a thread,
+//! when the manifest is opened and when a document is saved.
+//!
 //! Translations run a moment after the last change (or at once when a request needs them); a document's change
 //! makes the open documents of its crate due too (its declarations are their module table's).
+//!
+//! `shutdown` is answered at once: rust-analyzer (and the shadow's) is told, nothing is waited for; every request
+//! after it but `exit` is refused (`InvalidRequest`), notifications are dropped, and no rust-analyzer is started
+//! again. At `exit` (or the editor's stream's end, or the server dropped) both rust-analyzers are told `exit`, waited
+//! for until one deadline ([`crate::process::EXIT_GRACE`]), killed if still running then, and the shadow's worker is
+//! waited for until the same deadline: the server is gone before an editor gives up on it.
 
 use crate::bridge::{Bridge, Reply};
 use crate::doc::{Doc, Lang};
 use crate::json::Json;
-use crate::{kotlin, rpc, tokens, workspace};
+use crate::process::{self, Process};
+use crate::{compat, kotlin, rpc, tokens, workspace};
+use kompoz_api_index::compat::graph;
 use std::collections::HashMap;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+
+/// LSP's error code for a request the server can't take now (after `shutdown`).
+const INVALID_REQUEST: i64 = -32600;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -106,6 +121,8 @@ pub struct Server {
     /// rust-analyzer's requests to the editor, by the id the editor sees: their own id.
     analyzer_requests: HashMap<String, Json>,
     shut_down: bool,
+    /// Its children stopped (at `exit`, the editor's stream's end, or dropped): done once.
+    closed: bool,
     /// When the due translations run.
     due: Option<Instant>,
     bridge: Option<Box<dyn Bridge>>,
@@ -117,6 +134,11 @@ pub struct Server {
     /// (stage 20) The crates each package depends on, by its directory (completion ranks their names first; none:
     /// cargo's resolve couldn't be read).
     deps: HashMap<PathBuf, Option<Arc<std::collections::HashSet<String>>>>,
+    /// (stage 20) What is known of the app of each open `Cargo.toml` (by its path), read offline on a thread of its
+    /// own when it is opened and when a document is saved ([`graph::load`]): its compatibility warnings' facts.
+    apps: HashMap<PathBuf, Arc<graph::App>>,
+    /// The manifests whose app is being read; true: to be read again after (saved meanwhile).
+    loading: HashMap<PathBuf, bool>,
 }
 
 /// Runs the server on stdin/stdout until the editor's `exit`; the process's exit code.
@@ -156,12 +178,15 @@ impl Server {
             pending: HashMap::new(),
             analyzer_requests: HashMap::new(),
             shut_down: false,
+            closed: false,
             due: None,
             bridge: None,
             previews: false,
             rendering: None,
             render_queue: Vec::new(),
             deps: HashMap::new(),
+            apps: HashMap::new(),
+            loading: HashMap::new(),
         }
     }
 
@@ -199,7 +224,7 @@ impl Server {
                     }
                 }
                 Event::EditorClosed => {
-                    self.stop_analyzer();
+                    self.close();
                     return 1;
                 }
                 Event::Analyzer(m) => self.on_analyzer(m),
@@ -219,9 +244,9 @@ impl Server {
 
     // ---- rust-analyzer ---------------------------------------------------------------------------------------
 
-    /// Whether there is (or will be) a rust-analyzer: started now when it wasn't yet.
+    /// Whether there is (or will be) a rust-analyzer: started now when it wasn't yet (never after `shutdown`).
     fn analyzer_available(&mut self) -> bool {
-        if matches!(self.analyzer, Analyzer::Idle) {
+        if matches!(self.analyzer, Analyzer::Idle) && !self.shut_down && !self.closed {
             self.start_analyzer();
         }
         matches!(self.analyzer, Analyzer::Starting { .. } | Analyzer::Ready { .. })
@@ -341,22 +366,52 @@ impl Server {
         }
     }
 
-    fn stop_analyzer(&mut self) {
+    /// rust-analyzer's process, taken (none after).
+    fn take_analyzer(&mut self) -> Option<Process> {
         match std::mem::replace(&mut self.analyzer, Analyzer::Gone) {
-            Analyzer::Starting { mut child, tx, .. } | Analyzer::Ready { mut child, tx } => {
-                let _ = tx.send(rpc::notification("exit", Json::Null));
-                drop(tx);
-                let deadline = Instant::now() + Duration::from_secs(5);
-                while Instant::now() < deadline {
-                    if let Ok(Some(_)) = child.try_wait() {
-                        return;
-                    }
-                    std::thread::sleep(Duration::from_millis(50));
-                }
-                let _ = child.kill();
-                let _ = child.wait();
+            Analyzer::Starting { child, tx, .. } | Analyzer::Ready { child, tx } => Some(Process::new(child, tx)),
+            _ => None,
+        }
+    }
+
+    fn stop_analyzer(&mut self) {
+        let procs: Vec<Process> = self.take_analyzer().into_iter().collect();
+        process::stop_all(procs, Instant::now() + process::EXIT_GRACE);
+    }
+
+    /// The editor shuts the server down: rust-analyzer and the bridge told, nothing waited for (rust-analyzer's
+    /// answer is dropped: no request of the server's waits on it).
+    fn shutdown(&mut self) {
+        self.shut_down = true;
+        self.due = None;
+        if let Some(b) = self.bridge.as_mut() {
+            b.shutdown();
+        }
+        let id = self.take_id();
+        if let Analyzer::Starting { tx, .. } | Analyzer::Ready { tx, .. } = &self.analyzer {
+            // (straight to it, past a queue waiting for its `initialize`)
+            let _ = tx.send(rpc::request(id, "shutdown", Json::Null));
+        }
+    }
+
+    /// The server's children stopped, once: both rust-analyzers told `exit` and waited for until one deadline
+    /// (killed after it), the bridge's threads waited for until the same deadline.
+    pub fn close(&mut self) {
+        if self.closed {
+            return;
+        }
+        self.closed = true;
+        let deadline = Instant::now() + process::EXIT_GRACE;
+        let mut procs: Vec<Process> = self.take_analyzer().into_iter().collect();
+        if let Some(b) = self.bridge.as_mut() {
+            if !self.shut_down {
+                b.shutdown();
             }
-            _ => {}
+            procs.extend(b.processes());
+        }
+        process::stop_all(procs, deadline);
+        if let Some(b) = self.bridge.as_mut() {
+            b.join(deadline);
         }
     }
 
@@ -437,6 +492,13 @@ impl Server {
     /// Handles the editor's message; `Some(code)` to exit with.
     fn on_editor(&mut self, m: Json) -> Option<i32> {
         let method = m["method"].str().to_string();
+        if self.shut_down && method != "exit" {
+            // (LSP: after `shutdown` only `exit`; a request is refused, anything else dropped)
+            if !method.is_empty() && m.has("id") {
+                self.to_editor(rpc::error(m["id"].clone(), INVALID_REQUEST, "the server is shut down"));
+            }
+            return None;
+        }
         if method.is_empty() {
             // (an answer to rust-analyzer's request)
             if let Some(id) = self.analyzer_requests.remove(&m["id"].dump()) {
@@ -469,19 +531,11 @@ impl Server {
             }
             "initialized" => {}
             "shutdown" => {
-                self.shut_down = true;
-                if let Some(b) = self.bridge.as_mut() {
-                    b.shutdown();
-                }
-                let id = m["id"].clone();
-                if matches!(self.analyzer, Analyzer::Starting { .. } | Analyzer::Ready { .. }) {
-                    self.analyzer_request("shutdown", Json::Null, move |s, _| s.respond(&id, Json::Null));
-                } else {
-                    self.respond(&id, Json::Null);
-                }
+                self.shutdown();
+                self.respond(&m["id"], Json::Null);
             }
             "exit" => {
-                self.stop_analyzer();
+                self.close();
                 return Some(if self.shut_down { 0 } else { 1 });
             }
             "$/cancelRequest" => {
@@ -509,6 +563,8 @@ impl Server {
                     }
                 }
                 self.schedule();
+                // (a manifest, or a build since, may have changed what cargo resolves: the open manifests' apps again)
+                self.manifests_due();
                 if self.previews {
                     self.previews_saved(&uri);
                 }
@@ -587,7 +643,16 @@ impl Server {
         let td = &m["params"]["textDocument"];
         let uri = td["uri"].str().to_string();
         let mut doc = Doc::new(&uri, td["text"].str().to_string(), td["version"].int());
-        if doc.lang != Lang::Kotlin {
+        if doc.lang == Lang::Manifest {
+            // (the server's alone: its dependencies' compatibility)
+            self.docs.insert(uri, doc);
+            self.manifests_due();
+            self.manifests_changed();
+            return;
+        }
+        // (a TOML file that isn't a manifest is nobody's: an editor may give the server every one of them)
+        let nobodys = doc.path.as_ref().and_then(|p| p.extension()).is_some_and(|e| e == "toml");
+        if doc.lang != Lang::Kotlin && !nobodys {
             let mut m = m.clone();
             if doc.lang == Lang::Rust {
                 m.entry("params").entry("textDocument").set("languageId", "rust");
@@ -611,6 +676,11 @@ impl Server {
         }
         doc.version = m["params"]["textDocument"]["version"].as_i64().unwrap_or(doc.version + 1);
         doc.refresh();
+        if doc.lang == Lang::Manifest {
+            // (a member's lines take their versions from the workspace's root: every open manifest again)
+            self.manifests_changed();
+            return;
+        }
         let (kotlin, manifest, forward) = (doc.has_kotlin(), doc.manifest.clone(), doc.in_analyzer);
         if forward {
             self.send_analyzer(m);
@@ -626,7 +696,7 @@ impl Server {
         if doc.in_analyzer {
             self.send_analyzer(m);
         }
-        if doc.has_kotlin() || doc.lang == Lang::Kotlin {
+        if doc.has_kotlin() || matches!(doc.lang, Lang::Kotlin | Lang::Manifest) {
             self.to_editor(rpc::notification(
                 "textDocument/publishDiagnostics",
                 Json::object([("uri", uri.into()), ("diagnostics", Json::Array(Vec::new()))]),
@@ -646,7 +716,7 @@ impl Server {
     }
 
     fn schedule(&mut self) {
-        if self.docs.values().any(|d| d.dirty) {
+        if !self.shut_down && self.docs.values().any(|d| d.dirty) {
             self.due = Some(Instant::now() + self.config.delay);
         }
     }
@@ -701,6 +771,26 @@ impl Server {
     /// Publishes a document's diagnostics: rust-analyzer's off the Kotlin, the generator's, the bridge's.
     pub fn publish(&mut self, uri: &str) {
         let Some(d) = self.docs.get(uri) else { return };
+        if d.lang == Lang::Manifest {
+            let diagnostics = self.manifest_said(uri, None);
+            self.to_editor(rpc::notification(
+                "textDocument/publishDiagnostics",
+                Json::object([("uri", uri.into()), ("version", d.version.into()), ("diagnostics", diagnostics)]),
+            ));
+            return;
+        }
+        let all = self.said_of(uri);
+        self.to_editor(rpc::notification(
+            "textDocument/publishDiagnostics",
+            Json::object([("uri", uri.into()), ("version", d.version.into()), ("diagnostics", Json::Array(all))]),
+        ));
+    }
+
+    /// The diagnostics of a source as the editor is told them: rust-analyzer's off the Kotlin, the generator's,
+    /// the shadow project's rustc's, each once; one that says a library is missing with its code
+    /// ([`crate::library`]).
+    fn said_of(&self, uri: &str) -> Vec<Json> {
+        let Some(d) = self.docs.get(uri) else { return Vec::new() };
         let mut all: Vec<Json> = Vec::new();
         for x in d.analyzer_diagnostics.array() {
             if !d.has_kotlin() || !d.position_in_kotlin(&x["range"]["start"]) {
@@ -713,15 +803,157 @@ impl Server {
         }
         let mut seen = std::collections::HashSet::new();
         all.retain(|x| seen.insert(x["range"].dump() + x["message"].str()));
-        self.to_editor(rpc::notification(
-            "textDocument/publishDiagnostics",
-            Json::object([("uri", uri.into()), ("version", d.version.into()), ("diagnostics", Json::Array(all))]),
-        ));
+        all.iter_mut().for_each(crate::library::mark);
+        all
+    }
+
+    /// (stage 20) The quick fixes of the diagnostics in `range` that say a library is missing: one for each
+    /// library, editing the Cargo.toml of the source's package as `kompoz add` does. What is known of the app's
+    /// KompozR is read (offline) where the fix needs it — crates to add, not a feature — and isn't known yet.
+    fn library_actions(&mut self, uri: &str, range: &Json) -> Vec<Json> {
+        let place = |p: &Json| (p["line"].int(), p["character"].int());
+        let (from, to) = (place(&range["start"]), place(&range["end"]));
+        let mut needs: Vec<(kompoz_api_index::add::Needed, Vec<Json>)> = Vec::new();
+        for d in self.said_of(uri) {
+            if place(&d["range"]["start"]) > to || from > place(&d["range"]["end"]) {
+                continue;
+            }
+            let Some(needed) = crate::library::needed(&d) else { continue };
+            let same = |n: &kompoz_api_index::add::Needed| n.library == needed.library && n.feature == needed.feature;
+            match needs.iter_mut().find(|(n, _)| same(n)) {
+                Some((_, of)) => of.push(d),
+                None => needs.push((needed, vec![d])),
+            }
+        }
+        let Some(dir) = self.docs.get(uri).and_then(|d| d.manifest.clone()).filter(|_| !needs.is_empty()) else {
+            return Vec::new();
+        };
+        let manifest = dir.join("Cargo.toml");
+        let text = self.open_manifest(&manifest).or_else(|| std::fs::read_to_string(&manifest).ok());
+        let Some(text) = text else { return Vec::new() };
+        let manifest_uri = crate::doc::path_to_uri(&manifest);
+        let mut actions = Vec::new();
+        for (needed, diagnostics) in needs {
+            let fix = |app: Option<&graph::App>| {
+                crate::library::action(&needed, &diagnostics, &manifest_uri, &text, &dir, app)
+            };
+            let mut action = fix(self.apps.get(&manifest).map(Arc::as_ref));
+            if action.is_err() && !self.apps.contains_key(&manifest) {
+                self.apps.insert(manifest.clone(), Arc::new(graph::load(&manifest)));
+                action = fix(self.apps.get(&manifest).map(Arc::as_ref));
+            }
+            match action {
+                Ok(action) => actions.extend(action),
+                Err(why) => eprintln!("kompoz-lsp: {}: `{}` isn't added: {why}", manifest.display(), needed.library),
+            }
+        }
+        actions
+    }
+
+    // ---- Manifests (stage 20) --------------------------------------------------------------------------------
+
+    /// The text of the manifest at `path` where the editor has it open.
+    fn open_manifest(&self, path: &Path) -> Option<String> {
+        let open = |d: &&Doc| d.lang == Lang::Manifest && d.path.as_deref() == Some(path);
+        self.docs.values().find(open).map(|d| d.text.clone())
+    }
+
+    /// The open manifests that name KompozR (theirs, or their workspace's root): their paths.
+    fn manifests(&self) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        for d in self.docs.values().filter(|d| d.lang == Lang::Manifest) {
+            let Some(path) = d.path.clone() else { continue };
+            let root = compat::root_of(&path, &d.text, |p| self.open_manifest(p));
+            if compat::names_kompozr(&d.text, root.as_ref().map(|r| r.1.as_str())) && !out.contains(&path) {
+                out.push(path);
+            }
+        }
+        out
+    }
+
+    /// The open manifests' apps read again (each on a thread of its own, one reading of an app at a time), their
+    /// diagnostics published as each is read.
+    fn manifests_due(&mut self) {
+        for path in self.manifests() {
+            if let Some(again) = self.loading.get_mut(&path) {
+                *again = true;
+                continue;
+            }
+            self.loading.insert(path.clone(), false);
+            let events = self.events.clone();
+            std::thread::spawn(move || {
+                let app = graph::load(&path);
+                let _ = events.send(Event::Call(Box::new(move |s: &mut Server| s.app_read(path, app))));
+            });
+        }
+    }
+
+    fn app_read(&mut self, path: PathBuf, app: graph::App) {
+        if app.core.is_none() && !self.apps.get(&path).is_some_and(|known| known.core.is_none()) {
+            // (said once: before an app's first build nothing is known of its KompozR)
+            let why = app.notes.first().and_then(|n| n.lines().next()).unwrap_or("no KompozR core in its graph");
+            let message = format!(
+                "kompoz-lsp: {}: the compatibility of its KompozR libraries isn't checked until cargo has resolved \
+                 the app once (a build writes Cargo.lock and fetches its packages): {why}",
+                path.display()
+            );
+            self.to_editor(rpc::notification(
+                "window/logMessage",
+                Json::object([("type", 3.into()), ("message", message.into())]),
+            ));
+        }
+        self.apps.insert(path.clone(), Arc::new(app));
+        if self.loading.remove(&path) == Some(true) {
+            self.manifests_due();
+        }
+        self.manifests_changed();
+    }
+
+    /// Every open manifest's diagnostics published; one that names KompozR and whose app isn't known yet read.
+    fn manifests_changed(&mut self) {
+        let unread = |path: &PathBuf| !self.apps.contains_key(path) && !self.loading.contains_key(path);
+        if self.manifests().iter().any(unread) {
+            self.manifests_due();
+        }
+        let uris: Vec<String> =
+            self.docs.values().filter(|d| d.lang == Lang::Manifest).map(|d| d.uri.clone()).collect();
+        for uri in uris {
+            self.publish(&uri);
+        }
+    }
+
+    /// What is said of an open manifest: its diagnostics, as LSP's, or (`range`) its quick fixes there.
+    fn manifest_said(&self, uri: &str, range: Option<&Json>) -> Json {
+        let none = Json::Array(Vec::new());
+        let Some(doc) = self.docs.get(uri) else { return none };
+        let Some((path, app)) = doc.path.as_deref().and_then(|p| Some((p, self.apps.get(p)?))) else { return none };
+        let root = compat::root_of(path, &doc.text, |p| self.open_manifest(p));
+        let root_uri = root.as_ref().map(|(p, _)| crate::doc::path_to_uri(p));
+        let found = compat::check(path, &doc.text, root.as_ref().map(|r| r.1.as_str()), app);
+        let said = compat::Said {
+            uri,
+            text: &doc.text,
+            root: root_uri.as_ref().zip(root.as_ref()).map(|(uri, (_, text))| (uri.as_str(), text.as_str())),
+        };
+        match range {
+            Some(range) => said.actions(&found, range),
+            None => Json::Array(found.iter().map(|f| said.diagnostic(f)).collect()),
+        }
     }
 
     // ---- Requests about a document ---------------------------------------------------------------------------
 
     fn document_request(&mut self, m: Json, method: &str, is_request: bool) {
+        // (a completion item names no document: the server's own, marked in its data, is whole already — it is
+        // answered as it is; any other is rust-analyzer's, which made it)
+        if method == "completionItem/resolve" {
+            if m["params"]["data"]["kompoz"].as_bool() == Some(true) {
+                self.respond(&m["id"], m["params"].clone());
+            } else {
+                self.forward_request(m, "");
+            }
+            return;
+        }
         let uri = m["params"]["textDocument"]["uri"].str().to_string();
         let Some(doc) = self.docs.get(&uri) else {
             // (not open: rust-analyzer's, as it is)
@@ -740,17 +972,27 @@ impl Server {
         }
         let id = m["id"].clone();
         let (lang, kotlin) = (doc.lang, doc.has_kotlin());
-        if lang == Lang::Other || method == "completionItem/resolve" {
-            if method == "completionItem/resolve" && m["params"]["data"]["kompoz"].as_bool() == Some(true) {
-                self.respond(&id, m["params"].clone());
-                return;
-            }
+        if lang == Lang::Manifest {
+            // (stage 20) A manifest's quick fixes: its compatibility warnings'; nothing else is answered of it.
+            let answer = match method {
+                "textDocument/codeAction" => self.manifest_said(&uri, Some(&m["params"]["range"])),
+                _ => empty_result(method),
+            };
+            self.respond(&id, answer);
+            return;
+        }
+        if lang == Lang::Other {
             self.forward_request(m, &uri);
             return;
         }
         if kotlin {
             self.ensure_translated(&uri);
         }
+        // (stage 20) A name that needs a library the app hasn't: the fix that adds it, in Kotlin and in Rust.
+        let library = match method {
+            "textDocument/codeAction" => self.library_actions(&uri, &m["params"]["range"]),
+            _ => Vec::new(),
+        };
         let Some(doc) = self.docs.get(&uri) else { return };
         let position = &m["params"]["position"];
         let at = (!position.is_null()).then(|| doc.lines.offset_of(&doc.text, position));
@@ -759,7 +1001,7 @@ impl Server {
             let r = &m["params"]["range"];
             !r.is_null() && (doc.position_in_kotlin(&r["start"]) || doc.position_in_kotlin(&r["end"]))
         };
-        // (a `.kt` file: the server's throughout)
+        // (a `.kr` file: the server's throughout)
         let ours = lang == Lang::Kotlin || inside;
         match method {
             "textDocument/formatting"
@@ -804,21 +1046,25 @@ impl Server {
             }
             "textDocument/completion" if ours => {
                 let table = self.table_for(&uri);
-                let snippets =
-                    self.init["capabilities"]["textDocument"]["completion"]["completionItem"]["snippetSupport"]
-                        .as_bool()
-                        == Some(true);
+                let support = kotlin::ItemSupport::of(&self.init);
                 let deps = self.deps_of(&uri);
                 let Some(doc) = self.docs.get(&uri) else { return };
-                let list = kotlin::completion(doc, at.unwrap_or(0), table, snippets, deps);
+                let list = kotlin::completion(doc, at.unwrap_or(0), table, support, deps);
                 self.respond(&id, list);
             }
-            "textDocument/codeAction" if lang == Lang::Kotlin || touches_kotlin(doc, &m["params"]["range"]) => {
+            "textDocument/codeAction"
+                if lang == Lang::Kotlin || !library.is_empty() || touches_kotlin(doc, &m["params"]["range"]) =>
+            {
                 // (the generator's errors' quick fixes: KompozR's names for Compose's)
                 let range = &m["params"]["range"];
                 let only: Vec<String> =
                     m["params"]["context"]["only"].array().iter().map(|k| k.str().to_string()).collect();
-                let ours = kotlin::code_actions(doc, range, &only);
+                // (and the imports that say which item a name is: of rustc's errors too, the shadow project's)
+                let rustc = self.bridge.as_ref().map(|b| b.diagnostics(&uri)).unwrap_or_default();
+                let mut ours = kotlin::code_actions(doc, range, &only, &rustc);
+                if only.is_empty() || only.iter().any(|o| o == "quickfix") {
+                    library.into_iter().for_each(|a| ours.push(a));
+                }
                 let inside = doc.position_in_kotlin(&range["start"]) && doc.position_in_kotlin(&range["end"]);
                 if lang == Lang::Kotlin || inside {
                     self.respond(&id, ours);
@@ -1019,6 +1265,13 @@ impl Server {
     }
 }
 
+impl Drop for Server {
+    /// (a server that didn't get `exit`: its children stopped all the same)
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
 /// Whether an LSP range touches a document's Kotlin.
 fn touches_kotlin(doc: &Doc, range: &Json) -> bool {
     let from = doc.lines.offset_of(&doc.text, &range["start"]);
@@ -1084,6 +1337,10 @@ pub fn capabilities(init: &Json) -> Json {
     let mut caps = Json::parse(include_str!("capabilities.json")).unwrap_or_default();
     caps.entry("completionProvider")
         .set("resolveProvider", !td["completion"]["completionItem"]["resolveSupport"].is_null());
+    // (a completion item's label details, where the editor shows them: a candidate's package, rust-analyzer's own)
+    caps.entry("completionProvider")
+        .entry("completionItem")
+        .set("labelDetailsSupport", kotlin::ItemSupport::of(init).label_details);
     // (the Kotlin's annotations, completed after `@`)
     caps.entry("completionProvider").entry("triggerCharacters").push("@");
     if resolve("codeAction") || !td["codeAction"]["codeActionLiteralSupport"].is_null() {

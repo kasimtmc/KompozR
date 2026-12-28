@@ -6,6 +6,10 @@
 //! ([`update_non_measure_inputs`](TextLayoutState::update_non_measure_inputs) as it is updated,
 //! [`layout_with_new_measure_inputs`](TextLayoutState::layout_with_new_measure_inputs) as it measures), and
 //! [`layout_result`](TextLayoutState::layout_result) reads it as a derived state (laid out again on demand).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/internal/TextLayoutState.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::text_field_layout_state_cache::TextFieldLayoutStateCache;
 use super::transformed_text_field_state::TransformedTextFieldState;

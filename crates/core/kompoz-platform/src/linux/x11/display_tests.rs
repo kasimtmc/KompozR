@@ -6,7 +6,8 @@
 //! source written here) with its status, what it offers read as a target asks for it (and no longer once the drop is
 //! done) and its finish (once the core says a target took it); the keyboard's keys and text through
 //! xkbcommon-x11, and through the input method's context; the input context's preedit style (on the spot where the
-//! method can). The windows are never mapped. (Drags of the app's own out to others: tests/drag_display.rs.)
+//! method can). The windows are never mapped, but a tray panel's and windows' at a place of the app's own. (Drags
+//! of the app's own out to others: tests/drag_display.rs.)
 
 use super::ffi::{self, Decoded, Display, InputMethod, KeyEvent, NONE, Window, XEvent};
 use super::{X11Platform, sys};
@@ -370,6 +371,90 @@ fn a_tray_panel_is_a_utility_window_at_its_anchor_taking_the_focus_on_hover() {
     p.close_window();
 }
 
+/// (stage 20) A window at a place of the app's own (Compose's `WindowPosition(x, y)`): moved there before it maps and
+/// the place told in its size hints as the user's own (ICCCM's USPosition | PPosition, as AWT asks for it), so that a
+/// window manager keeps it rather than placing the window itself (KWin centres it otherwise); moved while mapped
+/// (`set_position`), there, its hints following. With no window manager (CI's Xvfb), the same. Undecorated: the X
+/// window's place is the window's.
+#[test]
+fn a_window_at_a_place_of_its_own_is_kept_there() {
+    placed_window(true);
+}
+
+/// (stage 20) The same of a decorated window: its place, asked for and told back, its window manager's frame's top
+/// left (Compose's, AWT's), the X window inside it by the frame's extents (`_NET_FRAME_EXTENTS`, KWin's decoration;
+/// none with no window manager).
+#[test]
+fn a_decorated_windows_place_is_its_frames() {
+    placed_window(false);
+}
+
+fn placed_window(undecorated: bool) {
+    if !enabled() {
+        return;
+    }
+    use crate::app::WindowSpec;
+    use kompoz_graphics::Dp;
+    let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
+    let d = p.shared.display.clone();
+    let mut spec = WindowSpec::main("Placed", Dp(120.0), Dp(90.0));
+    spec.undecorated = undecorated;
+    spec.position = Some((Dp(300.0), Dp(200.0)));
+    p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the window opened");
+    let window = p.window();
+    let scale = p.scale();
+    let px = |v: f32| (v as f64 * scale).round() as i32;
+    let hints = || d.property(window, ffi::XA_WM_NORMAL_HINTS, false).map(|v| v.longs()).unwrap_or_default();
+    let h = hints();
+    assert_eq!((h[0] & (1 | 4), h[1], h[2]), (5, px(300.0) as c_long, px(200.0) as c_long), "USPosition | PPosition");
+    // Shown, and (with a window manager) managed: its WM_STATE set.
+    let [wm_check, wm_state, frame_extents] =
+        d.intern_atoms(&[c"_NET_SUPPORTING_WM_CHECK", c"WM_STATE", c"_NET_FRAME_EXTENTS"]).try_into().unwrap();
+    let managed = d.property(d.root(), wm_check, false).is_some();
+    let deadline = sys::monotonic_now() + 5_000_000_000;
+    let shown = |p: &X11Platform| {
+        p.display().geometry(window).is_some_and(|g| g.viewable)
+            && (!managed || p.display().property(window, wm_state, false).is_some())
+    };
+    while !shown(&p) && sys::monotonic_now() < deadline {
+        p.pump();
+        p.wait(Some(Duration::from_millis(10)));
+    }
+    assert!(shown(&p), "the window shown (a window manager: {managed})");
+    // Where its X window is on the screen, and where the platform tells the window is, once the window manager is
+    // done with it (a second's events followed: a window manager may place and decorate a window a moment after it
+    // manages it).
+    let settled = |p: &mut X11Platform| {
+        let deadline = sys::monotonic_now() + 1_000_000_000;
+        while sys::monotonic_now() < deadline {
+            p.pump();
+            p.wait(Some(Duration::from_millis(10)));
+        }
+        p.pump();
+        (p.display().translate_coordinates(window, p.display().root(), 0, 0), p.window_position())
+    };
+    let placed = settled(&mut p);
+    // (the frame round it: left, right, top, bottom)
+    let e = d.property(window, frame_extents, false).map(|v| v.longs()).unwrap_or_default();
+    let (left, top) = match e[..] {
+        [l, _, t, ..] => (l as i32, t as i32),
+        _ => (0, 0),
+    };
+    println!("  (a window manager: {managed}; its frame's extents {e:?})");
+    if managed && !undecorated {
+        assert!(top > 0, "KWin's frame round the decorated window: {e:?}");
+    }
+    let want = (px(300.0), px(200.0));
+    let inside = |(x, y): (i32, i32)| Some((x + left, y + top));
+    assert_eq!(placed, (inside(want), Some(want)), "kept where the app asked, its frame there");
+    // Moved while mapped: there, its hints following.
+    let want = (px(400.0), px(260.0));
+    p.set_position(want.0, want.1);
+    assert_eq!(settled(&mut p), (inside(want), Some(want)), "moved, its frame there");
+    let h = hints();
+    assert_eq!((h[0] & (1 | 4), h[1], h[2]), (5, want.0 as c_long, want.1 as c_long), "the hints following");
+}
+
 #[test]
 fn input_contexts_compose_on_the_spot_where_the_method_can() {
     if !enabled() {
@@ -428,6 +513,29 @@ fn a_selections_changes_are_followed_through_xfixes() {
 }
 
 /// (stage 19) A startup notification id's time (the spec's `…_TIME<time>`).
+/// (stage 20) The window's theme told the window manager as the app is: the app's night mode deciding, the desktop's
+/// theme where it follows it.
+#[test]
+fn the_windows_theme_variant_is_the_apps() {
+    if !enabled() {
+        return;
+    }
+    use kompoz_ui::night_mode::{NightMode, set_default_night_mode};
+    let mut p = platform();
+    let (d, window, a) = (p.shared.display.clone(), p.window(), p.shared.atoms);
+    let variant = || d.property(window, a._GTK_THEME_VARIANT, false).map(|v| v.bytes);
+    set_default_night_mode(NightMode::Yes);
+    p.theme_variant();
+    assert_eq!(variant().as_deref(), Some(&b"dark"[..]));
+    set_default_night_mode(NightMode::No);
+    p.theme_variant();
+    assert_eq!(variant().as_deref(), Some(&b"light"[..]));
+    set_default_night_mode(NightMode::FollowSystem);
+    p.theme_variant();
+    let system: &[u8] = if p.desktop.dark_theme() { b"dark" } else { b"light" };
+    assert_eq!(variant().as_deref(), Some(system));
+}
+
 #[test]
 fn a_startup_ids_time_is_read() {
     assert_eq!(super::startup_time("kwin-1234-host-myapp-1_TIME5678"), Some(5678));
@@ -479,4 +587,65 @@ fn a_resize_the_window_manager_paces_waits_for_the_apps_frame() {
     p.frame_done(true);
     p.display().sync();
     assert_eq!(d.query_sync_counter(counter), Some(value));
+}
+
+/// (stage 20) An XSETTINGS manager's mouse settings: read as it takes its selection (its MANAGER message), followed
+/// as it changes them (its property), let go as it goes (its window destroyed); each change a MetricsChanged and the
+/// view configuration's double tap timeout. Where the desktop has a manager of its own already (xsettingsd, kwin's
+/// Xwayland here) it isn't displaced: its settings are only seen read (CI's Xvfb has none: the test plays it).
+#[test]
+fn an_xsettings_managers_mouse_settings_are_read_and_followed() {
+    use crate::linux::pointer_settings::xsettings;
+    if !enabled() {
+        return;
+    }
+    let mut p = platform();
+    let manager = Display::open().expect("a second connection");
+    let selection = manager.intern_atom(&format!("_XSETTINGS_S{}", manager.screen()));
+    let desktops = manager.selection_owner(selection);
+    if desktops != NONE {
+        assert_eq!(p.xsettings_owner, desktops, "the desktop's manager followed");
+        let property = manager.property(desktops, manager.intern_atom("_XSETTINGS_SETTINGS"), false);
+        let read = property.and_then(|p| crate::linux::pointer_settings::parse_xsettings(&p.bytes));
+        assert!(read.is_some(), "its settings read");
+        eprintln!("the desktop's XSETTINGS manager: {read:?}");
+        return;
+    }
+    let settings = manager.intern_atom("_XSETTINGS_SETTINGS");
+    let window = manager.create_window(10, 10, 0).expect("a window");
+    let set = |ms: i32| {
+        let bytes = xsettings(false, &[("Net/ThemeName", Err("Adwaita")), ("Net/DoubleClickTime", Ok(ms))]);
+        manager.set_property_8(window, settings, settings, &bytes);
+        manager.flush();
+    };
+    // Until each change is told: the metrics changed, the view configuration's timeout it.
+    let told = |p: &mut X11Platform, ms: i64| {
+        let deadline = sys::monotonic_now() + 5_000_000_000;
+        while sys::monotonic_now() < deadline {
+            p.wait(Some(Duration::from_millis(20)));
+            p.pump();
+            let metrics = p.take_events().iter().any(|(_, e)| *e == Event::MetricsChanged);
+            if metrics && p.desktop.view_configuration(1.0).double_tap_timeout_millis() == ms {
+                return true;
+            }
+        }
+        false
+    };
+    set(450);
+    manager.set_selection_owner(selection, window, ffi::CURRENT_TIME);
+    let root = manager.root();
+    manager.send_client_message(
+        root,
+        root,
+        manager.intern_atom("MANAGER"),
+        [ffi::CURRENT_TIME as c_long, selection as c_long, window as c_long, 0, 0],
+        ffi::STRUCTURE_NOTIFY_MASK,
+    );
+    manager.flush();
+    assert!(told(&mut p, 450), "the manager's coming told");
+    set(620);
+    assert!(told(&mut p, 620), "its change followed");
+    manager.destroy_window(window);
+    manager.flush();
+    assert!(told(&mut p, 400), "its going: the desktops' 400 ms");
 }

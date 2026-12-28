@@ -134,6 +134,7 @@ pub(crate) fn standard_exception(name: &str) -> bool {
             | "DateTimeException"
             | "ArrayStoreException"
             | "NegativeArraySizeException"
+            | "SecurityException"
             | "NumberFormatException"
             | "PatternSyntaxException"
             | "IllegalFormatException"

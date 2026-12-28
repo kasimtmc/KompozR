@@ -25,9 +25,12 @@ full = [
     "markdown", "richtext", "chiptextfield", "placeholder", "shimmer", "sonner", "unstyled", "reorderable",
     "splitpane", "jewel", "datatable", "zoomable", "ratingbar", "kotstep", "fluent", "colorpicker", "qr", "scaling",
     "motion", "icons", "icons-filled", "icons-outlined", "icons-rounded", "icons-sharp", "icons-twotone", "webview",
-    "filekit", "preview", "video", "mpv", "media", "media-codecs", "media-streaming", "media-control", "secrets",
-    "folder-watch", "storage-volumes", "authentication", "haptics", "camera", "single-instance", "notifications", "tray",
-    "gles",
+    "filekit", "preview", "video", "mpv", "media", "media-codecs-av1", "media-codecs-vpx", "media-codecs-theora",
+    "media-codecs-opus", "media-codecs-vorbis", "media-codecs-flac", "media-codecs-mp3", "media-codecs",
+    "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes",
+    "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-color-scheme", "pip",
+    "gles", "audio", "datastore", "datastore-serde", "json-serde", "mime",
+    "file-icons", "textviewer", "pdf", "hyphenation-patterns", "broadcast", "audio-tags", "audio-spectrum", "json",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -43,23 +46,23 @@ material3-adaptive = ["dep:kompoz-material3-adaptive", "dep:kompoz-material3-ada
 icons = ["dep:kompoz-material-icons-core", "kompoz-material-icons-core/filled", "kompoz-material-icons-core/auto-mirrored"]
 icons-filled = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/filled",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/filled",
 ]
 icons-outlined = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/outlined",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/outlined",
 ]
 icons-rounded = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/rounded",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/rounded",
 ]
 icons-sharp = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/sharp",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/sharp",
 ]
 icons-twotone = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/two-tone",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/two-tone",
 ]
 # Navigation (NavHost) and Navigation 3
 navigation = ["dep:kompoz-navigation"]
@@ -88,46 +91,84 @@ colorpicker = ["dep:kompoz-colorpicker"]
 qr = ["dep:kompoz-qr", "camera", "material3", "icons"]
 scaling = ["dep:kompoz-scaling", "material3", "material3-adaptive", "icons"]
 motion = ["dep:kompoz-motion", "material3"]
-# WebView, FileKit (file dialogs, PlatformFile), previews (@Preview)
-webview = ["dep:kompoz-webview"]
-filekit = ["dep:kompoz-filekit"]
+# WebView, FileKit (file dialogs, PlatformFile; with `media`, the player's `openFile(PlatformFile)`), previews
+# (@Preview)
+webview = ["dep:kompoz-webview", "json"]
+filekit = ["dep:kompoz-filekit", "mime", "kompoz-media-engine?/filekit", "kompoz-media-player?/filekit"]
+# (stage 20) Files' MIME types (Android's MimeTypeMap, URLConnection's guesses by name and by bytes); a file type's
+# Material icon (its themes the icons-<theme> features'); a huge text or code file viewed; PDF pages rendered
+mime = ["dep:kompoz-mime"]
+file-icons = ["dep:kompoz-file-icons", "mime", "icons"]
+textviewer = ["dep:kompoz-textviewer", "material3"]
+pdf = ["dep:kompoz-pdf"]
+# (stage 20) A music file's tags read and written (FLAC, MP3, MP4, Ogg Vorbis and Opus, WAV, AIFF)
+audio-tags = ["dep:kompoz-audio-tags"]
+# (stage 20) The spectrum of the sound a player plays (bands, level, beats, FFT, waveform), frame by frame
+audio-spectrum = ["dep:kompoz-audio-spectrum", "media"]
+# (stage 20) Hyphenation patterns for Hyphens.Auto: every language of kompoz-hyphenation-patterns (to link only some,
+# add that crate with default-features = false and the languages' features, and anchor it)
+hyphenation-patterns = ["dep:kompoz-hyphenation-patterns", "kompoz-hyphenation-patterns/all"]
 preview = ["dep:kompoz-preview"]
 # Video frames and their drawing (the media engine's, mpv's and the transformer's)
 video = ["dep:kompoz-video"]
 # mpv in the window (libmpv loaded at run time)
 mpv = ["dep:kompoz-mpv", "video"]
-# Media: the engine over each platform's own, the player, audio, effects and the transformer
+# Media: the engine over each platform's own, the player, audio, effects and the transformer (on Android KompozR's
+# own engine on the NDK's MediaCodec: no AndroidX, no Media3)
 media = [
-    "dep:kompoz-media", "dep:kompoz-media-engine", "dep:kompoz-media-player", "dep:kompoz-audio-player",
-    "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "filekit",
+    "dep:kompoz-media", "dep:kompoz-media-engine", "dep:kompoz-media-codec", "dep:kompoz-media-player",
+    "dep:kompoz-audio-player", "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "audio",
 ]
-# The media engine's software decoders, one by one (AV1 needs nasm to build its assembly); `media-codecs` all of them
+# The media engine's own decoders, each codec family a codec library of its own (stage 20, the media-codecs unit):
+# what plays where the platform has no decoder (AV1 needs nasm to build its assembly); `media-codecs` all of them
 media-codecs = [
     "media-codecs-av1", "media-codecs-vpx", "media-codecs-theora", "media-codecs-opus", "media-codecs-vorbis",
     "media-codecs-flac", "media-codecs-mp3",
 ]
-media-codecs-av1 = ["media", "kompoz-media-engine/av1"]
-media-codecs-vpx = ["media", "kompoz-media-engine/vpx"]
-media-codecs-theora = ["media", "kompoz-media-engine/theora"]
-media-codecs-opus = ["media", "kompoz-media-engine/opus"]
-media-codecs-vorbis = ["media", "kompoz-media-engine/vorbis"]
-media-codecs-flac = ["media", "kompoz-media-engine/flac"]
-media-codecs-mp3 = ["media", "kompoz-media-engine/mp3"]
-# Streaming: HLS, MPEG-DASH, Smooth Streaming
-media-streaming = ["dep:kompoz-media-hls", "dep:kompoz-media-dash", "dep:kompoz-media-smoothstreaming", "media"]
+media-codecs-av1 = ["dep:kompoz-media-codec-av1", "media"]
+media-codecs-vpx = ["dep:kompoz-media-codec-vpx", "media"]
+media-codecs-theora = ["dep:kompoz-media-codec-theora", "media"]
+media-codecs-opus = ["dep:kompoz-media-codec-opus", "media"]
+media-codecs-vorbis = ["dep:kompoz-media-codec-vorbis", "media"]
+media-codecs-flac = ["dep:kompoz-media-codec-flac", "media"]
+media-codecs-mp3 = ["dep:kompoz-media-codec-mp3", "media"]
+# Media3's ExoPlayer as Android's media engine (stage 20: out of `media`; its adaptive streams, downloads and disk
+# cache), registered over KompozR's own MediaCodec engine; nothing elsewhere
+media-exoplayer = ["dep:kompoz-media-exoplayer", "media"]
+# Streaming: HLS, MPEG-DASH, Smooth Streaming (Android plays them through Media3's modules: ExoPlayer's)
+media-streaming = [
+    "dep:kompoz-media-hls", "dep:kompoz-media-dash", "dep:kompoz-media-smoothstreaming", "media", "media-exoplayer",
+]
 # The system's media controls: the media center, a playback's session
 media-control = ["dep:kompoz-media-control", "dep:kompoz-media-session", "media"]
 # The system services
 secrets = ["dep:kompoz-secrets"]
 folder-watch = ["dep:kompoz-folder-watch"]
 storage-volumes = ["dep:kompoz-storage-volumes"]
+# (stage 20) Android's broadcast receivers: an ordered broadcast answered from the app's state while it is on screen
+broadcast = ["dep:kompoz-broadcast"]
 authentication = ["dep:kompoz-authentication"]
 haptics = ["dep:kompoz-haptics"]
+# (stage 20) The app's settings and data kept in files: Jetpack DataStore (Preferences DataStore, a typed DataStore<T>);
+# `datastore-serde` its JSON serializer of serde's types (serde, serde_json)
+datastore = ["dep:kompoz-datastore"]
+datastore-serde = ["datastore", "kompoz-datastore/serde"]
+# (stage 20) JSON: kotlinx.serialization.json's elements (Json.parseToJsonElement, JsonObject, buildJsonObject …);
+# `json-serde` an element as a serde value and back
+json = ["dep:kompoz-json"]
+json-serde = ["json", "kompoz-json/serde"]
+# (stage 20) Sound played as it is written: Android's AudioTrack (streaming), AudioFormat, AudioAttributes
+audio = ["dep:kompoz-audio"]
 camera = ["dep:kompoz-camera"]
 single-instance = ["dep:kompoz-single-instance"]
 notifications = ["dep:kompoz-notifications"]
 # (the tray shows its notifications through kompoz-notifications)
 tray = ["dep:kompoz-tray", "notifications"]
+# (stage 20 U2) The wallpaper's colors (Material 3's wallpaper color schemes read them; its baseline without them)
+wallpaper-color-scheme = ["dep:kompoz-wallpaper-color-scheme"]
+# (stage 20 U2) The activity's picture-in-picture (Android's system window, the desktops' small window with KompozR's
+# controls, the browser's Document Picture-in-Picture); without it `enter_picture_in_picture_mode` is refused
+pip = ["dep:kompoz-pip"]
 # (stage 20) The OpenGL ES 3 / WebGL 2 GPU backend (Linux, Android, the web): old and limited hardware, browsers
 # without WebGPU
 gles = ["dep:kompoz-gpu-gles"]
@@ -199,13 +240,34 @@ kompoz-motion = { path = "../../libs/kompoz-motion", version = "0.4.0", optional
 # Compose's @Preview)
 kompoz-webview = { path = "../../libs/kompoz-webview", version = "0.4.0", optional = true }
 kompoz-filekit = { path = "../../libs/kompoz-filekit", version = "0.4.0", optional = true }
+# (stage 20: Raf's requests — MIME types, file icons, a text viewer, PDF pages)
+kompoz-mime = { path = "../../libs/kompoz-mime", version = "0.4.0", optional = true }
+kompoz-file-icons = { path = "../../libs/kompoz-file-icons", version = "0.4.0", optional = true, default-features = false }
+kompoz-textviewer = { path = "../../libs/kompoz-textviewer", version = "0.4.0", optional = true }
+kompoz-pdf = { path = "../../libs/kompoz-pdf", version = "0.4.0", optional = true }
+# (stage 20: Tını's request — a music file's tags read and written)
+kompoz-audio-tags = { path = "../../libs/kompoz-audio-tags", version = "0.4.0", optional = true }
+# (stage 20: Tını's request — the spectrum of the sound playing, its seek bar's strings)
+kompoz-audio-spectrum = { path = "../../libs/kompoz-audio-spectrum", version = "0.4.0", optional = true }
+# (stage 20: hyphenation patterns, a feature a language)
+kompoz-hyphenation-patterns = { path = "../../libs/kompoz-hyphenation-patterns", version = "0.4.0", optional = true, default-features = false }
 kompoz-preview = { path = "../../libs/kompoz-preview", version = "0.4.0", optional = true }
-# (stage 17: Nucleus's media-engine and media-player: playback, the video player; the engine's software decoders are
-# the `media-codecs-*` features)
+# (stage 17: Nucleus's media-engine and media-player: playback, the video player)
 kompoz-video = { path = "../../libs/kompoz-video", version = "0.4.0", optional = true }
 kompoz-media = { path = "../../libs/kompoz-media", version = "0.4.0", optional = true }
 kompoz-media-engine = { path = "../../libs/kompoz-media-engine", version = "0.4.0", optional = true }
+# (stage 20, the media-codecs unit: the codecs' contract, and the engine's own decoders, one codec library each)
+kompoz-media-codec = { path = "../../libs/kompoz-media-codec", version = "0.4.0", optional = true }
+kompoz-media-codec-av1 = { path = "../../libs/kompoz-media-codec-av1", version = "0.4.0", optional = true }
+kompoz-media-codec-vpx = { path = "../../libs/kompoz-media-codec-vpx", version = "0.4.0", optional = true }
+kompoz-media-codec-theora = { path = "../../libs/kompoz-media-codec-theora", version = "0.4.0", optional = true }
+kompoz-media-codec-opus = { path = "../../libs/kompoz-media-codec-opus", version = "0.4.0", optional = true }
+kompoz-media-codec-vorbis = { path = "../../libs/kompoz-media-codec-vorbis", version = "0.4.0", optional = true }
+kompoz-media-codec-flac = { path = "../../libs/kompoz-media-codec-flac", version = "0.4.0", optional = true }
+kompoz-media-codec-mp3 = { path = "../../libs/kompoz-media-codec-mp3", version = "0.4.0", optional = true }
 kompoz-media-player = { path = "../../libs/kompoz-media-player", version = "0.4.0", optional = true }
+# (stage 20: Media3's ExoPlayer, Android's engine where the app adds it, out of kompoz-media)
+kompoz-media-exoplayer = { path = "../../libs/kompoz-media-exoplayer", version = "0.4.0", optional = true }
 # (stage 17 V6b: Nucleus's media-control — the desktop's media center —, media-session — a playback in the system's
 # media controls — and audio-player)
 kompoz-audio-player = { path = "../../libs/kompoz-audio-player", version = "0.4.0", optional = true }
@@ -222,15 +284,25 @@ kompoz-media-transformer = { path = "../../libs/kompoz-media-transformer", versi
 kompoz-mpv = { path = "../../libs/kompoz-mpv", version = "0.4.0", optional = true }
 # (stage 20 WP4: the system services, each a KompozR library)
 kompoz-secrets = { path = "../../libs/kompoz-secrets", version = "0.4.0", optional = true }
+kompoz-datastore = { path = "../../libs/kompoz-datastore", version = "0.4.0", optional = true }
+kompoz-json = { path = "../../libs/kompoz-json", version = "0.4.0", optional = true }
 kompoz-folder-watch = { path = "../../libs/kompoz-folder-watch", version = "0.4.0", optional = true }
 kompoz-storage-volumes = { path = "../../libs/kompoz-storage-volumes", version = "0.4.0", optional = true }
+kompoz-broadcast = { path = "../../libs/kompoz-broadcast", version = "0.4.0", optional = true }
 kompoz-authentication = { path = "../../libs/kompoz-authentication", version = "0.4.0", optional = true }
 kompoz-haptics = { path = "../../libs/kompoz-haptics", version = "0.4.0", optional = true }
+# (stage 20: the sound output — Android's AudioTrack — and the platforms' outputs the media engine's sound plays
+# through)
+kompoz-audio = { path = "../../libs/kompoz-audio", version = "0.4.0", optional = true }
 kompoz-camera = { path = "../../libs/kompoz-camera", version = "0.4.0", optional = true }
 kompoz-single-instance = { path = "../../libs/kompoz-single-instance", version = "0.4.0", optional = true }
 kompoz-notifications = { path = "../../libs/kompoz-notifications", version = "0.4.0", optional = true }
 # (stage 20 WP4c: the tray icons, their menus and the notifications they show)
 kompoz-tray = { path = "../../libs/kompoz-tray", version = "0.4.0", optional = true }
+# (stage 20 U2: the wallpaper's colors)
+kompoz-wallpaper-color-scheme = { path = "../../libs/kompoz-wallpaper-color-scheme", version = "0.4.0", optional = true }
+# (stage 20 U2: the activity's picture-in-picture)
+kompoz-pip = { path = "../../libs/kompoz-pip", version = "0.4.0", optional = true }
 # (stage 20: the OpenGL ES 3 / WebGL 2 GPU backend)
 kompoz-gpu-gles = { path = "../../libs/kompoz-gpu-gles", version = "0.4.0", optional = true }
 
@@ -238,6 +310,7 @@ kompoz-gpu-gles = { path = "../../libs/kompoz-gpu-gles", version = "0.4.0", opti
 # (its own tests use `kompoz::test`, and every library: the Kotlin goldens use them all)
 kompoz = { path = ".", features = ["test", "full"] }
 trybuild = "1"
+kompoz-test-runner = { path = "../kompoz-test-runner" }
 
 # Kotlin's syntax end to end: kompoz! { … } compiled and composed, one thread, in sequence.
 [[test]]
@@ -313,6 +386,11 @@ harness = false
 
 [[test]]
 name = "kotlin_lazy"
+harness = false
+
+# (stage 20) The samples the editors show of the composables: every library's samples/*.kr, compiled.
+[[test]]
+name = "kotlin_samples"
 harness = false
 
 # Lazy grids, staggered grids and pagers in Kotlin's syntax.
@@ -413,39 +491,39 @@ name = "kotlin_style"
 harness = false
 
 # Material's theme in Kotlin's syntax (theming_as_compose_writes_it; material3's theme, color, type and Surface
-# samples from a .kt file).
+# samples from a .kr file).
 [[test]]
 name = "kotlin_material_theme"
 harness = false
 
 # Material's buttons and containers in Kotlin's syntax (required_arguments_by_name, containers_as_compose_writes_them;
-# material3's button, icon button, FAB, card and chip samples from a .kt file).
+# material3's button, icon button, FAB, card and chip samples from a .kr file).
 [[test]]
 name = "kotlin_buttons"
 harness = false
 
 # Material's lists, tabs, dialogs, sheets, swipe to dismiss and pull to refresh in Kotlin's syntax (a sample app's
 # Settings, KotlinHelpers, AddTextDialog/DialogHost, Navigation's tabs and ScrollForms' pull to refresh; material3's
-# samples of those components from .kt files).
+# samples of those components from .kr files).
 [[test]]
 name = "kotlin_lists_sheets"
 harness = false
 
 # Material's navigation bars, rails and drawers in Kotlin's syntax (navigation tests written as a
-# Compose user would; material3's NavigationBar, NavigationRail, Drawer and badge samples from .kt files).
+# Compose user would; material3's NavigationBar, NavigationRail, Drawer and badge samples from .kr files).
 [[test]]
 name = "kotlin_navigation"
 harness = false
 
 # Material's selection controls in Kotlin's syntax (NamedHeads' checkbox; material3's Checkbox, TriStateCheckbox,
-# RadioButton and Switch samples and XDefaults.colors(…) from a .kt file; the sliders: a sample app's Expressive
+# RadioButton and Switch samples and XDefaults.colors(…) from a .kr file; the sliders: a sample app's Expressive
 # source's and material3's SliderSamples).
 [[test]]
 name = "kotlin_controls"
 harness = false
 
 # Material's progress indicators in Kotlin's syntax (the progress lines of a sample app's MaterialForms and
-# GraphicsForms; material3's ProgressIndicatorSamples from a .kt file; the deprecated forms and the defaults by name).
+# GraphicsForms; material3's ProgressIndicatorSamples from a .kr file; the deprecated forms and the defaults by name).
 [[test]]
 name = "kotlin_progress"
 harness = false
@@ -457,13 +535,13 @@ name = "kotlin_motion"
 harness = false
 
 # (WP6: pickers) Material's date and time pickers in Kotlin's syntax: picker tests written as a
-# Compose user would, material3's DatePickerSamples and TimePickerSamples from .kt files.
+# Compose user would, material3's DatePickerSamples and TimePickerSamples from .kr files.
 [[test]]
 name = "kotlin_pickers"
 harness = false
 
 # (WP7) Material's search bars, rich tooltips and carousels in Kotlin's syntax (a sample app's ScrollForms'
-# SearchBar part, SectionsForms' tooltip parts; material3's SearchBar, Tooltip and Carousel samples from .kt files,
+# SearchBar part, SectionsForms' tooltip parts; material3's SearchBar, Tooltip and Carousel samples from .kr files,
 # CarouselItemScope and TooltipScope receivers).
 [[test]]
 name = "kotlin_search_carousel"
@@ -475,60 +553,60 @@ harness = false
 name = "kotlin_expressive_buttons"
 harness = false
 
-# A sample app's whole Animations from a .kt file
+# A sample app's whole Animations from a .kr file
 [[test]]
 name = "kotlin_animations_all"
 harness = false
 
 # Material's text fields in Kotlin's syntax (a sample app's TextForms, Phone, AddTextDialog; material3's
-# TextFieldSamples from a .kt file).
+# TextFieldSamples from a .kr file).
 [[test]]
 name = "kotlin_material_fields"
 harness = false
 
-# Material's menus in Kotlin's syntax (material3's MenuSamples and ExposedDropdownMenuSamples from a .kt file).
+# Material's menus in Kotlin's syntax (material3's MenuSamples and ExposedDropdownMenuSamples from a .kr file).
 [[test]]
 name = "kotlin_menus"
 harness = false
 
 # Material's Scaffold in Kotlin's syntax (a sample app's ScaffoldExample, ScrollForms' app bars, Navigation's floating
-# toolbar; material3's ScaffoldSamples and the samples written over a Scaffold from .kt files).
+# toolbar; material3's ScaffoldSamples and the samples written over a Scaffold from .kr files).
 [[test]]
 name = "kotlin_scaffold"
 harness = false
 
-# Material's app bars in Kotlin's syntax (material3's AppBarSamples from .kt files: top and bottom app bars, AppBarRow and
+# Material's app bars in Kotlin's syntax (material3's AppBarSamples from .kr files: top and bottom app bars, AppBarRow and
 # AppBarColumn).
 [[test]]
 name = "kotlin_app_bars"
 harness = false
 
-# Material's floating toolbars in Kotlin's syntax (material3's FloatingToolbarSamples from a .kt file).
+# Material's floating toolbars in Kotlin's syntax (material3's FloatingToolbarSamples from a .kr file).
 [[test]]
 name = "kotlin_floating_toolbar"
 harness = false
 
 # (WP8: adaptive) Material's adaptive layouts (pane scaffolds, size classes) and navigation suite in Kotlin's syntax
 # (a sample app's LayoutForms pane scaffolds, MaterialForms' NavigationSuiteScaffold and its adaptive tests written
-# as a Compose user would; the adaptive-layout and navigation-suite samples from .kt files).
+# as a Compose user would; the adaptive-layout and navigation-suite samples from .kr files).
 [[test]]
 name = "kotlin_adaptive"
 harness = false
 
 # (stage 13 WP0) Lifecycles in Kotlin's syntax (a sample app's KitchenForms; lifecycle-runtime-compose's samples
-# from a .kt file; the rest of the API as an app writes it).
+# from a .kr file; the rest of the API as an app writes it).
 [[test]]
 name = "kotlin_lifecycle"
 harness = false
 
 # (stage 13 WP1) ViewModels and saved state in Kotlin's syntax (a sample app's TodoScreen and QueryViewModel;
-# lifecycle-viewmodel-compose's and savedstate's samples from a .kt file).
+# lifecycle-viewmodel-compose's and savedstate's samples from a .kr file).
 [[test]]
 name = "kotlin_viewmodel"
 harness = false
 
 # (stage 13 WP-E) Back handling in Kotlin's syntax: activity-compose's and navigationevent-compose's samples from a
-# .kt file (BackHandler, PredictiveBackHandler, rememberNavigationEventDispatcherOwner) and navigationevent's
+# .kr file (BackHandler, PredictiveBackHandler, rememberNavigationEventDispatcherOwner) and navigationevent's
 # composables as an app writes them (NavigationBackHandler, NavigationEventHandler, rememberNavigationEventState).
 [[test]]
 name = "kotlin_navigation_event"
@@ -550,7 +628,7 @@ harness = false
 name = "kotlin_nav_host"
 harness = false
 
-# (stage 13 WP4) Navigation 3 in Kotlin's syntax: navigation3-ui's and navigation3-runtime's samples from a .kt file
+# (stage 13 WP4) Navigation 3 in Kotlin's syntax: navigation3-ui's and navigation3-runtime's samples from a .kr file
 # (NavDisplay, entryProvider, rememberNavBackStack, scenes and strategies, decorators).
 [[test]]
 name = "kotlin_navigation3"
@@ -692,6 +770,12 @@ harness = false
 name = "kotlin_k8"
 harness = false
 
+# (stage 20 gap 13) The names two crates have, decided by the umbrella's table: bare in Kotlin and in the prelude,
+# the item a Compose app's import means; the other crate's by the file's import.
+[[test]]
+name = "kotlin_picks"
+harness = false
+
 # (stage 17 K9) An open class's `toString()`, `equals()` and `hashCode()` overrides its subclasses' wherever their
 # objects are seen (a generic `T`, a template, the base's type, a set); `Any.toString()` of a class's `hashCode()`.
 [[test]]
@@ -717,6 +801,13 @@ harness = false
 name = "kotlin_k12"
 harness = false
 
+# (stage 20) Kotlin-syntax gaps the samples found closed: SAM constructors and anonymous objects of types outside the
+# prelude, struct fields as properties, Kotlin's operator precedence, collections' plus and minus, constructors by
+# parameter name, the Compose names of types whose Rust names collide.
+[[test]]
+name = "kotlin_ktgaps"
+harness = false
+
 # (stage 17 P1) Kotlin's smart casts in a `when` without a subject; a condition that reads what it casts.
 [[test]]
 name = "kotlin_when_casts"
@@ -740,4 +831,26 @@ harness = false
 # or to one taking a list.
 [[test]]
 name = "kotlin_user_vararg"
+harness = false
+
+# (stage 20) What an app's Kotlin met: the platform's types by their names, lists, varargs, structs of the app.
+[[test]]
+name = "kotlin_app_types"
+harness = false
+
+# (stage 20) More of what an app's Kotlin met (Konrul's): functions and values outside the prelude (window's Dialog
+# and Popup), `!!`, `?.` and `?:` on smart-cast values, a MutableState returned as a State, receiver functions called
+# on a value, a data class of a Copy enum.
+[[test]]
+name = "kotlin_app_calls"
+harness = false
+
+# (stage 20) Rust's integers through Kotlin: u64, i64, u32, usize read from Rust and given back with every bit.
+[[test]]
+name = "kotlin_app_ints"
+harness = false
+
+# (stage 20) `?:` with an empty collection or a literal as its other side, in lambda locals and results (Konrul's).
+[[test]]
+name = "kotlin_elvis_lambdas"
 harness = false

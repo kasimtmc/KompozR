@@ -1,0 +1,34 @@
+// Samples of kompoz-material3's labels, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(Label)
+@Kompozable
+fun LabelSample() {
+    val sliderState = rememberSliderState(trackRange = 0f..100f)
+    val interactionSource = remember { MutableInteractionSource() }
+    Slider(
+        state = sliderState,
+        onValueChange = { sliderState.value = it },
+        modifier = Modifier.padding(horizontal = 16.dp),
+        interactionSource = interactionSource,
+        thumb = {
+            // The value shows in a tooltip above the thumb while it is pressed or dragged.
+            Label(
+                label = {
+                    PlainTooltip(modifier = Modifier.sizeIn(45.dp, 25.dp).wrapContentWidth()) {
+                        Text("%.0f".format(sliderState.value))
+                    }
+                },
+                interactionSource = interactionSource,
+            ) {
+                SliderDefaults.Thumb(interactionSource = interactionSource)
+            }
+        },
+    )
+}

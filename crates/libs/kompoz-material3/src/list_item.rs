@@ -13,6 +13,9 @@
 //! interaction whose headline is the trailing `content` lambda, [`ContentListItem`] (Kotlin's `ListItem(modifier,
 //! …, content)`), and adds its segmented twin [`ContentSegmentedListItem`] (`SegmentedListItem(shapes, …,
 //! content)`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/ListItem.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated `ListItem`'s own generated items name it, and its defaults are the deprecated `Elevation`)
 #![allow(deprecated)]

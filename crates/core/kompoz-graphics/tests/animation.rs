@@ -412,3 +412,67 @@ fn broken_files_do_no_harm() {
         }
     }
 }
+
+/// A still picture decoded for each power of two that makes it smaller: the whole picture scaled down, to the bit.
+fn same_as_scaled_down(file: &[u8], what: &str) {
+    let whole = decode_image(file, ImageRequestSize::original()).unwrap_or_else(|| panic!("{what} decodes"));
+    let (w, h) = (whole.width(), whole.height());
+    let mut sample = 2;
+    while sample <= w.max(h) * 2 {
+        let size = ImageRequestSize::new((w / sample).max(1), 0, false);
+        let s = image_sample_size(w, h, size);
+        let side = |n: i32| (n as u32).div_ceil(s as u32) as i32;
+        let small = decode_image(file, size).unwrap_or_else(|| panic!("{what} decodes at 1/{s}"));
+        let reference = scale_down(&whole, s);
+        assert_eq!((small.width(), small.height()), (side(w), side(h)), "{what} 1/{s}");
+        assert!(small.pixels() == reference.pixels(), "{what} at 1/{s}: not the whole picture scaled down");
+        sample *= 2;
+    }
+}
+
+#[test]
+fn a_gifs_first_frame_decoded_smaller_is_the_whole_one_scaled_down() {
+    let mut seed = 11u32;
+    let mut random = move || {
+        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+        (seed >> 16) as u8
+    };
+    // Noise of the four colors, the last see-through.
+    let mut noise = |rect: [u16; 4], interlaced: bool| GifFrame {
+        pixels: (0..rect[2] as usize * rect[3] as usize).map(|_| random() % 4).collect(),
+        transparent: Some(3),
+        interlaced,
+        ..frame(rect, 0)
+    };
+    for interlaced in [false, true] {
+        // All of the canvas; a part of it (transparent around it); the canvas grown to it; a picture of one row, of
+        // one column.
+        let cases = [
+            ("whole", (37, 23), noise([0, 0, 37, 23], interlaced)),
+            ("inside", (41, 29), noise([5, 3, 30, 19], interlaced)),
+            ("grown", (4, 4), noise([7, 6, 33, 17], interlaced)),
+            ("row", (50, 1), noise([0, 0, 50, 1], interlaced)),
+            ("column", (1, 50), noise([0, 0, 1, 50], interlaced)),
+        ];
+        for (what, (w, h), first) in cases {
+            let what = format!("{what}, interlaced {interlaced}");
+            let file = gif(w, h, None, std::slice::from_ref(&first));
+            same_as_scaled_down(&file, &what);
+            // The whole picture is the first frame its animation draws.
+            let animated = gif(w, h, None, &[first, frame([0, 0, 1, 1], 1)]);
+            let drawn = all_frames(&animation(&animated)).remove(0);
+            let whole = decode_image(&file, ImageRequestSize::original()).unwrap();
+            assert_eq!(whole.pixels().as_chunks::<4>().0, drawn, "{what}");
+        }
+        // A frame cut short: drawn as far as it goes, the same smaller.
+        let file = gif(40, 40, None, &[noise([2, 2, 36, 36], interlaced)]);
+        let cut = &file[..file.len() - 150];
+        let clear = |file: &[u8]| {
+            let whole = decode_image(file, ImageRequestSize::original()).unwrap();
+            whole.pixels().as_chunks::<4>().0.iter().filter(|p| p[3] == 0).count()
+        };
+        let (all, part) = (clear(&file), clear(cut));
+        assert!(part > all + 50, "cut short, interlaced {interlaced}: {part} transparent, {all} uncut");
+        same_as_scaled_down(cut, &format!("cut short, interlaced {interlaced}"));
+    }
+}

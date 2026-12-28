@@ -52,6 +52,13 @@ impl Gen<'_, '_> {
         }
     }
 
+    /// (stage 20) The local `name` (of the innermost scope) smart-cast to the API enum's variant `variant`.
+    pub(crate) fn set_local_variant(&mut self, name: &str, variant: Option<&'static crate::index::Item>) {
+        if let Some(l) = self.scopes.last_mut().and_then(|s| s.get_mut(name)) {
+            l.variant = variant;
+        }
+    }
+
     /// `loc`'s type, `ty` (none recorded for one the generator couldn't tell).
     pub(crate) fn record_type(&mut self, loc: Loc, ty: &Ty) {
         if !self.recording() || *ty == Ty::Unknown {
@@ -154,7 +161,8 @@ pub(crate) fn kotlin_ty(t: &Ty) -> String {
     match t {
         Ty::Unknown => String::new(),
         Ty::Unit => "Unit".into(),
-        Ty::Int | Ty::OtherInt => "Int".into(),
+        Ty::Int => "Int".into(),
+        Ty::OtherInt(i) => i.kotlin().into(),
         Ty::Long => "Long".into(),
         Ty::Float => "Float".into(),
         Ty::Double => "Double".into(),
@@ -185,7 +193,9 @@ pub(crate) fn kotlin_ty(t: &Ty) -> String {
         }
         Ty::Named(n, args) => {
             let name = index::kotlin_type(n);
-            if args.is_empty() {
+            // ((stage 20) a type Kotlin names otherwise and doesn't declare generic, a generic alias's Kotlin name:
+            // its arguments are Rust's alone, `Arrangement.HorizontalOrVertical`)
+            if args.is_empty() || (name != n && index::generics(n).is_none()) {
                 name.to_string()
             } else {
                 format!("{name}<{}>", args.iter().map(arg).collect::<Vec<_>>().join(", "))

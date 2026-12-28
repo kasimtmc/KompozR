@@ -3,6 +3,10 @@
 //! items that way, one at a time (measured at once), until it finds a target or there are none (at most two views'
 //! worth); they go again once it is done. The items asked for and the pinned ones are what the measure keeps
 //! composed besides those in view.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/layout/LazyLayoutBeyondBoundsModifierLocal.kt`
+//! (Copyright 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::item_provider::{LazyLayoutItemProvider, find_index_by_key};
 use super::pinnable::{LazyLayoutPinnedItemList, PinnedItem};

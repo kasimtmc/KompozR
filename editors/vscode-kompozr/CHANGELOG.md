@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+- A hover shows an API item as Android Studio does: its declaration with Kotlin's defaults
+  (`contentPadding: PaddingValues = PaddingValues(0.dp)`, `state: LazyListState = rememberLazyListState()`), its
+  description and its parameters' in Kotlin's names, its import, and `Rust: path` last; completion's documentation
+  and signature help carry the description too (kompoz-lsp's). After a call's completion, signature help opens on
+  its parameters: the extension says the client runs `editor.action.triggerParameterHints`.
+- Choosing a function or a composable in completion writes its call from its signature: a trailing content lambda
+  as braces (`LazyColumn { }`), the parameters without a default as named arguments with Tab stops
+  (`Button(onClick = { }) { }`), `()` or `Name()` otherwise; one entry for each overload of other required
+  parameters, told apart by their parameters (`Button`'s two). A function's name alone as a statement is Kotlin's
+  error, "function invocation `LazyColumn(...)` expected"; an unused value a warning. (kompoz-lsp's.)
+- `kompoz-lsp` is found for the file that starts it: the newest built in the file's own Cargo workspace first, then
+  the workspace folder's target directories (`editors/server-lookup.json`, the rule and cases the JetBrains plugin
+  shares), and it runs in that workspace. A checkout nested in the folder opened (a git worktree) had the folder's
+  stale one. **KompozR: Restart kompoz-lsp** looks for the active file's.
+- A name that needs a library the app doesn't have ("`Icons.Filled.Add` needs the `icons` library (feature `icons`
+  of `kompoz`)") has the code `missing-library` and the quick fix **Add the `icons` library**, which edits the app's
+  `Cargo.toml` as `kompoz add icons` does (the feature in `kompoz`'s `features`, or the library's crates), comments
+  and layout kept; the error goes with the next check after the manifest is saved. (kompoz-lsp's; the extension itself is unchanged)
+
+- An app's `Cargo.toml` says on a dependency's line when a KompozR library doesn't go with the app's core (an error:
+  cargo refuses the two cores), when two cores or two versions of a library are in the graph, and when a pair was
+  never built together (an information), in `kompoz doctor`'s words; the quick fixes (Ctrl+.) write the version
+  `kompoz add` would choose (the preferred one) or raise the core with the libraries that follow it, the file's
+  comments and layout kept. A manifest naming a KompozR package starts kompoz-lsp (`Cargo.toml` is among the
+  documents it is given, whatever language an extension gives TOML); nothing is fetched: it is read from the lock
+  file and the packages cargo already has, so nothing is said before the app's first build.
+
+- A name several of KompozR's packages have is completed as Android Studio completes classes of one name: each
+  candidate an entry of its own with its package beside it (`Image`: `dev.kompozr.foundation · default`,
+  `dev.kompozr.coil`), the one the name alone means first, choosing another adding its import; one of a library the
+  app doesn't have is last and says what it needs. The error of a name with no default (`MediaInfo`) has a quick fix
+  for each candidate, "Import dev.kompozr.ui.MediaInfo". (kompoz-lsp's; the extension itself is unchanged.)
+- Completion is ranked by relevance: names that start with what is typed, then those whose humps match it (`fMS`:
+  `fillMaxSize`), composables first where one can be called, the app's own names and its libraries' before the
+  others; its best 150, asked again as more is typed. Hovers and completion details show an API's signature as
+  Kotlin declares it, and signature help shows the parameters of the call being written. rustc's warnings are on
+  the Kotlin's lines as its errors are, and an error rustc and rust-analyzer both tell at one place is shown once.
+  (kompoz-lsp's; the extension itself is unchanged.)
+
+- KompozR's Kotlin files are `.kr` (they were `.kt`), a language of their own, `kompozr`: highlighted, and given to
+  kompoz-lsp, as `.kr` files; a `.kt` file is JVM Kotlin (an Android app's own), no longer claimed, and no longer
+  meets a Kotlin extension's grammar or server.
+- KompozR's imports are under `dev.kompozr.<crate>` (`kompoz-material3`'s names from `dev.kompozr.material3`):
+  completion, auto-import and hovers say so. An import of the old root, `plyg.kompozr`, still translates with a
+  warning on its line and a quick fix writing the new import; a later release of KompozR removes it.
 - The kompoz tool's commands (KompozR's command line, its own repository: kompoz-tool): **KompozR: New App**
   (`kompoz new`, its name, syntax, Android and web asked, then opened), **Add Library** and **Remove Library**
   (`kompoz add|remove` in the active file's app), **Doctor** (`kompoz doctor`: the toolchain and whether the app's

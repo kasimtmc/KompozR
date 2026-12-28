@@ -67,12 +67,31 @@ fn name(n: &str, loc: Loc) -> Ident {
     Ident { name: n.to_string(), backticked: false, loc }
 }
 
-/// `receiver.name(args)` as Kotlin's tree.
+/// (stage 20) Whether `e` binds looser than a member access: an operator's operands, an infix call's, a prefix
+/// operator's, `as`, `is` — the receiver of a call made of an operator or an infix call (`fadeIn() + slideIn()
+/// togetherWith fadeOut()`, Kotlin's `(fadeIn() + slideIn()).togetherWith(fadeOut())`) is written in parentheses.
+pub(crate) fn binds_loosely(e: &Expr) -> bool {
+    matches!(
+        e.kind,
+        ExprKind::Binary { .. }
+            | ExprKind::Infix { .. }
+            | ExprKind::Prefix { .. }
+            | ExprKind::As { .. }
+            | ExprKind::Is { .. }
+    )
+}
+
+/// `receiver.name(args)` as Kotlin's tree (a receiver binding looser than `.` in parentheses: [`binds_loosely`]).
 pub(crate) fn method_call(receiver: &Expr, n: &str, args: &[&Expr], loc: Loc) -> Expr {
+    let receiver = if binds_loosely(receiver) {
+        Expr { kind: ExprKind::Paren(Box::new(receiver.clone())), loc: receiver.loc }
+    } else {
+        receiver.clone()
+    };
     Expr {
         kind: ExprKind::Call {
             callee: Box::new(Expr {
-                kind: ExprKind::Member { receiver: Box::new(receiver.clone()), safe: false, name: name(n, loc) },
+                kind: ExprKind::Member { receiver: Box::new(receiver), safe: false, name: name(n, loc) },
                 loc,
             }),
             type_args: Vec::new(),
@@ -178,6 +197,15 @@ impl Gen<'_, '_> {
 
     /// Whether a value of type `ty` has the user's operator function `kotlin` (its class's member, or an extension
     /// of the file for its type).
+    /// (stage 20) Whether an API type (not the user's) has the assignment operator `kotlin` (`plusAssign`,
+    /// `minusAssign`) as a method: `prefs -= KEY` of DataStore's `MutablePreferences` is its `minusAssign(KEY)`, on a
+    /// `val` too, as Kotlin's.
+    pub(crate) fn api_assign_operator(&self, ty: &Ty, kotlin: &str) -> bool {
+        let Some(owner) = ty.non_null().owner().map(|o| o.to_string()) else { return false };
+        self.user_class_rust(&owner).is_none()
+            && members_of(&owner, kotlin).any(|i| i.kind == crate::index::Kind::Method && i.params.len() == 1)
+    }
+
     pub(crate) fn has_operator(&self, ty: &Ty, kotlin: &str) -> bool {
         self.operator_ret(ty, kotlin).is_some()
     }
@@ -262,7 +290,7 @@ impl Gen<'_, '_> {
         }
         let (assign, plain) = assign_operators(op)?;
         let ty = self.peek_ty(target);
-        if self.has_operator(&ty, assign) {
+        if self.has_operator(&ty, assign) || self.api_assign_operator(&ty, assign) {
             let call = self.operator_call(target, assign, &[value], loc).ts;
             return Some(quote_spanned!(span=> #call;));
         }

@@ -2,7 +2,7 @@
 //! `Modifier.animateContentSize()` (both overloads: a spec and a finished listener as a trailing lambda, an alignment
 //! between), `LookaheadScope { Box(Modifier.animateBounds(this@LookaheadScope)) }` with a `BoundsTransform { initial,
 //! target -> spring() }` (a fun interface's SAM constructor), `LookaheadAnimationVisualDebugging { }` and
-//! `CustomizedLookaheadAnimationVisualDebugging(color) { }`; and in a `.kt` file (kompoz_file!) the same growing and
+//! `CustomizedLookaheadAnimationVisualDebugging(color) { }`; and in a `.kr` file (kompoz_file!) the same growing and
 //! gliding. And KompozR's own smooth text transitions (`SmoothText { }`, `TextTransitionDefaults`, `TextTransition(…)`,
 //! `Modifier.animateContentHeight()`). The same behaviour crates/core/kompoz-animation/tests/bounds.rs and
 //! crates/core/kompoz-foundation/tests/text_transition.rs check in Rust.
@@ -144,7 +144,7 @@ fn smooth_text_as_kompozr_writes_it() {
 
 // ---- kompoz_file! -------------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/bounds.kt");
+kompoz_file!("tests/kr/bounds.kr");
 
 fn growing_and_gliding_in_a_kt_file() {
     let big = mutable_state_of(false);

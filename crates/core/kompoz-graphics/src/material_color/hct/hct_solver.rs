@@ -1,5 +1,9 @@
 //! Material Color Utilities' HctSolver: the sRGB color nearest a hue, chroma and tone, found by geometry (the
 //! plane of the tone's luminance through the RGB cube) rather than by search.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/colorUtil/HCTSolver.android.kt` (Copyright
+//! 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::cam16::Cam16;
 use super::viewing_conditions::ViewingConditions;

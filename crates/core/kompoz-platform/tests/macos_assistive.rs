@@ -1175,13 +1175,8 @@ fn main() -> std::process::ExitCode {
         ("the_app_from_another_process", on_macos::the_app_from_another_process),
         ("the_app_through_voiceover", on_macos::the_app_through_voiceover),
     ];
-    let mut failed = 0;
-    for (name, test) in tests {
-        let ok = std::panic::catch_unwind(test).is_ok();
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-        failed += usize::from(!ok);
-    }
-    if failed == 0 { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
+    let outcome = kompoz_test_runner::Runner::new().run(&tests);
+    if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
 }
 
 #[cfg(not(target_os = "macos"))]

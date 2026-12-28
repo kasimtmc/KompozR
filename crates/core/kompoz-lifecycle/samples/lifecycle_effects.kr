@@ -1,0 +1,116 @@
+// Samples of kompoz-lifecycle's lifecycle-aware composables: effects tied to the lifecycle, actions dropped while
+// it is not far enough, lifecycle owners of a part of the screen, and the activity's picture-in-picture and focus.
+package dev.kompozr.lifecycle.samples
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(LifecycleEventEffect)
+@Kompozable
+fun LifecycleEventEffectSample() {
+    var refreshes by remember { mutableStateOf(0) }
+    // Each time the screen is resumed (back from another app, say), its content is refreshed.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        refreshes++
+    }
+    Text("Refreshed $refreshes times")
+}
+
+@Sample(LifecycleStartEffect)
+@Kompozable
+fun LifecycleStartEffectSample() {
+    var seconds by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
+    // Counts only while the screen is visible: started on ON_START, stopped on ON_STOP or when it leaves.
+    LifecycleStartEffect(Unit) {
+        val ticker = scope.launch {
+            while (true) {
+                delay(1000)
+                seconds++
+            }
+        }
+        onStopOrDispose { ticker.cancel() }
+    }
+    Text("Visible for $seconds s")
+}
+
+@Sample(LifecycleResumeEffect)
+@Kompozable
+fun LifecycleResumeEffectSample() {
+    var playing by remember { mutableStateOf(false) }
+    // The video plays while the screen is resumed and pauses as soon as it is not.
+    LifecycleResumeEffect(Unit) {
+        playing = true
+        onPauseOrDispose { playing = false }
+    }
+    Text(if (playing) "Playing" else "Paused")
+}
+
+@Sample(dropUnlessResumed)
+@Kompozable
+fun DropUnlessResumedSample() {
+    var opened by remember { mutableStateOf(0) }
+    Button(
+        // A tap while the screen is not resumed (during a transition away from it) is dropped.
+        onClick = dropUnlessResumed { opened++ },
+    ) {
+        Text("Open details ($opened)")
+    }
+}
+
+@Sample(dropUnlessStarted)
+@Kompozable
+fun DropUnlessStartedSample() {
+    var sent by remember { mutableStateOf(0) }
+    Button(
+        // Runs only if the lifecycle is at least STARTED; otherwise the click is ignored.
+        onClick = dropUnlessStarted { sent++ },
+    ) {
+        Text("Send ($sent sent)")
+    }
+}
+
+@Sample(rememberLifecycleOwner)
+@Kompozable
+fun RememberLifecycleOwnerSample() {
+    // A lifecycle owner for this part of the screen, never going further than STARTED: what reads the lifecycle
+    // below never sees it resumed.
+    val cappedOwner = rememberLifecycleOwner(maxLifecycle = Lifecycle.State.STARTED)
+    CompositionLocalProvider(LocalLifecycleOwner provides cappedOwner) {
+        val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+        Text("This part's lifecycle: $state")
+    }
+}
+
+@Sample(rememberIsInPipMode)
+@Kompozable
+fun RememberIsInPipModeSample() {
+    val inPipMode = rememberIsInPipMode()
+    if (inPipMode) {
+        // Only the video in the small picture-in-picture window.
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            Text("Now playing", color = Color.White)
+        }
+    } else {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().height(200.dp).background(Color.Black))
+            Text("Big Buck Bunny", style = MaterialTheme.typography.titleLarge)
+            Text("Comments, related videos...")
+        }
+    }
+}
+
+@Sample(rememberIsTopResumedActivity)
+@Kompozable
+fun RememberIsTopResumedActivitySample() {
+    // In multi-window mode several activities are resumed, but only one is the top one, with exclusive access to the
+    // camera and the microphone.
+    val isTopResumed = rememberIsTopResumedActivity()
+    Text(if (isTopResumed) "Camera active" else "Camera paused: another window is in front")
+}

@@ -8,6 +8,17 @@
 //! release. The checks of Nucleus's desktop conformance suite this engine can run headless. Skipped where GStreamer
 //! (with playbin3 and gst-launch-1.0) isn't installed, unless `KOMPOZ_GSTREAMER_REQUIRED=1`. One thread, in sequence.
 
+// (stage 20) KompozR's own decoders, as an app that added them links them.
+kompoz_media_codec::link_codecs!(
+    kompoz_media_codec_av1,
+    kompoz_media_codec_vpx,
+    kompoz_media_codec_theora,
+    kompoz_media_codec_opus,
+    kompoz_media_codec_vorbis,
+    kompoz_media_codec_flac,
+    kompoz_media_codec_mp3,
+);
+
 #[cfg(target_os = "linux")]
 #[path = "media_common/mod.rs"]
 mod common;
@@ -416,10 +427,41 @@ mod linux {
     }
 
     pub fn a_thumbnail_is_the_frame_at_its_time(clip: &Path) {
+        const EXACT: SeekMode = SeekMode::EXACT;
+        const SYNC: SeekMode = SeekMode::CLOSEST_SYNC;
         let decoder = GstEngine::new(false, None).frame_decoder().expect("frames decoded");
-        let frame = decoder(&clip.display().to_string(), 1_500, &BTreeMap::new()).expect("a frame");
+        let frame = decoder(&clip.display().to_string(), 1_500, EXACT, &BTreeMap::new()).expect("a frame");
         assert_eq!((frame.width, frame.height), (320, 240));
-        assert!(decoder("/no/such/file.mkv", 0, &BTreeMap::new()).is_none());
+        assert!(decoder("/no/such/file.mkv", 0, EXACT, &BTreeMap::new()).is_none());
+        let fixture = |name: &str| common::fixtures().join(name).display().to_string();
+        // (stage 20) The colour bars (H.264, a key frame every 0.5 s): its first frame and one in the middle, either
+        // way, a light bar at the top left; a phone's upright clip turned as shown.
+        for (ms, mode) in [(0, EXACT), (0, SYNC), (1_400, EXACT), (1_400, SYNC)] {
+            let frame = decoder(&fixture("clip.mp4"), ms, mode, &BTreeMap::new()).expect("a frame of the bars");
+            assert_eq!((frame.width, frame.height, frame.pixel_aspect_ratio), (320, 240, 1.0), "{ms} {mode:?}");
+            assert!(frame.rgba.chunks(4).take(10).all(|px| px[0] > 150 && px[3] == 255), "{ms} {mode:?}");
+        }
+        for mode in [EXACT, SYNC] {
+            let turned = decoder(&fixture("rotated.mp4"), 0, mode, &BTreeMap::new()).expect("a frame");
+            assert_eq!((turned.width, turned.height), (48, 64), "turned as shown ({mode:?})");
+        }
+        // The frame containing the time, or the key frame nearest it (a key frame every 10 frames, 10 fps: frames 0
+        // and 10), told by the picture's frame number — GStreamer's decoders or KompozR's, whichever it takes.
+        for name in ["sw-vp9.webm", "sw-vp8.webm", "sw-av1.mkv", "sw-theora.ogv"] {
+            for (ms, mode, want) in [
+                (1_250, EXACT, 12),
+                (1_250, SYNC, 10),
+                (700, EXACT, 7),
+                (700, SYNC, 10),
+                (300, SYNC, 0),
+                (1_900, SYNC, 10),
+            ] {
+                let frame = decoder(&fixture(name), ms, mode, &BTreeMap::new());
+                let frame = frame.unwrap_or_else(|| panic!("{name} at {ms} ({mode:?}): no frame"));
+                assert_eq!((frame.width, frame.height), (160, 96), "{name}");
+                assert_eq!(frame_number(160, &frame.rgba), want, "{name} at {ms} ({mode:?})");
+            }
+        }
     }
 
     // ---- (stage 18) KompozR's decoders as GStreamer elements ----
@@ -1141,6 +1183,14 @@ fn main() {
                 }),
             ),
             ("released_sessions_stop_at_once", Box::new(move || linux::released_sessions_stop_at_once(&clip))),
+            // (stage 20) The player's tap, what a spectrum analyses: the sound heard at the heard clock
+            (
+                "the_audio_tap_holds_the_sound_heard",
+                Box::new({
+                    let dir = dir.clone();
+                    move || common::the_audio_tap_holds_the_sound_heard(fake_sound(), &dir)
+                }),
+            ),
             (
                 "audio_effects_change_the_sound_and_its_level",
                 Box::new({
@@ -1258,23 +1308,11 @@ fn main() {
                 }),
             ),
         ];
-        let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-        let mut failed = 0;
+        let mut run = kompoz_test_runner::Runner::new().start();
         for (name, test) in &tests {
-            if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-                continue;
-            }
-            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(test)).is_err() {
-                failed += 1;
-                println!("FAILED {name}");
-            } else {
-                println!("ok     {name}");
-            }
+            run.test(name, test);
         }
-        println!("\n{failed} failed");
-        if failed > 0 {
-            std::process::exit(1);
-        }
+        run.finish().exit_if_failed();
     }
     #[cfg(not(target_os = "linux"))]
     println!("skipped: GStreamer's engine is Linux's");

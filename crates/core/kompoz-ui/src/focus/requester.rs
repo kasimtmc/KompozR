@@ -1,5 +1,9 @@
 //! Focus requesters (Compose's FocusRequester, `Modifier.focusRequester` and FocusRequesterModifierNode): a handle
 //! the focus can be asked for through, reaching the focus targets below the nodes it is attached to.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/focus/FocusRequester.kt`
+//! (Copyright 2020 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::{FocusDirection, children, target};
 use crate::modifier::{Modifier, ModifierNode, ModifierNodeElement, NodeCell, NodeCx, NodeKind, NodeRc};

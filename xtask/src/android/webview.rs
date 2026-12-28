@@ -4,31 +4,14 @@
 //! `kompoz-webview-check` in its files), its log followed until the check says "passed" or "FAILED" (a page given as
 //! HTML, its title, a script's result, the JS bridge both ways, back and forward, cookies, the interceptor).
 
-use super::{Options, adb, adb_output, quoted, sdk};
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use super::{Options, POLL_DEADLINE, adb, adb_output, adb_output_within, quoted};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 const PACKAGE: &str = "dev.kompozr.showcase.webview";
 const ACTIVITY: &str = "dev.kompozr.showcase.webview/dev.kompozr.showcase.MainActivity";
-
-/// The webview app's debug APK for `abis` (the device's when none is given).
-fn build(workspace: &Path, o: &Options, abi: &str) -> Result<PathBuf, String> {
-    let project = super::project(workspace);
-    let gradlew = project.join(if cfg!(windows) { "gradlew.bat" } else { "gradlew" });
-    let abis = if o.abis.is_empty() { abi.to_string() } else { o.abis.join(",") };
-    let status = Command::new(&gradlew)
-        .current_dir(&project)
-        .args(["--offline", "--no-daemon", "assembleDebug", "-Pkompozr.crate=webview"])
-        .arg(format!("-Pkompozr.abis={abis}"))
-        .env("ANDROID_HOME", sdk())
-        .status()
-        .map_err(|e| format!("{}: {e}", gradlew.display()))?;
-    if !status.success() {
-        return Err(format!("gradle: {status}"));
-    }
-    Ok(project.join("app/build/outputs/apk/debug/app-debug.apk"))
-}
+/// How long `am start -W` may take: the activity drawn (a cold start of a debug build on CI's emulator takes seconds).
+const START_DEADLINE: Duration = Duration::from_secs(120);
 
 /// `command` run by `sh` as the webview app, its output.
 fn run_as(o: &Options, command: &str) -> Result<Vec<u8>, String> {
@@ -53,18 +36,31 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         String::from_utf8_lossy(&adb_output(o, &["shell", "getprop ro.product.cpu.abi"], None)?).trim().to_string();
     let apk = match &o.apk {
         Some(apk) => apk.clone(),
-        None => build(workspace, o, &abi)?,
+        None => super::build_hosted(workspace, o, &abi, "webview")?,
     };
+    println!("webview-check: installing {}", apk.display());
     let _ = adb(o, &["uninstall", PACKAGE]);
     adb(o, &["install", "-r", "-t", &apk.to_string_lossy()])?;
     adb(o, &["shell", "am", "force-stop", PACKAGE])?;
     run_as(o, "mkdir -p files && touch files/kompoz-webview-check")?;
     adb(o, &["logcat", "-c"])?;
-    adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])?;
+    // (run 50854783299 hung 36 minutes without a word here: every call waited for adb up to ADB_DEADLINE, 10 minutes,
+    // a poll of a device that stops answering included. The start is bounded as a poll; the polls are asked again,
+    // the check's own time bounding the wait; each stage says it began.)
+    println!("webview-check: starting the app with its check asked for");
+    adb_output_within(o, &["shell", "am", "start", "-W", "-n", ACTIVITY], None, START_DEADLINE)?;
+    println!("webview-check: started; following its log to its verdict");
     let started = Instant::now();
     let timeout = o.timeout.min(Duration::from_secs(300));
     let result = loop {
-        let log = String::from_utf8_lossy(&adb_output(o, &["logcat", "-d", "-s", "kompoz:*"], None)?).into_owned();
+        let Ok(log) = adb_output_within(o, &["logcat", "-d", "-s", "kompoz:*"], None, POLL_DEADLINE) else {
+            if started.elapsed() > timeout {
+                break Err(format!("no verdict in {timeout:?}: the device's log stopped answering"));
+            }
+            println!("webview-check: the device's log didn't answer in {POLL_DEADLINE:?}; asking again");
+            continue;
+        };
+        let log = String::from_utf8_lossy(&log).into_owned();
         if let Some(result) = verdict(&log) {
             for line in log.lines().filter(|l| l.contains("webview check")) {
                 println!("{line}");
@@ -72,7 +68,8 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
             break result.map_err(|e| format!("{e}; its log:\n{log}"));
         }
         // (the app gone without a verdict: it crashed)
-        let alive = adb_output(o, &["shell", "pidof", PACKAGE], None).is_ok_and(|p| !p.trim_ascii().is_empty());
+        let alive = adb_output_within(o, &["shell", "pidof", PACKAGE], None, POLL_DEADLINE)
+            .is_ok_and(|p| !p.trim_ascii().is_empty());
         if !alive && started.elapsed() > Duration::from_secs(5) {
             let all = adb_output(o, &["logcat", "-d", "-v", "threadtime", "-s", "AndroidRuntime:E", "kompoz:*"], None)
                 .unwrap_or_default();

@@ -39,6 +39,13 @@ pub fn encoded(n: &Notification) -> (Vec<u8>, i32, i32, i32) {
     (actions, progress, max, flags)
 }
 
+/// (stage 20) A notification's own picture as KompozNotifications' `notify` takes it (`setLargeIcon`): its pixels as
+/// ARGB `int`s and its width (none: no picture).
+pub fn large_icon(n: &Notification) -> Option<(Vec<i32>, i32)> {
+    let p = crate::icon::Pixels::of_bitmap(n.large_icon.as_ref()?)?;
+    Some((p.argb(), p.width))
+}
+
 /// An importance as KompozNotifications' `createChannel` takes it (0: min to 3: high).
 pub fn importance_code(importance: NotificationImportance) -> i32 {
     match importance {
@@ -54,7 +61,7 @@ pub(crate) use java::{load, notifications};
 
 #[cfg(target_os = "android")]
 mod java {
-    use super::{encoded, importance_code};
+    use super::{encoded, importance_code, large_icon};
     use crate::{
         ForegroundServiceType, Notification, NotificationActionEvent, NotificationChannel,
         NotificationPermissionAnswer, PlatformNotifications,
@@ -94,9 +101,9 @@ mod java {
             let java = Java {
                 enabled: m(c"enabled", c"()Z")?,
                 create_channel: m(c"createChannel", c"([B[BI[B)V")?,
-                notify: m(c"notify", c"(I[B[B[B[BIII)V")?,
+                notify: m(c"notify", c"(I[B[B[B[BIII[II)V")?,
                 cancel: m(c"cancel", c"(I)V")?,
-                start_job: m(c"startJob", c"(I[B[B[B[BIIII)V")?,
+                start_job: m(c"startJob", c"(I[B[B[B[BIII[III)V")?,
                 stop_job: m(c"stopJob", c"(I)V")?,
                 class: env.new_global(class.object())?,
             };
@@ -130,7 +137,8 @@ mod java {
 
     struct AndroidNotifications;
 
-    /// `notify`'s or `startJob`'s arguments: id, title, text, channel, buttons, progress, max, flags.
+    /// `notify`'s or `startJob`'s arguments: id, title, text, channel, buttons, progress, max, flags, its own
+    /// picture's pixels (null: none) and width.
     fn call_with(id: i32, n: &Notification, method: fn(&Java) -> MethodId, extra: Option<i32>) {
         with_java(|env, java| {
             let (actions, progress, max, flags) = encoded(n);
@@ -138,6 +146,10 @@ mod java {
             let text = env.new_bytes(n.message.as_bytes())?;
             let channel = env.new_bytes(n.channel_id.as_bytes())?;
             let actions = env.new_bytes(&actions)?;
+            let (icon, icon_width) = match large_icon(n) {
+                Some((argb, width)) => (Some(env.new_ints(&argb)?), width),
+                None => (None, 0),
+            };
             let mut args = vec![
                 jvalue::from(id),
                 jvalue::from(title.object()),
@@ -147,6 +159,8 @@ mod java {
                 jvalue::from(progress),
                 jvalue::from(max),
                 jvalue::from(flags),
+                jvalue::from(icon.as_ref().map_or(JObject::null(), |i| i.object())),
+                jvalue::from(icon_width),
             ];
             args.extend(extra.map(jvalue::from));
             env.call_static_void(java.class.object(), method(java), &args).then_some(())
@@ -249,5 +263,14 @@ mod tests {
         n.progress = Some(NotificationProgress { progress: 0, max: 0, indeterminate: true });
         assert_eq!(encoded(&n).3, ONGOING | HAS_PROGRESS | INDETERMINATE);
         assert_eq!(importance_code(NotificationImportance::High), 3);
+    }
+
+    /// (stage 20) A notification's own picture crosses JNI as ARGB `int`s and its width (`setLargeIcon`).
+    #[test]
+    fn a_large_icon_crosses_jni_as_argb() {
+        let mut n = Notification::new("Ali", "Merhaba", NotificationType::None);
+        assert_eq!(large_icon(&n), None);
+        n.large_icon = kompoz_graphics::ImageBitmap::from_pixels(2, 1, vec![255, 0, 0, 255, 0, 0, 255, 128]);
+        assert_eq!(large_icon(&n), Some((vec![0xFFFF0000u32 as i32, 0x800000FFu32 as i32], 2)));
     }
 }

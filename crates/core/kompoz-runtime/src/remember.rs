@@ -123,6 +123,28 @@ pub(crate) fn memo_id_at<K: crate::private::Keys + 'static>(site: &Location<'_>,
     Some(id)
 }
 
+/// (stage 20) `value` memoized at `site` by `keys` (see `__private::memo_value`): the one kept from the last
+/// composition of this place while `keys` are the same, `value` (kept from then on) when they change; `value`
+/// outside a composition.
+pub(crate) fn memo_value_at<K: crate::private::Keys + 'static, T: Clone + 'static>(
+    site: &Location<'_>,
+    keys: K,
+    value: T,
+) -> T {
+    let Some(c) = Composer::current().filter(|c| c.in_group()) else { return value };
+    c.start_group(key_of(site));
+    let kept = slot_get::<(K, T), _>(&c, |(k, v)| k.same(&keys).then(|| v.clone()));
+    let value = match kept {
+        Some(v) => v,
+        None => {
+            c.set_remembered(Box::new((keys, value.clone())), None);
+            value
+        }
+    };
+    c.end_group();
+    value
+}
+
 /// A `#[memoized]` parameter: the value given and its identity as a memoized closure (Compose's strong skipping
 /// remembers a lambda by what it captures): the same identity while what the closure captures stays the same,
 /// none when it wasn't one (or outside a composition).

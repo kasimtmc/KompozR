@@ -1,5 +1,9 @@
 //! A lazy list's snapping (Compose's LazyListSnapLayoutInfoProvider.kt): the approach stops an item short of where
 //! a decay would go; the snap goes to the item nearest its snap position (before or after it, by the velocity left).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/gestures/snapping/LazyListSnapLayoutInfoProvider.kt` (Copyright 2022 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::{
     SnapLayoutInfoProvider, SnapPosition, calculate_distance_to_desired_snap_position, calculate_final_offset,

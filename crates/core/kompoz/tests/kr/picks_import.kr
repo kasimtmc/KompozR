@@ -1,0 +1,6 @@
+// (stage 20 gap 13) The other crate's item of a picked name, by the file's import: the transformer's `MediaItem`,
+// not the prelude's (the media engine's).
+
+import dev.kompozr.media.transformer.MediaItem
+
+fun exported(): MediaItem = MediaItem.fromUri("b.mp4")

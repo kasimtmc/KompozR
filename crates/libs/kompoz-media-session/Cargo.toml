@@ -11,6 +11,13 @@ repository.workspace = true
 part = "library"
 core = "0.4.0"
 
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.media.session"
+min-sdk = 29
+compile-sdk = 36
+maven = ["androidx.media3:media3-exoplayer:1.11.1", "androidx.media3:media3-session:1.11.1"]
+
 # (stage 20) Its JavaScript on the web: a part of the page's glue, loaded as the library is linked (`cargo xtask web`).
 [package.metadata.kompoz.web]
 module = "src/web/session.js"
@@ -24,7 +31,7 @@ kompoz-media-control = { path = "../kompoz-media-control", version = "0.4.0" }
 kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.4.0" }
 # (stage 20: a KompozR library — its platform sessions installed by its hooks — over JNI on Android)
 kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
-# (the core's backend hooks: the active media the picture-in-picture window's controls show, the web's records)
+# (the core's backend hooks: the active media kompoz-pip's picture-in-picture controls show, the web's records)
 kompoz-platform = { path = "../../core/kompoz-platform", version = "0.4.0", default-features = false }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
 
@@ -38,6 +45,7 @@ kompoz-ui = { path = "../../core/kompoz-ui" }
 kompoz-foundation = { path = "../../core/kompoz-foundation" }
 kompoz-graphics = { path = "../../core/kompoz-graphics" }
 kompoz-lifecycle = { path = "../../core/kompoz-lifecycle" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # Nucleus's media-session behaviour over the scripted test engine and a session of the test's own: what the system's
 # controls are shown (the item, its title's fallbacks, whole seconds, next and previous) as the playback changes,
@@ -45,10 +53,4 @@ kompoz-lifecycle = { path = "../../core/kompoz-lifecycle" }
 # once per item, the commands mapped); MediaSessionEffect bound while composed.
 [[test]]
 name = "media_session"
-harness = false
-
-# (stage 19; here since stage 20) The picture-in-picture window's frame with the app's media session: its controls
-# following and driving the playback, the app's actions winning over them.
-[[test]]
-name = "pip_controls"
 harness = false

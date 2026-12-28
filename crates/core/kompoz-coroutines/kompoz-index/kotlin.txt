@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_coroutines's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_coroutines
@@ -7,10 +7,16 @@ item	BUFFERED	BUFFERED	Constant	channel	Channel		None	usize
 item	Channel	Channel	Function	channel			None	Channel<T>	TURBOFISH
 param	capacity	capacity	usize	kotlin	Channel.RENDEZVOUS	0
 param	on_buffer_overflow	onBufferOverflow	BufferOverflow	kotlin	BufferOverflow.SUSPEND	0
+item	CoroutineContext	new	Function	context	CoroutineContext		None	CoroutineContext	
+item	CoroutineScope	new	Function	executor	CoroutineScope		None	CoroutineScope	
+param	dispatcher	dispatcher	&Dispatcher	none		0
 item	DEFAULT	DEFAULT	Variant	executor	CoroutineStart		None	CoroutineStart	
 item	DROP_LATEST	DropLatest	Variant	channel	BufferOverflow		None	BufferOverflow	
 item	DROP_OLDEST	DropOldest	Variant	channel	BufferOverflow		None	BufferOverflow	
 item	Default	Default	Constant	background	Dispatchers		None	BackgroundDispatcher	
+item	DispatchGate	new	Function	context	DispatchGate		None	DispatchGate	
+param	may_run	mayRun	impl Fn(&std::task::Waker) -> bool + 'static	none		0	Fn	1	&std::task::Waker	bool		0	0
+item	Dispatcher	new	Function	executor	Dispatcher		None	Dispatcher	
 item	Eagerly	Eagerly	Variant	hot	SharingStarted		None	SharingStarted	
 item	IO	IO	Constant	background	Dispatchers		None	BackgroundDispatcher	
 item	LAZY	LAZY	Variant	executor	CoroutineStart		None	CoroutineStart	
@@ -33,11 +39,11 @@ item	UNDISPATCHED	UNDISPATCHED	Variant	executor	CoroutineStart		None	CoroutineSt
 item	UNLIMITED	UNLIMITED	Constant	channel	Channel		None	usize	
 item	Unconfined	Unconfined	Constant	background	Dispatchers		None	MainDispatcher	
 item	WhileSubscribed	WhileSubscribed	Function	hot	SharingStarted		None	SharingStarted	
-param	stop_timeout	stopTimeout	Duration	kotlin	Duration.ZERO	0
-param	replay_expiration	replayExpiration	Duration	kotlin	Duration.INFINITE	0
+param	stop_timeout	stopTimeout	std::time::Duration	kotlin	Duration.ZERO	0
+param	replay_expiration	replayExpiration	std::time::Duration	kotlin	Duration.INFINITE	0
 item	WhileSubscribed	WhileSubscribed	Variant	hot	SharingStarted		None	SharingStarted	
-param	stop_timeout	stopTimeout	Duration	none		0
-param	replay_expiration	replayExpiration	Duration	none		0
+param	stop_timeout	stopTimeout	std::time::Duration	none		0
+param	replay_expiration	replayExpiration	std::time::Duration	none		0
 item	WhileSubscribed	WhileSubscribed_millis	Function	hot	SharingStarted		None	SharingStarted	
 param	stop_timeout_millis	stopTimeoutMillis	i64	kotlin	0	0
 param	replay_expiration_millis	replayExpirationMillis	i64	kotlin	Long.MAX_VALUE	0
@@ -57,11 +63,14 @@ param	on_dispose	onDispose	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
 item	awaitFrame	await_frame	Function	time			None	AwaitFrame	SUSPEND
 item	awaitFrameEnd	await_frame_end	Function	time			None	AwaitFrameEnd	SUSPEND
 item	backgroundWorkInFlight	background_work_in_flight	Function	background			None	usize	
+item	begin	begin	Function	background	BackgroundWork		None	BackgroundWork	
 item	buffered	buffered	Function	channel	Channel		None	Self	
 item	cancel	cancel	Method	channel	Channel		Ref	()	
 item	cancel	cancel	Method	executor	CoroutineScope		Ref	()	
 item	cancel	cancel	Method	executor	Job		Ref	()	
 item	cancelCurrent	cancel_current	Function	executor			None	T	SUSPEND|TURBOFISH
+item	catch	catch	Method	flow	Flow		Ref	Flow<T>	
+param	action	action	impl Fn(FlowCollector<T>, kompoz_runtime::kt::Throwable) -> Fut + 'static	none		0	Fn	2	FlowCollector<T>	kompoz_runtime::kt::Throwable	()	FlowCollector	1	0
 item	catchCancellation	catch_cancellation	Function	scope			None	Result<T, crate::Cancelled>	SUSPEND
 param	block	block	impl FnOnce(CoroutineScope) -> Fut	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
 item	channel	channel	Method	channel	ProducerScope		Ref	Channel<T>	
@@ -98,11 +107,11 @@ item	currentCoroutineContext	current_coroutine_context	Function	context			None	C
 item	currentEffectCoroutineContext	current_effect_coroutine_context	Function	compose			None	CoroutineContext	
 item	currentJob	current_job	Function	executor			None	Job	
 item	debounce	debounce	Method	flow	Flow		Ref	Flow<T>	
-param	timeout	timeout	Duration	none		0
+param	timeout	timeout	std::time::Duration	none		0
 item	debounce	debounce_millis	Method	flow	Flow		Ref	Flow<T>	
 param	timeout_millis	timeoutMillis	i64	none		0
 item	debounce	debounce	Method	hot		AsFlow	Ref	Flow<T>	
-param	timeout	timeout	Duration	none		0
+param	timeout	timeout	std::time::Duration	none		0
 item	debounce	debounce_millis	Method	hot		AsFlow	Ref	Flow<T>	
 param	timeout_millis	timeoutMillis	i64	none		0
 item	delay	delay	Function	time			None	Delay	SUSPEND
@@ -122,6 +131,8 @@ item	filter	filter	Method	flow	Flow		Ref	Flow<T>
 param	keep	keep	impl Fn(&T) -> bool + 'static	none		0	Fn	1	&T	bool		0	0
 item	filter	filter	Method	hot		AsFlow	Ref	Flow<T>	
 param	keep	keep	impl Fn(&T) -> bool + 'static	none		0	Fn	1	&T	bool		0	0
+item	first	first	Method	flow	Flow		Ref	T	SUSPEND
+item	firstOrNull	first_or_null	Method	flow	Flow		Ref	Option<T>	SUSPEND
 item	flatMapLatest	flat_map_latest	Method	flow	Flow		Ref	Flow<R>	
 param	transform	transform	impl Fn(T) -> Flow<R> + 'static	none		0	Fn	1	T	Flow<R>		0	0
 item	flatMapLatest	flat_map_latest	Method	hot		AsFlow	Ref	Flow<R>	
@@ -180,12 +191,6 @@ item	nanos	nanos	Method	time		DelayTime	Value	i64
 item	new	new	Function	channel	Channel		None	Self	
 param	capacity	capacity	usize	none		0
 param	overflow	overflow	BufferOverflow	none		0
-item	new	new	Function	context	CoroutineContext		None	CoroutineContext	
-item	new	new	Function	context	DispatchGate		None	DispatchGate	
-param	may_run	mayRun	impl Fn(&std::task::Waker) -> bool + 'static	none		0	Fn	1	&std::task::Waker	bool		0	0
-item	new	new	Function	executor	CoroutineScope		None	CoroutineScope	
-param	dispatcher	dispatcher	&Dispatcher	none		0
-item	new	new	Function	executor	Dispatcher		None	Dispatcher	
 item	new	new	Function	sync	Mutex		None	Mutex	REACHABLE
 param	locked	locked	bool	none		0
 item	newSupervisor	new_supervisor	Function	executor	CoroutineScope		None	CoroutineScope	
@@ -223,7 +228,10 @@ item	produceState	produce_state	Function	compose			None	State<T>	KOMPOZABLE
 param	initial	initial	T	none		0
 param	keys	keys	K	none		0
 param	producer	producer	impl FnOnce(ProduceStateScope<T>) -> Fut	none		0	FnOnce	1	ProduceStateScope<T>	()	ProduceStateScope	1	0
-item	receive	receive	Method	channel	Channel		Ref	ReceiveFuture<T>	SUSPEND
+item	produceState	produce_state_without_keys	Function	compose			None	State<T>	KOMPOZABLE
+param	initial	initialValue	T	none		0
+param	producer	producer	impl FnOnce(ProduceStateScope<T>) -> Fut	none		0	FnOnce	1	ProduceStateScope<T>	()	ProduceStateScope	1	0
+item	receive	receive	Method	channel	Channel		Ref	Option<T>	SUSPEND
 item	receiveAsFlow	receive_as_flow	Method	channel	Channel		Ref	Flow<T>	
 item	rememberCoroutineScope	remember_coroutine_scope	Function	compose			None	CoroutineScope	
 item	rendezvous	rendezvous	Function	channel	Channel		None	Self	
@@ -239,13 +247,14 @@ item	runInBackground	run_in_background	Function	background			None	()
 param	work	work	impl FnOnce() + Send + 'static	none		0	FnOnce	0	()		0	0
 item	runQueuedBackgroundWork	run_queued_background_work	Function	background			None	bool	
 item	runReady	run_ready	Method	executor	Dispatcher		Ref	()	
+item	runReadyBetweenEvents	run_ready_between_events	Method	executor	Dispatcher		Ref	()	
 item	runTimers	run_timers	Method	executor	Dispatcher		Ref	()	
 param	now	now	i64	none		0
 item	runWokenBy	run_woken_by	Method	executor	Dispatcher		Ref	R	
 param	f	f	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
-item	send	send	Method	channel	Channel		Ref	SendFuture<T>	SUSPEND
+item	send	send	Method	channel	Channel		Ref	bool	SUSPEND
 param	value	value	T	none		0
-item	send	send	Method	channel	ProducerScope		Ref	SendFuture<T>	SUSPEND
+item	send	send	Method	channel	ProducerScope		Ref	bool	SUSPEND
 param	value	value	T	none		0
 item	sendFrame	send_frame	Method	executor	Dispatcher		Ref	()	
 param	now	now	i64	none		0
@@ -277,6 +286,7 @@ item	take	take	Method	hot		AsFlow	Ref	Flow<T>
 param	count	count	usize	none		0
 item	transform	transform	Method	flow	Flow		Ref	Flow<R>	
 param	transform	transform	impl Fn(T, FlowCollector<R>) -> Fut + 'static	none		0	Fn	2	T	FlowCollector<R>	()		1	0
+item	tryCurrent	try_current	Function	executor	Dispatcher		None	Option<Dispatcher>	
 item	tryEmit	try_emit	Method	hot	MutableSharedFlow		Ref	bool	
 param	value	value	T	none		0
 item	tryLock	try_lock	Method	sync	Mutex		Ref	bool	REACHABLE
@@ -293,9 +303,9 @@ param	owner	owner	Option<MutexOwner>	kotlin	null	0
 item	update	update	Method	hot	MutableStateFlow		Ref	()	
 param	transform	transform	impl Fn(&T) -> T	none		0	Fn	1	&T	T		0	0
 item	value	value	Method	hot	StateFlow		Ref	T	
-item	withBackground	with_background	Function	background			None	Background<T>	SUSPEND
+item	withBackground	with_background	Function	background			None	T	SUSPEND
 param	work	work	impl FnOnce() -> T + Send + 'static	none		0	FnOnce	0	T		0	0
-item	withContext	with_context_background	Function	background			None	WithContextBackground<T>	SUSPEND
+item	withContext	with_context_background	Function	background			None	T	SUSPEND
 param	context	context	BackgroundDispatcher	none		0
 param	block	block	F	none		0	FnOnce	0	T		1	0
 item	withContext	with_context_main	Function	background			None	T	SUSPEND
@@ -315,10 +325,10 @@ item	withLock	with_lock	Method	sync	Mutex		Ref	impl Future<Output = T> + 'static
 param	owner	owner	Option<MutexOwner>	kotlin	null	0
 param	action	action	F	none		0	FnOnce	0	T		1	0
 item	withTimeout	with_timeout	Function	scope			None	Result<T, TimeoutCancellation>	SUSPEND
-param	limit	limit	Duration	none		0
+param	limit	limit	std::time::Duration	none		0
 param	block	block	impl FnOnce(CoroutineScope) -> Fut	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
 item	withTimeoutOrNull	with_timeout_or_null	Function	scope			None	Option<T>	SUSPEND
-param	limit	limit	Duration	none		0
+param	limit	limit	std::time::Duration	none		0
 param	block	block	impl FnOnce(CoroutineScope) -> Fut	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
 item	yield	yield	Function	executor			None	()	SUSPEND
 deref	Duration	DelayTime
@@ -352,6 +362,7 @@ generics	SharedFlow	1	T
 generics	StateFlow	1	T
 generics	WithContextBackground	1	T
 fn-bounds	compose		LaunchedEffect	1	K	PartialEq
+fn-bounds	flow	Flow	catch	1	Fut	Future<Output = ()>
 fn-bounds	scope		catch_cancellation	2	T		Fut	Future<Output = T>
 fn-bounds	flow	Flow	collect_async	1	Fut	Future<Output = ()>
 fn-bounds	hot		collect_async	1	Fut	Future<Output = ()>
@@ -366,6 +377,7 @@ fn-bounds	context	CoroutineContext	plus_element	1	E	Clone
 fn-bounds	channel		produce	2	T		Fut	Future<Output = ()>
 fn-bounds	channel	CoroutineScope	produce	2	T		Fut	Future<Output = ()>
 fn-bounds	compose		produce_state	3	T	PartialEq + Clone + Send + Sync	K	PartialEq	Fut	Future<Output = ()>
+fn-bounds	compose		produce_state_without_keys	2	T	PartialEq + Clone + Send + Sync	Fut	Future<Output = ()>
 fn-bounds	compose		snapshot_flow	1	T	PartialEq + Clone
 fn-bounds	scope		supervisor_scope	2	T		Fut	Future<Output = T>
 fn-bounds	flow	Flow	transform	2	R		Fut	Future<Output = ()>
@@ -375,11 +387,20 @@ fn-bounds	sync	Mutex	with_lock	3	T		Fut	Future<Output = T>	F	FnOnce() -> Fut
 fn-bounds	scope		with_timeout	2	T		Fut	Future<Output = T>
 fn-bounds	scope		with_timeout_or_null	2	T		Fut	Future<Output = T>
 alias	MutexOwner	Rc<dyn Any>
+copy	BackgroundDispatcher
+copy	BufferOverflow
+copy	Cancelled
+copy	CoroutineStart
+copy	Dispatchers
+copy	MainDispatcher
+copy	SharingStarted
+copy	TimeoutCancellation
 package	AsFlow
 package	AwaitFrame
 package	AwaitFrameEnd
 package	Background
 package	BackgroundDispatcher
+package	BackgroundWork
 package	BoxFuture
 package	BufferOverflow
 package	Cancelled
@@ -430,6 +451,7 @@ package	awaitFrameEnd
 package	backgroundWorkInFlight
 package	cancel
 package	cancelCurrent
+package	catch
 package	catchCancellation
 package	channel
 package	close
@@ -454,6 +476,8 @@ package	distinctUntilChanged
 package	emit
 package	emptyFlow
 package	filter
+package	first
+package	firstOrNull
 package	flatMapLatest
 package	flow
 package	flowOf
@@ -510,6 +534,7 @@ package	runFrameEnd
 package	runInBackground
 package	runQueuedBackgroundWork
 package	runReady
+package	runReadyBetweenEvents
 package	runTimers
 package	runWokenBy
 package	send
@@ -540,3 +565,5 @@ package	withLock
 package	withTimeout
 package	withTimeoutOrNull
 package	yield
+outside	Mutex	sync
+outside	MutexOwner	sync

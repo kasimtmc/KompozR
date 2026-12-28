@@ -35,7 +35,13 @@ impl Shared {
 
     pub(super) fn set_state(&self, state: c_uint) {
         // SAFETY: the pipeline lives as long as the session.
-        unsafe { (self.f().gst_element_set_state)(self.pipeline, state) };
+        let change = || unsafe { (self.f().gst_element_set_state)(self.pipeline, state) };
+        // ((stage 20) a change up — from READY after a video sink's swap too —: its typefinds held while it runs)
+        if state > self.current_state() {
+            self.typefinds.up(change)
+        } else {
+            change()
+        };
     }
 
     fn current_state(&self) -> c_uint {
@@ -98,6 +104,18 @@ impl Shared {
             }
             sh.post_application(c"kompoz-tracks");
         });
+    }
+
+    /// (stage 20) The position heard now in µs (the sink's: its latency counted), or the last one known.
+    pub(super) fn query_position_us(&self) -> i64 {
+        let mut position: i64 = 0;
+        // SAFETY: as above.
+        let ok = unsafe { (self.f().gst_element_query_position)(self.pipeline, FORMAT_TIME, &mut position) };
+        if ok != 0 && position >= 0 {
+            self.last_position_ms.store(ms_down(position as u64), Ordering::Relaxed);
+            return position / 1000;
+        }
+        self.last_position_ms.load(Ordering::Relaxed) * 1000
     }
 
     pub(super) fn query_position(&self) -> i64 {
@@ -205,7 +223,33 @@ impl Shared {
         // SAFETY: the event just made.
         s.seek_seqnum = unsafe { (f.gst_event_get_seqnum)(seek) };
         self.seek_flushed.store(false, Ordering::Release);
+        if s.selection_seqnum != 0 {
+            // (a track switch in flight: sent once it is done, see `State::selection_seqnum`; a seek held before
+            // this one is replaced)
+            let held = std::mem::replace(&mut s.held_seek, seek as usize);
+            if held != 0 {
+                // SAFETY: the seek held before, ours.
+                unsafe { (f.gst_mini_object_unref)(held as Ptr) };
+            }
+            media_log(|| format!("a seek to {ms} ms waits for the track switch in flight"));
+            return;
+        }
         s.outbox.push(seek as usize);
+    }
+
+    /// The select-streams event of `seqnum` is done with (its STREAMS_SELECTED came, or it was refused): a seek held
+    /// behind it goes.
+    fn selection_done_locked(&self, s: &mut State, seqnum: u32) {
+        if s.selection_seqnum == 0 || s.selection_seqnum != seqnum {
+            return;
+        }
+        s.selection_seqnum = 0;
+        let held = std::mem::take(&mut s.held_seek);
+        if held != 0 {
+            media_log(|| format!("the track switch done, the seek to {} ms goes", s.seek_target));
+            s.seek_started = Some(Instant::now());
+            s.outbox.push(held);
+        }
     }
 
     /// Sends the events queued under the lock — never under it (a flushing seek waits for the streaming threads,
@@ -221,10 +265,17 @@ impl Shared {
                 s.outbox.remove(0) as Ptr
             };
             // SAFETY: an event of ours, its type read before it is handed to the pipeline (which takes it).
-            let (is_seek, seqnum) =
-                unsafe { ((*(event as *const Event)).r#type == EVENT_SEEK, (f.gst_event_get_seqnum)(event)) };
+            let (r#type, seqnum) = unsafe { ((*(event as *const Event)).r#type, (f.gst_event_get_seqnum)(event)) };
             // SAFETY: as above.
-            if unsafe { (f.gst_element_send_event)(self.pipeline, event) } != 0 || !is_seek {
+            if unsafe { (f.gst_element_send_event)(self.pipeline, event) } != 0 {
+                continue;
+            }
+            if r#type == EVENT_SELECT_STREAMS {
+                // A selection refused: no switch to wait for.
+                self.selection_done_locked(&mut lock(&self.state), seqnum);
+                continue;
+            }
+            if r#type != EVENT_SEEK {
                 continue;
             }
             // A seek refused: nothing will land. Treated as landed where it was asked.
@@ -353,8 +404,10 @@ impl Shared {
         let event = unsafe { (f.gst_event_new_select_streams)(list) };
         // SAFETY: as above.
         unsafe { (f.g_list_free)(list) };
-        media_log(|| format!("select {ids:?}"));
         s.selection_deferred = false;
+        // SAFETY: the event just made.
+        s.selection_seqnum = unsafe { (f.gst_event_get_seqnum)(event) };
+        media_log(|| format!("select {ids:?} (seqnum {})", s.selection_seqnum));
         s.outbox.push(event as usize);
     }
 
@@ -405,12 +458,19 @@ impl Shared {
 
     /// Reports the tracks when they changed. Bus thread.
     fn report_tracks(&self) {
-        let tracks = {
+        let tracks = self.changed_tracks();
+        self.flush_outbox();
+        if let Some(tracks) = tracks {
+            self.report(|l| l.on_tracks(tracks));
+        }
+    }
+
+    /// The tracks, when they changed since last reported (none before the session is ready or once it failed).
+    fn changed_tracks(&self) -> Option<Vec<MediaTrack>> {
+        {
             let mut s = lock(&self.state);
             if !s.ready || s.errored {
-                drop(s);
-                self.flush_outbox();
-                return;
+                return None;
             }
             let mut tracks = Vec::new();
             let (w, h) = (self.display_width.load(Ordering::Relaxed), self.display_height.load(Ordering::Relaxed));
@@ -480,10 +540,6 @@ impl Shared {
                 s.reported_tracks = Some(tracks.clone());
             }
             changed.then_some(tracks)
-        };
-        self.flush_outbox();
-        if let Some(tracks) = tracks {
-            self.report(|l| l.on_tracks(tracks));
         }
     }
 
@@ -629,9 +685,17 @@ impl Shared {
             frame_rate: fps,
             audio_channels: channels,
             audio_sample_rate: rate,
+            // (the system's engine seeks where the media lets it; one it reads as it arrives has no duration, which the
+            // state doesn't seek in)
+            seekable: true,
         };
-        self.report(|l| l.on_ready(info));
-        self.report_tracks();
+        // The tracks first, as ExoPlayer's onTracksChanged comes before STATE_READY: a player ready knows them (the
+        // UI thread could take the two apart, ready with no tracks yet); queued together, nothing comes between.
+        match self.changed_tracks() {
+            Some(tracks) => self.report(|l| l.on_tracks_and_ready(tracks, info)),
+            None => self.report(|l| l.on_ready(info)),
+        }
+        self.flush_outbox();
     }
 
     // ---- Errors ----
@@ -872,9 +936,13 @@ impl Shared {
                         })
                         .collect()
                 };
+                // SAFETY: as above (the seqnum of the select-streams event it answers, when it answers one).
+                let seqnum = unsafe { (f.gst_message_get_seqnum)(message) };
+                media_log(|| format!("streams selected: {ids:?} (seqnum {seqnum})"));
                 {
                     let mut s = lock(&self.state);
                     s.selected_ids = Some(ids);
+                    self.selection_done_locked(&mut s, seqnum);
                     self.send_selection_locked(&mut s);
                 }
                 self.flush_outbox();
@@ -925,10 +993,13 @@ impl Shared {
                 self.report_cues();
                 self.deliver_events();
                 self.skip_silence();
-                // A seek GStreamer never answered (a source that can't seek) is over after 5 s.
+                // A seek GStreamer never answered (a source that can't seek) is over after 5 s (one held behind a
+                // track switch isn't sent yet).
                 let stuck = {
                     let s = lock(&self.state);
-                    s.seeking && s.seek_started.is_some_and(|t| now.duration_since(t) > Duration::from_secs(5))
+                    s.seeking
+                        && s.held_seek == 0
+                        && s.seek_started.is_some_and(|t| now.duration_since(t) > Duration::from_secs(5))
                 };
                 if stuck {
                     media_log(|| "a seek never landed".into());
@@ -1079,30 +1150,46 @@ impl Shared {
         if buffer.is_null() || channels == 0 {
             return;
         }
-        // SAFETY: the probe's buffer, its timestamp read; the pad's sticky segment (a new reference, released)
-        // converting it to the media's time.
-        let start = unsafe {
-            let pts = (*buffer).pts;
+        let Some((start_us, _)) = self.media_time_us(pad, buffer) else { return };
+        // SAFETY: the probe's buffer, alive while the probe runs, only read.
+        if let Some(mut mapped) = unsafe { MappedFloats::new(f, buffer, MAP_READ) } {
+            self.skipper.feed_f32(start_us, rate, channels, mapped.samples());
+        }
+    }
+
+    /// (stage 20) A buffer's media time on `pad` (µs; none without a timestamp) and the media time it covers where
+    /// it says (after the time stretcher: its frames at another speed), through the pad's segment.
+    pub(super) fn media_time_us(&self, pad: Ptr, buffer: *mut Buffer) -> Option<(i64, Option<i64>)> {
+        let f = self.f();
+        if buffer.is_null() {
+            return None;
+        }
+        // SAFETY: the probe's buffer, its timestamps read; the pad's sticky segment (a new reference, released)
+        // converting them to the media's time.
+        unsafe {
+            let (pts, duration) = ((*buffer).pts, (*buffer).duration);
             if pts == CLOCK_TIME_NONE {
-                return;
+                return None;
             }
-            let mut start = pts;
+            let (mut start, mut end) = (pts, (duration != CLOCK_TIME_NONE).then(|| pts + duration));
             let event = (f.gst_pad_get_sticky_event)(pad, EVENT_SEGMENT, 0);
             if !event.is_null() {
                 let mut segment: Ptr = std::ptr::null_mut();
                 (f.gst_event_parse_segment)(event, &mut segment);
-                let mut stream: u64 = 0;
-                if !segment.is_null() && (f.gst_segment_to_stream_time_full)(segment, FORMAT_TIME, pts, &mut stream) > 0
-                {
-                    start = stream;
+                if !segment.is_null() {
+                    let mut stream: u64 = 0;
+                    if (f.gst_segment_to_stream_time_full)(segment, FORMAT_TIME, pts, &mut stream) > 0 {
+                        start = stream;
+                    }
+                    if let Some(e) = end {
+                        end = ((f.gst_segment_to_stream_time_full)(segment, FORMAT_TIME, e, &mut stream) > 0)
+                            .then_some(stream);
+                    }
                 }
                 (f.gst_mini_object_unref)(event);
             }
-            start
-        };
-        // SAFETY: the probe's buffer, alive while the probe runs, only read.
-        if let Some(mut mapped) = unsafe { MappedFloats::new(f, buffer, MAP_READ) } {
-            self.skipper.feed_f32((start / 1000) as i64, rate, channels, mapped.samples());
+            let start_us = (start / 1000) as i64;
+            Some((start_us, end.map(|e| (e / 1000) as i64 - start_us).filter(|d| *d > 0)))
         }
     }
 

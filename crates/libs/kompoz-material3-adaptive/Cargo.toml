@@ -30,6 +30,7 @@ kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended" }
 # (NavigableListDetailPaneScaffoldSample's NavHost)
 kompoz-navigation = { path = "../kompoz-navigation" }
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # The window's size classes and adaptive info (window-core's samples, Compose's behaviour).
 [[test]]

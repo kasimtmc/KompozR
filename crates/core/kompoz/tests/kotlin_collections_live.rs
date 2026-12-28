@@ -131,6 +131,104 @@ kompoz! {
         for (e in state.entries) e.setValue(e.value + 41)
         return "$m $old $was $now $text $sum ${state["x"]} ${readsEntry(first)} ${first == m.entries.first()}"
     }
+
+    // ---- (stage 20) Java's ArrayList constructors: empty, of a capacity, a copy of a collection ----
+
+    fun arrayLists(names: List<String>): String {
+        val empty = ArrayList<String>()
+        empty.add("a")
+        val typed: ArrayList<Int> = ArrayList()
+        typed.add(1)
+        val sized = ArrayList<String>(16)
+        sized.add("b")
+        val copy = ArrayList(names)
+        copy.add("c")
+        val again = ArrayList(copy)
+        again.removeAt(0)
+        val ofSet = ArrayList(setOf(3, 4, 3))
+        val made = arrayListOf(1, 2)
+        made.addAll(ofSet)
+        return "$empty $typed $sized $copy $again $ofSet $made ${names.size} ${copy == again}"
+    }
+
+    // ---- (stage 20) Java's HashSet, LinkedHashSet, HashMap and LinkedHashMap constructors ----
+
+    fun hashCollections(names: List<String>, ages: Map<String, Int>): String {
+        val empty = HashSet<String>()
+        empty.add("a")
+        val typed: LinkedHashSet<Int> = LinkedHashSet()
+        typed.add(1)
+        val loaded = LinkedHashSet<String>(8, 0.5f)
+        loaded.add("l")
+        val copy = HashSet(names)
+        copy.add("z")
+        val linked = LinkedHashSet(copy)
+        val map = HashMap<String, Int>()
+        map["x"] = 1
+        val sizedMap: LinkedHashMap<String, Int> = LinkedHashMap(4)
+        sizedMap["y"] = 2
+        val loadedMap = HashMap<String, Int>(16, 0.75f)
+        val mapCopy = HashMap(ages)
+        mapCopy["c"] = 3
+        val linkedCopy = LinkedHashMap(mapCopy)
+        linkedCopy.remove("a")
+        return "$empty $typed $loaded $copy $linked $map $sizedMap ${loadedMap.size} $mapCopy $linkedCopy ${ages.size}"
+    }
+
+    fun badLoadFactor(): String =
+        try {
+            HashMap<String, Int>(4, 0f).size.toString()
+        } catch (e: IllegalArgumentException) {
+            "IllegalArgumentException: ${e.message}"
+        }
+
+    fun negativeCapacity(): String =
+        try {
+            ArrayList<Int>(-1).size.toString()
+        } catch (e: IllegalArgumentException) {
+            "IllegalArgumentException: ${e.message}"
+        }
+
+    // ---- an access-ordered LinkedHashMap, and the LRU cache of a subclass's removeEldestEntry ----
+
+    fun lruMaps(): String {
+        val recent = LinkedHashMap<String, Int>(16, 0.75f, true)
+        recent["a"] = 1
+        recent["b"] = 2
+        recent["a"]
+        recent.containsKey("b")
+        val cache = object : LinkedHashMap<String, Int>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean = size > 2
+        }
+        cache["x"] = 1
+        cache["y"] = 2
+        cache["x"]
+        cache["z"] = 3
+        val bounded: MutableMap<String, Int> = object : LinkedHashMap<String, Int>(4) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean {
+                return size > 1 && eldest?.key == "drop"
+            }
+        }
+        bounded["drop"] = 0
+        bounded["keep"] = 1
+        bounded["more"] = 2
+        return "$recent $cache $bounded"
+    }
+
+    class LruCache(private val max: Int) : LinkedHashMap<String, Int>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean = size > max
+    }
+
+    fun lruClass(): String {
+        val cache: MutableMap<String, Int> = LruCache(2)
+        cache["a"] = 1
+        cache["b"] = 2
+        cache["a"]
+        cache["c"] = 3
+        cache.getOrPut("a") { 0 }
+        cache["d"] = 4
+        return "$cache"
+    }
 }
 
 fn mutable_maps_views_are_live() {
@@ -166,6 +264,32 @@ fn mutable_entries_write_through() {
     assert_eq!(mutable_entries(), "{a=8, b=25} 11 20 8 a=8 33 42 a8 true");
 }
 
+fn array_list_constructors() {
+    // (a copy: changing it leaves the list it was made of as it was)
+    let names = kompoz::runtime::kt::mutable_list_of(["x".to_string(), "y".to_string()]);
+    assert_eq!(array_lists(names.clone()), "[a] [1] [b] [x, y, c] [y, c] [3, 4] [1, 2, 3, 4] 2 false");
+    assert_eq!(names.to_vec(), vec!["x".to_string(), "y".to_string()]);
+    assert_eq!(negative_capacity(), "IllegalArgumentException: Illegal Capacity: -1");
+}
+
+fn hash_collection_constructors() {
+    let names = kompoz::runtime::kt::mutable_list_of(["x".to_string(), "y".to_string(), "x".to_string()]);
+    let ages = kompoz::runtime::kt::mutable_map_of([("a".to_string(), 1), ("b".to_string(), 2)]);
+    assert_eq!(
+        hash_collections(names.clone(), ages.clone()),
+        "[a] [1] [l] [x, y, z] [x, y, z] {x=1} {y=2} 0 {a=1, b=2, c=3} {b=2, c=3} 2"
+    );
+    // (copies: the originals as they were)
+    assert_eq!(names.size(), 3);
+    assert_eq!(ages.size(), 2);
+    assert_eq!(bad_load_factor(), "IllegalArgumentException: Illegal load factor: 0.0");
+}
+
+fn access_ordered_linked_hash_maps() {
+    assert_eq!(lru_maps(), "{b=2, a=1} {x=1, z=3} {keep=1, more=2}");
+    assert_eq!(lru_class(), "{a=1, d=4}");
+}
+
 fn map_entries_by_kotlins_names() {
     assert_eq!(entries(), "x1y2xy3x1y2z3z3");
 }
@@ -177,5 +301,8 @@ fn main() {
         ("extensions_kinds_and_mutable_collections", extensions_kinds_and_mutable_collections),
         ("map_entries_by_kotlins_names", map_entries_by_kotlins_names),
         ("mutable_entries_write_through", mutable_entries_write_through),
+        ("array_list_constructors", array_list_constructors),
+        ("hash_collection_constructors", hash_collection_constructors),
+        ("access_ordered_linked_hash_maps", access_ordered_linked_hash_maps),
     ]);
 }

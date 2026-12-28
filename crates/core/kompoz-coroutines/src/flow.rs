@@ -458,6 +458,92 @@ impl<T: 'static> Flow<T> {
     pub fn launch_in(&self, scope: &CoroutineScope) -> Job {
         scope.launch(self.collect(|_| {}))
     }
+
+    /// (stage 20) Its first value; then the producer is stopped (kotlinx's terminal `first()`: what Jetpack
+    /// DataStore's `data.first()` reads one snapshot with). A flow that ends without one throws Kotlin's
+    /// `NoSuchElementException: Expected at least one element.`
+    ///
+    /// Kotlin: `first(): T`
+    pub async fn first(&self) -> T {
+        match self.first_or_null().await {
+            Some(v) => v,
+            None => kompoz_runtime::kt::throw(kompoz_runtime::kt::exception(
+                "NoSuchElementException",
+                Some("Expected at least one element.".into()),
+                None,
+            )),
+        }
+    }
+
+    /// (stage 20) Its first value, none if it ends without one; then the producer is stopped (kotlinx's
+    /// `firstOrNull()`).
+    ///
+    /// Kotlin: `firstOrNull(): T?`
+    pub async fn first_or_null(&self) -> Option<T> {
+        let slot: Rc<RefCell<Option<T>>> = Rc::new(RefCell::new(None));
+        let done = Signal::default();
+        let (s, d) = (slot.clone(), done.clone());
+        let collecting = self.collect_async(move |v| {
+            *s.borrow_mut() = Some(v);
+            d.raise();
+            // (the producer waits here until it is dropped below, as kotlinx's AbortFlowException stops it)
+            std::future::pending::<()>()
+        });
+        race(done.wait(), collecting).await;
+        slot.borrow_mut().take()
+    }
+
+    /// (stage 20) The values, and where the flow above throws (a panic: Kotlin's exception), `action` run with the
+    /// exception in its place, emitting what it wants to the collector it is given (kotlinx's `catch { e -> emit(…) }`:
+    /// Jetpack DataStore's `data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }`). What the
+    /// collector below throws isn't caught (kotlinx's exception transparency): it goes on as it was thrown. A
+    /// cancellation isn't an exception (the coroutine's future is dropped): it isn't caught either.
+    ///
+    /// Kotlin: `catch(action: suspend FlowCollector<T>.(cause: Throwable) -> Unit)`
+    pub fn catch<Fut: Future<Output = ()> + 'static>(
+        &self,
+        action: impl Fn(FlowCollector<T>, kompoz_runtime::kt::Throwable) -> Fut + 'static,
+    ) -> Flow<T> {
+        let (up, action) = (self.clone(), Rc::new(action));
+        flow(move |down: FlowCollector<T>| {
+            let (up, action) = (up.clone(), action.clone());
+            async move {
+                // (set while the collector below runs a value: an exception passing through then is its own)
+                let downstream = Rc::new(std::cell::Cell::new(false));
+                let (d, flag) = (down.clone(), downstream.clone());
+                let collecting = up.collect_async(move |v| {
+                    let d = d.clone();
+                    Downstream { start: Some(Box::new(move || d.emit(v))), emit: None, flag: flag.clone() }
+                });
+                match kompoz_runtime::kt::catching_async(collecting).await {
+                    Ok(()) => {}
+                    Err(e) if downstream.get() => kompoz_runtime::kt::rethrow(e),
+                    Err(e) => action(down, e).await,
+                }
+            }
+        })
+    }
+}
+
+/// A value emitted to the collector below a `catch`: `flag` raised while it runs (the collector's call made in the
+/// first poll, a synchronous collector's work done there), left raised if it throws.
+struct Downstream {
+    start: Option<Box<dyn FnOnce() -> BoxFuture>>,
+    emit: Option<BoxFuture>,
+    flag: Rc<std::cell::Cell<bool>>,
+}
+
+impl Future for Downstream {
+    type Output = ();
+    fn poll(mut self: Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> Poll<()> {
+        self.flag.set(true);
+        if let Some(start) = self.start.take() {
+            self.emit = Some(start());
+        }
+        let r = self.emit.as_mut().map_or(Poll::Ready(()), |e| e.as_mut().poll(cx));
+        self.flag.set(false);
+        r
+    }
 }
 
 /// The latest values of two flows, combined, each time either has a new one (once both have one).

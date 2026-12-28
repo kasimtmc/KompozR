@@ -2,6 +2,9 @@
 //! the rectangle it leaves free now (`current`) and would leave free were it shown (`maximum`), where it moves from
 //! and to while it moves, and each display cutout's bounds; a layout reads them while placing, in its own
 //! coordinates, and is placed again (nothing measured or composed) as they change.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/layout/WindowInsetsRulers.kt` (Copyright 2025 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::{LayoutModifierNode, PlacementScope, RectRulers, RulerScope, RulersBlock};
 use crate::modifier::{Modifier, ModifierNode, ModifierNodeElement};

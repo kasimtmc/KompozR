@@ -116,11 +116,11 @@ fn drawn_in_order_in_the_shape() {
         Box(
             modifier = Modifier.styleable_with(None, |s: &dyn StyleScope| {
                 s.size(40.dp());
-                s.drop_shadow(Shadow::new(Color::Black, Offset::Zero, 4.0, 0.0));
+                s.drop_shadow(ShapeShadow(4.dp()));
                 s.background(Color::Red);
                 s.foreground(named_args!(Color::Blue.copy(alpha = 0.5)));
                 s.border(2.dp(), Color::Green);
-                s.inner_shadow(Shadow::new(Color::Black, Offset::Zero, 2.0, 0.0));
+                s.inner_shadow(ShapeShadow(2.dp()));
             }),
             content = || Box(modifier = Modifier.size(10.dp()).background(Color::Yellow)),
         );

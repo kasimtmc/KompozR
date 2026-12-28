@@ -43,8 +43,9 @@ pub struct ContentFiles {
     pub create: Arc<dyn Fn(&str, &str, bool) -> Option<String> + Send + Sync>,
     /// It deleted; whether it was.
     pub remove: Arc<dyn Fn(&str) -> bool + Send + Sync>,
-    /// Its access kept after the app restarts.
-    pub persist: Arc<dyn Fn(&str) + Send + Sync>,
+    /// Its access kept after the app restarts (a folder's: its tree's, which the picker's grant is on); why not if
+    /// it can't be.
+    pub persist: Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>,
 }
 
 static CONTENT_FILES: Mutex<Option<ContentFiles>> = Mutex::new(None);
@@ -97,47 +98,6 @@ fn path_of_file_uri(uri: &str) -> String {
         out.remove(0);
     }
     out
-}
-
-/// The common types by extension, where the system doesn't say (a path's).
-fn mime_of_extension(extension: &str) -> Option<&'static str> {
-    const TYPES: &[(&str, &str)] = &[
-        ("txt", "text/plain"),
-        ("md", "text/markdown"),
-        ("csv", "text/csv"),
-        ("html", "text/html"),
-        ("htm", "text/html"),
-        ("css", "text/css"),
-        ("js", "text/javascript"),
-        ("json", "application/json"),
-        ("xml", "application/xml"),
-        ("pdf", "application/pdf"),
-        ("zip", "application/zip"),
-        ("gz", "application/gzip"),
-        ("png", "image/png"),
-        ("jpg", "image/jpeg"),
-        ("jpeg", "image/jpeg"),
-        ("gif", "image/gif"),
-        ("webp", "image/webp"),
-        ("bmp", "image/bmp"),
-        ("svg", "image/svg+xml"),
-        ("heic", "image/heic"),
-        ("avif", "image/avif"),
-        ("mp4", "video/mp4"),
-        ("webm", "video/webm"),
-        ("mov", "video/quicktime"),
-        ("mkv", "video/x-matroska"),
-        ("mp3", "audio/mpeg"),
-        ("wav", "audio/wav"),
-        ("ogg", "audio/ogg"),
-        ("flac", "audio/flac"),
-        ("m4a", "audio/mp4"),
-        ("ttf", "font/ttf"),
-        ("otf", "font/otf"),
-        ("woff2", "font/woff2"),
-    ];
-    let e = extension.to_ascii_lowercase();
-    TYPES.iter().find(|(x, _)| *x == e).map(|(_, t)| *t)
 }
 
 /// An `IOException` (Kotlin's, as FileKit's operations throw).
@@ -401,7 +361,8 @@ impl PlatformFile {
         out
     }
 
-    /// Its MIME type (`text/plain`), by its extension for a path; none when not known (and for a folder).
+    /// Its MIME type (`text/plain`): a content URI's as its provider says, a path's by its name (kompoz-mime's
+    /// table: `Makefile`, `notes.txt`, `backup.tar.gz`); none when not known (and for a folder).
     pub fn mime_type(&self) -> Option<String> {
         if is_content_uri(&self.path) {
             return query(&self.path).filter(|i| !i.mime_type.is_empty() && !i.directory).map(|i| i.mime_type);
@@ -409,7 +370,8 @@ impl PlatformFile {
         if self.is_directory() {
             return None;
         }
-        mime_of_extension(&self.extension()).map(str::to_string)
+        // (kompoz-mime's table: by its whole name where it is one of those known so, else by its extension)
+        kompoz_mime::guess_content_type_from_name(&self.name()).map(str::to_string)
     }
 
     /// When it was last changed; the epoch when not known.
@@ -422,12 +384,18 @@ impl PlatformFile {
     }
 
     /// What keeps it to be opened again in a later run (FileKit's bookmark): on Android the picked URI's access is
-    /// kept by the system too; elsewhere its path.
+    /// kept by the system too (`takePersistableUriPermission`; a picked folder's on its tree, where the folder
+    /// picker's grant is); elsewhere its path. Where the access can't be kept (a photo picker's file, a page's), the
+    /// bookmark is still its URI and why is logged (FileKit's would throw).
     pub fn bookmark_data(&self) -> Vec<u8> {
         if is_content_uri(&self.path)
             && let Some(c) = content()
+            && let Err(why) = (c.persist)(&self.path)
         {
-            (c.persist)(&self.path);
+            kompoz_platform_sys::system::log(&format!(
+                "kompoz: filekit: the access to {} isn't kept for later runs: {why}",
+                self.path
+            ));
         }
         self.path.as_bytes().to_vec()
     }

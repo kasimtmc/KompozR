@@ -2,6 +2,9 @@
 //! each `shared_element`/`shared_bounds` of a key is an entry of the key's shared element; the element finds the
 //! match between its entries (one becoming visible, the others going), its state machine where the bounds animate
 //! to, and each entry draws its content in the scope's overlay while the transition is active.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/SharedElementEntry.kt` (Copyright 2025 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::bounds_animation::BoundsAnimation;
 use crate::deferred_enter_exit::SharedMutableTransformState;

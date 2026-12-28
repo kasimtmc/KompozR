@@ -161,7 +161,7 @@ fn fits(arg: &Ty, param: &Ty) -> bool {
         return true;
     }
     // (an integer literal is a `Long` where one is wanted, Kotlin's; the other numbers aren't converted)
-    matches!((&a, &p), (Ty::Int, Ty::Long | Ty::OtherInt)) || matches!((&a, &p), (Ty::Named(..), Ty::Named(..)))
+    matches!((&a, &p), (Ty::Int, Ty::Long | Ty::OtherInt(_))) || matches!((&a, &p), (Ty::Named(..), Ty::Named(..)))
 }
 
 /// What the state of a stateful enum is made of.

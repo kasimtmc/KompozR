@@ -1,4 +1,5 @@
-//! Kate's KompozR (`kate/kompoz-rust.xml`) and `kompoz-lsp --kate`.
+//! Kate's KompozR (`kate/kompoz-rust.xml`), its KompozR Kotlin (`kate/kompoz-kotlin.xml`, `.kr` files), its KompozR
+//! Cargo (`kate/kompoz-cargo.xml`, `Cargo.toml` files) and `kompoz-lsp --kate`.
 //!
 //! The definition, as KSyntaxHighlighting reads it (its command line highlighter, `ksyntaxhighlighter6`: the
 //! check is skipped without it, unless `KOMPOZ_KATE_REQUIRED=1`), on `tests/data/kate_sample.rs`: its Rust lines highlighted as Kate's Rust
@@ -12,6 +13,8 @@ use std::process::Command;
 
 const DEFINITION: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/kate/kompoz-rust.xml");
 const SAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/kate_sample.rs");
+const KOTLIN_DEFINITION: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/kate/kompoz-kotlin.xml");
+const CARGO_DEFINITION: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/kate/kompoz-cargo.xml");
 
 /// The sample's Kotlin lines (1-based): the kompoz! { … } block's inside, and the two lines whose kompoz!( … )
 /// and kompoz! [ … ] are Kotlin in a Rust line.
@@ -23,7 +26,7 @@ fn is_kotlin(line: usize) -> bool {
 /// starting with the text, its first one.
 const EXPECTED: &[(usize, &str, &str)] = &[
     (15, "import", "Keyword"),
-    (15, "plyg.kompozr.material3.*", "Import"),
+    (15, "dev.kompozr.material3.*", "Import"),
     (16, "data", "Keyword"),
     (16, "class", "Keyword"),
     (16, "Item", "DataType"),
@@ -282,6 +285,98 @@ fn highlighting() {
     assert!(failures.is_empty(), "{} lines, {} Kotlin tokens:\n{}", lines.len(), EXPECTED.len(), failures.join("\n"));
 }
 
+/// A `.kr` file (`KompozR Kotlin`) highlighted as Kate's own Kotlin highlights it, line for line.
+#[test]
+fn kotlin_highlighting() {
+    let Some(tool) = highlighter() else {
+        assert!(
+            std::env::var("KOMPOZ_KATE_REQUIRED").as_deref() != Ok("1"),
+            "no ksyntaxhighlighter6 and KOMPOZ_KATE_REQUIRED=1"
+        );
+        println!("skipped: no ksyntaxhighlighter6");
+        return;
+    };
+    let data_home = TempDir::new("kate-kotlin-highlighting");
+    let base = data_home.0.join("org.kde.syntax-highlighting");
+    std::fs::create_dir_all(base.join("syntax")).unwrap();
+    std::fs::create_dir_all(base.join("themes")).unwrap();
+    std::fs::copy(KOTLIN_DEFINITION, base.join("syntax").join("kompoz-kotlin.xml")).unwrap();
+    let mut styles = Json::new_object();
+    for (i, style) in STYLES.iter().enumerate() {
+        styles.set(style, Json::object([("text-color", Json::from(format!("#{:06x}", i + 1)))]));
+    }
+    let theme = Json::object([
+        ("metadata", Json::object([("name", Json::from("Kompoz Test")), ("revision", Json::from(1))])),
+        ("text-styles", styles),
+        ("editor-colors", Json::object([("BackgroundColor", Json::from("#ffffff"))])),
+    ]);
+    std::fs::write(base.join("themes").join("kompoz-test.theme"), theme.pretty(2)).unwrap();
+    let sample = "// A screen\nimport dev.kompozr.material3.Text\n\n@Kompozable\nfun Greeting(name: String = \"x\") {\n    \
+                  val n = 1 + 2 /* n */\n    Text(\"Hi, $name ${n}\")\n}\n";
+    let mine = highlighted(&tool, "KompozR Kotlin", sample, &data_home.0);
+    let kotlin = highlighted(&tool, "Kotlin", sample, &data_home.0);
+    assert_eq!(mine, kotlin, "KompozR Kotlin is Kate's Kotlin");
+    assert!(mine.iter().flatten().any(|(style, _)| style != "Normal"), "highlighted at all: {mine:?}");
+}
+
+/// A `Cargo.toml` (`KompozR Cargo`) highlighted as Kate's own TOML highlights it, line for line; and it is the
+/// definition Kate takes for a file of that name (the server's documents are those of its modes).
+#[test]
+fn cargo_highlighting() {
+    let Some(tool) = highlighter() else {
+        assert!(
+            std::env::var("KOMPOZ_KATE_REQUIRED").as_deref() != Ok("1"),
+            "no ksyntaxhighlighter6 and KOMPOZ_KATE_REQUIRED=1"
+        );
+        println!("skipped: no ksyntaxhighlighter6");
+        return;
+    };
+    let data_home = TempDir::new("kate-cargo-highlighting");
+    let base = data_home.0.join("org.kde.syntax-highlighting");
+    std::fs::create_dir_all(base.join("syntax")).unwrap();
+    std::fs::create_dir_all(base.join("themes")).unwrap();
+    std::fs::copy(CARGO_DEFINITION, base.join("syntax").join("kompoz-cargo.xml")).unwrap();
+    let mut styles = Json::new_object();
+    for (i, style) in STYLES.iter().enumerate() {
+        styles.set(style, Json::object([("text-color", Json::from(format!("#{:06x}", i + 1)))]));
+    }
+    let theme = Json::object([
+        ("metadata", Json::object([("name", Json::from("Kompoz Test")), ("revision", Json::from(1))])),
+        ("text-styles", styles),
+        ("editor-colors", Json::object([("BackgroundColor", Json::from("#ffffff"))])),
+    ]);
+    std::fs::write(base.join("themes").join("kompoz-test.theme"), theme.pretty(2)).unwrap();
+    let sample = "[package]\nname = \"app\"   # the app\nedition = \"2021\"\n\n[dependencies]\n\
+                  kompoz = { version = \"0.4\", features = [\"camera\",\n  \"maps\"], optional = true }\n\
+                  kompoz-camera.version = '0.4'\n\n[[bin]]\nname = \"\"\"a\nb\"\"\"\nn = 1_0\nd = 2026-12-25\n";
+    let mine = highlighted(&tool, "KompozR Cargo", sample, &data_home.0);
+    let toml = highlighted(&tool, "TOML", sample, &data_home.0);
+    assert_eq!(mine, toml, "KompozR Cargo is Kate's TOML");
+    assert!(mine.iter().flatten().any(|(style, _)| style != "Normal"), "highlighted at all: {mine:?}");
+
+    // By its name: a Cargo.toml is KompozR Cargo's (the same pieces with no definition named), another .toml isn't.
+    let by_name = |name: &str| {
+        let file = data_home.0.join(name);
+        std::fs::write(&file, sample).unwrap();
+        let out = Command::new(&tool)
+            .args(["-t", "Kompoz Test", "-f", "html"])
+            .arg(&file)
+            .env("XDG_DATA_HOME", &data_home.0)
+            .env("XDG_CONFIG_HOME", data_home.0.join("config"))
+            .env("XDG_CACHE_HOME", data_home.0.join("cache"))
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout).unwrap()
+    };
+    assert!(
+        by_name("Cargo.toml").contains("(KompozR Cargo)"),
+        "a Cargo.toml is KompozR Cargo: {}",
+        by_name("Cargo.toml")
+    );
+    assert!(by_name("other.toml").contains("(TOML)"), "another .toml stays Kate's TOML");
+}
+
 #[test]
 fn install() {
     let home = TempDir::new("kate-install");
@@ -331,6 +426,18 @@ fn install() {
         std::fs::read(DEFINITION).unwrap(),
         "the definition, as it is in kate/"
     );
+    let kotlin = data.join("org.kde.syntax-highlighting").join("syntax").join("kompoz-kotlin.xml");
+    assert_eq!(
+        std::fs::read(&kotlin).unwrap(),
+        std::fs::read(KOTLIN_DEFINITION).unwrap(),
+        "the .kr files' definition, as it is in kate/"
+    );
+    let cargo = data.join("org.kde.syntax-highlighting").join("syntax").join("kompoz-cargo.xml");
+    assert_eq!(
+        std::fs::read(&cargo).unwrap(),
+        std::fs::read(CARGO_DEFINITION).unwrap(),
+        "the Cargo.toml files' definition, as it is in kate/"
+    );
 
     let text = std::fs::read_to_string(&settings).unwrap();
     assert!(text.ends_with("}\n"));
@@ -344,7 +451,9 @@ fn install() {
     assert_eq!(server["command"][0].str(), exe.to_str().unwrap(), "by its path");
     assert_eq!(server["command"][1].str(), "--lsp");
     assert_eq!(server["command"].array().len(), 2);
-    assert_eq!(server["highlightingModeRegex"].str(), "^KompozR$|^Kotlin$");
+    // (`.kr` files, KompozR Kotlin; JVM Kotlin's `.kt` files, Kate's Kotlin, aren't the server's; `Cargo.toml`
+    // files, KompozR Cargo; the other files of Kate's TOML aren't)
+    assert_eq!(server["highlightingModeRegex"].str(), "^KompozR$|^KompozR Kotlin$|^KompozR Cargo$");
     assert_eq!(server["documentLanguageId"].as_bool(), Some(false), "no language id");
     // The previews' external tool: this binary's --preview on the document at its cursor.
     let tool =

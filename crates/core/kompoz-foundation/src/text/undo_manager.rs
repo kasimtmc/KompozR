@@ -2,6 +2,10 @@
 //! snapshots of the field's value, taken when a key command ran (something pasted, a word deleted, …), before an
 //! undo, and when the last one is older than [`SNAPSHOTS_INTERVAL_MILLIS`] — so a run of typing within those five
 //! seconds is one step. A value of the same text as the last snapshot only moves that snapshot's selection.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/text/UndoManager.kt`
+//! (Copyright 2021 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::text::input::internal::{SNAPSHOTS_INTERVAL_MILLIS, time_now_millis};
 use kompoz_text::input::TextFieldValue;

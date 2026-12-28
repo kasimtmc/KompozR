@@ -1,0 +1,45 @@
+// Samples of kompoz-foundation's external surfaces (Android's own surfaces a renderer draws into), shown in the
+// editors' documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(AndroidExternalSurface)
+@Kompozable
+fun AndroidExternalSurfaceSample() {
+    // A video's surface behind the app's content: a renderer is given each surface made, resized and destroyed.
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    Column {
+        AndroidExternalSurface(
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+            isOpaque = true,
+            zOrder = AndroidExternalSurfaceZOrder.Behind,
+            isSecure = false,
+        ) {
+            onSurface { surface, width, height ->
+                size = IntSize(width, height)
+                surface.onChanged { newWidth, newHeight -> size = IntSize(newWidth, newHeight) }
+                surface.onDestroyed { size = IntSize.Zero }
+            }
+        }
+        Text("Surface: ${size.width} x ${size.height}")
+    }
+}
+
+@Sample(AndroidEmbeddedExternalSurface)
+@Kompozable
+fun AndroidEmbeddedExternalSurfaceSample() {
+    // A surface drawn as the app's own content: clipped, rotated and drawn over like any other.
+    var ready by remember { mutableStateOf(false) }
+    Box(Modifier.size(320.dp, 180.dp).clip(RoundedCornerShape(16.dp)).rotate(5f)) {
+        AndroidEmbeddedExternalSurface(modifier = Modifier.fillMaxSize(), isOpaque = false) {
+            onSurface { surface, _, _ ->
+                ready = true
+                surface.onDestroyed { ready = false }
+            }
+        }
+        Text(if (ready) "Playing" else "Waiting for the surface", modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+    }
+}

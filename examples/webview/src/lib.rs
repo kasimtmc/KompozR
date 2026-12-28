@@ -1,4 +1,4 @@
-//! KompozR's WebView as compose-webview-multiplatform's sample writes a browser (`src/browser.kt`, Kotlin's syntax
+//! KompozR's WebView as compose-webview-multiplatform's sample writes a browser (`src/browser.kr`, Kotlin's syntax
 //! through `kompoz_file!`), on the platform's engine; and a check of that engine (`KOMPOZ_WEBVIEW_CHECK=1`, or a
 //! file `kompoz-webview-check` in the app's files on Android): pages given as HTML loaded, their titles, a script's
 //! result, the JS bridge both ways, back and forward, cookies, the interceptor rejecting a page and loading another
@@ -13,7 +13,7 @@ use kompoz::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-kompoz_file!("src/browser.kt");
+kompoz_file!("src/browser.kr");
 
 /// The app: the browser, or the engine's check.
 #[kompozable]
@@ -45,8 +45,9 @@ impl IJsMessageHandler for Greet {
         "Greet".into()
     }
     fn handle(&self, message: JsMessage, _: Option<WebViewNavigator>, callback: Rc<dyn Fn(String)>) {
-        let params = kompoz::webview::json::JsonValue::parse(&message.params).ok();
-        let said = params.as_ref().and_then(|p| p.get("message")).and_then(|m| m.as_str()).unwrap_or("").to_string();
+        let params = kompoz::json::Json.try_parse_to_json_element(&message.params).ok();
+        let said =
+            params.as_ref().and_then(|p| p.get("message")).map(|m| m.json_primitive().content()).unwrap_or_default();
         callback(format!("KompozR: {said}"));
     }
 }

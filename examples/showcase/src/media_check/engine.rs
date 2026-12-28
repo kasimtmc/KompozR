@@ -522,6 +522,39 @@ async fn steps(
         say("no server: HTTP headers not checked");
     }
 
+    // (stage 20) A live stream served as one fragmented MP4 (H.264 and AAC) in chunks, with no length and no ranges,
+    // each fragment sent as its time comes (the xtask's live server, which fails the check for a request with a
+    // range): it plays as it arrives, its duration unknown and not seekable (Media3's isCurrentMediaItemSeekable
+    // false), and ends where the server closes it.
+    if let Some(live) = option("KOMPOZ_MEDIA_LIVE", "kompoz-media-live", true) {
+        let url = format!("{live}/live.mp4?start_ms=0");
+        open(p, &url, vec![("X-Kompoz-Check".into(), "v2".into())]).await?;
+        ensure!(p.duration_ms() <= 0, "the live stream's duration: {} ms", p.duration_ms());
+        ensure!(!p.is_seekable(), "the live stream is seekable");
+        ensure!(until(3_000, || audio(p).len() == 1).await, "the live stream's sound track: {:?}", p.tracks());
+        let ended_before = ended.get();
+        let rendered_before = p.stats().rendered_frames;
+        p.play();
+        ensure!(
+            until(5_000, || p.position_ms() > 1000).await,
+            "live, the position didn't move: {} ms",
+            p.position_ms()
+        );
+        let rendered = p.stats().rendered_frames - rendered_before;
+        ensure!(rendered > 10, "live, frames shown: {rendered}");
+        // (a seek leaves it where it is: it isn't seekable)
+        let at = p.position_ms();
+        p.seek_to_millis(0);
+        ensure!(p.position_ms() >= at, "live, a seek moved it to {} ms from {at} ms", p.position_ms());
+        ensure!(until(10_000, || ended.get() > ended_before).await, "live, no end where the server closed it");
+        ensure!(p.error().is_none(), "live: {:?}", p.error());
+        say(&format!(
+            "a live fragmented MP4 played as it arrived: {rendered} frames, no duration, not seekable, ended"
+        ));
+    } else {
+        say("no live server: a live fragmented MP4 not checked");
+    }
+
     // (stage 17 P1) What media are, without playing them.
     let wav = kompoz::runtime::environment::temp_dir().join("kompoz-media-check-probe.wav");
     std::fs::write(&wav, test_engine::tone_and_silence_wav()).map_err(|e| format!("the WAV: {e}"))?;
@@ -530,7 +563,17 @@ async fn steps(
     // (stage 17 V6a) Adaptive streams, their variants and offline downloads, from the xtask's stream server (ExoPlayer's
     // alone on Android: the MediaCodec engine plays progressive media).
     if mediacodec {
-        say("the MediaCodec engine: adaptive streams and downloads are ExoPlayer's, not checked");
+        // (stage 20) Asked of the MediaCodec engine, an adaptive stream fails at once with a source error saying it is
+        // ExoPlayer's (nothing read: the manifest's name tells it).
+        let hls = "http://127.0.0.1:9/kompoz-media-check/master.m3u8";
+        let refused = open(p, hls, Vec::new()).await;
+        ensure!(
+            matches!(p.error(), Some(VideoPlayerError::SourceError { ref message }) if message.contains("ExoPlayer")),
+            "an HLS stream on the MediaCodec engine: {refused:?}"
+        );
+        say(
+            "the MediaCodec engine: an HLS stream refused, saying it is ExoPlayer's; streams and downloads not checked",
+        );
     } else {
         super::streams::steps(p).await?;
     }

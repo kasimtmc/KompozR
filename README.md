@@ -6,22 +6,22 @@
 
 Türkçesi: [README.tr.md](README.tr.md).
 
-- **Both syntaxes, one API.** Kotlin as Compose apps write it, in `.kt` files (`kompoz_file!`) or `kompoz! { }` blocks, translated to Rust at compile time — no JVM, no Kotlin compiler. Or Rust, with `#[kompozable]` functions taking Compose's named arguments. Both call each other in one crate.
+- **Both syntaxes, one API.** Kotlin as Compose apps write it, in `.kr` files (`kompoz_file!`) or `kompoz! { }` blocks, translated to Rust at compile time — no JVM, no Kotlin compiler. Or Rust, with `#[kompozable]` functions taking Compose's named arguments. Both call each other in one crate.
 - **Compose's behaviour.** The runtime (snapshots, slot table, recomposition scopes, effects, saved state), node-based modifiers, measure and place passes, lazy layouts, gestures, animation, Material 3 (1.6, Expressive) and its adaptive layouts, Navigation and Navigation 3, lifecycle and ViewModel, Compose Multiplatform's resources, the UI test API. The [components list](docs/components.md) has every component and API family.
 - **Its own platform layers.** No windowing or drawing library in between: KompozR's own Wayland and X11 (XDG portals, AT-SPI), Win32 (UI Automation, TSF), AppKit (NSAccessibility), Android (its activity, input connection, accessibility) and web (DOM input, ARIA) code, each with its input methods, clipboard, drag and drop, file dialogs, tray, notifications and WebView.
-- **Its own GPU renderer**, on Vulkan, Metal and WebGPU, its shaders written once in Slang; pure-Rust text (font reading, HarfRust shaping, full bidirectional text, emoji).
+- **Its own GPU renderer**, on Vulkan, Metal and WebGPU (OpenGL ES 3 and WebGL 2 as a library, for old hardware and browsers without WebGPU), its shaders written once in Slang; pure-Rust text (font reading, HarfRust shaping, full bidirectional text, emoji).
 
 ## A counter
 
 In Kotlin's syntax:
 
-<!-- example: kt/state/counter.kt -->
+<!-- example: kr/state/counter.kr -->
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Counter() {
@@ -82,9 +82,9 @@ cargo xtask android install             # on an Android device or emulator
 ## Documentation
 
 - [The guide](docs/guide/en/README.md) (English) · [Rehber](docs/guide/tr/README.md) (Türkçe)
-- [Components list](docs/components.md) · [Known limits](docs/limits.md) · [Changelog](CHANGELOG.md)
+- [The catalog](docs/catalog.md) (the core and every library: features, crates, paths, packages) · [Components list](docs/components.md) · [Known limits](docs/limits.md) · [Changelog](CHANGELOG.md)
 - Tools: [hot restart](docs/reference/en/hot-restart.md), [previews](docs/reference/en/previews.md), the [`kompoz` tool](https://github.com/kasimtmc/kompoz-tool) (new apps, libraries, packaging, `kompoz doctor`), the editors ([VS Code](editors/vscode-kompozr/README.md), [RustRover and CLion](editors/jetbrains-kompozr/README.md), Kate through `kompoz-lsp --kate`)
-- Video: [the AV1 decoder](docs/reference/en/av1-decoder.md), its license and patents; sound: [the software sound decoders](docs/reference/en/software-sound-decoders.md) (Opus, Vorbis, FLAC, MPEG audio)
+- Video: [the AV1 decoder](docs/reference/en/av1-decoder.md), its license and patents; sound: [the software sound decoders](docs/reference/en/software-sound-decoders.md) (Opus, Vorbis, FLAC, MPEG audio); exports: [fragmented MP4](docs/reference/en/fragmented-mp4.md) (written and streamed as it is made); data: [typed JSON](docs/reference/en/json-serialization.md) (`#[derive(Serializable)]`, serde_json's text)
 - Building on KompozR: [the manifest standard](docs/reference/en/manifest.md) (what an app's and a library's `Cargo.toml` say), [libraries on top of KompozR](docs/reference/en/libraries.md) (the rules a third party's library keeps; `kompoz new --library`)
 - [Contributing](CONTRIBUTING.md)
 

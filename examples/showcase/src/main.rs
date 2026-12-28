@@ -14,7 +14,9 @@
 use kompoz::platform::app::single_window_content;
 use kompoz::prelude::*;
 use kompoz::ui::input::KeyEvent;
-use kompoz::ui::window::{SingleWindowApplicationScope, WindowPlacement, WindowPosition, WindowState};
+use kompoz::ui::window::{
+    SingleWindowApplicationScope, WindowFrameStyle, WindowPlacement, WindowPosition, WindowState,
+};
 use showcase::ShowcaseWindow;
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -45,7 +47,10 @@ fn main() -> ExitCode {
     let gpu = args.iter().position(|a| a == "--gpu-backend").and_then(|i| args.get(i + 1));
     let gpu_backend = gpu.and_then(|name| GpuBackend::from_name(name)).unwrap_or_default();
     showcase::set_launch_arguments(&args);
-    let app = App::new(showcase::TITLE).id(kompoz::app_id!()).single_instance(single_instance);
+    // (stage 20) Its icon — the 256 px one of its manifest's `icons`, embedded: `app_icon!()` — the app's from its
+    // start (its notifications', before its window is drawn) and its window's.
+    let app = App::new(showcase::TITLE).id(kompoz::app_id!()).icon_bytes(kompoz::app_icon!());
+    let app = app.single_instance(single_instance);
     app.gpu_backend(gpu_backend, GpuFallback::Auto).application(single_window_content(
         state,
         true,
@@ -57,6 +62,8 @@ fn main() -> ExitCode {
         true,
         true,
         false,
+        WindowBackdrop::None,
+        WindowFrameStyle::None,
         Rc::new(|_: &KeyEvent| false),
         Rc::new(|_: &KeyEvent| false),
         Rc::new(|window: &SingleWindowApplicationScope| {
@@ -77,10 +84,10 @@ fn main() -> ExitCode {
     ))
 }
 
-/// The window's icon, KompozR's logo (the 256 px one its packages and its Windows resources carry: the platform draws
-/// it at the sizes it shows).
+/// The window's icon, KompozR's logo (the 256 px one its packages and its Windows resources carry, `app_icon!()`'s:
+/// the platform draws it at the sizes it shows).
 fn window_icon() -> Option<Rc<dyn kompoz::ui::draw::Painter>> {
-    let bitmap = kompoz::graphics::image::decode_to_image_bitmap(include_bytes!("../windows/icon-256.png"))?;
+    let bitmap = kompoz::graphics::image::decode_to_image_bitmap(kompoz::app_icon!())?;
     Some(Rc::new(kompoz::ui::draw::BitmapPainter::with_quality(bitmap, kompoz::graphics::FilterQuality::Low)))
 }
 

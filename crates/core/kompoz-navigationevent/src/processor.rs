@@ -1,6 +1,9 @@
 //! NavigationEventProcessor.kt: the handlers and inputs of a dispatcher tree, in order, and the dispatch of its
 //! events. Nothing is borrowed while a handler or an input is told something (they may add, remove, enable and
 //! set infos as they are told).
+//!
+//! Translated from AndroidX's `androidx/navigationevent/NavigationEventProcessor.kt` (Copyright 2025 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::dispatcher::{NavigationEventDispatcher, OnBackCompletedFallback, OnForwardCompletedFallback};
 use crate::event::{NavigationEvent, NavigationEventHistory, NavigationEventInfo, NavigationEventTransitionState};

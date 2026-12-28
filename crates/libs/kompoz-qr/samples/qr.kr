@@ -1,0 +1,51 @@
+// Samples of kompoz-qr: a QR code drawn by a painter, and one scanned with the camera.
+package dev.kompozr.qr.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.qr.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberQrCodePainter)
+@Kompozable
+fun RememberQrCodePainterSample() {
+    val link = rememberTextFieldState("https://example.com")
+    val text = link.text.toString()
+    val ink = MaterialTheme.colorScheme.primary
+    val painter = rememberQrCodePainter(text) {
+        shapes {
+            darkPixel = QrPixelShape.roundCorners()
+            ball = QrBallShape.circle()
+            frame = QrFrameShape.roundCorners(0.25f)
+        }
+        colors {
+            dark = QrBrush.solid(ink)
+        }
+        errorCorrectionLevel = QrErrorCorrectionLevel.High
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        OutlinedTextField(state = link, lineLimits = TextFieldLineLimits.SingleLine, label = { Text("Link") })
+        Image(painter, contentDescription = "QR code of $text", modifier = Modifier.size(200.dp))
+    }
+}
+
+@Sample(QrScanner)
+@Kompozable
+fun QrScannerSample() {
+    var scanning by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf("") }
+    if (scanning) {
+        QrScanner(
+            onResult = { result = it.text; scanning = false },
+            onCancel = { scanning = false },
+            modifier = Modifier.fillMaxSize(),
+        )
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { scanning = true }) { Text("Scan a QR code") }
+            if (result.isNotEmpty()) Text("Read: $result")
+        }
+    }
+}

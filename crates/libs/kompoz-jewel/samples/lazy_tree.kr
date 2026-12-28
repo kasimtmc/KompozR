@@ -1,0 +1,39 @@
+// Samples of kompoz-jewel's lazy trees: a project's files built with buildTree, opened from code and double-clicked.
+package dev.kompozr.jewel.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.jewel.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberTreeState, LazyTree)
+@Kompozable
+fun LazyTreeSample() {
+    val tree = remember {
+        buildTree {
+            addNode("src") {
+                addNode("main") {
+                    addLeaf("App.kt")
+                    addLeaf("Theme.kt")
+                }
+                addLeaf("build.gradle.kts")
+            }
+            addLeaf("README.md")
+        }
+    }
+    val treeState = rememberTreeState()
+    var opened by remember { mutableStateOf("Nothing opened") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { treeState.openNodes(listOf("src", "main")) }) { Text("Expand src") }
+        LazyTree(
+            tree = tree,
+            treeState = treeState,
+            onElementDoubleClick = { opened = it.data },
+            modifier = Modifier.fillMaxWidth().height(300.dp),
+        ) { element ->
+            Text(if (element.isNode()) "${element.data}/" else element.data)
+        }
+        Text("Opened: $opened")
+    }
+}

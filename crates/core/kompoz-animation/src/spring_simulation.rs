@@ -1,5 +1,9 @@
 //! A damped spring (Compose's SpringSimulation.kt), its constants (Spring) and how long it takes to settle
 //! (SpringEstimation.kt).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/core/SpringEstimation.kt` and
+//! `androidx/compose/animation/core/SpringEstimation.kt` (Copyright 2020 The Android Open Source Project, Apache
+//! License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_runtime::kt::panic_kt;
 

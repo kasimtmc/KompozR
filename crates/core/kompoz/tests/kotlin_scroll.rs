@@ -1,6 +1,6 @@
 //! Scrolling in Kotlin's syntax, as a Compose user writes it: a Column in `verticalScroll(rememberScrollState())`,
 //! a scrollable of a `rememberScrollableState { delta -> … }`, an animated scroll from a LaunchedEffect, through
-//! `kompoz!`; and in a `.kt` file (kompoz_file!) a scrollable with its overscroll effect, a draggable and a
+//! `kompoz!`; and in a `.kr` file (kompoz_file!) a scrollable with its overscroll effect, a draggable and a
 //! horizontal scroll animated to a value. The same behaviour crates/core/kompoz-foundation/tests/scroll.rs checks in
 //! Rust. KompozR's desktop scrolling in Kotlin too (`LocalDesktopScrollConfig`, `DesktopScrollConfig`,
 //! `DesktopScrollType`, `Modifier.desktopScrollType`, `currentNestedScrollInput()`):
@@ -182,7 +182,7 @@ fn an_animated_scroll_from_a_launched_effect() {
     assert!(done.get() && bounds(&rule, "tall").top == -300.0, "{:?}", bounds(&rule, "tall"));
 }
 
-kompoz_file!("tests/kt/scroll.kt");
+kompoz_file!("tests/kr/scroll.kr");
 
 fn a_scrollable_with_its_overscroll_effect_from_a_kt_file() {
     let seen = Rc::new(Cell::new(0.0f32));

@@ -476,6 +476,58 @@ fn png_and_bmp_are_read() {
     assert_eq!(read(b"GIF89a\0\0\0\0\0\0"), None);
 }
 
+/// A BMP decoded smaller, for each power of two that makes it smaller, of each kind (palettes of 1, 4 and 8 bits, 16
+/// bits by default and by bit fields, 24, 32 with alpha and with a fourth byte 0 everywhere; the bottom row first
+/// and the top), is the whole picture scaled down, to the bit: its rows are scaled down as they are read.
+#[test]
+fn a_bmp_decoded_smaller_is_the_whole_one_scaled_down() {
+    let mut seed = 5u32;
+    let mut random = move || {
+        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+        (seed >> 16) as u8
+    };
+    let palette: Vec<u8> = (0..256 * 4).map(|_| random()).collect();
+    let masks565 = [0x00, 0xF8, 0, 0, 0xE0, 0x07, 0, 0, 0x1F, 0, 0, 0];
+    for (w, h) in [(37, 23), (1, 50), (50, 1), (64, 64), (129, 66)] {
+        for (bpp, compression, extra, colors) in [
+            (1u16, 0, &palette[..8], 2),
+            (4, 0, &palette[..64], 16),
+            (8, 0, &palette[..], 256),
+            (16, 0, &[][..], 0),
+            (16, 3, &masks565[..], 0),
+            (24, 0, &[][..], 0),
+            (32, 0, &[][..], 0),
+        ] {
+            let stride = (w as usize * bpp as usize).div_ceil(32) * 4;
+            let mut rows: Vec<u8> = (0..stride * h as usize).map(|_| random()).collect();
+            let mut kinds = vec![("", rows.clone())];
+            if bpp == 32 {
+                // (A fourth byte of 0 everywhere: opaque.)
+                rows.iter_mut().skip(3).step_by(4).for_each(|a| *a = 0);
+                kinds.push((" alpha 0", rows));
+            }
+            for (kind, rows) in kinds {
+                for top_down in [false, true] {
+                    let file = bmp(w, if top_down { -h } else { h }, bpp, compression, extra, &rows, colors);
+                    let what = format!("{w}x{h} {bpp} bits{kind}, top down {top_down}");
+                    let whole = decode_image(&file, ImageRequestSize::original()).expect(&what);
+                    assert!(whole.pixels()[..] == decode_bmp(&file).expect(&what).rgba[..], "{what}");
+                    let mut sample = 2;
+                    while sample <= w.max(h) * 2 {
+                        let size = ImageRequestSize::new((w / sample).max(1), 0, false);
+                        let s = image_sample_size(w, h, size);
+                        let side = |n: i32| (n as u32).div_ceil(s as u32) as i32;
+                        let small = decode_image(&file, size).expect(&what);
+                        assert_eq!((small.width(), small.height()), (side(w), side(h)), "{what} 1/{s}");
+                        assert!(small.pixels() == scale_down(&whole, s).pixels(), "{what} at 1/{s}");
+                        sample *= 2;
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// A PNG's gamma corrected to sRGB's as libpng's simplified API corrects it (its gAMA chunk; an sRGB chunk over
 /// it; none: sRGB), byte for byte as libpng 1.6.59: 8 bits by its 8-bit table, 16 by its 16-to-8 table (11 bits
 /// of the input, or the significant bits sBIT says, at most 8 dropped), alpha left as it is.

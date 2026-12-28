@@ -41,15 +41,7 @@ mod imports {
         pub(super) fn web_media_drop(media: u32);
         pub(super) fn web_media_effects(media: u32, gain_db: f64, bands: *const u8, length: usize);
         pub(super) fn web_media_level(media: u32) -> f64;
-        pub(super) fn web_sound_open(rate: u32, channels: u32) -> u32;
-        pub(super) fn web_sound_queue(sound: u32, samples: *const f32, frames: u32);
-        pub(super) fn web_sound_ahead(sound: u32) -> f64;
-        pub(super) fn web_sound_time(sound: u32) -> f64;
-        pub(super) fn web_sound_run(sound: u32, running: u32);
-        pub(super) fn web_sound_flush(sound: u32);
-        pub(super) fn web_sound_latency(sound: u32) -> f64;
-        pub(super) fn web_sound_close(sound: u32);
-        pub(super) fn web_sound_target() -> f64;
+        pub(super) fn web_media_heard(media: u32, out: *mut f32, length: usize) -> u32;
         pub(super) fn web_media_thumbnail(
             id: u32,
             uri: *const u8,
@@ -58,6 +50,7 @@ mod imports {
             max_size: u32,
             headers: *const u8,
             headers_length: usize,
+            sync: u32,
         );
         pub(super) fn web_media_thumbnail_bytes(
             id: u32,
@@ -67,6 +60,7 @@ mod imports {
             mime_length: usize,
             ms: f64,
             max_size: u32,
+            sync: u32,
         );
         pub(super) fn web_media_fetch(id: u32, url: *const u8, length: usize);
         pub(super) fn web_media_job_take(id: u32) -> i32;
@@ -138,6 +132,7 @@ mod imports {
             length: f64,
             us: f64,
             max: u32,
+            sync: u32,
         );
         pub(super) fn web_mse_supported(mime: *const u8, length: usize) -> u32;
         pub(super) fn web_mse_available() -> u32;
@@ -219,63 +214,13 @@ pub fn media_level(media: u32) -> Option<f32> {
     (!level.is_nan()).then_some(level as f32)
 }
 
-// ---- (stage 18) KompozR's own sound ---------------------------------------------------------------------------------
-
-/// An `AudioContext` of `rate` Hz for `channels` channels' frames: its handle (0: none could be made).
-pub fn sound_open(rate: u32, channels: u32) -> u32 {
-    // SAFETY: numbers.
-    unsafe { imports::web_sound_open(rate, channels) }
-}
-
-/// `samples` (interleaved, the context's channels) played after what is scheduled.
-pub fn sound_queue(sound: u32, samples: &[f32], channels: usize) {
-    let frames = (samples.len() / channels.max(1)) as u32;
-    // SAFETY: the import reads `frames × channels` floats at the pointer, before it returns.
-    unsafe { imports::web_sound_queue(sound, samples.as_ptr(), frames) }
-}
-
-/// The seconds scheduled and not yet played; none while the context doesn't run.
-pub fn sound_ahead(sound: u32) -> Option<f64> {
-    // SAFETY: a number.
-    let ahead = unsafe { imports::web_sound_ahead(sound) };
-    (ahead >= 0.0).then_some(ahead)
-}
-
-/// The context's time (seconds); none while it doesn't run.
-pub fn sound_time(sound: u32) -> Option<f64> {
-    // SAFETY: a number.
-    let time = unsafe { imports::web_sound_time(sound) };
-    (time >= 0.0).then_some(time)
-}
-
-/// Resumes or suspends the context.
-pub fn sound_run(sound: u32, running: bool) {
-    // SAFETY: numbers.
-    unsafe { imports::web_sound_run(sound, running as u32) }
-}
-
-/// Stops what is scheduled.
-pub fn sound_flush(sound: u32) {
-    // SAFETY: a number.
-    unsafe { imports::web_sound_flush(sound) }
-}
-
-/// The context's latency and its output's, in seconds.
-pub fn sound_latency(sound: u32) -> f64 {
-    // SAFETY: a number.
-    unsafe { imports::web_sound_latency(sound) }
-}
-
-/// Closes the context.
-pub fn sound_close(sound: u32) {
-    // SAFETY: a number.
-    unsafe { imports::web_sound_close(sound) }
-}
-
-/// (stage 18) How far ahead KompozR's sound is to be scheduled (seconds): further while the page is hidden.
-pub fn sound_target() -> f64 {
-    // SAFETY: an import of no arguments.
-    unsafe { imports::web_sound_target() }
+/// (stage 20) The newest `out.len()` samples of the element's sound (mono, after its effects) as its WebAudio graph's
+/// analyser has them now, the graph made for it the first time; their rate, none without a graph or while its context
+/// isn't running.
+pub fn media_heard(media: u32, out: &mut [f32]) -> Option<u32> {
+    // SAFETY: the import writes `out.len()` floats at its pointer.
+    let rate = unsafe { imports::web_media_heard(media, out.as_mut_ptr(), out.len()) };
+    (rate > 0).then_some(rate)
 }
 
 /// One of the element's settings: 0 the volume, 1 the rate, 2 the loop (0 or 1), 3 the pitch kept (0 or 1), 4 the
@@ -344,18 +289,39 @@ pub fn media_drop(media: u32) {
     unsafe { imports::web_media_drop(media) }
 }
 
-/// The frame of `uri` at `ms` decoded in an element of its own, drawn into a canvas fitted to `max_size`; a
-/// `media` record `done` with `id` once it is (taken with [`media_job_take`]).
-pub fn media_thumbnail(id: u32, uri: &str, ms: f64, max_size: u32, headers: &str) {
+/// The frame of `uri` at `ms` decoded in an element of its own (`sync`: sought with `fastSeek`, to a key frame near
+/// it, where the browser has it), drawn into a canvas fitted to `max_size`; a `media` record `done` with `id` once
+/// it is (taken with [`media_job_take`]).
+pub fn media_thumbnail(id: u32, uri: &str, ms: f64, max_size: u32, headers: &str, sync: bool) {
     // SAFETY: the import reads each string's bytes at its pointer; numbers.
-    unsafe { imports::web_media_thumbnail(id, uri.as_ptr(), uri.len(), ms, max_size, headers.as_ptr(), headers.len()) }
+    unsafe {
+        imports::web_media_thumbnail(
+            id,
+            uri.as_ptr(),
+            uri.len(),
+            ms,
+            max_size,
+            headers.as_ptr(),
+            headers.len(),
+            u32::from(sync),
+        )
+    }
 }
 
 /// The same of these bytes (a blob of `mime`: a file the app holds).
-pub fn media_thumbnail_bytes(id: u32, data: &[u8], mime: &str, ms: f64, max_size: u32) {
+pub fn media_thumbnail_bytes(id: u32, data: &[u8], mime: &str, ms: f64, max_size: u32, sync: bool) {
     // SAFETY: the import copies the slice's range and reads the string's bytes; numbers.
     unsafe {
-        imports::web_media_thumbnail_bytes(id, data.as_ptr(), data.len(), mime.as_ptr(), mime.len(), ms, max_size)
+        imports::web_media_thumbnail_bytes(
+            id,
+            data.as_ptr(),
+            data.len(),
+            mime.as_ptr(),
+            mime.len(),
+            ms,
+            max_size,
+            u32::from(sync),
+        )
     }
 }
 
@@ -604,12 +570,25 @@ pub fn remote_sound_next(remote: u32) -> Option<(i64, Vec<u8>)> {
     Some((pts as i64, bytes))
 }
 
-/// A thumbnail of `source` at `us` fitted to `max`, by KompozR's decoders in the worker: a `media` record `done` with
-/// `id` (its bytes: width, height, RGBA; none where it couldn't).
-pub fn remote_thumbnail(id: u32, source: RemoteSource<'_>, us: i64, max: u32) {
+/// A thumbnail of `source` at `us` (`sync`: its key frame nearest it) fitted to `max`, by KompozR's decoders in the
+/// worker: a `media` record `done` with `id` (its bytes: width, height, RGBA; none where it couldn't).
+pub fn remote_thumbnail(id: u32, source: RemoteSource<'_>, us: i64, max: u32, sync: bool) {
     let (kind, a, b, length) = source.parts();
     // SAFETY: the import reads (or copies) both slices' bytes; numbers.
-    unsafe { imports::web_remote_thumbnail(id, kind, a.as_ptr(), a.len(), b.as_ptr(), b.len(), length, us as f64, max) }
+    unsafe {
+        imports::web_remote_thumbnail(
+            id,
+            kind,
+            a.as_ptr(),
+            a.len(),
+            b.as_ptr(),
+            b.len(),
+            length,
+            us as f64,
+            max,
+            u32::from(sync),
+        )
+    }
 }
 
 /// What the work `id` brought (a thumbnail's: its width and height, 4 bytes each, little-endian, then RGBA; a

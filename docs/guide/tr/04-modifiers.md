@@ -6,19 +6,19 @@ Değiştirici (modifier), verildiği öğeyi süsler ya da değiştirir: boyutun
 
 Zincir dıştan içe uygulanır. `background` ve `clickable`'dan önceki iç boşluk onların dışında kalır; sonraki iç boşluk içeridedir, boyanır ve tıklanır.
 
-<!-- example: kt/modifiers/order.kt -->
+<!-- example: kr/modifiers/order.kr -->
 ```kotlin
 package guide.modifiers
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.RoundedCornerShape
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.clip
-import plyg.kompozr.ui.testTag
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.RoundedCornerShape
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.clip
+import dev.kompozr.ui.testTag
 
 // Modifiers apply in order, from the outside in.
 @Kompozable
@@ -62,19 +62,19 @@ Kotlin'in aşırı yüklemeleri, Rust'ın gerektirdiği yerde kendi adlarını a
 
 Kendi değiştiriciniz, başkalarını zincirleyen bir işlevdir. Kotlin'de `Modifier`'ın bir uzantı işlevidir; Rust'ta sizin bir özelliğinizin (trait) `Modifier` için uygulanmış yöntemidir. `drawBehind` içeriğin altına, öğenin boyutunda çizer.
 
-<!-- example: kt/modifiers/custom.kt -->
+<!-- example: kr/modifiers/custom.kr -->
 ```kotlin
 package guide.modifiers
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.graphics.Color
-import plyg.kompozr.graphics.Offset
-import plyg.kompozr.graphics.RoundedCornerShape
-import plyg.kompozr.graphics.dp
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.Modifier
-import plyg.kompozr.ui.drawBehind
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.RoundedCornerShape
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.ui.drawBehind
 
 // A modifier of your own is a function of Modifier that chains others.
 fun Modifier.outlined(color: Color): Modifier =

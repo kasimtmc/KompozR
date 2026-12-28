@@ -14,8 +14,8 @@
 //!
 //! What every crate shares sits here too: Kotlin's standard library as the Kotlin syntax calls it ([`kt`]), the
 //! process's environment, the user's languages and the time zone ([`environment`]), clocks that work on the web
-//! ([`clock`]), the timers of the parts a frame's time goes to ([`timing`]), and thread-locals without Android's
-//! limit ([`tls`]).
+//! ([`clock`]), the timers of the parts a frame's time goes to ([`timing`]), thread-locals without Android's limit
+//! ([`tls`]), and registries gathered by the linker ([`linked`]).
 
 #![allow(non_upper_case_globals)]
 
@@ -32,6 +32,7 @@ mod context;
 mod derived;
 pub mod environment;
 pub mod kt;
+pub mod linked;
 mod local;
 /// (Linux's for its tests.)
 #[cfg(any(target_os = "android", all(test, target_os = "linux")))]
@@ -40,6 +41,7 @@ mod movable;
 mod private;
 mod read;
 mod remember;
+mod retain;
 mod saveable;
 mod saved_value;
 mod serialization;
@@ -91,6 +93,13 @@ pub use remember::{
     DisposableEffect, DisposableEffectResult, Memoized, SideEffect, current_composite_key_hash, emit, frame_time_nanos,
     group, in_composition, key, on_dispose, remember, remember_keyed, remember_observer, remember_observer_keyed,
     request_frame, request_frame_at, restartable, scoped,
+};
+pub use retain::{
+    ForgetfulRetainedValuesStore, LocalRetainedValuesStore, LocalRetainedValuesStoreProvider,
+    ManagedRetainedValuesStore, RetainKey, RetainObserver, RetainedEffect, RetainedEffectResult, RetainedValue,
+    RetainedValuesStore, RetainedValuesStoreRegistry, on_retire, retain, retain_keyed,
+    retain_managed_retained_values_store, retain_observer, retain_observer_keyed,
+    retain_retained_values_store_registry,
 };
 pub use saveable::{
     LocalSaveableStateRegistry, ProvideSaveableStateRegistry, SaveableStateHolder, SaveableStateRegistry,

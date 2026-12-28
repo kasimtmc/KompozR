@@ -1,5 +1,8 @@
 //! Cubic Bézier curves (androidx.graphics.shapes' Cubic and MutableCubic) and the point transformers that move
 //! them.
+//!
+//! Translated from AndroidX graphics-shapes' `androidx/graphics/shapes/Cubic.kt` (Copyright 2022 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::utils::*;
 use std::fmt;

@@ -6,7 +6,7 @@
 //! (picture-in-picture, the screen's brightness, the orientation asked for, the system bars hidden) — given to the
 //! app by `nativeServices` and called on the UI thread; and their natives, which hand what they tell to the app
 //! (`super::app`'s Running): the insets as they change and move, back's steps, deep links, drags over the view, the
-//! wallpaper's colours and the animator scale changing, picture-in-picture entered and left and its actions
+//! system's colours and the animator scale changing, picture-in-picture entered and left and its actions
 //! pressed.
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
@@ -39,7 +39,7 @@ pub(super) struct Services {
     clipboard: Global,
     drag: Global,
     window: Global,
-    system_bars_appearance: MethodId,
+    edge_to_edge: MethodId,
     can_control_ime: MethodId,
     ime_control_by: MethodId,
     ime_control_end: MethodId,
@@ -47,13 +47,13 @@ pub(super) struct Services {
     back_leave: MethodId,
     haptic: MethodId,
     open_uri: MethodId,
+    open_app: MethodId,
     user_directories: MethodId,
     keep_screen_on: MethodId,
     content_sensitive: MethodId,
     frame_rate: MethodId,
     gesture_exclusion: MethodId,
     dynamic_colors: MethodId,
-    wallpaper_colors: MethodId,
     animator_scale: MethodId,
     clip_description: MethodId,
     clip_read: MethodId,
@@ -61,14 +61,12 @@ pub(super) struct Services {
     clip_watch: MethodId,
     drag_start: MethodId,
     drag_read: MethodId,
-    enter_pip: MethodId,
-    set_pip: MethodId,
-    max_pip_actions: MethodId,
     requested_orientation: MethodId,
     set_requested_orientation: MethodId,
     set_screen_brightness: MethodId,
     set_system_bars_hidden: MethodId,
     set_secure: MethodId,
+    set_night_mode: MethodId,
     set_recents_screenshot: MethodId,
     set_hdr: MethodId,
     hdr_capabilities: MethodId,
@@ -91,7 +89,7 @@ impl Services {
         };
         Some(Services {
             vm: env.vm()?,
-            system_bars_appearance: m(&ci, c"setSystemBarsAppearance", c"(ZZ)V")?,
+            edge_to_edge: m(&ci, c"setEdgeToEdge", c"(IIZZZ)V")?,
             can_control_ime: m(&ci, c"canControlIme", c"()Z")?,
             ime_control_by: m(&ci, c"imeControlBy", c"(F)V")?,
             ime_control_end: m(&ci, c"imeControlEnd", c"(F)V")?,
@@ -99,13 +97,13 @@ impl Services {
             back_leave: m(&cb, c"leave", c"()V")?,
             haptic: m(&cs, c"haptic", c"(I)V")?,
             open_uri: m(&cs, c"openUri", c"([B)I")?,
+            open_app: m(&cs, c"openApp", c"([B)[B")?,
             user_directories: m(&cs, c"userDirectories", c"()[Ljava/lang/String;")?,
             keep_screen_on: m(&cs, c"setKeepScreenOn", c"(Z)V")?,
             content_sensitive: m(&cs, c"setContentSensitive", c"(Z)V")?,
             frame_rate: m(&cs, c"setFrameRate", c"(FI)V")?,
             gesture_exclusion: m(&cs, c"setGestureExclusion", c"([I)V")?,
             dynamic_colors: m(&cs, c"dynamicColors", c"()[I")?,
-            wallpaper_colors: m(&cs, c"wallpaperColors", c"()[I")?,
             animator_scale: m(&cs, c"animatorScale", c"()F")?,
             clip_description: m(&cc, c"description", c"()[B")?,
             clip_read: m(&cc, c"read", c"([BJ)[B")?,
@@ -113,9 +111,6 @@ impl Services {
             clip_watch: m(&cc, c"watch", c"(Z)V")?,
             drag_start: m(&cd, c"start", c"([B[BIIII)Z")?,
             drag_read: m(&cd, c"read", c"([B)[B")?,
-            enter_pip: m(&cw, c"enterPictureInPicture", c"([B)Z")?,
-            set_pip: m(&cw, c"setPictureInPictureParams", c"([B)V")?,
-            max_pip_actions: m(&cw, c"maxPictureInPictureActions", c"()I")?,
             requested_orientation: m(&cw, c"requestedOrientation", c"()I")?,
             set_requested_orientation: m(&cw, c"setRequestedOrientation", c"(I)V")?,
             set_screen_brightness: m(&cw, c"setScreenBrightness", c"(F)V")?,
@@ -123,6 +118,7 @@ impl Services {
             set_hdr: m(&cw, c"setHdr", c"(ZZZ)V")?,
             wide_color_gamut: m(&cw, c"wideColorGamut", c"()I")?,
             set_secure: m(&cw, c"setSecure", c"(Z)V")?,
+            set_night_mode: m(&cw, c"setNightMode", c"(I)V")?,
             set_recents_screenshot: m(&cw, c"setRecentsScreenshotEnabled", c"(Z)V")?,
             hdr_capabilities: m(&cw, c"hdrCapabilities", c"()[F")?,
             window: env.new_global(window)?,
@@ -155,9 +151,16 @@ impl Services {
 
     // ---- KompozInsets ----
 
-    pub fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
-        let args = [jvalue::from(light_status_bars), jvalue::from(light_navigation_bars)];
-        self.call(&self.insets, self.system_bars_appearance, &args);
+    /// KompozInsets' `setEdgeToEdge`: the app's edge to edge styles' look.
+    pub fn enable_edge_to_edge(&self, style: kompoz_ui::edge_to_edge::EdgeToEdgeStyle) {
+        let args = [
+            jvalue::from(style.status_bar_scrim),
+            jvalue::from(style.navigation_bar_scrim),
+            jvalue::from(style.navigation_bar_contrast_enforced),
+            jvalue::from(style.light_status_bars),
+            jvalue::from(style.light_navigation_bars),
+        ];
+        self.call(&self.insets, self.edge_to_edge, &args);
     }
 
     pub fn can_control_ime(&self) -> bool {
@@ -203,6 +206,19 @@ impl Services {
         opened
     }
 
+    /// (stage 20) The installed app of `package_name` opened as the launcher opens it: KompozServices' answer
+    /// ("opened", "not found", "failed: " and why; none: not called).
+    pub fn open_app(&self, package_name: &str) -> Option<String> {
+        let answer = self.with(|env| {
+            let bytes = env.new_bytes(package_name.as_bytes())?;
+            env.utf8(env.call_object(self.services.object(), self.open_app, &[jvalue::from(bytes.object())])?.object())
+        });
+        if answer.as_deref() != Some("opened") {
+            super::log_line(&format!("kompoz: {package_name} didn't open ({answer:?})"));
+        }
+        answer
+    }
+
     /// (stage 19) The user's folders in `UserDirectory::ALL`'s order ("": none).
     pub fn user_directories(&self) -> Option<Vec<String>> {
         self.with(|env| env.strings(env.call_object(self.services.object(), self.user_directories, &[])?.object()))
@@ -234,40 +250,12 @@ impl Services {
         self.ints(&self.services, self.dynamic_colors)
     }
 
-    /// The wallpaper's three colours (none: none).
-    pub fn wallpaper_colors(&self) -> Option<Vec<i32>> {
-        self.ints(&self.services, self.wallpaper_colors)
-    }
-
     /// The animator duration scale now.
     pub fn animator_scale(&self) -> f32 {
         self.with(|env| env.call_float(self.services.object(), self.animator_scale, &[])).unwrap_or(1.0)
     }
 
     // ---- KompozWindow ----
-
-    /// Picture-in-picture entered with `params`: whether the system did.
-    pub fn enter_picture_in_picture(&self, params: &kompoz_lifecycle::PictureInPictureParams) -> bool {
-        let bytes = super::window::encode_params(params);
-        self.with(|env| {
-            let array = env.new_bytes(&bytes)?;
-            Some(env.call_boolean(self.window.object(), self.enter_pip, &[jvalue::from(array.object())]))
-        })
-        .unwrap_or(false)
-    }
-
-    /// The activity's picture-in-picture parameters from now on.
-    pub fn set_picture_in_picture_params(&self, params: &kompoz_lifecycle::PictureInPictureParams) {
-        let bytes = super::window::encode_params(params);
-        self.with(|env| {
-            let array = env.new_bytes(&bytes)?;
-            env.call_void(self.window.object(), self.set_pip, &[jvalue::from(array.object())]).then_some(())
-        });
-    }
-
-    pub fn max_picture_in_picture_actions(&self) -> i32 {
-        self.with(|env| env.call_int(self.window.object(), self.max_pip_actions, &[])).unwrap_or(0)
-    }
 
     pub fn requested_orientation(&self) -> i32 {
         self.with(|env| env.call_int(self.window.object(), self.requested_orientation, &[]))
@@ -298,6 +286,18 @@ impl Services {
     /// The window kept out of screenshots, recordings and the recents screen (`FLAG_SECURE`), or no longer.
     pub fn set_secure(&self, on: bool) {
         self.call(&self.window, self.set_secure, &[jvalue::from(on)]);
+    }
+
+    /// (stage 20) The app's night mode (KompozWindow's `setNightMode`: 0 the system's, 1 light, 2 dark): the app's
+    /// configuration's from Android 12 (`UiModeManager.setApplicationNightMode`), the activity's before.
+    pub fn set_night_mode(&self, mode: kompoz_ui::night_mode::NightMode) {
+        use kompoz_ui::night_mode::NightMode;
+        let mode = match mode {
+            NightMode::FollowSystem => 0,
+            NightMode::No => 1,
+            NightMode::Yes => 2,
+        };
+        self.call(&self.window, self.set_night_mode, &[jvalue::from(mode)]);
     }
 
     /// Whether the system may keep a picture of the activity for the recents screen (Android 13).
@@ -496,7 +496,11 @@ pub(super) fn class_natives() -> Vec<(&'static CStr, Vec<JNINativeMethod>)> {
             c"dev/kompozr/KompozServices",
             vec![
                 native(c"nativeAnimatorScale", c"(Ldev/kompozr/KompozView;F)V", native_animator_scale as *mut c_void),
-                native(c"nativeWallpaperChanged", c"(Ldev/kompozr/KompozView;)V", native_wallpaper as *mut c_void),
+                native(
+                    c"nativeSystemColorsChanged",
+                    c"(Ldev/kompozr/KompozView;)V",
+                    native_system_colors as *mut c_void,
+                ),
             ],
         ),
         (
@@ -628,12 +632,12 @@ extern "system" fn native_animator_scale(raw: *mut JNIEnv, _this: JObject, view:
     })
 }
 
-/// `nativeWallpaperChanged(view)`: the wallpaper's colours (and so the system's) changed.
-extern "system" fn native_wallpaper(raw: *mut JNIEnv, _this: JObject, view: JObject) {
-    guard("nativeWallpaperChanged", (), || {
+/// `nativeSystemColorsChanged(view)`: the wallpaper's colours (and so the system's) changed.
+extern "system" fn native_system_colors(raw: *mut JNIEnv, _this: JObject, view: JObject) {
+    guard("nativeSystemColorsChanged", (), || {
         // SAFETY: a native method's env.
         let env = unsafe { env(raw) };
-        with_view(&env, view, Running::wallpaper_changed);
+        with_view(&env, view, Running::system_colors_changed);
     })
 }
 

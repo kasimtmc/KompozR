@@ -2,6 +2,9 @@
 //! focus to an interaction source, to accessibility, to the scroll containers it is in and to a lazy layout's
 //! pinning), and `Modifier.focusGroup` (a focus target that never takes the focus itself, so its children are
 //! searched as one group: arrow keys stay in it first; from outside it is one target).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/Focusable.kt` (Copyright 2020 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::focused_bounds::notify_focused_bounds_observers;
 use crate::interaction::{FocusInteraction, IntoInteraction, MutableInteractionSource};

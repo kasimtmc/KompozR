@@ -5,7 +5,7 @@
 //! a scope handed down and its member extensions reached by `with(sharedTransitionScope) { }` (the navigation
 //! pattern), a FAB in the overlay with `renderInSharedTransitionScopeOverlay(zIndexInOverlay =)` and
 //! `animateEnterExit` (SharedElementWithFABInOverlaySample), a clip in the overlay of a shape (`OverlayClip(…)`),
-//! `sharedElementWithCallerManagedVisibility`; and in a `.kt` file (kompoz_file!) `SharedTransitionScope { modifier ->
+//! `sharedElementWithCallerManagedVisibility`; and in a `.kr` file (kompoz_file!) `SharedTransitionScope { modifier ->
 //! }`, `skipToLookaheadSize()`, `isTransitionActive`, `isMatchFound`,
 //! `SharedContentConfig(permitTransformDuringDeferredTransition =)`, `animateBounds(this@SharedTransitionScope)`. The
 //! same behaviour crates/core/kompoz-animation/tests/shared.rs checks in Rust.
@@ -287,7 +287,7 @@ fn caller_managed_visibility_as_compose_writes_it() {
 
 // ---- kompoz_file! ------------------------------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/shared.kt");
+kompoz_file!("tests/kr/shared.kr");
 
 fn a_kt_files_shared_transitions() {
     let (open, log) = (mutable_state_of(false), std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new())));

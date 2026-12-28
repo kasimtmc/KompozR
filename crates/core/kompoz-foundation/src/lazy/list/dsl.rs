@@ -289,11 +289,13 @@ impl LazyListScope {
 /// when they all fit, where they are), `horizontal_alignment` across; `fling_behavior` (the default fling),
 /// `user_scroll_enabled` (scrolled only from code and by bringing into view when not), `overscroll_effect`
 /// (`None`: `remember_overscroll_effect()`; `Some(None)`: none).
+///
+/// Kotlin: `LazyColumn(state: LazyListState = rememberLazyListState(), verticalArrangement: Arrangement.Vertical = if (!reverseLayout) Arrangement.Top else Arrangement.Bottom, flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(), overscrollEffect: OverscrollEffect? = rememberOverscrollEffect())`
 #[kompozable]
 pub fn LazyColumn(
     #[default(Modifier)] modifier: Modifier,
     #[default(None)] state: Option<LazyListState>,
-    #[default(PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0)))] content_padding: PaddingValues,
+    #[default(PaddingValues::all(Dp(0.0)))] content_padding: PaddingValues,
     #[default(false)] reverse_layout: bool,
     #[default(None)] vertical_arrangement: Option<VerticalArrangement>,
     #[default(Alignment::Start)] horizontal_alignment: HorizontalAlignment,
@@ -336,11 +338,13 @@ pub fn LazyColumn(
 /// A horizontally scrolling list composing and laying out only the items in view (Compose's `LazyRow`): as
 /// [`LazyColumn`], along its width (right to left mirrored); `reverse_layout` puts item 0 at the end
 /// (`horizontal_arrangement` then End by default), `vertical_alignment` aligns the items across.
+///
+/// Kotlin: `LazyRow(state: LazyListState = rememberLazyListState(), horizontalArrangement: Arrangement.Horizontal = if (!reverseLayout) Arrangement.Start else Arrangement.End, flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(), overscrollEffect: OverscrollEffect? = rememberOverscrollEffect())`
 #[kompozable]
 pub fn LazyRow(
     #[default(Modifier)] modifier: Modifier,
     #[default(None)] state: Option<LazyListState>,
-    #[default(PaddingValues::new(Dp(0.0), Dp(0.0), Dp(0.0), Dp(0.0)))] content_padding: PaddingValues,
+    #[default(PaddingValues::all(Dp(0.0)))] content_padding: PaddingValues,
     #[default(false)] reverse_layout: bool,
     #[default(None)] horizontal_arrangement: Option<HorizontalArrangement>,
     #[default(Alignment::Top)] vertical_alignment: VerticalAlignment,

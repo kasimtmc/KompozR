@@ -1,0 +1,68 @@
+// Samples of kompoz-motion's animated slider thumbs, each in a Slider's or RangeSlider's thumb slot.
+package dev.kompozr.motion.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.motion.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(SunThumb)
+@Kompozable
+fun SunThumbSample() {
+    val interactionSource = remember { MutableInteractionSource() }
+    val state = rememberSliderState(value = 60f, trackRange = 0f..100f)
+    Column {
+        Text("Brightness: ${state.value.toInt()}%")
+        Slider(
+            state = state,
+            onValueChange = { state.value = it },
+            interactionSource = interactionSource,
+            thumb = {
+                SunThumb(
+                    interactionSource,
+                    rayCount = 12,
+                    rayLength = 5.dp,
+                    rayMotion = SunRayMotion.RotateAndPulse,
+                )
+            },
+        )
+    }
+}
+
+@Sample(HaloThumb)
+@Kompozable
+fun HaloThumbSample() {
+    val interactionSource = remember { MutableInteractionSource() }
+    val state = rememberSliderState(value = 0.5f)
+    Column {
+        Text("Volume: ${(state.value * 100).toInt()}%")
+        Slider(
+            state = state,
+            onValueChange = { state.value = it },
+            interactionSource = interactionSource,
+            thumb = { HaloThumb(interactionSource, haloDurationMillis = 1500) },
+        )
+    }
+}
+
+@Sample(MorphThumb)
+@Kompozable
+fun MorphThumbSample() {
+    val startSource = remember { MutableInteractionSource() }
+    val endSource = remember { MutableInteractionSource() }
+    val state = rememberRangeSliderState(startValue = 20f, endValue = 80f, trackRange = 0f..100f)
+    Column {
+        Text("Price: ${state.startValue.toInt()} – ${state.endValue.toInt()}")
+        RangeSlider(
+            state = state,
+            onValueChange = { state.startValue = it.start; state.endValue = it.endInclusive },
+            startThumbInteractionSource = startSource,
+            endThumbInteractionSource = endSource,
+            startThumb = { MorphThumb(startSource) },
+            endThumb = {
+                MorphThumb(endSource, shape = MaterialShapes.Clover4Leaf, pressedShape = MaterialShapes.Flower, rotates = false)
+            },
+        )
+    }
+}

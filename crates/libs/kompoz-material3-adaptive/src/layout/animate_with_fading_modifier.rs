@@ -1,5 +1,9 @@
 //! A layout fading out where it was and in where it goes as the scaffold moves, as Compose's internal
 //! AnimateWithFadingModifier.kt (adaptive-layout 1.4.0-alpha03): [`animate_with_fading`].
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/material3/adaptive/layout/AnimateWithFadingModifier.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::animate_modifier_utils::{InvalidOffset, lookahead_offset};
 use kompoz_animation::{

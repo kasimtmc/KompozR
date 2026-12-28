@@ -431,109 +431,124 @@ pub(super) fn orientation_of(tag: &str) -> (i32, bool) {
 }
 
 impl Shared {
-    /// The frame a sample holds, for the GPU: its dmabuf where the decoder gave one (imported by the renderer where
-    /// it is), else its planes in memory (the buffer mapped, uploaded by the renderer); the buffer held until the
-    /// renderer is done with it. `(w, h)`: the caps' size.
+    /// The frame a sample holds, for the GPU (see [`sample_frame`]), turned as the stream's orientation tag says.
     pub(super) fn gpu_frame(&self, buffer: *mut Buffer, caps: Ptr, w: i32, h: i32) -> Option<GpuVideoFrame> {
-        let f = self.f();
-        // SAFETY: the sample's buffer and caps (alive while it is), their structure, memories and meta read.
-        unsafe {
-            let st = (f.gst_caps_get_structure)(caps, 0);
-            let format = (f.gst_structure_get_string)(st, c"format".as_ptr());
-            if format.is_null() {
+        let orientation = orientation_of(&lock(&self.state).orientation);
+        // SAFETY: the sample's buffer and caps, alive while it is (the caller's).
+        unsafe { sample_frame(self.f(), buffer, caps, w, h, orientation) }
+    }
+}
+
+/// The frame a sample holds, for the GPU: its dmabuf where the decoder gave one (imported by the renderer where it
+/// is), else its planes in memory (the buffer mapped, uploaded by the renderer); the buffer held until the renderer
+/// is done with it. `(w, h)`: the caps' size; `(orientation, mirrored)`: its turn ([`orientation_of`]). (stage 20:
+/// the player's and the exports' decoders')
+///
+/// # Safety
+/// `buffer` and `caps` are a live sample's.
+pub(super) unsafe fn sample_frame(
+    f: &'static Functions,
+    buffer: *mut Buffer,
+    caps: Ptr,
+    w: i32,
+    h: i32,
+    (orientation, mirrored): (i32, bool),
+) -> Option<GpuVideoFrame> {
+    // SAFETY: the sample's buffer and caps (alive while it is), their structure, memories and meta read.
+    unsafe {
+        let st = (f.gst_caps_get_structure)(caps, 0);
+        let format = (f.gst_structure_get_string)(st, c"format".as_ptr());
+        if format.is_null() {
+            return None;
+        }
+        let format = CStr::from_ptr(format).to_str().ok()?;
+        let color = caps_color(f, caps, st, h);
+        let meta = (f.gst_buffer_get_video_meta)(buffer) as *const VideoMeta;
+        let mut frame = if format == "DMA_DRM" {
+            let drm_format = (f.gst_structure_get_string)(st, c"drm-format".as_ptr());
+            if drm_format.is_null() || meta.is_null() {
                 return None;
             }
-            let format = CStr::from_ptr(format).to_str().ok()?;
-            let color = caps_color(f, caps, st, h);
-            let meta = (f.gst_buffer_get_video_meta)(buffer) as *const VideoMeta;
-            let (orientation, mirrored) = orientation_of(&lock(&self.state).orientation);
-            let mut frame = if format == "DMA_DRM" {
-                let drm_format = (f.gst_structure_get_string)(st, c"drm-format".as_ptr());
-                if drm_format.is_null() || meta.is_null() {
+            let (code, modifier, pixel) = parse_drm_format(CStr::from_ptr(drm_format).to_str().ok()?)?;
+            let n = ((*meta).n_planes as usize).min(4);
+            let mut planes = Vec::new();
+            for i in 0..n {
+                let (mut index, mut length, mut skip) = (0u32, 0u32, 0usize);
+                if (f.gst_buffer_find_memory)(buffer, (*meta).offset[i], 1, &mut index, &mut length, &mut skip) == 0 {
                     return None;
                 }
-                let (code, modifier, pixel) = parse_drm_format(CStr::from_ptr(drm_format).to_str().ok()?)?;
-                let n = ((*meta).n_planes as usize).min(4);
-                let mut planes = Vec::new();
-                for i in 0..n {
-                    let (mut index, mut length, mut skip) = (0u32, 0u32, 0usize);
-                    if (f.gst_buffer_find_memory)(buffer, (*meta).offset[i], 1, &mut index, &mut length, &mut skip) == 0
-                    {
-                        return None;
-                    }
-                    let memory = (f.gst_buffer_peek_memory)(buffer, index);
-                    if memory.is_null() || (f.gst_is_dmabuf_memory)(memory) == 0 {
-                        return None;
-                    }
-                    let fd = (f.gst_dmabuf_memory_get_fd)(memory);
-                    let offset = (*(memory as *const Memory)).offset + skip;
-                    planes.push(DmaBufPlane { fd, offset: offset as u64, stride: (*meta).stride[i] as u64 });
+                let memory = (f.gst_buffer_peek_memory)(buffer, index);
+                if memory.is_null() || (f.gst_is_dmabuf_memory)(memory) == 0 {
+                    return None;
                 }
-                let held = HeldBuffer::hold(f, buffer, false)?;
-                GpuVideoFrame::new(
-                    w,
-                    h,
-                    pixel,
-                    color,
-                    VideoBuffer::DmaBuf { planes, fourcc: code, modifier },
-                    Some(Box::new(move || drop(held))),
-                )
+                let fd = (f.gst_dmabuf_memory_get_fd)(memory);
+                let offset = (*(memory as *const Memory)).offset + skip;
+                planes.push(DmaBufPlane { fd, offset: offset as u64, stride: (*meta).stride[i] as u64 });
+            }
+            let held = HeldBuffer::hold(f, buffer, false)?;
+            GpuVideoFrame::new(
+                w,
+                h,
+                pixel,
+                color,
+                VideoBuffer::DmaBuf { planes, fourcc: code, modifier },
+                Some(Box::new(move || drop(held))),
+            )
+        } else {
+            let &(name, pixel) = GPU_FORMATS.iter().find(|(n, _)| *n == format)?;
+            // (stage 18) KompozR's decoders' frames: their own colours, dynamic metadata and layout (where the
+            // caps are still the ones the meta was written for)
+            let ours = software_decoder::color_meta(f, buffer).filter(|m| {
+                let name = CString::new(name).unwrap_or_default();
+                m.caps_format == (f.gst_video_format_from_string)(name.as_ptr())
+            });
+            let pixel = ours.and_then(|m| m.layout).unwrap_or(pixel);
+            let dynamic = ours.and_then(|m| m.dynamic);
+            // (stage 18) planar G'B'R': 4:4:4 whose planes are G, B and R, full range
+            let color = if let Some(m) = ours {
+                m.color
+            } else if name.starts_with("GBR") {
+                VideoColor {
+                    matrix: kompoz_media_engine::YCbCrMatrix::Identity,
+                    range: kompoz_media_engine::ColorRange::Full,
+                    ..color
+                }
             } else {
-                let &(name, pixel) = GPU_FORMATS.iter().find(|(n, _)| *n == format)?;
-                // (stage 18) KompozR's decoders' frames: their own colours, dynamic metadata and layout (where the
-                // caps are still the ones the meta was written for)
-                let ours = software_decoder::color_meta(f, buffer).filter(|m| {
-                    let name = CString::new(name).unwrap_or_default();
-                    m.caps_format == (f.gst_video_format_from_string)(name.as_ptr())
-                });
-                let pixel = ours.and_then(|m| m.layout).unwrap_or(pixel);
-                let dynamic = ours.and_then(|m| m.dynamic);
-                // (stage 18) planar G'B'R': 4:4:4 whose planes are G, B and R, full range
-                let color = if let Some(m) = ours {
-                    m.color
-                } else if name.starts_with("GBR") {
-                    VideoColor {
-                        matrix: kompoz_media_engine::YCbCrMatrix::Identity,
-                        range: kompoz_media_engine::ColorRange::Full,
-                        ..color
-                    }
-                } else {
-                    color
-                };
-                let mut planes = if meta.is_null() {
-                    default_planes(pixel, w, h)
-                } else {
-                    let n = ((*meta).n_planes as usize).min(4);
-                    (0..n)
-                        .map(|i| PlaneLayout { offset: (*meta).offset[i], stride: (*meta).stride[i].max(0) as usize })
-                        .collect()
-                };
-                if name == "YV12" && planes.len() == 3 {
-                    planes.swap(1, 2); // (Cr before Cb)
-                }
-                // (stage 20) NVIDIA's decoders' frames in CUDA's memory: handed over where they are
-                if let Some(cuda) = cuda::frame_of(f, buffer, pixel, &planes, (w, h)) {
-                    let mut frame = GpuVideoFrame::new(w, h, pixel, color, VideoBuffer::Cuda { frame: cuda }, None);
-                    frame.quarter_turns = orientation;
-                    frame.mirrored = mirrored;
-                    let shown_w = display_width(w, pixel_aspect_ratio(f, st));
-                    frame.display_size = if orientation & 1 == 1 { (h, shown_w) } else { (shown_w, h) };
-                    return Some(frame);
-                }
-                let held = HeldBuffer::hold(f, buffer, true)?;
-                let mut frame =
-                    GpuVideoFrame::new(w, h, pixel, color, VideoBuffer::Planes { data: Box::new(held), planes }, None);
-                if !frame.planes_fit() {
-                    return None;
-                }
-                frame.dynamic_hdr = dynamic;
-                frame
+                color
             };
-            frame.quarter_turns = orientation;
-            frame.mirrored = mirrored;
-            let shown_w = display_width(w, pixel_aspect_ratio(f, st));
-            frame.display_size = if orientation & 1 == 1 { (h, shown_w) } else { (shown_w, h) };
-            Some(frame)
-        }
+            let mut planes = if meta.is_null() {
+                default_planes(pixel, w, h)
+            } else {
+                let n = ((*meta).n_planes as usize).min(4);
+                (0..n)
+                    .map(|i| PlaneLayout { offset: (*meta).offset[i], stride: (*meta).stride[i].max(0) as usize })
+                    .collect()
+            };
+            if name == "YV12" && planes.len() == 3 {
+                planes.swap(1, 2); // (Cr before Cb)
+            }
+            // (stage 20) NVIDIA's decoders' frames in CUDA's memory: handed over where they are
+            if let Some(cuda) = cuda::frame_of(f, buffer, pixel, &planes, (w, h)) {
+                let mut frame = GpuVideoFrame::new(w, h, pixel, color, VideoBuffer::Cuda { frame: cuda }, None);
+                frame.quarter_turns = orientation;
+                frame.mirrored = mirrored;
+                let shown_w = display_width(w, pixel_aspect_ratio(f, st));
+                frame.display_size = if orientation & 1 == 1 { (h, shown_w) } else { (shown_w, h) };
+                return Some(frame);
+            }
+            let held = HeldBuffer::hold(f, buffer, true)?;
+            let mut frame =
+                GpuVideoFrame::new(w, h, pixel, color, VideoBuffer::Planes { data: Box::new(held), planes }, None);
+            if !frame.planes_fit() {
+                return None;
+            }
+            frame.dynamic_hdr = dynamic;
+            frame
+        };
+        frame.quarter_turns = orientation;
+        frame.mirrored = mirrored;
+        let shown_w = display_width(w, pixel_aspect_ratio(f, st));
+        frame.display_size = if orientation & 1 == 1 { (h, shown_w) } else { (shown_w, h) };
+        Some(frame)
     }
 }

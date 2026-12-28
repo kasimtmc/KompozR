@@ -1,0 +1,74 @@
+// Samples of kompoz-navigationevent's composables: back and forward navigation handled by a screen, and scopes of
+// navigation events.
+package dev.kompozr.navigationevent.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.navigationevent.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(NavigationBackHandler, rememberNavigationEventState)
+@Kompozable
+fun NavigationBackHandlerSample() {
+    var showDetail by remember { mutableStateOf(true) }
+    if (showDetail) {
+        val state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+        // Back (the system gesture, the back key) closes the detail screen.
+        NavigationBackHandler(state = state, onBackCancelled = { }, onBackCompleted = { showDetail = false })
+        // The gesture's progress, as it happens, for an animation of the screen going away.
+        val transition = state.transitionState
+        val progress = if (transition is NavigationEventTransitionState.InProgress) transition.latestEvent.progress else 0f
+        Text("Detail (closing: ${(progress * 100).toInt()}%)")
+    } else {
+        Button(onClick = { showDetail = true }) { Text("Open detail") }
+    }
+}
+
+@Sample(NavigationForwardHandler)
+@Kompozable
+fun NavigationForwardHandlerSample() {
+    val pages = listOf("Welcome", "Features", "Get started")
+    var page by remember { mutableStateOf(0) }
+    val state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    // Forward (a mouse's forward button, a forward swipe) goes to the next page, while there is one.
+    NavigationForwardHandler(
+        state = state,
+        isForwardEnabled = page < pages.size - 1,
+        onForwardCompleted = { page++ },
+    )
+    Text(pages[page], style = MaterialTheme.typography.headlineMedium)
+}
+
+@Sample(NavigationEventHandler)
+@Kompozable
+fun NavigationEventHandlerSample() {
+    var page by remember { mutableStateOf(0) }
+    val state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    // Both ways in one handler: back to the previous page, forward to the next one.
+    NavigationEventHandler(
+        state = state,
+        isForwardEnabled = page < 9,
+        onForwardCompleted = { page++ },
+        isBackEnabled = page > 0,
+        onBackCompleted = { page-- },
+    )
+    Text("Page ${page + 1} of 10")
+}
+
+@Sample(rememberNavigationEventDispatcherOwner)
+@Kompozable
+fun RememberNavigationEventDispatcherOwnerSample() {
+    var sheetOpen by remember { mutableStateOf(true) }
+    Column {
+        Text("Main screen")
+        // The sheet's own navigation scope: while it is enabled, back closes the sheet; disabled, its handlers are
+        // skipped and back goes to the screen around it.
+        val sheetOwner = rememberNavigationEventDispatcherOwner(enabled = sheetOpen)
+        CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides sheetOwner) {
+            val sheetState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+            NavigationBackHandler(state = sheetState, onBackCompleted = { sheetOpen = false })
+            if (sheetOpen) Text("Sheet")
+        }
+    }
+}

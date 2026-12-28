@@ -6,13 +6,13 @@ A composable is a function that describes UI. When state it reads changes, Kompo
 
 `mutableStateOf` makes an observable value; `remember` keeps it across recompositions.
 
-<!-- example: kt/state/counter.kt -->
+<!-- example: kr/state/counter.kr -->
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Counter() {
@@ -56,7 +56,7 @@ In a `#[kompozable]` body, a parameter that takes a lambda (a closure, `impl Fn�
 | `on_click = handler`, `on_click = \|\| …`, `async { … }` | a name, a closure, an `async` block: given as written |
 | `on_click = make_handler()` | a call is its value, as in Kotlin; a call of `()` given by name is an error saying to write braces, `on_click = { vm.save() }` |
 
-The last positional argument of a composable's call goes to its last parameter, Kotlin's trailing lambda: `AppTheme({ … })`. These lambdas capture as the closures below do: `move`, and copies of what they use. The closures written before (`move || …`, `|v| …`) still compile and mean what they meant; write a closure where a lambda takes several parameters (`|a, b| …`) or where a parameter is better named (`|padding| …`).
+The last positional argument of a composable's call, when it is a lambda or closure, goes to the parameter Kotlin's trailing lambda goes to: the last parameter when that takes a function (`AppTheme({ … })`), else the last one that takes a closure as written (`DropdownMenuItem(|| Text("Kopyala"), || copy())`: `on_click`, the parameters after it left to their defaults). A `None` is the parameter's own (`border = None` for an `Option<Option<Dp>>` is the outer `None`, `Some(None)` the inner), a closure given in `Some(Rc::new(…))` is remembered by what it captures as Compose remembers a nullable lambda (the composable taking it is skipped while that stays the same), and the positional arguments of a function or tuple struct that has no builder are taken as its parameters' types, as in a plain call. These lambdas capture as the closures below do: `move`, and copies of what they use. The closures written before (`move || …`, `|v| …`) still compile and mean what they meant; write a closure where a lambda takes several parameters (`|a, b| …`) or where a parameter is better named (`|padding| …`).
 
 A state variable is `let mut` of a remembered state: `mutable_state_of`, `mutable_int_state_of` and the others, `remember_saveable`, `derived_state_of`, `collect_as_state` and the other `…_as_state`, `produce_state`. Then:
 
@@ -81,13 +81,13 @@ Outside a `#[kompozable]` body (a plain function, a trait's method), Rust is pla
 
 A composable that holds no state of its own is easy to reuse and to test: it shows a value and says when it wants it changed. The caller holds the state, and can share it. `rememberSaveable` keeps the value when the app is restarted (after Android ends it in the background, on a hot restart, with `KOMPOZ_STATE_FILE`).
 
-<!-- example: kt/state/hoisting.kt -->
+<!-- example: kr/state/hoisting.kr -->
 ```kotlin
 package guide.state
 
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 // Stateless: shows a value and says when the user wants it changed.
 @Kompozable
@@ -143,14 +143,14 @@ A Rust composable's closure parameter is `impl Fn(…) + 'static`; the macro mak
 
 `LaunchedEffect(key)` runs a coroutine when it enters the composition and again each time its key changes, cancelling the previous one. `derivedStateOf` computes a value from other states and tells its readers only when the result changes. `delay` suspends on the frame clock, so a test can advance it (part 12).
 
-<!-- example: kt/state/effects.kt -->
+<!-- example: kr/state/effects.kr -->
 ```kotlin
 package guide.state
 
 import kotlinx.coroutines.delay
-import plyg.kompozr.foundation.*
-import plyg.kompozr.material3.*
-import plyg.kompozr.runtime.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
 
 @Kompozable
 fun Stopwatch() {
@@ -199,3 +199,7 @@ pub fn Stopwatch() {
 ```
 
 The rest of Compose's runtime is there with Compose's names: `DisposableEffect`, `SideEffect`, `rememberCoroutineScope`, `produceState`, `snapshotFlow`, `rememberUpdatedState`, `CompositionLocal`s, `mutableStateListOf` and `mutableStateMapOf`, `key`, `movableContentOf`. Coroutines are Rust's `async`: `Flow`, `StateFlow`, `SharedFlow`, `Channel`, `Job`, `withTimeout`, `collectAsState`.
+
+## Retained values
+
+`retain { … }` keeps a value as `remember` does, and also while the content that called it is away, if the `RetainedValuesStore` it was retained in is retaining then: when the content comes back, it gets the same object back (not saved and restored, as `rememberSaveable` does), so a player, a cache or a connection lives on while its screen is hidden. Where nothing installed a store, the store is the forgetful one and `retain` is a `remember`. `retainManagedRetainedValuesStore()` with `LocalRetainedValuesStoreProvider(store) { … }` keeps what the content retained while it is gone; `retainRetainedValuesStoreRegistry()` keeps a store per key (`registry.LocalRetainedValuesStoreProvider(key) { … }`) for pages or tabs that come and go. `RetainedEffect(key) { …; onRetire { … } }` runs when its value is retained and cleans up when it is retired, not when its content only leaves for a while. A value implementing `RetainObserver` is told its callbacks (retained, entered, exited, retired, unused) as in Compose; in Rust such a value is retained with `retain_observer` (Kotlin's `retain { … }` of one becomes it), and `retain(keys) { … }` is `retain_keyed`.

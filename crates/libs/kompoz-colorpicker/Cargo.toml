@@ -23,6 +23,7 @@ kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
 
 [dev-dependencies]
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # The color picker test (color_picker_picks_from_the_wheel_and_the_sliders), one thread.
 [[test]]

@@ -1,5 +1,8 @@
 //! A destination's arguments: their types, whether they may be null, their default values (Compose's
 //! `NavArgument`, its builder, `NamedNavArgument`, `navArgument(name) { … }`).
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/navigation/NavArgument.kt` (Copyright 2018 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::nav_type::NavType;
 use crate::saved_state::{SavedState, contains, is_null};

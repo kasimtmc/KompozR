@@ -285,18 +285,6 @@ fn main() {
             return;
         }
         let tests: &[(&str, fn())] = &[("a_page_shows_talks_and_moves", linux::a_page_shows_talks_and_moves)];
-        let mut failed = 0;
-        for (name, test) in tests {
-            if std::panic::catch_unwind(test).is_err() {
-                failed += 1;
-                println!("FAILED {name}");
-            } else {
-                println!("ok     {name}");
-            }
-        }
-        println!("\n{failed} failed");
-        if failed > 0 {
-            std::process::exit(1);
-        }
+        kompoz_test_runner::run(tests);
     }
 }

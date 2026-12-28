@@ -863,6 +863,32 @@ fn display_list_kept_nodes_recheck_quick_rejects_and_culls() {
     assert_eq!(frame(-20.0, 60.0).0, NodeRecording::Fresh);
 }
 
+fn display_list_tells_apart_nodes_a_few_hundred_ids_apart() {
+    // (stage 20) Nodes 8185 and 8420 once had the same key (the combine before SplitMix64's finalizer): node 8420
+    // kept was given node 8185's commands from the last frame (and 178 such pairs among the first 300000 ids). Each
+    // node kept keeps its own, as drawing it records.
+    for (a, b) in [(8420, 8185), (8185, 8420), (8424, 8181), (270566, 270331)] {
+        let mut kept = DisplayList::new();
+        kept.set_keep_nodes(true);
+        let mut fresh = DisplayList::new();
+        for (round, a_color) in [(0, RED), (1, GREEN), (2, GREEN)] {
+            for (list, keep) in [(&mut kept, true), (&mut fresh, false)] {
+                list.begin(Size::new(200.0, 100.0));
+                list.begin_node(1);
+                node(list, None, a, at(0.0, 0.0), keep && round == 2, &mut |g| {
+                    g.fill_round_rect(rect(0.0, 0.0, 50.0, 50.0), CornerRadii::Zero, a_color);
+                });
+                node(list, None, b, at(100.0, 0.0), keep && round > 0, &mut |g| {
+                    g.fill_round_rect(rect(0.0, 0.0, 80.0, 30.0), CornerRadii::Zero, BLUE);
+                });
+                list.end_node();
+                list.end();
+            }
+            assert_eq!(kept.same_frame(&fresh), Ok(()), "nodes {a} and {b}, round {round}");
+        }
+    }
+}
+
 fn display_list_keeps_a_node_moved_again_and_again() {
     // A node kept as it moves, frame after frame, to its parent's top left and away again, records what drawing it
     // records (its translation there, or none at none), its child kept with it.
@@ -942,6 +968,129 @@ fn display_list_keeps_unchanged_nodes_of_a_host() {
 }
 
 // ---- Replay and cover ------------------------------------------------------------------------------------------
+
+fn display_list_tells_where_a_frame_paints() {
+    // (stage 20) What a transparent window's clicks go by on Windows: where a command that draws can touch (its
+    // area through translations and clips), the frame paints; elsewhere nothing, and neither in a fully transparent
+    // layer. Its frame taken for another thread tells the same.
+    let mut list = DisplayList::new();
+    list.begin(Size::new(400.0, 300.0));
+    list.begin_node(1);
+    list.push_translation(at(100.0, 50.0));
+    list.fill_round_rect(rect(0.0, 0.0, 80.0, 40.0), CornerRadii::all(8.0), BLUE); // 100..180, 50..90
+    list.push_clip(rect(0.0, 100.0, 50.0, 20.0));
+    list.fill_round_rect(rect(0.0, 100.0, 200.0, 100.0), CornerRadii::Zero, Color::Red); // clipped: 100..150, 150..170
+    list.pop_clip();
+    list.pop_translation();
+    list.push_layer(rect(300.0, 0.0, 100.0, 100.0), CornerRadii::Zero, 0.0, LayerTransform::Identity);
+    list.fill_round_rect(rect(300.0, 0.0, 100.0, 100.0), CornerRadii::Zero, Color::Black); // in an invisible layer
+    list.pop_layer();
+    list.push_layer(rect(0.0, 250.0, 50.0, 50.0), CornerRadii::Zero, 0.3, LayerTransform::Identity);
+    list.fill_round_rect(rect(0.0, 250.0, 50.0, 50.0), CornerRadii::Zero, Color::Black); // a translucent layer's
+    list.pop_layer();
+    // (a transparent fill draws nothing: not recorded)
+    list.fill_round_rect(rect(200.0, 200.0, 50.0, 50.0), CornerRadii::Zero, Color::Transparent);
+    list.end_node();
+    list.end();
+    let frame = list.frame();
+    for (x, y, paints) in [
+        (140.5, 70.5, true),
+        (100.5, 50.5, false), // outside a round corner
+        (102.5, 56.5, true),  // inside it
+        (60.5, 70.5, false),
+        (120.5, 160.5, true),
+        (220.5, 160.5, false), // clipped away
+        (120.5, 190.5, false),
+        (350.5, 50.5, false), // an invisible layer's
+        (25.5, 275.5, true),
+        (225.5, 225.5, false),
+        (5.5, 5.5, false),
+    ] {
+        assert_eq!(list.paints_at(x, y), paints, "({x}, {y})");
+        assert_eq!(frame.paints_at(x, y), paints, "({x}, {y}): the frame");
+    }
+}
+
+fn display_list_tells_where_shapes_paint() {
+    // (stage 20) Where a frame paints goes by each drawing's shape, not its box: outside a rounded card's corners, a
+    // circle, a rounded or a path clip (or inside one cutting a hole), a triangle, a stroke's inside, an arc's
+    // missing part and a turned square's box's corners, nothing is painted (a pixel's reach past an anti-aliased
+    // edge is); what is in a layer with an effect (a blur spreads it) is its box.
+    let mut list = DisplayList::new();
+    list.begin(Size::new(400.0, 320.0));
+    list.begin_node(1);
+    list.fill_round_rect(rect(0.0, 0.0, 100.0, 60.0), CornerRadii::all(16.0), BLUE); // a card
+    list.fill_round_rect(rect(200.0, 0.0, 60.0, 60.0), CornerRadii::all(30.0), RED); // a circle
+    list.push_clip_round_rect(rect(0.0, 100.0, 100.0, 100.0), CornerRadii::all(40.0), ClipOp::Intersect);
+    list.fill_round_rect(rect(0.0, 100.0, 100.0, 100.0), CornerRadii::Zero, GREEN);
+    list.pop_clip();
+    list.push_clip_round_rect(rect(120.0, 100.0, 60.0, 60.0), CornerRadii::all(30.0), ClipOp::Difference);
+    list.fill_round_rect(rect(120.0, 100.0, 60.0, 60.0), CornerRadii::Zero, GREEN); // a round hole in it
+    list.pop_clip();
+    let mut triangle = Path::new();
+    triangle.move_to(0.0, 0.0);
+    triangle.line_to(60.0, 0.0);
+    triangle.line_to(0.0, 60.0);
+    triangle.close();
+    let black = Brush::from(Color::Black);
+    list.draw_path(&triangle, at(200.0, 100.0), &black, rect(200.0, 100.0, 60.0, 60.0), &PathStroke::default());
+    let mut corner = Path::new();
+    corner.move_to(0.0, 0.0);
+    corner.line_to(60.0, 0.0);
+    corner.line_to(60.0, 60.0);
+    list.draw_path(&corner, at(280.0, 100.0), &black, rect(280.0, 100.0, 60.0, 60.0), &PathStroke::new(4.0));
+    let mut oval = Path::new();
+    oval.add_oval(rect(0.0, 0.0, 60.0, 60.0), PathDirection::CounterClockwise);
+    list.push_clip_path(&oval, at(0.0, 220.0), ClipOp::Intersect);
+    list.fill_round_rect(rect(0.0, 220.0, 60.0, 60.0), CornerRadii::Zero, BLUE);
+    list.pop_clip();
+    list.draw_arc(rect(100.0, 220.0, 60.0, 60.0), 0.0, 90.0, 6.0, RED, false); // a quarter, from 3 o'clock to 6
+    list.push_translation(at(240.0, 240.0));
+    let mut turn = Matrix::new();
+    turn.rotate_z(45.0);
+    list.push_transform(&turn);
+    list.fill_round_rect(rect(0.0, 0.0, 40.0, 40.0), CornerRadii::Zero, BLUE); // a diamond from 240, 240 down
+    list.pop_transform();
+    list.pop_translation();
+    list.push_effect_layer(rect(320.0, 200.0, 60.0, 60.0), &BlurEffect(3.0, 3.0, TileMode::Decal), 1.0);
+    list.fill_round_rect(rect(320.0, 200.0, 60.0, 60.0), CornerRadii::all(30.0), RED); // blurred
+    list.pop_layer();
+    list.end_node();
+    list.end();
+    let frame = list.frame();
+    for (x, y, paints, what) in [
+        (1.5, 1.5, false, "outside the card's corner"),
+        (5.5, 16.5, true, "within its corner's curve"),
+        (50.5, 30.5, true, "the card"),
+        (100.5, 30.5, true, "its anti-aliased edge's pixel"),
+        (101.6, 30.5, false, "past that, in its padded box"),
+        (203.5, 3.5, false, "outside the circle"),
+        (205.5, 30.5, true, "the circle"),
+        (230.5, 30.5, true, "its middle"),
+        (2.5, 102.5, false, "outside the rounded clip"),
+        (50.5, 150.5, true, "inside it"),
+        (150.5, 130.5, false, "in the hole a clip cut"),
+        (121.5, 101.5, true, "around it"),
+        (210.5, 110.5, true, "the triangle"),
+        (250.5, 150.5, false, "past its long side"),
+        (310.5, 100.5, true, "the stroke"),
+        (300.5, 130.5, false, "inside the stroked corner"),
+        (340.5, 130.5, true, "its second side"),
+        (2.5, 222.5, false, "outside the oval path clip"),
+        (30.5, 250.5, true, "inside it"),
+        (159.5, 251.5, true, "the arc's start"),
+        (130.5, 279.5, true, "its end"),
+        (100.5, 250.5, false, "the part of the circle it doesn't draw"),
+        (130.5, 250.5, false, "its middle"),
+        (240.5, 268.5, true, "the diamond's middle"),
+        (260.5, 245.5, false, "its box's corner"),
+        (321.5, 201.5, true, "a blurred circle's box"),
+        (5.5, 305.5, false, "nothing"),
+    ] {
+        assert_eq!(list.paints_at(x, y), paints, "({x}, {y}): {what}");
+        assert_eq!(frame.paints_at(x, y), paints, "({x}, {y}): {what}, the frame");
+    }
+}
 
 fn display_list_leaves_out_what_an_opaque_rect_hides() {
     // An opaque rect square to the screen that covers all of
@@ -1700,18 +1849,19 @@ fn display_list_replays_drop_and_inner_shadows() {
         let s = s.clone();
         Column(modifier = Modifier.padding(20.dp()), move || {
             let r12 = RoundedCornerShape(12.0f32);
-            let drop = Modifier.size_wh(80.dp(), 40.dp()).drop_shadow(r12.clone(), s.clone());
+            let drop = Modifier.size_wh(80.dp(), 40.dp()).drop_shadow(r12.clone(), common::dp_shadow(&s));
             Box(modifier = drop.background_with(RED, r12));
             let hard = Shadow::new(Color::Black, at(1.0, 2.0), 4.0, 0.0);
             let inner = Modifier
                 .size_wh(80.dp(), 40.dp())
                 .background_with(GREEN, RectangleShape)
-                .inner_shadow(CircleShape, hard);
+                .inner_shadow(CircleShape, common::dp_shadow(&hard));
             Box(
                 modifier = inner,
                 content = || Box(modifier = Modifier.size(10.dp()).background_with(BLUE, RectangleShape)),
             );
-            Box(modifier = Modifier.size(30.dp()).drop_shadow(MaterialShapes::Heart().to_shape(0), s.clone()));
+            Box(modifier =
+                Modifier.size(30.dp()).drop_shadow(MaterialShapes::Heart().to_shape(0), common::dp_shadow(&s)));
         });
     }));
     let direct = rule.draw();
@@ -1731,7 +1881,8 @@ fn display_list_keeps_brushed_shadows_whole() {
         kompozable_lambda!(move || {
             let brush = Brush::linear_gradient(&[t.get(), BLUE], Offset::Zero, Offset::Infinite, TileMode::Clamp);
             let shadow = Shadow { offset: at(3.0, 4.0), blur_radius: 6.0, brush: Some(brush), ..Shadow::default() };
-            Box(modifier = moved(Modifier, 20, 20).size(40.dp()).drop_shadow(RectangleShape, shadow));
+            Box(modifier =
+                moved(Modifier, 20, 20).size(40.dp()).drop_shadow(RectangleShape, common::dp_shadow(&shadow)));
         }),
         IntSize::new(400, 400),
     );
@@ -1892,8 +2043,11 @@ tests!(
     display_list_lines_frames_up_by_node_and_replays_an_area,
     display_list_keeps_what_unchanged_nodes_drew,
     display_list_kept_nodes_recheck_quick_rejects_and_culls,
+    display_list_tells_apart_nodes_a_few_hundred_ids_apart,
     display_list_keeps_a_node_moved_again_and_again,
     display_list_keeps_unchanged_nodes_of_a_host,
+    display_list_tells_where_a_frame_paints,
+    display_list_tells_where_shapes_paint,
     display_list_leaves_out_what_an_opaque_rect_hides,
     display_list_replays_every_kind_as_drawn,
     display_list_translations_are_replayed,

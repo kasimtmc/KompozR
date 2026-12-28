@@ -38,11 +38,11 @@
 
 #![allow(unsafe_code)]
 
-use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor, SilenceSkipper};
+use kompoz_media_engine::audio::{AudioEffects, AudioTap, EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
-    UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,
-    unplayable_sound,
+    UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client,
+    set_platform_playback_engine_factory, unplayable_sound,
 };
 use kompoz_media_engine::{
     ChromaSiting, EqualizerBand, ExtensionRendererMode, GpuVideoFrame, HdrMetadata, MediaTrack, PicturePart,
@@ -60,15 +60,19 @@ use std::time::{Duration, Instant};
 
 mod callbacks;
 mod cuda;
+mod export;
 mod gpu_frames;
 mod pipeline;
 mod session;
 mod software_decoder;
 mod software_sound;
+mod typefind_gate;
 
 use callbacks::*;
+pub use export::LinuxExport;
 use gpu_frames::*;
 use session::*;
+use typefind_gate::TypefindGate;
 
 /// (stage 18) How many times KompozR's decoder elements (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`,
 /// `kompoztheoradec`) opened to decode a stream in this process: which decoder played, for tests and diagnostics.
@@ -210,6 +214,7 @@ const EVENT_FLUSH_STOP: c_uint = 5127;
 const EVENT_TAG: c_uint = 20510;
 const EVENT_CAPS: c_uint = 12814;
 const EVENT_SEEK: c_uint = 51201;
+const EVENT_SELECT_STREAMS: c_uint = 66561;
 const EVENT_EOS: c_uint = 28174;
 const EVENT_SEGMENT: c_uint = 17934;
 const PROBE_BUFFER: c_uint = 16;
@@ -397,6 +402,17 @@ functions! {
     gst_mini_object_ref: fn(Ptr) -> Ptr = c"gst_mini_object_ref";
     gst_structure_get_string: fn(Ptr, *const c_char) -> *const c_char = c"gst_structure_get_string";
     gst_buffer_unmap: fn(*mut Buffer, *mut MapInfo) = c"gst_buffer_unmap";
+    // (stage 20) The exports' pipelines (export.rs)
+    gst_pipeline_new: fn(*const c_char) -> Ptr = c"gst_pipeline_new";
+    gst_parse_launch: fn(*const c_char, *mut *mut GError) -> Ptr = c"gst_parse_launch";
+    gst_bus_timed_pop_filtered: fn(Ptr, ClockTime, c_uint) -> Ptr = c"gst_bus_timed_pop_filtered";
+    gst_pad_link: fn(Ptr, Ptr) -> c_int = c"gst_pad_link";
+    gst_element_factory_get_metadata: fn(Ptr, *const c_char) -> *const c_char = c"gst_element_factory_get_metadata";
+    gst_missing_plugin_message_get_description: fn(Ptr) -> *mut c_char = c"gst_missing_plugin_message_get_description";
+    gst_app_src_push_buffer: fn(Ptr, *mut Buffer) -> c_int = c"gst_app_src_push_buffer";
+    gst_app_src_end_of_stream: fn(Ptr) -> c_int = c"gst_app_src_end_of_stream";
+    gst_app_sink_try_pull_sample: fn(Ptr, ClockTime) -> Ptr = c"gst_app_sink_try_pull_sample";
+    gst_app_sink_is_eos: fn(Ptr) -> Gboolean = c"gst_app_sink_is_eos";
     // The app library
     gst_app_sink_set_callbacks: fn(Ptr, *mut AppSinkCallbacks, Ptr, Ptr) = c"gst_app_sink_set_callbacks";
     gst_app_sink_pull_sample: fn(Ptr) -> Ptr = c"gst_app_sink_pull_sample";
@@ -430,6 +446,11 @@ functions! {
     gst_element_class_set_static_metadata: fn(Ptr, *const c_char, *const c_char, *const c_char, *const c_char) = c"gst_element_class_set_static_metadata";
     gst_element_message_full: fn(Ptr, c_uint, u32, c_int, *mut c_char, *mut c_char, *const c_char, *const c_char, c_int) = c"gst_element_message_full";
     gst_object_get_parent: fn(Ptr) -> Ptr = c"gst_object_get_parent";
+    // (stage 20) typefind_gate.rs: `have-type`'s emission hook
+    g_type_from_name: fn(*const c_char) -> GType = c"g_type_from_name";
+    g_signal_lookup: fn(*const c_char, GType) -> c_uint = c"g_signal_lookup";
+    g_signal_add_emission_hook: fn(c_uint, u32, unsafe extern "C" fn(Ptr, c_uint, Ptr, Ptr) -> Gboolean, Ptr, Ptr) -> c_ulong = c"g_signal_add_emission_hook";
+    g_value_get_object: fn(Ptr) -> Ptr = c"g_value_get_object";
     gst_structure_get_value: fn(Ptr, *const c_char) -> Ptr = c"gst_structure_get_value";
     gst_value_array_get_size: fn(Ptr) -> c_uint = c"gst_value_array_get_size";
     gst_value_array_get_value: fn(Ptr, c_uint) -> Ptr = c"gst_value_array_get_value";
@@ -714,6 +735,13 @@ struct State {
     reported_height: i32,
     /// A selection waits for playback (see `send_selection_locked`).
     selection_deferred: bool,
+    /// (stage 20) The select-streams event sent whose switch isn't done yet (its seqnum; 0: none). Until its
+    /// STREAMS_SELECTED, a flushing seek waits in `held_seek`: adaptivedemux2 takes a seek meeting a track switch
+    /// it hasn't finished into a deadlock (the seek waiting forever on its output task or its lock, the pipeline's
+    /// state lock held).
+    selection_seqnum: u32,
+    /// A flushing seek made while a selection is in flight (`GstEvent*`, owned; 0: none), sent once it is done.
+    held_seek: usize,
     /// (stage 17 V6a) An adaptive stream's video variants as its manifest lists them (width, height, bitrate, and the
     /// bitrate its demuxer compares with its range: HLS's AVERAGE-BANDWIDTH when given): its
     /// `v:` tracks.
@@ -739,6 +767,8 @@ struct State {
 struct Shared {
     lib: &'static Lib,
     pipeline: Ptr,
+    /// (stage 20) Its typefinds held while a change of its state up runs (see [`TypefindGate`]).
+    typefinds: Arc<TypefindGate>,
     /// The app sink frames reach (owned), or null for an audio player.
     video_sink: Ptr,
     /// (stage 17 V7) The video bin the app sink is in (owned), playbin3's video sink unless a native layer's is.
@@ -1036,6 +1066,7 @@ fn open_session(
         let shared = Arc::new(Shared {
             lib,
             pipeline,
+            typefinds: TypefindGate::new(lib, pipeline),
             video_sink,
             video_bin: if video_bin.is_null() { video_bin } else { (f.gst_object_ref)(video_bin) },
             native: Mutex::new(None),
@@ -1088,6 +1119,8 @@ fn open_session(
                 reported_width: 0,
                 reported_height: 0,
                 selection_deferred: false,
+                selection_seqnum: 0,
+                held_seek: 0,
                 variants: Vec::new(),
                 variant_mime: None,
                 variant_choice: -1,
@@ -1179,7 +1212,9 @@ fn open_session(
             session.shared.post_application(c"kompoz-missing");
         } else if session.shared.color.refused.is_some() {
             session.shared.post_application(c"kompoz-refused");
-        } else if (f.gst_element_set_state)(pipeline, STATE_PAUSED) == STATE_CHANGE_FAILURE {
+        } else if session.shared.typefinds.up(|| (f.gst_element_set_state)(pipeline, STATE_PAUSED))
+            == STATE_CHANGE_FAILURE
+        {
             media_log(|| format!("{uri}: the pipeline didn't start"));
         }
         media_log(|| format!("open {uri} audio_only={audio_only}"));
@@ -1244,13 +1279,30 @@ impl PlaybackEngine for GstEngine {
     }
 }
 
-/// The frame of `uri` containing `position_ms`, turned as displayed (a pipeline of its own, paused there).
-fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+/// The frame of `uri` containing `position_ms` (an accurate seek), or (stage 20, [`SeekMode::CLOSEST_SYNC`]) its key
+/// frame nearest it, turned as displayed (a pipeline of its own, paused there; KompozR's decoders where GStreamer has
+/// none for the stream). The key frame of a file KompozR's demuxer reads is found by its coded frames
+/// ([`key_frame_near`](kompoz_media_engine::software_video::key_frame_near)) and sought to exactly: a demuxer's
+/// key-unit seek snaps by the container's index, and a WebM whose one cue point is its start snapped every time to
+/// its first frame; other media take that key-unit seek, snapping to the nearest.
+fn decode_frame(uri: &str, position_ms: i64, mode: SeekMode, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
     let lib = lib().ok()?;
     let f = &lib.f;
     let (gst_uri, _, missing) = engine_uri(f, uri);
     if missing {
         return None;
+    }
+    let mut target_ns = position_ms.max(0) * MSECOND as i64;
+    let mut landing = SEEK_ACCURATE;
+    if mode == SeekMode::CLOSEST_SYNC {
+        let file = kompoz_media_engine::http::local_path(&kompoz_media_engine::downloads::playable_uri(uri));
+        let key = file.and_then(|path| std::fs::File::open(path).ok()).and_then(|file| {
+            kompoz_media_engine::software_video::key_frame_near(Box::new(file), position_ms.max(0) * 1000)
+        });
+        match key {
+            Some(us) => target_ns = us * 1000,
+            None => landing = SEEK_KEY_UNIT | SEEK_SNAP_NEAREST,
+        }
     }
     // SAFETY: a pipeline of its own, made, run to its preroll, read and stopped here; its references released.
     unsafe {
@@ -1288,18 +1340,14 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
             std::ptr::null_mut(),
             0,
         );
+        let typefinds = TypefindGate::new(lib, pipeline);
         let mut sample: Ptr = std::ptr::null_mut();
-        if (f.gst_element_set_state)(pipeline, STATE_PAUSED) != STATE_CHANGE_FAILURE
+        if typefinds.up(|| (f.gst_element_set_state)(pipeline, STATE_PAUSED)) != STATE_CHANGE_FAILURE
             && (f.gst_element_get_state)(pipeline, std::ptr::null_mut(), std::ptr::null_mut(), 10 * SECOND)
                 == STATE_CHANGE_SUCCESS
         {
-            if position_ms > 0 {
-                (f.gst_element_seek_simple)(
-                    pipeline,
-                    FORMAT_TIME,
-                    SEEK_FLUSH | SEEK_ACCURATE,
-                    position_ms * MSECOND as i64,
-                );
+            if target_ns > 0 {
+                (f.gst_element_seek_simple)(pipeline, FORMAT_TIME, SEEK_FLUSH | landing, target_ns);
                 (f.gst_element_get_state)(pipeline, std::ptr::null_mut(), std::ptr::null_mut(), 10 * SECOND);
             }
             sample = (f.gst_app_sink_try_pull_preroll)(sink, 5 * SECOND);
@@ -1375,17 +1423,19 @@ pub fn gstreamer_available() -> bool {
     lib().is_ok()
 }
 
-/// Linux's media engine, set as the platform starts (on the UI thread): GStreamer where it is installed (loaded when
+/// Linux's media engine, set as the platform starts (the process's, every thread's): GStreamer where it is installed (loaded when
 /// the first media opens), else every open failing with an error saying it isn't; `KOMPOZ_MEDIA_AUDIO_SINK` names
 /// the sink the sound goes to instead of the desktop's (`fakeaudiosink` where there is no sound device). The media
-/// modules fetch their side files (subtitles) with the images' HTTP client.
+/// modules fetch their side files (subtitles) with the images' HTTP client. (stage 20) The media transformer's
+/// exports go through GStreamer too ([`LinuxExport`]).
 pub fn install_media_engine() {
     set_media_http_client(Some(kompoz_platform_sys::http::http_get));
+    kompoz_media_engine::export::set_export_platform(Some(Arc::new(LinuxExport)));
     // (stage 17 V6a) The downloads, fetched with libcurl (the adaptive streams' formats — variants, events — are their
     // libraries', registered as they are linked).
     crate::downloads::install_desktop_downloads(std::sync::Arc::new(crate::downloads::CurlHttp));
     let sink = std::env::var("KOMPOZ_MEDIA_AUDIO_SINK").ok().filter(|s| !s.is_empty());
-    set_playback_engine_factory(Some(Rc::new(move |config: &EngineConfig| {
+    set_platform_playback_engine_factory(Some(Arc::new(move |config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
                 as Rc<dyn PlaybackEngine>;

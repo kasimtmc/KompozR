@@ -1,7 +1,10 @@
 //! Where the MediaCodec engine reads a media from, and its extractors made over it: a file (a path, a `file:` URI),
 //! a descriptor another app passed (`fd:N`, or a `content://` URI opened by its provider: an "open with"), an asset
 //! of the APK (`asset:///`: its descriptor where it is stored uncompressed, else its bytes), or an http(s) URL (read
-//! range by range through Java's HttpURLConnection, the session's headers on every request). Every extractor of a session is made and used by
+//! range by range through Java's HttpURLConnection, the session's headers on every request; (stage 20) or, where its
+//! server tells no length or serves no ranges — a live stream served as one progressive file, a fragmented MP4 sent
+//! in chunks —, read as it arrives on its one connection, asked for without a range as Media3 does: kompoz-media-
+//! engine's `progressive` stream, which a thread of its own fills). Every extractor of a session is made and used by
 //! its player thread alone (a descriptor's reads are positioned: extractors over one file don't disturb each other).
 //!
 //! An FFI module: its `unsafe` is here, each block saying why it holds.
@@ -10,6 +13,7 @@
 
 use super::ffi::*;
 use kompoz_media_engine::SessionErrorKind;
+use kompoz_media_engine::progressive::{ProgressiveReader, ProgressiveStream};
 use std::ffi::{CString, c_void};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -26,17 +30,26 @@ pub fn set_asset_manager(manager: *mut AAssetManager) {
 pub enum Source {
     /// A descriptor (ours, closed when the source goes), the media from `offset`, `length` bytes.
     Fd { fd: i32, offset: i64, length: i64 },
-    /// An http(s) URL, read range by range (Java's HttpURLConnection) with the session's headers, `length` bytes
-    /// (none: unknown).
+    /// An http(s) URL of a known length whose server serves ranges, read range by range (Java's HttpURLConnection)
+    /// with the session's headers.
     Http(Arc<HttpMedia>),
+    /// (stage 20) An http(s) URL read as it arrives (no length told, or no ranges served: a live stream), on the
+    /// connection `handle` (closed with the source).
+    Live { reader: ProgressiveReader, handle: i64 },
     /// Bytes in memory (a compressed asset's).
     Memory(Arc<Vec<u8>>),
 }
 
 impl Drop for Source {
     fn drop(&mut self) {
-        if let Source::Fd { fd, .. } = self {
-            close_fd(*fd);
+        match self {
+            Source::Fd { fd, .. } => close_fd(*fd),
+            // (the stream closed, then its connection: a read waiting on it fails at once)
+            Source::Live { reader, handle } => {
+                reader.stream().close();
+                super::http_close(*handle);
+            }
+            _ => {}
         }
     }
 }
@@ -68,16 +81,7 @@ impl Source {
     pub fn open(uri: &str, headers: &[u8]) -> Result<Source, SourceError> {
         let lower = uri.to_ascii_lowercase();
         if lower.starts_with("http://") || lower.starts_with("https://") {
-            return match super::http_length(uri, headers) {
-                -1 => Err((SessionErrorKind::Network, format!("{uri} can't be reached"))),
-                -2 => Err((SessionErrorKind::Source, format!("{uri}: the server refused it"))),
-                n => Ok(Source::Http(Arc::new(HttpMedia {
-                    url: uri.to_string(),
-                    headers: headers.to_vec(),
-                    length: (n >= 0).then_some(n),
-                    blocks: std::sync::Mutex::new(Vec::new()),
-                }))),
-            };
+            return Source::http(uri, headers);
         }
         if let Some(n) = uri.strip_prefix("fd://").or_else(|| uri.strip_prefix("fd:")) {
             let fd: i32 =
@@ -104,6 +108,52 @@ impl Source {
         };
         let fd = open_read(&path).ok_or_else(|| (SessionErrorKind::Source, format!("{path} can't be opened")))?;
         Ok(Source::Fd { fd, offset: 0, length: fd_size(fd) })
+    }
+
+    /// (stage 20) An http(s) URL, asked for with no range (Media3's first request): read as it arrives on this
+    /// connection where its server tells no length or serves no ranges, else by ranges (the connection closed).
+    fn http(uri: &str, headers: &[u8]) -> Result<Source, SourceError> {
+        use kompoz_media_engine::http::HttpHead;
+        let (handle, status, total_length, accepts_ranges) = super::http_open(uri, headers)
+            .ok_or_else(|| (SessionErrorKind::Network, format!("{uri} can't be reached")))?;
+        if !(200..300).contains(&status) {
+            return Err((SessionErrorKind::Source, format!("{uri}: the server refused it (HTTP {status})")));
+        }
+        let head = HttpHead { status, total_length, accepts_ranges, ..HttpHead::default() };
+        match total_length.filter(|_| !kompoz_media_engine::progressive::is_progressive(&head)) {
+            Some(length) => {
+                super::http_close(handle);
+                Ok(Source::Http(Arc::new(HttpMedia {
+                    url: uri.to_string(),
+                    headers: headers.to_vec(),
+                    length: i64::try_from(length).unwrap_or(i64::MAX),
+                    blocks: std::sync::Mutex::new(Vec::new()),
+                })))
+            }
+            None => {
+                let stream = ProgressiveStream::new();
+                let reader = stream.reader();
+                let feeding = std::thread::Builder::new().name("kompoz-media-http".into()).spawn(move || {
+                    // (attached to the VM for the thread's life: the Java calls need it)
+                    let _ = super::super::thread_env();
+                    feed(&stream, handle);
+                    super::http_close(handle);
+                });
+                if feeding.is_err() {
+                    super::http_close(handle);
+                    return Err((SessionErrorKind::Unknown, format!("{uri}: no thread to read it on")));
+                }
+                Ok(Source::Live { reader, handle })
+            }
+        }
+    }
+
+    /// (stage 20) The stream an http(s) source is read as it arrives through, if it is.
+    pub fn stream(&self) -> Option<&Arc<ProgressiveStream>> {
+        match self {
+            Source::Live { reader, .. } => Some(reader.stream()),
+            _ => None,
+        }
     }
 
     fn asset(name: &str) -> Result<Source, SourceError> {
@@ -149,6 +199,7 @@ impl Source {
             // SAFETY: a live extractor; the descriptor ours (the extractor duplicates it).
             Source::Fd { fd, offset, length } => unsafe { AMediaExtractor_setDataSourceFd(e.0, *fd, *offset, *length) },
             Source::Http(media) => custom_source(&mut e, Box::new(Reader::Http(media.clone()))),
+            Source::Live { reader, .. } => custom_source(&mut e, Box::new(Reader::Live(reader.clone()))),
             Source::Memory(bytes) => custom_source(&mut e, Box::new(Reader::Memory(bytes.clone()))),
         };
         if status != AMEDIA_OK {
@@ -161,6 +212,23 @@ impl Source {
     }
 }
 
+/// (stage 20) Reads connection `handle`'s body into `stream` until it ends, fails, or the stream is closed.
+fn feed(stream: &ProgressiveStream, handle: i64) {
+    const PART: i32 = 64 * 1024;
+    loop {
+        match super::http_stream_read(handle, PART) {
+            Some(bytes) if bytes.is_empty() => return stream.finish(),
+            Some(bytes) => {
+                if !stream.push(&bytes) {
+                    return;
+                }
+            }
+            None if stream.is_closed() => return,
+            None => return stream.fail("the connection failed"),
+        }
+    }
+}
+
 /// The size of the blocks an http(s) media is read in, and how many are kept.
 const BLOCK: i64 = 512 * 1024;
 const KEPT_BLOCKS: usize = 6;
@@ -170,7 +238,7 @@ const KEPT_BLOCKS: usize = 6;
 pub struct HttpMedia {
     url: String,
     headers: Vec<u8>,
-    length: Option<i64>,
+    length: i64,
     /// The blocks read last, by their offsets (the most recent last).
     blocks: std::sync::Mutex<Vec<(i64, Arc<Vec<u8>>)>>,
 }
@@ -196,7 +264,7 @@ impl HttpMedia {
 
     /// Reads into `buffer` from `offset`: how many bytes (0 at the end, -1 on a failure).
     fn read_at(&self, offset: i64, buffer: &mut [u8]) -> isize {
-        if self.length.is_some_and(|l| offset >= l) {
+        if offset >= self.length {
             return 0;
         }
         let mut done = 0usize;
@@ -223,6 +291,8 @@ impl HttpMedia {
 enum Reader {
     Memory(Arc<Vec<u8>>),
     Http(Arc<HttpMedia>),
+    /// (stage 20) A stream read as it arrives: a read waits for its bytes (fewer only where it ended).
+    Live(ProgressiveReader),
 }
 
 /// A reader of a source's bytes of its own (its descriptor duplicated, its bytes shared), for the container's own
@@ -236,6 +306,7 @@ enum Owned {
     Fd { fd: i32, offset: i64, length: i64 },
     Memory(Arc<Vec<u8>>),
     Http(Arc<HttpMedia>),
+    Live(ProgressiveReader),
 }
 
 impl Drop for SourceReader {
@@ -259,6 +330,7 @@ impl Source {
             }
             Source::Memory(bytes) => Owned::Memory(bytes.clone()),
             Source::Http(media) => Owned::Http(media.clone()),
+            Source::Live { reader, .. } => Owned::Live(reader.clone()),
         };
         Some(SourceReader { from, at: 0 })
     }
@@ -269,7 +341,8 @@ impl SourceReader {
         match &self.from {
             Owned::Fd { length, .. } => Some(*length as u64),
             Owned::Memory(b) => Some(b.len() as u64),
-            Owned::Http(m) => m.length.map(|l| l as u64),
+            Owned::Http(m) => Some(m.length as u64),
+            Owned::Live(_) => None,
         }
     }
 }
@@ -293,6 +366,7 @@ impl std::io::Read for SourceReader {
                 n if n >= 0 => n as usize,
                 _ => return Err(std::io::Error::other("the HTTP read failed")),
             },
+            Owned::Live(reader) => reader.read_available(self.at, buf),
         };
         self.at += n as u64;
         Ok(n)
@@ -334,13 +408,15 @@ fn custom_source(e: &mut Extractor, reader: Box<Reader>) -> media_status_t {
                 n as isize
             }
             Reader::Http(media) => media.read_at(offset, buffer),
+            Reader::Live(reader) => reader.read_at(offset as u64, buffer) as isize,
         }
     }
     unsafe extern "C" fn get_size(user: *mut c_void) -> isize {
         // SAFETY: as above.
         match unsafe { &*(user as *const Reader) } {
             Reader::Memory(bytes) => bytes.len() as isize,
-            Reader::Http(media) => media.length.map_or(-1, |l| l as isize),
+            Reader::Http(media) => media.length as isize,
+            Reader::Live(_) => -1,
         }
     }
     unsafe extern "C" fn close(user: *mut c_void) {

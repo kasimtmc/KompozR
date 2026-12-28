@@ -2,7 +2,7 @@
 //! the FlexBox, Grid and FlowRow parts of `layouts_as_compose_writes_them` (`config = { … }` on their scopes,
 //! `flex { grow(1f) }`, `1.fr`, `gridItem(row =, column =)`, FlowRow's arrangement), its marquee by name, a ripple
 //! through `LocalIndication provides ripple()`, through `kompoz!`; FlowColumn with its overflow indicator,
-//! ContextualFlowRow, BasicTooltipBox and a FlexBox config by the constraints from a `.kt` file (kompoz_file!). The
+//! ContextualFlowRow, BasicTooltipBox and a FlexBox config by the constraints from a `.kr` file (kompoz_file!). The
 //! same layouts the Rust syntax's tests check
 //! (crates/core/kompoz-foundation/tests/{flow_layout,flex_box,grid,marquee,tooltip}.rs,
 //! crates/libs/kompoz-material-ripple/tests/ripple.rs).
@@ -126,7 +126,7 @@ fn a_ripple_through_local_indication() {
     assert!(circles(&rule.draw()).is_empty());
 }
 
-// ---- From a .kt file ---------------------------------------------------------------------------------------------
+// ---- From a .kr file ---------------------------------------------------------------------------------------------
 
 /// Under the anchor, its left edge lined up with it.
 struct Below;
@@ -141,7 +141,7 @@ fn below() -> Rc<dyn PopupPositionProvider> {
     Rc::new(Below)
 }
 
-kompoz_file!("tests/kt/layouts.kt");
+kompoz_file!("tests/kr/layouts.kr");
 
 fn flow_column_contextual_flow_row_and_a_tooltip_from_a_kt_file() {
     let rule = KompozTestRule::with_viewport(MoreLayouts, IntSize::new(400, 800));

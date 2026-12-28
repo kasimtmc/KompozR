@@ -47,7 +47,7 @@ fn structs_by_name() {
 
 // ---- another_files_composables, cpp_calls_the_modules_kotlin -----------------------------------------------------
 
-kompoz_file!("tests/kt/stickers.kt");
+kompoz_file!("tests/kr/stickers.kr");
 
 kompoz! {
     // (another file's composable, by name and with its defaults; its local read and provided)

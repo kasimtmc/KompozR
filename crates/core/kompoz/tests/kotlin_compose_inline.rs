@@ -3,7 +3,7 @@
 //! `PathData`, `ImageVector.Builder`'s `group`/`path` (through their builders: named arguments; the builder's name
 //! Compose's default), `takeOrElse` (DpOffset's and DpSize's too), `TextFieldState.edit` (the state being edited
 //! while its lambda is suspended), `MutatorMutex.tryMutate` (the lock held meanwhile). The lambdas really suspend: the
-//! coroutine is seen part way. And in a `.kt` file (kompoz_file!): `withLink`, `takeOrElse`, `TextFieldState.edit`, a
+//! coroutine is seen part way. And in a `.kr` file (kompoz_file!): `withLink`, `takeOrElse`, `TextFieldState.edit`, a
 //! `withStyle` whose lambda doesn't suspend left plain.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -111,7 +111,7 @@ kompoz! {
     }
 }
 
-kompoz_file!("tests/kt/compose_inline.kt");
+kompoz_file!("tests/kr/compose_inline.kr");
 
 // A draw scope in a coroutine, as Kotlin holds it (a reference: Rust's `&mut DrawScope<'_>`, given on reborrowed): a
 // parameter of it, `with(scope)`, extension functions of it plain and suspending, the transforms' suspending twins

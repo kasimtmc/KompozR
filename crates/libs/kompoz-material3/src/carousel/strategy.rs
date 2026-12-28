@@ -1,4 +1,7 @@
 //! A carousel's keylines corrected for scroll offset and content padding (Compose's internal `Strategy.kt`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/carousel/Strategy.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::keyline_list::{Keyline, KeylineList, keyline_list_of_pivot, lerp_keyline_list};
 use kompoz_graphics::lerp as lerp_float;

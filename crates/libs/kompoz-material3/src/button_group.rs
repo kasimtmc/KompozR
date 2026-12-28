@@ -9,6 +9,9 @@
 //!
 //! The scope's modifiers (Kotlin's member extensions `Modifier.weight(…)`, `Modifier.animateWidth(…)`,
 //! `Modifier.align(…)`) are its methods taking the modifier they extend.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/ButtonGroup.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::button::{Button, ButtonDefaults};
 use crate::icon::VectorIcon;

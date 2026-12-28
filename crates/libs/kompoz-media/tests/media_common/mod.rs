@@ -351,7 +351,7 @@ pub fn an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say(engine: Rc<dyn P
     assert_eq!((seen.colour, seen.bars), ('b', false), "the whole picture, no bars: {frame:?}");
     assert!(same_shape(seen.shown, (320, 180)), "handed 16:9: {frame:?}");
     let decoder = engine.frame_decoder().expect("frames decoded");
-    let thumbnail = decoder(&clip, 500, &BTreeMap::new()).expect("a thumbnail's frame");
+    let thumbnail = decoder(&clip, 500, SeekMode::EXACT, &BTreeMap::new()).expect("a thumbnail's frame");
     let seen = look(&thumbnail);
     println!("  anamorphic.mp4's thumbnail: {thumbnail:?}, {seen:?}");
     assert_eq!((seen.colour, seen.bars), ('b', false), "the thumbnail's whole picture: {thumbnail:?}");
@@ -487,14 +487,37 @@ pub fn headers_go_with_http_requests(engine: Rc<dyn PlaybackEngine>, x: &Expect)
 }
 
 pub fn a_thumbnail_is_the_frame_at_its_time(engine: Rc<dyn PlaybackEngine>, x: &Expect) {
+    const EXACT: SeekMode = SeekMode::EXACT;
+    const SYNC: SeekMode = SeekMode::CLOSEST_SYNC;
     let decoder = engine.frame_decoder().expect("frames decoded");
-    let frame = decoder(&x.clip.display().to_string(), 1_500, &BTreeMap::new()).expect("a frame");
-    assert_eq!((frame.width, frame.height), (320, 240));
-    assert_eq!(frame.rgba.len(), 320 * 240 * 4);
-    assert!(frame.rgba.chunks(4).take(10).all(|px| px[0] > 150 && px[3] == 255), "a light bar at the top left");
-    let turned = decoder(&fixtures().join("rotated.mp4").display().to_string(), 0, &BTreeMap::new()).expect("a frame");
-    assert_eq!((turned.width, turned.height), (48, 64), "turned as shown");
-    assert!(decoder(&fixtures().join("no-such-file.mp4").display().to_string(), 0, &BTreeMap::new()).is_none());
+    let fixture = |name: &str| fixtures().join(name).display().to_string();
+    // (stage 20) Either way, a frame of the bars: the one containing the time, or the key frame nearest it (one
+    // every 0.5 s).
+    for (ms, mode) in [(1_500, EXACT), (0, SYNC), (1_400, SYNC)] {
+        let frame = decoder(&x.clip.display().to_string(), ms, mode, &BTreeMap::new()).expect("a frame");
+        assert_eq!((frame.width, frame.height), (320, 240), "{ms} {mode:?}");
+        assert_eq!(frame.rgba.len(), 320 * 240 * 4);
+        assert!(
+            frame.rgba.chunks(4).take(10).all(|px| px[0] > 150 && px[3] == 255),
+            "a light bar at the top left ({ms} {mode:?})"
+        );
+    }
+    for mode in [EXACT, SYNC] {
+        let turned = decoder(&fixture("rotated.mp4"), 0, mode, &BTreeMap::new()).expect("a frame");
+        assert_eq!((turned.width, turned.height), (48, 64), "turned as shown ({mode:?})");
+    }
+    assert!(decoder(&fixture("no-such-file.mp4"), 0, EXACT, &BTreeMap::new()).is_none());
+    // (stage 20) The key frame nearest the time (sw-vp9.webm: 10 fps, a key frame every 10 frames; a white bar
+    // 8 × (n + 1) wide on frame n, rows 64 to 87), by whichever decoder the engine takes for it.
+    let frame_number = |rgba: &[u8]| {
+        let white = (0..160).take_while(|&x| rgba[(76 * 160 + x) * 4] > 160).count() as i64;
+        (white + 4) / 8 - 1
+    };
+    for (ms, mode, want) in [(1_250, EXACT, 12), (1_250, SYNC, 10), (700, SYNC, 10), (300, SYNC, 0)] {
+        let frame = decoder(&fixture("sw-vp9.webm"), ms, mode, &BTreeMap::new()).expect("a frame of sw-vp9.webm");
+        assert_eq!((frame.width, frame.height), (160, 96));
+        assert_eq!(frame_number(&frame.rgba), want, "sw-vp9.webm at {ms} ({mode:?})");
+    }
 }
 
 /// What `probe_media` is expected to find with an engine.
@@ -683,6 +706,53 @@ pub fn audio_effects_change_the_sound_and_its_level(engine: Rc<dyn PlaybackEngin
     assert_eq!(p.error(), None);
 }
 
+/// (stage 20) The player's tap (what kompoz-audio-spectrum analyses): nothing heard until it is observed; then the
+/// sound heard at the engine's heard clock — the fixture's 440 Hz tone at its level while the position is in the
+/// tone, silence once it is in the silence after a seek; nothing once it is let go.
+pub fn the_audio_tap_holds_the_sound_heard(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
+    let wav = silences_wav(dir);
+    let t = Player::new(engine);
+    let p = &t.player;
+    t.open(&wav.display().to_string(), PLAY);
+    assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+    if no_sound_device(p) {
+        return;
+    }
+    assert_eq!(p.error(), None);
+    let window = RefCell::new(vec![0.0f32; 2048]);
+    t.wait(Duration::from_millis(300));
+    assert_eq!(p.heard_audio(&mut window.borrow_mut()), None, "not observed: nothing kept");
+    let observer = p.audio_tap().observe();
+    // (the frequency by the zero crossings, the RMS level in dBFS)
+    let measure = |w: &[f32], rate: u32| {
+        let crossings = w.windows(2).filter(|s| (s[0] < 0.0) != (s[1] < 0.0)).count();
+        let hz = crossings as f32 / 2.0 / (w.len() as f32 / rate as f32);
+        let rms = (w.iter().map(|s| s * s).sum::<f32>() / w.len() as f32).sqrt();
+        (hz, 20.0 * rms.max(1e-9).log10())
+    };
+    let tone = |p: &MediaPlaybackState| {
+        let mut w = window.borrow_mut();
+        p.heard_audio(&mut w).is_some_and(|rate| {
+            let (hz, db) = measure(&w, rate);
+            (hz - 440.0).abs() < 15.0 && (db - test_engine::TONE_WAV_LEVEL_DB).abs() < 1.5
+        })
+    };
+    let heard_tone = t.until(Duration::from_secs(3), |p| p.current_time() > 0.6 && tone(p));
+    let rate = p.heard_audio(&mut window.borrow_mut());
+    let measured = measure(&window.borrow(), rate.unwrap_or(1));
+    assert!(heard_tone, "the tone heard (rate {rate:?}: {measured:?} at {} s)", p.current_time());
+    // In the silence (5 s): silence heard.
+    p.seek_to_millis(5_000);
+    let silent = |p: &MediaPlaybackState| {
+        let mut w = window.borrow_mut();
+        p.current_time() > 5.2 && p.heard_audio(&mut w).is_some_and(|_| w.iter().all(|s| s.abs() < 1e-3))
+    };
+    assert!(t.until(Duration::from_secs(4), silent), "the silence heard at {} s", p.current_time());
+    drop(observer);
+    assert_eq!(p.heard_audio(&mut window.borrow_mut()), None, "let go: nothing kept");
+    assert_eq!(p.error(), None);
+}
+
 /// `skipSilence`: the silence of the fixture is skipped (its 3 s pass in less than 2), the tones play as they are,
 /// the tone after it heard.
 pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
@@ -708,22 +778,38 @@ pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
     // engine takes to start (AVFoundation's 0.2–0.4 s on CI's runner were counted against an 8 s budget).
     let (into, out_of) = (Rc::new(Cell::new(None)), Rc::new(Cell::new(None)));
     let (i, o) = (into.clone(), out_of.clone());
+    // (the furthest position seen and when: what a playback that doesn't end got to)
+    let furthest = Rc::new(Cell::new((0.0f64, Duration::ZERO)));
+    let f = furthest.clone();
+    // (ended at least once: a second end between two looks is told as such below, not waited out as no end)
+    let did_end = t.until(Duration::from_secs(12), |p| {
+        let at = p.current_time();
+        if at > f.get().0 {
+            f.set((at, started.elapsed()));
+        }
+        if at >= 4.0 && i.get().is_none() {
+            i.set(Some(Instant::now()));
+        }
+        if at >= 7.0 && o.get().is_none() {
+            o.set(Some(Instant::now()));
+        }
+        if at > 7.1 && p.output_level_db().is_some_and(|l| l > -20.0) {
+            h.set(true);
+        }
+        ended.get() >= 1
+    });
+    let (at, when) = furthest.get();
     assert!(
-        t.until(Duration::from_secs(12), |p| {
-            let at = p.current_time();
-            if at >= 4.0 && i.get().is_none() {
-                i.set(Some(Instant::now()));
-            }
-            if at >= 7.0 && o.get().is_none() {
-                o.set(Some(Instant::now()));
-            }
-            if at > 7.1 && p.output_level_db().is_some_and(|l| l > -20.0) {
-                h.set(true);
-            }
-            ended.get() == 1
-        }),
-        "ends"
+        did_end,
+        "ends: not in 12 s; furthest at {at:.2} s ({when:?} in), now at {:.2} s, playing {}, into the silence {:?}, \
+         out of it {:?}, error {:?}",
+        p.current_time(),
+        p.is_playing(),
+        into.get().map(|i| i - started),
+        out_of.get().map(|o| o - started),
+        p.error(),
     );
+    assert_eq!(ended.get(), 1, "the end told once");
     let took = started.elapsed();
     let (Some(into), Some(out_of)) = (into.get(), out_of.get()) else { panic!("played through the silence") };
     let silence = out_of - into;
@@ -737,23 +823,11 @@ pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
 
 /// Runs `tests` (filtered by the command line's words), printing each one's outcome; exits 1 if one failed.
 pub fn run(tests: Vec<(&str, Box<dyn Fn()>)>) {
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
+    let mut run = kompoz_test_runner::Runner::new().start();
     for (name, test) in &tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(test)).is_err() {
-            failed += 1;
-            println!("FAILED {name}");
-        } else {
-            println!("ok     {name}");
-        }
+        run.test(name, test);
     }
-    println!("\n{failed} failed");
-    if failed > 0 {
-        std::process::exit(1);
-    }
+    run.finish().exit_if_failed();
 }
 
 pub mod streams;

@@ -336,8 +336,8 @@ fn lateinit_properties() {
 
 // ---- try_as_a_value_and_throw ------------------------------------------------------------------------------------
 
-// (in a .kt file: Rust's lexer reads `"iki söz"` in `kompoz! { … }` as a literal of a reserved prefix)
-kompoz_file!("tests/kt/try_forms.kt");
+// (in a .kr file: Rust's lexer reads `"iki söz"` in `kompoz! { … }` as a literal of a reserved prefix)
+kompoz_file!("tests/kr/try_forms.kr");
 
 fn try_as_a_value_and_throw() {
     let rule = KompozTestRule::new(TryForms);

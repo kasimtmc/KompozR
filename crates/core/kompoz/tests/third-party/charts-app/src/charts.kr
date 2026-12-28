@@ -1,0 +1,40 @@
+// A screen with a third party's chart: the library's names by its own Kotlin package.
+
+package com.example.chartsapp
+
+import com.example.charts.ChartStyle
+import com.example.charts.LineChart
+import com.example.charts.axis.AxisStyle
+import com.example.charts.niceStep
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.Badge
+import dev.kompozr.material3.Text
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+
+/** The style the screen's chart has: a wider line, an axis of three ticks without labels. */
+fun screenStyle(): ChartStyle {
+    val axis: AxisStyle = AxisStyle(ticks = 3, labels = false)
+    return ChartStyle(axis = axis).thicker(1.5f)
+}
+
+/** The grid's step of the screen's values, by the library's function. */
+fun screenStep(values: List<Float>): Float = niceStep(values.max() - values.min())
+
+@Kompozable
+fun ChartScreen(values: List<Float>) {
+    var shown by remember { mutableStateOf(values) }
+    Column {
+        // (Material 3's badge: the name written alone, the app's import of Material 3's)
+        Badge { Text("${shown.size}") }
+        LineChart(shown, label = "Sales", style = screenStyle())
+        LineChart(points = listOf(1f, 2f), modifier = Modifier.testTag("plain"))
+        Text("step ${screenStep(shown)}", modifier = Modifier.clickable { shown = listOf(0f, 100f, 40f, 60f) })
+    }
+}
+
+/** The screen of three values: what the test composes. */
+@Kompozable
+fun ChartScreenOfThree() {
+    ChartScreen(listOf(0f, 10f, 4f))
+}

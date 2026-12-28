@@ -1,0 +1,107 @@
+// Samples of kompoz-material3's icon buttons and icon toggle buttons, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(IconButton, Icon)
+@Kompozable
+fun IconButtonSample() {
+    val description = "Localized description"
+    // An icon button should have a tooltip associated with it for accessibility.
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(description) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(onClick = { /* doSomething() */ }) {
+            Icon(Icons.Filled.Lock, contentDescription = description)
+        }
+    }
+}
+
+@Sample(IconButton)
+@Kompozable
+fun IconButtonWithAnimatedShapeSample() {
+    IconButton(onClick = { /* doSomething() */ }, shapes = IconButtonDefaults.shapes()) {
+        Icon(Icons.Filled.Share, contentDescription = "Share")
+    }
+}
+
+@Sample(Icon)
+@Kompozable
+fun TintedIconSample() {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Filled.Favorite, contentDescription = "Favorite", tint = Color.Red)
+        Icon(
+            rememberVectorPainter(image = Icons.Filled.Star),
+            contentDescription = "Rated",
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Icon(Icons.Filled.Warning, contentDescription = null, modifier = Modifier.size(32.dp))
+    }
+}
+
+@Sample(IconToggleButton)
+@Kompozable
+fun IconToggleButtonSample() {
+    var checked by remember { mutableStateOf(false) }
+    IconToggleButton(checked = checked, onCheckedChange = { checked = it }) {
+        if (checked) {
+            Icon(Icons.Filled.Favorite, contentDescription = "Remove from favorites")
+        } else {
+            Icon(Icons.Outlined.FavoriteBorder, contentDescription = "Add to favorites")
+        }
+    }
+}
+
+@Sample(FilledIconButton)
+@Kompozable
+fun FilledIconButtonSample() {
+    FilledIconButton(onClick = { /* doSomething() */ }) {
+        Icon(Icons.Filled.Add, contentDescription = "Add")
+    }
+}
+
+@Sample(FilledIconToggleButton)
+@Kompozable
+fun FilledIconToggleButtonSample() {
+    var checked by remember { mutableStateOf(false) }
+    FilledIconToggleButton(
+        checked = checked,
+        onCheckedChange = { checked = it },
+        shapes = IconButtonDefaults.toggleableShapes(),
+    ) {
+        if (checked) {
+            Icon(Icons.Filled.Lock, contentDescription = "Unlock")
+        } else {
+            Icon(Icons.Outlined.Lock, contentDescription = "Lock")
+        }
+    }
+}
+
+@Sample(FilledTonalIconButton)
+@Kompozable
+fun FilledTonalIconButtonSample() {
+    FilledTonalIconButton(onClick = { /* doSomething() */ }) {
+        Icon(Icons.Filled.Edit, contentDescription = "Edit")
+    }
+}
+
+@Sample(FilledTonalIconToggleButton)
+@Kompozable
+fun FilledTonalIconToggleButtonSample() {
+    var checked by remember { mutableStateOf(false) }
+    FilledTonalIconToggleButton(checked = checked, onCheckedChange = { checked = it }) {
+        if (checked) {
+            Icon(Icons.Filled.Star, contentDescription = "Unstar")
+        } else {
+            Icon(Icons.Outlined.Star, contentDescription = "Star")
+        }
+    }
+}

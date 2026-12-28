@@ -611,7 +611,7 @@ unsafe impl Send for LayerHolder {}
 
 impl LayerHolder {
     /// A holder of `window` (referenced while it lives).
-    pub fn new(window: *mut ANativeWindow) -> LayerHolder {
+    pub(crate) fn new(window: *mut ANativeWindow) -> LayerHolder {
         // SAFETY: a live window, referenced (released when dropped).
         unsafe { ANativeWindow_acquire(window) };
         LayerHolder { window, layer: None }

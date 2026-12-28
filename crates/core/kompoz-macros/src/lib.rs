@@ -48,6 +48,7 @@ use syn::*;
 
 // (stage 16 SP: app_id!)
 mod api_index;
+mod app_icon;
 mod app_id;
 mod builder;
 mod known;
@@ -59,6 +60,9 @@ mod resources;
 // (stage 13 WP1: #[derive(Saveable)])
 mod route;
 mod saveable;
+// (stage 20: #[derive(Serializable)], kotlinx.serialization's @Serializable for kompoz-json)
+mod serializable;
+mod trailing;
 mod transform;
 
 use builder::{Param, Receiver, Spec, builder, fn_sugar, generics, take_params};
@@ -283,6 +287,27 @@ pub fn saveable(item: TokenStream) -> TokenStream {
     saveable::derive(parse_macro_input!(item as DeriveInput), runtime()).unwrap_or_else(|e| e.to_compile_error()).into()
 }
 
+/// `#[derive(Serializable)]`: kotlinx.serialization's `@Serializable` for kompoz-json's typed JSON (`Json.encodeToString
+/// (value)`, `Json.decodeFromString<T>(text)`; see `serializable`). Re-exported by kompoz-json.
+#[proc_macro_derive(
+    Serializable,
+    attributes(
+        serial_name,
+        serial_names,
+        json_names,
+        transient,
+        default_value,
+        encode_default,
+        json_class_discriminator,
+        json_ignore_unknown_keys,
+        default_deserializer,
+        sealed
+    )
+)]
+pub fn derive_serializable(item: TokenStream) -> TokenStream {
+    serializable::derive(parse_macro_input!(item as DeriveInput)).unwrap_or_else(|e| e.to_compile_error()).into()
+}
+
 /// `#[derive(Route)]`: a typed navigation route (Compose's `@Serializable` route class or object; see `route`).
 #[proc_macro_derive(Route, attributes(route))]
 pub fn derive_route(item: TokenStream) -> TokenStream {
@@ -490,6 +515,8 @@ enum Host {
 fn expand_fn(mut f: ItemFn, composable: Option<Options>, host: Host) -> Result<Ts> {
     let rt = runtime();
     let mut params = take_params(&mut f.sig)?;
+    // ((stage 20) where a call's trailing closure goes: the last parameter taking one, else the last)
+    let trailing = trailing::last_lambda(&f.sig, None);
     let output = f.sig.output.clone();
     let is_async = f.sig.asyncness.is_some();
     let returns_unit = matches!(output, ReturnType::Default);
@@ -598,6 +625,7 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, host: Host) -> Result<T
         prefix: &prefix,
         vis: &vis,
         wants_id: &wants_id,
+        trailing,
         // (a composable's marker names its builder's type in an associated type: no generics free there)
         free_ok: !(composable.is_some() && is_pascal(&name.to_string())),
         asyncness: is_async,
@@ -820,7 +848,11 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
             items.push(item);
             continue;
         };
+        // (stage 20) The method's `#[cfg(…)]`s, on everything made for it (its builder, its entry point, a trait's
+        // declarations): a method of an optional dependency's types (media's `open_file(PlatformFile)` with FileKit)
+        let cfgs: Vec<Attribute> = m.attrs.iter().filter(|a| a.path().is_ident("cfg")).cloned().collect();
         let mut params = take_params(&mut m.sig)?;
+        let trailing = trailing::last_lambda(&m.sig, Some(&imp.generics));
         // The parameters keeping the identity of a memoized closure given to them (its calls go through the builder,
         // which gives them that identity, even without a defaulted parameter).
         let wants_id: Vec<bool> = params.iter().map(|p| p.memoized.is_some()).collect();
@@ -841,7 +873,7 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
                 // (a trait's method is deprecated where it is declared: on the impl's it would be useless)
                 let deprecated = deprecations(&m.attrs);
                 let sig = declaration(&m.sig);
-                decls.push(quote!(#(#docs)* #(#allows)* #(#deprecated)* #sig;));
+                decls.push(quote!(#(#cfgs)* #(#docs)* #(#allows)* #(#deprecated)* #sig;));
                 m.attrs.retain(|a| !a.path().is_ident("deprecated"));
             }
             items.push(ImplItem::Fn(m));
@@ -913,12 +945,13 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
             prefix: &prefix,
             vis: &vis,
             wants_id: &wants_id,
+            trailing,
             free_ok: true,
             asyncness: m.sig.asyncness.is_some(),
         })?;
         gens.clear();
         let (b, new_type, new_generics) = (built.items, built.new_type, built.new_generics);
-        modules.push(b);
+        modules.push(with_cfgs(b, &cfgs)?);
         let receiver = &m.sig.inputs[0];
         // (stage 20) `#[deprecated]` on what callers name: the plain method and the builder a call by name takes
         // (a trait's: on its declarations), never on the hidden method, which only the crate's own code calls
@@ -927,15 +960,18 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         let decl_receiver = &decl_sig.inputs[0];
         if ext.is_some() {
             decls.push(quote! {
+                #(#cfgs)*
                 #[doc(hidden)]
                 #(#deprecated)*
                 fn #kz_name #new_generics (#decl_receiver) -> #new_type;
             });
             items.push(parse_quote! {
+                #(#cfgs)*
                 fn #kz_name #new_generics (#receiver) -> #new_type { #new_fn(self) }
             });
         } else {
             kz_fns.push(quote! {
+                #(#cfgs)*
                 #[doc(hidden)]
                 #(#deprecated)*
                 pub fn #kz_name #new_generics (#receiver) -> #new_type { #new_fn(self) }
@@ -991,9 +1027,9 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         let allows: Vec<Attribute> = attrs.iter().filter(|a| a.path().is_ident("allow")).cloned().collect();
         if ext.is_some() {
             let docs = attrs.iter().filter(|a| a.path().is_ident("doc"));
-            decls.push(
-                quote!(#(#docs)* #(#allows)* #(#deprecated)* fn #name #mgi(#decl_receiver, #(#req),*) #output #mwc;),
-            );
+            decls.push(quote!(
+                #(#cfgs)* #(#docs)* #(#allows)* #(#deprecated)* fn #name #mgi(#decl_receiver, #(#req),*) #output #mwc;
+            ));
         }
         m.sig.ident = imp_name;
         if pass_ids {
@@ -1011,7 +1047,7 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         if ext.is_some() {
             m.vis = Visibility::Inherited;
             let sig = declaration(&m.sig);
-            decls.push(quote!(#[doc(hidden)] #(#allows)* #sig;));
+            decls.push(quote!(#(#cfgs)* #[doc(hidden)] #(#allows)* #sig;));
         } else {
             m.vis = parse_quote!(pub);
         }
@@ -1037,6 +1073,32 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
             #(#modules)*
         }),
     }
+}
+
+/// `items` (a builder's) each under `cfgs` (its method's `#[cfg(…)]`s; none: as they are).
+fn with_cfgs(items: Ts, cfgs: &[Attribute]) -> Result<Ts> {
+    if cfgs.is_empty() {
+        return Ok(items);
+    }
+    let mut file: File = parse2(items)?;
+    for item in &mut file.items {
+        let attrs = match item {
+            Item::Struct(i) => &mut i.attrs,
+            Item::Fn(i) => &mut i.attrs,
+            Item::Impl(i) => &mut i.attrs,
+            Item::Enum(i) => &mut i.attrs,
+            Item::Type(i) => &mut i.attrs,
+            Item::Const(i) => &mut i.attrs,
+            Item::Static(i) => &mut i.attrs,
+            Item::Trait(i) => &mut i.attrs,
+            Item::Mod(i) => &mut i.attrs,
+            Item::Use(i) => &mut i.attrs,
+            Item::Macro(i) => &mut i.attrs,
+            other => return Err(Error::new(other.span(), "kompoz: a builder's item #[cfg] can't be put on")),
+        };
+        attrs.splice(0..0, cfgs.iter().cloned());
+    }
+    Ok(quote!(#file))
 }
 
 /// An item's `#[deprecated]` attributes, for the items callers name in its place.
@@ -1100,6 +1162,28 @@ pub fn app_id(item: TokenStream) -> TokenStream {
         Ok(ts) => ts.into(),
         Err(message) => {
             let message = format!("kompoz: app_id!(): {message}");
+            quote!(::core::compile_error!(#message);).into()
+        }
+    }
+}
+
+/// (stage 20) The crate's app icon, a `&'static [u8]` at build time: one of the PNGs its Cargo.toml's
+/// `[package.metadata.kompoz]` `icons` names — what `kompoz package` makes its packages' icons of; by default
+/// `icons/*.png`, else `windows/icon-*.png` — embedded in the program: the smallest at least 128 pixels wide (a
+/// notification's), else the biggest; empty where it declares none. Given to the app
+/// (`App::new(title).id(kompoz::app_id!()).icon_bytes(kompoz::app_icon!())`), the running app has its packages' icon
+/// from its start, before any window is drawn and with none (its notifications run from its build folder, started in
+/// the background). Only an app that writes it embeds it. A change of the manifest or of the chosen file rebuilds the
+/// crate.
+#[proc_macro]
+pub fn app_icon(item: TokenStream) -> TokenStream {
+    if !item.is_empty() {
+        return quote!(::core::compile_error!("kompoz: app_icon!() takes nothing");).into();
+    }
+    match app_icon::expand() {
+        Ok(ts) => ts.into(),
+        Err(message) => {
+            let message = format!("kompoz: app_icon!(): {message}");
             quote!(::core::compile_error!(#message);).into()
         }
     }

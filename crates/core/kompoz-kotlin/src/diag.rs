@@ -1,7 +1,7 @@
 //! What the front end says about the Kotlin it reads: errors and warnings at Kotlin positions, with notes.
 //!
 //! The macros report each at the span of its position (`compile_error!` for an error, a deprecation for a
-//! warning: stable Rust has no other way to warn from a macro), its message prefixed with the `.kt` file's
+//! warning: stable Rust has no other way to warn from a macro), its message prefixed with the `.kr` file's
 //! `file:line:column` for `kompoz_file!` (whose tokens have no spans of their own).
 
 use crate::pos::Loc;
@@ -102,7 +102,7 @@ mod tests {
     fn rendered_with_and_without_a_file() {
         let at = Loc::at(Pos { offset: 10, line: 3, column: 7 });
         let d = Diagnostic::error(at, "expected `)`").note("the `(` is here", Some(Loc::at(Pos::start(2, 1))));
-        assert_eq!(d.render(Some("ui.kt")), "kompoz: ui.kt:3:7: expected `)`\nnote: ui.kt:2:1: the `(` is here");
+        assert_eq!(d.render(Some("ui.kr")), "kompoz: ui.kr:3:7: expected `)`\nnote: ui.kr:2:1: the `(` is here");
         assert_eq!(d.render(None), "kompoz: expected `)`\nnote: at 2:1: the `(` is here");
     }
 }

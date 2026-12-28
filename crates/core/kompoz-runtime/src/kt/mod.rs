@@ -40,7 +40,6 @@
 pub mod android_os;
 pub mod cast;
 // (stage 13 WP1: what a ViewModel closes)
-mod class_names;
 pub mod closeable;
 pub mod collections;
 pub mod delegate;
@@ -74,12 +73,19 @@ pub mod string;
 pub mod text;
 // (stage 14 WPB: Kotlin's exceptions on unwinding)
 pub mod throwable;
+// (stage 20) CLDR's date and time patterns of styles and skeletons (java.text.DateFormat, Android's DateFormat/DateUtils).
+mod date_patterns;
 // (stage 14 WPD) the system's time zones, for java.util's and java.time's
 mod zoneinfo;
 
 /// The system's zone is to be read again ([`crate::environment::set_system_time_zone`]).
 pub(crate) fn forget_system_time_zone() {
     java_util::TimeZone::forget_system_zone();
+}
+
+/// The system's languages are to be read again ([`crate::environment::set_system_languages`]).
+pub(crate) fn forget_system_locale() {
+    java_util::JavaLocale::forget_system_locale();
 }
 
 #[cfg(test)]
@@ -92,11 +98,12 @@ pub use android_os::{
 pub use cast::{KtAs, kt_same_type};
 pub use closeable::AutoCloseable;
 pub use collections::{
-    Array, ArrayList, BooleanArray, BooleanArray_init, ByteArray, ByteArray_init, CharArray, CharArray_init,
-    DoubleArray, DoubleArray_init, FloatArray, FloatArray_init, HashMap, HashSet, IntArray, IntArray_init,
-    KtComponent3, KtComponent4, KtComponent5, KtComponents, KtIterable, KtList, KtListOfLists, KtListOfNullable, KtMap,
-    KtMapEntry, KtMapExt, KtMapLike, KtMutableList, KtPair, KtSet, KtTriple, LinkedHashMap, LinkedHashSet, List,
-    LongArray, LongArray_init, MutableList, Pair, Triple, array_list_of, array_of, array_of_nulls, empty_array,
+    Array, ArrayList, ArrayListArgs, BooleanArray, BooleanArray_init, ByteArray, ByteArray_init, CharArray,
+    CharArray_init, DoubleArray, DoubleArray_init, FloatArray, FloatArray_init, HashMap, HashMapArgs, HashSet,
+    HashSetArgs, IntArray, IntArray_init, KtComponent3, KtComponent4, KtComponent5, KtComponents, KtIterable, KtList,
+    KtListOfLists, KtListOfNullable, KtMap, KtMapEntry, KtMapExt, KtMapLike, KtMutableList, KtPair, KtSet, KtSetExt,
+    KtTriple, LinkedHashMap, LinkedHashMapArgs, LinkedHashSet, LinkedHashSetArgs, List, LongArray, LongArray_init,
+    MutableList, Pair, ShortArray, ShortArray_init, Triple, array_list_of, array_of, array_of_nulls, empty_array,
     empty_list, empty_map, empty_set, float_array_of, hash_map_of, hash_set_of, int_array_of, linked_map_of,
     linked_set_of, list_of, list_of_not_null, map_of, mutable_list_of, mutable_map_of, mutable_set_of, set_of, to,
 };
@@ -109,21 +116,25 @@ pub use delegate::{
 pub use duration::{Duration, DurationUnit};
 pub use format::format;
 pub use java_io::JavaFile;
-pub use java_text::SimpleDateFormat;
+pub use java_text::{DateFormat, DateTimePatternGenerator, SimpleDateFormat};
 pub use java_time::{DayOfWeek, Instant, LocalDate, YearMonth, ZoneId, ZonedDateTime};
 pub use java_util::{Calendar, CalendarField, Date, JavaLocale, JavaSystem, TimeZone, UUID};
 pub use math::{
-    E, KtAbs, KtFloat, KtNumber, KtSum, PI, abs, acos, asin, atan, atan2, cbrt, ceil, cos, cosh, exp, floor, hypot, ln,
-    log2, log10, max, max_of, min, min_of, pow, round, sign, sin, sinh, sqrt, tan, tanh, to_char, truncate,
+    E, KtAbs, KtFloat, KtNumber, KtSum, PI, abs, acos, asin, atan, atan2, cbrt, ceil, cos, cosh, exact, exp, floor,
+    hypot, ln, log2, log10, max, max_of, min, min_of, pow, round, sign, sin, sinh, sqrt, tan, tanh, to_char, truncate,
 };
-pub use mutable::{ListView, MapView, MutableEntry, MutableList, MutableMap, MutableSet, SetView, kt_is_collection};
+pub use mutable::{
+    LinkedHashMapCallbacks, ListView, MapView, MutableEntry, MutableList, MutableMap, MutableSet, SetView,
+    kt_is_collection,
+};
 pub use null::{KtElvis, KtScope, elvis, not_null, run, safe, with};
 #[doc(hidden)]
 pub use null::{elvis_async, run_async, safe_async, with_async};
 pub use object::{
-    KtBits, KtClassNames, KtEqAny, KtFuture, KtHashCode, KtNothing, KtObject, KtShared, KtSingleton, KtVal, KtVar,
-    default_to_string, default_to_string_of, eq_any, eq_object, hash_code_of, identity_hash_code, kt_api_class_names,
-    kt_as_object, kt_as_this, kt_class_named, kt_class_names, kt_dyn_as, kt_is, kt_same_as, kt_same_object,
+    KtBits, KtClassNames, KtEqAny, KtFuture, KtHashCode, KtNothing, KtObject, KtRenamed, KtShared, KtSingleton, KtVal,
+    KtVar, default_to_string, default_to_string_of, eq_any, eq_object, hash_code_of, identity_hash_code,
+    kt_api_class_names, kt_as_object, kt_as_this, kt_class_named, kt_class_names, kt_dyn_as, kt_is, kt_same_as,
+    kt_same_object,
 };
 // (stage 16 K4) The class of an object held as one of the API's traits.
 pub use object::{KtClassOf, KtRuntimeClass};
@@ -162,7 +173,7 @@ pub mod ext {
         KtListOfNullable as _, KtMapEntry as _, KtMapExt as _, KtMutableList as _, KtPair as _, KtTriple as _,
     };
     pub use super::delegate::{KtDelegate as _, KtInc as _, KtMutableDelegate as _};
-    pub use super::math::{KtFloat as _, KtNumber as _};
+    pub use super::math::{KtFloat as _, KtInteger as _, KtNumber as _};
     pub use super::null::KtScope as _;
     pub use super::random::KtShuffle as _;
     pub use super::regex::KtToRegex as _;
@@ -365,7 +376,7 @@ macro_rules! __kt_flatten {
     }};
 }
 
-/// A name the Kotlin syntax reads without seeing its declaration (a top-level `val` of another `kompoz!` or `.kt`
+/// A name the Kotlin syntax reads without seeing its declaration (a top-level `val` of another `kompoz!` or `.kr`
 /// file, a Rust `thread_local!`, constant or static): its value as Kotlin reads it — a thread-local's (a translated
 /// top-level `val` is one) cloned out of it, any other value cloned (Kotlin's values are shared).
 #[macro_export]

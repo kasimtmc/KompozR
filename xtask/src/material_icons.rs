@@ -11,11 +11,11 @@
 //! Both jars are the same layout: `convert_jar` takes a jar and an output crate; one command converts (or checks)
 //! both.
 //!
-//! It reads the sources jars from Gradle's cache or `~/.cache/compose-src/` (crate::jar); `--check` converts and
+//! It reads the sources jars from Gradle's cache or `~/.cache/compose-src/` (kompoz_api_index::jar); `--check` converts and
 //! compares where a jar is, and says it skipped where it isn't (a failure with `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1`,
 //! as on CI).
 
-use crate::jar::Jar;
+use kompoz_api_index::jar::Jar;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -50,7 +50,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
             let what = format!(
                 "{library}: no {GROUP}:{artifact}:{VERSION} sources jar in Gradle's cache or ~/.cache/compose-src"
             );
-            crate::jar::missing("material-icons", &what, check)?;
+            kompoz_api_index::jar::missing("material-icons", &what, check)?;
             continue;
         };
         convert_jar(root, &Jar::open(&jar)?, out, library, check)?;

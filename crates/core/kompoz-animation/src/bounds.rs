@@ -2,6 +2,9 @@
 //! interface of `SharedTransitionScope.kt`): a layout in a [`LookaheadScope`] that glides — its size and its place in
 //! the scope — from where it was to where the lookahead pass puts it, along the spec its bounds transform gives for
 //! each change.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/AnimateBoundsModifier.kt` (Copyright 2024 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::converter::fast_round_to_int;
 use crate::lookahead_debug::{

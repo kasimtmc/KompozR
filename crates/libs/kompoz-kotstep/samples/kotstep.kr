@@ -1,0 +1,34 @@
+// Samples of kompoz-kotstep's steppers: a checkout's steps across, moved on and back.
+package dev.kompozr.kotstep.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.kotstep.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(KotStep)
+@Kompozable
+fun KotStepSample() {
+    var currentStep by remember { mutableStateOf(0f) }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        KotStep(
+            currentStep = { currentStep },
+            style = KotStepStyle(
+                stepLayoutStyle = StepLayoutStyle.Horizontal,
+                stepStyle = StepStyles.default(onCurrent = StepStyle(stepColor = MaterialTheme.colorScheme.primary, stepSize = 28.dp)),
+                lineStyle = LineStyles.default(onTodo = LineStyle(lineType = LineType.Dashed(dashLength = 4.dp, gapLength = 4.dp))),
+            ),
+        ) {
+            step(title = "1", trailingLabel = { Text("Cart") }, onClick = { currentStep = 0f })
+            step(title = "2", trailingLabel = { Text("Address") }, onClick = { currentStep = 1f })
+            step(title = "3", trailingLabel = { Text("Payment") }, onClick = { currentStep = 2f })
+            step(icon = Icons.Default.Done, trailingLabel = { Text("Done") }, onClick = { currentStep = 3f })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { currentStep = (currentStep - 1f).coerceAtLeast(0f) }) { Text("Back") }
+            Button(onClick = { currentStep = (currentStep + 1f).coerceAtMost(3f) }) { Text("Next") }
+        }
+    }
+}

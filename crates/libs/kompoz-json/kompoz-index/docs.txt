@@ -1,0 +1,219 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_json's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_json
+doc	element	JsonElement	Array	An array (kotlinx's `kotlinx.serialization.json.JsonArray`).
+doc	format	Json	Default	The default format: compact, special floating-point values refused, default values left out, nulls written, unknown keys an error, the class discriminator `"type"`.
+doc	format		Json	The default format (kotlinx's `Json`, its companion `Json.Default`): what `Json.parseToJsonElement(text)` and `kotlinx.serialization.json.Json.encodeToString(…)` are called on.
+doc	format	Json	new	A format configured by `builderAction` from the default one (kotlinx's `Json { prettyPrint = true }`).\n\n**Panics**\n\n`IllegalArgumentException` where the indent isn't whitespace JSON allows (kotlinx's `require`).
+doc	format	Json	with_base	A format configured by `builderAction` from `from`'s configuration (kotlinx's `kotlinx.serialization.json.Json(from) { … }`).\n\n**Panics**\n\n`IllegalArgumentException` where the indent isn't whitespace JSON allows.
+doc	element	JsonArray	new	An array of `content`'s elements (kotlinx's `kotlinx.serialization.json.JsonArray(content: List<kotlinx.serialization.json.JsonElement>)`).
+doc	element		JsonNull	JSON's null (kotlinx's `object JsonNull`, a `kotlinx.serialization.json.JsonPrimitive`): its `content` is `"null"`, its `contentOrNull` null.
+doc	element	JsonObject	new	An object of `content`'s members, in its order (kotlinx's `kotlinx.serialization.json.JsonObject(content: Map<String, kotlinx.serialization.json.JsonElement>)`; a key given twice keeps its first place and its last value).
+doc	element	JsonPrimitive	new	A primitive of `value` (kotlinx's `kotlinx.serialization.json.JsonPrimitive(value)`): a string (its text), a number (an integer as written, a `Double` or a `Float` as Kotlin writes it: `1`, `1.0E10`), a boolean; a null one is `JsonNull`.
+doc	parse		MAX_DEPTH	How deep objects and arrays may nest in a text that is read (a deeper one is an error, not a stack overflow).
+doc	mutable	MutableJsonObject	new	An empty one (Kotlin's `mutableMapOf<String, kotlinx.serialization.json.JsonElement>()`).
+doc	element	JsonPrimitive	NULL	JSON's null (`JsonNull`'s primitive).
+doc	element	JsonElement	Object	An object (kotlinx's `kotlinx.serialization.json.JsonObject`).
+doc	element	JsonElement	Primitive	A string, a number, a boolean, or null (kotlinx's `kotlinx.serialization.json.JsonPrimitive`: `JsonLiteral` or `JsonNull`).
+doc	serial	SerializationException	new	An exception saying `message` (kotlinx's `kotlinx.serialization.SerializationException(message)`).
+doc	serial::derive	StructureEncoder	new	A class's object.
+doc	build	JsonArrayBuilder	add	Adds `element` at the end (kotlinx's `add` and its overloads of strings, numbers, booleans and null): always true, as a list's `add`.
+doc	build	JsonArrayBuilder	add_all	Adds each of `elements` at the end (kotlinx's `addAll` of elements, strings, numbers or booleans): whether there was any.
+doc	build	JsonArrayBuilder	add_json_array	Adds the array `builderAction` builds (kotlinx's `addJsonArray`).
+doc	build	JsonArrayBuilder	add_json_object	Adds the object `builderAction` builds (kotlinx's `addJsonObject`).
+doc	format	JsonBuilder	allow_special_floating_point_values	Whether a number JSON can't hold (`NaN`, `Infinity`) is written as such (kotlinx's `allowSpecialFloatingPointValues`; false: writing one is an error).
+doc	format	JsonConfiguration	allow_special_floating_point_values	Kotlin's `allowSpecialFloatingPointValues`.
+doc	element	JsonElement	as_array	It as an array, borrowed.
+doc	read	JsonElement	as_bool	A boolean (serde_json's `asBool`), none for anything else — the string `"true"` too.
+doc	read	JsonElement	as_f64	A number as an `f64` (serde_json's `asF64`: an integer too, as near as `f64` holds it), none for anything else.
+doc	read	JsonElement	as_i64	A number that is an integer in `i64`'s range (serde_json's `asI64`; `1e3` is one, as kotlinx reads it), none for anything else — a string of digits too.
+doc	element	JsonElement	as_object	It as an object, borrowed (none for another kind).
+doc	element	JsonElement	as_primitive	It as a primitive, borrowed.
+doc	element	JsonArray	as_slice	Its elements.
+doc	element	JsonPrimitive	as_str	Its content, borrowed (`"null"` for null).
+doc	read	JsonElement	as_str	A string's text, borrowed; none for a number, a boolean, null, an object or an array (serde_json's `asStr`; kotlinx's `contentOrNull` where it is a string). `kotlinx.serialization.json.JsonPrimitive.asStr` is any primitive's content.
+doc	read	JsonElement	as_u64	A number that is an integer in `u64`'s range (serde_json's `asU64`), none for anything else — a negative one, a string of digits.
+doc	serial::derive		begin_polymorphic	A sealed class's object: the index in `names` of its subclass, as its discriminator names it (or `defaultIndex`'s, the default deserializer's, where it names none or isn't there). The subclass's structure read next knows the discriminator.
+doc	serial::derive		begin_structure	`element` read as the class `serialName`'s object.
+doc	element	JsonPrimitive	boolean	Its content as a `Boolean` (kotlinx's `boolean`: `true` or `false` exactly, a string's too).\n\n**Panics**\n\n`IllegalStateException` for anything else (kotlinx's).
+doc	element	JsonPrimitive	boolean_or_null	Its content as a `Boolean`, or null (kotlinx's `booleanOrNull`).
+doc	read	JsonElement	boolean_or_null	A primitive's content as a `Boolean` (kotlinx's `jsonPrimitive.booleanOrNull`: `true` or `false`, a string's too), none for anything else.
+doc	build	JsonArrayBuilder	build	The array built.
+doc	build	JsonObjectBuilder	build	The object built.
+doc	build		build_json_array	The array `builderAction` builds (kotlinx's `buildJsonArray`).
+doc	build		build_json_object	The object `builderAction` builds (kotlinx's `buildJsonObject`).
+doc	serial::derive	StructureDecoder	check_unknown_keys	Its keys checked: one that is none of `known` (nor the discriminator) is an error, unless the format or the class (`ignoreUnknownKeys`) ignores them.
+doc	format	JsonBuilder	class_discriminator	The key of a sealed class's (an enum with fields') discriminator, its subclass's serial name (kotlinx's `classDiscriminator`: `"type"`); `#[jsonClassDiscriminator("…")]` on the enum overrides it.
+doc	format	JsonConfiguration	class_discriminator	Kotlin's `classDiscriminator`.
+doc	mutable	MutableJsonObject	clear	Takes every member out (Kotlin's `clear()`).
+doc	format	JsonBuilder	coerce_input_values	Whether a property with a default value reads as its default where the input has a null and its type isn't nullable, or an enum entry its enum doesn't have (kotlinx's `coerceInputValues`; false: both are errors).
+doc	format	JsonConfiguration	coerce_input_values	Kotlin's `coerceInputValues`.
+doc	serial		coerces	Whether a property of it with a default value reads as the default where the input has `element` and the format's `coerceInputValues` is on (kotlinx's coercion): a null where it isn't nullable, an entry its enum doesn't have.
+doc	parse	JsonDecodingException	column	The place's column in its line, from 1, in characters.
+doc	format	Json	configuration	Its configuration (kotlinx's `json.configuration`): what it was built with.
+doc	element	JsonObject	contains_key	Whether it has the member `key` (Kotlin's `containsKey`, `key in object`).
+doc	mutable	MutableJsonObject	contains_key	Whether it has the member `key` (Kotlin's `containsKey`).
+doc	element	JsonObject	contains_value	Whether one of its members is `value` (Kotlin's `containsValue`).
+doc	element	JsonPrimitive	content	Its content (kotlinx's `content`): a string's text, a number or a boolean as written, `"null"` for null.
+doc	element	JsonPrimitive	content_or_null	Its content, null for JSON's null (kotlinx's `contentOrNull`).
+doc	read	JsonElement	content_or_null	A primitive's content, none for null, an object or an array (kotlinx's `jsonPrimitive.contentOrNull`, without its throw for an object or an array): a string's text, a number or a boolean as written.
+doc	serial	JsonDecoder	decode	A value of `T` read from `element`, at the same place (kotlinx's `decodeSerializableValue`).
+doc	serial::derive		decode_enum	The entry of an enum class `serialName` that `element` names: its index in `names` (each entry's serial name and alternative names), or `defaultIndex`'s where it names none.
+doc	format	JsonBuilder	decode_enums_case_insensitive	Whether an enum entry's name is read whatever its letters' case (kotlinx's `decodeEnumsCaseInsensitive`; false).
+doc	format	JsonConfiguration	decode_enums_case_insensitive	Kotlin's `decodeEnumsCaseInsensitive`.
+doc	serial	Json	decode_from_json_element	`element` read as a `T` (kotlinx's `Json.decodeFromJsonElement < T > element`).\n\n**Panics**\n\n`kotlinx.serialization.SerializationException` where it isn't a `T` (`tryDecodeFromJsonElement` gives it as an error).
+param	element	read as a `T` (kotlinx's `Json.decodeFromJsonElement < T > element`)
+doc	format	Json	decode_from_string_with	`string` read as JSON and as what `deserializer` reads (kotlinx's `decodeFromString(kotlinx.serialization.json.JsonObject.serializer(), text)`): an element, or an object, an array, a primitive. A `Serializable` type (an element kind is one) is `decodeFromString`'s.\n\n**Panics**\n\n`kotlinx.serialization.SerializationException` where it isn't JSON, or isn't of the serializer's kind.
+doc	serial	Json	decode_from_string	`string` read as JSON and as a `T` (kotlinx's `Json.decodeFromString < T > string`).\n\n**Panics**\n\n`kotlinx.serialization.SerializationException` where it isn't JSON or isn't a `T` (kotlinx's `kotlinx.serialization.json.internal.JsonDecodingException`; `tryDecodeFromString` gives it as an error).
+param	string	read as JSON and as a `T` (kotlinx's `Json.decodeFromString < T > string`)
+doc	serial	JsonDecoder	decode_item	A value of `T` read from `element`, the item `index` of the array being read.
+doc	serial	JsonDecoder	decode_map_key	A map's key `key` read as a `K` (a primitive's text: `"12"` an `Int`, an enum entry's name).
+doc	serial	JsonDecoder	decode_member	A value of `T` read from `element`, the member `key` of the object being read.
+doc	serial		deserialize	A value read from `element` (kotlinx's `deserialize(decoder)`).
+doc	element	JsonPrimitive	double	Its content as a `Double` (kotlinx's `double`: Kotlin's `String.toDouble()`, so `NaN` and `Infinity` too).\n\n**Panics**\n\n`NumberFormatException` where it isn't a number.
+doc	element	JsonPrimitive	double_or_null	Its content as a `Double`, or null (kotlinx's `doubleOrNull`).
+doc	read	JsonElement	double_or_null	A primitive's content as a `Double` (kotlinx's `jsonPrimitive.doubleOrNull`), none for anything else.
+doc	serial	JsonEncoder	encode	`value`'s element (kotlinx's `encodeSerializableValue`).
+param	value	's element (kotlinx's `encodeSerializableValue`)
+doc	format	JsonBuilder	encode_defaults	Whether a `@Serializable` value's property equal to its default value (`#[default_value]`) is written (kotlinx's `encodeDefaults`; false: it is left out, as kotlinx leaves it; `#[encode_default]` on the property overrides it).
+doc	format	JsonConfiguration	encode_defaults	Kotlin's `encodeDefaults`.
+doc	serial	JsonEncoder	encode_double	A `Double`'s element: its shortest text (`1`, `1e20`); `NaN` and the infinities where the format allows them (`allowSpecialFloatingPointValues`), an error otherwise.
+doc	serial	JsonEncoder	encode_float	A `Float`'s element: its own shortest text (`0.1`, not the `Double`'s `0.10000000149011612`).
+doc	serial	Json	encode_to_json_element	`value` as an element (kotlinx's `Json.encodeToJsonElement(value)`).\n\n**Panics**\n\nAs `encodeToString`.
+param	value	as an element (kotlinx's `Json.encodeToJsonElement(value)`)
+doc	format	Json	encode_element_to_string	An element written as JSON (kotlinx's reified `encodeToString(element)`; the same as `encodeToString` of it).\n\n**Panics**\n\nAs `encodeToStringWith`.
+doc	format	Json	encode_to_string_with	`value` written as JSON by `serializer` (kotlinx's `encodeToString(kotlinx.serialization.json.JsonElement.serializer(), element)`): compact, or indented where the format prints prettily. A value of a `Serializable` type (an element is one) is `encodeToString`'s.\n\n**Panics**\n\n`kotlinx.serialization.SerializationException` for a number JSON can't hold (`NaN`, `Infinity`) where the format doesn't allow them (`tryEncodeToStringWith` gives it as an error).
+doc	serial	Json	encode_to_string	`value` written as JSON (kotlinx's `Json.encodeToString(value)`): compact, or indented where the format prints prettily.\n\n**Panics**\n\n`kotlinx.serialization.SerializationException` where it can't be (`tryEncodeToString` gives it as an error): a number JSON can't hold where the format doesn't allow them, a map's key that isn't a primitive, a property named as its sealed class's discriminator.
+param	value	written as JSON (kotlinx's `Json.encodeToString(value)`): compact, or indented where the format prints prettily
+doc	serial::derive	StructureEncoder	end	The object.
+doc	serial::derive		end_polymorphic	The discriminator a subclass's structure didn't take (a variant `V(Inner)` whose `Inner` isn't a class) forgotten.
+doc	element	JsonObject	entries	Its members, in order (Kotlin's `entries`: each `key to value`).
+doc	serial::derive		enum_coerces	Whether `element` is a value an enum class's property coerces to its default: a null, or a string naming none of its entries.
+doc	serial	JsonDecoder	error	An error about the value being read: `message`, at its place.
+doc	format	JsonBuilder	explicit_nulls	Whether a property whose value is null is written as `null` (kotlinx's `explicitNulls`; true). False: it is left out, and a nullable property (`Option<T>`) the input doesn't have reads as null.
+doc	format	JsonConfiguration	explicit_nulls	Kotlin's `explicitNulls`.
+doc	serial::derive	StructureEncoder	flatten	The members of `element`, an object (a sealed class's variant `V(Inner)`: `Inner`'s properties).
+doc	element	JsonPrimitive	float	Its content as a `Float` (kotlinx's `float`).\n\n**Panics**\n\n`NumberFormatException` where it isn't a number.
+doc	element	JsonPrimitive	float_or_null	Its content as a `Float`, or null (kotlinx's `floatOrNull`).
+doc	read	JsonElement	float_or_null	A primitive's content as a `Float` (kotlinx's `jsonPrimitive.floatOrNull`), none for anything else.
+doc	format		from_element	An element as a value (none: not of the kind).
+doc	element	JsonElement	get	The member `key` of an object (none for another kind, or where it has none): Rust's shortcut for `element.asObject().get(key)`.
+doc	element	JsonObject	get	The member `key`, or null (Kotlin's `object[key]`, `get(key)`).
+doc	mutable	MutableJsonObject	get	The member `key`, or none (Kotlin's `get`).
+doc	mutable	MutableJsonObject	get_mut	The member `key`, to change in place, or none.
+doc	element	JsonArray	get_or_null	The element at `index`, or null where there is none (Kotlin's `getOrNull`).
+doc	element	JsonObject	get_ref	The member `key`, borrowed.
+doc	format	JsonBuilder	ignore_unknown_keys	Whether a key of an object that its type has no property of is skipped when it is read (kotlinx's `ignoreUnknownKeys`; false: it is an error).
+doc	format	JsonConfiguration	ignore_unknown_keys	Kotlin's `ignoreUnknownKeys`.
+doc	parse	JsonDecodingException	input	The text around the place (all of a short text; kotlinx's minified input).
+doc	element	JsonPrimitive	int	Its content as an `Int` (kotlinx's `int`: a string's too, `"12"`; an integer written with an exponent that makes it one, `1e3`).\n\n**Panics**\n\n`NumberFormatException` where it isn't an integer or is outside `Int`'s range (kotlinx's).
+doc	element	JsonPrimitive	int_or_null	Its content as an `Int`, or null (kotlinx's `intOrNull`).
+doc	read	JsonElement	int_or_null	A primitive's content as an `Int` (kotlinx's `jsonPrimitive.intOrNull`: a string's too, `"12"`), none for anything else.
+doc	mutable	MutableJsonObject	into_json_object	The object of its members, in their order (Kotlin's `kotlinx.serialization.json.JsonObject(map)`), without a copy.
+doc	mutable	JsonArray	into_mutable_list	`toMutableList` taking the array: no copy where nothing else shares it.
+doc	mutable	JsonObject	into_mutable_map	`toMutableMap` taking the object: no copy where nothing else shares it (an object just read or built).
+doc	read	JsonElement	is_array	Whether it is an array (Kotlin's `element is JsonArray`).
+doc	read	JsonElement	is_boolean	Whether it is a boolean: `true` or `false`, not a string.
+doc	element	JsonArray	is_empty	Whether it has none.
+doc	element	JsonObject	is_empty	Whether it has none (Kotlin's `isEmpty()`).
+doc	mutable	MutableJsonObject	is_empty	Whether it has none (Kotlin's `isEmpty()`).
+doc	element	JsonElement	is_null	Whether it is JSON's null (Kotlin's `element is JsonNull`, `element == JsonNull`).
+doc	element	JsonPrimitive	is_null	Whether it is JSON's null.
+doc	read	JsonElement	is_number	Whether it is a number: a primitive neither a string, a boolean nor null.
+doc	read	JsonElement	is_object	Whether it is an object (Kotlin's `element is JsonObject`).
+doc	element	JsonPrimitive	is_string	Whether it is a string (kotlinx's `isString`): `"12"` is, `12` isn't.
+doc	read	JsonElement	is_string	Whether it is a string (kotlinx's `jsonPrimitive.isString`, false for anything but a primitive).
+doc	element	JsonArray	iter	Its elements, borrowed.
+doc	element	JsonObject	iter	Its members, in order, borrowed.
+doc	mutable	MutableJsonObject	iter	Its members, in order.
+doc	serial	JsonDecoder	json	The format it reads (kotlinx's `json`).
+doc	serial	JsonEncoder	json	The format it writes (kotlinx's `json`).
+doc	element	JsonElement	json_array	It as an array (kotlinx's `jsonArray`).\n\n**Panics**\n\n`IllegalArgumentException` where it isn't one.
+doc	element	JsonElement	json_null	It as JSON's null (kotlinx's `jsonNull`).\n\n**Panics**\n\n`IllegalArgumentException` where it isn't null.
+doc	element	JsonElement	json_object	It as an object (kotlinx's `jsonObject`).\n\n**Panics**\n\n`IllegalArgumentException` where it isn't one (kotlinx's: "Element class … is not a JsonObject").
+doc	element	JsonElement	json_primitive	It as a primitive (kotlinx's `jsonPrimitive`: a string, a number, a boolean or null).\n\n**Panics**\n\n`IllegalArgumentException` where it is an object or an array.
+doc	element	JsonObject	keys	Its keys, in order (Kotlin's `keys`).
+doc	element	JsonArray	len	How many elements it has.
+doc	element	JsonObject	len	How many members it has.
+doc	mutable	MutableJsonObject	len	How many members it has.
+doc	parse	JsonDecodingException	line	The place's line, from 1.
+doc	element	JsonPrimitive	long	Its content as a `Long`, exactly (kotlinx's `long`).\n\n**Panics**\n\n`NumberFormatException` where it isn't an integer or is outside `Long`'s range (kotlinx's).
+doc	element	JsonPrimitive	long_or_null	Its content as a `Long`, or null (kotlinx's `longOrNull`).
+doc	read	JsonElement	long_or_null	A primitive's content as a `Long`, exactly (kotlinx's `jsonPrimitive.longOrNull`), none for anything else.
+doc	parse	JsonDecodingException	message	Its message (Kotlin's `message`): everything but the class.
+doc	serial	SerializationException	message	What it says (kotlinx's `message`).
+doc	mutable	JsonObject	minus	A copy without the member `key` (Kotlin's `object - key`).
+doc	build	JsonArrayBuilder	new	An empty builder.
+doc	build	JsonObjectBuilder	new	An empty builder.
+doc	parse	JsonDecodingException	offset	The byte offset of the place in the text.
+doc	format	Json	parse_to_json_element	`string` read as one JSON element (kotlinx's `parseToJsonElement`): RFC 8259's grammar, strictly (no comments, trailing commas, unquoted keys or values, leading zeros, control characters in strings, lone surrogates, or text after the value), objects and arrays nested at most `MAX_DEPTH` deep. Numbers keep their text (an integer of any size reads back exactly as a `Long`), an object its members' order.\n\n**Panics**\n\n`kotlinx.serialization.SerializationException` where `string` isn't JSON (kotlinx's `kotlinx.serialization.json.internal.JsonDecodingException`: the offset, line and column, the path and what was wrong). `tryParseToJsonElement` gives it as an error.
+param	string	read as one JSON element (kotlinx's `parseToJsonElement`): RFC 8259's grammar, strictly (no comments, trailing commas, unquoted keys or values, leading zeros, control characters in strings, lone surrogates, or text after the value), objects and arrays nested at most `MAX_DEPTH` deep
+doc	parse	JsonDecodingException	path	The path to the value being read (kotlinx's JSON path: `$`, `$.a`, `$.a[2]`).
+doc	serial	JsonDecoder	path	The path to the value being read, as kotlinx writes it (`$`, `$.files[2].size`).
+doc	mutable	JsonArray	plus	A copy with `element` added at the end (Kotlin's `array + element`).
+doc	mutable	JsonObject	plus	A copy with `value` under `key` (Kotlin's `object + (key to value)`): in the key's place where it is there, last otherwise.
+doc	serial::derive	StructureEncoder	polymorphic	A sealed class's subclass's object: the discriminator (the enum's own key, or the format's) first.
+doc	format	JsonBuilder	pretty_print	Whether elements are written indented, each member and element on a line of its own (kotlinx's `prettyPrint`; false: compact).
+doc	format	JsonConfiguration	pretty_print	Kotlin's `prettyPrint`.
+doc	format	JsonBuilder	pretty_print_indent	What indents a level where it is written indented (kotlinx's `prettyPrintIndent`: four spaces); only whitespace JSON allows (spaces, tabs, line breaks).
+doc	format	JsonConfiguration	pretty_print_indent	Kotlin's `prettyPrintIndent`.
+doc	serial::derive	StructureDecoder	property	A property without a default value: an error where the input doesn't have it (but a nullable one where the format's `explicitNulls` is off: null).
+doc	serial::derive	StructureEncoder	property	A property without a default value: always written (but a null where the format's `explicitNulls` is off).
+doc	serial::derive	StructureDecoder	property_or	A property with a default value: the default where the input doesn't have it (or, where the format coerces input values, has a value its type coerces).
+doc	serial::derive	StructureEncoder	property_with_default	A property with a default value: written where it isn't the default, or where `mode` or the format's `encodeDefaults` says so.
+doc	build	JsonObjectBuilder	put	Puts `element` under `key` (kotlinx's `put` and its overloads of strings, numbers, booleans and null): the value it replaces, or null.
+doc	mutable	MutableJsonObject	put	Puts `value` under `key` (Kotlin's `put`, `map[key] = value`): in the key's place where it is there, last otherwise; the value it replaces, or none.
+doc	mutable	MutableJsonObject	put_all	Puts each of `from`'s members (Kotlin's `putAll`).
+doc	build	JsonObjectBuilder	put_json_array	Puts the array `builderAction` builds under `key` (kotlinx's `putJsonArray`).
+doc	build	JsonObjectBuilder	put_json_object	Puts the object `builderAction` builds under `key` (kotlinx's `putJsonObject`).
+doc			quote	`s` as a JSON string literal, quoted with kotlinx's escapes (`"a\\"b\\n"`).
+param	s	as a JSON string literal, quoted with kotlinx's escapes (`"a\\"b\\n"`)
+doc	parse	JsonDecodingException	reason	What was wrong.
+doc	mutable	MutableJsonObject	remove	Takes the member `key` out (Kotlin's `remove`), the others keeping their order: its value, or none.
+doc	serial		serialize	Its value as an element (kotlinx's `serialize(encoder, value)`).
+doc	element	JsonElement	serializer	Its serializer (kotlinx's `kotlinx.serialization.json.JsonElement.serializer()`), what `kotlinx.serialization.json.Json.encodeToString` and `kotlinx.serialization.json.Json.decodeFromString` take.
+doc	format	JsonArray	serializer	Its serializer (kotlinx's `kotlinx.serialization.json.JsonArray.serializer()`).
+doc	format	JsonObject	serializer	Its serializer (kotlinx's `kotlinx.serialization.json.JsonObject.serializer()`).
+doc	format	JsonPrimitive	serializer	Its serializer (kotlinx's `kotlinx.serialization.json.JsonPrimitive.serializer()`).
+doc	element	JsonObject	size	How many members it has (Kotlin's `size`).
+doc	mutable	MutableJsonObject	size	How many members it has (Kotlin's `size`).
+doc	element	JsonPrimitive	string	A string of `text`.
+doc	serial::derive		string	A string's element (an enum entry's name).
+doc	format		to_element	A value as an element.
+doc	mutable	JsonArray	to_mutable_list	A copy of its elements to change (Kotlin's `toMutableList()`, Rust's `Vec`); an array of them again with `kotlinx.serialization.json.JsonArray.from(list)` (Kotlin's `kotlinx.serialization.json.JsonArray(list)`).
+doc	mutable	JsonObject	to_mutable_map	A copy of its members to change (Kotlin's `toMutableMap()`): the object itself stays as it is. A copy of the members, not of their values (an element's clone is a reference count's step).
+doc	serial	Json	try_decode_from_json_element	`decodeFromJsonElement`, what isn't a `T` an error: with its path, and no place in a text (its line 0).
+doc	serial	Json	try_decode_from_string	`decodeFromString`, what isn't JSON or isn't a `T` an error: at its place in the text, with its path (a property the input doesn't have: at its object; an unknown key: at its value).
+doc	format	Json	try_decode_from_string_with	`decodeFromStringWith`, what isn't of the serializer's kind an error.
+doc	serial	Json	try_encode_to_json_element	`encodeToJsonElement`, what can't be written an error.
+doc	serial	Json	try_encode_to_string	`encodeToString`, what can't be written an error.
+doc	format	Json	try_encode_to_string_with	`encodeToStringWith`, a number JSON can't hold an error.
+doc	format	Json	try_parse_to_json_element	`parseToJsonElement`, what isn't JSON an error.
+doc	format	JsonBuilder	use_alternative_names	Whether a property's alternative names (`#[jsonNames("…")]`) are read too (kotlinx's `useAlternativeNames`; true).
+doc	format	JsonConfiguration	use_alternative_names	Kotlin's `useAlternativeNames`.
+doc	element	JsonObject	values	Its values, in order (Kotlin's `values`).
+type	build	JsonArrayBuilder	What builds an array (kotlinx's `kotlinx.serialization.json.JsonArrayBuilder`).
+type	build	JsonObjectBuilder	What builds an object (kotlinx's `kotlinx.serialization.json.JsonObjectBuilder`): its members in the order they are put, a key put again keeping its place and taking the new value.
+type	element	JsonArray	A JSON array (kotlinx's `kotlinx.serialization.json.JsonArray`, a `List<JsonElement>`): Kotlin's list reads work on it (`array[0]`, `size`, `for (e in array)`, `map { … }`).
+type	element	JsonElement	A JSON value (kotlinx's `kotlinx.serialization.json.JsonElement`, a sealed class): a `kotlinx.serialization.json.JsonPrimitive` (a string, a number, a boolean, or null: `JsonNull`), a `kotlinx.serialization.json.JsonObject` or a `kotlinx.serialization.json.JsonArray`. Its `toString()` (`Display`) is its JSON, compact, as kotlinx writes it.\n\nThe readers are kotlinx's extension properties: `jsonObject`, `jsonArray`, `jsonPrimitive` (each throws `IllegalArgumentException` for another kind, as kotlinx's do), with Rust's borrowing `asObject`, `asArray`, `asPrimitive` beside them.
+type	element	JsonObject	A JSON object (kotlinx's `kotlinx.serialization.json.JsonObject`, a `Map<String, JsonElement>`): its members in the order they were read or put (a key at most once: a key read twice keeps its first place and its last value, as kotlinx's `LinkedHashMap` does). Two objects are equal when they have the same members, whatever their order (a map's equality).
+type	element	JsonPrimitive	A JSON string, number, boolean or null (kotlinx's `kotlinx.serialization.json.JsonPrimitive`): its `content` — a string's text unescaped, a number as it was written (`12`, `-0.5e3`: an integer read as a `Long` is exact whatever its size, a float as a `Double` is Kotlin's), `true`, `false`, `null` —, and whether it is a string (`isString`: `"12"` and `12` have the same content).
+type	format	ElementSerializer	A serializer of an element kind (kotlinx's `kotlinx.serialization.json.JsonElement.serializer()`, `kotlinx.serialization.json.JsonObject.serializer()`, `kotlinx.serialization.json.JsonArray.serializer()`, `kotlinx.serialization.json.JsonPrimitive.serializer()`): what `kotlinx.serialization.json.Json.encodeToString` and `kotlinx.serialization.json.Json.decodeFromString` take.
+type	format	Json	The JSON format (kotlinx's `Json`): how it writes elements and `@Serializable` values — compact (its default, `kotlinx.serialization.json.Json.Default`) or indented (`prettyPrint`), default values written or not (`encodeDefaults`), nulls written or not (`explicitNulls`), a sealed class's discriminator (`classDiscriminator`) — and how it reads them (always strictly, RFC 8259's grammar: see `parseToJsonElement`; unknown keys an error or not: `ignoreUnknownKeys`). Kotlin's `Json.parseToJsonElement(text)` is the default's: the value `Json`.
+type	format	JsonArraySerializer	`kotlinx.serialization.json.JsonArray`'s serializer (kotlinx's `kotlinx.serialization.json.JsonArray.serializer()`).
+type	format	JsonBuilder	What configures a format (kotlinx's `kotlinx.serialization.json.JsonBuilder`, the receiver of `Json { … }`'s lambda): its properties start as the format's it is made from.
+type	format	JsonConfiguration	A format's configuration (kotlinx's `kotlinx.serialization.json.JsonConfiguration`, `kotlinx.serialization.json.Json.configuration`): what `kotlinx.serialization.json.JsonBuilder` set.
+type	format	JsonElementSerializer	`kotlinx.serialization.json.JsonElement`'s serializer (kotlinx's `kotlinx.serialization.json.JsonElement.serializer()`).
+type	format	JsonEncodingException	What can't be written as JSON (kotlinx's `JsonEncodingException`, a `kotlinx.serialization.SerializationException`): a number JSON can't hold, a map's key that isn't a primitive, a property named as its sealed class's discriminator.
+type	format	JsonObjectSerializer	`kotlinx.serialization.json.JsonObject`'s serializer (kotlinx's `kotlinx.serialization.json.JsonObject.serializer()`).
+type	format	JsonPrimitiveSerializer	`kotlinx.serialization.json.JsonPrimitive`'s serializer (kotlinx's `kotlinx.serialization.json.JsonPrimitive.serializer()`).
+type	mutable	MutableJsonObject	An object being changed (Kotlin's `MutableMap<String, JsonElement>`, what `jsonObject.toMutableMap()` gives): its members in order, a key put again keeping its place, a key removed taking its place away; made an object again with `intoJsonObject` (Kotlin's `kotlinx.serialization.json.JsonObject(map)`).\n\n`m["key"]` reads a member (`JsonNull` where there is none), `m["key"] = value` puts one (serde_json's `value["key"] = …`).
+type	parse	JsonDecodingException	What isn't JSON, and where (kotlinx's `kotlinx.serialization.json.internal.JsonDecodingException`, a `kotlinx.serialization.SerializationException`): the byte offset in the text, its line and column (1-based, the column in characters), the path to the value being read (`$`, `$.files[2].name`), what was wrong, and the text around the place.\n\nIts text is kotlinx's: "Unexpected JSON token at offset 9: Expected a value, but had '}' instead at path: $.a (line 1, column 10)" and the JSON input on a line of its own. A `@Serializable` value read from a text that is JSON but not what its type reads (a missing property, an unknown key, a value of another kind) is one too, at the value's place; one read from an element (`decodeFromJsonElement`) has no place in a text: its line is 0, and its message is the reason, the path and the element (kotlinx's tree decoder's).
+type	serial	JsonDecoder	What a `Serializable` value is read by (kotlinx's `kotlinx.serialization.json.JsonDecoder`): its format, and the path to the value being read (`$.files[2]`), which its errors are given.
+type	serial	JsonEncoder	What a `Serializable` value is written by (kotlinx's `kotlinx.serialization.json.JsonEncoder`): its format, and the values in it.
+type	serial	Serializable	A type written as JSON and read back by a `Json` format (what kotlinx.serialization's `@Serializable` makes of a class: its `serializer()`, a `KSerializer` of the JSON format). `#[derive(Serializable)]` implements it (see the crate's docs for its attributes); the numbers, strings, `bool`, `char`, `Option`, lists, sets, maps, boxes, the elements, paths and socket addresses have it. A type of the app's own written another way implements it by hand (kotlinx's custom `KSerializer`): `serialize` gives its element, `deserialize` reads it back from one, an error made by the decoder (`kotlinx.serialization.json.JsonDecoder.error`) saying where.
+type	serial	SerializationException	What a value can't be written as or read back from (kotlinx's `kotlinx.serialization.SerializationException`): what a serializer returns; the format gives it as a `JsonEncodingException` or a `kotlinx.serialization.json.internal.JsonDecodingException` (with the value's place).
+type	serial::derive	EncodeDefault	kotlinx's `EncodeDefault.Mode`: whether a property equal to its default value is written whatever the format's `encodeDefaults`.
+type	serial::derive	StructureDecoder	An object being read as a class.
+type	serial::derive	StructureEncoder	The members of an object being written.

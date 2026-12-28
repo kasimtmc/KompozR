@@ -1,9 +1,9 @@
-//! The media library's tree as it crosses to Android's side (kompoz-media-session's library, `:kompoz-media`'s
-//! KompozMediaLibrary): JSON (Android parses it with its own `org.json`, and keeps it on disk as it is, for the
-//! system's browsers while the app isn't running), and the items a browser asked to play coming back as their places
-//! in it — each item numbered depth first, itself before its children ([`LibraryItem::preorder`]), as the Kotlin side
-//! numbers them while reading it. Both sides change the tree on the UI thread only, so a number always means the tree
-//! shown last.
+//! The media library's tree as it crosses to Android's side (kompoz-media-session's library,
+//! `:kompoz-media-session`'s KompozMediaLibrary): JSON (Android parses it with its own `org.json`, and keeps it on disk
+//! as it is, for the system's browsers while the app isn't running), and the items a browser asked to play coming back
+//! as their places in it — each item numbered depth first, itself before its children ([`LibraryItem::preorder`]), as
+//! the Kotlin side numbers them while reading it. Both sides change the tree on the UI thread only, so a number always
+//! means the tree shown last.
 //!
 //! Pure, tested on the host.
 

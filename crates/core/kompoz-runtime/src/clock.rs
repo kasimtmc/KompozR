@@ -101,7 +101,32 @@ impl fmt::Debug for Instant {
 
 /// The wall clock: how long since 1970-01-01T00:00Z it is (negative for a clock set before it).
 pub fn unix_time() -> UnixTime {
+    #[cfg(test)]
+    if let Some(fixed) = FIXED_WALL_CLOCK.get() {
+        return fixed;
+    }
     source::unix()
+}
+
+#[cfg(test)]
+crate::tls::thread_local! {
+    /// The wall clock's reading on this thread while a test holds it still ([`with_wall_clock_at`]).
+    static FIXED_WALL_CLOCK: std::cell::Cell<Option<UnixTime>> = const { std::cell::Cell::new(None) };
+}
+
+/// Runs `f` with the wall clock reading `at` on this thread (for a test that needs some instant, not the real one:
+/// Miri's isolation forbids reading the system's clock). The clock reads the system's again afterwards, even if `f`
+/// panics.
+#[cfg(test)]
+pub(crate) fn with_wall_clock_at<R>(at: UnixTime, f: impl FnOnce() -> R) -> R {
+    struct Restore(Option<UnixTime>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            FIXED_WALL_CLOCK.set(self.0);
+        }
+    }
+    let _restore = Restore(FIXED_WALL_CLOCK.replace(Some(at)));
+    f()
 }
 
 /// The monotonic clock's reading in nanoseconds since its origin (Java's `System.nanoTime`: only differences mean
@@ -252,5 +277,18 @@ mod tests {
         assert_eq!(UnixTime::from_nanos(-1).as_millis(), -1);
         assert_eq!(UnixTime::from_nanos(1_999_999).as_millis(), 1);
         assert_eq!(UnixTime::from_nanos(-1).as_secs(), -1);
+    }
+
+    #[test]
+    fn a_test_can_hold_the_wall_clock_still() {
+        let at = UnixTime::from_nanos(1_767_225_600_000_000_000);
+        let inner = with_wall_clock_at(at, || {
+            let nested = with_wall_clock_at(UnixTime::from_nanos(0), current_time_millis);
+            (nested, current_time_millis())
+        });
+        assert_eq!(inner, (0, 1_767_225_600_000));
+        let after_panic = std::panic::catch_unwind(|| with_wall_clock_at(at, || panic!("in the test")));
+        assert!(after_panic.is_err());
+        assert_eq!(FIXED_WALL_CLOCK.get(), None);
     }
 }

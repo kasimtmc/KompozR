@@ -1,4 +1,8 @@
 //! lifecycle-viewmodel-navigation3 2.11 (androidx.lifecycle.viewmodel.navigation3): ViewModelStoreNavEntryDecorator.kt.
+//!
+//! Closely adapted, in whole or in part, from AndroidX's
+//! `androidx/lifecycle/viewmodel/navigation3/ViewModelStoreNavEntryDecorator.kt` (Copyright 2025 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::runtime::{NavEntry, NavEntryDecorator, NavEntryKey, saveable_key};
 use kompoz_lifecycle::{
@@ -50,7 +54,9 @@ pub fn ViewModelStoreNavEntryDecorator<T: NavEntryKey>(
 ///
 /// Kotlin: `ViewModelStoreNavEntryDecorator(viewModelStore: ViewModelStore, removeViewModelStoreOnPop: () -> Boolean)`
 #[deprecated(note = "This parameter was a workaround for detecting configuration changes and was never intended for \
-                     conditional popping. Use ViewModelStoreNavEntryDecorator(viewModelStoreProvider).")]
+                     conditional popping. Configuration changes are now handled internally. All decorator state must \
+                     clear at the same time on pop. To keep decorator state around outside of when a back stack is \
+                     passed to a NavDisplay, use the rememberDecoratedNavEntries API.")]
 pub fn ViewModelStoreNavEntryDecorator_of_store<T: NavEntryKey>(
     view_model_store: ViewModelStore,
     _remove_view_model_store_on_pop: impl Fn() -> bool + 'static,
@@ -106,7 +112,11 @@ pub fn remember_view_model_store_nav_entry_decorator_of<T: NavEntryKey>(
 /// removeViewModelStoreOnPop)`: the lambda is ignored, never called).
 ///
 /// Kotlin: `rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner: ViewModelStoreOwner = checkNotNull(LocalViewModelStoreOwner.current) { "No ViewModelStoreOwner was provided via LocalViewModelStoreOwner" }, removeViewModelStoreOnPop: () -> Boolean = { true }): ViewModelStoreNavEntryDecorator<T>`
-/// (Deprecated in Compose: use [`remember_view_model_store_nav_entry_decorator`].)
+#[deprecated(note = "This parameter was a workaround for detecting configuration changes and was never intended for \
+                     conditional popping. Configuration changes are now handled internally. All decorator state must \
+                     clear at the same time on pop. To keep decorator state around outside of when a back stack is \
+                     passed to a NavDisplay, use the rememberDecoratedNavEntries API. (replace with \
+                     `rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner)`)")]
 #[kompozable]
 pub fn remember_view_model_store_nav_entry_decorator_removing<T: NavEntryKey>(
     #[default(required_view_model_store_owner())] view_model_store_owner: Rc<dyn ViewModelStoreOwner>,
@@ -117,8 +127,9 @@ pub fn remember_view_model_store_nav_entry_decorator_removing<T: NavEntryKey>(
 }
 
 /// Compose's deprecated object `ViewModelStoreNavEntryDecoratorDefaults`.
-#[deprecated(note = "This object is obsolete. To preserve decorator state outside of a NavDisplay, use the \
-                     rememberDecoratedNavEntries API.")]
+#[deprecated(note = "This object is obsolete. The removeViewModelStoreOnPop parameter was a workaround for \
+                     detecting configuration changes, which are now handled internally. To preserve decorator \
+                     state outside of a NavDisplay, use the rememberDecoratedNavEntries API.")]
 pub struct ViewModelStoreNavEntryDecoratorDefaults {
     _object: (),
 }

@@ -80,7 +80,6 @@ struct Environment {
     view_configuration: ViewConfiguration,
     strings: Strings,
     dynamic_palette: Option<DynamicTonalPalette>,
-    wallpaper_palette: Option<DynamicTonalPalette>,
     /// (stage 17 V7) LocalHdrCapabilities': the window's display's.
     hdr: HdrCapabilities,
     /// (stage 15 closing) LocalConfiguration's and LocalContext's: the platform's own (Android's), else the
@@ -313,6 +312,8 @@ pub struct KompozHost {
     media_info: Cell<MediaInfo>,
     /// Drag and drop: the root node, the drag under way (within the app, or from outside).
     pub(crate) drag_and_drop: Rc<DragAndDropManager>,
+    /// (stage 20) The platform's own context menu (LocalPlatformContextMenu at the root): the menu shown, if any.
+    context_menu: Rc<crate::context_menu::PlatformContextMenu>,
     /// The links the app is opened with.
     deep_links: DeepLinks,
     /// (stage 19) Where the app's second instances go.
@@ -342,6 +343,12 @@ pub struct KompozHost {
     activity: Rc<HostActivity>,
     /// Its window's side (picture-in-picture, the orientation it asks for), over the platform.
     activity_window: Rc<crate::activity_window::HostWindow>,
+    /// (stage 20) The system's theme as the platform last told it (dark or not), and the app's night mode it is
+    /// composed with (the environment's theme is the two together).
+    system_dark: Cell<bool>,
+    night_mode: Cell<crate::night_mode::NightMode>,
+    /// What hears the app's night mode set: the platform told, a frame asked for (which composes with it).
+    _night_mode_listener: crate::night_mode::NightModeListener,
 }
 
 /// A window's key handlers: before the focused path sees a key, after it left it; true takes the key.
@@ -426,7 +433,6 @@ impl KompozHost {
             view_configuration: ViewConfiguration::default(),
             strings: Strings::english(),
             dynamic_palette: None,
-            wallpaper_palette: None,
             hdr: HdrCapabilities::default(),
             configuration: ConfigurationValues::defaults(),
         });
@@ -439,25 +445,43 @@ impl KompozHost {
         let autofill = crate::autofill::HostAutofillManager::new(platform.clone());
         owner.set_autofill(autofill.clone());
         let ime_owner = Rc::downgrade(&owner);
+        let window_info = WindowInfo::default();
+        let (env, info) = (environment.clone(), window_info.clone());
         let activity_window = Rc::new(crate::activity_window::HostWindow {
             platform: platform.clone(),
             owner: Rc::downgrade(&owner),
             orientation: Cell::new(kompoz_lifecycle::ActivityInfo::SCREEN_ORIENTATION_UNSET),
             params: RefCell::new(None),
+            edge_to_edge: RefCell::new(None),
+            edge_to_edge_told: Cell::new(None),
+            resources: Box::new(move || context_of(&env.peek(), info.container_size.peek()).resources()),
         });
+        let handle = HostHandle {
+            posted: Arc::new(Mutex::new(Vec::new())),
+            waker: Arc::new(Mutex::new(None)),
+            invalid: Arc::new(AtomicBool::new(false)),
+        };
+        let night_mode_listener: crate::night_mode::NightModeListener = {
+            let (platform, handle) = (platform.clone(), handle.clone());
+            Rc::new(move |mode| {
+                platform.get().night_mode_changed(mode);
+                handle.wake();
+            })
+        };
+        crate::night_mode::add_night_mode_listener(&night_mode_listener);
+        let env = environment.clone();
+        let context_menu = Rc::new(crate::context_menu::PlatformContextMenu::with_theme(platform.clone(), move || {
+            env.get().theme == SystemTheme::Dark
+        }));
         let host = KompozHost {
             owner,
             root: root.clone(),
             composition: RefCell::new(None),
             dispatcher,
             platform: platform.clone(),
-            handle: HostHandle {
-                posted: Arc::new(Mutex::new(Vec::new())),
-                waker: Arc::new(Mutex::new(None)),
-                invalid: Arc::new(AtomicBool::new(false)),
-            },
+            handle,
             environment,
-            window_info: WindowInfo::default(),
+            window_info,
             input_mode_manager: InputModeManager::default(),
             ime_controller: ImeController::new(platform.clone(), system_insets.clone(), Some(ime_owner)),
             system_insets,
@@ -482,6 +506,7 @@ impl KompozHost {
             media: UiMediaScope::new(),
             media_info: Cell::new(MediaInfo::default()),
             drag_and_drop,
+            context_menu,
             deep_links: DeepLinks::new(),
             second_instances: crate::single_instance::SecondInstances::new(),
             idle_work: IdleWorkQueue::new(),
@@ -496,7 +521,11 @@ impl KompozHost {
                 base: ComponentActivityImpl::of(move || owners.peek() as Rc<dyn ActivityOwners>),
             }),
             activity_window,
+            system_dark: Cell::new(false),
+            night_mode: Cell::new(crate::night_mode::default_night_mode()),
+            _night_mode_listener: night_mode_listener,
         };
+        host.apply_theme();
         host.activity.base.set_window(Some(host.activity_window.clone() as Rc<dyn kompoz_lifecycle::ActivityWindow>));
         host.refresh_configuration();
         // (resumed from the start, as CMP's on a focused window; the platform moves it)
@@ -524,6 +553,7 @@ impl KompozHost {
         let focus_manager = FocusManager { owner: Some(Rc::downgrade(&self.focus)) };
         let font_family_resolver = self.font_family_resolver.clone();
         let text_toolbar: Rc<dyn TextToolbar> = Rc::new(PlatformTextToolbar::new(platform.clone()));
+        let context_menu = self.context_menu.clone();
         let accessibility_manager: Rc<dyn AccessibilityManager> = Rc::new(DefaultAccessibilityManager);
         let text_input = self.text_input.clone();
         let media = self.media.clone();
@@ -540,16 +570,8 @@ impl KompozHost {
             let owner = architecture.get();
             let content = content.clone();
             let resolver = font_family_resolver.borrow().clone();
-            let configuration = Configuration::of_values(env.configuration.clone());
-            let density = env.density.density;
-            let metrics = DisplayMetrics {
-                density,
-                density_dpi: (density * 160.0).round() as i32,
-                scaled_density: density * env.density.font_scale,
-                width_pixels: window_info.container_size.get().width,
-                height_pixels: window_info.container_size.get().height,
-            };
-            let context = Context::new(configuration.clone(), metrics);
+            let context = context_of(&env, window_info.container_size.get());
+            let configuration = context.resources().configuration();
             // (A window's: the caller's locals first, its own over them.)
             let parent = parent_locals.as_ref().map(MutableState::get).unwrap_or_default();
             // (The links the app is opened with are the app's, not a window's: a window of an app of windows —
@@ -585,9 +607,10 @@ impl KompozHost {
                 LocalUiMediaScope.provides(media.clone()),
                 LocalStrings.provides(env.strings.clone()),
                 LocalDynamicTonalPalette.provides(env.dynamic_palette),
-                LocalWallpaperTonalPalette.provides(env.wallpaper_palette),
+                LocalWallpaperTonalPalette.provides(crate::platform::wallpaper_tonal_palette()),
                 LocalHdrCapabilities.provides(env.hdr.clone()),
                 LocalTextToolbar.provides_unequal(text_toolbar.clone()),
+                crate::context_menu::LocalPlatformContextMenu.provides(context_menu.clone()),
                 LocalAccessibilityManager.provides_unequal(Some(accessibility_manager.clone())),
                 LocalSoftwareKeyboardController.provides(SoftwareKeyboardController::new(text_input.clone())),
                 LocalPlatform.provides(platform.clone()),
@@ -706,7 +729,11 @@ impl KompozHost {
                 kompoz_runtime::set_global_write_observer(move || w());
             }
         }
-        self.platform.set(callbacks);
+        self.platform.set(callbacks.clone());
+        // (the app's night mode, where it set one before: the platform draws with it from the start)
+        if let Some(mode) = crate::night_mode::night_mode_set() {
+            callbacks.night_mode_changed(mode);
+        }
     }
 
     /// The windows its composition asks for (`Window`) and its keep-alive (a `Tray`'s), as the platform's app core reads
@@ -787,11 +814,29 @@ impl KompozHost {
         self.refresh_configuration();
     }
 
-    /// The system's theme (what `is_system_in_dark_theme` reads).
+    /// The system's theme (what `is_system_in_dark_theme` reads, the app's night mode applied:
+    /// [`set_default_night_mode`](crate::night_mode::set_default_night_mode)).
     pub fn set_system_dark_theme(&self, dark: bool) {
-        set_current_system_theme(if dark { SystemTheme::Dark } else { SystemTheme::Light });
-        self.update_environment(|e| e.theme = if dark { SystemTheme::Dark } else { SystemTheme::Light });
+        self.system_dark.set(dark);
+        self.apply_theme();
+    }
+
+    /// (stage 20) The theme the host composes with: the system's, the app's night mode applied (dark or light
+    /// whatever the system's is where the app set it so) — LocalSystemTheme's, LocalConfiguration's night bits'.
+    fn apply_theme(&self) {
+        let dark = self.night_mode.get().is_dark(self.system_dark.get());
+        let theme = if dark { SystemTheme::Dark } else { SystemTheme::Light };
+        set_current_system_theme(theme);
+        self.update_environment(|e| e.theme = theme);
         self.refresh_configuration();
+    }
+
+    /// (stage 20) The app's night mode taken where it was set since the host last composed with it.
+    fn take_night_mode(&self) {
+        let mode = crate::night_mode::default_night_mode();
+        if self.night_mode.replace(mode) != mode {
+            self.apply_theme();
+        }
     }
 
     /// The platform's own configuration (Android's activity's `resources.configuration`, as it changes): what
@@ -811,7 +856,19 @@ impl KompozHost {
     /// the font scale, the theme, the layout direction, the system's languages, the media's keyboard and pointer).
     fn refresh_configuration(&self) {
         let configuration = match self.platform_configuration.borrow().clone() {
-            Some(own) => own,
+            // (the platform's own with the app's night mode's night bits: Android's configuration has them once the
+            // system applied the app's night mode, the host composes with them from the frame it was set in)
+            Some(mut own) => {
+                if self.night_mode.get() != crate::night_mode::NightMode::FollowSystem {
+                    let night = if self.environment.peek().theme == SystemTheme::Dark {
+                        Configuration::UI_MODE_NIGHT_YES
+                    } else {
+                        Configuration::UI_MODE_NIGHT_NO
+                    };
+                    own.ui_mode = (own.ui_mode & !Configuration::UI_MODE_NIGHT_MASK) | night;
+                }
+                own
+            }
             None => {
                 let env = self.environment.peek();
                 let size = self.viewport.get();
@@ -827,6 +884,8 @@ impl KompozHost {
             }
         };
         self.update_environment(|e| e.configuration = configuration);
+        // (the app's edge to edge styles looked at again: the night mode, or its theme, may have changed)
+        self.activity_window.configuration_changed();
     }
 
     /// What each kind of system UI covers (LocalSystemInsets, the window insets): the kinds that changed are set
@@ -950,6 +1009,7 @@ impl KompozHost {
     }
 
     fn pass(&self, time_nanos: i64, frame: bool) -> bool {
+        self.take_night_mode();
         if self.frames_paused() {
             self.stopped_pass(time_nanos);
             return false;
@@ -1201,9 +1261,18 @@ impl KompozHost {
 
     // ---- Input (the input and focus packages dispatch it) ----
 
+    /// Before an input event: the coroutines dispatched since the last one run first, as a platform's event loop
+    /// runs its dispatched work between two events (each event its own task, Compose for desktop's EDT) — the
+    /// detectors a pointer input block launched on the event before wait for this one.
+    fn between_events(&self) {
+        self.dispatcher.run_ready_between_events();
+        crate::input::drag_and_drop_takes_pointer(self);
+    }
+
     /// A pointer went down at `position` (px in the window), at `time_nanos` on the frame clock (-1: the last
     /// frame's). Whether a node took it.
     pub fn pointer_down(&self, position: Offset, time_nanos: i64, pointer_id: i64, pointer_type: PointerType) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         // (a finger puts the UI in touch mode, as Compose's AndroidComposeView does)
         if pointer_type == PointerType::Touch && self.input_mode_manager.mode.peek() != InputMode::Touch {
@@ -1214,12 +1283,14 @@ impl KompozHost {
 
     /// A pointer moved: a finger down, else the mouse (hovering, or pressed).
     pub fn pointer_move(&self, position: Offset, time_nanos: i64, pointer_id: i64) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         crate::input::pointer_move(self, position, t, pointer_id)
     }
 
     /// Several fingers moved at once, `(pointer_id, position)` each: one event (a platform batching its pointers).
     pub fn pointer_moves(&self, moves: &[(i64, Offset)], time_nanos: i64) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         crate::input::pointer_moves(self, moves, t)
     }
@@ -1236,6 +1307,7 @@ impl KompozHost {
     }
 
     pub fn pointer_up(&self, position: Offset, time_nanos: i64, pointer_id: i64) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         crate::input::pointer_up(self, position, t, pointer_id)
     }
@@ -1244,6 +1316,7 @@ impl KompozHost {
     /// keys (Key::Back, Key::Forward) after the pointer event, as Android's input reader synthesizes them: the Back
     /// key goes back when nothing takes it. Whether the pointer event (or that key) was taken.
     pub fn mouse_button(&self, position: Offset, time_nanos: i64, button: PointerButton, pressed: bool) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         let consumed = crate::input::mouse_button(self, position, t, button, pressed, None);
         let key = match button {
@@ -1280,6 +1353,7 @@ impl KompozHost {
         pressure: f32,
         buttons: PointerButtons,
     ) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         // (a touching stylus puts the UI in touch mode, as on Android)
         if down && self.input_mode_manager.mode.peek() != InputMode::Touch {
@@ -1298,6 +1372,7 @@ impl KompozHost {
     /// Compose's units (foundation's scrollables make a notch 64 dp, Android's scroll factor); whether a node took
     /// it.
     pub fn scroll(&self, position: Offset, delta: Offset) -> bool {
+        self.between_events();
         crate::input::scroll(self, position, delta)
     }
 
@@ -1711,6 +1786,20 @@ impl KompozHost {
     }
 }
 
+/// LocalContext's context for the host's environment and its window's size: its configuration and display metrics.
+fn context_of(env: &Environment, container: IntSize) -> Context {
+    let configuration = Configuration::of_values(env.configuration.clone());
+    let density = env.density.density;
+    let metrics = DisplayMetrics {
+        density,
+        density_dpi: (density * 160.0).round() as i32,
+        scaled_density: density * env.density.font_scale,
+        width_pixels: container.width,
+        height_pixels: container.height,
+    };
+    Context::new(configuration, metrics)
+}
+
 // ---- What the platform tells and asks besides (setters and entry points) ----
 
 impl KompozHost {
@@ -1753,11 +1842,6 @@ impl KompozHost {
         self.environment.peek().hdr
     }
 
-    /// Palettes made from the wallpaper's colors (LocalWallpaperTonalPalette).
-    pub fn set_wallpaper_tonal_palette(&self, palette: Option<DynamicTonalPalette>) {
-        self.update_environment(|e| e.wallpaper_palette = palette);
-    }
-
     /// The device as the media scope tells it: the pointer, the keyboard, a microphone and a
     /// camera, the viewing distance, the posture (the window's size and the on-screen keyboard come from the
     /// viewport and the insets).
@@ -1768,6 +1852,13 @@ impl KompozHost {
 
     pub fn media_info(&self) -> MediaInfo {
         self.media_info.get()
+    }
+
+    /// The window's folds and hinges (a foldable's: androidx.window's folding features), as the platform reads
+    /// them and as they change; the media scope's ([`UiMediaScope::folding_features`]), what the adaptive layouts'
+    /// posture is made of.
+    pub fn set_folding_features(&self, features: &[crate::window_layout::FoldingFeature]) {
+        self.media.update_folding_features(features);
     }
 
     /// The keys held down (Shift, Ctrl, Alt, Meta), as the platform last reported them: pointer
@@ -2022,6 +2113,24 @@ impl KompozHost {
     /// told (Compose desktop's `onTransferCompleted`).
     pub fn platform_drag_ended(&self, action: Option<DragAndDropTransferAction>) {
         self.drag_and_drop.platform_drag_ended(action);
+    }
+
+    /// (stage 20) The platform's own context menu `id` (one [`PlatformCallbacks::show_context_menu`] showed)
+    /// closed, the item at `picked` (its path in the menu) picked or none: its click runs, then the menu's
+    /// `on_dismiss` ([`PlatformContextMenu`](crate::context_menu::PlatformContextMenu)).
+    pub fn platform_context_menu_closed(&self, id: u64, picked: Option<&[usize]>) {
+        self.context_menu.closed(id, picked);
+    }
+
+    /// (stage 20) The text action `id` ([`PlatformCallbacks::process_text`]: another app's, on an editable text's
+    /// selection) gave back `text`: what ran it puts it in place of the selection.
+    pub fn process_text_result(&self, id: u64, text: String) {
+        self.context_menu.process_text_result(id, text);
+    }
+
+    /// (stage 20) The platform's own context menu, as the root's `LocalPlatformContextMenu` has it.
+    pub fn platform_context_menu(&self) -> Rc<crate::context_menu::PlatformContextMenu> {
+        self.context_menu.clone()
     }
 }
 

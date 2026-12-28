@@ -6,6 +6,9 @@
 //! As Compose's, the content's padding is one value made once, whose sides are read from a state the layout sets
 //! as it measures, before it composes the content: what lays out by it (a padding modifier, a lazy list's content
 //! padding) follows the bars without the content composing again; what reads it while composing composes again.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Scaffold.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::internal::mutable_window_insets::MutableWindowInsets;
 use crate::internal::system_bars_default_insets::system_bars_for_visual_components;
@@ -143,19 +146,7 @@ fn ScaffoldLayout(
     // `content` and the padding object are the same; here it is kept while `content` is, which is the same.)
     let top_bar_content = slot_content(Memoized::new(top_bar, __kz_id_top_bar));
     let snackbar_content = slot_content(Memoized::new(snackbar, __kz_id_snackbar));
-    // (stage 19, KompozR's own: the button floats over the content, anchored to the bottom — what a window's minimum
-    // from `SmoothScaling` keeps clear of the content it shows whole; a box of the button's size, no node of its own
-    // in the semantics)
-    let fab_content: Rc<dyn Fn()> = Memoized::new(fab, __kz_id_fab).remember(|fab| {
-        Rc::new(move || {
-            let fab = fab.clone();
-            Box(
-                modifier = Modifier.content_role(kompoz_ui::layout::FixedContentRole::Floating),
-                propagate_min_constraints = true,
-                content = move || fab(),
-            );
-        }) as Rc<dyn Fn()>
-    });
+    let fab_content = slot_content(Memoized::new(fab, __kz_id_fab));
     let body_content: Rc<dyn Fn()> = Memoized::new(content, __kz_id_content)
         .remember(move |content| Rc::new(move || content(content_padding.clone())) as Rc<dyn Fn()>);
     let bottom_bar_content = slot_content(Memoized::new(bottom_bar, __kz_id_bottom_bar));

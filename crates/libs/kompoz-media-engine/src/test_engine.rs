@@ -7,6 +7,7 @@
 //! state ([`create_media_playback_state`](crate::create_media_playback_state), a composable's
 //! `remember_video_player_state`).
 
+use crate::audio::AudioTap;
 use crate::engine::{
     FrameDecoder, FrameLoader, GpuVideoFrame, MediaInfo, NativeVideoSurface, PlaybackEngine, PlaybackSession,
     SessionListener, VideoFrame, VideoOutput, set_playback_engine_factory,
@@ -48,7 +49,7 @@ impl TestEngine {
         Rc::new(TestEngine { frames: true, ..TestEngine::default() })
     }
 
-    /// Makes it the platform's engine on this thread (each state made from now on opens through it).
+    /// Makes it this thread's own engine, before the platform's (each state made here from now on opens through it).
     pub fn install(self: &Rc<Self>) {
         let engine = self.clone();
         set_playback_engine_factory(Some(Rc::new(move |_| engine.clone() as Rc<dyn PlaybackEngine>)));
@@ -119,6 +120,7 @@ impl PlaybackEngine for TestEngine {
             output_level_db: Cell::new(None),
             native: RefCell::new(Vec::new()),
             picture_in_picture: Cell::new(false),
+            tap: RefCell::new(None),
         });
         self.sessions.borrow_mut().push(session.clone());
         session
@@ -166,6 +168,8 @@ pub struct TestSession {
     native: RefCell<Vec<Option<NativeVideoSurface>>>,
     /// (stage 19) Whether it has a picture-in-picture of its own (opened and closed at once: told back as asked).
     picture_in_picture: Cell<bool>,
+    /// (stage 20) The player's tap it was told of, what [`feed_audio`](Self::feed_audio) hands samples to.
+    tap: RefCell<Option<Arc<AudioTap>>>,
 }
 
 /// A float as Kotlin writes it (`1.0`, `0.25`): what Nucleus's command logs read.
@@ -274,6 +278,14 @@ impl TestSession {
         self.output_level_db.set(level);
     }
 
+    /// (stage 20) Hands interleaved samples to the player's tap, as an engine does with what it decodes: the first
+    /// frame heard when the position is `start_us`. False when it wasn't told of a tap.
+    pub fn feed_audio(&self, start_us: i64, rate: u32, channels: usize, samples: &[f32]) -> bool {
+        let Some(tap) = self.tap.borrow().clone() else { return false };
+        tap.feed_f32(start_us, rate, channels, samples);
+        true
+    }
+
     /// (stage 18) The native surfaces it was told to show its video in (none: taken away), in order.
     pub fn native_surfaces(&self) -> Vec<Option<NativeVideoSurface>> {
         self.native.borrow().clone()
@@ -336,6 +348,10 @@ impl PlaybackSession for TestSession {
     }
     fn output_level_db(&self) -> Option<f32> {
         self.output_level_db.get()
+    }
+    fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+        *self.tap.borrow_mut() = Some(tap);
+        true
     }
     fn loops_natively(&self) -> bool {
         self.loops_natively.get()
@@ -430,9 +446,12 @@ pub fn tone_and_silence_wav() -> Vec<u8> {
     wav
 }
 
-/// A frame decoder for tests: every frame `width` × `height` of one color, the position in its red.
+/// A frame decoder for tests: every frame `width` × `height` of one color, the position in its red (a key frame
+/// each second: [`SeekMode::CLOSEST_SYNC`] gives the nearest whole second's).
 pub fn solid_frame_decoder(width: i32, height: i32) -> FrameDecoder {
-    Arc::new(move |_, position_ms, _| {
+    Arc::new(move |_, position_ms, mode, _| {
+        let position_ms =
+            if mode == SeekMode::CLOSEST_SYNC { (position_ms + 500).div_euclid(1000) * 1000 } else { position_ms };
         let red = (position_ms / 100).clamp(0, 255) as u8;
         Some(VideoFrame::new(width, height, [red, 0, 0, 255].repeat((width * height) as usize)))
     })

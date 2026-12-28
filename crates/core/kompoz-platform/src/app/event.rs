@@ -313,10 +313,10 @@ pub enum Event {
     OwnDragEnded {
         action: Option<DragAndDropTransferAction>,
     },
-    // Things learned on other threads: the desktop's accent color, the wallpaper's colors, an assistive
-    // technology's requests (the platform's own: Platform::handled acts on them).
+    // Things learned on other threads: the desktop's accent color, the system's colors (Android 12's, as the
+    // wallpaper changes), an assistive technology's requests (the platform's own: Platform::handled acts on them).
     AccentChanged,
-    WallpaperChanged,
+    SystemColorsChanged,
     AccessibilityRequest,
     /// The activity entered or left picture-in-picture (Android's): the host's activity told.
     PictureInPictureModeChanged {
@@ -346,6 +346,19 @@ pub enum Event {
     /// Where the platform can show a menu bar changed (a global menu came or went): each window shows its own again
     /// ([`Platform::set_menu_bar`](super::Platform::set_menu_bar) asked again).
     MenuBarHostChanged,
+    /// (stage 20) The platform's own context menu `id` closed
+    /// ([`Platform::show_context_menu`](super::Platform::show_context_menu)): the item picked, as its path in the
+    /// menu (an index at each level), or none.
+    ContextMenuClosed {
+        id: u64,
+        picked: Option<Vec<usize>>,
+    },
+    /// (stage 20) Text action `id` (another app's, run on an editable text's selection:
+    /// `PlatformCallbacks::process_text`) gave back `text`.
+    ProcessTextResult {
+        id: u64,
+        text: String,
+    },
 }
 
 impl Event {

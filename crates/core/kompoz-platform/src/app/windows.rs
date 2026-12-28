@@ -199,10 +199,14 @@ impl<P: Platform> AppWindows<P> {
             secure.extend(opened(&w.core));
         }
         let clock = self.app.virtual_time();
+        let real_time = self.app.script_real_time();
         for w in &mut self.windows {
             w.core.set_visible(w.request.visible());
             w.core.sync_window();
             w.core.set_virtual_clock(clock);
+            if real_time {
+                w.core.set_script_real_time(); // (what the app's script hands on runs in real time too)
+            }
         }
         // "@Title: command": to the window of that title (the root's script's, or a window's); an app of windows'
         // own commands (no title) to its first window.
@@ -288,6 +292,12 @@ impl<P: Platform> Drop for AppWindows<P> {
 /// A menu's item as the platform shows it: without its callbacks, its icon drawn at 16 px (a window's menu
 /// bar's, a tray icon's: the KompozR library kompoz-tray's, through `backend::menu_item`).
 pub fn menu_item(item: &MenuItem) -> TrayMenuItem {
+    menu_item_sized(item, 16)
+}
+
+/// (stage 20) The same, its icon drawn at `icon_size` px (a context menu's: the platform's size at the window's
+/// density).
+pub fn menu_item_sized(item: &MenuItem, icon_size: i32) -> TrayMenuItem {
     TrayMenuItem {
         kind: item.kind,
         text: item.text.clone(),
@@ -307,8 +317,14 @@ pub fn menu_item(item: &MenuItem) -> TrayMenuItem {
             }
             (modifiers, key_name(s.key))
         }),
-        icon: item.icon.as_ref().and_then(|i| paint_image(&**i, 16)),
-        items: if item.kind == MenuItemKind::Menu { item.items.iter().map(menu_item).collect() } else { Vec::new() },
+        icon: item.icon.as_ref().and_then(|i| paint_image(&**i, icon_size)),
+        items: if item.kind == MenuItemKind::Menu {
+            item.items.iter().map(|i| menu_item_sized(i, icon_size)).collect()
+        } else {
+            Vec::new()
+        },
+        placement: item.placement,
+        role: item.role,
     }
 }
 

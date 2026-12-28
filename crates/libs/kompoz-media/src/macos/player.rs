@@ -57,10 +57,11 @@ use super::software_choice;
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained, DispatchTime};
 use kompoz_media_engine::ExtensionRendererMode;
-use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
+use kompoz_media_engine::audio::{AudioEffects, AudioTap, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
-    UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,
+    UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client,
+    set_platform_playback_engine_factory,
 };
 use kompoz_media_engine::software_video::CodedSource as _;
 use kompoz_media_engine::software_video::{
@@ -132,6 +133,8 @@ const TIME_INDEFINITE: u32 = 16;
 impl CMTime {
     const ZERO: CMTime = CMTime { value: 0, timescale: 1, flags: TIME_VALID, epoch: 0 };
     pub(super) const INVALID: CMTime = CMTime { value: 0, timescale: 0, flags: 0, epoch: 0 };
+    /// `kCMTimePositiveInfinity`.
+    const POSITIVE_INFINITY: CMTime = CMTime { value: 0, timescale: 0, flags: TIME_VALID | 4, epoch: 0 };
 
     fn from_ms(ms: i64) -> CMTime {
         CMTime { value: ms, timescale: 1000, flags: TIME_VALID, epoch: 0 }
@@ -196,13 +199,13 @@ impl CMTimeRange {
 /// `CGAffineTransform` (CGFloat is a double on every 64-bit Mac).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct CGAffineTransform {
-    a: f64,
-    b: f64,
-    c: f64,
-    d: f64,
-    tx: f64,
-    ty: f64,
+pub(super) struct CGAffineTransform {
+    pub(super) a: f64,
+    pub(super) b: f64,
+    pub(super) c: f64,
+    pub(super) d: f64,
+    pub(super) tx: f64,
+    pub(super) ty: f64,
 }
 
 // SAFETY: the C struct's layout and encoding (`{CGAffineTransform=dddddd}`).
@@ -401,10 +404,10 @@ const RGBA_BITMAP: u32 = 1 | (4 << 12);
 // AVFoundation's constants, each there since macOS 10.12 at the latest (the oldest system Rust builds for).
 #[link(name = "AVFoundation", kind = "framework")]
 unsafe extern "C" {
-    static AVMediaTypeVideo: &'static NSString;
+    pub(super) static AVMediaTypeVideo: &'static NSString;
     static AVLayerVideoGravityResize: &'static NSString;
     static AVAssetImageGeneratorApertureModeCleanAperture: &'static NSString;
-    static AVMediaTypeAudio: &'static NSString;
+    pub(super) static AVMediaTypeAudio: &'static NSString;
     static AVMediaCharacteristicAudible: &'static NSString;
     static AVMediaCharacteristicLegible: &'static NSString;
     static AVPlayerItemDidPlayToEndTimeNotification: &'static NSString;
@@ -468,7 +471,7 @@ pub(super) fn media_log(what: impl FnOnce() -> String) {
 ///
 /// # Safety
 /// `array` is nil or an NSArray.
-unsafe fn items(array: Option<&AnyObject>) -> Vec<Retained<AnyObject>> {
+pub(super) unsafe fn items(array: Option<&AnyObject>) -> Vec<Retained<AnyObject>> {
     let Some(array) = array else { return Vec::new() };
     // SAFETY: NSArray's `count` and `objectAtIndex:` within it.
     unsafe {
@@ -478,7 +481,7 @@ unsafe fn items(array: Option<&AnyObject>) -> Vec<Retained<AnyObject>> {
 }
 
 /// An NSString's text (empty for nil).
-fn text(s: Option<Retained<NSString>>) -> String {
+pub(super) fn text(s: Option<Retained<NSString>>) -> String {
     s.map(|s| s.to_string()).unwrap_or_default()
 }
 
@@ -505,7 +508,7 @@ fn fourcc_mime(code: u32) -> Option<String> {
 }
 
 /// The codec's MIME type of an AVAssetTrack (its first format description's media subtype).
-fn track_mime(track: &AnyObject) -> Option<String> {
+pub(super) fn track_mime(track: &AnyObject) -> Option<String> {
     // SAFETY: AVAssetTrack's `formatDescriptions` (an NSArray of CMFormatDescriptions), its first one's subtype.
     unsafe {
         let formats: Option<Retained<AnyObject>> = msg_send![track, formatDescriptions];
@@ -565,7 +568,7 @@ fn ptr_of(object: &AnyObject) -> usize {
 }
 
 /// The URL `uri` names: a path, or anything with a scheme; why not when it can't be one.
-fn url_of(uri: &str) -> Result<Retained<AnyObject>, String> {
+pub(super) fn url_of(uri: &str) -> Result<Retained<AnyObject>, String> {
     let s = NSString::from_str(uri);
     // SAFETY: NSURL's constructors, each given a string (nil back when it isn't a URL).
     let url: Option<Retained<AnyObject>> = unsafe {
@@ -579,7 +582,7 @@ fn url_of(uri: &str) -> Result<Retained<AnyObject>, String> {
 }
 
 /// A file URL's path, when the URL is one.
-fn file_path(url: &AnyObject) -> Option<String> {
+pub(super) fn file_path(url: &AnyObject) -> Option<String> {
     // SAFETY: NSURL's `isFileURL` and `path`.
     unsafe {
         let is_file: bool = msg_send![url, isFileURL];
@@ -592,7 +595,7 @@ fn file_path(url: &AnyObject) -> Option<String> {
 }
 
 /// The asset of `url`, exact in its timing, `headers` sent with each of its requests.
-fn asset_of(url: &AnyObject, headers: &BTreeMap<String, String>) -> Retained<AnyObject> {
+pub(super) fn asset_of(url: &AnyObject, headers: &BTreeMap<String, String>) -> Retained<AnyObject> {
     let precise = NSNumber::new_bool(true);
     let mut header_fields = None;
     let mut agent = None;
@@ -710,7 +713,7 @@ fn underlying(error: &AnyObject) -> Option<Retained<AnyObject>> {
 }
 
 /// An error and its underlying ones, as text.
-fn describe(error: Option<&AnyObject>) -> String {
+pub(super) fn describe(error: Option<&AnyObject>) -> String {
     let mut out = Vec::new();
     let mut next = error.map(|e| e.retain());
     while let Some(e) = next {
@@ -727,7 +730,7 @@ fn describe(error: Option<&AnyObject>) -> String {
 
 /// A track's preferred transform reduced to its quarter turns and mirrors: `[a, b, c, d]` with displayed = M stored
 /// (centred coordinates, y down), M = [[a, c], [b, d]]; the identity when it is something else.
-fn quarter_turns(t: &CGAffineTransform) -> [i32; 4] {
+pub(super) fn quarter_turns(t: &CGAffineTransform) -> [i32; 4] {
     let sign = |v: f64| -> i32 {
         if v > 0.5 {
             1
@@ -742,7 +745,7 @@ fn quarter_turns(t: &CGAffineTransform) -> [i32; 4] {
 }
 
 /// The displayed size of a `width` × `height` picture turned by `m`.
-fn turned_size(width: i32, height: i32, m: [i32; 4]) -> (i32, i32) {
+pub(super) fn turned_size(width: i32, height: i32, m: [i32; 4]) -> (i32, i32) {
     if m[0] == 0 { (height, width) } else { (width, height) }
 }
 
@@ -770,7 +773,7 @@ fn playing_variant(item: &Item) -> Option<usize> {
 
 /// How many times as wide as high a pixel buffer's pixels are shown: its pixel aspect ratio attachment (the
 /// decoder's, from the stream's), 1 where it has none.
-fn pixel_aspect_ratio(buffer: &CVPixelBuffer) -> f32 {
+pub(super) fn pixel_aspect_ratio(buffer: &CVPixelBuffer) -> f32 {
     // SAFETY: the buffer's attachment (a +1 CFDictionary, toll-free an NSDictionary, released by the CFRetained), its
     // two spacings read as NSNumbers (CFNumbers) under keys that are CFStrings (NSStrings).
     unsafe {
@@ -793,7 +796,7 @@ fn pixel_aspect_ratio(buffer: &CVPixelBuffer) -> f32 {
 
 /// A preferred transform's quarter turns and mirror (`[a, b, c, d]` of [`quarter_turns`]) as a frame's: quarter
 /// turns clockwise, and mirrored left to right before turning.
-fn orientation(m: [i32; 4]) -> (i32, bool) {
+pub(super) fn orientation(m: [i32; 4]) -> (i32, bool) {
     match m {
         [0, 1, -1, 0] => (1, false),
         [-1, 0, 0, -1] => (2, false),
@@ -823,7 +826,7 @@ unsafe extern "C" {
 ///
 /// # Safety
 /// `buffer` is a live pixel buffer.
-unsafe fn buffer_color(buffer: &CVPixelBuffer, full: bool, height: i32) -> VideoColor {
+pub(super) unsafe fn buffer_color(buffer: &CVPixelBuffer, full: bool, height: i32) -> VideoColor {
     // SAFETY: the caller's buffer; attachments copied (+1, released) and read as the types CoreVideo documents.
     unsafe {
         let string = |key: &CFString| -> Option<CFRetained<CFString>> {
@@ -885,7 +888,7 @@ unsafe fn buffer_color(buffer: &CVPixelBuffer, full: bool, height: i32) -> Video
 
 /// A pixel buffer as a frame for the GPU: its IOSurface in its own format, its colors, turned as `m` says; none for a
 /// format the renderer doesn't sample or a buffer without an IOSurface.
-fn gpu_frame(buffer: CFRetained<CVPixelBuffer>, m: [i32; 4]) -> Option<GpuVideoFrame> {
+pub(super) fn gpu_frame(buffer: CFRetained<CVPixelBuffer>, m: [i32; 4]) -> Option<GpuVideoFrame> {
     // ('x420', 'xf20': 10 bits in two planes, video and full range; '420v', '420f': 8 bits; 'BGRA'.)
     let (format, full) = match CVPixelBufferGetPixelFormatType(&buffer) {
         0x7834_3230 => (VideoPixelFormat::P010, false),
@@ -1558,6 +1561,12 @@ impl PlaybackSession for AvSession {
         self.shared.effects.level_db()
     }
 
+    /// (stage 20) The taps go in once it is observed (the tick's), as they do for the effects.
+    fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+        self.shared.effects.set_tap(tap);
+        true
+    }
+
     fn loops_natively(&self) -> bool {
         true
     }
@@ -1720,7 +1729,7 @@ impl PlaybackEngine for AvEngine {
         headers: &BTreeMap<String, String>,
     ) -> Rc<dyn PlaybackSession> {
         let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
-        let queue = DispatchQueue::new(&format!("plyg.kompozr.media.{id}"), DispatchQueueAttr::SERIAL);
+        let queue = DispatchQueue::new(&format!("dev.kompozr.media.{id}"), DispatchQueueAttr::SERIAL);
         // (stage 17 V6a) A stored download plays from the device; DASH and Smooth Streaming (which AVFoundation
         // doesn't play) through the bridge, as HLS on loopback (it sends the headers).
         let playable = kompoz_media_engine::downloads::playable_uri(uri);
@@ -1746,7 +1755,7 @@ impl PlaybackEngine for AvEngine {
         {
             media_log(|| format!("open {uri}: KompozR's own engine"));
             return SoftwareEngine::new(&self.config)
-                .with_sound_output(super::sound_output::opener())
+                .with_sound_output(crate::sound_output::opener())
                 .open(uri, listener, headers);
         }
         let shared = Arc::new(Shared {
@@ -1819,19 +1828,25 @@ struct HandedObserver(Retained<Observer>);
 // touched on the queue from here on.
 unsafe impl Send for HandedObserver {}
 
-/// The frame of `uri` containing `position_ms`, turned as displayed (an image generator of its own, zero
-/// tolerance: the frame containing the time, not the nearest key frame).
-fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+/// The frame of `uri` containing `position_ms` (zero tolerance), or (stage 20, [`SeekMode::CLOSEST_SYNC`]) its key
+/// frame nearest it (the video track's sample cursors, as a player's key-frame seeks find it), turned as displayed
+/// (an image generator of its own: the preferred track transform and the clean aperture applied).
+fn decode_frame(uri: &str, position_ms: i64, seek: SeekMode, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
     // (stage 18) What AVFoundation doesn't decode (a file it doesn't open, a picture VideoToolbox doesn't decode):
     // KompozR's decoders.
-    av_decode_frame(uri, position_ms, headers).or_else(|| {
+    av_decode_frame(uri, position_ms, seek, headers).or_else(|| {
         let source = software_choice::byte_source(uri, headers)?;
-        kompoz_media_engine::software_video::decode_frame(source, position_ms.max(0) * 1000)
+        kompoz_media_engine::software_video::decode_frame(source, position_ms.max(0) * 1000, seek)
     })
 }
 
 /// The frame AVFoundation decodes (module docs of [`decode_frame`]).
-fn av_decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+fn av_decode_frame(
+    uri: &str,
+    position_ms: i64,
+    seek: SeekMode,
+    headers: &BTreeMap<String, String>,
+) -> Option<VideoFrame> {
     autoreleasepool(|_| {
         let url = url_of(uri).ok()?;
         if let Some(path) = file_path(&url)
@@ -1850,13 +1865,25 @@ fn av_decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, Strin
                 let _: () = msg_send![&*generator, setAppliesPreferredTrackTransform: true];
                 // (the picture as shown: its pixels' aspect ratio and clean aperture applied, an anamorphic one stretched)
                 let _: () = msg_send![&*generator, setApertureMode: AVAssetImageGeneratorApertureModeCleanAperture];
-                let _: () = msg_send![&*generator, setRequestedTimeToleranceBefore: CMTime::ZERO];
-                let _: () = msg_send![&*generator, setRequestedTimeToleranceAfter: CMTime::ZERO];
+                // (stage 20) The key frame nearest: its own time, exactly (as a player's key-frame seek finds it),
+                // else (a track that can't tell) wherever AVFoundation finds a frame fastest.
+                let (mut at, mut tolerance) = (CMTime::from_ms(position_ms.max(0)), CMTime::ZERO);
+                if seek == SeekMode::CLOSEST_SYNC {
+                    let video_type = AVMediaTypeVideo;
+                    let tracks: Option<Retained<AnyObject>> = msg_send![&*asset, tracksWithMediaType: video_type];
+                    let track: Option<Retained<AnyObject>> = tracks.and_then(|t| msg_send![&*t, firstObject]);
+                    match track.and_then(|t| transport::closest_key_frame_of(&t, at)) {
+                        Some(key) => at = key,
+                        None => tolerance = CMTime::POSITIVE_INFINITY,
+                    }
+                }
+                let _: () = msg_send![&*generator, setRequestedTimeToleranceBefore: tolerance];
+                let _: () = msg_send![&*generator, setRequestedTimeToleranceAfter: tolerance];
                 let mut actual = CMTime::INVALID;
                 let mut error: *mut AnyObject = std::ptr::null_mut();
                 let image: *mut CGImage = msg_send![
                     &*generator,
-                    copyCGImageAtTime: CMTime::from_ms(position_ms.max(0)),
+                    copyCGImageAtTime: at,
                     actualTime: &mut actual,
                     error: &mut error
                 ];
@@ -1888,7 +1915,7 @@ fn av_decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, Strin
     })
 }
 
-/// macOS's media engine, set as the platform starts (on the main thread): AVFoundation, always there;
+/// macOS's media engine, set as the platform starts (the process's, every thread's): AVFoundation, always there;
 /// `KOMPOZ_MEDIA=0` turns playback off (every open failing with an error saying so). The media modules fetch their
 /// side files (subtitles) with the images' HTTP client.
 pub fn install_media_engine() {
@@ -1896,7 +1923,7 @@ pub fn install_media_engine() {
     // (stage 17 V6a) The downloads, fetched with NSURLSession (the adaptive streams' formats, which the bridge reads
     // DASH and Smooth Streaming with, are their libraries', registered as they are linked).
     crate::downloads::install_desktop_downloads(Arc::new(super::http::NsHttp));
-    set_playback_engine_factory(Some(Rc::new(|config: &EngineConfig| {
+    set_platform_playback_engine_factory(Some(Arc::new(|config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
                 as Rc<dyn PlaybackEngine>;

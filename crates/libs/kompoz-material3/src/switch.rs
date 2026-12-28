@@ -2,6 +2,9 @@
 //! while off and plain, larger while on or showing content (an icon), larger still while held —, the thumb moving
 //! and growing along the motion scheme's fast spatial spec, the ripple around the thumb, at least 48 dp of room to
 //! touch it when it takes clicks itself.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Switch.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::content_color::LocalContentColor;
 use crate::interactive_component_size::InteractiveComponentSizeModifiers;

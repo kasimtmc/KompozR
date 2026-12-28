@@ -13,7 +13,7 @@
 //!
 //! `KOMPOZ_PLATFORM=x11` runs it on X11 (Xwayland on a Wayland desktop) instead of Wayland.
 //!
-//! The desktop's services ([`DesktopServices`]: the portal's theme, accent and text size, the wallpaper's colors, the
+//! The desktop's services ([`DesktopServices`]: the portal's theme, accent and text size, the
 //! screen readers' AT-SPI bridge with the window's place on the screen ([`X11Platform::window_bounds`]), the screen
 //! saver held off, a microphone and a camera, the tray icons and notifications) run as on Wayland, through the
 //! platform's hooks.
@@ -47,7 +47,9 @@ use self::keyboard::X11Keyboard;
 use self::selection::{Clipboard, IncrReader, part_size};
 use super::desktop::{DesktopServices, open_uri};
 use super::event_loop::{EventLoop, Waker};
+use super::pointer_settings;
 use super::sys::{self, PollFd};
+use crate::app::backdrop::kde_blur_region_words;
 use crate::app::{
     AppConfig, AppContent, AppWindows, DisplayPlatform, Event, MenuBarShown, Metrics, MouseButton, Platform, TrayImage,
     TrayMenuItem, WindowAction, WindowSpec,
@@ -62,7 +64,7 @@ use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
-use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -116,6 +118,16 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     drop(windows); // (the windows and their devices before the connection)
     kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::X11);
     Some(ExitCode::SUCCESS)
+}
+
+/// (stage 20) A place in ICCCM's WM_SIZE_HINTS (`hints`: flags, x, y, ...): the flags USPosition | PPosition (the
+/// place the app's own, as AWT asks for a window not placed by the platform and GTK's `gtk_window_move` — a window
+/// manager keeps such a place rather than its own placing, KWin and Mutter included), and `at`, the X window's outer
+/// place.
+fn position_hint(hints: &mut [c_long; 18], at: (i32, i32)) {
+    hints[0] |= 1 | 4;
+    hints[1] = at.0 as c_long;
+    hints[2] = at.1 as c_long;
 }
 
 /// (stage 19) EWMH's `_NET_WM_MOVERESIZE` direction resizing from `edge` (`_NET_WM_MOVERESIZE_SIZE_TOPLEFT` 0 …
@@ -246,6 +258,9 @@ atoms! {
     _NET_WM_DESKTOP = c"_NET_WM_DESKTOP",
     _NET_WM_MOVERESIZE = c"_NET_WM_MOVERESIZE",
     _GTK_SHOW_WINDOW_MENU = c"_GTK_SHOW_WINDOW_MENU",
+    _GTK_FRAME_EXTENTS = c"_GTK_FRAME_EXTENTS",
+    _NET_FRAME_EXTENTS = c"_NET_FRAME_EXTENTS",
+    _GTK_THEME_VARIANT = c"_GTK_THEME_VARIANT",
     _NET_WORKAREA = c"_NET_WORKAREA",
     _NET_ACTIVE_WINDOW = c"_NET_ACTIVE_WINDOW",
     _NET_STARTUP_ID = c"_NET_STARTUP_ID",
@@ -266,6 +281,8 @@ atoms! {
     INCR = c"INCR",
     TEXT = c"TEXT",
     RESOURCE_MANAGER = c"RESOURCE_MANAGER",
+    MANAGER = c"MANAGER",
+    _XSETTINGS_SETTINGS = c"_XSETTINGS_SETTINGS",
     KOMPOZ_SELECTION = c"KOMPOZ_SELECTION",
     XdndAware = c"XdndAware",
     XdndEnter = c"XdndEnter",
@@ -283,6 +300,7 @@ atoms! {
     _NET_WM_WINDOW_TYPE_DND = c"_NET_WM_WINDOW_TYPE_DND",
     _KDE_NET_WM_APPMENU_SERVICE_NAME = c"_KDE_NET_WM_APPMENU_SERVICE_NAME",
     _KDE_NET_WM_APPMENU_OBJECT_PATH = c"_KDE_NET_WM_APPMENU_OBJECT_PATH",
+    _KDE_NET_WM_BLUR_BEHIND_REGION = c"_KDE_NET_WM_BLUR_BEHIND_REGION",
 }
 
 /// (stage 19) How long a later launch's startup notification id is kept for a `to_front`.
@@ -337,7 +355,7 @@ impl Ime {
 
 /// The cursors made, as X's, for each of KompozR's, and each window's (its host's).
 struct Cursors {
-    made: [Cursor; 9],
+    made: [Cursor; 18],
     icons: HashMap<Window, PointerIcon>,
 }
 
@@ -388,6 +406,28 @@ impl Shared {
             PointerIcon::ResizeVertical => (6, c"ns-resize", ffi::XC_SB_V_DOUBLE_ARROW),
             PointerIcon::NotAllowed => (7, c"not-allowed", ffi::XC_X_CURSOR),
             PointerIcon::Wait => (8, c"wait", ffi::XC_WATCH),
+            // (stage 20) No cursor over the window: an empty one of its own (made once)
+            PointerIcon::Hidden => {
+                if cursors.made[17] == NONE {
+                    cursors.made[17] = self.display.empty_cursor(window);
+                }
+                self.display.define_cursor(window, cursors.made[17]);
+                self.display.flush();
+                return;
+            }
+            PointerIcon::Resize(edge) => {
+                use kompoz_ui::window::ResizeEdge as E;
+                match edge {
+                    E::Top => (9, c"n-resize", ffi::XC_TOP_SIDE),
+                    E::Bottom => (10, c"s-resize", ffi::XC_BOTTOM_SIDE),
+                    E::Left => (11, c"w-resize", ffi::XC_LEFT_SIDE),
+                    E::Right => (12, c"e-resize", ffi::XC_RIGHT_SIDE),
+                    E::TopLeft => (13, c"nw-resize", ffi::XC_TOP_LEFT_CORNER),
+                    E::TopRight => (14, c"ne-resize", ffi::XC_TOP_RIGHT_CORNER),
+                    E::BottomLeft => (15, c"sw-resize", ffi::XC_BOTTOM_LEFT_CORNER),
+                    E::BottomRight => (16, c"se-resize", ffi::XC_BOTTOM_RIGHT_CORNER),
+                }
+            }
         };
         if cursors.made[i] == NONE {
             cursors.made[i] = self.display.theme_cursor(name).unwrap_or_else(|| self.display.font_cursor(shape));
@@ -507,8 +547,10 @@ impl Shared {
         Some(ClipEntry::with_metadata(vec![ClipItem::from_reader(data, Rc::new(reader))], metadata))
     }
 
-    /// `entry` on the clipboard (all its types): the window owns CLIPBOARD, answering for
-    /// it with each type the entry is offered as; none: the clipboard let go.
+    /// `entry` on the clipboard (all its types: [`Payload::for_linux_clipboard`]): the clipboard's own hidden window
+    /// (made with the connection, kept while it lives: the app copies with no window of its own open, from
+    /// `application { }` or a tray icon) owns CLIPBOARD, answering for it with each type the entry is offered as;
+    /// none: the clipboard let go.
     fn set_clip_entry(&self, entry: Option<ClipEntry>) {
         let window = self.selection;
         let Some(entry) = entry else {
@@ -521,7 +563,7 @@ impl Shared {
             c.targets.clear();
             return;
         };
-        let payload = Payload::of_entry(&entry); // (another app's read now: it goes once the app owns it)
+        let payload = Payload::for_linux_clipboard(&entry); // (another app's read now: it goes once the app owns it)
         let names = payload.offered(X11_TEXT_TYPES);
         let targets: Vec<(Atom, String)> = names.into_iter().map(|n| (self.display.intern_atom(&n), n)).collect();
         self.display.set_selection_owner(self.atoms.CLIPBOARD, window, self.last_time.get());
@@ -881,18 +923,35 @@ struct XWindowData {
     title: String,
     /// The window's size, its pixels (what the swapchain is made at).
     size: SharedSize,
-    /// Where it is on the screen.
+    /// Where its X window is on the screen (its content's top left; a window manager's frame round it).
     position: (i32, i32),
+    /// (stage 20) The window manager's frame round it, px: left, top, right, bottom (EWMH's `_NET_FRAME_EXTENTS`,
+    /// followed as it changes; none: no window manager, or an undecorated window). Its place, as the app asks for and
+    /// is told it, is its frame's top left (Compose's, AWT's), the X window that much down and to the right.
+    frame_extents: [i32; 4],
+    /// (stage 20) The place the app asked for (its X window's, the room for a shadow outside it), told the window
+    /// manager in WM_NORMAL_HINTS as the user's own (`position_hint`); none: the window manager places it.
+    asked_position: Option<(i32, i32)>,
     refresh_rate: f32,
     /// As `_NET_WM_STATE` last said: maximized, full screen, hidden (minimized).
     placement: WindowPlacement,
     minimized: bool,
+    /// (stage 20) The room an undecorated transparent window keeps around itself for its shadow while it floats, px:
+    /// left, top, right, bottom (`WindowSpec::shadow`; none: no shadow).
+    shadow_insets: Option<[i32; 4]>,
+    /// (stage 20) An undecorated transparent window's rounded corners' radius, dp (`WindowSpec::corner_radius`), and
+    /// the input shape last set (none: all of the window).
+    corner_radius: f32,
+    /// (stage 20) Whether KompozR's band resizes the undecorated window (resizable, `WindowSpec::resize_band`).
+    resize_band: bool,
+    input_shape: Option<kompoz_ui::window::WindowShape>,
     /// Its host's field (the input method told it while the window has the focus).
     field: Rc<Cell<(bool, XPoint)>>,
     /// A transparent window's colormap (its 32-bit visual's), freed after it; NONE: the root's visual.
     colormap: ffi::Colormap,
     /// A tray icon's panel (`WindowSpec::popup`): with `focus_on_hover`, the input focus set as the pointer enters.
     popup: Option<WindowPopup>,
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The window as it was before it became picture-in-picture (none: it isn't).
     pip_saved: Option<PipSaved>,
     /// Whether the user can resize it (its size hints otherwise its size).
@@ -904,8 +963,14 @@ struct XWindowData {
     /// paces by the app's frames, never showing the window at a size its content wasn't drawn for.
     sync_counter: Option<ffi::Xid>,
     sync_value: Option<i64>,
+    /// (stage 20) Its backdrop as its `Window` asks for it, and KWin's blur region last set on it for it (none: none).
+    backdrop: WindowBackdrop,
+    blur_region: Option<Vec<c_long>>,
+    /// (stage 20) The X window and the theme (dark or not) `_GTK_THEME_VARIANT` was last set on it for.
+    theme_variant: Option<(Window, bool)>,
 }
 
+#[cfg(feature = "picture-in-picture")]
 /// (stage 19) What picture-in-picture changes of a window, as it was: its place, size and placement, its Motif hints,
 /// `_NET_WM_STATE` and size hints.
 #[derive(Clone, Debug)]
@@ -921,6 +986,16 @@ struct PipSaved {
 }
 
 impl XWindowData {
+    /// Whether the window is the activity's picture-in-picture (never without kompoz-pip).
+    fn in_pip(&self) -> bool {
+        #[cfg(feature = "picture-in-picture")]
+        return self.pip_saved.is_some();
+        #[cfg(not(feature = "picture-in-picture"))]
+        false
+    }
+}
+
+impl XWindowData {
     fn new(id: WindowId) -> XWindowData {
         XWindowData {
             id,
@@ -929,17 +1004,27 @@ impl XWindowData {
             title: "KompozR".into(),
             size: SharedSize::new((1, 1)),
             position: (0, 0),
+            frame_extents: [0; 4],
+            asked_position: None,
             refresh_rate: 60.0,
             placement: WindowPlacement::Floating,
             minimized: false,
+            shadow_insets: None,
+            corner_radius: 0.0,
+            resize_band: true,
+            input_shape: None,
             field: Rc::new(Cell::new((false, XPoint::default()))),
             colormap: NONE,
             popup: None,
+            #[cfg(feature = "picture-in-picture")]
             pip_saved: None,
             resizable: true,
             min_size: None,
             sync_counter: None,
             sync_value: None,
+            backdrop: WindowBackdrop::None,
+            blur_region: None,
+            theme_variant: None,
         }
     }
 }
@@ -987,6 +1072,12 @@ pub struct X11Platform {
     /// A drag of the app's own out to other apps.
     outgoing: Option<OutgoingDrag>,
     desktop: DesktopServices,
+    /// (stage 20) The XSETTINGS manager's selection (`_XSETTINGS_S<screen>`) and its owner followed (none: none).
+    xsettings_selection: Atom,
+    xsettings_owner: Window,
+    /// (stage 20) KWin blurs behind windows now: its blur effect announces `_KDE_NET_WM_BLUR_BEHIND_REGION` on the
+    /// root window while it is loaded (followed as it comes and goes).
+    blur_supported: bool,
 }
 
 impl X11Platform {
@@ -999,7 +1090,9 @@ impl X11Platform {
         let display = Rc::new(Display::open()?);
         let atoms = Atoms::intern(&display);
         let root = display.root();
-        display.select_input(root, ffi::PROPERTY_CHANGE_MASK); // (the desktop's resources: Xft.dpi)
+        // (the desktop's resources: Xft.dpi; an XSETTINGS manager's coming: its MANAGER message)
+        display.select_input(root, ffi::PROPERTY_CHANGE_MASK | ffi::STRUCTURE_NOTIFY_MASK);
+        let xsettings_selection = display.intern_atom(&format!("_XSETTINGS_S{}", display.screen()));
         display.xi_select_events(root, ffi::XI_ALL_DEVICES, &[ffi::XI_HIERARCHY_CHANGED]);
         let input = Input::new(Devices::new(&display.xi_devices()));
         display.set_detectable_auto_repeat(); // (a held key's repeats come as presses alone)
@@ -1016,7 +1109,7 @@ impl X11Platform {
             clipboard: RefCell::new(Clipboard::default()),
             atom_names: RefCell::new(HashMap::new()),
             drop_generation: Cell::new(0),
-            cursors: RefCell::new(Cursors { made: [NONE; 9], icons: HashMap::new() }),
+            cursors: RefCell::new(Cursors { made: [NONE; 18], icons: HashMap::new() }),
             ime: RefCell::new(Ime {
                 method: InputMethod::new(display.clone()),
                 active: false,
@@ -1051,8 +1144,13 @@ impl X11Platform {
             pointer: None,
             outgoing: None,
             desktop: DesktopServices::new(),
+            xsettings_selection,
+            xsettings_owner: NONE,
+            blur_supported: false,
         };
         platform.dpi_scale = platform.desktop_scale();
+        platform.blur_supported = platform.blur_announced();
+        platform.follow_xsettings();
         Ok(platform)
     }
 
@@ -1158,6 +1256,29 @@ impl X11Platform {
     fn desktop_scale(&self) -> f64 {
         let resources = self.display().property(self.display().root(), self.shared.atoms.RESOURCE_MANAGER, false);
         metrics::xft_dpi_scale(&resources.map(|p| String::from_utf8_lossy(&p.bytes).into_owned()).unwrap_or_default())
+    }
+
+    /// (stage 20) The XSETTINGS manager (its selection's owner) followed — its settings' changes, its going — and
+    /// its mouse settings told to the desktop's services: whether they changed.
+    fn follow_xsettings(&mut self) -> bool {
+        let d = self.shared.display.clone();
+        let owner = d.selection_owner(self.xsettings_selection);
+        if owner != self.xsettings_owner {
+            self.xsettings_owner = owner;
+            if owner != NONE {
+                d.select_input(owner, ffi::STRUCTURE_NOTIFY_MASK | ffi::PROPERTY_CHANGE_MASK);
+            }
+        }
+        self.read_xsettings()
+    }
+
+    /// The XSETTINGS manager's settings read again: whether its mouse settings changed.
+    fn read_xsettings(&mut self) -> bool {
+        let read = (self.xsettings_owner != NONE)
+            .then(|| self.display().property(self.xsettings_owner, self.shared.atoms._XSETTINGS_SETTINGS, false))
+            .flatten()
+            .and_then(|p| pointer_settings::parse_xsettings(&p.bytes));
+        self.desktop.set_xsettings(read)
     }
 
     // ---- The loop ----
@@ -1302,7 +1423,9 @@ impl X11Platform {
                 }
                 if (width, height) != self.win.size.get() {
                     self.win.size.set((width, height));
+                    self.apply_shadow_margin(); // (the input shape the window's new size)
                     self.win.events.push_back(Event::Resized);
+                    self.apply_backdrop(); // (stage 20: its region at its size)
                 }
                 self.moved(x, y, send_event);
             }
@@ -1318,13 +1441,36 @@ impl X11Platform {
                         self.dpi_scale = s;
                         self.routed.push_back((Route::All, Event::MetricsChanged));
                     }
+                } else if window == self.xsettings_owner && window != NONE && atom == a._XSETTINGS_SETTINGS {
+                    if self.read_xsettings() {
+                        self.routed.push_back((Route::All, Event::MetricsChanged));
+                    }
+                } else if window == self.display().root() && atom == a._KDE_NET_WM_BLUR_BEHIND_REGION {
+                    // (stage 20) KWin's blur effect loaded or unloaded: the windows' backdrops shown or not.
+                    self.blur_supported = self.blur_announced();
                 } else if window == self.window() && atom == a._NET_WM_STATE {
                     self.wm_state_changed();
+                } else if window == self.window() && atom == a._NET_FRAME_EXTENTS {
+                    self.frame_extents_changed();
                 } else if state == ffi::PROPERTY_DELETE && !self.send_next_drag_part(window, atom) {
                     self.shared.send_next_part(window, atom);
                 }
             }
+            Decoded::ClientMessage { message_type, data, .. }
+                if message_type == a.MANAGER && data[1] as Atom == self.xsettings_selection =>
+            {
+                // (an XSETTINGS manager took the selection)
+                if self.follow_xsettings() {
+                    self.routed.push_back((Route::All, Event::MetricsChanged));
+                }
+            }
             Decoded::ClientMessage { message_type, data, .. } => self.message(message_type, data),
+            Decoded::Destroy { window } if window == self.xsettings_owner && window != NONE => {
+                self.xsettings_owner = NONE;
+                if self.follow_xsettings() {
+                    self.routed.push_back((Route::All, Event::MetricsChanged));
+                }
+            }
             Decoded::SelectionRequest { requestor, selection, target, property, time } => {
                 if selection == a.XdndSelection && self.answer_drag_selection(requestor, target, property, time) {
                     return;
@@ -1336,7 +1482,7 @@ impl X11Platform {
                     self.shared.clipboard.borrow_mut().owned = false;
                 }
             }
-            Decoded::SelectionNotify { .. } | Decoded::Other => {}
+            Decoded::SelectionNotify { .. } | Decoded::Destroy { .. } | Decoded::Other => {}
         }
     }
 
@@ -1379,6 +1525,30 @@ impl X11Platform {
                 .unwrap_or(self.win.position)
         };
         self.displays_changed();
+    }
+
+    /// (stage 20) The window's outer top left on the screen: its window manager's frame's (`_NET_FRAME_EXTENTS`), the
+    /// X window's without one. (What the window's place is asked as: ICCCM's default NorthWestGravity has a window
+    /// manager put the frame's top left where the X window is asked to be — on mapping, by its size hints, and on a
+    /// configure request while mapped.)
+    fn frame_position(&self) -> (i32, i32) {
+        let [l, t, ..] = self.win.frame_extents;
+        (self.win.position.0 - l, self.win.position.1 - t)
+    }
+
+    /// (stage 20) The window manager's frame round the window changed (as it decorates it, a moment after it manages
+    /// it, or as its decorations change): kept, and where the X window is now asked (it was moved into the frame).
+    fn frame_extents_changed(&mut self) {
+        let d = self.display();
+        let extents = match d.property(self.window(), self.shared.atoms._NET_FRAME_EXTENTS, false).map(|p| p.longs()) {
+            // (left, right, top, bottom)
+            Some(e) if e.len() >= 4 => [e[0], e[2], e[1], e[3]].map(|v| v.max(0) as i32),
+            _ => [0; 4],
+        };
+        if extents != self.win.frame_extents {
+            self.win.frame_extents = extents;
+            self.moved(0, 0, false);
+        }
     }
 
     /// The refresh rate of the display under the window's middle (XRandR's mode on its CRTC), told if it changed.
@@ -1482,6 +1652,41 @@ impl X11Platform {
 impl X11Platform {
     /// How the window manager has the window now (`_NET_WM_STATE`): maximized, full screen, hidden (minimized),
     /// each change told.
+    /// (stage 20) Whether KWin's blur effect is loaded: its property announced on the root window.
+    fn blur_announced(&self) -> bool {
+        let d = self.display();
+        d.property(d.root(), self.shared.atoms._KDE_NET_WM_BLUR_BEHIND_REGION, false).is_some()
+    }
+
+    /// (stage 20) The window's backdrop as KWin reads it: its blur region (`_KDE_NET_WM_BLUR_BEHIND_REGION` on the
+    /// app's own X window, which KWin maps into the frame it reparents a decorated one into: the window's shape as
+    /// rectangles — all of a decorated window, an undecorated one without the room around it for its shadow, its
+    /// corners the window's own radius, square while maximized or full screen) set where it changed, deleted once none
+    /// is asked for. Only a window of a 32-bit visual (transparent) has one: an opaque
+    /// one would show nothing of it. Set whether KWin blurs now or not: its blur effect reads it as it loads.
+    fn apply_backdrop(&mut self) {
+        let window = self.window();
+        if window == NONE {
+            return;
+        }
+        let words = (!self.win.backdrop.is_none() && self.win.colormap != NONE).then(|| {
+            let (w, h) = self.win.size.get();
+            let shape = kompoz_ui::window::WindowShape::window(w, h, self.shadow_margin(), self.corner_radius_px());
+            kde_blur_region_words(&shape.rects())
+        });
+        if words == self.win.blur_region {
+            return;
+        }
+        let d = self.display();
+        let a = self.shared.atoms;
+        match &words {
+            Some(words) => d.set_property_32(window, a._KDE_NET_WM_BLUR_BEHIND_REGION, ffi::XA_CARDINAL, words),
+            None => d.delete_property(window, a._KDE_NET_WM_BLUR_BEHIND_REGION),
+        }
+        d.flush();
+        self.win.blur_region = words;
+    }
+
     fn wm_state_changed(&mut self) {
         let a = self.shared.atoms;
         let atoms: Vec<Atom> = self
@@ -1500,7 +1705,9 @@ impl X11Platform {
         let minimized = has(a._NET_WM_STATE_HIDDEN);
         if placement != self.win.placement {
             self.win.placement = placement;
+            self.apply_shadow_margin();
             self.win.events.push_back(Event::MetricsChanged);
+            self.apply_backdrop(); // (stage 20: its corners square while maximized or full screen)
         }
         if minimized != self.win.minimized {
             self.win.minimized = minimized;
@@ -1572,12 +1779,14 @@ impl X11Platform {
                 d.send_client_message(d.root(), window, a._GTK_SHOW_WINDOW_MENU, [device, rx, ry, 0, 0], mask);
                 d.flush();
             }
+            WindowAction::CaptionDoubleClick => {} // (the core's: what the desktop says it does)
         }
     }
 
     /// A `_NET_WM_STATE` change asked of the window manager (EWMH: 1 adds, 0 removes the states).
     /// (stage 19) The window manager asked to move the window to `desktop` (EWMH's `_NET_WM_DESKTOP`: 0xFFFFFFFF
     /// every desktop), as an application asks.
+    #[cfg(feature = "picture-in-picture")]
     fn ask_desktop(&self, desktop: c_long) {
         let (d, a) = (self.display(), self.shared.atoms);
         let data = [desktop, 1, 0, 0, 0];
@@ -1630,14 +1839,12 @@ impl X11Platform {
         let IntOffset { x, y } = crate::app::popup_position(at, monitor, work, IntSize::new(width, height));
         d.move_window(self.window(), x, y);
         self.win.position = (x, y);
-        // (flags USPosition | PPosition, x, y; the size bounds as they are)
-        let mut hints = [0 as c_long; 18];
-        hints[0] = 1 | 4;
-        hints[1] = x as c_long;
-        hints[2] = y as c_long;
-        d.set_property_32(self.window(), ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
+        // (the place in WM_NORMAL_HINTS, the size bounds as they are)
+        self.win.asked_position = Some((x, y));
+        self.size_hints(self.win.resizable);
     }
 
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The window as the activity's picture-in-picture (EWMH): out of the Motif decorations, above the
     /// others, on every desktop, out of the taskbar and the pager; its size hints keeping `pip`'s aspect ratio (ICCCM's
     /// PAspect) and its place the user's (USPosition); un-maximized, mapped again if minimized, moved, resized and
@@ -1678,7 +1885,7 @@ impl X11Platform {
         if self.win.pip_saved.is_none() {
             let longs = |atom: Atom| d.property(window, atom, false).map(|p| p.longs());
             self.win.pip_saved = Some(PipSaved {
-                position: self.win.position,
+                position: self.frame_position(),
                 size: self.win.size.get(),
                 placement: self.win.placement,
                 motif: longs(a._MOTIF_WM_HINTS),
@@ -1699,12 +1906,12 @@ impl X11Platform {
             // (on every desktop: EWMH's desktop 0xFFFFFFFF, what KWin follows; the sticky state is others')
             self.ask_desktop(0xFFFF_FFFF);
         }
-        // (flags USPosition | PMinSize | PAspect; x, y; the least size; the aspect ratio as least and most)
+        // (flags PMinSize | PAspect, and USPosition | PPosition with x, y where it is placed; the least size; the
+        // aspect ratio as least and most)
         let mut hints = [0 as c_long; 18];
-        hints[0] = 1 | 16;
-        if let Some((x, y)) = pip.position {
-            hints[1] = x as c_long;
-            hints[2] = y as c_long;
+        hints[0] = 16;
+        if let Some(at) = pip.position {
+            position_hint(&mut hints, at);
         }
         hints[5] = 96;
         hints[6] = 96;
@@ -1724,10 +1931,80 @@ impl X11Platform {
         self.to_front();
     }
 
+    /// (stage 20) The room the window keeps around itself now for its shadow, px (left, top, right, bottom): its
+    /// shadow's while it floats, none otherwise (maximized, full screen; picture-in-picture).
+    fn shadow_margin(&self) -> [i32; 4] {
+        match self.win.shadow_insets {
+            Some(m) if self.win.placement == WindowPlacement::Floating && !self.win.in_pip() => m,
+            _ => [0; 4],
+        }
+    }
+
+    /// (stage 20) The window's rounded corners' radius now, px: its own while it floats, none otherwise (maximized,
+    /// full screen, picture-in-picture: square).
+    fn corner_radius_px(&self) -> f32 {
+        let floating = self.win.placement == WindowPlacement::Floating && !self.win.in_pip();
+        if floating { (self.win.corner_radius as f64 * self.scale()) as f32 } else { 0.0 }
+    }
+
+    /// (stage 20) The window's theme told the window manager (`_GTK_THEME_VARIANT`: `dark` or `light`, what Mutter
+    /// and xfwm4 draw its frame in), as the app is — the desktop's theme, the app's night mode applied
+    /// (`kompoz_ui::night_mode`) —, where it changed.
+    fn theme_variant(&mut self) {
+        let window = self.win.x.get();
+        let dark = kompoz_ui::night_mode::default_night_mode().is_dark(self.desktop.dark_theme());
+        if window == NONE || self.win.theme_variant == Some((window, dark)) {
+            return;
+        }
+        self.win.theme_variant = Some((window, dark));
+        let (d, a) = (&self.shared.display, self.shared.atoms);
+        d.set_property_8(window, a._GTK_THEME_VARIANT, a.UTF8_STRING, if dark { b"dark" } else { b"light" });
+        d.flush();
+    }
+
+    /// (stage 20) The room for the shadow as it is now told the window manager (GTK's `_GTK_FRAME_EXTENTS`: what it
+    /// places, snaps, maximizes and resizes is the window inside it) and the X server (the input shape: the window
+    /// and the resizing band reaching into the room, the pointer elsewhere going to what is behind it). (The window
+    /// isn't resized for it: restored from maximized, the window manager gives back the size it had, its room in it.)
+    fn apply_shadow_margin(&mut self) {
+        let window = self.window();
+        if window == NONE || (self.win.shadow_insets.is_none() && self.win.corner_radius <= 0.0) {
+            return;
+        }
+        let margin = self.shadow_margin();
+        let (d, a) = (self.shared.display.clone(), self.shared.atoms);
+        let [l, t, r, b] = margin;
+        if margin == [0; 4] {
+            d.delete_property(window, a._GTK_FRAME_EXTENTS);
+        } else {
+            let extents = [l, r, t, b].map(|v| v as c_long);
+            d.set_property_32(window, a._GTK_FRAME_EXTENTS, ffi::XA_CARDINAL, &extents);
+        }
+        // (the input: the window, its corners rounded (square unless it floats), and the band reaching into the room)
+        let scale = self.scale();
+        let band = if self.win.resize_band {
+            (kompoz_ui::window::RESIZER_THICKNESS.0 as f64 * scale).round() as i32
+        } else {
+            0
+        };
+        let (w, h) = self.win.size.get();
+        let shape = kompoz_ui::window::WindowShape::input(w, h, margin, band, self.corner_radius_px());
+        let shape = (!shape.is_whole(w, h)).then_some(shape);
+        if shape != self.win.input_shape {
+            self.win.input_shape = shape;
+            let rects: Option<Vec<(i32, i32, u32, u32)>> =
+                shape.map(|s| s.rects().iter().map(|r| (r.left, r.top, r.width() as u32, r.height() as u32)).collect());
+            d.set_input_shape(window, rects.as_deref());
+        }
+        d.flush();
+    }
+
     /// The window's size bounds (ICCCM's WM_NORMAL_HINTS): its size now, or (resizable) the least size its content
-    /// needs where it told one (stage 19), else none.
+    /// needs where it told one (stage 19), else none; (stage 20) and the place the app asked for, if it did.
     fn size_hints(&self, resizable: bool) {
         let (w, h) = self.win.size.get();
+        // (the window's own least size with the room for its shadow around it)
+        let [ml, mt, mr, mb] = self.shadow_margin();
         // (flags, x, y, width, height, min w/h, max w/h, increments, aspects, base w/h, gravity)
         let mut hints = [0 as c_long; 18];
         if !resizable {
@@ -1738,8 +2015,11 @@ impl X11Platform {
             hints[8] = h as c_long;
         } else if let Some((mw, mh)) = self.win.min_size {
             hints[0] = 16; // (PMinSize)
-            hints[5] = mw as c_long;
-            hints[6] = mh as c_long;
+            hints[5] = (mw + ml + mr) as c_long;
+            hints[6] = (mh + mt + mb) as c_long;
+        }
+        if let Some(at) = self.win.asked_position {
+            position_hint(&mut hints, at);
         }
         self.display().set_property_32(self.window(), ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
         self.display().flush();
@@ -1774,8 +2054,17 @@ impl Platform for X11Platform {
         }
         self.win.title = app.title.clone();
         let scale = self.scale();
-        let width = ((app.width.0 as f64 * scale).round() as i32).max(1);
-        let height = ((app.height.0 as f64 * scale).round() as i32).max(1);
+        self.win.shadow_insets = app.shadow.as_ref().filter(|_| app.undecorated && app.transparent).map(|s| {
+            let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(s);
+            [l, t, r, b].map(|d| (d.0 as f64 * scale).round() as i32)
+        });
+        self.win.corner_radius = if app.undecorated && app.transparent { app.corner_radius.0.max(0.0) } else { 0.0 };
+        self.win.resize_band = app.resizable && app.resize_band;
+        self.win.input_shape = None;
+        self.win.placement = app.placement;
+        let [ml, mt, mr, mb] = self.shadow_margin();
+        let width = ((app.width.0 as f64 * scale).round() as i32).max(1) + ml + mr;
+        let height = ((app.height.0 as f64 * scale).round() as i32).max(1) + mt + mb;
         let events = ffi::STRUCTURE_NOTIFY_MASK
             | ffi::FOCUS_CHANGE_MASK
             | ffi::EXPOSURE_MASK
@@ -1851,9 +2140,30 @@ impl Platform for X11Platform {
             d.set_property_32(window, a._NET_WM_STATE, ffi::XA_ATOM, &states);
         }
         self.win.resizable = app.resizable;
-        if !app.resizable || self.win.min_size.is_some() {
+        // (stage 20) The place the app asked for (Compose's `WindowPosition(x, y)`; not a tray panel's, placed at its
+        // anchor below): the window's own, as `set_position` and `window_position` have it — a floating window's room
+        // for its shadow outside it, the X window that much up and to the left —, there and in its size hints as the
+        // user's own before it maps, so that the window manager keeps it, its frame's top left put there (Compose's
+        // place, AWT's: the frame's) and the X window inside (`WindowPosition.PlatformDefault`: none, the window
+        // manager places it).
+        self.win.asked_position = None;
+        self.win.frame_extents = [0; 4];
+        if let Some((x, y)) = app.position.filter(|_| app.popup.and_then(|p| p.anchor).is_none()) {
+            let [l, t, ..] = self.shadow_margin();
+            let (x, y) = ((x.0 as f64 * scale).round() as i32 - l, (y.0 as f64 * scale).round() as i32 - t);
+            d.move_window(window, x, y);
+            self.win.position = (x, y);
+            self.win.asked_position = Some((x, y));
+        }
+        if !app.resizable || self.win.min_size.is_some() || self.win.asked_position.is_some() {
             self.size_hints(app.resizable);
         }
+        // (stage 20) The room for its shadow told the window manager and the X server, as it maps.
+        self.apply_shadow_margin();
+        // (stage 20) Its backdrop: KWin's blur region, set before it maps.
+        self.win.backdrop = app.backdrop;
+        self.win.blur_region = None;
+        self.apply_backdrop();
         let mut pointer = vec![
             ffi::XI_MOTION,
             ffi::XI_BUTTON_PRESS,
@@ -1875,10 +2185,6 @@ impl Platform for X11Platform {
         self.shared.show_cursor(window);
         if let Some(anchor) = app.popup.and_then(|p| p.anchor) {
             self.place_popup(anchor);
-        } else if let Some((x, y)) = app.position {
-            let (x, y) = ((x.0 as f64 * scale).round() as i32, (y.0 as f64 * scale).round() as i32);
-            d.move_window(window, x, y);
-            self.win.position = (x, y);
         }
         d.map_window(window);
         if app.minimized {
@@ -1959,6 +2265,7 @@ impl Platform for X11Platform {
             dark_theme: self.desktop.dark_theme(),
             language: preferred_language().unwrap_or_default(),
             title_bar: None, // (the window manager decorates the window)
+            shadow_margin: self.shadow_margin(),
         }
     }
 
@@ -1968,7 +2275,10 @@ impl Platform for X11Platform {
 
     fn set_window_size(&mut self, width: i32, height: i32) {
         if self.window() != NONE {
-            self.display().resize_window(self.window(), width.max(1) as u32, height.max(1) as u32);
+            // (the window itself: the room for its shadow around it)
+            let [l, t, r, b] = self.shadow_margin();
+            let (width, height) = (width.max(1) + l + r, height.max(1) + t + b);
+            self.display().resize_window(self.window(), width as u32, height as u32);
             self.display().flush();
         }
     }
@@ -2003,13 +2313,15 @@ impl Platform for X11Platform {
         })
     }
 
-    fn metrics_updated(&mut self, _: &KompozHost) {
-        self.desktop.metrics_updated();
-    }
-
     fn handled(&mut self, host: &KompozHost, event: &Event) {
         self.desktop.handled(self.win.id, host, event);
         self.start_outgoing_drag(); // (one the host asked for as it handled the event)
+    }
+
+    /// (stage 20) The mouse's settings (the desktop's: XSETTINGS', kdeglobals', GSettings') as the view
+    /// configuration at the host's density.
+    fn metrics_updated(&mut self, host: &KompozHost) {
+        host.set_view_configuration(self.desktop.view_configuration(host.density().density));
     }
 
     /// The drop's finish sent to its source: taken (with the action the window took it with) or refused.
@@ -2037,6 +2349,7 @@ impl Platform for X11Platform {
         if self.win.x.get() == NONE {
             return;
         }
+        self.theme_variant();
         self.desktop.keep_screen_on(host.keep_screen_on(), &title);
         let bounds = self.window_bounds();
         self.desktop.composed(self.win.id, host, redraw, frame_time, bounds, 1.0, &title);
@@ -2104,11 +2417,24 @@ impl Platform for X11Platform {
         }
     }
 
+    /// Its outer top left moved to `x`, `y` (a window manager's frame's: ICCCM's NorthWestGravity has it put the
+    /// frame where the X window is asked to be; it follows a mapped window's configure request), and (stage 20) the
+    /// place kept in its size hints as the user's own (not picture-in-picture's, whose hints are its own until it is
+    /// back), so that it is kept when it is mapped again.
     fn set_position(&mut self, x: i32, y: i32) {
         if self.window() != NONE {
-            self.display().move_window(self.window(), x, y);
+            let [l, t, ..] = self.shadow_margin();
+            self.display().move_window(self.window(), x - l, y - t);
+            if !self.win.in_pip() {
+                self.win.asked_position = Some((x - l, y - t));
+                self.size_hints(self.win.resizable);
+            }
             self.display().flush();
         }
+    }
+
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        self.desktop.caption_double_click()
     }
 
     fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
@@ -2157,7 +2483,7 @@ impl Platform for X11Platform {
     /// picture-in-picture (whose hints are its own until it is back).
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
         self.win.min_size = size;
-        if self.window() != NONE && self.win.resizable && self.win.pip_saved.is_none() {
+        if self.window() != NONE && self.win.resizable && !self.win.in_pip() {
             self.size_hints(true);
         }
     }
@@ -2172,10 +2498,23 @@ impl Platform for X11Platform {
         }
     }
 
+    /// (stage 20) KWin's blur behind the window (`_KDE_NET_WM_BLUR_BEHIND_REGION`), where its 32-bit visual shows
+    /// what is behind it.
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        self.win.backdrop = *backdrop;
+        self.apply_backdrop();
+    }
+
+    fn backdrop_shown(&self) -> bool {
+        self.blur_supported && self.win.blur_region.is_some() && self.window() != NONE
+    }
+
+    #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::InPlace
     }
 
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
         self.picture_in_picture(pip);
     }
@@ -2251,7 +2590,9 @@ impl Platform for X11Platform {
     }
 
     fn window_position(&self) -> Option<(i32, i32)> {
-        (self.window() != NONE).then_some(self.win.position)
+        let [l, t, ..] = self.shadow_margin();
+        let (x, y) = self.frame_position();
+        (self.window() != NONE).then_some((x + l, y + t))
     }
 
     fn window_placement(&self) -> Option<WindowPlacement> {
@@ -2436,9 +2777,17 @@ impl Platform for X11Window {
     fn set_always_on_top(&mut self, on_top: bool) {
         self.on().set_always_on_top(on_top);
     }
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        self.on().set_backdrop(backdrop);
+    }
+    fn backdrop_shown(&self) -> bool {
+        self.on().backdrop_shown()
+    }
+    #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::InPlace
     }
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
         self.on().set_picture_in_picture(pip);
     }

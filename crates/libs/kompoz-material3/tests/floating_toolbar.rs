@@ -744,7 +744,7 @@ fn a_scroll_behavior_gives_one_modifier_the_toolbar_applies() {
 }
 
 // ---- 1.6's samples ---------------------------------------------------------------------------------------------
-// (as written, in Rust; Kotlin's twins in crates/core/kompoz/tests/kt/floating_toolbar.kt)
+// (as written, in Rust; Kotlin's twins in crates/core/kompoz/tests/kr/floating_toolbar.kr)
 
 /// The tooltip box around each sample's buttons (1.6's tooltip said as it shows: `PlainTooltip(modifier =
 /// Modifier.semantics { liveRegion = LiveRegionMode.Assertive; paneTitle = "Localized description" }) { … }`).

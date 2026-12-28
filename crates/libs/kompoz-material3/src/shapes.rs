@@ -1,6 +1,9 @@
 //! The shapes, as Compose's Shapes.kt: a theme's corner shapes by size ([`Shapes`], Material's
 //! [`ShapeDefaults`]), the shapes the tokens name ([`ShapeKeyTokens`]' value), and a shape's halves (its top, bottom,
 //! start or end corners only, the rest given).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Shapes.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::material_theme::MaterialTheme;
 use crate::tokens::{ShapeKeyTokens, ShapeTokens};

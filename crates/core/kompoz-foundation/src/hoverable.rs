@@ -1,5 +1,8 @@
 //! `Modifier.hoverable`, as Compose's Hoverable.kt: a mouse coming over the layout and leaving it, told to an
 //! interaction source.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/Hoverable.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::interaction::{HoverInteraction, MutableInteractionSource};
 use kompoz_graphics::IntSize;

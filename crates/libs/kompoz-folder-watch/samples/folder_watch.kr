@@ -1,0 +1,31 @@
+// Samples of kompoz-folder-watch: what is created, changed, renamed and removed in a folder, heard while composed.
+package dev.kompozr.folder.watch.samples
+
+import dev.kompozr.folder.watch.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(FolderWatchEffect)
+@Kompozable
+fun FolderWatchEffectSample() {
+    var events by remember { mutableStateOf(listOf<String>()) }
+    var error by remember { mutableStateOf("") }
+    FolderWatchEffect("/home/user/Downloads", recursive = true, onError = { e -> error = "Can't watch the folder: $e" }) { batch ->
+        val lines = batch.map { event ->
+            when (event) {
+                is FolderEvent.Created -> "Created ${event.path}"
+                is FolderEvent.Removed -> "Removed ${event.path}"
+                is FolderEvent.Renamed -> "Renamed to ${event.path}"
+                else -> "Changed ${event.path}"
+            }
+        }
+        events = (lines + events).take(20)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+        if (events.isEmpty()) Text("Nothing has happened in Downloads yet")
+        for (line in events) Text(line, style = MaterialTheme.typography.bodySmall)
+    }
+}

@@ -18,8 +18,8 @@
 //! pointer (wheel notches, touchpad scrolls and pinches), keyboard (xkbcommon, compose sequences, client-side repeat),
 //! touch screen, input method (text-input-v3) and graphics tablets (tablet-v2: styluses, erasers, tablet mice, pads);
 //! cursors by shape (cursor-shape-v1) or from the cursor theme (libwayland-cursor); the clipboard and drops from other
-//! apps (wl_data_device), the app's own drags out to them ([`drag_source`]); the screen kept on (idle-inhibit); and the desktop's services ([`DesktopServices`]: the
-//! theme, the accent, the text size, the title bar's buttons, the wallpaper's colors, screen readers, a microphone and
+//! apps (wl_data_device; the clipboard followed and written through data-control where the compositor has it, with no window or focus needed: [`data_control`]), the app's own drags out to them ([`drag_source`]); the screen kept on (idle-inhibit); and the desktop's services ([`DesktopServices`]: the
+//! theme, the accent, the text size, the title bar's buttons, screen readers, a microphone and
 //! a camera).
 //!
 //! Re-entrancy: protocol events are only queued while libwayland dispatches ([`ffi`]); the platform reads them
@@ -38,6 +38,7 @@
 //!   for whole scales, `zxdg_decoration_manager_v1` for KompozR's decorations, `zwlr_layer_shell_v1` for a panel as a
 //!   plain window).
 
+mod backdrop;
 mod cursor;
 mod data_control;
 mod data_device;
@@ -238,7 +239,8 @@ struct Globals {
     xdg_outputs: Option<ZxdgOutputManagerV1>,
     shm: Option<Rc<WlShm>>,
     subcompositor: Option<Rc<WlSubcompositor>>,
-    seat: Option<WlSeat>,
+    /// (Shared with the clipboard: what a data-control device is made for as the app copies.)
+    seat: Option<Rc<WlSeat>>,
     // (Last of them: the registry the others came from.)
     registry: Option<WlRegistry>,
 }
@@ -252,13 +254,21 @@ struct Window {
     /// Where its menu bar is on the bus, told the compositor (KDE's appmenu).
     appmenu: Option<OrgKdeKwinAppmenu>,
     edges: decorations::Edges,
+    /// (stage 20) The shape its input region was last set to (none: the whole surface).
+    input_shape: Option<kompoz_ui::window::WindowShape>,
     frame_callback: Option<WlCallback>,
     inhibitor: Option<ZwpIdleInhibitorV1>,
     /// It exported (xdg-foreign): its handle the portal's dialogs' parent ([`Shared::exported`]).
     exported: Option<ZxdgExportedV2>,
+    /// (stage 20) Its backdrop's blur (ext-background-effect's or KDE's), and what it was last given.
+    blur: Option<backdrop::Blur>,
+    blur_applied: Option<backdrop::BlurApplied>,
     role: Role,
     viewport: Option<WpViewport>,
     _fractional: Option<WpFractionalScaleV1>,
+    /// (stage 20) What commits the surface where its frames are presented ([`Window::commit`]): closed before the
+    /// surface goes.
+    commits: ffi::CommitGate,
     surface: Rc<WlSurface>,
 }
 
@@ -270,6 +280,24 @@ enum Role {
 }
 
 impl Window {
+    /// (stage 20) Its surface committed: on the thread presenting its frames while a GPU device presents to it
+    /// (`presenting`), after the frames handed over before, else at once. The driver's WSI commits each frame from
+    /// that thread with its explicit sync points (`wp_linux_drm_syncobj_surface_v1`: an acquire point, then a
+    /// release point, the buffer, the commit); a commit of the UI thread's landing between them commits the acquire
+    /// point without the release point — a protocol error that breaks the connection (a downstream app's, on KDE
+    /// Plasma's KWin and Intel's Mesa driver, as picture-in-picture rebuilt its window's GPU device). What the
+    /// commit applies (a frame callback, a layer surface's size, a toplevel's bounds) may be sent from here first: a
+    /// present of the WSI's commits it, if one comes before.
+    fn commit(&self, presenting: Option<&crate::app::PresentThread>) {
+        match presenting.filter(|t| t.threaded()) {
+            Some(thread) => {
+                let remote = self.commits.remote();
+                thread.run(move || remote.commit());
+            }
+            None => self.surface.commit(),
+        }
+    }
+
     /// Its toplevel (none for a layer surface: a panel has no title, state or icon of the compositor's).
     fn toplevel(&self) -> Option<&XdgToplevel> {
         match &self.role {
@@ -546,8 +574,18 @@ pub(crate) struct WindowData {
     /// `Window` is undecorated: then without a title bar): the title bar in the metrics, the edges around it
     /// ([`decorations`]).
     own_decorations: bool,
-    /// A `Window` without decorations: none of the compositor's, no title bar of KompozR's.
+    /// A `Window` without decorations: none of the compositor's, no title bar of KompozR's (nor its edges: the core's
+    /// band inside the window resizes it).
     undecorated: bool,
+    /// (stage 20) The room an undecorated transparent window keeps around itself for its shadow while it floats,
+    /// points: left, top, right, bottom (`WindowSpec::shadow`; none: no shadow). The surface is the window and that
+    /// room; its geometry and its input only the window (and the resizing band reaching into the room).
+    shadow_insets: Option<[i32; 4]>,
+    /// (stage 20) An undecorated transparent window's rounded corners' radius, points (`WindowSpec::corner_radius`).
+    corner_radius: f32,
+    /// (stage 20) Whether KompozR's band resizes the undecorated window (resizable, `WindowSpec::resize_band`): its
+    /// input reaching into the room for its shadow as far as the band.
+    resize_band: bool,
     /// A tray icon's panel (`WindowSpec::popup`): a layer surface where the compositor has layer-shell.
     popup: Option<WindowPopup>,
     /// The output its layer surface is on (its global's name; none: the compositor's choice).
@@ -587,6 +625,11 @@ pub(crate) struct WindowData {
     /// A picture-in-picture layer surface moved or resized by the pointer (the compositor's moves and resizes are a
     /// toplevel's alone).
     layer_drag: Option<LayerDrag>,
+    /// (stage 20) Where its frames are presented while a GPU device presents to it ([`Platform::presenting`]): its
+    /// surface's commits go there ([`Window::commit`]).
+    presenting: Option<crate::app::PresentThread>,
+    /// (stage 20) Its backdrop as its `Window` asks for it (`WindowSpec::backdrop`, then `set_backdrop`).
+    backdrop: kompoz_ui::window::WindowBackdrop,
 }
 
 /// (stage 19) A picture-in-picture layer surface followed by the pointer: from an edge (resized) or not (moved); the
@@ -655,6 +698,9 @@ impl WindowData {
             can_maximize: true,
             own_decorations: false,
             undecorated: false,
+            shadow_insets: None,
+            corner_radius: 0.0,
+            resize_band: true,
             popup: None,
             layer_output: None,
             icon: None,
@@ -673,6 +719,8 @@ impl WindowData {
             pip: None,
             pip_margins: (0, 0),
             layer_drag: None,
+            presenting: None,
+            backdrop: kompoz_ui::window::WindowBackdrop::None,
         }
     }
 
@@ -741,6 +789,8 @@ pub struct WaylandPlatform {
     routed: VecDeque<(Route, Event)>,
     devices: Devices,
     outputs: Vec<OutputObject>,
+    /// (stage 20) The compositor's ways to blur behind a window (its backdrop's).
+    blur: backdrop::BlurManagers,
     globals: Globals,
     shared: Rc<Shared>,
     keyboard: Keyboard,
@@ -762,6 +812,8 @@ pub struct WaylandPlatform {
     wheel: Wheel,
     pinch: Pinch,
     touches: BTreeMap<i32, (f64, f64)>,
+    /// (stage 20) The compositor's times of the pointer's and the fingers' events on the platform's clock.
+    event_clock: crate::linux::event_time::EventClock,
     /// What is dragged over the window (an offer) and where; whether it is the app's own drag coming back.
     drag: Option<ObjectId>,
     drag_x: f64,
@@ -825,6 +877,7 @@ impl WaylandPlatform {
             routed: VecDeque::new(),
             devices: Devices::default(),
             outputs: Vec::new(),
+            blur: backdrop::BlurManagers::default(),
             globals: Globals::default(),
             shared,
             keyboard: Keyboard::new(compose),
@@ -841,6 +894,7 @@ impl WaylandPlatform {
             wheel: Wheel::default(),
             pinch: Pinch::default(),
             touches: BTreeMap::new(),
+            event_clock: Default::default(),
             drag: None,
             drag_x: 0.0,
             drag_y: 0.0,
@@ -888,7 +942,7 @@ impl WaylandPlatform {
         if let Some(on) = self.shared.watch_request.take() {
             let mut clipboard = self.shared.clipboard.borrow_mut();
             clipboard.watching = on;
-            clipboard.control.follow(self.globals.seat.as_ref(), on);
+            clipboard.control.follow(self.globals.seat.as_deref(), on);
             drop(clipboard);
             let _ = self.connection.flush();
         }
@@ -897,7 +951,8 @@ impl WaylandPlatform {
     /// (stage 19) One of data-control's events: a change of the clipboard told to the app.
     fn on_data_control(&mut self, sender: ObjectId, event: generated::Event) {
         let Some(event) = data_control::ControlEvent::of(sender, event) else { return };
-        let changed = self.shared.clipboard.borrow_mut().control.on_event(event);
+        let changed = self.shared.clipboard.borrow_mut().on_control(event);
+        let _ = self.connection.flush();
         if changed {
             self.routed.push_back((Route::App, Event::ClipboardChanged));
         }
@@ -1153,7 +1208,7 @@ impl WaylandPlatform {
     fn after_frame(&mut self, id: WindowId, busy: bool, wake_at: Option<i64>) {
         self.select(id);
         if let Some(w) = &self.win.window {
-            w.surface.commit();
+            w.commit(self.win.presenting.as_ref());
         }
         self.win.busy = busy;
         self.win.wake_at = if busy { None } else { wake_at };
@@ -1274,6 +1329,7 @@ impl WaylandPlatform {
             E::ZxdgToplevelDecorationV1(e) => self.on_decoration(e),
             E::ZwlrLayerSurfaceV1(e) => self.on_layer_surface(e),
             E::ZxdgOutputV1(e) => self.on_xdg_output(sender, e),
+            E::ExtBackgroundEffectManagerV1(e) => self.on_background_effect(e),
             E::WlCallback(WlCallbackEvent::Done { .. })
                 if self.outgoing.as_ref().is_some_and(|o| o.is_check(sender)) =>
             {
@@ -1304,8 +1360,10 @@ impl WaylandPlatform {
             E::ZwpTabletPadV2(e) => self.on_tablet_pad(sender, e),
             e @ (E::ExtDataControlDeviceV1(_)
             | E::ExtDataControlOfferV1(_)
+            | E::ExtDataControlSourceV1(_)
             | E::ZwlrDataControlDeviceV1(_)
-            | E::ZwlrDataControlOfferV1(_)) => self.on_data_control(sender, e),
+            | E::ZwlrDataControlOfferV1(_)
+            | E::ZwlrDataControlSourceV1(_)) => self.on_data_control(sender, e),
             E::WlDataOffer(e) => self.on_data_offer(sender, e),
             E::WlDataDevice(e) => self.on_data_device(e),
             E::WlDataSource(e) if self.outgoing.as_ref().is_some_and(|o| o.is_source(sender)) => {
@@ -1334,6 +1392,7 @@ impl WaylandPlatform {
                 }
                 // (Taken while the others are bound, given back after.)
                 let Some(taken) = self.globals.registry.take() else { return };
+                let mut blur_came = false;
                 let registry = &taken;
                 let g = &mut self.globals;
                 fn bind<T: Object>(registry: &WlRegistry, name: u32, version: u32, most: u32) -> Option<T> {
@@ -1373,7 +1432,15 @@ impl WaylandPlatform {
                     "xdg_toplevel_icon_manager_v1" => g.toplevel_icons = bind(registry, name, version, 1),
                     "zwlr_layer_shell_v1" => g.layer_shell = bind(registry, name, version, 4),
                     "zxdg_output_manager_v1" => g.xdg_outputs = bind(registry, name, version, 3),
-                    "wl_seat" if g.seat.is_none() => g.seat = bind(registry, name, version, 8),
+                    // (stage 20) A window's backdrop blurred: the staging protocol first, else KDE's.
+                    "ext_background_effect_manager_v1" => {
+                        self.blur.ext = bind(registry, name, version, 1).map(|m| (name, m));
+                    }
+                    "org_kde_kwin_blur_manager" => {
+                        self.blur.kwin = bind(registry, name, version, 1).map(|m| (name, m));
+                        blur_came = true;
+                    }
+                    "wl_seat" if g.seat.is_none() => g.seat = bind(registry, name, version, 8).map(Rc::new),
                     "wl_output" => {
                         if let Some(output) = bind(registry, name, version, 2) {
                             self.outputs.push(OutputObject {
@@ -1389,6 +1456,9 @@ impl WaylandPlatform {
                 }
                 self.globals.registry = Some(taken);
                 self.attach_seat();
+                if blur_came {
+                    self.apply_backdrops(); // (KWin's blur effect turned on again: its manager back)
+                }
                 // (each output's place in the compositor's space, whichever global came first)
                 if let Some(manager) = &self.globals.xdg_outputs {
                     for o in self.outputs.iter_mut().filter(|o| o.xdg_output.is_none()) {
@@ -1397,7 +1467,9 @@ impl WaylandPlatform {
                 }
             }
             WlRegistryEvent::GlobalRemove { name } => {
-                self.outputs.retain(|o| o.name != name);
+                if !self.blur_global_removed(name) {
+                    self.outputs.retain(|o| o.name != name);
+                }
             }
         }
     }
@@ -1575,10 +1647,18 @@ impl Platform for WaylandPlatform {
         })
     }
 
+    /// (stage 20) The window's commits go where its frames are presented while a device presents to it.
+    fn presenting(&mut self, thread: Option<crate::app::PresentThread>) {
+        self.win.presenting = thread;
+    }
+
     fn close_window(&mut self) {
         if self.outgoing.is_some() && self.drag_source_window == Some(self.win.id) {
             self.outgoing = None; // (its source and icon go with the window they started from)
         }
+        // (A commit still on its way where the frames were presented is nothing once the surface is gone: its gate
+        // closes with it.)
+        self.win.presenting = None;
         self.win.window = None;
         self.shared.exported.borrow_mut().remove(&self.win.id); // (its export went with it)
         self.shared.layer_hosts.borrow_mut().remove(&self.win.id);
@@ -1603,8 +1683,8 @@ impl Platform for WaylandPlatform {
         Metrics {
             pixel_width: pw,
             pixel_height: ph,
-            point_width: self.win.width,
-            point_height: self.win.height,
+            point_width: self.surface_size().0,
+            point_height: self.surface_size().1,
             scale: number("KOMPOZ_SCALE").filter(|s| *s > 0.0).unwrap_or(scale),
             point_to_px: scale,
             font_scale: match number("KOMPOZ_FONT_SCALE") {
@@ -1612,11 +1692,12 @@ impl Platform for WaylandPlatform {
                 None => self.desktop.font_scale().unwrap_or(1.0),
             },
             refresh_rate: self.refresh_rate(),
-            safe_area: Some(Rect::new(0.0, 0.0, self.win.width as f32, self.win.height as f32)),
+            safe_area: Some(Rect::new(0.0, 0.0, self.surface_size().0 as f32, self.surface_size().1 as f32)),
             dark_theme: self.desktop.dark_theme(),
             language: preferred_language().unwrap_or_default(),
             title_bar: (self.win.own_decorations && !self.win.undecorated && !self.win.state.fullscreen)
                 .then(|| self.title_bar()),
+            shadow_margin: self.shadow_margin(),
         }
     }
 
@@ -1634,6 +1715,10 @@ impl Platform for WaylandPlatform {
         self.apply_size();
         self.update_edges();
         self.win.events.push_back(Event::Resized);
+    }
+
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        self.desktop.caption_double_click()
     }
 
     fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
@@ -1668,13 +1753,15 @@ impl Platform for WaylandPlatform {
         })
     }
 
-    fn metrics_updated(&mut self, _host: &KompozHost) {
-        self.desktop.metrics_updated();
-    }
-
     fn handled(&mut self, host: &KompozHost, event: &Event) {
         self.desktop.handled(self.win.id, host, event);
         self.start_outgoing_drag(); // (one the host asked for as it handled the event)
+    }
+
+    /// (stage 20) The mouse's settings (the desktop's: kdeglobals', GSettings' through the portal) as the view
+    /// configuration at the host's density.
+    fn metrics_updated(&mut self, host: &KompozHost) {
+        host.set_view_configuration(self.desktop.view_configuration(host.density().density));
     }
 
     fn take_drop_entry(&mut self) -> Option<ClipEntry> {
@@ -1690,7 +1777,8 @@ impl Platform for WaylandPlatform {
     /// tell a window where it is).
     fn composed(&mut self, host: &KompozHost, redraw: bool, frame_time: i64) {
         if self.win.window.is_some() {
-            let window = Rect::new(0.0, 0.0, self.win.width as f32, self.win.height as f32);
+            let (width, height) = self.surface_size();
+            let window = Rect::new(0.0, 0.0, width as f32, height as f32);
             let title = self.win.title.clone();
             let id = self.win.id;
             self.desktop.composed(id, host, redraw, frame_time, window, (1.0 / self.scale()) as f32, &title);
@@ -1857,6 +1945,16 @@ impl Platform for WaylandPlatform {
         }
         shown
     }
+
+    /// (stage 20) Blurred behind by ext-background-effect, else KDE's blur, where the compositor has either.
+    fn set_backdrop(&mut self, backdrop: &kompoz_ui::window::WindowBackdrop) {
+        self.win.backdrop = *backdrop;
+        self.apply_backdrop();
+    }
+
+    fn backdrop_shown(&self) -> bool {
+        self.backdrop_blurred()
+    }
 }
 
 impl WaylandPlatform {
@@ -1887,7 +1985,7 @@ impl WaylandPlatform {
         if let Some(toplevel) = w.toplevel() {
             manager.set_icon(toplevel, made.as_ref().map(|(icon, _)| icon));
         }
-        w.surface.commit();
+        w.commit(self.win.presenting.as_ref());
         w.icon = made; // (the one before goes: its icon, then its buffer)
         let _ = self.connection.flush();
     }
@@ -1917,7 +2015,7 @@ impl WaylandPlatform {
             toplevel.set_min_size(self.win.width, self.win.height);
             toplevel.set_max_size(self.win.width, self.win.height);
         }
-        w.surface.commit();
+        w.commit(self.win.presenting.as_ref());
         let _ = self.connection.flush();
     }
 }
@@ -1968,11 +2066,13 @@ impl Platform for WaylandWindow {
         let r = o.place.logical(o.info.scale);
         (r.width() > 0 && r.height() > 0).then(|| (r.left, r.top, r.width(), r.height()))
     }
+    #[cfg(feature = "picture-in-picture")]
     /// (stage 19) The window opened anew as picture-in-picture: a toplevel can't become a layer surface, nor be
     /// restored from minimized by the app.
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::Reopen
     }
+    #[cfg(feature = "picture-in-picture")]
     fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
         self.on().resize_pip(pip);
     }
@@ -1990,6 +2090,9 @@ impl Platform for WaylandWindow {
     }
     fn open_window(&mut self, window: &WindowSpec, backend: Backend) -> Result<Surface, String> {
         self.on().open_window(window, backend)
+    }
+    fn presenting(&mut self, thread: Option<crate::app::PresentThread>) {
+        self.on().presenting(thread);
     }
     fn close_window(&mut self) {
         self.on().close_window();
@@ -2065,5 +2168,11 @@ impl Platform for WaylandWindow {
     }
     fn set_menu_bar(&mut self, menus: Option<&[TrayMenuItem]>) -> MenuBarShown {
         self.on().set_menu_bar(menus)
+    }
+    fn set_backdrop(&mut self, backdrop: &kompoz_ui::window::WindowBackdrop) {
+        self.on().set_backdrop(backdrop);
+    }
+    fn backdrop_shown(&self) -> bool {
+        self.on().backdrop_shown()
     }
 }

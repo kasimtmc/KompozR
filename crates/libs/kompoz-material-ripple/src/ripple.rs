@@ -1,5 +1,8 @@
 //! The ripple node, as Compose's Ripple.kt and CommonRipple.kt (the common path: the desktop's and the web's,
 //! Android's RippleDrawable aside): ripples spreading from presses, and a state layer for hovers, focuses and drags.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material/ripple/Ripple.kt` (Copyright 2020 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::ripple_animation::{RippleAnimation, get_ripple_end_radius};
 use kompoz_animation::{Animatable, AnimationSpec, AnimationVector1D, LinearEasing, TweenSpec};

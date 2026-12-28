@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_single_instance's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_single_instance
@@ -30,3 +30,12 @@ package	decode
 package	encode
 package	launchOf
 package	objectPath
+outside	FREEDESKTOP	linux
+outside	INTERFACE	linux
+outside	bus_name	linux
+outside	claim	
+outside	claim_on	linux
+outside	decode	
+outside	encode	
+outside	launch_of	linux
+outside	object_path	linux

@@ -65,7 +65,12 @@ pub(crate) fn api_chain(iface: &str) -> Vec<&str> {
 /// -> Option<&dyn IndicationNodeFactory>`, `ModifierNode.as_draw(&mut self) -> Option<&mut dyn DrawModifierNode>`:
 /// Kotlin's `is IndicationNodeFactory` of the object), for those of `implemented` (the API traits the object is):
 /// each given the object.
-pub(crate) fn self_accessors(tr: &str, implemented: &[&str], span: Span) -> Vec<TokenStream> {
+pub(crate) fn self_accessors(
+    tr: &str,
+    implemented: &[&str],
+    paths: &super::OutsidePaths,
+    span: Span,
+) -> Vec<TokenStream> {
     let mut out = Vec::new();
     for i in crate::index::ITEMS
         .iter()
@@ -91,7 +96,11 @@ pub(crate) fn self_accessors(tr: &str, implemented: &[&str], span: Span) -> Vec<
             continue;
         }
         let m = ident(i.rust, span);
-        let t = ident(name, span);
+        // ((stage 20) a trait the prelude doesn't have by its path: `DrawModifierNode`)
+        let t = paths.path(name, span).unwrap_or_else(|| {
+            let t = ident(name, span);
+            quote!(#t)
+        });
         out.push(if mutable {
             quote_spanned!(span=> fn #m(&mut self) -> ::core::option::Option<&mut dyn #t> { ::core::option::Option::Some(self) })
         } else {
@@ -218,8 +227,8 @@ impl Gen<'_, '_> {
             self.classes.object_args.clone().iter().map(|t| self.rust_type(t, TypePos::Value)).collect();
         let binds: std::collections::HashMap<String, TokenStream> =
             crate::index::generics(item.via).unwrap_or_default().iter().map(|p| p.to_string()).zip(targs).collect();
-        let params = item.params.iter().map(|p| super::callbacks::substituted(p.ty, &binds, span)).collect();
-        let ret = (item.ret.trim() != "()").then(|| super::callbacks::substituted(item.ret, &binds, span));
+        let params = item.params.iter().map(|p| self.api_substituted(p.ty, &binds, span)).collect();
+        let ret = (item.ret.trim() != "()").then(|| self.api_substituted(item.ret, &binds, span));
         Some(Signature { rust: item.rust.to_string(), params, ret, via: item.via.to_string() })
     }
 
@@ -675,7 +684,11 @@ impl Gen<'_, '_> {
             generics.splice(0..0, names.iter().map(|n| quote!(#n)));
             bounds.splice(0..0, outer);
         }
-        let ti = proc_macro2::Ident::new(&iface, span);
+        // ((stage 20) an API interface the prelude doesn't bring into scope by its path: `LazyLayoutItemProvider`)
+        let ti = (!user).then(|| self.outside_trait(&iface, span)).flatten().unwrap_or_else(|| {
+            let i = proc_macro2::Ident::new(&iface, span);
+            quote!(#i)
+        });
         let t = if targs.is_empty() { quote_spanned!(span=> #ti) } else { quote_spanned!(span=> #ti<#(#targs),*>) };
         let ptr = if arc { quote_spanned!(span=> ::std::sync::Arc) } else { quote_spanned!(span=> ::std::rc::Rc) };
         // ((WPA-rest) an API interface's supertraits the index has methods of (`OverlayScene` → `Scene`): each
@@ -699,7 +712,7 @@ impl Gen<'_, '_> {
                     .map(|p| p.to_string())
                     .zip(targs.iter().cloned())
                     .collect();
-                let r = super::callbacks::substituted(item.ret, &binds, span);
+                let r = self.api_substituted(item.ret, &binds, span);
                 its.push(quote_spanned! {span=>
                     fn #m(self: ::std::rc::Rc<Self>) -> #r { ::core::option::Option::Some(self) }
                 });
@@ -708,10 +721,14 @@ impl Gen<'_, '_> {
             if blanket_supertrait(tr) {
                 continue;
             }
-            its.extend(self_accessors(tr, &chain, span));
+            its.extend(self_accessors(tr, &chain, &self.outside_paths(), span));
             let n = crate::index::generics(tr).map_or(0, |g| g.len());
             let ta: Vec<&TokenStream> = targs.iter().take(n).collect();
-            let tri = proc_macro2::Ident::new(tr, span);
+            // ((stage 20) a trait the prelude doesn't bring into scope by its path: `LazyLayoutItemProvider`)
+            let tri = self.outside_trait(tr, span).unwrap_or_else(|| {
+                let i = proc_macro2::Ident::new(tr, span);
+                quote!(#i)
+            });
             let trt = if ta.is_empty() { quote_spanned!(span=> #tri) } else { quote_spanned!(span=> #tri<#(#ta),*>) };
             impls.extend(quote_spanned!(span=> impl<#(#bounds),*> #trt for __KzObject<#(#generics),*> { #(#its)* }));
         }
@@ -794,7 +811,7 @@ impl Gen<'_, '_> {
             self.classes.object_args.clone().iter().map(|t| self.rust_type(t, TypePos::Value)).collect();
         let binds: std::collections::HashMap<String, TokenStream> =
             crate::index::generics(item.via).unwrap_or_default().iter().map(|p| p.to_string()).zip(targs).collect();
-        Some(super::callbacks::substituted(item.ret, &binds, span))
+        Some(self.api_substituted(item.ret, &binds, span))
     }
 
     /// (stage 16) Whether an interface's property has a setter (a user's `var`; the API's `set_x` method).

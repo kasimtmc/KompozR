@@ -4,7 +4,8 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import {
-    findServer, hasKompoz, installDirectories, notFoundMessage, onPath, Options, proxiesRust, serverArguments, startsServer, targetDirectories,
+    findServer, foldersOf, hasKompoz, installDirectories, isManifest, namesKompozR, notFoundMessage, onPath, Options, proxiesRust,
+    serverArguments, startsServer, targetDirectories, workspaceOf,
 } from "../src/server";
 
 function scratch(): string {
@@ -119,6 +120,56 @@ test("the target directories: the folders', their Cargo workspace's above, a Car
     }
 });
 
+interface LookupCase {
+    name: string;
+    files: Record<string, string | number>;
+    folders: string[];
+    open: string;
+    env?: Record<string, string>;
+    rawEnv?: Record<string, string>;
+    setting?: string;
+    workspace: string | null;
+    server: string | null;
+    looked?: string[];
+}
+
+// editors/server-lookup.json: the rule both editors find kompoz-lsp by, and its cases, which the JetBrains plugin's
+// tests run too. (out/test/ is where this runs from.)
+test("kompoz-lsp is found for a file as editors/server-lookup.json says", () => {
+    const lookup = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "server-lookup.json"), "utf8")) as { cases: LookupCase[] };
+    assert.ok(lookup.cases.length > 0);
+    for (const c of lookup.cases) {
+        const root = scratch();
+        try {
+            const at = (p: string) => path.join(root, ...p.split("/"));
+            for (const [file, value] of Object.entries(c.files)) {
+                if (typeof value === "number") {
+                    built(at(file), value);
+                } else {
+                    fs.mkdirSync(path.dirname(at(file)), { recursive: true });
+                    fs.writeFileSync(at(file), value);
+                }
+            }
+            const env: NodeJS.ProcessEnv = { PATH: at("none") };
+            for (const [key, value] of Object.entries(c.env ?? {})) env[key] = at(value);
+            Object.assign(env, c.rawEnv ?? {});
+            const open = at(c.open);
+            assert.equal(workspaceOf(open), c.workspace === null ? undefined : at(c.workspace), c.name);
+            const found = findServer({ setting: c.setting ?? "", env, folders: c.folders.map(at), file: open, platform: "linux", installed: [] });
+            assert.equal(found.server, c.server === null ? undefined : at(c.server), c.name);
+            if (c.looked) assert.deepEqual(found.looked, c.looked.map((p) => (p === "PATH" ? "PATH" : at(p))), c.name);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    }
+});
+
+test("the workspace folders a file is in", () => {
+    assert.deepEqual(foldersOf("/p/a/src/x.kr", ["/p/a", "/p/b", "/p"]), ["/p/a", "/p"]);
+    assert.deepEqual(foldersOf("/notes/x.kr", ["/p/a"]), []);
+    assert.deepEqual(foldersOf("/p/ab/x.kr", ["/p/a"]), []);
+});
+
 test("the install directories: Cargo's first, then the platform's own", () => {
     assert.deepEqual(installDirectories({ HOME: "/h" }, "linux"), [
         "/h/.cargo/bin", "/h/.local/bin", "/h/.nix-profile/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin",
@@ -170,19 +221,49 @@ test("the rust-analyzer extension's own server runs the shadow bridge only when 
 test("Rust sources with kompoz! are told from plain Rust", () => {
     assert.ok(hasKompoz("kompoz! {\n    fun A() {}\n}\n"));
     assert.ok(hasKompoz("let page = kompoz!(Text(\"a\"));"));
-    assert.ok(hasKompoz("kompoz::kompoz_file!(\"src/main.kt\");"));
+    assert.ok(hasKompoz("kompoz::kompoz_file!(\"src/main.kr\");"));
     assert.ok(!hasKompoz("fn main() { println!(\"kompoz\"); }"));
     assert.ok(!hasKompoz("my_kompoz! { }"));
 });
 
-test("a .kt file starts the server; a Rust source does with kompoz! in it, or always while proxying rust-analyzer", () => {
+test("a .kr file starts the server; a Rust source does with kompoz! in it, or always while proxying rust-analyzer", () => {
     const plain = () => "fn main() {}";
     const kompoz = () => "kompoz! { }";
-    assert.ok(startsServer("kotlin", plain, false));
+    assert.ok(startsServer("kompozr", plain, false));
+    assert.ok(!startsServer("kotlin", plain, false));
     assert.ok(startsServer("rust", kompoz, false));
     assert.ok(!startsServer("rust", plain, false));
     assert.ok(startsServer("rust", plain, true));
     assert.ok(!startsServer("cpp", kompoz, true));
+});
+
+test("a Cargo.toml that names a KompozR package starts the server, whatever its language is", () => {
+    assert.ok(isManifest("/home/me/app/Cargo.toml"));
+    assert.ok(isManifest("C:\\Users\\me\\app\\Cargo.toml"));
+    assert.ok(isManifest("Cargo.toml"));
+    assert.ok(!isManifest("/home/me/app/Cargo.lock"));
+    assert.ok(!isManifest("/home/me/app/rustfmt.toml"));
+    assert.ok(!isManifest("/home/me/app/MyCargo.toml"));
+
+    assert.ok(namesKompozR("[dependencies]\nkompoz = \"0.4\"\n"));
+    assert.ok(namesKompozR("[dependencies]\nkompoz-camera = { version = \"0.4\", optional = true }\n"));
+    assert.ok(namesKompozR("[dependencies.kompoz-camera]\nversion = \"0.4\"\n"));
+    assert.ok(namesKompozR("[dependencies]\nkompoz-camera.workspace = true\n"));
+    assert.ok(namesKompozR("[dependencies]\ncamera = { package = \"kompoz-camera\", version = \"0.4\" }\n"));
+    assert.ok(namesKompozR("[workspace.dependencies]\n\"kompoz\" = \"0.4\"\n"));
+    assert.ok(!namesKompozR("[package]\nname = \"app\"\n\n[dependencies]\nserde = \"1\"\n"));
+    assert.ok(!namesKompozR("[dependencies]\nmy-kompoz = \"1\"\nkompozer = \"1\"\n"));
+    assert.ok(!namesKompozR("# about kompoz, a word in a comment's sentence\n"));
+
+    const app = () => "[dependencies]\nkompoz = \"0.4\"\n";
+    const other = () => "[dependencies]\nserde = \"1\"\n";
+    // (no TOML extension: plaintext; with one: toml)
+    assert.ok(startsServer("plaintext", app, false, "/app/Cargo.toml"));
+    assert.ok(startsServer("toml", app, false, "/app/Cargo.toml"));
+    assert.ok(!startsServer("toml", other, false, "/app/Cargo.toml"));
+    assert.ok(!startsServer("toml", other, true, "/app/Cargo.toml"));
+    assert.ok(!startsServer("toml", app, true, "/app/rustfmt.toml"));
+    assert.ok(startsServer("rust", () => "fn main() {}", true, "/app/src/main.rs"));
 });
 
 test("a command is found on PATH when it is an executable file there", () => {

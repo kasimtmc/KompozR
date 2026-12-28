@@ -8,7 +8,10 @@
 //! recording backend, which it uses on this platform).
 //!
 //! - `KOMPOZ_SCALE`: px per dp (a phone's 2.625, say); `KOMPOZ_FONT_SCALE`: the system's text size.
-//! - `KOMPOZ_HEADLESS_SCREEN=WxH`: the screen's size (points) windows are aligned in (1920x1080).
+//! - `KOMPOZ_HEADLESS_SCREEN=WxH`: the screen's size (points) windows are aligned in (1920x1080), and (stage 20) what
+//!   a window maximized or full screen fills (its own size back as it floats again).
+//! - (stage 20) `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<group>`: an `App::single_instance` app's headless runs of that group
+//!   are a single instance among themselves, apart from the app on the display ([`crate::single_instance`]).
 //! - `KOMPOZ_HEADLESS_MENU_BAR=exported|native`: a window's menu bar shown as a desktop's global menu or a
 //!   platform's own would (not drawn; the shortcuts KompozR's, or the platform's), not drawn by KompozR.
 
@@ -22,9 +25,10 @@ use kompoz_graphics::Rect;
 use kompoz_runtime::clock::Instant;
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
+use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::process::ExitCode;
@@ -141,6 +145,29 @@ pub struct HeadlessWindow {
     pub icon: Option<TrayImage>,
     /// Its menu bar's menus as the platform was last given them (none: none).
     pub menu_bar: Option<Vec<TrayMenuItem>>,
+    /// (stage 20) The context menu of the platform's own shown (`KOMPOZ_HEADLESS_CONTEXT_MENUS`), until it is
+    /// dismissed. A test closes it with `Event::ContextMenuClosed`.
+    pub context_menu: Option<HeadlessContextMenu>,
+    /// (stage 20) The app's night modes its host told it (`set_default_night_mode`), in order.
+    pub night_modes: Vec<kompoz_ui::night_mode::NightMode>,
+    /// (stage 20) Its backdrop as the platform was last given it (`Window(backdrop = …)`, KompozR's).
+    pub backdrop: WindowBackdrop,
+    /// (stage 20) An undecorated transparent window's shape as it opened (KompozR's `Window(cornerRadius, shadow)`,
+    /// `WindowFrameStyle`): its corners' radius, its shadow, whether KompozR's band resizes it.
+    pub corner_radius: kompoz_graphics::Dp,
+    pub shadow: Option<kompoz_graphics::ShapeShadow>,
+    pub resize_band: bool,
+}
+
+/// (stage 20) A context menu of the platform's own as a headless window shows it: its number, anchor (points),
+/// style, whether it is shown dark (the app's theme, its night mode applied) and its items.
+#[derive(Clone, PartialEq, Debug)]
+pub struct HeadlessContextMenu {
+    pub id: u64,
+    pub anchor: Rect,
+    pub style: PlatformContextMenuStyle,
+    pub dark: bool,
+    pub items: Vec<TrayMenuItem>,
 }
 
 /// What the headless platform's windows share: the loop's queue, a clipboard of the app's own, the settings given
@@ -157,6 +184,10 @@ pub struct HeadlessShared {
     options: RefCell<HashMap<String, String>>,
     focused: Cell<Option<WindowId>>,
     windows: RefCell<BTreeMap<WindowId, HeadlessWindow>>,
+    /// (stage 20) Whether the windows' backdrops are shown, as a compositor that blurs shows them (a test's).
+    blurs: Cell<bool>,
+    /// (stage 20) The text actions run (`KOMPOZ_HEADLESS_PROCESS_TEXT`'s): window, number, component, text, editable.
+    processed: RefCell<Vec<(WindowId, u64, String, String, bool)>>,
 }
 
 impl HeadlessShared {
@@ -188,6 +219,17 @@ impl HeadlessShared {
         self.focused.get()
     }
 
+    /// (stage 20) The text actions the app ran (`KOMPOZ_HEADLESS_PROCESS_TEXT` lists them), in order: the window,
+    /// the action's number, its component, the text and whether it is editable. A test gives an editable text's
+    /// result back with `Event::ProcessTextResult` to that window.
+    pub fn processed_texts(&self) -> Vec<(WindowId, u64, String, String, bool)> {
+        self.processed.borrow().clone()
+    }
+
+    fn option(&self, name: &str) -> Option<String> {
+        self.options.borrow().get(name).cloned().or_else(|| kompoz_runtime::environment::var(name))
+    }
+
     /// (stage 19) Another app put `entry` on the clipboard (none: cleared it): the app told, if it follows the
     /// clipboard (as a desktop's platforms tell it).
     pub fn set_clip_entry_from_another_app(&self, entry: Option<ClipEntry>) {
@@ -200,6 +242,15 @@ impl HeadlessShared {
     /// Whether the app follows the clipboard now.
     pub fn watching_clipboard(&self) -> bool {
         self.watching_clipboard.get()
+    }
+
+    /// (stage 20) The windows' backdrops shown from now on (`true`), as a compositor that blurs shows them, or no
+    /// longer (its blur turned off): each window woken to follow it.
+    pub fn set_blurs(&self, blurs: bool) {
+        self.blurs.set(blurs);
+        for &id in self.windows.borrow().keys() {
+            self.queue.post_to(id, Event::Wake);
+        }
     }
 
     /// The focus to `window`, from the window that had it (each told).
@@ -241,6 +292,39 @@ impl PlatformCallbacks for HeadlessCallbacks {
     fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
         kompoz_ui::clipboard_watch::ClipboardWatchSupport::InBackground
     }
+    /// (stage 20) Kept as the window's (`HeadlessWindow::night_modes`) for a test.
+    fn night_mode_changed(&self, mode: kompoz_ui::night_mode::NightMode) {
+        if let Some(w) = self.shared.windows.borrow_mut().get_mut(&self.window) {
+            w.night_modes.push(mode);
+        }
+    }
+    /// (stage 20) None, unless `KOMPOZ_HEADLESS_PROCESS_TEXT` lists some: `label=component`, separated by commas.
+    fn process_text_actions(&self) -> Vec<kompoz_ui::context_menu::ProcessTextAction> {
+        let listed = self.shared.option("KOMPOZ_HEADLESS_PROCESS_TEXT").unwrap_or_default();
+        listed
+            .split(',')
+            .filter_map(|action| action.split_once('='))
+            .map(|(label, component)| kompoz_ui::context_menu::ProcessTextAction {
+                label: label.trim().to_string(),
+                component: component.trim().to_string(),
+            })
+            .collect()
+    }
+    /// (stage 20) Kept for the test (`HeadlessShared::processed_texts`): started if it is one listed.
+    fn process_text(
+        &self,
+        id: u64,
+        action: &kompoz_ui::context_menu::ProcessTextAction,
+        text: &str,
+        editable: bool,
+    ) -> bool {
+        if !self.process_text_actions().contains(action) {
+            return false;
+        }
+        let run = (self.window, id, action.component.clone(), text.to_string(), editable);
+        self.shared.processed.borrow_mut().push(run);
+        true
+    }
 }
 
 /// The headless platform: a window that is its size, shown and focused at once, as one on a screen would be; the
@@ -250,6 +334,9 @@ pub struct HeadlessPlatform {
     window: WindowId,
     /// The window's size: its pixels are its points.
     size: SharedSize,
+    /// (stage 20) Its size as it floated, while it is maximized or full screen (filling the screen): what it goes
+    /// back to.
+    floating_size: Option<(i32, i32)>,
 }
 
 impl HeadlessPlatform {
@@ -259,12 +346,13 @@ impl HeadlessPlatform {
             shared: Rc::new(HeadlessShared::default()),
             window: WindowId::MAIN,
             size: SharedSize::new((1, 1)),
+            floating_size: None,
         }
     }
 
     /// Window `window`'s, sharing this one's loop, clipboard and settings.
     pub fn for_window(&self, window: WindowId) -> HeadlessPlatform {
-        HeadlessPlatform { shared: self.shared.clone(), window, size: SharedSize::new((1, 1)) }
+        HeadlessPlatform { shared: self.shared.clone(), window, size: SharedSize::new((1, 1)), floating_size: None }
     }
 
     /// `name` set to `value` instead of the environment's (a test's `KOMPOZ_SCRIPT`), for all its windows.
@@ -306,7 +394,7 @@ impl Default for HeadlessPlatform {
 
 impl Platform for HeadlessPlatform {
     fn option(&self, name: &str) -> Option<String> {
-        self.shared.options.borrow().get(name).cloned().or_else(|| kompoz_runtime::environment::var(name))
+        self.shared.option(name)
     }
 
     fn log(&self, message: &str) {
@@ -345,7 +433,15 @@ impl Platform for HeadlessPlatform {
         if backend != NATIVE_BACKEND && !(cfg!(windows) && backend == Backend::D3D11) && !gles {
             return Err(format!("the headless platform has no {} backend", backend.name()));
         }
-        let size = (window.width.0.round().max(1.0) as i32, window.height.0.round().max(1.0) as i32);
+        let mut size = (window.width.0.round().max(1.0) as i32, window.height.0.round().max(1.0) as i32);
+        // (opened maximized or full screen: the screen's size, its own kept for when it floats)
+        self.floating_size = None;
+        if window.placement != WindowPlacement::Floating
+            && let Some(screen) = self.screen_size()
+        {
+            self.floating_size = Some(size);
+            size = screen;
+        }
         self.size.set(size);
         self.shared.windows.borrow_mut().insert(
             self.window,
@@ -364,6 +460,12 @@ impl Platform for HeadlessPlatform {
                 fronted: 0,
                 icon: None,
                 menu_bar: None,
+                context_menu: None,
+                night_modes: Vec::new(),
+                backdrop: window.backdrop,
+                corner_radius: window.corner_radius,
+                shadow: window.shadow.clone(),
+                resize_band: window.resize_band,
             },
         );
         let drawable = self.size.clone();
@@ -438,6 +540,11 @@ impl Platform for HeadlessPlatform {
         self.with_window(|w| w.title = title.to_string());
     }
 
+    fn set_clip_entry_from_another_app(&mut self, entry: Option<ClipEntry>) -> bool {
+        self.shared.set_clip_entry_from_another_app(entry);
+        true
+    }
+
     /// As a window manager would: told back (minimized, restored).
     fn set_minimized(&mut self, minimized: bool) {
         let mut was = false;
@@ -447,8 +554,28 @@ impl Platform for HeadlessPlatform {
         }
     }
 
+    /// (stage 20) As a window manager would: maximized or full screen it fills the screen (`KOMPOZ_HEADLESS_SCREEN`:
+    /// a headless screen has no panels), floating again it has its size back; its new size told (`Resized`), read
+    /// back as a window's on a screen is ([`window_placement`](Platform::window_placement), the window's
+    /// [`HeadlessWindow`]).
     fn set_placement(&mut self, placement: WindowPlacement) {
-        self.with_window(|w| w.placement = placement);
+        let mut was = placement;
+        self.with_window(|w| was = std::mem::replace(&mut w.placement, placement));
+        let size = match (was, placement) {
+            (_, WindowPlacement::Floating) => self.floating_size.take(),
+            (WindowPlacement::Floating, _) => {
+                self.floating_size = Some(self.size.get());
+                self.screen_size()
+            }
+            _ => None, // (from one that fills the screen to the other)
+        };
+        if let Some(size) = size
+            && size != self.size.get()
+        {
+            self.size.set(size);
+            self.with_window(|w| w.size = size);
+            self.post(Event::Resized);
+        }
         if placement == WindowPlacement::Maximized {
             self.post(Event::Maximized);
         }
@@ -479,6 +606,15 @@ impl Platform for HeadlessPlatform {
         self.with_window(|w| w.always_on_top = on_top);
     }
 
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        self.with_window(|w| w.backdrop = *backdrop);
+    }
+
+    /// (stage 20) As a test's compositor does ([`HeadlessShared::set_blurs`]), for a window with a backdrop.
+    fn backdrop_shown(&self) -> bool {
+        self.shared.blurs.get() && self.shared.windows.borrow().get(&self.window).is_some_and(|w| !w.backdrop.is_none())
+    }
+
     fn set_icon(&mut self, icon: Option<&TrayImage>) {
         self.with_window(|w| w.icon = icon.cloned());
     }
@@ -491,6 +627,36 @@ impl Platform for HeadlessPlatform {
             Some("native") => MenuBarShown::Native,
             _ => MenuBarShown::Drawn,
         }
+    }
+
+    /// (stage 20) None, unless `KOMPOZ_HEADLESS_CONTEXT_MENUS` says the platform shows them: `menu`, `toolbar`
+    /// (a floating toolbar, as Android's) or `both`.
+    fn shows_context_menus(&self, style: PlatformContextMenuStyle) -> bool {
+        match self.option("KOMPOZ_HEADLESS_CONTEXT_MENUS").as_deref() {
+            Some("both") => true,
+            Some("menu") => style == PlatformContextMenuStyle::Menu,
+            Some("toolbar") => style == PlatformContextMenuStyle::FloatingToolbar,
+            _ => false,
+        }
+    }
+
+    /// (stage 20) Kept as the window's (`HeadlessWindow::context_menu`) until dismissed or closed by a test.
+    fn show_context_menu(
+        &mut self,
+        id: u64,
+        anchor: Rect,
+        style: PlatformContextMenuStyle,
+        dark: bool,
+        items: &[TrayMenuItem],
+    ) {
+        let items = items.to_vec();
+        self.with_window(|w| w.context_menu = Some(HeadlessContextMenu { id, anchor, style, dark, items }));
+    }
+
+    fn dismiss_context_menu(&mut self, id: u64) {
+        self.with_window(|w| {
+            w.context_menu.take_if(|m| m.id == id);
+        });
     }
 
     fn window_position(&self) -> Option<(i32, i32)> {

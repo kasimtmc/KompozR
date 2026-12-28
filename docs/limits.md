@@ -8,10 +8,14 @@ does; a difference that isn't listed is a bug worth reporting.
 
 - Not published on crates.io: use KompozR from its git repository (or the release's source archive).
 - No code-signing identities are used anywhere: macOS apps are signed ad hoc (Gatekeeper treats them as from an
-  unidentified developer), Android APKs with the debug key, Windows programs are not signed.
+  unidentified developer), Android APKs with the debug key unless the app's own keystore is given
+  (`kompoz package android --release --keystore`), Windows programs are not signed.
 - The editor plugins are not on the VS Code Marketplace or JetBrains Marketplace yet; they are built from
   `editors/`.
 - The Flatpak is built locally from the app's program; nothing is published to Flathub.
+- (stage 20) The prebuilt packages (GStreamer, WPE WebKit, libmpv, lavapipe and the Vulkan loader, the Android
+  bridges) are files of the kompoz tool's `packages-1` release on GitHub, each checked by its SHA-256 as it is
+  installed; they are not signed. What there is and isn't of them: "Packaging and release".
 
 ## Linux
 
@@ -27,7 +31,14 @@ does; a difference that isn't listed is a bug worth reporting.
 - A `MenuBar` goes to the desktop's global menu only on KDE Plasma (its appmenu protocol), not on other desktops.
 - Input methods can't commit rich content (images, files): text-input-v3 carries text only.
 - The PRIMARY selection (middle-click paste) is not supported, as in Compose for Desktop.
+- (stage 20) Without ext-data-control or wlr-data-control (GNOME's Mutter, Weston) the app can copy only while a window
+  of its own has the keyboard: wl_data_device's selection is taken from the focused client alone. With either (KDE
+  Plasma, wlroots compositors) it copies in the background and with no window open too.
 - A stylus can't move a window by its title bar: its press isn't given to the compositor as the move's serial.
+- (stage 20) An undecorated window's shadow (`Window(shadow = …)`) and rounded corners were read back from what KDE
+  Plasma's kwin shows (its own run in the display tests); GNOME's Mutter, Sway and Weston were not looked at. Its
+  input region is set as the shadow's room and the rounded corners need; a click through them to the window behind
+  can't be scripted on the test compositor (the app's own script clicks inside the app) and wasn't tried by hand.
 
 ## Linux (X11)
 
@@ -35,26 +46,49 @@ does; a difference that isn't listed is a bug worth reporting.
 - The clipboard doesn't answer the `MULTIPLE` and `TIMESTAMP` targets.
 - Opening the X input method switches the process's locale for a moment (as SDL does), which is unsafe if
   another thread reads the locale at that time.
+- (stage 20) An undecorated window's shadow and rounded corners on X11 need a compositing manager (its 32-bit
+  visual) and the X Shape extension for its input; `_GTK_FRAME_EXTENTS` (the window's geometry without the shadow's
+  room) is followed by KWin, Mutter and the GTK-aware window managers, others place and snap the room with it. They
+  were tested under XWayland only, not by hand on Xorg.
+- (stage 20) A touchpad's tap-to-click double tap under Xorg may be a click: Xorg's libinput driver stamps events as
+  it posts them, so the first tap's release, held back by libinput, has the next press's time, under Compose's 40 ms
+  double tap minimum time. On Wayland the compositor's times are the taps' own and it is a double click.
 
 ## Windows
 
 Windows has been run on GitHub's `windows-latest` runners, under wine, and (stage 18) on one real PC (Windows 11, Ryzen 5
 7600, Radeon RX 6600 and the Ryzen's Radeon iGPU): its media (Media Foundation's and KompozR's decoders, HDR10, HLG,
 Dolby Vision, the native video layer, the sound, Bluetooth headphones), the platform crate's tests and the showcase,
-looked at by hand. The rest below has not been tried by hand.
+looked at by hand; (stage 20) on that PC again (Windows 11 25H2) the showcase with Microsoft's Japanese input method,
+Narrator and NVDA. The rest below has not been tried by hand.
 
 - Pens (pressure curve, eraser, barrel button, hover), touch screens and precision touchpads (pinch, pan, fling):
   CI only injects one touch tap and one pen press.
-- Input methods: real TSF text services (Japanese, Chinese, Korean compositions, reconversion), the touch keyboard,
-  the handwriting panel, voice typing and IMM32 input methods have not been tried.
+- Input methods: (stage 20) real TSF text services were tried on the PC in the showcase's text field: Microsoft's
+  Japanese IME (the composition underlined in the field, the candidate window beside the caret, the commit), and
+  Microsoft's Chinese (Simplified, Pinyin) and Korean IMEs. Reconversion, the touch keyboard, the handwriting panel,
+  voice typing and IMM32 input methods have not been tried.
 - Drag and drop with Explorer, Outlook, browsers and Word, and drag images, have not been tried by hand.
-- UI Automation with Narrator, NVDA or Accessibility Insights has not been tried; scroll percentages of
-  right-to-left horizontal lists are not mirrored.
+- UI Automation: (stage 20) Narrator and NVDA read the showcase on the PC (buttons, fields and checkboxes by Tab;
+  every element under the mouse once Narrator's setting to read with the mouse is on). Accessibility Insights has not
+  been tried; scroll percentages of right-to-left horizontal lists are not mirrored.
 - Theme, accent and wallpaper changes from Settings, slideshow and per-monitor wallpapers; high contrast is
   unit-tested only.
-- Window chrome (snap layouts flyout, Mica, dark captions, layered windows) is checked by CI tests only; with
-  `KOMPOZ_DECORATIONS=kompoz`, Windows 10's thin top border is not painted.
-- Transparent (layered) windows read the whole frame back every changed frame, which is costly for big windows.
+- Window chrome (snap layouts flyout, Mica, dark captions, transparent windows) is checked by CI tests only; with
+  `KOMPOZ_DECORATIONS=kompoz`, Windows 10's thin top border is not painted. (stage 20) An undecorated window's
+  resize band, its title bar's buttons told to Windows (`Modifier.windowCaptionButton`: the snap layouts over the
+  app's Maximize), the shadow's room letting the pointer through and an opaque undecorated window's rounded corners
+  (Windows 11's own radius: `cornerRadius` only turns them on there) are unit-tested and checked by CI's real
+  Windows only, not by hand. A layered window (wine) hit-tests its pixels' alpha itself: there the resize band is only
+  where the window draws.
+- A transparent window is shown through DirectComposition (no frame read back where the renderer's adapter shares
+  its textures; read back and uploaded where it doesn't, as on CI's lavapipe); where DirectComposition can't be had
+  (wine) it is a layered window, its whole frame read back at every changed frame. Its clicks over what it doesn't
+  draw go to the window behind it, as a layered window's do. What counts as drawn is told from the frame's drawings
+  without reading pixels back: shapes, strokes and clips by their geometry (outside a rounded card's corner the
+  click goes through), but text, images and what is in a layer with an effect or a stretch by their boxes, so a
+  transparent pixel of an image or between a text's glyphs takes the click where a layered window's wouldn't. The
+  real mouse's click through it to another program's window is checked by CI's real Windows only.
 - Tray icons in the real notification area, toasts and the notification center, Explorer restarts, focus assist,
   per-monitor DPI changes and multi-monitor work areas have not been tried by hand.
 - Loading the shipped lavapipe directly in an elevated process is only exercised on CI.
@@ -75,13 +109,21 @@ macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), 
 - On CI some window-state steps (minimize, full screen, activation) may be skipped by the virtual Mac; those steps
   then prove nothing.
 - A pen's tilt is read but not passed on (pointer events carry pressure only, as Compose's).
+- (stage 20) An undecorated window's shadow is macOS's own, of what the window paints: `Window(shadow = …)` turns it
+  on or off, its radius, color, offset and spread aren't followed. The resize band and the title bar's double click
+  (System Settings' `AppleActionOnDoubleClick`) were checked on CI's virtual Mac only; macOS has no window menu for
+  the right click.
+- (stage 20) The double click time (`NSEvent.doubleClickInterval`) is read as the metrics are updated: AppKit tells no
+  change of it, so a change in System Settings reaches an open window with its next metrics change.
 
 ## Android
 
 Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 emulator in CI.
 
 - Not tried on a device: a real autofill service, live translation, content capture, the long-screenshot UI, ADPF,
-  frame-rate vote categories, dynamic colors from a real wallpaper, drags from and to other apps.
+  frame-rate vote categories, drags from and to other apps. (Stage 20, 2026-12-25: the showcase's colors from the
+  phone's real wallpaper (`kompoz-wallpaper-color-scheme`) and its video in picture-in-picture (`kompoz-pip`) were
+  tried on it.)
 - Stylus handwriting and stylus gestures (API 34+) are untested on any device: the phone has no stylus and the
   emulator can't simulate one.
 - (stage 20) A device whose Vulkan driver is missing or on the broken-driver list draws through OpenGL ES 3 where
@@ -98,14 +140,17 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - (stage 20) The accessibility tree and content capture leave out the nodes covered by the siblings drawn over them,
   as Compose's Android does (each node told with the part of its touch bounds nothing covers); the desktops and the
   web keep them, as Compose Desktop does. Tested in process (the host's tree as Android reads it) and on one
-  phone (Xiaomi 14 Ultra: a button under a surface is gone from `uiautomator dump`); TalkBack not walked yet.
+  phone (Xiaomi 14 Ultra: a button under a surface is gone from `uiautomator dump`; TalkBack, with the showcase's
+  navigation drawer open, read the drawer's items alone, not the page under it).
 - Hot restart (`kompoz dev android`) has run on one phone (Xiaomi 14 Ultra): a change of the app's own sources or
   of the framework's is built, installed or restarted with its state kept, with Gradle and without it (stage 20); not on the emulator.
-- A foldable's posture isn't read: `windowPosture` is always the default (no hinges, not tabletop), as on the desktop.
-- Precision pointer sizing (smaller components while a mouse and keyboard are attached) isn't turned on: Android's
-  input devices aren't listened to, so it stays off as on the desktop.
-- Android TV's pivot (`PivotBringIntoViewSpec`) isn't there: scrollables bring things into view as on the desktop.
-- The stretch overscroll doesn't follow Android's "remove animations" setting: it still stretches.
+- A foldable's folds come from the device's WindowManager extensions (`androidx.window.extensions`, reached by
+  reflection: KompozR adds no androidx.window dependency); a device without them (most phones, the emulator's
+  default images) has none and the default posture. Tested in process (the folds as the host is told them, the
+  posture made of them); not yet on a foldable or a foldable emulator.
+- Precision pointer sizing, Android TV's pivot, the stretch overscroll with the system's animations off and the
+  app's edge to edge styles are tested in process; on a device they rest on what Android tells (its keyboards and
+  mice, `FEATURE_LEANBACK`, `ANIMATOR_DURATION_SCALE`, the window's bars), not yet checked on one.
 - Dynamic colors take Android 12's mapping on every version: Android 14's own scheme colors (`system_primary_light`
   and the rest, Compose's `dynamicLightColorScheme34`) aren't read.
 
@@ -115,18 +160,27 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   WebGL 2 where the app added the `gles` library (kompoz-gpu-gles); without it they aren't supported.
 - Tested in headless Chrome (SwiftShader's WebGPU) and Firefox only; no real GPU in CI. Headless Chrome with a real
   NVIDIA GPU lost its device in local runs.
-- The IME (hidden text area), clipboard, drops and the saved state in `sessionStorage` are verified by unit tests
-  only, not driven in a browser.
+- (stage 20) The IME (hidden text area), the clipboard and the saved state in `sessionStorage` are driven end to end
+  in headless Chrome and Firefox by `cargo xtask web test`: an input method's composition through the browser's own
+  pipeline (Chrome's DevTools `Input.imeSetComposition`, Firefox's TextInputProcessor over WebDriver BiDi) — composing
+  text grown, its caret moved inside it, committed, called off —, the field's text, caret and composing span checked
+  at each step; Ctrl+A, Ctrl+C and Ctrl+V and the text toolbar's Copy and Paste with the browser's clipboard (another
+  part of the page's copy pasted); the state back after a reload and not in a new tab. Not driven: a real input
+  method's own UI (a CJK IME's candidate window, a phone keyboard's suggestions: tried by hand on a phone's Chrome),
+  another application's copy (the headless browsers' clipboard is their own), and drops (unit tests only).
 - An app's drag can leave the page only when it began with the browser's `dragstart` (a press held and moved), not
   when it leaves the canvas later.
 - The file pickers have not been opened in a real browser (headless browsers can't show them).
-- Hot restart (`kompoz dev web`) has not been run in a real browser yet.
+- Hot restart (`kompoz dev web`) has run in one real browser, Chrome on an Android phone (a change of the app
+  built, the page reloaded, its saved state kept); not by hand in a desktop's browser.
 - A pen's tilt is not passed on.
-- (stage 20) Touch selection: tried on a real phone (Chrome on Android 16) for the selection and its handles and
-  for typing Turkish with the keyboard's suggestions. The text toolbar and the keyboard kept up while the selection
-  moves are checked in headless Chrome (CDP's touch events: Copy, Cut, Paste — of the app's copy and of another
-  app's — written to and read from the clipboard) and by `cargo xtask web test`'s script; on a phone they are still
-  to be tried. The toolbar is the page's own element, not the browser's menu (no Share, Translate or the system's
+- (stage 20) Touch selection: tried on a real phone (Chrome on Android 16) for the selection and its handles, the
+  text toolbar (Copy, Cut, Select all, and Paste once Chrome's clipboard permission was given; its texts in the
+  browser's language), the keyboard kept up across them and across long presses, and typing Turkish with the
+  keyboard's suggestions; on no other phone or browser. The toolbar and the
+  keyboard are also checked in headless Chrome (CDP's touch events: Copy, Cut, Paste — of the app's copy and of
+    another app's — written to and read from the clipboard) and by `cargo xtask web test`'s script. The toolbar is
+  the page's own element, not the browser's menu (no Share, Translate or the system's
   other items); Paste is offered in a field even when the clipboard is empty (the page can't know without asking),
   and the first Paste asks the browser's permission (Chrome) or shows its paste button (Safari, Firefox); in a page
   served over plain http (not localhost) the browser has no Clipboard API, so Paste pastes only what the app copied.
@@ -165,7 +219,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Direct3D 11's shaders are compiled as the app runs, by Windows' own `d3dcompiler_47.dll` (no DXBC is shipped: its
   compiler is Windows-only): a pipeline's first use in the app's first run takes longer; the bytecode is kept in
   the app's cache directory after, until KompozR or the compiler is updated (`KOMPOZ_GPU_TRACE=1` logs its hits,
-  misses and the time spent compiling). It is compiled unoptimized (the driver optimizes it as it makes its own code):
+  misses and the time spent compiling). Measured on CI (WARP, the Counter, a debug build, 2026-12-26): a first start
+  takes 220-280 ms, a later one 97-111 ms, the difference the 7 entry points compiled (~245 ms of compiling, on
+  threads of their own beside the window and the fonts); `d3dcompiler_47.dll` compiles on the CPU, so a real GPU's first start
+  pays about as much. Prebuilt DXBC isn't shipped for it: only Windows' fxc makes it, so every shader change would
+  need a Windows machine to make the bytecode again (KompozR's shaders are made on any machine), and the
+  constants' variants are the renderer's choice as it draws, while the cost is paid once a machine and KompozR
+  version. It is compiled unoptimized (the driver optimizes it as it makes its own code):
   optimized by `d3dcompiler_47.dll`, its branches drew wrongly on AMD's driver. Its swapchain is FLIP_DISCARD: every frame copies the kept frame whole into it (Vulkan's reuses what an image still holds). A
   removed device (TDR) is made again and everything drawn again; Vulkan doesn't recover from a lost device yet.
   Three-plane shared video textures (I420) aren't imported (Windows' decoders give NV12 and P010).
@@ -177,10 +237,17 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Direct3D 11 on the RX 6600 while the screen is on the iGPU (`KOMPOZ_GPU_DEVICE` naming the other GPU) hung in the
   driver there, its process left unkillable until a restart; not yet understood. The automatic choice draws on the
   screen's GPU, and a GPU that doesn't finish in 10 s is now taken as lost (the plan's next choice drawing).
-- Rare single frames of 40–58 ms with first-time content (new glyphs, paths, pipelines) were seen while profiling
-  and have not been investigated; a font's first use by the hinter takes about 34 ms of one frame.
-- On an NVIDIA RTX GPU a stroked path's end pixel was seen with alpha 18 in one renderer state and 17 in another
-  (within the reference pictures' tolerance); why has not been investigated.
+- (stage 20) The first frame's stalls of 40–58 ms were measured and their causes fixed: the system's font scan (now
+  on a thread of its own as the app starts) and, on a first start, the pipelines made inside the frame (now warmed
+  from a built-in list, then from the app's own). What is left: a start without the driver's cache waits for the
+  pipelines its first frame needs while the driver compiles them (47–72 ms on an Intel laptop's GPU, the Counter), and
+  a pipeline first needed later that the list doesn't hold is made in its frame (about 45–55 ms each there, without
+  the driver's cache). Glyphs, the hinter and path splitting took 5–8 ms together of that first frame. Measured on
+  Linux (Intel and NVIDIA laptop GPUs) only.
+- (stage 20) A library's own shaders (the renderer's plug-in path, as kompoz-video's) are compiled by KompozR's
+  `cargo xtask shaders`, which needs KompozR's checkout and the shader tools (Slang, SPIRV-Cross, spirv-val,
+  glslang); the `kompoz` tool has no command for it. The compiled files are committed, so building the library
+  needs none of them.
 - A bitmap bigger than a tile (4096 px, less where the device's textures are smaller) is drawn into, kept and drawn
   in tiles. What it holds is what one texture of all of it holds, bit for bit (each pixel of a bitmap's drawing is
   worked out from where it is in the bitmap, images' texels fetched where they are in the source), but for meshes
@@ -191,11 +258,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   filtering rounds per texture: at up to a sixth of the pixels on SwiftShader). A backdrop effect (a blur of what is
   under it) reads no further than 16 px past a tile's part; an image shader, a mask or a mesh samples such a bitmap
   scaled down to one tile.
-- An image asked for smaller is scaled down as it is decoded, never held whole: PNG (interlaced too) and WebP (lossy,
-  lossless, with alpha, an animated one's first frame) a row at a time, their pixels those of the whole image averaged
-  to the bit (a 3000 x 2000 one decoded to 1/8 holds 0.7 to 2.2 MB at most instead of 24 MB). JPEGs are where a
-  request or its loader says so (`allowJpegDctScaling(true)`; a progressive one still keeps the coefficients it needs:
-  at 1/2, about 70 MB for 37 MP); else a JPEG, a GIF and a BMP are decoded whole first. An animated WebP's or GIF's
+- An image asked for smaller is scaled down as it is decoded, never held whole: PNG (interlaced too), WebP (lossy,
+  lossless, with alpha, an animated one's first frame), JPEG, GIF (interlaced too, an animated one's first frame) and
+  BMP a row at a time (a JPEG a row of blocks at a time, by each of its threads), their pixels those of the whole image
+  averaged to the bit (a 3000 x 2000 one decoded to 1/8 holds 0.4 to 2.2 MB at most instead of 24 MB). Where a request
+  or its loader says so (`allowJpegDctScaling(true)`) a JPEG is scaled down to 1/8 at most by its inverse DCTs first.
+  A progressive JPEG still keeps the coefficients it needs (at 1/2 by DCT, about 70 MB for 37 MP; all of them
+  without), and one whose components come in scans of their own keeps their samples. An animated WebP's or GIF's
   canvas is held whole while it plays (its frames scaled as they are shown). HEIC and AVIF are decoded smaller by the
   system's decoder (Windows' own scaling, macOS' thumbnails, Android's `inSampleSize`), but HEVC and AV1 decoders
   decode the whole frame inside, so they hold it meanwhile (a 4000 x 3000 HEIC: 158 MiB at most on Windows, whatever
@@ -219,10 +288,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The memory cache sees that a local file changed when an image of it is shown anew, not while it stays shown, and
   only by its time and size; a `content://` one only where its provider has such a column; the app's assets and
   http(s) URLs aren't looked at.
-- SVG pictures (resources' `.svg`): `text`, `image` and `foreignObject` elements are not drawn, and `filter`, `mask`,
-  `pattern` and `marker` are not read (what they would change is drawn without them).
-- An animated vector (`<animated-vector>`) is read by an older vector reader than the one `painterResource` uses,
-  which folds the vector's `alpha` into its paths' alphas; Compose keeps it apart.
+- SVG pictures (resources' `.svg`): the filter primitives `feImage`, `feDiffuseLighting`, `feSpecularLighting`,
+  `feConvolveMatrix` and `feDisplacementMap` are left out (a filter goes on without them), and a filter is done on
+  the CPU over the region's pixels, read back from the GPU once for where it is drawn. A radial gradient's focal
+  point isn't taken. Text is laid out left to right on one line a chunk, without `textLength`, `lengthAdjust`,
+  `baseline-shift` or decorations; a `foreignObject`'s XHTML is drawn as its text, a paragraph a block, without
+  CSS. A marker's properties are its own and its ancestors' aren't inherited. An image file outside the resources
+  (an http(s) URL) isn't read.
 - JPEGs with arithmetic coding, 12-bit samples or lossless or hierarchical frames aren't decoded by KompozR's decoder.
 - Color profiles: a JPEG's, PNG's or WebP's ICC profile is read where it is a matrix and curves, or gray's curve;
   one of tables alone (printers', some scanners'), of CMYK, or a broken one is left out, the picture taken as sRGB. A
@@ -252,25 +324,35 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Text and text input
 
-- Compose 1.12's new text context menu (`isNewContextMenuEnabled`, Android's default in Compose) is not ported; every
-  platform uses the desktop's context menu and text toolbar.
-- Android's smart selection (`PlatformSelectionBehaviors`) is not ported.
+- Compose 1.12's new text context menu is off by default on every platform (Compose for desktop's default; Compose's
+  Android default is on). (stage 20) Its default toolbar on Android is the floating toolbar with every enabled item of
+  the menu, the app's own too (see "The platform's own context menus"); on the web it is the page's text toolbar,
+  which shows only the standard items (cut, copy, paste, select all, autofill): an app's own items show in the
+  dropdown there, or in a toolbar of its own given as `LocalTextContextMenuToolbarProvider`. An item's leading icon
+  (a composable) is drawn for Android's toolbar in its text color and shown where Android shows icons: beside the
+  item's text in its overflow panel, not in its row (Android shows only its own smart action's icon there). Android's
+  other apps' text actions (`ACTION_PROCESS_TEXT`: Translate, a dictionary's) follow the text's own items in its menus,
+  as in Compose 1.8 on, while smart selection is on; on the other platforms there are none.
+- Smart selection is KompozR's own on every platform: it finds URLs, email addresses and phone numbers, not Android's
+  TextClassifier entities (addresses, dates, flight numbers), and offers no entity's actions (call, open the map) in the
+  menu.
 - Characters Unicode shows as text by default follow the system's own font order on Android, as in Compose: ↕ and ↔ are
   text, ☀, ☎, ♥ and ❤ emoji (U+FE0E and U+FE0F choose). On Windows, macOS and Linux they are text wherever a text font
   has them; on Windows and macOS this has not been compared with Compose Multiplatform.
 - A pen's tilt, rotation and a touch's contact size are not passed on on any platform (Compose carries pressure
   only).
-- `Hyphens.Auto` hyphenates nothing: KompozR ships no hyphenation patterns and no platform's are used.
-- Bulleted lists in text (`withBulletList`) are not ported.
+- The `hyphenation-patterns` library has no Hungarian, Armenian or Latvian patterns (their licences are GPL, LGPL or
+  MPL only), no Romanian (no licence given) and no Finnish but hyph-utf8's "school" Finnish (`fi-x-school`); where the
+  platform has none either (Windows, the web, Linux without their `hyphen-*` dictionaries) those languages are
+  hyphenated only by patterns the app gives. Its Russian and Swedish are hyph-utf8's, not Android's (LGPL and MPL),
+  so a few words break otherwise than on Android.
 
 ## Runtime
 
-- `retain { }` (Compose's retained values, kept across a configuration change without saving them) is not ported.
-- Scopes invalidated together are recomposed outermost first, by their depth, not in the slot table's order as
-  Compose does; what is composed is the same.
 - `Channel.CONFLATED` is not there (`Channel(capacity, onBufferOverflow)` is).
-- `compositionLocalOf(policy) { … }` can't be a `static` in Rust (its policy functions aren't `const fn`), unlike
-  `compositionLocalOf { … }`.
+- No platform installs a `RetainedValuesStore` at the root, as Compose's Android activity does for a configuration
+  change: KompozR's activity is kept across configuration changes (`configChanges`), so there is nothing to retain
+  across; the root's store is the forgetful one.
 
 ## Navigation
 
@@ -281,17 +363,14 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   deep link filled with its arguments), with `androidIntentUri` (the intent a notification's `PendingIntent` is made
   from) and `webAddress`; `navigateUp()` with one destination on the stack goes to its parent graph's stack as
   Compose's Android controller relaunches its activity with it.
-- KompozR has no notifications of its own: an app makes its notification's `PendingIntent` from `androidIntentUri`'s
-  intent (`Intent.parseUri`) in its own Android code. The app's activity needs an intent filter for its links' scheme
-  (the showcase's has `kompoz`; `kompoz new --android`'s has none until the app adds its own).
-- A `NavType`'s float and double arguments don't read Java's hexadecimal floats (`0x1.8p1`).
+- A notification of the `notifications` library carries no link: its click opens the app and is told to the app's
+  `NotificationActionHandler`, which navigates. A notification that opens a deep link by itself is the app's own
+  Android code's, its `PendingIntent` made from `androidIntentUri`'s intent (`Intent.parseUri`). The app's activity
+  needs an intent filter for its links' scheme (the showcase's has `kompoz`; `kompoz new --android`'s has none until
+  the app adds its own).
 
 ## Rust syntax
 
-- A closure given inside `Some(Rc::new(…))` isn't memoized: a composable given it isn't skipped (Compose memoizes
-  nullable lambdas). Give the closure by name to a parameter that takes it instead.
-- Arguments of a positional call to a function that isn't a builder aren't coerced to its parameters' types; `None`
-  given for an `Option<Option<T>>` parameter is ambiguous.
 - Kotlin's lambda forms (`content = { … }`, `on_click = n += 1`, `it`, `remember(mutable_state_of(0))`) aren't
   Rust's grammar where they would need another: `{ v -> … }` (rustc rejects `->` there before any macro runs: `|v| …`
   or `it`), a block after a call, `Row { … }` (a struct literal: `Row(content = { … })`), braces for a lambda of two
@@ -311,11 +390,21 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 - Inside `kompoz! { }` Rust's lexer reads the text first, so what it rejects can't be written there: backticked
   names, the escapes `\$`, `\b` and four-digit `\u`, raw strings with backslashes, a name right before a quote.
-  Use a `.kt` file through `kompoz_file!` (no such limits), or write `${'$'}`, `\u{8}`, `\u{41}`.
-- rustc's own errors (a type mismatch) in a `.kt` file point at the `kompoz_file!` call, not at the Kotlin line;
-  kompoz-lsp shows them on the Kotlin line.
-- Kotlin's `import` and `package` are not translated: imports are checked against KompozR's packages (`plyg.kompozr.…`;
-  Compose's `androidx.*` ones are errors), but names come from the Rust module's `use`s (the prelude).
+  Use a `.kr` file through `kompoz_file!` (no such limits), or write `${'$'}`, `\u{8}`, `\u{41}`.
+- rustc's own errors and warnings (a type mismatch, a deprecation) in a `.kr` file are at the Kotlin line and
+  column, but the path rustc prints is the file's copy under the target directory
+  (`target/<profile>/kompoz-kr/<crate>/<path>`: the same text at the same positions), not the file itself: a macro
+  of stable Rust can point only into a file the compiler read as Rust. In an editor (rust-analyzer's macro server,
+  which has no target directory to keep the copy in) they are at the `kompoz_file!` call; kompoz-lsp shows them in
+  the file.
+- Kotlin's `package` is not translated, and an `import` is checked, not needed: names come from the Rust module's
+  `use`s (the prelude) and from KompozR's API index, whether imported or not. An import is checked against KompozR's
+  packages (`dev.kompozr.…`, by the crate or by the module under it; Compose's `androidx.*` ones are errors), and
+  (stage 20) it decides a name several packages have: without it such a name is the prelude's, or an error naming
+  the imports where none is the default.
+- (stage 20) A third party's library has no API index of its own yet (the `kompoz` tool doesn't write one: KompozR's
+  own are written by `cargo xtask kotlin-index`): its API is called from Rust's syntax, and a Kotlin file reaches it
+  through the crate's Rust.
 - Errors on purpose, as KompozR has no place for them: context parameters (`context(…)`), definitely non-null types
   (`T & Any`), callable references on a type with type arguments, collection literals outside annotations.
 - Errors because Kotlin itself refuses them (local extension properties, destructuring without a value, local type
@@ -335,10 +424,27 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
     class objects), and a `delay` in it holds its worker.
   - Exceptions and non-local jumps unwind: the program needs `panic = "unwind"` (Rust's default).
   - Java's date classes run on ICU4X: CLDR's short zone names, `Y` reads as the year, no `SimpleDateFormat()`.
+  - (stage 20) A skeleton's best pattern (`getBestDateTimePattern`, `DateUtils.formatDateTime`) is ICU4X's for its
+    fields at one length, the month's width deciding it (numeric short, abbreviated medium, full long): a skeleton
+    mixing widths, or with fields ICU4X's field sets have no place for (a quarter, a week of the year), may differ
+    from ICU's own best pattern (German `yMMMd` is `dd.MM.y`, not `d. MMM y`; the latter is written as a pattern).
+    The relative times' data is ICU's (CLDR 48), generated into the framework, not read from the system.
   - Android's APIs off Android: `Build.VERSION.SDK_INT` is 36, the device's names are `Build.UNKNOWN`, the app is
     one activity.
   - Android resource ids are a `Res`'s own.
+  - (stage 20) Rust's integer types keep their own Kotlin types (`u32` is `UInt`, `u64` `ULong`, …), but the API's
+    `usize` and `isize` are `Int`s, as Compose's indices and counts are: a value outside `Int`'s range throws
+    `ArithmeticException` where it is read, as a negative `Int` given to a `usize` does (never a value cut short).
+    `i128` and `u128` have no Kotlin type: such a value keeps Rust's, and doesn't mix with `Int` and `Long` in
+    arithmetic.
   - A member property's `saved { }` key is the class's simple name and the property's.
+  - (stage 20) A public field of an API struct is read as Kotlin's property, a copy of its value; it isn't
+    written (`action.enabled = false` is an error saying to make a new value): the struct is a Rust value, where
+    Kotlin would share one object.
+  - (stage 20) Compose's two `Shadow` classes are KompozR's `Shadow` (text's, in pixels) and `ShapeShadow`
+    (`ui.graphics.shadow`'s, in dp, what `dropShadow`, `innerShadow` and a style's shadows take). `Shadow(radius =
+    …)` and `Shadow(radius = …, brush = …)` make the second, any other `Shadow(…)` the first; a type written `Shadow`
+    is text's, so a variable of the second is written `ShapeShadow` or left to inference.
   - A top-level `var`, a top-level `val` that isn't a constant and an `object`'s state are each thread's own: code on
     another thread (inside `withContext(Dispatchers.IO)`) sees a copy made afresh there.
 
@@ -349,8 +455,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   clipped to a rounded or other shape.
 - Linux (WPE WebKit), Android and Windows (WebView2) draw the page into the app's content, so it can be clipped,
   transformed and drawn over.
-- Linux needs WPE WebKit installed (it is loaded at run time); Windows needs the WebView2 runtime. Without an
-  engine the WebView says pages can't be shown.
+- Linux needs WPE WebKit (2.50 or later, with its WPE Platform API; loaded at run time): the system's, or
+  (stage 20) the kompoz tool's prebuilt `wpewebkit` package (x86_64, aarch64 and ARMv7; with the five GStreamer
+  packages its media needs), which `kompoz add webview` fetches after a yes, `kompoz dev` runs the app with and
+  `kompoz package linux` ships in the .tar.gz, the AppImage and the Flatpak (some 70 MB compressed). Windows needs the
+  WebView2 runtime. Without an engine the WebView says pages can't be shown.
 - On the web, a page of another origin can't run scripts (`evaluateJavaScript`, the JS bridge), report its
   console, share cookies, have its navigations intercepted, or report its URL, history and title as it moves (the
   browser forbids it); what it navigates to by itself is an entry of the tab's history, which the WebView can't take
@@ -368,9 +477,23 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 - The engine of Linux is GStreamer (1.22 or later, with `playbin3`; gst-plugins-base and -good for the common
   formats, gst-libav or -bad for H.264 and the rest), loaded at run time: without it, opening a media fails with an
-  error saying so. Android's is Media3's ExoPlayer (1.11), from KompozR's `:kompoz-media` Gradle module (the
-  showcase's and `kompoz new --android`'s include it), or KompozR's own MediaCodec engine (in an app without
-  it, or when asked for: "Android has two engines" below). Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature
+  error saying so. (stage 20) It is the system's, or the kompoz tool's prebuilt packages (`gstreamer-core`, `-base`
+  and `-good`, which `kompoz add media` fetches after a yes; x86_64, aarch64 and ARMv7), which `kompoz dev` runs the
+  app with and `kompoz package linux` ships in the .tar.gz, the AppImage and the Flatpak. An app run with the
+  packages has their plugins alone, never the system's (another build's), and they are GStreamer's LGPL parts only:
+  H.264, H.265, AAC and AC-3 are decoded by `gstreamer-libav` (FFmpeg linked into its plugin), MPEG-TS and the
+  hardware decoders are `gstreamer-bad`'s — VA-API's on x86_64, aarch64 and ARMv7; NVIDIA's NVDEC (`nvcodec`, which
+  loads the driver's CUDA and NVDEC libraries at run time) on x86_64 and aarch64; the V4L2 stateless decoders
+  (`v4l2codecs`: the video blocks of Rockchip's, Allwinner's, NXP's i.MX 8 and the Raspberry Pi 5's HEVC) on aarch64
+  and ARMv7 —, and those two come only with the WebView's package or installed by name (`kompoz packages install`) — and are
+  shipped only where a library of the app's needs them, so an app of `media` alone plays, from the packages, what
+  KompozR decodes itself (AV1, VP9, VP8, Theora, Opus, Vorbis, FLAC, MP3) and no H.264 or AAC. The packages have no
+  waylandsink and no X video sink (a native layer's video is drawn as content with them), no hardware decoders but
+  those three (no V4L2 stateful decoders — gst-plugins-good's `v4l2`, the Raspberry Pi 4's H.264 —, no Intel's
+  `qsv`), no gst-plugins-ugly, and none of the software H.264, HEVC and AAC encoders an export looks for (x264, OpenH264, x265, fdk-aac, FFmpeg's).
+  Android's is KompozR's own MediaCodec engine (the `media` library's: no AndroidX, no Media3), or
+  Media3's ExoPlayer (1.11) where the app adds the `media-exoplayer` library (kompoz-media-exoplayer, its
+  `:kompoz-media-exoplayer` Gradle module): "Android has two engines" below. Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature
   Pack, Windows Server its Media Foundation feature), macOS's AVFoundation's `AVQueuePlayer`, the web's an HTML
   `<video>` per session.
 - Frames go to the GPU as the decoder gave them (stage 17 V7): YCbCr (4:2:0, 8 to 16 bits) made RGB by the renderer
@@ -555,7 +678,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   window has a native layer it is shown through DirectComposition, the renderer's frames going to a premultiplied
   composition swapchain (Direct3D 11 textures shared on the same adapter; read back and uploaded where the adapters
   differ, as on CI's lavapipe: slower), its Vulkan swapchain's again once none is left (other windows, and a window
-  without one, present as before; a transparent, layered window has none: its frames are drawn as content). On those
+  without one, present as before; a transparent window is shown through DirectComposition from its start, its native
+  layers under it as a normal window's; a layered one, where DirectComposition can't be had, has none: its frames are
+  drawn as content). On those
   the composable is a transparent hole and whatever the app draws over the picture — translucent controls,
   anti-aliased subtitles, shadows — blends with it. X11 (a child window an X video sink draws into) puts the layer over
   the window's content instead, cut where the app draws over it: opaque controls and subtitles show, but a translucent
@@ -564,6 +689,18 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Checked by shots of the compositor's picture, the app's translucent band over the bars found blended with them
   (Weston's screenshooter, Chrome's DevTools, macOS's screencapture, Windows' screen copy, KDE locally; on X11's Xvfb
   the bars and the controls only).
+- (stage 20) A live stream served as one progressive file (no length, or no byte ranges served: a fragmented MP4 sent
+  in chunks) is read as it arrives by the engines that read the media themselves — KompozR's MediaCodec engine and
+  its software engine —: it has no duration and isn't seekable (`is_seekable` false, Media3's
+  `isCurrentMediaItemSeekable`), a seek leaving it where it is and its replay or loop asking its server anew from the
+  start (an app seeks by opening its URL again with the start its server takes). KompozR's own demuxer reads only an
+  MP4 (fragmented, or with its header first) so — Matroska, WebM and Ogg read as they arrive are refused (its readers
+  look at the file's end) and stay the platform engines' —; a media read as it arrives has no thumbnail
+  (`load_video_thumbnail` gives none) and no frames read apart (`FrameDecoder`), a reader that starts late (a
+  sound track chosen once more than 8 MiB has gone by, past the first 2 MiB kept) finds nothing and plays no more, and
+  the software engine reports no buffering while its bytes are awaited (the MediaCodec engine does). Its connection
+  fails once no byte comes for the HTTP client's timeout (20 s on Android, Linux and macOS, WinHTTP's 30 s on
+  Windows); nothing reconnects it.
 - Windows: the media engine plays one source at a time, so a playlist's next item is swapped in at the end (opened
   ahead, but not gapless; macOS's queue player goes on without a gap); the pitch at another speed is the engine's
   (`preservesPitch` is ignored); the media's own subtitles are read from the container by KompozR (Media Foundation's
@@ -589,6 +726,14 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   seeks exactly. HLS, DASH and Smooth Streaming: see "Adaptive streams and offline downloads". A file FileKit picked, or one
   dropped, is played from a blob copy of its bytes (both in memory). `Res.getUri` gives a bundled file's `blob:` URL
   there.
+- A video's frame as a picture (`loadVideoThumbnail`) is decoded by the engine that would play the media, so it has
+  that engine's limits: none on Linux without GStreamer (and, from the kompoz tool's packages, no H.264 frame without
+  `gstreamer-libav`), none of a format the platform's engine and KompozR's decoders both lack. The key frame nearest
+  the time (`SeekMode.CLOSEST_SYNC`) is looked for over at most 1000 coded frames after the one before (2000 by
+  KompozR's demuxer; a longer group of pictures gives the key frame before; on Linux a media KompozR's demuxer doesn't read, or one over HTTP, by GStreamer's key-unit seek, which snaps by the container's index); on the web an element's (not KompozR's
+  decoders') where the browser has `fastSeek` (Firefox, Safari), elsewhere (Chrome) the exact frame; Android's
+  `MediaMetadataRetriever` (ExoPlayer's fallback) picks its own. It is decoded whole and scaled down on the CPU (a
+  box filter); it suspends (a coroutine's), there is no blocking call of it.
 - Autoplay: a browser may refuse to start playback with sound before the user's first gesture; the player then
   reports itself paused (`isPlaying` false), as when the system pauses it.
 - Android plays what the device's decoders do (MP4, WebM and Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH and Smooth
@@ -596,17 +741,21 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   media-check [--engine exoplayer|mediacodec]`) and have been tried by hand on one phone (Xiaomi 14 Ultra).
 - Android has two engines (stage 17 V8), chosen by `AndroidEngine` (`EngineConfig.android_engine`,
   `create_media_playback_state(android_engine = …)`, or app-wide `set_default_android_engine`): ExoPlayer
-  (`:kompoz-media` and its AndroidX Media3 libraries) and KompozR's own MediaCodec engine (the NDK's MediaExtractor,
-  MediaCodec and AAudio: no Google or AndroidX library in the app). `Auto` (the default) is ExoPlayer when the app's
-  Gradle project includes `:kompoz-media`, else MediaCodec; asking for ExoPlayer without that module fails with an
-  error saying so. What only ExoPlayer does: HLS, DASH and Smooth Streaming, offline downloads, the disk cache
-  (`CacheConfig`), the media session and Android Auto (`:kompoz-media`'s), gapless playlists (MediaCodec's next item is
-  opened ahead and swapped in at the end, as on Windows), TTML subtitles, timed metadata (ID3/EMSG). The MediaCodec
+  (stage 20: the `media-exoplayer` library, kompoz-media-exoplayer, its `:kompoz-media-exoplayer` module and its
+  AndroidX Media3 libraries; `media-streaming` brings it) and KompozR's own MediaCodec engine (the `media` library's:
+  the NDK's MediaExtractor, MediaCodec and AAudio, its Java side `:kompoz-media` with no Google or AndroidX library).
+  `Auto` (the default) is ExoPlayer when the app has `media-exoplayer` (its engine registered as it is linked and its
+  module found), else MediaCodec; asking for ExoPlayer without it fails with an error saying what to add. What only
+  ExoPlayer does: HLS, DASH and Smooth Streaming (opened on the MediaCodec engine, a source error says they are
+  ExoPlayer's), offline downloads (refused without it, the log saying so), the disk cache (`CacheConfig`), gapless
+  playlists (MediaCodec's next item is opened ahead and swapped in at the end, as on Windows), TTML subtitles, timed metadata (ID3/EMSG). The MediaCodec
   engine plays what the device's MediaExtractor reads (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV, AAC,
   AMR, 3GP) and its decoders decode, from files and `file:` URIs, `fd:N` (a descriptor another app passed: an "open
   with"), `content://` URIs (opened by their provider), the APK's assets and http(s) URLs (read range by range
-  through Java's `HttpURLConnection`, the session's headers on every request; a server ignoring ranges is read from
-  the start for each block); its in-stream subtitles are MediaExtractor's text tracks (MP4's timed text, Matroska's
+  through Java's `HttpURLConnection`, the session's headers on every request; (stage 20) one whose server tells no
+  length or serves no ranges — a live stream served as one progressive file — read as it arrives on its first
+  connection, which asks for no range: no duration, not seekable, played again from its start: see the live stream's
+  line below); its in-stream subtitles are MediaExtractor's text tracks (MP4's timed text, Matroska's
   SubRip, ASS and WebVTT where the device's extractor lists them). Sound tracks MediaExtractor leaves out — AC-3,
   E-AC-3 and DTS in Matroska, DTS and every sound track but one in MPEG-TS — are read from the file by KompozR itself
   and played where the device has a decoder, if the media's length is known; DTS in MP4, which MediaExtractor calls AAC,
@@ -692,7 +841,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   fragmented MP4 that has neither a duration nor an index is measured only from a file (over HTTP its `durationMs` is
   null), a Matroska track's `bitrate` is known only from its muxer's statistics tags, and HDR10+ is looked for in the
   first three pictures. Other media are the platform's to tell: on Android the NDK's MediaExtractor (no HDR10+); on the
-  desktop and the web, and for adaptive streams everywhere, a paused, silent session of the engine (one at a time, given
+  desktop and the web, and for adaptive streams everywhere, a paused, silent session of the engine (one at a time on a thread, given
   up after 15 seconds), which tells no codec MIME types or `codecs`, no Dolby Vision, the channels and sample rate of the
   playing audio track alone, and only media the engine can open. A server without byte ranges is read up to 4 MiB. On the web a media of another
   origin without CORS is told by the browser's element: its size and duration.
@@ -706,23 +855,60 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Headless (`KOMPOZ_HEADLESS=1`, kompoz-test), media no platform engine plays there play on the dispatcher's clock
   (`kompoz_media_engine::clocked`): their length, picture size and tracks from KompozR's header reader, the position
   moving with the test's clock, their frames where KompozR decodes them (VP8, VP9, AV1, Theora), else a dark frame of
-  the picture's shape. No sound is heard and no H.264, HEVC or AAC is decoded there.
+  the picture's shape. No sound is heard and no H.264, HEVC or AAC is decoded there. Nor is there a network: an
+  http(s) URL fails to open as on a device offline (ExoPlayer's `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`: a
+  `NetworkError`) unless `ClockedEngine::with_media` describes it.
 
 ## Video editing and export
 
-- The media transformer (`kompoz-media-transformer`, Media3's Transformer) exports on Android only (MediaCodec's
-  decoders and encoders, MediaMuxer). Linux, Windows, macOS and the web tell the listener's `on_error`
-  (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) that it isn't supported there yet; a player's `set_video_effects` works
-  everywhere.
+- The media transformer (`kompoz-media-transformer`, Media3's Transformer) exports on Android (MediaCodec's
+  decoders and encoders, MediaMuxer), Linux (GStreamer), Windows (Media Foundation: an `IMFSourceReader`'s frames,
+  Windows' H.264, HEVC and AAC encoders, an `IMFSinkWriter`'s MP4) and macOS (AVFoundation: an `AVAssetReader`'s
+  frames, VideoToolbox's H.264 and HEVC, AudioToolbox's AAC, an `AVAssetWriter`'s MP4 — a QuickTime movie where the
+  path ends in `.mov`), in a window and on the headless platform alike (an app's UI tests export too). The web tells
+  the listener's `on_error` (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) that it isn't supported there yet; a player's
+  `set_video_effects` works everywhere. `Transformer::is_supported()`, `supported_output_mime_types()` and
+  `is_hdr_output_supported()` say what the device can do (KompozR's: Media3 has no such query); the pictures need a
+  GPU device (a software one, lavapipe or llvmpipe, does).
+- (stage 20) On Linux the decoders and encoders are GStreamer's plugins, found as the export runs (in a window and on
+  the headless platform alike): H.264 from VA-API,
+  NVIDIA's, Quick Sync or V4L2 encoders where one works, else x264 (gst-plugins-ugly) or OpenH264; HEVC likewise, else
+  x265; AAC from fdk-aac, gst-libav's `avenc_aac`, VisualOn's or FAAC; Opus from `opusenc`; `mp4mux` (or `qtmux`)
+  writes the file. A device without the format asked for falls back to the other of its kind (HEVC and H.264, AAC
+  and Opus: `on_fallback_applied`); without either, or a media whose decoder is missing, the error names what
+  GStreamer lacks. A hardware encoder is tried on a test picture of the output's size before it is used (a few
+  hundred milliseconds, once per size). Some VA-API drivers write HEVC Main 10 headers that ffprobe reads as Main.
+  The kompoz tool's prebuilt GStreamer packages have none of the software encoders but Opus's ("Video player"): an
+  app run with them exports H.264 or HEVC only through a hardware encoder's plugin, where the packages have one.
+- (stage 20) On Windows, HEVC needs the HEVC Video Extensions or a GPU's encoder (without one the transformer writes
+  H.264 and says so in `on_fallback_applied`), and HDR (HEVC Main 10) an encoder taking P010 (a GPU's), else the
+  video is tone mapped to SDR. Media Foundation's AAC encoder takes 44.1 and 48 kHz only: sound at another rate is
+  resampled to 48 kHz. Windows and macOS write no Opus (an Opus output falls back to AAC). A Windows Server without
+  its Media Foundation feature has no encoders: `Transformer::is_supported()` is false there.
+- (stage 20) On Windows and macOS the decoded pictures come in memory (the export's renderer imports no decoder's
+  buffers there): one copy a picture. The encoder names in `ExportResult` are the platform's (Windows' MFT friendly
+  names; on macOS VideoToolbox's first encoder of the codec, AudioToolbox's AAC).
 - Its items are video and audio files; image items (Media3's `setImageDurationMs`) aren't supported, and
   `set_transmux_audio` / `set_transmux_video` are ignored: everything is decoded and encoded again.
   `set_flatten_for_slow_motion` is kept but does nothing.
+- (stage 20) Fragmented MP4 sent as a stream (`InAppFragmentedMp4Muxer`; `start_to_stream`) carries no index of its
+  fragments (no `sidx`, no `mfra`; the file Android's and Linux's write ends with an `mfra`): a player seeks in it only
+  once it has all of it (ExoPlayer plays a stream of it as unseekable);
+  to seek in a stream the app starts another export from the position (a clip's start begins at the key frame before
+  it). Media3's other `Muxer.Factory`s (`DefaultMuxer`, an app's own `Muxer`) aren't taken: KompozR's muxers are the
+  platform's. Linux's fragmented output writes no edit list for the sound encoder's priming (its `mp4mux` file
+  doesn't either): the sound track can be a frame or two of AAC longer than the video. On macOS a fragmented export needs macOS 11
+  (AVAssetWriter's segments) and writes AAC alone (Apple's HLS profile); before 11 it fails saying so. On Windows
+  the fragments are Media Foundation's fragmented MP4 sink's, one from each key frame; where the sink goes back to fix
+  a box, the stream (which already has it) keeps the first bytes. The web exports nothing yet (see the reference:
+  WebCodecs' encoders and KompozR's muxer could).
 - The colour effects of an item (`RgbMatrix`, `HslAdjustment`, `SingleColorLut`) are baked into one table: they can't
   change over time (an `RgbMatrix` whose matrix depends on the time is taken at 0), and they colour the frame only,
   never the overlays, wherever the overlay is in the list (Media3 colours an overlay drawn before a colour effect).
 - The output's frame rate is the first video item's (60 at most); a later item of a higher rate has frames dropped
   to it. Its size is the first item's after its effects (made even); other items are fitted into it, centred.
-- The output's sound is AAC at the first sound item's rate (8 to 48 kHz), mono or stereo (more channels mixed down).
+- The output's sound is AAC (Opus where the device has no AAC encoder, or `set_audio_mime_type` asks for it) at
+  the first sound item's rate (8 to 48 kHz), mono or stereo (more channels mixed down).
   The composition's own audio processors aren't told the end of the stream: one that holds samples back (a delay, a
   time stretch) loses its last ones.
 - HDR: HLG is made with a 1000 cd/m² display's OOTF; Dolby Vision is exported as its base layer's HDR (HDR10 or HLG),
@@ -738,6 +924,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   show nothing (`onSurface` is never called) and `screenBrightness`, `screenOrientation` and `hideSystemBars` do
   nothing. A desktop's full screen is `WindowState.placement` (`WindowPlacement.Fullscreen`), the web's the browser's
   own; desktops have no window brightness or orientation.
+- (stage 20 U2) Picture-in-picture, on every platform, needs the `pip` library (kompoz-pip); without it
+  `enterPictureInPictureMode` returns false and `maxNumPictureInPictureActions` is 0. The wallpaper's own colors
+  (`wallpaperLightColorScheme` …) need the `wallpaper-color-scheme` library (kompoz-wallpaper-color-scheme); without
+  it they are the accent's schemes (`dynamicLightColorScheme` …), Material's baseline where there is no accent either. (The system's own colors, Android 12's and the accent, are the core's.)
 - (stage 19) Picture-in-picture on desktops and the web (the activity's window, the guide's chapter 10):
   - Wayland can't put a window above the others nor place it. With wlr-layer-shell (KDE Plasma, Sway, Hyprland) the
     window is reopened as an overlay layer surface (its GPU surface made again: a frame's pause), moved and resized
@@ -824,8 +1014,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - macOS: Now Playing and the remote command center, tested on CI's macOS runner only (`tests/now_playing.rs`); the
   app's name and icon are its bundle's (a program run outside a bundle shows as its executable); no app's volume.
 - Android: Media3's session (media3-session 1.11.1, the player's version) in a `MediaLibraryService` of
-  `:kompoz-media`'s, as Nucleus's: Media3's own media notification (its small icon Media3's, its channel named by
-  Media3's strings) and foreground service, started as the session first plays; starting it from the background can
+  `:kompoz-media-session`'s (the `media-control` library's own module, stage 20; it shows either engine's playback,
+  the service's own playback resumption plays through an ExoPlayer of its own), as Nucleus's: Media3's own media
+  notification (its small icon Media3's, its channel named by Media3's strings) and foreground service, started as the session first plays; starting it from the background can
   be refused by Android (the session's controls still work, without the notification). A headset's or a car's play
   key with the app's process gone resumes playback through Media3's `MediaButtonReceiver` (declared by the module):
   the service's own player plays the library item played last, its folder from it on (nothing when no library item
@@ -845,7 +1036,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   goes to the app's `onPlay` (its folder's playable items from it on, Android Auto's way), and the app's player shown
   in the session (`MediaSessionEffect`) is what the browser sees play. Searching (Android Auto's search box and voice)
   finds playable items by every word of the query in their title, artist or album. Artwork is handed to other apps as
-  `content:` URIs of `:kompoz-media`'s read-only provider (only the URIs the app made artwork; a URL's picture
+  `content:` URIs of `:kompoz-media-session`'s read-only provider (only the URIs the app made artwork; a URL's picture
   downloaded once into the app's cache). Items take no HTTP headers (an app's `onPlay` can add them; the service's own
   player plays without them). Checked with the framework's and Media3's browsers bound to the service in the
   showcase's media check on the API 34 emulator, not in a car or the Desktop Head Unit.
@@ -859,9 +1050,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## mpv
 
-- libmpv isn't brought with KompozR: the app's users install it (Linux's `mpv`/`libmpv` package; on Windows
-  `libmpv-2.dll` beside the app or on the `PATH`; on macOS Homebrew's `mpv`), or the app ships its own copy and names it
-  with `KOMPOZ_MPV_LIBRARY`. Only libmpv 2 (client API 2.x) is loaded.
+- libmpv isn't a part of KompozR's crates: it is loaded at run time, the system's (Linux's `mpv`/`libmpv` package; on
+  Windows `libmpv-2.dll` beside the app or on the `PATH`; on macOS Homebrew's `mpv`), the app's own copy named with
+  `KOMPOZ_MPV_LIBRARY`, or (stage 20) the kompoz tool's prebuilt `libmpv` package, which `kompoz add mpv` fetches
+  after a yes: Linux (x86_64, aarch64: mpv built without its GPL parts) and Windows (x86_64, ARM64: mpv's own LGPL
+  build); none for ARMv7 Linux or macOS. Only libmpv 2 (client API 2.x) is loaded.
 - Android and the web have no mpv: `MpvPlayerState` there is unavailable (its `error` says why) and `MpvPlayer` shows
   that in its place. KompozR's own media engine plays on them.
 - Windows and macOS: only compiled and checked with the fake mpv here (no run against a real libmpv on them yet). The
@@ -906,6 +1099,86 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - Drags, flings, pinches, the mouse wheel, hovering and a pie's turning were tried in headless tests only, with
   injected pointer events, not by hand in a window or on a device.
 
+## Files' types, huge text files and PDF pages
+
+- `kompoz-mime`'s table is Android's (MimeTypeMap's, about 330 extensions) with a few common ones added; its guesses by
+  bytes read the first 16 KiB and know the common formats only (no libmagic database): a format it doesn't know is
+  text when its bytes are text, else `application/octet-stream`. A ZIP's kind (APK, JAR, OpenDocument, Office, EPUB)
+  is told by its first entries' names.
+- `kompoz-file-icons`' kinds are KompozR's own grouping (no Compose or Android counterpart); its icons are Material's
+  extended set's, so a theme's icons build into the app with that theme's feature.
+- `kompoz-textviewer` highlights line by line with simple rules (keywords, strings, comments, numbers, annotations), not
+  a parser: a language's every construct isn't told (Rust's lifetimes, Kotlin's string templates' code, a here-doc),
+  and a string or comment going on over a cut long line is told again from the cut. Text is read as UTF-8 (a BOM
+  skipped; UTF-16 files aren't decoded). Long lines (over 4 KiB) are cut into rows of their own, numbered with the
+  line's number. A selection is of the rows composed: copying more than a screen's rows goes through `state.text(from,
+  to)`. Tabs are shown as 4 spaces' width, not as tab stops. Search is of plain text (no regular expressions), within
+  a row (a match over a cut long line's rows isn't found), at most a million matches.
+- `kompoz-pdf`: the desktops have no PDF engine of their own here: PDFium or Poppler's GLib API is loaded at run time
+  where installed (neither is part of KompozR, and the kompoz tool doesn't fetch or ship one yet), else documents
+  can't be opened (`PdfError.Unsupported`). macOS's own PDFKit and Windows' `Windows.Data.Pdf` aren't used. PDFium was
+  checked only by its API here (no PDFium on the development machines); Poppler on Linux. The web has none (pdf.js
+  would need to be the app's own script, and isn't there offline). Pages are rendered whole into bitmaps (no tiles, no
+  text layer, no links, forms or selection); a password needs Android 15 there. A page rendered meanwhile can't be
+  cancelled: its result is dropped.
+- Android's `KompozPdf` (`:kompoz-pdf`) and the PDF composables have run in headless tests only, with a test's engine,
+  not yet on a device or the emulator.
+
+## Audio tags
+
+- `kompoz-audio-tags` doesn't read or write: Ogg FLAC (refused), an Ogg file of several streams interleaved (read,
+  not written), RF64 (WAVs over 4 GiB), Matroska/WebM, WMA/ASF, DSF/DFF, WavPack and Monkey's Audio files, Lyrics3
+  and an ID3v2 tag appended at an MP3's end (left as they are), MP4 chapters. A fragmented MP4 is written only where
+  its `moov` keeps its size or shrinks.
+- An MP3's ID3v2 tag is written in its own version (a new one: 2.4), without unsynchronisation, the extended header
+  (its CRC would be wrong) or a footer, which a tag that had them loses; ID3v1 and APEv2 are updated where the file
+  has them, never added; only the first ID3v2 tag is read and written (later ones are kept as they are). In ID3v2.2
+  and 2.3 text is written in ISO-8859-1 where it fits, else UTF-16. Encrypted frames are kept, not read. A frame of a
+  kind this doesn't know can be set only as text (`TXXX:…`, `COMM:…`, `USLT:…`, a `T…` or `W…` frame) or removed.
+- The audio's properties (`sampleRate`, `bitsPerSample`, `bitrate`, `channels`, `durationMs`) are read from headers
+  only, nothing decoded or counted: AAC in ADTS has no length or bitrate (its frames would have to be counted); a
+  variable-bitrate MP3 without a Xing or VBRI header says its first frame's bitrate and a length worked out from it;
+  HE-AAC that signals its SBR only implicitly (not in its `AudioSpecificConfig`) says its core's rate, half the rate
+  heard; an Ogg file of several streams interleaved counts every stream's pages in its bitrate.
+- An MP4's covers read as front covers and lose a picture's description (`covr` has neither); APEv2 keeps a
+  picture's description where its file name goes. ID3v2.2's pictures are written as PNG or JPEG (its three-letter
+  image formats; another type is said to be JPEG).
+- A track's or disc's total without its number can't be said in ID3v2's `TRCK`/`TPOS` or APEv2's `Track`/`Disc`
+  (`number[/total]`; `0/12` is a number 0 to most readers): it is written as a `TXXX` or an item `TRACKTOTAL` /
+  `DISCTOTAL` of its own, which players that read only `TRCK`/`TPOS` don't see. ID3v1 and a WAV INFO's `ITRK` hold
+  no total (the ID3 tag or chunk beside them has it; a WAV INFO's `IPRT` holds it beside a number only). A number 0
+  is read as none in every format and never written.
+- Saving over a descriptor (`saveFd`, `save_to`) can't be atomic: an interruption while a FLAC's, an MP3's or an Ogg
+  file's audio is moved leaves a stretch of it twice until the save is made again (the guide says what each format
+  does). An MP4 saved over a descriptor keeps its old `moov` as a `free` atom, its new one after the audio, so the
+  file isn't "fast start" any more; a save over a path writes it back compactly. A path's save replaces a file with
+  other hard links by a new one: the other links keep the old file. Windows replaces a file open elsewhere only
+  where its other openers allow it (`save` then fails, the file untouched).
+- The length (`durationMs`) is what the file's headers say: a VBR MP3 without a Xing/Info or VBRI header is measured
+  from its first frame's bitrate.
+- Written files were checked with ffprobe/FFmpeg, `flac -t` and `metaflac` here; not yet against foobar2000, Mp3tag,
+  iTunes or Android's `MediaMetadataRetriever` on a device.
+
+## The spectrum of the sound playing
+
+- mpv's client API gives no samples: an `MpvPlayer` has no spectrum (its `lavfi` filters could measure, but not the
+  same numbers on the same clock).
+- On the web the element's sound is analysed through its WebAudio graph, made the first time a spectrum asks (the
+  sound plays through it from then on, as with the audio effects): a media of another origin served without CORS has
+  none. The analyser has no timestamps: it holds what the graph renders now, ahead of what is heard by the context's
+  output latency (some tens of ms; more over Bluetooth).
+- AVFoundation applies an audio mix to files, not to HLS streams: an HLS stream on macOS has no spectrum. Its taps go
+  in the first time a spectrum observes the player (the item's audio mix set while it plays).
+- A media whose sound Media Foundation can't route through KompozR's effect, or Android's audio offload and
+  passthrough (compressed audio sent to the output as it is), has no spectrum, as it has no audio effects.
+- At another speed the engines that stretch the sound after their tap (KompozR's own, MediaCodec, ExoPlayer, Media
+  Foundation) analyse the media's sound at its own pitch; GStreamer's and AVFoundation's taps are after the
+  stretching (what is heard). The clocked test engine plays no sound.
+- `beat` is an onset (spectral flux above the last second's mean and spread), not a tempo: no BPM, no beat grid.
+- Checked here on KompozR's own engine (headless, its clock and a test device's latency) and GStreamer; Media
+  Foundation's and AVFoundation's taps run on CI only; MediaCodec's and ExoPlayer's (its sink's clock) compile and
+  pass clippy but haven't run on a device yet.
+
 ## File dialogs
 
 - Windows (`IFileDialog`) and macOS (`NSOpenPanel`/`NSSavePanel`) dialogs have run on CI only.
@@ -934,6 +1207,26 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - On Android 10 and 11 the window's surface is made again as it becomes secure and as it no longer is, which may show
   for a frame.
 
+## DataStore
+
+- Tested here on Linux (files in a temporary folder, the preferences codec against bytes androidx DataStore 1.2.1
+  wrote, a composition collecting the data); Windows', macOS' and the web's folders are compiled for and clippy-checked
+  here, run on CI; Android's folder and a file androidx DataStore wrote are checked on CI's emulator
+  (`cargo xtask android datastore-check`).
+- One process: DataStore's `MultiProcessDataStoreFactory` (a lock file and a version shared between processes) isn't
+  ported; a store doesn't see another process's writes to its file, and two processes writing one file lose each
+  other's changes. A desktop app makes itself a single instance (`App::single_instance`).
+- No `scope` parameter: a store lives as long as its handles (Rust's ownership); the last one dropped, its file is
+  free for another store. `preferencesDataStore` and `dataStore` keep theirs for the program's life.
+- `Preferences.get` of a key whose value is of another type gives null (Kotlin's unchecked cast throws as the value is
+  used).
+- Migrations are blocking calls on the worker (`shouldMigrate`, `migrate`, `cleanUp` don't suspend);
+  `SharedPreferencesMigration` isn't there (KompozR apps have no SharedPreferences).
+- The web: a store is the page's `localStorage` value (base64), its writes synchronous on the UI thread (the web has no
+  workers for it); a few megabytes for the whole origin; a sandboxed frame without storage fails with `IOException`.
+- A crash during a write leaves the old file (the rename is atomic); the directory's sync after the rename is done on
+  Linux, macOS and Android (Windows has no directory sync: `MoveFileEx`'s rename is what it gives).
+
 ## The secret store
 
 - Tested here against a Secret Service of the test's own (prompts completed, dismissed, cancelled) and the desktop's
@@ -945,8 +1238,9 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - Linux: the secrets cross the session bus in the Secret Service's `plain` session (libsecret's encrypted session needs
   Diffie-Hellman and AES, crypto KompozR doesn't carry); the bus is the user's own. The prompt belongs to no window of
   the app's. The Secret portal (`org.freedesktop.portal.Secret`) isn't used: a Flatpak needs
-  `--talk-name=org.freedesktop.secrets`, else it gets `Unavailable`. A collection made for want of a default one is
-  labelled "Login".
+  `--talk-name=org.freedesktop.secrets`, else it gets `Unavailable` (stage 20: `kompoz package linux`'s Flatpak asks
+  for it where the app has the `secrets` library; a Flatpak made another way must ask itself). A collection made for
+  want of a default one is labelled "Login".
 - macOS: the items are the login keychain's (the data protection keychain needs a signed program with an entitlement).
   Their access list is the program that made them, so another build (signed otherwise, or not at all) is asked about
   by the system; a denied prompt answers `UserCanceled`.
@@ -980,6 +1274,29 @@ patterns' translation to each platform's form is tested, how they feel is not.
 - Linux: through feedbackd (phones with Phosh or Plasma Mobile), never run against a real one; nothing on a desktop.
 - Windows: not available. Its `VibrationDevice` is for phones; PCs' haptic touchpads are not reached through it.
 
+## The sound output (AudioTrack)
+
+Heard through PulseAudio's null sink and each CI runner's output (the Windows and macOS runners may have none: the test
+says so and skips), and on real devices on 2026-12-25: a phone (the device test, and a tone heard clean through
+AAudio), a Linux laptop's speaker (a tone heard clean through PipeWire's pulse server) and a Windows 11 PC (the same
+tone through WASAPI). (stage 20) On an Android emulator, by CI's emulator job (`cargo xtask android audio-check`):
+the device test on AAudio (its callback pulling the frames at the device's pace), the emulator's sound card
+captured to a WAV file on the host and the test's 440 Hz tone found in it — checked locally on an API 36 emulator;
+CI's (API 34) runs it with the emulator job.
+
+- Only `MODE_STREAM`: `MODE_STATIC` (a whole sound loaded once), `ByteBuffer` writes, markers, periodic positions,
+  loop points and `setPlaybackRate` are not there. Encodings other than linear PCM (AC-3, Opus, …) are refused.
+- More than two channels are mixed into two; macOS always opens two (mono plays on both).
+- Linux needs PulseAudio's library (`libpulse.so.0`; PipeWire's pulse server is enough): without it `build()` fails
+  with `NoOutput`. `KOMPOZ_AUDIO_SINK` names a sink other than the default.
+- The stream's name and role reach PulseAudio, PipeWire and Windows' session; macOS shows neither, Android and the web
+  have no name. AAudio gets the usage and content type; Windows maps them to its few stream categories.
+- `getPlaybackHeadPosition` counts the frames handed to the output, `getTimestamp` subtracts the output's latency as
+  the platform reports it: how near that is to what is heard depends on the device.
+- On the web `WRITE_BLOCKING` can't wait (the page has one thread): it takes what fits, as `WRITE_NON_BLOCKING`. The
+  browser may start an `AudioContext` only after the user touched the page.
+- A volume (`setVolume`) is applied to the samples; the system's stream volume is the user's.
+
 ## QR codes and the camera
 
 The encoder and the decoder are tested against ISO 18004's example, every version and level, and pictures drawn
@@ -1000,7 +1317,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - macOS: an app bundle without `NSCameraUsageDescription` in its Info.plist gets no camera (asking would end it); a
   program run from a terminal is the terminal's to allow.
 - Linux: V4L2's devices that give YUYV or Motion JPEG (every UVC webcam); the PipeWire camera portal isn't used, so a
-  Flatpak needs `--device=all`. Permission is the device file's: there is no prompt, and `DeniedPermanently` means the
+  Flatpak needs `--device=all` (stage 20: `kompoz package linux`'s Flatpak asks for it where the app has the `camera`
+  library: every device, not the camera alone). Permission is the device file's: there is no prompt, and `DeniedPermanently` means the
   user isn't in the `video` group (or the seat's ACL).
 - Windows: Media Foundation's sources; the privacy setting refused reads as `DeniedPermanently`, its page opened by
   the scanner's button.
@@ -1032,7 +1350,11 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   line.
 - On X11 the later launch's startup id is set on the window and its `_TIME` is the request's; window managers that
   ignore `_NET_ACTIVE_WINDOW` from applications won't raise it.
-- Not on the web (each tab is its own app) nor headless (each run its own).
+- Not on the web (each tab is its own app). Headless each run is its own unless `KOMPOZ_HEADLESS_SINGLE_INSTANCE`
+  names a group: the headless runs of that group then find each other (their claim is `<app id>.headless.<group>`,
+  on each system's own way), never the app running on the display nor another group's runs. The app's renderer
+  starts even with no window, so the handover's test needs a GPU device: CI runs it on Windows and macOS; Linux's
+  test job has none (skipped there), and it ran on a Linux desktop.
 
 ## Notifications and long jobs
 
@@ -1042,18 +1364,28 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - Linux: only dunst and SwayNC are known to draw the `value` hint as a progress bar; elsewhere (KDE Plasma, GNOME,
   mako) the percent is written under the text. KDE's job progress (its JobView) isn't used. A server without actions
   (`notify-osd`, some minimal ones) shows no buttons. In Flatpak the portal's notifications can't be updated without
-  alerting on every desktop, and have no progress.
+  alerting on every desktop, and have no progress. The app's icon is found under its id in an icon theme directory of
+  `XDG_DATA_HOME` and `XDG_DATA_DIRS` (else beside the program of a package not installed) as the notifications start;
+  installed while the app runs, it is seen from its next start. A server that ignores `desktop-entry` and
+  `image-data` (some minimal ones) shows the app's name and its type's icon only. A notification's own picture
+  (`largeIcon`) crosses the bus uncompressed, at most 256 pixels each way.
 - Windows: a toast clicked after the app has quit doesn't start it again (that needs a COM activator registered for
   the app); while it runs, buttons and clicks reach it. An unpackaged app registers its AppUserModelID under the
   user's `Software\Classes\AppUserModelId` as it first notifies (as the Windows App SDK does); it is left there.
-  A change of a toast's buttons shows it anew (without a popup) rather than in place.
+  A change of a toast's buttons shows it anew (without a popup) rather than in place. An unpackaged app's icon there
+  (its `IconUri`) is the app's icon (its own, else its window's, else its tray icon's), a PNG in its cache folder:
+  an app with none of them has Windows' own. Its
+  notifications' own pictures (`appLogoOverride`) are PNG files in the same folder, one for each picture, left there.
 - macOS: no progress bar (the Notification Center has none): the percent is written under the text. A program run
   outside an app bundle shows notifications through `osascript` (as Script Editor's): no buttons, no click back, no
-  update, no removal. A button's click doesn't bring the app to the front.
+  update, no removal, no picture of its own (`largeIcon`), and Script Editor's icon. A button's click doesn't bring the
+  app to the front.
 - Android: the framework's `Notification.Builder` (no AndroidX); grouping, big pictures, inline replies, people and
   messaging styles aren't offered. A `DataSync` job has Android 15's six hours a day; `ShortService` about three
   minutes; then the jobs are cancelled. The app's process killed ends its jobs (they are threads of the process,
-  not WorkManager's work: nothing is resumed).
+  not WorkManager's work: nothing is resumed). The small icon is the app's `dev.kompozr.notification_icon` meta-data,
+  else a bell: the launcher icon isn't taken (the status bar draws only its alpha, so a full-color icon would be a
+  white square).
 - Web: no buttons (a page's notifications have none; only a service worker's), no progress bar (the percent in the
   text, each update the notification shown again silently under its tag, at most once a second), no channels; none on
   Chrome for Android (it shows only a service worker's). Chrome and Edge on Windows put an update in the notification
@@ -1064,7 +1396,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   coroutine: its delays are real timers). A hidden page draws no frames; a worker's timer wakes its coroutines on
   time. What the page hands the Notification API and a hidden page's turns are checked headlessly (`cargo xtask web
   notifications-check`); what Edge on Windows then shows (the notification center's progress going on,
-  the toast's first state) was checked by hand, not here.
+  the toast's first state) was checked by hand, not here. The app's icon is the page's `<link rel="icon">`; a browser
+  that shows only the site's own icon (Safari) ignores it and a notification's own picture.
 - Headless and in tests: notifications written down, not shown (a `RecordingNotifications` each time a headless
   platform starts, allowed); a test gives its own to read them (`set_notifications_backend`).
 
@@ -1111,25 +1444,85 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - Desktop popups and dialogs are layers of their window (not windows of their own): their `LocalWindowInfo` is the
   window's.
 
+## Broadcast receivers
+
+- Only receivers registered at run time (`registerReceiver`, `ContextCompat.registerReceiver`) while the app runs:
+  no receiver declared in the manifest, no broadcast that starts the app, and no `goAsync()` (an answer is the one
+  `onReceive` leaves as it returns). Sending broadcasts (`sendBroadcast`, `sendOrderedBroadcast`) isn't there.
+- `onReceive` runs on the UI thread: a `Handler` given to `registerReceiver` must be the main looper's
+  (`Handler(Looper.getMainLooper())`, the only `Looper` there is); a receiver registered off the UI thread isn't.
+- A result's and an intent's extras are KompozR's `Bundle` (the saved state's values): a whole number crosses as an
+  `Int` when it fits and a `Long` when not, a float as a `Double` (a `Float` Android gives comes as its decimal
+  value), a `Char` as a `String`; a list of mixed types and a `Parcelable` other than a `Bundle` (a `Uri` comes as
+  its text) aren't carried. An intent's `data` is its text (`dataString`); its component, type, clip data and
+  selector aren't read.
+- Desktops and the web have no broadcasts: registering does nothing and no receiver is called. Tried on Android only
+  in the emulator (CI's broadcast check: an ordered broadcast from `am broadcast`, its priorities, permissions and
+  result extras, the receiver gone once the app pauses); not yet with Konrul on a real phone.
+
+## JSON
+
+- kotlinx.serialization.json's element API, and its typed serialization for a Rust app's own types
+  (`#[derive(Serializable)]`, `Json.encodeToString(value)`, `Json.decodeFromString<T>(text)`: the
+  [typed JSON reference](reference/en/json-serialization.md)). Not there: `SerializersModule` (contextual
+  serializers, open polymorphism: a sealed enum is the polymorphism, `#[default_deserializer]` its default),
+  `JsonTransformingSerializer`, `JsonContentPolymorphicSerializer`, other formats than JSON, tuples. The Kotlin
+  syntax's `@Serializable` classes are savedstate's (`Saveable`): `Json.encodeToString(value)` of one isn't translated
+  to the typed path. `Json { … }` has `prettyPrint`, `prettyPrintIndent`, `allowSpecialFloatingPointValues`,
+  `encodeDefaults`, `explicitNulls`, `ignoreUnknownKeys`, `classDiscriminator`, `coerceInputValues`,
+  `useAlternativeNames` and `decodeEnumsCaseInsensitive`; `isLenient`, `allowComments`, `allowTrailingComma`,
+  `allowStructuredMapKeys`, `useArrayPolymorphism`, `classDiscriminatorMode` and the naming strategies (a type's
+  `#[serial_names]` instead) aren't, nor `JsonUnquotedLiteral` and the streams' `decodeFromStream` /
+  `encodeToStream`.
+- A `@Serializable` value's float is written as serde_json writes it (`1e+16`, `0.1`), an element's made from a
+  `Double` as Kotlin writes it (`1.0E16`); a `NaN` is refused (serde_json writes `null`).
+- Reading is strict RFC 8259 always. A document may nest 512 arrays and objects deep; a deeper one is refused (a
+  `SerializationException`), where kotlinx goes on until the stack runs out. A key twice in an object keeps its
+  first place and its last value, as kotlinx's map does.
+- `put(key, null)` with a bare `null` is ambiguous in Rust: write `JsonNull` (`put(key, JsonNull)`), or a typed
+  null (`null as String?`).
+- An error's message is kotlinx's form (`Unexpected JSON token at offset …: … at path: …`) with the line and
+  column added; its wording isn't always kotlinx's word for word.
+
+## Another app's content provider (ContentResolver)
+
+- Only `ContentResolver.call` (by URI and by authority): a provider's `query`, `insert`, `update`, `delete`,
+  `openInputStream` / `openOutputStream`, `getType`, observers (`registerContentObserver`) and
+  `acquireContentProviderClient` aren't there (a `content://` URI's bytes are read by the image and asset loaders
+  through Android's own). Declaring a content provider of the app's own isn't there either.
+- What crosses in the call's `extras` and answer is KompozR's `Bundle`, as broadcasts carry it: a whole number as an
+  `Int` or `Long`, a float as a `Double`; a list of mixed types isn't carried, a `Parcelable` other than a `Bundle`
+  in an answer (a `Uri`, a `PendingIntent`, a file descriptor) comes as its text, and a `Binder` is left out.
+- The call blocks the thread it is made on until the provider answers; KompozR doesn't move it off the UI thread for
+  the app, nor time it out (Android's binder call doesn't either). An exception of the provider other than a
+  `SecurityException` or `IllegalArgumentException` comes as its class's simple name and message (a Kotlin
+  `catch (e: Exception)` takes it), not as its own class.
+- Desktops and the web have no content providers: the call throws `UnsupportedOperationException`. A local API there
+  is a Unix socket or a named pipe, reached with Rust's standard library; KompozR has no line-protocol client of its
+  own for them, nor a Kotlin syntax for `java.net`'s sockets. Tried with the test's fake and the JVM unit test of
+  the bytes that cross JNI; not yet with Konrul on a real phone.
+
 ## Smooth scaling
 
 - Live resizing has been measured only on Linux: in a nested KWin (Wayland and its Xwayland, 230 resizes 16 ms apart)
   every frame came at the size the window was given (none stretched or cut), 12–14 ms after it was asked for (median).
   Windows and macOS compile (their cross targets) but haven't been dragged by hand yet; GNOME's Mutter and other X11
   window managers that don't honour `_NET_WM_SYNC_REQUEST` keep showing the old frame until the next one, as before.
-- The window's least size is worked out from the screen shown, once after each layout pass (a walk of the laid-out
-  tree, no measuring): its width as the min intrinsic width with labels on one line, its height so that each
-  vertical scroller's content shows whole as if scrolled to its start, no floating button covering it. What it can't
-  read is taken by its min intrinsics alone: lazy lists (they scroll by nature), content outside any scroller, a
-  scroller whose content would need more than 90% of the screen's height (it scrolls by nature too), and what a
-  `SubcomposeLayout` other than the Scaffold's and the navigation suite's composes. The height is the one needed at the
-  window's current width (a narrower window can need more, which is given as the width shrinks: the window's least
-  height follows its width as it is dragged). What draws is read by its layout's bounds, not its ink: a centred text
-  filling its width counts as covered by a floating button beside it (make it as wide as its text). The least size is found for the screen shown: another screen of the app finds its own when it is shown.
-- The least size follows a change of the content once it has settled: a node it asked asking to be measured again
-  (an animation, a lazy list scrolling, another screen shown) has it worked out again 200 ms (of frame time) later,
-  at most five times a second, never at every frame; a new window size has it at once. The content's intrinsics
-  are asked then, each node once (its cost grows with the screen's node count; not yet measured in a release build).
+- The window's least size is worked out from the screen shown: its width as the min intrinsic width with labels on one
+  line, its height as the min intrinsic height, nothing in a scroller (vertical or sideways, lazy or not, nested or
+  not) needing any of the axis it scrolls along — a screen that scrolls can be made as short as what is around it
+  allows, its content scrolls (across that axis its content still needs what it needs: a wide row in a vertical
+  scroller its width). A `NavigationSuiteScaffold` under it answers for its navigation's narrowest form (its content's
+  need with the bar's room), whatever form it shows, so the least size is that form's. The height is the one needed at
+  the window's current width (a narrower window can need more, which is given as the width shrinks: the window's least
+  height follows its width as it is dragged). The least size is found for the screen shown: another screen of the app
+  finds its own when it is shown, smaller as well as larger.
+- The least size follows a change of the content once it has settled, whatever the window's size (a window grown to
+  a screen's least size, by the window manager or by hand, can be made smaller again once another screen needs
+  less): a node it asked asking to be measured again (an animation, a lazy list scrolling, another screen shown) has
+  it worked out again 200 ms (of frame time) later, at most five times a second, never at every frame; a window made
+  smaller has it at once. The content's intrinsics are asked then, each node once (its cost grows
+  with the screen's node count; not yet measured in a release build).
 - The content's intrinsics asked for the least size change nothing: what a layout writes as it measures for one (a
   tab row's positions, a slider's width) is discarded, in a snapshot never applied. A layout with other side effects
   in its measure (a coroutine launched, a cache of its own) must leave them to the real measure
@@ -1139,7 +1532,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - The least size is Compose's intrinsics where they tell what a content needs, KompozR's own where they overstate
   it: a column asks its children's widths with all the height they want (a flow row's items wrap), a picture (a
   bitmap, Coil's images) needs no room of its own as it scales (an icon keeps its size), a text field none for its
-  text (it scrolls it), a Vico chart none (it fits its width), a button group its overflow indicator's, a chip text
+  text (it scrolls it), a text's stretch longer than a word (more than 24 characters with no break opportunity in it:
+  a file's name, a link) none (it breaks inside wherever it doesn't fit, as Compose's does, and a text holding one
+  is no label kept whole), a Vico chart none (it fits its width), a button group its overflow indicator's, a chip text
   field its widest chip's, a required size (`requiredWidth`) its content's (it overflows a narrower parent, as in its
   layout), and an "at least" bound (`widthIn(min = …)`) nothing where words may wrap. A layout of an app's own that
   answers its intrinsics with more than it needs (one taking all of an unbounded width, a custom flow) makes the
@@ -1181,34 +1576,208 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - `openUriForResult` tells whether something opened the link: on Linux `xdg-open`'s answer (a portal's chooser is
   its own), on the web only whether the browser let the tab open (not whether the page loaded). Android opens a
   local file through KompozR's `KompozFileProvider` (a `content://` URI granted to the app that opens it).
+- (stage 20) `openApp(packageName)` opens another app by its package name on Android alone; the desktops and the web
+  answer `OpenAppResult.Unsupported` (their apps have no package names to start them by). On Android 11+ it finds
+  only the packages the app names in `[package.metadata.kompoz.android.queries]` (`NotFound` otherwise), and
+  Android's limits on starting activities from the background hold (call it while the app is in front). Checked on a
+  phone by `cargo xtask android open-app-check`.
 - Full screen from content: a desktop window and the web (the Fullscreen API: from a press, as the browser asks;
   a page leaves it by Esc itself); on Android the system bars hidden (swiped back in for a moment). The phone and
-  Windows were not tried by hand.
+  Windows were not tried by hand. Headless a window full screen or maximized fills the headless screen
+  (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default; it has no panels) and has its size back as it floats again; no
+  key does it there by itself (F11 is the app's, as on a desktop: a script's `key F11` reaches the app's handling).
+
+## Window backdrops
+
+`Window(backdrop = …)` is KompozR's own (Compose for Desktop has none). It needs a `transparent` window; an opaque
+one's backdrop is left out (logged once). `LocalWindowBackdrop.current.isBlurred` says whether the system blurs now.
+(stage 20) A decorated window's blur covers its content (the client area), the system's frame round it; an undecorated
+window's is the window's own shape, its `cornerRadius` (`WindowFrameStyle`'s or the parameter), never the room kept
+for its shadow, and square while it is maximized or full screen.
+
+- Wayland: ext-background-effect-v1 (`set_blur_region`) where the compositor offers it with its blur capability (KWin
+  6.5 on), else KDE's `org_kde_kwin_blur` (older KWin); the region is the window's rounded rectangle as rectangles a
+  row at a time (the corners stepped by whole logical pixels), inside the shadow's room (the window geometry); a
+  decorated window's (KWin's server-side decorations through xdg-decoration) is its whole surface, KWin's frame
+  outside it. Both are checked by the real display tests on a nested KWin (the regions' rows in the protocol's
+  traffic, the decorated window's translucent content and the compositor's frame in screenshots). The material is not the compositor's to choose: every
+  material is the compositor's one blur, its strength the user's (KWin's blur effect settings). GNOME's Mutter, Weston
+  and wlroots compositors offer neither protocol (as of this writing): the window stays just transparent. Tried by
+  hand on KWin 6.8 (ext-background-effect); KDE's own protocol only with KWin's virtual session, which no longer
+  offers it.
+- X11: KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` on the client window (its rounded region in rectangles, inside the
+  shadow's room; a decorated window's whole client area, the window manager's frame being its own), read while KWin's
+  blur effect is loaded (it announces the property on the root window; KompozR follows it coming and going). Other
+  window managers and compositors (picom's own rules aside) ignore it. Tried by hand on KWin's Xwayland; the region
+  of an undecorated and a decorated window (`_NET_FRAME_EXTENTS` round the latter) checked by the X11 display tests.
+- Windows 11 22H2 on: DWM's system backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt; `Blur` and macOS's
+  materials map to the nearest), behind the DirectComposition content of a transparent window, DWM's frame extended
+  over the client area (a thin border and DWM's shadow come with it). A decorated window keeps the standard caption,
+  its buttons and its resizing borders (the material under the caption as well, DWM's corners its default) when it
+  opens with a backdrop (its frame is chosen as it opens: one given its backdrop later keeps KompozR's title bar, as
+  any transparent window, the material under it); Windows' own menu bar isn't shown on it (the app draws its menus); an
+  undecorated window's corners are DWM's (round, small or square by `cornerRadius`: under 2 dp square, under 6 dp
+  small), not the exact radius, and a window opened with a backdrop has DWM's shadow, no room of KompozR's for
+  `shadow`. Acrylic shows only while the window is
+  active (DWM fills an inactive one plainly); with the transparency effects off or in high contrast DWM fills it
+  plainly too (`isBlurred` false). The glass is the window's: the pointer isn't let through it as through a
+  transparent window's empty parts. Windows 10, wine and a layered window (where DirectComposition can't be had): just
+  transparent. Tried only on CI's Windows (and wine, which refuses the attribute).
+- macOS: an NSVisualEffectView under the app's view (behind-window blending, kept active), its material the
+  backdrop's (`Blur` is `underWindowBackground`, `Acrylic` `hudWindow`, `Mica` `windowBackground`, `MicaAlt`
+  `underPageBackground`), an undecorated window's corners rounded by its layer (its `cornerRadius`); a titled window's
+  view fills its content under AppKit's title bar. With Reduce transparency on AppKit draws a plain color
+  (`isBlurred` false). Tried only on CI's macOS (an undecorated and a titled window). `WindowFrameStyle(resizeBand =
+  false)` keeps KompozR's band away, but AppKit still resizes a resizable window from its edges.
+- The web and Android: nothing (the window, the page or the activity stays as it is).
+
+## The platform's own context menus
+
+`Modifier.platformContextMenu`, `PlatformContextMenu` and `PlatformContextMenuRepresentation` are KompozR's own
+(Compose has none).
+
+- Linux and the web have no menu of the platform's own to show: `show` says no and the modifier calls its
+  `fallback` (a desktop portal or a toolkit's menu would draw a look of its own, not the desktop's; the app's own
+  menu is the honest one there). The headless platform shows them only when `KOMPOZ_HEADLESS_CONTEXT_MENUS` says so.
+- Nested menus: the innermost opens. Which handler acts on a press's long press is KompozR's own rule
+  (`PointerInputChange.claimLongPress`/`claimLongPressForMenu`, Compose has none), claimed as the press goes down
+  without consuming it (consuming it would take a parent's click with it): a menu opens on it only if no menu or
+  long-press handler inside took it (a long click, `detectTapGestures`' `onLongPress`, a drag after a long press, a
+  text's selection); those handlers leave it only to a menu inside them, and act on it together otherwise, as in
+  Compose. A tooltip's long press (Material's) only shows its tooltip and claims none: a menu around a tooltip's
+  anchor opens with it.
+- Windows: a popup menu of the window's (`TrackPopupMenuEx`), modal as Windows' menus are (the app goes on stepping
+  on a timer while it shows); its dark theme follows the app's (its night mode applied) through uxtheme's
+  undocumented `SetPreferredAppMode`/`FlushMenuThemes` (Windows 10 1903 on; earlier ones light). Radio items show Windows' bullet,
+  icons are bitmaps at the small icon size of the window's DPI. Shown and closed by CI's Windows test; not tried by
+  hand.
+- macOS: an `NSMenu` popped up in the view (`popUpMenuPositioningItem:atLocation:inView:`), modal (the app stepped by
+  a timer in the menu's tracking mode). Checked by CI's macOS display test (shown, the app stepping, closed by the
+  app); an item picked by hand only.
+- Android: the floating toolbar (a floating `ActionMode`, Android 6 on). It has no submenus: the toolbar lists a
+  submenu's items in its place, among the others; it shows no checks (a checkbox or radio item is a plain item there)
+  and leaves disabled items out. Icons show only beside the texts of its overflow panel, the toolbar's row showing
+  texts (Android shows icons for its text assist group alone, which items with an icon are put in; the row shows only
+  its own smart action's). Its place is over the anchor, as Android places it (above, or below where there is no
+  room). As a menu it closes when the screen is touched elsewhere (that touch left out) or back is pressed; the text
+  selection's toolbar stays. Tried only through the compile checks; the lead's device steps check it on a phone.
+- Other apps' text actions (`PlatformContextMenu.processTextActions`, Android 6 on: `ACTION_PROCESS_TEXT` activities
+  the app may start, as Compose lists them) follow a selection container's and a text field's items, while
+  `KompozFoundationFlags.isSmartSelectionEnabled` is on (Compose's flag, read as the menu is built), not for a
+  password field (as Android's text views). A read-only text's action is started as Compose starts it; an editable
+  text's for its result from a transparent activity of KompozR's, the text it gives back put in place of the
+  selection as Android's text views do (Compose drops it), as one step in the undo history. Compose sends
+  `EXTRA_PROCESS_TEXT_READONLY` as the text's being editable; KompozR sends it as Android's text views do (true for a
+  read-only text). The other platforms offer none (macOS's Services menu isn't added). Tried only through the compile
+  checks and a fake platform; the lead's device steps check it on a phone.
+- Shortcuts' texts show in Windows' and macOS's menus (as key equivalents there), not in Android's toolbar;
+  mnemonics only in Windows' menu.
+
+## The app's night mode
+
+`set_default_night_mode` and `NightMode` are KompozR's own (Compose has none; AndroidX AppCompat's
+`setDefaultNightMode` is their model, without its `MODE_NIGHT_AUTO_BATTERY` and the deprecated `MODE_NIGHT_AUTO_TIME`).
+
+- It isn't set from the app's `MaterialTheme`: a theme's colors can't tell "dark because the system is" from "dark by
+  the app's choice". The app sets it from its own setting.
+- The night mode is the UI thread's (every host of it); set on another thread it is that thread's alone.
+- Android 12 and later: `UiModeManager.setApplicationNightMode`, which the system keeps for the app across launches —
+  an app that stops setting it stays in its last mode until it sets `NightMode::FollowSystem`. The configuration
+  change reaches the activity as `onConfigurationChanged` only with `uiMode` in its manifest's `configChanges` (as
+  KompozR's examples have it); without it the activity is made again (the app kept, as for any such change). Android
+  10 and 11: the activity's own configuration (AppCompat's way); KompozR's other activities (the permission request,
+  another app's text action) and what other processes draw (the system's pickers, the share sheet, the keyboard,
+  notifications) follow the system there. The floating toolbars take their theme from the activity's
+  `android:isLightTheme`, which KompozR makes the app's over the manifest's theme. Compile-checked only; the lead's
+  device steps check it on a phone.
+- Windows: the popup menus' dark mode is uxtheme's undocumented preferred app mode (Windows 10 1903 on), which is the
+  process's: Windows has no documented way to make one menu or one window's menus dark in a light system
+  (`AllowDarkModeForWindow` only lets a window follow the system's dark mode). The menu bar's strip itself stays as
+  Windows draws it (light: a dark one would need the bar drawn by the app). The system's file dialogs and message
+  boxes follow the system. Compile-checked here; the Windows tests run on CI.
+- macOS: the app's appearance covers its windows, menus, alerts and panels; what other processes draw (notifications,
+  a sandboxed app's open and save panels) isn't covered by it. Compile-checked here; the macOS tests run on CI.
+- Linux: no menu of the platform's own (the app draws its own, with `is_system_in_dark_theme`). On X11 the window's
+  frame follows where the window manager reads `_GTK_THEME_VARIANT` (Mutter, xfwm4; KWin reads a color scheme file of
+  its own instead, not set). On Wayland a server-side frame (KWin's, by xdg-decoration) has no per-window theme in the
+  protocol: it stays the desktop's (GNOME has no server-side frames: KompozR's own title bar follows). The portal's
+  dialogs (file chooser) and the tray's menus (drawn by the shell) follow the desktop.
+- The web: the page's `color-scheme` changes what the browser draws (scroll bars, form controls); the page's own CSS
+  media queries (`prefers-color-scheme`) still answer the system's.
 
 ## Tools and editors
 
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;
-  its notifications and preview pane have not been seen in a running IDE.
-- VS Code: the extension is tested with its unit tests; its notifications have not been seen in a running editor.
-- Kate: the routing of `.kt` files to the KompozR highlighting has not been verified in a running Kate.
-- kompoz-lsp: completion is capped at 400 items; API signatures are shown in Rust types; only rustc's errors (not
-  warnings) are mapped to Kotlin lines; a workspace of several packages uses the first package's target
-  directory.
+  its notifications and preview pane have not been seen in a running IDE. (stage 20) Its one server for each Cargo
+  workspace and its lookup from a LightEdit file's own directory are tested by its unit tests and the verifier
+  only, not yet tried in a running IDE. Installed from disk without a restart (RustRover 2026.3), `.kr`
+  highlighting came back but kompoz-lsp didn't start for the files already open (after a restart all worked); the
+  plugin now starts it for them as it is loaded and stops its servers before it is unloaded: installed so again in
+  RustRover 2026.3 (2026-12-25), the open `.kr` file got its full highlighting, completion and errors without a
+  restart, the server found by itself (no path set). Unloading has been tested by its unit tests only.
+- VS Code: the extension is tested with its unit tests; its highlighting, completion (shared names with their
+  packages, imports added) and quick fixes were used in a running VS Code (2026-12-25); its notifications have not
+  been seen there.
+- Kate: `kompoz-lsp --kate`'s highlighting of `.kr` files and the server's completion were used in a running Kate
+  (2026-12-25). (stage 20) The calls completion writes reach Kate as snippets when its "add parentheses" option
+  is on, and Kate inserts them without their stops: read from Kate 26.08's language client, not yet tried there.
+- VS Code: (stage 20) one `kompoz-lsp` serves the window, found for the file that starts it: a second Cargo
+  workspace's files opened in the same window (a checkout nested in the folder) are served by that one too.
+- kompoz-lsp: (stage 20) completion gives the 150 best matches of what is typed and has the editor ask again as
+  more is typed (`isIncomplete`). It doesn't offer the prelude's types that have no function or constructor of
+  their name: `MutableState`, `State`, `SnapshotStateList`, `SnapshotStateMap` (written out, they work, and need no
+  import).
+- kompoz-lsp: (stage 20) hovers and completion show an item's documentation translated from its Rust docs by rule:
+  a parameter is listed alone only where the docs give it a sentence of its own (466 parameters of KompozR's), the
+  others are described in the description's text; examples written in Rust are left out (each composable's sample, written in a `.kr` file of its crate's `samples/`, is shown instead:
+  a resolved call's overload's own, each marked with its overload where the name has several, found by translating
+  the sample under a wildcard import of the item's package, not its file's imports — a sample whose call that leaves
+  unresolved is shown for every overload);
+  a default Kotlin shows other than the Rust one's translation comes from the item's `Kotlin:` doc line (882
+  parameters, the foundation's lazy lists, grids and pagers among them), the others are the Rust defaults
+  translated. Signature help opened after a call's completion runs in VS Code and, as Parameter Info, in RustRover
+  and CLion (tested by unit tests and the verifier only, not yet in a running IDE); Kate gets no command (it shows
+  signature help inside its completion list itself), nor does any client that doesn't say it runs one.
+- (stage 20) The test runner (`kompoz::test::run_tests`, `tests!`) ends the whole program when a test passes its
+  deadline: the tests after it don't run. It says where every thread stood on Linux, Android and macOS only (on
+  Windows the test and its last step alone), and a test program built for the web has no deadline (no thread to
+  watch from).
 - Hot restart and previews: file watchers on Windows and macOS are compiled but have not run on those systems.
 - The `kompoz` tool is installed from its Git repository until it is published on crates.io, and a new app takes
   KompozR from Git at a release tag until KompozR is published there (`kompoz new --framework` names another source).
 
 ## Packaging and release
 
-- Windows, macOS and Android packages are built and checked on CI only (the release workflow); Linux and web
-  packages are also checked locally.
+- Windows and macOS packages are built and checked on CI only (the release workflow); Linux and web packages are
+  also checked locally, and (stage 20) so are Android's: the showcase's APK built without Gradle was installed on one
+  phone (Xiaomi 14 Ultra; its resources checked, its media page played).
+- (stage 20) Android without Gradle is for an app with no Kotlin or Java of its own (its activities extending
+  KompozActivity with nothing in them): any other app is built with Gradle. The prebuilt bridges must be of the
+  KompozR the app links, and the published ones (`kompozr-android-bridges`) are a release's (0.4.0's): an app on
+  another KompozR (a path, a Git revision after it) is built with Gradle, or with bridges made from that KompozR's
+  checkout (`cargo xtask android bridges`, which needs Gradle and a JDK).
+- (stage 20) The prebuilt packages there are: GStreamer 1.28 in five packages and WPE WebKit 2.54 for Linux on
+  x86_64, aarch64 and ARMv7; libmpv 0.42 for Linux on x86_64 and aarch64 and for Windows on x86_64 and ARM64; Mesa's
+  lavapipe and the Vulkan loader for Windows on x86_64; the Android bridges. There are none for macOS (its engines
+  are the system's; libmpv is Homebrew's), no libmpv for ARMv7 Linux, no lavapipe for Windows on ARM. The Linux ones
+  are built on Debian 12 (glibc 2.36 or later) and leave GLib, the GPU's and the display's libraries, the sound
+  servers', fonts and the C++ runtime to the system. They are shipped in the .tar.gz, the AppImage and the Flatpak
+  only where they are installed in the tool's store as the package is made (else the package says so and the app
+  uses the system's); the .deb, the .rpm and the AUR's package always ask the system. What the GStreamer packages
+  leave out: "Video player".
 - The .deb, .rpm and AUR packages are built where dpkg-deb, rpmbuild and makepkg are (CI builds the .deb and .rpm;
   the AUR's package is built on Arch only, its PKGBUILD written everywhere) and checked by unpacking them and running
   the program, not by installing them with apt, dnf or pacman. Their dependencies are Debian's, RPM's library names
   and Arch's: other distributions' package names differ. The AUR's PKGBUILD names the .tar.gz beside it: put it where
   its `source` says (a release's URL) before publishing.
-- An app that plays with libmpv ships it in its AppImage and Flatpak with what it needs that a desktop doesn't have
-  (a hundred megabytes or more); a library its build names by path (Arch's mujs) can't be shipped and must be the
-  system's. The AppImage with libmpv was built on CI only (appimagetool isn't run on the development machine).
+- An app that plays with libmpv ships it in its AppImage and Flatpak: (stage 20) the tool's prebuilt `libmpv`
+  package where it is installed (in the .tar.gz too), else the system's libmpv with what it needs that a desktop
+  doesn't have (a hundred megabytes or more); of the system's, a library its build names by path (Arch's mujs) can't
+  be shipped and must be the system's. The AppImage with libmpv was built on CI only (appimagetool isn't run on the
+  development machine).
+- The .deb recommends WPE WebKit as `libwpewebkit-2.0-1` (the name checked in Debian's package index, 2026-12-26: its
+  `libWPEWebKit-2.0.so.1` holds the WPE Platform API, `wpe-platform-2.0` in its -dev package). Only Debian forky and
+  sid have one new enough (2.54); trixie's is 2.48 (no WPE Platform API: the WebView says so at run time) and
+  bookworm has none. Not installed on a Debian machine.
 - `scripts/install.ps1` has been reviewed but not run (no PowerShell on the development machine).
 - See Distribution and signing for signing and publishing.

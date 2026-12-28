@@ -57,8 +57,8 @@ mod saved_state;
 mod viewmodel;
 
 pub use activity::{
-    ActivityOwners, ComponentActivity, ComponentActivityImpl, Consumer, LocalActivity, remember_is_in_pip_mode,
-    remember_is_top_resumed_activity,
+    Activity, ActivityOwners, ComponentActivity, ComponentActivityImpl, Consumer, LocalActivity,
+    remember_is_in_pip_mode, remember_is_top_resumed_activity,
 };
 pub use compose::{
     FlowLifecycleExtensions, LifecycleEventEffect, LifecyclePauseOrDisposeEffectResult, LifecycleResumeEffect,
@@ -77,13 +77,14 @@ pub use picture_in_picture::{
 pub use registry::LifecycleRegistry;
 pub use repeat::{LifecycleDestroyedException, LifecycleFlowExtensions};
 pub use saved_state::{
-    LocalSavedStateRegistryOwner, PolymorphicBase, PolymorphicModuleBuilder, SavedState, SavedStateConfiguration,
-    SavedStateConfigurationBuilder, SavedStateDelegate, SavedStateProvider, SavedStateReader, SavedStateRegistry,
-    SavedStateRegistryController, SavedStateRegistryOwner, SavedStateRegistryOwnerExtensions, SavedStateWriter,
-    SerialClass, SerializersModule, SerializersModuleBuilder, configured_saver, decode_from_saved_state,
-    decode_from_saved_state_configured, decode_from_saved_state_with, encode_to_saved_state,
-    encode_to_saved_state_configured, encode_to_saved_state_with, polymorphic_restorer, polymorphic_saver,
-    remember_serializable, remember_serializable_configured, saved_state, saved_state_from, saved_state_of,
+    Bundle, BundleGetters, BundleSetters, LocalSavedStateRegistryOwner, PolymorphicBase, PolymorphicModuleBuilder,
+    SavedState, SavedStateConfiguration, SavedStateConfigurationBuilder, SavedStateDelegate, SavedStateProvider,
+    SavedStateReader, SavedStateRegistry, SavedStateRegistryController, SavedStateRegistryOwner,
+    SavedStateRegistryOwnerExtensions, SavedStateWriter, SerialClass, SerializersModule, SerializersModuleBuilder,
+    bundle_of, configured_saver, decode_from_saved_state, decode_from_saved_state_configured,
+    decode_from_saved_state_with, encode_to_saved_state, encode_to_saved_state_configured, encode_to_saved_state_with,
+    polymorphic_restorer, polymorphic_saver, remember_serializable, remember_serializable_configured, saved_state,
+    saved_state_from, saved_state_of,
 };
 pub use viewmodel::*;
 

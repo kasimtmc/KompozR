@@ -373,6 +373,8 @@ impl fmt::Debug for MeasureResult {
 /// What a placement block places in (Compose's Placeable.PlacementScope): its parent's width and layout direction,
 /// which `place_relative` mirrors by, and the parent's coordinates (its lookahead coordinates while placing in the
 /// lookahead pass).
+///
+/// Kotlin: `Placeable.PlacementScope`
 pub struct PlacementScope {
     pub(crate) parent_width: i32,
     pub(crate) parent_layout_direction: LayoutDirection,
@@ -703,4 +705,47 @@ fn default_intrinsic<P: MeasurePolicy + ?Sized>(
         Side::Width => result.width,
         Side::Height => result.height,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a layout measured itself to in its constraints, and where it was placed.
+    struct Measured(IntSize, Constraints, Cell<Option<IntOffset>>);
+
+    impl PlaceTarget for Measured {
+        fn measured_size(&self) -> IntSize {
+            self.0
+        }
+        fn measurement_constraints(&self) -> Constraints {
+            self.1
+        }
+        fn place_at(&self, position: IntOffset, _: f32, _: Option<LayerBlock>) {
+            self.2.set(Some(position));
+        }
+    }
+
+    fn placeable(width: i32, height: i32, constraints: Constraints) -> Placeable {
+        Placeable::new(Rc::new(Measured(IntSize::new(width, height), constraints, Cell::new(None))))
+    }
+
+    #[test]
+    fn a_placeables_size_is_its_measured_size_coerced_into_its_constraints() {
+        // (Compose's Placeable.width and height: what a parent counts; the measured size is the layout's own)
+        let within = Constraints::new(0, 400, 0, 300);
+        let past = placeable(1000, 500, within);
+        assert_eq!(past.size(), IntSize::new(400, 300));
+        assert_eq!(past.measured_size(), IntSize::new(1000, 500));
+        // Centered over the room it counts as (Compose's apparentToRealOffset): from -300, -100.
+        assert_eq!(past.apparent_to_real_offset(), IntOffset::new(-300, -100));
+        // Short of its minimum: counted as the minimum, centered over it.
+        let short = placeable(20, 10, Constraints::new(100, 400, 50, 300));
+        assert_eq!(short.size(), IntSize::new(100, 50));
+        assert_eq!(short.apparent_to_real_offset(), IntOffset::new(40, 20));
+        // Within its constraints: as it measured itself.
+        let fits = placeable(200, 100, within);
+        assert_eq!((fits.width(), fits.height()), (200, 100));
+        assert_eq!(fits.apparent_to_real_offset(), IntOffset::new(0, 0));
+    }
 }

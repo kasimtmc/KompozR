@@ -3,6 +3,10 @@
 //! `pane_expansion_draggable` makes of a drag handle ([`pane_expansion_draggable_internal`]: dragged and settling the
 //! split, clicked by its semantics' action, fading as the scaffold moves, at least its touch size to the scaffold), and
 //! the default semantics of a drag handle ([`PaneExpansionState::default_drag_handle_semantics`]).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/material3/adaptive/layout/PaneExpansionDraggableModifier.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::animate_with_fading_modifier::animate_with_fading;
 use super::internal::delegable_modifier::{DelegableSemanticsPropertyReceiver, delegable_semantics};

@@ -1,0 +1,32 @@
+// Samples of kompoz-material3's horizontal dividers, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(HorizontalDivider)
+@Kompozable
+fun HorizontalDividerSample() {
+    Column {
+        Text("First item in list", modifier = Modifier.padding(16.dp))
+        HorizontalDivider()
+        Text("Second item in list", modifier = Modifier.padding(16.dp))
+        HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.primary)
+        Text("Third item in list", modifier = Modifier.padding(16.dp))
+    }
+}
+
+@Sample(Divider)
+@Suppress("DEPRECATION")
+@Kompozable
+fun DividerSample() {
+    // Divider is deprecated: it is HorizontalDivider's old name.
+    Column {
+        Text("Above", modifier = Modifier.padding(16.dp))
+        Divider(thickness = 1.dp)
+        Text("Below", modifier = Modifier.padding(16.dp))
+    }
+}

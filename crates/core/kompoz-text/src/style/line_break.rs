@@ -42,6 +42,8 @@ impl LineBreak {
 /// Where a paragraph's lines break (Compose's LineBreak.Strategy): `Simple` fills each line in turn;
 /// `HighQuality` leaves the least uneven room at the lines' ends (the last line aside); `Balanced` makes the lines
 /// as even as it can without adding one.
+///
+/// Kotlin: `LineBreak.Strategy`
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum Strategy {
     #[default]
@@ -53,6 +55,8 @@ pub enum Strategy {
 
 /// How strictly a line may start with punctuation or small kana (Compose's LineBreak.Strictness, CSS's
 /// line-break): the locale's default, loose, normal or strict.
+///
+/// Kotlin: `LineBreak.Strictness`
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum Strictness {
     #[default]
@@ -65,6 +69,8 @@ pub enum Strictness {
 
 /// Where Korean and Japanese text breaks (Compose's LineBreak.WordBreak): anywhere the rules allow, or between
 /// phrases only.
+///
+/// Kotlin: `LineBreak.WordBreak`
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum WordBreak {
     #[default]

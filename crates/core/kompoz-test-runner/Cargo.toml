@@ -1,0 +1,20 @@
+[package]
+name = "kompoz-test-runner"
+description = "KompozR's runner of `harness = false` test programs: the tests one after the other on the thread it is called on, those the arguments name, each under a deadline — a test still running past it ends the program with its name, its last step and every thread's stack"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[[test]]
+name = "runner"
+harness = false

@@ -1,0 +1,93 @@
+// Samples of kompoz-vico's axes: the four of a Cartesian chart, their labels, lines, ticks and guidelines.
+package dev.kompozr.vico.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.dp
+import dev.kompozr.graphics.sp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.TextStyle
+import dev.kompozr.ui.*
+import dev.kompozr.vico.*
+
+val MonthsKey = ExtraStore.Key<List<String>>()
+
+@Sample(VerticalAxis.rememberStart, HorizontalAxis.rememberBottom)
+@Kompozable
+fun StartAndBottomAxesSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction {
+            columnSeries { series(1200, 950, 1430, 1610, 1380, 1720) }
+            extras { it[MonthsKey] = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun") }
+        }
+    }
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberColumnCartesianLayer(),
+            startAxis =
+                VerticalAxis.rememberStart(
+                    valueFormatter = CartesianValueFormatter.decimal(prefix = "$"),
+                    itemPlacer = VerticalAxis.ItemPlacer.step({ 500.0 }),
+                ),
+            bottomAxis =
+                HorizontalAxis.rememberBottom(
+                    valueFormatter = { context, x, _ -> context.extraStore[MonthsKey][x.toInt()] },
+                    itemPlacer = HorizontalAxis.ItemPlacer.segmented(),
+                ),
+        ),
+        modelProducer,
+    )
+}
+
+@Sample(VerticalAxis.rememberEnd, HorizontalAxis.rememberTop)
+@Kompozable
+fun EndAndTopAxesSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction { lineSeries { series(3, 8, 4, 9, 6, 11, 7) } }
+    }
+    // The values read at the end, the x-values above; their guidelines left out.
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberLineCartesianLayer(verticalAxisPosition = Axis.Position.Vertical.End),
+            endAxis = VerticalAxis.rememberEnd(guideline = null),
+            topAxis = HorizontalAxis.rememberTop(guideline = null, labelRotationDegrees = 45f),
+        ),
+        modelProducer,
+    )
+}
+
+@Sample(
+    rememberAxisLabelComponent,
+    rememberAxisLineComponent,
+    rememberAxisTickComponent,
+    rememberAxisGuidelineComponent,
+    rememberTextComponent,
+)
+@Kompozable
+fun AxisComponentsSample() {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(Unit) {
+        modelProducer.runTransaction { columnSeries { series(4, 7, 5, 9, 6) } }
+    }
+    val axisColor = Color(0xFF5C6BC0)
+    CartesianChartHost(
+        rememberCartesianChart(
+            rememberColumnCartesianLayer(),
+            startAxis =
+                VerticalAxis.rememberStart(
+                    line = rememberAxisLineComponent(fill = Fill(axisColor), thickness = 2.dp),
+                    label = rememberAxisLabelComponent(style = TextStyle(color = axisColor, fontSize = 12.sp)),
+                    tick = rememberAxisTickComponent(fill = Fill(axisColor), thickness = 2.dp),
+                    tickLength = 6.dp,
+                    guideline = rememberAxisGuidelineComponent(fill = Fill(axisColor.copy(alpha = 0.3f))),
+                    titleComponent = rememberTextComponent(TextStyle(color = axisColor, fontSize = 14.sp)),
+                    title = { "Orders" },
+                ),
+            bottomAxis = HorizontalAxis.rememberBottom(guideline = null),
+        ),
+        modelProducer,
+    )
+}

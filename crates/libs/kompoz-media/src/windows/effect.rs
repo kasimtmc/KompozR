@@ -301,6 +301,14 @@ impl IMFTransform_Impl for AudioEffect_Impl {
                             self.skipper.feed_f32(time / 10, rate, channels, samples);
                         }
                         s.processor.process_f32(samples);
+                        // (stage 20) What is heard, by its media time (the renderer changes the speed after us: the
+                        // frames span what they say)
+                        if s.processor.tapped().is_some()
+                            && let Ok(time) = sample.GetSampleTime()
+                        {
+                            let duration = sample.GetSampleDuration().ok().map(|d| d / 10).filter(|d| *d > 0);
+                            s.processor.tap_f32(time / 10, duration, samples);
+                        }
                     }
                     let _ = buffer.Unlock();
                 }

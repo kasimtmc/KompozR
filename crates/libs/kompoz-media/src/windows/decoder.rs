@@ -192,7 +192,15 @@ pub(super) struct SessionLink {
     /// (stage 18) When the session last had a frame: the player falls back to the engine's frame when the decoder
     /// stops giving them ([`SessionLink::pushed_since`]).
     last_push: Mutex<Option<std::time::Instant>>,
+    /// The media sources the session's extension made (one per source the engine opened: its first, each variant
+    /// opened again), those not shut down yet: shut down by a release whose engine doesn't shut down in time.
+    sources: Mutex<Vec<SessionSource>>,
 }
+
+/// A media source the session's extension made.
+struct SessionSource(IMFMediaSource);
+// SAFETY: Media Foundation's media sources are free-threaded.
+unsafe impl Send for SessionSource {}
 
 static LINKS: Mutex<Vec<(u64, Weak<SessionLink>)>> = Mutex::new(Vec::new());
 
@@ -213,11 +221,32 @@ impl SessionLink {
             stream: Mutex::new(None),
             tapping: AtomicBool::new(false),
             last_push: Mutex::new(None),
+            sources: Mutex::new(Vec::new()),
         });
         let mut links = LINKS.lock().unwrap_or_else(|e| e.into_inner());
         links.retain(|(_, l)| l.strong_count() > 0);
         links.push((token, Arc::downgrade(&link)));
         link
+    }
+
+    /// A media source the session's extension made, kept to be shut down by a release that can't wait on its engine
+    /// (those already shut down let go of).
+    fn add_source(&self, source: &IMFMediaSource) {
+        let mut sources = self.sources.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: a getter of live media sources (one shut down answers MF_E_SHUTDOWN).
+        sources.retain(|s| unsafe { s.0.GetCharacteristics() }.is_ok());
+        sources.push(SessionSource(source.clone()));
+    }
+
+    /// The session's media sources shut down (Media Foundation's way out of a media session stuck on its source: its
+    /// operations in flight end with `MF_E_SHUTDOWN`, so the session's close and shutdown can finish); how many.
+    pub(super) fn shut_down_sources(&self) -> usize {
+        let sources = std::mem::take(&mut *self.sources.lock().unwrap_or_else(|e| e.into_inner()));
+        for s in &sources {
+            // SAFETY: a live media source, shut down once here (again: MF_E_SHUTDOWN, harmless).
+            let _ = unsafe { s.0.Shutdown() };
+        }
+        sources.len()
     }
 
     /// (stage 18) That Windows' decoders don't decode the session's video right (its layout: 4:4:4, 12 bits...).
@@ -437,6 +466,9 @@ unsafe fn create_object(
         let object = object.ok_or_else(|| Error::from(MF_E_UNSUPPORTED_BYTESTREAM_TYPE))?;
         if let Ok(source) = object.cast::<IMFMediaSource>() {
             tag_source(&source, token)?;
+            if let Some(link) = SessionLink::of_token(token) {
+                link.add_source(&source);
+            }
         }
         Ok(object)
     }

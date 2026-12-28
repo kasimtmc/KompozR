@@ -3,6 +3,9 @@
 //! and what it composes — the decoration box (focus, the input session through its own text input service, keys,
 //! scrolling, gestures, semantics, autofill's highlight) around the inner field (its size in lines, scrolling, the
 //! cursor, the text and selection drawn, its layout), the selection's handles and toolbar, the cursor's handle.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/CoreTextField.kt` (Copyright 2020 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::handwriting::StylusHandwritingModifiers;
 use super::input::internal::core_text_field_semantics_modifier::CoreTextFieldSemanticsModifier;
@@ -339,6 +342,18 @@ impl LegacyTextFieldState {
         }
         self.selection_preview_highlight_range.set(TextRange::Zero);
         self.deletion_preview_highlight_range.set(TextRange::Zero);
+        // The processor (and the input method) told the value now, not at the next composition: what comes after
+        // it in the same frame — after a key's selection (Ctrl+A) or a tap's cursor, the input method's commit or
+        // the next key — starts from this value, not the one the field was composed with. (Compose resets the processor
+        // only as it composes: a commit right after Ctrl+A was put at the old cursor.) The app's value still wins
+        // at the next composition.
+        let reset = {
+            let mut processor = self.processor.borrow_mut();
+            (processor.to_text_field_value() != value).then(|| processor.reset(&value))
+        };
+        if let (Some((old_value, new_value)), Some(session)) = (reset, self.input_session()) {
+            session.update_state_from(Some(&old_value), &new_value);
+        }
         let original = self.on_value_change_original.borrow().clone();
         original(value);
         self.recompose_scope.set(self.recompose_scope.peek().wrapping_add(1));
@@ -674,8 +689,13 @@ pub fn core_text_field(args: CoreTextFieldArgs) {
             manager.set_focus_requester(Some(focus_requester.clone()));
             manager.set_editable(!read_only);
             manager.set_enabled(enabled);
-            // (smart selection's PlatformSelectionBehaviors: Android's, none on the desktop; Compose desktop's clipboard
-            // events handler: none)
+            manager.set_platform_selection_behaviors(
+                crate::text::selection::platform_selection_behaviors::remember_platform_selection_behaviors(
+                    crate::text::selection::platform_selection_behaviors::SelectedTextType::EditableText,
+                    text_style.locale_list.clone(),
+                ),
+            );
+            // (Compose desktop's clipboard events handler: none)
 
             // Focus
             let focus_modifier = {
@@ -926,7 +946,12 @@ pub fn core_text_field(args: CoreTextFieldArgs) {
             .then(pointer_modifier)
             .then(semantics_modifier)
             .on_globally_positioned(decoration_box_coordinates);
-            // (the new text context menu's components: Compose's flag, off on the desktop; the field's overlay: none)
+            let decoration_box_modifier =
+                crate::text::context_menu_area::add_legacy_text_field_text_context_menu_components(
+                    decoration_box_modifier,
+                    &manager,
+                );
+            // (the field's overlay: none)
 
             let show_handle_and_magnifier =
                 enabled && state.has_focus() && state.is_in_touch_mode() && window_info.is_window_focused();

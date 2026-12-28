@@ -11,6 +11,9 @@ use kompoz_media_engine::sound::{SoundNext, SoundReader, container_sound};
 use kompoz_video::container::Bytes;
 use libfuzzer_sys::fuzz_target;
 
+// (Ogg's Vorbis and FLAC packets timed as an app with their codec libraries has them)
+kompoz_media_codec::link_codecs!(kompoz_media_codec_vorbis, kompoz_media_codec_flac);
+
 fuzz_target!(|data: &[u8]| {
     if let Some(mut demuxer) = VideoDemuxer::open_bytes(data.to_vec()) {
         let _ = demuxer.info().video.as_ref().map(|v| v.display_size());

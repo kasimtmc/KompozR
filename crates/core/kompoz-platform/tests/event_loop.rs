@@ -141,18 +141,6 @@ fn main() {
             ("memfds_map_shared_and_keymaps_privately", linux::memfds_map_shared_and_keymaps_privately),
             ("eventfds_and_timerfds_count", linux::eventfds_and_timerfds_count),
         ];
-        let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-        let mut failed = 0;
-        for (name, test) in tests {
-            if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-                continue;
-            }
-            let ok = std::panic::catch_unwind(test).is_ok();
-            failed += usize::from(!ok);
-            println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-        }
-        if failed > 0 {
-            std::process::exit(1);
-        }
+        kompoz_test_runner::run(tests);
     }
 }

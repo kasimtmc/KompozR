@@ -7,6 +7,9 @@
 //! Rust has no overloads: Kotlin's `NavHost(navController, startDestination: String, …)` is [`NavHost`], its
 //! `startDestination: Any` / `KClass<*>` (a typed route) forms [`NavHost_of`], its `graph: NavGraph` form
 //! [`NavHost_graph`]. The pop transitions left out are the enter (exit) one given, as Kotlin's defaults.
+//!
+//! Translated from AndroidX's `androidx/navigation/compose/NavHost.kt` (Copyright 2020 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::dialog::{DialogHost, DialogNavigator};
 use super::navigator::{KompozNavGraphNavigator, KompozNavigator, KompozNavigatorDestination, NavTransitions};

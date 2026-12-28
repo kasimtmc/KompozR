@@ -19,10 +19,10 @@ mod linux {
     use kompoz_platform::linux::atspi::{AtspiBridge, AtspiOptions, Request, Window};
     use kompoz_platform::linux::dbus::message::NO_REPLY_EXPECTED;
     use kompoz_platform::linux::dbus::{Connection, Error, MatchRule, Message, MessageType, Type, Value};
-    use kompoz_platform::linux::desktop::{DesktopOptions, DesktopServices, Notify};
+    use kompoz_platform::linux::desktop::{DesktopOptions, DesktopServices, KdeGlobalsOptions, Notify};
     use kompoz_platform::linux::global_menu::GlobalMenu;
+    use kompoz_platform::linux::pointer_settings::PointerSettings;
     use kompoz_platform::linux::portal::{DesktopSettings, PortalOptions};
-    use kompoz_platform::linux::wallpaper::WallpaperOptions;
     use kompoz_runtime::*;
     use kompoz_ui::input::{Key as UiKey, KeyModifiers};
     use kompoz_ui::platform_text_layout::{CharacterBounds, LineBounds, PlatformTextLayout};
@@ -246,6 +246,8 @@ mod linux {
             shortcut: None,
             icon: None,
             items,
+            placement: Default::default(),
+            role: None,
         };
         let mut open = item(MenuItemKind::Item, "Open", vec![]);
         open.mnemonic = Some('O');
@@ -631,8 +633,8 @@ mod linux {
         let options = DesktopOptions {
             portal: PortalOptions { address: Some(bus.address.clone()), accent: true },
             atspi: AtspiOptions { forced: Some(false), ..AtspiOptions::default() },
-            wallpaper: WallpaperOptions { config_home: PathBuf::new(), desktop: String::new(), enabled: false },
             global_menu: None,
+            kdeglobals: None,
         };
         desktop.start_with("Test app", wake, options);
         let mut events = Vec::new();
@@ -655,6 +657,29 @@ mod linux {
             desktop.font_scale() == Some(2.0)
         }));
         assert_eq!(events, vec![Event::MetricsChanged]);
+        // (stage 20) The mouse's settings GSettings keeps: none told, the desktops' 400 ms; the double click time
+        // set, the metrics (the platform sets the view configuration again), the double tap's timeout it.
+        assert_eq!(desktop.view_configuration(1.0).double_tap_timeout_millis(), 400);
+        portal.set("org.gnome.desktop.peripherals.mouse", "double-click", Value::Int32(550));
+        let mut events = Vec::new();
+        assert!(wait_for(TIMEOUT, || {
+            events.extend(desktop.take_events());
+            desktop.pointer().double_click_ms == Some(550)
+        }));
+        assert_eq!(events, vec![Event::MetricsChanged]);
+        assert_eq!(desktop.view_configuration(2.0).double_tap_timeout_millis(), 550);
+        portal.set("org.gnome.desktop.peripherals.mouse", "drag-threshold", Value::Int32(6));
+        assert!(wait_for(TIMEOUT, || {
+            let _ = desktop.take_events();
+            desktop.view_configuration(2.0).touch_slop == 12.0
+        }));
+        // X11's XSETTINGS manager, as its platform tells it: over GSettings (GTK's order); gone, GSettings' again.
+        let xsettings = PointerSettings { double_click_ms: Some(480), ..PointerSettings::default() };
+        assert!(desktop.set_xsettings(Some(xsettings)));
+        assert!(!desktop.set_xsettings(Some(xsettings)), "unchanged");
+        assert_eq!(desktop.view_configuration(1.0).double_tap_timeout_millis(), 480);
+        assert!(desktop.set_xsettings(None));
+        assert_eq!(desktop.view_configuration(1.0).double_tap_timeout_millis(), 550);
         // The accent alone.
         portal.set("org.freedesktop.appearance", "accent-color", rgb(0.0, 0.0, 1.0));
         let mut events = Vec::new();
@@ -666,6 +691,44 @@ mod linux {
         assert_eq!(desktop.accent(), Some(Color::new(0.0, 0.0, 1.0, 1.0)));
         desktop.stop();
         assert!(desktop.take_events().is_empty());
+    }
+
+    /// (stage 20) On KDE Plasma the mouse's settings are kdeglobals' `[KDE]` group's (Qt's defaults for a key not
+    /// there), followed as KConfig writes the file anew: the metrics told, the view configuration's double tap
+    /// timeout and touch slop them.
+    pub fn kde_mouse_settings_follow_kdeglobals() {
+        let dir = std::env::temp_dir().join(format!("kompoz-dbus-kdeglobals-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("kdeglobals");
+        std::fs::write(&file, "[KDE]\nLookAndFeelPackage=org.kde.breezedark.desktop\n").unwrap();
+        let (_, wake) = counter();
+        let mut desktop = DesktopServices::new();
+        let options = DesktopOptions {
+            portal: PortalOptions { address: None, accent: true },
+            atspi: AtspiOptions { forced: Some(false), ..AtspiOptions::default() },
+            global_menu: None,
+            kdeglobals: Some(KdeGlobalsOptions { config_home: dir.clone(), files: vec![file.clone()] }),
+        };
+        desktop.start_with("Test app", wake, options);
+        // None set: Qt's defaults (400 ms, 10 px), not Compose's.
+        let c = desktop.view_configuration(1.0);
+        assert_eq!((c.double_tap_timeout_millis(), c.touch_slop), (400, 10.0));
+        // An XSETTINGS manager's copy (kde-gtk-config's xsettingsd) doesn't stand in for kdeglobals.
+        desktop.set_xsettings(Some(PointerSettings { double_click_ms: Some(250), ..PointerSettings::default() }));
+        assert_eq!(desktop.view_configuration(1.0).double_tap_timeout_millis(), 400);
+        let new = dir.join("kdeglobals.new");
+        std::fs::write(&new, "[KDE]\nDoubleClickInterval=700\nStartDragDist=4\n").unwrap();
+        std::fs::rename(&new, &file).unwrap();
+        let mut events = Vec::new();
+        assert!(wait_for(TIMEOUT, || {
+            events.extend(desktop.take_events());
+            desktop.pointer().double_click_ms == Some(700)
+        }));
+        assert_eq!(events, vec![Event::MetricsChanged]);
+        let c = desktop.view_configuration(2.0);
+        assert_eq!((c.double_tap_timeout_millis(), c.touch_slop), (700, 8.0));
+        desktop.stop();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     // ---- AT-SPI ----
@@ -1366,8 +1429,8 @@ mod linux {
         let options = DesktopOptions {
             portal: PortalOptions { address: None, accent: true },
             atspi: AtspiOptions { forced: Some(true), ..options_for(&bus) },
-            wallpaper: WallpaperOptions { config_home: PathBuf::new(), desktop: String::new(), enabled: false },
             global_menu: None,
+            kdeglobals: None,
         };
         desktop.start_with("Test app", wake, options);
         // The platform's loop: what the services told handled, a frame composed, the window 400 by 300 points at
@@ -1438,6 +1501,7 @@ fn main() {
             ("connections_fail_as_they_should", linux::connections_fail_as_they_should),
             ("portal_settings_are_read_and_followed", linux::portal_settings_are_read_and_followed),
             ("desktop_services_tell_the_app", linux::desktop_services_tell_the_app),
+            ("kde_mouse_settings_follow_kdeglobals", linux::kde_mouse_settings_follow_kdeglobals),
             ("atspi_bridge_serves_the_tree", linux::atspi_bridge_serves_the_tree),
             ("atspi_bridge_serves_every_window", linux::atspi_bridge_serves_every_window),
             ("atspi_bridge_follows_the_desktop", linux::atspi_bridge_follows_the_desktop),
@@ -1445,18 +1509,6 @@ fn main() {
             ("window_menus_on_a_global_menu", linux::window_menus_on_a_global_menu),
             ("the_file_manager_shows_items", linux::the_file_manager_shows_items),
         ];
-        let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-        let mut failed = 0;
-        for (name, test) in tests {
-            if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-                continue;
-            }
-            let ok = std::panic::catch_unwind(test).is_ok();
-            failed += usize::from(!ok);
-            println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-        }
-        if failed > 0 {
-            std::process::exit(1);
-        }
+        kompoz_test_runner::run(tests);
     }
 }

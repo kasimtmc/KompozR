@@ -34,6 +34,9 @@ mime_types = ["text/markdown", "x-scheme-handler/notes"]
 opens = "uris"
 include = ["assets"]
 licenses = ["fonts/OFL.txt"]
+
+[package.metadata.kompoz.android.queries]
+packages = ["com.example.gallery"]  # the other apps it opens (Android 11+'s package visibility)
 ```
 
 ### Cargo's fields
@@ -58,14 +61,18 @@ Every key is optional for an app of KompozR's own repository; outside it, `id` i
 | `summary` | text | the description's first sentence | One line of what it is (AppStream, .deb, .rpm) |
 | `developer` | text | the id's domain | Who makes it (AppStream's developer, macOS's copyright line) |
 | `maintainer` | text | the first author with an address | `Name <mail@example.com>`: the .deb's, .rpm's and AUR package's maintainer (Debian's tools want an address) |
-| `icons` | texts | `icons/*.png` | Its icons: square PNG files beside the manifest (16, 32, 48, 256 pixels and more); each platform takes the sizes it needs (Windows' .ico, macOS's .icns, the desktop's hicolor theme, Android's launcher) |
+| `icons` | texts | `icons/*.png` | Its icons: square PNG files beside the manifest (16, 32, 48, 256 pixels and more); each platform takes the sizes it needs (Windows' .ico, macOS's .icns, the desktop's hicolor theme, Android's launcher); `kompoz::app_icon!()` embeds one at build time (the smallest at least 128 pixels wide), for the running app's own icon (`App::icon_bytes`: its notifications' before any window) |
 | `categories` | texts | `["Utility"]` | Its menu categories, [freedesktop's](https://specifications.freedesktop.org/menu-spec/latest/category-registry.html) (`AudioVideo`, `Development`, `Graphics`, `Office` …); the first is the main one (the .deb's section, the .rpm's group) |
 | `mime_types` | texts | none | The file types it opens (`image/png`) and the URI schemes it handles (`x-scheme-handler/notes`): its desktop entry's `MimeType`, so "Open with" offers it |
 | `opens` | text | `"uris"` with a scheme among the types, else `"files"`, without types `"nothing"` | How it is given several at once: `"files"` (paths, `%F`), `"uris"` (`%U`), `"nothing"` |
 | `include` | texts | none | Files and folders shipped beside the program, which it reads at run time |
 | `licenses` | texts | none | Its own licence files besides its crate's (a font's OFL, artwork's), shipped with it |
 | `authentication` | text | none | Why it asks for authentication: the authentication library's prompt (`kompoz-authentication`; polkit's message on Linux). Packaging says so when the app hasn't the library |
-| `mpv` | true or false | whether it links the mpv library | Whether its packages ship libmpv (the AppImage and Flatpak carry it; the .deb, .rpm and AUR package depend on the system's) |
+| `mpv` | true, false or a table | whether it links the mpv library | Whether its packages ship libmpv (the AppImage and Flatpak carry it; the .deb, .rpm and AUR package depend on the system's); a table (`mpv = { codecs_left_out = ["hevc", "vvc"] }`) ships it, built as the table says |
+| `mpv.codecs_left_out` | texts | none (every codec) | The codecs the shipped libmpv neither decodes nor encodes, by FFmpeg's names (`["hevc", "vvc"]`: patent licensing): each codec's decoders and encoders, its own and the hardware ones, are left out of the build. The kompoz tool ships the prebuilt package built so (`libmpv-no-hevc-vvc`) in the AppImage and the Flatpak, and refuses a set it offers no package of; the .deb, .rpm and AUR package still depend on the system's libmpv, whose codecs are the distribution's (it may have HEVC) |
+| `android` | table | none | What its Android package says beyond its libraries': the app's own part of its Android manifest (below) |
+| `android.queries` | table | none | The other apps it sees on Android 11 and later: its manifest's `<queries>` |
+| `android.queries.packages` | texts | none | The package names of the apps it opens or asks about (`com.example.gallery`; two parts or more, letters, digits and `_`, each once): a `<package android:name="…" />` each in `<queries>`. `open_app` finds no app it doesn't name. Never all apps (`QUERY_ALL_PACKAGES`: Play allows it only to a few kinds of app) |
 
 ### Its version
 
@@ -78,6 +85,10 @@ An app declares no permission of a KompozR library: each library brings its own,
 ### File types and URI schemes
 
 `mime_types` and `opens` make the desktop entry's `MimeType` and `Exec` (`%F`, `%U`): the Linux desktops offer the app in "Open with" and start it with the files or the URI (`xdg-open notes://item/42`). The paths or URIs reach the app as its program's arguments.
+
+### Other apps it opens (Android)
+
+From Android 11 on, an app sees only the other apps it declares (package visibility): `PackageManager` answers as if the others weren't installed. An app that opens another one by its package name (`open_app("com.example.gallery")`, the guide's part 10) names that package in `[package.metadata.kompoz.android.queries]`'s `packages`. The kompoz tool turns the key into the app's manifest's `<queries>` (`<package android:name="com.example.gallery" />` each), merged with its own and its libraries' manifests, with Gradle or without it (`kompoz package android`, `kompoz dev android`; `--check` says where the APK's manifest lacks one); KompozR's showcase gets it the same way (`cargo xtask android build`). An app with its own `android/` project can also write `<queries>` in its `app/src/main/AndroidManifest.xml` by hand; both are merged. A package it doesn't name is `OpenAppResult::NotFound`, as one that isn't installed.
 
 ### Signing
 
@@ -94,7 +105,7 @@ core = "0.3.0"
 
 [package.metadata.kompoz.android]
 module = "android"
-namespace = "dev.kompozr.media"
+namespace = "dev.kompozr.media.exoplayer"
 min-sdk = 29
 compile-sdk = 36
 maven = ["androidx.media3:media3-exoplayer:1.11.1"]
@@ -118,6 +129,7 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | `core` | text | A library's and a tool's: the core releases it works with, in Cargo's requirement syntax (`"0.3.0"`, `">=0.3, <0.5"`). Its dependencies on the core's crates ask for the same. Not a core crate's |
 | `android` | table | Its Android module, beside its crate: |
 | `android.module` | text | the module's directory beside the manifest (`android`) |
+| `android.project` | text | the module's Gradle project path (`:kompoz`, kompoz-platform's, the one the libraries' modules compile against); else `:` and the crate's name. An app's Gradle settings and the kompoz tool include the module of every crate of the app's build that declares `android.module` |
 | `android.namespace` | text | the module's namespace, its Kotlin package (`dev.kompozr.media`; a third party's in its own domain) |
 | `android.min-sdk` | whole number | the lowest Android SDK level it runs on |
 | `android.compile-sdk` | whole number | the SDK level it is compiled against |
@@ -132,5 +144,13 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | `system.files` | texts | the files loaded (`libmpv.so.2`, `libmpv-2.dll`) |
 | `system.required` | true or false | whether the package fails without it (else it says it is unavailable, or falls back) |
 | `system.note` | text | what else to know (the plugins it needs, what a newer version gains) |
+| `system.license` | text | its licence (SPDX: `LGPL-2.1-or-later`): the app's licence report (`kompoz package`'s `licenses/`) lists it where the app links the package |
+| `system.shipped` | text | the prebuilt package (one of `prebuilt`'s) that has it (`libmpv`, `gstreamer-core`): shipped with the app where it is installed for the target, and what `kompoz doctor` looks for where the system hasn't the library; without it the library is the system's alone |
+| `prebuilt` | table | the kompoz tool's prebuilt packages it needs, by platform: `linux`, `windows`, `macos`, `android`, `web`, each an array of the packages' names (`linux = ["gstreamer-core", "gstreamer-base"]`); `kompoz add` installs them, `kompoz dev` and the packages use them |
+| `prebuilt.linux` | texts | those on Linux |
+| `prebuilt.windows` | texts | those on Windows |
+| `prebuilt.macos` | texts | those on macOS |
+| `prebuilt.android` | texts | those on Android |
+| `prebuilt.web` | texts | those on the web |
 
 The guide's part 1 ("Versions and compatibility") says how the core requirement, the tested set and the compatibility matrix work together.

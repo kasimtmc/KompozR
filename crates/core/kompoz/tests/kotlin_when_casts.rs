@@ -1,4 +1,4 @@
-//! (stage 17 P1) Kotlin's smart casts in a `when` without a subject (kt/when_casts.kt): `x is T ->`, `x != null ->`, and
+//! (stage 17 P1) Kotlin's smart casts in a `when` without a subject (kr/when_casts.kr): `x is T ->`, `x != null ->`, and
 //! the branches after `x == null ->` and `x !is T ->`; a condition that reads what it casts.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -8,7 +8,7 @@ mod common;
 use kompoz::media_engine::DynamicRange;
 use kompoz::prelude::*;
 
-kompoz_file!("tests/kt/when_casts.kt");
+kompoz_file!("tests/kr/when_casts.kr");
 
 fn a_when_without_a_subject_smart_casts() {
     assert_eq!(numbers().to_vec(), [6, 100, 9, 0, 2, 5, -1]);

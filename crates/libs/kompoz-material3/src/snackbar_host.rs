@@ -3,6 +3,9 @@
 //! how it ended ([`SnackbarResult`]), how long it stays ([`SnackbarDuration`], longer where the platform's
 //! accessibility settings ask), and the host showing the current one ([`SnackbarHost`]), fading and scaling it in
 //! and out.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/SnackbarHost.kt` (Copyright 2021 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::internal::strings::{Strings, get_string};
 use crate::snackbar::DataSnackbar;

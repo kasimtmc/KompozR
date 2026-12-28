@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_mpv's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_mpv
@@ -185,6 +185,9 @@ type	MpvSurfaceType	MpvSurfaceType
 fn-bounds	state	MpvPlayerState	command	1	S	AsRef<str>
 fn-bounds	state	MpvPlayerState	command_async	1	S	AsRef<str>
 fn-bounds	state	MpvPlayerState	try_command_async	1	S	AsRef<str>
+copy	MpvEndFileReason
+copy	MpvEventKind
+copy	MpvSurfaceType
 package	DEFAULT_OPTIONS
 package	Library
 package	Mpv
@@ -268,3 +271,4 @@ package	videoHeight
 package	videoOutput
 package	videoWidth
 package	volume
+outside	DEFAULT_OPTIONS	

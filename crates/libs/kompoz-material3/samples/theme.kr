@@ -1,0 +1,51 @@
+// Samples of kompoz-material3's themes, shown in the editors' documentation of the composables they name.
+package dev.kompozr.material3.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material.icons.core.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.text.*
+import dev.kompozr.ui.*
+
+@Sample(MaterialTheme)
+@Kompozable
+fun MaterialThemeSample() {
+    val isDarkTheme = isSystemInDarkTheme()
+    val supportsDynamicColor = isDynamicColorAvailable()
+    val colorScheme =
+        when {
+            supportsDynamicColor && isDarkTheme -> dynamicDarkColorScheme()
+            supportsDynamicColor && !isDarkTheme -> dynamicLightColorScheme()
+            isDarkTheme -> darkColorScheme(primary = Color(0xFF66ffc7))
+            else -> lightColorScheme(primary = Color(0xFF1EB980))
+        }
+    val typography =
+        Typography(
+            displaySmall = TextStyle(fontWeight = FontWeight.W100, fontSize = 96.sp),
+            labelLarge = TextStyle(fontWeight = FontWeight.W600, fontSize = 14.sp),
+        )
+    val shapes = Shapes(extraSmall = RoundedCornerShape(3.0.dp), small = RoundedCornerShape(6.0.dp))
+
+    MaterialTheme(colorScheme = colorScheme, typography = typography, shapes = shapes) {
+        // Everything inside reads the theme through MaterialTheme.colorScheme, .typography and .shapes.
+        val currentTheme = if (!isSystemInDarkTheme()) "light" else "dark"
+        Row {
+            Icon(Icons.Filled.Favorite, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text("Text style and color from $currentTheme theme", style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Sample(MaterialExpressiveTheme)
+@Kompozable
+fun MaterialExpressiveThemeSample() {
+    val colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else expressiveLightColorScheme()
+    // Left out, the motion scheme is MotionScheme.expressive(), the springier one.
+    MaterialExpressiveTheme(colorScheme = colorScheme, shapes = Shapes(largeIncreased = RoundedCornerShape(36.0.dp))) {
+        Surface(shape = MaterialTheme.shapes.largeIncreased, color = MaterialTheme.colorScheme.primaryContainer) {
+            Text("Expressive", modifier = Modifier.padding(24.dp), style = MaterialTheme.typography.headlineSmall)
+        }
+    }
+}

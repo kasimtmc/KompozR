@@ -378,3 +378,247 @@ fun f(): String {
         "{d:#?}"
     );
 }
+
+#[test]
+fn redundant_null_operators_on_smart_cast_values_warn_as_kotlin_does() {
+    // (stage 20) `!!` and `?:` on a value known not to be null — smart-cast after `x != null` or `x == null` with a
+    // jump, a lambda's non-null parameter —: Kotlin's warnings, the value itself in the Rust
+    let text = "\
+fun f(x: String?, y: String?): Int {
+    if (x != null) {
+        return x!!.length + (x ?: \"\").length
+    }
+    if (y == null) return 0
+    return y!!.length
+}
+fun g(x: String?): Int = x?.let { it!!.length } ?: 0
+fun h(x: String?): Int = x!!.length
+fun k(a: String?, b: String?): String = a ?: b ?: \"-\"
+";
+    let (d, rust) = diagnose_at(text, 1);
+    assert_eq!(
+        d,
+        [
+            "3:16: unnecessary non-null assertion (!!) on a non-null receiver of type `String`",
+            "3:30: elvis operator (?:) always returns the left operand of a non-nullable value of type `String`",
+            "6:12: unnecessary non-null assertion (!!) on a non-null receiver of type `String`",
+            "8:35: unnecessary non-null assertion (!!) on a non-null receiver of type `String`",
+        ],
+        "{d:#?}"
+    );
+    // (only `h`'s, on a nullable value, asserts)
+    assert_eq!(rust.matches("not_null").count(), 1, "{rust}");
+    // (a chain of elvis operators, the middle operand nullable: each its own, the last value the default)
+    assert!(rust.contains("\"-\""), "{rust}");
+}
+
+#[test]
+fn coroutine_builders_suspend_in_any_lambda() {
+    // (stage 20, Konrul's) a `launch { }`/`async { }` inside another lambda — an effect's callback, a click — is a
+    // coroutine: its calls to suspending functions are no error; nested either way with the other builders
+    // (`withContext`, `coroutineScope`, `LaunchedEffect`, `produceState`, a flow's `collect`, a `suspend` lambda
+    // parameter); a lambda kept in a coroutine is none
+    let text = "\
+@Kompozable
+fun Watch(app: ApplicationScope) {
+    val scope = rememberCoroutineScope()
+    val clip = LocalClipboard.current
+    ClipboardChangedEffect {
+        scope.launch {
+            val entry = clip.getClipEntry()
+        }
+        scope.async { clip.getClipEntry() }
+    }
+    Button(onClick = {
+        scope.launch {
+            withContext(Dispatchers.Default) { delay(1) }
+            coroutineScope {
+                launch { delay(2) }
+                async { delay(3) }
+            }
+            listOf(1, 2).forEach { delay(4) }
+            snapshotFlow { 1 }.collect { delay(5) }
+        }
+    }) { Text(\"a\") }
+    LaunchedEffect(Unit) {
+        listOf(1).forEach { launch { delay(6) } }
+        val f = { scope.launch { delay(7) } }
+        f()
+    }
+    val p = produceState(0) {
+        listOf(1).forEach { scope.launch { delay(8) } }
+        value = 1
+    }
+    Text(\"${p.value}\")
+}
+fun runIt(block: suspend () -> Unit) {}
+fun useIt(scope: CoroutineScope) {
+    runIt { delay(9) }
+    val g = { runIt { delay(10) } }
+    g()
+    scope.launch {
+        val h = { delay(11) }
+    }
+}
+";
+    let (d, rust) = diagnose_at(text, 1);
+    assert_eq!(
+        d,
+        ["39:19: `delay` suspends: call it from a coroutine (`LaunchedEffect`, `launch`, a `suspend fun`)"],
+        "{d:#?}\n{rust}"
+    );
+}
+
+#[test]
+fn launch_on_a_value_that_is_no_coroutine_scope() {
+    // (stage 20, Konrul's) `launch` on a value of a type that has none (an `ApplicationScope`): that error, its lambda
+    // still a coroutine (no error of each suspending call in it)
+    let text = "\
+@Kompozable
+fun Watch(scope: ApplicationScope) {
+    val clip = LocalClipboard.current
+    ClipboardChangedEffect {
+        scope.launch {
+            val entry = clip.getClipEntry()
+        }
+    }
+}
+";
+    let (d, rust) = diagnose_at(text, 1);
+    assert_eq!(
+        d,
+        ["5:9: `launch` isn't `ApplicationScope`'s: launch a coroutine on a `CoroutineScope` \
+             (`rememberCoroutineScope()`, `LaunchedEffect`'s)"],
+        "{d:#?}\n{rust}"
+    );
+}
+
+/// (stage 20) A statement whose value nothing uses, as Kotlin reports it: a function's name without its call an error
+/// (Kotlin's FUNCTION_CALL_EXPECTED; as any value too, `val f = listOf`), a class's name without a companion object an
+/// error (NO_COMPANION_OBJECT), a value — a local, a property, an object, a member, a literal, an operator's result —
+/// a warning (UNUSED_EXPRESSION), a lambda a warning (UNUSED_LAMBDA_EXPRESSION). A lambda's last statement is its
+/// value, a branch's too; a loop's and a function body's aren't.
+#[test]
+fn unused_expressions_as_kotlin_reports_them() {
+    let text = "\
+class Note(val title: String)
+object Store
+@Kompozable
+fun Screen(count: Int) {
+    LazyColumn
+    Text
+    Column {
+        Text
+        Text(\"a\")
+    }
+    count
+    Store
+    Note
+    Color.Red
+    count + 1
+    \"text\"
+    { Text(\"b\") }
+    val f = listOf
+    val g = remember { count }
+    for (i in 0..count) {
+        i
+    }
+    Box {
+        count
+    }
+    if (count > 0) {
+        count
+    }
+    count > 0 && remember { true }
+}
+fun helper(): Int {
+    helper
+    return 1
+}
+";
+    let (mut d, rust) = diagnose_at(text, 1);
+    // (in the text's order: the warnings are found before the body is written)
+    d.sort_by_key(|m| m.split(':').take(2).map(|n| n.parse::<u32>().unwrap_or(0)).collect::<Vec<_>>());
+    assert_eq!(
+        d,
+        [
+            "5:5: function invocation `LazyColumn(...)` expected",
+            "6:5: function invocation `Text(...)` expected",
+            "8:9: function invocation `Text(...)` expected",
+            "11:5: the expression is unused",
+            "12:5: the expression is unused",
+            "13:5: classifier `Note` does not have a companion object, and thus must be initialized here",
+            "14:5: the expression is unused",
+            "15:5: the expression is unused",
+            "16:5: the expression is unused",
+            "17:5: the lambda expression is unused: for a block, use `run { ... }`",
+            "18:13: function invocation `listOf(...)` expected",
+            "21:9: the expression is unused",
+            "32:5: function invocation `helper(...)` expected",
+        ],
+        "{d:#?}\n{rust}"
+    );
+}
+
+#[test]
+fn stage_20_gaps_translate_without_diagnostics() {
+    // (nested constructors give the local their type: `append` of the builder, not "can't tell which `append`";
+    // ui.graphics.shadow's Shadow by its radius; a const local with a policy; Int.sign; an API variant's field;
+    // a retained observer; a painter's hooks)
+    let text = "\
+val LocalLevel = compositionLocalOf(structuralEqualityPolicy()) { 3 }
+class Tracked : RetainObserver {
+    override fun onRetained() {}
+    override fun onEnteredComposition() {}
+    override fun onExitedComposition() {}
+    override fun onRetired() {}
+    override fun onUnused() {}
+}
+@Kompozable
+fun Forms() {
+    val tracked = retain { Tracked() }
+    val b = AnnotatedString.Builder()
+    b.append(\"x\")
+    val s = Shadow(radius = 4.dp)
+    val g = (-3).sign
+    val v = ColorMatrix().values[1].toInt()
+    val half = remember {
+        object : Painter() {
+            override val intrinsicSize: Size get() = Size(20f, 10f)
+            override fun DrawScope.onDraw() { drawRect(Color.Blue) }
+            override fun applyAlpha(alpha: Float): Boolean = false
+        }
+    }
+}
+fun edit(command: EditCommand): String = when (command) {
+    is EditCommand.CommitText -> command.text
+    else -> \"\"
+}
+";
+    let (d, rust) = diagnose_at(text, 1);
+    assert!(d.is_empty(), "{d:#?}");
+    let rust = rust.replace(' ', "");
+    assert!(rust.contains("pubstaticLocalLevel:"), "a static, not a thread-local: {rust}");
+    assert!(rust.contains("retain_observer(||"), "{rust}");
+    assert!(rust.contains("AnnotatedStringBuilder::new()"), "{rust}");
+    assert!(rust.contains("ShapeShadow(4.dp())"), "{rust}");
+    assert!(rust.contains("fnapply_alpha(&self,alpha:f32)->bool"), "{rust}");
+    assert!(rust.contains("EditCommand::CommitText{text,..}=>"), "{rust}");
+}
+
+/// (stage 20) `WallpaperColors` written bare is Android's `android.app.WallpaperColors`, graphics'
+/// `material_color::wallpaper::WallpaperColors`, as on Android: the wallpaper-color-scheme library's Linux watch is
+/// `WallpaperColorScheme`, so no import has to say which (it was a `by-import` name while the library's was
+/// `WallpaperColors` too).
+#[test]
+fn wallpaper_colors_bare_is_androids() {
+    let text = "\
+fun seed(colors: WallpaperColors): Color = colors.primaryColor
+fun hints(): Int = WallpaperColors.HINT_SUPPORTS_DARK_TEXT
+";
+    let (d, rust) = diagnose_at(text, 1);
+    assert!(d.is_empty(), "{d:#?}");
+    let rust = rust.replace(' ', "");
+    assert!(rust.contains("material_color::wallpaper::WallpaperColors"), "{rust}");
+    assert!(!rust.contains("wallpaper_color_scheme"), "{rust}");
+}

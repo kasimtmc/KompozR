@@ -11,6 +11,9 @@
 //! onValueChange, …)`), on foundation's `BasicTextFieldString` and `BasicTextFieldValue` — named before the field
 //! as Material's other overloads are ([`ClickableSurface`](crate::ClickableSurface)), `TextFieldValue` being the
 //! value's own type.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/TextField.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the indicator line's trait, made by `#[named]`, declares its methods with all their parameters)
 #![allow(clippy::too_many_arguments)]

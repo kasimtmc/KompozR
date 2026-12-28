@@ -1,0 +1,176 @@
+// Samples of kompoz-foundation's layouts (Box, Row, Column, the flow layouts, FlexBox, Grid), shown in the editors'
+// documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(Box)
+@Kompozable
+fun BoxSample() {
+    Box(modifier = Modifier.size(120.dp).background(Color.LightGray), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().padding(16.dp).background(Color.Cyan))
+        Box(Modifier.matchParentSize().padding(32.dp).background(Color.Yellow))
+        Text("Center", modifier = Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Sample(BoxWithConstraints)
+@Kompozable
+fun BoxWithConstraintsSample() {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val rectangleHeight = 100.dp
+        if (maxHeight < rectangleHeight * 2f) {
+            Box(Modifier.size(50.dp, rectangleHeight).background(Color.Blue))
+        } else {
+            Column {
+                Box(Modifier.size(50.dp, rectangleHeight).background(Color.Blue))
+                Box(Modifier.size(50.dp, rectangleHeight).background(Color.Gray))
+            }
+        }
+    }
+}
+
+@Sample(Column)
+@Kompozable
+fun ColumnSample() {
+    var centered by remember { mutableStateOf(true) }
+    val alignment: Alignment.Horizontal = if (centered) Alignment.CenterHorizontally else Alignment.Start
+    val arrangement: Arrangement.Vertical = Arrangement.spacedBy(8.dp)
+    Column(
+        modifier = Modifier.fillMaxHeight().clickable { centered = !centered },
+        verticalArrangement = arrangement,
+        horizontalAlignment = alignment,
+    ) {
+        Box(Modifier.size(40.dp, 80.dp).background(Color.Magenta))
+        Box(Modifier.width(40.dp).weight(1f).background(Color.Yellow))
+        Box(Modifier.size(80.dp, 40.dp).background(Color.Green))
+    }
+}
+
+@Sample(Row)
+@Kompozable
+fun RowSample() {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).background(Color.Red))
+        Box(Modifier.height(40.dp).weight(1f).background(Color.Yellow))
+        Box(Modifier.size(60.dp).background(Color.Green))
+    }
+}
+
+@Sample(Spacer)
+@Kompozable
+fun SpacerSample() {
+    Row {
+        Box(Modifier.size(100.dp).background(Color.Red))
+        Spacer(Modifier.width(20.dp))
+        Box(Modifier.size(100.dp).background(Color.Magenta))
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.size(100.dp).background(Color.Black))
+    }
+}
+
+@Sample(FlowRow)
+@Kompozable
+fun FlowRowSample() {
+    val tags = listOf("Kotlin", "Rust", "Compose", "Layouts", "Flow", "Material", "Desktop", "Android")
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 4,
+    ) {
+        tags.forEach { tag ->
+            Text(tag, modifier = Modifier.background(Color.LightGray, RoundedCornerShape(8.dp)).padding(8.dp, 4.dp))
+        }
+    }
+}
+
+@Sample(FlowColumn)
+@Kompozable
+fun FlowColumnSample() {
+    FlowColumn(
+        modifier = Modifier.height(200.dp).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        maxLines = 2,
+        overflow = FlowColumnOverflow.expandIndicator { Text("More") },
+    ) {
+        repeat(12) { index ->
+            Box(Modifier.size(60.dp, 40.dp).background(Color.Cyan), contentAlignment = Alignment.Center) {
+                Text("${index + 1}")
+            }
+        }
+    }
+}
+
+@Sample(ContextualFlowRow)
+@Kompozable
+fun ContextualFlowRowSample() {
+    val words = listOf("A", "row", "whose", "items", "know", "which", "line", "they", "are", "placed", "on")
+    ContextualFlowRow(
+        itemCount = words.size,
+        modifier = Modifier.width(240.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        maxLines = 3,
+    ) { index ->
+        val color = if (lineIndex % 2 == 0) Color.LightGray else Color.Yellow
+        Text(words[index], modifier = Modifier.background(color).padding(8.dp, 4.dp))
+    }
+}
+
+@Sample(ContextualFlowColumn)
+@Kompozable
+fun ContextualFlowColumnSample() {
+    ContextualFlowColumn(
+        itemCount = 20,
+        modifier = Modifier.height(160.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) { index ->
+        Box(Modifier.size(48.dp, 32.dp).background(Color.Cyan), contentAlignment = Alignment.Center) {
+            Text("$index:$indexInLine")
+        }
+    }
+}
+
+@Sample(FlexBox)
+@Kompozable
+fun FlexBoxSample() {
+    FlexBox(
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+        config = {
+            direction(FlexDirection.Row)
+            wrap(if (constraints.maxWidth < 600) FlexWrap.Wrap else FlexWrap.NoWrap)
+            justifyContent(FlexJustifyContent.SpaceBetween)
+            gap(8.dp)
+        },
+    ) {
+        Box(Modifier.size(120.dp, 48.dp).background(Color.Red))
+        Box(Modifier.height(48.dp).flex { grow(1f) }.background(Color.Green))
+        Box(Modifier.size(120.dp, 48.dp).background(Color.Blue))
+    }
+}
+
+@Sample(Grid)
+@Kompozable
+fun GridSample() {
+    Grid(
+        config = {
+            column(80.dp)
+            column(1.fr)
+            column(1.fr)
+            gap(row = 8.dp, column = 8.dp)
+        },
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(40.dp).background(Color.Gray).gridItem(row = 1, column = 1))
+        Box(Modifier.fillMaxWidth().height(40.dp).background(Color.Cyan).gridItem(row = 1, column = 2))
+        Box(Modifier.fillMaxWidth().height(40.dp).background(Color.Yellow).gridItem(row = 2, column = 3))
+    }
+}

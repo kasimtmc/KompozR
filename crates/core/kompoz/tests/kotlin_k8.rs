@@ -1,4 +1,4 @@
-//! (stage 17 K8) Kotlin K7 left as KompozR's errors or wrote another way (kt/k8_gaps.kt, kt/k8_media_import.kt),
+//! (stage 17 K8) Kotlin K7 left as KompozR's errors or wrote another way (kr/k8_gaps.kr, kr/k8_media_import.kr),
 //! run as Kotlin runs it: a data class of an open class whose properties its `init` blocks give their values (after
 //! the base's constructor); a nullable compared with a value, the value still usable after; the media player's
 //! `RepeatMode` beside the animations' (the prelude's) without a Rust `use`, by its member (`RepeatMode.ALL`) or by
@@ -18,12 +18,12 @@ fn shout(text: &str) -> String {
     format!("{}!", text.to_uppercase())
 }
 
-kompoz_file!("tests/kt/k8_gaps.kt");
+kompoz_file!("tests/kr/k8_gaps.kr");
 
 // (a module of its own: the file's import makes its `RepeatMode` the player's, as Kotlin's import does)
 mod imported {
     use kompoz::prelude::*;
-    kompoz::kompoz_file!("tests/kt/k8_media_import.kt");
+    kompoz::kompoz_file!("tests/kr/k8_media_import.kr");
 }
 
 fn data_class_of_an_open_class() {

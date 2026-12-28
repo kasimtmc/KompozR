@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE language>
+<!--
+  KompozR Kotlin: KompozR's Kotlin-syntax files (.kr, read by kompoz_file!), highlighted with Kate's own Kotlin
+  rules. A .kt file is JVM Kotlin (an Android app's own) and stays Kate's Kotlin, not KompozR's language server's.
+-->
+<language name="KompozR Kotlin" section="Sources" version="1" kateversion="5.79" extensions="*.kr"
+          mimetype="text/x-kompozr-kotlin" priority="20" indenter="cstyle" license="Apache-2.0" author="plyGround">
+  <highlighting>
+    <contexts>
+      <context name="Normal" attribute="Normal Text" lineEndContext="#stay">
+        <!-- (Kotlin's code context by its name: its first one only starts a file, falling through to it) -->
+        <IncludeRules context="Normal##Kotlin" includeAttrib="true"/>
+      </context>
+    </contexts>
+    <itemDatas>
+      <itemData name="Normal Text" defStyleNum="dsNormal"/>
+    </itemDatas>
+  </highlighting>
+  <general>
+    <comments>
+      <comment name="singleLine" start="//"/>
+      <comment name="multiLine" start="/*" end="*/"/>
+    </comments>
+  </general>
+</language>

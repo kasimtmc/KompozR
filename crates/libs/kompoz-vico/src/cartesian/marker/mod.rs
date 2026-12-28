@@ -203,7 +203,7 @@ impl PersistentMarkerScope {
 /// What the user did on a chart (Vico's `Interaction`), where (px on the canvas). By this name in Rust: Compose's
 /// `Interaction` (a press, a hover of an interaction source) is another.
 ///
-/// Kotlin: `plyg.kompozr.vico.Interaction`
+/// Kotlin: `dev.kompozr.vico.Interaction`
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum CartesianMarkerInteraction {
     Press(Offset),

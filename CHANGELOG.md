@@ -5,8 +5,2297 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### A long file name no longer lays the whole screen out wider than the window under SmoothScaling (stage 20)
+
+- Raf's phone grid (a 4-column `LazyVerticalGrid` of file cards under the phone's `SmoothScaling`, a name of 79
+  characters with no space) was laid out about 1.4 times the window's width — the bars too — and scrolled sideways,
+  its columns 145 px apart with only 3 shown; a name scrolled into view widened it, and it stayed wide after the name
+  had gone. The cause wasn't a measured size left outside its constraints (every parent counts a child's measured
+  size coerced into them, as Compose's `Placeable.width`, now pinned by tests in kompoz-ui and for Box, Row, Column
+  and the lazy list and grid) but the content's needs that `SmoothScaling` lays its content out at least at: a
+  text needed its longest stretch between line break opportunities whole — Compose's min intrinsic width, the whole
+  name — and the lazy grid's needs keep every item it has had composed. A stretch of more than 24 characters
+  (`kompoz_ui::layout::content_needs_word_limit`: past the longest words of the languages written with spaces, a
+  file's name, a link, a hash) is now no word: it breaks inside wherever it doesn't fit, as it is laid out, and needs
+  no room (kompoz-text's `min_intrinsic_width_of_words`, `longest_stretch_chars`); a text holding one is no label
+  kept whole for the window's least width either (a 63-character name asked for a window wider than the phone's).
+  Compose's intrinsics outside a content's needs are unchanged. Tests: kompoz-scaling's minimum (Raf's tree, still
+  and swiped), kompoz-text's paragraph, kompoz-ui's content_needs and measure, kompoz-foundation's layout; the guide's
+  part 3 and docs/limits.md (EN and TR) say it.
+
+### Another app opened by its package name, and the packages an app sees in its manifest (stage 20)
+
+- `open_app(package_name) -> OpenAppResult` (Kotlin: `openApp(packageName)`; kompoz-ui's shell, in the prelude)
+  opens another installed app the way the launcher does: on Android `getLaunchIntentForPackage` started with
+  `FLAG_ACTIVITY_NEW_TASK` and no extras (KompozServices' `openApp`), so a running app comes to the front as it was
+  left — what a downstream app needs to bring the app it has just messaged forward. `Opened`; `NotFound` (not
+  installed, not visible to the app, no launcher activity, `ActivityNotFoundException`); `Failed(reason)` (a
+  `SecurityException` …, or a name that isn't a package name, refused on every platform before the system is asked);
+  `Unsupported` on the desktops and the web (`ShellBackend::open_app`'s default). Answered at once, on the UI thread.
+- The manifest standard has an app's `[package.metadata.kompoz.android.queries] packages = ["com.example.gallery"]`:
+  the other apps it sees on Android 11+ (package visibility), checked as package names, each once
+  (`cargo xtask manifests --check`). kompoz-api-index's `manifest::App::android_manifest` makes the app's manifest
+  part of it (`<queries>` with a `<package>` each), merged after the project's own manifests; the showcase's Gradle
+  settings write the same part (build/kompozr-manifest/AndroidManifest.xml, merged by app/build.gradle.kts), so
+  `./gradlew` alone, Android Studio and CI build it too. Never `QUERY_ALL_PACKAGES`. The kompoz tool's side (its
+  build without Gradle, `kompoz new --android`'s settings, `kompoz package android --check`) is on its branch
+  `s20-open-app`, pinned in xtask/kompoz-tool.toml (9e2a77c5: its showcase template follows these Gradle files).
+- The showcase names `com.android.settings` and opens it from the platform services section ("Ayarlar'ı aç");
+  `cargo xtask android open-app-check` reads the APK's `<queries>` (aapt2), then runs the showcase's open-app check
+  on a device (a package that isn't installed: `NotFound`; a name that isn't one: `Failed`; Settings: `Opened`, then
+  the activity resumed). The guide's part 10 ("Another app opened", a Kotlin and a Rust example tested headless with
+  a platform of the test's), the manifest reference and docs/limits.md (EN and TR) say it.
+
+### Typed JSON: `@Serializable` types, `Json.encodeToString(value)`, serde_json's text (stage 20)
+
+- kompoz-json has kotlinx.serialization's typed JSON for a Rust app's own types: `#[derive(Serializable)]` (in
+  kompoz-macros, re-exported by kompoz-json and the prelude), `Json.encode_to_string(&value)`,
+  `encode_to_json_element`, `Json.decode_from_string::<T>(text)`, `decode_from_json_element` and their `try_…`
+  forms. A struct is an object of its properties in order, a newtype struct its field (a value class), an enum of unit
+  variants its entry's name, an enum with fields a sealed class (the class discriminator first, then the variant's
+  properties; `V(Inner)` has `Inner`'s); numbers, strings, `bool`, `char`, `Option`, lists, sets, maps (keys as
+  primitives' texts), boxes, the elements, paths and socket addresses are built in. The attributes are kotlinx's
+  annotations — `#[serial_name]`, `#[json_names]`, `#[transient]`, `#[default_value]` / `#[default_value(expr)]`
+  (a default value; on a struct, `Self::default()`'s), `#[encode_default]` / `#[encode_default(never)]`,
+  `#[json_class_discriminator]`, `#[json_ignore_unknown_keys]` — and KompozR's `#[serial_names("snake_case")]`,
+  `#[default_deserializer]` (serde's `#[serde(other)]`, a module's default deserializer) and `#[sealed]`. A type
+  written another way implements `Serializable` by hand through `JsonEncoder` / `JsonDecoder`
+  (`SerializationException`). An error is a `JsonDecodingException` at the value's place in the text with its path
+  (kotlinx's messages: a missing field, an unknown key, an unknown subclass or entry).
+- `Json { … }` gains `encodeDefaults`, `explicitNulls`, `ignoreUnknownKeys`, `classDiscriminator`,
+  `coerceInputValues`, `useAlternativeNames` and `decodeEnumsCaseInsensitive`, and `json.configuration()`
+  (`JsonConfiguration`).
+- Wire compatibility with serde_json, for an app moving from serde (Konrul): for the shapes it uses (internally tagged
+  enums, unit enums renamed, `#[serde(other)]`, defaulted fields, `skip_serializing_if` of a default, `Option`, `Vec`,
+  maps, nested structs) the compact and the two-space pretty text are byte for byte serde_json's, and serde_json's
+  text reads back; floats are laid out as serde_json lays them out (`1.0`, `0.00001`, `1e+16`, a tie to the even
+  digit), checked against serde_json on random values (20 000 of each kind in the suite). docs/reference has the
+  typed JSON's page (English and Turkish) with serde's attributes beside these and where the texts differ (`NaN`, a
+  `HashMap`'s order).
+- Breaking: `Json::encode_to_string`, `try_encode_to_string`, `decode_from_string` and `try_decode_from_string` take
+  a `Serializable` value (an element is one) as kotlinx's reified forms do; the forms with an element serializer are
+  `encode_to_string_with(JsonElement::serializer(), &e)`, `decode_from_string_with` and their `try_…_with`, as
+  savedstate's `…_with` are. The Kotlin syntax's `encodeToString(serializer, value)` goes to them as it did.
+
+### kompoz-json in Rust's own forms: json_of!, an object changed through its copy, reads that never panic (stage 20)
+
+- `json_of!` writes an element as JSON (`json_of!({ "id": id, "params": { "online": true }, "fields": [a, b] })`),
+  what kotlinx's `buildJsonObject` / `buildJsonArray` build: objects, arrays, nesting, `null`, trailing commas, keys
+  of any text expression, and any value that becomes an element. In `kompoz::prelude`. Named `json_of!`, not
+  `json!`, so an app moving from serde_json can have both while it moves.
+- More of Rust's values become elements (`Into<JsonElement>`, so `put`, `add` and `json_of!` take them): `Cow<str>`, a
+  reference to any value that does (`&u64`, `&String`, `&JsonElement`), any `Option` of one (none is `JsonNull`), a
+  `Vec`, a slice and an array (an array), a `HashMap` or `BTreeMap` with text keys (an object); `JsonObject::from`
+  a map and `JsonArray::from` a `Vec`. The conversions of `Option`s and references are one generic impl each where
+  there were one per type.
+- Changing, as Kotlin changes a read-only map: `JsonObject::to_mutable_map()` (Kotlin's `toMutableMap()`; and
+  `into_mutable_map()`, no copy where nothing else shares the object) gives a `MutableJsonObject` (`put`, `put_all`,
+  `remove` keeping the others' order, `get`, `get_mut`, `contains_key`, `clear`, `m["k"] = v`), an object again with
+  `into_json_object()`; `JsonObject::plus` / `minus` (Kotlin's `obj + (k to v)`, `obj - k`), `JsonArray::plus`,
+  `to_mutable_list` / `into_mutable_list`. The elements stay immutable and shared.
+- Reading without a panic: `Index` of `&str` and `usize` on `JsonElement`, of `&str` on `JsonObject` and of `usize` on
+  `JsonArray` give `JsonNull` for a missing member, an index out of range or a step into a primitive
+  (`e["a"]["b"][0]`; a range of an array is still its slice's). `JsonElement` has kotlinx's `jsonPrimitive.…OrNull`
+  readers itself (`content_or_null`, `int_or_null`, `long_or_null`, `double_or_null`, `float_or_null`,
+  `boolean_or_null`), the JSON type's (`as_str`, `as_i64`, `as_u64`, `as_f64`, `as_bool`) and `is_object`,
+  `is_array`, `is_string`, `is_number`, `is_boolean`.
+- The guide's JSON section has Rust's forms and a table from each of serde_json's `Value` calls to kompoz-json's.
+
+### The fourth combined CI run's Windows failures: a backdrop taken back, a language and a variant at once (stage 20)
+
+- Windows: a decorated transparent window's backdrop taken back (`Window(transparent = true, backdrop = …)`, then
+  `WindowBackdrop.None`) leaves DWM's system backdrop none. The window then got the system's caption, whose Mica is
+  an opaque window's, so the material came straight back (`DWMWA_SYSTEMBACKDROP_TYPE` still Mica). The caption has
+  Mica only on an opaque window; a transparent one whose backdrop is taken back has the caption in KompozR's title
+  bar's colors, and a backdrop asked again puts the caption's colors and the corners back to DWM's own. The backdrop
+  tests run the whole cycle (Mica, none, another material, none).
+- Media Foundation: an audio language chosen and a variant change at once (`select_track` of an `a:` track and of a
+  `v:` track, or `clear_track_selection(VIDEO)`) always land and play on, in either order, as Media3 applies a track
+  selection made during a reload after it. The stall itself was a deadlock: the engine's notification of its tracks
+  changed (`MF_MEDIA_ENGINE_EVENT_TRACKSCHANGE`, sent as an audio switch applies, while the engine holds its own lock)
+  read the tracks under the tracks' report lock, which the render thread held right after the switch while it read
+  the engine's streams (waiting on the engine's lock): playback stopped there, the render thread and the engine's
+  shutdown with it. The notification now only tells the render thread, which reads and reports the tracks. A source
+  is no longer opened again while an audio switch is in flight
+  (`ApplyStreamSelections` reconfigures the engine on its own threads; opening another source meanwhile left HLS stuck
+  where it was taken back, and its release with it): the variant waits until the switch has landed. The language
+  chosen is kept through the source opened again, found there by its language (or its place), and switched to once
+  playback goes on from where it was; the source plays on as the session does at that moment (a pause meanwhile
+  holds). A release never hangs on a stuck engine: the render thread and the engine's shutdown are waited for a
+  bounded time (the engine shut down on a thread of its own; if it doesn't finish, the session's media sources are
+  shut down, Media Foundation's way out of a session stuck on its source, and if it still doesn't, it is left to its
+  thread and the release returns). CI's `hls_variants_are_video_tracks` (playback stuck after the language and the
+  variant, then the release hung to the deadline) is its test, with `hls_audio_choice_outlasts_a_variant_change` and
+  `dash_audio_choice_outlasts_a_variant_change` (both orders, the language checked, the release timed).
+
+### The fourth combined CI run's Linux failure: a fragmented MP4's fragment read from the wrong place (stage 20)
+
+- CI's `a_clip_is_streamed_as_fragmented_mp4_piece_by_piece_while_it_is_exported` read 75 of the 90 pictures back
+  (reproduced here, about one run in 13, with x264enc, avenc_aac and the pictures converted on the CPU, as on CI).
+  The cause is GStreamer's `qtdemux` (1.28.2 on CI, 1.28.9 here): reading a fragmented MP4 from a file, it looks for
+  the next `moof` ahead of time, and a flushing seek landing while it looks leaves it pointing at the `mdat` before;
+  the next fragment, found from there, takes that stale place as its default-base-is-moof base, so its samples are
+  read from the previous fragment's bytes (the decoder refuses them: 15 pictures, or half a second of sound, lost).
+  The read-back's seek to 0 right after opening landed there now and then.
+- KompozR's fragmented MP4 muxer (`FragmentedMp4Muxer`, Android's and Linux's) ends a file with its index, an `mfra`
+  (a `tfra` per track: each fragment's `moof` offset and first sample's time; its `mfro`), as FFmpeg's and
+  GStreamer's muxers end a fragmented file. A reader of the file seeks by it; `qtdemux` takes a seek's fragment from
+  it rather than from its look-ahead. The stream doesn't get it (`FragmentOutput::finish_with_index`: the file alone).
+- Pictures reordered by B-frames are each shown after they are decoded: the composition offsets are raised by the
+  first fragment's deepest reordering and the video track's edit list starts there (the first picture still shown at
+  0), as FFmpeg's and GStreamer's muxers write them, where Media3's negative offsets left each reader its own shift
+  (`qtdemux` moves the video by each run's most negative offset). The initialization segment is written just before
+  the first fragment, when that delay is known.
+- Linux's decoders (`LinuxExport::open_video` / `open_audio`) don't seek to where they already are: a seek to the
+  first sample or before, while nothing was pulled since opening, starts from the prerolled sample without a flush
+  (the transformer seeks every decoder to its clip's start as it opens it).
+- Tests: the muxer's offsets and edit list with B-frames (a later fragment reordering deeper), its index in a file
+  and not in the stream; the Linux export's fragments shown after they are decoded, the file's `mfra`, and its
+  read-back sought back to 0 after a few pictures. Locally 800 runs of the CI test with CI's encoders, and 1000
+  read-backs of the old file (17 short) against the new one (none short).
+
+### A file name's '#' and '?' kept: only a URL has a query and a fragment (stage 20)
+
+- `kompoz_mime::guess_content_type_from_name` (and `FileType::of_file_name` / `FileType::of`, which use it) drops a
+  query and a fragment only from a URL with a scheme (`https://`, `content://`, `file:///`). A plain name or path
+  keeps every character: `Sinfonia #20.flac`, `Track #3.mp3` and `what?.pdf` are valid file names on every platform,
+  and they were cut to `Sinfonia `, `Track ` and `what`, which made them Unknown. The whole-name table (`Makefile`)
+  and the double extensions (`.tar.gz`) are unchanged.
+
+### stop() of a live stream closes its connection; play() opens it anew (stage 20)
+
+- `MediaPlaybackState::stop()` (and so `VideoPlayerState.stop()`, `AudioPlayer::stop()` and a media session's Stop)
+  of a media that can't be sought in (`is_seekable` false: a live stream served as one progressive fragmented MP4,
+  no length and no ranges) only paused it and asked for a seek to 0 that an unseekable media skips: its session and
+  its connection stayed open, read on up to 8 MiB ahead, so a producer streaming to it (a phone to a desktop that
+  encodes as it is read) never saw the client go. Now such a stop releases the session, as Media3's
+  `ExoPlayer.stop()` releases the media and its loading: the connection closes at once, the item and the playlist
+  stay (`has_media` as it was, position 0, not playing, the tracks empty, no error), the released session's events
+  are ignored, and `play()` opens the current item anew from its start — a live stream's live edge, a new
+  connection —, loading meanwhile (Media3's `prepare()` after `stop()`); any other open (`next`, a new playlist)
+  opens what it asks for. A media still opening (its seekability not known yet) is released by `stop()` the same
+  way. A seekable media keeps its session on `stop()` as before (paused at its start, its first frame shown, played
+  again at once: Nucleus's contract; Media3 releases every media on `stop()`, but a seekable one has a start to go
+  back to and nothing is held open behind it).
+- KompozR's software engine keeps a progressive stream for its release before it reads the media's header, and the
+  MediaCodec engine before its extractor does (and before a restart's): a session released while the header was
+  awaited (a producer not started yet) closed its connection only once the header came; now at once.
+- Every engine's release closes the connection: the MediaCodec engine's closes the stream and Java's connection
+  (`httpClose`), the software engine's closes the stream (the platform's HTTP client cancelled), ExoPlayer's is
+  `ExoPlayer.release()`, GStreamer's sets the pipeline to `NULL` (its HTTP source's read cancelled), Media
+  Foundation's and AVFoundation's tear their sessions down.
+- Tests: the state's contract tests (a stop of an unseekable media releasing its session on the queue, the position
+  0 at once, the released session's events ignored, play() opening a new session and playing it without a seek; a
+  stop while opening releasing it, a seekable media keeping its session, `next` after such a stop); the software
+  engine through a state, a live fragmented MP4 served by a client of the test's own that holds the connection open
+  after the first fragment: the connection closed within 2 s of `stop()`, `play()` a second request and playing,
+  and a stop while the header is withheld closing the waiting connection. The guide's "A live stream served as one
+  file" (en, tr) and the players' `stop()` docs.
+
+### The second combined CI run's Media Foundation and macOS context menu failures (stage 20)
+
+- Media Foundation: an audio stream asked for (another language) is never selected while the source is being opened
+  again for a variant chosen or the adaptive choice back (`select_track` of a `v:` track, `clear_track_selection`):
+  the session stays ready meanwhile, and the render thread (or `play`) applied the selection while the engine was
+  still resolving the new source's streams, which left it stuck before it could play (no CANPLAY; the session's
+  release then waited on it). The audio stream is switched to once the source opened again can play and its resume
+  seek has landed. CI's `dash_variants_are_video_tracks` (French chosen, then the variant cleared at once) is its test.
+- Tests: macOS's platform context menu test runs its script in real time from the right click (`realtime`): the
+  app's delays (the menu seen still shown after 1.5 s, closed half a second later) ran in the script's virtual time,
+  1/60 s a frame however long it took, against the script's four real seconds of sleep, so a slow machine's frames
+  (CI's) quit the app before it closed the menu.
+
+### The second combined CI run's failures: Miri, Windows, the web and the emulator (stage 20)
+
+- Windows: a decorated transparent window opened with a backdrop (`Window(transparent = true, backdrop = …)`) has the
+  system's frame round its DirectComposition content — the standard caption, its buttons and resizing borders, the
+  material under the caption and the client area alike —, as the backdrop's documentation already said: it had
+  KompozR's own title bar, the frame being chosen without the backdrop. Its hit test asks Windows for the frame first
+  (never let through), its caption stays the system's when the backdrop is taken back, and Windows' menu bar isn't
+  put on it (no GDI surface to draw it on: the app draws its menus).
+- Miri: a linked section has no entries under Miri (its interpreter links nothing; the bounds' symbols are extern
+  statics it doesn't support), so a test reading one no longer stops the run; the runtime's test of the linked Kotlin
+  names checks the linking outside Miri.
+- Tests: the runtime's tests hold the wall clock still where they need an instant, not the real one
+  (`clock::with_wall_clock_at`, a test's own: a date format made in a zone's daylight-time test reads the clock for
+  its two-digit years' start, which Miri's isolation forbids); the hexadecimal floats' test writes its powers of two
+  exactly (Miri adds noise to `powi`); the styles' test of `java.text.DateFormat` writes the locales' own clocks
+  where Windows' user's time format would choose (a test's own switch), and the doctests of `DateFormat` and of
+  `text_format` say the user's 24-hour clock; kompoz-ui's date format test expects the system's own clock where the
+  platform says nothing (Windows' time format). kompoz-api-index's discovery tests write dep-info files whose
+  sources are joined as paths (Windows' canonical paths are verbatim ones, where `/` is no separator). Windows' window
+  tests: an undecorated window's resize band is the app's handles (`set_window_hit_areas`, as the app core places
+  them), DWM's non-client rendering read back by `DWMWA_NCRENDERING_ENABLED` (the policy is set only), the decorated
+  backdrop's test left to KompozR's title bar where the window is layered (wine).
+- `cargo xtask web test`: the showcase's touch scenario expects smart selection (Compose's `isSmartSelectionEnabled`,
+  on by default): a long press in the e-mail field's address selects all of it, so the toolbar has no Select All and
+  Copy and Paste carry the whole address.
+- `cargo xtask android audio-check` finds the test's program in either of cargo's build folder layouts (`deps`, or
+  the new layout's `build/<package>/<hash>/out`, what CI's cargo makes), honouring `CARGO_BUILD_BUILD_DIR`.
+
+### An export streamed as fragmented MP4 while it is made, started fast from a position (stage 20)
+
+- Konrul's request: a desktop video shrunk live to 720p H.264 and AAC and sent over HTTP to a phone, from where the
+  phone asks. The media transformer writes fragmented MP4 (ISO 14496-12's movie fragments, as CMAF and HLS's fMP4
+  hold them) as Media3 does, with its names: `Transformer::Builder().set_muxer_factory(…)` (Kotlin
+  `setMuxerFactory`) takes `InAppFragmentedMp4Muxer::Factory(fragment_duration_ms)` (Kotlin
+  `InAppFragmentedMp4Muxer.Factory(fragmentDurationMs)`, 2 s by default as Media3's
+  `DEFAULT_FRAGMENT_DURATION_MS`) or `InAppMp4Muxer::Factory()` (the default, an MP4 file). The output is the
+  initialization segment (`ftyp`, `moov` with `mvex`), then fragments (`moof`, `mdat`), each starting at a key frame:
+  the video is encoded with a key frame each fragment duration.
+- KompozR's own: `Transformer::start_to_stream(composition, stream)` writes it to an `impl Write + Send` of the app's
+  (a socket, an HTTP response's body, a channel's sender), `start_to_file_and_stream` to a file and the stream at
+  once. Each piece — the initialization segment, then each fragment — is written whole in one `write_all` and
+  flushed on the export's thread as soon as it is made, so a server sends it at once and a player starts while the
+  export runs. A stream that refuses a piece (the client gone) ends the export with `ERROR_CODE_MUXING_FAILED` and
+  its error; `cancel()` stops it as before.
+- Each platform's writer: on Android and Linux KompozR's own fragmented MP4 muxer (kompoz-media-engine's
+  `FragmentedMp4Muxer`, as Media3's `InAppFragmentedMp4Muxer` is Media3's own: MediaMuxer and GStreamer's `mp4mux`
+  write no fragments an app can have as they are made) over the encoders' samples — MediaCodec's (the sound
+  encoder's priming in the track's edit list, on every Android version), GStreamer's taken from app sinks after
+  their parsers; on Windows Media Foundation's fragmented MP4 sink (`MFTranscodeContainerType_FMPEG4`) writing into
+  a byte stream of the export's, a fragment from each key frame (`CODECAPI_AVEncMPVGOPSize`); on macOS 11 and later
+  AVAssetWriter's segment output (`initWithContentType:`, Apple's HLS profile, `preferredOutputSegmentInterval`)
+  handing each segment to a delegate (before macOS 11 a fragmented export fails saying so). The web has no export
+  yet: the reference says what it could do (WebCodecs' encoders into KompozR's muxer).
+- kompoz-media-engine: `fragmented_mp4::FragmentedMp4Muxer` (fragments cut at video key frames, the samples'
+  decode times from their presentation order with composition offsets, sound alone cut by duration) and
+  `FragmentOutput` (a file and/or a stream, each whole piece handed on, a stream's failure kept); the MP4 writer's
+  tracks take Opus (`dOps`), their turn (the `tkhd` matrix), their colours (`colr` nclx) and an edit list;
+  `hevc_config`, `opus_config`, `video_codec_of_parameter_sets` and `length_prefixed` make sample entries and samples
+  of encoders' output. The export contract's `SinkSettings` says where its output goes (`output: SinkOutput`: an
+  MP4 file's path, or fragmented MP4 to a `FragmentOutput` in fragments of a duration) instead of a path.
+- A clip's start (`ClippingConfiguration::set_start_position_ms`) seeks to the key frame before it on every platform
+  (GStreamer's key-unit seek snapping before, MediaExtractor's previous sync sample, Media Foundation's source reader,
+  AVAssetReader's time range): only the pictures from that key frame on are decoded, then those before the start
+  dropped before they are drawn. Now tested: on Linux a clip 8.5 s into a 10 s video decodes about 60 pictures for its
+  45, not 300; the fake platform's decoder is sought once and decodes from the key frame before the start.
+- Tests: the box structure (key frames' fragments with their sound, pictures out of order decoded in order and shown
+  at their times, sound alone, whole pieces however the bytes come, an encoder's parameter sets as `avcC`); the
+  transformer over a fake platform (the factory and the stream make the export fragmented, file and stream the same
+  bytes, the stream's failure the output's error and the file deleted); Linux end to end (the clip streamed while
+  it is exported, its fragments handed on before its last picture is written, the file the stream's bytes, read back
+  by GStreamer; Opus and a turned picture in fragments); Windows' and macOS' fragmented export in CI's platform
+  export test; the showcase's transformer check takes `from=`, `fragments=` and `stream=` for a phone.
+- Docs: the guide's "Editing and exporting video" (English and Turkish), a fragmented MP4 reference page, the limits.
+
+### A live stream served as one progressive fragmented MP4 over HTTP: played as it arrives, unseekable (stage 20)
+
+- Sergi's need: a live desktop video (Konrul's) served as one fragmented MP4 (CMAF: H.264 and AAC) over plain HTTP,
+  with no `Content-Length` (or in chunks), its end unknown and no byte ranges served, the app seeking by opening the
+  URL again with another start (`?start_ms=…`). KompozR's MediaCodec engine read every http(s) media range by range on
+  a new connection each (Java's connection always asking for a `Range`), so such a server restarted its stream for
+  every block. Now the first request asks for no range (as Media3's), and a server that tells no length or serves no
+  ranges is read on that one connection as the stream arrives (kompoz-media-engine's `progressive` stream: its first
+  2 MiB kept, read no further than 8 MiB ahead of its readers, what is far behind them dropped, a read waiting for its
+  bytes, closed with the session); a media of known length whose server serves ranges is read by ranges as before.
+- The MediaCodec engine plays it through the NDK's MediaExtractor over that stream (its size unknown), and KompozR's
+  software engine on every platform through its own MP4 demuxer, which reads a fragmented MP4 fragment by fragment as
+  its `moof`s arrive (`SourceNext::Pending` while bytes are awaited, so the picture keeps being presented) and needs no
+  sample tables and no file end; the platforms' HTTP clients hand a body over as it arrives (`MediaHttp::stream`:
+  libcurl's write callback, WinHTTP's reads, NSURLSession's data delegate).
+- Such a media is ready with no duration (`duration_ms` 0, Media3's `C.TIME_UNSET`) and isn't seekable: the new
+  `MediaInfo::seekable` and `MediaPlaybackState::is_seekable` (Kotlin's `isSeekable`) are Media3's
+  `isCurrentMediaItemSeekable` (ExoPlayer's own answer passed on), `seek_to`/`seek_to_millis` leave an unseekable
+  media where it is, and a replay or loop opens it anew from its start (Media3 treats every seek into an unseekable
+  media as one to its start). The MediaCodec engine reports buffering while its bytes are awaited; a media ends where
+  the server closes the connection, and a released session closes the stream at once (a read waiting on it ends).
+- API: `MediaInfo::seekable`, `MediaPlaybackState::is_seekable`, `HttpHead`, `HttpBodySink`, `MediaHttp::stream`
+  (provided: the whole body at once), the `progressive` module (kompoz-media-engine); `ByteSource::is_progressive`,
+  `another_reader`, `has_arrived`, `close` (kompoz-video, provided); `VideoDemuxer::is_progressive`.
+- Tests: the progressive stream (reads waiting for their bytes, the header kept, back-pressure, the last reader closing
+  it, a body of no length and a ranged one told apart by their headers); a fragmented MP4 (VP9 and Opus) served by a
+  local server in chunks with no length and no ranges, a fragment held back: the software engine shows its first
+  fragment's pictures and moves before the rest is sent, is ready with no duration, unseekable, ends where the server
+  closes, asks for no range, a seek asking the server anew from the start, a release while a read waits ending at
+  once; libcurl handing a chunked body over as it arrives and a cancel ending it; the Android media check
+  (`cargo xtask android media-check`, both engines) plays a live H.264 and AAC fragmented MP4 from a server of the
+  xtask's sending a fragment every 500 ms in chunks, failing the check for any request with a range. The guide's "A
+  live stream served as one file" (en, tr); the limits (en, tr).
+
+### The first combined CI run's display, packaging and web failures (stage 20)
+
+- A floating undecorated window with a shadow of KompozR's opened at a position (`WindowPosition::Absolute`) is placed
+  with the room for its shadow outside that position on Windows and X11, as `set_position` and `window_position`
+  already had it: the window itself was off by the room (the HWND or X window put where the window was meant to
+  be), and X11 told its state a position moved by the room.
+- X11: a window opened at a position of the app's own (`WindowPosition::Absolute`, not `PlatformDefault`) tells it
+  in its WM_NORMAL_HINTS as the user's (ICCCM's USPosition | PPosition with x and y, as AWT and GTK ask for it)
+  before it maps, so that window managers keep it: KWin and others placed it themselves (KWin centred it).
+  `set_position` keeps the hints following, a tray panel's place and picture-in-picture's are told through the same
+  helper (a tray panel's size bounds no longer dropped by it).
+- X11: a decorated window's position, asked for and told back (`window_position`, `WindowState.position`), is its
+  window manager's frame's top left, as Compose's (AWT's) and as Windows and macOS already had it: told back, it was
+  the X window's inside the frame (28 px lower under KWin's decoration). The frame's extents are EWMH's
+  `_NET_FRAME_EXTENTS`, followed as the window manager sets and changes them; asked for, ICCCM's default
+  NorthWestGravity already has the window manager put the frame where the window is asked to be. A window coming back
+  from picture-in-picture goes back to its frame's place.
+- Tests: X11's backdrop test knows the room round an undecorated window from the frame style's default shadow
+  (`window_shadow_insets`), checked against `_GTK_FRAME_EXTENTS` where there is xprop (CI's bare Xvfb has none, so
+  the room was taken for none). X11's shaped window opened at a position: its state's position and, where there is
+  a window manager and xprop, its WM_NORMAL_HINTS place checked, with no window manager (CI's bare Xvfb) and under
+  KWin, then moved by a click; X11 display tests of an undecorated and a decorated window at a place of their own
+  (the X window's place on the screen, the frame's told back, the hints) and moved, run under KWin's Xwayland and
+  with no window manager. Windows' click-through test's window behind the app's isn't activated by the click
+  (`WS_EX_NOACTIVATE`, `MA_NOACTIVATE`): activated, it was raised above the app's window, so the pointer over the
+  app's square found it.
+- CI: the windows-dist job installs the pinned kompoz tool (`cargo xtask tool install`) that `cargo xtask
+  windows-dist` runs. `cargo xtask web test`: an app's page is read where the kompoz tool puts it,
+  `target/web/<package>/` (the Counter's session run looked in `target/web/counter-session/`).
+
+### A video's thumbnail and a media's probe from any thread: the platform's engine is the process's (stage 20)
+
+- Konrul's bug: `load_video_thumbnail` (Kotlin's `loadVideoThumbnail`) called on a worker thread waiting for it with
+  its own `block_on` was always none. The platform's engine maker was the UI thread's (a thread-local set as the
+  platform started), so any other thread silently got the engine on the clock (`ClockedEngine`), which decodes no
+  platform format. The platform's engine is now the process's (`set_platform_playback_engine_factory`, a
+  `PlatformEngineFactory`: `Send + Sync`, set once as the platform starts — GStreamer, Media Foundation, AVFoundation,
+  MediaCodec or ExoPlayer, the web's, the headless platform's), every thread making its engine with it: a thumbnail
+  decoded and a media probed on a thread of the app's own go through the same engine as the UI thread's players, as
+  Android's `MediaMetadataRetriever` works on any thread. The frame decoders and probers were already `Send + Sync`
+  and decode on whichever thread calls them (Android's attach it to the JVM). A thread's own maker
+  (`set_playback_engine_factory`, a test's engine) still comes first, on that thread only.
+- Never a stand-in engine: with no platform started, the clock's engine stays only where it is meant (a thread of a
+  KompozR host or a coroutine of KompozR's: a test rule's, stage 19); any other thread gets an `UnavailableEngine`
+  saying the platform hasn't started (`NO_PLATFORM_ENGINE`), logged once: a thumbnail is none, a probe tells what
+  KompozR reads itself.
+- `probe_media` on a thread of the app's own: a session it opens for what KompozR's reader doesn't tell is timed by the
+  wall clock there (a coroutine's dispatcher otherwise, a test's virtual clock), opened on that thread where the
+  engine's sessions run on threads of their own (GStreamer, Media Foundation, AVFoundation, MediaCodec, KompozR's),
+  and on the engine's one thread where it has one (`PlaybackEngine::session_thread`, a `SessionThread`: ExoPlayer's,
+  Java's main thread), parked, read and released there. One session at a time on a thread.
+- API: `set_platform_playback_engine_factory`, `PlatformEngineFactory`, `SessionThread`,
+  `PlaybackEngine::session_thread`, `NO_PLATFORM_ENGINE` (kompoz-media-engine), `Dispatcher::try_current`
+  (kompoz-coroutines) are new; the platforms set theirs with the new call; `has_playback_engine_factory` also counts
+  the platform's.
+- Tests: a thumbnail on threads of their own with a plain `block_on` (kompoz-media-player's `any_thread`: none before
+  the platform, the platform's engine's frame, many threads at once, a thread's own engine first); the headless
+  platform's and GStreamer's engines as their platforms install them (kompoz-media's `any_thread`: the software
+  fixtures' frames on threads at once, the colour bars' H.264 by GStreamer alone, `probe_media` of a file and of an
+  MPEG-TS file through a GStreamer session opened on the worker); the UI thread's paths as before. The guide's "A
+  video's cover" (en, tr) and "Testing".
+
+### A video's cover: the key frame nearest a time, on every platform (stage 20)
+
+- `load_video_thumbnail` (Kotlin's `loadVideoThumbnail`, kompoz-media-player's; Nucleus's) takes
+  `seek_mode: SeekMode = SeekMode::EXACT`, Konrul's request for its gallery's covers of desktop videos:
+  `SeekMode::CLOSEST_SYNC` gives the key frame nearest the time with that frame alone decoded (Android's
+  `MediaMetadataRetriever.OPTION_CLOSEST_SYNC`), `EXACT` the frame containing it as before. It was already one
+  function on every platform (Linux, Windows, macOS, Android, headless, web), fitted to `max_size` with its pixels'
+  shape and the container's turn applied; each engine now finds the key frame and decodes it alone: GStreamer, for a
+  file KompozR's demuxer reads, by its coded frames (`software_video::key_frame_near`) then an accurate seek to it
+  (GStreamer's key-unit seek snaps by the container's index: a WebM whose one cue point is its start gave its first
+  frame), else a key-unit seek snapping to the nearest; Media Foundation and AVFoundation by reading the compressed
+  samples around the time (the session's search, now one function shared with the thumbnail: `nearest_key_frame`,
+  `closest_key_frame_of`), then the frame at the key frame's own time; MediaCodec by `SEEK_CLOSEST_SYNC`, ExoPlayer's
+  `MediaMetadataRetriever` fallback by `OPTION_CLOSEST_SYNC` (`KompozMediaPlayer.thumbnail` takes `closestSync`);
+  KompozR's decoders (`software_video::decode_frame(source, us, mode)`) by their demuxer's key frames; the web's
+  element by `fastSeek`, its worker's decoders as KompozR's. A Media Foundation thumbnail at a frame's own time now
+  stops there (one frame decoded, not two).
+- API: `FrameDecoder` and `FrameLoader` (kompoz-media-engine) take the `SeekMode` after the position;
+  `software_video::decode_frame` takes it last; `software_video::key_frame_near` is new.
+- Tests: KompozR's decoders give each container's key frame nearest (before, after, past the last) the same as an
+  exact frame at its time; GStreamer's (the colour bars clip at its start and middle either way, the upright clip
+  turned, sw-vp9/vp8/av1/theora's frame numbers exact and nearest-key), the headless engine's (the same four),
+  the test engine's through `load_video_thumbnail` (the mode passed, a cover fitted); Media Foundation's and
+  AVFoundation's in their CI suites (`a_thumbnail_is_the_frame_at_its_time`, `thumbnails_are_the_frames_shown` in
+  every renderer mode). The guide's "A video's cover" (en, tr) in Kotlin's syntax and Rust; the limits.
+
+### Accurate attribution of the files translated from Apache-2.0 sources (stage 20)
+
+- NOTICE and the files' headers name what KompozR translates from or closely adapts from Jetpack Compose, the other
+  AndroidX libraries, Android's framework, graphics-shapes, Coil and Compose Multiplatform (Apache-2.0): each such
+  file names its upstream file, copyright line and licence and that it was changed; NOTICE lists them by crate (it
+  said no source files were included), with Skia's port, Compose's data, CLDR's data, the Noto fonts and KDE's blur
+  protocol newly, and the crates holding files under other licences name those in their `license` field.
+
+### KompozR as a git dependency builds from a cold start: the macros' index of what a crate depends on (stage 20)
+
+- Fixed: an app depending on KompozR by git (Tını: `cargo build` in an empty `CARGO_TARGET_DIR`) failed to compile
+  KompozR itself — kompoz-foundation's `named_args!` calls ("`MutatePriority` is not a future", "takes 2 arguments
+  but 3 were supplied"), kompoz-animation-graphics' `update_transition(…)` — while an old incremental target built.
+  A crate compiled from cargo's checkout looked for the app's lock file above the target directory or through the
+  build's dep-info files; with the target directory elsewhere and nothing built yet it found none and saw only its
+  own index fragment. Every stage-20 commit since the macros stopped running `cargo metadata` (8ca1519f) had it;
+  0.4.0 didn't. Now a downloaded crate (a git checkout's, a registry's, a vendored one's) resolves its own
+  dependencies, never the app's lock file: by their paths (a checkout's workspace), the crates rustc is given
+  (`--extern`), else the build's crates meeting their requirements; and the macros read the index of what the crate
+  depends on (not every package of its resolve: a method of another package's name already has its builder by its
+  package's `builder` lines). So a crate expands the same wherever and whenever it is compiled: build order, earlier
+  builds, the checkout's place and the cache don't change it.
+- The resolve's cache (the system's temporary directory) is keyed by its lock file's path, written in the entry and
+  compared, and its files are checked by their content (size and hash), not their times; an entry of the old format
+  or one that doesn't read is made anew.
+- `cargo xtask downstream` (in CI's package job): the checkout's files where cargo keeps a git checkout, an app
+  using the umbrella (material3, resources) there checked with an empty target directory outside it and an empty
+  temporary directory. Unit tests: a git checkout's crate resolving its own dependencies cold, warm (another
+  revision's crates built in the same target directory) and without cargo; a registry's crate by `--extern`, by the
+  build's crates (the version requirement, the newest), on disk, a vendored one; the cache by content and key.
+
+### A window's least size: nothing in a scroller asks for its height, and it follows the content down (stage 20)
+
+- `SmoothScaling`'s window minimum (`WindowMinSize.FromContent`) no longer counts what is in a scroller along the
+  axis it scrolls (Raf's finding: a settings screen of switches and clickable rows in a `verticalScroll` made the
+  window 778–965 dp tall on KDE, while plain texts or a lazy list asked for 211). Its walk of the laid-out tree
+  asked each vertical scroller's content to show whole whenever it fitted under 90% of the screen (so a page
+  slightly too tall to fit asked nothing, one that fitted asked all of it), and a floating button not to cover it;
+  that is gone — a screen that scrolls can be made as short as what is around it allows, as `FromContent` says,
+  nested scrollers and lazy lists alike, while across the axis (a wide row in a vertical scroller) the content still
+  needs what it needs. No walk of the laid-out tree is left: the navigation's room, which it read too, is counted
+  where the navigation is — under a `SmoothScaling` a `NavigationSuiteScaffold` answers its intrinsic size for its
+  narrowest form (its content's need with the bar's room), whatever form it shows, so what is beside it (a modal
+  drawer's sheet, as tall as the window) is compared with that instead of having the bar's room added on top of it
+  (the showcase's home screen asked for 413 dp with its rail, its drawer's 349 with its bar; now 349 from either). The
+  Scaffold's floating button is subcomposed as Compose's again (no box of KompozR's around it), and
+  `PlatformCallbacks::screen_size` is gone (nothing asks it).
+- The window's least size follows the content down as well as up: a window larger than when the content's needs
+  were last worked out (grown to them by the window manager, or by hand) kept that answer whatever its content
+  became, so the window could never be made smaller again after visiting a larger screen; and a content change was
+  missed altogether once the container had been measured again without asking (measuring cleared how its content's
+  intrinsics were used — `LayoutNode::keep_intrinsics_usage` keeps them — and a lookahead scope's content didn't tell
+  it). Tests in `kompoz-scaling/tests/minimum.rs`: each of Raf's screens (a lazy list, texts, segmented buttons,
+  switches, clickable rows, nested and sideways scrollers) shown first or after another, the width still needed
+  across a scroller, the least size going back down after the window grew to it, and the same least size from a
+  rail's form as from the bar's with a taller box beside the navigation suite.
+- Under a `SmoothScaling` the window's size in dp follows a change of density (the window moved to a screen of
+  another scale, a phone's density told after its first frame): `currentSmoothWindowSizeClass()`,
+  `smoothNavigationSuiteType()`, `fluid` values and `SmoothScalingInfo.width()` kept the density they were first
+  composed with — the showcase on a 1080 px phone at 2.625 kept the expanded rail of a 1080 dp window, which the
+  least size following the content (above) made it overflow. Test: `the_window_in_dp_follows_the_density`.
+
+### A music file's sample rate, bits per sample, bitrate and channels from its headers (stage 20)
+
+- kompoz-audio-tags' `AudioTags` gives, beside `durationMs`, the audio's `sampleRate` (Hz), `bitsPerSample`
+  (lossless and uncompressed audio only: FLAC's STREAMINFO, a PCM or float WAV's `fmt ` — its valid bits where it is
+  `WAVE_FORMAT_EXTENSIBLE` —, an AIFF's or uncompressed AIFF-C's `COMM`, ALAC's `alac` atom, an MP4's FLAC or PCM;
+  none for MP3, AAC, Vorbis and Opus), `bitrate` (bits per second: an MP3's Xing/VBRI average or its frames'
+  constant bitrate, a LAME `Info` file's from its first audio frame; AAC's `esds`/`btrt` average; a WAV's byte rate;
+  otherwise the audio's bytes over its length — FLAC's frames, an MP4's `stsz` samples, an Ogg stream's audio pages,
+  an AIFF's `SSND`) and `channels`, Tını's request: what a player shows as "WAV · 44.1 kHz · 16-bit · 1411 kbps".
+  Read from the headers each format's reader already reads (an MP3's or ADTS frame header; the first sound track's
+  sample entry, AAC's `AudioSpecificConfig` with SBR's and parametric stereo's rate and channels; a Vorbis or Opus
+  identification header, Opus at 48 kHz), nothing decoded; read-only, a save never changes them.
+- Tests: each sample's values (as ffprobe says them), synthetic WAVs (CD audio, 5.1 24-in-32 extensible, float, MP3
+  in a WAV), AIFFs (24-bit, `sowt`, `ima4`), a 96 kHz 24-bit FLAC, MP3s with Xing, VBRI and an Info header in a
+  bigger frame, MPEG-2 mono, ADTS; `AudioSpecificConfig` and `esds` parsing; the properties unchanged by saves that
+  grow the file over a path and an open file. The fuzz target reads them too. The guide's audio tags section (en, tr)
+  with the quality line in its Kotlin and Rust example; the limits (what headers alone can't say).
+
+### The spectrum of the sound a player plays: a KompozR library (stage 20)
+
+- New KompozR library kompoz-audio-spectrum (umbrella feature `audio-spectrum`, in `full`, enabling `media`;
+  KompozR's own, no new dependency), Tını's request — its seek bar's strings vibrating with their band:
+  `rememberAudioSpectrum(player, bands, minHz, maxHz, smoothing, fftSize)` gives an `AudioSpectrumState` changing
+  once a display frame, read in a drawing without composing again: `bands` (log-spaced, 0..1 from -60 to 0 dBFS),
+  `level`, `rms`, `peak`, `beat` (an onset by spectral flux against the last second, fading) and `beats`, `fft`
+  (each bin's magnitude) and `waveform`; `SpectrumSmoothing(attackMs, releaseMs, beatReleaseMs)`. Without Compose,
+  `AudioSpectrum` (`update(frame_time_nanos)`) and `SpectrumAnalyzer` (any samples). The analysis is KompozR's own:
+  a Hann window, a radix-2 real FFT, the bands integrated over their bins. Paused, stopped or seeking, the values
+  fall back to 0 at the release speed; at rest and not playing it asks for no frames.
+- kompoz-media-engine: the player's audio tap (`MediaPlaybackState.audioTap`, `heardAudio(out)`) — the sound each
+  engine plays, after the audio effects, kept with the media time it's heard at, only while observed (an
+  `AudioTapObserver`; nothing kept, no work otherwise) —; `PlaybackSession.set_audio_tap`, `heard_time_us` (the
+  clock the blocks are stamped on, the output's latency counted) and `heard_audio` (an engine measuring it itself).
+  Fed by KompozR's own engine (its sound player, read at its sound clock), GStreamer (the effects probe, by the
+  pad's segment: the time stretcher's spans kept; the sink's position in µs), Media Foundation (its effect, by the
+  samples' time), AVFoundation (the audio mix's taps, put in once a spectrum observes the player), Android's
+  MediaCodec engine (its decoded sound by its presentation time, the AAudio clock) and ExoPlayer (`KompozAudioSink`
+  telling `KompozAudioEffects` each buffer's presentation time and the session its position while observed: no
+  `Visualizer`, no record permission), the web element (its WebAudio graph's analyser, made the first time) and
+  KompozR's own sound on the web. mpv gives no samples: an `MpvPlayer` has none.
+- GStreamer: a seek of a media without a picture lands on the sound's flush (wavparse doesn't keep the seek's
+  number on its flush, so such a seek never landed and the position stayed at its target).
+- Tests: the analysis on synthetic signals (a sine in its band at its level, white noise rising 3 dB an octave and
+  pink noise flat, silence to 0 and the decay, the attack and release times, a click train's beats, the clamps);
+  the spectrum following the heard position, not the decoded one (the test engine), paused and let go; in a Canvas
+  drawn each frame without composing, asleep at rest; end to end on KompozR's own engine with a test device's
+  80 ms latency (a WAV's tones first drawn when heard); the engine's tap holding the samples heard at its clock;
+  GStreamer's tap holding the tone heard and the silence after a seek (also run on Media Foundation and
+  AVFoundation by their suites); the guide's example (Kotlin and Rust) drawing the tone's band and falling back.
+
+### JSON as kotlinx.serialization.json's elements, and another app's content provider called: a local API's line protocol (stage 20)
+
+- New KompozR library kompoz-json (umbrella feature `json`, in `full`; `json-serde` adds serde's `Serialize` /
+  `Deserialize` of the elements): kotlinx.serialization.json's element API, written with
+  `import kotlinx.serialization.json.*`. `Json.parseToJsonElement` (strict RFC 8259; Rust `try_parse_to_json_element`
+  gives a `JsonDecodingException` with the byte offset, the path, the line and column and the text around them;
+  512 levels of nesting at most), `JsonElement`, `JsonObject` (its keys in order), `JsonArray`, `JsonPrimitive`,
+  `JsonNull`, the readers (`jsonObject`, `jsonArray`, `jsonPrimitive`, `content`, `contentOrNull`, `int`, `long`,
+  `double`, `float`, `boolean` and their `…OrNull`, `isString`), `buildJsonObject` / `buildJsonArray` with `put`,
+  `putJsonObject`, `putJsonArray`, `add`, `addAll`, `addJsonObject`, `addJsonArray`, `toString()` escaped as
+  kotlinx's, and `Json { prettyPrint = true; prettyPrintIndent = … }` with `encodeToString` /
+  `decodeFromString` of `JsonElement.serializer()` and the other elements' serializers. Numbers keep their text.
+  A fuzz target (`json`, group `json`) reads any bytes and writes back what it read.
+- kompoz-webview's JSON is kompoz-json's: its own `JsonValue`, parser and `quote` / `quoted` are gone (the
+  `@JavascriptInterface` bridge, the console messages and the overlay's messages read and write with kompoz-json).
+- kompoz-ui has Android's `ContentResolver.call` (`context.contentResolver.call(Uri.parse("content://…"), method,
+  arg, extras)`, and `call(authority, …)`): another app's content provider's method called with a string and a
+  `Bundle`, its `Bundle` the answer, blocking the calling thread (made from `withContext(Dispatchers.IO)`); throwing
+  as Android's (`IllegalArgumentException: Unknown authority …`, `SecurityException`, the provider's own; Rust
+  `try_call` gives a `ContentResolverError`). On Android through KompozContent's `callProvider` with the app's
+  context; desktops and the web throw `UnsupportedOperationException`; `FakeContentProviders`
+  (`set_content_resolver_backend`) answers in tests. kompoz-ui has Android's `android.net.Uri` too (`Uri.parse`,
+  its scheme, authority, path, segments, query parameters and fragment, `Uri.encode` / `Uri.decode`): navigation's
+  `NavUri` is it, and navigation's `Uri` (until now its encoding helpers alone) is this one. `SecurityException` is a
+  standard exception class of the Kotlin syntax.
+- How a `Bundle` crosses JNI is the core's now: kompoz-platform-sys's `bundle_wire` and the core Android module's
+  `KompozBundleWire` / `KompozBundles` (both halves tested against the same bytes), which kompoz-broadcast's records
+  and the provider call are built on (kompoz-broadcast's Gradle module tests with the core module on its classpath).
+- The guide's platform chapter has "JSON" and "Talking to another app's local API" (Konrul's line protocol on
+  Android's provider, a Unix socket and a named pipe), each example in Kotlin and Rust, run by the guide's tests.
+
+### Tests made deterministic, runnable here, and covering more (stage 20)
+
+- A software sound (`kompoz-media-engine`'s `SoftwareSound::start`) takes the player's settings — volume, speed,
+  pitch kept — as it starts (`SoundSettings`): its first samples were decoded at full volume and normal speed before
+  the settings set right after the start arrived (what a player resumed at another speed heard for its first 400 ms,
+  and why `volume_and_speed_apply` failed under load). The web's software player starts with them too.
+- The engine's audio tap test (`the_tap_holds_the_samples_heard_at_the_heard_clock`) hears the sound through a
+  stepped device the test takes 16 ms at a time from, so every one of its 60 windows is checked however busy the
+  machine (on macOS CI, its real-time device and 16 ms sleeps gave 10 windows a second where 20 were asked for).
+  It found that a tap's window reached back across a seek into samples decoded ahead and never heard: they read 0
+  now, as before a new media. A seek of KompozR's own sound no longer lets a playing device take what was decoded
+  before it, nor drops the first samples after it: the feed is flushed as the seek is asked for with the decoding
+  thread held off, and nothing pending is written once a seek is asked for (`seeks_land_on_the_sample_of_their_time`
+  failed now and then on one busy core).
+- The JPEG decoder's NEON code runs under Miri, interpreted for 64-bit Arm (CI's `miri` job runs it with
+  `--target aarch64-unknown-linux-gnu`): its narrowing shifts by an immediate, and the two saturating narrows Miri
+  doesn't implement are written under `cfg(miri)` as they are defined. The codecs' own NEON paths are still not run
+  under Miri.
+- `cargo xtask local-tests [tray | webview | gradle]… [--list]`: the tests CI runs on real displays, engines and build
+  tools — the tray (a private D-Bus and a real compositor on Linux, the notification area on Windows, the status bar
+  on macOS), the WebView's engine (WPE WebKit, WebView2, WKWebView), the Android build and the Android modules' host
+  tests by Gradle, offline — run on this machine as CI runs them, each with its `…_REQUIRED` switch on where the
+  machine has what it needs and skipped otherwise with what is missing said.
+- `cargo xtask android webview-check` no longer waits ten minutes on an adb call that doesn't answer (a CI run hung
+  36 minutes without a word): the app's start is bounded, the log and process polls are asked again within the
+  check's own time, and each stage says it began.
+- `kompoz-media`'s `silences_are_skipped` waits for an end rather than exactly one (two ends between looks were waited
+  out as none), then checks it was told once; a playback that doesn't end says how far it got and when.
+- The display list tells apart every pair of nodes: the keys it finds a node's last frame by gave two nodes a few
+  hundred ids apart the same key (node 8185's and node 8420's, and 178 such pairs among the first 300 000 ids), so an
+  app that had made that many nodes could have one node kept with another's commands — a picture left wrong where the
+  frame was only partly drawn again. Its keys are spread by SplitMix64's finalizer now. This was what tripped the
+  headless showcase's keep check in its menu bar test once enough tests had run before it (and why the SmoothText
+  demo was taken out of the components screen); a keep check's mismatch of segments says what each side drew there.
+  The "Akıcı ölçekleme" section shows its SmoothText demo again: a status that grows to more lines and back, with
+  and without the crossfade.
+- The Compose Multiplatform strings.xml escapes (`\n`, `\t`, `\uXXXX`, `\\`, and the ones kept as written) have
+  unit tests in `kompoz-macros`; `kompoz-material3`'s time picker tests are split by topic into one test program's
+  modules, and `cargo xtask kotlin-index` finds a declared test target without a `path` as Cargo does (its
+  `<name>/main.rs` too).
+- CI: `kompoz-media-engine`'s library is linted without its features too (its tests turn them all on);
+  `kompoz-single-instance`'s headless handover runs in the gpu job (lavapipe), and `cargo xtask affected` knows it.
+- serde 1.0.229 (yanked) → 1.0.230 in Cargo.lock.
+- Stage 20's first combined CI run's failures: `kompoz-lsp`'s process tests, all of them Unix commands, are one
+  `cfg(all(test, unix))` module (Windows' lint saw an unused import); `kompoz-pdf`'s unit tests name the sample file
+  writer only in the test that runs where a system engine can be (Android's lint saw an unused import); the JPEG
+  decoder's `cfg(miri)` narrow calls its NEON intrinsics inside its `unsafe` block (Miri's 64-bit Arm run, 2024
+  edition's `unsafe_op_in_unsafe_fn`); `styles_follow_a_zones_daylight_time` makes its format in a default zone it
+  sets (Java's `TimeZone.setDefault`), so the system's zoneinfo isn't read and it runs under Miri's isolation (the
+  tests that set the default zone take one lock). `cargo xtask semver` reads cargo-semver-checks 0.52's other line
+  forms: a trait impl a type lost (`type T is no longer Sync`, `type T no longer derives Copy`) is the type's
+  `impl Sync` member as the api check names it, a variant written `Enum:Variant` and a method whose parameters
+  changed (`T::m now takes 1 instead of 3 parameters`) their own paths, so `api-breaks.txt`'s lines acknowledge them
+  (they were read as `kompoz_ui::Copy`, `kompoz_platform::Event:ContextMenuClosed`, `kompoz_ui::parameters::instead`).
+
+### The platform's own context menus: Windows' popup menu, macOS's NSMenu, Android's floating toolbar (stage 20)
+
+- `Modifier.platformContextMenu(enabled, fallback, items)` (KompozR's own; Compose has none) opens the platform's
+  own context menu for a part of the app on a secondary click, a long press of a finger or a stylus (seen before the
+  part's own clicks: the rest of the gesture taken), and the Menu key or Shift+F10 while it has the focus. Its items
+  are Compose Desktop's `MenuScope` items (texts, icons, checks, separators, submenus); where the platform has no
+  menu of its own (Linux, the web) `fallback` is called with the place, in the part's coordinates.
+- kompoz-ui's `PlatformContextMenu` and `LocalPlatformContextMenu`: `show(anchor, items, onDismiss)` (whether the
+  platform showed it), `showFloatingToolbar` (a text selection's: moved as it is shown again), `dismiss`,
+  `isShown`; the item picked runs its click, then `onDismiss`, on the UI thread; one menu at a time.
+  `PlatformCallbacks::show_context_menu`/`dismiss_context_menu` and `KompozHost::platform_context_menu_closed` carry
+  it; the app core shows it after the app's step (`Platform::show_context_menu`), so a modal menu never runs inside
+  a frame, and delivers `Event::ContextMenuClosed { id, picked }`.
+- `MenuItem` gains `placement` (`MenuItemPlacement::Action`/`Overflow`: Android's toolbar row or its overflow) and
+  `role` (`MenuItemRole`: cut, copy, paste, select all, autofill, which Android labels itself), constructors for plain
+  code (`MenuItem::item`, `checkbox`, `separator`, `submenu`, `with_*`) and `menu_items { … }`; `MenuScope`'s
+  `Item`, `CheckboxItem` and `RadioButtonItem` take `placement`.
+- Windows: `TrackPopupMenuEx` at the anchor (posted to run out of the app's frame, the app stepped by a timer while
+  it shows), submenus, checks, radio items, disabled items, icons at the DPI's small icon size, shortcuts' texts;
+  dark in the app's dark theme (uxtheme's `SetPreferredAppMode`). macOS: an `NSMenu` popped up at the anchor in
+  the view (the app stepped in its tracking mode), `cancelTracking` to dismiss it. Android: KompozView's
+  `KompozContextMenu`, a floating `ActionMode` over the anchor with the app's items (overflow, icons, the system's
+  strings for the text actions), closed by a pick, a touch elsewhere (left out) or back as a menu; kept as a text
+  toolbar. The headless platform shows them when `KOMPOZ_HEADLESS_CONTEXT_MENUS` is `menu`, `toolbar` or `both`.
+- `PlatformContextMenuRepresentation(fallback)` shows `ContextMenuArea`s' menus as the platform's own.
+- A text's touch selection toolbar on Android now shows every enabled item of its context menu, the app's own
+  (`appendTextContextMenuComponents`) too, in the floating toolbar, as Compose's Android provider does; the web's
+  page toolbar keeps the five standard items. An item's leading icon (a composable) is composed out of sight at 24 dp
+  in the toolbar's text color (`PlatformContextMenu.contentColor`, `PlatformCallbacks::context_menu_content_color`),
+  recorded into a layer and handed to the toolbar as its icon; Android shows it beside the item's text in the
+  overflow panel (items with an icon go in its text assist group, the one whose icons it shows).
+- Nested `platformContextMenu`s: the innermost opens (a file's menu inside its folder's; it was the folder's). The
+  menu handles a press in the main pass after what is inside it: a secondary press only while nothing inside took
+  it, as Compose's `ContextMenuArea`; a long press only while nothing inside claimed it as the press went down
+  (`PointerInputChange.claimLongPressForMenu`, KompozR's own): another menu, or a long-press handler —
+  `combinedClickable(onLongClick)`, `detectTapGestures(onLongPress)`, the drag after a long press, a text's touch
+  selection (`claimLongPress`; they leave it only to a menu inside them, as among themselves in Compose). So a click
+  inside still doesn't stop the menu, while a long click inside wins its long press.
+- Other apps' text actions (Compose 1.8's Android ProcessText items): `PlatformContextMenu.processTextActions()` and
+  `processText(action, text, editable, onResult)` (`ProcessTextAction`; `PlatformCallbacks::process_text_actions`/
+  `process_text`, `KompozHost::process_text_result`, `Event::ProcessTextResult`); a selection container's and a text
+  field's menus list them after their own items (`TextContextMenuKey::ProcessText(n)` to filter them) while smart
+  selection is on, not for a password. Android: `KompozProcessText` lists the `ACTION_PROCESS_TEXT` activities the app
+  may start (the manifest's `<queries>` merged from KompozR's) and runs one on the selection; an editable text's from a
+  transparent activity for its result, which replaces the selection (as Android's text views do). The headless
+  platform lists those `KOMPOZ_HEADLESS_PROCESS_TEXT` gives.
+- Tests: kompoz-ui's menu with a fake platform (items handed over, a submenu's pick routed, dismiss and replace told
+  once, a toolbar shown again kept, no menus: no); foundation's modifier (each way of opening, the anchor in the
+  window, the fallback's offset, F10 alone not), the representation (shown, picked, shown again; the drawn fallback)
+  and the toolbar with the app's items, their icons and the text actions (a container's read-only, a field's result
+  put in place, the dropdown's, the flag off); the text actions' results routed once; the app core on the headless
+  platform, the text actions' too; Android's flattened items and text actions; a Windows
+  test of the popup menu's items, shown and cancelled by `WM_CANCELMODE` (CI); a macOS display test (CI).
+
+### The app's own light or dark choice reaches what the platform draws: `set_default_night_mode` (stage 20)
+
+- kompoz-ui's `night_mode` (KompozR's own; Compose has none, AndroidX AppCompat's `setDefaultNightMode` is its
+  model): `set_default_night_mode(NightMode::FollowSystem | No | Yes)` and `default_night_mode()`. An app with a
+  theme setting of its own (the file manager Raf's System/Light/Dark) sets it from that setting: every host composes
+  with it (`is_system_in_dark_theme`, `current_system_theme` and `LocalConfiguration`'s `uiMode` night bits answer the
+  app's choice, as Compose's `isSystemInDarkTheme` does on Android under AppCompat's night mode), and each platform
+  draws its own UI light or dark with it, not with the system (`PlatformCallbacks::night_mode_changed`, told at each
+  call and to a platform attached after it). Before, the platform's context menu and the text toolbar followed the
+  system's night mode: in a dark system with the app's "Light" theme, Android's floating toolbar stayed dark.
+- The context menus are asked in the app's form: `PlatformContextMenuRequest::dark`, `Platform::show_context_menu`'s
+  `dark`, and `PlatformCallbacks::context_menu_content_color(style, dark)` answers that form's text color (an icon
+  tinted with `PlatformContextMenu.contentColor` matches the toolbar; read in a composition, it is composed again as
+  the app's theme changes).
+- Android: the app's night mode is its configuration's — `UiModeManager.setApplicationNightMode` from Android 12 (the
+  system keeps it across launches, so the app starts in it), the activity's resources and theme made again with it on
+  Android 10 and 11 (as AppCompat does for an activity taking `uiMode` changes) —, so the theme (a DayNight one), the
+  system bars' icons and the floating toolbars follow it; the activity's `android:isLightTheme` is made the app's
+  (`KompozLightTheme`/`KompozDarkTheme` applied over the manifest's theme where it has no night form), which is what
+  the floating toolbar picks its DeviceDefault light or dark theme by; `contentColor` answers for the form asked.
+- Windows: the windows' frames (`DWMWA_USE_IMMERSIVE_DARK_MODE`, the caption's colors) and the app's popup menus —
+  context menus, the menu bar's, the tray icons', the system menu (uxtheme's preferred app mode) — are the app's
+  light or dark. macOS: the app's appearance (`NSApp.appearance`: Aqua, Dark Aqua, or the system's), so its windows,
+  menus and panels; each context menu's `NSMenu` gets the form asked. X11: `_GTK_THEME_VARIANT` on each window (what
+  Mutter and xfwm4 draw its frame in). The web: the page's `color-scheme` and the text toolbar's look. KompozR's own
+  title bar and menu bar read `is_system_in_dark_theme`, so they follow it everywhere.
+- Tests: kompoz-ui's night mode (set, told to each listener kept), the menu asked in the theme it is made with and its
+  content color, the host (the system dark, the app light: `is_system_in_dark_theme`, the configuration's night
+  bits, the menus asked light and their color, the platform told each mode and a late platform told at once); the app
+  core on the headless platform (a menu asked dark by the app's night mode in a light system, the platform told it);
+  the guide's example in both syntaxes; an X11 display test of `_GTK_THEME_VARIANT` (CI). Android's and the Windows
+  and macOS backends' parts are compile-checked here.
+
+### Scripts wait for the background work: a video's picture at the same frame on a loaded machine (stage 20)
+
+- A script in virtual time holds its next frame, in real time, while background work is in flight
+  (`background_work_in_flight`: an image read, a font found, a media opened and its first picture decoded), its
+  virtual time unmoved meanwhile, as a test's `wait_for_idle` waits for it: what that work brings lands at the same
+  frame each run. Before, the showcase's headless video player (components-s74) was shot on a loaded machine still
+  loading (no picture, `00:00 / 00:00`, a loading bar one pixel taller) or ready without its first picture, as the
+  threads opening and decoding it ran late against the script's frames. At most ten seconds at a time
+  (`BACKGROUND_WAIT_NS`): past that the script goes on, says so in the log, and waits again once the work is all done;
+  in real time (`realtime`) nothing is held; not on the web, whose background work runs in the frames.
+- `kompoz_coroutines::BackgroundWork` (KompozR's own): work on a thread of its own counted as background work while
+  it lasts (`BackgroundWork::begin()`, done when dropped). KompozR's own engine counts its opening (until ready or
+  failed, its events queued) and each first frame (the start's, from a seek asked until its frame is shown or the
+  stream ends; natively): a test's idle waits for them too.
+- Tests: a thread's work waited for by idle and counted each, a script's frames held without time passing and going
+  on at the next virtual time once the work is done (none held in real time), the start's and a seek's first frame
+  waited for until shown and told (nothing once released).
+
+### An app's libmpv without chosen codecs: `mpv.codecs_left_out` (stage 20)
+
+- The manifest standard's `mpv` takes a table besides `true` and `false`: `mpv = { codecs_left_out = ["hevc",
+  "vvc"] }` ships libmpv built without FFmpeg's decoders and encoders of those codecs (patent licensing; an
+  Android build's `--disable-decoder=hevc,vvc`). The kompoz tool ships its prebuilt package built so
+  (`libmpv-no-hevc-vvc`) in the AppImage and the Flatpak, checks the shipped libavcodec neither decodes nor encodes
+  them, and refuses a set it offers no package of; the .deb, .rpm and AUR package still depend on the system's
+  libmpv. kompoz-api-index: `Type::BoolOrTable`, `manifest::App::mpv_codecs_left_out`, the names checked (FFmpeg's
+  codec names, each once) by `check` and `App::read`.
+
+### An undecorated window's own frame: its resize band, its title bar as the system's, rounded corners and a shadow (stage 20)
+
+- An undecorated `resizable` window is resized from its edges on every desktop: KompozR's band 8 dp inside them
+  (`RESIZER_THICKNESS`, Compose Desktop's `UndecoratedWindowResizer`), there while the window floats, with the
+  system's resize cursor for each side and corner (`PointerIcon::Resize(ResizeEdge)`: cursor-shape-v1 and the
+  theme's names on Wayland, the cursor font on X11, `IDC_SIZE*` on Windows, AppKit's frame resize cursors on macOS)
+  and the window manager doing the resizing. Before, X11 had no band at all, Wayland showed KompozR's decoration
+  edges (a rectangular shadow round a transparent window too: "ears" outside rounded corners) and Windows' band let
+  the pointer through a transparent window where it drew nothing. `Modifier.windowResizeHandle(edge)` (KompozR's own)
+  makes any layout such a handle.
+- `WindowDraggableArea` is a whole title bar: a double click is the title bar's (`WindowAction::CaptionDoubleClick`,
+  resolved by `Platform::caption_double_click`: KDE's `kwinrc` `[Windows] TitlebarDoubleClickCommand`, GNOME's
+  `action-double-click-titlebar`, macOS's `AppleActionOnDoubleClick`; maximize or restore where nothing says), the
+  secondary button's press the window manager's menu there. KompozR's own title bar's double click follows the
+  desktop the same way.
+- `Modifier.windowCaptionButton(button)` (KompozR's own) tells Windows a button of the app's own title bar is its
+  minimize, maximize or close button (`HTMINBUTTON`, `HTMAXBUTTON`: Windows 11's snap layouts, `HTCLOSE`), its hover,
+  press and click still the app's; the window's own chrome is answered first in `WM_NCHITTEST`
+  (`Platform::set_window_hit_areas`, `PlatformCallbacks::set_window_hit_area`, `WindowHitArea`).
+- `Window(cornerRadius, shadow)` (KompozR's own) on a transparent undecorated window: its corners rounded, a shadow
+  (Compose's `Shadow`) drawn by KompozR in room kept round the window (`Metrics::shadow_margin`,
+  `window_shadow_insets`), the window's geometry told without it (Wayland's `set_window_geometry`, X11's
+  `_GTK_FRAME_EXTENTS`; on Windows the room lets the pointer through) and its input the rounded window and the band
+  reaching 8 dp into the shadow (`WindowShape::input`: Wayland's input region, X11's input shape, Windows' hit test);
+  none of it maximized or full screen. macOS's own shadow is turned on or off by `shadow`; an opaque undecorated
+  window on Windows 11 gets the system's rounded corners from `cornerRadius`. The frame is
+  `ShapedWindowFrame(WindowChrome, …)` (`resizer_handles` places the band).
+- One radius for all of it: the window's `cornerRadius` shapes the content's clip, the shadow, the input and the
+  backdrop's blurred region (`WindowShape::window`: the window geometry, inside the shadow's room, square maximized or
+  full screen) and DWM's corner preference; `WindowBackdrop` lost its own `cornerRadius` (unreleased). On Windows 11 a
+  window opened with a backdrop has DWM's shadow instead of KompozR's room. The window's shadow is drawn only outside
+  it (`Modifier.drop_shadow_outside`, KompozR's own: CSS's `box-shadow`), never under translucent content or the
+  glass (before, it showed through a transparent window's content).
+- `Window(frameStyle = …)`, `singleWindowApplication(frameStyle = …)` (Rust: `frame_style`; KompozR's own):
+  `WindowFrameStyle(cornerRadius = 12.dp, shadow = WindowFrameStyle.defaultShadow(), backdrop = WindowBackdrop.None,
+  resizeBand = true)` (`copy`, `WindowFrameStyle.None`, the default) bundles the radius, the shadow, the backdrop and
+  KompozR's resize band; each part it gives goes over its own parameter, the parameters still work alone.
+  `WindowProperties::resize_band`, `WindowSpec::resize_band` (a window resized only by the app's own handles);
+  `HeadlessWindow` records `corner_radius`, `shadow` and `resize_band`.
+- `PointerIcon::Hidden` (Kotlin `PointerIcon.Hidden`; KompozR's own): no pointer over the node that asks for it
+  (`Modifier.pointerHoverIcon`), on that window only: Wayland's `wl_pointer.set_cursor` without a surface (with
+  cursor-shape-v1 too), an empty cursor of the window's own on X11 (`XCreatePixmapCursor`, not XFixes' global hiding),
+  `SetCursor(NULL)` on Windows, an empty `NSCursor` on macOS (not the counted `NSCursor.hide`), `cursor: none` on the
+  web, `TYPE_NULL` on Android; a web view's page asking for `cursor: none` gets it.
+- `ResizeEdge`, `WindowButton` and `WindowAction` are kompoz-ui's (`kompoz_ui::window`), re-exported by
+  kompoz-platform as before; `PointerIcon` has no Kotlin `toString` table any more (a variant carries data).
+- Tests: the band's handles at two densities and in the shadow's room, a press resizing from its edge;
+  `WindowDraggableArea`'s double click, right click and drag and the caption buttons' areas with a platform of the
+  test's; Windows' hit test of the chrome's areas and the shadow's room; the input shape's rectangles; the desktop's
+  double click settings; on KDE Plasma's kwin the rounded window's shadow read back from what the compositor shows
+  (no rectangular corner of it, none without a shadow), its input region and geometry; the guide's custom title bar
+  in Kotlin and in Rust. The frame style's parts over the parameters and its window opened (headless); the hidden
+  pointer over its node and the default back (a platform of the test's), `set_cursor` without a surface in the
+  protocol's traffic on a nested KWin (with and without cursor-shape-v1), the empty cursor made on an X display. The
+  guide's glass window with `WindowFrameStyle` in Kotlin and Rust, the hidden pointer (en, tr).
+
+### An image file's size from its header alone, nothing decoded (stage 20)
+
+- `imageSize(path)`, `imageSizeOfBytes(bytes)` (Rust: `image_size`, `image_size_of_bytes`, `image_size_of_reader`
+  over any `Read + Seek`): Android's `BitmapFactory.Options(inJustDecodeBounds = true)` with the file's EXIF
+  orientation applied, the size a file manager's details show where the bitmap it decodes is scaled down. JPEG (its
+  first SOF marker, any kind, progressive too, past the APPn segments), PNG (IHDR), WebP (`VP8 `, `VP8L`, `VP8X`), GIF
+  (its logical screen grown by its first frame, as its decoder takes it), BMP (a top-down one's negative height, OS/2's
+  header), HEIC and AVIF (their primary item's `ispe`, `irot` and `imir`; where the boxes can't be read, the platform's
+  decoder's size: BitmapFactory, WIC, ImageIO). `decode_image_bounds(reader, policy)` gives an `ImageBounds`: the size
+  as stored, the orientation as the policy reads it, the MIME type (BitmapFactory's `outWidth`, `outHeight`,
+  `outMimeType`); `ImageBounds::size` the size as shown.
+- Only the head is read, a few kilobytes at a time; what lies between (a JPEG's big APPn segments, a WebP's picture
+  before its `EXIF` chunk, a PNG's chunks before its `eXIf`, a HEIF's `mdat` before its `meta`) is seeked past. On
+  Android a `content://` URI is opened by its file descriptor (KompozContent's `openContent`), read whole only where
+  the provider gives a pipe.
+- `exif_orientation`, what `decode_image_oriented` turns a picture by, is now read by the same code over the file's
+  head, so the size and a full decode can't disagree; a HEIF's boxes are read without indexing past their end (an
+  empty last box of a `meta` read alone).
+- Tests: each format's size against its full decode (every test picture, by every policy), orientations 5-8 swapping
+  the sides in JPEG, PNG, WebP and HEIF, a HEIF's `irot`/`imir` before its EXIF, a counting reader reading at most 32
+  KB of 24 MB files of each layout, every truncation and broken headers (none, no panic), the platform's decoder asked
+  only for a HEIF that can't be read, a `content://` opener; the `image_size` fuzz target. The guide's images section
+  (en, tr) with a details row in Kotlin and Rust.
+
+### Window backdrops: frosted glass behind a transparent window (stage 20)
+
+- `Window(backdrop = …)`, `singleWindowApplication(backdrop = …)` (Rust: `Window(backdrop = …)`,
+  `single_window_application(backdrop = …)`), KompozR's own (Compose for Desktop has none): `WindowBackdrop`
+  (`None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material)`, `copy(material)`) of a
+  `WindowBackdropMaterial` (the blur, Windows 11's materials and macOS's NSVisualEffectView ones; each platform maps
+  the others to its nearest). A decorated window keeps the system's title bar and frame, the blur over its whole
+  content (KWin's server-side decorations, the X11 window manager's frame, Windows' standard caption with the material
+  under it, macOS's title bar); an undecorated window's follows its `cornerRadius`. A transparent window's only: an opaque one's is left out, logged once. `LocalWindowBackdrop.current` (a
+  `WindowBackdropInfo`: `isBlurred`, `backdrop`) tells the content whether the system blurs behind it now, followed
+  live.
+- Wayland: ext-background-effect-v1's blur region where the compositor offers it with its blur capability, else KDE's
+  `org_kde_kwin_blur` (both generated from local protocol files); the region the window's rounded rectangle as rows
+  of rectangles (a decorated window's whole surface), given again as the window's size or state changes and for every window as the compositor's support
+  comes or goes (the capability's event, the global's removal and return). X11: KWin's
+  `_KDE_NET_WM_BLUR_BEHIND_REGION`, its blur effect followed on the root window. Windows 11: DWM's system backdrop
+  behind the DirectComposition content, its frame extended, DWM's corners and dark mode, shown with the transparency
+  effects (`EnableTransparency`, not high contrast); the glass isn't clicked through. macOS: an NSVisualEffectView
+  behind the app's view (behind-window blending), its corners rounded, shown unless Reduce transparency is on.
+  Elsewhere (GNOME, Weston, Windows 10, wine, the web, Android) the window stays just transparent.
+- `Platform::set_backdrop` and `Platform::backdrop_shown` (a platform of one's own), `WindowSpec::backdrop`,
+  `WindowProperties::backdrop`; `kompoz_platform::app::backdrop` works out the platforms' requests (the regions are
+  kompoz-ui's `WindowShape`).
+  The headless platform blurs on request (`HeadlessShared::set_blurs`). `single_window_content` takes the backdrop.
+- Tests: the regions (rows merged, the radius at most half the shorter side, square while maximized), each platform's
+  request (DWM's values, the corners' preference, the NSVisualEffectView materials, KWin's words); a headless window's
+  backdrop followed (an opaque one's left out, the compositor's blur turned on and off, changed live); on a real
+  display ext-background-effect's requests (`WAYLAND_DEBUG`: the effect, its region's rows) with KWin's virtual
+  session, KDE's protocol where offered, and X11's property read by `xprop` on Xwayland; a decorated window's on a
+  nested KWin (xdg-decoration's server mode, the region its whole surface, its content translucent and KWin's frame
+  round it in screenshots) and on X11 (the client area's region, the frame's extents); Windows' attributes read back,
+  changed live and taken back, the glass hit-tested, a decorated window's caption, buttons and borders hit-tested
+  with Mica (CI); macOS's view and its content's answer, a titled window's view (CI). The guide's
+  window section (en, tr) with a glass panel in Kotlin and Rust; the limits per platform.
+
+### A music file's tags read and written: a KompozR library (stage 20)
+
+- New KompozR library kompoz-audio-tags (umbrella feature `audio-tags`, in `full`; KompozR's own, in Rust, its one
+  dependency miniz_oxide for ID3v2's compressed frames), Tını's request: a music file's tags read and written in
+  FLAC (Vorbis comment, PICTURE), MP3 (ID3v2.2/2.3/2.4 with unsynchronisation, extended headers, compressed and
+  grouped frames, iTunes' plain 2.4 sizes; ID3v1/v1.1; APEv2), MP4 (`ilst` items, `trkn`/`disk`, `covr`, freeform
+  `----:com.apple.iTunes:` items), Ogg Vorbis and Opus (comment headers, `METADATA_BLOCK_PICTURE`, Opus' R128 gains),
+  WAV (`id3 ` chunk, LIST INFO) and AIFF/AIFF-C (`ID3 ` chunk, NAME/AUTH/ANNO). `AudioTags.read(path)` /
+  `readBytes` / `readFd` (Rust `read_from` too): the fields as properties (title, artist, album, album artist, track
+  and disc numbers and totals, date and year, genre, comment, composer), `replayGain`, `pictures()` / `frontCover()`,
+  `durationMs` from the headers, `rawTags()` (every tag as the file has it), `get` / `getAll` by `TagKey`; setters,
+  `setAll`, `setReplayGain`, `setPicture` / `removePictures` / `removeAllPictures`, `setRaw` / `removeRaw`;
+  `save(path)` / `saveFd(fd)` (Rust `save_to` over any `TagFile`: `File`, `Cursor`) giving a `SaveOutcome`.
+- A save writes only what changed since the file was read: every other tag, frame, atom and comment (those it
+  doesn't know too) and the audio stay byte for byte. Within the file's padding (FLAC PADDING, ID3v2 padding, MP4
+  `free`, an Ogg comment header's) it writes in place; else over a path a new file beside the old one, synced,
+  permissions and owner copied, renamed over it; over an open file (Android's `"rw"` descriptor) the audio's bytes
+  untouched where the tags can go after it (APEv2/ID3v1, a WAV's or AIFF's chunk, an MP4's new `moov` appended and
+  the old one made `free`), else the audio moved toward the end from its end backwards before the new tags are
+  written (the guide and the docs say exactly what an interruption leaves). MP4's `stco`/`co64` offsets are moved
+  (`stco` widened to `co64` where needed); Ogg pages are renumbered and their checksums made again. A file that
+  grows gets new padding for the next edits.
+- Tests: samples of every format made with ffmpeg, flac and opusenc (`tests/data/make-samples.sh`, Turkish text)
+  read; round trips over memory, a path and a descriptor; unknown tags kept byte for byte through later saves;
+  in-place saves; growth over a path and an open file; a write failing at every 40th of its bytes, the audio checked
+  in the file each time; the output checked with ffprobe, `flac -t`, `metaflac` and `opusinfo` here. A fuzz target
+  (`audio_tags`, group `media`) reads, edits and writes any input; the guide's example (Kotlin and Rust) retitles a
+  FLAC and sets its cover.
+- A track or disc number (or total) of 0 is none (Tını's report: an MP3 with a disc total, its disc number removed,
+  was written `TPOS` `0/2` and read back as disc 0). Read: `0/2`, `/2`, `TRACKNUMBER=0`, APEv2's `0/12`, MP4's
+  `trkn`/`disk` number 0, ID3v1.1's track byte 0, a WAV INFO's `0` give no number (a total 0 no total); a setter's 0
+  removes the field. Written, a total without its number: Vorbis comments' `TRACKTOTAL`/`DISCTOTAL` alone
+  (`TOTALTRACKS`/`TOTALDISCS` replaced by them, read too), MP4's number 0 (iTunes' "no number"), ID3v2's and
+  APEv2's own `TRACKTOTAL`/`DISCTOTAL` (`TXXX`, item: `TRCK`/`TPOS`/`Track`/`Disc` are `number[/total]`; read back,
+  removed once the number returns), ID3v1's track byte 0; neither: the field removed. A WAV's INFO `IPRT` (ffmpeg's
+  track, `3/12`) is read beside `ITRK` and updated with it. Tests: each format's four combinations round-tripped,
+  other taggers' `0/…` files read, Tını's steps.
+
+### Linux media: a seek waits for the track switch in flight (stage 20)
+
+- GStreamer: a flushing seek made while a stream selection is in flight (its `select-streams` sent, its
+  STREAMS_SELECTED not come yet) waits for it and goes once the switch is done — adaptivedemux2 took a seek meeting
+  a track switch it hadn't finished into a deadlock (the seek waiting forever on the demuxer's output task or its
+  lock, the pipeline's state lock held, the bus thread's next state change behind it): choosing a language and then
+  the demuxer's own variant at once hung the player (`hls_variants_are_video_tracks` now and then, in its last
+  step). A selection refused releases the seek; a seek held is replaced by a later one and isn't counted as stuck
+  before it is sent. Tests: the gstreamer player's stream tests (the variant test plays on after that last step).
+- Tests: the Wayland connection test's fake compositor names itself in the protocol error it sends (libwayland
+  prints it to stderr: `wl_surface#4: error 5: …` read as a real explicit-sync fault).
+- GStreamer: no open stuck for good as a stream's type is found — urisourcebin, raised to PAUSED by the opening
+  thread, could meet in its walk over its children the parsebin its typefind thread had just added for the type it
+  found, and take its state lock first: parsebin's activation then pulls from typefind (pausing its task: its
+  stream lock, held by the typefind thread) while the typefind thread waited for parsebin's state lock (a
+  1-in-10 hang of the gstreamer_player suite's `audio_effects_change_the_sound_and_its_level`, inside GStreamer
+  alone). A typefind of a pipeline now makes known the type it finds (`have-type`'s emission hook, before the bins'
+  handlers) only once a change of the pipeline's state up running on another thread has returned: the player's
+  open, its play and pause, the thumbnail's preroll. Tests: the gate's (a typefind's type held while a change up
+  runs, given once it returns, the gate open after a change that fails), the gstreamer player suite run in a loop.
+
+### The program's own class names before the API's; Java's collection constructors (stage 20)
+
+- Kotlin syntax: a class name the program declares is what Kotlin's scopes make it even where the API has a type
+  of the same name — a nested class in its outer class (before every import), a local class in its function, a
+  top-level class in its text (unless the file imports the API's type by its package). kompoz-runtime's `linked`
+  registries put `Slot` into the API, and `fun slot() = Slot(2.5)` in a class nesting `data class Slot<T>` called
+  `linked::Slot::new` (the umbrella's `kotlin_hierarchy` test no longer built); the call and its type are the
+  user's class's again. Tests: the `own_class_names` golden (nested, local and top-level classes named as API
+  types), the umbrella's Kotlin tests.
+- Kotlin syntax: Java's `ArrayList` has its three constructors — `ArrayList()`, `ArrayList(initialCapacity)` (a
+  negative capacity throws `IllegalArgumentException: Illegal Capacity: -1`, as Java's) and `ArrayList(elements)`,
+  a new `MutableList` of a collection's elements (a list, a mutable list, a set: a copy) —, typed by a written type
+  argument (`ArrayList<String>()`), a declared type or the collection copied. In the runtime `kt::ArrayList` takes
+  `impl ArrayListArgs<T>` (`()`, an `i32`, a lent collection) as Kotlin's overloads; an overloaded kt function is
+  called by its path. Tests: the runtime's constructors, the `array_list_constructors` golden, the umbrella's
+  `kotlin_collections_live` (a copy left alone, the capacity's exception caught in Kotlin).
+- Kotlin syntax: Java's `HashSet`, `LinkedHashSet`, `HashMap` and `LinkedHashMap` have their constructors —
+  empty, `(initialCapacity)`, `(initialCapacity, loadFactor)` (a negative capacity throws `IllegalArgumentException:
+  Illegal initial capacity: -1`, a load factor not above 0 `Illegal load factor: 0.0`, as Java's) and a copy of a
+  collection (the sets) or of a map (the maps) —, typed by written type arguments, a declared type or what they
+  copy. In the runtime they take `impl HashSetArgs<T>` (`LinkedHashSetArgs`, `HashMapArgs<K, V>`,
+  `LinkedHashMapArgs`) as Kotlin's overloads. Choosing an overload: numbers each of their parameter's kind first
+  (`HashMap(16, 0.75f)` the load factor's one), and a map is never an `Int` capacity. Tests: the runtime's
+  constructors, the `hash_collection_constructors` golden, the umbrella's `kotlin_collections_live`.
+- Kotlin syntax: Java's access-ordered `LinkedHashMap(initialCapacity, loadFactor, accessOrder = true)` — its
+  entries in the order they were last used (`get`, `put`, `getOrPut`; `containsKey` and an entry's `setValue` are
+  no use), the least recently used first — and the LRU cache idiom, a subclass overriding `removeEldestEntry`:
+  `object : LinkedHashMap<K, V>(16, 0.75f, true) { override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K,
+  V>?) = size > N }` or `class Cache(…) : LinkedHashMap<K, V>(…) { … }`, asked after each new entry (as Java asks
+  it), the eldest removed when it says so, `this` the map. In the runtime `LinkedHashMapArgs` takes `(i32, f32,
+  bool)`, and a subclass is `MutableMap::linked(initial_capacity, load_factor, access_order, callbacks)` of a
+  `LinkedHashMapCallbacks<K, V>` (`linked_with_load_factor`, `linked_with_capacity`, `linked_empty` its other
+  constructors'). The front end names a base of kt's (its trait, its struct, the kt types of its methods) by their
+  kt paths, and gives an override's Java-nullable parameter (`eldest: …?`) the value the Rust method always has.
+  Tests: the runtime's access order and eviction, the `linked_hash_map_access_order` golden, the umbrella's
+  `kotlin_collections_live` (an object and a class of their own, as Android's LRU caches write them).
+- Kotlin syntax: a generic nested class made by its outer class's name (`fun outer() = Holder.Slot(1)`) is of the
+  type arguments its arguments tell (`HolderSlot<i32>`) or the ones written (`Holder.Slot<Long>(2L)`), as it is
+  inside its outer class. Tests: the `own_class_names` golden, the umbrella's `kotlin_hierarchy`.
+
+### Clicks through a transparent window by the shapes drawn; `::class` names registered by each library (stage 20)
+
+- Windows: a transparent window's clicks go through where it draws nothing by the drawings' shapes, no longer by
+  their boxes: `DisplayList::paints_at` and `DisplayFrame::paints_at` take the point back through the transforms
+  into each drawing's own space and test its geometry there, without drawing or reading pixels back — rounded
+  rects filled, stroked and as gradients (circles too: outside a rounded card's corner is not painted), arcs, lines
+  with their square caps, paths by their fill type (a stroke by the outline it covers, its joins, caps and path
+  effect counted), meshes' triangles, rounded rects' and paths' shadows as far as their spread and blur reach —,
+  and the clips around it (rounded rects and paths, inside or outside them; rects turned off the screen's axes) and
+  rounded and outlined layers; a pixel within one of an anti-aliased edge counts. Text, images, image masks,
+  backdrops, elevation and brushed shape shadows and what is in a layer with an effect or a stretch still count as
+  their boxes. Tests: a rounded card's corners, a circle, rounded and path clips (a hole too), a triangle, a
+  stroke's inside, an arc, a turned square, a blurred layer's box; the hit test's decision at a card's corner.
+- Kotlin syntax: a value's `::class` (of an `Any`, an interface's object) no longer carries the table of every
+  library's types Kotlin names otherwise than Rust (some 290 rows at each such call before, which changed whenever
+  a library was added). Each KompozR crate registers its own once, by linking: `cargo xtask kotlin-index` writes
+  `kompoz_runtime::kt_renamed!(Rust's name => Kotlin's, …)` into the crate's `kotlin_names.rs` from its doc lines
+  (`mod kotlin_names;` declared in the crates that had no enum's text before), which puts a `kt::KtRenamed` into a
+  linked section the runtime reads once; the runtime's own table is there too (its `kt/class_names.rs` gone).
+  `kt::kt_api_renamed` is gone. The linked registries (`linked`: `Slot`, `linked_slot!`, `linked_section!`) moved
+  into kompoz-runtime, which every crate is built on, so that a crate without kompoz-platform-sys registers too;
+  kompoz-platform-sys re-exports them as they were, and on the web kompoz-web's `start` hands the runtime what
+  reads a module's exports (`linked::set_export_reader`; kompoz-platform-sys no longer depends on kompoz-web).
+  Tests: the runtime's own table in its section and its classes' names, a library's (`Lifecycle.State`) through
+  the umbrella's tests; the goldens without the tables.
+
+### Answering a broadcast while on screen: Android's broadcast receivers, a KompozR library (stage 20)
+
+- New KompozR library kompoz-broadcast (umbrella feature `broadcast`, in `full`): Android's receivers registered at
+  run time as Compose code registers them, so that an app answers another app's ordered broadcast synchronously
+  from its state while it is on screen (Raf answering Konrul's `com.plyg.airlink.action.FLUNG` with the selected
+  files' URIs). `object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) }` (Rust
+  `BroadcastReceiver::new` with `BroadcastReceiverCallbacks`, or `BroadcastReceiver::from_fn`), its result as
+  Android's (`resultCode`, `resultData`, `getResultExtras`, `setResultExtras`, `setResult`, `abortBroadcast`,
+  `isOrderedBroadcast` …, `IllegalStateException` outside `onReceive`); `IntentFilter` (actions, categories, data
+  schemes, `priority`, `matches`); `Intent` (its action, data, package, categories, flags and extras with Android's
+  getters); `context.registerReceiver` / `unregisterReceiver` (the `ContextReceivers` trait on `Context`) and
+  `ContextCompat.registerReceiver` with the senders' permission and `RECEIVER_EXPORTED` / `RECEIVER_NOT_EXPORTED`
+  (androidx's checks); `Handler(Looper.getMainLooper())`. Used inside `LifecycleResumeEffect` with
+  `LocalContext.current` and `onPauseOrDispose { context.unregisterReceiver(receiver) }`.
+- On Android each receiver is a `BroadcastReceiver` of the library's Gradle module (`dev.kompozr.broadcast`)
+  registered with the application's context on the main thread, KompozR's UI thread, where `onReceive` runs too: the
+  Rust receiver is called there and then, and what it sets is the broadcast's result as it returns (no handoff, no
+  wait). Before Android 13 a receiver not exported gets androidx's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. The
+  broadcast and its result cross JNI in a small binary format of the library's (its Rust and Kotlin halves tested
+  against the same bytes: `cargo test -p kompoz-broadcast`, the module's JVM unit test). Desktops and the web: a
+  documented no-op that compiles everywhere. `FakeBroadcasts` (`set_broadcast_receivers_backend`) sends broadcasts
+  in tests: priorities, permissions, exported flags, abort and result chaining as Android's.
+- kompoz-lifecycle has Android's `Bundle` now (the saved state; its `BundleGetters` / `BundleSetters` moved from
+  kompoz-navigation, which re-exports them), with string and int array lists, arrays, nested bundles, `putAll`,
+  `remove` and `bundleOf(vararg pairs)`; and `Activity`'s result codes (`Activity.RESULT_OK`, `RESULT_CANCELED`,
+  `RESULT_FIRST_USER`).
+- Tests: the registration's lifecycle (resumed registers, paused and leaving the composition unregister) and the
+  result's plumbing over the fake (`tests/broadcast.rs`); the guide's example in Kotlin and Rust; on CI the
+  emulator's `cargo xtask android broadcast-check` (the showcase answering `am broadcast` while resumed, its
+  priorities, permissions and extras, nothing once paused).
+
+### The language server's shutdown; the tools' gaps (stage 20)
+
+- kompoz-lsp answers `shutdown` at once (it no longer waits for the shadow project's worker or for rust-analyzer's
+  answer), refuses every request after it with `InvalidRequest` (-32600), drops the notifications and never starts
+  rust-analyzer after it. At `exit`, when the editor's connection ends, and when the server is dropped, both
+  rust-analyzers (the one behind it and the shadow project's) are told `exit`, waited for together until one
+  deadline (1.5 s) and killed if still running; the shadow's worker stops at its next step (a `cargo metadata` it
+  waits for is killed) and is waited for until the same deadline. Tests (`tests/shutdown.rs`) with a rust-analyzer
+  that never answers nor exits: `shutdown` answered within a second, the server gone within three seconds of
+  `exit` with no child left, a busy shadow alike, a request after `shutdown` refused, none started after it, the
+  editor's stream ending.
+- The showcase's Gradle project (and the one the kompoz tool makes from it) finds the library cargo-ndk built in
+  the target directory cargo reports for the crate (`cargo metadata`'s `target_directory`): an app that is a
+  member of a bigger workspace builds with Gradle without `CARGO_TARGET_DIR`, so `cargo xtask budgets` no longer
+  sets it for the tool. Tried: examples/counter's APK built with Gradle by the tool, offline, without it.
+- `kompoz_platform::build::windows_resources` links MinGW's C++ runtime into a program built for the GNU target
+  (`x86_64-pc-windows-gnu`) whose dependencies are built with C++: a copy of the toolchain's static `libstdc++.a`
+  in a folder the linker searches first (rustc passes `-lstdc++` after `-Bdynamic`, which took the DLL's import
+  library), found with MinGW-w64's `g++` for the target or the `CXX` cc-rs reads. The program imports no
+  `libstdc++-6.dll`, which `kompoz windows-dist` refuses to ship without. Tried with a C++ dependency (exceptions,
+  `std::thread`): its imports before and after, and the program run under Wine.
+- One copy of what KompozR's programs share, in `kompoz-api-index`, which the xtask and the kompoz tool both use:
+  its JSON reader (`json`: numbers kept as written, an object's members in their order; the xtask's and the tool's
+  copies, and the index's own other model, gone), the XML reader (`xml`), and behind the new `archives` feature
+  (miniz_oxide, which the macros and the language server don't build) the zip (`jar`) and PNG (`png`) readers;
+  an app's `[package.metadata.kompoz]` read by its keys (`manifest::App::read`, refusing the values a key doesn't
+  take, as `check` says) and `manifest::Opens`; the names an app's packages ship libmpv's files by
+  (`shipped::MPV_FOLDER`, `MPV_LIBRARIES`, the list's text and reading: kompoz-mpv keeps its own constants, held
+  to these by its tests, as a run-time library doesn't depend on the index); a crate's Android module as its
+  manifest declares it (`linked::android_module`, `LinkedCrate::android`, `Linked::android_modules`,
+  `GRADLE_LIST`), with the new standard key `android.project` (kompoz-platform's `:kompoz`): the showcase's
+  Gradle settings include the modules from the same keys of `cargo metadata`, no longer by a `kompoz` name prefix
+  and a special case. `JsonValue`, `parse_json` and `quote_json` are now `json::Json`, `json::parse`,
+  `json::quote`.
+- The JetBrains plugin: Settings, Tools, KompozR applied with another server path, arguments or shadow bridge
+  restarts the open projects' servers for their open files (stopped, then started as a load starts them); only the
+  kompoz tool's path changed, nothing restarts.
+- `cargo xtask versions` keeps an Android table's `project` (with the comment before it) when it writes the table
+  again from the module's build.gradle.kts: the key is the manifest's own, not the module's.
+- New standard keys for the prebuilt packages and the licences, which the kompoz tool now reads from the crates an
+  app links instead of its own tables: `[package.metadata.kompoz.prebuilt]` (`linux`, `windows`, `macos`,
+  `android`, `web`: the tool's prebuilt packages a crate needs there; `kompoz add` installs them, `kompoz dev` and
+  the packages use them), and a system library's `license` (SPDX: the app's licence report lists it) and `shipped`
+  (the prebuilt package that has it). Declared by kompoz-mpv (libmpv), kompoz-media (GStreamer), kompoz-webview
+  (WPE WebKit) and kompoz-gpu (Windows' Vulkan loader and, a new system library of its own, Mesa's lavapipe).
+  `kompoz-api-index`'s `LinkedCrate::prebuilt` and `system` (`SystemLibrary`), `Linked::prebuilt` and
+  `Linked::system_libraries` read them.
+- `cargo xtask web test`, `webview-check` and `media-check` build the apps' pages with the kompoz tool (`kompoz web
+  build`, `--threads` for the media check): one implementation of the page, the tool's. The xtask's copy (the web
+  build, the page's files, libraries.js, the threaded decoding module) is gone; the tool's threaded module now has
+  the codec libraries the app links, as the xtask's had. CI's web job installs the pinned tool before them.
+
+### Hyphenation patterns: a KompozR library (stage 20)
+
+- `kompoz-hyphenation-patterns` (the umbrella's feature `hyphenation-patterns`; not built unless an app adds it):
+  71 languages' hyphenation patterns carried in the program, so `Hyphens.Auto` hyphenates the same on every platform,
+  Windows and the web too. Android's languages are the files Android ships (AOSP's `external/hyphenation-patterns`)
+  with Android's fewest letters before and after a point; Russian and Swedish (whose Android files are LGPL and MPL)
+  and the other languages of hyph-utf8 whose licences are permissive — Turkish, Esperanto, Icelandic, Kazakh,
+  Serbo-Croatian (Serbian, Bosnian), Upper Sorbian, Occitan, Romansh, Ancient and polytonic Greek, Pinyin and more —
+  are hyph-utf8's. Nothing under the GPL, the LGPL or the MPL alone: Hungarian, Armenian, Latvian and Romanian are
+  left out. Each language is a feature named by its tag (`all`, the default, every one); the data is 1.6 MB in all,
+  most languages a few kilobytes. The patterns' notices are in the crate's `THIRD-PARTY-NOTICES.txt`.
+- The libraries' patterns are found by `HyphenatorMap` through a linked section (`hyphenation_patterns!`,
+  `link_hyphenation_patterns!`, `add_patterns` where there is none): after what the app adds, before the platform's;
+  their aliases (`sr` → Serbo-Croatian in Cyrillic, `sr-Latn` and `bs` → in Latin, `ku` → Kurmanji) beside Android's.
+  `PatternHyphenator::from_static_hyb` reads a `.hyb` the program carries without copying it.
+- `cargo xtask hyphen-patterns [--check]` makes the `.hyb` files as AOSP's `mk_hyb_file.py` makes Android's (a port:
+  the same trie, packing, alphabet and pattern tables), reads each back and compares it with its patterns, and writes
+  the crate's languages, features and notices; `--import` copies the sources from AOSP and hyph-utf8.
+- `HyphenatorMap`'s table is Android 16's: Greek, Dutch, Polish, Russian and Ukrainian hyphenate with patterns (Polish
+  no longer by rule alone), the Indic languages keep two letters on each side.
+
+### The wallpaper's color scheme library; `WallpaperColors` is Android's; clicks through a transparent window on Windows (stage 20)
+
+- The library of the wallpaper's colors is `kompoz-wallpaper-color-scheme` (umbrella feature `wallpaper-color-scheme`,
+  `kompoz::wallpaper_color_scheme`; Kotlin `dev.kompozr.wallpaper.color.scheme`, its Gradle module
+  `:kompoz-wallpaper-color-scheme` with `KompozWallpaperColorScheme`), its Linux watch
+  `linux::WallpaperColorScheme`: it was `kompoz-wallpaper-colors` (`wallpaper-colors`) with a `linux::WallpaperColors`,
+  a name Android's `android.app.WallpaperColors` (kompoz-graphics' `material_color::wallpaper::WallpaperColors`) has
+  too. The library is new since 0.4.0, so the rename breaks nothing released; `KOMPOZ_NO_WALLPAPER_COLORS`, 0.4.0's,
+  keeps its name. In Kotlin, `WallpaperColors` written bare is now Android's class, as on Android (it needed an
+  import while two items had the name). The three color scheme paths are as they were: the baseline,
+  `dynamic_*_color_scheme` (the system's accent) and `wallpaper_*_color_scheme` (the wallpaper's, else the accent's,
+  else the baseline).
+- Windows: a transparent window shown through DirectComposition passes the clicks over what it doesn't draw to the
+  window behind it, any program's, as a layered window does (and other platforms' transparent windows): where its
+  last frame paints nothing (`DisplayFrame::paints_at`, `DisplayList::paints_at`: no drawing's box there, a fully
+  transparent layer's left out), WM_NCHITTEST answers HTTRANSPARENT (the same thread's windows) and the window
+  becomes WS_EX_LAYERED | WS_EX_TRANSPARENT (Windows' hit test passes it by: another program's window gets the
+  click), a timer following the cursor until it is over what the window paints again or leaves it; a press of its
+  own keeps the mouse; what a new frame paints under a resting cursor is followed too. The platforms are told each
+  frame recorded (`Platform::frame_recorded`). Before, the DirectComposition window took every click over it.
+- Tests: where a frame paints (translations, clips, invisible and translucent layers), the hit test's decision, the
+  window's answers with no frame, a frame painting part of it and a press held (unit tests on Windows), and
+  `chrome_windows`' real mouse clicking through the window to the test's own window behind it, its square's click
+  its own (CI's real Windows; skipped under wine, where the window is layered).
+
+### A mouse's drag step by step in scripts; a drag source's clicks and first drag (stage 20)
+
+- A row with `Modifier.dragAndDropSource` before its background showed how it first looked: the source's drag
+  shadow, recorded once into a layer that the row then drew, kept a selection or a drop highlight from showing.
+  The content is recorded each time it draws, as Compose for desktop's `cachePicture` does.
+- A source's first gesture missed its press: the default detector launches its mouse drag detector when the first
+  event comes, and that launch ran only after the events that came with it (a mouse moved and pressed at once), so
+  a first drag never started. The coroutines dispatched since the last input event now run before the next one,
+  as a platform's event loop runs its work between two events (Compose for desktop's EDT).
+
+- Scripts drive the mouse's primary button a command at a time: `mdown x y` (the mouse moved there, then pressed),
+  `mmove x y`, `mup x y`, each with modifier keys as the mouse's other commands (`mdown ctrl 40 20`), so `wait` and
+  `shot` go in the middle of a mouse's drag — a drop target's highlight under it, which `mdrag`'s drag in one step
+  never showed.
+- `Modifier.dragAndDropSource` on the same node as `clickable`/`combinedClickable` is tested and documented as
+  Compose's: the mouse's clicks, double clicks and long clicks stay the clickable's in either order, only a drag past
+  the touch slop dragging; a finger's press is the inner modifier's (both want it unconsumed): the source first, a
+  finger clicks, double clicks and long clicks; the source last, its long press drags and its taps click nothing.
+
+### Hyphenation, bulleted lists, the new text context menu and smart selection (stage 20)
+
+- `Hyphens.Auto` hyphenates, as Android's Minikin does: its Knuth–Liang `Hyphenator` (`PatternHyphenator`, minimum
+  prefix and suffix, hyphen edits for Polish, Catalan, Armenian, Hebrew and Arabic, words breaking after hard and soft
+  hyphens) and `HyphenatorMap` with Android's languages and aliases (a locale's language, script, region and their
+  fallbacks). The patterns are the platform's: Android's `.hyb` files, the libhyphen dictionaries Linux
+  distributions install (UTF-8 and ISO 8859 ones), CoreFoundation's hyphenation on macOS and iOS; an app can add
+  TeX patterns (`PatternHyphenator::from_tex`) or libhyphen ones for any language, or carry the `hyphenation-patterns`
+  library's (below).
+- Bulleted lists in an AnnotatedString (Compose's `Bullet`, `withBulletList`, `withBulletListItem`, `addBullet`,
+  `pushBullet`), nested lists indented by both indentations, drawn as Android's CustomBulletSpan (a shape, size,
+  padding, brush, alpha and draw style); `fromHtml`'s `<ul>`/`<li>` are bullets.
+- Compose 1.12's new text context menu, behind `KompozFoundationFlags::is_new_context_menu_enabled` (off, as Compose
+  for desktop's): `Modifier.appendTextContextMenuComponents` (a `TextContextMenuBuilderScope`'s `item`s and
+  `separator`s) and `filterTextContextMenuComponents` around text fields and selection containers;
+  `TextContextMenuProvider`s given as `LocalTextContextMenuDropdownProvider` and `LocalTextContextMenuToolbarProvider`
+  show it. The default dropdown opens by a right click in Compose for desktop's look; the default toolbar, shown by a
+  touch selection, is the host's text toolbar with the menu's standard items.
+- Smart selection (Compose's `PlatformSelectionBehaviors`, `KompozFoundationFlags::is_smart_selection_enabled`, on):
+  a long press's or a double click's selection in a text field or a selection container grows to the URL, email
+  address or phone number it is in.
+
+### The app's settings and data: Jetpack DataStore, a KompozR library (stage 20)
+
+- `kompoz-datastore` (the umbrella's features `datastore`, and `datastore-serde` for its JSON serializer; both in
+  `full`) is Jetpack DataStore 1.1+'s counterpart. Preferences DataStore: `preferencesDataStore(name)` (the app's
+  store of a name, a singleton), `PreferenceDataStoreFactory.create(corruptionHandler, migrations, produceFile)`,
+  `Preferences`, `MutablePreferences`, `Preferences.Key<T>` (Rust `PreferencesKey<T>`) made by
+  `booleanPreferencesKey` … `byteArrayPreferencesKey`, `preferencesOf`, `mutablePreferencesOf`, `emptyPreferences`;
+  `data: Flow<T>`, `edit { }` and `updateData { }`, atomic and serialized, throwing as Kotlin's (Rust's `try_edit`
+  and `try_update_data` give a `Result<_, DataStoreError>`). Typed DataStore: `DataStore<T>` with its
+  `Serializer<T>` (`defaultValue`, `readFrom`, `writeTo`), `DataStoreFactory.create(serializer, …, produceFile)`,
+  `dataStore(fileName, serializer)`; `JsonSerializer` of serde's types behind the `serde` feature.
+  `ReplaceFileCorruptionHandler`, `CorruptionException`, `DataMigration`; `dataStoreFile`,
+  `preferencesDataStoreFile`, `dataStoreDirectory`.
+- Written in Rust, with no androidx DataStore and no Gradle module: the preferences file is DataStore's own protocol
+  buffer, byte for byte (a file androidx DataStore wrote is read and written back as it was), in DataStore's folder
+  on Android (`filesDir/datastore`), the app's configuration folder by its id on Linux, Windows and macOS, the page's
+  `localStorage` on the web. Each write goes to a scratch file, synced, renamed over the file, on the coroutines'
+  workers; one store per file (a second is DataStore's `IllegalStateException`); one process.
+- kompoz-coroutines: `Flow`'s `first()`, `firstOrNull()` and `catch { }` (kotlinx's; a downstream exception isn't
+  caught).
+- The Kotlin syntax: `a += b` / `a -= b` (and `*=` …) of an API type with the operator as a method (`plusAssign`,
+  `minusAssign`, `timesAssign`) is its call, on a `val` or a lambda's `it` too, as Kotlin's (`settings.edit { it -=
+  KEY }`; `ColorMatrix`'s `timesAssign`); before, only the user's own types' were.
+- The showcase's DataStore check (`KOMPOZ_DATASTORE_CHECK=1`, on Android `cargo xtask android datastore-check`, a step
+  of CI's emulator job): a file androidx DataStore wrote read from DataStore's folder, ten edits from as many
+  coroutines, the file read back from the device in DataStore's bytes.
+- Tests: the preferences codec against bytes androidx DataStore 1.2.1 wrote, protobuf's tolerances and corruptions;
+  keys, equality and text of preferences; stores on the disk (kept and read back, one store per file, 100 increments
+  from coroutines and threads, nothing written for an unchanged transform, nested updates, corruption with and without
+  a handler, migrations, failed writes, the data flow, `collectAsState` in a composition, typed and JSON stores); the
+  guide's settings screen in Kotlin and Rust.
+
+### Double clicks: the system's double click time, a touchpad's double tap, scripts in real time (stage 20)
+
+- Linux follows the desktop's mouse settings as the view configuration (`Platform::metrics_updated`), live: KDE
+  Plasma's kdeglobals `[KDE]` `DoubleClickInterval`, `StartDragDist` and `CursorBlinkRate` (followed with inotify as
+  KConfig writes the file anew; Qt's defaults for a key not set), GSettings' `org.gnome.desktop.peripherals.mouse`
+  `double-click` and `drag-threshold` and `org.gnome.desktop.interface` `cursor-blink`/`cursor-blink-time` through
+  the settings portal, and on X11 the XSETTINGS manager's `Net/DoubleClickTime`, `Net/DoubleClickDistance`,
+  `Net/DndDragThreshold`, `Net/CursorBlink` and `Net/CursorBlinkTime` (its property, its MANAGER message, its window's
+  destruction followed). Where none says, 400 ms (GTK's, GNOME's, Qt's and KDE's default): before, Compose's fixed
+  300 ms made two clicks 350 ms apart two clicks on a desktop set to 400. macOS reads `NSEvent.doubleClickInterval`.
+  `DesktopServices` gives `pointer()`, `view_configuration(scale)` and `set_xsettings`; `DesktopOptions` has
+  `kdeglobals` (`KdeGlobalsOptions`); `linux::pointer_settings` holds the parsers.
+- Linux's pointer and touch events carry the compositor's (`wl_pointer`/`wl_touch` `time`) or the X server's (XI2)
+  own time, placed on the monotonic clock by the smallest delay seen, as Compose takes AWT's `MouseEvent.when`. A
+  touchpad's tap-to-click double tap on Wayland was a click (libinput sends the first tap's release held back, with
+  the second press right behind it: read as they arrived, under Compose's 40 ms double tap minimum time); the third
+  tap made the double click.
+- Scripts: each command's input is at the time it runs (not the last frame's): after `realtime` the clicks of an app
+  of windows' window, and the one in `realtime`'s own step, came at the virtual clock's time, the double tap's timeout
+  running out as the clock jumped (two clicks 100 ms apart were two clicks). A window the app's script hands commands
+  to goes on in real time with it (`AppCore::set_script_real_time`, `script_real_time`).
+- Tests: the kdeglobals, XSETTINGS (both byte orders) and portal parsers, the sources' order, the view configuration
+  they make, kdeglobals followed as it is moved in, the desktop services' metrics and view configuration (portal,
+  XSETTINGS, kdeglobals), an XSETTINGS manager's coming, change and going on a display (the desktop's manager only
+  read where there is one); the event clock (spacing kept, the smallest delay, the wrap) and XI2's times; a
+  touchpad's libinput-timed double tap a double click at its own times, a click at arrival times; headless scripts'
+  clicks on a double-clickable in virtual and real time, an app of windows' too, and two clicks 350 ms apart a double
+  click with a 400 ms setting reaching the view configuration.
+
+### Transparent windows on Windows through DirectComposition; Metal's archive kept across starts; the hosted check apps' permissions (stage 20)
+
+- Windows: a transparent window is shown through DirectComposition from its start (made without a redirection
+  surface, its frames in a premultiplied composition swapchain, the device making no swapchain of its own): no frame
+  is read back where the renderer's adapter shares its textures (a layered window read the whole frame back at every
+  changed frame), and it can have native layers like a normal window. It is layered only where DirectComposition
+  can't be had (wine).
+- Metal: the pipeline archive's file records the keys of the pipelines compiled into it; a pipeline recorded there
+  that Metal doesn't find in the archive read back (a fragment function specialized by constants) no longer makes a
+  new archive and the file written again at every start. `KOMPOZ_GPU_TRACE=1` counts the pipelines taken from the
+  archive and those recorded but not found.
+- Android: the showcase's own permissions (the network, the microphone, the location, all files access) are merged
+  into the showcase alone (`app/src/showcase/AndroidManifest.xml`); the check apps the showcase's Gradle project
+  hosts (`-Pkompozr.crate=webview`, `filekit`, `videowindow`) ask for their modules' permissions alone, as a real
+  app does, and `cargo xtask android webview-check`, `filekit-check` and `window-check` check it after building.
+- `cargo xtask components-list` lists each composable, modifier and state function under the public module that
+  names it, not the private module it is defined in (`rememberNotification` at kompoz-notifications' root, not
+  under `data`); docs/components.md and its Turkish twin follow.
+- Direct3D 11's cold start measured on CI (220-280 ms against 97-111 ms warm, on WARP): prebuilt DXBC is not shipped
+  (only Windows' fxc makes it); docs/limits.md says why. The .deb's WPE WebKit name (`libwpewebkit-2.0-1`) checked
+  in Debian's package index: forky and sid have one new enough, trixie's (2.48) is too old, bookworm has none.
+
+### Files' MIME types and icons, a huge text file's viewer, PDF pages: four KompozR libraries (stage 20)
+
+- `mime` (kompoz-mime): Android's `MimeTypeMap` (`getSingleton`, `getMimeTypeFromExtension`,
+  `getExtensionFromMimeType`, `hasMimeType`, `hasExtension`, `getFileExtensionFromUrl`) on every platform, its table
+  Android's with a few common types added, and `URLConnection`'s guesses: `guessContentTypeFromName` (extensions,
+  `.tar.gz` and such, names like `Makefile` and `.bashrc`), `guessContentTypeFromBytes` (magic numbers: images, audio
+  and video containers, PDF, the ZIP-made formats, archives, executables, fonts, SQLite, text) and
+  `guessContentTypeFromFile`; `normalizeMimeType`, `compareMimeTypes`, `MIME_TYPE_DIR`. FileKit's
+  `PlatformFile.mimeType()` reads it (the `filekit` feature enables `mime`).
+- `file-icons` (kompoz-file-icons): `FileType` (`Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`,
+  `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`,
+  `Email`, `Subtitles`, `Database`, `Model`, `Key`, `Unknown`) of a MIME type, a name, both or a file's bytes, and its
+  Material icon in each theme (`filledIcon()` … `twoToneIcon()`, each with its `icons-<theme>` feature).
+- `textviewer` (kompoz-textviewer): `TextViewer(state)` with `rememberTextViewerState(path)` or of a `TextDocument`
+  (bytes, or an app's `TextDocumentSource`): a file never read whole — its rows found off the UI thread in pieces,
+  read when shown, long lines cut into rows —, line numbers in a gutter that stays as the text scrolls sideways, soft
+  wrap, selection and copy, a scrollbar, monospace; simple line-by-line highlighting (`SyntaxLanguage`: 23 languages
+  by file name or `#!`, a language of one's own); search off the UI thread (`search`, `nextMatch`, `previousMatch`,
+  `selectMatch`, `scrollToLine`).
+- `pdf` (kompoz-pdf): Android's `PdfRenderer` API — `PdfRenderer.open`/`openWithPassword`, `pageCount`, `openPage`,
+  `PdfPage.render(width, height, mode)` and `renderScaled` to an `ImageBitmap` — and `rememberPdfDocument`,
+  `rememberPdfPage`, `PdfPageImage`. Android's own `PdfRenderer` (Gradle module `:kompoz-pdf`); on the desktops PDFium
+  or Poppler's GLib API loaded at run time (`[[package.metadata.kompoz.system]]`), else `PdfError.Unsupported`; none
+  on the web. `setPdfBackend` takes an app's own engine.
+- Docs: the guide's platform-services chapter (en, tr) and its examples, the features tables, the limits, samples.
+- Tests: the MIME table and guesses by name and bytes; file types and every theme's icons; documents' rows across
+  blocks, long lines, pieces read, highlighting state across rows, search; the viewer composed (rows shown lazily,
+  line numbers, scrolling to a line, search and its matches, a file that can't be opened); PDF over a test's engine
+  and over the system's (Poppler here), pixels checked; the composables over both.
+
+### Dates and times in the user's language, zone and clock; a picked folder's access kept (stage 20)
+
+- `java.text.DateFormat` (Rust: `kompoz::runtime::kt::DateFormat`): `date_instance`, `time_instance`,
+  `date_time_instance` (and their `_for(…, locale)` forms, `instance()`) with `SHORT`, `MEDIUM`, `LONG`, `FULL`,
+  writing CLDR 48's patterns through ICU4X (`tr`: `26.12.2026 05:21`; `en-US`: `Dec 26, 2026, 5:21 AM`); short and
+  medium times follow the user's 12/24-hour clock as Android's do. `DateTimePatternGenerator.getBestPattern`.
+  `format` takes a `SystemTime`, a `Date` or epoch milliseconds; `cldr_to_java_pattern`.
+- Android's `android.text.format.DateFormat` (Rust: `kompoz::ui::text_format::AndroidDateFormat`):
+  `is24HourFormat`, `getBestDateTimePattern`, `getDateFormat`/`getMediumDateFormat`/`getLongDateFormat`/
+  `getTimeFormat`, `format`; and `DateUtils`: `formatDateTime` by Android's flags (its skeletons, the year when it
+  isn't this year's, abbreviated hours on the hour), `getRelativeTimeSpanString` (all three forms: "5 minutes ago",
+  "In 3 hours", "Yesterday", "Evvelsi gün", a date a week or more away, weeks), `formatSameDayTime`, `isToday`.
+  The relative times are CLDR's in every locale ICU has, generated from ICU's data by `cargo xtask
+  cldr-relative-time` (`relative_l10n.txt`), with ICU4X's plural rules and digits.
+- In a composition: `remember_date_format(date_style, time_style)` and `relative_time_span_string(…)` write again as
+  the app's language, the system's time zone or its clock change.
+- The system's time zone and clock followed on every platform: Android's `ACTION_TIME_CHANGED` and
+  `Settings.System.TIME_12_24`; macOS's current locale's hours (its "24-hour time"); GNOME's `clock-format` through
+  the settings portal and `/etc/localtime` watched with inotify on Linux (a zone asked for is checked again at most
+  once a second anyway, its `TZif` file's transitions and POSIX footer read); Windows' time format, asked again on
+  `intl`; the page's zone read again as it is shown or focused on the web.
+- kompoz-filekit: a folder picked on Android keeps its access for later runs — `bookmark_data()` persists the grant
+  of the folder's tree URI (a folder picker grants the tree, not its document URI; before, Android refused and the
+  error was swallowed); a grant that can't be kept is logged. `ContentFiles.persist` returns a `Result`.
+- Tests: the styles' CLDR patterns in several locales, a zone's daylight time from a TZif fixture (New York's 2006
+  and 2007 transitions, its footer after them), skeletons, Android's flags and relative spans in English, Turkish,
+  German and Russian (plural forms), Turkish capitals, the composition made again as the language and the clock
+  change, the zone watcher, the portal's clock; the filekit emulator check now asserts the picked folder's tree grant
+  is persisted (`dumpsys activity permissions`) after the app ends.
+
+### Compose's Painter; ui.graphics.shadow's Shadow; the Kotlin and Rust syntaxes' last gaps; each library's own class names; nothing run at macro time (stage 20)
+
+- `Painter` has Compose's shape: `intrinsic_size`, `on_draw(&self, &mut DrawScope)` and the hooks `apply_alpha`,
+  `apply_color_filter` and `apply_layout_direction` (each `-> bool`, `false` by default), which the provided `draw`
+  offers the alpha, the color filter and the layout direction to before it makes a layer for what the painter didn't
+  take, as Compose's `Painter.draw` does. A Kotlin `object : Painter()` or class overriding `DrawScope.onDraw()`,
+  `applyAlpha`, `applyColorFilter` or `applyLayoutDirection` implements the trait whole. `AppliedPaint` keeps what a
+  painter took; the built-in painters (bitmap, color, brush, vector, Coil's, the QR code's, SVG's) take their alpha
+  and filter through it. `ColorPainter` is no longer `Copy`. The showcase's rings painter is Kotlin again, and the
+  sample app's GraphicsForms runs whole in kotlin_material_sources.rs.
+- Compose's `androidx.compose.ui.graphics.shadow.Shadow` is `ShapeShadow` (radius, spread, offset in dp; a color or
+  a brush, an alpha, a blend mode; a solid brush its color, the alpha within 0..1): `Shadow(radius = …)` and
+  `Shadow(radius = …, brush = …)` in Kotlin, `ShapeShadow(…)`/`shape_shadow_of_brush(…)` in Rust,
+  `lerp_shape_shadow`. `Modifier.dropShadow`, `innerShadow` and a style's `dropShadow`/`innerShadow` take it (they
+  took text's pixel `Shadow`), turned into pixels at the density where they draw. `lerp_brush_nullable` is Compose's
+  `Interpolatable.lerp` of two brushes either missing.
+- Int's and Long's `sign` and `absoluteValue` in Kotlin (kt's `KtInteger`).
+- `AnnotatedString.Builder()`, `AnnotatedString.Builder(capacity)`, `AnnotatedString.Builder(text: String)` and
+  `AnnotatedString.Builder(text: AnnotatedString)` (Rust's `new`, `with_capacity`, `of_text`, `of_annotated`): a
+  nested type's constructor called by `Owner.Nested(…)` gives the local its type, its members known.
+- An indexed array field's element has its type (`ColorMatrix().values[1].toInt()`).
+- A `Set` where an `Iterable` or a `Collection` is taken, of the same elements or narrower ones (`Set<Dog>` as
+  `Iterable<Animal>`): its elements in a list, each made the wider type.
+- A value smart-cast to a case the API has as an enum's variant (`is EditCommand.CommitText` in a `when` or an
+  `if`) reads the variant's fields as its properties (`command.text`, `command.newCursorPosition`).
+- `val X = compositionLocalOf(structuralEqualityPolicy()) { … }` is a `static`, as the policy is a `const fn`'s call
+  (a const function's arguments may be such calls themselves); `kompozitionLocalOf(policy, defaultFactory)` and
+  the locals' `defaultFactory` parameters have Compose's names.
+- `retain { … }` (and `retain(keys) { … }`) of a value implementing `RetainObserver` — a class of the file or an
+  API type — is `retain_observer` (`retain_observer_keyed`): it is told its callbacks, as Compose's `retain` tells
+  them.
+- ScrollForms' `try { … } finally { … }` is written as the sample writes it, and AppShellForms' desktop `MenuBar`
+  (`CheckboxItem`, `RadioButtonItem`, `Item` with key shortcuts) runs in its Kotlin test.
+- `remember_view_model_store_nav_entry_decorator_removing` is `#[deprecated]` with Compose's message.
+- A lambda given to a local of a function type taking a function (`label("ad") { "-$it" }` of a
+  `(String, (Int) -> String) -> Unit`) is typed as that parameter and shared as its closure holds it.
+- A call of an API function with a single type parameter and its type argument written (`spring<Float>()`,
+  `mutableStateListOf<Int>()`) is typed by it, whatever its result's type is.
+- `KeyframesSpec` and `KeyframesWithSplineSpec` are `Clone`: a clone is the same spec, equal to it (Kotlin's
+  reference to the one object, which a lambda capturing it holds); another spec, even of the same keyframes, isn't.
+- A last unnamed closure (or async block) of a call goes where Kotlin's trailing lambda goes: the last parameter when
+  that may take a function (an `impl Trait`, a generic parameter, a function pointer: `Layout`'s measure policy),
+  else the last parameter taking a closure as written (`DropdownMenuItem(|| Text("a"), || pick())` gives `on_click`,
+  the parameters after it left to their defaults). The API index's `fn`/`kompozable`/`method` lines say where it
+  goes when that is before the last parameter (`rrddddddd:1`).
+- An argument written `None` is the parameter's own (`__kz_none_x`): an `Option<Option<T>>`'s outer `None`, which
+  was ambiguous; `Some(None)` the inner one.
+- A closure given in `Some(Rc::new(…))` (`Arc::new` too) to a call is remembered by what it captures, as Compose
+  remembers a nullable lambda: the `Option` is the same one while the captures are, and a composable taking an
+  `Option` of a shared handle compares it by instance, so it is skipped. The closure captures clones of what it
+  uses, as other closures given to calls do.
+- A positional call of what isn't a builder (a plain PascalCase function, a tuple struct, a variant) takes each
+  argument as the callee's parameter's type, as a plain call does: `Some(Rc::new(|| …))` coerces to an
+  `Option<Rc<dyn Fn()>>`, a `&String` to a `&str`, a closure to a function pointer.
+- The names a value's `::class` gives an API type Kotlin names otherwise than Rust (`ImageVector.Builder`,
+  `AsyncImagePainter.State`) come from each library's own index fragment: the Kotlin syntax hands the runtime those
+  of the libraries a crate depends on where it asks a value's class (`kt::kt_api_renamed`); kompoz-runtime's table
+  holds only its own types and names no other crate.
+- The macros' fragments are found from the files cargo reads — Cargo.lock, the manifests (members, path and
+  workspace dependencies, `[patch]`), cargo's config (`[patch]`, vendored directory sources) and the downloaded
+  packages —, running nothing: no `cargo metadata` in the compiler's process. A library compiled as a dependency
+  (a downloaded or vendored package) resolves its own dependencies (see "KompozR as a git dependency builds from a
+  cold start").
+- `Icons::Filled::Alarm()` (an extended icon) without the `icons-filled` feature fails with "an extended icon of
+  `Icons::Filled` needs the `icons-filled` library (feature `icons-filled` of `kompoz`)", as the Kotlin syntax's
+  `Icons.Filled.Alarm` does (`Icons::AutoMirrored::Filled` too): the umbrella has a placeholder of each extended
+  filled icon's name then, generated from the extended set's data.
+- Tests: trailing closures to a parameter before the last (a composable's, a function's), `None` for an
+  `Option<Option<T>>` (named, positional, a function's), a nullable lambda memoized (its child skipped until a
+  capture changes), positional calls of a function and a tuple struct coerced; a renamed API class's `::class`
+  names; the resolve from lock files, manifests, globs, vendored sources and a downloaded package's app lock; the
+  index's `:N` and the trailing position of signatures; the missing-icon-theme probe of `cargo xtask features` with
+  Rust's extended icons.
+
+### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
+
+- Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told
+  `RetainObserver`'s callbacks through `retain_observer`/`retain_observer_keyed`) keep a value as `remember` does and
+  also while its content is away, if its `RetainedValuesStore` retains then, giving the same object back when the
+  content returns. `RetainedValuesStore`, `ForgetfulRetainedValuesStore` (the default `LocalRetainedValuesStore`),
+  `ManagedRetainedValuesStore` (enable/disable retaining, `dispose`), `LocalRetainedValuesStoreProvider`,
+  `retainManagedRetainedValuesStore`, `RetainedValuesStoreRegistry` (a store per key, `clearChild`,
+  `clearChildren`, `dispose`) and `retainRetainedValuesStoreRegistry`, `RetainedEffect` with `onRetire`, as Compose
+  1.12's: a value's place is its call's composite key, its type and its keys; a provider's store is told its content
+  entered at the end of the frame (the root composition's recomposer runs frame-end callbacks, Compose's
+  `scheduleFrameEndCallback`) and that it is about to exit before its values exit. Samples in kompoz-runtime's
+  `samples/retain.kr`.
+- The recomposer restarts invalid scopes in the slot table's order (Compose's invalidations sorted by location): a
+  deep scope called early before a shallow one called after it, an outer scope before those inside it; a scope
+  invalidated behind the pass runs after the ones ahead.
+- `structural_equality_policy` and `never_equal_policy` are `const fn`s: a local made with a policy
+  (`kompozition_local_of_with_policy(structural_equality_policy(), …)`) can be a `static`.
+- Kotlin's `String.toDouble()`/`toFloat()` (and `…OrNull`) and `NavType`'s float and double arguments read Java's
+  hexadecimal floats (`0x1.8p1`), rounded once to the nearest double or float as Java's `parseDouble`/`parseFloat`
+  (through the subnormals); a second sign (`+-1`) is refused.
+- Alignments are written as Compose's `toString()` (`Debug` and Kotlin's text): `Horizontal(bias=-1.0)`,
+  `Vertical(bias=1.0)`, `BiasAlignment(horizontalBias=-1.0, verticalBias=-1.0)`, `BiasAbsoluteAlignment(…)`.
+- The semantics' reading order works out each node's bounds in the window once, not in every comparison.
+- Tests: retained values under the forgetful, managed and registry stores, keys, two values of a type at one place,
+  a store changing under a value, a cancelled composition's unused value, `RetainedEffect`; restart order (by slot
+  table, behind the pass); static locals of both policies; hexadecimal floats' rounding, range ends and refusals;
+  alignments' text; the reading order's rows on bounds given once.
+
+### Media gaps (stage 20)
+
+- kompoz-audio's AAudio output tested on an Android emulator with sound: `cargo xtask android audio-check` (CI's
+  android-emulator job, the emulator cold, without `-noaudio`, its sound card written to a WAV file by QEMU's wav
+  driver) runs the real-output test on AAudio, loud (`KOMPOZ_AUDIO_AUDIBLE=1`), with the music stream at its most,
+  then finds its 440 Hz tone in what the run added to the file. The test keeps what is heard (the timestamp) to real
+  time, the head running ahead of it by the device's buffer.
+- KompozR's own decoders are codec libraries, one crate per codec family, which an app adds only where it plays that
+  codec itself (the media-codecs unit; nobody builds or carries a decoder they didn't add): `kompoz-media-codec-av1`
+  (AV1; its assembly needs nasm), `-vpx` (VP8, VP9), `-theora`, `-opus`, `-vorbis`, `-flac` and `-mp3` (MPEG audio
+  Layers I to III), each the umbrella's `media-codecs-<family>` (`media-codecs` all of them). They meet the engine
+  through `kompoz-media-codec`, the codecs' contract (part of `media`): `VideoCodec`, `SoundCodec`, `PcmFormat`,
+  `StreamLayout`, `DecodedFrame` and the Xiph lacing moved there (the engine names them where it did), the
+  `VideoDecoder`, `SoundDecoder` and `PacketLengths` a codec library gives, and its registry: a library adds itself
+  by being linked (`codec_library!` puts it into a linked section of the program, which the engine reads: no hook,
+  nothing run at start, so the web's decoding worker finds them too); the umbrella anchors those its features add,
+  an app on the crates directly with `link_codecs!`, and `add`/each crate's `register()` registers one where a
+  program has no such section. kompoz-media-engine's features `av1`, `vpx`, `theora`, `opus`, `vorbis`, `flac` and
+  `mp3` are gone, and kompoz-video's `av1`, `vpx` and `theora` with its `SoftwareFrame` trait: a codec library's
+  `planar(frame)` describes its decoder's frame as kompoz-video's `PlanarFrame`. The engine reads Ogg's Theora pages
+  and Theora's identification header itself (an Ogg Theora file is demuxed without the Theora library, its track
+  then not KompozR's to play), and the threaded decoding module (`decoder-threads.wasm`) is built with the codec
+  libraries the app links.
+- `media` no longer turns on FileKit (breaking): an app of media alone carries no file dialogs (on Android no
+  `:kompoz-filekit` module). The player's `open_file(PlatformFile)` is the media crates' integration with FileKit,
+  there where the app adds it (`kompoz-media-engine`'s and `kompoz-media-player`'s `filekit` features, which the
+  umbrella's `filekit` turns on); `VideoPlayerState::open_file_full` is a provided method. `#[named]` carries a
+  method's `#[cfg]` to its builder and declarations; `cargo xtask features --check` knows optional integrations.
+- A local file that doesn't open fails as ExoPlayer's FileDataSource does (Nucleus's mapping): missing, a folder or
+  unreadable is `SourceError`, on the headless, clocked and software engines; a headless file that is no media is the
+  source's too (it was `UnknownError`).
+- An http(s) URL an engine can't fetch fails as ExoPlayer's HttpDataSource does: no answer (no connection, a timeout)
+  is `NetworkError` (`ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`), an answer that isn't 2xx `SourceError`
+  (`ERROR_CODE_IO_BAD_HTTP_STATUS`), on KompozR's own engine (`kompoz_media_engine::http::get_media`; it said
+  `SourceError` for both). The engines with no network — the headless platform's and the clocked engine of tests —
+  fail such a URL as on a device offline, with `NetworkError` (the headless one said `UnknownError`, the clocked one
+  `SourceError`), as the showcase's media check expects of every engine. The software engine's `SourceOpener` says
+  why a source can't be read (breaking: `Result<…, (SessionErrorKind, String)>`, was an `Option`).
+- The web's threaded decoding module as the kompoz tool builds it (`kompoz web build|serve --threads`, `dev web
+  --threads`, now `kompoz package web --threads` too, which puts `decoder-threads.wasm` in the page's archive): of
+  the codec libraries the app links, kompoz-web-decoder taken from the KompozR the app has kompoz-media from; an app
+  without kompoz-media gets none. Documented in docs/reference's software video decoders.
+- Linux: an open that stalled at times with neither media nor an error, a short file more often and a busy machine
+  most (the gstreamer_player test `kompoz_sound_decoders_play_and_seek` one run in eight under load): uridecodebin3
+  starts its source before its decodebin3 is in PAUSED, whose input, added then, stayed in READY and lost the
+  stream's start, caps and segment. The engine brings decodebin3 to its parent's state as the source is added.
+- A session reports its tracks before it is ready, as ExoPlayer's onTracksChanged comes before STATE_READY: the
+  state ready knows them (GStreamer's and the clocked engine reported them after, and the UI thread could take the
+  two apart, a player with media and no tracks; KompozR's own engine already did). Every engine now does: Windows'
+  Media Foundation engine (its container's default audio track chosen as it gets ready, a change meanwhile in
+  those tracks or reported after them), macOS' AVFoundation one, Android's MediaCodec engine and ExoPlayer's
+  (its `nativeReady` tracks; a queued item's transition still before its tracks, as onMediaItemTransition before
+  onTracksChanged), the web's element (its tracks' record before ready), adaptive streams (their manifest's tracks
+  before anything is appended) and KompozR's decoding there. `SessionListener::on_tracks_and_ready` reports both,
+  queued together: nothing another thread reports comes between them.
+- kompoz-mpv: every instance starts with the app's name as its `audio-client-name` (the system's mixers list it by the
+  app's name, not "mpv"); the app's own option wins.
+- docs/limits: the GStreamer packages' hardware decoders per architecture (VA-API; NVDEC `nvcodec` on x86_64 and
+  aarch64; V4L2 stateless `v4l2codecs` on aarch64 and ARMv7) and gst-libav's FFmpeg linked in, as the packages'
+  next build makes them.
+
+### Kotlin gaps the samples found, closed (stage 20)
+
+- A public type's `new` is Kotlin's constructor of it where no other function of its crate is named as the type
+  (`SaveableStateRegistry(null)`, `LazyLayoutPinnedItemList()`, `SpringSpec(…)`; a doc line still gives its
+  parameters Kotlin's names): `Type.new(…)` is gone from Kotlin. A fun interface's constructor and an anonymous
+  object of an interface outside the prelude (`OffsetProvider { … }`, `object : LazyLayoutItemProvider { … }`) name
+  it by its path.
+- A public field of a public struct (one not `#[derive(KotlinProperties)]`) is Kotlin's property of it, read as the
+  field (Markdown's `block.isTight`, `TextContextMenuAction.enabled`); writing it is an error saying to make a new
+  value. `kompoz-kotlin-index` is 1.2: a new record, `field`; 1.1 fragments are read as before.
+- Infix calls bind as Kotlin's do, looser than `+` and tighter than ranges' `in`, comparisons and `?:`:
+  `fadeIn() + slideIn() togetherWith fadeOut()` is `(fadeIn() + slideIn()) togetherWith fadeOut()`, a receiver of a
+  looser operator parenthesized in the Rust.
+- `Set` and `Map` have Kotlin's `plus` and `minus` (an element, a collection, a pair, a map, keys: `setOf(1, 2) + 3`,
+  `map - listOf("a")`, `map + mapOf(…)`), and `+=`/`-=` of a read-only collection's `var` makes a new one
+  (`KtSetExt::set_plus`, `set_minus`, …, `KtMapExt::plus_map`, `plus_pairs`, `minus_keys`).
+- A wildcard import of a package names its classes renamed for another package's (`import dev.kompozr.material3.*`
+  makes `WindowWidthSizeClass` Material 3's, as Compose's `windowsizeclass` import does); two such imports of one name
+  are an error saying to import the one meant (the adaptive samples import window-core's `WindowSizeClass`).
+- The corner shapes take Compose's overloads by parameter name and type: `RoundedCornerShape(topStart = 4.dp)`,
+  `RoundedCornerShape(50)` (percent), `RoundedCornerShape(4f)` (pixels), `RoundedCornerShape(size = 2.dp)`, four
+  `CornerSize`s, and the cut and absolute shapes alike; `CornerSize(12.dp)`, `CornerSize(4f)`, `CornerSize(percent =
+  10)`.
+- `Arrangement.spacedBy(space, alignment)` and `aligned(alignment)` are Compose's overloads by the alignment's axis
+  (`spacedBy(space: Dp, alignment: Alignment.Horizontal): Arrangement.Horizontal`, the vertical one; Rust's
+  `spaced_by_horizontal`, `spaced_by_vertical`, `aligned_horizontal`, `aligned_vertical`, the generic
+  `spaced_by_aligned` and `aligned` kept for Rust). `Arrangement.HorizontalOrVertical` is a type a `.kr` file writes
+  (`val a: Arrangement.HorizontalOrVertical = Arrangement.spacedBy(8.dp)`, given to a Row and a Column alike): Rust's
+  `HorizontalOrVerticalArrangement` without an axis, of a new axis `HorizontalOrVertical`, converting into a Row's
+  and a Column's.
+- Nested types by Compose's names: `UiMediaScope.Posture`, `UiMediaScope.PointerPrecision`,
+  `UiMediaScope.KeyboardKind`, `UiMediaScope.ViewingDistance`, `AnnotatedString.Range`, `IntervalList.Interval`
+  (their Rust names kept: the prelude's `Posture` is still material3-adaptive's, `Interval` the graphics'). An
+  import of a nested class (`import dev.kompozr.ui.UiMediaScope.KeyboardKind`) names it alone, as Kotlin's does;
+  the showcase imports the media query's three so. The index and the editors tell a crate's own renamed type from
+  another crate's of the Rust name, and a file's standard `Range` (`std::ops::Range`) from the text's.
+- kompoz-lsp's hover of a resolved call shows its overload's samples only, each marked with the overload where the
+  name has several (`For OutlinedTextField(state: TextFieldState, …)`); a name no call resolves shows every
+  overload's.
+
+### The guide's examples use no deprecated API (stage 20)
+
+- Every `#[deprecated]` of the crates that mirror Compose and AndroidX checked against their sources (material3
+  1.6.0-alpha01, material3-adaptive 1.4.0-alpha03, window-core 1.5.0, lifecycle 2.11, navigation3 1.2,
+  material-icons 1.7.8): each is one Compose deprecates too. The value-based `TextField`, `OutlinedTextField`
+  (`StringTextField`, `StringOutlinedTextField`, …), `Slider` and `RangeSlider` stay deprecated: material3 1.6
+  deprecates them for the state-based ones. Four messages are now Compose's word for word (`SwipeToDismissBoxState`'s
+  `confirmValueChange`, `enterAlwaysSearchBarScrollBehavior`'s offsets, `ViewModelStoreNavEntryDecorator`'s store
+  and its `…Defaults`).
+- The guide's text field (part 5), haptics slider and mpv seek bar (part 10) use the state-based field and slider,
+  as Compose's samples do (`rememberTextFieldState()` with `InputTransformation.maxLength(20)`,
+  `rememberSliderState()`), so an app that follows the guide builds with warnings denied; the guide's tests allow
+  no deprecated use any more.
+- `cargo xtask docs --check` refuses what would let a deprecated API's use through in the guide's examples crate
+  (`allow(deprecated)` or `expect(deprecated)` in its Rust, `@Suppress("DEPRECATION")` in its Kotlin): CI builds
+  the crate with warnings denied, so none of its examples can use one.
+
+### Wayland: the window's commits between the driver's presents; a broken connection ends quietly (stage 20)
+
+- A downstream app (KDE Plasma's Wayland session, Intel's Mesa Vulkan driver, picture-in-picture rebuilding its
+  window's GPU device) lost its connection to a protocol error — `wp_linux_drm_syncobj_surface_v1` error 5,
+  "explicit sync is used, but no release point is set" — and then crashed as it closed. The driver's WSI presents
+  each frame from the render thread with its explicit sync points (an acquire point, a release point, the buffer, the
+  commit on the window's `wl_surface`), while the Wayland platform committed the same surface from the UI thread
+  (after each frame, for a picture-in-picture layer's size and drag, a panel's keyboard, the icon, the resizable
+  bounds): one landing between the two points committed the acquire point alone. Those commits are made on the
+  thread that presents the frames now, after the frames handed over before, never inside a present: the core tells
+  the platform where the frames are presented while the window's device lives (`Platform::presenting`, a
+  `PresentThread`: given just after the device starts, taken back once it is let go, before the window closes —
+  around each window picture-in-picture opens anew too), and a commit sent from there is gated by the surface's life
+  and the connection's (nothing once either is gone).
+- The crash: the protocol error names the object's interface, the driver's own table, and the driver is unloaded
+  with the device; closing the window then flushed the broken connection, whose error was asked of libwayland again
+  and its interface's name read from the unloaded library (SIGSEGV). The connection keeps what broke it as it was
+  first seen and tells that from then on, and reads an interface's name only where the table and the name are in a
+  loaded library (`dladdr`): flushes, requests and objects dropped after the break are quiet.
+- Tests: kompoz-platform's `app_core` test holds a frame on the render thread while the platform commits (as a slow
+  rebuild does) and checks the commit runs on the render thread after that frame's present, before and after
+  picture-in-picture rebuilds the window's device, and the order of the platform's `presenting` calls around the
+  window's closing; the Wayland FFI's unit tests send a commit from another thread to a fake compositor's socket
+  (read off the wire; nothing once the gate is closed or the display disconnected), break the connection with a
+  protocol error on the surface and check the error is told, kept and that what follows is quiet, and that an
+  interface's name is never read from memory outside a loaded object.
+
+### Graphics: SVG text, images, filters, masks, patterns and markers; one vector drawable reader; paths the same kept or not; images decoded smaller as they come (stage 20)
+
+- SVG pictures draw what Skia's SVG module leaves out or never had: text (`text`, `tspan` with its x, y, dx, dy and
+  rotate lists, `textPath`; text-anchor, fonts, letter and word spacing, fills and strokes of colors, gradients and
+  patterns; blanks collapsed unless `xml:space="preserve"`), images (`data:` URLs, base64 or not, and files beside
+  the SVG read by its resource reader; pictures and SVGs of their own, fitted as `preserveAspectRatio` says), a
+  `foreignObject`'s SVG and its XHTML's text, a paragraph a block, masks (luminance or alpha, their units and rects),
+  patterns (their tile drawn once at the pixels it covers, repeated; `href`, viewBox and content units), markers
+  (start, mid and end at a path's vertices, `orient` auto and auto-start-reverse, `markerUnits`, viewBox, clipped
+  unless overflow is visible) and filters: their region and primitives' subregions, named results, and
+  `feGaussianBlur`, `feOffset`, `feColorMatrix`, `feFlood`, `feComposite` (arithmetic too), `feMerge`, `feBlend`
+  (all sixteen modes), `feDropShadow`, `feComponentTransfer`, `feMorphology`, `feTile` and `feTurbulence`, done in
+  linearRGB or sRGB as `color-interpolation-filters` says, each filtered picture kept for where it is drawn.
+
+- One reader of Android vector drawables: an animated vector's drawable (animation-graphics' `AnimatedImageVector`,
+  `animatedVectorResource`) is read by kompoz-resources' reader, the one `painterResource` and
+  `decodeToImageVector` read with, as Android's resources read it (`element_to_android_image_vector`: color
+  references resolved by the caller's resources, `tint` and `tintMode`, a miter limit of 4 where none is given,
+  `#ARGB` with its alpha, Android's units for its size, a viewport that isn't positive or a radial gradient without
+  a radius an error). The vector's `alpha` is no longer folded into its paths' alphas (Compose reads none).
+  kompoz-graphics' own reader, `ImageVector::from_vector_xml` and `from_vector_xml_with`, is gone;
+  `XmlResources` has a `density` (a px a dp unless it says otherwise) and `load_animated_vector_resource` takes
+  the density its drawable's px sizes are read at (`animatedVectorResource` gives `LocalDensity`'s).
+- GPU renderer: every path is placed where its origin goes to a 64th of a pixel, kept in the kept paths' mask or
+  drawn into the frame's: a path's coverage is the same either way (a stroke's end pixels were a step of 255 apart
+  between the two, as alpha 18 and 17 on an RTX). A bitmap's tile drawn over what it held copies it with the
+  renderer's blit (`blit_at`), not a copy of its own.
+- Images: a JPEG, a GIF and a BMP asked for smaller are now scaled down as their rows are decoded and never held
+  whole, as PNG and WebP already were: a JPEG without `allowJpegDctScaling` (decoded at full size, each thread's
+  band of rows averaged as it comes, the bands joined), whatever is left after a DCT-scaled JPEG's 1/8, a still
+  GIF or an animated GIF's first frame (interlaced too), and BMP. The pixels are those of the whole picture
+  averaged, to the bit. A 3000 x 2000 one decoded to 1/8 holds 0.4 to 1.9 MB at most instead of 24 MB.
+
+### Android: foldables' posture, precision pointers, TV's pivot, reduced motion, edge to edge styles, old secrets (stage 20)
+
+- A foldable's folds are read on Android (`KompozWindowLayout`: the device's WindowManager extensions,
+  `androidx.window.extensions`, by reflection; no androidx.window dependency, the manifest's `uses-library` not
+  required): kompoz-ui's `window_layout` (`FoldingFeature` with androidx.window's state, orientation, occlusion and
+  separation, `resolve_posture`), the media scope's `folding_features()`, `KompozHost::set_folding_features`, the
+  `Platform` trait's `folding_features()`. kompoz-material3-adaptive's posture comes from them (Compose's Android
+  `calculatePosture`: tabletop, its hinges) and `collectFoldingFeaturesAsState()` is new.
+- Material's precision pointer sizing follows Android's keyboards and mice (Compose's Android
+  `EnsurePrecisionPointerListenersRegistered`): `MediaInfo::keyboard_and_mouse` (a new field),
+  `UiMediaScope::has_keyboard_and_mouse()`.
+- Android TV: `LocalBringIntoViewSpec`'s default is Compose's `PivotBringIntoViewSpec` where the media is seen from
+  far (`FEATURE_LEANBACK` alone, as Compose's `isTvDevice`).
+- The stretch overscroll makes no effect with the system's animations off (EdgeEffect's `TYPE_NONE`, from the
+  effects' `MotionDurationScale`); kompoz-test's `KompozTestRule::empty_with_effect_context` (Compose's
+  `createComposeRule(effectContext)`).
+- Edge to edge styles (androidx.activity's EdgeToEdge.kt): `SystemBarStyle` (`auto`, `dark`, `light`),
+  `DefaultLightScrim`, `DefaultDarkScrim` and `enableEdgeToEdge(statusBarStyle, navigationBarStyle)` on an activity,
+  looked at again as the configuration changes; the showcase's bars follow its own dark switch. `PlatformCallbacks`'
+  `system_bars_appearance` is replaced by `enable_edge_to_edge(EdgeToEdgeStyle)` (a break, acknowledged);
+  `ActivityWindow::as_any` is new.
+- kompoz-secrets: on Android, a secret kept before the store's service became the package name (under
+  `app_process64`) moves to it the first time it is read (read, written under the new service, the old one deleted);
+  setting or deleting it removes the old one too.
+
+### Samples in hovers, Kotlin's type names in the editors (stage 20)
+
+- Every composable with a Kotlin form (519 of KompozR's, in 45 crates) has a sample, as Compose's `@sample`s:
+  Compose code in a `.kr` file of its crate's `samples/`, `@Sample(LazyColumn) @Kompozable fun
+  LazyColumnSample() { … }` (474 sample functions in 119 files; one may name several composables). They are
+  compiled by the umbrella's `kotlin_samples` test (generated by `cargo xtask kotlin-index`, resources from a
+  `samples/kompozResources` folder included), so none goes stale; `cargo xtask kotlin-index` fails on a composable
+  without one, a sample naming no composable of its crate and two samples of the same name.
+- kompoz-lsp's hover and completion documentation show an item's samples in `kotlin` blocks after its parameters.
+  `kompoz-docs-index` is 1.1: a new record, `sample <name> <code>`, after its item's `doc`; 1.0 files are read as
+  before (kompoz-api-index's `docs::Mode::Reader`), and kompoz-api-index's `samples::read` reads `@Sample`
+  functions from Kotlin source.
+- The editors show types by the names a `.kr` file writes: `horizontalAlignment: Alignment.Horizontal`,
+  `verticalArrangement: Arrangement.Vertical`, `Arrangement.HorizontalOrVertical` (the return type of
+  `Arrangement.Center`, `SpaceEvenly`, `SpaceBetween`, `SpaceAround` and `spacedBy`, a new alias
+  `HorizontalOrVerticalArrangement<A>` of `Arrangement<A>`), `AnnotatedString.Builder`, `LineBreak.Strategy`,
+  `Placeable.PlacementScope` and 24 more nested types of Compose's, by the compiler's own table (the types'
+  `Kotlin:` doc lines); the compiler takes these names in `.kr` code too. `cargo xtask kotlin-index` refuses a
+  type's `Kotlin:` line that isn't a dotted name.
+- `ResultEffect`'s `onResult` is a suspending lambda in Kotlin's syntax (a fun interface's lambda giving a future is
+  read through its impl's generics); a suspending lambda that never returns (`PlatformTextInputInterceptor`'s)
+  compiles. kompoz-pip's `PipControlsView`, composed by the core's frame only, is hidden from the documentation.
+
+### Scripts and headless runs: strict commands, a sideways wheel, key names in any case, full screen that fills the screen, a single instance among themselves (stage 20)
+
+- Every script command keeps to its form: a line with too few words, too many, or a word that isn't what it should
+  be (a number, a name the command knows) is an error in the log naming the command and its form, and is left out
+  (`kompoz: script: 'wheel 1 2 0 -10 5': expected wheel [modifiers] x y notches, or wheel [modifiers] x y dx dy`);
+  a command not known lists those there are. Before, a missing or unreadable number was read as 0 and extra words
+  were dropped, so `wheel x y 0 -10` turned the wheel by 0 without a word, and `resize 0 240`, an empty `shot` or
+  an unknown `window` event did nothing silently.
+- `wheel x y dx dy`: the wheel turned sideways (right positive) and up at once, as a platform's wheel tells it, beside
+  `wheel x y notches` (up positive); `wheel x y 0 -10` is ten notches down. The mouse commands' modifier words are
+  read in any case too (`click Ctrl 70 70`), and `shot` takes a path with blanks in double quotes.
+- A script's `key` reads names, letters and modifier prefixes in any case: `key F11`, `key Ctrl+S`, `key Escape`
+  (punctuation keys as they were). A key name it doesn't know is an error in the log that lists the names there are
+  (`kompoz: script: unknown key 'F25' (the keys: enter, backspace, …)`); before, it was left out without a word.
+- The headless platform places a window as a window manager would: full screen or maximized it fills the headless
+  screen (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default) and has its own size back as it floats again, its new size
+  told to the app (read back into a `Window`'s state). An app's own F11 (`LocalWindowFullscreen`) driven by a
+  script's `key F11` takes the headless window full screen and back, the content reading both its state and its
+  size. Before, the placement was kept but the window kept its size.
+- `App::single_instance` on the headless platform: with `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<group>`, headless runs of
+  that group are a single instance among themselves (a later one hands its command line, directory and token to the
+  first, which hears it through its `SecondInstanceHandler`, and ends with 0 before composing anything). They claim
+  `<app id>.headless.<group>`, never the app's id, so a test never reaches the app the user has running nor another
+  group's runs; without the variable each headless run is its own, as before. kompoz-single-instance's new
+  `headless` test launches two such runs (and one of no group between them) and checks the handover.
+
+### Documentation in hovers and completion, Kotlin's defaults, parameter hints after a call's completion (stage 20)
+
+- kompoz-lsp's hover of an API item reads as Android Studio's: its declaration, its description, its parameters',
+  its import and last, under a rule, `Rust: path`; a composable's or a `Unit` function's has no `Type: Unit`.
+  Completion entries' documentation and signature help (the signature's and each parameter's) carry the
+  description too. It is the item's Rust documentation written for a Kotlin reader by one rule
+  (kompoz-api-index's `kotlin_text`): parameters by their Kotlin names, intra-doc links as Kotlin names, `None` /
+  `Some(None)` of a parameter as "left out" / `null`, Rust code blocks, `# Safety` sections and link definitions
+  left out; a parameter is listed with its description where one sentence is its own.
+- Defaults as Kotlin writes them, in hovers, signature help and completion details alike: `PaddingValues(0.dp)`,
+  `emptyList()`, `null`, `Alignment.Start`; a default chosen inside (`Option` with `None`) is the one the item's
+  `Kotlin:` doc line states (`state: LazyListState = rememberLazyListState()`, the foundation's lazy lists, grids,
+  staggered grids and pagers now say theirs). The lazy layouts' and pagers' `content_padding` default is written
+  `PaddingValues::all(Dp(0.0))` (the same value).
+- A new index file, `kompoz-index/docs.txt` (`kompoz-docs-index 1.0`), beside each library's `kotlin.txt`: written
+  by `cargo xtask kotlin-index` for KompozR's crates (checked by `--check`), by hand for a third party's (checked
+  against its fragment; example-charts has one). Only tools read it, never a build: `kotlin.txt`'s format is
+  unchanged. About 2.8 MB across KompozR's packages (0.74 MB compressed; Material 3's and the foundation's ~0.11 MB
+  each compressed), read by kompoz-lsp lazily, a crate's when one of its items is shown.
+- Completion of a call taking arguments carries the command `editor.action.triggerParameterHints` for a client that
+  says it runs it (`initializationOptions.commands`, or rust-analyzer's `experimental.commands`): VS Code's
+  extension and the JetBrains plugin say so (the plugin runs it as the IDE's Parameter Info); Kate, which shows
+  signature help in its completion list itself, gets none. Signature help answers in a trailing lambda's braces
+  (`LazyColumn { | }`: its `content`).
+
+### Completion writes the call; a bare name is Kotlin's error; each file's own kompoz-lsp (stage 20)
+
+- kompoz-lsp's completion writes a function's or a composable's call, as Android Studio does, from its signature in
+  the API index (or the app's own declaration): a trailing content lambda as braces (`LazyColumn { }`), the
+  parameters without a default as named arguments in their order (`Text(text = )`, `Button(onClick = { }) { }`),
+  `()` for none, `Name()` otherwise; nothing more for types, properties, values or where `(` or `{` follows. An
+  editor that takes snippets gets the arguments as Tab stops and the cursor in the trailing lambda last; another the
+  parentheses and braces. A function whose overloads differ in their required parameters lists one entry for each,
+  told apart by their parameters beside the name (Material 3's two `Button`s: the second takes `shapes`); overloads
+  writing the same call are one entry. In `kompoz!` blocks too; an import is added as before.
+- The Kotlin generator reports a statement that does nothing as Kotlin does: a function's bare name is an error at
+  the name, "function invocation `LazyColumn(...)` expected" (it was taken silently), and a class's without a
+  companion object too; a value, a property, a comparison or a lambda left unused is a warning ("the expression is
+  unused"). In the editors through kompoz-lsp, and in `cargo build`.
+- The editors find `kompoz-lsp` for the file opened by one rule, `editors/server-lookup.json`, whose cases both
+  editors' tests run: the setting, `KOMPOZ_LSP`, the newest built in the file's own Cargo workspace, the project's
+  target directories, `PATH`, `~/.cargo/bin`. A checkout nested in the project (a git worktree) had the project's
+  stale `kompoz-lsp`, and RustRover's LightEdit looked in its own configuration directory. The JetBrains plugin runs
+  one server for each Cargo workspace, in it; and installed, updated or turned on without a restart it works at once
+  in the files already open, `.kr` highlighting (the TextMate plugin read its bundles once, at startup) and
+  kompoz-lsp's colors, errors and completion (the platform asked a provider loaded later about no open file), its
+  servers stopped before it is turned off.
+
+### Other people's libraries have their own Kotlin packages (stage 20)
+
+- A library that isn't KompozR's own declares its Kotlin package in its index fragment: a `kotlin-package <package>
+  <module>` record in `kompoz-index/kotlin.txt` (the module empty for the crate's package; one more record for each
+  module that is a package of its own, `com.example.charts.axis`). An app that depends on it imports its names by
+  that package (`import com.example.charts.LineChart`, `import com.example.charts.*`), checked as KompozR's own are.
+  Until now such a library's names were given a package under `dev.kompozr` made from its crate's name, its own
+  package was refused, and a name it shared with KompozR couldn't be reached from Kotlin.
+- The rules, each a compile error that says what is wrong: a library can't claim `dev.kompozr.*`, `plyg.kompozr.*`,
+  `androidx.*`, `kotlin.*`, `kotlinx.*`, `java.*`, `javax.*` or `android.*`; a library that isn't KompozR's own must
+  declare its package (KompozR's own crates declare none); two libraries of one build with the same package, or the
+  same fully-qualified name, are an error naming both.
+- A name such a library shares with KompozR: the name written alone stays KompozR's (`Badge`, Material 3's), and is
+  the library's in a file that imports it; where neither is in the prelude the name alone is the error that lists
+  both imports. One query answers this for the generator and the language server (`kompoz_kotlin::candidates`).
+- The generated Rust names such a library's items by their paths (`::example_charts::axis::AxisStyle`), from the
+  fragment's `outside` records.
+- A library of the workspace that the crate being compiled doesn't depend on: "`LineChart` needs the
+  `example-charts` library", with the dependency to add; an import of its package says the same.
+- kompoz-lsp: such a library's names complete with their package beside them and add the import; the import line
+  completes its packages; the quick fix "Import com.example.charts.LineChart"; the hover shows the import.
+- `kotlin.txt` has a format version, by kompoz-api-index's rule: `kompoz-kotlin-index 1.1` (`1` is 1.0, KompozR
+  0.4.0's). A reader leaves out a newer minor's new kinds of record and refuses a newer major; KompozR's own checks
+  are strict.
+- kompoz-api-index: `fragment`, the one parser of `kotlin.txt` (typed records; `check`, what `kompoz index check`
+  and `cargo xtask kotlin-index` run on a third party's fragment), and `packages`, the package rules. kompoz-kotlin,
+  the catalog and the components list read fragments through it. `KOTLIN_HEADER` is deprecated (`fragment::header`) and
+  `importable_module` is `fragment::Record::importable_module`.
+- Tests: a third party's library and an app using it from `.kr` files (`crates/core/kompoz/tests/third-party`),
+  headless; the record, each rule's error, the imports, completion, quick fix and hover.
+- Docs: the libraries page (how to declare the package, the rules, the check) and the guide's Kotlin chapter.
+
+### Compatibility warnings in the editors, on Cargo.toml's dependency lines, with quick fixes (stage 20)
+
+- An app's `Cargo.toml` opened in an editor says where a KompozR library doesn't go with the rest, on the
+  dependency's line (the version's string where it has one), from `kompoz`, in `kompoz doctor`'s words: `other-core`
+  (an error: the library works with another core than the app's, and cargo refuses two cores), `two-cores` (an
+  error), `two-versions` (a warning: a library in the graph twice) and `untested` (an information: a pair KompozR's
+  CI never built together). Every way of writing a dependency is read: a version's string, an inline table, a
+  `[dependencies.x]` table, dotted keys, target tables, a renamed package (`package = `), `workspace = true` (marked
+  on the member's line, with the place of its version in the workspace's root manifest as related information).
+  A `path` or `git` dependency is reported from the resolved graph only, never guessed from the matrix.
+- Quick fixes, editing `Cargo.toml` alone, its comments and layout kept: **Use kompoz-camera 0.3.1, the newest one
+  tested with core 0.3.0** (`isPreferred`: the version `kompoz add` writes), and, where the version is for a newer
+  core, **Use KompozR's core 0.4.0, which kompoz-camera 0.4.0 works with**, which edits the core's dependencies and
+  the app's other libraries that need another version with that core, naming them (and saying which has none).
+- One rule: whether an app's packages go together is `kompoz-api-index`'s `compat::graph` (the packages of a graph,
+  the problems with what to do in words and as data, the report as text and JSON, `Tested::version_for`, a
+  requirement checked as written: `declared`). The `kompoz` tool's own copy is gone (kompoz-tool's `compat` module
+  re-exports it), so `kompoz doctor`, `kompoz add` and the editors can't disagree. New beside it:
+  `VersionReq::same`, `Matrix::versions_of` and `Matrix::cores`, `discover::locked` (an app's lock file: its
+  KompozR packages and where cargo has them) and `discover::locked_metadata`, `quote_json`.
+- Offline: the server runs `cargo metadata --offline --locked` in the manifest's folder (no network, no lock file
+  written) when a manifest is opened and when a file is saved; where that fails (the manifest asks what the lock
+  file hasn't, a package isn't on the disk) it reads `Cargo.lock` for the core and the `kompoz` package's folder
+  (the tested set and the matrix) and checks each dependency as written. A line changed since the graph was
+  resolved is checked as written too, so a fix clears its diagnostic at once. Before an app's first build nothing
+  is known: nothing is said, and the server logs why once (`window/logMessage`).
+- The editors: VS Code's extension gives the server `**/Cargo.toml` and starts it for a manifest naming a KompozR
+  package (activated in a workspace with a `Cargo.toml`); the RustRover and CLion plugin does the same (the file's
+  language told as `toml`); `kompoz-lsp --kate` installs a third highlighting definition, KompozR Cargo
+  (`Cargo.toml` files, Kate's TOML rules), because Kate gives a server the documents of named highlighting modes and
+  its TOML mode is every `.toml`, `.ini` and `.conf` file.
+- A library the app doesn't have, added in one click: "`Icons.Filled.Add` needs the `icons` library (feature
+  `icons` of `kompoz`)" (the generator's error of a library that is no dependency, rustc's of the umbrella's marker
+  of a feature that is off) has the code `missing-library` in `.kr` files, `kompoz!` blocks and Rust, and the quick
+  fix **Add the `icons` library**, which edits the app's `Cargo.toml` as `kompoz add icons` does: the feature in the
+  `kompoz` dependency's `features` (a version alone made a table; an inline table, a list over several lines,
+  dotted keys and a `[dependencies.kompoz]` table each edited in place), or, for an app with KompozR's crates
+  directly, the library's crates at the end of `[dependencies]` from where the app's KompozR comes (the same
+  checkout, the same Git revision, the version tested with the app's core). The rule and the edit are
+  `kompoz-api-index`'s new `add` module (`needs`, `Needed::of`, `plan`, `enable`, `depend`, `source`, `Edit`), which
+  the `kompoz` tool's `add` writes by too; the words of the error are made there (the generator's and the generated
+  markers' alike) and read back there. The reader of a manifest's dependencies moved from kompoz-lsp to
+  `kompoz-api-index`'s `dependencies` (it also gives a dependency's value, features, source keys and where its
+  table ends); `graph::App` has the umbrella's folder.
+- Tests: the rule's (kompoz-api-index), the manifest reader's and the fixes' (kompoz-lsp), the server's over LSP on
+  an app whose packages are a directory source (the error, both fixes, the fix applied and the error gone; a stale
+  lock file checked as written; no lock file), the missing library's over LSP with rust-analyzer (rustc's error of
+  the umbrella's own marker, its code, the fix, the manifest written and the error gone), Kate's definition against
+  Kate's TOML, the extension's and the plugin's rule for which manifests start the server.
+
+### Sound played as it is written: Android's AudioTrack, a KompozR library (stage 20)
+
+- `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on it): Android's
+  `android.media.AudioTrack` in its streaming mode on every platform, with `AudioFormat` (and its builder: 8-, 16-,
+  24-, 32-bit and float PCM, 4 to 192 kHz, one to eight channels, more than two mixed into two) and `AudioAttributes`
+  (usage, content type, flags). `AudioTrack.Builder` (`setAudioAttributes`, `setAudioFormat`,
+  `setBufferSizeInBytes`, `setTransferMode`, `setPerformanceMode`; KompozR's `setStreamName`), `getMinBufferSize`,
+  `play`, `pause`, `flush`, `stop` (plays out what is written), `release`, `write` of a `ByteArray`, a `ShortArray`
+  or a `FloatArray` with `WRITE_BLOCKING` or `WRITE_NON_BLOCKING`, from any thread; `getPlaybackHeadPosition`,
+  `getUnderrunCount`, `getTimestamp`, the buffer's size in frames, `setVolume`. An underrun plays silence and the
+  output keeps running. `build()` throws as Android's (Rust: `try_build()` gives the error).
+- Its outputs: PulseAudio (PipeWire's too) on Linux, its library loaded as the app runs (no build dependency), the
+  stream named for the app or by `setStreamName` and its `media.role` from the attributes (`KOMPOZ_AUDIO_SINK` names
+  a sink); WASAPI's shared mode, event-driven, on Windows (the stream category from the attributes, the session
+  named); Core Audio's default output on macOS; AAudio on Android (usage, content type, performance mode: low latency
+  through MMAP where the device has it); an `AudioContext` on the web; on the headless platform a recorder pulling the
+  samples in real time (`kompoz::audio::device::RecordingOutput`, which a test drives by hand through
+  `set_output_backend`).
+- kompoz-media's own engine plays its sound through these outputs on Windows, macOS and the web (its own WASAPI,
+  Core Audio and AudioContext code moved into kompoz-audio).
+- Kotlin's syntax: `ShortArray` (`ShortArray(size)`, `ShortArray(size) { … }`).
+- Tests: every write kind and encoding, the buffer's limits, an underrun's silence, pause, flush, stop, release, a
+  blocking write from another thread, a lost output opened again, on the recorder; a real stream on each CI runner's
+  output (Linux: PulseAudio's null sink) playing silence and a quiet tone; the guide's example in Kotlin and Rust.
+
+### Kotlin: a lambda kept in a local has its type; a `.kr` file's errors on its own lines; a script fills the clipboard (stage 20)
+
+- A lambda taking nothing, kept in a local and called later, is a function of nothing giving what its body gives
+  (`val copiedFiles = { system.getClipEntryNow()?.files() ?: listOf() }`: `copiedFiles()` is a `List<String>`, its
+  `size` an `Int`). It had no type, so nothing made from its result had one either, and such a value given where
+  an `Any?` goes (a `vararg values: Any?` of the app's own Rust function) was passed as it was: rustc's "expected
+  `Option<Rc<dyn KtObject>>`, found `i32`". A lambda called where it is written (`{ … }()`) has its result's type
+  too; `val bar = @Kompozable { … }` is a function's type as well.
+- `a ?: b` has one rule for its type, where it is written and where it is only looked at: nullable where `b` is
+  (`text ?: other` with a `String?` other was told non-null), the read-only kind of a mutable collection and a
+  read-only one (`names ?: mutableListOf()`, `edited ?: listOf()`: neither compiled), the wider of two integer
+  types, the interface two API types share; `b` is written as `a`'s type (`?: listOf()`, `?: emptyList()`,
+  `?: mapOf()`, `?: setOf()`, `?: ""`, `?: 0`), in a lambda's body and a block's last expression as in a function's
+  result. A nullable value given where `Any?` goes is its object or null (was a compile error).
+- An overloaded constructor takes the overload of its argument's own integer type: `Color(argb)` of a `Long` (a
+  Rust `i64`, a `Long` local) is `Color(color: Long)` and of a `ULong` `Color(value: ULong)`. The first overload
+  that took an integer, `Color(color: Int)`, was chosen whatever the integer's type, and the value was checked
+  into an `Int`: `ArithmeticException: integer overflow: 4285887861 doesn't fit in i32` for an opaque colour
+  (a literal, `Color(0xFF757575)`, was never converted). The same holds for an API function's overloads (a number
+  to a parameter of its own type fits best). `Color` of a Rust `u32` (Kotlin's `UInt`) is its ARGB, as in Rust.
+- A `.kr` file's tokens have positions of their own: rustc's errors and warnings in the Rust it becomes (a type
+  mismatch, a deprecated name) are at the Kotlin line and column, with the Kotlin line shown, where they were all
+  at the `kompoz_file!` call. `kompoz_file!` keeps a copy of the file under the target directory
+  (`target/<profile>/kompoz-kr/<crate>/<path>`: the same text at the same lines and columns, written as Rust's
+  lexer takes it — `kompoz_kotlin::mirror`) and has rustc read it; that copy's path is what rustc prints. Where
+  there is no target directory to keep it in (rust-analyzer's macro server) the positions are the call's, as
+  before. kompoz-kotlin depends on unicode-ident (already built for every proc macro).
+- The script language (`KOMPOZ_SCRIPT`) fills the clipboard as another app would, on the headless platform:
+  `clipfiles path path…` (a `text/uri-list` of the files' `file://` URIs; a path with blanks in double quotes),
+  `cliptext text`, `cliphtml html` (and its text as `text/plain`), `clipclear`; the app is told if it follows the
+  clipboard. `Platform::set_clip_entry_from_another_app` is what a platform with a clipboard of its own
+  implements; the others refuse, so with a window each command is an error in the log and the system's clipboard
+  is never written.
+- kompoz-lsp: an error that rustc and rust-analyzer both tell at one place (a mismatched type, which rust-analyzer
+  1.101 finds by itself) is shown once, as rustc tells it; it was listed twice.
+
+### No test waits forever; every CI job has a time limit (stage 20)
+
+- **kompoz-test-runner** (new, core): the one runner of the `harness = false` test programs. A UI test program runs
+  its tests one after the other on one thread; each of KompozR's own had a copy of that loop (six shared modules,
+  the D-Bus tests' `run_tests`, some forty loops written out in the test files) and none had a time limit: a test
+  that hung held its CI job until GitHub cancelled it six hours later, with nothing in the log about where. Now
+  every such program runs through `kompoz_test_runner::run` (or a `Run` driven test by test: closures, skipped
+  tests, a verdict of the program's own): the tests the arguments name, `ok`/`FAILED` per test, the counts, and a
+  **deadline per test** — five minutes by default, `KOMPOZ_TEST_DEADLINE=<seconds>` for another,
+  `Runner::deadline_of` for one slow test (the showcase's pictures: twenty minutes). A test still running past its
+  deadline ends the program with the exit code 124 after saying which test it was, the last step it named
+  (`kompoz_test_runner::step`), and what every thread of the program was doing: each thread's stack, the test's
+  own first (Linux, Android, macOS; on Windows and the web the threads aren't read).
+- **kompoz-test**: `kompoz_test::run_tests(&[("name", test), …])` and `kompoz_test::tests!(name, …)` are that
+  runner on the UI thread for an app's own test programs (`kompoz::test::run_tests`), `kompoz_test::runner` the
+  runner itself. The guide's testing chapter says so, in place of "a `main` that calls them".
+- kompoz-platform-sys: `linux::dbus::testing::run_tests` is removed (breaking, for a test helper): its callers call
+  `kompoz_test_runner::run`.
+- kompoz-platform: the last core's drop joins the render thread (its devices gone, its function returned), and its
+  documentation says so. The test of it (`ending_with_a_frame_in_flight_lets_it_finish`) failed now and then: it
+  looked for the thread in `/proc/self/task`, where Linux still lists a joined thread for a moment (the joiner is
+  woken before the thread is taken off the list). It now reads the thread's end from the thread itself.
+- CI: every job of every workflow has a `timeout-minutes`, about twice its longest measured time and never under
+  fifteen minutes (linux 140, macOS 240, Android 135, the Windows jobs 35 to 110, the release's packages 30 to 90…),
+  and `cargo xtask affected --check` fails a job without one, in any workflow.
+
+### Completion lists every item of a name with its package; import quick fixes (stage 20)
+
+- kompoz-lsp completes a name several of KompozR's items have as Android Studio completes classes of one name: each
+  candidate is an entry of its own with its Kotlin package beside it (LSP's `labelDetails.description`:
+  `dev.kompozr.foundation`, `dev.kompozr.coil`; `detail` stays the signature), and choosing one adds the import that
+  makes the name its own in that file. The one the name alone means — the table's pick (`Image`, the foundation's),
+  or the only item outside the prelude — is first and says `default`: no import. A name the table leaves to the
+  import (`by-import`: `MediaInfo`, `Container`) lists its candidates with none the default, by the module under the
+  package where a crate has several (`dev.kompozr.media.engine.streaming.Container`). A candidate the file imports
+  already says `imported` and nothing is imported twice; one of a library the package doesn't depend on is last,
+  says what it needs (`dev.kompozr.coil · needs coil`) and adds no import (it would be an error until the library is
+  added). An import a name needs is written in a `kompoz!` block without imports too, on a line of its own before
+  the block's first. Types of the packages the index has no item of (`ClipboardManager`, a trait) are completed now.
+  A name only one item has is imported in a `.kr` file as before.
+- Quick fixes: the generator's error of a name several items have ("`MediaInfo` is more than one item's name in
+  KompozR: import the one meant, …") and rustc's of a name it doesn't find that a package has (E0412, E0425, E0433,
+  E0405, E0422, through the shadow project) offer one fix for each candidate, "Import dev.kompozr.ui.MediaInfo",
+  written where completion writes its imports (one implementation: among the imports in order, each once).
+- One answer to "which items can this name mean": `kompoz_kotlin::candidates::of(name)` — each candidate's crate,
+  package (and module), whether the name alone means it, the library it needs where the crate isn't a dependency —
+  from the API index and the umbrella's table (`pick`, `by-import`, the catalog). The generator's error, the
+  server's completion and its quick fixes all ask it, so they list the same candidates in the same order; the
+  server keeps no list of names or packages of its own.
+- The server honours the editor's `completionItem.labelDetailsSupport` (and says so in its capabilities): an editor
+  without it (Kate) gets the package at the start of the item's `detail`. VS Code and RustRover/CLion (the platform's
+  LSP client, 2026.3) show label details themselves: the plugins are unchanged.
+- In Rust files nothing changed: rust-analyzer's completion (same-named items with their paths, the `use` added) and
+  its import quick fix pass through kompoz-lsp as before; the guide says so (Tools, The editors).
+
+
+### Video's shaders in the video library; a library's own shaders (stage 20, breaking)
+
+- The video conversion's shaders (`video.slang`: a decoder's YCbCr, NV12, P010… frame made RGB, HDR tone mapped,
+  the colour transform's LUT) moved from kompoz-gpu into kompoz-video (`crates/libs/kompoz-video/shaders`, compiled
+  into its own `src/shaders/generated/`) for every backend — Vulkan's SPIR-V, Metal's MSL, Direct3D 11's HLSL,
+  WebGPU's WGSL, OpenGL ES 3 / WebGL 2's GLSL ES —, compiled to the same code as before: an app without video builds
+  none of them and carries none (the counter's stripped release binary on Linux 16,039,360 → 16,012,144 bytes; the
+  conversion's code was already left out of it by the linker, the present pass is smaller). The window's present pass (HDR10, scRGB,
+  extended linear, Display P3), which video's shader held as well, is the core's own `present.slang` (`PRESENT_VS`,
+  `PRESENT_FS`, `PresentUniforms`: three float4s, not video's eight).
+- A library that draws through the renderer's plug-in path brings its shaders itself (documented in
+  `kompoz_gpu::shaders`): `shaders/*.slang` beside its `Cargo.toml`, compiled by `cargo xtask shaders` (every crate
+  of the workspace with a `shaders/` directory, or `cargo xtask shaders <package or directory>`; `--check` for each)
+  into committed files, so building it needs no shader compiler; the generated `ShaderSource` consts made a device's
+  code by `code()`, which keeps only the target's forms (GLSL ES only with kompoz-gpu's `gles`); its pipelines made
+  on its own `ContentState`. `ShaderSource`'s fields are no longer under the targets' cfgs (a generated module
+  includes each form only on the targets that read it and in its crate's tests, empty elsewhere: a library's builds
+  it as kompoz-gpu's does); `ShaderSource::check_forms`, `Interface` (an entry point's
+  SPIR-V interface: `instance_fields`, `uniform_members`, `spec_ids`), `InterfaceNames`, `laid_out` and
+  `shader_name` are public for a library's tests; each generated module has `ENTRY_POINTS` and `VERSION`.
+- Breaking: `kompoz_gpu::shaders::{VIDEO_VS, VIDEO_FS, VIDEO_PRESENT, VIDEO_VERSION, VIDEO_*_NAMES}` are gone (the
+  video library's own now), `VideoPassUniforms` is `kompoz_video::draw::VideoPassUniforms`.
+
+### Every name two crates have is decided: the prelude's and the Kotlin syntax's (stage 20)
+
+- The prelude picks the item a Compose app's import means for the names two crates had and nothing decided:
+  `Alignment` (the UI core's), `TextGranularity` (text's), `Layout` (the UI core's), `Transition` (the animations'),
+  `Interval` and `ImageRequestSize` (graphics'), `ShadowScope` and `LocalFuture` (foundation's), `Effect` (the media
+  effects') and `MediaItem` (the media engine's) — each the item the prelude already meant, so nothing changes in
+  Rust; in Kotlin a file's import of the other crate's (`import dev.kompozr.media.transformer.MediaItem`) now means
+  that one. `MAX_SIZE` is neither's (both private modules'); `Container`, `Element`, `Input` and `MediaInfo`, which
+  Compose has no default for, are named by their imports. The reasons are in the umbrella's table,
+  `crates/core/kompoz/libraries.txt` (its new `by-import` lines); `cargo xtask kotlin-index --check` fails on a name
+  of a type's form two crates' packages have that the table leaves undecided.
+- The Kotlin syntax: a bare name more than one item outside the prelude has, none imported, is an error naming the
+  imports that say which — "`MediaInfo` is more than one item's name in KompozR: import the one meant,
+  `import dev.kompozr.media.engine.MediaInfo` or `import dev.kompozr.ui.MediaInfo`" —, where rustc said only that it
+  wasn't found.
+
+### One parser for the files other programs read; the table of libraries says its format (stage 20)
+
+- The umbrella's table of libraries (`crates/core/kompoz/libraries.txt`) has one model and one parser,
+  `kompoz_api_index::libraries` (`Table::parse(text, file, mode)`, `Table::read`, `Table::of_umbrella`): KompozR's
+  tasks and the `kompoz` tool both read the table through it. Before, the tool had a copy of the parser, and a new
+  kind of record in the table (`by-import`) made the tool refuse the whole table.
+- The table says its format's version as its first record, `format 1.1` (1.0 is KompozR 0.4.0's table, which had no
+  such record; 1.1 added the record and `by-import`). `kompoz_api_index::format` is the rule (`Format`, `Mode`): a
+  new kind of record a parser can leave out is a new minor, anything else a new major. KompozR's own checks read
+  strictly (the parser's format exactly, an unknown kind of record an error at `file:line`); the tool reads as a
+  reader — a newer minor's unknown kinds are left out (`Table::skipped`), a newer major is refused: "this KompozR's
+  table of libraries (format 2.0) is newer than this kompoz tool understands (format 1.1): update the tool".
+- `kompoz_api_index::linked` (`Graph::of`, `Graph::linked`, `linked_of`, `Linked`, `LinkedCrate`): the crates of an
+  app's build for a target, each with its library and its JavaScript on the web — one reading for the tool's
+  packaging and KompozR's web tests (xtask's copy of the tool's `linked.rs` is gone).
+- `kompoz_api_index::bridges` (`Index`, `Index::parse`/`read`/`write`, `sources_hash`): the prebuilt Android
+  bridges' index and a module's sources' hash, written by `cargo xtask android bridges` and read by the tool through
+  the same code (before: a writer and a hash in xtask, a parser and a second hash in the tool, a third reading in
+  xtask's resources check). The index's format is under the same rule (1.0, still written `format 1`); a reader
+  takes a newer minor.
+- `kompoz_api_index::sha256` (`Sha256`): the one SHA-256 of the tools (xtask's own copy moved there).
+
+### A wallpaper whose picture is gone: the next desktop's, else the accent's colors (stage 20)
+
+- KDE Plasma: a desktop whose wallpaper picture was moved or deleted (or a package without pictures) is passed over
+  for the next best desktop's whose picture is there, and Plasma's default (`/usr/share/wallpapers/Next`) where none
+  is; it was chosen all the same and the wallpaper's colors were none. Panels' pictures never count (Plasma doesn't
+  show them). `kompoz_wallpaper_color_scheme::linux::kde_wallpaper_from_config` takes an `is_file` check after
+  `read_dir` (the library is new since 0.4.0: no break against a release).
+- On every desktop (Linux, Windows) a wallpaper picture that is missing or unreadable is logged once per picture
+  (`kompoz: wallpaper colors: wallpaper file missing: <path>`, or `unreadable`), not at each look again.
+- Material 3's `wallpaper_light_color_scheme()` / `wallpaper_dark_color_scheme()` fall back in a chain: the
+  wallpaper's palette, else the system's accent palette (`LocalDynamicTonalPalette`, what
+  `dynamic_*_color_scheme()` read), else the baseline; they were the baseline without the wallpaper's palette.
+  `is_wallpaper_color_available()` still says whether the wallpaper's palette itself is there.
+
+### The wallpaper's colors and picture-in-picture leave the core (stage 20 U2, breaking)
+
+- The wallpaper's own colors are the KompozR library `kompoz-wallpaper-color-scheme` (umbrella feature
+  `wallpaper-color-scheme`, `kompoz::wallpaper_color_scheme`; `full` has it): Android's WallpaperManager (its Kotlin
+  in the Gradle module `:kompoz-wallpaper-color-scheme`,
+  `dev.kompozr.wallpaper.color.scheme.KompozWallpaperColorScheme`), the Linux desktops' wallpaper (KDE Plasma's
+  config, the GNOME family's settings, followed by inotify) and Windows' (each monitor's, through IDesktopWallpaper;
+  its change heard by the platform's helper window). The core keeps `LocalWallpaperTonalPalette`,
+  now set through `kompoz_ui::platform::set_wallpaper_tonal_palette` (the library starts its watch on a host's
+  dispatcher, `on_lifecycle_changed`, and follows the system's theme, `kompoz_ui::platform::on_system_theme_changed`).
+  Without the library `LocalWallpaperTonalPalette` is `None` and Material 3's `wallpaper_light_color_scheme()` /
+  `wallpaper_dark_color_scheme()` are its baseline. The system's own colors (Android 12's, the accent:
+  `dynamic_*_color_scheme`) stay the core's.
+- Picture-in-picture is the KompozR library `kompoz-pip` (umbrella feature `pip`, `kompoz::pip`; `full` has it):
+  Android's system window (its Kotlin in the Gradle module `:kompoz-pip`, `dev.kompozr.pip.KompozPip`, which also
+  enters it by itself before Android 12), the desktops' window made small in a corner of the screen with KompozR's
+  controls over the content (`kompoz_pip::PipControlsView`, the media session's controls through
+  `backend::active_media`), the browser's Document Picture-in-Picture (its JavaScript `pip.js`). It enables
+  kompoz-platform's new `picture-in-picture` feature, which builds the core's machinery (the app core's state, the
+  windows' topmost/tool-window, EWMH, layer-surface and AppKit changes, the web's and Android's calls): an app without
+  it builds none of it. The activity's API (kompoz-lifecycle's `enter_picture_in_picture_mode`, the parameters, their
+  actions, `remember_is_in_pip_mode`) stays the core's; without the library `enter_picture_in_picture_mode` returns
+  false and `max_num_picture_in_picture_actions` is 0. The library gives the core its backend as it starts
+  (`kompoz_platform::set_pip_backend`: `PipBackend` — its controls, `ActivityPip`, `DocumentPip`).
+- Migration: an app that shows the wallpaper's colors or uses picture-in-picture adds the feature
+  (`kompoz = { …, features = ["wallpaper-color-scheme", "pip"] }`; `full` has both), or on the crates adds
+  `kompoz-wallpaper-color-scheme` / `kompoz-pip` and links them once
+  (`kompoz_platform::link_libraries!(kompoz_wallpaper_color_scheme, kompoz_pip);`); an Android app's Gradle project
+  includes `:kompoz-wallpaper-color-scheme` / `:kompoz-pip`. A test that set the palette on its host calls
+  `kompoz_ui::platform::set_wallpaper_tonal_palette`; one that drives the desktop's picture-in-picture without an app
+  start gives the core the library's backend (`kompoz_platform::set_pip_backend(Some(kompoz_pip::backend()))`).
+- Breaking, besides: `KompozHost::set_wallpaper_tonal_palette` is gone (the free setter above);
+  `kompoz_platform::Event::WallpaperChanged` is `Event::SystemColorsChanged` (Android's colors changed: the system's
+  own read again); `kompoz_platform::wallpaper_palette`, `kompoz_platform::linux::wallpaper`,
+  `DesktopOptions::wallpaper` and the desktops' `metrics_updated` are gone (the library's `palette`, `linux`
+  modules); `PipControlsView`, `PipMediaControl`, `pip_media_controls` and `named_icon` moved to `kompoz_pip`;
+  `pip_window` and `pip_window_resized` are built with the `picture-in-picture` feature only; Android's
+  `KompozWindow` lost `enterPictureInPicture`, `setPictureInPictureParams` and `maxPictureInPictureActions`
+  (KompozPip's now), and `KompozActivity` gained `userLeaveHintListener` and `pictureInPictureAction` (for the
+  library).
+- Tests moved with the code: the wallpaper's (Linux's KDE config and inotify watch, Windows' wallpaper set and read,
+  Android's seed) into kompoz-wallpaper-color-scheme, the picture-in-picture controls with the media session
+  (`pip_controls`) and the parameters' encoding into kompoz-pip; CI's clippy builds kompoz-platform without the
+  libraries (`picture-in-picture` off) as well.
+
+### The app's icon, independent of its windows: its own, a window's, a tray icon's (stage 20)
+
+- The app's icon — what its notifications show where the system knows none of its own for it (Linux's `image-data`
+  of an app run from its build folder, Windows' `IconUri` of an unpackaged app) — is the first of: the app's own
+  (`application(icon = …)`, a `Painter` as `singleWindowApplication`'s `icon`; `App::icon(painter)`;
+  `App::icon_bytes(bytes)`), else its first `Window`'s `icon`, else its first `Tray`'s `icon`. Before, it was a
+  window's only, set as the window was first drawn: an app started with no window (in the background, its tray icon
+  only) had none, and a notification sent before the window's first frame went without it. Now each counts as it is
+  given: the app's own from its start, a window's as the window is composed (hidden too), a tray icon's as it is
+  composed; painted at 128 pixels by the app's renderer, the root's, started before its composition.
+- `kompoz::app_icon!()`: one of the PNGs the manifest's `[package.metadata.kompoz]` `icons` names for the app's
+  packages (by default `icons/*.png`: the smallest at least 128 pixels wide, else the biggest; empty without one),
+  embedded at build time; `App::new(…).icon_bytes(kompoz::app_icon!())` decodes it at once, before any renderer, so
+  a windowless `cargo run` has its packages' icon from its first moment. Only an app that writes the macro carries the
+  picture. The showcase does (its window's icon is the same bytes).
+- `kompoz_ui::window::app_icon`: the painters given (`AppIconSource`: `Explicit`, `Window`, `Tray`;
+  `set_app_icon_painter`, `app_icon_painter`, `current_app_icon_painter`, `set_app_icon_listener`); the platform paints
+  them into `kompoz_platform_sys::system::app_icon` (now the first of its sources: `AppIconSource`, `app_icon_of`,
+  `set_app_icon_of`; `set_app_icon` sets the app's own). `RecordingNotifications::app_icons`: the app's icon each
+  notification went with. `paint_image` gives none where no renderer drew the picture yet (before: transparent
+  pixels).
+- Tests: a windowless app's notifications (in its first composition and after) carry its tray icon; a notification
+  sent in the composition that asks for a window, before it is opened or drawn, has the window's icon (a hidden
+  window's too); the app's own icon wins over a window's and a tray's, from a PNG's bytes at once; the icons' order;
+  the manifest's `icons` read and the one embedded chosen.
+
+### A notification shows the app's own icon; a notification's own picture (stage 20, breaking)
+
+- Linux: a notification's `app_icon` is the name the app's icon is installed under (its id from
+  `[package.metadata.kompoz]`, which `kompoz package linux` gives the desktop entry `<id>.desktop` and the hicolor
+  icons), found in the icon theme directories of `XDG_DATA_HOME` and `XDG_DATA_DIRS`, else the icon beside the program
+  of a package not installed (a .tar.gz unpacked, an AppImage) as a `file://` URI; the `desktop-entry` hint stays the
+  app's id. Before, it was the type's icon (`dialog-information` for Info), so an app's notifications didn't show its
+  mark. Run from its build folder, with no icon installed, the app's icon goes as the `image-data` hint (the
+  platform keeps it: `kompoz_platform_sys::system::app_icon`; see the entry above), and `app_icon` is
+  the type's (`dialog-information` for None too). An installed app's warning or error has its type's icon beside its
+  text (`image-path`).
+- `Notification` has `large_icon: Option<ImageBitmap>` (`largeIcon = …`, Android's `setLargeIcon`): Linux's
+  `image-data` hint (the portal's `icon`, `("bytes", <PNG>)`), Windows' `appLogoOverride` (a PNG in the app's cache
+  folder), a macOS attachment (from a bundle), Android's `setLargeIcon`, the web's `icon` (a PNG `data:` URL); at most
+  256 pixels each way. Breaking: a field added to a struct built with its fields (`..Notification::new(…)` keeps
+  building it), and `Notification` (with `RecordingTray`, which records them) is no longer `UnwindSafe` (an
+  `ImageBitmap` isn't); `kompoz_notifications::linux::notify_message` takes the app as a `linux::App` (its name, id and icon)
+  and the picture's pixels, `portal_notification` the picture's pixels.
+- Windows: an unpackaged app's AppUserModelID is registered with its `IconUri` (the app's icon, a PNG in its cache
+  folder), so that its toasts show the app's icon; a packaged one's show its package's logo, as before. macOS: the
+  bundle's icon, as before. Android: the small icon stays the `dev.kompozr.notification_icon` meta-data (else the
+  bell), the launcher icon not being a silhouette. Web: the page's `<link rel="icon">` is the notification's `icon`.
+- Tests: the Linux `Notify` built (its `app_icon`, `desktop-entry`, `image-data` and `image-path` for an installed
+  app, one run from its build folder and one with neither), the icon found where it is installed, the portal's
+  `icon`; the toast's `appLogoOverride` and its file URI; the ARGB a large icon crosses JNI as; the PNG written (its
+  chunks, CRC and Adler-32), a picture made smaller; the web's `icon` handed to the Notification API
+  (`cargo xtask web notifications-check`).
+
+### The clipboard written in the background and with no window open (stage 20)
+
+- Wayland: the app's copies go through ext-data-control (else wlr-data-control) wherever the compositor has it: a
+  data-control source offering the entry's types, made the selection with no serial, no keyboard focus and no
+  surface, and served until another selection cancels it — an app in the background, or `application { }` with only a
+  tray icon and no window, copies as one in front does (`LocalClipboard`, from a global shortcut say). Used even when
+  a window has the focus; without data-control (GNOME, Weston) the copy goes through wl_data_device as before, and one
+  made while no window has the keyboard is logged as likely refused.
+- Linux (Wayland and X11): files on the clipboard are also offered as `x-special/gnome-copied-files` (Nautilus' and
+  GTK's apps' paste) and, where the entry has no text of its own, as their paths in text, beside the `text/uri-list`
+  (RFC 2483). A sensitive entry's `x-kde-passwordManagerHint` (`secret`) goes with every copy, through data-control
+  too. X11's clipboard is owned by a hidden window of its own, so a windowless app copies there as well.
+- Tests: the types and their encodings (unit tests); the application-level `LocalClipboard` with no window open on
+  the headless platform; a windowless app's copy read back by another app's data-control client (and wl-paste) on a
+  nested KWin (ext-data-control) and, in CI, on Sway (wlr-data-control), Weston showing the logged refusal.
+
+### The catalog of the core and the libraries; bringing names in (stage 20, docs)
+
+- `docs/catalog.md` and `docs/catalog.tr.md`: the core's crates and every KompozR library (each feature of the
+  umbrella `kompoz`; `full` described as the group it is): its crates, its Rust paths through the umbrella
+  (`kompoz::material3`) and Kotlin packages (`dev.kompozr.material3`), its Compose or AndroidX counterpart, the
+  description of each crate, the features it turns on and its extra features (`icons-outlined`, `media-codecs-av1`),
+  what `kompoz::prelude` takes of it, its public submodules in their Rust and Kotlin forms, its Android Gradle module
+  with its namespace, SDK levels, permissions and Maven artifacts, its JavaScript on the web, the system libraries it
+  loads, and the guide's chapter on it; then the crates under them. Written by the new `cargo xtask catalog` only from
+  what the repository records (`cargo metadata`, the Android manifests, `crates/core/kompoz/libraries.txt`, the
+  umbrella's and the crates' `src/lib.rs`, the API index, the guide's headings); `--check` in CI's docs job, beside
+  `components-list --check`. A feature that is neither a library nor an extra feature of one, or a chapter's heading
+  that isn't there, fails it.
+- The guide's part 1 has "Bringing names in" ("Adları almak"): the prelude and what it brings (each turned-on
+  library's prelude with it), a library, a submodule, one item, a core module's item and a type the prelude doesn't
+  bring, in Rust and in Kotlin side by side (examples compiled and run by guide-examples' tests), what happens when a
+  feature is off, and an app on the crates without the umbrella (`link_libraries!`). The READMEs, the guide's index
+  and part 1 link the catalog.
+- The components list's counterparts name kompoz-preview's, kompoz-material-icons-extended's and
+  kompoz-media-exoplayer's, and kompoz-secrets as KompozR's own (its output doesn't change: they list nothing).
+
+### KompozR's Kotlin files are `.kr` (stage 20, breaking)
+
+- A Kotlin-syntax file of KompozR's is `src/app.kr`, not `src/app.kt`: `.kt` is JVM Kotlin's (an Android app's own
+  Kotlin, what kotlinc and Gradle read), and editors and tools now tell the two apart. There is no transition: a
+  `.kt` file given to the front end is an error naming the new name, "`src/app.kt`: KompozR's Kotlin files are `.kr`
+  now: rename it to `src/app.kr`" — `kompoz_file!("src/app.kt")` at its argument, kompoz-lsp on that string, and
+  the module scan (`cargo xtask check`, the LSP's shadow project) doesn't read it. Rename the files
+  (`git mv src/app.kt src/app.kr`) and their `kompoz_file!` arguments.
+- Everything of KompozR's moved: the examples (counter-kotlin, showcase, filekit, webview), the tests
+  (`crates/core/kompoz/tests/kr`, the goldens, the compile-fail cases), the guide's examples (`docs/guide/examples/kr`),
+  CI and xtask's globs. kompoz-lsp serves `.kr` files (language id `kompozr`); the VS Code extension's language is
+  `kompozr` (`.kr`, the grammar's scope `source.kotlin.kompozr` as before), so it no longer claims `.kt` beside a
+  Kotlin extension; the JetBrains plugin's file type and Kate's new "KompozR Kotlin" highlighting (`*.kr`, Kate's
+  Kotlin rules) follow. kompoz-tool's `new` template writes `src/app.kr`. Android's real Kotlin stays `.kt`.
+- Rust: `kompoz_kotlin::FILE_EXTENSION` (`"kr"`) and `kompoz_kotlin::check_file_name` are new.
+
+### Kotlin imports are under `dev.kompozr` (stage 20, breaking: deprecated now, removed later)
+
+- The Kotlin syntax imports KompozR's names from `dev.kompozr.<crate>`, by the same rule as before (the crate's name
+  without `kompoz-`, each `-` a `.`): one root for the imports and for the Android parts' Kotlin classes, which have
+  been under `dev.kompozr` since 0.4.0. `kompoz-motion`'s `dev.kompozr.motion` was the one package there already.
+
+  | Crate | Until 0.4.0 | Now |
+  | --- | --- | --- |
+  | kompoz-material3 | `import plyg.kompozr.material3.Text` | `import dev.kompozr.material3.Text` |
+  | kompoz-foundation | `import plyg.kompozr.foundation.*` | `import dev.kompozr.foundation.*` |
+  | kompoz-media-player | `import plyg.kompozr.media.player.VideoPlayerSurface` | `import dev.kompozr.media.player.VideoPlayerSurface` |
+  | kompoz-motion | `import dev.kompozr.motion.SunThumb` | unchanged |
+
+- Deprecated: a `plyg.kompozr` import still translates, as the same import of `dev.kompozr`, with one warning on its
+  line naming the new import: "`plyg.kompozr.material3` is now `dev.kompozr.material3` (`plyg.kompozr` imports are
+  deprecated and removed in a later release): use `import dev.kompozr.material3.Text`". rustc shows it as the front
+  end's other warnings (at the `kompoz! { }` line, or the `kompoz_file!` line of a `.kr` file); kompoz-lsp on the
+  `.kr` line, with a quick fix writing the new import (and `source.fixAll` for the whole file). A later release
+  removes the `plyg.kompozr` imports: they are errors then.
+- What prints a package says the new one: the import checks' errors, "needs the `media` library" and its import's
+  form, the suggested imports for Compose's (`import androidx.compose.material3.Text` → `import
+  dev.kompozr.material3.Text`), kompoz-lsp's completion, auto-import and hovers, the editors' grammars. The guide,
+  the examples and the tests import from `dev.kompozr`. A third party's library still takes its own reverse domain
+  as its Kotlin package, never `androidx.*` or `dev.kompozr.*` (nor `plyg.kompozr.*`).
+- Rust: `kompoz_kotlin::names::ROOT` is `"dev.kompozr"`; `LEGACY_ROOT` (`"plyg.kompozr"`) and `legacy_imports` are
+  new; `OWN_ROOT` is `ROOT`, and `OWN_PACKAGES` says what the rule gives.
+
+### The web's IME, clipboard and session storage tested end to end (stage 20)
+
+- `cargo xtask web test` drives the browser's own input in headless Chrome and Firefox (CI's web-gpu job, both
+  browsers): the page asks its server (`POST /drive`, xtask's drive.rs), which acts through Chrome's DevTools protocol
+  (devtools.rs) or Firefox's WebDriver BiDi (bidi.rs, new; Firefox opened with `--remote-debugging-port=0` and
+  `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` for its TextInputProcessor, and the asynchronous clipboard's testing prefs).
+  - The showcase's e-mail field: a Japanese input method's composition (composing text grown, its caret moved inside
+    it, committed as its conversion, another called off), the field's text, caret and composing span checked at each
+    step; then Ctrl+A, Ctrl+C (the clipboard holds the app's copy), another part of the page's copy, Ctrl+V, and the
+    text toolbar's Copy and Paste clicked as a user's gesture.
+  - A new run, `session`: the Counter's count back after a reload (sessionStorage), not in a new tab.
+- Fixed: a composition's caret on the web. The browsers send `compositionupdate` before the text area holds the new
+  text, so the caret was read from the old one (Chrome's old composing text selected: a selection inside the composing
+  text, or the caret at its start). The caret is now after the composing text, then where the text area's is once its
+  `input` event follows (an input method's caret inside its composition).
+- The web page keeps the focused field as the app last told it (`web_field_state`: its text, selection and composing
+  span), what the tests read.
+
+### Video export on Windows and macOS (stage 20)
+
+- The media transformer (`kompoz-media-transformer`) exports on Windows and macOS, not only on Android: kompoz-media
+  installs the platform's side of kompoz-media-engine's `export` contract as the platform starts, as it does
+  Android's — the headless platform too, unless a test set its own (an app's UI tests export on every desktop). Windows: Media Foundation — the media decoded frame by frame by an `IMFSourceReader` (Windows'
+  decoders, KompozR's own registered for AV1, VP9 and VP8 where Windows has none) into NV12 or P010 in memory, its
+  sound into float samples; the encoders `MFTEnumEx` lists (H.264; HEVC with the HEVC Video Extensions or a GPU's
+  encoder, HDR as HEVC Main 10 where an encoder takes P010; AAC, other rates resampled to 48 kHz); an
+  `IMFSinkWriter` writing the MP4 (a GPU's encoder where it takes the pictures, Windows' own otherwise). macOS:
+  AVFoundation — an `AVAssetReader` decoding into 8 or 10-bit 4:2:0 (the IOSurfaces themselves where the transformer
+  takes hardware frames), VideoToolbox's H.264 and HEVC (Main 10 for HDR, HDR10's metadata with each picture) and
+  AudioToolbox's AAC, an `AVAssetWriter` writing the MP4 (a QuickTime movie for a `.mov` path). Everything runs on
+  the transformer's thread; the transformer's HEVC → H.264 fallback follows what each platform encodes.
+- Rust: `kompoz_media::windows::export` (`WindowsExport`, `video_encoders`, `audio_encoders`, `EncoderInfo`) and
+  `kompoz_media::macos::export` (`MacExport`, `video_encoders`, `aac_encoder`, `EncoderInfo`) are new: the platforms'
+  exports and what they encode with.
+- Tested for real on CI's Windows and macOS runners (kompoz-media's `platform_export`): the bundled clip trimmed and
+  exported to H.264 and AAC, then to HEVC (H.264 where the runner has no HEVC encoder), each output checked by its
+  MP4 boxes — length, picture count, codecs, sound — and decoded again. The transformer's probe
+  (`Transformer::is_supported`, `supported_output_mime_types`, `is_hdr_output_supported`) reports these platforms'
+  encoders (no Opus on either: an Opus output falls back to AAC) and is checked against them there.
+
+### ExoPlayer is a library of its own (stage 20, breaking)
+
+- `media` alone no longer brings Media3 on Android: since 0.4.0 the MediaCodec engine's Java side
+  (`KompozMediaCodecSupport`: `content://` media, HTTP reads, the audio focus) was in `:kompoz-media` beside Media3's
+  ExoPlayer, datasource, database and session, so an app that left the module out to carry no Google library lost
+  `content://` media (a gallery's MediaStore videos) and the audio focus. `:kompoz-media` now holds
+  `KompozMediaCodecSupport` alone and lists no Maven artifact: an app with `media` and nothing else ships no
+  androidx.media3 class and plays through KompozR's own MediaCodec engine.
+- `kompoz-media-exoplayer`, a new KompozR library (feature `media-exoplayer` of `kompoz`; `full` has it): Media3's
+  ExoPlayer as Android's engine — the engine's Rust (`media3`, the player, KompozR's decoders as its renderers, the
+  offline downloads) and its Kotlin in `dev.kompozr.media.exoplayer` (`KompozMediaPlayer`, `KompozVideoRenderer`,
+  `KompozAudioRenderer`, `KompozMediaDownloads`, …), its Gradle module `:kompoz-media-exoplayer` with
+  media3-exoplayer, -datasource and -database. It registers its engine with kompoz-media as it is linked
+  (`kompoz_media::android::register_exoplayer_engine`, from its JNI hook once its classes are found):
+  `AndroidEngine::Auto` is ExoPlayer with it, KompozR's MediaCodec engine without it. Elsewhere it builds to its
+  plain `media3` module and registers nothing.
+- `media-streaming` enables `media-exoplayer` (Android plays HLS, DASH and Smooth Streaming through Media3's modules
+  in ExoPlayer; kompoz-media-hls, -dash and -smoothstreaming depend on kompoz-media-exoplayer on Android). Without
+  ExoPlayer, what only it does says so instead of failing quietly: `AndroidEngine::ExoPlayer` fails naming the library
+  and feature to add, an HLS, DASH or Smooth Streaming URI opened on the MediaCodec engine fails at once with a source
+  error saying it is ExoPlayer's, and `MediaDownloads.download` is refused with a log line saying the same. The media
+  check (`cargo xtask android media-check --engine mediacodec`) checks the stream's error.
+- The media session moved to `media-control`'s crate: `kompoz-media-session` has an Android module of its own,
+  `:kompoz-media-session` (media3-session, and media3-exoplayer for the playback service's own player that resumes
+  playback with the app's process gone), with `KompozMediaSession`, `KompozMediaLibrary`, `KompozMediaLibraryCheck`,
+  `KompozPlaybackService`, `KompozArtworkProvider` and Android Auto's description, in `dev.kompozr.media.session`. It
+  shows either engine's playback. The showcase's Android Auto entry moved to
+  `app/src/media-session/AndroidManifest.xml`.
+- Breaking:
+  - Kotlin: `dev.kompozr.media.KompozMediaPlayer` and the engine's other classes are in `dev.kompozr.media.exoplayer`;
+    `dev.kompozr.media.KompozPlaybackService`, `KompozMediaSession`, `KompozMediaLibrary`, `KompozMediaLibraryCheck`,
+    `LibraryNode` and `KompozArtworkProvider` in `dev.kompozr.media.session` (an app's manifest naming the service
+    names the new class; the system's media browsers find it by its intent filters as before).
+  - Rust: `kompoz_media::android::media3` is `kompoz_media_exoplayer::media3` (`kompoz::media_exoplayer::media3`);
+    what both engines hand Java — `VideoDescription`, `headers_bytes`, `texts_bytes`, `named_ogg_video` — is
+    `kompoz_media::android::wire`, re-exported by `media3`.
+  - An app with `media` alone on Android plays through the MediaCodec engine where it played through ExoPlayer
+    (add `media-exoplayer` to keep ExoPlayer); an app with `media-control` but not `media-exoplayer` keeps its media
+    session and Android Auto on the MediaCodec engine.
+
+### Video export on Linux (stage 20)
+
+- The media transformer (`kompoz-media-transformer`, Media3's Transformer) exports on Linux, through GStreamer as
+  the player loads it (kompoz-media's `LinuxExport`, installed as the Wayland and X11 platforms start, as Android's
+  MediaCodec export is): each track decoded by a `uridecodebin` of its own (the decoder's dmabufs where the renderer
+  takes them, else planes in memory), the pictures encoded by the system's encoders (VA-API, NVIDIA's, Quick Sync or
+  V4L2 first where one works, else x264, x265 or OpenH264; AAC from fdk-aac, gst-libav, VisualOn or FAAC; Opus) and
+  written by `mp4mux`, the turn in the file's matrix, HDR10 and HLG kept in HEVC Main 10. A missing plugin is named in
+  the error; nothing of it blocks the UI thread.
+- An app asks whether exports work, and to what: `Transformer::is_supported()`,
+  `Transformer::supported_output_mime_types()` (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`) and
+  `Transformer::is_hdr_output_supported()`, on every platform (false and empty where there is no export).
+- The headless platform (`KOMPOZ_HEADLESS=1`: an app's UI tests, a server) installs Linux's export too, unless a
+  test set its own platform: an export draws nothing on the screen.
+- A format the device lacks falls back to the other of its kind: HEVC and H.264 as before, now AAC and Opus too
+  (`AUDIO_OPUS`, `on_fallback_applied`); neither of a kind is `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED` before any
+  file is written, and an item whose file isn't there is `ERROR_CODE_IO_FILE_NOT_FOUND`. The error of a platform
+  without exports says "this platform has no media export" (it said "Android only for now").
+- CI's linux job installs gst-plugins-ugly (x264) and runs the export for real (kompoz-media's `gstreamer_export`
+  test: a clip trimmed and transcoded to H.264 and AAC, read back; a turned picture; HDR10 kept where the system
+  encodes HEVC Main 10).
+
+### CI's budgets (stage 20)
+
+- The release build's time (`build-seconds` in `xtask/budgets.txt`) and CI's times per kind of change
+  (`xtask/ci-times.txt`) fail on a repeated excess: over the limit is a warning, and a failure when the measurement
+  before was over too — the run's earlier attempt, or the branch's earlier run that measured the same thing (for CI's
+  times: of the same kind; the wall and the runner minutes each on their own). Each run prints its measurements as
+  notice annotations of its job (`kompoz-budget`), kept by GitHub with the run; a later run reads them back through
+  the API (`xtask/src/budget_history.rs`, `gh api`; the linux and ci-times jobs read `actions` and `checks`). One
+  loaded runner never fails CI; where the history can't be read, an excess stays a warning.
+- CI's `macos` job (about two hours) is split, like Windows: `macos-tests` runs the tests in three shards (showcase;
+  kompoz and kompoz-gpu; the rest) and `macos-display` the real windows (Accessibility, VoiceOver, the WebView, the
+  file panels, the native video layer), each building once. The macOS work takes about 27 minutes of wall time;
+  `cargo xtask affected` and `xtask/ci-times.txt` name the two jobs.
+- An APK-size budget: the counter's release APK for arm64-v8a, built by the kompoz tool with Gradle and without it,
+  each held to its `apk` line (the bytes CI measured plus 3%, a failure past it where the line was measured, as the
+  binary size is). `cargo xtask budgets --apk [--update]`; CI's android job runs it after the showcase's APKs and puts
+  the numbers in its summary. Measured on CI: 16226015 bytes with Gradle, 16234476 without
+  (15.5 MiB each).
+- CI's time targets have runs measured on runners next to them: a docs-only change, a library-only change and a core
+  change (wall and runner minutes: docs 2 and 2, against 10 and 10; library 68 and 238, against 75 and
+  220; core 141 and 915, against 240 and 900). Both runner targets are under what such a run takes now.
+- CI's jobs made shorter to meet those targets: the renderer is built optimized in tests (`kompoz-gpu` at opt-level 2
+  in the dev profile, debug assertions kept: its blur and shadow tests four times faster), the showcase has no
+  doctests to look for, macOS' steps share one package selection (no rebuild between steps, no test run twice; the
+  workspace's tests run with Metal's validation), and windows-display takes its apps from the tests' builds. Measured:
+  a library change 53 and 167 (wall and runner minutes, against 75 and 220), every job 109 and 822 (against 240 and
+  900).
+
 ### Fixes
 
+- Kotlin (Konrul's reports): `scope.launch { }` on a value that has no `launch` (an `ApplicationScope` parameter
+  named `scope`) is that error, "`launch` isn't `ApplicationScope`'s: launch a coroutine on a `CoroutineScope`", where
+  it was "`getClipEntry` suspends: call it from a coroutine" for each suspending call in its lambda (the lambda was
+  taken as a plain one run in place); its lambda is a coroutine still. A `launch { }`/`async { }` with no receiver in
+  a builder's block (`LaunchedEffect`, `launch`, `async`, `produceState`, `withContext`, `withTimeout`), in a lambda
+  inside it too (`xs.forEach { launch { … } }`), is a child of that block's coroutine, as Kotlin's
+  `suspend CoroutineScope.() -> …` makes it: the block's body runs in a `coroutineScope` whose scope those calls are
+  on (they were a bare `launch(…)` rustc didn't find, or "`delay` suspends, in a lambda `launch` doesn't run in the
+  coroutine").
+- Kotlin: a value a member lends (`entry.clipMetadata()`'s `&ClipMetadata`, `getItemAt`'s `Option<&ClipItem>`) is
+  owned where it outlives what lends it: in a `?.` chain (`entry?.clipMetadata()?.isSensitive() ?: false` was rustc's
+  E0515, the safe call's closure returning a borrow of its parameter), a `?.let { it.clipMetadata() }`, a function's
+  result and a property's value; used where it is otherwise (`entry.clipMetadata().isSensitive()`).
+- `produceState(initialValue) { … }`, Compose's overload without keys, resolves: `kompoz_coroutines::
+  produce_state_without_keys` (the producer launched once, as `produce_state` with keys `()`) is that overload of
+  Kotlin's `produceState` in the API index. It was "no `produceState` takes 2 argument(s) like these".
+- `cargo xtask android media-check`: KompozR's own decoders' steps no longer take the next step's decoder (CI run
+  51160047367, ExoPlayer: "sw-av1.mkv OFF: the device's expected, KompozR's decoders: [vp9 (ExoPlayer)]" while the
+  app said "passed"). The check read a copy of the app's log streamed by a second `adb logcat`, and that copy lacked
+  the line of the next step (`own: sw-vp9-p2.webm PREFER`), which the device's log had in its place (the dump the
+  check printed shows it, 57 ms before the VP9 decoder's line); so the VP9 decoder fell to the step before. The step
+  lines are now numbered (`own #<n>: …`, logged on the check's thread before its player is made), a missing number
+  is said as a lost line instead of giving its decoders to another step, and the log read is the streamed copy and
+  the device's dump at the end merged in the order of the lines' times (microseconds: `-v epoch -v usec`), with the
+  main log buffer made 16 MiB for the run (the device's size restored after) so that nothing of it is pruned.
+- A value-based text field (`BasicTextField`/`TextField`/`OutlinedTextField` with a `String` or a `TextFieldValue`)
+  takes keys, taps and typing that come in one frame, before it is composed again, each from what the one before
+  did: a headless script's `click …; key ctrl+a; type yeni.txt` gave "yeni.txtdeneme.txt", the typing put at the
+  cursor the field was composed with (its edit processor and its keys read the composed value until the next
+  composition, as in Compose). The field's processor and input method are told each change at once, and its keys
+  (moves, selections, the clipboard, undo) start from the value as it is now; the app's value still wins at the next
+  composition. The key mappings were right (Ctrl+A selects all on Linux and Windows, Cmd+A on macOS, where Ctrl+A
+  goes to the line's start); tests now try the common shortcuts on each platform's mapping in the three overloads.
+  A script names Ctrl and Alt `control` and `option` too (`key control+a`, `click option 70 70`).
+- macOS: the secret store tries an operation again when the keychain says its file had an I/O error (`errSecIO`, or
+  `UNIX[Input/output error]` (100005) from securityd), up to four more times over 0.75 s (50, 100, 200 and 400 ms),
+  unless the caller cancels; the error stays `SecretStoreError::Platform` after that. CI's macOS runners' login keychain
+  refused writes so now and then (runs 51219302599 and 51363188173, `the_keychain_keeps_secrets`: a new item added, and
+  one replaced by an empty value, the reads around them working; green on rerun). Locked, refused and missing keychains
+  aren't tried again. CI's macOS job gives the tests a keychain of its own (unlocked, never locking, the default) and
+  the test may no longer skip there (`KOMPOZ_KEYCHAIN_REQUIRED=1`).
 - `kompoz-theora` refuses a frame whose data ends early: its tokens were read on past the packet's end, as zeros,
   for every block of the frame, so a few hundred bytes made a frame as large as its headers said (the weekly fuzz
   run's first timeout: a 48 × 1045104 frame, 111 million bits read from a 470-byte packet, 9 s a frame with
@@ -14,6 +2303,142 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   than `TheoraDecoder::DEFAULT_FRAME_SIZE_LIMIT` (8192 × 8192 luma samples) are refused with the headers
   (`Error::BadHeader`; the header can declare up to 1048560 × 1048560); `TheoraDecoder::with_frame_size_limit` sets
   another limit, as the fuzz target does (1024 × 1024).
+- The weekly fuzz run's second findings (run 51679848052), each with a regression test whose file is a seed too:
+  - The video layer's container probe (`kompoz_video::container::probe`, what reads an MP4's colours, Dolby Vision
+    and HDR10+): a box whose size runs past the file's end (2^64 − 1 after a `moov`) made its walk's next place
+    saturate, and the loop's `at + 8` overflowed. Such a box is the file's last now (a file cut short: what of it is
+    there is read, a `moov` too), and a box's body is read into no more memory than the file holds.
+    `Hdr10PlusIndex::at`/`exact` take their millisecond's window at the ends of time without overflow.
+  - KompozR's own demuxers: an IVF's two frames `i64::MAX` µs apart overflowed its duration. A container's times are
+    summed in `i128` and made µs once, a time no `i64` of µs holds refusing its frame or sample (an IVF's index ends
+    there, as at a frame whose data runs past the end); the same in Matroska (a cluster's timestamp is the unsigned
+    number it is, a block's time, its laced frames' and CodecDelay taken off, a cue's), MP4 (decoding times of 32 or
+    64 bits, composition offsets and the edit list's start, PCM's chunk times, which overflowed in their product),
+    Ogg (a granule position less Opus's pre-skip, packets counted on or back from a page, the seek's bisection in
+    floating point) and Ogg Theora's frame times. An empty Matroska `DiscardPadding` was shifted by 64 bits; it is 0 (an
+    empty EBML integer's value), and one over 8 bytes is none. Found fuzzing the fix: an MPEG audio header inside
+    a file's ID3v1 tag (its last 128 bytes) was taken as the first frame, after the stream's end (where the tag
+    starts), and the bytes between them underflowed; frames are looked for before the tag now.
+  - DASH: `parse_date_time` overflowed on an offset of 3333333333333333 hours. It reads XML Schema's `dateTime` as it
+    is written now: digits only (no sign, `inf` or exponent), months 1 to 12, the month's days, hours to 24:00:00,
+    minutes and seconds below 60, offsets to 14:00, and a time past an `i64` of milliseconds is none. Audited with
+    it: `parse_duration` gives none for a number of seconds past a double's range; a `SegmentTimeline`'s `t` and `d`
+    are the unsigned integers the schema says (`-inf` made its open repeat's count overflow); a template's segment
+    count and a segment's duration are worked out in floating point before they are integers (a period starting
+    and lasting −10^19 s overflowed); `expand_template` leaves an identifier of a width over 64 as it is written (a
+    width of 10^12 was as many bytes in each segment URL).
+  - The D-Bus target's own round trip was wrong, not the decoder or the encoder: a message whose body is a NaN
+    double (its sign and payload set) decodes and encodes back bit for bit, but no NaN is `==` itself, so the
+    decoded message never equalled its copy. The target compares the encodings now; a unit test holds the NaN's bits.
+  `cargo xtask fuzz` seeds the container targets from IVF files too.
+- Kotlin: a name Kotlin imports into every file (`Unit`, `Map`, `List`, …) is Kotlin's even where a library the
+  crate hasn't has an item of that name: `LaunchedEffect(Unit) { … }` said "`Unit` needs the `media` library"
+  (kompoz-media-engine has a `Unit` and a `Map` of its own) in a crate without `media`.
+- Kotlin: a platform type the prelude doesn't bring into scope is found by its name, as Compose code writes it:
+  `clipboard: ClipboardManager` (the type of `LocalClipboardManager.current`), `FocusManager`, `HapticFeedback`,
+  `UriHandler`, `WindowInfo`, `Clipboard`, `FocusDirection.Next`, … were "cannot find type" in rustc. The API index
+  lists each public type of a library's Kotlin package that `kompoz::prelude` doesn't reach (`outside` records,
+  read from the prelude's `pub use`s and globs by `cargo xtask kotlin-index`), and the generated Rust names those by
+  their paths (`::kompoz::ui::platform::ClipboardManager`).
+- Kotlin: a name a file binds is never taken for a library's: a loop's `for (i in …)`, a lambda's typed parameter
+  `{ e: Event -> … }` (and every other binding: destructuring, `catch`, a `when`'s subject) said "`i` needs the
+  `media` library" in a crate without it. The library check reads the bindings from the syntax tree.
+- Kotlin: a `List<String>` given where the Rust takes a `&[String]` is its elements: a function's `List` parameter
+  (a view) or a mutable list was made one element of an array, rustc saying "expected `String`, found
+  `ListView<String>`"; a local of one was lent as a slice it isn't.
+- Kotlin: a `vararg` the Rust takes as `impl IntoIterator<Item = S>` (`S: Into<String>`): none given is an empty
+  list of what its elements convert to (`FileKitType.File()`, the default of `FileKit.openFilePicker(mode =
+  FileKitMode.Multiple())`, was "cannot infer type for type parameter `S`"), and a list given to it is its elements
+  (`FileKitType.File(listOf<String>())` was one element, "`From<Vec<String>>` is not implemented for `String`").
+  A function's result inferred from an overloaded call is the overload its named arguments fit
+  (`FileKit.openFilePicker(mode = FileKitMode.Multiple())` gives a list).
+- Kotlin: a crate's `#[derive(KotlinProperties)]` struct, every field visible, is a Kotlin data class:
+  `DeviceSettings(clipboard = c, batteryAlerts = b)` was E0423 ("cannot find value `DeviceSettings`") and
+  `saved.copy(clipboard = c)` E0599 ("no method named `__kz_copy`"). Its constructor takes the fields named or in
+  order, the rest from its `Default` (derived, or an `impl Default` anywhere in the crate; without one the error
+  names the fields missing); `copy` is a clone with the fields given changed.
+- Kotlin: writing a `#[kotlin(set)]` property of a `val` (`val changed = saved; changed.clipboard = c`) was E0596
+  ("cannot borrow `changed` as mutable"). The `val` is a `let mut`: the struct is a value, as a data class is, so
+  the write changes the `val`'s copy, not `saved` (the guide's Kotlin chapter says so).
+- Kotlin: the API index of a crate whose KompozR comes from a `[patch]` in `.cargo/config.toml` is the patched
+  checkout's: moving the patch to another checkout of the same version changes neither `Cargo.lock` nor a manifest,
+  and the resolve kept in the temporary directory went on naming the old checkout's fragments (Konrul's
+  `fun DeviceList(app: App, clipboard: ClipboardManager)` was "cannot find type `ClipboardManager`": the old
+  fragments had no `outside` records). The kept resolve is stamped with cargo's configuration files above the
+  package and in cargo's home, those not there too; a resolve kept before this is made again.
+- Kotlin: a type outside the prelude is named by its path where the generator writes a type it inferred too: a
+  function's result (`fun kept(c: ClipboardManager) = Kept(c)`), a captured local's field in an object expression,
+  a closure's type from the API index's signatures. Every place a type is written is tested with such types
+  (parameters of functions, composables, lambdas and constructors, results, properties and locals, generic
+  arguments, nullable and function types, receivers, casts and `is`).
+- Kotlin: `import dev.kompozr.ui.platform.ClipboardManager`, a name by its Rust module under its package, was
+  "`dev.kompozr.ui` has no `platform`". A type outside the prelude, a free function or a value can be imported by
+  the module its crate defines it in, as its Rust path is (a wildcard of such a module too); where several modules
+  or crates have a type of the name outside the prelude, the import says which one the file means. Another module
+  path is an error naming the right imports ("`ClipboardManager` isn't in `dev.kompozr.ui.focus`: use
+  `import dev.kompozr.ui.platform.ClipboardManager` or `import dev.kompozr.ui.ClipboardManager`").
+- Kotlin: a free function or value the prelude doesn't bring into scope is called by its name, as Compose code
+  writes it: `Dialog(onDismissRequest = { … }) { … }` was E0425 ("cannot find value `Dialog`"), even with
+  `import dev.kompozr.ui.window.Dialog`; so were `Popup`, `DialogProperties(…)`, `LocalInspectionMode.current`,
+  `isRtlLanguage(…)`, `MIMETYPE_TEXT_PLAIN`, … The `outside` records cover every public type, free function and
+  value of a library's package that `kompoz::prelude` doesn't reach (754 functions and 126 values besides 968 types,
+  most in ui, foundation, media and graphics), each by the public module a path reaches it through: `window` for
+  `Dialog`, which the private `window::dialog` defines (a record named the defining module before, and a type of a
+  private module had none). The generated Rust calls them by their paths (`::kompoz::ui::window::Dialog(…)`), with
+  trailing lambdas, named and defaulted arguments and type arguments as before; a text constant (`&'static str`)
+  is Kotlin's `String`. An import by a private module's path (`dev.kompozr.ui.window.dialog.Dialog`) is an error
+  naming the right one, and a function's or value's import by its module path takes its lowercase name
+  (`import dev.kompozr.ui.strings.isRtlLanguage`).
+- Kotlin: `!!` on a value known not to be null is the value, with Kotlin's warning ("unnecessary non-null
+  assertion"): `if (c != null) { Card(app, c!!) }` was E0308 ("expected `Option<IncomingCall>`, found
+  `IncomingCall`"). So is `?:` on one (Kotlin's warning too), and `?.` on one calls in `Some`, after `if (x != null)`,
+  `if (x == null) return …` (now Kotlin's smart cast of `x` in the statements after it: `x.length` there was E0599),
+  in a `when`'s branches (`when (x) { null -> …; else -> x.length }` too) and in `let`.
+- Kotlin: `return mutableStateOf(x)` where the function's result is a `State<T>` (or `= mutableStateOf(x)`) was a
+  type mismatch: the `MutableState` is converted to the `State`, Kotlin's subtype.
+- Kotlin: a parameter of a receiver function type `f: C.() -> R` called on a value, `c.f()` or `f(c)`, was a type
+  mismatch (`c.f()` a method call, `f(c)` the value where the closure takes `&mut C`): both call `f` with `c` lent as
+  its receiver.
+- Kotlin: a data class field of a `Copy` enum (`FocusDirection`) failed clippy's `clone_on_copy`: `Copy` was a fixed
+  list of types. The API index records the types that are `Copy` (`copy` records: `#[derive(Copy)]` or `impl Copy`,
+  not generic, no other crate's type of the name not `Copy`), and the generator copies their values where it cloned
+  them: a local's reads, a data class's getters and fields, a smart cast's narrowing.
+- Kotlin: an import by the module path of a type the prelude does bring into scope was refused
+  (`import dev.kompozr.ui.focus.FocusRequester`: "isn't in `dev.kompozr.ui.focus`"), and one of a type a private
+  module defines, reached through a public one, named an unrelated crate's method in its hint
+  (`import dev.kompozr.ui.input.PointerEventType`: "`input` isn't in `dev.kompozr.ui`: use
+  `import dev.kompozr.coil.input.PointerEventType`"), so `PointerEventType` needed a Rust `use`. The API index
+  records the public module of each name the prelude reaches (`module` records, 1171), and private modules' types
+  get their `outside` records: both imports resolve, `.onPointerEvent(PointerEventType.Scroll) { e -> … }` compiles
+  with no Rust `use`, and the hint names the crate's own module. An API trait outside the prelude is written by its
+  path where a class implements it too (`class N : Modifier.Node(), DrawModifierNode`, `: TextToolbar`; the file
+  brings it into scope, `use … as _`, for its methods the class calls, `invalidateDraw()`), and so are
+  the names in the trait's method signatures the class's impl copies from the index (`&mut ContentDrawScope`,
+  `TextToolbarStatus`, `Option<Rc<dyn Fn()>>`: a file without `use std::rc::Rc` couldn't find `Rc`) and a free function
+  Kotlin names qualified (`AnimatedImageVector.animatedVectorResource(…)`). The showcase's Rust `use`s of such
+  types and functions are gone, as is the guide's testing example's `use kompoz::test::create_kompoz_rule`. Which
+  modules an import may name is one rule now (`kompoz_api_index::importable_module`), which the front end and the
+  catalog's lists of a library's submodules both follow: the catalog gives the Kotlin form of the submodules whose
+  names the prelude reaches too (`dev.kompozr.material3.carousel`, `dev.kompozr.navigation3.scene`, …).
+- Kotlin: a `u64` read from Rust and given back to a Rust method lost its high bits (Konrul's
+  `TextButton(onClick = { app.respond(prompt.requestId, true) })` gave `respond` `0x1` for `(1 << 62) | 1`). Every
+  property of another of Rust's integer types was read as Kotlin's `Int` through `as i32`, and an `Int` given to an
+  integer parameter of another type through `as`: a `u64`, `u32`, `usize` or `i128` was cut to 32 bits on the way.
+  Each of Rust's integer types is now kept as its own (`u64` Kotlin's `ULong`, `u32` `UInt`, `u8` `UByte`, `i16`
+  `Short`, …; `usize` and `isize` the API's `Int`s; `i64` stays `Long`), from a property, a method's result, a
+  lambda's parameter, a `?.` chain; where it meets another integer type — an argument, a declared local, a function's
+  result, arithmetic, `?:`, `+=` — it is converted through `as` only where every value fits or both are as wide (the
+  bits kept, as `toLong()`/`toULong()` keep them: an ARGB color's `Int`), and checked elsewhere (`kt::exact`: a value
+  that doesn't fit throws Kotlin's `ArithmeticException`, a `usize` beyond `Int`'s range read as an `Int`, a negative
+  `Int` given to a `usize`); two integers of different types compare by their values (through `i128`). A `u`
+  literal too wide for `UInt` is a `ULong`, as Kotlin's; `ushr` of a `Long` shifts its 64 bits (it shifted 32);
+  Kotlin's `toUByte()`, `toUShort()`, `toUInt()` and `toULong()` are there; a function's inferred result of such a
+  type is that type (it was `_`). The guide's Kotlin chapter says how the types map.
+- Android: a removed download is never played from the device again from the moment `MediaDownloads::remove`
+  returns, as on the desktop and the web. Media3 removes it on a thread of its own, its index saying it is stored
+  whole until that thread marks it removing and its cache keeping the files until they are deleted; a player opened
+  right after the removal, asking that index only, could read the stored copy (offline, a removed Smooth Streaming
+  stream played: a flaky media check on CI). The removal KompozR asked for is asked first now.
 
 ## [0.4.0] - 2026-12-22
 
@@ -573,6 +2998,33 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (tasks in the terminal; `kompozr.tool.path`), RustRover's and CLion's Tools, KompozR actions (the Run tool window;
   adding downloads prebuilt parts only when the user says so), and Kate's external tools that `kompoz-lsp --kate`
   installs (New App, Add Library and Remove Library from the selected text, Doctor, Package).
+
+### The language server: warnings, Kotlin's signatures, ranked completion, `--check` (stage 20)
+
+- kompoz-lsp puts rustc's warnings on the Kotlin's own lines as it does its errors (a deprecated name, an unused
+  value), in the editors and on the command line.
+- Signatures are written as Kotlin declares them — `fun Text(text: String, modifier: Modifier = Modifier, …)`, with
+  Kotlin's types and defaults where the API index has Rust's (`impl Into<String>`, `Option<Rc<dyn Fn()>>`,
+  `Color::Unspecified`) — in hovers and completion details, and in signature help, which is new: the parameters of
+  the call being written, the current one marked.
+- Completion is ranked by relevance: a name that starts with what is typed before one whose humps match it (`fMS`
+  gives `fillMaxSize`, `LC` `LazyColumn`), composables first where one can be called, then by where a name comes
+  from (locals, the crate's own Kotlin and Rust, the libraries the package depends on, the others; a library the
+  app doesn't have is last and named). The list is cut to its best 150 with `isIncomplete`, so the editor asks
+  again as more is typed (it was the first 400).
+- Each package of a workspace is checked in a target directory of its own shadow project (the first package's was
+  used for all), honouring `CARGO_TARGET_DIR` and cargo's configuration.
+- `kompoz-lsp --check [-p NAME | DIR] [-- cargo's arguments]` runs a package's `cargo check` and prints rustc's
+  errors and warnings at the Kotlin's lines, rustc's way, the Rust place as a note; it exits with 1 when there were
+  errors. `kompoz check` and `cargo xtask check` run it.
+
+### The guide: pixels and dp; how typed text arrives (stage 20, docs)
+
+- Two new parts of the guide, in English and Turkish, with examples CI compiles and runs: "Pixels and dp" (Layout)
+  and "How typed text arrives" (Text and input: key events, and a text input session of one's own).
+- What their examples needed: the prelude has `LocalTextInputService`, `TextInputService`, `TextInputSession`,
+  `ImeOptions`, `TextEditState` and `PointerInputScope`; a `TextInputSession` is clonable (a handle, as Kotlin's
+  reference). Kotlin's syntax: `TextEditState()`, `ImeOptions()`, `EditProcessor()`, `Int.toChar()`.
 
 ### The stable API: the MSRV, the API-break check, the manifest standard, third parties' libraries (stage 20)
 

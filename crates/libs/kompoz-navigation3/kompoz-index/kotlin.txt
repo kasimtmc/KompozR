@@ -1,9 +1,12 @@
-kompoz-kotlin-index 1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_navigation3's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_navigation3
 item	Content	Content	Method	runtime::nav_entry	NavEntry		Ref	()	
 item	Content	Content	Method	ui::scene_ref	AnyScene		Ref	()	
+item	CovariantBackStack	new	Function	runtime::decorated	CovariantBackStack		None	CovariantBackStack<L, T, U>	
+param	stack	stack	L	none		0
+param	widen	widen	impl Fn(T) -> U + 'static	none		0	Fn	1	T	U		0	0
 item	DeepLinkFilter	DeepLinkFilter	FunInterface	runtime::deeplink::matcher			None	DeepLinkFilter	
 param	block	block	impl DeepLinkFilter	none		0	Fn	1	&DeepLinkRequest	bool		0	0
 item	DeepLinkMatcher	with_back_stack	Method	runtime::deeplink::matcher		DeepLinkMatcher	Value	BackStackMatcher<Self, K>	
@@ -22,6 +25,8 @@ item	DeepLinkRequest	of_uri	Function	runtime::deeplink::request	DeepLinkRequest	
 param	uri	uri	DeepLinkUri	none		0
 item	DeepLinkRequest.mimeTypeExtra	mime_type_extra	Function	runtime::deeplink::request	DeepLinkRequest		None	RequestExtras	
 param	mime_type	mimeType	&str	none		0
+item	DeepLinkSerializer	new	Function	runtime::deeplink::serializer	DeepLinkSerializer		None	DeepLinkSerializer<T>	
+param	imp	imp	impl DeepLinkSerializerImpl<Value = T>	none		0
 item	DeepLinkUri	DeepLinkUri	Function	runtime::deeplink::uri			None	DeepLinkUri	
 param	uri_string	uriString	&str	none		0
 item	DeepLinkUri	new	Function	runtime::deeplink::uri	DeepLinkUri		None	DeepLinkUri	
@@ -30,10 +35,14 @@ item	DialogKey	DialogKey	Constant	scene::dialog	DialogSceneStrategy		None	Dialog
 item	DialogSceneStrategy	DialogSceneStrategy	Function	scene::dialog			None	DialogSceneStrategy	
 item	EntryMetadata	EntryMetadata	FunInterface	runtime::entry_dsl			None	EntryMetadata	
 param	block	block	impl EntryMetadata	none		0	Fn	1	K	Metadata		0	0
+item	EntryProviderScope	new	Function	runtime::entry_dsl	EntryProviderScope		None	EntryProviderScope<T>	NAMED
+param	fallback	fallback	impl Fn(T) -> NavEntry<T> + 'static	none		0	Fn	1	T	NavEntry<T>		0	0
 item	IntoMetadataValue	IntoMetadataValue	FunInterface	runtime::nav_metadata			None	IntoMetadataValue	
 param	block	block	impl IntoMetadataValue	none		0	Fn	2	&AnimatedContentTransitionScope<AnyScene>	i32	Option<ContentTransform>	AnimatedContentTransitionScope	0	0
 item	LocalNavAnimatedContentScope	LocalNavAnimatedContentScope	Value	ui::nav_display			None	KompozitionLocal<AnimatedContentScope>	
 item	LocalResultEventBus	LocalResultEventBus	Value	runtime::result			None	LocalResultEventBusLocal	
+item	Metadata	new	Function	runtime::nav_metadata	Metadata		None	Metadata	
+item	MetadataScope	new	Function	runtime::nav_metadata	MetadataScope		None	MetadataScope	
 item	NavBackStack	NavBackStack	Function	runtime::back_stack			None	NavBackStack<T>	
 param	elements	elements	impl IntoIterator<Item = T>	none		1
 item	NavBackStack	of_list	Function	runtime::back_stack	NavBackStack		None	NavBackStack<T>	
@@ -94,16 +103,16 @@ item	PopTransitionKey	PopTransitionKey	Constant	ui::nav_display	NavDisplay		None
 item	PredictivePopTransitionKey	PredictivePopTransitionKey	Constant	ui::nav_display	NavDisplay		None	NavDisplayPredictivePopTransitionKey	
 item	ResultEffect	ResultEffect	Function	runtime::result			None	()	INLINE|KOMPOZABLE|NAMED
 param	result_event_bus	resultEventBus	ResultEventBus	rust	LocalResultEventBus.current()	0
-param	on_result	onResult	impl ResultHandler<T>	none		0	Fn	1	T	Fut		0	0
+param	on_result	onResult	impl ResultHandler<T>	none		0	Fn	1	T	()		1	0
 item	ResultEffect	ResultEffectOfKey	Function	runtime::result			None	()	INLINE|KOMPOZABLE|NAMED
 param	result_key	resultKey	String	none		0
 param	result_event_bus	resultEventBus	ResultEventBus	rust	LocalResultEventBus.current()	0
-param	on_result	onResult	impl ResultHandler<T>	none		0	Fn	1	T	Fut		0	0
+param	on_result	onResult	impl ResultHandler<T>	none		0	Fn	1	T	()		1	0
 item	ResultEventBus	ResultEventBus	Function	runtime::result			None	ResultEventBus	
 item	ResultEventBusNavEntryDecorator	ResultEventBusNavEntryDecorator	Function	runtime::result			None	NavEntryDecorator<T>	TURBOFISH
 param	bus	bus	ResultEventBus	kotlin	ResultEventBus()	0
 item	ResultHandler	ResultHandler	FunInterface	runtime::result			None	ResultHandler	
-param	block	block	impl ResultHandler	none		0	Fn	1	T	Fut		0	0
+param	block	block	impl ResultHandler	none		0	Fn	1	T	()		1	0
 item	SaveableStateHolderNavEntryDecorator	SaveableStateHolderNavEntryDecorator	Function	runtime::saveable_decorator			None	NavEntryDecorator<T>	TURBOFISH
 param	saveable_state_holder	saveableStateHolder	SaveableStateHolder	none		0
 item	SceneDecoratorStrategy	SceneDecoratorStrategy	FunInterface	scene::scene			None	SceneDecoratorStrategy	
@@ -309,13 +318,6 @@ item	navKeysAsAny	nav_keys_as_any	Function	runtime::decorated			None	CovariantBa
 param	stack	stack	L	none		0
 item	new	new	Function	runtime::back_stack	NavBackStack		None	NavBackStack<T>	
 param	elements	elements	Vec<T>	none		0
-item	new	new	Function	runtime::decorated	CovariantBackStack		None	CovariantBackStack<L, T, U>	
-param	stack	stack	L	none		0
-param	widen	widen	impl Fn(T) -> U + 'static	none		0	Fn	1	T	U		0	0
-item	new	new	Function	runtime::deeplink::serializer	DeepLinkSerializer		None	DeepLinkSerializer<T>	
-param	imp	imp	impl DeepLinkSerializerImpl<Value = T>	none		0
-item	new	new	Function	runtime::entry_dsl	EntryProviderScope		None	EntryProviderScope<T>	NAMED
-param	fallback	fallback	impl Fn(T) -> NavEntry<T> + 'static	none		0	Fn	1	T	NavEntry<T>		0	0
 item	new	new	Function	runtime::nav_entry	NavEntry		None	NavEntry<T>	
 param	key	key	T	none		0
 param	content_key	contentKey	SlotKey	none		0
@@ -324,8 +326,6 @@ param	content	content	impl Fn(T) + 'static	none		0	Fn	1	T	()		0	0
 item	new	new	Function	runtime::nav_entry	NavEntryDecorator		None	NavEntryDecorator<T>	
 param	on_pop	onPop	impl Fn(SlotKey) + 'static	none		0	Fn	1	SlotKey	()		0	0
 param	decorate	decorate	impl Fn(NavEntry<T>) + 'static	none		0	Fn	1	NavEntry<T>	()		0	0
-item	new	new	Function	runtime::nav_metadata	Metadata		None	Metadata	
-item	new	new	Function	runtime::nav_metadata	MetadataScope		None	MetadataScope	
 item	new	new	Function	runtime::result	ResultEventBus		None	ResultEventBus	
 item	of	of	Function	runtime::nav_metadata	Metadata		None	Metadata	
 param	name	name	impl Into<String>	none		0
@@ -576,6 +576,15 @@ param-bounds	NavEntryDecorator	1	1	NavEntryKey
 param-bounds	Scene	1	1	NavEntryKey
 param-bounds	SceneInfo	1	1	NavEntryKey
 param-bounds	SceneState	1	1	NavEntryKey
+copy	DialogKey
+copy	DialogSceneStrategy
+copy	MimeTypeExtrasKey
+copy	NavDisplayPopTransitionKey
+copy	NavDisplayPredictivePopTransitionKey
+copy	NavDisplayTransitionKey
+copy	NoMetadata
+copy	RemoveLastOrNull
+copy	SinglePaneSceneStrategy
 supertraits-only	NavKey
 package	AnyScene
 package	BackStackList
@@ -754,3 +763,100 @@ package	then
 package	toList
 package	uri
 package	withBackStack
+outside	BackStackMatchResult	runtime::deeplink
+outside	BackStackMatcher	runtime::deeplink
+outside	DeepLinkFilter	runtime::deeplink
+outside	DeepLinkMatchResult	runtime::deeplink
+outside	DeepLinkMatcher	runtime::deeplink
+outside	DeepLinkRequest	runtime::deeplink
+outside	DeepLinkSerializer	runtime::deeplink
+outside	DeepLinkSerializerImpl	runtime::deeplink
+outside	DeepLinkUri	runtime::deeplink
+outside	MatchResultOf	runtime::deeplink
+outside	MimeTypeExtrasKey	runtime::deeplink
+outside	RequestExtras	runtime::deeplink
+outside	RequestExtrasKey	runtime::deeplink
+outside	RequestExtrasScope	runtime::deeplink
+outside	StaticKeyDeepLinkMatcher	runtime::deeplink
+outside	UriDeepLinkMatcher	runtime::deeplink
+outside	UriMatchResult	runtime::deeplink
+outside	WrappedMatchResult	runtime::deeplink
+outside	compare_wrapped	runtime::deeplink
+outside	empty_request_extras	runtime::deeplink
+outside	mime_type_filter	runtime::deeplink
+outside	request_extras	runtime::deeplink
+module	AnyScene	ui
+module	BackStackList	runtime
+module	CovariantBackStack	runtime
+module	DialogKey	scene
+module	DialogSceneStrategy	scene
+module	EntryKeyOf	runtime
+module	EntryMetadata	runtime
+module	EntryProviderScope	runtime
+module	IntoMetadataValue	runtime
+module	LocalNavAnimatedContentScope	ui
+module	LocalResultEventBus	runtime
+module	LocalResultEventBusLocal	runtime
+module	Metadata	runtime
+module	MetadataScope	runtime
+module	NavBackStack	runtime
+module	NavBackStackSerializer	runtime
+module	NavDisplay	ui
+module	NavDisplayOfEntries	ui
+module	NavDisplayOfSceneState	ui
+module	NavDisplayOnBack	ui
+module	NavDisplayPopTransitionKey	ui
+module	NavDisplayPredictivePopTransitionKey	ui
+module	NavDisplayTransitionKey	ui
+module	NavEntry	runtime
+module	NavEntryDecorator	runtime
+module	NavEntryKey	runtime
+module	NavKey	runtime
+module	NavKeySerializer	runtime
+module	NavMetadataKey	runtime
+module	NoMetadata	runtime
+module	OverlayScene	scene
+module	RemoveLastOrNull	ui
+module	ResultEffect	runtime
+module	ResultEffectOfKey	runtime
+module	ResultEventBus	runtime
+module	ResultEventBusNavEntryDecorator	runtime
+module	ResultHandler	runtime
+module	SaveableStateHolderNavEntryDecorator	runtime
+module	Scene	scene
+module	SceneDecoratorStrategy	scene
+module	SceneDecoratorStrategyScope	scene
+module	SceneInfo	scene
+module	SceneNavigationBackHandler	scene
+module	ScenePredictivePopTransitionSpec	ui
+module	SceneState	scene
+module	SceneStrategy	scene
+module	SceneStrategyScope	scene
+module	SceneTransitionSpec	ui
+module	SinglePaneSceneStrategy	scene
+module	ViewModelStoreNavEntryDecorator	viewmodel
+module	ViewModelStoreNavEntryDecoratorDefaults	viewmodel
+module	ViewModelStoreNavEntryDecorator_of_store	viewmodel
+module	default_content_key	runtime
+module	default_pop_transition_spec	ui
+module	default_predictive_pop_transition_spec	ui
+module	default_transition_spec	ui
+module	entry_provider	runtime
+module	metadata	runtime
+module	nav_back_stack_serializer	runtime
+module	nav_key_as_any	runtime
+module	nav_keys_as_any	runtime
+module	register_nav_key	runtime
+module	remember_decorated_nav_entries	runtime
+module	remember_decorated_nav_entries_of	runtime
+module	remember_nav_back_stack	runtime
+module	remember_nav_back_stack_configured	runtime
+module	remember_navigation_event_state_of_scene_state	scene
+module	remember_result_event_bus	runtime
+module	remember_result_event_bus_nav_entry_decorator	runtime
+module	remember_saveable_state_holder_nav_entry_decorator	runtime
+module	remember_scene_state	scene
+module	remember_view_model_store_nav_entry_decorator	viewmodel
+module	remember_view_model_store_nav_entry_decorator_of	viewmodel
+module	remember_view_model_store_nav_entry_decorator_removing	viewmodel
+module	then	scene

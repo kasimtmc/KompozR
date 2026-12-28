@@ -3,7 +3,9 @@
 //! so that a seek goes straight to the sync sample before its target. AV1 (`av01`, its `av1C`), VP9 (`vp09`) and
 //! VP8 (`vp08`) are KompozR's; the others are listed.
 
-use super::{Container, Demuxed, DemuxedTrack, KeyIndex, Reader, SoundStream, Source, VideoStream, h273, reduced};
+use super::{
+    Container, Demuxed, DemuxedTrack, KeyIndex, Reader, SoundStream, Source, VideoStream, h273, reduced, ticks_us,
+};
 use crate::probe::mp4::{hdr_metadata, rotation};
 use crate::software_video::presenter::SourceNext;
 use crate::software_video::sound::{PcmFormat, SoundCodec};
@@ -64,6 +66,17 @@ pub(super) struct Mp4 {
     samples: Vec<Sample>,
     keys: KeyIndex,
     next: usize,
+    /// (stage 20) A fragmented MP4 read as it arrives: its fragments read one by one as its samples are reached.
+    live: Option<Live>,
+}
+
+/// (stage 20) The track a progressive fragmented MP4 is read for, and where its next top-level box starts: its
+/// fragments' samples are added to `track.samples` (those given dropped, the last kept: a fragment without a
+/// `tfdt` follows it) as `next` reaches their end.
+struct Live {
+    track: Track,
+    defaults: [u32; 3],
+    next_box: u64,
 }
 
 impl Mp4 {
@@ -72,11 +85,19 @@ impl Mp4 {
         let mut at = 0u64;
         let mut moov = None;
         let mut moofs = Vec::new();
+        // (stage 20: a stream read as it arrives is read up to its first fragment, or its first `mdat` — a file whose
+        // samples its `moov` lists, read on forward —; its `moov` must come first)
+        let mut first_moof = None;
         for _ in 0..100_000 {
             let Some((kind, body, end)) = top_box(source, at) else { break };
             match &kind {
                 b"moov" => moov = Some(source.read(body, (end - body).min(MAX_BOX))),
+                b"moof" if source.progressive => {
+                    first_moof = Some(at);
+                    break;
+                }
                 b"moof" => moofs.push((at, body, end)),
+                b"mdat" if source.progressive => break,
                 _ => {}
             }
             if end >= source.len {
@@ -101,6 +122,13 @@ impl Mp4 {
                     .collect()
             })
             .unwrap_or_default();
+        // (a fragmented file's whole duration, where its `mvex` says it: `mehd`)
+        let fragments_duration = child(&moov, b"mvex")
+            .and_then(|mvex| child(mvex, b"mehd"))
+            .map(full)
+            .and_then(|(v, b)| if v == 1 { be64(b, 0) } else { be32(b, 0).map(u64::from) })
+            .filter(|d| *d > 0);
+        let known_duration = movie_duration.filter(|d| *d > 0 && *d != u64::from(u32::MAX)).or(fragments_duration);
 
         let mut tracks: Vec<Track> =
             boxes(&moov).filter(|(k, _)| k == b"trak").map(|(_, t)| track(t, movie_scale)).collect();
@@ -167,7 +195,7 @@ impl Mp4 {
                 };
                 let mut hints = entry_hints(children, codec);
                 hints.quarter_turns = rotation(&t.matrix) / 90;
-                let step = t.samples.windows(2).map(|w| (w[1].pts_us - w[0].pts_us).abs()).filter(|d| *d > 0).min();
+                let step = t.samples.windows(2).map(|w| w[1].pts_us.abs_diff(w[0].pts_us)).filter(|d| *d > 0).min();
                 video = Some(VideoStream {
                     id: u64::from(t.id),
                     codec,
@@ -188,20 +216,33 @@ impl Mp4 {
             }
         }
         let last = samples.iter().map(|s| s.pts_us).max().unwrap_or(0);
-        let step = samples.windows(2).map(|w| (w[1].pts_us - w[0].pts_us).abs()).filter(|d| *d > 0).min().unwrap_or(0);
+        let step = samples.windows(2).map(|w| w[1].pts_us.abs_diff(w[0].pts_us)).filter(|d| *d > 0).min().unwrap_or(0);
         let duration_us = match (movie_duration, movie_scale) {
             (Some(d), Some(s)) if d > 0 && s > 0 && d != u64::from(u32::MAX) => (d as f64 * 1e6 / f64::from(s)) as i64,
-            _ => last + step,
+            // (stage 20: a stream read as it arrives: what its `mehd` says, else unknown — a live stream's)
+            (_, Some(s)) if source.progressive && s > 0 => {
+                fragments_duration.map_or(0, |d| (d as f64 * 1e6 / f64::from(s)) as i64)
+            }
+            _ if source.progressive => 0,
+            // (the last sample's end, at most the furthest time there is)
+            _ => last.saturating_add_unsigned(step),
         };
         // (a sound's end: the movie's duration (the edit list leaves an encoder's padding out))
-        if movie_duration.is_some_and(|d| d > 0 && d != u64::from(u32::MAX)) {
+        if known_duration.is_some() && duration_us > 0 {
             for s in &mut sounds {
                 s.end_us = Some(duration_us);
             }
         }
         let info =
             Demuxed { container: Container::Mp4, webm: false, tracks: listed, video, sound: sounds, duration_us };
-        Some((Mp4 { samples, keys, next: 0 }, info))
+        let live = match (first_moof, chosen) {
+            (Some(next_box), Some(i)) => {
+                let defaults = trex.iter().find(|(id, _)| *id == tracks[i].id).map_or([0; 3], |t| t.1);
+                Some(Live { track: std::mem::take(&mut tracks[i]), defaults, next_box })
+            }
+            _ => None,
+        };
+        Some((Mp4 { samples, keys, next: 0, live }, info))
     }
 }
 
@@ -323,19 +364,23 @@ fn samples(stbl: &[u8], t: &Track) -> Vec<Sample> {
         let b = full(b).1;
         (0..be32(b, 0).unwrap_or(0) as usize).map_while(|i| be32(b, 4 + i * 4)).collect()
     });
-    let mut dts = 0i64;
+    let mut dts = 0i128;
     for (i, (at, size)) in places.into_iter().enumerate() {
         let cts = offsets.next().unwrap_or(0);
-        let pts = dts + cts - t.media_start;
         let key = sync.as_ref().is_none_or(|s| s.binary_search(&(i as u32 + 1)).is_ok());
-        out.push(Sample { at, size, pts_us: to_us(pts, t.timescale) + t.empty_us, key });
-        dts += i64::from(deltas.next().unwrap_or(0));
+        if let Some(pts_us) = sample_us(dts + i128::from(cts), t) {
+            out.push(Sample { at, size, pts_us, key });
+        }
+        dts += i128::from(deltas.next().unwrap_or(0));
     }
     out
 }
 
-fn to_us(ticks: i64, timescale: u32) -> i64 {
-    (i128::from(ticks) * 1_000_000 / i128::from(timescale.max(1))) as i64
+/// A sample's time in µs: `ticks` of track `t`'s timescale (its decoding time and composition offset, summed in
+/// `i128` as every time here), less the edit list's start, after its empty edit; none for a time past what µs can
+/// count (a damaged or hostile file's: the sample is refused).
+fn sample_us(ticks: i128, t: &Track) -> Option<i64> {
+    ticks_us(ticks - i128::from(t.media_start), 1, t.timescale)?.checked_add(t.empty_us)
 }
 
 /// The samples a `moof` adds to track `t` (`defaults`: its `trex`'s duration, size and flags).
@@ -362,14 +407,15 @@ fn fragment(moof: &[u8], moof_at: u64, t: &mut Track, defaults: [u32; 3]) {
                 at += 4;
             }
         }
+        // (an unsigned decoding time, of 32 or 64 bits)
         let mut dts = child(traf, b"tfdt").map_or(0, |b| {
             let (v, b) = full(b);
-            if v == 1 { be64(b, 0).unwrap_or(0) as i64 } else { i64::from(be32(b, 0).unwrap_or(0)) }
+            if v == 1 { i128::from(be64(b, 0).unwrap_or(0)) } else { i128::from(be32(b, 0).unwrap_or(0)) }
         });
         if dts == 0
             && let Some(last) = t.samples.last()
         {
-            dts = (i128::from(last.pts_us) * i128::from(t.timescale) / 1_000_000) as i64 + i64::from(duration);
+            dts = i128::from(last.pts_us) * i128::from(t.timescale) / 1_000_000 + i128::from(duration);
         }
         let mut data_end = base;
         for (_, trun) in boxes(traf).filter(|(k, _)| k == b"trun") {
@@ -404,13 +450,14 @@ fn fragment(moof: &[u8], moof_at: u64, t: &mut Track, defaults: [u32; 3]) {
                 let s = field(0x200, size);
                 let f = field(0x400, if i == 0 { first_flags.unwrap_or(sample_flags) } else { sample_flags });
                 let cto = field(0x800, 0);
-                let cto = if version == 1 { i64::from(cto as i32) } else { i64::from(cto) };
-                let pts = dts + cto - t.media_start;
+                let cto = if version == 1 { i128::from(cto as i32) } else { i128::from(cto) };
                 // (sample_is_non_sync_sample)
                 let key = f & 0x1_0000 == 0;
-                t.samples.push(Sample { at: data, size: s, pts_us: to_us(pts, t.timescale) + t.empty_us, key });
+                if let Some(pts_us) = sample_us(dts + cto, t) {
+                    t.samples.push(Sample { at: data, size: s, pts_us, key });
+                }
                 data = data.saturating_add(u64::from(s));
-                dts += i64::from(d);
+                dts += i128::from(d);
             }
             data_end = data;
         }
@@ -448,10 +495,71 @@ fn entry_hints(children: &[u8], codec: Option<VideoCodec>) -> StreamHints {
     hints
 }
 
+impl Mp4 {
+    /// (stage 20) What comes next of a fragmented MP4 read as it arrives: its next sample, its fragments' boxes read
+    /// on as they come — pending while what is to be read next hasn't come (the player's thread waits a moment and
+    /// asks again: it shows frames meanwhile) —; the end where the stream ends.
+    fn next_live(live: &mut Live, next: &mut usize, source: &mut Source) -> Result<Sample, SourceNext> {
+        loop {
+            if let Some(&s) = live.track.samples.get(*next) {
+                if !source.has_arrived(s.at, u64::from(s.size)) {
+                    return Err(SourceNext::Pending);
+                }
+                *next += 1;
+                return Ok(s);
+            }
+            // (what was given dropped; the last kept: a fragment without a `tfdt` follows it)
+            if live.track.samples.len() > 1 {
+                let last = live.track.samples.pop();
+                live.track.samples.clear();
+                live.track.samples.extend(last);
+                *next = 1;
+            }
+            let before = live.track.samples.len();
+            while live.track.samples.len() == before {
+                let at = live.next_box;
+                if !source.has_arrived(at, 16) {
+                    return Err(SourceNext::Pending);
+                }
+                let (kind, body, end) = top_box(source, at).ok_or(SourceNext::End)?;
+                if &kind == b"moof" {
+                    let size = end - body;
+                    if size > MAX_BOX {
+                        return Err(SourceNext::End);
+                    }
+                    if !source.has_arrived(body, size) {
+                        return Err(SourceNext::Pending);
+                    }
+                    let moof = source.read(body, size);
+                    if moof.len() as u64 != size {
+                        // (the stream ended inside it)
+                        return Err(SourceNext::End);
+                    }
+                    fragment(&moof, at, &mut live.track, live.defaults);
+                }
+                live.next_box = end;
+            }
+        }
+    }
+}
+
 impl Reader for Mp4 {
     fn next(&mut self, source: &mut Source) -> SourceNext {
-        let Some(&s) = self.samples.get(self.next) else { return SourceNext::End };
-        self.next += 1;
+        let s = match &mut self.live {
+            Some(live) => match Mp4::next_live(live, &mut self.next, source) {
+                Ok(s) => s,
+                Err(next) => return next,
+            },
+            None => match self.samples.get(self.next).copied() {
+                // (stage 20: a file whose samples its `moov` lists, read as it arrives)
+                Some(s) if !source.has_arrived(s.at, u64::from(s.size)) => return SourceNext::Pending,
+                Some(s) => {
+                    self.next += 1;
+                    s
+                }
+                None => return SourceNext::End,
+            },
+        };
         SourceNext::Frame(CodedFrame {
             pts_us: s.pts_us,
             key: s.key,
@@ -460,7 +568,11 @@ impl Reader for Mp4 {
         })
     }
 
-    fn seek(&mut self, _: &mut Source, us: i64) -> Option<i64> {
+    fn seek(&mut self, source: &mut Source, us: i64) -> Option<i64> {
+        // (stage 20: a stream read as it arrives is read forward: nothing to seek to)
+        if source.progressive {
+            return None;
+        }
         let (time, index) = self.keys.before(us).unwrap_or((0, 0));
         self.next = index as usize;
         Some(time)
@@ -630,17 +742,18 @@ fn pcm_chunks(stbl: &[u8], t: &Track, frame_bytes: usize) -> Vec<Sample> {
         .map_while(|i| Some((be32(stsc, 4 + i * 12)?, be32(stsc, 8 + i * 12)?)))
         .collect();
     // (a frame's ticks: PCM's stts is one entry)
-    let delta = i64::from(be32(stts, 8).unwrap_or(1).max(1));
+    let delta = i128::from(be32(stts, 8).unwrap_or(1).max(1));
     let mut out = Vec::with_capacity(chunks.len().min(MAX_SAMPLES));
-    let mut dts = 0i64;
+    let mut dts = 0i128;
     for (c, &at) in chunks.iter().enumerate().take(MAX_SAMPLES) {
         let number = c as u32 + 1;
         let per = runs.iter().rev().find(|r| r.0 <= number).map_or(0, |r| r.1);
         let size = u64::from(per) * frame_bytes as u64;
         let Ok(size) = u32::try_from(size) else { break };
-        let pts = dts - t.media_start;
-        out.push(Sample { at, size, pts_us: to_us(pts, t.timescale) + t.empty_us, key: true });
-        dts += i64::from(per) * delta;
+        if let Some(pts_us) = sample_us(dts, t) {
+            out.push(Sample { at, size, pts_us, key: true });
+        }
+        dts += i128::from(per) * delta;
     }
     out
 }

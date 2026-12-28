@@ -482,10 +482,14 @@ pub fn pipelines_are_kept_between_runs() {
             }
         };
         *keeps = g.keeps_pipelines();
-        let out: Vec<Pixels> = [rects as fn(&mut Frame<'_>), swapped, textured]
+        let mut out: Vec<Pixels> = [rects as fn(&mut Frame<'_>), swapped, textured]
             .into_iter()
             .map(|draw| g.render_quads(192, 192, 1.0, draw, ClearColor::WHITE))
             .collect();
+        // (stage 20) The renderer's own pipelines too, their fragment functions specialized by constants
+        // (`[1, 1, 0, 0, 0, 0]`'s kind): on Metal those weren't found in the archive read back, so every start wrote
+        // the file again; the archive's record keeps a warm start from writing anything.
+        out.push(g.render(96, 96, |c| crate::scenes::mixed(c, 1.0, true)));
         check!(g.device.validation_errors() == 0);
         // (Kept at a frame's end, the app going on.)
         check!(read_pipeline_cache(&file).is_empty() != *keeps);

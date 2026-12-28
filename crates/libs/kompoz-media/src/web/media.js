@@ -1,7 +1,7 @@
 // KompozR's media on the web (kompoz-media's JavaScript: its web/ module is the Rust side): a part of the page's
 // glue, loaded as the library is linked (`cargo xtask web`: the crate's `package.metadata.kompoz.web`; the page's
 // libraries.js lists it). Its methods are the web platform's object's (platform.js's: `this` is it — its records, its
-// schedule, its canvas's layers), its imports the module's `web_media_*`, `web_sound_*`, `web_codecs_*`, `web_remote_*`,
+// schedule, its canvas's layers), its imports the module's `web_media_*`, `web_codecs_*`, `web_remote_*`,
 // `web_mse_*`, `web_stream_fetch`, `web_store_*` and the decoding worker's stand-ins (`web_dw_*`).
 
 // How much faster than asked a media plays through a silence when skipping silences (see mediaSilence).
@@ -88,9 +88,11 @@ class WebMedia {
             m.ready = true;
             const d = v.duration;
             const sound = v.mozHasAudio !== undefined ? v.mozHasAudio : v.audioTracks ? v.audioTracks.length > 0 : null;
+            // (the tracks first, then ready, as ExoPlayer's onTracksChanged comes before STATE_READY: the records
+            // are handed on in their order, so the session is never ready without them)
+            this.mediaTracks(m, rec);
             rec("ready", Number.isFinite(d) && d > 0 ? Math.round(d * 1000) : 0, this.mediaWidth(m), this.mediaHeight(m),
                 sound === null ? "" : sound ? 1 : 0, "");
-            this.mediaTracks(m, rec);
             this.mediaAudio(m);
             settle();
         };
@@ -421,171 +423,6 @@ class WebMedia {
         }
     }
 
-    // ---- KompozR's own sound (stage 18) ----
-    //
-    // The sound KompozR's own engine decodes (a media whose sound the browser doesn't play): an AudioContext per
-    // stream, at the stream's rate where the browser allows it, the module's samples (interleaved floats) scheduled on
-    // it as buffers one after another, a few hundred milliseconds ahead, at each turn of the platform's loop. Pausing
-    // suspends the context (its time stands still, what is scheduled stays); a seek stops what is scheduled.
-    //
-    // A hidden page runs no animation frames and its timers are slowed: while one of these sounds plays there, the
-    // turns come from a worker's timer (a worker's aren't slowed; its messages reach the page as they come), and the
-    // sound is scheduled further ahead (soundTarget), so a late turn doesn't leave a gap.
-
-    soundOpen(rate, channels) {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return 0;
-        let ctx;
-        try {
-            ctx = new Ctx({ sampleRate: rate });
-        } catch (e) {
-            try {
-                ctx = new Ctx();
-            } catch (e2) {
-                this.glue.log(1, `kompoz: no AudioContext (${e2 && e2.message}): no sound`);
-                return 0;
-            }
-        }
-        const id = (this.nextSound = (this.nextSound || 0) + 1);
-        const s = {
-            ctx,
-            rate,
-            channels,
-            next: 0,
-            sources: new Set(),
-            running: false,
-        };
-        (this.sounds || (this.sounds = new Map())).set(id, s);
-        // (stage 18) A context the browser stops while it plays (suspended, interrupted, closed: not KompozR's pause)
-        // told, with what it holds: what tells a sound the browser stopped from a page that stopped.
-        ctx.addEventListener("statechange", () => {
-            if (!s.running || ctx.state === "running" || !this.sounds.has(id)) return;
-            this.glue.log(
-                1,
-                `kompoz: media: KompozR's sound ${id}: the browser's context ${ctx.state} as it plays (its time ` +
-                    `${ctx.currentTime.toFixed(3)} s, ${Math.max(0, s.next - ctx.currentTime).toFixed(3)} s ` +
-                    `scheduled ahead, ${s.sources.size} buffers, the page ${document.visibilityState})`,
-            );
-        });
-        return id;
-    }
-
-    // How far ahead the sound is to be scheduled (seconds): further while the page is hidden.
-    soundTarget() {
-        return document.visibilityState === "visible" ? 0.3 : 1.5;
-    }
-
-    // The turns of a hidden page playing KompozR's sound: a worker's timer, or (where the page may make no worker) a
-    // timer of its own, slowed as the browser slows it.
-    soundTicker() {
-        const want =
-            document.visibilityState !== "visible" &&
-            !!this.sounds &&
-            [...this.sounds.values()].some((s) => s.running);
-        if (want === !!this.soundTick) return;
-        if (!want) {
-            this.soundTick.stop();
-            this.soundTick = null;
-            return;
-        }
-        const turn = () => this.call("kompoz_web_turn", 0, performance.now());
-        try {
-            const code = "setInterval(() => postMessage(0), 100);";
-            const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
-            const worker = new Worker(url);
-            URL.revokeObjectURL(url);
-            worker.onmessage = turn;
-            this.soundTick = { stop: () => worker.terminate() };
-        } catch (e) {
-            const timer = setInterval(turn, 100);
-            this.soundTick = { stop: () => clearInterval(timer) };
-        }
-    }
-
-    // `frames` frames of interleaved floats at `pointer`, played after what is scheduled.
-    soundQueue(id, pointer, frames) {
-        const s = this.sounds && this.sounds.get(id);
-        if (!s || frames <= 0) return;
-        const view = this.glue.view(pointer, frames * s.channels * 4);
-        const samples = new Float32Array(view.buffer, view.byteOffset, frames * s.channels);
-        const buffer = s.ctx.createBuffer(s.channels, frames, s.rate);
-        for (let c = 0; c < s.channels; c++) {
-            const out = buffer.getChannelData(c);
-            for (let i = 0, j = c; i < frames; i++, j += s.channels) out[i] = samples[j];
-        }
-        const source = s.ctx.createBufferSource();
-        source.buffer = buffer;
-        source.connect(s.ctx.destination);
-        // (after what is scheduled; after a gap (an underrun, the start), a little ahead of now)
-        const at = Math.max(s.next, s.ctx.currentTime + 0.01);
-        source.start(at);
-        s.next = at + frames / s.rate;
-        s.sources.add(source);
-        source.onended = () => s.sources.delete(source);
-    }
-
-    // The seconds scheduled and not yet played; -1 while the context doesn't run (not yet allowed to by the page's
-    // user, or suspended).
-    soundAhead(id) {
-        const s = this.sounds && this.sounds.get(id);
-        if (!s) return -1;
-        if (s.ctx.state !== "running") return -1;
-        return Math.max(0, s.next - s.ctx.currentTime);
-    }
-
-    // The context's time (seconds); -1 while it doesn't run. A playing sound's context still suspended — made before
-    // the page's user allowed sound, or by a browser whose output didn't start — is asked to resume again (one ask
-    // at a time: a browser with no output may never answer), so the sound is heard once it may be.
-    soundTime(id) {
-        const s = this.sounds && this.sounds.get(id);
-        if (!s) return -1;
-        if (s.ctx.state === "running") return s.ctx.currentTime;
-        if (s.running && s.ctx.state === "suspended" && !s.resuming) {
-            s.resuming = true;
-            s.ctx
-                .resume()
-                .catch(() => {})
-                .finally(() => (s.resuming = false));
-        }
-        return -1;
-    }
-
-    soundRun(id, running) {
-        const s = this.sounds && this.sounds.get(id);
-        if (!s) return;
-        s.running = !!running;
-        if (running) s.ctx.resume().catch(() => {});
-        else s.ctx.suspend().catch(() => {});
-        this.soundTicker();
-    }
-
-    soundFlush(id) {
-        const s = this.sounds && this.sounds.get(id);
-        if (!s) return;
-        for (const source of s.sources) {
-            try {
-                source.stop();
-            } catch (e) {}
-        }
-        s.sources.clear();
-        s.next = 0;
-    }
-
-    // The context's own latency and the output's (seconds).
-    soundLatency(id) {
-        const s = this.sounds && this.sounds.get(id);
-        return s ? (s.ctx.baseLatency || 0) + (s.ctx.outputLatency || 0) : 0;
-    }
-
-    soundClose(id) {
-        const s = this.sounds && this.sounds.get(id);
-        if (!s) return;
-        this.soundFlush(id);
-        s.ctx.close().catch(() => {});
-        this.sounds.delete(id);
-        this.soundTicker();
-    }
-
     // ---- The audio effects and silences (Nucleus's WebAudioGraph) ----
     //
     // The element's sound through a WebAudio graph: its source, the equalizer's peaking filters, the loudness gain,
@@ -605,7 +442,7 @@ class WebMedia {
     // Makes the graph if it is wanted and may be, then sets its effects and the skipping.
     mediaAudio(m) {
         const flat = !m.fx || (m.fx.gainDb === 0 && !m.fx.bands);
-        if (!m.graph && ((flat && !m.skip) || !m.ready || (m.crossOrigin && !m.cors))) return;
+        if (!m.graph && ((flat && !m.skip && !m.tap) || !m.ready || (m.crossOrigin && !m.cors))) return;
         const g = m.graph || (m.graph = this.mediaGraph(m));
         if (!g) return;
         const fx = m.fx || { gainDb: 0, bands: "" };
@@ -680,6 +517,30 @@ class WebMedia {
         for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
         const rms = Math.sqrt(sum / data.length);
         return rms > 0 ? Math.max(-100, 20 * Math.log10(rms)) : -100;
+    }
+
+    // (stage 20) The newest `n` samples of the graph's output (mono: the analyser downmixes), written as floats at `p`
+    // in the module's memory; their rate, 0 without a graph (made now the first time: what a spectrum observes) or
+    // while its context isn't running.
+    mediaHeard(handle, p, n) {
+        const m = this.media.get(handle);
+        if (!m || m.released) return 0;
+        if (!m.tap) {
+            m.tap = true;
+            this.mediaAudio(m);
+        }
+        const g = m.graph;
+        if (!g || g.ctx.state !== "running" || n <= 0) return 0;
+        let size = 32;
+        while (size < n && size < 32768) size *= 2;
+        if (g.output.fftSize < size) g.output.fftSize = size;
+        const data = new Float32Array(g.output.fftSize);
+        g.output.getFloatTimeDomainData(data);
+        const out = new Float32Array(n);
+        const count = Math.min(n, data.length);
+        out.set(data.subarray(data.length - count), n - count);
+        this.glue.view(p, n * 4).set(new Uint8Array(out.buffer));
+        return g.ctx.sampleRate;
     }
 
     // Skipping silences: the element can't look ahead, so a silence is played fast instead of jumped over — once
@@ -1333,7 +1194,7 @@ class WebMedia {
             w.onmessage = (e) => this.remoteMessage(dw, e.data);
             w.onerror = (e) => this.remoteBroken(dw, (e && e.message) || "the worker failed");
             // (a cross-origin isolated page's worker decodes on threads: the threaded module beside this script —
-            // `cargo xtask web build --threads`' decoder-threads.wasm —, where it is; else the app's module, on one)
+            // `kompoz web build --threads`' decoder-threads.wasm —, where it is; else the app's module, on one)
             const threads = self.crossOriginIsolated ? new URL("decoder-threads.wasm", import.meta.url).href : null;
             w.postMessage({ init: true, module: this.glue.module, threads, cores: navigator.hardwareConcurrency || 1 });
             this.dw = dw;
@@ -1654,7 +1515,7 @@ class WebMedia {
 
     // A thumbnail by KompozR's decoders in the worker (a source as remoteNew's): a `done` record of `id`, its bytes
     // (width, height, RGBA) or none.
-    remoteThumbnail(id, kind, a, b, len, us, max) {
+    remoteThumbnail(id, kind, a, b, len, us, max, sync) {
         const dw = this.decoderWorker();
         const done = (bytes) => {
             this.mediaJobs.set(id, bytes);
@@ -1664,7 +1525,7 @@ class WebMedia {
         const req = dw.next++;
         dw.thumbs.set(req, done);
         this.remoteSource(kind, a, b, len).then(
-            (source) => (source ? dw.w.postMessage({ thumb: true, req, source, us, max }) : this.remoteThumbDone(dw, req, null)),
+            (source) => (source ? dw.w.postMessage({ thumb: true, req, source, us, max, sync }) : this.remoteThumbDone(dw, req, null)),
             () => this.remoteThumbDone(dw, req, null),
         );
     }
@@ -1676,10 +1537,11 @@ class WebMedia {
         done(bytes ? new Uint8Array(bytes) : null);
     }
 
-    // A thumbnail (Nucleus's grabFrame): `url` decoded in an element of its own, sought to `seconds`, the frame
-    // drawn into a canvas fitted to `max`; its bytes (width, height, RGBA) kept for the module, a `thumbnail`
-    // record told. `headers` fetch the file first; `blob` (a file the app holds) is played as it is.
-    mediaThumbnail(id, url, seconds, max, headers, blob) {
+    // A thumbnail (Nucleus's grabFrame): `url` decoded in an element of its own, sought to `seconds` (`sync`, stage
+    // 20: with fastSeek, to a key frame near it, where the browser has it), the frame drawn into a canvas fitted to
+    // `max`; its bytes (width, height, RGBA) kept for the module, a `thumbnail` record told. `headers` fetch the
+    // file first; `blob` (a file the app holds) is played as it is.
+    mediaThumbnail(id, url, seconds, max, headers, blob, sync) {
         const v = document.createElement("video");
         v.muted = true;
         v.preload = "auto";
@@ -1739,7 +1601,9 @@ class WebMedia {
                     { once: true },
                 );
                 const d = v.duration;
-                v.currentTime = Number.isFinite(d) ? Math.min(seconds, Math.max(0, d - 0.001)) : seconds;
+                const t = Number.isFinite(d) ? Math.min(seconds, Math.max(0, d - 0.001)) : seconds;
+                if (sync && typeof v.fastSeek === "function") v.fastSeek(t);
+                else v.currentTime = t;
             },
             { once: true },
         );
@@ -1906,21 +1770,13 @@ class WebMedia {
             web_media_drop: (h) => this.mediaDrop(h),
             web_media_effects: (h, gain, bp, bl) => this.mediaEffects(h, gain, s(bp, bl)),
             web_media_level: (h) => this.mediaLevel(h),
-            web_sound_open: (rate, channels) => this.soundOpen(rate, channels),
-            web_sound_queue: (id, p, frames) => this.soundQueue(id, p, frames),
-            web_sound_ahead: (id) => this.soundAhead(id),
-            web_sound_time: (id) => this.soundTime(id),
-            web_sound_run: (id, running) => this.soundRun(id, running),
-            web_sound_flush: (id) => this.soundFlush(id),
-            web_sound_latency: (id) => this.soundLatency(id),
-            web_sound_close: (id) => this.soundClose(id),
-            web_sound_target: () => this.soundTarget(),
-            web_media_thumbnail: (id, up, ul, ms, max, hp, hl) =>
-                this.mediaThumbnail(id, s(up, ul), ms / 1000, max, s(hp, hl), null),
-            web_media_thumbnail_bytes: (id, dp, dl, mp, ml, ms, max) => {
+            web_media_heard: (h, p, n) => this.mediaHeard(h, p, n),
+            web_media_thumbnail: (id, up, ul, ms, max, hp, hl, sync) =>
+                this.mediaThumbnail(id, s(up, ul), ms / 1000, max, s(hp, hl), null, sync !== 0),
+            web_media_thumbnail_bytes: (id, dp, dl, mp, ml, ms, max, sync) => {
                 const mime = s(mp, ml);
                 const blob = new Blob([glue.view(dp, dl).slice()], mime ? { type: mime } : {});
-                this.mediaThumbnail(id, "", ms / 1000, max, "", blob);
+                this.mediaThumbnail(id, "", ms / 1000, max, "", blob, sync !== 0);
             },
             web_media_fetch: (id, p, l) => {
                 // (a subtitle file, any URL the page can fetch: a blob's, a relative one, another origin's with CORS)
@@ -1959,8 +1815,8 @@ class WebMedia {
             web_remote_sound_state: (h) => this.remoteSoundState(h),
             web_remote_sound_seek: (h, us) => this.remoteSoundSeek(h, us),
             web_remote_sound_next: (h) => this.remoteSoundNext(h),
-            web_remote_thumbnail: (id, kind, ap, al, bp, bl, len, us, max) =>
-                this.remoteThumbnail(id, kind, kind === 1 ? glue.view(ap, al).slice() : s(ap, al), s(bp, bl), len, us, max),
+            web_remote_thumbnail: (id, kind, ap, al, bp, bl, len, us, max, sync) =>
+                this.remoteThumbnail(id, kind, kind === 1 ? glue.view(ap, al).slice() : s(ap, al), s(bp, bl), len, us, max, sync !== 0),
             // (the decoding worker's imports: its instance's, never the page's — decoder-worker.js gives them)
             web_dw_read: () => -1,
             web_dw_frame: () => {},
@@ -2027,10 +1883,6 @@ export function imports(glue) {
         platform.media = new Map();
         platform.mediaJobs = new Map();
         platform.dw = undefined;
-        // (KompozR's own sound's ticker as the page hides or shows again: see soundTicker)
-        document.addEventListener("visibilitychange", () => {
-            if (platform.sounds) platform.soundTicker();
-        });
         return platform.webMediaImports(glue, s);
     });
 }

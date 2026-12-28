@@ -1,7 +1,7 @@
 //! SubcomposeLayout and BoxWithConstraints in Kotlin's syntax: an `Underlined` layout (Compose's
 //! `SubcomposeLayout`/`subcompose`) and the BoxWithConstraints part
 //! of `layouts_as_compose_writes_them`, through `kompoz!`; Compose's spelling, a slot reuse policy and a scope's
-//! constraints through a `.kt` file (`kompoz_file!`). The same layouts the Rust syntax's tests check
+//! constraints through a `.kr` file (`kompoz_file!`). The same layouts the Rust syntax's tests check
 //! (crates/core/kompoz-foundation/tests/subcompose.rs).
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -10,7 +10,6 @@ mod common;
 
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
-use kompoz::ui::media_query::media_query;
 
 /// A node's bounds in the root: x, y, width, height (px; the test rule's density is 1).
 fn bounds(rule: &KompozTestRule, tag: &str) -> [f32; 4] {
@@ -76,9 +75,9 @@ fn layouts_as_compose_writes_them() {
     rule.on_node_with_text("has a window").assert_exists();
 }
 
-// ---- Compose's spelling, from a .kt file -------------------------------------------------------------------------
+// ---- Compose's spelling, from a .kr file -------------------------------------------------------------------------
 
-kompoz_file!("tests/kt/subcompose.kt");
+kompoz_file!("tests/kr/subcompose.kr");
 
 fn compose_spelling_from_a_kt_file() {
     let rule = KompozTestRule::with_viewport(Adaptive, IntSize::new(400, 800));

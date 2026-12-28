@@ -42,11 +42,9 @@ pub fn DateRange() {
         ::core::option::Option::Some(LocalDate::of(2023, 4, 20)),
     );
     let start = state.get_selected_start_date();
-    if let ::core::option::Option::Some(start) = start.clone() {
-        let range = ::kompoz::runtime::kt::range_to(
-            start.clone(),
-            ::kompoz::runtime::kt::not_null(state.get_selected_end_date()),
-        );
+    if let ::core::option::Option::Some(start) = start {
+        let range =
+            ::kompoz::runtime::kt::range_to(start, ::kompoz::runtime::kt::not_null(state.get_selected_end_date()));
         Text(::kompoz::runtime::kt::template!("range ", range, " from ", start.day_of_week()));
     }
     Text(::kompoz::runtime::kt::template!(::kompoz::runtime::kt::elvis(state.get_selected_end_date(), || {

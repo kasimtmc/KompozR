@@ -290,9 +290,9 @@ async fn unbound() -> Result<(), String> {
 
 /// The media library on Android (stage 17 V6c): a tree of the bundled media shown (kompoz-media-session's
 /// MediaLibraryBinding), browsed and played through a browser bound to the app's playback service — the way Android
-/// Auto does — by `:kompoz-media`'s check (KompozMediaLibraryCheck): every folder's children with their flags, titles,
-/// artwork (read back through the artwork provider, an unknown key refused) and style hints; a Media3 browser's root
-/// and a search; an item played by id, which the app is asked to play (its folder from it on) and plays. Then, the
+/// Auto does — by `:kompoz-media-session`'s check (KompozMediaLibraryCheck): every folder's children with their flags,
+/// titles, artwork (read back through the artwork provider, an unknown key refused) and style hints; a Media3 browser's
+/// root and a search; an item played by id, which the app is asked to play (its folder from it on) and plays. Then, the
 /// app's library and session gone, the service's own player plays from the tree it kept on disk.
 #[cfg(target_os = "android")]
 mod library {

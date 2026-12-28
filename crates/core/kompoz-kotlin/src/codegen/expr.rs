@@ -28,6 +28,11 @@ pub(crate) enum OutKind {
     IntLit,
     /// A local holding a `&mut` (see `Local::mut_ref`).
     RefMut,
+    /// (stage 20) A member's value it lends, `&T` (`entry.clipMetadata()`'s `&ClipMetadata`): used where it is, owned
+    /// where it outlives what lends it (see [`Out::owned`]).
+    Lent,
+    /// (stage 20) A member's value it lends if it has one, `Option<&T>` (`entry.getItemAt(0)`).
+    LentOption,
 }
 
 pub(crate) struct Out {
@@ -40,6 +45,63 @@ impl Out {
     pub fn plain(ts: TokenStream, ty: Ty) -> Out {
         Out { ts, ty, kind: OutKind::Plain }
     }
+
+    /// (stage 20) A member's value of the Rust type `ret` (its index text): [`OutKind::Lent`] where the member lends
+    /// a value (`&T`, not a `&mut`, a trait object's or a type parameter's), [`OutKind::LentOption`] where it lends
+    /// one if it has one (`Option<&T>`), else as it is.
+    pub fn of_member(self, ret: &str) -> Out {
+        let t = super::resolve::plain_type_text(ret);
+        let lent = |t: &str| {
+            let to = t.trim_start_matches('&').trim_start_matches("'static").trim_start_matches('[');
+            t.starts_with('&')
+                && !t.starts_with("&mut")
+                && !t.contains("dyn")
+                && !t.contains("impl")
+                && !super::call::is_type_parameter(to.trim_end_matches(']'))
+        };
+        let kind = if self.kind != OutKind::Plain {
+            self.kind
+        } else if lent(&t) {
+            OutKind::Lent
+        } else if t.strip_prefix("Option<").and_then(|o| o.strip_suffix('>')).is_some_and(lent) {
+            OutKind::LentOption
+        } else {
+            OutKind::Plain
+        };
+        Out { kind, ..self }
+    }
+
+    /// (stage 20) The value owned where it is lent ([`OutKind::Lent`], [`OutKind::LentOption`]): what outlives the
+    /// value lending it — a `?.`'s closure's result, a function's or a lambda's, a property's — (Kotlin's values are
+    /// shared: a copy is the same value to Kotlin); any other as it is.
+    pub fn owned(self, span: Span) -> Out {
+        let ts = self.ts;
+        let ts = match self.kind {
+            OutKind::Lent => quote_spanned!(span=> ::std::borrow::ToOwned::to_owned(#ts)),
+            OutKind::LentOption => {
+                quote_spanned!(span=> ::core::option::Option::map(#ts, ::std::borrow::ToOwned::to_owned))
+            }
+            _ => return Out { ts, ..self },
+        };
+        Out { ts, ty: self.ty, kind: OutKind::Plain }
+    }
+}
+
+/// (stage 20) How the two sides of `a ?: b` become one type, Kotlin's (their nearest common supertype, as far as the
+/// front end models it; nullable where `b` is): see [`Gen::elvis_join`].
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum ElvisJoin {
+    /// `a`'s type (`b`'s where `a`'s isn't told): `b` is taken as one already, or Rust's inference makes it one (an
+    /// empty collection, a text).
+    Same,
+    /// Integers of two types: both made the wider (`b`'s type, the wider).
+    Wider(Ty, Ty),
+    /// `b` is a collection (of the type told) taken as `a`'s kind: `files ?: mutableListOf()`.
+    RightAsLeft(Ty),
+    /// `a` is a collection taken as `b`'s kind, the type told: `edited ?: listOf()`.
+    LeftAsRight(Ty),
+    /// Values of two of the user's classes sharing an API interface (its name): each made its shared object.
+    Shared(String),
 }
 
 /// What the place an expression's value goes to takes.
@@ -167,6 +229,28 @@ impl Gen<'_, '_> {
             (None, None) if want.result => self.fun.result.clone(),
             (None, None) => None,
         };
+        // ((stage 20) an integer of another integer type than the result's — `fun id(): Long = prompt.requestId` of a
+        // `u64`, `fun lines(): Int = layout.lineCount` of a `usize` —: converted as `int_convert` does, never cut
+        // silently; an `Int` literal is of the result's type as it is)
+        if let Some(to) = target.as_ref().map(Ty::non_null)
+            && !matches!(&e.kind, ExprKind::Number(n) if n.kind == NumberKind::Int)
+            && let from = self.peek_ty(e)
+            && from != to
+            && int_conversion(&from, &to).is_some()
+        {
+            let out = self.expr(e);
+            let from = out.ty.clone();
+            let v = self.finish(out, Want { some: false, ..want }, e.loc);
+            let span = self.span(e.loc);
+            let v = match self.int_convert(v.clone(), &from, &to, span) {
+                Some(c) => c,
+                None => v,
+            };
+            return if want.some { quote_spanned!(span=> ::core::option::Option::Some(#v)) } else { v };
+        }
+        // ((stage 20) a `MutableState<T>` where a `State<T>` is to be — the function's result, `return mutableStateOf(x)`
+        // —: Kotlin's subtype, converted)
+        let to_state = matches!(&target, Some(Ty::Named(t, _)) if t == "State");
         if let Some(to) = target
             && self.takes_coerced(&to)
         {
@@ -184,7 +268,7 @@ impl Gen<'_, '_> {
             }
             // ((stage 17 K12) a list or set literal: its elements of the result's element type, `covariance`)
             let literal = self.takes_coerced_elements(&to) && self.expect_elements(e, &to);
-            let mut out = self.expr(e);
+            let mut out = self.expr(e).owned(self.span(e.loc));
             if literal {
                 self.expected_elem = None;
                 out.ty = super::covariance::with_element_of(&out.ty, &to);
@@ -198,7 +282,14 @@ impl Gen<'_, '_> {
             }
             return self.finish(out, want, e.loc);
         }
-        let out = self.expr(e);
+        // ((stage 20) a value a member lends, `entry.clipMetadata()`: owned, as the place keeps it — a function's or a
+        // lambda's result, a property's value —, past what lends it)
+        let out = self.expr(e).owned(self.span(e.loc));
+        if to_state && matches!(&out.ty, Ty::Named(m, _) if m == "MutableState") {
+            let span = self.span(e.loc);
+            let v = self.finish(out, want, e.loc);
+            return quote_spanned!(span=> ::core::convert::Into::into(#v));
+        }
         self.finish(out, want, e.loc)
     }
 
@@ -247,11 +338,60 @@ impl Gen<'_, '_> {
     /// The receiver of a safe call (`a?.f()`) as a nullable: one of a type known not to be (Kotlin allows `?.` on it —
     /// a composition local KompozR holds non-null where Compose's is nullable: `LocalSoftwareKeyboardController.current?.hide()`)
     /// given in `Some`, the call's value still nullable as Kotlin types it.
-    pub(crate) fn safe_receiver(&self, recv: Out, loc: Loc) -> TokenStream {
-        let span = self.span(loc);
-        let known = !recv.ty.is_nullable() && recv.ty != Ty::Unknown && recv.kind != OutKind::Null;
-        let value = self.finish(recv, Want::default(), loc);
+    pub(crate) fn safe_receiver(&self, recv: Out, receiver: &Expr) -> TokenStream {
+        let span = self.span(receiver.loc);
+        let known = self.known_non_null(receiver, &recv);
+        let value = self.finish(recv, Want::default(), receiver.loc);
         if known { quote_spanned!(span=> ::core::option::Option::Some(#value)) } else { value }
+    }
+
+    /// (stage 20) Whether the value of `e` (written as `o`) is known not to be null: a local smart-cast to non-null
+    /// (`if (x != null)`, `if (x == null) return`: the value `Some` held, whatever its type is known to be), or a value
+    /// of a type known that isn't nullable. Kotlin's `!!`, `?:` and `?.` on it are no-ops (its warnings).
+    pub(crate) fn known_non_null(&self, e: &Expr, o: &Out) -> bool {
+        let narrowed = match &e.kind {
+            ExprKind::Name(n) => self.scopes.iter().rev().find_map(|s| s.get(&n.name)).is_some_and(|l| l.narrowed),
+            ExprKind::Paren(inner) => return self.known_non_null(inner, o),
+            // (an elvis's value is its right operand's where the left is null, whose type the value's doesn't tell:
+            // `track.label ?: track.language ?: track.id`, the right nullable)
+            ExprKind::Binary { op: BinaryOp::Elvis, .. } => return false,
+            _ => false,
+        };
+        narrowed || (!o.ty.is_nullable() && o.ty != Ty::Unknown && o.kind != OutKind::Null)
+    }
+
+    /// (stage 20) A Kotlin warning (not in a pass written again: once).
+    /// (stage 20) An error at `loc`, once (a pass written again doesn't repeat it).
+    pub(crate) fn error_once(&mut self, loc: Loc, message: impl Into<String>) {
+        let message = message.into();
+        if !self.diags.list.iter().any(|d| d.loc == loc && d.message == message) {
+            self.error(loc, message);
+        }
+    }
+
+    pub(crate) fn warning(&mut self, loc: Loc, message: impl Into<String>) {
+        if self.quiet_depth == 0 {
+            let message = message.into();
+            if !self.diags.list.iter().any(|d| d.loc == loc && d.message == message) {
+                self.diags.warning(loc, message);
+            }
+        }
+    }
+
+    /// (stage 20) Kotlin's name of a type known, for a message (`IncomingCall`), or none.
+    fn shown_ty(t: &Ty) -> String {
+        let name = match t {
+            Ty::Int => "Int",
+            Ty::Long => "Long",
+            Ty::Float => "Float",
+            Ty::Double => "Double",
+            Ty::Bool => "Boolean",
+            Ty::Char => "Char",
+            Ty::String => "String",
+            Ty::Named(n, _) => n.as_str(),
+            _ => return String::new(),
+        };
+        format!(" of type `{name}`")
     }
 
     /// A value made Kotlin's `Any` as the Rust API holds it (see [`AnyWrap`]): `LazyKey::new(v)`, in `Some` for an
@@ -437,26 +577,7 @@ impl Gen<'_, '_> {
             ExprKind::CallableRef { receiver, name } => self.callable_ref(receiver.as_deref(), name, e.loc),
             ExprKind::Lambda(l) => {
                 let ts = self.lambda(l, None, None);
-                // (WP7: search/tooltips) A lambda whose parameters are all typed is a function of them (`val field =
-                // @Composable { tag: String -> … }`): a call of the local holding it gives its `String` a `String`.
-                let typed: Option<Vec<Ty>> =
-                    l.params.as_ref().and_then(|ps| ps.iter().map(|p| p.ty.as_ref().map(|t| self.ty_of(t))).collect());
-                // ((stage 17 K7) what it gives as far as its body tells: `make(5).map { … }` of `val make = { k: Int
-                // -> object : Mapper { … } }` a `Mapper`'s method)
-                let ret = match self.peek_lambda(l, None, None) {
-                    Ty::Unit => Ty::Unknown,
-                    t => t,
-                };
-                let ty = match typed {
-                    Some(params) if !params.is_empty() => Ty::Fun(Box::new(super::resolve::FunTy {
-                        params,
-                        ret,
-                        receiver: None,
-                        suspend: false,
-                        shared: false,
-                    })),
-                    _ => Ty::Unknown,
-                };
+                let ty = self.lambda_value_ty(l, Some(self.lambda_took_it));
                 Out::plain(ts, ty)
             }
             ExprKind::AnonymousFunction(f) => self.anonymous_function(f),
@@ -640,6 +761,32 @@ impl Gen<'_, '_> {
     /// (stage 16 K6) The pattern of an API enum's variant a Kotlin type names — a case of a sealed type the API has as
     /// an enum (`DragData.Text`: `DragData::Text { .. }`, whatever the variant holds) —; none for another type.
     pub(crate) fn api_variant_pattern(&self, ty: &Type, span: proc_macro2::Span) -> Option<TokenStream> {
+        let item = self.api_variant(ty)?;
+        let (e, v) = (ident(item.owner, span), ident(item.rust, span));
+        Some(quote_spanned!(span=> #e::#v { .. }))
+    }
+
+    /// (stage 20) A value smart-cast to an API enum's variant (a local narrowed by `is`, see
+    /// [`Gen::api_variant_pattern`]): its field `name` by its Kotlin name (`command.text` of an
+    /// `EditCommand.CommitText`), the variant's field bound by a `match` and cloned, of the field's type.
+    pub(crate) fn variant_field(&mut self, receiver: &Expr, name: &Ident, loc: Loc) -> Option<Out> {
+        let ExprKind::Name(n) = &receiver.kind else { return None };
+        let local = self.local(&n.name)?;
+        let item = local.variant?;
+        let p = item.params.iter().find(|p| p.kotlin == name.name)?;
+        let span = self.span(loc);
+        let (e, v) = (ident(item.owner, span), ident(item.rust, span));
+        let f = ident(p.rust, span);
+        let value = ident(&local.rust, span);
+        let ts = quote_spanned!(span=> match &#value {
+            #e::#v { #f, .. } => ::core::clone::Clone::clone(#f),
+            _ => ::core::unreachable!(),
+        });
+        Some(Out::plain(ts, Ty::from_rust(p.ty)))
+    }
+
+    /// (stage 20) The API enum's variant a Kotlin type names (see [`Gen::api_variant_pattern`]).
+    pub(crate) fn api_variant(&self, ty: &Type) -> Option<&'static crate::index::Item> {
         let TypeKind::Named(segs) = &ty.kind else { return None };
         let [outer @ .., last] = segs.as_slice() else { return None };
         if outer.is_empty() {
@@ -659,9 +806,7 @@ impl Gen<'_, '_> {
         let owner = crate::index::rust_type(&kotlin)
             .map(str::to_string)
             .unwrap_or_else(|| super::last_segment(&kotlin).to_string());
-        let item = lookup(&last.name.name).iter().find(|i| i.kind == Kind::Variant && i.owner == owner)?;
-        let (e, v) = (ident(&owner, span), ident(item.rust, span));
-        Some(quote_spanned!(span=> #e::#v { .. }))
+        lookup(&last.name.name).iter().find(|i| i.kind == Kind::Variant && i.owner == owner)
     }
 
     /// `x as T` / `x as? T`: through kt's `KtAs` (a value of `T` itself, or a shared trait object's crate saying which
@@ -841,10 +986,6 @@ impl Gen<'_, '_> {
                 let g = ident(own.rust, span);
                 return Out::plain(quote_spanned!(span=> #r.#g().density), Ty::Float);
             }
-            // (another of Rust's integer types read as Kotlin's `Int`: a buffer's `length` in `edit { … }`)
-            if ty == Ty::OtherInt {
-                return Out::plain(quote_spanned!(span=> (#r.#m() as i32)), Ty::Int);
-            }
             // ((stage 17 K11) a property of a Rust name a function of the receiver's has too: through its type)
             if item.receiver == crate::index::Receiver::Ref
                 && let Some(t) = self.shadowed_owner(&recv.ty, item)
@@ -916,16 +1057,27 @@ impl Gen<'_, '_> {
         let value = lookup(&n.name).iter().find(|i| i.kind == Kind::Value && i.owner.is_empty());
         // ((stage 18 E) a property Rust has as a function, `vicoTheme`)
         if let Some(item) = top_level_getter(&n.name).filter(|_| value.is_none()) {
-            let i = ident(item.rust, span);
+            let i = self.item_path(item, span);
             return Out::plain(quote_spanned!(span=> #i()), Ty::from_rust(item.ret));
         }
         let i = self.name_ident(&value_name(&n.name), loc);
         match value {
-            // (the API's value objects and constants: `Modifier`, `LocalDensity`, `RectangleShape`)
-            Some(item) => Out::plain(quote!(#i), Ty::from_rust(item.ret)),
-            // A value whose declaration isn't seen here: a top-level `val` of another `kompoz!` or `.kt` file (a
-            // thread-local), or Rust's own; read as Kotlin reads it.
-            None => Out::plain(quote_spanned!(span=> #kt::top_level!(#i)), Ty::Unknown),
+            // (the API's value objects and constants: `Modifier`, `LocalDensity`, `RectangleShape`; (stage 20) one the
+            // prelude doesn't bring into scope by its path; a text constant, `&'static str`, Kotlin's `String` taken as
+            // a literal is — made one where a `String` goes)
+            Some(item) if item.ret == "&'static str" || item.ret == "&str" => {
+                Out { ts: self.item_path(item, span), ty: Ty::String, kind: OutKind::StrLit }
+            }
+            Some(item) => Out::plain(self.item_path(item, span), Ty::from_rust(item.ret)),
+            // A value whose declaration isn't seen here: a top-level `val` of another `kompoz!` or `.kr` file (a
+            // thread-local), or Rust's own; read as Kotlin reads it. ((stage 20) a function's name, or a class's
+            // without a companion object, isn't one: Kotlin's error, `unused`)
+            None => {
+                if let Some(message) = self.bare_name_error(&n.name) {
+                    self.error_once(n.loc, message);
+                }
+                Out::plain(quote_spanned!(span=> #kt::top_level!(#i)), Ty::Unknown)
+            }
         }
     }
 
@@ -1050,8 +1202,11 @@ impl Gen<'_, '_> {
                 }
             }
             NumberKind::Long => (format!("{prefix}{digits}_i64"), Ty::Long),
-            NumberKind::UInt => (format!("{prefix}{digits}_u32"), Ty::OtherInt),
-            NumberKind::ULong => (format!("{prefix}{digits}_u64"), Ty::OtherInt),
+            // (Kotlin's `u` literal a `UInt`, a `ULong` when it doesn't fit, as Kotlin's)
+            NumberKind::UInt if u32::from_str_radix(&digits, n.radix).is_ok() => {
+                (format!("{prefix}{digits}_u32"), Ty::OtherInt(IntTy::U32))
+            }
+            NumberKind::UInt | NumberKind::ULong => (format!("{prefix}{digits}_u64"), Ty::OtherInt(IntTy::U64)),
             NumberKind::Float => {
                 let d = if digits.starts_with('.') { format!("0{digits}") } else { digits.clone() };
                 (format!("{d}_f32"), Ty::Float)
@@ -1312,23 +1467,28 @@ impl Gen<'_, '_> {
             let ty = Ty::named(if name.name == "dp" { "Dp" } else { "TextUnit" });
             return Out::plain(quote_spanned!(span=> #n.#m()), ty);
         }
+        // ((stage 20) a local smart-cast to an API enum's variant: its field)
+        if !safe && let Some(out) = self.variant_field(receiver, name, loc) {
+            return out;
+        }
         let recv = self.expr(receiver);
         let recv = super::call::int_receiver(receiver, recv, span);
         if safe {
             let it = self.fresh("it", span);
             let inner_ty = recv.ty.non_null();
-            let value = self.safe_receiver(recv, receiver.loc);
+            let value = self.safe_receiver(recv, receiver);
             let read = self.property_read(Out::plain(quote!(#it), inner_ty), name, loc);
             let kt = self.kt(span);
-            let ts = read.ts;
             // (a text the value lends, `clipboard.getText()?.text` — an `&str` of it —: Kotlin's `String`, owned, as
-            // the closure's value outlives its parameter)
+            // the closure's value outlives its parameter; (stage 20) another value it lends owned too)
+            let ty = read.ty.clone().nullable();
             let ts = if read.ty == Ty::String {
+                let ts = read.ts;
                 quote_spanned!(span=> ::std::borrow::ToOwned::to_owned(::core::convert::AsRef::<str>::as_ref(&#ts)))
             } else {
-                ts
+                read.owned(span).ts
             };
-            return Out::plain(quote_spanned!(span=> #kt::safe!(#value, |#it| #ts)), read.ty.nullable());
+            return Out::plain(quote_spanned!(span=> #kt::safe!(#value, |#it| #ts)), ty);
         }
         self.property_read(recv, name, loc)
     }
@@ -1401,6 +1561,14 @@ impl Gen<'_, '_> {
             ),
             None => (snake(&name.name), Ty::Unknown, false),
         };
+        // ((stage 20) a public field of the API's struct, Kotlin's property: the field itself, a clone of it)
+        if let Some(item) = found
+            && item.has(crate::index::flags::FIELD)
+        {
+            let r = recv.ts;
+            let m = ident(item.rust, mspan);
+            return Out::plain(quote_spanned!(span=> ::core::clone::Clone::clone(&(#r).#m)), ty);
+        }
         let r = if by_value && recv.kind == OutKind::Local {
             let ts = recv.ts;
             quote_spanned!(span=> ::core::clone::Clone::clone(&#ts))
@@ -1413,11 +1581,8 @@ impl Gen<'_, '_> {
             let g = ident(own.rust, mspan);
             return Out::plain(quote_spanned!(span=> #r.#g().density), Ty::Float);
         }
-        // (another of Rust's integer types — a `TextRange`'s `start`, a buffer's `length`, `usize`s — read as Kotlin's
-        // `Int`, which the property is there: its arithmetic and comparisons with Kotlin's numbers as Kotlin's)
-        if ty == Ty::OtherInt {
-            return Out::plain(quote_spanned!(span=> (#r.#m() as i32)), Ty::Int);
-        }
+        // ((stage 20) another of Rust's integer types — a `TextRange`'s `start`, a buffer's `length`, a struct's `u64`
+        // — read as that type, every bit kept: converted where it meets another number, see `int_convert`)
         // ((stage 14 WPD) a property Rust lends of a generic holder's values (`key: &T`, `backStack: &[K]`): Kotlin's
         // value of it, owned)
         if let Some(item) = found
@@ -1446,9 +1611,9 @@ impl Gen<'_, '_> {
         {
             let t = ident(&t, span);
             let a = self.ufcs_receiver(r, &recv.ty, recv.kind == OutKind::RefMut, span);
-            return Out::plain(quote_spanned!(span=> #t::#m(#a)), ty);
+            return Out::plain(quote_spanned!(span=> #t::#m(#a)), ty).of_member(found.map_or("", |i| i.ret));
         }
-        Out::plain(quote_spanned!(span=> #r.#m()), ty)
+        Out::plain(quote_spanned!(span=> #r.#m()), ty).of_member(found.map_or("", |i| i.ret))
     }
 
     /// A member extension property `item` of the implicit receiver `r` read of `recv`: `r.item(&recv)`.
@@ -1489,6 +1654,11 @@ impl Gen<'_, '_> {
         let qi = quote_spanned!(qspan=> #qi);
         // A value object's member: a method (`LocalDensity.current`).
         if is_value_object(q) {
+            // ((stage 20) one the prelude doesn't bring into scope by its path: `LocalInspectionMode.current`)
+            let qi = match lookup(q).iter().find(|i| i.kind == Kind::Value && i.owner.is_empty()) {
+                Some(v) => self.item_path(v, qspan),
+                None => qi,
+            };
             let mut value_ty = Ty::Unknown;
             let m = members_of(q, &name.name).next().or_else(|| {
                 lookup(q).iter().find(|i| i.kind == Kind::Value).and_then(|v| {
@@ -1517,7 +1687,16 @@ impl Gen<'_, '_> {
             let mi = ident(item.rust, self.span(name.loc));
             // ((stage 17 K8) a type of another crate than the one its name means here — the player's
             // `RepeatMode.ALL`, the prelude's `RepeatMode` the animations' —: by its path)
-            let qi = self.crate_qualified(q, item.krate, qspan).unwrap_or(qi);
+            let aliased = !item.owner.is_empty() && item.owner != q;
+            let qi = if aliased && item.krate == "kompoz_runtime" && item.module.starts_with("kt") {
+                // ((stage 20) a Java type's constant through an alias of its type, `kt::`'s: `DateFormat.SHORT`
+                // (`SimpleDateFormat`'s), by its owner's path)
+                let kt = self.kt(qspan);
+                let owner = ident(item.owner, qspan);
+                quote_spanned!(span=> #kt::#owner)
+            } else {
+                self.crate_qualified(q, item.krate, qspan).unwrap_or(qi)
+            };
             // ((stage 19) a text constant, `Manifest.permission.CAMERA`'s `&'static str`: Kotlin's `String`, taken
             // as a literal is — made one where a `String` goes)
             if item.ret == "&'static str" || item.ret == "&str" {
@@ -1629,6 +1808,13 @@ impl Gen<'_, '_> {
         // ((stage 17 K10) a map's key of a class where it holds its open class's shared objects: that object)
         let key = self.map_key_ty(&recv.ty);
         let args: Vec<TokenStream> = indices.iter().map(|i| self.held_value(i, key.clone())).collect();
+        // ((stage 20) a list's or a text's index of another of Rust's integer types — `items[state.index]` of a
+        // `usize` —: Kotlin's `Int` index, checked as `int_convert` does)
+        let args: Vec<TokenStream> = if key.is_none() {
+            args.into_iter().zip(indices).map(|(a, i)| self.int_index(a, i, span)).collect()
+        } else {
+            args
+        };
         match &recv.ty {
             Ty::Map(_, v) => {
                 let v = (**v).clone();
@@ -1648,6 +1834,19 @@ impl Gen<'_, '_> {
                 let el = t.element();
                 Out::plain(quote_spanned!(span=> #kt::KtList::get(&#r, #(#args),*)), el)
             }
+        }
+    }
+
+    /// (stage 20) A list's or a text's index `a` (written as `e`) as Kotlin's `Int` its `get` and `set` take: one of
+    /// another of Rust's integer types (`items[state.index]` of a `usize`) converted as `int_convert` does, checked.
+    pub(crate) fn int_index(&mut self, a: TokenStream, e: &Expr, span: Span) -> TokenStream {
+        let from = self.peek_ty(e);
+        if !matches!(from, Ty::OtherInt(_)) {
+            return a;
+        }
+        match self.int_convert(a.clone(), &from, &Ty::Int, span) {
+            Some(ts) => ts,
+            None => a,
         }
     }
 
@@ -1710,6 +1909,15 @@ impl Gen<'_, '_> {
         match op {
             PostfixOp::NotNull => {
                 let o = self.expr(operand);
+                // ((stage 20) on a value known not to be null — smart-cast, `if (c != null) Card(c!!)` —: the value
+                // itself, with Kotlin's warning)
+                if self.known_non_null(operand, &o) {
+                    self.warning(
+                        loc,
+                        format!("unnecessary non-null assertion (!!) on a non-null receiver{}", Self::shown_ty(&o.ty)),
+                    );
+                    return o;
+                }
                 let ty = o.ty.non_null();
                 let v = self.finish(o, Want::default(), operand.loc);
                 let kt = self.kt(span);
@@ -1816,7 +2024,7 @@ impl Gen<'_, '_> {
             && !ty.is_nullable()
             && ty.owner().and_then(|o| self.user_class_rust(o)).is_some_and(|c| c.is_dyn())
         {
-            return Out::plain(quote_spanned!(span=> KClass::of_runtime_class((#v).__kz_class())), kclass);
+            return Out::plain(quote_spanned!(span=> { KClass::of_runtime_class((#v).__kz_class()) }), kclass);
         }
         let lent = if matches!(r.kind, ExprKind::This { .. }) && v.to_string() == "self" {
             quote_spanned!(span=> #v)
@@ -1825,7 +2033,9 @@ impl Gen<'_, '_> {
         } else {
             quote_spanned!(span=> &#v)
         };
-        Out::plain(quote_spanned!(span=> KClass::of_value(#lent)), kclass)
+        // (the libraries' types Kotlin names otherwise: their names, registered by each library by linking, the
+        // runtime finds itself — `kt::KtRenamed`)
+        Out::plain(quote_spanned!(span=> { KClass::of_value(#lent) }), kclass)
     }
 
     /// (stage 16 K3) The type argument of a call of a generic class's constructor of one type parameter: written
@@ -2244,22 +2454,51 @@ impl Gen<'_, '_> {
                     };
                     return Out::plain(ts, ty);
                 }
-                // A map plus a pair (`likes + (item to n)`) or minus a key: a new read-only map (Kotlin's
-                // `Map.plus(pair)`, `Map.minus(key)`).
+                // ((stage 20) a set plus or minus an element or a collection: a new read-only set, Kotlin's
+                // `Set.plus`/`Set.minus`)
+                let set_ty = lhs_ty.read_only().unwrap_or_else(|| lhs_ty.clone());
+                if matches!(op, BinaryOp::Add | BinaryOp::Sub)
+                    && let ty @ Ty::Set(_) = set_ty
+                {
+                    let a = self.expr(lhs).ts;
+                    let rhs_ty = self.peek_ty(rhs);
+                    let many = matches!(rhs_ty.read_only().unwrap_or(rhs_ty), Ty::List(_) | Ty::Set(_) | Ty::Range(_));
+                    let b = if many { self.expr(rhs).ts } else { self.value(rhs) };
+                    let ts = match (op, many) {
+                        (BinaryOp::Add, true) => quote_spanned!(span=> #kt::KtSetExt::set_plus(&#a, &#b)),
+                        (BinaryOp::Add, false) => quote_spanned!(span=> #kt::KtSetExt::set_plus_element(&#a, #b)),
+                        (_, true) => quote_spanned!(span=> #kt::KtSetExt::set_minus(&#a, &#b)),
+                        _ => quote_spanned!(span=> #kt::KtSetExt::set_minus_element(&#a, #b)),
+                    };
+                    return Out::plain(ts, ty);
+                }
+                // A map plus a pair (`likes + (item to n)`), a map or pairs, minus a key or keys: a new read-only map
+                // (Kotlin's `Map.plus`, `Map.minus`).
                 let map_ty = lhs_ty.read_only().unwrap_or(lhs_ty);
                 if matches!(op, BinaryOp::Add | BinaryOp::Sub)
                     && let Ty::Map(k, v) = map_ty
                 {
                     let a = self.expr(lhs).ts;
+                    let rhs_ty = self.peek_ty(rhs);
+                    let rhs_ty = rhs_ty.read_only().unwrap_or(rhs_ty);
+                    // (a collection on the right is pairs or keys, unless it is a key itself: a map of lists' keys)
+                    let many = matches!(rhs_ty, Ty::List(_) | Ty::Set(_)) && rhs_ty != *k;
                     let b = self.expr(rhs).ts;
-                    let ts = match op {
-                        BinaryOp::Add => quote_spanned!(span=> #kt::KtMapExt::plus(&#a, #b)),
+                    let ts = match (op, &rhs_ty) {
+                        (BinaryOp::Add, Ty::Map(..)) => quote_spanned!(span=> #kt::KtMapExt::plus_map(&#a, &#b)),
+                        (BinaryOp::Add, _) if many => quote_spanned!(span=> #kt::KtMapExt::plus_pairs(&#a, &#b)),
+                        (BinaryOp::Add, _) => quote_spanned!(span=> #kt::KtMapExt::plus(&#a, #b)),
+                        _ if many => quote_spanned!(span=> #kt::KtMapExt::minus_keys(&#a, &#b)),
                         _ => quote_spanned!(span=> #kt::KtMapExt::minus(&#a, #b)),
                     };
                     return Out::plain(ts, Ty::Map(k, v));
                 }
                 let (a, b) = self.numeric_operands(lhs, rhs);
-                let ty = if a.ty == Ty::Unknown || (b.ty.is_float() && !a.ty.is_float()) {
+                // ((stage 20) a literal and another of Rust's integers, `1 + id`: of the other's type)
+                let ty = if a.ty == Ty::Unknown
+                    || (b.ty.is_float() && !a.ty.is_float())
+                    || (a.kind == OutKind::IntLit && matches!(b.ty, Ty::OtherInt(_)))
+                {
                     b.ty.clone()
                 } else {
                     a.ty.clone()
@@ -2321,7 +2560,14 @@ impl Gen<'_, '_> {
     fn typed_operands(&mut self, lhs: &Expr, rhs: &Expr, values: bool) -> (Out, Out) {
         let lt = self.peek_ty(lhs);
         let rt = self.peek_ty(rhs);
-        let wider = wider_number(&lt, &rt);
+        // ((stage 20) two integers of other types compared — a `usize` with an `Int`, a `ULong` with a `Long` —: as
+        // `i128`, which holds both, no value cut; a literal not negative is of the other's type as it is)
+        let literal = |e: &Expr| matches!(&e.kind, ExprKind::Number(n) if n.kind == NumberKind::Int);
+        let wider = if !values && (matches!(lt, Ty::OtherInt(_)) || matches!(rt, Ty::OtherInt(_))) {
+            compared_ints(&lt, &rt).filter(|_| !literal(lhs) && !literal(rhs))
+        } else {
+            wider_number(&lt, &rt)
+        };
         let a = self.operand(lhs, rt.is_float(), values, &lt, wider.as_ref());
         let b = self.operand(rhs, lt.is_float(), values, &rt, wider.as_ref());
         (a, b)
@@ -2351,6 +2597,11 @@ impl Gen<'_, '_> {
             ),
         };
         match wider {
+            // ((stage 20) an integer of another integer type: as `int_convert` makes it, checked where not every value
+            // fits — a `usize` in an `Int`'s arithmetic)
+            Some(w) if w != ty && int_conversion(ty, w).is_some() => {
+                Out::plain(self.int_convert(ts, ty, w, span).expect("integers"), w.clone())
+            }
             Some(w) if w != ty && ty.is_number() => {
                 let t = self.rust_of_ty(w, span);
                 // (the operand parenthesized: `label.size.width / 2` converted whole, as Kotlin's Int division then
@@ -2367,7 +2618,19 @@ impl Gen<'_, '_> {
         let span = self.span(loc);
         let kt = self.kt(span);
         let a = self.expr(lhs);
-        let ty = a.ty.non_null();
+        // ((stage 20) a left operand known not to be null — smart-cast —: itself, with Kotlin's warning)
+        if self.known_non_null(lhs, &a) {
+            self.warning(
+                loc,
+                format!(
+                    "elvis operator (?:) always returns the left operand of a non-nullable value{}",
+                    Self::shown_ty(&a.ty)
+                ),
+            );
+            return a;
+        }
+        let (ty, join) = self.elvis_join(&a.ty, rhs);
+        let left = a.ty.non_null();
         let a = self.finish(a, Want::default(), lhs.loc);
         if diverges(rhs) {
             let b = self.stmt_expr(rhs);
@@ -2379,18 +2642,14 @@ impl Gen<'_, '_> {
         }
         // ((stage 14 WPD) values of two of the user's classes sharing an API interface — `matcher.match(request)?.key
         // ?: HomeKey`, Kotlin's type their common supertype `NavKey` —: each made its shared trait object)
-        if let (Ty::Named(x, _), Ty::Named(y, _)) = (&ty, self.peek_ty(rhs))
-            && let Some(t) = self.common_api_interface(&[ty.clone(), Ty::named(&y)])
-        {
-            let (xi, ti) = (ident(x, span), ident(&t, span));
-            let ptr = match trait_object(&t) {
+        if let (ElvisJoin::Shared(t), Ty::Named(x, _)) = (&join, &left) {
+            let (xi, ti) = (ident(x, span), ident(t, span));
+            let ptr = match trait_object(t) {
                 Some("Arc") => quote_spanned!(span=> ::std::sync::Arc),
                 _ => quote_spanned!(span=> ::std::rc::Rc),
             };
             let b = self.value(rhs);
             let v = self.fresh("v", span);
-            let shared =
-                Ty::Named(if trait_object(&t) == Some("Arc") { "Arc" } else { "Rc" }.into(), vec![Ty::named(&t)]);
             return Out::plain(
                 quote_spanned! {span=>
                     match #a {
@@ -2400,11 +2659,44 @@ impl Gen<'_, '_> {
                         ::core::option::Option::None => #ptr::new(#b) as #ptr<dyn #ti>,
                     }
                 },
-                shared,
+                ty,
             );
         }
         let awaits = self.awaits;
-        let b = self.value(rhs);
+        // ((stage 20) the other side written where a value of the left side's type is taken, as Kotlin infers it: a
+        // collection literal's elements told that type's, a generic call's result bound by it — `files ?: listOf()`,
+        // `?: emptyList()`)
+        let b = if left == Ty::Unknown || left.is_vague() {
+            self.value(rhs)
+        } else {
+            self.expect_elements(rhs, &left);
+            let b = self.expecting(rhs, &left.clone(), |g| g.value(rhs));
+            self.expected_elem = None;
+            b
+        };
+        let (a, b) = match &join {
+            // ((stage 20) integers of two types — `prompt?.count ?: -1` of a `usize` and an `Int` —: both of the type
+            // their arithmetic is, as `int_convert` makes them (a literal not negative is of the other's type as it is))
+            ElvisJoin::Wider(right, w) => {
+                let v = self.fresh("v", span);
+                let to_w = self.int_convert(quote!(#v), &left, w, span).expect("integers");
+                let b = self.int_convert(b, right, w, span).expect("integers");
+                (quote_spanned!(span=> ::core::option::Option::map(#a, |#v| #to_w)), b)
+            }
+            // ((stage 20) collections of two kinds, one a kind the other is taken as — `files ?: mutableListOf()` a
+            // `List`, `edited ?: listOf()` of a `MutableList` a `List` too —: the mutable one's snapshot (or view), as
+            // where a value of the read-only type is declared)
+            ElvisJoin::RightAsLeft(right) => {
+                let b = self.collection_coerce(b, right, &left, span).unwrap_or_else(|b| b);
+                (a, b)
+            }
+            ElvisJoin::LeftAsRight(to) => {
+                let v = self.fresh("v", span);
+                let made = self.collection_coerce(quote!(#v), &left, to, span).unwrap_or_else(|v| v);
+                (quote_spanned!(span=> ::core::option::Option::map(#a, |#v| #made)), b)
+            }
+            ElvisJoin::Same | ElvisJoin::Shared(_) => (a, b),
+        };
         // (`b` suspends: Kotlin's `?:` is no function, it suspends with the coroutine)
         if self.in_async && self.awaits > awaits {
             let at = self.awaited(None, loc);
@@ -2453,7 +2745,17 @@ impl Gen<'_, '_> {
                     "xor" => quote_spanned!(span=> (#a ^ #b)),
                     "shl" => quote_spanned!(span=> (#a << #b)),
                     "shr" => quote_spanned!(span=> (#a >> #b)),
-                    _ => quote_spanned!(span=> ((#a as u32 >> #b) as i32)),
+                    // (an unsigned shift: through the unsigned type as wide — a `Long`'s 64 bits, not 32 —; an
+                    // unsigned type's own `>>`)
+                    _ => match &ty {
+                        Ty::Long => quote_spanned!(span=> ((#a as u64 >> #b) as i64)),
+                        Ty::OtherInt(IntTy::I8) => quote_spanned!(span=> ((#a as u8 >> #b) as i8)),
+                        Ty::OtherInt(IntTy::I16) => quote_spanned!(span=> ((#a as u16 >> #b) as i16)),
+                        Ty::OtherInt(IntTy::Isize) => quote_spanned!(span=> ((#a as usize >> #b) as isize)),
+                        Ty::OtherInt(IntTy::I128) => quote_spanned!(span=> ((#a as u128 >> #b) as i128)),
+                        Ty::OtherInt(_) => quote_spanned!(span=> (#a >> #b)),
+                        _ => quote_spanned!(span=> ((#a as u32 >> #b) as i32)),
+                    },
                 };
                 Out::plain(ts, ty)
             }
@@ -2497,6 +2799,7 @@ impl Gen<'_, '_> {
                 // the value's type —, what it gives theirs where they agree)
                 let b = self.value(rhs);
                 let a = recv.ts;
+                let a = if super::operators::binds_loosely(lhs) { quote!((#a)) } else { a };
                 let m = ident(item.rust, self.span(name.loc));
                 let ret = if items.iter().all(|i| i.ret == item.ret) { Ty::from_rust(item.ret) } else { Ty::Unknown };
                 Out::plain(quote_spanned!(span=> #a.#m(#b)), ret)
@@ -2537,7 +2840,8 @@ impl Gen<'_, '_> {
                 NumberKind::Long => Ty::Long,
                 NumberKind::Float => Ty::Float,
                 NumberKind::Double => Ty::Double,
-                _ => Ty::OtherInt,
+                NumberKind::UInt if u32::from_str_radix(&n.digits(), n.radix).is_ok() => Ty::OtherInt(IntTy::U32),
+                _ => Ty::OtherInt(IntTy::U64),
             },
             ExprKind::String(_) => Ty::String,
             ExprKind::Char(_) => Ty::Char,
@@ -2614,10 +2918,7 @@ impl Gen<'_, '_> {
                 | BinaryOp::Ge
                 | BinaryOp::In
                 | BinaryOp::NotIn => Ty::Bool,
-                BinaryOp::Elvis => {
-                    let a = self.peek_ty(lhs).non_null();
-                    if a == Ty::Unknown { self.peek_ty(rhs) } else { a }
-                }
+                BinaryOp::Elvis => self.elvis_join(&self.peek_ty(lhs), rhs).0,
                 BinaryOp::RangeTo if self.peek_ty(lhs).is_float() || self.peek_ty(rhs).is_float() => {
                     let a = self.peek_ty(lhs);
                     Ty::ClosedRange(Box::new(if a.is_float() { a } else { self.peek_ty(rhs) }))
@@ -2765,6 +3066,62 @@ impl Gen<'_, '_> {
             ExprKind::Object { supers, .. } => self.object_expr_ty(supers, e.loc),
             _ => Ty::Unknown,
         }
+    }
+
+    /// The type of a lambda written as a value (not given to a parameter, whose type tells it more): a function of
+    /// its parameters where each is typed — (WP7: search/tooltips) `val field = @Composable { tag: String -> … }`, a
+    /// call of the local holding it gives its `String` a `String` — or where it takes none ((stage 20) `val copied = {
+    /// clip.entry()?.files() ?: listOf() }`), giving what its body does as far as that tells ((stage 17 K7)
+    /// `make(5).map { … }` of `val make = { k: Int -> object : Mapper { … } }` a `Mapper`'s method): what a call of
+    /// it is, as Kotlin types `copied()`. Unknown for one whose parameters aren't typed (`{ a, b -> … }`, one taking
+    /// `it`: `took_it` where it has been written, else as its body tells).
+    pub(crate) fn lambda_value_ty(&self, l: &Lambda, took_it: Option<bool>) -> Ty {
+        let params: Option<Vec<Ty>> = match &l.params {
+            Some(ps) => ps.iter().map(|p| p.ty.as_ref().map(|t| self.ty_of(t))).collect(),
+            None => (!took_it.unwrap_or_else(|| names_it(&l.body))).then(Vec::new),
+        };
+        let Some(params) = params else { return Ty::Unknown };
+        let ret = match self.peek_lambda(l, None, None) {
+            Ty::Unit => Ty::Unknown,
+            t => t,
+        };
+        Ty::Fun(Box::new(super::resolve::FunTy { params, ret, receiver: None, suspend: false, shared: false }))
+    }
+
+    /// (stage 20) What `a ?: b` is, `lhs` the type of `a`: see [`ElvisJoin`]. The one place Kotlin's rule for it is
+    /// written: what is written ([`elvis`](Self::elvis)) and what inference sees ([`peek_ty`](Self::peek_ty)) agree.
+    pub(crate) fn elvis_join(&self, lhs: &Ty, rhs: &Expr) -> (Ty, ElvisJoin) {
+        let a = lhs.non_null();
+        if diverges(rhs) {
+            return (a, ElvisJoin::Same);
+        }
+        let b = self.peek_ty(rhs);
+        let nullable = b.is_nullable();
+        let b = b.non_null();
+        let (value, join) = if a == Ty::Unknown {
+            // (the left side's type not told: the other's, as far as that tells)
+            (b, ElvisJoin::Same)
+        } else if let (Ty::Named(_, _), Ty::Named(y, _)) = (&a, &b)
+            && let Some(t) = self.common_api_interface(&[a.clone(), Ty::named(y)])
+        {
+            let ptr = if trait_object(&t) == Some("Arc") { "Arc" } else { "Rc" };
+            (Ty::Named(ptr.into(), vec![Ty::named(&t)]), ElvisJoin::Shared(t))
+        } else if !nullable
+            && !matches!(&rhs.kind, ExprKind::Number(n) if n.kind == NumberKind::Int)
+            && let Some(w) = wider_number(&a, &b)
+            && int_conversion(&a, &w).is_some()
+            && int_conversion(&b, &w).is_some()
+        {
+            (w.clone(), ElvisJoin::Wider(b, w))
+        } else if !nullable && self.collection_coerces(&b, &a) {
+            (a.clone(), ElvisJoin::RightAsLeft(b))
+        } else if !nullable && self.collection_coerces(&a, &b) {
+            let to = fill_unknown(b, &a.element());
+            (to.clone(), ElvisJoin::LeftAsRight(to))
+        } else {
+            (a, ElvisJoin::Same)
+        };
+        (if nullable { value.nullable() } else { value }, join)
     }
 
     /// The type of a block's value (its last expression), the locals it declares before it known as far as their
@@ -3114,9 +3471,7 @@ impl Gen<'_, '_> {
         if let Some(o) = recv.owner()
             && let Some(i) = property.or_else(|| members_called(o, name).find(|i| call || i.params.is_empty()))
         {
-            // (a property of another of Rust's integer types is read as Kotlin's `Int`: see `property_read`)
-            let t = owner_arg_ret(recv, i.ret);
-            return if !call && t == Ty::OtherInt { Ty::Int } else { t };
+            return owner_arg_ret(recv, i.ret);
         }
         if let Some(f) = self.file.extension_of_kind(name, recv.owner(), !call) {
             return f.ret.clone();
@@ -3166,7 +3521,25 @@ impl Gen<'_, '_> {
             if let Some(c) = self.user_type_expr(callee)
                 && matches!(c.shape, super::class::Shape::Data | super::class::Shape::Plain)
             {
-                return Ty::named(&c.rust);
+                // ((stage 20) a generic one's of its type arguments: written — `Holder.Slot<Int>(1)` —, else told by
+                // its constructor's arguments as its own name's call tells them — `Holder.Slot(1)` a `HolderSlot<Int>`)
+                if c.type_params.is_empty() {
+                    return Ty::named(&c.rust);
+                }
+                if let Some(t) = self.written_constructor_ty(callee, type_args) {
+                    return t;
+                }
+                let n_args = args.len() + usize::from(trailing.is_some());
+                let ctors: Vec<&'static index::Item> =
+                    free_functions(&name.name).filter(|i| i.krate.is_empty() && i.rust == c.rust).collect();
+                let ctor = ctors
+                    .iter()
+                    .find(|i| i.params.len() == n_args)
+                    .or_else(|| ctors.iter().find(|i| i.params.len() >= n_args && i.required() <= n_args));
+                return match ctor {
+                    Some(i) => self.generic_ret(i, type_args, args, trailing),
+                    None => Ty::named(&c.rust),
+                };
             }
             if let Some(rust) = self.user_object_ty(receiver, &name.name) {
                 return self.member_ty(&Ty::named(&rust), &name.name, true);
@@ -3236,6 +3609,46 @@ impl Gen<'_, '_> {
                             Ty::Named("MutableSet".into(), vec![elem])
                         };
                     }
+                    // ((stage 20) Java's `ArrayList`'s constructors: of its type argument where written, else of the
+                    // collection it copies — `ArrayList(names)` a `MutableList<String>` —, an empty one's or one of a
+                    // capacity's told where it is used)
+                    "ArrayList" if !self.user_class_hides_api("ArrayList") => {
+                        let elem = match (type_args, args) {
+                            ([TypeArg::Type { ty, .. }], _) => self.ty_of(ty),
+                            ([], [a]) if a.name.is_none() && !a.spread => self.peek_ty(&a.value).non_null().element(),
+                            _ => Ty::Unknown,
+                        };
+                        return Ty::Named("MutableList".into(), vec![elem]);
+                    }
+                    // ((stage 20) Java's `HashSet`'s and `LinkedHashSet`'s: as `ArrayList`'s)
+                    "HashSet" | "LinkedHashSet" if !self.user_class_hides_api(&n.name) => {
+                        let elem = match (type_args, args) {
+                            ([TypeArg::Type { ty, .. }], _) => self.ty_of(ty),
+                            ([], [a]) if a.name.is_none() && !a.spread => self.peek_ty(&a.value).non_null().element(),
+                            _ => Ty::Unknown,
+                        };
+                        return Ty::Named("MutableSet".into(), vec![elem]);
+                    }
+                    // (`HashMap`'s and `LinkedHashMap`'s: of their type arguments, else of the map they copy)
+                    "HashMap" | "LinkedHashMap" if !self.user_class_hides_api(&n.name) => {
+                        let (k, v) = match (type_args, args) {
+                            ([TypeArg::Type { ty: k, .. }, TypeArg::Type { ty: v, .. }], _) => {
+                                (self.ty_of(k), self.ty_of(v))
+                            }
+                            ([], [a]) if a.name.is_none() && !a.spread => {
+                                let t = self.peek_ty(&a.value).non_null();
+                                match t.read_only().unwrap_or(t) {
+                                    Ty::Map(k, v) => (*k, *v),
+                                    Ty::Named(m, kv) if m == "SnapshotStateMap" && kv.len() == 2 => {
+                                        (kv[0].clone(), kv[1].clone())
+                                    }
+                                    _ => (Ty::Unknown, Ty::Unknown),
+                                }
+                            }
+                            _ => (Ty::Unknown, Ty::Unknown),
+                        };
+                        return Ty::Named("MutableMap".into(), vec![k, v]);
+                    }
                     "listOf" | "arrayOf" | "mutableListOf" | "arrayListOf" => {
                         // ((stage 14 FINAL-T) its type argument where written: `listOf<Screen>(…)`)
                         let elem = if let [TypeArg::Type { ty, .. }] = type_args {
@@ -3287,8 +3700,17 @@ impl Gen<'_, '_> {
                     _ => {}
                 }
                 let n_args = args.len() + usize::from(trailing.is_some());
+                // ((stage 20) the user's class of the name where Kotlin's name means it — `Slot(2.5)` in the class
+                // that nests `Slot` — hides the API's functions and constructors of that name: kompoz-runtime's
+                // `linked::Slot` isn't what it makes)
+                let own_class = self.user_class_hides_api(&n.name);
+                let seen = |i: &&crate::index::Item| !own_class || i.krate.is_empty();
                 let named = |i: &&crate::index::Item| {
-                    args.iter().filter_map(|a| a.name.as_ref()).all(|a| i.params.iter().any(|p| p.answers_to(&a.name)))
+                    seen(i)
+                        && args
+                            .iter()
+                            .filter_map(|a| a.name.as_ref())
+                            .all(|a| i.params.iter().any(|p| p.answers_to(&a.name)))
                 };
                 // (a type's constructor: its result, generic or not — `StyleStateKey(false)` a
                 // `StyleStateKey<Boolean>`; before a function of that name the arguments are too few for — `Path()`,
@@ -3316,11 +3738,14 @@ impl Gen<'_, '_> {
                     .or_else(constructor)
                     .or_else(|| free_functions(&n.name).find(|i| i.params.len() >= n_args && named(i)))
                     .or_else(|| free_functions(&n.name).find(named))
-                    .or_else(|| free_functions(&n.name).next())
+                    .or_else(|| free_functions(&n.name).find(seen))
                     // (a generic type's `new`, Kotlin's constructor of it: `MutableStateFlow(listOf(…))`)
                     .or_else(|| {
                         lookup("new").iter().find(|i| {
-                            i.kind == Kind::Function && i.owner == n.name.as_str() && i.params.len() == n_args
+                            i.kind == Kind::Function
+                                && i.owner == n.name.as_str()
+                                && i.params.len() == n_args
+                                && seen(i)
                         })
                     })
                     .map(|i| self.generic_ret(i, type_args, args, trailing))
@@ -3361,18 +3786,52 @@ impl Gen<'_, '_> {
                     let items = if own.is_empty() { associated_functions(&q, &name.name).0 } else { own };
                     // ((stage 18 E) a nested type's function, its constructor: `ExtraStore.Key<Double>()`)
                     let (free, nested) = qualified_functions(&q, &name.name);
-                    let free = free.first().copied().filter(|_| nested || items.is_empty());
+                    // ((stage 20) of overloads, the one its named arguments' types fit — `FileKit.openFilePicker(mode =
+                    // FileKitMode.Multiple())` the one taking a `FileKitModeMultiple`, giving a list —, else the first)
+                    let fits = |i: &&'static crate::index::Item| {
+                        args.iter().all(|a| {
+                            let Some(an) = &a.name else { return true };
+                            let Some(p) = i.params.iter().find(|p| p.kotlin == an.name) else { return false };
+                            match self.peek_ty(&a.value).non_null() {
+                                Ty::Named(t, _) if p.ty.trim().chars().all(|c| c.is_alphanumeric() || c == '_') => {
+                                    p.ty.trim() == t
+                                }
+                                _ => true,
+                            }
+                        })
+                    };
+                    let free = free
+                        .iter()
+                        .copied()
+                        .find(fits)
+                        .or(free.first().copied())
+                        .filter(|_| nested || items.is_empty());
                     let made = || nested_constructors(&q, &name.name).first().copied();
                     if let Some(i) = free.or_else(|| items.is_empty().then(made).flatten()) {
                         return self.generic_ret(i, type_args, args, trailing);
                     }
-                    return items.first().map(|i| Ty::from_rust(i.ret)).unwrap_or(Ty::Unknown);
+                    let item = items.iter().copied().find(fits).or(items.first().copied());
+                    return item.map(|i| Ty::from_rust(i.ret)).unwrap_or(Ty::Unknown);
                 }
                 let r = self.peek_ty(receiver).non_null();
                 let t = self.peek_method_call(r, &name.name, type_args, args, trailing);
                 if *safe { t.nullable() } else { t }
             }
-            _ => Ty::Unknown,
+            // ((stage 20) a function value called where it is written — `{ files().size }()`, `(pick)(x)` —: its result)
+            _ => {
+                let mut value = callee;
+                while let ExprKind::Paren(x) | ExprKind::Annotated { expr: x, .. } = &value.kind {
+                    value = x;
+                }
+                let f = match &value.kind {
+                    ExprKind::Lambda(l) => self.lambda_value_ty(l, None),
+                    _ => self.peek_ty(value).non_null(),
+                };
+                match f {
+                    Ty::Fun(f) => f.ret,
+                    _ => Ty::Unknown,
+                }
+            }
         }
     }
 
@@ -3602,7 +4061,6 @@ pub(crate) fn choose_overload(
         overloads
     };
     let any_float = args.iter().any(|a| a.1.is_float());
-    let long = args.len() == 1 && args[0].1 == Ty::Long;
     // (`exact`: an argument of a type known is one of the parameter's — a `Float` isn't a `Color`)
     let takes = |o: &&'static index::Item, exact: bool| {
         o.params.len() == args.len()
@@ -3610,16 +4068,54 @@ pub(crate) fn choose_overload(
                 name.is_none_or(|n| p.answers_to(n))
                     && match Ty::from_rust(p.ty) {
                         Ty::Float => any_float,
-                        Ty::Int => !any_float,
-                        Ty::Long => long,
-                        // (an offset's `usize`: Kotlin's Int there — `TextRange(0, 3)`)
-                        Ty::OtherInt => !any_float && !long,
+                        // (an integer of any type: converted where it isn't the parameter's — an offset's `usize`
+                        // is Kotlin's Int there, `TextRange(0, 3)`)
+                        // ((stage 20) and, exactly, of a number or of a type not known: a map isn't a capacity —
+                        // `HashMap(ages)` the `(original: Map)` one, not `(initialCapacity: Int)`)
+                        Ty::Int | Ty::Long | Ty::OtherInt(_) => {
+                            !any_float && (!exact || given.is_number() || *given == Ty::Unknown)
+                        }
                         Ty::Named(n, _) if exact => *given == Ty::Unknown || given.owner() == Some(n.as_str()),
                         _ => true,
                     }
             })
     };
-    overloads.iter().find(|o| takes(o, true)).or_else(|| overloads.iter().find(|o| takes(o, false))).copied()
+    // ((stage 20, Konrul's) of those that take them, the one whose parameters are the most arguments' own number
+    // types, as Kotlin chooses — `Color(argb)` of a `Long` is `Color(color: Long)`, of a `ULong` `Color(value:
+    // ULong)`: the first one, `Color(color: Int)`, had the value checked into an `Int` it doesn't fit —, the first
+    // declared of equals)
+    let own = |o: &&'static index::Item| {
+        args.iter().zip(o.params).filter(|((_, given), p)| given.is_number() && *given == Ty::from_rust(p.ty)).count()
+    };
+    // ((stage 20) first the one whose number parameters each take its own argument's kind — `HashMap(16, 0.75f)` the
+    // `(initialCapacity: Int, loadFactor: Float)` one —, numbers of both kinds given; then as above)
+    let typed = |o: &&'static index::Item| {
+        any_float
+            && o.params.len() == args.len()
+            && args.iter().zip(o.params).all(|((name, given), p)| {
+                name.is_none_or(|n| p.answers_to(n))
+                    && match Ty::from_rust(p.ty) {
+                        t if t.is_float() => *given == t || *given == Ty::Unknown,
+                        t if t.is_number() => (given.is_number() && !given.is_float()) || *given == Ty::Unknown,
+                        Ty::Named(n, _) => *given == Ty::Unknown || given.owner() == Some(n.as_str()),
+                        _ => true,
+                    }
+            })
+    };
+    if let Some(o) = overloads.iter().find(|o| typed(o)) {
+        return Some(o);
+    }
+    let best = |exact: bool| {
+        let mut best: Option<(usize, &'static index::Item)> = None;
+        for o in overloads.iter().filter(|o| takes(o, exact)) {
+            let n = own(o);
+            if best.is_none_or(|(most, _)| n > most) {
+                best = Some((n, o));
+            }
+        }
+        best.map(|(_, o)| o)
+    };
+    best(true).or_else(|| best(false))
 }
 
 /// What an overloaded constructor `f` gives through `chosen`: that overload's impl's associated type, its type
@@ -3682,6 +4178,20 @@ fn lent_binds(ty: &Ty) -> TypeBinds {
     binds
 }
 
+/// Whether a lambda's body names `it` itself, not in a lambda inside it (whose own `it` that is, as far as the text
+/// tells).
+fn names_it(body: &Block) -> bool {
+    let mut inner: Vec<Loc> = Vec::new();
+    let mut its: Vec<Loc> = Vec::new();
+    super::generics::walk_block(body, &mut |e| match &e.kind {
+        ExprKind::Lambda(l) => inner.push(l.loc),
+        ExprKind::Call { trailing_lambda: Some(l), .. } => inner.push(l.loc),
+        ExprKind::Name(n) if n.name == "it" => its.push(e.loc),
+        _ => {}
+    });
+    its.iter().any(|at| !inner.iter().any(|l| l.start <= at.start && at.end <= l.end))
+}
+
 /// `t` with what it leaves unknown made `with`.
 fn fill_unknown(t: Ty, with: &Ty) -> Ty {
     let fill = |b: Box<Ty>| Box::new(fill_unknown(*b, with));
@@ -3701,8 +4211,31 @@ fn fill_unknown(t: Ty, with: &Ty) -> Ty {
 
 /// The wider of two known number types, when they differ (Kotlin's arithmetic gives it).
 pub(crate) fn wider_number(a: &Ty, b: &Ty) -> Option<Ty> {
+    // ((stage 20) another of Rust's integers: a `Byte`, a `Short`, their unsigned kinds and the API's `usize` and
+    // `isize` `Int`s are Kotlin's `Int` in its arithmetic (`length - 1` an `Int`, -1 for an empty text, as
+    // Kotlin's), a `Long` next to a `Long`; two of them, the one that holds the other's values; `UInt`, `ULong`,
+    // `i128` and `u128` don't mix with `Int` and `Long`, as in Kotlin (a literal next to one is of its type))
+    if let (Ty::OtherInt(x), Ty::OtherInt(y)) = (a, b) {
+        if x == y {
+            return None;
+        }
+        return match (int_conversion(a, b), int_conversion(b, a)) {
+            (Some(IntConversion::Exact), _) => Some(b.clone()),
+            (_, Some(IntConversion::Exact)) => Some(a.clone()),
+            _ => None,
+        };
+    }
+    let as_int = |t: &Ty| match t {
+        Ty::OtherInt(IntTy::I8 | IntTy::I16 | IntTy::U8 | IntTy::U16 | IntTy::Usize | IntTy::Isize) => Some(Ty::Int),
+        Ty::OtherInt(_) => None,
+        t => Some(t.clone()),
+    };
+    if let (Ty::OtherInt(_), Ty::Int | Ty::Long) | (Ty::Int | Ty::Long, Ty::OtherInt(_)) = (a, b) {
+        let (a2, b2) = (as_int(a)?, as_int(b)?);
+        return Some(if a2 == Ty::Long || b2 == Ty::Long { Ty::Long } else { Ty::Int });
+    }
     let rank = |t: &Ty| match t {
-        Ty::Int => Some(1),
+        Ty::Int | Ty::OtherInt(_) => Some(1),
         Ty::Long => Some(2),
         Ty::Float => Some(3),
         Ty::Double => Some(4),
@@ -3714,6 +4247,14 @@ pub(crate) fn wider_number(a: &Ty, b: &Ty) -> Option<Ty> {
     }
     // (a Long and a Float make a Float, as Kotlin's)
     Some(if ra > rb { a.clone() } else { b.clone() })
+}
+
+/// (stage 20) The type two integers of different types are compared as, one of them another of Rust's integer types
+/// (a `usize` and an `Int`, a `ULong` and a `Long`): `i128`, which holds the values of both (none for an `i128` or
+/// a `u128`, compared as they are, or for what isn't an integer).
+fn compared_ints(a: &Ty, b: &Ty) -> Option<Ty> {
+    let wide = |t: &Ty| matches!(t, Ty::OtherInt(IntTy::I128 | IntTy::U128));
+    (a != b && int_conversion(a, b).is_some() && !wide(a) && !wide(b)).then_some(Ty::OtherInt(IntTy::I128))
 }
 
 /// The integer literal an expression is (`2`, `-2`).

@@ -3,7 +3,8 @@
 //! reach it by its title ("@Title: command"); the user closing it is its `on_close_request` (the main window's ends
 //! the app); its state is followed both ways (size, minimized, placement, position, to the front); hidden, its
 //! composition and state stay; `application { }` ends with `exit_application` or with its last window; an app of
-//! windows' script quits after its windows ran what it handed them (stage 20 WP4c: the tray icon's tests are
+//! windows' script quits after its windows ran what it handed them; (stage 20) a transparent window's backdrop given to
+//! the platform, what its content reads of it following the platform (stage 20 WP4c: the tray icon's tests are
 //! kompoz-tray's). One device-holding test after another
 //! on this thread; without a device they are skipped, unless `KOMPOZ_GPU_REQUIRED=1`.
 
@@ -210,7 +211,8 @@ fn closing_the_main_window_ends_the_app() {
 
 /// The window's state is followed both ways: minimized from code, the platform's window minimized; restored by
 /// the user (`window restored`), the state told; resized by the user, its size read back (dp); its size set from
-/// code, the window resized; to the front; an aligned position worked out in the screen.
+/// code, the window resized; to the front; an aligned position worked out in the screen; (stage 20) maximized, it
+/// fills the screen (its size read back), floating again it has its own back.
 fn the_windows_state_is_followed_both_ways() {
     let shown = mutable_state_of(true);
     let state = WindowState::new(
@@ -276,7 +278,13 @@ fn the_windows_state_is_followed_both_ways() {
                 }
                 10 => {
                     let w = w.expect("open");
-                    checks.borrow_mut().push(format!("placed {:?}", w.placement));
+                    checks.borrow_mut().push(format!("placed {:?} {:?}", w.placement, w.size));
+                    checks.borrow_mut().push(format!("state {:?}", st.size()));
+                    st.set_placement(WindowPlacement::Floating);
+                }
+                12 => {
+                    let w = w.expect("open");
+                    checks.borrow_mut().push(format!("floating {:?} {:?}", w.placement, w.size));
                 }
                 _ => {}
             }
@@ -288,14 +296,22 @@ fn the_windows_state_is_followed_both_ways() {
     }
     assert_eq!(
         *checks.borrow(),
-        ["aligned Some((760, 390))", "minimized true", "fronted 1 false", "sized (320, 240)", "placed Maximized"],
-        "the window followed its state"
+        [
+            "aligned Some((760, 390))",
+            "minimized true",
+            "fronted 1 false",
+            "sized (320, 240)",
+            "placed Maximized (1920, 1080)",
+            "state DpSize { width: 1920.dp, height: 1080.dp }",
+            "floating Floating (320, 240)"
+        ],
+        "the window followed its state (maximized: the screen's size, read back; floating again: its own)"
     );
     let seen = seen.borrow();
     assert!(seen.iter().any(|s| s.contains("250x150")), "the user's resize read back into the state: {seen:?}");
     assert!(seen.iter().any(|s| s.starts_with("Floating true")), "minimized: {seen:?}");
     assert_eq!(state.size(), DpSize(Dp(320.0), Dp(240.0)), "the app's last");
-    assert_eq!(state.placement(), WindowPlacement::Maximized);
+    assert_eq!(state.placement(), WindowPlacement::Floating);
 }
 
 /// Hidden (`visible = false`), the window goes but its composition and state stay: shown again, its counter is
@@ -392,6 +408,36 @@ fn an_application_ends_with_exit_or_its_last_window() {
     let after = dir.join("after.png");
     run(content, &format!("wait 3; @Last: window close; wait 10; shot {}; quit", after.display()), &[]);
     assert!(!open.peek());
+}
+
+/// (stage 20) `application { }` with no window open (kept running as a tray icon keeps it): its `LocalClipboard` is
+/// the platform's, not a stand-in's — what it copies is on the clipboard (read back through it), files and all.
+fn an_application_copies_with_no_window_open() {
+    let read: Rc<RefCell<Option<kompoz_ui::clipboard::ClipEntry>>> = Rc::default();
+    let r = read.clone();
+    // (an absolute path on any system: the temporary directory's)
+    let file = std::env::temp_dir().join("kompoz pano").join("a.txt").to_string_lossy().into_owned();
+    let f = file.clone();
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let (r, f) = (r.clone(), f.clone());
+        kompozable_block!({
+            let registry = LocalWindowRegistry.current().expect("the app's registry");
+            let clipboard = kompoz_ui::platform::LocalClipboard.current();
+            let (r, f) = (r.clone(), f.clone());
+            DisposableEffect((), move || {
+                registry.hold_keep_alive(7);
+                clipboard.set_clip_entry_now(Some(kompoz_ui::clipboard::ClipEntry::with_files(vec![f])));
+                *r.borrow_mut() = clipboard.get_clip_entry_now();
+                on_dispose(move || registry.release_keep_alive(7))
+            });
+        });
+    }));
+    let shared = run(content, "wait 3; quit", &[]);
+    assert!(shared.windows().is_empty(), "no window opened");
+    let entry = read.borrow().clone().expect("the platform's clipboard holds it");
+    assert_eq!(entry.files(), std::slice::from_ref(&file));
+    assert_eq!(entry.uris(), [kompoz_ui::clipboard::file_uri(&file)]);
+    assert!(entry.uris()[0].contains("kompoz%20pano"));
 }
 
 /// A `Window` composed in a window opens too; the window's own locals are its own (its registry), the caller's
@@ -643,6 +689,163 @@ fn a_menu_bar_the_platform_shows() {
     }
 }
 
+/// (stage 20) A window whose box opens the platform's context menu (`Modifier.platform_context_menu`), its fallback
+/// recorded in `ran` with the place it was asked for, its items' clicks too.
+fn context_menu_window(ran: Seen) -> AppContent {
+    AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        let ran = ran.clone();
+        Window(
+            on_close_request = || {},
+            title = "Menus".to_string(),
+            state = remember_window_state(size = DpSize(Dp(300.0), Dp(200.0))),
+            content = move |_: &FrameWindowScope| {
+                let (items, fallback) = (ran.clone(), ran.clone());
+                Box(modifier = Modifier.fill_max_size().background(Color::White).platform_context_menu(
+                    fallback =
+                        Some(Rc::new(move |p: Offset| fallback.borrow_mut().push(format!("fallback {} {}", p.x, p.y)))
+                            as Rc<dyn Fn(Offset)>),
+                    items = move |m: &MenuScope| {
+                        let (open, name) = (items.clone(), items.clone());
+                        m.Item(text = "Open".to_string(), on_click = move || open.borrow_mut().push("open".into()));
+                        m.Separator();
+                        m.Menu(
+                            text = "Sort".to_string(),
+                            content = move |sub: &MenuScope| {
+                                let name = name.clone();
+                                sub.Item(
+                                    text = "By name".to_string(),
+                                    on_click = move || name.borrow_mut().push("by name".into()),
+                                );
+                            },
+                        );
+                    },
+                ));
+            },
+        );
+    })))
+}
+
+/// (stage 20) The platform's own context menus through the app core (`KOMPOZ_HEADLESS_CONTEXT_MENUS=menu`): a
+/// right click hands the platform the menu after the app's step (its items as the tray's, the anchor in points),
+/// the platform's closing with an item (`Event::ContextMenuClosed`) runs its click; without menus of the
+/// platform's own the fallback is called, at the click in the box's coordinates. (The app dark by its night mode,
+/// the system light: the menu asked dark, the platform told the night mode as it is attached.)
+fn the_platforms_context_menu_goes_through_the_app_core() {
+    use kompoz_ui::night_mode::{NightMode, set_default_night_mode};
+    for shows in [true, false] {
+        set_default_night_mode(NightMode::Yes);
+        let ran: Seen = Rc::default();
+        let mut platform = HeadlessPlatform::new();
+        platform.set_option("KOMPOZ_SCRIPT", "wait 3; @Menus: rclick 40 60; wait 4; quit");
+        if shows {
+            platform.set_option("KOMPOZ_HEADLESS_CONTEXT_MENUS", "menu");
+        }
+        let shared = platform.shared();
+        let queue = platform.queue();
+        let mut windows = headless_windows(platform, &config(), &context_menu_window(ran.clone()));
+        assert!(windows.start());
+        let mut told = None;
+        loop {
+            for (id, e) in queue.take() {
+                windows.handle(id, &e);
+            }
+            windows.sync();
+            for core in windows.cores_mut() {
+                core.frame(None);
+            }
+            windows.sync();
+            if told.is_none()
+                && let Some((window, menu)) =
+                    shared.windows().into_iter().find_map(|(id, w)| w.context_menu.clone().map(|m| (id, m)))
+            {
+                // (as the platform tells it: from the window the menu was shown in)
+                windows.handle(window, &Event::ContextMenuClosed { id: menu.id, picked: Some(vec![2, 0]) });
+                told = Some(menu);
+            }
+            if windows.quitting() {
+                break;
+            }
+        }
+        let night_modes: Vec<Vec<NightMode>> = shared.windows().into_values().map(|w| w.night_modes).collect();
+        windows.quit();
+        set_default_night_mode(NightMode::FollowSystem);
+        assert!(!night_modes.is_empty() && night_modes.iter().all(|m| m == &[NightMode::Yes]), "{night_modes:?}");
+        if !shows {
+            assert!(told.is_none());
+            assert_eq!(*ran.borrow(), ["fallback 40 60"]);
+            continue;
+        }
+        let menu = told.expect("the platform shown the menu");
+        let (anchor, style, items) = (menu.anchor, menu.style, menu.items);
+        assert_eq!(style, kompoz_ui::context_menu::PlatformContextMenuStyle::Menu);
+        assert!(menu.dark, "the app's dark form, the system's light");
+        assert_eq!((anchor.left, anchor.top, anchor.width()), (40.0, 60.0, 0.0));
+        let texts: Vec<&str> = items.iter().map(|i| i.text.as_str()).collect();
+        assert_eq!(texts, ["Open", "", "Sort"]);
+        assert_eq!(items[1].kind, MenuItemKind::Separator);
+        assert_eq!(items[2].items[0].text, "By name");
+        assert_eq!(*ran.borrow(), ["by name"]);
+    }
+}
+
+/// (stage 20) Other apps' text actions through the app core (`KOMPOZ_HEADLESS_PROCESS_TEXT`): listed as the platform
+/// lists them, one run on an editable text handed to the platform of its window, the text the platform gives back
+/// (`Event::ProcessTextResult`, to that window) given to what ran it.
+fn text_actions_go_through_the_app_core() {
+    let ran: Seen = Rc::default();
+    let mut platform = HeadlessPlatform::new();
+    platform.set_option("KOMPOZ_SCRIPT", "wait 6; quit");
+    platform.set_option("KOMPOZ_HEADLESS_PROCESS_TEXT", "Translate=app/.Translate, Define=dict/.Define");
+    let shared = platform.shared();
+    let queue = platform.queue();
+    let r = ran.clone();
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        let r = r.clone();
+        Window(
+            on_close_request = || {},
+            title = "Actions".to_string(),
+            content = move |_: &FrameWindowScope| {
+                let (r, menu) = (r.clone(), kompoz_ui::context_menu::LocalPlatformContextMenu.current());
+                LaunchedEffect((), async move {
+                    let actions = menu.process_text_actions();
+                    r.borrow_mut().push(actions.iter().map(|a| a.label.as_str()).collect::<Vec<_>>().join(" "));
+                    let result = r.clone();
+                    let started = menu.process_text(&actions[0], "hello", true, move |text| {
+                        result.borrow_mut().push(format!("result {text}"))
+                    });
+                    r.borrow_mut().push(format!("started {started}"));
+                });
+            },
+        );
+    })));
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start());
+    let mut told = false;
+    loop {
+        for (id, e) in queue.take() {
+            windows.handle(id, &e);
+        }
+        windows.sync();
+        for core in windows.cores_mut() {
+            core.frame(None);
+        }
+        windows.sync();
+        if !told && let Some((window, id, ..)) = shared.processed_texts().first().cloned() {
+            windows.handle(window, &Event::ProcessTextResult { id, text: "merhaba".into() });
+            told = true;
+        }
+        if windows.quitting() {
+            break;
+        }
+    }
+    windows.quit();
+    let processed = shared.processed_texts();
+    assert_eq!(processed.len(), 1);
+    let (_, _, component, text, editable) = processed[0].clone();
+    assert_eq!((component.as_str(), text.as_str(), editable), ("app/.Translate", "hello", true));
+    assert_eq!(*ran.borrow(), ["Translate Define", "started true", "result merhaba"]);
+}
+
 /// A transparent window (`Window(transparent = true)`, Compose Desktop's): its pixels where the app draws nothing
 /// have no alpha (what is behind it shows), what it draws is as drawn; an opaque window's are white there. With
 /// `KOMPOZ_HEADLESS_SWAPCHAIN=1` the same through a swapchain (its composite alpha the transparent window's).
@@ -726,6 +929,8 @@ fn a_single_window_application_ends_with_its_window() {
         true,
         true,
         false,
+        kompoz_ui::window::WindowBackdrop::None,
+        kompoz_ui::window::WindowFrameStyle::None,
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(move |scope: &SingleWindowApplicationScope| {
@@ -740,6 +945,67 @@ fn a_single_window_application_ends_with_its_window() {
     assert!(seen.borrow().iter().any(|t| t == "Solo"), "its scope's window: {:?}", seen.borrow());
     assert!(!never.exists(), "the window's close ended the app");
     assert!(shared.window_titled("Solo").is_none());
+}
+
+#[kompozable]
+fn DoubleClickable(seen: Seen) {
+    let (single, double, long) = (seen.clone(), seen.clone(), seen.clone());
+    Box(
+        modifier = Modifier.fill_max_size().background(Color::White).combined_clickable(
+            on_long_click = Some(Rc::new(move || long.borrow_mut().push("long".into()))),
+            on_double_click = Some(Rc::new(move || double.borrow_mut().push("double".into()))),
+            on_click = move || single.borrow_mut().push("click".into()),
+        ),
+        content = || {},
+    );
+}
+
+/// (stage 20) An app of windows' script in real time (`realtime`, the app's command) clicking a double-clickable in
+/// its window (a file manager's item, with a long click too): a click once the double tap's timeout passed; two
+/// clicks 100 ms apart a double click, 500 ms apart two clicks — the window's commands in real time too (before,
+/// it took what the app handed it on its own script's virtual clock, its clicks at its last frame's time).
+fn a_realtime_scripts_click_in_a_window_is_a_click() {
+    let clicks = |script: &str| -> Vec<String> {
+        let seen: Seen = Rc::default();
+        let s = seen.clone();
+        let content = kompoz_platform::app::single_window_content(
+            WindowState::new(
+                WindowPlacement::Floating,
+                false,
+                WindowPosition::PlatformDefault,
+                DpSize(Dp(200.0), Dp(200.0)),
+            ),
+            true,
+            "Files".to_string(),
+            None,
+            false,
+            false,
+            true,
+            true,
+            true,
+            false,
+            kompoz_ui::window::WindowBackdrop::None,
+            kompoz_ui::window::WindowFrameStyle::None,
+            Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
+            Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
+            Rc::new(move |_: &SingleWindowApplicationScope| {
+                let s = s.clone();
+                kompozable_block!({
+                    DoubleClickable(s.clone());
+                });
+            }),
+        );
+        run(AppContent::Application(Rc::new(content)), script, &[]);
+        seen.take()
+    };
+    assert_eq!(clicks("wait 3; click 70 70; wait 30; quit"), ["click"], "virtual time");
+    assert_eq!(clicks("wait 3; realtime; click 70 70; wait 40; quit"), ["click"], "real time");
+    assert_eq!(clicks("wait 3; realtime; click 70 70; sleep 600; quit"), ["click"], "real time, idle");
+    assert_eq!(clicks("wait 3; realtime; sleep 500; click 70 70; wait 40; quit"), ["click"], "after a while");
+    // (each click at the time it runs: before, the window's were at the last frame's time — its virtual clock's
+    // from before `realtime` —, the two of them seconds apart on the double tap's clock)
+    assert_eq!(clicks("wait 3; realtime; click 70 70; sleep 100; click 70 70; sleep 600; quit"), ["double"]);
+    assert_eq!(clicks("wait 3; realtime; click 70 70; sleep 500; click 70 70; sleep 600; quit"), ["click", "click"]);
 }
 
 /// On a display a window frames at its own pace (at the compositor's beat), the app's root as often as it likes:
@@ -759,6 +1025,8 @@ fn an_app_of_windows_quits_after_its_windows_shots() {
         true,
         true,
         false,
+        kompoz_ui::window::WindowBackdrop::None,
+        kompoz_ui::window::WindowFrameStyle::None,
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(move |_: &SingleWindowApplicationScope| {
@@ -850,6 +1118,163 @@ fn an_app_of_windows_lists_its_windows_pipelines() {
     assert!(by_main.is_subset(&by_window), "the window listed what the main window did: {by_main:?} {by_window:?}");
 }
 
+/// (stage 20) A script's `key F11` (in any case) reaches the app's own F11 handling, which takes its main window full
+/// screen through `LocalWindowFullscreen` and back: the headless window fills its screen (`KOMPOZ_HEADLESS_SCREEN`)
+/// and has its size back, the content reading both (its full screen, its window's size) as on a display; a key the
+/// script doesn't know (an error in the log) does nothing.
+fn f11_takes_the_main_window_full_screen_and_back() {
+    let seen: Seen = Rc::default();
+    let s = seen.clone();
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        let fullscreen = LocalWindowFullscreen.current();
+        let size = kompoz_ui::platform::LocalWindowInfo.current().container_size();
+        s.borrow_mut().push(format!("{} {}x{}", fullscreen.is_fullscreen(), size.width, size.height));
+        let focus = remember(kompoz_ui::focus::FocusRequester::new);
+        let f = focus.clone();
+        LaunchedEffect((), async move {
+            f.request_focus();
+        });
+        let on_key = move |e: &kompoz_ui::input::KeyEvent| {
+            let f11 = e.key == Key::F11 && e.r#type == kompoz_ui::input::KeyEventType::KeyDown;
+            if f11 {
+                fullscreen.toggle();
+            }
+            f11
+        };
+        Box(modifier = Modifier.fill_max_size().focus_requester(&focus).focusable().on_key_event(on_key));
+    })));
+    let script = "wait 3; key F11; wait 3; key Hyper+F11; wait 3; key f11; wait 3; quit";
+    run(content, script, &[("KOMPOZ_HEADLESS_SCREEN", "800x600")]);
+    // (the content's state comes a frame before the window's size: those frames between left out)
+    let mut seen: Vec<String> =
+        seen.borrow().iter().filter(|s| *s == "false 300x200" || *s == "true 800x600").cloned().collect();
+    seen.dedup();
+    assert_eq!(seen, ["false 300x200", "true 800x600", "false 300x200"], "full screen and back, once each");
+}
+
+/// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`): given to the platform as the window
+/// opens and as it changes, its corners the window's own (`corner_radius`: one radius for all of its shape); what the content reads of it (`LocalWindowBackdrop`) follows the platform — blurred while
+/// its compositor blurs, not once its blur is turned off —; an opaque window's backdrop is left out (nothing given,
+/// nothing blurred).
+fn a_windows_backdrop_follows_the_compositor() {
+    let backdrop = mutable_state_of(WindowBackdrop::Blur);
+    let seen: Seen = Rc::default();
+    let (b, s) = (backdrop.clone(), seen.clone());
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        for (title, transparent) in [("Glass", true), ("Plain", false)] {
+            let s = s.clone();
+            Window(
+                on_close_request = || {},
+                title = title.to_string(),
+                undecorated = true,
+                transparent = transparent,
+                corner_radius = Dp(12.0),
+                backdrop = b.get(),
+                state = remember_window_state(size = DpSize(Dp(100.0), Dp(80.0))),
+                content = move |_: &FrameWindowScope| {
+                    let info = LocalWindowBackdrop.current();
+                    let line = format!("{title}: {} {:?}", info.is_blurred(), info.backdrop().material);
+                    let s = s.clone();
+                    SideEffect(move || s.borrow_mut().push(line.clone()));
+                    Box(modifier = Modifier.fill_max_size());
+                },
+            );
+        }
+    })));
+    let platform = HeadlessPlatform::new();
+    let shared = platform.shared();
+    let queue = platform.queue();
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start(), "the app starts");
+    let mut step = || {
+        for _ in 0..3 {
+            for (id, e) in queue.take() {
+                windows.handle(id, &e);
+            }
+            windows.sync();
+            for core in windows.cores_mut() {
+                core.frame(None);
+            }
+            windows.sync();
+        }
+        let last = |title: &str| seen.borrow().iter().rev().find(|l| l.starts_with(title)).cloned().unwrap_or_default();
+        (last("Glass"), last("Plain"))
+    };
+    // No compositor blur yet: asked for, not blurred; the opaque window's left out.
+    assert_eq!(step(), ("Glass: false Some(Blur)".to_string(), "Plain: false None".to_string()));
+    let glass = shared.window_titled("Glass").unwrap();
+    assert_eq!((glass.backdrop, glass.corner_radius), (WindowBackdrop::Blur, Dp(12.0)));
+    assert_eq!(shared.window_titled("Plain").unwrap().backdrop, WindowBackdrop::None);
+    // The compositor blurs, then no longer (its blur effect turned off), then again.
+    shared.set_blurs(true);
+    assert_eq!(step(), ("Glass: true Some(Blur)".to_string(), "Plain: false None".to_string()));
+    shared.set_blurs(false);
+    assert_eq!(step().0, "Glass: false Some(Blur)");
+    shared.set_blurs(true);
+    assert_eq!(step().0, "Glass: true Some(Blur)");
+    // Another backdrop: given to the platform; none: nothing blurred.
+    backdrop.set(WindowBackdrop::Mica);
+    assert_eq!(step().0, "Glass: true Some(Mica)");
+    assert_eq!(shared.window_titled("Glass").unwrap().backdrop, WindowBackdrop::Mica);
+    backdrop.set(WindowBackdrop::None);
+    assert_eq!(step().0, "Glass: false None");
+    assert_eq!(shared.window_titled("Glass").unwrap().backdrop, WindowBackdrop::None);
+    windows.quit();
+}
+
+/// (stage 20) A window's frame style (KompozR's `Window(frameStyle = WindowFrameStyle(…))`): its rounded corners, its
+/// shadow, its backdrop and its resize band given to the platform as one, each part over the window's own parameter
+/// (`shadow` none in the style: the window's own); no style: the parameters as they are.
+fn a_windows_frame_style_shapes_it() {
+    let own = ShapeShadow::new(Dp(6.0), Dp(0.0), DpOffset::Zero, Color::Black, None, 0.5, BlendMode::SrcOver);
+    let o = own.clone();
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        Window(
+            on_close_request = || {},
+            title = "Styled".to_string(),
+            undecorated = true,
+            transparent = true,
+            shadow = Some(o.clone()),
+            frame_style = WindowFrameStyle(
+                corner_radius = Dp(14.0),
+                shadow = None,
+                backdrop = WindowBackdrop::Blur,
+                resize_band = false,
+            ),
+            state = remember_window_state(size = DpSize(Dp(100.0), Dp(80.0))),
+            content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size()),
+        );
+        Window(
+            on_close_request = || {},
+            title = "Own".to_string(),
+            undecorated = true,
+            transparent = true,
+            corner_radius = Dp(6.0),
+            state = remember_window_state(size = DpSize(Dp(100.0), Dp(80.0))),
+            content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size()),
+        );
+    })));
+    let platform = HeadlessPlatform::new();
+    let shared = platform.shared();
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start(), "the app starts");
+    for _ in 0..3 {
+        windows.sync();
+        for core in windows.cores_mut() {
+            core.frame(None);
+        }
+    }
+    let styled = shared.window_titled("Styled").expect("the styled window");
+    assert_eq!(styled.corner_radius, Dp(14.0), "the style's radius");
+    assert_eq!(styled.backdrop, WindowBackdrop::Blur, "the style's backdrop");
+    assert_eq!(styled.shadow, Some(own), "the window's own shadow where the style gives none");
+    assert!(!styled.resize_band, "no band of KompozR's");
+    let plain = shared.window_titled("Own").expect("the other window");
+    assert_eq!((plain.corner_radius, plain.backdrop, plain.shadow.is_none()), (Dp(6.0), WindowBackdrop::None, true));
+    assert!(plain.resize_band, "the band by default");
+    windows.quit();
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -861,6 +1286,7 @@ fn main() {
         }
     }
     let tests: &[(&str, fn())] = &[
+        ("a_realtime_scripts_click_in_a_window_is_a_click", a_realtime_scripts_click_in_a_window_is_a_click),
         (
             "a_window_opens_draws_with_the_callers_locals_and_closes",
             a_window_opens_draws_with_the_callers_locals_and_closes,
@@ -871,26 +1297,20 @@ fn main() {
         ("an_application_ends_with_exit_or_its_last_window", an_application_ends_with_exit_or_its_last_window),
         ("a_secure_window_and_those_it_opened", a_secure_window_and_those_it_opened),
         ("a_window_in_a_window_opens_too", a_window_in_a_window_opens_too),
+        ("an_application_copies_with_no_window_open", an_application_copies_with_no_window_open),
         ("a_disabled_windows_press_is_called_off", a_disabled_windows_press_is_called_off),
         ("a_windows_menu_bar_is_drawn_and_driven", a_windows_menu_bar_is_drawn_and_driven),
         ("a_menu_bar_the_platform_shows", a_menu_bar_the_platform_shows),
+        ("the_platforms_context_menu_goes_through_the_app_core", the_platforms_context_menu_goes_through_the_app_core),
+        ("text_actions_go_through_the_app_core", text_actions_go_through_the_app_core),
         ("a_transparent_window_shows_what_is_behind_it", a_transparent_window_shows_what_is_behind_it),
+        ("a_windows_backdrop_follows_the_compositor", a_windows_backdrop_follows_the_compositor),
+        ("a_windows_frame_style_shapes_it", a_windows_frame_style_shapes_it),
         ("a_single_window_application_ends_with_its_window", a_single_window_application_ends_with_its_window),
         ("an_app_of_windows_quits_after_its_windows_shots", an_app_of_windows_quits_after_its_windows_shots),
+        ("f11_takes_the_main_window_full_screen_and_back", f11_takes_the_main_window_full_screen_and_back),
         // (last: it sets the process's cache directory)
         ("an_app_of_windows_lists_its_windows_pipelines", an_app_of_windows_lists_its_windows_pipelines),
     ];
-    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
-    let mut failed = 0;
-    for (name, test) in tests {
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        let ok = std::panic::catch_unwind(test).is_ok();
-        failed += usize::from(!ok);
-        println!("{} {name}", if ok { "ok    " } else { "FAILED" });
-    }
-    if failed > 0 {
-        std::process::exit(1);
-    }
+    kompoz_test_runner::run(tests);
 }

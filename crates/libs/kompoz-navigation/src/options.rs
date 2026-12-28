@@ -1,6 +1,10 @@
 //! How a navigation goes (Compose's `NavOptions`, `NavOptions.Builder`, `navOptions { … }`, `NavOptionsBuilder`,
 //! `PopUpToBuilder`): popping the back stack down to a destination first (and it too, saving what is popped),
 //! not stacking a second copy of the top destination, bringing back a saved stack.
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/navigation/NavOptions.android.kt` (Copyright 2024
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::destination::create_route;
 use crate::java::string_hash;

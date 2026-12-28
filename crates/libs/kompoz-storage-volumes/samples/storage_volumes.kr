@@ -1,0 +1,35 @@
+// Samples of kompoz-storage-volumes: the device's storage volumes listed, and their mounting and removal heard.
+package dev.kompozr.storage.volumes.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.storage.volumes.*
+import dev.kompozr.ui.*
+
+@Sample(rememberStorageVolumes)
+@Kompozable
+fun RememberStorageVolumesSample() {
+    val volumes by rememberStorageVolumes()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (volume in volumes) {
+            val usedFraction = if (volume.totalBytes > 0) 1f - volume.freeBytes.toFloat() / volume.totalBytes else 0f
+            Text(volume.description + if (volume.isRemovable) " (removable)" else "")
+            LinearProgressIndicator(progress = { usedFraction }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Sample(StorageVolumeChangeHandler)
+@Kompozable
+fun StorageVolumeChangeHandlerSample() {
+    var last by remember { mutableStateOf("Insert a USB drive or an SD card") }
+    StorageVolumeChangeHandler { change ->
+        last = when (change) {
+            is StorageVolumeChange.Mounted -> "${change.volume.description} is ready"
+            is StorageVolumeChange.Unmounted -> "${change.volume.description} was removed"
+            is StorageVolumeChange.Changed -> "${change.volume.description} changed"
+        }
+    }
+    Text(last)
+}

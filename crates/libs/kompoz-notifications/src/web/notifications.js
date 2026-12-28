@@ -28,15 +28,22 @@ class WebNotificationsPart {
         return this.notifications;
     }
 
-    notify(id, title, body, silent) {
+    // (stage 20) The app's icon on the web: the page's (its `<link rel="icon">`), where it has one.
+    pageIcon() {
+        const link = typeof document !== "undefined" && document.querySelector('link[rel~="icon"]');
+        return (link && link.href) || "";
+    }
+
+    // `icon`: the notification's own picture (a data: URL), else the page's icon.
+    notify(id, title, body, silent, icon) {
         if (this.notifyPermission() !== 1) return;
-        this.notifier().show(id, title, body, !silent);
+        this.notifier().show(id, title, body, !silent, icon || this.pageIcon());
     }
 
     // The library's imports (`s`: a string of the module's memory).
     webNotificationsImports(s) {
         return {
-            web_notify: (id, tp, tl, bp, bl, silent) => this.notify(id, s(tp, tl), s(bp, bl), silent),
+            web_notify: (id, tp, tl, bp, bl, silent, ip, il) => this.notify(id, s(tp, tl), s(bp, bl), silent, s(ip, il)),
             web_notify_close: (id) => this.notifications && this.notifications.close(id),
             web_notify_end: (id) => this.notifications && this.notifications.end(id),
             web_notify_permission: () => this.notifyPermission(),
@@ -60,7 +67,8 @@ class WebNotificationsPart {
 // notifications have actions) and no progress bar: the progress is the text's, each update a notification shown again
 // under the tag, silently (`renotify: false`: replaced in place, without a sound or a banner of its own; Chrome on
 // Windows puts it in the notification center without popping it up). Only a first showing (where the app asks:
-// `loud`) is told to the user.
+// `loud`) is told to the user. (stage 20) Its `icon`: the notification's own picture, else the page's icon (none:
+// the browser's own).
 //
 // - Updates gathered: shown at most once a NOTIFY_INTERVAL by id, the last always (an update waits for the rest of the
 //   interval, the newer one waiting replacing it; a first showing waits for the turn's end, so that a job begun and
@@ -97,15 +105,15 @@ export class WebNotifications {
         return it;
     }
 
-    // Notification `id` shown with `title` and `body`; `loud`: told to the user (a first showing), else in place of
-    // the one there, silently.
-    show(id, title, body, loud) {
+    // Notification `id` shown with `title`, `body` and `icon` (a URL; empty: none); `loud`: told to the user (a first
+    // showing), else in place of the one there, silently.
+    show(id, title, body, loud, icon = "") {
         const it = this.of(id);
         // (shown again after its end: kept)
         this.clearTimer(it.closing);
         it.closing = 0;
         it.ending = false;
-        it.pending = { title, body, loud: loud || !!(it.pending && it.pending.loud) };
+        it.pending = { title, body, icon, loud: loud || !!(it.pending && it.pending.loud) };
         if (!it.wait) {
             const wait = Math.max(0, it.shownAt + NOTIFY_INTERVAL - this.now());
             it.wait = this.setTimer(() => this.flush(id), wait);
@@ -121,7 +129,9 @@ export class WebNotifications {
         if (p) {
             it.shownAt = this.now();
             try {
-                const n = this.create(p.title, { body: p.body, tag: `kompoz-${id}`, silent: !p.loud, renotify: false });
+                const options = { body: p.body, tag: `kompoz-${id}`, silent: !p.loud, renotify: false };
+                if (p.icon) options.icon = p.icon;
+                const n = this.create(p.title, options);
                 n.onclick = () => this.clicked(id);
                 n.onclose = () => it.made.delete(n);
                 it.made.add(n);

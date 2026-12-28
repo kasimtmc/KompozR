@@ -256,9 +256,16 @@ impl Gen<'_, '_> {
                 out
             }
             _ => {
-                let f = self.expr(callee).ts;
+                // ((stage 20) a function value called where it is written — `{ files().size }()` —: what it gives
+                // is its result's type, as a call of a local holding it is)
+                let f = self.expr(callee);
+                let ret = match f.ty.non_null() {
+                    Ty::Fun(ft) if !ft.suspend => ft.ret,
+                    _ => Ty::Unknown,
+                };
+                let f = f.ts;
                 let vals: Vec<TokenStream> = list.iter().map(|a| self.loose_arg(a)).collect();
-                Out::plain(quote_spanned!(span=> (#f)(#(#vals),*)), Ty::Unknown)
+                Out::plain(quote_spanned!(span=> (#f)(#(#vals),*)), ret)
             }
         };
         self.call_type_args.pop();
@@ -284,6 +291,14 @@ impl Gen<'_, '_> {
         let op = Ident { name: name.to_string(), loc, backticked: false };
         let args: Vec<ArgRef> =
             values.iter().map(|e| ArgRef { name: None, value: ArgValue::Expr(e), spread: false, loc: e.loc }).collect();
+        // ((stage 20) a receiver binding looser than `.` in parentheses: `(1 + 2).join(3)` of `1 + 2 join 3`)
+        let paren;
+        let receiver = if super::operators::binds_loosely(receiver) {
+            paren = Expr { kind: ExprKind::Paren(Box::new(receiver.clone())), loc: receiver.loc };
+            &paren
+        } else {
+            receiver
+        };
         let outer = self.callee_loc.replace(loc);
         let out = self.member_call(receiver, false, &op, &args, loc);
         self.callee_loc = outer;
@@ -333,6 +348,15 @@ impl Gen<'_, '_> {
             "mapOf" | "emptyMap" => quote_spanned!(span=> #kt::KtMap<#a0, #a1>),
             // ((stage 14 LISTS) the shared mutable ones)
             "mutableListOf" | "arrayListOf" => quote_spanned!(span=> #kt::MutableList<#a0>),
+            // ((stage 20) Java's `ArrayList<String>()`, `ArrayList<String>(16)`, `ArrayList<String>(names)`)
+            "ArrayList" if !self.user_class_hides_api(name) => quote_spanned!(span=> #kt::MutableList<#a0>),
+            // (and `HashSet<String>(names)`, `LinkedHashMap<String, Int>(16, 0.75f)`)
+            "HashSet" | "LinkedHashSet" if !self.user_class_hides_api(name) => {
+                quote_spanned!(span=> #kt::MutableSet<#a0>)
+            }
+            "HashMap" | "LinkedHashMap" if !self.user_class_hides_api(name) => {
+                quote_spanned!(span=> #kt::MutableMap<#a0, #a1>)
+            }
             "mutableSetOf" | "hashSetOf" | "linkedSetOf" => quote_spanned!(span=> #kt::MutableSet<#a0>),
             "mutableMapOf" | "hashMapOf" | "linkedMapOf" => quote_spanned!(span=> #kt::MutableMap<#a0, #a1>),
 
@@ -341,11 +365,15 @@ impl Gen<'_, '_> {
             // (WP8) An API function of one type parameter its result names (`rememberListDetailPaneScaffoldNavigator<Int>()`:
             // `Rc<dyn ThreePaneScaffoldNavigator<T>>`): the result typed with the argument — a named builder call
             // takes no turbofish.
+            // (not a class or function of the file's own, which its generics type)
+            _ if self.user_class(name).is_some() || self.file.function(name).is_some() || self.is_local(name) => {
+                return out;
+            }
             _ => match generic_result_of(name, args.len()) {
                 Some(ret) => {
                     let typed = substitute_type_param(&ret, &a0.to_string());
                     match typed.parse::<TokenStream>() {
-                        Ok(t) => quote_spanned!(span=> #t),
+                        Ok(t) => self.api_paths(t, span),
                         Err(_) => return out,
                     }
                 }
@@ -383,6 +411,14 @@ impl Gen<'_, '_> {
                 .find_map(|s| s.get(&n.name))
                 .is_some_and(|l| !matches!(l.ty, Ty::Fun(_) | Ty::Unknown) && !l.kept_closure)
         };
+        // ((stage 20) the app's struct of Kotlin's properties: Kotlin's data class constructor, a struct literal)
+        if !self.is_local(&n.name)
+            && self.user_class(&n.name).is_none()
+            && self.file.function(&n.name).is_none()
+            && let Some(rec) = super::resolve::record_of(&n.name)
+        {
+            return self.record_value(rec, None, args, loc);
+        }
         if self.is_local(&n.name) && !(not_invocable(self) && member_named(self)) {
             let l = self.local(&n.name).expect("a local");
             let i = ident(&l.rust, nspan);
@@ -466,7 +502,10 @@ impl Gen<'_, '_> {
                         (Some(ArgRef { value: ArgValue::Expr(e), .. }), _) if params.get(k) == Some(&Ty::String) => {
                             vals.push(self.value_want(e, Want { str_ok: false, ..Want::default() }))
                         }
-                        (Some(a), _) => vals.push(self.with_label(&n.name, |me| me.loose_arg(a))),
+                        (Some(a), _) => {
+                            let to = params.get(k).cloned();
+                            vals.push(self.with_label(&n.name, |me| me.int_arg(a, to.as_ref())))
+                        }
                         (None, Some(d)) => vals.push(self.value(d)),
                         (None, None) => self.error(loc, format!("`{}` needs `{}`", n.name, p.name.name)),
                     }
@@ -479,7 +518,21 @@ impl Gen<'_, '_> {
                 return Out::plain(call, ret);
             }
             let mut vals = Vec::new();
-            if let Some(r) = receiver {
+            // ((stage 20) its receiver given as its first argument, `f(c)` for `f: C.() -> R`: lent as the closure takes
+            // it, `&mut` — `&` for a style scope —, of a copy of the value, Kotlin's reference to the object)
+            let mut args = args;
+            if let Some(r) = &receiver
+                && args.len() == params.len() + 1
+                && let Some(ArgRef { value: ArgValue::Expr(first), name: None, .. }) = args.first()
+            {
+                let v = self.value(first);
+                vals.push(if self.lent_scope_name(r) {
+                    quote_spanned!(span=> &#v)
+                } else {
+                    quote_spanned!(span=> &mut #v)
+                });
+                args = &args[1..];
+            } else if let Some(r) = receiver {
                 // (its receiver: the implicit one of that type, or the innermost)
                 let label = self.receivers.iter().rev().find(|x| x.ty == r).and_then(|x| x.labels.first().cloned());
                 if let Some(x) = self.receiver(label.as_deref()) {
@@ -510,8 +563,10 @@ impl Gen<'_, '_> {
                     ),
                     (ArgValue::Expr(e), Some(to)) if to.is_number() && !a.value.is_lambda() => {
                         let from = self.peek_ty(e);
-                        let v = self.value(e);
-                        self.kotlin_number(v, &from, to, span)
+                        let o = self.expr(e);
+                        let literal = o.kind == OutKind::IntLit;
+                        let v = self.finish(o, Want::default(), e.loc);
+                        self.kotlin_number(v, &from, to, literal, span)
                     }
                     // (an interface's value — `navigateTo: (NavKey) -> Unit` given `Dashboard()` —: the shared trait
                     // object Rust holds it as)
@@ -519,6 +574,35 @@ impl Gen<'_, '_> {
                         let ptr = trait_object(t).expect("a trait");
                         let v = self.loose_arg(a);
                         self.shared_value(v, a, Some(&format!("{ptr}<dyn {t}>")), span)
+                    }
+                    // ((stage 20) a lambda given to a parameter of a function type — `label("ad") { "-$it" }` of a
+                    // `(String, (Int) -> String) -> Unit` —: its parameters typed as the function type's, kept (a
+                    // closure's parameter holds it), shared: a closure's parameter of a function type is an `Rc<dyn Fn…>`)
+                    (_, Some(Ty::Fun(ft))) if a.value.is_lambda() && ft.receiver.is_none() => {
+                        let info = LInfo {
+                            kind: index::LambdaKind::Fn,
+                            inputs: ft.params.iter().map(|p| self.rust_of_ty(p, span).to_string()).collect(),
+                            output: if ft.ret == Ty::Unit {
+                                "()".to_string()
+                            } else {
+                                self.rust_of_ty(&ft.ret, span).to_string()
+                            },
+                            receiver: None,
+                            receiver_value: None,
+                            suspend: ft.suspend,
+                            boxed: false,
+                            stored: true,
+                            measure_policy: false,
+                            typed: true,
+                            twin: false,
+                            file_inline: false,
+                            snapshot_block: false,
+                            crossinline: None,
+                        };
+                        let l = a.value.lambda().expect("a lambda");
+                        let label = n.name.clone();
+                        let closure = self.lambda_for(l, Some(&info), Some(&label), false);
+                        quote_spanned!(span=> ::std::rc::Rc::new(#closure))
                     }
                     // (its lambda labeled with its name: `return@f`)
                     _ => self.with_label(&n.name, |me| me.loose_arg(a)),
@@ -667,24 +751,36 @@ impl Gen<'_, '_> {
             if !items.is_empty()
                 && let Some(c) = self.choose(&items, args, loc)
             {
-                let name = ident(&c.rust, nspan);
-                return self.emit(&c, Target::Path(quote!(#name), c.rust.clone()), args, loc, &n.name);
+                let name = match c.item {
+                    Some(item) => self.item_path(item, nspan),
+                    None => {
+                        let i = ident(&c.rust, nspan);
+                        quote!(#i)
+                    }
+                };
+                return self.emit(&c, Target::Path(name, c.rust.clone()), args, loc, &n.name);
             }
         }
         // The index's functions (and overloaded constructors: `Color(…)`); a fun interface's SAM constructor before its
         // other functions of that name, which take no lambda (`Style { … }` beside `Style(style1, style2)`).
         let sam =
             matches!(args, [a] if a.name.is_none() && a.value.lambda().is_some()) && fun_interface(&n.name).is_some();
-        let mut items: Vec<&'static crate::index::Item> = free_functions(&n.name).collect();
+        // ((stage 20) of a name several crates have, the one's the file's name means: its import's, else the
+        // prelude's)
+        let mut items: Vec<&'static crate::index::Item> = self.in_scope(&n.name, free_functions(&n.name).collect());
         // ((stage 16) a nested class's constructor by its own name only where Kotlin sees that name: `Stroke(…)`
-        // outside `RatingStyle` is the API's, not `RatingStyle.Stroke`'s)
+        // outside `RatingStyle` is the API's, not `RatingStyle.Stroke`'s; ((stage 20) and where Kotlin's name means the
+        // user's class, the API's of that name hidden: `Slot(2.5)` in the class nesting `Slot`, not kompoz-runtime's
+        // `linked::Slot`)
+        let own_class = self.user_class_hides_api(&n.name);
         items.retain(|i| {
-            !i.krate.is_empty()
-                || self
-                    .classes
-                    .classes
-                    .get(i.rust)
-                    .is_none_or(|c| !c.kotlin.contains('.') || c.kotlin == n.name || self.nested_seen(c))
+            if !i.krate.is_empty() {
+                return !own_class;
+            }
+            self.classes
+                .classes
+                .get(i.rust)
+                .is_none_or(|c| !c.kotlin.contains('.') || c.kotlin == n.name || self.nested_seen(c))
         });
         if !items.is_empty() && !sam && items.iter().any(|i| i.has(crate::index::flags::OVERLOADED)) {
             return self.overloaded(&n.name, items[0], args, loc);
@@ -695,7 +791,7 @@ impl Gen<'_, '_> {
         // one, else as written)
         let functions = !items.is_empty();
         if !sam {
-            items.extend(constructor_overloads(&n.name));
+            items.extend(constructor_overloads(&n.name).filter(|i| !own_class || i.krate.is_empty()));
         }
         let chosen = if functions { None } else { self.choose_quiet(&items, args) };
         if !items.is_empty() && !sam && (functions || chosen.is_some()) {
@@ -715,10 +811,15 @@ impl Gen<'_, '_> {
                         quote_spanned!(span=> #kt::#owner::#name)
                     }
                 } else if !item.owner.is_empty() {
-                    let owner = ident(item.owner, nspan);
+                    // ((stage 20) a type the prelude doesn't bring into scope by its path)
+                    let owner = self.crate_qualified(item.owner, item.krate, nspan).unwrap_or_else(|| {
+                        let o = ident(item.owner, nspan);
+                        quote!(#o)
+                    });
                     quote_spanned!(span=> #owner::#name)
                 } else {
-                    quote!(#name)
+                    // ((stage 20) a function the prelude doesn't bring into scope by its path)
+                    self.item_path(item, nspan)
                 };
                 return self.emit(&c, Target::Path(path, c.rust.clone()), args, loc, &n.name);
             }
@@ -775,13 +876,6 @@ impl Gen<'_, '_> {
             });
         }
         let ty = if is_pascal(&n.name) { Ty::named(&n.name) } else { Ty::Unknown };
-        // (WP5: sheets) A corner shape of four corners, `RoundedCornerShape(0.dp, 24.dp, 24.dp, 0.dp)`: its
-        // four-corner constructor (the function of its name takes one size for all four).
-        const CORNER_SHAPES: [&str; 4] =
-            ["RoundedCornerShape", "CutCornerShape", "AbsoluteRoundedCornerShape", "AbsoluteCutCornerShape"];
-        if CORNER_SHAPES.contains(&n.name.as_str()) && args.len() == 4 && args.iter().all(|a| a.name.is_none()) {
-            return Out::plain(quote_spanned!(span=> #name::new(#(#vals),*)), ty);
-        }
         Out::plain(quote_spanned!(span=> #name(#(#vals),*)), ty)
     }
 
@@ -793,6 +887,9 @@ impl Gen<'_, '_> {
         }
         if n.name == "mutableStateOf" && !self.is_local(&n.name) && self.file.function(&n.name).is_none() {
             return Some(self.mutable_state_of(n, args, loc));
+        }
+        if n.name == "retain" && !self.is_local(&n.name) && self.file.function(&n.name).is_none() {
+            return self.retain_observer(n, args, loc);
         }
         let keyed = match n.name.as_str() {
             "remember" => "rememberKeyed",
@@ -818,6 +915,44 @@ impl Gen<'_, '_> {
         };
         let ret = lambda.and_then(|a| a.value.lambda()).map(|l| self.peek_block(&l.body)).unwrap_or(Ty::Unknown);
         let ts = self.identified(quote_spanned!(span=> #name(#keys_ts, #init)), loc, true);
+        Some(Out::plain(ts, ret))
+    }
+
+    /// (stage 20) `retain { … }` (and `retain(keys) { … }`) of a value that is a `RetainObserver` (a class of the
+    /// text implementing it, or an API type that does): the runtime's `retain_observer` (`retain_observer_keyed`),
+    /// which tells it of its retention as Compose's `retain` does; the value given back the retained one's clone (a
+    /// class's object: the same object). None for another value: the index's `retain`.
+    fn retain_observer(&mut self, n: &Ident, args: &[ArgRef], loc: Loc) -> Option<Out> {
+        let span = self.span(loc);
+        let lambda = args.iter().find(|a| a.value.is_lambda())?;
+        let ret = self.peek_block(&lambda.value.lambda()?.body);
+        let observer = match &ret {
+            Ty::Named(t, _) => match self.user_class(t).map(|c| c.rust.clone()) {
+                Some(rust) => self.decl_of(&rust).is_some_and(|d| {
+                    self.ancestors(&d)
+                        .iter()
+                        .any(|a| matches!(&a.kind, super::hierarchy::SuperKind::Api(r) if r == "RetainObserver"))
+                }),
+                None => crate::index::api_subtype(t, "RetainObserver"),
+            },
+            _ => false,
+        };
+        if !observer {
+            return None;
+        }
+        let keys: Vec<&ArgRef> = args.iter().filter(|a| !a.value.is_lambda() && a.name.is_none()).collect();
+        let kotlin = if keys.is_empty() { "retainObserver" } else { "retainObserverKeyed" };
+        let item = *free_functions(kotlin).collect::<Vec<_>>().first()?;
+        let c = Callee::from_item(item);
+        let name = ident(item.rust, self.span(n.loc));
+        let init = self.arg_value(lambda, c.params.last(), false);
+        let call = if keys.is_empty() {
+            quote_spanned!(span=> #name(#init))
+        } else {
+            let keys_ts = self.keys_tuple(&keys, span);
+            quote_spanned!(span=> #name(#keys_ts, #init))
+        };
+        let ts = self.identified(quote_spanned!(span=> ::core::clone::Clone::clone(&*#call)), loc, true);
         Some(Out::plain(ts, ret))
     }
 
@@ -929,12 +1064,31 @@ impl Gen<'_, '_> {
                 }
                 _ => self.loose_arg(a),
             };
+            // ((stage 20) an integer of another integer type than the overload's parameter — `TextRange(start, end)`
+            // of `usize`s, its `Int`s —: converted as `int_convert` does)
+            let v = match a.value {
+                ArgValue::Expr(e) if !matches!(&e.kind, ExprKind::Number(n) if n.kind == NumberKind::Int) => {
+                    let from = self.peek_ty(e);
+                    match self.int_convert(v.clone(), &from, &Ty::from_rust(p.ty), span) {
+                        Some(c) => c,
+                        None => v,
+                    }
+                }
+                _ => v,
+            };
             let v = if p.ty.starts_with('&') { quote_spanned!(span=> &#v) } else { v };
             vals[at] = Some(v);
         }
         let vals: Vec<TokenStream> =
             vals.into_iter().map(|v| v.unwrap_or_else(|| quote_spanned!(span=> ::core::unreachable!()))).collect();
-        let name = ident(f.rust, span);
+        // ((stage 20) a kt shim's by its path, as its other functions are: Java's `ArrayList(…)`, `kt::ArrayList`)
+        let name = if f.krate == "kompoz_runtime" && f.module.starts_with("kt") {
+            let kt = self.kt(span);
+            let i = ident(f.rust, span);
+            quote_spanned!(span=> #kt::#i)
+        } else {
+            self.item_path(f, span)
+        };
         let arg = if vals.len() == 1 { vals[0].clone() } else { quote_spanned!(span=> (#(#vals),*)) };
         Out::plain(quote_spanned!(span=> #name(#arg)), ret)
     }
@@ -945,6 +1099,22 @@ impl Gen<'_, '_> {
         let span = self.span(loc);
         let nspan = self.span(name.loc);
         let kt = self.kt(span);
+        // ((stage 20) a local of a receiver function type called on a value, `c.f()` for `f: C.() -> R`: Kotlin's
+        // `f(c)`, the value its receiver)
+        if !safe
+            && self.is_local(&name.name)
+            && self.qualifier(receiver).is_none()
+            && self
+                .scopes
+                .iter()
+                .rev()
+                .find_map(|s| s.get(&name.name))
+                .is_some_and(|l| matches!(&l.ty, Ty::Fun(f) if f.receiver.is_some()))
+        {
+            let recv = ArgRef { name: None, spread: false, value: ArgValue::Expr(receiver), loc: receiver.loc };
+            let all: Vec<ArgRef> = std::iter::once(recv).chain(args.iter().cloned()).collect();
+            return self.name_call(name, &all, loc);
+        }
         // (a nested class's constructor: `Catalog.Entry(…)`, the constructor of Kotlin's qualified name — an object's
         // too, before its members: `NavBackStackSerializerSamples.Home("abc")`)
         let whole = Expr {
@@ -1015,7 +1185,15 @@ impl Gen<'_, '_> {
             if (items.is_empty() || nested)
                 && let Some(c) = (!free.is_empty()).then(|| self.choose(&free, args, loc)).flatten()
             {
-                let m = ident(&c.rust, nspan);
+                // ((stage 20) by its path where the prelude doesn't bring it into scope:
+                // `AnimatedImageVector.animatedVectorResource(…)`, `::kompoz::animation_graphics::res::…`)
+                let m = match c.item {
+                    Some(i) => self.item_path(i, nspan),
+                    None => {
+                        let m = ident(&c.rust, nspan);
+                        quote!(#m)
+                    }
+                };
                 return self.emit(&c, Target::Path(quote_spanned!(span=> #m), c.rust.clone()), args, loc, &name.name);
             }
             if let Some(c) = (!items.is_empty()).then(|| self.choose(&items, args, loc)).flatten() {
@@ -1050,7 +1228,7 @@ impl Gen<'_, '_> {
         if safe {
             let it = self.fresh("it", span);
             let inner_ty = recv.ty.non_null();
-            let value = self.safe_receiver(recv, receiver.loc);
+            let value = self.safe_receiver(recv, receiver);
             // ((stage 15 closing) `a?.equals(b)`: `a?.let { it == b }`, Kotlin's `==` as `call`'s `equals` is)
             if name.name == "equals"
                 && let [arg] = args
@@ -1103,6 +1281,11 @@ impl Gen<'_, '_> {
             if cast.is_some() {
                 self.pop_scope();
             }
+            // ((stage 20) a member lending its value — `entry?.clipMetadata()`'s `&ClipMetadata` —: owned, as the
+            // closure's value outlives its parameter)
+            // (another of Rust's integer types, `itemCount()`'s `usize`, kept as it is: a `?:` default, a declared
+            // type or a result converts it where it meets Kotlin's `Int`, checked, as `int_convert` does)
+            let inner = inner.owned(span);
             let ts = inner.ts;
             // (a suspending call: Kotlin's safe call is no function, it suspends with the coroutine)
             if self.in_async && self.awaits > awaits {
@@ -1135,7 +1318,11 @@ impl Gen<'_, '_> {
     }
 
     /// `lhs name rhs` as a method call of `name` on `recv` (`lhs` written).
-    pub(crate) fn infix_call(&mut self, recv: Out, lhs: &Expr, name: &Ident, rhs: &Expr, loc: Loc) -> Out {
+    pub(crate) fn infix_call(&mut self, mut recv: Out, lhs: &Expr, name: &Ident, rhs: &Expr, loc: Loc) -> Out {
+        if super::operators::binds_loosely(lhs) {
+            let ts = recv.ts;
+            recv.ts = quote!((#ts));
+        }
         let arg = ArgRef { name: None, value: ArgValue::Expr(rhs), spread: false, loc: rhs.loc };
         self.method_on(recv, Some(lhs), name, &[arg], loc)
     }
@@ -1149,6 +1336,14 @@ impl Gen<'_, '_> {
         if name.name == "toString" && args.is_empty() {
             let r = recv.ts;
             return Out::plain(quote_spanned!(span=> #kt::to_string(&#r)), Ty::String);
+        }
+        // ((stage 20) the app's struct of Kotlin's properties: Kotlin's data class `copy`, a clone of it changed)
+        if name.name == "copy"
+            && !recv.ty.is_nullable()
+            && let Some(rec) = recv.ty.owner().and_then(super::resolve::record_of)
+            && members_of(rec.rust, "copy").next().is_none()
+        {
+            return self.record_value(rec, Some(recv), args, loc);
         }
         // ((stage 14 WPB) a local extension function, `fun Int.twice()` in a block: its closure, the receiver first)
         let owner_text = match recv.ty.non_null() {
@@ -1185,7 +1380,7 @@ impl Gen<'_, '_> {
                         let v = self.value(e);
                         quote_spanned!(span=> ::core::convert::Into::<::std::string::String>::into(#v))
                     }
-                    _ => self.loose_arg(a),
+                    _ => self.int_arg(a, params.get(first + k)),
                 })
                 .collect();
             let call = quote_spanned!(span=> #f(#r #(, #vals)*));
@@ -1197,8 +1392,10 @@ impl Gen<'_, '_> {
         }
         // ((stage 14 WPD) a function-typed property of the user's class called as Kotlin calls it —
         // `callback.preparePop()` of `class SampleCallbackHelper(val preparePop: () -> Unit, …)` —: its value's call)
+        // ((stage 20) or a public field of the API's struct, `action.execute()`: the field's)
         if let Some(owner) = recv.ty.non_null().owner().map(str::to_string)
-            && self.user_class_rust(&owner).is_some()
+            && (self.user_class_rust(&owner).is_some()
+                || members_of(&owner, &name.name).any(|i| i.has(crate::index::flags::FIELD)))
             && !members_of(&owner, &name.name).any(|i| i.kind == Kind::Method)
             && let Some(p) = members_of(&owner, &name.name).find(|i| i.kind == Kind::Property)
             && let Some(ft) = match Ty::from_rust(&plain_type_text(p.ret).replace("dyn", "dyn ")) {
@@ -1213,7 +1410,11 @@ impl Gen<'_, '_> {
             let getter = ident(p.rust, span);
             let r = recv.ts;
             let vals: Vec<TokenStream> = args.iter().map(|a| self.loose_arg(a)).collect();
-            let call = quote_spanned!(span=> (#r.#getter())(#(#vals),*));
+            let call = if p.has(crate::index::flags::FIELD) {
+                quote_spanned!(span=> ((#r).#getter)(#(#vals),*))
+            } else {
+                quote_spanned!(span=> (#r.#getter())(#(#vals),*))
+            };
             if ft.suspend {
                 let a = self.awaited(Some(&name.name), loc);
                 return Out::plain(quote_spanned!(span=> #call #a), ft.ret.clone());
@@ -1424,7 +1625,11 @@ impl Gen<'_, '_> {
                 let out = self.emit(&c, target, args, loc, &name.name);
                 self.elem_hint = saved;
                 self.owner_arg = saved_owner;
-                return out;
+                // ((stage 20) a value the member lends, `&ClipMetadata`: owned where it outlives the receiver)
+                return match c.item {
+                    Some(i) if !c.suspend => out.of_member(i.ret),
+                    _ => out,
+                };
             }
         }
         // A value of a known type: a kt shim's member through its trait, or a member extension of an implicit
@@ -1450,6 +1655,23 @@ impl Gen<'_, '_> {
             }
             if let Some((r, items)) = self.scoped_member(&recv.ty, &name.name) {
                 return self.scoped_call(recv, &r, &items, args, loc, name);
+            }
+            // ((stage 20) `launch { }`/`async { }` on a value of a type without it — an `ApplicationScope` —: that error,
+            // its lambda still the coroutine Kotlin's builder runs, so its suspending calls aren't errors of their own)
+            if matches!(name.name.as_str(), "launch" | "async")
+                && let Some(l) = args.last().and_then(|a| a.value.lambda())
+            {
+                let t = super::record::kotlin_ty(&recv.ty);
+                self.error(
+                    loc,
+                    format!(
+                        "`{}` isn't `{t}`'s: launch a coroutine on a `CoroutineScope` (`rememberCoroutineScope()`, \
+                         `LaunchedEffect`'s)",
+                        name.name
+                    ),
+                );
+                let _ = self.lambda_coroutine(l, Some(&name.name));
+                return Out::plain(quote_spanned!(span=> ::core::unreachable!()), Ty::Unknown);
             }
             return self.as_written(recv, name, args, loc);
         }
@@ -1983,6 +2205,10 @@ impl Gen<'_, '_> {
                         // ((stage 14 LISTS) a text to a text's parameter, beside a trait's — `metadata[name]`, the
                         // name's `get(key: String)` beside a typed key's)
                         || ty == Ty::String && p.ty() == Ty::String
+                        // ((stage 20, Konrul's) a number to a parameter of its own type, beside one of another
+                        // number type: `Color(argb)` of a `Long` is `Color(color: Long)`, not `Color(color: Int)`
+                        // with the value checked into an `Int` it doesn't fit)
+                        || ty.is_number() && ty == p.ty()
                     {
                         score += 1;
                     }
@@ -2684,6 +2910,74 @@ impl Gen<'_, '_> {
         Some(self.coerce(v, &from, &to, span))
     }
 
+    /// (stage 20) The app's struct of Kotlin's properties `rec` as Kotlin's data class: built (`base` none) — a struct
+    /// literal of the fields given, named or in order, the rest the struct's `Default`'s (none: an error naming what is
+    /// missing) — or `base` copied with the fields given changed (`copy`).
+    fn record_value(&mut self, rec: &'static crate::index::Item, base: Option<Out>, args: &[ArgRef], loc: Loc) -> Out {
+        let span = self.span(loc);
+        let ps: Vec<PInfo> = rec.params.iter().map(super::resolve::param_of_item).collect();
+        let mut given: Vec<Option<TokenStream>> = vec![None; ps.len()];
+        let mut next = 0;
+        for a in args {
+            let at = match a.name {
+                Some(an) => match ps.iter().position(|p| p.kotlin == an.name) {
+                    Some(k) => k,
+                    None => {
+                        self.error(a.loc, format!("`{}` has no property `{}`", rec.kotlin, an.name));
+                        continue;
+                    }
+                },
+                None => {
+                    next += 1;
+                    if next > ps.len() {
+                        self.error(a.loc, format!("`{}` has {} properties", rec.kotlin, ps.len()));
+                        continue;
+                    }
+                    next - 1
+                }
+            };
+            if given[at].is_some() {
+                self.error(a.loc, format!("`{}` is given twice", ps[at].kotlin));
+                continue;
+            }
+            given[at] = Some(self.arg_value(a, Some(&ps[at]), false));
+        }
+        let ty = Ty::named(rec.rust);
+        let fields: Vec<(proc_macro2::Ident, TokenStream)> =
+            given.iter().zip(&ps).filter_map(|(v, p)| v.as_ref().map(|v| (ident(&p.rust, span), v.clone()))).collect();
+        if let Some(b) = base {
+            let r = self.finish(b, Want::default(), loc);
+            let c = self.fresh("copy", span);
+            let sets = fields.iter().map(|(f, v)| quote_spanned!(span=> #c.#f = #v;));
+            return Out::plain(
+                quote_spanned!(span=> { let mut #c = ::core::clone::Clone::clone(&#r); #(#sets)* #c }),
+                ty,
+            );
+        }
+        let missing: Vec<String> = ps
+            .iter()
+            .zip(&given)
+            .filter(|(p, v)| v.is_none() && p.default == PDefault::None)
+            .map(|(p, _)| format!("`{}`", p.kotlin))
+            .collect();
+        if !missing.is_empty() {
+            self.error(
+                loc,
+                format!(
+                    "`{}` needs {} (its struct has no `Default` to take the properties left out from)",
+                    rec.kotlin,
+                    missing.join(", ")
+                ),
+            );
+        }
+        let t = ident(rec.rust, span);
+        let mut parts: Vec<TokenStream> = fields.iter().map(|(f, v)| quote_spanned!(span=> #f: #v)).collect();
+        if given.iter().any(Option::is_none) && missing.is_empty() {
+            parts.push(quote_spanned!(span=> ..::core::default::Default::default()));
+        }
+        Out::plain(quote_spanned!(span=> #t { #(#parts),* }), ty)
+    }
+
     /// Several arguments to one parameter: a vararg's array (`[a, b]`, `&[a, b]` for a slice), keys' tuple.
     fn many_value(&mut self, all: &[&ArgRef], p: &PInfo, span: Span) -> TokenStream {
         if is_keys(p) {
@@ -2691,12 +2985,40 @@ impl Gen<'_, '_> {
         }
         let p = &PInfo { ty: without_lifetimes(&p.ty), ..p.clone() };
         let el = PInfo { ty: element_ty(&p.ty), vararg: false, ..p.clone() };
+        // ((stage 20) none given to a vararg of an iterable of a known type: an empty list of that type —
+        // `FileKitType.File()`, its `impl IntoIterator<Item = impl Into<String>>` an empty `Vec<String>` —, not `[]`
+        // of an element type Rust can't infer)
+        if all.is_empty() && p.vararg && p.ty.trim_start().starts_with("impl IntoIterator") {
+            let el = el.ty.replace(' ', "");
+            let known = el.strip_prefix("implInto<").and_then(|r| r.strip_suffix('>')).unwrap_or(&el);
+            // (not of a type parameter, `(K, V)`'s: what the call's context infers)
+            let generic = known.split(|c: char| !c.is_alphanumeric()).any(|w| {
+                !w.is_empty() && w.len() <= 2 && w.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+            });
+            if !generic
+                && !known.starts_with("impl")
+                && let Some(t) = self.written_type(known, span)
+            {
+                return quote_spanned!(span=> ::std::vec::Vec::<#t>::new());
+            }
+        }
         // ((stage 19) an array given a vararg by name, `parts = arrayOf("p", "q")`: Kotlin spreads it, as `*` would)
+        // ((stage 20) a list given to a vararg Rust takes as any iterable, `FileKitType.File(listOf<String>())`, by
+        // name or not: its elements, the list as it is — Rust's iterable is what Kotlin's spread makes)
+        let iterable = p.ty.trim_start().starts_with("impl IntoIterator");
+        if let [a] = all
+            && p.vararg
+            && iterable
+            && !a.spread
+            && matches!(a.value, ArgValue::Expr(e) if self.peek_ty(e).is_list_like())
+        {
+            return self.many_value(&[&ArgRef { spread: true, ..**a }], p, span);
+        }
         if let [a] = all
             && p.vararg
             && a.name.is_some()
             && !a.spread
-            && matches!(a.value, ArgValue::Expr(e) if matches!(self.peek_ty(e), Ty::List(_)))
+            && matches!(a.value, ArgValue::Expr(e) if self.peek_ty(e).is_list_like())
         {
             return self.many_value(&[&ArgRef { spread: true, ..**a }], p, span);
         }
@@ -3109,7 +3431,8 @@ impl Gen<'_, '_> {
             };
         }
         // (one value to a slice: an array of it, unless it is a list already — `floatArrayOf(8f, 6f)`)
-        let a_list = matches!(a.value, ArgValue::Expr(e) if matches!(self.peek_ty(e), Ty::List(_)));
+        // ((stage 20) a shared list or its view too, `List<String>` a parameter of the file's function: a `ListView`)
+        let a_list = matches!(a.value, ArgValue::Expr(e) if self.peek_ty(e).is_list_like());
         if p.vararg || (without_lifetimes(&p.ty).trim_start().starts_with("&[") && !a.value.is_lambda() && !a_list) {
             return self.many_value(&[a], p, span);
         }
@@ -3136,7 +3459,7 @@ impl Gen<'_, '_> {
                 i
             });
             let closure = self.lambda_for(l, info.as_ref(), label.as_deref(), transform_wraps);
-            let name = ident(f.rust, span);
+            let name = self.item_path(f, span);
             let made = quote_spanned!(span=> #name(#closure));
             return if plain_type_text(&p.ty).starts_with("Option<") {
                 quote_spanned!(span=> ::core::option::Option::Some(#made))
@@ -3361,7 +3684,10 @@ impl Gen<'_, '_> {
             Want { str_ok: p.takes_str(), any: None, some: false, shared: None, result: false, to: None, to_ty: None },
             e.loc,
         );
-        let v = self.kotlin_number(v, &arg_ty, &pty, span);
+        // ((stage 20) a number of another type than the parameter's: converted, the parameter's nullable type's value
+        // where a value that isn't null is given)
+        let number_to = if arg_ty.is_nullable() { pty.clone() } else { pty.non_null() };
+        let v = self.kotlin_number(v, &arg_ty, &number_to, o_kind == OutKind::IntLit, span);
         // ((stage 14 LISTS) a mutable collection where its read-only kind is taken, a state list where a `MutableList`
         // is, a list where a `List` that may be mutable is: `collections`)
         let to = if p.option == OptionForm::Option && !arg_ty.is_nullable() { pty.non_null() } else { pty.clone() };
@@ -3370,14 +3696,6 @@ impl Gen<'_, '_> {
         };
         let t = plain_type_text(&p.ty);
         let t = t.as_str();
-        // (Kotlin's `Int` to another of Rust's integer types — a buffer's `usize` index —: converted)
-        let v = if pty == Ty::OtherInt && matches!(arg_ty, Ty::Int | Ty::Long) && plain_path(t) {
-            let ty: TokenStream = respan(t.parse().expect("a type's path"), span);
-            let v = super::cast_operand(v);
-            quote_spanned!(span=> (#v as #ty))
-        } else {
-            v
-        };
         // (a value of another type than the parameter's, which converts from it: Kotlin's subtype, a Rust `From` —
         // a `Stroke` given as a `DrawStyle`; a type converts to itself, so a wrong guess of the argument's type costs
         // nothing)
@@ -3616,6 +3934,8 @@ impl Gen<'_, '_> {
                 && matches!(l.kind, LocalKind::Val | LocalKind::Var | LocalKind::LambdaParam)
                 && !l.mut_ref
                 && l.lent_ref.is_none()
+                // ((stage 20) not a shared list or its view: its elements as they are, `v`'s `to_vec()`)
+                && !matches!(&l.ty, Ty::Named(n, _) if matches!(n.as_str(), "MutableList" | "ListView" | "SnapshotStateList"))
             {
                 let i = ident(&l.rust, span);
                 return quote_spanned!(span=> &(#i)[..]);
@@ -3638,15 +3958,23 @@ impl Gen<'_, '_> {
         v
     }
 
-    /// A value of another of Rust's integer types (`usize`: a layout's `lineCount`) as the Kotlin number `to` is.
-    fn kotlin_number(&self, v: TokenStream, from: &Ty, to: &Ty, span: Span) -> TokenStream {
-        if *from == Ty::OtherInt && to.is_number() && *to != Ty::OtherInt {
+    /// A number `v` of the type `from` given where one of the type `to` is taken: an integer of another integer type
+    /// converted as `int_convert` does (a `usize` to an `Int` parameter checked, an `Int` to a `u64` one or a `u32`
+    /// to a `Long` one through `as`; an `Int` literal, `literal`, as it is: Rust types it the parameter's, and
+    /// says so when it doesn't fit); another of Rust's integers where a `Float` or a `Double` is, made one.
+    fn kotlin_number(&self, v: TokenStream, from: &Ty, to: &Ty, literal: bool, span: Span) -> TokenStream {
+        if int_conversion(from, to).is_some() {
+            if literal && *from == Ty::Int {
+                return v;
+            }
+            return self.int_convert(v, from, to, span).expect("integers");
+        }
+        if matches!(from, Ty::OtherInt(_)) && to.is_float() {
             let t = self.rust_of_ty(to, span);
             let v = super::cast_operand(v);
-            quote_spanned!(span=> (#v as #t))
-        } else {
-            v
+            return quote_spanned!(span=> (#v as #t));
         }
+        v
     }
 
     /// A branch of an `if` given to a lambda parameter `p`: its statements, then its last expression as the argument
@@ -3685,6 +4013,23 @@ impl Gen<'_, '_> {
     }
 
     /// An argument whose parameter isn't known: as it is (a lambda borrowing).
+    /// (stage 20) An argument given to a parameter of the type `to` (a local function's, a local extension's): as
+    /// `loose_arg` gives it, an integer of another integer type converted as `int_convert` does (an `Int` literal as
+    /// it is).
+    fn int_arg(&mut self, a: &ArgRef, to: Option<&Ty>) -> TokenStream {
+        let v = self.loose_arg(a);
+        match (a.value, to) {
+            (ArgValue::Expr(e), Some(to)) if !matches!(&e.kind, ExprKind::Number(n) if n.kind == NumberKind::Int) => {
+                let from = self.peek_ty(e);
+                match self.int_convert(v.clone(), &from, to, self.span(a.loc)) {
+                    Some(c) => c,
+                    None => v,
+                }
+            }
+            _ => v,
+        }
+    }
+
     fn loose_arg(&mut self, a: &ArgRef) -> TokenStream {
         match a.value {
             ArgValue::Lambda(l) => {
@@ -3790,7 +4135,9 @@ fn mentions(t: &proc_macro2::TokenTree, name: &str) -> bool {
 /// Whether a call keeps something in the composition (and so needs an identity of its own): a composable, a
 /// `remember…`, the state readers that remember (`collectAsState`, `produceState`).
 fn keeps_state(c: &Callee) -> bool {
-    c.kompozable || c.rust.starts_with("remember") || matches!(c.rust.as_str(), "collect_as_state" | "produce_state")
+    c.kompozable
+        || c.rust.starts_with("remember")
+        || matches!(c.rust.as_str(), "collect_as_state" | "produce_state" | "produce_state_without_keys")
 }
 
 /// Whether a parameter takes keys (`keys: K`): several arguments are one tuple.
@@ -3858,7 +4205,7 @@ fn compatible(a: &Ty, p: &Ty) -> bool {
         (a, Ty::Nullable(p)) => compatible(a, p),
         // ((stage 14 LISTS) a collection where another kind of Kotlin's it is is taken: `collections`)
         (a, p) if super::collections::converts(a, p) => true,
-        (Ty::Int | Ty::Long | Ty::OtherInt, p) => p.is_number(),
+        (Ty::Int | Ty::Long | Ty::OtherInt(_), p) => p.is_number(),
         (Ty::Float | Ty::Double, p) => p.is_float(),
         (Ty::Named(x, _), Ty::Named(y, _)) => x == y,
         (Ty::Named(_, _), p) => matches!(p, Ty::Named(_, _) | Ty::Fun(_)),
@@ -4325,9 +4672,9 @@ fn generic_result_of(kotlin: &str, type_args: usize) -> Option<String> {
                 && i.owner.is_empty()
                 && names_type_param(i.ret)
                 && !i.ret.starts_with("impl ")
-                // (a shared trait object of it, or it — `viewModel<T>()`, `decodeFromSavedState<T>(…)` —: what Rust
-                // can't infer the parameter of from its use)
-                && (i.ret.contains("dyn ") || i.ret == "T")
+                // (a shared trait object of it, or it — `viewModel<T>()`, `decodeFromSavedState<T>(…)` —, or a type of
+                // it — (stage 20) `spring<Float>(…)`'s `SpringSpec<T>`, whose `T` only a defaulted parameter names —:
+                // what Rust can't infer the parameter of from its use)
                 && !i.params.iter().any(|p| p.default == crate::index::Default::None && names_type_param(p.ty))
                 && !i.ret.split(|c: char| !(c.is_alphanumeric() || c == '_')).any(|w| {
                     w.len() == 1 && w != "T" && w.chars().all(|c| c.is_ascii_uppercase())

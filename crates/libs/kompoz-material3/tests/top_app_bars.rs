@@ -1291,7 +1291,7 @@ fn a_top_app_bar_narrower_than_its_icons_gives_its_title_no_width() {
 }
 
 // ---- 1.6's samples ---------------------------------------------------------------------------------------------
-// (as written, in Rust; Kotlin's twins in crates/core/kompoz/tests/kt/top_app_bars.kt.
+// (as written, in Rust; Kotlin's twins in crates/core/kompoz/tests/kr/top_app_bars.kr.
 // SimpleTopAppBarWithAdaptiveActions reads material3-adaptive's currentWindowAdaptiveInfo: kompoz-material3-adaptive, a
 // dev-dependency here.)
 

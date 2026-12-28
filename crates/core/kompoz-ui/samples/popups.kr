@@ -1,0 +1,125 @@
+// Samples of kompoz-ui's dialogs and popups: content shown above the rest of the screen, placed where its position
+// provider says.
+package dev.kompozr.ui.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(Dialog)
+@Kompozable
+fun DialogSample() {
+    var openDialog by remember { mutableStateOf(false) }
+    Button(onClick = { openDialog = true }) { Text("Delete file") }
+    if (openDialog) {
+        Dialog(
+            onDismissRequest = { openDialog = false },
+            properties = DialogProperties(dismissOnClickOutside = false),
+        ) {
+            Surface(shape = RoundedCornerShape(16.dp)) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    Text("Delete report.pdf? This can't be undone.")
+                    Row {
+                        TextButton(onClick = { openDialog = false }) { Text("Cancel") }
+                        TextButton(onClick = { openDialog = false }) { Text("Delete") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Sample(Popup)
+@Kompozable
+fun PopupSample() {
+    var showPopup by remember { mutableStateOf(false) }
+    Box {
+        Button(onClick = { showPopup = !showPopup }) { Text("Info") }
+        if (showPopup) {
+            Popup(
+                alignment = Alignment.TopCenter,
+                offset = IntOffset(0, 120),
+                onDismissRequest = { showPopup = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                Surface(shape = RoundedCornerShape(8.dp), shadowElevation = 4.dp) {
+                    Text("Saved 2 minutes ago", modifier = Modifier.padding(12.dp))
+                }
+            }
+        }
+    }
+}
+
+@Sample(rememberComponentRectPositionProvider)
+@Kompozable
+fun RememberComponentRectPositionProviderSample() {
+    var showHint by remember { mutableStateOf(false) }
+    Box {
+        Button(onClick = { showHint = !showHint }) { Text("Export") }
+        if (showHint) {
+            // Below the button, centered on it, 4 dp away.
+            Popup(
+                popupPositionProvider = rememberComponentRectPositionProvider(
+                    anchor = Alignment.BottomCenter,
+                    alignment = Alignment.BottomCenter,
+                    offset = DpOffset(0.dp, 4.dp),
+                ),
+                onDismissRequest = { showHint = false },
+            ) {
+                Surface(shape = RoundedCornerShape(8.dp), shadowElevation = 4.dp) {
+                    Text("Export as PDF or CSV", modifier = Modifier.padding(8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Sample(rememberCursorPositionProvider)
+@Kompozable
+fun RememberCursorPositionProviderSample() {
+    var showMenu by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.size(300.dp, 200.dp).background(Color.LightGray).clickable { showMenu = true }) {
+        Text("Click anywhere", modifier = Modifier.align(Alignment.Center))
+        if (showMenu) {
+            // Opened at the mouse cursor, kept inside the window.
+            Popup(
+                popupPositionProvider = rememberCursorPositionProvider(),
+                onDismissRequest = { showMenu = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                Surface(shape = RoundedCornerShape(4.dp), shadowElevation = 8.dp) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Text("Copy")
+                        Text("Paste")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Sample(rememberPopupPositionProviderAtPosition)
+@Kompozable
+fun RememberPopupPositionProviderAtPositionSample() {
+    var tapped by remember { mutableStateOf<Offset?>(null) }
+    Box(
+        modifier = Modifier
+            .size(300.dp, 200.dp)
+            .background(Color.LightGray)
+            .pointerInput(Unit) { detectTapGestures(onTap = { position -> tapped = position }) },
+    ) {
+        tapped?.let { position ->
+            // At the point tapped, in pixels of the box.
+            Popup(
+                popupPositionProvider = rememberPopupPositionProviderAtPosition(positionPx = position),
+                onDismissRequest = { tapped = null },
+            ) {
+                Surface(shape = RoundedCornerShape(4.dp), shadowElevation = 4.dp) {
+                    Text("Pin dropped here", modifier = Modifier.padding(8.dp))
+                }
+            }
+        }
+    }
+}

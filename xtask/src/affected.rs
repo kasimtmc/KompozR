@@ -34,7 +34,7 @@
 //! `packages` (JSON arrays: `contains(fromJSON(needs.changes.outputs.jobs), 'linux')`), `cargo-args` (`--workspace`
 //! or `-p a -p b …`) and `cargo-args-no-showcase` (the same without the showcase, which the Windows job tests apart).
 
-use crate::package::json::{self, Json};
+use kompoz_api_index::json::{self, Json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
@@ -60,7 +60,8 @@ pub(crate) const EVERYTHING: &[&str] = &[
     ".gitattributes",
 ];
 /// Files outside the packages that only the docs checks read (`cargo xtask docs --check`: the guide's pages and the
-/// READMEs against the guide's examples; `components-list --check`), or no check at all but the docs': the root's
+/// READMEs against the guide's examples; `components-list --check`; `catalog --check`, whose chapter links read the
+/// guide's pages), or no check at all but the docs': the root's
 /// Markdown (README, CHANGELOG, CONTRIBUTING, PLAN), docs/ (its examples are a package: guide-examples).
 pub(crate) const DOCS: &[&str] = &["docs/**", "*.md", "LICENSE", "NOTICE"];
 /// Files outside the packages that no job reads: the other workflows (miri-weekly.yml and fuzz-weekly.yml run on their
@@ -191,17 +192,25 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     // (the umbrella: its Kotlin desktop test's shortcuts, macOS' own)
     ("kompoz", &[Macos]),
     ("kompoz-authentication", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-audio-tags", &[Linux, Macos, Android]),
     ("kompoz-av1", &[Linux, Windows, Android, Web]),
+    ("kompoz-broadcast", &[Android]),
     ("kompoz-camera", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-datastore", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-filekit", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-folder-watch", &[Linux, Windows, Macos, Android]),
     ("kompoz-gpu-gles", &[Linux, Android, Web]),
     ("kompoz-haptics", &[Linux, Macos, Android, Web]),
+    ("kompoz-audio", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-lsp", &[Linux, Windows, Macos, Android]),
     ("kompoz-media", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-media-control", &[Linux, Windows, Macos]),
+    // (the web counts a decoder's threads by the worker pool: kompoz-thread)
+    ("kompoz-media-codec", &[Web]),
     ("kompoz-media-dash", &[Android]),
-    ("kompoz-media-engine", &[Macos, Web]),
+    // (its unit test of a file without permission: unix's modes)
+    ("kompoz-media-engine", &[Linux, Macos, Android, Web]),
+    ("kompoz-media-exoplayer", &[Android]),
     ("kompoz-media-hls", &[Android]),
     // (its video_surface test through OpenGL ES: kompoz-gpu-gles, a dev-dependency on Linux and Android)
     ("kompoz-media-player", &[Linux, Android]),
@@ -209,14 +218,20 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-media-smoothstreaming", &[Android]),
     ("kompoz-mpv", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-scaling", &[Macos, Android, Web]),
     ("kompoz-secrets", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-single-instance", &[Linux, Windows, Macos]),
     ("kompoz-storage-volumes", &[Linux, Windows, Macos, Android]),
     ("kompoz-test", &[Web]),
+    // (a hung test's threads read: the tasks and their signals on Linux and Android, Mach's on macOS; no watchdog
+    // on the web)
+    ("kompoz-test-runner", &[Linux, Macos, Android, Web]),
     ("kompoz-thread", &[Web]),
     ("kompoz-tray", &[Linux, Windows, Macos]),
+    ("kompoz-wallpaper-color-scheme", &[Linux, Windows, Android]),
+    ("kompoz-pip", &[Android, Web]),
     ("kompoz-video", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-vpx", &[Web]),
     ("kompoz-web-decoder", &[Web]),
@@ -282,13 +297,18 @@ const MIRI: &[&str] = &[
 const FEATURES: &[&str] = &["kompoz", "counter", "counter-kotlin", "filekit", "videowindow", "webview", "showcase"];
 const NATIVE_LAYER_SCRIPT: &str = "scripts/check-native-layer.py";
 const WINDOWS_CLEAR_DESKTOP: &str = "scripts/windows-clear-desktop.ps1";
-/// The gpu job's: the renderer's and the video plug-in's goldens, the app core and the video surface, the Counters'
-/// and the showcase's headless runs (the showcase shows every library: its pages against their approved pictures).
+/// The crates with shaders of their own (`shaders/*.slang`, compiled by `cargo xtask shaders`): the renderer's and
+/// the video plug-in's.
+pub(crate) const SHADER_CRATES: &[&str] = &["kompoz-gpu", "kompoz-video"];
+/// The gpu job's: the renderer's and the video plug-in's goldens, the app core, the single instance's headless
+/// handover and the video surface, the Counters' and the showcase's headless runs (the showcase shows every library:
+/// its pages against their approved pictures).
 const GPU: &[&str] = &[
     "kompoz-gpu",
     "kompoz-gpu-gles",
     "kompoz-video",
     "kompoz-platform",
+    "kompoz-single-instance",
     "kompoz-media-player",
     "counter",
     "counter-kotlin",
@@ -305,12 +325,18 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-secrets",
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
+    "kompoz-broadcast",
     "kompoz-authentication",
     "kompoz-haptics",
     "kompoz-camera",
     "kompoz-single-instance",
     "kompoz-notifications",
     "kompoz-tray",
+    "kompoz-wallpaper-color-scheme",
+    "kompoz-pip",
+    "kompoz-audio",
+    "kompoz-datastore",
+    "kompoz-pdf",
 ];
 /// The Android apps the android job builds (Gradle: the showcase's APK, the WebView's, FileKit's and the video
 /// window's checks) and the emulator runs.
@@ -330,8 +356,8 @@ const WINDOWS_DISPLAY: &[&str] = &[
     "kompoz-webview",
     "kompoz-filekit",
 ];
-/// The macOS job's: as Windows' on Metal, the video surface too.
-const MACOS: &[&str] = &[
+/// The macos-tests job's (with the affected packages): as Windows' on Metal, the video surface too.
+const MACOS_TESTS: &[&str] = &[
     "kompoz-gpu",
     "kompoz-video",
     "kompoz-platform",
@@ -344,6 +370,9 @@ const MACOS: &[&str] = &[
     "kompoz-webview",
     "kompoz-filekit",
 ];
+/// The macos-display job's: the packages with display tests on macOS (the platform's windows, its assistive
+/// access, the Counter's and the showcase's windows, the showcase's native video layer, the WebView, the file panels).
+const MACOS_DISPLAY: &[&str] = &["kompoz-platform", "counter", "showcase", "kompoz-webview", "kompoz-filekit"];
 /// The web-gpu job's in the browser: the renderer's and the video plug-in's GPU tests, the Counter and the showcase
 /// (`web test`, `media-check`: its threaded decoder, kompoz-web-decoder), the WebView's check (examples/webview).
 const WEB_GPU: &[&str] = &["kompoz-gpu", "kompoz-video", "counter", "showcase", "webview", "kompoz-web-decoder"];
@@ -362,7 +391,9 @@ pub(crate) const JOBS: &[Job] = &[
     // counter's size: its step runs if the counter is affected).
     Job { name: "linux", covers: &[Covers::AnyPackage] },
     // `docs --check` (the guide's and READMEs' quoted examples against docs/guide/examples), `components-list
-    // --check` (docs/components.md against the API index, which every package's index fragments make).
+    // --check` (docs/components.md against the API index, which every package's index fragments make), `catalog
+    // --check` (docs/catalog.md against every package's manifest, sources and fragment, the umbrella's table and the
+    // guide's headings).
     Job { name: "docs", covers: &[Covers::AnyPackage, Covers::Docs] },
     Job { name: "linux-wpe", covers: &[Covers::Packages(Linux, &["kompoz-webview"])] },
     // (the Counter on Weston and Xvfb, the showcase's native video layer, the platform's display tests)
@@ -375,8 +406,8 @@ pub(crate) const JOBS: &[Job] = &[
         ],
     },
     Job { name: "gpu", covers: &[Covers::Packages(Linux, GPU)] },
-    // (the .slang sources are kompoz-gpu's)
-    Job { name: "shaders", covers: &[Covers::Packages(Linux, &["kompoz-gpu"])] },
+    // (the crates with .slang sources: xtask/src/shaders.rs compiles each crate's shaders/)
+    Job { name: "shaders", covers: &[Covers::Packages(Linux, SHADER_CRATES)] },
     Job { name: "miri", covers: &[Covers::Packages(Linux, MIRI)] },
     // (the language server's tests; the Kotlin Counter's `cargo xtask check`, through its shadow project)
     Job { name: "lsp", covers: &[Covers::Packages(Linux, &["kompoz-lsp", "counter-kotlin"])] },
@@ -402,7 +433,15 @@ pub(crate) const JOBS: &[Job] = &[
     },
     Job {
         name: "android",
-        covers: &[Covers::Carries(Android), Covers::Workspace(Android), Covers::Packages(Android, ANDROID_APPS)],
+        covers: &[
+            Covers::Carries(Android),
+            Covers::Workspace(Android),
+            Covers::Packages(Android, ANDROID_APPS),
+            // (the budgets' APKs: the counter's, with Gradle and without)
+            Covers::Packages(Android, &["counter"]),
+            // (the Android modules' host tests, `android unit-tests`, run with them: a module's Kotlin, its tests
+            // included, is its package's, which carries Android code)
+        ],
     },
     // (the android job's APKs on the emulator, the showcase's headless program for x86_64, xtask driving it)
     Job {
@@ -411,14 +450,21 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Carries(Android),
             Covers::Packages(Android, ANDROID_APPS),
             Covers::Packages(Linux, &["xtask"]),
+            // (stage 20: kompoz-audio's device test run on the emulator's AAudio, `android audio-check`)
+            Covers::Packages(Android, &["kompoz-audio"]),
         ],
     },
     // Windows in four jobs side by side: clippy; the workspace's tests in three shards (the showcase's headless
-    // pictures in one); the app in real windows and Direct3D 11's WARP; the showcase packaged by windows-dist.
+    // pictures in one; the exports on Media Foundation in another); the app in real windows and Direct3D 11's WARP;
+    // the showcase packaged by windows-dist.
     Job { name: "windows-clippy", covers: &[Covers::Carries(Windows), Covers::Workspace(Windows)] },
     Job {
         name: "windows-tests",
-        covers: &[Covers::Carries(Windows), Covers::Workspace(Windows), Covers::Packages(Windows, &["showcase"])],
+        covers: &[
+            Covers::Carries(Windows),
+            Covers::Workspace(Windows),
+            Covers::Packages(Windows, &["showcase", "kompoz-media"]),
+        ],
     },
     Job {
         name: "windows-display",
@@ -436,12 +482,17 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Files(&[WINDOWS_CLEAR_DESKTOP, "LICENSE", "NOTICE"]),
         ],
     },
+    // macOS in two jobs side by side: the workspace's tests in three shards (the showcase's headless pictures in
+    // one; the exports on VideoToolbox and the keychain in another); the app in real windows.
     Job {
-        name: "macos",
+        name: "macos-tests",
+        covers: &[Covers::Carries(Macos), Covers::Workspace(Macos), Covers::Packages(Macos, MACOS_TESTS)],
+    },
+    Job {
+        name: "macos-display",
         covers: &[
             Covers::Carries(Macos),
-            Covers::Workspace(Macos),
-            Covers::Packages(Macos, MACOS),
+            Covers::Packages(Macos, MACOS_DISPLAY),
             Covers::Files(&[NATIVE_LAYER_SCRIPT, "scripts/macos-voiceover-setup.sh"]),
         ],
     },
@@ -456,7 +507,9 @@ pub(crate) const JOBS: &[Job] = &[
         ],
     },
     // (the showcase's Linux packages; `kompoz new`'s apps — the umbrella with material3, which the showcase's `full`
-    // has: the showcase stands for them — made by the kompoz tool's test; the tool's pin, xtask/kompoz-tool.toml)
+    // has: the showcase stands for them — made by the kompoz tool's test; the tool's pin, xtask/kompoz-tool.toml;
+    // KompozR as an app's downloaded dependency from a cold start, `cargo xtask downstream`: the umbrella with
+    // material3, which the showcase stands for too)
     Job {
         name: "package",
         covers: &[
@@ -482,11 +535,15 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Files(&[".github/workflows/release.yml", "LICENSE", "NOTICE"]),
         ],
     },
-    Job { name: "vscode", covers: &[Covers::Files(&["editors/vscode-kompozr/**"])] },
+    // (editors/server-lookup.json: how both editors find kompoz-lsp, the cases their tests run)
+    Job { name: "vscode", covers: &[Covers::Files(&["editors/vscode-kompozr/**", "editors/server-lookup.json"])] },
     // (by hand only, as before)
-    Job { name: "jetbrains", covers: &[Covers::Files(&["editors/jetbrains-kompozr/**"])] },
+    Job {
+        name: "jetbrains",
+        covers: &[Covers::Files(&["editors/jetbrains-kompozr/**", "editors/server-lookup.json"])],
+    },
     Job { name: "ci-ok", covers: &[Covers::Always] },
-    // The run's times against its kind's target (xtask/ci-times.txt), after ci-ok: a warning, never a failure.
+    // The run's times against its kind's target (xtask/ci-times.txt), after ci-ok: a warning, a failure when repeated.
     Job { name: "ci-times", covers: &[Covers::Always] },
 ];
 
@@ -523,8 +580,10 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     if let Some(path) = times_file {
         let run = json::parse(&std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?)?;
         let kind = kind.ok_or("affected: --times needs --kind")?;
-        print!("{}", crate::ci_times::check_run(&crate::ci_times::Times::read(root)?, &run, kind)?);
-        return Ok(());
+        let times = crate::ci_times::Times::read(root)?;
+        let (report, failures) = crate::ci_times::check_run(&times, &run, kind, crate::budget_history::judge)?;
+        print!("{report}");
+        return if failures.is_empty() { Ok(()) } else { Err(failures.join("\n")) };
     }
     let ws = Workspace::read(root)?;
     let selection = if full {
@@ -1203,6 +1262,51 @@ pub(crate) fn workflow_jobs(yaml: &str) -> BTreeMap<String, String> {
     blocks
 }
 
+/// The least a job's `timeout-minutes` may be (a slow runner or a cold cache is no hang), and the most: under the
+/// six hours after which GitHub cancels a job by itself.
+const TIMEOUT_MINUTES: std::ops::RangeInclusive<u32> = 15..=300;
+
+/// What is wrong with the jobs' time limits in a workflow's text: each job that runs steps (`runs-on`) has a
+/// `timeout-minutes` within [`TIMEOUT_MINUTES`], so one that stops answering ends in its own time and not after
+/// GitHub's six hours. (A job that calls a workflow can't have one: the called workflow's jobs have theirs.)
+pub(crate) fn timeout_errors(workflow: &str, yaml: &str) -> Vec<String> {
+    let mut errors = Vec::new();
+    for (name, block) in workflow_jobs(yaml) {
+        if !block.lines().any(|l| l.starts_with("    runs-on:")) {
+            continue;
+        }
+        match block.lines().find_map(|l| l.strip_prefix("    timeout-minutes:")) {
+            None => errors.push(format!(
+                "{workflow}: {name} has no `timeout-minutes` (a job that hangs would run for GitHub's six hours)"
+            )),
+            Some(minutes) => match minutes.trim().parse::<u32>() {
+                Ok(m) if TIMEOUT_MINUTES.contains(&m) => {}
+                _ => errors.push(format!(
+                    "{workflow}: {name}'s `timeout-minutes:{minutes}` isn't a number of minutes from {} to {}",
+                    TIMEOUT_MINUTES.start(),
+                    TIMEOUT_MINUTES.end()
+                )),
+            },
+        }
+    }
+    errors
+}
+
+/// The workflows' files (`.github/workflows/*.yml`), by name.
+fn workflows(root: &Path) -> Result<Vec<(String, String)>, String> {
+    const DIR: &str = ".github/workflows";
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(root.join(DIR)).map_err(|e| format!("{DIR}: {e}"))? {
+        let path = entry.map_err(|e| format!("{DIR}: {e}"))?.path();
+        if path.extension().is_some_and(|e| e == "yml" || e == "yaml") {
+            let name = format!("{DIR}/{}", path.file_name().unwrap_or_default().to_string_lossy());
+            found.push((name, std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?));
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
 /// The apps xtask's commands build, as ci.yml's steps run them: a command's default app (a step naming none with
 /// `-p`).
 const STEP_APPS: &[(&str, &[&str])] = &[
@@ -1214,8 +1318,9 @@ const STEP_APPS: &[(&str, &[&str])] = &[
     ("cargo xtask windows-dist showcase", &["showcase"]),
     ("cargo xtask package ", &["showcase"]),
     ("cargo xtask features --chunk", FEATURES),
-    ("cargo xtask shaders", &["kompoz-gpu"]),
+    ("cargo xtask shaders", SHADER_CRATES),
     ("cargo xtask budgets --size", &["counter"]),
+    ("cargo xtask budgets --apk", &["counter"]),
     ("cargo xtask android ci-emulator", &["showcase"]),
     ("cargo xtask android media-check", &["showcase"]),
     ("cargo xtask android webview-check", &["webview"]),
@@ -1224,13 +1329,32 @@ const STEP_APPS: &[(&str, &[&str])] = &[
 ];
 
 /// What a job's steps (a workflow's block, comments and step names left out) build or test: the packages they name
-/// (`-p`, `--package`, an xtask command's app: [`STEP_APPS`], Gradle's `-Pkompozr.crate=`, the showcase without it),
-/// and whether a step runs over the affected packages or the workspace (`$CARGO_ARGS`, `--workspace`).
+/// (`-p`, `--package`, an xtask command's app: [`STEP_APPS`], Gradle's `-Pkompozr.crate=`, the showcase without it;
+/// (stage 20) those an environment's `CARGO_ARGS:` adds to the affected ones, its value on the lines under it too,
+/// which the steps' `$CARGO_ARGS` builds), and whether a step runs over the affected packages or the workspace
+/// (`$CARGO_ARGS`, `--workspace`).
 pub(crate) fn step_packages(block: &str, names: &BTreeSet<&str>) -> (BTreeSet<String>, bool) {
     let mut lines: Vec<String> = Vec::new();
     let mut joined = String::new();
+    // (a `CARGO_ARGS:` value being read: its key's indentation, the value so far)
+    let mut env_args: Option<(usize, String)> = None;
     for line in block.lines() {
         let t = line.trim();
+        let indent = line.len() - line.trim_start().len();
+        if let Some((key_indent, value)) = &mut env_args {
+            if !t.is_empty() && indent > *key_indent && !t.starts_with('#') {
+                value.push(' ');
+                value.push_str(t);
+                continue;
+            }
+            // (read as a cargo command's arguments)
+            lines.push(format!("cargo {}", value.trim()));
+            env_args = None;
+        }
+        if let Some(value) = t.strip_prefix("CARGO_ARGS:") {
+            env_args = Some((indent, value.trim().trim_start_matches(">-").to_string()));
+            continue;
+        }
         if t.starts_with('#') || t.starts_with("- name:") || t.starts_with("name:") {
             continue;
         }
@@ -1244,6 +1368,9 @@ pub(crate) fn step_packages(block: &str, names: &BTreeSet<&str>) -> (BTreeSet<St
                 lines.push(std::mem::take(&mut joined));
             }
         }
+    }
+    if let Some((_, value)) = env_args {
+        lines.push(format!("cargo {}", value.trim()));
     }
     let mut found = BTreeSet::new();
     let mut wide = false;
@@ -1276,12 +1403,16 @@ pub(crate) fn step_packages(block: &str, names: &BTreeSet<&str>) -> (BTreeSet<St
 /// tables' packages are the workspace's; each job's packages ([`Covers::Packages`], [`Covers::Core`]) are what its
 /// steps build or test ([`step_packages`]: every package a step names is declared, every one declared a step names),
 /// and a job with a step over the affected packages says so ([`Covers::Workspace`], [`Covers::AnyPackage`]), and
-/// back; [`PLATFORMS`] declares at least what the code shows ([`sniff_platforms`]).
+/// back; [`PLATFORMS`] declares at least what the code shows ([`sniff_platforms`]); every job of every workflow
+/// has its time limit ([`timeout_errors`]).
 pub(crate) fn check(root: &Path, ws: &Workspace) -> Result<(), String> {
     const WORKFLOW: &str = ".github/workflows/ci.yml";
     let mut errors = Vec::new();
     let yaml = std::fs::read_to_string(root.join(WORKFLOW)).map_err(|e| format!("{WORKFLOW}: {e}"))?;
     let blocks = workflow_jobs(&yaml);
+    for (workflow, text) in workflows(root)? {
+        errors.extend(timeout_errors(&workflow, &text));
+    }
     for name in blocks.keys().filter(|n| !JOBS.iter().any(|j| j.name == n.as_str())) {
         errors.push(format!("{WORKFLOW}'s job {name} isn't in xtask/src/affected.rs's JOBS"));
     }
@@ -1445,6 +1576,27 @@ mod tests {
     }
 
     #[test]
+    fn a_job_without_a_time_limit_is_refused() {
+        let yaml = "on: push\njobs:\n  limited:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    steps: []\n  \
+                    endless:\n    runs-on: ubuntu-latest\n    steps: []\n  short:\n    runs-on: ubuntu-latest\n    \
+                    timeout-minutes: 5\n  worded:\n    runs-on: ubuntu-latest\n    timeout-minutes: ${{ inputs.t }}\n  \
+                    calls:\n    uses: ./.github/workflows/other.yml\n";
+        let errors = timeout_errors("w.yml", yaml);
+        assert_eq!(errors.len(), 3, "{errors:?}");
+        assert!(errors[0].contains("endless has no `timeout-minutes`"), "{errors:?}");
+        assert!(errors[1].contains("short's `timeout-minutes: 5`"), "{errors:?}");
+        assert!(errors[2].contains("worded's"), "{errors:?}");
+        // (the workflows here: every one read, each with jobs)
+        let (root, _) = workspace();
+        let all = workflows(&root).unwrap();
+        assert!(all.iter().any(|(name, _)| name == ".github/workflows/release.yml"), "the workflows are read");
+        for (name, text) in &all {
+            assert!(!workflow_jobs(text).is_empty(), "{name}'s jobs are read");
+            assert_eq!(timeout_errors(name, text), Vec::<String>::new());
+        }
+    }
+
+    #[test]
     fn the_core_is_the_umbrellas_default_build() {
         let (_, ws) = workspace();
         let core = ws.core();
@@ -1506,13 +1658,31 @@ mod tests {
             "windows-tests",
             "windows-display",
             "windows-dist",
-            "macos",
+            "macos-tests",
+            "macos-display",
             "android",
             "cross",
             "linux-display",
             "package",
         ] {
             assert!(!web.contains(&j), "{j} runs: {web:?}");
+        }
+    }
+
+    #[test]
+    fn the_web_platform_and_its_tests_harness_run_the_browsers() {
+        // (stage 20) The web platform's page and its Rust (what `web test` drives: the IME, the clipboard, the
+        // session's storage) run the browsers' job; the harness, xtask (drive.rs, devtools.rs, bidi.rs), every job.
+        for file in [
+            "crates/core/kompoz-platform/src/web/page/app.js",
+            "crates/core/kompoz-platform/src/web/web.js",
+            "crates/core/kompoz-platform/src/web/ime.rs",
+        ] {
+            let s = select(&[file]);
+            assert!(jobs(&s).contains(&"web-gpu"), "{file}: {:?}", jobs(&s));
+        }
+        for file in ["xtask/src/drive.rs", "xtask/src/devtools.rs", "xtask/src/bidi.rs", "xtask/src/web.rs"] {
+            assert!(select(&[file]).full.is_some(), "{file}");
         }
     }
 
@@ -1526,7 +1696,8 @@ mod tests {
             "windows-tests",
             "windows-display",
             "windows-dist",
-            "macos",
+            "macos-tests",
+            "macos-display",
             "android",
             "android-emulator",
             "cross",
@@ -1545,9 +1716,16 @@ mod tests {
         for j in ["android", "android-emulator", "cross", "gpu", "web-gpu", "packages"] {
             assert!(dash.contains(&j), "{j} doesn't run: {dash:?}");
         }
-        for j in
-            ["windows-clippy", "windows-tests", "windows-display", "windows-dist", "macos", "linux-display", "package"]
-        {
+        for j in [
+            "windows-clippy",
+            "windows-tests",
+            "windows-display",
+            "windows-dist",
+            "macos-tests",
+            "macos-display",
+            "linux-display",
+            "package",
+        ] {
             assert!(!dash.contains(&j), "{j} runs: {dash:?}");
         }
     }
@@ -1584,6 +1762,12 @@ mod tests {
         let (found, wide) = step_packages("run: cargo test $CARGO_ARGS\nrun: ./gradlew assembleDebug\n", &names);
         assert_eq!(found, ["showcase".to_string()].into());
         assert!(wide);
+        // (an environment's CARGO_ARGS, folded over lines: its packages the steps' `$CARGO_ARGS` builds)
+        let block = "  j:\n    env:\n      CARGO_ARGS: >-\n        ${{ x }} -p a\n        -p counter\n    steps:\n      \
+                     - run: cargo test $CARGO_ARGS\n";
+        assert_eq!(step_packages(block, &names), (["a", "counter"].map(String::from).into(), true));
+        let block = "    env:\n      CARGO_ARGS: ${{ x }} -p b\n";
+        assert_eq!(step_packages(block, &names), (["b".to_string()].into(), false));
         // The gpu job's, as ci.yml has it.
         let (root, ws) = workspace();
         let names: BTreeSet<&str> = ws.packages.iter().map(|p| p.name.as_str()).collect();
@@ -1591,10 +1775,12 @@ mod tests {
         let (found, wide) = step_packages(&workflow_jobs(&yaml)["gpu"], &names);
         assert_eq!(found, GPU.iter().map(|p| p.to_string()).collect());
         assert!(!wide);
-        for j in ["windows-clippy", "windows-tests"] {
+        for j in ["windows-clippy", "windows-tests", "macos-tests"] {
             assert!(step_packages(&workflow_jobs(&yaml)[j], &names).1, "{j}");
         }
-        assert!(!step_packages(&workflow_jobs(&yaml)["windows-display"], &names).1);
+        for j in ["windows-display", "macos-display"] {
+            assert!(!step_packages(&workflow_jobs(&yaml)[j], &names).1, "{j}");
+        }
     }
 
     #[test]

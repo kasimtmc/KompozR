@@ -57,7 +57,7 @@ pub(crate) fn load(env: &Env<'_>) {
             children: s(c"children", c"(Ljava/lang/String;)[Ljava/lang/String;")?,
             create: s(c"create", c"(Ljava/lang/String;Ljava/lang/String;Z)Ljava/lang/String;")?,
             remove: s(c"remove", c"(Ljava/lang/String;)Z")?,
-            persist: s(c"persist", c"(Ljava/lang/String;)V")?,
+            persist: s(c"persist", c"(Ljava/lang/String;)Ljava/lang/String;")?,
             class: env.new_global(class.object())?,
         };
         let natives =
@@ -110,10 +110,17 @@ pub(crate) fn load(env: &Env<'_>) {
             .unwrap_or(false)
         }),
         persist: Arc::new(|uri| {
-            with_java(|env, java| {
+            // (KompozFiles' `persist` throws nothing: null when kept, why not otherwise)
+            let why = with_java(|env, java| {
                 let u = env.new_string(uri)?;
-                env.call_static_void(java.class.object(), java.persist, &[jvalue::from(u.object())]).then_some(())
+                let answer = env.call_static_object(java.class.object(), java.persist, &[jvalue::from(u.object())]);
+                Some(answer.and_then(|why| env.string(why.object())))
             });
+            match why {
+                Some(None) => Ok(()),
+                Some(Some(why)) => Err(why),
+                None => Err("KompozFiles isn't there".into()),
+            }
         }),
     }));
 }

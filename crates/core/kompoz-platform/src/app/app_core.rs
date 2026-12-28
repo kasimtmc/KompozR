@@ -18,13 +18,13 @@
 //! - `KOMPOZ_LAYOUT_DIRECTION=rtl|ltr`, `KOMPOZ_LANGUAGE=tr|en`: instead of the system language's.
 
 use super::menu_bar::MenuBarFrame;
-use super::pip::{PIP_MAX_ACTIONS, PipOverlay, PipRequest, pip_window, pip_window_resized};
+use super::pip::{PIP_MAX_ACTIONS, PipOverlay, PipRequest, pip_backend};
 use super::profile::{DrawCounts, FramePhases, FrameTimes, Profile};
 use super::regions::drawn_area;
 use super::render_thread::{FrameJob, FrameReport, GpuOptions, Mail, Mailbox, RenderThread, ThreadBitmaps, UiFrame};
 use super::script::{Command, Script, WindowEvent, parse_command};
-use super::title_bar::{PipWindowFrame, WindowActions};
-use super::windows::menu_item;
+use super::title_bar::{ShapedWindowFrame, WindowActions, WindowChrome};
+use super::windows::{menu_item, menu_item_sized};
 use super::{
     AppConfig, Event, MenuBarShown, MouseButton, PipChange, PipWindow, Platform, TitleBar, TrayImage, WindowAction,
     WindowSpec,
@@ -34,7 +34,7 @@ use crate::system::{app_cache_directory, log, read_file};
 use kompoz_coroutines::CoroutineContext;
 use kompoz_gpu::Renderer;
 use kompoz_gpu::device::{self, Backend, Device, GpuAttempt, GpuBackend, GpuFallback, IRect, Surface};
-use kompoz_graphics::{Density, Dp, DpSize, ImageBitmap, IntSize, LayoutDirection, Offset, Rect, Size};
+use kompoz_graphics::{Density, Dp, DpSize, ImageBitmap, IntRect, IntSize, LayoutDirection, Offset, Rect, Size};
 use kompoz_lifecycle::LifecycleState;
 use kompoz_runtime::clock::Instant;
 use kompoz_runtime::timing::{self, Part};
@@ -42,6 +42,7 @@ use kompoz_runtime::{
     Content, KompozitionLocalProvider, MutableState, RecompositionStats, kompozable_lambda, mutable_state_of,
 };
 use kompoz_ui::clipboard::{ClipEntry, ClipMetadata};
+use kompoz_ui::context_menu::{PlatformContextMenuRequest, PlatformContextMenuStyle};
 use kompoz_ui::draganddrop::DragAndDropTransferData;
 use kompoz_ui::draw::Picture;
 use kompoz_ui::graphics_context::{GraphicsContext, ShadowLight};
@@ -55,8 +56,9 @@ use kompoz_ui::platform::{
 use kompoz_ui::strings::{Strings, is_rtl_language};
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
-    ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowFullscreen, WindowFullscreen, WindowPlacement,
-    WindowPopup, WindowPosition, WindowProperties, WindowRequest, WindowState,
+    ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowBackdrop, LocalWindowFullscreen, WindowBackdrop,
+    WindowBackdropInfo, WindowFullscreen, WindowHitArea, WindowPlacement, WindowPopup, WindowPosition,
+    WindowProperties, WindowRequest, WindowState,
 };
 use kompoz_ui::{DisplayList, KompozHost};
 use std::cell::{Cell, RefCell};
@@ -78,6 +80,10 @@ pub struct Next {
 
 /// Frames of a script in virtual time: 60 a second.
 const SCRIPT_FRAME_NS: i64 = 16_666_667;
+
+/// (stage 20) How long a script in virtual time holds its next frame for background work at most (real time): ten
+/// seconds, a loaded machine's slowest image or media opening many times over.
+const BACKGROUND_WAIT_NS: i64 = 10_000_000_000;
 
 /// A popup's first moments (ns), in which its focus lost is the opening click's (the tray icon taking the focus back
 /// to the panel) and doesn't close it (300 ms).
@@ -140,6 +146,13 @@ struct Flags {
 /// Whether the app's lifecycle follows the app going to the background and back (phones) rather than its window.
 const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
+/// (stage 20 U2) The activity's picture-in-picture on desktops: with the kompoz-pip library only.
+#[cfg(feature = "picture-in-picture")]
+mod pip;
+#[cfg(not(feature = "picture-in-picture"))]
+#[path = "app_core/no_pip.rs"]
+mod pip;
+
 /// The app's lifecycle state on desktops, of its window (CMP's mapping): created
 /// while it is minimized or hidden, resumed while it has the focus, started while it is shown without it. (The host
 /// dropped: destroyed.)
@@ -177,6 +190,8 @@ struct Applied {
     /// The menu bar's version the platform was last given (none: not yet, or to give again).
     menu_bar: Option<u64>,
     properties: Option<WindowProperties>,
+    /// (stage 20) The backdrop the platform was last told (as the window opened, or since).
+    backdrop: Option<WindowBackdrop>,
 }
 
 /// The app core on platform `P`: made with the app's configuration and content (the main window's,
@@ -218,6 +233,10 @@ pub struct AppCore<P: Platform> {
     script_out: Vec<(String, String)>,
     /// The app's virtual clock while its script runs: a window's frames are at its times (none: its own clock).
     virtual_clock: Option<i64>,
+    /// (stage 20) Since when (the platform's clock) a script in virtual time has held its next frame for the
+    /// background work in flight; and whether it gave up waiting (it waits again once that work is all done).
+    background_wait: Option<i64>,
+    background_wait_over: bool,
     /// A `Window`'s icon given to the platform once.
     icon_told: bool,
     /// Frames so far.
@@ -235,6 +254,14 @@ pub struct AppCore<P: Platform> {
     menu_bar_shown: MutableState<MenuBarShown>,
     /// What the title bar asked of the window while the host was busy (its input, its frame), done after.
     window_actions: Rc<RefCell<Vec<(WindowAction, Offset)>>>,
+    /// (stage 20) The platform's own context menus the host asked for while it was busy, shown (or closed) after.
+    context_menus: Rc<RefCell<ContextMenus>>,
+    /// (stage 20) An undecorated window's own frame as KompozR keeps it now (its resizing band, the room for its
+    /// shadow, its corners): what the window's frame composes.
+    chrome: MutableState<WindowChrome>,
+    /// (stage 20) What the parts of the window's own chrome are to the window system (`Modifier.window_resize_handle`,
+    /// `Modifier.window_caption_button`), by their nodes, and whether they changed since the platform was told.
+    hit_areas: Rc<RefCell<HitAreas>>,
     quit: bool,
     script: Script,
     /// Added to the platform's clock after a script whose virtual time got ahead of it.
@@ -313,6 +340,7 @@ pub struct AppCore<P: Platform> {
     /// The window as a `Reopen` platform opens it next: picture-in-picture's, or back from it.
     pip_reopen: Option<PipReopen>,
     /// The size the platform enters picture-in-picture at by itself, as last told it (`set_picture_in_picture_auto`).
+    #[cfg_attr(not(feature = "picture-in-picture"), allow(dead_code))]
     pip_auto: Option<PipWindow>,
     /// Picture-in-picture closed, the window minimized by it: not entered again by itself until the window is back.
     pip_closed: bool,
@@ -325,10 +353,15 @@ pub struct AppCore<P: Platform> {
     /// (stage 19) The window's full screen as its content asks for it (`LocalWindowFullscreen`): a `Window`'s over its
     /// state; the main window's over a state of the core's, whose placement it keeps ([`sync_main_placement`]).
     fullscreen: WindowFullscreen,
+    /// (stage 20) The window's backdrop as the platform shows it (`LocalWindowBackdrop`), followed between frames; and
+    /// whether an opaque window's backdrop, left out, was told in the log.
+    backdrop: WindowBackdropInfo,
+    backdrop_told: bool,
 }
 
 /// (stage 19) The activity in picture-in-picture on a desktop.
 #[derive(Clone, Debug)]
+#[cfg_attr(not(feature = "picture-in-picture"), allow(dead_code))]
 struct PipActive {
     window: PipWindow,
     params: kompoz_lifecycle::PictureInPictureParams,
@@ -338,6 +371,7 @@ struct PipActive {
 
 /// (stage 19) How a `Reopen` platform's window opens next.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(not(feature = "picture-in-picture"), allow(dead_code))]
 enum PipReopen {
     Into(PipWindow),
     Back { size: (Dp, Dp), minimized: bool },
@@ -371,6 +405,8 @@ impl<P: Platform> AppCore<P> {
             exit_wake: Rc::default(),
             script_out: Vec::new(),
             virtual_clock: None,
+            background_wait: None,
+            background_wait_over: false,
             icon_told: false,
             frames: 0,
             display,
@@ -380,6 +416,9 @@ impl<P: Platform> AppCore<P> {
             title_bar: mutable_state_of(None),
             menu_bar_shown: mutable_state_of(MenuBarShown::Drawn),
             window_actions: Rc::default(),
+            context_menus: Rc::default(),
+            chrome: mutable_state_of(WindowChrome::default()),
+            hit_areas: Rc::default(),
             quit: false,
             script: Script::default(),
             clock_offset: 0,
@@ -433,6 +472,8 @@ impl<P: Platform> AppCore<P> {
             gpu_started: None,
             gpu_skipped: 0,
             fullscreen: WindowFullscreen::new(WindowState::default(), true),
+            backdrop: WindowBackdropInfo::new(),
+            backdrop_told: false,
         }
     }
 
@@ -560,8 +601,37 @@ impl<P: Platform> AppCore<P> {
     /// What the title bar (or a `WindowDraggableArea`) asks of the window, at `at` (px in the window): to the
     /// platform, in its points.
     pub fn window_action(&mut self, action: WindowAction, at: Offset) {
+        // (stage 20) A title bar's double click: what the desktop says it does (nothing, where it says so).
+        let action = match action {
+            WindowAction::CaptionDoubleClick => match self.platform.caption_double_click() {
+                Some(a) => a,
+                None => return,
+            },
+            a => a,
+        };
         let k = 1.0 / self.point_to_px;
         self.platform.window_action(action, at.x * k, at.y * k);
+    }
+
+    /// (stage 20) An undecorated window's own frame as it is now: its resizing band while it is resizable and floats
+    /// (Compose Desktop's `UndecoratedWindowResizer`), the room the platform keeps around it for its shadow (px), its
+    /// corners and shadow (an undecorated transparent window's, while it floats).
+    fn current_chrome(&self) -> WindowChrome {
+        let Kind::Window(request) = &self.kind else { return WindowChrome::default() };
+        let p = request.properties();
+        if !p.undecorated || p.popup.is_some() || self.pip.is_some() || !self.window_open {
+            return WindowChrome::default();
+        }
+        let floating = self.platform.window_placement().unwrap_or_default() == WindowPlacement::Floating;
+        let margin = self.platform.metrics().shadow_margin.map(|v| (v as f32 * self.point_to_px).round() as i32);
+        let shaped = p.transparent && floating;
+        WindowChrome {
+            resizer: p.resizable && p.resize_band && floating,
+            margin,
+            corner_radius: if shaped { p.corner_radius } else { Dp(0.0) },
+            // (drawn only in the room the platform keeps for it: none on macOS — its own shadow —, nor maximized)
+            shadow: p.shadow.filter(|_| shaped && margin != [0; 4]),
+        }
     }
 
     /// What the title bar asked while the host was busy, done in order (the platform is the core's, so the bar's
@@ -575,6 +645,34 @@ impl<P: Platform> AppCore<P> {
         let asked = std::mem::take(&mut *self.window_actions.borrow_mut());
         for (action, at) in asked {
             self.window_action(action, at);
+        }
+        // (stage 20) The platform's own context menus asked for, shown or closed.
+        let asked = self.context_menus.borrow_mut().take_asked();
+        if !asked.is_empty() {
+            let (k, icon_size) = (1.0 / self.point_to_px, self.platform.context_menu_icon_size());
+            for ask in asked {
+                match ask {
+                    ContextMenuAsk::Show { id, anchor, style, dark, items } => {
+                        let items: Vec<super::TrayMenuItem> =
+                            items.iter().map(|i| menu_item_sized(i, icon_size)).collect();
+                        let anchor = Rect::new(anchor.left * k, anchor.top * k, anchor.right * k, anchor.bottom * k);
+                        self.platform.show_context_menu(id, anchor, style, dark, &items);
+                    }
+                    ContextMenuAsk::Dismiss(id) => self.platform.dismiss_context_menu(id),
+                }
+            }
+        }
+        // (stage 20) The window's own chrome as it is now, and what its parts are to the window system.
+        let chrome = self.current_chrome();
+        if self.chrome.peek() != chrome {
+            self.chrome.set(chrome);
+        }
+        let told = {
+            let mut h = self.hit_areas.borrow_mut();
+            std::mem::take(&mut h.changed).then(|| h.areas.values().copied().collect::<Vec<_>>())
+        };
+        if let Some(areas) = told {
+            self.platform.set_window_hit_areas(&areas);
         }
         // (stage 19) Picture-in-picture's requests, then its parameters followed while in it.
         let requests = std::mem::take(&mut *self.pip_requests.borrow_mut());
@@ -597,7 +695,6 @@ impl<P: Platform> AppCore<P> {
         }
         let point_to_px = self.point_to_px;
         let screen = self.platform.screen_size();
-        self.content_min.borrow_mut().set_screen(screen, point_to_px);
         let change = self.content_min.borrow_mut().take_change(point_to_px, screen);
         if let Some(size) = change {
             // (`KOMPOZ_LEAST_WINDOW_LOG=1`: each least size told, in points — what a test opening a real window reads
@@ -624,211 +721,12 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
-    /// The platform told the size it enters picture-in-picture at by itself while the activity's parameters say it
-    /// enters it so (the web's media session; none otherwise), as they change.
-    fn tell_pip_auto(&mut self) {
-        if self.pip_support == PipChange::Unsupported {
-            return;
-        }
-        let auto = self
-            .host
-            .as_ref()
-            .and_then(|h| h.picture_in_picture_params())
-            .filter(|p| p.is_auto_enter_enabled() && self.pip.is_none())
-            .map(|p| pip_window(self.platform.screen_area(), p.aspect_ratio(), self.point_to_px / self.scale));
-        if auto != self.pip_auto {
-            self.platform.set_picture_in_picture_auto(auto.as_ref());
-            self.pip_auto = auto;
-        }
-    }
-
-    /// The platform entered picture-in-picture by itself (the web's media session): the core's state with it, the
-    /// activity's parameters' controls over the content.
-    fn pip_entered_by_platform(&mut self) {
-        if self.pip.is_some() || self.pip_support == PipChange::Unsupported {
-            return;
-        }
-        let Some(params) = self.host.as_ref().and_then(|h| h.picture_in_picture_params()) else { return };
-        let k = self.point_to_px / self.scale;
-        let window = pip_window(self.platform.screen_area(), params.aspect_ratio(), k);
-        let m = self.platform.metrics();
-        let restore = (Dp(m.point_width as f32 * k), Dp(m.point_height as f32 * k));
-        self.pip_overlay.set(Some(PipOverlay::of(&params)));
-        self.pip = Some(PipActive { window, params, restore });
-        self.metrics_changed = true;
-        self.update_lifecycle();
-        if let Some(host) = &self.host {
-            host.request_redraw();
-        }
-    }
-
-    // ---- (stage 19) Picture-in-picture on desktops (see `pip`) ----
+    // ---- (stage 19) Picture-in-picture on desktops (see `pip`; stage 20 U2: its machinery in `app_core::pip`, built
+    // with the kompoz-pip library — kompoz-platform's `picture-in-picture` feature —, none without it) ----
 
     /// Whether the activity is in picture-in-picture (the core's, on a desktop).
     pub fn in_picture_in_picture(&self) -> bool {
         self.pip.is_some()
-    }
-
-    /// What the activity or the window's controls asked.
-    fn pip_request(&mut self, request: PipRequest) {
-        match request {
-            PipRequest::Enter(params) => {
-                self.enter_pip(*params);
-            }
-            PipRequest::Expand => self.leave_pip(false),
-            PipRequest::Close => self.leave_pip(true),
-            PipRequest::Action(id) => {
-                if let Some(host) = &self.host
-                    && !host.picture_in_picture_action(id)
-                {
-                    self.logf(&format!("kompoz: a picture-in-picture action of no parameters now ({id})"));
-                }
-            }
-            PipRequest::Window(action, at) => self.window_action(action, at),
-        }
-    }
-
-    /// The window into picture-in-picture with `params` (again while in it: its new parameters — a new aspect ratio
-    /// a new size, its bottom right corner kept): whether it is.
-    fn enter_pip(&mut self, params: kompoz_lifecycle::PictureInPictureParams) -> bool {
-        if self.pip_support == PipChange::Unsupported || self.host.is_none() || !self.shown {
-            return false;
-        }
-        if let Some(active) = &self.pip {
-            let mut active = active.clone();
-            if active.params.aspect_ratio() != params.aspect_ratio() {
-                active.window = pip_window_resized(active.window, params.aspect_ratio());
-                self.platform.set_picture_in_picture(Some(&active.window));
-            }
-            self.pip_overlay.set(Some(PipOverlay::of(&params)));
-            active.params = params;
-            self.pip = Some(active);
-            return true;
-        }
-        let k = self.point_to_px / self.scale; // (dp per point)
-        let window = pip_window(self.platform.screen_area(), params.aspect_ratio(), k);
-        let m = self.platform.metrics();
-        let restore = (Dp(m.point_width as f32 * k), Dp(m.point_height as f32 * k));
-        match self.pip_support {
-            PipChange::InPlace => self.platform.set_picture_in_picture(Some(&window)),
-            PipChange::Reopen => {
-                if !self.reopen_window(PipReopen::Into(window)) {
-                    // (back as it was)
-                    self.reopen_window(PipReopen::Back { size: restore, minimized: self.minimized });
-                    return false;
-                }
-            }
-            PipChange::Unsupported => return false,
-        }
-        self.logf(&format!("kompoz: picture-in-picture: {} by {} points", window.width, window.height));
-        self.minimized = false;
-        self.hidden = false;
-        self.minimized_by_user(false);
-        self.pip_overlay.set(Some(PipOverlay::of(&params)));
-        self.pip = Some(PipActive { window, params, restore });
-        self.metrics_changed = true;
-        self.update_lifecycle();
-        if let Some(host) = &self.host {
-            host.set_in_picture_in_picture_mode(true);
-            host.request_redraw();
-        }
-        true
-    }
-
-    /// Out of picture-in-picture: the window back as it was, to the front — or, closed (`minimize`), minimized
-    /// (Android's activity stopped as its picture-in-picture window is closed: a player hears it and pauses).
-    fn leave_pip(&mut self, minimize: bool) {
-        let Some(active) = self.pip.take() else { return };
-        self.pip_overlay.set(None);
-        match self.pip_support {
-            PipChange::InPlace => self.platform.set_picture_in_picture(None),
-            PipChange::Reopen => {
-                self.reopen_window(PipReopen::Back { size: active.restore, minimized: minimize });
-            }
-            PipChange::Unsupported => {}
-        }
-        self.pip_closed = minimize;
-        if minimize {
-            if self.pip_support == PipChange::InPlace {
-                self.platform.set_minimized(true);
-            }
-            self.minimized = true;
-            self.minimized_by_user(true);
-        } else {
-            self.platform.to_front();
-        }
-        self.metrics_changed = true;
-        self.update_lifecycle();
-        if let Some(host) = &self.host {
-            host.set_in_picture_in_picture_mode(false);
-            host.request_redraw();
-        }
-    }
-
-    /// The platform left picture-in-picture by itself (the web's picture-in-picture window closed by the user, or one
-    /// it couldn't open): the core's state with it.
-    fn pip_left_by_platform(&mut self) {
-        if self.pip.is_none() {
-            return;
-        }
-        // (a window opened anew for it — Wayland's layer surface, its output gone —: opened again as it was)
-        if self.pip_support == PipChange::Reopen {
-            self.leave_pip(false);
-            return;
-        }
-        self.pip = None;
-        self.pip_overlay.set(None);
-        self.metrics_changed = true;
-    }
-
-    /// While in picture-in-picture: the activity's parameters as they change (its controls' actions; a new aspect
-    /// ratio, a new size).
-    fn follow_pip_params(&mut self) {
-        let Some(params) = self.host.as_ref().and_then(|h| h.picture_in_picture_params()) else { return };
-        if self.pip.as_ref().is_some_and(|a| a.params != params) {
-            self.enter_pip(params);
-        }
-    }
-
-    /// The parameters `event` takes the window into picture-in-picture with, by itself: minimized (on Wayland, which
-    /// tells a client nothing of its minimizing, hidden: suspended by the compositor) while the activity's parameters
-    /// say so (Android's `setAutoEnterEnabled`, the user leaving the app).
-    fn auto_enter_params(&self, event: &Event) -> Option<kompoz_lifecycle::PictureInPictureParams> {
-        if PHONE || self.pip.is_some() || self.pip_support == PipChange::Unsupported || !self.shown || self.pip_closed {
-            return None;
-        }
-        if !matches!(event, Event::Minimized | Event::Hidden) {
-            return None;
-        }
-        self.host.as_ref()?.picture_in_picture_params().filter(|p| p.is_auto_enter_enabled())
-    }
-
-    /// The window closed and opened again (a `Reopen` platform's picture-in-picture, or back from it): its GPU device
-    /// made afresh (the app's bitmaps taken over again where it had them), all of it drawn. False if it couldn't be
-    /// (logged).
-    fn reopen_window(&mut self, how: PipReopen) -> bool {
-        self.pip_reopen = Some(how);
-        self.applied.menu_bar = None; // (told again as it opens)
-        let owner = self.bitmaps_owner;
-        self.release_gpu();
-        self.retake_bitmaps = owner;
-        let opened = self.start_planned_gpu();
-        self.retake_bitmaps = false;
-        self.pip_reopen = None;
-        if !opened {
-            self.logf("kompoz: picture-in-picture: the window couldn't be opened again: no GPU device");
-            return false;
-        }
-        if owner {
-            self.own_bitmaps();
-        }
-        self.display.invalidate();
-        self.show_frame = true;
-        self.metrics_changed = true;
-        if let Some(host) = &self.host {
-            host.request_redraw();
-        }
-        true
     }
 
     fn logf(&self, message: &str) {
@@ -943,13 +841,23 @@ impl<P: Platform> AppCore<P> {
         if self.draws_bitmaps() {
             self.own_bitmaps();
         }
+        // (stage 20) The app's icon painted for the system services as it is given (the app's own, its windows' and
+        // tray icons' as they are composed), from before its composition: super::app_icon.
+        if self.is_root() {
+            super::app_icon::follow();
+        }
         if self.is_root() && self.flag("KOMPOZ_INFO") {
             for line in self.info_block() {
                 self.logf(&format!("kompoz: info: {line}"));
             }
         }
-        self.pip_support =
-            if self.is_application() { PipChange::Unsupported } else { self.platform.picture_in_picture_support() };
+        // (stage 20 U2: none without kompoz-pip — its machinery isn't built —, nor where the library hasn't started)
+        self.pip_support = if self.is_application() || !cfg!(feature = "picture-in-picture") || pip_backend().is_none()
+        {
+            PipChange::Unsupported
+        } else {
+            self.platform.picture_in_picture_support()
+        };
         // The app's content in the window's frame: below KompozR's title bar while the platform reports one, what
         // the bar asks of the window queued for the core to do once the host is done. (The app's composition
         // without a window: as it is.)
@@ -970,12 +878,19 @@ impl<P: Platform> AppCore<P> {
         let pip_act: Rc<dyn Fn(PipRequest)> = Rc::new(move |r| pip_queue.borrow_mut().push(r));
         // (stage 19) The window's full screen, the content's to ask for (no title bar of KompozR's while in it).
         let fullscreen = self.fullscreen.clone();
+        let window_chrome = self.chrome.clone();
+        // (stage 20) The window's backdrop as the platform shows it, for the content to follow.
+        let backdrop = self.backdrop.clone();
         let framed = kompozable_lambda!(move || {
             let pip = pip_overlay.get().map(|o| (o, pip_act.clone()));
             let bar = title_bar.get().filter(|_| !fullscreen.is_fullscreen());
+            let chrome = window_chrome.get();
             let (title, act, menu_bar, content) = (title.get(), act.clone(), menu_bar.clone(), content.clone());
-            KompozitionLocalProvider(&[LocalWindowFullscreen.provides(fullscreen.clone())], move || {
-                PipWindowFrame(bar.clone(), title.clone(), act.clone(), menu_bar.clone(), pip.clone(), content.clone());
+            let locals =
+                [LocalWindowFullscreen.provides(fullscreen.clone()), LocalWindowBackdrop.provides(backdrop.clone())];
+            KompozitionLocalProvider(&locals, move || {
+                let (bar, title, act, menu_bar) = (bar.clone(), title.clone(), act.clone(), menu_bar.clone());
+                ShapedWindowFrame(chrome.clone(), bar, title, act, menu_bar, pip.clone(), content.clone());
             });
         });
         // (The system's word on animations' durations, where it has one: the effects' coroutine context's.)
@@ -1006,7 +921,15 @@ impl<P: Platform> AppCore<P> {
             own_drag: self.own_drag.clone(),
             pip: (self.pip_support != PipChange::Unsupported).then(|| self.pip_requests.clone()),
             content_min: self.content_min.clone(),
+            window_actions: self.window_actions.clone(),
+            hit_areas: self.hit_areas.clone(),
+            context_menus: self.context_menus.clone(),
         };
+        {
+            let mut menus = self.context_menus.borrow_mut();
+            menus.menu = self.platform.shows_context_menus(PlatformContextMenuStyle::Menu);
+            menus.toolbar = self.platform.shows_context_menus(PlatformContextMenuStyle::FloatingToolbar);
+        }
         host.set_callbacks(Rc::new(callbacks));
         host.set_keep_check(self.flags.keep_check);
         // (A phone's frames stop while the app is stopped, as Android's do — what the app does as it goes, a player
@@ -1059,6 +982,7 @@ impl<P: Platform> AppCore<P> {
                 front: state.to_front_requests(),
                 menu_bar: None,
                 properties: Some(request.properties()),
+                backdrop: self.applied.backdrop, // (as the window opened with it)
             };
         }
         self.update_metrics();
@@ -1154,6 +1078,7 @@ impl<P: Platform> AppCore<P> {
             let p = request.properties();
             let (placement, minimized, position, size) = request.state().peek();
             spec.id = request.id();
+            spec.backdrop = effective_backdrop(&p);
             spec.title = p.title;
             if size.is_specified() {
                 (spec.width, spec.height) = (size.width, size.height);
@@ -1163,6 +1088,12 @@ impl<P: Platform> AppCore<P> {
             spec.undecorated = p.undecorated;
             spec.transparent = p.transparent;
             spec.resizable = p.resizable;
+            // (stage 20) An undecorated transparent window's shape (KompozR's own).
+            if p.undecorated && p.transparent && p.popup.is_none() {
+                spec.corner_radius = p.corner_radius;
+                spec.shadow = p.shadow;
+            }
+            spec.resize_band = p.resize_band;
             spec.focusable = p.focusable;
             spec.always_on_top = p.always_on_top;
             spec.popup = p.popup;
@@ -1213,7 +1144,8 @@ impl<P: Platform> AppCore<P> {
         }
         let m = self.platform.metrics();
         let k = self.point_to_px / self.scale; // (dp per point)
-        let size = (m.point_width as f32 * k, m.point_height as f32 * k);
+        let [l, t, r, b] = m.shadow_margin;
+        let size = ((m.point_width - l - r) as f32 * k, (m.point_height - t - b) as f32 * k);
         if size.0 <= 0.0 || size.1 <= 0.0 {
             return;
         }
@@ -1344,6 +1276,7 @@ impl<P: Platform> AppCore<P> {
         // nothing, what is behind the window shows).
         surface.transparent = spec.transparent && !self.is_application();
         surface.gpu_only = attempt.gpu_only;
+        self.applied.backdrop = Some(spec.backdrop); // (stage 20: the window opened with it)
         self.window_open = !self.is_application();
         (self.secure.told, self.secure.until) = (false, None); // (a new window)
         self.content_min.borrow_mut().reapply(); // (its least size given again: a new platform window knows none)
@@ -1398,6 +1331,10 @@ impl<P: Platform> AppCore<P> {
                 if let Some(tid) = thread.system_id() {
                     self.platform.render_thread(tid);
                 }
+                if self.window_open {
+                    // (Its own commits of the window's surface made between the frames, never inside a present.)
+                    self.platform.presenting(Some(super::PresentThread::new(thread.clone())));
+                }
                 // (Mail woken for on a thread of its own; inline, the core reads it as each call returns.)
                 let mail = Mailbox::new(thread.threaded());
                 if let Some(host) = &self.host {
@@ -1429,6 +1366,8 @@ impl<P: Platform> AppCore<P> {
         }
         self.bitmaps_owner = true;
         WEB_BITMAPS_TAKEN.with(|t| t.set(true));
+        // (the app's icon given before there was a renderer to paint it: now)
+        super::app_icon::paint();
     }
 
     /// The GPU device let go (its frames done), then the window (a `Window` hidden; the core going).
@@ -1443,6 +1382,9 @@ impl<P: Platform> AppCore<P> {
             *self.gpu_slot.borrow_mut() = None;
             // (Its frames done — those posted are drawn first —, the GPU idle, the device gone, before the window.)
             let errors = gpu.link.thread.release_window(gpu.link.id);
+            if self.window_open {
+                self.platform.presenting(None); // (nothing presents to the window from now on)
+            }
             self.read_mail(&gpu.link.mail);
             // (KOMPOZ_GPU_VALIDATION=1: what the API's validation found, for scripted runs to fail on.)
             if errors > 0 {
@@ -1561,7 +1503,9 @@ impl<P: Platform> AppCore<P> {
             && self.window_open
         {
             let k = self.point_to_px / scale;
-            let size = DpSize(Dp(m.point_width as f32 * k), Dp(m.point_height as f32 * k));
+            // (the window itself: the room for its shadow left out)
+            let [ml, mt, mr, mb] = m.shadow_margin;
+            let size = DpSize(Dp((m.point_width - ml - mr) as f32 * k), Dp((m.point_height - mt - mb) as f32 * k));
             if (size.width.0 - self.applied.size.width.0).abs() >= 0.5
                 || (size.height.0 - self.applied.size.height.0).abs() >= 0.5
             {
@@ -1592,11 +1536,13 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
-    /// The device for the media scope, as the platform knows it (a microphone and a camera looked for only after
+    /// The device and the window's folds for the media scope, as the platform knows them (a microphone and a camera looked for only after
     /// the first frame: starting the systems that tell takes a few tens of milliseconds).
     fn refresh_media(&mut self) {
         let info = self.platform.media(self.media_probed);
+        let folding_features = self.platform.folding_features();
         if let Some(host) = &self.host {
+            host.set_folding_features(&folding_features);
             host.set_media_info(info);
         }
     }
@@ -1671,6 +1617,8 @@ impl<P: Platform> AppCore<P> {
                 }
             }
             Event::MenuBarHostChanged => self.applied.menu_bar = None, // (shown again at the next sync)
+            Event::ContextMenuClosed { id, picked } => host.platform_context_menu_closed(*id, picked.as_deref()),
+            Event::ProcessTextResult { id, text } => host.process_text_result(*id, text.clone()),
             Event::CloseRequest => match &self.kind {
                 Kind::Main => self.quit = true,
                 Kind::Window(r) => r.clone().close_requested(),
@@ -1966,7 +1914,7 @@ impl<P: Platform> AppCore<P> {
             }
             // (stage 19) The system's clipboard changed (while the app follows it): the listeners told.
             Event::ClipboardChanged => kompoz_ui::clipboard_watch::primary_clip_changed(),
-            // (AccentChanged, WallpaperChanged, AccessibilityRequest and Wake are the platform's own:
+            // (AccentChanged, SystemColorsChanged, AccessibilityRequest and Wake are the platform's own:
             // Platform::handled; the phones' lifecycle events on desktops: the window's says it.)
             _ => {}
         }
@@ -2020,6 +1968,42 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
+    /// (stage 20) Whether a script in virtual time holds its next frame for KompozR's background work in flight (an
+    /// image read, a font found, a media opened and its first picture decoded: `background_work_in_flight`), waited
+    /// for in real time as a test's `wait_for_idle` waits for it, its virtual time unmoved meanwhile: what that work
+    /// brings is there at the same frame each run, however long the machine takes (a loaded one's threads late). At
+    /// most [`BACKGROUND_WAIT_NS`] at a time: past that the script goes on, said once, and waits again once the work
+    /// in flight is all done. Not on the web, whose background work runs as the dispatcher does (in the frames).
+    fn holds_for_background_work(&mut self) -> bool {
+        if cfg!(all(target_family = "wasm", target_os = "unknown"))
+            || !self.script.running()
+            || self.script.realtime
+            || self.virtual_clock.is_some()
+            || kompoz_coroutines::background_work_in_flight() == 0
+        {
+            self.background_wait = None;
+            if kompoz_coroutines::background_work_in_flight() == 0 {
+                self.background_wait_over = false;
+            }
+            return false;
+        }
+        if self.background_wait_over {
+            return false;
+        }
+        let now = self.platform.now();
+        let since = *self.background_wait.get_or_insert(now);
+        if now - since > BACKGROUND_WAIT_NS {
+            self.background_wait = None;
+            self.background_wait_over = true;
+            self.logf(&format!(
+                "kompoz: script: background work still running after {} s; the script goes on without it",
+                BACKGROUND_WAIT_NS / 1_000_000_000
+            ));
+            return false;
+        }
+        true
+    }
+
     /// Frame phases are timed (`KOMPOZ_PROFILE`, `KOMPOZ_FRAME_TIMES`).
     fn timing(&self) -> bool {
         self.flags.profile || self.flags.frame_times
@@ -2035,6 +2019,12 @@ impl<P: Platform> AppCore<P> {
         }
         if self.holds_script() && self.render_behind() {
             return Next { busy: true, wake_at: None, quit: false }; // (its next step once the render thread took it)
+        }
+        if self.holds_for_background_work() {
+            // (no frame, its virtual time unmoved: the work given a moment of real time)
+            #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            return Next { busy: true, wake_at: None, quit: false };
         }
         let frame_start = self.now();
         self.frames += 1;
@@ -2343,6 +2333,7 @@ impl<P: Platform> AppCore<P> {
             counts: self.flags.profile && ui.redraw,
             ui,
         };
+        self.platform.frame_recorded(&job.frame);
         // (Shown with this frame: the render thread tells if it couldn't be.)
         self.show_frame = false;
         // (What it reads back comes later: an app ending waits for its screenshots.)
@@ -2497,7 +2488,10 @@ impl<P: Platform> AppCore<P> {
     fn step_script(&mut self) -> Option<String> {
         let px = self.scale; // (a script's positions are dp)
         let dp = |p: Offset| Offset::new(p.x * px, p.y * px);
-        let clock = self.script.clock;
+        // (Its input at the time its frames are on: the virtual clock's, or in real time now — never the last
+        // frame's, which in real time may be long past: a double click's two clicks a sleep apart would come at
+        // once.)
+        let clock = self.event_time(-1);
         if self.script.swipe_step < self.script.swipe_frames {
             let s = &mut self.script;
             s.swipe_step += 1;
@@ -2541,7 +2535,16 @@ impl<P: Platform> AppCore<P> {
                 }
                 continue;
             }
-            let Some(command) = parse_command(&line) else { continue };
+            // (stage 20) A line that isn't a command, or doesn't keep to its form: said (the command and its form),
+            // and left out.
+            let command = match parse_command(&line) {
+                None => continue,
+                Some(Ok(command)) => command,
+                Some(Err(error)) => {
+                    self.logf(&error);
+                    continue;
+                }
+            };
             // An app of windows (`application { Window(…) }`, `singleWindowApplication`) has none of its own: what a
             // script does to a window (a click, a key, a shot, a resize) goes to its first window, as the main
             // window's would (the `@Title:`-less script of a single window app); the time it waits, sleeps or
@@ -2552,6 +2555,8 @@ impl<P: Platform> AppCore<P> {
                 self.script_out.push((String::new(), line));
                 continue;
             }
+            // (each command's at the time it runs: after a `realtime` in the same step, the real one)
+            let clock = self.event_time(-1);
             let host = self.host.as_ref()?;
             // (stage 19) A mouse's command with modifier keys held: held for it alone, a click the mouse's.
             let (command, held) = match command {
@@ -2563,9 +2568,9 @@ impl<P: Platform> AppCore<P> {
             }
             match command {
                 Command::Click(p) if held.is_some() => {
-                    host.pointer_move(dp(p), -1, 0);
-                    host.mouse_button(dp(p), -1, PointerButton::Primary, true);
-                    host.mouse_button(dp(p), -1, PointerButton::Primary, false);
+                    host.pointer_move(dp(p), clock, 0);
+                    host.mouse_button(dp(p), clock, PointerButton::Primary, true);
+                    host.mouse_button(dp(p), clock, PointerButton::Primary, false);
                 }
                 Command::Wait(frames) => {
                     self.script.wait_frames = frames;
@@ -2577,22 +2582,22 @@ impl<P: Platform> AppCore<P> {
                     self.clock_offset = (self.script.clock - self.platform.now()).max(0); // (never back)
                 }
                 Command::Sleep(ms) => {
-                    // Real milliseconds: what other threads do (an image read, the wallpaper's colors).
+                    // Real milliseconds: what other threads do (an image read).
                     self.script.sleep_until = self.platform.now() + ms.max(0) as i64 * 1_000_000;
                     return None;
                 }
                 Command::Click(p) => {
-                    host.pointer_move(dp(p), -1, 0);
-                    host.pointer_down(dp(p), -1, 0, PointerType::Touch);
-                    host.pointer_up(dp(p), -1, 0);
+                    host.pointer_move(dp(p), clock, 0);
+                    host.pointer_down(dp(p), clock, 0, PointerType::Touch);
+                    host.pointer_up(dp(p), clock, 0);
                 }
                 Command::RightClick(p) => {
-                    host.mouse_button(dp(p), -1, PointerButton::Secondary, true);
-                    host.mouse_button(dp(p), -1, PointerButton::Secondary, false);
+                    host.mouse_button(dp(p), clock, PointerButton::Secondary, true);
+                    host.mouse_button(dp(p), clock, PointerButton::Secondary, false);
                 }
                 Command::MiddleClick(p) => {
-                    host.mouse_button(dp(p), -1, PointerButton::Tertiary, true);
-                    host.mouse_button(dp(p), -1, PointerButton::Tertiary, false);
+                    host.mouse_button(dp(p), clock, PointerButton::Tertiary, true);
+                    host.mouse_button(dp(p), clock, PointerButton::Tertiary, false);
                 }
                 // A press held across waits (a long press).
                 Command::Down(p) => {
@@ -2602,7 +2607,19 @@ impl<P: Platform> AppCore<P> {
                     host.pointer_up(dp(p), clock, 0);
                 }
                 Command::Move(p) => {
-                    host.pointer_move(dp(p), -1, 0);
+                    host.pointer_move(dp(p), clock, 0);
+                }
+                // (stage 20) The mouse's primary button, as a platform's mouse gives it (moved there, then pressed);
+                // a mouse's drag a command at a time, frames and shots between.
+                Command::MouseDown(p) => {
+                    host.pointer_move(dp(p), clock, 0);
+                    host.pointer_down(dp(p), clock, 0, PointerType::Mouse);
+                }
+                Command::MouseMove(p) => {
+                    host.pointer_move(dp(p), clock, 0);
+                }
+                Command::MouseUp(p) => {
+                    host.pointer_up(dp(p), clock, 0);
                 }
                 // Several fingers.
                 Command::FingerDown(id, p) => {
@@ -2616,11 +2633,11 @@ impl<P: Platform> AppCore<P> {
                 }
                 Command::Drag { from, to, mouse } => {
                     let r#type = if mouse { PointerType::Mouse } else { PointerType::Touch };
-                    host.pointer_down(dp(from), -1, 0, r#type);
+                    host.pointer_down(dp(from), clock, 0, r#type);
                     for i in 1..=10 {
-                        host.pointer_move(dp(from + (to - from) * (i as f32 / 10.0)), -1, 0);
+                        host.pointer_move(dp(from + (to - from) * (i as f32 / 10.0)), clock, 0);
                     }
-                    host.pointer_up(dp(to), -1, 0);
+                    host.pointer_up(dp(to), clock, 0);
                 }
                 Command::Swipe { from, to, frames } => {
                     let s = &mut self.script;
@@ -2631,8 +2648,9 @@ impl<P: Platform> AppCore<P> {
                     host.pointer_down(dp(from), clock, 0, PointerType::Touch);
                     return None;
                 }
+                // (as a platform's wheel: right and up positive; scrolled right and down positive)
                 Command::Wheel(p, notches) => {
-                    host.scroll(dp(p), Offset::new(0.0, -notches));
+                    host.scroll(dp(p), Offset::new(notches.x, -notches.y));
                 }
                 Command::Zoom(p, factor) => {
                     host.zoom(dp(p), factor, 0.0);
@@ -2652,16 +2670,15 @@ impl<P: Platform> AppCore<P> {
                 // As the window manager would.
                 Command::Window(what) => {
                     let e = match what {
-                        Some(WindowEvent::FocusLost) => Some(Event::FocusLost),
-                        Some(WindowEvent::FocusGained) => Some(Event::FocusGained),
-                        Some(WindowEvent::Minimized) => Some(Event::Minimized),
-                        Some(WindowEvent::Restored) => Some(Event::Restored),
-                        Some(WindowEvent::Close) => Some(Event::CloseRequest),
-                        Some(WindowEvent::Minimize) => {
+                        WindowEvent::FocusLost => Some(Event::FocusLost),
+                        WindowEvent::FocusGained => Some(Event::FocusGained),
+                        WindowEvent::Minimized => Some(Event::Minimized),
+                        WindowEvent::Restored => Some(Event::Restored),
+                        WindowEvent::Close => Some(Event::CloseRequest),
+                        WindowEvent::Minimize => {
                             self.platform.set_minimized(true);
                             None
                         }
-                        None => None,
                     };
                     if let Some(e) = e {
                         self.handle_event(&e);
@@ -2670,27 +2687,38 @@ impl<P: Platform> AppCore<P> {
                 Command::Type(text) => {
                     host.text_input(&text);
                 }
-                Command::Key(key) => {
-                    if let Some((key, modifiers)) = key {
-                        let used = host.key_down(key, modifiers);
-                        host.key_up(key, modifiers);
-                        // (the modifier keys let go with it: what comes next isn't Ctrl's)
-                        host.set_keyboard_modifiers(KeyModifiers::None);
-                        // (as the user's Escape: one a popup's content leaves unused closes it)
-                        if !used && key == Key::Escape && self.popup().is_some() {
-                            self.popup_close_requested();
-                        }
+                Command::Key(key, modifiers) => {
+                    let used = host.key_down(key, modifiers);
+                    host.key_up(key, modifiers);
+                    // (the modifier keys let go with it: what comes next isn't Ctrl's)
+                    host.set_keyboard_modifiers(KeyModifiers::None);
+                    // (as the user's Escape: one a popup's content leaves unused closes it)
+                    if !used && key == Key::Escape && self.popup().is_some() {
+                        self.popup_close_requested();
                     }
                 }
                 Command::Resize(w, h) => {
-                    if w > 0 && h > 0 {
-                        self.platform.set_window_size(w, h);
-                    }
+                    self.platform.set_window_size(w, h);
                     self.update_metrics();
                 }
-                Command::Shot(path) => {
-                    if !path.is_empty() {
-                        return Some(path);
+                Command::Shot(path) => return Some(path),
+                // (stage 20) As another app's copy would come: on a clipboard that is the platform's own only.
+                Command::ClipFiles(_) | Command::ClipText(_) | Command::ClipHtml(_) | Command::ClipClear => {
+                    let name = line.split_whitespace().next().unwrap_or_default();
+                    let entry = match command {
+                        Command::ClipFiles(paths) => Some(ClipEntry::with_files(paths)),
+                        Command::ClipText(text) => Some(ClipEntry::with_plain_text(text)),
+                        Command::ClipHtml(html) => {
+                            let text = kompoz_text::AnnotatedString::from_html(&html).text().to_string();
+                            Some(ClipEntry::with_html_text(text, html))
+                        }
+                        _ => None,
+                    };
+                    if !self.platform.set_clip_entry_from_another_app(entry) {
+                        self.logf(&format!(
+                            "kompoz: script: '{name}' is the headless platform's only (KOMPOZ_HEADLESS=1): the \
+                             system's clipboard is left as it is"
+                        ));
                     }
                 }
                 Command::Quit => {
@@ -2704,7 +2732,6 @@ impl<P: Platform> AppCore<P> {
                     self.quit = true;
                     return None;
                 }
-                Command::Unknown(name) => self.logf(&format!("kompoz: unknown script command '{name}'")),
                 // (one is never inside another)
                 Command::Held(..) => {}
             }
@@ -2782,6 +2809,21 @@ impl<P: Platform> AppCore<P> {
     /// app's windows' frames follow ([`set_virtual_clock`](AppCore::set_virtual_clock)).
     pub fn virtual_time(&self) -> Option<i64> {
         (self.script.running() && !self.script.realtime).then_some(self.script.clock)
+    }
+
+    /// Whether its script goes on in real time (its `realtime`).
+    pub fn script_real_time(&self) -> bool {
+        self.script.realtime
+    }
+
+    /// (stage 20) The app's script went on in real time (its `realtime`): what it hands this window from there runs
+    /// in real time too — its input at the time it runs, its frames paced as without a script —, never back on the
+    /// window's script's own virtual clock.
+    pub fn set_script_real_time(&mut self) {
+        if !self.script.realtime {
+            self.script.realtime = true;
+            self.clock_offset = self.clock_offset.max(self.script.clock - self.platform.now()); // (never back)
+        }
     }
 
     /// A window's frames at the app's script's virtual times (none: its own clock again).
@@ -2896,6 +2938,13 @@ impl<P: Platform> AppCore<P> {
             self.title.set(p.title.clone()); // (KompozR's own title bar shows it)
             self.platform.set_title(&p.title);
         }
+        // (stage 20) Its backdrop as the platform shows it now (none while it is hidden), for the content.
+        let backdrop = effective_backdrop(&p);
+        if !p.backdrop.is_none() && backdrop.is_none() && !self.backdrop_told {
+            self.backdrop_told = true;
+            self.logf(&format!("kompoz: the window '{}' isn't transparent: its backdrop is left out", p.title));
+        }
+        self.backdrop.update(backdrop, self.window_open && !backdrop.is_none() && self.platform.backdrop_shown());
         if !self.window_open {
             return; // (hidden: the rest as it is shown again)
         }
@@ -2966,6 +3015,12 @@ impl<P: Platform> AppCore<P> {
         if before.always_on_top != p.always_on_top {
             self.platform.set_always_on_top(p.always_on_top);
         }
+        if self.applied.backdrop != Some(backdrop) {
+            self.platform.set_backdrop(&backdrop);
+            // (what the platform shows of it, for the content at once)
+            self.backdrop.update(backdrop, !backdrop.is_none() && self.platform.backdrop_shown());
+        }
+        self.applied.backdrop = Some(backdrop);
         let same_icon = match (&before.icon, &p.icon) {
             (None, None) => true,
             (Some(a), Some(b)) => a.painter_eq(&**b),
@@ -2975,6 +3030,7 @@ impl<P: Platform> AppCore<P> {
             self.icon_told = true;
             let image = p.icon.as_ref().and_then(|icon| self.painted(&**icon, 64));
             self.platform.set_icon(image.as_ref());
+            // (the app's icon, for the system services that show it, is the window's as it is composed: app_icon)
         }
     }
 
@@ -2983,6 +3039,12 @@ impl<P: Platform> AppCore<P> {
     pub fn painted(&self, painter: &dyn kompoz_ui::draw::Painter, size: i32) -> Option<TrayImage> {
         paint_image(painter, size)
     }
+}
+
+/// (stage 20) The backdrop a `Window`'s parameters ask the platform for: its own where it is transparent, else none
+/// (an opaque window draws its own background over it).
+fn effective_backdrop(p: &WindowProperties) -> WindowBackdrop {
+    if p.transparent { p.backdrop } else { WindowBackdrop::None }
 }
 
 /// Whether `e` ends a press under way (a release, a cancel): what a `Window` that isn't enabled still hears, as a
@@ -3050,7 +3112,8 @@ pub fn paint_image(painter: &dyn kompoz_ui::draw::Painter, size: i32) -> Option<
             DrawScope::over_canvas(&mut canvas, Size::new(s, s), LayoutDirection::Ltr, Density::new(1.0, 1.0));
         scope.translate_with((s - w) / 2.0, (s - h) / 2.0, |scope| painter.draw(scope, Size::new(w, h), 1.0, None));
     }
-    if bitmap.version() > 0 {
+    // (drawn by a renderer: not waiting for one to come, its pixels still none)
+    if bitmap.version() > 0 && kompoz_ui::draw::pending_draws(&bitmap).is_empty() {
         let rgba = bitmap.pixels();
         return Some(TrayImage { width: size, height: size, rgba: rgba.to_vec() });
     }
@@ -3130,6 +3193,65 @@ struct AppCallbacks {
     pip: Option<Rc<RefCell<Vec<PipRequest>>>>,
     /// (stage 19) What the content's `SmoothScaling`s need the window to be at least.
     content_min: Rc<RefCell<super::content_min::ContentMin>>,
+    /// (stage 20) What the window's own chrome asks of it (the core's queue, done once the host is), and what its
+    /// parts are to the window system.
+    window_actions: Rc<RefCell<Vec<(WindowAction, Offset)>>>,
+    hit_areas: Rc<RefCell<HitAreas>>,
+    /// (stage 20) The platform's own context menus asked for (the core's queue, done once the host is).
+    context_menus: Rc<RefCell<ContextMenus>>,
+}
+
+/// (stage 20) The platform's own context menus: the styles the platform shows, and what the host asked while it was
+/// busy (shown by the core once it is done: a modal menu's loop out of the app's step).
+#[derive(Default)]
+struct ContextMenus {
+    menu: bool,
+    toolbar: bool,
+    asked: Vec<ContextMenuAsk>,
+}
+
+enum ContextMenuAsk {
+    /// A menu to show (or a floating toolbar to move): its anchor px in the window.
+    Show {
+        id: u64,
+        anchor: Rect,
+        style: PlatformContextMenuStyle,
+        dark: bool,
+        items: Vec<kompoz_ui::window::MenuItem>,
+    },
+    Dismiss(u64),
+}
+
+impl ContextMenus {
+    fn shows(&self, style: PlatformContextMenuStyle) -> bool {
+        match style {
+            PlatformContextMenuStyle::Menu => self.menu,
+            PlatformContextMenuStyle::FloatingToolbar => self.toolbar,
+        }
+    }
+
+    /// What was asked, in order, without what came to nothing: a menu closed in the same turn it was shown in isn't
+    /// shown (the platform still told to close it: a toolbar shown again may be shown already), and of a toolbar
+    /// shown again only the last showing is.
+    fn take_asked(&mut self) -> Vec<ContextMenuAsk> {
+        let asked = std::mem::take(&mut self.asked);
+        let mut kept: Vec<ContextMenuAsk> = Vec::with_capacity(asked.len());
+        for ask in asked {
+            let (ContextMenuAsk::Dismiss(id) | ContextMenuAsk::Show { id, .. }) = &ask;
+            let id = *id;
+            kept.retain(|k| !matches!(k, ContextMenuAsk::Show { id: shown, .. } if *shown == id));
+            kept.push(ask);
+        }
+        kept
+    }
+}
+
+/// (stage 20) The parts of a window's own chrome by their nodes' numbers, where each is (px in the window), and
+/// whether they changed since the platform was told.
+#[derive(Default)]
+struct HitAreas {
+    areas: std::collections::BTreeMap<u64, (WindowHitArea, IntRect)>,
+    changed: bool,
 }
 
 /// Offscreen images' request numbers.
@@ -3251,8 +3373,8 @@ impl PlatformCallbacks for AppCallbacks {
     fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
         self.platform.clipboard_watch_support()
     }
-    fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
-        self.platform.system_bars_appearance(light_status_bars, light_navigation_bars);
+    fn enable_edge_to_edge(&self, style: kompoz_ui::edge_to_edge::EdgeToEdgeStyle) {
+        self.platform.enable_edge_to_edge(style);
     }
     fn location_changed(&self, path: &str) {
         self.platform.location_changed(path);
@@ -3324,6 +3446,44 @@ impl PlatformCallbacks for AppCallbacks {
     fn hide_text_toolbar(&self) {
         self.platform.hide_text_toolbar();
     }
+    /// (stage 20) The platform's own context menu: shown by the core once the host is done (the platform's
+    /// [`Platform::show_context_menu`]), where the platform shows its style.
+    fn show_context_menu(&self, menu: &PlatformContextMenuRequest<'_>) -> bool {
+        let mut menus = self.context_menus.borrow_mut();
+        if !menus.shows(menu.style) {
+            return false;
+        }
+        let (id, anchor, style, dark, items) = (menu.id, menu.anchor, menu.style, menu.dark, menu.items.to_vec());
+        menus.asked.push(ContextMenuAsk::Show { id, anchor, style, dark, items });
+        true
+    }
+    fn dismiss_context_menu(&self, id: u64) {
+        self.context_menus.borrow_mut().asked.push(ContextMenuAsk::Dismiss(id));
+    }
+    // (the platform's own, as asked: its result an `Event::ProcessTextResult`)
+    fn context_menu_content_color(
+        &self,
+        style: PlatformContextMenuStyle,
+        dark: bool,
+    ) -> Option<kompoz_graphics::Color> {
+        self.platform.context_menu_content_color(style, dark)
+    }
+    /// (stage 20) The app's night mode: the platform's own UI drawn light or dark with it.
+    fn night_mode_changed(&self, mode: kompoz_ui::night_mode::NightMode) {
+        self.platform.night_mode_changed(mode);
+    }
+    fn process_text_actions(&self) -> Vec<kompoz_ui::context_menu::ProcessTextAction> {
+        self.platform.process_text_actions()
+    }
+    fn process_text(
+        &self,
+        id: u64,
+        action: &kompoz_ui::context_menu::ProcessTextAction,
+        text: &str,
+        editable: bool,
+    ) -> bool {
+        self.platform.process_text(id, action, text, editable)
+    }
     /// The platform's own drag of a drag within the app that left the window; while it runs, the window is told
     /// the app's own MIME types as it comes back over it.
     fn native_window(&self) -> Option<kompoz_ui::platform::NativeWindow> {
@@ -3365,8 +3525,23 @@ impl PlatformCallbacks for AppCallbacks {
     fn set_content_min_size(&self, owner: u64, size: Option<IntSize>) {
         self.content_min.borrow_mut().set(owner, size);
     }
-    fn screen_size(&self) -> Option<IntSize> {
-        self.content_min.borrow().screen_px()
+    fn window_action(&self, action: WindowAction, at: Offset) {
+        self.window_actions.borrow_mut().push((action, at));
+    }
+    fn set_window_hit_area(&self, owner: u64, area: Option<(WindowHitArea, Rect)>) {
+        let mut h = self.hit_areas.borrow_mut();
+        // (whole pixels, rounded as Compose's bounds are)
+        let area = area.map(|(a, r)| {
+            let px = |v: f32| (v + 0.5).floor() as i32;
+            (a, IntRect::new(px(r.left), px(r.top), px(r.right), px(r.bottom)))
+        });
+        let before = match area {
+            Some(a) => h.areas.insert(owner, a),
+            None => h.areas.remove(&owner),
+        };
+        if before != area {
+            h.changed = true;
+        }
     }
 }
 

@@ -6,6 +6,9 @@
 //! path segment can hold, the scheme regardless of case, `.*` a wildcard); its query parameters each match their
 //! own pattern (`?q={q}`, `?name={first}_{last}`, a repeated one a list's values); its fragment another. The
 //! values found are parsed by the destination's arguments' types (a value a type can't parse: no match).
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/navigation/NavDeepLink.kt` (Copyright (C) 2017 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::argument::{NavArguments, missing_required_arguments};
 use crate::nav_type::NavType;

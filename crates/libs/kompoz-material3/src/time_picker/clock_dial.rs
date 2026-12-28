@@ -1,5 +1,8 @@
 //! The clock dial: its gestures (a modifier node), the clock face with its numbers and selector, the circular
 //! layout of the numbers and the dial's size for the height there is.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/TimePicker.kt` (Copyright 2023 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::*;
 

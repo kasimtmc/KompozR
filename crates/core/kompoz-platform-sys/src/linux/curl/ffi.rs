@@ -369,3 +369,162 @@ pub(super) fn request(
     let status = i64::from(status);
     Ok(FullResponse { status, headers: lines, body: sink.body, url: final_url })
 }
+
+/// `CURLOPT_LOW_SPEED_LIMIT`, `CURLOPT_LOW_SPEED_TIME`: a transfer slower than the limit (bytes a second) for that
+/// many seconds fails (a stream that stalls: a read timing out).
+const OPT_LOW_SPEED_LIMIT: c_int = OPT_LONG + 19;
+const OPT_LOW_SPEED_TIME: c_int = OPT_LONG + 20;
+
+/// What a streamed transfer's callbacks are handed: the last response's status and headers as they come, and the
+/// caller's callbacks (its head told once, before the first bytes of the body).
+struct Streaming<'a> {
+    status: i64,
+    lines: Vec<(String, String)>,
+    told: bool,
+    /// The head refused, or the body: the transfer ended on purpose.
+    stopped: bool,
+    on_head: &'a mut dyn FnMut(i64, &[(String, String)]) -> bool,
+    on_data: &'a mut dyn FnMut(&[u8]) -> bool,
+    cancelled: &'a dyn Fn() -> bool,
+}
+
+impl Streaming<'_> {
+    /// Tells the head once; whether the body is wanted.
+    fn tell_head(&mut self) -> bool {
+        if !self.told {
+            self.told = true;
+            if !(self.on_head)(self.status, &self.lines) {
+                self.stopped = true;
+            }
+        }
+        !self.stopped
+    }
+}
+
+/// `CURLOPT_HEADERFUNCTION` of a streamed transfer: each header line of each response (a status line starts them
+/// over: a redirect's).
+extern "C" fn stream_header(data: *const c_char, size: usize, count: usize, s: Ptr) -> usize {
+    let n = size.saturating_mul(count);
+    if n == 0 || data.is_null() {
+        return n;
+    }
+    // SAFETY: `s` is the `Streaming` given as CURLOPT_HEADERDATA, alive and only used by these callbacks while
+    // curl_easy_perform runs on this thread.
+    let s = unsafe { &mut *s.cast::<Streaming<'_>>() };
+    // SAFETY: libcurl hands `size * count` readable bytes at `data` for the call.
+    let line = String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(data.cast::<u8>(), n) }).into_owned();
+    if line.starts_with("HTTP/") {
+        s.lines.clear();
+        s.status = line.split(' ').nth(1).and_then(|c| c.trim().parse().ok()).unwrap_or(0);
+    } else if let Some((k, v)) = line.split_once(':') {
+        s.lines.push((k.trim().to_ascii_lowercase(), v.trim().to_string()));
+    }
+    n
+}
+
+/// `CURLOPT_WRITEFUNCTION` of a streamed transfer: the head told before the body's first bytes, then each part.
+extern "C" fn stream_write(data: *const c_char, size: usize, count: usize, s: Ptr) -> usize {
+    let n = size.saturating_mul(count);
+    // SAFETY: `s` is the `Streaming` given as CURLOPT_WRITEDATA, as in `stream_header`.
+    let s = unsafe { &mut *s.cast::<Streaming<'_>>() };
+    if !s.tell_head() {
+        return 0;
+    }
+    if n == 0 || data.is_null() {
+        return n;
+    }
+    // SAFETY: libcurl hands `size * count` readable bytes at `data` for the call.
+    let part = unsafe { std::slice::from_raw_parts(data.cast::<u8>(), n) };
+    if (s.on_data)(part) {
+        n
+    } else {
+        // (fewer than were handed over: libcurl ends the transfer)
+        s.stopped = true;
+        0
+    }
+}
+
+/// `CURLOPT_XFERINFOFUNCTION` of a streamed transfer: not 0 aborts it (its caller gave up).
+extern "C" fn stream_progress(s: Ptr, _: OffT, _: OffT, _: OffT, _: OffT) -> c_int {
+    // SAFETY: `s` is the `Streaming` given as CURLOPT_XFERINFODATA; only its `cancelled` is read (no other callback
+    // runs at the same time: one thread).
+    let cancelled = unsafe { (*s.cast::<Streaming<'_>>()).cancelled };
+    c_int::from(cancelled())
+}
+
+/// A GET of `url` with `headers` (`Name: value` each) and no range, its body read as it arrives: redirects followed,
+/// 15 seconds to connect, no time limit on the whole (a live stream's lasts as long as it plays) but none of
+/// `stall` seconds without a byte, no signals; `on_head` told the last response's status and headers (names
+/// lowercase) before its body (false: the body isn't wanted), `on_data` each part of the body (false: no more is),
+/// given up when `cancelled` says so. Ok once the body ended or a callback stopped it; why not if the transfer
+/// failed.
+pub(super) fn stream(
+    url: &str,
+    headers: &[(String, String)],
+    stall: c_long,
+    on_head: &mut dyn FnMut(i64, &[(String, String)]) -> bool,
+    on_data: &mut dyn FnMut(&[u8]) -> bool,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), String> {
+    let lib = lib()?;
+    let url_c = CString::new(url).map_err(|_| "a NUL in the URL".to_string())?;
+    let mut names = HeaderList { lib, raw: std::ptr::null_mut() };
+    for (name, value) in headers {
+        let line = CString::new(format!("{name}: {value}")).map_err(|_| "a NUL in a header".to_string())?;
+        // SAFETY: curl_slist_append copies the string; the list (null at first) is the one it returned before.
+        let next = unsafe { (lib.f.slist_append)(names.raw, line.as_ptr()) };
+        if next.is_null() {
+            return Err("curl_slist_append failed".into());
+        }
+        names.raw = next;
+    }
+    // SAFETY: a plain call; libcurl is initialized (lib()).
+    let raw = unsafe { (lib.f.easy_init)() };
+    if raw.is_null() {
+        return Err("curl_easy_init failed".into());
+    }
+    let easy = Easy { lib, raw };
+    let mut s = Streaming { status: 0, lines: Vec::new(), told: false, stopped: false, on_head, on_data, cancelled };
+    let s_ptr: Ptr = (&raw mut s).cast();
+    // SAFETY: the handle is valid; the URL a C string libcurl copies; CURLOPT_HTTPHEADER takes the list, alive until
+    // the handle is cleaned up (`names` is dropped after `easy`, which is declared after it).
+    unsafe {
+        easy.check((lib.f.easy_setopt)(raw, OPT_URL, url_c.as_ptr()))?;
+        if !names.raw.is_null() {
+            easy.check((lib.f.easy_setopt)(raw, OPT_HTTPHEADER, names.raw))?;
+        }
+    }
+    easy.long(OPT_FOLLOWLOCATION, 1)?;
+    easy.long(OPT_TIMEOUT, 0)?;
+    easy.long(OPT_CONNECTTIMEOUT, 15)?;
+    easy.long(OPT_LOW_SPEED_LIMIT, 1)?;
+    easy.long(OPT_LOW_SPEED_TIME, stall)?;
+    easy.long(OPT_NOSIGNAL, 1)?;
+    // SAFETY: the callbacks are curl's types (write, header, xferinfo), each handed `s`, alive until the transfer is
+    // over and touched by nothing else while it runs.
+    unsafe {
+        easy.check((lib.f.easy_setopt)(raw, OPT_WRITEFUNCTION, stream_write as WriteFn))?;
+        easy.check((lib.f.easy_setopt)(raw, OPT_WRITEDATA, s_ptr))?;
+        easy.check((lib.f.easy_setopt)(raw, OPT_HEADERFUNCTION, stream_header as WriteFn))?;
+        easy.check((lib.f.easy_setopt)(raw, OPT_HEADERDATA, s_ptr))?;
+    }
+    easy.long(OPT_NOPROGRESS, 0)?;
+    // SAFETY: as above.
+    unsafe {
+        easy.check((lib.f.easy_setopt)(raw, OPT_XFERINFOFUNCTION, stream_progress as XferInfoFn))?;
+        easy.check((lib.f.easy_setopt)(raw, OPT_XFERINFODATA, s_ptr))?;
+    }
+    // SAFETY: the handle is set up; the callbacks' `s` is alive and untouched here until it returns.
+    let performed = unsafe { (lib.f.easy_perform)(raw) };
+    drop(easy);
+    drop(names);
+    if s.stopped {
+        return Ok(());
+    }
+    if performed != OK {
+        return Err(lib.error(performed));
+    }
+    // (a body of no bytes: its head told now)
+    s.tell_head();
+    Ok(())
+}

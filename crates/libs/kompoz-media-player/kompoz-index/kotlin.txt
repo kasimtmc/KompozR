@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_media_player's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_media_player
@@ -122,6 +122,7 @@ param	uri	uri	impl Into<String>	none		0
 param	position_ms	positionMs	i64	none		0
 param	max_size	maxSize	i32	rust	DEFAULT_THUMBNAIL_SIZE	0
 param	headers	headers	KtMap<String, String>	rust	KtMap::new()	0
+param	seek_mode	seekMode	SeekMode	rust	SeekMode::EXACT	0
 item	loop	loop	Method	state		VideoPlayerState	Ref	bool	
 item	metadata	metadata	Method	state		VideoPlayerState	Ref	VideoMetadata	
 item	new	new	Function	state	DefaultVideoPlayerState		None	DefaultVideoPlayerState	
@@ -263,6 +264,11 @@ type	SrtParser	SrtParser
 type	VideoPlayerState	VideoPlayerState
 type	VideoSurfaceType	VideoSurfaceType
 type	WebVttParser	WebVttParser
+copy	AssParser
+copy	PipResult
+copy	SrtParser
+copy	VideoSurfaceType
+copy	WebVttParser
 package	AssParser
 package	AutoUpdatingSubtitleDisplay
 package	ComposeSubtitleLayer
@@ -373,3 +379,7 @@ package	tracks
 package	userDragging
 package	videoEffects
 package	volume
+outside	DefaultVideoPlayerState	
+outside	SURFACE_TYPE_SURFACE_VIEW	
+outside	SURFACE_TYPE_TEXTURE_VIEW	
+outside	VideoSurfaceType	

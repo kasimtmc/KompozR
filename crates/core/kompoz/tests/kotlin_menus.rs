@@ -1,5 +1,5 @@
 //! Material's menus in Kotlin's syntax: material3 1.6's MenuSamples.kt and ExposedDropdownMenuSamples.kt from a
-//! `.kt` file (kompoz_file!) — a DropdownMenu of items with icons, a divider and a trailing text; one scrolled to its
+//! `.kr` file (kompoz_file!) — a DropdownMenu of items with icons, a divider and a trailing text; one scrolled to its
 //! end by its scroll state; checkable items in groups of a DropdownMenuPopup (MenuDefaults' group and item shapes);
 //! the exposed dropdown menus (a read-only anchor and selectable items, an editable one filtering its options as one
 //! types, a multi-autocomplete one completing the token at the cursor) and ExposedDropdownMenuBox's documentation
@@ -20,7 +20,7 @@ use kompoz::ui::semantics::SemanticsProperties;
 
 // (the samples' TooltipBox types its position provider with the window's trait)
 
-kompoz_file!("tests/kt/menus.kt");
+kompoz_file!("tests/kr/menus.kr");
 
 fn in_theme(content: impl Fn() + 'static) -> KompozTestRule {
     let content = std::rc::Rc::new(content);

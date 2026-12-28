@@ -11,7 +11,10 @@
 //! the generator's own diagnostics alone); a hover in the Kotlin the server has no answer of goes to the Rust made
 //! of the token there.
 //!
-//! The work runs on a thread of its own; the server is told of new diagnostics with [`Event::Call`].
+//! The work runs on a thread of its own; the server is told of new diagnostics with [`Event::Call`]. At the editor's
+//! `shutdown` the worker is told to stop (a flag it checks between steps; a `cargo metadata` it waits for is killed)
+//! and nothing is waited for; at `exit` the server stops the analyzer with its own rust-analyzer, against one
+//! deadline, and waits for the worker until that deadline.
 
 pub mod analyzer;
 pub mod map;
@@ -20,13 +23,15 @@ pub mod project;
 use crate::bridge::{Bridge, Reply};
 use crate::doc::{Doc, Lang};
 use crate::json::Json;
+use crate::process::{self, Process};
 use crate::rpc;
 use crate::server::Event;
 use crate::workspace;
-use analyzer::{Analyzer, Incoming};
+use analyzer::{Analyzer, Incoming, Slot};
 use project::{Mirror, Package, ShadowFile};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -55,22 +60,34 @@ pub struct ShadowBridge {
     diagnostics: Arc<Mutex<HashMap<String, Vec<Json>>>>,
     /// The documents (URI, version) last sent.
     sent: Vec<(String, i64)>,
+    /// Set at the editor's `shutdown`: the worker stops at its next step and starts nothing more.
+    stop: Arc<AtomicBool>,
+    /// The analyzer's process, once the worker has started it.
+    slot: Arc<Mutex<Slot>>,
 }
 
 impl ShadowBridge {
     /// A bridge running `analyzer` (rust-analyzer's command) when a shadow is first made.
     pub fn new(analyzer: PathBuf) -> ShadowBridge {
-        ShadowBridge { analyzer, worker: None, diagnostics: Default::default(), sent: Vec::new() }
+        ShadowBridge {
+            analyzer,
+            worker: None,
+            diagnostics: Default::default(),
+            sent: Vec::new(),
+            stop: Default::default(),
+            slot: Default::default(),
+        }
     }
 
     fn worker(&mut self) -> &Sender<Msg> {
         if self.worker.is_none() {
             let (tx, rx) = mpsc::channel();
             let (command, me, shared) = (self.analyzer.clone(), tx.clone(), self.diagnostics.clone());
+            let (stop, slot) = (self.stop.clone(), self.slot.clone());
             // (made on its thread: the packages' paths are tokens, not Send)
             let handle = std::thread::Builder::new()
                 .name("kompoz-shadow".into())
-                .spawn(move || Worker::new(command, me, shared).run(rx))
+                .spawn(move || Worker::new(command, me, shared, stop, slot).run(rx))
                 .expect("a thread for the shadow");
             self.worker = Some((tx, handle));
         }
@@ -80,6 +97,9 @@ impl ShadowBridge {
 
 impl Bridge for ShadowBridge {
     fn translated(&mut self, docs: &HashMap<String, Doc>, events: &Sender<Event>) {
+        if self.stop.load(Ordering::SeqCst) {
+            return;
+        }
         let mut sent: Vec<(String, i64)> = docs.values().map(|d| (d.uri.clone(), d.version)).collect();
         sent.sort();
         if sent == self.sent {
@@ -88,7 +108,7 @@ impl Bridge for ShadowBridge {
         self.sent = sent;
         let snaps: Vec<Snapshot> = docs
             .values()
-            .filter(|d| d.lang != Lang::Other)
+            .filter(|d| matches!(d.lang, Lang::Rust | Lang::Kotlin))
             .filter_map(|d| {
                 Some(Snapshot {
                     path: workspace::key(d.path.as_deref()?),
@@ -117,16 +137,39 @@ impl Bridge for ShadowBridge {
     }
 
     fn shutdown(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        // (the analyzer told now, from here: the worker may be busy; its answer isn't waited for)
+        if let Ok(slot) = self.slot.lock() {
+            slot.send(rpc::request(-1, "shutdown", Json::Null));
+        }
+        if let Some((tx, _)) = &self.worker {
+            let _ = tx.send(Msg::Shutdown);
+        }
+    }
+
+    fn processes(&mut self) -> Vec<Process> {
+        self.stop.store(true, Ordering::SeqCst);
+        match self.slot.lock() {
+            Ok(mut slot) => slot.take().into_iter().collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    fn join(&mut self, deadline: Instant) {
         if let Some((tx, handle)) = self.worker.take() {
             let _ = tx.send(Msg::Shutdown);
-            let _ = handle.join();
+            process::join_until(handle, deadline);
         }
     }
 }
 
 impl Drop for ShadowBridge {
+    /// (a bridge the server didn't stop: stopped as the server's exit stops it)
     fn drop(&mut self) {
         self.shutdown();
+        let deadline = Instant::now() + process::EXIT_GRACE;
+        process::stop_all(self.processes(), deadline);
+        self.join(deadline);
     }
 }
 
@@ -157,14 +200,26 @@ struct Worker {
     /// The analyzer has loaded the shadows (quiescent once): a check before that waits for it.
     loaded: bool,
     check_waiting: bool,
+    /// The bridge's stop flag (checked between steps).
+    stop: Arc<AtomicBool>,
+    /// Where the analyzer's process is kept.
+    slot: Arc<Mutex<Slot>>,
 }
 
 impl Worker {
-    fn new(command: PathBuf, me: Sender<Msg>, shared: Arc<Mutex<HashMap<String, Vec<Json>>>>) -> Worker {
+    fn new(
+        command: PathBuf,
+        me: Sender<Msg>,
+        shared: Arc<Mutex<HashMap<String, Vec<Json>>>>,
+        stop: Arc<AtomicBool>,
+        slot: Arc<Mutex<Slot>>,
+    ) -> Worker {
         Worker {
             command,
             me,
             shared,
+            stop,
+            slot,
             events: None,
             packages: HashMap::new(),
             files: HashMap::new(),
@@ -179,8 +234,13 @@ impl Worker {
         }
     }
 
+    fn stopped(&self) -> bool {
+        self.stop.load(Ordering::SeqCst)
+    }
+
+    /// Handles messages until the bridge stops it (its analyzer is the bridge's to stop: see [`Slot`]).
     fn run(&mut self, rx: Receiver<Msg>) {
-        loop {
+        while !self.stopped() {
             let msg = match self.check_due {
                 Some(at) => match rx.recv_timeout(at.saturating_duration_since(Instant::now())) {
                     Ok(m) => m,
@@ -215,9 +275,6 @@ impl Worker {
                 Msg::Shutdown => break,
             }
         }
-        if let Some(a) = self.analyzer.take() {
-            a.stop();
-        }
     }
 
     fn update(&mut self, snaps: Vec<Snapshot>) {
@@ -228,9 +285,12 @@ impl Worker {
         let mut current: HashMap<String, Arc<ShadowFile>> = HashMap::new();
         let mut written = false;
         for (dir, open) in &by_package {
+            if self.stopped() {
+                return;
+            }
             // (a package with Kotlin open only)
             let any_kotlin = open.iter().any(|(p, t)| {
-                p.extension().is_some_and(|e| e == "kt") || {
+                p.extension().is_some_and(|e| e == kompoz_kotlin::FILE_EXTENSION) || {
                     let k = kompoz_kotlin::module::kotlin_in(&crate::text::Normalized::new(t).text);
                     !k.blocks.is_empty() || !k.kt_files.is_empty()
                 }
@@ -238,15 +298,24 @@ impl Worker {
             if !any_kotlin && !self.packages.contains_key(dir) {
                 continue;
             }
-            let mirror = self.packages.entry(dir.clone()).or_insert_with(|| match Package::load(dir) {
-                Ok(p) if p.uses_kompoz => Some(Mirror::new(p)),
-                Ok(_) => None,
-                Err(e) => {
-                    eprintln!("kompoz-lsp: no shadow of {}: {e}", dir.display());
-                    None
-                }
-            });
+            if !self.packages.contains_key(dir) {
+                let loaded = match Package::load_until(dir, &self.stop) {
+                    Ok(p) if p.uses_kompoz => Some(Mirror::new(p)),
+                    Ok(_) => None,
+                    // (stopped meanwhile: nothing kept, the next step ends the worker)
+                    Err(_) if self.stopped() => return,
+                    Err(e) => {
+                        eprintln!("kompoz-lsp: no shadow of {}: {e}", dir.display());
+                        None
+                    }
+                };
+                self.packages.insert(dir.clone(), loaded);
+            }
+            let Some(mirror) = self.packages.get_mut(dir) else { continue };
             let Some(mirror) = mirror else { continue };
+            if self.stop.load(Ordering::SeqCst) {
+                return;
+            }
             let up = mirror.update(open);
             written |= !up.written.is_empty();
             for f in up.files {
@@ -261,7 +330,7 @@ impl Worker {
                 current.insert(uri.clone(), f.clone());
             }
         }
-        if current.is_empty() && self.analyzer.is_none() {
+        if (current.is_empty() && self.analyzer.is_none()) || self.stopped() {
             return;
         }
         self.ensure_analyzer();
@@ -334,7 +403,7 @@ impl Worker {
 
     fn ensure_analyzer(&mut self) {
         let projects = self.projects();
-        if projects.is_empty() || self.analyzer_gone {
+        if projects.is_empty() || self.analyzer_gone || self.stopped() {
             return;
         }
         if let Some(a) = self.analyzer.as_mut() {
@@ -345,8 +414,9 @@ impl Worker {
             return;
         }
         let me = self.me.clone();
-        match Analyzer::start(&self.command, projects, move |m| me.send(Msg::Analyzer(m)).is_ok()) {
+        match Analyzer::start(&self.command, projects, self.slot.clone(), move |m| me.send(Msg::Analyzer(m)).is_ok()) {
             Ok(a) => self.analyzer = Some(a),
+            Err(_) if self.stopped() => self.analyzer_gone = true,
             Err(e) => {
                 eprintln!("kompoz-lsp: no rust-analyzer for the shadow ({e}): no rustc errors on the Kotlin's lines");
                 self.analyzer_gone = true;
@@ -431,14 +501,19 @@ impl Worker {
                 by_origin.entry(o.uri.clone()).or_default();
             }
         }
+        // (which of a document's are the analyzer's own tellings of a rustc error: see `add_diagnostic`)
+        let mut own: HashMap<String, Vec<bool>> = HashMap::new();
         for (uri, diags) in &self.raw {
             let Some((f, _)) = self.files.get(uri) else { continue };
             for d in diags {
                 let Some((origin, x)) = kotlin_diagnostic(f, d) else { continue };
-                let list = by_origin.entry(origin).or_default();
-                if !list.iter().any(|y| y["range"] == x["range"] && y["message"] == x["message"]) {
-                    list.push(x);
-                }
+                let analyzers = d["source"].str() != "rustc";
+                add_diagnostic(
+                    by_origin.entry(origin.clone()).or_default(),
+                    own.entry(origin).or_default(),
+                    x,
+                    analyzers,
+                );
             }
         }
         let changed: Vec<String> = {
@@ -495,6 +570,29 @@ impl Worker {
         ));
         self.pending.insert(id, Pending::Hover { file, origin, reply, rest });
     }
+}
+
+/// Adds `x` to a document's diagnostics, once: the same one of two shadow files isn't repeated, and an error rustc
+/// and the analyzer both tell at the same place (the analyzer finds a mismatched type by itself, before the check
+/// ends, under rustc's code) is told as rustc does. `analyzers`: `x` is the analyzer's own telling; `own`: which of
+/// `list` are.
+pub fn add_diagnostic(list: &mut Vec<Json>, own: &mut Vec<bool>, x: Json, analyzers: bool) {
+    if list.iter().any(|y| y["range"] == x["range"] && y["message"] == x["message"]) {
+        return;
+    }
+    let same = |y: &Json| !x["code"].is_null() && y["range"] == x["range"] && y["code"] == x["code"];
+    if analyzers {
+        // (rustc's is there already)
+        if list.iter().zip(own.iter()).any(|(y, o)| !o && same(y)) {
+            return;
+        }
+    } else if let Some(i) = list.iter().zip(own.iter()).position(|(y, o)| *o && same(y)) {
+        list[i] = x;
+        own[i] = false;
+        return;
+    }
+    list.push(x);
+    own.push(analyzers);
 }
 
 /// The analyzer's diagnostic `d` of the shadow file `f` as the Kotlin's (its origin's URI, the diagnostic there):

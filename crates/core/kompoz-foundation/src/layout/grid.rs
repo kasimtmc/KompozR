@@ -2,6 +2,9 @@
 //! explicit tracks (fixed, percentage, flexible, min-max, content-sized) and the implicit ones they need, placed
 //! where they ask (by index, range or named area) or automatically by the flow, spanning tracks, aligned in their
 //! cells (Compose's GridMeasurePolicy, its intrinsics the default ones).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/layout/Grid.kt` (Copyright 2026 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::{round, same_dp};
 use kompoz_graphics::{Density, Dp, IntSize, LayoutDirection};

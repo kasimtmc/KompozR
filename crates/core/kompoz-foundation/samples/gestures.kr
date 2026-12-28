@@ -1,0 +1,61 @@
+// Samples of kompoz-foundation's gesture states (draggable, 2D draggable, transformable), shown in the editors'
+// documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import kotlin.math.roundToInt
+
+@Sample(rememberDraggableState)
+@Kompozable
+fun RememberDraggableStateSample() {
+    // A knob dragged along a track, kept within it.
+    val max = 300.dp
+    val maxPx = with(LocalDensity.current) { max.toPx() }
+    var offsetPx by remember { mutableStateOf(0f) }
+    val state = rememberDraggableState { delta -> offsetPx = (offsetPx + delta).coerceIn(0f, maxPx) }
+    Box(Modifier.width(max + 50.dp).height(50.dp).background(Color.LightGray).draggable(state, Orientation.Horizontal)) {
+        Box(Modifier.offset { IntOffset(offsetPx.roundToInt(), 0) }.size(50.dp).background(Color.Blue))
+    }
+}
+
+@Sample(rememberDraggable2DState)
+@Kompozable
+fun RememberDraggable2DStateSample() {
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    val state = rememberDraggable2DState { delta -> offset = Offset(offset.x + delta.x, offset.y + delta.y) }
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
+                .size(80.dp)
+                .background(Color.Blue)
+                .draggable2D(state),
+        )
+    }
+}
+
+@Sample(rememberTransformableState)
+@Kompozable
+fun RememberTransformableStateSample() {
+    var scale by remember { mutableStateOf(1f) }
+    var rotation by remember { mutableStateOf(0f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    val state = rememberTransformableState { _, zoomChange, offsetChange, rotationChange ->
+        scale *= zoomChange
+        rotation += rotationChange
+        offset += offsetChange
+    }
+    Box(
+        Modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            rotationZ = rotation
+            translationX = offset.x
+            translationY = offset.y
+        }
+            .transformable(state = state)
+            .background(Color.Blue)
+            .fillMaxSize(),
+    )
+}

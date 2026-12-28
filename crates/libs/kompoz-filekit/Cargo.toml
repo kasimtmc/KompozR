@@ -28,6 +28,8 @@ workspace = true
 
 [dependencies]
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+# (a path's MIME type: KompozR's one table)
+kompoz-mime = { path = "../kompoz-mime", version = "0.4.0" }
 # (the app's texts — a dialog's title where the request has none —, the web's page through the core's hooks)
 kompoz-platform = { path = "../../core/kompoz-platform", version = "0.4.0", default-features = false, features = ["platform"] }
 # (the libraries' registry, its installers; D-Bus, JNI, Win32's helpers, the catch of Objective-C exceptions)
@@ -54,6 +56,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 [dev-dependencies]
 kompoz-foundation = { path = "../../core/kompoz-foundation" }
 kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # (file_dialog_display's Windows steps: a window of the test's owning the dialogs, their controls driven)
 [target.'cfg(windows)'.dev-dependencies.windows]

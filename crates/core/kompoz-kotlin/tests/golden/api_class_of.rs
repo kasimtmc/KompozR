@@ -201,7 +201,7 @@ pub fn shape_name(shape: ::std::sync::Arc<dyn Shape>) -> ::core::option::Option<
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({
-        ::core::option::Option::map(KClass::of_value(&*shape).simple_name(), ::std::string::String::from)
+        ::core::option::Option::map({ KClass::of_value(&*shape) }.simple_name(), ::std::string::String::from)
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -209,42 +209,44 @@ pub fn names() -> ::std::string::String {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!(types(Tri(d), Dot()), {
-        let a: ::std::sync::Arc<dyn Shape> = ::std::sync::Arc::new(RoundedCornerShape(4.dp()));
+        let a: ::std::sync::Arc<dyn Shape> = ::std::sync::Arc::new(rounded_corner_shape_of_size(4.dp()));
         let c: ::std::sync::Arc<dyn Shape> = ::std::sync::Arc::new(Tri());
         let p: ::std::rc::Rc<dyn Painter> = ::std::rc::Rc::new(ColorPainter(Color::Red));
         let k: ::std::rc::Rc<dyn NavKey> = ::std::rc::Rc::new(Home::__kz_object());
-        let n: ::std::rc::Rc<dyn DrawModifierNode> = ::std::rc::Rc::new(Dot());
+        let n: ::std::rc::Rc<dyn ::kompoz::ui::draw::DrawModifierNode> = ::std::rc::Rc::new(Dot());
         let m: ::std::rc::Rc<dyn ModifierNodeBase> = ::std::rc::Rc::new(Dot());
         let e: ::std::sync::Arc<dyn Easing> = ::std::sync::Arc::new(LinearEasing);
         return ::kompoz::runtime::kt::template!(
             ::kompoz::runtime::kt::template!(
-                ::core::option::Option::map(KClass::of_value(&*a).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*a) }.simple_name(), ::std::string::String::from),
                 " ",
-                ::core::option::Option::map(KClass::of_value(&*c).qualified_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*c) }.qualified_name(), ::std::string::String::from),
                 " ",
-                ::core::option::Option::map(KClass::of_value(&*p).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*p) }.simple_name(), ::std::string::String::from),
                 " ",
-                ::core::option::Option::map(KClass::of_value(&*k).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*k) }.simple_name(), ::std::string::String::from),
                 " "
             ),
             ::kompoz::runtime::kt::template!(
-                ::core::option::Option::map(KClass::of_value(&*n).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*n) }.simple_name(), ::std::string::String::from),
                 " ",
-                ::core::option::Option::map(KClass::of_value(&*m).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*m) }.simple_name(), ::std::string::String::from),
                 " ",
-                ::core::option::Option::map(KClass::of_value(&*e).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*e) }.simple_name(), ::std::string::String::from),
                 " ",
                 shape_name(::std::sync::Arc::new(CircleShape)),
                 " "
             ),
             ::kompoz::runtime::kt::template!(
-                KClass::of_value(&*a) == KClass::of_value(&RoundedCornerShape(1.dp())),
+                { KClass::of_value(&*a) } == { KClass::of_value(&rounded_corner_shape_of_size(1.dp())) },
                 " ",
-                KClass::of_value(&*a) == KClass::of_value(&*c),
+                { KClass::of_value(&*a) } == { KClass::of_value(&*c) },
                 " ",
                 ::kompoz::runtime::kt::kt_is::<Tri, _>(&::kompoz::runtime::kt::KtDyn::of(&*c))
             )
         );
     })
 }
+#[allow(unused_imports)]
+use ::kompoz::ui::draw::DrawModifierNode as _;
 // error 15:9: write `me`'s return type: its expression's type isn't one KompozR can tell (`fun me(…): Type = …`)
