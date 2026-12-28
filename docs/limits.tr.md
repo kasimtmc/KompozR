@@ -33,6 +33,8 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   yoksa (GNOME) kendi boyutunda süssüz sıradan bir pencere olarak açılır: yer ayıramaz, öne alınmış kalamaz, bir
   kenara yapışamaz. Çıktıyı birleştirici seçer; pencere bir çıktı isteyemez. Yalnızca KDE Plasma'nın kwin'inde çalıştı
   (görüntü testleri); layer-shell'li başka birleştiricilere bakılmadı.
+- (aşama 21) Bir katman penceresinin `LayerKeyboard::OnDemand`'i wlr-layer-shell'in 4. sürümünü ister: daha eski bir
+  birleştiricide münhasır (exclusive) olarak istenir, yani katman klavyeyi yalnızca tıklanınca değil, açılırken de alır.
 - Bir `MenuBar` masaüstünün genel menüsüne yalnızca KDE Plasma'da (onun appmenu protokolüyle) gider, başka
   masaüstlerinde gitmez.
 - Giriş yöntemleri zengin içerik (resim, dosya) gönderemez: text-input-v3 yalnızca metin taşır.
@@ -138,17 +140,16 @@ hiç çalışmadı.
   sanal Mac'inde sınandı; macOS'ta sağ tıklama için pencere menüsü yoktur.
 - (aşama 20) Çift tıklama süresi (`NSEvent.doubleClickInterval`) ölçüler güncellenirken okunur: AppKit onun
   değiştiğini bildirmez, Sistem Ayarları'ndaki bir değişiklik açık bir pencereye sonraki ölçü değişikliğiyle ulaşır.
-- (aşama 21) Bir katman penceresi (`Window(layer = …)`) bir pencere düzeyinde durur (`Background` masaüstü
-  simgelerinin hemen üstünde, `Bottom` sıradan pencerelerin hemen altında, `Top` durum öğelerinin düzeyinde, `Overlay`
-  Dock'un ve menü çubuğunun üstünde), her çalışma alanında, birincil ekranın görünür alanındadır (menü çubuğunun altı,
-  Dock'un yanı; `Fill` o alandır). `reserve_space` hiçbir şey ayırmaz: macOS'ta bir pencerenin öbür uygulamaları
-  kenarından uzak tutması için bir API yoktur, bu yüzden büyütülmüş pencereler panelin alanını örtebilir (`Top`
-  düzeyindeki panel onların üstünde kalır ama onlar küçültülmez). `Background` ya da `Bottom` bir katman uygulama
-  pencerelerinin altındadır ve onların altında kalabilir; `LayerKeyboard::None` olan bir pencere hiç anahtar pencere olmaz. Ekranlar
-  değişince (çözünürlük, Dock boyutu) katman yeniden yerleştirilir, ama kendini gizleyip gösteren bir Dock geç
-  izlenebilir.
-  Başka bir uygulamanın tam ekran çalışma alanında gösterilmez (`FullScreenAuxiliary` yok); `Overlay` tam ekran bir
-  uygulamanın üstünde görünmeyebilir. Gerçek bir Mac'te hiç çalıştırılmadı.
+- (aşama 21) Bir katman penceresi (`Window(layer = …)`) bir pencere düzeyinde durur (`Background` masaüstü resminin
+  hemen üstünde, simgelerinin altında, `Bottom` sıradan pencerelerin hemen altında, `Top` durum öğelerinin düzeyinde,
+  `Overlay` Dock'un ve menü çubuğunun üstünde), her çalışma alanında, birincil ekranın görünür alanındadır (menü
+  çubuğunun altı, Dock'un yanı; `Fill` o alandır). `reserve_space` hiçbir şey ayırmaz: macOS'ta bir pencerenin öbür
+  uygulamaları kenarından uzak tutması için bir API yoktur, bu yüzden büyütülmüş pencereler panelin alanını örtebilir
+  (`Top` düzeyindeki panel onların üstünde kalır ama onlar küçültülmez). `Background` ya da `Bottom` bir katman uygulama
+  pencerelerinin altındadır ve onların altında kalabilir; `LayerKeyboard::None` olan bir pencere hiç anahtar pencere
+  olmaz. Ekranlar değişince (çözünürlük, Dock boyutu) katman yeniden yerleştirilir, ama kendini gizleyip gösteren bir
+  Dock geç izlenebilir. Başka bir uygulamanın tam ekran çalışma alanında gösterilmez (`FullScreenAuxiliary` yok);
+  `Overlay` tam ekran bir uygulamanın üstünde görünmeyebilir. Gerçek bir Mac'te hiç çalıştırılmadı.
 
 ## Android
 

@@ -500,7 +500,7 @@ A window can be a layer or a popup (`Window(popup = …)`, the tray icon's panel
 - Relative, flipped by the layout direction: `Start` and `End` stretch along the side edge where a line of text starts and ends, and `TopStart`, `TopEnd`, `BottomStart` and `BottomEnd` are the corners. Left to right, `Start` is the left edge and `TopEnd` the top right corner; right to left, `Start` is the right edge and `TopEnd` the top left.
 - Physical, never flipped: `Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`. A panel that must stay on the left of the screen in every language is `Left`; one that follows the reader, such as a sidebar, is `Start`.
 
-The direction is the one at the `Window(…)` call, as Compose Desktop's window takes it: a `LocalLayoutDirection` provided around the window, else the system's language (or `KOMPOZ_LAYOUT_DIRECTION`). One provided inside the window's content does not move the layer. When the direction changes while the window is open, the window moves to the anchor it now names, without opening again.
+The direction is the one at the `Window(…)` call, as Compose Desktop's window takes it: a `LocalLayoutDirection` provided around the window, else the system's language (or `KOMPOZ_LAYOUT_DIRECTION`). In an application a window's direction follows the app root's (the system's language) unless one is provided around `Window(…)`; `LocalConfiguration`'s direction stays the system's even where `LocalLayoutDirection` is provided. One provided inside the window's content does not move the layer. When the direction changes while the window is open, the window moves to the anchor it now names, without opening again.
 
 `margin` applies from every edge the layer is anchored to. A top panel with margin 8dp sits 8dp in from the top, left and right of the screen; a corner is that far in from both its edges; `Fill` from all four; `Center` from none. `reserve_space` is for the edge anchors (`Top`, `Bottom`, `Start`, `End`, `Left`, `Right`): the space reserved is the window's thickness plus the margin on its edge.
 
@@ -508,7 +508,7 @@ The direction is the one at the `Window(…)` call, as Compose Desktop's window 
 
 `LayerLevel` orders the layers as the desktop's own are: `Background` (a wallpaper) behind the windows' icons, `Bottom` behind the windows, `Top` (a panel) above them and `Overlay` (a launcher) above all of it, full-screen windows too.
 
-`LayerKeyboard` says when the layer takes the keyboard: `None` never (a panel that is only clicked), `OnDemand` as it is clicked (a launcher's search field), `Exclusive` at once and until it closes (a lock screen). Only `Exclusive` takes the keyboard as the window opens.
+`LayerKeyboard` says when the layer takes the keyboard: `None` never (a panel that is only clicked), `OnDemand` as it is clicked (a launcher's search field), `Exclusive` at once and until it closes (a lock screen). Only `Exclusive` takes the keyboard as the window opens (on a Wayland compositor with wlr-layer-shell older than version 4, `OnDemand` too: docs/limits.md).
 
 ### What each platform does
 

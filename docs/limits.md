@@ -32,6 +32,8 @@ does; a difference that isn't listed is a bug worth reporting.
   of their own size where the compositor has no layer-shell (GNOME): they cannot reserve space, stay in front, or take
   an edge. The compositor picks the output; the window cannot ask for one. Only KDE Plasma's kwin has run them (the
   display tests); other layer-shell compositors have not been looked at.
+- (stage 21) A layer window's `LayerKeyboard::OnDemand` needs wlr-layer-shell version 4: on an older compositor it is
+  asked for as exclusive, so the layer takes the keyboard as it opens, not only as it is clicked.
 - A `MenuBar` goes to the desktop's global menu only on KDE Plasma (its appmenu protocol), not on other desktops.
 - Input methods can't commit rich content (images, files): text-input-v3 carries text only.
 - The PRIMARY selection (middle-click paste) is not supported, as in Compose for Desktop.
@@ -129,9 +131,10 @@ macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), 
   the right click.
 - (stage 20) The double click time (`NSEvent.doubleClickInterval`) is read as the metrics are updated: AppKit tells no
   change of it, so a change in System Settings reaches an open window with its next metrics change.
-- (stage 21) A layer window (`Window(layer = …)`) sits at a window level (`Background` just above the desktop icons,
-  `Bottom` just below the normal windows, `Top` at the status items', `Overlay` above the Dock and the menu bar) on
-  every space, on the primary screen's visible area (below the menu bar, beside the Dock; `Fill` is that area).
+- (stage 21) A layer window (`Window(layer = …)`) sits at a window level (`Background` just above the desktop
+  picture, below its icons, `Bottom` just below the normal windows, `Top` at the status items', `Overlay` above the
+  Dock and the menu bar) on every space, on the primary screen's visible area (below the menu bar, beside the Dock;
+  `Fill` is that area).
   `reserve_space` reserves nothing: macOS has no API for a window to make the other apps keep off its edge, so maximized
   windows can cover the panel's area (a `Top` panel stays above them, but they are not shrunk). A `Background` or
   `Bottom` layer sits below the app windows and can be hidden under them; a window with `LayerKeyboard::None` never

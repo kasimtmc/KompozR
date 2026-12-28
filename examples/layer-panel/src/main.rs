@@ -12,7 +12,13 @@ use layer_panel::{ApplicationScopeKotlinShellExt, Config, Shell};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let config = Config::from_env();
+    let config = match Config::from_env() {
+        Ok(config) => config,
+        Err(message) => {
+            eprintln!("layer-panel: {message}");
+            return ExitCode::from(2);
+        }
+    };
     let kotlin = std::env::var("LAYER_SYNTAX").is_ok_and(|v| v == "kotlin");
     application(kompozable_lambda!(move |app: &ApplicationScope| {
         if kotlin {

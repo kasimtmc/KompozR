@@ -237,7 +237,8 @@ impl HeadlessShared {
 
     /// `name` set to `value` instead of the environment's, for all the windows, from now on (as
     /// [`HeadlessPlatform::set_option`], once the platform is the app's: a test changing `KOMPOZ_LAYOUT_DIRECTION`
-    /// and telling the windows with `Event::MetricsChanged`).
+    /// tells the app (`app_id()`) as well as the windows with `Event::MetricsChanged`, since a window's direction
+    /// follows the app root's).
     pub fn set_option(&self, name: &str, value: &str) {
         self.options.borrow_mut().insert(name.to_string(), value.to_string());
     }

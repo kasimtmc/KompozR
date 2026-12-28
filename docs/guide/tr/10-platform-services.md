@@ -500,7 +500,7 @@ Bir pencere ya katman ya da açılır pencere (popup: `Window(popup = …)`, tep
 - Göreli olanlar, yerleşim yönüyle çevrilir: `Start` ve `End`, bir metin satırının başladığı ve bittiği yan kenar boyunca uzanır; `TopStart`, `TopEnd`, `BottomStart` ve `BottomEnd` köşelerdir. Soldan sağa yazılan bir yerleşimde `Start` sol kenar, `TopEnd` sağ üst köşedir; sağdan sola yazılanda `Start` sağ kenar, `TopEnd` sol üst köşedir.
 - Fiziksel olanlar, hiç çevrilmez: `Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`. Her dilde ekranın solunda kalması gereken panel `Left` olur; okuyucuyu izleyen, örneğin bir kenar çubuğu, `Start` olur.
 
-Yön, `Window(…)` çağrısının bulunduğu yerdeki yöndür (Compose Desktop'ın penceresinin aldığı gibi): pencerenin çevresinde verilmiş bir `LocalLayoutDirection`, o yoksa sistemin dili (ya da `KOMPOZ_LAYOUT_DIRECTION`). Pencerenin içeriğinde verilen bir yön katmanı oynatmaz. Pencere açıkken yön değişirse pencere yeniden açılmadan yeni adın gösterdiği yere geçer.
+Yön, `Window(…)` çağrısının bulunduğu yerdeki yöndür (Compose Desktop'ın penceresinin aldığı gibi): pencerenin çevresinde verilmiş bir `LocalLayoutDirection`, o yoksa sistemin dili (ya da `KOMPOZ_LAYOUT_DIRECTION`). Bir uygulamada pencerenin yönü, `Window(…)`'un çevresinde bir yön verilmedikçe uygulama kökünün yönünü (sistemin dilini) izler; `LocalConfiguration`'ın yönü, `LocalLayoutDirection` verilmiş olan yerde de sistemin yönü olarak kalır. Pencerenin içeriğinde verilen bir yön katmanı oynatmaz. Pencere açıkken yön değişirse pencere yeniden açılmadan yeni adın gösterdiği yere geçer.
 
 `margin`, katmanın bağlandığı her kenardan uygulanır. 8 dp kenar boşluklu bir üst panel, ekranın üstünden, solundan ve sağından 8 dp içeridedir; bir köşe iki kenarından o kadar içeridedir; `Fill` dördünden, `Center` hiçbirinden. `reserve_space` kenar bağlarına (`Top`, `Bottom`, `Start`, `End`, `Left`, `Right`) özgüdür: ayrılan yer, pencerenin kalınlığı ile o kenardaki kenar boşluğudur.
 
@@ -508,7 +508,7 @@ Yön, `Window(…)` çağrısının bulunduğu yerdeki yöndür (Compose Desktop
 
 `LayerLevel` katmanları masaüstünün kendi katmanları gibi sıralar: `Background` (duvar kâğıdı) pencerelerin simgelerinin arkasında, `Bottom` pencerelerin arkasında, `Top` (panel) pencerelerin önünde, `Overlay` (başlatıcı) her şeyin, tam ekran pencerelerin de önündedir.
 
-`LayerKeyboard` katmanın klavyeyi ne zaman aldığını söyler: `None` hiçbir zaman (yalnızca tıklanan bir panel), `OnDemand` tıklanınca (bir başlatıcının arama alanı), `Exclusive` hemen ve kapanana dek (bir kilit ekranı). Pencere açılırken klavyeyi yalnızca `Exclusive` alır.
+`LayerKeyboard` katmanın klavyeyi ne zaman aldığını söyler: `None` hiçbir zaman (yalnızca tıklanan bir panel), `OnDemand` tıklanınca (bir başlatıcının arama alanı), `Exclusive` hemen ve kapanana dek (bir kilit ekranı). Pencere açılırken klavyeyi yalnızca `Exclusive` alır (wlr-layer-shell'i 4. sürümden eski bir Wayland birleştiricisinde `OnDemand` de alır: docs/limits.md).
 
 ### Her platform ne yapar
 

@@ -317,9 +317,9 @@ fn glass_window(kotlin: bool) {
     assert!(exited.get());
 }
 
-/// (stage 21) The panel and the launcher: the panel a layer along the top reserving its 36 dp, 8 dp from the edges, never
-/// taking the keyboard; the launcher, opened by the panel's button, a layer in the middle at the overlay level taking
-/// the keyboard as it is clicked; closing the launcher takes it away, closing the panel ends the app.
+/// (stage 21) The panel and the launcher: the panel a layer along the top reserving its 36 dp, 8 dp from the edges,
+/// never taking the keyboard; the launcher, opened by the panel's button, a layer in the middle at the overlay level
+/// taking the keyboard as it is clicked; closing the launcher takes it away, closing the panel ends the app.
 fn layer_window(kotlin: bool) {
     use kotlin::ApplicationScopeShellExt;
     let exited = Rc::new(Cell::new(false));

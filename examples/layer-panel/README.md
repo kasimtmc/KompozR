@@ -18,11 +18,13 @@ cargo run -p layer-panel
 | `LAYER_ANCHOR` | `top`, `bottom`, `center`, `fill`, `start`, `end`, `top_start`, `top_end`, `bottom_start`, `bottom_end`, `left`, `right`, `top_left`, `top_right`, `bottom_left`, `bottom_right`; `none`: a plain undecorated window, no layer | `top` |
 | `LAYER_LEVEL` | `background`, `bottom`, `top`, `overlay` | `top` |
 | `LAYER_KEYBOARD` | `none`, `on_demand`, `exclusive` (the panel's; the launcher is always `on_demand`) | `none` |
-| `LAYER_RESERVE` | `0`: no space reserved (an edge anchor reserves otherwise) | reserve |
-| `LAYER_MARGIN` | dp from every edge it is anchored to | `0` |
-| `LAYER_TRANSPARENT` | `1`: a transparent window, the panel 60 % opaque | opaque |
+| `LAYER_RESERVE` | `0` or `false`: no space reserved; `1` or `true` (an edge anchor reserves) | `1` |
+| `LAYER_MARGIN` | dp (0 or more) from every edge it is anchored to | `0` |
+| `LAYER_TRANSPARENT` | `1` or `true`: a transparent window, the panel 60 % opaque; `0` or `false` | `0` |
 | `LAYER_SYNTAX` | `kotlin`: the Kotlin form | Rust |
 | `KOMPOZ_LAYOUT_DIRECTION` | `rtl`: relative anchors (`start`, `top_end` ...) flip | the system's language |
+
+A value that is not accepted ends the program with exit code 2 and a line naming the variable and what it accepts.
 
 ## Where it runs
 
@@ -39,8 +41,7 @@ Run it on the PC. Either build there with MSVC (`cargo build -p layer-panel`, th
 `set LAYER_ANCHOR=bottom`), or cross-build on Linux for the project's Windows target and copy the exe:
 
 ```text
-CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=line-tables-only cargo build -p layer-panel -j3 --offline \
-    --target x86_64-pc-windows-gnu
+cargo build -p layer-panel --target x86_64-pc-windows-gnu
 # target/x86_64-pc-windows-gnu/debug/layer-panel.exe
 ```
 
