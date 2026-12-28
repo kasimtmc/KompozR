@@ -5,6 +5,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
 ### An image decoder that panics fails its image alone; the image loader's tests one at a time with the fallback decoder
 
 - A panic while an image decoded — ours, or the platform's fallback decoder (ImageIO, WIC, BitmapFactory) — ended

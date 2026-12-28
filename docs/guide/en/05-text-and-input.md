@@ -80,9 +80,9 @@ A locale with none of them is broken after its hyphens and soft hyphens only.
 
 ```toml
 [dependencies]
-kompoz = { version = "0.4", features = ["material3"] }
+kompoz = { version = "0.5", features = ["material3"] }
 # Turkish and American English only (the umbrella's `hyphenation-patterns` would bring every language)
-kompoz-hyphenation-patterns = { version = "0.4", default-features = false, features = ["tr", "en-us"] }
+kompoz-hyphenation-patterns = { version = "0.5", default-features = false, features = ["tr", "en-us"] }
 ```
 
 **Licences.** The library carries only patterns whose licences are compatible with KompozR's: MIT, BSD, the LaTeX Project Public License, the Unicode data licence, the FSF's all-permissive licence, the Unlicense, and permissive terms of their authors'. Hungarian, Armenian and Latvian are left out (GPL, LGPL or MPL only), as are Romanian (no licence given) and the Finnish of hyph-utf8 (distribution only; its MIT "school" Finnish, `fi-x-school`, is there); Android's Russian (LGPL) and Swedish (MPL) are hyph-utf8's instead. Catalan stays as Android hyphenates it, by rule. Each language's notice is in the crate's `THIRD-PARTY-NOTICES.txt`: an app that ships the patterns ships that file with its other notices. `cargo xtask hyphen-patterns` makes the data from the patterns' sources, the way AOSP makes Android's (`--check` makes it again and compares).

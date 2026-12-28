@@ -32,13 +32,13 @@ keywords = ["kompozr", "compose", "gui"]
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.4"                    # onunla derlenip test edildiği çekirdek sürümleri
+core = "0.5"                    # onunla derlenip test edildiği çekirdek sürümleri
 
 [dependencies]
-kompoz = { version = "0.4", default-features = false, features = ["material3"] }
+kompoz = { version = "0.5", default-features = false, features = ["material3"] }
 
 [dev-dependencies]
-kompoz = { version = "0.4", features = ["material3", "test"] }
+kompoz = { version = "0.5", features = ["material3", "test"] }
 ```
 
 - **`core`**, kütüphaneyi onunla derleyip test ettiğiniz çekirdek sürümleridir, Cargo'nun gereksinim sözdizimiyle; `kompoz` bağımlılığınız da aynısını ister. Çekirdeğini almadığı bir uygulama ilk makrosunda başarısız olur ve kütüphanenizin hangi sürümünün o çekirdeği aldığını söyler (rehberin 1. bölümü, "Sürümler ve uyumluluk"). Onu yalnızca test ettiğiniz bir çekirdek için genişletin.

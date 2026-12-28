@@ -10,10 +10,10 @@ publish = false
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.4"
+core = "0.5"
 
 [lints]
 workspace = true
 
 [dependencies]
-kompoz = { path = "../../..", version = "0.4", default-features = false }
+kompoz = { path = "../../..", version = "0.5", default-features = false }
