@@ -38,7 +38,7 @@ pub fn edge_strip(edge: u32, area: Rect, thickness: i32) -> Rect {
 }
 
 /// Where a layer anchored at `anchor` goes in `area` (px), its own size `size` (width, height) and `margin` away from
-/// the edges it is attached to: an edge anchor stretches along its edge (the window's size across it), a corner and
+/// every edge it is attached to (wlr-layer-shell's rule; `Center` none): an edge anchor stretches along its edge (the window's size across it), a corner and
 /// `Center` keep the window's size, `Fill` is all of `area`. The anchor is a physical one (a relative one resolved
 /// by the content's layout direction in the app core). A window larger than `area` is made to fit.
 pub fn place(anchor: PhysicalAnchor, area: Rect, size: (i32, i32), margin: i32) -> Rect {
@@ -165,6 +165,20 @@ mod tests {
         // (a 36 px panel 4 px in from the top: the strip is 40 px thick)
         let strip = edge_strip(ABE_TOP, r(0, 0, 1000, 800), 40);
         assert_eq!(place(PhysicalAnchor::Top, strip, (10, 36), 4), r(4, 4, 996, 40));
+    }
+
+    /// The margin keeps a layer off every edge it is attached to (wlr-layer-shell's rule): a `Top` panel 8 px from
+    /// the top, left and right edges, a corner from both of its edges, `Fill` from all four, `Center` from none. A
+    /// corner window too large for the area fits it, its margin kept on its own edges only (none on the others).
+    #[test]
+    fn the_margin_keeps_a_layer_off_every_edge_it_is_attached_to() {
+        let work = r(0, 0, 1000, 800);
+        assert_eq!(place(PhysicalAnchor::Top, work, (10, 36), 8), r(8, 8, 992, 44));
+        assert_eq!(place(PhysicalAnchor::Left, work, (60, 10), 8), r(8, 8, 68, 792));
+        assert_eq!(place(PhysicalAnchor::TopRight, work, (200, 100), 8), r(792, 8, 992, 108));
+        assert_eq!(place(PhysicalAnchor::Fill, work, (10, 10), 8), r(8, 8, 992, 792));
+        assert_eq!(place(PhysicalAnchor::Center, work, (200, 100), 8), r(400, 350, 600, 450));
+        assert_eq!(place(PhysicalAnchor::TopRight, work, (5000, 5000), 8), r(0, 8, 992, 800));
     }
 
     #[test]
