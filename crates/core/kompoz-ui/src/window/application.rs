@@ -171,6 +171,121 @@ pub fn WindowPopup(
     WindowPopup { anchor, dismiss_on_focus_loss, focus_on_hover }
 }
 
+/// Where a [`WindowLayer`] is attached on its screen. `Top`, `Bottom`, `Left` and `Right` stretch along that edge (the
+/// window's own size across it); the corners (`TopStart` is the top-left in a left-to-right layout, as the others
+/// follow) and `Center` keep the window's own size; `Fill` is the whole screen.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum LayerAnchor {
+    #[default]
+    Top,
+    Bottom,
+    Left,
+    Right,
+    TopStart,
+    TopEnd,
+    BottomStart,
+    BottomEnd,
+    Center,
+    Fill,
+}
+
+/// How far in front a [`WindowLayer`] is, as the desktop's own layers are ordered: `Background` (a wallpaper) behind
+/// the windows' icons, `Bottom` behind the windows, `Top` (a panel) above them, `Overlay` (a launcher) above all of
+/// it, full-screen windows too.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum LayerLevel {
+    Background,
+    Bottom,
+    #[default]
+    Top,
+    Overlay,
+}
+
+/// When a [`WindowLayer`] takes the keyboard: `None` never (a panel that is only clicked), `OnDemand` as it is clicked
+/// (a launcher's search field), `Exclusive` at once and until it closes (a lock screen).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum LayerKeyboard {
+    None,
+    #[default]
+    OnDemand,
+    Exclusive,
+}
+
+/// Which of a [`WindowLayer`]'s sizes is its thickness, the one across the edge it is attached to
+/// ([`WindowLayer::thickness`]). Its own type: kompoz-foundation's `Orientation` is not seen from kompoz-ui.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LayerThickness {
+    Height,
+    Width,
+}
+
+/// A window shown as a layer of the desktop ([`Window`]'s `layer`): a panel, a launcher, an overlay. No title bar, no
+/// taskbar button; attached to `anchor` of a screen, `margin` away from the edges it is attached to, in front or
+/// behind the other windows as `level` says, taking the keyboard as `keyboard` says. With `reserve_space` (an edge
+/// anchor only, [`WindowLayer::thickness`]) the other windows keep out of its thickness, as of a panel's. `screen` is
+/// a point on the screen it is shown on (screen coordinates as the platform has them, as [`WindowPopup`]'s `anchor`;
+/// none: the platform's choice). Its `on_close_request` is called as the Escape key goes unused in it where it takes
+/// the keyboard.
+///
+/// Wayland: a wlr-layer-shell surface (the layers' levels, anchors, margins, exclusive zone and keyboard interactivity
+/// as the protocol has them); where the compositor has no layer-shell (GNOME) a plain undecorated window of its own
+/// size, which cannot reserve space or keep in front. X11: an undecorated window of the dock type (a `Fill`,
+/// `Center` or corner one a plain undecorated one), kept above or below the others as `level` says, with a strut for
+/// `reserve_space`. Windows: a `WS_POPUP` tool window, an appbar (`SHAppBarMessage`) for `reserve_space`, topmost for
+/// the levels above `Bottom`. macOS: a borderless window at a window level as `level` says (`Overlay` above the menu
+/// bar), out of the Dock and Mission Control; `reserve_space` has no system to ask and is ignored. Read as the window
+/// opens. Given together with `popup`, `layer` is ignored (a warning is logged in a debug build).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct WindowLayer {
+    pub anchor: LayerAnchor,
+    pub level: LayerLevel,
+    pub keyboard: LayerKeyboard,
+    /// Only for an edge anchor: keeps the other windows out of the window's thickness.
+    pub reserve_space: bool,
+    /// The distance from the edges it is attached to.
+    pub margin: Dp,
+    /// A point on the screen it is shown on (as [`WindowPopup`]'s `anchor`); none: the platform's choice.
+    pub screen: Option<IntOffset>,
+}
+
+impl Default for WindowLayer {
+    fn default() -> Self {
+        WindowLayer {
+            anchor: LayerAnchor::Top,
+            level: LayerLevel::Top,
+            keyboard: LayerKeyboard::OnDemand,
+            reserve_space: false,
+            margin: Dp(0.0),
+            screen: None,
+        }
+    }
+}
+
+impl WindowLayer {
+    /// The size across the edge it is attached to: `Height` for `Top` and `Bottom`, `Width` for `Left` and `Right`,
+    /// none for the others (which cannot reserve space).
+    pub fn thickness(&self) -> Option<LayerThickness> {
+        match self.anchor {
+            LayerAnchor::Top | LayerAnchor::Bottom => Some(LayerThickness::Height),
+            LayerAnchor::Left | LayerAnchor::Right => Some(LayerThickness::Width),
+            _ => None,
+        }
+    }
+}
+
+/// A window shown as a layer of the desktop.
+#[kompoz_runtime::named(type)]
+pub fn WindowLayer(
+    #[default(LayerAnchor::Top)] anchor: LayerAnchor,
+    #[default(LayerLevel::Top)] level: LayerLevel,
+    #[default(LayerKeyboard::OnDemand)] keyboard: LayerKeyboard,
+    #[default(false)] reserve_space: bool,
+    #[default(Dp(0.0))] margin: Dp,
+    #[default(None)] screen: Option<IntOffset>,
+) -> WindowLayer {
+    WindowLayer { anchor, level, keyboard, reserve_space, margin, screen }
+}
+
 /// A window's state (Compose Desktop's WindowState), observable and set from code (the window follows at its next
 /// frame) and by the user (the window's changes read back into it): how it is placed, whether it is minimized,
 /// where it is, its size (dp); and [`to_front`](WindowState::to_front).
@@ -353,6 +468,8 @@ pub struct WindowProperties {
     pub always_on_top: bool,
     /// A tray icon's panel ([`WindowPopup`]; none: a window of its own). Read as it opens.
     pub popup: Option<WindowPopup>,
+    /// A layer of the desktop ([`WindowLayer`]; none: a window of its own). Ignored with `popup`. Read as it opens.
+    pub layer: Option<WindowLayer>,
     /// (stage 20) What the system draws behind the transparent window ([`WindowBackdrop`], KompozR's).
     pub backdrop: WindowBackdrop,
 }
@@ -377,6 +494,7 @@ impl PartialEq for WindowProperties {
             && self.focusable == o.focusable
             && self.always_on_top == o.always_on_top
             && self.popup == o.popup
+            && self.layer == o.layer
             && self.backdrop == o.backdrop
     }
 }
@@ -397,6 +515,7 @@ impl fmt::Debug for WindowProperties {
             .field("focusable", &self.focusable)
             .field("always_on_top", &self.always_on_top)
             .field("popup", &self.popup)
+            .field("layer", &self.layer)
             .field("backdrop", &self.backdrop)
             .finish()
     }
@@ -418,6 +537,7 @@ impl Default for WindowProperties {
             focusable: true,
             always_on_top: false,
             popup: None,
+            layer: None,
             backdrop: WindowBackdrop::None,
         }
     }
@@ -836,6 +956,8 @@ impl KompozWindow {
 /// places handles of the app's own.
 /// `popup` makes it a tray icon's panel, at the point the icon was clicked ([`WindowPopup`]: no title bar, above the
 /// others, closed as Escape goes unused or the focus goes elsewhere).
+/// `layer` makes it a layer of the desktop instead ([`WindowLayer`]: a panel, a launcher, an overlay); ignored with
+/// `popup`, a warning logged in a debug build.
 /// (stage 20) `backdrop` (KompozR's) has the system blur what is behind a `transparent` window, where its content
 /// leaves it translucent ([`WindowBackdrop`]: a material behind all of the content — a decorated window's client
 /// area, the system's frame and title bar kept —, an undecorated one's corners its `corner_radius`; what the system
@@ -861,6 +983,7 @@ pub fn Window(
     #[default(true)] focusable: bool,
     #[default(false)] always_on_top: bool,
     #[default(None)] popup: Option<WindowPopup>,
+    #[default(None)] layer: Option<WindowLayer>,
     #[default(WindowBackdrop::None)] backdrop: WindowBackdrop,
     #[default(WindowFrameStyle::None)] frame_style: WindowFrameStyle,
     #[default(|_: &KeyEvent| false)] on_preview_key_event: impl Fn(&KeyEvent) -> bool + 'static,
@@ -869,6 +992,14 @@ pub fn Window(
 ) {
     let Some(registry) = LocalWindowRegistry.current() else { return };
     let (corner_radius, shadow, backdrop, resize_band) = frame_style.applied_to(corner_radius, shadow, backdrop);
+    // A popup wins over a layer: the layer is dropped here, so no platform sees both.
+    let layer = if popup.is_some() && layer.is_some() {
+        #[cfg(debug_assertions)]
+        remember(|| eprintln!("Window: `layer` is ignored, as `popup` is given too"));
+        None
+    } else {
+        layer
+    };
     let properties = WindowProperties {
         title,
         visible,
@@ -883,6 +1014,7 @@ pub fn Window(
         focusable,
         always_on_top,
         popup,
+        layer,
         backdrop,
     };
     let content: WindowContent = Rc::new(content);
@@ -1014,5 +1146,47 @@ fn control() -> Option<Rc<dyn ApplicationControl>> {
 pub fn exit_application() {
     if let Some(c) = control() {
         c.exit();
+    }
+}
+
+#[cfg(test)]
+mod layer_tests {
+    use super::*;
+
+    #[test]
+    fn window_layer_defaults_are_a_top_panel() {
+        let l = WindowLayer();
+        assert_eq!(l.anchor, LayerAnchor::Top);
+        assert_eq!(l.level, LayerLevel::Top);
+        assert_eq!(l.keyboard, LayerKeyboard::OnDemand);
+        assert!(!l.reserve_space);
+        assert_eq!(l.margin, Dp(0.0));
+        assert_eq!(l.screen, None);
+        assert_eq!(l, WindowLayer::default());
+    }
+
+    #[test]
+    fn only_edge_anchors_have_a_thickness() {
+        let t = |anchor| WindowLayer { anchor, ..WindowLayer::default() }.thickness();
+        assert_eq!(t(LayerAnchor::Top), Some(LayerThickness::Height));
+        assert_eq!(t(LayerAnchor::Bottom), Some(LayerThickness::Height));
+        assert_eq!(t(LayerAnchor::Left), Some(LayerThickness::Width));
+        assert_eq!(t(LayerAnchor::Right), Some(LayerThickness::Width));
+        assert_eq!(t(LayerAnchor::TopStart), None);
+        assert_eq!(t(LayerAnchor::Center), None);
+        assert_eq!(t(LayerAnchor::Fill), None);
+    }
+
+    #[test]
+    fn layer_is_a_window_property() {
+        let a = WindowProperties::default();
+        let b = WindowProperties { layer: Some(WindowLayer::default()), ..WindowProperties::default() };
+        let c = WindowProperties {
+            layer: Some(WindowLayer { reserve_space: true, ..WindowLayer::default() }),
+            ..WindowProperties::default()
+        };
+        assert_ne!(a, b);
+        assert_ne!(b, c);
+        assert_eq!(b, b.clone());
     }
 }
