@@ -386,13 +386,14 @@ fn a_layer_window_is_a_dock_with_its_strut() {
     let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
     let d = p.shared.display.clone();
     let a = p.shared.atoms;
-    let (monitor, root) = p.layer_monitor();
+    let (monitor, _) = p.layer_monitor();
     let mut layer = WindowLayer::default();
     layer.anchor = LayerAnchor::Top;
     layer.keyboard = LayerKeyboard::None;
     layer.reserve_space = true;
     let mut spec = WindowSpec::main("Bar", Dp(200.0), Dp(36.0));
     spec.layer = Some(LayerSpec::resolved(&layer, LayoutDirection::Ltr));
+    spec.resizable = false;
     p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the bar opened");
     let window = p.window();
     let longs = |window, property| d.property(window, property, false).map(|v| v.longs()).unwrap_or_default();
@@ -413,7 +414,11 @@ fn a_layer_window_is_a_dock_with_its_strut() {
     assert_eq!(longs(window, a._NET_WM_STRUT), want[..4], "and the older one");
     assert_eq!(p.win.size.get(), (monitor.right - monitor.left, 36), "the monitor's width, 36 high");
     assert_eq!(p.win.position, (monitor.left, monitor.top));
-    let _ = root;
+    // (not resizable: held to the size it was placed at, the monitor's width, not the 200 it was asked)
+    let normal = longs(window, ffi::XA_WM_NORMAL_HINTS);
+    let width = (monitor.right - monitor.left) as c_long;
+    assert_eq!(normal[5..9], [width, 36, width, 36], "WM_NORMAL_HINTS: its placed size, least and largest");
+    assert!(longs(window, a._NET_WM_USER_TIME).is_empty(), "no keyboard: no user time asked");
     // Placed again (as when the screen changes, a resolution or a primary monitor): what a stale window had is put
     // right (the strut gone, the place moved: back).
     d.delete_property(window, a._NET_WM_STRUT_PARTIAL);
@@ -438,6 +443,7 @@ fn a_layer_window_is_a_dock_with_its_strut() {
         states.contains(&(a._NET_WM_STATE_BELOW as c_long)) && !states.contains(&(a._NET_WM_STATE_ABOVE as c_long))
     );
     assert!(longs(window, a._NET_WM_STRUT_PARTIAL).is_empty(), "no room reserved at a corner");
+    assert_eq!(longs(window, a._NET_WM_USER_TIME), [0], "OnDemand: not focused as it maps (user time 0)");
     assert_eq!(p.win.position, (monitor.right - 300, monitor.bottom - 200));
     // Its content laid out right to left now: its end the bottom left, the window moved there (not made again).
     let rtl = LayerSpec::resolved(&corner, LayoutDirection::Rtl);

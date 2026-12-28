@@ -4,6 +4,7 @@
 
 use crate::app::{LayerSpec, LayerThickness, PhysicalAnchor};
 use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize};
+use kompoz_ui::window::LayerKeyboard;
 
 /// `layer` with its margin in pixels (what the functions below read it as), for a window of the scale `scale`.
 pub(super) fn in_pixels(layer: &LayerSpec, scale: f64) -> LayerSpec {
@@ -21,6 +22,27 @@ pub(super) fn pick_monitor(monitors: &[IntRect], primary: Option<IntRect>, scree
         .or_else(|| monitors.iter().copied().find(|r| r.contains(IntOffset { x: 0, y: 0 })))
         .or(monitors.first().copied())
         .unwrap_or(screen)
+}
+
+/// What a layer's keyboard mode asks of the window manager as the window opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OpenFocus {
+    /// Activated after it maps (EWMH's `_NET_ACTIVE_WINDOW`): `Exclusive`, the keyboard's from the start. (A window
+    /// manager may still refuse a dock the focus, and the user may click elsewhere: X11 has no layer that keeps it.)
+    Activated,
+    /// Not focused as it maps (EWMH's `_NET_WM_USER_TIME` 0), as it is clicked: `OnDemand`.
+    OnClick,
+    /// Never focused (ICCCM's InputHint false): `None`.
+    Never,
+}
+
+/// How the layer's keyboard mode meets its opening (only `Exclusive` takes the keyboard as it opens).
+pub(super) fn open_focus(layer: &LayerSpec) -> OpenFocus {
+    match layer.keyboard {
+        LayerKeyboard::Exclusive => OpenFocus::Activated,
+        LayerKeyboard::None => OpenFocus::Never,
+        LayerKeyboard::OnDemand => OpenFocus::OnClick,
+    }
 }
 
 /// Whether the layer is attached to an edge (a dock window), not a corner, the middle or the whole screen (a
@@ -82,7 +104,6 @@ pub(super) fn strut_partial(layer: &LayerSpec, monitor: IntRect, root: IntSize, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kompoz_ui::window::{LayerKeyboard, LayerLevel};
 
     fn layer(anchor: PhysicalAnchor, reserve_space: bool, margin: f32) -> LayerSpec {
         let asked = kompoz_ui::window::WindowLayer();
@@ -162,7 +183,30 @@ mod tests {
         ] {
             assert_eq!(is_dock(&layer(a, false, 0.0)), dock, "{a:?}");
         }
-        let _ = (LayerKeyboard::None, LayerLevel::Top);
+    }
+
+    /// Only `Exclusive` takes the keyboard as it opens; `OnDemand` waits for a click, `None` never has it.
+    #[test]
+    fn only_an_exclusive_layer_is_focused_as_it_opens() {
+        let with = |keyboard| LayerSpec { keyboard, ..layer(PhysicalAnchor::Center, false, 0.0) };
+        assert_eq!(open_focus(&with(LayerKeyboard::Exclusive)), OpenFocus::Activated);
+        assert_eq!(open_focus(&with(LayerKeyboard::OnDemand)), OpenFocus::OnClick);
+        assert_eq!(open_focus(&with(LayerKeyboard::None)), OpenFocus::Never);
+    }
+
+    /// A layer that isn't resizable is held to the size it was just placed at (its configure event not come yet),
+    /// not to the one it had: a `Top` panel stretched from 400 to the monitor's 1920.
+    #[test]
+    fn a_fixed_layers_size_bounds_are_its_placed_size() {
+        let placed = layer_geometry(&layer(PhysicalAnchor::Top, false, 0.0), FIRST, IntSize::new(400, 36));
+        let size = (placed.right - placed.left, placed.bottom - placed.top);
+        let hints = super::super::normal_hints(false, size, None, Some((placed.left, placed.top)));
+        assert_eq!(hints[0], 16 | 32 | 1 | 4, "PMinSize | PMaxSize | USPosition | PPosition");
+        assert_eq!(&hints[5..9], &[1920, 36, 1920, 36]);
+        assert_eq!(&hints[1..3], &[0, 0]);
+        // (resizable: no bounds but the least size it asked for)
+        let hints = super::super::normal_hints(true, size, Some((100, 20)), None);
+        assert_eq!((hints[0], hints[5], hints[6], hints[7]), (16, 100, 20, 0));
     }
 
     #[test]

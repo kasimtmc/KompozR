@@ -65,9 +65,7 @@ use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
-use kompoz_ui::window::{
-    LayerKeyboard, LayerLevel, WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest,
-};
+use kompoz_ui::window::{LayerLevel, WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -131,6 +129,33 @@ fn position_hint(hints: &mut [c_long; 18], at: (i32, i32)) {
     hints[0] |= 1 | 4;
     hints[1] = at.0 as c_long;
     hints[2] = at.1 as c_long;
+}
+
+/// ICCCM's WM_NORMAL_HINTS for a window of `size` (its X window's): not `resizable`, that size its least and its
+/// largest; else the least size `min_size` where there is one (the room for its shadow in it); and the place the app
+/// asked for, if it did. (flags, x, y, width, height, min w/h, max w/h, increments, aspects, base w/h, gravity)
+fn normal_hints(
+    resizable: bool,
+    size: (i32, i32),
+    min_size: Option<(i32, i32)>,
+    asked_position: Option<(i32, i32)>,
+) -> [c_long; 18] {
+    let mut hints = [0 as c_long; 18];
+    if !resizable {
+        hints[0] = 16 | 32; // (PMinSize | PMaxSize)
+        hints[5] = size.0 as c_long;
+        hints[6] = size.1 as c_long;
+        hints[7] = size.0 as c_long;
+        hints[8] = size.1 as c_long;
+    } else if let Some((mw, mh)) = min_size {
+        hints[0] = 16; // (PMinSize)
+        hints[5] = mw as c_long;
+        hints[6] = mh as c_long;
+    }
+    if let Some(at) = asked_position {
+        position_hint(&mut hints, at);
+    }
+    hints
 }
 
 /// (stage 19) EWMH's `_NET_WM_MOVERESIZE` direction resizing from `edge` (`_NET_WM_MOVERESIZE_SIZE_TOPLEFT` 0 …
@@ -268,6 +293,7 @@ atoms! {
     _NET_WORKAREA = c"_NET_WORKAREA",
     _NET_ACTIVE_WINDOW = c"_NET_ACTIVE_WINDOW",
     _NET_STARTUP_ID = c"_NET_STARTUP_ID",
+    _NET_WM_USER_TIME = c"_NET_WM_USER_TIME",
     _NET_WM_ICON = c"_NET_WM_ICON",
     _MOTIF_WM_HINTS = c"_MOTIF_WM_HINTS",
     WM_DELETE_WINDOW = c"WM_DELETE_WINDOW",
@@ -1831,8 +1857,8 @@ impl X11Platform {
         d.flush();
     }
 
-    /// The screen's size and the monitor a layer window goes on: the primary one (XRandR's), else the one at the
-    /// screen's origin, else the first one showing anything, else the screen ([`layer::pick_monitor`]).
+    /// The monitor a layer window goes on and the screen's size, in that order: the primary one (XRandR's), else the
+    /// one at the screen's origin, else the first one showing anything, else the screen ([`layer::pick_monitor`]).
     fn layer_monitor(&self) -> (IntRect, IntSize) {
         let d = self.shared.display.clone();
         let (rw, rh) = d.geometry(d.root()).map_or((1, 1), |g| (g.width, g.height));
@@ -1861,7 +1887,8 @@ impl X11Platform {
         d.move_resize(window, place.left, place.top, size.width as u32, size.height as u32);
         self.win.position = (place.left, place.top);
         self.win.asked_position = Some((place.left, place.top));
-        self.size_hints(self.win.resizable);
+        // (its bounds the placed size: a layer that isn't resizable is held to it, not to the size it had)
+        self.size_hints_at(self.win.resizable, (size.width, size.height));
         match layer::strut_partial(&layer, monitor, root, size) {
             Some(strut) => {
                 let longs = strut.map(|v| v as c_long);
@@ -2065,25 +2092,16 @@ impl X11Platform {
     /// The window's size bounds (ICCCM's WM_NORMAL_HINTS): its size now, or (resizable) the least size its content
     /// needs where it told one (stage 19), else none; (stage 20) and the place the app asked for, if it did.
     fn size_hints(&self, resizable: bool) {
-        let (w, h) = self.win.size.get();
+        self.size_hints_at(resizable, self.win.size.get());
+    }
+
+    /// The same for a window about to be `size` (a layer just placed: the X server's configure event, which `size`
+    /// follows, not come yet).
+    fn size_hints_at(&self, resizable: bool, size: (i32, i32)) {
         // (the window's own least size with the room for its shadow around it)
         let [ml, mt, mr, mb] = self.shadow_margin();
-        // (flags, x, y, width, height, min w/h, max w/h, increments, aspects, base w/h, gravity)
-        let mut hints = [0 as c_long; 18];
-        if !resizable {
-            hints[0] = 16 | 32; // (PMinSize | PMaxSize)
-            hints[5] = w as c_long;
-            hints[6] = h as c_long;
-            hints[7] = w as c_long;
-            hints[8] = h as c_long;
-        } else if let Some((mw, mh)) = self.win.min_size {
-            hints[0] = 16; // (PMinSize)
-            hints[5] = (mw + ml + mr) as c_long;
-            hints[6] = (mh + mt + mb) as c_long;
-        }
-        if let Some(at) = self.win.asked_position {
-            position_hint(&mut hints, at);
-        }
+        let min_size = self.win.min_size.map(|(mw, mh)| (mw + ml + mr, mh + mt + mb));
+        let hints = normal_hints(resizable, size, min_size, self.win.asked_position);
         self.display().set_property_32(self.window(), ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
         self.display().flush();
     }
@@ -2195,9 +2213,14 @@ impl Platform for X11Platform {
             // (Motif's hints: the decorations field, none.)
             d.set_property_32(window, a._MOTIF_WM_HINTS, a._MOTIF_WM_HINTS, &[2, 0, 0, 0, 0]);
         }
-        if !app.focusable || layer.is_some_and(|l| l.keyboard == LayerKeyboard::None) {
+        let open_focus = layer.as_ref().map(layer::open_focus);
+        if !app.focusable || open_focus == Some(layer::OpenFocus::Never) {
             // (ICCCM's WM_HINTS: InputHint, no input; the window manager gives it no focus.)
             d.set_property_32(window, ffi::XA_WM_HINTS, ffi::XA_WM_HINTS, &[1, 0, 0, 0, 0, 0, 0, 0, 0]);
+        }
+        if open_focus == Some(layer::OpenFocus::OnClick) {
+            // (EWMH's _NET_WM_USER_TIME 0: not to be focused as it maps, a click's then)
+            d.set_property_32(window, a._NET_WM_USER_TIME, ffi::XA_CARDINAL, &[0]);
         }
         // States the window maps with (EWMH: set before mapping).
         let mut states = Vec::new();
@@ -2253,7 +2276,8 @@ impl Platform for X11Platform {
             self.win.position = (x, y);
             self.win.asked_position = Some((x, y));
         }
-        if !app.resizable || self.win.min_size.is_some() || self.win.asked_position.is_some() {
+        // (a layer's told as it was placed, its placed size's: this window's size is the one it had)
+        if app.layer.is_none() && (!app.resizable || self.win.min_size.is_some() || self.win.asked_position.is_some()) {
             self.size_hints(app.resizable);
         }
         // (stage 20) The room for its shadow told the window manager and the X server, as it maps.
@@ -2291,6 +2315,9 @@ impl Platform for X11Platform {
         d.flush();
         if app.popup.is_some() && app.focusable {
             self.to_front(); // (the keyboard's: it closes as it loses it)
+        }
+        if open_focus == Some(layer::OpenFocus::Activated) {
+            self.to_front(); // (the keyboard's from the start)
         }
         self.win.events.push_back(Event::Shown);
         let size = self.win.size.clone();
