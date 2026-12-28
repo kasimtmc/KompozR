@@ -367,10 +367,20 @@ pub fn set_later_decoder(decoder: Option<LaterDecoder>) {
     *LATER.write().unwrap_or_else(|e| e.into_inner()) = decoder;
 }
 
+/// `load` (of `what`'s image) run with its panic caught: a decoder that panics, ours or the platform's, fails that
+/// image alone (none, said so; the panic itself already reported), not the shared worker thread it runs on.
+fn contained(what: impl std::fmt::Display, load: impl FnOnce() -> Option<ImageBitmap>) -> Option<ImageBitmap> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(load)).unwrap_or_else(|_| {
+        log(&format!("kompoz: decoding image {what} panicked"));
+        None
+    })
+}
+
 /// An image file's bytes decoded for `size` as [`decode`] does, else by the platform's later decoder, for `done`.
 fn decode_or_later(bytes: &[u8], size: ImageRequestSize, done: Done) {
     let later = *LATER.read().unwrap_or_else(|e| e.into_inner());
-    match (decode(bytes, size), later) {
+    let image = contained(format_args!("of {} bytes", bytes.len()), || decode(bytes, size));
+    match (image, later) {
         (None, Some(later)) => later(bytes, size, done),
         (image, _) => done(image),
     }
@@ -516,9 +526,13 @@ fn work() {
         };
         // (The stamp first: changed as it is read, the file is found to be another next time.)
         let stamp = model_stamp(&job.model);
-        let image = load_now(&job.model, job.size);
+        // (A decoder that panics, ours or the platform's, fails this load alone: the worker goes on with the next.)
+        let image = contained(&job.model, || load_now(&job.model, job.size));
         if !stopping() {
-            (job.done)(image, stamp);
+            let done = job.done;
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || done(image, stamp))).is_err() {
+                log(&format!("kompoz: what was waiting for image {} panicked", job.model));
+            }
         }
     }
 }
@@ -640,23 +654,45 @@ pub fn save_pixels(path: &str, width: i32, height: i32, rgba: &[u8]) {
 mod tests {
     use super::*;
 
+    /// A directory of this test's own: its name, the process's and a number no other call in the process has.
     fn temp_dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("kompoz-disk-cache-{name}-{}", std::process::id()));
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let d = std::env::temp_dir().join(format!("kompoz-image-loader-{name}-{}-{n}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         d
     }
 
-    /// (The tests that set the fallback decoder, the process's, one at a time.)
     static FALLBACK_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// The process's fallback decoder while a test lasts: `decoder` from now on, none again when this is dropped
+    /// (also when the test fails).
+    struct Fallback {
+        _one: std::sync::MutexGuard<'static, ()>,
+    }
+
+    impl Drop for Fallback {
+        fn drop(&mut self) {
+            set_fallback_decoder(None);
+        }
+    }
+
+    /// What every test that can reach the fallback decoder starts with — one that sets it, and one that decodes
+    /// (through the loader's workers, [`decode_image_async`] or [`decode`]: what our decoders can't read goes to it):
+    /// such tests one at a time, `decoder` the one they meet (none: what our decoders can't read doesn't load).
+    fn fallback(decoder: Option<FallbackDecoder>) -> Fallback {
+        let one = FALLBACK_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        set_fallback_decoder(decoder);
+        Fallback { _one: one }
+    }
 
     /// A format only the platform decodes loads from bytes as from a file (its platform's size, or exactly the size
     /// asked for); what nobody does, from neither.
     #[test]
     fn bytes_are_decoded_as_files_are() {
-        let _one = FALLBACK_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         const MAGIC: &[u8] = b"a format of the platform's";
         // (a decoder that can't scale)
-        set_fallback_decoder(Some(|bytes, size| {
+        let _decoder = fallback(Some(|bytes, size| {
             assert!(!size.exact, "exact sizes are made here");
             let image = ImageBitmap::from_pixels(8, 2, vec![9; 64]).filter(|_| bytes == MAGIC)?;
             Some((image, (8, 2)))
@@ -678,7 +714,6 @@ mod tests {
                 assert_eq!(image.map(|i| (i.width(), i.height())), expected);
             }
         }
-        set_fallback_decoder(None);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -686,11 +721,10 @@ mod tests {
     /// asked for from it, or by the power of two the platform's decoder takes; the picture itself where it isn't.
     #[test]
     fn a_heifs_thumbnail_is_decoded_where_it_will_do() {
-        let _one = FALLBACK_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let bytes = include_bytes!("../../kompoz-graphics/tests/data/heif/thumb.heic");
         // (a decoder that decodes the primary item at a power of two, as BitmapFactory does: 800 x 600, or the
         // thumbnail's 200 x 150 where the file names it)
-        set_fallback_decoder(Some(|bytes, size| {
+        let _decoder = fallback(Some(|bytes, size| {
             let thumbnail = bytes.windows(4).any(|w| w == b"kzth");
             let (w, h) = if thumbnail { (200, 150) } else { (800, 600) };
             let sample = kompoz_graphics::image_sample_size(w, h, size.decode_size());
@@ -707,14 +741,13 @@ mod tests {
         assert_eq!(decoded(300, false), Some((400, 300)), "the picture halved");
         assert_eq!(decoded(300, true), Some((300, 225)));
         assert_eq!(decoded(0, false), Some((800, 600)));
-        set_fallback_decoder(None);
     }
 
     /// A HEIF whose boxes can't be read has the size the platform's decoder gives (asked for its smallest picture),
     /// as stored; once there is no decoder, none.
     #[test]
     fn a_heif_that_cant_be_read_is_sized_by_the_platforms_decoder() {
-        let _one = FALLBACK_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let _none = fallback(None);
         let mut bytes = include_bytes!("../../kompoz-graphics/tests/data/heif/plain.heic").to_vec();
         let at = bytes.windows(4).position(|w| w == b"ispe").unwrap();
         bytes[at..at + 4].copy_from_slice(b"none");
@@ -734,6 +767,8 @@ mod tests {
     /// for no file, or a URL.
     #[test]
     fn a_changed_files_stamp_is_another() {
+        // (its file, no picture, goes to the fallback decoder as it loads)
+        let _none = fallback(None);
         let dir = temp_dir("stamp");
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("a.png");
@@ -755,6 +790,81 @@ mod tests {
         let (sender, stamps) = std::sync::mpsc::channel();
         load_image_stamped_async(model, ImageRequestSize::default(), Box::new(move |_, s| sender.send(s).unwrap()));
         assert_eq!(stamps.recv_timeout(std::time::Duration::from_secs(10)).unwrap(), model_stamp(model));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A decoder that panics (the platform's, here) fails the load and the decode it was asked for alone: each gets
+    /// its failure (a load its file's stamp too), and the workers — the loader's, the background's — go on with the
+    /// next, more failures than there are workers and all; a callback that panics doesn't stop them either.
+    #[test]
+    fn a_decoder_that_panics_fails_its_load_alone() {
+        const GOOD: &[u8] = b"a picture of the platform's";
+        const BAD: &[u8] = b"a picture its decoder panics at";
+        let _decoder = fallback(Some(|bytes, _| {
+            assert!(bytes == GOOD, "a decoder's panic (expected in this test)");
+            Some((ImageBitmap::from_pixels(2, 1, vec![1; 8])?, (2, 1)))
+        }));
+        let dir = temp_dir("panic");
+        fs::create_dir_all(&dir).unwrap();
+        let (bad, good) = (dir.join("bad.heic"), dir.join("good.heic"));
+        fs::write(&bad, BAD).unwrap();
+        fs::write(&good, GOOD).unwrap();
+        let (bad, good) = (bad.to_str().unwrap(), good.to_str().unwrap());
+        let size = ImageRequestSize::default();
+        let wait = std::time::Duration::from_secs(10);
+        for _ in 0..6 {
+            let (sender, failed) = std::sync::mpsc::channel();
+            let s = sender.clone();
+            load_image_stamped_async(bad, size, Box::new(move |i, stamp| s.send((i.is_none(), stamp)).unwrap()));
+            assert_eq!(failed.recv_timeout(wait).unwrap(), (true, model_stamp(bad)));
+            decode_image_async(BAD.into(), size, Box::new(move |i| sender.send((i.is_none(), None)).unwrap()));
+            assert_eq!(failed.recv_timeout(wait).unwrap(), (true, None));
+        }
+        let (sender, images) = std::sync::mpsc::channel();
+        for _ in 0..6 {
+            let (s, t) = (sender.clone(), sender.clone());
+            load_image_async(good, size, Box::new(move |i| s.send(i.map(|i| (i.width(), i.height()))).unwrap()));
+            decode_image_async(
+                GOOD.into(),
+                size,
+                Box::new(move |i| t.send(i.map(|i| (i.width(), i.height()))).unwrap()),
+            );
+        }
+        for _ in 0..12 {
+            assert_eq!(images.recv_timeout(wait).unwrap(), Some((2, 1)));
+        }
+        for _ in 0..6 {
+            load_image_async(good, size, Box::new(|_| panic!("a callback's panic (expected in this test)")));
+        }
+        load_image_async(good, size, Box::new(move |i| sender.send(i.map(|i| (i.width(), i.height()))).unwrap()));
+        assert_eq!(images.recv_timeout(wait).unwrap(), Some((2, 1)));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// (What failed on CI: a load of a file no decoder of ours reads, while another test's fallback decoder, one that
+    /// panics at what it isn't asked for, was the process's — its worker gone, its callback dropped.) The load gets its
+    /// failure and its stamp all the same.
+    #[test]
+    fn a_stamped_load_whose_decoder_panics_gets_its_failure_and_stamp() {
+        let _decoder = fallback(Some(|_, size| {
+            assert_eq!((size.width, size.height, size.exact), (1, 1, false), "the smallest (expected in this test)");
+            None
+        }));
+        let dir = temp_dir("stamp-panic");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.png");
+        fs::write(&path, b"three").unwrap();
+        let model = path.to_str().unwrap();
+        let (sender, loaded) = std::sync::mpsc::channel();
+        load_image_stamped_async(
+            model,
+            ImageRequestSize::default(),
+            Box::new(move |i, s| sender.send((i, s)).unwrap()),
+        );
+        let (image, stamp) = loaded.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
+        assert!(image.is_none());
+        assert_eq!(stamp, model_stamp(model));
+        assert!(stamp.is_some());
         let _ = fs::remove_dir_all(&dir);
     }
 

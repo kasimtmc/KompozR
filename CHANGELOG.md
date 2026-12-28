@@ -5,6 +5,23 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### An image decoder that panics fails its image alone; the image loader's tests one at a time with the fallback decoder
+
+- A panic while an image decoded — ours, or the platform's fallback decoder (ImageIO, WIC, BitmapFactory) — ended
+  the worker thread it ran on: an image loader worker (`kompoz-images-*`) or a background worker
+  (`kompoz-background-*`, what `decode_image_async` and `image_stamp_async` run on). Its request's callback was
+  dropped without being called, every later load waited for workers that were gone, and a panicking background work
+  stayed counted in `background_work_in_flight` forever (what waits for the background never idle). The loader now
+  catches a load's panic (logged; the request gets its failure, `None`, its file's stamp too), and a callback's
+  panic; the background workers catch a work's panic, which no longer counts as in flight; each worker goes on with
+  the next. Found by main's CI (run 52306970165, macOS): `a_changed_files_stamp_is_another` loaded a file no decoder
+  of ours reads while another test's fallback decoder, which asserted on its size, was the process's. The image
+  loader's tests that can reach the fallback decoder (setting it, or decoding through the loader, `decode` or
+  `decode_image_async`) now all take it through one helper that holds the tests' lock and sets it back to none when
+  the test ends, and each test's temporary directory is its own. Tests: kompoz-platform's
+  `a_decoder_that_panics_fails_its_load_alone` and `a_stamped_load_whose_decoder_panics_gets_its_failure_and_stamp`,
+  kompoz-coroutines' `a_background_work_that_panics_ends_alone`.
+
 ### A long file name no longer lays the whole screen out wider than the window under SmoothScaling (stage 20)
 
 - Raf's phone grid (a 4-column `LazyVerticalGrid` of file cards under the phone's `SmoothScaling`, a name of 79

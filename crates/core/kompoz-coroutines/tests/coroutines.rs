@@ -303,6 +303,26 @@ fn background_failures_reach_the_awaiting_coroutine() {
     assert_eq!(*seen.borrow(), ["behind (expected in this test)"]);
 }
 
+/// A background work that panics ends alone: more of them than there are workers, and the workers still take the
+/// next work; each no longer counts as in flight, so what waits for the background work (a test's idle) isn't kept
+/// waiting.
+fn a_background_work_that_panics_ends_alone() {
+    let (rule, _scope) = scope_rule();
+    for _ in 0..8 {
+        run_in_background(|| panic!("a background work's panic (expected in this test)"));
+    }
+    rule.wait_for_idle();
+    let (sender, ran) = std::sync::mpsc::channel();
+    for i in 0..8 {
+        let s = sender.clone();
+        run_in_background(move || s.send(i).unwrap());
+    }
+    let mut got: Vec<i32> = (0..8).map(|_| ran.recv_timeout(Duration::from_secs(10)).unwrap()).collect();
+    got.sort();
+    assert_eq!(got, (0..8).collect::<Vec<_>>());
+    rule.wait_for_idle();
+}
+
 /// (stage 20) Work on a thread of its own counts as background work while its `BackgroundWork` lasts: what waits for
 /// the background work (a test's idle, a headless script's frame) waits for it, and it no longer counts once dropped,
 /// on whichever thread.
@@ -2239,6 +2259,7 @@ tests!(
     launched_effect_ticks_and_is_cancelled_on_leave,
     coroutines_give_back_values_and_work_in_the_background,
     background_failures_reach_the_awaiting_coroutine,
+    a_background_work_that_panics_ends_alone,
     a_threads_own_work_counts_as_background_work_while_it_lasts,
     with_context_runs_suspending_blocks_on_workers,
     launch_gives_a_job_and_async_a_deferred,
