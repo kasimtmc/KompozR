@@ -7,7 +7,7 @@
 use kompoz_graphics::{IntRect, IntSize};
 use kompoz_ui::window::{LayerAnchor, LayerLevel, WindowLayer};
 
-/// Core Graphics' `kCGDesktopWindowLevel` (`CGWindowLevelForKey(kCGDesktopWindowLevelKey)`): the desktop's icons.
+/// Core Graphics' `kCGDesktopWindowLevel` (`CGWindowLevelForKey(kCGDesktopWindowLevelKey)`): the desktop picture's, below its icons.
 const DESKTOP_WINDOW_LEVEL: isize = -2_147_483_628;
 /// `kCGNormalWindowLevel` (and AppKit's `NSNormalWindowLevel`): the app windows'.
 const NORMAL_WINDOW_LEVEL: isize = 0;
@@ -16,7 +16,7 @@ const STATUS_WINDOW_LEVEL: isize = 25;
 /// AppKit's `NSScreenSaverWindowLevel` (`kCGScreenSaverWindowLevel`): above the Dock and the menu bar.
 const SCREEN_SAVER_WINDOW_LEVEL: isize = 1000;
 
-/// The window level a layer's `level` is: `Background` just above the desktop's icons, `Bottom` just below the normal
+/// The window level a layer's `level` is: `Background` just above the desktop picture (below its icons), `Bottom` just below the normal
 /// windows, `Top` where the status items are, `Overlay` above the Dock and the menu bar.
 pub(super) fn layer_window_level(level: LayerLevel) -> isize {
     match level {
@@ -29,7 +29,7 @@ pub(super) fn layer_window_level(level: LayerLevel) -> isize {
 
 /// The window's place and size on the screen's visible part `visible` (below the menu bar, beside the Dock; points
 /// down from the primary screen's top left): along the edge it is attached to the whole length, across it `size`'s;
-/// in a corner or the middle `size`; `Fill` the whole visible part. The margin (points) keeps it off the edges it is
+/// in a corner or the middle `size`; `Fill` the whole visible part less the margin on every side. The margin (points) keeps it off the edges it is
 /// attached to. Start and End are left and right (the layout direction's is a later task's).
 pub(super) fn layer_frame(layer: &WindowLayer, visible: IntRect, size: IntSize) -> IntRect {
     let m = layer.margin.0.round().max(0.0) as i32;
@@ -44,8 +44,9 @@ pub(super) fn layer_frame(layer: &WindowLayer, visible: IntRect, size: IntSize) 
         LayerAnchor::TopEnd => (vw - w - m, m, w, h),
         LayerAnchor::BottomStart => (m, vh - h - m, w, h),
         LayerAnchor::BottomEnd => (vw - w - m, vh - h - m, w, h),
+        // (attached to no edge, so no margin)
         LayerAnchor::Center => ((vw - w) / 2, (vh - h) / 2, w, h),
-        LayerAnchor::Fill => (0, 0, vw, vh),
+        LayerAnchor::Fill => (m, m, (vw - 2 * m).max(1), (vh - 2 * m).max(1)),
     };
     let (x, y) = (visible.left + x, visible.top + y);
     IntRect::new(x, y, x + w.max(1), y + h.max(1))
@@ -113,6 +114,9 @@ mod tests {
         assert_eq!(at(LayerAnchor::TopStart, 300, 200), IntRect::new(0, 25, 300, 225));
         assert_eq!(at(LayerAnchor::Center, 640, 480), IntRect::new(400, 187, 1040, 667));
         assert_eq!(at(LayerAnchor::Fill, 1, 1), VISIBLE);
+        let filled = |m| layer_frame(&layer(LayerAnchor::Fill, m), VISIBLE, IntSize::new(1, 1));
+        assert_eq!(filled(10.0), IntRect::new(10, 35, 1430, 820));
+        assert_eq!(filled(5000.0).width(), 1, "a margin larger than the screen leaves a point, not a negative size");
         assert_eq!(at(LayerAnchor::Left, 50, 1), IntRect::new(0, 25, 50, 830));
         assert_eq!(at(LayerAnchor::Right, 50, 1), IntRect::new(1390, 25, 1440, 830));
     }
