@@ -30,6 +30,7 @@ mod kotlin {
     kompoz_file!("kr/platform/windows.kr");
     kompoz_file!("kr/platform/backdrop.kr");
     kompoz_file!("kr/platform/glass_window.kr");
+    kompoz_file!("kr/platform/layer_window.kr");
     kompoz_file!("kr/platform/title_bar.kr");
     kompoz_file!("kr/platform/clipboard.kr");
     kompoz_file!("kr/platform/clipboard_watch.kr");
@@ -103,6 +104,8 @@ mod gpu_backend;
 mod haptics;
 #[path = "../rs/platform/json.rs"]
 mod json;
+#[path = "../rs/platform/layer_window.rs"]
+mod layer_window;
 #[path = "../rs/platform/media_engine.rs"]
 mod media_engine;
 #[path = "../rs/platform/media_probe.rs"]
@@ -312,6 +315,66 @@ fn glass_window(kotlin: bool) {
     assert!(properties.resize_band);
     window.close_requested();
     assert!(exited.get());
+}
+
+/// (stage 21) The panel and the launcher: the panel a layer along the top reserving its 36 dp, 8 dp from the edges, never
+/// taking the keyboard; the launcher, opened by the panel's button, a layer in the middle at the overlay level taking
+/// the keyboard as it is clicked; closing the launcher takes it away, closing the panel ends the app.
+fn layer_window(kotlin: bool) {
+    use kotlin::ApplicationScopeShellExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.Shell();
+            } else {
+                layer_window::Shell(app.clone());
+            }
+        }),
+        IntSize::new(800, 36),
+    );
+    let registry = rule.host().window_registry().clone();
+    assert_eq!(registry.windows().len(), 1);
+    let panel = registry.windows()[0].clone();
+    assert_eq!(panel.title(), "Panel");
+    let layer = panel.properties().layer.expect("the panel is a layer");
+    assert_eq!(
+        (layer.anchor, layer.level, layer.keyboard, layer.reserve_space, layer.margin),
+        (LayerAnchor::Top, LayerLevel::Top, LayerKeyboard::None, true, 8.dp())
+    );
+    assert_eq!(panel.state().size(), DpSize(800.dp(), 36.dp()));
+    // Its button opens the launcher.
+    let content = panel.content();
+    let scope = FrameWindowScope::new(KompozWindow::new(&panel));
+    let inside = KompozTestRule::with_viewport(kompozable_lambda!(move || content(&scope)), IntSize::new(800, 36));
+    inside.wait_for_idle();
+    inside.on_node_with_text("Apps").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(registry.windows().len(), 2);
+    let launcher = registry.windows()[1].clone();
+    assert_eq!(launcher.title(), "Launcher");
+    let layer = launcher.properties().layer.expect("the launcher is a layer");
+    assert_eq!(
+        (layer.anchor, layer.level, layer.keyboard, layer.reserve_space),
+        (LayerAnchor::Center, LayerLevel::Overlay, LayerKeyboard::OnDemand, false)
+    );
+    launcher.close_requested();
+    rule.wait_for_idle();
+    assert_eq!(registry.windows().len(), 1);
+    assert!(!exited.get());
+    panel.close_requested();
+    assert!(exited.get());
+}
+
+fn layer_window_kotlin() {
+    layer_window(true);
+}
+fn layer_window_rust() {
+    layer_window(false);
 }
 
 fn backdrop_kotlin() {
@@ -1787,6 +1850,8 @@ guide_examples::checks!(
     backdrop_rust,
     glass_window_kotlin,
     glass_window_rust,
+    layer_window_kotlin,
+    layer_window_rust,
     title_bar_kotlin,
     title_bar_rust,
     clipboard_kotlin,

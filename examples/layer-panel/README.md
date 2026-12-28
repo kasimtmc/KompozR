@@ -1,0 +1,68 @@
+# Layer Panel
+
+A panel along an edge of the screen that keeps the other windows out of its way, and a launcher in the middle that
+takes the keyboard as it is clicked. It is KompozR's layer window (`Window(layer = WindowLayer(..))`) in Rust
+(`src/lib.rs`) and in Kotlin's syntax (`src/shell.kr`); `LAYER_SYNTAX=kotlin` runs the Kotlin form of the same windows.
+The panel is a light strip, 300 x 36 dp (along an edge the window is stretched; for `left` and `right` its thickness is
+the 300 dp width), with an **Apps** button and a line saying its anchor, level, keyboard and reserve. **Apps** opens the
+launcher (`Center`, `Overlay`, `OnDemand`); click it, then Escape closes it.
+
+```text
+cargo run -p layer-panel
+```
+
+## Environment
+
+| Variable | Values | Default |
+| --- | --- | --- |
+| `LAYER_ANCHOR` | `top`, `bottom`, `center`, `fill`, `start`, `end`, `top_start`, `top_end`, `bottom_start`, `bottom_end`, `left`, `right`, `top_left`, `top_right`, `bottom_left`, `bottom_right`; `none`: a plain undecorated window, no layer | `top` |
+| `LAYER_LEVEL` | `background`, `bottom`, `top`, `overlay` | `top` |
+| `LAYER_KEYBOARD` | `none`, `on_demand`, `exclusive` (the panel's; the launcher is always `on_demand`) | `none` |
+| `LAYER_RESERVE` | `0`: no space reserved (an edge anchor reserves otherwise) | reserve |
+| `LAYER_MARGIN` | dp from every edge it is anchored to | `0` |
+| `LAYER_TRANSPARENT` | `1`: a transparent window, the panel 60 % opaque | opaque |
+| `LAYER_SYNTAX` | `kotlin`: the Kotlin form | Rust |
+| `KOMPOZ_LAYOUT_DIRECTION` | `rtl`: relative anchors (`start`, `top_end` ...) flip | the system's language |
+
+## Where it runs
+
+- Wayland with wlr-layer-shell (KDE Plasma, Sway, Hyprland, cosmic-comp): a layer surface. Without it (GNOME): a plain
+  undecorated window; it opens, it does not reserve space.
+- X11: a dock window (reserving) or a utility window, with a strut.
+- Windows, macOS: see docs/limits.md and the guide's part 10 ("Layer windows: panels and launchers").
+- A plain transparent undecorated window, to compare with a layer one: `LAYER_ANCHOR=none LAYER_TRANSPARENT=1`.
+
+## How to try it on Windows
+
+Run it on the PC. Either build there with MSVC (`cargo build -p layer-panel`, the exe is
+`target\debug\layer-panel.exe`; set a variable in PowerShell with `$env:LAYER_ANCHOR = "bottom"`, in cmd with
+`set LAYER_ANCHOR=bottom`), or cross-build on Linux for the project's Windows target and copy the exe:
+
+```text
+CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=line-tables-only cargo build -p layer-panel -j3 --offline \
+    --target x86_64-pc-windows-gnu
+# target/x86_64-pc-windows-gnu/debug/layer-panel.exe
+```
+
+Checks (the panel is the light strip):
+
+1. Run it with no variable (top, reserving). The work area shrinks by the strip's height: maximize another window, its
+   top edge stops under the strip. Try `LAYER_ANCHOR=bottom`, `left`, `right`: a maximized window stops at that edge.
+2. The strip is not in the taskbar or Alt+Tab. Click it, then Alt+F4: the app ends and the work area is back at once; a
+   maximized window grows to the edge again (`ABM_REMOVE`).
+3. Hard kill: start it, End task in Task Manager. See whether the work area recovers. If it stays shrunk, report it
+   (nothing can run `ABM_REMOVE` then, so it is up to Windows).
+4. Change the resolution while it is up: the strip follows the new width, windows keep clear of it.
+5. Change the display scale (100 % to 150 %) while it is up: the strip's thickness follows (36 dp) and the work area
+   with it.
+6. Move the taskbar to the same edge as the strip (the top): the strip sits next to the taskbar, not over it; move the
+   taskbar again and the strip is placed again.
+7. `LAYER_RESERVE=0`: no space reserved, a maximized window goes under the strip. `LAYER_LEVEL=bottom
+   LAYER_RESERVE=0`: the strip is behind the other windows, and clicking it must not bring it in front of them.
+   `LAYER_LEVEL=overlay`: in front of everything (topmost; a full-screen window too is not promised).
+8. Margin: `LAYER_MARGIN=8`: the strip sits 8 dp in from the top, left and right of the screen, and the work area
+   shrinks by the strip's height plus 8 dp.
+9. **Apps**, then click the launcher: its keyboard focus is taken on the click; typing goes to it. Escape closes it.
+   The panel (`LAYER_KEYBOARD=none`) never takes the keyboard: clicking it leaves the focus in the other window.
+   `LAYER_KEYBOARD=on_demand`: Escape in the panel, once clicked, ends the app.
+10. `KOMPOZ_LAYOUT_DIRECTION=rtl` with `LAYER_ANCHOR=start`: the strip is on the right; `left` stays on the left.

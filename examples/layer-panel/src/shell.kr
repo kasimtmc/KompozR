@@ -1,0 +1,43 @@
+// The Layer Panel in Kotlin's syntax: the panel and its launcher, the same windows as the Rust form (src/lib.rs).
+
+package com.example.layerpanel
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+/** A panel (`layer`; none: a plain undecorated window) and, as its button is pressed, a launcher in the middle. */
+@Kompozable
+fun ApplicationScope.KotlinShell(layer: WindowLayer?, transparent: Boolean, label: String) {
+    var launcher by remember { mutableStateOf(false) }
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Layer panel",
+        undecorated = true,
+        transparent = transparent,
+        layer = layer,
+        state = rememberWindowState(size = DpSize(300.dp, 36.dp)),
+    ) {
+        Row(Modifier.fillMaxSize().background(Color(0xFFDDE3F0).copy(alpha = if (transparent) 0.6f else 1f))) {
+            Button(onClick = { launcher = true }) { Text("Apps") }
+            Text(label, Modifier.padding(start = 8.dp, top = 8.dp))
+        }
+    }
+    if (launcher) {
+        Window(
+            onCloseRequest = { launcher = false },
+            title = "Launcher",
+            undecorated = true,
+            layer = WindowLayer(anchor = LayerAnchor.Center, level = LayerLevel.Overlay, keyboard = LayerKeyboard.OnDemand),
+            state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
+        ) {
+            Column(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
+                Text("Type to search; Escape closes")
+            }
+        }
+    }
+}
