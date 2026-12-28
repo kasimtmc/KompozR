@@ -1573,8 +1573,11 @@ impl WindowHandler for WindowState {
                 self.place_layer(hwnd);
                 None
             }
-            wm::WM_DISPLAYCHANGE if self.layer.get().is_some() => {
-                self.place_layer(hwnd);
+            // A layer at the bottom stays there: a click that activates it would raise it above the other windows.
+            wm::WM_WINDOWPOSCHANGING
+                if self.layer.get().is_some_and(|l| matches!(l.level, LayerLevel::Background | LayerLevel::Bottom)) =>
+            {
+                m.keep_at_bottom();
                 None
             }
             // A menu bar's item clicked, or its shortcut typed (lParam 0: a menu's or an accelerator's command).
@@ -1701,6 +1704,9 @@ impl WindowHandler for WindowState {
                 Some(0)
             }
             wm::WM_WINDOWPOSCHANGED | wm::WM_DISPLAYCHANGE => {
+                if message == wm::WM_DISPLAYCHANGE {
+                    self.place_layer(hwnd); // (a layer follows the screen's new resolution)
+                }
                 self.refresh_rate_changed(hwnd);
                 // (Moved — by the user, by another app, by Windows —: its core told, its state follows at its step.)
                 let at = (!hwnd.is_minimized()).then(|| {
@@ -3979,6 +3985,10 @@ mod tests {
         layer.level = LayerLevel::Bottom;
         let w = open_as(&shared, WindowId::MAIN, "Layer", |s| s.layer = Some(layer), &[]);
         assert_eq!(w.hwnd().ex_style().0 & wm::WS_EX_TOPMOST.0, 0, "the Bottom level is not");
+        // (raised, it goes back: nothing is below it)
+        let hwnd = w.hwnd();
+        hwnd.set_pos(Some(wm::HWND_TOP.0 as isize), 0, 0, 0, 0, wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE);
+        assert!(hwnd.is_at_bottom(), "still at the bottom");
         drop(w);
         shared.close();
     }

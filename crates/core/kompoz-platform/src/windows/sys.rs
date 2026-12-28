@@ -726,6 +726,19 @@ impl Hwnd {
         Rect::of(r)
     }
 
+    /// Whether no window is below it in the z-order (tests).
+    #[cfg(test)]
+    pub fn is_at_bottom(self) -> bool {
+        // SAFETY: a query.
+        unsafe {
+            ::windows::Win32::UI::WindowsAndMessaging::GetWindow(
+                self.raw(),
+                ::windows::Win32::UI::WindowsAndMessaging::GW_HWNDNEXT,
+            )
+        }
+        .is_err()
+    }
+
     /// Its DPI (its monitor's, per-monitor aware; the system's otherwise).
     pub fn dpi(self) -> u32 {
         // SAFETY: see the module's notes on handles.
@@ -1427,6 +1440,19 @@ impl WindowMessage {
         }
         // SAFETY: see `calc_rect`; the handler may write the rectangle.
         unsafe { *(self.l as *mut RECT) = r.raw() };
+    }
+
+    /// WM_WINDOWPOSCHANGING answered: the window kept at the bottom of the z-order, whatever the change was (an
+    /// activation that would raise it included).
+    pub fn keep_at_bottom(&self) {
+        if self.id != ::windows::Win32::UI::WindowsAndMessaging::WM_WINDOWPOSCHANGING || self.l == 0 {
+            return;
+        }
+        // SAFETY: WM_WINDOWPOSCHANGING's lParam points to a WINDOWPOS the handler may change, valid while the
+        // message is handled (see `setting_name`).
+        let pos = unsafe { &mut *(self.l as *mut ::windows::Win32::UI::WindowsAndMessaging::WINDOWPOS) };
+        pos.hwndInsertAfter = ::windows::Win32::UI::WindowsAndMessaging::HWND_BOTTOM;
+        pos.flags &= !::windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER;
     }
 
     /// WM_GETMINMAXINFO answered: maximized, the window is `width` × `height` at (x, y), relative to its monitor's
