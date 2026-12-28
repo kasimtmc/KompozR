@@ -57,7 +57,7 @@ use kompoz_ui::strings::{Strings, is_rtl_language};
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
     ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowBackdrop, LocalWindowFullscreen, WindowBackdrop,
-    WindowBackdropInfo, WindowFullscreen, WindowHitArea, WindowPlacement, WindowPopup, WindowPosition,
+    WindowBackdropInfo, WindowFullscreen, WindowHitArea, WindowLayer, WindowPlacement, WindowPopup, WindowPosition,
     WindowProperties, WindowRequest, WindowState,
 };
 use kompoz_ui::{DisplayList, KompozHost};
@@ -619,7 +619,7 @@ impl<P: Platform> AppCore<P> {
     fn current_chrome(&self) -> WindowChrome {
         let Kind::Window(request) = &self.kind else { return WindowChrome::default() };
         let p = request.properties();
-        if !p.undecorated || p.popup.is_some() || self.pip.is_some() || !self.window_open {
+        if !p.undecorated || p.popup.is_some() || p.layer.is_some() || self.pip.is_some() || !self.window_open {
             return WindowChrome::default();
         }
         let floating = self.platform.window_placement().unwrap_or_default() == WindowPlacement::Floating;
@@ -1063,6 +1063,14 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
+    /// The window's layer (a `Window`'s `layer`: a panel of the desktop), none for a window of its own.
+    fn layer(&self) -> Option<WindowLayer> {
+        match &self.kind {
+            Kind::Window(r) => r.properties().layer,
+            _ => None,
+        }
+    }
+
     /// A popup's focus lost or an Escape unused: as the user closing it, its `Window`'s `on_close_request`.
     fn popup_close_requested(&self) {
         if let Kind::Window(r) = &self.kind {
@@ -1089,7 +1097,7 @@ impl<P: Platform> AppCore<P> {
             spec.transparent = p.transparent;
             spec.resizable = p.resizable;
             // (stage 20) An undecorated transparent window's shape (KompozR's own).
-            if p.undecorated && p.transparent && p.popup.is_none() {
+            if p.undecorated && p.transparent && p.popup.is_none() && p.layer.is_none() {
                 spec.corner_radius = p.corner_radius;
                 spec.shadow = p.shadow;
             }
@@ -1103,7 +1111,9 @@ impl<P: Platform> AppCore<P> {
             spec.transparent = self.transparent_main;
         }
         // (stage 16 T1) Where the window was before a hot restart (`KOMPOZ_WINDOW_FILE`, by its title).
+        // (a popup's or a layer's place is the compositor's, or its anchor's)
         if spec.popup.is_none()
+            && spec.layer.is_none()
             && let Some(path) = self.platform.option("KOMPOZ_WINDOW_FILE").filter(|p| !p.is_empty())
             && let Some(g) = super::dev::read_geometry(&path, &spec.title)
         {
@@ -1140,7 +1150,7 @@ impl<P: Platform> AppCore<P> {
     /// the next build's window opens there). Where the platform places windows itself (Wayland), no position.
     pub fn save_window_geometry(&self) {
         let Some(path) = self.platform.option("KOMPOZ_WINDOW_FILE").filter(|p| !p.is_empty()) else { return };
-        if !self.window_open || self.is_application() || self.popup().is_some() {
+        if !self.window_open || self.is_application() || self.popup().is_some() || self.layer().is_some() {
             return;
         }
         let m = self.platform.metrics();

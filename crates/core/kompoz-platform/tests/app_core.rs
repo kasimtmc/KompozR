@@ -1931,6 +1931,16 @@ fn the_platforms_commits_go_between_the_frames() {
 fn layer_app(
     layer: &MutableState<Option<WindowLayer>>,
 ) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>) {
+    layer_app_of(layer, false, None)
+}
+
+/// [`layer_app`] with its window undecorated, transparent and rounded by 20 dp where `shaped`, and `KOMPOZ_WINDOW_FILE`
+/// `file` where it has one.
+fn layer_app_of(
+    layer: &MutableState<Option<WindowLayer>>,
+    shaped: bool,
+    file: Option<&std::path::Path>,
+) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>) {
     let layer = layer.clone();
     let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
         let layer = layer.clone();
@@ -1938,13 +1948,19 @@ fn layer_app(
             Window(
                 on_close_request = || {},
                 layer = layer.get(),
+                undecorated = shaped,
+                transparent = shaped,
+                corner_radius = Dp(if shaped { 20.0 } else { 0.0 }),
                 title = "Layer".to_string(),
                 state = remember_window_state(size = DpSize(Dp(400.0), Dp(36.0))),
                 content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size().background(Color::White)),
             );
         });
     }));
-    let platform = HeadlessPlatform::new();
+    let mut platform = HeadlessPlatform::new();
+    if let Some(file) = file {
+        platform.set_option("KOMPOZ_WINDOW_FILE", file.to_str().unwrap());
+    }
     let (shared, queue) = (platform.shared(), platform.queue());
     let mut windows = headless_windows(platform, &config(400.0, 300.0), &content);
     assert!(windows.start());
@@ -1997,6 +2013,48 @@ fn changing_the_layer_reopens_the_window() {
     assert_eq!(shared.window_titled("Layer").map(|w| w.layer), Some(None), "a window of its own again");
 }
 
+/// An undecorated transparent window's own frame (its rounded corners) is a window of its own's: a layer fills its
+/// rectangle (the compositor's), so its corners stay square, as a popup's.
+fn a_layer_window_gets_no_chrome() {
+    let corner = |layer: Option<WindowLayer>| {
+        let layer = mutable_state_of(layer);
+        let (mut windows, shared, queue) = layer_app_of(&layer, true, None);
+        rounds(&mut windows, &queue, 4);
+        let spec = shared.window_titled("Layer").expect("the window opened");
+        let (id, _) = shared.windows().into_iter().find(|(_, w)| w.title == "Layer").unwrap();
+        let core = windows.core_mut(id).expect("its core");
+        let (_, _, px) = core.read_frame(0, 0, 1, 1).expect("a frame drawn");
+        (spec.corner_radius, spec.shadow.is_some(), px[3])
+    };
+    // (a window of its own: rounded, its corner pixel clear)
+    assert_eq!(corner(None), (Dp(20.0), false, 0), "the control: a shaped window's corner is clipped");
+    // (a layer: no corners, no shadow, its corner pixel the content's)
+    assert_eq!(corner(Some(WindowLayer())), (Dp(0.0), false, 255));
+}
+
+/// `KOMPOZ_WINDOW_FILE`'s place is a window of its own's: a layer's size is its own, and its geometry isn't saved.
+fn a_layer_windows_geometry_is_not_kept_in_the_window_file() {
+    let dir = temp_dir("layer-window-file");
+    let file = dir.join("windows.txt");
+    let kept = "Layer\t10\t20\t200\t50\tfloating\n";
+    for layer in [None, Some(WindowLayer())] {
+        std::fs::write(&file, kept).unwrap();
+        let layer_state = mutable_state_of(layer);
+        let (mut windows, shared, queue) = layer_app_of(&layer_state, false, Some(&file));
+        rounds(&mut windows, &queue, 3);
+        let size = shared.window_titled("Layer").expect("opened").size;
+        windows.quit();
+        drop(windows);
+        let after = std::fs::read_to_string(&file).unwrap();
+        if layer.is_none() {
+            assert_eq!(size, (200, 50), "the control: a window of its own opens where the file says");
+        } else {
+            assert_eq!(size, (400, 36), "a layer's size is the app's");
+            assert_eq!(after, kept, "a layer's geometry isn't written");
+        }
+    }
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -2010,6 +2068,11 @@ fn main() {
     let tests: &[(&str, fn())] = &[
         ("a_layer_window_reaches_the_platform", a_layer_window_reaches_the_platform),
         ("changing_the_layer_reopens_the_window", changing_the_layer_reopens_the_window),
+        ("a_layer_window_gets_no_chrome", a_layer_window_gets_no_chrome),
+        (
+            "a_layer_windows_geometry_is_not_kept_in_the_window_file",
+            a_layer_windows_geometry_is_not_kept_in_the_window_file,
+        ),
         ("a_scripts_click_changes_the_shot", a_scripts_click_changes_the_shot),
         ("a_resize_gives_the_window_its_size", a_resize_gives_the_window_its_size),
         ("a_scripts_mouse_holds_its_modifiers", a_scripts_mouse_holds_its_modifiers),
