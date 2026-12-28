@@ -92,7 +92,7 @@ KompozR builds with Rust 1.95 or newer (its MSRV; the web needs a nightly).
 
 ## Status
 
-**0.4.0**, the fourth release (a light core with each KompozR library a feature, Android without Gradle, OpenGL ES 3 and WebGL 2 for old hardware, a sooner first frame, the stable API: the MSRV, the API-break check and the manifest standard; see the [CHANGELOG](CHANGELOG.md)). KompozR builds and is tested on Linux, Windows, macOS, Android and the web in CI; what is not done yet, or tested only in CI and not by hand on real hardware, is in [the known limits](docs/limits.md). It isn't published on crates.io: depend on the repository (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0"`) or on a checkout.
+**0.5.0**, the fifth release (new KompozR libraries: typed JSON, DataStore, hyphenation patterns, music tags and the sound's spectrum, MIME types and file icons, a huge text file's viewer, PDF pages, Android's broadcast receivers, sound played as it is written; the platform's own context menus, transparent and undecorated windows with backdrops, video export and live streams as fragmented MP4, documentation, completion and compatibility fixes in the editors, Kotlin files as `.kr` under `dev.kompozr`; see the [CHANGELOG](CHANGELOG.md)). KompozR builds and is tested on Linux, Windows, macOS, Android and the web in CI; what is not done yet, or tested only in CI and not by hand on real hardware, is in [the known limits](docs/limits.md). It isn't published on crates.io: depend on the repository (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.5.0"`) or on a checkout.
 
 ## License
 
