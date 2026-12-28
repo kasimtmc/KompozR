@@ -233,7 +233,9 @@ jobs:
           if-no-files-found: error
 
   # The release: on a tag only. Its notes are the version's entry in CHANGELOG.md (`## [0.1.0]` or `## 0.1.0` up to
-  # the next `## `), else a heading of the version; the packages and SHA256SUMS attached.
+  # the next `## `), else a heading of the version; the packages and SHA256SUMS attached. An entry longer than a
+  # release's body may be (GitHub: 125000 characters) is attached whole as CHANGELOG-<version>.md, the notes then
+  # its `### ` headings and a link to the entry in CHANGELOG.md at the tag.
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [linux, windows, macos, android, web]
@@ -263,6 +265,17 @@ jobs:
           if [ ! -s "$notes" ]; then
             echo "CHANGELOG.md has no entry for $version: the notes are a heading only"
             printf '# KompozR %s\n' "$version" > "$notes"
+          fi
+          limit=120000
+          if [ "$(wc -m < "$notes")" -gt "$limit" ]; then
+            echo "the entry has $(wc -m < "$notes") characters, more than a release's body takes: attached whole, the notes its headings"
+            cp "$notes" "dist/CHANGELOG-$version.md"
+            {
+              printf 'The changes of KompozR %s, in full: [CHANGELOG.md](https://github.com/%s/blob/%s/CHANGELOG.md) and the attached CHANGELOG-%s.md.\n\n' \
+                "$version" "$GITHUB_REPOSITORY" "$TAG" "$version"
+              sed -n 's/^### \(.*\)$/- \1/p' "dist/CHANGELOG-$version.md"
+            } > "$notes"
+            [ "$(wc -m < "$notes")" -le "$limit" ] || { echo "even the headings are too long for a release's body"; exit 1; }
           fi
           (cd dist && sha256sum -- * > SHA256SUMS)
           ls -l dist
