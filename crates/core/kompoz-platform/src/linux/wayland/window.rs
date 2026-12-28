@@ -92,16 +92,17 @@ fn layer_margin(layer: &LayerSpec) -> i32 {
     layer.margin.0.round() as i32
 }
 
-/// A layer's exclusive zone for its size `width` by `height` (points, not the surface's pixels): its thickness and
-/// its margin (the protocol's zone includes the margin) where it reserves space on an edge; 0 otherwise (kept off the
-/// panels' zones); -1 for `Fill` (over the other panels too).
+/// A layer's exclusive zone for its size `width` by `height` (points, not the surface's pixels): its thickness alone
+/// where it reserves space on an edge, the compositor adding the margin (the protocol's "the exclusive zone includes
+/// the margin": wlroots, Smithay and KWin reserve zone + margin, so the room kept is still thickness + margin); 0
+/// otherwise (kept off the panels' zones); -1 for `Fill` (over the other panels too).
 pub(super) fn layer_exclusive_zone(layer: &LayerSpec, width: i32, height: i32) -> i32 {
     if layer.anchor == PhysicalAnchor::Fill {
         return -1;
     }
     match layer.thickness().filter(|_| layer.reserve_space) {
-        Some(LayerThickness::Height) => height + layer_margin(layer),
-        Some(LayerThickness::Width) => width + layer_margin(layer),
+        Some(LayerThickness::Height) => height,
+        Some(LayerThickness::Width) => width,
         None => 0,
     }
 }
@@ -990,12 +991,12 @@ mod tests {
         }
     }
 
-    /// (A panel at the top keeping the other windows out of its height, its margin included, as the protocol counts
-    /// it; one that doesn't reserve, or a centered one, none; a full screen one over the other panels.)
+    /// (A panel at the top keeping the other windows out of its height, the compositor adding its margin, as the
+    /// protocol counts it; one that doesn't reserve, or a centered one, none; a full screen one over the other panels.)
     #[test]
     fn a_reserving_top_panel_takes_its_height() {
         assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, true, 0.0), 1920, 36), 36);
-        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, true, 4.0), 1920, 36), 40);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, true, 4.0), 1920, 36), 36);
         assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, false, 0.0), 1920, 36), 0);
         assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Center, true, 0.0), 640, 480), 0);
         assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Fill, true, 0.0), 1920, 1080), -1);
