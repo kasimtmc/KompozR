@@ -371,6 +371,70 @@ fn a_tray_panel_is_a_utility_window_at_its_anchor_taking_the_focus_on_hover() {
     p.close_window();
 }
 
+/// A layer window (`WindowSpec::layer`) at the screen's top: a dock window (`_NET_WM_WINDOW_TYPE_DOCK`) above the
+/// others, on every desktop, out of the taskbar and the pager, undecorated, taking no keyboard (WM_HINTS' input off),
+/// its room reserved (`_NET_WM_STRUT_PARTIAL`, and the older `_NET_WM_STRUT`); one in a corner a utility window
+/// below the others, reserving nothing.
+#[test]
+fn a_layer_window_is_a_dock_with_its_strut() {
+    if !enabled() {
+        return;
+    }
+    use crate::app::WindowSpec;
+    use kompoz_graphics::Dp;
+    use kompoz_ui::window::{LayerAnchor, LayerKeyboard, LayerLevel, WindowLayer};
+    let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
+    let d = p.shared.display.clone();
+    let a = p.shared.atoms;
+    let (monitor, root) = p.layer_monitor();
+    let mut layer = WindowLayer::default();
+    layer.anchor = LayerAnchor::Top;
+    layer.keyboard = LayerKeyboard::None;
+    layer.reserve_space = true;
+    let mut spec = WindowSpec::main("Bar", Dp(200.0), Dp(36.0));
+    spec.layer = Some(layer);
+    p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the bar opened");
+    let window = p.window();
+    let longs = |window, property| d.property(window, property, false).map(|v| v.longs()).unwrap_or_default();
+    assert_eq!(longs(window, a._NET_WM_WINDOW_TYPE), [a._NET_WM_WINDOW_TYPE_DOCK as c_long], "a dock window");
+    let states = longs(window, a._NET_WM_STATE);
+    for state in
+        [a._NET_WM_STATE_ABOVE, a._NET_WM_STATE_STICKY, a._NET_WM_STATE_SKIP_TASKBAR, a._NET_WM_STATE_SKIP_PAGER]
+    {
+        assert!(states.contains(&(state as c_long)), "above, sticky, out of the taskbar and the pager: {states:?}");
+    }
+    assert!(!states.contains(&(a._NET_WM_STATE_BELOW as c_long)));
+    assert_eq!(longs(window, a._MOTIF_WM_HINTS), [2, 0, 0, 0, 0], "undecorated");
+    let hints = longs(window, ffi::XA_WM_HINTS);
+    assert_eq!(hints[..2], [1, 0], "WM_HINTS: an input hint, no input: no keyboard");
+    let top = monitor.top as c_long;
+    let want = [0, 0, top + 36, 0, 0, 0, 0, 0, monitor.left as c_long, (monitor.right - 1) as c_long, 0, 0];
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), want, "the strut reserving the top edge");
+    assert_eq!(longs(window, a._NET_WM_STRUT), want[..4], "and the older one");
+    assert_eq!(p.win.size.get(), (monitor.right - monitor.left, 36), "the monitor's width, 36 high");
+    assert_eq!(p.win.position, (monitor.left, monitor.top));
+    let _ = root;
+    p.close_window();
+
+    // A corner: a utility window, below the others, reserving nothing.
+    let mut corner = WindowLayer::default();
+    corner.anchor = LayerAnchor::BottomEnd;
+    corner.level = LayerLevel::Bottom;
+    corner.reserve_space = true;
+    let mut spec = WindowSpec::main("Widget", Dp(300.0), Dp(200.0));
+    spec.layer = Some(corner);
+    p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the widget opened");
+    let window = p.window();
+    assert_eq!(longs(window, a._NET_WM_WINDOW_TYPE), [a._NET_WM_WINDOW_TYPE_UTILITY as c_long]);
+    let states = longs(window, a._NET_WM_STATE);
+    assert!(
+        states.contains(&(a._NET_WM_STATE_BELOW as c_long)) && !states.contains(&(a._NET_WM_STATE_ABOVE as c_long))
+    );
+    assert!(longs(window, a._NET_WM_STRUT_PARTIAL).is_empty(), "no room reserved at a corner");
+    assert_eq!(p.win.position, (monitor.right - 300, monitor.bottom - 200));
+    p.close_window();
+}
+
 /// (stage 20) A window at a place of the app's own (Compose's `WindowPosition(x, y)`): moved there before it maps and
 /// the place told in its size hints as the user's own (ICCCM's USPosition | PPosition, as AWT asks for it), so that a
 /// window manager keeps it rather than placing the window itself (KWin centres it otherwise); moved while mapped

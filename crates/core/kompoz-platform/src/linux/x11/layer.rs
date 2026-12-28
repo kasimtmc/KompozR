@@ -1,0 +1,148 @@
+//! A layer window (`WindowSpec::layer`) on X11: where it goes on its monitor and the room it reserves (EWMH's
+//! `_NET_WM_STRUT_PARTIAL`). A window manager gives a dock window the screen's edge it asks for; the rest is the
+//! app's own placing. Sizes here are pixels, the layer's margin too ([`in_pixels`] makes it so).
+
+use kompoz_graphics::{Dp, IntRect, IntSize};
+use kompoz_ui::window::{LayerAnchor, LayerThickness, WindowLayer};
+
+/// `layer` with its margin in pixels (what the functions below read it as), for a window of the scale `scale`.
+pub(super) fn in_pixels(layer: &WindowLayer, scale: f64) -> WindowLayer {
+    let mut layer = *layer;
+    layer.margin = Dp((layer.margin.0 as f64 * scale).round().max(0.0) as f32);
+    layer
+}
+
+/// Whether the layer is attached to an edge (a dock window), not a corner, the middle or the whole screen (a
+/// utility window).
+pub(super) fn is_dock(layer: &WindowLayer) -> bool {
+    layer.thickness().is_some()
+}
+
+/// The window's place and size on `monitor`: along the edge it is attached to the monitor's whole length, across it
+/// `size`'s; in a corner or the middle `size`; `Fill` the whole monitor. The margin (pixels) keeps it off the edges
+/// it is attached to.
+pub(super) fn layer_geometry(layer: &WindowLayer, monitor: IntRect, size: IntSize) -> IntRect {
+    let m = layer.margin.0.round().max(0.0) as i32;
+    let (mw, mh) = (monitor.right - monitor.left, monitor.bottom - monitor.top);
+    let (w, h) = (size.width, size.height);
+    let (x, y, w, h) = match layer.anchor {
+        LayerAnchor::Top => (m, m, mw - 2 * m, h),
+        LayerAnchor::Bottom => (m, mh - h - m, mw - 2 * m, h),
+        LayerAnchor::Left => (m, m, w, mh - 2 * m),
+        LayerAnchor::Right => (mw - w - m, m, w, mh - 2 * m),
+        LayerAnchor::TopStart => (m, m, w, h),
+        LayerAnchor::TopEnd => (mw - w - m, m, w, h),
+        LayerAnchor::BottomStart => (m, mh - h - m, w, h),
+        LayerAnchor::BottomEnd => (mw - w - m, mh - h - m, w, h),
+        LayerAnchor::Center => ((mw - w) / 2, (mh - h) / 2, w, h),
+        LayerAnchor::Fill => (0, 0, mw, mh),
+    };
+    let (x, y) = (monitor.left + x, monitor.top + y);
+    IntRect::new(x, y, x + w.max(1), y + h.max(1))
+}
+
+/// `_NET_WM_STRUT_PARTIAL`'s twelve values (left, right, top, bottom, left_start_y, left_end_y, right_start_y,
+/// right_end_y, top_start_x, top_end_x, bottom_start_x, bottom_end_x), in the root window's pixels: the edge's
+/// distance from the screen's, margin included, over the monitor's length of it. `None` if the layer reserves no room
+/// (`reserve_space` off, or not attached to an edge). `monitor` is the one the window is on, `root` the screen.
+pub(super) fn strut_partial(layer: &WindowLayer, monitor: IntRect, root: IntSize, size: IntSize) -> Option<[u32; 12]> {
+    if !layer.reserve_space {
+        return None;
+    }
+    let m = layer.margin.0.round().max(0.0) as i32;
+    let thickness = match layer.thickness()? {
+        LayerThickness::Height => size.height,
+        LayerThickness::Width => size.width,
+    };
+    let room = |distance: i32| (distance + thickness + m).max(0) as u32;
+    let (x0, x1) = (monitor.left.max(0) as u32, (monitor.right - 1).max(0) as u32);
+    let (y0, y1) = (monitor.top.max(0) as u32, (monitor.bottom - 1).max(0) as u32);
+    let mut s = [0u32; 12];
+    match layer.anchor {
+        LayerAnchor::Left => (s[0], s[4], s[5]) = (room(monitor.left), y0, y1),
+        LayerAnchor::Right => (s[1], s[6], s[7]) = (room(root.width - monitor.right), y0, y1),
+        LayerAnchor::Top => (s[2], s[8], s[9]) = (room(monitor.top), x0, x1),
+        LayerAnchor::Bottom => (s[3], s[10], s[11]) = (room(root.height - monitor.bottom), x0, x1),
+        _ => return None,
+    }
+    Some(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kompoz_ui::window::{LayerKeyboard, LayerLevel};
+
+    fn layer(anchor: LayerAnchor, reserve_space: bool, margin: f32) -> WindowLayer {
+        let mut l = WindowLayer::default();
+        l.anchor = anchor;
+        l.reserve_space = reserve_space;
+        l.margin = Dp(margin);
+        l
+    }
+
+    const FIRST: IntRect = IntRect { left: 0, top: 0, right: 1920, bottom: 1080 };
+    const ROOT: IntSize = IntSize { width: 3840, height: 1080 };
+
+    #[test]
+    fn struts_reserve_the_panels_edge() {
+        let top = layer(LayerAnchor::Top, true, 0.0);
+        let bar = IntSize::new(1920, 36);
+        assert_eq!(strut_partial(&top, FIRST, ROOT, bar), Some([0, 0, 36, 0, 0, 0, 0, 0, 0, 1919, 0, 0]));
+        // The same panel on the second monitor: its length of the top edge.
+        let second = IntRect::new(1920, 0, 3840, 1080);
+        let s = strut_partial(&top, second, ROOT, bar).unwrap();
+        assert_eq!((s[2], s[8], s[9]), (36, 1920, 3839));
+        let bottom = layer(LayerAnchor::Bottom, true, 0.0);
+        let s = strut_partial(&bottom, FIRST, ROOT, IntSize::new(1920, 40)).unwrap();
+        assert_eq!((s[3], s[10], s[11]), (40, 0, 1919));
+        assert_eq!(strut_partial(&layer(LayerAnchor::Top, false, 0.0), FIRST, ROOT, bar), None);
+        // Not attached to an edge: nothing to reserve.
+        assert_eq!(strut_partial(&layer(LayerAnchor::Center, true, 0.0), FIRST, ROOT, bar), None);
+    }
+
+    #[test]
+    fn struts_count_the_distance_from_the_screens_own_edge() {
+        // Right edge of the first monitor: the second one is between it and the screen's edge.
+        let right = layer(LayerAnchor::Right, true, 4.0);
+        let s = strut_partial(&right, FIRST, ROOT, IntSize::new(60, 1080)).unwrap();
+        assert_eq!((s[1], s[6], s[7]), (1920 + 60 + 4, 0, 1079));
+        let left = layer(LayerAnchor::Left, true, 0.0);
+        let s = strut_partial(&left, IntRect::new(1920, 0, 3840, 1080), ROOT, IntSize::new(50, 1080)).unwrap();
+        assert_eq!((s[0], s[4], s[5]), (1970, 0, 1079));
+    }
+
+    #[test]
+    fn a_layer_goes_where_its_anchor_says() {
+        let at = |anchor, w, h| layer_geometry(&layer(anchor, false, 0.0), FIRST, IntSize::new(w, h));
+        assert_eq!(at(LayerAnchor::Top, 100, 36), IntRect::new(0, 0, 1920, 36));
+        assert_eq!(at(LayerAnchor::BottomEnd, 300, 200), IntRect::new(1620, 880, 1920, 1080));
+        assert_eq!(at(LayerAnchor::Center, 640, 480), IntRect::new(640, 300, 1280, 780));
+        assert_eq!(at(LayerAnchor::Fill, 1, 1), FIRST);
+        assert_eq!(at(LayerAnchor::Left, 50, 1), IntRect::new(0, 0, 50, 1080));
+        // On the second monitor, with a margin.
+        let l = layer(LayerAnchor::Bottom, false, 10.0);
+        let g = layer_geometry(&l, IntRect::new(1920, 0, 3840, 1080), IntSize::new(1, 40));
+        assert_eq!(g, IntRect::new(1930, 1030, 3830, 1070));
+    }
+
+    #[test]
+    fn edges_are_docks_the_rest_utility_windows() {
+        for (a, dock) in [
+            (LayerAnchor::Top, true),
+            (LayerAnchor::Right, true),
+            (LayerAnchor::TopStart, false),
+            (LayerAnchor::Center, false),
+            (LayerAnchor::Fill, false),
+        ] {
+            assert_eq!(is_dock(&layer(a, false, 0.0)), dock, "{a:?}");
+        }
+        let _ = (LayerKeyboard::None, LayerLevel::Top);
+    }
+
+    #[test]
+    fn the_margin_is_scaled_to_pixels() {
+        let l = in_pixels(&layer(LayerAnchor::Top, true, 6.0), 1.5);
+        assert_eq!(l.margin.0, 9.0);
+    }
+}

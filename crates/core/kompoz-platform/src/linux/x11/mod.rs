@@ -32,6 +32,7 @@ mod drag;
 pub mod ffi;
 mod input;
 mod keyboard;
+mod layer;
 mod metrics;
 mod preedit;
 mod selection;
@@ -64,7 +65,9 @@ use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
-use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{
+    LayerKeyboard, LayerLevel, WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest,
+};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -252,6 +255,7 @@ atoms! {
     _NET_WM_STATE_FULLSCREEN = c"_NET_WM_STATE_FULLSCREEN",
     _NET_WM_STATE_HIDDEN = c"_NET_WM_STATE_HIDDEN",
     _NET_WM_STATE_ABOVE = c"_NET_WM_STATE_ABOVE",
+    _NET_WM_STATE_BELOW = c"_NET_WM_STATE_BELOW",
     _NET_WM_STATE_SKIP_TASKBAR = c"_NET_WM_STATE_SKIP_TASKBAR",
     _NET_WM_STATE_SKIP_PAGER = c"_NET_WM_STATE_SKIP_PAGER",
     _NET_WM_STATE_STICKY = c"_NET_WM_STATE_STICKY",
@@ -273,6 +277,9 @@ atoms! {
     _NET_WM_NAME = c"_NET_WM_NAME",
     _NET_WM_PID = c"_NET_WM_PID",
     _NET_WM_WINDOW_TYPE = c"_NET_WM_WINDOW_TYPE",
+    _NET_WM_WINDOW_TYPE_DOCK = c"_NET_WM_WINDOW_TYPE_DOCK",
+    _NET_WM_STRUT = c"_NET_WM_STRUT",
+    _NET_WM_STRUT_PARTIAL = c"_NET_WM_STRUT_PARTIAL",
     _NET_WM_WINDOW_TYPE_NORMAL = c"_NET_WM_WINDOW_TYPE_NORMAL",
     _NET_WM_WINDOW_TYPE_UTILITY = c"_NET_WM_WINDOW_TYPE_UTILITY",
     UTF8_STRING = c"UTF8_STRING",
@@ -1814,6 +1821,27 @@ impl X11Platform {
         d.flush();
     }
 
+    /// The screen's size and the monitor a layer window goes on: the one at the screen's origin (where the desktop's
+    /// primary monitor is, as X servers and desktops place it), else the first one showing anything, else the screen.
+    fn layer_monitor(&self) -> (IntRect, IntSize) {
+        let d = self.shared.display.clone();
+        let (rw, rh) = d.geometry(d.root()).map_or((1, 1), |g| (g.width, g.height));
+        let screen = IntRect::new(0, 0, rw, rh);
+        let monitors: Vec<IntRect> = d
+            .crtcs()
+            .iter()
+            .filter(|c| c.mode.is_some() && c.width > 0 && c.height > 0)
+            .map(|c| IntRect::new(c.x, c.y, c.x + c.width as i32, c.y + c.height as i32))
+            .collect();
+        let monitor = monitors
+            .iter()
+            .copied()
+            .find(|r| r.contains(IntOffset { x: 0, y: 0 }))
+            .or(monitors.first().copied())
+            .unwrap_or(screen);
+        (monitor, IntSize::new(rw, rh))
+    }
+
     /// A tray icon's panel at its anchor's monitor's top or bottom (whichever the anchor is nearer: where the panel
     /// is) inside its work area (`_NET_WORKAREA`: the panels left out), along it at the anchor, kept on the monitor;
     /// the window manager told the position is the user's own (ICCCM's USPosition), so that it keeps it.
@@ -2058,13 +2086,28 @@ impl Platform for X11Platform {
             let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(s);
             [l, t, r, b].map(|d| (d.0 as f64 * scale).round() as i32)
         });
+        // (a layer window has no frame to give a shadow room to)
+        if app.layer.is_some() {
+            self.win.shadow_insets = None;
+        }
         self.win.corner_radius = if app.undecorated && app.transparent { app.corner_radius.0.max(0.0) } else { 0.0 };
         self.win.resize_band = app.resizable && app.resize_band;
         self.win.input_shape = None;
         self.win.placement = app.placement;
         let [ml, mt, mr, mb] = self.shadow_margin();
-        let width = ((app.width.0 as f64 * scale).round() as i32).max(1) + ml + mr;
-        let height = ((app.height.0 as f64 * scale).round() as i32).max(1) + mt + mb;
+        let mut width = ((app.width.0 as f64 * scale).round() as i32).max(1) + ml + mr;
+        let mut height = ((app.height.0 as f64 * scale).round() as i32).max(1) + mt + mb;
+        // (a layer window: its place and size on the primary monitor, along its edge the monitor's whole length)
+        let layer = app.layer.as_ref().map(|l| layer::in_pixels(l, scale));
+        let (layer_place, root_size) = match &layer {
+            Some(l) => {
+                let (monitor, root) = self.layer_monitor();
+                let place = layer::layer_geometry(l, monitor, IntSize::new(width, height));
+                (width, height) = (place.right - place.left, place.bottom - place.top);
+                (Some((place, monitor)), root)
+            }
+            None => (None, IntSize::new(0, 0)),
+        };
         let events = ffi::STRUCTURE_NOTIFY_MASK
             | ffi::FOCUS_CHANGE_MASK
             | ffi::EXPOSURE_MASK
@@ -2105,15 +2148,22 @@ impl Platform for X11Platform {
         d.set_property_32(window, a._NET_WM_PID, ffi::XA_CARDINAL, &[std::process::id() as c_long]);
         self.enable_sync_request(window);
         // (a tray icon's panel: a utility window, which window managers keep out of the task switcher)
-        let kind = if app.popup.is_some() { a._NET_WM_WINDOW_TYPE_UTILITY } else { a._NET_WM_WINDOW_TYPE_NORMAL };
+        // (a layer window attached to an edge: a dock, which window managers put at the screen's edge; else a utility
+        // window)
+        let kind = match &layer {
+            Some(l) if layer::is_dock(l) => a._NET_WM_WINDOW_TYPE_DOCK,
+            Some(_) => a._NET_WM_WINDOW_TYPE_UTILITY,
+            None if app.popup.is_some() => a._NET_WM_WINDOW_TYPE_UTILITY,
+            None => a._NET_WM_WINDOW_TYPE_NORMAL,
+        };
         d.set_property_32(window, a._NET_WM_WINDOW_TYPE, ffi::XA_ATOM, &[kind as c_long]);
         d.set_property_32(window, a.XdndAware, ffi::XA_ATOM, &[5]);
         self.win.popup = app.popup;
-        if app.undecorated || app.popup.is_some() {
+        if app.undecorated || app.popup.is_some() || layer.is_some() {
             // (Motif's hints: the decorations field, none.)
             d.set_property_32(window, a._MOTIF_WM_HINTS, a._MOTIF_WM_HINTS, &[2, 0, 0, 0, 0]);
         }
-        if !app.focusable {
+        if !app.focusable || layer.is_some_and(|l| l.keyboard == LayerKeyboard::None) {
             // (ICCCM's WM_HINTS: InputHint, no input; the window manager gives it no focus.)
             d.set_property_32(window, ffi::XA_WM_HINTS, ffi::XA_WM_HINTS, &[1, 0, 0, 0, 0, 0, 0, 0, 0]);
         }
@@ -2133,6 +2183,18 @@ impl Platform for X11Platform {
             // (a panel: out of the taskbar and the pager, as the panels' own applets are)
             states.extend([a._NET_WM_STATE_SKIP_TASKBAR as c_long, a._NET_WM_STATE_SKIP_PAGER as c_long]);
         }
+        if let Some(l) = &layer {
+            // (on every desktop, out of the taskbar and the pager; above the other windows or below them)
+            let level = match l.level {
+                LayerLevel::Top | LayerLevel::Overlay => a._NET_WM_STATE_ABOVE,
+                LayerLevel::Background | LayerLevel::Bottom => a._NET_WM_STATE_BELOW,
+            };
+            for state in [level, a._NET_WM_STATE_STICKY, a._NET_WM_STATE_SKIP_TASKBAR, a._NET_WM_STATE_SKIP_PAGER] {
+                if !states.contains(&(state as c_long)) {
+                    states.push(state as c_long);
+                }
+            }
+        }
         if app.minimized {
             states.push(a._NET_WM_STATE_HIDDEN as c_long);
         }
@@ -2148,7 +2210,24 @@ impl Platform for X11Platform {
         // manager places it).
         self.win.asked_position = None;
         self.win.frame_extents = [0; 4];
-        if let Some((x, y)) = app.position.filter(|_| app.popup.and_then(|p| p.anchor).is_none()) {
+        if let Some((place, monitor)) = layer_place {
+            // (a layer window's place, as the user's own: the window manager keeps it there; and the room it reserves)
+            d.move_window(window, place.left, place.top);
+            self.win.position = (place.left, place.top);
+            self.win.asked_position = Some((place.left, place.top));
+            let size = IntSize::new(width, height);
+            if let Some(l) = &layer
+                && let Some(strut) = layer::strut_partial(l, monitor, root_size, size)
+            {
+                let longs = strut.map(|v| v as c_long);
+                d.set_property_32(window, a._NET_WM_STRUT_PARTIAL, ffi::XA_CARDINAL, &longs);
+                // (the older four values, for window managers which read only them)
+                d.set_property_32(window, a._NET_WM_STRUT, ffi::XA_CARDINAL, &longs[..4]);
+            }
+        }
+        if let Some((x, y)) =
+            app.position.filter(|_| app.popup.and_then(|p| p.anchor).is_none()).filter(|_| app.layer.is_none())
+        {
             let [l, t, ..] = self.shadow_margin();
             let (x, y) = ((x.0 as f64 * scale).round() as i32 - l, (y.0 as f64 * scale).round() as i32 - t);
             d.move_window(window, x, y);
