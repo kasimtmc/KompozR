@@ -1559,11 +1559,20 @@ impl WindowHandler for WindowState {
                 Some(0)
             }
             // The shell's word to an appbar: the taskbar's or another appbar's place changed (ABN_POSCHANGED), a full
-            // screen app came or went (ABN_FULLSCREENAPP, which this panel needn't follow).
+            // screen app came or went (ABN_FULLSCREENAPP, lParam whether one is up): a `Top` layer goes behind it
+            // while it is up, as Wayland's top layer and the taskbar do, and above the other windows again after.
             WM_APPBAR => {
                 const ABN_POSCHANGED: usize = ::windows::Win32::UI::Shell::ABN_POSCHANGED as usize;
+                const ABN_FULLSCREENAPP: usize = ::windows::Win32::UI::Shell::ABN_FULLSCREENAPP as usize;
                 if w == ABN_POSCHANGED {
                     self.place_layer(hwnd);
+                } else if w == ABN_FULLSCREENAPP && self.layer.get().is_some_and(|l| l.level == LayerLevel::Top) {
+                    let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE;
+                    hwnd.set_topmost(l == 0, flags);
+                    if l != 0 {
+                        // (no longer topmost, it would still be above the full screen window, which isn't either)
+                        hwnd.set_pos(Some(wm::HWND_BOTTOM.0 as isize), 0, 0, 0, 0, flags);
+                    }
                 }
                 Some(0)
             }
@@ -4000,10 +4009,12 @@ mod tests {
         let layer = LayerSpec::resolved(&asked, LayoutDirection::Ltr);
         let w = open_as(&shared, WindowId::MAIN, "Layer", |s| s.layer = Some(layer), &[]);
         assert_eq!(w.hwnd().ex_style().0 & wm::WS_EX_TOPMOST.0, 0, "the Bottom level is not");
-        // (raised, it goes back: nothing is below it)
+        // (at the bottom as it opens; raised, it goes back: no window seen is below it, the desktop's own windows
+        // aside, which Windows keeps below every other)
         let hwnd = w.hwnd();
+        assert_eq!(hwnd.seen_below(), Vec::<String>::new(), "opened at the bottom");
         hwnd.set_pos(Some(wm::HWND_TOP.0 as isize), 0, 0, 0, 0, wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE);
-        assert!(hwnd.is_at_bottom(), "still at the bottom");
+        assert_eq!(hwnd.seen_below(), Vec::<String>::new(), "still at the bottom");
         drop(w);
         // A corner at its content's start: the top left, then (laid out right to left now) moved to the top right,
         // the same window.

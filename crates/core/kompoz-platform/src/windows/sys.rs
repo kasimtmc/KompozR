@@ -726,17 +726,32 @@ impl Hwnd {
         Rect::of(r)
     }
 
-    /// Whether no window is below it in the z-order (tests).
+    /// The windows below it in the z-order that are seen (tests): their class names, none where it is at the bottom.
+    /// Left out: hidden and cloaked windows (a suspended store app's), and the desktop's own (the shell window,
+    /// `Progman`, its `WorkerW`s), which Windows keeps below every other: `HWND_BOTTOM` places a window above them.
     #[cfg(test)]
-    pub fn is_at_bottom(self) -> bool {
-        // SAFETY: a query.
+    pub fn seen_below(self) -> Vec<String> {
+        use ::windows::Win32::UI::WindowsAndMessaging::{GW_HWNDNEXT, GetClassNameW, GetShellWindow, GetWindow};
+        // (dwmapi.h's DWMWA_CLOAKED, a u32: not 0 where the window is cloaked)
+        const DWMWA_CLOAKED: u32 = 14;
+        // SAFETY: queries; `name` is written up to its length.
         unsafe {
-            ::windows::Win32::UI::WindowsAndMessaging::GetWindow(
-                self.raw(),
-                ::windows::Win32::UI::WindowsAndMessaging::GW_HWNDNEXT,
-            )
+            let shell = GetShellWindow();
+            let mut below = Vec::new();
+            let mut at = self.raw();
+            while let Ok(next) = GetWindow(at, GW_HWNDNEXT) {
+                at = next;
+                let mut name = [0u16; 256];
+                let n = GetClassNameW(at, &mut name).max(0) as usize;
+                let class = String::from_utf16_lossy(&name[..n]);
+                let cloaked = Hwnd(at.0 as isize).dwm_attribute(DWMWA_CLOAKED).unwrap_or(0) != 0;
+                let desktop = at == shell || class == "Progman" || class == "WorkerW";
+                if IsWindowVisible(at).as_bool() && !cloaked && !desktop {
+                    below.push(class);
+                }
+            }
+            below
         }
-        .is_err()
     }
 
     /// Its DPI (its monitor's, per-monitor aware; the system's otherwise).
