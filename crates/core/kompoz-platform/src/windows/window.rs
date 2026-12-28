@@ -27,6 +27,7 @@ use super::event_loop::{EventLoop, Waker};
 use super::frame::{self, Frame, HitFrame};
 use super::input_method::{self, InputMethod};
 use super::keyboard::{self, Characters, VK_CONTROL, VK_F4, VK_MENU, VK_SPACE};
+use super::layer;
 use super::manipulation::{self, Manipulation};
 use super::menus::MenuModel;
 use super::ole::{self, DropAnswers, DropTarget, OwnDrag};
@@ -53,7 +54,10 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::semantics::{SemanticsAction, SemanticsProperties};
-use kompoz_ui::window::{WindowBackdrop, WindowHitArea, WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{
+    LayerAnchor, LayerKeyboard, LayerLevel, LayerThickness, WindowBackdrop, WindowHitArea, WindowId, WindowLayer,
+    WindowPlacement, WindowPopup,
+};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -88,6 +92,13 @@ const WM_SYSTEM_MENU: u32 = wm::WM_APP + 0x62;
 /// (stage 20) A context menu of the app's to show (`Platform::show_context_menu`, kept in the window's state):
 /// posted, so that its modal loop runs out of the app's frame.
 const WM_CONTEXT_MENU: u32 = wm::WM_APP + 0x63;
+
+/// (stage 20) The shell's word to a layer window that is an appbar (`ABN_*` in wParam: the taskbar or another appbar
+/// moved, a full screen app came).
+const WM_APPBAR: u32 = wm::WM_APP + 0x64;
+
+/// WM_SETTINGCHANGE's wParam when the work area changed (`SPI_SETWORKAREA`).
+const SPI_SETWORKAREA: usize = 0x2F;
 
 /// (stage 20) A context menu of the app's asked for: its number, its anchor (px in the client area), its dark form
 /// or its light one (the app's), and its items.
@@ -592,6 +603,11 @@ pub struct WindowState {
     composition: super::native_layer::CompositionSlot,
     /// A tray icon's panel (`WindowSpec::popup`): a `WS_POPUP` tool window, topmost, placed at its anchor.
     panel: Cell<Option<WindowPopup>>,
+    /// (stage 20) A desktop layer (`WindowSpec::layer`): a `WS_POPUP` tool window, topmost for the levels above
+    /// `Bottom`, placed by its anchor in its monitor; an appbar where it reserves its edge.
+    layer: Cell<Option<WindowLayer>>,
+    /// The room the layer reserved as an appbar (its strip on the screen), none while it is no appbar.
+    appbar: Cell<Option<sys::Rect>>,
     /// What a layered window shows (its frames' pixels), kept between frames.
     surface: RefCell<Option<LayeredSurface>>,
     /// (stage 20) A transparent window shown through DirectComposition: its last frame (where it paints), and
@@ -680,6 +696,8 @@ impl WindowState {
             transparency: Cell::new(Transparency::Opaque),
             composition: Default::default(),
             panel: Cell::new(None),
+            layer: Cell::new(None),
+            appbar: Cell::new(None),
             surface: RefCell::new(None),
             drawn: RefCell::new(None),
             through: Cell::new(false),
@@ -783,6 +801,18 @@ impl WindowState {
             // (A tray icon's panel: no frame, above the other windows, out of the taskbar and Alt+Tab.)
             return (wm::WS_POPUP, wm::WS_EX_TOOLWINDOW | wm::WS_EX_TOPMOST | layered);
         }
+        if let Some(layer) = self.layer.get() {
+            // (A desktop layer: no frame, out of the taskbar and Alt+Tab; above the other windows from `Top` up, never
+            // activated by a click where it takes no keyboard.)
+            let mut ex = wm::WS_EX_TOOLWINDOW | layered;
+            if matches!(layer.level, LayerLevel::Top | LayerLevel::Overlay) {
+                ex |= wm::WS_EX_TOPMOST;
+            }
+            if layer.keyboard == LayerKeyboard::None {
+                ex |= wm::WS_EX_NOACTIVATE;
+            }
+            return (wm::WS_POPUP, ex);
+        }
         let mut style = if self.popup() {
             // (A popup that still minimizes and restores from the taskbar, with a system menu.)
             wm::WS_POPUP | wm::WS_SYSMENU | wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX | wm::WS_THICKFRAME
@@ -805,6 +835,43 @@ impl WindowState {
         let size = IntSize::new(window.width(), window.height());
         let to = crate::app::popup_position(at, rect(monitor.rect), rect(monitor.work), size);
         hwnd.set_pos(None, to.x, to.y, 0, 0, wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+    }
+
+    /// A layer window in its monitor's place by its anchor (the primary monitor: where it was made): along the work
+    /// area's edge, the corners and the centre by its size, `Fill` all of the monitor; where it reserves its edge the
+    /// appbar's room asked of the shell (`ABM_QUERYPOS`, `ABM_SETPOS`: the other windows then keep out of it, the
+    /// work area shrinks) and the window in it. Again as the screen, the work area or the shell's appbars change.
+    fn place_layer(&self, hwnd: Hwnd) {
+        let Some(layer) = self.layer.get() else { return };
+        let Some(monitor) = sys::primary_monitor() else { return };
+        let r = hwnd.window_rect();
+        let size = (r.width(), r.height());
+        let margin = (layer.margin.0.max(0.0) as f64 * self.scale()).round() as i32;
+        let area = match (layer::appbar_edge(layer.anchor), layer.thickness()) {
+            (Some(edge), Some(thickness)) if self.appbar.get().is_some() => {
+                let across = match thickness {
+                    LayerThickness::Height => size.1,
+                    LayerThickness::Width => size.0,
+                };
+                let strip = layer::reserve(hwnd, edge, monitor.rect, across + margin, self.appbar.get());
+                self.appbar.set(Some(strip));
+                strip
+            }
+            _ if layer.anchor == LayerAnchor::Fill => monitor.rect,
+            _ => monitor.work,
+        };
+        let to = layer::place(layer.anchor, area, size, margin);
+        let flags = wm::SWP_NOZORDER | wm::SWP_NOACTIVATE;
+        hwnd.set_pos(None, to.left, to.top, to.width(), to.height(), flags);
+    }
+
+    /// A `Bottom` or `Background` layer behind the other windows (Windows has no layer below them but this: the
+    /// desktop's icons stay behind it). Not for the others, which are topmost by their style.
+    fn layer_to_bottom(&self, hwnd: Hwnd) {
+        if self.layer.get().is_some_and(|l| matches!(l.level, LayerLevel::Background | LayerLevel::Bottom)) {
+            let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE;
+            hwnd.set_pos(Some(wm::HWND_BOTTOM.0 as isize), 0, 0, 0, 0, flags);
+        }
     }
 
     /// px per dp: `KOMPOZ_SCALE`, else the window's DPI / 96.
@@ -1492,6 +1559,24 @@ impl WindowHandler for WindowState {
                 self.show_context_menu(hwnd);
                 Some(0)
             }
+            // The shell's word to an appbar: the taskbar's or another appbar's place changed (ABN_POSCHANGED), a full
+            // screen app came or went (ABN_FULLSCREENAPP, which this panel needn't follow).
+            WM_APPBAR => {
+                const ABN_POSCHANGED: usize = ::windows::Win32::UI::Shell::ABN_POSCHANGED as usize;
+                if w == ABN_POSCHANGED {
+                    self.place_layer(hwnd);
+                }
+                Some(0)
+            }
+            // The work area changed (an appbar came or went), or the screen's resolution: a layer is placed again.
+            wm::WM_SETTINGCHANGE if self.layer.get().is_some() && w == SPI_SETWORKAREA => {
+                self.place_layer(hwnd);
+                None
+            }
+            wm::WM_DISPLAYCHANGE if self.layer.get().is_some() => {
+                self.place_layer(hwnd);
+                None
+            }
             // A menu bar's item clicked, or its shortcut typed (lParam 0: a menu's or an accelerator's command).
             wm::WM_COMMAND if l == 0 => {
                 let path =
@@ -1611,6 +1696,7 @@ impl WindowHandler for WindowState {
                 let Some(r) = m.suggested_rect() else { return Some(0) };
                 hwnd.set_pos(None, r.left, r.top, r.width(), r.height(), wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
                 self.show_icons(hwnd); // (at the sizes of the new DPI)
+                self.place_layer(hwnd);
                 self.push(Event::MetricsChanged);
                 Some(0)
             }
@@ -2054,11 +2140,18 @@ impl Platform for Win32Window {
         // under its caption (shown through DirectComposition: a layered window has no backdrop); decided as the
         // window is made, its style with it.
         let backdrop = !spec.backdrop.is_none() && state.transparency.get() == Transparency::Composed;
-        state.frame.set(Frame::of(spec.undecorated || spec.popup.is_some(), spec.transparent, own, backdrop));
+        state.frame.set(Frame::of(
+            spec.undecorated || spec.popup.is_some() || spec.layer.is_some(),
+            spec.transparent,
+            own,
+            backdrop,
+        ));
         // (nothing drawn in it yet, nothing let through: a window opened again starts afresh)
         state.drawn.borrow_mut().take();
         state.through.set(false);
         state.panel.set(spec.popup);
+        state.layer.set(spec.layer);
+        state.appbar.set(None);
         state.resizable.set(spec.resizable);
         // (stage 20) KompozR's shadow in room round the window; a window opened with a backdrop has DWM's instead
         // (DWM's backdrop fills all of the window: none in the room)
@@ -2076,7 +2169,7 @@ impl Platform for Win32Window {
             .scale_override
             .set(self.option("KOMPOZ_SCALE").and_then(|v| v.trim().parse::<f64>().ok()).filter(|&s| s > 0.0));
         let (style, mut ex_style) = state.styles();
-        if !spec.focusable {
+        if !spec.focusable && spec.layer.is_none() {
             // (Not activated by a click, still on the taskbar: a window that isn't activated isn't there otherwise.)
             ex_style |= wm::WS_EX_NOACTIVATE | wm::WS_EX_APPWINDOW;
         }
@@ -2098,6 +2191,11 @@ impl Platform for Win32Window {
         let at = match (spec.popup.and_then(|p| p.anchor), spec.position) {
             // (a panel made at its anchor — the screen's pixels —, so that its DPI is that monitor's)
             (Some(anchor), _) => Placed { x: anchor.x, y: anchor.y, width: 100, height: 100 },
+            // (a layer made in the primary monitor, where it is placed: its DPI that monitor's)
+            _ if spec.layer.is_some() => {
+                let work = sys::primary_monitor().map(|m| m.work).unwrap_or_default();
+                Placed { x: work.left, y: work.top, width: 100, height: 100 }
+            }
             (None, Some((x, y))) => Placed { x: px(x.0) - room_left, y: px(y.0) - room_top, width: 100, height: 100 },
             (None, None) => Placed { x: wm::CW_USEDEFAULT, y: wm::CW_USEDEFAULT, width: 100, height: 100 },
         };
@@ -2155,6 +2253,13 @@ impl Platform for Win32Window {
         let flags = wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
         hwnd.set_pos(None, 0, 0, fw, fh, flags);
         state.place_panel(hwnd);
+        if let Some(layer) = spec.layer {
+            // (an appbar where it reserves its edge: the shell then keeps the other windows out of its room)
+            if layer.reserve_space && layer::appbar_edge(layer.anchor).is_some() && layer::register(hwnd, WM_APPBAR) {
+                state.appbar.set(Some(sys::Rect::default()));
+            }
+            state.place_layer(hwnd);
+        }
         state.client_size(hwnd);
         state.backdrop.set(spec.backdrop);
         state.backdrop_shown.set(false);
@@ -2165,14 +2270,20 @@ impl Platform for Win32Window {
             (true, _) => wm::SW_SHOWMINNOACTIVE,
             (false, WindowPlacement::Maximized) => wm::SW_SHOWMAXIMIZED,
             _ if !spec.focusable => wm::SW_SHOWNOACTIVATE,
+            // (A layer takes the keyboard as it is clicked, not as it appears; `Exclusive` at once.)
+            _ if spec.layer.is_some_and(|l| l.keyboard != LayerKeyboard::Exclusive) => wm::SW_SHOWNOACTIVATE,
             _ => wm::SW_SHOWNORMAL,
         };
         hwnd.show(show);
+        state.layer_to_bottom(hwnd);
         if spec.placement == WindowPlacement::Fullscreen {
             state.set_fullscreen(hwnd, true);
         }
         if spec.popup.is_some() && spec.focusable {
             hwnd.set_foreground(); // (the keyboard's: it closes as it loses it)
+        }
+        if spec.layer.is_some_and(|l| l.keyboard == LayerKeyboard::Exclusive) {
+            hwnd.set_foreground(); // (the keyboard's from the start)
         }
         state.push(Event::Shown);
         let size = state.size.clone();
@@ -2227,6 +2338,10 @@ impl Platform for Win32Window {
         self.state.tracking_nc_leave.set(false);
         // (Its DirectComposition tree is the window's: a window opened again makes its own.)
         self.state.composition.clear();
+        // (An appbar gives its room back to the other windows before it goes.)
+        if self.state.appbar.take().is_some() {
+            layer::remove(hwnd);
+        }
         hwnd.destroy();
     }
 
@@ -2295,6 +2410,7 @@ impl Platform for Win32Window {
         let (fw, fh) = self.state.outer_size(hwnd, width.max(1) + l + r, height.max(1) + t + b);
         hwnd.set_pos(None, 0, 0, fw, fh, wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
         self.state.place_panel(hwnd); // (a panel at the bottom grows upwards)
+        self.state.place_layer(hwnd); // (a layer's room, an appbar's, follows its thickness)
     }
 
     /// (stage 20) The parts of the window's own chrome: its hit test's answers there; what it lets through
@@ -3834,6 +3950,35 @@ mod tests {
         assert!(placed(&w), "grown upwards: {:?}", hwnd.window_rect());
         // (focus_on_hover's foreground, which the tests running beside this one would take and give: in
         // tests/win32_windows.rs, a process of its own)
+        drop(w);
+        shared.close();
+    }
+
+    /// (stage 20) A layer (`WindowSpec::layer`): a `WS_POPUP` tool window, topmost from `Top` up and never activated
+    /// where it takes no keyboard, along its anchor's edge of the primary monitor's work area (a `Bottom` one not
+    /// topmost). (An appbar's room is the shell's: tried by hand.)
+    #[test]
+    fn a_layer_is_a_tool_window_along_its_anchor() {
+        use kompoz_ui::window::WindowLayer;
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let monitor = sys::primary_monitor().expect("a monitor");
+        let mut layer = WindowLayer::default();
+        layer.anchor = LayerAnchor::Bottom;
+        layer.keyboard = LayerKeyboard::None;
+        let w = open_as(&shared, WindowId::MAIN, "Layer", |s| s.layer = Some(layer), &[]);
+        let hwnd = w.hwnd();
+        assert_eq!(hwnd.style().0 & (wm::WS_POPUP.0 | wm::WS_CAPTION.0), wm::WS_POPUP.0, "no frame");
+        let ex = hwnd.ex_style().0;
+        assert_ne!(ex & wm::WS_EX_TOOLWINDOW.0, 0, "out of the taskbar and Alt+Tab");
+        assert_ne!(ex & wm::WS_EX_TOPMOST.0, 0, "the Top level is above the other windows");
+        assert_ne!(ex & wm::WS_EX_NOACTIVATE.0, 0, "no keyboard: never activated");
+        let r = hwnd.window_rect();
+        assert_eq!((r.left, r.right, r.bottom), (monitor.work.left, monitor.work.right, monitor.work.bottom));
+        drop(w);
+        let mut layer = WindowLayer::default();
+        layer.level = LayerLevel::Bottom;
+        let w = open_as(&shared, WindowId::MAIN, "Layer", |s| s.layer = Some(layer), &[]);
+        assert_eq!(w.hwnd().ex_style().0 & wm::WS_EX_TOPMOST.0, 0, "the Bottom level is not");
         drop(w);
         shared.close();
     }

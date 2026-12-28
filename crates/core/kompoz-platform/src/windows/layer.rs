@@ -1,0 +1,177 @@
+//! (stage 20) A `Window`'s layer (`WindowLayer`) on Windows: the edge of the screen its anchor names for an appbar,
+//! where the window goes in its monitor, and the appbar protocol (`SHAppBarMessage`) that keeps the other windows out
+//! of the room a panel reserves. The window itself (a `WS_POPUP` tool window, topmost or not) is made in
+//! [`super::window`]; this holds what has no window state: the pure placement (tested here) and the calls to the
+//! shell.
+
+#![allow(unsafe_code)]
+
+use super::sys::{Hwnd, Rect};
+use ::windows::Win32::Foundation::{HWND, LPARAM, RECT};
+use ::windows::Win32::UI::Shell::{
+    ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, APPBARDATA,
+    SHAppBarMessage,
+};
+use kompoz_ui::window::LayerAnchor;
+use std::ffi::c_void;
+
+/// The screen edge (`ABE_*`) a layer anchored at `anchor` can reserve room along: the edge anchors', none for the
+/// corners, `Center` and `Fill` (which cannot reserve space).
+pub fn appbar_edge(anchor: LayerAnchor) -> Option<u32> {
+    match anchor {
+        LayerAnchor::Top => Some(ABE_TOP),
+        LayerAnchor::Bottom => Some(ABE_BOTTOM),
+        LayerAnchor::Left => Some(ABE_LEFT),
+        LayerAnchor::Right => Some(ABE_RIGHT),
+        _ => None,
+    }
+}
+
+/// The strip of `thickness` px along `edge` of `area`, the whole length of it (the room an appbar asks for).
+pub fn edge_strip(edge: u32, area: Rect, thickness: i32) -> Rect {
+    match edge {
+        ABE_TOP => Rect { bottom: area.top + thickness, ..area },
+        ABE_BOTTOM => Rect { top: area.bottom - thickness, ..area },
+        ABE_LEFT => Rect { right: area.left + thickness, ..area },
+        _ => Rect { left: area.right - thickness, ..area },
+    }
+}
+
+/// Where a layer anchored at `anchor` goes in `area` (px), its own size `size` (width, height) and `margin` away from
+/// the edges it is attached to: an edge anchor stretches along its edge (the window's size across it), a corner and
+/// `Center` keep the window's size, `Fill` is all of `area`. "Start" is the left, "End" the right. A window larger
+/// than `area` is made to fit.
+pub fn place(anchor: LayerAnchor, area: Rect, size: (i32, i32), margin: i32) -> Rect {
+    let m = margin.max(0);
+    let (w, h) = (size.0.clamp(1, (area.width() - m).max(1)), size.1.clamp(1, (area.height() - m).max(1)));
+    let (left, top, right, bottom) = (area.left + m, area.top + m, area.right - m, area.bottom - m);
+    let (cx, cy) = (area.left + (area.width() - w) / 2, area.top + (area.height() - h) / 2);
+    let (x, y, w, h) = match anchor {
+        LayerAnchor::Top => (left, top, right - left, h),
+        LayerAnchor::Bottom => (left, bottom - h, right - left, h),
+        LayerAnchor::Left => (left, top, w, bottom - top),
+        LayerAnchor::Right => (right - w, top, w, bottom - top),
+        LayerAnchor::TopStart => (left, top, w, h),
+        LayerAnchor::TopEnd => (right - w, top, w, h),
+        LayerAnchor::BottomStart => (left, bottom - h, w, h),
+        LayerAnchor::BottomEnd => (right - w, bottom - h, w, h),
+        LayerAnchor::Center => (cx, cy, w, h),
+        LayerAnchor::Fill => (left, top, right - left, bottom - top),
+    };
+    Rect { left: x, top: y, right: x + w.max(1), bottom: y + h.max(1) }
+}
+
+fn data(hwnd: Hwnd, callback: u32, edge: u32, rc: Rect) -> APPBARDATA {
+    APPBARDATA {
+        cbSize: std::mem::size_of::<APPBARDATA>() as u32,
+        hWnd: HWND(hwnd.value() as *mut c_void),
+        uCallbackMessage: callback,
+        uEdge: edge,
+        rc: RECT { left: rc.left, top: rc.top, right: rc.right, bottom: rc.bottom },
+        lParam: LPARAM(0),
+    }
+}
+
+fn send(message: u32, data: &mut APPBARDATA) -> usize {
+    // SAFETY: `data` is an APPBARDATA whose cbSize says so, its window one of this thread's; Windows reads it (and
+    // writes `rc` for the position messages) through the call only.
+    unsafe { SHAppBarMessage(message, data) }
+}
+
+/// The window made an appbar (`ABM_NEW`): the shell tells it of changes by `callback` messages (`ABN_*` in wParam).
+/// Whether the shell took it.
+pub fn register(hwnd: Hwnd, callback: u32) -> bool {
+    send(ABM_NEW, &mut data(hwnd, callback, ABE_TOP, Rect::default())) != 0
+}
+
+/// The window no longer an appbar (`ABM_REMOVE`): the room it kept is the other windows' again.
+pub fn remove(hwnd: Hwnd) {
+    send(ABM_REMOVE, &mut data(hwnd, 0, ABE_TOP, Rect::default()));
+}
+
+/// The room an appbar along `edge` of `monitor` (its whole rectangle) is given for `thickness` px: asked for
+/// (`ABM_QUERYPOS`, which keeps it clear of the taskbar and of the other appbars), the thickness kept, and taken
+/// (`ABM_SETPOS`). `last` is what was taken before: where it is the same, the taking is left out (the shell tells the
+/// others of every `ABM_SETPOS`, and they may do the same).
+pub fn reserve(hwnd: Hwnd, edge: u32, monitor: Rect, thickness: i32, last: Option<Rect>) -> Rect {
+    let mut d = data(hwnd, 0, edge, monitor);
+    send(ABM_QUERYPOS, &mut d);
+    let queried = Rect { left: d.rc.left, top: d.rc.top, right: d.rc.right, bottom: d.rc.bottom };
+    let strip = edge_strip(edge, queried, thickness);
+    if last == Some(strip) {
+        return strip;
+    }
+    d.rc = RECT { left: strip.left, top: strip.top, right: strip.right, bottom: strip.bottom };
+    send(ABM_SETPOS, &mut d);
+    Rect { left: d.rc.left, top: d.rc.top, right: d.rc.right, bottom: d.rc.bottom }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn r(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
+        Rect { left, top, right, bottom }
+    }
+
+    #[test]
+    fn appbar_edges_match_anchors() {
+        assert_eq!(appbar_edge(LayerAnchor::Top), Some(ABE_TOP));
+        assert_eq!(appbar_edge(LayerAnchor::Bottom), Some(ABE_BOTTOM));
+        assert_eq!(appbar_edge(LayerAnchor::Left), Some(ABE_LEFT));
+        assert_eq!(appbar_edge(LayerAnchor::Right), Some(ABE_RIGHT));
+        for anchor in [
+            LayerAnchor::Center,
+            LayerAnchor::Fill,
+            LayerAnchor::TopStart,
+            LayerAnchor::TopEnd,
+            LayerAnchor::BottomStart,
+            LayerAnchor::BottomEnd,
+        ] {
+            assert_eq!(appbar_edge(anchor), None, "{anchor:?}");
+        }
+    }
+
+    #[test]
+    fn a_strip_lies_along_its_edge() {
+        let screen = r(0, 0, 1920, 1080);
+        assert_eq!(edge_strip(ABE_TOP, screen, 40), r(0, 0, 1920, 40));
+        assert_eq!(edge_strip(ABE_BOTTOM, screen, 40), r(0, 1040, 1920, 1080));
+        assert_eq!(edge_strip(ABE_LEFT, screen, 40), r(0, 0, 40, 1080));
+        assert_eq!(edge_strip(ABE_RIGHT, screen, 40), r(1880, 0, 1920, 1080));
+    }
+
+    #[test]
+    fn edge_anchors_stretch_along_their_edge() {
+        let work = r(100, 50, 1100, 850); // (a monitor not at the origin, a taskbar on its top)
+        assert_eq!(place(LayerAnchor::Top, work, (10, 36), 0), r(100, 50, 1100, 86));
+        assert_eq!(place(LayerAnchor::Bottom, work, (10, 36), 4), r(104, 810, 1096, 846));
+        assert_eq!(place(LayerAnchor::Left, work, (60, 10), 0), r(100, 50, 160, 850));
+        assert_eq!(place(LayerAnchor::Right, work, (60, 10), 4), r(1036, 54, 1096, 846));
+    }
+
+    #[test]
+    fn corners_and_center_keep_the_windows_size() {
+        let work = r(0, 0, 1000, 800);
+        assert_eq!(place(LayerAnchor::TopStart, work, (200, 100), 8), r(8, 8, 208, 108));
+        assert_eq!(place(LayerAnchor::TopEnd, work, (200, 100), 8), r(792, 8, 992, 108));
+        assert_eq!(place(LayerAnchor::BottomStart, work, (200, 100), 8), r(8, 692, 208, 792));
+        assert_eq!(place(LayerAnchor::BottomEnd, work, (200, 100), 8), r(792, 692, 992, 792));
+        assert_eq!(place(LayerAnchor::Center, work, (200, 100), 8), r(400, 350, 600, 450));
+    }
+
+    #[test]
+    fn a_reserved_strip_holds_the_window_and_its_margin() {
+        // (a 36 px panel 4 px in from the top: the strip is 40 px thick)
+        let strip = edge_strip(ABE_TOP, r(0, 0, 1000, 800), 40);
+        assert_eq!(place(LayerAnchor::Top, strip, (10, 36), 4), r(4, 4, 996, 40));
+    }
+
+    #[test]
+    fn fill_covers_the_area_less_the_margin_and_a_large_window_fits() {
+        let screen = r(0, 0, 1000, 800);
+        assert_eq!(place(LayerAnchor::Fill, screen, (10, 10), 0), screen);
+        assert_eq!(place(LayerAnchor::Fill, screen, (10, 10), 5), r(5, 5, 995, 795));
+        assert_eq!(place(LayerAnchor::Center, screen, (5000, 5000), 0), screen);
+    }
+}

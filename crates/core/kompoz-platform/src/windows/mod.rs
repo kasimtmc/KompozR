@@ -78,6 +78,7 @@ mod ime;
 mod imm;
 mod input_method;
 mod keyboard;
+mod layer;
 mod manipulation;
 mod menus;
 mod native_layer;
