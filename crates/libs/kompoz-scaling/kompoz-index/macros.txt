@@ -8,6 +8,7 @@
 * super AdaptiveRowPolicy - MeasurePolicy
 kompoz-scaling/minimum kompozable Drawn rrr crates/libs/kompoz-scaling/tests/minimum.rs
 * super FallbackShown - ShownArea
+kompoz-scaling/minimum kompozable FileCard rr crates/libs/kompoz-scaling/tests/minimum.rs
 kompoz-scaling/scaling kompozable Items rrr crates/libs/kompoz-scaling/tests/scaling.rs
 kompoz-scaling/minimum kompozable ListShell rrr crates/libs/kompoz-scaling/tests/minimum.rs
 * super MeasureState - MeasurePolicy

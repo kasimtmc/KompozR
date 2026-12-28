@@ -17,6 +17,7 @@ use kompoz_material3_adaptive_navigation_suite::prelude::*;
 use kompoz_runtime::*;
 use kompoz_scaling::prelude::*;
 use kompoz_test::KompozTestRule;
+use kompoz_text::{FontWeight, TextAlign, TextOverflow};
 use kompoz_ui::platform::PlatformCallbacks;
 use kompoz_ui::*;
 use std::cell::RefCell;
@@ -40,6 +41,8 @@ tests!(
     nothing_in_a_scroller_needs_height,
     a_scrollers_content_still_needs_width,
     the_least_size_follows_the_content_down,
+    a_word_longer_than_a_line_needs_no_room,
+    a_long_word_scrolled_into_view_needs_no_room,
 );
 
 /// The platform's side: what each owner asks of the window (px).
@@ -875,4 +878,164 @@ fn the_least_size_follows_the_content_down() {
     // And smaller: the window at its least, the content's needs worked out there.
     resize(&rule, 300, 200);
     assert_eq!(sizes.least(), IntSize::new(300, 200));
+}
+
+// ---- A long unbreakable name in a grid's cell (Raf's phone folder) ---------------------------------------------
+
+/// File names of Raf's folders without a space: 79 and 63 characters, far wider than a 93 px cell (6 px letters),
+/// the second still under a readable line (75 characters).
+const LONG_NAMES: [&str; 2] = [
+    "dji_fly_20260101_120000_0001_1767268800000_photo_very_long_name_indeed.jpg.bin",
+    "photo_090_dji_fly_20260101_120000_0001_1767268800000_photo.jpg",
+];
+
+/// A file card of Raf's compact grid: an icon over its centered name, two lines at most, cut with "…".
+#[kompozable]
+fn FileCard(v: i32, name: String) {
+    Box(
+        modifier = Modifier.fill_max_width().test_tag(format!("cell{v}")),
+        content = move || {
+            let name = name.clone();
+            Column(
+                modifier = Modifier.fill_max_width(),
+                horizontal_alignment = Alignment::CenterHorizontally,
+                content = move || {
+                    Box(modifier = Modifier.size(Dp(48.0)));
+                    Text(
+                        name.clone(),
+                        max_lines = 2,
+                        overflow = TextOverflow::Ellipsis,
+                        text_align = Some(TextAlign::Center),
+                        style = MaterialTheme::typography().label_medium,
+                        font_weight = Some(FontWeight::SemiBold),
+                        modifier = Modifier.test_tag(format!("name{v}")),
+                    );
+                },
+            );
+        },
+    );
+}
+
+/// Raf's compact folder view under the phone's SmoothScaling: a tab bar and a toolbar over a row holding a column
+/// holding a 4-column grid of `items` [`FileCard`]s, item `long_at` named `long_name`, the others short.
+fn file_grid(items: i32, long_at: i32, long_name: &'static str, state: LazyGridState) -> impl Content + 'static {
+    kompozable_lambda!(move || {
+        let state = state.clone();
+        SmoothScaling(SmoothScalingDefaults::phone(), Modifier, move || {
+            let state = state.clone();
+            Column(
+                modifier = Modifier.fill_max_size().test_tag("screen"),
+                content = move || {
+                    Box(modifier = Modifier.fill_max_width().height(Dp(48.0)).test_tag("tabs"));
+                    Box(modifier = Modifier.fill_max_width().height(Dp(56.0)).test_tag("toolbar"));
+                    let state = state.clone();
+                    Row(
+                        modifier = Modifier.fill_max_width().weight(1.0),
+                        content = move || {
+                            let state = state.clone();
+                            Column(
+                                modifier = Modifier.weight(1.0).fill_max_height(),
+                                content = move || {
+                                    LazyVerticalGrid(
+                                        columns = GridCells::Fixed(4),
+                                        state = Some(state.clone()),
+                                        modifier = Modifier.fill_max_size().test_tag("grid"),
+                                        content_padding = PaddingValues::all(Dp(8.0)),
+                                        vertical_arrangement = Some(Arrangement::spaced_by(Dp(4.0))),
+                                        horizontal_arrangement = Arrangement::spaced_by(Dp(4.0)),
+                                        content = move |this: &mut LazyGridScope| {
+                                            this.items_list(
+                                                (0..items).collect::<Vec<i32>>(),
+                                                key = kompoz_foundation::lazy::item_key(|v: &i32| *v),
+                                                item_content = move |v: &i32| {
+                                                    let name = if *v == long_at {
+                                                        long_name.to_string()
+                                                    } else {
+                                                        format!("f{v}.jpg")
+                                                    };
+                                                    FileCard(*v, name);
+                                                },
+                                            );
+                                        },
+                                    );
+                                },
+                            );
+                        },
+                    );
+                },
+            );
+        });
+    })
+}
+
+/// The screen, its bars and the grid as wide as the 400 px window, and the window asked no wider; the 4 cells of
+/// the line of item `first` (400 - 2 · 8 - 3 · 4) / 4 = 93 wide, 97 apart; the long name, while shown, in its cell.
+fn assert_fits(rule: &KompozTestRule, sizes: &MinSizes, first: i32, long_at: i32) {
+    for tag in ["screen", "tabs", "toolbar", "grid"] {
+        let b = bounds(rule, tag);
+        assert!(b.left.abs() < 0.5 && (b.width() - 400.0).abs() < 0.5, "{tag}: {b:?}");
+    }
+    assert!(sizes.least().width <= 400, "{:?}", sizes.least());
+    let line = first - first % 4;
+    for i in 0..4 {
+        let cell = bounds(rule, &format!("cell{}", line + i));
+        assert!(
+            (cell.left - (8.0 + 97.0 * i as f32)).abs() < 0.5 && (cell.width() - 93.0).abs() < 0.5,
+            "cell{}: {cell:?}",
+            line + i
+        );
+    }
+    let name = format!("name{long_at}");
+    if rule.on_node_with_tag(&name).exists() {
+        let (n, cell) = (bounds(rule, &name), bounds(rule, &format!("cell{long_at}")));
+        assert!(n.left >= cell.left - 0.5 && n.right <= cell.right + 0.5, "{name}: {n:?} in {cell:?}");
+    }
+}
+
+/// A stretch longer than a word (a file's name of 79 or 63 characters, no break opportunity in it) needs no room: it
+/// breaks inside, as it does when laid out. Kept whole as a need — the text's min intrinsic width —, it made the
+/// phone's whole screen, the bars too, lay out 1.4 times the window's width and scroll sideways, the grid's 4 columns
+/// 145 px apart, only 3 shown; the shorter one, of a readable line's length, kept whole as a label, asked for a
+/// window wider than the phone's.
+fn a_word_longer_than_a_line_needs_no_room() {
+    for name in LONG_NAMES {
+        let (rule, sizes) = rule_with(400, 860, file_grid(40, 5, name, LazyGridState::new(0, 0)));
+        settle(&rule);
+        assert_fits(&rule, &sizes, 0, 5);
+        assert_fits(&rule, &sizes, 4, 5);
+    }
+}
+
+/// Such a name composed only as it scrolls into view (item 90 of 130, swiped up 600 px at a time): the screen as wide
+/// as the window as it comes and after it has gone (a lazy grid's needs count every item it has had composed: kept
+/// whole, the extra width stayed until the folder was left).
+fn a_long_word_scrolled_into_view_needs_no_room() {
+    let state = LazyGridState::new(0, 0);
+    let (rule, sizes) = rule_with(400, 860, file_grid(130, 90, LONG_NAMES[1], state.clone()));
+    assert_fits(&rule, &sizes, 0, 90);
+    // (the swipes' lookahead passes retain the lines the approach still shows, placed below the view — Compose's
+    // linesRetainedForLookahead, path dependent by design: the layout check, laying the lookahead out from scratch,
+    // can't agree with it; off, as in kompoz-foundation's lookahead tests)
+    rule.set_layout_check(false);
+    let mut shown = false;
+    for _ in 0..6 {
+        let h = rule.host();
+        let (from, to) = (Offset::new(200.0, 750.0), Offset::new(200.0, 150.0));
+        h.pointer_down(from, -1, 0, kompoz_ui::input::PointerType::Touch);
+        for i in 1..=3 {
+            rule.advance_frame();
+            h.pointer_move(from + (to - from) * (i as f32 / 3.0), -1, 0);
+        }
+        h.pointer_up(to, -1, 0);
+        rule.advance_frame();
+        settle(&rule);
+        assert_fits(&rule, &sizes, state.first_visible_item_index(), 90);
+        shown |= rule.on_node_with_tag("name90").exists();
+    }
+    assert!(shown, "item 90 never scrolled into view");
+    // Back at the top, item 90 long gone.
+    state.request_scroll_to_item(0);
+    settle(&rule);
+    assert!(!rule.on_node_with_tag("name90").exists());
+    assert_fits(&rule, &sizes, 0, 90);
 }

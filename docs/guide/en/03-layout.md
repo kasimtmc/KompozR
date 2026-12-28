@@ -384,7 +384,9 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
   `Overflow.HideByPriority` (the lowest `Modifier.overflowPriority(…)` goes first).
 - The window's minimum size comes from the screen shown (`windowMinSize = WindowMinSize.FromContent`, the default):
   the smallest width at which none of its labels wraps (a text up to `maxLineLength` characters is a label and stays
-  on one line; a longer one is a paragraph and may wrap between words), and the smallest height its content needs —
+  on one line; a longer one is a paragraph and may wrap between words; a stretch of more than 24 characters with no
+  break opportunity in it — a file's name, a link — is no word: it breaks inside and asks for no room), and the
+  smallest height its content needs —
   nothing in a scroller (`verticalScroll`, a lazy list) needing any of the height it scrolls along, so a screen that
   scrolls can be made as short as what is around it allows. It follows the screen shown, smaller as well as larger. It
   is given to the window on Wayland, X11, Windows and macOS (a window smaller than it grows to it); Android and the

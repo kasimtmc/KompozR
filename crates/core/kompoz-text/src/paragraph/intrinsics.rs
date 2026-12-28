@@ -353,33 +353,66 @@ impl ParagraphIntrinsics {
         *self.max_intrinsic_width.get_or_init(|| self.compute_max_intrinsic_width())
     }
 
+    /// (KompozR's own, for a content's needs: kompoz-ui's `content_needs_text_width`) The narrowest it can be laid
+    /// out without breaking inside a word of at most `max_chars` characters (its trailing whitespace not counted):
+    /// [`min_intrinsic_width`](Self::min_intrinsic_width) with the longer stretches between line break
+    /// opportunities left out — a file's name, a link, a hash, which the line breaker breaks inside wherever it
+    /// doesn't fit, at any width. 0 where every stretch is longer.
+    #[doc(hidden)]
+    pub fn min_intrinsic_width_of_words(&self, max_chars: usize) -> f32 {
+        self.widest_stretch(Some(max_chars))
+    }
+
+    /// (KompozR's own, for a content's needs) How many characters its longest stretch between line break
+    /// opportunities has, its trailing whitespace not counted.
+    #[doc(hidden)]
+    pub fn longest_stretch_chars(&self) -> usize {
+        self.stretches().map(|r| self.text[r].trim_end().chars().count()).max().unwrap_or(0)
+    }
+
     fn compute_min_intrinsic_width(&self) -> f32 {
+        self.widest_stretch(None)
+    }
+
+    /// Its stretches between line break opportunities (none inside a placeholder).
+    fn stretches(&self) -> impl Iterator<Item = Range<usize>> + '_ {
         let text = &*self.text;
-        let points = break_opportunities(text, self.settings.line_break, &self.settings.locale);
         let unbreakable: Vec<Range<usize>> =
             self.placeholders.iter().map(|p| p.start.min(text.len())..p.end.min(text.len())).collect();
-        // A min heap of the ten longest: the shortest of them is replaced by a longer one.
-        let mut longest: Vec<(usize, usize, usize)> = Vec::new();
         let mut start = 0;
-        for p in points {
+        break_opportunities(text, self.settings.line_break, &self.settings.locale).into_iter().filter_map(move |p| {
             if !p.mandatory
                 && p.offset < text.len()
                 && unbreakable.iter().any(|r| r.start < p.offset && p.offset < r.end)
             {
+                return None;
+            }
+            let stretch = start..p.offset;
+            start = p.offset;
+            Some(stretch)
+        })
+    }
+
+    /// The widest of the ten longest stretches between line break opportunities (of at most `max_chars`
+    /// characters, trailing whitespace not counted, where given).
+    fn widest_stretch(&self, max_chars: Option<usize>) -> f32 {
+        // A min heap of the ten longest: the shortest of them is replaced by a longer one.
+        let mut longest: Vec<(usize, Range<usize>)> = Vec::new();
+        for stretch in self.stretches() {
+            let piece = &self.text[stretch.clone()];
+            if max_chars.is_some_and(|max| piece.trim_end().chars().count() > max) {
                 continue;
             }
-            let end = p.offset;
-            let length = text[start..end].encode_utf16().count();
+            let length = piece.encode_utf16().count();
             if longest.len() < 10 {
-                longest.push((length, start, end));
+                longest.push((length, stretch));
             } else if let Some(min) = longest.iter().enumerate().min_by_key(|(_, l)| l.0).map(|(i, _)| i)
                 && longest[min].0 < length
             {
-                longest[min] = (length, start, end);
+                longest[min] = (length, stretch);
             }
-            start = end;
         }
-        longest.iter().map(|&(_, s, e)| self.desired_width(s..e)).fold(0.0, f32::max)
+        longest.into_iter().map(|(_, r)| self.desired_width(r)).fold(0.0, f32::max)
     }
 
     fn compute_max_intrinsic_width(&self) -> f32 {
