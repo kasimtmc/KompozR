@@ -22,10 +22,10 @@ use kompoz_lifecycle::{
     ComponentActivity, LifecycleEvent, LifecycleObserver, LifecycleOwner, LifecycleState, LocalActivity,
     PictureInPictureParamsBuilder, Rational, remember_is_in_pip_mode,
 };
-use kompoz_platform::headless::{EventQueue, HeadlessPlatform, run_core};
+use kompoz_platform::headless::{EventQueue, HeadlessPlatform, HeadlessShared, headless_windows, run_core};
 use kompoz_platform::{
-    AppConfig, AppCore, Event, GpuPriority, Metrics, MouseButton, PipChange, PipWindow, Platform, PresentThread,
-    TitleBar, WindowAction, WindowButton, WindowSpec,
+    AppConfig, AppContent, AppCore, AppWindows, Event, GpuPriority, Metrics, MouseButton, PipChange, PipWindow,
+    Platform, PresentThread, TitleBar, WindowAction, WindowButton, WindowSpec,
 };
 use kompoz_runtime::*;
 use kompoz_ui::KompozHost;
@@ -37,7 +37,10 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, LocalClipboard, PlatformCallbacks, TextEditState, ViewConfiguration};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::text_input::EditCommand;
-use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowPlacement};
+use kompoz_ui::window::{
+    ApplicationScope, FrameWindowScope, FullscreenEffect, LayerAnchor, LocalWindowFullscreen, Window, WindowLayer,
+    WindowPlacement, remember_window_state,
+};
 use kompoz_ui::{Alignment, Modifier};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -1923,6 +1926,77 @@ fn the_platforms_commits_go_between_the_frames() {
     assert_eq!(taken(&presents), ["not presenting", "closed"]);
 }
 
+/// An `application { }` of one `Window` titled "Layer" whose `layer` is what `layer` holds as it is composed, on the
+/// headless platform: the windows' platform and what it was given for the window.
+fn layer_app(
+    layer: &MutableState<Option<WindowLayer>>,
+) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>) {
+    let layer = layer.clone();
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let layer = layer.clone();
+        kompozable_block!({
+            Window(
+                on_close_request = || {},
+                layer = layer.get(),
+                title = "Layer".to_string(),
+                state = remember_window_state(size = DpSize(Dp(400.0), Dp(36.0))),
+                content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size().background(Color::White)),
+            );
+        });
+    }));
+    let platform = HeadlessPlatform::new();
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let mut windows = headless_windows(platform, &config(400.0, 300.0), &content);
+    assert!(windows.start());
+    (windows, shared, queue)
+}
+
+/// The windows' events handled, their compositions synced and their frames drawn, `n` rounds.
+fn rounds(windows: &mut AppWindows<HeadlessPlatform>, queue: &Arc<EventQueue>, n: usize) {
+    for _ in 0..n {
+        for (id, e) in queue.take() {
+            if e != Event::Wake {
+                windows.handle(id, &e);
+            }
+        }
+        windows.sync();
+        for core in windows.cores_mut() {
+            core.frame(None);
+        }
+        windows.sync();
+    }
+}
+
+/// `Window(layer = …)`: the platform is given the layer as the app asked for it.
+fn a_layer_window_reaches_the_platform() {
+    let asked = named_args!(WindowLayer(anchor = LayerAnchor::Bottom, reserve_space = true));
+    let layer = mutable_state_of(Some(asked));
+    let (mut windows, shared, queue) = layer_app(&layer);
+    rounds(&mut windows, &queue, 3);
+    let panel = shared.window_titled("Layer").expect("the layer window opened");
+    assert_eq!(panel.layer, Some(asked), "the platform was given the layer");
+    assert_eq!(panel.popup, None);
+}
+
+/// A window's layer is read as it opens: given another, the window is opened again with it (and with none, as a
+/// window of its own).
+fn changing_the_layer_reopens_the_window() {
+    let first = named_args!(WindowLayer(anchor = LayerAnchor::Bottom, reserve_space = true));
+    let layer = mutable_state_of(Some(first));
+    let (mut windows, shared, queue) = layer_app(&layer);
+    rounds(&mut windows, &queue, 3);
+    assert_eq!(shared.window_titled("Layer").map(|w| w.layer), Some(Some(first)));
+    let second = named_args!(WindowLayer(anchor = LayerAnchor::Top));
+    layer.set(Some(second));
+    rounds(&mut windows, &queue, 4);
+    let panel = shared.window_titled("Layer").expect("the window is open again");
+    assert_eq!(panel.layer, Some(second), "opened again with the new layer");
+    assert_eq!(shared.windows().len(), 1, "closed, not kept beside the new one");
+    layer.set(None);
+    rounds(&mut windows, &queue, 4);
+    assert_eq!(shared.window_titled("Layer").map(|w| w.layer), Some(None), "a window of its own again");
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -1934,6 +2008,8 @@ fn main() {
         }
     }
     let tests: &[(&str, fn())] = &[
+        ("a_layer_window_reaches_the_platform", a_layer_window_reaches_the_platform),
+        ("changing_the_layer_reopens_the_window", changing_the_layer_reopens_the_window),
         ("a_scripts_click_changes_the_shot", a_scripts_click_changes_the_shot),
         ("a_resize_gives_the_window_its_size", a_resize_gives_the_window_its_size),
         ("a_scripts_mouse_holds_its_modifiers", a_scripts_mouse_holds_its_modifiers),

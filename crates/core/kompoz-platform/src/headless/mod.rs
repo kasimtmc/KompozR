@@ -28,7 +28,7 @@ use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{WindowBackdrop, WindowId, WindowLayer, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::process::ExitCode;
@@ -138,6 +138,8 @@ pub struct HeadlessWindow {
     pub transparent: bool,
     /// A tray icon's panel (`Window(popup = …)`), as the platform was given it.
     pub popup: Option<WindowPopup>,
+    /// A layer of the desktop (`Window(layer = …)`), as the platform was given it.
+    pub layer: Option<WindowLayer>,
     /// Kept out of screenshots (`Modifier.secure_window`).
     pub secure: bool,
     /// `to_front`s asked.
@@ -456,6 +458,7 @@ impl Platform for HeadlessPlatform {
                 undecorated: window.undecorated,
                 transparent: window.transparent,
                 popup: window.popup,
+                layer: window.layer,
                 secure: false,
                 fronted: 0,
                 icon: None,

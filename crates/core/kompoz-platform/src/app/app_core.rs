@@ -1097,6 +1097,7 @@ impl<P: Platform> AppCore<P> {
             spec.focusable = p.focusable;
             spec.always_on_top = p.always_on_top;
             spec.popup = p.popup;
+            spec.layer = p.layer;
             spec.position = self.position_on_screen(&position, spec.width, spec.height);
         } else {
             spec.transparent = self.transparent_main;

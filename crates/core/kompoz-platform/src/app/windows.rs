@@ -14,7 +14,9 @@ use super::app_core::paint_image;
 use super::{AppCore, Event, Platform, TrayMenuItem};
 use crate::system::log;
 use kompoz_ui::input::{Key, KeyModifiers};
-use kompoz_ui::window::{ApplicationControl, MenuItem, MenuItemKind, WindowId, WindowRequest, set_application_control};
+use kompoz_ui::window::{
+    ApplicationControl, MenuItem, MenuItemKind, WindowId, WindowLayer, WindowRequest, set_application_control,
+};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -22,9 +24,11 @@ use std::rc::Rc;
 /// where it can't be made, or the platform gives an app one window (Android, the web).
 pub type MakeWindow<P> = Box<dyn FnMut(&WindowRequest) -> Option<P>>;
 
-/// A `Window` open: its request, its core.
+/// A `Window` open: its request, the layer it was opened with (read as it opens: another one opens it again), its
+/// core.
 struct Open<P: Platform> {
     request: Rc<WindowRequest>,
+    layer: Option<WindowLayer>,
     core: AppCore<P>,
 }
 
@@ -165,7 +169,9 @@ impl<P: Platform> AppWindows<P> {
         let mut i = self.windows.len();
         while i > 0 {
             i -= 1;
-            if !is_wanted(self.windows[i].request.id()) {
+            let w = &self.windows[i];
+            // (a layer is read as the window opens: a changed one closes it, and it opens again below)
+            if !is_wanted(w.request.id()) || w.request.properties().layer != w.layer {
                 self.close(i);
             }
         }
@@ -180,7 +186,7 @@ impl<P: Platform> AppWindows<P> {
                 core.start().then_some(core)
             });
             match opened {
-                Some(core) => self.windows.push(Open { request: r.clone(), core }),
+                Some(core) => self.windows.push(Open { request: r.clone(), layer: r.properties().layer, core }),
                 None => {
                     log(&format!("kompoz: the window '{}' couldn't be opened", r.title()));
                     self.failed.push(id);

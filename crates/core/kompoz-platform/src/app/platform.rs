@@ -20,7 +20,7 @@ use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::PlatformCallbacks;
 use kompoz_ui::window::{
-    MenuItemKind, MenuItemPlacement, MenuItemRole, WindowBackdrop, WindowId, WindowPlacement, WindowPopup,
+    MenuItemKind, MenuItemPlacement, MenuItemRole, WindowBackdrop, WindowId, WindowLayer, WindowPlacement, WindowPopup,
 };
 use std::rc::Rc;
 
@@ -61,6 +61,10 @@ pub struct WindowSpec {
     /// anchor (a Wayland layer surface, an X11 utility window, a Windows `WS_POPUP` tool window, a macOS window at the
     /// pop-up menus' level); keyboard focus taken on hover where it says. Read as it opens.
     pub popup: Option<WindowPopup>,
+    /// A layer of the desktop (`Window`'s `layer`: a panel, a launcher, an overlay), where the platform has layers:
+    /// where it is attached, at what level, whether it takes the keyboard and keeps other windows out of its
+    /// thickness. Read as it opens (a changed layer opens the window again). Never with `popup`.
+    pub layer: Option<WindowLayer>,
     /// The app's name (its cache directory's, its window class's): the app's title, whichever window this is.
     pub app_title: String,
     /// (stage 19) The window opened as the activity's picture-in-picture (where the platform makes it anew for it:
@@ -123,6 +127,7 @@ impl WindowSpec {
             focusable: true,
             always_on_top: false,
             popup: None,
+            layer: None,
             app_title: title.to_string(),
             picture_in_picture: None,
             backdrop: WindowBackdrop::None,
