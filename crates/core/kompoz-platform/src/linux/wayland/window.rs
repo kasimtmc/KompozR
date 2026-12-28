@@ -9,7 +9,7 @@ use super::{OutputObject, Role, WaylandPlatform, Window};
 use crate::app::{Event, TitleBar, WindowAction, WindowSpec};
 use crate::linux::wayland::ffi::{CommitGate, Object, ObjectId};
 use kompoz_graphics::{IntOffset, IntRect};
-use kompoz_ui::window::WindowPlacement;
+use kompoz_ui::window::{LayerAnchor, LayerKeyboard, LayerLevel, LayerThickness, WindowLayer, WindowPlacement};
 
 /// An output's scale and refresh rate, and whether the window is on it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -61,6 +61,80 @@ pub(super) fn layer_placement(anchor: IntOffset, output: IntRect, width: i32) ->
     let top = anchor.y - output.top < output.height() / 2;
     let left = (anchor.x - output.left - width / 2).clamp(0, (output.width() - width).max(0));
     (top, left)
+}
+
+/// (A `Window`'s `layer`) wlr-layer-shell's anchor bits for `anchor` (TOP 1, BOTTOM 2, LEFT 4, RIGHT 8): an edge's
+/// with both edges across it (stretched along it), a corner's two, none for `Center`, all four for `Fill`.
+pub(super) fn layer_anchor_bits(anchor: LayerAnchor) -> u32 {
+    let [top, bottom, left, right] = [
+        ZwlrLayerSurfaceV1Anchor::TOP.0,
+        ZwlrLayerSurfaceV1Anchor::BOTTOM.0,
+        ZwlrLayerSurfaceV1Anchor::LEFT.0,
+        ZwlrLayerSurfaceV1Anchor::RIGHT.0,
+    ];
+    match anchor {
+        LayerAnchor::Top => top | left | right,
+        LayerAnchor::Bottom => bottom | left | right,
+        LayerAnchor::Left => top | bottom | left,
+        LayerAnchor::Right => top | bottom | right,
+        LayerAnchor::TopStart => top | left,
+        LayerAnchor::TopEnd => top | right,
+        LayerAnchor::BottomStart => bottom | left,
+        LayerAnchor::BottomEnd => bottom | right,
+        LayerAnchor::Center => 0,
+        LayerAnchor::Fill => top | bottom | left | right,
+    }
+}
+
+/// A layer's margin, points (a point a dp).
+fn layer_margin(layer: &WindowLayer) -> i32 {
+    layer.margin.0.round() as i32
+}
+
+/// A layer's exclusive zone for its size `width` by `height` (points, not the surface's pixels): its thickness and
+/// its margin (the protocol's zone includes the margin) where it reserves space on an edge; 0 otherwise (kept off the
+/// panels' zones); -1 for `Fill` (over the other panels too).
+pub(super) fn layer_exclusive_zone(layer: &WindowLayer, width: i32, height: i32) -> i32 {
+    if layer.anchor == LayerAnchor::Fill {
+        return -1;
+    }
+    match layer.thickness().filter(|_| layer.reserve_space) {
+        Some(LayerThickness::Height) => height + layer_margin(layer),
+        Some(LayerThickness::Width) => width + layer_margin(layer),
+        None => 0,
+    }
+}
+
+/// A layer's size asked of the compositor (`set_size`) for its size `width` by `height` (points): 0 along an edge it
+/// stretches on (the compositor's output's length), its own size across it; both for `Fill`.
+pub(super) fn layer_size(layer: &WindowLayer, width: i32, height: i32) -> (u32, u32) {
+    let (width, height) = (width.max(1) as u32, height.max(1) as u32);
+    match layer.anchor {
+        LayerAnchor::Top | LayerAnchor::Bottom => (0, height),
+        LayerAnchor::Left | LayerAnchor::Right => (width, 0),
+        LayerAnchor::Fill => (0, 0),
+        _ => (width, height),
+    }
+}
+
+/// The protocol's layer for a layer's level.
+pub(super) fn layer_level(level: LayerLevel) -> ZwlrLayerShellV1Layer {
+    match level {
+        LayerLevel::Background => ZwlrLayerShellV1Layer::BACKGROUND,
+        LayerLevel::Bottom => ZwlrLayerShellV1Layer::BOTTOM,
+        LayerLevel::Top => ZwlrLayerShellV1Layer::TOP,
+        LayerLevel::Overlay => ZwlrLayerShellV1Layer::OVERLAY,
+    }
+}
+
+/// The keyboard interactivity for a layer's `keyboard` on a layer surface of `version`: on demand from version 4, all
+/// of it before (which knows only all or none); never for `None`.
+pub(super) fn layer_keyboard(keyboard: LayerKeyboard, version: u32) -> ZwlrLayerSurfaceV1KeyboardInteractivity {
+    match keyboard {
+        LayerKeyboard::None => ZwlrLayerSurfaceV1KeyboardInteractivity::NONE,
+        LayerKeyboard::OnDemand if version >= 4 => ZwlrLayerSurfaceV1KeyboardInteractivity::ON_DEMAND,
+        LayerKeyboard::OnDemand | LayerKeyboard::Exclusive => ZwlrLayerSurfaceV1KeyboardInteractivity::EXCLUSIVE,
+    }
 }
 
 /// The window's state as a configure tells it; tiled: on which sides (top, bottom, left, right) it meets another
@@ -158,14 +232,18 @@ impl WaylandPlatform {
         self.win.width = (app.width.0.round() as i32).max(1);
         self.win.height = (app.height.0.round() as i32).max(1);
         self.win.popup = app.popup;
+        self.win.layer = app.layer;
         self.win.backdrop = app.backdrop;
         self.win.pip = app.picture_in_picture;
         self.win.layer_drag = None;
         self.win.minimized = false; // (stage 19: a window opened again — picture-in-picture's — as it is asked)
         self.win.out_of_sight = false; // (its new surface's callbacks awaited anew)
         self.win.awaiting_callback = false;
-        self.win.undecorated = app.undecorated || app.popup.is_some() || app.picture_in_picture.is_some();
-        self.win.shadow_insets = app.shadow.as_ref().filter(|_| app.undecorated && app.transparent).map(|s| {
+        self.win.undecorated =
+            app.undecorated || app.popup.is_some() || app.layer.is_some() || app.picture_in_picture.is_some();
+        // (A layer's surface is the layer: no room round it for a shadow.)
+        let shadowed = app.undecorated && app.transparent && app.layer.is_none();
+        self.win.shadow_insets = app.shadow.as_ref().filter(|_| shadowed).map(|s| {
             let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(s);
             [l, t, r, b].map(|d| d.0.round() as i32) // (a point a dp)
         });
@@ -177,11 +255,22 @@ impl WaylandPlatform {
         if let Some(pip) = app.picture_in_picture {
             (self.win.width, self.win.height) = (pip.width.max(1), pip.height.max(1));
             if self.globals.layer_shell.is_some() {
-                return self.make_layer_surface();
+                return self.make_layer_surface(app);
             }
         }
         if app.popup.is_some() && self.globals.layer_shell.is_some() {
-            return self.make_layer_surface();
+            return self.make_layer_surface(app);
+        }
+        if app.layer.is_some() {
+            if self.globals.layer_shell.is_some() {
+                return self.make_layer_surface(app);
+            }
+            static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                crate::system::log(
+                    "kompoz: the compositor has no wlr-layer-shell: a layer window opens as a plain window",
+                );
+            }
         }
         let g = &self.globals;
         let compositor = g.compositor.as_ref().ok_or("no wl_compositor")?;
@@ -209,7 +298,7 @@ impl WaylandPlatform {
                     ZxdgToplevelDecorationV1Mode::SERVER_SIDE
                 });
             }
-            None => self.win.own_decorations = app.popup.is_none(),
+            None => self.win.own_decorations = app.popup.is_none() && app.layer.is_none(),
         }
         // How it is placed, as it opens (its first configure says what the compositor did).
         match app.placement {
@@ -276,7 +365,11 @@ impl WaylandPlatform {
     /// too), on the compositor's choice of output, at its bottom right 16 points from its edges (the compositor
     /// keeps it off the panels' exclusive zones), the keyboard never its; moved and resized by the pointer
     /// ([`LayerDrag`](super::LayerDrag)).
-    fn make_layer_surface(&mut self) -> Result<(), String> {
+    ///
+    /// Or a layer of the desktop (`WindowSpec::layer`): on the compositor's choice of output, at its level, its
+    /// namespace the app's title, the keyboard as it asks ([`layer_keyboard`]); anchored, sized and reserving as
+    /// [`place_layer_surface`](Self::place_layer_surface) says.
+    fn make_layer_surface(&mut self, app: &WindowSpec) -> Result<(), String> {
         let id = self.win.id;
         let _ = self.roundtrip_for(id); // (the outputs' places, xdg-output's)
         let anchor = self.win.popup.and_then(|p| p.anchor);
@@ -293,19 +386,18 @@ impl WaylandPlatform {
             (Some(manager), Some(_)) => manager.get_fractional_scale(&surface),
             _ => None,
         };
-        let (level, namespace) = match pip {
-            true => (ZwlrLayerShellV1Layer::OVERLAY, "kompoz-picture-in-picture"),
-            false => (ZwlrLayerShellV1Layer::TOP, "kompoz-popup"),
+        let (level, namespace) = match (self.win.layer, pip) {
+            (Some(l), _) => (layer_level(l.level), app.app_title.as_str()),
+            (None, true) => (ZwlrLayerShellV1Layer::OVERLAY, "kompoz-picture-in-picture"),
+            (None, false) => (ZwlrLayerShellV1Layer::TOP, "kompoz-popup"),
         };
         let layer =
             shell.get_layer_surface(&surface, on.map(|o| &o.output), level, namespace).ok_or("no layer surface")?;
         layer.set_exclusive_zone(0);
-        layer.set_keyboard_interactivity(if pip {
-            ZwlrLayerSurfaceV1KeyboardInteractivity::NONE
-        } else if layer.version() >= 4 {
-            ZwlrLayerSurfaceV1KeyboardInteractivity::ON_DEMAND
-        } else {
-            ZwlrLayerSurfaceV1KeyboardInteractivity::EXCLUSIVE
+        layer.set_keyboard_interactivity(match (self.win.layer, pip) {
+            (Some(l), _) => layer_keyboard(l.keyboard, layer.version()),
+            (None, true) => ZwlrLayerSurfaceV1KeyboardInteractivity::NONE,
+            (None, false) => layer_keyboard(LayerKeyboard::OnDemand, layer.version()),
         });
         self.win.own_decorations = false;
         self.win.window = Some(Window {
@@ -342,9 +434,19 @@ impl WaylandPlatform {
     }
 
     /// A panel's layer surface's size and place for the size it has now (anchored to nothing — no anchor, or its
-    /// output unknown —: the compositor centers it).
+    /// output unknown —: the compositor centers it). A layer of the desktop's: anchored as it says, its margin from
+    /// those edges, its size along an edge it stretches on left to the compositor, reserving its thickness or not.
     pub(super) fn place_layer_surface(&self) {
         let Some(layer) = self.win.window.as_ref().and_then(Window::layer) else { return };
+        if let Some(l) = &self.win.layer {
+            let (width, height) = layer_size(l, self.win.width, self.win.height);
+            layer.set_size(width, height);
+            layer.set_anchor(ZwlrLayerSurfaceV1Anchor(layer_anchor_bits(l.anchor)));
+            let m = layer_margin(l);
+            layer.set_margin(m, m, m, m); // (the protocol's: on the edges it is anchored to only)
+            layer.set_exclusive_zone(layer_exclusive_zone(l, self.win.width, self.win.height));
+            return;
+        }
         layer.set_size(self.win.width.max(1) as u32, self.win.height.max(1) as u32);
         // (stage 19) Picture-in-picture's: at the bottom right, its margins from those edges.
         if self.win.pip.is_some() {
@@ -859,6 +961,72 @@ mod tests {
         assert_eq!(s.tiled, [false, false, true, true]);
         assert!(WindowState::from_states(&array(&[2, 9])).suspended);
         assert_eq!(WindowState::from_states(&[1, 0]), WindowState::default()); // (not a whole word)
+    }
+
+    /// A layer of `anchor`, reserving its thickness or not, `margin` dp from its edges.
+    fn layer(anchor: LayerAnchor, reserve_space: bool, margin: f32) -> WindowLayer {
+        let mut layer = WindowLayer::default();
+        (layer.anchor, layer.reserve_space, layer.margin) = (anchor, reserve_space, kompoz_graphics::Dp(margin));
+        layer
+    }
+
+    #[test]
+    fn layer_anchors_are_wlr_bits() {
+        use LayerAnchor::*;
+        let bits = [
+            (Top, 1 | 4 | 8),
+            (Bottom, 2 | 4 | 8),
+            (Left, 1 | 2 | 4),
+            (Right, 1 | 2 | 8),
+            (TopStart, 1 | 4),
+            (TopEnd, 1 | 8),
+            (BottomStart, 2 | 4),
+            (BottomEnd, 2 | 8),
+            (Center, 0),
+            (Fill, 15),
+        ];
+        for (anchor, expected) in bits {
+            assert_eq!(layer_anchor_bits(anchor), expected, "{anchor:?}");
+        }
+    }
+
+    /// (A panel at the top keeping the other windows out of its height, its margin included, as the protocol counts
+    /// it; one that doesn't reserve, or a centered one, none; a full screen one over the other panels.)
+    #[test]
+    fn a_reserving_top_panel_takes_its_height() {
+        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Top, true, 0.0), 1920, 36), 36);
+        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Top, true, 4.0), 1920, 36), 40);
+        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Top, false, 0.0), 1920, 36), 0);
+        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Center, true, 0.0), 640, 480), 0);
+        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Fill, true, 0.0), 1920, 1080), -1);
+        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Left, true, 0.0), 48, 1080), 48); // (its width)
+    }
+
+    #[test]
+    fn an_edge_layer_leaves_its_length_to_the_compositor() {
+        assert_eq!(layer_size(&layer(LayerAnchor::Top, true, 0.0), 1920, 36), (0, 36));
+        assert_eq!(layer_size(&layer(LayerAnchor::Left, false, 0.0), 48, 1080), (48, 0));
+        assert_eq!(layer_size(&layer(LayerAnchor::Center, false, 0.0), 640, 480), (640, 480));
+        assert_eq!(layer_size(&layer(LayerAnchor::Fill, false, 0.0), 640, 480), (0, 0));
+    }
+
+    #[test]
+    fn layer_levels_are_the_protocols() {
+        assert_eq!(layer_level(LayerLevel::Background), ZwlrLayerShellV1Layer::BACKGROUND);
+        assert_eq!(layer_level(LayerLevel::Bottom), ZwlrLayerShellV1Layer::BOTTOM);
+        assert_eq!(layer_level(LayerLevel::Top), ZwlrLayerShellV1Layer::TOP);
+        assert_eq!(layer_level(LayerLevel::Overlay), ZwlrLayerShellV1Layer::OVERLAY);
+    }
+
+    #[test]
+    fn keyboard_none_never_takes_focus() {
+        use ZwlrLayerSurfaceV1KeyboardInteractivity as K;
+        for version in 1..=5 {
+            assert_eq!(layer_keyboard(LayerKeyboard::None, version), K::NONE, "v{version}");
+            assert_eq!(layer_keyboard(LayerKeyboard::Exclusive, version), K::EXCLUSIVE, "v{version}");
+        }
+        assert_eq!(layer_keyboard(LayerKeyboard::OnDemand, 4), K::ON_DEMAND);
+        assert_eq!(layer_keyboard(LayerKeyboard::OnDemand, 3), K::EXCLUSIVE);
     }
 
     #[test]

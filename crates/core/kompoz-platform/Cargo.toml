@@ -377,6 +377,13 @@ name = "wayland_display"
 harness = false
 required-features = ["platform"]
 
+# A layer of the desktop (Window(layer = …)) on the session's Wayland compositor (KOMPOZ_DISPLAY_TESTS=1 with
+# WAYLAND_DISPLAY): a top panel as wide as its screen; a plain window where layer-shell is ignored.
+[[test]]
+name = "layer_windows"
+harness = false
+required-features = ["platform"]
+
 # The macOS platform on a real display (KOMPOZ_DISPLAY_TESTS=1; CI's macos runner): the Counter by CI's script, the
 # app's windows, a transparent borderless window with an icon and a native menu bar.
 [[test]]

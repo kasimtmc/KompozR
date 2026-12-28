@@ -12,13 +12,16 @@
 //! wlr-layer-shell surface instead of a toplevel (KDE Plasma's, Sway's, Hyprland's), on its anchor's output
 //! (xdg-output's place of it) at the edge nearer the anchor, the keyboard on demand — exclusive while the pointer is
 //! on it with `focus_on_hover` —, or a plain undecorated toplevel where the compositor has no layer-shell (GNOME's);
-//! its scale fractional (fractional-scale + viewporter) or whole (the surface's preferred buffer scale, else its
-//! outputs'); the compositor's decorations (xdg-decoration) or, without them, KompozR's own (the title bar in the
-//! metrics, the window's actions; edges around the window with shadows, resizing it: [`decorations`]); the seat's
-//! pointer (wheel notches, touchpad scrolls and pinches), keyboard (xkbcommon, compose sequences, client-side repeat),
-//! touch screen, input method (text-input-v3) and graphics tablets (tablet-v2: styluses, erasers, tablet mice, pads);
-//! cursors by shape (cursor-shape-v1) or from the cursor theme (libwayland-cursor); the clipboard and drops from other
-//! apps (wl_data_device; the clipboard followed and written through data-control where the compositor has it, with no window or focus needed: [`data_control`]), the app's own drags out to them ([`drag_source`]); the screen kept on (idle-inhibit); and the desktop's services ([`DesktopServices`]: the
+//! a layer of the desktop (`Window(layer = …)`: a panel, a launcher) a wlr-layer-shell surface too, on the
+//! compositor's choice of output, anchored, at its level, its keyboard and exclusive zone as it asks, its size along
+//! an edge the compositor's (configured anew as the output changes), or a plain undecorated toplevel of its own size
+//! where there is no layer-shell; its scale fractional (fractional-scale + viewporter) or whole (the surface's
+//! preferred buffer scale, else its outputs'); the compositor's decorations (xdg-decoration) or, without them,
+//! KompozR's own (the title bar in the metrics, the window's actions; edges around the window with shadows, resizing
+//! it: [`decorations`]); the seat's pointer (wheel notches, touchpad scrolls and pinches), keyboard (xkbcommon,
+//! compose sequences, client-side repeat), touch screen, input method (text-input-v3) and graphics tablets
+//! (tablet-v2: styluses, erasers, tablet mice, pads); cursors by shape (cursor-shape-v1) or from the cursor theme
+//! (libwayland-cursor); the clipboard and drops from other apps (wl_data_device; the clipboard followed and written through data-control where the compositor has it, with no window or focus needed: [`data_control`]), the app's own drags out to them ([`drag_source`]); the screen kept on (idle-inhibit); and the desktop's services ([`DesktopServices`]: the
 //! theme, the accent, the text size, the title bar's buttons, screen readers, a microphone and
 //! a camera).
 //!
@@ -37,6 +40,7 @@
 //!   fallbacks are tested with: `wp_cursor_shape_manager_v1` for the cursor theme, `wp_fractional_scale_manager_v1`
 //!   for whole scales, `zxdg_decoration_manager_v1` for KompozR's decorations, `zwlr_layer_shell_v1` for a panel as a
 //!   plain window).
+//! - `KOMPOZ_WAYLAND_NO_LAYER_SHELL=1` (debug builds): `zwlr_layer_shell_v1` left unbound, as on GNOME.
 
 mod backdrop;
 mod cursor;
@@ -588,6 +592,9 @@ pub(crate) struct WindowData {
     resize_band: bool,
     /// A tray icon's panel (`WindowSpec::popup`): a layer surface where the compositor has layer-shell.
     popup: Option<WindowPopup>,
+    /// A layer of the desktop (`WindowSpec::layer`: a panel, a launcher): a layer surface where the compositor has
+    /// layer-shell, as it asks; else a plain undecorated toplevel.
+    layer: Option<kompoz_ui::window::WindowLayer>,
     /// The output its layer surface is on (its global's name; none: the compositor's choice).
     layer_output: Option<u32>,
     /// Its icon, as its `Window` gives it (given again to a window shown again).
@@ -702,6 +709,7 @@ impl WindowData {
             corner_radius: 0.0,
             resize_band: true,
             popup: None,
+            layer: None,
             layer_output: None,
             icon: None,
             minimized: false,
@@ -1390,6 +1398,13 @@ impl WaylandPlatform {
                 if ignored.split(',').any(|i| i.trim() == interface) {
                     return;
                 }
+                // (A debug build's test switch: layer-shell ignored, as on GNOME.)
+                #[cfg(debug_assertions)]
+                if interface == "zwlr_layer_shell_v1"
+                    && std::env::var_os("KOMPOZ_WAYLAND_NO_LAYER_SHELL").is_some_and(|v| v == "1")
+                {
+                    return;
+                }
                 // (Taken while the others are bound, given back after.)
                 let Some(taken) = self.globals.registry.take() else { return };
                 let mut blur_came = false;
@@ -1706,8 +1721,17 @@ impl Platform for WaylandPlatform {
     }
 
     fn set_window_size(&mut self, width: i32, height: i32) {
-        self.win.width = width.max(1);
-        self.win.height = height.max(1);
+        // (A layer surface's length along the edge it stretches on is the compositor's: kept.)
+        let stretched = match (&self.win.layer, self.win.window.as_ref().and_then(Window::layer)) {
+            (Some(layer), Some(_)) => window::layer_size(layer, width, height),
+            _ => (1, 1),
+        };
+        if stretched.0 != 0 {
+            self.win.width = width.max(1);
+        }
+        if stretched.1 != 0 {
+            self.win.height = height.max(1);
+        }
         if self.win.state.floating() {
             (self.win.floating_width, self.win.floating_height) = (self.win.width, self.win.height);
         }
