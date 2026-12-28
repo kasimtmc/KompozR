@@ -47,6 +47,7 @@ pub(super) struct Services {
     back_leave: MethodId,
     haptic: MethodId,
     open_uri: MethodId,
+    open_app: MethodId,
     user_directories: MethodId,
     keep_screen_on: MethodId,
     content_sensitive: MethodId,
@@ -96,6 +97,7 @@ impl Services {
             back_leave: m(&cb, c"leave", c"()V")?,
             haptic: m(&cs, c"haptic", c"(I)V")?,
             open_uri: m(&cs, c"openUri", c"([B)I")?,
+            open_app: m(&cs, c"openApp", c"([B)[B")?,
             user_directories: m(&cs, c"userDirectories", c"()[Ljava/lang/String;")?,
             keep_screen_on: m(&cs, c"setKeepScreenOn", c"(Z)V")?,
             content_sensitive: m(&cs, c"setContentSensitive", c"(Z)V")?,
@@ -202,6 +204,19 @@ impl Services {
             super::log_line(&format!("kompoz: {uri} didn't open ({opened:?})"));
         }
         opened
+    }
+
+    /// (stage 20) The installed app of `package_name` opened as the launcher opens it: KompozServices' answer
+    /// ("opened", "not found", "failed: " and why; none: not called).
+    pub fn open_app(&self, package_name: &str) -> Option<String> {
+        let answer = self.with(|env| {
+            let bytes = env.new_bytes(package_name.as_bytes())?;
+            env.utf8(env.call_object(self.services.object(), self.open_app, &[jvalue::from(bytes.object())])?.object())
+        });
+        if answer.as_deref() != Some("opened") {
+            super::log_line(&format!("kompoz: {package_name} didn't open ({answer:?})"));
+        }
+        answer
     }
 
     /// (stage 19) The user's folders in `UserDirectory::ALL`'s order ("": none).

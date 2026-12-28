@@ -5,6 +5,29 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Another app opened by its package name, and the packages an app sees in its manifest (stage 20)
+
+- `open_app(package_name) -> OpenAppResult` (Kotlin: `openApp(packageName)`; kompoz-ui's shell, in the prelude)
+  opens another installed app the way the launcher does: on Android `getLaunchIntentForPackage` started with
+  `FLAG_ACTIVITY_NEW_TASK` and no extras (KompozServices' `openApp`), so a running app comes to the front as it was
+  left — what a downstream app needs to bring the app it has just messaged forward. `Opened`; `NotFound` (not
+  installed, not visible to the app, no launcher activity, `ActivityNotFoundException`); `Failed(reason)` (a
+  `SecurityException` …, or a name that isn't a package name, refused on every platform before the system is asked);
+  `Unsupported` on the desktops and the web (`ShellBackend::open_app`'s default). Answered at once, on the UI thread.
+- The manifest standard has an app's `[package.metadata.kompoz.android.queries] packages = ["com.example.gallery"]`:
+  the other apps it sees on Android 11+ (package visibility), checked as package names, each once
+  (`cargo xtask manifests --check`). kompoz-api-index's `manifest::App::android_manifest` makes the app's manifest
+  part of it (`<queries>` with a `<package>` each), merged after the project's own manifests; the showcase's Gradle
+  settings write the same part (build/kompozr-manifest/AndroidManifest.xml, merged by app/build.gradle.kts), so
+  `./gradlew` alone, Android Studio and CI build it too. Never `QUERY_ALL_PACKAGES`. The kompoz tool's side (its
+  build without Gradle, `kompoz new --android`'s settings, `kompoz package android --check`) is on its branch
+  `s20-open-app`, pinned in xtask/kompoz-tool.toml (9e2a77c5: its showcase template follows these Gradle files).
+- The showcase names `com.android.settings` and opens it from the platform services section ("Ayarlar'ı aç");
+  `cargo xtask android open-app-check` reads the APK's `<queries>` (aapt2), then runs the showcase's open-app check
+  on a device (a package that isn't installed: `NotFound`; a name that isn't one: `Failed`; Settings: `Opened`, then
+  the activity resumed). The guide's part 10 ("Another app opened", a Kotlin and a Rust example tested headless with
+  a platform of the test's), the manifest reference and docs/limits.md (EN and TR) say it.
+
 ### Typed JSON: `@Serializable` types, `Json.encodeToString(value)`, serde_json's text (stage 20)
 
 - kompoz-json has kotlinx.serialization's typed JSON for a Rust app's own types: `#[derive(Serializable)]` (in

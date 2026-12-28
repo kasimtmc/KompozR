@@ -1656,6 +1656,11 @@ Android telefon).
   seçicisi kendi işidir), webde yalnızca tarayıcının sekmeyi açmaya izin verip vermediği (sayfanın yüklenip
   yüklenmediği değil). Android yereldeki bir dosyayı KompozR'ın `KompozFileProvider`'ıyla açar (açan uygulamaya izin
   verilen bir `content://` adresi).
+- (aşama 20) `openApp(packageName)` başka bir uygulamayı paket adıyla yalnızca Android'de açar; masaüstleri ve web
+  `OpenAppResult.Unsupported` yanıtını verir (oralarda uygulamaların onları başlatacak paket adları yoktur). Android
+  11+'da yalnızca uygulamanın `[package.metadata.kompoz.android.queries]` içinde adlandırdığı paketleri bulur
+  (ötekiler `NotFound`), Android'in arka plandan etkinlik başlatma sınırları da geçerlidir (uygulama öndeyken
+  çağırın). Telefonda `cargo xtask android open-app-check` ile denetlenir.
 - İçerikten tam ekran: masaüstü penceresi ve web (Fullscreen API: tarayıcının istediği gibi bir basıştan; sayfa
   Esc ile kendisi çıkar); Android'de sistem çubukları gizlenir (kaydırınca bir anlığına gelir). Telefon ve Windows
   elle denenmedi. Başsız tam ekran ya da büyütülmüş bir pencere başsız ekranı kaplar (`KOMPOZ_HEADLESS_SCREEN`,

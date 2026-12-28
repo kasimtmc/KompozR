@@ -239,6 +239,7 @@ doc	text_format	DateUtils	FORMAT_CAP_MIDNIGHT	(ignored, as Android ignores it)
 doc	text_format	DateUtils	FORMAT_CAP_NOON	(ignored, as Android ignores it)
 doc	text_format	DateUtils	FORMAT_NO_MIDNIGHT	(ignored, as Android ignores it)
 doc	text_format	DateUtils	FORMAT_NO_NOON	(ignored, as Android ignores it)
+doc	shell	OpenAppResult	Failed	The name isn't a package name, or the system refused (a `SecurityException` …), in its words.
 doc	shell	ShellError	Failed	What the system said went wrong otherwise, in its words.
 doc	permissions	FakePermissions	new	Nothing granted yet, every request granted.
 doc	semantics::properties	SemanticsProperties	FillableData	The data an autofill service sees in it.
@@ -461,6 +462,7 @@ doc	back	SwipeEdge	None	Not a swipe from an edge (a button's).
 doc	window::backdrop	WindowBackdrop	None	No backdrop: what is behind a transparent window shows as it is (the default).
 doc	window::frame_style	WindowFrameStyle	None	No frame of its own (the default): the window as its own parameters say.
 doc	permissions	PermissionStatus	NotDetermined	The user wasn't asked yet: a request asks.
+doc	shell	OpenAppResult	NotFound	No app of that package to open: it isn't installed, this app can't see it (Android 11+'s package visibility: the package isn't among the app's `android.queries.packages` of `[package.metadata.kompoz]`), or it has no launcher activity.
 doc	shell	ShellError	NotFound	The file to show isn't there.
 doc	input::key	Key	Notification	Android's `KEYCODE_NOTIFICATION`.
 doc	input::key	Key	NumLock	Android's `KEYCODE_NUM_LOCK`.
@@ -501,6 +503,7 @@ doc	modifier::node	NodeKind	Observer	KompozR's: a node whose observed reads tell
 doc	semantics::properties	SemanticsActions	OnFillData	Fills in autofill data.
 doc	semantics::properties	SemanticsActions	OnImeAction	Performs a field's input method action (its key named `PerformImeAction`, as Compose's).
 doc	input::key	Key	One	Android's `KEYCODE_1`.
+doc	shell	OpenAppResult	Opened	The app's launcher activity was started: the app is brought to the front (its task as it is, where it is running).
 doc	graphics_context	NodeRecording	Other	It is drawn, but not into what is kept (any other canvas, or a node drawn a second time in a frame).
 doc	input::nested_scroll	NestedScrollInput	Other	Anything else: a drag (a finger's, a pen's, a mouse's), a fling, a key, accessibility, an animation.
 doc	window::menu	MenuItemPlacement	Overflow	Behind the floating toolbar's overflow button.
@@ -701,6 +704,7 @@ doc	content_resolver	ContentResolverError	UnknownAuthority	No content provider h
 doc	layout::alignment_line	AlignmentLine	Unspecified	Where a line isn't (Compose's `AlignmentLine.Unspecified`).
 doc	clipboard_watch	ClipboardWatchSupport	Unsupported	Not told at all.
 doc	content_resolver	ContentResolverError	Unsupported	This platform has no content providers (the desktops, the web: Kotlin's `UnsupportedOperationException`).
+doc	shell	OpenAppResult	Unsupported	The platform has no installed apps to open by package name (every platform but Android), or no backend was set.
 doc	shell	ShellError	Unsupported	The platform can't do it (the web's folders, Android's file managers), or no backend was set.
 doc	uri	Uri	decode	`s` with its `%XX` escapes read as UTF-8 (Android's `android.net.Uri.decode`; a malformed one is U+FFFD).
 param	s	with its `%XX` escapes read as UTF-8 (Android's `android.net.Uri.decode`; a malformed one is U+FFFD)
@@ -1780,6 +1784,7 @@ doc	platform	DeepLinks	open	A link to go to: the first handler that takes it doe
 doc	shell		open	`uri` (a link, a `file:` URI or a path) opened by what the system has for it.
 param	uri	(a link, a `file:` URI or a path) opened by what the system has for it
 doc	strings	Strings	open	An exposed dropdown menu's arrow; a window's close button.
+doc	shell		open_app	(stage 20) The installed app of `packageName` (a valid package name) opened as the launcher opens it, at once; a platform without installed apps by package name answers `OpenAppResult.Unsupported` (the default).
 doc	permissions		open_app_settings	Opens the system's settings page of the app (where its permissions are changed): whether it could; `closed` called as the user comes back from it (where the platform can tell; else as the app is resumed).
 param	closed	called as the user comes back from it (where the platform can tell; else as the app is resumed)
 doc	permissions	Permissions	open_app_settings	Opens the system's settings page of the app, where the user changes its permissions (Android's app details, macOS's Privacy & Security): whether it could. The states composed read theirs again as the app comes back.
@@ -2965,6 +2970,7 @@ type	semantics::properties	ScrollAxisRange	How far a scrollable has scrolled alo
 type	semantics::properties	ScrollByOffsetAction	What `ScrollByOffset` does: scrolls by an offset, in a coroutine, and gives back how far it went (Compose's `suspend (Offset) -> Offset`). Equal when it is the same one.
 type	semantics::properties	SemanticsActions	The semantics actions (Compose's SemanticsActions): what accessibility (and tests) can do to a node.
 type	semantics::properties	SemanticsProperties	The semantics properties (Compose's SemanticsProperties).
+type	shell	OpenAppResult	(stage 20) What `openApp` did.
 type	shell	ShellAnswer	Where a backend gives its answer, once, from any thread.
 type	shell	ShellAnswerReader	The waiting side of a `ShellAnswer`: a future of its result.
 type	shell	ShellBackend	A platform's file manager and handlers (`setShellBackend`): called on the UI thread, answering when it knows (at once, or from a thread of its own: never blocking the UI thread on another app).

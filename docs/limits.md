@@ -1574,6 +1574,11 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - `openUriForResult` tells whether something opened the link: on Linux `xdg-open`'s answer (a portal's chooser is
   its own), on the web only whether the browser let the tab open (not whether the page loaded). Android opens a
   local file through KompozR's `KompozFileProvider` (a `content://` URI granted to the app that opens it).
+- (stage 20) `openApp(packageName)` opens another app by its package name on Android alone; the desktops and the web
+  answer `OpenAppResult.Unsupported` (their apps have no package names to start them by). On Android 11+ it finds
+  only the packages the app names in `[package.metadata.kompoz.android.queries]` (`NotFound` otherwise), and
+  Android's limits on starting activities from the background hold (call it while the app is in front). Checked on a
+  phone by `cargo xtask android open-app-check`.
 - Full screen from content: a desktop window and the web (the Fullscreen API: from a press, as the browser asks;
   a page leaves it by Esc itself); on Android the system bars hidden (swiped back in for a moment). The phone and
   Windows were not tried by hand. Headless a window full screen or maximized fills the headless screen

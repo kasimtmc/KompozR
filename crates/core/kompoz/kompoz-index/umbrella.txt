@@ -3621,6 +3621,7 @@ catalog	OnVisibilityChangedNode	kompoz_ui
 catalog	OndemandVideo	kompoz_material_icons_extended
 catalog	OnlinePrediction	kompoz_material_icons_extended
 catalog	Opacity	kompoz_material_icons_extended
+catalog	OpenAppResult	kompoz_ui
 catalog	OpenInBrowser	kompoz_material_icons_extended
 catalog	OpenInFull	kompoz_material_icons_extended
 catalog	OpenInNew	kompoz_material_icons_extended
@@ -11055,6 +11056,7 @@ catalog	open	kompoz_media_engine
 catalog	open	kompoz_pdf
 catalog	open	kompoz_textviewer
 catalog	open	kompoz_ui
+catalog	openApp	kompoz_ui
 catalog	openAppSettings	kompoz_ui
 catalog	openAppSettingsAndWait	kompoz_ui
 catalog	openAsset	kompoz_media_engine

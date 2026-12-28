@@ -12,6 +12,7 @@
 * super ApproachLayoutModifierNodeImpl - ModifierNode
 * super ApproachMeasureScope - LookaheadScope
 * super ApproachMeasureScope - MeasureScope
+* super Apps - ShellBackend
 * kompozable BackHandler dr crates/core/kompoz-ui/src/back.rs
 * lambdas BackHandler 2/1:on_back:F0 crates/core/kompoz-ui/src/back.rs
 * super BeyondBoundsLayout - KtClassOf

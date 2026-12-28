@@ -34,6 +34,9 @@ mime_types = ["text/markdown", "x-scheme-handler/notes"]
 opens = "uris"
 include = ["assets"]
 licenses = ["fonts/OFL.txt"]
+
+[package.metadata.kompoz.android.queries]
+packages = ["com.example.gallery"]  # açtığı diğer uygulamalar (Android 11+'ın paket görünürlüğü)
 ```
 
 ### Cargo'nun alanları
@@ -67,6 +70,9 @@ KompozR'ın kendi deposundaki bir uygulama için her anahtar isteğe bağlıdır
 | `authentication` | metin | yok | Neden kimlik doğrulaması istediği: kimlik doğrulama kütüphanesinin istemi (`kompoz-authentication`; Linux'ta polkit'in iletisi). Uygulamada kütüphane yoksa paketleme bunu söyler |
 | `mpv` | doğru, yanlış ya da bir tablo | mpv kütüphanesini bağlayıp bağlamadığı | Paketlerinin libmpv'yi taşıyıp taşımadığı (AppImage ve Flatpak taşır; .deb, .rpm ve AUR paketi sistemdekine bağlanır); bir tablo (`mpv = { codecs_left_out = ["hevc", "vvc"] }`) onu tablonun dediği gibi derlenmiş olarak taşır |
 | `mpv.codecs_left_out` | metinler | yok (her kodek) | Taşınan libmpv'nin ne çözdüğü ne kodladığı kodekler, FFmpeg'in adlarıyla (`["hevc", "vvc"]`: patent lisansı): her kodeğin çözücüleri ve kodlayıcıları, kendisininkiler ve donanımınkiler, derlemenin dışında bırakılır. kompoz aracı böyle derlenmiş hazır paketi (`libmpv-no-hevc-vvc`) AppImage'a ve Flatpak'e koyar, paketini sunmadığı bir kümeyi reddeder; .deb, .rpm ve AUR paketi yine sistemin libmpv'sine bağlanır, onun kodekleri dağıtımındır (HEVC içerebilir) |
+| `android` | tablo | yok | Android paketinin kütüphanelerininkinin ötesinde söyledikleri: Android manifestinin uygulamanın kendi parçası (aşağıda) |
+| `android.queries` | tablo | yok | Android 11 ve sonrasında gördüğü diğer uygulamalar: manifestinin `<queries>` öğesi |
+| `android.queries.packages` | metinler | yok | Açtığı ya da sorduğu uygulamaların paket adları (`com.example.gallery`; iki ya da daha çok parça, harfler, rakamlar ve `_`, her biri bir kez): her biri `<queries>` içinde bir `<package android:name="…" />`. `open_app` adını vermediği bir uygulamayı bulamaz. Asla bütün uygulamalar değil (`QUERY_ALL_PACKAGES`: Play onu yalnızca birkaç tür uygulamaya tanır) |
 
 ### Sürümü
 
@@ -79,6 +85,10 @@ Bir uygulama KompozR kütüphanelerinin izinlerini bildirmez: her kütüphane ke
 ### Dosya türleri ve URI şemaları
 
 `mime_types` ve `opens` masaüstü girdisinin `MimeType` ve `Exec` (`%F`, `%U`) değerlerini yapar: Linux masaüstleri uygulamayı "Birlikte aç" içinde önerir ve onu dosyalarla ya da URI ile başlatır (`xdg-open notes://item/42`). Yollar ya da URI'lar uygulamaya programının argümanları olarak ulaşır.
+
+### Açtığı diğer uygulamalar (Android)
+
+Android 11'den bu yana bir uygulama yalnızca bildirdiği diğer uygulamaları görür (paket görünürlüğü): `PackageManager` ötekiler yüklü değilmiş gibi yanıt verir. Başka bir uygulamayı paket adıyla açan bir uygulama (`open_app("com.example.gallery")`, rehberin 10. bölümü) o paketi `[package.metadata.kompoz.android.queries]` tablosunun `packages` anahtarında adlandırır. kompoz aracı anahtarı uygulamanın manifestindeki `<queries>` öğesine çevirir (her biri için `<package android:name="com.example.gallery" />`), uygulamanın kendi manifestiyle ve kütüphanelerininkilerle birleştirir; Gradle ile de onsuz da (`kompoz package android`, `kompoz dev android`; `--check` APK'nın manifestinde eksik olanı söyler); KompozR'ın vitrin uygulaması da onu aynı yolla alır (`cargo xtask android build`). Kendi `android/` projesi olan bir uygulama `<queries>` öğesini `app/src/main/AndroidManifest.xml` dosyasına elle de yazabilir; ikisi birleştirilir. Adlandırmadığı bir paket, yüklü olmayan bir paket gibi `OpenAppResult::NotFound` olur.
 
 ### İmzalama
 

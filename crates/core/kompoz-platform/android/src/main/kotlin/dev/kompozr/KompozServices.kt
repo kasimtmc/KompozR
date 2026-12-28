@@ -19,17 +19,16 @@ import android.view.WindowManager
 import java.io.File
 
 /**
- * The system's services for a KompozR app (Compose's
- * AndroidComposeView and its platform pieces): haptic feedback, opening a URI, keeping the screen on, keeping
- * sensitive content out of screen shares (Android 15), the refresh rate the app votes for (Android 15's frame rate
- * categories on the view; the surface's own vote is the native side's), where the system's edge swipes are kept off,
- * the system's palettes (Android 12's colours, made from the wallpaper: followed as its colours change) and the
- * animator duration scale, both followed as they change. (Stage 20 U2: the wallpaper's own colours are the library
- * kompoz-wallpaper-color-scheme'.)
+ * The system's services for a KompozR app (Compose's AndroidComposeView and its platform pieces): haptic feedback,
+ * opening a URI or another app, keeping the screen on, keeping sensitive content out of screen shares (Android 15),
+ * the refresh rate the app votes for (Android 15's frame rate categories on the view; the surface's own vote is the
+ * native side's), where the system's edge swipes are kept off, the system's palettes (Android 12's colours, made
+ * from the wallpaper: followed as its colours change) and the animator duration scale, both followed as they
+ * change. (Stage 20 U2: the wallpaper's own colours are the library kompoz-wallpaper-color-scheme'.)
  *
- * Its methods `haptic`, `openUri`, `setKeepScreenOn`, `setContentSensitive`, `setFrameRate`, `setGestureExclusion`,
- * `dynamicColors`, `animatorScale` and `userDirectories` are the app's to call (by name, from the native side, on
- * this thread).
+ * Its methods `haptic`, `openUri`, `openApp`, `setKeepScreenOn`, `setContentSensitive`, `setFrameRate`,
+ * `setGestureExclusion`, `dynamicColors`, `animatorScale` and `userDirectories` are the app's to call (by name, from
+ * the native side, on this thread).
  */
 internal class KompozServices(private val activity: KompozActivity, private val view: KompozView) {
     private val handler = Handler(Looper.getMainLooper())
@@ -72,12 +71,11 @@ internal class KompozServices(private val activity: KompozActivity, private val 
         view.performHapticFeedback(hapticConstant(type))
     }
 
-    /** The browser, or the app for the URI's scheme; false if nothing takes it. */
-    @Suppress("unused") // (the app's)
     /**
      * Opens a URI (or a local file: an absolute path or a `file://` URI, handed over as KompozFileProvider's) with
      * what the system has for it: 0 opened, 1 nothing opens it, 2 the file isn't there, 3 it failed (logged).
      */
+    @Suppress("unused") // (the app's)
     fun openUri(uri: ByteArray): Int {
         val text = uri.toString(Charsets.UTF_8)
         return try {
@@ -104,6 +102,33 @@ internal class KompozServices(private val activity: KompozActivity, private val 
             Log.w("kompoz", "$text didn't open", e)
             3
         }
+    }
+
+    /**
+     * (stage 20) Opens the installed app of a package as the launcher does: its launch intent
+     * (`getLaunchIntentForPackage`) started in a new task, no extras — a running app comes to the front as it is.
+     * Its answer, UTF-8: "opened"; "not found" (not installed, not visible to this app — Android 11+'s package
+     * visibility: the app's manifest's `<queries>` names it —, or no launcher activity); else "failed: " and why
+     * (a `SecurityException` …, logged).
+     */
+    @Suppress("unused") // (the app's)
+    fun openApp(packageName: ByteArray): ByteArray {
+        val name = packageName.toString(Charsets.UTF_8)
+        val answer = try {
+            val intent = activity.packageManager.getLaunchIntentForPackage(name)
+            if (intent == null) {
+                "not found"
+            } else {
+                activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "opened"
+            }
+        } catch (e: ActivityNotFoundException) {
+            "not found"
+        } catch (e: RuntimeException) {
+            Log.w("kompoz", "$name didn't open", e)
+            "failed: $e"
+        }
+        return answer.toByteArray(Charsets.UTF_8)
     }
 
     /**

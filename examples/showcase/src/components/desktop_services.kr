@@ -1,7 +1,9 @@
 // (stage 19) The desktop's services from content: a folder watched (FolderWatchEffect: what is made, changed,
 // renamed and removed in it), the user's folders (userDirectory: XDG's user-dirs.dirs, Windows' Known Folders,
-// macOS's and Android's), a file shown selected in the file manager (showInFolder) and a link opened with its answer
-// (openUriForResult), and the window full screen from the content (LocalWindowFullscreen, FullscreenEffect).
+// macOS's and Android's), a file shown selected in the file manager (showInFolder), a link opened with its answer
+// (openUriForResult) and (stage 20) another app opened by its package name on Android (openApp: Settings, named in
+// the showcase's [package.metadata.kompoz.android.queries]), and the window full screen from the content
+// (LocalWindowFullscreen, FullscreenEffect).
 
 @Kompozable
 fun DesktopServicesSection() {
@@ -36,8 +38,8 @@ fun DesktopServicesSection() {
                     "Android'de sistemin kendi klasörleri.")
         OutlinedButton(onClick = { folders = userFolderLines() }) { Text("Klasörlerimi göster") }
         for (line in folders) Text(line, style = typography.bodySmall)
-        caption("Dosya yöneticisinde seçili göster (Linux'ta FileManager1, Windows'ta Explorer, macOS'ta Finder) ve " +
-                    "bir bağlantıyı açıp sonucunu al.")
+        caption("Dosya yöneticisinde seçili göster (Linux'ta FileManager1, Windows'ta Explorer, macOS'ta Finder), " +
+                    "bir bağlantıyı açıp sonucunu al ve Android'de Ayarlar uygulamasını paket adıyla aç (openApp).")
         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
                 scope.launch {
@@ -51,6 +53,14 @@ fun DesktopServicesSection() {
                     status = if (opened.isSuccess) "Bağlantı açıldı" else "Açılamadı: ${opened.exceptionOrNull()}"
                 }
             }) { Text("Bağlantıyı aç") }
+            OutlinedButton(onClick = {
+                status = when (val opened = openApp("com.android.settings")) {
+                    OpenAppResult.Opened -> "Ayarlar açıldı"
+                    OpenAppResult.NotFound -> "Ayarlar bulunamadı"
+                    OpenAppResult.Unsupported -> "Başka bir uygulamayı paket adıyla açmak yalnızca Android'de"
+                    else -> "Ayarlar açılamadı: $opened"
+                }
+            }) { Text("Ayarlar'ı aç") }
         }
         if (status.isNotEmpty()) Text(status, color = cs.primary, style = typography.bodyMedium)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

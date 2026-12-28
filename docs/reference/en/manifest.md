@@ -34,6 +34,9 @@ mime_types = ["text/markdown", "x-scheme-handler/notes"]
 opens = "uris"
 include = ["assets"]
 licenses = ["fonts/OFL.txt"]
+
+[package.metadata.kompoz.android.queries]
+packages = ["com.example.gallery"]  # the other apps it opens (Android 11+'s package visibility)
 ```
 
 ### Cargo's fields
@@ -67,6 +70,9 @@ Every key is optional for an app of KompozR's own repository; outside it, `id` i
 | `authentication` | text | none | Why it asks for authentication: the authentication library's prompt (`kompoz-authentication`; polkit's message on Linux). Packaging says so when the app hasn't the library |
 | `mpv` | true, false or a table | whether it links the mpv library | Whether its packages ship libmpv (the AppImage and Flatpak carry it; the .deb, .rpm and AUR package depend on the system's); a table (`mpv = { codecs_left_out = ["hevc", "vvc"] }`) ships it, built as the table says |
 | `mpv.codecs_left_out` | texts | none (every codec) | The codecs the shipped libmpv neither decodes nor encodes, by FFmpeg's names (`["hevc", "vvc"]`: patent licensing): each codec's decoders and encoders, its own and the hardware ones, are left out of the build. The kompoz tool ships the prebuilt package built so (`libmpv-no-hevc-vvc`) in the AppImage and the Flatpak, and refuses a set it offers no package of; the .deb, .rpm and AUR package still depend on the system's libmpv, whose codecs are the distribution's (it may have HEVC) |
+| `android` | table | none | What its Android package says beyond its libraries': the app's own part of its Android manifest (below) |
+| `android.queries` | table | none | The other apps it sees on Android 11 and later: its manifest's `<queries>` |
+| `android.queries.packages` | texts | none | The package names of the apps it opens or asks about (`com.example.gallery`; two parts or more, letters, digits and `_`, each once): a `<package android:name="…" />` each in `<queries>`. `open_app` finds no app it doesn't name. Never all apps (`QUERY_ALL_PACKAGES`: Play allows it only to a few kinds of app) |
 
 ### Its version
 
@@ -79,6 +85,10 @@ An app declares no permission of a KompozR library: each library brings its own,
 ### File types and URI schemes
 
 `mime_types` and `opens` make the desktop entry's `MimeType` and `Exec` (`%F`, `%U`): the Linux desktops offer the app in "Open with" and start it with the files or the URI (`xdg-open notes://item/42`). The paths or URIs reach the app as its program's arguments.
+
+### Other apps it opens (Android)
+
+From Android 11 on, an app sees only the other apps it declares (package visibility): `PackageManager` answers as if the others weren't installed. An app that opens another one by its package name (`open_app("com.example.gallery")`, the guide's part 10) names that package in `[package.metadata.kompoz.android.queries]`'s `packages`. The kompoz tool turns the key into the app's manifest's `<queries>` (`<package android:name="com.example.gallery" />` each), merged with its own and its libraries' manifests, with Gradle or without it (`kompoz package android`, `kompoz dev android`; `--check` says where the APK's manifest lacks one); KompozR's showcase gets it the same way (`cargo xtask android build`). An app with its own `android/` project can also write `<queries>` in its `app/src/main/AndroidManifest.xml` by hand; both are merged. A package it doesn't name is `OpenAppResult::NotFound`, as one that isn't installed.
 
 ### Signing
 

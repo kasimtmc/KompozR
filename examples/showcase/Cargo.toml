@@ -44,6 +44,11 @@ authentication = "Authenticate to show the showcase's note"
 # tab's clipboard section.
 mime_types = ["image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4", "video/webm", "x-scheme-handler/kompoz"]
 
+# The other apps the showcase opens by package name on Android (`open_app`: the platform services section's button,
+# `cargo xtask android open-app-check`): its manifest's `<queries>` (Android 11+'s package visibility).
+[package.metadata.kompoz.android.queries]
+packages = ["com.android.settings"]
+
 # The showcase composed section by section by the test rule, and run headless (a GPU device: lavapipe in CI) through
 # its screens: one thread, in sequence.
 [[test]]
