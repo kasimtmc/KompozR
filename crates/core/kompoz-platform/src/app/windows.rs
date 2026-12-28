@@ -282,6 +282,8 @@ impl<P: Platform> AppWindows<P> {
     /// Window `index`'s role changed: its platform window and core released, not quit (the app goes on: no state or
     /// geometry written), the window opened again as its request now says.
     fn reopen(&mut self, index: usize) {
+        // (No `save_window_geometry`: the window isn't going, it is made again, and a layer or popup's place is the
+        // platform's to choose, not the user's to be kept for the next run.)
         drop(self.windows.remove(index));
     }
 

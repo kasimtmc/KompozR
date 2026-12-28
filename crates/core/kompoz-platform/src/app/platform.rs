@@ -99,7 +99,8 @@ pub enum PhysicalAnchor {
 }
 
 /// Which of a layer window's sizes is its thickness, the one across the edge it is attached to
-/// ([`PhysicalAnchor::thickness`]).
+/// (`PhysicalAnchor::thickness`). For the platforms' own code, not the API's.
+#[doc(hidden)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LayerThickness {
     Height,
@@ -109,6 +110,7 @@ pub enum LayerThickness {
 impl PhysicalAnchor {
     /// The size across the edge it is attached to: `Height` for `Top` and `Bottom`, `Width` for `Left` and `Right`,
     /// none for the others (which cannot reserve space).
+    #[doc(hidden)]
     pub fn thickness(self) -> Option<LayerThickness> {
         match self {
             PhysicalAnchor::Top | PhysicalAnchor::Bottom => Some(LayerThickness::Height),
@@ -175,7 +177,8 @@ impl LayerSpec {
         }
     }
 
-    /// Its thickness ([`PhysicalAnchor::thickness`]).
+    /// Its thickness (`PhysicalAnchor::thickness`).
+    #[doc(hidden)]
     pub fn thickness(&self) -> Option<LayerThickness> {
         self.anchor.thickness()
     }

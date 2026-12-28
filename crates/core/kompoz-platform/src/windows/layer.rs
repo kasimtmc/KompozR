@@ -38,9 +38,10 @@ pub fn edge_strip(edge: u32, area: Rect, thickness: i32) -> Rect {
 }
 
 /// Where a layer anchored at `anchor` goes in `area` (px), its own size `size` (width, height) and `margin` away from
-/// every edge it is attached to (wlr-layer-shell's rule; `Center` none): an edge anchor stretches along its edge (the window's size across it), a corner and
-/// `Center` keep the window's size, `Fill` is all of `area`. The anchor is a physical one (a relative one resolved
-/// by the content's layout direction in the app core). A window larger than `area` is made to fit.
+/// every edge it is attached to (wlr-layer-shell's rule; `Center` none): an edge anchor stretches along its edge (the
+/// window's size across it), a corner and `Center` keep the window's size, `Fill` is all of `area`. The anchor is a
+/// physical one (a relative one resolved by the content's layout direction in the app core). A window larger than
+/// `area` is made to fit.
 pub fn place(anchor: PhysicalAnchor, area: Rect, size: (i32, i32), margin: i32) -> Rect {
     let m = margin.max(0);
     let (w, h) = (size.0.clamp(1, (area.width() - m).max(1)), size.1.clamp(1, (area.height() - m).max(1)));

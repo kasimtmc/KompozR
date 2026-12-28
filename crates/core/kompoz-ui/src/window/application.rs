@@ -147,7 +147,8 @@ impl WindowPositionArgs for Alignment {
 /// it is clicked). X11: an undecorated utility window kept above, out of the taskbar and the pager, in the anchor's
 /// monitor's work area (the input focus set as the pointer enters). Windows: a `WS_POPUP` tool window, topmost, in
 /// the work area (made the foreground window as the mouse comes). macOS: a window at the pop-up menus' level (the key
-/// window, the app activated, as the pointer comes). Read as the window opens.
+/// window, the app activated, as the pointer comes). Read as the window opens: a window given, losing or changing its
+/// popup or its [`WindowLayer`] is opened again (one rule for the two roles).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct WindowPopup {
     pub anchor: Option<IntOffset>,
@@ -182,13 +183,16 @@ pub fn WindowPopup(
 ///   `Start` is the right and `TopEnd` the top left.
 /// - Physical, never flipped: `Left`, `Right` (along those edges), `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`.
 ///
-/// The direction is the one the window's content is laid out in (its `LocalLayoutDirection`); as it changes while the
-/// window is open, the window moves to the anchor it now names (it isn't opened again). `Top`, `Bottom`, `Start`,
-/// `End`, `Left` and `Right` can reserve space (`reserve_space`).
+/// The direction is the one at the `Window(…)` call site, as Compose Desktop's window takes it: a
+/// `LocalLayoutDirection` provided around the window, else the system's language (or `KOMPOZ_LAYOUT_DIRECTION`). One
+/// provided inside the window's content does not move the layer. As the direction changes while the window is open,
+/// the window moves to the anchor it now names (it isn't opened again). `Top`, `Bottom`, `Start`, `End`, `Left` and
+/// `Right` can reserve space (`reserve_space`).
 ///
 /// [`WindowLayer`]'s `margin` keeps the window off every edge it is attached to: a `Top` panel of an 8 dp margin is
 /// 8 dp from the screen's top, left and right edges; a corner is that far in from both its edges; `Fill` from all four;
 /// `Center` from none.
+// Adding a variant: extend `kompoz_platform::resolve_anchor` (its fallback is `Top`) and the platforms' placement.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 #[non_exhaustive]
 pub enum LayerAnchor {
@@ -223,8 +227,8 @@ pub enum LayerLevel {
     Overlay,
 }
 
-/// When a [`WindowLayer`] takes the keyboard: `None` never (a panel that is only clicked), `OnDemand` as it is clicked
-/// (a launcher's search field), `Exclusive` at once and until it closes (a lock screen).
+/// When a [`WindowLayer`] takes the keyboard: never with `LayerKeyboard::None` (a panel that is only clicked),
+/// `OnDemand` as it is clicked (a launcher's search field), `Exclusive` at once and until it closes (a lock screen).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum LayerKeyboard {
     None,
@@ -239,7 +243,7 @@ pub enum LayerKeyboard {
 /// as `keyboard` says. With `reserve_space` (an edge anchor only: `Top`, `Bottom`, `Start`, `End`, `Left`, `Right`) the
 /// other windows keep out of its thickness (its size across that edge), as of a panel's. The platform picks the
 /// screen. Built only through `WindowLayer(…)`. Its `on_close_request` is called as the Escape key goes unused in it
-/// where it takes the keyboard.
+/// where it takes the keyboard (not with `LayerKeyboard::None`; `OnDemand` once it is clicked).
 ///
 /// Wayland: a wlr-layer-shell surface (the layers' levels, anchors, margins, exclusive zone and keyboard interactivity
 /// as the protocol has them); where the compositor has no layer-shell (GNOME) a plain undecorated window of its own
@@ -248,9 +252,9 @@ pub enum LayerKeyboard {
 /// `reserve_space`. Windows: a `WS_POPUP` tool window, an appbar (`SHAppBarMessage`) for `reserve_space`, topmost for
 /// the levels above `Bottom`. macOS: a borderless window at a window level as `level` says (`Overlay` above the menu
 /// bar), out of the Dock and Mission Control; `reserve_space` has no system to ask and is ignored. Read as the window
-/// opens (given, taken away or changed, the window is opened again, as for a popup; its content's layout direction
-/// changing only moves it). It is not closed as the focus goes elsewhere (a popup's). A window can't be both a popup
-/// and a layer: `Window` panics given both.
+/// opens (given, taken away or changed, the window is opened again, as for a popup; a change of the layout direction
+/// at the `Window(…)` call, which a relative anchor follows, only moves it: [`LayerAnchor`]). It is not closed as the
+/// focus goes elsewhere (a popup's). A window can't be both a popup and a layer: `Window` panics given both.
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[non_exhaustive]
 pub struct WindowLayer {
@@ -470,8 +474,8 @@ pub struct WindowProperties {
     /// A tray icon's panel ([`WindowPopup`]; none: a window of its own). Read as it opens: given, taken away or
     /// changed, the window is opened again (as for `layer`).
     pub popup: Option<WindowPopup>,
-    /// A layer of the desktop ([`WindowLayer`]; none: a window of its own). Not with `popup`. Read as it opens: given, taken
-    /// away or changed, the window is opened again (as for `popup`).
+    /// A layer of the desktop ([`WindowLayer`]; none: a window of its own). Not with `popup`. Read as it opens: given,
+    /// taken away or changed, the window is opened again (as for `popup`).
     pub layer: Option<WindowLayer>,
     /// (stage 20) What the system draws behind the transparent window ([`WindowBackdrop`], KompozR's).
     pub backdrop: WindowBackdrop,

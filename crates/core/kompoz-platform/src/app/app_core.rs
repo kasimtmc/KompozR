@@ -1856,7 +1856,8 @@ impl<P: Platform> AppCore<P> {
                     if matches!(e, Event::KeyDown { .. }) { KeyEventType::KeyDown } else { KeyEventType::KeyUp };
                 let event = KeyEvent::with_code_point(key, r#type, code_point, modifiers);
                 let used = host.send_key_event(KeyEvent { from_soft_keyboard, ..event });
-                // Escape a popup's or a keyboard-taking layer's content left unused (no menu or field of its own took it) closes it.
+                // Escape a popup's or a keyboard-taking layer's content left unused (no menu or field of its own took
+                // it) closes it.
                 if !used && key == Key::Escape && r#type == KeyEventType::KeyDown && self.closes_on_escape() {
                     self.popup_close_requested();
                 }
