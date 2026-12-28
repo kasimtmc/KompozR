@@ -21,7 +21,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   settings write the same part (build/kompozr-manifest/AndroidManifest.xml, merged by app/build.gradle.kts), so
   `./gradlew` alone, Android Studio and CI build it too. Never `QUERY_ALL_PACKAGES`. The kompoz tool's side (its
   build without Gradle, `kompoz new --android`'s settings, `kompoz package android --check`) is on its branch
-  `s20-open-app`.
+  `s20-open-app`, pinned in xtask/kompoz-tool.toml (9e2a77c5: its showcase template follows these Gradle files).
 - The showcase names `com.android.settings` and opens it from the platform services section ("Ayarlar'ı aç");
   `cargo xtask android open-app-check` reads the APK's `<queries>` (aapt2), then runs the showcase's open-app check
   on a device (a package that isn't installed: `NotFound`; a name that isn't one: `Failed`; Settings: `Opened`, then
