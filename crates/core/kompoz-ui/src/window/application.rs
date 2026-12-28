@@ -173,8 +173,8 @@ pub fn WindowPopup(
     WindowPopup { anchor, dismiss_on_focus_loss, focus_on_hover }
 }
 
-/// Where a [`WindowLayer`] is attached on its screen, as Compose's `Alignment` and `AbsoluteAlignment` name a side: two
-/// sets of names, the layout direction's and the screen's.
+/// (stage 21, KompozR's own) Where a [`WindowLayer`] is attached on its screen, as Compose's `Alignment` and
+/// `AbsoluteAlignment` name a side: three sets of names, on no side, the layout direction's and the screen's.
 ///
 /// - On no side, the same in every direction: `Top` and `Bottom` stretch along that edge (the window's own size across
 ///   it), `Center` keeps the window's own size in the middle, `Fill` is the whole screen.
@@ -216,9 +216,9 @@ pub enum LayerAnchor {
     BottomRight,
 }
 
-/// How far in front a [`WindowLayer`] is, as the desktop's own layers are ordered: `Background` (a wallpaper) behind
-/// the windows' icons, `Bottom` behind the windows, `Top` (a panel) above them, `Overlay` (a launcher) above all of
-/// it, full-screen windows too.
+/// (stage 21, KompozR's own) How far in front a [`WindowLayer`] is, as the desktop's own layers are ordered:
+/// `Background` (a wallpaper) behind the windows' icons, `Bottom` behind the windows, `Top` (a panel) above them,
+/// `Overlay` (a launcher) above all of it, full-screen windows too.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum LayerLevel {
     Background,
@@ -228,8 +228,10 @@ pub enum LayerLevel {
     Overlay,
 }
 
-/// When a [`WindowLayer`] takes the keyboard: never with `LayerKeyboard::None` (a panel that is only clicked),
-/// `OnDemand` as it is clicked (a launcher's search field), `Exclusive` at once and until it closes (a lock screen).
+/// (stage 21, KompozR's own) When a [`WindowLayer`] takes the keyboard: never with `LayerKeyboard::None` (a panel
+/// that is only clicked), `OnDemand` as it is clicked (a launcher's search field), `Exclusive` as it opens (a lock
+/// screen) — and keeps it until it closes on Wayland's `Top` and `Overlay` layers only; elsewhere (Wayland's lower
+/// layers, X11, Windows, macOS) the user can click another window and take it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum LayerKeyboard {
     None,
@@ -238,24 +240,26 @@ pub enum LayerKeyboard {
     Exclusive,
 }
 
-/// A window shown as a layer of the desktop ([`Window`]'s `layer`): a panel, a launcher, an overlay. No title bar, no
-/// taskbar button; attached to `anchor` of a screen ([`LayerAnchor`]: a relative one flipped right to left), `margin`
-/// away from every edge it is attached to, in front or behind the other windows as `level` says, taking the keyboard
-/// as `keyboard` says. With `reserve_space` (an edge anchor only: `Top`, `Bottom`, `Start`, `End`, `Left`, `Right`) the
-/// other windows keep out of its thickness (its size across that edge), as of a panel's. The platform picks the
-/// screen. Built only through `WindowLayer(…)`. Its `on_close_request` is called as the Escape key goes unused in it
-/// where it takes the keyboard (not with `LayerKeyboard::None`; `OnDemand` once it is clicked).
+/// (stage 21, KompozR's own: Compose Desktop has no layers) A window shown as a layer of the desktop ([`Window`]'s
+/// `layer`): a panel, a launcher, an overlay. No title bar, no taskbar button; attached to `anchor` of a screen
+/// ([`LayerAnchor`]: a relative one flipped right to left), `margin` away from every edge it is attached to, in front
+/// or behind the other windows as `level` says, taking the keyboard as `keyboard` says. With `reserve_space` (an edge
+/// anchor only: `Top`, `Bottom`, `Start`, `End`, `Left`, `Right`) the other windows keep out of its thickness (its size
+/// across that edge), as of a panel's. The platform picks the screen. Built only through `WindowLayer(…)`. Its
+/// `on_close_request` is called as the Escape key goes unused in it where it takes the keyboard (not with
+/// `LayerKeyboard::None`; `OnDemand` once it is clicked).
 ///
 /// Wayland: a wlr-layer-shell surface (the layers' levels, anchors, margins, exclusive zone and keyboard interactivity
 /// as the protocol has them); where the compositor has no layer-shell (GNOME) a plain undecorated window of its own
-/// size, which cannot reserve space or keep in front. X11: an undecorated window of the dock type (a `Fill`,
-/// `Center` or corner one a plain undecorated one), kept above or below the others as `level` says, with a strut for
-/// `reserve_space`. Windows: a `WS_POPUP` tool window, an appbar (`SHAppBarMessage`) for `reserve_space`, topmost for
-/// the levels above `Bottom`. macOS: a borderless window at a window level as `level` says (`Overlay` above the menu
-/// bar), out of the Dock and Mission Control; `reserve_space` has no system to ask and is ignored. Read as the window
-/// opens (given, taken away or changed, the window is opened again, as for a popup; a change of the layout direction
-/// at the `Window(…)` call, which a relative anchor follows, only moves it: [`LayerAnchor`]). It is not closed as the
-/// focus goes elsewhere (a popup's). A window can't be both a popup and a layer: `Window` panics given both.
+/// size, which cannot reserve space or keep in front. X11: an undecorated window of the dock type on an edge whether
+/// or not it reserves (a `Fill`, `Center` or corner one of the utility type), kept above or below the others as
+/// `level` says, with a strut for `reserve_space`. Windows: a `WS_POPUP` tool window, an appbar (`SHAppBarMessage`)
+/// for `reserve_space`, topmost for the levels above `Bottom` (a `Top` appbar behind a full-screen app while one is
+/// up). macOS: a borderless window at a window level as `level` says (`Overlay` above the menu bar), out of the Dock
+/// and Mission Control; `reserve_space` has no system to ask and is ignored. Read as the window opens (given, taken
+/// away or changed, the window is opened again, as for a popup; a change of the layout direction at the `Window(…)`
+/// call, which a relative anchor follows, only moves it: [`LayerAnchor`]). It is not closed as the focus goes
+/// elsewhere (a popup's). A window can't be both a popup and a layer: `Window` panics given both.
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[non_exhaustive]
 pub struct WindowLayer {
@@ -280,7 +284,7 @@ impl Default for WindowLayer {
     }
 }
 
-/// A window shown as a layer of the desktop.
+/// (stage 21, KompozR's own) A window shown as a layer of the desktop.
 #[kompoz_runtime::named(type)]
 pub fn WindowLayer(
     #[default(LayerAnchor::Top)] anchor: LayerAnchor,
@@ -475,8 +479,8 @@ pub struct WindowProperties {
     /// A tray icon's panel ([`WindowPopup`]; none: a window of its own). Read as it opens: given, taken away or
     /// changed, the window is opened again (as for `layer`).
     pub popup: Option<WindowPopup>,
-    /// A layer of the desktop ([`WindowLayer`]; none: a window of its own). Not with `popup`. Read as it opens: given,
-    /// taken away or changed, the window is opened again (as for `popup`).
+    /// (stage 21, KompozR's own) A layer of the desktop ([`WindowLayer`]; none: a window of its own). Not with `popup`.
+    /// Read as it opens: given, taken away or changed, the window is opened again (as for `popup`).
     pub layer: Option<WindowLayer>,
     /// (stage 20) What the system draws behind the transparent window ([`WindowBackdrop`], KompozR's).
     pub backdrop: WindowBackdrop,
@@ -974,8 +978,8 @@ pub fn window_layout_direction(locals: &KompozitionLocalContext, system: LayoutD
 /// places handles of the app's own.
 /// `popup` makes it a tray icon's panel, at the point the icon was clicked ([`WindowPopup`]: no title bar, above the
 /// others, closed as Escape goes unused or the focus goes elsewhere).
-/// `layer` makes it a layer of the desktop instead ([`WindowLayer`]: a panel, a launcher, an overlay); given together
-/// with `popup` it panics (a window can't be both).
+/// `layer` (stage 21, KompozR's own) makes it a layer of the desktop instead ([`WindowLayer`]: a panel, a launcher,
+/// an overlay); given together with `popup` it panics (a window can't be both).
 /// (stage 20) `backdrop` (KompozR's) has the system blur what is behind a `transparent` window, where its content
 /// leaves it translucent ([`WindowBackdrop`]: a material behind all of the content — a decorated window's client
 /// area, the system's frame and title bar kept —, an undecorated one's corners its `corner_radius`; what the system

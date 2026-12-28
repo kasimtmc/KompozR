@@ -31,10 +31,17 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   Hyprland); başka yerlerde (GNOME) süssüz sıradan pencerelerdir.
 - (aşama 21) Katman pencereleri (`Window(layer = WindowLayer(…))`, aynı wlr-layer-shell), birleştiricide layer-shell
   yoksa (GNOME) kendi boyutunda süssüz sıradan bir pencere olarak açılır: yer ayıramaz, öne alınmış kalamaz, bir
-  kenara yapışamaz. Çıktıyı birleştirici seçer; pencere bir çıktı isteyemez. Yalnızca KDE Plasma'nın kwin'inde çalıştı
-  (görüntü testleri); layer-shell'li başka birleştiricilere bakılmadı.
+  kenara yapışamaz. Çıktıyı birleştirici seçer; pencere bir çıktı isteyemez. KDE Plasma'nın kwin'inde (görüntü
+  testleri) ve iç içe çalışan cosmic-comp 1.12'de (bir `Top` paneli ve süssüz saydam sıradan bir pencere, 2026-12-28)
+  çalıştı; oradaki bulanıklığa ve gerçek bir DRM oturumuna, layer-shell'li başka birleştiricilere (sway, Hyprland)
+  bakılmadı. Yer ayıran bir katmanın münhasır alanı (exclusive zone) kalınlığıdır: kenar boşluğunu birleştirici ekler,
+  öbür pencereler kalınlık + kenar boşluğu kadar uzak durur.
 - (aşama 21) Bir katman penceresinin `LayerKeyboard::OnDemand`'i wlr-layer-shell'in 4. sürümünü ister: daha eski bir
-  birleştiricide münhasır (exclusive) olarak istenir, yani katman klavyeyi yalnızca tıklanınca değil, açılırken de alır.
+  birleştiricide münhasır (exclusive) olarak istenir, yani `Top` ya da `Overlay` bir katman klavyeyi açılırken alır ve
+  kapanana dek tutar (öbür pencereler o arada tuş almaz). Varsayılan `WindowLayer()` `OnDemand`'dir: böyle bir panele
+  `LayerKeyboard::None` verin.
+- (aşama 21) `LayerKeyboard::Exclusive` klavyeyi katman kapanana dek yalnızca `Top` ve `Overlay` katmanlarında tutar
+  (protokolün kuralı); `Bottom` ve `Background`'da birleştirici odağı öbür pencerelerdeki gibi taşıyabilir.
 - Bir `MenuBar` masaüstünün genel menüsüne yalnızca KDE Plasma'da (onun appmenu protokolüyle) gider, başka
   masaüstlerinde gitmez.
 - Giriş yöntemleri zengin içerik (resim, dosya) gönderemez: text-input-v3 yalnızca metin taşır.
@@ -63,10 +70,16 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   libinput sürücüsü olaylara gönderdiği anın zamanını verir, libinput'un beklettiği ilk dokunuşun bırakılışı sonraki
   basılışın zamanını alır, Compose'un 40 ms'lik çift dokunma alt süresinin altında kalır. Wayland'de bileşikçinin
   zamanları dokunuşların kendi zamanlarıdır ve bu bir çift tıklamadır.
-- (aşama 21) Bir katman penceresi (`Window(layer = …)`) yer ayırdığı yerde bir dock penceresi (`_NET_WM_STRUT_PARTIAL`
-  ile), yoksa süssüz bir yardımcı (utility) penceredir; RandR'ın birincil monitöründedir. Pencere yöneticisinin strut'ı,
-  `Background` ve `Bottom`'ı (öbürlerinin arkasında) nasıl ele aldığına yalnızca XWayland altında bakıldı, Xorg'da elle
-  bakılmadı. Yeniden boyutlandırılamayan bir katman penceresinin yeri için boyut ipuçları ayarlanmaz.
+- (aşama 21) Bir kenardaki (`Top`, `Bottom`, `Start`, `End`, `Left`, `Right`) katman penceresi (`Window(layer = …)`)
+  yer ayırsın ayırmasın bir dock penceresidir (ayırdığı yerde `_NET_WM_STRUT_PARTIAL` ile); köşedeki, `Center` ya da
+  `Fill` olan süssüz bir yardımcı (utility) penceredir. RandR'ın birincil monitöründedir, çalışma alanına
+  (`_NET_WORKAREA`) değil bütün monitöre göre yerleşir: aynı kenardaki masaüstü panelinin üstüne biner, aynı kenarda
+  yer ayıran iki katman üst üste dizilmez. X11'de yalnızca iki düzey vardır: `Top` ve `Overlay` ikisi de
+  `_NET_WM_STATE_ABOVE`, `Background` ve `Bottom` ikisi de `_NET_WM_STATE_BELOW`'dur. Klavye: `Exclusive` açılırken
+  etkinleştirilir (`_NET_ACTIVE_WINDOW`), `OnDemand` eşlenirken odak almaz (`_NET_WM_USER_TIME` 0), `None` hiç almaz
+  (WM_HINTS'te giriş kapalı); yine de bir pencere yöneticisi bir dock'a odağı vermeyebilir ve kullanıcı başka bir
+  pencereye tıklayarak odağı `Exclusive` bir katmandan alabilir. Pencere yöneticisinin strut'ı, düzeyleri ve odağı
+  nasıl ele aldığına yalnızca XWayland altında bakıldı, Xorg'da elle bakılmadı.
 
 ## Windows
 
@@ -111,10 +124,13 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
 - (aşama 21) Bir katman penceresi (`Window(layer = …)`) `WS_EX_TOOLWINDOW` bir penceredir; yer ayırdığı yerde bir
   AppBar'dır (`ABM_NEW`, `ABM_SETPOS`, `ABM_REMOVE`), birincil monitördedir. `Background` ve `Bottom` ikisi de
   `HWND_BOTTOM`'dadır (Windows'ta masaüstü simgeleriyle pencereler arasında bir katman yoktur), `Overlay` yalnızca en
-  üstte (topmost) olur: görev çubuğununkinin üstünde bir düzey yoktur. AppBar'ın davranışı birim testleriyle ve wine
-  altında bir çalıştırmayla (açılır, görülecek appbar yoktur) sınandı, gerçek bir PC'de sınanmadı: süreç öldürülünce
-  (ABM_REMOVE çalışmaz) panelin çalışma alanı, aynı kenardaki görev çubuğu, çözünürlük ve ölçek değişimleri
-  `examples/layer-panel`'in README'sinde elle denemek için yazılıdır.
+  üstte (topmost) olur: görev çubuğununkinin üstünde bir düzey yoktur. Yer ayıran (AppBar olan) bir `Top` katmanı tam
+  ekran bir uygulama açıkken onun arkasına geçer (`ABN_FULLSCREENAPP`), sonra yine en üstte olur; yer ayırmayan birine
+  kabuk bunu bildirmez, o tam ekran uygulamaların (çerçevesiz bir video, bir oyun) üstünde kalır, `Overlay` gibi.
+  `Exclusive` klavyeyi katman açılırken alır; kullanıcı başka bir pencereye tıklayarak onu alabilir. AppBar'ın davranışı
+  birim testleriyle ve wine altında bir çalıştırmayla (açılır, görülecek appbar yoktur) sınandı, gerçek bir PC'de
+  sınanmadı: süreç öldürülünce (ABM_REMOVE çalışmaz) panelin çalışma alanı, aynı kenardaki görev çubuğu, çözünürlük ve
+  ölçek değişimleri `examples/layer-panel`'in README'sinde elle denemek için yazılıdır.
 
 ## macOS
 
@@ -147,9 +163,10 @@ hiç çalışmadı.
   uygulamaları kenarından uzak tutması için bir API yoktur, bu yüzden büyütülmüş pencereler panelin alanını örtebilir
   (`Top` düzeyindeki panel onların üstünde kalır ama onlar küçültülmez). `Background` ya da `Bottom` bir katman uygulama
   pencerelerinin altındadır ve onların altında kalabilir; `LayerKeyboard::None` olan bir pencere hiç anahtar pencere
-  olmaz. Ekranlar değişince (çözünürlük, Dock boyutu) katman yeniden yerleştirilir, ama kendini gizleyip gösteren bir
-  Dock geç izlenebilir. Başka bir uygulamanın tam ekran çalışma alanında gösterilmez (`FullScreenAuxiliary` yok);
-  `Overlay` tam ekran bir uygulamanın üstünde görünmeyebilir. Gerçek bir Mac'te hiç çalıştırılmadı.
+  olmaz; `Exclusive` olan açılırken anahtar penceredir, ama kullanıcı başka bir pencereye tıklayarak bunu alabilir.
+  Ekranlar değişince (çözünürlük, Dock boyutu) katman yeniden yerleştirilir, ama kendini gizleyip gösteren bir Dock geç
+  izlenebilir. Başka bir uygulamanın tam ekran çalışma alanında gösterilmez (`FullScreenAuxiliary` yok); `Overlay` tam
+  ekran bir uygulamanın üstünde görünmeyebilir. Gerçek bir Mac'te hiç çalıştırılmadı.
 
 ## Android
 

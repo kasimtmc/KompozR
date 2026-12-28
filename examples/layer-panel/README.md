@@ -30,7 +30,7 @@ A value that is not accepted ends the program with exit code 2 and a line naming
 
 - Wayland with wlr-layer-shell (KDE Plasma, Sway, Hyprland, cosmic-comp): a layer surface. Without it (GNOME): a plain
   undecorated window; it opens, it does not reserve space.
-- X11: a dock window (reserving) or a utility window, with a strut.
+- X11: a dock window on an edge (with a strut where it reserves), a utility window in a corner, the middle or `Fill`.
 - Windows, macOS: see docs/limits.md and the guide's part 10 ("Layer windows: panels and launchers").
 - A plain transparent undecorated window, to compare with a layer one: `LAYER_ANCHOR=none LAYER_TRANSPARENT=1`.
 
@@ -61,6 +61,9 @@ Checks (the panel is the light strip):
 7. `LAYER_RESERVE=0`: no space reserved, a maximized window goes under the strip. `LAYER_LEVEL=bottom
    LAYER_RESERVE=0`: the strip is behind the other windows, and clicking it must not bring it in front of them.
    `LAYER_LEVEL=overlay`: in front of everything (topmost; a full-screen window too is not promised).
+   With the strip reserving (`LAYER_RESERVE=1`, the `Top` level), play a video full screen in a browser: the strip
+   goes behind it, and is in front again as the video leaves full screen (`ABN_FULLSCREENAPP`). Without reserving it
+   stays in front of the video (docs/limits.md).
 8. Margin: `LAYER_MARGIN=8`: the strip sits 8 dp in from the top, left and right of the screen, and the work area
    shrinks by the strip's height plus 8 dp.
 9. **Apps**, then click the launcher: its keyboard focus is taken on the click; typing goes to it. Escape closes it.

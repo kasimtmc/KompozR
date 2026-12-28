@@ -19,14 +19,17 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `BottomRight`: never flipped). The direction is the one at the `Window(…)` call; as it changes, the window moves
   without opening again. The `margin` applies from every edge the layer is anchored to (a top panel of 8 dp is 8 dp in
   from the top, left and right).
-- Wayland: a wlr-layer-shell surface (a plain undecorated window where the compositor has none, GNOME's); X11: a dock
-  window with `_NET_WM_STRUT_PARTIAL` where it reserves space, else a utility window; Windows: a tool window, an
-  AppBar where it reserves space (`Background` and `Bottom` are both `HWND_BOTTOM`, `Overlay` only topmost); macOS: a
-  window level on every space, no space reserved. The platforms' limits are in docs/limits.md; the guide's part 10 has
+- Wayland: a wlr-layer-shell surface (a plain undecorated window where the compositor has none, GNOME's), its
+  exclusive zone the thickness (the compositor adds the margin); X11: a dock window on an edge (with
+  `_NET_WM_STRUT_PARTIAL` where it reserves space), a utility window in a corner, the middle or `Fill`; Windows: a tool
+  window, an AppBar where it reserves space (`Background` and `Bottom` are both `HWND_BOTTOM`, `Overlay` only topmost,
+  a reserving `Top` panel behind a full-screen app); macOS: a window level on every space, no space reserved. Only
+  `Exclusive` takes the keyboard as the layer opens, and only Wayland's top and overlay layers keep it until it
+  closes. The platforms' limits are in docs/limits.md; the guide's part 10 has
   the section "Layer windows: panels and launchers". `examples/layer-panel` is a panel and a launcher, Rust and
   Kotlin, set from the environment (README.md says how to try each case).
-- `kompoz_platform`: `WindowSpec::layer` (`LayerSpec`, `PhysicalAnchor`, `resolve_anchor`), `Platform::place_layer`;
-  fields added to `WindowProperties` and `WindowSpec` are in xtask/api-breaks.txt.
+- `kompoz_platform`: `WindowSpec::layer` (`LayerSpec`, `PhysicalAnchor`, `resolve_anchor`), `Platform::place_layer`,
+  the headless window's `layer` and `layer_placed`.
 
 ## [0.5.0] - 2026-12-28
 
