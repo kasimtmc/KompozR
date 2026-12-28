@@ -32,7 +32,7 @@ use kompoz_ui::draganddrop::{DragAndDropTransferAction, PlatformDragAndDrop};
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState, ViewConfiguration};
-use kompoz_ui::window::{WindowBackdrop, WindowId, WindowLayer, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{AnyThread, MainThreadMarker, Message};
@@ -117,7 +117,7 @@ pub struct WindowState {
     /// The window a tray icon's panel (`WindowSpec::popup`): placed at its anchor, the key window on hover if it says.
     popup: Cell<Option<WindowPopup>>,
     /// The window a layer window (`WindowSpec::layer`): placed on the primary screen's visible part by its anchor.
-    layer: Cell<Option<WindowLayer>>,
+    layer: Cell<Option<crate::app::LayerSpec>>,
     /// The pointer's last place (a drop's leaving is told there).
     last_point: Cell<(f32, f32)>,
     /// The mouse's buttons pressed on the view: what a release another tracking loop took (a menu's, a modal
@@ -1816,6 +1816,14 @@ impl Platform for MacWindow {
     fn set_always_on_top(&mut self, on_top: bool) {
         if let Some(window) = self.window() {
             window.setLevel(if on_top { NSFloatingWindowLevel } else { NSNormalWindowLevel });
+        }
+    }
+
+    /// A layer window put where its layer now says (its content's layout direction changed), the window kept.
+    fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
+        if self.state.layer.get().is_some() {
+            self.state.layer.set(Some(*layer));
+            self.place_layer_window();
         }
     }
 

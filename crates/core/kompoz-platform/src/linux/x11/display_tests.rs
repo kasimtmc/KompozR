@@ -380,8 +380,8 @@ fn a_layer_window_is_a_dock_with_its_strut() {
     if !enabled() {
         return;
     }
-    use crate::app::WindowSpec;
-    use kompoz_graphics::Dp;
+    use crate::app::{LayerSpec, PhysicalAnchor, WindowSpec};
+    use kompoz_graphics::{Dp, LayoutDirection};
     use kompoz_ui::window::{LayerAnchor, LayerKeyboard, LayerLevel, WindowLayer};
     let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
     let d = p.shared.display.clone();
@@ -392,7 +392,7 @@ fn a_layer_window_is_a_dock_with_its_strut() {
     layer.keyboard = LayerKeyboard::None;
     layer.reserve_space = true;
     let mut spec = WindowSpec::main("Bar", Dp(200.0), Dp(36.0));
-    spec.layer = Some(layer);
+    spec.layer = Some(LayerSpec::resolved(&layer, LayoutDirection::Ltr));
     p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the bar opened");
     let window = p.window();
     let longs = |window, property| d.property(window, property, false).map(|v| v.longs()).unwrap_or_default();
@@ -429,7 +429,7 @@ fn a_layer_window_is_a_dock_with_its_strut() {
     corner.level = LayerLevel::Bottom;
     corner.reserve_space = true;
     let mut spec = WindowSpec::main("Widget", Dp(300.0), Dp(200.0));
-    spec.layer = Some(corner);
+    spec.layer = Some(LayerSpec::resolved(&corner, LayoutDirection::Ltr));
     p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the widget opened");
     let window = p.window();
     assert_eq!(longs(window, a._NET_WM_WINDOW_TYPE), [a._NET_WM_WINDOW_TYPE_UTILITY as c_long]);
@@ -439,6 +439,12 @@ fn a_layer_window_is_a_dock_with_its_strut() {
     );
     assert!(longs(window, a._NET_WM_STRUT_PARTIAL).is_empty(), "no room reserved at a corner");
     assert_eq!(p.win.position, (monitor.right - 300, monitor.bottom - 200));
+    // Its content laid out right to left now: its end the bottom left, the window moved there (not made again).
+    let rtl = LayerSpec::resolved(&corner, LayoutDirection::Rtl);
+    assert_eq!(rtl.anchor, PhysicalAnchor::BottomLeft);
+    p.place_layer(&rtl);
+    assert_eq!(p.window(), window, "the same window");
+    assert_eq!(p.win.position, (monitor.left, monitor.bottom - 200));
     p.close_window();
 }
 

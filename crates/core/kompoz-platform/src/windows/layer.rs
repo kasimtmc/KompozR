@@ -7,22 +7,22 @@
 #![allow(unsafe_code)]
 
 use super::sys::{Hwnd, Rect};
+use crate::app::PhysicalAnchor;
 use ::windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use ::windows::Win32::UI::Shell::{
     ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, APPBARDATA,
     SHAppBarMessage,
 };
-use kompoz_ui::window::LayerAnchor;
 use std::ffi::c_void;
 
 /// The screen edge (`ABE_*`) a layer anchored at `anchor` can reserve room along: the edge anchors', none for the
 /// corners, `Center` and `Fill` (which cannot reserve space).
-pub fn appbar_edge(anchor: LayerAnchor) -> Option<u32> {
+pub fn appbar_edge(anchor: PhysicalAnchor) -> Option<u32> {
     match anchor {
-        LayerAnchor::Top => Some(ABE_TOP),
-        LayerAnchor::Bottom => Some(ABE_BOTTOM),
-        LayerAnchor::Left => Some(ABE_LEFT),
-        LayerAnchor::Right => Some(ABE_RIGHT),
+        PhysicalAnchor::Top => Some(ABE_TOP),
+        PhysicalAnchor::Bottom => Some(ABE_BOTTOM),
+        PhysicalAnchor::Left => Some(ABE_LEFT),
+        PhysicalAnchor::Right => Some(ABE_RIGHT),
         _ => None,
     }
 }
@@ -39,24 +39,24 @@ pub fn edge_strip(edge: u32, area: Rect, thickness: i32) -> Rect {
 
 /// Where a layer anchored at `anchor` goes in `area` (px), its own size `size` (width, height) and `margin` away from
 /// the edges it is attached to: an edge anchor stretches along its edge (the window's size across it), a corner and
-/// `Center` keep the window's size, `Fill` is all of `area`. "Start" is the left, "End" the right. A window larger
-/// than `area` is made to fit.
-pub fn place(anchor: LayerAnchor, area: Rect, size: (i32, i32), margin: i32) -> Rect {
+/// `Center` keep the window's size, `Fill` is all of `area`. The anchor is a physical one (a relative one resolved
+/// by the content's layout direction in the app core). A window larger than `area` is made to fit.
+pub fn place(anchor: PhysicalAnchor, area: Rect, size: (i32, i32), margin: i32) -> Rect {
     let m = margin.max(0);
     let (w, h) = (size.0.clamp(1, (area.width() - m).max(1)), size.1.clamp(1, (area.height() - m).max(1)));
     let (left, top, right, bottom) = (area.left + m, area.top + m, area.right - m, area.bottom - m);
     let (cx, cy) = (area.left + (area.width() - w) / 2, area.top + (area.height() - h) / 2);
     let (x, y, w, h) = match anchor {
-        LayerAnchor::Top => (left, top, right - left, h),
-        LayerAnchor::Bottom => (left, bottom - h, right - left, h),
-        LayerAnchor::Left => (left, top, w, bottom - top),
-        LayerAnchor::Right => (right - w, top, w, bottom - top),
-        LayerAnchor::TopStart => (left, top, w, h),
-        LayerAnchor::TopEnd => (right - w, top, w, h),
-        LayerAnchor::BottomStart => (left, bottom - h, w, h),
-        LayerAnchor::BottomEnd => (right - w, bottom - h, w, h),
-        LayerAnchor::Center => (cx, cy, w, h),
-        LayerAnchor::Fill => (left, top, right - left, bottom - top),
+        PhysicalAnchor::Top => (left, top, right - left, h),
+        PhysicalAnchor::Bottom => (left, bottom - h, right - left, h),
+        PhysicalAnchor::Left => (left, top, w, bottom - top),
+        PhysicalAnchor::Right => (right - w, top, w, bottom - top),
+        PhysicalAnchor::TopLeft => (left, top, w, h),
+        PhysicalAnchor::TopRight => (right - w, top, w, h),
+        PhysicalAnchor::BottomLeft => (left, bottom - h, w, h),
+        PhysicalAnchor::BottomRight => (right - w, bottom - h, w, h),
+        PhysicalAnchor::Center => (cx, cy, w, h),
+        PhysicalAnchor::Fill => (left, top, right - left, bottom - top),
     };
     Rect { left: x, top: y, right: x + w.max(1), bottom: y + h.max(1) }
 }
@@ -116,17 +116,17 @@ mod tests {
 
     #[test]
     fn appbar_edges_match_anchors() {
-        assert_eq!(appbar_edge(LayerAnchor::Top), Some(ABE_TOP));
-        assert_eq!(appbar_edge(LayerAnchor::Bottom), Some(ABE_BOTTOM));
-        assert_eq!(appbar_edge(LayerAnchor::Left), Some(ABE_LEFT));
-        assert_eq!(appbar_edge(LayerAnchor::Right), Some(ABE_RIGHT));
+        assert_eq!(appbar_edge(PhysicalAnchor::Top), Some(ABE_TOP));
+        assert_eq!(appbar_edge(PhysicalAnchor::Bottom), Some(ABE_BOTTOM));
+        assert_eq!(appbar_edge(PhysicalAnchor::Left), Some(ABE_LEFT));
+        assert_eq!(appbar_edge(PhysicalAnchor::Right), Some(ABE_RIGHT));
         for anchor in [
-            LayerAnchor::Center,
-            LayerAnchor::Fill,
-            LayerAnchor::TopStart,
-            LayerAnchor::TopEnd,
-            LayerAnchor::BottomStart,
-            LayerAnchor::BottomEnd,
+            PhysicalAnchor::Center,
+            PhysicalAnchor::Fill,
+            PhysicalAnchor::TopLeft,
+            PhysicalAnchor::TopRight,
+            PhysicalAnchor::BottomLeft,
+            PhysicalAnchor::BottomRight,
         ] {
             assert_eq!(appbar_edge(anchor), None, "{anchor:?}");
         }
@@ -144,34 +144,34 @@ mod tests {
     #[test]
     fn edge_anchors_stretch_along_their_edge() {
         let work = r(100, 50, 1100, 850); // (a monitor not at the origin, a taskbar on its top)
-        assert_eq!(place(LayerAnchor::Top, work, (10, 36), 0), r(100, 50, 1100, 86));
-        assert_eq!(place(LayerAnchor::Bottom, work, (10, 36), 4), r(104, 810, 1096, 846));
-        assert_eq!(place(LayerAnchor::Left, work, (60, 10), 0), r(100, 50, 160, 850));
-        assert_eq!(place(LayerAnchor::Right, work, (60, 10), 4), r(1036, 54, 1096, 846));
+        assert_eq!(place(PhysicalAnchor::Top, work, (10, 36), 0), r(100, 50, 1100, 86));
+        assert_eq!(place(PhysicalAnchor::Bottom, work, (10, 36), 4), r(104, 810, 1096, 846));
+        assert_eq!(place(PhysicalAnchor::Left, work, (60, 10), 0), r(100, 50, 160, 850));
+        assert_eq!(place(PhysicalAnchor::Right, work, (60, 10), 4), r(1036, 54, 1096, 846));
     }
 
     #[test]
     fn corners_and_center_keep_the_windows_size() {
         let work = r(0, 0, 1000, 800);
-        assert_eq!(place(LayerAnchor::TopStart, work, (200, 100), 8), r(8, 8, 208, 108));
-        assert_eq!(place(LayerAnchor::TopEnd, work, (200, 100), 8), r(792, 8, 992, 108));
-        assert_eq!(place(LayerAnchor::BottomStart, work, (200, 100), 8), r(8, 692, 208, 792));
-        assert_eq!(place(LayerAnchor::BottomEnd, work, (200, 100), 8), r(792, 692, 992, 792));
-        assert_eq!(place(LayerAnchor::Center, work, (200, 100), 8), r(400, 350, 600, 450));
+        assert_eq!(place(PhysicalAnchor::TopLeft, work, (200, 100), 8), r(8, 8, 208, 108));
+        assert_eq!(place(PhysicalAnchor::TopRight, work, (200, 100), 8), r(792, 8, 992, 108));
+        assert_eq!(place(PhysicalAnchor::BottomLeft, work, (200, 100), 8), r(8, 692, 208, 792));
+        assert_eq!(place(PhysicalAnchor::BottomRight, work, (200, 100), 8), r(792, 692, 992, 792));
+        assert_eq!(place(PhysicalAnchor::Center, work, (200, 100), 8), r(400, 350, 600, 450));
     }
 
     #[test]
     fn a_reserved_strip_holds_the_window_and_its_margin() {
         // (a 36 px panel 4 px in from the top: the strip is 40 px thick)
         let strip = edge_strip(ABE_TOP, r(0, 0, 1000, 800), 40);
-        assert_eq!(place(LayerAnchor::Top, strip, (10, 36), 4), r(4, 4, 996, 40));
+        assert_eq!(place(PhysicalAnchor::Top, strip, (10, 36), 4), r(4, 4, 996, 40));
     }
 
     #[test]
     fn fill_covers_the_area_less_the_margin_and_a_large_window_fits() {
         let screen = r(0, 0, 1000, 800);
-        assert_eq!(place(LayerAnchor::Fill, screen, (10, 10), 0), screen);
-        assert_eq!(place(LayerAnchor::Fill, screen, (10, 10), 5), r(5, 5, 995, 795));
-        assert_eq!(place(LayerAnchor::Center, screen, (5000, 5000), 0), screen);
+        assert_eq!(place(PhysicalAnchor::Fill, screen, (10, 10), 0), screen);
+        assert_eq!(place(PhysicalAnchor::Fill, screen, (10, 10), 5), r(5, 5, 995, 795));
+        assert_eq!(place(PhysicalAnchor::Center, screen, (5000, 5000), 0), screen);
     }
 }

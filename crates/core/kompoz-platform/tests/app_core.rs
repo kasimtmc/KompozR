@@ -24,8 +24,8 @@ use kompoz_lifecycle::{
 };
 use kompoz_platform::headless::{EventQueue, HeadlessPlatform, HeadlessShared, headless_windows, run_core};
 use kompoz_platform::{
-    AppConfig, AppContent, AppCore, AppWindows, Event, GpuPriority, Metrics, MouseButton, PipChange, PipWindow,
-    Platform, PresentThread, TitleBar, WindowAction, WindowButton, WindowSpec,
+    AppConfig, AppContent, AppCore, AppWindows, Event, GpuPriority, LayerSpec, Metrics, MouseButton, PhysicalAnchor,
+    PipChange, PipWindow, Platform, PresentThread, TitleBar, WindowAction, WindowButton, WindowSpec, resolve_anchor,
 };
 use kompoz_runtime::*;
 use kompoz_ui::KompozHost;
@@ -1983,6 +1983,11 @@ fn rounds(windows: &mut AppWindows<HeadlessPlatform>, queue: &Arc<EventQueue>, n
     }
 }
 
+/// `layer` as the platform is given it, its content laid out left to right (its anchors here are on no side).
+fn given(layer: WindowLayer) -> LayerSpec {
+    LayerSpec::resolved(&layer, LayoutDirection::Ltr)
+}
+
 /// `Window(layer = …)`: the platform is given the layer as the app asked for it.
 fn a_layer_window_reaches_the_platform() {
     let asked = named_args!(WindowLayer(anchor = LayerAnchor::Bottom, reserve_space = true));
@@ -1990,7 +1995,7 @@ fn a_layer_window_reaches_the_platform() {
     let (mut windows, shared, queue) = layer_app(&layer);
     rounds(&mut windows, &queue, 3);
     let panel = shared.window_titled("Layer").expect("the layer window opened");
-    assert_eq!(panel.layer, Some(asked), "the platform was given the layer");
+    assert_eq!(panel.layer, Some(given(asked)), "the platform was given the layer");
     assert_eq!(panel.popup, None);
 }
 
@@ -2001,12 +2006,12 @@ fn changing_the_layer_reopens_the_window() {
     let layer = mutable_state_of(Some(first));
     let (mut windows, shared, queue) = layer_app(&layer);
     rounds(&mut windows, &queue, 3);
-    assert_eq!(shared.window_titled("Layer").map(|w| w.layer), Some(Some(first)));
+    assert_eq!(shared.window_titled("Layer").map(|w| w.layer), Some(Some(given(first))));
     let second = named_args!(WindowLayer(anchor = LayerAnchor::Top));
     layer.set(Some(second));
     rounds(&mut windows, &queue, 4);
     let panel = shared.window_titled("Layer").expect("the window is open again");
-    assert_eq!(panel.layer, Some(second), "opened again with the new layer");
+    assert_eq!(panel.layer, Some(given(second)), "opened again with the new layer");
     assert_eq!(shared.windows().len(), 1, "closed, not kept beside the new one");
     layer.set(None);
     rounds(&mut windows, &queue, 4);
@@ -2129,7 +2134,7 @@ fn a_changed_role_opens_the_window_again_not_ending_it() {
         app.layer.set(l);
         app.popup.set(p);
         rounds(&mut windows, &queue, 4);
-        assert_eq!(seen(), Some((p, l)), "step {i}: the platform was given the role");
+        assert_eq!(seen(), Some((p, l.map(given))), "step {i}: the platform was given the role");
         assert_eq!(app.makes.get(), 2 + i as u32, "step {i}: opened again once");
         assert!(!windows.quitting(), "step {i}: the app goes on");
         assert!(!state.exists(), "step {i}: no state written, as a quit does");
@@ -2154,7 +2159,7 @@ fn a_changed_request_is_tried_again_where_the_window_couldnt_be_opened() {
     app.layer.set(Some(named_args!(WindowLayer(anchor = LayerAnchor::Bottom))));
     rounds(&mut windows, &queue, 4);
     let opened = shared.window_titled("Role").expect("the changed request was tried again");
-    assert_eq!(opened.layer.map(|l| l.anchor), Some(LayerAnchor::Bottom));
+    assert_eq!(opened.layer.map(|l| l.anchor), Some(PhysicalAnchor::Bottom));
     assert_eq!(app.makes.get(), 1);
 }
 
@@ -2184,6 +2189,90 @@ fn escape_closes_a_layer_that_takes_the_keyboard() {
     }
 }
 
+/// A layer's relative anchors (`Start`, `End` and the corners named by them) follow its content's layout direction:
+/// `Start` is the left in a left-to-right layout, the right in a right-to-left one. The physical ones (`Left`,
+/// `TopRight` …) and those on no side (`Top`, `Bottom`, `Center`, `Fill`) are the same in both.
+fn relative_anchors_follow_the_layout_direction() {
+    use LayoutDirection::{Ltr, Rtl};
+    assert_eq!(resolve_anchor(LayerAnchor::TopStart, Ltr), PhysicalAnchor::TopLeft);
+    assert_eq!(resolve_anchor(LayerAnchor::End, Ltr), PhysicalAnchor::Right);
+    assert_eq!(resolve_anchor(LayerAnchor::TopStart, Rtl), PhysicalAnchor::TopRight);
+    assert_eq!(resolve_anchor(LayerAnchor::Start, Rtl), PhysicalAnchor::Right);
+    assert_eq!(resolve_anchor(LayerAnchor::BottomEnd, Rtl), PhysicalAnchor::BottomLeft);
+    // Every relative anchor, in both directions.
+    let relative = [
+        (LayerAnchor::Start, PhysicalAnchor::Left, PhysicalAnchor::Right),
+        (LayerAnchor::End, PhysicalAnchor::Right, PhysicalAnchor::Left),
+        (LayerAnchor::TopStart, PhysicalAnchor::TopLeft, PhysicalAnchor::TopRight),
+        (LayerAnchor::TopEnd, PhysicalAnchor::TopRight, PhysicalAnchor::TopLeft),
+        (LayerAnchor::BottomStart, PhysicalAnchor::BottomLeft, PhysicalAnchor::BottomRight),
+        (LayerAnchor::BottomEnd, PhysicalAnchor::BottomRight, PhysicalAnchor::BottomLeft),
+    ];
+    for (anchor, ltr, rtl) in relative {
+        assert_eq!((resolve_anchor(anchor, Ltr), resolve_anchor(anchor, Rtl)), (ltr, rtl), "{anchor:?}");
+    }
+    // The physical ones and those on no side: never flipped.
+    let fixed = [
+        (LayerAnchor::Top, PhysicalAnchor::Top),
+        (LayerAnchor::Bottom, PhysicalAnchor::Bottom),
+        (LayerAnchor::Center, PhysicalAnchor::Center),
+        (LayerAnchor::Fill, PhysicalAnchor::Fill),
+        (LayerAnchor::Left, PhysicalAnchor::Left),
+        (LayerAnchor::Right, PhysicalAnchor::Right),
+        (LayerAnchor::TopLeft, PhysicalAnchor::TopLeft),
+        (LayerAnchor::TopRight, PhysicalAnchor::TopRight),
+        (LayerAnchor::BottomLeft, PhysicalAnchor::BottomLeft),
+        (LayerAnchor::BottomRight, PhysicalAnchor::BottomRight),
+    ];
+    for (anchor, physical) in fixed {
+        assert_eq!((resolve_anchor(anchor, Ltr), resolve_anchor(anchor, Rtl)), (physical, physical), "{anchor:?}");
+    }
+}
+
+/// The platform sees a layer's anchor resolved by its content's layout direction: a `TopStart` layer whose content is
+/// laid out right to left is at the top right (and, the control, at the top left left to right).
+fn a_layer_reaches_the_platform_resolved() {
+    for (direction, expected) in [("rtl", PhysicalAnchor::TopRight), ("ltr", PhysicalAnchor::TopLeft)] {
+        let layer = named_args!(WindowLayer(anchor = LayerAnchor::TopStart, margin = Dp(8.0)));
+        let (mut windows, shared, queue, _app) = role_app(None, 0, Some(layer));
+        shared.set_option("KOMPOZ_LAYOUT_DIRECTION", direction);
+        rounds(&mut windows, &queue, 3);
+        let given = shared.window_titled("Role").expect("opened").layer.expect("as a layer");
+        assert_eq!(given.anchor, expected, "{direction}");
+        assert_eq!(given.margin, Dp(8.0), "{direction}: the rest as the app asked");
+    }
+}
+
+/// The layout direction changing while a layer is open moves it, the window kept (not opened again: it is no new
+/// role): the platform is asked once to place it again at the anchor the new direction resolves to.
+fn a_direction_change_moves_the_layer_without_reopening() {
+    let layer = named_args!(WindowLayer(anchor = LayerAnchor::Start, reserve_space = true));
+    let (mut windows, shared, queue, app) = role_app(None, 0, Some(layer));
+    shared.set_option("KOMPOZ_LAYOUT_DIRECTION", "ltr");
+    rounds(&mut windows, &queue, 3);
+    let (id, opened) = shared.windows().into_iter().find(|(_, w)| w.title == "Role").expect("opened");
+    assert_eq!(opened.layer.map(|l| l.anchor), Some(PhysicalAnchor::Left));
+    assert_eq!((opened.layer_placed, app.makes.get()), (0, 1));
+    shared.set_option("KOMPOZ_LAYOUT_DIRECTION", "rtl");
+    queue.post_to(id, Event::MetricsChanged);
+    rounds(&mut windows, &queue, 3);
+    let now = shared.windows();
+    assert_eq!(now.keys().copied().collect::<Vec<_>>(), [id], "the same window, alone");
+    let moved = &now[&id];
+    assert_eq!(moved.layer.map(|l| l.anchor), Some(PhysicalAnchor::Right), "placed at the new direction's start");
+    assert_eq!(moved.layer_placed, 1, "placed again once");
+    assert_eq!(app.makes.get(), 1, "not opened again");
+    // Nothing changed: not placed again.
+    rounds(&mut windows, &queue, 3);
+    assert_eq!(shared.windows()[&id].layer_placed, 1);
+    // And back.
+    shared.set_option("KOMPOZ_LAYOUT_DIRECTION", "ltr");
+    queue.post_to(id, Event::MetricsChanged);
+    rounds(&mut windows, &queue, 3);
+    let back = &shared.windows()[&id];
+    assert_eq!((back.layer.map(|l| l.anchor), back.layer_placed, app.makes.get()), (Some(PhysicalAnchor::Left), 2, 1));
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -2195,6 +2284,9 @@ fn main() {
         }
     }
     let tests: &[(&str, fn())] = &[
+        ("relative_anchors_follow_the_layout_direction", relative_anchors_follow_the_layout_direction),
+        ("a_layer_reaches_the_platform_resolved", a_layer_reaches_the_platform_resolved),
+        ("a_direction_change_moves_the_layer_without_reopening", a_direction_change_moves_the_layer_without_reopening),
         ("a_layer_window_reaches_the_platform", a_layer_window_reaches_the_platform),
         ("changing_the_layer_reopens_the_window", changing_the_layer_reopens_the_window),
         ("a_changed_role_opens_the_window_again_not_ending_it", a_changed_role_opens_the_window_again_not_ending_it),

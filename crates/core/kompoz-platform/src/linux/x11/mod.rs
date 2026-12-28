@@ -66,7 +66,7 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
 use kompoz_ui::window::{
-    LayerKeyboard, LayerLevel, WindowBackdrop, WindowId, WindowLayer, WindowPlacement, WindowPopup, WindowRequest,
+    LayerKeyboard, LayerLevel, WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -947,7 +947,7 @@ struct XWindowData {
     /// left, top, right, bottom (`WindowSpec::shadow`; none: no shadow).
     shadow_insets: Option<[i32; 4]>,
     /// A layer window (`WindowSpec::layer`, its margin in pixels) and the size its app asked for (pixels).
-    layer: Option<(WindowLayer, IntSize)>,
+    layer: Option<(crate::app::LayerSpec, IntSize)>,
     /// (stage 20) An undecorated transparent window's rounded corners' radius, dp (`WindowSpec::corner_radius`), and
     /// the input shape last set (none: all of the window).
     corner_radius: f32,
@@ -2596,6 +2596,14 @@ impl Platform for X11Platform {
         }
     }
 
+    /// A layer window placed anew (its content's layout direction changed): moved, its strut told again; its size as
+    /// its app asked, its kind (a dock or not) as it opened (an edge anchor resolves to an edge in both directions).
+    fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
+        let Some((_, asked)) = self.win.layer else { return };
+        self.win.layer = Some((layer::in_pixels(layer, self.scale()), asked));
+        self.place_layer_window();
+    }
+
     /// (stage 20) KWin's blur behind the window (`_KDE_NET_WM_BLUR_BEHIND_REGION`), where its 32-bit visual shows
     /// what is behind it.
     fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
@@ -2874,6 +2882,9 @@ impl Platform for X11Window {
     }
     fn set_always_on_top(&mut self, on_top: bool) {
         self.on().set_always_on_top(on_top);
+    }
+    fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
+        self.on().place_layer(layer);
     }
     fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
         self.on().set_backdrop(backdrop);

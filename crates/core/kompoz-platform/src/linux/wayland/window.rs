@@ -6,10 +6,10 @@
 
 use super::generated::*;
 use super::{OutputObject, Role, WaylandPlatform, Window};
-use crate::app::{Event, TitleBar, WindowAction, WindowSpec};
+use crate::app::{Event, LayerSpec, LayerThickness, PhysicalAnchor, TitleBar, WindowAction, WindowSpec};
 use crate::linux::wayland::ffi::{CommitGate, Object, ObjectId};
 use kompoz_graphics::{IntOffset, IntRect};
-use kompoz_ui::window::{LayerAnchor, LayerKeyboard, LayerLevel, LayerThickness, WindowLayer, WindowPlacement};
+use kompoz_ui::window::{LayerKeyboard, LayerLevel, WindowPlacement};
 
 /// An output's scale and refresh rate, and whether the window is on it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -64,8 +64,9 @@ pub(super) fn layer_placement(anchor: IntOffset, output: IntRect, width: i32) ->
 }
 
 /// (A `Window`'s `layer`) wlr-layer-shell's anchor bits for `anchor` (TOP 1, BOTTOM 2, LEFT 4, RIGHT 8): an edge's
-/// with both edges across it (stretched along it), a corner's two, none for `Center`, all four for `Fill`.
-pub(super) fn layer_anchor_bits(anchor: LayerAnchor) -> u32 {
+/// with both edges across it (stretched along it), a corner's two, none for `Center`, all four for `Fill`. The anchor
+/// is a physical one (a relative one resolved by the content's layout direction in the app core).
+pub(super) fn layer_anchor_bits(anchor: PhysicalAnchor) -> u32 {
     let [top, bottom, left, right] = [
         ZwlrLayerSurfaceV1Anchor::TOP.0,
         ZwlrLayerSurfaceV1Anchor::BOTTOM.0,
@@ -73,29 +74,29 @@ pub(super) fn layer_anchor_bits(anchor: LayerAnchor) -> u32 {
         ZwlrLayerSurfaceV1Anchor::RIGHT.0,
     ];
     match anchor {
-        LayerAnchor::Top => top | left | right,
-        LayerAnchor::Bottom => bottom | left | right,
-        LayerAnchor::Left => top | bottom | left,
-        LayerAnchor::Right => top | bottom | right,
-        LayerAnchor::TopStart => top | left,
-        LayerAnchor::TopEnd => top | right,
-        LayerAnchor::BottomStart => bottom | left,
-        LayerAnchor::BottomEnd => bottom | right,
-        LayerAnchor::Center => 0,
-        LayerAnchor::Fill => top | bottom | left | right,
+        PhysicalAnchor::Top => top | left | right,
+        PhysicalAnchor::Bottom => bottom | left | right,
+        PhysicalAnchor::Left => top | bottom | left,
+        PhysicalAnchor::Right => top | bottom | right,
+        PhysicalAnchor::TopLeft => top | left,
+        PhysicalAnchor::TopRight => top | right,
+        PhysicalAnchor::BottomLeft => bottom | left,
+        PhysicalAnchor::BottomRight => bottom | right,
+        PhysicalAnchor::Center => 0,
+        PhysicalAnchor::Fill => top | bottom | left | right,
     }
 }
 
 /// A layer's margin, points (a point a dp).
-fn layer_margin(layer: &WindowLayer) -> i32 {
+fn layer_margin(layer: &LayerSpec) -> i32 {
     layer.margin.0.round() as i32
 }
 
 /// A layer's exclusive zone for its size `width` by `height` (points, not the surface's pixels): its thickness and
 /// its margin (the protocol's zone includes the margin) where it reserves space on an edge; 0 otherwise (kept off the
 /// panels' zones); -1 for `Fill` (over the other panels too).
-pub(super) fn layer_exclusive_zone(layer: &WindowLayer, width: i32, height: i32) -> i32 {
-    if layer.anchor == LayerAnchor::Fill {
+pub(super) fn layer_exclusive_zone(layer: &LayerSpec, width: i32, height: i32) -> i32 {
+    if layer.anchor == PhysicalAnchor::Fill {
         return -1;
     }
     match layer.thickness().filter(|_| layer.reserve_space) {
@@ -107,12 +108,12 @@ pub(super) fn layer_exclusive_zone(layer: &WindowLayer, width: i32, height: i32)
 
 /// A layer's size asked of the compositor (`set_size`) for its size `width` by `height` (points): 0 along an edge it
 /// stretches on (the compositor's output's length), its own size across it; both for `Fill`.
-pub(super) fn layer_size(layer: &WindowLayer, width: i32, height: i32) -> (u32, u32) {
+pub(super) fn layer_size(layer: &LayerSpec, width: i32, height: i32) -> (u32, u32) {
     let (width, height) = (width.max(1) as u32, height.max(1) as u32);
     match layer.anchor {
-        LayerAnchor::Top | LayerAnchor::Bottom => (0, height),
-        LayerAnchor::Left | LayerAnchor::Right => (width, 0),
-        LayerAnchor::Fill => (0, 0),
+        PhysicalAnchor::Top | PhysicalAnchor::Bottom => (0, height),
+        PhysicalAnchor::Left | PhysicalAnchor::Right => (width, 0),
+        PhysicalAnchor::Fill => (0, 0),
         _ => (width, height),
     }
 }
@@ -964,24 +965,23 @@ mod tests {
     }
 
     /// A layer of `anchor`, reserving its thickness or not, `margin` dp from its edges.
-    fn layer(anchor: LayerAnchor, reserve_space: bool, margin: f32) -> WindowLayer {
-        let mut layer = WindowLayer::default();
-        (layer.anchor, layer.reserve_space, layer.margin) = (anchor, reserve_space, kompoz_graphics::Dp(margin));
-        layer
+    fn layer(anchor: PhysicalAnchor, reserve_space: bool, margin: f32) -> LayerSpec {
+        let resolved = LayerSpec::resolved(&kompoz_ui::window::WindowLayer(), kompoz_graphics::LayoutDirection::Ltr);
+        LayerSpec { anchor, reserve_space, margin: kompoz_graphics::Dp(margin), ..resolved }
     }
 
     #[test]
     fn layer_anchors_are_wlr_bits() {
-        use LayerAnchor::*;
+        use PhysicalAnchor::*;
         let bits = [
             (Top, 1 | 4 | 8),
             (Bottom, 2 | 4 | 8),
             (Left, 1 | 2 | 4),
             (Right, 1 | 2 | 8),
-            (TopStart, 1 | 4),
-            (TopEnd, 1 | 8),
-            (BottomStart, 2 | 4),
-            (BottomEnd, 2 | 8),
+            (TopLeft, 1 | 4),
+            (TopRight, 1 | 8),
+            (BottomLeft, 2 | 4),
+            (BottomRight, 2 | 8),
             (Center, 0),
             (Fill, 15),
         ];
@@ -994,20 +994,20 @@ mod tests {
     /// it; one that doesn't reserve, or a centered one, none; a full screen one over the other panels.)
     #[test]
     fn a_reserving_top_panel_takes_its_height() {
-        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Top, true, 0.0), 1920, 36), 36);
-        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Top, true, 4.0), 1920, 36), 40);
-        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Top, false, 0.0), 1920, 36), 0);
-        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Center, true, 0.0), 640, 480), 0);
-        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Fill, true, 0.0), 1920, 1080), -1);
-        assert_eq!(layer_exclusive_zone(&layer(LayerAnchor::Left, true, 0.0), 48, 1080), 48); // (its width)
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, true, 0.0), 1920, 36), 36);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, true, 4.0), 1920, 36), 40);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, false, 0.0), 1920, 36), 0);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Center, true, 0.0), 640, 480), 0);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Fill, true, 0.0), 1920, 1080), -1);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Left, true, 0.0), 48, 1080), 48); // (its width)
     }
 
     #[test]
     fn an_edge_layer_leaves_its_length_to_the_compositor() {
-        assert_eq!(layer_size(&layer(LayerAnchor::Top, true, 0.0), 1920, 36), (0, 36));
-        assert_eq!(layer_size(&layer(LayerAnchor::Left, false, 0.0), 48, 1080), (48, 0));
-        assert_eq!(layer_size(&layer(LayerAnchor::Center, false, 0.0), 640, 480), (640, 480));
-        assert_eq!(layer_size(&layer(LayerAnchor::Fill, false, 0.0), 640, 480), (0, 0));
+        assert_eq!(layer_size(&layer(PhysicalAnchor::Top, true, 0.0), 1920, 36), (0, 36));
+        assert_eq!(layer_size(&layer(PhysicalAnchor::Left, false, 0.0), 48, 1080), (48, 0));
+        assert_eq!(layer_size(&layer(PhysicalAnchor::Center, false, 0.0), 640, 480), (640, 480));
+        assert_eq!(layer_size(&layer(PhysicalAnchor::Fill, false, 0.0), 640, 480), (0, 0));
     }
 
     #[test]

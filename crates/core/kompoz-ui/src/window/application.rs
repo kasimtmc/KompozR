@@ -171,22 +171,44 @@ pub fn WindowPopup(
     WindowPopup { anchor, dismiss_on_focus_loss, focus_on_hover }
 }
 
-/// Where a [`WindowLayer`] is attached on its screen. `Top`, `Bottom`, `Left` and `Right` stretch along that edge (the
-/// window's own size across it); the corners (`TopStart` is the top-left in a left-to-right layout, as the others
-/// follow) and `Center` keep the window's own size; `Fill` is the whole screen.
+/// Where a [`WindowLayer`] is attached on its screen, as Compose's `Alignment` and `AbsoluteAlignment` name a side: two
+/// sets of names, the layout direction's and the screen's.
+///
+/// - On no side, the same in every direction: `Top` and `Bottom` stretch along that edge (the window's own size across
+///   it), `Center` keeps the window's own size in the middle, `Fill` is the whole screen.
+/// - Relative, flipped right to left: `Start` and `End` stretch along the side edge where a line of text starts and
+///   ends, as `Left` and `Right` do; the corners `TopStart`, `TopEnd`, `BottomStart` and `BottomEnd` keep the window's
+///   own size. In a left-to-right layout `Start` is the left and `TopEnd` the top right; in a right-to-left one
+///   `Start` is the right and `TopEnd` the top left.
+/// - Physical, never flipped: `Left`, `Right` (along those edges), `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`.
+///
+/// The direction is the one the window's content is laid out in (its `LocalLayoutDirection`); as it changes while the
+/// window is open, the window moves to the anchor it now names (it isn't opened again). `Top`, `Bottom`, `Start`,
+/// `End`, `Left` and `Right` can reserve space (`reserve_space`).
+///
+/// [`WindowLayer`]'s `margin` keeps the window off every edge it is attached to: a `Top` panel of an 8 dp margin is
+/// 8 dp from the screen's top, left and right edges; a corner is that far in from both its edges; `Fill` from all four;
+/// `Center` from none.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[non_exhaustive]
 pub enum LayerAnchor {
     #[default]
     Top,
     Bottom,
-    Left,
-    Right,
+    Center,
+    Fill,
+    Start,
+    End,
     TopStart,
     TopEnd,
     BottomStart,
     BottomEnd,
-    Center,
-    Fill,
+    Left,
+    Right,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
 }
 
 /// How far in front a [`WindowLayer`] is, as the desktop's own layers are ordered: `Background` (a wallpaper) behind
@@ -211,21 +233,13 @@ pub enum LayerKeyboard {
     Exclusive,
 }
 
-/// Which of a [`WindowLayer`]'s sizes is its thickness, the one across the edge it is attached to
-/// ([`WindowLayer::thickness`]). Its own type: kompoz-foundation's `Orientation` is not seen from kompoz-ui.
-#[doc(hidden)]
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum LayerThickness {
-    Height,
-    Width,
-}
-
 /// A window shown as a layer of the desktop ([`Window`]'s `layer`): a panel, a launcher, an overlay. No title bar, no
-/// taskbar button; attached to `anchor` of a screen, `margin` away from the edges it is attached to, in front or
-/// behind the other windows as `level` says, taking the keyboard as `keyboard` says. With `reserve_space` (an edge
-/// anchor only, [`WindowLayer::thickness`]) the other windows keep out of its thickness, as of a panel's. The platform picks the
-/// screen. Built only through `WindowLayer(…)`. Its `on_close_request` is called as the Escape key goes unused in it where it takes
-/// the keyboard.
+/// taskbar button; attached to `anchor` of a screen ([`LayerAnchor`]: a relative one flipped right to left), `margin`
+/// away from every edge it is attached to, in front or behind the other windows as `level` says, taking the keyboard
+/// as `keyboard` says. With `reserve_space` (an edge anchor only: `Top`, `Bottom`, `Start`, `End`, `Left`, `Right`) the
+/// other windows keep out of its thickness (its size across that edge), as of a panel's. The platform picks the
+/// screen. Built only through `WindowLayer(…)`. Its `on_close_request` is called as the Escape key goes unused in it
+/// where it takes the keyboard.
 ///
 /// Wayland: a wlr-layer-shell surface (the layers' levels, anchors, margins, exclusive zone and keyboard interactivity
 /// as the protocol has them); where the compositor has no layer-shell (GNOME) a plain undecorated window of its own
@@ -234,8 +248,9 @@ pub enum LayerThickness {
 /// `reserve_space`. Windows: a `WS_POPUP` tool window, an appbar (`SHAppBarMessage`) for `reserve_space`, topmost for
 /// the levels above `Bottom`. macOS: a borderless window at a window level as `level` says (`Overlay` above the menu
 /// bar), out of the Dock and Mission Control; `reserve_space` has no system to ask and is ignored. Read as the window
-/// opens (given, taken away or changed, the window is opened again, as for a popup). It is not closed as the focus goes
-/// elsewhere (a popup's). A window can't be both a popup and a layer: `Window` panics given both.
+/// opens (given, taken away or changed, the window is opened again, as for a popup; its content's layout direction
+/// changing only moves it). It is not closed as the focus goes elsewhere (a popup's). A window can't be both a popup
+/// and a layer: `Window` panics given both.
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[non_exhaustive]
 pub struct WindowLayer {
@@ -244,7 +259,7 @@ pub struct WindowLayer {
     pub keyboard: LayerKeyboard,
     /// Only for an edge anchor: keeps the other windows out of the window's thickness.
     pub reserve_space: bool,
-    /// The distance from the edges it is attached to.
+    /// The distance from every edge it is attached to (none for `Center`).
     pub margin: Dp,
 }
 
@@ -256,19 +271,6 @@ impl Default for WindowLayer {
             keyboard: LayerKeyboard::OnDemand,
             reserve_space: false,
             margin: Dp(0.0),
-        }
-    }
-}
-
-impl WindowLayer {
-    /// The size across the edge it is attached to: `Height` for `Top` and `Bottom`, `Width` for `Left` and `Right`,
-    /// none for the others (which cannot reserve space).
-    #[doc(hidden)]
-    pub fn thickness(&self) -> Option<LayerThickness> {
-        match self.anchor {
-            LayerAnchor::Top | LayerAnchor::Bottom => Some(LayerThickness::Height),
-            LayerAnchor::Left | LayerAnchor::Right => Some(LayerThickness::Width),
-            _ => None,
         }
     }
 }
@@ -1156,18 +1158,6 @@ mod layer_tests {
         assert!(!l.reserve_space);
         assert_eq!(l.margin, Dp(0.0));
         assert_eq!(l, WindowLayer::default());
-    }
-
-    #[test]
-    fn only_edge_anchors_have_a_thickness() {
-        let t = |anchor| WindowLayer { anchor, ..WindowLayer::default() }.thickness();
-        assert_eq!(t(LayerAnchor::Top), Some(LayerThickness::Height));
-        assert_eq!(t(LayerAnchor::Bottom), Some(LayerThickness::Height));
-        assert_eq!(t(LayerAnchor::Left), Some(LayerThickness::Width));
-        assert_eq!(t(LayerAnchor::Right), Some(LayerThickness::Width));
-        assert_eq!(t(LayerAnchor::TopStart), None);
-        assert_eq!(t(LayerAnchor::Center), None);
-        assert_eq!(t(LayerAnchor::Fill), None);
     }
 
     #[test]

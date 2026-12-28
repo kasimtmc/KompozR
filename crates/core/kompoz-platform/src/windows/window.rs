@@ -38,8 +38,8 @@ use super::sys::{self, Accelerators, Cursor, Hwnd, Icon, LayeredSurface, Menu, P
 use super::uia_bridge::{UiaAction, UiaBridge};
 use super::{Route, StepKind, now, route};
 use crate::app::{
-    Event, MenuBarShown, Metrics, MouseButton, Platform, TitleBar, TitleBarColors, TitleBarStyle, TrayImage,
-    TrayMenuItem, WindowAction, WindowButton, WindowSpec,
+    Event, LayerSpec, LayerThickness, MenuBarShown, Metrics, MouseButton, PhysicalAnchor, Platform, TitleBar,
+    TitleBarColors, TitleBarStyle, TrayImage, TrayMenuItem, WindowAction, WindowButton, WindowSpec,
 };
 use crate::system::{log, preferred_language};
 use ::windows::Win32::UI::WindowsAndMessaging as wm;
@@ -55,8 +55,7 @@ use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::semantics::{SemanticsAction, SemanticsProperties};
 use kompoz_ui::window::{
-    LayerAnchor, LayerKeyboard, LayerLevel, LayerThickness, WindowBackdrop, WindowHitArea, WindowId, WindowLayer,
-    WindowPlacement, WindowPopup,
+    LayerKeyboard, LayerLevel, WindowBackdrop, WindowHitArea, WindowId, WindowPlacement, WindowPopup,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -605,7 +604,7 @@ pub struct WindowState {
     panel: Cell<Option<WindowPopup>>,
     /// (stage 20) A desktop layer (`WindowSpec::layer`): a `WS_POPUP` tool window, topmost for the levels above
     /// `Bottom`, placed by its anchor in its monitor; an appbar where it reserves its edge.
-    layer: Cell<Option<WindowLayer>>,
+    layer: Cell<Option<LayerSpec>>,
     /// The room the layer reserved as an appbar (its strip on the screen), none while it is no appbar.
     appbar: Cell<Option<sys::Rect>>,
     /// What a layered window shows (its frames' pixels), kept between frames.
@@ -857,7 +856,7 @@ impl WindowState {
                 self.appbar.set(Some(strip));
                 strip
             }
-            _ if layer.anchor == LayerAnchor::Fill => monitor.rect,
+            _ if layer.anchor == PhysicalAnchor::Fill => monitor.rect,
             _ => monitor.work,
         };
         let to = layer::place(layer.anchor, area, size, margin);
@@ -2766,6 +2765,19 @@ impl Platform for Win32Window {
         }
     }
 
+    /// A layer window placed anew (its content's layout direction changed), the window kept: an appbar's room asked
+    /// for along its new edge (`ABM_SETPOS`), the window moved.
+    fn place_layer(&mut self, layer: &LayerSpec) {
+        if self.state.layer.get().is_none() {
+            return;
+        }
+        self.state.layer.set(Some(*layer));
+        let hwnd = self.hwnd();
+        if !hwnd.is_none() {
+            self.state.place_layer(hwnd);
+        }
+    }
+
     /// (stage 20) DWM's system backdrop behind a transparent window shown through DirectComposition (Windows 11
     /// 22H2 on), its corners DWM's.
     fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
@@ -3965,12 +3977,14 @@ mod tests {
     /// topmost). (An appbar's room is the shell's: tried by hand.)
     #[test]
     fn a_layer_is_a_tool_window_along_its_anchor() {
-        use kompoz_ui::window::WindowLayer;
+        use kompoz_graphics::LayoutDirection;
+        use kompoz_ui::window::{LayerAnchor, WindowLayer};
         let shared = Shared::connect(WindowId::MAIN).expect("the platform");
         let monitor = sys::primary_monitor().expect("a monitor");
-        let mut layer = WindowLayer::default();
-        layer.anchor = LayerAnchor::Bottom;
-        layer.keyboard = LayerKeyboard::None;
+        let mut asked = WindowLayer::default();
+        asked.anchor = LayerAnchor::Bottom;
+        asked.keyboard = LayerKeyboard::None;
+        let layer = LayerSpec::resolved(&asked, LayoutDirection::Ltr);
         let w = open_as(&shared, WindowId::MAIN, "Layer", |s| s.layer = Some(layer), &[]);
         let hwnd = w.hwnd();
         assert_eq!(hwnd.style().0 & (wm::WS_POPUP.0 | wm::WS_CAPTION.0), wm::WS_POPUP.0, "no frame");
@@ -3981,8 +3995,9 @@ mod tests {
         let r = hwnd.window_rect();
         assert_eq!((r.left, r.right, r.bottom), (monitor.work.left, monitor.work.right, monitor.work.bottom));
         drop(w);
-        let mut layer = WindowLayer::default();
-        layer.level = LayerLevel::Bottom;
+        let mut asked = WindowLayer::default();
+        asked.level = LayerLevel::Bottom;
+        let layer = LayerSpec::resolved(&asked, LayoutDirection::Ltr);
         let w = open_as(&shared, WindowId::MAIN, "Layer", |s| s.layer = Some(layer), &[]);
         assert_eq!(w.hwnd().ex_style().0 & wm::WS_EX_TOPMOST.0, 0, "the Bottom level is not");
         // (raised, it goes back: nothing is below it)
@@ -3990,6 +4005,23 @@ mod tests {
         hwnd.set_pos(Some(wm::HWND_TOP.0 as isize), 0, 0, 0, 0, wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE);
         assert!(hwnd.is_at_bottom(), "still at the bottom");
         drop(w);
+        // A corner at its content's start: the top left, then (laid out right to left now) moved to the top right,
+        // the same window.
+        let mut asked = WindowLayer::default();
+        asked.anchor = LayerAnchor::TopStart;
+        let mut w = open_as(&shared, WindowId::MAIN, "Layer", |s| s.layer = Some(layer_of(asked)), &[]);
+        let hwnd = w.hwnd();
+        let r = hwnd.window_rect();
+        assert_eq!((r.left, r.top), (monitor.work.left, monitor.work.top), "at the start: the left");
+        w.place_layer(&LayerSpec::resolved(&asked, LayoutDirection::Rtl));
+        let r = w.hwnd().window_rect();
+        assert_eq!(w.hwnd(), hwnd, "the same window");
+        assert_eq!((r.right, r.top), (monitor.work.right, monitor.work.top), "right to left: the right");
+        drop(w);
         shared.close();
+    }
+
+    fn layer_of(asked: kompoz_ui::window::WindowLayer) -> LayerSpec {
+        LayerSpec::resolved(&asked, kompoz_graphics::LayoutDirection::Ltr)
     }
 }

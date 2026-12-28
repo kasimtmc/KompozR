@@ -46,9 +46,9 @@ pub use app_icon::{
 };
 pub use application::{
     ApplicationControl, ApplicationScope, FrameWindowScope, KompozWindow, LayerAnchor, LayerKeyboard, LayerLevel,
-    LayerThickness, LocalWindowRegistry, SingleWindowApplicationScope, Window, WindowContent, WindowId, WindowLayer,
-    WindowPlacement, WindowPopup, WindowPosition, WindowPositionArgs, WindowProperties, WindowRegistry, WindowRequest,
-    WindowScope, WindowState, exit_application, remember_window_state, set_application_control,
+    LocalWindowRegistry, SingleWindowApplicationScope, Window, WindowContent, WindowId, WindowLayer, WindowPlacement,
+    WindowPopup, WindowPosition, WindowPositionArgs, WindowProperties, WindowRegistry, WindowRequest, WindowScope,
+    WindowState, exit_application, remember_window_state, set_application_control,
 };
 pub use menu::{
     KeyShortcut, MenuBarScope, MenuItem, MenuItemKind, MenuItemPlacement, MenuItemRole, MenuScope, item_at, menu_items,

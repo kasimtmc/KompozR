@@ -4,8 +4,9 @@
 //! turns a place into AppKit's bottom-left one. macOS has no way to tell the other apps to keep off a window's
 //! edge, so the layer's `reserve_space` reserves nothing here (see `docs/limits.md`).
 
+use crate::app::{LayerSpec, PhysicalAnchor};
 use kompoz_graphics::{IntRect, IntSize};
-use kompoz_ui::window::{LayerAnchor, LayerLevel, WindowLayer};
+use kompoz_ui::window::LayerLevel;
 
 /// Core Graphics' `kCGDesktopWindowLevel` (`CGWindowLevelForKey(kCGDesktopWindowLevelKey)`): the desktop picture's,
 /// below its icons.
@@ -31,24 +32,24 @@ pub(super) fn layer_window_level(level: LayerLevel) -> isize {
 /// The window's place and size on the screen's visible part `visible` (below the menu bar, beside the Dock; points
 /// down from the primary screen's top left): along the edge it is attached to the whole length, across it `size`'s;
 /// in a corner or the middle `size`; `Fill` the whole visible part less the margin on every side. The margin (points)
-/// keeps it off the edges it is attached to. Start and End are left and right (the layout
-/// direction's is a later task's).
-pub(super) fn layer_frame(layer: &WindowLayer, visible: IntRect, size: IntSize) -> IntRect {
+/// keeps it off every edge it is attached to. The anchor is a physical one (a relative one resolved by the content's
+/// layout direction in the app core).
+pub(super) fn layer_frame(layer: &LayerSpec, visible: IntRect, size: IntSize) -> IntRect {
     let m = layer.margin.0.round().max(0.0) as i32;
     let (vw, vh) = (visible.right - visible.left, visible.bottom - visible.top);
     let (w, h) = (size.width, size.height);
     let (x, y, w, h) = match layer.anchor {
-        LayerAnchor::Top => (m, m, vw - 2 * m, h),
-        LayerAnchor::Bottom => (m, vh - h - m, vw - 2 * m, h),
-        LayerAnchor::Left => (m, m, w, vh - 2 * m),
-        LayerAnchor::Right => (vw - w - m, m, w, vh - 2 * m),
-        LayerAnchor::TopStart => (m, m, w, h),
-        LayerAnchor::TopEnd => (vw - w - m, m, w, h),
-        LayerAnchor::BottomStart => (m, vh - h - m, w, h),
-        LayerAnchor::BottomEnd => (vw - w - m, vh - h - m, w, h),
+        PhysicalAnchor::Top => (m, m, vw - 2 * m, h),
+        PhysicalAnchor::Bottom => (m, vh - h - m, vw - 2 * m, h),
+        PhysicalAnchor::Left => (m, m, w, vh - 2 * m),
+        PhysicalAnchor::Right => (vw - w - m, m, w, vh - 2 * m),
+        PhysicalAnchor::TopLeft => (m, m, w, h),
+        PhysicalAnchor::TopRight => (vw - w - m, m, w, h),
+        PhysicalAnchor::BottomLeft => (m, vh - h - m, w, h),
+        PhysicalAnchor::BottomRight => (vw - w - m, vh - h - m, w, h),
         // (attached to no edge, so no margin)
-        LayerAnchor::Center => ((vw - w) / 2, (vh - h) / 2, w, h),
-        LayerAnchor::Fill => (m, m, (vw - 2 * m).max(1), (vh - 2 * m).max(1)),
+        PhysicalAnchor::Center => ((vw - w) / 2, (vh - h) / 2, w, h),
+        PhysicalAnchor::Fill => (m, m, (vw - 2 * m).max(1), (vh - 2 * m).max(1)),
     };
     let (x, y) = (visible.left + x, visible.top + y);
     IntRect::new(x, y, x + w.max(1), y + h.max(1))
@@ -69,13 +70,13 @@ pub(super) fn points_down(origin: (f64, f64), size: (f64, f64), primary_height: 
 
 /// Whether the window may become the key window: a layer that takes no keyboard never does, as a window that asked
 /// not to be focusable.
-pub(super) fn takes_keys(layer: Option<&WindowLayer>, focusable: bool) -> bool {
+pub(super) fn takes_keys(layer: Option<&LayerSpec>, focusable: bool) -> bool {
     focusable && layer.is_none_or(|l| l.keyboard != kompoz_ui::window::LayerKeyboard::None)
 }
 
 /// Whether the window is made the key window as it opens: a layer asking for the keyboard `Exclusive`ly; one that
 /// takes it `OnDemand` waits for a click (it must not take the keys from what the user is typing in).
-pub(super) fn keys_on_open(layer: Option<&WindowLayer>) -> bool {
+pub(super) fn keys_on_open(layer: Option<&LayerSpec>) -> bool {
     layer.is_none_or(|l| l.keyboard == kompoz_ui::window::LayerKeyboard::Exclusive)
 }
 
@@ -85,11 +86,13 @@ mod tests {
     use kompoz_graphics::Dp;
     use kompoz_ui::window::LayerKeyboard;
 
-    fn layer(anchor: LayerAnchor, margin: f32) -> WindowLayer {
-        let mut l = WindowLayer::default();
-        l.anchor = anchor;
-        l.margin = Dp(margin);
-        l
+    fn layer(anchor: PhysicalAnchor, margin: f32) -> LayerSpec {
+        LayerSpec { anchor, margin: Dp(margin), ..with(LayerKeyboard::OnDemand) }
+    }
+
+    fn with(keyboard: LayerKeyboard) -> LayerSpec {
+        let asked = kompoz_ui::window::WindowLayer();
+        LayerSpec { keyboard, ..LayerSpec::resolved(&asked, kompoz_graphics::LayoutDirection::Ltr) }
     }
 
     // A 1440 x 900 primary screen: its menu bar 25 points, the Dock 70 points at the bottom.
@@ -110,26 +113,26 @@ mod tests {
     #[test]
     fn a_layer_goes_where_its_anchor_says() {
         let at = |anchor, w, h| layer_frame(&layer(anchor, 0.0), VISIBLE, IntSize::new(w, h));
-        assert_eq!(at(LayerAnchor::Top, 100, 36), IntRect::new(0, 25, 1440, 61));
-        assert_eq!(at(LayerAnchor::Bottom, 100, 40), IntRect::new(0, 790, 1440, 830));
-        assert_eq!(at(LayerAnchor::BottomEnd, 300, 200), IntRect::new(1140, 630, 1440, 830));
-        assert_eq!(at(LayerAnchor::TopStart, 300, 200), IntRect::new(0, 25, 300, 225));
-        assert_eq!(at(LayerAnchor::Center, 640, 480), IntRect::new(400, 187, 1040, 667));
-        assert_eq!(at(LayerAnchor::Fill, 1, 1), VISIBLE);
-        let filled = |m| layer_frame(&layer(LayerAnchor::Fill, m), VISIBLE, IntSize::new(1, 1));
+        assert_eq!(at(PhysicalAnchor::Top, 100, 36), IntRect::new(0, 25, 1440, 61));
+        assert_eq!(at(PhysicalAnchor::Bottom, 100, 40), IntRect::new(0, 790, 1440, 830));
+        assert_eq!(at(PhysicalAnchor::BottomRight, 300, 200), IntRect::new(1140, 630, 1440, 830));
+        assert_eq!(at(PhysicalAnchor::TopLeft, 300, 200), IntRect::new(0, 25, 300, 225));
+        assert_eq!(at(PhysicalAnchor::Center, 640, 480), IntRect::new(400, 187, 1040, 667));
+        assert_eq!(at(PhysicalAnchor::Fill, 1, 1), VISIBLE);
+        let filled = |m| layer_frame(&layer(PhysicalAnchor::Fill, m), VISIBLE, IntSize::new(1, 1));
         assert_eq!(filled(10.0), IntRect::new(10, 35, 1430, 820));
         assert_eq!(filled(5000.0).width(), 1, "a margin larger than the screen leaves a point, not a negative size");
-        assert_eq!(at(LayerAnchor::Left, 50, 1), IntRect::new(0, 25, 50, 830));
-        assert_eq!(at(LayerAnchor::Right, 50, 1), IntRect::new(1390, 25, 1440, 830));
+        assert_eq!(at(PhysicalAnchor::Left, 50, 1), IntRect::new(0, 25, 50, 830));
+        assert_eq!(at(PhysicalAnchor::Right, 50, 1), IntRect::new(1390, 25, 1440, 830));
     }
 
     #[test]
     fn the_margin_keeps_a_layer_off_its_edges() {
-        let l = layer(LayerAnchor::Bottom, 10.0);
+        let l = layer(PhysicalAnchor::Bottom, 10.0);
         assert_eq!(layer_frame(&l, VISIBLE, IntSize::new(1, 40)), IntRect::new(10, 780, 1430, 820));
         // A screen to the right of the first one, its visible part offset.
         let second = IntRect::new(1440, 0, 3360, 1080);
-        let l = layer(LayerAnchor::TopEnd, 8.0);
+        let l = layer(PhysicalAnchor::TopRight, 8.0);
         assert_eq!(layer_frame(&l, second, IntSize::new(100, 50)), IntRect::new(3252, 8, 3352, 58));
     }
 
@@ -137,12 +140,12 @@ mod tests {
     fn appkits_y_goes_up_from_the_bottom() {
         // AppKit's visible frame is y 70..875 here (the Dock's 70 points below, the menu bar's 25 above): a Top
         // panel's top is at y 875 and its bottom, 36 points down, at 839.
-        let top = layer_frame(&layer(LayerAnchor::Top, 0.0), VISIBLE, IntSize::new(1, 36));
+        let top = layer_frame(&layer(PhysicalAnchor::Top, 0.0), VISIBLE, IntSize::new(1, 36));
         let (x, y) = appkit_origin(top, PRIMARY_HEIGHT);
         assert_eq!((x, y), (0.0, 839.0));
         assert_eq!(y + 36.0, 875.0, "the panel's top is the visible frame's top (900 - menu bar)");
         // The bottom panel sits on the Dock (AppKit's visible frame starts at y 70).
-        let bottom = layer_frame(&layer(LayerAnchor::Bottom, 0.0), VISIBLE, IntSize::new(1, 40));
+        let bottom = layer_frame(&layer(PhysicalAnchor::Bottom, 0.0), VISIBLE, IntSize::new(1, 40));
         assert_eq!(appkit_origin(bottom, PRIMARY_HEIGHT), (0.0, 70.0));
         // And back: a frame read from AppKit is the one placed.
         assert_eq!(points_down((0.0, 839.0), (1440.0, 36.0), PRIMARY_HEIGHT), top);
@@ -153,17 +156,12 @@ mod tests {
         // A second screen above the first (AppKit's y 900..1980): points down y -1080..0.
         let visible = points_down((0.0, 900.0), (1920.0, 1055.0), PRIMARY_HEIGHT);
         assert_eq!(visible, IntRect::new(0, -1055, 1920, 0));
-        let top = layer_frame(&layer(LayerAnchor::Top, 0.0), visible, IntSize::new(1, 36));
+        let top = layer_frame(&layer(PhysicalAnchor::Top, 0.0), visible, IntSize::new(1, 36));
         assert_eq!(appkit_origin(top, PRIMARY_HEIGHT), (0.0, 1919.0));
     }
 
     #[test]
     fn a_layer_takes_the_keyboard_as_it_says() {
-        let with = |keyboard| {
-            let mut l = WindowLayer::default();
-            l.keyboard = keyboard;
-            l
-        };
         assert!(!takes_keys(Some(&with(LayerKeyboard::None)), true));
         assert!(takes_keys(Some(&with(LayerKeyboard::OnDemand)), true));
         assert!(takes_keys(Some(&with(LayerKeyboard::Exclusive)), true));

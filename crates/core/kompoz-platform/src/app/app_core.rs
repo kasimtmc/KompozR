@@ -26,8 +26,8 @@ use super::script::{Command, Script, WindowEvent, parse_command};
 use super::title_bar::{ShapedWindowFrame, WindowActions, WindowChrome};
 use super::windows::{menu_item, menu_item_sized};
 use super::{
-    AppConfig, Event, MenuBarShown, MouseButton, PipChange, PipWindow, Platform, TitleBar, TrayImage, WindowAction,
-    WindowSpec,
+    AppConfig, Event, LayerSpec, MenuBarShown, MouseButton, PipChange, PipWindow, Platform, TitleBar, TrayImage,
+    WindowAction, WindowSpec,
 };
 use crate::image_loader::{self, load_image_async, load_image_file, start_image_disk_cache, stop_image_loader};
 use crate::system::{app_cache_directory, log, read_file};
@@ -223,6 +223,11 @@ pub struct AppCore<P: Platform> {
     /// A `Window`'s: shown (its `visible`); hidden, its host goes on without a GPU device or a platform window.
     shown: bool,
     applied: Applied,
+    /// The direction the window's content is laid out in (its host's `LocalLayoutDirection`), known from before the
+    /// window opens: what a layer's relative anchor is resolved by.
+    layout_direction: LayoutDirection,
+    /// A layer window's layer as the platform last placed it (none: not a layer, or not open).
+    placed_layer: Option<LayerSpec>,
     /// The window's title (KompozR's title bar shows it).
     title: MutableState<String>,
     /// `exit_application` asked (the app ends after this frame).
@@ -400,6 +405,8 @@ impl<P: Platform> AppCore<P> {
             opened_at: 0,
             shown: true,
             applied: Applied::default(),
+            layout_direction: LayoutDirection::Ltr,
+            placed_layer: None,
             title,
             exit: Rc::new(Cell::new(false)),
             exit_wake: Rc::default(),
@@ -824,9 +831,11 @@ impl<P: Platform> AppCore<P> {
             });
         }
         // (The platform's scale before the window opens: a `Window`'s place is worked out in dp from it.)
+        // (And its content's layout direction: a layer's anchor is resolved by it as the window opens.)
         if matches!(self.kind, Kind::Window(_)) {
             let m = self.platform.metrics();
             (self.scale, self.point_to_px) = (if m.scale > 0.0 { m.scale } else { 1.0 }, m.point_to_px.max(1e-3));
+            self.layout_direction = self.layout_direction_for(&m.language);
         }
         let scripted = self.flag("KOMPOZ_SCRIPT"); // (an error is logged, not shown in a box to close)
         if !self.start_planned_gpu() {
@@ -1111,7 +1120,7 @@ impl<P: Platform> AppCore<P> {
             spec.focusable = p.focusable;
             spec.always_on_top = p.always_on_top;
             spec.popup = p.popup;
-            spec.layer = p.layer;
+            spec.layer = p.layer.map(|l| LayerSpec::resolved(&l, self.layout_direction));
             spec.position = self.position_on_screen(&position, spec.width, spec.height);
         } else {
             spec.transparent = self.transparent_main;
@@ -1294,6 +1303,7 @@ impl<P: Platform> AppCore<P> {
         surface.transparent = spec.transparent && !self.is_application();
         surface.gpu_only = attempt.gpu_only;
         self.applied.backdrop = Some(spec.backdrop); // (stage 20: the window opened with it)
+        self.placed_layer = spec.layer.filter(|_| !self.is_application());
         self.window_open = !self.is_application();
         (self.secure.told, self.secure.until) = (false, None); // (a new window)
         self.content_min.borrow_mut().reapply(); // (its least size given again: a new platform window knows none)
@@ -1537,11 +1547,8 @@ impl<P: Platform> AppCore<P> {
         // The preferred language: right to left when it is written so (KOMPOZ_LAYOUT_DIRECTION=rtl|ltr decides
         // instead), and the library's texts in it (KOMPOZ_LANGUAGE=tr|en decides instead).
         let mut language = m.language.clone();
-        let mut rtl = is_rtl_language(&language);
-        if let Some(forced) = self.platform.option("KOMPOZ_LAYOUT_DIRECTION") {
-            rtl = forced == "rtl";
-        }
-        host.set_layout_direction(if rtl { LayoutDirection::Rtl } else { LayoutDirection::Ltr });
+        self.layout_direction = self.layout_direction_for(&language);
+        host.set_layout_direction(self.layout_direction);
         if let Some(forced) = self.platform.option("KOMPOZ_LANGUAGE") {
             language = forced;
         }
@@ -1551,6 +1558,16 @@ impl<P: Platform> AppCore<P> {
         if let Some(host) = &self.host {
             host.request_redraw();
         }
+    }
+
+    /// The direction the content is laid out in for the platform's preferred `language`: right to left where it is
+    /// written so (`KOMPOZ_LAYOUT_DIRECTION=rtl|ltr` decides instead).
+    fn layout_direction_for(&self, language: &str) -> LayoutDirection {
+        let rtl = match self.platform.option("KOMPOZ_LAYOUT_DIRECTION") {
+            Some(forced) => forced == "rtl",
+            None => is_rtl_language(language),
+        };
+        if rtl { LayoutDirection::Rtl } else { LayoutDirection::Ltr }
     }
 
     /// The device and the window's folds for the media scope, as the platform knows them (a microphone and a camera looked for only after
@@ -3024,6 +3041,14 @@ impl<P: Platform> AppCore<P> {
         if front != self.applied.front {
             self.applied.front = front;
             self.platform.to_front();
+        }
+        // A layer's anchor resolved anew as its content's layout direction changed: the window moved there, kept (a
+        // new role — its layer changed — opens it again before this: `AppWindows::sync`).
+        if let Some(layer) = p.layer.map(|l| LayerSpec::resolved(&l, self.layout_direction))
+            && self.placed_layer.is_some_and(|placed| placed != layer)
+        {
+            self.placed_layer = Some(layer);
+            self.platform.place_layer(&layer);
         }
         let before = self.applied.properties.replace(p.clone()).unwrap_or_default();
         if before.resizable != p.resizable {

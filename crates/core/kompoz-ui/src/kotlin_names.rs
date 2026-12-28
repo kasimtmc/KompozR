@@ -559,14 +559,20 @@ const _: () = {
             out.push_str(match self {
                 Self::Top => "Top",
                 Self::Bottom => "Bottom",
-                Self::Left => "Left",
-                Self::Right => "Right",
+                Self::Center => "Center",
+                Self::Fill => "Fill",
+                Self::Start => "Start",
+                Self::End => "End",
                 Self::TopStart => "TopStart",
                 Self::TopEnd => "TopEnd",
                 Self::BottomStart => "BottomStart",
                 Self::BottomEnd => "BottomEnd",
-                Self::Center => "Center",
-                Self::Fill => "Fill",
+                Self::Left => "Left",
+                Self::Right => "Right",
+                Self::TopLeft => "TopLeft",
+                Self::TopRight => "TopRight",
+                Self::BottomLeft => "BottomLeft",
+                Self::BottomRight => "BottomRight",
             });
         }
     }

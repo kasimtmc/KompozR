@@ -28,6 +28,8 @@ pub type MakeWindow<P> = Box<dyn FnMut(&WindowRequest) -> Option<P>>;
 /// What a `Window` is among the windows: a window of its own, a tray icon's panel (`popup`) or a layer of the desktop
 /// (`layer`). Read as it opens: given another, the window is opened again (a request changed is a new one: one tried
 /// again where it couldn't be opened).
+/// A layer as the app asked for it: its anchor resolved by its content's layout direction is not part of it (the
+/// direction changing moves the window, `AppCore::sync_window`, not opening it again).
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Role {
     popup: Option<WindowPopup>,

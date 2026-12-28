@@ -11,7 +11,7 @@
 
 use super::Event;
 use kompoz_gpu::device::{Backend, Surface};
-use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize, Rect};
+use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize, LayoutDirection, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::context_menu::PlatformContextMenuStyle;
@@ -20,7 +20,8 @@ use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::PlatformCallbacks;
 use kompoz_ui::window::{
-    MenuItemKind, MenuItemPlacement, MenuItemRole, WindowBackdrop, WindowId, WindowLayer, WindowPlacement, WindowPopup,
+    LayerAnchor, LayerKeyboard, LayerLevel, MenuItemKind, MenuItemPlacement, MenuItemRole, WindowBackdrop, WindowId,
+    WindowLayer, WindowPlacement, WindowPopup,
 };
 use std::rc::Rc;
 
@@ -63,10 +64,11 @@ pub struct WindowSpec {
     /// changing its popup or layer is opened again (one rule for the roles).
     pub popup: Option<WindowPopup>,
     /// A layer of the desktop (`Window`'s `layer`: a panel, a launcher, an overlay), where the platform has layers:
-    /// where it is attached, at what level, whether it takes the keyboard and keeps other windows out of its
-    /// thickness. Read as it opens: a window given, losing or changing its popup or layer is opened again (one rule for
-    /// the roles). Never with `popup`.
-    pub layer: Option<WindowLayer>,
+    /// where it is attached (its anchor resolved by its content's layout direction: [`LayerSpec`]), at what level,
+    /// whether it takes the keyboard and keeps other windows out of its thickness. Read as it opens: a window given,
+    /// losing or changing its popup or layer is opened again (one rule for the roles); its resolved anchor changing
+    /// alone (the layout direction's) moves it ([`Platform::place_layer`]). Never with `popup`.
+    pub layer: Option<LayerSpec>,
     /// The app's name (its cache directory's, its window class's): the app's title, whichever window this is.
     pub app_title: String,
     /// (stage 19) The window opened as the activity's picture-in-picture (where the platform makes it anew for it:
@@ -76,6 +78,107 @@ pub struct WindowSpec {
     /// (stage 20) What the system draws behind the window (`Window`'s `backdrop`, KompozR's; none where it isn't
     /// `transparent`), applied as it opens; changed later by [`Platform::set_backdrop`].
     pub backdrop: WindowBackdrop,
+}
+
+/// A layer window's anchor as the platform places it: an edge or corner of the screen, never a side named by the
+/// layout direction (its [`LayerAnchor`] resolved by [`resolve_anchor`]). `Top`, `Bottom`, `Left` and `Right` stretch
+/// along that edge; the corners and `Center` keep the window's size; `Fill` is the whole screen. The layer's margin
+/// keeps it off every edge it is attached to (a corner's two, `Fill`'s four, `Center`'s none).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PhysicalAnchor {
+    Top,
+    Bottom,
+    Left,
+    Right,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+    Center,
+    Fill,
+}
+
+/// Which of a layer window's sizes is its thickness, the one across the edge it is attached to
+/// ([`PhysicalAnchor::thickness`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LayerThickness {
+    Height,
+    Width,
+}
+
+impl PhysicalAnchor {
+    /// The size across the edge it is attached to: `Height` for `Top` and `Bottom`, `Width` for `Left` and `Right`,
+    /// none for the others (which cannot reserve space).
+    pub fn thickness(self) -> Option<LayerThickness> {
+        match self {
+            PhysicalAnchor::Top | PhysicalAnchor::Bottom => Some(LayerThickness::Height),
+            PhysicalAnchor::Left | PhysicalAnchor::Right => Some(LayerThickness::Width),
+            _ => None,
+        }
+    }
+}
+
+/// `anchor` in a layout of `direction`: a relative one's start the left left to right, the right right to left (`End`
+/// the other); the physical ones and those on no side as they are.
+pub fn resolve_anchor(anchor: LayerAnchor, direction: LayoutDirection) -> PhysicalAnchor {
+    use PhysicalAnchor as P;
+    let rtl = direction == LayoutDirection::Rtl;
+    let (start, end) = if rtl { (P::Right, P::Left) } else { (P::Left, P::Right) };
+    let (top_start, top_end) = if rtl { (P::TopRight, P::TopLeft) } else { (P::TopLeft, P::TopRight) };
+    let (bottom_start, bottom_end) =
+        if rtl { (P::BottomRight, P::BottomLeft) } else { (P::BottomLeft, P::BottomRight) };
+    match anchor {
+        LayerAnchor::Top => P::Top,
+        LayerAnchor::Bottom => P::Bottom,
+        LayerAnchor::Center => P::Center,
+        LayerAnchor::Fill => P::Fill,
+        LayerAnchor::Start => start,
+        LayerAnchor::End => end,
+        LayerAnchor::TopStart => top_start,
+        LayerAnchor::TopEnd => top_end,
+        LayerAnchor::BottomStart => bottom_start,
+        LayerAnchor::BottomEnd => bottom_end,
+        LayerAnchor::Left => P::Left,
+        LayerAnchor::Right => P::Right,
+        LayerAnchor::TopLeft => P::TopLeft,
+        LayerAnchor::TopRight => P::TopRight,
+        LayerAnchor::BottomLeft => P::BottomLeft,
+        LayerAnchor::BottomRight => P::BottomRight,
+        // (an anchor kompoz-ui adds later: where a panel goes by default)
+        _ => P::Top,
+    }
+}
+
+/// A [`WindowLayer`] as the platform is given it ([`WindowSpec::layer`]): its anchor resolved by its content's
+/// layout direction, the rest as the app asked.
+#[derive(Clone, Copy, PartialEq, Debug)]
+#[non_exhaustive]
+pub struct LayerSpec {
+    pub anchor: PhysicalAnchor,
+    pub level: LayerLevel,
+    pub keyboard: LayerKeyboard,
+    /// Only for an edge anchor: keeps the other windows out of the window's thickness.
+    pub reserve_space: bool,
+    /// The distance from every edge it is attached to (dp).
+    pub margin: Dp,
+}
+
+impl LayerSpec {
+    /// `layer` for a window whose content is laid out in `direction`.
+    pub fn resolved(layer: &WindowLayer, direction: LayoutDirection) -> LayerSpec {
+        LayerSpec {
+            anchor: resolve_anchor(layer.anchor, direction),
+            level: layer.level,
+            keyboard: layer.keyboard,
+            reserve_space: layer.reserve_space,
+            margin: layer.margin,
+        }
+    }
+
+    /// Its thickness ([`PhysicalAnchor::thickness`]).
+    pub fn thickness(&self) -> Option<LayerThickness> {
+        self.anchor.thickness()
+    }
 }
 
 /// (stage 19) The window as the activity's picture-in-picture on a desktop (Android's small window in a corner of
@@ -516,6 +619,12 @@ pub trait Platform {
     fn set_always_on_top(&mut self, on_top: bool) {
         let _ = on_top;
     }
+    /// A layer window ([`WindowSpec::layer`]) placed again as `layer` says, the window kept: its anchor resolved anew
+    /// as its content's layout direction changed (Wayland's anchor set and committed, X11's place and strut, Windows'
+    /// place and appbar edge, macOS's frame). Nothing for a window that isn't a layer.
+    fn place_layer(&mut self, layer: &LayerSpec) {
+        let _ = layer;
+    }
     /// (stage 20) What the system draws behind the transparent window as its `Window` asks now (KompozR's
     /// [`WindowBackdrop`]; [`WindowBackdrop::None`]: nothing): told as it changes after the window opened (as it opens:
     /// [`WindowSpec::backdrop`]). The platform keeps its region as the window's size and placement change (its corners
@@ -624,6 +733,24 @@ pub trait Platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_edge_anchors_have_a_thickness() {
+        assert_eq!(PhysicalAnchor::Top.thickness(), Some(LayerThickness::Height));
+        assert_eq!(PhysicalAnchor::Bottom.thickness(), Some(LayerThickness::Height));
+        assert_eq!(PhysicalAnchor::Left.thickness(), Some(LayerThickness::Width));
+        assert_eq!(PhysicalAnchor::Right.thickness(), Some(LayerThickness::Width));
+        for corner in
+            [PhysicalAnchor::TopLeft, PhysicalAnchor::BottomRight, PhysicalAnchor::Center, PhysicalAnchor::Fill]
+        {
+            assert_eq!(corner.thickness(), None, "{corner:?}");
+        }
+        // (a relative edge resolves to an edge in both directions: it keeps its thickness)
+        for direction in [LayoutDirection::Ltr, LayoutDirection::Rtl] {
+            assert_eq!(resolve_anchor(LayerAnchor::Start, direction).thickness(), Some(LayerThickness::Width));
+            assert_eq!(resolve_anchor(LayerAnchor::End, direction).thickness(), Some(LayerThickness::Width));
+        }
+    }
 
     /// A panel at the anchor's monitor's work area's edge nearer the anchor, centered on it along that edge, kept in
     /// it: a taskbar below (Windows'), a panel above (KDE's), two monitors.

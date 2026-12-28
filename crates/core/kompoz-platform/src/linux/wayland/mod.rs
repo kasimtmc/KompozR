@@ -593,7 +593,7 @@ pub(crate) struct WindowData {
     popup: Option<WindowPopup>,
     /// A layer of the desktop (`WindowSpec::layer`: a panel, a launcher): a layer surface where the compositor has
     /// layer-shell, as it asks; else a plain undecorated toplevel.
-    layer: Option<kompoz_ui::window::WindowLayer>,
+    layer: Option<crate::app::LayerSpec>,
     /// The output its layer surface is on (its global's name; none: the compositor's choice).
     layer_output: Option<u32>,
     /// Its icon, as its `Window` gives it (given again to a window shown again).
@@ -1902,6 +1902,19 @@ impl Platform for WaylandPlatform {
         self.apply_resizable(resizable);
     }
 
+    /// A layer surface anchored anew (its content's layout direction changed), committed: the compositor configures
+    /// it there (a plain toplevel, where the compositor has no layer-shell, keeps its place).
+    fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
+        if self.win.layer.is_none() {
+            return;
+        }
+        self.win.layer = Some(*layer);
+        self.place_layer_surface();
+        if let Some(w) = self.win.window.as_ref().filter(|w| w.layer().is_some()) {
+            w.commit(self.win.presenting.as_ref());
+        }
+    }
+
     /// (stage 19) xdg-toplevel's least size (the window's geometry, its title bar KompozR draws included: what the
     /// content's needs were measured with), while it is resizable.
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
@@ -2169,6 +2182,9 @@ impl Platform for WaylandWindow {
     }
     fn set_resizable(&mut self, resizable: bool) {
         self.on().set_resizable(resizable);
+    }
+    fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
+        self.on().place_layer(layer);
     }
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
         self.on().set_min_size(size);

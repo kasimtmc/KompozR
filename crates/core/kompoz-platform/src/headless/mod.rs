@@ -16,8 +16,8 @@
 //!   platform's own would (not drawn; the shortcuts KompozR's, or the platform's), not drawn by KompozR.
 
 use crate::app::{
-    AppConfig, AppContent, AppCore, AppWindows, Event, MenuBarShown, Metrics, Platform, TrayImage, TrayMenuItem,
-    WindowSpec,
+    AppConfig, AppContent, AppCore, AppWindows, Event, LayerSpec, MenuBarShown, Metrics, Platform, TrayImage,
+    TrayMenuItem, WindowSpec,
 };
 use crate::system::{log, preferred_language};
 use kompoz_gpu::device::{Backend, NATIVE_BACKEND, SharedSize, Surface};
@@ -28,7 +28,7 @@ use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{WindowBackdrop, WindowId, WindowLayer, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::process::ExitCode;
@@ -138,8 +138,11 @@ pub struct HeadlessWindow {
     pub transparent: bool,
     /// A tray icon's panel (`Window(popup = …)`), as the platform was given it.
     pub popup: Option<WindowPopup>,
-    /// A layer of the desktop (`Window(layer = …)`), as the platform was given it.
-    pub layer: Option<WindowLayer>,
+    /// A layer of the desktop (`Window(layer = …)`), as the platform was given it (its anchor resolved), or last
+    /// placed again.
+    pub layer: Option<LayerSpec>,
+    /// The times its layer was placed again (`place_layer`: its content's layout direction changed) since it opened.
+    pub layer_placed: u32,
     /// Kept out of screenshots (`Modifier.secure_window`).
     pub secure: bool,
     /// `to_front`s asked.
@@ -230,6 +233,13 @@ impl HeadlessShared {
 
     fn option(&self, name: &str) -> Option<String> {
         self.options.borrow().get(name).cloned().or_else(|| kompoz_runtime::environment::var(name))
+    }
+
+    /// `name` set to `value` instead of the environment's, for all the windows, from now on (as
+    /// [`HeadlessPlatform::set_option`], once the platform is the app's: a test changing `KOMPOZ_LAYOUT_DIRECTION`
+    /// and telling the windows with `Event::MetricsChanged`).
+    pub fn set_option(&self, name: &str, value: &str) {
+        self.options.borrow_mut().insert(name.to_string(), value.to_string());
     }
 
     /// (stage 19) Another app put `entry` on the clipboard (none: cleared it): the app told, if it follows the
@@ -459,6 +469,7 @@ impl Platform for HeadlessPlatform {
                 transparent: window.transparent,
                 popup: window.popup,
                 layer: window.layer,
+                layer_placed: 0,
                 secure: false,
                 fronted: 0,
                 icon: None,
@@ -607,6 +618,16 @@ impl Platform for HeadlessPlatform {
 
     fn set_always_on_top(&mut self, on_top: bool) {
         self.with_window(|w| w.always_on_top = on_top);
+    }
+
+    /// Kept for a test ([`HeadlessWindow::layer`], counted in `layer_placed`), for a window opened as a layer.
+    fn place_layer(&mut self, layer: &LayerSpec) {
+        self.with_window(|w| {
+            if w.layer.is_some() {
+                w.layer = Some(*layer);
+                w.layer_placed += 1;
+            }
+        });
     }
 
     fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {

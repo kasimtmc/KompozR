@@ -125,8 +125,10 @@ item	BottomCenter	BottomCenter	Constant	alignment	Alignment		None	Alignment	REAC
 item	BottomEnd	BottomEnd	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	BottomEnd	BottomEnd	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	BottomLeft	BottomLeft	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
+item	BottomLeft	BottomLeft	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	BottomLeft	BottomLeft	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	BottomRight	BottomRight	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
+item	BottomRight	BottomRight	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	BottomRight	BottomRight	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	BottomStart	BottomStart	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	BottomStart	BottomStart	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
@@ -447,6 +449,7 @@ item	Email	Email	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	EmailAddress	EmailAddress	Function	semantics::properties	ContentType		None	ContentType	
 item	EmailSubject	EmailSubject	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	End	End	Constant	alignment	Alignment		None	HorizontalAlignment	REACHABLE
+item	End	End	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	EndCall	EndCall	Constant	input::key	Key		None	Key	
 item	Enter	Enter	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Enter	Enter	Constant	input::key	Key		None	Key	
@@ -1344,6 +1347,7 @@ item	SoftwareKeyboardController	new	Function	platform	SoftwareKeyboardController
 param	service	service	crate::text_input::TextInputService	none		0
 item	Spacebar	Spacebar	Constant	input::key	Key		None	Key	
 item	Start	Start	Constant	alignment	Alignment		None	HorizontalAlignment	REACHABLE
+item	Start	Start	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	StateDescription	StateDescription	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<String>	
 item	StatusBars	StatusBars	Variant	activity_window	SystemBarsType		None	SystemBarsType	REACHABLE
 item	StatusBars	StatusBars	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
@@ -1430,8 +1434,10 @@ item	TopCenter	TopCenter	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	TopEnd	TopEnd	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	TopEnd	TopEnd	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	TopLeft	TopLeft	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
+item	TopLeft	TopLeft	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	TopLeft	TopLeft	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	TopRight	TopRight	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
+item	TopRight	TopRight	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	TopRight	TopRight	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	TopStart	TopStart	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	TopStart	TopStart	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
@@ -6948,7 +6954,6 @@ copy	LayerGeometry
 copy	LayerKeyboard
 copy	LayerLevel
 copy	LayerOutsets
-copy	LayerThickness
 copy	LayerTransform
 copy	LineBounds
 copy	LiveRegionMode

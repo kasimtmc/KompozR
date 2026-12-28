@@ -47,8 +47,9 @@ pub use pip::{
 #[cfg(feature = "picture-in-picture")]
 pub use pip::{pip_window, pip_window_resized};
 pub use platform::{
-    MenuBarShown, Metrics, PipChange, PipWindow, Platform, ResizeEdge, TitleBar, TitleBarStyle, TrayImage,
-    TrayMenuItem, WindowAction, WindowButton, WindowSpec, popup_position,
+    LayerSpec, LayerThickness, MenuBarShown, Metrics, PhysicalAnchor, PipChange, PipWindow, Platform, ResizeEdge,
+    TitleBar, TitleBarStyle, TrayImage, TrayMenuItem, WindowAction, WindowButton, WindowSpec, popup_position,
+    resolve_anchor,
 };
 pub use render_thread::PresentThread;
 pub use title_bar::{
