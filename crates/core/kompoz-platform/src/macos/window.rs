@@ -13,6 +13,7 @@ use super::app::{Shared, host_waker, wake_loop};
 use super::clipboard::{self, Items};
 use super::display_link::{DisplayLink, Tick};
 use super::keyboard;
+use super::layer;
 use super::services;
 use super::text_input::{Ime, NOT_FOUND};
 use super::types;
@@ -31,10 +32,10 @@ use kompoz_ui::draganddrop::{DragAndDropTransferAction, PlatformDragAndDrop};
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState, ViewConfiguration};
-use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{WindowBackdrop, WindowId, WindowLayer, WindowPlacement, WindowPopup};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2::{AnyThread, Message};
+use objc2::{AnyThread, MainThreadMarker, Message};
 use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSColor, NSDragOperation, NSDraggingInfo, NSDraggingItem, NSEvent, NSEventButtonMask,
     NSEventPhase, NSEventSubtype, NSFloatingWindowLevel, NSNormalWindowLevel, NSPointingDeviceType,
@@ -115,6 +116,8 @@ pub struct WindowState {
     pointer_inside: Cell<bool>,
     /// The window a tray icon's panel (`WindowSpec::popup`): placed at its anchor, the key window on hover if it says.
     popup: Cell<Option<WindowPopup>>,
+    /// The window a layer window (`WindowSpec::layer`): placed on the primary screen's visible part by its anchor.
+    layer: Cell<Option<WindowLayer>>,
     /// The pointer's last place (a drop's leaving is told there).
     last_point: Cell<(f32, f32)>,
     /// The mouse's buttons pressed on the view: what a release another tracking loop took (a menu's, a modal
@@ -188,6 +191,7 @@ impl WindowState {
             cursor: Cell::new(PointerIcon::Default),
             pointer_inside: Cell::new(false),
             popup: Cell::new(None),
+            layer: Cell::new(None),
             last_point: Cell::new((0.0, 0.0)),
             held: Cell::new(crate::app::HeldButtons::default()),
             ime: RefCell::new(Ime::default()),
@@ -245,6 +249,31 @@ impl WindowState {
 
     pub(super) fn window(&self) -> Option<Retained<KompozWindow>> {
         self.window.borrow().clone()
+    }
+
+    /// A layer window (`WindowSpec::layer`) put where its layer says on the primary screen's visible part (below the
+    /// menu bar, beside the Dock; the screen with the menu bar, the first of `NSScreen.screens`), at the size it has
+    /// (along the edge it is attached to, the whole length). Called as it opens and whenever the screens change (a
+    /// resolution, the Dock's size or hiding, a screen coming or going), and by whatever changes the layer's place
+    /// (its size, a later layout direction). `reserve_space` reserves nothing here: macOS has no way to tell the
+    /// other apps to keep off a window's edge.
+    pub(super) fn place_layer_window(&self, mtm: MainThreadMarker) {
+        let Some(layer) = self.layer.get() else { return };
+        let Some(window) = self.window() else { return };
+        let screens = NSScreen::screens(mtm);
+        let Some(screen) = screens.firstObject().or_else(|| NSScreen::mainScreen(mtm)) else { return };
+        let top = screen.frame().size.height;
+        let visible = screen.visibleFrame();
+        let visible =
+            layer::points_down((visible.origin.x, visible.origin.y), (visible.size.width, visible.size.height), top);
+        let size = window.frame().size;
+        let size = IntSize::new(size.width.round() as i32, size.height.round() as i32);
+        let frame = layer::layer_frame(&layer, visible, size);
+        let (x, y) = layer::appkit_origin(frame, top);
+        let rect = NSRect::new(NSPoint::new(x, y), NSSize::new(frame.width() as f64, frame.height() as f64));
+        if window.frame() != rect {
+            window.setFrame_display(rect, true);
+        }
     }
 
     pub(super) fn view(&self) -> Option<Retained<KompozView>> {
@@ -1198,6 +1227,11 @@ impl MacWindow {
         window.setFrameTopLeftPoint(NSPoint::new(to.x as f64, top - to.y as f64));
     }
 
+    /// A layer window put where its layer says (see [`WindowState::place_layer_window`]).
+    fn place_layer_window(&self) {
+        self.state.place_layer_window(self.shared.mtm);
+    }
+
     fn screen(&self) -> Option<Retained<NSScreen>> {
         self.window().and_then(|w| w.screen()).or_else(|| NSScreen::mainScreen(self.shared.mtm))
     }
@@ -1341,18 +1375,20 @@ impl Platform for MacWindow {
             *self.shared.app_title.borrow_mut() = spec.app_title.clone();
         }
         state.popup.set(spec.popup);
-        let mut style = if spec.popup.is_some() {
+        state.layer.set(spec.layer);
+        let mut style = if spec.popup.is_some() || spec.layer.is_some() {
             NSWindowStyleMask::Borderless // (a panel: no frame, nothing to minimize it to)
         } else if spec.undecorated {
             NSWindowStyleMask::Borderless | NSWindowStyleMask::Miniaturizable
         } else {
             NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Miniaturizable
         };
-        if spec.resizable && spec.popup.is_none() {
+        if spec.resizable && spec.popup.is_none() && spec.layer.is_none() {
             style |= NSWindowStyleMask::Resizable;
         }
         let (width, height) = (spec.width.0.max(1.0) as f64, spec.height.0.max(1.0) as f64);
-        let window = KompozWindow::new(mtm, style, width, height, spec.focusable);
+        let window =
+            KompozWindow::new(mtm, style, width, height, layer::takes_keys(spec.layer.as_ref(), spec.focusable));
         let view = KompozView::new(mtm, state, width, height);
         if spec.transparent {
             // (stage 20) Its view in a container of its own: what its backdrop's visual effect view goes under.
@@ -1380,7 +1416,7 @@ impl Platform for MacWindow {
         }
         // (stage 20) An undecorated transparent window's shadow is macOS's own, of what the window paints (its
         // rounded corners too): there with `shadow`, none without it.
-        if spec.undecorated && spec.transparent && spec.popup.is_none() {
+        if spec.undecorated && spec.transparent && spec.popup.is_none() && spec.layer.is_none() {
             window.setHasShadow(spec.shadow.is_some());
         }
         if spec.always_on_top {
@@ -1393,6 +1429,16 @@ impl Platform for MacWindow {
             window.setCollectionBehavior(
                 NSWindowCollectionBehavior::CanJoinAllSpaces
                     | NSWindowCollectionBehavior::Transient
+                    | NSWindowCollectionBehavior::IgnoresCycle,
+            );
+        }
+        // A layer window: at its level, on every space and kept there (not moved by Mission Control), out of the
+        // window cycling.
+        if let Some(l) = &spec.layer {
+            window.setLevel(layer::layer_window_level(l.level));
+            window.setCollectionBehavior(
+                NSWindowCollectionBehavior::CanJoinAllSpaces
+                    | NSWindowCollectionBehavior::Stationary
                     | NSWindowCollectionBehavior::IgnoresCycle,
             );
         }
@@ -1414,6 +1460,7 @@ impl Platform for MacWindow {
         *state.view.borrow_mut() = Some(view.clone());
         match spec.position {
             _ if spec.popup.is_some_and(|p| p.anchor.is_some()) => self.place_popup(),
+            _ if spec.layer.is_some() => self.place_layer_window(),
             Some((x, y)) => self.set_position(x.0.round() as i32, y.0.round() as i32),
             None => window.center(),
         }
@@ -1430,7 +1477,7 @@ impl Platform for MacWindow {
         if spec.minimized {
             window.orderFront(None);
             window.miniaturize(None);
-        } else if spec.focusable {
+        } else if spec.focusable && layer::keys_on_open(spec.layer.as_ref()) {
             window.makeKeyAndOrderFront(None);
             #[allow(deprecated)]
             // (macOS 14's `activate` asks rather than takes; a program started from a shell needs this)
@@ -1555,6 +1602,7 @@ impl Platform for MacWindow {
         if let Some(window) = self.window() {
             window.setContentSize(NSSize::new(width.max(1) as f64, height.max(1) as f64));
             self.place_popup(); // (a panel at the bottom grows upwards; at the top it stays under the menu bar)
+            self.place_layer_window();
         }
     }
 

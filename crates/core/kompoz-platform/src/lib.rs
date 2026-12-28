@@ -98,6 +98,7 @@ mod windows_tested_here {
 mod macos_tested_here {
     mod ax;
     mod keyboard;
+    mod layer;
     mod text_input;
     mod types;
 }

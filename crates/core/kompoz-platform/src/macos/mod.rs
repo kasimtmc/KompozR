@@ -39,6 +39,7 @@ mod display_link;
 pub use kompoz_platform_sys::macos::exception;
 mod images;
 mod keyboard;
+mod layer;
 mod native_layer;
 mod permissions;
 pub(crate) mod services;
