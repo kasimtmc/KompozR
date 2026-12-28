@@ -234,7 +234,8 @@ pub enum LayerThickness {
 /// `reserve_space`. Windows: a `WS_POPUP` tool window, an appbar (`SHAppBarMessage`) for `reserve_space`, topmost for
 /// the levels above `Bottom`. macOS: a borderless window at a window level as `level` says (`Overlay` above the menu
 /// bar), out of the Dock and Mission Control; `reserve_space` has no system to ask and is ignored. Read as the window
-/// opens. A window can't be both a popup and a layer: `Window` panics given both.
+/// opens (given, taken away or changed, the window is opened again, as for a popup). It is not closed as the focus goes
+/// elsewhere (a popup's). A window can't be both a popup and a layer: `Window` panics given both.
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[non_exhaustive]
 pub struct WindowLayer {
@@ -464,9 +465,11 @@ pub struct WindowProperties {
     pub enabled: bool,
     pub focusable: bool,
     pub always_on_top: bool,
-    /// A tray icon's panel ([`WindowPopup`]; none: a window of its own). Read as it opens.
+    /// A tray icon's panel ([`WindowPopup`]; none: a window of its own). Read as it opens: given, taken away or
+    /// changed, the window is opened again (as for `layer`).
     pub popup: Option<WindowPopup>,
-    /// A layer of the desktop ([`WindowLayer`]; none: a window of its own). Not with `popup`. Read as it opens.
+    /// A layer of the desktop ([`WindowLayer`]; none: a window of its own). Not with `popup`. Read as it opens: given, taken
+    /// away or changed, the window is opened again (as for `popup`).
     pub layer: Option<WindowLayer>,
     /// (stage 20) What the system draws behind the transparent window ([`WindowBackdrop`], KompozR's).
     pub backdrop: WindowBackdrop,

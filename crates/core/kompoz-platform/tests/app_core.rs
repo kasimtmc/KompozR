@@ -38,8 +38,8 @@ use kompoz_ui::platform::{ImeOptions, LocalClipboard, PlatformCallbacks, TextEdi
 use kompoz_ui::semantics::Role;
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
-    ApplicationScope, FrameWindowScope, FullscreenEffect, LayerAnchor, LocalWindowFullscreen, Window, WindowLayer,
-    WindowPlacement, remember_window_state,
+    ApplicationScope, FrameWindowScope, FullscreenEffect, LayerAnchor, LayerKeyboard, LocalWindowFullscreen, Window,
+    WindowId, WindowLayer, WindowPlacement, WindowPopup, WindowRequest, remember_window_state,
 };
 use kompoz_ui::{Alignment, Modifier};
 use std::cell::{Cell, RefCell};
@@ -2055,6 +2055,135 @@ fn a_layer_windows_geometry_is_not_kept_in_the_window_file() {
     }
 }
 
+/// What an `application { }` of one `Window` titled "Role" has in `role_app`: its popup and layer as they are composed,
+/// its `on_close_request`s counted, the platform windows made (the first `refuse` asked for refused) counted.
+struct RoleApp {
+    layer: MutableState<Option<WindowLayer>>,
+    popup: MutableState<Option<WindowPopup>>,
+    closes: Rc<Cell<u32>>,
+    makes: Rc<Cell<u32>>,
+}
+
+/// The app of [`RoleApp`] on the headless platform (`KOMPOZ_STATE_FILE` `state` where it has one), its platform
+/// refusing the first `refuse` windows.
+fn role_app(
+    state: Option<&std::path::Path>,
+    refuse: u32,
+    layer: Option<WindowLayer>,
+) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>, RoleApp) {
+    let app = RoleApp {
+        layer: mutable_state_of(layer),
+        popup: mutable_state_of(None),
+        closes: Rc::default(),
+        makes: Rc::default(),
+    };
+    let (layer, popup, closes) = (app.layer.clone(), app.popup.clone(), app.closes.clone());
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let (layer, popup, closes) = (layer.clone(), popup.clone(), closes.clone());
+        kompozable_block!({
+            Window(
+                on_close_request = move || closes.set(closes.get() + 1),
+                layer = layer.get(),
+                popup = popup.get(),
+                title = "Role".to_string(),
+                state = remember_window_state(size = DpSize(Dp(400.0), Dp(36.0))),
+                content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size().background(Color::White)),
+            );
+        });
+    }));
+    let mut platform = HeadlessPlatform::new();
+    if let Some(state) = state {
+        platform.set_option("KOMPOZ_STATE_FILE", state.to_str().unwrap());
+    }
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let base = platform.for_window(WindowId::MAIN);
+    let core = content.core(platform.for_window(WindowId::APPLICATION), &config(400.0, 300.0));
+    let (asked, makes) = (Cell::new(0), app.makes.clone());
+    let make = move |r: &WindowRequest| {
+        asked.set(asked.get() + 1);
+        if asked.get() <= refuse {
+            return None;
+        }
+        makes.set(makes.get() + 1);
+        Some(base.for_window(r.id()))
+    };
+    let mut windows = AppWindows::new(core, Box::new(make));
+    assert!(windows.start());
+    (windows, shared, queue, app)
+}
+
+/// A popup given or taken away, a layer given, taken away or changed: the window is opened again as it says (one
+/// rule for the roles), and that is not the app quitting (nothing a quit does is done: its state file isn't written).
+fn a_changed_role_opens_the_window_again_not_ending_it() {
+    let dir = temp_dir("role-reopen");
+    let state = dir.join("state");
+    let (mut windows, shared, queue, app) = role_app(Some(&state), 0, None);
+    rounds(&mut windows, &queue, 3);
+    let seen = || shared.window_titled("Role").map(|w| (w.popup, w.layer));
+    assert_eq!((seen(), app.makes.get()), (Some((None, None)), 1));
+    let popup = WindowPopup::default();
+    let layer = named_args!(WindowLayer(anchor = LayerAnchor::Bottom));
+    let steps: [(Option<WindowPopup>, Option<WindowLayer>); 5] =
+        [(Some(popup), None), (None, None), (None, Some(layer)), (None, Some(WindowLayer())), (Some(popup), None)];
+    for (i, (p, l)) in steps.into_iter().enumerate() {
+        app.layer.set(l);
+        app.popup.set(p);
+        rounds(&mut windows, &queue, 4);
+        assert_eq!(seen(), Some((p, l)), "step {i}: the platform was given the role");
+        assert_eq!(app.makes.get(), 2 + i as u32, "step {i}: opened again once");
+        assert!(!windows.quitting(), "step {i}: the app goes on");
+        assert!(!state.exists(), "step {i}: no state written, as a quit does");
+    }
+    // The same role given again leaves it be.
+    app.popup.set(Some(popup));
+    rounds(&mut windows, &queue, 3);
+    assert_eq!(app.makes.get(), 6);
+    // (the control: the app's end writes it)
+    windows.quit();
+    assert!(state.exists(), "a quit writes the state");
+}
+
+/// A window that couldn't be opened is tried again as its request changes (its role), not before.
+fn a_changed_request_is_tried_again_where_the_window_couldnt_be_opened() {
+    let (mut windows, shared, queue, app) = role_app(None, 1, Some(WindowLayer()));
+    rounds(&mut windows, &queue, 4);
+    assert!(shared.window_titled("Role").is_none(), "the first opening was refused");
+    rounds(&mut windows, &queue, 4);
+    assert!(shared.window_titled("Role").is_none(), "nothing changed: not tried again");
+    assert_eq!(app.makes.get(), 0);
+    app.layer.set(Some(named_args!(WindowLayer(anchor = LayerAnchor::Bottom))));
+    rounds(&mut windows, &queue, 4);
+    let opened = shared.window_titled("Role").expect("the changed request was tried again");
+    assert_eq!(opened.layer.map(|l| l.anchor), Some(LayerAnchor::Bottom));
+    assert_eq!(app.makes.get(), 1);
+}
+
+/// Escape its content leaves unused closes a layer that takes the keyboard (`on_close_request`), as a popup's; one
+/// that never has it (`LayerKeyboard::None`) isn't asked to; the focus gone elsewhere closes neither layer.
+fn escape_closes_a_layer_that_takes_the_keyboard() {
+    for (keyboard, closes) in [(LayerKeyboard::OnDemand, 1), (LayerKeyboard::Exclusive, 1), (LayerKeyboard::None, 0)] {
+        let layer = named_args!(WindowLayer(keyboard = keyboard));
+        let (mut windows, shared, queue, app) = role_app(None, 0, Some(layer));
+        rounds(&mut windows, &queue, 3);
+        let (id, _) = shared.windows().into_iter().find(|(_, w)| w.title == "Role").expect("opened");
+        queue.post_to(id, Event::FocusLost);
+        rounds(&mut windows, &queue, 2);
+        assert_eq!(app.closes.get(), 0, "{keyboard:?}: the focus lost closes a popup only");
+        queue.post_to(
+            id,
+            Event::KeyDown {
+                key: Key::Escape,
+                code_point: 0,
+                modifiers: KeyModifiers::None,
+                time: 0,
+                from_soft_keyboard: false,
+            },
+        );
+        rounds(&mut windows, &queue, 3);
+        assert_eq!(app.closes.get(), closes, "{keyboard:?}");
+    }
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -2068,6 +2197,12 @@ fn main() {
     let tests: &[(&str, fn())] = &[
         ("a_layer_window_reaches_the_platform", a_layer_window_reaches_the_platform),
         ("changing_the_layer_reopens_the_window", changing_the_layer_reopens_the_window),
+        ("a_changed_role_opens_the_window_again_not_ending_it", a_changed_role_opens_the_window_again_not_ending_it),
+        (
+            "a_changed_request_is_tried_again_where_the_window_couldnt_be_opened",
+            a_changed_request_is_tried_again_where_the_window_couldnt_be_opened,
+        ),
+        ("escape_closes_a_layer_that_takes_the_keyboard", escape_closes_a_layer_that_takes_the_keyboard),
         ("a_layer_window_gets_no_chrome", a_layer_window_gets_no_chrome),
         (
             "a_layer_windows_geometry_is_not_kept_in_the_window_file",

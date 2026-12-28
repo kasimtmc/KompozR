@@ -59,11 +59,13 @@ pub struct WindowSpec {
     pub always_on_top: bool,
     /// A tray icon's panel (`Window`'s `popup`): no title bar, above the others, out of the taskbar, placed at its
     /// anchor (a Wayland layer surface, an X11 utility window, a Windows `WS_POPUP` tool window, a macOS window at the
-    /// pop-up menus' level); keyboard focus taken on hover where it says. Read as it opens.
+    /// pop-up menus' level); keyboard focus taken on hover where it says. Read as it opens: a window given, losing or
+    /// changing its popup or layer is opened again (one rule for the roles).
     pub popup: Option<WindowPopup>,
     /// A layer of the desktop (`Window`'s `layer`: a panel, a launcher, an overlay), where the platform has layers:
     /// where it is attached, at what level, whether it takes the keyboard and keeps other windows out of its
-    /// thickness. Read as it opens (a changed layer opens the window again). Never with `popup`.
+    /// thickness. Read as it opens: a window given, losing or changing its popup or layer is opened again (one rule for
+    /// the roles). Never with `popup`.
     pub layer: Option<WindowLayer>,
     /// The app's name (its cache directory's, its window class's): the app's title, whichever window this is.
     pub app_title: String,

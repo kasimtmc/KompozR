@@ -56,9 +56,9 @@ use kompoz_ui::platform::{
 use kompoz_ui::strings::{Strings, is_rtl_language};
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
-    ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowBackdrop, LocalWindowFullscreen, WindowBackdrop,
-    WindowBackdropInfo, WindowFullscreen, WindowHitArea, WindowLayer, WindowPlacement, WindowPopup, WindowPosition,
-    WindowProperties, WindowRequest, WindowState,
+    ApplicationScope, FrameWindowScope, KompozWindow, LayerKeyboard, LocalWindowBackdrop, LocalWindowFullscreen,
+    WindowBackdrop, WindowBackdropInfo, WindowFullscreen, WindowHitArea, WindowLayer, WindowPlacement, WindowPopup,
+    WindowPosition, WindowProperties, WindowRequest, WindowState,
 };
 use kompoz_ui::{DisplayList, KompozHost};
 use std::cell::{Cell, RefCell};
@@ -1071,6 +1071,12 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
+    /// Whether an Escape the content leaves unused closes the window (its `on_close_request`): a popup's, and a
+    /// layer's where it takes the keyboard (a layer that doesn't never has it). Its focus lost closes only a popup.
+    fn closes_on_escape(&self) -> bool {
+        self.popup().is_some() || self.layer().is_some_and(|l| l.keyboard != LayerKeyboard::None)
+    }
+
     /// A popup's focus lost or an Escape unused: as the user closing it, its `Window`'s `on_close_request`.
     fn popup_close_requested(&self) {
         if let Kind::Window(r) = &self.kind {
@@ -1833,8 +1839,8 @@ impl<P: Platform> AppCore<P> {
                     if matches!(e, Event::KeyDown { .. }) { KeyEventType::KeyDown } else { KeyEventType::KeyUp };
                 let event = KeyEvent::with_code_point(key, r#type, code_point, modifiers);
                 let used = host.send_key_event(KeyEvent { from_soft_keyboard, ..event });
-                // Escape a popup's content left unused (no menu or field of its own took it) closes it.
-                if !used && key == Key::Escape && r#type == KeyEventType::KeyDown && self.popup().is_some() {
+                // Escape a popup's or a keyboard-taking layer's content left unused (no menu or field of its own took it) closes it.
+                if !used && key == Key::Escape && r#type == KeyEventType::KeyDown && self.closes_on_escape() {
                     self.popup_close_requested();
                 }
             }
@@ -2703,8 +2709,8 @@ impl<P: Platform> AppCore<P> {
                     host.key_up(key, modifiers);
                     // (the modifier keys let go with it: what comes next isn't Ctrl's)
                     host.set_keyboard_modifiers(KeyModifiers::None);
-                    // (as the user's Escape: one a popup's content leaves unused closes it)
-                    if !used && key == Key::Escape && self.popup().is_some() {
+                    // (as the user's Escape: one a popup's or a layer's content leaves unused closes it)
+                    if !used && key == Key::Escape && self.closes_on_escape() {
                         self.popup_close_requested();
                     }
                 }
