@@ -578,8 +578,10 @@ fn a_selections_changes_are_followed_through_xfixes() {
     assert!(told.is_some(), "the owner letting it go told");
     watcher.follow_selection(selection, false);
     other.set_selection_owner(selection, window, ffi::CURRENT_TIME);
-    other.flush();
-    std::thread::sleep(Duration::from_millis(200));
+    // Barriers, not a sleep: the server has handled the owner change (a round trip on `other`), then whatever it sent
+    // `watcher` for it is queued (one on `watcher`); `follow_selection(.., false)` was itself a round trip.
+    other.sync();
+    watcher.sync();
     assert!(watcher.check_if_event(&mut |e| watcher.selection_changed(e).is_some()).is_none(), "no longer told");
 }
 
