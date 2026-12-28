@@ -83,7 +83,8 @@ pub struct WindowSpec {
 /// A layer window's anchor as the platform places it: an edge or corner of the screen, never a side named by the
 /// layout direction (its [`LayerAnchor`] resolved by [`resolve_anchor`]). `Top`, `Bottom`, `Left` and `Right` stretch
 /// along that edge; the corners and `Center` keep the window's size; `Fill` is the whole screen. The layer's margin
-/// keeps it off every edge it is attached to (a corner's two, `Fill`'s four, `Center`'s none).
+/// keeps it off every edge it is attached to (a corner's two, `Fill`'s four, `Center`'s none). Exhaustive on purpose:
+/// every backend places each anchor, so a variant added is a breaking change for any code matching on it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PhysicalAnchor {
     Top,

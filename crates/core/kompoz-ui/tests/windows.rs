@@ -1363,7 +1363,9 @@ fn a_window_cant_be_both_a_popup_and_a_layer() {
     assert_eq!(message.as_deref(), Some("kompoz: a Window can't be both a popup and a layer"));
 }
 
-// The control for the panic: a popup alone and a layer alone are each a window as it asks, neither panics.
+// The control for the panic: a popup alone and a layer alone compose, neither panics. (That each opens as the role it
+// asks, a popup with no layer and a layer with no popup, is the platform's: kompoz-platform's tests/app_core.rs,
+// `a_popup_alone_and_a_layer_alone_open_as_they_ask`.)
 fn a_popup_alone_and_a_layer_alone_are_each_taken() {
     let composed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let _popup = KompozTestRule::new(kompozable_lambda!(|| {

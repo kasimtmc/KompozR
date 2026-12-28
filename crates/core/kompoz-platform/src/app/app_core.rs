@@ -3055,10 +3055,10 @@ impl<P: Platform> AppCore<P> {
             self.platform.to_front();
         }
         // A layer's anchor resolved anew as its content's layout direction changed (the system's, or the one provided
-        // around its `Window(…)`): the window moved there, kept (a new role — its layer changed — opens it again
-        // before this: `AppWindows::sync`).
+        // around its `Window(…)`): the window moved there, kept. Only the anchor is compared: any other change of the
+        // layer is a new role, which opens the window again (`AppWindows::sync`, before or after this).
         if let Some(layer) = p.layer.map(|l| LayerSpec::resolved(&l, self.content_direction()))
-            && self.placed_layer.is_some_and(|placed| placed != layer)
+            && self.placed_layer.is_some_and(|placed| placed.anchor != layer.anchor)
         {
             self.placed_layer = Some(layer);
             self.platform.place_layer(&layer);

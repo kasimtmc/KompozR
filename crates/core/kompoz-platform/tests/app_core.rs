@@ -2078,9 +2078,19 @@ fn role_app(
     refuse: u32,
     layer: Option<WindowLayer>,
 ) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>, RoleApp) {
+    role_app_of(state, refuse, None, layer)
+}
+
+/// The same, the window a popup as `popup` says from the start.
+fn role_app_of(
+    state: Option<&std::path::Path>,
+    refuse: u32,
+    popup: Option<WindowPopup>,
+    layer: Option<WindowLayer>,
+) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>, RoleApp) {
     let app = RoleApp {
         layer: mutable_state_of(layer),
-        popup: mutable_state_of(None),
+        popup: mutable_state_of(popup),
         closes: Rc::default(),
         makes: Rc::default(),
     };
@@ -2117,6 +2127,23 @@ fn role_app(
     let mut windows = AppWindows::new(core, Box::new(make));
     assert!(windows.start());
     (windows, shared, queue, app)
+}
+
+/// A popup alone opens as a popup (no layer), a layer alone as a layer (no popup): each the role it asks, on the
+/// platform (the control for `Window`'s panic given both, kompoz-ui's `a_window_cant_be_both_a_popup_and_a_layer`).
+fn a_popup_alone_and_a_layer_alone_open_as_they_ask() {
+    let popup = WindowPopup::default();
+    let (mut windows, shared, queue, app) = role_app_of(None, 0, Some(popup), None);
+    rounds(&mut windows, &queue, 3);
+    let opened = shared.window_titled("Role").expect("the popup opened");
+    assert_eq!((opened.popup, opened.layer), (Some(popup), None), "a popup, not a layer");
+    assert_eq!(app.makes.get(), 1);
+    let layer = named_args!(WindowLayer(anchor = LayerAnchor::Bottom, keyboard = LayerKeyboard::None));
+    let (mut windows, shared, queue, app) = role_app_of(None, 0, None, Some(layer));
+    rounds(&mut windows, &queue, 3);
+    let opened = shared.window_titled("Role").expect("the layer opened");
+    assert_eq!((opened.popup, opened.layer), (None, Some(given(layer))), "a layer, not a popup");
+    assert_eq!(app.makes.get(), 1);
 }
 
 /// A popup given or taken away, a layer given, taken away or changed: the window is opened again as it says (one
@@ -2394,6 +2421,29 @@ fn a_provided_direction_change_moves_the_layer_without_reopening() {
     assert_eq!((back.layer.map(|l| l.anchor), back.layer_placed, makes.get()), (Some(PhysicalAnchor::TopLeft), 2, 1));
 }
 
+/// The system's direction changing (a language, `KOMPOZ_LAYOUT_DIRECTION` here, told the app and its windows) with no
+/// provider around `Window(…)`: the window's content is composed again in the new direction (what it reads of
+/// `LocalLayoutDirection`), and its layer placed again at the anchor that names, the window kept.
+fn a_system_direction_change_reaches_the_windows_content() {
+    use LayoutDirection::{Ltr, Rtl};
+    let (mut windows, shared, queue, _given, seen, makes) = direction_app(None, "ltr");
+    let (id, opened) = shared.windows().into_iter().find(|(_, w)| w.title == "Dir").expect("opened");
+    assert_eq!((seen.get(), opened.layer.map(|l| l.anchor)), (Some(Ltr), Some(PhysicalAnchor::TopLeft)));
+    for (system, direction, anchor, placed) in
+        [("rtl", Rtl, PhysicalAnchor::TopRight, 1), ("ltr", Ltr, PhysicalAnchor::TopLeft, 2)]
+    {
+        // (as the platforms route a language change: the app's composition and every window told)
+        shared.set_option("KOMPOZ_LAYOUT_DIRECTION", system);
+        queue.post_to(windows.app_id(), Event::MetricsChanged);
+        queue.post_to(id, Event::MetricsChanged);
+        rounds(&mut windows, &queue, 3);
+        assert_eq!(seen.get(), Some(direction), "{system}: the content sees the system's new direction");
+        let now = &shared.windows()[&id];
+        assert_eq!(now.layer.map(|l| l.anchor), Some(anchor), "{system}: the anchor follows it");
+        assert_eq!((now.layer_placed, makes.get()), (placed, 1), "{system}: placed again, the same window");
+    }
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -2418,6 +2468,11 @@ fn main() {
             a_provided_direction_change_moves_the_layer_without_reopening,
         ),
         ("a_layer_window_reaches_the_platform", a_layer_window_reaches_the_platform),
+        ("a_popup_alone_and_a_layer_alone_open_as_they_ask", a_popup_alone_and_a_layer_alone_open_as_they_ask),
+        (
+            "a_system_direction_change_reaches_the_windows_content",
+            a_system_direction_change_reaches_the_windows_content,
+        ),
         ("changing_the_layer_reopens_the_window", changing_the_layer_reopens_the_window),
         ("a_changed_role_opens_the_window_again_not_ending_it", a_changed_role_opens_the_window_again_not_ending_it),
         (
