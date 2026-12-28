@@ -414,6 +414,13 @@ fn a_layer_window_is_a_dock_with_its_strut() {
     assert_eq!(p.win.size.get(), (monitor.right - monitor.left, 36), "the monitor's width, 36 high");
     assert_eq!(p.win.position, (monitor.left, monitor.top));
     let _ = root;
+    // Placed again (as when the screen changes, a resolution or a primary monitor): what a stale window had is put
+    // right (the strut gone, the place moved: back).
+    d.delete_property(window, a._NET_WM_STRUT_PARTIAL);
+    p.win.position = (7, 7);
+    p.place_layer_window();
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), want, "the strut told again");
+    assert_eq!(p.win.position, (monitor.left, monitor.top));
     p.close_window();
 
     // A corner: a utility window, below the others, reserving nothing.

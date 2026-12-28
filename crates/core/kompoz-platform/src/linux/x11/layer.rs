@@ -2,7 +2,7 @@
 //! `_NET_WM_STRUT_PARTIAL`). A window manager gives a dock window the screen's edge it asks for; the rest is the
 //! app's own placing. Sizes here are pixels, the layer's margin too ([`in_pixels`] makes it so).
 
-use kompoz_graphics::{Dp, IntRect, IntSize};
+use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize};
 use kompoz_ui::window::{LayerAnchor, LayerThickness, WindowLayer};
 
 /// `layer` with its margin in pixels (what the functions below read it as), for a window of the scale `scale`.
@@ -10,6 +10,17 @@ pub(super) fn in_pixels(layer: &WindowLayer, scale: f64) -> WindowLayer {
     let mut layer = *layer;
     layer.margin = Dp((layer.margin.0 as f64 * scale).round().max(0.0) as f32);
     layer
+}
+
+/// The monitor a layer window goes on: the primary one (its CRTC's rectangle) where there is one among the screen's
+/// `monitors` and it shows something; else the one at the screen's origin (where X servers and desktops put the
+/// first), else the first, else the whole `screen`.
+pub(super) fn pick_monitor(monitors: &[IntRect], primary: Option<IntRect>, screen: IntRect) -> IntRect {
+    primary
+        .filter(|p| monitors.contains(p))
+        .or_else(|| monitors.iter().copied().find(|r| r.contains(IntOffset { x: 0, y: 0 })))
+        .or(monitors.first().copied())
+        .unwrap_or(screen)
 }
 
 /// Whether the layer is attached to an edge (a dock window), not a corner, the middle or the whole screen (a
@@ -138,6 +149,19 @@ mod tests {
             assert_eq!(is_dock(&layer(a, false, 0.0)), dock, "{a:?}");
         }
         let _ = (LayerKeyboard::None, LayerLevel::Top);
+    }
+
+    #[test]
+    fn the_primary_monitor_is_chosen_else_the_one_at_the_origin() {
+        let left = IntRect::new(0, 0, 1920, 1080);
+        let right = IntRect::new(1920, 0, 3840, 1080);
+        let screen = IntRect::new(0, 0, 3840, 1080);
+        assert_eq!(pick_monitor(&[left, right], Some(right), screen), right, "the primary one, off the origin");
+        assert_eq!(pick_monitor(&[right, left], None, screen), left, "no primary: the one at the origin");
+        // A primary that is not among the monitors showing something: as with none.
+        assert_eq!(pick_monitor(&[left, right], Some(IntRect::new(0, 0, 640, 480)), screen), left);
+        assert_eq!(pick_monitor(&[right], None, screen), right, "none at the origin: the first");
+        assert_eq!(pick_monitor(&[], None, screen), screen, "none: the screen");
     }
 
     #[test]

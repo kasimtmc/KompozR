@@ -66,7 +66,7 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
 use kompoz_ui::window::{
-    LayerKeyboard, LayerLevel, WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest,
+    LayerKeyboard, LayerLevel, WindowBackdrop, WindowId, WindowLayer, WindowPlacement, WindowPopup, WindowRequest,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -946,6 +946,8 @@ struct XWindowData {
     /// (stage 20) The room an undecorated transparent window keeps around itself for its shadow while it floats, px:
     /// left, top, right, bottom (`WindowSpec::shadow`; none: no shadow).
     shadow_insets: Option<[i32; 4]>,
+    /// A layer window (`WindowSpec::layer`, its margin in pixels) and the size its app asked for (pixels).
+    layer: Option<(WindowLayer, IntSize)>,
     /// (stage 20) An undecorated transparent window's rounded corners' radius, dp (`WindowSpec::corner_radius`), and
     /// the input shape last set (none: all of the window).
     corner_radius: f32,
@@ -1017,6 +1019,7 @@ impl XWindowData {
             placement: WindowPlacement::Floating,
             minimized: false,
             shadow_insets: None,
+            layer: None,
             corner_radius: 0.0,
             resize_band: true,
             input_shape: None,
@@ -1365,6 +1368,13 @@ impl X11Platform {
             self.select(id);
         }
         if self.display().is_randr_event(e) {
+            // (the screen changed: every layer window follows it, not only the one the event was routed to)
+            let current = self.win.id;
+            for id in self.window_ids() {
+                self.select(id);
+                self.place_layer_window();
+            }
+            self.select(current);
             return self.displays_changed();
         }
         let a = self.shared.atoms;
@@ -1821,25 +1831,50 @@ impl X11Platform {
         d.flush();
     }
 
-    /// The screen's size and the monitor a layer window goes on: the one at the screen's origin (where the desktop's
-    /// primary monitor is, as X servers and desktops place it), else the first one showing anything, else the screen.
+    /// The screen's size and the monitor a layer window goes on: the primary one (XRandR's), else the one at the
+    /// screen's origin, else the first one showing anything, else the screen ([`layer::pick_monitor`]).
     fn layer_monitor(&self) -> (IntRect, IntSize) {
         let d = self.shared.display.clone();
         let (rw, rh) = d.geometry(d.root()).map_or((1, 1), |g| (g.width, g.height));
-        let screen = IntRect::new(0, 0, rw, rh);
-        let monitors: Vec<IntRect> = d
-            .crtcs()
-            .iter()
-            .filter(|c| c.mode.is_some() && c.width > 0 && c.height > 0)
-            .map(|c| IntRect::new(c.x, c.y, c.x + c.width as i32, c.y + c.height as i32))
-            .collect();
-        let monitor = monitors
-            .iter()
-            .copied()
-            .find(|r| r.contains(IntOffset { x: 0, y: 0 }))
-            .or(monitors.first().copied())
-            .unwrap_or(screen);
-        (monitor, IntSize::new(rw, rh))
+        let rect = |c: &ffi::Crtc| IntRect::new(c.x, c.y, c.x + c.width as i32, c.y + c.height as i32);
+        let monitors: Vec<IntRect> =
+            d.crtcs().iter().filter(|c| c.mode.is_some() && c.width > 0 && c.height > 0).map(rect).collect();
+        let primary = d.primary_crtc().filter(|c| c.width > 0 && c.height > 0).map(|c| rect(&c));
+        (layer::pick_monitor(&monitors, primary, IntRect::new(0, 0, rw, rh)), IntSize::new(rw, rh))
+    }
+
+    /// A layer window put where its layer says on its monitor, and the room it reserves told (`_NET_WM_STRUT_PARTIAL`
+    /// and the older `_NET_WM_STRUT`): as it opens, and again when the screen changes (a resolution, a monitor, the
+    /// primary one), so that the window follows. A window manager is told the place is the app's own (USPosition).
+    /// (The size it takes comes back as the X server's configure event.)
+    fn place_layer_window(&mut self) {
+        let Some((layer, asked)) = self.win.layer else { return };
+        let window = self.window();
+        if window == NONE {
+            return;
+        }
+        let d = self.shared.display.clone();
+        let a = self.shared.atoms;
+        let (monitor, root) = self.layer_monitor();
+        let place = layer::layer_geometry(&layer, monitor, asked);
+        let size = IntSize::new(place.right - place.left, place.bottom - place.top);
+        d.move_resize(window, place.left, place.top, size.width as u32, size.height as u32);
+        self.win.position = (place.left, place.top);
+        self.win.asked_position = Some((place.left, place.top));
+        self.size_hints(self.win.resizable);
+        match layer::strut_partial(&layer, monitor, root, size) {
+            Some(strut) => {
+                let longs = strut.map(|v| v as c_long);
+                d.set_property_32(window, a._NET_WM_STRUT_PARTIAL, ffi::XA_CARDINAL, &longs);
+                // (the older four values, for window managers which read only them)
+                d.set_property_32(window, a._NET_WM_STRUT, ffi::XA_CARDINAL, &longs[..4]);
+            }
+            None => {
+                d.delete_property(window, a._NET_WM_STRUT_PARTIAL);
+                d.delete_property(window, a._NET_WM_STRUT);
+            }
+        }
+        d.flush();
     }
 
     /// A tray icon's panel at its anchor's monitor's top or bottom (whichever the anchor is nearer: where the panel
@@ -2099,15 +2134,12 @@ impl Platform for X11Platform {
         let mut height = ((app.height.0 as f64 * scale).round() as i32).max(1) + mt + mb;
         // (a layer window: its place and size on the primary monitor, along its edge the monitor's whole length)
         let layer = app.layer.as_ref().map(|l| layer::in_pixels(l, scale));
-        let (layer_place, root_size) = match &layer {
-            Some(l) => {
-                let (monitor, root) = self.layer_monitor();
-                let place = layer::layer_geometry(l, monitor, IntSize::new(width, height));
-                (width, height) = (place.right - place.left, place.bottom - place.top);
-                (Some((place, monitor)), root)
-            }
-            None => (None, IntSize::new(0, 0)),
-        };
+        let layer_asked = IntSize::new(width, height);
+        if let Some(l) = &layer {
+            let (monitor, _) = self.layer_monitor();
+            let place = layer::layer_geometry(l, monitor, layer_asked);
+            (width, height) = (place.right - place.left, place.bottom - place.top);
+        }
         let events = ffi::STRUCTURE_NOTIFY_MASK
             | ffi::FOCUS_CHANGE_MASK
             | ffi::EXPOSURE_MASK
@@ -2210,21 +2242,8 @@ impl Platform for X11Platform {
         // manager places it).
         self.win.asked_position = None;
         self.win.frame_extents = [0; 4];
-        if let Some((place, monitor)) = layer_place {
-            // (a layer window's place, as the user's own: the window manager keeps it there; and the room it reserves)
-            d.move_window(window, place.left, place.top);
-            self.win.position = (place.left, place.top);
-            self.win.asked_position = Some((place.left, place.top));
-            let size = IntSize::new(width, height);
-            if let Some(l) = &layer
-                && let Some(strut) = layer::strut_partial(l, monitor, root_size, size)
-            {
-                let longs = strut.map(|v| v as c_long);
-                d.set_property_32(window, a._NET_WM_STRUT_PARTIAL, ffi::XA_CARDINAL, &longs);
-                // (the older four values, for window managers which read only them)
-                d.set_property_32(window, a._NET_WM_STRUT, ffi::XA_CARDINAL, &longs[..4]);
-            }
-        }
+        self.win.layer = layer.map(|l| (l, layer_asked));
+        self.place_layer_window();
         if let Some((x, y)) =
             app.position.filter(|_| app.popup.and_then(|p| p.anchor).is_none()).filter(|_| app.layer.is_none())
         {
