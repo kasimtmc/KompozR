@@ -553,6 +553,53 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::window::application::LayerAnchor;
+    impl ::kompoz_runtime::kt::KtToString for LayerAnchor {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Top => "Top",
+                Self::Bottom => "Bottom",
+                Self::Left => "Left",
+                Self::Right => "Right",
+                Self::TopStart => "TopStart",
+                Self::TopEnd => "TopEnd",
+                Self::BottomStart => "BottomStart",
+                Self::BottomEnd => "BottomEnd",
+                Self::Center => "Center",
+                Self::Fill => "Fill",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::window::application::LayerLevel;
+    impl ::kompoz_runtime::kt::KtToString for LayerLevel {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Background => "Background",
+                Self::Bottom => "Bottom",
+                Self::Top => "Top",
+                Self::Overlay => "Overlay",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::window::application::LayerKeyboard;
+    impl ::kompoz_runtime::kt::KtToString for LayerKeyboard {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::None => "None",
+                Self::OnDemand => "OnDemand",
+                Self::Exclusive => "Exclusive",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::window::backdrop::WindowBackdropMaterial;
     impl ::kompoz_runtime::kt::KtToString for WindowBackdropMaterial {
         fn kt_write(&self, out: &mut String) {

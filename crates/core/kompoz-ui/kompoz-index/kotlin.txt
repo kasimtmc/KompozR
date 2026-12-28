@@ -81,6 +81,7 @@ item	Back	Back	Constant	input::pointer	PointerButton		None	PointerButton
 item	BackHandler	BackHandler	Function	back			None	()	KOMPOZABLE|NAMED|REACHABLE
 param	enabled	enabled	bool	rust	true	0
 param	on_back	onBack	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	Background	Background	Variant	window::application	LayerLevel		None	LayerLevel	REACHABLE
 item	Backslash	Backslash	Constant	input::key	Key		None	Key	
 item	Backspace	Backspace	Constant	input::key	Key		None	Key	
 item	Before	Before	Variant	focus::beyond_bounds	BeyondBoundsDirection		None	BeyondBoundsDirection	
@@ -117,14 +118,18 @@ item	Bookmark	Bookmark	Constant	input::key	Key		None	Key
 item	Boolean	Boolean	Variant	semantics::properties	FillableData		None	FillableData	
 param	0	0	bool	none		0
 item	Bottom	Bottom	Constant	alignment	Alignment		None	VerticalAlignment	REACHABLE
+item	Bottom	Bottom	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
+item	Bottom	Bottom	Variant	window::application	LayerLevel		None	LayerLevel	REACHABLE
 item	Bottom	Bottom	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	BottomCenter	BottomCenter	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	BottomEnd	BottomEnd	Constant	alignment	Alignment		None	Alignment	REACHABLE
+item	BottomEnd	BottomEnd	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	BottomLeft	BottomLeft	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
 item	BottomLeft	BottomLeft	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	BottomRight	BottomRight	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
 item	BottomRight	BottomRight	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	BottomStart	BottomStart	Constant	alignment	Alignment		None	Alignment	REACHABLE
+item	BottomStart	BottomStart	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	Break	Break	Constant	input::key	Key		None	Key	
 item	BrightnessDown	BrightnessDown	Constant	input::key	Key		None	Key	
 item	BrightnessUp	BrightnessUp	Constant	input::key	Key		None	Key	
@@ -201,6 +206,7 @@ item	Category	Category	Variant	platform	FrameRate		None	FrameRate	REACHABLE
 param	0	0	FrameRateCategory	none		0
 item	Center	Center	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	Center	Center	Constant	layout::layer	TransformOrigin		None	TransformOrigin	
+item	Center	Center	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	CenterEnd	CenterEnd	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	CenterHorizontally	CenterHorizontally	Constant	alignment	Alignment		None	HorizontalAlignment	REACHABLE
 item	CenterLeft	CenterLeft	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
@@ -450,6 +456,7 @@ item	Equals	Equals	Constant	input::key	Key		None	Key
 item	Eraser	Eraser	Variant	input::pointer	PointerType		None	PointerType	
 item	Error	Error	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<String>	
 item	Escape	Escape	Constant	input::key	Key		None	Key	
+item	Exclusive	Exclusive	Variant	window::application	LayerKeyboard		None	LayerKeyboard	REACHABLE
 item	Exit	Exit	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Exit	Exit	Variant	input::pointer	PointerEventType		None	PointerEventType	
 item	Expand	Expand	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
@@ -513,6 +520,7 @@ item	FilesList	FilesList	Variant	draganddrop	DragData		None	DragData	REACHABLE
 param	0	0	ClipEntry	none		0
 item	Fill	Fill	Variant	draw::canvas	PaintingStyle		None	PaintingStyle	
 item	Fill	Fill	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
+item	Fill	Fill	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	FillAlpha	FillAlpha	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	FillableData	FillableData	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<FillableData>	
 item	Filter	Filter	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
@@ -745,6 +753,7 @@ item	Left	Left	Constant	alignment	AbsoluteAlignment		None	HorizontalAlignment	RE
 item	Left	Left	Variant	back	SwipeEdge		None	SwipeEdge	REACHABLE
 item	Left	Left	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Left	Left	Variant	focus::beyond_bounds	BeyondBoundsDirection		None	BeyondBoundsDirection	
+item	Left	Left	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	Left	Left	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	LeftBracket	LeftBracket	Constant	input::key	Key		None	Key	
 item	Light	Light	Variant	platform	SystemTheme		None	SystemTheme	REACHABLE
@@ -943,6 +952,7 @@ item	None	None	Variant	media_query	PointerPrecision		None	PointerPrecision	REACH
 item	None	None	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	None	None	Variant	platform	KeyboardCapitalization		None	KeyboardCapitalization	REACHABLE
 item	None	None	Variant	semantics::properties	ContentDataType		None	ContentDataType	
+item	None	None	Variant	window::application	LayerKeyboard		None	LayerKeyboard	REACHABLE
 item	None	None	Constant	window::backdrop	WindowBackdrop		None	WindowBackdrop	REACHABLE
 item	None	None	Constant	window::frame_style	WindowFrameStyle		None	WindowFrameStyle	REACHABLE
 item	None	None	Variant	window_layout	FoldingFeatureOcclusionType		None	FoldingFeatureOcclusionType	REACHABLE
@@ -999,6 +1009,7 @@ item	Off	Off	Variant	state	ToggleableState		None	ToggleableState	REACHABLE
 item	Offscreen	Offscreen	Variant	layout::layer	CompositingStrategy		None	CompositingStrategy	
 item	On	On	Variant	state	ToggleableState		None	ToggleableState	REACHABLE
 item	OnClick	OnClick	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
+item	OnDemand	OnDemand	Variant	window::application	LayerKeyboard		None	LayerKeyboard	REACHABLE
 item	OnFillData	OnFillData	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<dyn Fn(FillableData) -> bool>>	
 item	OnImeAction	OnImeAction	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
 item	OnLongClick	OnLongClick	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
@@ -1009,6 +1020,7 @@ item	Opened	Opened	Variant	shell	OpenAppResult		None	OpenAppResult	REACHABLE
 item	Other	Other	Variant	graphics_context	NodeRecording		None	NodeRecording	REACHABLE
 item	Other	Other	Variant	input::nested_scroll	NestedScrollInput		None	NestedScrollInput	
 item	Overflow	Overflow	Variant	window::menu	MenuItemPlacement		None	MenuItemPlacement	REACHABLE
+item	Overlay	Overlay	Variant	window::application	LayerLevel		None	LayerLevel	REACHABLE
 item	P	P	Constant	input::key	Key		None	Key	
 item	PASSWORD_MANAGER_HINT	PASSWORD_MANAGER_HINT	Value	clipboard			None	&str	REACHABLE
 item	POST_NOTIFICATIONS	POST_NOTIFICATIONS	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
@@ -1206,6 +1218,7 @@ item	Right	Right	Constant	alignment	AbsoluteAlignment		None	HorizontalAlignment	
 item	Right	Right	Variant	back	SwipeEdge		None	SwipeEdge	REACHABLE
 item	Right	Right	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Right	Right	Variant	focus::beyond_bounds	BeyondBoundsDirection		None	BeyondBoundsDirection	
+item	Right	Right	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	Right	Right	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	RightBracket	RightBracket	Constant	input::key	Key		None	Key	
 item	Ro	Ro	Constant	input::key	Key		None	Key	
@@ -1410,14 +1423,18 @@ item	ToggleOn	ToggleOn	Variant	platform	HapticFeedbackType		None	HapticFeedbackT
 item	ToggleableState	ToggleableState	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ToggleableState>	
 item	ToolTip	ToolTip	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	Top	Top	Constant	alignment	Alignment		None	VerticalAlignment	REACHABLE
+item	Top	Top	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
+item	Top	Top	Variant	window::application	LayerLevel		None	LayerLevel	REACHABLE
 item	Top	Top	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	TopCenter	TopCenter	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	TopEnd	TopEnd	Constant	alignment	Alignment		None	Alignment	REACHABLE
+item	TopEnd	TopEnd	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	TopLeft	TopLeft	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
 item	TopLeft	TopLeft	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	TopRight	TopRight	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
 item	TopRight	TopRight	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	TopStart	TopStart	Constant	alignment	Alignment		None	Alignment	REACHABLE
+item	TopStart	TopStart	Variant	window::application	LayerAnchor		None	LayerAnchor	REACHABLE
 item	Touch	Touch	Variant	input::pointer	PointerType		None	PointerType	
 item	Touch	Touch	Variant	platform	InputMode		None	InputMode	REACHABLE
 item	TouchBoundsExpansion	new	Function	input::hit_test	TouchBoundsExpansion		None	TouchBoundsExpansion	
@@ -1578,6 +1595,7 @@ param	enabled	enabled	bool	rust	true	0
 param	focusable	focusable	bool	rust	true	0
 param	always_on_top	alwaysOnTop	bool	rust	false	0
 param	popup	popup	Option<WindowPopup>	rust	None	0
+param	layer	layer	Option<WindowLayer>	rust	None	0
 param	backdrop	backdrop	WindowBackdrop	rust	WindowBackdrop::None	0
 param	frame_style	frameStyle	WindowFrameStyle	rust	WindowFrameStyle::None	0
 param	on_preview_key_event	onPreviewKeyEvent	impl Fn(&KeyEvent) -> bool + 'static	rust	| _: &KeyEvent | false	0	Fn	1	&KeyEvent	bool		0	0
@@ -1591,6 +1609,12 @@ param	corner_radius	cornerRadius	Dp	rust	Dp(12.0)	0
 param	shadow	shadow	Option<ShapeShadow>	rust	Some(WindowFrameStyle::default_shadow())	0
 param	backdrop	backdrop	WindowBackdrop	rust	WindowBackdrop::None	0
 param	resize_band	resizeBand	bool	rust	true	0
+item	WindowLayer	WindowLayer	Function	window::application			None	WindowLayer	NAMED|REACHABLE
+param	anchor	anchor	LayerAnchor	rust	LayerAnchor::Top	0
+param	level	level	LayerLevel	rust	LayerLevel::Top	0
+param	keyboard	keyboard	LayerKeyboard	rust	LayerKeyboard::OnDemand	0
+param	reserve_space	reserveSpace	bool	rust	false	0
+param	margin	margin	Dp	rust	Dp(0.0)	0
 item	WindowPopup	WindowPopup	Function	window::application			None	WindowPopup	NAMED|REACHABLE
 param	anchor	anchor	Option<IntOffset>	rust	None	0
 param	dismiss_on_focus_loss	dismissOnFocusLoss	bool	rust	true	0
@@ -1744,6 +1768,7 @@ field	ambientShadowColor	ambient_shadow_color	draw::graphics_layer	GraphicsLayer
 item	ambientShadowColor	ambient_shadow_color	Property	layout::layer	GraphicsLayerScope		Ref	Color	SETTER
 field	anchor	anchor	context_menu	PlatformContextMenuRequest	Rect
 item	anchor	anchor	Method	window	LayoutNode		Ref	Option<Rc<LayoutNode>>	REACHABLE
+field	anchor	anchor	window::application	WindowLayer	LayerAnchor
 field	anchor	anchor	window::application	WindowPopup	Option<IntOffset>
 item	animation	animation	Method	platform	SystemInsets		Ref	Option<InsetsAnimation>	REACHABLE
 param	kind	kind	InsetsKind	none		0
@@ -3741,6 +3766,7 @@ param	key	key	Key	none		0
 param	modifiers	modifiers	KeyModifiers	none		0
 item	keyboard	keyboard	Method	configuration	Configuration		Ref	i32	REACHABLE
 field	keyboard	keyboard	configuration	ConfigurationValues	i32
+field	keyboard	keyboard	window::application	WindowLayer	LayerKeyboard
 field	keyboardAndMouse	keyboard_and_mouse	media_query	MediaInfo	bool
 item	keyboardHidden	keyboard_hidden	Method	configuration	Configuration		Ref	i32	REACHABLE
 field	keyboardHidden	keyboard_hidden	configuration	ConfigurationValues	i32
@@ -3765,6 +3791,7 @@ param	start	start	CoroutineStart	rust	CoroutineStart::DEFAULT	0
 param	coroutine	block	impl Future<Output = ()> + 'static	none		0	Future	0	()		1	0
 item	launchMultiplePermissionRequest	launch_multiple_permission_request	Method	permissions	MultiplePermissionsState		Ref	()	REACHABLE
 item	launchPermissionRequest	launch_permission_request	Method	permissions	PermissionState		Ref	()	REACHABLE
+field	layer	layer	window::application	WindowProperties	Option<WindowLayer>
 item	layerContent	layer_content	Method	graphics_context		GraphicsContext	Ref	LayerContent	REACHABLE
 item	layout	layout	Method	focus::beyond_bounds		BeyondBoundsLayout	RefMut	Option<bool>	
 param	direction	direction	BeyondBoundsDirection	none		0
@@ -3824,6 +3851,7 @@ item	len	len	Method	layout::subcompose	SlotIdsSet		Ref	usize
 item	len	len	Method	semantics::configuration	SemanticsConfiguration		Ref	usize	
 item	len	len	Method	window	Overlays		Ref	usize	REACHABLE
 item	length	length	Method	platform_text_input		TextEditorState	Ref	usize	REACHABLE
+field	level	level	window::application	WindowLayer	LayerLevel
 item	lifecycleOwner	lifecycle_owner	Method	host	KompozHost		Ref	Rc<dyn LifecycleOwner>	REACHABLE
 item	lifecycleState	lifecycle_state	Method	host	KompozHost		Ref	LifecycleState	REACHABLE
 item	light	light	Function	edge_to_edge	SystemBarStyle		None	SystemBarStyle	REACHABLE
@@ -3908,6 +3936,7 @@ item	mandatorySystemGestures	mandatory_system_gestures	Function	layout::window_i
 field	mandatorySystemGestures	mandatory_system_gestures	platform	SystemInsets	Insets
 field	mandatorySystemGesturesIgnoringVisibility	mandatory_system_gestures_ignoring_visibility	platform	SystemInsets	Option<Insets>
 field	mandatorySystemGesturesVisible	mandatory_system_gestures_visible	platform	SystemInsets	bool
+field	margin	margin	window::application	WindowLayer	Dp
 item	mask	mask	Method	modifier::node	NodeKind		Value	u32	CONST
 field	material	material	window::backdrop	WindowBackdrop	Option<WindowBackdropMaterial>
 item	materialized	materialized	Method	clipboard	ClipEntry		Ref	ClipEntry	REACHABLE
@@ -5079,6 +5108,7 @@ item	requireLayoutDirection	require_layout_direction	Method	modifier::node	NodeC
 item	requireLayoutDirection	require_layout_direction	Method	modifier::node	NodeHandle		Ref	LayoutDirection	
 item	requireLayoutDirection	require_layout_direction	Method	modifier::node_base		ModifierNodeBase	Ref	LayoutDirection	
 item	requireLayoutNode	require_layout_node	Method	modifier::node	NodeCx		Ref	Rc<LayoutNode>	
+field	reserveSpace	reserve_space	window::application	WindowLayer	bool
 item	resetFocus	reset_focus	Method	focus::owner	FocusOwner		Ref	bool	
 param	direction	direction	FocusDirection	none		0
 item	resetPointerInputHandler	reset_pointer_input_handler	Method	input::suspending	SuspendingPointerInputModifierNode		Ref	()	
@@ -6912,9 +6942,13 @@ copy	KeyShortcut
 copy	KeyboardCapitalization
 copy	KeyboardKind
 copy	KeyboardType
+copy	LayerAnchor
 copy	LayerContent
 copy	LayerGeometry
+copy	LayerKeyboard
+copy	LayerLevel
 copy	LayerOutsets
+copy	LayerThickness
 copy	LayerTransform
 copy	LineBounds
 copy	LiveRegionMode
@@ -6981,6 +7015,7 @@ copy	WindowButton
 copy	WindowFacts
 copy	WindowHitArea
 copy	WindowId
+copy	WindowLayer
 copy	WindowManagerLayoutParams
 copy	WindowPlacement
 copy	WindowPopup
@@ -7189,9 +7224,12 @@ package	KeyboardType
 package	KompozHost
 package	KompozWindow
 package	LastBaseline
+package	LayerAnchor
 package	LayerBlock
 package	LayerBlockNode
 package	LayerContent
+package	LayerKeyboard
+package	LayerLevel
 package	LayerOutsets
 package	LayerTransform
 package	Layout
@@ -7490,6 +7528,7 @@ package	WindowInfo
 package	WindowInsetsAnimation
 package	WindowInsetsRulers
 package	WindowKeyHandlers
+package	WindowLayer
 package	WindowManager
 package	WindowPlacement
 package	WindowPopup
@@ -9520,6 +9559,9 @@ module	KeyboardType	platform
 module	KompozHost	host
 module	KompozWindow	window::application
 module	LastBaseline	layout
+module	LayerAnchor	window::application
+module	LayerKeyboard	window::application
+module	LayerLevel	window::application
 module	Layout	layout
 module	LayoutCoordinates	layout
 module	LayoutNode	node
@@ -9628,6 +9670,7 @@ module	WindowBackdropMaterial	window::backdrop
 module	WindowButton	window::chrome
 module	WindowFrameStyle	window::frame_style
 module	WindowFullscreen	window::fullscreen
+module	WindowLayer	window::application
 module	WindowManagerLayoutParams	activity_window
 module	WindowPlacement	window::application
 module	WindowPopup	window::application

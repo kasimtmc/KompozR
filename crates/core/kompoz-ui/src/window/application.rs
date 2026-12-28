@@ -213,6 +213,7 @@ pub enum LayerKeyboard {
 
 /// Which of a [`WindowLayer`]'s sizes is its thickness, the one across the edge it is attached to
 /// ([`WindowLayer::thickness`]). Its own type: kompoz-foundation's `Orientation` is not seen from kompoz-ui.
+#[doc(hidden)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LayerThickness {
     Height,
@@ -222,9 +223,8 @@ pub enum LayerThickness {
 /// A window shown as a layer of the desktop ([`Window`]'s `layer`): a panel, a launcher, an overlay. No title bar, no
 /// taskbar button; attached to `anchor` of a screen, `margin` away from the edges it is attached to, in front or
 /// behind the other windows as `level` says, taking the keyboard as `keyboard` says. With `reserve_space` (an edge
-/// anchor only, [`WindowLayer::thickness`]) the other windows keep out of its thickness, as of a panel's. `screen` is
-/// a point on the screen it is shown on (screen coordinates as the platform has them, as [`WindowPopup`]'s `anchor`;
-/// none: the platform's choice). Its `on_close_request` is called as the Escape key goes unused in it where it takes
+/// anchor only, [`WindowLayer::thickness`]) the other windows keep out of its thickness, as of a panel's. The platform picks the
+/// screen. Built only through `WindowLayer(…)`. Its `on_close_request` is called as the Escape key goes unused in it where it takes
 /// the keyboard.
 ///
 /// Wayland: a wlr-layer-shell surface (the layers' levels, anchors, margins, exclusive zone and keyboard interactivity
@@ -234,8 +234,9 @@ pub enum LayerThickness {
 /// `reserve_space`. Windows: a `WS_POPUP` tool window, an appbar (`SHAppBarMessage`) for `reserve_space`, topmost for
 /// the levels above `Bottom`. macOS: a borderless window at a window level as `level` says (`Overlay` above the menu
 /// bar), out of the Dock and Mission Control; `reserve_space` has no system to ask and is ignored. Read as the window
-/// opens. Given together with `popup`, `layer` is ignored (a warning is logged in a debug build).
+/// opens. A window can't be both a popup and a layer: `Window` panics given both.
 #[derive(Clone, Copy, PartialEq, Debug)]
+#[non_exhaustive]
 pub struct WindowLayer {
     pub anchor: LayerAnchor,
     pub level: LayerLevel,
@@ -244,8 +245,6 @@ pub struct WindowLayer {
     pub reserve_space: bool,
     /// The distance from the edges it is attached to.
     pub margin: Dp,
-    /// A point on the screen it is shown on (as [`WindowPopup`]'s `anchor`); none: the platform's choice.
-    pub screen: Option<IntOffset>,
 }
 
 impl Default for WindowLayer {
@@ -256,7 +255,6 @@ impl Default for WindowLayer {
             keyboard: LayerKeyboard::OnDemand,
             reserve_space: false,
             margin: Dp(0.0),
-            screen: None,
         }
     }
 }
@@ -264,6 +262,7 @@ impl Default for WindowLayer {
 impl WindowLayer {
     /// The size across the edge it is attached to: `Height` for `Top` and `Bottom`, `Width` for `Left` and `Right`,
     /// none for the others (which cannot reserve space).
+    #[doc(hidden)]
     pub fn thickness(&self) -> Option<LayerThickness> {
         match self.anchor {
             LayerAnchor::Top | LayerAnchor::Bottom => Some(LayerThickness::Height),
@@ -281,9 +280,8 @@ pub fn WindowLayer(
     #[default(LayerKeyboard::OnDemand)] keyboard: LayerKeyboard,
     #[default(false)] reserve_space: bool,
     #[default(Dp(0.0))] margin: Dp,
-    #[default(None)] screen: Option<IntOffset>,
 ) -> WindowLayer {
-    WindowLayer { anchor, level, keyboard, reserve_space, margin, screen }
+    WindowLayer { anchor, level, keyboard, reserve_space, margin }
 }
 
 /// A window's state (Compose Desktop's WindowState), observable and set from code (the window follows at its next
@@ -468,7 +466,7 @@ pub struct WindowProperties {
     pub always_on_top: bool,
     /// A tray icon's panel ([`WindowPopup`]; none: a window of its own). Read as it opens.
     pub popup: Option<WindowPopup>,
-    /// A layer of the desktop ([`WindowLayer`]; none: a window of its own). Ignored with `popup`. Read as it opens.
+    /// A layer of the desktop ([`WindowLayer`]; none: a window of its own). Not with `popup`. Read as it opens.
     pub layer: Option<WindowLayer>,
     /// (stage 20) What the system draws behind the transparent window ([`WindowBackdrop`], KompozR's).
     pub backdrop: WindowBackdrop,
@@ -956,8 +954,8 @@ impl KompozWindow {
 /// places handles of the app's own.
 /// `popup` makes it a tray icon's panel, at the point the icon was clicked ([`WindowPopup`]: no title bar, above the
 /// others, closed as Escape goes unused or the focus goes elsewhere).
-/// `layer` makes it a layer of the desktop instead ([`WindowLayer`]: a panel, a launcher, an overlay); ignored with
-/// `popup`, a warning logged in a debug build.
+/// `layer` makes it a layer of the desktop instead ([`WindowLayer`]: a panel, a launcher, an overlay); given together
+/// with `popup` it panics (a window can't be both).
 /// (stage 20) `backdrop` (KompozR's) has the system blur what is behind a `transparent` window, where its content
 /// leaves it translucent ([`WindowBackdrop`]: a material behind all of the content — a decorated window's client
 /// area, the system's frame and title bar kept —, an undecorated one's corners its `corner_radius`; what the system
@@ -990,16 +988,9 @@ pub fn Window(
     #[default(|_: &KeyEvent| false)] on_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     content: impl Fn(&FrameWindowScope) + 'static,
 ) {
+    assert!(popup.is_none() || layer.is_none(), "kompoz: a Window can't be both a popup and a layer");
     let Some(registry) = LocalWindowRegistry.current() else { return };
     let (corner_radius, shadow, backdrop, resize_band) = frame_style.applied_to(corner_radius, shadow, backdrop);
-    // A popup wins over a layer: the layer is dropped here, so no platform sees both.
-    let layer = if popup.is_some() && layer.is_some() {
-        #[cfg(debug_assertions)]
-        remember(|| eprintln!("Window: `layer` is ignored, as `popup` is given too"));
-        None
-    } else {
-        layer
-    };
     let properties = WindowProperties {
         title,
         visible,
@@ -1161,7 +1152,6 @@ mod layer_tests {
         assert_eq!(l.keyboard, LayerKeyboard::OnDemand);
         assert!(!l.reserve_space);
         assert_eq!(l.margin, Dp(0.0));
-        assert_eq!(l.screen, None);
         assert_eq!(l, WindowLayer::default());
     }
 

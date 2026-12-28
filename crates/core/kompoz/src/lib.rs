@@ -793,9 +793,9 @@ pub mod prelude {
     pub use kompoz_platform::{application, single_window_application};
     // (what `application` and `singleWindowApplication` return: a Kotlin `fun main() = application { … }`'s type)
     pub use kompoz_ui::window::{
-        ApplicationScope, FrameWindowScope, KeyShortcut, KompozWindow, MenuScope, SingleWindowApplicationScope,
-        WindowPlacement, WindowPopup, WindowPosition, WindowScope, WindowState, exit_application,
-        remember_window_state,
+        ApplicationScope, FrameWindowScope, KeyShortcut, KompozWindow, LayerAnchor, LayerKeyboard, LayerLevel,
+        MenuScope, SingleWindowApplicationScope, WindowLayer, WindowPlacement, WindowPopup, WindowPosition,
+        WindowScope, WindowState, exit_application, remember_window_state,
     };
     // (stage 20 WP4c: Compose Desktop's tray icon, its state and notifications: the KompozR library kompoz-tray, the
     // data a notification carries kompoz-notifications')

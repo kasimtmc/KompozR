@@ -2698,11 +2698,14 @@ catalog	LastBaseline	kompoz_ui
 catalog	LastPage	kompoz_material_icons_extended
 catalog	Launch	kompoz_material_icons_extended
 catalog	LaunchedEffect	kompoz_coroutines
+catalog	LayerAnchor	kompoz_ui
 catalog	LayerBlock	kompoz_ui
 catalog	LayerBlockNode	kompoz_ui
 catalog	LayerContent	kompoz_ui
 catalog	LayerDraw	kompoz_video
 catalog	LayerDrawer	kompoz_video
+catalog	LayerKeyboard	kompoz_ui
+catalog	LayerLevel	kompoz_ui
 catalog	LayerOutsets	kompoz_ui
 catalog	LayerScratch	kompoz_video
 catalog	LayerStyleScope	kompoz_foundation
@@ -5934,6 +5937,7 @@ catalog	WindowInsetsAnimation	kompoz_ui
 catalog	WindowInsetsRulers	kompoz_ui
 catalog	WindowInsetsSides	kompoz_foundation
 catalog	WindowKeyHandlers	kompoz_ui
+catalog	WindowLayer	kompoz_ui
 catalog	WindowManager	kompoz_ui
 catalog	WindowMinSize	kompoz_scaling
 catalog	WindowPlacement	kompoz_ui
