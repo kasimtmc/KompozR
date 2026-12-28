@@ -386,6 +386,139 @@ pub fn main() -> ExitCode {
 }
 ```
 
+## Layer windows: panels and launchers
+
+`Window(layer = WindowLayer(…))` makes a window a layer of the desktop: a panel along an edge of the screen, a launcher or an overlay in the middle of it. It has no title bar and no taskbar button; the platform puts it where `anchor` says, at the `level` in front of or behind the other windows, and with `reserve_space` the other windows keep out of its thickness, as they do of a taskbar. The platform picks the screen (the primary one, or the compositor's choice on Wayland). Kotlin and Rust write the same type, `WindowLayer`.
+
+<!-- example: kr/platform/layer_window.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A panel along the top of the screen that keeps the other windows out of its 36 dp, and a launcher in the middle of it
+// that takes the keyboard as it is clicked, Escape closing it. The panel's 8 dp margin keeps it 8 dp in from the top,
+// the left and the right of the screen.
+@Kompozable
+fun ApplicationScope.Shell() {
+    var launcher by remember { mutableStateOf(false) }
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Panel",
+        layer = WindowLayer(
+            anchor = LayerAnchor.Top,
+            level = LayerLevel.Top,
+            keyboard = LayerKeyboard.None,
+            reserveSpace = true,
+            margin = 8.dp,
+        ),
+        state = rememberWindowState(size = DpSize(800.dp, 36.dp)),
+    ) {
+        Row(Modifier.fillMaxSize().background(Color(0xFF202030))) {
+            Button(onClick = { launcher = true }) { Text("Apps") }
+        }
+    }
+    if (launcher) {
+        Window(
+            onCloseRequest = { launcher = false },
+            title = "Launcher",
+            layer = WindowLayer(anchor = LayerAnchor.Center, level = LayerLevel.Overlay, keyboard = LayerKeyboard.OnDemand),
+            state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
+        ) {
+            Column(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
+                Text("Type to search; Escape closes")
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/layer_window.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A panel along the top of the screen that keeps the other windows out of its 36 dp, and a launcher in the middle of it
+// that takes the keyboard as it is clicked, Escape closing it. The panel's 8 dp margin keeps it 8 dp in from the top,
+// the left and the right of the screen.
+#[kompozable]
+pub fn Shell(app: ApplicationScope) {
+    let mut launcher = remember(mutable_state_of(false));
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Panel".to_string(),
+        layer = Some(named_args!(WindowLayer(
+            anchor = LayerAnchor::Top,
+            level = LayerLevel::Top,
+            keyboard = LayerKeyboard::None,
+            reserve_space = true,
+            margin = 8.dp()
+        ))),
+        state = remember_window_state(size = DpSize(800.dp(), 36.dp())),
+        content = |_: &FrameWindowScope| {
+            Row(
+                modifier = Modifier.fill_max_size().background(Color(0xFF202030_i64)),
+                content = || {
+                    Button(on_click = launcher = true, content = { Text("Apps") });
+                },
+            );
+        },
+    );
+    if launcher {
+        Window(
+            on_close_request = launcher = false,
+            title = "Launcher".to_string(),
+            layer = Some(named_args!(WindowLayer(
+                anchor = LayerAnchor::Center,
+                level = LayerLevel::Overlay,
+                keyboard = LayerKeyboard::OnDemand
+            ))),
+            state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
+            content = |_: &FrameWindowScope| {
+                Column(
+                    modifier = Modifier.fill_max_size().background(Color::White).padding(16.dp()),
+                    content = || Text("Type to search; Escape closes"),
+                );
+            },
+        );
+    }
+}
+```
+
+A window can be a layer or a popup (`Window(popup = …)`, the tray icon's panel), not both: `Window` panics given both. Given, taken away or changed, either one makes the window open again (a layer's direction changing only moves it, below); the window is not closed as the focus goes elsewhere (a popup's is). Escape closes a layer that takes the keyboard when nothing in it used the key: its `on_close_request` runs.
+
+### Where it goes
+
+`LayerAnchor` has three sets of names, as Compose's `Alignment` and `AbsoluteAlignment` have two:
+
+- On no side: `Top` and `Bottom` stretch along that edge (the window's own size across it, its thickness), `Center` keeps the window's own size in the middle, `Fill` is the whole screen.
+- Relative, flipped by the layout direction: `Start` and `End` stretch along the side edge where a line of text starts and ends, and `TopStart`, `TopEnd`, `BottomStart` and `BottomEnd` are the corners. Left to right, `Start` is the left edge and `TopEnd` the top right corner; right to left, `Start` is the right edge and `TopEnd` the top left.
+- Physical, never flipped: `Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`. A panel that must stay on the left of the screen in every language is `Left`; one that follows the reader, such as a sidebar, is `Start`.
+
+The direction is the one at the `Window(…)` call, as Compose Desktop's window takes it: a `LocalLayoutDirection` provided around the window, else the system's language (or `KOMPOZ_LAYOUT_DIRECTION`). One provided inside the window's content does not move the layer. When the direction changes while the window is open, the window moves to the anchor it now names, without opening again.
+
+`margin` applies from every edge the layer is anchored to. A top panel with margin 8dp sits 8dp in from the top, left and right of the screen; a corner is that far in from both its edges; `Fill` from all four; `Center` from none. `reserve_space` is for the edge anchors (`Top`, `Bottom`, `Start`, `End`, `Left`, `Right`): the space reserved is the window's thickness plus the margin on its edge.
+
+### Level and keyboard
+
+`LayerLevel` orders the layers as the desktop's own are: `Background` (a wallpaper) behind the windows' icons, `Bottom` behind the windows, `Top` (a panel) above them and `Overlay` (a launcher) above all of it, full-screen windows too.
+
+`LayerKeyboard` says when the layer takes the keyboard: `None` never (a panel that is only clicked), `OnDemand` as it is clicked (a launcher's search field), `Exclusive` at once and until it closes (a lock screen). Only `Exclusive` takes the keyboard as the window opens.
+
+### What each platform does
+
+- Wayland: a wlr-layer-shell surface, its layer, anchors, margins, exclusive zone and keyboard interactivity as the protocol has them (KDE Plasma, Sway, Hyprland, cosmic-comp). The compositor picks the output, and a size along an edge is the compositor's, configured anew as the output changes (a resolution change gives the panel the new width). Where the compositor has no layer-shell (GNOME) the window opens as a plain undecorated window of its own size: it cannot reserve space, keep in front or take an edge, but it does not crash.
+- X11: an undecorated dock window where it reserves space (with `_NET_WM_STRUT_PARTIAL`), else an undecorated utility window, kept above or below the others as `level` says, on the primary monitor (RandR); it follows the screen changing.
+- Windows: a `WS_EX_TOOLWINDOW` window, out of the taskbar and Alt+Tab; an AppBar (`SHAppBarMessage`) where it reserves space, so the work area shrinks and a maximized window stops at the panel's edge. `Background` and `Bottom` both sit at `HWND_BOTTOM`; `Overlay` is only topmost. The primary monitor.
+- macOS: a borderless window at a window level on every space; `Fill` is the screen's visible area. It reserves no space: macOS has no way for a window to keep the others away from an edge, so `reserve_space` has no effect there.
+
+`examples/layer-panel` is a panel and a launcher whose anchor, level, keyboard, reserve and margin are set from the environment (its README says how to try each case on each platform).
+
 ## The mouse's settings
 
 A double click, a drag's start and the text cursor's blink follow the system's settings, as its own apps do: the double tap's timeout (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, what `combinedClickable`'s `onDoubleClick` and `detectTapGestures`' `onDoubleTap` wait for) is the system's double click time, the touch slop its drag threshold. Windows reads `GetDoubleClickTime`, the drag rectangle and the caret's blink; macOS `NSEvent.doubleClickInterval`; Android its ViewConfiguration. On Linux each desktop's own place is read and followed as it changes: on KDE Plasma kdeglobals' `[KDE]` group (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, as Qt's KDE theme reads them, its defaults for a key not set), on GNOME and the GTK desktops GSettings' `org.gnome.desktop.peripherals.mouse` (`double-click`, `drag-threshold`) and `org.gnome.desktop.interface` (`cursor-blink`, `cursor-blink-time`) through the settings portal, and on X11 the XSETTINGS manager's `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` and `Net/CursorBlinkTime` first, as GTK reads them. Where none says, the double click time is 400 ms, GTK's, GNOME's, Qt's and KDE's default (Compose for Desktop keeps Android's 300 ms whatever the system says). The web has no system value: Compose's 300 ms.

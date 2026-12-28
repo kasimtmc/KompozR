@@ -5,6 +5,29 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Layer windows: `Window(layer = WindowLayer(…))`, panels and launchers (stage 21)
+
+- A window can be a layer of the desktop: a panel along an edge that keeps the other windows out of its thickness, a
+  launcher in the middle, an overlay. `Window` has a new `layer: Option<WindowLayer>` (Kotlin: `layer = WindowLayer(…)`,
+  the same named type) of an `anchor` (`LayerAnchor`), a `level` (`LayerLevel`: `Background`, `Bottom`, `Top`,
+  `Overlay`), a `keyboard` (`LayerKeyboard`: `None`, `OnDemand`, `Exclusive`), `reserve_space` and a `margin`. A
+  window cannot be both a layer and a popup (`Window` panics given both); given, taken away or changed, either one
+  opens the window again, and Escape, unused in a layer that takes the keyboard, calls its `on_close_request`.
+- The anchors are named in three sets, as Compose's `Alignment` and `AbsoluteAlignment` are: on no side (`Top`,
+  `Bottom`, `Center`, `Fill`), relative to the layout direction (`Start`, `End`, `TopStart`, `TopEnd`, `BottomStart`,
+  `BottomEnd`: flipped right to left), and physical (`Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`,
+  `BottomRight`: never flipped). The direction is the one at the `Window(…)` call; as it changes, the window moves
+  without opening again. The `margin` applies from every edge the layer is anchored to (a top panel of 8 dp is 8 dp in
+  from the top, left and right).
+- Wayland: a wlr-layer-shell surface (a plain undecorated window where the compositor has none, GNOME's); X11: a dock
+  window with `_NET_WM_STRUT_PARTIAL` where it reserves space, else a utility window; Windows: a tool window, an
+  AppBar where it reserves space (`Background` and `Bottom` are both `HWND_BOTTOM`, `Overlay` only topmost); macOS: a
+  window level on every space, no space reserved. The platforms' limits are in docs/limits.md; the guide's part 10 has
+  the section "Layer windows: panels and launchers". `examples/layer-panel` is a panel and a launcher, Rust and
+  Kotlin, set from the environment (README.md says how to try each case).
+- `kompoz_platform`: `WindowSpec::layer` (`LayerSpec`, `PhysicalAnchor`, `resolve_anchor`), `Platform::place_layer`;
+  fields added to `WindowProperties` and `WindowSpec` are in xtask/api-breaks.txt.
+
 ## [0.5.0] - 2026-12-28
 
 ### An image decoder that panics fails its image alone; the image loader's tests one at a time with the fallback decoder

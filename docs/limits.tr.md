@@ -29,6 +29,10 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   protokol yok.
 - Bildirim alanı panelleri (`Window(popup = …)`), birleştiricide varsa wlr-layer-shell kullanır (KDE Plasma, Sway,
   Hyprland); başka yerlerde (GNOME) süssüz sıradan pencerelerdir.
+- (aşama 21) Katman pencereleri (`Window(layer = WindowLayer(…))`, aynı wlr-layer-shell), birleştiricide layer-shell
+  yoksa (GNOME) kendi boyutunda süssüz sıradan bir pencere olarak açılır: yer ayıramaz, öne alınmış kalamaz, bir
+  kenara yapışamaz. Çıktıyı birleştirici seçer; pencere bir çıktı isteyemez. Yalnızca KDE Plasma'nın kwin'inde çalıştı
+  (görüntü testleri); layer-shell'li başka birleştiricilere bakılmadı.
 - Bir `MenuBar` masaüstünün genel menüsüne yalnızca KDE Plasma'da (onun appmenu protokolüyle) gider, başka
   masaüstlerinde gitmez.
 - Giriş yöntemleri zengin içerik (resim, dosya) gönderemez: text-input-v3 yalnızca metin taşır.
@@ -57,6 +61,10 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   libinput sürücüsü olaylara gönderdiği anın zamanını verir, libinput'un beklettiği ilk dokunuşun bırakılışı sonraki
   basılışın zamanını alır, Compose'un 40 ms'lik çift dokunma alt süresinin altında kalır. Wayland'de bileşikçinin
   zamanları dokunuşların kendi zamanlarıdır ve bu bir çift tıklamadır.
+- (aşama 21) Bir katman penceresi (`Window(layer = …)`) yer ayırdığı yerde bir dock penceresi (`_NET_WM_STRUT_PARTIAL`
+  ile), yoksa süssüz bir yardımcı (utility) penceredir; RandR'ın birincil monitöründedir. Pencere yöneticisinin strut'ı,
+  `Background` ve `Bottom`'ı (öbürlerinin arkasında) nasıl ele aldığına yalnızca XWayland altında bakıldı, Xorg'da elle
+  bakılmadı. Yeniden boyutlandırılamayan bir katman penceresinin yeri için boyut ipuçları ayarlanmaz.
 
 ## Windows
 
@@ -98,6 +106,13 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
 - Gerçek bildirim alanındaki simgeler, bildirim balonları ve bildirim merkezi, Explorer'ın yeniden başlaması,
   odak yardımı, ekran başına DPI değişimleri ve çok ekranlı çalışma alanları elle denenmedi.
 - Yanında gönderilen lavapipe'ın yetkili bir süreçte doğrudan yüklenmesi yalnızca sürekli tümleştirmede çalıştı.
+- (aşama 21) Bir katman penceresi (`Window(layer = …)`) `WS_EX_TOOLWINDOW` bir penceredir; yer ayırdığı yerde bir
+  AppBar'dır (`ABM_NEW`, `ABM_SETPOS`, `ABM_REMOVE`), birincil monitördedir. `Background` ve `Bottom` ikisi de
+  `HWND_BOTTOM`'dadır (Windows'ta masaüstü simgeleriyle pencereler arasında bir katman yoktur), `Overlay` yalnızca en
+  üstte (topmost) olur: görev çubuğununkinin üstünde bir düzey yoktur. AppBar'ın davranışı birim testleriyle ve wine
+  altında bir çalıştırmayla (açılır, görülecek appbar yoktur) sınandı, gerçek bir PC'de sınanmadı: süreç öldürülünce
+  (ABM_REMOVE çalışmaz) panelin çalışma alanı, aynı kenardaki görev çubuğu, çözünürlük ve ölçek değişimleri
+  `examples/layer-panel`'in README'sinde elle denemek için yazılıdır.
 
 ## macOS
 
@@ -123,6 +138,17 @@ hiç çalışmadı.
   sanal Mac'inde sınandı; macOS'ta sağ tıklama için pencere menüsü yoktur.
 - (aşama 20) Çift tıklama süresi (`NSEvent.doubleClickInterval`) ölçüler güncellenirken okunur: AppKit onun
   değiştiğini bildirmez, Sistem Ayarları'ndaki bir değişiklik açık bir pencereye sonraki ölçü değişikliğiyle ulaşır.
+- (aşama 21) Bir katman penceresi (`Window(layer = …)`) bir pencere düzeyinde durur (`Background` masaüstü
+  simgelerinin hemen üstünde, `Bottom` sıradan pencerelerin hemen altında, `Top` durum öğelerinin düzeyinde, `Overlay`
+  Dock'un ve menü çubuğunun üstünde), her çalışma alanında, birincil ekranın görünür alanındadır (menü çubuğunun altı,
+  Dock'un yanı; `Fill` o alandır). `reserve_space` hiçbir şey ayırmaz: macOS'ta bir pencerenin öbür uygulamaları
+  kenarından uzak tutması için bir API yoktur, bu yüzden büyütülmüş pencereler panelin alanını örtebilir (`Top`
+  düzeyindeki panel onların üstünde kalır ama onlar küçültülmez). `Background` ya da `Bottom` bir katman uygulama
+  pencerelerinin altındadır ve onların altında kalabilir; `LayerKeyboard::None` olan bir pencere hiç anahtar pencere olmaz. Ekranlar
+  değişince (çözünürlük, Dock boyutu) katman yeniden yerleştirilir, ama kendini gizleyip gösteren bir Dock geç
+  izlenebilir.
+  Başka bir uygulamanın tam ekran çalışma alanında gösterilmez (`FullScreenAuxiliary` yok); `Overlay` tam ekran bir
+  uygulamanın üstünde görünmeyebilir. Gerçek bir Mac'te hiç çalıştırılmadı.
 
 ## Android
 

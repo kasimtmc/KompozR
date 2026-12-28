@@ -28,6 +28,10 @@ does; a difference that isn't listed is a bug worth reporting.
 - A `Window`'s position and `alwaysOnTop` aren't followed: Wayland has no protocol for a client to set them.
 - Tray panels (`Window(popup = …)`) use wlr-layer-shell where the compositor has it (KDE Plasma, Sway, Hyprland);
   elsewhere (GNOME) they are plain undecorated windows.
+- (stage 21) Layer windows (`Window(layer = WindowLayer(…))`, the same wlr-layer-shell) are a plain undecorated window
+  of their own size where the compositor has no layer-shell (GNOME): they cannot reserve space, stay in front, or take
+  an edge. The compositor picks the output; the window cannot ask for one. Only KDE Plasma's kwin has run them (the
+  display tests); other layer-shell compositors have not been looked at.
 - A `MenuBar` goes to the desktop's global menu only on KDE Plasma (its appmenu protocol), not on other desktops.
 - Input methods can't commit rich content (images, files): text-input-v3 carries text only.
 - The PRIMARY selection (middle-click paste) is not supported, as in Compose for Desktop.
@@ -53,6 +57,10 @@ does; a difference that isn't listed is a bug worth reporting.
 - (stage 20) A touchpad's tap-to-click double tap under Xorg may be a click: Xorg's libinput driver stamps events as
   it posts them, so the first tap's release, held back by libinput, has the next press's time, under Compose's 40 ms
   double tap minimum time. On Wayland the compositor's times are the taps' own and it is a double click.
+- (stage 21) A layer window (`Window(layer = …)`) is a dock window where it reserves space (with
+  `_NET_WM_STRUT_PARTIAL`), else an undecorated utility window, on RandR's primary monitor. How a window manager treats
+  the strut, `Background` and `Bottom` (below the others) was checked under XWayland only, not by hand on Xorg. A layer
+  window that cannot be resized has no size hints set for its place.
 
 ## Windows
 
@@ -92,6 +100,12 @@ Narrator and NVDA. The rest below has not been tried by hand.
 - Tray icons in the real notification area, toasts and the notification center, Explorer restarts, focus assist,
   per-monitor DPI changes and multi-monitor work areas have not been tried by hand.
 - Loading the shipped lavapipe directly in an elevated process is only exercised on CI.
+- (stage 21) A layer window (`Window(layer = …)`) is a `WS_EX_TOOLWINDOW` window, an AppBar (`ABM_NEW`, `ABM_SETPOS`,
+  `ABM_REMOVE`) where it reserves space, on the primary monitor. `Background` and `Bottom` are both `HWND_BOTTOM`
+  (Windows has no layer between the desktop's icons and the windows), and `Overlay` is only topmost: there is no level
+  above the taskbar's. The AppBar's behaviour has had the unit tests and a run under wine (where it opens, with no
+  appbar to see), not a real PC: a panel's work area after the process is killed (no `ABM_REMOVE`), the taskbar at
+  the same edge, resolution and scale changes are in `examples/layer-panel`'s README to try by hand.
 
 ## macOS
 
@@ -115,6 +129,15 @@ macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), 
   the right click.
 - (stage 20) The double click time (`NSEvent.doubleClickInterval`) is read as the metrics are updated: AppKit tells no
   change of it, so a change in System Settings reaches an open window with its next metrics change.
+- (stage 21) A layer window (`Window(layer = …)`) sits at a window level (`Background` just above the desktop icons,
+  `Bottom` just below the normal windows, `Top` at the status items', `Overlay` above the Dock and the menu bar) on
+  every space, on the primary screen's visible area (below the menu bar, beside the Dock; `Fill` is that area).
+  `reserve_space` reserves nothing: macOS has no API for a window to make the other apps keep off its edge, so maximized
+  windows can cover the panel's area (a `Top` panel stays above them, but they are not shrunk). A `Background` or
+  `Bottom` layer sits below the app windows and can be hidden under them; a window with `LayerKeyboard::None` never
+  becomes key. The layer is placed again as the screens change (resolution, Dock size), but a Dock that hides and
+  shows itself may be followed late. It is not shown over another app's full-screen space (no
+  `FullScreenAuxiliary`), and `Overlay` may not show over a full-screen app. Never run on a real Mac.
 
 ## Android
 

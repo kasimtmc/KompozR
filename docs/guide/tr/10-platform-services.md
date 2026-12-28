@@ -386,6 +386,139 @@ pub fn main() -> ExitCode {
 }
 ```
 
+## Katman pencereleri: paneller ve başlatıcılar
+
+`Window(layer = WindowLayer(…))` bir pencereyi masaüstünün bir katmanı yapar: ekranın bir kenarında bir panel, ortasında bir başlatıcı ya da bir yer paylaşımı (overlay). Başlık çubuğu ve görev çubuğu düğmesi yoktur; platform onu `anchor`'ın dediği yere koyar, `level`'ın dediği gibi öbür pencerelerin önüne ya da arkasına yerleştirir ve `reserve_space` ile öbür pencereler, görev çubuğundan uzak durdukları gibi onun kalınlığından uzak durur. Ekranı platform seçer (birincil ekran; Wayland'de birleştiricinin seçtiği). Kotlin ve Rust aynı türü yazar: `WindowLayer`.
+
+<!-- example: kr/platform/layer_window.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A panel along the top of the screen that keeps the other windows out of its 36 dp, and a launcher in the middle of it
+// that takes the keyboard as it is clicked, Escape closing it. The panel's 8 dp margin keeps it 8 dp in from the top,
+// the left and the right of the screen.
+@Kompozable
+fun ApplicationScope.Shell() {
+    var launcher by remember { mutableStateOf(false) }
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Panel",
+        layer = WindowLayer(
+            anchor = LayerAnchor.Top,
+            level = LayerLevel.Top,
+            keyboard = LayerKeyboard.None,
+            reserveSpace = true,
+            margin = 8.dp,
+        ),
+        state = rememberWindowState(size = DpSize(800.dp, 36.dp)),
+    ) {
+        Row(Modifier.fillMaxSize().background(Color(0xFF202030))) {
+            Button(onClick = { launcher = true }) { Text("Apps") }
+        }
+    }
+    if (launcher) {
+        Window(
+            onCloseRequest = { launcher = false },
+            title = "Launcher",
+            layer = WindowLayer(anchor = LayerAnchor.Center, level = LayerLevel.Overlay, keyboard = LayerKeyboard.OnDemand),
+            state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
+        ) {
+            Column(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
+                Text("Type to search; Escape closes")
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/layer_window.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A panel along the top of the screen that keeps the other windows out of its 36 dp, and a launcher in the middle of it
+// that takes the keyboard as it is clicked, Escape closing it. The panel's 8 dp margin keeps it 8 dp in from the top,
+// the left and the right of the screen.
+#[kompozable]
+pub fn Shell(app: ApplicationScope) {
+    let mut launcher = remember(mutable_state_of(false));
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Panel".to_string(),
+        layer = Some(named_args!(WindowLayer(
+            anchor = LayerAnchor::Top,
+            level = LayerLevel::Top,
+            keyboard = LayerKeyboard::None,
+            reserve_space = true,
+            margin = 8.dp()
+        ))),
+        state = remember_window_state(size = DpSize(800.dp(), 36.dp())),
+        content = |_: &FrameWindowScope| {
+            Row(
+                modifier = Modifier.fill_max_size().background(Color(0xFF202030_i64)),
+                content = || {
+                    Button(on_click = launcher = true, content = { Text("Apps") });
+                },
+            );
+        },
+    );
+    if launcher {
+        Window(
+            on_close_request = launcher = false,
+            title = "Launcher".to_string(),
+            layer = Some(named_args!(WindowLayer(
+                anchor = LayerAnchor::Center,
+                level = LayerLevel::Overlay,
+                keyboard = LayerKeyboard::OnDemand
+            ))),
+            state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
+            content = |_: &FrameWindowScope| {
+                Column(
+                    modifier = Modifier.fill_max_size().background(Color::White).padding(16.dp()),
+                    content = || Text("Type to search; Escape closes"),
+                );
+            },
+        );
+    }
+}
+```
+
+Bir pencere ya katman ya da açılır pencere (popup: `Window(popup = …)`, tepsi simgesinin paneli) olabilir, ikisi birden olamaz: ikisi birlikte verilirse `Window` panik eder. İkisinden biri verilince, kaldırılınca ya da değişince pencere yeniden açılır (katmanın yönü değişince yalnızca yer değiştirir, aşağıda); odak başka yere gidince pencere kapanmaz (açılır pencerenin kapanır). Klavyeyi alan bir katmanda Esc'yi içindeki hiçbir şey kullanmazsa katman kapanır: `on_close_request` çalışır.
+
+### Nereye gider
+
+`LayerAnchor`'ın üç ad takımı vardır; Compose'un `Alignment` ve `AbsoluteAlignment`'ı iki takım kullanır:
+
+- Hiçbir yana bağlı olmayanlar: `Top` ve `Bottom` o kenar boyunca uzanır (pencerenin kenarı kesen boyutu, yani kalınlığı kendisinindir), `Center` pencerenin kendi boyutunu ortada tutar, `Fill` bütün ekrandır.
+- Göreli olanlar, yerleşim yönüyle çevrilir: `Start` ve `End`, bir metin satırının başladığı ve bittiği yan kenar boyunca uzanır; `TopStart`, `TopEnd`, `BottomStart` ve `BottomEnd` köşelerdir. Soldan sağa yazılan bir yerleşimde `Start` sol kenar, `TopEnd` sağ üst köşedir; sağdan sola yazılanda `Start` sağ kenar, `TopEnd` sol üst köşedir.
+- Fiziksel olanlar, hiç çevrilmez: `Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`. Her dilde ekranın solunda kalması gereken panel `Left` olur; okuyucuyu izleyen, örneğin bir kenar çubuğu, `Start` olur.
+
+Yön, `Window(…)` çağrısının bulunduğu yerdeki yöndür (Compose Desktop'ın penceresinin aldığı gibi): pencerenin çevresinde verilmiş bir `LocalLayoutDirection`, o yoksa sistemin dili (ya da `KOMPOZ_LAYOUT_DIRECTION`). Pencerenin içeriğinde verilen bir yön katmanı oynatmaz. Pencere açıkken yön değişirse pencere yeniden açılmadan yeni adın gösterdiği yere geçer.
+
+`margin`, katmanın bağlandığı her kenardan uygulanır. 8 dp kenar boşluklu bir üst panel, ekranın üstünden, solundan ve sağından 8 dp içeridedir; bir köşe iki kenarından o kadar içeridedir; `Fill` dördünden, `Center` hiçbirinden. `reserve_space` kenar bağlarına (`Top`, `Bottom`, `Start`, `End`, `Left`, `Right`) özgüdür: ayrılan yer, pencerenin kalınlığı ile o kenardaki kenar boşluğudur.
+
+### Düzey ve klavye
+
+`LayerLevel` katmanları masaüstünün kendi katmanları gibi sıralar: `Background` (duvar kâğıdı) pencerelerin simgelerinin arkasında, `Bottom` pencerelerin arkasında, `Top` (panel) pencerelerin önünde, `Overlay` (başlatıcı) her şeyin, tam ekran pencerelerin de önündedir.
+
+`LayerKeyboard` katmanın klavyeyi ne zaman aldığını söyler: `None` hiçbir zaman (yalnızca tıklanan bir panel), `OnDemand` tıklanınca (bir başlatıcının arama alanı), `Exclusive` hemen ve kapanana dek (bir kilit ekranı). Pencere açılırken klavyeyi yalnızca `Exclusive` alır.
+
+### Her platform ne yapar
+
+- Wayland: bir wlr-layer-shell yüzeyi; katmanı, bağları, kenar boşlukları, ayrılan bölge ve klavye etkileşimi protokoldeki gibidir (KDE Plasma, Sway, Hyprland, cosmic-comp). Çıktıyı birleştirici seçer; bir kenar boyunca uzanan boyutu da birleştiricinindir ve çıktı değişince yeniden bildirilir (çözünürlük değişince panel yeni genişliği alır). Birleştiricide layer-shell yoksa (GNOME) pencere kendi boyutunda sıradan, süssüz bir pencere olarak açılır: yer ayıramaz, öne alınmış kalamaz, bir kenara yapışamaz, ama çökmez.
+- X11: yer ayırdığı yerde süssüz bir dock penceresi (`_NET_WM_STRUT_PARTIAL` ile), yoksa süssüz bir yardımcı (utility) pencere; `level`'ın dediği gibi öbürlerinin önünde ya da arkasında tutulur, birincil monitördedir (RandR) ve ekran değişince onu izler.
+- Windows: `WS_EX_TOOLWINDOW` bir pencere; görev çubuğunda ve Alt+Tab'da görünmez; yer ayırdığı yerde bir AppBar'dır (`SHAppBarMessage`): çalışma alanı küçülür ve büyütülmüş bir pencere panelin kenarında durur. `Background` ve `Bottom` ikisi de `HWND_BOTTOM`'dadır; `Overlay` yalnızca en üstte (topmost) olur. Birincil monitör.
+- macOS: her çalışma alanında bir pencere düzeyinde çerçevesiz bir pencere; `Fill` ekranın görünür alanıdır. Yer ayırmaz: macOS'ta bir pencerenin öbürlerini bir kenardan uzak tutmasının yolu yoktur, bu yüzden orada `reserve_space`'in etkisi yoktur.
+
+`examples/layer-panel`, anchor, level, klavye, yer ayırma ve kenar boşluğu ortam değişkenlerinden verilen bir panel ve bir başlatıcıdır (README'si her durumu her platformda nasıl deneyeceğinizi anlatır).
+
 ## Farenin ayarları
 
 Çift tıklama, bir sürüklemenin başlaması ve metin imlecinin yanıp sönmesi, sistemin kendi uygulamalarındaki gibi sistemin ayarlarına uyar: çift dokunmanın süresi (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, `combinedClickable`'ın `onDoubleClick`'inin ve `detectTapGestures`'ın `onDoubleTap`'inin beklediği) sistemin çift tıklama süresidir, dokunma eşiği sürükleme eşiğidir. Windows `GetDoubleClickTime`'ı, sürükleme dikdörtgenini ve imlecin yanıp sönmesini okur; macOS `NSEvent.doubleClickInterval`'ı; Android ViewConfiguration'ını. Linux'ta her masaüstünün kendi yeri okunur ve değiştikçe izlenir: KDE Plasma'da kdeglobals'ın `[KDE]` grubu (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, Qt'nin KDE temasının okuduğu gibi, ayarlanmamış bir anahtar için onun varsayılanları), GNOME'da ve GTK masaüstlerinde ayarlar portalı üzerinden GSettings'in `org.gnome.desktop.peripherals.mouse`'u (`double-click`, `drag-threshold`) ve `org.gnome.desktop.interface`'i (`cursor-blink`, `cursor-blink-time`), X11'de de önce, GTK'nin okuduğu gibi XSETTINGS yöneticisinin `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` ve `Net/CursorBlinkTime`'ı. Hiçbiri bir şey söylemiyorsa çift tıklama süresi GTK'nin, GNOME'un, Qt'nin ve KDE'nin varsayılanı olan 400 ms'dir (Compose for Desktop sistem ne derse desin Android'in 300 ms'sini tutar). Webde sistemin bir değeri yoktur: Compose'un 300 ms'si.
