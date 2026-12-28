@@ -98,7 +98,9 @@ fn pool() -> &'static Pool {
                             }
                             q.pop_front().unwrap()
                         };
-                        work();
+                        // (A work that panics ends alone, its panic reported: the worker goes on with the next,
+                        // and it no longer counts as in flight.)
+                        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work));
                         IN_FLIGHT.fetch_sub(1, Ordering::AcqRel); // after it handed its result over
                     }
                 })
