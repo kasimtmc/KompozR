@@ -21,6 +21,7 @@ use kompoz::foundation::interaction::{
 pub mod broadcast_check;
 pub mod datastore_check;
 pub mod media_check;
+pub mod open_app_check;
 pub mod shots;
 
 // The showcase's images and vectors (kompozResources/), as Compose Multiplatform's `Res`.
@@ -520,13 +521,15 @@ pub fn ShowcaseWindow(window: kompoz::ui::window::FrameWindowScope) {
 pub fn ShowcaseOnPhone() {
     // (a file `kompoz-media-check` in the app's files: the media engine's check instead, media_check.rs; a file
     // `kompoz-datastore-check` kompoz-datastore's, datastore_check.rs; `kompoz-broadcast-check` kompoz-broadcast's,
-    // broadcast_check.rs)
+    // broadcast_check.rs; `kompoz-open-app-check` open_app's, open_app_check.rs)
     if media_check::asked() {
         media_check::MediaCheck();
     } else if datastore_check::asked() {
         datastore_check::DataStoreCheck();
     } else if broadcast_check::asked() {
         broadcast_check::BroadcastCheck();
+    } else if open_app_check::asked() {
+        open_app_check::OpenAppCheck();
     } else {
         ShowcaseApp();
     }

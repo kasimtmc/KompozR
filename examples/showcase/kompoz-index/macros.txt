@@ -9,6 +9,7 @@
 * kompozable MediaCheck - examples/showcase/src/media_check/mod.rs
 * kompozable MediaCheck - examples/showcase/src/media_check/native.rs
 * kompozable MediaCheck - examples/showcase/src/media_check/picture.rs
+* kompozable OpenAppCheck - examples/showcase/src/open_app_check.rs
 * kompozable ShowcaseOnPhone - examples/showcase/src/lib.rs
 * kompozable ShowcaseWindow r examples/showcase/src/lib.rs
 * kompozable TransformerCheck - examples/showcase/src/media_check/transformer.rs

@@ -4,7 +4,8 @@
 //! test's own); an ordered broadcast answered; JSON lines built and read; another app's content provider called (a
 //! fake of the test's); a music file's tags (a sample copied into the test's folder); the spectrum of the sound a player
 //! plays (the test engine's); the WebView;
-//! a video's window on Android; a video's cover. Each in Kotlin's syntax and in Rust, composed headless: the
+//! a video's window on Android; a video's cover; another app opened by its package name (a platform of the
+//! test's). Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows as the platform sees them (the host's window registry) and the tray (kompoz-tray's), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
 //! test's own, picture-in-picture a platform of the test's, the notifications written down by the test's own.
@@ -63,6 +64,7 @@ mod kotlin {
     kompoz_file!("kr/platform/software_decoders.kr");
     kompoz_file!("kr/platform/mpv.kr");
     kompoz_file!("kr/platform/desktop_services.kr");
+    kompoz_file!("kr/platform/open_app.kr");
 }
 
 #[path = "../rs/platform/audio_spectrum.rs"]
@@ -111,6 +113,8 @@ mod mpv;
 mod night_mode;
 #[path = "../rs/platform/notifications.rs"]
 mod notifications;
+#[path = "../rs/platform/open_app.rs"]
+mod open_app;
 #[path = "../rs/platform/pdf_pages.rs"]
 mod pdf_pages;
 #[path = "../rs/platform/permissions.rs"]
@@ -1719,6 +1723,63 @@ fn desktop_services_rust() {
     inbox(false);
 }
 
+/// Android's apps, as its backend answers (the test's): the gallery installed while `installed` says so.
+struct Apps {
+    installed: Cell<bool>,
+    sent: Rc<Cell<u32>>,
+}
+
+impl kompoz::ui::shell::ShellBackend for Apps {
+    fn show_in_folder(&self, _: &[std::path::PathBuf], answer: kompoz::ui::shell::ShellAnswer) {
+        answer.give(Err(ShellError::Unsupported));
+    }
+    fn open(&self, _: &str, answer: kompoz::ui::shell::ShellAnswer) {
+        answer.give(Err(ShellError::Unsupported));
+    }
+    fn open_app(&self, package_name: &str) -> OpenAppResult {
+        assert_eq!(package_name, "com.example.gallery");
+        assert!(self.sent.get() > 0, "the message sent first");
+        if self.installed.get() { OpenAppResult::Opened } else { OpenAppResult::NotFound }
+    }
+}
+
+fn show_in_gallery(kotlin: bool) {
+    let sent = Rc::new(Cell::new(0));
+    let apps = Rc::new(Apps { installed: Cell::new(false), sent: sent.clone() });
+    let counter = sent.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let counter = counter.clone();
+        let send = move || counter.set(counter.get() + 1);
+        if kotlin {
+            kotlin::ShowInGallery(send);
+        } else {
+            open_app::ShowInGallery(send);
+        }
+    }));
+    // A platform without apps by package name (the desktop's: no backend): the user told to open it.
+    kompoz::ui::shell::set_shell_backend(None);
+    rule.on_node_with_text("Show in the gallery").perform_click();
+    rule.on_node_with_text("Open the gallery yourself").assert_exists();
+    // Android, the gallery not installed (or not visible to the app), then installed: brought to the front.
+    kompoz::ui::shell::set_shell_backend(Some(apps.clone()));
+    rule.on_node_with_text("Show in the gallery").perform_click();
+    rule.on_node_with_text("Install the gallery to see it there").assert_exists();
+    apps.installed.set(true);
+    rule.on_node_with_text("Show in the gallery").perform_click();
+    rule.wait_for_idle();
+    assert!(!rule.drawn_texts().iter().any(|t| t.contains("gallery") && t != "Show in the gallery"));
+    assert_eq!(sent.get(), 3);
+    drop(rule);
+    kompoz::ui::shell::set_shell_backend(None);
+}
+
+fn open_app_kotlin() {
+    show_in_gallery(true);
+}
+fn open_app_rust() {
+    show_in_gallery(false);
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -1794,4 +1855,6 @@ guide_examples::checks!(
     mpv_rust,
     desktop_services_kotlin,
     desktop_services_rust,
+    open_app_kotlin,
+    open_app_rust,
 );

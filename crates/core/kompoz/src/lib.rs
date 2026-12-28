@@ -882,12 +882,13 @@ pub mod prelude {
     pub use kompoz_ui::clipboard_watch::{ClipboardChangedEffect, ClipboardWatchSupport};
     pub use kompoz_ui::single_instance::{LocalSecondInstances, SecondInstance, SecondInstanceHandler};
     // (stage 19: the desktop's services from content: folders watched, the user's folders, a file shown in its
-    // folder and a link opened with its answer, the window full screen)
+    // folder and a link opened with its answer, the window full screen; stage 20: another app opened by its package
+    // name)
     #[cfg(feature = "folder-watch")]
     pub use kompoz_folder_watch::{
         FolderEvent, FolderWatchEffect, FolderWatchError, FolderWatchOptions, FolderWatcher,
     };
-    pub use kompoz_ui::shell::{ShellError, open_uri_for_result, show_in_folder};
+    pub use kompoz_ui::shell::{OpenAppResult, ShellError, open_app, open_uri_for_result, show_in_folder};
     pub use kompoz_ui::user_dirs::{UserDirectory, user_directory, user_directory_path};
     pub use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
     // (stage 20) KompozR's own: a transparent window's backdrop (frosted glass, the platforms' materials) and what the

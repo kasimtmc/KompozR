@@ -1,0 +1,22 @@
+package guide.platform
+
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A message sent to the gallery app, then the gallery brought to the front, as the launcher opens it (its package
+// named in the app's [package.metadata.kompoz.android.queries], so Android 11+ lets the app see it).
+@Kompozable
+fun ShowInGallery(send: () -> Unit) {
+    var status by remember { mutableStateOf("") }
+    Button(onClick = {
+        send()
+        status = when (val opened = openApp("com.example.gallery")) {
+            OpenAppResult.Opened -> ""
+            OpenAppResult.NotFound -> "Install the gallery to see it there"
+            OpenAppResult.Unsupported -> "Open the gallery yourself"
+            else -> "The gallery didn't open: $opened"
+        }
+    }) { Text("Show in the gallery") }
+    if (status.isNotEmpty()) Text(status)
+}

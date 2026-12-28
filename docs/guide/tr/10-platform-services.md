@@ -3924,3 +3924,77 @@ Rust'taki adları: `FolderWatchEffect`, `FolderWatcher::start`, `FolderEvent` (t
 `from()` ve `to()` Kotlin'in metinleridir), `user_directory` (`user_directory_path`: bir `PathBuf`), `show_in_folder`,
 `open_uri_for_result`, `LocalWindowFullscreen`, `FullscreenEffect`. Kendi platformunuz arka uçlarını
 `set_folder_watch_backend`, `set_user_dirs_backend` ve `set_shell_backend` ile verir.
+
+## Başka bir uygulamayı açmak
+
+`openApp(packageName)` yüklü başka bir uygulamayı başlatıcının açtığı gibi açar — Android'in
+`context.packageManager.getLaunchIntentForPackage(packageName)` ile aldığı niyet `FLAG_ACTIVITY_NEW_TASK` ile ve ek
+veri olmadan başlatılır —, böylece çalışan bir uygulama bırakıldığı hâliyle öne gelir (başka bir uygulamaya az önce
+ileti gönderen bir uygulama onu öne getirir). Bir tıklamadan ya da bir etkiden çağrılır, hemen yanıt verir:
+`OpenAppResult.Opened`; uygulama yüklü değilse, başlatıcı etkinliği yoksa ya da sizinkine görünmüyorsa `NotFound`;
+sistemin sözleriyle `Failed` (bir `SecurityException` ya da paket adı olmayan bir ad: `com.example.gallery`);
+uygulamaları paket adıyla bilmeyen masaüstlerinde ve web'de `Unsupported`. Android 11'den bu yana bir uygulama
+yalnızca bildirdiği uygulamaları görür: açtığı her birini `Cargo.toml` dosyasında adlandırın, kompoz aracı onu
+manifestin `<queries>` öğesine koyar (manifest standardının `android.queries.packages` anahtarı; asla
+`QUERY_ALL_PACKAGES` değil):
+
+```toml
+[package.metadata.kompoz.android.queries]
+packages = ["com.example.gallery"]
+```
+
+<!-- example: kr/platform/open_app.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A message sent to the gallery app, then the gallery brought to the front, as the launcher opens it (its package
+// named in the app's [package.metadata.kompoz.android.queries], so Android 11+ lets the app see it).
+@Kompozable
+fun ShowInGallery(send: () -> Unit) {
+    var status by remember { mutableStateOf("") }
+    Button(onClick = {
+        send()
+        status = when (val opened = openApp("com.example.gallery")) {
+            OpenAppResult.Opened -> ""
+            OpenAppResult.NotFound -> "Install the gallery to see it there"
+            OpenAppResult.Unsupported -> "Open the gallery yourself"
+            else -> "The gallery didn't open: $opened"
+        }
+    }) { Text("Show in the gallery") }
+    if (status.isNotEmpty()) Text(status)
+}
+```
+
+<!-- example: rs/platform/open_app.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A message sent to the gallery app, then the gallery brought to the front, as the launcher opens it (its package
+// named in the app's [package.metadata.kompoz.android.queries], so Android 11+ lets the app see it).
+#[kompozable]
+pub fn ShowInGallery(send: impl Fn() + Clone + 'static) {
+    let mut status = remember(mutable_state_of(String::new()));
+    Button(
+        on_click = {
+            send();
+            status = match open_app("com.example.gallery") {
+                OpenAppResult::Opened => String::new(),
+                OpenAppResult::NotFound => "Install the gallery to see it there".to_string(),
+                OpenAppResult::Unsupported => "Open the gallery yourself".to_string(),
+                OpenAppResult::Failed(why) => format!("The gallery didn't open: {why}"),
+            };
+        },
+        content = { Text("Show in the gallery") },
+    );
+    if !status.is_empty() {
+        Text(status);
+    }
+}
+```
+
+Rust'taki adları: `open_app` (herhangi bir `AsRef<str>`), `OpenAppResult` (`Failed(String)`). Kendi platformunuz onu
+`ShellBackend::open_app` ile yanıtlar (yapamadığı yerde `Unsupported`).

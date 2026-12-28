@@ -109,6 +109,14 @@ pub const APP: &[Key] = &[
          left out of the build; the kompoz tool \
          ships the prebuilt package built so, and says which sets it offers",
     ),
+    key("android", Type::Table, "what its Android package says beyond its libraries' (the app's own manifest's part)"),
+    key("android.queries", Type::Table, "the other apps it sees on Android 11 and later (the manifest's `<queries>`)"),
+    key(
+        "android.queries.packages",
+        Type::Texts,
+        "the package names of the apps it opens or asks about (`com.example.gallery`: `<package android:name>` each; \
+         `open_app` finds no app it doesn't name); never all of them (QUERY_ALL_PACKAGES)",
+    ),
 ];
 
 /// A KompozR package's keys (the framework's, an add-on library's, a third party's library's).
@@ -332,6 +340,29 @@ fn values_of_app(name: &str, m: &Json, problems: &mut Vec<String>) {
     if let Err(e) = codecs(&m.get("mpv").get("codecs_left_out").strings()) {
         problems.push(format!("{name}: {e}"));
     }
+    if let Err(e) = query_packages(&m.get("android").get("queries").get("packages").strings()) {
+        problems.push(format!("{name}: {e}"));
+    }
+}
+
+/// `android.queries.packages`' names: package names as Android takes them (two parts or more split by `.`, each a
+/// letter, then letters, digits and `_`: `com.example.gallery`), each once.
+fn query_packages(names: &[String]) -> Result<(), String> {
+    for (i, p) in names.iter().enumerate() {
+        let part = |s: &str| {
+            s.starts_with(|c: char| c.is_ascii_alphabetic()) && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        };
+        if !(p.contains('.') && p.split('.').all(part)) {
+            return Err(format!(
+                "`android.queries.packages`: {p:?} isn't a package name (two parts or more, letters, digits and _: \
+                 com.example.gallery)"
+            ));
+        }
+        if names[..i].contains(p) {
+            return Err(format!("`android.queries.packages`: {p:?} is named twice"));
+        }
+    }
+    Ok(())
 }
 
 /// `mpv.codecs_left_out`'s names: FFmpeg's codec names (lowercase letters, digits and `_`: `hevc`, `vvc`), each
@@ -441,6 +472,9 @@ pub struct App {
     pub mpv: Option<bool>,
     /// `mpv.codecs_left_out`: the codecs the shipped libmpv has no FFmpeg decoder or encoder of (none: every codec).
     pub mpv_codecs_left_out: Vec<String>,
+    /// `android.queries.packages`: the other apps' packages it sees on Android 11 and later (its manifest's
+    /// `<queries>`: [`App::android_manifest`]).
+    pub android_query_packages: Vec<String>,
 }
 
 impl App {
@@ -473,6 +507,7 @@ impl App {
                 _ => None,
             },
             mpv_codecs_left_out: table.get("mpv").get("codecs_left_out").strings(),
+            android_query_packages: table.get("android").get("queries").get("packages").strings(),
         };
         if let Some(id) = &app.id {
             app_id(id).map_err(|e| format!("{name}: {e}"))?;
@@ -481,7 +516,28 @@ impl App {
             return Err(format!("{name}: `mime_types`: {mime:?} isn't a MIME type (`type/subtype`)"));
         }
         codecs(&app.mpv_codecs_left_out).map_err(|e| format!("{name}: {e}"))?;
+        query_packages(&app.android_query_packages).map_err(|e| format!("{name}: {e}"))?;
         Ok(app)
+    }
+
+    /// (stage 20) The app's own part of its Android manifest that its table says (`android.*`), merged into the
+    /// manifest its package is built with (the kompoz tool's builds with Gradle and without it, KompozR's showcase):
+    /// `<queries>` with a `<package>` of each of `android.queries.packages`. None where the table says nothing of it.
+    pub fn android_manifest(&self) -> Option<String> {
+        if self.android_query_packages.is_empty() {
+            return None;
+        }
+        let mut xml = String::from(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- Made from [package.metadata.kompoz.android] of the \
+             app's Cargo.toml. -->\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    \
+             <queries>\n",
+        );
+        // (the names are package names, checked as the table was read: nothing in them to escape)
+        for p in &self.android_query_packages {
+            xml.push_str(&format!("        <package android:name=\"{p}\" />\n"));
+        }
+        xml.push_str("    </queries>\n</manifest>\n");
+        Some(xml)
     }
 }
 
@@ -532,6 +588,9 @@ mod tests {
             "authentication",
             "mpv",
             "mpv.codecs_left_out",
+            "android",
+            "android.queries",
+            "android.queries.packages",
         ];
         let mut read: Vec<&str> = READ.to_vec();
         let mut standard: Vec<&str> = APP.iter().map(|k| k.path).collect();
@@ -563,9 +622,52 @@ mod tests {
             r#"{"mime_types":["png"]}"#,
             r#"{"mpv":{"codecs_left_out":["HEVC"]}}"#,
             r#"{"mpv":{"codecs_left_out":["hevc","hevc"]}}"#,
+            r#"{"android":{"queries":{"packages":["sergi"]}}}"#,
+            r#"{"android":{"queries":{"packages":["com.plyg.sergi","com.plyg.sergi"]}}}"#,
         ] {
             assert!(App::read("notes", &parse(bad).unwrap()).unwrap_err().starts_with("notes: "), "{bad}");
         }
+    }
+
+    #[test]
+    fn an_apps_android_queries_make_its_manifests_part() {
+        let table = parse(r#"{"android":{"queries":{"packages":["com.plyg.sergi","com.android.settings"]}}}"#).unwrap();
+        assert!(check("raf", &table).is_empty(), "{:?}", check("raf", &table));
+        let app = App::read("raf", &table).unwrap();
+        assert_eq!(app.android_query_packages, ["com.plyg.sergi", "com.android.settings"]);
+        let xml = app.android_manifest().unwrap();
+        assert_eq!(
+            xml,
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- Made from [package.metadata.kompoz.android] of the \
+             app's Cargo.toml. -->\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    \
+             <queries>\n        <package android:name=\"com.plyg.sergi\" />\n        <package \
+             android:name=\"com.android.settings\" />\n    </queries>\n</manifest>\n"
+        );
+        // It parses as the manifest it is.
+        let parsed = crate::xml::parse(&xml).unwrap();
+        let queries = parsed.elements().find(|e| e.name == "queries").unwrap();
+        let names: Vec<&str> = queries.elements().filter_map(|e| e.attribute("android:name")).collect();
+        assert_eq!(names, ["com.plyg.sergi", "com.android.settings"]);
+        // Nothing said, nothing made.
+        assert_eq!(App::read("raf", &parse(r#"{"android":{}}"#).unwrap()).unwrap().android_manifest(), None);
+        assert_eq!(App::default().android_manifest(), None);
+        // What the table can get wrong.
+        let bad = parse(
+            r#"{"android":{"module":"android","queries":{"package":["a.b"],"packages":["com.x","Sergi","com.x"]}}}"#,
+        )
+        .unwrap();
+        let p = check("raf", &bad).join("\n");
+        for want in [
+            "`android.module` is a package's key: an app hasn't it",
+            "`android.queries.package` isn't an app's key of [package.metadata.kompoz] (`android.queries.packages`?)",
+            "\"Sergi\" isn't a package name",
+        ] {
+            assert!(p.contains(want), "{want} in:\n{p}");
+        }
+        let p = check("raf", &parse(r#"{"android":{"queries":{"packages":["com.x","com.x"]}}}"#).unwrap()).join("\n");
+        assert!(p.contains("\"com.x\" is named twice"), "{p}");
+        let p = check("raf", &parse(r#"{"android":{"queries":["com.x"]}}"#).unwrap()).join("\n");
+        assert!(p.contains("`android.queries` is an array, not a table"), "{p}");
     }
 
     #[test]

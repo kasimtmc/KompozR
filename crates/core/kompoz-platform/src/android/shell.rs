@@ -3,10 +3,11 @@
 //! storage permissions or the media store), links and files opened with their answer (KompozServices' `openUri`: a
 //! local file handed over as a `content://` URI of KompozFileProvider's). Android has no file manager to show a
 //! file selected in: `show_in_folder` answers `Unsupported`. Folders are watched with inotify (`unix::folder_watch`,
-//! set as the library loads).
+//! set as the library loads). (stage 20) Another installed app opened by its package name, as the launcher opens it
+//! (KompozServices' `openApp`: `getLaunchIntentForPackage`, `startActivity` in a new task).
 
 use super::services::Services;
-use kompoz_ui::shell::{ShellAnswer, ShellBackend, ShellError};
+use kompoz_ui::shell::{OpenAppResult, ShellAnswer, ShellBackend, ShellError};
 use kompoz_ui::user_dirs::{UserDirectory, UserDirsBackend};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -22,7 +23,7 @@ impl UserDirsBackend for PublicFolders {
     }
 }
 
-/// KompozServices' `openUri`.
+/// KompozServices' `openUri` and `openApp`.
 struct Intents(Rc<Services>);
 
 impl ShellBackend for Intents {
@@ -38,6 +39,15 @@ impl ShellBackend for Intents {
             Some(_) => Err(ShellError::Failed(format!("{uri} didn't open"))),
             None => Err(ShellError::Failed("KompozServices didn't answer".into())),
         });
+    }
+
+    fn open_app(&self, package_name: &str) -> OpenAppResult {
+        match self.0.open_app(package_name).as_deref() {
+            Some("opened") => OpenAppResult::Opened,
+            Some("not found") => OpenAppResult::NotFound,
+            Some(answer) => OpenAppResult::Failed(answer.strip_prefix("failed: ").unwrap_or(answer).to_string()),
+            None => OpenAppResult::Failed("KompozServices didn't answer".into()),
+        }
     }
 }
 

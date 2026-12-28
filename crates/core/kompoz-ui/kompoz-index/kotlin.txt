@@ -501,6 +501,8 @@ item	FORMAT_SHOW_TIME	FORMAT_SHOW_TIME	Constant	text_format	DateUtils		None	i32	
 item	FORMAT_SHOW_WEEKDAY	FORMAT_SHOW_WEEKDAY	Constant	text_format	DateUtils		None	i32	REACHABLE
 item	FORMAT_SHOW_YEAR	FORMAT_SHOW_YEAR	Constant	text_format	DateUtils		None	i32	REACHABLE
 item	FORMAT_UTC	FORMAT_UTC	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	Failed	Failed	Variant	shell	OpenAppResult		None	OpenAppResult	REACHABLE
+param	0	0	String	none		0
 item	Failed	Failed	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	String	none		0
 item	FakeContentProviders	new	Function	content_resolver	FakeContentProviders		None	Arc<FakeContentProviders>	REACHABLE
@@ -947,6 +949,7 @@ item	None	None	Variant	window_layout	FoldingFeatureOcclusionType		None	FoldingFe
 item	Normal	Normal	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
 item	NotAllowed	NotAllowed	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	NotDetermined	NotDetermined	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
+item	NotFound	NotFound	Variant	shell	OpenAppResult		None	OpenAppResult	REACHABLE
 item	NotFound	NotFound	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	PathBuf	none		0
 item	Notification	Notification	Constant	input::key	Key		None	Key	
@@ -1002,6 +1005,7 @@ item	OnLongClick	OnLongClick	Constant	semantics::properties	SemanticsActions		No
 item	OnPlaced	OnPlaced	Constant	modifier::node	NodeKind		None	NodeKind	
 item	OnRemeasured	OnRemeasured	Constant	modifier::node	NodeKind		None	NodeKind	
 item	One	One	Constant	input::key	Key		None	Key	
+item	Opened	Opened	Variant	shell	OpenAppResult		None	OpenAppResult	REACHABLE
 item	Other	Other	Variant	graphics_context	NodeRecording		None	NodeRecording	REACHABLE
 item	Other	Other	Variant	input::nested_scroll	NestedScrollInput		None	NestedScrollInput	
 item	Overflow	Overflow	Variant	window::menu	MenuItemPlacement		None	MenuItemPlacement	REACHABLE
@@ -1501,6 +1505,7 @@ item	Unspecified	Unspecified	Variant	platform	KeyboardCapitalization		None	Keybo
 item	Unspecified	Unspecified	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	Unsupported	Unsupported	Variant	clipboard_watch	ClipboardWatchSupport		None	ClipboardWatchSupport	REACHABLE
 item	Unsupported	Unsupported	Variant	content_resolver	ContentResolverError		None	ContentResolverError	REACHABLE
+item	Unsupported	Unsupported	Variant	shell	OpenAppResult		None	OpenAppResult	REACHABLE
 item	Unsupported	Unsupported	Variant	shell	ShellError		None	ShellError	REACHABLE
 item	Up	Up	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Uri	Uri	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
@@ -4415,6 +4420,10 @@ item	open	open	Method	shell		ShellBackend	Ref	()	REACHABLE
 param	uri	uri	&str	none		0
 param	answer	answer	ShellAnswer	none		0
 field	open	open	strings	Strings	String
+item	openApp	open_app	Function	shell			None	OpenAppResult	REACHABLE
+param	package_name	packageName	impl AsRef<str>	none		0
+item	openApp	open_app	Method	shell		ShellBackend	Ref	OpenAppResult	REACHABLE
+param	package_name	packageName	&str	none		0
 item	openAppSettings	open_app_settings	Method	permissions		PlatformPermissions	Ref	bool	REACHABLE
 param	closed	closed	Box<dyn FnOnce() + Send>	none		0	FnOnce	0	()		0	0
 item	openAppSettings	open_app_settings	Method	permissions	Permissions		Ref	bool	REACHABLE
@@ -6468,6 +6477,7 @@ deref	ApproachLayoutModifierNodeImpl	LayoutModifierNode
 deref	ApproachLayoutModifierNodeImpl	ModifierNode
 deref	ApproachMeasureScope	LookaheadScope
 deref	ApproachMeasureScope	MeasureScope
+deref	Apps	ShellBackend
 deref	BeyondBoundsLayout	KtClassOf
 deref	BitmapPainter	Painter
 deref	BitmapRenderer	KtClassOf
@@ -7291,6 +7301,7 @@ package	OnPointerEventNode
 package	OnSizeChangedNode
 package	OnStartTransfer
 package	OnVisibilityChangedNode
+package	OpenAppResult
 package	Overlays
 package	PASSWORD_MANAGER_HINT
 package	Paint
@@ -8320,6 +8331,7 @@ package	onVisibilityChangedNode
 package	onVisibilityChangedWith
 package	opaqueCover
 package	open
+package	openApp
 package	openAppSettings
 package	openAppSettingsAndWait
 package	openDeepLink
@@ -9566,6 +9578,7 @@ module	NightMode	night_mode
 module	NodeCx	modifier
 module	NodeHandle	modifier
 module	NodeKind	modifier
+module	OpenAppResult	shell
 module	Paint	draw
 module	Painter	draw::painter
 module	PaintingStyle	draw
@@ -9629,6 +9642,7 @@ module	exit_application	window::application
 module	is_system_in_dark_theme	platform
 module	measure_policy	layout
 module	menu_items	window::menu
+module	open_app	shell
 module	open_uri_for_result	shell
 module	remember_multiple_permissions_state	permissions
 module	remember_permission_state	permissions
