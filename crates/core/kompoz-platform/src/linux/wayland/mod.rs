@@ -40,7 +40,6 @@
 //!   fallbacks are tested with: `wp_cursor_shape_manager_v1` for the cursor theme, `wp_fractional_scale_manager_v1`
 //!   for whole scales, `zxdg_decoration_manager_v1` for KompozR's decorations, `zwlr_layer_shell_v1` for a panel as a
 //!   plain window).
-//! - `KOMPOZ_WAYLAND_NO_LAYER_SHELL=1` (debug builds): `zwlr_layer_shell_v1` left unbound, as on GNOME.
 
 mod backdrop;
 mod cursor;
@@ -1396,13 +1395,6 @@ impl WaylandPlatform {
             WlRegistryEvent::Global { name, interface, version } => {
                 let ignored = std::env::var("KOMPOZ_WAYLAND_IGNORE").unwrap_or_default();
                 if ignored.split(',').any(|i| i.trim() == interface) {
-                    return;
-                }
-                // (A debug build's test switch: layer-shell ignored, as on GNOME.)
-                #[cfg(debug_assertions)]
-                if interface == "zwlr_layer_shell_v1"
-                    && std::env::var_os("KOMPOZ_WAYLAND_NO_LAYER_SHELL").is_some_and(|v| v == "1")
-                {
                     return;
                 }
                 // (Taken while the others are bound, given back after.)

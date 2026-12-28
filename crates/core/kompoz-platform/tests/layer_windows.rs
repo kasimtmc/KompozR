@@ -1,8 +1,9 @@
 //! A `Window(layer = …)` on a real Wayland compositor (`KOMPOZ_DISPLAY_TESTS=1` with `WAYLAND_DISPLAY` set: the
 //! session's own compositor, as it is; skipped otherwise), run in a process of its own (this test run again) with a
 //! script, briefly: a panel at the top of its screen reserving its height is as wide as the screen (its width the
-//! compositor's, told by its configure), and drawn; and with layer-shell ignored (`KOMPOZ_WAYLAND_NO_LAYER_SHELL=1`,
-//! a debug build's switch: as on GNOME) the layer opens as a plain window, drawn, the app ending well.
+//! compositor's, told by its configure), and drawn; and with layer-shell ignored
+//! (`KOMPOZ_WAYLAND_IGNORE=zwlr_layer_shell_v1`, as on GNOME) the layer opens as a plain window, drawn, the app ending
+//! well.
 
 #![allow(non_snake_case)]
 
@@ -117,7 +118,6 @@ fn run_panel(dir: &Path, script: &str, env: &[(&str, &str)]) -> String {
         .env_remove("KOMPOZ_HEADLESS")
         .env_remove("KOMPOZ_SCALE")
         .env_remove("KOMPOZ_WAYLAND_IGNORE")
-        .env_remove("KOMPOZ_WAYLAND_NO_LAYER_SHELL")
         .env_remove("DISPLAY")
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
@@ -185,7 +185,7 @@ fn a_top_panel_spans_its_screen() {
 /// (Focus 3) Without layer-shell (as on GNOME) the layer is a plain window: opened, drawn, the app ending well.
 fn a_layer_without_layer_shell_opens_plain() {
     let dir = work("plain");
-    let out = run_panel(&dir, &script(&dir), &[("KOMPOZ_WAYLAND_NO_LAYER_SHELL", "1")]);
+    let out = run_panel(&dir, &script(&dir), &[("KOMPOZ_WAYLAND_IGNORE", "zwlr_layer_shell_v1")]);
     assert!(out.contains("no wlr-layer-shell"), "said once that it opens plain:\n{out}");
     assert_eq!(out.matches("no wlr-layer-shell").count(), 1, "once:\n{out}");
     eprintln!("the plain window's widths (px): {:?}", widths(&out));
