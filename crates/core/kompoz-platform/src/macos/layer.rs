@@ -7,7 +7,8 @@
 use kompoz_graphics::{IntRect, IntSize};
 use kompoz_ui::window::{LayerAnchor, LayerLevel, WindowLayer};
 
-/// Core Graphics' `kCGDesktopWindowLevel` (`CGWindowLevelForKey(kCGDesktopWindowLevelKey)`): the desktop picture's, below its icons.
+/// Core Graphics' `kCGDesktopWindowLevel` (`CGWindowLevelForKey(kCGDesktopWindowLevelKey)`): the desktop picture's,
+/// below its icons.
 const DESKTOP_WINDOW_LEVEL: isize = -2_147_483_628;
 /// `kCGNormalWindowLevel` (and AppKit's `NSNormalWindowLevel`): the app windows'.
 const NORMAL_WINDOW_LEVEL: isize = 0;
@@ -16,8 +17,8 @@ const STATUS_WINDOW_LEVEL: isize = 25;
 /// AppKit's `NSScreenSaverWindowLevel` (`kCGScreenSaverWindowLevel`): above the Dock and the menu bar.
 const SCREEN_SAVER_WINDOW_LEVEL: isize = 1000;
 
-/// The window level a layer's `level` is: `Background` just above the desktop picture (below its icons), `Bottom` just below the normal
-/// windows, `Top` where the status items are, `Overlay` above the Dock and the menu bar.
+/// The window level a layer's `level` is: `Background` just above the desktop picture (below its icons), `Bottom`
+/// just below the normal windows, `Top` where the status items are, `Overlay` above the Dock and the menu bar.
 pub(super) fn layer_window_level(level: LayerLevel) -> isize {
     match level {
         LayerLevel::Background => DESKTOP_WINDOW_LEVEL + 1,
@@ -29,8 +30,9 @@ pub(super) fn layer_window_level(level: LayerLevel) -> isize {
 
 /// The window's place and size on the screen's visible part `visible` (below the menu bar, beside the Dock; points
 /// down from the primary screen's top left): along the edge it is attached to the whole length, across it `size`'s;
-/// in a corner or the middle `size`; `Fill` the whole visible part less the margin on every side. The margin (points) keeps it off the edges it is
-/// attached to. Start and End are left and right (the layout direction's is a later task's).
+/// in a corner or the middle `size`; `Fill` the whole visible part less the margin on every side. The margin (points)
+/// keeps it off the edges it is attached to. Start and End are left and right (the layout
+/// direction's is a later task's).
 pub(super) fn layer_frame(layer: &WindowLayer, visible: IntRect, size: IntSize) -> IntRect {
     let m = layer.margin.0.round().max(0.0) as i32;
     let (vw, vh) = (visible.right - visible.left, visible.bottom - visible.top);
