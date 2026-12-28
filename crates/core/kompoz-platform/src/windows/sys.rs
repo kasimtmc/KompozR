@@ -559,6 +559,21 @@ pub fn create_hidden_window(class: &str, handler: Handler) -> Option<Hwnd> {
     )
 }
 
+/// (tests) A window below another in the z-order, as [`Hwnd::chain_below`] finds it.
+#[cfg(test)]
+#[derive(Clone, Debug)]
+pub struct BelowWindow {
+    pub hwnd: Hwnd,
+    pub class: String,
+    pub visible: bool,
+    /// DWM's `DWMWA_CLOAKED` (a suspended store app's window).
+    pub cloaked: bool,
+    /// `GetShellWindow()`'s.
+    pub shell: bool,
+    /// The desktop's own: the shell window, `Progman`, a `WorkerW`.
+    pub desktop: bool,
+}
+
 /// A window's handle (its value: see the module's notes). `Hwnd::NONE`: no window.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Hwnd(isize);
@@ -731,12 +746,18 @@ impl Hwnd {
     /// `Progman`, its `WorkerW`s), which Windows keeps below every other: `HWND_BOTTOM` places a window above them.
     #[cfg(test)]
     pub fn seen_below(self) -> Vec<String> {
+        self.chain_below().into_iter().filter(|w| w.visible && !w.cloaked && !w.desktop).map(|w| w.class).collect()
+    }
+
+    /// Every window below it in the z-order, nothing left out (tests: what a real desktop has there, printed).
+    #[cfg(test)]
+    pub fn chain_below(self) -> Vec<BelowWindow> {
         use ::windows::Win32::UI::WindowsAndMessaging::{GW_HWNDNEXT, GetClassNameW, GetShellWindow, GetWindow};
         // (dwmapi.h's DWMWA_CLOAKED, a u32: not 0 where the window is cloaked)
         const DWMWA_CLOAKED: u32 = 14;
         // SAFETY: queries; `name` is written up to its length.
         unsafe {
-            let shell = GetShellWindow();
+            let shell_window = GetShellWindow();
             let mut below = Vec::new();
             let mut at = self.raw();
             while let Ok(next) = GetWindow(at, GW_HWNDNEXT) {
@@ -745,13 +766,19 @@ impl Hwnd {
                 let n = GetClassNameW(at, &mut name).max(0) as usize;
                 let class = String::from_utf16_lossy(&name[..n]);
                 let cloaked = Hwnd(at.0 as isize).dwm_attribute(DWMWA_CLOAKED).unwrap_or(0) != 0;
-                let desktop = at == shell || class == "Progman" || class == "WorkerW";
-                if IsWindowVisible(at).as_bool() && !cloaked && !desktop {
-                    below.push(class);
-                }
+                let shell = at == shell_window;
+                let desktop = shell || class == "Progman" || class == "WorkerW";
+                let visible = IsWindowVisible(at).as_bool();
+                below.push(BelowWindow { hwnd: Hwnd(at.0 as isize), class, visible, cloaked, shell, desktop });
             }
             below
         }
+    }
+
+    /// Whether `other` is below it in the z-order (tests).
+    #[cfg(test)]
+    pub fn is_above(self, other: Hwnd) -> bool {
+        self.chain_below().iter().any(|w| w.hwnd == other)
     }
 
     /// Its DPI (its monitor's, per-monitor aware; the system's otherwise).
@@ -822,6 +849,13 @@ impl Hwnd {
         unsafe { IsWindowVisible(self.raw()) }.as_bool()
     }
 
+    /// (stage 21) The foreground window (the one the keyboard's input goes to), any app's; none where there is none.
+    pub fn foreground() -> Option<Hwnd> {
+        // SAFETY: a query.
+        let h = unsafe { GetForegroundWindow() };
+        (!h.is_invalid()).then_some(Hwnd(h.0 as isize))
+    }
+
     /// Whether it is the foreground window (the one the keyboard's input goes to).
     pub fn is_foreground(self) -> bool {
         // SAFETY: a query.
@@ -866,6 +900,12 @@ impl Hwnd {
         // SAFETY: `p` is read and written.
         let _ = unsafe { ::windows::Win32::Graphics::Gdi::ClientToScreen(self.raw(), &mut p) };
         (p.x, p.y)
+    }
+
+    /// (stage 21) The handle of the monitor the window is on (the nearest), as a raw value (to compare).
+    pub fn monitor_handle(self) -> isize {
+        // SAFETY: a query.
+        unsafe { MonitorFromWindow(self.raw(), MONITOR_DEFAULTTONEAREST) }.0 as isize
     }
 
     /// The monitor the window is on (the nearest).

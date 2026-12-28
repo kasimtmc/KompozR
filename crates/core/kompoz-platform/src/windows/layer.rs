@@ -107,9 +107,31 @@ pub fn reserve(hwnd: Hwnd, edge: u32, monitor: Rect, thickness: i32, last: Optio
     Rect { left: d.rc.left, top: d.rc.top, right: d.rc.right, bottom: d.rc.bottom }
 }
 
+/// (stage 21) The window a `Top` layer goes right behind as the shell says a full-screen app is up
+/// (`ABN_FULLSCREENAPP`, which Explorer sends for an app on any monitor): the foreground window, `foreground`
+/// (its handle, its monitor's), where it is on the layer's own monitor (`layer`: its handle, its monitor's) and isn't
+/// the layer itself; none otherwise (the layer stays as it is). Handles are their raw values.
+pub fn behind_full_screen(layer: (isize, isize), foreground: Option<(isize, isize)>) -> Option<isize> {
+    let (window, monitor) = foreground?;
+    (window != 0 && window != layer.0 && monitor != 0 && monitor == layer.1).then_some(window)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A full-screen app on the layer's monitor: the layer goes right behind it; on another monitor, or none in the
+    /// foreground, or the layer itself in the foreground: it stays.
+    #[test]
+    fn a_full_screen_app_on_the_layers_monitor_only_sends_it_behind() {
+        let layer = (0x10, 0xA);
+        assert_eq!(behind_full_screen(layer, Some((0x20, 0xA))), Some(0x20), "the same monitor: behind the app");
+        assert_eq!(behind_full_screen(layer, Some((0x20, 0xB))), None, "another monitor's app");
+        assert_eq!(behind_full_screen(layer, None), None, "no foreground window");
+        assert_eq!(behind_full_screen(layer, Some((0x10, 0xA))), None, "the layer itself");
+        assert_eq!(behind_full_screen(layer, Some((0, 0xA))), None);
+        assert_eq!(behind_full_screen((0x10, 0), Some((0x20, 0))), None, "no monitor known");
+    }
 
     fn r(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
         Rect { left, top, right, bottom }

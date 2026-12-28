@@ -124,13 +124,15 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
 - (aşama 21) Bir katman penceresi (`Window(layer = …)`) `WS_EX_TOOLWINDOW` bir penceredir; yer ayırdığı yerde bir
   AppBar'dır (`ABM_NEW`, `ABM_SETPOS`, `ABM_REMOVE`), birincil monitördedir. `Background` ve `Bottom` ikisi de
   `HWND_BOTTOM`'dadır (Windows'ta masaüstü simgeleriyle pencereler arasında bir katman yoktur), `Overlay` yalnızca en
-  üstte (topmost) olur: görev çubuğununkinin üstünde bir düzey yoktur. Yer ayıran (AppBar olan) bir `Top` katmanı tam
-  ekran bir uygulama açıkken onun arkasına geçer (`ABN_FULLSCREENAPP`), sonra yine en üstte olur; yer ayırmayan birine
-  kabuk bunu bildirmez, o tam ekran uygulamaların (çerçevesiz bir video, bir oyun) üstünde kalır, `Overlay` gibi.
-  `Exclusive` klavyeyi katman açılırken alır; kullanıcı başka bir pencereye tıklayarak onu alabilir. AppBar'ın davranışı
-  birim testleriyle ve wine altında bir çalıştırmayla (açılır, görülecek appbar yoktur) sınandı, gerçek bir PC'de
-  sınanmadı: süreç öldürülünce (ABM_REMOVE çalışmaz) panelin çalışma alanı, aynı kenardaki görev çubuğu, çözünürlük ve
-  ölçek değişimleri `examples/layer-panel`'in README'sinde elle denemek için yazılıdır.
+  üstte (topmost) olur: görev çubuğununkinin üstünde bir düzey yoktur. Yer ayıran (AppBar olan) bir `Top` katmanı kendi
+  monitöründe tam ekran bir uygulama açıkken onun hemen arkasına geçer (`ABN_FULLSCREENAPP`, o zaman öndeki pencere;
+  sıradan pencerelerin yine üstündedir), sonra yine en üstte olur; kabuk uygulamanın kapandığını hiç bildirmezse bir
+  yedek yolu yoktur: katman yeniden açılana dek en üstte olmaz; yer ayırmayan birine kabuk bunu bildirmez, o tam ekran
+  uygulamaların (çerçevesiz bir video, bir oyun) üstünde kalır, `Overlay` gibi. `Exclusive` klavyeyi katman açılırken
+  alır; kullanıcı başka bir pencereye tıklayarak onu alabilir. AppBar'ın davranışı birim testleriyle ve wine altında bir
+  çalıştırmayla (açılır, görülecek appbar yoktur) sınandı, gerçek bir PC'de sınanmadı: süreç öldürülünce (ABM_REMOVE
+  çalışmaz) panelin çalışma alanı, aynı kenardaki görev çubuğu, çözünürlük ve ölçek değişimleri
+  `examples/layer-panel`'in README'sinde elle denemek için yazılıdır.
 
 ## macOS
 

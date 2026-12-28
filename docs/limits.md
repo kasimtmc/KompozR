@@ -118,13 +118,14 @@ Narrator and NVDA. The rest below has not been tried by hand.
 - (stage 21) A layer window (`Window(layer = …)`) is a `WS_EX_TOOLWINDOW` window, an AppBar (`ABM_NEW`, `ABM_SETPOS`,
   `ABM_REMOVE`) where it reserves space, on the primary monitor. `Background` and `Bottom` are both `HWND_BOTTOM`
   (Windows has no layer between the desktop's icons and the windows), and `Overlay` is only topmost: there is no level
-  above the taskbar's. A `Top` layer that reserves space (an AppBar) goes behind a full-screen app while one is up
-  (`ABN_FULLSCREENAPP`) and is topmost again after; one that doesn't reserve gets no such word from the shell and stays
-  above full-screen apps (a borderless video or game), as `Overlay` does. `Exclusive` takes the keyboard as the layer
-  opens; the user can click another window and take it. The AppBar's behaviour has had the unit tests and a run under
-  wine (where it opens, with no appbar to see), not a real PC: a panel's work area after the process is killed (no
-  `ABM_REMOVE`), the taskbar at the same edge, resolution and scale changes are in `examples/layer-panel`'s README to
-  try by hand.
+  above the taskbar's. A `Top` layer that reserves space (an AppBar) goes right behind a full-screen app on its own
+  monitor while one is up (`ABN_FULLSCREENAPP`, the foreground window then; still above the ordinary windows) and is
+  topmost again after; if the shell never says the app is gone, there is no fallback: it stays not topmost until it is
+  opened again; one that doesn't reserve gets no such word from the shell and stays above full-screen apps (a borderless
+  video or game), as `Overlay` does. `Exclusive` takes the keyboard as the layer opens; the user can click another
+  window and take it. The AppBar's behaviour has had the unit tests and a run under wine (where it opens, with no appbar
+  to see), not a real PC: a panel's work area after the process is killed (no `ABM_REMOVE`), the taskbar at the same
+  edge, resolution and scale changes are in `examples/layer-panel`'s README to try by hand.
 
 ## macOS
 

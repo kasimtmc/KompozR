@@ -1559,8 +1559,9 @@ impl WindowHandler for WindowState {
                 Some(0)
             }
             // The shell's word to an appbar: the taskbar's or another appbar's place changed (ABN_POSCHANGED), a full
-            // screen app came or went (ABN_FULLSCREENAPP, lParam whether one is up): a `Top` layer goes behind it
-            // while it is up, as Wayland's top layer and the taskbar do, and above the other windows again after.
+            // screen app came or went (ABN_FULLSCREENAPP, lParam whether one is up, on any monitor): a `Top` layer
+            // goes right behind the full-screen window where it is on the layer's monitor (the foreground one), as
+            // Wayland's top layer and the taskbar do — still above the ordinary windows —, and is topmost again after.
             WM_APPBAR => {
                 const ABN_POSCHANGED: usize = ::windows::Win32::UI::Shell::ABN_POSCHANGED as usize;
                 const ABN_FULLSCREENAPP: usize = ::windows::Win32::UI::Shell::ABN_FULLSCREENAPP as usize;
@@ -1568,10 +1569,16 @@ impl WindowHandler for WindowState {
                     self.place_layer(hwnd);
                 } else if w == ABN_FULLSCREENAPP && self.layer.get().is_some_and(|l| l.level == LayerLevel::Top) {
                     let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE;
-                    hwnd.set_topmost(l == 0, flags);
-                    if l != 0 {
-                        // (no longer topmost, it would still be above the full screen window, which isn't either)
-                        hwnd.set_pos(Some(wm::HWND_BOTTOM.0 as isize), 0, 0, 0, 0, flags);
+                    if l == 0 {
+                        hwnd.set_topmost(true, flags);
+                    } else {
+                        let foreground = Hwnd::foreground().map(|f| (f.value(), f.monitor_handle()));
+                        let layer = (hwnd.value(), hwnd.monitor_handle());
+                        if let Some(after) = layer::behind_full_screen(layer, foreground) {
+                            // (not topmost, then just below the full-screen window: above the ordinary ones)
+                            hwnd.set_topmost(false, flags);
+                            hwnd.set_pos(Some(after), 0, 0, 0, 0, flags);
+                        }
                     }
                 }
                 Some(0)
@@ -4009,13 +4016,29 @@ mod tests {
         let layer = LayerSpec::resolved(&asked, LayoutDirection::Ltr);
         let w = open_as(&shared, WindowId::MAIN, "Layer", |s| s.layer = Some(layer), &[]);
         assert_eq!(w.hwnd().ex_style().0 & wm::WS_EX_TOPMOST.0, 0, "the Bottom level is not");
-        // (at the bottom as it opens; raised, it goes back: no window seen is below it, the desktop's own windows
-        // aside, which Windows keeps below every other)
+        // (a plain visible window of the test's own, shown without activating it, which the layer must stay below:
+        // opened after it, since wine orders its windows as the X server stacks them when they map, the later one
+        // on top, without a WM_WINDOWPOSCHANGING to the layer)
+        let control = open_as(&shared, WindowId(9), "Control", |s| s.focusable = false, &[]);
+        // (at the bottom as it opens; raised, it goes back: below the control window, and no window seen is below it,
+        // the desktop's own windows aside, which Windows keeps below every other)
         let hwnd = w.hwnd();
+        let chain = |when: &str| {
+            eprintln!("z-order below the Bottom layer {when}:");
+            for b in hwnd.chain_below() {
+                let (class, visible, cloaked, shell) = (&b.class, b.visible, b.cloaked, b.shell);
+                eprintln!("  {class:?} visible={visible} cloaked={cloaked} shell_window={shell}");
+            }
+        };
+        chain("at open");
+        assert!(control.hwnd().is_above(hwnd), "opened below the control window");
         assert_eq!(hwnd.seen_below(), Vec::<String>::new(), "opened at the bottom");
         hwnd.set_pos(Some(wm::HWND_TOP.0 as isize), 0, 0, 0, 0, wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE);
+        chain("after a raise");
+        assert!(control.hwnd().is_above(hwnd), "raised, still below the control window");
         assert_eq!(hwnd.seen_below(), Vec::<String>::new(), "still at the bottom");
         drop(w);
+        drop(control);
         // A corner at its content's start: the top left, then (laid out right to left now) moved to the top right,
         // the same window.
         let mut asked = WindowLayer::default();
