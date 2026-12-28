@@ -30,8 +30,8 @@ pub(super) fn is_dock(layer: &LayerSpec) -> bool {
 }
 
 /// The window's place and size on `monitor`: along the edge it is attached to the monitor's whole length, across it
-/// `size`'s; in a corner or the middle `size`; `Fill` the whole monitor. The margin (pixels) keeps it off the edges
-/// it is attached to.
+/// `size`'s; in a corner or the middle `size`; `Fill` the whole monitor. The margin (pixels) keeps it off every edge
+/// it is attached to (wlr-layer-shell's rule: an edge's three, a corner's two, `Fill`'s four, `Center`'s none).
 pub(super) fn layer_geometry(layer: &LayerSpec, monitor: IntRect, size: IntSize) -> IntRect {
     let m = layer.margin.0.round().max(0.0) as i32;
     let (mw, mh) = (monitor.right - monitor.left, monitor.bottom - monitor.top);
@@ -46,7 +46,7 @@ pub(super) fn layer_geometry(layer: &LayerSpec, monitor: IntRect, size: IntSize)
         PhysicalAnchor::BottomLeft => (m, mh - h - m, w, h),
         PhysicalAnchor::BottomRight => (mw - w - m, mh - h - m, w, h),
         PhysicalAnchor::Center => ((mw - w) / 2, (mh - h) / 2, w, h),
-        PhysicalAnchor::Fill => (0, 0, mw, mh),
+        PhysicalAnchor::Fill => (m, m, mw - 2 * m, mh - 2 * m),
     };
     let (x, y) = (monitor.left + x, monitor.top + y);
     IntRect::new(x, y, x + w.max(1), y + h.max(1))
@@ -133,6 +133,22 @@ mod tests {
         let l = layer(PhysicalAnchor::Bottom, false, 10.0);
         let g = layer_geometry(&l, IntRect::new(1920, 0, 3840, 1080), IntSize::new(1, 40));
         assert_eq!(g, IntRect::new(1930, 1030, 3830, 1070));
+    }
+
+    /// The margin keeps a layer off every edge it is attached to (wlr-layer-shell's rule): a `Top` panel 8 px from
+    /// the top, left and right edges, a corner from both of its edges, `Fill` from all four, `Center` from none.
+    #[test]
+    fn the_margin_keeps_a_layer_off_every_edge_it_is_attached_to() {
+        let at = |anchor, w, h| layer_geometry(&layer(anchor, false, 8.0), FIRST, IntSize::new(w, h));
+        assert_eq!(at(PhysicalAnchor::Top, 100, 36), IntRect::new(8, 8, 1912, 44));
+        assert_eq!(at(PhysicalAnchor::Right, 50, 1), IntRect::new(1862, 8, 1912, 1072));
+        assert_eq!(at(PhysicalAnchor::TopRight, 300, 200), IntRect::new(1612, 8, 1912, 208));
+        assert_eq!(at(PhysicalAnchor::BottomLeft, 300, 200), IntRect::new(8, 872, 308, 1072));
+        assert_eq!(at(PhysicalAnchor::Fill, 1, 1), IntRect::new(8, 8, 1912, 1072));
+        assert_eq!(at(PhysicalAnchor::Center, 640, 480), IntRect::new(640, 300, 1280, 780));
+        // (a margin larger than the monitor leaves a pixel, not a negative size)
+        let huge = layer_geometry(&layer(PhysicalAnchor::Fill, false, 5000.0), FIRST, IntSize::new(1, 1));
+        assert_eq!((huge.right - huge.left, huge.bottom - huge.top), (1, 1));
     }
 
     #[test]
