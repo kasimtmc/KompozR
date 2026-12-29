@@ -22,9 +22,9 @@ fn main() -> ExitCode {
     let kotlin = std::env::var("LAYER_SYNTAX").is_ok_and(|v| v == "kotlin");
     application(kompozable_lambda!(move |app: &ApplicationScope| {
         if kotlin {
-            app.KotlinShell(config.layer, config.transparent, config.label());
+            app.KotlinShell(config.layer, config.transparent, config.corner, config.shadow, config.label());
         } else {
-            Shell(app.clone(), config.layer, config.transparent, config.label());
+            Shell(app.clone(), config.layer, config.transparent, config.corner, config.shadow, config.label());
         }
     }))
 }

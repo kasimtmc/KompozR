@@ -21,8 +21,14 @@ cargo run -p layer-panel
 | `LAYER_RESERVE` | `0` or `false`: no space reserved; `1` or `true` (an edge anchor reserves) | `1` |
 | `LAYER_MARGIN` | dp (0 or more) from every edge it is anchored to | `0` |
 | `LAYER_TRANSPARENT` | `1` or `true`: a transparent window, the panel 60 % opaque; `0` or `false` | `0` |
+| `LAYER_CORNER` | dp (0 or more): the window's `corner_radius`; only with `LAYER_TRANSPARENT`, otherwise ignored | `0` |
+| `LAYER_SHADOW` | `0` or `false`: none; `1` or `true`: a default shadow (16 dp blur, black 40 %); dp (0 or more): the shadow's blur radius; only with `LAYER_TRANSPARENT`, otherwise ignored | `0` |
 | `LAYER_SYNTAX` | `kotlin`: the Kotlin form | Rust |
 | `KOMPOZ_LAYOUT_DIRECTION` | `rtl`: relative anchors (`start`, `top_end` ...) flip | the system's language |
+
+`LAYER_CORNER` and `LAYER_SHADOW` give the window's `corner_radius` and `shadow` (the panel is undecorated, so they
+apply as soon as it is transparent); the Kotlin form reads them the same way. Without `LAYER_TRANSPARENT` they are
+ignored (still checked for a valid value). Try `LAYER_TRANSPARENT=1 LAYER_CORNER=16 LAYER_SHADOW=1`.
 
 A value that is not accepted ends the program with exit code 2 and a line naming the variable and what it accepts.
 
@@ -71,3 +77,9 @@ Checks (the panel is the light strip):
    The panel (`LAYER_KEYBOARD=none`) never takes the keyboard: clicking it leaves the focus in the other window.
    `LAYER_KEYBOARD=on_demand`: Escape in the panel, once clicked, ends the app.
 10. `KOMPOZ_LAYOUT_DIRECTION=rtl` with `LAYER_ANCHOR=start`: the strip is on the right; `left` stays on the left.
+11. Corners and shadow: `LAYER_TRANSPARENT=1 LAYER_CORNER=16 LAYER_SHADOW=1` (also `LAYER_SHADOW=24`, and with
+    `LAYER_MARGIN=8`, `LAYER_ANCHOR=bottom`, `LAYER_SYNTAX=kotlin`). The AppBar (on Linux the exclusive zone or strut)
+    reserves only the visible size of the panel (plus the margin), not the room of its shadow: a maximized window
+    stops at the panel's edge. The shadow is visible around the panel, its corners are rounded with no square blur
+    behind them, and a click on the shadow goes through to the window below. Without `LAYER_TRANSPARENT` the two
+    variables change nothing.

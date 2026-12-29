@@ -4,6 +4,8 @@ package com.example.layerpanel
 
 import dev.kompozr.foundation.*
 import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Dp
+import dev.kompozr.graphics.Shadow
 import dev.kompozr.graphics.DpSize
 import dev.kompozr.graphics.dp
 import dev.kompozr.material3.*
@@ -12,7 +14,7 @@ import dev.kompozr.ui.*
 
 /** A panel (`layer`; none: a plain undecorated window) and, as its button is pressed, a launcher in the middle. */
 @Kompozable
-fun ApplicationScope.KotlinShell(layer: WindowLayer?, transparent: Boolean, label: String) {
+fun ApplicationScope.KotlinShell(layer: WindowLayer?, transparent: Boolean, corner: Dp, shadow: Dp, label: String) {
     var launcher by remember { mutableStateOf(false) }
     Window(
         onCloseRequest = ::exitApplication,
@@ -20,6 +22,8 @@ fun ApplicationScope.KotlinShell(layer: WindowLayer?, transparent: Boolean, labe
         undecorated = true,
         transparent = transparent,
         layer = layer,
+        cornerRadius = corner,
+        shadow = if (shadow > 0.dp) Shadow(radius = shadow, color = Color.Black.copy(alpha = 0.4f)) else null,
         state = rememberWindowState(size = DpSize(300.dp, 36.dp)),
     ) {
         Row(Modifier.fillMaxSize().background(Color(0xFFDDE3F0).copy(alpha = if (transparent) 0.6f else 1f))) {
