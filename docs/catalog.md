@@ -1057,6 +1057,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - Rust `kompoz::updater` · Kotlin `dev.kompozr.updater`
 - **Counterpart:** Play's in-app updates
 - **In `kompoz::prelude`:** these names: `AppUpdateConfig`, `AppUpdateInfo`, `AppUpdateManager`, `AppUpdateManagerFactory`, `AppUpdateResult`, `AppUpdateState`, `InstallKind`, `LocalAppUpdateManager`, `ReleaseAsset`, `UpdateAvailability`, `UpdateError`
+- **Android:** Gradle module `:kompoz-updater` (`android/`); namespace `dev.kompozr.updater`; lowest SDK 29; compiled against SDK 36; permissions `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`
 
 ### `folder-watch`
 

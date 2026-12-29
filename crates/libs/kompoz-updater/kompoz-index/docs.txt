@@ -73,7 +73,7 @@ doc	kind	InstallKind	name	Its name, as `KOMPOZ_UPDATE_KIND` takes it (`appimage`
 doc	release	ReleaseClient	new	The client of `config`'s repository, over `engine` (the platform's where none); none where the repository isn't `owner/repo`.
 doc	kind	Detected	of	A copy of `kind` with nothing else known.
 doc	store	Store	of	A store of `data` (a test's).
-doc	state	AppUpdateManager	open_release_page	Opens the release's page (the repository's releases where no release is known).
+doc	state	AppUpdateManager	open_release_page	Opens the release's page (the repository's releases where no release is known); for a store's copy (Android: installed by Play, F-Droid …) that store's page of the app, its updates being the store's.
 doc	config	AppUpdateConfig	package	The Cargo package's name: what the release's files start with (`raf-0.2.0-linux-x86_64.AppImage`).
 doc	version	Version	parse	`text` read strictly by SemVer 2.0.0's grammar: `MAJOR.MINOR.PATCH`, numbers without leading zeros, then `-` and dot-separated pre-release identifiers (numeric ones without leading zeros), then `+` and build identifiers; nothing else around it.
 param	text	read strictly by SemVer 2.0.0's grammar: `MAJOR.MINOR.PATCH`, numbers without leading zeros, then `-` and dot-separated pre-release identifiers (numeric ones without leading zeros), then `+` and build identifiers

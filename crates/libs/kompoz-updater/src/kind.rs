@@ -458,8 +458,11 @@ impl Environment for SystemEnvironment {
     }
 
     fn android_installer(&self) -> Option<String> {
-        // (stage 20 U4: PackageManager's getInstallSourceInfo through the library's Android module; until it is
-        // there, a copy counts as installed by hand: the updater's own installs, PackageInstaller's)
+        // (PackageManager's installer of record through the library's Android module; without the module none: the
+        // copy counts as installed by hand)
+        #[cfg(target_os = "android")]
+        return crate::install::android::java::installer();
+        #[cfg(not(target_os = "android"))]
         None
     }
 
@@ -468,9 +471,14 @@ impl Environment for SystemEnvironment {
     }
 
     fn android_abis(&self) -> Vec<String> {
-        // (stage 20 U4: Build.SUPPORTED_ABIS; until then the ABI this library was built for)
         if !cfg!(target_os = "android") {
             return Vec::new();
+        }
+        // (Build.SUPPORTED_ABIS through the library's Android module; without the module the ABI this library was
+        // built for)
+        #[cfg(target_os = "android")]
+        if let Some(abis) = crate::install::android::java::abis() {
+            return abis;
         }
         let abi = match std::env::consts::ARCH {
             "aarch64" => "arm64-v8a",
