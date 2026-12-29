@@ -1367,6 +1367,16 @@ struct Scan {
     /// (`impl<T> Future for WithContextBackground<T> { type Output = T; }`): what a call of a function giving one is
     /// in Kotlin, awaited (`withContext(Dispatchers.IO) { … }` a `T`).
     future_outputs: BTreeMap<String, (Vec<String>, Type)>,
+    /// (stage 20, format 1.3) The types that are Kotlin exceptions (`impl KtThrowable for HttpException`, named and not
+    /// generic): a function giving a `Result` of one throws it in Kotlin.
+    exceptions: BTreeMap<String, String>,
+    /// (stage 20, format 1.3) The types Kotlin awaits where a call gives one (`impl IntoFuture for HttpRequestBuilder`
+    /// doc-lined ``Kotlin: `suspend` ``, named and not generic), with their `Output`: a function giving one suspends.
+    into_futures: BTreeMap<String, String>,
+    /// (stage 20, format 1.3) The associated types of the crates' own traits' impls for named types that aren't
+    /// generic: (type, trait, name, target) — `HttpTimeout`, `HttpClientPlugin`, `Config`, `HttpTimeoutConfig`. The
+    /// fragments have those a function's lambda names through a type parameter (`impl FnOnce(&mut P::Config)`).
+    assoc_types: BTreeSet<(String, String, String, String)>,
     /// `impl XArgs for (…)`'s, by trait: the overloads of the function taking `impl XArgs`, with the impl's
     /// associated types (`type Animatable = Animatable<f32, AnimationVector1D>`: what that overload gives).
     overloads: BTreeMap<String, Vec<(Type, Option<String>, Vec<(String, Type)>)>>,
@@ -1693,7 +1703,7 @@ pub(crate) const SAMPLES_TEST: &str = "crates/core/kompoz/tests/kotlin_samples.r
 
 /// (stage 20) The libraries' samples (kompoz-api-index's `samples`): each API crate's `samples/*.kr`.
 struct Samples {
-    /// Each composable's, by (crate, Kotlin name): (the sample function, its body), in the files' order.
+    /// Each item's, by (crate, [`sample_key`]): (the sample function, its body), in the files' order.
     by_item: BTreeMap<(String, String), Vec<(String, String)>>,
     /// The test compiling them all ([`SAMPLES_TEST`]), each crate's files in a module of its own.
     test: String,
@@ -1703,7 +1713,7 @@ struct Samples {
 
 /// (stage 20) The samples of the API crates' composables, read from each crate's `samples/` directory and checked:
 /// each a function of a unique name whose `@Sample(…)` names composables of its crate (by their Kotlin names, as
-/// the index has them); and the test that compiles them, so that none rots. The composables without a sample are
+/// the index has them) or (stage 20 K1) other items of it ([`sample_key`]: `HttpClient.get`); and the test that compiles them, so that none rots. The composables without a sample are
 /// told ([`Samples::missing`]): every public composable has one, as Compose's do.
 fn collect_samples(root: &Path, packages: &[Package], items: &[KItem]) -> Result<Samples, String> {
     let composables: BTreeSet<(&str, &str)> = items
@@ -1712,6 +1722,10 @@ fn collect_samples(root: &Path, packages: &[Package], items: &[KItem]) -> Result
         .map(|i| (i.krate.as_str(), i.kotlin.as_str()))
         .collect();
     let krates: BTreeSet<&str> = items.iter().map(|i| i.krate.as_str()).collect();
+    // ((stage 20 K1) what else a sample may show: any item of its crate, a member by its type's name — a library
+    // without composables, kompoz-http's `HttpClient`, `HttpClient.get` —)
+    let shown_items: BTreeSet<(&str, String)> =
+        items.iter().filter(|i| i.kind != "Overload").map(|i| (i.krate.as_str(), sample_key(i))).collect();
     let mut by_item: BTreeMap<(String, String), Vec<(String, String)>> = BTreeMap::new();
     let mut names: BTreeMap<String, String> = BTreeMap::new();
     let mut errors = Vec::new();
@@ -1756,8 +1770,10 @@ fn collect_samples(root: &Path, packages: &[Package], items: &[KItem]) -> Result
                     errors.push(format!("{at}: a second sample `{}` (the first at {other})", s.name));
                 }
                 for shown in &s.shows {
-                    if !composables.contains(&(lib.krate.as_str(), shown.as_str())) {
-                        errors.push(format!("{at}: `{shown}` in `@Sample(…)` is no composable of {}", lib.krate));
+                    if !composables.contains(&(lib.krate.as_str(), shown.as_str()))
+                        && !shown_items.contains(&(lib.krate.as_str(), shown.clone()))
+                    {
+                        errors.push(format!("{at}: `{shown}` in `@Sample(…)` is no item of {}", lib.krate));
                         continue;
                     }
                     by_item
@@ -1789,6 +1805,17 @@ fn collect_samples(root: &Path, packages: &[Package], items: &[KItem]) -> Result
     Ok(Samples { by_item, test, missing })
 }
 
+/// (stage 20 K1) The name a sample shows an item by: its Kotlin name, a member's with its type's (`HttpClient.get`; a
+/// constructor, `HttpClient`, and a composable by their own).
+fn sample_key(i: &KItem) -> String {
+    let composable = i.flags.contains("KOMPOZABLE") && matches!(i.kind, "Function" | "Overload");
+    if i.owner.is_empty() || i.owner == i.kotlin || composable {
+        i.kotlin.clone()
+    } else {
+        format!("{}.{}", i.owner, i.kotlin)
+    }
+}
+
 /// `path` relative to the directory `base` (both under the workspace's root), with `/`s: `../kompoz-foundation/
 /// samples/lazy.kr` of the umbrella's.
 fn pathdiff(path: &Path, base: &Path) -> String {
@@ -1798,6 +1825,43 @@ fn pathdiff(path: &Path, base: &Path) -> String {
     let mut out: Vec<String> = vec!["..".to_string(); b.len() - common];
     out.extend(p[common..].iter().map(|c| c.as_os_str().to_string_lossy().into_owned()));
     out.join("/")
+}
+
+/// (stage 20) The traits' associated types the items' parameters name through a type parameter bounded by the trait
+/// (`install<P: HttpClientPlugin>(plugin: P, configure: impl FnOnce(&mut P::Config))`: `HttpClientPlugin`, `Config`):
+/// those whose impls the fragments record (`assoc-type`), what Kotlin's call giving the type parameter a value makes of
+/// them.
+fn assoc_types_named(items: &[KItem]) -> BTreeSet<(&str, &str)> {
+    let mut out = BTreeSet::new();
+    for it in items {
+        for (param, bounds) in &it.type_bounds {
+            let traits: Vec<&str> = bounds
+                .split('+')
+                .map(|b| b.trim().split('<').next().unwrap_or("").rsplit("::").next().unwrap_or("").trim())
+                .filter(|b| !b.is_empty())
+                .collect();
+            let prefix = format!("{param}::");
+            let texts = it.params.iter().flat_map(|p| {
+                std::iter::once(p.ty.as_str()).chain(p.lambda.iter().flat_map(|l| l.inputs.iter().map(String::as_str)))
+            });
+            for t in texts {
+                let mut rest = t;
+                while let Some(at) = rest.find(&prefix) {
+                    let before = rest[..at].chars().next_back();
+                    let after = &rest[at + prefix.len()..];
+                    let name: &str =
+                        &after[..after.find(|c: char| !(c.is_alphanumeric() || c == '_')).unwrap_or(after.len())];
+                    if !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == ':') && !name.is_empty() {
+                        for tr in &traits {
+                            out.insert((*tr, name));
+                        }
+                    }
+                    rest = after;
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The crates saying a type's supertype: where the `Deref`, the supertrait or the interface's impl is.
@@ -1990,6 +2054,47 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                     {
                         scan.trait_impls.insert((last.ident.to_string(), trait_name.clone()));
                         scan.note("impl", pair(&last.ident.to_string(), &trait_name));
+                    }
+                    // ((stage 20) a Kotlin exception; a type Kotlin awaits; a trait's associated types)
+                    let plain_self = match &*imp.self_ty {
+                        Type::Path(p) if p.qself.is_none() && imp.generics.type_params().next().is_none() => {
+                            p.path.segments.last().filter(|s| s.arguments.is_none()).map(|s| s.ident.to_string())
+                        }
+                        _ => None,
+                    };
+                    if let Some(ty) = &plain_self {
+                        // (the Kotlin classes it is thrown as: the impl's doc line, ``Kotlin: `ClientRequestException,
+                        // ServerResponseException` ``)
+                        if trait_name == "KtThrowable" {
+                            let classes = kotlin_doc(&imp.attrs)
+                                .map(|d| {
+                                    d.split(',').map(str::trim).filter(|c| !c.is_empty()).collect::<Vec<_>>().join(" ")
+                                })
+                                .unwrap_or_default();
+                            scan.note("exception", ty.clone());
+                            scan.exceptions.insert(ty.clone(), classes);
+                        }
+                        let output = imp.items.iter().find_map(|i| match i {
+                            syn::ImplItem::Type(t) if t.ident == "Output" => Some(text(t.ty.to_token_stream())),
+                            _ => None,
+                        });
+                        if trait_name == "IntoFuture"
+                            && kotlin_doc(&imp.attrs).as_deref() == Some("suspend")
+                            && let Some(output) = output
+                        {
+                            scan.note("into-future", ty.clone());
+                            scan.into_futures.insert(ty.clone(), output);
+                        }
+                        if !STD_TRAITS.contains(&trait_name.as_str()) {
+                            for i in &imp.items {
+                                if let syn::ImplItem::Type(t) = i {
+                                    let target = text(t.ty.to_token_stream());
+                                    let key = (ty.clone(), trait_name.clone(), t.ident.to_string(), target);
+                                    scan.note("assoc-type", format!("{}\u{1}{}\u{1}{}", key.0, key.1, key.2));
+                                    scan.assoc_types.insert(key);
+                                }
+                            }
+                        }
                     }
                     if trait_name == "Future" {
                         scan.futures.insert(type_name(&imp.self_ty));
@@ -2870,7 +2975,18 @@ fn function(cx: &Cx, attrs: &[Attribute], sig: &Signature, owner: &str, via: &st
     // `collect`, suspend)
     let boxed = matches!(&sig.output, ReturnType::Type(_, t) if matches!(&**t, Type::Path(p)
         if p.path.segments.last().is_some_and(|s| scan.boxed_futures.contains_key(&s.ident.to_string()))));
-    if sig.asyncness.is_some() || returns_future(&sig.output, &bounds, &scan.futures) || boxed {
+    // ((stage 20) a type Kotlin awaits, given by a function not of its own — `client.get(url)`'s `HttpRequestBuilder`,
+    // not its builder methods' or its constructor's —: Kotlin's suspending function)
+    let awaited = match &sig.output {
+        ReturnType::Type(_, t) => match &**t {
+            Type::Path(p) if p.qself.is_none() => p.path.segments.last().is_some_and(|s| {
+                s.arguments.is_none() && s.ident != owner && scan.into_futures.contains_key(&s.ident.to_string())
+            }),
+            _ => false,
+        },
+        ReturnType::Default => false,
+    };
+    if sig.asyncness.is_some() || returns_future(&sig.output, &bounds, &scan.futures) || boxed || awaited {
         it.flags.insert("SUSPEND");
     }
     // ((stage 20) a named future of the crate's that is generic — `WithContextBackground<T>` —: its output, what the
@@ -3423,6 +3539,22 @@ fn render_fragments(
     for name in &scan.supertraits_only {
         put(&mut scan.origin("supertraits-only", name), "supertraits-only", Record::new("supertraits-only").f(name));
     }
+    // ((stage 20, format 1.3) the Kotlin exceptions, the types Kotlin awaits, the associated types a function's lambda
+    // names through a type parameter)
+    for (name, classes) in &scan.exceptions {
+        put(&mut scan.origin("exception", name), "exception", Record::new("exception").f(name).f(classes));
+    }
+    for (ty, output) in &scan.into_futures {
+        put(&mut scan.origin("into-future", ty), "into-future", Record::new("into-future").f(ty).f(output));
+    }
+    let named = assoc_types_named(items);
+    for (ty, tr, name, target) in &scan.assoc_types {
+        if named.contains(&(tr.as_str(), name.as_str())) {
+            let key = format!("{ty}\u{1}{tr}\u{1}{name}");
+            let line = Record::new("assoc-type").f(ty).f(tr).f(name).f(target);
+            put(&mut scan.origin("assoc-type", &key), "assoc-type", line);
+        }
+    }
     for (name, krate) in packages {
         put(&mut std::iter::once(krate), "package", Record::new("package").f(name));
     }
@@ -3520,10 +3652,8 @@ fn render_docs(
         }
         let none = RawDoc::default();
         *names.krate.borrow_mut() = it.krate.clone();
-        // ((stage 20) a composable's samples, the doc of an item without a comment too)
-        let shown_samples = samples
-            .get(&(it.krate.clone(), it.kotlin.clone()))
-            .filter(|_| it.flags.contains("KOMPOZABLE") && matches!(it.kind, "Function" | "Overload"));
+        // ((stage 20) an item's samples, the doc of one without a comment too)
+        let shown_samples = samples.get(&(it.krate.clone(), sample_key(it)));
         let Some(raw) = scan.docs.get(&key).or(shown_samples.map(|_| &none)) else { continue };
         let params: Vec<kotlin_text::Param> =
             it.params.iter().map(|p| kotlin_text::Param { rust: &p.rust, kotlin: &p.kotlin, ty: &p.ty }).collect();

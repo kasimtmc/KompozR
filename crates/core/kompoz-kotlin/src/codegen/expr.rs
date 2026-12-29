@@ -1076,6 +1076,13 @@ impl Gen<'_, '_> {
                 if let Some(message) = self.bare_name_error(&n.name) {
                     self.error_once(n.loc, message);
                 }
+                // ((stage 20) an API type's value — a unit struct, Ktor's plugin object `HttpTimeout` — the prelude
+                // doesn't bring into scope: by its path)
+                if let Some(r) = crate::index::rust_type(&n.name)
+                    && let Some(path) = self.outside_path(r, None, span)
+                {
+                    return Out::plain(path, Ty::named(r));
+                }
                 Out::plain(quote_spanned!(span=> #kt::top_level!(#i)), Ty::Unknown)
             }
         }
@@ -1651,7 +1658,8 @@ impl Gen<'_, '_> {
             return Out::plain(quote_spanned!(span=> #t::#mi), Ty::Unknown);
         }
         let qi = self.name_ident(q, qe.loc);
-        let qi = quote_spanned!(qspan=> #qi);
+        // ((stage 20) an API type the prelude doesn't bring into scope, by its path: `HttpHeaders.Accept`)
+        let qi = self.outside_path(q, None, qspan).unwrap_or_else(|| quote_spanned!(qspan=> #qi));
         // A value object's member: a method (`LocalDensity.current`).
         if is_value_object(q) {
             // ((stage 20) one the prelude doesn't bring into scope by its path: `LocalInspectionMode.current`)
@@ -1758,6 +1766,8 @@ impl Gen<'_, '_> {
             && let Some(rust) = crate::index::rust_type(&format!("{q}.{}", name.name))
         {
             let ri = self.name_ident(rust, name.loc);
+            // ((stage 20) one the prelude doesn't bring into scope by its path: `ContentType.Application`)
+            let ri = self.outside_path(rust, None, span).unwrap_or_else(|| quote!(#ri));
             return Out::plain(quote_spanned!(span=> #ri), Ty::named(rust));
         }
         if is_pascal(&name.name) || name.name.chars().all(|c| !c.is_lowercase()) {
@@ -2674,6 +2684,21 @@ impl Gen<'_, '_> {
             self.expected_elem = None;
             b
         };
+        // ((stage 20 K1) a `Long` literal beside an integer Rust has of another type — Ktor's `contentLength ?: 1L`, a
+        // `u64` —: of that type, as an `Int` literal is)
+        let b = match (&rhs.kind, &left) {
+            (ExprKind::Number(n), Ty::OtherInt(_)) if n.kind == NumberKind::Long => {
+                match u64::from_str_radix(&n.digits(), n.radix) {
+                    Ok(v) => {
+                        let mut lit = proc_macro2::Literal::u64_unsuffixed(v);
+                        lit.set_span(span);
+                        quote!(#lit)
+                    }
+                    Err(_) => b,
+                }
+            }
+            _ => b,
+        };
         let (a, b) = match &join {
             // ((stage 20) integers of two types — `prompt?.count ?: -1` of a `usize` and an `Int` —: both of the type
             // their arithmetic is, as `int_convert` makes them (a literal not negative is of the other's type as it is))
@@ -3388,7 +3413,8 @@ impl Gen<'_, '_> {
                 }
             }
         }
-        Ty::from_rust_bound(item.ret, &binds)
+        // ((stage 20) Kotlin's value of the call: an awaited type's output, a Kotlin exception's `Result` its value)
+        super::resolve::unthrown(Ty::from_rust_bound(super::resolve::call_ret(item), &binds))
     }
 
     /// The type of what a flow builder's lambda emits (`emit(x)` in it, its locals known to inference), if told.
@@ -3471,7 +3497,8 @@ impl Gen<'_, '_> {
         if let Some(o) = recv.owner()
             && let Some(i) = property.or_else(|| members_called(o, name).find(|i| call || i.params.is_empty()))
         {
-            return owner_arg_ret(recv, i.ret);
+            // ((stage 20) Kotlin's: an awaited builder's output, a thrown exception's `Result` its value)
+            return super::resolve::unthrown(owner_arg_ret(recv, super::resolve::call_ret(i)));
         }
         if let Some(f) = self.file.extension_of_kind(name, recv.owner(), !call) {
             return f.ret.clone();

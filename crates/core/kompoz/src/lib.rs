@@ -279,6 +279,22 @@ pub use kompoz_datastore as datastore;
 // (JSON: kotlinx.serialization.json's elements)
 #[cfg(feature = "json")]
 pub use kompoz_json as json;
+/// (stage 20 K1) What the Kotlin syntax's `@Serializable` data class derives for the typed JSON: kompoz-json's
+/// `Serializable` with the `json` feature, nothing without it.
+#[cfg(feature = "json")]
+#[doc(hidden)]
+pub use kompoz_json::Serializable as __KotlinSerializable;
+#[cfg(not(feature = "json"))]
+#[doc(hidden)]
+pub use kompoz_macros::NoSerializable as __KotlinSerializable;
+#[cfg(not(feature = "navigation"))]
+#[doc(hidden)]
+pub use kompoz_macros::{NoRoute as __KotlinRoute, NoRoute as __KotlinRouteValue};
+/// (stage 20 K1) What the Kotlin syntax's `@Serializable` class derives for a typed route: kompoz-navigation's `Route`
+/// and `RouteValue` with the `navigation` feature, nothing without it.
+#[cfg(feature = "navigation")]
+#[doc(hidden)]
+pub use kompoz_macros::{Route as __KotlinRoute, RouteValue as __KotlinRouteValue};
 // (HTTP: Ktor's client; `kompoz::http::prelude::*` its names)
 #[cfg(feature = "http")]
 pub use kompoz_http as http;

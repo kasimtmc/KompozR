@@ -16,11 +16,18 @@
 ::kompoz::__kompoz_feature_icons!("Icons.Filled.Settings");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
-#[derive(:: core :: clone :: Clone, :: core :: cmp :: PartialEq, Route, :: kompoz :: runtime :: Saveable)]
+#[derive(
+    :: core :: clone :: Clone,
+    :: core :: cmp :: PartialEq,
+    :: kompoz :: __KotlinRoute,
+    :: kompoz :: runtime :: Saveable,
+    :: kompoz :: __KotlinSerializable,
+)]
 pub struct Detail {
     pub id: i32,
     # [route (default = :: core :: option :: Option :: None)]
     # [saveable (default = :: core :: option :: Option :: None)]
+    #[default_value(::core::option::Option::None)]
     pub tab: ::core::option::Option<::std::string::String>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -139,7 +146,7 @@ pub struct __KzStart {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    Route,
+    :: kompoz :: __KotlinRoute,
     :: kompoz :: runtime :: Saveable,
 )]
 # [saveable (object = Start :: __kz_object ())]
@@ -362,7 +369,7 @@ pub struct __KzShell {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    Route,
+    :: kompoz :: __KotlinRoute,
     :: kompoz :: runtime :: Saveable,
 )]
 # [saveable (object = Shell :: __kz_object ())]
@@ -455,7 +462,7 @@ pub struct __KzAccountGraph {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    Route,
+    :: kompoz :: __KotlinRoute,
     :: kompoz :: runtime :: Saveable,
 )]
 # [saveable (object = AccountGraph :: __kz_object ())]
@@ -538,7 +545,13 @@ impl ::core::fmt::Debug for AccountGraph {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
-#[derive(:: core :: clone :: Clone, :: core :: cmp :: PartialEq, Route, :: kompoz :: runtime :: Saveable)]
+#[derive(
+    :: core :: clone :: Clone,
+    :: core :: cmp :: PartialEq,
+    :: kompoz :: __KotlinRoute,
+    :: kompoz :: runtime :: Saveable,
+    :: kompoz :: __KotlinSerializable,
+)]
 pub struct Member {
     pub n: i32,
 }
@@ -781,7 +794,7 @@ pub struct __KzProfile {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    Route,
+    :: kompoz :: __KotlinRoute,
     :: kompoz :: runtime :: Saveable,
 )]
 # [saveable (object = Profile :: __kz_object ())]
@@ -883,7 +896,7 @@ pub struct __KzScrollable {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    Route,
+    :: kompoz :: __KotlinRoute,
     :: kompoz :: runtime :: Saveable,
 )]
 # [saveable (object = Scrollable :: __kz_object ())]
@@ -985,7 +998,7 @@ pub struct __KzDialog {
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    Route,
+    :: kompoz :: __KotlinRoute,
     :: kompoz :: runtime :: Saveable,
 )]
 # [saveable (object = Dialog :: __kz_object ())]
@@ -1075,11 +1088,19 @@ impl ::core::fmt::Debug for Dialog {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
-#[derive(:: core :: clone :: Clone, :: core :: cmp :: PartialEq, Route, :: kompoz :: runtime :: Saveable)]
+#[derive(
+    :: core :: clone :: Clone,
+    :: core :: cmp :: PartialEq,
+    :: kompoz :: __KotlinRoute,
+    :: kompoz :: runtime :: Saveable,
+    :: kompoz :: __KotlinSerializable,
+)]
 pub struct Dashboard {
     # [route (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("no value given")))]
     # [saveable (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("no value given")))]
     #[saveable(name = "userId")]
+    #[default_value(::core::option::Option::Some(::std::string::String::from("no value given")))]
+    #[serial_name("userId")]
     pub user_id: ::core::option::Option<::std::string::String>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -1283,7 +1304,7 @@ pub struct __KzNested {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    Route,
+    :: kompoz :: __KotlinRoute,
     :: kompoz :: runtime :: Saveable,
 )]
 # [saveable (object = Nested :: __kz_object ())]
@@ -1366,11 +1387,19 @@ impl ::core::fmt::Debug for Nested {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
-#[derive(:: core :: clone :: Clone, :: core :: cmp :: PartialEq, Route, :: kompoz :: runtime :: Saveable)]
+#[derive(
+    :: core :: clone :: Clone,
+    :: core :: cmp :: PartialEq,
+    :: kompoz :: __KotlinRoute,
+    :: kompoz :: runtime :: Saveable,
+    :: kompoz :: __KotlinSerializable,
+)]
 pub struct NestedWithArg {
     # [route (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("default nested arg")))]
     # [saveable (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("default nested arg")))]
     #[saveable(name = "userId")]
+    #[default_value(::core::option::Option::Some(::std::string::String::from("default nested arg")))]
+    #[serial_name("userId")]
     pub user_id: ::core::option::Option<::std::string::String>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -2084,7 +2113,7 @@ pub struct __KzUser {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
-#[derive(:: core :: clone :: Clone, Route, RouteValue)]
+#[derive(:: core :: clone :: Clone, :: kompoz :: __KotlinRoute, :: kompoz :: __KotlinRouteValue)]
 # [route (class (id : WrappedUUID))]
 pub struct User {
     #[doc(hidden)]
@@ -2208,7 +2237,7 @@ pub struct __KzWrappedUUID {
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
-#[derive(:: core :: clone :: Clone, RouteValue)]
+#[derive(:: core :: clone :: Clone, :: kompoz :: __KotlinRouteValue)]
 pub struct WrappedUUID {
     #[doc(hidden)]
     pub __kz_this: ::std::rc::Rc<__KzWrappedUUID>,

@@ -2295,6 +2295,16 @@ impl Gen<'_, '_> {
             }
             _ => c,
         };
+        // ((stage 20) a lambda whose receiver is an associated type of a type parameter another argument is given —
+        // `install(HttpTimeout) { requestTimeoutMillis = … }`'s `&mut P::Config` —: a receiver lambda of that type's)
+        let assoc;
+        let c = match self.assoc_receivers(c, args) {
+            Some(a) => {
+                assoc = a;
+                &assoc
+            }
+            None => c,
+        };
         let mapped = self.map_args(c, args).ok();
         // (Kotlin's overload taking its lambdas `crossinline`: they have no suspending twin)
         let crossinline;
@@ -2345,6 +2355,63 @@ impl Gen<'_, '_> {
         self.type_param = saved_name;
         self.layout_scope_callee = saved_scope;
         out
+    }
+
+    /// (stage 20) `c` with its lambdas whose receiver is an associated type of one of its type parameters (`configure:
+    /// impl FnOnce(&mut P::Config)`) received by that type, where the argument given to the type parameter's
+    /// parameter (`plugin: P`) is of a type the index knows the associated type of (the `assoc-type` record:
+    /// `HttpTimeout`'s `HttpClientPlugin::Config`, `HttpTimeoutConfig`): Ktor's `install(HttpTimeout) {
+    /// requestTimeoutMillis = … }`. None where it has none.
+    fn assoc_receivers(&self, c: &Callee, args: &[ArgRef]) -> Option<Callee> {
+        let item = c.item?;
+        fn assoc_of(input: &str) -> Option<(&str, &str)> {
+            let t = input.trim().strip_prefix("&mut")?.trim();
+            let (param, name) = t.split_once("::")?;
+            (is_type_parameter(param) && !name.contains(['<', ':'])).then_some((param, name.trim()))
+        }
+        if !c
+            .params
+            .iter()
+            .filter_map(|p| p.lambda.as_ref())
+            .any(|l| l.inputs.first().is_some_and(|i| assoc_of(i).is_some()))
+        {
+            return None;
+        }
+        let m = self.map_args(c, args).ok()?;
+        let bounds = index::fn_bounds(item);
+        let mut out = c.clone();
+        let mut changed = false;
+        for p in out.params.iter_mut() {
+            let Some(l) = p.lambda.as_mut() else { continue };
+            let Some((param, name)) =
+                l.inputs.first().and_then(|i| assoc_of(i)).map(|(a, b)| (a.to_string(), b.to_string()))
+            else {
+                continue;
+            };
+            let (param, name) = (param.as_str(), name.as_str());
+            // (the type given to the parameter of type `P`, and the trait bounding `P`)
+            let Some(k) = c.params.iter().position(|q| q.ty.trim() == param) else { continue };
+            let [ArgRef { value: ArgValue::Expr(e), .. }] = m.given[k].as_slice() else { continue };
+            // (its type's, or — a unit struct named as a value, Ktor's plugin object `HttpTimeout` — the type it names)
+            let owner = match (self.peek_ty(e).owner(), &e.kind) {
+                (Some(o), _) => o.to_string(),
+                (None, ExprKind::Name(n)) if is_pascal(&n.name) && !self.is_local(&n.name) => {
+                    index::rust_type(&n.name).unwrap_or(&n.name).to_string()
+                }
+                _ => continue,
+            };
+            let trait_ = bounds
+                .iter()
+                .find(|(t, _)| *t == param)
+                .map(|(_, b)| b.split('+').next().unwrap_or("").trim().rsplit("::").next().unwrap_or("").trim())
+                .unwrap_or("");
+            let Some(target) = index::assoc_type(&owner, trait_, name) else { continue };
+            l.inputs[0] = format!("&mut {target}");
+            l.receiver = Some(target.to_string());
+            l.receiver_value = Some(Ty::named(target));
+            changed = true;
+        }
+        changed.then_some(out)
     }
 
     /// `c` as Kotlin's overload a call is (mapped as `m`) when that one takes its lambdas `crossinline`: an argument's
@@ -2554,6 +2621,16 @@ impl Gen<'_, '_> {
                 }
             }
         }
+        // ((stage 20) Kotlin's block of the builder the call gives, the last parameter's when given: `.apply(block)` on
+        // the call's value, before it is awaited — Ktor's `client.get(url) { header(…) }`)
+        let applied = match c.params.last() {
+            Some(p) if p.default == PDefault::Applied && m.given.last().is_some_and(|g| !g.is_empty()) => {
+                let (_, block, _) = vals.pop().expect("the block's value, written last");
+                let name = ident(&p.rust, span);
+                quote_spanned!(span=> .#name(#block))
+            }
+            _ => quote!(),
+        };
         let vals: Vec<TokenStream> = vals
             .into_iter()
             .map(|(n, v, _)| match n {
@@ -2590,6 +2667,7 @@ impl Gen<'_, '_> {
             }
             _ => quote!(),
         };
+        let await_ = quote!(#applied #await_);
         let ts = match target {
             Target::Path(p, _) => {
                 let p = if twin { renamed_last(p, &rust) } else { p };
@@ -2614,6 +2692,15 @@ impl Gen<'_, '_> {
                 let name = ident(&rust, span);
                 quote_spanned!(span=> #r.#name #fish(#first #(, #vals)*) #await_)
             }
+        };
+        // ((stage 20) a `Result` of a Kotlin exception: its value, the error thrown — Ktor's `body<T>()` —, the call's
+        // type its value's already, `Callee::ret`)
+        let ts = match c.item {
+            Some(i) if throws(&Ty::from_rust(call_ret(i))) => {
+                let kt = self.kt(span);
+                quote_spanned!(span=> #kt::or_throw(#ts))
+            }
+            _ => ts,
         };
         let ts = if hoisted.is_empty() { ts } else { quote_spanned!(span=> { #hoisted #ts }) };
         let ts = self.identified(ts, loc, keeps_state(c));
@@ -2701,6 +2788,8 @@ impl Gen<'_, '_> {
                     match &p.default {
                         PDefault::Kotlin(text) => vals.push((None, self.kotlin_default(text, p, loc), false)),
                         PDefault::Builder => skipped_builder_default = true,
+                        // ((stage 20) Kotlin's block of the builder the call gives, not given: nothing)
+                        PDefault::Applied => {}
                         PDefault::None if p.vararg => vals.push((None, self.many_value(&[], p, span), false)),
                         PDefault::None => {
                             self.error(loc, format!("`{kotlin}` needs `{}`", p.kotlin));

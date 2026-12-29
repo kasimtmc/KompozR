@@ -370,6 +370,10 @@ impl fmt::Debug for HttpRequestBuilder {
     }
 }
 
+/// Awaited, it is sent: in Kotlin syntax a call giving one is Ktor's suspending one, awaited where it is made
+/// (`client.get(url)` an `HttpResponse`; the Kotlin index's `into-future` record).
+///
+/// Kotlin: `suspend`
 impl IntoFuture for HttpRequestBuilder {
     type Output = Result<HttpResponse, HttpException>;
     type IntoFuture = LocalBoxFuture<'static, Self::Output>;

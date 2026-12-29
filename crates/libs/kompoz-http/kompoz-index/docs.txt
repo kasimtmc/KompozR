@@ -23,6 +23,7 @@ doc	exception	HttpException	EngineClosed	A call of a client that was closed (Kto
 doc	forms	PartData	FormItem	A field's text (Ktor's `PartData.FormItem`).
 doc	plugins::logging	LogLevel	HEADERS	The lines and the headers (the default).
 doc	client	HttpClient	new	A client of the platform's engine (the core HTTP layer's client natively, `fetch` on the web), configured by `block` (Ktor's `HttpClient { … }`).
+sample	HttpClientSample	val github = HttpClient {\n    expectSuccess = true\n    install(HttpTimeout) { requestTimeoutMillis = 30_000 }\n    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }\n    install(UserAgent) { agent = "Raf/0.1.0" }\n    defaultRequest { url("https://api.github.com/"); header(HttpHeaders.Accept, "application/vnd.github+json") }\n}\ngithub.close()
 doc	status	HttpStatusCode	new	A status of `value` saying `description`.
 doc	plugins::timeout		INFINITE_TIMEOUT_MS	Ktor's `HttpTimeoutConfig.INFINITE_TIMEOUT_MS`: no timeout.
 doc	plugins::logging	LogLevel	INFO	The request's URL and method, the answer's status.
@@ -69,12 +70,13 @@ param	handler	added (Ktor's `addHandler { request -> … }`)
 doc	plugins::redirect	HttpRedirectConfig	allow_https_downgrade	An `https` → `http` hop followed (false; it needs `allowInsecureHttp` too).
 doc	client	HttpClient	allow_insecure_http	Whether `allowInsecureHttp` is set.
 doc	client	HttpClientConfig	allow_insecure_http	Whether `http://` (and `ws://`) URLs may be used (KompozR's: false, HTTPS only; Ktor's engines allow both). A client for a device on the LAN sets it.
+sample	AllowInsecureHttpSample	// KompozR's switch; Ktor has none (its engines allow http)\nval lan = HttpClient { allowInsecureHttp = true }\nlan.close()
 doc	plugin	PluginInstaller	allow_insecure_http	Whether the client allows plain HTTP (`allowInsecureHttp`).
 doc	forms	FormBuilder	append	A field `key` of `value` (Ktor's `append(key, value)`).
+doc	forms	FormBuilder	append_with_headers	A field `key` of `value` with `headers` of its own after its `Content-Disposition` (Ktor's `append(key, value, headers)`: a file's `filename`, its `Content-Type`). A part of bytes or of an input of a known size says its `Content-Length`, as Ktor's does.
 doc	forms	FormBuilder	append_part	A part as it is (Ktor's `append(part)`).
 doc	url	URLBuilder	append_path_segments	`segments` added to the path, each encoded (Ktor's `appendPathSegments`; a segment's `/`s split it).
 param	segments	added to the path, each encoded (Ktor's `appendPathSegments`; a segment's `/`s split it)
-doc	forms	FormBuilder	append_with_headers	A field `key` of `value` with `headers` of its own after its `Content-Disposition` (Ktor's `append(key, value, headers)`: a file's `filename`, its `Content-Type`). A part of bytes or of an input of a known size says its `Content-Length`, as Ktor's does.
 doc	plugins::default_request	DefaultRequestConfig	apply	`block` run for each request (Ktor's `defaultRequest { }`'s block).
 param	block	run for each request (Ktor's `defaultRequest { }`'s block)
 doc	request	HttpRequestBuilder	apply	The Kotlin block: `block` changes it (Ktor's `client.get(url) { … }`).
@@ -85,9 +87,11 @@ doc	request	HttpRequestBuilder	bearer_auth	`Authorization: Bearer token` (Ktor's
 doc	request	HttpRequestBuilder	body	Its body as set.
 doc	request	HttpStatement	body	Sent, its body read as `T` (Ktor's `HttpStatement.body < T > Unit`).
 doc	response	HttpResponse	body	Its body read as `T` (Ktor's `body < T > Unit`): `String` its text, `Vec<u8>` its bytes, any other `Serializable` type (a `#[derive(Serializable)]` one, a `kotlinx.serialization.json.JsonElement`) by the client's `ContentNegotiation` for the body's type.
+sample	GetSample	val latest: Release = client.get("repos/kasimtmc/Raf/releases/latest").body()\nprintln(latest.tag_name)
 doc	response	HttpResponse	body_as_bytes	Its body's bytes (Ktor's `bodyAsBytes()`, `readRawBytes()`).
 doc	response	HttpResponse	body_as_channel	Its body as it comes (Ktor's `bodyAsChannel()`): a channel of what is held where it is read whole; the streamed body itself, once (a second read fails as Ktor's `DoubleReceiveException`).
 doc	response	HttpResponse	body_as_text	Its body's text in its charset (Ktor's `bodyAsText()`: the `Content-Type`'s, else UTF-8).
+sample	BodyAsTextSample	val text: String = client.get("https://example.com/").bodyAsText()\nprintln(text.length)
 doc	request	HttpRequestData	body_bytes	Its body's bytes, read whole (what a `MockEngine` handler checks).
 doc	request	HttpRequestData	body_text	Its body's text, read whole (UTF-8).
 doc	forms	FormBuilder	build	The parts.
@@ -132,6 +136,7 @@ param	text	's `%XX`s decoded (Ktor's `decodeURLPart`; bytes that aren't UTF-8 re
 doc	url		decode_url_query_component	`text`'s `%XX`s decoded, a `+` a space where `plusIsSpace` says so (Ktor's `decodeURLQueryComponent`).
 doc	content		default_for_file	The type of a file by its extension (Ktor's `ContentType.defaultForFile`): the common ones of the web's, else `application/octet-stream`.
 doc	client	HttpClientConfig	default_request	The defaults of every request (Ktor's `defaultRequest { url(…); header(…) }`: `DefaultRequest` installed), `block` run for each request.
+sample	HttpClientSample	val github = HttpClient {\n    expectSuccess = true\n    install(HttpTimeout) { requestTimeoutMillis = 30_000 }\n    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }\n    install(UserAgent) { agent = "Raf/0.1.0" }\n    defaultRequest { url("https://api.github.com/"); header(HttpHeaders.Accept, "application/vnd.github+json") }\n}\ngithub.close()
 doc	plugins::retry	HttpRequestRetryConfig	delay	How a wait is waited (Ktor's `delay { }`; the coroutine's `delay`): a test's own.
 doc	plugins::retry	HttpRequestRetryConfig	delay_millis	The wait before a retry, of its number (1 for the first), at least the answer's `Retry-After` where `respectRetryAfter` (Ktor's `delayMillis`).
 doc	client	HttpClient	delete	A DELETE of `url` (Ktor's `delete`).
@@ -161,6 +166,7 @@ doc	plugin	Sender	execute	`request` sent on: its answer, its body streamed (Ktor
 param	request	sent on: its answer, its body streamed (Ktor's `execute(requestBuilder)`)
 doc	request	HttpStatement	execute	Sent; `block` given the response with its body streamed (`HttpResponse.bodyAsChannel`); the response closed after it (what it didn't read dropped, the exchange stopped) (Ktor's `execute { response -> … }`).
 param	block	given the response with its body streamed (`HttpResponse.bodyAsChannel`)
+sample	DownloadSample	val bytes: ByteArray = client.prepareGet("https://example.com/raf.apk") {\n    onDownload { bytesSentTotal, contentLength -> progress = bytesSentTotal.toFloat() / (contentLength ?: 1L) }\n}.execute { response ->\n    response.bodyAsBytes()\n}\nprintln(bytes.size)
 doc	client	HttpClient	expect_success	Whether `expectSuccess` is set.
 doc	client	HttpClientConfig	expect_success	Whether a non-2xx answer fails the call with Ktor's response exceptions (Ktor's `expectSuccess`; false).
 doc	plugin	PluginInstaller	expect_success	Whether the client fails on a non-2xx answer (`expectSuccess`).
@@ -176,6 +182,7 @@ doc	plugin	PluginInstaller	follow_redirects	Whether the client follows redirects
 doc	request	HttpRequestData	follow_redirects	Whether the engine follows redirects itself (its `followsRedirects`; else the client's `HttpRedirect` does).
 doc	engine	EngineCapabilities	follows_redirects	It follows redirects as `HttpRequestData.followRedirects` asks (the core layer's, `fetch`'s); else the client's `HttpRedirect` sends each hop.
 doc	forms		form_data	A multipart form's parts built by `builder` (Ktor's `formData { append(…) }`).
+sample	UploadSample	val file = File("pic.png")\nval response = client.submitFormWithBinaryData(\n    url = "https://example.com/upload",\n    formData = formData {\n        append("description", "a picture")\n        append("file", file.readBytes(), headers { append(HttpHeaders.ContentDisposition, "filename=\\"pic.png\\"") })\n    },\n) { onUpload { sent, total -> progress = sent.toFloat() / (total ?: 1L) } }\nprintln(response.status.value)
 doc	forms		form_url_encode	The parameters as a form writes them (Ktor's `formUrlEncode()`): `name=value` pairs joined by `&`, each encoded as a URL parameter with spaces as `+`.
 doc	url	URLBuilder	fragment	The fragment set to `fragment`, encoded.
 doc	url	Url	fragment	Its fragment, decoded (Ktor's `fragment`).
@@ -184,6 +191,7 @@ doc	url	Url	full_path	The path and the query (Ktor's `fullPath`).
 doc	forms		generate_boundary	A boundary of its own (Ktor's `generateBoundary()`: 32 random numbers in hexadecimal, 70 characters at most).
 doc	attributes	Attributes	get	The value under `key` (Ktor's `getOrNull`).
 doc	client	HttpClient	get	A GET of `url` (Ktor's `get(urlString)`).
+sample	GetSample	val latest: Release = client.get("repos/kasimtmc/Raf/releases/latest").body()\nprintln(latest.tag_name)
 doc	plugins::validator	HttpCallValidatorConfig	handle_response_exception_with_request	`block` given each call's failure and its request: an error of its own fails the call instead (Ktor's `handleResponseExceptionWithRequest { cause, request -> }`).
 param	block	given each call's failure and its request: an error of its own fails the call instead (Ktor's `handleResponseExceptionWithRequest { cause, request -> }`)
 doc	client	HttpClient	head	A HEAD of `url` (Ktor's `head`).
@@ -201,6 +209,7 @@ doc	url	Url	host_with_port	The host with the port where it isn't the protocol's 
 doc	plugins::validator	HttpClientConfig	http_response_validator	The answers' validators and the failures' handlers (Ktor's `HttpResponseValidator { }`).
 doc	request	HttpRequestData	https_only	Only https:// for the URL and every redirect the engine follows.
 doc	client	HttpClientConfig	install	`plugin` installed, its config set by `configure` (Ktor's `install(Plugin) { … }`; installed again, the block changes the same config).
+sample	HttpClientSample	val github = HttpClient {\n    expectSuccess = true\n    install(HttpTimeout) { requestTimeoutMillis = 30_000 }\n    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }\n    install(UserAgent) { agent = "Raf/0.1.0" }\n    defaultRequest { url("https://api.github.com/"); header(HttpHeaders.Accept, "application/vnd.github+json") }\n}\ngithub.close()
 doc	plugin		install	Its hooks put into the client's pipeline (Ktor's `install(plugin, scope)`).
 doc	request	CancelToken	is_cancelled	Whether it was cancelled.
 doc	client	HttpClient	is_closed	Whether it was closed.
@@ -245,6 +254,7 @@ doc	plugin	PluginInstaller	on_close	`hook` run as the client closes.
 param	hook	run as the client closes
 doc	request	HttpRequestBuilder	on_download	`listener` told the response body's bytes as they are read, of its length where it is known (Ktor's `onDownload { bytesSentTotal, contentLength -> }`).
 param	listener	told the response body's bytes as they are read, of its length where it is known (Ktor's `onDownload { bytesSentTotal, contentLength -> }`)
+sample	DownloadSample	val bytes: ByteArray = client.prepareGet("https://example.com/raf.apk") {\n    onDownload { bytesSentTotal, contentLength -> progress = bytesSentTotal.toFloat() / (contentLength ?: 1L) }\n}.execute { response ->\n    response.bodyAsBytes()\n}\nprintln(bytes.size)
 doc	request	HttpStatement	on_download	`HttpRequestBuilder.onDownload`.
 doc	plugin	PluginInstaller	on_request	`hook` run on each request before it is sent, at `phase` (in the order installed within a phase): it changes the request, or fails the call.
 doc	plugin	PluginInstaller	on_request_data	`hook` given what the engine is asked for a request (its timeouts, its redirects, HTTPS only).
@@ -257,6 +267,7 @@ doc	plugin	PluginInstaller	on_send_monitoring	`hook` around each request the eng
 param	hook	around each request the engine is given, inside every `onSend` (Ktor's `Monitoring` phase: `Logging` sees each hop)
 doc	request	HttpRequestBuilder	on_upload	`listener` told the request body's bytes as they are sent (Ktor's `onUpload { bytesSentTotal, contentLength -> }`), on the engine's worker; the web's `fetch` sends a body whole, told once at the end.
 param	listener	told the request body's bytes as they are sent (Ktor's `onUpload { bytesSentTotal, contentLength -> }`), on the engine's worker
+sample	UploadSample	val file = File("pic.png")\nval response = client.submitFormWithBinaryData(\n    url = "https://example.com/upload",\n    formData = formData {\n        append("description", "a picture")\n        append("file", file.readBytes(), headers { append(HttpHeaders.ContentDisposition, "filename=\\"pic.png\\"") })\n    },\n) { onUpload { sent, total -> progress = sent.toFloat() / (total ?: 1L) } }\nprintln(response.status.value)
 doc	request	HttpStatement	on_upload	`HttpRequestBuilder.onUpload`.
 doc	client	HttpClient	options	An OPTIONS of `url` (Ktor's `options`).
 doc	content_type	ContentType	parameter	The value of its parameter `name` (any case).
@@ -278,8 +289,10 @@ doc	client	HttpClient	plugin_of	The plugin installed of type `P`, if it is.
 doc	plugins::default_request	DefaultRequestBuilder	port	The base URL's port (Ktor's `port = …`).
 doc	url	Url	port	Its port: the one named, else the protocol's default (Ktor's `port`).
 doc	client	HttpClient	post	A POST to `url` (Ktor's `post`).
+sample	PostSample	val status: HttpStatusCode = client.post("https://example.com/notes") {\n    contentType(ContentType.Application.Json)\n    setBody(buildJsonObject { put("text", "hello") })\n    timeout { requestTimeoutMillis = 5_000 }\n}.status\nprintln(status.value)
 doc	plugin		prepare	The plugin made of its config (Ktor's `prepare`).
 doc	client	HttpClient	prepare_get	A GET of `url` prepared to stream its answer (Ktor's `prepareGet`).
+sample	DownloadSample	val bytes: ByteArray = client.prepareGet("https://example.com/raf.apk") {\n    onDownload { bytesSentTotal, contentLength -> progress = bytesSentTotal.toFloat() / (contentLength ?: 1L) }\n}.execute { response ->\n    response.bodyAsBytes()\n}\nprintln(bytes.size)
 doc	client	HttpClient	prepare_head	A HEAD of `url` prepared (Ktor's `prepareHead`).
 doc	client	HttpClient	prepare_post	A POST to `url` prepared to stream its answer (Ktor's `preparePost`).
 doc	client	HttpClient	prepare_put	A PUT to `url` prepared to stream its answer (Ktor's `preparePut`).
@@ -309,6 +322,7 @@ doc	engine::mock		respond_bad_request	A 400 answer (Ktor's `respondBadRequest()`
 doc	engine::mock		respond_error	An answer of `status` with `content` as its text (Ktor's `respondError(status, content)`: the status's description where `content` is empty), `text/plain; charset=UTF-8`.
 doc	engine::mock		respond_ok	A 200 answer of `content` (Ktor's `respondOk(content)`).
 doc	exception	HttpException	response	The response of a response exception (`ClientRequest`, `ServerResponse`, `RedirectResponse`; Ktor's `ResponseException.response`).
+sample	ClientRequestExceptionSample	try {\n    client.get("repos/kasimtmc/Raf/releases/tags/none")\n} catch (e: ClientRequestException) {\n    println("refused: ${e.response?.status?.value}")\n}
 doc	plugins::retry	HttpRetryModifyRequestContext	response	The answer retried, where it was one.
 doc	engine::mock	MockEngine	response_history	The answers it gave (Ktor's `responseHistory`).
 doc	plugins::retry	HttpRequestBuilder	retry	This request's own retries, over the client's `HttpRequestRetry`'s (Ktor's `retry { }`).
@@ -322,16 +336,19 @@ doc	engine::mock	MockEngineConfig	reuse_handlers	After the last handler, the fir
 doc	url	Url	same_origin	Whether `other` has the same protocol, host and port (an origin's parts).
 doc	plugins::logging	LoggingConfig	sanitize_header	The values of the headers `predicate` says yes to written `placeholder` (Ktor's `sanitizeHeader`).
 doc	request	HttpRequestBuilder	set_body	Its body (Ktor's `setBody(body)`): text, bytes, a channel, a file, a form, or any `Serializable` value written by `ContentNegotiation` (set its `contentType`).
+sample	PostSample	val status: HttpStatusCode = client.post("https://example.com/notes") {\n    contentType(ContentType.Application.Json)\n    setBody(buildJsonObject { put("text", "hello") })\n    timeout { requestTimeoutMillis = 5_000 }\n}.status\nprintln(status.value)
 doc	request	HttpStatement	set_body	`HttpRequestBuilder.setBody`.
 doc	plugins::timeout	HttpTimeoutConfig	socket_timeout_millis	Between two bytes sent or received.
 doc	url	Url	specified_port	The port the URL names, none for its protocol's default (Ktor's `specifiedPort`, 0 there).
 doc	client	HttpClient	submit_form	A form's fields sent to `url` (Ktor's `submitForm(url, formParameters, encodeInQuery)`): a POST of them URL-encoded, or (`encodeInQuery`) a GET with them in its query.
 doc	client	HttpClient	submit_form_with_binary_data	A multipart form posted to `url` (Ktor's `submitFormWithBinaryData(url, formData)`).
+sample	UploadSample	val file = File("pic.png")\nval response = client.submitFormWithBinaryData(\n    url = "https://example.com/upload",\n    formData = formData {\n        append("description", "a picture")\n        append("file", file.readBytes(), headers { append(HttpHeaders.ContentDisposition, "filename=\\"pic.png\\"") })\n    },\n) { onUpload { sent, total -> progress = sent.toFloat() / (total ?: 1L) } }\nprintln(response.status.value)
 doc	request	HttpRequestBuilder	take_from	Everything of `other` taken (Ktor's `takeFrom(builder)`): its method, URL, headers, body and attributes.
 doc	url	URLBuilder	take_from	The parts `url` writes, taken (Ktor's `takeFrom(urlString)`): an absolute URL replaces everything; `//host/…` keeps the protocol; a path from `/` keeps the protocol and host, a relative path too (resolved against the `DefaultRequest`'s as it is sent); a query or fragment alone keeps the path. An error where it can't be read.
 doc	url	URLBuilder	take_from_url	The parts of `url`, taken (Ktor's `takeFrom(url: Url)`).
 doc	exception	HttpException	throw	Thrown as its Kotlin exception (a panic the Kotlin syntax's `catch` and `catching` take back as it, this exception its object): what the Kotlin syntax's calls do with it.
 doc	request	HttpRequestBuilder	timeout	Its timeouts, over the client's `HttpTimeout`'s (Ktor's `timeout { requestTimeoutMillis = … }`; the client must have `HttpTimeout`).
+sample	PostSample	val status: HttpStatusCode = client.post("https://example.com/notes") {\n    contentType(ContentType.Application.Json)\n    setBody(buildJsonObject { put("text", "hello") })\n    timeout { requestTimeoutMillis = 5_000 }\n}.status\nprintln(status.value)
 doc	request	HttpStatement	timeout	`HttpRequestBuilder.timeout`.
 doc	url	Url	to_builder	Its builder, holding the same (Ktor's `URLBuilder(url)`).
 doc	content	OutgoingContent	to_byte_array	All of it read (the web's `fetch`, which streams no uploads; MockEngine's `body`).
@@ -383,7 +400,15 @@ type	content	OutgoingContent	A request's body as the engine sends it (Ktor's `Ou
 type	content	ReadOpener	What opens a body's bytes to be read again (a file; a form with a file's part): sent as it is read, and opened again for a retry or a redirect that sends it again.
 type	content	TextContent	Text sent as its UTF-8 bytes (Ktor's `TextContent(text, contentType)`).
 type	content	TypedBody	A typed body waiting for `ContentNegotiation` to write it (Ktor's body of a `TypeInfo`): the value, its type's name, and how a `Json` format writes it.
-type	content_type	ContentType	A media type with its parameters (Ktor's `io.ktor.http.ContentType`): `application/json; charset=UTF-8`. Its type and subtype match in any case. The standard ones are `ContentTypeApplication`'s, `ContentTypeText`'s … (Ktor's `ContentType.Application.Json`, `ContentType.Text.Plain` …).
+type	content_type	ContentType	A media type with its parameters (Ktor's `io.ktor.http.ContentType`): `application/json; charset=UTF-8`. Its type and subtype match in any case. The standard ones are `ContentType.Application`'s, `ContentType.Text`'s … (Ktor's `ContentType.Application.Json`, `ContentType.Text.Plain` …).
+type	content_type	ContentTypeApplication	The `application/…` types (Ktor's `ContentType.Application`).
+type	content_type	ContentTypeAudio	The `audio/…` types (Ktor's `ContentType.Audio`).
+type	content_type	ContentTypeFont	The `font/…` types (Ktor's `ContentType.Font`).
+type	content_type	ContentTypeImage	The `image/…` types (Ktor's `ContentType.Image`).
+type	content_type	ContentTypeMessage	The `message/…` types (Ktor's `ContentType.Message`).
+type	content_type	ContentTypeMultiPart	The `multipart/…` types (Ktor's `ContentType.MultiPart`).
+type	content_type	ContentTypeText	The `text/…` types (Ktor's `ContentType.Text`).
+type	content_type	ContentTypeVideo	The `video/…` types (Ktor's `ContentType.Video`).
 type	content_type	HeaderValueParam	One parameter of a header value (Ktor's `HeaderValueParam`: `charset=UTF-8`).
 type	engine	EngineCapabilities	What an engine does itself, the rest the client does (Ktor's engine capabilities).
 type	engine	HttpClientEngine	An engine (Ktor's `HttpClientEngine`): it sends a request and answers with the head and the body as it comes. Its futures are awaited where the call is made; a blocking exchange runs on a thread of its own. It checks `HttpRequestData.cancel` and gives up as it is set.
@@ -399,7 +424,11 @@ type	forms	FormValue	A form field's value (what Ktor's `FormBuilder.append` take
 type	forms	InputProvider	What reads a part's bytes, opened again where the form is sent again (Ktor's `InputProvider(size) { … }`): a file's part.
 type	forms	MultiPartFormDataContent	A multipart form (Ktor's `MultiPartFormDataContent(parts, boundary)`): `multipart/form-data; boundary=…`, each part written as Ktor writes it — `--boundary`, its headers (a name's values joined by `;`), a blank line, its bytes, a line end —, then `--boundary--`. Its length is known where every part's is. A form with an input's part is read as it is sent, and opened again where it is sent again.
 type	forms	PartData	One part of a multipart form (Ktor's `PartData`): its headers (its `Content-Disposition` among them) and its value.
+type	headers	Headers	A request's or a response's headers (Ktor's `io.ktor.http.Headers`): names in any case, each with its values in order, as they were sent.
+type	headers	HeadersBuilder	What builds `Headers` (Ktor's `HeadersBuilder`, the receiver of `headers { }` and `Headers.build { }`).
 type	headers	HttpHeaders	Ktor's `io.ktor.http.HttpHeaders`: the standard headers' names, as Ktor writes them.
+type	headers	Parameters	A URL's query parameters or a form's fields (Ktor's `io.ktor.http.Parameters`): names as written, each with its values in order, decoded.
+type	headers	ParametersBuilder	What builds `Parameters` (Ktor's `ParametersBuilder`, the receiver of `parameters { }`).
 type	method	HttpMethod	A request's method (Ktor's `io.ktor.http.HttpMethod`: `HttpMethod.Get` …, `HttpMethod.parse(name)`, its `value`).
 type	plugin	HttpClientPlugin	A plugin of a client (Ktor's `HttpClientPlugin<TConfig, TPlugin>`): a value naming it (`HttpTimeout`), its config (what `install(HttpTimeout, |t| …)`'s block sets), the plugin made of the config and installed into the pipeline. Installed twice, its blocks change one config.
 type	plugin	PluginInstaller	What a plugin installs its hooks with (Ktor's `HttpClient` scope of `install`).

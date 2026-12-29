@@ -60,16 +60,10 @@ impl Values {
     }
 }
 
+// (the types are written out, their doc lines the Kotlin index's: `Headers`, `HeadersBuilder`; the macro gives them
+// their methods)
 macro_rules! string_values {
-    ($(#[$meta:meta])* $name:ident, $(#[$bmeta:meta])* $builder:ident, $insensitive:literal) => {
-        $(#[$meta])*
-        #[derive(Clone, Default, PartialEq, Eq)]
-        pub struct $name(Values);
-
-        $(#[$bmeta])*
-        #[derive(Clone, Default, PartialEq, Eq)]
-        pub struct $builder(Values);
-
+    ($name:ident, $builder:ident, $insensitive:literal) => {
         impl $name {
             /// None.
             pub fn empty() -> $name {
@@ -142,7 +136,11 @@ macro_rules! string_values {
             }
 
             /// Every value of `values` added to `name`'s.
-            pub fn append_all_values(&mut self, name: &str, values: impl IntoIterator<Item = impl AsRef<str>>) -> &mut Self {
+            pub fn append_all_values(
+                &mut self,
+                name: &str,
+                values: impl IntoIterator<Item = impl AsRef<str>>,
+            ) -> &mut Self {
                 for v in values {
                     self.0.append(name, v.as_ref());
                 }
@@ -254,31 +252,35 @@ macro_rules! string_values {
     };
 }
 
-string_values!(
-    /// A request's or a response's headers (Ktor's `io.ktor.http.Headers`): names in any case, each with its values in
-    /// order, as they were sent.
-    ///
-    /// Kotlin: `Headers`
-    Headers,
-    /// What builds [`Headers`] (Ktor's `HeadersBuilder`, the receiver of `headers { }` and `Headers.build { }`).
-    ///
-    /// Kotlin: `HeadersBuilder`
-    HeadersBuilder,
-    true
-);
+/// A request's or a response's headers (Ktor's `io.ktor.http.Headers`): names in any case, each with its values in
+/// order, as they were sent.
+///
+/// Kotlin: `Headers`
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Headers(Values);
 
-string_values!(
-    /// A URL's query parameters or a form's fields (Ktor's `io.ktor.http.Parameters`): names as written, each with its
-    /// values in order, decoded.
-    ///
-    /// Kotlin: `Parameters`
-    Parameters,
-    /// What builds [`Parameters`] (Ktor's `ParametersBuilder`, the receiver of `parameters { }`).
-    ///
-    /// Kotlin: `ParametersBuilder`
-    ParametersBuilder,
-    false
-);
+/// What builds [`Headers`] (Ktor's `HeadersBuilder`, the receiver of `headers { }` and `Headers.build { }`).
+///
+/// Kotlin: `HeadersBuilder`
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct HeadersBuilder(Values);
+
+string_values!(Headers, HeadersBuilder, true);
+
+/// A URL's query parameters or a form's fields (Ktor's `io.ktor.http.Parameters`): names as written, each with its
+/// values in order, decoded.
+///
+/// Kotlin: `Parameters`
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Parameters(Values);
+
+/// What builds [`Parameters`] (Ktor's `ParametersBuilder`, the receiver of `parameters { }`).
+///
+/// Kotlin: `ParametersBuilder`
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct ParametersBuilder(Values);
+
+string_values!(Parameters, ParametersBuilder, false);
 
 /// Headers of `pairs` (Ktor's `headersOf(vararg pairs: Pair<String, List<String>>)`, one value each here; repeat a
 /// name for more).

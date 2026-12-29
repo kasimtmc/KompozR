@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.2
+kompoz-kotlin-index 1.3
 # KompozR's API index for the Kotlin front end: kompoz_http's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_http
@@ -150,14 +150,14 @@ item	allowInsecureHttp	allow_insecure_http	Method	plugin	PluginInstaller		Ref	bo
 item	append	append	Method	forms	FormBuilder		RefMut	&mut Self	
 param	key	key	&str	none		0
 param	value	value	impl Into<FormValue>	none		0
+item	append	append_with_headers	Method	forms	FormBuilder		RefMut	&mut Self	
+param	key	key	&str	none		0
+param	value	value	impl Into<FormValue>	none		0
+param	headers	headers	Headers	none		0
 item	appendPart	append_part	Method	forms	FormBuilder		RefMut	&mut Self	
 param	part	part	PartData	none		0
 item	appendPathSegments	append_path_segments	Method	url	URLBuilder		RefMut	&mut Self	
 param	segments	segments	&[&str]	none		0
-item	appendWithHeaders	append_with_headers	Method	forms	FormBuilder		RefMut	&mut Self	
-param	key	key	&str	none		0
-param	value	value	impl Into<FormValue>	none		0
-param	headers	headers	Headers	none		0
 item	apply	apply	Method	plugins::default_request	DefaultRequestConfig		RefMut	()	REACHABLE
 param	block	block	impl Fn(&mut DefaultRequestBuilder) + Send + Sync + 'static	none		0	Fn	1	&mut DefaultRequestBuilder	()	DefaultRequestBuilder	0	0
 item	apply	apply	Method	request	HttpRequestBuilder		RefMut	&mut Self	
@@ -264,7 +264,7 @@ param	block	block	impl Fn(u64) -> F + Send + Sync + 'static	none		0	Fn	1	u64	()	
 item	delayMillis	delay_millis	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
 param	respect_retry_after	respectRetryAfter	bool	none		0
 param	block	block	impl Fn(u32) -> u64 + Send + Sync + 'static	none		0	Fn	1	u32	u64		0	0
-item	delete	delete	Method	client	HttpClient		Ref	HttpRequestBuilder	
+item	delete	delete	Method	client	HttpClient		Ref	HttpRequestBuilder	SUSPEND
 param	url	url	impl UrlArg	none		0
 field	description	description	status	HttpStatusCode	Cow<'static, str>
 item	description	description	Method	status	HttpStatusCode		Ref	HttpStatusCode	
@@ -336,11 +336,11 @@ item	fullPath	full_path	Method	url	Url		Ref	String
 item	generateBoundary	generate_boundary	Function	forms			None	String	
 item	get	get	Method	attributes	Attributes		Ref	Option<&T>	
 param	key	key	AttributeKey<T>	none		0
-item	get	get	Method	client	HttpClient		Ref	HttpRequestBuilder	
+item	get	get	Method	client	HttpClient		Ref	HttpRequestBuilder	SUSPEND
 param	url	url	impl UrlArg	none		0
 item	handleResponseExceptionWithRequest	handle_response_exception_with_request	Method	plugins::validator	HttpCallValidatorConfig		RefMut	&mut Self	REACHABLE
 param	block	block	impl Fn(HttpException, HttpRequestBuilder) -> F + Send + Sync + 'static	none		0	Fn	2	HttpException	HttpRequestBuilder	Result<(), HttpException>		1	0
-item	head	head	Method	client	HttpClient		Ref	HttpRequestBuilder	
+item	head	head	Method	client	HttpClient		Ref	HttpRequestBuilder	SUSPEND
 param	url	url	impl UrlArg	none		0
 item	header	header	Method	plugins::default_request	DefaultRequestBuilder		RefMut	&mut Self	REACHABLE
 param	name	name	&str	none		0
@@ -474,7 +474,7 @@ item	onUpload	on_upload	Method	request	HttpRequestBuilder		RefMut	&mut Self
 param	listener	listener	impl Fn(u64, Option<u64>) + Send + Sync + 'static	none		0	Fn	2	u64	Option<u64>	()		0	0
 item	onUpload	on_upload	Method	request	HttpStatement		Value	HttpStatement	
 param	listener	listener	impl Fn(u64, Option<u64>) + Send + Sync + 'static	none		0	Fn	2	u64	Option<u64>	()		0	0
-item	options	options	Method	client	HttpClient		Ref	HttpRequestBuilder	
+item	options	options	Method	client	HttpClient		Ref	HttpRequestBuilder	SUSPEND
 param	url	url	impl UrlArg	none		0
 item	parameter	parameter	Method	content_type	ContentType		Ref	Option<&str>	
 param	name	name	&str	none		0
@@ -500,7 +500,7 @@ param	text	text	&str	none		0
 field	parts	parts	forms	MultiPartFormDataContent	Vec<PartData>
 field	password	password	url	URLBuilder	Option<String>
 field	password	password	url	Url	Option<String>
-item	patch	patch	Method	client	HttpClient		Ref	HttpRequestBuilder	
+item	patch	patch	Method	client	HttpClient		Ref	HttpRequestBuilder	SUSPEND
 param	url	url	impl UrlArg	none		0
 item	path	path	Method	url	URLBuilder		RefMut	&mut Self	
 param	segments	segments	&[&str]	none		0
@@ -513,7 +513,7 @@ item	port	port	Method	plugins::default_request	DefaultRequestBuilder		RefMut	&mu
 param	port	port	u16	none		0
 field	port	port	url	URLBuilder	Option<u16>
 item	port	port	Method	url	Url		Ref	u16	
-item	post	post	Method	client	HttpClient		Ref	HttpRequestBuilder	
+item	post	post	Method	client	HttpClient		Ref	HttpRequestBuilder	SUSPEND
 param	url	url	impl UrlArg	none		0
 item	prepare	prepare	Method	plugin		HttpClientPlugin	Ref	Self::Plugin	
 param	config	config	Self::Config	none		0
@@ -535,7 +535,7 @@ field	protocol	protocol	url	Url	URLProtocol
 item	put	put	Method	attributes	Attributes		RefMut	()	
 param	key	key	AttributeKey<T>	none		0
 param	value	value	T	none		0
-item	put	put	Method	client	HttpClient		Ref	HttpRequestBuilder	
+item	put	put	Method	client	HttpClient		Ref	HttpRequestBuilder	SUSPEND
 param	url	url	impl UrlArg	none		0
 item	putMissing	put_missing	Method	attributes	Attributes		RefMut	()	
 param	other	other	&Attributes	none		0
@@ -548,7 +548,7 @@ param	limit	limit	usize	none		0
 field	registrations	registrations	plugins::content_negotiation	ContentNegotiationConfig	Vec<ContentConverterRegistration>
 item	remove	remove	Method	attributes	Attributes		RefMut	()	
 param	key	key	AttributeKey<T>	none		0
-item	request	request	Method	client	HttpClient		Ref	HttpRequestBuilder	
+item	request	request	Method	client	HttpClient		Ref	HttpRequestBuilder	SUSPEND
 param	method	method	HttpMethod	none		0
 param	url	url	impl UrlArg	none		0
 field	request	request	plugins::retry	HttpRetryDelayContext	&'a HttpRequestBuilder
@@ -561,7 +561,7 @@ field	requestTime	request_time	response	HttpResponse	SystemTime
 field	requestTime	request_time	response	HttpResponseData	SystemTime
 field	requestTimeout	request_timeout	request	HttpRequestData	Option<std::time::Duration>
 item	requestTimeoutMillis	request_timeout_millis	Property	plugins::timeout	HttpTimeoutConfig		Ref	Option<u64>	REACHABLE|SETTER
-item	requestWith	request_with	Method	client	HttpClient		Ref	HttpRequestBuilder	
+item	requestWith	request_with	Method	client	HttpClient		Ref	HttpRequestBuilder	SUSPEND
 param	builder	builder	HttpRequestBuilder	none		0
 item	respond	respond	Function	engine::mock			None	HttpResponseData	REACHABLE
 param	content	content	impl MockContent	none		0
@@ -612,11 +612,11 @@ field	specifiedPort	specified_port	url	Url	Option<u16>
 field	status	status	engine::mock	MockResponse	HttpStatusCode
 field	status	status	response	HttpResponse	HttpStatusCode
 field	status	status	response	HttpResponseData	HttpStatusCode
-item	submitForm	submit_form	Method	client	HttpClient		Ref	HttpRequestBuilder	
+item	submitForm	submit_form	Method	client	HttpClient		Ref	HttpRequestBuilder	SUSPEND
 param	url	url	impl UrlArg	none		0
 param	form_parameters	formParameters	Parameters	none		0
 param	encode_in_query	encodeInQuery	bool	none		0
-item	submitFormWithBinaryData	submit_form_with_binary_data	Method	client	HttpClient		Ref	HttpRequestBuilder	
+item	submitFormWithBinaryData	submit_form_with_binary_data	Method	client	HttpClient		Ref	HttpRequestBuilder	SUSPEND
 param	url	url	impl UrlArg	none		0
 param	form_data	formData	Vec<PartData>	none		0
 item	takeFrom	take_from	Method	request	HttpRequestBuilder		RefMut	&mut Self	
@@ -725,9 +725,19 @@ type	Attributes	Attributes
 type	ByteReadChannel	ByteReadChannel
 type	ContentNegotiation	ContentNegotiation
 type	ContentNegotiationConfig	ContentNegotiationConfig
+type	ContentType.Application	ContentTypeApplication
+type	ContentType.Audio	ContentTypeAudio
+type	ContentType.Font	ContentTypeFont
+type	ContentType.Image	ContentTypeImage
+type	ContentType.Message	ContentTypeMessage
+type	ContentType.MultiPart	ContentTypeMultiPart
+type	ContentType.Text	ContentTypeText
+type	ContentType.Video	ContentTypeVideo
 type	DefaultRequest	DefaultRequest
 type	DefaultRequest.DefaultRequestBuilder	DefaultRequestBuilder
 type	FormBuilder	FormBuilder
+type	Headers	Headers
+type	HeadersBuilder	HeadersBuilder
 type	HttpCallValidator	HttpCallValidator
 type	HttpCallValidatorConfig	HttpCallValidatorConfig
 type	HttpClientConfig	HttpClientConfig
@@ -754,6 +764,8 @@ type	LoggingConfig	LoggingConfig
 type	MockEngine	MockEngine
 type	MockEngineConfig	MockEngineConfig
 type	OutgoingContent	OutgoingContent
+type	Parameters	Parameters
+type	ParametersBuilder	ParametersBuilder
 type	PartData	PartData
 type	URLBuilder	URLBuilder
 type	UserAgent	UserAgent
@@ -813,6 +825,16 @@ copy	Logging
 copy	RequestPhase
 copy	SimpleLogger
 copy	UserAgent
+exception	HttpException	ClientRequestException ServerResponseException RedirectResponseException HttpRequestTimeoutException ConnectTimeoutException SocketTimeoutException InsecureHttpException NoTransformationFoundException NoHttpEngineException URLParserException SendCountExceedException ClientEngineClosedException
+into-future	HttpRequestBuilder	Result<HttpResponse, HttpException>
+assoc-type	ContentNegotiation	HttpClientPlugin	Config	ContentNegotiationConfig
+assoc-type	DefaultRequest	HttpClientPlugin	Config	DefaultRequestConfig
+assoc-type	HttpCallValidator	HttpClientPlugin	Config	HttpCallValidatorConfig
+assoc-type	HttpRedirect	HttpClientPlugin	Config	HttpRedirectConfig
+assoc-type	HttpRequestRetry	HttpClientPlugin	Config	HttpRequestRetryConfig
+assoc-type	HttpTimeout	HttpClientPlugin	Config	HttpTimeoutConfig
+assoc-type	Logging	HttpClientPlugin	Config	LoggingConfig
+assoc-type	UserAgent	HttpClientPlugin	Config	UserAgentConfig
 package	AttributeKey
 package	Attributes
 package	Body
@@ -837,6 +859,8 @@ package	FormBuilder
 package	FormDataContent
 package	FormValue
 package	HeaderValueParam
+package	Headers
+package	HeadersBuilder
 package	HttpCallValidator
 package	HttpCallValidatorConfig
 package	HttpClient
@@ -881,6 +905,8 @@ package	MockResponse
 package	MultiPartFormDataContent
 package	OutgoingContent
 package	PART_SIZE
+package	Parameters
+package	ParametersBuilder
 package	PartData
 package	PluginInstaller
 package	ProgressListener
@@ -913,7 +939,6 @@ package	allowInsecureHttp
 package	append
 package	appendPart
 package	appendPathSegments
-package	appendWithHeaders
 package	apply
 package	applyTo
 package	availableForRead
@@ -1094,6 +1119,14 @@ outside	CancelToken
 outside	ContentConverterRegistration	plugins::content_negotiation
 outside	ContentNegotiation	plugins::content_negotiation
 outside	ContentNegotiationConfig	plugins::content_negotiation
+outside	ContentTypeApplication	
+outside	ContentTypeAudio	
+outside	ContentTypeFont	
+outside	ContentTypeImage	
+outside	ContentTypeMessage	
+outside	ContentTypeMultiPart	
+outside	ContentTypeText	
+outside	ContentTypeVideo	
 outside	DOWNLOAD_PROGRESS	
 outside	DefaultLogger	plugins::logging
 outside	DefaultRequest	plugins::default_request
@@ -1106,6 +1139,8 @@ outside	FormBuilder
 outside	FormDataContent	
 outside	FormValue	
 outside	HeaderValueParam	
+outside	Headers	
+outside	HeadersBuilder	
 outside	HttpCallValidator	plugins::validator
 outside	HttpCallValidatorConfig	plugins::validator
 outside	HttpClient	
@@ -1150,6 +1185,8 @@ outside	MockResponse	engine::mock
 outside	MultiPartFormDataContent	
 outside	OutgoingContent	
 outside	PART_SIZE	
+outside	Parameters	
+outside	ParametersBuilder	
 outside	PartData	
 outside	PluginInstaller	
 outside	ProgressListener	

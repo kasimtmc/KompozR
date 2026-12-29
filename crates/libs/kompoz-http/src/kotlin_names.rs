@@ -33,5 +33,13 @@ const _: () = {
 
 // The crate's types Kotlin names otherwise than Rust: what a value's `::class` names.
 ::kompoz_runtime::kt_renamed!(
+    "ContentTypeApplication" => "ContentType.Application",
+    "ContentTypeAudio" => "ContentType.Audio",
+    "ContentTypeFont" => "ContentType.Font",
+    "ContentTypeImage" => "ContentType.Image",
+    "ContentTypeMessage" => "ContentType.Message",
+    "ContentTypeMultiPart" => "ContentType.MultiPart",
+    "ContentTypeText" => "ContentType.Text",
+    "ContentTypeVideo" => "ContentType.Video",
     "DefaultRequestBuilder" => "DefaultRequest.DefaultRequestBuilder",
 );

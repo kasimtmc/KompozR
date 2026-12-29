@@ -1,0 +1,63 @@
+package golden
+
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.plugins.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.request.*
+import io.ktor.client.request.forms.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import io.ktor.serialization.kotlinx.json.*
+import kotlinx.serialization.*
+import kotlinx.serialization.json.*
+import java.io.File
+
+// (stage 20 K1) Ktor's client over kompoz-http: a call giving a request builder awaits it (its `into-future`), a
+// `Result` of a Kotlin exception gives its value and throws (`or_throw`), the block after `get`/`post`/`prepareGet`
+// is the builder's (`.apply(…)`), `install(Plugin) { … }`'s receiver the plugin's `Config`, a `@Serializable` data
+// class kompoz-json's typed JSON too, Ktor's exception classes caught as `HttpException`.
+@Serializable data class Release(val tag_name: String, val body: String = "", val draft: Boolean = false)
+
+var progress = 0f
+
+val client = HttpClient {
+    expectSuccess = true
+    install(HttpTimeout) { requestTimeoutMillis = 30_000; connectTimeoutMillis = 15_000; socketTimeoutMillis = 20_000 }
+    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+    install(UserAgent) { agent = "Raf/0.1.0" }
+    defaultRequest { url("https://api.github.com/"); header(HttpHeaders.Accept, "application/vnd.github+json") }
+}
+
+suspend fun latest(): Release = client.get("repos/kasimtmc/Raf/releases/latest").body()
+
+suspend fun send(text: String): HttpStatusCode =
+    client.post("https://example.com/notes") {
+        contentType(ContentType.Application.Json)
+        setBody(buildJsonObject { put("text", text) })
+        timeout { requestTimeoutMillis = 5_000 }
+    }.status
+
+suspend fun download(url: String): ByteArray =
+    client.prepareGet(url) {
+        onDownload { bytesSentTotal, contentLength -> progress = bytesSentTotal.toFloat() / (contentLength ?: 1L) }
+    }.execute { response ->
+        response.bodyAsBytes()
+    }
+
+suspend fun upload(file: File) = client.submitFormWithBinaryData(
+    url = "https://example.com/upload",
+    formData = formData {
+        append("description", "a picture")
+        append("file", file.readBytes(), headers { append(HttpHeaders.ContentDisposition, "filename=\"pic.png\"") })
+    },
+) { onUpload { sent, total -> progress = sent.toFloat() / (total ?: 1L) } }
+
+suspend fun status(url: String): HttpStatusCode? =
+    try {
+        client.get(url).status
+    } catch (e: ClientRequestException) {
+        e.response?.status
+    }
+
+val lan = HttpClient { allowInsecureHttp = true }

@@ -249,11 +249,10 @@ pub fn escape_if_needed(value: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+// (each holder is written out, its doc line the Kotlin index's: `ContentType.Application`; the macro gives it its
+// types)
 macro_rules! types {
-    ($(#[$meta:meta])* $holder:ident $major:literal { $($name:ident $sub:literal,)* }) => {
-        $(#[$meta])*
-        pub struct $holder;
-
+    ($holder:ident $major:literal { $($name:ident $sub:literal,)* }) => {
         #[allow(non_upper_case_globals)]
         impl $holder {
             #[doc = concat!("`", $major, "/*`.")]
@@ -266,10 +265,12 @@ macro_rules! types {
     };
 }
 
+/// The `application/…` types (Ktor's `ContentType.Application`).
+///
+/// Kotlin: `ContentType.Application`
+pub struct ContentTypeApplication;
+
 types!(
-    /// The `application/…` types (Ktor's `ContentType.Application`).
-    ///
-    /// Kotlin: `ContentType.Application`
     ContentTypeApplication "application" {
         Atom "atom+xml",
         Cbor "cbor",
@@ -296,10 +297,12 @@ types!(
     }
 );
 
+/// The `text/…` types (Ktor's `ContentType.Text`).
+///
+/// Kotlin: `ContentType.Text`
+pub struct ContentTypeText;
+
 types!(
-    /// The `text/…` types (Ktor's `ContentType.Text`).
-    ///
-    /// Kotlin: `ContentType.Text`
     ContentTypeText "text" {
         Plain "plain",
         CSS "css",
@@ -312,10 +315,12 @@ types!(
     }
 );
 
+/// The `multipart/…` types (Ktor's `ContentType.MultiPart`).
+///
+/// Kotlin: `ContentType.MultiPart`
+pub struct ContentTypeMultiPart;
+
 types!(
-    /// The `multipart/…` types (Ktor's `ContentType.MultiPart`).
-    ///
-    /// Kotlin: `ContentType.MultiPart`
     ContentTypeMultiPart "multipart" {
         Mixed "mixed",
         Alternative "alternative",
@@ -327,10 +332,12 @@ types!(
     }
 );
 
+/// The `image/…` types (Ktor's `ContentType.Image`).
+///
+/// Kotlin: `ContentType.Image`
+pub struct ContentTypeImage;
+
 types!(
-    /// The `image/…` types (Ktor's `ContentType.Image`).
-    ///
-    /// Kotlin: `ContentType.Image`
     ContentTypeImage "image" {
         GIF "gif",
         JPEG "jpeg",
@@ -340,10 +347,12 @@ types!(
     }
 );
 
+/// The `audio/…` types (Ktor's `ContentType.Audio`).
+///
+/// Kotlin: `ContentType.Audio`
+pub struct ContentTypeAudio;
+
 types!(
-    /// The `audio/…` types (Ktor's `ContentType.Audio`).
-    ///
-    /// Kotlin: `ContentType.Audio`
     ContentTypeAudio "audio" {
         MP4 "mp4",
         MPEG "mpeg",
@@ -351,10 +360,12 @@ types!(
     }
 );
 
+/// The `video/…` types (Ktor's `ContentType.Video`).
+///
+/// Kotlin: `ContentType.Video`
+pub struct ContentTypeVideo;
+
 types!(
-    /// The `video/…` types (Ktor's `ContentType.Video`).
-    ///
-    /// Kotlin: `ContentType.Video`
     ContentTypeVideo "video" {
         MPEG "mpeg",
         MP4 "mp4",
@@ -363,10 +374,12 @@ types!(
     }
 );
 
+/// The `font/…` types (Ktor's `ContentType.Font`).
+///
+/// Kotlin: `ContentType.Font`
+pub struct ContentTypeFont;
+
 types!(
-    /// The `font/…` types (Ktor's `ContentType.Font`).
-    ///
-    /// Kotlin: `ContentType.Font`
     ContentTypeFont "font" {
         Collection "collection",
         Otf "otf",
@@ -377,10 +390,12 @@ types!(
     }
 );
 
+/// The `message/…` types (Ktor's `ContentType.Message`).
+///
+/// Kotlin: `ContentType.Message`
+pub struct ContentTypeMessage;
+
 types!(
-    /// The `message/…` types (Ktor's `ContentType.Message`).
-    ///
-    /// Kotlin: `ContentType.Message`
     ContentTypeMessage "message" {
         Http "http",
     }

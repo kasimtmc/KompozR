@@ -19,6 +19,10 @@
 //!   that is a package of its own ([`crate::packages`]).
 //! - **1.2** added `field`: a public field of a public struct, Kotlin's property read and written as the field
 //!   itself (`block.level`); a parser leaving it out reads the field as a getter's call, as 1.1 did.
+//! - **1.3** added `exception`, `into-future` and `assoc-type`: a type that is a Kotlin exception (a function giving
+//!   a `Result` of it throws it in Kotlin), a type a call gives that Kotlin awaits (Ktor's `client.get(url)`), and a
+//!   trait's associated type of a type implementing it (what a generic plugin's `P::Config` block's receiver is); a
+//!   parser leaving them out reads such a `Result` as Kotlin's `Result<T>`, such a call as giving the type itself.
 //!
 //! A new kind of record that a parser not knowing it can leave out is a new minor: add it to [`Record`] and
 //! [`Reader`], to the crate's documentation and to this list, and move [`FORMAT`]. Anything else is a new major.
@@ -35,7 +39,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 /// The format this parser is of (the module's list says what each version added).
-pub const FORMAT: Format = Format::new(1, 2);
+pub const FORMAT: Format = Format::new(1, 3);
 /// The first word of a fragment's first line; the format's version follows it.
 pub const HEADER: &str = "kompoz-kotlin-index";
 
@@ -151,7 +155,8 @@ pub mod flags {
     pub const INLINE: u16 = 1 << 1;
     /// `#[named]` (or a method of a `#[named]` impl, or one with a defaulted parameter): it has a builder.
     pub const NAMED: u16 = 1 << 2;
-    /// It suspends: an `async fn`, or one giving a future (`delay`): awaited in a coroutine.
+    /// It suspends: an `async fn`, or one giving a future (`delay`) or (format 1.3) a type Kotlin awaits
+    /// ([`super::Record::IntoFuture`]: Ktor's `client.get(url)`): awaited in a coroutine.
     pub const SUSPEND: u16 = 1 << 3;
     /// It takes Kotlin's overloads as one `impl …Args` (see [`super::Kind::Overload`]).
     pub const OVERLOADED: u16 = 1 << 4;
@@ -305,6 +310,32 @@ pub enum Record<'a> {
         owner: Field<'a>,
         ty: Field<'a>,
     },
+    /// (format 1.3) A type that is a Kotlin exception (`impl kompoz_runtime::kt::KtThrowable for HttpException`): a
+    /// function giving a `Result<T, E>` of it is Kotlin's function giving `T` and throwing `E` (Ktor's `body<T>()`); a
+    /// lambda whose `Result<T, E>` of it Rust's closure gives is Kotlin's giving `T`. Other `Result`s stay Kotlin's
+    /// `Result<T>`. And the Kotlin classes its values are thrown as (its impl's doc line, ``Kotlin:
+    /// `ClientRequestException, ServerResponseException, …` ``), space-separated: what a `catch (e:
+    /// ClientRequestException)` takes as the type's value; empty where none is written.
+    Exception {
+        ty: Field<'a>,
+        classes: Field<'a>,
+    },
+    /// (format 1.3) A type a call gives that Kotlin awaits, and what it is then (`impl IntoFuture for
+    /// HttpRequestBuilder`, doc-lined ``Kotlin: `suspend` ``; its `Output`): a function giving one suspends, its
+    /// value the output (Ktor's `client.get(url)`, an `HttpResponse`).
+    IntoFuture {
+        ty: Field<'a>,
+        output: Field<'a>,
+    },
+    /// (format 1.3) A trait's associated type of a type implementing it (`impl HttpClientPlugin for HttpTimeout {
+    /// type Config = HttpTimeoutConfig; }`): what a generic function's `P::Config` is where its `P` is given a value
+    /// of the type (`install(HttpTimeout) { … }`'s block's receiver).
+    AssocType {
+        ty: Field<'a>,
+        trait_: Field<'a>,
+        name: Field<'a>,
+        target: Field<'a>,
+    },
 }
 
 impl<'a> Record<'a> {
@@ -348,6 +379,9 @@ pub const KINDS: &[&str] = &[
     "module",
     "kotlin-package",
     "field",
+    "exception",
+    "into-future",
+    "assoc-type",
 ];
 
 /// A record's fields, read in order.
@@ -475,6 +509,9 @@ fn record<'a>(kind: &str, f: &mut Fields<'a>) -> Result<Record<'a>, String> {
         "field" => {
             Record::Field { kotlin: f.next()?, rust: f.next()?, module: f.next()?, owner: f.next()?, ty: f.next()? }
         }
+        "exception" => Record::Exception { ty: f.next()?, classes: f.next()? },
+        "into-future" => Record::IntoFuture { ty: f.next()?, output: f.next()? },
+        "assoc-type" => Record::AssocType { ty: f.next()?, trait_: f.next()?, name: f.next()?, target: f.next()? },
         _ => unreachable!("a kind of KINDS"),
     })
 }
@@ -706,7 +743,7 @@ mod tests {
 
     /// A third party's fragment, every rule kept: a composable, a class by its constructor, a function, a
     /// sub-package.
-    const CHARTS: &str = "kompoz-kotlin-index 1.2\n\
+    const CHARTS: &str = "kompoz-kotlin-index 1.3\n\
                           # a library's fragment\n\
                           crate\texample_charts\n\
                           kotlin-package\tcom.example.charts\t\n\
@@ -731,7 +768,7 @@ mod tests {
 
     #[test]
     fn every_kind_of_record_is_read() {
-        let text = "kompoz-kotlin-index 1.2\ncrate\tkompoz_x\n\
+        let text = "kompoz-kotlin-index 1.3\ncrate\tkompoz_x\n\
                     item\tf\tf\tMethod\tm::n\tOwner\tVia\tRefMut\tOption<T>\tNAMED|SUSPEND\n\
                     param\ta\ta\tT\trust\tT::new()\t1\n\
                     param\tb\tb\timpl Fn()\tkotlin\t{ }\t0\tFuture\t2\tA\tB\tR\tScope\t1\t1\n\
@@ -742,7 +779,8 @@ mod tests {
                     base\tViewModel\tViewModel\t1\tImpl\t1\ta\t0\t2\tx\ty\n\
                     param-bounds\tA\t2\t1\tClone\t0\n\
                     subtype\tA\tB\nthread-safe\tT\nsupertraits-only\tS\npackage\tf\noutside\tA\tm\ncopy\tA\n\
-                    module\tA\tm\nkotlin-package\tcom.example.x\tm\nfield\tisTight\tis_tight\tm\tBlock\tbool\n";
+                    module\tA\tm\nkotlin-package\tcom.example.x\tm\nfield\tisTight\tis_tight\tm\tBlock\tbool\n\
+                    exception\tHttpException\tClientRequestException IOException\ninto-future\tB\tResult<R, E>\nassoc-type\tP\tPlugin\tConfig\tC\n";
         let all = records(text, Mode::Strict).unwrap();
         assert_eq!(all.len(), KINDS.len() + 1, "one of each kind, two params");
         let f = |s: &'static str| Field::Borrowed(s);
@@ -791,9 +829,9 @@ mod tests {
             }
         );
         assert_eq!(all[10].1, Record::ParamBounds { ty: f("A"), each: vec![vec![f("Clone")], vec![]] });
-        assert_eq!(all[all.len() - 2].1, Record::KotlinPackage { package: f("com.example.x"), module: f("m") });
+        assert_eq!(all[all.len() - 5].1, Record::KotlinPackage { package: f("com.example.x"), module: f("m") });
         assert_eq!(
-            all.last().unwrap().1,
+            all[all.len() - 4].1,
             Record::Field {
                 kotlin: f("isTight"),
                 rust: f("is_tight"),
@@ -802,15 +840,24 @@ mod tests {
                 ty: f("bool")
             }
         );
+        assert_eq!(
+            all[all.len() - 3].1,
+            Record::Exception { ty: f("HttpException"), classes: f("ClientRequestException IOException") }
+        );
+        assert_eq!(all[all.len() - 2].1, Record::IntoFuture { ty: f("B"), output: f("Result<R, E>") });
+        assert_eq!(
+            all.last().unwrap().1,
+            Record::AssocType { ty: f("P"), trait_: f("Plugin"), name: f("Config"), target: f("C") }
+        );
         // (an escaped field is read back)
-        let escaped = records("kompoz-kotlin-index 1.2\ncrate\tk\nalias\ta\\tb\tc\\\\d\n", Mode::Strict).unwrap();
+        let escaped = records("kompoz-kotlin-index 1.3\ncrate\tk\nalias\ta\\tb\tc\\\\d\n", Mode::Strict).unwrap();
         assert_eq!(escaped[0].1, Record::Alias { name: "a\tb".into(), target: "c\\d".into() });
     }
 
     #[test]
     fn importable_modules_are_the_records_paths() {
         let m = |record: &'static str| {
-            let text = format!("kompoz-kotlin-index 1.2\ncrate\tk\n{record}\n");
+            let text = format!("kompoz-kotlin-index 1.3\ncrate\tk\n{record}\n");
             let all = records(&text, Mode::Strict).unwrap();
             all[0].1.importable_module().map(|m| m.to_string())
         };
@@ -832,22 +879,22 @@ mod tests {
     #[test]
     fn the_header_says_the_format() {
         assert_eq!(header(Format::new(1, 0)), "kompoz-kotlin-index 1");
-        assert_eq!(header(FORMAT), "kompoz-kotlin-index 1.2");
+        assert_eq!(header(FORMAT), "kompoz-kotlin-index 1.3");
         let open = |text, mode| Reader::open(text, mode).map(|r| (r.format, r.krate.to_string()));
-        assert_eq!(open("kompoz-kotlin-index 1.2\ncrate\tk\n", Mode::Strict), Ok((FORMAT, "k".to_string())));
+        assert_eq!(open("kompoz-kotlin-index 1.3\ncrate\tk\n", Mode::Strict), Ok((FORMAT, "k".to_string())));
         // (0.4.0's fragments: format 1.0; a reader takes them, KompozR's own check wants its format said)
         assert_eq!(open("kompoz-kotlin-index 1\ncrate\tk\n", Mode::Reader), Ok((Format::new(1, 0), "k".to_string())));
         let older = open("kompoz-kotlin-index 1\ncrate\tk\n", Mode::Strict).unwrap_err();
         assert!(older.starts_with("line 1: this index fragment says format 1.0, older than its parser's"), "{older}");
-        assert!(older.ends_with("(`kompoz-kotlin-index 1.2`)"), "{older}");
+        assert!(older.ends_with("(`kompoz-kotlin-index 1.3`)"), "{older}");
         for bad in ["", "# only a comment\n", "kompoz-index 1\n", "kompoz-kotlin-index\n", "kompoz-kotlin-index x\n"] {
             assert!(open(bad, Mode::Reader).is_err(), "{bad:?}");
         }
         assert_eq!(
-            open("kompoz-kotlin-index 1.2\nitem\tx\n", Mode::Reader).unwrap_err(),
+            open("kompoz-kotlin-index 1.3\nitem\tx\n", Mode::Reader).unwrap_err(),
             "line 2: `item\tx` isn't `crate <name>`: the record after the header"
         );
-        assert!(open("kompoz-kotlin-index 1.2\n", Mode::Reader).unwrap_err().starts_with("no `crate <name>`"));
+        assert!(open("kompoz-kotlin-index 1.3\n", Mode::Reader).unwrap_err().starts_with("no `crate <name>`"));
     }
 
     #[test]
@@ -862,13 +909,13 @@ mod tests {
         assert!(strict.starts_with("line 1: this index fragment says format 1.4, newer than its parser's"), "{strict}");
         assert_eq!(
             Reader::open("kompoz-kotlin-index 2\ncrate\tk\n", Mode::Reader).err().unwrap(),
-            "line 1: this index fragment (format 2.0) is newer than this KompozR understands (format 1.2): update \
+            "line 1: this index fragment (format 2.0) is newer than this KompozR understands (format 1.3): update \
              KompozR"
         );
         // (an unknown kind in a fragment that isn't newer is a mistake in it, in both modes)
         for mode in [Mode::Reader, Mode::Strict] {
-            let e = records("kompoz-kotlin-index 1.2\ncrate\tk\nsealed\tA\n", mode).unwrap_err();
-            assert!(e.starts_with("line 3: an unknown kind of record `sealed` (format 1.2; the kinds: item, "), "{e}");
+            let e = records("kompoz-kotlin-index 1.3\ncrate\tk\nsealed\tA\n", mode).unwrap_err();
+            assert!(e.starts_with("line 3: an unknown kind of record `sealed` (format 1.3; the kinds: item, "), "{e}");
         }
         let old = records("kompoz-kotlin-index 1\ncrate\tk\nsealed\tA\n", Mode::Reader).unwrap_err();
         assert!(old.starts_with("line 3: an unknown kind of record `sealed` (format 1.0;"), "{old}");
@@ -877,7 +924,7 @@ mod tests {
     #[test]
     fn a_record_that_doesnt_read_is_an_error_with_its_line() {
         let of = |record: &str| {
-            records(&format!("kompoz-kotlin-index 1.2\ncrate\tk\n\n{record}\ncopy\tA\n"), Mode::Reader).unwrap_err()
+            records(&format!("kompoz-kotlin-index 1.3\ncrate\tk\n\n{record}\ncopy\tA\n"), Mode::Reader).unwrap_err()
         };
         assert_eq!(of("package"), "line 4: a `package` record doesn't read so: a field missing");
         assert_eq!(
@@ -898,7 +945,7 @@ mod tests {
         assert!(of("generics\tA\t2\tT").ends_with("a field missing"));
         assert!(of("kotlin-package\tcom.example.x").ends_with("a field missing"));
         // (reading stops at the first error)
-        let mut reader = Reader::open("kompoz-kotlin-index 1.2\ncrate\tk\ncopy\ncopy\tA\n", Mode::Reader).unwrap();
+        let mut reader = Reader::open("kompoz-kotlin-index 1.3\ncrate\tk\ncopy\ncopy\tA\n", Mode::Reader).unwrap();
         assert!(reader.next().unwrap().is_err());
         assert!(reader.next().is_none());
     }
@@ -917,7 +964,7 @@ mod tests {
         assert_eq!((checked.items, checked.names), (4, 4));
         assert!(checked.skipped.is_empty());
         // (one of KompozR's own: no package declared, no `outside` wanted of what its prelude has)
-        let own = "kompoz-kotlin-index 1.2\ncrate\tkompoz_x\n\
+        let own = "kompoz-kotlin-index 1.3\ncrate\tkompoz_x\n\
                    item\tColumn\tColumn\tFunction\tlayout\t\t\tNone\t()\tKOMPOZABLE\n";
         assert_eq!(check(own, FILE, Mode::Strict).unwrap().packages, []);
     }

@@ -115,7 +115,7 @@ pub struct __KzHome {}
     :: core :: cmp :: PartialEq,
     :: core :: cmp :: Eq,
     :: core :: hash :: Hash,
-    Route,
+    :: kompoz :: __KotlinRoute,
     :: kompoz :: runtime :: Saveable,
 )]
 # [saveable (object = Home :: __kz_object ())]

@@ -413,6 +413,13 @@ impl Gen<'_, '_> {
         // (a suspend lambda's value too: `async { 7 }` gives 7, `launch { }` nothing)
         let tail = if known.is_some_and(|k| k.unit_output()) { Tail::Unit } else { Tail::Value(result) };
         let body = self.stmts(&l.body.stmts, tail);
+        // ((stage 20 K1) one whose Rust closure gives a `Result` of a Kotlin exception — Ktor's `execute { response ->
+        // … }` —: Kotlin's gives the value, its throws thrown, `Ok` of it)
+        let body = if known.is_some_and(|k| super::resolve::throws(&Ty::from_rust(&k.output))) {
+            quote_spanned!(span=> ::core::result::Result::Ok({ #body }))
+        } else {
+            body
+        };
         let body = match &builder_scope {
             Some(scope) => {
                 let f = crate::index::lookup("coroutineScope")

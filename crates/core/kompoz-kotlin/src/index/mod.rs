@@ -115,6 +115,62 @@ pub static IMPORTABLE: Table<(&str, &str)> = Table(|i| &i.importable);
 /// (stage 20) The API's public types that are `Copy` (derived or implemented; not generic), sorted.
 pub static COPY: Table<&str> = Table(|i| &i.copy);
 
+/// (stage 20, format 1.3) The API's types that are Kotlin exceptions, sorted (`impl KtThrowable for HttpException`): a
+/// function giving a `Result<T, E>` of one gives `T` in Kotlin and throws `E` ([`kotlin_exception`]).
+pub static EXCEPTIONS: Table<&str> = Table(|i| &i.exceptions);
+
+/// (stage 20, format 1.3) The API's types a call gives that Kotlin awaits, and their outputs, sorted
+/// (`HttpRequestBuilder`, `Result<HttpResponse, HttpException>`; [`into_future_output`]).
+pub static INTO_FUTURES: Table<(&str, &str)> = Table(|i| &i.into_futures);
+
+/// (stage 20, format 1.3) Traits' associated types of the types implementing them, sorted: (type, trait, name,
+/// target) — `HttpTimeout`, `HttpClientPlugin`, `Config`, `HttpTimeoutConfig` ([`assoc_type`]).
+pub static ASSOC_TYPES: Table<(&str, &str, &str, &str)> = Table(|i| &i.assoc_types);
+
+/// (stage 20) The Kotlin classes the API's exception types are thrown as, sorted, each with its type
+/// (`("ClientRequestException", "HttpException")`).
+pub static EXCEPTION_CLASSES: Table<(&str, &str)> = Table(|i| &i.exception_classes);
+
+/// (stage 20) The API's type whose values are thrown as the Kotlin exception class `class` (Ktor's
+/// `ClientRequestException`: kompoz-http's `HttpException`), if one is; none where two types are.
+pub fn exception_of_class(class: &str) -> Option<&'static str> {
+    let mut of = EXCEPTION_CLASSES.get().iter().filter(|(c, _)| *c == class).map(|(_, t)| *t);
+    let first = of.next()?;
+    of.next().is_none().then_some(first)
+}
+
+/// (stage 20) Whether the API's type `name` is a Kotlin exception ([`EXCEPTIONS`]): `HttpException`, by its name or a
+/// path ending in it (`crate::HttpException`).
+pub fn kotlin_exception(name: &str) -> bool {
+    let name = name.rsplit("::").next().unwrap_or(name).trim();
+    EXCEPTIONS.get().binary_search(&name).is_ok()
+}
+
+/// (stage 20) What Kotlin's call giving a value of the API's type `name` is, awaited ([`INTO_FUTURES`]): its output's
+/// Rust type, as text; none for a type Kotlin doesn't await.
+pub fn into_future_output(name: &str) -> Option<&'static str> {
+    let name = name.rsplit("::").next().unwrap_or(name).trim();
+    let all = INTO_FUTURES.get();
+    all.binary_search_by(|(t, _)| (*t).cmp(name)).ok().map(|k| all[k].1)
+}
+
+/// (stage 20) The associated type `name` of the trait `trait_` that the API's type `ty` has ([`ASSOC_TYPES`]):
+/// `HttpTimeout`'s `HttpClientPlugin::Config`, `HttpTimeoutConfig`. Any trait's where `trait_` is empty.
+pub fn assoc_type(ty: &str, trait_: &str, name: &str) -> Option<&'static str> {
+    let all = ASSOC_TYPES.get();
+    let start = all.partition_point(|(t, _, _, _)| *t < ty);
+    let mut found = all[start..]
+        .iter()
+        .take_while(|(t, _, _, _)| *t == ty)
+        .filter(|(_, tr, n, _)| *n == name && (trait_.is_empty() || *tr == trait_));
+    let (_, _, _, target) = found.next()?;
+    // (two traits' of one name, the trait not said: neither)
+    if found.next().is_some() {
+        return None;
+    }
+    Some(target)
+}
+
 /// (stage 20) Whether the API's type `name` is `Copy` ([`COPY`]).
 pub fn is_copy(name: &str) -> bool {
     COPY.get().binary_search(&name).is_ok()
@@ -220,6 +276,20 @@ pub fn gated_feature(name: &str) -> Option<&'static str> {
         }
     }
     feature
+}
+
+/// (stage 20 K1) The features of the gated libraries whose types have a method or property `name`: where a text uses
+/// one of those libraries, a bare `name` may be its member on an implicit receiver (`install(HttpTimeout) { … }` in
+/// an `HttpClient { … }` block is kompoz-http's `HttpClientConfig.install`, not folder-watch's free `install`).
+pub fn gated_member_features(name: &str) -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = lookup(name)
+        .iter()
+        .filter(|i| matches!(i.kind, Kind::Method | Kind::Property) && !i.owner.is_empty())
+        .filter_map(|i| library_of(i.krate).filter(|l| l.gated).map(|l| l.feature))
+        .collect();
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 /// An item of the Rust API.
@@ -641,5 +711,24 @@ mod tests {
                 .iter()
                 .any(|i| i.kind == Kind::Overload && i.ret == "Animatable<f32, AnimationVector1D>")
         );
+    }
+
+    /// (stage 20 K1) Ktor's client in the index: `HttpException` a Kotlin exception thrown as Ktor's classes, the
+    /// request builder awaited, each plugin's `Config`, the gated members a bare name may be.
+    #[test]
+    fn ktor_records() {
+        assert!(kotlin_exception("HttpException") && kotlin_exception("crate::HttpException"));
+        assert!(!kotlin_exception("String"));
+        assert_eq!(exception_of_class("ClientRequestException"), Some("HttpException"));
+        assert_eq!(exception_of_class("IllegalStateException"), None);
+        assert_eq!(into_future_output("HttpRequestBuilder"), Some("Result<HttpResponse, HttpException>"));
+        assert_eq!(into_future_output("Deferred"), None, "a `Deferred` isn't awaited by its call");
+        assert_eq!(assoc_type("HttpTimeout", "HttpClientPlugin", "Config"), Some("HttpTimeoutConfig"));
+        assert_eq!(assoc_type("HttpTimeout", "", "Config"), Some("HttpTimeoutConfig"));
+        assert_eq!(assoc_type("HttpTimeout", "HttpClientPlugin", "Nothing"), None);
+        assert!(one("get", "HttpClient").has(flags::SUSPEND));
+        assert!(!one("prepareGet", "HttpClient").has(flags::SUSPEND), "a statement is executed, not awaited");
+        assert!(gated_member_features("install").contains(&"http"));
+        assert!(gated_member_features("noSuchNameAnywhere").is_empty());
     }
 }

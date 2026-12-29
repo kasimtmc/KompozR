@@ -2310,6 +2310,8 @@ catalog	HdrWeak	kompoz_material_icons_extended
 catalog	HeadAndTail	kompoz_video
 catalog	Header	kompoz_media_engine
 catalog	HeaderValueParam	kompoz_http
+catalog	Headers	kompoz_http
+catalog	HeadersBuilder	kompoz_http
 catalog	HeadingStyle	kompoz_richtext
 catalog	Headphones	kompoz_material_icons_extended
 catalog	HeadphonesBattery	kompoz_material_icons_extended
@@ -3818,6 +3820,8 @@ catalog	ParagraphInfo	kompoz_text
 catalog	ParagraphIntrinsicInfo	kompoz_text
 catalog	ParagraphIntrinsics	kompoz_text
 catalog	ParagraphStyle	kompoz_text
+catalog	Parameters	kompoz_http
+catalog	ParametersBuilder	kompoz_http
 catalog	ParentDataModifierNode	kompoz_ui
 catalog	Park	kompoz_material_icons_extended
 catalog	Part	kompoz_runtime
@@ -6409,7 +6413,6 @@ catalog	appendSelectableInfo	kompoz_foundation
 catalog	appendSelectableInfoToBuilder	kompoz_foundation
 catalog	appendTextContextMenuComponents	kompoz_foundation
 catalog	appendTo	kompoz_text
-catalog	appendWithHeaders	kompoz_http
 catalog	application	kompoz_platform
 catalog	applicationScope	kompoz_ui
 catalog	appliedTo	kompoz_ui
