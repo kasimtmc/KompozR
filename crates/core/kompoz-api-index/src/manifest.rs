@@ -721,7 +721,8 @@ pub fn github_repository(repository: &str) -> Result<(), String> {
 
 /// (stage 20) `updates.public_key`'s value: signify's Ed25519 public key as its key file's second line has it
 /// (`signify -G`'s, `kompoz keys generate`'s): the standard base64 of 42 bytes — `Ed` (the algorithm), the 8-byte
-/// key number a signature names, the 32-byte key — in 56 characters.
+/// key number a signature names, the 32-byte key — in 56 characters; read as the updater reads it
+/// (kompoz-crypto's signify), its key a point of the curve.
 pub fn signify_public_key(key: &str) -> Result<(), String> {
     let bad = |why: &str| {
         Err(format!(
@@ -732,51 +733,17 @@ pub fn signify_public_key(key: &str) -> Result<(), String> {
     if key.contains("untrusted comment") || key.contains('\n') {
         return bad("the key's line alone, without the file's comment line");
     }
-    let Some(bytes) = base64(key) else { return bad("not base64") };
+    let Some(bytes) = kompoz_crypto::base64::decode(key) else { return bad("not base64") };
     if bytes.len() != 42 {
         return bad(&format!("{} bytes, not a public key's 42", bytes.len()));
     }
     if &bytes[..2] != b"Ed" {
         return bad("not an Ed25519 key (its bytes start `Ed`)");
     }
-    Ok(())
-}
-
-/// The standard base64 (RFC 4648 section 4, `=` padded) `text` decoded; none where it isn't that exactly (a
-/// character outside the alphabet, a length that isn't a multiple of 4, bits past the last byte that aren't zero).
-fn base64(text: &str) -> Option<Vec<u8>> {
-    let bytes = text.as_bytes();
-    if !bytes.len().is_multiple_of(4) {
-        return None;
+    match kompoz_crypto::signify::PublicKey::parse(key) {
+        Ok(_) => Ok(()),
+        Err(e) => bad(&format!("not an Ed25519 key that verifies ({e})")),
     }
-    let value = |c: u8| match c {
-        b'A'..=b'Z' => Some(c - b'A'),
-        b'a'..=b'z' => Some(c - b'a' + 26),
-        b'0'..=b'9' => Some(c - b'0' + 52),
-        b'+' => Some(62),
-        b'/' => Some(63),
-        _ => None,
-    };
-    let groups = bytes.len() / 4;
-    let mut out = Vec::with_capacity(groups * 3);
-    for (i, chunk) in bytes.chunks(4).enumerate() {
-        let pad = chunk.iter().rev().take_while(|c| **c == b'=').count();
-        if pad > 2 || (pad > 0 && i + 1 != groups) {
-            return None;
-        }
-        let mut n = 0u32;
-        for &c in &chunk[..4 - pad] {
-            n = n << 6 | u32::from(value(c)?);
-        }
-        n <<= 6 * pad as u32;
-        let decoded = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
-        // (the bits past the last byte zero: one text a value)
-        if decoded[3 - pad..].iter().any(|b| *b != 0) {
-            return None;
-        }
-        out.extend_from_slice(&decoded[..3 - pad]);
-    }
-    Some(out)
 }
 
 /// A MIME type (`type/subtype`) or a URI scheme's (`x-scheme-handler/myapp`).
@@ -807,6 +774,7 @@ pub fn app_id(id: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::json::parse;
+    use kompoz_crypto::base64::encode;
 
     #[test]
     fn an_apps_table_is_read_by_the_standards_keys() {
@@ -980,12 +948,8 @@ mod tests {
     #[test]
     fn a_public_key_is_signifys() {
         assert_eq!(signify_public_key(KEY), Ok(()));
-        // (base64 of `Ed` and 40 bytes of 0xff, of 0)
-        let mut bytes = b"Ed".to_vec();
-        bytes.extend([0xff; 40]);
-        let ones = encode(&bytes);
-        assert_eq!(signify_public_key(&ones), Ok(()));
-        assert_eq!(base64(&ones), Some(bytes));
+        // (`Ed`, a key number and 32 bytes of 0xff: no point of the curve)
+        let ones = encode(&[b"Ed".as_slice(), &[0xff; 40]].concat());
         for (bad, why) in [
             ("", "0 bytes"),
             (&KEY[..52], "39 bytes"),
@@ -1001,30 +965,11 @@ mod tests {
             (&encode(&[b"Ed".as_slice(), &[0; 102]].concat()), "104 bytes"),
             // another algorithm
             (&encode(&[b"BK".as_slice(), &[7; 40]].concat()), "not an Ed25519 key"),
+            (&ones, "not an Ed25519 key that verifies"),
         ] {
             let e = signify_public_key(bad).unwrap_err();
             assert!(e.starts_with("`updates.public_key` = ") && e.contains(why), "{bad:?}: {e}");
         }
-        // The base64 itself: RFC 4648's examples, padding, and one text a value.
-        for (text, want) in [("", ""), ("Zg==", "f"), ("Zm8=", "fo"), ("Zm9v", "foo"), ("Zm9vYg==", "foob")] {
-            assert_eq!(base64(text), Some(want.as_bytes().to_vec()), "{text}");
-        }
-        for bad in ["Zg", "Zg=", "Zh==", "Zm9=", "Z===", "Zg==Zg==", "Zm9v\n", "Zm 9"] {
-            assert_eq!(base64(bad), None, "{bad}");
-        }
-    }
-
-    /// Standard base64, padded (the tests' encoder).
-    fn encode(bytes: &[u8]) -> String {
-        const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        let mut out = String::new();
-        for chunk in bytes.chunks(3) {
-            let n = chunk.iter().enumerate().fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
-            for i in 0..4 {
-                out.push(if i <= chunk.len() { ALPHABET[(n >> (18 - 6 * i)) as usize & 63] as char } else { '=' });
-            }
-        }
-        out
     }
 
     #[test]
