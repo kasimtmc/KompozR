@@ -15,7 +15,7 @@ scripts\install.ps1 -Check      # Windows
 
 İletileri, sisteminizin diline göre İngilizce ya da Türkçedir.
 
-Ardından KompozR'ın komut satırı aracı `kompoz`, kendi deposundan ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool)): yeni uygulamalar yapar, onlara kütüphane ekler, onları çalıştırır, önizler ve paketler; bilgisayarınızda her platform için neyin eksik olduğunu da söyler:
+Ardından KompozR'ın komut satırı aracı `kompoz`, kendi deposundan ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool)): yeni uygulamalar yapar, onlara kütüphane ekler, onları çalıştırır, önizler ve paketler; bilgisayarınızda her platform için neyin eksik olduğunu da söyler. Kurulum betikleri onu KompozR'ın sabitlediği sürümde kurar (bir KompozR kopyasında `cargo xtask tool install` da aynısını yapar); elle:
 
 ```bash
 cargo install --locked --git https://github.com/kasimtmc/kompoz-tool kompoz-tool   # crates.io'ya çıkınca: cargo install kompoz-tool
@@ -79,7 +79,7 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `qr` | QR kodları ve QR tarayıcısı | `camera`'yı, `material3`'ü, `icons`'u açar |
 | `scaling` | Yumuşak ölçekleme | `material3`'ü, `material3-adaptive`'i, `icons`'u açar |
 | `motion` | KompozR'ın hareket bileşenleri | `material3`'ü açar |
-| `webview` | WebView | |
+| `webview` | WebView | `json`'ı açar |
 | `filekit` | FileKit: dosya pencereleri, `PlatformFile` | `mime`'ı açar |
 | `mime` | Dosyaların MIME türleri: Android'in `MimeTypeMap`'i, ada ve dosyanın ilk baytlarına göre tahmin | |
 | `file-icons` | Bir MIME türünün, bir adın ya da bir dosyanın baytlarının dosya türü (`FileType`) ve onun Material simgesi | `mime`'ı ve `icons`'ı açar; her `icons-<tema>` o temanın simgelerini ekler |
@@ -100,6 +100,8 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `folder-watch` | Klasörleri izlemek | |
 | `storage-volumes` | Depolama birimleri | |
 | `broadcast` | Android'in yayın alıcıları: ekrandayken uygulamanın durumundan yanıtlanan sıralı bir yayın (masaüstlerinde ve web'de bir şey yapmaz) | |
+| `datastore` | Dosyalarda tutulan uygulama ayarları ve verileri: Jetpack DataStore (Preferences DataStore, türlü bir `DataStore<T>`) | `datastore-serde`: serde türleri için JSON dönüştürücüsü; `datastore`'u açar |
+| `json` | JSON: kotlinx.serialization.json'un ögeleri ve türlü dönüştürmesi (`#[derive(Serializable)]`, `Json.encodeToString`), `json_of!` | `json-serde`: bir ögeyi serde değerine ve geri çevirme; `json`'ı açar |
 | `authentication` | Kimlik doğrulama istemi | |
 | `haptics` | Dokunsal geri bildirim | |
 | `camera` | Kamera | |
@@ -272,7 +274,7 @@ kompoz_platform::link_libraries!(kompoz_media, kompoz_haptics, kompoz_camera);
 
 - **Şemsiye, denenmiş takımdır.** Özellikleriyle `kompoz`, kütüphanelerin kendi çekirdeğiyle birlikte denenmiş sürümlerini alır (Compose'un BOM'u gibi): kütüphanelerini onun özellikleriyle ekleyen uygulama hiçbir uyumsuzlukla karşılaşmaz. Takım `kompoz`'la birlikte yayımlanır (`kompoz-set.txt`), CI'ın birlikte derlediği her kütüphane sürümü ve çekirdek sürümünün tablosu da (`compat-matrix.txt`).
 - **Kütüphaneleri tek tek** eklemek de serbesttir: `kompoz-runtime = "0.6"` yanında `kompoz-media = "0.6"`. Kütüphanenin bildirimi hangi çekirdeği aldığını söyler (`[package.metadata.kompoz] core = "0.6.0"`); Android modülü (Maven paketleri ve SDK düzeyleri), web için JavaScript'i ve çalışırken yüklediği sistem kütüphaneleri de oradadır (libmpv 0.35 ya da sonrası, GStreamer 1.22 ya da sonrası, WPE WebKit 2.5x …).
-- **Uygulama başına tek çekirdek.** Başka bir çekirdek için yapılmış kütüphane, Cargo bağımlılıkları çözerken, hiçbir şey derlenmeden hata verir: çekirdeğin çalışma zamanı `kompozr-core`'a `links` eder ve Cargo bir derlemede bir `links` değerinden tek paket kabul eder; Cargo'nun iletisi çekirdek isteyen iki paketi de adlandırır. Bildirimi senin çekirdeğini almayan bir kütüphane (Cargo gereksinimi denendiğinden geniş olan) derlemenin ilk makrosunda hata olur: "`kompoz-foo 1.2.0 works with KompozR's core 0.4.0, and this app's core is 0.3.0: use …`".
+- **Uygulama başına tek çekirdek.** Başka bir çekirdek için yapılmış kütüphane, Cargo bağımlılıkları çözerken, hiçbir şey derlenmeden hata verir: çekirdeğin çalışma zamanı `kompozr-core`'a `links` eder ve Cargo bir derlemede bir `links` değerinden tek paket kabul eder; Cargo'nun iletisi çekirdek isteyen iki paketi de adlandırır. Bildirimi sizin çekirdeğinizi almayan bir kütüphane (Cargo gereksinimi denendiğinden geniş olan) derlemenin ilk makrosunda hata olur: "`kompoz-foo 1.2.0 works with KompozR's core 0.4.0, and this app's core is 0.3.0: use …`".
 - **Kullanımdan kalkanlar.** Bir API kaldırılmadan önce en az bir ara sürüm boyunca "kullanımdan kalkacak" diye işaretlenir; rustc her kullanımında, Rust'ta da Kotlin yazımında da, yerine geleni söyleyerek uyarır (oluşturulabilir, işlev ya da yöntem üstünde `#[deprecated(note = "…")]`; Kotlin'in `@Deprecated("…", ReplaceWith("…"))`'i). Kotlin işlevinde `@Suppress("DEPRECATION")`, Rust'ta `#[allow(deprecated)]` bir kullanımı susturur.
 
 ## İki yazım
@@ -395,4 +397,4 @@ kompoz package linux                               # dağıtacağınız paketler
 
 Araç, içinde çalıştığı klasörün uygulamasıyla çalışır; uygulama KompozR'ı bir yoldan, Git'ten ya da crates.io'dan alıyor olabilir. Birkaç paketli bir çalışma alanında `-p <paket>` birini adlandırır (KompozR'ın kopyasında `-p showcase`), `--manifest-path <Cargo.toml>` ise herhangi bir yerdeki bir uygulamayı. Sıcak yeniden başlatma uygulamanın kendi çalışma alanını izler; `dev android` uygulamanın kendi Android projesini (`new --android`'in yaptığı `android/` klasörü), böyle bir projesi olmayan uygulama içinse aracın onun hedef dizininde yaptığı projeyi derler.
 
-Her platform KompozR'ın kendisinindir: Wayland ve X11 (XDG portalları ve AT-SPI ile), Win32 (UI Automation ile), AppKit (NSAccessibility ile), Android (etkinliği, giriş bağlantısı ve erişilebilirliği) ve web (WebGPU, DOM'un girişi ve erişilebilirliği). Çizici Vulkan, Metal ya da WebGPU ile, Windows'ta Direct3D 11 ile de çizer (10. bölüm).
+Her platform KompozR'ın kendisinindir: Wayland ve X11 (XDG portalları ve AT-SPI ile), Win32 (UI Automation ile), AppKit (NSAccessibility ile), Android (etkinliği, giriş bağlantısı ve erişilebilirliği) ve web (WebGPU, DOM'un girişi ve erişilebilirliği). Çizici Vulkan, Metal ya da WebGPU ile, Windows'ta Direct3D 11 ile de, `gles` özelliğiyle eski donanımda OpenGL ES 3 ya da WebGL 2 ile de çizer (10. bölüm).

@@ -2,7 +2,7 @@
 
 ## Çizim
 
-`Canvas` (ve `Modifier.drawBehind`, `drawWithContent`, `drawWithCache`) bir `DrawScope` verir: çizgiler, dikdörtgenler, daireler, yaylar, yollar, resimler, metin, renk geçişleri; öğenin boyutunda, piksel cinsinden. KompozR'ın GPU çizicisi bunları Vulkan, Metal, WebGPU ya da (Windows'ta) Direct3D 11 ile; kenarları yumuşatılmış yollar, bulanık gölgeler, katmanlar ve karıştırma kiplerine kadar çizer.
+`Canvas` (ve `Modifier.drawBehind`, `drawWithContent`, `drawWithCache`) bir `DrawScope` verir: çizgiler, dikdörtgenler, daireler, yaylar, yollar, resimler, metin, renk geçişleri; öğenin boyutunda, piksel cinsinden. KompozR'ın GPU çizicisi bunları Vulkan, Metal, WebGPU, (Windows'ta) Direct3D 11 ya da eski donanımda `gles` kütüphanesiyle OpenGL ES 3 ve WebGL 2 (10. bölüm) ile; kenarları yumuşatılmış yollar, bulanık gölgeler, katmanlar ve karıştırma kiplerine kadar çizer.
 
 <!-- example: kr/graphics_animation/gauge.kr -->
 ```kotlin
@@ -73,7 +73,7 @@ pub fn Gauge(fraction: f32) {
 
 `graphicsLayer` (saydamlık, ölçek, döndürme, kırpma, gölgeler, çizim efektleri), `Path` ve işlemleri, `ImageVector` ve Android'in vektör çizimleri, `ImageBitmap` (PNG, JPEG, WebP, GIF, BMP) ve renk uzayları Compose'daki gibi vardır.
 
-Kendi ressamınız Compose'daki gibi yazılır: `object : Painter() { override val intrinsicSize … ; override fun DrawScope.onDraw() { … } }`; saydamlığı, renk süzgecini ya da yerleşim yönünü kendisi uyguluyorsa `applyAlpha`, `applyColorFilter` ve `applyLayoutDirection` da ezilir (`true` döndürerek); bıraktıkları için `draw` onu bir katmana koyar. Rust'ta bu `Painter` özelliğidir (`intrinsic_size`, `on_draw`, `apply_…` kancaları; `AppliedPaint` bir ressamın aldıklarını tutar). `Modifier.dropShadow` ve `innerShadow`, `ui.graphics.shadow`'un dp cinsinden `Shadow(radius = 8.dp, spread = …, offset = DpOffset(…), color = …)`'unu (Rust'ta `ShapeShadow`) ya da onu piksel olarak kuran bir bloğu alır.
+Kendi boyayıcınız Compose'daki gibi yazılır: `object : Painter() { override val intrinsicSize … ; override fun DrawScope.onDraw() { … } }`; saydamlığı, renk süzgecini ya da yerleşim yönünü kendisi uyguluyorsa `applyAlpha`, `applyColorFilter` ve `applyLayoutDirection` da ezilir (`true` döndürerek); bıraktıkları için `draw` onu bir katmana koyar. Rust'ta bu `Painter` özelliğidir (`intrinsic_size`, `on_draw`, `apply_…` kancaları; `AppliedPaint` bir boyayıcının aldıklarını tutar). `Modifier.dropShadow` ve `innerShadow`, `ui.graphics.shadow`'un dp cinsinden `Shadow(radius = 8.dp, spread = …, offset = DpOffset(…), color = …)`'unu (Rust'ta `ShapeShadow`) ya da onu piksel olarak kuran bir bloğu alır.
 
 ## Resimler: çözme, ekran dışında çizme, kaydetme
 
@@ -200,7 +200,7 @@ pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 }
 ```
 
-Animasyonlu GIF'leri ve WebP'leri `AsyncImage` ve boyacılar, bir URI'den ya da baytlardan, her platformda KompozR'ın kendi çözücüleriyle oynatır: her kareyi dosyanın dediği kadar (10 ms ve daha kısasını, tarayıcılar gibi, 100 ms), dosyanın dediği kez. Yeni bir kare yalnızca çizilir (yeniden birleştirme de yerleşim de olmaz), hemen öncesinde bir işçi iş parçacığında çözülür; kaç kare olursa olsun bellekte iki kadarı durur. Çizilmediği yerde — kaydırılıp gittiğinde, pencere simge durumundayken, uygulama arka plandayken — durur, sonra kaldığı yerden sürer. İstekte coil-gif'teki gibi `repeatCount` (`ImageRequest.REPEAT_INFINITE`, varsayılan olarak `ENCODED_LOOP_COUNT`), `onAnimationStart`, `onAnimationEnd` vardır; bir istekte ya da yükleyicide `allowAnimation(false)` yalnız ilk kareyi gösterir. `decode_image` ilk kareyi verir; `ImageRequestSize::with_allow_animation(true)` ile ötekileri bitmap'in `animation()`'ı verir.
+Animasyonlu GIF'leri ve WebP'leri `AsyncImage` ve boyayıcılar, bir URI'den ya da baytlardan, her platformda KompozR'ın kendi çözücüleriyle oynatır: her kareyi dosyanın dediği kadar (10 ms ve daha kısasını, tarayıcılar gibi, 100 ms), dosyanın dediği kez. Yeni bir kare yalnızca çizilir (yeniden birleştirme de yerleşim de olmaz), hemen öncesinde bir işçi iş parçacığında çözülür; kaç kare olursa olsun bellekte iki kadarı durur. Çizilmediği yerde — kaydırılıp gittiğinde, pencere simge durumundayken, uygulama arka plandayken — durur, sonra kaldığı yerden sürer. İstekte coil-gif'teki gibi `repeatCount` (`ImageRequest.REPEAT_INFINITE`, varsayılan olarak `ENCODED_LOOP_COUNT`), `onAnimationStart`, `onAnimationEnd` vardır; bir istekte ya da yükleyicide `allowAnimation(false)` yalnız ilk kareyi gösterir. `decode_image` ilk kareyi verir; `ImageRequestSize::with_allow_animation(true)` ile ötekileri bitmap'in `animation()`'ı verir.
 
 <!-- example: kr/graphics_animation/sticker.kr -->
 ```kotlin

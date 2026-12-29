@@ -374,7 +374,7 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
   width between the policy's `minWidth` and `maxWidth`, as CSS's `clamp()`. Text never goes under the policy's
   `minTextSize`, and the user's font scale is applied on top of it. Spacing follows `spacingScale` (0.8 in `dense`).
 - `currentSmoothWindowSizeClass()` is Compose's `WindowSizeClass` with hysteresis: a breakpoint crossed one way is only
-  crossed back `hysteresis` (8 dp) past it, so a window dragged across 600 dp doesn't flip its layout back and forth.
+  crossed back `hysteresis` (24 dp) past it, so a window dragged across 600 dp doesn't flip its layout back and forth.
   `rememberBreakpointIndex(value, breakpoints)` does the same for breakpoints of your own.
 - `Modifier.smoothReflow()`: when a layout change (a row becoming a column, a pane appearing) moves an element, it
   glides to its new place (a spring, through `LookaheadScope`) instead of jumping. A move that only follows the

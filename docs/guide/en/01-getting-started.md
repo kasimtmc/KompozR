@@ -15,7 +15,7 @@ scripts\install.ps1 -Check      # Windows
 
 Their messages are in English or Turkish, as your locale is.
 
-Then the `kompoz` tool, KompozR's command line, from its own repository ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool)): it makes new apps, adds libraries to them, runs, previews and packages them, and says what your machine still needs for each platform:
+Then the `kompoz` tool, KompozR's command line, from its own repository ([kompoz-tool](https://github.com/kasimtmc/kompoz-tool)): it makes new apps, adds libraries to them, runs, previews and packages them, and says what your machine still needs for each platform. The install scripts install it at the revision KompozR pins (`cargo xtask tool install` in a KompozR checkout does the same); by hand:
 
 ```bash
 cargo install --locked --git https://github.com/kasimtmc/kompoz-tool kompoz-tool   # once on crates.io: cargo install kompoz-tool
@@ -79,7 +79,7 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `qr` | QR codes and the QR scanner | enables `camera`, `material3`, `icons` |
 | `scaling` | Smooth scaling | enables `material3`, `material3-adaptive`, `icons` |
 | `motion` | KompozR's motion components | enables `material3` |
-| `webview` | The WebView | |
+| `webview` | The WebView | enables `json` |
 | `filekit` | FileKit: file dialogs, `PlatformFile` | enables `mime` |
 | `mime` | Files' MIME types: Android's `MimeTypeMap`, guesses by name and by a file's first bytes | |
 | `file-icons` | A file type (`FileType`) of a MIME type, a name or a file's bytes, and its Material icon | enables `mime`, `icons`; each `icons-<theme>` adds that theme's icons |
@@ -100,6 +100,8 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `folder-watch` | Watching folders | |
 | `storage-volumes` | Storage volumes | |
 | `broadcast` | Android's broadcast receivers: an ordered broadcast answered from the app's state while it is on screen (nothing on the desktops and the web) | |
+| `datastore` | The app's settings and data kept in files: Jetpack DataStore (Preferences DataStore, a typed `DataStore<T>`) | `datastore-serde`: its JSON serializer of serde's types; enables `datastore` |
+| `json` | JSON: kotlinx.serialization.json's elements and its typed serialization (`#[derive(Serializable)]`, `Json.encodeToString`), `json_of!` | `json-serde`: an element as a serde value and back; enables `json` |
 | `authentication` | The authentication prompt | |
 | `haptics` | Haptics | |
 | `camera` | The camera | |
@@ -395,4 +397,4 @@ kompoz package linux                               # what you ship (part 13)
 
 The tool works on the app of the folder it runs in, whether the app takes KompozR from a path, from Git or from crates.io; in a workspace of several packages `-p <package>` names one (`-p showcase` in KompozR's checkout), and `--manifest-path <Cargo.toml>` names an app anywhere. Hot restart watches the app's own workspace, and `dev android` builds its own Android project (the `android/` folder `new --android` makes) or, for an app without one, a project the tool makes for it in its target directory.
 
-Each platform is KompozR's own: Wayland and X11 (with the XDG portals and AT-SPI), Win32 (with UI Automation), AppKit (with NSAccessibility), Android (its activity, input connection and accessibility) and the web (WebGPU, the DOM's input and accessibility). The renderer draws with Vulkan, Metal or WebGPU, and on Windows with Direct3D 11 too (part 10).
+Each platform is KompozR's own: Wayland and X11 (with the XDG portals and AT-SPI), Win32 (with UI Automation), AppKit (with NSAccessibility), Android (its activity, input connection and accessibility) and the web (WebGPU, the DOM's input and accessibility). The renderer draws with Vulkan, Metal or WebGPU, on Windows with Direct3D 11 too, and with the `gles` feature with OpenGL ES 3 or WebGL 2 on old hardware (part 10).

@@ -230,7 +230,7 @@ Imports are checked, not needed: a name is found whether or not it is imported (
 ## Limits
 
 - Kotlin's own compiler isn't there: what can't be translated is a compile error saying what isn't supported, at the Kotlin's line, never a silent difference (the few differences on purpose are in the known limits).
-- Java's libraries aren't there, except the parts Compose apps use that KompozR provides (`java.time`'s dates, `java.util`'s `Calendar`, `Date`, `TimeZone`, `Locale`, `UUID`, `java.text.SimpleDateFormat`, `java.io.File`).
+- Java's libraries aren't there, except the parts Compose apps use that KompozR provides (`java.time`'s dates, `java.util`'s `Calendar`, `Date`, `TimeZone`, `Locale`, `UUID` and its `ArrayList`, `HashSet`, `LinkedHashSet`, `HashMap` and `LinkedHashMap`, `java.text`'s `SimpleDateFormat` and `DateFormat`, `java.io.File`, `java.lang.System`).
 - Identity: a value seen through a variance adapter (`out T`) is a new object to `===`, and so is a collection of narrower elements given as one of wider elements (a `List<Dog>` as a `List<Animal>`: a new list of the same elements); a `MutableList<Dog>` given as a `List<Animal>` is read when it is given. A `StateFlow<Dog>` is a `Flow<Animal>` but not a `StateFlow<Animal>`.
 - A top-level `var` (and a top-level `val` that isn't a constant) and an `object`'s properties are each thread's own: code run on another thread (`withContext(Dispatchers.IO)`) sees that thread's, made anew there.
 - Exceptions and jumps out of lambdas unwind the stack: an app keeps Rust's default `panic = "unwind"`.

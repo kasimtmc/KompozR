@@ -304,7 +304,7 @@ pub fn VisitsChart(#[default(Modifier)] modifier: Modifier) {
 
 ## Animation
 
-A change of the data is animated: columns grow and shrink, lines move to their new values, along the host's `animationSpec` (500 ms by default; `null` shows the new data at once). `animateIn` animates the first data too. A layer's `drawingModelInterpolator` says how: `CartesianLayerDrawingModelInterpolator.line(sweep = true)` draws a line in from the start.
+A change of the data is animated: columns grow and shrink, lines move to their new values, along the host's `animationSpec` (500 ms by default; `null` shows the new data at once). The first data is animated too, along `initialAnimationSpec` (the `animationSpec` by default; `null` shows it at once). A layer's `drawingModelInterpolator` says how: `CartesianLayerDrawingModelInterpolator.line(sweep = true)` draws a line in from the start.
 
 ## Candlesticks
 

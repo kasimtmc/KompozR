@@ -304,7 +304,7 @@ pub fn VisitsChart(#[default(Modifier)] modifier: Modifier) {
 
 ## Canlandırma
 
-Verinin bir değişimi canlandırılır: sütunlar büyüyüp küçülür, çizgiler yeni değerlerine gider; ev sahibinin `animationSpec`'i boyunca (öntanımlı 500 ms; `null` yeni veriyi hemen gösterir). `animateIn` ilk veriyi de canlandırır. Nasıl canlandırılacağını bir katmanın `drawingModelInterpolator`'ı söyler: `CartesianLayerDrawingModelInterpolator.line(sweep = true)` çizgiyi baştan çizerek getirir.
+Verinin bir değişimi canlandırılır: sütunlar büyüyüp küçülür, çizgiler yeni değerlerine gider; ev sahibinin `animationSpec`'i boyunca (öntanımlı 500 ms; `null` yeni veriyi hemen gösterir). İlk veri de `initialAnimationSpec` boyunca canlandırılır (öntanımlı olarak `animationSpec`; `null` onu hemen gösterir). Nasıl canlandırılacağını bir katmanın `drawingModelInterpolator`'ı söyler: `CartesianLayerDrawingModelInterpolator.line(sweep = true)` çizgiyi baştan çizerek getirir.
 
 ## Mumlar
 
