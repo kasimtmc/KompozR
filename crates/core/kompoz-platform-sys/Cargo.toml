@@ -48,8 +48,9 @@ features = [
 ]
 
 # (macOS: the system's log, the display's power assertion, quit signals and the main run loop below AppKit; the
-# catch of Objective-C exceptions)
+# catch of Objective-C exceptions; NSURLSession, the HTTP client, whose delegate's completion handlers are blocks)
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
 dispatch2 = "0.3.1"
 objc2 = "0.6.5"
 objc2-foundation = "0.3.2"
