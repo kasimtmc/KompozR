@@ -5,6 +5,31 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### kompoz-http: Ktor's client for KompozR apps (stage 20, updater H2)
+
+- A new KompozR library, the umbrella's feature `http` (`kompoz::http`, `use kompoz::http::prelude::*`): Ktor's
+  `HttpClient` and its config (`expect_success`, `follow_redirects`, and KompozR's `allow_insecure_http`: HTTPS only
+  unless asked), `get` … `options` and `request` builders awaited to send (`client.get(url).await?`, the Kotlin
+  block as `apply(|r| …)`), `HttpStatement` for streamed answers (`prepare_get(url).execute(|response| …)`),
+  `HttpResponse` (its body as text in its charset, bytes, a `Serializable` type or a `ByteReadChannel`), forms and
+  multipart byte for byte as Ktor writes them, `submit_form`, `onDownload`/`onUpload`, and Ktor's exceptions as
+  `HttpException` (`ClientRequestException` … `HttpRequestTimeoutException`).
+- The plugins with Ktor's names and configs: `HttpTimeout` (a request's own over the client's), `ContentNegotiation`
+  (kompoz-json's `Json`), `UserAgent`, `DefaultRequest` (Ktor's URL resolution), `HttpRequestRetry` (Ktor's defaults:
+  5xx answers and failures three times, exponential waits, `Retry-After`), `HttpRedirect` (installed by default),
+  `Logging` (Ktor's lines, `Authorization` and cookies written `***`) and `HttpCallValidator`; the pipeline's hooks
+  (`HttpClientPlugin`, `PluginInstaller`) are what the plugins to come — cookies, auth, WebSockets, SSE — and an
+  app's own build on.
+- Engines: the platform's own client through the core HTTP layer (a thread each exchange, the body through a bounded
+  channel: the exchange waits while the reader is behind, stops as it is dropped or the call cancelled), the web's
+  `fetch` (http.js, the library's part of the page's glue: the body read part by part as asked), and `MockEngine`.
+  Retries' waits and the request timeout of an engine that doesn't keep it are the coroutines' clock (a test's
+  virtual one).
+- Tests: the client against MockEngine (builders, DefaultRequest, the exceptions' texts, ContentNegotiation both ways,
+  forms and multipart against Ktor's bytes, retries and timeouts on virtual time, redirects, onDownload, Logging) and
+  the platform's engine against a local server (bodies both ways, a 3 MB body through the channel, a body given up
+  on, HTTPS only).
+
 ### The core HTTP layer: the platform's own client, any method, bodies both ways, KompozR's redirect rules (stage 20)
 
 - kompoz-platform-sys's `http::http_execute`: any method, request headers, a body of bytes or streamed from the app,

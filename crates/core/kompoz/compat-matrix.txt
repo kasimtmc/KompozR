@@ -96,6 +96,7 @@ tested	kompoz-haptics	0.3.0	0.4.0
 tested	kompoz-haptics	0.4.0	0.4.0
 tested	kompoz-haptics	0.4.0	0.5.0
 tested	kompoz-haptics	0.5.0	0.5.0
+tested	kompoz-http	0.5.0	0.5.0
 tested	kompoz-hyphenation-patterns	0.4.0	0.4.0
 tested	kompoz-hyphenation-patterns	0.4.0	0.5.0
 tested	kompoz-hyphenation-patterns	0.5.0	0.5.0

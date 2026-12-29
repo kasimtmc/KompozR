@@ -638,6 +638,7 @@ dependencies = [
  "kompoz-gpu-gles",
  "kompoz-graphics",
  "kompoz-haptics",
+ "kompoz-http",
  "kompoz-hyphenation-patterns",
  "kompoz-jewel",
  "kompoz-json",
@@ -1083,6 +1084,19 @@ dependencies = [
  "kompoz-test-runner",
  "kompoz-ui",
  "objc2-app-kit",
+]
+
+[[package]]
+name = "kompoz-http"
+version = "0.5.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-json",
+ "kompoz-platform",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test-runner",
+ "kompoz-web",
 ]
 
 [[package]]

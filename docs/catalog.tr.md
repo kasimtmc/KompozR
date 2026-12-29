@@ -65,6 +65,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`secrets`](#secrets) | `kompoz-secrets` | `kompoz::secrets` | `dev.kompozr.secrets` |  |
 | [`datastore`](#datastore) | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`json`](#json) | `kompoz-json` | `kompoz::json` | `dev.kompozr.json` |  |
+| [`http`](#http) | `kompoz-http` | `kompoz::http` | `dev.kompozr.http` | `json` |
 | [`folder-watch`](#folder-watch) | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`storage-volumes`](#storage-volumes) | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`broadcast`](#broadcast) | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
@@ -1029,6 +1030,20 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - Rust `kompoz::json` · Kotlin `dev.kompozr.json`
 - **Karşılığı:** kotlinx.serialization.json
 - **`kompoz::prelude` içinde:** şu adlar: `Json`, `JsonArray`, `JsonArrayBuilder`, `JsonBuilder`, `JsonDecodingException`, `JsonElement`, `JsonNull`, `JsonObject`, `JsonObjectBuilder`, `JsonPrimitive`, `MutableJsonObject`, `Serializable`, `SerializationException`, `build_json_array`, `build_json_object`, `json_of`
+
+### `http`
+
+- **Açtıkları:** `json`
+
+#### kompoz-http
+
+*KompozR's HTTP client, Ktor's client API for KompozR apps, a KompozR library: HttpClient and its config, the plugins (HttpTimeout, ContentNegotiation with kompoz-json, UserAgent, DefaultRequest, HttpRequestRetry, HttpRedirect, Logging), request builders, HttpResponse and HttpStatement for streaming, ByteReadChannel, forms and multipart, Ktor's exceptions; engines: the platform's own client (the core HTTP layer: libcurl, WinHTTP, NSURLSession, Cronet's HttpEngine or HttpURLConnection), the web's fetch, and MockEngine for tests; HTTPS only unless asked*
+
+- Rust `kompoz::http` · Kotlin `dev.kompozr.http`
+- **Karşılığı:** Ktor's client
+- **`kompoz::prelude` içinde:** adlarından hiçbiri (yollarıyla anılır)
+- **Herkese açık alt modülleri:** `engine` (`kompoz::http::engine`, `dev.kompozr.http.engine`); `plugins` (`kompoz::http::plugins`, Kotlin'de adları paketin adlarıdır)
+- **Web:** JavaScript modülü `src/web/http.js`
 
 ### `folder-watch`
 

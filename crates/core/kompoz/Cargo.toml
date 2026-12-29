@@ -31,6 +31,7 @@ full = [
     "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-color-scheme", "pip",
     "gles", "audio", "datastore", "datastore-serde", "json-serde", "mime",
     "file-icons", "textviewer", "pdf", "hyphenation-patterns", "broadcast", "audio-tags", "audio-spectrum", "json",
+    "http",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -157,6 +158,9 @@ datastore-serde = ["datastore", "kompoz-datastore/serde"]
 # `json-serde` an element as a serde value and back
 json = ["dep:kompoz-json"]
 json-serde = ["json", "kompoz-json/serde"]
+# (stage 20 H2) HTTP: Ktor's client (HttpClient, its plugins, the platform's own client underneath, fetch on the web,
+# MockEngine for tests); its ContentNegotiation's JSON is kompoz-json's
+http = ["dep:kompoz-http", "json"]
 # (stage 20) Sound played as it is written: Android's AudioTrack (streaming), AudioFormat, AudioAttributes
 audio = ["dep:kompoz-audio"]
 camera = ["dep:kompoz-camera"]
@@ -286,6 +290,7 @@ kompoz-mpv = { path = "../../libs/kompoz-mpv", version = "0.5.0", optional = tru
 kompoz-secrets = { path = "../../libs/kompoz-secrets", version = "0.5.0", optional = true }
 kompoz-datastore = { path = "../../libs/kompoz-datastore", version = "0.5.0", optional = true }
 kompoz-json = { path = "../../libs/kompoz-json", version = "0.5.0", optional = true }
+kompoz-http = { path = "../../libs/kompoz-http", version = "0.5.0", optional = true }
 kompoz-folder-watch = { path = "../../libs/kompoz-folder-watch", version = "0.5.0", optional = true }
 kompoz-storage-volumes = { path = "../../libs/kompoz-storage-volumes", version = "0.5.0", optional = true }
 kompoz-broadcast = { path = "../../libs/kompoz-broadcast", version = "0.5.0", optional = true }

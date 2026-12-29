@@ -35,6 +35,7 @@ crate	kompoz-gpu	0.5.0	core	-	-
 crate	kompoz-gpu-gles	0.5.0	library	gles	0.5.0
 crate	kompoz-graphics	0.5.0	core	-	-
 crate	kompoz-haptics	0.5.0	library	haptics	0.5.0
+crate	kompoz-http	0.5.0	library	http	0.5.0
 crate	kompoz-hyphenation-patterns	0.5.0	library	hyphenation-patterns	0.5.0
 crate	kompoz-jewel	0.5.0	library	jewel	0.5.0
 crate	kompoz-json	0.5.0	library	json	0.5.0
@@ -140,6 +141,7 @@ web	kompoz-datastore	src/web/datastore.js	0
 web	kompoz-filekit	src/web/filekit.js	0
 web	kompoz-gpu-gles	src/web/webgl.js	0
 web	kompoz-haptics	src/web/haptics.js	0
+web	kompoz-http	src/web/http.js	0
 web	kompoz-media	src/web/media.js	1	src/web/decoder-worker.js
 web	kompoz-media-session	src/web/session.js	0
 web	kompoz-notifications	src/web/notifications.js	0

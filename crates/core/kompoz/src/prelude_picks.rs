@@ -16,6 +16,8 @@ pub use kompoz_ui::draw::Canvas;
 pub use kompoz_runtime::Composition;
 #[allow(deprecated)]
 pub use kompoz_runtime::Content;
+#[allow(deprecated)]
+pub use kompoz_ui::semantics::ContentType;
 #[cfg(feature = "media")]
 #[allow(deprecated)]
 pub use kompoz_media_effect::Contrast;

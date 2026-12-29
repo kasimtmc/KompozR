@@ -1,0 +1,1190 @@
+kompoz-kotlin-index 1.2
+# KompozR's API index for the Kotlin front end: kompoz_http's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_http
+item	ALL	ALL	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
+item	Any	Any	Constant	content_type	ContentType		None	ContentType	
+item	AttributeKey	new	Function	attributes	AttributeKey		None	AttributeKey<T>	CONST
+param	name	name	&'static str	none		0
+item	BODY	BODY	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
+item	Before	Before	Variant	plugin	RequestPhase		None	RequestPhase	
+item	BinaryItem	BinaryItem	Variant	forms	PartData		None	PartData	
+param	bytes	bytes	Arc<[u8]>	none		0
+param	headers	headers	Headers	none		0
+item	ByteArray	ByteArray	Variant	content	OutgoingContent		None	OutgoingContent	
+param	bytes	bytes	Arc<[u8]>	none		0
+param	content_type	contentType	Option<ContentType>	none		0
+item	ByteArrayContent	new	Function	content	ByteArrayContent		None	ByteArrayContent	
+param	bytes	bytes	impl Into<Vec<u8>>	none		0
+param	content_type	contentType	Option<ContentType>	none		0
+item	Bytes	Bytes	Variant	content	Body		None	Body	
+param	0	0	Arc<[u8]>	none		0
+item	Bytes	Bytes	Variant	forms	FormValue		None	FormValue	
+param	0	0	Arc<[u8]>	none		0
+item	CancelToken	new	Function	request	CancelToken		None	CancelToken	
+item	Cancelled	Cancelled	Variant	exception	HttpException		None	HttpException	
+item	Channel	Channel	Variant	content	OutgoingContent		None	OutgoingContent	
+param	channel	channel	Arc<Mutex<Option<ByteReadChannel>>>	none		0
+param	length	length	Option<u64>	none		0
+param	content_type	contentType	Option<ContentType>	none		0
+item	ClientRequest	ClientRequest	Variant	exception	HttpException		None	HttpException	
+param	0	0	Box<HttpResponse>	none		0
+item	ConnectTimeout	ConnectTimeout	Variant	exception	HttpException		None	HttpException	
+item	Content	Content	Variant	content	Body		None	Body	
+param	0	0	OutgoingContent	none		0
+item	ContentType	new	Function	content_type	ContentType		None	ContentType	
+param	content_type	contentType	impl Into<Cow<'static, str>>	none		0
+param	content_subtype	contentSubtype	impl Into<Cow<'static, str>>	none		0
+param	parameters	parameters	Vec<HeaderValueParam>	none		0
+item	DEFAULT_METHODS	DEFAULT_METHODS	Constant	method	HttpMethod		None	[HttpMethod; 7]	
+item	DOWNLOAD_PROGRESS	DOWNLOAD_PROGRESS	Value	request			None	AttributeKey<ProgressListener>	
+item	Delete	Delete	Variant	method	HttpMethod		None	HttpMethod	
+item	EXPECT_SUCCESS	EXPECT_SUCCESS	Value	request			None	AttributeKey<bool>	
+item	Empty	Empty	Variant	content	Body		None	Body	
+item	EngineClosed	EngineClosed	Variant	exception	HttpException		None	HttpException	
+item	FormDataContent	new	Function	forms	FormDataContent		None	FormDataContent	
+param	form_data	formData	Parameters	none		0
+item	FormItem	FormItem	Variant	forms	PartData		None	PartData	
+param	value	value	String	none		0
+param	headers	headers	Headers	none		0
+item	Get	Get	Variant	method	HttpMethod		None	HttpMethod	
+item	HEADERS	HEADERS	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
+item	HTTP	HTTP	Constant	url	URLProtocol		None	URLProtocol	
+item	HTTPS	HTTPS	Constant	url	URLProtocol		None	URLProtocol	
+item	HTTP_1_0	HTTP_1_0	Constant	response	HttpProtocolVersion		None	HttpProtocolVersion	
+item	HTTP_1_1	HTTP_1_1	Constant	response	HttpProtocolVersion		None	HttpProtocolVersion	
+item	HTTP_2_0	HTTP_2_0	Constant	response	HttpProtocolVersion		None	HttpProtocolVersion	
+item	Head	Head	Variant	method	HttpMethod		None	HttpMethod	
+item	HeaderValueParam	new	Function	content_type	HeaderValueParam		None	HeaderValueParam	
+param	name	name	impl Into<Cow<'static, str>>	none		0
+param	value	value	impl Into<Cow<'static, str>>	none		0
+item	HttpClient	new	Function	client	HttpClient		None	HttpClient	
+param	block	block	impl FnOnce(&mut HttpClientConfig)	none		0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
+item	HttpStatusCode	new	Function	status	HttpStatusCode		None	HttpStatusCode	
+param	value	value	u16	none		0
+param	description	description	impl Into<Cow<'static, str>>	none		0
+item	INFINITE_TIMEOUT_MS	INFINITE_TIMEOUT_MS	Value	plugins::timeout			None	u64	REACHABLE
+item	INFO	INFO	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
+item	IllegalArgument	IllegalArgument	Variant	exception	HttpException		None	HttpException	
+param	0	0	String	none		0
+item	Input	Input	Variant	forms	FormValue		None	FormValue	
+param	0	0	InputProvider	none		0
+item	InputItem	InputItem	Variant	forms	PartData		None	PartData	
+param	provider	provider	InputProvider	none		0
+param	headers	headers	Headers	none		0
+item	InputProvider	new	Function	forms	InputProvider		None	InputProvider	
+param	size	size	Option<u64>	none		0
+param	open	open	impl Fn() -> std::io::Result<Box<dyn Read + Send>> + Send + Sync + 'static	none		0	Fn	0	std::io::Result<Box<dyn Read + Send>>		0	0
+item	InsecureUrl	InsecureUrl	Variant	exception	HttpException		None	HttpException	
+param	0	0	String	none		0
+item	Io	Io	Variant	exception	HttpException		None	HttpException	
+param	0	0	String	none		0
+item	LocalFileContent	new	Function	content	LocalFileContent		None	LocalFileContent	
+param	file	file	impl Into<PathBuf>	none		0
+item	MAX_REDIRECTS	MAX_REDIRECTS	Value	plugins::redirect			None	u32	REACHABLE
+item	MultiPartFormDataContent	new	Function	forms	MultiPartFormDataContent		None	MultiPartFormDataContent	
+param	parts	parts	Vec<PartData>	none		0
+item	NONE	NONE	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
+item	NoContent	NoContent	Variant	content	OutgoingContent		None	OutgoingContent	
+item	NoEngine	NoEngine	Variant	exception	HttpException		None	HttpException	
+param	0	0	String	none		0
+item	NoTransformationFound	NoTransformationFound	Variant	exception	HttpException		None	HttpException	
+param	0	0	String	none		0
+item	Options	Options	Variant	method	HttpMethod		None	HttpMethod	
+item	Other	Other	Variant	method	HttpMethod		None	HttpMethod	
+param	0	0	String	none		0
+item	PART_SIZE	PART_SIZE	Value	channel			None	usize	
+item	Patch	Patch	Variant	method	HttpMethod		None	HttpMethod	
+item	Post	Post	Variant	method	HttpMethod		None	HttpMethod	
+item	Put	Put	Variant	method	HttpMethod		None	HttpMethod	
+item	QUIC	QUIC	Constant	response	HttpProtocolVersion		None	HttpProtocolVersion	
+item	RETRY	RETRY	Value	plugins::retry			None	AttributeKey<HttpRequestRetryConfig>	REACHABLE
+item	Read	Read	Variant	content	OutgoingContent		None	OutgoingContent	
+param	open	open	ReadOpener	none		0
+param	length	length	Option<u64>	none		0
+param	content_type	contentType	Option<ContentType>	none		0
+item	RedirectResponse	RedirectResponse	Variant	exception	HttpException		None	HttpException	
+param	0	0	Box<HttpResponse>	none		0
+item	RequestTimeout	RequestTimeout	Variant	exception	HttpException		None	HttpException	
+item	SOCKS	SOCKS	Constant	url	URLProtocol		None	URLProtocol	
+item	SPDY_3	SPDY_3	Constant	response	HttpProtocolVersion		None	HttpProtocolVersion	
+item	Serialization	Serialization	Variant	exception	HttpException		None	HttpException	
+param	0	0	SerializationException	none		0
+item	ServerResponse	ServerResponse	Variant	exception	HttpException		None	HttpException	
+param	0	0	Box<HttpResponse>	none		0
+item	SocketTimeout	SocketTimeout	Variant	exception	HttpException		None	HttpException	
+item	State	State	Variant	plugin	RequestPhase		None	RequestPhase	
+item	TIMEOUT	TIMEOUT	Value	request			None	AttributeKey<HttpTimeoutConfig>	
+item	Text	Text	Variant	content	Body		None	Body	
+param	0	0	String	none		0
+item	Text	Text	Variant	forms	FormValue		None	FormValue	
+param	0	0	String	none		0
+item	TextContent	new	Function	content	TextContent		None	TextContent	
+param	text	text	impl Into<String>	none		0
+param	content_type	contentType	ContentType	none		0
+item	TooManyRedirects	TooManyRedirects	Variant	exception	HttpException		None	HttpException	
+item	Transform	Transform	Variant	plugin	RequestPhase		None	RequestPhase	
+item	Typed	Typed	Variant	content	Body		None	Body	
+param	0	0	TypedBody	none		0
+item	TypedBody	new	Function	content	TypedBody		None	TypedBody	
+param	value	value	T	none		0
+item	UNSAFE_HEADERS_LIST	UNSAFE_HEADERS_LIST	Constant	headers	HttpHeaders		None	[&'static str; 3]	
+item	UPLOAD_PROGRESS	UPLOAD_PROGRESS	Value	request			None	AttributeKey<ProgressListener>	
+item	UnsupportedMethod	UnsupportedMethod	Variant	exception	HttpException		None	HttpException	
+param	0	0	HttpMethod	none		0
+item	UrlParser	UrlParser	Variant	exception	HttpException		None	HttpException	
+param	0	0	String	none		0
+item	WS	WS	Constant	url	URLProtocol		None	URLProtocol	
+item	WSS	WSS	Constant	url	URLProtocol		None	URLProtocol	
+item	accept	accept	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	content_type	contentType	ContentType	none		0
+item	addBlock	add_block	Method	plugins::default_request	DefaultRequestConfig		RefMut	()	REACHABLE
+param	block	block	Arc<dyn Fn(&mut DefaultRequestBuilder) + Send + Sync>	none		0	Fn	1	&mut DefaultRequestBuilder	()	DefaultRequestBuilder	0	0
+item	addHandler	add_handler	Method	engine::mock	MockEngineConfig		RefMut	()	REACHABLE
+param	handler	handler	impl Fn(HttpRequestData) -> F + Send + Sync + 'static	none		0	Fn	1	HttpRequestData	Result<HttpResponseData, HttpException>		1	0
+item	agent	agent	Property	plugins::user_agent	UserAgentConfig		Ref	String	REACHABLE|SETTER
+item	allowHttpsDowngrade	allow_https_downgrade	Property	plugins::redirect	HttpRedirectConfig		Ref	bool	REACHABLE|SETTER
+item	allowInsecureHttp	allow_insecure_http	Method	client	HttpClient		Ref	bool	
+item	allowInsecureHttp	allow_insecure_http	Property	client	HttpClientConfig		Ref	bool	SETTER
+item	allowInsecureHttp	allow_insecure_http	Method	plugin	PluginInstaller		Ref	bool	
+item	append	append	Method	forms	FormBuilder		RefMut	&mut Self	
+param	key	key	&str	none		0
+param	value	value	impl Into<FormValue>	none		0
+item	appendPart	append_part	Method	forms	FormBuilder		RefMut	&mut Self	
+param	part	part	PartData	none		0
+item	appendPathSegments	append_path_segments	Method	url	URLBuilder		RefMut	&mut Self	
+param	segments	segments	&[&str]	none		0
+item	appendWithHeaders	append_with_headers	Method	forms	FormBuilder		RefMut	&mut Self	
+param	key	key	&str	none		0
+param	value	value	impl Into<FormValue>	none		0
+param	headers	headers	Headers	none		0
+item	apply	apply	Method	plugins::default_request	DefaultRequestConfig		RefMut	()	REACHABLE
+param	block	block	impl Fn(&mut DefaultRequestBuilder) + Send + Sync + 'static	none		0	Fn	1	&mut DefaultRequestBuilder	()	DefaultRequestBuilder	0	0
+item	apply	apply	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	block	block	impl FnOnce(&mut HttpRequestBuilder)	none		0	FnOnce	1	&mut HttpRequestBuilder	()	HttpRequestBuilder	0	0
+item	apply	apply	Method	request	HttpStatement		Value	HttpStatement	
+param	block	block	impl FnOnce(&mut HttpRequestBuilder)	none		0	FnOnce	1	&mut HttpRequestBuilder	()	HttpRequestBuilder	0	0
+item	applyTo	apply_to	Method	request		UrlArg	Value	()	
+param	builder	builder	&mut HttpRequestBuilder	none		0
+field	attributes	attributes	plugins::default_request	DefaultRequestBuilder	Attributes
+field	attributes	attributes	request	HttpRequest	Attributes
+field	attributes	attributes	request	HttpRequestBuilder	Attributes
+field	attributes	attributes	request	HttpRequestData	Attributes
+item	availableForRead	available_for_read	Method	channel	ByteReadChannel		Ref	usize	
+item	basicAuth	basic_auth	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	username	username	&str	none		0
+param	password	password	&str	none		0
+item	bearerAuth	bearer_auth	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	token	token	&str	none		0
+item	body	body	Method	request	HttpRequestBuilder		Ref	&Body	
+field	body	body	request	HttpRequestData	OutgoingContent
+item	body	body	Method	request	HttpStatement		Value	Result<T, HttpException>	SUSPEND|TURBOFISH
+item	body	body	Method	response	HttpResponse		Ref	Result<T, HttpException>	SUSPEND|TURBOFISH
+field	body	body	response	HttpResponseData	ByteReadChannel
+item	bodyAsBytes	body_as_bytes	Method	response	HttpResponse		Ref	Result<Vec<u8>, HttpException>	SUSPEND
+item	bodyAsChannel	body_as_channel	Method	response	HttpResponse		Ref	ByteReadChannel	
+item	bodyAsText	body_as_text	Method	response	HttpResponse		Ref	Result<String, HttpException>	SUSPEND
+item	bodyBytes	body_bytes	Method	request	HttpRequestData		Ref	Result<Vec<u8>, HttpException>	SUSPEND
+item	bodyText	body_text	Method	request	HttpRequestData		Ref	Result<String, HttpException>	SUSPEND
+field	boundary	boundary	forms	MultiPartFormDataContent	String
+item	build	build	Method	forms	FormBuilder		Value	Vec<PartData>	
+item	build	build	Method	request	HttpRequestBuilder		Ref	Result<HttpRequestData, HttpException>	
+item	build	build	Method	url	URLBuilder		Ref	Result<Url, HttpException>	
+item	buildString	build_string	Method	url	URLBuilder		Ref	String	
+field	bytes	bytes	content	ByteArrayContent	Vec<u8>
+item	bytes	bytes	Method	content	OutgoingContent		Ref	Option<&[u8]>	
+item	bytes	bytes	Method	forms	FormDataContent		Ref	Vec<u8>	
+item	bytes	bytes	Method	forms	MultiPartFormDataContent		Ref	Option<Vec<u8>>	
+item	cancel	cancel	Method	channel	ByteReadChannel		RefMut	()	
+item	cancel	cancel	Method	request	CancelToken		Ref	()	
+field	cancel	cancel	request	HttpRequestData	CancelToken
+item	capabilities	capabilities	Method	engine		HttpClientEngine	Ref	EngineCapabilities	REACHABLE
+field	cause	cause	plugins::retry	HttpRetryDelayContext	Option<&'a HttpException>
+field	cause	cause	plugins::retry	HttpRetryModifyRequestContext	Option<&'a HttpException>
+item	charset	charset	Method	content_type	ContentType		Ref	Option<&str>	
+item	charset	charset	Method	response	HttpResponse		Ref	String	
+item	checkHttpMethod	check_http_method	Property	plugins::redirect	HttpRedirectConfig		Ref	bool	REACHABLE|SETTER
+item	client	client	Method	plugin	Sender		Ref	&HttpClient	
+item	client	client	Method	response	HttpResponse		Ref	&HttpClient	
+item	close	close	Method	channel	ByteWriter		Value	()	
+item	close	close	Method	client	HttpClient		Ref	()	
+item	close	close	Method	engine		HttpClientEngine	Ref	()	REACHABLE
+item	computeIfAbsent	compute_if_absent	Method	attributes	Attributes		RefMut	&T	
+param	key	key	AttributeKey<T>	none		0
+param	make	make	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	config	config	Function	engine::mock	MockEngine		None	MockEngine	REACHABLE
+param	block	block	impl FnOnce(&mut MockEngineConfig)	none		0	FnOnce	1	&mut MockEngineConfig	()	MockEngineConfig	0	0
+field	connectTimeout	connect_timeout	request	HttpRequestData	Option<std::time::Duration>
+item	connectTimeoutMillis	connect_timeout_millis	Property	plugins::timeout	HttpTimeoutConfig		Ref	Option<u64>	REACHABLE|SETTER
+item	constantDelay	constant_delay	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
+param	millis	millis	u64	none		0
+param	random_millis_max	randomMillisMax	u64	none		0
+param	respect_retry_after	respectRetryAfter	bool	none		0
+item	contains	contains	Method	attributes	Attributes		Ref	bool	
+param	key	key	AttributeKey<T>	none		0
+field	content	content	request	HttpRequest	OutgoingContent
+item	contentLength	content_length	Method	content	OutgoingContent		Ref	Option<u64>	
+item	contentLength	content_length	Method	forms	MultiPartFormDataContent		Ref	Option<u64>	
+item	contentLength	content_length	Method	response	HttpResponse		Ref	Option<u64>	
+field	contentSubtype	content_subtype	content_type	ContentType	Cow<'static, str>
+field	contentType	content_type	content	ByteArrayContent	Option<ContentType>
+field	contentType	content_type	content	LocalFileContent	ContentType
+item	contentType	content_type	Method	content	OutgoingContent		Ref	Option<&ContentType>	
+field	contentType	content_type	content	TextContent	ContentType
+field	contentType	content_type	content_type	ContentType	Cow<'static, str>
+item	contentType	content_type	Method	forms	FormDataContent		Ref	ContentType	
+field	contentType	content_type	forms	MultiPartFormDataContent	ContentType
+field	contentType	content_type	plugins::content_negotiation	ContentConverterRegistration	ContentType
+item	contentType	content_type	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	content_type	contentType	ContentType	none		0
+item	contentType	content_type	Method	response	HttpResponse		Ref	Option<ContentType>	
+item	contentTypeOf	content_type_of	Method	request	HttpRequestBuilder		Ref	Option<ContentType>	
+item	copyTo	copy_to	Method	channel	ByteReadChannel		RefMut	Result<u64, HttpException>	SUSPEND
+param	out	out	&mut dyn std::io::Write	none		0
+item	createOrDefault	create_or_default	Function	url	URLProtocol		None	URLProtocol	
+param	name	name	&str	none		0
+item	decodeJson	decode_json	Method	response	TypeTarget		Ref	Result<Box<dyn Any>, kompoz_json::SerializationException>	
+param	json	json	&kompoz_json::Json	none		0
+param	text	text	&str	none		0
+item	decodeText	decode_text	Function	response			None	String	
+param	bytes	bytes	&[u8]	none		0
+param	charset	charset	&str	none		0
+item	decodeUrlPart	decode_url_part	Function	url			None	String	
+param	text	text	&str	none		0
+item	decodeUrlQueryComponent	decode_url_query_component	Function	url			None	String	
+param	text	text	&str	none		0
+param	plus_is_space	plusIsSpace	bool	none		0
+item	defaultForFile	default_for_file	Function	content			None	ContentType	
+param	file	file	&Path	none		0
+field	defaultPort	default_port	url	URLProtocol	u16
+item	defaultRequest	default_request	Method	client	HttpClientConfig		RefMut	()	
+param	block	block	impl Fn(&mut DefaultRequestBuilder) + Send + Sync + 'static	none		0	Fn	1	&mut DefaultRequestBuilder	()	DefaultRequestBuilder	0	0
+item	delay	delay	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
+param	block	block	impl Fn(u64) -> F + Send + Sync + 'static	none		0	Fn	1	u64	()		1	0
+item	delayMillis	delay_millis	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
+param	respect_retry_after	respectRetryAfter	bool	none		0
+param	block	block	impl Fn(u32) -> u64 + Send + Sync + 'static	none		0	Fn	1	u32	u64		0	0
+item	delete	delete	Method	client	HttpClient		Ref	HttpRequestBuilder	
+param	url	url	impl UrlArg	none		0
+field	description	description	status	HttpStatusCode	Cow<'static, str>
+item	description	description	Method	status	HttpStatusCode		Ref	HttpStatusCode	
+param	value	value	impl Into<Cow<'static, str>>	none		0
+item	discard	discard	Method	channel	ByteReadChannel		RefMut	Result<u64, HttpException>	SUSPEND
+param	max	max	u64	none		0
+item	empty	empty	Function	channel	ByteReadChannel		None	ByteReadChannel	
+item	encode	encode	Function	base64			None	String	
+param	bytes	bytes	&[u8]	none		0
+item	encodeJson	encode_json	Method	content	TypedBody		Ref	Result<String, SerializationException>	
+param	json	json	&Json	none		0
+item	encodeUrlParameter	encode_url_parameter	Function	url			None	String	
+param	text	text	&str	none		0
+param	space_to_plus	spaceToPlus	bool	none		0
+item	encodeUrlPath	encode_url_path	Function	url			None	String	
+param	text	text	&str	none		0
+item	encodeUrlPathPart	encode_url_path_part	Function	url			None	String	
+param	text	text	&str	none		0
+field	encodedFragment	encoded_fragment	url	URLBuilder	String
+field	encodedFragment	encoded_fragment	url	Url	String
+field	encodedParameters	encoded_parameters	url	URLBuilder	Vec<(String, Option<String>)>
+field	encodedPath	encoded_path	url	URLBuilder	String
+field	encodedPath	encoded_path	url	Url	String
+item	encodedPathAndQuery	encoded_path_and_query	Method	url	Url		Ref	String	
+field	encodedQuery	encoded_query	url	Url	String
+item	engine	engine	Method	client	HttpClient		Ref	&Arc<dyn HttpClientEngine>	
+item	escapeIfNeeded	escape_if_needed	Function	content_type			None	Cow<'_, str>	
+param	value	value	&str	none		0
+item	execute	execute	Method	engine		HttpClientEngine	Ref	LocalBoxFuture<'static, Result<HttpResponseData, HttpException>>	REACHABLE|SUSPEND
+param	request	request	HttpRequestData	none		0
+item	execute	execute	Method	plugin	Sender		Ref	LocalBoxFuture<'static, Result<HttpResponse, HttpException>>	SUSPEND
+param	request	request	HttpRequestBuilder	none		0
+item	execute	execute	Method	request	HttpStatement		Value	Result<R, HttpException>	SUSPEND
+param	block	block	impl FnOnce(HttpResponse) -> Fut	none		0	FnOnce	1	HttpResponse	Result<R, HttpException>		1	0
+item	expectSuccess	expect_success	Method	client	HttpClient		Ref	bool	
+item	expectSuccess	expect_success	Property	client	HttpClientConfig		Ref	bool	SETTER
+item	expectSuccess	expect_success	Method	plugin	PluginInstaller		Ref	bool	
+item	expectSuccess	expect_success	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	expect	expect	bool	none		0
+item	exponentialDelay	exponential_delay	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
+param	base	base	f64	none		0
+param	max_delay_millis	maxDelayMillis	u64	none		0
+param	randomization_millis	randomizationMillis	u64	none		0
+param	respect_retry_after	respectRetryAfter	bool	none		0
+item	fail	fail	Method	channel	ByteWriter		Value	()	
+param	e	e	HttpException	none		0
+item	fetchResponse	fetch_response	Method	request	HttpStatement		Value	Result<HttpResponse, HttpException>	SUSPEND
+field	file	file	content	LocalFileContent	PathBuf
+item	file	file	Function	forms	InputProvider		None	InputProvider	
+param	path	path	impl Into<std::path::PathBuf>	none		0
+item	filter	filter	Method	plugins::logging	LoggingConfig		RefMut	&mut Self	REACHABLE
+param	predicate	predicate	impl Fn(&HttpRequestBuilder) -> bool + Send + Sync + 'static	none		0	Fn	1	&HttpRequestBuilder	bool	HttpRequestBuilder	0	0
+field	finalUrl	final_url	response	HttpResponseData	Option<Url>
+item	followRedirects	follow_redirects	Property	client	HttpClientConfig		Ref	bool	SETTER
+item	followRedirects	follow_redirects	Method	plugin	PluginInstaller		Ref	bool	
+field	followRedirects	follow_redirects	request	HttpRequestData	bool
+field	followsRedirects	follows_redirects	engine	EngineCapabilities	bool
+item	formData	form_data	Function	forms			None	Vec<PartData>	
+param	builder	builder	impl FnOnce(&mut FormBuilder)	none		0	FnOnce	1	&mut FormBuilder	()	FormBuilder	0	0
+field	formData	form_data	forms	FormDataContent	Parameters
+item	formUrlEncode	form_url_encode	Function	forms			None	String	
+param	parameters	parameters	&Parameters	none		0
+item	fragment	fragment	Method	url	URLBuilder		RefMut	&mut Self	
+param	fragment	fragment	&str	none		0
+item	fragment	fragment	Method	url	Url		Ref	String	
+item	fromValue	from_value	Function	status	HttpStatusCode		None	HttpStatusCode	
+param	value	value	u16	none		0
+item	fullPath	full_path	Method	url	Url		Ref	String	
+item	generateBoundary	generate_boundary	Function	forms			None	String	
+item	get	get	Method	attributes	Attributes		Ref	Option<&T>	
+param	key	key	AttributeKey<T>	none		0
+item	get	get	Method	client	HttpClient		Ref	HttpRequestBuilder	
+param	url	url	impl UrlArg	none		0
+item	handleResponseExceptionWithRequest	handle_response_exception_with_request	Method	plugins::validator	HttpCallValidatorConfig		RefMut	&mut Self	REACHABLE
+param	block	block	impl Fn(HttpException, HttpRequestBuilder) -> F + Send + Sync + 'static	none		0	Fn	2	HttpException	HttpRequestBuilder	Result<(), HttpException>		1	0
+item	head	head	Method	client	HttpClient		Ref	HttpRequestBuilder	
+param	url	url	impl UrlArg	none		0
+item	header	header	Method	plugins::default_request	DefaultRequestBuilder		RefMut	&mut Self	REACHABLE
+param	name	name	&str	none		0
+param	value	value	impl fmt::Display	none		0
+item	header	header	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	name	name	&str	none		0
+param	value	value	impl fmt::Display	none		0
+item	header	header	Method	request	HttpRequestData		Ref	Option<String>	
+param	name	name	&str	none		0
+field	headers	headers	engine::mock	MockResponse	Headers
+item	headers	headers	Method	forms	PartData		Ref	&Headers	
+item	headers	headers	Function	headers			None	Headers	
+param	builder	builder	impl FnOnce(&mut HeadersBuilder)	none		0	FnOnce	1	&mut HeadersBuilder	()	HeadersBuilder	0	0
+field	headers	headers	plugins::default_request	DefaultRequestBuilder	HeadersBuilder
+item	headers	headers	Method	plugins::default_request	DefaultRequestBuilder		RefMut	&mut Self	REACHABLE
+param	block	block	impl FnOnce(&mut HeadersBuilder)	none		0	FnOnce	1	&mut HeadersBuilder	()	HeadersBuilder	0	0
+field	headers	headers	request	HttpRequest	Headers
+field	headers	headers	request	HttpRequestBuilder	HeadersBuilder
+item	headers	headers	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	block	block	impl FnOnce(&mut HeadersBuilder)	none		0	FnOnce	1	&mut HeadersBuilder	()	HeadersBuilder	0	0
+field	headers	headers	request	HttpRequestData	Headers
+field	headers	headers	response	HttpResponse	Headers
+field	headers	headers	response	HttpResponseData	Headers
+item	headersOf	headers_of	Function	headers			None	Headers	
+param	pairs	pairs	impl IntoIterator<Item = (N, V)>	none		0
+item	host	host	Method	plugins::default_request	DefaultRequestBuilder		RefMut	&mut Self	REACHABLE
+param	host	host	&str	none		0
+field	host	host	url	URLBuilder	String
+field	host	host	url	Url	String
+item	hostWithPort	host_with_port	Method	url	Url		Ref	String	
+item	httpResponseValidator	http_response_validator	Method	plugins::validator	HttpClientConfig		RefMut	()	REACHABLE
+param	block	block	impl FnOnce(&mut HttpCallValidatorConfig)	none		0	FnOnce	1	&mut HttpCallValidatorConfig	()	HttpCallValidatorConfig	0	0
+field	httpsOnly	https_only	request	HttpRequestData	bool
+item	install	install	Method	client	HttpClientConfig		RefMut	()	
+param	plugin	plugin	P	none		0
+param	configure	configure	impl FnOnce(&mut P::Config)	none		0	FnOnce	1	&mut P::Config	()	Config	0	0
+item	install	install	Function	plugin		HttpClientPlugin	None	()	
+param	plugin	plugin	Arc<Self::Plugin>	none		0
+param	scope	scope	&mut PluginInstaller<'_>	none		0
+item	intoBody	into_body	Method	content		IntoBody	Value	Body	
+item	intoChannel	into_channel	Method	engine::mock		MockContent	Value	ByteReadChannel	REACHABLE
+item	isCancelled	is_cancelled	Method	request	CancelToken		Ref	bool	
+item	isClosed	is_closed	Method	client	HttpClient		Ref	bool	
+item	isClosedForRead	is_closed_for_read	Method	channel	ByteReadChannel		Ref	bool	
+item	isEmpty	is_empty	Method	content	OutgoingContent		Ref	bool	
+item	isInstalled	is_installed	Method	client	HttpClientConfig		Ref	bool	
+param	_plugin	plugin	&P	none		0
+item	isReaderGone	is_reader_gone	Method	channel	ByteWriter		Ref	bool	
+item	isRelative	is_relative	Method	url	URLBuilder		Ref	bool	
+item	isRepeatable	is_repeatable	Method	content	OutgoingContent		Ref	bool	
+item	isSaved	is_saved	Method	response	HttpResponse		Ref	bool	
+item	isSecure	is_secure	Method	url	URLProtocol		Ref	bool	
+item	isSuccess	is_success	Method	status	HttpStatusCode		Ref	bool	
+item	isTimeout	is_timeout	Method	exception	HttpException		Ref	bool	
+item	isUnsafe	is_unsafe	Function	headers	HttpHeaders		None	bool	
+param	name	name	&str	none		0
+item	isWebsocket	is_websocket	Method	url	URLProtocol		Ref	bool	
+field	json	json	plugins::content_negotiation	ContentConverterRegistration	Json
+item	json	json	Method	plugins::content_negotiation	ContentNegotiationConfig		RefMut	&mut Self	REACHABLE
+param	json	json	Json	none		0
+item	jsonFor	json_for	Method	plugins::content_negotiation	ContentNegotiationConfig		RefMut	&mut Self	REACHABLE
+param	json	json	Json	none		0
+param	content_type	contentType	ContentType	none		0
+field	keepsTimeouts	keeps_timeouts	engine	EngineCapabilities	bool
+item	kotlinClass	kotlin_class	Method	exception	HttpException		Ref	&'static str	
+item	level	level	Property	plugins::logging	LoggingConfig		Ref	LogLevel	REACHABLE|SETTER
+item	log	log	Method	plugins::logging		Logger	Ref	()	REACHABLE
+param	message	message	&str	none		0
+item	logger	logger	Method	plugins::logging	LoggingConfig		RefMut	&mut Self	REACHABLE
+param	logger	logger	impl Logger + 'static	none		0
+field	major	major	response	HttpProtocolVersion	u8
+item	matches	matches	Method	content_type	ContentType		Ref	bool	
+param	pattern	pattern	&ContentType	none		0
+item	matchesStr	matches_str	Method	content_type	ContentType		Ref	bool	
+param	value	value	&str	none		0
+field	maxRedirects	max_redirects	request	HttpRequestData	u32
+field	maxRetries	max_retries	plugins::retry	HttpRequestRetryConfig	u32
+field	method	method	request	HttpRequest	HttpMethod
+field	method	method	request	HttpRequestBuilder	HttpMethod
+item	method	method	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	method	method	HttpMethod	none		0
+field	method	method	request	HttpRequestData	HttpMethod
+field	minor	minor	response	HttpProtocolVersion	u8
+item	modifyRequest	modify_request	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
+param	block	block	impl Fn(&mut HttpRetryModifyRequestContext<'_>) + Send + Sync + 'static	none		0	Fn	1	&mut HttpRetryModifyRequestContext<'_>	()		0	0
+field	name	name	attributes	AttributeKey	&'static str
+field	name	name	content_type	HeaderValueParam	Cow<'static, str>
+item	name	name	Method	engine		HttpClientEngine	Ref	String	REACHABLE
+item	name	name	Method	forms	PartData		Ref	Option<String>	
+field	name	name	response	HttpProtocolVersion	Cow<'static, str>
+field	name	name	url	URLProtocol	Cow<'static, str>
+item	names	names	Method	attributes	Attributes		Ref	Vec<&'static str>	
+item	new	new	Function	attributes	Attributes		None	Attributes	
+item	new	new	Function	channel	ByteReadChannel		None	ByteReadChannel	
+param	bytes	bytes	impl Into<Arc<[u8]>>	none		0
+item	new	new	Function	engine::mock	MockEngine		None	MockEngine	REACHABLE
+param	handler	handler	impl Fn(HttpRequestData) -> F + Send + Sync + 'static	none		0	Fn	1	HttpRequestData	Result<HttpResponseData, HttpException>		1	0
+item	new	new	Function	forms	FormBuilder		None	FormBuilder	
+item	new	new	Function	request	HttpRequestBuilder		None	HttpRequestBuilder	
+item	new	new	Function	response	HttpResponseData		None	HttpResponseData	
+param	status	status	HttpStatusCode	none		0
+param	headers	headers	Headers	none		0
+param	body	body	ByteReadChannel	none		0
+item	new	new	Function	url	URLBuilder		None	URLBuilder	
+item	noRetry	no_retry	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
+item	of	of	Function	engine::mock	MockEngine		None	MockEngine	REACHABLE
+param	config	config	MockEngineConfig	none		0
+item	of	of	Function	response	TypeTarget		None	TypeTarget	TURBOFISH
+item	onCallFailure	on_call_failure	Method	plugin	PluginInstaller		RefMut	()	
+param	hook	hook	impl Fn(HttpException, HttpRequestBuilder) -> F + Send + Sync + 'static	none		0	Fn	2	HttpException	HttpRequestBuilder	Result<(), HttpException>		1	0
+item	onCancel	on_cancel	Method	request	CancelToken		Ref	()	
+param	listener	listener	impl FnOnce() + Send + 'static	none		0	FnOnce	0	()		0	0
+item	onClose	on_close	Method	plugin	PluginInstaller		RefMut	()	
+param	hook	hook	impl Fn() + Send + Sync + 'static	none		0	Fn	0	()		0	0
+item	onDownload	on_download	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	listener	listener	impl Fn(u64, Option<u64>) + Send + Sync + 'static	none		0	Fn	2	u64	Option<u64>	()		0	0
+item	onDownload	on_download	Method	request	HttpStatement		Value	HttpStatement	
+param	listener	listener	impl Fn(u64, Option<u64>) + Send + Sync + 'static	none		0	Fn	2	u64	Option<u64>	()		0	0
+item	onRequest	on_request	Method	plugin	PluginInstaller		RefMut	()	
+param	phase	phase	RequestPhase	none		0
+param	hook	hook	impl Fn(HttpClient, HttpRequestBuilder) -> F + Send + Sync + 'static	none		0	Fn	2	HttpClient	HttpRequestBuilder	Result<HttpRequestBuilder, HttpException>		1	0
+item	onRequestData	on_request_data	Method	plugin	PluginInstaller		RefMut	()	
+param	hook	hook	impl Fn(&HttpRequestBuilder, &mut HttpRequestData) -> Result<(), HttpException> + Send + Sync + 'static	none		0	Fn	2	&HttpRequestBuilder	&mut HttpRequestData	Result<(), HttpException>	HttpRequestBuilder	0	0
+item	onResponse	on_response	Method	plugin	PluginInstaller		RefMut	()	
+param	hook	hook	impl Fn(HttpResponse) -> F + Send + Sync + 'static	none		0	Fn	1	HttpResponse	Result<(), HttpException>		1	0
+item	onSend	on_send	Method	plugin	PluginInstaller		RefMut	()	
+param	hook	hook	impl Fn(Sender, HttpRequestBuilder) -> F + Send + Sync + 'static	none		0	Fn	2	Sender	HttpRequestBuilder	Result<HttpResponse, HttpException>		1	0
+item	onSendMonitoring	on_send_monitoring	Method	plugin	PluginInstaller		RefMut	()	
+param	hook	hook	impl Fn(Sender, HttpRequestBuilder) -> F + Send + Sync + 'static	none		0	Fn	2	Sender	HttpRequestBuilder	Result<HttpResponse, HttpException>		1	0
+item	onUpload	on_upload	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	listener	listener	impl Fn(u64, Option<u64>) + Send + Sync + 'static	none		0	Fn	2	u64	Option<u64>	()		0	0
+item	onUpload	on_upload	Method	request	HttpStatement		Value	HttpStatement	
+param	listener	listener	impl Fn(u64, Option<u64>) + Send + Sync + 'static	none		0	Fn	2	u64	Option<u64>	()		0	0
+item	options	options	Method	client	HttpClient		Ref	HttpRequestBuilder	
+param	url	url	impl UrlArg	none		0
+item	parameter	parameter	Method	content_type	ContentType		Ref	Option<&str>	
+param	name	name	&str	none		0
+item	parameter	parameter	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	name	name	&str	none		0
+param	value	value	impl fmt::Display	none		0
+item	parameter	parameter	Method	url	URLBuilder		RefMut	&mut Self	
+param	name	name	&str	none		0
+param	value	value	&str	none		0
+field	parameters	parameters	content_type	ContentType	Cow<'static, [HeaderValueParam]>
+item	parameters	parameters	Function	headers			None	Parameters	
+param	builder	builder	impl FnOnce(&mut ParametersBuilder)	none		0	FnOnce	1	&mut ParametersBuilder	()	ParametersBuilder	0	0
+item	parameters	parameters	Method	url	URLBuilder		Ref	Parameters	
+item	parameters	parameters	Method	url	Url		Ref	Parameters	
+item	parametersOf	parameters_of	Function	headers			None	Parameters	
+param	pairs	pairs	impl IntoIterator<Item = (N, V)>	none		0
+item	parse	parse	Function	content_type	ContentType		None	Option<ContentType>	
+param	value	value	&str	none		0
+item	parse	parse	Function	method	HttpMethod		None	HttpMethod	
+param	method	method	&str	none		0
+item	parse	parse	Function	url	Url		None	Result<Url, HttpException>	
+param	text	text	&str	none		0
+field	parts	parts	forms	MultiPartFormDataContent	Vec<PartData>
+field	password	password	url	URLBuilder	Option<String>
+field	password	password	url	Url	Option<String>
+item	patch	patch	Method	client	HttpClient		Ref	HttpRequestBuilder	
+param	url	url	impl UrlArg	none		0
+item	path	path	Method	url	URLBuilder		RefMut	&mut Self	
+param	segments	segments	&[&str]	none		0
+item	pathSegments	path_segments	Method	url	Url		Ref	Vec<String>	
+item	pipe	pipe	Function	channel	ByteReadChannel		None	(ByteWriter, ByteReadChannel)	
+item	plugin	plugin	Method	client	HttpClient		Ref	Option<Arc<P::Plugin>>	
+param	_plugin	plugin	P	none		0
+item	pluginOf	plugin_of	Method	client	HttpClient		Ref	Option<Arc<P::Plugin>>	TURBOFISH
+item	port	port	Method	plugins::default_request	DefaultRequestBuilder		RefMut	&mut Self	REACHABLE
+param	port	port	u16	none		0
+field	port	port	url	URLBuilder	Option<u16>
+item	port	port	Method	url	Url		Ref	u16	
+item	post	post	Method	client	HttpClient		Ref	HttpRequestBuilder	
+param	url	url	impl UrlArg	none		0
+item	prepare	prepare	Method	plugin		HttpClientPlugin	Ref	Self::Plugin	
+param	config	config	Self::Config	none		0
+item	prepareGet	prepare_get	Method	client	HttpClient		Ref	HttpStatement	
+param	url	url	impl UrlArg	none		0
+item	prepareHead	prepare_head	Method	client	HttpClient		Ref	HttpStatement	
+param	url	url	impl UrlArg	none		0
+item	preparePost	prepare_post	Method	client	HttpClient		Ref	HttpStatement	
+param	url	url	impl UrlArg	none		0
+item	preparePut	prepare_put	Method	client	HttpClient		Ref	HttpStatement	
+param	url	url	impl UrlArg	none		0
+item	prepareRequest	prepare_request	Method	client	HttpClient		Ref	HttpStatement	
+param	method	method	HttpMethod	none		0
+param	url	url	impl UrlArg	none		0
+item	prepareRequestWith	prepare_request_with	Method	client	HttpClient		Ref	HttpStatement	
+param	builder	builder	HttpRequestBuilder	none		0
+field	protocol	protocol	url	URLBuilder	Option<URLProtocol>
+field	protocol	protocol	url	Url	URLProtocol
+item	put	put	Method	attributes	Attributes		RefMut	()	
+param	key	key	AttributeKey<T>	none		0
+param	value	value	T	none		0
+item	put	put	Method	client	HttpClient		Ref	HttpRequestBuilder	
+param	url	url	impl UrlArg	none		0
+item	putMissing	put_missing	Method	attributes	Attributes		RefMut	()	
+param	other	other	&Attributes	none		0
+item	readAvailable	read_available	Method	channel	ByteReadChannel		RefMut	Result<Option<Vec<u8>>, HttpException>	SUSPEND
+param	max	max	usize	none		0
+item	readFully	read_fully	Method	channel	ByteReadChannel		RefMut	Result<(), HttpException>	SUSPEND
+param	buffer	buffer	&mut [u8]	none		0
+item	readRemaining	read_remaining	Method	channel	ByteReadChannel		RefMut	Result<Vec<u8>, HttpException>	SUSPEND
+param	limit	limit	usize	none		0
+field	registrations	registrations	plugins::content_negotiation	ContentNegotiationConfig	Vec<ContentConverterRegistration>
+item	remove	remove	Method	attributes	Attributes		RefMut	()	
+param	key	key	AttributeKey<T>	none		0
+item	request	request	Method	client	HttpClient		Ref	HttpRequestBuilder	
+param	method	method	HttpMethod	none		0
+param	url	url	impl UrlArg	none		0
+field	request	request	plugins::retry	HttpRetryDelayContext	&'a HttpRequestBuilder
+field	request	request	plugins::retry	HttpRetryModifyRequestContext	&'a mut HttpRequestBuilder
+item	request	request	Method	request	HttpStatement		Ref	&HttpRequestBuilder	
+field	request	request	response	HttpResponse	HttpRequest
+field	requestHandlers	request_handlers	engine::mock	MockEngineConfig	Vec<MockRequestHandler>
+item	requestHistory	request_history	Method	engine::mock	MockEngine		Ref	Vec<HttpRequestData>	REACHABLE
+field	requestTime	request_time	response	HttpResponse	SystemTime
+field	requestTime	request_time	response	HttpResponseData	SystemTime
+field	requestTimeout	request_timeout	request	HttpRequestData	Option<std::time::Duration>
+item	requestTimeoutMillis	request_timeout_millis	Property	plugins::timeout	HttpTimeoutConfig		Ref	Option<u64>	REACHABLE|SETTER
+item	requestWith	request_with	Method	client	HttpClient		Ref	HttpRequestBuilder	
+param	builder	builder	HttpRequestBuilder	none		0
+item	respond	respond	Function	engine::mock			None	HttpResponseData	REACHABLE
+param	content	content	impl MockContent	none		0
+param	status	status	HttpStatusCode	none		0
+param	headers	headers	Headers	none		0
+item	respondBadRequest	respond_bad_request	Function	engine::mock			None	HttpResponseData	REACHABLE
+item	respondError	respond_error	Function	engine::mock			None	HttpResponseData	REACHABLE
+param	status	status	HttpStatusCode	none		0
+param	content	content	&str	none		0
+item	respondOk	respond_ok	Function	engine::mock			None	HttpResponseData	REACHABLE
+param	content	content	impl MockContent	none		0
+item	response	response	Method	exception	HttpException		Ref	Option<&HttpResponse>	
+field	response	response	plugins::retry	HttpRetryDelayContext	Option<&'a HttpResponse>
+field	response	response	plugins::retry	HttpRetryModifyRequestContext	Option<&'a HttpResponse>
+item	responseHistory	response_history	Method	engine::mock	MockEngine		Ref	Vec<MockResponse>	REACHABLE
+field	responseTime	response_time	response	HttpResponse	SystemTime
+item	retry	retry	Method	plugins::retry	HttpRequestBuilder		RefMut	&mut Self	REACHABLE
+param	block	block	impl FnOnce(&mut HttpRequestRetryConfig)	none		0	FnOnce	1	&mut HttpRequestRetryConfig	()	HttpRequestRetryConfig	0	0
+field	retryCount	retry_count	plugins::retry	HttpRetryModifyRequestContext	u32
+field	retryCount	retry_count	plugins::retry	HttpRetryShouldRetryContext	u32
+item	retryIf	retry_if	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
+param	max_retries	maxRetries	u32	none		0
+param	block	block	impl Fn(&HttpRequestBuilder, &HttpResponse) -> bool + Send + Sync + 'static	none		0	Fn	2	&HttpRequestBuilder	&HttpResponse	bool	HttpRequestBuilder	0	0
+item	retryOnException	retry_on_exception	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
+param	max_retries	maxRetries	u32	none		0
+param	retry_on_timeout	retryOnTimeout	bool	none		0
+item	retryOnExceptionIf	retry_on_exception_if	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
+param	max_retries	maxRetries	u32	none		0
+param	block	block	impl Fn(&HttpRequestBuilder, &HttpException) -> bool + Send + Sync + 'static	none		0	Fn	2	&HttpRequestBuilder	&HttpException	bool	HttpRequestBuilder	0	0
+item	retryOnExceptionOrServerErrors	retry_on_exception_or_server_errors	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
+param	max_retries	maxRetries	u32	none		0
+item	retryOnServerErrors	retry_on_server_errors	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
+param	max_retries	maxRetries	u32	none		0
+field	reuseHandlers	reuse_handlers	engine::mock	MockEngineConfig	bool
+item	sameOrigin	same_origin	Method	url	Url		Ref	bool	
+param	other	other	&Url	none		0
+item	sanitizeHeader	sanitize_header	Method	plugins::logging	LoggingConfig		RefMut	&mut Self	REACHABLE
+param	placeholder	placeholder	&str	none		0
+param	predicate	predicate	impl Fn(&str) -> bool + Send + Sync + 'static	none		0	Fn	1	&str	bool		0	0
+item	setBody	set_body	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	body	body	impl IntoBody<M>	none		0
+item	setBody	set_body	Method	request	HttpStatement		Value	HttpStatement	
+param	body	body	impl IntoBody<M>	none		0
+field	size	size	forms	InputProvider	Option<u64>
+field	socketTimeout	socket_timeout	request	HttpRequestData	Option<std::time::Duration>
+item	socketTimeoutMillis	socket_timeout_millis	Property	plugins::timeout	HttpTimeoutConfig		Ref	Option<u64>	REACHABLE|SETTER
+field	specifiedPort	specified_port	url	Url	Option<u16>
+field	status	status	engine::mock	MockResponse	HttpStatusCode
+field	status	status	response	HttpResponse	HttpStatusCode
+field	status	status	response	HttpResponseData	HttpStatusCode
+item	submitForm	submit_form	Method	client	HttpClient		Ref	HttpRequestBuilder	
+param	url	url	impl UrlArg	none		0
+param	form_parameters	formParameters	Parameters	none		0
+param	encode_in_query	encodeInQuery	bool	none		0
+item	submitFormWithBinaryData	submit_form_with_binary_data	Method	client	HttpClient		Ref	HttpRequestBuilder	
+param	url	url	impl UrlArg	none		0
+param	form_data	formData	Vec<PartData>	none		0
+item	takeFrom	take_from	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	other	other	&HttpRequestBuilder	none		0
+item	takeFrom	take_from	Method	url	URLBuilder		RefMut	Result<&mut Self, HttpException>	
+param	url	url	&str	none		0
+item	takeFromUrl	take_from_url	Method	url	URLBuilder		RefMut	&mut Self	
+param	url	url	&Url	none		0
+field	text	text	content	TextContent	String
+item	throw	throw	Method	exception	HttpException		Value	!	
+item	timeout	timeout	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	block	block	impl FnOnce(&mut HttpTimeoutConfig)	none		0	FnOnce	1	&mut HttpTimeoutConfig	()	HttpTimeoutConfig	0	0
+item	timeout	timeout	Method	request	HttpStatement		Value	HttpStatement	
+param	block	block	impl FnOnce(&mut HttpTimeoutConfig)	none		0	FnOnce	1	&mut HttpTimeoutConfig	()	HttpTimeoutConfig	0	0
+item	toBuilder	to_builder	Method	url	Url		Ref	URLBuilder	
+item	toByteArray	to_byte_array	Method	content	OutgoingContent		Ref	Result<Vec<u8>, crate::HttpException>	SUSPEND
+item	totalBytesRead	total_bytes_read	Method	channel	ByteReadChannel		Ref	u64	
+field	trailingQuery	trailing_query	url	URLBuilder	bool
+field	trailingQuery	trailing_query	url	Url	bool
+item	transformRequestBody	transform_request_body	Method	plugin	PluginInstaller		RefMut	()	
+param	hook	hook	impl Fn(&HttpRequestBuilder, &TypedBody) -> Option<Result<OutgoingContent, HttpException>> + Send + Sync + 'static	none		0	Fn	2	&HttpRequestBuilder	&TypedBody	Option<Result<OutgoingContent, HttpException>>	HttpRequestBuilder	0	0
+item	transformResponseBody	transform_response_body	Method	plugin	PluginInstaller		RefMut	()	
+param	hook	hook	impl Fn(&HttpResponse, &TypeTarget, &[u8]) -> Option<Result<Box<dyn Any>, HttpException>> + Send + Sync + 'static	none		0	Fn	3	&HttpResponse	&TypeTarget	&[u8]	Option<Result<Box<dyn Any>, HttpException>>		0	0
+field	typeId	type_id	response	TypeTarget	TypeId
+field	typeName	type_name	content	TypedBody	&'static str
+field	typeName	type_name	response	TypeTarget	&'static str
+item	uploadListener	upload_listener	Method	request	HttpRequestData		Ref	Option<Arc<dyn Fn(u64, Option<u64>) + Send + Sync>>	
+field	url	url	plugins::default_request	DefaultRequestBuilder	URLBuilder
+item	url	url	Method	plugins::default_request	DefaultRequestBuilder		RefMut	&mut Self	REACHABLE
+param	url	url	&str	none		0
+field	url	url	request	HttpRequest	Url
+field	url	url	request	HttpRequestBuilder	URLBuilder
+item	url	url	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	url	url	impl UrlArg	none		0
+field	url	url	request	HttpRequestData	Url
+item	urlWith	url_with	Method	plugins::default_request	DefaultRequestBuilder		RefMut	&mut Self	REACHABLE
+param	block	block	impl FnOnce(&mut URLBuilder)	none		0	FnOnce	1	&mut URLBuilder	()	URLBuilder	0	0
+field	user	user	url	URLBuilder	Option<String>
+field	user	user	url	Url	Option<String>
+item	userAgent	user_agent	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	agent	agent	&str	none		0
+item	validateResponse	validate_response	Method	plugin	PluginInstaller		RefMut	()	
+param	hook	hook	impl Fn(HttpResponse) -> F + Send + Sync + 'static	none		0	Fn	1	HttpResponse	Result<(), HttpException>		1	0
+item	validateResponse	validate_response	Method	plugins::validator	HttpCallValidatorConfig		RefMut	&mut Self	REACHABLE
+param	block	block	impl Fn(HttpResponse) -> F + Send + Sync + 'static	none		0	Fn	1	HttpResponse	Result<(), HttpException>		1	0
+field	value	value	content	TypedBody	Arc<dyn Any + Send + Sync>
+field	value	value	content_type	HeaderValueParam	Cow<'static, str>
+item	value	value	Method	method	HttpMethod		Ref	&str	
+field	value	value	status	HttpStatusCode	u16
+field	version	version	engine::mock	MockResponse	HttpProtocolVersion
+field	version	version	response	HttpResponse	HttpProtocolVersion
+field	version	version	response	HttpResponseData	HttpProtocolVersion
+item	withBoundary	with_boundary	Function	forms	MultiPartFormDataContent		None	MultiPartFormDataContent	
+param	parts	parts	Vec<PartData>	none		0
+param	boundary	boundary	impl Into<String>	none		0
+item	withCharset	with_charset	Method	content_type	ContentType		Ref	ContentType	
+param	charset	charset	&str	none		0
+item	withContentType	with_content_type	Function	content	LocalFileContent		None	LocalFileContent	
+param	file	file	impl Into<PathBuf>	none		0
+param	content_type	contentType	ContentType	none		0
+item	withContentType	with_content_type	Method	content	OutgoingContent		Value	OutgoingContent	
+param	ct	ct	Option<ContentType>	none		0
+item	withEngine	with_engine	Function	client	HttpClient		None	HttpClient	
+param	engine	engine	impl HttpClientEngine	none		0
+param	block	block	impl FnOnce(&mut HttpClientConfig)	none		0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
+item	withParameter	with_parameter	Method	content_type	ContentType		Ref	ContentType	
+param	name	name	&str	none		0
+param	value	value	&str	none		0
+item	withSharedEngine	with_shared_engine	Function	client	HttpClient		None	HttpClient	
+param	engine	engine	Arc<dyn HttpClientEngine>	none		0
+param	block	block	impl FnOnce(&mut HttpClientConfig)	none		0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
+item	withoutParameters	without_parameters	Method	content_type	ContentType		Ref	ContentType	
+item	write	write	Method	channel	ByteWriter		Ref	bool	SUSPEND
+param	bytes	bytes	&[u8]	none		0
+item	writeBlocking	write_blocking	Method	channel	ByteWriter		Ref	bool	
+param	bytes	bytes	&[u8]	none		0
+item	writeNow	write_now	Method	channel	ByteWriter		Ref	bool	
+param	bytes	bytes	&[u8]	none		0
+deref	Body	IntoBody
+deref	ByteArrayContent	IntoBody
+deref	ByteReadChannel	IntoBody
+deref	ByteReadChannel	MockContent
+deref	ContentNegotiation	HttpClientPlugin
+deref	DefaultLogger	Logger
+deref	DefaultRequest	HttpClientPlugin
+deref	EmptyLogger	Logger
+deref	FetchEngine	HttpClientEngine
+deref	FormDataContent	IntoBody
+deref	HttpCallValidator	HttpClientPlugin
+deref	HttpRedirect	HttpClientPlugin
+deref	HttpRequestRetry	HttpClientPlugin
+deref	HttpTimeout	HttpClientPlugin
+deref	LocalFileContent	IntoBody
+deref	Logging	HttpClientPlugin
+deref	MockEngine	HttpClientEngine
+deref	MultiPartFormDataContent	IntoBody
+deref	OutgoingContent	IntoBody
+deref	PlatformEngine	HttpClientEngine
+deref	SimpleLogger	Logger
+deref	String	MockContent
+deref	String	UrlArg
+deref	TextContent	IntoBody
+deref	Url	UrlArg
+deref	UserAgent	HttpClientPlugin
+type	Attributes	Attributes
+type	ByteReadChannel	ByteReadChannel
+type	ContentNegotiation	ContentNegotiation
+type	ContentNegotiationConfig	ContentNegotiationConfig
+type	DefaultRequest	DefaultRequest
+type	DefaultRequest.DefaultRequestBuilder	DefaultRequestBuilder
+type	FormBuilder	FormBuilder
+type	HttpCallValidator	HttpCallValidator
+type	HttpCallValidatorConfig	HttpCallValidatorConfig
+type	HttpClientConfig	HttpClientConfig
+type	HttpClientEngine	HttpClientEngine
+type	HttpClientPlugin	HttpClientPlugin
+type	HttpHeaders	HttpHeaders
+type	HttpMethod	HttpMethod
+type	HttpRedirect	HttpRedirect
+type	HttpRedirectConfig	HttpRedirectConfig
+type	HttpRequest	HttpRequest
+type	HttpRequestBuilder	HttpRequestBuilder
+type	HttpRequestData	HttpRequestData
+type	HttpRequestRetry	HttpRequestRetry
+type	HttpRequestRetryConfig	HttpRequestRetryConfig
+type	HttpResponse	HttpResponse
+type	HttpResponseData	HttpResponseData
+type	HttpStatement	HttpStatement
+type	HttpTimeout	HttpTimeout
+type	HttpTimeoutConfig	HttpTimeoutConfig
+type	LogLevel	LogLevel
+type	Logger	Logger
+type	Logging	Logging
+type	LoggingConfig	LoggingConfig
+type	MockEngine	MockEngine
+type	MockEngineConfig	MockEngineConfig
+type	OutgoingContent	OutgoingContent
+type	PartData	PartData
+type	URLBuilder	URLBuilder
+type	UserAgent	UserAgent
+type	UserAgentConfig	UserAgentConfig
+generics	AttributeKey	1	T
+generics	IntoBody	1	M
+fn-bounds	content	TypedBody	new	1	T	Serializable + Send + Sync
+fn-bounds	engine::mock	MockEngineConfig	add_handler	1	F	Future<Output = Result<HttpResponseData, HttpException>>
+fn-bounds	request	HttpStatement	body	1	T	kompoz_json::Serializable
+fn-bounds	response	HttpResponse	body	1	T	Serializable
+fn-bounds	attributes	Attributes	compute_if_absent	1	T	Send + Sync
+fn-bounds	plugins::retry	HttpRequestRetryConfig	delay	1	F	Future<Output = ()>
+fn-bounds	request	HttpStatement	execute	2	R		Fut	Future<Output = Result<R, HttpException>>
+fn-bounds	attributes	Attributes	get	1	T	Send + Sync
+fn-bounds	plugins::validator	HttpCallValidatorConfig	handle_response_exception_with_request	1	F	Future<Output = Result<(), HttpException>>
+fn-bounds	headers		headers_of	2	N	AsRef<str>	V	AsRef<str>
+fn-bounds	client	HttpClientConfig	install	1	P	HttpClientPlugin
+fn-bounds	client	HttpClientConfig	is_installed	1	P	HttpClientPlugin
+fn-bounds	engine::mock	MockEngine	new	1	F	Future<Output = Result<HttpResponseData, HttpException>>
+fn-bounds	response	TypeTarget	of	1	T	Serializable
+fn-bounds	plugin	PluginInstaller	on_call_failure	1	F	Future<Output = Result<(), HttpException>>
+fn-bounds	plugin	PluginInstaller	on_request	1	F	Future<Output = Result<HttpRequestBuilder, HttpException>>
+fn-bounds	plugin	PluginInstaller	on_response	1	F	Future<Output = Result<(), HttpException>>
+fn-bounds	plugin	PluginInstaller	on_send	1	F	Future<Output = Result<HttpResponse, HttpException>>
+fn-bounds	plugin	PluginInstaller	on_send_monitoring	1	F	Future<Output = Result<HttpResponse, HttpException>>
+fn-bounds	headers		parameters_of	2	N	AsRef<str>	V	AsRef<str>
+fn-bounds	client	HttpClient	plugin	1	P	HttpClientPlugin
+fn-bounds	client	HttpClient	plugin_of	1	P	HttpClientPlugin
+fn-bounds	attributes	Attributes	put	1	T	Send + Sync
+fn-bounds	plugin	PluginInstaller	validate_response	1	F	Future<Output = Result<(), HttpException>>
+fn-bounds	plugins::validator	HttpCallValidatorConfig	validate_response	1	F	Future<Output = Result<(), HttpException>>
+alias	CloseHook	Arc<dyn Fn() + Send + Sync>
+alias	FailureHook	Arc<dyn Fn(HttpException, HttpRequestBuilder) -> LocalBoxFuture<'static, Result<(), HttpException>> + Send + Sync>
+alias	MockRequestHandler	Arc<dyn Fn(HttpRequestData) -> LocalBoxFuture<'static, Result<HttpResponseData, HttpException>> + Send + Sync>
+alias	ProgressListener	Arc<dyn Fn(u64, Option<u64>) + Send + Sync>
+alias	ReadOpener	Arc<dyn Fn() -> std::io::Result<Box<dyn Read + Send>> + Send + Sync>
+alias	RequestBodyHook	Arc<dyn Fn(&HttpRequestBuilder, &TypedBody) -> Option<Result<OutgoingContent, HttpException>> + Send + Sync>
+alias	RequestDataHook	Arc<dyn Fn(&HttpRequestBuilder, &mut HttpRequestData) -> Result<(), HttpException> + Send + Sync>
+alias	RequestHook	Arc<dyn Fn(HttpClient, HttpRequestBuilder) -> LocalBoxFuture<'static, Result<HttpRequestBuilder, HttpException>> + Send + Sync>
+alias	ResponseBodyHook	Arc<dyn Fn(&HttpResponse, &TypeTarget, &[u8]) -> Option<Result<Box<dyn Any>, HttpException>> + Send + Sync>
+alias	ResponseHook	Arc<dyn Fn(HttpResponse) -> LocalBoxFuture<'static, Result<(), HttpException>> + Send + Sync>
+alias	SendHook	Arc<dyn Fn(Sender, HttpRequestBuilder) -> LocalBoxFuture<'static, Result<HttpResponse, HttpException>> + Send + Sync>
+thread-safe	HttpClientEngine
+thread-safe	Logger
+copy	ContentNegotiation
+copy	DefaultLogger
+copy	DefaultRequest
+copy	EmptyLogger
+copy	EngineCapabilities
+copy	HttpCallValidator
+copy	HttpRedirect
+copy	HttpRequestRetry
+copy	HttpRetryShouldRetryContext
+copy	HttpTimeout
+copy	LogLevel
+copy	Logging
+copy	RequestPhase
+copy	SimpleLogger
+copy	UserAgent
+package	AttributeKey
+package	Attributes
+package	Body
+package	ByteArrayContent
+package	ByteReadChannel
+package	ByteWriter
+package	CancelToken
+package	CloseHook
+package	ContentConverterRegistration
+package	ContentNegotiation
+package	ContentNegotiationConfig
+package	ContentType
+package	DOWNLOAD_PROGRESS
+package	DefaultLogger
+package	DefaultRequest
+package	DefaultRequestConfig
+package	EXPECT_SUCCESS
+package	EmptyLogger
+package	EngineCapabilities
+package	FailureHook
+package	FormBuilder
+package	FormDataContent
+package	FormValue
+package	HeaderValueParam
+package	HttpCallValidator
+package	HttpCallValidatorConfig
+package	HttpClient
+package	HttpClientConfig
+package	HttpClientEngine
+package	HttpClientPlugin
+package	HttpException
+package	HttpHeaders
+package	HttpMethod
+package	HttpProtocolVersion
+package	HttpRedirect
+package	HttpRedirectConfig
+package	HttpRequest
+package	HttpRequestBuilder
+package	HttpRequestData
+package	HttpRequestRetry
+package	HttpRequestRetryConfig
+package	HttpResponse
+package	HttpResponseData
+package	HttpRetryDelayContext
+package	HttpRetryModifyRequestContext
+package	HttpRetryShouldRetryContext
+package	HttpStatement
+package	HttpStatusCode
+package	HttpTimeout
+package	HttpTimeoutConfig
+package	INFINITE_TIMEOUT_MS
+package	InputProvider
+package	IntoBody
+package	LocalBoxFuture
+package	LocalFileContent
+package	LogLevel
+package	Logger
+package	Logging
+package	LoggingConfig
+package	MAX_REDIRECTS
+package	MockContent
+package	MockEngine
+package	MockEngineConfig
+package	MockRequestHandler
+package	MockResponse
+package	MultiPartFormDataContent
+package	OutgoingContent
+package	PART_SIZE
+package	PartData
+package	PluginInstaller
+package	ProgressListener
+package	RETRY
+package	ReadOpener
+package	RequestBodyHook
+package	RequestDataHook
+package	RequestHook
+package	RequestPhase
+package	ResponseBodyHook
+package	ResponseHook
+package	SendHook
+package	Sender
+package	SimpleLogger
+package	TIMEOUT
+package	TextContent
+package	TypeTarget
+package	TypedBody
+package	UPLOAD_PROGRESS
+package	URLBuilder
+package	URLProtocol
+package	Url
+package	UrlArg
+package	UserAgent
+package	UserAgentConfig
+package	accept
+package	addBlock
+package	addHandler
+package	allowInsecureHttp
+package	append
+package	appendPart
+package	appendPathSegments
+package	appendWithHeaders
+package	apply
+package	applyTo
+package	availableForRead
+package	basicAuth
+package	bearerAuth
+package	body
+package	bodyAsBytes
+package	bodyAsChannel
+package	bodyAsText
+package	bodyBytes
+package	bodyText
+package	build
+package	buildString
+package	bytes
+package	cancel
+package	capabilities
+package	charset
+package	client
+package	close
+package	computeIfAbsent
+package	constantDelay
+package	contains
+package	contentLength
+package	contentType
+package	contentTypeOf
+package	copyTo
+package	decodeJson
+package	decodeText
+package	decodeUrlPart
+package	decodeUrlQueryComponent
+package	defaultForFile
+package	defaultRequest
+package	delay
+package	delayMillis
+package	delete
+package	description
+package	discard
+package	encode
+package	encodeJson
+package	encodeUrlParameter
+package	encodeUrlPath
+package	encodeUrlPathPart
+package	encodedPathAndQuery
+package	engine
+package	escapeIfNeeded
+package	execute
+package	expectSuccess
+package	exponentialDelay
+package	fail
+package	fetchResponse
+package	filter
+package	followRedirects
+package	formData
+package	formUrlEncode
+package	fragment
+package	fullPath
+package	generateBoundary
+package	get
+package	handleResponseExceptionWithRequest
+package	head
+package	header
+package	headers
+package	headersOf
+package	host
+package	hostWithPort
+package	httpResponseValidator
+package	install
+package	intoBody
+package	intoChannel
+package	isCancelled
+package	isClosed
+package	isClosedForRead
+package	isEmpty
+package	isInstalled
+package	isReaderGone
+package	isRelative
+package	isRepeatable
+package	isSaved
+package	isSecure
+package	isSuccess
+package	isTimeout
+package	isWebsocket
+package	json
+package	jsonFor
+package	kotlinClass
+package	log
+package	logger
+package	matches
+package	matchesStr
+package	method
+package	modifyRequest
+package	name
+package	names
+package	noRetry
+package	onCallFailure
+package	onCancel
+package	onClose
+package	onDownload
+package	onRequest
+package	onRequestData
+package	onResponse
+package	onSend
+package	onSendMonitoring
+package	onUpload
+package	options
+package	parameter
+package	parameters
+package	parametersOf
+package	patch
+package	path
+package	pathSegments
+package	plugin
+package	pluginOf
+package	port
+package	post
+package	prepare
+package	prepareGet
+package	prepareHead
+package	preparePost
+package	preparePut
+package	prepareRequest
+package	prepareRequestWith
+package	put
+package	putMissing
+package	readAvailable
+package	readFully
+package	readRemaining
+package	remove
+package	request
+package	requestHistory
+package	requestWith
+package	respond
+package	respondBadRequest
+package	respondError
+package	respondOk
+package	response
+package	responseHistory
+package	retry
+package	retryIf
+package	retryOnException
+package	retryOnExceptionIf
+package	retryOnExceptionOrServerErrors
+package	retryOnServerErrors
+package	sameOrigin
+package	sanitizeHeader
+package	setBody
+package	submitForm
+package	submitFormWithBinaryData
+package	takeFrom
+package	takeFromUrl
+package	throw
+package	timeout
+package	toBuilder
+package	toByteArray
+package	totalBytesRead
+package	transformRequestBody
+package	transformResponseBody
+package	uploadListener
+package	url
+package	urlWith
+package	userAgent
+package	validateResponse
+package	value
+package	withCharset
+package	withContentType
+package	withParameter
+package	withoutParameters
+package	write
+package	writeBlocking
+package	writeNow
+outside	AttributeKey	
+outside	Attributes	
+outside	Body	
+outside	ByteArrayContent	
+outside	ByteReadChannel	
+outside	ByteWriter	
+outside	CancelToken	
+outside	ContentConverterRegistration	plugins::content_negotiation
+outside	ContentNegotiation	plugins::content_negotiation
+outside	ContentNegotiationConfig	plugins::content_negotiation
+outside	DOWNLOAD_PROGRESS	
+outside	DefaultLogger	plugins::logging
+outside	DefaultRequest	plugins::default_request
+outside	DefaultRequestBuilder	plugins::default_request
+outside	DefaultRequestConfig	plugins::default_request
+outside	EXPECT_SUCCESS	
+outside	EmptyLogger	plugins::logging
+outside	EngineCapabilities	engine
+outside	FormBuilder	
+outside	FormDataContent	
+outside	FormValue	
+outside	HeaderValueParam	
+outside	HttpCallValidator	plugins::validator
+outside	HttpCallValidatorConfig	plugins::validator
+outside	HttpClient	
+outside	HttpClientConfig	
+outside	HttpClientEngine	engine
+outside	HttpClientPlugin	
+outside	HttpException	
+outside	HttpHeaders	
+outside	HttpMethod	
+outside	HttpProtocolVersion	
+outside	HttpRedirect	plugins::redirect
+outside	HttpRedirectConfig	plugins::redirect
+outside	HttpRequest	
+outside	HttpRequestBuilder	
+outside	HttpRequestData	
+outside	HttpRequestRetry	plugins::retry
+outside	HttpRequestRetryConfig	plugins::retry
+outside	HttpResponse	
+outside	HttpResponseData	
+outside	HttpRetryDelayContext	plugins::retry
+outside	HttpRetryModifyRequestContext	plugins::retry
+outside	HttpRetryShouldRetryContext	plugins::retry
+outside	HttpStatement	
+outside	HttpStatusCode	
+outside	HttpTimeout	plugins::timeout
+outside	HttpTimeoutConfig	plugins::timeout
+outside	INFINITE_TIMEOUT_MS	plugins::timeout
+outside	InputProvider	
+outside	IntoBody	
+outside	LocalBoxFuture	
+outside	LocalFileContent	
+outside	LogLevel	plugins::logging
+outside	Logger	plugins::logging
+outside	Logging	plugins::logging
+outside	LoggingConfig	plugins::logging
+outside	MAX_REDIRECTS	plugins::redirect
+outside	MockContent	engine::mock
+outside	MockEngine	engine::mock
+outside	MockEngineConfig	engine::mock
+outside	MockRequestHandler	engine::mock
+outside	MockResponse	engine::mock
+outside	MultiPartFormDataContent	
+outside	OutgoingContent	
+outside	PART_SIZE	
+outside	PartData	
+outside	PluginInstaller	
+outside	ProgressListener	
+outside	RETRY	plugins::retry
+outside	ReadOpener	
+outside	RequestPhase	
+outside	Sender	
+outside	SimpleLogger	plugins::logging
+outside	TIMEOUT	
+outside	TextContent	
+outside	TypeTarget	
+outside	TypedBody	
+outside	UPLOAD_PROGRESS	
+outside	URLBuilder	
+outside	URLProtocol	
+outside	Url	
+outside	UrlArg	
+outside	UserAgent	plugins::user_agent
+outside	UserAgentConfig	plugins::user_agent
+outside	decode_text	
+outside	decode_url_part	
+outside	decode_url_query_component	
+outside	default_for_file	
+outside	encode_url_parameter	
+outside	encode_url_path	
+outside	encode_url_path_part	
+outside	escape_if_needed	
+outside	form_data	
+outside	form_url_encode	
+outside	generate_boundary	
+outside	headers	
+outside	headers_of	
+outside	parameters	
+outside	parameters_of	
+outside	respond	engine::mock
+outside	respond_bad_request	engine::mock
+outside	respond_error	engine::mock
+outside	respond_ok	engine::mock

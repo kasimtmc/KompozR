@@ -82,6 +82,7 @@ library media-control media-control kompoz_media_control kompoz_media_session
 library secrets secrets kompoz_secrets
 library datastore datastore kompoz_datastore
 library json json kompoz_json
+library http http kompoz_http
 library folder-watch folder-watch kompoz_folder_watch
 library storage-volumes storage-volumes kompoz_storage_volumes
 library broadcast broadcast kompoz_broadcast
@@ -110,6 +111,9 @@ pick Alignment kompoz_ui Alignment
 # `AudioProcessor.AudioFormat`, Kotlin's nested name)
 pick AudioFormat kompoz_audio AudioFormat
 pick Canvas kompoz_ui draw::Canvas
+# (Compose's `androidx.compose.ui.autofill.ContentType`, the UI's semantics'; Ktor's `io.ktor.http.ContentType` by
+# its import, `import io.ktor.http.*`)
+pick ContentType kompoz_ui semantics::ContentType
 pick Composition kompoz_runtime Composition
 pick Content kompoz_runtime Content
 pick Contrast kompoz_media_effect Contrast
@@ -201,6 +205,9 @@ by-import Element
 by-import Input
 # (Nucleus's `MediaInfo`, the media engine's, and the UI's media query's: KompozR's host info; Compose has neither)
 by-import MediaInfo
+# (stage 20 H2: Ktor's `io.ktor.client.statement.HttpResponse`, kompoz-http's, and the media engine's own HTTP answer;
+# Compose has neither: by `import io.ktor.client.statement.*` or the engine's)
+by-import HttpResponse
 # (stage 20, the media-codecs unit: the codecs' contract's PCM layout, sound decoder and video decoder — what a codec
 # library gives the engine — beside the media engine's export's PCM format and video decoder and its own sound
 # decoder over the codec libraries; Compose has none: by `import dev.kompozr.media.codec.…` or the engine's)

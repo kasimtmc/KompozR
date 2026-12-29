@@ -9051,7 +9051,6 @@ outside	CompositionLocalConsumerModifierNode	modifier
 outside	ConfigurationValues	configuration
 outside	ContentDataType	semantics
 outside	ContentDrawScope	draw
-outside	ContentType	semantics
 outside	CoreSemanticsModifierNode	semantics
 outside	CornerRadii	graphics_context
 outside	DateUtils	text_format

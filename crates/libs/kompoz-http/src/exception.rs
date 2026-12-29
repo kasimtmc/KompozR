@@ -1,0 +1,188 @@
+//! What goes wrong: Ktor's client exceptions as one value, [`HttpException`]; thrown as the Kotlin exception each is
+//! in Kotlin syntax.
+
+use crate::method::HttpMethod;
+use crate::response::HttpResponse;
+use kompoz_json::SerializationException;
+use std::fmt;
+use std::rc::Rc;
+
+/// Why a call failed: Ktor's exceptions (`ClientRequestException`, `HttpRequestTimeoutException` …), as a value. The
+/// response ones carry the response, its body read (as Ktor's `ResponseException` does: `e.response.bodyAsText()`).
+#[derive(Clone, Debug)]
+pub enum HttpException {
+    /// A 4xx answer with `expect_success` (Ktor's `ClientRequestException`).
+    ClientRequest(Box<HttpResponse>),
+    /// A 5xx answer with `expect_success` (Ktor's `ServerResponseException`).
+    ServerResponse(Box<HttpResponse>),
+    /// A 3xx answer not followed, with `expect_success` (Ktor's `RedirectResponseException`).
+    RedirectResponse(Box<HttpResponse>),
+    /// The whole exchange took longer than its request timeout (Ktor's `HttpRequestTimeoutException`).
+    RequestTimeout,
+    /// No connection within the connect timeout (Ktor's `ConnectTimeoutException`).
+    ConnectTimeout,
+    /// Nothing either way for the socket timeout (Ktor's `SocketTimeoutException`).
+    SocketTimeout,
+    /// An `http://` URL (or a redirect to one) of a client without `allow_insecure_http` (KompozR's: HTTPS only
+    /// unless asked); the URL.
+    InsecureUrl(String),
+    /// A method the platform's client can't send (Ktor's `UnsupportedOperationException`): PATCH through Android's
+    /// HttpURLConnection.
+    UnsupportedMethod(HttpMethod),
+    /// A body that couldn't be written as JSON or read back as its type (kotlinx's `SerializationException`, through
+    /// `ContentNegotiation`).
+    Serialization(SerializationException),
+    /// A body asked for as a type nothing installed reads, or sent as one nothing writes (Ktor's
+    /// `NoTransformationFoundException`: no `ContentNegotiation`, or none for the body's content type).
+    NoTransformationFound(String),
+    /// No connection (DNS, refused, TLS), or the connection dropped (Ktor's `IOException`s); what was said.
+    Io(String),
+    /// No engine for the platform's requests: no libcurl on this Linux, a platform with no client (KompozR's).
+    NoEngine(String),
+    /// The call was cancelled: its coroutine, or the client closed while it ran (Kotlin's `CancellationException`).
+    Cancelled,
+    /// Not a URL, or a relative one with no `DefaultRequest` to resolve it (Ktor's `URLParserException`).
+    UrlParser(String),
+    /// More redirects than a request follows, 20 (Ktor's `SendCountExceedException`).
+    TooManyRedirects,
+    /// A call of a client that was closed (Ktor's `ClientEngineClosedException`).
+    EngineClosed,
+    /// A request that can't be sent as it is (Ktor's `IllegalArgumentException`): a header the engine writes
+    /// itself, a name or value with a line end, a per-request `timeout` without `HttpTimeout` installed.
+    IllegalArgument(String),
+}
+
+impl HttpException {
+    /// The response of a response exception ([`ClientRequest`](Self::ClientRequest),
+    /// [`ServerResponse`](Self::ServerResponse), [`RedirectResponse`](Self::RedirectResponse); Ktor's
+    /// `ResponseException.response`).
+    pub fn response(&self) -> Option<&HttpResponse> {
+        match self {
+            HttpException::ClientRequest(r) | HttpException::ServerResponse(r) | HttpException::RedirectResponse(r) => {
+                Some(r)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether it is one of the timeouts (what `HttpRequestRetry`'s `retry_on_timeout` takes).
+    pub fn is_timeout(&self) -> bool {
+        matches!(self, HttpException::RequestTimeout | HttpException::ConnectTimeout | HttpException::SocketTimeout)
+    }
+
+    /// Its Kotlin exception's class (`ClientRequestException` …).
+    pub fn kotlin_class(&self) -> &'static str {
+        match self {
+            HttpException::ClientRequest(_) => "ClientRequestException",
+            HttpException::ServerResponse(_) => "ServerResponseException",
+            HttpException::RedirectResponse(_) => "RedirectResponseException",
+            HttpException::RequestTimeout => "HttpRequestTimeoutException",
+            HttpException::ConnectTimeout => "ConnectTimeoutException",
+            HttpException::SocketTimeout => "SocketTimeoutException",
+            HttpException::InsecureUrl(_) => "InsecureHttpException",
+            HttpException::UnsupportedMethod(_) => "UnsupportedOperationException",
+            HttpException::Serialization(_) => "SerializationException",
+            HttpException::NoTransformationFound(_) => "NoTransformationFoundException",
+            HttpException::Io(_) => "IOException",
+            HttpException::NoEngine(_) => "NoHttpEngineException",
+            HttpException::Cancelled => "CancellationException",
+            HttpException::UrlParser(_) => "URLParserException",
+            HttpException::TooManyRedirects => "SendCountExceedException",
+            HttpException::EngineClosed => "ClientEngineClosedException",
+            HttpException::IllegalArgument(_) => "IllegalArgumentException",
+        }
+    }
+
+    /// The standard exception class its Kotlin one derives from (what a `catch (e: IOException)` takes).
+    fn kotlin_base(&self) -> &'static str {
+        match self {
+            HttpException::RequestTimeout
+            | HttpException::ConnectTimeout
+            | HttpException::SocketTimeout
+            | HttpException::Io(_) => "IOException",
+            HttpException::UnsupportedMethod(_) | HttpException::NoTransformationFound(_) => {
+                "UnsupportedOperationException"
+            }
+            HttpException::Serialization(_) | HttpException::IllegalArgument(_) => "IllegalArgumentException",
+            _ => "IllegalStateException",
+        }
+    }
+
+    /// Thrown as its Kotlin exception (a panic the Kotlin syntax's `catch` and `kompoz_runtime::kt::catching` take
+    /// back as it, this exception its object): what the Kotlin syntax's calls do with it.
+    pub fn throw(self) -> ! {
+        let class = self.kotlin_class();
+        let base = self.kotlin_base();
+        let message = self.to_string();
+        kompoz_runtime::kt::throw(kompoz_runtime::kt::Throwable::of_object(
+            class,
+            base,
+            Some(message),
+            None,
+            Rc::new(self),
+        ))
+    }
+}
+
+/// A response exception's text (Ktor's: the request's method and URL, the status, the body's text).
+fn response_text(f: &mut fmt::Formatter<'_>, lead: &str, r: &HttpResponse, mid: &str) -> fmt::Result {
+    let text = r.cached_text();
+    write!(f, "{lead}({} {}){mid} {}. Text: \"{text}\"", r.request.method, r.request.url, r.status)
+}
+
+impl fmt::Display for HttpException {
+    /// As Ktor's exceptions say it.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            HttpException::ClientRequest(r) => response_text(f, "Client request", r, " invalid:"),
+            HttpException::ServerResponse(r) => response_text(f, "Server error", r, ":"),
+            HttpException::RedirectResponse(r) => response_text(f, "Unhandled redirect", r, ". Status:"),
+            HttpException::RequestTimeout => f.write_str("Request timeout has expired"),
+            HttpException::ConnectTimeout => f.write_str("Connect timeout has expired"),
+            HttpException::SocketTimeout => f.write_str("Socket timeout has expired"),
+            HttpException::InsecureUrl(url) => {
+                write!(f, "Plain HTTP is not allowed ({url}): HTTPS only, unless the client sets allow_insecure_http")
+            }
+            HttpException::UnsupportedMethod(m) => write!(f, "The platform's HTTP client can't send {m}"),
+            HttpException::Serialization(e) => write!(f, "{}", e.message()),
+            HttpException::NoTransformationFound(why) => f.write_str(why),
+            HttpException::Io(why) => f.write_str(why),
+            HttpException::NoEngine(why) => write!(f, "No HTTP engine: {why}"),
+            HttpException::Cancelled => f.write_str("The call was cancelled"),
+            HttpException::UrlParser(why) => f.write_str(why),
+            HttpException::TooManyRedirects => f.write_str(
+                "Max send count 20 exceeded. Consider increasing the property maxSendCount if more is required.",
+            ),
+            HttpException::EngineClosed => f.write_str("Client already closed"),
+            HttpException::IllegalArgument(why) => f.write_str(why),
+        }
+    }
+}
+
+impl std::error::Error for HttpException {}
+
+impl From<SerializationException> for HttpException {
+    fn from(e: SerializationException) -> HttpException {
+        HttpException::Serialization(e)
+    }
+}
+
+impl From<kompoz_platform_sys::http::HttpError> for HttpException {
+    /// The core layer's failure as Ktor's exception.
+    fn from(e: kompoz_platform_sys::http::HttpError) -> HttpException {
+        use kompoz_platform_sys::http::HttpError;
+        match e {
+            HttpError::NoClient(why) => HttpException::NoEngine(why),
+            HttpError::Insecure(url) => HttpException::InsecureUrl(url),
+            HttpError::UnsupportedMethod(m) => HttpException::UnsupportedMethod(HttpMethod::parse(&m)),
+            HttpError::Connect(why) => HttpException::Io(why),
+            HttpError::ConnectTimeout => HttpException::ConnectTimeout,
+            HttpError::SocketTimeout => HttpException::SocketTimeout,
+            HttpError::RequestTimeout => HttpException::RequestTimeout,
+            HttpError::TooManyRedirects => HttpException::TooManyRedirects,
+            HttpError::Cancelled => HttpException::Cancelled,
+            HttpError::Body(why) => HttpException::Io(why),
+            HttpError::Other(why) => HttpException::Io(why),
+        }
+    }
+}

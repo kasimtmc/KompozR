@@ -203,6 +203,9 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-folder-watch", &[Linux, Windows, Macos, Android]),
     ("kompoz-gpu-gles", &[Linux, Android, Web]),
     ("kompoz-haptics", &[Linux, Macos, Android, Web]),
+    // (stage 20 H2: its platform engine is each OS's client in the core, its tests run against it on each; fetch on
+    // the web)
+    ("kompoz-http", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-audio", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-lsp", &[Linux, Windows, Macos, Android]),
     ("kompoz-media", &[Linux, Windows, Macos, Android, Web]),
