@@ -17,6 +17,19 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::plugins::cookies::RequestCredentials;
+    impl ::kompoz_runtime::kt::KtToString for RequestCredentials {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::OMIT => "OMIT",
+                Self::SAME_ORIGIN => "SAME_ORIGIN",
+                Self::INCLUDE => "INCLUDE",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::plugins::logging::LogLevel;
     impl ::kompoz_runtime::kt::KtToString for LogLevel {
         fn kt_write(&self, out: &mut String) {
@@ -33,5 +46,7 @@ const _: () = {
 
 // The crate's types Kotlin names otherwise than Rust: what a value's `::class` names.
 ::kompoz_runtime::kt_renamed!(
+    "AuthPlugin" => "Auth",
     "DefaultRequestBuilder" => "DefaultRequest.DefaultRequestBuilder",
+    "HttpCookiesPlugin" => "HttpCookies",
 );

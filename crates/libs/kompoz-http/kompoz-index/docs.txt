@@ -3,7 +3,10 @@ kompoz-docs-index 1.1
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_http
 doc	plugins::logging	LogLevel	ALL	The request and answer lines, the headers and the bodies.
+doc	plugins::auth		AUTH_CIRCUIT_BREAKER	A request that answers no challenge itself: a refresh's own request, or one already sent again with credentials (Ktor's `AuthCircuitBreaker`).
+doc	plugins::cookies	AcceptAllCookiesStorage	new	An empty storage on the wall clock (Ktor's `AcceptAllCookiesStorage()`).
 doc	content_type	ContentType	Any	`*/*` (Ktor's `ContentType.Any`).
+doc	plugins::cookies::cookie	CookieEncoding	BASE64_ENCODING	Base64.
 doc	plugins::logging	LogLevel	BODY	The lines and the bodies.
 doc	plugin	RequestPhase	Before	First (`DefaultRequest`: the URL resolved, the default headers).
 doc	forms	PartData	BinaryItem	Bytes (Ktor's `PartData.BinaryItem` of a byte array).
@@ -13,17 +16,23 @@ doc	exception	HttpException	Cancelled	The call was cancelled: its coroutine, or 
 doc	content	OutgoingContent	Channel	A channel's bytes, sent once (Ktor's `ReadChannelContent`).
 doc	exception	HttpException	ClientRequest	A 4xx answer with `expectSuccess` (Ktor's `ClientRequestException`).
 doc	exception	HttpException	ConnectTimeout	No connection within the connect timeout (Ktor's `ConnectTimeoutException`).
+doc	plugins::cookies	ConstantCookiesStorage	new	The storage of `cookies` (Ktor's `ConstantCookiesStorage(vararg cookies)`).
 doc	content	Body	Content	Content the engine sends as it is (a text's and bytes' type is the request's `Content-Type`, else `text/plain; charset=UTF-8` and `application/octet-stream`).
 doc	content_type	ContentType	new	`content_type/content_subtype` with `parameters`.
+doc	plugins::cookies::cookie	Cookie	new	`name=value` of no attribute, its value percent-encoded as it is sent (Ktor's `Cookie(name, value)`).
 doc	method	HttpMethod	DEFAULT_METHODS	The methods Ktor names (its `DefaultMethods`).
 doc	request		DOWNLOAD_PROGRESS	A request's download listener (Ktor's `DownloadProgressListenerAttributeKey`).
+doc	plugins::cookies::cookie	CookieEncoding	DQUOTES	In double quotes (a server's quoted value: its value without them, sent back with them).
 doc	request		EXPECT_SUCCESS	A request's own `expectSuccess` (Ktor's `ExpectSuccessAttributeKey`).
 doc	content	Body	Empty	None set.
 doc	exception	HttpException	EngineClosed	A call of a client that was closed (Ktor's `ClientEngineClosedException`).
+doc	plugins::cookies		FETCH_CREDENTIALS	A request's own `RequestCredentials` (the web's `fetch`).
 doc	forms	PartData	FormItem	A field's text (Ktor's `PartData.FormItem`).
+doc	plugins::cookies::date	GMTDate	new	The moment `timestamp` milliseconds after the Unix epoch, now where none is given (Ktor's `GMTDate(timestamp)`).
 doc	plugins::logging	LogLevel	HEADERS	The lines and the headers (the default).
 doc	client	HttpClient	new	A client of the platform's engine (the core HTTP layer's client natively, `fetch` on the web), configured by `block` (Ktor's `HttpClient { … }`).
 doc	status	HttpStatusCode	new	A status of `value` saying `description`.
+doc	plugins::cookies	RequestCredentials	INCLUDE	To every origin (the server must allow it: `Access-Control-Allow-Credentials`).
 doc	plugins::timeout		INFINITE_TIMEOUT_MS	Ktor's `HttpTimeoutConfig.INFINITE_TIMEOUT_MS`: no timeout.
 doc	plugins::logging	LogLevel	INFO	The request's URL and method, the answer's status.
 doc	exception	HttpException	IllegalArgument	A request that can't be sent as it is (Ktor's `IllegalArgumentException`): a header the engine writes itself, a name or value with a line end, a per-request `timeout` without `HttpTimeout` installed.
@@ -40,14 +49,20 @@ doc	plugins::logging	LogLevel	NONE	Nothing.
 doc	content	OutgoingContent	NoContent	None (Ktor's `EmptyContent`).
 doc	exception	HttpException	NoEngine	No engine for the platform's requests: no libcurl on this Linux, a platform with no client (KompozR's).
 doc	exception	HttpException	NoTransformationFound	A body asked for as a type nothing installed reads, or sent as one nothing writes (Ktor's `NoTransformationFoundException`: no `ContentNegotiation`, or none for the body's content type).
+doc	plugins::cookies	RequestCredentials	OMIT	Never.
 doc	method	HttpMethod	Other	Any other token (`PROPFIND`, `QUERY` …), sent as it is (Ktor's `HttpMethod(value)`).
 doc	channel		PART_SIZE	The size of a part an engine hands over at most (what `readAvailable` reads at a time by default).
+doc	plugins::auth::header	HttpAuthHeader	Parameterized	A scheme and its parameters in order, their values unquoted (Ktor's `HttpAuthHeader.Parameterized`).
+doc	plugins::cookies::persistent	PersistentCookiesStorage	new	The storage kept in the app's preferences store `name` (`preferencesDataStore(name)`): the same storage each time it is asked for by that name.
+doc	plugins::cookies::cookie	CookieEncoding	RAW	As it is (what a server's cookie is, sent back as it came).
 doc	plugins::retry		RETRY	A request's own retry config (Ktor's `HttpRequestRetry`'s `RetryOptions` attribute: `retry { }`).
 doc	content	OutgoingContent	Read	Bytes read as they are sent, opened again where it is sent again (Ktor's `ReadChannelContent` of a file, `LocalFileContent`; a multipart form with a file's part).
 doc	exception	HttpException	RedirectResponse	A 3xx answer not followed, with `expectSuccess` (Ktor's `RedirectResponseException`).
 doc	exception	HttpException	RequestTimeout	The whole exchange took longer than its request timeout (Ktor's `HttpRequestTimeoutException`).
+doc	plugins::cookies	RequestCredentials	SAME_ORIGIN	To the page's own origin only (Fetch's default).
 doc	exception	HttpException	Serialization	A body that couldn't be written as JSON or read back as its type (kotlinx's `kotlinx.serialization.SerializationException`, through `ContentNegotiation`).
 doc	exception	HttpException	ServerResponse	A 5xx answer with `expectSuccess` (Ktor's `ServerResponseException`).
+doc	plugins::auth::header	HttpAuthHeader	Single	A scheme and one value (Ktor's `HttpAuthHeader.Single`: `Bearer abc`, `Negotiate …`).
 doc	exception	HttpException	SocketTimeout	Nothing either way for the socket timeout (Ktor's `SocketTimeoutException`).
 doc	plugin	RequestPhase	State	The request's state (`UserAgent`, cookies, `Accept-Charset`).
 doc	request		TIMEOUT	A request's own timeouts (`timeout { }`; Ktor's `HttpTimeoutCapability`'s).
@@ -59,14 +74,22 @@ doc	content	TypedBody	new	`value` to be written by a converter.
 param	value	to be written by a converter
 doc	headers	HttpHeaders	UNSAFE_HEADERS_LIST	The headers the engine writes itself, never a request's own (Ktor's `UnsafeHeadersList`; `Content-Type` is the body's, taken from the request's headers as it is sent).
 doc	request		UPLOAD_PROGRESS	A request's upload listener (Ktor's `UploadProgressListenerAttributeKey`).
+doc	plugins::cookies::cookie	CookieEncoding	URI_ENCODING	Percent-encoded, every byte but letters and digits (Ktor's default for a cookie of the app's own).
 doc	exception	HttpException	UnsupportedMethod	A method the platform's client can't send (Ktor's `UnsupportedOperationException`): PATCH through Android's HttpURLConnection.
 doc	exception	HttpException	UrlParser	Not a URL, or a relative one with no `DefaultRequest` to resolve it (Ktor's `URLParserException`).
 doc	request	HttpRequestBuilder	accept	`Accept: content_type` added (Ktor's `accept(type)`).
 doc	plugins::default_request	DefaultRequestConfig	add_block	`block` run for each request (after the blocks before it).
 param	block	run for each request (after the blocks before it)
+doc	plugins::cookies		add_cookie	`cookie`, from an answer of `requestUrl`, kept where the storage's rules take it (Ktor's `addCookie`).
 doc	engine::mock	MockEngineConfig	add_handler	`handler` added (Ktor's `addHandler { request -> … }`).
 param	handler	added (Ktor's `addHandler { request -> … }`)
+doc	plugins::auth		add_request_headers	Its credentials added to `request`, for the challenge `authHeader` where there was one (Ktor's `addRequestHeaders`).
+doc	plugins::auth::digest	DigestAuthConfig	algorithm_name	The algorithm where a challenge names none (Ktor's `algorithmName`, `MD5`).
 doc	plugins::redirect	HttpRedirectConfig	allow_https_downgrade	An `https` → `http` hop followed (false; it needs `allowInsecureHttp` too).
+doc	plugins::auth		allow_insecure	Whether it may send its credentials over plain `http://` (KompozR's: false, https only).
+doc	plugins::auth::basic	BasicAuthConfig	allow_insecure	Whether it may send its credentials over plain `http://` (KompozR's: false).
+doc	plugins::auth::bearer	BearerAuthConfig	allow_insecure	Whether it may send its tokens over plain `http://` (KompozR's: false).
+doc	plugins::auth::digest	DigestAuthConfig	allow_insecure	Whether it may send its credentials over plain `http://` (KompozR's: false).
 doc	client	HttpClient	allow_insecure_http	Whether `allowInsecureHttp` is set.
 doc	client	HttpClientConfig	allow_insecure_http	Whether `http://` (and `ws://`) URLs may be used (KompozR's: false, HTTPS only; Ktor's engines allow both). A client for a device on the LAN sets it.
 doc	plugin	PluginInstaller	allow_insecure_http	Whether the client allows plain HTTP (`allowInsecureHttp`).
@@ -79,8 +102,13 @@ doc	plugins::default_request	DefaultRequestConfig	apply	`block` run for each req
 param	block	run for each request (Ktor's `defaultRequest { }`'s block)
 doc	request	HttpRequestBuilder	apply	The Kotlin block: `block` changes it (Ktor's `client.get(url) { … }`).
 doc	request	HttpStatement	apply	The Kotlin block: `block` changes its request (Ktor's `client.prepareGet(url) { … }`).
+doc	plugins::auth	HttpClient	auth_provider	The client's provider of type `P`, if its `Auth` has one (Ktor's `authProvider < T > Unit`): `client.authProvider<BearerAuthProvider>().map({ p -> p.clearToken() })` after logging out.
+doc	plugins::auth	HttpClient	auth_providers	The client's providers (Ktor's `authProviders`).
+doc	plugins::auth::header	HttpAuthHeader	auth_scheme	Its scheme as it was written (Ktor's `authScheme`).
 doc	channel	ByteReadChannel	available_for_read	How many bytes can be read now without waiting (Ktor's `availableForRead`).
+doc	plugins::auth	AuthConfig	basic	A basic provider set up by `block` (Ktor's `basic { }`).
 doc	request	HttpRequestBuilder	basic_auth	`Authorization: Basic …` of `username` and `password` (Ktor's `basicAuth`).
+doc	plugins::auth	AuthConfig	bearer	A bearer provider set up by `block` (Ktor's `bearer { }`).
 doc	request	HttpRequestBuilder	bearer_auth	`Authorization: Bearer token` (Ktor's `bearerAuth`).
 doc	request	HttpRequestBuilder	body	Its body as set.
 doc	request	HttpStatement	body	Sent, its body read as `T` (Ktor's `HttpStatement.body < T > Unit`).
@@ -105,11 +133,15 @@ doc	plugins::retry	HttpRetryModifyRequestContext	cause	The failure retried, wher
 doc	content_type	ContentType	charset	Its `charset` parameter (Ktor's `charset()`).
 doc	response	HttpResponse	charset	Its body's charset: its `Content-Type`'s, else UTF-8 (Ktor's `HttpPlainText`'s fallback).
 doc	plugins::redirect	HttpRedirectConfig	check_http_method	Only GET and HEAD followed (true).
+doc	plugins::auth::basic	BasicAuthProvider	clear_token	The cached credentials dropped: the next request asks for them again (Ktor's `clearToken()`).
+doc	plugins::auth::bearer	BearerAuthProvider	clear_token	The cached tokens dropped: the next request loads them again (Ktor's `clearToken()`; after logging out).
+doc	plugins::auth::digest	DigestAuthProvider	clear_token	The cached credentials and the last challenge dropped (Ktor's `clearToken()`).
 doc	plugin	Sender	client	The client sending.
 doc	response	HttpResponse	client	The client that made it (Ktor's `call.client`).
 doc	channel	ByteWriter	close	The end: the reader reads what is left, then none.
 doc	client	HttpClient	close	Closed (Ktor's `close()`): new calls fail (`EngineClosed`), running ones are cancelled, the engine and the plugins closed.
 doc	engine		close	Closed with its client (Ktor's `close`).
+doc	plugins::cookies		close	Closed with its client (Ktor's `close`).
 doc	attributes	Attributes	compute_if_absent	The value under `key`, put there by `make` first where there is none (Ktor's `computeIfAbsent`).
 doc	engine::mock	MockEngine	config	An engine configured by `block` (Ktor's `MockEngine.config { addHandler { … } }`).
 doc	plugins::timeout	HttpTimeoutConfig	connect_timeout_millis	Connecting.
@@ -123,23 +155,35 @@ doc	forms	FormDataContent	content_type	Its type (Ktor's: `application/x-www-form
 doc	request	HttpRequestBuilder	content_type	Its body's type (Ktor's `contentType(type)`: the `Content-Type` header).
 doc	response	HttpResponse	content_type	Its body's type (Ktor's `contentType()`).
 doc	request	HttpRequestBuilder	content_type_of	The type of its body as set, if one is.
+doc	plugins::cookies	HttpClient	cookies	The cookies a request to `url` would send (Ktor's `client.cookies(urlString)`): none where the client has no `HttpCookies` or `url` isn't one.
+doc	plugins::cookies	HttpClient	cookies_of	The cookies a request to `url` would send (Ktor's `client.cookies(url: Url)`).
 doc	channel	ByteReadChannel	copy_to	Everything left written to `out` (Ktor's `copyTo(OutputStream)`): how many bytes.
 doc	url	URLProtocol	create_or_default	The protocol named `name` (any case; Ktor's `createOrDefault`: the known ones with their ports, another with none, 0).
+doc	plugins::auth::basic	BasicAuthConfig	credentials	Where the user and password come from (Ktor's `credentials { }`): cached until `clearToken()`.
+doc	plugins::auth::digest	DigestAuthConfig	credentials	Where the user and password come from (Ktor's `credentials { }`): cached until `clearToken()`.
+doc	plugins::cookies	DefaultRequestBuilder	credentials	The web's `fetch` credentials of every request that sets none (`HttpRequestBuilder.credentials`): a client's `defaultRequest { credentials(INCLUDE) }`.
+doc	plugins::cookies	HttpRequestBuilder	credentials	Whether the web's `fetch` sends the browser's cookies with this request (Fetch's `credentials`): Ktor's `fetchOptions { credentials = … }`. Natively it changes nothing.
+doc	plugins::cookies::date	GMTDate	day_of_year	The day of the year, from 1.
+doc	plugins::cookies::cookie		decode_cookie_value	`encoded` read as `encoding` says (Ktor's `decodeCookieValue`): a raw or quoted value without its quotes.
 doc	response	TypeTarget	decode_json	`text` read as the type by `json`.
 doc	response		decode_text	`bytes` as text of `charset`: UTF-8 (bytes that aren't replaced, as Kotlin's decoder does), ISO-8859-1, US-ASCII, UTF-16 (its BOM's order, else big-endian), UTF-16BE and UTF-16LE; another charset read as UTF-8.
 doc	url		decode_url_part	`text`'s `%XX`s decoded (Ktor's `decodeURLPart`; bytes that aren't UTF-8 replaced, as Kotlin's decoder does).
 param	text	's `%XX`s decoded (Ktor's `decodeURLPart`; bytes that aren't UTF-8 replaced, as Kotlin's decoder does)
 doc	url		decode_url_query_component	`text`'s `%XX`s decoded, a `+` a space where `plusIsSpace` says so (Ktor's `decodeURLQueryComponent`).
+doc	plugins::cookies	HttpCookiesConfig	default	`block` run with the storage once, before the client's first request reads or writes it (Ktor's `default { addCookie(url, cookie) }`).
+param	block	run with the storage once, before the client's first request reads or writes it (Ktor's `default { addCookie(url, cookie) }`)
 doc	content		default_for_file	The type of a file by its extension (Ktor's `ContentType.defaultForFile`): the common ones of the web's, else `application/octet-stream`.
 doc	client	HttpClientConfig	default_request	The defaults of every request (Ktor's `defaultRequest { url(…); header(…) }`: `DefaultRequest` installed), `block` run for each request.
 doc	plugins::retry	HttpRequestRetryConfig	delay	How a wait is waited (Ktor's `delay { }`; the coroutine's `delay`): a test's own.
 doc	plugins::retry	HttpRequestRetryConfig	delay_millis	The wait before a retry, of its number (1 for the first), at least the answer's `Retry-After` where `respectRetryAfter` (Ktor's `delayMillis`).
 doc	client	HttpClient	delete	A DELETE of `url` (Ktor's `delete`).
 doc	status	HttpStatusCode	description	What it says (`OK`; the status line's reason where a server gives one that isn't the standard one).
+doc	plugins::auth	AuthConfig	digest	A digest provider set up by `block` (Ktor's `digest { }`).
 doc	channel	ByteReadChannel	discard	Up to `max` bytes read and dropped (Ktor's `discard(max)`): how many.
 doc	channel	ByteReadChannel	empty	An empty one, closed (Ktor's `ByteReadChannel.Empty`).
 doc	base64		encode	`bytes` in Base64 (Ktor's `encodeBase64()`).
 param	bytes	in Base64 (Ktor's `encodeBase64()`)
+doc	plugins::cookies::cookie		encode_cookie_value	`value` written as `encoding` says (Ktor's `encodeCookieValue`).
 doc	content	TypedBody	encode_json	Its JSON text, written by `json`.
 doc	url		encode_url_parameter	`text` encoded as a URL's parameter (Ktor's `encodeURLParameter`): letters, digits and `-._~` kept, a space a `+` where `spaceToPlus` says so, every other byte of its UTF-8 `%XX`.
 doc	url		encode_url_path	`text` encoded as a path (Ktor's `encodeURLPath`): as `encodeUrlPathPart` with its `/`s and its `%XX`s kept.
@@ -166,6 +210,7 @@ doc	client	HttpClientConfig	expect_success	Whether a non-2xx answer fails the ca
 doc	plugin	PluginInstaller	expect_success	Whether the client fails on a non-2xx answer (`expectSuccess`).
 doc	request	HttpRequestBuilder	expect_success	Whether a non-2xx answer fails the call, for this request (Ktor's `expectSuccess` of the request).
 doc	plugins::retry	HttpRequestRetryConfig	exponential_delay	`base`^retry seconds, `maxDelayMillis` at most, plus up to `randomizationMillis` (Ktor's `exponentialDelay(base, maxDelayMs, randomizationMs, respectRetryAfter)`; 2.0, 60000, 1000, false).
+doc	plugins::cookies::cookie	Cookie	extension	The extension `name` (any case), its value where it has one (`SameSite`'s `Lax`).
 doc	channel	ByteWriter	fail	Failed with `e`: the reader reads what is left, then the error.
 doc	request	HttpStatement	fetch_response	Sent, the response's body read whole (Ktor's `execute()` without a block, `fetchResponse()`).
 doc	forms	InputProvider	file	A file's bytes, its size read now.
@@ -179,11 +224,16 @@ doc	forms		form_data	A multipart form's parts built by `builder` (Ktor's `formDa
 doc	forms		form_url_encode	The parameters as a form writes them (Ktor's `formUrlEncode()`): `name=value` pairs joined by `&`, each encoded as a URL parameter with spaces as `+`.
 doc	url	URLBuilder	fragment	The fragment set to `fragment`, encoded.
 doc	url	Url	fragment	Its fragment, decoded (Ktor's `fragment`).
+doc	plugins::cookies::date	Month	from_ordinal	The month of `ordinal` (0 for January; Ktor's `Month.from(ordinal)`).
+doc	plugins::cookies::date	WeekDay	from_ordinal	The day of `ordinal` (0 for Monday; Ktor's `WeekDay.from(ordinal)`).
+doc	plugins::cookies::date	Month	from_value	The month whose three-letter name `value` is, any case (Ktor's `Month.from(value)`).
 doc	status	HttpStatusCode	from_value	The status of `value` (Ktor's `HttpStatusCode.fromValue`): the one Ktor names, else one saying `Unknown Status Code`.
 doc	url	Url	full_path	The path and the query (Ktor's `fullPath`).
 doc	forms		generate_boundary	A boundary of its own (Ktor's `generateBoundary()`: 32 random numbers in hexadecimal, 70 characters at most).
 doc	attributes	Attributes	get	The value under `key` (Ktor's `getOrNull`).
 doc	client	HttpClient	get	A GET of `url` (Ktor's `get(urlString)`).
+doc	plugins::cookies		get	The cookies a request to `requestUrl` sends, in the order they are sent (Ktor's `get`).
+doc	plugins::cookies	HttpCookiesPlugin	get	The cookies a request to `requestUrl` sends (Ktor's `HttpCookies.get`).
 doc	plugins::validator	HttpCallValidatorConfig	handle_response_exception_with_request	`block` given each call's failure and its request: an error of its own fails the call instead (Ktor's `handleResponseExceptionWithRequest { cause, request -> }`).
 param	block	given each call's failure and its request: an error of its own fails the call instead (Ktor's `handleResponseExceptionWithRequest { cause, request -> }`)
 doc	client	HttpClient	head	A HEAD of `url` (Ktor's `head`).
@@ -202,6 +252,7 @@ doc	plugins::validator	HttpClientConfig	http_response_validator	The answers' val
 doc	request	HttpRequestData	https_only	Only https:// for the URL and every redirect the engine follows.
 doc	client	HttpClientConfig	install	`plugin` installed, its config set by `configure` (Ktor's `install(Plugin) { … }`; installed again, the block changes the same config).
 doc	plugin		install	Its hooks put into the client's pipeline (Ktor's `install(plugin, scope)`).
+doc	plugins::auth		is_applicable	Whether it answers the challenge `auth` (Ktor's `isApplicable`).
 doc	request	CancelToken	is_cancelled	Whether it was cancelled.
 doc	client	HttpClient	is_closed	Whether it was closed.
 doc	channel	ByteReadChannel	is_closed_for_read	Whether everything was read and the writer is done (Ktor's `isClosedForRead`).
@@ -211,6 +262,7 @@ doc	channel	ByteWriter	is_reader_gone	Whether the reader is gone (dropped or can
 doc	url	URLBuilder	is_relative	Whether it has no host yet: a URL relative to the `DefaultRequest`'s.
 doc	content	OutgoingContent	is_repeatable	Whether it can be sent again (a retry, a redirect keeping the body): all but a channel's.
 doc	response	HttpResponse	is_saved	Whether its body is held whole.
+doc	plugins::auth::header	HttpAuthHeader	is_scheme	Whether its scheme is `scheme` (schemes are case-insensitive).
 doc	url	URLProtocol	is_secure	Whether it is a secure one: `https` or `wss` (Ktor's `isSecure()`).
 doc	status	HttpStatusCode	is_success	A 2xx status (Ktor's `isSuccess()`).
 doc	exception	HttpException	is_timeout	Whether it is one of the timeouts (what `HttpRequestRetry`'s `retryOnTimeout` takes).
@@ -220,9 +272,14 @@ doc	plugins::content_negotiation	ContentNegotiationConfig	json	JSON written and 
 doc	plugins::content_negotiation	ContentNegotiationConfig	json_for	JSON written and read by `json` for `contentType` (Ktor's `json(json, contentType)`).
 doc	engine	EngineCapabilities	keeps_timeouts	It keeps the request timeout (`HttpRequestData.requestTimeout`) itself; else the client gives up after it.
 doc	exception	HttpException	kotlin_class	Its Kotlin exception's class (`ClientRequestException` …).
+doc	plugins::auth::bearer	BearerAuthConfig	load_tokens	Where the tokens come from first (Ktor's `loadTokens { }`): its tokens cached until `clearToken()`, none asked again next time.
 doc	plugins::logging	LoggingConfig	logger	The lines go to `logger` (Ktor's `logger = …`).
+doc	plugins::auth	HttpRequestBuilder	mark_as_refresh_token_request	This request marked as a token refresh's own (Ktor's `markAsRefreshTokenRequest()`): a 401 answering it is given back as it is, never refreshed again (no loop); a bearer provider adds only the tokens it holds now.
+doc	plugins::auth::bearer	RefreshTokensParams	mark_as_refresh_token_request	`request` marked as the refresh's own (Ktor's `markAsRefreshTokenRequest()` in the block).
+param	request	marked as the refresh's own (Ktor's `markAsRefreshTokenRequest()` in the block)
 doc	content_type	ContentType	matches	Whether it is `pattern` or within it (Ktor's `match`): `*` in the pattern matches any type or subtype, and every parameter of the pattern must be its (`*` as a value: any).
 doc	content_type	ContentType	matches_str	Whether it is the type `value` writes, or within it (`matches` of its parse).
+doc	plugins::cookies::cookie	Cookie	max_age	Seconds it lives (`Max-Age`; 0 or less: gone at once). Over `expires`.
 doc	plugins::retry	HttpRequestRetryConfig	max_retries	How many times at most (Ktor's `maxRetries`).
 doc	request	HttpRequestBuilder	method	Its method (Ktor's `method = HttpMethod.Post`).
 doc	plugins::retry	HttpRequestRetryConfig	modify_request	What a request sent again is changed with (Ktor's `modifyRequest`).
@@ -237,6 +294,8 @@ doc	response	HttpResponseData	new	An answer of `status` with `headers` and `body
 doc	url	URLBuilder	new	An empty one (relative, nothing given).
 doc	plugins::retry	HttpRequestRetryConfig	no_retry	No retries (Ktor's `noRetry()`).
 doc	engine::mock	MockEngine	of	An engine of `config`'s handlers (Ktor's `MockEngine(config)`).
+doc	plugins::cookies::date	GMTDate	of	The moment of a date and time in UTC (Ktor's `GMTDate(seconds, minutes, hours, dayOfMonth, month, year)`); none where it isn't one (a 30 February, an hour 24).
+doc	plugins::cookies::date	GMTDate	of_timestamp	The moment `timestamp` milliseconds after the Unix epoch.
 doc	plugin	PluginInstaller	on_call_failure	`hook` given a call's failure and its request (Ktor's `handleResponseExceptionWithRequest`): an error of its own fails the call instead.
 param	hook	given a call's failure and its request (Ktor's `handleResponseExceptionWithRequest`): an error of its own fails the call instead
 doc	request	CancelToken	on_cancel	`listener` told as it is cancelled (at once where it is already).
@@ -260,6 +319,7 @@ param	listener	told the request body's bytes as they are sent (Ktor's `onUpload 
 doc	request	HttpStatement	on_upload	`HttpRequestBuilder.onUpload`.
 doc	client	HttpClient	options	An OPTIONS of `url` (Ktor's `options`).
 doc	content_type	ContentType	parameter	The value of its parameter `name` (any case).
+doc	plugins::auth::header	HttpAuthHeader	parameter	The value of its parameter `name` (names are case-insensitive; Ktor's `parameter(name)`).
 doc	request	HttpRequestBuilder	parameter	The query parameter `name=value` added (Ktor's `parameter(key, value)`).
 doc	url	URLBuilder	parameter	`name=value` added to the query, both encoded as Ktor encodes a parameter (Ktor's `parameters.append`).
 doc	headers		parameters	Parameters built by `builder` (Ktor's `parameters { append("a", "1") }`: a form's fields).
@@ -269,6 +329,11 @@ doc	headers		parameters_of	Parameters of `pairs` (Ktor's `parametersOf(…)`).
 doc	content_type	ContentType	parse	The type `value` writes (Ktor's `ContentType.parse`): `type/subtype` and its parameters; `*` alone is `*/*`. None where it isn't one (Ktor's `BadContentTypeFormatException`).
 doc	method	HttpMethod	parse	The method named `method` (Ktor's `HttpMethod.parse`: a standard one by its exact name, anything else as `Other`).
 doc	url	Url	parse	The URL `text` writes (Ktor's `Url(urlString)`); an error where it isn't an absolute one (Ktor's `URLParserException`).
+doc	plugins::auth::header		parse_authorization_header	An `Authorization` header read (Ktor's `parseAuthorizationHeader`): its one credentials.
+doc	plugins::auth::header		parse_authorization_headers	The challenges of a `WWW-Authenticate` header (Ktor's `parseAuthorizationHeaders`): several in one header, each a scheme with a token68 or parameters; what can't be read ends the list.
+doc	plugins::cookies::cookie		parse_client_cookies_header	A request's own `Cookie` header read (Ktor's `parseClientCookiesHeader`): its `name=value` pairs, those whose names start with `$` skipped.
+doc	plugins::cookies::date		parse_cookie_date	A `Set-Cookie`'s date read by RFC 6265 §5.1.1's algorithm: none where it isn't one.
+doc	plugins::cookies::cookie		parse_server_set_cookie_header	A `Set-Cookie` header's value read by RFC 6265 §5.2's algorithm (Ktor's `parseServerSetCookieHeader`): none where it is to be ignored (no `=` in its first part, no name). Its value is kept as it came (`RAW`; a quoted one `DQUOTES`, without its quotes); its attributes' names any case, the last of a name used; an `Expires` that isn't a date, a `Max-Age` that isn't a number and an empty `Domain` ignored; a `Path` that doesn't start with `/` left to the request's default.
 doc	client	HttpClient	patch	A PATCH to `url` (Ktor's `patch`).
 doc	url	URLBuilder	path	The path set to `segments`, each encoded, from the root (Ktor's `path(vararg path: String)`).
 doc	url	Url	path_segments	Its path's segments, decoded (Ktor's `pathSegments`): `/a/b%20c` → `["", "a", "b c"]`.
@@ -287,15 +352,27 @@ doc	client	HttpClient	prepare_request	A request of `method` to `url` prepared to
 doc	client	HttpClient	prepare_request_with	`builder` prepared to stream its answer (Ktor's `prepareRequest(builder)`).
 param	builder	prepared to stream its answer (Ktor's `prepareRequest(builder)`)
 doc	url	URLBuilder	protocol	None: not given yet (a relative URL; `https` once built without a `DefaultRequest`'s).
+doc	plugins::auth	AuthConfig	provider	`provider` added (Ktor's `providers.add(provider)`).
+param	provider	added (Ktor's `providers.add(provider)`)
+doc	plugins::auth	AuthPlugin	provider	The provider of type `P`, the first of them (Ktor's `authProvider < T > Unit`).
+doc	plugins::auth	AuthPlugin	providers	Its providers, in the order they were added (Ktor's `providers`).
 doc	attributes	Attributes	put	`value` under `key` (another under it replaced).
 doc	client	HttpClient	put	A PUT to `url` (Ktor's `put`).
 doc	attributes	Attributes	put_missing	`other`'s values under the keys this has none under (Ktor's `putAll` of the missing ones).
 param	other	's values under the keys this has none under (Ktor's `putAll` of the missing ones)
+doc	plugins::auth	AuthConfig	re_authorize_on_response	Which answers are answered with credentials (Ktor's `reAuthorizeOnResponse`; a 401 by default).
 doc	channel	ByteReadChannel	read_available	Up to `max` bytes, waiting until there is one (Ktor's `readAvailable`); none at the end. An error where the writer failed (the connection dropped).
 doc	channel	ByteReadChannel	read_fully	`buffer` filled (Ktor's `readFully`); an error where the channel ends first (Ktor's `EOFException`).
 param	buffer	filled (Ktor's `readFully`)
 doc	channel	ByteReadChannel	read_remaining	Everything left, up to `limit` bytes (Ktor's `readRemaining(limit)`).
+doc	plugins::auth::basic	BasicAuthConfig	realm	The realm it answers, any where none (Ktor's `realm`).
+doc	plugins::auth::bearer	BearerAuthConfig	realm	The realm it answers, any where none (Ktor's `realm`).
+doc	plugins::auth::digest	DigestAuthConfig	realm	The realm it answers, any where none (Ktor's `realm`).
+doc	plugins::auth		refresh_token	Its credentials refreshed after `response`'s 401: whether there are some to send again (Ktor's `refreshToken`).
+doc	plugins::auth::bearer	BearerAuthConfig	refresh_tokens	New tokens after a 401 (Ktor's `refreshTokens { }`): once while every request waiting on it waits; none: the 401 is the answer (and the tokens are dropped).
 doc	attributes	Attributes	remove	The value under `key` taken away.
+doc	plugins::auth::header	HttpAuthHeader	render	As a header writes it (Ktor's `render()`): its parameters' values quoted where they aren't tokens.
+doc	plugins::cookies::cookie		render_client_cookies	Cookies as a request's `Cookie` header writes them (Ktor's `renderClientCookies`): `a=1; b=2`.
 doc	client	HttpClient	request	A request of `method` to `url` (Ktor's `request(urlString) { method = … }`): awaited, it is sent.
 doc	request	HttpStatement	request	Its request.
 doc	response	HttpResponse	request	What was sent (after the redirects the client followed itself: the last hop's).
@@ -321,10 +398,16 @@ doc	plugins::retry	HttpRequestRetryConfig	retry_on_server_errors	5xx answers ret
 doc	engine::mock	MockEngineConfig	reuse_handlers	After the last handler, the first again (true, Ktor's default); else a request past them fails.
 doc	url	Url	same_origin	Whether `other` has the same protocol, host and port (an origin's parts).
 doc	plugins::logging	LoggingConfig	sanitize_header	The values of the headers `predicate` says yes to written `placeholder` (Ktor's `sanitizeHeader`).
+doc	plugins::auth		send_without_request	Whether `request` gets its credentials before any challenge (Ktor's `sendWithoutRequest`).
+doc	plugins::auth::basic	BasicAuthConfig	send_without_request	Which requests get the credentials before any challenge (Ktor's `sendWithoutRequest { }`; none by default).
+doc	plugins::auth::bearer	BearerAuthConfig	send_without_request	Which requests get the token before any challenge (Ktor's `sendWithoutRequest { }`; every one by default).
+doc	plugins::auth::digest	DigestAuthConfig	send_without_request	Which requests get credentials before a new challenge, on the last one's nonce (KompozR's, as basic's `sendWithoutRequest { }`; none by default, and none before a first challenge).
 doc	request	HttpRequestBuilder	set_body	Its body (Ktor's `setBody(body)`): text, bytes, a channel, a file, a form, or any `Serializable` value written by `ContentNegotiation` (set its `contentType`).
 doc	request	HttpStatement	set_body	`HttpRequestBuilder.setBody`.
 doc	plugins::timeout	HttpTimeoutConfig	socket_timeout_millis	Between two bytes sent or received.
 doc	url	Url	specified_port	The port the URL names, none for its protocol's default (Ktor's `specifiedPort`, 0 there).
+doc	plugins::cookies	HttpCookiesConfig	storage	Where the cookies are kept (Ktor's `storage`; an `AcceptAllCookiesStorage` by default).
+doc	plugins::cookies	HttpCookiesPlugin	storage	Its storage.
 doc	client	HttpClient	submit_form	A form's fields sent to `url` (Ktor's `submitForm(url, formParameters, encodeInQuery)`): a POST of them URL-encoded, or (`encodeInQuery`) a GET with them in its query.
 doc	client	HttpClient	submit_form_with_binary_data	A multipart form posted to `url` (Ktor's `submitFormWithBinaryData(url, formData)`).
 doc	request	HttpRequestBuilder	take_from	Everything of `other` taken (Ktor's `takeFrom(builder)`): its method, URL, headers, body and attributes.
@@ -333,8 +416,10 @@ doc	url	URLBuilder	take_from_url	The parts of `url`, taken (Ktor's `takeFrom(url
 doc	exception	HttpException	throw	Thrown as its Kotlin exception (a panic the Kotlin syntax's `catch` and `catching` take back as it, this exception its object): what the Kotlin syntax's calls do with it.
 doc	request	HttpRequestBuilder	timeout	Its timeouts, over the client's `HttpTimeout`'s (Ktor's `timeout { requestTimeoutMillis = … }`; the client must have `HttpTimeout`).
 doc	request	HttpStatement	timeout	`HttpRequestBuilder.timeout`.
+doc	plugins::cookies::date	GMTDate	timestamp	Milliseconds since 1970-01-01T00:00Z.
 doc	url	Url	to_builder	Its builder, holding the same (Ktor's `URLBuilder(url)`).
 doc	content	OutgoingContent	to_byte_array	All of it read (the web's `fetch`, which streams no uploads; MockEngine's `body`).
+doc	plugins::cookies::date	GMTDate	to_http_date	As an HTTP date (RFC 9110's IMF-fixdate; Ktor's `toHttpDate()`): `Sun, 06 Nov 1994 08:49:37 GMT`.
 doc	channel	ByteReadChannel	total_bytes_read	How many bytes were read so far (Ktor's `totalBytesRead`).
 doc	url	Url	trailing_query	Whether the URL ends with a `?` and no query (Ktor's `trailingQuery`).
 doc	plugin	PluginInstaller	transform_request_body	`hook` asked to write a typed body (`setBody(value)`), none where it doesn't (another's turn).
@@ -354,14 +439,19 @@ doc	plugins::validator	HttpCallValidatorConfig	validate_response	`block` checks 
 param	block	checks each call's answer: an error fails the call (Ktor's `validateResponse { response -> }`)
 doc	content	TypedBody	value	The value (what a converter of another format than JSON downcasts).
 doc	method	HttpMethod	value	Its name on the wire (Ktor's `value`).
+doc	plugins::cookies::date	Month	value	Its three-letter name, as an HTTP date writes it (Ktor's `value`: `Jan`).
+doc	plugins::cookies::date	WeekDay	value	Its three-letter name, as an HTTP date writes it (Ktor's `value`: `Mon`).
 doc	status	HttpStatusCode	value	The code (`200`).
 doc	forms	MultiPartFormDataContent	with_boundary	`parts` with `boundary`.
 doc	content_type	ContentType	with_charset	The same type with its `charset` (Ktor's `withCharset(Charsets.UTF_8)`: the charset's name).
+doc	plugins::cookies	AcceptAllCookiesStorage	with_clock	An empty storage on `clock` (milliseconds since the epoch: a test's; Ktor's `AcceptAllCookiesStorage(clock)`).
 doc	content	LocalFileContent	with_content_type	`file` with `contentType`.
 doc	content	OutgoingContent	with_content_type	The same with its type `contentType` (where it has a body).
 doc	client	HttpClient	with_engine	A client of `engine` (a `MockEngine` in tests), configured by `block` (Ktor's `HttpClient(engine) { … }`).
 doc	content_type	ContentType	with_parameter	The same type with `name=value` added (Ktor's `withParameter`: one of that name replaced).
 doc	client	HttpClient	with_shared_engine	A client of a shared `engine`, configured by `block`.
+doc	plugins::cookies::persistent	PersistentCookiesStorage	with_store	A storage kept in `store` (one store, one storage: make it once).
+doc	plugins::cookies::persistent	PersistentCookiesStorage	with_store_and_clock	A storage kept in `store` whose time is `clock`'s (milliseconds since the epoch: a test's).
 doc	content_type	ContentType	without_parameters	The same type without its parameters (Ktor's `withoutParameters()`).
 doc	channel	ByteWriter	write	`bytes` handed over, waiting in the coroutine while the reader is four parts behind; false where the reader is gone.
 param	bytes	handed over, waiting in the coroutine while the reader is four parts behind
@@ -405,9 +495,38 @@ type	plugin	HttpClientPlugin	A plugin of a client (Ktor's `HttpClientPlugin<TCon
 type	plugin	PluginInstaller	What a plugin installs its hooks with (Ktor's `HttpClient` scope of `install`).
 type	plugin	RequestPhase	When a request hook runs (Ktor's `HttpRequestPipeline` phases).
 type	plugin	Sender	What sends a request on from a send interceptor (Ktor's `Sender`): the next interceptor, at the end the engine.
+type	plugins::auth	Auth	The authentication plugin (Ktor's `Auth`).
+type	plugins::auth	AuthConfig	The providers of `Auth` (Ktor's `AuthConfig`, the receiver of `install(Auth) { }`).
+type	plugins::auth	AuthPlugin	The plugin installed (Ktor's `Auth` instance): its providers.
+type	plugins::auth	AuthProvider	A way of authenticating requests (Ktor's `AuthProvider`): whether it sends credentials up front, which challenges it answers, how it adds its credentials, how it refreshes them after a 401.
+type	plugins::auth::basic	BasicAuthConfig	How a basic provider gets its credentials (Ktor's `BasicAuthConfig`).
+type	plugins::auth::basic	BasicAuthCredentials	A user and password (Ktor's `BasicAuthCredentials`).
+type	plugins::auth::basic	BasicAuthProvider	A basic provider (Ktor's `BasicAuthProvider`).
+type	plugins::auth::bearer	BearerAuthConfig	How a bearer provider gets its tokens (Ktor's `BearerAuthConfig`).
+type	plugins::auth::bearer	BearerAuthProvider	A bearer provider (Ktor's `BearerAuthProvider`): `client.authProvider<BearerAuthProvider>()`.
+type	plugins::auth::bearer	BearerTokens	A bearer provider's tokens (Ktor's `BearerTokens`): the access token sent, the refresh token kept for the refresh.
+type	plugins::auth::bearer	RefreshTokensParams	What a refresh is given (Ktor's `RefreshTokensParams`, the receiver of `refreshTokens { }`): the client (to send the refresh with: mark that request `markAsRefreshTokenRequest`), the 401 answered, and the tokens it answered.
+type	plugins::auth::digest	DigestAuthConfig	How a digest provider gets its credentials (Ktor's `DigestAuthConfig`).
+type	plugins::auth::digest	DigestAuthCredentials	A user and password (Ktor's `DigestAuthCredentials`).
+type	plugins::auth::digest	DigestAuthProvider	A digest provider (Ktor's `DigestAuthProvider`).
+type	plugins::auth::header	AuthScheme	The schemes Ktor names (its `AuthScheme`).
+type	plugins::auth::header	HttpAuthHeader	A challenge or credentials (Ktor's `HttpAuthHeader`): a scheme with a token68 (`Single`) or parameters (`Parameterized`).
 type	plugins::content_negotiation	ContentConverterRegistration	A converter registered for a content type (Ktor's `register(contentType, converter)`): JSON of a `Json` format.
 type	plugins::content_negotiation	ContentNegotiation	The converting plugin (Ktor's `ContentNegotiation`).
 type	plugins::content_negotiation	ContentNegotiationConfig	What `ContentNegotiation` converts (Ktor's `ContentNegotiationConfig`).
+type	plugins::cookies	AcceptAllCookiesStorage	Every cookie an answer gives kept in memory, by RFC 6265's rules (Ktor's `AcceptAllCookiesStorage`, the plugin's default): host-only unless `Domain` says otherwise, a `Domain` the host isn't in refused (and a single label's, as `com`), the default path the request's directory, `Max-Age` over `Expires`, the expired ones dropped, one of a name, domain and path replaced by the next; `Secure` ones sent over https only; at most 4096 bytes a cookie, 50 a domain and 3000 in all (the least recently used go). Clones are the same storage.
+type	plugins::cookies	ConstantCookiesStorage	Fixed cookies, none of the answers' taken (Ktor's `ConstantCookiesStorage`): each sent where its domain and path match (a cookie of no domain is `localhost`'s, of no path `/`'s, as Ktor fills them), a `Secure` one over https only, an expired one never.
+type	plugins::cookies	CookiesStorage	Where a client's cookies are kept (Ktor's `CookiesStorage`): the cookies a request to a URL sends, and a cookie an answer from a URL gave. Its futures are awaited where the call runs.
+type	plugins::cookies	HttpCookies	The cookies plugin (Ktor's `HttpCookies`).
+type	plugins::cookies	HttpCookiesConfig	How `HttpCookies` is set up (Ktor's `HttpCookiesConfig`): its storage, and what is put in it before the first request.
+type	plugins::cookies	HttpCookiesPlugin	The plugin installed (Ktor's `HttpCookies` instance): its storage.
+type	plugins::cookies	RequestCredentials	Whether the web's `fetch` sends the browser's cookies and credentials with a request (Fetch's `RequestCredentials`; Ktor's JS engine's `credentials` of its `RequestInit`). Natively nothing: the platform's own jars are off.
+type	plugins::cookies::cookie	Cookie	A cookie (Ktor's `Cookie`): its name and value, how the value is written, its attributes as `Set-Cookie` gave them (`Max-Age` in seconds, `Expires`, `Domain`, `Path`, `Secure`, `HttpOnly`) and the others it had (`SameSite` …) as `extensions`. Read from a storage, its domain and path are the ones it is kept for.
+type	plugins::cookies::cookie	CookieEncoding	How a cookie's value is written (Ktor's `CookieEncoding`).
+type	plugins::cookies::date	GMTDate	A moment in UTC with its calendar's fields (Ktor's `GMTDate`), milliseconds since the Unix epoch its `timestamp`. Ordered by it.
+type	plugins::cookies::date	Month	A month (Ktor's `Month`): its value is its three-letter name.
+type	plugins::cookies::date	WeekDay	A day of the week (Ktor's `WeekDay`): its value is its three-letter name.
+type	plugins::cookies::persistent	PersistentCookiesStorage	Cookies kept across launches (KompozR's; Ktor has none): RFC 6265's rules as `AcceptAllCookiesStorage`'s, the persistent cookies written to a Preferences DataStore, the session cookies in memory only. Clones are the same storage; `PersistentCookiesStorage(name)` gives the same one for a name each time (its store is the app's `preferencesDataStore(name)`).
 type	plugins::default_request	DefaultRequest	The defaults plugin (Ktor's `DefaultRequest`; `HttpClientConfig.defaultRequest` installs it).
 type	plugins::default_request	DefaultRequestBuilder	What a `defaultRequest { }` block sets (Ktor's `DefaultRequest.DefaultRequestBuilder`).
 type	plugins::default_request	DefaultRequestConfig	`DefaultRequest`'s blocks, run for each request in the order given.

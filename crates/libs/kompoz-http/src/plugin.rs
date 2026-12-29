@@ -85,6 +85,8 @@ pub(crate) struct Pipeline {
     pub request_body: Vec<RequestBodyHook>,
     pub send: Vec<SendHook>,
     pub send_monitoring: Vec<SendHook>,
+    /// How many of `send_monitoring`'s first are the send pipeline's `State` hooks (`on_send_state`).
+    pub send_state: usize,
     pub request_data: Vec<RequestDataHook>,
     pub response: Vec<ResponseHook>,
     pub validate: Vec<ResponseHook>,
@@ -154,6 +156,17 @@ impl PluginInstaller<'_> {
         F: Future<Output = Result<HttpResponse, HttpException>> + 'static,
     {
         self.pipeline.send_monitoring.push(Arc::new(move |s, r| Box::pin(hook(s, r))));
+    }
+
+    /// `hook` around each request the engine is given, before the monitoring hooks (Ktor's send pipeline's `State`
+    /// phase: `HttpCookies`' `Cookie` of each hop, which `Logging` then sees).
+    pub(crate) fn on_send_state<F>(&mut self, hook: impl Fn(Sender, HttpRequestBuilder) -> F + Send + Sync + 'static)
+    where
+        F: Future<Output = Result<HttpResponse, HttpException>> + 'static,
+    {
+        let at = self.pipeline.send_state;
+        self.pipeline.send_monitoring.insert(at, Arc::new(move |s, r| Box::pin(hook(s, r))));
+        self.pipeline.send_state += 1;
     }
 
     /// `hook` given what the engine is asked for a request (its timeouts, its redirects, HTTPS only).

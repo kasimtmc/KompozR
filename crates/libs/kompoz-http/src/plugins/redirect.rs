@@ -1,6 +1,7 @@
 //! `HttpRedirect` (Ktor's; installed by default while `follow_redirects` is set): redirects followed — by the
 //! engine where it follows them (the core layer's rules: a 303, or a 301/302 of a POST, sent again as a GET; the
-//! credentials dropped as the origin changes), else by the plugin, hop by hop as Ktor's does. Only GET and HEAD are
+//! credentials dropped as the origin changes), else by the plugin, hop by hop as Ktor's does (always while a plugin
+//! needs each hop: `HttpCookies`). Only GET and HEAD are
 //! followed while `check_http_method`; an `https` → `http` hop is not, unless `allow_https_downgrade`.
 
 use crate::exception::HttpException;
@@ -12,6 +13,11 @@ use std::sync::Arc;
 
 /// Ktor's `HttpRedirect`'s `MAX_JUMPS`: a call gives up after this many.
 pub const MAX_REDIRECTS: u32 = 20;
+
+/// A request whose redirects the plugin follows hop by hop even where the engine could follow them: a plugin that
+/// must see each hop puts it (`HttpCookies`: each hop's `Set-Cookie` taken, its own `Cookie` sent).
+pub(crate) const REDIRECTS_BY_CLIENT: crate::attributes::AttributeKey<()> =
+    crate::attributes::AttributeKey::new("RedirectsByClient");
 
 /// How redirects are followed (Ktor's `HttpRedirectConfig`).
 ///
@@ -55,7 +61,9 @@ impl HttpClientPlugin for HttpRedirect {
         let asked = plugin.clone();
         scope.on_request_data(move |_, data| {
             data.max_redirects = MAX_REDIRECTS;
-            data.follow_redirects = follow && (!asked.check_http_method || data.method.is_safe());
+            data.follow_redirects = follow
+                && (!asked.check_http_method || data.method.is_safe())
+                && !data.attributes.contains(REDIRECTS_BY_CLIENT);
             if !asked.allow_https_downgrade && data.url.protocol == URLProtocol::HTTPS {
                 data.https_only = true;
             }
@@ -67,7 +75,9 @@ impl HttpClientPlugin for HttpRedirect {
         scope.on_send(move |sender, request| {
             let plugin = plugin.clone();
             async move {
-                if sender.client().engine().capabilities().follows_redirects {
+                if sender.client().engine().capabilities().follows_redirects
+                    && !request.attributes.contains(REDIRECTS_BY_CLIENT)
+                {
                     return sender.execute(request).await;
                 }
                 let mut request = request;

@@ -24,8 +24,10 @@
 //!   ([`FormDataContent`], [`MultiPartFormDataContent`] of [`form_data`]) and any `Serializable` value through
 //!   `ContentNegotiation`; an answer read as text, bytes, a `Serializable` type or a channel;
 //! - **plugins**: `HttpTimeout`, `ContentNegotiation` (kompoz-json), `UserAgent`, `DefaultRequest`,
-//!   `HttpRequestRetry`, `HttpRedirect` (installed by default), `Logging`, `HttpCallValidator`; a plugin of the app's
-//!   own implements [`HttpClientPlugin`] on the pipeline's hooks ([`PluginInstaller`]);
+//!   `HttpRequestRetry`, `HttpRedirect` (installed by default), `Logging`, `HttpCallValidator`, `HttpCookies`
+//!   (RFC 6265; in memory, fixed, or with the feature `persistent-cookies` kept across launches in a Preferences
+//!   DataStore) and `Auth` (bearer tokens with their refresh, basic, digest; credentials over https only); a plugin
+//!   of the app's own implements [`HttpClientPlugin`] on the pipeline's hooks ([`PluginInstaller`]);
 //! - **failures**: [`HttpException`], Ktor's exceptions (`ClientRequestException` … `HttpRequestTimeoutException`).
 //!
 //! What KompozR adds: HTTPS only unless the config sets `allow_insecure_http` (a device on the LAN); the futures
@@ -50,6 +52,7 @@ pub mod plugins;
 mod request;
 mod response;
 mod status;
+mod sync;
 mod timer;
 mod url;
 #[cfg(target_family = "wasm")]
@@ -103,7 +106,17 @@ kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz
 /// imports): the client, its plugins, the builders, the types; and kompoz-json's `Json`.
 pub mod prelude {
     pub use crate::engine::{respond, respond_bad_request, respond_error, respond_ok};
+    pub use crate::plugins::auth::{
+        Auth, AuthProvider, BasicAuthCredentials, BasicAuthProvider, BearerAuthProvider, BearerTokens,
+        DigestAuthCredentials, DigestAuthProvider, RefreshTokensParams,
+    };
     pub use crate::plugins::content_negotiation::ContentNegotiation;
+    #[cfg(feature = "persistent-cookies")]
+    pub use crate::plugins::cookies::PersistentCookiesStorage;
+    pub use crate::plugins::cookies::{
+        AcceptAllCookiesStorage, ConstantCookiesStorage, Cookie, CookieEncoding, CookiesStorage, HttpCookies,
+        RequestCredentials,
+    };
     pub use crate::plugins::default_request::DefaultRequest;
     pub use crate::plugins::logging::{LogLevel, Logger, Logging};
     pub use crate::plugins::redirect::HttpRedirect;
