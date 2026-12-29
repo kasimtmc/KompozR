@@ -183,6 +183,11 @@ impl Gen<'_, '_> {
             }
         }
         let span = self.span(e.loc);
+        // ((stage 20) `appUpdates()`, `appId()`, `appIcon()`: the app crate's macros, `app_macros`)
+        if let Some(row) = self.app_macro(callee, type_args, args, trailing) {
+            let (ts, ty) = self.app_macro_call(row, span);
+            return Out::plain(ts, ty);
+        }
         // ((stage 14 WPB) `forEach`/`repeat` whose lambda jumps out of it: a loop, `jumps`)
         if let Some(ts) = self.lowered_call(callee, args, trailing, e.loc) {
             return Out::plain(ts, Ty::Unit);
