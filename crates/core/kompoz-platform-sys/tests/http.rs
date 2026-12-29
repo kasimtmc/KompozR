@@ -160,13 +160,20 @@ fn serve(stream: TcpStream, seen: &Mutex<Vec<Seen>>, stop: &AtomicBool) {
                 .as_bytes(),
             )
             .and_then(|_| out.write_all(b"ok")),
-        // A body of `query` bytes in parts of 64 KiB, its length not told (until the connection closes).
+        // A body of `query` bytes in parts of 64 KiB, its length not told (until the connection closes). The parts
+        // come 10 ms apart, as a download's do: written at once on the loopback, the whole of it may be there before
+        // the client reads (NSURLSession then hands it over in one piece), and nothing would show that the body is
+        // handed over as it arrives.
         "/big" => {
             let n: usize = query.parse().unwrap();
             let mut r = out.write_all(head("200 OK", NOT_SNIFFED, None).as_bytes());
             let data: Vec<u8> = (0..n).map(|i| (i % 251) as u8).collect();
             for part in data.chunks(64 * 1024) {
-                r = r.and_then(|_| out.write_all(part));
+                r = r.and_then(|_| out.write_all(part)).and_then(|_| out.flush());
+                if r.is_err() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
             }
             r
         }
