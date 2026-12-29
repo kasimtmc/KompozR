@@ -13,18 +13,16 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import dev.kompozr.KompozRuntime
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
- * What KompozR's own media engine (stage 17 V8: kompoz-media's android/mediacodec, the NDK's MediaExtractor,
- * MediaCodec and AAudio — no ExoPlayer, no AndroidX) needs of the framework's Java side, in kompoz-media's own module
+ * What KompozR's own media engine (stage 17 V8: kompoz-media's android/mediacodec, the NDK's MediaExtractor, MediaCodec
+ * and AAudio — no ExoPlayer, no AndroidX) needs of the framework's Java side, in kompoz-media's own module
  * (`:kompoz-media`, which carries no AndroidX and no Media3: an app with the media library always has it): a
- * `content://` URI opened as a file descriptor (an "open with" from a gallery or a file manager), an http(s) media
- * read range by range with the session's headers (or, stage 20, read as it arrives on one connection where its
- * server tells no length: a live stream), and the audio focus — asked for as a session plays, as its
- * interruption mode says — with the interruptions it brings (focus lost, ducking, headphones unplugged) told to the
- * session ([nativeInterruption]). Called from the sessions' threads (attached to the VM) and the UI thread.
+ * `content://` URI opened as a file descriptor (an "open with" from a gallery or a file manager) and the audio focus —
+ * asked for as a session plays, as its interruption mode says — with the interruptions it brings (focus lost, ducking,
+ * headphones unplugged) told to the session ([nativeInterruption]). (Its http(s) media are read through the core HTTP
+ * layer since stage 20: KompozHttp, kompoz-platform's.) Called from the sessions' threads (attached to the VM) and the
+ * UI thread.
  */
 internal object KompozMediaCodecSupport {
     /** What [nativeInterruption] says: the focus lost for good or for a while, ducking asked, the focus back, the
@@ -99,161 +97,6 @@ internal object KompozMediaCodecSupport {
                             it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
                     }
                 }.getOrDefault(false))
-        }
-    }
-
-    /** NUL-ended texts (name, value, name, value…) as headers. */
-    private fun headersOf(bytes: ByteArray): List<Pair<String, String>> {
-        val texts = bytes.toString(Charsets.UTF_8).split('\u0000').dropLast(1)
-        return texts.chunked(2).filter { it.size == 2 }.map { it[0] to it[1] }
-    }
-
-    private fun connect(url: String, headers: ByteArray, range: String): HttpURLConnection {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 20_000
-        connection.instanceFollowRedirects = true
-        headersOf(headers).forEach { (name, value) -> connection.setRequestProperty(name, value) }
-        connection.setRequestProperty("Range", range)
-        return connection
-    }
-
-    /** [length] bytes of an http(s) media from [offset] (fewer at its end), with the session's headers; null if the
-     *  request failed. */
-    @JvmStatic
-    fun httpRead(url: ByteArray, headers: ByteArray, offset: Long, length: Int): ByteArray? {
-        val address = url.toString(Charsets.UTF_8)
-        var connection: HttpURLConnection? = null
-        return try {
-            connection = connect(address, headers, "bytes=$offset-${offset + length - 1}")
-            val code = connection.responseCode
-            if (code / 100 != 2) return null
-            connection.inputStream.use { input ->
-                // (a server ignoring ranges sends the whole body: what is before the offset skipped)
-                if (code == 200 && offset > 0) input.skip(offset)
-                val out = java.io.ByteArrayOutputStream(length)
-                val buffer = ByteArray(64 * 1024)
-                while (out.size() < length) {
-                    val n = input.read(buffer, 0, minOf(buffer.size, length - out.size()))
-                    if (n < 0) break
-                    out.write(buffer, 0, n)
-                }
-                out.toByteArray()
-            }
-        } catch (e: java.io.IOException) {
-            Log.w("kompoz", "can't read $address: $e")
-            null
-        } finally {
-            connection?.disconnect()
-        }
-    }
-
-    /** (stage 20) The connections of http(s) media read as they arrive ([httpOpen]), by their handles. */
-    private val streams = java.util.concurrent.ConcurrentHashMap<Long, HttpURLConnection>()
-    private val nextStream = java.util.concurrent.atomic.AtomicLong(1)
-
-    /** (stage 20) An http(s) media asked for with the session's headers and no range (Media3's first request, which
-     *  asks for none): `[handle, status, length, ranges]` — its body read by [httpStreamRead] while the handle is open
-     *  (0: none, the connection closed, for a status that isn't 2xx), its length (-1: unknown, the body sent in chunks
-     *  or until the connection closes — a live stream's), what its `Accept-Ranges` says (1 `bytes`, 0 `none`, -1
-     *  nothing); null if there was no answer. */
-    @JvmStatic
-    fun httpOpen(url: ByteArray, headers: ByteArray): LongArray? {
-        val address = url.toString(Charsets.UTF_8)
-        return try {
-            val connection = URL(address).openConnection() as HttpURLConnection
-            connection.connectTimeout = 15_000
-            // (a stream that stalls this long fails, as a range read's does)
-            connection.readTimeout = 20_000
-            connection.instanceFollowRedirects = true
-            headersOf(headers).forEach { (name, value) -> connection.setRequestProperty(name, value) }
-            // (compressed, a body's bytes and length wouldn't be the media's: Media3 asks for no compression either)
-            connection.setRequestProperty("Accept-Encoding", "identity")
-            val code = connection.responseCode
-            val chunked = connection.getHeaderField("Transfer-Encoding")?.contains("chunked", ignoreCase = true) == true
-            val length = if (chunked) -1L else connection.getHeaderField("Content-Length")?.trim()?.toLongOrNull() ?: -1L
-            val ranges = when (connection.getHeaderField("Accept-Ranges")?.trim()?.lowercase()) {
-                null -> -1L
-                "bytes" -> 1L
-                else -> 0L
-            }
-            if (code / 100 != 2) {
-                Log.w("kompoz", "$address: HTTP $code")
-                connection.disconnect()
-                return longArrayOf(0, code.toLong(), length, ranges)
-            }
-            val handle = nextStream.getAndIncrement()
-            streams[handle] = connection
-            longArrayOf(handle, code.toLong(), length, ranges)
-        } catch (e: Exception) {
-            // (an address that isn't one, cleartext the app doesn't allow, and no connection)
-            Log.w("kompoz", "can't reach $address: $e")
-            null
-        }
-    }
-
-    /** (stage 20) The next bytes of [httpOpen]'s body [handle], no more than [max]: waits for some; empty at the
-     *  body's end, null if the connection failed or was closed ([httpClose]). */
-    @JvmStatic
-    fun httpStreamRead(handle: Long, max: Int): ByteArray? {
-        val connection = streams[handle] ?: return null
-        return try {
-            val buffer = ByteArray(max)
-            val n = connection.inputStream.read(buffer)
-            if (n < 0) ByteArray(0) else buffer.copyOf(n)
-        } catch (e: java.io.IOException) {
-            if (streams.containsKey(handle)) Log.w("kompoz", "an http(s) media's connection failed: $e")
-            null
-        }
-    }
-
-    /** (stage 20) Closes [httpOpen]'s connection [handle] (a read waiting on it fails at once). */
-    @JvmStatic
-    fun httpClose(handle: Long) {
-        streams.remove(handle)?.disconnect()
-    }
-
-    /** The answer to a request for [length] bytes of an http(s) media from [offset] (`probe_media`'s), whatever its
-     *  status: the status (4 bytes), the whole media's length (8, -1 unknown), then the body's first bytes, no more than
-     *  [length] (a server ignoring ranges sends the whole body from its start: the rest isn't read); null if there was
-     *  no answer. */
-    @JvmStatic
-    fun httpPart(url: ByteArray, headers: ByteArray, offset: Long, length: Int): ByteArray? {
-        val address = url.toString(Charsets.UTF_8)
-        var connection: HttpURLConnection? = null
-        return try {
-            connection = connect(address, headers, "bytes=$offset-${offset + length - 1}")
-            // (compressed, a body's bytes wouldn't be the media's)
-            connection.setRequestProperty("Accept-Encoding", "identity")
-            val code = connection.responseCode
-            val total = if (code == 206) {
-                connection.getHeaderField("Content-Range")?.substringAfter('/')?.trim()?.toLongOrNull() ?: -1
-            } else {
-                connection.contentLengthLong
-            }
-            val out = java.io.ByteArrayOutputStream()
-            val data = java.io.DataOutputStream(out)
-            data.writeInt(code)
-            data.writeLong(total)
-            if (code / 100 == 2) {
-                connection.inputStream.use { input ->
-                    val buffer = ByteArray(64 * 1024)
-                    var left = length
-                    while (left > 0) {
-                        val n = input.read(buffer, 0, minOf(buffer.size, left))
-                        if (n < 0) break
-                        data.write(buffer, 0, n)
-                        left -= n
-                    }
-                }
-            }
-            out.toByteArray()
-        } catch (e: Exception) {
-            // (an address that isn't one, cleartext the app doesn't allow, and no connection)
-            Log.w("kompoz", "can't read $address: $e")
-            null
-        } finally {
-            connection?.disconnect()
         }
     }
 

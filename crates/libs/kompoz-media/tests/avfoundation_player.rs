@@ -90,7 +90,7 @@ fn main() {
         // (the formats and the platform's HTTP client, as the platform installs them: what the variants, the events
         // and the bridge are read with)
         common::register_streaming_formats();
-        kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(kompoz_media::macos::http::NsHttp)));
+        kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(kompoz_media::downloads::PlatformHttp)));
         let x = macos::expect;
         let e = macos::engine;
         run(vec![
@@ -215,7 +215,7 @@ fn main() {
                 Box::new(move || {
                     common::register_streaming_formats();
                     kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(
-                        kompoz_media::macos::http::NsHttp,
+                        kompoz_media::downloads::PlatformHttp,
                     )));
                     streams::downloads_store_and_play_offline(
                         e(),

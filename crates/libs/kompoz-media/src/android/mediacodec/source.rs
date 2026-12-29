@@ -1,7 +1,8 @@
 //! Where the MediaCodec engine reads a media from, and its extractors made over it: a file (a path, a `file:` URI),
 //! a descriptor another app passed (`fd:N`, or a `content://` URI opened by its provider: an "open with"), an asset
 //! of the APK (`asset:///`: its descriptor where it is stored uncompressed, else its bytes), or an http(s) URL (read
-//! range by range through Java's HttpURLConnection, the session's headers on every request; (stage 20) or, where its
+//! range by range through the core HTTP layer — HttpEngine or HttpURLConnection —, the session's headers on every
+//! request; (stage 20) or, where its
 //! server tells no length or serves no ranges — a live stream served as one progressive file, a fragmented MP4 sent
 //! in chunks —, read as it arrives on its one connection, asked for without a range as Media3 does: kompoz-media-
 //! engine's `progressive` stream, which a thread of its own fills). Every extractor of a session is made and used by
@@ -14,9 +15,12 @@
 use super::ffi::*;
 use kompoz_media_engine::SessionErrorKind;
 use kompoz_media_engine::progressive::{ProgressiveReader, ProgressiveStream};
+use kompoz_platform_sys::android::http::{HttpCloser, Response};
+use kompoz_platform_sys::http::HttpRequest;
 use std::ffi::{CString, c_void};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 /// The APK's asset manager (`AAssetManager *`), set as the app starts.
 static ASSETS: AtomicUsize = AtomicUsize::new(0);
@@ -30,12 +34,12 @@ pub fn set_asset_manager(manager: *mut AAssetManager) {
 pub enum Source {
     /// A descriptor (ours, closed when the source goes), the media from `offset`, `length` bytes.
     Fd { fd: i32, offset: i64, length: i64 },
-    /// An http(s) URL of a known length whose server serves ranges, read range by range (Java's HttpURLConnection)
-    /// with the session's headers.
+    /// An http(s) URL of a known length whose server serves ranges, read range by range (the core HTTP layer's
+    /// client) with the session's headers.
     Http(Arc<HttpMedia>),
-    /// (stage 20) An http(s) URL read as it arrives (no length told, or no ranges served: a live stream), on the
-    /// connection `handle` (closed with the source).
-    Live { reader: ProgressiveReader, handle: i64 },
+    /// (stage 20) An http(s) URL read as it arrives (no length told, or no ranges served: a live stream), on its one
+    /// exchange (closed with the source: `closer`).
+    Live { reader: ProgressiveReader, closer: HttpCloser },
     /// Bytes in memory (a compressed asset's).
     Memory(Arc<Vec<u8>>),
 }
@@ -45,9 +49,9 @@ impl Drop for Source {
         match self {
             Source::Fd { fd, .. } => close_fd(*fd),
             // (the stream closed, then its connection: a read waiting on it fails at once)
-            Source::Live { reader, handle } => {
+            Source::Live { reader, closer } => {
                 reader.stream().close();
-                super::http_close(*handle);
+                closer.close();
             }
             _ => {}
         }
@@ -114,15 +118,17 @@ impl Source {
     /// connection where its server tells no length or serves no ranges, else by ranges (the connection closed).
     fn http(uri: &str, headers: &[u8]) -> Result<Source, SourceError> {
         use kompoz_media_engine::http::HttpHead;
-        let (handle, status, total_length, accepts_ranges) = super::http_open(uri, headers)
-            .ok_or_else(|| (SessionErrorKind::Network, format!("{uri} can't be reached")))?;
+        let pairs = media_headers(headers, None);
+        let response = kompoz_platform_sys::android::http::open(media_request(uri, &pairs))
+            .map_err(|e| (SessionErrorKind::Network, format!("{uri} can't be reached ({e})")))?;
+        let status = response.head.status;
         if !(200..300).contains(&status) {
             return Err((SessionErrorKind::Source, format!("{uri}: the server refused it (HTTP {status})")));
         }
-        let head = HttpHead { status, total_length, accepts_ranges, ..HttpHead::default() };
-        match total_length.filter(|_| !kompoz_media_engine::progressive::is_progressive(&head)) {
+        let head = HttpHead::of_headers(status, &response.head.headers, None);
+        match head.total_length.filter(|_| !kompoz_media_engine::progressive::is_progressive(&head)) {
             Some(length) => {
-                super::http_close(handle);
+                drop(response);
                 Ok(Source::Http(Arc::new(HttpMedia {
                     url: uri.to_string(),
                     headers: headers.to_vec(),
@@ -133,17 +139,17 @@ impl Source {
             None => {
                 let stream = ProgressiveStream::new();
                 let reader = stream.reader();
+                let closer = response.closer();
                 let feeding = std::thread::Builder::new().name("kompoz-media-http".into()).spawn(move || {
                     // (attached to the VM for the thread's life: the Java calls need it)
                     let _ = super::super::thread_env();
-                    feed(&stream, handle);
-                    super::http_close(handle);
+                    feed(&stream, response);
                 });
                 if feeding.is_err() {
-                    super::http_close(handle);
+                    closer.close();
                     return Err((SessionErrorKind::Unknown, format!("{uri}: no thread to read it on")));
                 }
-                Ok(Source::Live { reader, handle })
+                Ok(Source::Live { reader, closer })
             }
         }
     }
@@ -212,21 +218,71 @@ impl Source {
     }
 }
 
-/// (stage 20) Reads connection `handle`'s body into `stream` until it ends, fails, or the stream is closed.
-fn feed(stream: &ProgressiveStream, handle: i64) {
-    const PART: i32 = 64 * 1024;
+/// (stage 20) Reads `response`'s body into `stream` until it ends, fails, or the stream is closed.
+fn feed(stream: &ProgressiveStream, mut response: Response) {
+    let mut part = vec![0u8; 64 * 1024];
     loop {
-        match super::http_stream_read(handle, PART) {
-            Some(bytes) if bytes.is_empty() => return stream.finish(),
-            Some(bytes) => {
-                if !stream.push(&bytes) {
+        match response.read(&mut part) {
+            Ok(0) => return stream.finish(),
+            Ok(n) => {
+                if !stream.push(&part[..n]) {
                     return;
                 }
             }
-            None if stream.is_closed() => return,
-            None => return stream.fail("the connection failed"),
+            Err(_) if stream.is_closed() => return,
+            Err(_) => return stream.fail("the connection failed"),
         }
     }
+}
+
+/// The session's headers (NUL-ended texts) as the core HTTP layer takes them, with `range` and the bytes as they are
+/// (compressed, a body's bytes and length wouldn't be the media's: Media3 asks for no compression either).
+fn media_headers(headers: &[u8], range: Option<String>) -> Vec<(String, String)> {
+    let mut pairs = crate::android::wire::headers_of(headers);
+    if let Some(range) = range {
+        pairs.retain(|(k, _)| !k.eq_ignore_ascii_case("range"));
+        pairs.push(("Range".into(), range));
+    }
+    if !pairs.iter().any(|(k, _)| k.eq_ignore_ascii_case("accept-encoding")) {
+        pairs.push(("Accept-Encoding".into(), "identity".into()));
+    }
+    pairs
+}
+
+/// A media's request (plain HTTP as the source's URL has it, redirects followed): 15 seconds to connect, 20 without
+/// a byte.
+fn media_request<'a>(url: &'a str, headers: &'a [(String, String)]) -> HttpRequest<'a> {
+    let mut request = HttpRequest::get(url);
+    request.headers = headers;
+    request.https_only = false;
+    request.connect_timeout = Some(Duration::from_secs(15));
+    request.socket_timeout = Some(Duration::from_secs(20));
+    request
+}
+
+/// `length` bytes of an http(s) media from `offset` (fewer at its end), none if the request failed (a server that
+/// ignores ranges sends the whole body: what is before the offset read past).
+fn read_range(url: &str, headers: &[u8], offset: u64, length: usize) -> Option<Vec<u8>> {
+    let pairs = media_headers(headers, Some(format!("bytes={offset}-{}", offset + length as u64 - 1)));
+    let mut response = kompoz_platform_sys::android::http::open(media_request(url, &pairs)).ok()?;
+    let mut skip = match response.head.status {
+        206 => 0,
+        200 => offset,
+        _ => return None,
+    };
+    let mut out = Vec::with_capacity(length);
+    let mut part = vec![0u8; 64 * 1024];
+    while out.len() < length {
+        let n = response.read(&mut part).ok()?;
+        if n == 0 {
+            break;
+        }
+        let passed = skip.min(n as u64) as usize;
+        skip -= passed as u64;
+        let take = (n - passed).min(length - out.len());
+        out.extend_from_slice(&part[passed..passed + take]);
+    }
+    Some(out)
 }
 
 /// The size of the blocks an http(s) media is read in, and how many are kept.
@@ -253,7 +309,7 @@ impl HttpMedia {
             return Some(data);
         }
         drop(blocks);
-        let data = Arc::new(super::http_read(&self.url, &self.headers, start, BLOCK as i32)?);
+        let data = Arc::new(read_range(&self.url, &self.headers, u64::try_from(start).ok()?, BLOCK as usize)?);
         let mut blocks = self.blocks.lock().unwrap_or_else(|e| e.into_inner());
         blocks.push((start, data.clone()));
         if blocks.len() > KEPT_BLOCKS {

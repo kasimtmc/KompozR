@@ -699,8 +699,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   (`load_video_thumbnail` gives none) and no frames read apart (`FrameDecoder`), a reader that starts late (a
   sound track chosen once more than 8 MiB has gone by, past the first 2 MiB kept) finds nothing and plays no more, and
   the software engine reports no buffering while its bytes are awaited (the MediaCodec engine does). Its connection
-  fails once no byte comes for the HTTP client's timeout (20 s on Android, Linux and macOS, WinHTTP's 30 s on
-  Windows); nothing reconnects it.
+  fails once no byte comes for 20 s (the core HTTP layer's socket timeout, every platform's); nothing reconnects
+  it.
 - Windows: the media engine plays one source at a time, so a playlist's next item is swapped in at the end (opened
   ahead, but not gapless; macOS's queue player goes on without a gap); the pitch at another speed is the engine's
   (`preservesPitch` is ignored); the media's own subtitles are read from the container by KompozR (Media Foundation's
@@ -740,36 +740,36 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Streaming with their Gradle modules). Its engines run on the API 34 emulator on CI (`cargo xtask android
   media-check [--engine exoplayer|mediacodec]`) and have been tried by hand on one phone (Xiaomi 14 Ultra).
 - Android has two engines (stage 17 V8), chosen by `AndroidEngine` (`EngineConfig.android_engine`,
-  `create_media_playback_state(android_engine = …)`, or app-wide `set_default_android_engine`): ExoPlayer
-  (stage 20: the `media-exoplayer` library, kompoz-media-exoplayer, its `:kompoz-media-exoplayer` module and its
-  AndroidX Media3 libraries; `media-streaming` brings it) and KompozR's own MediaCodec engine (the `media` library's:
-  the NDK's MediaExtractor, MediaCodec and AAudio, its Java side `:kompoz-media` with no Google or AndroidX library).
-  `Auto` (the default) is ExoPlayer when the app has `media-exoplayer` (its engine registered as it is linked and its
-  module found), else MediaCodec; asking for ExoPlayer without it fails with an error saying what to add. What only
-  ExoPlayer does: HLS, DASH and Smooth Streaming (opened on the MediaCodec engine, a source error says they are
-  ExoPlayer's), offline downloads (refused without it, the log saying so), the disk cache (`CacheConfig`), gapless
-  playlists (MediaCodec's next item is opened ahead and swapped in at the end, as on Windows), TTML subtitles, timed metadata (ID3/EMSG). The MediaCodec
-  engine plays what the device's MediaExtractor reads (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV, AAC,
-  AMR, 3GP) and its decoders decode, from files and `file:` URIs, `fd:N` (a descriptor another app passed: an "open
-  with"), `content://` URIs (opened by their provider), the APK's assets and http(s) URLs (read range by range
-  through Java's `HttpURLConnection`, the session's headers on every request; (stage 20) one whose server tells no
-  length or serves no ranges — a live stream served as one progressive file — read as it arrives on its first
-  connection, which asks for no range: no duration, not seekable, played again from its start: see the live stream's
-  line below); its in-stream subtitles are MediaExtractor's text tracks (MP4's timed text, Matroska's
-  SubRip, ASS and WebVTT where the device's extractor lists them). Sound tracks MediaExtractor leaves out — AC-3,
-  E-AC-3 and DTS in Matroska, DTS and every sound track but one in MPEG-TS — are read from the file by KompozR itself
-  and played where the device has a decoder, if the media's length is known; DTS in MP4, which MediaExtractor calls AAC,
-  is named and decoded as DTS. DTS-HD is played by a plain DTS decoder from its core. Listed but not played where
-  MediaExtractor doesn't read them: MPEG-TS's AAC in LATM, TrueHD, LPCM, AC-4 and Opus, and Matroska sound compressed
-  with zlib. Sound of more than two channels is given to AAudio with its speakers named (Android 12L+), else mixed
-  into two channels by KompozR. Its speed keeps the pitch with KompozR's own time
-  stretching (WSOLA, 0.25× to 4×), or shifts it by resampling; its loop seeks back at the end (a moment's gap, not
-  ExoPlayer's gapless wrap); the audio focus and "becoming noisy" (headphones unplugged) pause it as ExoPlayer's do
-  (a regained focus doesn't resume it). Its sound's clock is AAudio's presentation time; a device whose output never
-  plays (no audio device) is detected after a second and the picture goes on by the monotonic clock. Frames are the
-  decoder's AHardwareBuffers (an ImageReader of its private format, each after its fence) where the renderer imports
-  them, else its images in memory (YUV 4:2:0, P010 for 10-bit on Android 12+) uploaded as planes; the native layer
-  is the decoder's output switched to the SurfaceView's window (`AMediaCodec_setOutputSurface`, no restart).
+  `create_media_playback_state(android_engine = …)`, or app-wide `set_default_android_engine`): ExoPlayer (stage 20: the
+  `media-exoplayer` library, kompoz-media-exoplayer, its `:kompoz-media-exoplayer` module and its AndroidX Media3
+  libraries; `media-streaming` brings it) and KompozR's own MediaCodec engine (the `media` library's: the NDK's
+  MediaExtractor, MediaCodec and AAudio, its Java side `:kompoz-media` with no Google or AndroidX library). `Auto` (the
+  default) is ExoPlayer when the app has `media-exoplayer` (its engine registered as it is linked and its module found),
+  else MediaCodec; asking for ExoPlayer without it fails with an error saying what to add. What only ExoPlayer does:
+  HLS, DASH and Smooth Streaming (opened on the MediaCodec engine, a source error says they are ExoPlayer's), offline
+  downloads (refused without it, the log saying so), the disk cache (`CacheConfig`), gapless playlists (MediaCodec's
+  next item is opened ahead and swapped in at the end, as on Windows), TTML subtitles, timed metadata (ID3/EMSG). The
+  MediaCodec engine plays what the device's MediaExtractor reads (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV,
+  AAC, AMR, 3GP) and its decoders decode, from files and `file:` URIs, `fd:N` (a descriptor another app passed: an "open
+  with"), `content://` URIs (opened by their provider), the APK's assets and http(s) URLs (read range by range through
+  the core HTTP layer — `HttpEngine` or `HttpURLConnection` —, the session's headers on every request; (stage 20) one
+  whose server tells no length or serves no ranges — a live stream served as one progressive file — read as it arrives
+  on its first connection, which asks for no range: no duration, not seekable, played again from its start: see the live
+  stream's line below); its in-stream subtitles are MediaExtractor's text tracks (MP4's timed text, Matroska's SubRip,
+  ASS and WebVTT where the device's extractor lists them). Sound tracks MediaExtractor leaves out — AC-3, E-AC-3 and DTS
+  in Matroska, DTS and every sound track but one in MPEG-TS — are read from the file by KompozR itself and played where
+  the device has a decoder, if the media's length is known; DTS in MP4, which MediaExtractor calls AAC, is named and
+  decoded as DTS. DTS-HD is played by a plain DTS decoder from its core. Listed but not played where MediaExtractor
+  doesn't read them: MPEG-TS's AAC in LATM, TrueHD, LPCM, AC-4 and Opus, and Matroska sound compressed with zlib. Sound
+  of more than two channels is given to AAudio with its speakers named (Android 12L+), else mixed into two channels by
+  KompozR. Its speed keeps the pitch with KompozR's own time stretching (WSOLA, 0.25× to 4×), or shifts it by
+  resampling; its loop seeks back at the end (a moment's gap, not ExoPlayer's gapless wrap); the audio focus and
+  "becoming noisy" (headphones unplugged) pause it as ExoPlayer's do (a regained focus doesn't resume it). Its sound's
+  clock is AAudio's presentation time; a device whose output never plays (no audio device) is detected after a second
+  and the picture goes on by the monotonic clock. Frames are the decoder's AHardwareBuffers (an ImageReader of its
+  private format, each after its fence) where the renderer imports them, else its images in memory (YUV 4:2:0, P010 for
+  10-bit on Android 12+) uploaded as planes; the native layer is the decoder's output switched to the SurfaceView's
+  window (`AMediaCodec_setOutputSurface`, no restart).
 - A sound track the device has no decoder for (DTS on most phones) is listed by both Android engines with
   `MediaTrack.playable` false; selecting it does nothing, and a video with no other sound plays silent without an error.
   A media of that sound alone (no picture, or opened for its sound only) fails in both with `CodecError` ("format not
@@ -1459,6 +1459,32 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - Desktops and the web have no broadcasts: registering does nothing and no receiver is called. Tried on Android only
   in the emulator (CI's broadcast check: an ordered broadcast from `am broadcast`, its priorities, permissions and
   result extras, the receiver gone once the app pauses); not yet with Konrul on a real phone.
+
+## HTTP (the core HTTP layer)
+
+- (stage 20) Every platform's requests go through its own client — libcurl (Linux), WinHTTP (Windows),
+  `NSURLSession` (macOS), Cronet's `HttpEngine` (Android 14, or an older Android whose system extensions are of S's
+  7th version on) or `HttpURLConnection` (the other Androids) — with KompozR's own rules on top: redirects are
+  followed by them on every client (at most 20; HTTPS only unless the request allows plain HTTP, redirects included;
+  `Authorization`, `Proxy-Authorization` and `Cookie` dropped where the origin changes; a 303, and a POST's 301 or
+  302, followed with a GET). The image loader and the media modules allow plain HTTP (an image's or a media's URL is
+  the app's, as Coil and Media3 take it); on Android plain HTTP also needs the app's cleartext permission, without it
+  the request fails as insecure.
+- No client keeps cookies (cookies are kompoz-http's). On Android `HttpURLConnection` would use a cookie handler the
+  app set for the whole process (`CookieHandler.setDefault`): that is the app's choice and then applies.
+- A body is decoded (gzip and deflate; Brotli too on `HttpEngine`) where the request didn't ask for an encoding
+  itself; its length is then unknown. `NSURLSession` and `HttpEngine` decode what they know whatever the request asked
+  for. WinHTTP decodes from Windows 8.1 and speaks HTTP/2 from Windows 10 1607.
+- `HttpURLConnection` has no PATCH and no method of the app's own (`PROPFIND`…): such a request fails before anything
+  is sent (`platformHttpFeatures()` tells which client there is); nor HTTP/2.
+- `HttpEngine` has no timeouts of a request: KompozR keeps them (no answer within the connect timeout, nothing within
+  the socket timeout); its upload progress counts the bytes handed to it.
+- macOS: a response's headers are `NSURLSession`'s dictionary (a header repeated comes once, its values joined with
+  commas), its version is told as HTTP/1.1 whatever was spoken, and the connect timeout is measured as no answer and
+  no upload progress in that time (the session has no timeout of the connection alone).
+- A body streamed from the app can't be sent again: a 307 or 308 redirect of such a request fails.
+- Tried on Linux (libcurl) and under Wine (WinHTTP); Windows on CI; macOS compiled only (CI runs its tests); Android's
+  two clients not yet on a phone.
 
 ## JSON
 

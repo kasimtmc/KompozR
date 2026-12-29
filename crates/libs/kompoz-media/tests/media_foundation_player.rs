@@ -78,7 +78,7 @@ fn main() {
         // (the formats and the platform's HTTP client, as the platform installs them: what the variants, the events
         // and the bridge are read with)
         common::register_streaming_formats();
-        kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(kompoz_media::downloads::WinHttp)));
+        kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(kompoz_media::downloads::PlatformHttp)));
         let mp4 = || Expect { clip: fixtures().join("clip.mp4"), mime: "video/mp4", engine: "Media Foundation (MP4)" };
         run(vec![
             (
@@ -263,7 +263,7 @@ fn main() {
                 Box::new(move || {
                     common::register_streaming_formats();
                     kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(
-                        kompoz_media::downloads::WinHttp,
+                        kompoz_media::downloads::PlatformHttp,
                     )));
                     streams::downloads_store_and_play_offline(
                         e(),

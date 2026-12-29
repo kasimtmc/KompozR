@@ -1054,7 +1054,7 @@ fn main() {
         let dir = clip.parent().unwrap().to_path_buf();
         // (stage 17 V6a) The formats, and libcurl for the manifests read again and the downloads.
         common::register_streaming_formats();
-        kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(kompoz_media::downloads::CurlHttp)));
+        kompoz_media_engine::http::set_media_http(Some(std::sync::Arc::new(kompoz_media::downloads::PlatformHttp)));
         let stream_expect = || common::streams::StreamExpect {
             engine: "GStreamer",
             manifests: vec!["hls-master.m3u8", "hls-ts.m3u8", "dash.mpd", "dash-sidx.mpd", "smooth.ism/Manifest"],

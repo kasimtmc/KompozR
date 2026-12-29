@@ -1,8 +1,8 @@
-//! What the app reads through Java on its worker threads (KompozContent, its threads attached to the VM): an
-//! http(s) URL's body through HttpURLConnection, a `content://` URI's bytes (or its file descriptor: what
-//! `kompoz_graphics::image_size` reads an image's header from) through the ContentResolver and what stamps them —
-//! kompoz-platform-sys's ([`kompoz_platform_sys::android::content`]: the KompozR libraries' backends
-//! read with them too) —, and here the pictures our decoders lack (HEIF, AVIF) decoded by BitmapFactory
+//! What the app reads through Java on its worker threads (KompozContent, its threads attached to the VM; its HTTP is
+//! the core HTTP layer's, KompozHttp: `kompoz_platform_sys::android::http`): a `content://` URI's bytes (or its file
+//! descriptor: what `kompoz_graphics::image_size` reads an image's header from) through the ContentResolver and
+//! what stamps them — kompoz-platform-sys's ([`kompoz_platform_sys::android::content`]: the KompozR libraries'
+//! backends read with them too) —, and here the pictures our decoders lack (HEIF, AVIF) decoded by BitmapFactory
 //! (KompozContent's `decodeImage`: the image loader's fallback decoder). BitmapFactory rather than ImageDecoder: that
 //! one always turns a picture as its file says, where the loader does it as the request says; what else it does
 //! better, animations, KompozR's decoders do, and both decode with the same codecs. KompozContent's methods are found
@@ -37,7 +37,7 @@ unsafe impl Sync for Decoder {}
 
 static DECODER: OnceLock<Decoder> = OnceLock::new();
 
-/// KompozContent's methods found (JNI_OnLoad, on the UI thread): its HTTP and `content://` reads
+/// KompozContent's methods found (JNI_OnLoad, on the UI thread): its `content://` reads and KompozHttp's
 /// (kompoz-platform-sys's), its `decodeImage` set as the image loader's fallback decoder.
 pub(super) fn load(env: &Env<'_>) -> bool {
     if !kompoz_platform_sys::android::content::load(env) {

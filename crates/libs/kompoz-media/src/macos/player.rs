@@ -1922,7 +1922,7 @@ pub fn install_media_engine() {
     set_media_http_client(Some(kompoz_platform_sys::http::http_get));
     // (stage 17 V6a) The downloads, fetched with NSURLSession (the adaptive streams' formats, which the bridge reads
     // DASH and Smooth Streaming with, are their libraries', registered as they are linked).
-    crate::downloads::install_desktop_downloads(Arc::new(super::http::NsHttp));
+    crate::downloads::install_desktop_downloads(Arc::new(crate::downloads::PlatformHttp));
     set_platform_playback_engine_factory(Some(Arc::new(|config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))

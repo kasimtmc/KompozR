@@ -10,15 +10,12 @@ import android.provider.DocumentsContract
 import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.IntBuffer
 
 /**
- * What a KompozR app reads from the network and other apps: an http(s) URL's body
- * through HttpURLConnection, a `content://` URI's bytes (or its file descriptor) through the ContentResolver, another
- * app's content provider's method called ([callProvider]), and the pictures our decoders
- * lack (HEIF, AVIF) decoded by BitmapFactory. Called from the app's worker threads (the image
+ * What a KompozR app reads from other apps (its HTTP is [KompozHttp]'s): a `content://` URI's bytes (or its file
+ * descriptor) through the ContentResolver, another app's content provider's method called ([callProvider]), and the
+ * pictures our decoders lack (HEIF, AVIF) decoded by BitmapFactory. Called from the app's worker threads (the image
  * loader's), attached to the VM; the app's context is the application's, kept as the first activity is created.
  */
 internal object KompozContent {
@@ -27,30 +24,6 @@ internal object KompozContent {
     var context: Context? = null
 
     private val displayP3 = ColorSpace.get(ColorSpace.Named.DISPLAY_P3)
-
-    /** The body of an http(s) GET (redirects followed, 15 s to connect, 20 s between reads), or null. */
-    @JvmStatic
-    fun httpGet(url: ByteArray): ByteArray? {
-        val address = url.toString(Charsets.UTF_8)
-        var connection: HttpURLConnection? = null
-        return try {
-            connection = URL(address).openConnection() as HttpURLConnection
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 20_000
-            connection.instanceFollowRedirects = true
-            if (connection.responseCode / 100 != 2) {
-                Log.w("kompoz", "$address: HTTP ${connection.responseCode}")
-                null
-            } else {
-                connection.inputStream.use { readAll(it) }
-            }
-        } catch (e: Exception) { // (plain http:// needs the app's usesCleartextTraffic)
-            Log.w("kompoz", "can't load $address: $e")
-            null
-        } finally {
-            connection?.disconnect()
-        }
-    }
 
     /** A `content://` URI's bytes from its provider, or null. */
     @JvmStatic

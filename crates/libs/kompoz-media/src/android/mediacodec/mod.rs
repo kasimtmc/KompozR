@@ -13,11 +13,11 @@
 //! AAC/ADTS, AMR, 3GP…) and its decoders decode (H.264, HEVC with HDR10/HLG/HDR10+, VP8, VP9, AV1, Dolby Vision
 //! through its decoder or its compatible base layer; AAC, Opus, Vorbis, FLAC, MP3, …; AC-3, E-AC-3 and DTS where the
 //! device decodes them, read from Matroska and MPEG-TS by KompozR itself: the extractor leaves such tracks out), from
-//! files, descriptors,
-//! `content://` URIs, the APK's assets and http(s) URLs (read range by range through Java's HttpURLConnection with the
-//! session's headers; no disk cache). Adaptive streams (HLS, DASH, Smooth Streaming) and offline downloads are
-//! ExoPlayer's (kompoz-media-exoplayer): without it opening one fails and a download is refused, each saying so. The
-//! media session (kompoz-media-session) shows this engine's playback as any other's.
+//! files, descriptors, `content://` URIs, the APK's assets and http(s) URLs (read range by range through the core HTTP
+//! layer — HttpEngine or HttpURLConnection — with the session's headers; no disk cache). Adaptive streams (HLS, DASH,
+//! Smooth Streaming) and offline downloads are ExoPlayer's (kompoz-media-exoplayer): without it opening one fails and a
+//! download is refused, each saying so. The media session (kompoz-media-session) shows this engine's playback as any
+//! other's.
 //!
 //! An FFI module: each `unsafe` block says why it holds.
 
@@ -58,11 +58,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 struct Java {
     class: Global,
     open_content: MethodId,
-    http_open: MethodId,
-    http_stream_read: MethodId,
-    http_close: MethodId,
-    http_read: MethodId,
-    http_part: MethodId,
     request_focus: MethodId,
     abandon_focus: MethodId,
     has_decoder: MethodId,
@@ -208,11 +203,6 @@ pub(super) fn load(env: &Env<'_>) {
         let s = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.static_method(&class, name, signature);
         let java = Java {
             open_content: s(c"openContent", c"([B)[J")?,
-            http_open: s(c"httpOpen", c"([B[B)[J")?,
-            http_stream_read: s(c"httpStreamRead", c"(JI)[B")?,
-            http_close: s(c"httpClose", c"(J)V")?,
-            http_read: s(c"httpRead", c"([B[BJI)[B")?,
-            http_part: s(c"httpPart", c"([B[BJI)[B")?,
             request_focus: s(c"requestFocus", c"(JI)Z")?,
             abandon_focus: s(c"abandonFocus", c"(J)V")?,
             has_decoder: s(c"hasDecoder", c"([B)Z")?,
@@ -273,61 +263,6 @@ fn open_content(uri: &str) -> Option<(i32, i64, i64)> {
     let result = env.call_static_object(java.class.object(), java.open_content, &[jvalue::from(bytes.object())])?;
     let v = env.longs(result.object());
     (v.len() == 3 && v[0] >= 0).then(|| (v[0] as i32, v[1], v[2]))
-}
-
-/// (stage 20) What a request of an http(s) media with `headers` (NUL-ended texts) and no range was answered:
-/// its connection's handle (0: none, for a status that isn't 2xx), its status, its body's length (none: unknown, a
-/// live stream's) and what its `Accept-Ranges` says (`bytes` true, `none` false); none if there was no answer.
-fn http_open(url: &str, headers: &[u8]) -> Option<(i64, u16, Option<u64>, Option<bool>)> {
-    let java = JAVA.get()?;
-    let env = super::thread_env()?;
-    let (u, h) = (env.new_bytes(url.as_bytes())?, env.new_bytes(headers)?);
-    let args = [jvalue::from(u.object()), jvalue::from(h.object())];
-    let answer = env.call_static_object(java.class.object(), java.http_open, &args)?;
-    let v = env.longs(answer.object());
-    let (handle, status, length, ranges) = (*v.first()?, *v.get(1)?, *v.get(2)?, *v.get(3)?);
-    let status = u16::try_from(status).unwrap_or(0);
-    Some((handle, status, u64::try_from(length).ok(), (ranges >= 0).then_some(ranges == 1)))
-}
-
-/// (stage 20) The next bytes of [`http_open`]'s body `handle`, no more than `max`: waits for some; empty at the
-/// body's end, none if the connection failed or was closed.
-fn http_stream_read(handle: i64, max: i32) -> Option<Vec<u8>> {
-    let java = JAVA.get()?;
-    let env = super::thread_env()?;
-    let bytes = env.call_static_object(java.class.object(), java.http_stream_read, &[handle.into(), max.into()])?;
-    env.bytes(bytes.object())
-}
-
-/// (stage 20) Closes [`http_open`]'s connection `handle` (a read waiting on it fails at once).
-fn http_close(handle: i64) {
-    if let (Some(java), Some(env)) = (JAVA.get(), super::thread_env()) {
-        env.call_static_void(java.class.object(), java.http_close, &[handle.into()]);
-    }
-}
-
-/// `length` bytes of an http(s) media from `offset` (fewer at its end), none if the request failed.
-fn http_read(url: &str, headers: &[u8], offset: i64, length: i32) -> Option<Vec<u8>> {
-    let java = JAVA.get()?;
-    let env = super::thread_env()?;
-    let (u, h) = (env.new_bytes(url.as_bytes())?, env.new_bytes(headers)?);
-    let args = [jvalue::from(u.object()), jvalue::from(h.object()), offset.into(), length.into()];
-    let bytes = env.call_static_object(java.class.object(), java.http_read, &args)?;
-    env.bytes(bytes.object())
-}
-
-/// The answer to a request for `length` bytes of `url` from `offset` on, whatever its status: its status, the whole
-/// media's length (-1 unknown) and the bytes, no more than asked for; none if there was no answer.
-fn http_part(url: &str, headers: &[u8], offset: i64, length: i32) -> Option<(i32, i64, Vec<u8>)> {
-    let java = JAVA.get()?;
-    let env = super::thread_env()?;
-    let (u, h) = (env.new_bytes(url.as_bytes())?, env.new_bytes(headers)?);
-    let args = [jvalue::from(u.object()), jvalue::from(h.object()), offset.into(), length.into()];
-    let bytes = env.call_static_object(java.class.object(), java.http_part, &args)?;
-    let mut bytes = env.bytes(bytes.object())?;
-    let status = i32::from_be_bytes(bytes.get(..4)?.try_into().ok()?);
-    let total = i64::from_be_bytes(bytes.get(4..12)?.try_into().ok()?);
-    Some((status, total, bytes.split_off(12)))
 }
 
 /// Asks the audio focus for session `id` as its interruption mode says; false if refused.

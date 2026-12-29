@@ -1,16 +1,17 @@
-//! Images from http URLs through libcurl, against a tiny HTTP server of the test's own
-//! on 127.0.0.1 (no network, no TLS): a PNG, redirects followed, errors (404, 500, refused) giving nothing, a slow
-//! body waited for, what was downloaded kept in the disk cache (only what decodes) and served from it, and a stalled
-//! download given up as the app quits. Skipped where libcurl can't be loaded, unless `KOMPOZ_CURL_REQUIRED=1`. One
-//! thread, in sequence (the loader's state is the process's).
+//! Images from http URLs through libcurl (the core HTTP layer's client on Linux), against a tiny HTTP server of the
+//! test's own on 127.0.0.1 (no network, no TLS): a PNG, redirects followed, errors (404, 500, refused) giving nothing,
+//! a slow body waited for, what was downloaded kept in the disk cache (only what decodes) and served from it, and a
+//! stalled download given up as the app quits. Skipped where libcurl can't be loaded, unless `KOMPOZ_CURL_REQUIRED=1`.
+//! One thread, in sequence (the loader's state is the process's).
 
 #[cfg(target_os = "linux")]
 mod linux {
     use kompoz_platform::image_loader::{
-        image_disk_cache, load_image_async, load_now, start_image_disk_cache, stop_image_loader,
+        http_get, image_disk_cache, load_image_async, load_now, start_image_disk_cache, stop_image_loader,
     };
     use kompoz_platform::linux::curl;
     use kompoz_platform::system::set_cache_directory;
+    use kompoz_platform_sys::http::{HttpCollected, HttpError, HttpRequest, http_collect};
     use kompoz_ui::platform::ImageRequestSize;
     use std::collections::HashMap;
     use std::io::{Read, Write};
@@ -165,34 +166,37 @@ mod linux {
         }
     }
 
-    fn never() -> bool {
-        false
+    /// A GET of `url` through the core HTTP layer (plain HTTP allowed): the answer whatever its status.
+    fn get(url: &str) -> Result<HttpCollected, HttpError> {
+        let mut request = HttpRequest::get(url);
+        request.https_only = false;
+        http_collect(request, usize::MAX, &|| false)
     }
 
     /// A GET: a body only from a 2xx response, redirects followed, errors giving nothing, a slow body
     /// waited for.
     pub fn downloads_follow_redirects_and_fail_on_errors() {
         let server = Server::start();
-        let response = curl::get(&server.url("/image.png"), never).expect("the transfer");
-        assert_eq!((response.status, response.body.as_slice()), (200, png()));
-        assert_eq!(curl::http_get(&server.url("/image.png")).as_deref(), Some(png()));
+        let response = get(&server.url("/image.png")).expect("the transfer");
+        assert_eq!((response.head.status, response.body.as_slice()), (200, png()));
+        assert_eq!(http_get(&server.url("/image.png")).as_deref(), Some(png()));
         // Redirects followed (a 301 to a 302 to the picture).
-        assert_eq!(curl::http_get(&server.url("/moved-twice")).as_deref(), Some(png()));
+        assert_eq!(http_get(&server.url("/moved-twice")).as_deref(), Some(png()));
         assert_eq!((server.hits("/moved-twice"), server.hits("/moved")), (1, 1));
         // A 404's page and a 500 are no picture: nothing.
-        let missing = curl::get(&server.url("/missing.png"), never).expect("the transfer");
-        assert_eq!((missing.status, missing.body.as_slice()), (404, &b"<html>not here</html>"[..]));
-        assert_eq!(curl::http_get(&server.url("/missing.png")), None);
-        assert_eq!(curl::http_get(&server.url("/broken.png")), None);
+        let missing = get(&server.url("/missing.png")).expect("the transfer");
+        assert_eq!((missing.head.status, missing.body.as_slice()), (404, &b"<html>not here</html>"[..]));
+        assert_eq!(http_get(&server.url("/missing.png")), None);
+        assert_eq!(http_get(&server.url("/broken.png")), None);
         // Nothing listening: nothing (refused at once).
         let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let t0 = Instant::now();
-        assert!(curl::get(&format!("http://127.0.0.1:{closed}/image.png"), never).is_err());
-        assert_eq!(curl::http_get(&format!("http://127.0.0.1:{closed}/image.png")), None);
+        assert!(matches!(get(&format!("http://127.0.0.1:{closed}/image.png")), Err(HttpError::Connect(_))));
+        assert_eq!(http_get(&format!("http://127.0.0.1:{closed}/image.png")), None);
         assert!(t0.elapsed() < Duration::from_secs(5));
         // A slow one, waited for whole.
         let t0 = Instant::now();
-        assert_eq!(curl::http_get(&server.url("/slow.png")).as_deref(), Some(png()));
+        assert_eq!(http_get(&server.url("/slow.png")).as_deref(), Some(png()));
         assert!(t0.elapsed() >= Duration::from_millis(550), "{:?}", t0.elapsed());
     }
 
@@ -260,7 +264,7 @@ mod linux {
         let url = server.url("/stalled.png");
         let straight = {
             let url = url.clone();
-            std::thread::spawn(move || curl::http_get(&url))
+            std::thread::spawn(move || http_get(&url))
         };
         let told = Arc::new(Mutex::new(0));
         for i in 0..4 {
@@ -280,7 +284,7 @@ mod linux {
         println!("  stalled downloads given up in {:?}", t0.elapsed());
         // An app started again in the process loads again.
         start_image_disk_cache("Test app", 1 << 20);
-        assert_eq!(curl::http_get(&server.url("/image.png")).as_deref(), Some(png()));
+        assert_eq!(http_get(&server.url("/image.png")).as_deref(), Some(png()));
         let _ = std::fs::remove_dir_all(&cache);
     }
 }

@@ -656,29 +656,34 @@ const HTTP_SKIP: u64 = 1 << 20;
 struct HttpSource {
     url: String,
     pos: u64,
-    /// The request being read and the position its body is at.
-    open: Option<(kompoz_platform_sys::windows::http::Request, u64)>,
+    /// The answer being read (the core HTTP layer's, through WinHTTP) and the position its body is at.
+    open: Option<(kompoz_platform_sys::windows::http::Response, u64)>,
 }
-
-// SAFETY: WinHTTP's handles may be used from any thread (one at a time: the source is used by one thread).
-unsafe impl Send for HttpSource {}
 
 impl std::io::Read for HttpSource {
     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        let failed = |e: String| std::io::Error::other(e);
+        let failed = |e: kompoz_platform_sys::http::HttpError| std::io::Error::other(e.to_string());
         loop {
             let pos = self.pos;
             if matches!(&self.open, Some((_, at)) if *at > pos || pos - *at > HTTP_SKIP) {
                 self.open = None;
             }
             if self.open.is_none() {
-                let range = vec![("Range".to_string(), format!("bytes={}-", self.pos))];
-                let request = kompoz_platform_sys::windows::http::request(&self.url, "GET", &range).map_err(failed)?;
-                let at = match request.status {
+                let headers = vec![
+                    ("Range".to_string(), format!("bytes={}-", self.pos)),
+                    ("Accept-Encoding".to_string(), "identity".to_string()),
+                ];
+                let mut request = kompoz_platform_sys::http::HttpRequest::get(&self.url);
+                request.headers = &headers;
+                request.https_only = false;
+                request.connect_timeout = Some(Duration::from_secs(15));
+                request.socket_timeout = Some(Duration::from_secs(20));
+                let request = kompoz_platform_sys::windows::http::open(request).map_err(failed)?;
+                let at = match request.head.status {
                     206 => self.pos,
                     200 => 0,
                     416 => return Ok(0),
-                    status => return Err(failed(format!("HTTP {status}"))),
+                    status => return Err(std::io::Error::other(format!("HTTP {status}"))),
                 };
                 self.open = Some((request, at));
                 continue;
@@ -1543,7 +1548,7 @@ pub fn install_media_engine() {
     set_media_http_client(Some(kompoz_platform_sys::http::http_get));
     // (stage 17 V6a) The downloads, fetched with WinHTTP (the adaptive streams' formats — variants, events — are
     // their libraries', registered as they are linked).
-    crate::downloads::install_desktop_downloads(Arc::new(crate::downloads::WinHttp));
+    crate::downloads::install_desktop_downloads(Arc::new(crate::downloads::PlatformHttp));
     set_platform_playback_engine_factory(Some(Arc::new(move |config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
