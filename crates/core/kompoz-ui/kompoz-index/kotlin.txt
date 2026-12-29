@@ -1621,6 +1621,9 @@ param	corner_radius	cornerRadius	Dp	rust	Dp(12.0)	0
 param	shadow	shadow	Option<ShapeShadow>	rust	Some(WindowFrameStyle::default_shadow())	0
 param	backdrop	backdrop	WindowBackdrop	rust	WindowBackdrop::None	0
 param	resize_band	resizeBand	bool	rust	true	0
+item	WindowFrameTheme	WindowFrameTheme	Function	window::own_frame			None	()	KOMPOZABLE|REACHABLE
+param	content_color	contentColor	Color	none		0
+param	background	background	Color	none		0
 item	WindowLayer	WindowLayer	Function	window::application			None	WindowLayer	NAMED|REACHABLE
 param	anchor	anchor	LayerAnchor	rust	LayerAnchor::Top	0
 param	level	level	LayerLevel	rust	LayerLevel::Top	0
@@ -7562,6 +7565,7 @@ package	WindowControlNode
 package	WindowFacts
 package	WindowFrameInfo
 package	WindowFrameStyle
+package	WindowFrameTheme
 package	WindowFullscreen
 package	WindowHitArea
 package	WindowId
@@ -9431,6 +9435,7 @@ outside	WindowBehavior	window
 outside	WindowContent	window::application
 outside	WindowControlNode	activity_window
 outside	WindowFacts	configuration
+outside	WindowFrameTheme	window::own_frame
 outside	WindowHitArea	window::chrome
 outside	WindowId	window::application
 outside	WindowInfo	platform

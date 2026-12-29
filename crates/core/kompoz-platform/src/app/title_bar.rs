@@ -550,12 +550,13 @@ pub fn ShapedWindowFrame(
         framed = framed.clip(shape.clone());
     }
     // (stage 20) A window's own frame: a hairline along its edge (the glass's), in a light tint of its title bar's
-    // content color (the content's bar's, else the system theme's), following its corners; none maximized or full
-    // screen.
+    // content color (the content's bar's, else the app's theme's, else the system theme's), following its corners;
+    // none maximized or full screen.
     let frame = LocalWindowFrame.current();
     if frame.is_title_bar_shown() && !frame.is_maximized() {
+        let bar = frame.title_bar_content_color();
         let content = window_title_bar_content_color(
-            frame.title_bar_content_color(),
+            if bar.is_specified() { bar } else { frame.theme_content_color() },
             is_system_in_dark_theme(),
             LocalDynamicTonalPalette.current().as_ref(),
             true,

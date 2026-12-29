@@ -2,7 +2,7 @@ use kompoz::prelude::*;
 use std::rc::Rc;
 
 // A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
-// KompozR's title bar above the content.
+// KompozR's title bar above the content, in the colors of the app's theme (nothing else to do).
 #[kompozable]
 pub fn Player(app: ApplicationScope) {
     Window(
@@ -11,7 +11,13 @@ pub fn Player(app: ApplicationScope) {
         transparent = true,
         backdrop = WindowBackdrop::Blur,
         own_frame = true,
-        content = |_: &FrameWindowScope| Text("Now playing", modifier = Modifier.padding(16.dp())),
+        content = |_: &FrameWindowScope| {
+            let scheme = if is_system_in_dark_theme() { dark_color_scheme() } else { light_color_scheme() };
+            MaterialTheme(
+                color_scheme = scheme,
+                content = || Text("Now playing", modifier = Modifier.padding(16.dp())),
+            );
+        },
     );
 }
 
@@ -62,7 +68,7 @@ fn FilesContent() {
     Column(
         modifier = Modifier.fill_max_size(),
         content = move || {
-            WindowTitleBar(content_color = colors.on_surface, content = Some(tabs.clone()));
+            WindowTitleBar(content = Some(tabs.clone()));
             if !frame.is_title_bar_shown() {
                 tabs();
             }

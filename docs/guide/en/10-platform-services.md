@@ -390,9 +390,9 @@ pub fn main() -> ExitCode {
 
 Some desktops want every app to draw its own frame, so that all windows look alike: the Yurt desktop does. `Window(ownFrame = true)` (KompozR's own) asks for that frame in one line, and it is drawn only where the session wants it: where `XDG_CURRENT_DESKTOP` (a list split by `:`) names `Yurt`, or wherever `KOMPOZ_OWN_FRAME=1` forces it, for trying it out (`KOMPOZ_OWN_FRAME=0` forces it off, Yurt's too). Everywhere else the window is exactly what its other parameters say, the system's frame and title bar included; the decision looks at nothing else (not at whether the compositor would decorate the window: an undecorated window asks for no title bar, so two never show).
 
-While the frame is drawn the window is undecorated and transparent, its corners rounded by 12 dp and a soft shadow round it (its own `cornerRadius`, `shadow` or `frameStyle` where they give one), its `backdrop` kept, a thin light line along its edge (the glass's edge, a light tint of the bar's content color, following its corners); maximized its corners are square and it has no shadow or edge line, full screen it has no bar. Its edges resize it as any undecorated window's do. KompozR draws a title bar 40 dp tall at its top, the content starting below it: no name and no icon, only Minimize, Maximize (Restore while maximized) and Close at its end, thin line glyphs in the bar's content color. The bar is part of the window's glass: no color of its own and no divider, only a shade so faint it is seen as one looks closely (black at 4% over the glass in a light theme, 10% in a dark one). A button the pointer is over shows a faint overlay of the content color (Close a soft red); while the window isn't focused the buttons are dimmed. Dragging the bar's empty part moves the window, a double click maximizes or restores it (what the desktop says a title bar's double click does), the secondary button opens the compositor's window menu (Wayland's `xdg_toplevel.show_window_menu`; nothing where it has none). Minimize and Maximize are shown only where the window manager has them (Wayland's `xdg_toplevel.wm_capabilities`, when the compositor sends it). Close asks for the window's `onCloseRequest`, as the system's Close does: an app that keeps running in the tray when its window is closed keeps doing so. The bar's buttons never take the keyboard's focus; screen readers see them as buttons with their names, in the app's language.
+While the frame is drawn the window is undecorated and transparent, its corners rounded by 12 dp and a soft shadow round it (its own `cornerRadius`, `shadow` or `frameStyle` where they give one), its `backdrop` kept, a thin light line along its edge (the glass's edge, a light tint of the bar's content color, following its corners); maximized its corners are square and it has no shadow or edge line, full screen it has no bar. Its edges resize it as any undecorated window's do. KompozR draws a title bar 40 dp tall at its top, the content starting below it: no name and no icon, only Minimize, Maximize (Restore while maximized) and Close at its end, thin line glyphs in the bar's content color: the app's theme's (its window's outermost `MaterialTheme` tells the frame its `onSurface` and `surface`; a theme of the app's own does it through `WindowFrameTheme(contentColor, background)`), the system theme's where no theme tells them. The app changes nothing but `ownFrame = true`. The bar is part of the window's glass: no color of its own and no divider, only a shade so faint it is seen as one looks closely (black at 4% over the glass in a light theme, 10% in a dark one). A button the pointer is over shows a faint overlay of the content color (Close a soft red); while the window isn't focused the buttons are dimmed. Dragging the bar's empty part moves the window, a double click maximizes or restores it (what the desktop says a title bar's double click does), the secondary button opens the compositor's window menu (Wayland's `xdg_toplevel.show_window_menu`; nothing where it has none). Minimize and Maximize are shown only where the window manager has them (Wayland's `xdg_toplevel.wm_capabilities`, when the compositor sends it). Close asks for the window's `onCloseRequest`, as the system's Close does: an app that keeps running in the tray when its window is closed keeps doing so. The bar's buttons never take the keyboard's focus; screen readers see them as buttons with their names, in the app's language.
 
-`WindowTitleBar(modifier, contentColor, tint, content)` (foundation, KompozR's own) is that bar. Placed by the content, at its top, it is the window's bar and KompozR draws none of its own above the content: in the app's theme (`contentColor = LocalContentColor.current`; unspecified, the system theme's text color; the window's edge line follows it), its shade `tint` (unspecified, `WindowTitleBarDefaults.tint(contentColor)`: `LightTint` or `DarkTint`), and `content` from the bar's start: a tab row, starting where the app's own padding puts it (Raf's tabs line up with its main area, the glass above its side bar left empty); the gaps between its items still move the window. Without `content` the bar is empty glass. Where the window has no frame of its own it is nothing, so the same content runs everywhere. `LocalWindowFrame.current` tells the content what it got: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp, 0 while it isn't shown), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
+`WindowTitleBar(modifier, contentColor, tint, content)` (foundation, KompozR's own) is that bar. Placed by the content, at its top, it is the window's bar and KompozR draws none of its own above the content: in its own color where `contentColor` gives one (unspecified, the app's theme's, as for KompozR's own bar; the window's edge line follows it), its shade `tint` (unspecified, `WindowTitleBarDefaults.tint(contentColor)`: `LightTint` or `DarkTint`), and `content` from the bar's start: a tab row, starting where the app's own padding puts it (Raf's tabs line up with its main area, the glass above its side bar left empty); the gaps between its items still move the window. Without `content` the bar is empty glass. Where the window has no frame of its own it is nothing, so the same content runs everywhere. `LocalWindowFrame.current` tells the content what it got: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp, 0 while it isn't shown), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
 
 <!-- example: kr/platform/own_frame.kr -->
 ```kotlin
@@ -406,7 +406,7 @@ import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
 
 // A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
-// KompozR's title bar above the content.
+// KompozR's title bar above the content, in the colors of the app's theme (nothing else to do).
 @Kompozable
 fun ApplicationScope.Player() {
     Window(
@@ -416,7 +416,9 @@ fun ApplicationScope.Player() {
         backdrop = WindowBackdrop.Blur,
         ownFrame = true,
     ) {
-        Text("Now playing", Modifier.padding(16.dp))
+        MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            Text("Now playing", Modifier.padding(16.dp))
+        }
     }
 }
 
@@ -445,7 +447,7 @@ fun ApplicationScope.Files() {
             }
             val panel = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
             Column(Modifier.fillMaxSize()) {
-                WindowTitleBar(contentColor = MaterialTheme.colorScheme.onSurface, content = tabs)
+                WindowTitleBar(content = tabs)
                 if (!frame.isTitleBarShown) tabs()
                 Row(Modifier.fillMaxSize().padding(8.dp)) {
                     Box(Modifier.width(192.dp).fillMaxHeight().background(panel, RoundedCornerShape(12.dp)))
@@ -465,7 +467,7 @@ use kompoz::prelude::*;
 use std::rc::Rc;
 
 // A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
-// KompozR's title bar above the content.
+// KompozR's title bar above the content, in the colors of the app's theme (nothing else to do).
 #[kompozable]
 pub fn Player(app: ApplicationScope) {
     Window(
@@ -474,7 +476,13 @@ pub fn Player(app: ApplicationScope) {
         transparent = true,
         backdrop = WindowBackdrop::Blur,
         own_frame = true,
-        content = |_: &FrameWindowScope| Text("Now playing", modifier = Modifier.padding(16.dp())),
+        content = |_: &FrameWindowScope| {
+            let scheme = if is_system_in_dark_theme() { dark_color_scheme() } else { light_color_scheme() };
+            MaterialTheme(
+                color_scheme = scheme,
+                content = || Text("Now playing", modifier = Modifier.padding(16.dp())),
+            );
+        },
     );
 }
 
@@ -525,7 +533,7 @@ fn FilesContent() {
     Column(
         modifier = Modifier.fill_max_size(),
         content = move || {
-            WindowTitleBar(content_color = colors.on_surface, content = Some(tabs.clone()));
+            WindowTitleBar(content = Some(tabs.clone()));
             if !frame.is_title_bar_shown() {
                 tabs();
             }

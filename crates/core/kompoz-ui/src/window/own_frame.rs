@@ -27,7 +27,9 @@
 
 use super::application::WindowPlacement;
 use kompoz_graphics::{Color, Dp};
-use kompoz_runtime::{KompozitionLocal, MutableState, mutable_confined_state_of};
+use kompoz_runtime::{
+    DisposableEffect, KompozitionLocal, MutableState, SideEffect, kompozable, mutable_confined_state_of, on_dispose,
+};
 use std::fmt;
 use std::rc::Rc;
 
@@ -71,6 +73,9 @@ struct Inner {
     /// The content color of the bar the content places (its edge drawn in a light tint of it); unspecified: none
     /// placed, or the system theme's.
     content_color: MutableState<Color>,
+    /// The app's theme's content and background colors (its outermost theme's, as it tells them:
+    /// [`WindowFrameTheme`]); unspecified: no theme told them.
+    theme_colors: MutableState<(Color, Color)>,
     /// How many title bars the content places itself (foundation's `WindowTitleBar`): KompozR's own above the content
     /// only while none.
     placed: MutableState<u32>,
@@ -93,6 +98,7 @@ impl WindowFrameInfo {
             can_minimize: mutable_confined_state_of(true),
             can_maximize: mutable_confined_state_of(true),
             content_color: mutable_confined_state_of(Color::Unspecified),
+            theme_colors: mutable_confined_state_of((Color::Unspecified, Color::Unspecified)),
             placed: mutable_confined_state_of(0),
         }))
     }
@@ -173,6 +179,28 @@ impl WindowFrameInfo {
         }
     }
 
+    /// The app's theme's content color, as its outermost theme told it ([`WindowFrameTheme`]; unspecified: none
+    /// did): the bar's glyphs and the window's edge follow it where the bar is given no color of its own.
+    #[doc(hidden)]
+    pub fn theme_content_color(&self) -> Color {
+        self.0.theme_colors.get().0
+    }
+
+    /// The app's theme's background color, as its outermost theme told it (unspecified: none did): the bar's shade
+    /// is a dark theme's over a dark one.
+    #[doc(hidden)]
+    pub fn theme_background_color(&self) -> Color {
+        self.0.theme_colors.get().1
+    }
+
+    /// The app's theme's colors (content, background), told by its outermost theme ([`WindowFrameTheme`]).
+    #[doc(hidden)]
+    pub fn set_theme_colors(&self, colors: (Color, Color)) {
+        if self.0.theme_colors.peek() != colors {
+            self.0.theme_colors.set(colors);
+        }
+    }
+
     /// What the window is now (the app core's, between frames): set where it changed.
     pub fn update(&self, active: bool, placement: WindowPlacement, (can_minimize, can_maximize): (bool, bool)) {
         fn set<T: PartialEq + Clone + 'static>(state: &MutableState<T>, value: T) {
@@ -215,6 +243,33 @@ impl fmt::Debug for WindowFrameInfo {
 /// The window's own frame as it is now (KompozR's own; module docs). The app core provides each window's; outside a
 /// platform's window there is none.
 pub static LocalWindowFrame: KompozitionLocal<WindowFrameInfo> = KompozitionLocal::new_static(WindowFrameInfo::default);
+
+/// Whether a theme around has told the window's own frame its colors ([`WindowFrameTheme`]): a theme provides
+/// `true` to what is inside it, so only the window's outermost theme tells them.
+#[doc(hidden)]
+pub static LocalWindowFrameThemed: KompozitionLocal<bool> = KompozitionLocal::new_static(|| false);
+
+/// A theme's colors told to the window's own frame (KompozR's own; a theme's to call, as kompoz-material3's
+/// `MaterialTheme` does, providing [`LocalWindowFrameThemed`] `true` to its content): where the window draws its own
+/// frame and no theme around has told them, its title bar (glyphs, shade) and its edge follow `content_color` and
+/// `background` — the app's own colors without the app placing a `WindowTitleBar` — until the theme leaves. Nothing
+/// where the window has no frame of its own, nor inside another theme (the outermost theme of the window wins).
+#[kompozable]
+pub fn WindowFrameTheme(content_color: Color, background: Color) {
+    if LocalWindowFrameThemed.current() {
+        return;
+    }
+    let frame = LocalWindowFrame.current();
+    if !frame.is_active() {
+        return;
+    }
+    let told = frame.clone();
+    SideEffect(move || told.set_theme_colors((content_color, background)));
+    let gone = frame.clone();
+    DisposableEffect(frame, move || {
+        on_dispose(move || gone.set_theme_colors((Color::Unspecified, Color::Unspecified)))
+    });
+}
 
 #[cfg(test)]
 mod tests {

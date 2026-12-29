@@ -333,6 +333,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * super WindowControlNode - GlobalPositionAwareModifierNode
 * super WindowControlNode - ModifierNode
 * fn WindowFrameStyle dddd crates/core/kompoz-ui/src/window/frame_style.rs
+* kompozable WindowFrameTheme rr crates/core/kompoz-ui/src/window/own_frame.rs
 * super WindowInsetsRulersElement - ModifierNodeElement
 * super WindowInsetsRulersNode - LayoutModifierNode
 * super WindowInsetsRulersNode - ModifierNode

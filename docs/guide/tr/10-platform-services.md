@@ -390,9 +390,9 @@ pub fn main() -> ExitCode {
 
 Bazı masaüstleri her uygulamanın kendi çerçevesini çizmesini ister, böylece bütün pencereler aynı görünür: Yurt masaüstü böyledir. `Window(ownFrame = true)` (KompozR'ın kendi) bu çerçeveyi tek satırla ister; çerçeve yalnızca oturum istediğinde çizilir: `XDG_CURRENT_DESKTOP` (`:` ile ayrılmış bir liste) `Yurt` adını taşıdığında ya da denemek için `KOMPOZ_OWN_FRAME=1` onu zorladığında (`KOMPOZ_OWN_FRAME=0` Yurt'ta da kapatır). Başka her yerde pencere tam olarak öbür parametrelerinin dediğidir, sistemin çerçevesi ve başlık çubuğu da dahil; karar başka hiçbir şeye bakmaz (compositor'ın pencereyi süsleyip süslemeyeceğine de: çerçevesiz pencere başlık istemediği için iki başlık hiç görünmez).
 
-Çerçeve çizilirken pencere çerçevesiz ve saydamdır, köşeleri 12 dp yuvarlanır ve çevresinde yumuşak bir gölge olur (kendi `cornerRadius`, `shadow` ya da `frameStyle` bir değer veriyorsa onunki), `backdrop`'u korunur, kenarında ince açık bir çizgi vardır (camın kenarı: şeridin içerik renginin açık bir tonu, köşeleri izler); büyütülünce köşeleri kare olur, gölgesi ve kenar çizgisi kalkar, tam ekranda şeridi gizlenir. Kenarları onu her çerçevesiz pencere gibi yeniden boyutlandırır. KompozR tepesine 40 dp yüksekliğinde bir başlık şeridi çizer, içerik onun altından başlar: ad ve simge yoktur, yalnızca sonunda Küçült, Büyüt (büyütülmüşken Geri al) ve Kapat durur; ince çizgili simgeler şeridin içerik rengiyle boyanır. Şerit pencerenin camının parçasıdır: kendi rengi ve ayracı yoktur, yalnızca dikkatle bakınca seçilen çok hafif bir gölgesi vardır (açık temada camın üstünde siyahın %4'ü, koyu temada %10'u). İmlecin üstünde durduğu düğmede içerik renginin hafif bir katmanı çıkar (Kapat'ta yumuşak bir kırmızı); pencere etkin değilken düğmeler soluklaşır. Şeridin boş yerinden sürüklemek pencereyi taşır, çift tıklamak büyütür ya da eski boyuna döndürür (masaüstü başlık çubuğuna çift tıklamaya ne diyorsa o), ikincil düğme compositor'ın pencere menüsünü açar (Wayland'in `xdg_toplevel.show_window_menu`'sü; olmayan yerde hiçbir şey). Küçült ve Büyüt yalnızca pencere yöneticisi onları yapıyorsa görünür (compositor gönderdiğinde Wayland'in `xdg_toplevel.wm_capabilities`'i). Kapat, sistemin Kapat'ı gibi pencerenin `onCloseRequest`'ini çağırır: penceresi kapanınca tepside çalışmayı sürdüren bir uygulama yine sürdürür. Şeridin düğmeleri klavye odağını hiç almaz; ekran okuyucular onları adlarıyla, uygulamanın dilinde düğme olarak görür.
+Çerçeve çizilirken pencere çerçevesiz ve saydamdır, köşeleri 12 dp yuvarlanır ve çevresinde yumuşak bir gölge olur (kendi `cornerRadius`, `shadow` ya da `frameStyle` bir değer veriyorsa onunki), `backdrop`'u korunur, kenarında ince açık bir çizgi vardır (camın kenarı: şeridin içerik renginin açık bir tonu, köşeleri izler); büyütülünce köşeleri kare olur, gölgesi ve kenar çizgisi kalkar, tam ekranda şeridi gizlenir. Kenarları onu her çerçevesiz pencere gibi yeniden boyutlandırır. KompozR tepesine 40 dp yüksekliğinde bir başlık şeridi çizer, içerik onun altından başlar: ad ve simge yoktur, yalnızca sonunda Küçült, Büyüt (büyütülmüşken Geri al) ve Kapat durur; ince çizgili simgeler şeridin içerik rengiyle boyanır: uygulamanın temasınınki (penceresinin en dıştaki `MaterialTheme`'i çerçeveye `onSurface` ve `surface` renklerini bildirir; uygulamanın kendi teması bunu `WindowFrameTheme(contentColor, background)` ile yapar), hiçbir tema bildirmiyorsa sistem temasınınki. Uygulama `ownFrame = true` dışında hiçbir şeyi değiştirmez. Şerit pencerenin camının parçasıdır: kendi rengi ve ayracı yoktur, yalnızca dikkatle bakınca seçilen çok hafif bir gölgesi vardır (açık temada camın üstünde siyahın %4'ü, koyu temada %10'u). İmlecin üstünde durduğu düğmede içerik renginin hafif bir katmanı çıkar (Kapat'ta yumuşak bir kırmızı); pencere etkin değilken düğmeler soluklaşır. Şeridin boş yerinden sürüklemek pencereyi taşır, çift tıklamak büyütür ya da eski boyuna döndürür (masaüstü başlık çubuğuna çift tıklamaya ne diyorsa o), ikincil düğme compositor'ın pencere menüsünü açar (Wayland'in `xdg_toplevel.show_window_menu`'sü; olmayan yerde hiçbir şey). Küçült ve Büyüt yalnızca pencere yöneticisi onları yapıyorsa görünür (compositor gönderdiğinde Wayland'in `xdg_toplevel.wm_capabilities`'i). Kapat, sistemin Kapat'ı gibi pencerenin `onCloseRequest`'ini çağırır: penceresi kapanınca tepside çalışmayı sürdüren bir uygulama yine sürdürür. Şeridin düğmeleri klavye odağını hiç almaz; ekran okuyucular onları adlarıyla, uygulamanın dilinde düğme olarak görür.
 
-`WindowTitleBar(modifier, contentColor, tint, content)` (foundation, KompozR'ın kendi) bu şerittir. İçerik onu tepesine koyarsa pencerenin şeridi odur ve KompozR içeriğin üstüne kendininkini çizmez: uygulamanın temasında (`contentColor = LocalContentColor.current`; belirtilmezse sistem temasının yazı rengi; pencerenin kenar çizgisi de onu izler), gölgesi `tint` (belirtilmezse `WindowTitleBarDefaults.tint(contentColor)`: `LightTint` ya da `DarkTint`), `content` de şeridin başından başlar: bir sekme satırı, uygulamanın kendi boşluğunun koyduğu yerden (Raf'ın sekmeleri ana alanla aynı hizadan başlar, kenar çubuğunun üstü boş cam kalır); öğelerinin arasındaki boşluklar yine pencereyi taşır. `content` yoksa şerit boş camdır. Pencerenin kendi çerçevesi yokken hiçbir şey çizmez; aynı içerik her yerde çalışır. `LocalWindowFrame.current` içeriğe ne olduğunu söyler: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp; gösterilmezken 0), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
+`WindowTitleBar(modifier, contentColor, tint, content)` (foundation, KompozR'ın kendi) bu şerittir. İçerik onu tepesine koyarsa pencerenin şeridi odur ve KompozR içeriğin üstüne kendininkini çizmez: `contentColor` bir renk veriyorsa o renkte (belirtilmezse KompozR'ın kendi şeridindeki gibi uygulamanın temasınınki; pencerenin kenar çizgisi de onu izler), gölgesi `tint` (belirtilmezse `WindowTitleBarDefaults.tint(contentColor)`: `LightTint` ya da `DarkTint`), `content` de şeridin başından başlar: bir sekme satırı, uygulamanın kendi boşluğunun koyduğu yerden (Raf'ın sekmeleri ana alanla aynı hizadan başlar, kenar çubuğunun üstü boş cam kalır); öğelerinin arasındaki boşluklar yine pencereyi taşır. `content` yoksa şerit boş camdır. Pencerenin kendi çerçevesi yokken hiçbir şey çizmez; aynı içerik her yerde çalışır. `LocalWindowFrame.current` içeriğe ne olduğunu söyler: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp; gösterilmezken 0), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
 
 <!-- example: kr/platform/own_frame.kr -->
 ```kotlin
@@ -406,7 +406,7 @@ import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
 
 // A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
-// KompozR's title bar above the content.
+// KompozR's title bar above the content, in the colors of the app's theme (nothing else to do).
 @Kompozable
 fun ApplicationScope.Player() {
     Window(
@@ -416,7 +416,9 @@ fun ApplicationScope.Player() {
         backdrop = WindowBackdrop.Blur,
         ownFrame = true,
     ) {
-        Text("Now playing", Modifier.padding(16.dp))
+        MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            Text("Now playing", Modifier.padding(16.dp))
+        }
     }
 }
 
@@ -445,7 +447,7 @@ fun ApplicationScope.Files() {
             }
             val panel = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
             Column(Modifier.fillMaxSize()) {
-                WindowTitleBar(contentColor = MaterialTheme.colorScheme.onSurface, content = tabs)
+                WindowTitleBar(content = tabs)
                 if (!frame.isTitleBarShown) tabs()
                 Row(Modifier.fillMaxSize().padding(8.dp)) {
                     Box(Modifier.width(192.dp).fillMaxHeight().background(panel, RoundedCornerShape(12.dp)))
@@ -465,7 +467,7 @@ use kompoz::prelude::*;
 use std::rc::Rc;
 
 // A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
-// KompozR's title bar above the content.
+// KompozR's title bar above the content, in the colors of the app's theme (nothing else to do).
 #[kompozable]
 pub fn Player(app: ApplicationScope) {
     Window(
@@ -474,7 +476,13 @@ pub fn Player(app: ApplicationScope) {
         transparent = true,
         backdrop = WindowBackdrop::Blur,
         own_frame = true,
-        content = |_: &FrameWindowScope| Text("Now playing", modifier = Modifier.padding(16.dp())),
+        content = |_: &FrameWindowScope| {
+            let scheme = if is_system_in_dark_theme() { dark_color_scheme() } else { light_color_scheme() };
+            MaterialTheme(
+                color_scheme = scheme,
+                content = || Text("Now playing", modifier = Modifier.padding(16.dp())),
+            );
+        },
     );
 }
 
@@ -525,7 +533,7 @@ fn FilesContent() {
     Column(
         modifier = Modifier.fill_max_size(),
         content = move || {
-            WindowTitleBar(content_color = colors.on_surface, content = Some(tabs.clone()));
+            WindowTitleBar(content = Some(tabs.clone()));
             if !frame.is_title_bar_shown() {
                 tabs();
             }

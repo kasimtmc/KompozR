@@ -27,7 +27,7 @@ fun WindowTitleBarSample() {
                 }
             }
             Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.75f))) {
-                WindowTitleBar(contentColor = LocalContentColor.current, content = tabRow)
+                WindowTitleBar(content = tabRow)
                 if (!frame.isTitleBarShown) tabRow()
                 Text(tabs[selected], modifier = Modifier.padding(16.dp))
             }

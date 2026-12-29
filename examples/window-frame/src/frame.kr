@@ -42,7 +42,7 @@ fun ApplicationScope.KotlinFrameWindow(tabbedAtFirst: Boolean) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Column(Modifier.fillMaxSize().background(scheme.surface.copy(alpha = if (blurred) 0.75f else 0.95f))) {
                     if (tabbed) {
-                        WindowTitleBar(contentColor = LocalContentColor.current, content = tabRow)
+                        WindowTitleBar(content = tabRow)
                         if (!frame.isTitleBarShown) tabRow()
                     }
                     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

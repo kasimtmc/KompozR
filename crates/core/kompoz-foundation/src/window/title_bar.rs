@@ -178,7 +178,8 @@ pub fn window_title_bar_button_tag(button: WindowButton) -> &'static str {
 /// window has no frame of its own (outside Yurt, full screen), so the same content runs everywhere. Part of the
 /// window's glass: no ground or divider of its own, only `tint` laid over what is behind it (unspecified:
 /// [`WindowTitleBarDefaults::tint`], a shade seen only as one looks closely); its glyphs in `content_color` (the
-/// app's `LocalContentColor`; unspecified: the system theme's text color), dimmed while the window isn't focused; a
+/// app's `LocalContentColor`; unspecified: the app's theme's — its outermost `MaterialTheme`'s `onSurface`, told the
+/// frame through kompoz-ui's `WindowFrameTheme` —, else the system theme's text color), dimmed while the window isn't focused; a
 /// button the pointer is over shows an overlay of that color (Close's a soft red). The window's edge is a hairline in
 /// a light tint of that color ([`WindowTitleBarDefaults::edge_color`]).
 ///
@@ -241,11 +242,19 @@ fn OwnTitleBarRow(
 ) {
     let focused = LocalWindowInfo.current().is_window_focused();
     let (dark, palette) = (is_system_in_dark_theme(), LocalDynamicTonalPalette.current());
-    let color = window_title_bar_content_color(content_color, dark, palette.as_ref(), focused);
+    // (Its colors: the bar's own, else the app's theme's — its outermost theme told the frame —, else the system's.)
+    let (given, background) = if content_color.is_specified() {
+        (content_color, Color::Unspecified)
+    } else {
+        (frame.theme_content_color(), frame.theme_background_color())
+    };
+    let color = window_title_bar_content_color(given, dark, palette.as_ref(), focused);
     let tint = if tint.is_specified() {
         tint
+    } else if background.is_specified() {
+        if background.luminance() < 0.5 { WindowTitleBarDefaults::DarkTint } else { WindowTitleBarDefaults::LightTint }
     } else {
-        WindowTitleBarDefaults::tint(window_title_bar_content_color(content_color, dark, palette.as_ref(), true))
+        WindowTitleBarDefaults::tint(window_title_bar_content_color(given, dark, palette.as_ref(), true))
     };
     let platform = LocalPlatform.current();
     // (Where the bar is in the window, as last placed: a drag's start and the menu's place in the window's px.)

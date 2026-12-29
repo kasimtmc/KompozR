@@ -90,7 +90,7 @@ fn FrameContent(surface: Color, on_surface: Color, tabbed: MutableState<bool>) {
             modifier = Modifier.fill_max_size().background(ground),
             content = move || {
                 if tabbed.get() {
-                    WindowTitleBar(content_color = LocalContentColor.current(), content = Some(tab_row.clone()));
+                    WindowTitleBar(content = Some(tab_row.clone()));
                     if !frame.is_title_bar_shown() {
                         tab_row();
                     }

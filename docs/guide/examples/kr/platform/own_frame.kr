@@ -8,7 +8,7 @@ import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
 
 // A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
-// KompozR's title bar above the content.
+// KompozR's title bar above the content, in the colors of the app's theme (nothing else to do).
 @Kompozable
 fun ApplicationScope.Player() {
     Window(
@@ -18,7 +18,9 @@ fun ApplicationScope.Player() {
         backdrop = WindowBackdrop.Blur,
         ownFrame = true,
     ) {
-        Text("Now playing", Modifier.padding(16.dp))
+        MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            Text("Now playing", Modifier.padding(16.dp))
+        }
     }
 }
 
@@ -47,7 +49,7 @@ fun ApplicationScope.Files() {
             }
             val panel = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
             Column(Modifier.fillMaxSize()) {
-                WindowTitleBar(contentColor = MaterialTheme.colorScheme.onSurface, content = tabs)
+                WindowTitleBar(content = tabs)
                 if (!frame.isTitleBarShown) tabs()
                 Row(Modifier.fillMaxSize().padding(8.dp)) {
                     Box(Modifier.width(192.dp).fillMaxHeight().background(panel, RoundedCornerShape(12.dp)))

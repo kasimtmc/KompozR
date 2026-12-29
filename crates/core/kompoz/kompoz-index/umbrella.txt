@@ -5933,6 +5933,7 @@ catalog	WindowDraggableArea	kompoz_foundation
 catalog	WindowFacts	kompoz_ui
 catalog	WindowFrameInfo	kompoz_ui
 catalog	WindowFrameStyle	kompoz_ui
+catalog	WindowFrameTheme	kompoz_ui
 catalog	WindowFullscreen	kompoz_ui
 catalog	WindowHeightSizeClass	kompoz_material3
 catalog	WindowHeightSizeClass	kompoz_material3_adaptive

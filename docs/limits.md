@@ -1699,9 +1699,10 @@ below it; a nested cosmic-comp with `XDG_CURRENT_DESKTOP=Yurt` (and KDE unchange
 
 - The bar has no ground of its own: it is the window's glass (its backdrop) with a faint shade
   (`WindowTitleBarDefaults.LightTint`, black at 4%; `DarkTint`, 10%, where the content color is light), the content
-  starting below it. The bar KompozR draws when the content places none takes the system theme's colors (light or
-  dark, the system's palette), not the app's: for the app's theme (`LocalContentColor`) the content places
-  `WindowTitleBar` itself (`contentColor = LocalContentColor.current`). The thin light line along the window's edge
+  starting below it. Its colors are the app's theme's without the app doing anything: the window's outermost
+  `MaterialTheme` tells the frame its `onSurface` and `surface` (kompoz-ui's `WindowFrameTheme`, which a theme of
+  the app's own can call too); with no theme that tells them (no Material 3 theme, or none yet in the first frame
+  of a window) the bar takes the system theme's colors (light or dark, the system's palette). The thin light line along the window's edge
   is KompozR's, drawn inside the window's shape (a hairline, one device pixel), not the compositor's.
 - `singleWindowApplication` has no `ownFrame` parameter: a `Window` in `application { }` has.
 - Wayland: Minimize and Maximize are hidden only where the compositor sends `xdg_toplevel.wm_capabilities`
