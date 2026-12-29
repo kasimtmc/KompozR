@@ -868,6 +868,43 @@ impl Hwnd {
         let _ = unsafe { SetForegroundWindow(self.raw()) };
     }
 
+    /// (stage 21) Whether the foreground could be given to it: a window still there, visible, enabled, not
+    /// minimized, not cloaked, not `WS_EX_NOACTIVATE` (one that never takes the keyboard).
+    pub fn takes_foreground(self) -> bool {
+        use ::windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
+        use ::windows::Win32::UI::WindowsAndMessaging::{IsWindow, WS_EX_NOACTIVATE};
+        // (dwmapi.h's DWMWA_CLOAKED, a u32: not 0 where the window is cloaked)
+        const DWMWA_CLOAKED: u32 = 14;
+        // SAFETY: queries (of a handle that may be gone: IsWindow first).
+        unsafe {
+            !self.is_none()
+                && IsWindow(Some(self.raw())).as_bool()
+                && IsWindowVisible(self.raw()).as_bool()
+                && IsWindowEnabled(self.raw()).as_bool()
+                && !IsIconic(self.raw()).as_bool()
+                && self.ex_style().0 & WS_EX_NOACTIVATE.0 == 0
+                && self.dwm_attribute(DWMWA_CLOAKED).unwrap_or(0) == 0
+        }
+    }
+
+    /// (stage 21) The windows below it in the z-order, nearest first (top-level ones for a top-level window).
+    pub fn below(self) -> impl Iterator<Item = Hwnd> {
+        use ::windows::Win32::UI::WindowsAndMessaging::{GW_HWNDNEXT, GetWindow};
+        // SAFETY: a query; a window gone ends the walk.
+        let next = |at: &Hwnd| unsafe { GetWindow(at.raw(), GW_HWNDNEXT) }.ok().map(|h| Hwnd(h.0 as isize));
+        std::iter::successors(Some(self), next).skip(1).filter(|h| !h.is_none())
+    }
+
+    /// Its window class's name (tests: what a window is, printed).
+    #[cfg(test)]
+    pub fn class_name(self) -> String {
+        use ::windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
+        let mut name = [0u16; 256];
+        // SAFETY: `name` is written up to its length.
+        let n = unsafe { GetClassNameW(self.raw(), &mut name) }.max(0) as usize;
+        String::from_utf16_lossy(&name[..n])
+    }
+
     /// The mouse captured by the window (its moves and its buttons' release come to it, outside it too).
     pub fn capture(self) {
         // SAFETY: see the module's notes on handles.

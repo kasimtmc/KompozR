@@ -129,7 +129,13 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
   sıradan pencerelerin yine üstündedir), sonra yine en üstte olur; kabuk uygulamanın kapandığını hiç bildirmezse bir
   yedek yolu yoktur: katman yeniden açılana dek en üstte olmaz; yer ayırmayan birine kabuk bunu bildirmez, o tam ekran
   uygulamaların (çerçevesiz bir video, bir oyun) üstünde kalır, `Overlay` gibi. `Exclusive` klavyeyi katman açılırken
-  alır; kullanıcı başka bir pencereye tıklayarak onu alabilir. AppBar'ın davranışı birim testleriyle ve wine altında bir
+  alır; kullanıcı başka bir pencereye tıklayarak onu alabilir. Kapanırken öndeki pencere olan (foreground) bir katman
+  bu yeri, aldığı pencereye geri verir (`Exclusive` açılırken, tıklanınca ya da dokunulunca, öne getirilince aldığı),
+  o pencere hâlâ varsa ve görünüyorsa; yoksa altındaki, öne geçebilen en yakın pencereye. Bir `LayerKeyboard::None`
+  katmanı hiçbir zaman etkinleşmez: ne bir tıklamayla (`MA_NOACTIVATE`) ne de kapanan bir katmanın yerine (Windows
+  kendisi kapananın hemen altındaki pencereyi etkinleştirirdi, `WS_EX_NOACTIVATE` olsun olmasın). İkisi de wine altında
+  sınandı; geri verilenin başka bir uygulamanın penceresi olduğu durum gerçek bir PC'de elle denenecektir
+  (`examples/layer-panel`). AppBar'ın davranışı birim testleriyle ve wine altında bir
   çalıştırmayla (açılır, görülecek appbar yoktur) sınandı, gerçek bir PC'de sınanmadı: süreç öldürülünce (ABM_REMOVE
   çalışmaz) panelin çalışma alanı, aynı kenardaki görev çubuğu, çözünürlük ve ölçek değişimleri
   `examples/layer-panel`'in README'sinde elle denemek için yazılıdır.

@@ -66,7 +66,8 @@ Checks (the panel is the light strip):
    stays in front of the video (docs/limits.md).
 8. Margin: `LAYER_MARGIN=8`: the strip sits 8 dp in from the top, left and right of the screen, and the work area
    shrinks by the strip's height plus 8 dp.
-9. **Apps**, then click the launcher: its keyboard focus is taken on the click; typing goes to it. Escape closes it.
+9. **Apps**, then click the launcher: its keyboard focus is taken on the click; typing goes to it. Escape closes it,
+   and the window that was in front before the launcher was clicked (another app's) is in front again, not the panel.
    The panel (`LAYER_KEYBOARD=none`) never takes the keyboard: clicking it leaves the focus in the other window.
    `LAYER_KEYBOARD=on_demand`: Escape in the panel, once clicked, ends the app.
 10. `KOMPOZ_LAYOUT_DIRECTION=rtl` with `LAYER_ANCHOR=start`: the strip is on the right; `left` stays on the left.

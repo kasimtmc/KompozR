@@ -607,6 +607,9 @@ pub struct WindowState {
     layer: Cell<Option<LayerSpec>>,
     /// The room the layer reserved as an appbar (its strip on the screen), none while it is no appbar.
     appbar: Cell<Option<sys::Rect>>,
+    /// (stage 21) The foreground window, any app's, as the layer last took the foreground from it (opened
+    /// `Exclusive`, clicked, touched, brought to the front): where it goes back to as the layer closes.
+    foreground_before: Cell<Hwnd>,
     /// What a layered window shows (its frames' pixels), kept between frames.
     surface: RefCell<Option<LayeredSurface>>,
     /// (stage 20) A transparent window shown through DirectComposition: its last frame (where it paints), and
@@ -697,6 +700,7 @@ impl WindowState {
             panel: Cell::new(None),
             layer: Cell::new(None),
             appbar: Cell::new(None),
+            foreground_before: Cell::new(Hwnd::NONE),
             surface: RefCell::new(None),
             drawn: RefCell::new(None),
             through: Cell::new(false),
@@ -870,6 +874,14 @@ impl WindowState {
         if self.layer.get().is_some_and(|l| matches!(l.level, LayerLevel::Background | LayerLevel::Bottom)) {
             let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE;
             hwnd.set_pos(Some(wm::HWND_BOTTOM.0 as isize), 0, 0, 0, 0, flags);
+        }
+    }
+
+    /// (stage 21) A layer about to take the foreground: the window that has it now kept, to go back to as the layer
+    /// closes (not where it has it already).
+    fn foreground_taken(&self, hwnd: Hwnd) {
+        if self.layer.get().is_some() && !hwnd.is_foreground() {
+            self.foreground_before.set(Hwnd::foreground().unwrap_or(Hwnd::NONE));
         }
     }
 
@@ -1811,7 +1823,19 @@ impl WindowHandler for WindowState {
             // (A pen's or a finger's touch activates the window as a click does, unless it isn't to take the focus.)
             wm::WM_POINTERACTIVATE => {
                 let no_activate = hwnd.ex_style().0 & wm::WS_EX_NOACTIVATE.0 != 0;
+                if !no_activate {
+                    self.foreground_taken(hwnd);
+                }
                 Some(if no_activate { wm::PA_NOACTIVATE } else { wm::PA_ACTIVATE } as isize)
+            }
+            // (stage 21) The mouse's click: the same, said outright (a None layer never activated, whatever
+            // DefWindowProc would answer); a layer that takes the keyboard keeps whose foreground it takes.
+            wm::WM_MOUSEACTIVATE => {
+                if hwnd.ex_style().0 & wm::WS_EX_NOACTIVATE.0 != 0 {
+                    return Some(wm::MA_NOACTIVATE as isize);
+                }
+                self.foreground_taken(hwnd);
+                None
             }
             wm::DM_POINTERHITTEST => {
                 let taken = self.manipulation.borrow().as_ref().is_some_and(|m| m.hit_test((w & 0xffff) as u32, now()));
@@ -2173,6 +2197,7 @@ impl Platform for Win32Window {
         state.panel.set(spec.popup);
         state.layer.set(spec.layer);
         state.appbar.set(None);
+        state.foreground_before.set(Hwnd::NONE);
         state.resizable.set(spec.resizable);
         // (stage 20) KompozR's shadow in room round the window; a window opened with a backdrop has DWM's instead
         // (DWM's backdrop fills all of the window: none in the room)
@@ -2304,6 +2329,7 @@ impl Platform for Win32Window {
             hwnd.set_foreground(); // (the keyboard's: it closes as it loses it)
         }
         if spec.layer.is_some_and(|l| l.keyboard == LayerKeyboard::Exclusive) {
+            state.foreground_taken(hwnd);
             hwnd.set_foreground(); // (the keyboard's from the start)
         }
         state.push(Event::Shown);
@@ -2362,6 +2388,16 @@ impl Platform for Win32Window {
         // (An appbar gives its room back to the other windows before it goes.)
         if self.state.appbar.take().is_some() {
             layer::remove(hwnd);
+        }
+        // (stage 21) A layer with the foreground gives it back before it is destroyed, to the window it took it from
+        // (else the nearest below that takes it): destroyed while active, Windows would activate the window below it
+        // in the z-order, a None layer too (`WS_EX_NOACTIVATE` stops a click, not that).
+        let before = self.state.foreground_before.replace(Hwnd::NONE);
+        if self.state.layer.get().is_some() && hwnd.is_foreground() {
+            let before = Some(before).filter(|b| !b.is_none());
+            if let Some(to) = frame::foreground_back(hwnd, before, hwnd.below(), Hwnd::takes_foreground) {
+                to.set_foreground();
+            }
         }
         hwnd.destroy();
     }
@@ -2745,6 +2781,7 @@ impl Platform for Win32Window {
         if hwnd.is_minimized() {
             hwnd.show(wm::SW_RESTORE);
         }
+        self.state.foreground_taken(hwnd);
         hwnd.set_foreground();
     }
 
@@ -4052,6 +4089,116 @@ mod tests {
         assert_eq!(w.hwnd(), hwnd, "the same window");
         assert_eq!((r.right, r.top), (monitor.work.right, monitor.work.top), "right to left: the right");
         drop(w);
+        shared.close();
+    }
+
+    /// (stage 21) A layer that took the keyboard gives the foreground back, as it closes, to the window that had it
+    /// before (here a control window of the test's own), never to a layer that takes no keyboard (the panel, topmost,
+    /// right below it in the z-order: what Windows itself activates in its place, `WS_EX_NOACTIVATE` or not); a
+    /// click never activates that one (`WM_MOUSEACTIVATE`'s `MA_NOACTIVATE`). The foreground printed at each step.
+    #[test]
+    fn a_closing_keyboard_layer_gives_the_foreground_back_not_to_a_panel() {
+        use kompoz_ui::window::{LayerAnchor, WindowLayer};
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let named = |h: Option<Hwnd>, ours: &[(&str, Hwnd)]| match h {
+            None => "none".to_string(),
+            Some(h) => match ours.iter().find(|(_, o)| *o == h) {
+                Some((name, _)) => format!("{name} {:#x} ({})", h.value(), h.class_name()),
+                None => format!("another {:#x} ({})", h.value(), h.class_name()),
+            },
+        };
+        // (under wine on a Wayland desktop the compositor activates a window it maps a little later: the foreground
+        // waited for until it holds for a while)
+        let steady = |held: &dyn Fn() -> bool| {
+            settle(held);
+            let until = std::time::Instant::now() + std::time::Duration::from_millis(300);
+            while held() && std::time::Instant::now() < until {
+                pump();
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            settle(held);
+        };
+        let mut control = open_as(&shared, WindowId(9), "Control", |_| {}, &[]);
+        control.to_front();
+        steady(&|| control.hwnd().is_foreground());
+        let mut ours = vec![("control", control.hwnd())];
+        eprintln!("foreground with the control window open: {}", named(Hwnd::foreground(), &ours));
+        if !control.hwnd().is_foreground() {
+            // (Windows' foreground rules: a process not started by the foreground one, a desktop of a CI runner's)
+            eprintln!("(the control window couldn't take the foreground here: nothing to give back to; not checked)");
+            drop(control);
+            shared.close();
+            return;
+        }
+        let mut asked = WindowLayer::default();
+        asked.anchor = LayerAnchor::Bottom;
+        asked.keyboard = LayerKeyboard::None;
+        let panel = open_as(&shared, WindowId::MAIN, "Panel", |s| s.layer = Some(layer_of(asked)), &[]);
+        ours.push(("panel", panel.hwnd()));
+        eprintln!("foreground with the None panel open: {}", named(Hwnd::foreground(), &ours));
+        assert!(control.hwnd().is_foreground(), "a None layer takes nothing as it opens");
+        // A click on the panel: not activated.
+        let hit = (frame::HTCLIENT as usize) | ((wm::WM_LBUTTONDOWN as usize) << 16);
+        let answer = panel.hwnd().send(wm::WM_MOUSEACTIVATE, panel.hwnd().value() as usize, hit as isize);
+        assert_eq!(answer, wm::MA_NOACTIVATE as isize, "a click doesn't activate a None layer");
+        let mut asked = WindowLayer::default();
+        asked.anchor = LayerAnchor::Center;
+        asked.keyboard = LayerKeyboard::Exclusive;
+        let mut launcher = open_as(&shared, WindowId(4), "Launcher", |s| s.layer = Some(layer_of(asked)), &[]);
+        let hwnd = launcher.hwnd();
+        ours.push(("launcher", hwnd));
+        settle(|| hwnd.is_foreground());
+        eprintln!("foreground with the Exclusive launcher open: {}", named(Hwnd::foreground(), &ours));
+        let order: Vec<String> =
+            hwnd.below().filter(|h| h.is_visible()).take(4).map(|h| named(Some(h), &ours)).collect();
+        eprintln!("visible windows below the launcher: {order:?}");
+        assert!(hwnd.is_foreground(), "an Exclusive layer takes the foreground as it opens");
+        launcher.close_window();
+        settle(|| Hwnd::foreground().is_some_and(|f| f != hwnd));
+        let after = Hwnd::foreground();
+        eprintln!("foreground with the launcher closed: {}", named(after, &ours));
+        assert_ne!(panel.hwnd().ex_style().0 & wm::WS_EX_NOACTIVATE.0, 0, "the panel still WS_EX_NOACTIVATE");
+        assert_ne!(after, Some(panel.hwnd()), "never the None panel");
+        assert_eq!(after, Some(control.hwnd()), "back to the window that had it before");
+        drop(launcher);
+        // An OnDemand launcher clicked (its WM_MOUSEACTIVATE, then the activation Windows gives it), then closed,
+        // another window of the test's above the control window then (below the panel): not the nearest window below
+        // that takes the foreground, the one that had it.
+        let other = open_as(&shared, WindowId(6), "Other", |_| {}, &[]);
+        ours.push(("other", other.hwnd()));
+        steady(&|| other.hwnd().is_foreground());
+        control.to_front();
+        steady(&|| control.hwnd().is_foreground());
+        let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE;
+        other.hwnd().set_pos(Some(wm::HWND_TOP.0 as isize), 0, 0, 0, 0, flags);
+        settle(|| other.hwnd().is_above(control.hwnd()));
+        assert!(control.hwnd().is_foreground(), "the control window has the foreground again");
+        assert!(other.hwnd().is_above(control.hwnd()), "the other window above it");
+        let mut asked = WindowLayer::default();
+        asked.anchor = LayerAnchor::Center;
+        asked.keyboard = LayerKeyboard::OnDemand;
+        let mut launcher = open_as(&shared, WindowId(5), "Launcher", |s| s.layer = Some(layer_of(asked)), &[]);
+        let hwnd = launcher.hwnd();
+        ours.push(("on-demand launcher", hwnd));
+        eprintln!("foreground with the OnDemand launcher open: {}", named(Hwnd::foreground(), &ours));
+        assert!(control.hwnd().is_foreground(), "an OnDemand layer takes nothing as it opens");
+        assert_eq!(hwnd.send(wm::WM_MOUSEACTIVATE, hwnd.value() as usize, hit as isize), wm::MA_ACTIVATE as isize);
+        hwnd.set_foreground();
+        settle(|| hwnd.is_foreground());
+        eprintln!("foreground with the OnDemand launcher clicked: {}", named(Hwnd::foreground(), &ours));
+        let order: Vec<String> =
+            hwnd.below().filter(|h| h.is_visible()).take(4).map(|h| named(Some(h), &ours)).collect();
+        eprintln!("visible windows below the OnDemand launcher: {order:?}");
+        assert!(hwnd.is_foreground(), "clicked: it takes the keyboard");
+        launcher.close_window();
+        settle(|| Hwnd::foreground().is_some_and(|f| f != hwnd));
+        let after = Hwnd::foreground();
+        eprintln!("foreground with the OnDemand launcher closed: {}", named(after, &ours));
+        assert_eq!(after, Some(control.hwnd()), "back to the window it was clicked from, not the other");
+        drop(launcher);
+        drop(other);
+        drop(panel);
+        drop(control);
         shared.close();
     }
 

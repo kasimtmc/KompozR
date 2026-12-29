@@ -4,7 +4,8 @@
 //! one); the window's size for a client area of the app's size; and WM_NCHITTEST's answers — the top edge's
 //! resizing band KompozR's own frame keeps in the client area, the caption and its buttons where the app's title bar
 //! draws them (HTMAXBUTTON: Windows 11's snap layouts as the pointer rests on Maximize), the resizing edges of an
-//! undecorated resizable window (Compose Desktop's `UndecoratedWindowResizer`: 8 dp inside its edges).
+//! undecorated resizable window (Compose Desktop's `UndecoratedWindowResizer`: 8 dp inside its edges); and which
+//! window the foreground goes back to as a layer that has it closes.
 
 use crate::app::{CaptionPart, ResizeEdge, TitleBar, WindowButton, caption_part};
 use kompoz_graphics::{Dp, IntRect};
@@ -203,6 +204,21 @@ pub fn lets_through(over: bool, paints: Option<bool>, held: bool) -> bool {
     over && !held && paints != Some(true)
 }
 
+/// (stage 21) The window the foreground goes back to as a layer that has it (`closing`) closes, before it is
+/// destroyed: Windows itself gives it to the window below in the z-order, a `WS_EX_NOACTIVATE` one too (a panel that
+/// never takes the keyboard, topmost right below the layer). The window that had it before the layer took it
+/// (`before`) while it can still take it (`takes`: there, visible, enabled, not minimized, not `WS_EX_NOACTIVATE`);
+/// else the nearest window `below` the layer that can; else none (Windows' own choice).
+pub fn foreground_back<W: Copy + PartialEq>(
+    closing: W,
+    before: Option<W>,
+    below: impl IntoIterator<Item = W>,
+    takes: impl Fn(W) -> bool,
+) -> Option<W> {
+    let usable = |w: &W| *w != closing && takes(*w);
+    before.filter(usable).or_else(|| below.into_iter().find(usable))
+}
+
 /// WM_SIZING's edges (WMSZ_*): which of the window's edges the user drags.
 pub const WMSZ_LEFT: usize = 1;
 pub const WMSZ_RIGHT: usize = 2;
@@ -266,6 +282,18 @@ pub fn sc_size(edge: crate::app::ResizeEdge) -> usize {
 mod tests {
     use super::*;
     use crate::app::TitleBarStyle;
+
+    #[test]
+    fn the_foreground_goes_back_to_who_had_it_never_to_a_window_that_takes_none() {
+        // (windows by number: 1 the closing launcher, 2 a panel that takes no keyboard, 3 the app that had the
+        // foreground, 4 a window further down, 5 one gone)
+        let takes = |w: u32| matches!(w, 3 | 4);
+        assert_eq!(foreground_back(1, Some(3), [2, 4], takes), Some(3), "the window that had it");
+        assert_eq!(foreground_back(1, Some(5), [2, 3, 4], takes), Some(3), "gone: the nearest below that takes it");
+        assert_eq!(foreground_back(1, None, [2, 4], takes), Some(4), "the panel passed over");
+        assert_eq!(foreground_back(1, Some(2), [2], takes), None, "nothing to take it: Windows' choice");
+        assert_eq!(foreground_back(1, Some(1), [1], |_| true), None, "never the closing window itself");
+    }
 
     #[cfg(feature = "picture-in-picture")]
     #[test]

@@ -123,7 +123,12 @@ Narrator and NVDA. The rest below has not been tried by hand.
   topmost again after; if the shell never says the app is gone, there is no fallback: it stays not topmost until it is
   opened again; one that doesn't reserve gets no such word from the shell and stays above full-screen apps (a borderless
   video or game), as `Overlay` does. `Exclusive` takes the keyboard as the layer opens; the user can click another
-  window and take it. The AppBar's behaviour has had the unit tests and a run under wine (where it opens, with no appbar
+  window and take it. A layer that has the foreground as it closes gives it back to the window it took it from (as it
+  opened `Exclusive`, was clicked or touched, or brought to the front), if that window is still there and shown; else to
+  the nearest window below it that takes the foreground. A `LayerKeyboard::None` layer is never activated, by a click
+  (`MA_NOACTIVATE`) or in place of a closing layer (Windows itself would activate the window right below the closing
+  one, `WS_EX_NOACTIVATE` or not). Under wine both are checked; another app's window as the one given back is to try by
+  hand on a real PC (`examples/layer-panel`). The AppBar's behaviour has had the unit tests and a run under wine (where it opens, with no appbar
   to see), not a real PC: a panel's work area after the process is killed (no `ABM_REMOVE`), the taskbar at the same
   edge, resolution and scale changes are in `examples/layer-panel`'s README to try by hand.
 

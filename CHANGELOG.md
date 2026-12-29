@@ -23,7 +23,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   exclusive zone the thickness (the compositor adds the margin); X11: a dock window on an edge (with
   `_NET_WM_STRUT_PARTIAL` where it reserves space), a utility window in a corner, the middle or `Fill`; Windows: a tool
   window, an AppBar where it reserves space (`Background` and `Bottom` are both `HWND_BOTTOM`, `Overlay` only topmost,
-  a reserving `Top` panel behind a full-screen app); macOS: a window level on every space, no space reserved. Only
+  a reserving `Top` panel behind a full-screen app, the foreground given back as a layer that took it closes, never to
+  a `None` layer); macOS: a window level on every space, no space reserved. Only
   `Exclusive` takes the keyboard as the layer opens, and only Wayland's top and overlay layers keep it until it
   closes. The platforms' limits are in docs/limits.md; the guide's part 10 has
   the section "Layer windows: panels and launchers". `examples/layer-panel` is a panel and a launcher, Rust and
