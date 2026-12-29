@@ -372,7 +372,8 @@ macOS'ta NSWorkspace; Android'de ACTION_VIEW, queryIntentActivities ve createCho
 eklenti olarak — bir resmi masaüstüne, kilit ekranına ya da ikisine, hedefin desteklenip desteklenmediği sorulabilir
 (Linux'ta portalın Wallpaper'ı, Windows'ta IDesktopWallpaper ve LockScreen, macOS'ta NSWorkspace, Android'de
 WallpaperManager); masaüstünde paylaşma ayrı bir eklenti olarak — Windows'ta DataTransferManager, macOS'ta
-NSSharingServicePicker, Android'de paylaşım isteği, Linux'ta ortak paylaşım penceresi olmadığından "yok". *Ses:* AndroidX'siz Android medya oturumu (platform `MediaSession`, `Notification.MediaStyle`,
+NSSharingServicePicker, Android'de paylaşım isteği, Linux'ta ortak paylaşım penceresi olmadığından "yok". Sergi'nin önerdiği başlangıç adları (aşamada kesinleşir): `shell::apps_for`,
+`shell::open_with`, `shell::choose_app_for`, `set_wallpaper(path, WallpaperTarget)`, `share(files)`. *Ses:* AndroidX'siz Android medya oturumu (platform `MediaSession`, `Notification.MediaStyle`,
 `mediaPlayback` ön plan hizmeti, kulaklık ve Bluetooth tuşları, kilit ekranı) KompozR'ın kendi MediaCodec motoru için;
 Android'in MediaCodec motorunda ve Linux'ta örnek düzeyinde gerçek boşluksuz geçiş (LAME/Xing gecikme ve dolgu, MP4
 iTunSMPB ve düzenleme listesi) ve isteğe bağlı çapraz geçiş; (ses etiketi okuyucusu yazmasıyla birlikte 20. aşamaya
