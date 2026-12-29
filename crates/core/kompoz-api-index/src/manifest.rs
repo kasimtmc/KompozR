@@ -117,6 +117,14 @@ pub const APP: &[Key] = &[
         "the package names of the apps it opens or asks about (`com.example.gallery`: `<package android:name>` each; \
          `open_app` finds no app it doesn't name); never all of them (QUERY_ALL_PACKAGES)",
     ),
+    key("linux", Type::Table, "what its Linux packages say beyond the keys above (the AppImage's update information)"),
+    key(
+        "linux.appimage_update",
+        Type::Text,
+        "the AppImage's update information, the AppImage specification's (`gh-releases-zsync|owner|repo|latest|\
+         notes-*-linux-x86_64.AppImage.zsync`, `zsync|https://…`, `pling-v1-zsync|id|file`): embedded in the \
+         AppImage (its `.upd_info` section), its `.zsync` written beside it, so AppImageUpdate updates it",
+    ),
 ];
 
 /// A KompozR package's keys (the framework's, an add-on library's, a third party's library's).
@@ -343,6 +351,11 @@ fn values_of_app(name: &str, m: &Json, problems: &mut Vec<String>) {
     if let Err(e) = query_packages(&m.get("android").get("queries").get("packages").strings()) {
         problems.push(format!("{name}: {e}"));
     }
+    if let Some(info) = text(m.get("linux"), "appimage_update")
+        && let Err(e) = appimage_update(info)
+    {
+        problems.push(format!("{name}: {e}"));
+    }
 }
 
 /// `android.queries.packages`' names: package names as Android takes them (two parts or more split by `.`, each a
@@ -475,6 +488,9 @@ pub struct App {
     /// `android.queries.packages`: the other apps' packages it sees on Android 11 and later (its manifest's
     /// `<queries>`: [`App::android_manifest`]).
     pub android_query_packages: Vec<String>,
+    /// `linux.appimage_update`: the AppImage's update information ([`appimage_update`]'s forms; none: the AppImage
+    /// has none, and no `.zsync` is made).
+    pub linux_appimage_update: Option<String>,
 }
 
 impl App {
@@ -508,6 +524,7 @@ impl App {
             },
             mpv_codecs_left_out: table.get("mpv").get("codecs_left_out").strings(),
             android_query_packages: table.get("android").get("queries").get("packages").strings(),
+            linux_appimage_update: table.get("linux").get("appimage_update").as_str().map(String::from),
         };
         if let Some(id) = &app.id {
             app_id(id).map_err(|e| format!("{name}: {e}"))?;
@@ -517,6 +534,9 @@ impl App {
         }
         codecs(&app.mpv_codecs_left_out).map_err(|e| format!("{name}: {e}"))?;
         query_packages(&app.android_query_packages).map_err(|e| format!("{name}: {e}"))?;
+        if let Some(info) = &app.linux_appimage_update {
+            appimage_update(info).map_err(|e| format!("{name}: {e}"))?;
+        }
         Ok(app)
     }
 
@@ -539,6 +559,76 @@ impl App {
         xml.push_str("    </queries>\n</manifest>\n");
         Some(xml)
     }
+}
+
+/// (stage 20) `linux.appimage_update`'s value: AppImage update information as the AppImage specification has it
+/// (what an AppImage's `.upd_info` section holds, which AppImageUpdate and the AppImage launchers read), one of
+/// - `gh-releases-zsync|<owner>|<repo>|<release>|<file>`: the `.zsync` file `<file>` (`*` any text, as the next
+///   versions' names differ) of a GitHub repository's release `<release>` (`latest`, or a tag's name);
+/// - `zsync|<URL>`: the `.zsync` file at an `http://` or `https://` URL;
+/// - `pling-v1-zsync|<product id>|<file>`: the `.zsync` file `<file>` of a Pling (OpenDesktop) product.
+///
+/// Printable ASCII without spaces, at most 1023 bytes (the AppImage runtime's 1024-byte section, with its NUL).
+pub fn appimage_update(info: &str) -> Result<(), String> {
+    let bad = |why: &str| {
+        Err(format!(
+            "`linux.appimage_update` = {info:?}: {why} (AppImage update information: \
+             `gh-releases-zsync|<owner>|<repo>|<release>|<file>.zsync`, `zsync|<https URL>` or \
+             `pling-v1-zsync|<product id>|<file>.zsync`)"
+        ))
+    };
+    if info.is_empty() || !info.bytes().all(|b| b.is_ascii_graphic()) {
+        return bad("printable ASCII without spaces");
+    }
+    if info.len() > 1023 {
+        return bad("longer than the AppImage's 1023 bytes");
+    }
+    let fields: Vec<&str> = info.split('|').collect();
+    let zsync_file = |file: &str| file.len() > ".zsync".len() && file.ends_with(".zsync") && !file.contains('/');
+    match fields[0] {
+        "gh-releases-zsync" => {
+            let [_, owner, repo, release, file] = fields[..] else {
+                return bad("gh-releases-zsync has five fields split by `|`");
+            };
+            // (GitHub's names: an owner's letters, digits and `-`; a repository's also `_` and `.`)
+            if owner.is_empty()
+                || owner.starts_with('-')
+                || !owner.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            {
+                return bad("the owner isn't a GitHub user's or organization's name");
+            }
+            if repo.is_empty()
+                || matches!(repo, "." | "..")
+                || !repo.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            {
+                return bad("the repository isn't a GitHub repository's name");
+            }
+            if release.is_empty() {
+                return bad("no release (`latest`, or a tag's name)");
+            }
+            if !zsync_file(file) {
+                return bad("the file isn't a `.zsync` file's name");
+            }
+        }
+        "zsync" => {
+            let [_, url] = fields[..] else { return bad("zsync has two fields split by `|`") };
+            let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"));
+            if !rest.is_some_and(|r| r.split('/').next().is_some_and(|host| !host.is_empty())) {
+                return bad("the URL isn't an http:// or https:// one");
+            }
+        }
+        "pling-v1-zsync" => {
+            let [_, product, file] = fields[..] else { return bad("pling-v1-zsync has three fields split by `|`") };
+            if product.is_empty() || !product.chars().all(|c| c.is_ascii_digit()) {
+                return bad("the product id isn't a number");
+            }
+            if !zsync_file(file) {
+                return bad("the file isn't a `.zsync` file's name");
+            }
+        }
+        _ => return bad("an unknown transport"),
+    }
+    Ok(())
 }
 
 /// A MIME type (`type/subtype`) or a URI scheme's (`x-scheme-handler/myapp`).
@@ -591,6 +681,8 @@ mod tests {
             "android",
             "android.queries",
             "android.queries.packages",
+            "linux",
+            "linux.appimage_update",
         ];
         let mut read: Vec<&str> = READ.to_vec();
         let mut standard: Vec<&str> = APP.iter().map(|k| k.path).collect();
@@ -624,9 +716,59 @@ mod tests {
             r#"{"mpv":{"codecs_left_out":["hevc","hevc"]}}"#,
             r#"{"android":{"queries":{"packages":["sergi"]}}}"#,
             r#"{"android":{"queries":{"packages":["com.plyg.sergi","com.plyg.sergi"]}}}"#,
+            r#"{"linux":{"appimage_update":"gh-releases-zsync|kasimtmc|Raf|latest"}}"#,
         ] {
             assert!(App::read("notes", &parse(bad).unwrap()).unwrap_err().starts_with("notes: "), "{bad}");
         }
+    }
+
+    #[test]
+    fn an_apps_appimage_update_information_is_the_specifications() {
+        let info = "gh-releases-zsync|kasimtmc|Raf|latest|raf-*-linux-x86_64.AppImage.zsync";
+        let table = parse(&format!(r#"{{"linux":{{"appimage_update":"{info}"}}}}"#)).unwrap();
+        assert!(check("raf", &table).is_empty(), "{:?}", check("raf", &table));
+        assert_eq!(App::read("raf", &table).unwrap().linux_appimage_update.as_deref(), Some(info));
+        assert_eq!(App::read("raf", &Json::Null).unwrap().linux_appimage_update, None);
+        for good in [
+            info,
+            "gh-releases-zsync|kasimtmc|KompozR|v0.5.0|showcase-0.5.0-linux-x86_64.AppImage.zsync",
+            "gh-releases-zsync|some-org|my_app.rs|latest-pre|My*App*.zsync",
+            "zsync|https://example.com/notes/latest/Notes-x86_64.AppImage.zsync",
+            "zsync|http://example.com/notes.zsync?job=build",
+            "pling-v1-zsync|1234567|notes-*-x86_64.AppImage.zsync",
+        ] {
+            assert_eq!(appimage_update(good), Ok(()), "{good}");
+        }
+        for (bad, why) in [
+            ("", "printable ASCII"),
+            ("gh-releases-zsync|kasimtmc|Raf|latest|raf *.zsync", "printable ASCII"),
+            ("gh-releases-zsync|kasimtmc|Raf|latest", "five fields"),
+            ("gh-releases-zsync|kasimtmc|Raf|latest|raf.zsync|x", "five fields"),
+            ("gh-releases-zsync||Raf|latest|raf.zsync", "the owner"),
+            ("gh-releases-zsync|kasim_tmc|Raf|latest|raf.zsync", "the owner"),
+            ("gh-releases-zsync|kasimtmc|..|latest|raf.zsync", "the repository"),
+            ("gh-releases-zsync|kasimtmc|Raf||raf.zsync", "no release"),
+            ("gh-releases-zsync|kasimtmc|Raf|latest|raf-*.AppImage", "`.zsync` file"),
+            ("gh-releases-zsync|kasimtmc|Raf|latest|dir/raf.zsync", "`.zsync` file"),
+            ("zsync|ftp://example.com/raf.zsync", "http://"),
+            ("zsync|https://", "http://"),
+            ("zsync|https://example.com/a.zsync|b", "two fields"),
+            ("pling-v1-zsync|raf|raf.zsync", "product id"),
+            ("pling-v1-zsync|123|raf", "`.zsync` file"),
+            ("bintray-zsync|a|b|c|d", "unknown transport"),
+        ] {
+            let e = appimage_update(bad).unwrap_err();
+            assert!(e.starts_with("`linux.appimage_update` = ") && e.contains(why), "{bad}: {e}");
+        }
+        let long = format!("zsync|https://example.com/{}.zsync", "a".repeat(1000));
+        assert!(appimage_update(&long).unwrap_err().contains("1023 bytes"));
+        // `check` says it too, and that a `linux` key it doesn't know is a typo.
+        let p = check("raf", &parse(r#"{"linux":{"appimage_update":"zsync|raf.zsync"}}"#).unwrap()).join("\n");
+        assert!(p.contains("raf: `linux.appimage_update` = \"zsync|raf.zsync\": the URL"), "{p}");
+        let p = check("raf", &parse(r#"{"linux":{"appimage-update":"zsync|https://a.b/c"}}"#).unwrap()).join("\n");
+        assert!(p.contains("(`linux.appimage_update`?)"), "{p}");
+        let p = check("raf", &parse(r#"{"linux":{"appimage_update":["x"]}}"#).unwrap()).join("\n");
+        assert!(p.contains("`linux.appimage_update` is an array, not a text"), "{p}");
     }
 
     #[test]

@@ -92,7 +92,7 @@ KompozR, Rust 1.95 ya da daha yenisiyle derlenir (en düşük sürümü, MSRV; w
 
 ## Durum
 
-**0.5.0**, beşinci sürüm (yeni KompozR kütüphaneleri: türleri belli JSON, DataStore, heceleme örüntüleri, müzik etiketleri ve sesin izgesi, MIME türleri ve dosya simgeleri, çok büyük metin dosyalarının görüntüleyicisi, PDF sayfaları, Android'in yayın alıcıları, yazıldıkça çalınan ses; platformun kendi bağlam menüleri, arka planlı saydam ve çerçevesiz pencereler, video dışa aktarma ve parçalı MP4 olarak canlı yayınlar, düzenleyicilerde belgeler, tamamlama ve uyumluluk düzeltmeleri, `dev.kompozr` altında `.kr` Kotlin dosyaları; bkz. [CHANGELOG](CHANGELOG.md)). KompozR sürekli tümleştirmede Linux'ta, Windows'ta, macOS'ta, Android'de ve webde derlenir ve sınanır; henüz yapılmamış ya da gerçek donanımda elle değil yalnızca sürekli tümleştirmede sınanmış olanlar [bilinen sınırlar](docs/limits.tr.md)'dadır. crates.io'da yayımlanmaz: depoya (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.5.0"`) ya da bir kopyaya bağlanın.
+**0.6.0**, altıncı sürüm (AppImage güncellemeleri: uygulamanın manifestinde okunurken denetlenen, AppImage'ına gömülen güncelleme bilgisi ve yanında `.zsync` dosyası; vitrininki KompozR'ın son sürümünden; Ubuntu 22.04'ün kabul ettiği Linux masaüstü girdisi sürümü; bkz. [CHANGELOG](CHANGELOG.md)). KompozR sürekli tümleştirmede Linux'ta, Windows'ta, macOS'ta, Android'de ve webde derlenir ve sınanır; henüz yapılmamış ya da gerçek donanımda elle değil yalnızca sürekli tümleştirmede sınanmış olanlar [bilinen sınırlar](docs/limits.tr.md)'dadır. crates.io'da yayımlanmaz: depoya (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.6.0"`) ya da bir kopyaya bağlanın.
 
 ## Lisans
 

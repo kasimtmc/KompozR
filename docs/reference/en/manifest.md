@@ -20,7 +20,7 @@ homepage = "https://example.com/notes"
 edition = "2024"
 
 [dependencies]
-kompoz = { version = "0.5", features = ["material3", "icons"] }
+kompoz = { version = "0.6", features = ["material3", "icons"] }
 
 [package.metadata.kompoz]
 id = "com.example.notes"
@@ -37,6 +37,9 @@ licenses = ["fonts/OFL.txt"]
 
 [package.metadata.kompoz.android.queries]
 packages = ["com.example.gallery"]  # the other apps it opens (Android 11+'s package visibility)
+
+[package.metadata.kompoz.linux]
+appimage_update = "gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync"  # where its AppImage's updates are
 ```
 
 ### Cargo's fields
@@ -73,6 +76,8 @@ Every key is optional for an app of KompozR's own repository; outside it, `id` i
 | `android` | table | none | What its Android package says beyond its libraries': the app's own part of its Android manifest (below) |
 | `android.queries` | table | none | The other apps it sees on Android 11 and later: its manifest's `<queries>` |
 | `android.queries.packages` | texts | none | The package names of the apps it opens or asks about (`com.example.gallery`; two parts or more, letters, digits and `_`, each once): a `<package android:name="…" />` each in `<queries>`. `open_app` finds no app it doesn't name. Never all apps (`QUERY_ALL_PACKAGES`: Play allows it only to a few kinds of app) |
+| `linux` | table | none | What its Linux packages say beyond the keys above: the AppImage's update information (below) |
+| `linux.appimage_update` | text | none (no updates, no `.zsync`) | The AppImage's update information, the AppImage specification's: `gh-releases-zsync\|<owner>\|<repo>\|<release>\|<file>.zsync` (a GitHub release's file, `latest` or a tag, `*` any text), `zsync\|<http(s) URL>` or `pling-v1-zsync\|<product id>\|<file>.zsync`; printable ASCII without spaces, at most 1023 bytes. Embedded in the AppImage, its `.zsync` written beside it, so AppImageUpdate updates it |
 
 ### Its version
 
@@ -89,6 +94,10 @@ An app declares no permission of a KompozR library: each library brings its own,
 ### Other apps it opens (Android)
 
 From Android 11 on, an app sees only the other apps it declares (package visibility): `PackageManager` answers as if the others weren't installed. An app that opens another one by its package name (`open_app("com.example.gallery")`, the guide's part 10) names that package in `[package.metadata.kompoz.android.queries]`'s `packages`. The kompoz tool turns the key into the app's manifest's `<queries>` (`<package android:name="com.example.gallery" />` each), merged with its own and its libraries' manifests, with Gradle or without it (`kompoz package android`, `kompoz dev android`; `--check` says where the APK's manifest lacks one); KompozR's showcase gets it the same way (`cargo xtask android build`). An app with its own `android/` project can also write `<queries>` in its `app/src/main/AndroidManifest.xml` by hand; both are merged. A package it doesn't name is `OpenAppResult::NotFound`, as one that isn't installed.
+
+### AppImage updates (Linux)
+
+An AppImage updates itself from where its update information says (AppImageUpdate, and the launchers that use it): only the blocks that changed are downloaded, as a `.zsync` file published beside the AppImage describes them. An app that publishes its AppImage in GitHub's releases names the release and the file in `[package.metadata.kompoz.linux]`'s `appimage_update`: `gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync`, the version left as `*`, the arch written out (an AppImage of another arch must not update itself from this one's). `kompoz package linux` embeds it (appimagetool's `--updateinformation`: the AppImage's `.upd_info` section) and writes `notes-<version>-linux-x86_64.AppImage.zsync` beside the AppImage (appimagetool's own zsyncmake); a file pattern that doesn't match the AppImage's `.zsync` stops packaging before the build. The AppImage is read back to carry the value, and the `.zsync` must be its own (its name and length; `--check`: its SHA-1). Publish both in the release. KompozR's showcase sets it, and its release attaches the `.zsync`.
 
 ### Signing
 

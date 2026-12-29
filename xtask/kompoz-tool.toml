@@ -3,4 +3,4 @@
 # CI installs (`cargo xtask tool install`) and tests on this checkout (`cargo xtask tool test`). Moved forward with a
 # change of the tool's that KompozR's CI needs.
 repository = "https://github.com/kasimtmc/kompoz-tool"
-rev = "9e2a77c577a88cc4f52b6baabb6af92facd8bf62"
+rev = "a21f9b9e52e1852c401d426a8288c6a8a15f9ac0"

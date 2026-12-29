@@ -14,7 +14,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 # The oldest Rust that builds KompozR (its MSRV, CI's msrv job; `cargo xtask msrv` says why this one): raised only in a
 # minor release (0.x: a minor one), never in a patch.
