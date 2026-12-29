@@ -1,0 +1,227 @@
+kompoz-kotlin-index 1.2
+# KompozR's API index for the Kotlin front end: kompoz_updater's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_updater
+item	Aborted	Aborted	Variant	state	UpdateError		None	UpdateError	
+item	Android	Android	Variant	kind	InstallKind		None	InstallKind	
+item	AppImage	AppImage	Variant	kind	InstallKind		None	InstallKind	
+item	AppUpdateManagerFactory.create	create	Function	state	AppUpdateManager		None	AppUpdateManager	
+param	config	config	AppUpdateConfig	none		0
+item	AppUpdateManagerFactory.create	create	Function	state	AppUpdateManagerFactory		None	AppUpdateManager	
+param	config	config	AppUpdateConfig	none		0
+item	Available	Available	Variant	state	AppUpdateResult		None	AppUpdateResult	
+param	0	0	AppUpdateInfo	none		0
+item	Available	Available	Variant	state	AppUpdateState		None	AppUpdateState	
+param	0	0	AppUpdateInfo	none		0
+item	BadRelease	BadRelease	Variant	state	UpdateError		None	UpdateError	
+param	0	0	String	none		0
+item	BadSignature	BadSignature	Variant	state	UpdateError		None	UpdateError	
+item	Blocked	Blocked	Variant	state	UpdateError		None	UpdateError	
+item	CHECK_INTERVAL	CHECK_INTERVAL	Value	config			None	std::time::Duration	
+item	Cancelled	Cancelled	Variant	state	UpdateError		None	UpdateError	
+item	Checking	Checking	Variant	state	AppUpdateState		None	AppUpdateState	
+item	ChecksumMismatch	ChecksumMismatch	Variant	state	UpdateError		None	UpdateError	
+param	file	file	String	none		0
+item	ConflictingSignature	ConflictingSignature	Variant	state	UpdateError		None	UpdateError	
+item	Deb	Deb	Variant	kind	InstallKind		None	InstallKind	
+item	DeveloperTriggeredUpdateInProgress	DeveloperTriggeredUpdateInProgress	Variant	state	UpdateAvailability		None	UpdateAvailability	
+item	Downloaded	Downloaded	Variant	state	AppUpdateResult		None	AppUpdateResult	
+param	0	0	AppUpdateInfo	none		0
+item	Downloaded	Downloaded	Variant	state	AppUpdateState		None	AppUpdateState	
+param	0	0	AppUpdateInfo	none		0
+item	Downloading	Downloading	Variant	state	AppUpdateState		None	AppUpdateState	
+param	info	info	AppUpdateInfo	none		0
+param	bytes_downloaded	bytesDownloaded	u64	none		0
+param	total_bytes_to_download	totalBytesToDownload	u64	none		0
+item	FIRST_CHECK_DELAY	FIRST_CHECK_DELAY	Value	config			None	std::time::Duration	
+item	Failed	Failed	Variant	state	AppUpdateState		None	AppUpdateState	
+param	info	info	Option<AppUpdateInfo>	none		0
+param	error	error	UpdateError	none		0
+item	Flatpak	Flatpak	Variant	kind	InstallKind		None	InstallKind	
+item	Http	Http	Variant	state	UpdateError		None	UpdateError	
+param	0	0	HttpException	none		0
+item	Idle	Idle	Variant	state	AppUpdateState		None	AppUpdateState	
+item	InProgress	InProgress	Variant	state	AppUpdateResult		None	AppUpdateResult	
+param	0	0	AppUpdateState	none		0
+item	Incompatible	Incompatible	Variant	state	UpdateError		None	UpdateError	
+item	InstallFailed	InstallFailed	Variant	state	UpdateError		None	UpdateError	
+param	code	code	Option<i32>	none		0
+param	message	message	String	none		0
+item	Installed	Installed	Variant	state	AppUpdateState		None	AppUpdateState	
+param	version	version	String	none		0
+item	Installing	Installing	Variant	state	AppUpdateState		None	AppUpdateState	
+param	0	0	AppUpdateInfo	none		0
+item	Invalid	Invalid	Variant	state	UpdateError		None	UpdateError	
+item	LocalAppUpdateManager	LocalAppUpdateManager	Value	state			None	KompozitionLocal<AppUpdateManager>	
+item	MacosApp	MacosApp	Variant	kind	InstallKind		None	InstallKind	
+item	NoAsset	NoAsset	Variant	state	UpdateError		None	UpdateError	
+item	NoChecksum	NoChecksum	Variant	state	UpdateError		None	UpdateError	
+item	NoPolkit	NoPolkit	Variant	state	UpdateError		None	UpdateError	
+item	NoRelease	NoRelease	Variant	state	UpdateError		None	UpdateError	
+item	NoSignature	NoSignature	Variant	state	UpdateError		None	UpdateError	
+item	None	None	Variant	kind	InstallKind		None	InstallKind	
+item	NotAuthorized	NotAuthorized	Variant	state	UpdateError		None	UpdateError	
+item	NotAvailable	NotAvailable	Variant	state	AppUpdateResult		None	AppUpdateResult	
+item	NotWritable	NotWritable	Variant	state	UpdateError		None	UpdateError	
+param	0	0	PathBuf	none		0
+item	Pacman	Pacman	Variant	kind	InstallKind		None	InstallKind	
+item	PendingUserAction	PendingUserAction	Variant	state	AppUpdateState		None	AppUpdateState	
+param	0	0	AppUpdateInfo	none		0
+item	RateLimited	RateLimited	Variant	state	UpdateError		None	UpdateError	
+param	reset_at	resetAt	Option<SystemTime>	none		0
+item	RequiresPermission	RequiresPermission	Variant	state	AppUpdateState		None	AppUpdateState	
+param	0	0	AppUpdateInfo	none		0
+item	RestartRequired	RestartRequired	Variant	state	AppUpdateState		None	AppUpdateState	
+param	version	version	String	none		0
+item	Restarting	Restarting	Variant	state	AppUpdateState		None	AppUpdateState	
+item	Rpm	Rpm	Variant	kind	InstallKind		None	InstallKind	
+item	Storage	Storage	Variant	state	UpdateError		None	UpdateError	
+item	Store	Store	Variant	kind	InstallKind		None	InstallKind	
+param	0	0	String	none		0
+item	Tar	Tar	Variant	kind	InstallKind		None	InstallKind	
+item	Unknown	Unknown	Variant	state	UpdateAvailability		None	UpdateAvailability	
+item	UpToDate	UpToDate	Variant	state	AppUpdateState		None	AppUpdateState	
+param	checked_at	checkedAt	SystemTime	none		0
+item	UpdateAvailable	UpdateAvailable	Variant	state	UpdateAvailability		None	UpdateAvailability	
+item	UpdateNotAvailable	UpdateNotAvailable	Variant	state	UpdateAvailability		None	UpdateAvailability	
+item	Verifying	Verifying	Variant	state	AppUpdateState		None	AppUpdateState	
+param	0	0	AppUpdateInfo	none		0
+item	WAIT_VARIABLE	WAIT_VARIABLE	Value	restart			None	&str	
+item	WindowsZip	WindowsZip	Variant	kind	InstallKind		None	InstallKind	
+item	app	app	Function	store	Store		None	Store	
+field	appName	app_name	config	AppUpdateConfig	String
+field	assets	assets	state	AppUpdateInfo	Vec<ReleaseAsset>
+item	autoCheck	auto_check	Method	state	AppUpdateManager		Ref	StateFlow<bool>	
+field	availableVersion	available_version	state	AppUpdateInfo	String
+item	canInstall	can_install	Method	state	AppUpdateManager		Ref	bool	
+item	cancel	cancel	Method	state	AppUpdateManager		Ref	()	
+item	checkForUpdate	check_for_update	Method	state	AppUpdateManager		Ref	()	
+field	checkInterval	check_interval	config	AppUpdateConfig	std::time::Duration
+item	completeUpdate	complete_update	Method	state	AppUpdateManager		Ref	()	
+field	contentType	content_type	state	ReleaseAsset	String
+field	currentVersion	current_version	config	AppUpdateConfig	String
+field	firstCheckDelay	first_check_delay	config	AppUpdateConfig	std::time::Duration
+item	fromName	from_name	Function	kind	InstallKind		None	Option<InstallKind>	
+param	name	name	&str	none		0
+item	fromTag	from_tag	Function	version	Version		None	Result<Version, String>	
+param	tag	tag	&str	none		0
+item	http	http	Method	release	ReleaseClient		Ref	&HttpClient	
+item	info	info	Method	state	AppUpdateState		Ref	Option<&AppUpdateInfo>	
+field	installAssets	install_assets	state	AppUpdateInfo	Vec<ReleaseAsset>
+item	installKind	install_kind	Method	state	AppUpdateManager		Ref	InstallKind	
+item	isBusy	is_busy	Method	state	AppUpdateState		Ref	bool	
+item	isPrerelease	is_prerelease	Method	version	Version		Ref	bool	
+item	isSupported	is_supported	Method	state	AppUpdateManager		Ref	bool	
+item	latest	latest	Method	release	ReleaseClient		Ref	Result<Answer, UpdateError>	SUSPEND
+param	etag	etag	Option<&str>	none		0
+item	load	load	Method	store	Store		Ref	Saved	SUSPEND
+item	name	name	Method	kind	InstallKind		Ref	String	
+field	name	name	state	ReleaseAsset	String
+item	new	new	Function	release	ReleaseClient		None	Option<ReleaseClient>	
+param	config	config	&AppUpdateConfig	none		0
+param	engine	engine	Option<std::sync::Arc<dyn HttpClientEngine>>	none		0
+item	of	of	Function	kind	Detected		None	Detected	
+param	kind	kind	InstallKind	none		0
+item	of	of	Function	store	Store		None	Store	
+param	data	data	DataStore<Preferences>	none		0
+item	openReleasePage	open_release_page	Method	state	AppUpdateManager		Ref	()	
+field	package	package	config	AppUpdateConfig	String
+item	parse	parse	Function	version	Version		None	Result<Version, String>	
+param	text	text	&str	none		0
+field	prerelease	prerelease	state	AppUpdateInfo	bool
+field	prereleases	prereleases	config	AppUpdateConfig	bool
+field	publicKey	public_key	config	AppUpdateConfig	Option<String>
+field	publishedAt	published_at	state	AppUpdateInfo	String
+field	releaseNotes	release_notes	state	AppUpdateInfo	String
+field	releasePage	release_page	state	AppUpdateInfo	String
+field	repository	repository	config	AppUpdateConfig	String
+item	requestUpdateFlow	request_update_flow	Method	state	AppUpdateManager		Ref	Flow<AppUpdateResult>	
+item	restart	restart	Method	state	AppUpdateManager		Ref	()	
+item	set	set	Method	install	InstallEvents		Ref	()	
+param	state	state	AppUpdateState	none		0
+item	setAnnounced	set_announced	Method	store	Store		Ref	()	SUSPEND
+param	version	version	&str	none		0
+item	setAutoCheck	set_auto_check	Method	state	AppUpdateManager		Ref	()	
+param	on	on	bool	none		0
+item	setAutoCheck	set_auto_check	Method	store	Store		Ref	()	SUSPEND
+param	on	on	bool	none		0
+item	setChecked	set_checked	Method	store	Store		Ref	()	SUSPEND
+param	at	at	SystemTime	none		0
+param	tag	tag	Option<String>	none		0
+item	setInstalling	set_installing	Method	store	Store		Ref	()	SUSPEND
+param	version	version	Option<&str>	none		0
+field	size	size	state	ReleaseAsset	u64
+item	smallFile	small_file	Method	release	ReleaseClient		Ref	Result<Vec<u8>, UpdateError>	SUSPEND
+param	asset	asset	&ReleaseAsset	none		0
+param	limit	limit	usize	none		0
+item	startUpdate	start_update	Method	state	AppUpdateManager		Ref	()	
+item	state	state	Method	state	AppUpdateManager		Ref	StateFlow<AppUpdateState>	
+item	suspend fun requestAppUpdateInfo	request_app_update_info	Method	state	AppUpdateManager		Ref	Result<AppUpdateInfo, UpdateError>	SUSPEND
+field	tag	tag	state	AppUpdateInfo	String
+item	this	this	Function	kind	Os		None	Os	
+field	totalBytesToDownload	total_bytes_to_download	state	AppUpdateInfo	u64
+item	update	update	Method	state	AppUpdateManager		Ref	()	
+field	updateAvailability	update_availability	state	AppUpdateInfo	UpdateAvailability
+field	url	url	state	ReleaseAsset	String
+type	AppUpdateInfo	AppUpdateInfo
+type	AppUpdateManager	AppUpdateManager
+type	AppUpdateManagerFactory	AppUpdateManagerFactory
+type	AppUpdateResult	AppUpdateResult
+type	AppUpdateState	AppUpdateState
+type	InstallKind	InstallKind
+type	ReleaseAsset	ReleaseAsset
+type	UpdateAvailability	UpdateAvailability
+type	UpdateError	UpdateError
+copy	AppUpdateManagerFactory
+copy	UpdateAvailability
+package	AppUpdateConfig
+package	AppUpdateInfo
+package	AppUpdateManager
+package	AppUpdateManagerFactory
+package	AppUpdateResult
+package	AppUpdateState
+package	CHECK_INTERVAL
+package	FIRST_CHECK_DELAY
+package	InstallEvents
+package	InstallKind
+package	LocalAppUpdateManager
+package	ReleaseAsset
+package	ReleaseClient
+package	Store
+package	UpdateAvailability
+package	UpdateError
+package	Version
+package	WAIT_VARIABLE
+package	announced
+package	autoCheck
+package	canInstall
+package	cancel
+package	checkForUpdate
+package	checked
+package	completeUpdate
+package	http
+package	info
+package	installKind
+package	installing
+package	isBusy
+package	isPrerelease
+package	isSupported
+package	latest
+package	load
+package	name
+package	openReleasePage
+package	requestUpdateFlow
+package	restart
+package	set
+package	setAnnounced
+package	setAutoCheck
+package	setChecked
+package	setInstalling
+package	smallFile
+package	startUpdate
+package	state
+package	suspend fun requestAppUpdateInfo
+package	update
+outside	CHECK_INTERVAL	
+outside	FIRST_CHECK_DELAY	
+outside	WAIT_VARIABLE	
