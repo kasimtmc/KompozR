@@ -27,7 +27,7 @@
 //!
 //! | Hook | Runs | Called from |
 //! |---|---|---|
-//! | [`on_register`](Library::on_register) | once per process, first (no handles: what needs none) | [`register_libraries`]: `App::run`, Android's `JNI_OnLoad` and `KompozRuntime.ensureStarted`, and before any other hook |
+//! | [`on_register`](Library::on_register) | once per process, first (no handles: what needs none); on a desktop before the app's single-instance claim (`App::single_instance`), the start hooks after it | [`register_libraries`]: `App::run`, Android's `JNI_OnLoad` and `KompozRuntime.ensureStarted`, and before any other hook |
 //! | [`on_jni_load`](Library::on_jni_load) | once per process (Android): the library's natives registered | `JNI_OnLoad`, after the core's natives |
 //! | [`on_start`](Library::on_start) | per platform start, once until it stops (the display connected, the JNI env and context, the loop's handles there) | see below |
 //! | [`on_stop`](Library::on_stop) | per platform stop, reverse order, only for those started | see below |

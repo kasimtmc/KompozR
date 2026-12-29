@@ -3,6 +3,10 @@
 //! register, start and stop hooks run once each, around the app's run. (A real library's: kompoz-media-control's
 //! tests/linked.rs.) With or without a GPU device (without one the app
 //! fails to open its window, after its platform started: the hooks ran all the same).
+//!
+//! (stage 20 U2) The order the hooks keep with the app's single-instance claim: register before the claim, start
+//! after it — what kompoz-updater's restart relies on (the new version waits for the old one to end in its register
+//! hook, so that its claim finds no other running and it is the first).
 
 use kompoz_platform::App;
 use kompoz_platform::library::{self, Library, Start, Stop};
@@ -24,6 +28,11 @@ fn record(line: String) {
 
 fn register() {
     record("register".into());
+    // (as kompoz-single-instance does: the claim set as the library registers)
+    kompoz_platform::single_instance::set_single_instance_claim(Some(|_app_id, _launch| {
+        record("claim".into());
+        kompoz_platform::single_instance::Claim::First
+    }));
 }
 
 fn start(start: &Start) {
@@ -39,6 +48,8 @@ fn an_apps_libraries_run_their_hooks_once() {
     unsafe {
         std::env::set_var("KOMPOZ_HEADLESS", "1");
         std::env::set_var("KOMPOZ_SCRIPT", "quit");
+        // (a headless run of a single-instance app claims only where it names a group)
+        std::env::set_var("KOMPOZ_HEADLESS_SINGLE_INSTANCE", "libraries-test");
         std::env::remove_var("FLATPAK_ID");
         std::env::remove_var("KOMPOZ_APP_ID");
     }
@@ -47,14 +58,15 @@ fn an_apps_libraries_run_their_hooks_once() {
 
     let code = App::new("Libraries test")
         .id("dev.kompozr.libraries-test")
+        .single_instance(true)
         .library(Library::new("explicit").on_register(register).on_start(start).on_stop(stop))
         .run(kompoz_runtime::kompozable_lambda!(|| {}));
     println!("the app's run: {code:?}");
 
     assert_eq!(
         *CALLS.lock().unwrap_or_else(|e| e.into_inner()),
-        ["register", "start Headless", "stop Headless"],
-        "the explicit library's hooks, once each"
+        ["register", "claim", "start Headless", "stop Headless"],
+        "the explicit library's hooks, once each: register before the single-instance claim, start after it"
     );
     // The linked library's start hook, once.
     assert_eq!(*LINKED_STARTS.lock().unwrap_or_else(|e| e.into_inner()), ["Headless"], "the linked library's start");
