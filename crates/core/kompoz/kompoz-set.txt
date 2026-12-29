@@ -8,6 +8,7 @@ crate	kompoz	0.5.0	core	-	-
 crate	kompoz-animation	0.5.0	core	-	-
 crate	kompoz-animation-graphics	0.5.0	library	resources	0.5.0
 crate	kompoz-api-index	0.5.0	core	-	-
+crate	kompoz-archive	0.5.0	core	-	-
 crate	kompoz-audio	0.5.0	library	audio	0.5.0
 crate	kompoz-audio-player	0.5.0	library	media	0.5.0
 crate	kompoz-audio-spectrum	0.5.0	library	audio-spectrum	0.5.0

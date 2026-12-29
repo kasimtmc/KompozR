@@ -11,11 +11,11 @@
 //! Both jars are the same layout: `convert_jar` takes a jar and an output crate; one command converts (or checks)
 //! both.
 //!
-//! It reads the sources jars from Gradle's cache or `~/.cache/compose-src/` (kompoz_api_index::jar); `--check` converts and
+//! It reads the sources jars from Gradle's cache or `~/.cache/compose-src/` (crate::compose_sources); `--check` converts and
 //! compares where a jar is, and says it skipped where it isn't (a failure with `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1`,
 //! as on CI).
 
-use kompoz_api_index::jar::Jar;
+use kompoz_archive::zip::ZipReader;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -46,20 +46,20 @@ const LIBRARIES: [(&str, &str, &str); 2] = [
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
     for (artifact, library, out) in LIBRARIES {
-        let Some(jar) = Jar::find(GROUP, artifact, VERSION, "-sources.jar") else {
+        let Some(jar) = crate::compose_sources::find(GROUP, artifact, VERSION, "-sources.jar") else {
             let what = format!(
                 "{library}: no {GROUP}:{artifact}:{VERSION} sources jar in Gradle's cache or ~/.cache/compose-src"
             );
-            kompoz_api_index::jar::missing("material-icons", &what, check)?;
+            crate::compose_sources::missing("material-icons", &what, check)?;
             continue;
         };
-        convert_jar(root, &Jar::open(&jar)?, out, library, check)?;
+        convert_jar(root, &ZipReader::open(&jar)?, out, library, check)?;
     }
     Ok(())
 }
 
 /// Converts the icons of `jar` into the crate at `out` (its `data/` and `src/generated/`).
-pub fn convert_jar(root: &Path, jar: &Jar, out: &str, library: &str, check: bool) -> Result<(), String> {
+pub fn convert_jar(root: &Path, jar: &ZipReader, out: &str, library: &str, check: bool) -> Result<(), String> {
     let mut data = BTreeMap::new();
     let mut generated = BTreeMap::new();
     for (dir, theme, module) in THEMES {

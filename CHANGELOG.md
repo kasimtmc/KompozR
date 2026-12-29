@@ -5,6 +5,30 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### kompoz-archive: zip, gzip and tar read and unpacked safely, the packages' writers beside them (stage 20, updater C2)
+
+- A new core crate, `kompoz-archive` (one dependency, miniz_oxide), for an app's updater and KompozR's tools:
+  `zip::ZipReader` (kompoz-api-index's `jar` reader moved and extended: zip64's records and extra fields, each
+  entry's Unix mode and symbolic link, the `UT` and NTFS times, Info-ZIP's Unicode paths, every entry's CRC-32
+  checked, an entry inflating past its size refused), `gzip` (RFC 1952, several members, each one's CRC-32 and
+  length checked, a limit on what it decompresses to) and `tar::TarReader` (ustar's prefix, GNU's long names and
+  links and base-256 sizes, pax `path`/`linkpath`/`size`/`mtime`, each header's checksum checked; GNU sparse files
+  refused).
+- Every entry's path is checked as an archive is opened: an absolute one, a `..` component, a backslash or a drive
+  letter refuses the archive (`Error::UnsafePath`). Unpacking (`extract`) keeps everything under its folder: a
+  link's target relative, its `..` only at its start and no deeper than the link's folder; nothing written under a
+  link or a file, of the archive or already there; files created anew; hard links to an earlier file; device files,
+  FIFOs and a path twice refused; setuid, setgid and sticky bits dropped.
+- Its `write` feature has the zip and tar.gz writers of the kompoz tool's packages (from the tool's
+  `package/archive.rs`, branch `appimage-update`: the same bytes on every host, `SOURCE_DATE_EPOCH`), which refuse
+  what the readers would.
+- kompoz-api-index's `jar::Jar` is a deprecated wrapper of `ZipReader` for one release, its `png::crc32` the
+  crate's; the xtask reads its jars, AARs and the Android bridges' archives with `ZipReader`, and finds Compose's
+  sources by its own `compose_sources` (`Jar::find` and `jar::missing`, deprecated, moved there).
+- Tests: archives made by GNU tar (gnu and pax formats), bsdtar (tar.gz, zip, zip64), 7-Zip and Python's zipfile
+  (zip64) read and unpacked; traversal and links leaving the folder refused (fixtures and made-up headers); the
+  writers' round trips, the same bytes each time, and the system's `tar` and `unzip` reading them.
+
 ### AppImage updates: an app's update information in its manifest, its .zsync beside its AppImage (stage 20)
 
 - The manifest standard has an app's `[package.metadata.kompoz.linux] appimage_update`: the AppImage

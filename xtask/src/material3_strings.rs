@@ -7,14 +7,14 @@
 //! (`Strings::NavigationMenu`…) and `translation_for(tag)`, a file per Kotlin file, each translation an array of the
 //! texts by id.
 //!
-//! It reads the sources jar and the aar from Gradle's cache or `~/.cache/compose-src/` (kompoz_api_index::jar); `--check`
+//! It reads the sources jar and the aar from Gradle's cache or `~/.cache/compose-src/` (crate::compose_sources); `--check`
 //! converts and compares where they are, and says it skipped where they aren't (a failure with
 //! `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1`, as on CI).
 
 use crate::compose_l10n::{Extra, Spec, convert};
 use crate::compose_ui_strings::{flatten, unquote};
-use kompoz_api_index::jar::Jar;
 use kompoz_api_index::xml;
+use kompoz_archive::zip::ZipReader;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -45,17 +45,17 @@ const SPEC: Spec = Spec {
 };
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
-    let jar = Jar::find(GROUP, ARTIFACT, VERSION, "-sources.jar");
-    let aar = Jar::find(AAR_GROUP, AAR_ARTIFACT, AAR_VERSION, ".aar");
+    let jar = crate::compose_sources::find(GROUP, ARTIFACT, VERSION, "-sources.jar");
+    let aar = crate::compose_sources::find(AAR_GROUP, AAR_ARTIFACT, AAR_VERSION, ".aar");
     let (Some(jar), Some(aar)) = (jar, aar) else {
         let missing = format!(
             "no {GROUP}:{ARTIFACT}:{VERSION} sources jar or {AAR_GROUP}:{AAR_ARTIFACT}:{AAR_VERSION} aar in Gradle's \
              cache or ~/.cache/compose-src"
         );
-        return kompoz_api_index::jar::missing("material3-strings", &missing, check);
+        return crate::compose_sources::missing("material3-strings", &missing, check);
     };
-    let jar = Jar::open(&jar)?;
-    let extra = extra_texts(&Jar::open(&aar)?)?;
+    let jar = ZipReader::open(&jar)?;
+    let extra = extra_texts(&ZipReader::open(&aar)?)?;
     let files = convert(&jar, &SPEC, &extra)?;
     crate::write_generated(root, OUT, &files, check, "material3-strings")
 }
@@ -63,7 +63,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
 /// [`EXTRA`]'s texts from the aar's resources, by the l10n's locale tags: `values` → `""`, `values-tr` → `"tr"`,
 /// `values-pt-rBR` → `"pt_BR"` (the qualifiers the l10n has no tag for — `b+sr+Latn`, the `en-rXC` pseudo-locale —
 /// find no translation to go into).
-fn extra_texts(aar: &Jar) -> Result<Extra, String> {
+fn extra_texts(aar: &ZipReader) -> Result<Extra, String> {
     let mut extra: Extra = EXTRA.iter().map(|(name, _)| (name.to_string(), BTreeMap::new())).collect();
     for name in aar.names("res/values", ".xml") {
         let Some((dir, _file)) = name.strip_prefix("res/values").and_then(|rest| rest.split_once('/')) else {

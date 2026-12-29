@@ -1,0 +1,26 @@
+[package]
+name = "kompoz-archive"
+description = "KompozR's archives: zip (Unix modes, symbolic links, zip64), gzip and tar (ustar, GNU long names, pax) read and unpacked with every path kept under its target, and with the `write` feature the reproducible zip and tar.gz writers of the kompoz tool's packages"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[lints]
+workspace = true
+
+[features]
+# The writers (`write`): the zip and tar.gz of the kompoz tool's packages, the same bytes on every host. Off for a
+# program that only reads (an app's updater).
+write = []
+
+[dependencies]
+miniz_oxide = "0.9"
+
+[dev-dependencies]
+# (the tests read what the writers write)
+kompoz-archive = { path = ".", features = ["write"] }

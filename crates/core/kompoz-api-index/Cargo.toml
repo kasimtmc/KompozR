@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-api-index"
-description = "KompozR's per-library API index: the format of the index fragment each library ships (kompoz-index/), how the macros and the Kotlin front end find the fragments of the crates a crate depends on; and the versions each package declares (the core it works with), the tested version set and the compatibility matrix (`compat`); and the one model and parser of the files of KompozR other programs read: the umbrella's table of libraries (`libraries`), the crates of an app's build (`linked`), the prebuilt Android bridges' index (`bridges`), each with its format's version (`format`); and the readers KompozR's programs share: JSON (`json`), XML (`xml`), and with the `archives` feature zip archives (`jar`) and PNG pictures (`png`)"
+description = "KompozR's per-library API index: the format of the index fragment each library ships (kompoz-index/), how the macros and the Kotlin front end find the fragments of the crates a crate depends on; and the versions each package declares (the core it works with), the tested version set and the compatibility matrix (`compat`); and the one model and parser of the files of KompozR other programs read: the umbrella's table of libraries (`libraries`), the crates of an app's build (`linked`), the prebuilt Android bridges' index (`bridges`), each with its format's version (`format`); and the readers KompozR's programs share: JSON (`json`), XML (`xml`), and with the `archives` feature PNG pictures (`png`; zip archives are kompoz-archive's, its `jar` deprecated)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,9 +14,11 @@ part = "core"
 workspace = true
 
 [features]
-# (stage 20) The readers of zip archives (`jar`) and PNG pictures (`png`) the xtask and the kompoz tool share, with
-# the one dependency they need (miniz_oxide: deflate); off for the macros and the language server, which read neither.
-archives = ["dep:miniz_oxide"]
+# (stage 20) The reader of PNG pictures (`png`) the xtask and the kompoz tool share, with the dependencies it needs
+# (miniz_oxide: deflate; kompoz-archive: CRC-32), and the zip reader's deprecated `jar` (kompoz-archive's `zip` now);
+# off for the macros and the language server, which read neither.
+archives = ["dep:miniz_oxide", "dep:kompoz-archive"]
 
 [dependencies]
+kompoz-archive = { path = "../kompoz-archive", version = "0.5.0", optional = true }
 miniz_oxide = { version = "0.9", optional = true }

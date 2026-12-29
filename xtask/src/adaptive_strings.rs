@@ -6,11 +6,11 @@
 //! uses (crate::compose_l10n).
 //!
 //! Its sources jar isn't in Gradle's cache: it is read from `~/.cache/compose-src/cmp-adaptive-1.2.0/` (or found as the
-//! other generators find theirs: kompoz_api_index::jar); `--check` converts and compares where the jar is, and says it skipped
+//! other generators find theirs: crate::compose_sources); `--check` converts and compares where the jar is, and says it skipped
 //! where it isn't (unless `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1`, as on CI).
 
 use crate::compose_l10n::{Spec, convert};
-use kompoz_api_index::jar::Jar;
+use kompoz_archive::zip::ZipReader;
 use std::path::{Path, PathBuf};
 
 const OUT: &str = "crates/libs/kompoz-material3-adaptive/src/layout/internal/l10n";
@@ -32,13 +32,13 @@ const SPEC: Spec = Spec {
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
     let jar = std::env::var_os("HOME").map(|home| PathBuf::from(home).join(JAR)).filter(|p| p.is_file());
-    let jar = jar.or_else(|| Jar::find(GROUP, ARTIFACT, VERSION, "-sources.jar"));
+    let jar = jar.or_else(|| crate::compose_sources::find(GROUP, ARTIFACT, VERSION, "-sources.jar"));
     let Some(jar) = jar else {
         let what =
             format!("no {GROUP}:{ARTIFACT}:{VERSION} sources jar in ~/{JAR}, Gradle's cache or ~/.cache/compose-src");
-        return kompoz_api_index::jar::missing("adaptive-strings", &what, check);
+        return crate::compose_sources::missing("adaptive-strings", &what, check);
     };
-    let jar = Jar::open(&jar)?;
+    let jar = ZipReader::open(&jar)?;
     let files = convert(&jar, &SPEC, &Vec::new())?;
     crate::write_generated(root, OUT, &files, check, "adaptive-strings")
 }

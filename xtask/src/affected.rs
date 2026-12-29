@@ -191,6 +191,8 @@ fn split_cfg_list(list: &str) -> Vec<&str> {
 pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     // (the umbrella: its Kotlin desktop test's shortcuts, macOS' own)
     ("kompoz", &[Macos]),
+    // (unpacking: Unix's modes and links, Windows' links)
+    ("kompoz-archive", &[Linux, Windows, Macos, Android]),
     ("kompoz-authentication", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-audio-tags", &[Linux, Macos, Android]),
     ("kompoz-av1", &[Linux, Windows, Android, Web]),

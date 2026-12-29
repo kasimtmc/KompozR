@@ -1,0 +1,355 @@
+//! zip archives (PKWARE's APPNOTE): the entries listed from the central directory (zip64's records and extra fields
+//! where an archive or an entry is past 4 GiB or 65535 entries), stored and deflated entries read with their CRC-32
+//! checked. An entry made on Unix keeps its mode and, where it is one, its symbolic link (the mode in the external
+//! attributes' upper half, the link's target its data); its time is the extended timestamp's (`UT`) or NTFS's where
+//! it has one, else MS-DOS's. A name not marked UTF-8 is read as UTF-8 where it is (Info-ZIP's Unicode path field
+//! where it has one). Encrypted entries, other compression methods and split archives are refused as
+//! [`Error::Unsupported`].
+
+use std::path::Path;
+
+use crate::{Entry, EntryKind, Error, checked_path, crc32, inflate};
+
+/// A zip's entries, read from its bytes. Every entry's path was checked when it was opened (the crate's
+/// documentation).
+pub struct ZipReader {
+    label: String,
+    bytes: Vec<u8>,
+    entries: Vec<Entry>,
+    stored: Vec<Stored>,
+}
+
+/// Where an entry's data is and how it is kept.
+struct Stored {
+    name: String,
+    flags: u16,
+    method: u16,
+    crc: u32,
+    compressed_size: u64,
+    local_header: u64,
+}
+
+const LOCAL: u32 = 0x0403_4b50;
+const CENTRAL: u32 = 0x0201_4b50;
+const END: u32 = 0x0605_4b50;
+const END64: u32 = 0x0606_4b50;
+const END64_LOCATOR: u32 = 0x0706_4b50;
+/// The longest symbolic link target read (Linux's `PATH_MAX`).
+const LONGEST_LINK: u64 = 4096;
+
+impl ZipReader {
+    /// The zip in the file at `path`.
+    pub fn open(path: &Path) -> Result<ZipReader, Error> {
+        let label = path.display().to_string();
+        let bytes = std::fs::read(path).map_err(|e| Error::Io(format!("{label}: {e}")))?;
+        ZipReader::read(bytes, label)
+    }
+
+    /// The zip `bytes` are.
+    pub fn new(bytes: Vec<u8>) -> Result<ZipReader, Error> {
+        ZipReader::read(bytes, "zip".into())
+    }
+
+    fn read(bytes: Vec<u8>, label: String) -> Result<ZipReader, Error> {
+        let (entries, stored) = match central_directory(&bytes) {
+            Ok(found) => found,
+            Err(e) => return Err(e.within(&label)),
+        };
+        let mut zip = ZipReader { label, bytes, entries, stored };
+        // (a link's target is its data: read now, so that the list says it)
+        for i in 0..zip.entries.len() {
+            if zip.entries[i].kind == EntryKind::Symlink(String::new()) {
+                if zip.entries[i].size > LONGEST_LINK {
+                    return Err(Error::Malformed(format!("{}: a link's target over 4096 bytes", zip.entries[i].path))
+                        .within(&zip.label));
+                }
+                let target = String::from_utf8(zip.data(i)?).map_err(|_| {
+                    Error::Malformed(format!("{}: {}: a link's target isn't UTF-8", zip.label, zip.entries[i].path))
+                })?;
+                zip.entries[i].kind = EntryKind::Symlink(target);
+            }
+        }
+        Ok(zip)
+    }
+
+    /// Its entries, in the archive's order (its top folder itself, `./`, left out).
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    /// The names (as the archive has them: a folder's ends in `/`) of its entries under `prefix` ending in `suffix`,
+    /// sorted.
+    pub fn names(&self, prefix: &str, suffix: &str) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .stored
+            .iter()
+            .filter(|s| s.name.starts_with(prefix) && s.name.ends_with(suffix))
+            .map(|s| s.name.clone())
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// Every entry's name as the archive has it, in the archive's order.
+    pub fn all_names(&self) -> Vec<String> {
+        self.stored.iter().map(|s| s.name.clone()).collect()
+    }
+
+    /// Whether the entry `name` (its name in the archive, or its path) is compressed in the archive.
+    pub fn deflated(&self, name: &str) -> bool {
+        self.index(name).is_some_and(|i| self.stored[i].method != 0)
+    }
+
+    /// The entry `name`'s (its name in the archive, or its path) text (UTF-8).
+    pub fn text(&self, name: &str) -> Result<String, Error> {
+        String::from_utf8(self.bytes(name)?)
+            .map_err(|_| Error::Malformed(format!("{}: entry {name} isn't UTF-8", self.label)))
+    }
+
+    /// The entry `name`'s (its name in the archive, or its path) bytes, inflated.
+    pub fn bytes(&self, name: &str) -> Result<Vec<u8>, Error> {
+        let i = self.index(name).ok_or_else(|| Error::Malformed(format!("{}: no entry {name}", self.label)))?;
+        self.data(i)
+    }
+
+    /// The bytes of the entry at `index` of [`ZipReader::entries`], inflated and checked against its CRC-32 and
+    /// size (a folder's are none, a link's its target).
+    pub fn data(&self, index: usize) -> Result<Vec<u8>, Error> {
+        let (entry, s) = (&self.entries[index], &self.stored[index]);
+        let fail = |e: Error| e.within(&format!("{}: entry {}", self.label, s.name));
+        let bad = || fail(Error::Malformed("its data can't be read".into()));
+        if s.flags & 1 != 0 {
+            return Err(fail(Error::Unsupported("it is encrypted".into())));
+        }
+        let h = usize::try_from(s.local_header).map_err(|_| bad())?;
+        if u32_at(&self.bytes, h) != Some(LOCAL) {
+            return Err(bad());
+        }
+        let name_len = usize::from(u16_at(&self.bytes, h + 26).ok_or_else(bad)?);
+        let extra_len = usize::from(u16_at(&self.bytes, h + 28).ok_or_else(bad)?);
+        let start = h + 30 + name_len + extra_len;
+        let length = usize::try_from(s.compressed_size).map_err(|_| bad())?;
+        let data = self.bytes.get(start..start.checked_add(length).ok_or_else(bad)?).ok_or_else(bad)?;
+        let size =
+            usize::try_from(entry.size).map_err(|_| fail(Error::TooLarge("over this machine's memory".into())))?;
+        let raw = match s.method {
+            0 => data.to_vec(),
+            8 => match inflate(data, size, size.min(data.len().saturating_mul(4))) {
+                Ok((raw, _)) => raw,
+                Err(None) => return Err(fail(Error::TooLarge(format!("it inflates past its size ({size} bytes)")))),
+                Err(Some(why)) => return Err(fail(Error::Malformed(why))),
+            },
+            m => return Err(fail(Error::Unsupported(format!("it is compressed by method {m}")))),
+        };
+        if raw.len() != size {
+            return Err(fail(Error::Malformed(format!("{} bytes, not its {size}", raw.len()))));
+        }
+        if crc32(&raw) != s.crc {
+            return Err(fail(Error::Malformed("its CRC-32 is wrong".into())));
+        }
+        Ok(raw)
+    }
+
+    /// Every entry unpacked into `dir` (made where it isn't; new or empty), kept under it (the crate's
+    /// documentation).
+    pub fn extract(&self, dir: &Path) -> Result<(), Error> {
+        // (an entry's data says the archive already; the other errors are given it here)
+        let mut of_data = false;
+        let data = |i| self.data(i).map(Into::into).inspect_err(|_| of_data = true);
+        crate::extract::extract(&self.entries, data, dir).map_err(|e| if of_data { e } else { e.within(&self.label) })
+    }
+
+    fn index(&self, name: &str) -> Option<usize> {
+        self.stored.iter().position(|s| s.name == name).or_else(|| self.entries.iter().position(|e| e.path == name))
+    }
+}
+
+fn u16_at(b: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(b.get(at..at.checked_add(2)?)?.try_into().ok()?))
+}
+
+fn u32_at(b: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(b.get(at..at.checked_add(4)?)?.try_into().ok()?))
+}
+
+fn u64_at(b: &[u8], at: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(b.get(at..at.checked_add(8)?)?.try_into().ok()?))
+}
+
+/// Where the central directory is and how many entries it has: the end record's, or zip64's where it has one.
+fn directory_place(b: &[u8]) -> Result<(u64, u64, usize), Error> {
+    let not_zip = || Error::Malformed("not a zip file (no end of central directory record)".into());
+    // (the record is 22 bytes and a comment of up to 64 KiB)
+    let last = b.len().checked_sub(22).ok_or_else(not_zip)?;
+    let lowest = last.saturating_sub(0xFFFF);
+    let eocd = (lowest..=last).rev().find(|&i| u32_at(b, i) == Some(END)).ok_or_else(not_zip)?;
+    let short = || Error::Malformed("the end of central directory record is cut short".into());
+    let (disk, directory_disk) = (u16_at(b, eocd + 4).ok_or_else(short)?, u16_at(b, eocd + 6).ok_or_else(short)?);
+    let mut count = u64::from(u16_at(b, eocd + 10).ok_or_else(short)?);
+    let mut size = u64::from(u32_at(b, eocd + 12).ok_or_else(short)?);
+    let mut offset = u64::from(u32_at(b, eocd + 16).ok_or_else(short)?);
+    let zip64 = eocd.checked_sub(20).filter(|&l| u32_at(b, l) == Some(END64_LOCATOR));
+    if let Some(locator) = zip64 {
+        let bad = || Error::Malformed("the zip64 end of central directory record is damaged".into());
+        let at = usize::try_from(u64_at(b, locator + 8).ok_or_else(bad)?).map_err(|_| bad())?;
+        if u32_at(b, at) != Some(END64) {
+            return Err(bad());
+        }
+        if u32_at(b, locator + 16) != Some(1) || u32_at(b, at + 16) != Some(0) || u32_at(b, at + 20) != Some(0) {
+            return Err(Error::Unsupported("a zip split over several disks".into()));
+        }
+        count = u64_at(b, at + 32).ok_or_else(bad)?;
+        size = u64_at(b, at + 40).ok_or_else(bad)?;
+        offset = u64_at(b, at + 48).ok_or_else(bad)?;
+    } else if disk != 0 || directory_disk != 0 {
+        return Err(Error::Unsupported("a zip split over several disks".into()));
+    }
+    // (a count no directory of that size can hold: a damaged record, not a reason to allocate)
+    if count.saturating_mul(46) > size || offset.saturating_add(size) > b.len() as u64 {
+        return Err(Error::Malformed("the central directory is past the file's end".into()));
+    }
+    Ok((offset, size, count as usize))
+}
+
+/// The entries the central directory lists, each one's path checked.
+fn central_directory(b: &[u8]) -> Result<(Vec<Entry>, Vec<Stored>), Error> {
+    let (offset, _, count) = directory_place(b)?;
+    let mut at = offset as usize;
+    let (mut entries, mut stored) = (Vec::with_capacity(count), Vec::with_capacity(count));
+    for n in 0..count {
+        let bad = || Error::Malformed(format!("the central directory's entry {n} is damaged"));
+        if u32_at(b, at) != Some(CENTRAL) {
+            return Err(bad());
+        }
+        let field16 = |o: usize| u16_at(b, at + o).ok_or_else(bad);
+        let field32 = |o: usize| u32_at(b, at + o).ok_or_else(bad);
+        let (made_by, flags, method) = (field16(4)?, field16(8)?, field16(10)?);
+        let (time, date, crc) = (field16(12)?, field16(14)?, field32(16)?);
+        let (mut compressed_size, mut size) = (u64::from(field32(20)?), u64::from(field32(24)?));
+        let (name_len, extra_len, comment_len) =
+            (usize::from(field16(28)?), usize::from(field16(30)?), usize::from(field16(32)?));
+        let disk = field16(34)?;
+        let external = field32(38)?;
+        let mut local_header = u64::from(field32(42)?);
+        let name_bytes = b.get(at + 46..at + 46 + name_len).ok_or_else(bad)?;
+        let extra = b.get(at + 46 + name_len..at + 46 + name_len + extra_len).ok_or_else(bad)?;
+        let mut name = match std::str::from_utf8(name_bytes) {
+            Ok(name) => name.to_string(),
+            Err(_) => String::from_utf8_lossy(name_bytes).into_owned(),
+        };
+        let mut mtime = dos_time(time, date);
+        // (the extra fields: zip64's sizes and offset, the Unix time, Info-ZIP's Unicode path)
+        let mut e = 0;
+        while e + 4 <= extra.len() {
+            let id = u16::from_le_bytes([extra[e], extra[e + 1]]);
+            let len = usize::from(u16::from_le_bytes([extra[e + 2], extra[e + 3]]));
+            let field = extra.get(e + 4..e + 4 + len).ok_or_else(bad)?;
+            match id {
+                0x0001 => {
+                    let mut values = field.as_chunks::<8>().0.iter().map(|c| u64::from_le_bytes(*c));
+                    let mut wide = |v: &mut u64| -> Result<(), Error> {
+                        if *v == 0xFFFF_FFFF {
+                            *v = values.next().ok_or_else(bad)?;
+                        }
+                        Ok(())
+                    };
+                    wide(&mut size)?;
+                    wide(&mut compressed_size)?;
+                    wide(&mut local_header)?;
+                }
+                0x5455 if field.len() >= 5 && field[0] & 1 != 0 => {
+                    mtime = i32::from_le_bytes(field[1..5].try_into().unwrap()).max(0) as u64;
+                }
+                // (NTFS's times, 7-Zip's and Windows': attribute 1, the modification time first, in 100 ns since 1601)
+                0x000A if field.len() >= 32 && field[4..8] == [1, 0, 24, 0] => {
+                    let filetime = u64::from_le_bytes(field[8..16].try_into().unwrap());
+                    mtime = (filetime / 10_000_000).saturating_sub(11_644_473_600);
+                }
+                0x7075 if field.len() > 5 && field[0] == 1 => {
+                    let header_crc = u32::from_le_bytes(field[1..5].try_into().unwrap());
+                    if let (true, Ok(unicode)) = (header_crc == crc32(name_bytes), std::str::from_utf8(&field[5..])) {
+                        name = unicode.to_string();
+                    }
+                }
+                _ => {}
+            }
+            e += 4 + len;
+        }
+        if disk != 0 && disk != 0xFFFF {
+            return Err(Error::Unsupported("a zip split over several disks".into()));
+        }
+        let path = checked_path(&name)?;
+        let unix = made_by >> 8 == 3 && external >> 16 != 0;
+        let unix_mode = external >> 16;
+        let kind = if name.ends_with('/') || (!unix && external & 0x10 != 0) {
+            EntryKind::Directory
+        } else if unix {
+            match unix_mode & 0o170_000 {
+                0o040_000 => EntryKind::Directory,
+                0o120_000 => EntryKind::Symlink(String::new()),
+                0o100_000 | 0 => EntryKind::File,
+                _ => EntryKind::Special,
+            }
+        } else {
+            EntryKind::File
+        };
+        let mode = match (unix, &kind) {
+            (true, _) => unix_mode & 0o7777,
+            (false, EntryKind::Directory) => 0o755,
+            (false, _) => 0o644,
+        };
+        at += 46 + name_len + extra_len + comment_len;
+        if path.is_empty() {
+            if kind != EntryKind::Directory {
+                return Err(Error::Malformed(format!("{name:?}: a file without a name")));
+            }
+            continue;
+        }
+        let size = if kind == EntryKind::Directory { 0 } else { size };
+        entries.push(Entry { path, kind, mode, size, mtime });
+        stored.push(Stored { name, flags, method, crc, compressed_size, local_header });
+    }
+    Ok((entries, stored))
+}
+
+/// An MS-DOS date and time (a local time, its zone unknown: read as UTC) in seconds since 1970; 0 where it isn't one.
+fn dos_time(time: u16, date: u16) -> u64 {
+    let (year, month, day) = (i64::from(date >> 9) + 1980, i64::from((date >> 5) & 15), i64::from(date & 31));
+    if !(1..=12).contains(&month) || day == 0 {
+        return 0;
+    }
+    // (Howard Hinnant's days_from_civil)
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    let seconds = i64::from(time >> 11) * 3600 + i64::from((time >> 5) & 63) * 60 + i64::from(time & 31) * 2;
+    (days * 86_400 + seconds).max(0) as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dos_times_are_read() {
+        // (2025-12-01 13:45:30)
+        let date = ((2025 - 1980) << 9) | (12 << 5) | 1;
+        let time = (13 << 11) | (45 << 5) | 15;
+        assert_eq!(dos_time(time, date), 1_764_596_730);
+        assert_eq!(dos_time(0, (1 << 5) | 1), 315_532_800);
+        assert_eq!(dos_time(0, 0), 0);
+    }
+
+    #[test]
+    fn what_isnt_a_zip_is_refused() {
+        assert!(matches!(ZipReader::new(Vec::new()), Err(Error::Malformed(_))));
+        assert!(matches!(ZipReader::new(vec![0; 100]), Err(Error::Malformed(_))));
+        // (an end record claiming more entries than its directory holds)
+        let mut end = 0x0605_4b50u32.to_le_bytes().to_vec();
+        end.extend_from_slice(&[0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert!(matches!(ZipReader::new(end), Err(Error::Malformed(_))));
+    }
+}
