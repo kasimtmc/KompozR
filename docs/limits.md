@@ -447,6 +447,16 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
     is text's, so a variable of the second is written `ShapeShadow` or left to inference.
   - A top-level `var`, a top-level `val` that isn't a constant and an `object`'s state are each thread's own: code on
     another thread (inside `withContext(Dispatchers.IO)`) sees a copy made afresh there.
+  - (stage 20) Ktor's client in the Kotlin syntax: a block whose Rust closure takes its value as a parameter doesn't
+    have it as its receiver — `webSocket`, `wss`, `sse` and `refreshTokens` are written `{ session -> session.send(…) }`
+    and `{ params -> params.client… }`; `sendWithoutRequest { … }` isn't reached. Builders whose methods a Rust macro
+    makes aren't in the API index, so `parameters { append(…) }` doesn't resolve, nor does `parametersOf(…)` (a refresh
+    posts its form as text). A WebSocket's `Frame.Text(…)` and `is Frame.Text` aren't written: `send("text")`,
+    `sendSerialized` and a frame's `frameType` are. A `var` a lambda captures is shared through an `Rc`, so it can't be
+    captured by `loadTokens` and the other credentials' loaders, which run on any thread (they read what is kept: a
+    store, a secret). `1L shl 20` is a `Long` where a `ULong` size is taken (write the number), and `submitForm`'s
+    `encodeInQuery` has no default. `Cookie` (`io.ktor.http`'s) isn't found by its name, and a cookie's fields in
+    a lambda (`cookies.map { it.name }`) aren't read: `cookies.size` is.
 
 ## WebView
 
@@ -1037,9 +1047,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   in the session (`MediaSessionEffect`) is what the browser sees play. Searching (Android Auto's search box and voice)
   finds playable items by every word of the query in their title, artist or album. Artwork is handed to other apps as
   `content:` URIs of `:kompoz-media-session`'s read-only provider (only the URIs the app made artwork; a URL's picture
-  downloaded once into the app's cache). Items take no HTTP headers (an app's `onPlay` can add them; the service's own
-  player plays without them). Checked with the framework's and Media3's browsers bound to the service in the
-  showcase's media check on the API 34 emulator, not in a car or the Desktop Head Unit.
+  downloaded once into the app's cache, through the core HTTP layer as a media's URL is). Items take no HTTP headers (an
+  app's `onPlay` can add them; the service's own player plays without them). Checked with the framework's and Media3's
+  browsers bound to the service in the showcase's media check on the API 34 emulator, not in a car or the Desktop Head
+  Unit.
 - The web: `navigator.mediaSession` (what the browser shows depends on the browser and the OS), checked headless in
   Chrome and Firefox by `cargo xtask web media-check`.
 - iOS isn't one of KompozR's platforms: Nucleus's iOS session has no counterpart.
@@ -1507,6 +1518,60 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   the socket's own); the tests run around these under Wine.
 - Tried on Linux (libcurl's WebSocket API and the raw connection) and under Wine (WinHTTP); Windows on CI; macOS
   compiled only (CI runs its tests); Android compiled only, not yet on a phone.
+
+## HTTP client (kompoz-http)
+
+- (stage 20) Ktor's client API: its requests go through the core HTTP layer (above) natively and `fetch` on the web,
+  so that layer's limits are its own (on Android without `HttpEngine`, no PATCH and no method of the app's own: Ktor's
+  `UnsupportedOperationException`). HTTPS only unless the client sets `allowInsecureHttp` (Ktor has no such switch:
+  its engines allow http).
+- No engine of Ktor's (CIO, OkHttp, Darwin, Java): the platform's, the web's and `MockEngine`; an app's own engine
+  implements `HttpClientEngine`. No HTTP/2 server push, no `HttpCache`, no `Resources` (typed URLs), no
+  `BodyProgress` other than `onDownload`/`onUpload`.
+- The web: an upload is the whole body at once (`fetch` streams no uploads in every browser): `onUpload` is told once,
+  at the end. CORS and the cookies are the browser's: `HttpCookies` can't read an answer's `Set-Cookie` (the browser
+  hides it) and sends only what its storage has where the browser lets a script set the header; a request carries the
+  browser's own cookies by `credentials` (`same-origin` unless the client says `include`).
+- Cookies (RFC 6265) have no public suffix list, as Ktor's storages haven't: a `Domain` of one label (`com`) is
+  refused unless it is the request's host, but a registry's suffix of more labels (`co.uk`) isn't known as one. A
+  cookie's `SameSite` is kept and not enforced (a client makes no cross-site requests). `PersistentCookiesStorage`
+  needs the umbrella's `datastore` (kompoz-http's feature `persistent-cookies`); session cookies stay in memory.
+- WebSockets on the web: no request headers but the subprotocols (the browser's `WebSocket` takes none), its own
+  pings (unseen, `pingIntervalMillis` not used), close codes 1000 and 3000–4999 only, and no backpressure (the
+  browser buffers what is sent). No client offers `permessage-deflate` (the core's limit).
+- Server-sent events: of `HttpTimeout`, only the connect timeout applies to the stream (a request or socket timeout
+  would end a quiet stream); `maxReconnectionAttempts` counts reconnections in a row, the count starting again at each
+  event received.
+- Tried against `MockEngine`, and on Linux the platform's engine against a server of the tests' own on 127.0.0.1
+  (libcurl's WebSocket API and its raw connection too); the other platforms' engines are the core layer's (above),
+  their tests CI's; the web's engine and Android's not yet in a browser or on a phone.
+
+## App updates (kompoz-updater)
+
+- (stage 20) An app updates itself from its GitHub releases only (no other host, no GitHub token: 60 checks an hour
+  for an address, a 304 to the last ETag not counted). It checks while it runs, never in the background; a store's
+  copy (Google Play, F-Droid, an MSIX) is its store's: a store flavor is built without the `updater` feature (Google
+  Play restricts `REQUEST_INSTALL_PACKAGES`, F-Droid forbids self-updates).
+- A whole file is downloaded each time: no zsync delta for the AppImage yet (its `.zsync` is in the release for
+  AppImageUpdate and the like), no download resumed after a cancel. A version trusts only the key it was built with:
+  a new key ships in a release signed by the old one.
+- The release must have the file for the install's kind and architecture by the packager's names: KompozR's own
+  release workflow attaches no `.pkg.tar.zst` (no makepkg on its runner), so a pacman copy of such a release gets the
+  release page.
+- Linux: deb, rpm, pacman and a tar under a prefix the user can't write go through pkexec (polkit's own generic
+  prompt; no authentication agent: the release page). A Flatpak installed from a bundle (no remote) is handed to the
+  software center: the card says so and the state stays there until the app quits. A Flatpak with a remote updates
+  through the portal and restarts through `Spawn`.
+- Windows: a file of the old version that the new one lacks stays in the folder; a folder that needs elevation asks
+  UAC once for the swap. macOS: a translocated app (run from a downloaded disk image or quarantine) and one in a folder
+  the user can't write get the release page; the new bundle must be signed as the running one is (the same team, or
+  both ad hoc).
+- Restarts are the app's (`restart()`): after a desktop install the running copy is the old one until then; a normal
+  quit is fine too. The web has no updater (`isSupported` false, the card shows nothing).
+- The card's texts are English and Turkish only (other languages fall back to English).
+- Tried on Linux (the installs' command lines with stub `pkexec`/package managers, the AppImage and tar swaps, the
+  Flatpak portal on a test bus); Windows' and macOS' installs' tests on CI; not yet by hand: an APK update on
+  a phone, a real polkit prompt, UAC on a Windows PC, a Flatpak from a test remote, a signed release end to end.
 
 ## JSON
 

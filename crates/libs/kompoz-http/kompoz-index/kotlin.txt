@@ -50,6 +50,9 @@ item	ClientRequest	ClientRequest	Variant	exception	HttpException		None	HttpExcep
 param	0	0	Box<HttpResponse>	none		0
 item	Close	Close	Variant	websocket::frame	Frame		None	Frame	REACHABLE
 param	0	0	Option<CloseReason>	none		0
+item	CloseReason	new	Function	websocket::frame	CloseReason		None	CloseReason	REACHABLE
+param	code	code	impl Into<u16>	none		0
+param	message	message	impl Into<String>	none		0
 item	CloseReasonCell	new	Function	websocket::engine	CloseReasonCell		None	CloseReasonCell	REACHABLE
 item	ClosedReceiveChannel	ClosedReceiveChannel	Variant	exception	HttpException		None	HttpException	
 item	ClosedSendChannel	ClosedSendChannel	Variant	exception	HttpException		None	HttpException	
@@ -104,7 +107,10 @@ item	HeaderValueParam	new	Function	content_type	HeaderValueParam		None	HeaderVal
 param	name	name	impl Into<Cow<'static, str>>	none		0
 param	value	value	impl Into<Cow<'static, str>>	none		0
 item	HttpClient	new	Function	client	HttpClient		None	HttpClient	
-param	block	block	impl FnOnce(&mut HttpClientConfig)	none		0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
+param	block	block	impl FnOnce(&mut HttpClientConfig)	kotlin	{}	0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
+item	HttpClient	with_shared_engine	Function	client	HttpClient		None	HttpClient	
+param	engine	engine	Arc<dyn HttpClientEngine>	none		0
+param	block	block	impl FnOnce(&mut HttpClientConfig)	kotlin	{}	0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
 item	HttpStatusCode	new	Function	status	HttpStatusCode		None	HttpStatusCode	
 param	value	value	u16	none		0
 param	description	description	impl Into<Cow<'static, str>>	none		0
@@ -741,9 +747,6 @@ param	id	id	Option<String>	none		0
 param	retry	retry	Option<u64>	none		0
 param	comments	comments	Option<String>	none		0
 item	new	new	Function	url	URLBuilder		None	URLBuilder	
-item	new	new	Function	websocket::frame	CloseReason		None	CloseReason	REACHABLE
-param	code	code	impl Into<u16>	none		0
-param	message	message	impl Into<String>	none		0
 item	next	next	Method	sse::session	SseIncoming		RefMut	Option<ServerSentEvent>	SUSPEND
 item	noRetry	no_retry	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
 item	of	of	Function	engine::mock	MockEngine		None	MockEngine	REACHABLE
@@ -898,9 +901,8 @@ field	realm	realm	plugins::auth::basic	BasicAuthConfig	Option<String>
 field	realm	realm	plugins::auth::bearer	BearerAuthConfig	Option<String>
 field	realm	realm	plugins::auth::digest	DigestAuthConfig	Option<String>
 item	receiveDeserialized	receive_deserialized	Method	websocket::session	DefaultClientWebSocketSession		Ref	Result<T, HttpException>	SUSPEND|TURBOFISH
-item	reconnectionTime	reconnection_time	Property	sse	SSEConfig		Ref	std::time::Duration	REACHABLE|SETTER
 item	reconnectionTime	reconnection_time	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
-param	time	time	std::time::Duration	none		0
+param	time	time	impl Into<std::time::Duration>	none		0
 item	refreshToken	refresh_token	Method	plugins::auth		AuthProvider	Ref	LocalBoxFuture<'a, bool>	REACHABLE|SUSPEND
 param	response	response	&'a HttpResponse	none		0
 field	refreshToken	refresh_token	plugins::auth::bearer	BearerTokens	Option<String>
@@ -989,10 +991,34 @@ item	sendWithoutRequest	send_without_request	Method	plugins::auth::digest	Digest
 param	block	block	impl Fn(&HttpRequestBuilder) -> bool + Send + Sync + 'static	none		0	Fn	1	&HttpRequestBuilder	bool	HttpRequestBuilder	0	0
 item	serialize	serialize	Method	websocket::converter		WebsocketContentConverter	Ref	Result<Frame, HttpException>	REACHABLE
 param	value	value	&TypedBody	none		0
+item	setAlgorithmName	set_algorithm_name	Method	plugins::auth::digest	DigestAuthConfig		RefMut	()	
+param	name	name	impl Into<String>	none		0
+item	setAllowInsecure	set_allow_insecure	Method	plugins::auth::basic	BasicAuthConfig		RefMut	()	
+param	allow	allow	bool	none		0
+item	setAllowInsecure	set_allow_insecure	Method	plugins::auth::bearer	BearerAuthConfig		RefMut	()	
+param	allow	allow	bool	none		0
+item	setAllowInsecure	set_allow_insecure	Method	plugins::auth::digest	DigestAuthConfig		RefMut	()	
+param	allow	allow	bool	none		0
 item	setBody	set_body	Method	request	HttpRequestBuilder		RefMut	&mut Self	
 param	body	body	impl IntoBody<M>	none		0
 item	setBody	set_body	Method	request	HttpStatement		Value	HttpStatement	
 param	body	body	impl IntoBody<M>	none		0
+item	setContentConverter	set_content_converter	Method	websocket	WebSocketsConfig		RefMut	()	REACHABLE
+param	converter	converter	Option<C>	none		0
+item	setMaxFrameSize	set_max_frame_size	Method	websocket	WebSocketsConfig		RefMut	()	REACHABLE
+param	bytes	bytes	u64	none		0
+item	setPingIntervalMillis	set_ping_interval_millis	Method	websocket	WebSocketsConfig		RefMut	()	REACHABLE
+param	millis	millis	Option<u64>	none		0
+item	setRealm	set_realm	Method	plugins::auth::basic	BasicAuthConfig		RefMut	()	
+param	realm	realm	Option<String>	none		0
+item	setRealm	set_realm	Method	plugins::auth::bearer	BearerAuthConfig		RefMut	()	
+param	realm	realm	Option<String>	none		0
+item	setRealm	set_realm	Method	plugins::auth::digest	DigestAuthConfig		RefMut	()	
+param	realm	realm	Option<String>	none		0
+item	setReconnectionTime	set_reconnection_time	Method	sse	SSEConfig		RefMut	()	REACHABLE
+param	time	time	impl Into<std::time::Duration>	none		0
+item	setStorage	set_storage	Method	plugins::cookies	HttpCookiesConfig		RefMut	()	REACHABLE
+param	storage	storage	impl CookiesStorage	none		0
 item	showCommentEvents	show_comment_events	Method	sse	SSEConfig		RefMut	()	REACHABLE
 item	showCommentEvents	show_comment_events	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
 param	show	show	bool	none		0
@@ -1006,7 +1032,7 @@ field	specifiedPort	specified_port	url	Url	Option<u16>
 item	sse	sse	Method	sse	HttpClient		Ref	Result<R, HttpException>	REACHABLE|SUSPEND
 param	url	url	impl UrlArg	none		0
 param	block	block	impl FnOnce(ClientSSESession) -> Fut	none		0	FnOnce	1	ClientSSESession	Result<R, HttpException>		1	0
-item	sseSession	sse_session	Method	sse	HttpClient		Ref	SseSessionBuilder	REACHABLE
+item	sseSession	sse_session	Method	sse	HttpClient		Ref	SseSessionBuilder	REACHABLE|SUSPEND
 param	url	url	impl UrlArg	none		0
 field	status	status	engine::mock	MockResponse	HttpStatusCode
 field	status	status	response	HttpResponse	HttpStatusCode
@@ -1097,7 +1123,7 @@ item	webSocket	web_socket	Method	websocket	HttpClient		Ref	Result<R, HttpExcepti
 param	url	url	impl UrlArg	none		0
 param	block	block	impl FnOnce(DefaultClientWebSocketSession) -> Fut	none		0	FnOnce	1	DefaultClientWebSocketSession	Result<R, HttpException>		1	0
 field	webSocketHandlers	web_socket_handlers	engine::mock	MockEngineConfig	Vec<crate::websocket::MockWebSocketHandler>
-item	webSocketSession	web_socket_session	Method	websocket	HttpClient		Ref	WebSocketSessionBuilder	REACHABLE
+item	webSocketSession	web_socket_session	Method	websocket	HttpClient		Ref	WebSocketSessionBuilder	REACHABLE|SUSPEND
 param	url	url	impl UrlArg	none		0
 item	webSocketWith	web_socket_with	Method	websocket	HttpClient		Ref	Result<R, HttpException>	REACHABLE|SUSPEND
 param	url	url	impl UrlArg	none		0
@@ -1121,9 +1147,6 @@ param	block	block	impl FnOnce(&mut HttpClientConfig)	none		0	FnOnce	1	&mut HttpC
 item	withParameter	with_parameter	Method	content_type	ContentType		Ref	ContentType	
 param	name	name	&str	none		0
 param	value	value	&str	none		0
-item	withSharedEngine	with_shared_engine	Function	client	HttpClient		None	HttpClient	
-param	engine	engine	Arc<dyn HttpClientEngine>	none		0
-param	block	block	impl FnOnce(&mut HttpClientConfig)	none		0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
 item	withStore	with_store	Function	plugins::cookies::persistent	PersistentCookiesStorage		None	PersistentCookiesStorage	
 param	store	store	DataStore<Preferences>	none		0
 item	withStoreAndClock	with_store_and_clock	Function	plugins::cookies::persistent	PersistentCookiesStorage		None	PersistentCookiesStorage	
@@ -1192,7 +1215,6 @@ type	BearerAuthConfig	BearerAuthConfig
 type	BearerAuthProvider	BearerAuthProvider
 type	ByteReadChannel	ByteReadChannel
 type	ClientSSESession	ClientSSESession
-type	CloseReason	CloseReason
 type	CloseReason.Codes	CloseReasonCodes
 type	ContentNegotiation	ContentNegotiation
 type	ContentNegotiationConfig	ContentNegotiationConfig
@@ -1303,6 +1325,7 @@ fn-bounds	attributes	Attributes	put	1	T	Send + Sync
 fn-bounds	websocket::session	DefaultClientWebSocketSession	receive_deserialized	1	T	Serializable
 fn-bounds	plugins::auth::bearer	BearerAuthConfig	refresh_tokens	1	F	Future<Output = Option<BearerTokens>>
 fn-bounds	websocket::session	DefaultClientWebSocketSession	send_serialized	1	T	Serializable + Send + Sync
+fn-bounds	websocket	WebSocketsConfig	set_content_converter	1	C	WebsocketContentConverter
 fn-bounds	sse	HttpClient	sse	2	R		Fut	Future<Output = Result<R, HttpException>>
 fn-bounds	sse::session	ClientSSESession	typed	1	T	Serializable
 fn-bounds	plugin	PluginInstaller	validate_response	1	F	Future<Output = Result<(), HttpException>>
@@ -1360,6 +1383,8 @@ copy	WebSockets
 copy	WeekDay
 exception	HttpException	ClientRequestException ServerResponseException RedirectResponseException HttpRequestTimeoutException ConnectTimeoutException SocketTimeoutException InsecureHttpException NoTransformationFoundException NoHttpEngineException URLParserException SendCountExceedException ClientEngineClosedException SSEClientException WebSocketException WebsocketConverterNotFoundException WebsocketDeserializeException
 into-future	HttpRequestBuilder	Result<HttpResponse, HttpException>
+into-future	SseSessionBuilder	Result<ClientSSESession, HttpException>
+into-future	WebSocketSessionBuilder	Result<DefaultClientWebSocketSession, HttpException>
 assoc-type	Auth	HttpClientPlugin	Config	AuthConfig
 assoc-type	ContentNegotiation	HttpClientPlugin	Config	ContentNegotiationConfig
 assoc-type	DefaultRequest	HttpClientPlugin	Config	DefaultRequestConfig
@@ -1528,6 +1553,7 @@ package	addCookie
 package	addHandler
 package	addRequestHeaders
 package	addWebSocketHandler
+package	algorithmName
 package	allowInsecure
 package	allowInsecureHttp
 package	append
@@ -1567,6 +1593,7 @@ package	complete
 package	computeIfAbsent
 package	constantDelay
 package	contains
+package	contentConverter
 package	contentLength
 package	contentType
 package	contentTypeOf
@@ -1713,6 +1740,7 @@ package	readFully
 package	readReason
 package	readRemaining
 package	readText
+package	realm
 package	receiveDeserialized
 package	reconnectionTime
 package	refreshToken
@@ -1741,7 +1769,15 @@ package	send
 package	sendSerialized
 package	sendWithoutRequest
 package	serialize
+package	setAlgorithmName
+package	setAllowInsecure
 package	setBody
+package	setContentConverter
+package	setMaxFrameSize
+package	setPingIntervalMillis
+package	setRealm
+package	setReconnectionTime
+package	setStorage
 package	showCommentEvents
 package	showRetryEvents
 package	sse

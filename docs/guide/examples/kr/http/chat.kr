@@ -1,0 +1,32 @@
+package guide.http
+
+import io.ktor.client.*
+import io.ktor.client.engine.*
+import io.ktor.client.plugins.websocket.*
+import io.ktor.serialization.kotlinx.*
+import io.ktor.websocket.*
+import kotlinx.serialization.*
+import kotlinx.serialization.json.*
+
+@Serializable
+data class ChatMessage(val text: String)
+
+// A client of a chat's WebSocket: a ping every 20 s (no pong within 15 s ends the session), messages as JSON.
+fun chatClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
+    install(WebSockets) {
+        pingIntervalMillis = 20_000
+        contentConverter = KotlinxWebsocketSerializationConverter(Json)
+    }
+}
+
+// One question asked over the chat's WebSocket, its answer read back; the session is closed after the block.
+// (The session is the block's parameter here: Ktor's block has it as its receiver.)
+suspend fun ask(client: HttpClient, question: String): String {
+    var answer = ""
+    client.wss("wss://chat.example.com/ask") { session ->
+        session.sendSerialized(ChatMessage(question))
+        val reply: ChatMessage = session.receiveDeserialized()
+        answer = reply.text
+    }
+    return answer
+}

@@ -6324,6 +6324,7 @@ catalog	afterContentPadding	kompoz_foundation
 catalog	alac	kompoz_media_engine
 catalog	album	kompoz_audio_tags
 catalog	albumArtist	kompoz_audio_tags
+catalog	algorithmName	kompoz_http
 catalog	align	kompoz_foundation
 catalog	align	kompoz_material3
 catalog	align	kompoz_ui
@@ -7427,6 +7428,7 @@ catalog	config	kompoz_audio_spectrum
 catalog	config	kompoz_graphics
 catalog	config	kompoz_richtext
 catalog	config	kompoz_ui
+catalog	config	kompoz_updater
 catalog	configuration	kompoz_json
 catalog	configuration	kompoz_ui
 catalog	configure	kompoz_foundation
@@ -7507,6 +7509,7 @@ catalog	contentColor	kompoz_foundation
 catalog	contentColor	kompoz_material3
 catalog	contentColor	kompoz_ui
 catalog	contentColorFor	kompoz_material3
+catalog	contentConverter	kompoz_http
 catalog	contentDataType	kompoz_ui
 catalog	contentDeepEquals	kompoz_lifecycle
 catalog	contentDeepHashCode	kompoz_lifecycle
@@ -12195,6 +12198,7 @@ catalog	reader	kompoz_media_engine
 catalog	ready	kompoz_media_engine
 catalog	readyDefault	kompoz_media_engine
 catalog	readyTurned	kompoz_media_engine
+catalog	realm	kompoz_http
 catalog	reason	kompoz_authentication
 catalog	recalculateWindowInsets	kompoz_foundation
 catalog	receive	kompoz_coroutines
@@ -13099,7 +13103,9 @@ catalog	setActions	kompoz_lifecycle
 catalog	setActivity	kompoz_media_player
 catalog	setAlbum	kompoz_audio_tags
 catalog	setAlbumArtist	kompoz_audio_tags
+catalog	setAlgorithmName	kompoz_http
 catalog	setAll	kompoz_audio_tags
+catalog	setAllowInsecure	kompoz_http
 catalog	setAllowMediaPlayerLogging	kompoz_media_engine
 catalog	setAllowMoves	kompoz_ui
 catalog	setAlpha	kompoz_animation
@@ -13183,6 +13189,7 @@ catalog	setContent	kompoz_test
 catalog	setContent	kompoz_ui
 catalog	setContent	kompoz_webview
 catalog	setContentAlignment	kompoz_zoomable
+catalog	setContentConverter	kompoz_http
 catalog	setContentDataType	kompoz_ui
 catalog	setContentDescription	kompoz_ui
 catalog	setContentFiles	kompoz_filekit
@@ -13401,6 +13408,7 @@ catalog	setLoopsNatively	kompoz_media_engine
 catalog	setLoudnessGainDb	kompoz_media_engine
 catalog	setLut	kompoz_video
 catalog	setMarkdown	kompoz_richtext
+catalog	setMaxFrameSize	kompoz_http
 catalog	setMaxLifecycle	kompoz_navigation
 catalog	setMaxTextLength	kompoz_ui
 catalog	setMcc	kompoz_ui
@@ -13479,6 +13487,7 @@ catalog	setPictureInPicture	kompoz_media_engine
 catalog	setPictureInPictureParams	kompoz_lifecycle
 catalog	setPictureInPictureSupported	kompoz_media_engine
 catalog	setPictures	kompoz_audio_tags
+catalog	setPingIntervalMillis	kompoz_http
 catalog	setPitch	kompoz_media_transformer
 catalog	setPivotOffset	kompoz_ui
 catalog	setPlacement	kompoz_ui
@@ -13520,9 +13529,11 @@ catalog	setQuietZone	kompoz_qr
 catalog	setRate	kompoz_audio_player
 catalog	setRate	kompoz_media_engine
 catalog	setRaw	kompoz_audio_tags
+catalog	setRealm	kompoz_http
 catalog	setReceiveContentConfiguration	kompoz_foundation
 catalog	setRecentsScreenshotEnabled	kompoz_lifecycle
 catalog	setRecentsScreenshotEnabled	kompoz_ui
+catalog	setReconnectionTime	kompoz_http
 catalog	setRectOutline	kompoz_ui
 catalog	setRedScale	kompoz_media_effect
 catalog	setRemoveAudio	kompoz_media_transformer
@@ -13629,6 +13640,7 @@ catalog	setStateDescription	kompoz_ui
 catalog	setStats	kompoz_media_engine
 catalog	setStatus	kompoz_foundation
 catalog	setStatus	kompoz_ui
+catalog	setStorage	kompoz_http
 catalog	setStorageVolumesBackend	kompoz_storage_volumes
 catalog	setStreamName	kompoz_audio
 catalog	setString	kompoz_secrets

@@ -1,0 +1,37 @@
+package guide.http
+
+import io.ktor.client.*
+import io.ktor.client.engine.*
+import io.ktor.client.plugins.sse.*
+import io.ktor.sse.*
+import kotlinx.serialization.*
+import kotlin.time.Duration.Companion.seconds
+
+@Serializable
+data class Price(val symbol: String, val value: Double)
+
+// A client of a stream of server-sent events: a dropped connection is opened again after 3 s (or the server's own
+// `retry`) with the last event's id, five times in a row at most.
+fun pricesClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
+    install(SSE) {
+        reconnectionTime = 3.seconds
+        maxReconnectionAttempts = 5
+    }
+}
+
+// The prices the stream sends until its `end` event, each event's data read as a Price.
+// (The session is the block's parameter here: Ktor's block has it as its receiver.)
+suspend fun prices(client: HttpClient): List<String> {
+    val seen = mutableListOf<String>()
+    client.sse("https://prices.example.com/stream") { session ->
+        session.incoming.collect { event ->
+            if (event.event == "end") {
+                session.close()
+            } else {
+                val price: Price? = session.typed<Price>(event).data
+                if (price != null) seen.add("${price.symbol} ${price.value}")
+            }
+        }
+    }
+    return seen
+}

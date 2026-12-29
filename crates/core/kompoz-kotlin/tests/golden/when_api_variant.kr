@@ -1,0 +1,10 @@
+// (stage 20) `is` of a case an API has as an enum's variant, in a `when` whose subject isn't a local (a property, a
+// call): the variant matched, as a local's `is` and `x is T` have it.
+import dev.kompozr.updater.*
+
+fun words(update: AppUpdateCardState): String = when (update.state) {
+    is AppUpdateState.Available -> "available"
+    is AppUpdateState.Downloading -> "downloading"
+    !is AppUpdateState.Failed -> "fine"
+    else -> "failed"
+}

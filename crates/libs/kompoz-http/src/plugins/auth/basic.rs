@@ -66,6 +66,16 @@ impl fmt::Debug for BasicAuthConfig {
 }
 
 impl BasicAuthConfig {
+    /// Its realm set, none for any (Ktor's `realm = "…"`, in Kotlin syntax the assignment).
+    pub fn set_realm(&mut self, realm: Option<String>) {
+        self.realm = realm;
+    }
+
+    /// Whether it may send its credentials over plain `http://` set (in Kotlin syntax `allowInsecure = true`).
+    pub fn set_allow_insecure(&mut self, allow: bool) {
+        self.allow_insecure = allow;
+    }
+
     /// Where the user and password come from (Ktor's `credentials { }`): cached until `clear_token()`.
     pub fn credentials<F>(&mut self, block: impl Fn() -> F + Send + Sync + 'static) -> &mut Self
     where

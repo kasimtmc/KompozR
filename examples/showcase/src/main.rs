@@ -47,6 +47,8 @@ fn main() -> ExitCode {
     let gpu = args.iter().position(|a| a == "--gpu-backend").and_then(|i| args.get(i + 1));
     let gpu_backend = gpu.and_then(|name| GpuBackend::from_name(name)).unwrap_or_default();
     showcase::set_launch_arguments(&args);
+    // (stage 20) Its updates checked by itself (kompoz-updater: KompozR's releases), unless scripted (a test's run).
+    showcase::set_automatic_update_checks(single_instance);
     // (stage 20) Its icon — the 256 px one of its manifest's `icons`, embedded: `app_icon!()` — the app's from its
     // start (its notifications', before its window is drawn) and its window's.
     let app = App::new(showcase::TITLE).id(kompoz::app_id!()).icon_bytes(kompoz::app_icon!());

@@ -7,10 +7,9 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import dev.kompozr.KompozRuntime
 import java.io.File
 import java.io.FileNotFoundException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
@@ -18,7 +17,9 @@ import java.util.concurrent.ConcurrentHashMap
  * The media library's and the session's artwork for other apps (Android Auto, the system's media controls, Wear
  * OS): they can't read the app's files or fetch its URLs, so each artwork is handed to them as a `content:` URI of
  * this provider (`content://<application id>.kompozr.artwork/art/<key>`), read for them here — a file of the app's
- * as it is, a URL downloaded once into the app's cache.
+ * as it is, a URL downloaded once into the app's cache through the core HTTP layer (the app's library's
+ * `nativeDownload`: Cronet's HttpEngine or HttpURLConnection, KompozR's redirect rules, plain HTTP allowed as a
+ * media's URL is).
  *
  * Exported read-only, as Android's media apps' artwork providers are (a browser in another app reads it without a
  * grant), and serving only what the app made artwork: each URI's key (a SHA-256 of it) registered as the library or
@@ -60,14 +61,17 @@ class KompozArtworkProvider : ContentProvider() {
         if (file.isFile) return file
         file.parentFile?.mkdirs()
         val temporary = File(file.path + ".part")
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = TIMEOUT_MS
-        connection.readTimeout = TIMEOUT_MS
-        try {
-            if (connection.responseCode !in 200..299) throw FileNotFoundException("$url: HTTP ${connection.responseCode}")
-            connection.inputStream.use { input -> temporary.outputStream().use { input.copyTo(it) } }
-        } finally {
-            connection.disconnect()
+        // (the app's library, loaded here if the system started the process for a browser)
+        KompozRuntime.ensureStarted(context)
+        val failed =
+            try {
+                nativeDownload(url, temporary.path)
+            } catch (e: UnsatisfiedLinkError) {
+                "$url: the app's library has no media session ($e)"
+            }
+        failed?.let { why ->
+            temporary.delete()
+            throw FileNotFoundException(why)
         }
         if (!temporary.renameTo(file)) throw FileNotFoundException(url)
         return file
@@ -102,8 +106,6 @@ class KompozArtworkProvider : ContentProvider() {
     ): Int = 0
 
     companion object {
-        private const val TIMEOUT_MS = 10_000
-
         /** Key -> the artwork's URI as the app gave it. */
         private val registered = ConcurrentHashMap<String, String>()
 
@@ -132,6 +134,13 @@ class KompozArtworkProvider : ContentProvider() {
                 .appendPath(key)
                 .build()
         }
+
+        /** `url`'s body written to the file `path` (blocking): null once it is whole, else why not. */
+        @JvmStatic
+        private external fun nativeDownload(
+            url: String,
+            path: String,
+        ): String?
 
         /** Every artwork of `tree` registered. */
         internal fun register(

@@ -477,6 +477,17 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   - Üst düzeydeki bir `var`, sabit olmayan üst düzey bir `val` ve bir `object`'in durumu her iş parçacığının
     kendisinindir: başka bir iş parçacığındaki kod (`withContext(Dispatchers.IO)` içinde) orada yeniden yapılmış bir
     kopyasını görür.
+  - (aşama 20) Kotlin yazımında Ktor'un istemcisi: Rust kapanışı değerini parametre olarak alan bir blok onu alıcısı
+    olarak görmez — `webSocket`, `wss`, `sse` ve `refreshTokens`, `{ session -> session.send(…) }` ve
+    `{ params -> params.client… }` diye yazılır; `sendWithoutRequest { … }`'e ulaşılmaz. Yöntemlerini bir Rust
+    makrosunun yaptığı oluşturucular API dizininde yoktur, bu yüzden `parameters { append(…) }` çözülmez,
+    `parametersOf(…)` da çözülmez (bir yenileme formunu metin olarak gönderir). Bir WebSocket'in `Frame.Text(…)`'i ve
+    `is Frame.Text` yazılmaz: `send("text")`, `sendSerialized` ve bir çerçevenin `frameType`'ı yazılır. Bir lambdanın
+    yakaladığı `var` bir `Rc` ile paylaşılır, bu yüzden her iş parçacığında çalışan `loadTokens` ve öbür kimlik
+    bilgisi yükleyicileri onu yakalayamaz (saklananı okurlar: bir depo, bir gizli bilgi). `1L shl 20`, `ULong` bir
+    boyutun alındığı yerde `Long`'dur (sayıyı yazın) ve `submitForm`'un `encodeInQuery`'sinin varsayılanı yoktur.
+    `Cookie` (`io.ktor.http`'inki) adıyla bulunmaz ve bir çerezin alanları bir lambdada (`cookies.map { it.name }`)
+    okunmaz: `cookies.size` okunur.
 
 ## WebView
 
@@ -1094,9 +1105,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   sesli komutu) çalınabilir öğeleri, sorgunun her sözcüğü başlıklarında, sanatçılarında ya da albümlerinde geçenler
   olarak bulur. Kapak resimleri diğer uygulamalara `:kompoz-media-session`'ın salt okunur sağlayıcısının `content:`
   adresleri olarak verilir (yalnızca uygulamanın kapak yaptığı adresler; bir URL'nin resmi uygulamanın önbelleğine bir
-  kez indirilir). Öğeler HTTP başlığı almaz (uygulamanın `onPlay`'i ekleyebilir; hizmetin kendi oynatıcısı
-  onlarsız çalar). Vitrinin ortam denetiminde hizmete bağlanan çerçevenin ve Media3'ün tarayıcılarıyla API 34
-  öykünücüsünde denetlendi; bir arabada ya da Desktop Head Unit'te değil.
+  kez, bir ortamın URL'si gibi çekirdek HTTP katmanından indirilir). Öğeler HTTP başlığı almaz (uygulamanın `onPlay`'i
+  ekleyebilir; hizmetin kendi oynatıcısı onlarsız çalar). Vitrinin ortam denetiminde hizmete bağlanan çerçevenin ve
+  Media3'ün tarayıcılarıyla API 34 öykünücüsünde denetlendi; bir arabada ya da Desktop Head Unit'te değil.
 - Web: `navigator.mediaSession` (tarayıcının gösterdiği tarayıcıya ve işletim sistemine bağlıdır); `cargo xtask web
   media-check` ile başsız Chrome ve Firefox'ta denetlendi.
 - iOS KompozR'ın platformlarından biri değil: Nucleus'un iOS oturumunun karşılığı yok.
@@ -1587,6 +1598,62 @@ Android telefon).
   soketin kendisininki); sınamalar Wine altında bunların çevresinden dolaşır.
 - Linux'ta (libcurl'ün WebSocket API'si ve ham bağlantı) ve Wine altında (WinHTTP) denendi; Windows CI'da; macOS
   yalnızca derlendi (sınamalarını CI çalıştırır); Android yalnızca derlendi, henüz bir telefonda denenmedi.
+
+## HTTP istemcisi (kompoz-http)
+
+- (aşama 20) Ktor'un istemci API'si: istekleri yerelde çekirdek HTTP katmanından (yukarıda), web'de `fetch`'ten
+  geçer; o katmanın sınırları onun da sınırlarıdır (Android'de `HttpEngine` olmadan PATCH ve uygulamanın kendi
+  yöntemi yoktur: Ktor'un `UnsupportedOperationException`'ı). İstemci `allowInsecureHttp` demedikçe yalnızca HTTPS
+  (Ktor'da böyle bir anahtar yoktur: motorları http'ye izin verir).
+- Ktor'un motorları (CIO, OkHttp, Darwin, Java) yoktur: platformunki, web'inki ve `MockEngine`; uygulamanın kendi
+  motoru `HttpClientEngine`'i uygular. HTTP/2 sunucu itmesi, `HttpCache`, `Resources` (türlü URL'ler) ve
+  `onDownload`/`onUpload` dışında `BodyProgress` yoktur.
+- Web: bir yükleme gövdenin tamamıdır (`fetch` her tarayıcıda yüklemeyi akıtmaz): `onUpload` bir kez, sonda
+  söylenir. CORS ve çerezler tarayıcınındır: `HttpCookies` bir yanıtın `Set-Cookie`'sini okuyamaz (tarayıcı onu
+  gizler) ve deposundakini yalnızca tarayıcının bir betiğin o başlığı koymasına izin verdiği yerde gönderir; bir istek
+  tarayıcının kendi çerezlerini `credentials` ile taşır (istemci `include` demedikçe `same-origin`).
+- Çerezlerin (RFC 6265) genel sonek listesi yoktur, Ktor'un depolarında da yoktur: tek etiketli bir `Domain` (`com`)
+  isteğin sunucusu değilse reddedilir, ama bir kayıt kuruluşunun birden çok etiketli soneki (`co.uk`) öyle bilinmez.
+  Bir çerezin `SameSite`'ı saklanır, uygulanmaz (bir istemci siteler arası istek yapmaz). `PersistentCookiesStorage`
+  şemsiye crate'in `datastore`'unu ister (kompoz-http'nin `persistent-cookies` özelliği); oturum çerezleri bellekte
+  kalır.
+- Web'de WebSocket'ler: alt protokoller dışında istek başlığı yoktur (tarayıcının `WebSocket`'i almaz), ping'ler
+  tarayıcınındır (görünmez, `pingIntervalMillis` kullanılmaz), yalnızca 1000 ve 3000–4999 kapanış kodları, geri
+  basınç yoktur (tarayıcı gönderileni biriktirir). Hiçbir istemci `permessage-deflate` önermez (çekirdeğin sınırı).
+- Sunucunun gönderdiği olaylar: `HttpTimeout`'tan akışa yalnızca bağlanma süresi uygulanır (bir istek ya da soket
+  süresi sessiz bir akışı bitirirdi); `maxReconnectionAttempts` art arda yeniden bağlanmaları sayar, sayı alınan her
+  olayda yeniden başlar.
+- `MockEngine`'e karşı ve Linux'ta platformun motoru testlerin 127.0.0.1'deki kendi sunucusuna karşı denendi
+  (libcurl'ün WebSocket API'si ve ham bağlantısı da); öbür platformların motorları çekirdek katmanınındır (yukarıda),
+  testleri CI'ınki; web'in motoru ve Android'inki henüz bir tarayıcıda ya da bir telefonda denenmedi.
+
+## Uygulama güncellemeleri (kompoz-updater)
+
+- (aşama 20) Bir uygulama kendini yalnızca GitHub sürümlerinden günceller (başka sunucu, GitHub belirteci yok: bir
+  adres için saatte 60 denetim; son ETag'e gelen 304 sayılmaz). Çalışırken denetler, arka planda asla; bir mağazanın
+  kopyası (Google Play, F-Droid, bir MSIX) mağazasınındır: mağaza sürümü `updater` özelliği olmadan derlenir (Google
+  Play `REQUEST_INSTALL_PACKAGES`'ı kısıtlar, F-Droid kendi kendini güncellemeyi yasaklar).
+- Her seferinde dosyanın tamamı indirilir: AppImage için henüz zsync farkı yok (`.zsync`'i AppImageUpdate ve
+  benzerleri için sürümdedir), iptalden sonra kaldığı yerden süren indirme yok. Bir sürüm yalnızca derlendiği anahtara
+  güvenir: yeni bir anahtar, eskisiyle imzalanmış bir sürümle gelir.
+- Sürümde, kurulumun türü ve mimarisi için dosya paketleyicinin adlarıyla bulunmalıdır: KompozR'ın kendi yayın iş
+  akışı `.pkg.tar.zst` eklemez (koşucusunda makepkg yok), bu yüzden böyle bir sürümün pacman kopyası sürüm sayfasını
+  alır.
+- Linux: deb, rpm, pacman ve kullanıcının yazamadığı bir önekteki tar pkexec'ten geçer (polkit'in kendi genel istemi;
+  kimlik doğrulama aracısı yoksa sürüm sayfası). Bir paketten (uzak deposu olmadan) kurulmuş Flatpak yazılım
+  merkezine devredilir: kart bunu söyler ve durum uygulama kapanana dek orada kalır. Uzak deposu olan bir Flatpak
+  portal üzerinden güncellenir ve `Spawn` ile yeniden başlar.
+- Windows: eski sürümün yeni sürümde olmayan bir dosyası klasörde kalır; yükseltme isteyen bir klasör, değiştirme
+  için UAC'ye bir kez sorar. macOS: yeri değiştirilmiş (indirilmiş bir disk görüntüsünden ya da karantinadan çalışan)
+  bir uygulama ve kullanıcının yazamadığı bir klasördeki uygulama sürüm sayfasını alır; yeni paket, çalışan gibi
+  imzalanmış olmalıdır (aynı ekip ya da ikisi de ad hoc).
+- Yeniden başlatmalar uygulamanındır (`restart()`): masaüstünde bir kurulumdan sonra o zamana dek çalışan kopya
+  eskisidir; olağan bir çıkış da olur. Web'de güncelleyici yoktur (`isSupported` false, kart bir şey göstermez).
+- Kartın metinleri yalnızca İngilizce ve Türkçedir (öbür diller İngilizceye düşer).
+- Linux'ta (kurulumların komut satırları sahte `pkexec`/paket yöneticileriyle, AppImage ve tar değişimleri, bir test
+  veri yolunda Flatpak portalı) denendi; Windows ve macOS kurulumlarının testleri CI'da; henüz elle denenmedi: bir
+  telefonda APK güncellemesi, gerçek bir polkit istemi, bir Windows PC'de UAC, bir test uzak deposundan Flatpak,
+  baştan sona imzalı bir sürüm.
 
 ## JSON
 

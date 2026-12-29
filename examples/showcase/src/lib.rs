@@ -487,6 +487,44 @@ pub fn launch_arguments() -> Vec<String> {
     LAUNCH_ARGUMENTS.get().cloned().unwrap_or_default()
 }
 
+/// (stage 20) Whether the showcase checks for its updates by itself (20 s after the start, then every 12 h): the
+/// program's run and the phone's; not a scripted run (`KOMPOZ_SCRIPT`: the shots, the real-window tests) nor the
+/// tests' compositions, whose updater checks only when its card's Check is pressed (no network in a test).
+static AUTOMATIC_UPDATE_CHECKS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(cfg!(target_os = "android"));
+
+/// (stage 20) Sets whether the showcase checks for its updates by itself (the program's main: unless scripted),
+/// before [`showcase_updates`] makes its updater.
+pub fn set_automatic_update_checks(on: bool) {
+    AUTOMATIC_UPDATE_CHECKS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+thread_local! {
+    static UPDATES: std::cell::OnceCell<kompoz::updater::AppUpdateManager> = const { std::cell::OnceCell::new() };
+}
+
+/// (stage 20) The showcase's updater (kompoz-updater): its manifest's `[package.metadata.kompoz.updates]` —
+/// KompozR's GitHub releases, signed with KompozR's key — read at build time by `app_updates!()`, made once on the
+/// UI thread (the shell provides it as `LocalAppUpdateManager`; the about dialog shows its card). Rust because it
+/// changes the configuration's times (an app that keeps them writes `AppUpdateManagerFactory.create(appUpdates())`
+/// in its Kotlin).
+pub fn showcase_updates() -> kompoz::updater::AppUpdateManager {
+    UPDATES.with(|updates| {
+        updates
+            .get_or_init(|| {
+                let mut config = kompoz::app_updates!();
+                if !AUTOMATIC_UPDATE_CHECKS.load(std::sync::atomic::Ordering::Relaxed) {
+                    // (checked by hand only: the automatic checks pushed past any run's end)
+                    let never = std::time::Duration::from_secs(10 * 365 * 24 * 60 * 60);
+                    config.first_check_delay = never;
+                    config.check_interval = never;
+                }
+                kompoz::updater::AppUpdateManager::create(config)
+            })
+            .clone()
+    })
+}
+
 /// (stage 17 V6b) The bundled tune's container where the app runs (files/audio/ezgi.{ogg,m4a}, made with ffmpeg): AAC
 /// in MP4 on Windows and macOS (no Vorbis there), Vorbis in Ogg elsewhere (GStreamer's base plugins, Android, the
 /// browsers, the headless platform).

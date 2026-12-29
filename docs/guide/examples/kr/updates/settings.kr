@@ -1,0 +1,25 @@
+package guide.updates
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+import dev.kompozr.updater.*
+
+// The app's updater, made once as the app starts (on the UI thread): its manifest's
+// [package.metadata.kompoz.updates], read at build time by appUpdates().
+fun appUpdateManager(): AppUpdateManager = AppUpdateManagerFactory.create(appUpdates())
+
+// The Settings screen: the updater given to what it shows, and the ready-made card — the app's name and version, its
+// state ("Notes is up to date", "Notes 1.3.0 is out", the download's progress), Check, Update or Restart, the
+// release notes and the switch of the automatic checks.
+@Kompozable
+fun SettingsScreen(updates: AppUpdateManager) {
+    CompositionLocalProvider(LocalAppUpdateManager provides updates) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Settings", style = MaterialTheme.typography.titleLarge)
+            AppUpdateCard()
+        }
+    }
+}

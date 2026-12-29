@@ -1,0 +1,16 @@
+// (stage 20) A name of the app crate's macros (codegen/app_macros.rs) the file declares itself keeps the file's
+// meaning: a class's own method, a top-level function, a local.
+class Local {
+    fun appId(): String = "mine"
+
+    fun id(): String = appId()
+}
+
+fun appIcon(): ByteArray = byteArrayOf(1, 2)
+
+fun icon(): ByteArray = appIcon()
+
+fun updates(): Int {
+    val appUpdates = { 3 }
+    return appUpdates()
+}

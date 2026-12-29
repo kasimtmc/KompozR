@@ -220,6 +220,7 @@
 //!
 //! Errors are per declaration: a declaration with an error is left out, the others are translated.
 
+mod app_macros;
 mod call;
 mod callbacks;
 mod capture;

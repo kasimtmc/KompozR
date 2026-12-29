@@ -1,0 +1,82 @@
+// Samples of kompoz-http's cookies and authentication, written as Ktor's: the cookie storages (in memory, kept
+// across launches), a URL's cookies, bearer tokens with their refresh, basic and digest credentials, and the tokens
+// cleared on logging out.
+package dev.kompozr.http.samples
+
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.plugins.auth.*
+import io.ktor.client.plugins.auth.providers.*
+import io.ktor.client.plugins.cookies.*
+import io.ktor.client.request.*
+import io.ktor.client.request.forms.*
+import io.ktor.http.*
+import kotlinx.serialization.*
+
+@Serializable data class TokenInfo(val access_token: String, val refresh_token: String? = null)
+
+@Sample(AcceptAllCookiesStorage, HttpCookiesConfig.setStorage, HttpClient.cookies)
+suspend fun HttpCookiesSample() {
+    val browser = HttpClient {
+        install(HttpCookies) { storage = AcceptAllCookiesStorage() }   // Ktor's default: in memory
+    }
+    browser.get("https://example.com/login")
+    val cookies = browser.cookies("https://example.com/")
+    println(cookies.size)
+    browser.close()
+}
+
+@Sample(PersistentCookiesStorage)
+fun PersistentCookiesStorageSample() {
+    // (kept across launches in a Preferences DataStore named "session"; session cookies stay in memory only)
+    val kept = HttpClient {
+        install(HttpCookies) { storage = PersistentCookiesStorage("session") }
+    }
+    kept.close()
+}
+
+@Sample(AuthConfig.bearer, BearerAuthConfig.loadTokens, BearerAuthConfig.refreshTokens)
+fun BearerSample() {
+    val api = HttpClient {
+        install(Auth) {
+            bearer {
+                loadTokens { BearerTokens("the saved access token", "the saved refresh token") }
+                // (once for every request waiting on the same 401; the refresh's own request isn't refreshed)
+                refreshTokens { params ->
+                    val refreshToken = params.oldTokens?.refreshToken ?: ""
+                    val fresh: TokenInfo = params.client.post("https://auth.example.com/token") {
+                        markAsRefreshTokenRequest()
+                        contentType(ContentType.Application.FormUrlEncoded)
+                        setBody("grant_type=refresh_token&refresh_token=$refreshToken")
+                    }.body()
+                    BearerTokens(fresh.access_token, fresh.refresh_token)
+                }
+            }
+        }
+    }
+    api.close()
+}
+
+@Sample(AuthConfig.basic, BasicAuthCredentials, AuthConfig.digest, DigestAuthCredentials)
+fun BasicAndDigestSample() {
+    val admin = HttpClient {
+        install(Auth) {
+            basic {
+                credentials { BasicAuthCredentials(username = "ada", password = "secret") }
+                realm = "Admin"
+            }
+            digest {
+                credentials { DigestAuthCredentials(username = "ada", password = "secret") }
+            }
+        }
+    }
+    admin.close()
+}
+
+@Sample(HttpClient.authProvider, BearerAuthProvider.clearToken)
+fun ClearTokenSample() {
+    val api = HttpClient { install(Auth) { bearer { loadTokens { BearerTokens("access", null) } } } }
+    // (after logging out: the next request loads the tokens again)
+    api.authProvider<BearerAuthProvider>()?.clearToken()
+    api.close()
+}

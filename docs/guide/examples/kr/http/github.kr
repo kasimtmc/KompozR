@@ -1,0 +1,45 @@
+package guide.http
+
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.engine.*
+import io.ktor.client.plugins.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.request.*
+import io.ktor.http.*
+import io.ktor.serialization.kotlinx.json.*
+import kotlinx.serialization.*
+import kotlinx.serialization.json.*
+
+// A release as GitHub's API answers it: the fields the app reads, the others ignored.
+@Serializable
+data class Release(val tag_name: String, val name: String = "", val prerelease: Boolean = false)
+
+// The app's client of GitHub's API. In the app its engine is the platform's own (`HttpClient { … }` makes that one);
+// its tests give it a MockEngine.
+fun githubClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
+    expectSuccess = true
+    install(HttpTimeout) {
+        requestTimeoutMillis = 30_000
+        connectTimeoutMillis = 15_000
+    }
+    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+    install(UserAgent) { agent = "Notes/1.2.0" }
+    defaultRequest {
+        url("https://api.github.com/")
+        header(HttpHeaders.Accept, "application/vnd.github+json")
+    }
+}
+
+// The newest release of `repository` ("owner/repo"): GitHub's answer read as a Release.
+suspend fun latestRelease(client: HttpClient, repository: String): Release =
+    client.get("repos/$repository/releases/latest").body()
+
+// What the app says of it: the release, or why there is none (a 4xx is Ktor's ClientRequestException).
+suspend fun releaseText(client: HttpClient, repository: String): String =
+    try {
+        val release = latestRelease(client, repository)
+        "${release.tag_name}: ${release.name}"
+    } catch (e: ClientRequestException) {
+        "No release (${e.response?.status?.value})"
+    }

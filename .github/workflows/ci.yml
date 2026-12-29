@@ -2236,7 +2236,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && contains(fromJSON(needs.changes.outputs.jobs), 'packages')
     uses: ./.github/workflows/release.yml
     # (what the called workflow's jobs may ask for, its release job's included: a called workflow can't be given
-    # less than it declares; that job runs only on a pushed tag, never from here)
+    # less than it declares; that job — the sums signed with KOMPOZ_SIGNING_KEY, the release — runs only on a pushed
+    # tag or a dispatch of the release workflow itself, never from here: its input `sign` is false and no secret is
+    # given)
     permissions:
       contents: write
 

@@ -97,6 +97,23 @@ impl fmt::Debug for WebSocketsConfig {
 }
 
 impl WebSocketsConfig {
+    /// The ping interval set, none (or 0) for none (Ktor's `pingIntervalMillis = 20_000`; its `PINGER_DISABLED`,
+    /// 0).
+    pub fn set_ping_interval_millis(&mut self, millis: Option<u64>) {
+        self.ping_interval_millis = millis.filter(|&m| m > 0);
+    }
+
+    /// The largest message taken set (Ktor's `maxFrameSize = …`).
+    pub fn set_max_frame_size(&mut self, bytes: u64) {
+        self.max_frame_size = bytes;
+    }
+
+    /// What `send_serialized` and `receive_deserialized` convert with set (Ktor's `contentConverter =
+    /// KotlinxWebsocketSerializationConverter(Json)`).
+    pub fn set_content_converter<C: WebsocketContentConverter>(&mut self, converter: Option<C>) {
+        self.content_converter = converter.map(|c| Arc::new(c) as Arc<dyn WebsocketContentConverter>);
+    }
+
     /// What a connection is asked for.
     fn options(&self) -> WebSocketOptions {
         WebSocketOptions {
@@ -335,6 +352,10 @@ impl WebSocketSessionBuilder {
     }
 }
 
+/// Awaited, it connects: in Kotlin syntax a call giving one is Ktor's suspending one, awaited where it is made
+/// (`client.webSocketSession(url)` a `DefaultClientWebSocketSession`; the Kotlin index's `into-future` record).
+///
+/// Kotlin: `suspend`
 impl IntoFuture for WebSocketSessionBuilder {
     type Output = Result<DefaultClientWebSocketSession, HttpException>;
     type IntoFuture = LocalBoxFuture<'static, Self::Output>;

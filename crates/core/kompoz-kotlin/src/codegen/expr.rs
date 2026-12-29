@@ -2850,6 +2850,10 @@ impl Gen<'_, '_> {
         {
             return Ty::named(&c.rust);
         }
+        // ((stage 20) a call that is the app crate's macro, `appUpdates()`: `app_macros`' type)
+        if let Some(ty) = self.app_macro_ty(e) {
+            return ty;
+        }
         // ((stage 14 WPD) a `@Serializable` class's companion `serializer()`: its `Saver`)
         if let ExprKind::Call { callee, args, trailing_lambda: None, .. } = &e.kind
             && args.is_empty()

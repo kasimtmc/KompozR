@@ -1,0 +1,13 @@
+// (stage 20) The app crate's macros called from Kotlin: each row of codegen/app_macros.rs' table, its value typed as
+// the row says (app_macros_own.kr: a name of the file's own keeps the file's meaning).
+import dev.kompozr.updater.*
+
+fun updates(): AppUpdateManager = AppUpdateManagerFactory.create(appUpdates())
+
+fun config() {
+    val config = appUpdates()
+    val repository: String = config.repository
+    val id: String = appId()
+    val icon: ByteArray = appIcon()
+    println("$repository $id ${icon.size}")
+}

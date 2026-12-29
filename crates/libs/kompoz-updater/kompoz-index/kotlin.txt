@@ -113,6 +113,7 @@ item	check	check	Method	ui::state	AppUpdateCardState		Ref	()
 item	checkForUpdate	check_for_update	Method	state	AppUpdateManager		Ref	()	
 field	checkInterval	check_interval	config	AppUpdateConfig	std::time::Duration
 item	completeUpdate	complete_update	Method	state	AppUpdateManager		Ref	()	
+item	config	config	Method	state	AppUpdateManager		Ref	&AppUpdateConfig	
 field	contentType	content_type	state	ReleaseAsset	String
 field	currentVersion	current_version	config	AppUpdateConfig	String
 item	currentVersion	current_version	Method	ui::state	AppUpdateCardState		Ref	String	
@@ -232,6 +233,7 @@ package	check
 package	checkForUpdate
 package	checked
 package	completeUpdate
+package	config
 package	currentVersion
 package	fraction
 package	http

@@ -1,0 +1,48 @@
+// Samples of kompoz-http's WebSockets, written as Ktor's: the plugin, a session in a block (texts sent, frames
+// received, values through kompoz-json's converter), a session of its own closed with a reason.
+package dev.kompozr.http.samples
+
+import io.ktor.client.*
+import io.ktor.client.plugins.websocket.*
+import io.ktor.serialization.kotlinx.*
+import io.ktor.websocket.*
+import kotlinx.serialization.*
+import kotlinx.serialization.json.*
+
+@Serializable data class ChatMessage(val text: String)
+
+val sockets = HttpClient {
+    install(WebSockets) {
+        pingIntervalMillis = 20_000
+        maxFrameSize = 1_048_576
+        contentConverter = KotlinxWebsocketSerializationConverter(Json)
+    }
+}
+
+@Sample(WebSocketsConfig.setPingIntervalMillis, HttpClient.webSocket, DefaultClientWebSocketSession.send)
+suspend fun WebSocketSample() {
+    // (the session is the block's parameter here: Ktor's block has it as its receiver)
+    sockets.webSocket("wss://echo.example.com/chat") { session ->
+        session.send("hello")
+        for (frame in session.incoming) {
+            println(frame.frameType)
+        }
+    }
+}
+
+@Sample(HttpClient.wss, DefaultClientWebSocketSession.sendSerialized, DefaultClientWebSocketSession.receiveDeserialized)
+suspend fun SerializedSample() {
+    sockets.wss("wss://echo.example.com/chat") { session ->
+        session.sendSerialized(ChatMessage("hi"))
+        val answer: ChatMessage = session.receiveDeserialized()
+        println(answer.text)
+    }
+}
+
+@Sample(HttpClient.webSocketSession, DefaultClientWebSocketSession.close)
+suspend fun WebSocketSessionSample() {
+    val token = "abc"
+    val session = sockets.webSocketSession("wss://example.com/feed") { header("Authorization", "Bearer $token") }
+    session.send("subscribe")
+    session.close(CloseReason(CloseReason.Codes.NORMAL, "bye"))
+}

@@ -172,4 +172,50 @@ pub(crate) mod tests {
             std::thread::park();
         }
     }
+
+    /// The plugins' config setters the Kotlin syntax's assignments call (`storage = …`, `realm = …`,
+    /// `pingIntervalMillis = …`, `reconnectionTime = 3.seconds` …) set what the fields say.
+    #[test]
+    fn kotlin_setters_of_the_configs() {
+        use crate::plugins::auth::{BasicAuthConfig, BearerAuthConfig, DigestAuthConfig};
+        use crate::plugins::cookies::{ConstantCookiesStorage, Cookie, HttpCookiesConfig};
+        use crate::sse::SSEConfig;
+        use crate::websocket::{KotlinxWebsocketSerializationConverter, WebSocketsConfig};
+        use std::time::Duration;
+
+        let mut cookies = <HttpCookiesConfig as Default>::default();
+        let lang = Cookie { domain: Some("example.com".into()), ..Cookie::new("lang", "tr") };
+        cookies.set_storage(ConstantCookiesStorage::new([lang]));
+        let url = crate::Url::parse("https://example.com/").expect("a URL");
+        let sent = block_on(cookies.storage.get(&url));
+        assert_eq!(sent.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["lang"]);
+
+        let mut basic = BasicAuthConfig::default();
+        basic.set_realm(Some("Admin".into()));
+        basic.set_allow_insecure(true);
+        assert_eq!((basic.realm.as_deref(), basic.allow_insecure), (Some("Admin"), true));
+        let mut bearer = BearerAuthConfig::default();
+        bearer.set_realm(None);
+        assert_eq!(bearer.realm, None);
+        let mut digest = DigestAuthConfig::default();
+        digest.set_algorithm_name("SHA-256");
+        digest.set_realm(Some("Files".into()));
+        assert_eq!((digest.algorithm_name.as_str(), digest.realm.as_deref()), ("SHA-256", Some("Files")));
+
+        let mut ws = WebSocketsConfig::default();
+        ws.set_ping_interval_millis(Some(20_000));
+        ws.set_max_frame_size(1 << 20);
+        ws.set_content_converter(Some(KotlinxWebsocketSerializationConverter::new(kompoz_json::Json::Default)));
+        assert_eq!((ws.ping_interval_millis, ws.max_frame_size), (Some(20_000), 1 << 20));
+        assert!(ws.content_converter.is_some());
+        // (0, Ktor's PINGER_DISABLED, is none)
+        ws.set_ping_interval_millis(Some(0));
+        assert_eq!(ws.ping_interval_millis, None);
+
+        let mut sse = SSEConfig::default();
+        sse.set_reconnection_time(kompoz_runtime::kt::Duration::from(Duration::from_secs(5)));
+        assert_eq!(sse.reconnection_time, Duration::from_secs(5));
+        sse.set_reconnection_time(Duration::from_millis(250));
+        assert_eq!(sse.reconnection_time, Duration::from_millis(250));
+    }
 }
