@@ -21,6 +21,8 @@ kompoz-http = { path = "../kompoz-http", version = "0.6.0" }
 kompoz-json = { path = "../kompoz-json", version = "0.6.0" }
 # (SHA-256 of the files, signify's Ed25519 signature of SHA256SUMS)
 kompoz-crypto = { path = "../../core/kompoz-crypto", version = "0.6.0" }
+# (the tar install's .tar.gz unpacked, every path kept under its folder)
+kompoz-archive = { path = "../../core/kompoz-archive", version = "0.6.0" }
 # (the updater's settings: whether it checks by itself, when it last did, GitHub's ETag)
 kompoz-datastore = { path = "../kompoz-datastore", version = "0.6.0" }
 # (the checks and downloads as coroutines of the UI thread, the files' work on the workers, the state's flows)
@@ -41,3 +43,5 @@ features = ["Win32_Foundation", "Win32_Storage_Packaging_Appx", "Win32_System_Th
 [dev-dependencies]
 # (the tests' own signify keys and signatures)
 kompoz-crypto = { path = "../../core/kompoz-crypto", features = ["sign"] }
+# (the tar install's tests' own archives)
+kompoz-archive = { path = "../../core/kompoz-archive", features = ["write"] }

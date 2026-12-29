@@ -2152,6 +2152,7 @@ dependencies = [
 name = "kompoz-updater"
 version = "0.6.0"
 dependencies = [
+ "kompoz-archive",
  "kompoz-coroutines",
  "kompoz-crypto",
  "kompoz-datastore",

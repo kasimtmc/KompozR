@@ -67,6 +67,9 @@ pub use state::{
 /// starts — the register hooks run before the app claims its single instance, so the new one is the first.
 fn register() {
     restart::finish_restart();
+    // (a Flatpak's restart: the old version's lock to wait on, its pid being another sandbox's)
+    #[cfg(target_os = "linux")]
+    install::linux::flatpak::finish_restart();
 }
 
 kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-updater").on_register(register));
