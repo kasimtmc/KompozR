@@ -3,8 +3,8 @@
 //! by itself) or the system replaces the process (Android's PackageInstaller). [`installer_for`] says which a copy
 //! has; a kind without one isn't installed by the updater (its card offers the release page).
 //!
-//! Each kind's install is its own module here (`appimage`, `packages`, `tar`, `flatpak` on Linux, `windows`,
-//! `macos`, Android's in the library's Android module), added to [`installer_for`].
+//! Each kind's install is its own module here (Linux's in `linux`: `appimage`, `packages`, `tar`, `flatpak`;
+//! `windows`, `macos`; Android's in the library's Android module), added to [`installer_for`].
 
 // (the seams the installs fill: unused until the first is added)
 #![allow(dead_code)]
@@ -16,6 +16,9 @@ use crate::state::{AppUpdateInfo, AppUpdateState, UpdateError};
 use kompoz_http::LocalBoxFuture;
 use std::path::PathBuf;
 use std::rc::Rc;
+
+#[cfg(target_os = "linux")]
+pub(crate) mod linux;
 
 /// What an install is given.
 pub(crate) struct InstallJob {
@@ -80,6 +83,10 @@ pub(crate) trait Installer {
 /// The install of a copy of `detected`'s kind; none where the updater doesn't install it (a store's, a cargo
 /// build's, a hand copy's — and a kind whose install this build doesn't have).
 pub(crate) fn installer_for(detected: &Detected) -> Option<Rc<dyn Installer>> {
+    #[cfg(target_os = "linux")]
+    if let Some(installer) = linux::installer_for(detected) {
+        return Some(installer);
+    }
     let _ = detected;
     None
 }
