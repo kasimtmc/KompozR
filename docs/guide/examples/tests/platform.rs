@@ -395,6 +395,9 @@ fn glass_window_kotlin() {
 /// otherwise (decorated, transparent, square); the file manager's tabs in its own bar, or above the content.
 fn own_frame(kotlin: bool) {
     use kotlin::{ApplicationScopeFilesExt, ApplicationScopePlayerExt};
+    // (the window-frame library's drawing, as its start gives it to the core where a platform starts the app: none
+    // here, a test rule's composition)
+    kompoz::window_frame::install();
     for (force, own) in [("1", true), ("0", false)] {
         // SAFETY: the tests run one after another on this thread; nothing else reads the environment meanwhile.
         unsafe { std::env::set_var("KOMPOZ_OWN_FRAME", force) };
