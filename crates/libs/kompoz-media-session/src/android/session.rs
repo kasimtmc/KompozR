@@ -68,6 +68,7 @@ fn senders<R>(f: impl FnOnce(&mut HashMap<jlong, UiSender<SessionCommand>>) -> R
 /// KompozMediaSession found and its native registered (JNI_OnLoad, where the app's classes are), the platform's
 /// session set; without it (no `:kompoz-media-session` in the app) nothing.
 pub(crate) fn load(env: &Env<'_>) {
+    super::artwork::load(env);
     let found = (|| {
         let class = env.find_class(c"dev/kompozr/media/session/KompozMediaSession")?;
         let m = |name: &CStr, signature: &CStr| env.method(&class, name, signature);

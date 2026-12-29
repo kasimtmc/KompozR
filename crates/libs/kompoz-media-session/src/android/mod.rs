@@ -4,6 +4,9 @@
 
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
+// (KompozArtworkProvider's downloads through the core HTTP layer)
+#[cfg(target_os = "android")]
+mod artwork;
 mod library;
 #[cfg(target_os = "android")]
 mod session;

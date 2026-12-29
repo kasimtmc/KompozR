@@ -30,6 +30,9 @@ android {
 }
 
 dependencies {
+    // (stage 20) KompozR's core module, the app's always: KompozArtworkProvider starts the app's library through its
+    // KompozRuntime (a process started for a browser) and downloads a URL's artwork through the core HTTP layer.
+    compileOnly(project(":kompoz"))
     // Media3's session (MediaLibraryService, MediaLibrarySession, its media button receiver) and ExoPlayer (the
     // service's own player for the playback resumption).
     implementation("androidx.media3:media3-exoplayer:1.11.1")
