@@ -4132,6 +4132,9 @@ mod tests {
     #[test]
     fn a_closing_keyboard_layer_gives_the_foreground_back_not_to_a_panel() {
         use kompoz_ui::window::{LayerAnchor, WindowLayer};
+        // (the foreground followed step by step: no other test's window on the desktop meanwhile, which a plain
+        // window, shown activated, would take from the test's)
+        crate::windows::test_desktop::alone();
         let shared = Shared::connect(WindowId::MAIN).expect("the platform");
         let named = |h: Option<Hwnd>, ours: &[(&str, Hwnd)]| match h {
             None => "none".to_string(),

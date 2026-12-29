@@ -519,6 +519,9 @@ pub fn create_window(
     at: Placed,
     handler: Handler,
 ) -> Option<Hwnd> {
+    // (the crate's tests: a window on the desktop they share, see `test_desktop`)
+    #[cfg(test)]
+    super::test_desktop::share();
     let (class, title) = (wide(class), wide(title));
     let data = Box::into_raw(Box::new(handler));
     // SAFETY: the strings live through the call; `data` is the handler box the window procedure takes at

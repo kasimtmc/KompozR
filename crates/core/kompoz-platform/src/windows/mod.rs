@@ -88,6 +88,8 @@ pub mod popup_menu;
 mod settings;
 pub(crate) mod shell;
 pub mod sys;
+#[cfg(test)]
+mod test_desktop;
 mod tsf;
 mod uia;
 mod uia_bridge;
