@@ -1791,9 +1791,12 @@ elle denenmesi gerekiyor.
   (`WindowTitleBarDefaults.LightTint`, siyahın %4'ü; içerik rengi açıksa `DarkTint`, %10'u), içerik onun altından
   başlar. Renkleri, uygulama hiçbir şey yapmadan uygulamanın temasınındır: pencerenin en dıştaki `MaterialTheme`'i
   çerçeveye `onSurface` ve `surface` renklerini bildirir (kompoz-ui'nin `WindowFrameTheme`'i; uygulamanın kendi
-  teması da onu çağırabilir); bunları bildiren bir tema yoksa (Material 3 teması yoksa ya da pencerenin ilk karesinde
-  henüz yoksa) şerit sistem temasının renklerini alır (açık ya da koyu, sistemin paleti). Pencerenin kenarındaki ince açık çizgiyi compositor
-  değil KompozR çizer, pencerenin şeklinin içine (tek aygıt pikseli kalınlığında).
+  teması da onu çağırabilir), pencerenin ilk karesinden başlayarak; bunları bildiren bir tema yoksa (Material 3
+  teması yoksa) şerit sistem temasının renklerini alır (açık ya da koyu, sistemin paleti). Pencerenin kenarındaki
+  ince açık çizgiyi compositor değil KompozR çizer, pencerenin şeklinin içine (tek aygıt pikseli kalınlığında). Bir
+  betiğin `shot`'u pencerenin kendi piksellerini tutar: şerit orada saydamdır (yalnızca gölgesi, koyu temada siyahın
+  %10'u); camın arkasında compositor'ın gösterdiği (bulanıklık, masaüstü) compositor'ındır; bir görüntüleyici onu
+  kendi zemininin üstünde gösterir (beyaz üstünde açık gri).
 - `singleWindowApplication`'ın `ownFrame` parametresi yok: `application { }` içindeki bir `Window`'un var.
 - Wayland: Küçült ve Büyüt yalnızca compositor `xdg_toplevel.wm_capabilities` gönderdiğinde gizlenir (xdg-shell 5.
   sürümden sonra); pencere menüsü compositor'ın `show_window_menu`'südür (onu yok sayan yerde hiçbir şey). Çift

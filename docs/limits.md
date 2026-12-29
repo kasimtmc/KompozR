@@ -1701,9 +1701,12 @@ below it; a nested cosmic-comp with `XDG_CURRENT_DESKTOP=Yurt` (and KDE unchange
   (`WindowTitleBarDefaults.LightTint`, black at 4%; `DarkTint`, 10%, where the content color is light), the content
   starting below it. Its colors are the app's theme's without the app doing anything: the window's outermost
   `MaterialTheme` tells the frame its `onSurface` and `surface` (kompoz-ui's `WindowFrameTheme`, which a theme of
-  the app's own can call too); with no theme that tells them (no Material 3 theme, or none yet in the first frame
-  of a window) the bar takes the system theme's colors (light or dark, the system's palette). The thin light line along the window's edge
-  is KompozR's, drawn inside the window's shape (a hairline, one device pixel), not the compositor's.
+  the app's own can call too), from the window's first frame on; with no theme that tells them (no Material 3
+  theme) the bar takes the system theme's colors (light or dark, the system's palette). The thin light line along
+  the window's edge is KompozR's, drawn inside the window's shape (a hairline, one device pixel), not the
+  compositor's. A script's `shot` holds the window's own pixels: the bar there is see-through (its shade alone,
+  black at 10% in a dark theme), what the compositor shows behind the glass (the blur, the desktop) being the
+  compositor's; a viewer shows it over its own ground (a light grey over white).
 - `singleWindowApplication` has no `ownFrame` parameter: a `Window` in `application { }` has.
 - Wayland: Minimize and Maximize are hidden only where the compositor sends `xdg_toplevel.wm_capabilities`
   (xdg-shell version 5 on); the window menu is the compositor's `show_window_menu` (nothing where it ignores it). A
