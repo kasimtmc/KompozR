@@ -217,6 +217,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Tests: archives made by GNU tar (gnu and pax formats), bsdtar (tar.gz, zip, zip64), 7-Zip and Python's zipfile
   (zip64) read and unpacked; traversal and links leaving the folder refused (fixtures and made-up headers); the
   writers' round trips, the same bytes each time, and the system's `tar` and `unzip` reading them.
+## [0.6.0] - 2026-12-29
 
 ### AppImage updates: an app's update information in its manifest, its .zsync beside its AppImage (stage 20)
 

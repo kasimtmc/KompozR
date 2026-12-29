@@ -1899,7 +1899,7 @@ köşeleri düzdür.
 - (aşama 20) Gradle'sız Android, kendi Kotlin ya da Java kodu olmayan uygulamalar içindir (etkinlikleri içi boş
   olarak KompozActivity'yi genişletir): başka her uygulama Gradle ile derlenir. Önceden derlenmiş köprüler
   uygulamanın bağlandığı KompozR'ınkiler olmalıdır; yayımlananlar (`kompozr-android-bridges`) ise bir sürümünküdür
-  (0.5.0'ınki): başka bir KompozR kullanan bir uygulama (bir yoldan, o sürümden sonraki bir Git sürümünden) Gradle
+  (0.6.0'ınki): başka bir KompozR kullanan bir uygulama (bir yoldan, o sürümden sonraki bir Git sürümünden) Gradle
   ile, ya da o KompozR'ın deposundan yapılan köprülerle derlenir (`cargo xtask android bridges`; Gradle ve JDK
   ister).
 - (aşama 20) Önceden derlenmiş paketlerden var olanlar: Linux için, x86_64, aarch64 ve ARMv7'de, beş pakette

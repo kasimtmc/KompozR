@@ -80,9 +80,9 @@ Hiçbiri olmayan bir yerel ayarda sözcükler yalnızca tirelerinden ve yumuşak
 
 ```toml
 [dependencies]
-kompoz = { version = "0.5", features = ["material3"] }
+kompoz = { version = "0.6", features = ["material3"] }
 # Yalnızca Türkçe ve Amerikan İngilizcesi (şemsiyenin `hyphenation-patterns` özelliği her dili getirirdi)
-kompoz-hyphenation-patterns = { version = "0.5", default-features = false, features = ["tr", "en-us"] }
+kompoz-hyphenation-patterns = { version = "0.6", default-features = false, features = ["tr", "en-us"] }
 ```
 
 **Lisanslar.** Kütüphane yalnızca lisansı KompozR'ınkiyle uyumlu örüntüleri taşır: MIT, BSD, LaTeX Project Public License, Unicode veri lisansı, FSF'nin her şeye izin veren lisansı, Unlicense ve yazarlarının izin veren kendi koşulları. Macarca, Ermenice ve Letonca dışarıda bırakıldı (yalnızca GPL, LGPL ya da MPL), Rumence (lisans belirtilmemiş) ve hyph-utf8'in Fince örüntüleri de (yalnızca dağıtım izni; MIT lisanslı "okul" Fincesi, `fi-x-school`, vardır); Android'in Rusçası (LGPL) ve İsveççesi (MPL) yerine hyph-utf8'inkiler kullanıldı. Katalanca, Android'in hecelediği gibi kuralla hecelenir. Her dilin bildirimi paketin `THIRD-PARTY-NOTICES.txt` dosyasındadır: örüntüleri dağıtan bir uygulama bu dosyayı diğer bildirimleriyle birlikte dağıtır. `cargo xtask hyphen-patterns` veriyi örüntülerin kaynaklarından, AOSP'nin Android'inkini yaptığı gibi üretir (`--check` yeniden üretip karşılaştırır).

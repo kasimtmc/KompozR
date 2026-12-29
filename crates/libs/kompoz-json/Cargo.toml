@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-json"
 description = "KompozR's JSON: kotlinx.serialization.json's element API (Json.parseToJsonElement, JsonElement, JsonObject, JsonArray, JsonPrimitive, JsonNull, buildJsonObject and buildJsonArray, the readers' helpers) and its typed serialization (#[derive(Serializable)], Json.encodeToString and decodeFromString, Json { encodeDefaults, ignoreUnknownKeys, classDiscriminator … }, serde_json's text for the shapes a serde app has), Rust's own forms beside them (json_of! for an element written as JSON, an object changed through its copy, reads that never panic: element[\"a\"][0] and the readers giving none), strict RFC 8259 reading with each error's place, numbers kept as written, writing compact or indented, with no dependency but KompozR's runtime and macros"
-version = "0.5.0"
+version = "0.6.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.5.0"
+core = "0.6.0"
 
 [lints]
 workspace = true
@@ -22,10 +22,10 @@ serde = ["dep:serde"]
 [dependencies]
 # (Kotlin's collections and texts: a JSON array is a Kotlin list, a number is written as Kotlin writes it, Json's
 # builder has Kotlin properties)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.5.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
 # (`#[derive(Serializable)]`, kotlinx.serialization's `@Serializable`: KompozR's macros, which every KompozR app
 # builds already for its runtime)
-kompoz-macros = { path = "../../core/kompoz-macros", version = "0.5.0" }
+kompoz-macros = { path = "../../core/kompoz-macros", version = "0.6.0" }
 serde = { version = "1", optional = true }
 
 [dev-dependencies]

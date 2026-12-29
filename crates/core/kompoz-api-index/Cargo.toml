@@ -20,7 +20,7 @@ workspace = true
 archives = ["dep:miniz_oxide", "dep:kompoz-archive"]
 
 [dependencies]
-kompoz-archive = { path = "../kompoz-archive", version = "0.5.0", optional = true }
+kompoz-archive = { path = "../kompoz-archive", version = "0.6.0", optional = true }
 # (SHA-256: the bridges' sources' hash; the deprecated `sha256` re-export)
-kompoz-crypto = { path = "../kompoz-crypto", version = "0.5.0" }
+kompoz-crypto = { path = "../kompoz-crypto", version = "0.6.0" }
 miniz_oxide = { version = "0.9", optional = true }
