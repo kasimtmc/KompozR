@@ -5,5 +5,4 @@
 # reads it too: a lint saying a path is gone is acknowledged by a `removed` or `gated` line, another by a `changed`
 # one, and either by `any` or a line for the lint alone, `semver:<lint> <path pattern> <why>` (the api check leaves
 # those lines to it).
-base v0.5.0
-semver:constructible_struct_adds_field kompoz_api_index::manifest::App::* an app's AppImage update information (stage 20): the manifest standard's `linux.appimage_update`, read into `App::linux_appimage_update`, a field added to a struct built with its fields
+base v0.6.0
