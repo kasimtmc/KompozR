@@ -162,7 +162,7 @@ pub fn GlassNotes(app: ApplicationScope) {
 }
 ```
 
-Rust's names: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material = …)`; `.copy(material = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (a `WindowBackdropInfo`: `is_blurred()`, `backdrop()`). A platform of your own blurs through `Platform::set_backdrop` and says whether it does with `Platform::backdrop_shown`. An undecorated window's backdrop follows its shape: its rounded corners, and never the room round it for its shadow (next section).
+Rust's names: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material = …)`; `.copy(material = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (a `WindowBackdropInfo`: `is_blurred()`, `backdrop()`). A platform of your own blurs through `Platform::set_backdrop` and says whether it does with `Platform::backdrop_shown`. An undecorated window's backdrop follows its shape: its rounded corners, and never the room round it for its shadow (next section). On Windows a transparent window passes the clicks over what it draws nothing to the window behind it, any program's, as a layered window does, told by the shapes drawn (outside a rounded card's corner too; text and images by their boxes); the glass of a backdrop takes its own clicks.
 
 ### A window of its own look
 
@@ -416,7 +416,7 @@ registering its format); the WebView's engines (`kompoz-webview`); FileKit's fil
 previews the app's entry runs instead of the app (`kompoz-preview`); and the system services (the secret store, the
 authentication prompt, the haptics engine, the camera, … below) —
 and install them as the platform starts (on Android also registering their natives as the app's library loads). The core platform names none
-of them, and an app without them builds none of them: a library is in the program only if the app depends on it. The core doesn't name them: a library registers itself
+of them, and an app without them builds none of them: a library is in the program only if the app depends on it. A library registers itself
 by being in the program, and every platform runs each library's installers at the same points, in a fixed order (by
 the library's rank, then its name), each once.
 
@@ -490,18 +490,21 @@ Since stage 20 the system services are KompozR libraries too, each carrying its 
 camera, which `kompoz-qr` uses), `kompoz-single-instance` (how a desktop app's launches find each other),
 `kompoz-notifications` (the app's notifications and long jobs, below), `kompoz-tray` (the desktops' tray icons,
 `Tray` and `rememberTrayState`, with their notifications), `kompoz-wallpaper-color-scheme` (the wallpaper's own colours,
-which Material 3's wallpaper colour schemes read), `kompoz-pip` (the activity's picture-in-picture, below) and
-`kompoz-audio` (sound played as it is written, Android's `AudioTrack`). The umbrella links them all
-(`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
-`kompoz::ui::haptics` stay); an app on the crates links those it added:
+which Material 3's wallpaper colour schemes read), `kompoz-pip` (the activity's picture-in-picture, below),
+`kompoz-audio` (sound played as it is written, Android's `AudioTrack`), `kompoz-datastore` (settings and data,
+Jetpack DataStore), `kompoz-broadcast` (Android's broadcast receivers) and `kompoz-pdf` (PDF pages: Android's
+`PdfRenderer`, PDFium or Poppler on the desktops). Each is a feature of the umbrella (`secrets`, `haptics`,
+`camera`, `datastore`, `broadcast`, `pdf`, …), which links those the app enables (`kompoz::secrets`,
+`kompoz::haptics`, `kompoz::camera`, …; the old paths such as `kompoz::ui::haptics` stay); an app on the crates
+links those it added:
 
 ```rust
 kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
 ```
 
-On Android each has its Gradle module beside its crate (`:kompoz-haptics`, `:kompoz-camera`,
-`:kompoz-notifications`, …), which declares its own permissions (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`,
-`POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, …), merged into the app's manifest: the app's manifest declares none of
+On Android each with an Android side of its own has its Gradle module beside its crate (`:kompoz-haptics`,
+`:kompoz-camera`, `:kompoz-notifications`, `:kompoz-broadcast`, `:kompoz-pdf`, …), which declares its own
+permissions (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, …), merged into the app's manifest: the app's manifest declares none of
 them. A test gives a library's backend its own fake (`set_haptics_backend`, `set_camera_backend`,
 `set_authentication_backend`, `set_notifications_backend`, `set_tray_backend`, …).
 
@@ -2056,7 +2059,7 @@ Google Play lets only apps whose core use needs it (file managers, backup, antiv
 
 ## Storage volumes
 
-`LocalStorageManager` (as Android's `StorageManager`) lists the system's storage volumes: `storageVolumes`, `primaryStorageVolume` and `storageVolumeOf(path)`. A `StorageVolume` has its `id`, `uuid`, `description` (as the system shows it: "Internal storage", "SanDisk", a drive's label), `directory`, whether it `isPrimary`, `isRemovable`, `isEmulated`, its `state` (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Removed`…), its `kind` (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`, `totalBytes` and `freeBytes`. `rememberStorageVolumes()` is the list as a state, kept up to date as a card or a drive comes and goes; `StorageVolumeChangeHandler { change -> … }` is told each change (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
+`LocalStorageManager` (as Android's `StorageManager`; the `kompoz-storage-volumes` library, feature `storage-volumes`) lists the system's storage volumes: `storageVolumes`, `primaryStorageVolume` and `storageVolumeOf(path)`. A `StorageVolume` has its `id`, `uuid`, `description` (as the system shows it: "Internal storage", "SanDisk", a drive's label), `directory`, whether it `isPrimary`, `isRemovable`, `isEmulated`, its `state` (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Removed`…), its `kind` (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`, `totalBytes` and `freeBytes`. `rememberStorageVolumes()` is the list as a state, kept up to date as a card or a drive comes and goes; `StorageVolumeChangeHandler { change -> … }` is told each change (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
 
 <!-- example: kr/platform/storage_volumes.kr -->
 ```kotlin
@@ -2409,7 +2412,7 @@ On Linux and macOS the same lines go over a Unix socket and on Windows over a na
 
 ## Files' types and icons
 
-The `mime` library (crate kompoz-mime) is Android's `MimeTypeMap` and `URLConnection`'s guesses, the same table on every platform: `MimeTypeMap.getSingleton().getMimeTypeFromExtension("pdf")` is `"application/pdf"`, `getExtensionFromMimeType`, `hasMimeType`, `hasExtension` and `MimeTypeMap.getFileExtensionFromUrl(url)` as Android's; `guessContentTypeFromName(name)` reads a name (its extension, `.tar.gz` and such, and names like `Makefile`, `Dockerfile` or `.bashrc`); `guessContentTypeFromBytes(bytes)` reads a file's first bytes — images, audio and video containers, PDF, ZIP and the formats made of one (an APK, a JAR, OpenDocument and Office files, EPUB), archives, executables, fonts, SQLite, and text (a script's `#!`, HTML, SVG, XML, JSON-free text) —; `guessContentTypeFromFile(path)` does both, a folder's type `MIME_TYPE_DIR` (`inode/directory`; Android's own `vnd.android.document/directory` is `ANDROID_MIME_TYPE_DIR`). FileKit's `PlatformFile.mimeType()` reads the same table.
+The `mime` library (crate kompoz-mime) is Android's `MimeTypeMap` and `URLConnection`'s guesses, the same table on every platform: `MimeTypeMap.getSingleton().getMimeTypeFromExtension("pdf")` is `"application/pdf"`, `getExtensionFromMimeType`, `hasMimeType`, `hasExtension` and `MimeTypeMap.getFileExtensionFromUrl(url)` as Android's; `guessContentTypeFromName(name)` reads a name (its extension, `.tar.gz` and such, and names like `Makefile`, `Dockerfile` or `.bashrc`); `guessContentTypeFromBytes(bytes)` reads a file's first bytes — images, audio and video containers, PDF, ZIP and the formats made of one (an APK, a JAR, OpenDocument and Office files, EPUB), archives, executables, fonts, SQLite, and text (a script's `#!`, HTML, SVG, XML, a calendar, a contact, other text as `text/plain`) —; `guessContentTypeFromFile(path)` does both, a folder's type `MIME_TYPE_DIR` (`inode/directory`; Android's own `vnd.android.document/directory` is `ANDROID_MIME_TYPE_DIR`). FileKit's `PlatformFile.mimeType()` reads the same table.
 
 The `file-icons` library (crate kompoz-file-icons) turns a file into a `FileType` — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` or `Unknown` — by its MIME type (`FileType.ofMimeType`), its name (`ofFileName`, `ofExtension`), both (`FileType.of(name, mimeType, isDirectory)`) or its bytes (`ofFile(path)`), and gives its Material icon in each theme: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (each with the `icons-<theme>` feature of that theme; the extended set's icons, a document's, a book's and a plain file's the auto-mirrored ones).
 
@@ -3025,7 +3028,7 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
 }
 ```
 
-The surfaces and the window controls are Android's: elsewhere the surfaces lay out and show nothing and the window controls do nothing (a desktop's full screen is `WindowState.placement`). Picture-in-picture isn't: the next section. See docs/limits.md.
+The surfaces and the window controls are Android's: elsewhere the surfaces lay out and show nothing and the window controls do nothing (a desktop's full screen is `WindowState.placement`). Picture-in-picture isn't: the next section. See [what KompozR doesn't do](../../limits.md).
 
 KompozR's activity is edge to edge from the start, as androidx.activity's `enableEdgeToEdge()` makes it: the content under transparent system bars, their icons following the night mode. An app with a dark theme of its own (a switch) makes the bars follow it as Compose's apps do: `activity?.enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { darkTheme }, navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim) { darkTheme })` in a `DisposableEffect(activity, darkTheme)` (the showcase's `ShowcaseApp` does). `SystemBarStyle.dark(scrim)` and `SystemBarStyle.light(scrim, darkScrim)` fix a bar's look and draw its scrim. The styles are looked at again as the configuration changes. Elsewhere the call changes nothing.
 
@@ -3088,7 +3091,10 @@ does with the platform's decoder: the sound in sync, exact and key-frame seeks, 
 behind, statistics, thumbnails, and the video track `playable`. `create_media_playback_state(extension_renderer_mode = …)`
 (Media3's `EXTENSION_RENDERER_MODE_*`) chooses for each player: `ON`, the default, uses KompozR's decoders only where
 the platform can't decode the video; `PREFER` uses them for every video they decode, the same pictures on every
-device; `OFF` never (such a video's track is then reported not playable).
+device; `OFF` never (such a video's track is then reported not playable). Each codec family is a KompozR library the
+app adds only where it plays that codec itself: `media-codecs-av1` (AV1; its assembly needs nasm to build),
+`media-codecs-vpx` (VP8 and VP9) and `media-codecs-theora` (`media-codecs` all of them, the sound ones too). `media`
+alone has none: a codec no library is added for plays only where the platform decodes it.
 
 - **Linux**: KompozR's decoders are GStreamer elements of the app's process (`kompozav1dec`, `kompozvp9dec`,
   `kompozvp8dec`, `kompoztheoradec`), so GStreamer plays the rest of the media as ever — the sound, the subtitles,
@@ -3136,7 +3142,8 @@ samples the reference decoders give (FLAC and PCM the same samples; Opus checked
 `opus_compare`, Vorbis to within a float's rounding of libvorbis, MPEG audio with ISO/IEC 11172-4's full accuracy against mpg123), with each
 container's start and end trimming (Ogg's pre-skip and last granule position, Matroska's `CodecDelay` and
 `DiscardPadding`, MP4's edit list, LAME's and Xing's gapless headers). What they decode, how they are checked and
-their licences: [software sound decoders](../../reference/en/software-sound-decoders.md).
+their licences: [software sound decoders](../../reference/en/software-sound-decoders.md). Each is a library of its own,
+as the video ones are: `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`.
 
 KompozR's own engine reads the sound of Matroska and WebM, Ogg, MP4 and QuickTime, FLAC, MP3 and WAV files, and plays
 it on the platform's sound output — Core Audio on macOS, WASAPI on Windows, an `AudioContext` on the web —; the picture
@@ -3624,7 +3631,8 @@ can have as they are made), Media Foundation's fragmented MP4 sink on Windows an
 renderer and option mpv has, its picture inside the app's window. libmpv isn't linked: it is loaded as the app runs
 (`libmpv.so.2`; `libmpv-2.dll` on Windows; `libmpv.2.dylib` on macOS, Homebrew's places too), so an app builds and
 runs where it isn't installed, and says so there. On Linux an app's AppImage and Flatpak ship their own libmpv
-beside the program (`kompoz package linux`), loaded first; on Windows its folder and zip ship `libmpv-2.dll`
+beside the program (`kompoz package linux`; built without chosen codecs with the manifest's
+`mpv = { codecs_left_out = ["hevc", "vvc"] }`), loaded first; on Windows its folder and zip ship `libmpv-2.dll`
 beside the program (`kompoz windows-dist` and `package windows` with `--mpv`: see the tools chapter's
 packaging), which Windows loads first. `KOMPOZ_MPV_LIBRARY=<file>` loads another file, `KOMPOZ_NO_MPV=1` none.
 
@@ -3748,9 +3756,10 @@ the app's name (`audio-client-name`, mpv's "mpv" otherwise; an `audio-client-nam
 
 ## Folders watched, the user's folders, files shown, full screen
 
-`FolderWatchEffect(path) { events -> … }` follows a folder while the composition holds it: files and folders created,
-removed, modified and renamed in it (`recursive = true`: in its subfolders too), as the system tells them — inotify on
-Linux and Android, `ReadDirectoryChangesW` on Windows, FSEvents on macOS. A burst is told at once after a quiet moment
+`FolderWatchEffect(path) { events -> … }` (the `kompoz-folder-watch` library, feature `folder-watch`) follows a folder
+while the composition holds it: files and folders created, removed, modified and renamed in it (`recursive = true`: in
+its subfolders too), as the system tells them — inotify on Linux and Android, `ReadDirectoryChangesW` on Windows,
+FSEvents on macOS. A burst is told at once after a quiet moment
 (`debounceMs`, 100 by default), a file's events joined (made then written: made; made then removed: nothing), a
 rename's two names paired (`FolderEvent.Renamed(from, to)`). `FolderEvent.Overflowed` says the system lost count: look
 at the folder again. A folder that can't be watched (not there, not allowed, not on this platform: the web) is
@@ -3905,7 +3914,7 @@ Rust's names: `FolderWatchEffect`, `FolderWatcher::start`, `FolderEvent` (its va
 so an app that is running comes to the front as it was left (an app that has just sent another one a message brings
 it forward). It answers at once, called from a click or an effect: `OpenAppResult.Opened`; `NotFound` when the app
 isn't installed, has no launcher activity, or isn't visible to yours; `Failed` with the system's words (a
-`SecurityException`, or a name that isn't a package name: `com.example.gallery`); `Unsupported` on the desktops and
+`SecurityException`, or a name that isn't a package name; `com.example.gallery` is one); `Unsupported` on the desktops and
 the web, which have no apps by package name. From Android 11 on an app sees only the apps it declares: name each one
 it opens in its `Cargo.toml`, and the kompoz tool puts it in the manifest's `<queries>` (the manifest standard's
 `android.queries.packages`; never `QUERY_ALL_PACKAGES`):
