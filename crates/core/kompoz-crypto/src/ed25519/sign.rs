@@ -6,7 +6,7 @@ use crate::sha512::Sha512;
 use std::fmt;
 
 /// An Ed25519 secret key: its seed, and what RFC 8032 derives from it (the clamped scalar s, the prefix, the public
-/// key A = [s]B). Its secrets are overwritten with zeros when it is dropped.
+/// key `A = [s]B`). Its secrets are overwritten with zeros when it is dropped.
 #[derive(Clone)]
 pub struct SigningKey {
     seed: [u8; 32],
@@ -78,7 +78,7 @@ impl SigningKey {
         self.public
     }
 
-    /// The signature of `message` (RFC 8032 §5.1.6): r = SHA-512(prefix ‖ M) mod L, R = [r]B,
+    /// The signature of `message` (RFC 8032 §5.1.6): r = SHA-512(prefix ‖ M) mod L, `R = [r]B`,
     /// k = SHA-512(R ‖ A ‖ M) mod L, S = (r + k·s) mod L.
     pub fn sign(&self, message: &[u8]) -> Signature {
         let mut h = Sha512::new();

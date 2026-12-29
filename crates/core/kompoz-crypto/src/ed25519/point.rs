@@ -92,12 +92,12 @@ impl Point {
         self.x.is_zero() && self.y.equals(self.z)
     }
 
-    /// Whether [8]P is the identity: P is one of the eight points of small order (the identity among them).
+    /// Whether `[8]P` is the identity: P is one of the eight points of small order (the identity among them).
     pub(crate) fn has_small_order(&self) -> bool {
         self.double().double().double().is_identity()
     }
 
-    /// [scalar]P for public values (a signature's check): plain double and add, its time telling the scalar.
+    /// `[scalar]P` for public values (a signature's check): plain double and add, its time telling the scalar.
     pub(crate) fn mul_vartime(&self, scalar: &[u8; 32]) -> Point {
         let mut out = Point::IDENTITY;
         for bit in (0..256).rev() {
@@ -109,7 +109,7 @@ impl Point {
         out
     }
 
-    /// [scalar]P for a secret scalar, in the same time for every scalar: 4-bit fixed windows over all 256 bits,
+    /// `[scalar]P` for a secret scalar, in the same time for every scalar: 4-bit fixed windows over all 256 bits,
     /// each window's multiple taken from a table of the 16 by conditional selects over every entry (no branch and
     /// no memory index on the scalar).
     #[cfg(feature = "sign")]

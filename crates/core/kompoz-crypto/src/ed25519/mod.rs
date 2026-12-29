@@ -3,19 +3,20 @@
 //! [`verify`] (and [`PublicKey::verify`]) accepts a signature only when RFC 8032 §5.1.7 does and nothing about it
 //! could make another implementation decide otherwise, as libsodium's and ed25519-dalek's strict verification:
 //! - the public key is a canonical encoding (its y below p; x = 0 with the sign bit set refused) of a point that
-//!   isn't of small order (none of the eight points [8]P = 0 takes, the identity among them: such a key makes
+//!   isn't of small order (none of the eight points P with `[8]P = 0`, the identity among them: such a key makes
 //!   signatures that verify for many messages);
 //! - the signature's R is a canonical encoding of a point not of small order, and its S is below L (an S + L would be
 //!   a second signature of the same message);
-//! - the cofactorless equation holds: [S]B = R + [k]A, k = SHA-512(R ‖ A ‖ M) mod L (computed as the encoding of
-//!   [S]B - [k]A compared with R's bytes).
+//! - the cofactorless equation holds: `[S]B = R + [k]A`, `k = SHA-512(R ‖ A ‖ M) mod L` (computed as the encoding of
+//!   `[S]B - [k]A` compared with R's bytes).
 //!
-//! With the `sign` feature, [`SigningKey`] signs (RFC 8032 §5.1.6, deterministic: the same message, the same
-//! signature) and makes keys from the system's randomness ([`SigningKey::generate`]). Signing runs in the same time
+//! With the `sign` feature, `SigningKey` signs (RFC 8032 §5.1.6, deterministic: the same message, the same
+//! signature) and makes keys from the system's randomness (`SigningKey::generate`). Signing runs in the same time
 //! for every key and message of a length: the secret scalar's multiple of B by fixed windows and conditional selects
 //! (the point module), its reductions mod L by masks (the scalar module).
 //!
-//! The field (radix 2^51, `u128` products) is in the field module, the points in extended coordinates in the point module.
+//! The field (radix 2^51, `u128` products) is in the field module, the points in extended coordinates in the point
+//! module.
 
 mod field;
 mod point;
