@@ -733,9 +733,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   dosyanın sonuna bakar) ve platform motorlarına kalır —; geldikçe okunan bir ortamın küçük resmi olmaz
   (`load_video_thumbnail` vermez) ve ayrıca kare okunmaz (`FrameDecoder`), geç başlayan bir okuyucu (tutulan ilk
   2 MiB'ın ötesinde 8 MiB'tan fazlası geçtikten sonra seçilen bir ses izi) bir şey bulamaz ve artık çalmaz, yazılım
-  motoru da baytları beklenirken arabelleğe almayı bildirmez (MediaCodec motoru bildirir). Bağlantısı HTTP
-  istemcisinin süresi boyunca (Android, Linux ve macOS'ta 20 sn, Windows'ta WinHTTP'nin 30 sn'si) hiç bayt gelmezse
-  başarısız olur; hiçbir şey onu yeniden bağlamaz.
+  motoru da baytları beklenirken arabelleğe almayı bildirmez (MediaCodec motoru bildirir). Bağlantısı çekirdek HTTP
+  katmanının soket süresi boyunca (her platformda 20 sn) hiç bayt gelmezse başarısız olur; hiçbir şey onu yeniden
+  bağlamaz.
 - Windows: ortam motoru bir seferde tek kaynak oynatır, bu yüzden bir çalma listesinin sonraki öğesi sonda yerine
   geçer (önceden açılır ama boşluksuz değildir; macOS'un kuyruk oynatıcısı boşluksuz sürer); başka bir hızda perde
   motorundur (`preservesPitch` görmezden gelinir); ortamın kendi altyazılarını KompozR kabın içinden okur (Media
@@ -786,28 +786,28 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   Yalnızca ExoPlayer'ın yaptıkları: HLS, DASH ve Smooth Streaming (MediaCodec motorunda açılınca bir kaynak hatası
   ExoPlayer'ın olduklarını söyler), çevrimdışı indirmeler (o olmadan reddedilir, günlük bunu söyler), disk önbelleği
   (`CacheConfig`), boşluksuz oynatma listeleri (MediaCodec'te sonraki öğe önceden açılır ve sonda yerine geçer,
-  Windows'taki gibi), TTML altyazıları, zamanlı üst veri (ID3/EMSG). MediaCodec motoru aygıtın MediaExtractor'ının okuduğunu (MP4/MOV, Matroska/WebM,
-  MPEG-TS, Ogg, MP3, FLAC, WAV, AAC, AMR, 3GP) ve çözücülerinin çözdüğünü oynatır: dosyalardan ve `file:` URI'lerinden,
-  `fd:N`'den (başka bir uygulamanın verdiği bir tanımlayıcı: "birlikte aç"), `content://` URI'lerinden (sağlayıcıları
-  açar), APK'nın varlıklarından ve http(s) URL'lerinden (Java'nın `HttpURLConnection`'ıyla aralık aralık, her istekte
-  oturumun başlıklarıyla okunur; (20. aşama) sunucusu uzunluk söylemeyen ya da aralık sunmayan biri — tek bir aşamalı
-  dosya olarak sunulan canlı bir akış — hiçbir aralık istemeyen ilk bağlantısında geldikçe okunur: süresi yoktur,
-  içinde atlanamaz, başından yeniden oynatılır; aşağıda canlı akışın satırına bkz.); akış içi
-  altyazıları
-  MediaExtractor'ın metin izleridir (MP4'ün zamanlı metni, Matroska'nın SubRip, ASS ve WebVTT'si, aygıtın çıkarıcısı
-  listelediğinde). MediaExtractor'ın listelemediği ses izlerini — Matroska'da AC-3, E-AC-3 ve DTS; MPEG-TS'te DTS ve
-  biri dışındaki bütün ses izleri — KompozR dosyadan kendisi okur ve aygıtta çözücüsü varsa çalar (ortamın uzunluğu
-  biliniyorsa); MediaExtractor'ın AAC dediği MP4 içindeki DTS, DTS olarak adlandırılır ve çözülür. DTS-HD'yi düz bir DTS
-  çözücüsü çekirdeğinden çalar. MediaExtractor'ın okumadığı yerde listelenip çalınmayanlar: MPEG-TS'in LATM içindeki
-  AAC'si, TrueHD, LPCM, AC-4 ve Opus'u ile zlib'le sıkıştırılmış Matroska sesi. İkiden çok kanallı ses AAudio'ya
-  hoparlörleri adlandırılarak verilir (Android 12L+), yoksa KompozR onu iki kanala karıştırır. Hızı, perdeyi KompozR'ın kendi zaman germesiyle (WSOLA, 0,25× – 4×) korur ya da yeniden örnekleyerek
-  kaydırır; döngüsü sonda başa sarar (ExoPlayer'ın boşluksuz sarması değil, bir anlık boşluk); ses odağı ve "gürültülü
-  oluyor" (kulaklık çıkarıldı) onu ExoPlayer'ınkiler gibi duraklatır (geri gelen odak sürdürmez). Sesinin saati
-  AAudio'nun sunum zamanıdır; çıkışı hiç çalmayan bir aygıt (ses aygıtı yok) bir saniye sonra anlaşılır ve resim
-  tekdüze saatle sürer. Kareler, çizici içe aktarabiliyorsa çözücünün AHardwareBuffer'larıdır (kendi özel biçiminde
-  bir ImageReader, her biri çiti beklendikten sonra), yoksa bellekteki görüntüleri (YUV 4:2:0; 10 bit için Android 12+
-  ile P010) düzlemler olarak yüklenir; yerel katman, çözücünün çıkışının SurfaceView'ın penceresine çevrilmesidir
-  (`AMediaCodec_setOutputSurface`, yeniden başlatmadan).
+  Windows'taki gibi), TTML altyazıları, zamanlı üst veri (ID3/EMSG). MediaCodec motoru aygıtın MediaExtractor'ının
+  okuduğunu (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV, AAC, AMR, 3GP) ve çözücülerinin çözdüğünü oynatır:
+  dosyalardan ve `file:` URI'lerinden, `fd:N`'den (başka bir uygulamanın verdiği bir tanımlayıcı: "birlikte aç"),
+  `content://` URI'lerinden (sağlayıcıları açar), APK'nın varlıklarından ve http(s) URL'lerinden (çekirdek HTTP
+  katmanıyla — `HttpEngine` ya da `HttpURLConnection` — aralık aralık, her istekte oturumun başlıklarıyla okunur; (20.
+  aşama) sunucusu uzunluk söylemeyen ya da aralık sunmayan biri — tek bir aşamalı dosya olarak sunulan canlı bir akış —
+  hiçbir aralık istemeyen ilk bağlantısında geldikçe okunur: süresi yoktur, içinde atlanamaz, başından yeniden
+  oynatılır; aşağıda canlı akışın satırına bkz.); akış içi altyazıları MediaExtractor'ın metin izleridir (MP4'ün zamanlı
+  metni, Matroska'nın SubRip, ASS ve WebVTT'si, aygıtın çıkarıcısı listelediğinde). MediaExtractor'ın listelemediği ses
+  izlerini — Matroska'da AC-3, E-AC-3 ve DTS; MPEG-TS'te DTS ve biri dışındaki bütün ses izleri — KompozR dosyadan
+  kendisi okur ve aygıtta çözücüsü varsa çalar (ortamın uzunluğu biliniyorsa); MediaExtractor'ın AAC dediği MP4 içindeki
+  DTS, DTS olarak adlandırılır ve çözülür. DTS-HD'yi düz bir DTS çözücüsü çekirdeğinden çalar. MediaExtractor'ın
+  okumadığı yerde listelenip çalınmayanlar: MPEG-TS'in LATM içindeki AAC'si, TrueHD, LPCM, AC-4 ve Opus'u ile zlib'le
+  sıkıştırılmış Matroska sesi. İkiden çok kanallı ses AAudio'ya hoparlörleri adlandırılarak verilir (Android 12L+),
+  yoksa KompozR onu iki kanala karıştırır. Hızı, perdeyi KompozR'ın kendi zaman germesiyle (WSOLA, 0,25× – 4×) korur ya
+  da yeniden örnekleyerek kaydırır; döngüsü sonda başa sarar (ExoPlayer'ın boşluksuz sarması değil, bir anlık boşluk);
+  ses odağı ve "gürültülü oluyor" (kulaklık çıkarıldı) onu ExoPlayer'ınkiler gibi duraklatır (geri gelen odak
+  sürdürmez). Sesinin saati AAudio'nun sunum zamanıdır; çıkışı hiç çalmayan bir aygıt (ses aygıtı yok) bir saniye sonra
+  anlaşılır ve resim tekdüze saatle sürer. Kareler, çizici içe aktarabiliyorsa çözücünün AHardwareBuffer'larıdır (kendi
+  özel biçiminde bir ImageReader, her biri çiti beklendikten sonra), yoksa bellekteki görüntüleri (YUV 4:2:0; 10 bit
+  için Android 12+ ile P010) düzlemler olarak yüklenir; yerel katman, çözücünün çıkışının SurfaceView'ın penceresine
+  çevrilmesidir (`AMediaCodec_setOutputSurface`, yeniden başlatmadan).
 - Aygıtta çözücüsü olmayan bir ses izini (çoğu telefonda DTS) iki Android motoru da `MediaTrack.playable` false olarak
   listeler; onu seçmek bir şey yapmaz ve başka sesi olmayan bir video hatasız, sessiz oynar. Yalnızca o sesten oluşan bir
   ortam (görüntüsüz ya da yalnızca sesi için açılmış) ikisinde de `CodecError` ile açılamaz ("format not supported: …",
@@ -1537,6 +1537,33 @@ Android telefon).
 - Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Android'de yalnızca öykünücüde
   denendi (CI'ın yayın denetimi: `am broadcast`'ten sıralı bir yayın, öncelikleri, izinleri ve sonucun ekleri,
   uygulama duraklayınca alıcının gitmesi); henüz gerçek bir telefonda Konrul ile denenmedi.
+
+## HTTP (çekirdek HTTP katmanı)
+
+- (20. aşama) Her platformun istekleri kendi istemcisinden geçer — libcurl (Linux), WinHTTP (Windows), `NSURLSession`
+  (macOS), Cronet'in `HttpEngine`'i (Android 14 ya da sistem uzantıları S'nin 7. sürümünden olan daha eski bir Android)
+  veya `HttpURLConnection` (öteki Android'ler) — ve üstünde KompozR'ın kendi kuralları: yönlendirmeleri her istemcide bu
+  kurallar izler (en çok 20; istek düz HTTP'ye izin vermedikçe yalnızca HTTPS, yönlendirmeler de; köken değişince
+  `Authorization`, `Proxy-Authorization` ve `Cookie` bırakılır; bir 303 ile bir POST'un 301'i ya da 302'si GET ile
+  izlenir). Görüntü yükleyicisi ve ortam modülleri düz HTTP'ye izin verir (bir görüntünün ya da ortamın URL'si
+  uygulamanındır, Coil ve Media3 de öyle alır); Android'de düz HTTP ayrıca uygulamanın açık metin iznini ister, o yoksa
+  istek güvensiz diye başarısız olur.
+- Hiçbir istemci çerez tutmaz (çerezler kompoz-http'nindir). Android'de `HttpURLConnection`, uygulamanın bütün süreç
+  için kurduğu bir çerez işleyicisini (`CookieHandler.setDefault`) kullanır: bu uygulamanın seçimidir ve o zaman
+  geçerlidir.
+- İstek kendisi bir kodlama istemediyse gövde çözülür (gzip ve deflate; `HttpEngine`'de Brotli de); uzunluğu o zaman
+  bilinmez. `NSURLSession` ve `HttpEngine` istek ne isterse istesin bildiklerini çözer. WinHTTP Windows 8.1'den
+  itibaren çözer, Windows 10 1607'den itibaren HTTP/2 konuşur.
+- `HttpURLConnection`'da PATCH ve uygulamanın kendi yöntemleri (`PROPFIND`…) yoktur: böyle bir istek hiçbir şey
+  gönderilmeden başarısız olur (`platformHttpFeatures()` hangi istemcinin olduğunu söyler); HTTP/2 de yoktur.
+- `HttpEngine`'in bir isteğe ait süre sınırları yoktur: onları KompozR tutar (bağlanma süresi içinde yanıt yoksa,
+  soket süresi içinde hiçbir şey gelmezse); yükleme ilerlemesi ona verilen baytları sayar.
+- macOS: bir yanıtın başlıkları `NSURLSession`'ın sözlüğüdür (yinelenen bir başlık bir kez gelir, değerleri virgülle
+  birleşir), sürümü ne konuşulmuş olursa olsun HTTP/1.1 diye söylenir, bağlanma süresi de o süre içinde yanıt ve
+  yükleme ilerlemesi olmaması diye ölçülür (oturumun yalnızca bağlantıya ait bir süre sınırı yoktur).
+- Uygulamadan akıtılan bir gövde yeniden gönderilemez: böyle bir isteğin 307 ya da 308 yönlendirmesi başarısız olur.
+- Linux'ta (libcurl) ve Wine altında (WinHTTP) denendi; Windows CI'da; macOS yalnızca derlendi (sınamalarını CI
+  çalıştırır); Android'in iki istemcisi henüz bir telefonda denenmedi.
 
 ## JSON
 

@@ -5,6 +5,26 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The core HTTP layer: the platform's own client, any method, bodies both ways, KompozR's redirect rules (stage 20)
+
+- kompoz-platform-sys's `http::http_execute`: any method, request headers, a body of bytes or streamed from the app,
+  the head and the body handed over as they arrive, upload progress, connect, socket and whole-exchange timeouts and
+  cancel, over the platform's own client — libcurl (Linux), WinHTTP in its asynchronous mode (Windows),
+  `NSURLSession` (macOS), Cronet's `HttpEngine` where Android has it and `HttpURLConnection` where it doesn't
+  (KompozHttp, Kotlin, in the core's Gradle module). `platform_http_features()` tells which client there is and what
+  it can do (`HttpURLConnection` has no PATCH). The base of kompoz-http and the updater.
+- Redirects are followed by KompozR's own rules on every client (no client follows them itself): at most 20, HTTPS
+  only unless the request allows plain HTTP — redirects included —, credentials dropped where the origin changes, a
+  303 and a POST's 301 or 302 followed with a GET. Each client's own cookie handling and cache are off.
+- The image loader's `http_get` and the media modules' `MediaHttp` (`kompoz_media::downloads::PlatformHttp`, on
+  Android too now) are built on it; their own clients are gone: kompoz-media's libcurl, WinHTTP and `NSURLSession`
+  clients, KompozContent's `httpGet`, KompozMediaCodecSupport's `HttpURLConnection` reads. Both allow plain HTTP as
+  before. Images load from http(s) URLs on macOS too.
+- Tests: the layer's rules on every host (URLs, redirects, heads), a local server's methods, bodies, streamed
+  uploads, redirects, timeouts and cancel through libcurl and WinHTTP (also under Wine); every image and media test as
+  before. macOS is compiled here, its tests run on CI; Android's two clients are left for a phone.
+- The limits (EN and TR) have a part for HTTP.
+
 ### The kompoz tool's signed releases (stage 20, updater T1)
 
 - The kompoz tool (branch `upd-t1`, pinned in xtask/kompoz-tool.toml at 7c03e8f5; KompozR's crates in it pinned at
