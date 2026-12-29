@@ -364,7 +364,15 @@ Android'de SAF'ta dosya tanıtıcısıyla ve akışla okuma/yazma, yeniden adlan
 `PARTIAL_WAKE_LOCK`, APK bilgisi, simgesi ve kurulumu, `GET_CONTENT`/`OPEN_DOCUMENT` isteklerine yanıt, ana ekran
 kısayolu. *Arşiv* (kullanıcının kararı, 2026-12-30; Raf'ın isteği; Raf o zamana dek saf Rust crate'leriyle
 yazar, kütüphane gelince ona geçer): kendi arşiv kütüphanemiz — zip ve tar.gz/xz/zst oluşturma ve açma, içeriği
-klasör gibi listeleme, ilerleme ve iptal; her biçim ayrı özellik, yalnız ekleyen derler. *Ses:* AndroidX'siz Android medya oturumu (platform `MediaSession`, `Notification.MediaStyle`,
+klasör gibi listeleme, ilerleme ve iptal; her biçim ayrı özellik, yalnız ekleyen derler. *Sergi'nin istekleri* (kullanıcının kararı, 2026-12-30): "birlikte aç" her platformda
+aynı API ile — dosyayı (yol ya da MIME türüyle) açabilen uygulamaların listesi (adı, simgesi, varsayılan mı),
+seçilen uygulamayla bir ya da birkaç dosyayı açma ve sistemin "başka uygulama seç" penceresi (Linux'ta mimeapps
+listesi, `.desktop` dosyaları ve portalın OpenURI `ask`'ı; Windows'ta SHAssocEnumHandlers ve SHOpenWithDialog;
+macOS'ta NSWorkspace; Android'de ACTION_VIEW, queryIntentActivities ve createChooser); duvar kağıdı yapma ayrı bir
+eklenti olarak — bir resmi masaüstüne, kilit ekranına ya da ikisine, hedefin desteklenip desteklenmediği sorulabilir
+(Linux'ta portalın Wallpaper'ı, Windows'ta IDesktopWallpaper ve LockScreen, macOS'ta NSWorkspace, Android'de
+WallpaperManager); masaüstünde paylaşma ayrı bir eklenti olarak — Windows'ta DataTransferManager, macOS'ta
+NSSharingServicePicker, Android'de paylaşım isteği, Linux'ta ortak paylaşım penceresi olmadığından "yok". *Ses:* AndroidX'siz Android medya oturumu (platform `MediaSession`, `Notification.MediaStyle`,
 `mediaPlayback` ön plan hizmeti, kulaklık ve Bluetooth tuşları, kilit ekranı) KompozR'ın kendi MediaCodec motoru için;
 Android'in MediaCodec motorunda ve Linux'ta örnek düzeyinde gerçek boşluksuz geçiş (LAME/Xing gecikme ve dolgu, MP4
 iTunSMPB ve düzenleme listesi) ve isteğe bağlı çapraz geçiş; (ses etiketi okuyucusu yazmasıyla birlikte 20. aşamaya
