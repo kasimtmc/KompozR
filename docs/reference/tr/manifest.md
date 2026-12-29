@@ -37,6 +37,9 @@ licenses = ["fonts/OFL.txt"]
 
 [package.metadata.kompoz.android.queries]
 packages = ["com.example.gallery"]  # açtığı diğer uygulamalar (Android 11+'ın paket görünürlüğü)
+
+[package.metadata.kompoz.linux]
+appimage_update = "gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync"  # AppImage'ının güncellemelerinin yeri
 ```
 
 ### Cargo'nun alanları
@@ -73,6 +76,8 @@ KompozR'ın kendi deposundaki bir uygulama için her anahtar isteğe bağlıdır
 | `android` | tablo | yok | Android paketinin kütüphanelerininkinin ötesinde söyledikleri: Android manifestinin uygulamanın kendi parçası (aşağıda) |
 | `android.queries` | tablo | yok | Android 11 ve sonrasında gördüğü diğer uygulamalar: manifestinin `<queries>` öğesi |
 | `android.queries.packages` | metinler | yok | Açtığı ya da sorduğu uygulamaların paket adları (`com.example.gallery`; iki ya da daha çok parça, harfler, rakamlar ve `_`, her biri bir kez): her biri `<queries>` içinde bir `<package android:name="…" />`. `open_app` adını vermediği bir uygulamayı bulamaz. Asla bütün uygulamalar değil (`QUERY_ALL_PACKAGES`: Play onu yalnızca birkaç tür uygulamaya tanır) |
+| `linux` | tablo | yok | Linux paketlerinin yukarıdaki anahtarların ötesinde söyledikleri: AppImage'ın güncelleme bilgisi (aşağıda) |
+| `linux.appimage_update` | metin | yok (güncelleme yok, `.zsync` yok) | AppImage'ın güncelleme bilgisi, AppImage belirtimininki: `gh-releases-zsync\|<sahip>\|<depo>\|<sürüm>\|<dosya>.zsync` (bir GitHub sürümünün dosyası, `latest` ya da bir etiket, `*` herhangi bir metin), `zsync\|<http(s) URL>` ya da `pling-v1-zsync\|<ürün kimliği>\|<dosya>.zsync`; boşluksuz yazdırılabilir ASCII, en çok 1023 bayt. AppImage'a gömülür, `.zsync` dosyası yanına yazılır; AppImageUpdate onu böyle günceller |
 
 ### Sürümü
 
@@ -89,6 +94,10 @@ Bir uygulama KompozR kütüphanelerinin izinlerini bildirmez: her kütüphane ke
 ### Açtığı diğer uygulamalar (Android)
 
 Android 11'den bu yana bir uygulama yalnızca bildirdiği diğer uygulamaları görür (paket görünürlüğü): `PackageManager` ötekiler yüklü değilmiş gibi yanıt verir. Başka bir uygulamayı paket adıyla açan bir uygulama (`open_app("com.example.gallery")`, rehberin 10. bölümü) o paketi `[package.metadata.kompoz.android.queries]` tablosunun `packages` anahtarında adlandırır. kompoz aracı anahtarı uygulamanın manifestindeki `<queries>` öğesine çevirir (her biri için `<package android:name="com.example.gallery" />`), uygulamanın kendi manifestiyle ve kütüphanelerininkilerle birleştirir; Gradle ile de onsuz da (`kompoz package android`, `kompoz dev android`; `--check` APK'nın manifestinde eksik olanı söyler); KompozR'ın vitrin uygulaması da onu aynı yolla alır (`cargo xtask android build`). Kendi `android/` projesi olan bir uygulama `<queries>` öğesini `app/src/main/AndroidManifest.xml` dosyasına elle de yazabilir; ikisi birleştirilir. Adlandırmadığı bir paket, yüklü olmayan bir paket gibi `OpenAppResult::NotFound` olur.
+
+### AppImage güncellemeleri (Linux)
+
+Bir AppImage kendini güncelleme bilgisinin söylediği yerden günceller (AppImageUpdate ve onu kullanan başlatıcılar): yalnızca değişen bloklar indirilir; AppImage'ın yanında yayımlanan bir `.zsync` dosyası onları tanımlar. AppImage'ını GitHub'ın sürümlerinde yayımlayan bir uygulama, sürümü ve dosyayı `[package.metadata.kompoz.linux]` tablosunun `appimage_update` anahtarında adlandırır: `gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync`; sürüm `*` bırakılır, mimari açıkça yazılır (başka mimarinin AppImage'ı kendini bunun dosyasından güncellememelidir). `kompoz package linux` bunu gömer (appimagetool'un `--updateinformation` seçeneği: AppImage'ın `.upd_info` bölümü) ve AppImage'ın yanına `notes-<sürüm>-linux-x86_64.AppImage.zsync` dosyasını yazar (appimagetool'un kendi zsyncmake'i); AppImage'ın `.zsync` dosyasına uymayan bir dosya kalıbı paketlemeyi derlemeden önce durdurur. AppImage'ın değeri taşıdığı geri okunarak denetlenir, `.zsync` da onun olmalıdır (adı ve uzunluğu; `--check`: SHA-1'i). İkisini de sürümde yayımlayın. KompozR'ın vitrin uygulaması bu anahtarı kullanır, sürümü de `.zsync` dosyasını ekler.
 
 ### İmzalama
 

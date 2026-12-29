@@ -5,6 +5,23 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### AppImage updates: an app's update information in its manifest, its .zsync beside its AppImage (stage 20)
+
+- The manifest standard has an app's `[package.metadata.kompoz.linux] appimage_update`: the AppImage
+  specification's update information (`gh-releases-zsync|<owner>|<repo>|<release>|<file>.zsync`, `zsync|<URL>`,
+  `pling-v1-zsync|<id>|<file>.zsync`), checked as it is read (kompoz-api-index's `manifest::appimage_update`: each
+  form's fields, GitHub's names, a `.zsync` file, printable ASCII within the runtime's 1023 bytes; `cargo xtask
+  manifests --check`). The kompoz tool (branch `appimage-update`, pinned in xtask/kompoz-tool.toml at a21f9b9e)
+  embeds it with appimagetool and writes `<package>-<version>-linux-<arch>.AppImage.zsync` beside the AppImage
+  (appimagetool's own zsyncmake), refuses a file pattern that doesn't match the AppImage's `.zsync` before the
+  build, and checks the AppImage's `.upd_info` section and the `.zsync` (its name, length, with `--check` its
+  SHA-1) after it — as Konrul's release does, for Raf's and Sergi's releases.
+- The showcase sets it (`gh-releases-zsync|kasimtmc|KompozR|latest|showcase-*-linux-x86_64.AppImage.zsync`); the
+  release attaches `dist/*.AppImage.zsync`, and CI's Linux package artifact carries it.
+- The same tool revision writes the desktop entry's `Version` as the lowest its keys need (1.0), not 1.5, which
+  Ubuntu 22.04's desktop-file-validate 0.26 refused ("not a known version"): `kompoz package linux` failed there.
+- The manifest reference (EN and TR) and the guide's part 13 (packaging) say it.
+
 ## [0.5.0] - 2026-12-28
 
 ### An image decoder that panics fails its image alone; the image loader's tests one at a time with the fallback decoder
