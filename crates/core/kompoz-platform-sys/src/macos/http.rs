@@ -52,7 +52,7 @@ enum Event {
 ///
 /// # Safety
 /// `s` is nil or an `NSString`.
-unsafe fn text(s: *mut AnyObject) -> Option<String> {
+pub(super) unsafe fn text(s: *mut AnyObject) -> Option<String> {
     if s.is_null() {
         return None;
     }
@@ -66,7 +66,7 @@ unsafe fn text(s: *mut AnyObject) -> Option<String> {
 ///
 /// # Safety
 /// `data` is nil or an `NSData`.
-unsafe fn bytes(data: *mut AnyObject) -> Vec<u8> {
+pub(super) unsafe fn bytes(data: *mut AnyObject) -> Vec<u8> {
     if data.is_null() {
         return Vec::new();
     }
@@ -86,7 +86,7 @@ unsafe fn bytes(data: *mut AnyObject) -> Vec<u8> {
 ///
 /// # Safety
 /// `response` is an `NSHTTPURLResponse`.
-unsafe fn head_of(response: &AnyObject, url: &str) -> HttpHead {
+pub(super) unsafe fn head_of(response: &AnyObject, url: &str) -> HttpHead {
     // SAFETY: the caller says it is an NSHTTPURLResponse: its status and its headers' dictionary of NSStrings.
     unsafe {
         let status: isize = msg_send![response, statusCode];

@@ -2,8 +2,8 @@
 //! NDK's functions ([`ndk`]: the log, the looper, the API level…), the process's VM ([`VM`], set by the platform's
 //! `JNI_OnLoad`) and a worker thread's env ([`thread_env`]), the log into logcat ([`log_line`], [`log_error`],
 //! [`media_trace`]), the guard every native entry runs in ([`guard`]), KompozContent's `content://` reads
-//! ([`content`]) and the core HTTP layer's client, KompozHttp ([`http`]: Cronet's `HttpEngine` or
-//! HttpURLConnection).
+//! ([`content`]), the core HTTP layer's client, KompozHttp ([`http`]: Cronet's `HttpEngine` or
+//! HttpURLConnection), and the WebSockets' connection, KompozWebSocket ([`websocket`]: an `SSLSocket`).
 //!
 //! (`jni` is built on the host's tests too: its own, against a stand-in `JNIEnv`.)
 
@@ -16,6 +16,8 @@ pub mod http;
 pub mod jni;
 #[cfg(target_os = "android")]
 pub mod ndk;
+#[cfg(target_os = "android")]
+pub mod websocket;
 
 #[cfg(target_os = "android")]
 pub use process::*;
