@@ -34,15 +34,18 @@ implementation plan for both.
 | 14 | A store flavor builds without the `updater` feature; the docs say so |
 | 15 | (Raf) **Restart is the app's decision**: after a desktop install the library never restarts by itself (a file manager may be copying); the state becomes `RestartRequired`, the app calls `restart()`, `AppUpdateCard` shows a "Restart" button. Android's PackageInstaller flow is unchanged |
 | 16 | (Raf) Kind detection and asset choice checked against Raf's working rules (section 5, section 6) |
+| 17 | (user) The card's texts ship in English and Turkish only; other languages fall back to English until the translations stage |
+| 18 | (user) kompoz-http comes with cookies (`HttpCookies`: `AcceptAllCookiesStorage`, `ConstantCookiesStorage`, a persistent storage), `Auth` (Bearer with refresh, Basic; Digest too), WebSockets (each platform's own client) and SSE (on the streaming body) ([http.md](http.md) sections 4 to 7) |
+| 19 | (lead) Android's HTTP is Cronet's `HttpEngine` where present (Android 11+ with SDK extension 7); without it HttpURLConnection, where PATCH fails with `UnsupportedMethod` ([http.md](http.md) section 2) |
 
 Crates (section 8 and http.md section 1):
 
 | Crate | Kind | Has |
 |---|---|---|
-| `kompoz-crypto` | core, new | SHA-256 (moved from kompoz-api-index), SHA-512, Ed25519 verification; feature `sign`: signing and key generation; signify's key and signature formats |
+| `kompoz-crypto` | core, new | SHA-256 (moved from kompoz-api-index), SHA-512, Ed25519 verification; SHA-1 and MD5 (for protocols only: the WebSocket handshake and HTTP Digest, never for trust); feature `sign`: signing and key generation; signify's key and signature formats |
 | `kompoz-archive` | core, new | the zip reader (kompoz-api-index's `jar`, extended), gzip and tar readers; feature `write`: the zip and tar.gz writers (moved from kompoz-tool's `package/archive.rs`) |
 | `kompoz-platform-sys` | core | the core HTTP layer completed (http.md section 2) |
-| `kompoz-http` | library, feature `http` | Ktor's client (http.md) |
+| `kompoz-http` | library, feature `http` | Ktor's client with its cookies, auth, WebSockets and SSE (http.md); feature `persistent-cookies` (kompoz-datastore) |
 | `kompoz-updater` | library, feature `updater` | the updater; with kompoz-material3 present, `AppUpdateCard` |
 
 ## 2. What Konrul does, and what changes
@@ -266,8 +269,8 @@ A Material 3 `Card` (`OutlinedCard` look, the card's default colors) laid out as
 
 The texts are the library's own `Strings` (kompoz-material3's way: ids, a translation table per locale, the UI's
 locale through `LocalStrings`' locale chain, English last), with the app's name and versions as arguments.
-English and Turkish are written with the library; the table is the place other languages go (question for the
-user, section 13):
+They ship in English and Turkish only (the user's decision); other languages fall back to English until the
+translations stage adds them to the same table:
 
 | Id | English | Türkçe |
 |---|---|---|
@@ -560,64 +563,63 @@ release of Raf end to end.
 
 ## 12. Implementation plan
 
-Work packages for separate agents. "Needs" is what must be merged first; packages on the same line of the graph
-run in parallel:
+Work packages for separate agents. "Needs" is what must be merged first. Packages that need nothing from each
+other run in parallel:
 
 ```
-C1 (crypto) ─┬─────────────────────────────┬─> U2 ─> U3, U4, U5, U6 ─> U7
-C2 (archive) ┘                             │
-H1 (core HTTP) ─> H2 (kompoz-http) ────────┘
-C1 + C2 ─> T1 (kompoz-tool)
+round 1:  C1 crypto   C2 archive   H1 core HTTP   U1 manifest keys
+round 2:  T1 tool (C1, C2)   H2 kompoz-http (H1, C1)   W1 core WebSockets (H1, C1)
+round 3:  H3 cookies + auth (H2)   H4 WebSockets API (H2, W1)   H5 SSE (H2)   U2 updater core (C1, H2, U1)
+round 4:  U3 Linux (U2, C2)   U4 Android (U2)   U5 Windows + macOS (U2, C2)   U6 card (U2)
+round 5:  U7 docs and wiring (all)
 ```
 
 | WP | What | Files | Needs | Tests |
 |---|---|---|---|---|
-| **C1** kompoz-crypto | the crate; SHA-256 moved, SHA-512, Ed25519 verify, `sign` feature, signify formats; kompoz-api-index and xtask moved onto it (re-export, deprecated) | `crates/core/kompoz-crypto/**`, `crates/core/kompoz-api-index/src/{lib,sha256}.rs`, `xtask/src/shaders.rs`, workspace `Cargo.toml`, `xtask/api-breaks.txt` | — | 8.1 |
-| **C2** kompoz-archive | the crate; zip reader moved and extended, gzip and tar readers, `write` feature with the writers ported from kompoz-tool; kompoz-api-index and xtask onto it | `crates/core/kompoz-archive/**`, `crates/core/kompoz-api-index/src/{lib,jar}.rs`, `xtask/src/{compose_l10n,material_icons,material3_strings,compose_ui_strings}.rs` | — | 8.2 |
-| **H1** core HTTP | `http_execute` and its types; curl, WinHTTP, NSURLSession moved in, Android open/write/read/close (Kotlin + JNI); `http_get` and the media modules' `MediaHttp` over it, their own clients removed | `crates/core/kompoz-platform-sys/src/{http.rs,linux/curl/*,windows/http.rs,macos/http.rs,android/content.rs}`, `crates/core/kompoz-platform/android/.../KompozContent.kt`, `crates/libs/kompoz-media/src/{downloads.rs,macos/http.rs,windows/proxy.rs,…}` | — | http.md §5 (core); the image and media tests still pass |
-| **H2** kompoz-http | the library: client, config, plugins, builders, response, channel, forms, multipart, exceptions, the platform engine, the web engine (JS), `MockEngine`; Kotlin index, `.kr` samples, docs | `crates/libs/kompoz-http/**`, `crates/core/kompoz/{Cargo.toml,libraries.txt,src/…}`, `xtask/src/kotlin_index.rs` | H1 | http.md §5 |
-| **T1** kompoz-tool | SHA256SUMS in `package`, `release sign`/`verify`, `keys generate`, the installed-files list, `appimage_update` derived, writers from kompoz-archive (kompoz-tool repo; KompozR's `xtask/kompoz-tool.toml` pin moved after) | kompoz-tool `crates/kompoz-tool-core/src/package/{mod,linux,archive,system}.rs`, a new `release.rs`, `keys.rs`, the CLI | C1, C2 | §11 (kompoz-tool) |
+| **C1** kompoz-crypto | The crate: SHA-256 moved, SHA-512, SHA-1, MD5, Ed25519 verify, the `sign` feature, the signify formats. kompoz-api-index and xtask moved onto it (re-export, deprecated) | `crates/core/kompoz-crypto/**`, `crates/core/kompoz-api-index/src/{lib,sha256}.rs`, `xtask/src/shaders.rs`, workspace `Cargo.toml`, `xtask/api-breaks.txt` | — | 8.1; SHA-1 and MD5 by RFC 3174's and RFC 1321's examples |
+| **C2** kompoz-archive | The crate: zip reader moved and extended, gzip and tar readers, the `write` feature with the writers ported from kompoz-tool. kompoz-api-index and xtask moved onto it | `crates/core/kompoz-archive/**`, `crates/core/kompoz-api-index/src/{lib,jar}.rs`, `xtask/src/{compose_l10n,material_icons,material3_strings,compose_ui_strings}.rs` | — | 8.2 |
+| **H1** core HTTP | `http_execute` and its types: curl, WinHTTP, NSURLSession moved in. Android: **Cronet's HttpEngine where present** and HttpURLConnection otherwise (Kotlin + JNI), `platformHttpFeatures()`. Each platform's own cookie jar off. `http_get` and the media modules' `MediaHttp` over it, their own clients removed | `crates/core/kompoz-platform-sys/src/{http.rs,linux/curl/*,windows/http.rs,macos/http.rs,android/content.rs}`, `crates/core/kompoz-platform/android/.../KompozContent.kt` (+ `KompozHttpEngine.kt`), `crates/libs/kompoz-media/src/{downloads.rs,macos/http.rs,windows/proxy.rs,…}` | — | http.md §9 (core, Android's two paths); the image and media tests still pass |
+| **W1** core WebSockets | `kompoz_platform_sys::websocket`: `ws_connect`, the RFC 6455 frame codec and handshake. libcurl's API with the CONNECT_ONLY fallback, WinHTTP's WebSocket, `NSURLSessionWebSocketTask`, Android's SSLSocket path (Kotlin + JNI). In files of its own beside H1's | `crates/core/kompoz-platform-sys/src/websocket/{mod,frame,handshake}.rs`, `linux/curl/ws.rs` (+ the ws symbols in `ffi.rs`), `windows/websocket.rs`, `macos/websocket.rs`, `android/websocket.rs`, `KompozWebSocket.kt` | H1 (the curl table and the moved NSURLSession), C1 (SHA-1) | http.md §9 (WebSockets, core) |
+| **H2** kompoz-http | The library: client, config, `HttpTimeout`/`ContentNegotiation`/`UserAgent`/`DefaultRequest`/`HttpRequestRetry`/`HttpRedirect`/`Logging`, builders, response, channel, forms, multipart, exceptions, the platform engine, the web engine (JS), `MockEngine`. Kotlin index, `.kr` samples | `crates/libs/kompoz-http/**`, `crates/core/kompoz/{Cargo.toml,libraries.txt,src/…}`, `xtask/src/kotlin_index.rs` | H1, C1 | http.md §9 (client) |
+| **H3** cookies and auth | `HttpCookies` (RFC 6265, the three storages, the `persistent-cookies` feature, the web's `credentials`), `Auth` (bearer with refresh, basic, digest) | `crates/libs/kompoz-http/src/plugins/{cookies,auth}/**`, the web JS's part, samples | H2 | http.md §9 (cookies, auth) |
+| **H4** WebSockets API | `WebSockets` plugin, sessions, frames, the converter, the web's `WebSocket` in the JS module, `MockEngine`'s WebSocket | `crates/libs/kompoz-http/src/websocket/**`, the web JS's part, samples | H2, W1 | http.md §9 (WebSockets, API and web) |
+| **H5** SSE | `SSE` plugin, the WHATWG parser, reconnection, typed events | `crates/libs/kompoz-http/src/sse/**`, samples | H2 | http.md §9 (SSE) |
+| **T1** kompoz-tool | SHA256SUMS in `package`, `release sign`/`verify`, `keys generate`, the installed-files list, `appimage_update` derived, writers from kompoz-archive. In the kompoz-tool repo; KompozR's `xtask/kompoz-tool.toml` pin moved after | kompoz-tool `crates/kompoz-tool-core/src/package/{mod,linux,archive,system}.rs`, a new `release.rs`, `keys.rs`, the CLI | C1, C2 | §11 (kompoz-tool) |
 | **U1** manifest keys | `updates.*` in the manifest standard, `app_updates!()` | `crates/core/kompoz-api-index/src/manifest.rs`, `crates/core/kompoz-macros/src/app_updates.rs`, `docs/reference/{en,tr}/manifest.md` | — | the manifest checks; the macro's expansion |
-| **U2** updater core | the crate's skeleton, config, SemVer, release client, SHA256SUMS + signature, asset matching, kind detection (all kinds), download and verify, state (`RestartRequired`), DataStore persistence, `restart()` and its wait, `on_start` order checked | `crates/libs/kompoz-updater/src/{lib,config,version,release,sums,assets,kind,download,state,store,restart}.rs` | C1, H2, U1 | §11 (all but installs) |
-| **U3** Linux installs | AppImage, deb, rpm, pacman, tar (with pkexec), Flatpak portal | `src/install/{appimage,packages,tar,flatpak}.rs` | U2, C2 | §11 (Linux) |
-| **U4** Android | the Gradle module, `KompozUpdater.kt`, manifest, JNI, the permission resume, the store detection | `crates/libs/kompoz-updater/android/**`, `src/android.rs` | U2 | §11 (Android) |
-| **U5** Windows and macOS | zip swap, UAC step, `.app` swap and signature check | `src/install/{windows,macos}.rs` | U2, C2 | §11 (Windows, macOS) |
-| **U6** the card | `remember_app_update_state`, `AppUpdateCard`, `Strings` with English and Turkish, the umbrella's weak feature | `src/card.rs`, `src/strings*.rs`, `samples/*.kr`, `crates/core/kompoz/Cargo.toml` | U2 | §11 (card) |
-| **U7** docs and wiring | guide sections en+tr (updates; HTTP), reference page, limits en+tr (PATCH on Android if so, the web's uploads, zsync later), CHANGELOG, catalog and components lists, the showcase's Settings card, Raf's release workflow notes | `docs/**`, `CHANGELOG.md`, `examples/showcase/…` | U3–U6, H2, T1 | `xtask docs/catalog/components-list/features/kotlin-index --check` |
+| **U2** updater core | The crate's skeleton, config, SemVer, the release client (on kompoz-http), SHA256SUMS and its signature, asset matching, kind detection (every kind), download and verify, the state (`RestartRequired`), DataStore persistence, `restart()` and its wait; the `on_start` order checked | `crates/libs/kompoz-updater/src/{lib,config,version,release,sums,assets,kind,download,state,store,restart}.rs` | C1, H2, U1 | §11 (all but the installs) |
+| **U3** Linux installs | AppImage, deb, rpm, pacman, tar (with pkexec), the Flatpak portal | `src/install/{appimage,packages,tar,flatpak}.rs` | U2, C2 | §11 (Linux) |
+| **U4** Android | The Gradle module, `KompozUpdater.kt`, its manifest, JNI, the permission resume, store detection | `crates/libs/kompoz-updater/android/**`, `src/android.rs` | U2 | §11 (Android) |
+| **U5** Windows and macOS | The zip swap, the UAC step, the `.app` swap and its signature check | `src/install/{windows,macos}.rs` | U2, C2 | §11 (Windows, macOS) |
+| **U6** the card | `remember_app_update_state`, `AppUpdateCard` with its "Restart" button, `Strings` in English and Turkish, the umbrella's weak feature | `src/card.rs`, `src/strings*.rs`, `samples/*.kr`, `crates/core/kompoz/Cargo.toml` | U2 | §11 (card) |
+| **U7** docs and wiring | The guide's sections en+tr (updates; HTTP with cookies, auth, WebSockets, SSE), the reference pages, limits en+tr (PATCH without HttpEngine, the web's uploads, cookies and WebSocket headers, no per-message deflate on Android and the curl fallback, no public suffix list, zsync later), CHANGELOG, the catalog and components lists, the showcase's Settings card, notes for Raf's release workflow | `docs/**`, `CHANGELOG.md`, `examples/showcase/…` | every other WP | `xtask docs/catalog/components-list/features/kotlin-index --check` |
 
-C1, C2, H1 and U1 start at once. Then H2 and T1. U2 waits for C1, H2 and U1. U3 to U6 run in parallel after U2.
-Each package runs its own crate's tests, clippy, fmt and the xtask checks locally. The lead runs one combined CI
-round at the end.
+- **Rounds.** Round 1 runs four agents at once. Round 2 runs three. Round 3 runs four: H3, H4 and H5 touch
+  separate modules of kompoz-http, and U2 is in another crate. Round 4 runs four.
+- **Checks.** Each package runs its own crate's tests, clippy, fmt and the xtask checks locally.
+- **CI.** The lead runs one combined CI round at the end.
 
 ## 13. Cost estimate
 
 | Part | Lines (approx., tests included) |
 |---|---|
-| C1 kompoz-crypto (SHA-512, Ed25519 field/group/scalar, verify, sign, signify, vectors) | 1,700 |
+| C1 kompoz-crypto (SHA-512, SHA-1, MD5, Ed25519 field/group/scalar, verify, sign, signify, vectors) | 1,900 |
 | C2 kompoz-archive (readers new and moved, writers moved) | 1,100 (≈600 moved) |
-| H1 core HTTP (four clients, NSURLSession moved, Android Kotlin + JNI, wrappers) | 1,800 (≈400 moved) |
+| H1 core HTTP (four clients, NSURLSession moved, Android's HttpEngine and HttpURLConnection paths, wrappers) | 2,400 (≈400 moved) |
+| W1 core WebSockets (codec and handshake, libcurl's API and fallback, WinHTTP, NSURLSession, Android SSLSocket) | 2,300 |
 | H2 kompoz-http (API, plugins, forms, multipart, engines, MockEngine, web JS, Kotlin index, samples) | 3,000 |
+| H3 cookies and auth | 1,600 |
+| H4 WebSockets API, web's WebSocket, mock | 900 |
+| H5 SSE | 600 |
 | T1 kompoz-tool | 700 |
 | U1 manifest keys and macro | 250 |
 | U2 updater core | 1,800 |
-| U3 Linux installs and Flatpak portal | 1,300 |
+| U3 Linux installs and the Flatpak portal | 1,300 |
 | U4 Android | 500 |
 | U5 Windows and macOS | 800 |
 | U6 card and texts | 600 |
-| U7 docs (en+tr), CHANGELOG, showcase | 900 |
-| **Total** | **≈ 14,500** (≈1,000 of it moved) |
-
-Up to five agents at once in the first round (C1, C2, H1, U1, then T1), four in the second (U3–U6).
+| U7 docs (en+tr), CHANGELOG, showcase | 1,200 |
+| **Total** | **≈ 21,000** (≈1,000 of it moved) |
 
 ## 14. Questions left
 
-For the user:
-
-1. **Languages of the card's texts**: the library writes English and Turkish. Compose's own texts come in about 80
-   languages from upstream, but these are KompozR's own with no upstream. Ship en + tr (others fall back to English),
-   or also other languages, and if so which, and who checks them?
-
-For the lead (decisions within the design, not the user's):
-
-2. PATCH on Android (http.md §6): Cronet's `HttpEngine` where present, or `UnsupportedMethod`?
-3. Cookies, auth plugins, WebSockets and SSE in kompoz-http: later (limits.md), as proposed?
+None. Every question was decided by the user or the lead (section 1).
