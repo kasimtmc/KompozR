@@ -15,7 +15,7 @@ enum Held {
     Alone { _guard: RwLockWriteGuard<'static, ()> },
 }
 
-thread_local! {
+kompoz_runtime::tls::thread_local! {
     // (dropped as the test's thread ends, a panicking one too)
     static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
 }
