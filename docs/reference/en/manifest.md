@@ -20,7 +20,7 @@ homepage = "https://example.com/notes"
 edition = "2024"
 
 [dependencies]
-kompoz = { version = "0.5", features = ["material3", "icons"] }
+kompoz = { version = "0.6", features = ["material3", "icons"] }
 
 [package.metadata.kompoz]
 id = "com.example.notes"

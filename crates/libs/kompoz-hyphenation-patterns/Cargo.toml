@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-hyphenation-patterns"
 description = "KompozR's hyphenation patterns (stage 20): each language's TeX patterns as the minikin .hyb file Hyphens.Auto reads, Android's languages from Android's own files and the other languages of hyph-utf8 whose licences are permissive, a feature a language"
-version = "0.5.0"
+version = "0.6.0"
 edition.workspace = true
 rust-version.workspace = true
 # The code is KompozR's (Apache-2.0); each language's patterns are under their own licence (THIRD-PARTY-NOTICES.txt:
@@ -14,7 +14,7 @@ exclude = ["sources/"]
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.5.0"
+core = "0.6.0"
 
 [lints]
 workspace = true
@@ -173,4 +173,4 @@ tr = []
 zh-latn-pinyin = []
 
 [dependencies]
-kompoz-text = { path = "../../core/kompoz-text", version = "0.5.0" }
+kompoz-text = { path = "../../core/kompoz-text", version = "0.6.0" }

@@ -5,6 +5,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
 ### AppImage updates: an app's update information in its manifest, its .zsync beside its AppImage (stage 20)
 
 - The manifest standard has an app's `[package.metadata.kompoz.linux] appimage_update`: the AppImage
