@@ -980,39 +980,29 @@ impl<'a, 'd> Gen<'a, 'd> {
         for import in file.imports.iter().filter(|i| !i.star) {
             let segs = &import.path.segments;
             // ((stage 17 K8) a type of KompozR's package whose name the prelude takes from another crate: the file's
-            // name for it is this one, as Kotlin's explicit import wins over the default ones)
+            // name for it is this one, as Kotlin's explicit import wins over the default ones; (stage 20 K2) of an
+            // original library's package its crate answers too, `import io.ktor.http.Cookie`)
             if let Some((last, package)) = segs.split_last()
                 && import.alias.is_none()
-                && let Some(pick) = crate::index::prelude_pick(&last.name)
-                && let Some(krate) =
-                    crate::names::crate_of(&package.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join("."))
-                && krate != pick
-                // (not one outside the prelude, a library's that isn't KompozR's own: by its path, below)
-                && !crate::index::OUTSIDE.iter().any(|(n, k, _)| *n == last.name && *k == krate)
+                && crate::index::prelude_pick(&last.name).is_some()
             {
-                self.file.crate_imports.insert(last.name.clone(), krate);
+                let package = package.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(".");
+                let answered = crate::names::answered_crate(&package)
+                    .filter(|k| crate::names::crates_of(&last.name).any(|c| c == *k));
+                if let Some(krate) = crate::names::crate_of(&package).or(answered) {
+                    self.picked_by_import(&last.name, krate, false);
+                }
             }
             // ((stage 20) an item outside the prelude that several crates or modules have, or the prelude has one
             // of its name, imported by its package or its module (`dev.kompozr.foundation.text.undo_manager.
-            // UndoManager`, `com.example.charts.Badge`): the file's name for it is that one — by the Rust name its
-            // `outside` record has, a function's too (`niceStep`, `nice_step`))
+            // UndoManager`, `com.example.charts.Badge`; (stage 20 K2) `io.ktor.client.statement.HttpResponse`): the
+            // file's name for it is that one)
             let names: Vec<&str> = segs.iter().map(|s| s.name.as_str()).collect();
             if import.alias.is_none()
                 && let Some((krate, module, at)) = crate::names::import_target(&names)
                 && at + 1 == names.len()
             {
-                let mut rust = vec![names[at]];
-                rust.extend(crate::index::lookup(names[at]).iter().filter(|i| i.krate == krate).map(|i| i.rust));
-                rust.dedup();
-                for name in rust {
-                    if crate::index::outside_prelude(name).is_none()
-                        && let Some((n, k, m)) = crate::index::OUTSIDE
-                            .iter()
-                            .find(|(n, k, m)| *n == name && *k == krate && crate::index::packages::under(m, &module))
-                    {
-                        self.file.outside_imports.insert(n.to_string(), (k, m));
-                    }
-                }
+                self.outside_by_import(names[at], krate, &module, false);
             }
             let Some(class) = segs.iter().position(|s| s.name.starts_with(|c: char| c.is_ascii_uppercase())) else {
                 continue;
@@ -1024,6 +1014,83 @@ impl<'a, 'd> Gen<'a, 'd> {
             let qualifier: Vec<Ident> = between.iter().filter(|s| s.name != "Companion").cloned().collect();
             let name = import.alias.as_ref().unwrap_or(member).name.clone();
             self.file.imports.insert(name, (qualifier, member.clone()));
+        }
+        // ((stage 20 K2) a name the text uses that a wildcard import says which of several items it is — Ktor's
+        // `HttpResponse` and `Cookie` by `import io.ktor.client.statement.*` and `import io.ktor.http.*`, kompoz-http's;
+        // the media engine's `MediaInfo` by `import dev.kompozr.media.engine.*` —, after the imports by name, as
+        // Kotlin's come before its wildcards: the candidates' rule, [`crate::candidates::Candidates::by_wildcard`])
+        let wildcards = crate::candidates::Wildcards::of(&file.imports);
+        if wildcards.is_empty() {
+            return;
+        }
+        let by_name: std::collections::HashSet<&str> = file
+            .imports
+            .iter()
+            .filter(|i| !i.star)
+            .filter_map(|i| i.alias.as_ref().or(i.path.segments.last()))
+            .map(|n| n.name.as_str())
+            .collect();
+        let outside = |n: &str| crate::index::OUTSIDE.get().binary_search_by(|(o, _, _)| (*o).cmp(n)).is_ok();
+        let mut uses = Vec::new();
+        crate::libraries::names_in(self.cx.tokens, &mut uses);
+        let mut seen = std::collections::HashSet::new();
+        for (name, _) in uses {
+            if by_name.contains(name.as_str()) || self.file.bound.contains(&name) || !seen.insert(name.clone()) {
+                continue;
+            }
+            // (only a name several items have may be chosen: one the table picks, or one outside the prelude)
+            let choosing = crate::index::prelude_pick(&name).is_some()
+                || outside(&name)
+                || crate::index::lookup(&name).iter().any(|i| outside(i.rust));
+            if !choosing {
+                continue;
+            }
+            let candidates = crate::candidates::of(&name);
+            let Some(c) = candidates.by_wildcard(&wildcards).filter(|c| !c.default) else { continue };
+            let (krate, module) = (c.krate, c.module);
+            if crate::index::prelude_pick(&name).is_some() {
+                self.picked_by_import(&name, krate, true);
+            }
+            self.outside_by_import(&name, krate, module, true);
+        }
+    }
+
+    /// (stage 17 K8) A name the umbrella's prelude picks another crate's item of, imported from `krate` (by name, or
+    /// by a wildcard: then after an import by name): the file's name for `krate`'s, not one outside the prelude
+    /// (a library's that isn't KompozR's own: by its path, [`Self::outside_by_import`]).
+    fn picked_by_import(&mut self, name: &str, krate: &'static str, wildcard: bool) {
+        let Some(pick) = crate::index::prelude_pick(name) else { return };
+        if krate == pick || crate::index::OUTSIDE.iter().any(|(n, k, _)| *n == name && *k == krate) {
+            return;
+        }
+        if wildcard {
+            self.file.crate_imports.entry(name.to_string()).or_insert(krate);
+        } else {
+            self.file.crate_imports.insert(name.to_string(), krate);
+        }
+    }
+
+    /// (stage 20) A name outside the prelude several crates or modules have, or the prelude has one of, imported from
+    /// `krate`'s `module` (by name, or by a wildcard: then after an import by name): the file's name for that one — by
+    /// the Rust name its `outside` record has, a function's too (`niceStep`, `nice_step`). (`module` empty: by the
+    /// crate's package, which has the names of all its modules — `import dev.kompozr.media.engine.HttpResponse`, its
+    /// `http` module's.)
+    fn outside_by_import(&mut self, kotlin: &str, krate: &'static str, module: &str, wildcard: bool) {
+        let mut rust = vec![kotlin];
+        rust.extend(crate::index::lookup(kotlin).iter().filter(|i| i.krate == krate).map(|i| i.rust));
+        rust.dedup();
+        let of_module = |m: &str| module.is_empty() || crate::index::packages::under(m, module);
+        for name in rust {
+            if crate::index::outside_prelude(name).is_none()
+                && let Some((n, k, m)) =
+                    crate::index::OUTSIDE.iter().find(|(n, k, m)| *n == name && *k == krate && of_module(m))
+            {
+                if wildcard {
+                    self.file.outside_imports.entry(n.to_string()).or_insert((k, m));
+                } else {
+                    self.file.outside_imports.insert(n.to_string(), (k, m));
+                }
+            }
         }
     }
 

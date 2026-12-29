@@ -15,7 +15,9 @@
 //!   release removes it.
 //! - Only KompozR's names: an import of Compose's packages (`androidx.*`), or of the original library a KompozR crate
 //!   ports (`org.jetbrains.compose.resources.stringResource`, `io.github.vinceglb.filekit.*`), is an error naming
-//!   KompozR's import; so is a name imported from the wrong KompozR package. The annotations and API names that say
+//!   KompozR's import; so is a name imported from the wrong KompozR package. (stage 20 K2) But for an original
+//!   library its crate answers as written (Ktor's `io.ktor.client.*`, kompoz-http's: [`answered_crate`]): its
+//!   imports are accepted, and mean that crate's names where another library has one of the same name. The annotations and API names that say
 //!   Compose or Composable say Kompoz and Kompozable (`@Kompozable`, `createKompozRule()`): Compose's are errors naming
 //!   KompozR's ([`kompoz_form`]).
 //! - (stage 20) A library that isn't KompozR's own has the packages its index fragment declares (`kotlin-package`:
@@ -57,47 +59,72 @@ const OWN_ROOTS: &[&str] = kompoz_api_index::packages::KOTLIN_ROOTS;
 /// The root of Compose's and AndroidX's packages.
 const COMPOSE_ROOT: &str = kompoz_api_index::packages::COMPOSE_ROOT;
 
-/// The packages of the original libraries KompozR's crates port (their roots, by crate): an import of one is
-/// KompozR's package's (a wildcard can't be told by its name).
-const ORIGINAL_ROOTS: &[(&str, &str)] = &[
-    ("org.jetbrains.compose.resources", "kompoz_resources"),
-    ("org.jetbrains.compose.ui.tooling.preview", "kompoz_preview"),
-    ("org.jetbrains.compose.splitpane", "kompoz_splitpane"),
-    ("org.jetbrains.jewel", "kompoz_jewel"),
-    ("io.github.vinceglb.filekit", "kompoz_filekit"),
-    ("com.multiplatform.webview", "kompoz_webview"),
+/// How an import of an original library's package is read ([`ORIGINAL_ROOTS`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Original {
+    /// An error naming KompozR's import: the crate's names are imported by its own package (`import coil3.*` →
+    /// `import dev.kompozr.coil.*`).
+    Renamed,
+    /// (stage 20 K2) Accepted as written, meaning the crate's names: the crate answers the original's own imports,
+    /// as kompoz-json answers kotlinx.serialization's (Ktor's `import io.ktor.client.statement.*`, kompoz-http's).
+    /// A name the crate's package has, imported by one of these packages (`import
+    /// io.ktor.client.statement.HttpResponse`) or by a wildcard of one, is the crate's where another library has
+    /// one of that name too, whichever of the original's packages has it there ([`answered_crate`]).
+    Answered,
+}
+use Original::{Answered, Renamed};
+
+/// The packages of the original libraries KompozR's crates port (their roots, by crate), and how an import of one
+/// is read ([`Original`]): as KompozR's package's, an error naming it (a wildcard can't be told by its name), or as
+/// written, meaning the crate's names.
+const ORIGINAL_ROOTS: &[(&str, &str, Original)] = &[
+    ("org.jetbrains.compose.resources", "kompoz_resources", Renamed),
+    ("org.jetbrains.compose.ui.tooling.preview", "kompoz_preview", Renamed),
+    ("org.jetbrains.compose.splitpane", "kompoz_splitpane", Renamed),
+    ("org.jetbrains.jewel", "kompoz_jewel", Renamed),
+    ("io.github.vinceglb.filekit", "kompoz_filekit", Renamed),
+    ("com.multiplatform.webview", "kompoz_webview", Renamed),
     // (stage 18: Media3's Transformer and effects)
-    ("androidx.media3.transformer", "kompoz_media_transformer"),
-    ("androidx.media3.effect", "kompoz_media_effect"),
+    ("androidx.media3.transformer", "kompoz_media_transformer", Renamed),
+    ("androidx.media3.effect", "kompoz_media_effect", Renamed),
     // (stage 17 V6b: Nucleus's media-session and audio-player packages, under media-player's; media-control's)
-    ("dev.nucleusframework.mediaplayer.session", "kompoz_media_session"),
-    ("dev.nucleusframework.mediaplayer.audio", "kompoz_audio_player"),
-    ("dev.nucleusframework.media.control", "kompoz_media_control"),
+    ("dev.nucleusframework.mediaplayer.session", "kompoz_media_session", Renamed),
+    ("dev.nucleusframework.mediaplayer.audio", "kompoz_audio_player", Renamed),
+    ("dev.nucleusframework.media.control", "kompoz_media_control", Renamed),
     // (stage 17 V6a: Nucleus's streaming modules, under media-player's package)
-    ("dev.nucleusframework.mediaplayer.hls", "kompoz_media_hls"),
-    ("dev.nucleusframework.mediaplayer.dash", "kompoz_media_dash"),
-    ("dev.nucleusframework.mediaplayer.smoothstreaming", "kompoz_media_smoothstreaming"),
+    ("dev.nucleusframework.mediaplayer.hls", "kompoz_media_hls", Renamed),
+    ("dev.nucleusframework.mediaplayer.dash", "kompoz_media_dash", Renamed),
+    ("dev.nucleusframework.mediaplayer.smoothstreaming", "kompoz_media_smoothstreaming", Renamed),
     // (stage 17: Nucleus's media-player and media-engine share one package; its player's names are the player's)
-    ("dev.nucleusframework.mediaplayer", "kompoz_media_player"),
-    ("coil3", "kompoz_coil"),
-    ("coil", "kompoz_coil"),
-    ("com.mohamedrejeb.richeditor", "kompoz_richtext"),
-    ("com.mikepenz.markdown", "kompoz_markdown"),
-    ("com.dokar.sonner", "kompoz_sonner"),
-    ("com.dokar.chiptextfield", "kompoz_chiptextfield"),
-    ("com.composables.core", "kompoz_unstyled"),
-    ("com.eygraber.compose.placeholder", "kompoz_placeholder"),
-    ("com.google.accompanist.placeholder", "kompoz_placeholder"),
-    ("com.valentinilk.shimmer", "kompoz_shimmer"),
-    ("sh.calvin.reorderable", "kompoz_reorderable"),
-    ("me.saket.telephoto.zoomable", "kompoz_zoomable"),
-    ("com.gowtham.ratingbar", "kompoz_ratingbar"),
-    ("com.binayshaw7777.kotstep", "kompoz_kotstep"),
-    ("com.konyaco.fluent", "kompoz_fluent"),
-    ("com.github.skydoves.colorpicker.compose", "kompoz_colorpicker"),
-    ("com.seanproctor.datatable", "kompoz_datatable"),
-    ("com.patrykandpatrick.vico", "kompoz_vico"),
-    ("io.github.alexzhirkevich.qrose", "kompoz_qr"),
+    ("dev.nucleusframework.mediaplayer", "kompoz_media_player", Renamed),
+    ("coil3", "kompoz_coil", Renamed),
+    ("coil", "kompoz_coil", Renamed),
+    ("com.mohamedrejeb.richeditor", "kompoz_richtext", Renamed),
+    ("com.mikepenz.markdown", "kompoz_markdown", Renamed),
+    ("com.dokar.sonner", "kompoz_sonner", Renamed),
+    ("com.dokar.chiptextfield", "kompoz_chiptextfield", Renamed),
+    ("com.composables.core", "kompoz_unstyled", Renamed),
+    ("com.eygraber.compose.placeholder", "kompoz_placeholder", Renamed),
+    ("com.google.accompanist.placeholder", "kompoz_placeholder", Renamed),
+    ("com.valentinilk.shimmer", "kompoz_shimmer", Renamed),
+    ("sh.calvin.reorderable", "kompoz_reorderable", Renamed),
+    ("me.saket.telephoto.zoomable", "kompoz_zoomable", Renamed),
+    ("com.gowtham.ratingbar", "kompoz_ratingbar", Renamed),
+    ("com.binayshaw7777.kotstep", "kompoz_kotstep", Renamed),
+    ("com.konyaco.fluent", "kompoz_fluent", Renamed),
+    ("com.github.skydoves.colorpicker.compose", "kompoz_colorpicker", Renamed),
+    ("com.seanproctor.datatable", "kompoz_datatable", Renamed),
+    ("com.patrykandpatrick.vico", "kompoz_vico", Renamed),
+    ("io.github.alexzhirkevich.qrose", "kompoz_qr", Renamed),
+    // (stage 20 K2: Ktor's client, kompoz-http's, answered as written — `import io.ktor.client.statement.*` —, as
+    // kotlinx.serialization's packages are kompoz-json's)
+    ("io.ktor.client", "kompoz_http", Answered),
+    ("io.ktor.http", "kompoz_http", Answered),
+    ("io.ktor.websocket", "kompoz_http", Answered),
+    ("io.ktor.sse", "kompoz_http", Answered),
+    ("io.ktor.serialization", "kompoz_http", Answered),
+    ("io.ktor.utils.io", "kompoz_http", Answered),
+    ("io.ktor.util", "kompoz_http", Answered),
 ];
 
 /// Compose's packages and the crates whose packages are KompozR's for them, longest first: what a wildcard import of
@@ -465,7 +492,12 @@ fn check_import(import: &Import, declared: &dyn Fn(&str) -> bool, packages: &[St
         return check_package(import, &segs, loc);
     }
     let compose = segs[0] == COMPOSE_ROOT;
-    let original = ORIGINAL_ROOTS.iter().find(|(root, _)| own(root)).map(|(_, k)| *k);
+    // ((stage 20 K2) an original library's package its crate answers, `io.ktor.client.statement.*`: as written)
+    let original = ORIGINAL_ROOTS.iter().find(|(root, _, _)| own(root));
+    if original.is_some_and(|(_, _, how)| *how == Answered) {
+        return None;
+    }
+    let original = original.map(|(_, k, _)| *k);
     // (the importable name: the first class's, or the last name)
     let name_at = segs.iter().position(|s| s.starts_with(|c: char| c.is_ascii_uppercase()));
     let name = match (name_at, import.star) {
@@ -608,9 +640,17 @@ fn module_known(krate: &str, module: &str) -> bool {
 /// empty for none) and the index of the name in `segs` — by the crate's package (`dev.kompozr.ui.ClipboardManager`),
 /// by a Rust module of the crate [`modules_of`] knows (`dev.kompozr.ui.platform.ClipboardManager`), or by a package
 /// a library declares for a module (`com.example.charts.axis.AxisStyle`: the module `axis`, the name's own being it
-/// or under it). None: not one of the packages' names (a wildcard too).
+/// or under it); (stage 20 K2) or by a package of an original library its crate answers
+/// (`io.ktor.client.statement.HttpResponse`, kompoz-http's `HttpResponse`: [`answered_crate`]). None: not one of the
+/// packages' names (a wildcard too).
 pub fn import_target(segs: &[&str]) -> Option<(&'static str, String, usize)> {
-    let Named { at, krate, base } = named_package(segs)?;
+    let Some(Named { at, krate, base }) = named_package(segs) else {
+        // (the name: the first capitalized one, else the last)
+        let last = segs.len().checked_sub(1)?;
+        let ni = segs.iter().position(|s| s.starts_with(|c: char| c.is_ascii_uppercase())).unwrap_or(last);
+        let krate = answered_crate(&segs[..ni].join("."))?;
+        return crates_of(segs[ni]).any(|k| k == krate).then(|| (krate, String::new(), ni));
+    };
     let name = *segs.get(at)?;
     // (the name: the first capitalized one — a type's, a composable's, a member's after it —, else the last, a
     // function's or value's, `dev.kompozr.ui.strings.isRtlLanguage`)
@@ -750,11 +790,23 @@ pub fn kotlin_own(name: &str) -> bool {
         && items.iter().all(|i| i.krate == "kompoz_runtime" && i.module.starts_with("kt"))
 }
 
+/// (stage 20 K2) The crate that answers an original library's `package` as written ([`Original::Answered`]:
+/// `io.ktor.client.statement` and every package under Ktor's roots → `kompoz_http`), where the crate being compiled
+/// depends on it: an import of the package (a wildcard too) means its names.
+pub fn answered_crate(package: &str) -> Option<&'static str> {
+    let own = |p: &str| package == p || package.starts_with(&format!("{p}."));
+    ORIGINAL_ROOTS
+        .iter()
+        .find(|(root, _, how)| *how == Answered && own(root))
+        .map(|(_, krate, _)| *krate)
+        .filter(|krate| crate::index::has_crate(krate))
+}
+
 /// Whether an import's path is Compose's (`androidx.…`) or an original library's a KompozR crate ports: what
-/// [`suggested_import`] has KompozR's import for.
+/// [`suggested_import`] has KompozR's import for (not one its crate answers as written, Ktor's).
 pub fn is_foreign(path: &str) -> bool {
     let own = |p: &str| path == p || path.starts_with(&format!("{p}."));
-    own(COMPOSE_ROOT) || ORIGINAL_ROOTS.iter().any(|(r, _)| own(r))
+    own(COMPOSE_ROOT) || ORIGINAL_ROOTS.iter().any(|(r, _, how)| *how == Renamed && own(r))
 }
 
 /// The suggested import for a Compose import (`androidx.compose.material3.Text` → `dev.kompozr.material3.Text`):
@@ -764,8 +816,8 @@ pub fn suggested_import(path: &str, star: bool) -> Option<String> {
     let name_at = segs.iter().position(|s| s.starts_with(|c: char| c.is_ascii_uppercase()));
     let hint = ORIGINAL_ROOTS
         .iter()
-        .find(|(r, _)| path == *r || path.starts_with(&format!("{r}.")))
-        .map(|(_, k)| *k)
+        .find(|(r, _, how)| *how == Renamed && (path == *r || path.starts_with(&format!("{r}."))))
+        .map(|(_, k, _)| *k)
         .or_else(|| compose_crate(path));
     let star_text = if star { ".*" } else { "" };
     match (name_at, star) {
