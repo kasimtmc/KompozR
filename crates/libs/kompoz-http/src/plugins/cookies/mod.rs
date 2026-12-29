@@ -197,6 +197,12 @@ impl fmt::Debug for HttpCookiesConfig {
 }
 
 impl HttpCookiesConfig {
+    /// Where the cookies are kept set (Ktor's `storage = AcceptAllCookiesStorage()`, in Kotlin syntax the
+    /// assignment).
+    pub fn set_storage(&mut self, storage: impl CookiesStorage) {
+        self.storage = Box::new(storage);
+    }
+
     /// `block` run with the storage once, before the client's first request reads or writes it (Ktor's
     /// `default { addCookie(url, cookie) }`).
     pub fn default<F>(&mut self, block: impl Fn(Arc<dyn CookiesStorage>) -> F + Send + Sync + 'static) -> &mut Self

@@ -94,6 +94,16 @@ impl fmt::Debug for BearerAuthConfig {
 }
 
 impl BearerAuthConfig {
+    /// Its realm set, none for any (Ktor's `realm = "…"`, in Kotlin syntax the assignment).
+    pub fn set_realm(&mut self, realm: Option<String>) {
+        self.realm = realm;
+    }
+
+    /// Whether it may send its credentials over plain `http://` set (in Kotlin syntax `allowInsecure = true`).
+    pub fn set_allow_insecure(&mut self, allow: bool) {
+        self.allow_insecure = allow;
+    }
+
     /// Where the tokens come from first (Ktor's `loadTokens { }`): its tokens cached until `clear_token()`, none
     /// asked again next time.
     pub fn load_tokens<F>(&mut self, block: impl Fn() -> F + Send + Sync + 'static) -> &mut Self

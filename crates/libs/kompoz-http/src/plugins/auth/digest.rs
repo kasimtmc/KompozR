@@ -222,6 +222,21 @@ impl fmt::Debug for DigestAuthConfig {
 }
 
 impl DigestAuthConfig {
+    /// Its realm set, none for any (Ktor's `realm = "…"`, in Kotlin syntax the assignment).
+    pub fn set_realm(&mut self, realm: Option<String>) {
+        self.realm = realm;
+    }
+
+    /// The algorithm where a challenge names none set (Ktor's `algorithmName = "SHA-256"`).
+    pub fn set_algorithm_name(&mut self, name: impl Into<String>) {
+        self.algorithm_name = name.into();
+    }
+
+    /// Whether it may send its credentials over plain `http://` set (in Kotlin syntax `allowInsecure = true`).
+    pub fn set_allow_insecure(&mut self, allow: bool) {
+        self.allow_insecure = allow;
+    }
+
     /// Where the user and password come from (Ktor's `credentials { }`): cached until `clear_token()`.
     pub fn credentials<F>(&mut self, block: impl Fn() -> F + Send + Sync + 'static) -> &mut Self
     where

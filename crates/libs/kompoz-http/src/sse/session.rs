@@ -316,7 +316,8 @@ impl Drop for Lease {
 }
 
 /// A session's events as they come (Ktor's `incoming`, a `Flow<ServerSentEvent>`): [`next`](Self::next) in a
-/// loop, or [`collect`](Self::collect).
+/// loop, or [`collect`](Self::collect). A clone is the same stream (one reader at a time).
+#[derive(Clone)]
 pub struct SseIncoming {
     session: Session,
 }

@@ -76,7 +76,11 @@ pub type SseDeserializer = Arc<dyn Fn(&TypeTarget, &str) -> Result<Box<dyn Any>,
 #[derive(Clone, Debug, PartialEq, Eq, kompoz_runtime::KotlinProperties)]
 #[kotlin(set)]
 pub struct SSEConfig {
-    /// The wait before a reconnection where the server asked for none (`retry`) (Ktor's: 3 seconds).
+    /// The wait before a reconnection where the server asked for none (`retry`) (Ktor's: 3 seconds;
+    /// [`set_reconnection_time`] in Kotlin syntax, a Kotlin `Duration` taken).
+    ///
+    /// [`set_reconnection_time`]: SSEConfig::set_reconnection_time()
+    #[kotlin(skip)]
     pub reconnection_time: Duration,
     /// How many reconnections in a row, without an event between (Ktor's: 0, none).
     pub max_reconnection_attempts: u32,
@@ -104,6 +108,11 @@ impl Default for SSEConfig {
 }
 
 impl SSEConfig {
+    /// The wait before a reconnection set (Ktor's `reconnectionTime = 3.seconds`: a Kotlin `Duration` too).
+    pub fn set_reconnection_time(&mut self, time: impl Into<Duration>) {
+        self.reconnection_time = time.into();
+    }
+
     /// Comment events given too (Ktor's `showCommentEvents()`).
     pub fn show_comment_events(&mut self) {
         self.show_comment_events = true;
@@ -225,8 +234,8 @@ impl SseSessionBuilder {
 
     /// The wait before a reconnection where the server asked for none, this call's (Ktor's `reconnectionTime`
     /// argument).
-    pub fn reconnection_time(mut self, time: Duration) -> SseSessionBuilder {
-        self.reconnection_time = Some(time);
+    pub fn reconnection_time(mut self, time: impl Into<Duration>) -> SseSessionBuilder {
+        self.reconnection_time = Some(time.into());
         self
     }
 
@@ -292,6 +301,10 @@ fn json_deserializer(
     move |target, text| target.decode_json(&json, text).map_err(HttpException::Serialization)
 }
 
+/// Awaited, it connects: in Kotlin syntax a call giving one is Ktor's suspending one, awaited where it is made
+/// (`client.sseSession(url)` a `ClientSSESession`; the Kotlin index's `into-future` record).
+///
+/// Kotlin: `suspend`
 impl IntoFuture for SseSessionBuilder {
     type Output = Result<ClientSSESession, HttpException>;
     type IntoFuture = LocalBoxFuture<'static, Self::Output>;

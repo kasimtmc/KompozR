@@ -266,7 +266,7 @@ impl From<CloseReasonCodes> for u16 {
 
 /// Why a WebSocket closed (Ktor's `CloseReason`): its code and its message.
 ///
-/// Kotlin: `CloseReason`
+/// Kotlin: `CloseReason(code: Short, message: String)`
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct CloseReason {
     /// Its number (1000 …; Ktor's `code`).

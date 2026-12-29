@@ -1,0 +1,46 @@
+// Samples of kompoz-http's server-sent events, written as Ktor's: the plugin, a stream read in a block, a session of
+// its own with a header, and its events' data read as a class.
+package dev.kompozr.http.samples
+
+import io.ktor.client.*
+import io.ktor.client.plugins.sse.*
+import io.ktor.client.request.*
+import io.ktor.sse.*
+import kotlinx.serialization.*
+import kotlin.time.Duration.Companion.seconds
+
+@Serializable data class Price(val symbol: String, val value: Double)
+
+val events = HttpClient {
+    install(SSE) {
+        showCommentEvents()
+        reconnectionTime = 3.seconds
+        maxReconnectionAttempts = 5
+    }
+}
+
+@Sample(SSEConfig.showCommentEvents, SSEConfig.setReconnectionTime, HttpClient.sse, ServerSentEvent.data)
+suspend fun SseSample() {
+    // (the session is the block's parameter here: Ktor's block has it as its receiver)
+    events.sse("https://example.com/events") { session ->
+        session.incoming.collect { event -> println("${event.event}: ${event.data}") }
+    }
+}
+
+@Sample(HttpClient.sseSession, ClientSSESession.close)
+suspend fun SseSessionSample() {
+    val token = "abc"
+    val session = events.sseSession("https://example.com/events") { header("Authorization", "Bearer $token") }
+    session.incoming.collect { event -> println(event.id) }
+    session.close()
+}
+
+@Sample(ClientSSESession.typed)
+suspend fun TypedSseSample() {
+    events.sse("https://example.com/prices") { session ->
+        session.incoming.collect { event ->
+            val price: Price? = session.typed<Price>(event).data
+            println(price?.value)
+        }
+    }
+}

@@ -131,7 +131,10 @@ mod haptics {
 mod http {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-http/samples/client.kr");
+    kompoz_file!("../../libs/kompoz-http/samples/cookies_and_auth.kr");
+    kompoz_file!("../../libs/kompoz-http/samples/sse.kr");
     kompoz_file!("../../libs/kompoz-http/samples/transfers.kr");
+    kompoz_file!("../../libs/kompoz-http/samples/websockets.kr");
 }
 
 mod jewel {
