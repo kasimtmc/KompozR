@@ -5,6 +5,36 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### kompoz-updater: an app updating itself from its GitHub releases, the core (stage 20, updater U2)
+
+- A new KompozR library, the umbrella's feature `updater` (`kompoz::updater`, `kompoz::app_updates!()` at the top
+  level and in the prelude; `extern crate self` so the macro works inside the crate too), with Play's in-app update
+  API's names: `AppUpdateManager` (`AppUpdateManagerFactory::create`, `LocalAppUpdateManager`), its `state()` flow
+  of `AppUpdateState` (`Checking`, `UpToDate`, `Available`, `Downloading` with its bytes, `Verifying`, `Downloaded`,
+  `Installing`, `RestartRequired`, `Restarting`, `Installed` once on the new version's first start, `Failed`),
+  `request_app_update_info()`, `request_update_flow()` (each version told once, kept), `check_for_update()`,
+  `start_update()`, `complete_update()`, `update()`, `cancel()`, `restart()`, `open_release_page()`, `auto_check`
+  kept in the library's DataStore. `AppUpdateConfig` has a `Default` (20 s to the first check, then every 12 h,
+  none sooner than 12 h after the last, across launches).
+- The release: GitHub's latest (`/releases/latest`, or the newest of `/releases` with `prereleases`) newer only by
+  SemVer 2.0.0's precedence, asked with the last answer's ETag (a `304` is the release kept, across launches too),
+  the rate limit told (`RateLimited` with its reset), answers capped at 4 MiB, a file only the repository's own
+  download. `SHA256SUMS` required, read by the tool's rules (sha256sum's format, plain names, no name twice, 1 MiB);
+  with `updates.public_key` its signify signature (`SHA256SUMS.sig`) required and checked over its exact bytes first.
+  The download hashed as it comes on a worker, its length and digest compared, a `.part` that never outlives it.
+- How the copy was installed (`InstallKind`, told on a worker through an `Environment`, a fake root's test for each
+  row): Android (and its stores'), Flatpak, AppImage, pacman, deb, rpm (by their own records), the tar under
+  `~/.local` or `/usr/local`, the Windows zip (a cargo build's and an MSIX's none), the macOS app (not translocated);
+  `KOMPOZ_UPDATE_KIND` overrides it. The release's file picked by Raf's endings and the machine's architecture, two
+  alike an error, never a guess.
+- Restarts are the app's: an install ends in `RestartRequired`, never restarts by itself; `restart()` starts the new
+  version with `KOMPOZ_UPDATE_WAIT=<pid>` and quits as the app always does, and the new one waits (at most 10 s) in
+  the library's register hook — which the core runs before the app's single-instance claim, now checked by
+  kompoz-platform's libraries test. The installs themselves (each kind's) plug into the crate's `Installer` seam
+  (U3–U5); the card is U6's.
+- kompoz-api-index: `updates.public_key` is read with kompoz-crypto's signify parser (its key a point of the curve);
+  its own base64 decoder is gone.
+
 ### kompoz-http: Ktor's client for KompozR apps (stage 20, updater H2)
 
 - A new KompozR library, the umbrella's feature `http` (`kompoz::http`, `use kompoz::http::prelude::*`): Ktor's
