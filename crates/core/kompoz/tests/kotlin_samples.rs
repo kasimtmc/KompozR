@@ -128,26 +128,13 @@ mod haptics {
     kompoz_file!("../../libs/kompoz-haptics/samples/haptics.kr");
 }
 
-// (the files' imports of Ktor's packages name the same items: those not sharing names in a module of their own;
-// transfers.kr reads client.kr's `client`)
 mod http {
-    mod client {
-        use kompoz::prelude::*;
-        kompoz_file!("../../libs/kompoz-http/samples/client.kr");
-        kompoz_file!("../../libs/kompoz-http/samples/transfers.kr");
-    }
-    mod cookies_and_auth {
-        use kompoz::prelude::*;
-        kompoz_file!("../../libs/kompoz-http/samples/cookies_and_auth.kr");
-    }
-    mod sse {
-        use kompoz::prelude::*;
-        kompoz_file!("../../libs/kompoz-http/samples/sse.kr");
-    }
-    mod websockets {
-        use kompoz::prelude::*;
-        kompoz_file!("../../libs/kompoz-http/samples/websockets.kr");
-    }
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-http/samples/client.kr");
+    kompoz_file!("../../libs/kompoz-http/samples/cookies_and_auth.kr");
+    kompoz_file!("../../libs/kompoz-http/samples/sse.kr");
+    kompoz_file!("../../libs/kompoz-http/samples/transfers.kr");
+    kompoz_file!("../../libs/kompoz-http/samples/websockets.kr");
 }
 
 mod jewel {

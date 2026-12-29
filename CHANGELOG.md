@@ -5,6 +5,16 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The Kotlin syntax: a file's imports are its own, in a module of several files (stage 20, updater K3)
+
+- A type a file imports from another crate than the prelude's of its name (`import io.ktor.http.*`'s `ContentType`
+  and `Cookie`, kompoz-http's; `import dev.kompozr.media.engine.RepeatMode`) is written by its path in the generated
+  Rust (`::kompoz::http::ContentType`; by the public module the crate has it in, `::kompoz::http::plugins::cookies::
+  Cookie`, which the crate's root doesn't have), not by a `use` of the file's: any number of `kompoz_file!`s in one Rust
+  module may import the same names (two Ktor files of one module were "defined multiple times" before), and the
+  import no longer changes what the name means in the module's other files. kompoz-http's samples compile in one
+  module again, as `cargo xtask kotlin-index` writes `kotlin_samples.rs`.
+
 ### The updater's and kompoz-http's guide, limits and wiring; signed releases (stage 20, updater U7)
 
 - The guide's parts 16 (HTTP: Ktor's client, its plugins, cookies and bearer tokens, WebSockets, server-sent events,
