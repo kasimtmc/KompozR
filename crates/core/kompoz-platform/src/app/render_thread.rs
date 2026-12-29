@@ -978,10 +978,27 @@ fn draw_into_window(
         r.device_mut().read_pixels_async(
             frame,
             IRect::new(0, 0, pw, ph),
-            Box::new(move |pixels| mail.send(Mail::Shot { path, png: encode_png(pw, ph, &rgba8(half, pixels)) })),
+            Box::new(move |pixels| {
+                mail.send(Mail::Shot { path, png: encode_png(pw, ph, &straight_alpha(rgba8(half, pixels))) })
+            }),
         );
     }
     swapchain.is_some() || pixels_shown
+}
+
+/// (stage 20) A kept frame's pixels (alpha premultiplied, as drawn) with straight alpha, as a PNG holds them: where
+/// the window is see-through (a transparent window's glass, an own frame's title bar over it) a shot has the colors
+/// drawn there, not those colors darkened by their alpha.
+fn straight_alpha(mut pixels: Vec<u8>) -> Vec<u8> {
+    for p in pixels.as_chunks_mut::<4>().0 {
+        let a = u32::from(p[3]);
+        if a > 0 && a < 255 {
+            for c in &mut p[..3] {
+                *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
+            }
+        }
+    }
+    pixels
 }
 
 /// A kept frame's pixels as 8 bits a channel: as read back, or (`half`: a half-float frame's) each value clipped to
@@ -1038,4 +1055,17 @@ fn outline_damage(r: &mut Renderer, areas: &[Rect], turns: i32, (width, height):
         r.stroke_round_rect(a, CornerRadii::Zero, 3.0, Color::new(1.0, 0.0, 80.0 / 255.0, 1.0));
     }
     r.pop_transform();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::straight_alpha;
+
+    #[test]
+    fn a_shot_s_colors_are_straight() {
+        // (opaque and clear pixels as they are; a light glyph at 78% over nothing its own color, a 10% black shade
+        // black)
+        let premultiplied = vec![20, 18, 24, 255, 0, 0, 0, 0, 179, 174, 181, 198, 0, 0, 0, 26];
+        assert_eq!(straight_alpha(premultiplied), [20, 18, 24, 255, 0, 0, 0, 0, 231, 224, 233, 198, 0, 0, 0, 26]);
+    }
 }

@@ -19,7 +19,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   theme); a thin light line along the window's edge, none maximized. Its colors are the app's theme's with nothing
   else changed in the app: the window's outermost `MaterialTheme` tells the frame its `on_surface` and `surface`
   (kompoz-ui's `WindowFrameTheme(content_color, background)`, for a theme of the app's own too; inner themes change
-  nothing), the system theme's where no theme tells them. Its empty part drags the window, a double
+  nothing), the system theme's where no theme tells them; a window's first frame (and a script's `shot` of it) has
+  them, and its corners and shadow, as the later ones do. A script's `shot` of a see-through window has the colors
+  drawn there (its PNG's alpha straight, not premultiplied). Its empty part drags the window, a double
   click maximizes or restores it, the secondary button opens the compositor's window menu; Minimize and Maximize follow
   Wayland's `xdg_toplevel.wm_capabilities`; Close calls `on_close_request`; its buttons never take the keyboard's focus
   and are buttons with names to screen readers.

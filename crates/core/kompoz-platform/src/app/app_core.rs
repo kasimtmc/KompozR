@@ -648,6 +648,16 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
+    /// (stage 20) The window's own chrome as it is now ([`current_chrome`](Self::current_chrome)), for the frame to
+    /// compose with: before each frame's composition — a window's first frame is drawn with its corners and shadow,
+    /// a frame after the window manager maximized it without them — and after what the bar asked was done.
+    fn update_chrome(&self) {
+        let chrome = self.current_chrome();
+        if self.chrome.peek() != chrome {
+            self.chrome.set(chrome);
+        }
+    }
+
     /// What the title bar asked while the host was busy, done in order (the platform is the core's, so the bar's
     /// requests wait for the host to be done).
     fn do_window_actions(&mut self) {
@@ -677,10 +687,7 @@ impl<P: Platform> AppCore<P> {
             }
         }
         // (stage 20) The window's own chrome as it is now, and what its parts are to the window system.
-        let chrome = self.current_chrome();
-        if self.chrome.peek() != chrome {
-            self.chrome.set(chrome);
-        }
+        self.update_chrome();
         let told = {
             let mut h = self.hit_areas.borrow_mut();
             std::mem::take(&mut h.changed).then(|| h.areas.values().copied().collect::<Vec<_>>())
@@ -2117,6 +2124,7 @@ impl<P: Platform> AppCore<P> {
             self.metrics_changed = false;
             self.update_metrics();
         }
+        self.update_chrome();
         let Some(host) = &self.host else { return Next { quit: true, ..Next::default() } };
         let timing = self.timing();
         let t0 = if timing { self.now() } else { 0 };

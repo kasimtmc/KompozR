@@ -2563,6 +2563,75 @@ fn a_system_direction_change_reaches_the_windows_content() {
     }
 }
 
+/// (stage 20) An own frame's title bar in the app's theme's colors from the window's first frame on, in a script's
+/// shot as on the screen: the window's outermost theme tells the frame its colors (kompoz-ui's `WindowFrameTheme`,
+/// as kompoz-material3's `MaterialTheme` does) as the content composes, and the bar above it — composed before it —
+/// takes them within the same frame (the host composes again while a pass wrote state). The shot's first frame and a
+/// later one are the same picture: the bar's dark theme's shade (`DarkTint`, black at 10%: see-through, the glass —
+/// what the compositor shows behind it isn't the window's) and its glyphs in the theme's light content color, with
+/// their own colors (a PNG's alpha is straight); without a theme, the system theme's (the headless one's light).
+fn an_own_frame_s_first_shot_has_the_theme_s_bar() {
+    let shots = |themed: bool| {
+        let dir = temp_dir(if themed { "own-frame-themed" } else { "own-frame-unthemed" });
+        let (first, later) = (dir.join("first.png"), dir.join("later.png"));
+        // SAFETY: the tests run one after another on this thread, nothing else reads the environment meanwhile.
+        unsafe { std::env::set_var("KOMPOZ_OWN_FRAME", "1") };
+        let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+            kompozable_block!({
+                Window(
+                    on_close_request = || {},
+                    title = "Gece".to_string(),
+                    own_frame = true,
+                    state = remember_window_state(size = DpSize(Dp(240.0), Dp(120.0))),
+                    content = move |_: &FrameWindowScope| {
+                        // (Material 3's dark scheme's on_surface and surface, as its MaterialTheme tells them)
+                        if themed {
+                            kompoz_ui::window::WindowFrameTheme(
+                                Color::from_argb(0xFFE6E0E9),
+                                Color::from_argb(0xFF141218),
+                            );
+                        }
+                        Box(modifier = Modifier.fill_max_size().background(Color::from_argb(0xFF141218)));
+                    },
+                );
+            });
+        }));
+        let mut platform = HeadlessPlatform::new();
+        let script = format!("@Gece: shot {};wait 10;@Gece: shot {};wait 2;quit", first.display(), later.display());
+        platform.set_option("KOMPOZ_SCRIPT", &script);
+        let queue = platform.queue();
+        let mut windows = headless_windows(platform, &config(240.0, 120.0), &content);
+        assert!(windows.start());
+        kompoz_platform::headless::run_windows(&mut windows, &queue);
+        unsafe { std::env::remove_var("KOMPOZ_OWN_FRAME") };
+        drop(windows);
+        let (first, later) = (picture(&first), picture(&later));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(first.pixels() == later.pixels(), "the first frame is the later frames' (themed: {themed})");
+        first
+    };
+    let at = |img: &ImageBitmap, x: usize, y: usize| -> [u8; 4] {
+        img.pixels()[(y * img.width() as usize + x) * 4..][..4].try_into().unwrap()
+    };
+    // (the bar 40 dp at the window's top, its buttons at its end; the content below it)
+    let dark = shots(true);
+    let (w, h) = (dark.width() as usize, dark.height() as usize);
+    let k = h as f32 / 120.0;
+    let bar = (40.0 * k) as usize;
+    assert_eq!(at(&dark, w / 4, bar / 2), [0, 0, 0, 26], "the dark theme's shade, see-through");
+    assert_eq!(at(&dark, w / 4, bar + (h - bar) / 2), [0x14, 0x12, 0x18, 255], "the content");
+    let glyphs: Vec<[u8; 4]> = (w / 2..w)
+        .flat_map(|x| (0..bar).map(move |y| (x, y)))
+        .map(|(x, y)| at(&dark, x, y))
+        .filter(|p| p[3] > 128)
+        .collect();
+    assert!(!glyphs.is_empty(), "the buttons' glyphs are drawn");
+    assert!(glyphs.iter().all(|p| p[..3].iter().all(|&c| c > 200)), "in the theme's light content color: {glyphs:?}");
+    // Without a theme: the system theme's (the headless platform's light one: its light shade).
+    let light = shots(false);
+    assert_eq!(at(&light, w / 4, bar / 2), [0, 0, 0, 10], "the light shade");
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -2601,6 +2670,7 @@ fn main() {
         ("escape_closes_a_layer_that_takes_the_keyboard", escape_closes_a_layer_that_takes_the_keyboard),
         ("a_shaped_layer_window_takes_its_corners_and_shadow", a_shaped_layer_window_takes_its_corners_and_shadow),
         ("an_own_frame_draws_its_title_bar_above_the_content", an_own_frame_draws_its_title_bar_above_the_content),
+        ("an_own_frame_s_first_shot_has_the_theme_s_bar", an_own_frame_s_first_shot_has_the_theme_s_bar),
         (
             "a_layer_windows_geometry_is_not_kept_in_the_window_file",
             a_layer_windows_geometry_is_not_kept_in_the_window_file,
