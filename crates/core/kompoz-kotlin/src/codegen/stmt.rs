@@ -2016,6 +2016,18 @@ impl Gen<'_, '_> {
                         self.error(*loc, "`in` in a `when` without a subject");
                         quote!(false)
                     }
+                    // ((stage 20) a case the API has as an enum's variant, of a subject that isn't a local —
+                    // `when (state.value) { is AppUpdateState.Available -> … }` —: the variant, as `x is T` has it)
+                    (WhenCondition::Is { negated, ty, .. }, Some((s, sty))) if self.api_variant(ty).is_some() => {
+                        let pattern = self.api_variant_pattern(ty, span).expect("an API enum's variant");
+                        let pattern = if sty.is_nullable() {
+                            quote_spanned!(span=> ::core::option::Option::Some(#pattern))
+                        } else {
+                            pattern
+                        };
+                        let t = quote_spanned!(span=> ::core::matches!(&#s, #pattern));
+                        if *negated { quote_spanned!(span=> !#t) } else { t }
+                    }
                     (WhenCondition::Is { negated, ty, .. }, Some((s, sty))) => {
                         let (_, target) = self.cast_target(ty, sty, span);
                         let s = self.cast_operand_of(quote!(#s), sty, span);
