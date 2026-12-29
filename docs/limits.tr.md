@@ -1094,9 +1094,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   sesli komutu) çalınabilir öğeleri, sorgunun her sözcüğü başlıklarında, sanatçılarında ya da albümlerinde geçenler
   olarak bulur. Kapak resimleri diğer uygulamalara `:kompoz-media-session`'ın salt okunur sağlayıcısının `content:`
   adresleri olarak verilir (yalnızca uygulamanın kapak yaptığı adresler; bir URL'nin resmi uygulamanın önbelleğine bir
-  kez indirilir). Öğeler HTTP başlığı almaz (uygulamanın `onPlay`'i ekleyebilir; hizmetin kendi oynatıcısı
-  onlarsız çalar). Vitrinin ortam denetiminde hizmete bağlanan çerçevenin ve Media3'ün tarayıcılarıyla API 34
-  öykünücüsünde denetlendi; bir arabada ya da Desktop Head Unit'te değil.
+  kez, bir ortamın URL'si gibi çekirdek HTTP katmanından indirilir). Öğeler HTTP başlığı almaz (uygulamanın `onPlay`'i
+  ekleyebilir; hizmetin kendi oynatıcısı onlarsız çalar). Vitrinin ortam denetiminde hizmete bağlanan çerçevenin ve
+  Media3'ün tarayıcılarıyla API 34 öykünücüsünde denetlendi; bir arabada ya da Desktop Head Unit'te değil.
 - Web: `navigator.mediaSession` (tarayıcının gösterdiği tarayıcıya ve işletim sistemine bağlıdır); `cargo xtask web
   media-check` ile başsız Chrome ve Firefox'ta denetlendi.
 - iOS KompozR'ın platformlarından biri değil: Nucleus'un iOS oturumunun karşılığı yok.

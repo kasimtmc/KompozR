@@ -1037,9 +1037,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   in the session (`MediaSessionEffect`) is what the browser sees play. Searching (Android Auto's search box and voice)
   finds playable items by every word of the query in their title, artist or album. Artwork is handed to other apps as
   `content:` URIs of `:kompoz-media-session`'s read-only provider (only the URIs the app made artwork; a URL's picture
-  downloaded once into the app's cache). Items take no HTTP headers (an app's `onPlay` can add them; the service's own
-  player plays without them). Checked with the framework's and Media3's browsers bound to the service in the
-  showcase's media check on the API 34 emulator, not in a car or the Desktop Head Unit.
+  downloaded once into the app's cache, through the core HTTP layer as a media's URL is). Items take no HTTP headers (an
+  app's `onPlay` can add them; the service's own player plays without them). Checked with the framework's and Media3's
+  browsers bound to the service in the showcase's media check on the API 34 emulator, not in a car or the Desktop Head
+  Unit.
 - The web: `navigator.mediaSession` (what the browser shows depends on the browser and the OS), checked headless in
   Chrome and Firefox by `cargo xtask web media-check`.
 - iOS isn't one of KompozR's platforms: Nucleus's iOS session has no counterpart.
