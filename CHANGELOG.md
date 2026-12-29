@@ -5,6 +5,21 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### An app's updates in its manifest: `[package.metadata.kompoz.updates]` and `app_updates!()` (stage 20, updater U1)
+
+- The manifest standard has an app's `[package.metadata.kompoz.updates]`: `github` (the repository of its
+  releases, `owner/repo`, GitHub's names; required in the table), `prereleases` (default false) and `public_key`
+  (signify's Ed25519 public key, its key file's second line: base64 of `Ed`, the key number and the key, checked as
+  such), read into kompoz-api-index's `manifest::Updates` (`App::updates`) and checked by `cargo xtask manifests
+  --check` and `kompoz check` (`manifest::github_repository`, `manifest::signify_public_key`).
+- `App::appimage_update(package, arch)`: `linux.appimage_update` where given, else derived from `updates.github`
+  (`gh-releases-zsync|<owner>|<repo>|latest|<package>-*-linux-<arch>.AppImage.zsync`, `latest-all` with
+  `prereleases`), for the kompoz tool's packaging.
+- kompoz-macros' `app_updates!()` reads the table at build time with the package's name and version and the app's
+  name, expanding to the updater library's `AppUpdateConfig` (the other fields its defaults); a table the standard
+  refuses fails the build. The umbrella re-exports it with the `updater` feature (the updater's own work package).
+- The manifest reference (EN and TR) says it.
+
 ### AppImage updates: an app's update information in its manifest, its .zsync beside its AppImage (stage 20)
 
 - The manifest standard has an app's `[package.metadata.kompoz.linux] appimage_update`: the AppImage

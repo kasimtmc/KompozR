@@ -50,6 +50,8 @@ use syn::*;
 mod api_index;
 mod app_icon;
 mod app_id;
+// (stage 20: app_updates!, the updater's configuration from the manifest)
+mod app_updates;
 mod builder;
 mod known;
 mod kotlin_properties;
@@ -1162,6 +1164,28 @@ pub fn app_id(item: TokenStream) -> TokenStream {
         Ok(ts) => ts.into(),
         Err(message) => {
             let message = format!("kompoz: app_id!(): {message}");
+            quote!(::core::compile_error!(#message);).into()
+        }
+    }
+}
+
+/// (stage 20) The app's update configuration at build time, the updater library's `AppUpdateConfig`: its
+/// Cargo.toml's `[package.metadata.kompoz.updates]` — `github` (the repository of its releases, `owner/repo`),
+/// `prereleases`, `public_key` (signify's Ed25519 key its releases' SHA256SUMS must be signed by) — with the
+/// package's name (its release files' prefix) and version, and the app's name (`[package.metadata.kompoz] name`,
+/// else the package's, capitalized); the rest the type's defaults. Given to the updater
+/// (`AppUpdateManager::create(kompoz::app_updates!())`), the app updates itself from the releases its manifest names.
+/// A manifest without `updates.github`, or with a value the standard refuses (kompoz-api-index's `manifest`: what
+/// `kompoz check` says), fails the build. A change of the manifest rebuilds the crate.
+#[proc_macro]
+pub fn app_updates(item: TokenStream) -> TokenStream {
+    if !item.is_empty() {
+        return quote!(::core::compile_error!("kompoz: app_updates!() takes nothing");).into();
+    }
+    match app_updates::expand() {
+        Ok(ts) => ts.into(),
+        Err(message) => {
+            let message = format!("kompoz: app_updates!(): {message}");
             quote!(::core::compile_error!(#message);).into()
         }
     }
