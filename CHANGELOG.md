@@ -21,7 +21,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   what their servers saw once the server is done with the connection (no fixed waits).
 - macOS: a request's upload progress is told (`didSendBodyData`, which `NSURLSession` tells only for an upload task):
   a request with a body is an upload task, of its bytes or streamed, its bound stream handed over when the session
-  asks for it (`needNewBodyStream`). kompoz-http's web WebSocket and `fetch` code keeps its state in KompozR's own
+  asks for it (`needNewBodyStream`); the progress is the task's count of bytes sent (`countOfBytesSent`, read as the
+  exchange goes too: the session tells its delegate only now and then, and a small body sent fast may go without a
+  word). The HTTP test's big download comes in paced parts, so that it shows a body handed over as it arrives.
+  kompoz-http's web WebSocket and `fetch` code keeps its state in KompozR's own
   `thread_local!` (`kompoz_runtime::tls`), as all KompozR's code does.
 - Windows: a WebSocket's close with no reason is sent (WinHTTP was given an empty reason by a dangling pointer, and
   a refused close now fails instead of waiting for an answer that can't come). A server breaking the frames, which
