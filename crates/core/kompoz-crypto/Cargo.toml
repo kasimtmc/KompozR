@@ -1,0 +1,21 @@
+[package]
+name = "kompoz-crypto"
+description = "KompozR's own cryptography, with no dependency: SHA-256 and SHA-512 (FIPS 180-4), Ed25519 (RFC 8032) with strict verification, and OpenBSD signify's key and signature formats, what an app's updater checks its releases with; SHA-1 and MD5 for the protocols that name them (the WebSocket handshake, HTTP Digest); with the `sign` feature, signing and key generation in constant time"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[lints]
+workspace = true
+
+[features]
+# Signing, key generation and the system's randomness (getrandom, SecRandomCopyBytes, BCryptGenRandom): the
+# packager's and the tools' (kompoz-tool's `kompoz release sign`, `kompoz keys generate`); an app only verifies.
+sign = []
+
+[dependencies]

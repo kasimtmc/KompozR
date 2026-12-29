@@ -1,4 +1,5 @@
-//! SHA-256 (FIPS 180-4): what the shaders' versions and the Android bridges' sources' hashes are taken with.
+//! SHA-256 (FIPS 180-4): a release's files' checksums (`SHA256SUMS`), the shaders' versions and the Android
+//! bridges' sources' hashes.
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
@@ -12,6 +13,7 @@ const K: [u32; 64] = [
 ];
 
 /// A SHA-256 being taken: bytes fed in pieces, the digest at the end.
+#[derive(Clone)]
 pub struct Sha256 {
     state: [u32; 8],
     block: [u8; 64],
@@ -23,6 +25,13 @@ impl Default for Sha256 {
     fn default() -> Sha256 {
         Sha256::new()
     }
+}
+
+/// The SHA-256 of `data`, taken at once.
+pub fn sha256(data: &[u8]) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(data);
+    h.digest()
 }
 
 impl Sha256 {
