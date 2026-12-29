@@ -266,6 +266,24 @@ mod tests {
         assert_eq!(with_room(place, room), IntRect::new(0, 0, 1920, 52));
     }
 
+    /// (stage 21) A `Left` dock placed anew as `Right` (a relative anchor, the direction changed), its margin smaller
+    /// than its shadow: the X window keeps its size while its room moves to the other side — no configure tells the
+    /// window of it, so its shape is given again as it is placed (`place_layer`).
+    #[test]
+    fn a_dock_moved_to_the_other_edge_keeps_its_size_its_room_moved() {
+        let insets = [12, 8, 12, 16];
+        let (left, right) = (layer(PhysicalAnchor::Left, true, 4.0), layer(PhysicalAnchor::Right, true, 4.0));
+        let (from, to) = (shadow_room(&left, insets), shadow_room(&right, insets));
+        assert_eq!((from, to), ([4, 4, 12, 4], [12, 4, 4, 4]));
+        let size = |l: &LayerSpec, room| {
+            let w = with_room(layer_geometry(l, FIRST, IntSize::new(48, 1)), room);
+            (w.right - w.left, w.bottom - w.top)
+        };
+        assert_eq!(size(&left, from), size(&right, to), "the same size: no configure comes");
+        let shape = |room| kompoz_ui::window::WindowShape::window(64, 1080, room, 12.0).rect;
+        assert_ne!(shape(from), shape(to), "its shape is another");
+    }
+
     #[test]
     fn the_margin_is_scaled_to_pixels() {
         let l = in_pixels(&layer(PhysicalAnchor::Top, true, 6.0), 1.5);

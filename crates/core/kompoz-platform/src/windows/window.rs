@@ -845,13 +845,20 @@ impl WindowState {
     /// appbar's room asked of the shell (`ABM_QUERYPOS`, `ABM_SETPOS`: the other windows then keep out of it, the
     /// work area shrinks) and the window in it. Again as the screen, the work area or the shell's appbars change.
     fn place_layer(&self, hwnd: Hwnd) {
+        self.place_layer_from(hwnd, self.shadow_margin());
+    }
+
+    /// [`place_layer`](Self::place_layer) for a window whose rectangle holds `held` round the layer for its shadow
+    /// (the room it was last placed with: a layer placed anew by another anchor may cut its room on other edges),
+    /// the layer itself kept at its size.
+    fn place_layer_from(&self, hwnd: Hwnd, held: [i32; 4]) {
         let Some(layer) = self.layer.get() else { return };
         let Some(monitor) = sys::primary_monitor() else { return };
         // (stage 21) The layer itself, inside the room round it for its shadow: placed and reserved, the room
         // round it after.
         let room = self.shadow_margin();
         let r = hwnd.window_rect();
-        let size = (r.width() - room[0] - room[2], r.height() - room[1] - room[3]);
+        let size = (r.width() - held[0] - held[2], r.height() - held[1] - held[3]);
         let margin = self.layer_margin(&layer);
         let area = match (layer::appbar_edge(layer.anchor), layer.thickness()) {
             (Some(edge), Some(thickness)) if self.appbar.get().is_some() => {
@@ -2848,10 +2855,12 @@ impl Platform for Win32Window {
         if self.state.layer.get().is_none() {
             return;
         }
+        // (the room the window holds now, before the new anchor cuts its own: the layer's size kept)
+        let held = self.state.shadow_margin();
         self.state.layer.set(Some(*layer));
         let hwnd = self.hwnd();
         if !hwnd.is_none() {
-            self.state.place_layer(hwnd);
+            self.state.place_layer_from(hwnd, held);
         }
     }
 

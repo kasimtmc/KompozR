@@ -2637,8 +2637,17 @@ impl Platform for X11Platform {
     /// its app asked, its kind (a dock or not) as it opened (an edge anchor resolves to an edge in both directions).
     fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
         let Some((_, asked)) = self.win.layer else { return };
+        let room = self.shadow_margin();
         self.win.layer = Some((layer::in_pixels(layer, self.scale()), asked));
         self.place_layer_window();
+        // (stage 21) The room for its shadow cut on other edges now (Start to Left, now Right, its margin smaller
+        // than its shadow): the X window may keep its size, so no configure tells it — its frame extents, input
+        // shape and blur region given again, the core told to draw with the new room.
+        if room != self.shadow_margin() {
+            self.apply_shadow_margin();
+            self.apply_backdrop();
+            self.win.events.push_back(Event::Resized);
+        }
     }
 
     /// (stage 20) KWin's blur behind the window (`_KDE_NET_WM_BLUR_BEHIND_REGION`), where its 32-bit visual shows

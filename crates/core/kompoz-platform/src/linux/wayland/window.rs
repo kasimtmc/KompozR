@@ -623,10 +623,21 @@ impl WaylandPlatform {
     pub(super) fn shadow_margin(&self) -> [i32; 4] {
         match self.win.shadow_insets {
             Some(m) if self.win.state.floating() && self.win.pip.is_none() => match &self.win.layer {
-                Some(l) if self.win.window.as_ref().is_none_or(|w| w.layer().is_some()) => layer_room(l, m),
+                // (a layer surface's: the window's role once it has one, else whether it will be one — layer-shell
+                // there; without it (GNOME) a plain toplevel, its room a floating window's)
+                Some(l) if self.is_layer_surface() => layer_room(l, m),
                 _ => m,
             },
             _ => [0; 4],
+        }
+    }
+
+    /// (stage 21) Whether the window is (or, not made yet, will be) a layer surface: its role's, else whether the
+    /// compositor has layer-shell (`make_window` makes a layer one where it has).
+    fn is_layer_surface(&self) -> bool {
+        match &self.win.window {
+            Some(w) => w.layer().is_some(),
+            None => self.globals.layer_shell.is_some(),
         }
     }
 
@@ -1101,6 +1112,10 @@ mod tests {
         let room = layer_room(&center, insets);
         assert_eq!(room, [12, 16, 12, 16]);
         assert_eq!(layer_size(&center, 640, 480, room), (664, 512));
+        // (not reserving: no zone, whatever its room)
+        let free = layer(PhysicalAnchor::Top, false, 10.0);
+        assert_eq!(layer_exclusive_zone(&free, 1880, 36, layer_room(&free, insets)), 0);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Bottom, false, 0.0), 1920, 36, [0, 0, 0, 16]), 0);
         // (no shadow: as before)
         assert_eq!(layer_room(&top, [0; 4]), [0; 4]);
         assert_eq!(layer_margins(&top, [0; 4]), (10, 10, 10, 10));

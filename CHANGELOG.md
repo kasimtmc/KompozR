@@ -34,7 +34,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   its shadow drawn by KompozR in room round it on Wayland, X11 and Windows (macOS's own there; DWM's with a backdrop).
   The layer stays where its `margin` says (the compositor's margin less that room on its edges, the shadow cut to the
   margin there), reserves its own thickness alone, and the clicks on its shadow go to what is behind it. No new
-  parameter.
+  parameter. On Wayland the exclusive zone given is the thickness and the room on the reserved edge: the protocol's
+  zone includes the margin, and the margin given is that room less, so thickness + margin is kept as before. On X11
+  the dock's `_GTK_FRAME_EXTENTS` (the shadow's room) has not been tried on KWin or xfwm4 yet.
 - `kompoz_platform`: `WindowSpec::layer` (`LayerSpec`, `PhysicalAnchor`, `resolve_anchor`), `Platform::place_layer`,
   the headless window's `layer` and `layer_placed`; `WindowSpec::corner_radius` and `shadow` given to a shaped layer
   (the headless window records them).
