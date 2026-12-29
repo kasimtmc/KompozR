@@ -2134,15 +2134,28 @@ fn an_own_frame_draws_its_title_bar_above_the_content() {
         let scale = windows.core_mut(id).expect("its core").platform().metrics().scale;
         let [_, margin_top, ..] = windows.core_mut(id).unwrap().platform().metrics().shadow_margin;
         let top = (seen.top.get() - margin_top as f32) / scale;
-        (w.undecorated, w.transparent, seen.shown.get(), seen.height.get(), top)
+        // The glass's edge: a hairline stroked round the window, light, following its 12 dp corners.
+        let mut canvas = kompoz_test::RecordingCanvas::new();
+        windows.core_mut(id).unwrap().host().unwrap().draw(&mut canvas);
+        let edge = canvas
+            .strokes
+            .iter()
+            .zip(&canvas.stroke_colors)
+            .zip(&canvas.stroke_corners)
+            .find(|((r, _), _)| r.width() / scale > 390.0 && r.height() / scale > 290.0)
+            .map(|((_, c), k)| {
+                assert!(c.red() > 0.8 && c.alpha() > 0.1 && c.alpha() < 0.8, "{c:?}");
+                (k.top_left / scale).round()
+            });
+        (w.undecorated, w.transparent, seen.shown.get(), seen.height.get(), top, edge)
     };
-    // Forced on: undecorated, transparent; the bar shown and 40 dp; the content below KompozR's bar.
-    assert_eq!(frame_of("1", false), (true, true, true, Dp(40.0), 40.0), "KompozR's bar above the content");
+    // Forced on: undecorated, transparent; the bar shown and 40 dp; the content below KompozR's bar; the edge.
+    assert_eq!(frame_of("1", false), (true, true, true, Dp(40.0), 40.0, Some(12.0)), "KompozR's bar above the content");
     // The content's own bar at its top: none of KompozR's above it (its own the same 40 dp).
-    assert_eq!(frame_of("1", true), (true, true, true, Dp(40.0), 40.0), "the content's own bar");
+    assert_eq!(frame_of("1", true), (true, true, true, Dp(40.0), 40.0, Some(12.0)), "the content's own bar");
     // Forced off (Yurt's too): as without the option.
-    assert_eq!(frame_of("0", false), (false, false, false, Dp(0.0), 0.0), "no frame of its own");
-    assert_eq!(frame_of("0", true), (false, false, false, Dp(0.0), 0.0), "no bar of the content's either");
+    assert_eq!(frame_of("0", false), (false, false, false, Dp(0.0), 0.0, None), "no frame of its own");
+    assert_eq!(frame_of("0", true), (false, false, false, Dp(0.0), 0.0, None), "no bar of the content's either");
 }
 
 /// `KOMPOZ_WINDOW_FILE`'s place is a window of its own's: a layer's size is its own, and its geometry isn't saved.

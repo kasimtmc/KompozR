@@ -1697,10 +1697,12 @@ Jewel's `DecoratedWindow` is the nearest). The frame is drawn only where `XDG_CU
 the unit and headless tests check the decision, the bar's layout, its buttons and gestures and the content laid out
 below it; a nested cosmic-comp with `XDG_CURRENT_DESKTOP=Yurt` (and KDE unchanged) is still to be tried by hand.
 
-- The bar KompozR draws above the content when the content places none has no ground of its own and the system
-  theme's colors (light or dark, the system's palette): over a ground the app draws in its content it shows only the
-  window's backdrop. For the app's own theme (`LocalContentColor`) and glass the content places `WindowTitleBar`
-  itself (`contentColor = LocalContentColor.current`).
+- The bar has no ground of its own: it is the window's glass (its backdrop) with a faint shade
+  (`WindowTitleBarDefaults.LightTint`, black at 4%; `DarkTint`, 10%, where the content color is light), the content
+  starting below it. The bar KompozR draws when the content places none takes the system theme's colors (light or
+  dark, the system's palette), not the app's: for the app's theme (`LocalContentColor`) the content places
+  `WindowTitleBar` itself (`contentColor = LocalContentColor.current`). The thin light line along the window's edge
+  is KompozR's, drawn inside the window's shape (a hairline, one device pixel), not the compositor's.
 - `singleWindowApplication` has no `ownFrame` parameter: a `Window` in `application { }` has.
 - Wayland: Minimize and Maximize are hidden only where the compositor sends `xdg_toplevel.wm_capabilities`
   (xdg-shell version 5 on); the window menu is the compositor's `show_window_menu` (nothing where it ignores it). A

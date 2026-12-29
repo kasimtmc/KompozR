@@ -11,7 +11,7 @@ use super::menu_bar::{MENU_BAR_ID, MenuBarFrame, MenuBarView};
 use super::pip::{PipOverlay, PipRequest, pip_backend};
 use super::{TitleBar, TitleBarStyle, WindowAction, WindowButton};
 use kompoz_foundation::prelude::*;
-use kompoz_foundation::window::OwnWindowTitleBar;
+use kompoz_foundation::window::{OwnWindowTitleBar, WindowTitleBarDefaults, window_title_bar_content_color};
 use kompoz_graphics::material_color::palettes::{DynamicTonalPalette, palette_tone};
 use kompoz_graphics::{
     BlendMode, CircleShape, Color, ColorFilter, Dp, ImageVector, LayoutDirection, PathFillType, RoundedCornerShape,
@@ -547,7 +547,20 @@ pub fn ShapedWindowFrame(
         framed = framed.drop_shadow_outside(shape.clone(), shadow);
     }
     if chrome.corner_radius.0 > 0.0 {
-        framed = framed.clip(shape);
+        framed = framed.clip(shape.clone());
+    }
+    // (stage 20) A window's own frame: a hairline along its edge (the glass's), in a light tint of its title bar's
+    // content color (the content's bar's, else the system theme's), following its corners; none maximized or full
+    // screen.
+    let frame = LocalWindowFrame.current();
+    if frame.is_title_bar_shown() && !frame.is_maximized() {
+        let content = window_title_bar_content_color(
+            frame.title_bar_content_color(),
+            is_system_in_dark_theme(),
+            LocalDynamicTonalPalette.current().as_ref(),
+            true,
+        );
+        framed = framed.border_with(Dp::Hairline, WindowTitleBarDefaults::edge_color(content), shape);
     }
     let policy = remember_keyed(margin, || -> Rc<dyn MeasurePolicy> { Rc::new(ChromeMeasurePolicy { margin }) });
     let resizer = chrome.resizer;

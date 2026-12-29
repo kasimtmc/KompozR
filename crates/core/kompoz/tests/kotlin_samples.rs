@@ -36,6 +36,7 @@ mod foundation {
     kompoz_file!("../kompoz-foundation/samples/style.kr");
     kompoz_file!("../kompoz-foundation/samples/text.kr");
     kompoz_file!("../kompoz-foundation/samples/tooltip.kr");
+    kompoz_file!("../kompoz-foundation/samples/window.kr");
 }
 
 mod lifecycle {

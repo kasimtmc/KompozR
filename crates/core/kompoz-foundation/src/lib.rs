@@ -201,7 +201,7 @@ pub mod prelude {
     // (stage 20, KompozR's own: an undecorated window's own resize handles and title bar buttons)
     pub use crate::window::WindowChromeModifiers;
     // (stage 20, KompozR's own: a window's own title bar, and what the window's own frame is now)
-    pub use crate::window::WindowTitleBar;
+    pub use crate::window::{WindowTitleBar, WindowTitleBarDefaults};
     pub use crate::{
         BackgroundModifiers, BitmapImage, BorderModifiers, Canvas, Image, KompozFoundationFlags, VectorImage,
     };

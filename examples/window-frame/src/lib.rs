@@ -2,7 +2,7 @@
 //! one — the Yurt desktop's sessions (`XDG_CURRENT_DESKTOP` naming `Yurt`), or wherever `KOMPOZ_OWN_FRAME=1` forces
 //! it (`KOMPOZ_OWN_FRAME=0` forces it off) —, with the system's frame everywhere else. One line asks for it,
 //! `Window(own_frame = true)`; KompozR's bar is above the content, or, with the switch on (or `FRAME_TABBED=1`), the
-//! content places its own (`WindowTitleBar`) in its theme and on its glass, tabs in its middle. Written in Rust
+//! content places its own (`WindowTitleBar`) in its theme, its tabs in the bar. Written in Rust
 //! ([`FrameWindow`]) and in Kotlin's syntax (`src/frame.kr`, read by `kompoz_file!`); the same window.
 
 #![allow(non_snake_case)]
@@ -33,14 +33,14 @@ pub fn FrameWindow(app: ApplicationScope, tabbed_at_first: bool) {
             let scheme = if is_system_in_dark_theme() { dark_color_scheme() } else { light_color_scheme() };
             let tabbed = tabbed.clone();
             MaterialTheme(
-                color_scheme = scheme.clone(),
+                color_scheme = scheme,
                 content = move || FrameContent(scheme.surface, scheme.on_surface, tabbed.clone()),
             );
         },
     );
 }
 
-/// The window's content on its glass: the content's own title bar while `tabbed` (its tabs in the bar's middle; above
+/// The window's content on its glass: the content's own title bar while `tabbed` (its tabs in the bar; above
 /// the content where the window has no frame of its own), what the frame is now, the switch.
 #[kompozable]
 fn FrameContent(surface: Color, on_surface: Color, tabbed: MutableState<bool>) {
@@ -55,6 +55,7 @@ fn FrameContent(surface: Color, on_surface: Color, tabbed: MutableState<bool>) {
             kompozable_block!({
                 let (tabs, selected) = (tabs.clone(), selected.clone());
                 Row(
+                    modifier = Modifier.padding_sides(start = 12.dp()),
                     horizontal_arrangement = Arrangement::spaced_by(6.dp()),
                     vertical_alignment = Alignment::CenterVertically,
                     content = move || {

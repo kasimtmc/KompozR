@@ -19,19 +19,15 @@
 //!
 //! While it is drawn the window is undecorated and transparent, its corners rounded by 12 dp (its `cornerRadius` or
 //! `frameStyle`'s where they give one) with a shadow around it (theirs where they give one), its backdrop kept; and
-//! KompozR draws a title bar 40 dp tall at its top ([`OWN_TITLE_BAR_HEIGHT`]: foundation's `WindowTitleBar`) — the
-//! app's icon and name at the start, the window's buttons at the end — above the content, unless the content places
-//! a `WindowTitleBar` of its own (in its theme, on its own ground, with its own items in the bar's middle: then
-//! that one is the bar). Maximized its corners are square and it has no shadow; full screen it has no bar.
+//! KompozR draws a title bar 40 dp tall at its top ([`OWN_TITLE_BAR_HEIGHT`]: foundation's `WindowTitleBar`) — part
+//! of the window's glass, the window's buttons at its end, no name or icon — above the content, unless the content
+//! places a `WindowTitleBar` of its own (in its theme, its own items in the bar: then that one is the bar); a hairline
+//! along the window's edge. Maximized its corners are square and it has no shadow or edge; full screen it has no bar.
 //! [`LocalWindowFrame`] tells the content what it got.
 
 use super::application::WindowPlacement;
-use crate::draw::Painter;
-use kompoz_graphics::Dp;
-use kompoz_runtime::{
-    KompozitionLocal, MutableState, mutable_confined_state_of, mutable_confined_state_of_with_policy,
-    never_equal_policy,
-};
+use kompoz_graphics::{Color, Dp};
+use kompoz_runtime::{KompozitionLocal, MutableState, mutable_confined_state_of};
 use std::fmt;
 use std::rc::Rc;
 
@@ -72,16 +68,16 @@ struct Inner {
     placement: MutableState<WindowPlacement>,
     can_minimize: MutableState<bool>,
     can_maximize: MutableState<bool>,
-    title: MutableState<String>,
-    icon: MutableState<Option<Rc<dyn Painter>>>,
+    /// The content color of the bar the content places (its edge drawn in a light tint of it); unspecified: none
+    /// placed, or the system theme's.
+    content_color: MutableState<Color>,
     /// How many title bars the content places itself (foundation's `WindowTitleBar`): KompozR's own above the content
     /// only while none.
     placed: MutableState<u32>,
 }
 
 /// What a window's own frame is now ([`LocalWindowFrame`]): whether it is drawn, whether its title bar is shown and
-/// how tall it is, and what the bar shows (the window's maximized state, the buttons the window manager has, the
-/// app's name and icon). Each a state, read as any state (a read recomposes as it changes). Clones are the same
+/// how tall it is, and what the bar shows (the window's maximized state, the buttons the window manager has). Each a state, read as any state (a read recomposes as it changes). Clones are the same
 /// window's.
 ///
 /// Kotlin: `WindowFrameInfo`
@@ -96,8 +92,7 @@ impl WindowFrameInfo {
             placement: mutable_confined_state_of(WindowPlacement::Floating),
             can_minimize: mutable_confined_state_of(true),
             can_maximize: mutable_confined_state_of(true),
-            title: mutable_confined_state_of(String::new()),
-            icon: mutable_confined_state_of_with_policy(None, never_equal_policy()),
+            content_color: mutable_confined_state_of(Color::Unspecified),
             placed: mutable_confined_state_of(0),
         }))
     }
@@ -147,20 +142,6 @@ impl WindowFrameInfo {
         self.0.can_maximize.get()
     }
 
-    /// The window's title: the app's name the bar shows.
-    ///
-    /// Kotlin: `title`
-    pub fn title(&self) -> String {
-        self.0.title.get()
-    }
-
-    /// The window's icon, else the app's (none: the bar shows no icon).
-    ///
-    /// Kotlin: `icon`
-    pub fn icon(&self) -> Option<Rc<dyn Painter>> {
-        self.0.icon.get()
-    }
-
     /// Whether the content places a title bar of its own (foundation's `WindowTitleBar`): KompozR's isn't drawn above
     /// it then.
     ///
@@ -177,15 +158,23 @@ impl WindowFrameInfo {
         self.0.placed.set(if placed { n + 1 } else { n.saturating_sub(1) });
     }
 
+    /// The content color of the title bar the content places (unspecified: none, or the system theme's): the
+    /// window's edge is drawn in a light tint of it.
+    #[doc(hidden)]
+    pub fn title_bar_content_color(&self) -> Color {
+        self.0.content_color.get()
+    }
+
+    /// The content's title bar's content color (foundation's `WindowTitleBar`, as it is composed).
+    #[doc(hidden)]
+    pub fn set_title_bar_content_color(&self, color: Color) {
+        if self.0.content_color.peek() != color {
+            self.0.content_color.set(color);
+        }
+    }
+
     /// What the window is now (the app core's, between frames): set where it changed.
-    pub fn update(
-        &self,
-        active: bool,
-        placement: WindowPlacement,
-        (can_minimize, can_maximize): (bool, bool),
-        title: &str,
-        icon: Option<Rc<dyn Painter>>,
-    ) {
+    pub fn update(&self, active: bool, placement: WindowPlacement, (can_minimize, can_maximize): (bool, bool)) {
         fn set<T: PartialEq + Clone + 'static>(state: &MutableState<T>, value: T) {
             if state.peek() != value {
                 state.set(value);
@@ -195,17 +184,6 @@ impl WindowFrameInfo {
         set(&self.0.placement, placement);
         set(&self.0.can_minimize, can_minimize);
         set(&self.0.can_maximize, can_maximize);
-        if self.0.title.peek() != title {
-            self.0.title.set(title.to_string());
-        }
-        let same = match (&self.0.icon.peek(), &icon) {
-            (None, None) => true,
-            (Some(a), Some(b)) => a.painter_eq(&**b),
-            _ => false,
-        };
-        if !same {
-            self.0.icon.set(icon);
-        }
     }
 }
 
@@ -269,14 +247,13 @@ mod tests {
         let info = WindowFrameInfo::new();
         assert!(!info.is_active() && !info.is_title_bar_shown());
         assert_eq!(info.title_bar_height(), Dp(0.0));
-        info.update(true, WindowPlacement::Floating, (true, false), "Tını", None);
+        info.update(true, WindowPlacement::Floating, (true, false));
         assert!(info.is_title_bar_shown() && !info.is_maximized());
         assert_eq!(info.title_bar_height(), OWN_TITLE_BAR_HEIGHT);
         assert!(info.can_minimize() && !info.can_maximize());
-        assert_eq!(info.title(), "Tını");
-        info.update(true, WindowPlacement::Maximized, (true, true), "Tını", None);
+        info.update(true, WindowPlacement::Maximized, (true, true));
         assert!(info.is_title_bar_shown() && info.is_maximized());
-        info.update(true, WindowPlacement::Fullscreen, (true, true), "Tını", None);
+        info.update(true, WindowPlacement::Fullscreen, (true, true));
         assert!(info.is_active() && !info.is_title_bar_shown());
         assert_eq!(info.title_bar_height(), Dp(0.0));
     }

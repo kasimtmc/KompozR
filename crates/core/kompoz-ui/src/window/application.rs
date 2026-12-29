@@ -1002,9 +1002,9 @@ pub fn window_layout_direction(locals: &KompozitionLocalContext, system: LayoutD
 /// (stage 20) `own_frame` (KompozR's) asks for the window's own frame where the desktop wants apps to draw one, the
 /// Yurt desktop's (`KOMPOZ_OWN_FRAME=1` or `0` forcing it on or off: [`own_frame`](super::own_frame)): the window
 /// undecorated and transparent, its corners rounded by 12 dp and a shadow around it unless its other parameters give
-/// their own, its backdrop kept, and KompozR's title bar at its top (foundation's `WindowTitleBar`: the app's icon
-/// and name, Minimize, Maximize and Close — Close its `on_close_request`); elsewhere nothing changes. Not for a
-/// `popup` or a `layer` (ignored there).
+/// their own, its backdrop kept, a thin light edge, and KompozR's title bar at its top (foundation's `WindowTitleBar`:
+/// part of the glass, Minimize, Maximize and Close at its end — Close its `on_close_request`); elsewhere nothing
+/// changes. Not for a `popup` or a `layer` (ignored there).
 /// `on_preview_key_event` and `on_key_event` see the window's keys before and after its focused path. Its menu bar:
 /// [`FrameWindowScope::MenuBar`].
 #[kompozable]

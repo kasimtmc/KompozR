@@ -390,9 +390,9 @@ pub fn main() -> ExitCode {
 
 Bazı masaüstleri her uygulamanın kendi çerçevesini çizmesini ister, böylece bütün pencereler aynı görünür: Yurt masaüstü böyledir. `Window(ownFrame = true)` (KompozR'ın kendi) bu çerçeveyi tek satırla ister; çerçeve yalnızca oturum istediğinde çizilir: `XDG_CURRENT_DESKTOP` (`:` ile ayrılmış bir liste) `Yurt` adını taşıdığında ya da denemek için `KOMPOZ_OWN_FRAME=1` onu zorladığında (`KOMPOZ_OWN_FRAME=0` Yurt'ta da kapatır). Başka her yerde pencere tam olarak öbür parametrelerinin dediğidir, sistemin çerçevesi ve başlık çubuğu da dahil; karar başka hiçbir şeye bakmaz (compositor'ın pencereyi süsleyip süslemeyeceğine de: çerçevesiz pencere başlık istemediği için iki başlık hiç görünmez).
 
-Çerçeve çizilirken pencere çerçevesiz ve saydamdır, köşeleri 12 dp yuvarlanır ve çevresinde yumuşak bir gölge olur (kendi `cornerRadius`, `shadow` ya da `frameStyle` bir değer veriyorsa onunki), `backdrop`'u korunur; büyütülünce köşeleri kare olur ve gölgesi kalkar, tam ekranda şeridi gizlenir. Kenarları onu her çerçevesiz pencere gibi yeniden boyutlandırır. KompozR tepesine, içeriğin üstüne 40 dp yüksekliğinde bir başlık şeridi çizer: başında uygulamanın simgesi (18 dp; pencerenin `icon`'u, yoksa uygulamanınki) ve pencerenin başlığı, sonunda Küçült, Büyüt (büyütülmüşken Geri al) ve Kapat; ince çizgili simgeler şeridin içerik rengiyle boyanır. Şeridin kendi zemini yoktur: pencerenin camının parçasıdır, altında ince bir ayraç vardır. İmlecin üstünde durduğu düğmede içerik renginin hafif bir katmanı çıkar (Kapat'ta yumuşak bir kırmızı); pencere etkin değilken ad ve düğmeler soluklaşır. Şeridin boş yerinden sürüklemek pencereyi taşır, çift tıklamak büyütür ya da eski boyuna döndürür (masaüstü başlık çubuğuna çift tıklamaya ne diyorsa o), ikincil düğme compositor'ın pencere menüsünü açar (Wayland'in `xdg_toplevel.show_window_menu`'sü; olmayan yerde hiçbir şey). Küçült ve Büyüt yalnızca pencere yöneticisi onları yapıyorsa görünür (compositor gönderdiğinde Wayland'in `xdg_toplevel.wm_capabilities`'i). Kapat, sistemin Kapat'ı gibi pencerenin `onCloseRequest`'ini çağırır: penceresi kapanınca tepside çalışmayı sürdüren bir uygulama yine sürdürür. Şeridin düğmeleri klavye odağını hiç almaz; ekran okuyucular onları adlarıyla, uygulamanın dilinde düğme olarak görür.
+Çerçeve çizilirken pencere çerçevesiz ve saydamdır, köşeleri 12 dp yuvarlanır ve çevresinde yumuşak bir gölge olur (kendi `cornerRadius`, `shadow` ya da `frameStyle` bir değer veriyorsa onunki), `backdrop`'u korunur, kenarında ince açık bir çizgi vardır (camın kenarı: şeridin içerik renginin açık bir tonu, köşeleri izler); büyütülünce köşeleri kare olur, gölgesi ve kenar çizgisi kalkar, tam ekranda şeridi gizlenir. Kenarları onu her çerçevesiz pencere gibi yeniden boyutlandırır. KompozR tepesine 40 dp yüksekliğinde bir başlık şeridi çizer, içerik onun altından başlar: ad ve simge yoktur, yalnızca sonunda Küçült, Büyüt (büyütülmüşken Geri al) ve Kapat durur; ince çizgili simgeler şeridin içerik rengiyle boyanır. Şerit pencerenin camının parçasıdır: kendi rengi ve ayracı yoktur, yalnızca dikkatle bakınca seçilen çok hafif bir gölgesi vardır (açık temada camın üstünde siyahın %4'ü, koyu temada %10'u). İmlecin üstünde durduğu düğmede içerik renginin hafif bir katmanı çıkar (Kapat'ta yumuşak bir kırmızı); pencere etkin değilken düğmeler soluklaşır. Şeridin boş yerinden sürüklemek pencereyi taşır, çift tıklamak büyütür ya da eski boyuna döndürür (masaüstü başlık çubuğuna çift tıklamaya ne diyorsa o), ikincil düğme compositor'ın pencere menüsünü açar (Wayland'in `xdg_toplevel.show_window_menu`'sü; olmayan yerde hiçbir şey). Küçült ve Büyüt yalnızca pencere yöneticisi onları yapıyorsa görünür (compositor gönderdiğinde Wayland'in `xdg_toplevel.wm_capabilities`'i). Kapat, sistemin Kapat'ı gibi pencerenin `onCloseRequest`'ini çağırır: penceresi kapanınca tepside çalışmayı sürdüren bir uygulama yine sürdürür. Şeridin düğmeleri klavye odağını hiç almaz; ekran okuyucular onları adlarıyla, uygulamanın dilinde düğme olarak görür.
 
-`WindowTitleBar(modifier, contentColor, content)` (foundation, KompozR'ın kendi) bu şerittir. İçerik onu tepesine koyarsa pencerenin şeridi odur ve KompozR içeriğin üstüne kendininkini çizmez: uygulamanın temasında (`contentColor = LocalContentColor.current`; belirtilmezse sistem temasının yazı rengi), uygulamanın kendi camının üstünde, `content` de simgeden sonra başlığın yerinde (bir sekme satırı: öğelerinin arasındaki boşluklar yine pencereyi taşır). Pencerenin kendi çerçevesi yokken hiçbir şey çizmez; aynı içerik her yerde çalışır. `LocalWindowFrame.current` içeriğe ne olduğunu söyler: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp; gösterilmezken 0), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
+`WindowTitleBar(modifier, contentColor, tint, content)` (foundation, KompozR'ın kendi) bu şerittir. İçerik onu tepesine koyarsa pencerenin şeridi odur ve KompozR içeriğin üstüne kendininkini çizmez: uygulamanın temasında (`contentColor = LocalContentColor.current`; belirtilmezse sistem temasının yazı rengi; pencerenin kenar çizgisi de onu izler), gölgesi `tint` (belirtilmezse `WindowTitleBarDefaults.tint(contentColor)`: `LightTint` ya da `DarkTint`), `content` de şeridin başından başlar: bir sekme satırı, uygulamanın kendi boşluğunun koyduğu yerden (Raf'ın sekmeleri ana alanla aynı hizadan başlar, kenar çubuğunun üstü boş cam kalır); öğelerinin arasındaki boşluklar yine pencereyi taşır. `content` yoksa şerit boş camdır. Pencerenin kendi çerçevesi yokken hiçbir şey çizmez; aynı içerik her yerde çalışır. `LocalWindowFrame.current` içeriğe ne olduğunu söyler: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp; gösterilmezken 0), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
 
 <!-- example: kr/platform/own_frame.kr -->
 ```kotlin
@@ -420,8 +420,9 @@ fun ApplicationScope.Player() {
     }
 }
 
-// A file manager placing the bar itself: in its theme, on its own glass, its tabs in the bar's middle; where the
-// window has no frame of its own (outside Yurt) the bar is nothing and the tabs stay above the content.
+// A file manager placing the bar itself, in its theme: its tabs in the bar, lined up with its main area (the glass
+// above its side bar left empty), its panels below the bar; where the window has no frame of its own (outside Yurt)
+// the bar is nothing and the tabs stay above the content.
 @Kompozable
 fun ApplicationScope.Files() {
     Window(
@@ -436,16 +437,22 @@ fun ApplicationScope.Files() {
             val frame = LocalWindowFrame.current
             var selected by remember { mutableStateOf(0) }
             val tabs: @Kompozable () -> Unit = {
-                Row {
+                Row(Modifier.padding(start = 200.dp)) {
                     listOf("Home", "Downloads").forEachIndexed { i, name ->
                         FilterChip(selected = i == selected, onClick = { selected = i }, label = { Text(name) })
                     }
                 }
             }
-            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.75f))) {
+            val panel = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+            Column(Modifier.fillMaxSize()) {
                 WindowTitleBar(contentColor = MaterialTheme.colorScheme.onSurface, content = tabs)
                 if (!frame.isTitleBarShown) tabs()
-                Text(if (selected == 0) "Home" else "Downloads", Modifier.padding(16.dp))
+                Row(Modifier.fillMaxSize().padding(8.dp)) {
+                    Box(Modifier.width(192.dp).fillMaxHeight().background(panel, RoundedCornerShape(12.dp)))
+                    Box(Modifier.padding(start = 8.dp).fillMaxSize().background(panel, RoundedCornerShape(12.dp))) {
+                        Text(if (selected == 0) "Home" else "Downloads", Modifier.padding(16.dp))
+                    }
+                }
             }
         }
     }
@@ -471,8 +478,9 @@ pub fn Player(app: ApplicationScope) {
     );
 }
 
-// A file manager placing the bar itself: in its theme, on its own glass, its tabs in the bar's middle; where the
-// window has no frame of its own (outside Yurt) the bar is nothing and the tabs stay above the content.
+// A file manager placing the bar itself, in its theme: its tabs in the bar, lined up with its main area (the glass
+// above its side bar left empty), its panels below the bar; where the window has no frame of its own (outside Yurt)
+// the bar is nothing and the tabs stay above the content.
 #[kompozable]
 pub fn Files(app: ApplicationScope) {
     Window(
@@ -496,34 +504,53 @@ fn FilesContent() {
             let selected = selected.clone();
             kompozable_block!({
                 let selected = selected.clone();
-                Row(content = move || {
-                    for (i, name) in ["Home", "Downloads"].into_iter().enumerate() {
-                        let on = selected.clone();
-                        FilterChip(
-                            selected = selected.get() == i,
-                            on_click = move || on.set(i),
-                            label = move || Text(name),
-                        );
-                    }
-                });
+                Row(
+                    modifier = Modifier.padding_sides(start = 200.dp()),
+                    content = move || {
+                        for (i, name) in ["Home", "Downloads"].into_iter().enumerate() {
+                            let on = selected.clone();
+                            FilterChip(
+                                selected = selected.get() == i,
+                                on_click = move || on.set(i),
+                                label = move || Text(name),
+                            );
+                        }
+                    },
+                );
             });
         })
     };
     let colors = MaterialTheme::color_scheme();
+    let panel = colors.surface.copy(alpha = 0.6);
     Column(
-        modifier = Modifier.fill_max_size().background(colors.surface.copy(alpha = 0.75)),
+        modifier = Modifier.fill_max_size(),
         content = move || {
             WindowTitleBar(content_color = colors.on_surface, content = Some(tabs.clone()));
             if !frame.is_title_bar_shown() {
                 tabs();
             }
-            Text(if selected.get() == 0 { "Home" } else { "Downloads" }, modifier = Modifier.padding(16.dp()));
+            let selected = selected.clone();
+            Row(
+                modifier = Modifier.fill_max_size().padding(8.dp()),
+                content = move || {
+                    let round = RoundedCornerShape(12.dp());
+                    Box(modifier = Modifier.width(192.dp()).fill_max_height().background_with(panel, round.clone()));
+                    let selected = selected.clone();
+                    Box(
+                        modifier = Modifier.padding_sides(start = 8.dp()).fill_max_size().background_with(panel, round),
+                        content = move || {
+                            let page = if selected.get() == 0 { "Home" } else { "Downloads" };
+                            Text(page, modifier = Modifier.padding(16.dp()));
+                        },
+                    );
+                },
+            );
         },
     );
 }
 ```
 
-Rust'taki adlar: `Window(own_frame = true)`, `WindowTitleBar(modifier, content_color, content: Option<Rc<dyn Fn()>>)`, `LocalWindowFrame` (bir `WindowFrameInfo`: `is_active()`, `is_title_bar_shown()`, `title_bar_height()`, `is_maximized()`, `can_minimize()`, `can_maximize()`, `is_title_bar_placed_by_content()`), `own_frame_wanted(force, desktops)` (ortamın değerlerine göre karar), `OWN_FRAME_ENV`. `WindowProperties::own_frame` pencerenin çerçeveyi çizip çizmediğini söyler. Kendi platformunu yazan, pencere yöneticisinin hangi düğmeleri yaptığını `Platform::window_capabilities` ile bildirir. `examples/window-frame` örneği iki biçimi de gösterir (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`). Her platformun ne yaptığı docs/limits.tr.md'dedir.
+Rust'taki adlar: `Window(own_frame = true)`, `WindowTitleBar(modifier, content_color, tint, content: Option<Rc<dyn Fn()>>)`, `WindowTitleBarDefaults` (`Height`, `LightTint`, `DarkTint`, `tint(content_color)`, `edge_color(content_color)`), `LocalWindowFrame` (bir `WindowFrameInfo`: `is_active()`, `is_title_bar_shown()`, `title_bar_height()`, `is_maximized()`, `can_minimize()`, `can_maximize()`, `is_title_bar_placed_by_content()`), `own_frame_wanted(force, desktops)` (ortamın değerlerine göre karar), `OWN_FRAME_ENV`. `WindowProperties::own_frame` pencerenin çerçeveyi çizip çizmediğini söyler. Kendi platformunu yazan, pencere yöneticisinin hangi düğmeleri yaptığını `Platform::window_capabilities` ile bildirir. `examples/window-frame` örneği iki biçimi de gösterir (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`). Her platformun ne yaptığı docs/limits.tr.md'dedir.
 
 ## Katman pencereleri: paneller ve başlatıcılar
 

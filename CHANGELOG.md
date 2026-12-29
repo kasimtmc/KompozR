@@ -13,15 +13,17 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   undecorated and transparent, rounded by 12 dp with a soft shadow (its own `cornerRadius`, `shadow`, `frameStyle`
   where they give one), its backdrop kept; square and without a shadow maximized, without a bar full screen; resized
   from its edges as before.
-- KompozR draws a title bar 40 dp tall above the content: the app's icon (18 dp) and name at its start, Minimize,
-  Maximize/Restore and Close at its end (thin line glyphs; a faint overlay under the pointer, Close's a soft red; dimmed
-  while the window isn't focused), on the window's glass with a thin divider. Its empty part drags the window, a double
+- KompozR draws a title bar 40 dp tall above the content: no name or icon, Minimize, Maximize/Restore and Close at its
+  end (thin line glyphs; a faint overlay under the pointer, Close's a soft red; dimmed while the window isn't
+  focused), part of the window's glass (no color or divider of its own, a faint shade: black at 4%, 10% in a dark
+  theme); a thin light line along the window's edge, none maximized. Its empty part drags the window, a double
   click maximizes or restores it, the secondary button opens the compositor's window menu; Minimize and Maximize follow
   Wayland's `xdg_toplevel.wm_capabilities`; Close calls `on_close_request`; its buttons never take the keyboard's focus
   and are buttons with names to screen readers.
-- foundation's `WindowTitleBar(modifier, content_color, content)` is that bar: placed by the content at its top (in the
-  app's theme, on its own glass, tabs in its middle) it is the window's bar and KompozR draws none above the content;
-  it is nothing where the window has no frame of its own. `LocalWindowFrame` (`WindowFrameInfo`: `is_active`,
+- foundation's `WindowTitleBar(modifier, content_color, tint, content)` is that bar: placed by the content at its top
+  (in the app's theme, its items from the bar's start where the app's padding puts them, empty glass without them) it
+  is the window's bar and KompozR draws none above the content; it is nothing where the window has no frame of its
+  own. `WindowTitleBarDefaults` (`Height`, `LightTint`, `DarkTint`, `tint`, `edge_color`) holds its defaults. `LocalWindowFrame` (`WindowFrameInfo`: `is_active`,
   `is_title_bar_shown`, `title_bar_height`, `is_maximized`, `can_minimize`, `can_maximize`,
   `is_title_bar_placed_by_content`) tells the content what it got. `own_frame_wanted`, `own_frame_wanted_here`,
   `own_frame_applied`, `OWN_FRAME_ENV`, `OWN_TITLE_BAR_HEIGHT`, `OWN_FRAME_CORNER_RADIUS` in kompoz-ui;

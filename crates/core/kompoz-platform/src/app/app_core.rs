@@ -2991,8 +2991,7 @@ impl<P: Platform> AppCore<P> {
         let p = request.properties();
         let active = p.own_frame && self.pip.is_none();
         let placement = self.platform.window_placement().unwrap_or_else(|| request.state().peek().0);
-        let icon = p.icon.clone().or_else(kompoz_ui::window::current_app_icon_painter);
-        self.frame.update(active, placement, self.platform.window_capabilities(), &p.title, icon);
+        self.frame.update(active, placement, self.platform.window_capabilities());
     }
 
     /// A `Window`'s title, state and parameters as its request has them now, given to the platform where they

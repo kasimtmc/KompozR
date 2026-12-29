@@ -240,6 +240,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("counter", &[Linux, Windows, Macos]),
     ("counter-kotlin", &[Linux, Windows, Macos]),
     ("layer-panel", &[Linux, Windows, Macos]),
+    ("window-frame", &[Linux, Windows, Macos]),
     ("showcase", &[Linux, Windows, Macos, Android, Web]),
     ("filekit", &[Android]),
     ("videowindow", &[Android]),
@@ -295,8 +296,17 @@ const MIRI: &[&str] = &[
     "kompoz-cpus",
 ];
 /// The umbrella with every feature (every library) and the examples, each alone.
-const FEATURES: &[&str] =
-    &["kompoz", "counter", "counter-kotlin", "layer-panel", "filekit", "videowindow", "webview", "showcase"];
+const FEATURES: &[&str] = &[
+    "kompoz",
+    "counter",
+    "counter-kotlin",
+    "layer-panel",
+    "window-frame",
+    "filekit",
+    "videowindow",
+    "webview",
+    "showcase",
+];
 const NATIVE_LAYER_SCRIPT: &str = "scripts/check-native-layer.py";
 const WINDOWS_CLEAR_DESKTOP: &str = "scripts/windows-clear-desktop.ps1";
 /// The crates with shaders of their own (`shaders/*.slang`, compiled by `cargo xtask shaders`): the renderer's and

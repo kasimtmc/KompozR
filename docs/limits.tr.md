@@ -1787,10 +1787,12 @@ compositor'da denenmedi: birim ve başsız testler kararı, şeridin yerleşimin
 onun altına yerleştiğini doğrular; `XDG_CURRENT_DESKTOP=Yurt` ile iç içe bir cosmic-comp'ta (ve KDE'nin değişmediği)
 elle denenmesi gerekiyor.
 
-- İçerik kendi şeridini koymadığında KompozR'ın içeriğin üstüne çizdiği şeridin kendi zemini yoktur, renkleri sistem
-  temasınındır (açık ya da koyu, sistemin paleti): uygulamanın içeriğinde çizdiği bir zeminin üstünde yalnızca
-  pencerenin arka planını gösterir. Uygulamanın kendi teması (`LocalContentColor`) ve camı için içerik
-  `WindowTitleBar`'ı kendisi koyar (`contentColor = LocalContentColor.current`).
+- Şeridin kendi zemini yoktur: pencerenin camıdır (arka planı), üstünde çok hafif bir gölge vardır
+  (`WindowTitleBarDefaults.LightTint`, siyahın %4'ü; içerik rengi açıksa `DarkTint`, %10'u), içerik onun altından
+  başlar. İçerik kendi şeridini koymadığında KompozR'ın çizdiği şerit sistem temasının renklerini alır (açık ya da
+  koyu, sistemin paleti), uygulamanınkini değil: uygulamanın teması (`LocalContentColor`) için içerik `WindowTitleBar`'ı
+  kendisi koyar (`contentColor = LocalContentColor.current`). Pencerenin kenarındaki ince açık çizgiyi compositor
+  değil KompozR çizer, pencerenin şeklinin içine (tek aygıt pikseli kalınlığında).
 - `singleWindowApplication`'ın `ownFrame` parametresi yok: `application { }` içindeki bir `Window`'un var.
 - Wayland: Küçült ve Büyüt yalnızca compositor `xdg_toplevel.wm_capabilities` gönderdiğinde gizlenir (xdg-shell 5.
   sürümden sonra); pencere menüsü compositor'ın `show_window_menu`'südür (onu yok sayan yerde hiçbir şey). Çift

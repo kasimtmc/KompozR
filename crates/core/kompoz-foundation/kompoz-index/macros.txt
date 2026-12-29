@@ -544,7 +544,7 @@ kompoz-foundation/text_input kompozable ModelField rr crates/core/kompoz-foundat
 * super OverscrollModifierElement - ModifierNodeElement
 * super OverscrollModifierNode - ModifierNode
 * kompozable OwnTitleBarButton rrrr crates/core/kompoz-foundation/src/window/title_bar.rs
-* kompozable OwnTitleBarRow rrrr crates/core/kompoz-foundation/src/window/title_bar.rs
+* kompozable OwnTitleBarRow rrrrr crates/core/kompoz-foundation/src/window/title_bar.rs
 * kompozable OwnWindowTitleBar r crates/core/kompoz-foundation/src/window/title_bar.rs
 * super PaddingElement - ModifierNodeElement
 * super PaddingNode - LayoutModifierNode
@@ -862,7 +862,7 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/core/kompo
 * method WindowDraggableArea dd crates/core/kompoz-foundation/src/window.rs FrameWindowScope as WindowDraggableAreaScope
 * method-lambdas WindowDraggableArea 2/1:content:F0 crates/core/kompoz-foundation/src/window.rs FrameWindowScope as WindowDraggableAreaScope
 * fn WindowInsets dddd crates/core/kompoz-foundation/src/layout/window_insets.rs
-* kompozable WindowTitleBar ddd crates/core/kompoz-foundation/src/window/title_bar.rs
+* kompozable WindowTitleBar dddd crates/core/kompoz-foundation/src/window/title_bar.rs
 * super WithAlignmentLineBlockElement - ModifierNodeElement
 * super WithAlignmentLineBlockNode - ModifierNode
 * super WithAlignmentLineBlockNode - ParentDataModifierNode

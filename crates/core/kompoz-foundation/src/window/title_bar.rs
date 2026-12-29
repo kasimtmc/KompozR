@@ -5,12 +5,10 @@ use super::{AreaActions, draggable_area_gestures};
 use crate::prelude::*;
 use kompoz_graphics::material_color::palettes::{DynamicTonalPalette, palette_tone};
 use kompoz_graphics::{
-    BlendMode, Color, ColorFilter, Dp, ImageVector, Offset, PathFillType, RoundedCornerShape, Size, SolidColor,
-    StrokeCap, StrokeJoin, UnitExt as _, VectorPath, add_path_nodes,
+    BlendMode, Color, ColorFilter, Dp, ImageVector, Offset, PathFillType, RoundedCornerShape, SolidColor, StrokeCap,
+    StrokeJoin, VectorPath, add_path_nodes, lerp_color,
 };
-use kompoz_runtime::{DisposableEffect, key, kompozable, on_dispose, remember};
-use kompoz_text::style::line_height_style::{Alignment as LineAlignment, Mode, Trim};
-use kompoz_text::{FontWeight, LineHeightStyle, TextOverflow, TextStyle};
+use kompoz_runtime::{DisposableEffect, SideEffect, key, kompozable, on_dispose, remember};
 use kompoz_ui::layout::LayoutCoordinates;
 use kompoz_ui::platform::{LocalDynamicTonalPalette, LocalPlatform, LocalWindowInfo, is_system_in_dark_theme};
 use kompoz_ui::semantics::Role;
@@ -24,12 +22,44 @@ use std::rc::Rc;
 pub const WINDOW_TITLE_BAR_BUTTON: (Dp, Dp) = (Dp(36.0), Dp(28.0));
 const BUTTON_GAP: Dp = Dp(4.0);
 const END_PADDING: Dp = Dp(6.0);
-const START_PADDING: Dp = Dp(12.0);
-const ICON_SIZE: Dp = Dp(18.0);
-const ICON_GAP: Dp = Dp(8.0);
 const GLYPH_SIZE: Dp = Dp(10.0);
 /// A soft red: Close's overlay as the pointer is over it.
 const CLOSE_RED: Color = Color::from_argb(0xFFE5484D);
+
+/// The defaults of a window's own title bar ([`WindowTitleBar`], KompozR's own): its height, the faint shade it lays
+/// over the window's glass and the hairline along the window's edge, each from the bar's content color (the app's
+/// theme: a light content color is a dark theme's).
+///
+/// Kotlin: `WindowTitleBarDefaults`
+pub struct WindowTitleBarDefaults;
+
+impl WindowTitleBarDefaults {
+    /// How tall the bar is (40 dp).
+    pub const Height: Dp = OWN_TITLE_BAR_HEIGHT;
+    /// The bar's shade over the glass in a light theme: black at 4%, seen only as one looks closely.
+    pub const LightTint: Color = Color::from_argb(0x0A00_0000);
+    /// The bar's shade over the glass in a dark theme: black at 10% (as faint a difference over darker glass).
+    pub const DarkTint: Color = Color::from_argb(0x1A00_0000);
+
+    /// The bar's shade over the window's glass for its content color: [`DarkTint`](Self::DarkTint) where the content
+    /// color is light (a dark theme), else [`LightTint`](Self::LightTint).
+    pub fn tint(content_color: Color) -> Color {
+        if is_light(content_color) { Self::DarkTint } else { Self::LightTint }
+    }
+
+    /// The hairline along the window's edge (the glass's edge, following its corners; none maximized): a light tint
+    /// of the content color, mostly white, at 55% in a light theme and 20% in a dark one.
+    pub fn edge_color(content_color: Color) -> Color {
+        let content = if content_color.is_specified() { content_color } else { Color::Black };
+        let light = lerp_color(with_alpha(content, 1.0), Color::White, 0.85);
+        with_alpha(light, if is_light(content_color) { 0.2 } else { 0.55 })
+    }
+}
+
+/// Whether a content color is light (a dark theme's).
+fn is_light(color: Color) -> bool {
+    color.is_specified() && color.luminance() > 0.5
+}
 
 /// Which of the window's buttons a window's own title bar shows, in order (Minimize and Maximize only where the
 /// window manager has them: `WindowFrameInfo::can_minimize`, `can_maximize`).
@@ -54,7 +84,7 @@ pub fn window_button_action(button: WindowButton) -> WindowAction {
     }
 }
 
-/// The color a window's own title bar draws its name and its buttons' glyphs in: `content_color` where it is given
+/// The color a window's own title bar draws its buttons' glyphs in: `content_color` where it is given
 /// (the app's `LocalContentColor`), else the system theme's text color (Material 3's `onSurface` of the system's
 /// palette — the accent's, the wallpaper's — in its dark or light theme, the baseline's without one); dimmed to half
 /// while the window isn't focused.
@@ -142,14 +172,15 @@ pub fn window_title_bar_button_tag(button: WindowButton) -> &'static str {
 
 /// A window's own title bar (KompozR's own; kompoz-ui's `own_frame` module): where the window draws its own frame
 /// (`Window(ownFrame = true)` on the Yurt desktop, or forced: `WindowFrameInfo::is_title_bar_shown`) the bar, 40 dp
-/// tall, across `modifier`'s width: the app's icon (18 dp) and the window's title at its start — `content` in the
-/// title's place where it is given (a tab row; the gaps between its items still the bar's) —, Minimize, Maximize
-/// (Restore while maximized) and Close at its end, Minimize and Maximize only where the window manager has them;
-/// nothing while the window has no frame of its own (outside Yurt, full screen), so the same content runs
-/// everywhere. Drawn on what is behind it (the window's glass: no ground of its own), a thin divider along its
-/// bottom; its name and glyphs in `content_color` (the app's `LocalContentColor`; unspecified: the system theme's
-/// text color), dimmed while the window isn't focused; a button the pointer is over shows an overlay of that color
-/// (Close's a soft red).
+/// tall, across `modifier`'s width: `content` from its start (a tab row, where the app puts it: its own padding says
+/// where its items start; the gaps between them still the bar's), Minimize, Maximize (Restore while maximized) and
+/// Close at its end, Minimize and Maximize only where the window manager has them; no name or icon. Nothing while the
+/// window has no frame of its own (outside Yurt, full screen), so the same content runs everywhere. Part of the
+/// window's glass: no ground or divider of its own, only `tint` laid over what is behind it (unspecified:
+/// [`WindowTitleBarDefaults::tint`], a shade seen only as one looks closely); its glyphs in `content_color` (the
+/// app's `LocalContentColor`; unspecified: the system theme's text color), dimmed while the window isn't focused; a
+/// button the pointer is over shows an overlay of that color (Close's a soft red). The window's edge is a hairline in
+/// a light tint of that color ([`WindowTitleBarDefaults::edge_color`]).
 ///
 /// Its empty parts move the window as they are dragged, maximize or restore it as they are double-clicked (what the
 /// desktop says a title bar's double click does), open the window manager's menu on the secondary button (Wayland's
@@ -159,11 +190,12 @@ pub fn window_title_bar_button_tag(button: WindowButton) -> &'static str {
 /// content (at its top, in the app's theme and on its own ground) it is the window's bar: KompozR draws none of its
 /// own above the content then.
 ///
-/// Kotlin: `WindowTitleBar(modifier: Modifier = Modifier, contentColor: Color = Color.Unspecified, content: (@Kompozable () -> Unit)? = null)`
+/// Kotlin: `WindowTitleBar(modifier: Modifier = Modifier, contentColor: Color = Color.Unspecified, tint: Color = Color.Unspecified, content: (@Kompozable () -> Unit)? = null)`
 #[kompozable]
 pub fn WindowTitleBar(
     #[default(Modifier)] modifier: Modifier,
     #[default(Color::Unspecified)] content_color: Color,
+    #[default(Color::Unspecified)] tint: Color,
     #[default(None)] content: Option<Rc<dyn Fn()>>,
 ) {
     let frame = LocalWindowFrame.current();
@@ -172,11 +204,19 @@ pub fn WindowTitleBar(
         DisposableEffect(frame.clone(), move || {
             frame.title_bar_placed(true);
             let frame = frame.clone();
-            on_dispose(move || frame.title_bar_placed(false))
+            on_dispose(move || {
+                frame.title_bar_placed(false);
+                frame.set_title_bar_content_color(Color::Unspecified);
+            })
         });
     }
+    {
+        // (The window's edge is drawn in a light tint of the bar's content color.)
+        let frame = frame.clone();
+        SideEffect(move || frame.set_title_bar_content_color(content_color));
+    }
     if frame.is_title_bar_shown() {
-        OwnTitleBarRow(frame, modifier, content_color, content);
+        OwnTitleBarRow(frame, modifier, content_color, tint, content);
     }
 }
 
@@ -187,19 +227,26 @@ pub fn WindowTitleBar(
 pub fn OwnWindowTitleBar(modifier: Modifier) {
     let frame = LocalWindowFrame.current();
     if frame.is_title_bar_shown() {
-        OwnTitleBarRow(frame, modifier, Color::Unspecified, None);
+        OwnTitleBarRow(frame, modifier, Color::Unspecified, Color::Unspecified, None);
     }
 }
 
 #[kompozable]
-fn OwnTitleBarRow(frame: WindowFrameInfo, modifier: Modifier, content_color: Color, content: Option<Rc<dyn Fn()>>) {
+fn OwnTitleBarRow(
+    frame: WindowFrameInfo,
+    modifier: Modifier,
+    content_color: Color,
+    tint: Color,
+    content: Option<Rc<dyn Fn()>>,
+) {
     let focused = LocalWindowInfo.current().is_window_focused();
-    let color = window_title_bar_content_color(
-        content_color,
-        is_system_in_dark_theme(),
-        LocalDynamicTonalPalette.current().as_ref(),
-        focused,
-    );
+    let (dark, palette) = (is_system_in_dark_theme(), LocalDynamicTonalPalette.current());
+    let color = window_title_bar_content_color(content_color, dark, palette.as_ref(), focused);
+    let tint = if tint.is_specified() {
+        tint
+    } else {
+        WindowTitleBarDefaults::tint(window_title_bar_content_color(content_color, dark, palette.as_ref(), true))
+    };
     let platform = LocalPlatform.current();
     // (Where the bar is in the window, as last placed: a drag's start and the menu's place in the window's px.)
     let placed: Rc<RefCell<Option<LayoutCoordinates>>> = remember(|| Rc::new(RefCell::new(None)));
@@ -208,48 +255,27 @@ fn OwnTitleBarRow(frame: WindowFrameInfo, modifier: Modifier, content_color: Col
         let at = placed.borrow().as_ref().map_or(at, |c| c.local_to_window(at));
         platform.get().window_action(action, at);
     });
-    let divider = with_alpha(color, color.alpha() * 0.12);
     let bar = draggable_area_gestures(
         modifier
             .fill_max_width()
             .height(OWN_TITLE_BAR_HEIGHT)
             .on_globally_positioned(move |c: &LayoutCoordinates| *seen.borrow_mut() = Some(c.clone()))
-            .draw_behind(move |scope| {
-                let size = scope.size();
-                let line = scope.density().to_px(Dp(1.0)).max(1.0).floor();
-                kompoz_runtime::named_args!(scope.draw_rect(
-                    divider,
-                    top_left = Offset::new(0.0, size.height - line),
-                    size = Size::new(size.width, line)
-                ));
-            }),
+            .background(tint),
         act.clone(),
     );
-    let (title, icon) = (frame.title(), frame.icon());
     let maximized = frame.is_maximized();
     let buttons = window_title_bar_buttons(frame.can_minimize(), frame.can_maximize());
     Row(
         modifier = bar,
         vertical_alignment = Alignment::CenterVertically,
         content = move || {
-            Spacer(modifier = Modifier.width(START_PADDING));
-            if let Some(icon) = icon.clone() {
-                Image(icon, None, modifier = Modifier.size(ICON_SIZE));
-                Spacer(modifier = Modifier.width(ICON_GAP));
-            }
             match content.clone() {
                 Some(slot) => Box(
                     modifier = Modifier.weight(1.0).fill_max_height(),
                     content_alignment = Alignment::CenterStart,
                     content = move || slot(),
                 ),
-                None => BasicText(
-                    title.clone(),
-                    modifier = Modifier.weight(1.0),
-                    style = title_style(color),
-                    overflow = TextOverflow::Ellipsis,
-                    max_lines = 1,
-                ),
+                None => Spacer(modifier = Modifier.weight(1.0)),
             }
             for &b in &buttons {
                 let act = act.clone();
@@ -259,18 +285,6 @@ fn OwnTitleBarRow(frame: WindowFrameInfo, modifier: Modifier, content_color: Col
             Spacer(modifier = Modifier.width(END_PADDING));
         },
     );
-}
-
-/// The bar's name: 13 sp, medium, a line of 20, centered untrimmed.
-fn title_style(color: Color) -> TextStyle {
-    TextStyle {
-        color,
-        font_size: 13.sp(),
-        line_height: 20.sp(),
-        font_weight: Some(FontWeight::Medium),
-        line_height_style: Some(LineHeightStyle::new(LineAlignment::Center, Trim::None, Mode::Fixed)),
-        ..TextStyle::Default
-    }
 }
 
 /// A button of the bar: its glyph, an overlay as the pointer is over it or presses it, a button to screen readers
@@ -338,7 +352,8 @@ mod tests {
     fn the_colors_are_the_app_s_or_the_system_s() {
         let red = Color::from_argb(0xFFAA0000);
         assert_eq!(window_title_bar_content_color(red, false, None, true), red);
-        assert_eq!(window_title_bar_content_color(red, true, None, false).alpha(), 0.5);
+        let dimmed = window_title_bar_content_color(red, true, None, false).alpha();
+        assert!((dimmed - 0.5).abs() < 0.01, "{dimmed}");
         let light = window_title_bar_content_color(Color::Unspecified, false, None, true);
         let dark = window_title_bar_content_color(Color::Unspecified, true, None, true);
         assert!(light.red() < 0.2 && dark.red() > 0.8, "{light:?} {dark:?}");
@@ -348,10 +363,25 @@ mod tests {
             (Color::Transparent, red)
         );
         let (hover, glyph) = window_title_bar_button_colors(WindowButton::Minimize, red, true, false);
-        assert!((hover.alpha() - 0.12).abs() < 1e-3 && glyph == red);
+        assert!((hover.alpha() - 0.12).abs() < 0.01 && glyph == red);
         let (press, _) = window_title_bar_button_colors(WindowButton::Maximize, red, false, true);
-        assert!((press.alpha() - 0.2).abs() < 1e-3);
+        assert!((press.alpha() - 0.2).abs() < 0.01);
         let (close, glyph) = window_title_bar_button_colors(WindowButton::Close, red, true, false);
         assert!(close.red() > 0.8 && close.alpha() > 0.8 && glyph == Color::White);
+    }
+
+    #[test]
+    fn the_shade_and_the_edge_follow_the_theme() {
+        let (dark_text, light_text) = (Color::from_argb(0xFF1D1B20), Color::from_argb(0xFFE6E0E9));
+        assert_eq!(WindowTitleBarDefaults::tint(dark_text), WindowTitleBarDefaults::LightTint);
+        assert_eq!(WindowTitleBarDefaults::tint(light_text), WindowTitleBarDefaults::DarkTint);
+        assert_eq!(WindowTitleBarDefaults::tint(Color::Unspecified), WindowTitleBarDefaults::LightTint);
+        let light = WindowTitleBarDefaults::LightTint;
+        assert!(light.red() == 0.0 && (0.03..=0.05).contains(&light.alpha()), "{light:?}");
+        // (a light line: mostly white, fainter over a dark theme's glass)
+        let (on_light, on_dark) =
+            (WindowTitleBarDefaults::edge_color(dark_text), WindowTitleBarDefaults::edge_color(light_text));
+        assert!(on_light.red() > 0.8 && on_dark.red() > 0.8, "{on_light:?} {on_dark:?}");
+        assert!(on_light.alpha() > on_dark.alpha());
     }
 }

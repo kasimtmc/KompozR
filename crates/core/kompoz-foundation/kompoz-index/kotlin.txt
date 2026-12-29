@@ -305,6 +305,7 @@ item	DELETE_TO_LINE_END	DELETE_TO_LINE_END	Variant	text::key_mapping	KeyCommand	
 item	DESELECT	DESELECT	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	DOWN	DOWN	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	DarkDefaultContextMenuRepresentation	DarkDefaultContextMenuRepresentation	Value	context_menu			None	DefaultContextMenuRepresentation	REACHABLE
+item	DarkTint	DarkTint	Constant	window::title_bar	WindowTitleBarDefaults		None	Color	
 item	DeadKeyCombiner	new	Function	text::dead_key_combiner	DeadKeyCombiner		None	DeadKeyCombiner	
 item	DecayAnimationSpec	DecayAnimationSpec	Function	gestures::anchored_draggable	AnchoredDraggableDefaults		None	Arc<dyn DecayAnimationSpec<f32>>	
 item	Default	Default	Constant	gestures::desktop_scroll	DesktopScrollConfig		None	DesktopScrollConfig	
@@ -463,6 +464,7 @@ param	handle_reference_point	handleReferencePoint	Alignment	none		0
 param	position_provider	positionProvider	OffsetProvider	none		0
 item	HandleWidth	HandleWidth	Value	text::selection::handles			None	Dp	
 item	HandwritingPointerIcon	HandwritingPointerIcon	Value	text::handwriting			None	PointerIcon	REACHABLE
+item	Height	Height	Constant	window::title_bar	WindowTitleBarDefaults		None	Dp	
 item	Hidden	Hidden	Constant	text::input::internal::selection::text_field_handle_state	TextFieldHandleState		None	TextFieldHandleState	
 item	Hidden	Hidden	Variant	text::input::text_obfuscation_mode	TextObfuscationMode		None	TextObfuscationMode	
 item	HideDisabledMenuItems	HideDisabledMenuItems	Constant	text::context_menu_area	dyn TextContextMenu		None	BasicTextContextMenu	REACHABLE
@@ -700,6 +702,7 @@ param	text_delegate	textDelegate	TextDelegate	none		0
 param	recompose_scope	recomposeScope	MutableState<u64>	none		0
 param	keyboard_controller	keyboardController	Option<SoftwareKeyboardController>	none		0
 item	LightDefaultContextMenuRepresentation	LightDefaultContextMenuRepresentation	Value	context_menu			None	DefaultContextMenuRepresentation	REACHABLE
+item	LightTint	LightTint	Constant	window::title_bar	WindowTitleBarDefaults		None	Color	
 item	Linux	Linux	Variant	text::key_mapping	DesktopPlatform		None	DesktopPlatform	
 item	LocalAutofillHighlightBrush	LocalAutofillHighlightBrush	Value	text::autofill_highlight			None	KompozitionLocal<Brush>	
 item	LocalAutofillHighlightColor	LocalAutofillHighlightColor	Value	text::autofill_highlight			None	KompozitionLocal<Color>	
@@ -1226,6 +1229,7 @@ param	bottom	bottom	Dp	rust	0.dp()	0
 item	WindowTitleBar	WindowTitleBar	Function	window::title_bar			None	()	KOMPOZABLE|NAMED
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	content_color	contentColor	Color	rust	Color::Unspecified	0
+param	tint	tint	Color	rust	Color::Unspecified	0
 param	content	content	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
 item	Windows	Windows	Variant	text::key_mapping	DesktopPlatform		None	DesktopPlatform	
 item	Word	Word	Variant	text::selection::adjustment	SelectionAdjustment		None	SelectionAdjustment	
@@ -2306,6 +2310,8 @@ item	dropShadow	drop_shadow	Method	style::scope		ShadowScope	Ref	()
 param	value	value	ShapeShadow	none		0
 item	dropShadow	drop_shadows	Method	style::scope		ShadowScope	Ref	()	
 param	value	value	&[ShapeShadow]	none		1
+item	edgeColor	edge_color	Function	window::title_bar	WindowTitleBarDefaults		None	Color	
+param	content_color	contentColor	Color	none		0
 item	edit	edit	Method	text::input::text_field_state	TextFieldState		Ref	()	ASYNC_TWIN
 param	block	block	impl FnOnce(&mut TextFieldBuffer)	none		0	FnOnce	1	&mut TextFieldBuffer	()	TextFieldBuffer	0	0
 item	editAsUser	edit_as_user	Method	text::input::text_field_state	TextFieldState		Ref	()	
@@ -4864,6 +4870,8 @@ param	original_text	originalText	&str	none		0
 param	limit	limit	usize	none		0
 field	timeInMillis	time_in_millis	text::input::internal::undo	TextUndoOperation	i64
 item	timeNowMillis	time_now_millis	Function	text::input::internal::undo			None	i64	REACHABLE
+item	tint	tint	Function	window::title_bar	WindowTitleBarDefaults		None	Color	
+param	content_color	contentColor	Color	none		0
 item	toImeOptions	to_ime_options	Method	text::keyboard_options	KeyboardOptions		Ref	ImeOptions	
 param	single_line	singleLine	bool	none		0
 item	toImmutable	to_immutable	Method	text::input::internal::text_style_buffer	TextStyleBuffer		Ref	TextStyleBuffer	REACHABLE
@@ -6063,6 +6071,7 @@ type	LazyLayoutPrefetchState.PrefetchHandle	PrefetchHandle
 type	Selection.AnchorInfo	AnchorInfo
 type	TextFieldBuffer.ChangeList	ChangeList
 type	TransferableContent.Source	TransferableContentSource
+type	WindowTitleBarDefaults	WindowTitleBarDefaults
 type	android.view.Surface	AndroidSurface
 generics	AlignBy	1	M
 generics	AnchoredDraggableNode	1	T
@@ -6841,6 +6850,7 @@ package	WindowDraggableArea
 package	WindowInsets
 package	WindowInsetsSides
 package	WindowTitleBar
+package	WindowTitleBarDefaults
 package	ZIndexScope
 package	absoluteOffset
 package	absoluteOffsetWith
@@ -8770,6 +8780,7 @@ module	VerticalScrollbar	scrollbar
 module	WindowInsets	layout
 module	WindowInsetsSides	layout
 module	WindowTitleBar	window
+module	WindowTitleBarDefaults	window
 module	ZIndexScope	style
 module	anchored_draggable_state_configured	gestures
 module	anchored_draggable_state_configured_with_anchors	gestures

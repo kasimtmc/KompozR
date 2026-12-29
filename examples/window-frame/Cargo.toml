@@ -1,6 +1,6 @@
 [package]
 name = "window-frame"
-description = "A window that draws its own frame and title bar where the desktop asks apps for one (the Yurt desktop's, or KOMPOZ_OWN_FRAME=1): `Window(ownFrame = true)`, KompozR's bar above the content or the content's own `WindowTitleBar` with tabs in its middle, in Rust and in Kotlin's syntax"
+description = "A window that draws its own frame and title bar where the desktop asks apps for one (the Yurt desktop's, or KOMPOZ_OWN_FRAME=1): `Window(ownFrame = true)`, KompozR's bar above the content or the content's own `WindowTitleBar` with tabs in it, in Rust and in Kotlin's syntax"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

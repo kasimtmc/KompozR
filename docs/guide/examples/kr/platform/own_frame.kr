@@ -22,8 +22,9 @@ fun ApplicationScope.Player() {
     }
 }
 
-// A file manager placing the bar itself: in its theme, on its own glass, its tabs in the bar's middle; where the
-// window has no frame of its own (outside Yurt) the bar is nothing and the tabs stay above the content.
+// A file manager placing the bar itself, in its theme: its tabs in the bar, lined up with its main area (the glass
+// above its side bar left empty), its panels below the bar; where the window has no frame of its own (outside Yurt)
+// the bar is nothing and the tabs stay above the content.
 @Kompozable
 fun ApplicationScope.Files() {
     Window(
@@ -38,16 +39,22 @@ fun ApplicationScope.Files() {
             val frame = LocalWindowFrame.current
             var selected by remember { mutableStateOf(0) }
             val tabs: @Kompozable () -> Unit = {
-                Row {
+                Row(Modifier.padding(start = 200.dp)) {
                     listOf("Home", "Downloads").forEachIndexed { i, name ->
                         FilterChip(selected = i == selected, onClick = { selected = i }, label = { Text(name) })
                     }
                 }
             }
-            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.75f))) {
+            val panel = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+            Column(Modifier.fillMaxSize()) {
                 WindowTitleBar(contentColor = MaterialTheme.colorScheme.onSurface, content = tabs)
                 if (!frame.isTitleBarShown) tabs()
-                Text(if (selected == 0) "Home" else "Downloads", Modifier.padding(16.dp))
+                Row(Modifier.fillMaxSize().padding(8.dp)) {
+                    Box(Modifier.width(192.dp).fillMaxHeight().background(panel, RoundedCornerShape(12.dp)))
+                    Box(Modifier.padding(start = 8.dp).fillMaxSize().background(panel, RoundedCornerShape(12.dp))) {
+                        Text(if (selected == 0) "Home" else "Downloads", Modifier.padding(16.dp))
+                    }
+                }
             }
         }
     }

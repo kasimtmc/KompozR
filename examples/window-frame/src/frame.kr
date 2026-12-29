@@ -28,7 +28,11 @@ fun ApplicationScope.KotlinFrameWindow(tabbedAtFirst: Boolean) {
             var tabs by remember { mutableStateOf(listOf("Home", "Pictures")) }
             var selected by remember { mutableStateOf(0) }
             val tabRow: @Kompozable () -> Unit = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.padding(start = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     tabs.forEachIndexed { i, name ->
                         FilterChip(selected = i == selected, onClick = { selected = i }, label = { Text(name) })
                     }

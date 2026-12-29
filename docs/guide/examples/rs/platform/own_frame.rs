@@ -15,8 +15,9 @@ pub fn Player(app: ApplicationScope) {
     );
 }
 
-// A file manager placing the bar itself: in its theme, on its own glass, its tabs in the bar's middle; where the
-// window has no frame of its own (outside Yurt) the bar is nothing and the tabs stay above the content.
+// A file manager placing the bar itself, in its theme: its tabs in the bar, lined up with its main area (the glass
+// above its side bar left empty), its panels below the bar; where the window has no frame of its own (outside Yurt)
+// the bar is nothing and the tabs stay above the content.
 #[kompozable]
 pub fn Files(app: ApplicationScope) {
     Window(
@@ -40,28 +41,47 @@ fn FilesContent() {
             let selected = selected.clone();
             kompozable_block!({
                 let selected = selected.clone();
-                Row(content = move || {
-                    for (i, name) in ["Home", "Downloads"].into_iter().enumerate() {
-                        let on = selected.clone();
-                        FilterChip(
-                            selected = selected.get() == i,
-                            on_click = move || on.set(i),
-                            label = move || Text(name),
-                        );
-                    }
-                });
+                Row(
+                    modifier = Modifier.padding_sides(start = 200.dp()),
+                    content = move || {
+                        for (i, name) in ["Home", "Downloads"].into_iter().enumerate() {
+                            let on = selected.clone();
+                            FilterChip(
+                                selected = selected.get() == i,
+                                on_click = move || on.set(i),
+                                label = move || Text(name),
+                            );
+                        }
+                    },
+                );
             });
         })
     };
     let colors = MaterialTheme::color_scheme();
+    let panel = colors.surface.copy(alpha = 0.6);
     Column(
-        modifier = Modifier.fill_max_size().background(colors.surface.copy(alpha = 0.75)),
+        modifier = Modifier.fill_max_size(),
         content = move || {
             WindowTitleBar(content_color = colors.on_surface, content = Some(tabs.clone()));
             if !frame.is_title_bar_shown() {
                 tabs();
             }
-            Text(if selected.get() == 0 { "Home" } else { "Downloads" }, modifier = Modifier.padding(16.dp()));
+            let selected = selected.clone();
+            Row(
+                modifier = Modifier.fill_max_size().padding(8.dp()),
+                content = move || {
+                    let round = RoundedCornerShape(12.dp());
+                    Box(modifier = Modifier.width(192.dp()).fill_max_height().background_with(panel, round.clone()));
+                    let selected = selected.clone();
+                    Box(
+                        modifier = Modifier.padding_sides(start = 8.dp()).fill_max_size().background_with(panel, round),
+                        content = move || {
+                            let page = if selected.get() == 0 { "Home" } else { "Downloads" };
+                            Text(page, modifier = Modifier.padding(16.dp()));
+                        },
+                    );
+                },
+            );
         },
     );
 }

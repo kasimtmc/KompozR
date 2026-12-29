@@ -28,7 +28,8 @@ use std::process::Command;
 
 const UMBRELLA: &str = "crates/core/kompoz/Cargo.toml";
 /// The examples the matrix checks one by one (the showcase is `full`'s, checked with the workspace).
-const EXAMPLES: &[&str] = &["counter", "counter-kotlin", "layer-panel", "filekit", "videowindow", "webview"];
+const EXAMPLES: &[&str] =
+    &["counter", "counter-kotlin", "layer-panel", "window-frame", "filekit", "videowindow", "webview"];
 
 pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let mut check_only = false;

@@ -5961,6 +5961,7 @@ catalog	WindowSizeClass	kompoz_material3_adaptive
 catalog	WindowSizeClassSelectors	kompoz_material3_adaptive
 catalog	WindowState	kompoz_ui
 catalog	WindowTitleBar	kompoz_foundation
+catalog	WindowTitleBarDefaults	kompoz_foundation
 catalog	WindowWidthSizeClass	kompoz_material3
 catalog	WindowWidthSizeClass	kompoz_material3_adaptive
 catalog	WineBar	kompoz_material_icons_extended

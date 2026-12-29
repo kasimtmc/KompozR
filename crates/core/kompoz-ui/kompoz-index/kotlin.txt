@@ -3433,7 +3433,6 @@ item	htmlText	html_text	Method	clipboard	ClipItem		Ref	Option<String>	REACHABLE
 item	icon	icon	Method	input::hover_icon	HoverIconModifierNode		Ref	PointerIcon	
 field	icon	icon	window::application	WindowProperties	Option<Rc<dyn Painter>>
 field	icon	icon	window::menu	MenuItem	Option<Rc<dyn Painter>>
-item	icon	icon	Method	window::own_frame	WindowFrameInfo		Ref	Option<Rc<dyn Painter>>	REACHABLE
 field	id	id	context_menu	PlatformContextMenuRequest	u64
 field	id	id	input::indirect	IndirectPointerInputChange	PointerId
 item	id	id	Property	input::pointer	PointerInputChange		Ref	PointerId	
@@ -6118,7 +6117,6 @@ field	timeMillis	time_millis	input::suspending	PointerEventTimeoutCancellation	i
 item	title	title	Method	window::application	KompozWindow		Ref	String	REACHABLE
 field	title	title	window::application	WindowProperties	String
 item	title	title	Method	window::application	WindowRequest		Ref	String	REACHABLE
-item	title	title	Method	window::own_frame	WindowFrameInfo		Ref	String	REACHABLE
 item	titleBarHeight	title_bar_height	Method	window::own_frame	WindowFrameInfo		Ref	Dp	REACHABLE
 item	toEditingBuffer	to_editing_buffer	Method	text_input	TextEditState		Ref	EditingBuffer	REACHABLE
 item	toFront	to_front	Method	window::application	KompozWindow		Ref	()	REACHABLE
@@ -6278,8 +6276,6 @@ item	update	update	Method	window::own_frame	WindowFrameInfo		Ref	()	REACHABLE
 param	active	active	bool	none		0
 param	placement	placement	WindowPlacement	none		0
 param	(can_minimize, can_maximize)	(canMinimize, canMaximize)	(bool, bool)	none		0
-param	title	title	&str	none		0
-param	icon	icon	Option<Rc<dyn Painter>>	none		0
 item	updateFoldingFeatures	update_folding_features	Method	media_query	UiMediaScope		Ref	()	REACHABLE
 param	features	features	&[FoldingFeature]	none		0
 item	updateFrom	update_from	Method	configuration	Configuration		Ref	i32	REACHABLE
