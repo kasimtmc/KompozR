@@ -17,6 +17,7 @@
 * super HttpRedirect - HttpClientPlugin
 * super HttpRequestRetry - HttpClientPlugin
 * super HttpTimeout - HttpClientPlugin
+* super KotlinxWebsocketSerializationConverter - WebsocketContentConverter
 * super LocalFileContent - IntoBody
 * super Logging - HttpClientPlugin
 * super MockEngine - HttpClientEngine
@@ -29,10 +30,13 @@
 * super TextContent - IntoBody
 * super Url - UrlArg
 * super UserAgent - HttpClientPlugin
+* super WebSockets - HttpClientPlugin
 * method-lambdas add_handler 1/0:handler:S1 crates/libs/kompoz-http/src/engine/mock.rs MockEngineConfig
+* method-lambdas add_web_socket_handler 1/0:handler:S2 crates/libs/kompoz-http/src/engine/mock.rs MockEngineConfig
 * method-lambdas apply 1/0:block:F1 crates/libs/kompoz-http/src/plugins/default_request.rs DefaultRequestConfig
 * method-lambdas apply 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpRequestBuilder
 * method-lambdas apply 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpStatement
+* method-lambdas apply 1/0:block:f1 crates/libs/kompoz-http/src/websocket/mod.rs WebSocketSessionBuilder
 * method-lambdas compute_if_absent 2/1:make:v0 crates/libs/kompoz-http/src/attributes.rs Attributes
 * method-lambdas config 1/0:block:f1 crates/libs/kompoz-http/src/engine/mock.rs MockEngine
 * method-lambdas default_request 1/0:block:F1 crates/libs/kompoz-http/src/client.rs HttpClientConfig
@@ -48,6 +52,7 @@
 * method-lambdas http_response_validator 1/0:block:f1 crates/libs/kompoz-http/src/plugins/validator.rs HttpClientConfig
 * method-lambdas install 2/1:configure:f1 crates/libs/kompoz-http/src/client.rs HttpClientConfig
 * method-lambdas modify_request 1/0:block:F1 crates/libs/kompoz-http/src/plugins/retry.rs HttpRequestRetryConfig
+* method-lambdas new 1/0:abort:F0 crates/libs/kompoz-http/src/websocket/engine.rs EngineWebSocket
 * method-lambdas new 1/0:block:f1 crates/libs/kompoz-http/src/client.rs HttpClient
 * method-lambdas new 1/0:handler:S1 crates/libs/kompoz-http/src/engine/mock.rs MockEngine
 * method-lambdas new 2/1:open:V0 crates/libs/kompoz-http/src/forms.rs InputProvider
@@ -70,10 +75,17 @@
 * method-lambdas sanitize_header 2/1:predicate:V1 crates/libs/kompoz-http/src/plugins/logging.rs LoggingConfig
 * method-lambdas timeout 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpRequestBuilder
 * method-lambdas timeout 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpStatement
+* method-lambdas timeout 1/0:block:f1 crates/libs/kompoz-http/src/websocket/mod.rs WebSocketSessionBuilder
 * method-lambdas transform_request_body 1/0:hook:V2 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
 * method-lambdas transform_response_body 1/0:hook:V3 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas unbounded 1/0:abort:F0 crates/libs/kompoz-http/src/websocket/engine.rs EngineWebSocket
 * method-lambdas url_with 1/0:block:f1 crates/libs/kompoz-http/src/plugins/default_request.rs DefaultRequestBuilder
 * method-lambdas validate_response 1/0:block:S1 crates/libs/kompoz-http/src/plugins/validator.rs HttpCallValidatorConfig
 * method-lambdas validate_response 1/0:hook:S1 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas web_socket 1/0:handler:S2 crates/libs/kompoz-http/src/engine/mock.rs MockEngine
+* method-lambdas web_socket 2/1:block:s1 crates/libs/kompoz-http/src/websocket/mod.rs HttpClient
+* method-lambdas web_socket_with 3/1:request:f1,2:block:s1 crates/libs/kompoz-http/src/websocket/mod.rs HttpClient
 * method-lambdas with_engine 2/1:block:f1 crates/libs/kompoz-http/src/client.rs HttpClient
 * method-lambdas with_shared_engine 2/1:block:f1 crates/libs/kompoz-http/src/client.rs HttpClient
+* method-lambdas ws 2/1:block:s1 crates/libs/kompoz-http/src/websocket/mod.rs HttpClient
+* method-lambdas wss 2/1:block:s1 crates/libs/kompoz-http/src/websocket/mod.rs HttpClient

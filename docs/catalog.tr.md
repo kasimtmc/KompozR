@@ -1042,7 +1042,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - Rust `kompoz::http` · Kotlin `dev.kompozr.http`
 - **Karşılığı:** Ktor's client
 - **`kompoz::prelude` içinde:** adlarından hiçbiri (yollarıyla anılır)
-- **Herkese açık alt modülleri:** `engine` (`kompoz::http::engine`, `dev.kompozr.http.engine`); `plugins` (`kompoz::http::plugins`, Kotlin'de adları paketin adlarıdır)
+- **Herkese açık alt modülleri:** `engine` (`kompoz::http::engine`, `dev.kompozr.http.engine`); `plugins` (`kompoz::http::plugins`, Kotlin'de adları paketin adlarıdır); `websocket` (`kompoz::http::websocket`, `dev.kompozr.http.websocket`)
 - **Web:** JavaScript modülü `src/web/http.js`
 
 ### `folder-watch`

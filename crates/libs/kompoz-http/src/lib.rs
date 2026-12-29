@@ -26,6 +26,8 @@
 //! - **plugins**: `HttpTimeout`, `ContentNegotiation` (kompoz-json), `UserAgent`, `DefaultRequest`,
 //!   `HttpRequestRetry`, `HttpRedirect` (installed by default), `Logging`, `HttpCallValidator`; a plugin of the app's
 //!   own implements [`HttpClientPlugin`] on the pipeline's hooks ([`PluginInstaller`]);
+//! - **WebSockets** ([`websocket`]): the `WebSockets` plugin, `web_socket`/`ws`/`wss` and `web_socket_session`, the
+//!   session's frames, its close, values through kompoz-json's converter;
 //! - **failures**: [`HttpException`], Ktor's exceptions (`ClientRequestException` … `HttpRequestTimeoutException`).
 //!
 //! What KompozR adds: HTTPS only unless the config sets `allow_insecure_http` (a device on the LAN); the futures
@@ -54,6 +56,7 @@ mod timer;
 mod url;
 #[cfg(target_family = "wasm")]
 mod web;
+pub mod websocket;
 
 pub use attributes::{AttributeKey, Attributes};
 pub use channel::{ByteReadChannel, ByteWriter, PART_SIZE};
@@ -93,6 +96,7 @@ fn start(start: &kompoz_platform_sys::library::Start) {
     #[cfg(target_family = "wasm")]
     if start.platform == kompoz_platform_sys::library::PlatformKind::Web {
         web::start();
+        websocket::web::start();
     }
     let _ = start;
 }
@@ -111,6 +115,10 @@ pub mod prelude {
     pub use crate::plugins::timeout::HttpTimeout;
     pub use crate::plugins::user_agent::UserAgent;
     pub use crate::plugins::validator::HttpCallValidator;
+    pub use crate::websocket::{
+        CloseReason, CloseReasonCodes, DefaultClientWebSocketSession, Frame, FrameType,
+        KotlinxWebsocketSerializationConverter, WebSockets,
+    };
     pub use crate::{
         ByteReadChannel, ContentType, ContentTypeApplication, ContentTypeImage, ContentTypeMultiPart, ContentTypeText,
         FormDataContent, Headers, HttpClient, HttpClientConfig, HttpException, HttpHeaders, HttpMethod,

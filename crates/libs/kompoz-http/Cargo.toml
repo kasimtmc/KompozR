@@ -45,3 +45,10 @@ kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 [[test]]
 name = "client"
 harness = false
+
+# The WebSockets against MockEngine's server (no network): messages, the close handshake both ways, a session dropped
+# or cancelled, the converter, the limits and exceptions; and the platform's engine (the core's ws_connect) against a
+# WebSocket server of the test's own on 127.0.0.1 (on Linux through libcurl's WebSocket API and its raw connection).
+[[test]]
+name = "websocket"
+harness = false

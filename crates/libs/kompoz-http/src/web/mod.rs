@@ -149,6 +149,14 @@ impl HttpClientEngine for FetchEngine {
         EngineCapabilities { follows_redirects: true, keeps_timeouts: false }
     }
 
+    fn web_socket(
+        &self,
+        request: HttpRequestData,
+        options: crate::websocket::WebSocketOptions,
+    ) -> LocalBoxFuture<'static, Result<(HttpResponseData, crate::websocket::EngineWebSocket), HttpException>> {
+        crate::websocket::web::connect(request, options)
+    }
+
     fn execute(&self, request: HttpRequestData) -> LocalBoxFuture<'static, Result<HttpResponseData, HttpException>> {
         Box::pin(async move {
             let body = request.body.to_byte_array().await?;

@@ -5,8 +5,12 @@
 // What a call does comes back as `http` records (the call's id, what, the rest): head (its status, reason, URL and
 // headers held until the module takes them), data (a part of the body held, read as the module asked for it), end,
 // error (why: `insecure` and the URL, `aborted`, else the browser's message).
+//
+// Its WebSockets are the browser's `WebSocket`: `ws` records (the socket's id, what, the rest): open (the subprotocol
+// chosen), message (`text` or `binary`; its bytes held, in order, until the module takes them), close (the code, the
+// reason, whether it was clean), failed (the constructor's error). Their imports are the module's `web_ws_*`.
 
-import { libraryPart } from "./platform.js";
+import { encoded, libraryPart } from "./platform.js";
 
 class WebHttp {
     httpStart(id, method, url, headerText, body, follow) {
@@ -85,6 +89,75 @@ class WebHttp {
             });
     }
 
+    // A WebSocket opened as socket `id` (its subprotocols a line each): its events as `ws` records.
+    wsOpen(id, url, protocolText) {
+        let ws;
+        try {
+            ws = new WebSocket(url, protocolText ? protocolText.split("\n") : []);
+        } catch (e) {
+            this.record("ws", id, "failed", encoded(`${e}`));
+            return;
+        }
+        ws.binaryType = "arraybuffer";
+        const socket = { ws, held: [], closed: false };
+        this.wsSockets.set(id, socket);
+        ws.onopen = () => {
+            if (this.wsSockets.get(id) === socket) this.record("ws", id, "open", encoded(ws.protocol || ""));
+        };
+        ws.onmessage = (e) => {
+            if (this.wsSockets.get(id) !== socket) return;
+            const text = typeof e.data === "string";
+            socket.held.push(text ? new TextEncoder().encode(e.data) : new Uint8Array(e.data));
+            this.record("ws", id, "message", text ? "text" : "binary");
+        };
+        ws.onclose = (e) => {
+            if (this.wsSockets.get(id) !== socket) return;
+            socket.closed = true;
+            if (socket.held.length === 0) this.wsSockets.delete(id);
+            this.record("ws", id, "close", `${e.code}`, encoded(e.reason || ""), e.wasClean ? "1" : "0");
+        };
+        // (a close event follows an error, with its code)
+        ws.onerror = () => {};
+    }
+
+    // Socket `id` closed with `code` and `reason` (a code the browser refuses — it takes 1000 and 3000–4999 — sent
+    // as 1000).
+    wsClose(id, code, reason) {
+        const socket = this.wsSockets.get(id);
+        if (!socket || socket.closed) return;
+        try {
+            socket.ws.close(code, reason);
+        } catch {
+            socket.ws.close(1000, reason);
+        }
+    }
+
+    // The WebSockets' imports.
+    webSocketImports(glue, s) {
+        return {
+            web_ws_open: (id, up, ul, pp, pl) => this.wsOpen(id, s(up, ul), s(pp, pl)),
+            web_ws_send: (id, binary, dp, dl) => {
+                const socket = this.wsSockets.get(id);
+                if (socket && socket.ws.readyState === WebSocket.OPEN) {
+                    socket.ws.send(binary ? glue.view(dp, dl).slice() : s(dp, dl));
+                }
+            },
+            web_ws_close: (id, code, rp, rl) => this.wsClose(id, code, s(rp, rl)),
+            // The socket's next message, handed over once.
+            web_ws_take: (id) => {
+                const socket = this.wsSockets.get(id);
+                const held = socket && socket.held.length > 0 ? socket.held.shift() : null;
+                if (socket && socket.closed && socket.held.length === 0) this.wsSockets.delete(id);
+                return glue.hold(held);
+            },
+            web_ws_abort: (id) => {
+                const socket = this.wsSockets.get(id);
+                this.wsSockets.delete(id);
+                if (socket && !socket.closed) socket.ws.close();
+            },
+        };
+    }
+
     // The library's imports (`s`: a string of the module's memory).
     webHttpImports(glue, s) {
         return {
@@ -114,6 +187,7 @@ class WebHttp {
 export function imports(glue) {
     return libraryPart(glue, WebHttp, (platform, s) => {
         platform.httpCalls = new Map();
-        return platform.webHttpImports(glue, s);
+        platform.wsSockets = new Map();
+        return { ...platform.webHttpImports(glue, s), ...platform.webSocketImports(glue, s) };
     });
 }

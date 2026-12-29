@@ -5,6 +5,28 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### kompoz-http: WebSockets, Ktor's API over each platform's own client (stage 20, updater H4)
+
+- The `WebSockets` plugin (`ping_interval_millis`, `max_frame_size`, `content_converter`) and its calls:
+  `web_socket(url, |session| …)` (the session closed after the block), `web_socket_with` (the request changed
+  first: a header, a subprotocol offered), `ws`, `wss` and `web_socket_session(url)` (the session itself). The upgrade
+  goes through the client's pipeline as its other requests do; `wss://` only unless `allow_insecure_http`.
+- Ktor's session, `DefaultClientWebSocketSession`: `incoming` and `outgoing` (channels of the coroutines), `send`,
+  `close(reason)`, `close_reason()`, `cancel()`, `send_serialized`/`receive_deserialized` through
+  `KotlinxWebsocketSerializationConverter` (kompoz-json's `Json`), `Frame` (`Text`, `Binary`, `Close`, `Ping`,
+  `Pong`) and `CloseReason` with its `Codes`; Ktor's exceptions (`WebSocketException` for a refused upgrade,
+  `WebsocketConverterNotFoundException`, `WebsocketDeserializeException`, `ClosedSendChannelException`). The
+  connection keeps the pings and the close handshake; a session dropped without a close is closed normally.
+- Engines: the platform's (the core's `ws_connect` on threads of its own: libcurl's WebSocket API or KompozR's framing
+  over libcurl's connection, WinHTTP, NSURLSession, Android's socket), the browser's `WebSocket` (http.js: no request
+  headers but the subprotocols, its own pings, close codes 1000 and 3000–4999 only) and `MockEngine`'s WebSocket
+  server (`MockEngine::web_socket(|request, server| …)`, KompozR's: Ktor's mock has none); an engine of the app's own
+  implements `HttpClientEngine::web_socket`.
+- Tests: against MockEngine (messages, the close handshake both ways, a session dropped or cancelled, the converter,
+  the limits and the exceptions) and the platform's engine against a WebSocket server of the test's own on 127.0.0.1
+  (a subprotocol, pings, closes both ways, a refused upgrade, a message over the limit, the client closed; on Linux
+  through libcurl's WebSocket API and its raw connection).
+
 ### kompoz-http: Ktor's client for KompozR apps (stage 20, updater H2)
 
 - A new KompozR library, the umbrella's feature `http` (`kompoz::http`, `use kompoz::http::prelude::*`): Ktor's

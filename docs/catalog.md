@@ -1042,7 +1042,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - Rust `kompoz::http` · Kotlin `dev.kompozr.http`
 - **Counterpart:** Ktor's client
 - **In `kompoz::prelude`:** none of its names (named by their paths)
-- **Public submodules:** `engine` (`kompoz::http::engine`, `dev.kompozr.http.engine`); `plugins` (`kompoz::http::plugins`, in Kotlin its names are the package's)
+- **Public submodules:** `engine` (`kompoz::http::engine`, `dev.kompozr.http.engine`); `plugins` (`kompoz::http::plugins`, in Kotlin its names are the package's); `websocket` (`kompoz::http::websocket`, `dev.kompozr.http.websocket`)
 - **Web:** its JavaScript module `src/web/http.js`
 
 ### `folder-watch`

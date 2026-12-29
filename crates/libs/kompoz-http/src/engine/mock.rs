@@ -2,6 +2,10 @@
 //! network. Each request goes to the next handler (back to the first after the last where `reuse_handlers`); the
 //! requests and the answers are kept (`request_history`, `response_history`). It follows no redirects and keeps no
 //! timeouts itself: the client's `HttpRedirect` and `HttpTimeout` do, as Ktor's do over it.
+//!
+//! Its WebSockets (KompozR's: Ktor's mock has none) go to its WebSocket handlers in turn (as the request handlers
+//! go), each a test's server end on a thread of its own ([`MockWebSocketServer`](crate::websocket::MockWebSocketServer));
+//! with none, the request handlers answer the upgrade (a refusal: `respond_error(HttpStatusCode::Unauthorized, …)`).
 
 use super::{EngineCapabilities, HttpClientEngine};
 use crate::channel::ByteReadChannel;
@@ -10,6 +14,7 @@ use crate::headers::{Headers, HeadersBuilder, HttpHeaders};
 use crate::request::{HttpRequestData, LocalBoxFuture};
 use crate::response::{HttpProtocolVersion, HttpResponseData};
 use crate::status::HttpStatusCode;
+use crate::websocket::{EngineWebSocket, WebSocketOptions};
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
@@ -22,13 +27,15 @@ pub type MockRequestHandler =
 /// Kotlin: `MockEngineConfig`
 pub struct MockEngineConfig {
     pub request_handlers: Vec<MockRequestHandler>,
+    /// The WebSocket servers, each request's in turn (KompozR's).
+    pub web_socket_handlers: Vec<crate::websocket::MockWebSocketHandler>,
     /// After the last handler, the first again (true, Ktor's default); else a request past them fails.
     pub reuse_handlers: bool,
 }
 
 impl Default for MockEngineConfig {
     fn default() -> Self {
-        MockEngineConfig { request_handlers: Vec::new(), reuse_handlers: true }
+        MockEngineConfig { request_handlers: Vec::new(), web_socket_handlers: Vec::new(), reuse_handlers: true }
     }
 }
 
@@ -39,6 +46,18 @@ impl MockEngineConfig {
         F: Future<Output = Result<HttpResponseData, HttpException>> + 'static,
     {
         self.request_handlers.push(Arc::new(move |r| Box::pin(handler(r))));
+    }
+
+    /// `handler` added as a WebSocket's server (KompozR's): given the upgrade request and the server's end, run on
+    /// a thread of its own while the session lives; as it ends, the server closes (normally, or with
+    /// `INTERNAL_ERROR` and the error's text).
+    pub fn add_web_socket_handler<F>(
+        &mut self,
+        handler: impl Fn(HttpRequestData, crate::websocket::MockWebSocketServer) -> F + Send + Sync + 'static,
+    ) where
+        F: Future<Output = Result<(), HttpException>> + 'static,
+    {
+        self.web_socket_handlers.push(Arc::new(move |r, s| Box::pin(handler(r, s))));
     }
 }
 
@@ -52,6 +71,7 @@ pub struct MockResponse {
 
 struct MockState {
     invocations: usize,
+    web_socket_invocations: usize,
     requests: Vec<HttpRequestData>,
     responses: Vec<MockResponse>,
 }
@@ -81,7 +101,12 @@ impl MockEngine {
     pub fn of(config: MockEngineConfig) -> MockEngine {
         MockEngine {
             config: Arc::new(config),
-            state: Arc::new(Mutex::new(MockState { invocations: 0, requests: Vec::new(), responses: Vec::new() })),
+            state: Arc::new(Mutex::new(MockState {
+                invocations: 0,
+                web_socket_invocations: 0,
+                requests: Vec::new(),
+                responses: Vec::new(),
+            })),
         }
     }
 
@@ -99,6 +124,17 @@ impl MockEngine {
     /// The requests it was given (Ktor's `requestHistory`).
     pub fn request_history(&self) -> Vec<HttpRequestData> {
         self.lock().requests.clone()
+    }
+
+    /// An engine of the one WebSocket `handler` (KompozR's: `MockEngine::web_socket(|request, server| async move {
+    /// … })`).
+    pub fn web_socket<F>(
+        handler: impl Fn(HttpRequestData, crate::websocket::MockWebSocketServer) -> F + Send + Sync + 'static,
+    ) -> MockEngine
+    where
+        F: Future<Output = Result<(), HttpException>> + 'static,
+    {
+        MockEngine::config(|c| c.add_web_socket_handler(handler))
     }
 
     /// The answers it gave (Ktor's `responseHistory`).
@@ -146,6 +182,67 @@ impl HttpClientEngine for MockEngine {
             });
             Ok(answer)
         })
+    }
+
+    fn web_socket(
+        &self,
+        request: HttpRequestData,
+        options: WebSocketOptions,
+    ) -> LocalBoxFuture<'static, Result<(HttpResponseData, EngineWebSocket), HttpException>> {
+        self.web_socket_of(request, options)
+    }
+}
+
+impl MockEngine {
+    /// A WebSocket's upgrade: its server the next WebSocket handler's, or (none) the request handlers' answer.
+    fn web_socket_of(
+        &self,
+        request: HttpRequestData,
+        options: WebSocketOptions,
+    ) -> LocalBoxFuture<'static, Result<(HttpResponseData, EngineWebSocket), HttpException>> {
+        if self.config.web_socket_handlers.is_empty() {
+            let answer = self.execute(request);
+            return Box::pin(async move {
+                let answer = answer.await?;
+                if answer.status.value == 101 {
+                    return Err(HttpException::IllegalArgument(
+                        "MockEngine: a 101 answer and no WebSocket handler (add_web_socket_handler)".into(),
+                    ));
+                }
+                let none = EngineWebSocket::new(|| {});
+                none.finish(None);
+                Ok((answer, none))
+            });
+        }
+        let handler = {
+            let mut s = self.lock();
+            let count = self.config.web_socket_handlers.len();
+            if s.web_socket_invocations >= count {
+                let url = request.url.to_string();
+                return Box::pin(async move { Err(HttpException::IllegalArgument(format!("Unhandled {url}"))) });
+            }
+            let handler = self.config.web_socket_handlers[s.web_socket_invocations].clone();
+            s.web_socket_invocations += 1;
+            if self.config.reuse_handlers {
+                s.web_socket_invocations %= count;
+            }
+            s.requests.push(request.clone());
+            handler
+        };
+        if request.cancel.is_cancelled() {
+            return Box::pin(std::future::ready(Err(HttpException::Cancelled)));
+        }
+        let mut headers = HeadersBuilder::new();
+        headers.append(HttpHeaders::Upgrade, "websocket");
+        headers.append(HttpHeaders::Connection, "Upgrade");
+        let head = HttpResponseData::new(HttpStatusCode::SwitchingProtocols, headers.build(), ByteReadChannel::empty());
+        self.lock().responses.push(MockResponse {
+            status: head.status.clone(),
+            headers: head.headers.clone(),
+            version: head.version.clone(),
+        });
+        let opened = crate::websocket::mock::connect(handler, request, options.max_frame_size);
+        Box::pin(std::future::ready(opened.map(|socket| (head, socket))))
     }
 }
 

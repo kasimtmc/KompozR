@@ -9,8 +9,10 @@ pub(crate) mod platform;
 use crate::exception::HttpException;
 use crate::request::{HttpRequestData, LocalBoxFuture};
 use crate::response::HttpResponseData;
+use crate::websocket::{EngineWebSocket, WebSocketOptions};
 use std::sync::Arc;
 
+pub use crate::websocket::{MockWebSocketHandler, MockWebSocketServer};
 pub use mock::{
     MockContent, MockEngine, MockEngineConfig, MockRequestHandler, MockResponse, respond, respond_bad_request,
     respond_error, respond_ok,
@@ -40,6 +42,20 @@ pub trait HttpClientEngine: Send + Sync + 'static {
 
     /// `request` sent: the answer's head and its body as it comes (Ktor's `execute`).
     fn execute(&self, request: HttpRequestData) -> LocalBoxFuture<'static, Result<HttpResponseData, HttpException>>;
+
+    /// `request` connected as a WebSocket (Ktor's `WebSocketCapability`): the server's 101 answer and the open
+    /// WebSocket, its frames moved by the engine; as `options` say. An engine without WebSockets fails (Ktor's
+    /// `IllegalArgumentException`: the default).
+    fn web_socket(
+        &self,
+        request: HttpRequestData,
+        options: WebSocketOptions,
+    ) -> LocalBoxFuture<'static, Result<(HttpResponseData, EngineWebSocket), HttpException>> {
+        let _ = (request, options);
+        Box::pin(std::future::ready(Err(HttpException::IllegalArgument(
+            "Engine doesn't support WebSocketCapability".into(),
+        ))))
+    }
 
     /// Closed with its client (Ktor's `close`).
     fn close(&self) {}

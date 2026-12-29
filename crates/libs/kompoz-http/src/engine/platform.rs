@@ -29,6 +29,14 @@ impl HttpClientEngine for PlatformEngine {
         EngineCapabilities { follows_redirects: true, keeps_timeouts: true }
     }
 
+    fn web_socket(
+        &self,
+        request: HttpRequestData,
+        options: crate::websocket::WebSocketOptions,
+    ) -> LocalBoxFuture<'static, Result<(HttpResponseData, crate::websocket::EngineWebSocket), HttpException>> {
+        crate::websocket::platform::connect(request, options)
+    }
+
     fn execute(&self, request: HttpRequestData) -> LocalBoxFuture<'static, Result<HttpResponseData, HttpException>> {
         let slot = Arc::new(Mutex::new(HeadSlot::default()));
         let cancel = request.cancel.clone();
