@@ -83,6 +83,7 @@ library secrets secrets kompoz_secrets
 library datastore datastore kompoz_datastore
 library json json kompoz_json
 library http http kompoz_http
+library updater updater kompoz_updater
 library folder-watch folder-watch kompoz_folder_watch
 library storage-volumes storage-volumes kompoz_storage_volumes
 library broadcast broadcast kompoz_broadcast

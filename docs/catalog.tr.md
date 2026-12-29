@@ -66,6 +66,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`datastore`](#datastore) | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`json`](#json) | `kompoz-json` | `kompoz::json` | `dev.kompozr.json` |  |
 | [`http`](#http) | `kompoz-http` | `kompoz::http` | `dev.kompozr.http` | `json` |
+| [`updater`](#updater) | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `http`, `json`, `datastore` |
 | [`folder-watch`](#folder-watch) | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`storage-volumes`](#storage-volumes) | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`broadcast`](#broadcast) | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
@@ -192,7 +193,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 *KompozR's #[kompozable] and #[named]: what Compose's compiler plugin does — identity, restarting and skipping, named and defaulted arguments*
 
 - Rust `kompoz_macros` (şemsiyede modülü yok)
-- **`kompoz::prelude` içinde:** şu adlar: `app_icon`, `app_id`
+- **`kompoz::prelude` içinde:** şu adlar: `app_icon`, `app_id`, `app_updates`
 
 ### kompoz-kotlin-macro
 
@@ -1044,6 +1045,18 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **`kompoz::prelude` içinde:** adlarından hiçbiri (yollarıyla anılır)
 - **Herkese açık alt modülleri:** `engine` (`kompoz::http::engine`, `dev.kompozr.http.engine`); `plugins` (`kompoz::http::plugins`, Kotlin'de adları paketin adlarıdır)
 - **Web:** JavaScript modülü `src/web/http.js`
+
+### `updater`
+
+- **Açtıkları:** `http`, `json`, `datastore`
+
+#### kompoz-updater
+
+*KompozR's app updater, a KompozR library: an app updating itself from its GitHub releases (AppUpdateManager, Play's in-app update API in its names): the release checked against the app's version by SemVer precedence, its SHA256SUMS required and its signify (Ed25519) signature checked when the manifest names a key, the file for this install (AppImage, Flatpak, pacman, deb, rpm, tar, the Windows zip, the macOS app, the APK) found by its name, downloaded with progress and hashed as it comes; restarts are the app's decision*
+
+- Rust `kompoz::updater` · Kotlin `dev.kompozr.updater`
+- **Karşılığı:** Play's in-app updates
+- **`kompoz::prelude` içinde:** şu adlar: `AppUpdateConfig`, `AppUpdateInfo`, `AppUpdateManager`, `AppUpdateManagerFactory`, `AppUpdateResult`, `AppUpdateState`, `InstallKind`, `LocalAppUpdateManager`, `ReleaseAsset`, `UpdateAvailability`, `UpdateError`
 
 ### `folder-watch`
 

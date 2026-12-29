@@ -131,6 +131,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_datastore", "Jetpack DataStore"),
             ("kompoz_json", "kotlinx.serialization.json"),
             ("kompoz_http", "Ktor's client"),
+            ("kompoz_updater", "Play's in-app updates"),
             ("kompoz_folder_watch", ""),
             ("kompoz_storage_volumes", ""),
             ("kompoz_broadcast", ""),

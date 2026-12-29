@@ -109,6 +109,7 @@ crate	kompoz-thread	0.5.0	library	-	0.5.0
 crate	kompoz-tray	0.5.0	library	tray	0.5.0
 crate	kompoz-ui	0.5.0	core	-	-
 crate	kompoz-unstyled	0.5.0	library	unstyled	0.5.0
+crate	kompoz-updater	0.5.0	library	updater	0.5.0
 crate	kompoz-vico	0.5.0	library	vico	0.5.0
 crate	kompoz-video	0.5.0	library	video	0.5.0
 crate	kompoz-vorbis	0.5.0	library	-	0.5.0

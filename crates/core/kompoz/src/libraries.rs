@@ -1039,6 +1039,21 @@ macro_rules! __kompoz_feature_unstyled {
     };
 }
 
+#[cfg(feature = "updater")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_updater {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "updater"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_updater {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `updater` library (feature `updater` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "vico")]
 #[doc(hidden)]
 #[macro_export]
