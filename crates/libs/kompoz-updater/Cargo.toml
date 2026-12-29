@@ -28,7 +28,7 @@ kompoz-http = { path = "../kompoz-http", version = "0.6.0" }
 kompoz-json = { path = "../kompoz-json", version = "0.6.0" }
 # (SHA-256 of the files, signify's Ed25519 signature of SHA256SUMS)
 kompoz-crypto = { path = "../../core/kompoz-crypto", version = "0.6.0" }
-# (the tar install's .tar.gz unpacked, every path kept under its folder)
+# (the tar install's .tar.gz, the Windows zip and the macOS app unpacked, every path kept under its folder)
 kompoz-archive = { path = "../../core/kompoz-archive", version = "0.6.0" }
 # (the updater's settings: whether it checks by itself, when it last did, GitHub's ETag)
 kompoz-datastore = { path = "../kompoz-datastore", version = "0.6.0" }
@@ -41,14 +41,18 @@ kompoz-ui = { path = "../../core/kompoz-ui", version = "0.6.0" }
 # (its registration: the restart's wait before the app's single-instance claim; the app's id, cache folder, log)
 kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
 
-# Windows: whether the app runs packaged (an MSIX's updates are its store's: GetCurrentPackageFullName), and the
-# restart's wait for the old process (OpenProcess, WaitForSingleObject).
+# Windows: whether the app runs packaged (an MSIX's updates are its store's: GetCurrentPackageFullName), the
+# restart's wait for the old process (OpenProcess, WaitForSingleObject), and the zip's swap re-run elevated through
+# UAC (ShellExecuteExW's runas, COM for the shell; SHELLEXECUTEINFOW needs the registry's types).
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
-features = ["Win32_Foundation", "Win32_Storage_Packaging_Appx", "Win32_System_Threading"]
+features = [
+    "Win32_Foundation", "Win32_Storage_Packaging_Appx", "Win32_System_Com", "Win32_System_Registry",
+    "Win32_System_Threading", "Win32_UI_Shell",
+]
 
 [dev-dependencies]
 # (the tests' own signify keys and signatures)
 kompoz-crypto = { path = "../../core/kompoz-crypto", features = ["sign"] }
-# (the tar install's tests' own archives)
+# (the installs' tests' own archives)
 kompoz-archive = { path = "../../core/kompoz-archive", features = ["write"] }

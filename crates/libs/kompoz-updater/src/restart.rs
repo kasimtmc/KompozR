@@ -89,7 +89,8 @@ pub(crate) fn wait_for(pid: u32, limit: Duration) -> bool {
 }
 
 /// Whether the process `pid` still runs: still this one's parent (a child outlives its parent: then it has another),
-/// or, on Linux, there and not a zombie (one that started this one from elsewhere, in this pid namespace).
+/// or, on Linux, there and not a zombie (one that started this one from elsewhere, in this pid namespace); on
+/// macOS there at all (`kill(pid, 0)`: `open -n` starts the new version through launchd, whose child it is).
 #[cfg(unix)]
 fn runs(pid: u32) -> bool {
     if std::os::unix::process::parent_id() == pid {
@@ -103,8 +104,33 @@ fn runs(pid: u32) -> bool {
         {
             return !matches!(after.trim_start().chars().next(), Some('Z' | 'X' | 'x') | None);
         }
+        false
     }
+    #[cfg(target_os = "macos")]
+    {
+        macos::exists(pid)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     false
+}
+
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+mod macos {
+    unsafe extern "C" {
+        fn kill(pid: i32, signal: i32) -> i32;
+    }
+
+    /// Whether a process `pid` is there (signal 0: nothing sent; `EPERM`: there, another user's).
+    pub(super) fn exists(pid: u32) -> bool {
+        let Ok(pid) = i32::try_from(pid) else { return false };
+        if pid <= 0 {
+            return false;
+        }
+        // SAFETY: signal 0 only checks that the process is there.
+        let sent = unsafe { kill(pid, 0) };
+        sent == 0 || std::io::Error::last_os_error().raw_os_error() == Some(1)
+    }
 }
 
 #[cfg(windows)]

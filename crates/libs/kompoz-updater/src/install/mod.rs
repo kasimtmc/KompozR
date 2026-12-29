@@ -23,11 +23,19 @@ use std::rc::Rc;
 pub(crate) mod android;
 #[cfg(target_os = "linux")]
 pub(crate) mod linux;
+// (their logic on every host, for the tests; registered on their own platform only)
+#[cfg(any(target_os = "macos", test))]
+pub(crate) mod macos;
+#[cfg(any(windows, test))]
+pub(crate) mod windows;
 
 /// What an install is given.
 pub(crate) struct InstallJob {
     /// The verified file (none for an install that fetches the update itself: [`Installer::uses_asset`]).
     pub file: Option<PathBuf>,
+    /// Its SHA-256, as the release's verified SHA256SUMS has it (what a privileged step checks its own copy
+    /// against: the file is in a folder the user can write).
+    pub sha256: Option<[u8; 32]>,
     /// The release.
     pub info: AppUpdateInfo,
     /// How the copy was installed, and where it is.
@@ -95,6 +103,15 @@ pub(crate) fn installer_for(detected: &Detected) -> Option<Rc<dyn Installer>> {
     if let Some(installer) = android::installer_for(detected) {
         return Some(installer);
     }
+    #[cfg(windows)]
+    if detected.kind == crate::kind::InstallKind::WindowsZip {
+        return Some(Rc::new(windows::WindowsZip::system()));
+    }
+    #[cfg(target_os = "macos")]
+    if detected.kind == crate::kind::InstallKind::MacosApp {
+        return Some(Rc::new(macos::MacosApp::system()));
+    }
+    // (a packaged Windows copy, `store:msix`, is the system's to update: its store or App Installer)
     let _ = detected;
     None
 }

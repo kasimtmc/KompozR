@@ -33,7 +33,8 @@ pub(crate) fn endings(detected: &Detected, arch: &str) -> Vec<String> {
         InstallKind::Rpm => vec![format!("-linux-{arch}.rpm")],
         InstallKind::Tar => vec![format!("-linux-{arch}.tar.gz")],
         InstallKind::WindowsZip => vec![format!("-windows-{arch}.zip")],
-        InstallKind::MacosApp => vec![format!("-macos-{arch}.zip")],
+        // (the zip first: unpacked here; the disk image, which only hdiutil opens, where a release has no zip)
+        InstallKind::MacosApp => vec![format!("-macos-{arch}.zip"), format!("-macos-{arch}.dmg")],
         InstallKind::Store(_) | InstallKind::None => Vec::new(),
     }
 }
@@ -111,7 +112,7 @@ mod tests {
     }
 
     /// Raf's release, as its own tests have it, and every arch.
-    const RELEASE: [&str; 16] = [
+    const RELEASE: [&str; 18] = [
         "raf-0.2.0-android-arm64.apk",
         "raf-0.2.0-android-x86_64.apk",
         "raf-0.2.0-linux-x86_64.AppImage",
@@ -126,6 +127,8 @@ mod tests {
         "raf-0.2.0-windows-x86_64.zip",
         "raf-0.2.0-macos-aarch64.zip",
         "raf-0.2.0-macos-x86_64.zip",
+        "raf-0.2.0-macos-aarch64.dmg",
+        "raf-0.2.0-macos-x86_64.dmg",
         "SHA256SUMS",
         "SHA256SUMS.sig",
     ];
@@ -154,6 +157,14 @@ mod tests {
         for (kind, arch, want) in cases {
             assert_eq!(pick(&RELEASE, &of(kind.clone()), arch).unwrap().as_deref(), want, "{kind} {arch}");
         }
+    }
+
+    #[test]
+    fn a_macos_app_takes_the_disk_image_where_there_is_no_zip() {
+        let app = Detected::of(InstallKind::MacosApp);
+        let names = ["raf-0.2.0-macos-aarch64.dmg", "raf-0.2.0-windows-x86_64.zip"];
+        assert_eq!(pick(&names, &app, "aarch64").unwrap().unwrap(), "raf-0.2.0-macos-aarch64.dmg");
+        assert_eq!(pick(&names, &app, "x86_64").unwrap(), None);
     }
 
     #[test]

@@ -63,9 +63,13 @@ pub use state::{
     ReleaseAsset, UpdateAvailability, UpdateError,
 };
 
-/// The library's registration: a restarted version waits for the old one to end (`KOMPOZ_UPDATE_WAIT`) as the app
+/// The library's registration: started as the Windows zip's elevated swap step (`--kompoz-update-apply`), that
+/// step and the process's end; else a restarted version waits for the old one to end (`KOMPOZ_UPDATE_WAIT`) as the app
 /// starts — the register hooks run before the app claims its single instance, so the new one is the first.
 fn register() {
+    // (the Windows zip's elevated swap step: the program re-run by UAC, which swaps and exits here)
+    #[cfg(windows)]
+    install::windows::run_from_arguments();
     restart::finish_restart();
     // (a Flatpak's restart: the old version's lock to wait on, its pid being another sandbox's)
     #[cfg(target_os = "linux")]
