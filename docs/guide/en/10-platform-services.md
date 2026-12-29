@@ -492,6 +492,8 @@ pub fn Shell(app: ApplicationScope) {
 
 A window can be a layer or a popup (`Window(popup = …)`, the tray icon's panel), not both: `Window` panics given both. Given, taken away or changed, either one makes the window open again (a layer's direction changing only moves it, below); the window is not closed as the focus goes elsewhere (a popup's is). Escape closes a layer that takes the keyboard when nothing in it used the key: its `on_close_request` runs.
 
+An undecorated transparent layer (`undecorated = true, transparent = true`) takes the `Window`'s `corner_radius` and `shadow` as a floating window does: its content is clipped to the rounded corners, its backdrop's blur follows them, and the shadow lies outside it, the clicks there going to the window behind. The layer itself stays where `margin` says and reserves only its own thickness; on an edge it is attached to, the shadow reaches no farther than `margin` (a panel flush with the top of the screen has its shadow below it alone).
+
 ### Where it goes
 
 `LayerAnchor` has three sets of names, as Compose's `Alignment` and `AbsoluteAlignment` have two:

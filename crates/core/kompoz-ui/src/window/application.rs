@@ -259,7 +259,11 @@ pub enum LayerKeyboard {
 /// and Mission Control; `reserve_space` has no system to ask and is ignored. Read as the window opens (given, taken
 /// away or changed, the window is opened again, as for a popup; a change of the layout direction at the `Window(…)`
 /// call, which a relative anchor follows, only moves it: [`LayerAnchor`]). It is not closed as the focus goes
-/// elsewhere (a popup's). A window can't be both a popup and a layer: `Window` panics given both.
+/// elsewhere (a popup's). A window can't be both a popup and a layer: `Window` panics given both. Undecorated and
+/// transparent, its corners and shadow follow the `Window`'s `corner_radius` and `shadow` on every platform (its
+/// content clipped, its backdrop rounded; the shadow outside it, the clicks there going to what is behind it), the
+/// layer itself where `margin` says and reserving its own thickness alone; on an edge it is attached to the shadow
+/// reaches no farther than `margin` (none beyond the screen's edge).
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[non_exhaustive]
 pub struct WindowLayer {
@@ -979,7 +983,8 @@ pub fn window_layout_direction(locals: &KompozitionLocalContext, system: LayoutD
 /// `popup` makes it a tray icon's panel, at the point the icon was clicked ([`WindowPopup`]: no title bar, above the
 /// others, closed as Escape goes unused or the focus goes elsewhere).
 /// `layer` (stage 21, KompozR's own) makes it a layer of the desktop instead ([`WindowLayer`]: a panel, a launcher,
-/// an overlay); given together with `popup` it panics (a window can't be both).
+/// an overlay); given together with `popup` it panics (a window can't be both). An undecorated transparent layer's
+/// corners and shadow follow `corner_radius` and `shadow` as a floating window's do (see [`WindowLayer`]).
 /// (stage 20) `backdrop` (KompozR's) has the system blur what is behind a `transparent` window, where its content
 /// leaves it translucent ([`WindowBackdrop`]: a material behind all of the content — a decorated window's client
 /// area, the system's frame and title bar kept —, an undecorated one's corners its `corner_radius`; what the system

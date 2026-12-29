@@ -29,8 +29,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   closes. The platforms' limits are in docs/limits.md; the guide's part 10 has
   the section "Layer windows: panels and launchers". `examples/layer-panel` is a panel and a launcher, Rust and
   Kotlin, set from the environment (README.md says how to try each case).
+- An undecorated transparent layer window takes its `cornerRadius` and `shadow` as a floating window does: its content
+  clipped, its backdrop's region rounded (Wayland's blur region, KWin's on X11, DWM's corners, macOS's effect view),
+  its shadow drawn by KompozR in room round it on Wayland, X11 and Windows (macOS's own there; DWM's with a backdrop).
+  The layer stays where its `margin` says (the compositor's margin less that room on its edges, the shadow cut to the
+  margin there), reserves its own thickness alone, and the clicks on its shadow go to what is behind it. No new
+  parameter.
 - `kompoz_platform`: `WindowSpec::layer` (`LayerSpec`, `PhysicalAnchor`, `resolve_anchor`), `Platform::place_layer`,
-  the headless window's `layer` and `layer_placed`.
+  the headless window's `layer` and `layer_placed`; `WindowSpec::corner_radius` and `shadow` given to a shaped layer
+  (the headless window records them).
 
 ## [0.5.0] - 2026-12-28
 

@@ -74,6 +74,19 @@ pub(super) fn layer_geometry(layer: &LayerSpec, monitor: IntRect, size: IntSize)
     IntRect::new(x, y, x + w.max(1), y + h.max(1))
 }
 
+/// (stage 21) A layer's room round it for its shadow of `insets` (pixels: left, top, right, bottom), its margin's
+/// rule ([`LayerSpec::shadow_room`]); `layer`'s margin in pixels ([`in_pixels`]).
+pub(super) fn shadow_room(layer: &LayerSpec, insets: [i32; 4]) -> [i32; 4] {
+    layer.shadow_room(insets, layer.margin.0.round() as i32)
+}
+
+/// (stage 21) The X window of a layer whose window is `place` ([`layer_geometry`]'s) with `room` round it for its
+/// shadow: that much larger on each side, the window itself where its margin says.
+pub(super) fn with_room(place: IntRect, room: [i32; 4]) -> IntRect {
+    let [l, t, r, b] = room;
+    IntRect::new(place.left - l, place.top - t, place.right + r, place.bottom + b)
+}
+
 /// `_NET_WM_STRUT_PARTIAL`'s twelve values (left, right, top, bottom, left_start_y, left_end_y, right_start_y,
 /// right_end_y, top_start_x, top_end_x, bottom_start_x, bottom_end_x), in the root window's pixels: the edge's
 /// distance from the screen's, margin included, over the monitor's length of it. `None` if the layer reserves no room
@@ -220,6 +233,37 @@ mod tests {
         assert_eq!(pick_monitor(&[left, right], Some(IntRect::new(0, 0, 640, 480)), screen), left);
         assert_eq!(pick_monitor(&[right], None, screen), right, "none at the origin: the first");
         assert_eq!(pick_monitor(&[], None, screen), screen, "none: the screen");
+    }
+
+    /// (stage 21) A shaped dock's shadow in room round it: the X window that room larger than the panel, the panel
+    /// where its margin says (the room cut to the margin on its edges), its strut the panel's thickness and margin
+    /// (not the room's), its blur region the panel's rounded shape, the room left out.
+    #[test]
+    fn a_shaped_docks_shadow_has_room_round_it_the_panel_where_it_was() {
+        // (a shadow 12 round, 4 down, at a scale of 1: 12 left and right, 8 above, 16 below)
+        let insets = [12, 8, 12, 16];
+        let top = layer(PhysicalAnchor::Top, true, 8.0);
+        let room = shadow_room(&top, insets);
+        assert_eq!(room, [8, 8, 8, 16]);
+        let place = layer_geometry(&top, FIRST, IntSize::new(400, 36));
+        assert_eq!(place, IntRect::new(8, 8, 1912, 44), "the panel where it was");
+        let window = with_room(place, room);
+        assert_eq!(window, IntRect::new(0, 0, 1920, 60), "the X window: the panel and its room");
+        let panel = IntSize::new(place.right - place.left, place.bottom - place.top);
+        let s = strut_partial(&top, FIRST, ROOT, panel).unwrap();
+        assert_eq!(s[2], 44, "the strut: 36 and the margin");
+        let (w, h) = (window.right - window.left, window.bottom - window.top);
+        let shape = kompoz_ui::window::WindowShape::window(w, h, room, 12.0);
+        assert_eq!((shape.rect, shape.radius), ([8, 8, 1912, 44], 12.0));
+        let rects = shape.rects();
+        assert!(rects.iter().all(|r| r.top >= 8 && r.bottom <= 44), "the room left out of the blur");
+        assert!(rects[0].left > 8 && rects[0].right < 1912, "its first row inside its rounded corner");
+        // A panel at the screen's top edge: no room above it, its shadow below it all the same.
+        let flush = layer(PhysicalAnchor::Top, true, 0.0);
+        let room = shadow_room(&flush, insets);
+        assert_eq!(room, [0, 0, 0, 16]);
+        let place = layer_geometry(&flush, FIRST, IntSize::new(400, 36));
+        assert_eq!(with_room(place, room), IntRect::new(0, 0, 1920, 52));
     }
 
     #[test]

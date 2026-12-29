@@ -34,7 +34,10 @@ does; a difference that isn't listed is a bug worth reporting.
   tests), and cosmic-comp 1.12, nested, has run a `Top` panel and a plain undecorated transparent window (2026-12-28);
   blur and a real DRM session there, and other layer-shell compositors (sway, Hyprland), have not been looked at.
   A reserving layer's exclusive zone is its thickness: the compositor adds its margin, so the other windows keep out
-  of thickness + margin.
+  of thickness + margin. An undecorated transparent layer with a `shadow` has its surface that much larger (the room
+  for its shadow, cut to the margin on its edges): the compositor is given the margin less that room and the zone
+  plus it, so the room kept is the same, as long as the compositor adds its margin to the zone (wlroots, Smithay and
+  KWin do; one that doesn't keeps out of the thickness and the room alone). The shadow and its room take no clicks.
 - (stage 21) A layer window's `LayerKeyboard::OnDemand` needs wlr-layer-shell version 4: on an older compositor it is
   asked for as exclusive, so a `Top` or `Overlay` layer takes the keyboard as it opens and keeps it until it closes
   (the other windows get no keys meanwhile). The default `WindowLayer()` is `OnDemand`: give such a panel

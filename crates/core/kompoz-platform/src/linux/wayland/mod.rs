@@ -1717,7 +1717,7 @@ impl Platform for WaylandPlatform {
     fn set_window_size(&mut self, width: i32, height: i32) {
         // (A layer surface's length along the edge it stretches on is the compositor's: kept.)
         let stretched = match (&self.win.layer, self.win.window.as_ref().and_then(Window::layer)) {
-            (Some(layer), Some(_)) => window::layer_size(layer, width, height),
+            (Some(layer), Some(_)) => window::layer_size(layer, width, height, [0; 4]),
             _ => (1, 1),
         };
         if stretched.0 != 0 {
@@ -1910,10 +1910,17 @@ impl Platform for WaylandPlatform {
         if self.win.layer.is_none() {
             return;
         }
+        let room = self.shadow_margin();
         self.win.layer = Some(*layer);
         self.place_layer_surface();
         if let Some(w) = self.win.window.as_ref().filter(|w| w.layer().is_some()) {
             w.commit(self.win.presenting.as_ref());
+        }
+        // (stage 21) The room for its shadow cut on other edges now: the surface resized round the window.
+        if room != self.shadow_margin() {
+            self.apply_size();
+            self.update_edges();
+            self.win.events.push_back(Event::Resized);
         }
     }
 

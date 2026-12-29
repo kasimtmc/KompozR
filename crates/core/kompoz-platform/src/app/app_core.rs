@@ -623,18 +623,20 @@ impl<P: Platform> AppCore<P> {
 
     /// (stage 20) An undecorated window's own frame as it is now: its resizing band while it is resizable and floats
     /// (Compose Desktop's `UndecoratedWindowResizer`), the room the platform keeps around it for its shadow (px), its
-    /// corners and shadow (an undecorated transparent window's, while it floats).
+    /// corners and shadow (an undecorated transparent window's, while it floats). (stage 21) A layer's too: never
+    /// maximized, it always floats; its size is its layer's, no band resizes it.
     fn current_chrome(&self) -> WindowChrome {
         let Kind::Window(request) = &self.kind else { return WindowChrome::default() };
         let p = request.properties();
-        if !p.undecorated || p.popup.is_some() || p.layer.is_some() || self.pip.is_some() || !self.window_open {
+        if !p.undecorated || p.popup.is_some() || self.pip.is_some() || !self.window_open {
             return WindowChrome::default();
         }
-        let floating = self.platform.window_placement().unwrap_or_default() == WindowPlacement::Floating;
+        let layer = p.layer.is_some();
+        let floating = layer || self.platform.window_placement().unwrap_or_default() == WindowPlacement::Floating;
         let margin = self.platform.metrics().shadow_margin.map(|v| (v as f32 * self.point_to_px).round() as i32);
         let shaped = p.transparent && floating;
         WindowChrome {
-            resizer: p.resizable && p.resize_band && floating,
+            resizer: p.resizable && p.resize_band && floating && !layer,
             margin,
             corner_radius: if shaped { p.corner_radius } else { Dp(0.0) },
             // (drawn only in the room the platform keeps for it: none on macOS — its own shadow —, nor maximized)
@@ -1112,8 +1114,8 @@ impl<P: Platform> AppCore<P> {
             spec.undecorated = p.undecorated;
             spec.transparent = p.transparent;
             spec.resizable = p.resizable;
-            // (stage 20) An undecorated transparent window's shape (KompozR's own).
-            if p.undecorated && p.transparent && p.popup.is_none() && p.layer.is_none() {
+            // (stage 20) An undecorated transparent window's shape (KompozR's own); (stage 21) a layer's too.
+            if p.undecorated && p.transparent && p.popup.is_none() {
                 spec.corner_radius = p.corner_radius;
                 spec.shadow = p.shadow;
             }

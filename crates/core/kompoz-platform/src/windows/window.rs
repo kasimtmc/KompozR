@@ -847,9 +847,12 @@ impl WindowState {
     fn place_layer(&self, hwnd: Hwnd) {
         let Some(layer) = self.layer.get() else { return };
         let Some(monitor) = sys::primary_monitor() else { return };
+        // (stage 21) The layer itself, inside the room round it for its shadow: placed and reserved, the room
+        // round it after.
+        let room = self.shadow_margin();
         let r = hwnd.window_rect();
-        let size = (r.width(), r.height());
-        let margin = (layer.margin.0.max(0.0) as f64 * self.scale()).round() as i32;
+        let size = (r.width() - room[0] - room[2], r.height() - room[1] - room[3]);
+        let margin = self.layer_margin(&layer);
         let area = match (layer::appbar_edge(layer.anchor), layer.thickness()) {
             (Some(edge), Some(thickness)) if self.appbar.get().is_some() => {
                 let across = match thickness {
@@ -863,7 +866,7 @@ impl WindowState {
             _ if layer.anchor == PhysicalAnchor::Fill => monitor.rect,
             _ => monitor.work,
         };
-        let to = layer::place(layer.anchor, area, size, margin);
+        let to = layer::with_room(layer::place(layer.anchor, area, size, margin), room);
         let flags = wm::SWP_NOZORDER | wm::SWP_NOACTIVATE;
         hwnd.set_pos(None, to.left, to.top, to.width(), to.height(), flags);
     }
@@ -968,13 +971,25 @@ impl WindowState {
     }
 
     /// (stage 20) The room the window keeps around itself now for its shadow, client px (left, top, right, bottom):
-    /// its shadow's while it floats, none otherwise (maximized, minimized, full screen, picture-in-picture).
+    /// its shadow's while it floats, none otherwise (maximized, minimized, full screen, picture-in-picture). (stage
+    /// 21) A layer's cut to its margin on its edges (`LayerSpec::shadow_room`: the layer where its margin says).
     pub(super) fn shadow_margin(&self) -> [i32; 4] {
         let floating = self.placement.get() == WindowPlacement::Floating && self.windowed.get().is_none();
         match self.shadow_dp.get() {
-            Some(m) if floating && !self.in_pip() => m.map(|d| (d as f64 * self.scale()).round() as i32),
+            Some(m) if floating && !self.in_pip() => {
+                let insets = m.map(|d| (d as f64 * self.scale()).round() as i32);
+                match self.layer.get() {
+                    Some(layer) => layer.shadow_room(insets, self.layer_margin(&layer)),
+                    None => insets,
+                }
+            }
             _ => [0; 4],
         }
+    }
+
+    /// A layer's margin, px.
+    fn layer_margin(&self, layer: &LayerSpec) -> i32 {
+        (layer.margin.0.max(0.0) as f64 * self.scale()).round() as i32
     }
 
     /// (stage 20) A transparent window shown through DirectComposition lets the pointer through where the cursor is

@@ -492,6 +492,8 @@ pub fn Shell(app: ApplicationScope) {
 
 Bir pencere ya katman ya da açılır pencere (popup: `Window(popup = …)`, tepsi simgesinin paneli) olabilir, ikisi birden olamaz: ikisi birlikte verilirse `Window` panik eder. İkisinden biri verilince, kaldırılınca ya da değişince pencere yeniden açılır (katmanın yönü değişince yalnızca yer değiştirir, aşağıda); odak başka yere gidince pencere kapanmaz (açılır pencerenin kapanır). Klavyeyi alan bir katmanda Esc'yi içindeki hiçbir şey kullanmazsa katman kapanır: `on_close_request` çalışır.
 
+Kenarlıksız ve saydam bir katman (`undecorated = true, transparent = true`), `Window`'un `corner_radius`'unu ve `shadow`'unu yüzen bir pencere gibi alır: içeriği yuvarlak köşelere kırpılır, arka planının bulanıklığı onları izler, gölgesi dışında kalır ve oraya yapılan tıklamalar arkadaki pencereye gider. Katmanın kendisi `margin`'in dediği yerde durur ve yalnızca kendi kalınlığını ayırır; bağlı olduğu bir kenarda gölge `margin`'den öteye uzanmaz (ekranın tepesine yaslanmış bir panelin gölgesi yalnızca altındadır).
+
 ### Nereye gider
 
 `LayerAnchor`'ın üç ad takımı vardır; Compose'un `Alignment` ve `AbsoluteAlignment`'ı iki takım kullanır:

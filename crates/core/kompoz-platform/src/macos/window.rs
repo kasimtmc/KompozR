@@ -1415,8 +1415,9 @@ impl Platform for MacWindow {
             window.setBackgroundColor(Some(&NSColor::clearColor()));
         }
         // (stage 20) An undecorated transparent window's shadow is macOS's own, of what the window paints (its
-        // rounded corners too): there with `shadow`, none without it.
-        if spec.undecorated && spec.transparent && spec.popup.is_none() && spec.layer.is_none() {
+        // rounded corners too): there with `shadow`, none without it. (stage 21) A layer window's too: outside its
+        // frame, which stays where its layer says.
+        if spec.undecorated && spec.transparent && spec.popup.is_none() {
             window.setHasShadow(spec.shadow.is_some());
         }
         if spec.always_on_top {

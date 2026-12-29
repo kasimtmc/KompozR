@@ -92,25 +92,58 @@ fn layer_margin(layer: &LayerSpec) -> i32 {
     layer.margin.0.round() as i32
 }
 
+/// (stage 21) A layer's room round it for its shadow of `insets` (points: left, top, right, bottom), its margin's
+/// rule ([`LayerSpec::shadow_room`]).
+pub(super) fn layer_room(layer: &LayerSpec, insets: [i32; 4]) -> [i32; 4] {
+    layer.shadow_room(insets, layer_margin(layer))
+}
+
+/// (stage 21) A layer's margins to the compositor (top, right, bottom, left: `set_margin`'s order) for its `room`:
+/// the window itself its margin from its edges ([`LayerSpec::margins_with_room`]).
+pub(super) fn layer_margins(layer: &LayerSpec, room: [i32; 4]) -> (i32, i32, i32, i32) {
+    let [left, top, right, bottom] = layer.margins_with_room(room, layer_margin(layer));
+    (top, right, bottom, left)
+}
+
+/// (stage 21) A layer's window size inside its surface's `surface` (a configure's) with `room` round it.
+pub(super) fn layer_window_size(surface: (i32, i32), room: [i32; 4]) -> (i32, i32) {
+    let [l, t, r, b] = room;
+    ((surface.0 - l - r).max(1), (surface.1 - t - b).max(1))
+}
+
 /// A layer's exclusive zone for its size `width` by `height` (points, not the surface's pixels): its thickness alone
 /// where it reserves space on an edge, the compositor adding the margin (the protocol's "the exclusive zone includes
 /// the margin": wlroots, Smithay and KWin reserve zone + margin, so the room kept is still thickness + margin); 0
-/// otherwise (kept off the panels' zones); -1 for `Fill` (over the other panels too).
-pub(super) fn layer_exclusive_zone(layer: &LayerSpec, width: i32, height: i32) -> i32 {
+/// otherwise (kept off the panels' zones); -1 for `Fill` (over the other panels too). (stage 21) With `room` round it
+/// for its shadow ([`layer_room`]), the room on its edge added: the compositor's margin is that much less
+/// ([`layer_margins`]), so the room kept is still thickness + margin; the shadow on its other side lies over the
+/// windows, which keep out of the panel alone.
+pub(super) fn layer_exclusive_zone(layer: &LayerSpec, width: i32, height: i32, room: [i32; 4]) -> i32 {
     if layer.anchor == PhysicalAnchor::Fill {
         return -1;
     }
+    let [l, t, r, b] = room;
+    // (the room on its edge for its shadow: the compositor's margin is that much less, the window where it was)
+    let room = match layer.anchor {
+        PhysicalAnchor::Top => t,
+        PhysicalAnchor::Bottom => b,
+        PhysicalAnchor::Left => l,
+        PhysicalAnchor::Right => r,
+        _ => 0,
+    };
     match layer.thickness().filter(|_| layer.reserve_space) {
-        Some(LayerThickness::Height) => height,
-        Some(LayerThickness::Width) => width,
+        Some(LayerThickness::Height) => height + room,
+        Some(LayerThickness::Width) => width + room,
         None => 0,
     }
 }
 
-/// A layer's size asked of the compositor (`set_size`) for its size `width` by `height` (points): 0 along an edge it
-/// stretches on (the compositor's output's length), its own size across it; both for `Fill`.
-pub(super) fn layer_size(layer: &LayerSpec, width: i32, height: i32) -> (u32, u32) {
-    let (width, height) = (width.max(1) as u32, height.max(1) as u32);
+/// A layer's size asked of the compositor (`set_size`) for its size `width` by `height` (points) and `room` round it
+/// for its shadow (stage 21): 0 along an edge it stretches on (the compositor's output's length), its own size and
+/// the room across it; both for `Fill`.
+pub(super) fn layer_size(layer: &LayerSpec, width: i32, height: i32, room: [i32; 4]) -> (u32, u32) {
+    let [l, t, r, b] = room;
+    let (width, height) = ((width.max(1) + l + r) as u32, (height.max(1) + t + b) as u32);
     match layer.anchor {
         PhysicalAnchor::Top | PhysicalAnchor::Bottom => (0, height),
         PhysicalAnchor::Left | PhysicalAnchor::Right => (width, 0),
@@ -243,14 +276,15 @@ impl WaylandPlatform {
         self.win.awaiting_callback = false;
         self.win.undecorated =
             app.undecorated || app.popup.is_some() || app.layer.is_some() || app.picture_in_picture.is_some();
-        // (A layer's surface is the layer: no room round it for a shadow.)
-        let shadowed = app.undecorated && app.transparent && app.layer.is_none();
+        // (stage 21) A layer's too: its room round it cut to its margin on its edges ([`layer_room`]).
+        let shadowed = app.undecorated && app.transparent;
         self.win.shadow_insets = app.shadow.as_ref().filter(|_| shadowed).map(|s| {
             let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(s);
             [l, t, r, b].map(|d| d.0.round() as i32) // (a point a dp)
         });
         self.win.corner_radius = if app.undecorated && app.transparent { app.corner_radius.0.max(0.0) } else { 0.0 };
-        self.win.resize_band = app.resizable && app.resize_band;
+        // (a layer's size is its layer's: no band reaches into its room)
+        self.win.resize_band = app.resizable && app.resize_band && app.layer.is_none();
         self.win.configured = false;
         self.win.state = WindowState::default();
         self.win.pending_state = WindowState::default();
@@ -432,6 +466,7 @@ impl WaylandPlatform {
             return Err("the compositor didn't configure the panel".into());
         }
         self.apply_size();
+        self.update_edges(); // (stage 21: its input the window's shape, a shadow's room let through)
         Ok(())
     }
 
@@ -441,12 +476,15 @@ impl WaylandPlatform {
     pub(super) fn place_layer_surface(&self) {
         let Some(layer) = self.win.window.as_ref().and_then(Window::layer) else { return };
         if let Some(l) = &self.win.layer {
-            let (width, height) = layer_size(l, self.win.width, self.win.height);
+            // (stage 21) The surface the window and the room round it for its shadow, the window where its margin
+            // says.
+            let room = self.shadow_margin();
+            let (width, height) = layer_size(l, self.win.width, self.win.height, room);
             layer.set_size(width, height);
             layer.set_anchor(ZwlrLayerSurfaceV1Anchor(layer_anchor_bits(l.anchor)));
-            let m = layer_margin(l);
-            layer.set_margin(m, m, m, m); // (the protocol's: on the edges it is anchored to only)
-            layer.set_exclusive_zone(layer_exclusive_zone(l, self.win.width, self.win.height));
+            let (top, right, bottom, left) = layer_margins(l, room);
+            layer.set_margin(top, right, bottom, left); // (the protocol's: on the edges it is anchored to only)
+            layer.set_exclusive_zone(layer_exclusive_zone(l, self.win.width, self.win.height, room));
             return;
         }
         layer.set_size(self.win.width.max(1) as u32, self.win.height.max(1) as u32);
@@ -492,7 +530,11 @@ impl WaylandPlatform {
             ZwlrLayerSurfaceV1Event::Configure { serial, width, height } => {
                 let Some(layer) = self.win.window.as_ref().and_then(Window::layer) else { return };
                 layer.ack_configure(serial);
-                let (width, height) = (width as i32, height as i32);
+                // (stage 21: the surface's size, the window inside the room round it for its shadow)
+                let (width, height) = match (width as i32, height as i32) {
+                    (w, h) if w > 0 && h > 0 => layer_window_size((w, h), self.shadow_margin()),
+                    size => size,
+                };
                 let resized = width > 0 && height > 0 && (width != self.win.width || height != self.win.height);
                 if resized {
                     (self.win.width, self.win.height) = (width, height);
@@ -503,6 +545,7 @@ impl WaylandPlatform {
                     self.win.events.push_back(Event::Resized);
                 } else if resized {
                     self.apply_size();
+                    self.update_edges(); // (stage 21: its input region at its size)
                     self.win.events.push_back(Event::Resized);
                 }
             }
@@ -575,10 +618,14 @@ impl WaylandPlatform {
     }
 
     /// (stage 20) The room the window keeps around itself now for its shadow, points (left, top, right, bottom): its
-    /// shadow's while it floats, none otherwise (maximized, full screen, tiled; picture-in-picture).
+    /// shadow's while it floats, none otherwise (maximized, full screen, tiled; picture-in-picture). (stage 21) A
+    /// layer surface's cut to its margin on its edges ([`layer_room`]: the window where its margin says).
     pub(super) fn shadow_margin(&self) -> [i32; 4] {
         match self.win.shadow_insets {
-            Some(m) if self.win.state.floating() && self.win.pip.is_none() => m,
+            Some(m) if self.win.state.floating() && self.win.pip.is_none() => match &self.win.layer {
+                Some(l) if self.win.window.as_ref().is_none_or(|w| w.layer().is_some()) => layer_room(l, m),
+                _ => m,
+            },
             _ => [0; 4],
         }
     }
@@ -918,6 +965,7 @@ impl WaylandPlatform {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kompoz_ui::window::WindowShape;
 
     #[test]
     fn scales_are_fractional_through_a_viewport() {
@@ -995,20 +1043,67 @@ mod tests {
     /// protocol counts it; one that doesn't reserve, or a centered one, none; a full screen one over the other panels.)
     #[test]
     fn a_reserving_top_panel_takes_its_height() {
-        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, true, 0.0), 1920, 36), 36);
-        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, true, 4.0), 1920, 36), 36);
-        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, false, 0.0), 1920, 36), 0);
-        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Center, true, 0.0), 640, 480), 0);
-        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Fill, true, 0.0), 1920, 1080), -1);
-        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Left, true, 0.0), 48, 1080), 48); // (its width)
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, true, 0.0), 1920, 36, [0; 4]), 36);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, true, 4.0), 1920, 36, [0; 4]), 36);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Top, false, 0.0), 1920, 36, [0; 4]), 0);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Center, true, 0.0), 640, 480, [0; 4]), 0);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Fill, true, 0.0), 1920, 1080, [0; 4]), -1);
+        assert_eq!(layer_exclusive_zone(&layer(PhysicalAnchor::Left, true, 0.0), 48, 1080, [0; 4]), 48); // (its width)
     }
 
     #[test]
     fn an_edge_layer_leaves_its_length_to_the_compositor() {
-        assert_eq!(layer_size(&layer(PhysicalAnchor::Top, true, 0.0), 1920, 36), (0, 36));
-        assert_eq!(layer_size(&layer(PhysicalAnchor::Left, false, 0.0), 48, 1080), (48, 0));
-        assert_eq!(layer_size(&layer(PhysicalAnchor::Center, false, 0.0), 640, 480), (640, 480));
-        assert_eq!(layer_size(&layer(PhysicalAnchor::Fill, false, 0.0), 640, 480), (0, 0));
+        assert_eq!(layer_size(&layer(PhysicalAnchor::Top, true, 0.0), 1920, 36, [0; 4]), (0, 36));
+        assert_eq!(layer_size(&layer(PhysicalAnchor::Left, false, 0.0), 48, 1080, [0; 4]), (48, 0));
+        assert_eq!(layer_size(&layer(PhysicalAnchor::Center, false, 0.0), 640, 480, [0; 4]), (640, 480));
+        assert_eq!(layer_size(&layer(PhysicalAnchor::Fill, false, 0.0), 640, 480, [0; 4]), (0, 0));
+    }
+
+    /// (stage 21) A shaped layer's shadow in room round it: its surface the window and that room (along an edge it
+    /// stretches on, the compositor's length), its margin to the compositor less the room on its edges (the window
+    /// itself where `margin` says), its exclusive zone its thickness and the room on its edge (the compositor adding
+    /// its margin: thickness + margin kept as without a shadow), its blur and its input the window's rounded shape.
+    #[test]
+    fn a_shaped_layers_shadow_has_room_round_it_the_window_where_it_was() {
+        // (a shadow 12 round, 4 down: 12 left and right, 8 above, 16 below)
+        let insets = [12, 8, 12, 16];
+        // A top panel 36 high, 0 from the edges, reserving: room below it alone.
+        let top = layer(PhysicalAnchor::Top, true, 0.0);
+        let room = layer_room(&top, insets);
+        assert_eq!(room, [0, 0, 0, 16]);
+        assert_eq!(layer_size(&top, 1920, 36, room), (0, 52), "the window and the room below it");
+        assert_eq!(layer_margins(&top, room), (0, 0, 0, 0));
+        assert_eq!(layer_exclusive_zone(&top, 1920, 36, room), 36, "its thickness: the shadow covers windows");
+        // The compositor's configure is the surface's: the window inside the room.
+        assert_eq!(layer_window_size((1920, 52), room), (1920, 36));
+        // Its blur and its input: the window, rounded 12, the room below left out.
+        let shape = WindowShape::window(1920, 52, room, 12.0);
+        assert_eq!((shape.rect, shape.radius), ([0, 0, 1920, 36], 12.0));
+        assert!(!shape.contains(0, 0) && shape.contains(12, 0) && !shape.contains(960, 40), "rounded, the room out");
+        assert_eq!(WindowShape::input(1920, 52, room, 0, 12.0), shape, "the input region the same shape");
+        // 10 from the edges: room above and beside it (8 and 10: cut to the margin), the margins what is left, the
+        // zone counting the room above it (the compositor adds its margin of 2: 36 + 10 kept).
+        let top = layer(PhysicalAnchor::Top, true, 10.0);
+        let room = layer_room(&top, insets);
+        assert_eq!(room, [10, 8, 10, 16]);
+        assert_eq!(layer_margins(&top, room), (2, 0, 10, 0), "top, right, bottom, left");
+        assert_eq!(layer_exclusive_zone(&top, 1880, 36, room), 44);
+        assert_eq!(layer_size(&top, 1880, 36, room), (0, 60));
+        assert_eq!(layer_window_size((1920, 60), room), (1900, 36));
+        // A left panel 48 wide, 4 from the edges: its zone its width and the room left of it.
+        let left = layer(PhysicalAnchor::Left, true, 4.0);
+        let room = layer_room(&left, insets);
+        assert_eq!(room, [4, 4, 12, 4]);
+        assert_eq!(layer_exclusive_zone(&left, 48, 1072, room), 52);
+        assert_eq!(layer_size(&left, 48, 1072, room), (64, 0));
+        // A centered launcher: the room the same on both sides of each axis, its size the window and the room.
+        let center = layer(PhysicalAnchor::Center, false, 0.0);
+        let room = layer_room(&center, insets);
+        assert_eq!(room, [12, 16, 12, 16]);
+        assert_eq!(layer_size(&center, 640, 480, room), (664, 512));
+        // (no shadow: as before)
+        assert_eq!(layer_room(&top, [0; 4]), [0; 4]);
+        assert_eq!(layer_margins(&top, [0; 4]), (10, 10, 10, 10));
     }
 
     #[test]

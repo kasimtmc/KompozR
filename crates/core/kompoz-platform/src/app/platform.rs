@@ -183,6 +183,58 @@ impl LayerSpec {
     pub fn thickness(&self) -> Option<LayerThickness> {
         self.anchor.thickness()
     }
+
+    /// (stage 21) The edges it is attached to (left, top, right, bottom): an edge anchor's three, a corner's two,
+    /// `Fill`'s four, `Center`'s none (wlr-layer-shell's anchors, what its margin keeps it off).
+    #[doc(hidden)]
+    pub fn attached_edges(&self) -> [bool; 4] {
+        use PhysicalAnchor as P;
+        let (left, top, right, bottom) = match self.anchor {
+            P::Top => (true, true, true, false),
+            P::Bottom => (true, false, true, true),
+            P::Left => (true, true, false, true),
+            P::Right => (false, true, true, true),
+            P::TopLeft => (true, true, false, false),
+            P::TopRight => (false, true, true, false),
+            P::BottomLeft => (true, false, false, true),
+            P::BottomRight => (false, false, true, true),
+            P::Center => (false, false, false, false),
+            P::Fill => (true, true, true, true),
+        };
+        [left, top, right, bottom]
+    }
+
+    /// (stage 21) The room a layer window keeps around itself for its shadow where the platform's window holds it
+    /// (left, top, right, bottom), for its shadow's `insets` and its `margin`, both in the platform's units: the
+    /// shadow's own on an edge it isn't attached to; on one it is, no more than the margin there (the window itself
+    /// stays `margin` from that edge, the shadow cut at the screen's edge: never moved over it); along an axis it is
+    /// attached on neither side of (`Center`'s), the larger side's on both, so that the window stays centered.
+    #[doc(hidden)]
+    pub fn shadow_room(&self, insets: [i32; 4], margin: i32) -> [i32; 4] {
+        let (m, attached) = (margin.max(0), self.attached_edges());
+        let mut room = [0; 4];
+        for i in 0..4 {
+            let inset = insets[i].max(0);
+            room[i] = if attached[i] { inset.min(m) } else { inset };
+        }
+        // (an axis free on both sides: the larger side's on both, centered)
+        for (a, b) in [(0, 2), (1, 3)] {
+            if !attached[a] && !attached[b] {
+                let larger = room[a].max(room[b]);
+                (room[a], room[b]) = (larger, larger);
+            }
+        }
+        room
+    }
+
+    /// (stage 21) Its margin from each edge (left, top, right, bottom) for its window with `room` around it
+    /// ([`shadow_room`](Self::shadow_room)'s): `margin` less the room on an edge it is attached to (the window
+    /// itself still `margin` away), `margin` on the others (where no margin applies).
+    #[doc(hidden)]
+    pub fn margins_with_room(&self, room: [i32; 4], margin: i32) -> [i32; 4] {
+        let (m, attached) = (margin.max(0), self.attached_edges());
+        std::array::from_fn(|i| if attached[i] { (m - room[i]).max(0) } else { m })
+    }
 }
 
 /// (stage 19) The window as the activity's picture-in-picture on a desktop (Android's small window in a corner of
@@ -754,6 +806,62 @@ mod tests {
             assert_eq!(resolve_anchor(LayerAnchor::Start, direction).thickness(), Some(LayerThickness::Width));
             assert_eq!(resolve_anchor(LayerAnchor::End, direction).thickness(), Some(LayerThickness::Width));
         }
+    }
+
+    fn layer(anchor: PhysicalAnchor) -> LayerSpec {
+        let asked = kompoz_ui::window::WindowLayer();
+        LayerSpec { anchor, ..LayerSpec::resolved(&asked, LayoutDirection::Ltr) }
+    }
+
+    /// (stage 21) The margin keeps a layer off the edges it is attached to: an edge's three, a corner's two, `Fill`'s
+    /// four, `Center`'s none.
+    #[test]
+    fn a_layer_is_attached_to_its_anchors_edges() {
+        use PhysicalAnchor as P;
+        for (anchor, edges) in [
+            (P::Top, [true, true, true, false]),
+            (P::Bottom, [true, false, true, true]),
+            (P::Left, [true, true, false, true]),
+            (P::Right, [false, true, true, true]),
+            (P::TopLeft, [true, true, false, false]),
+            (P::BottomRight, [false, false, true, true]),
+            (P::Center, [false; 4]),
+            (P::Fill, [true; 4]),
+        ] {
+            assert_eq!(layer(anchor).attached_edges(), edges, "{anchor:?}");
+        }
+    }
+
+    /// (stage 21) A layer's room for its shadow: its shadow's own where it isn't attached, cut to its margin where it
+    /// is (the window stays at its margin, the shadow cut at the screen's edge), the larger side's on both sides of an
+    /// axis it isn't attached on at all (kept centered); its margins to the window system the margin less that room.
+    #[test]
+    fn a_layers_shadow_room_keeps_it_at_its_margin() {
+        use PhysicalAnchor as P;
+        // (a shadow 12 round, 4 down: 12 left and right, 8 above, 16 below)
+        let insets = [12, 8, 12, 16];
+        // A top panel without a margin: no room above it, left or right (the screen's edges), all of it below.
+        let top = layer(P::Top);
+        assert_eq!(top.shadow_room(insets, 0), [0, 0, 0, 16]);
+        assert_eq!(top.margins_with_room([0, 0, 0, 16], 0), [0, 0, 0, 0]);
+        // 10 from the edges: the room above it 8 (its shadow's), beside it 10 (cut), the margins what is left.
+        assert_eq!(top.shadow_room(insets, 10), [10, 8, 10, 16]);
+        assert_eq!(top.margins_with_room([10, 8, 10, 16], 10), [0, 2, 0, 10]);
+        // A bottom panel 20 up: its shadow's room on every side, the margins 8 left and right, 4 below.
+        let bottom = layer(P::Bottom);
+        assert_eq!(bottom.shadow_room(insets, 20), insets);
+        assert_eq!(bottom.margins_with_room(insets, 20), [8, 20, 8, 4]);
+        // A corner: cut on its two edges only.
+        assert_eq!(layer(P::BottomRight).shadow_room(insets, 4), [12, 8, 4, 4]);
+        // `Center`: the larger side's on both sides of each axis, the window kept in the middle.
+        assert_eq!(layer(P::Center).shadow_room(insets, 0), [12, 16, 12, 16]);
+        // `Fill`: cut on all four.
+        assert_eq!(layer(P::Fill).shadow_room(insets, 6), [6, 6, 6, 6]);
+        // (no shadow: no room, the margin as it is)
+        assert_eq!(top.shadow_room([0; 4], 10), [0; 4]);
+        assert_eq!(top.margins_with_room([0; 4], 10), [10, 10, 10, 10]);
+        // (a negative margin is none)
+        assert_eq!(top.shadow_room(insets, -5), [0, 0, 0, 16]);
     }
 
     /// A panel at the anchor's monitor's work area's edge nearer the anchor, centered on it along that edge, kept in

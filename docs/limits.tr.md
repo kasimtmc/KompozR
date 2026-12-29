@@ -35,7 +35,11 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   testleri) ve iç içe çalışan cosmic-comp 1.12'de (bir `Top` paneli ve süssüz saydam sıradan bir pencere, 2026-12-28)
   çalıştı; oradaki bulanıklığa ve gerçek bir DRM oturumuna, layer-shell'li başka birleştiricilere (sway, Hyprland)
   bakılmadı. Yer ayıran bir katmanın münhasır alanı (exclusive zone) kalınlığıdır: kenar boşluğunu birleştirici ekler,
-  öbür pencereler kalınlık + kenar boşluğu kadar uzak durur.
+  öbür pencereler kalınlık + kenar boşluğu kadar uzak durur. `shadow`'u olan kenarlıksız saydam bir katmanın yüzeyi o
+  kadar büyüktür (gölgesinin payı, bağlı olduğu kenarlarda kenar boşluğuna kırpılır): birleştiriciye kenar boşluğu bu
+  pay kadar eksik, münhasır alan bu pay kadar fazla verilir, böylece ayrılan yer aynı kalır; yeter ki birleştirici kenar
+  boşluğunu münhasır alana eklesin (wlroots, Smithay ve KWin ekler; eklemeyen bir birleştiricide öbür pencereler
+  yalnızca kalınlık ve pay kadar uzak durur). Gölge ve payı tıklama almaz.
 - (aşama 21) Bir katman penceresinin `LayerKeyboard::OnDemand`'i wlr-layer-shell'in 4. sürümünü ister: daha eski bir
   birleştiricide münhasır (exclusive) olarak istenir, yani `Top` ya da `Overlay` bir katman klavyeyi açılırken alır ve
   kapanana dek tutar (öbür pencereler o arada tuş almaz). Varsayılan `WindowLayer()` `OnDemand`'dir: böyle bir panele

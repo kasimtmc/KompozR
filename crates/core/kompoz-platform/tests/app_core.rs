@@ -1933,26 +1933,54 @@ fn the_platforms_commits_go_between_the_frames() {
 fn layer_app(
     layer: &MutableState<Option<WindowLayer>>,
 ) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>) {
-    layer_app_of(layer, false, None)
+    layer_app_of(layer, LayerShape::default(), None)
 }
 
-/// [`layer_app`] with its window undecorated, transparent and rounded by 20 dp where `shaped`, and `KOMPOZ_WINDOW_FILE`
-/// `file` where it has one.
+/// How [`layer_app_of`]'s window is drawn: undecorated, transparent, with a shadow (and rounded by 20 dp where it is
+/// both undecorated and transparent), a popup.
+#[derive(Clone, Copy, Default)]
+struct LayerShape {
+    undecorated: bool,
+    transparent: bool,
+    shadow: bool,
+    popup: bool,
+}
+
+impl LayerShape {
+    /// Undecorated, transparent and with a shadow: a floating window's own frame.
+    const SHAPED: LayerShape = LayerShape { undecorated: true, transparent: true, shadow: true, popup: false };
+}
+
+/// [`layer_app`] with its window drawn as `shape` says, and `KOMPOZ_WINDOW_FILE` `file` where it has one.
 fn layer_app_of(
     layer: &MutableState<Option<WindowLayer>>,
-    shaped: bool,
+    shape: LayerShape,
     file: Option<&std::path::Path>,
 ) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>) {
     let layer = layer.clone();
     let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
         let layer = layer.clone();
+        let shaped = shape.undecorated && shape.transparent;
+        let shadow = shape.shadow.then(|| {
+            ShapeShadow::new(
+                Dp(12.0),
+                Dp(0.0),
+                DpOffset { x: Dp(0.0), y: Dp(4.0) },
+                Color::Black,
+                None,
+                0.5,
+                BlendMode::SrcOver,
+            )
+        });
         kompozable_block!({
             Window(
                 on_close_request = || {},
                 layer = layer.get(),
-                undecorated = shaped,
-                transparent = shaped,
+                popup = shape.popup.then(WindowPopup::default),
+                undecorated = shape.undecorated,
+                transparent = shape.transparent,
                 corner_radius = Dp(if shaped { 20.0 } else { 0.0 }),
+                shadow = shadow.clone(),
                 title = "Layer".to_string(),
                 state = remember_window_state(size = DpSize(Dp(400.0), Dp(36.0))),
                 content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size().background(Color::White)),
@@ -2020,12 +2048,13 @@ fn changing_the_layer_reopens_the_window() {
     assert_eq!(shared.window_titled("Layer").map(|w| w.layer), Some(None), "a window of its own again");
 }
 
-/// An undecorated transparent window's own frame (its rounded corners) is a window of its own's: a layer fills its
-/// rectangle (the compositor's), so its corners stay square, as a popup's.
-fn a_layer_window_gets_no_chrome() {
-    let corner = |layer: Option<WindowLayer>| {
+/// (stage 21) A layer window that is undecorated and transparent takes its `corner_radius` and `shadow` as a floating
+/// window of its own does (a layer is never maximized): the platform is given them, its content is clipped to its
+/// rounded corners. One that is not transparent, or decorated, gets none (its corners the content's), as a popup.
+fn a_shaped_layer_window_takes_its_corners_and_shadow() {
+    let corner = |layer: Option<WindowLayer>, shape: LayerShape| {
         let layer = mutable_state_of(layer);
-        let (mut windows, shared, queue) = layer_app_of(&layer, true, None);
+        let (mut windows, shared, queue) = layer_app_of(&layer, shape, None);
         rounds(&mut windows, &queue, 4);
         let spec = shared.window_titled("Layer").expect("the window opened");
         let (id, _) = shared.windows().into_iter().find(|(_, w)| w.title == "Layer").unwrap();
@@ -2033,10 +2062,20 @@ fn a_layer_window_gets_no_chrome() {
         let (_, _, px) = core.read_frame(0, 0, 1, 1).expect("a frame drawn");
         (spec.corner_radius, spec.shadow.is_some(), px[3])
     };
-    // (a window of its own: rounded, its corner pixel clear)
-    assert_eq!(corner(None), (Dp(20.0), false, 0), "the control: a shaped window's corner is clipped");
-    // (a layer: no corners, no shadow, its corner pixel the content's)
-    assert_eq!(corner(Some(WindowLayer())), (Dp(0.0), false, 255));
+    let panel = Some(named_args!(WindowLayer(anchor = LayerAnchor::Top, reserve_space = true)));
+    // (the control: a window of its own, rounded, its corner pixel clear)
+    assert_eq!(corner(None, LayerShape::SHAPED), (Dp(20.0), true, 0), "a shaped window's corner is clipped");
+    // (a layer: the same)
+    assert_eq!(corner(Some(WindowLayer()), LayerShape::SHAPED), (Dp(20.0), true, 0), "a shaped layer");
+    assert_eq!(corner(panel, LayerShape::SHAPED), (Dp(20.0), true, 0), "a shaped top panel");
+    // (not transparent, or decorated: none, its corner pixel the content's)
+    let opaque = LayerShape { transparent: false, ..LayerShape::SHAPED };
+    assert_eq!(corner(panel, opaque), (Dp(0.0), false, 255), "an opaque layer");
+    let decorated = LayerShape { undecorated: false, ..LayerShape::SHAPED };
+    assert_eq!(corner(panel, decorated), (Dp(0.0), false, 255), "a decorated layer");
+    // (a popup: none either)
+    let popup = LayerShape { popup: true, ..LayerShape::SHAPED };
+    assert_eq!(corner(None, popup), (Dp(0.0), false, 255), "a popup");
 }
 
 /// `KOMPOZ_WINDOW_FILE`'s place is a window of its own's: a layer's size is its own, and its geometry isn't saved.
@@ -2047,7 +2086,7 @@ fn a_layer_windows_geometry_is_not_kept_in_the_window_file() {
     for layer in [None, Some(WindowLayer())] {
         std::fs::write(&file, kept).unwrap();
         let layer_state = mutable_state_of(layer);
-        let (mut windows, shared, queue) = layer_app_of(&layer_state, false, Some(&file));
+        let (mut windows, shared, queue) = layer_app_of(&layer_state, LayerShape::default(), Some(&file));
         rounds(&mut windows, &queue, 3);
         let size = shared.window_titled("Layer").expect("opened").size;
         windows.quit();
@@ -2480,7 +2519,7 @@ fn main() {
             a_changed_request_is_tried_again_where_the_window_couldnt_be_opened,
         ),
         ("escape_closes_a_layer_that_takes_the_keyboard", escape_closes_a_layer_that_takes_the_keyboard),
-        ("a_layer_window_gets_no_chrome", a_layer_window_gets_no_chrome),
+        ("a_shaped_layer_window_takes_its_corners_and_shadow", a_shaped_layer_window_takes_its_corners_and_shadow),
         (
             "a_layer_windows_geometry_is_not_kept_in_the_window_file",
             a_layer_windows_geometry_is_not_kept_in_the_window_file,

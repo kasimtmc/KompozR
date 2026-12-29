@@ -37,6 +37,13 @@ pub fn edge_strip(edge: u32, area: Rect, thickness: i32) -> Rect {
     }
 }
 
+/// (stage 21) A layer's window round its place `place` (px) with `room` round it for its shadow (left, top, right,
+/// bottom: `LayerSpec::shadow_room`'s): that much larger on each side, the layer itself where its margin says.
+pub fn with_room(place: Rect, room: [i32; 4]) -> Rect {
+    let [l, t, r, b] = room;
+    Rect { left: place.left - l, top: place.top - t, right: place.right + r, bottom: place.bottom + b }
+}
+
 /// Where a layer anchored at `anchor` goes in `area` (px), its own size `size` (width, height) and `margin` away from
 /// every edge it is attached to (wlr-layer-shell's rule; `Center` none): an edge anchor stretches along its edge (the
 /// window's size across it), a corner and `Center` keep the window's size, `Fill` is all of `area`. The anchor is a
@@ -202,6 +209,23 @@ mod tests {
         assert_eq!(place(PhysicalAnchor::Fill, work, (10, 10), 8), r(8, 8, 992, 792));
         assert_eq!(place(PhysicalAnchor::Center, work, (200, 100), 8), r(400, 350, 600, 450));
         assert_eq!(place(PhysicalAnchor::TopRight, work, (5000, 5000), 8), r(0, 8, 992, 800));
+    }
+
+    /// (stage 21) A shaped `Top` panel's shadow in room round it: the window the panel and that room (cut to the
+    /// margin on its edges), the panel where its margin says, its appbar's strip the panel's thickness and margin.
+    #[test]
+    fn a_shaped_panels_shadow_has_room_round_it_the_panel_where_it_was() {
+        let asked = kompoz_ui::window::WindowLayer();
+        let layer = crate::app::LayerSpec {
+            anchor: PhysicalAnchor::Top,
+            ..crate::app::LayerSpec::resolved(&asked, kompoz_graphics::LayoutDirection::Ltr)
+        };
+        let room = layer.shadow_room([12, 8, 12, 16], 4);
+        assert_eq!(room, [4, 4, 4, 16]);
+        let strip = edge_strip(ABE_TOP, r(0, 0, 1000, 800), 36 + 4);
+        let panel = place(PhysicalAnchor::Top, strip, (10, 36), 4);
+        assert_eq!(panel, r(4, 4, 996, 40), "the panel where it was");
+        assert_eq!(with_room(panel, room), r(0, 0, 1000, 56), "the window: the panel and its room");
     }
 
     #[test]

@@ -1883,13 +1883,17 @@ impl X11Platform {
         let a = self.shared.atoms;
         let (monitor, root) = self.layer_monitor();
         let place = layer::layer_geometry(&layer, monitor, asked);
+        let panel = IntSize::new(place.right - place.left, place.bottom - place.top);
+        // (stage 21) The X window the panel and the room round it for its shadow (none without one).
+        let place = layer::with_room(place, self.shadow_margin());
         let size = IntSize::new(place.right - place.left, place.bottom - place.top);
         d.move_resize(window, place.left, place.top, size.width as u32, size.height as u32);
         self.win.position = (place.left, place.top);
         self.win.asked_position = Some((place.left, place.top));
         // (its bounds the placed size: a layer that isn't resizable is held to it, not to the size it had)
         self.size_hints_at(self.win.resizable, (size.width, size.height));
-        match layer::strut_partial(&layer, monitor, root, size) {
+        // (the panel's thickness reserved, not its shadow's room: the shadow lies over the other windows)
+        match layer::strut_partial(&layer, monitor, root, panel) {
             Some(strut) => {
                 let longs = strut.map(|v| v as c_long);
                 d.set_property_32(window, a._NET_WM_STRUT_PARTIAL, ffi::XA_CARDINAL, &longs);
@@ -2025,7 +2029,11 @@ impl X11Platform {
     /// shadow's while it floats, none otherwise (maximized, full screen; picture-in-picture).
     fn shadow_margin(&self) -> [i32; 4] {
         match self.win.shadow_insets {
-            Some(m) if self.win.placement == WindowPlacement::Floating && !self.win.in_pip() => m,
+            Some(m) if self.win.placement == WindowPlacement::Floating && !self.win.in_pip() => match &self.win.layer {
+                // (stage 21) A layer's cut to its margin on its edges: the window where its margin says.
+                Some((l, _)) => layer::shadow_room(l, m),
+                None => m,
+            },
             _ => [0; 4],
         }
     }
@@ -2139,23 +2147,25 @@ impl Platform for X11Platform {
             let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(s);
             [l, t, r, b].map(|d| (d.0 as f64 * scale).round() as i32)
         });
-        // (a layer window has no frame to give a shadow room to)
-        if app.layer.is_some() {
-            self.win.shadow_insets = None;
-        }
         self.win.corner_radius = if app.undecorated && app.transparent { app.corner_radius.0.max(0.0) } else { 0.0 };
-        self.win.resize_band = app.resizable && app.resize_band;
+        // (a layer's size is its layer's: no band reaches into the room for its shadow)
+        self.win.resize_band = app.resizable && app.resize_band && app.layer.is_none();
         self.win.input_shape = None;
         self.win.placement = app.placement;
-        let [ml, mt, mr, mb] = self.shadow_margin();
-        let mut width = ((app.width.0 as f64 * scale).round() as i32).max(1) + ml + mr;
-        let mut height = ((app.height.0 as f64 * scale).round() as i32).max(1) + mt + mb;
-        // (a layer window: its place and size on the primary monitor, along its edge the monitor's whole length)
+        let asked = (
+            ((app.width.0 as f64 * scale).round() as i32).max(1),
+            ((app.height.0 as f64 * scale).round() as i32).max(1),
+        );
+        // (a layer window: its place and size on the primary monitor, along its edge the monitor's whole length;
+        // (stage 21) the room for its shadow round it, cut to its margin on its edges: `shadow_margin`)
         let layer = app.layer.as_ref().map(|l| layer::in_pixels(l, scale));
-        let layer_asked = IntSize::new(width, height);
+        let layer_asked = IntSize::new(asked.0, asked.1);
+        self.win.layer = layer.map(|l| (l, layer_asked));
+        let [ml, mt, mr, mb] = self.shadow_margin();
+        let (mut width, mut height) = (asked.0 + ml + mr, asked.1 + mt + mb);
         if let Some(l) = &layer {
             let (monitor, _) = self.layer_monitor();
-            let place = layer::layer_geometry(l, monitor, layer_asked);
+            let place = layer::with_room(layer::layer_geometry(l, monitor, layer_asked), self.shadow_margin());
             (width, height) = (place.right - place.left, place.bottom - place.top);
         }
         let events = ffi::STRUCTURE_NOTIFY_MASK
