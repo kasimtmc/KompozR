@@ -130,15 +130,17 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
   yedek yolu yoktur: katman yeniden açılana dek en üstte olmaz; yer ayırmayan birine kabuk bunu bildirmez, o tam ekran
   uygulamaların (çerçevesiz bir video, bir oyun) üstünde kalır, `Overlay` gibi. `Exclusive` klavyeyi katman açılırken
   alır; kullanıcı başka bir pencereye tıklayarak onu alabilir. Kapanırken öndeki pencere olan (foreground) bir katman
-  bu yeri, aldığı pencereye geri verir (`Exclusive` açılırken, tıklanınca ya da dokunulunca, öne getirilince aldığı),
-  o pencere hâlâ varsa ve görünüyorsa; yoksa altındaki, öne geçebilen en yakın pencereye. Bir `LayerKeyboard::None`
-  katmanı hiçbir zaman etkinleşmez: ne bir tıklamayla (`MA_NOACTIVATE`) ne de kapanan bir katmanın yerine (Windows
-  kendisi kapananın hemen altındaki pencereyi etkinleştirirdi, `WS_EX_NOACTIVATE` olsun olmasın). İkisi de wine altında
-  sınandı; geri verilenin başka bir uygulamanın penceresi olduğu durum gerçek bir PC'de elle denenecektir
-  (`examples/layer-panel`). AppBar'ın davranışı birim testleriyle ve wine altında bir
-  çalıştırmayla (açılır, görülecek appbar yoktur) sınandı, gerçek bir PC'de sınanmadı: süreç öldürülünce (ABM_REMOVE
-  çalışmaz) panelin çalışma alanı, aynı kenardaki görev çubuğu, çözünürlük ve ölçek değişimleri
-  `examples/layer-panel`'in README'sinde elle denemek için yazılıdır.
+  bu yeri, yok edilmeden önce aldığı pencereye verir (`Exclusive` açılırken, tıklanınca ya da dokunulunca, öne
+  getirilince aldığı), o pencere hâlâ varsa (aynı iş parçacığının aynı tanıtıcısı) ve görünüyorsa; yoksa altındaki,
+  Windows'un kendisinin seçeceği en yakın pencereye (araç penceresi değil, görev çubuğu ya da en üstteki başka bir
+  katman gibi; boyutsuz değil); hiçbir zaman bir `LayerKeyboard::None` katmanına değil. Sisteme bırakıldığında Windows
+  11'de başlatıcı kapanınca öndeki pencere None paneli oldu (gerçek bir PC'de görüldü); wine altında kapananın
+  altındaki pencere, yani panel, etkinleşir. Bir None katmanına tıklama `MA_NOACTIVATE` ile yanıtlanır, `to_front` onu
+  yalnızca öne alır, etkinleştirmez. Pencere testi wine altında çalıştı; geri verilenin başka bir uygulamanın
+  penceresi olduğu durum gerçek bir PC'de elle denenecektir (`examples/layer-panel`). AppBar'ın davranışı birim
+  testleriyle ve wine altında bir çalıştırmayla (açılır, görülecek appbar yoktur) sınandı, gerçek bir PC'de sınanmadı:
+  süreç öldürülünce (ABM_REMOVE çalışmaz) panelin çalışma alanı, aynı kenardaki görev çubuğu, çözünürlük ve ölçek
+  değişimleri `examples/layer-panel`'in README'sinde elle denemek için yazılıdır.
 
 ## macOS
 

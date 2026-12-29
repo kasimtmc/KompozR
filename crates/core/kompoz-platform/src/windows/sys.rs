@@ -862,6 +862,12 @@ impl Hwnd {
         (unsafe { GetForegroundWindow() }) == self.raw()
     }
 
+    /// (stage 21) To the top of its band of the z-order (the topmost windows' for a topmost one), not activated.
+    pub fn raise(self) {
+        use ::windows::Win32::UI::WindowsAndMessaging::{HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+        self.set_pos(Some(HWND_TOP.0 as isize), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
     /// To the foreground (as far as Windows lets the app: when its input was last).
     pub fn set_foreground(self) {
         // SAFETY: see the module's notes on handles.
@@ -885,6 +891,22 @@ impl Hwnd {
                 && self.ex_style().0 & WS_EX_NOACTIVATE.0 == 0
                 && self.dwm_attribute(DWMWA_CLOAKED).unwrap_or(0) == 0
         }
+    }
+
+    /// (stage 21) Whether Windows would pick it itself for the foreground as another window goes: not a tool window
+    /// (the taskbar, another app's topmost overlay), not `WS_EX_NOACTIVATE`, not of no size.
+    pub fn picked_for_foreground(self) -> bool {
+        use ::windows::Win32::UI::WindowsAndMessaging::{WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW};
+        let r = self.window_rect();
+        self.ex_style().0 & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) == 0 && r.width() > 0 && r.height() > 0
+    }
+
+    /// (stage 21) The thread that made it (`GetWindowThreadProcessId`); 0 for a window gone. A handle seen again
+    /// with another thread is another window.
+    pub fn thread_id(self) -> u32 {
+        use ::windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+        // SAFETY: a query (no process id asked for).
+        unsafe { GetWindowThreadProcessId(self.raw(), None) }
     }
 
     /// (stage 21) The windows below it in the z-order, nearest first (top-level ones for a top-level window).

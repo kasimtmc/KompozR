@@ -609,7 +609,7 @@ pub struct WindowState {
     appbar: Cell<Option<sys::Rect>>,
     /// (stage 21) The foreground window, any app's, as the layer last took the foreground from it (opened
     /// `Exclusive`, clicked, touched, brought to the front): where it goes back to as the layer closes.
-    foreground_before: Cell<Hwnd>,
+    foreground_before: Cell<Option<(Hwnd, u32)>>,
     /// What a layered window shows (its frames' pixels), kept between frames.
     surface: RefCell<Option<LayeredSurface>>,
     /// (stage 20) A transparent window shown through DirectComposition: its last frame (where it paints), and
@@ -700,7 +700,7 @@ impl WindowState {
             panel: Cell::new(None),
             layer: Cell::new(None),
             appbar: Cell::new(None),
-            foreground_before: Cell::new(Hwnd::NONE),
+            foreground_before: Cell::new(None),
             surface: RefCell::new(None),
             drawn: RefCell::new(None),
             through: Cell::new(false),
@@ -877,11 +877,11 @@ impl WindowState {
         }
     }
 
-    /// (stage 21) A layer about to take the foreground: the window that has it now kept, to go back to as the layer
-    /// closes (not where it has it already).
+    /// (stage 21) A layer about to take the foreground: the window that has it now kept with its thread (a handle
+    /// reused by then is another window), to go back to as the layer closes (not where it has it already).
     fn foreground_taken(&self, hwnd: Hwnd) {
         if self.layer.get().is_some() && !hwnd.is_foreground() {
-            self.foreground_before.set(Hwnd::foreground().unwrap_or(Hwnd::NONE));
+            self.foreground_before.set(Hwnd::foreground().map(|f| (f, f.thread_id())));
         }
     }
 
@@ -2197,7 +2197,7 @@ impl Platform for Win32Window {
         state.panel.set(spec.popup);
         state.layer.set(spec.layer);
         state.appbar.set(None);
-        state.foreground_before.set(Hwnd::NONE);
+        state.foreground_before.set(None);
         state.resizable.set(spec.resizable);
         // (stage 20) KompozR's shadow in room round the window; a window opened with a backdrop has DWM's instead
         // (DWM's backdrop fills all of the window: none in the room)
@@ -2390,12 +2390,13 @@ impl Platform for Win32Window {
             layer::remove(hwnd);
         }
         // (stage 21) A layer with the foreground gives it back before it is destroyed, to the window it took it from
-        // (else the nearest below that takes it): destroyed while active, Windows would activate the window below it
-        // in the z-order, a None layer too (`WS_EX_NOACTIVATE` stops a click, not that).
-        let before = self.state.foreground_before.replace(Hwnd::NONE);
+        // (the same handle of the same thread), else the nearest below that Windows would pick: left to the system,
+        // the None panel got it (on a real Windows 11 PC; under wine, which activates the window below).
+        let before = self.state.foreground_before.take();
         if self.state.layer.get().is_some() && hwnd.is_foreground() {
-            let before = Some(before).filter(|b| !b.is_none());
-            if let Some(to) = frame::foreground_back(hwnd, before, hwnd.below(), Hwnd::takes_foreground) {
+            let before = before.filter(|&(b, thread)| thread != 0 && b.thread_id() == thread).map(|(b, _)| b);
+            let (takes, picked) = (Hwnd::takes_foreground, Hwnd::picked_for_foreground);
+            if let Some(to) = frame::foreground_back(hwnd, before, hwnd.below(), takes, picked) {
                 to.set_foreground();
             }
         }
@@ -2772,10 +2773,18 @@ impl Platform for Win32Window {
     }
 
     /// Restored if minimized, and to the foreground (as far as Windows lets the app — its input was
-    /// last in one of its windows).
+    /// last in one of its windows). (stage 21) A `LayerKeyboard::None` layer only restored and raised, not activated.
     fn to_front(&mut self) {
         let hwnd = self.hwnd();
         if hwnd.is_none() {
+            return;
+        }
+        // (stage 21) A layer that takes no keyboard is only raised, never activated (`SetForegroundWindow` would)
+        if self.state.layer.get().is_some_and(|l| l.keyboard == LayerKeyboard::None) {
+            if hwnd.is_minimized() {
+                hwnd.show(wm::SW_SHOWNOACTIVATE);
+            }
+            hwnd.raise();
             return;
         }
         if hwnd.is_minimized() {
@@ -4124,8 +4133,11 @@ mod tests {
         let mut ours = vec![("control", control.hwnd())];
         eprintln!("foreground with the control window open: {}", named(Hwnd::foreground(), &ours));
         if !control.hwnd().is_foreground() {
-            // (Windows' foreground rules: a process not started by the foreground one, a desktop of a CI runner's)
-            eprintln!("(the control window couldn't take the foreground here: nothing to give back to; not checked)");
+            // (Windows' foreground rules: a process not started by the foreground one, a desktop of a CI runner's;
+            // `KOMPOZ_REQUIRE_FOREGROUND=1`, a run by hand from the terminal in front, fails instead)
+            let why = "the control window couldn't take the foreground: nothing to give back to";
+            assert!(std::env::var("KOMPOZ_REQUIRE_FOREGROUND").as_deref() != Ok("1"), "{why}");
+            eprintln!("SKIPPED: {why}; the foreground isn't checked here (KOMPOZ_REQUIRE_FOREGROUND=1 fails instead)");
             drop(control);
             shared.close();
             return;

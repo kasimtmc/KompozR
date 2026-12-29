@@ -204,19 +204,22 @@ pub fn lets_through(over: bool, paints: Option<bool>, held: bool) -> bool {
     over && !held && paints != Some(true)
 }
 
-/// (stage 21) The window the foreground goes back to as a layer that has it (`closing`) closes, before it is
-/// destroyed: Windows itself gives it to the window below in the z-order, a `WS_EX_NOACTIVATE` one too (a panel that
-/// never takes the keyboard, topmost right below the layer). The window that had it before the layer took it
-/// (`before`) while it can still take it (`takes`: there, visible, enabled, not minimized, not `WS_EX_NOACTIVATE`);
-/// else the nearest window `below` the layer that can; else none (Windows' own choice).
+/// (stage 21) The window the foreground goes back to as a layer that has it (`closing`) closes, handed to it before
+/// the layer is destroyed (left to the system, the foreground went to the `LayerKeyboard::None` panel: on a real
+/// Windows 11 PC; under wine, which activates the window below the closing one, the panel here). The window that
+/// had it before the layer took it (`before`) while it can still take it (`takes`: there, visible, enabled, not
+/// minimized, not cloaked, not `WS_EX_NOACTIVATE`); else the nearest window `below` the layer that can and is one
+/// Windows would pick itself (`picked`: no tool window, such as the taskbar or another topmost overlay, none of no
+/// size); else none (Windows' own choice). Whichever way, never a window `takes` refuses (a None layer).
 pub fn foreground_back<W: Copy + PartialEq>(
     closing: W,
     before: Option<W>,
     below: impl IntoIterator<Item = W>,
     takes: impl Fn(W) -> bool,
+    picked: impl Fn(W) -> bool,
 ) -> Option<W> {
     let usable = |w: &W| *w != closing && takes(*w);
-    before.filter(usable).or_else(|| below.into_iter().find(usable))
+    before.filter(usable).or_else(|| below.into_iter().find(|w| usable(w) && picked(*w)))
 }
 
 /// WM_SIZING's edges (WMSZ_*): which of the window's edges the user drags.
@@ -287,12 +290,18 @@ mod tests {
     fn the_foreground_goes_back_to_who_had_it_never_to_a_window_that_takes_none() {
         // (windows by number: 1 the closing launcher, 2 a panel that takes no keyboard, 3 the app that had the
         // foreground, 4 a window further down, 5 one gone)
-        let takes = |w: u32| matches!(w, 3 | 4);
-        assert_eq!(foreground_back(1, Some(3), [2, 4], takes), Some(3), "the window that had it");
-        assert_eq!(foreground_back(1, Some(5), [2, 3, 4], takes), Some(3), "gone: the nearest below that takes it");
-        assert_eq!(foreground_back(1, None, [2, 4], takes), Some(4), "the panel passed over");
-        assert_eq!(foreground_back(1, Some(2), [2], takes), None, "nothing to take it: Windows' choice");
-        assert_eq!(foreground_back(1, Some(1), [1], |_| true), None, "never the closing window itself");
+        // (6 a tool window that takes the foreground, the taskbar say: given back to when it had it, never picked)
+        let takes = |w: u32| matches!(w, 3 | 4 | 6);
+        let picked = |w: u32| w != 6;
+        let back = |before, below: &[u32]| foreground_back(1, before, below.iter().copied(), takes, picked);
+        assert_eq!(back(Some(3), &[2, 4]), Some(3), "the window that had it");
+        assert_eq!(back(Some(5), &[2, 3, 4]), Some(3), "gone: the nearest below that takes it");
+        assert_eq!(back(None, &[2, 4]), Some(4), "the panel passed over");
+        assert_eq!(back(None, &[2, 6, 4]), Some(4), "a tool window passed over");
+        assert_eq!(back(Some(6), &[2, 4]), Some(6), "a tool window that had it");
+        assert_eq!(back(Some(2), &[2]), None, "nothing to take it: Windows' choice");
+        assert_eq!(foreground_back(1, Some(2), [2], |_| false, |_| true), None, "never one `takes` refuses");
+        assert_eq!(foreground_back(1, Some(1), [1], |_| true, |_| true), None, "never the closing window itself");
     }
 
     #[cfg(feature = "picture-in-picture")]
