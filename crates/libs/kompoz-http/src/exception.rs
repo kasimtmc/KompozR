@@ -50,6 +50,9 @@ pub enum HttpException {
     /// A request that can't be sent as it is (Ktor's `IllegalArgumentException`): a header the engine writes
     /// itself, a name or value with a line end, a per-request `timeout` without `HttpTimeout` installed.
     IllegalArgument(String),
+    /// A stream of server-sent events that couldn't be connected (Ktor's `SSEClientException`): an answer other than
+    /// a 200 of `text/event-stream` (a 204 among them; `response` it), or the call's failure (`cause`); what was said.
+    SseClient { response: Option<Box<HttpResponse>>, cause: Option<Box<HttpException>>, message: Option<String> },
 }
 
 impl HttpException {
@@ -61,6 +64,7 @@ impl HttpException {
             HttpException::ClientRequest(r) | HttpException::ServerResponse(r) | HttpException::RedirectResponse(r) => {
                 Some(r)
             }
+            HttpException::SseClient { response, .. } => response.as_deref(),
             _ => None,
         }
     }
@@ -90,6 +94,7 @@ impl HttpException {
             HttpException::TooManyRedirects => "SendCountExceedException",
             HttpException::EngineClosed => "ClientEngineClosedException",
             HttpException::IllegalArgument(_) => "IllegalArgumentException",
+            HttpException::SseClient { .. } => "SSEClientException",
         }
     }
 
@@ -155,11 +160,19 @@ impl fmt::Display for HttpException {
             ),
             HttpException::EngineClosed => f.write_str("Client already closed"),
             HttpException::IllegalArgument(why) => f.write_str(why),
+            HttpException::SseClient { message, .. } => f.write_str(message.as_deref().unwrap_or("SSE client failed")),
         }
     }
 }
 
-impl std::error::Error for HttpException {}
+impl std::error::Error for HttpException {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            HttpException::SseClient { cause: Some(cause), .. } => Some(&**cause),
+            _ => None,
+        }
+    }
+}
 
 impl From<SerializationException> for HttpException {
     fn from(e: SerializationException) -> HttpException {

@@ -1037,12 +1037,12 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 #### kompoz-http
 
-*KompozR's HTTP client, Ktor's client API for KompozR apps, a KompozR library: HttpClient and its config, the plugins (HttpTimeout, ContentNegotiation with kompoz-json, UserAgent, DefaultRequest, HttpRequestRetry, HttpRedirect, Logging), request builders, HttpResponse and HttpStatement for streaming, ByteReadChannel, forms and multipart, Ktor's exceptions; engines: the platform's own client (the core HTTP layer: libcurl, WinHTTP, NSURLSession, Cronet's HttpEngine or HttpURLConnection), the web's fetch, and MockEngine for tests; HTTPS only unless asked*
+*KompozR's HTTP client, Ktor's client API for KompozR apps, a KompozR library: HttpClient and its config, the plugins (HttpTimeout, ContentNegotiation with kompoz-json, UserAgent, DefaultRequest, HttpRequestRetry, HttpRedirect, Logging, SSE: server-sent events by the WHATWG rules with reconnection), request builders, HttpResponse and HttpStatement for streaming, ByteReadChannel, forms and multipart, Ktor's exceptions; engines: the platform's own client (the core HTTP layer: libcurl, WinHTTP, NSURLSession, Cronet's HttpEngine or HttpURLConnection), the web's fetch, and MockEngine for tests; HTTPS only unless asked*
 
 - Rust `kompoz::http` · Kotlin `dev.kompozr.http`
 - **Karşılığı:** Ktor's client
 - **`kompoz::prelude` içinde:** adlarından hiçbiri (yollarıyla anılır)
-- **Herkese açık alt modülleri:** `engine` (`kompoz::http::engine`, `dev.kompozr.http.engine`); `plugins` (`kompoz::http::plugins`, Kotlin'de adları paketin adlarıdır)
+- **Herkese açık alt modülleri:** `engine` (`kompoz::http::engine`, `dev.kompozr.http.engine`); `plugins` (`kompoz::http::plugins`, Kotlin'de adları paketin adlarıdır); `sse` (`kompoz::http::sse`, `dev.kompozr.http.sse`)
 - **Web:** JavaScript modülü `src/web/http.js`
 
 ### `folder-watch`

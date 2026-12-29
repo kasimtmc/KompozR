@@ -898,6 +898,7 @@ catalog	Clear	kompoz_material_icons_core
 catalog	ClearAll	kompoz_material_icons_extended
 catalog	ClickableNode	kompoz_foundation
 catalog	ClicksCounter	kompoz_foundation
+catalog	ClientSSESession	kompoz_http
 catalog	ClipDataReader	kompoz_ui
 catalog	ClipEntry	kompoz_ui
 catalog	ClipItem	kompoz_ui
@@ -4518,6 +4519,8 @@ catalog	SMOOTH_MIME_TYPE	kompoz_media_smoothstreaming
 catalog	SNAPSHOTS_INTERVAL_MILLIS	kompoz_foundation
 catalog	SNIFF_LENGTH	kompoz_mime
 catalog	SRGB_TO_XYZ	kompoz_graphics
+catalog	SSE	kompoz_http
+catalog	SSEConfig	kompoz_http
 catalog	STRETCH_INTERPOLATION_STRENGTH	kompoz_graphics
 catalog	SURFACE_TYPE_SURFACE_VIEW	kompoz_media_player
 catalog	SURFACE_TYPE_TEXTURE_VIEW	kompoz_media_player
@@ -4764,6 +4767,7 @@ catalog	SeriesKey	kompoz_vico
 catalog	SeriesModelScope	kompoz_vico
 catalog	SeriesValue	kompoz_vico
 catalog	Server	kompoz_notifications
+catalog	ServerSentEvent	kompoz_http
 catalog	SessionCommand	kompoz_media_session
 catalog	SessionErrorKind	kompoz_media_engine
 catalog	SessionEvent	kompoz_media_engine
@@ -5080,6 +5084,9 @@ catalog	Square	kompoz_material_icons_extended
 catalog	SquareFoot	kompoz_material_icons_extended
 catalog	Srgb	kompoz_graphics
 catalog	SrtParser	kompoz_media_player
+catalog	SseDeserializer	kompoz_http
+catalog	SseIncoming	kompoz_http
+catalog	SseSessionBuilder	kompoz_http
 catalog	SsidChart	kompoz_material_icons_extended
 catalog	Stable	kompoz_runtime
 catalog	StableMarker	kompoz_runtime
@@ -5692,6 +5699,7 @@ catalog	TypePQish	kompoz_graphics
 catalog	TypeSpecimen	kompoz_material_icons_extended
 catalog	TypeTarget	kompoz_http
 catalog	TypedBody	kompoz_http
+catalog	TypedServerSentEvent	kompoz_http
 catalog	Typeface	kompoz_text
 catalog	Typography	kompoz_material3
 catalog	UNASSIGNED_SLOT	kompoz_foundation
@@ -7210,6 +7218,7 @@ catalog	collapseSelectionToMax	kompoz_foundation
 catalog	collapsed	kompoz_text
 catalog	collapsedFraction	kompoz_material3
 catalog	collect	kompoz_coroutines
+catalog	collect	kompoz_http
 catalog	collectAsConfinedState	kompoz_coroutines
 catalog	collectAsState	kompoz_coroutines
 catalog	collectAsStateWithLifecycle	kompoz_lifecycle
@@ -7863,6 +7872,7 @@ catalog	descriptionOf	kompoz_storage_volumes
 catalog	descriptor	kompoz_navigation3
 catalog	descriptor	kompoz_runtime
 catalog	deselect	kompoz_foundation
+catalog	deserialize	kompoz_http
 catalog	deserialize	kompoz_json
 catalog	deserialize	kompoz_navigation3
 catalog	deserialize	kompoz_runtime
@@ -9426,6 +9436,7 @@ catalog	inViewingConditions	kompoz_graphics
 catalog	include	kompoz_lifecycle
 catalog	includeSelfInTraversal	kompoz_ui
 catalog	inclusive	kompoz_navigation
+catalog	incoming	kompoz_http
 catalog	increaseListLevel	kompoz_richtext
 catalog	indeterminate	kompoz_notifications
 catalog	index	kompoz_foundation
@@ -9654,6 +9665,7 @@ catalog	isClosedForSend	kompoz_coroutines
 catalog	isCodeSpan	kompoz_richtext
 catalog	isCollapsed	kompoz_foundation
 catalog	isCollection	kompoz_navigation
+catalog	isCommentsEvent	kompoz_http
 catalog	isCommonOrInherited	kompoz_text
 catalog	isComplete	kompoz_runtime
 catalog	isComplete	kompoz_ui
@@ -9960,6 +9972,7 @@ catalog	isRepeatable	kompoz_http
 catalog	isRequestDragAndDropTransferRequired	kompoz_ui
 catalog	isRestored	kompoz_lifecycle
 catalog	isRetainingExitedValues	kompoz_runtime
+catalog	isRetryEvent	kompoz_http
 catalog	isRoot	kompoz_test
 catalog	isRoot	kompoz_ui
 catalog	isRtl	kompoz_text
@@ -10888,6 +10901,7 @@ catalog	newBuilder	kompoz_coil
 catalog	newInstance	kompoz_animation
 catalog	newInstance	kompoz_lifecycle
 catalog	next	kompoz_audio_player
+catalog	next	kompoz_http
 catalog	next	kompoz_media_engine
 catalog	next	kompoz_media_player
 catalog	next	kompoz_mpv
@@ -12046,6 +12060,7 @@ catalog	recentsScreenshotEnabled	kompoz_lifecycle
 catalog	recentsScreenshotEnabled	kompoz_ui
 catalog	recompose	kompoz_runtime
 catalog	recomposeHighlighter	kompoz_ui
+catalog	reconnectionTime	kompoz_http
 catalog	record	kompoz_foundation
 catalog	record	kompoz_media_session
 catalog	record	kompoz_ui
@@ -13646,6 +13661,7 @@ catalog	show	kompoz_ui
 catalog	showAgain	kompoz_media_engine
 catalog	showCharacterPalette	kompoz_foundation
 catalog	showCharacterPalette	kompoz_ui
+catalog	showCommentEvents	kompoz_http
 catalog	showContextMenu	kompoz_ui
 catalog	showCursorHandle	kompoz_foundation
 catalog	showFloatingToolbar	kompoz_foundation
@@ -13653,6 +13669,7 @@ catalog	showFloatingToolbar	kompoz_ui
 catalog	showInFolder	kompoz_ui
 catalog	showKeyboardOnFocusOrDefault	kompoz_foundation
 catalog	showMenu	kompoz_ui
+catalog	showRetryEvents	kompoz_http
 catalog	showSelectionHandleEnd	kompoz_foundation
 catalog	showSelectionHandleStart	kompoz_foundation
 catalog	showSelectionToolbar	kompoz_foundation
@@ -13800,6 +13817,8 @@ catalog	src	kompoz_graphics
 catalog	srgbComponents	kompoz_graphics
 catalog	srgbDecode	kompoz_graphics
 catalog	srgbEncode	kompoz_graphics
+catalog	sse	kompoz_http
+catalog	sseSession	kompoz_http
 catalog	stack	kompoz_navigation3
 catalog	standardFloatingToolbarColors	kompoz_material3
 catalog	start	kompoz_camera
@@ -14438,6 +14457,7 @@ catalog	tryEncodeToStringWith	kompoz_json
 catalog	tryLock	kompoz_coroutines
 catalog	tryMap	kompoz_test
 catalog	tryMutate	kompoz_animation
+catalog	tryNext	kompoz_http
 catalog	tryParseToJsonElement	kompoz_json
 catalog	tryProcessParams	kompoz_webview
 catalog	tryReceive	kompoz_coroutines
@@ -14453,6 +14473,7 @@ catalog	type	kompoz_navigation
 catalog	typeConverter	kompoz_animation
 catalog	typeName	kompoz_foundation
 catalog	typeName	kompoz_navigation
+catalog	typed	kompoz_http
 catalog	typedCodePoint	kompoz_ui
 catalog	typeface	kompoz_text
 catalog	types	kompoz_navigation

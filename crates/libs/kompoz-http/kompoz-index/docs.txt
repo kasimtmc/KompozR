@@ -49,6 +49,7 @@ doc	exception	HttpException	RequestTimeout	The whole exchange took longer than i
 doc	exception	HttpException	Serialization	A body that couldn't be written as JSON or read back as its type (kotlinx's `kotlinx.serialization.SerializationException`, through `ContentNegotiation`).
 doc	exception	HttpException	ServerResponse	A 5xx answer with `expectSuccess` (Ktor's `ServerResponseException`).
 doc	exception	HttpException	SocketTimeout	Nothing either way for the socket timeout (Ktor's `SocketTimeoutException`).
+doc	exception	HttpException	SseClient	A stream of server-sent events that couldn't be connected (Ktor's `SSEClientException`): an answer other than a 200 of `text/event-stream` (a 204 among them; `response` it), or the call's failure (`cause`); what was said.
 doc	plugin	RequestPhase	State	The request's state (`UserAgent`, cookies, `Accept-Charset`).
 doc	request		TIMEOUT	A request's own timeouts (`timeout { }`; Ktor's `HttpTimeoutCapability`'s).
 doc	content	Body	Text	Text: `text/plain; charset=UTF-8` unless the request sets a type.
@@ -79,9 +80,12 @@ doc	plugins::default_request	DefaultRequestConfig	apply	`block` run for each req
 param	block	run for each request (Ktor's `defaultRequest { }`'s block)
 doc	request	HttpRequestBuilder	apply	The Kotlin block: `block` changes it (Ktor's `client.get(url) { … }`).
 doc	request	HttpStatement	apply	The Kotlin block: `block` changes its request (Ktor's `client.prepareGet(url) { … }`).
+doc	sse	SseSessionBuilder	apply	The Kotlin block: `block` changes its request (Ktor's `request = { … }`).
 doc	channel	ByteReadChannel	available_for_read	How many bytes can be read now without waiting (Ktor's `availableForRead`).
 doc	request	HttpRequestBuilder	basic_auth	`Authorization: Basic …` of `username` and `password` (Ktor's `basicAuth`).
+doc	sse	SseSessionBuilder	basic_auth	`HttpRequestBuilder.basicAuth`.
 doc	request	HttpRequestBuilder	bearer_auth	`Authorization: Bearer token` (Ktor's `bearerAuth`).
+doc	sse	SseSessionBuilder	bearer_auth	`HttpRequestBuilder.bearerAuth`.
 doc	request	HttpRequestBuilder	body	Its body as set.
 doc	request	HttpStatement	body	Sent, its body read as `T` (Ktor's `HttpStatement.body < T > Unit`).
 doc	response	HttpResponse	body	Its body read as `T` (Ktor's `body < T > Unit`): `String` its text, `Vec<u8>` its bytes, any other `Serializable` type (a `#[derive(Serializable)]` one, a `kotlinx.serialization.json.JsonElement`) by the client's `ContentNegotiation` for the body's type.
@@ -110,6 +114,8 @@ doc	response	HttpResponse	client	The client that made it (Ktor's `call.client`).
 doc	channel	ByteWriter	close	The end: the reader reads what is left, then none.
 doc	client	HttpClient	close	Closed (Ktor's `close()`): new calls fail (`EngineClosed`), running ones are cancelled, the engine and the plugins closed.
 doc	engine		close	Closed with its client (Ktor's `close`).
+doc	sse::session	ClientSSESession	close	Closed (Ktor's `cancel()`): the connection stopped, no more events, no reconnection; a read running ends with none.
+doc	sse::session	SseIncoming	collect	Each event given to `action` until the stream's end (Kotlin's `incoming.collect { event -> … }`); why it failed where it did.
 doc	attributes	Attributes	compute_if_absent	The value under `key`, put there by `make` first where there is none (Ktor's `computeIfAbsent`).
 doc	engine::mock	MockEngine	config	An engine configured by `block` (Ktor's `MockEngine.config { addHandler { … } }`).
 doc	plugins::timeout	HttpTimeoutConfig	connect_timeout_millis	Connecting.
@@ -136,6 +142,9 @@ doc	plugins::retry	HttpRequestRetryConfig	delay	How a wait is waited (Ktor's `de
 doc	plugins::retry	HttpRequestRetryConfig	delay_millis	The wait before a retry, of its number (1 for the first), at least the answer's `Retry-After` where `respectRetryAfter` (Ktor's `delayMillis`).
 doc	client	HttpClient	delete	A DELETE of `url` (Ktor's `delete`).
 doc	status	HttpStatusCode	description	What it says (`OK`; the status line's reason where a server gives one that isn't the standard one).
+doc	sse	SseSessionBuilder	deserialize	What reads the events' data as a type in `ClientSSESession.deserialize` (Ktor's `deserialize` argument).
+doc	sse::session	ClientSSESession	deserialize	`data` read as a `T` by the session's deserializer (Ktor's `deserialize < T > data`): none where there is no data; an error where it isn't a `T`. By default kompoz-json's: the JSON format the client's `ContentNegotiation` has for `application/json`, else `kotlinx.serialization.json.Json.Default`.
+param	data	read as a `T` by the session's deserializer (Ktor's `deserialize < T > data`): none where there is no data
 doc	channel	ByteReadChannel	discard	Up to `max` bytes read and dropped (Ktor's `discard(max)`): how many.
 doc	channel	ByteReadChannel	empty	An empty one, closed (Ktor's `ByteReadChannel.Empty`).
 doc	base64		encode	`bytes` in Base64 (Ktor's `encodeBase64()`).
@@ -161,6 +170,8 @@ doc	plugin	Sender	execute	`request` sent on: its answer, its body streamed (Ktor
 param	request	sent on: its answer, its body streamed (Ktor's `execute(requestBuilder)`)
 doc	request	HttpStatement	execute	Sent; `block` given the response with its body streamed (`HttpResponse.bodyAsChannel`); the response closed after it (what it didn't read dropped, the exchange stopped) (Ktor's `execute { response -> … }`).
 param	block	given the response with its body streamed (`HttpResponse.bodyAsChannel`)
+doc	sse	SseSessionBuilder	execute	Connected; `block` given the session; the session closed after it (Ktor's `client.sse(url) { … }`). A failure the stream ended with that the block didn't see (its `incoming.next()` gave none) fails the call.
+param	block	given the session
 doc	client	HttpClient	expect_success	Whether `expectSuccess` is set.
 doc	client	HttpClientConfig	expect_success	Whether a non-2xx answer fails the call with Ktor's response exceptions (Ktor's `expectSuccess`; false).
 doc	plugin	PluginInstaller	expect_success	Whether the client fails on a non-2xx answer (`expectSuccess`).
@@ -190,6 +201,7 @@ doc	client	HttpClient	head	A HEAD of `url` (Ktor's `head`).
 doc	plugins::default_request	DefaultRequestBuilder	header	A default header (Ktor's `header(key, value)`).
 doc	request	HttpRequestBuilder	header	`name: value` added (Ktor's `header(key, value)`).
 doc	request	HttpRequestData	header	The value of its header `name`, its body's `Content-Type` and `Content-Length` too.
+doc	sse	SseSessionBuilder	header	`HttpRequestBuilder.header`.
 doc	forms	PartData	headers	Its headers (Ktor's `headers`).
 doc	headers		headers	Headers built by `builder` (Ktor's `headers { append(…) }`).
 doc	plugins::default_request	DefaultRequestBuilder	headers	The default headers changed by `block` (Ktor's `headers { }`).
@@ -200,16 +212,20 @@ doc	url	URLBuilder	host	Empty: not given yet (a relative URL).
 doc	url	Url	host_with_port	The host with the port where it isn't the protocol's default (Ktor's `hostWithPort` writes it always; this is `authority`'s part after the user).
 doc	plugins::validator	HttpClientConfig	http_response_validator	The answers' validators and the failures' handlers (Ktor's `HttpResponseValidator { }`).
 doc	request	HttpRequestData	https_only	Only https:// for the URL and every redirect the engine follows.
+doc	sse::session	ClientSSESession	incoming	Its events as they come (Ktor's `incoming`): read once, by one reader at a time.
 doc	client	HttpClientConfig	install	`plugin` installed, its config set by `configure` (Ktor's `install(Plugin) { … }`; installed again, the block changes the same config).
 doc	plugin		install	Its hooks put into the client's pipeline (Ktor's `install(plugin, scope)`).
 doc	request	CancelToken	is_cancelled	Whether it was cancelled.
 doc	client	HttpClient	is_closed	Whether it was closed.
+doc	sse::session	ClientSSESession	is_closed	Whether it was closed.
 doc	channel	ByteReadChannel	is_closed_for_read	Whether everything was read and the writer is done (Ktor's `isClosedForRead`).
+doc	sse::event	ServerSentEvent	is_comments_event	Whether it is a comment event: comments and nothing else.
 doc	content	OutgoingContent	is_empty	Whether it is none.
 doc	client	HttpClientConfig	is_installed	Whether `plugin` is installed.
 doc	channel	ByteWriter	is_reader_gone	Whether the reader is gone (dropped or cancelled): the writer stops.
 doc	url	URLBuilder	is_relative	Whether it has no host yet: a URL relative to the `DefaultRequest`'s.
 doc	content	OutgoingContent	is_repeatable	Whether it can be sent again (a retry, a redirect keeping the body): all but a channel's.
+doc	sse::event	ServerSentEvent	is_retry_event	Whether it is a retry event: a reconnection time and nothing else.
 doc	response	HttpResponse	is_saved	Whether its body is held whole.
 doc	url	URLProtocol	is_secure	Whether it is a secure one: `https` or `wss` (Ktor's `isSecure()`).
 doc	status	HttpStatusCode	is_success	A 2xx status (Ktor's `isSuccess()`).
@@ -217,12 +233,14 @@ doc	exception	HttpException	is_timeout	Whether it is one of the timeouts (what `
 doc	headers	HttpHeaders	is_unsafe	Whether `name` is one the engine writes itself (`UNSAFE_HEADERS_LIST`).
 doc	url	URLProtocol	is_websocket	Whether it is a WebSocket one: `ws` or `wss` (Ktor's `isWebsocket()`).
 doc	plugins::content_negotiation	ContentNegotiationConfig	json	JSON written and read by `json` for `application/json` (Ktor's `json(json)`).
+doc	sse	SseSessionBuilder	json	The events' data read as JSON of `json`'s format (Ktor's `deserialize = { type, it -> json.decodeFromString(serializer(type), it) }`).
 doc	plugins::content_negotiation	ContentNegotiationConfig	json_for	JSON written and read by `json` for `contentType` (Ktor's `json(json, contentType)`).
 doc	engine	EngineCapabilities	keeps_timeouts	It keeps the request timeout (`HttpRequestData.requestTimeout`) itself; else the client gives up after it.
 doc	exception	HttpException	kotlin_class	Its Kotlin exception's class (`ClientRequestException` …).
 doc	plugins::logging	LoggingConfig	logger	The lines go to `logger` (Ktor's `logger = …`).
 doc	content_type	ContentType	matches	Whether it is `pattern` or within it (Ktor's `match`): `*` in the pattern matches any type or subtype, and every parameter of the pattern must be its (`*` as a value: any).
 doc	content_type	ContentType	matches_str	Whether it is the type `value` writes, or within it (`matches` of its parse).
+doc	sse	SSEConfig	max_reconnection_attempts	How many reconnections in a row, without an event between (Ktor's: 0, none).
 doc	plugins::retry	HttpRequestRetryConfig	max_retries	How many times at most (Ktor's `maxRetries`).
 doc	request	HttpRequestBuilder	method	Its method (Ktor's `method = HttpMethod.Post`).
 doc	plugins::retry	HttpRequestRetryConfig	modify_request	What a request sent again is changed with (Ktor's `modifyRequest`).
@@ -234,7 +252,10 @@ doc	channel	ByteReadChannel	new	A channel of `bytes`, closed after them (Ktor's 
 doc	engine::mock	MockEngine	new	An engine of the one `handler` (Ktor's `MockEngine { request -> … }`).
 doc	request	HttpRequestBuilder	new	A request of no client's (GET, nothing set): one to send with `HttpClient.requestWith` or to `takeFrom`.
 doc	response	HttpResponseData	new	An answer of `status` with `headers` and `body`, HTTP/1.1, now.
+doc	sse::event	ServerSentEvent	new	An event of these fields (Ktor's constructor).
+doc	sse::event	TypedServerSentEvent	new	An event of these fields (Ktor's constructor).
 doc	url	URLBuilder	new	An empty one (relative, nothing given).
+doc	sse::session	SseIncoming	next	The next event, none at the stream's end (Kotlin's `for (event in incoming)`). A failure it ends with is kept for `client.sse` to fail with after its block; `tryNext` gives it.
 doc	plugins::retry	HttpRequestRetryConfig	no_retry	No retries (Ktor's `noRetry()`).
 doc	engine::mock	MockEngine	of	An engine of `config`'s handlers (Ktor's `MockEngine(config)`).
 doc	plugin	PluginInstaller	on_call_failure	`hook` given a call's failure and its request (Ktor's `handleResponseExceptionWithRequest`): an error of its own fails the call instead.
@@ -261,6 +282,7 @@ doc	request	HttpStatement	on_upload	`HttpRequestBuilder.onUpload`.
 doc	client	HttpClient	options	An OPTIONS of `url` (Ktor's `options`).
 doc	content_type	ContentType	parameter	The value of its parameter `name` (any case).
 doc	request	HttpRequestBuilder	parameter	The query parameter `name=value` added (Ktor's `parameter(key, value)`).
+doc	sse	SseSessionBuilder	parameter	`HttpRequestBuilder.parameter`.
 doc	url	URLBuilder	parameter	`name=value` added to the query, both encoded as Ktor encodes a parameter (Ktor's `parameters.append`).
 doc	headers		parameters	Parameters built by `builder` (Ktor's `parameters { append("a", "1") }`: a form's fields).
 doc	url	URLBuilder	parameters	The query's parameters, decoded (Ktor's `parameters`).
@@ -295,10 +317,13 @@ doc	channel	ByteReadChannel	read_available	Up to `max` bytes, waiting until ther
 doc	channel	ByteReadChannel	read_fully	`buffer` filled (Ktor's `readFully`); an error where the channel ends first (Ktor's `EOFException`).
 param	buffer	filled (Ktor's `readFully`)
 doc	channel	ByteReadChannel	read_remaining	Everything left, up to `limit` bytes (Ktor's `readRemaining(limit)`).
+doc	sse	SSEConfig	reconnection_time	The wait before a reconnection where the server asked for none (`retry`) (Ktor's: 3 seconds).
+doc	sse	SseSessionBuilder	reconnection_time	The wait before a reconnection where the server asked for none, this call's (Ktor's `reconnectionTime` argument).
 doc	attributes	Attributes	remove	The value under `key` taken away.
 doc	client	HttpClient	request	A request of `method` to `url` (Ktor's `request(urlString) { method = … }`): awaited, it is sent.
 doc	request	HttpStatement	request	Its request.
 doc	response	HttpResponse	request	What was sent (after the redirects the client followed itself: the last hop's).
+doc	sse	SseSessionBuilder	request	Its request.
 doc	engine::mock	MockEngine	request_history	The requests it was given (Ktor's `requestHistory`).
 doc	response	HttpResponse	request_time	When the request was sent and when the answer's head came (Ktor's `requestTime`, `responseTime`).
 doc	plugins::timeout	HttpTimeoutConfig	request_timeout_millis	The whole request, its answer's body read whole.
@@ -310,6 +335,7 @@ doc	engine::mock		respond_error	An answer of `status` with `content` as its text
 doc	engine::mock		respond_ok	A 200 answer of `content` (Ktor's `respondOk(content)`).
 doc	exception	HttpException	response	The response of a response exception (`ClientRequest`, `ServerResponse`, `RedirectResponse`; Ktor's `ResponseException.response`).
 doc	plugins::retry	HttpRetryModifyRequestContext	response	The answer retried, where it was one.
+doc	sse::session	ClientSSESession	response	The response of its connection, the last reconnection's (Ktor's `call.response`); its body is the stream's.
 doc	engine::mock	MockEngine	response_history	The answers it gave (Ktor's `responseHistory`).
 doc	plugins::retry	HttpRequestBuilder	retry	This request's own retries, over the client's `HttpRequestRetry`'s (Ktor's `retry { }`).
 doc	plugins::retry	HttpRetryModifyRequestContext	retry_count	The retry it is (1 for the first).
@@ -323,8 +349,14 @@ doc	url	Url	same_origin	Whether `other` has the same protocol, host and port (an
 doc	plugins::logging	LoggingConfig	sanitize_header	The values of the headers `predicate` says yes to written `placeholder` (Ktor's `sanitizeHeader`).
 doc	request	HttpRequestBuilder	set_body	Its body (Ktor's `setBody(body)`): text, bytes, a channel, a file, a form, or any `Serializable` value written by `ContentNegotiation` (set its `contentType`).
 doc	request	HttpStatement	set_body	`HttpRequestBuilder.setBody`.
+doc	sse	SSEConfig	show_comment_events	Comment events given too (Ktor's `showCommentEvents()`).
+doc	sse	SseSessionBuilder	show_comment_events	Whether comment events are given, this call's (Ktor's `showCommentEvents` argument).
+doc	sse	SSEConfig	show_retry_events	Retry events given too (Ktor's `showRetryEvents()`).
+doc	sse	SseSessionBuilder	show_retry_events	Whether retry events are given, this call's (Ktor's `showRetryEvents` argument).
 doc	plugins::timeout	HttpTimeoutConfig	socket_timeout_millis	Between two bytes sent or received.
 doc	url	Url	specified_port	The port the URL names, none for its protocol's default (Ktor's `specifiedPort`, 0 there).
+doc	sse	HttpClient	sse	A stream of server-sent events of `url` (Ktor's `sse(urlString) { … }`): connected, `block` given its session, the session closed after it. Needs `SSE` installed. Its request, reconnection time, shown events and deserializer set: `sseSession``(url)…``.execute(block)`.
+doc	sse	HttpClient	sse_session	A stream of server-sent events of `url` to make (Ktor's `sseSession(urlString) { … }`): awaited, it is connected, its session given (closed by `ClientSSESession.close`). Needs `SSE` installed.
 doc	client	HttpClient	submit_form	A form's fields sent to `url` (Ktor's `submitForm(url, formParameters, encodeInQuery)`): a POST of them URL-encoded, or (`encodeInQuery`) a GET with them in its query.
 doc	client	HttpClient	submit_form_with_binary_data	A multipart form posted to `url` (Ktor's `submitFormWithBinaryData(url, formData)`).
 doc	request	HttpRequestBuilder	take_from	Everything of `other` taken (Ktor's `takeFrom(builder)`): its method, URL, headers, body and attributes.
@@ -341,7 +373,10 @@ doc	plugin	PluginInstaller	transform_request_body	`hook` asked to write a typed 
 param	hook	asked to write a typed body (`setBody(value)`), none where it doesn't (another's turn)
 doc	plugin	PluginInstaller	transform_response_body	`hook` asked to read a body as a type (`body<T>()`), none where it doesn't.
 param	hook	asked to read a body as a type (`body<T>()`), none where it doesn't
+doc	sse::session	SseIncoming	try_next	The next event, none at the stream's end, or why the stream failed: a connection dropped with no reconnection left (the last failure), an answer to a reconnection that isn't an event stream (Ktor's `SSEClientException`), a cancel.
 doc	content	TypedBody	type_name	Its Rust type's name (what an error names).
+doc	sse::session	ClientSSESession	typed	`event` with its data read as a `T` (`deserialize`).
+param	event	with its data read as a `T` (`deserialize`)
 doc	request	HttpRequestData	upload_listener	The listener of its upload, if it has one.
 doc	plugins::default_request	DefaultRequestBuilder	url	The base URL (Ktor's `url(urlString)`).
 doc	request	HttpRequestBuilder	url	Its URL, or a change of it (Ktor's `url(urlString)`, `url { … }`).
@@ -443,6 +478,14 @@ type	response	HttpProtocolVersion	An answer's HTTP version (Ktor's `HttpProtocol
 type	response	HttpResponse	A response (Ktor's `HttpResponse`): its status, headers, version and request, and its body — read whole where the call read it (`client.get(url)`: as often as asked), else read as it comes, once (`HttpStatement.execute`).
 type	response	HttpResponseData	What an engine answers (Ktor's `HttpResponseData`): the status, headers and version, the body as it comes, and the URL that answered where redirects were followed.
 type	response	TypeTarget	The type a body is read as (Ktor's `TypeInfo`): its name, and how a `Json` format reads it.
+type	sse	SSE	The server-sent events plugin (Ktor's `SSE`): what `client.sse` and `client.sseSession` need installed.
+type	sse	SSEConfig	How streams reconnect, and what they show (Ktor's `SSEConfig`).
+type	sse	SseDeserializer	What reads an event's data as a type (Ktor's `deserialize: (TypeInfo, String) -> Any?`): the type, the data, the value of that type.
+type	sse	SseSessionBuilder	A stream's request being made (Ktor's `sseSession(url) { … }` and `sse(url, request = { … }) { … }`'s arguments): its request (the builder's methods, or `apply(|r| …)` for the Kotlin block), the call's own reconnection time and shown events over the config's, and its deserializer. Awaited, the stream is connected: its session; `execute` hands the session to a block and closes it after.
+type	sse::event	ServerSentEvent	An event of a stream (Ktor's `ServerSentEvent`): its `data` (its `data:` lines joined by line feeds), its type (`event:`; none for the default, the standard's `message`), the stream's last event ID as it was dispatched (`id:`; none where it is empty), the reconnection time the server asked for in it (`retry:`, milliseconds) and its comments (lines starting with `:`, joined by line feeds).\n\nAn event without data is a comment event or a retry event (data, type and id none): a stream gives them only where its config shows them (`showCommentEvents`, `showRetryEvents`).\n\nIts text (`Display`) is the event as a server writes it (Ktor's `toString()`).
+type	sse::event	TypedServerSentEvent	An event whose data was read as a `T` (Ktor's `TypedServerSentEvent<T>`): what `ClientSSESession.typed` makes of a `ServerSentEvent`.
+type	sse::session	ClientSSESession	A stream of server-sent events (Ktor's `ClientSSESession`, `ClientSSESessionWithDeserialization`): the `incoming` events, the response of its connection, and its events' data read as a type (`deserialize`). Clones share it; `close` (or the end of `client.sse`'s block) stops it.
+type	sse::session	SseIncoming	A session's events as they come (Ktor's `incoming`, a `Flow<ServerSentEvent>`): `next` in a loop, or `collect`.
 type	status	HttpStatusCode	A response's status (Ktor's `io.ktor.http.HttpStatusCode`): its code and its description; two are equal by their codes, as Ktor's are. `HttpStatusCode.OK` … are Ktor's companion's.
 type	url	URLBuilder	What builds a `Url` (Ktor's `URLBuilder`, a request builder's `url`): absolute, or relative to the client's `DefaultRequest` until it is sent (no protocol or no host yet).
 type	url	URLProtocol	A URL's scheme and its default port (Ktor's `URLProtocol`: `URLProtocol.HTTPS` …).

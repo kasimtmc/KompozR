@@ -23,6 +23,7 @@
 * super MultiPartFormDataContent - IntoBody
 * super OutgoingContent - IntoBody
 * super PlatformEngine - HttpClientEngine
+* super SSE - HttpClientPlugin
 * super SimpleLogger - Logger
 * super String - MockContent
 * super String - UrlArg
@@ -33,12 +34,16 @@
 * method-lambdas apply 1/0:block:F1 crates/libs/kompoz-http/src/plugins/default_request.rs DefaultRequestConfig
 * method-lambdas apply 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpRequestBuilder
 * method-lambdas apply 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpStatement
+* method-lambdas apply 1/0:block:f1 crates/libs/kompoz-http/src/sse/mod.rs SseSessionBuilder
+* method-lambdas collect 1/0:action:f1 crates/libs/kompoz-http/src/sse/session.rs SseIncoming
 * method-lambdas compute_if_absent 2/1:make:v0 crates/libs/kompoz-http/src/attributes.rs Attributes
 * method-lambdas config 1/0:block:f1 crates/libs/kompoz-http/src/engine/mock.rs MockEngine
 * method-lambdas default_request 1/0:block:F1 crates/libs/kompoz-http/src/client.rs HttpClientConfig
 * method-lambdas delay 1/0:block:S1 crates/libs/kompoz-http/src/plugins/retry.rs HttpRequestRetryConfig
 * method-lambdas delay_millis 2/1:block:V1 crates/libs/kompoz-http/src/plugins/retry.rs HttpRequestRetryConfig
+* method-lambdas deserialize 1/0:deserializer:V2 crates/libs/kompoz-http/src/sse/mod.rs SseSessionBuilder
 * method-lambdas execute 1/0:block:s1 crates/libs/kompoz-http/src/request.rs HttpStatement
+* method-lambdas execute 1/0:block:s1 crates/libs/kompoz-http/src/sse/mod.rs SseSessionBuilder
 * method-lambdas filter 1/0:predicate:V1 crates/libs/kompoz-http/src/plugins/logging.rs LoggingConfig
 * lambdas form_data 1/0:builder:f1 crates/libs/kompoz-http/src/forms.rs
 * method-lambdas handle_response_exception_with_request 1/0:block:S2 crates/libs/kompoz-http/src/plugins/validator.rs HttpCallValidatorConfig
@@ -68,6 +73,7 @@
 * method-lambdas retry_if 2/1:block:V2 crates/libs/kompoz-http/src/plugins/retry.rs HttpRequestRetryConfig
 * method-lambdas retry_on_exception_if 2/1:block:V2 crates/libs/kompoz-http/src/plugins/retry.rs HttpRequestRetryConfig
 * method-lambdas sanitize_header 2/1:predicate:V1 crates/libs/kompoz-http/src/plugins/logging.rs LoggingConfig
+* method-lambdas sse 2/1:block:s1 crates/libs/kompoz-http/src/sse/mod.rs HttpClient
 * method-lambdas timeout 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpRequestBuilder
 * method-lambdas timeout 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpStatement
 * method-lambdas transform_request_body 1/0:hook:V2 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
