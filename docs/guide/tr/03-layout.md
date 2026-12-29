@@ -374,7 +374,7 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
   `minWidth` ile `maxWidth` arasında, bir taban ile tavan arasında bir değer. Yazı politikanın `minTextSize`'ının altına
   inmez; kullanıcının yazı ölçeği onun üstüne uygulanır. Boşluklar `spacingScale`'i izler (`dense`'te 0,8).
 - `currentSmoothWindowSizeClass()` Compose'un `WindowSizeClass`'ı, ama gecikmeli (histerezisli): bir yönde aşılan
-  kırılma noktası ancak `hysteresis` (8 dp) ötesinde geri aşılır; 600 dp'nin üstünden sürüklenen pencerenin
+  kırılma noktası ancak `hysteresis` (24 dp) ötesinde geri aşılır; 600 dp'nin üstünden sürüklenen pencerenin
   yerleşimi gidip gelmez. `rememberBreakpointIndex(value, breakpoints)` aynısını kendi kırılma noktalarınız için yapar.
 - `Modifier.smoothReflow()`: bir yerleşim değişikliği (satırın sütun olması, bir bölmenin belirmesi) bir öğeyi
   kaydırdığında öğe yeni yerine sıçramaz, kayarak gider (`LookaheadScope` üzerinden bir yay). Yalnızca pencerenin

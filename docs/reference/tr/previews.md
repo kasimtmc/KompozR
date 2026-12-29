@@ -84,7 +84,7 @@ fn UserPreview(#[preview_parameter(UserProvider, limit = 2)] user: User) {
 
 `@Preview` yinelenebilir. Compose'un çoklu önizleme açıklamaları da vardır: `#[preview_light_dark]` / `@PreviewLightDark`, `#[preview_font_scale]` / `@PreviewFontScale`, `#[preview_screen_sizes]` / `@PreviewScreenSizes`, `#[preview_dynamic_colors]` / `@PreviewDynamicColors`. Kotlin yazımında bağımsız değişkenler sabit olmalıdır: değişmezler, `Configuration.UI_MODE_*` (`or` ile birleştirilmiş), `Devices.*`, `Wallpapers.*`.
 
-Rust: `#[preview]` `kompoz::preview`'dan (ayrıca `kompoz::prelude`'de) ya da `kompoz` paketini kullanmadığınız yerde `kompoz-preview` paketinden gelir. `#[kompozable]`'dan önce ya da sonra yazılabilir.
+Önizlemeler `preview` kütüphanesinindir: `kompoz` paketinin `preview` özelliği (`kompoz add preview`). Rust: `#[preview]` `kompoz::preview`'dan (ayrıca `kompoz::prelude`'de) ya da `kompoz` paketini kullanmadığınız yerde `kompoz-preview` paketinden gelir. `#[kompozable]`'dan önce ya da sonra yazılabilir.
 
 ## Görmek
 

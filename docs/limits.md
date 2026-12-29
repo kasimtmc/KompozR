@@ -349,7 +349,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Runtime
 
-- `Channel.CONFLATED` is not there (`Channel(capacity, onBufferOverflow)` is).
+- `Channel.CONFLATED` is not there (`Channel(capacity, onBufferOverflow)` and `Channel.conflated()` are).
 - No platform installs a `RetainedValuesStore` at the root, as Compose's Android activity does for a configuration
   change: KompozR's activity is kept across configuration changes (`configChanges`), so there is nothing to retain
   across; the root's store is the forgetful one.
@@ -399,12 +399,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   the file.
 - Kotlin's `package` is not translated, and an `import` is checked, not needed: names come from the Rust module's
   `use`s (the prelude) and from KompozR's API index, whether imported or not. An import is checked against KompozR's
-  packages (`dev.kompozr.…`, by the crate or by the module under it; Compose's `androidx.*` ones are errors), and
-  (stage 20) it decides a name several packages have: without it such a name is the prelude's, or an error naming
-  the imports where none is the default.
-- (stage 20) A third party's library has no API index of its own yet (the `kompoz` tool doesn't write one: KompozR's
-  own are written by `cargo xtask kotlin-index`): its API is called from Rust's syntax, and a Kotlin file reaches it
-  through the crate's Rust.
+  packages (`dev.kompozr.…`, by the crate or by the module under it; Compose's `androidx.*` ones are errors) and a
+  third party's library's own (its `kotlin.txt`'s `kotlin-package`), and (stage 20) it decides a name several
+  packages have: without it such a name is the prelude's, or an error naming the imports where none is the default.
+- (stage 20) The `kompoz` tool doesn't write a third party's library's API index (`kompoz-index/kotlin.txt`) from its
+  sources yet (KompozR's own are written by `cargo xtask kotlin-index`): its author writes the records by hand and
+  checks them with `kompoz index check` ([the libraries reference](reference/en/libraries.md)). A library without one
+  is called from Rust's syntax, and a Kotlin file reaches it through the crate's Rust.
 - Errors on purpose, as KompozR has no place for them: context parameters (`context(…)`), definitely non-null types
   (`T & Any`), callable references on a type with type arguments, collection literals outside annotations.
 - Errors because Kotlin itself refuses them (local extension properties, destructuring without a value, local type
@@ -497,7 +498,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   (`v4l2codecs`: the video blocks of Rockchip's, Allwinner's, NXP's i.MX 8 and the Raspberry Pi 5's HEVC) on aarch64
   and ARMv7 —, and those two come only with the WebView's package or installed by name (`kompoz packages install`) — and are
   shipped only where a library of the app's needs them, so an app of `media` alone plays, from the packages, what
-  KompozR decodes itself (AV1, VP9, VP8, Theora, Opus, Vorbis, FLAC, MP3) and no H.264 or AAC. The packages have no
+  KompozR's codec libraries it adds decode (`media-codecs`: AV1, VP9, VP8, Theora, Opus, Vorbis, FLAC, MP3) and no
+  H.264 or AAC. The packages have no
   waylandsink and no X video sink (a native layer's video is drawn as content with them), no hardware decoders but
   those three (no V4L2 stateful decoders — gst-plugins-good's `v4l2`, the Raspberry Pi 4's H.264 —, no Intel's
   `qsv`), no gst-plugins-ugly, and none of the software H.264, HEVC and AAC encoders an export looks for (x264, OpenH264, x265, fdk-aac, FFmpeg's).
@@ -549,8 +551,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   driver 620 —, skipped elsewhere; the Direct3D 11 one has no GPU on CI: its import isn't run there).
 - (stage 18) AV1, VP9, VP8 and Theora decoded by KompozR itself (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`) where
   the platform has no decoder for the video, its profile or depth (`ExtensionRendererMode.ON`, the default), for every
-  such video (`PREFER`) or never (`OFF`). They decode on the CPU (threads where the platform has them; on the web only
-  on a cross-origin isolated page): 1080p AV1 and VP9 hold real time on a desktop, 4K AV1 is heavy on phones. Where
+  such video (`PREFER`) or never (`OFF`); (stage 20) each family only where the app adds its codec library
+  (`media-codecs-av1`, `-vpx`, `-theora`; `media-codecs` all of them): `media` alone has none, and a codec no library
+  is added for plays only where the platform decodes it. They decode on the CPU (threads where the platform has
+  them; on the web only on a cross-origin isolated page): 1080p AV1 and VP9 hold real time on a desktop, 4K AV1 is heavy on phones. Where
   the platform reads the container they run inside its engine, the sound and the clock its own: GStreamer elements of
   the process (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`, `kompoztheoradec`, ranked above every decoder, each
   refusing to open unless its session's mode uses it; their frames handed over as decoded, each with a buffer meta of
@@ -611,7 +615,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   engines' frames have none); Dolby Vision profile 10 plays its AV1 base (10.1 as HDR10, 10.4 as HLG), 10.0 refused
   with a codec error.
 - (stage 18) Opus, Vorbis, FLAC, MPEG audio and PCM decoded by KompozR itself (`kompoz-opus`, `kompoz-vorbis`,
-  `kompoz-flac`, `kompoz-mp3`) where the platform can't, under the same extension renderer mode as videos; AAC, AC-3,
+  `kompoz-flac`, `kompoz-mp3`; stage 20: Opus, Vorbis, FLAC and MPEG audio only with their codec libraries,
+  `media-codecs-opus`, `-vorbis`, `-flac`, `-mp3`) where the platform can't, under the same extension renderer mode
+  as videos; AAC, AC-3,
   E-AC-3, DTS and TrueHD never (left to the platform: not playable where it has no decoder). KompozR's own engine
   plays them on Core Audio's default output (macOS), WASAPI's shared stream on the default endpoint (Windows), an
   `AudioContext` (web), nothing headless (decoded, not heard); more than two channels are mixed into two. The
@@ -938,6 +944,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   `enterPictureInPictureMode` returns false and `maxNumPictureInPictureActions` is 0. The wallpaper's own colors
   (`wallpaperLightColorScheme` …) need the `wallpaper-color-scheme` library (kompoz-wallpaper-color-scheme); without
   it they are the accent's schemes (`dynamicLightColorScheme` …), Material's baseline where there is no accent either. (The system's own colors, Android 12's and the accent, are the core's.)
+  With it the wallpaper is read on Android, Linux (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) and Windows; macOS, the
+  web and headless runs have no wallpaper's colors (the accent's schemes there too).
 - (stage 19) Picture-in-picture on desktops and the web (the activity's window, the guide's chapter 10):
   - Wayland can't put a window above the others nor place it. With wlr-layer-shell (KDE Plasma, Sway, Hyprland) the
     window is reopened as an overlay layer surface (its GPU surface made again: a frame's pause), moved and resized
@@ -1207,8 +1215,8 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - On Linux the prompt needs the app's polkit action installed (`[package.metadata.kompoz] authentication`) and a polkit
   agent, which desktops run. An AppImage and a Flatpak can't install one, so they have no prompt. Its text is the
   action's, not the request's, and whether a fingerprint is taken is the system's PAM configuration's.
-- On Android the app's own manifest declares `android.permission.USE_BIOMETRIC`; without it `availability` and
-  `authenticate` answer `MissingPermission`.
+- On Android the library's module declares `android.permission.USE_BIOMETRIC`, merged into the app's manifest; an
+  app that takes it out of its merged manifest gets `MissingPermission` from `availability` and `authenticate`.
 - Android 10 without an enrolled biometric shows the system's credential screen, with the title and the texts alone.
   Windows may leave a cancelled Hello prompt up until the user closes it.
 - `Modifier.secureWindow()` has no effect on Linux and the web: neither Wayland, X11 nor browsers let a window leave
@@ -1272,8 +1280,8 @@ patterns' translation to each platform's form is tested, how they feel is not.
 - Only Android 16 hardware with envelope effects has a control for a vibration's sharpness; elsewhere sharpness
   changes taps alone (which primitive, how long a pulse). There too it isn't followed by a loop that vibrates without
   a rest, nor by a vibration after its player was changed while playing.
-- Android: the app's own manifest has to declare `android.permission.VIBRATE`; without it nothing plays (the log and
-  `capabilities().isPermissionMissing` say so).
+- Android: the library's module declares `android.permission.VIBRATE`, merged into the app's manifest; an app that
+  takes it out of its merged manifest plays nothing (the log and `capabilities().isPermissionMissing` say so).
 - Android plays it as touch feedback: nothing is felt with that setting off or in battery saver, and `start()` can't
   always tell. A changed intensity starts the rest of the pattern anew, at most every 50 ms.
 - A vibrator without amplitude control, and the web, only switch on and off: an intensity is the share of the time the
@@ -1323,8 +1331,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   the first code a frame has (`decodeQrCodes` gives them all).
 - The cameras: one at a time per app; no torch, zoom, focus or exposure controls; the frames' size is the nearest the
   camera has to 1280 × 720.
-- Android: the app's manifest has to declare `android.permission.CAMERA`; the permission's rationale is the scanner's
-  own text, after a first no (Android's `shouldShowRequestPermissionRationale`).
+- Android: the library's module declares `android.permission.CAMERA`, merged into the app's manifest (asked at run
+  time before a camera starts); the permission's rationale is the scanner's own text, after a first no (Android's
+  `shouldShowRequestPermissionRationale`).
 - macOS: an app bundle without `NSCameraUsageDescription` in its Info.plist gets no camera (asking would end it); a
   program run from a terminal is the terminal's to allow.
 - Linux: V4L2's devices that give YUYV or Motion JPEG (every UVC webcam); the PipeWire camera portal isn't used, so a
@@ -1887,7 +1896,15 @@ for its shadow, and square while it is maximized or full screen.
   package where it is installed (in the .tar.gz too), else the system's libmpv with what it needs that a desktop
   doesn't have (a hundred megabytes or more); of the system's, a library its build names by path (Arch's mujs) can't
   be shipped and must be the system's. The AppImage with libmpv was built on CI only (appimagetool isn't run on the
-  development machine).
+  development machine). (stage 20) `mpv = { codecs_left_out = […] }` is followed only in the AppImage and the
+  Flatpak, by the tool's libmpv built without those codecs (`libmpv-no-hevc-vvc`: a set it has no package of is
+  refused); the .deb, the .rpm and the AUR's package still depend on the system's libmpv, whose codecs are the
+  distribution's.
+- (stage 20) An AppImage's update information (`appimage_update`) and its `.zsync` are written and checked as the
+  AppImage is made (its `.upd_info` section, the `.zsync`'s name and length, with `--check` its SHA-1), but no update
+  from one release to the next has been run through AppImageUpdate yet (0.6.0 is the first release with them).
+  KompozR has no updater of its own: an app doesn't look for or apply its updates, AppImageUpdate or the AppImage
+  launcher does.
 - The .deb recommends WPE WebKit as `libwpewebkit-2.0-1` (the name checked in Debian's package index, 2026-12-26: its
   `libWPEWebKit-2.0.so.1` holds the WPE Platform API, `wpe-platform-2.0` in its -dev package). Only Debian forky and
   sid have one new enough (2.54); trixie's is 2.48 (no WPE Platform API: the WebView says so at run time) and

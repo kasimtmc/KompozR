@@ -370,7 +370,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Çalışma zamanı
 
-- `Channel.CONFLATED` yok (`Channel(capacity, onBufferOverflow)` var).
+- `Channel.CONFLATED` yok (`Channel(capacity, onBufferOverflow)` ve `Channel.conflated()` var).
 - Hiçbir platform, Compose'un Android etkinliğinin bir yapılandırma değişikliği için yaptığı gibi köke bir
   `RetainedValuesStore` kurmaz: KompozR'ın etkinliği yapılandırma değişikliklerinde korunur (`configChanges`), bu
   yüzden arasında saklanacak bir şey yoktur; kökün deposu unutkan depodur.
@@ -422,12 +422,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   dosyanın kendisinde gösterir.
 - Kotlin'in `package` bildirimi çevrilmez; bir `import` ise denetlenir ama gerekli değildir: adlar, içe aktarılsın
   aktarılmasın, Rust modülünün `use`'larından (ön yüklemeden) ve KompozR'ın API dizininden gelir. Bir içe aktarım
-  KompozR'ın paketlerine göre denetlenir (`dev.kompozr.…`, pakete ya da altındaki modüle göre; Compose'un
-  `androidx.*` paketleri hatadır) ve (aşama 20) birkaç pakette bulunan bir adın hangisi olduğunu belirler: o olmadan
-  böyle bir ad ön yüklemeninkidir, hiçbiri varsayılan değilse içe aktarımları sayan bir hatadır.
-- (aşama 20) Üçüncü tarafların kütüphanelerinin henüz kendi API dizini yoktur (`kompoz` aracı yazmaz; KompozR'ın
-  kendi dizinlerini `cargo xtask kotlin-index` yazar): böyle bir kütüphanenin arayüzü Rust yazımından çağrılır, bir
-  Kotlin dosyası ona kendi paketinin Rust'ı üstünden ulaşır.
+  KompozR'ın paketlerine (`dev.kompozr.…`, pakete ya da altındaki modüle göre; Compose'un `androidx.*` paketleri
+  hatadır) ve üçüncü tarafların kütüphanelerinin kendi paketlerine (`kotlin.txt`'lerinin `kotlin-package`'ı) göre
+  denetlenir ve (aşama 20) birkaç pakette bulunan bir adın hangisi olduğunu belirler: o olmadan böyle bir ad ön
+  yüklemeninkidir, hiçbiri varsayılan değilse içe aktarımları sayan bir hatadır.
+- (aşama 20) `kompoz` aracı üçüncü tarafların kütüphanelerinin API dizinini (`kompoz-index/kotlin.txt`) henüz
+  kaynaklarından yazmaz (KompozR'ın kendi dizinlerini `cargo xtask kotlin-index` yazar): kütüphanenin yazarı
+  kayıtları elle yazar ve `kompoz index check` ile denetler ([kütüphaneler başvurusu](reference/tr/libraries.md)).
+  Dizini olmayan bir kütüphanenin arayüzü Rust yazımından çağrılır, bir Kotlin dosyası ona kendi paketinin Rust'ı
+  üstünden ulaşır.
 - KompozR'da yeri olmadığı için bilerek hata verilenler: bağlam parametreleri (`context(…)`), kesin boş olmayan
   türler (`T & Any`), tür bağımsız değişkenli bir türe çağrılabilir başvurular, ek açıklamalar dışında koleksiyon
   değişmezleri.
@@ -529,8 +532,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   kitaplıklarını çalışırken yükler) x86_64 ve aarch64'te; V4L2'nin durumsuz çözücüleri (`v4l2codecs`: Rockchip'in,
   Allwinner'ın, NXP i.MX 8'in video birimleri ve Raspberry Pi 5'in HEVC'si) aarch64 ve ARMv7'de — ve bu ikisi yalnızca WebView'ın
   paketiyle ya da adıyla kurulunca (`kompoz packages install`) gelir — pakete de ancak uygulamanın bir kütüphanesi
-  onlara gerek duyuyorsa konur; bu yüzden yalnızca `media` kullanan bir uygulama, paketlerle, KompozR'ın kendi
-  çözdüklerini (AV1, VP9, VP8, Theora, Opus, Vorbis, FLAC, MP3) oynatır, H.264 ya da AAC oynatmaz. Paketlerde
+  onlara gerek duyuyorsa konur; bu yüzden yalnızca `media` kullanan bir uygulama, paketlerle, eklediği KompozR
+  kodek kütüphanelerinin çözdüklerini (`media-codecs`: AV1, VP9, VP8, Theora, Opus, Vorbis, FLAC, MP3) oynatır,
+  H.264 ya da AAC oynatmaz. Paketlerde
   waylandsink de bir X video çıkışı da yoktur (yerel katmandaki video onlarla içerik olarak çizilir), bu üçünden
   başka donanım çözücüsü yoktur (V4L2'nin durumlu çözücüleri — gst-plugins-good'un `v4l2`'si, Raspberry Pi 4'ün
   H.264'ü — yok, Intel'in `qsv`'si yok), gst-plugins-ugly yoktur, bir dışa aktarımın aradığı yazılım H.264, HEVC ve AAC kodlayıcılarının (x264, OpenH264,
@@ -586,7 +590,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   olmadığından orada çalışmaz).
 - (aşama 18) AV1, VP9, VP8 ve Theora'yı, platformun video için, profili ya da bit derinliği için çözücüsü olmadığı
   yerde (`ExtensionRendererMode.ON`, varsayılan), çözebildiği her videoda (`PREFER`) ya da hiçbir zaman (`OFF`)
-  KompozR'ın kendisi çözer (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`). İşlemcide çözerler (platformda varsa birden
+  KompozR'ın kendisi çözer (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`); (aşama 20) her aileyi yalnızca uygulama
+  onun kodek kütüphanesini eklediğinde (`media-codecs-av1`, `-vpx`, `-theora`; `media-codecs` hepsi): yalnız
+  `media`'da hiçbiri yoktur, kütüphanesi eklenmeyen bir kodek yalnızca platformun çözdüğü yerde oynar. İşlemcide
+  çözerler (platformda varsa birden
   çok iş parçacığında; web'de yalnızca çapraz köken yalıtımlı bir sayfada): 1080p AV1 ve VP9 masaüstünde gerçek
   zamanda kalır, 4K AV1 telefonlarda ağırdır. Platform kabı okuyabiliyorsa onun motorunun içinde çalışırlar, ses ve
   saat onundur: sürecin GStreamer öğeleri (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`, `kompoztheoradec`; her
@@ -649,8 +656,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   okur (yerel dosyalar; kümeleri oynatma oraya vardıkça yürünür; HTTP üzerinden bu iki motorun karelerinde yoktur);
   Dolby Vision profil 10 AV1 tabanını oynatır (10.1 HDR10, 10.4 HLG olarak), 10.0 bir çözücü hatasıyla reddedilir.
 - (aşama 18) Opus, Vorbis, FLAC, MPEG sesi ve PCM, platformun çözemediği yerde KompozR'ın kendi çözücüleriyle
-  (`kompoz-opus`, `kompoz-vorbis`, `kompoz-flac`, `kompoz-mp3`) çözülür; kural videolardaki eklenti oluşturucu kipiyle
-  aynıdır. AAC, AC-3, E-AC-3, DTS ve TrueHD hiçbir zaman (platforma bırakılır: platformda çözücü yoksa oynatılamaz).
+  (`kompoz-opus`, `kompoz-vorbis`, `kompoz-flac`, `kompoz-mp3`; aşama 20: Opus, Vorbis, FLAC ve MPEG sesi yalnızca
+  kodek kütüphaneleriyle, `media-codecs-opus`, `-vorbis`, `-flac`, `-mp3`) çözülür; kural videolardaki eklenti
+  oluşturucu kipiyle aynıdır. AAC, AC-3, E-AC-3, DTS ve TrueHD hiçbir zaman (platforma bırakılır: platformda çözücü yoksa oynatılamaz).
   KompozR'ın kendi motoru onları Core Audio'nun varsayılan çıkışında (macOS), WASAPI'nin varsayılan uç noktadaki
   paylaşılan akışında (Windows), bir `AudioContext`'te (web) çalar; başsızda hiçbir yerde (çözülür, duyulmaz); ikiden
   çok kanal ikiye karıştırılır. Platformların kendi motorları da onları kullanır: GStreamer, KompozR'ın çözücü
@@ -985,6 +993,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   `enterPictureInPictureMode` false döndürür ve `maxNumPictureInPictureActions` 0'dır. Duvar kâğıdının kendi renkleri
   (`wallpaperLightColorScheme` …) `wallpaper-color-scheme` kütüphanesini (kompoz-wallpaper-color-scheme)
   gerektirir; o yoksa vurgu renginin şemalarıdır (`dynamicLightColorScheme` …), vurgu rengi de yoksa Material'ın temel şemasıdır. (Sistemin kendi renkleri, Android 12'ninkiler ve vurgu rengi, çekirdeğindir.)
+  Kütüphaneyle duvar kâğıdı Android'de, Linux'ta (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) ve Windows'ta okunur;
+  macOS'ta, web'de ve başsız çalışmalarda duvar kâğıdının renkleri yoktur (orada da vurgu renginin şemaları).
 - (aşama 19) Masaüstlerinde ve web'de resim içinde resim (etkinliğin penceresi, kılavuzun 10. bölümü):
   - Wayland bir pencereyi ötekilerin üstüne koyamaz, yerini de belirleyemez. wlr-layer-shell varsa (KDE Plasma, Sway,
     Hyprland) pencere bir kaplama katman yüzeyi olarak yeniden açılır (GPU yüzeyi yeniden yapılır: bir karelik
@@ -1274,8 +1284,9 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
   masaüstlerinin çalıştırdığı bir polkit aracısını ister. AppImage ve Flatpak böyle bir eylem kuramaz, bu yüzden
   istemleri yoktur. Metni isteğin değil eylemindir; parmak izinin kabul edilip edilmeyeceği sistemin PAM ayarına
   bağlıdır.
-- Android'de `android.permission.USE_BIOMETRIC` iznini uygulamanın kendi bildirim dosyası bildirir; bildirilmezse
-  `availability` ve `authenticate` `MissingPermission` yanıtını verir.
+- Android'de `android.permission.USE_BIOMETRIC` iznini kütüphanenin modülü bildirir, uygulamanın bildirim dosyasına
+  katılır; onu birleşik bildirim dosyasından çıkaran bir uygulamaya `availability` ve `authenticate`
+  `MissingPermission` yanıtını verir.
 - Kayıtlı biyometrisi olmayan Android 10, sistemin kilit ekranı doğrulamasını yalnızca başlık ve metinlerle gösterir.
   Windows, iptal edilen bir Hello istemini kullanıcı kapatana kadar açık bırakabilir.
 - `Modifier.secureWindow()` Linux'ta ve webde etkisizdir: ne Wayland, ne X11, ne de tarayıcılar bir pencerenin kendini
@@ -1341,8 +1352,9 @@ yerlerde desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl his
 - Süren bir titreşimin keskinliğini yalnızca zarf etkileri olan Android 16 donanımı denetler; başka yerlerde keskinlik
   yalnız vuruşları değiştirir (hangi hazır vuruş, ne uzunlukta bir darbe). O donanımda da aralıksız titreşen bir
   yineleme ve oynatıcısı çalarken değiştirilen bir titreşim keskinliğe uymaz.
-- Android: `android.permission.VIBRATE` iznini uygulamanın kendi bildirim dosyası istemelidir; yoksa hiçbir şey çalmaz
-  (günlük ve `capabilities().isPermissionMissing` bunu söyler).
+- Android: `android.permission.VIBRATE` iznini kütüphanenin modülü bildirir, uygulamanın bildirim dosyasına katılır;
+  onu birleşik bildirim dosyasından çıkaran bir uygulamada hiçbir şey çalmaz (günlük ve
+  `capabilities().isPermissionMissing` bunu söyler).
 - Android bunları dokunma geri bildirimi olarak çalar: ayar kapalıyken ya da pil tasarrufunda hiçbir şey hissedilmez,
   `start()` da bunu her zaman bilemez. Değişen güç, desenin kalanını baştan başlatır; en çok 50 ms'de bir.
 - Güç denetimi olmayan motorlar ve web yalnızca açıp kapar: güç, motorun açık kaldığı sürenin payıdır.
@@ -1394,8 +1406,9 @@ Android telefon).
   karedeki ilk kodu bildirir (`decodeQrCodes` hepsini verir).
 - Kameralar: uygulama başına bir seferde bir tane; fener, yakınlaştırma, odak ya da pozlama denetimi yoktur; karelerin
   boyutu kameranın 1280 × 720'ye en yakın olanıdır.
-- Android: `android.permission.CAMERA` iznini uygulamanın kendi bildirim dosyası istemelidir; iznin gerekçesi, ilk
-  "hayır"dan sonra QR tarayıcısının kendi metnidir (Android'in `shouldShowRequestPermissionRationale`'ı).
+- Android: `android.permission.CAMERA` iznini kütüphanenin modülü bildirir, uygulamanın bildirim dosyasına katılır
+  (bir kamera başlamadan önce çalışırken sorulur); iznin gerekçesi, ilk "hayır"dan sonra QR tarayıcısının kendi
+  metnidir (Android'in `shouldShowRequestPermissionRationale`'ı).
 - macOS: Info.plist'inde `NSCameraUsageDescription` olmayan bir uygulama paketi kamera alamaz (sormak uygulamayı
   kapatırdı); uçbirimden çalıştırılan bir programa izni uçbirim verir.
 - Linux: YUYV ya da Motion JPEG veren V4L2 aygıtları (her UVC web kamerası); PipeWire kamera portalı kullanılmaz, bu
@@ -1987,7 +2000,14 @@ köşeleri düzdür.
   derlenmiş `libmpv` paketini (.tar.gz'de de), değilse sistemin libmpv'sini, masaüstünde olmayan gereksinimleriyle
   birlikte (yüz megabayt ya da daha fazla); sisteminkinin, derlemesinin yoluyla adlandırdığı bir kitaplığı (Arch'ın
   mujs'u) taşınamaz, sistemin olmalıdır. libmpv'li AppImage yalnızca sürekli tümleştirmede yapıldı (appimagetool
-  geliştirme makinesinde çalıştırılmadı).
+  geliştirme makinesinde çalıştırılmadı). (aşama 20) `mpv = { codecs_left_out = […] }` yalnızca AppImage'da ve
+  Flatpak'ta, aracın o kodekler olmadan derlenmiş libmpv'siyle izlenir (`libmpv-no-hevc-vvc`: paketi olmayan bir
+  küme reddedilir); .deb, .rpm ve AUR paketi yine sistemin libmpv'sine bağlanır, onun kodekleri de dağıtımınkilerdir.
+- (aşama 20) Bir AppImage'ın güncelleme bilgisi (`appimage_update`) ve `.zsync`'i AppImage yapılırken yazılır ve
+  denetlenir (`.upd_info` bölümü, `.zsync`'in adı ve uzunluğu, `--check` ile SHA-1'i), ama bir sürümden ötekine bir
+  güncelleme henüz AppImageUpdate ile çalıştırılmadı (onları taşıyan ilk sürüm 0.6.0'dır). KompozR'ın kendi
+  güncelleyicisi yoktur: bir uygulama güncellemelerini kendisi aramaz ve uygulamaz, bunu AppImageUpdate ya da
+  AppImage başlatıcısı yapar.
 - .deb, WPE WebKit'i `libwpewebkit-2.0-1` adıyla önerir (ad Debian'ın paket dizininde denetlendi, 2026-12-26: bu
   paketin `libWPEWebKit-2.0.so.1`'i WPE Platform API'sini içerir, -dev paketinde `wpe-platform-2.0` var). Yeterince
   yeni olanı (2.54) yalnızca Debian forky ve sid'de var; trixie'ninki 2.48'dir (WPE Platform API'si yok: WebView

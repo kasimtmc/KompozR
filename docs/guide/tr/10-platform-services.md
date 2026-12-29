@@ -96,7 +96,7 @@ pub fn main() -> ExitCode {
 
 `WindowBackdrop.Blur`, bulanıklaştırabilen her platformdaki düz bulanıklıktır; `WindowBackdrop.Mica`, `Acrylic` ve `MicaAlt` Windows 11'in malzemeleridir (`Mica` uygulamanın ana penceresininki, `Acrylic` bir açılır pencerenin ya da panelinki, `MicaAlt` sekmeli bir pencereninki), `WindowBackdrop(material)` ise `WindowBackdropMaterial`'ın herhangi birini adlandırır, macOS'un NSVisualEffectView malzemeleri de aralarındadır (`Sidebar`, `HudWindow`, `Popover`, `Menu`, `Titlebar`, …). Her platform ötekileri kendisinin en yakınına eşler. Pencere `transparent` olmalıdır: opak bir pencerenin kendi arka planı onu örteceğinden arka planı bırakılır (bir kez günlüğe yazılır).
 
-`LocalWindowBackdrop.current` içeriğe ne aldığını söyler: `isBlurred`, sistem pencerenin arkasını bulanıklaştırdıkça doğrudur; canlı izlenen bir durumdur (bileşikleyicinin bulanıklığı kapatılıp açıldıkça, Windows'un saydamlık efektleri, macOS'un Saydamlığı azalt ayarı), böylece içerik bir şey bulanıklaşmayan yerde kendi daha koyu tonunu çizebilir. Platformun bulanıklaştıramadığı yerde pencere yalnızca saydam kalır: GNOME (Mutter), Weston ve protokolleri olmayan öteki bileşikleyiciler, Windows 10, web ve Android. Her platformun bunu nasıl yaptığı: [sınırlar](../../limits.tr.md#pencere-arka-planları).
+`LocalWindowBackdrop.current` içeriğe ne aldığını söyler: `isBlurred`, sistem pencerenin arkasını bulanıklaştırdıkça doğrudur; canlı izlenen bir durumdur (bileşikleyicinin bulanıklığı kapatılıp açıldıkça, Windows'un saydamlık efektleri, macOS'un Saydamlığı azalt ayarı), böylece içerik bir şey bulanıklaşmayan yerde kendi daha yoğun tonunu çizebilir. Platformun bulanıklaştıramadığı yerde pencere yalnızca saydam kalır: GNOME (Mutter), Weston ve protokolleri olmayan öteki bileşikleyiciler, Windows 10, web ve Android. Her platformun bunu nasıl yaptığı: [sınırlar](../../limits.tr.md#pencere-arka-planları).
 
 <!-- example: kr/platform/backdrop.kr -->
 ```kotlin
@@ -162,7 +162,7 @@ pub fn GlassNotes(app: ApplicationScope) {
 }
 ```
 
-Rust'taki adlar: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material = …)`; `.copy(material = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (bir `WindowBackdropInfo`: `is_blurred()`, `backdrop()`). Kendi platformunuz `Platform::set_backdrop` ile bulanıklaştırır, bunu yapıp yapmadığını `Platform::backdrop_shown` ile söyler. Çerçevesiz bir pencerenin arka planı onun şeklini izler: yuvarlak köşelerini, gölgesi için ayrılan yeri ise hiçbir zaman (sonraki bölüm).
+Rust'taki adlar: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material = …)`; `.copy(material = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (bir `WindowBackdropInfo`: `is_blurred()`, `backdrop()`). Kendi platformunuz `Platform::set_backdrop` ile bulanıklaştırır, bunu yapıp yapmadığını `Platform::backdrop_shown` ile söyler. Çerçevesiz bir pencerenin arka planı onun şeklini izler: yuvarlak köşelerini, gölgesi için ayrılan yeri ise hiçbir zaman (sonraki bölüm). Windows'ta saydam bir pencere, hiçbir şey çizmediği yerin üstündeki tıklamaları katmanlı bir pencere gibi arkasındaki pencereye, hangi programın olursa olsun, geçirir; bunu çizilen şekillere göre anlar (yuvarlak bir kartın köşesinin dışını da; yazıları ve resimleri kutularına göre). Bir arka planın camı ise kendi tıklamalarını alır.
 
 ### Kendi görünümünde bir pencere
 
@@ -417,7 +417,7 @@ uygulamanın girişinin uygulama yerine çalıştırdığı önizlemeler (`kompo
 bilgi deposu, kimlik doğrulama istemi, titreşim motoru, kamera, … aşağıda) — ve onları platform başlarken kurar
 (Android'de ayrıca uygulamanın kütüphanesi yüklenirken kendi yerel yöntemlerini kaydeder). Çekirdek platform
 hiçbirinin adını anmaz; onları eklemeyen uygulama hiçbirini derlemez: bir kütüphane ancak uygulama ona bağımlıysa
-programdadır. Çekirdek onların adını anmaz: bir kütüphane
+programdadır. Bir kütüphane
 programda bulunmakla kendini kaydeder; her platform, her kütüphanenin kurucularını aynı noktalarda, belirli bir
 sırayla (kütüphanenin sırası, sonra adı) ve her birini bir kez çalıştırır.
 
@@ -494,17 +494,20 @@ birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics`
 açılışlarının birbirini bulması), `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda),
 `kompoz-tray` (masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle birlikte),
 `kompoz-wallpaper-color-scheme` (Material 3'ün duvar kâğıdı renk şemalarının okuduğu, duvar kâğıdının kendi renkleri),
-`kompoz-pip` (etkinliğin resim içinde resmi, aşağıda) ve `kompoz-audio` (yazıldıkça çalan ses, Android'in
-`AudioTrack`'i). Şemsiye hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
-`kompoz::ui::haptics` gibi eski yollar da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
+`kompoz-pip` (etkinliğin resim içinde resmi, aşağıda), `kompoz-audio` (yazıldıkça çalan ses, Android'in
+`AudioTrack`'i), `kompoz-datastore` (ayarlar ve veriler, Jetpack DataStore), `kompoz-broadcast` (Android'in yayın
+alıcıları) ve `kompoz-pdf` (PDF sayfaları: Android'in `PdfRenderer`'ı, masaüstlerinde PDFium ya da Poppler). Her biri
+şemsiyenin bir özelliğidir (`secrets`, `haptics`, `camera`, `datastore`, `broadcast`, `pdf`, …); şemsiye uygulamanın
+açtıklarını bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; `kompoz::ui::haptics` gibi eski yollar
+da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
 
 ```rust
 kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
 ```
 
-Android'de her birinin crate'inin yanında kendi Gradle modülü vardır (`:kompoz-haptics`, `:kompoz-camera`,
-`:kompoz-notifications`, …); kendi izinlerini (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`,
-`FOREGROUND_SERVICE`, …) o bildirir, bunlar uygulamanın manifest'ine katılır: uygulamanın manifest'i hiçbirini
+Android'de kendi Android tarafı olan her birinin crate'inin yanında kendi Gradle modülü vardır (`:kompoz-haptics`,
+`:kompoz-camera`, `:kompoz-notifications`, `:kompoz-broadcast`, `:kompoz-pdf`, …); kendi izinlerini (`VIBRATE`,
+`CAMERA`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, …) o bildirir, bunlar uygulamanın manifest'ine katılır: uygulamanın manifest'i hiçbirini
 bildirmez. Bir test, bir kütüphanenin arka ucuna kendi sahtesini verir (`set_haptics_backend`, `set_camera_backend`,
 `set_authentication_backend`, `set_notifications_backend`, `set_tray_backend`, …).
 
@@ -612,7 +615,7 @@ pub fn OpenedFiles() {
 }
 ```
 
-Uygulama kimliğiyle (yukarıda) tanınır: her kullanıcı ve oturum için bir örnek. Linux'ta kimlik oturum veri yolunda bir addır, masaüstünün `org.freedesktop.Application` arayüzüyle (böylece `DBusActivatable` bir masaüstü dosyası da onu etkinleştirebilir); oturum veri yolu yoksa soyut bir Unix soketi. Windows'ta oturumun adlı bir muteksi ve adlı bir borusu; macOS'ta kullanıcının geçici dizininde bir Unix soketi, bir de sistemin kendisi: yeniden açılan bir paket (Dock simgesi, Finder, `open`) ya da URL'lerle açılması, istense de istenmese de çalışan uygulamaya sonraki bir başlatma olarak gelir. Android tek bir etkinlik tutar (bildirimin `launchMode`'u, `singleTask` ya da `singleTop`): her yeni niyet (intent) sonraki bir başlatmadır, VIEW verisi argümanlarda. Web'de yoktur, her sekme kendi uygulamasıdır. Başsız platformda (`KOMPOZ_HEADLESS=1`) her çalıştırma kendinindir, `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<grup>` bir grup adı vermedikçe: o zaman o grubun başsız çalıştırmaları kendi aralarında tek örnektir, sonraki biri başlatmasını yukarıdaki gibi ilkine verir; böylece bir test bu devri sınayabilir (12. bölüm). Kimliği değil `<uygulama kimliği>.headless.<grup>` adını sahiplenirler: bir testin çalıştırması komut satırını kullanıcının çalışan uygulamasına da başka bir grubun çalıştırmalarına da hiç vermez. Bkz. [sınırlar](../../limits.tr.md).
+Uygulama kimliğiyle (yukarıda) tanınır: her kullanıcı ve oturum için bir örnek. Linux'ta kimlik oturum veri yolunda bir addır, masaüstünün `org.freedesktop.Application` arayüzüyle (böylece `DBusActivatable` bir masaüstü dosyası da onu etkinleştirebilir); oturum veri yolu yoksa soyut bir Unix soketi. Windows'ta oturumun adlı bir muteksi ve adlı bir borusu; macOS'ta kullanıcının geçici dizininde bir Unix soketi, bir de sistemin kendisi: yeniden açılan bir paket (Dock simgesi, Finder, `open`) ya da URL'lerle açılması, istense de istenmese de çalışan uygulamaya sonraki bir başlatma olarak gelir. Android tek bir etkinlik tutar (manifest'in `launchMode`'u, `singleTask` ya da `singleTop`): her yeni niyet (intent) sonraki bir başlatmadır, VIEW verisi argümanlarda. Web'de yoktur, her sekme kendi uygulamasıdır. Başsız platformda (`KOMPOZ_HEADLESS=1`) her çalıştırma kendinindir, `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<grup>` bir grup adı vermedikçe: o zaman o grubun başsız çalıştırmaları kendi aralarında tek örnektir, sonraki biri başlatmasını yukarıdaki gibi ilkine verir; böylece bir test bu devri sınayabilir (12. bölüm). Kimliği değil `<uygulama kimliği>.headless.<grup>` adını sahiplenirler: bir testin çalıştırması komut satırını kullanıcının çalışan uygulamasına da başka bir grubun çalıştırmalarına da hiç vermez. Bkz. [sınırlar](../../limits.tr.md).
 
 ## Windows'ta GPU arka ucunu seçmek
 
@@ -1452,7 +1455,7 @@ Web'in gizli bilgi deposu yoktur: bir sayfanın sakladığını kendi kökeninde
 
 ## Ayarlar ve veriler: DataStore
 
-`kompoz-datastore` (çatı paketin `datastore` özelliği) Jetpack DataStore'dur: uygulamanın küçük verileri (ayarları, durumu, birkaç yapısı) kendine ait bir dosyada tutulur, bir akış olarak okunur ve işlemlerle değiştirilir. Her değişiklik tek başına çalışan bir oku-değiştir-yaz işlemidir: işlemler kendinden öncekileri bekler, dönüştürücü veriyi bir önceki işlemin bıraktığı gibi alır ve verdiği atomik olarak yazılır (önce eşitlenen bir geçici dosya, sonra dosyanın üstüne yeniden adlandırma); bu iş arayüz iş parçacığında değil, eş yordamların işçilerinde (`Dispatchers.IO`) yapılır. Başarısız bir yazma veriyi olduğu gibi bırakır. Bir veritabanı değildir: bir depo tek bir değer tutar ve her seferinde onu bütün olarak yazar; sınırsız büyüyen ya da sorgu isteyen veriler başka yerde tutulmalıdır.
+`kompoz-datastore` (şemsiyenin `datastore` özelliği) Jetpack DataStore'dur: uygulamanın küçük verileri (ayarları, durumu, birkaç yapısı) kendine ait bir dosyada tutulur, bir akış olarak okunur ve işlemlerle değiştirilir. Her değişiklik tek başına çalışan bir oku-değiştir-yaz işlemidir: işlemler kendinden öncekileri bekler, dönüştürücü veriyi bir önceki işlemin bıraktığı gibi alır ve verdiği atomik olarak yazılır (önce eşitlenen bir geçici dosya, sonra dosyanın üstüne yeniden adlandırma); bu iş arayüz iş parçacığında değil, eş yordamların işçilerinde (`Dispatchers.IO`) yapılır. Başarısız bir yazma veriyi olduğu gibi bırakır. Bir veritabanı değildir: bir depo tek bir değer tutar ve her seferinde onu bütün olarak yazar; sınırsız büyüyen ya da sorgu isteyen veriler başka yerde tutulmalıdır.
 
 **Preferences DataStore** türü belli anahtarları ve değerlerini şemasız tutar: anahtarları `booleanPreferencesKey`, `intPreferencesKey`, `longPreferencesKey`, `floatPreferencesKey`, `doublePreferencesKey`, `stringPreferencesKey`, `stringSetPreferencesKey` ve `byteArrayPreferencesKey` yapar; `preferencesDataStore("settings")` uygulamanın `settings.preferences_pb` deposudur ve her istendiğinde (hangi birleştirilebilir işlevde ya da iş parçacığında olursa olsun) aynı depodur. `data` bir `Flow<Preferences>`'dır: önce şimdiki veri, sonra yazılan her yeni değer; `prefs[KEY]` bir anahtarı okur (değeri yoksa ya da başka türdeyse null). `edit { it[KEY] = value }` onları değiştirir (`it -= KEY` birini, `it.clear()` hepsini siler) ve tercihleri diske yazıldıktan sonra verir; hiçbir şeyi değiştirmeyen bir dönüştürücü hiçbir şey yazmaz. `updateData { … }` genel biçimdir: bütün değer girer, yenisi çıkar ve dönüştürücü askıya alınabilir.
 
@@ -2065,7 +2068,7 @@ Google Play `MANAGE_EXTERNAL_STORAGE`'ı yalnızca asıl işi onu gerektiren uyg
 
 ## Depolama birimleri
 
-`LocalStorageManager` (Android'in `StorageManager`'ı gibi) sistemin depolama birimlerini listeler: `storageVolumes`, `primaryStorageVolume` ve `storageVolumeOf(path)`. Bir `StorageVolume`'un `id`'si, `uuid`'si, `description`'ı (sistemin gösterdiği gibi: "Dahili depolama", "SanDisk", bir sürücünün etiketi), `directory`'si, `isPrimary`, `isRemovable`, `isEmulated` olup olmadığı, `state`'i (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Removed`…), `kind`'ı (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`'i, `totalBytes` ve `freeBytes`'ı vardır. `rememberStorageVolumes()` listeyi bir durum olarak verir, bir kart ya da sürücü takılıp çıkarıldıkça güncel tutulur; `StorageVolumeChangeHandler { change -> … }`'a her değişiklik söylenir (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
+`LocalStorageManager` (Android'in `StorageManager`'ı gibi; `kompoz-storage-volumes` kütüphanesi, `storage-volumes` özelliği) sistemin depolama birimlerini listeler: `storageVolumes`, `primaryStorageVolume` ve `storageVolumeOf(path)`. Bir `StorageVolume`'un `id`'si, `uuid`'si, `description`'ı (sistemin gösterdiği gibi: "Dahili depolama", "SanDisk", bir sürücünün etiketi), `directory`'si, `isPrimary`, `isRemovable`, `isEmulated` olup olmadığı, `state`'i (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Removed`…), `kind`'ı (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`'i, `totalBytes` ve `freeBytes`'ı vardır. `rememberStorageVolumes()` listeyi bir durum olarak verir, bir kart ya da sürücü takılıp çıkarıldıkça güncel tutulur; `StorageVolumeChangeHandler { change -> … }`'a her değişiklik söylenir (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
 
 <!-- example: kr/platform/storage_volumes.kr -->
 ```kotlin
@@ -2418,7 +2421,7 @@ Linux'ta ve macOS'te aynı satırlar bir Unix soketinden, Windows'ta adlandırı
 
 ## Dosyaların türleri ve simgeleri
 
-`mime` kütüphanesi (kompoz-mime crate'i) Android'in `MimeTypeMap`'i ve `URLConnection`'ın tahminleridir, her platformda aynı tablo: `MimeTypeMap.getSingleton().getMimeTypeFromExtension("pdf")` `"application/pdf"`'tir; `getExtensionFromMimeType`, `hasMimeType`, `hasExtension` ve `MimeTypeMap.getFileExtensionFromUrl(url)` Android'dekiler gibidir. `guessContentTypeFromName(name)` bir adı okur (uzantısını, `.tar.gz` gibi olanları ve `Makefile`, `Dockerfile`, `.bashrc` gibi adları); `guessContentTypeFromBytes(bytes)` bir dosyanın ilk baytlarını okur — resimler, ses ve video kapsayıcıları, PDF, ZIP ve ondan yapılan biçimler (APK, JAR, OpenDocument ve Office dosyaları, EPUB), arşivler, çalıştırılabilir dosyalar, yazı tipleri, SQLite ve metin (bir betiğin `#!`'i, HTML, SVG, XML) —; `guessContentTypeFromFile(path)` ikisini de yapar, bir klasörün türü `MIME_TYPE_DIR`'dir (`inode/directory`; Android'in kendi `vnd.android.document/directory`'si `ANDROID_MIME_TYPE_DIR`). FileKit'in `PlatformFile.mimeType()`'ı da aynı tabloyu okur.
+`mime` kütüphanesi (kompoz-mime crate'i) Android'in `MimeTypeMap`'i ve `URLConnection`'ın tahminleridir, her platformda aynı tablo: `MimeTypeMap.getSingleton().getMimeTypeFromExtension("pdf")` `"application/pdf"`'tir; `getExtensionFromMimeType`, `hasMimeType`, `hasExtension` ve `MimeTypeMap.getFileExtensionFromUrl(url)` Android'dekiler gibidir. `guessContentTypeFromName(name)` bir adı okur (uzantısını, `.tar.gz` gibi olanları ve `Makefile`, `Dockerfile`, `.bashrc` gibi adları); `guessContentTypeFromBytes(bytes)` bir dosyanın ilk baytlarını okur — resimler, ses ve video kapsayıcıları, PDF, ZIP ve ondan yapılan biçimler (APK, JAR, OpenDocument ve Office dosyaları, EPUB), arşivler, çalıştırılabilir dosyalar, yazı tipleri, SQLite ve metin (bir betiğin `#!`'i, HTML, SVG, XML, bir takvim, bir kişi kartı, öteki metinler `text/plain` olarak) —; `guessContentTypeFromFile(path)` ikisini de yapar, bir klasörün türü `MIME_TYPE_DIR`'dir (`inode/directory`; Android'in kendi `vnd.android.document/directory`'si `ANDROID_MIME_TYPE_DIR`). FileKit'in `PlatformFile.mimeType()`'ı da aynı tabloyu okur.
 
 `file-icons` kütüphanesi (kompoz-file-icons crate'i) bir dosyayı bir `FileType`'a çevirir — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` ya da `Unknown` —: MIME türüne (`FileType.ofMimeType`), adına (`ofFileName`, `ofExtension`), ikisine (`FileType.of(name, mimeType, isDirectory)`) ya da baytlarına (`ofFile(path)`) göre; ve onun Material simgesini her temada verir: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (her biri o temanın `icons-<tema>` özelliğiyle; genişletilmiş setin simgeleri, bir belgeninki, bir kitabınki ve düz bir dosyanınki otomatik aynalananlar).
 
@@ -2625,7 +2628,7 @@ pub fn PdfPages(path: String) {
 }
 ```
 
-Motor platformunkidir: Android'de kendi `PdfRenderer`'ı (kütüphanenin Gradle modülü, `:kompoz-pdf`; parola Android 15 ister); Linux'ta, Windows'ta ve macOS'te uygulama çalışırken yüklenen, hiç bağlanmayan bir PDF motoru — PDFium (`libpdfium.so`, `pdfium.dll`, `libpdfium.dylib`; sistemin ya da uygulamanın programının yanındaki kendi kopyası; `KOMPOZ_PDFIUM_LIBRARY` bir dosya adı verir), yoksa Poppler'ın GLib API'si (cairo ile `libpoppler-glib.so.8`: Debian ve Ubuntu'da `libpoppler-glib8`, Fedora ve Arch'ta `poppler-glib`). Hangisinin çizdiğini `currentPdfEngine()` söyler; hiçbiri yoksa `PdfRenderer.open` `PdfError.Unsupported` ile başarısız olur ve nedenini `pdfUnavailableReason()` söyler. `KOMPOZ_PDF_ENGINE=pdfium|poppler|none` birini seçer. Web'de motor yok: pdf.js tarayıcınınki olurdu, o da çevrim dışı yok. Sizin bir motorunuz (MuPDF, bir testinki) `setPdfBackend`'e verilen bir `PdfBackend`'dir. Bkz. [KompozR'ın yapmadıkları](../../limits.md).
+Motor platformunkidir: Android'de kendi `PdfRenderer`'ı (kütüphanenin Gradle modülü, `:kompoz-pdf`; parola Android 15 ister); Linux'ta, Windows'ta ve macOS'te uygulama çalışırken yüklenen, hiç bağlanmayan bir PDF motoru — PDFium (`libpdfium.so`, `pdfium.dll`, `libpdfium.dylib`; sistemin ya da uygulamanın programının yanındaki kendi kopyası; `KOMPOZ_PDFIUM_LIBRARY` bir dosya adı verir), yoksa Poppler'ın GLib API'si (cairo ile `libpoppler-glib.so.8`: Debian ve Ubuntu'da `libpoppler-glib8`, Fedora ve Arch'ta `poppler-glib`). Hangisinin çizdiğini `currentPdfEngine()` söyler; hiçbiri yoksa `PdfRenderer.open` `PdfError.Unsupported` ile başarısız olur ve nedenini `pdfUnavailableReason()` söyler. `KOMPOZ_PDF_ENGINE=pdfium|poppler|none` birini seçer. Web'de motor yok: pdf.js tarayıcınınki olurdu, o da çevrim dışı yok. Sizin bir motorunuz (MuPDF, bir testinki) `setPdfBackend`'e verilen bir `PdfBackend`'dir. Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
 ## Ses etiketleri
 
@@ -2755,7 +2758,7 @@ pub fn TrackRow(path: String, cover: Vec<u8>) {
 
 Okumak ve kaydetmek dosyanın G/Ç'sini çağrıldıkları yerde yapar: bir oynatıcı onları arayüz iş parçacığının dışında çağırır (`withContext(Dispatchers.IO)`); örnek kısa kalsın diye bunu yapmıyor. Kotlin'de `Picture`, `dev.kompozr.audio.tags` içe aktarıldığında etiketlerinkidir; ön tanımlı olan Compose'unkidir (Rust'ta: `kompoz::audio_tags::Picture`).
 
-Android'de Depolama Erişim Çerçevesi'yle seçilen bir belgenin yerine yeni bir dosya konamaz: onu `contentResolver.openFileDescriptor(uri, "rw")` ile açıp `fd`'sini `readFd(fd)`'ye ve `saveFd(fd)`'ye verin (Rust'ta: okumaya ve yazmaya açık her dosya üzerinde `save_to`, `save_fd`); tanımlayıcı açık ve sizin kalır. Açık bir dosya üzerinde hiçbir şey yeniden adlandırılmaz; bu yüzden etiketleri büyüten bir kaydetme her biçimin izin verdiği en güvenli yolu izler. Etiketler sesin ardındaysa ya da oraya konabiliyorsa (bir MP3'ün APEv2'si ve ID3v1'i, bir WAV'ın ya da AIFF'in parçası, bir MP4'ün `moov`'u — yenisi sona eklenir, eskisi tek bir 4 baytlık yazmayla `free` atomu yapılır) sesin baytlarına hiç yazılmaz (`SaveOutcome.Resized`): bir kesinti bir MP4'ü, WAV'ı ya da AIFF'i eski ya da yeni etiketleriyle bütün ve çalınabilir bırakır. Etiketlerin sesin önünde kalması gerekiyorsa (bir FLAC'ın üst verisi, bir MP3'ün ID3v2 etiketi, bir Ogg dosyasının yorum başlığı) ses sonundan geriye doğru 1 MiB'lık parçalarla sona doğru taşınır, eşitlenir, yeni etiketler ancak ondan sonra yazılır (`SaveOutcome.Shifted`): taşınırken gelen bir kesinti eski etiketleri ve sesin her baytını dosyada bırakır, büyüme kadar uzun bir kesimi iki kez — yeniden kaydetmekle kurtarılır, ama o zamana dek o noktadan sonrası temiz çalmayabilir. Bir tanımlayıcı üzerinden kaydedilen bir MP4 eski `moov`'unu bir `free` atomu olarak, yenisini sonda tutar; bir yol üzerinden kaydetme onu sıkı yazar, parça konumları (`stco`, `co64`) onunla birlikte kayar. Bkz. [KompozR'ın yapmadıkları](../../limits.md).
+Android'de Depolama Erişim Çerçevesi'yle seçilen bir belgenin yerine yeni bir dosya konamaz: onu `contentResolver.openFileDescriptor(uri, "rw")` ile açıp `fd`'sini `readFd(fd)`'ye ve `saveFd(fd)`'ye verin (Rust'ta: okumaya ve yazmaya açık her dosya üzerinde `save_to`, `save_fd`); tanımlayıcı açık ve sizin kalır. Açık bir dosya üzerinde hiçbir şey yeniden adlandırılmaz; bu yüzden etiketleri büyüten bir kaydetme her biçimin izin verdiği en güvenli yolu izler. Etiketler sesin ardındaysa ya da oraya konabiliyorsa (bir MP3'ün APEv2'si ve ID3v1'i, bir WAV'ın ya da AIFF'in parçası, bir MP4'ün `moov`'u — yenisi sona eklenir, eskisi tek bir 4 baytlık yazmayla `free` atomu yapılır) sesin baytlarına hiç yazılmaz (`SaveOutcome.Resized`): bir kesinti bir MP4'ü, WAV'ı ya da AIFF'i eski ya da yeni etiketleriyle bütün ve çalınabilir bırakır. Etiketlerin sesin önünde kalması gerekiyorsa (bir FLAC'ın üst verisi, bir MP3'ün ID3v2 etiketi, bir Ogg dosyasının yorum başlığı) ses sonundan geriye doğru 1 MiB'lık parçalarla sona doğru taşınır, eşitlenir, yeni etiketler ancak ondan sonra yazılır (`SaveOutcome.Shifted`): taşınırken gelen bir kesinti eski etiketleri ve sesin her baytını dosyada bırakır, büyüme kadar uzun bir kesimi iki kez — yeniden kaydetmekle kurtarılır, ama o zamana dek o noktadan sonrası temiz çalmayabilir. Bir tanımlayıcı üzerinden kaydedilen bir MP4 eski `moov`'unu bir `free` atomu olarak, yenisini sonda tutar; bir yol üzerinden kaydetme onu sıkı yazar, parça konumları (`stco`, `co64`) onunla birlikte kayar. Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
 ## Çalan sesin spektrumu
 
@@ -3034,7 +3037,7 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
 }
 ```
 
-Yüzeyler ve pencere denetimleri Android'indir: başka yerlerde yüzeyler yerleşir ve hiçbir şey göstermez, pencere denetimleri bir şey yapmaz (masaüstünde tam ekran `WindowState.placement`'tır). Resim içinde resim öyle değil: sonraki bölüm. Bkz. docs/limits.tr.md.
+Yüzeyler ve pencere denetimleri Android'indir: başka yerlerde yüzeyler yerleşir ve hiçbir şey göstermez, pencere denetimleri bir şey yapmaz (masaüstünde tam ekran `WindowState.placement`'tır). Resim içinde resim öyle değil: sonraki bölüm. Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
 KompozR'ın etkinliği baştan kenardan kenaradır, androidx.activity'nin `enableEdgeToEdge()`'i nasıl yapıyorsa: içerik saydam sistem çubuklarının altında, simgeleri gece kipine uyar. Kendi koyu teması (bir anahtarı) olan bir uygulama çubukları Compose'un uygulamaları gibi ona uydurur: bir `DisposableEffect(activity, darkTheme)` içinde `activity?.enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { darkTheme }, navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim) { darkTheme })` (vitrinin `ShowcaseApp`'i böyle yapar). `SystemBarStyle.dark(scrim)` ve `SystemBarStyle.light(scrim, darkScrim)` bir çubuğun görünüşünü sabitler ve perdesini çizer. Biçemlere yapılandırma değiştikçe yeniden bakılır. Başka yerlerde çağrı bir şey değiştirmez.
 
@@ -3098,7 +3101,10 @@ kalınca atlanan kareler, istatistikler, küçük resimler ve video izinin `play
 `create_media_playback_state(extension_renderer_mode = …)` (Media3'ün `EXTENSION_RENDERER_MODE_*` değerleri) her
 oynatıcı için seçer: varsayılan `ON`, KompozR'ın çözücülerini yalnızca platformun videoyu çözemediği yerde kullanır;
 `PREFER` onları çözebildikleri her videoda kullanır, her cihazda aynı görüntü; `OFF` hiç kullanmaz (böyle bir videonun
-izi o zaman oynatılamaz diye bildirilir).
+izi o zaman oynatılamaz diye bildirilir). Her kodek ailesi, uygulamanın yalnızca o kodeği kendisi oynatacağı yerde
+eklediği bir KompozR kütüphanesidir: `media-codecs-av1` (AV1; derlenmesi nasm ister), `media-codecs-vpx` (VP8 ve VP9)
+ve `media-codecs-theora` (`media-codecs` hepsi, sesinkiler de). Yalnız `media`'da hiçbiri yoktur: hiçbir kütüphanesi
+eklenmemiş bir kodek yalnızca platformun onu çözdüğü yerde oynar.
 
 - **Linux**: KompozR'ın çözücüleri uygulamanın sürecinde GStreamer öğeleridir (`kompozav1dec`, `kompozvp9dec`,
   `kompozvp8dec`, `kompoztheoradec`); ortamın geri kalanını — sesi, altyazıları, uyarlanabilir yayınları — GStreamer
@@ -3149,7 +3155,8 @@ zaman). Başvuru çözücülerinin verdiği örnekleri verirler (FLAC ve PCM ayn
 MPEG sesi, ISO/IEC 11172-4'ün tam doğruluğuyla mpg123'e karşı denetlenir); her kabın baş ve son kırpması uygulanır (Ogg'un ön atlaması ve son granül
 konumu, Matroska'nın `CodecDelay` ve `DiscardPadding` değerleri, MP4'ün düzenleme listesi, LAME'in ve Xing'in boşluksuz
 başlıkları). Neleri çözdükleri, nasıl denetlendikleri ve lisansları:
-[yazılım ses çözücüleri](../../reference/tr/software-sound-decoders.md).
+[yazılım ses çözücüleri](../../reference/tr/software-sound-decoders.md). Video çözücüleri gibi her biri ayrı bir
+kütüphanedir: `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`.
 
 KompozR'ın kendi motoru Matroska ve WebM, Ogg, MP4 ve QuickTime, FLAC, MP3 ve WAV dosyalarının sesini okur ve
 platformun ses çıkışında çalar — macOS'ta Core Audio, Windows'ta WASAPI, webde bir `AudioContext` —; görüntü, duyulan
@@ -3645,7 +3652,8 @@ Media Foundation'ın parçalı MP4 hedefi, macOS 11 ve sonrasında AVAssetWriter
 süzgeçleri, altyazı çizicisi ve seçenekleri, resmi uygulamanın penceresinin içinde. libmpv bağlanmaz: uygulama
 çalışırken yüklenir (`libmpv.so.2`; Windows'ta `libmpv-2.dll`; macOS'ta `libmpv.2.dylib`, Homebrew'un yerleri de),
 böylece bir uygulama kurulu olmadığı yerde de derlenir ve çalışır, orada bunu söyler. Linux'ta bir uygulamanın
-AppImage'ı ve Flatpak'ı kendi libmpv'sini programın yanında taşır (`kompoz package linux`), önce o yüklenir;
+AppImage'ı ve Flatpak'ı kendi libmpv'sini programın yanında taşır (`kompoz package linux`; manifestin
+`mpv = { codecs_left_out = ["hevc", "vvc"] }` değeriyle seçilen kodekler olmadan derlenmiş), önce o yüklenir;
 Windows'ta klasörü ve zip'i programın yanında `libmpv-2.dll`'yi taşır (`--mpv` ile `kompoz windows-dist` ve
 `package windows`: araçlar bölümünün paketleme kısmına bakın), Windows önce onu yükler. `KOMPOZ_MPV_LIBRARY=<dosya>`
 başka bir dosyayı yükler, `KOMPOZ_NO_MPV=1` hiçbirini.
@@ -3773,9 +3781,10 @@ Android'de ve web'de `load` başarısız olur, `isMpvAvailable()` `false`'tur, `
 
 ## İzlenen klasörler, kullanıcının klasörleri, gösterilen dosyalar, tam ekran
 
-`FolderWatchEffect(path) { events -> … }` kompozisyon onu tuttukça bir klasörü izler: içinde oluşturulan, silinen,
-değiştirilen ve adı değiştirilen dosyalar ve klasörler (`recursive = true`: alt klasörlerinde de), sistemin
-bildirdiği gibi — Linux'ta ve Android'de inotify, Windows'ta `ReadDirectoryChangesW`, macOS'ta FSEvents. Bir yığın
+`FolderWatchEffect(path) { events -> … }` (`kompoz-folder-watch` kütüphanesi, `folder-watch` özelliği) kompozisyon
+onu tuttukça bir klasörü izler: içinde oluşturulan, silinen, değiştirilen ve adı değiştirilen dosyalar ve klasörler
+(`recursive = true`: alt klasörlerinde de), sistemin bildirdiği gibi — Linux'ta ve Android'de inotify, Windows'ta
+`ReadDirectoryChangesW`, macOS'ta FSEvents. Bir yığın
 olay sessiz bir andan sonra birlikte bildirilir (`debounceMs`, varsayılanı 100), bir dosyanın olayları birleşir
 (yapıldı sonra yazıldı: yapıldı; yapıldı sonra silindi: hiçbir şey), bir ad değiştirmenin iki adı eşleşir
 (`FolderEvent.Renamed(from, to)`). `FolderEvent.Overflowed` sistemin sayıyı kaçırdığını söyler: klasöre yeniden
@@ -3932,7 +3941,7 @@ Rust'taki adları: `FolderWatchEffect`, `FolderWatcher::start`, `FolderEvent` (t
 veri olmadan başlatılır —, böylece çalışan bir uygulama bırakıldığı hâliyle öne gelir (başka bir uygulamaya az önce
 ileti gönderen bir uygulama onu öne getirir). Bir tıklamadan ya da bir etkiden çağrılır, hemen yanıt verir:
 `OpenAppResult.Opened`; uygulama yüklü değilse, başlatıcı etkinliği yoksa ya da sizinkine görünmüyorsa `NotFound`;
-sistemin sözleriyle `Failed` (bir `SecurityException` ya da paket adı olmayan bir ad: `com.example.gallery`);
+sistemin sözleriyle `Failed` (bir `SecurityException` ya da paket adı olmayan bir ad; `com.example.gallery` bir paket adıdır);
 uygulamaları paket adıyla bilmeyen masaüstlerinde ve web'de `Unsupported`. Android 11'den bu yana bir uygulama
 yalnızca bildirdiği uygulamaları görür: açtığı her birini `Cargo.toml` dosyasında adlandırın, kompoz aracı onu
 manifestin `<queries>` öğesine koyar (manifest standardının `android.queries.packages` anahtarı; asla

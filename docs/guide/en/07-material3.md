@@ -96,7 +96,7 @@ pub fn NotesScreen() {
 
 ## A theme
 
-`MaterialTheme` gives its content a color scheme, a typography and shapes; components read their colors from it. Here the app's own colors follow the system's light or dark theme (each platform's own setting: the XDG portal, Windows' and macOS's appearance, Android's night mode, the browser's `prefers-color-scheme`).
+`MaterialTheme` gives its content a color scheme, a typography and shapes; components read their colors from it. Here the app's own colors follow the system's light or dark theme (each platform's own setting: the XDG portal, Windows' and macOS's appearance, Android's night mode, the browser's `prefers-color-scheme`); an app with a theme setting of its own gives its choice with `setDefaultNightMode`, and `isSystemInDarkTheme()` answers it (part 10).
 
 <!-- example: kr/material3/theme.kr -->
 ```kotlin

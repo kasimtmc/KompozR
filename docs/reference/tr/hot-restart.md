@@ -31,6 +31,7 @@ Düz `remember` durumu, süreç ölümünde olduğu gibi baştan başlar. Yenide
 | `--release` | Yayın derlemesi. |
 | `--headless` | Masaüstü: uygulama ekransız platformda (`KOMPOZ_HEADLESS=1`), betikler ve sürekli tümleştirme için. |
 | `--port <n>` | Web: sunucunun portu (8765). |
+| `--threads` | Web: sayfa kökenler arası yalıtılmış sunulur, iş parçacıklı çözme modülü her derlemede yanında derlenir ([yazılım video çözücüleri](software-video-decoders.md#video-oynatıcıda)). |
 | `--serial <cihaz>` | Android: hangi cihaz (`adb -s`). |
 | `--polling` | Sistemin dosya olayları yerine dosyalara saniyede iki kez bakılır. |
 | `-- <bağımsız değişkenler>…` | Masaüstü: uygulamanın kendi bağımsız değişkenleri (örneğin bir derin bağlantı). |

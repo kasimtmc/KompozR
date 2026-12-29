@@ -9,7 +9,8 @@ blocks of Rust sources, and in whole `.kr` files read by `kompoz_file!("screen.k
   macro's; the Rust after it is Rust again. `kompoz_file!` is an ordinary macro call.
 - **kompoz-lsp**, KompozR's language server: the generator's errors on the Kotlin's own lines, and rustc's through
   its shadow-project bridge (a second rust-analyzer over the Rust the Kotlin translates to, for type errors and
-  type-accurate hovers); hovers, completion and going to definitions in the Kotlin. It stands in front of the
+  type-accurate hovers); hovers (an item's declaration, documentation and samples), completion that writes the
+  call, signature help and going to definitions in the Kotlin. It stands in front of the
   toolchain's rust-analyzer, which answers for the Rust around the Kotlin: no rust-analyzer extension is needed.
 - **KompozR's own names**: the Kotlin imports KompozR's names from `dev.kompozr.<crate>` (`kompoz-material3`'s
   from `dev.kompozr.material3`) and annotates with `@Kompozable`. Completing a name of the API (or an annotation

@@ -96,7 +96,7 @@ pub fn NotesScreen() {
 
 ## Bir tema
 
-`MaterialTheme` içeriğine bir renk şeması, bir tipografi ve şekiller verir; bileşenler renklerini ondan okur. Burada uygulamanın kendi renkleri sistemin açık ya da koyu temasını izler (her platformun kendi ayarı: XDG portalı, Windows'un ve macOS'un görünümü, Android'in gece kipi, tarayıcının `prefers-color-scheme`'i).
+`MaterialTheme` içeriğine bir renk şeması, bir tipografi ve şekiller verir; bileşenler renklerini ondan okur. Burada uygulamanın kendi renkleri sistemin açık ya da koyu temasını izler (her platformun kendi ayarı: XDG portalı, Windows'un ve macOS'un görünümü, Android'in gece kipi, tarayıcının `prefers-color-scheme`'i); kendi tema ayarı olan bir uygulama seçimini `setDefaultNightMode` ile verir, `isSystemInDarkTheme()` da onu söyler (10. bölüm).
 
 <!-- example: kr/material3/theme.kr -->
 ```kotlin
@@ -187,7 +187,7 @@ pub fn ThemedButton() {
 `kompoz-motion`, Compose'un değil KompozR'ın kendi hareketli bileşenlerini ekler. Kotlin onları kendi paketlerinden, `dev.kompozr.motion`'dan içe aktarır; Rust'ta ön yüklemededirler. Temanın renkleriyle çizilirler. Sistemin animasyonları kapalıyken (Android'in animasyon süresi ölçeği 0 iken) her biri dinlenme duruşunda durur.
 
 - İlerleme göstergeleri: `StripedLinearProgressIndicator`, `SegmentedLinearProgressIndicator`, `PulsingLinearProgressIndicator`, `GradientCircularProgressIndicator` ve `DotsProgressIndicator`. Her biri `progress = { … }` ile belirli, onsuz belirsizdir (Rust: `Indeterminate…`). Varsayılanları `MotionIndicatorDefaults`'tadır.
-- `thumb` yuvası için slider imleçleri: `SunThumb` (ışınlı bir daire: ışınların sayısı, uzunluğu ve kalınlığı; `SunRayMotion` onları döndürür, nabız gibi uzatıp kısaltır ya da ikisini birden yapar), `HaloThumb` ve `MorphThumb` (basılı tutulunca biçim değiştiren bir Material şekli). Her biri basılıyken ya da sürüklenirken büyür.
+- `thumb` yuvası için `Slider` imleçleri: `SunThumb` (ışınlı bir daire: ışınların sayısı, uzunluğu ve kalınlığı; `SunRayMotion` onları döndürür, nabız gibi uzatıp kısaltır ya da ikisini birden yapar), `HaloThumb` ve `MorphThumb` (basılı tutulunca biçim değiştiren bir Material şekli). Her biri basılıyken ya da sürüklenirken büyür.
 - Adımsız bir izde işaretler: `SliderDefaults.MarkedTrack(state, SliderMarks.evenly(3))`, ya da kesirlerde (`SliderMarks.at(…)`) veya değerlerde (`SliderMarks.values(…)`) işaretler. Değer yine serbestçe kayar. Compose'un kendi `SliderDefaults.Track`'i değişmez.
 
 <!-- example: kr/material3/motion.kr -->
@@ -222,7 +222,7 @@ fun UploadScreen(sent: Float) {
 }
 ```
 
-Rust'ta belirsiz noktalar `IndeterminateDotsProgressIndicator()`'dır; slider'ın yuvaları `Some(Rc::new(…))` alır.
+Rust'ta belirsiz noktalar `IndeterminateDotsProgressIndicator()`'dır; `Slider`'ın yuvaları `Some(Rc::new(…))` alır.
 
 <!-- example: rs/material3/motion.rs -->
 ```rust
