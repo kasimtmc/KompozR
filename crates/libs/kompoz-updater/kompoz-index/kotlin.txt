@@ -5,6 +5,11 @@ crate	kompoz_updater
 item	Aborted	Aborted	Variant	state	UpdateError		None	UpdateError	
 item	Android	Android	Variant	kind	InstallKind		None	InstallKind	
 item	AppImage	AppImage	Variant	kind	InstallKind		None	InstallKind	
+item	AppUpdateCard	AppUpdateCard	Function	ui::card			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	state	state	AppUpdateCardState	rust	remember_app_update_state()	0
+param	show_release_notes	showReleaseNotes	bool	rust	true	0
+param	colors	colors	CardColors	rust	CardDefaults.outlined_card_colors()	0
 item	AppUpdateManagerFactory.create	create	Function	state	AppUpdateManager		None	AppUpdateManager	
 param	config	config	AppUpdateConfig	none		0
 item	AppUpdateManagerFactory.create	create	Function	state	AppUpdateManagerFactory		None	AppUpdateManager	
@@ -51,6 +56,8 @@ item	Installed	Installed	Variant	state	AppUpdateState		None	AppUpdateState
 param	version	version	String	none		0
 item	Installing	Installing	Variant	state	AppUpdateState		None	AppUpdateState	
 param	0	0	AppUpdateInfo	none		0
+item	InstallingBySystem	InstallingBySystem	Variant	state	AppUpdateState		None	AppUpdateState	
+param	0	0	AppUpdateInfo	none		0
 item	Invalid	Invalid	Variant	state	UpdateError		None	UpdateError	
 item	LocalAppUpdateManager	LocalAppUpdateManager	Value	state			None	KompozitionLocal<AppUpdateManager>	
 item	MacosApp	MacosApp	Variant	kind	InstallKind		None	InstallKind	
@@ -90,17 +97,27 @@ item	WAIT_VARIABLE	WAIT_VARIABLE	Value	restart			None	&str
 item	WindowsZip	WindowsZip	Variant	kind	InstallKind		None	InstallKind	
 item	app	app	Function	store	Store		None	Store	
 field	appName	app_name	config	AppUpdateConfig	String
+item	appName	app_name	Method	ui::state	AppUpdateCardState		Ref	String	
+item	appUpdateStatus	app_update_status	Function	ui::texts			None	Option<String>	KOMPOZABLE|NAMED
+param	state	state	AppUpdateCardState	rust	remember_app_update_state()	0
 field	assets	assets	state	AppUpdateInfo	Vec<ReleaseAsset>
 item	autoCheck	auto_check	Method	state	AppUpdateManager		Ref	StateFlow<bool>	
+item	autoCheck	auto_check	Method	ui::state	AppUpdateCardState		Ref	bool	
 field	availableVersion	available_version	state	AppUpdateInfo	String
+item	busy	busy	Method	ui::state	AppUpdateCardState		Ref	bool	
 item	canInstall	can_install	Method	state	AppUpdateManager		Ref	bool	
+item	canInstall	can_install	Method	ui::state	AppUpdateCardState		Ref	bool	
 item	cancel	cancel	Method	state	AppUpdateManager		Ref	()	
+item	cancel	cancel	Method	ui::state	AppUpdateCardState		Ref	()	
+item	check	check	Method	ui::state	AppUpdateCardState		Ref	()	
 item	checkForUpdate	check_for_update	Method	state	AppUpdateManager		Ref	()	
 field	checkInterval	check_interval	config	AppUpdateConfig	std::time::Duration
 item	completeUpdate	complete_update	Method	state	AppUpdateManager		Ref	()	
 field	contentType	content_type	state	ReleaseAsset	String
 field	currentVersion	current_version	config	AppUpdateConfig	String
+item	currentVersion	current_version	Method	ui::state	AppUpdateCardState		Ref	String	
 field	firstCheckDelay	first_check_delay	config	AppUpdateConfig	std::time::Duration
+item	fraction	fraction	Method	ui::state	AppUpdateCardState		Ref	Option<f32>	
 item	fromName	from_name	Function	kind	InstallKind		None	Option<InstallKind>	
 param	name	name	&str	none		0
 item	fromTag	from_tag	Function	version	Version		None	Result<Version, String>	
@@ -115,6 +132,7 @@ item	isSupported	is_supported	Method	state	AppUpdateManager		Ref	bool
 item	latest	latest	Method	release	ReleaseClient		Ref	Result<Answer, UpdateError>	SUSPEND
 param	etag	etag	Option<&str>	none		0
 item	load	load	Method	store	Store		Ref	Saved	SUSPEND
+item	manager	manager	Method	ui::state	AppUpdateCardState		Ref	AppUpdateManager	
 item	name	name	Method	kind	InstallKind		Ref	String	
 field	name	name	state	ReleaseAsset	String
 item	new	new	Function	release	ReleaseClient		None	Option<ReleaseClient>	
@@ -125,6 +143,7 @@ param	kind	kind	InstallKind	none		0
 item	of	of	Function	store	Store		None	Store	
 param	data	data	DataStore<Preferences>	none		0
 item	openReleasePage	open_release_page	Method	state	AppUpdateManager		Ref	()	
+item	openReleasePage	open_release_page	Method	ui::state	AppUpdateCardState		Ref	()	
 field	package	package	config	AppUpdateConfig	String
 item	parse	parse	Function	version	Version		None	Result<Version, String>	
 param	text	text	&str	none		0
@@ -134,9 +153,12 @@ field	publicKey	public_key	config	AppUpdateConfig	Option<String>
 field	publishedAt	published_at	state	AppUpdateInfo	String
 field	releaseNotes	release_notes	state	AppUpdateInfo	String
 field	releasePage	release_page	state	AppUpdateInfo	String
+item	rememberAppUpdateState	remember_app_update_state	Function	ui::state			None	AppUpdateCardState	KOMPOZABLE|NAMED
+param	manager	manager	AppUpdateManager	rust	LocalAppUpdateManager.current()	0
 field	repository	repository	config	AppUpdateConfig	String
 item	requestUpdateFlow	request_update_flow	Method	state	AppUpdateManager		Ref	Flow<AppUpdateResult>	
 item	restart	restart	Method	state	AppUpdateManager		Ref	()	
+item	restart	restart	Method	ui::state	AppUpdateCardState		Ref	()	
 item	set	set	Method	install	InstallEvents		Ref	()	
 param	state	state	AppUpdateState	none		0
 item	setAnnounced	set_announced	Method	store	Store		Ref	()	SUSPEND
@@ -144,6 +166,8 @@ param	version	version	&str	none		0
 item	setAutoCheck	set_auto_check	Method	state	AppUpdateManager		Ref	()	
 param	on	on	bool	none		0
 item	setAutoCheck	set_auto_check	Method	store	Store		Ref	()	SUSPEND
+param	on	on	bool	none		0
+item	setAutoCheck	set_auto_check	Method	ui::state	AppUpdateCardState		Ref	()	
 param	on	on	bool	none		0
 item	setChecked	set_checked	Method	store	Store		Ref	()	SUSPEND
 param	at	at	SystemTime	none		0
@@ -156,13 +180,16 @@ param	asset	asset	&ReleaseAsset	none		0
 param	limit	limit	usize	none		0
 item	startUpdate	start_update	Method	state	AppUpdateManager		Ref	()	
 item	state	state	Method	state	AppUpdateManager		Ref	StateFlow<AppUpdateState>	
+item	state	state	Method	ui::state	AppUpdateCardState		Ref	AppUpdateState	
 item	suspend fun requestAppUpdateInfo	request_app_update_info	Method	state	AppUpdateManager		Ref	Result<AppUpdateInfo, UpdateError>	SUSPEND
 field	tag	tag	state	AppUpdateInfo	String
 item	this	this	Function	kind	Os		None	Os	
 field	totalBytesToDownload	total_bytes_to_download	state	AppUpdateInfo	u64
 item	update	update	Method	state	AppUpdateManager		Ref	()	
+item	update	update	Method	ui::state	AppUpdateCardState		Ref	()	
 field	updateAvailability	update_availability	state	AppUpdateInfo	UpdateAvailability
 field	url	url	state	ReleaseAsset	String
+type	AppUpdateCardState	AppUpdateCardState
 type	AppUpdateInfo	AppUpdateInfo
 type	AppUpdateManager	AppUpdateManager
 type	AppUpdateManagerFactory	AppUpdateManagerFactory
@@ -174,6 +201,8 @@ type	UpdateAvailability	UpdateAvailability
 type	UpdateError	UpdateError
 copy	AppUpdateManagerFactory
 copy	UpdateAvailability
+package	AppUpdateCard
+package	AppUpdateCardState
 package	AppUpdateConfig
 package	AppUpdateInfo
 package	AppUpdateManager
@@ -193,12 +222,18 @@ package	UpdateError
 package	Version
 package	WAIT_VARIABLE
 package	announced
+package	appName
+package	appUpdateStatus
 package	autoCheck
+package	busy
 package	canInstall
 package	cancel
+package	check
 package	checkForUpdate
 package	checked
 package	completeUpdate
+package	currentVersion
+package	fraction
 package	http
 package	info
 package	installKind
@@ -208,8 +243,10 @@ package	isPrerelease
 package	isSupported
 package	latest
 package	load
+package	manager
 package	name
 package	openReleasePage
+package	rememberAppUpdateState
 package	requestUpdateFlow
 package	restart
 package	set
@@ -222,6 +259,8 @@ package	startUpdate
 package	state
 package	suspend fun requestAppUpdateInfo
 package	update
+outside	AppUpdateCard	
 outside	CHECK_INTERVAL	
 outside	FIRST_CHECK_DELAY	
 outside	WAIT_VARIABLE	
+outside	app_update_status	

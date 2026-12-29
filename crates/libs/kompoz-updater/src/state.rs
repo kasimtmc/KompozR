@@ -11,6 +11,7 @@
 //!      └ a copy that doesn't install itself: the release page
 //!  Installing ──> RestartRequired (desktop: the app calls restart() when it judges right) ──> Restarting
 //!            ├──> RequiresPermission / PendingUserAction (Android) ──> the system replaces the process
+//!            ├──> InstallingBySystem (a Flatpak bundle in the software center) ──> the new version's next start
 //!            └──> Failed(NotAuthorized | NoPolkit | InstallFailed …)
 //!  (the new version's first start) Installed, once
 //! ```
@@ -126,6 +127,9 @@ pub enum AppUpdateState {
     Installing(AppUpdateInfo),
     /// Android: the system's confirmation is showing.
     PendingUserAction(AppUpdateInfo),
+    /// Desktop: the update handed to the system's software center (a Flatpak bundle), which installs it; this
+    /// process runs the old version until it quits, the next start is the new one.
+    InstallingBySystem(AppUpdateInfo),
     /// Desktop: the new version is in place; this process still runs the old one until the app calls `restart()`.
     RestartRequired {
         version: String,
@@ -152,7 +156,8 @@ impl AppUpdateState {
             | AppUpdateState::Downloaded(info)
             | AppUpdateState::RequiresPermission(info)
             | AppUpdateState::Installing(info)
-            | AppUpdateState::PendingUserAction(info) => Some(info),
+            | AppUpdateState::PendingUserAction(info)
+            | AppUpdateState::InstallingBySystem(info) => Some(info),
             AppUpdateState::Failed { info, .. } => info.as_ref(),
             _ => None,
         }
@@ -170,6 +175,7 @@ impl AppUpdateState {
                 | AppUpdateState::RequiresPermission(_)
                 | AppUpdateState::Installing(_)
                 | AppUpdateState::PendingUserAction(_)
+                | AppUpdateState::InstallingBySystem(_)
                 | AppUpdateState::RestartRequired { .. }
                 | AppUpdateState::Restarting
         )
@@ -591,8 +597,9 @@ impl AppUpdateManager {
         Some((detected, installer))
     }
 
-    /// The one way the state is set (a test's [`history`](Self::history) has each).
-    fn set_state(&self, state: AppUpdateState) {
+    /// The one way the state is set (a test's [`history`](Self::history) has each; crate-wide: the card's tests set
+    /// the states they show).
+    pub(crate) fn set_state(&self, state: AppUpdateState) {
         #[cfg(test)]
         if self.0.state.value() != state {
             self.0.history.borrow_mut().push(state.clone());
@@ -605,6 +612,11 @@ impl AppUpdateManager {
     #[cfg(test)]
     pub(crate) fn history(&self) -> Vec<AppUpdateState> {
         self.0.history.borrow().clone()
+    }
+
+    /// Its config (the card's title: the app's name and version).
+    pub(crate) fn config(&self) -> &AppUpdateConfig {
+        &self.0.config
     }
 
     // ---- the API ----
@@ -819,6 +831,7 @@ impl AppUpdateManager {
                     me.set_state(AppUpdateState::RestartRequired { version: info.available_version.clone() });
                 }
                 Ok(Installed::BySystem) => {}
+                Ok(Installed::HandedToSystem) => me.set_state(AppUpdateState::InstallingBySystem(info)),
                 Err(error) => {
                     me.0.store.set_installing(None).await;
                     me.set_state(AppUpdateState::Failed { info: Some(info), error });

@@ -308,6 +308,11 @@ mod unstyled {
     kompoz_file!("../../libs/kompoz-unstyled/samples/disclosure.kr");
 }
 
+mod updater {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-updater/samples/card.kr");
+}
+
 mod vico {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-vico/samples/axes.kr");

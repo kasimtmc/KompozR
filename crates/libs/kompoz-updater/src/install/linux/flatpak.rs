@@ -6,7 +6,7 @@
 //! - **A bundle's install** (`flatpak install <file>.flatpak`, as the packager's Flatpak is installed: its origin
 //!   has no URL, so Flatpak's update of it is empty): the release's `.flatpak`, downloaded and verified as every
 //!   kind's file, opened with the software center (`xdg-open` in the sandbox: flatpak-xdg-utils hands it to the
-//!   OpenURI portal's `OpenFile`), which installs it ([`Installed::BySystem`]: the new version is its next start).
+//!   OpenURI portal's `OpenFile`), which installs it ([`Installed::HandedToSystem`]: the new version is its next start).
 //!   So too where the portal's update is refused for the new version's permissions (`NotSupported`: "updates have
 //!   to be done with the system tools"), fails, or there is no portal.
 //!
@@ -105,7 +105,7 @@ impl Installer for FlatpakInstaller {
                     };
                     let file = job.file.clone().ok_or(UpdateError::InstallFailed { code: None, message: why })?;
                     kompoz_coroutines::with_background(move || open_bundle(&tools, &file)).await?;
-                    Ok(Installed::BySystem)
+                    Ok(Installed::HandedToSystem)
                 }
             }
         })
@@ -448,7 +448,7 @@ mod tests {
             let _ = std::fs::remove_file(dir.path("xdg-open.argv"));
             let side = plays.map(|p| portal(&bus, p));
             let installed = block_on(installer(&bus, &dir).install(flatpak_job(&dir, Some(file.clone())), events().0));
-            assert!(matches!(installed, Ok(Installed::BySystem)), "{:?}", installed.err());
+            assert!(matches!(installed, Ok(Installed::HandedToSystem)), "{:?}", installed.err());
             assert_eq!(dir.argv("xdg-open").unwrap(), std::slice::from_ref(&bundle));
             if let Some((_, side)) = side {
                 side.join().unwrap();

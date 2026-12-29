@@ -353,6 +353,8 @@ catalog	AppIconSource	kompoz_ui
 catalog	AppRegistration	kompoz_material_icons_extended
 catalog	AppSettingsAlt	kompoz_material_icons_extended
 catalog	AppShortcut	kompoz_material_icons_extended
+catalog	AppUpdateCard	kompoz_updater
+catalog	AppUpdateCardState	kompoz_updater
 catalog	AppUpdateConfig	kompoz_updater
 catalog	AppUpdateInfo	kompoz_updater
 catalog	AppUpdateManager	kompoz_updater
@@ -6472,8 +6474,10 @@ catalog	any	kompoz_ui
 catalog	appBarWithSearchColors	kompoz_material3
 catalog	appIconPainter	kompoz_ui
 catalog	appIcons	kompoz_notifications
+catalog	appName	kompoz_updater
 catalog	appNotificationsEnabled	kompoz_notifications
 catalog	appResumed	kompoz_ui
+catalog	appUpdateStatus	kompoz_updater
 catalog	append	kompoz_foundation
 catalog	append	kompoz_http
 catalog	append	kompoz_mpv
@@ -6952,6 +6956,7 @@ catalog	buildWith	kompoz_navigation
 catalog	bundleOf	kompoz_lifecycle
 catalog	bundleOf	kompoz_ui
 catalog	busName	kompoz_single_instance
+catalog	busy	kompoz_updater
 catalog	buttonColors	kompoz_material3
 catalog	buttonElevation	kompoz_material3
 catalog	byValue	kompoz_foundation
@@ -7136,6 +7141,7 @@ catalog	characterAt	kompoz_ui
 catalog	characterIndex	kompoz_ui
 catalog	charset	kompoz_http
 catalog	chartBounds	kompoz_vico
+catalog	check	kompoz_updater
 catalog	checkForUpdate	kompoz_updater
 catalog	checkScrollableContainerConstraints	kompoz_foundation
 catalog	checkUnknownKeys	kompoz_json
@@ -7727,6 +7733,7 @@ catalog	currentValue	kompoz_material3
 catalog	currentValue	kompoz_material3_adaptive_navigation_suite
 catalog	currentValue	kompoz_runtime
 catalog	currentValueOf	kompoz_ui
+catalog	currentVersion	kompoz_updater
 catalog	currentVideo	kompoz_media_engine
 catalog	currentVolume	kompoz_audio_player
 catalog	currentWindowAdaptiveInfo	kompoz_material3_adaptive
@@ -8757,6 +8764,7 @@ catalog	fourEyed	kompoz_qr
 catalog	fr	kompoz_foundation
 catalog	fraction	kompoz_animation
 catalog	fraction	kompoz_notifications
+catalog	fraction	kompoz_updater
 catalog	fractionVisibleIn	kompoz_ui
 catalog	fractionVisibleInRect	kompoz_ui
 catalog	fractionVisibleInWindow	kompoz_ui
@@ -10611,6 +10619,7 @@ catalog	makePlaybackEngine	kompoz_media_engine
 catalog	makeSingleLayoutSelection	kompoz_foundation
 catalog	makeSnapshot	kompoz_foundation
 catalog	makeWebEngine	kompoz_webview
+catalog	manager	kompoz_updater
 catalog	mandatorySystemGesturesPadding	kompoz_foundation
 catalog	map	kompoz_coroutines
 catalog	map	kompoz_foundation
@@ -12266,6 +12275,7 @@ catalog	reload	kompoz_webview
 catalog	remeasureSync	kompoz_ui
 catalog	remember	kompoz_runtime
 catalog	rememberAnimatedVectorPainter	kompoz_animation_graphics
+catalog	rememberAppUpdateState	kompoz_updater
 catalog	rememberAsyncImagePainter	kompoz_coil
 catalog	rememberAudioPlayerLiveState	kompoz_audio_player
 catalog	rememberAudioSpectrum	kompoz_audio_spectrum
