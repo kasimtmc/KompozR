@@ -249,9 +249,8 @@ impl Installer for MacosApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::AppUpdateConfig;
     use crate::install::installer_for;
-    use crate::install::windows::tests::{block_on, events, info};
+    use crate::install::tests::block_on;
     use crate::kind::InstallKind;
     use kompoz_archive::write::{Entry, Kind};
     use std::sync::Mutex;
@@ -383,16 +382,13 @@ mod tests {
         f.0.join("Applications/Raf.app")
     }
 
+    fn events() -> InstallEvents {
+        crate::install::tests::events().0
+    }
+
     fn job(file: PathBuf, bundle: &Path) -> InstallJob {
-        InstallJob {
-            file: Some(file),
-            sha256: Some([0; 32]),
-            info: info(),
-            detected: Detected { bundle: Some(bundle.to_path_buf()), ..Detected::of(InstallKind::MacosApp) },
-            config: AppUpdateConfig::default(),
-            staging: PathBuf::new(),
-            args: vec!["--open".into()],
-        }
+        let detected = Detected { bundle: Some(bundle.to_path_buf()), ..Detected::of(InstallKind::MacosApp) };
+        crate::install::tests::job(detected, Some(file), PathBuf::new())
     }
 
     fn install(fake: &Arc<Fake>, file: PathBuf, bundle: &Path) -> Result<Installed, UpdateError> {
@@ -439,8 +435,15 @@ mod tests {
             start().unwrap();
             let opened = fake.opened.lock().unwrap().clone();
             let wait = format!("KOMPOZ_UPDATE_WAIT={}", std::process::id());
-            let want: Vec<OsString> =
-                vec!["-n".into(), "--env".into(), wait.into(), bundle.clone().into(), "--args".into(), "--open".into()];
+            let want: Vec<OsString> = vec![
+                "-n".into(),
+                "--env".into(),
+                wait.into(),
+                bundle.clone().into(),
+                "--args".into(),
+                "--open".into(),
+                "a b".into(),
+            ];
             assert_eq!(opened, vec![want]);
 
             // The next start: the staging folder gone.

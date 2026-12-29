@@ -102,68 +102,23 @@ pub(crate) fn run_from_arguments() {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::apply::tests::{Folder, NEW, old_version, zip_of};
     use super::*;
-    use crate::config::AppUpdateConfig;
     use crate::install::installer_for;
+    use crate::install::tests::block_on;
     use crate::kind::InstallKind;
-    use crate::state::{AppUpdateInfo, UpdateAvailability};
-    use std::future::Future;
-    use std::rc::Rc;
     use std::sync::Mutex;
-    use std::task::{Context, Poll, Wake, Waker};
 
-    /// `future` run on this thread to its end (its work on the coroutines' workers).
-    pub(crate) fn block_on<T>(future: impl Future<Output = T>) -> T {
-        struct Unpark(std::thread::Thread);
-        impl Wake for Unpark {
-            fn wake(self: Arc<Self>) {
-                self.0.unpark();
-            }
-        }
-        let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
-        let mut cx = Context::from_waker(&waker);
-        let mut future = std::pin::pin!(future);
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
-        loop {
-            if let Poll::Ready(value) = future.as_mut().poll(&mut cx) {
-                return value;
-            }
-            assert!(std::time::Instant::now() < deadline, "the install never ended");
-            std::thread::park_timeout(std::time::Duration::from_millis(50));
-        }
-    }
-
-    pub(crate) fn info() -> AppUpdateInfo {
-        AppUpdateInfo {
-            update_availability: UpdateAvailability::UpdateAvailable,
-            available_version: "0.2.0".into(),
-            tag: "v0.2.0".into(),
-            prerelease: false,
-            published_at: String::new(),
-            release_notes: String::new(),
-            release_page: "https://github.com/kasimtmc/Raf/releases/tag/v0.2.0".into(),
-            assets: Vec::new(),
-            install_assets: Vec::new(),
-            total_bytes_to_download: 0,
-        }
-    }
-
-    pub(crate) fn events() -> InstallEvents {
-        InstallEvents { set: Rc::new(|_| {}) }
+    fn events() -> InstallEvents {
+        crate::install::tests::events().0
     }
 
     fn job(f: &Folder, sha256: [u8; 32]) -> InstallJob {
-        InstallJob {
-            file: Some(f.0.join("raf.zip")),
-            sha256: Some(sha256),
-            info: info(),
-            detected: Detected { program: Some(f.0.join("app/raf.exe")), ..Detected::of(InstallKind::WindowsZip) },
-            config: AppUpdateConfig::default(),
-            staging: f.0.join("updates"),
-            args: vec!["--open".into(), "a file.txt".into()],
-        }
+        let detected = Detected { program: Some(f.0.join("app/raf.exe")), ..Detected::of(InstallKind::WindowsZip) };
+        let mut job = crate::install::tests::job(detected, Some(f.0.join("raf.zip")), f.0.join("updates"));
+        job.sha256 = Some(sha256);
+        job
     }
 
     #[test]
@@ -183,7 +138,7 @@ pub(crate) mod tests {
             panic!("not a restart of the program")
         };
         assert_eq!(program, f.0.join("app/raf.exe"));
-        assert_eq!(args, vec![std::ffi::OsString::from("--open"), "a file.txt".into()]);
+        assert_eq!(args, vec![std::ffi::OsString::from("--open"), "a b".into()]);
         assert_eq!(f.read("app/raf.exe").as_deref(), Some("new exe"));
         assert_eq!(*elevated.lock().unwrap(), 0, "a folder it writes needs no elevation");
 

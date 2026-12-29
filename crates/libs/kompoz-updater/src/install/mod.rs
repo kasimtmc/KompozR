@@ -143,6 +143,7 @@ pub(crate) mod tests {
         use crate::state::{AppUpdateInfo, UpdateAvailability};
         crate::install::InstallJob {
             file,
+            sha256: None,
             info: AppUpdateInfo {
                 update_availability: UpdateAvailability::UpdateAvailable,
                 available_version: "0.2.0".into(),
