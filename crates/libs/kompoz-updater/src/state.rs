@@ -338,7 +338,8 @@ struct Inner {
     last_result: RefCell<Option<Result<AppUpdateInfo, UpdateError>>>,
     /// The download, verify or install running.
     work: RefCell<Option<Job>>,
-    downloaded: RefCell<Option<PathBuf>>,
+    /// The verified file and its SHA-256 (SHA256SUMS' line).
+    downloaded: RefCell<Option<(PathBuf, [u8; 32])>>,
     restart: RefCell<Option<Restart>>,
     /// The last answer's release (what a `304` stands for).
     release: RefCell<Option<Release>>,
@@ -724,7 +725,7 @@ impl AppUpdateManager {
         info: &AppUpdateInfo,
         detected: &Detected,
         installer: &dyn Installer,
-    ) -> Result<Option<PathBuf>, UpdateError> {
+    ) -> Result<Option<(PathBuf, [u8; 32])>, UpdateError> {
         self.ready().await;
         if !installer.uses_asset(detected) {
             return Ok(None);
@@ -765,7 +766,7 @@ impl AppUpdateManager {
         };
         let verifying = || self.set_state(AppUpdateState::Verifying(info.clone()));
         let file = download(client.http(), &asset, expected, &dir, &progress, &verifying).await?;
-        Ok(Some(file))
+        Ok(Some((file, expected)))
     }
 
     /// Installs the downloaded update (Play's `completeUpdate`): `Installing`, then on the desktop
@@ -785,8 +786,10 @@ impl AppUpdateManager {
             me.0.store.set_installing(Some(&info.available_version)).await;
             let state = me.0.state.clone();
             let events = InstallEvents { set: Rc::new(move |s| state.set_value(s)) };
+            let (file, sha256) = me.0.downloaded.borrow_mut().take().unzip();
             let job = InstallJob {
-                file: me.0.downloaded.borrow_mut().take(),
+                file,
+                sha256,
                 info: info.clone(),
                 detected,
                 config: me.0.config.clone(),
