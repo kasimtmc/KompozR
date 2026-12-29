@@ -1,0 +1,43 @@
+[package]
+name = "kompoz-updater"
+description = "KompozR's app updater, a KompozR library: an app updating itself from its GitHub releases (AppUpdateManager, Play's in-app update API in its names): the release checked against the app's version by SemVer precedence, its SHA256SUMS required and its signify (Ed25519) signature checked when the manifest names a key, the file for this install (AppImage, Flatpak, pacman, deb, rpm, tar, the Windows zip, the macOS app, the APK) found by its name, downloaded with progress and hashed as it comes; restarts are the app's decision"
+version = "0.5.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.5.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (the release's checks, its files' downloads: Ktor's client over the platform's own)
+kompoz-http = { path = "../kompoz-http", version = "0.5.0" }
+# (GitHub's answers read)
+kompoz-json = { path = "../kompoz-json", version = "0.5.0" }
+# (SHA-256 of the files, signify's Ed25519 signature of SHA256SUMS)
+kompoz-crypto = { path = "../../core/kompoz-crypto", version = "0.5.0" }
+# (the updater's settings: whether it checks by itself, when it last did, GitHub's ETag)
+kompoz-datastore = { path = "../kompoz-datastore", version = "0.5.0" }
+# (the checks and downloads as coroutines of the UI thread, the files' work on the workers, the state's flows)
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.5.0" }
+# (LocalAppUpdateManager)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.5.0" }
+# (the app's quit as it restarts, the release page opened)
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.5.0" }
+# (its registration: the restart's wait before the app's single-instance claim; the app's id, cache folder, log)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.5.0" }
+
+# Windows: whether the app runs packaged (an MSIX's updates are its store's: GetCurrentPackageFullName), and the
+# restart's wait for the old process (OpenProcess, WaitForSingleObject).
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = ["Win32_Foundation", "Win32_Storage_Packaging_Appx", "Win32_System_Threading"]
+
+[dev-dependencies]
+# (the tests' own signify keys and signatures)
+kompoz-crypto = { path = "../../core/kompoz-crypto", features = ["sign"] }

@@ -1,0 +1,109 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_updater's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_updater
+doc	state	UpdateError	Aborted	PackageInstaller's: aborted.
+doc	kind	InstallKind	Android	An APK installed by hand (or by the app itself): PackageInstaller.
+doc	kind	InstallKind	AppImage	An AppImage (`$APPIMAGE`): replaced in place, its path kept.
+doc	state	AppUpdateManager	create	The app's updater for `config` (`kompoz.appUpdates!()`'s). Made on the UI thread; the first one made is the app's (`LocalAppUpdateManager`'s default).
+doc	state	AppUpdateManagerFactory	create	`AppUpdateManager.AppUpdateManagerFactory.create`.
+doc	state	AppUpdateResult	Available	A release newer than this copy, told once for each version (a notice's).
+doc	state	UpdateError	BadRelease	A release that can't be used: its answer malformed, a file not the repository's, two files for this copy.
+doc	state	UpdateError	BadSignature	The signature doesn't verify with the manifest's key.
+doc	state	UpdateError	Blocked	PackageInstaller's: blocked by a policy.
+doc	config		CHECK_INTERVAL	How often the updater checks while the app runs and `autoCheck` is on.
+doc	state	UpdateError	ChecksumMismatch	The download isn't what SHA256SUMS says (its SHA-256 or its length).
+doc	state	UpdateError	ConflictingSignature	PackageInstaller's: signed with another key than the installed app.
+doc	kind	InstallKind	Deb	A .deb: apt or dpkg.
+doc	state	UpdateAvailability	DeveloperTriggeredUpdateInProgress	An update is being downloaded or installed.
+doc	config		FIRST_CHECK_DELAY	How long after the start the first check runs (unless one ran less than `CHECK_INTERVAL` ago).
+doc	kind	InstallKind	Flatpak	A Flatpak: through the Flatpak portal.
+doc	state	UpdateError	Http	Offline, a timeout, a server's error … (Ktor's exception).
+doc	state	AppUpdateResult	InProgress	An update on its way (downloading, installing, a restart waiting).
+doc	state	UpdateError	Incompatible	PackageInstaller's: not for this device (or a lower version code).
+doc	state	AppUpdateState	Installed	Once, on the first start of the new version.
+doc	state	AppUpdateState	Installing	pkexec's or UAC's prompt, the portal, Android's screen.
+doc	state	UpdateError	Invalid	PackageInstaller's: the APK is malformed.
+doc	state		LocalAppUpdateManager	The app's `AppUpdateManager` in composition (`LocalAppUpdateManager.current`): the one provided, else the one the app made.\n\n**Panics**\n\nRead where the app made none.
+doc	kind	InstallKind	MacosApp	A macOS `.app` bundle.
+doc	state	UpdateError	NoAsset	No file for this kind and architecture.
+doc	state	UpdateError	NoChecksum	No SHA256SUMS, or no line in it for the file.
+doc	state	UpdateError	NoPolkit	No pkexec, or no authentication agent (exit 127).
+doc	state	UpdateError	NoRelease	The repository has no release (for this copy: none that isn't a pre-release).
+doc	state	UpdateError	NoSignature	A key in the manifest, and no SHA256SUMS.sig.
+doc	kind	InstallKind	None	Nothing the updater installs: a cargo build, a hand copy, the web. The release page instead.
+doc	state	UpdateError	NotAuthorized	The prompt dismissed (pkexec's 126, UAC declined, Android's permission refused).
+doc	state	UpdateError	NotWritable	A folder or file the update needs to write can't be.
+doc	kind	InstallKind	Pacman	Arch's package (`<pkg>-bin`): `pacman -U`.
+doc	state	AppUpdateState	PendingUserAction	Android: the system's confirmation is showing.
+doc	state	UpdateError	RateLimited	GitHub's rate limit (60 requests an hour without a token), until `resetAt`.
+doc	state	AppUpdateState	RequiresPermission	Android: "install unknown apps" asked for.
+doc	state	AppUpdateState	RestartRequired	Desktop: the new version is in place; this process still runs the old one until the app calls `restart()`.
+doc	state	AppUpdateState	Restarting	`restart()` called.
+doc	kind	InstallKind	Rpm	An .rpm: dnf, zypper or rpm.
+doc	state	UpdateError	Storage	PackageInstaller's: no room.
+doc	kind	InstallKind	Store	Installed by a store (its package name: `com.android.vending`, `org.fdroid.fdroid`; `msix` for a packaged Windows app): the store updates it.
+doc	kind	InstallKind	Tar	The packager's .tar.gz unpacked in a prefix (`~/.local`, `/usr/local`).
+doc	restart		WAIT_VARIABLE	The variable the new program is started with: the old one's process id.
+doc	kind	InstallKind	WindowsZip	The Windows zip unpacked in a folder.
+doc	store	Store	app	The app's updater store.
+doc	config	AppUpdateConfig	app_name	The app's name as the texts say it ("Raf").
+doc	state	AppUpdateInfo	assets	All its files.
+doc	state	AppUpdateManager	auto_check	Whether the updater checks by itself (kept; on unless turned off).
+doc	state	AppUpdateInfo	available_version	Its version (`0.2.0`).
+doc	state	AppUpdateManager	can_install	Whether this copy updates itself (else its updates are the release page's, or its store's).
+doc	state	AppUpdateManager	cancel	Stops a download (back to `Available`); an install's privileged step isn't stopped.
+doc	state	AppUpdateManager	check_for_update	A check shown as it runs (`Checking`, then `UpToDate`, `Available` or `Failed`): the card's "Check". Ignored while one runs or an update is under way.
+doc	config	AppUpdateConfig	check_interval	How often the automatic check runs while the app does (`CHECK_INTERVAL`).
+doc	state	AppUpdateManager	complete_update	Installs the downloaded update (Play's `completeUpdate`): `Installing`, then on the desktop `RestartRequired` — never a restart by itself: the app calls `restart` when it decides.
+doc	config	AppUpdateConfig	current_version	The app's version (its Cargo version, SemVer).
+doc	config	AppUpdateConfig	first_check_delay	How long after the start the first automatic check runs (`FIRST_CHECK_DELAY`).
+doc	kind	InstallKind	from_name	The kind a name gives (`name`'s; `store` alone, `store(<installer>)` too); none for another.
+doc	version	Version	from_tag	A release's tag as a version: `v1.2.0`, `V1.2.0` or `1.2.0`.
+doc	release	ReleaseClient	http	The HTTP client (the downloads').
+doc	state	AppUpdateState	info	The release it is about, where it is about one.
+doc	state	AppUpdateInfo	install_assets	The files this copy installs (empty: none for it, or it doesn't install itself).
+doc	state	AppUpdateManager	install_kind	How this copy was installed (told on a worker as the manager was made: waited for here if it isn't yet).
+doc	state	AppUpdateState	is_busy	Whether an update is under way (nothing else starts meanwhile): checking, downloading, installing, or a restart waiting.
+doc	version	Version	is_prerelease	Whether it is a pre-release (`1.0.0-rc.1`).
+doc	state	AppUpdateManager	is_supported	Whether the platform has the updater (not the web).
+doc	release	ReleaseClient	latest	The release to compare with, asked with `etag` (the last answer's, where its body is kept).
+doc	store	Store	load	What was kept (the defaults where the file can't be read: logged).
+doc	kind	InstallKind	name	Its name, as `KOMPOZ_UPDATE_KIND` takes it (`appimage`, `windows-zip`, `store:org.fdroid.fdroid`).
+doc	release	ReleaseClient	new	The client of `config`'s repository, over `engine` (the platform's where none); none where the repository isn't `owner/repo`.
+doc	kind	Detected	of	A copy of `kind` with nothing else known.
+doc	store	Store	of	A store of `data` (a test's).
+doc	state	AppUpdateManager	open_release_page	Opens the release's page (the repository's releases where no release is known).
+doc	config	AppUpdateConfig	package	The Cargo package's name: what the release's files start with (`raf-0.2.0-linux-x86_64.AppImage`).
+doc	version	Version	parse	`text` read strictly by SemVer 2.0.0's grammar: `MAJOR.MINOR.PATCH`, numbers without leading zeros, then `-` and dot-separated pre-release identifiers (numeric ones without leading zeros), then `+` and build identifiers; nothing else around it.
+param	text	read strictly by SemVer 2.0.0's grammar: `MAJOR.MINOR.PATCH`, numbers without leading zeros, then `-` and dot-separated pre-release identifiers (numeric ones without leading zeros), then `+` and build identifiers
+doc	config	AppUpdateConfig	prereleases	Whether pre-releases are taken too (`0.3.0-beta.1`).
+doc	config	AppUpdateConfig	public_key	signify's Ed25519 public key (`RWQ…`): with one, a release's SHA256SUMS must be signed by it.
+doc	state	AppUpdateInfo	published_at	When it was published (GitHub's ISO 8601 time).
+doc	state	AppUpdateInfo	release_notes	Its notes (Markdown).
+doc	state	AppUpdateInfo	release_page	Its page.
+doc	config	AppUpdateConfig	repository	The GitHub repository of the releases, `owner/repo`.
+doc	state	AppUpdateManager	request_update_flow	The update's results as they come (Play KTX's `requestUpdateFlow`): a check asked for where none ran yet, then `NotAvailable`, `Available` (once for each version: a notice's), `InProgress`, `Downloaded`.
+doc	state	AppUpdateManager	restart	The new version started and this one quit (state `RestartRequired` only): the app decides when — from the card's "Restart", or when no copy runs and nothing is unsaved. Quitting normally is fine too: the next launch is the new version.
+doc	install	InstallEvents	set	The state from now on (`RequiresPermission`, `PendingUserAction` …).
+doc	state	AppUpdateManager	set_auto_check	Turns the automatic checks on or off (kept).
+doc	store	Store	set_checked	A check done at `at`, its answer's ETag `tag` (none: forgotten).
+doc	store	Store	set_installing	The version being installed (none: none).
+doc	release	ReleaseClient	small_file	The bytes of a release's small file `asset` (SHA256SUMS, its signature), at most `limit`.
+doc	state	AppUpdateManager	start_update	Downloads and verifies the update (Play's `startUpdateFlow`): `Available` (or a failure of it) to `Downloading`, `Verifying`, `Downloaded`. A copy that doesn't install itself opens the release page instead.
+doc	state	AppUpdateManager	state	The state, as it changes.
+doc	state	AppUpdateManager	request_app_update_info	The newest release and what this copy would do with it (Play's `appUpdateInfo`): a check that shows nothing while it runs (its failure given here, the state left as it was); one running is waited for; an update under way gives its release (`DeveloperTriggeredUpdateInProgress`).
+doc	state	AppUpdateInfo	tag	Its tag (`v0.2.0`).
+doc	kind	Os	this	The platform this is built for.
+doc	state	AppUpdateManager	update	`startUpdate`, and once downloaded `completeUpdate`: one button's ("Update").
+doc	state	ReleaseAsset	url	Its download (`https://github.com/<owner>/<repo>/releases/download/<tag>/<name>`).
+type	config	AppUpdateConfig	Where an app's releases are and what this copy is: `kompoz.appUpdates!()` reads them from the app's manifest (`[package.metadata.kompoz.updates]`: `github`, `prereleases`, `publicKey`) with its package's name and version; the times are the defaults' unless the app sets them.
+type	kind	InstallKind	How this copy was installed: what it updates itself with.
+type	state	AppUpdateInfo	The newest release and what this copy would do with it (Play's `AppUpdateInfo`).
+type	state	AppUpdateManager	The app's updater (Play's `AppUpdateManager`): one for the app, made once (`create`) and provided to the composition as `LocalAppUpdateManager`; on the UI thread. As it is made it reads its settings, tells how the copy was installed (on a worker), says `Installed` once where the last update took, and schedules its automatic checks.
+type	state	AppUpdateManagerFactory	Play's factory's name for `AppUpdateManager.AppUpdateManagerFactory.create`.
+type	state	AppUpdateResult	What `AppUpdateManager.requestUpdateFlow` tells (Play KTX's `AppUpdateResult`).
+type	state	AppUpdateState	Where the updater is.
+type	state	ReleaseAsset	A file of a release.
+type	state	UpdateAvailability	Whether an update is there (Play's `UpdateAvailability`).
+type	state	UpdateError	Why an update didn't happen.

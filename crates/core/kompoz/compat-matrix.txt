@@ -372,6 +372,7 @@ tested	kompoz-unstyled	0.3.0	0.4.0
 tested	kompoz-unstyled	0.4.0	0.4.0
 tested	kompoz-unstyled	0.4.0	0.5.0
 tested	kompoz-unstyled	0.5.0	0.5.0
+tested	kompoz-updater	0.5.0	0.5.0
 tested	kompoz-vico	0.3.0	0.3.0
 tested	kompoz-vico	0.3.0	0.4.0
 tested	kompoz-vico	0.4.0	0.4.0

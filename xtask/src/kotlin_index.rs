@@ -144,6 +144,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-json",
     // (stage 20 H2: Ktor's HTTP client)
     "kompoz-http",
+    // (stage 20 U2: the app's updates, Play's in-app update API's names)
+    "kompoz-updater",
     "kompoz-authentication",
     "kompoz-haptics",
     "kompoz-camera",

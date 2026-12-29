@@ -282,6 +282,9 @@ pub use kompoz_json as json;
 // (HTTP: Ktor's client; `kompoz::http::prelude::*` its names)
 #[cfg(feature = "http")]
 pub use kompoz_http as http;
+// (the app updating itself from its GitHub releases; `kompoz::updater::prelude::*` its names)
+#[cfg(feature = "updater")]
+pub use kompoz_updater as updater;
 // (folders watched)
 #[cfg(feature = "folder-watch")]
 pub use kompoz_folder_watch as folder_watch;
@@ -375,6 +378,8 @@ kompoz_platform::link_libraries!(kompoz_secrets);
 kompoz_platform::link_libraries!(kompoz_datastore);
 #[cfg(feature = "http")]
 kompoz_platform::link_libraries!(kompoz_http);
+#[cfg(feature = "updater")]
+kompoz_platform::link_libraries!(kompoz_updater);
 #[cfg(feature = "folder-watch")]
 kompoz_platform::link_libraries!(kompoz_folder_watch);
 #[cfg(feature = "storage-volumes")]
@@ -412,6 +417,10 @@ pub use kompoz_macros::app_icon;
 /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
 /// `App::new(title).id(kompoz::app_id!())`.
 pub use kompoz_macros::app_id;
+/// (stage 20) The crate's updates at build time (its manifest's `[package.metadata.kompoz.updates]`, its version and
+/// name): `AppUpdateManager::create(kompoz::app_updates!())`.
+#[cfg(feature = "updater")]
+pub use kompoz_macros::app_updates;
 // (stage 16 T1: Compose's @Preview — `#[kompoz::preview(…)]`, `kompoz::preview::previews()`: the attribute and the
 // module share the name, in their namespaces)
 #[cfg(feature = "preview")]
@@ -790,6 +799,10 @@ pub mod prelude {
     /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
     /// `App::new(title).id(kompoz::app_id!())`.
     pub use kompoz_macros::app_id;
+    /// (stage 20) The crate's updates at build time (its manifest's `[package.metadata.kompoz.updates]`):
+    /// `AppUpdateManager::create(app_updates!())`.
+    #[cfg(feature = "updater")]
+    pub use kompoz_macros::app_updates;
     pub use kompoz_platform::App;
     // (stage 19) The graphics API chosen where a platform has several (Windows: Vulkan, Direct3D 11), and what drew.
     pub use kompoz_platform::{GpuApi, GpuBackend, GpuFallback, active_gpu, active_gpu_name};
@@ -851,6 +864,13 @@ pub mod prelude {
         Json, JsonArray, JsonArrayBuilder, JsonBuilder, JsonDecodingException, JsonElement, JsonNull, JsonObject,
         JsonObjectBuilder, JsonPrimitive, MutableJsonObject, Serializable, SerializationException, build_json_array,
         build_json_object, json_of,
+    };
+    // (stage 20 U2: the app updating itself from its GitHub releases, Play's in-app update API's names; the KompozR
+    // library kompoz-updater)
+    #[cfg(feature = "updater")]
+    pub use kompoz_updater::{
+        AppUpdateConfig, AppUpdateInfo, AppUpdateManager, AppUpdateManagerFactory, AppUpdateResult, AppUpdateState,
+        InstallKind, LocalAppUpdateManager, ReleaseAsset, UpdateAvailability, UpdateError,
     };
     // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs; stage 20 WP4b: the
     // KompozR library kompoz-notifications; WP4c: a notification's action and progress too)

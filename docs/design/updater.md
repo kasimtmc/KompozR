@@ -85,8 +85,10 @@ HTTPS only (the library's default). Its tests use `MockEngine`.
 - **Store flavors** build without the `updater` feature: no `REQUEST_INSTALL_PACKAGES` (Google Play restricts it),
   no self-update (F-Droid forbids it). The guide and the library's docs say so, with the Gradle flavor and the
   cargo feature set side by side.
-- Registers through `kompoz_platform_sys::library!(Library::new("kompoz-updater").on_start(start))`: `start`
-  finishes a restart (section 7.3), removes what an earlier update left, registers the JNI natives.
+- Registers through `kompoz_platform_sys::library!(Library::new("kompoz-updater").on_register(register))`:
+  `register` finishes a restart (section 7.3) — the register hooks run before the app's single-instance claim, the
+  start hooks after it (the core's order, checked by kompoz-platform's `tests/libraries.rs`) —, and the Android
+  installer registers its natives in `on_jni_load`; what an earlier update left is removed as the manager is made.
 
 ### 4.1 Configuration from the manifest
 
@@ -418,7 +420,7 @@ The zip unpacked into `<dir>\.update\`; `<prog>.exe` → `<prog>.exe.old` (a run
 new file moved in (`MoveFileExW`, `MOVEFILE_REPLACE_EXISTING`), then `RestartRequired` (`restart()` starts the new
 `.exe` with the old pid to wait for); `*.old` and `.update\` removed at the next start. **A folder that needs elevation** (`Program Files`): the
 swap step is re-run elevated: `ShellExecuteExW` with `runas` on the running program with
-`--kompoz-update-apply <staged> <dir>` (`SEE_MASK_NOCLOSEPROCESS`), which the library's `on_start` handles before
+`--kompoz-update-apply <staged> <dir>` (`SEE_MASK_NOCLOSEPROCESS`), which the library's `on_register` handles before
 any window (swap, exit code, exit); the unelevated app waits for it and goes to `RestartRequired`; `restart()`
 starts the new version from the unelevated app (so it doesn't run elevated). UAC declined → `NotAuthorized`.
 
@@ -454,9 +456,12 @@ Not applicable: `is_supported()` false, `AppUpdateCard` shows nothing.
 Never by the library itself after an install: `complete_update()` ends in `RestartRequired`, and only the app's
 `restart()` restarts (a file manager may be in the middle of a copy). `restart()` starts the new program
 (`/usr/bin/<prog>`, `$APPIMAGE`, the tar's program, the new `.exe`) directly with `KOMPOZ_UPDATE_WAIT=<old pid>` and
-the original arguments; the library's `on_start` waits up to 10 s for that pid
-to end before the app's single-instance claim (the core's start order must run library installers first: checked
-in work package U2). The old process then calls `exit_application()` (the app's normal quit: its windows close, its state is saved as on
+the original arguments; the library's `on_register` waits up to 10 s for that pid
+to end before the app's single-instance claim (the core registers the libraries before the claim and starts them
+after it: checked in work package U2). The wait: on Windows the process's handle; on unix whether the
+old process is still the new one's parent, and on Linux `/proc/<pid>` (not there, or a zombie: ended). macOS's
+`open -n` runs once the old process ended (nothing to wait for); Flatpak's `Spawn` starts the new one in another
+sandbox, whose pid namespace isn't the old one's: its install (U3) passes what to wait for its own way. The old process then calls `exit_application()` (the app's normal quit: its windows close, its state is saved as on
 any quit). Flatpak's through the portal's `Spawn`, macOS's through `open -n` once this process ends. On Windows the
 elevated swap's helper only swaps; `restart()` is still the unelevated app's. Android is unchanged: the system
 replaces the process as PackageInstaller finishes.
@@ -586,7 +591,7 @@ round 5:  U7 docs and wiring (all)
 | **H5** SSE | `SSE` plugin, the WHATWG parser, reconnection, typed events | `crates/libs/kompoz-http/src/sse/**`, samples | H2 | http.md §9 (SSE) |
 | **T1** kompoz-tool | SHA256SUMS in `package`, `release sign`/`verify`, `keys generate`, the installed-files list, `appimage_update` derived, writers from kompoz-archive. In the kompoz-tool repo; KompozR's `xtask/kompoz-tool.toml` pin moved after | kompoz-tool `crates/kompoz-tool-core/src/package/{mod,linux,archive,system}.rs`, a new `release.rs`, `keys.rs`, the CLI | C1, C2 | §11 (kompoz-tool) |
 | **U1** manifest keys | `updates.*` in the manifest standard, `app_updates!()` | `crates/core/kompoz-api-index/src/manifest.rs`, `crates/core/kompoz-macros/src/app_updates.rs`, `docs/reference/{en,tr}/manifest.md` | — | the manifest checks; the macro's expansion |
-| **U2** updater core | The crate's skeleton, config, SemVer, the release client (on kompoz-http), SHA256SUMS and its signature, asset matching, kind detection (every kind), download and verify, the state (`RestartRequired`), DataStore persistence, `restart()` and its wait; the `on_start` order checked | `crates/libs/kompoz-updater/src/{lib,config,version,release,sums,assets,kind,download,state,store,restart}.rs` | C1, H2, U1 | §11 (all but the installs) |
+| **U2** updater core | The crate's skeleton, config, SemVer, the release client (on kompoz-http), SHA256SUMS and its signature, asset matching, kind detection (every kind), download and verify, the state (`RestartRequired`), DataStore persistence, `restart()` and its wait; the hooks' order with the single-instance claim checked | `crates/libs/kompoz-updater/src/{lib,config,version,release,sums,assets,kind,download,state,store,restart}.rs` | C1, H2, U1 | §11 (all but the installs) |
 | **U3** Linux installs | AppImage, deb, rpm, pacman, tar (with pkexec), the Flatpak portal | `src/install/{appimage,packages,tar,flatpak}.rs` | U2, C2 | §11 (Linux) |
 | **U4** Android | The Gradle module, `KompozUpdater.kt`, its manifest, JNI, the permission resume, store detection | `crates/libs/kompoz-updater/android/**`, `src/android.rs` | U2 | §11 (Android) |
 | **U5** Windows and macOS | The zip swap, the UAC step, the `.app` swap and its signature check | `src/install/{windows,macos}.rs` | U2, C2 | §11 (Windows, macOS) |

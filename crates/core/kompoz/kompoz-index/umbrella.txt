@@ -93,6 +93,7 @@ library	kompoz_textviewer	textviewer	textviewer	1
 library	kompoz_tray	tray	tray	1
 library	kompoz_ui	core	-	0
 library	kompoz_unstyled	unstyled	unstyled	1
+library	kompoz_updater	updater	updater	1
 library	kompoz_vico	vico	vico	1
 library	kompoz_video	video	video	1
 library	kompoz_wallpaper_color_scheme	wallpaper-color-scheme	wallpaper-color-scheme	1
@@ -352,6 +353,12 @@ catalog	AppIconSource	kompoz_ui
 catalog	AppRegistration	kompoz_material_icons_extended
 catalog	AppSettingsAlt	kompoz_material_icons_extended
 catalog	AppShortcut	kompoz_material_icons_extended
+catalog	AppUpdateConfig	kompoz_updater
+catalog	AppUpdateInfo	kompoz_updater
+catalog	AppUpdateManager	kompoz_updater
+catalog	AppUpdateManagerFactory	kompoz_updater
+catalog	AppUpdateResult	kompoz_updater
+catalog	AppUpdateState	kompoz_updater
 catalog	AppbarContent	kompoz_material3
 catalog	ApplicationControl	kompoz_ui
 catalog	ApplicationScope	kompoz_ui
@@ -734,6 +741,7 @@ catalog	ByteSource	kompoz_video
 catalog	ByteWriter	kompoz_http
 catalog	Bytes	kompoz_video
 catalog	C	kompoz_graphics
+catalog	CHECK_INTERVAL	kompoz_updater
 catalog	CHUNK	kompoz_media_engine
 catalog	COMBINING_ACCENT	kompoz_foundation
 catalog	COMBINING_ACCENT_MASK	kompoz_foundation
@@ -1836,6 +1844,7 @@ catalog	ExtraLarge	kompoz_material3_adaptive
 catalog	ExtraStore	kompoz_vico
 catalog	FETCH_CREDENTIALS	kompoz_http
 catalog	FIELDS	kompoz_storage_volumes
+catalog	FIRST_CHECK_DELAY	kompoz_updater
 catalog	FOREGROUND_JOB_CANCEL_ACTION	kompoz_notifications
 catalog	FRAME_CHANNEL_CAPACITY	kompoz_http
 catalog	FRAME_NANOS	kompoz_test
@@ -2597,6 +2606,8 @@ catalog	InsetsAnimation	kompoz_ui
 catalog	InsetsKind	kompoz_ui
 catalog	Insights	kompoz_material_icons_extended
 catalog	InstallDesktop	kompoz_material_icons_extended
+catalog	InstallEvents	kompoz_updater
+catalog	InstallKind	kompoz_updater
 catalog	InstallMobile	kompoz_material_icons_extended
 catalog	Instance	kompoz_runtime
 catalog	Instant	kompoz_runtime
@@ -2965,6 +2976,7 @@ catalog	LocalAccessibilityManager	kompoz_ui
 catalog	LocalActivity	kompoz_lifecycle
 catalog	LocalActivity	kompoz_material_icons_extended
 catalog	LocalAirport	kompoz_material_icons_extended
+catalog	LocalAppUpdateManager	kompoz_updater
 catalog	LocalAtm	kompoz_material_icons_extended
 catalog	LocalAuthenticator	kompoz_authentication
 catalog	LocalAutofillHighlightBrush	kompoz_foundation
@@ -4369,6 +4381,8 @@ catalog	RegistrationHandle	kompoz_ui
 catalog	RelativeLayoutBounds	kompoz_ui
 catalog	RelativeScroll	kompoz_vico
 catalog	Release	kompoz_foundation
+catalog	ReleaseAsset	kompoz_updater
+catalog	ReleaseClient	kompoz_updater
 catalog	RememberMe	kompoz_material_icons_extended
 catalog	RememberObserver	kompoz_runtime
 catalog	RemoteAction	kompoz_lifecycle
@@ -5192,6 +5206,7 @@ catalog	StorageVolumeKind	kompoz_storage_volumes
 catalog	StorageVolumeState	kompoz_storage_volumes
 catalog	StorageVolumesListener	kompoz_storage_volumes
 catalog	Store	kompoz_material_icons_extended
+catalog	Store	kompoz_updater
 catalog	StoreMallDirectory	kompoz_material_icons_extended
 catalog	StorePlan	kompoz_media_engine
 catalog	StoreResource	kompoz_media_engine
@@ -5778,7 +5793,9 @@ catalog	UnstyledDisclosureButton	kompoz_unstyled
 catalog	Unsubscribe	kompoz_material_icons_extended
 catalog	Upcoming	kompoz_material_icons_extended
 catalog	Update	kompoz_material_icons_extended
+catalog	UpdateAvailability	kompoz_updater
 catalog	UpdateDisabled	kompoz_material_icons_extended
+catalog	UpdateError	kompoz_updater
 catalog	Upgrade	kompoz_material_icons_extended
 catalog	Upload	kompoz_material_icons_extended
 catalog	UploadFile	kompoz_material_icons_extended
@@ -5834,6 +5851,7 @@ catalog	VelocityTracker	kompoz_ui
 catalog	VelocityTracker1D	kompoz_ui
 catalog	Verified	kompoz_material_icons_extended
 catalog	VerifiedUser	kompoz_material_icons_extended
+catalog	Version	kompoz_updater
 catalog	VertexMode	kompoz_graphics
 catalog	Vertical	kompoz_foundation
 catalog	VerticalAlignBottom	kompoz_material_icons_extended
@@ -5959,6 +5977,7 @@ catalog	VpnKey	kompoz_material_icons_extended
 catalog	VpnKeyOff	kompoz_material_icons_extended
 catalog	VpnLock	kompoz_material_icons_extended
 catalog	Vrpano	kompoz_material_icons_extended
+catalog	WAIT_VARIABLE	kompoz_updater
 catalog	WHITE_POINT_D65	kompoz_graphics
 catalog	WaitingHook	kompoz_media_engine
 catalog	WallClock	kompoz_media_engine
@@ -6436,6 +6455,7 @@ catalog	annotatedString	kompoz_text
 catalog	annotatedString	kompoz_ui
 catalog	annotation	kompoz_textviewer
 catalog	annotations	kompoz_text
+catalog	announced	kompoz_updater
 catalog	anotherReader	kompoz_video
 catalog	answer	kompoz_ui
 catalog	answerAll	kompoz_ui
@@ -6701,6 +6721,7 @@ catalog	authenticateAt	kompoz_authentication
 catalog	authenticationBackend	kompoz_authentication
 catalog	autoAdvance	kompoz_test
 catalog	autoApplyTransformations	kompoz_zoomable
+catalog	autoCheck	kompoz_updater
 catalog	autoCorrect	kompoz_foundation
 catalog	autoEnterEnabled	kompoz_lifecycle
 catalog	autoMirror	kompoz_graphics
@@ -7011,6 +7032,7 @@ catalog	canGoBack	kompoz_webview
 catalog	canGoForward	kompoz_webview
 catalog	canHandle	kompoz_webview
 catalog	canIncreaseListLevel	kompoz_richtext
+catalog	canInstall	kompoz_updater
 catalog	canMorph	kompoz_graphics
 catalog	canNavigateBack	kompoz_material3_adaptive
 catalog	canNavigateBackWith	kompoz_material3_adaptive
@@ -7038,6 +7060,7 @@ catalog	cancel	kompoz_runtime
 catalog	cancel	kompoz_secrets
 catalog	cancel	kompoz_test
 catalog	cancel	kompoz_ui
+catalog	cancel	kompoz_updater
 catalog	cancelAfter	kompoz_test
 catalog	cancelAll	kompoz_notifications
 catalog	cancelAllForegroundJobs	kompoz_notifications
@@ -7110,9 +7133,11 @@ catalog	characterAt	kompoz_ui
 catalog	characterIndex	kompoz_ui
 catalog	charset	kompoz_http
 catalog	chartBounds	kompoz_vico
+catalog	checkForUpdate	kompoz_updater
 catalog	checkScrollableContainerConstraints	kompoz_foundation
 catalog	checkUnknownKeys	kompoz_json
 catalog	checked	kompoz_foundation
+catalog	checked	kompoz_updater
 catalog	checkedAdd	kompoz_runtime
 catalog	checkedDurationSince	kompoz_runtime
 catalog	checkedProgress	kompoz_material3
@@ -7349,6 +7374,7 @@ catalog	compatibilityId	kompoz_media_engine
 catalog	complement	kompoz_graphics
 catalog	complete	kompoz_http
 catalog	complete	kompoz_vico
+catalog	completeUpdate	kompoz_updater
 catalog	component1	kompoz_navigation
 catalog	component1	kompoz_runtime
 catalog	component2	kompoz_navigation
@@ -9426,6 +9452,7 @@ catalog	hovered	kompoz_foundation
 catalog	hslToRgb	kompoz_media_effect
 catalog	html	kompoz_richtext
 catalog	htmlText	kompoz_ui
+catalog	http	kompoz_updater
 catalog	httpDate	kompoz_webview
 catalog	httpResponseValidator	kompoz_http
 catalog	hue	kompoz_colorpicker
@@ -9544,6 +9571,7 @@ catalog	inflate	kompoz_graphics
 catalog	info	kompoz_media_engine
 catalog	info	kompoz_navigationevent
 catalog	info	kompoz_ui
+catalog	info	kompoz_updater
 catalog	infoForSelectable	kompoz_foundation
 catalog	infoList	kompoz_text
 catalog	initSegment	kompoz_media_engine
@@ -9592,8 +9620,10 @@ catalog	install	kompoz_media_engine
 catalog	install	kompoz_media_session
 catalog	install	kompoz_secrets
 catalog	install	kompoz_storage_volumes
+catalog	installKind	kompoz_updater
 catalog	installMediaControl	kompoz_media_control
 catalog	installedIcon	kompoz_notifications
+catalog	installing	kompoz_updater
 catalog	instantiate	kompoz_navigation
 catalog	int	kompoz_json
 catalog	intOrNull	kompoz_json
@@ -9719,6 +9749,7 @@ catalog	isBlurred	kompoz_ui
 catalog	isBoolean	kompoz_json
 catalog	isBrowsable	kompoz_media_session
 catalog	isBuffering	kompoz_mpv
+catalog	isBusy	kompoz_updater
 catalog	isCancelled	kompoz_coroutines
 catalog	isCancelled	kompoz_http
 catalog	isCancelled	kompoz_notifications
@@ -10026,6 +10057,7 @@ catalog	isPositionInsideSelection	kompoz_foundation
 catalog	isPositionOnText	kompoz_foundation
 catalog	isPreciseWheelScroll	kompoz_foundation
 catalog	isPredictiveBackInProgress	kompoz_material3_adaptive
+catalog	isPrerelease	kompoz_updater
 catalog	isPressed	kompoz_foundation
 catalog	isPressed	kompoz_ui
 catalog	isPrimaryPressed	kompoz_ui
@@ -10125,6 +10157,7 @@ catalog	isSuccess	kompoz_http
 catalog	isSupported	kompoz_graphics
 catalog	isSupported	kompoz_secrets
 catalog	isSupported	kompoz_ui
+catalog	isSupported	kompoz_updater
 catalog	isSupportingPane	kompoz_navigation
 catalog	isSymPressed	kompoz_ui
 catalog	isSystemInDarkTheme	kompoz_ui
@@ -10318,6 +10351,7 @@ catalog	lastVelocity	kompoz_foundation
 catalog	lastVisibleItemIndex	kompoz_foundation
 catalog	latencyFrames	kompoz_media_engine
 catalog	latencyUs	kompoz_media_engine
+catalog	latest	kompoz_updater
 catalog	latestEvent	kompoz_navigationevent
 catalog	latestSelection	kompoz_foundation
 catalog	launch	kompoz_coroutines
@@ -10477,6 +10511,7 @@ catalog	listening	kompoz_wallpaper_color_scheme
 catalog	liveRegion	kompoz_ui
 catalog	load	kompoz_mpv
 catalog	load	kompoz_textviewer
+catalog	load	kompoz_updater
 catalog	load	kompoz_webview
 catalog	loadAnimatedVectorResource	kompoz_animation_graphics
 catalog	loadFontFile	kompoz_text
@@ -10913,6 +10948,7 @@ catalog	name	kompoz_runtime
 catalog	name	kompoz_text
 catalog	name	kompoz_textviewer
 catalog	name	kompoz_ui
+catalog	name	kompoz_updater
 catalog	nameCharacters	kompoz_textviewer
 catalog	nameWithoutExtension	kompoz_filekit
 catalog	named	kompoz_lifecycle
@@ -11374,6 +11410,7 @@ catalog	openHttp	kompoz_media_engine
 catalog	openHttpBy	kompoz_media_engine
 catalog	openNodes	kompoz_jewel
 catalog	openPage	kompoz_pdf
+catalog	openReleasePage	kompoz_updater
 catalog	openSettings	kompoz_camera
 catalog	openSettings	kompoz_ui
 catalog	openSoundDevice	kompoz_media_engine
@@ -12510,6 +12547,7 @@ catalog	requestRedraw	kompoz_ui
 catalog	requestRelayout	kompoz_ui
 catalog	requestScrollToItem	kompoz_foundation
 catalog	requestScrollToPage	kompoz_foundation
+catalog	requestUpdateFlow	kompoz_updater
 catalog	requestWith	kompoz_http
 catalog	requestedFocusDirection	kompoz_ui
 catalog	requestedOrientation	kompoz_lifecycle
@@ -12574,6 +12612,7 @@ catalog	restart	kompoz_coil
 catalog	restart	kompoz_graphics
 catalog	restart	kompoz_media_engine
 catalog	restart	kompoz_media_player
+catalog	restart	kompoz_updater
 catalog	restartInput	kompoz_foundation
 catalog	restartable	kompoz_runtime
 catalog	restartsInput	kompoz_ui
@@ -13037,6 +13076,7 @@ catalog	set	kompoz_runtime
 catalog	set	kompoz_secrets
 catalog	set	kompoz_storage_volumes
 catalog	set	kompoz_ui
+catalog	set	kompoz_updater
 catalog	set	kompoz_vico
 catalog	set	kompoz_webview
 catalog	setAccessibilityServices	kompoz_ui
@@ -13056,6 +13096,7 @@ catalog	setAlphaScale	kompoz_media_effect
 catalog	setAmbientShadowColor	kompoz_ui
 catalog	setAndroidFallbackChain	kompoz_text
 catalog	setAnnotatedString	kompoz_richtext
+catalog	setAnnounced	kompoz_updater
 catalog	setAppActionHandler	kompoz_notifications
 catalog	setAppIconListener	kompoz_ui
 catalog	setAppIconPainter	kompoz_ui
@@ -13073,6 +13114,7 @@ catalog	setAudioTap	kompoz_media_engine
 catalog	setAuthenticationBackend	kompoz_authentication
 catalog	setAutoAdvance	kompoz_test
 catalog	setAutoApplyTransformations	kompoz_zoomable
+catalog	setAutoCheck	kompoz_updater
 catalog	setAutoEnterEnabled	kompoz_lifecycle
 catalog	setAutofillHighlightOn	kompoz_foundation
 catalog	setBackgroundFrameAnchor	kompoz_media_effect
@@ -13094,6 +13136,7 @@ catalog	setChannelIndexMask	kompoz_audio
 catalog	setChannelMask	kompoz_audio
 catalog	setChannels	kompoz_media_engine
 catalog	setCharacterPalette	kompoz_ui
+catalog	setChecked	kompoz_updater
 catalog	setChildren	kompoz_runtime
 catalog	setChips	kompoz_chiptextfield
 catalog	setChroma	kompoz_graphics
@@ -13272,6 +13315,7 @@ catalog	setInputSession	kompoz_foundation
 catalog	setInputText	kompoz_ui
 catalog	setInputTextSuggestionState	kompoz_ui
 catalog	setInsets	kompoz_foundation
+catalog	setInstalling	kompoz_updater
 catalog	setIntensity	kompoz_haptics
 catalog	setInterceptOutOfBoundsChildEvents	kompoz_ui
 catalog	setIntercepting	kompoz_webview
@@ -13865,6 +13909,7 @@ catalog	slowEffectsSpec	kompoz_material3
 catalog	slowSpatial	kompoz_material3
 catalog	slowSpatialSpec	kompoz_material3
 catalog	smallContainerSize	kompoz_material3
+catalog	smallFile	kompoz_updater
 catalog	smallestScreenWidthDp	kompoz_ui
 catalog	smoothNavigationSuiteType	kompoz_scaling
 catalog	smoothReflow	kompoz_scaling
@@ -13966,6 +14011,7 @@ catalog	startTimeNanos	kompoz_animation
 catalog	startToFileAndStream	kompoz_media_transformer
 catalog	startToStream	kompoz_media_transformer
 catalog	startToolbarAndHandlesVisibilityObserver	kompoz_foundation
+catalog	startUpdate	kompoz_updater
 catalog	startUs	kompoz_media_engine
 catalog	startUs	kompoz_media_transformer
 catalog	startValue	kompoz_material3
@@ -13978,6 +14024,7 @@ catalog	state	kompoz_media_session
 catalog	state	kompoz_navigation
 catalog	state	kompoz_notifications
 catalog	state	kompoz_ui
+catalog	state	kompoz_updater
 catalog	stateChanged	kompoz_runtime
 catalog	stateDescription	kompoz_ui
 catalog	stateFlow	kompoz_coil
@@ -14109,6 +14156,7 @@ catalog	surfaceContainerLowest	kompoz_graphics
 catalog	surfaceDim	kompoz_graphics
 catalog	surfaceTint	kompoz_graphics
 catalog	surfaceVariant	kompoz_graphics
+catalog	suspend fun requestAppUpdateInfo	kompoz_updater
 catalog	swapsSides	kompoz_graphics
 catalog	swipe	kompoz_test
 catalog	swipeAlong	kompoz_test
@@ -14643,6 +14691,7 @@ catalog	update	kompoz_media_session
 catalog	update	kompoz_runtime
 catalog	update	kompoz_scaling
 catalog	update	kompoz_ui
+catalog	update	kompoz_updater
 catalog	updateAnchors	kompoz_foundation
 catalog	updateBounds	kompoz_animation
 catalog	updateBounds	kompoz_shimmer
