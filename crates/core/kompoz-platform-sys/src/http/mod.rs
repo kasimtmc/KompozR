@@ -14,7 +14,10 @@
 //! (W1's WebSockets sit beside it in `websocket`, sharing [`url`] and the heads' parsing.)
 
 mod collect;
+// (the clients' own reading of heads and following of redirects: unused where the core has no client, the web's)
+#[cfg_attr(not(any(target_os = "linux", windows, target_os = "macos", target_os = "android")), allow(dead_code))]
 pub(crate) mod head;
+#[cfg_attr(not(any(target_os = "linux", windows, target_os = "macos", target_os = "android")), allow(dead_code))]
 pub(crate) mod redirect;
 pub mod url;
 
