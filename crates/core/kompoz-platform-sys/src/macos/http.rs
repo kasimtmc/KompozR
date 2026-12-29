@@ -3,8 +3,12 @@
 //! body's parts, the end) through a channel, waited for a second at a time so that cancel and the whole exchange's
 //! deadline are asked about once a second (cancelling the task ends it). Redirects are followed by the core's
 //! [`redirect`](crate::http::redirect) rules, never by the session (its delegate refuses each); its cookies and its
-//! cache are off (`HTTPShouldSetCookies` NO, no cookie storage, no URL cache: cookies are kompoz-http's). A body of no
-//! told length is streamed through a bound pair of streams, written from this thread as the session reads it.
+//! cache are off (`HTTPShouldSetCookies` NO, no cookie storage, no URL cache: cookies are kompoz-http's). A request
+//! with a body is an upload task (the session's progress of a body, `didSendBodyData`, is told for those): its bytes
+//! the task's data, a streamed body the input end of a bound pair of streams that the delegate hands over when the
+//! session asks for it (`needNewBodyStream`, once: a body read as it goes can't be read again), written from this
+//! thread as the session reads it. The upload's progress is the task's count of the body's bytes sent, read as the
+//! exchange goes too (the delegate is told it only now and then: a small body sent fast may go without a word).
 //!
 //! What it can't say as the other clients do: the head's headers are the session's dictionary (a repeated header
 //! comes once, its values joined with commas), its version is HTTP/1.1 whatever was spoken (the session tells the
@@ -15,7 +19,7 @@
 
 #![allow(unsafe_code)]
 
-use crate::http::head::{has_no_body, make_head};
+use crate::http::head::{has_no_body, make_head, split_set_cookie};
 use crate::http::{
     Deadlines, HttpBodyReader, HttpClientKind, HttpError, HttpExchange, HttpFeatures, HttpHead, HttpRequest,
     HttpRequestBody, HttpVersion, redirect, url,
@@ -26,7 +30,7 @@ use objc2::runtime::{AnyObject, Bool, NSObject};
 use objc2::{AnyThread, DefinedClass, class, define_class, msg_send};
 use objc2_foundation::NSString;
 use std::ffi::{CStr, c_char, c_void};
-use std::sync::mpsc;
+use std::sync::{Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 /// The most of a streamed body read at once.
@@ -41,7 +45,8 @@ const INSECURE: isize = -1022;
 
 /// What a task's delegate tells the thread that drives it.
 enum Event {
-    Upload(u64, Option<u64>),
+    /// The body's bytes sent so far (`didSendBodyData`'s `totalBytesSent`).
+    Upload(u64),
     Head(HttpHead),
     Data(Vec<u8>),
     /// The task ended: its error's `NSURLErrorDomain` code and what it says, if it failed.
@@ -99,22 +104,29 @@ pub(super) unsafe fn head_of(response: &AnyObject, url: &str) -> HttpHead {
                 let key: *mut AnyObject = msg_send![keys, objectAtIndex: i];
                 let value: *mut AnyObject = msg_send![fields, objectForKey: key];
                 if let (Some(k), Some(v)) = (text(key), text(value)) {
-                    headers.push((k, v));
+                    // (its Set-Cookies joined with commas: each cookie its own header again, as they came)
+                    if k.eq_ignore_ascii_case("set-cookie") {
+                        headers.extend(split_set_cookie(&v).into_iter().map(|c| (k.clone(), c)));
+                    } else {
+                        headers.push((k, v));
+                    }
                 }
             }
         }
         let status = u16::try_from(status).unwrap_or(0);
-        let reason: *mut AnyObject =
-            msg_send![class!(NSHTTPURLResponse), localizedStringForStatusCode: status as isize];
-        // (the session decodes a body whose Content-Encoding it knows whatever the request asked for)
-        make_head(HttpVersion::Http11, status, text(reason).unwrap_or_default(), headers, url.to_string(), true)
+        // (no reason: NSURLSession doesn't give the status line's — `localizedStringForStatusCode` is the system's
+        // words in the user's language, "no error" for a 200 — so the code's standard one stands, as Ktor's Darwin
+        // engine has it; the session decodes a body whose Content-Encoding it knows whatever the request asked for)
+        make_head(HttpVersion::Http11, status, String::new(), headers, url.to_string(), true)
     }
 }
 
-/// What a task's delegate keeps: where it tells what comes, and the request's URL (the head's).
+/// What a task's delegate keeps: where it tells what comes, the request's URL (the head's), and a streamed body's
+/// input stream until the session asks for it.
 pub struct ExchangeIvars {
     events: mpsc::Sender<Event>,
     url: String,
+    body_stream: Mutex<Option<Retained<AnyObject>>>,
 }
 
 define_class!(
@@ -139,10 +151,18 @@ define_class!(
             handler.call((std::ptr::null_mut(),));
         }
 
+        #[unsafe(method(URLSession:task:needNewBodyStream:))]
+        fn body_stream(&self, _session: &AnyObject, _task: &AnyObject, handler: &Block<dyn Fn(*mut AnyObject)>) {
+            // The bound pair's input end, the first time; nil after (what was read of the body is gone, so a task
+            // that would send it again fails).
+            let stream = self.ivars().body_stream.lock().unwrap_or_else(PoisonError::into_inner).take();
+            // (the session retains the stream it is given)
+            handler.call((stream.as_ref().map_or(std::ptr::null_mut(), |s| Retained::as_ptr(s).cast_mut()),));
+        }
+
         #[unsafe(method(URLSession:task:didSendBodyData:totalBytesSent:totalBytesExpectedToSend:))]
-        fn sent(&self, _session: &AnyObject, _task: &AnyObject, _part: i64, sent: i64, expected: i64) {
-            let expected = u64::try_from(expected).ok();
-            let _ = self.ivars().events.send(Event::Upload(u64::try_from(sent).unwrap_or(0), expected));
+        fn sent(&self, _session: &AnyObject, _task: &AnyObject, _part: i64, sent: i64, _expected: i64) {
+            let _ = self.ivars().events.send(Event::Upload(u64::try_from(sent).unwrap_or(0)));
         }
 
         #[unsafe(method(URLSession:dataTask:didReceiveResponse:completionHandler:))]
@@ -237,9 +257,44 @@ impl Drop for Upload<'_> {
     }
 }
 
-/// An `NSMutableURLRequest` of the hop: its method, headers and body (a stream's input end set, its output end given
-/// back to be written).
-fn ns_request<'r>(request: &mut HttpRequest<'r>) -> Result<(Retained<AnyObject>, Option<Upload<'r>>), HttpError> {
+/// The upload's progress as told: the task's count of the body's bytes sent, from `didSendBodyData` and from the
+/// task's `countOfBytesSent`, which the exchange loop reads too (the session calls its delegate about the body
+/// only now and then: a small body sent fast may go without a word before its answer comes), each count told once.
+struct Progress {
+    /// The body's length where it is known (the request's; the session's own is the same or unknown).
+    total: Option<u64>,
+    told: u64,
+}
+
+impl Progress {
+    /// `sent` told if it is more than was (`started`: something was sent, so the connection is made).
+    fn tell(&mut self, sent: u64, exchange: &mut dyn HttpExchange, started: &mut bool) {
+        if sent > self.told {
+            self.told = sent;
+            *started = true;
+            exchange.on_upload(sent, self.total);
+        }
+    }
+
+    /// The task's own count told.
+    fn read(&mut self, task: &AnyObject, exchange: &mut dyn HttpExchange, started: &mut bool) {
+        // SAFETY: NSURLSessionTask's `countOfBytesSent` (an atomic int64_t property, readable from any thread).
+        let sent: i64 = unsafe { msg_send![task, countOfBytesSent] };
+        self.tell(u64::try_from(sent).unwrap_or(0), exchange, started);
+    }
+}
+
+/// A request's body as its task takes it.
+enum Body<'r> {
+    None,
+    /// An `NSData`: an upload task's data.
+    Data(Retained<AnyObject>),
+    /// A streamed body: the bound pair's input end, for the delegate to hand over, and its writing end.
+    Stream(Retained<AnyObject>, Upload<'r>),
+}
+
+/// An `NSMutableURLRequest` of the hop (its method and headers) and its body.
+fn ns_request<'r>(request: &mut HttpRequest<'r>) -> Result<(Retained<AnyObject>, Body<'r>), HttpError> {
     // SAFETY: NSURL's, NSMutableURLRequest's, NSData's and NSStream's constructors and setters with their documented
     // argument types (NSStrings, NSData, a BOOL, out-pointers of the bound pair, which come autoreleased: retained).
     unsafe {
@@ -253,13 +308,12 @@ fn ns_request<'r>(request: &mut HttpRequest<'r>) -> Result<(Retained<AnyObject>,
             let _: () =
                 msg_send![&*r, addValue: &*NSString::from_str(value), forHTTPHeaderField: &*NSString::from_str(name)];
         }
-        let mut upload = None;
-        match std::mem::replace(&mut request.body, HttpRequestBody::None) {
-            HttpRequestBody::None => {}
+        let body = match std::mem::replace(&mut request.body, HttpRequestBody::None) {
+            HttpRequestBody::None => Body::None,
             HttpRequestBody::Bytes(b) => {
                 let data: Retained<AnyObject> =
                     msg_send![class!(NSData), dataWithBytes: b.as_ptr().cast::<c_void>(), length: b.len()];
-                let _: () = msg_send![&*r, setHTTPBody: &*data];
+                Body::Data(data)
             }
             HttpRequestBody::Stream { length, read } => {
                 if let Some(length) = length {
@@ -280,12 +334,12 @@ fn ns_request<'r>(request: &mut HttpRequest<'r>) -> Result<(Retained<AnyObject>,
                 let (Some(input), Some(output)) = (Retained::retain(input), Retained::retain(output)) else {
                     return Err(HttpError::Other("no bound pair of streams for the request body".into()));
                 };
-                let _: () = msg_send![&*r, setHTTPBodyStream: &*input];
+                // (the session opens the input end it is handed; this thread writes the output end)
                 let _: () = msg_send![&*output, open];
-                upload = Some(Upload { output, read, pending: Vec::new(), at: 0, ended: false });
+                Body::Stream(input, Upload { output, read, pending: Vec::new(), at: 0, ended: false })
             }
-        }
-        Ok((r, upload))
+        };
+        Ok((r, body))
     }
 }
 
@@ -314,12 +368,16 @@ fn session(request: &HttpRequest<'_>, delegate: &Exchange) -> Retained<AnyObject
     }
 }
 
-/// What a task's error means for the exchange (`answered`: its head came, `started`: it was answered or sent some).
-fn failure(code: isize, what: String, answered: bool, started: bool) -> HttpError {
+/// What a task's error means for the exchange (`answered`: its head came).
+///
+/// The session's timeout is the socket's idle time (`timeoutIntervalForRequest`; its whole-exchange one is later
+/// than this thread's deadline): the connect timeout is this thread's own (`one`), so a session that timed out was
+/// idle too long — connected or not, as NSURLSession doesn't say; a server that answers nothing, or whose first
+/// bytes it holds back, has no head yet then.
+fn failure(code: isize, what: String, answered: bool) -> HttpError {
     match code {
         CANCELLED => HttpError::Cancelled,
-        TIMED_OUT if started => HttpError::SocketTimeout,
-        TIMED_OUT => HttpError::ConnectTimeout,
+        TIMED_OUT => HttpError::SocketTimeout,
         INSECURE => HttpError::Insecure(what),
         CONNECTION_LOST if answered => HttpError::Body(what),
         // (the host not found, no connection or lost before the answer, the TLS connection's failures)
@@ -335,14 +393,31 @@ fn one(mut request: HttpRequest<'_>, exchange: &mut dyn HttpExchange) -> Result<
     let deadlines = Deadlines::of(&request);
     let connect_by = request.connect_timeout.map(|t| Instant::now() + t);
     let (events, received) = mpsc::channel();
+    let has_body = request.body.is_some();
+    let mut progress = Progress { total: request.body.length(), told: 0 };
     let (task, mut upload) = autoreleasepool(|_| -> Result<_, HttpError> {
-        let (r, upload) = ns_request(&mut request)?;
-        let delegate = Exchange::alloc().set_ivars(ExchangeIvars { events, url: request.url.to_string() });
-        // SAFETY: NSObject's `init`; a data task of the request, resumed; the session let go once its task ends.
+        let (r, body) = ns_request(&mut request)?;
+        let (body, stream, upload) = match body {
+            Body::None => (None, None, None),
+            Body::Data(data) => (Some(data), None, None),
+            Body::Stream(input, upload) => (None, Some(input), Some(upload)),
+        };
+        let streamed = stream.is_some();
+        let delegate = Exchange::alloc().set_ivars(ExchangeIvars {
+            events,
+            url: request.url.to_string(),
+            body_stream: Mutex::new(stream),
+        });
+        // SAFETY: NSObject's `init`; a data task of the request (an upload task where it has a body: of its NSData,
+        // or streamed, its stream asked of the delegate), resumed; the session let go once its task ends.
         unsafe {
             let delegate: Retained<Exchange> = msg_send![super(delegate), init];
             let session = session(&request, &delegate);
-            let task: Retained<AnyObject> = msg_send![&*session, dataTaskWithRequest: &*r];
+            let task: Retained<AnyObject> = match &body {
+                Some(data) => msg_send![&*session, uploadTaskWithRequest: &*r, fromData: &**data],
+                None if streamed => msg_send![&*session, uploadTaskWithStreamedRequest: &*r],
+                None => msg_send![&*session, dataTaskWithRequest: &*r],
+            };
             let _: () = msg_send![&*task, resume];
             let _: () = msg_send![&*session, finishTasksAndInvalidate];
             Ok((task, upload))
@@ -379,6 +454,9 @@ fn one(mut request: HttpRequest<'_>, exchange: &mut dyn HttpExchange) -> Result<
                 }
             }
         }
+        if has_body {
+            progress.read(&task, exchange, &mut started);
+        }
         // (while a body is streamed, its writing is asked for often)
         let wait = if upload.is_some() { Duration::from_millis(5) } else { deadlines.tick() };
         let event = match received.recv_timeout(wait) {
@@ -387,11 +465,12 @@ fn one(mut request: HttpRequest<'_>, exchange: &mut dyn HttpExchange) -> Result<
             Err(mpsc::RecvTimeoutError::Disconnected) => break Err(HttpError::Other("the task went".into())),
         };
         match event {
-            Event::Upload(sent, total) => {
-                started = true;
-                exchange.on_upload(sent, total);
-            }
+            Event::Upload(sent) => progress.tell(sent, exchange, &mut started),
             Event::Head(h) => {
+                // (what was sent of the body before the answer came: told first)
+                if has_body {
+                    progress.read(&task, exchange, &mut started);
+                }
                 started = true;
                 wanted = exchange.on_head(&h) && !has_no_body(&request.method, h.status);
                 head = Some(h);
@@ -408,8 +487,13 @@ fn one(mut request: HttpRequest<'_>, exchange: &mut dyn HttpExchange) -> Result<
                     break Ok(());
                 }
             }
-            Event::Done(None) => break Ok(()),
-            Event::Done(Some((code, what))) => break Err(failure(code, what, head.is_some(), started)),
+            Event::Done(None) => {
+                if has_body {
+                    progress.read(&task, exchange, &mut started);
+                }
+                break Ok(());
+            }
+            Event::Done(Some((code, what))) => break Err(failure(code, what, head.is_some())),
         }
     };
     ended?;

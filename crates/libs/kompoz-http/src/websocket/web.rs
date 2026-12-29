@@ -55,7 +55,7 @@ struct Socket {
     again: bool,
 }
 
-thread_local! {
+kompoz_runtime::tls::thread_local! {
     static SOCKETS: RefCell<HashMap<u32, Rc<RefCell<Socket>>>> = RefCell::new(HashMap::new());
     static NEXT: Cell<u32> = const { Cell::new(1) };
 }

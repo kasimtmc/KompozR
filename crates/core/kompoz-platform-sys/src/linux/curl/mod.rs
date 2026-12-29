@@ -5,10 +5,13 @@
 
 mod ffi;
 mod http;
+#[cfg(feature = "websocket")]
 mod ws;
 
 pub(crate) use http::execute;
+#[cfg(feature = "websocket")]
 pub(crate) use ws::connect as ws_connect;
+#[cfg(feature = "websocket")]
 pub use ws::{has_websocket_api, set_websocket_api};
 
 /// Whether libcurl can be had (why not if not): loaded (and initialized) once, when first asked or used.

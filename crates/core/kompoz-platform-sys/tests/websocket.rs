@@ -15,7 +15,7 @@ use kompoz_platform_sys::websocket::{
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 /// What a connection's server saw: its request's head, the client's frames (opcode and payload).
@@ -23,6 +23,8 @@ use std::time::{Duration, Instant};
 struct Seen {
     head: String,
     frames: Vec<(Opcode, Vec<u8>)>,
+    /// The server done with the connection.
+    ended: bool,
 }
 
 impl Seen {
@@ -31,11 +33,36 @@ impl Seen {
     }
 }
 
+/// Every connection's record, and when one changed.
+#[derive(Default)]
+struct Recorded {
+    seen: Mutex<Vec<Seen>>,
+    changed: Condvar,
+}
+
+type Records = Arc<Recorded>;
+
+impl Recorded {
+    fn change(&self, index: usize, change: impl FnOnce(&mut Seen)) {
+        change(&mut self.seen.lock().unwrap()[index]);
+        self.changed.notify_all();
+    }
+}
+
+/// Marks its connection ended however `serve` returns.
+struct Ends(Records, usize);
+
+impl Drop for Ends {
+    fn drop(&mut self) {
+        self.0.change(self.1, |s| s.ended = true);
+    }
+}
+
 /// The server's end of a connection.
 struct Peer {
     stream: TcpStream,
     decoder: Decoder,
-    seen: Arc<Mutex<Vec<Seen>>>,
+    seen: Records,
     index: usize,
 }
 
@@ -46,7 +73,7 @@ impl Peer {
         loop {
             match self.decoder.next_frame() {
                 Ok(Some(f)) => {
-                    self.seen.lock().unwrap()[self.index].frames.push((f.opcode, f.payload.clone()));
+                    self.seen.change(self.index, |s| s.frames.push((f.opcode, f.payload.clone())));
                     return Some(f);
                 }
                 Ok(None) => {}
@@ -82,7 +109,7 @@ impl Peer {
 /// The test's server: a thread per connection, what each does chosen by its path.
 struct Server {
     port: u16,
-    seen: Arc<Mutex<Vec<Seen>>>,
+    seen: Records,
     stop: Arc<AtomicBool>,
 }
 
@@ -90,7 +117,7 @@ impl Server {
     fn start() -> Server {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
-        let seen = Arc::new(Mutex::new(Vec::new()));
+        let seen: Records = Arc::default();
         let stop = Arc::new(AtomicBool::new(false));
         let (s, st) = (seen.clone(), stop.clone());
         std::thread::spawn(move || {
@@ -110,10 +137,18 @@ impl Server {
         format!("ws://127.0.0.1:{}{path}", self.port)
     }
 
-    /// What the last connection to `path` saw.
-    fn last(&self, path: &str) -> Seen {
+    /// What the last connection to `path` saw, once the server is done with it (the client's end of a connection
+    /// may come before the server has read all it sent: macOS's close ends the task at its close frame).
+    fn ended(&self, path: &str) -> Seen {
         let target = format!("GET {path} ");
-        self.seen.lock().unwrap().iter().rev().find(|s| s.head.starts_with(&target)).cloned().expect("connected")
+        let last = |s: &Vec<Seen>| s.iter().rev().find(|s| s.head.starts_with(&target)).cloned();
+        let seen = self.seen.seen.lock().unwrap();
+        let (seen, _) = self
+            .seen
+            .changed
+            .wait_timeout_while(seen, Duration::from_secs(10), |s| !last(s).is_some_and(|s| s.ended))
+            .unwrap();
+        last(&seen).filter(|s| s.ended).unwrap_or_else(|| panic!("the server never ended {path}"))
     }
 }
 
@@ -124,7 +159,7 @@ impl Drop for Server {
     }
 }
 
-fn serve(mut stream: TcpStream, seen: Arc<Mutex<Vec<Seen>>>, stop: &AtomicBool) {
+fn serve(mut stream: TcpStream, seen: Records, stop: &AtomicBool) {
     let mut head = Vec::new();
     let mut b = [0u8; 1];
     while handshake::head_end(&head).is_none() {
@@ -136,10 +171,11 @@ fn serve(mut stream: TcpStream, seen: Arc<Mutex<Vec<Seen>>>, stop: &AtomicBool) 
     let head = String::from_utf8_lossy(&head).into_owned();
     let path = head.split(' ').nth(1).unwrap_or("/").to_string();
     let index = {
-        let mut s = seen.lock().unwrap();
-        s.push(Seen { head: head.clone(), frames: Vec::new() });
+        let mut s = seen.seen.lock().unwrap();
+        s.push(Seen { head: head.clone(), ..Seen::default() });
         s.len() - 1
     };
+    let _ends = Ends(seen.clone(), index);
     match path.as_str() {
         "/reject" => {
             let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
@@ -258,10 +294,13 @@ fn messages_both_ways_and_the_clients_close(server: &Server, client: WsClientKin
     assert_eq!(ws.receive().unwrap(), WsEvent::Closed(WsClose { code: Some(1000), reason: "done".into() }));
     assert_eq!(ws.receive(), Err(WsError::Closed));
     drop(ws);
-    std::thread::sleep(Duration::from_millis(100));
-    let seen = server.last("/echo");
+    let seen = server.ended("/echo");
     assert!(seen.head.contains("Authorization: Bearer t\r\n"), "{}", seen.head);
-    assert!(!seen.head.to_ascii_lowercase().contains("permessage-deflate"), "{}", seen.head);
+    // (no extension offered — but NSURLSessionWebSocketTask offers its own permessage-deflate, which it runs itself
+    // where a server takes it; this one doesn't)
+    if !cfg!(target_os = "macos") {
+        assert!(!seen.head.to_ascii_lowercase().contains("permessage-deflate"), "{}", seen.head);
+    }
     assert_eq!(seen.closes(), vec![frame::close_payload(Some(1000), "done")]);
     // (a close code that can't be sent is refused)
     let url = server.url("/quiet");
@@ -305,8 +344,7 @@ fn the_servers_close_after_fragments_and_a_ping(server: &Server) {
     assert_eq!(ws.receive().unwrap(), WsEvent::Closed(WsClose { code: Some(4001), reason: "bye".into() }));
     assert_eq!(ws.send(&WsMessage::Text("late".into())), Err(WsError::Closed));
     drop(ws);
-    std::thread::sleep(Duration::from_millis(200));
-    let seen = server.last(path);
+    let seen = server.ended(path);
     let pong = if wine { Vec::new() } else { b"between".to_vec() };
     assert!(seen.frames.contains(&(Opcode::Pong, pong)), "{:?}", seen.frames);
     // The close answered once, with its code.
@@ -318,9 +356,17 @@ fn a_broken_server_and_the_size_limit(server: &Server, ours: bool) {
     let ws = open(plain(&url));
     let e = ws.receive().unwrap_err();
     drop(ws);
-    std::thread::sleep(Duration::from_millis(100));
-    let closes = server.last("/bad-utf8").closes();
-    if ours {
+    let closes = server.ended("/bad-utf8").closes();
+    if ours && cfg!(windows) && !wine() {
+        // (Windows' WinHTTP checks a text's UTF-8 itself and fails the connection: a broken protocol all the same,
+        // its close frame, if one goes, ours (a protocol error) or WinHTTP's (an inconsistent text))
+        assert!(matches!(e, WsError::Protocol(_)), "{e}");
+        assert!(closes.len() <= 1, "{closes:?}");
+        for close in &closes {
+            let code = frame::parse_close(close).unwrap().code;
+            assert!(matches!(code, Some(codes::PROTOCOL_ERROR | codes::NOT_CONSISTENT)), "{code:?}");
+        }
+    } else if ours {
         assert!(matches!(e, WsError::Protocol(_)), "{e}");
         assert_eq!(closes.len(), 1);
         assert_eq!(frame::parse_close(&closes[0]).unwrap().code, Some(codes::NOT_CONSISTENT));
@@ -332,9 +378,8 @@ fn a_broken_server_and_the_size_limit(server: &Server, ours: bool) {
     let ws = open(r);
     let e = ws.receive().unwrap_err();
     drop(ws);
-    std::thread::sleep(Duration::from_millis(100));
     assert_eq!(e, WsError::TooBig(1000));
-    let closes = server.last("/big").closes();
+    let closes = server.ended("/big").closes();
     if ours {
         assert_eq!(frame::parse_close(&closes[0]).unwrap().code, Some(codes::TOO_BIG));
     }
@@ -351,8 +396,7 @@ fn pings_and_a_missing_pong(server: &Server) {
     let took = start.elapsed();
     assert!(took >= Duration::from_millis(500) && took < Duration::from_secs(5), "{took:?}");
     drop(ws);
-    std::thread::sleep(Duration::from_millis(100));
-    let pings = server.last("/one-pong").frames.iter().filter(|(o, _)| *o == Opcode::Ping).count();
+    let pings = server.ended("/one-pong").frames.iter().filter(|(o, _)| *o == Opcode::Ping).count();
     assert_eq!(pings, 2);
 }
 

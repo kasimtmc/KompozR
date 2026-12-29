@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(e, ["docs.txt: `default` `state` of `chart::LineChart`, a parameter it hasn't"]);
         let more = format!("{FILE}doc\tchart\t\tPieChart\tA pie.\n");
         let e = check(&more, "docs.txt", Mode::Strict, Some(&fragment("example_charts"))).unwrap_err();
-        assert!(e.contains(&"docs.txt: `doc` of `chart::PieChart`, an item its fragment hasn't".to_string()), "{e:?}");
+        assert!(e.iter().any(|m| m == "docs.txt: `doc` of `chart::PieChart`, an item its fragment hasn't"), "{e:?}");
     }
 
     #[test]

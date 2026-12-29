@@ -36,7 +36,7 @@ struct Call {
     request_time: Option<SystemTime>,
 }
 
-thread_local! {
+kompoz_runtime::tls::thread_local! {
     static CALLS: RefCell<HashMap<u32, Rc<RefCell<Call>>>> = RefCell::new(HashMap::new());
     static NEXT: Cell<u32> = const { Cell::new(1) };
 }

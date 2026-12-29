@@ -261,7 +261,8 @@ fn detect_kind(env: &dyn Environment, package: &str, program: Option<&Path>) -> 
     // Row 3.
     if let Some(image) = env.var("APPIMAGE") {
         let image = PathBuf::from(image);
-        if image.is_absolute() && env.file(&image).is_file() {
+        // (a Linux path: `/` first, however the host that tests it reads paths)
+        if image.has_root() && env.file(&image).is_file() {
             return Detected { appimage: Some(image), ..Detected::of(InstallKind::AppImage) };
         }
     }
@@ -316,7 +317,7 @@ fn has_tar_layout(env: &dyn Environment, prefix: &Path, package: &str, program: 
     }
     let bin = prefix.join("bin");
     let Ok(target) = std::fs::read_link(env.file(&bin.join(name))) else { return false };
-    let target = if target.is_absolute() { target } else { bin.join(target) };
+    let target = if target.has_root() { target } else { bin.join(target) };
     normalized(&target) == normalized(program)
 }
 
@@ -755,7 +756,10 @@ pub(crate) mod tests {
         assert_eq!(kind(&fake), InstallKind::None, "a list without the program");
         fake.write("/var/lib/dpkg/info/raf-tools.list", "/usr/lib/raf/raf\n");
         assert_eq!(kind(&fake), InstallKind::None, "another package's list");
-        fake.write("/var/lib/dpkg/info/raf:amd64.list", "/.\n/usr/lib/raf\n/usr/lib/raf/raf\n");
+        // (a multiarch package's `<pkg>:<arch>.list`: a name a Windows host's files can't have — `:` names an NTFS
+        // stream there — so the plain `<pkg>.list` there)
+        let list = if cfg!(windows) { "raf.list" } else { "raf:amd64.list" };
+        fake.write(&format!("/var/lib/dpkg/info/{list}"), "/.\n/usr/lib/raf\n/usr/lib/raf/raf\n");
         assert_eq!(kind(&fake), InstallKind::Deb);
     }
 

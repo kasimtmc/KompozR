@@ -160,8 +160,9 @@ mod tests {
         let held = block_on(lock.lock());
         let waker = Waker::noop();
         let mut cx = Context::from_waker(waker);
+        // (`first` boxed: dropped while `second` waits; `second` pinned where it is)
         let mut first = Box::pin(lock.lock());
-        let mut second = Box::pin(lock.lock());
+        let mut second = std::pin::pin!(lock.lock());
         assert!(first.as_mut().poll(&mut cx).is_pending());
         assert!(second.as_mut().poll(&mut cx).is_pending());
         drop(held);

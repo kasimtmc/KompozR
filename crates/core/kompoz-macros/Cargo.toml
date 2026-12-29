@@ -16,6 +16,12 @@ proc-macro = true
 [lints]
 workspace = true
 
+[features]
+# (stage 20) `app_updates!()` checking `updates.public_key` as signify's key that verifies (kompoz-api-index's
+# `crypto`): on with the updater (the umbrella's `updater`, kompoz-updater's dependency), so no other app builds
+# the cryptography into its macros.
+updates = ["kompoz-api-index/crypto"]
+
 [dependencies]
 # (stage 20 WP-IDX: the index fragments of the packages a crate depends on)
 kompoz-api-index = { path = "../kompoz-api-index", version = "0.6.0" }
@@ -23,3 +29,7 @@ proc-macro-crate = "3"
 proc-macro2.workspace = true
 quote.workspace = true
 syn.workspace = true
+
+[dev-dependencies]
+# (app_updates!()'s tests of `updates.public_key`)
+kompoz-api-index = { path = "../kompoz-api-index", features = ["crypto"] }

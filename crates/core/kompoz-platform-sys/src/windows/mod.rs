@@ -7,4 +7,5 @@ pub mod http;
 #[cfg(feature = "media-foundation")]
 pub mod media_foundation;
 pub mod sys;
+#[cfg(feature = "websocket")]
 pub(crate) mod websocket;

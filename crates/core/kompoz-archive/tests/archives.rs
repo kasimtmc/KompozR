@@ -137,7 +137,7 @@ fn zips_by_bsdtar_and_7zip_are_read_and_unpacked() {
         // (7-Zip and bsdtar keep the time as an extended timestamp)
         check_listing(zip.entries(), name);
         assert_eq!(zip.bytes("app/share/numbers.txt").unwrap(), numbers(), "{name}");
-        assert!(zip.names("app/", "/").contains(&"app/bin/".to_string()), "{name}: {:?}", zip.all_names());
+        assert!(zip.names("app/", "/").iter().any(|n| n == "app/bin/"), "{name}: {:?}", zip.all_names());
         let dir = scratch(name);
         if unpacked(zip.extract(&dir), name) {
             check_tree(&dir, name);

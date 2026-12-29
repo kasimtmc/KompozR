@@ -116,6 +116,11 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Seen> {
     Some(seen)
 }
 
+/// The type of a body whose first bytes must come as they are sent: NSURLSession holds back a body's first 512
+/// bytes (and its head) to sniff its type where the server leaves it open (no Content-Type, or one it sniffs), as a
+/// browser does; a type said for sure isn't.
+const NOT_SNIFFED: &str = "Content-Type: application/json\r\nX-Content-Type-Options: nosniff\r\n";
+
 fn head(status: &str, extra: &str, length: Option<usize>) -> String {
     let length = length.map(|n| format!("Content-Length: {n}\r\n")).unwrap_or_default();
     format!("HTTP/1.1 {status}\r\n{length}Connection: close\r\n{extra}\r\n")
@@ -155,13 +160,20 @@ fn serve(stream: TcpStream, seen: &Mutex<Vec<Seen>>, stop: &AtomicBool) {
                 .as_bytes(),
             )
             .and_then(|_| out.write_all(b"ok")),
-        // A body of `query` bytes in parts of 64 KiB, its length not told (until the connection closes).
+        // A body of `query` bytes in parts of 64 KiB, its length not told (until the connection closes). The parts
+        // come 10 ms apart, as a download's do: written at once on the loopback, the whole of it may be there before
+        // the client reads (NSURLSession then hands it over in one piece), and nothing would show that the body is
+        // handed over as it arrives.
         "/big" => {
             let n: usize = query.parse().unwrap();
-            let mut r = out.write_all(head("200 OK", "", None).as_bytes());
+            let mut r = out.write_all(head("200 OK", NOT_SNIFFED, None).as_bytes());
             let data: Vec<u8> = (0..n).map(|i| (i % 251) as u8).collect();
             for part in data.chunks(64 * 1024) {
-                r = r.and_then(|_| out.write_all(part));
+                r = r.and_then(|_| out.write_all(part)).and_then(|_| out.flush());
+                if r.is_err() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
             }
             r
         }
@@ -176,7 +188,9 @@ fn serve(stream: TcpStream, seen: &Mutex<Vec<Seen>>, stop: &AtomicBool) {
         }
         // A head and a little of the body, then nothing (until the test ends).
         "/stall" => {
-            let r = out.write_all(head("200 OK", "", Some(1 << 20)).as_bytes()).and_then(|_| out.write_all(b"first"));
+            let r = out
+                .write_all(head("200 OK", NOT_SNIFFED, Some(1 << 20)).as_bytes())
+                .and_then(|_| out.write_all(b"first"));
             let _ = out.flush();
             while !stop.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_millis(50));
@@ -190,12 +204,16 @@ fn serve(stream: TcpStream, seen: &Mutex<Vec<Seen>>, stop: &AtomicBool) {
             }
             Ok(())
         }
-        // 100 bytes said, 10 sent, the connection closed.
-        "/short" => out.write_all(head("200 OK", "", Some(100)).as_bytes()).and_then(|_| out.write_all(b"0123456789")),
+        // 100 bytes said, 10 sent, the connection closed (its type said for sure: NSURLSession, sniffing, would hold
+        // the head back until the end, and a connection lost before a head is no broken body).
+        "/short" => {
+            out.write_all(head("200 OK", NOT_SNIFFED, Some(100)).as_bytes()).and_then(|_| out.write_all(b"0123456789"))
+        }
         "/missing" => out.write_all(head("404 Not Found", "", Some(4)).as_bytes()).and_then(|_| out.write_all(b"none")),
         // A body sent in chunks, its second 300 ms after the first.
         "/chunked" => {
-            let r = out.write_all(head("200 OK", "Transfer-Encoding: chunked\r\n", None).as_bytes());
+            let r =
+                out.write_all(head("200 OK", &format!("Transfer-Encoding: chunked\r\n{NOT_SNIFFED}"), None).as_bytes());
             let r = r.and_then(|_| out.write_all(b"5\r\nfirst\r\n")).and_then(|_| out.flush());
             std::thread::sleep(Duration::from_millis(300));
             r.and_then(|_| out.write_all(b"4\r\nrest\r\n0\r\n\r\n"))
@@ -289,7 +307,9 @@ fn methods_headers_and_bodies() {
     let (result, r) = run(request);
     result.unwrap();
     let head = r.head.unwrap();
-    assert_eq!((head.status, head.reason.as_str(), head.version), (200, "OK", HttpVersion::Http11));
+    // (NSURLSession gives no status line's reason)
+    let reason = if cfg!(target_os = "macos") { "" } else { "OK" };
+    assert_eq!((head.status, head.reason.as_str(), head.version), (200, reason, HttpVersion::Http11));
     assert_eq!((head.content_length, head.final_url.as_str()), (Some(4), url.as_str()));
     assert_eq!(head.header("content-type"), Some("text/plain"));
     assert_eq!((r.heads, r.body.as_slice()), (1, b"GET ".as_slice()));
@@ -371,6 +391,15 @@ fn streamed_bodies_and_progress() {
             assert_eq!(r.uploads.last().unwrap().1, Some(data.len() as u64));
         }
     }
+    // A body of bytes: its progress told too, ending at the whole of its length.
+    let mut request = plain(HttpMethod::Post, &url);
+    request.body = HttpRequestBody::Bytes(&data);
+    let (result, r) = run(request);
+    result.unwrap();
+    assert!(server.last("/echo").body == data);
+    assert!(!r.uploads.is_empty(), "upload progress told");
+    assert!(r.uploads.windows(2).all(|w| w[0].0 <= w[1].0));
+    assert_eq!(r.uploads.last().unwrap(), &(data.len() as u64, Some(data.len() as u64)));
     // A failing reader fails the exchange.
     let mut read = |_: &mut [u8]| -> std::io::Result<usize> { Err(std::io::Error::other("disk gone")) };
     let mut request = plain(HttpMethod::Post, &url);

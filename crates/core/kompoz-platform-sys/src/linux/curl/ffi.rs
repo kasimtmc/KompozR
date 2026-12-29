@@ -32,7 +32,9 @@ pub(super) const E_RECV_ERROR: c_int = 56;
 pub(super) const E_PEER_FAILED_VERIFICATION: c_int = 60;
 pub(super) const E_BAD_CONTENT_ENCODING: c_int = 61;
 pub(super) const E_SSL_CACERT_BADFILE: c_int = 77;
+#[cfg(feature = "websocket")]
 pub(super) const E_GOT_NOTHING: c_int = 52;
+#[cfg(feature = "websocket")]
 pub(super) const E_AGAIN: c_int = 81;
 pub(super) const E_HTTP2_STREAM: c_int = 92;
 /// `CURL_GLOBAL_DEFAULT` (`CURL_GLOBAL_ALL`: SSL and Win32's sockets).
@@ -59,7 +61,9 @@ pub(super) const OPT_NOBODY: c_int = OPT_LONG + 44;
 pub(super) const OPT_UPLOAD: c_int = OPT_LONG + 46;
 pub(super) const OPT_POST: c_int = OPT_LONG + 47;
 pub(super) const OPT_FOLLOWLOCATION: c_int = OPT_LONG + 52;
+#[cfg(feature = "websocket")]
 pub(super) const OPT_HTTPPROXYTUNNEL: c_int = OPT_LONG + 61;
+#[cfg(feature = "websocket")]
 pub(super) const OPT_HTTP_VERSION: c_int = OPT_LONG + 84;
 pub(super) const OPT_XFERINFODATA: c_int = OPT_POINTER + 57;
 pub(super) const OPT_HEADERFUNCTION: c_int = OPT_FUNCTION + 79;
@@ -68,12 +72,16 @@ pub(super) const OPT_NOSIGNAL: c_int = OPT_LONG + 99;
 pub(super) const OPT_ACCEPT_ENCODING: c_int = OPT_POINTER + 102;
 pub(super) const OPT_INFILESIZE_LARGE: c_int = OPT_OFF_T + 115;
 pub(super) const OPT_POSTFIELDSIZE_LARGE: c_int = OPT_OFF_T + 120;
+#[cfg(feature = "websocket")]
 pub(super) const OPT_CONNECT_ONLY: c_int = OPT_LONG + 141;
+#[cfg(feature = "websocket")]
 pub(super) const OPT_TIMEOUT_MS: c_int = OPT_LONG + 155;
 pub(super) const OPT_CONNECTTIMEOUT_MS: c_int = OPT_LONG + 156;
 pub(super) const OPT_XFERINFOFUNCTION: c_int = OPT_FUNCTION + 219;
+#[cfg(feature = "websocket")]
 pub(super) const OPT_PROTOCOLS_STR: c_int = OPT_POINTER + 318;
 /// `CURL_HTTP_VERSION_1_1` (`CURLOPT_HTTP_VERSION`'s): only HTTP/1.1 offered (TLS's ALPN too).
+#[cfg(feature = "websocket")]
 pub(super) const HTTP_VERSION_1_1: c_long = 2;
 /// `CURL_ERROR_SIZE`: what `CURLOPT_ERRORBUFFER` writes at most.
 pub(super) const ERROR_SIZE: usize = 256;
@@ -86,14 +94,22 @@ pub(super) const INFO_CONNECT_TIME: c_int = 0x0030_0000 + 5;
 pub(super) const INFO_APPCONNECT_TIME: c_int = 0x0030_0000 + 33;
 /// `CURLINFO_LASTSOCKET` (`CURLINFO_LONG + 29`) and `CURLINFO_ACTIVESOCKET` (`CURLINFO_SOCKET + 44`, 7.45 on): the
 /// connection's socket.
+#[cfg(feature = "websocket")]
 pub(super) const INFO_LASTSOCKET: c_int = 0x0020_0000 + 29;
+#[cfg(feature = "websocket")]
 pub(super) const INFO_ACTIVESOCKET: c_int = 0x0050_0000 + 44;
 /// `curl_ws_frame`'s flags (websockets.h).
+#[cfg(feature = "websocket")]
 pub(super) const WS_TEXT: c_int = 1 << 0;
+#[cfg(feature = "websocket")]
 pub(super) const WS_BINARY: c_int = 1 << 1;
+#[cfg(feature = "websocket")]
 pub(super) const WS_CONT: c_int = 1 << 2;
+#[cfg(feature = "websocket")]
 pub(super) const WS_CLOSE: c_int = 1 << 3;
+#[cfg(feature = "websocket")]
 pub(super) const WS_PING: c_int = 1 << 4;
+#[cfg(feature = "websocket")]
 pub(super) const WS_PONG: c_int = 1 << 6;
 /// `curl_version_info_data`'s `features` bits: HTTP/2 and HTTP/3 built in.
 const VERSION_HTTP2: c_int = 1 << 16;
@@ -123,6 +139,7 @@ struct VersionInfo {
 
 /// `struct curl_ws_frame` (websockets.h; age 0).
 #[repr(C)]
+#[cfg(feature = "websocket")]
 pub(super) struct WsFrame {
     pub age: c_int,
     pub flags: c_int,
@@ -132,12 +149,14 @@ pub(super) struct WsFrame {
 }
 
 /// The WebSocket API (libcurl 7.86 on, where it was built with it).
+#[cfg(feature = "websocket")]
 pub(super) struct WsFunctions {
     pub recv: unsafe extern "C" fn(Ptr, *mut c_void, usize, *mut usize, *mut *const WsFrame) -> c_int,
     pub send: unsafe extern "C" fn(Ptr, *const c_void, usize, *mut usize, OffT, c_uint) -> c_int,
 }
 
 /// A connection's raw bytes after `CURLOPT_CONNECT_ONLY` (libcurl 7.18 on).
+#[cfg(feature = "websocket")]
 pub(super) struct RawFunctions {
     pub send: unsafe extern "C" fn(Ptr, *const c_void, usize, *mut usize) -> c_int,
     pub recv: unsafe extern "C" fn(Ptr, *mut c_void, usize, *mut usize) -> c_int,
@@ -166,8 +185,10 @@ pub(super) struct Lib {
     pub http2: bool,
     pub http3: bool,
     /// The WebSocket API, where libcurl has it (exported, and `ws` among the protocols it was built with).
+    #[cfg(feature = "websocket")]
     pub ws: Option<WsFunctions>,
     /// The raw connection's calls.
+    #[cfg(feature = "websocket")]
     pub raw: Option<RawFunctions>,
     _library: Library,
 }
@@ -187,6 +208,7 @@ unsafe fn function<F: Copy>(library: &Library, name: &CStr) -> Result<F, String>
 ///
 /// # Safety
 /// As [`function`]'s.
+#[cfg(feature = "websocket")]
 unsafe fn optional<F: Copy>(library: &Library, name: &CStr) -> Option<F> {
     // SAFETY: the caller's.
     unsafe { function(library, name) }.ok()
@@ -220,24 +242,26 @@ impl Lib {
         }
         // SAFETY: curl_version_info returns a pointer to a static struct of libcurl's (CURLVERSION_FIRST: 0), whose
         // first fields are `VersionInfo`'s; its version string is static and NUL-terminated.
-        // Its protocols' names likewise: static, NUL-terminated, the array ended by a null.
-        let (version, features, protocols) = unsafe {
+        let (version, features) = unsafe {
             let info = (f.version_info)(0);
             if info.is_null() || (*info).version.is_null() {
-                (String::new(), 0, Vec::new())
+                (String::new(), 0)
             } else {
-                let mut protocols = Vec::new();
-                let mut p = (*info).protocols;
-                while !p.is_null() && !(*p).is_null() {
-                    protocols.push(CStr::from_ptr(*p).to_string_lossy().into_owned());
-                    p = p.add(1);
-                }
-                (CStr::from_ptr((*info).version).to_string_lossy().into_owned(), (*info).features, protocols)
+                (CStr::from_ptr((*info).version).to_string_lossy().into_owned(), (*info).features)
             }
         };
-        // SAFETY: each type is websockets.h's or easy.h's signature of its symbol, as `WsFunctions` and
-        // `RawFunctions` declare them (CURLcode an int, curl_off_t 64 bits, the flags an unsigned int).
+        // SAFETY: as above, its protocols' names likewise: static, NUL-terminated, the array ended by a null. Each
+        // type is websockets.h's or easy.h's signature of its symbol, as `WsFunctions` and `RawFunctions` declare
+        // them (CURLcode an int, curl_off_t 64 bits, the flags an unsigned int).
+        #[cfg(feature = "websocket")]
         let (ws, raw) = unsafe {
+            let info = (f.version_info)(0);
+            let mut protocols = Vec::new();
+            let mut p = if info.is_null() { std::ptr::null() } else { (*info).protocols };
+            while !p.is_null() && !(*p).is_null() {
+                protocols.push(CStr::from_ptr(*p).to_string_lossy().into_owned());
+                p = p.add(1);
+            }
             let ws = match (optional(l, c"curl_ws_recv"), optional(l, c"curl_ws_send")) {
                 (Some(recv), Some(send)) if protocols.iter().any(|p| p == "ws") => Some(WsFunctions { recv, send }),
                 _ => None,
@@ -253,7 +277,9 @@ impl Lib {
             version,
             http2: features & VERSION_HTTP2 != 0,
             http3: features & VERSION_HTTP3 != 0,
+            #[cfg(feature = "websocket")]
             ws,
+            #[cfg(feature = "websocket")]
             raw,
             _library: library,
         })
@@ -335,6 +361,7 @@ impl<'a> Easy<'a> {
     }
 
     /// The connection's socket (`CURLINFO_ACTIVESOCKET`, else `CURLINFO_LASTSOCKET` on a libcurl before 7.45).
+    #[cfg(feature = "websocket")]
     pub fn info_socket(&self) -> Option<c_int> {
         // (curl_socket_t is an int on Linux)
         let mut socket: c_int = -1;

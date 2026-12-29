@@ -746,6 +746,7 @@ dependencies = [
 name = "kompoz-api-index"
 version = "0.6.0"
 dependencies = [
+ "kompoz-api-index",
  "kompoz-archive",
  "kompoz-crypto",
  "miniz_oxide 0.9.1",
@@ -1796,6 +1797,7 @@ dependencies = [
  "cc",
  "dispatch2",
  "kompoz-crypto",
+ "kompoz-platform-sys",
  "kompoz-platform-sys-fixture",
  "kompoz-runtime",
  "kompoz-test-runner",
@@ -2160,6 +2162,7 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-http",
  "kompoz-json",
+ "kompoz-macros",
  "kompoz-material3",
  "kompoz-platform-sys",
  "kompoz-resources",

@@ -377,6 +377,9 @@ fn values_of_app(name: &str, m: &Json, problems: &mut Vec<String>) {
 }
 
 /// `updates`' values read and checked (its keys' types are [`check`]'s): none where the table has no `updates`.
+/// `public_key` is checked as signify's key ([`signify_public_key`]) with the feature `crypto`: the builds that use
+/// the key have it (the updater's, through kompoz-macros' `updates`; the kompoz tool's and the xtask's), the others
+/// read the table without building the cryptography.
 fn updates(table: &Json) -> Result<Option<Updates>, String> {
     if !matches!(table, Json::Object(_)) {
         return Ok(None);
@@ -388,6 +391,7 @@ fn updates(table: &Json) -> Result<Option<Updates>, String> {
     };
     github_repository(github)?;
     let public_key = table.get("public_key").as_str().map(String::from);
+    #[cfg(feature = "crypto")]
     if let Some(key) = &public_key {
         signify_public_key(key)?;
     }
@@ -722,7 +726,8 @@ pub fn github_repository(repository: &str) -> Result<(), String> {
 /// (stage 20) `updates.public_key`'s value: signify's Ed25519 public key as its key file's second line has it
 /// (`signify -G`'s, `kompoz keys generate`'s): the standard base64 of 42 bytes — `Ed` (the algorithm), the 8-byte
 /// key number a signature names, the 32-byte key — in 56 characters; read as the updater reads it
-/// (kompoz-crypto's signify), its key a point of the curve.
+/// (kompoz-crypto's signify), its key a point of the curve. With the feature `crypto`.
+#[cfg(feature = "crypto")]
 pub fn signify_public_key(key: &str) -> Result<(), String> {
     let bad = |why: &str| {
         Err(format!(

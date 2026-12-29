@@ -194,7 +194,7 @@ impl HttpVersion {
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct HttpHead {
     pub status: u16,
-    /// The status line's reason (empty where there is none: HTTP/2 and 3 have none).
+    /// The status line's reason (empty where there is none: HTTP/2 and 3 have none, and NSURLSession gives none).
     pub reason: String,
     pub version: HttpVersion,
     /// In order, names as sent; repeated names kept.

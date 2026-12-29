@@ -12,8 +12,9 @@ publish = false
 workspace = true
 
 [dependencies]
-# (stage 20 WP-IDX: the index fragments' text format)
-kompoz-api-index = { path = "../crates/core/kompoz-api-index", features = ["archives"] }
+# (stage 20 WP-IDX: the index fragments' text format; `crypto`: the prebuilt Android bridges' index, the manifests'
+# `updates.public_key` checked)
+kompoz-api-index = { path = "../crates/core/kompoz-api-index", features = ["archives", "crypto"] }
 # (the jars and AARs the generators read, the prebuilt Android bridges' archives)
 kompoz-archive = { path = "../crates/core/kompoz-archive" }
 # (SHA-256: the shaders' versions)

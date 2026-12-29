@@ -350,14 +350,60 @@ mod server {
     use kompoz_platform_sys::websocket::handshake;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
-    use std::sync::{Arc, Mutex};
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::time::Duration;
 
-    pub type Seen = Arc<Mutex<Vec<(String, Vec<(Opcode, Vec<u8>)>)>>>;
+    /// A connection's request head and the client's frames (opcode, payload); `ended` once its thread is done.
+    #[derive(Clone)]
+    pub struct Connection {
+        pub head: String,
+        pub frames: Vec<(Opcode, Vec<u8>)>,
+        ended: bool,
+    }
+
+    /// Every connection's record, and when one changed.
+    #[derive(Default)]
+    pub struct Recorded {
+        connections: Mutex<Vec<Connection>>,
+        changed: Condvar,
+    }
+
+    pub type Seen = Arc<Recorded>;
+
+    impl Recorded {
+        /// The connection whose request line starts `request`, once the server is done with it (a client's session
+        /// may end before the server has read its close: macOS's ends at its close frame, without the answer).
+        pub fn ended(&self, request: &str) -> Connection {
+            let connections = self.connections.lock().unwrap();
+            let (connections, _) = self
+                .changed
+                .wait_timeout_while(connections, Duration::from_secs(10), |c| {
+                    !c.iter().any(|c| c.head.starts_with(request) && c.ended)
+                })
+                .unwrap();
+            let found = connections.iter().find(|c| c.head.starts_with(request) && c.ended).cloned();
+            found.unwrap_or_else(|| panic!("the server never ended `{request}`"))
+        }
+
+        fn change(&self, index: usize, change: impl FnOnce(&mut Connection)) {
+            change(&mut self.connections.lock().unwrap()[index]);
+            self.changed.notify_all();
+        }
+    }
+
+    /// Marks its connection ended however `serve` returns.
+    struct Ends(Seen, usize);
+
+    impl Drop for Ends {
+        fn drop(&mut self) {
+            self.0.change(self.1, |c| c.ended = true);
+        }
+    }
 
     pub fn start() -> (u16, Seen) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
-        let seen: Seen = Arc::new(Mutex::new(Vec::new()));
+        let seen: Seen = Arc::default();
         let s = seen.clone();
         std::thread::spawn(move || {
             for stream in listener.incoming() {
@@ -385,10 +431,11 @@ mod server {
             return;
         }
         let index = {
-            let mut s = seen.lock().unwrap();
-            s.push((head.clone(), Vec::new()));
-            s.len() - 1
+            let mut c = seen.connections.lock().unwrap();
+            c.push(Connection { head: head.clone(), frames: Vec::new(), ended: false });
+            c.len() - 1
         };
+        let _ends = Ends(seen.clone(), index);
         let answer = handshake::server_answer(&head, &["chat"]).expect("an upgrade request");
         stream.write_all(answer.as_bytes()).unwrap();
         let mut decoder = Decoder::new(Role::Server, usize::MAX);
@@ -416,7 +463,7 @@ mod server {
                 }
             };
             let Some(f) = f else { return };
-            seen.lock().unwrap()[index].1.push((f.opcode, f.payload.clone()));
+            seen.change(index, |c| c.frames.push((f.opcode, f.payload.clone())));
             match f.opcode {
                 Opcode::Close => {
                     if path != "/goodbye" {
@@ -500,10 +547,16 @@ fn platform_cases(through: &str) {
     ))
     .unwrap();
     assert_eq!(reason, Some(CloseReason::new(CloseReasonCodes::NORMAL, "bye")));
-    let echo = seen.lock().unwrap().iter().find(|(h, _)| h.starts_with("GET /echo ")).cloned().unwrap();
-    assert!(echo.0.contains("Sec-WebSocket-Protocol: chat, superchat\r\n"), "{}", echo.0);
-    assert!(echo.1.iter().any(|(o, _)| *o == Opcode::Ping), "no ping was sent: {:?}", echo.1);
-    assert_eq!(echo.1.last().map(|(o, p)| (*o, p.clone())), Some((Opcode::Close, vec![0x03, 0xE8, b'b', b'y', b'e'])));
+    let echo = seen.ended("GET /echo ");
+    assert!(echo.head.contains("Sec-WebSocket-Protocol: chat, superchat\r\n"), "{}", echo.head);
+    // (WinHTTP has no ping of the app's: its own keep-alive comes every 15 s at the most often)
+    if !cfg!(windows) {
+        assert!(echo.frames.iter().any(|(o, _)| *o == Opcode::Ping), "no ping was sent: {:?}", echo.frames);
+    }
+    assert_eq!(
+        echo.frames.last().map(|(o, p)| (*o, p.clone())),
+        Some((Opcode::Close, vec![0x03, 0xE8, b'b', b'y', b'e']))
+    );
     // The server's close: incoming ends, its reason given, the close answered.
     let (frames, reason) = block_on(client.web_socket(url("/goodbye"), |session| async move {
         let mut frames = Vec::new();

@@ -37,14 +37,14 @@ kompoz-http = { path = "../kompoz-http", version = "0.6.0" }
 kompoz-json = { path = "../kompoz-json", version = "0.6.0" }
 # (SHA-256 of the files, signify's Ed25519 signature of SHA256SUMS)
 kompoz-crypto = { path = "../../core/kompoz-crypto", version = "0.6.0" }
-# (the tar install's .tar.gz, the Windows zip and the macOS app unpacked, every path kept under its folder)
-kompoz-archive = { path = "../../core/kompoz-archive", version = "0.6.0" }
 # (the updater's settings: whether it checks by itself, when it last did, GitHub's ETag)
 kompoz-datastore = { path = "../kompoz-datastore", version = "0.6.0" }
 # (the checks and downloads as coroutines of the UI thread, the files' work on the workers, the state's flows)
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
+# (`app_updates!()`, its config's macro, checking the manifest's `updates.public_key` as signify's key)
+kompoz-macros = { path = "../../core/kompoz-macros", version = "0.6.0", features = ["updates"] }
 # (LocalAppUpdateManager)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime ={ path = "../../core/kompoz-runtime", version = "0.6.0" }
 # (the app's quit as it restarts, the release page opened)
 kompoz-ui = { path = "../../core/kompoz-ui", version = "0.6.0" }
 # (its registration: the restart's wait before the app's single-instance claim; the app's id, cache folder, log)
@@ -56,6 +56,11 @@ kompoz-resources = { path = "../kompoz-resources", version = "0.6.0", optional =
 kompoz-material3 = { path = "../kompoz-material3", version = "0.6.0", optional = true }
 kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.6.0", optional = true }
 kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.6.0", optional = true }
+
+# (the tar install's .tar.gz, the Windows zip and the macOS app unpacked, every path kept under its folder; Android
+# installs the APK whole and the web has no updater, so neither builds it)
+[target.'cfg(any(target_os = "linux", target_os = "macos", windows))'.dependencies]
+kompoz-archive = { path = "../../core/kompoz-archive", version = "0.6.0" }
 
 # Windows: whether the app runs packaged (an MSIX's updates are its store's: GetCurrentPackageFullName), the
 # restart's wait for the old process (OpenProcess, WaitForSingleObject), and the zip's swap re-run elevated through

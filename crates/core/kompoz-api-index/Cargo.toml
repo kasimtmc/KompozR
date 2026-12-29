@@ -18,9 +18,18 @@ workspace = true
 # (miniz_oxide: deflate; kompoz-archive: CRC-32), and the zip reader's deprecated `jar` (kompoz-archive's `zip` now);
 # off for the macros and the language server, which read neither.
 archives = ["dep:miniz_oxide", "dep:kompoz-archive"]
+# (stage 20) kompoz-crypto's SHA-256 and signify: the prebuilt Android bridges' index (`bridges`, its sources' hash),
+# `updates.public_key` checked as a signify key that verifies (`manifest::signify_public_key`), the deprecated
+# `sha256`; the xtask's and the kompoz tool's, and the macros' where an app has the updater (kompoz-macros'
+# `updates`); off for every other app's build, which neither hashes nor reads a key.
+crypto = ["dep:kompoz-crypto"]
 
 [dependencies]
 kompoz-archive = { path = "../kompoz-archive", version = "0.6.0", optional = true }
-# (SHA-256: the bridges' sources' hash; the deprecated `sha256` re-export)
-kompoz-crypto = { path = "../kompoz-crypto", version = "0.6.0" }
+# (feature crypto: SHA-256, the bridges' sources' hash and the deprecated `sha256` re-export; signify's public key)
+kompoz-crypto = { path = "../kompoz-crypto", version = "0.6.0", optional = true }
 miniz_oxide = { version = "0.9", optional = true }
+
+[dev-dependencies]
+# (the tests of the bridges' index and of `updates.public_key`'s check)
+kompoz-api-index = { path = ".", features = ["crypto"] }

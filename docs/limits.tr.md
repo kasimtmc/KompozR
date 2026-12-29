@@ -1583,8 +1583,12 @@ Android telefon).
 - `HttpEngine`'in bir isteğe ait süre sınırları yoktur: onları KompozR tutar (bağlanma süresi içinde yanıt yoksa,
   soket süresi içinde hiçbir şey gelmezse); yükleme ilerlemesi ona verilen baytları sayar.
 - macOS: bir yanıtın başlıkları `NSURLSession`'ın sözlüğüdür (yinelenen bir başlık bir kez gelir, değerleri virgülle
-  birleşir), sürümü ne konuşulmuş olursa olsun HTTP/1.1 diye söylenir, bağlanma süresi de o süre içinde yanıt ve
-  yükleme ilerlemesi olmaması diye ölçülür (oturumun yalnızca bağlantıya ait bir süre sınırı yoktur).
+  birleşir; `Set-Cookie`'lar yeniden çerezlerine ayrılır), sürümü ne konuşulmuş olursa olsun HTTP/1.1 diye
+  söylenir, bağlanma süresi de o süre içinde yanıt ve yükleme ilerlemesi olmaması diye ölçülür (oturumun yalnızca bağlantıya ait bir süre sınırı yoktur). Durum
+  satırının açıklaması verilmez (Ktor'un Darwin motorunda olduğu gibi kodun standart açıklaması geçer); soket süresi
+  içinde hiçbir şey yanıtlamayan bir sunucu, bağlanılmış olsun olmasın, o süreyle başarısız olur. Bir sunucu
+  gövdenin türünü kesin söylemediğinde (`Content-Type` yoksa ya da sistemin kokladığı bir türse) `NSURLSession`, bir
+  tarayıcının yaptığı gibi türü anlamak için başlığı ve ilk 512 baytı tutar: yavaş bir akışın ilk baytları geç gelir.
 - Uygulamadan akıtılan bir gövde yeniden gönderilemez: böyle bir isteğin 307 ya da 308 yönlendirmesi başarısız olur.
 - Linux'ta (libcurl) ve Wine altında (WinHTTP) denendi; Windows CI'da; macOS yalnızca derlendi (sınamalarını CI
   çalıştırır); Android'in iki istemcisi henüz bir telefonda denenmedi.
@@ -1597,15 +1601,19 @@ Android telefon).
   Android'de sistemin `SSLSocket`'i üstünde KompozR'ın kendi çerçevelemesi (`ProxySelector`'ın verdiği vekil: bir HTTP
   vekilinin `CONNECT` tüneli ya da SOCKS; uygulamanın ağ güvenliği yapılandırmasının güveni; bir `ws://` yalnızca o
   yapılandırma açık metne izin veriyorsa).
-- İstek `ws://`'ye izin vermedikçe yalnızca `wss://`. Hiçbir yönlendirme izlenmez. Hiçbir istemcide uzantı önerilmez
-  (`permessage-deflate` yok); sunucunun seçtiği alt protokol isteğin önerdiklerinden biri olmalıdır.
+- İstek `ws://`'ye izin vermedikçe yalnızca `wss://`. Hiçbir yönlendirme izlenmez. Uzantı önerilmez (`permessage-deflate`
+  yok), ama macOS'ta `NSURLSessionWebSocketTask` kendininkini önerir ve sunucu kabul ederse onu kendisi yürütür;
+  sunucunun seçtiği alt protokol isteğin önerdiklerinden biri olmalıdır.
 - Bir ileti bütün olarak alınır (parçaları birleşir; hiçbiri isteğin sınırından büyük olamaz) ve bütün olarak, tek
   çerçeve halinde gönderilir.
 - Ping'ler: bir ping aralığı verilmişse KompozR onları gönderir, pong yanıtı pong süresi içinde gelmezse (verilmemişse
   15 sn) bağlantıyı düşürür. WinHTTP o aralıkta kendi canlı tutma ping'lerini gönderir (en az 15 sn), pong süresi
   yoktur.
+- Windows: WinHTTP sunucunun çerçevelerini kendisi denetler (bir metnin UTF-8'i de); onları bozan bir sunucu bağlantıyı
+  `WsError::Protocol` ile düşürür, hâlâ gidebiliyorsa kapatma çerçevesi bir protokol hatasınınkidir (1002).
 - macOS: 101'in başlıkları `NSURLSession`'ın sözlüğüdür (bir HTTP yanıtınınki gibi); protokolü bozan bir sunucu,
-  bağlantı koptu diye söylenir (oturum neyi bozduğunu söylemez).
+  bağlantı koptu diye söylenir (oturum neyi bozduğunu söylemez). Uygulamanın kapatması, bağlantıyı kapatma çerçevesi
+  giderken bitirir (`cancelWithCloseCode:reason:` görevi bitirir), sunucunun yanıtı geldiğinde değil.
 - Wine'ın WinHTTP'si (Windows'unki değil): bir iletinin parçaları arasındaki bir ping ya da yüklü bir ping bağlantıyı
   düşürür, pong'ları boştur, yükseltmenin yanıtı da çağıran iş parçacığında beklenir (bu sırada iptal yok; süre sınırı
   soketin kendisininki); sınamalar Wine altında bunların çevresinden dolaşır.
@@ -1632,7 +1640,8 @@ Android telefon).
   kalır.
 - Web'de WebSocket'ler: alt protokoller dışında istek başlığı yoktur (tarayıcının `WebSocket`'i almaz), ping'ler
   tarayıcınındır (görünmez, `pingIntervalMillis` kullanılmaz), yalnızca 1000 ve 3000–4999 kapanış kodları, geri
-  basınç yoktur (tarayıcı gönderileni biriktirir). Hiçbir istemci `permessage-deflate` önermez (çekirdeğin sınırı).
+  basınç yoktur (tarayıcı gönderileni biriktirir). macOS'unki dışında hiçbir istemci `permessage-deflate` önermez (çekirdeğin
+  sınırı).
 - Sunucunun gönderdiği olaylar: `HttpTimeout`'tan akışa yalnızca bağlanma süresi uygulanır (bir istek ya da soket
   süresi sessiz bir akışı bitirirdi); `maxReconnectionAttempts` art arda yeniden bağlanmaları sayar, sayı alınan her
   olayda yeniden başlar.

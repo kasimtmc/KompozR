@@ -1500,8 +1500,13 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - `HttpEngine` has no timeouts of a request: KompozR keeps them (no answer within the connect timeout, nothing within
   the socket timeout); its upload progress counts the bytes handed to it.
 - macOS: a response's headers are `NSURLSession`'s dictionary (a header repeated comes once, its values joined with
-  commas), its version is told as HTTP/1.1 whatever was spoken, and the connect timeout is measured as no answer and
-  no upload progress in that time (the session has no timeout of the connection alone).
+  commas; `Set-Cookie`'s are split back into their cookies), its version is told as HTTP/1.1 whatever was spoken,
+  and the connect timeout is measured as no answer and no upload progress in that time (the session has no timeout of
+  the connection alone). The status line's reason
+  isn't given (the code's standard one stands, as in Ktor's Darwin engine); a server that answers nothing within the
+  socket timeout fails with it, connected or not. Where a server doesn't say a body's type for sure (no
+  `Content-Type`, or one the system sniffs), `NSURLSession` holds the head and the first 512 bytes back to sniff it,
+  as a browser does: a slow stream's first bytes come late.
 - A body streamed from the app can't be sent again: a 307 or 308 redirect of such a request fails.
 - Tried on Linux (libcurl) and under Wine (WinHTTP); Windows on CI; macOS compiled only (CI runs its tests); Android's
   two clients not yet on a phone.
@@ -1513,15 +1518,19 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   WinHTTP's WebSocket (Windows); `NSURLSessionWebSocketTask` (macOS); on Android KompozR's own framing over the
   system's `SSLSocket` (the proxy `ProxySelector` gives: an HTTP proxy's `CONNECT` tunnel, or SOCKS; the app's network
   security config's trust; a `ws://` only where that config permits cleartext).
-- `wss://` only unless the request allows `ws://`. No redirect is followed. No extension is offered on any client
-  (no `permessage-deflate`); a subprotocol the server chose must be one the request offered.
+- `wss://` only unless the request allows `ws://`. No redirect is followed. No extension is offered (no
+  `permessage-deflate`), but on macOS `NSURLSessionWebSocketTask` offers its own, which it runs itself where the
+  server takes it; a subprotocol the server chose must be one the request offered.
 - A message is received whole (its fragments joined; none bigger than the request's limit) and sent whole, as one
   frame.
 - Pings: with a ping interval KompozR sends them and fails the connection when a pong doesn't come within the pong
   timeout (15 s unless set). WinHTTP sends its own keep-alive pings at that interval (at least 15 s) and has no pong
   timeout.
+- Windows: WinHTTP checks the server's frames itself (a text's UTF-8 among them); a server breaking them fails the
+  connection with `WsError::Protocol`, its close frame a protocol error's (1002) where one still goes.
 - macOS: the 101's headers are `NSURLSession`'s dictionary (as an HTTP response's); a server breaking the protocol is
-  told as the connection lost (the session doesn't say what it broke).
+  told as the connection lost (the session doesn't say what it broke). The app's close ends the connection as its close
+  frame goes (`cancelWithCloseCode:reason:` ends the task), not once the server's answer has come.
 - Wine's WinHTTP (not Windows'): a ping among a message's fragments, or a ping with a payload, fails the connection,
   its pongs are empty, and the upgrade's answer is waited for on the calling thread (no cancel meanwhile; its timeout
   the socket's own); the tests run around these under Wine.
@@ -1547,7 +1556,7 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   needs the umbrella's `datastore` (kompoz-http's feature `persistent-cookies`); session cookies stay in memory.
 - WebSockets on the web: no request headers but the subprotocols (the browser's `WebSocket` takes none), its own
   pings (unseen, `pingIntervalMillis` not used), close codes 1000 and 3000–4999 only, and no backpressure (the
-  browser buffers what is sent). No client offers `permessage-deflate` (the core's limit).
+  browser buffers what is sent). No client offers `permessage-deflate` but macOS's (the core's limit).
 - Server-sent events: of `HttpTimeout`, only the connect timeout applies to the stream (a request or socket timeout
   would end a quiet stream); `maxReconnectionAttempts` counts reconnections in a row, the count starting again at each
   event received.

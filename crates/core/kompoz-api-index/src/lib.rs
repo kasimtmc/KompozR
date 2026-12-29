@@ -140,6 +140,7 @@
 //! - `icon-core`: an icon of the core set in a `core` theme (`Filled`, `AutoMirrored.Filled`).
 
 pub mod add;
+#[cfg(feature = "crypto")]
 pub mod bridges;
 pub mod compat;
 pub mod dependencies;
@@ -159,7 +160,8 @@ pub mod packages;
 pub mod png;
 pub mod samples;
 /// SHA-256, moved to kompoz-crypto (the updater checks a release's files with it, and an app shouldn't build the
-/// tools' index for it): kept here for one release.
+/// tools' index for it): kept here for one release, with the feature `crypto`.
+#[cfg(feature = "crypto")]
 #[deprecated(note = "SHA-256 moved to kompoz-crypto: use `kompoz_crypto::sha256`")]
 pub mod sha256 {
     pub use kompoz_crypto::sha256::*;
