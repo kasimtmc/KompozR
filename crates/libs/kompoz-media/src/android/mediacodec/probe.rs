@@ -7,9 +7,10 @@
 use super::source::Source;
 use crate::android::ndk_media::{self, TrackFormat};
 use crate::android::wire::headers_bytes;
+use crate::downloads::PlatformHttp;
 use kompoz_media_engine::TrackType;
 use kompoz_media_engine::engine::MediaProber;
-use kompoz_media_engine::http::{HttpResponse, MediaHttp};
+use kompoz_media_engine::http::MediaHttp;
 use kompoz_media_engine::probe::{Budget, ProbeOutcome, completed, lacks, measured_rate, probe_http, probe_source};
 use kompoz_video::container::{Seekable, local_path};
 use std::collections::BTreeMap;
@@ -32,8 +33,8 @@ fn probe(uri: &str, headers: &BTreeMap<String, String>) -> ProbeOutcome {
     let bytes = headers_bytes(headers);
     let lower = uri.get(..8).unwrap_or(uri).to_ascii_lowercase();
     if lower.starts_with("http://") || lower.starts_with("https://") {
-        return match probe_http(Arc::new(JavaHttp), uri, headers) {
-            found if asks_extractor(&found) && rereadable(uri, &bytes) => match Source::open(uri, &bytes) {
+        return match probe_http(Arc::new(PlatformHttp), uri, headers) {
+            found if asks_extractor(&found) && rereadable(uri, headers) => match Source::open(uri, &bytes) {
                 Ok(source) => with_extractor(found, &source),
                 Err(_) => found,
             },
@@ -74,10 +75,11 @@ fn with_extractor(found: ProbeOutcome, source: &Source) -> ProbeOutcome {
 }
 
 /// Whether the extractor can read `url` here and there without downloading it over and over.
-fn rereadable(url: &str, headers: &[u8]) -> bool {
-    match super::http_part(url, headers, 0, 1) {
-        Some((206, total, _)) => total > 0,
-        Some((200, total, _)) => u64::try_from(total).is_ok_and(|t| t <= WITHOUT_RANGES),
+fn rereadable(url: &str, headers: &BTreeMap<String, String>) -> bool {
+    let headers: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+    match PlatformHttp.get_part(url, &headers, 0, 1) {
+        Ok(r) if r.status == 206 => r.total_length.is_some_and(|t| t > 0),
+        Ok(r) if r.status == 200 => r.total_length.is_some_and(|t| t <= WITHOUT_RANGES),
         _ => false,
     }
 }
@@ -104,40 +106,4 @@ fn extracted(source: &Source) -> ProbeOutcome {
         formats[i].frame_rate = measured_rate(times, 1_000);
     }
     ndk_media::media_probe(&formats, container).map_or(ProbeOutcome::Unknown, ProbeOutcome::Known)
-}
-
-/// Java's HttpURLConnection as the probe's client.
-struct JavaHttp;
-
-impl MediaHttp for JavaHttp {
-    fn get(
-        &self,
-        url: &str,
-        headers: &[(String, String)],
-        range: Option<(u64, Option<u64>)>,
-    ) -> Result<HttpResponse, String> {
-        let (first, last) = range.unwrap_or((0, None));
-        self.get_part(url, headers, first, last.map_or(u64::MAX, |l| l.saturating_sub(first).saturating_add(1)))
-    }
-
-    fn get_part(
-        &self,
-        url: &str,
-        headers: &[(String, String)],
-        first: u64,
-        length: u64,
-    ) -> Result<HttpResponse, String> {
-        let headers = headers_bytes(&headers.iter().cloned().collect());
-        let first = i64::try_from(first).map_err(|_| "a range past any media's end".to_string())?;
-        // (no part is as long as this)
-        let length = length.min(1 << 30) as i32;
-        let (status, total, body) =
-            super::http_part(url, &headers, first, length).ok_or_else(|| format!("{url}: no answer"))?;
-        Ok(HttpResponse {
-            status: status.clamp(0, i32::from(u16::MAX)) as u16,
-            body,
-            total_length: u64::try_from(total).ok(),
-            ..HttpResponse::default()
-        })
-    }
 }

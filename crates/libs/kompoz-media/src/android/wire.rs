@@ -21,6 +21,14 @@ pub fn headers_bytes(headers: &BTreeMap<String, String>) -> Vec<u8> {
     texts_bytes(headers.iter().flat_map(|(k, v)| [k.as_str(), v.as_str()]))
 }
 
+/// The headers [`headers_bytes`] wrote, as pairs (what the core HTTP layer sends).
+pub fn headers_of(bytes: &[u8]) -> Vec<(String, String)> {
+    let texts: Vec<String> = bytes.split(|b| *b == 0).map(|t| String::from_utf8_lossy(t).into_owned()).collect();
+    // (each text NUL-ended: the last split is what follows the last NUL, nothing)
+    let texts = &texts[..texts.len().saturating_sub(1)];
+    texts.as_chunks::<2>().0.iter().map(|[k, v]| (k.clone(), v.clone())).collect()
+}
+
 /// (stage 18) Whether an http(s) media is named as an Ogg video (`.ogv`, its query and fragment aside): what the
 /// ExoPlayer engine hands to the MediaCodec engine without reading it first (Media3 reads no Theora).
 pub fn named_ogg_video(uri: &str) -> bool {
@@ -210,6 +218,8 @@ mod tests {
     fn texts_cross_nul_ended() {
         let headers = BTreeMap::from([("Authorization".to_string(), "Bearer x".to_string())]);
         assert_eq!(headers_bytes(&headers), b"Authorization\0Bearer x\0");
+        assert_eq!(headers_of(&headers_bytes(&headers)), vec![("Authorization".to_string(), "Bearer x".to_string())]);
+        assert_eq!(headers_of(b""), vec![]);
         assert_eq!(texts_bytes(["a\0b"]), b"a b\0");
     }
 }

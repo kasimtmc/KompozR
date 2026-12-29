@@ -155,9 +155,9 @@ mod tests {
         assert_eq!(r.total_length, Some(1));
     }
 
-    /// (stage 20) The core HTTP layer's body (the platform's client's) handed over as it arrives: a chunked body of no length,
-    /// its first part before the rest is sent, asked for with no range and the bytes as they are; and a cancel ends
-    /// the transfer.
+    /// (stage 20) The core HTTP layer's body (the platform's client's) handed over as it arrives: a chunked body of no
+    /// length, its first part before the rest is sent, asked for with no range and the bytes as they are; and a
+    /// cancel ends the transfer.
     #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
     #[test]
     fn the_platform_client_streams_a_chunked_body_as_it_arrives() {
