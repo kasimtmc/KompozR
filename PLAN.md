@@ -373,7 +373,12 @@ eklenti olarak — bir resmi masaüstüne, kilit ekranına ya da ikisine, hedefi
 (Linux'ta portalın Wallpaper'ı, Windows'ta IDesktopWallpaper ve LockScreen, macOS'ta NSWorkspace, Android'de
 WallpaperManager); masaüstünde paylaşma ayrı bir eklenti olarak — Windows'ta DataTransferManager, macOS'ta
 NSSharingServicePicker, Android'de paylaşım isteği, Linux'ta ortak paylaşım penceresi olmadığından "yok". Sergi'nin önerdiği başlangıç adları (aşamada kesinleşir): `shell::apps_for`,
-`shell::open_with`, `shell::choose_app_for`, `set_wallpaper(path, WallpaperTarget)`, `share(files)`. *Ses:* AndroidX'siz Android medya oturumu (platform `MediaSession`, `Notification.MediaStyle`,
+`shell::open_with`, `shell::choose_app_for`, `set_wallpaper(path, WallpaperTarget)`, `share(files)`. *Raf'ın
+ekleri* (kullanıcının kararı, 2026-12-30): "birlikte aç"ta uygulamanın kimliği ve "varsayılan yap"; Android'de
+paylaşma bir ya da birçok dosya için FileProvider/content URI'leri ve okuma izniyle; duvar kağıdında Linux'ta KDE
+Plasma, GNOME ve COSMIC (kilit ekranı yalnız destekleyende); "burada terminal aç" ayrı bir masaüstü özelliği olarak
+(xdg-terminal-exec, `$TERMINAL`, masaüstünün varsayılanı; bulunamazsa hata); dört özelliğin her birinde "bu
+platformda var mı" sorgusu, uygulama menü öğesini ona göre gösterir ya da gizler. *Ses:* AndroidX'siz Android medya oturumu (platform `MediaSession`, `Notification.MediaStyle`,
 `mediaPlayback` ön plan hizmeti, kulaklık ve Bluetooth tuşları, kilit ekranı) KompozR'ın kendi MediaCodec motoru için;
 Android'in MediaCodec motorunda ve Linux'ta örnek düzeyinde gerçek boşluksuz geçiş (LAME/Xing gecikme ve dolgu, MP4
 iTunSMPB ve düzenleme listesi) ve isteğe bağlı çapraz geçiş; (ses etiketi okuyucusu yazmasıyla birlikte 20. aşamaya
