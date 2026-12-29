@@ -84,6 +84,66 @@ fn goldens() {
     assert!(failed.is_empty(), "golden files differ: {failed:?} (UPDATE_GOLDEN=1 writes them)");
 }
 
+/// (updater K3) Two files of one Rust module importing the same names of another crate than the prelude's
+/// (`import io.ktor.http.*`'s `ContentType` and `Cookie`, kompoz-http's): nothing at the top level of the one is
+/// defined again by the other — no file has a `use` of its own of them, which rustc would refuse as defined twice
+/// (and which the module's other files would see) — and the names are written by their paths.
+#[test]
+fn two_files_importing_the_same_names_share_a_module() {
+    let mut defined = std::collections::BTreeMap::<String, String>::new();
+    for name in ["ktor_picks.file.kr", "ktor_picks_other.file.kr"] {
+        let text = std::fs::read_to_string(golden_dir().join(name)).expect("a .kr file");
+        let opts = Options {
+            paths: Paths::umbrella(&proc_macro2::Ident::new("kompoz", proc_macro2::Span::call_site())),
+            keyed_calls: true,
+            ..Default::default()
+        };
+        let t = translate(&text, Pos::start(1, 1), &OneSpan::default(), &opts);
+        assert!(t.diagnostics.iter().all(|d| d.severity != Severity::Error), "{name}: {:?}", t.diagnostics);
+        let rust = t.tokens.to_string();
+        assert!(rust.contains(":: kompoz :: http :: ContentType"), "{name}: ContentType by its path:\n{rust}");
+        assert!(
+            rust.contains(":: kompoz :: http :: plugins :: cookies :: Cookie"),
+            "{name}: Cookie by its path:\n{rust}"
+        );
+        let file: syn::File = syn::parse2(t.tokens).expect("Rust items");
+        for item in &file.items {
+            for n in top_level_names(item) {
+                if let Some(other) = defined.insert(n.clone(), name.to_string()) {
+                    panic!("`{n}` is defined by {other} and again by {name}");
+                }
+            }
+        }
+    }
+}
+
+/// The names `item` defines in its module's namespaces (a `use`'s too; `_` none).
+fn top_level_names(item: &syn::Item) -> Vec<String> {
+    fn tree(t: &syn::UseTree, out: &mut Vec<String>) {
+        match t {
+            syn::UseTree::Path(p) => tree(&p.tree, out),
+            syn::UseTree::Name(n) => out.push(n.ident.to_string()),
+            syn::UseTree::Rename(r) if r.rename != "_" => out.push(r.rename.to_string()),
+            syn::UseTree::Group(g) => g.items.iter().for_each(|t| tree(t, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    match item {
+        syn::Item::Use(u) => tree(&u.tree, &mut out),
+        syn::Item::Fn(f) => out.push(f.sig.ident.to_string()),
+        syn::Item::Struct(s) => out.push(s.ident.to_string()),
+        syn::Item::Enum(e) => out.push(e.ident.to_string()),
+        syn::Item::Trait(t) => out.push(t.ident.to_string()),
+        syn::Item::Type(t) => out.push(t.ident.to_string()),
+        syn::Item::Const(c) if c.ident != "_" => out.push(c.ident.to_string()),
+        syn::Item::Static(s) => out.push(s.ident.to_string()),
+        syn::Item::Mod(m) => out.push(m.ident.to_string()),
+        _ => {}
+    }
+    out
+}
+
 /// What a `.kr` file of the workspace becomes, printed (a `.kr` a test's `kompoz_file!` reads: rustc's errors in it
 /// point at the macro's argument, the Rust shows what they are about): `KOTLIN_DUMP=path cargo test -p kompoz-kotlin
 /// --test golden dump -- --ignored --nocapture` (relative to the crate; `kompoz_file!`'s form unless the path ends

@@ -480,9 +480,9 @@ fn ktors_imports_say_which_item_a_name_is() {
     assert_eq!(d, Vec::<String>::new());
     assert!(r.contains("r:::kompoz::media_engine::http::HttpResponse)"), "{r}");
     // (the table's pick, compose-webview-multiplatform's `Cookie`: Ktor's by its wildcard or import by name; an import
-    // by name of the pick's before the wildcard)
+    // by name of the pick's before the wildcard; ((updater K3) written by its path, no `use` of the file's)
     let cookie = "fun c(c: Cookie): Cookie = c\n";
-    let http = "use::kompoz::http::Cookie;";
+    let http = "c:::kompoz::http::plugins::cookies::Cookie)->::kompoz::http::plugins::cookies::Cookie";
     assert!(!rust(cookie).0.contains(http));
     for import in ["io.ktor.http.*", "io.ktor.http.Cookie"] {
         let (r, d) = rust(&format!("import {import}\n{cookie}"));

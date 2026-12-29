@@ -1,5 +1,3 @@
-#[allow(unused_imports)]
-use ::kompoz::http::ContentType;
 ::kompoz::__kompoz_feature_json!("Json");
 ::kompoz::__kompoz_feature_http!("header");
 ::kompoz::__kompoz_feature_json!("buildJsonObject");

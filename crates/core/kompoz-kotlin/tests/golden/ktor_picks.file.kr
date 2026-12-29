@@ -1,0 +1,14 @@
+package golden
+
+import io.ktor.http.*
+
+// (updater K3) Ktor's `ContentType` and `Cookie` by `import io.ktor.http.*`, kompoz-http's where the prelude's are
+// the UI's and the web view's: written by their paths (`::kompoz::http::ContentType`), no `use` of the file's own —
+// another file of the module importing them too (ktor_picks_other.file.kr) compiles beside it.
+fun jsonType(): ContentType = ContentType.Application.Json
+
+fun withCharset(t: ContentType): ContentType = t.withParameter("charset", "UTF-8")
+
+fun parsedType(text: String): ContentType? = ContentType.parse(text)
+
+fun kept(cookie: Cookie): Cookie = cookie

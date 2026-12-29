@@ -1,0 +1,11 @@
+package golden
+
+import io.ktor.http.*
+
+// (updater K3) A second file of ktor_picks.file.kr's module importing the same names: nothing of either is defined
+// twice, and this one reads the other's `jsonType()`.
+fun formType(): ContentType = ContentType.Application.FormUrlEncoded
+
+fun jsonCharset(): String? = jsonType().withParameter("charset", "UTF-8").charset()
+
+fun keptOrNull(cookie: Cookie?): Cookie? = cookie
