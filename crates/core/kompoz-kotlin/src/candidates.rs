@@ -29,6 +29,10 @@
 //! fragment's `outside` records), in the packages it declares (`com.example.charts`; a module's own,
 //! `com.example.charts.axis`, where it declares one: [`Candidate::module`]).
 //!
+//! (stage 20 K2) A file's import by name says which candidate it means; so may its wildcard imports
+//! ([`Candidates::by_wildcard`]): Ktor's packages (`import io.ktor.client.statement.*`) kompoz-http's, before the
+//! default, and one of KompozR's packages its crate's where none is the default.
+//!
 //! A Material icon's name is never one (`Icons.Filled.Image`, a member: [`icon_only`]), nor a method's or a
 //! variant's (`MenuScope::Item`: the table's `none` names have no candidate).
 
@@ -94,6 +98,33 @@ impl Candidates {
         self.present().find(|c| c.has(item))
     }
 
+    /// (stage 20 K2) The one the file's wildcard imports mean, where the name isn't imported by itself (that import
+    /// says which): the one of the crate that answers an original library's package a wildcard names (Ktor's
+    /// `import io.ktor.client.statement.*`, kompoz-http's `HttpResponse`) before the default, as Kotlin's wildcard
+    /// import comes before its default imports — Ktor's `Cookie` with `import io.ktor.http.*`, the prelude's
+    /// compose-webview-multiplatform's without it —; else, where none is the default, the one whose package a
+    /// wildcard of KompozR's (or another library's) names (`import dev.kompozr.media.engine.*`, its `MediaInfo`).
+    /// A wildcard of KompozR's doesn't come before the default: its packages are one per crate, each with many more
+    /// names than one of Compose's, and the umbrella's table decides between them as Compose's packages do. None:
+    /// no such wildcard, or several candidates' (the bare name still the generator's error, Kotlin's ambiguity).
+    pub fn by_wildcard(&self, wildcards: &Wildcards) -> Option<&Candidate> {
+        let answered: Vec<&Candidate> = self.present().filter(|c| wildcards.answered.contains(&c.krate)).collect();
+        if !answered.is_empty() {
+            return match answered[..] {
+                [one] => Some(one),
+                _ => None,
+            };
+        }
+        if self.default().is_some() {
+            return None;
+        }
+        let named: Vec<&Candidate> = self.present().filter(|c| wildcards.packages.contains(&c.package())).collect();
+        match named[..] {
+            [one] => Some(one),
+            _ => None,
+        }
+    }
+
     /// The generator's error of the name written alone where it is [`ambiguous`](Candidates::ambiguous): "`MediaInfo`
     /// is more than one item's name in KompozR: import the one meant, `import dev.kompozr.media.engine.MediaInfo` or
     /// `import dev.kompozr.ui.MediaInfo`". (The language server knows the error by this text, and offers each import
@@ -109,6 +140,40 @@ impl Candidates {
             self.name,
             first.join(", ")
         ))
+    }
+}
+
+/// (stage 20 K2) What a file's wildcard imports name, as they choose among a name's candidates
+/// ([`Candidates::by_wildcard`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Wildcards {
+    /// The packages of KompozR's and the other libraries' a wildcard names (`dev.kompozr.media.engine`,
+    /// `dev.kompozr.media.engine.streaming`, `com.example.charts`), as written.
+    pub packages: Vec<String>,
+    /// The crates that answer an original library's packages a wildcard names (`import io.ktor.http.*`:
+    /// `kompoz_http`; [`crate::names::answered_crate`]).
+    pub answered: Vec<&'static str>,
+}
+
+impl Wildcards {
+    /// Those of a file's imports.
+    pub fn of(imports: &[crate::ast::Import]) -> Self {
+        let mut out = Wildcards::default();
+        for import in imports.iter().filter(|i| i.star) {
+            let package = import.path.dotted();
+            if let Some(krate) = crate::names::answered_crate(&package) {
+                if !out.answered.contains(&krate) {
+                    out.answered.push(krate);
+                }
+            } else {
+                out.packages.push(package);
+            }
+        }
+        out
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.packages.is_empty() && self.answered.is_empty()
     }
 }
 
@@ -275,10 +340,17 @@ mod tests {
         ix.add(
             "kompoz-kotlin-index 1\ncrate\tkompoz_media_engine\n\
              package\tMediaInfo\noutside\tMediaInfo\tengine\npackage\tContainer\noutside\tContainer\tstreaming\n\
-             outside\tContainer\tsoftware_video::demux\n",
+             outside\tContainer\tsoftware_video::demux\npackage\tHttpResponse\noutside\tHttpResponse\thttp\n",
             false,
         )
         .unwrap();
+        ix.add(
+            "kompoz-kotlin-index 1\ncrate\tkompoz_http\npackage\tHttpResponse\noutside\tHttpResponse\t\n\
+             package\tCookie\n",
+            false,
+        )
+        .unwrap();
+        ix.add("kompoz-kotlin-index 1\ncrate\tkompoz_webview\npackage\tCookie\n", false).unwrap();
         ix.add("kompoz-kotlin-index 1\ncrate\tkompoz_material_icons_extended\npackage\tImage\npackage\tIcons\n", false)
             .unwrap();
         ix.add(
@@ -301,7 +373,7 @@ mod tests {
              library\tkompoz_material3\tmaterial3\tmaterial3\t1\n\
              library\tkompoz_material3_adaptive\tmaterial3-adaptive\tmaterial3-adaptive\t1\n\
              library\tkompoz_material_icons_extended\ticons\ticons\t1\n\
-             pick\tImage\tkompoz_foundation\n\
+             pick\tImage\tkompoz_foundation\npick\tCookie\tkompoz_webview\n\
              catalog\tImage\tkompoz_coil\ncatalog\tImage\tkompoz_foundation\n\
              catalog\tImage\tkompoz_material_icons_extended\ncatalog\tAsyncImage\tkompoz_coil\n",
             true,
@@ -366,6 +438,44 @@ mod tests {
             assert_eq!(said("Insets"), [] as [&str; 0]);
             assert_eq!(said("Nothing"), [] as [&str; 0]);
             assert!(names().contains(&"AsyncImage") && names().contains(&"Column"));
+        });
+    }
+
+    /// (stage 20 K2) A wildcard import says which: one of Ktor's packages kompoz-http's, before the default too; one
+    /// of KompozR's packages its crate's, where none is the default; several, or none, nothing.
+    #[test]
+    fn a_wildcard_import_says_which() {
+        crate::index::with_index(index(), || {
+            let w = |packages: &[&str], answered: &[&'static str]| Wildcards {
+                packages: packages.iter().map(|p| p.to_string()).collect(),
+                answered: answered.to_vec(),
+            };
+            let chosen = |name: &str, w: &Wildcards| of(name).by_wildcard(w).map(|c| c.import(name));
+            assert_eq!(crate::names::answered_crate("io.ktor.client.statement"), Some("kompoz_http"));
+            assert_eq!(crate::names::answered_crate("io.ktor.http"), Some("kompoz_http"));
+            assert_eq!(crate::names::answered_crate("io.ktor.server.routing"), None);
+            assert_eq!(crate::names::answered_crate("io.ktor.utilsx"), None);
+            assert_eq!(crate::names::answered_crate("dev.kompozr.http"), None);
+            // (none: the bare name the error still)
+            assert!(of("HttpResponse").ambiguous);
+            assert_eq!(chosen("HttpResponse", &w(&[], &[])), None);
+            // (Ktor's: kompoz-http's, before the table's pick too)
+            let ktor = w(&[], &["kompoz_http"]);
+            assert_eq!(chosen("HttpResponse", &ktor).as_deref(), Some("dev.kompozr.http.HttpResponse"));
+            assert_eq!(chosen("Cookie", &ktor).as_deref(), Some("dev.kompozr.http.Cookie"));
+            assert_eq!(chosen("MediaInfo", &ktor), None);
+            // (KompozR's package: where none is the default)
+            let engine = w(&["dev.kompozr.media.engine"], &[]);
+            assert_eq!(chosen("HttpResponse", &engine).as_deref(), Some("dev.kompozr.media.engine.HttpResponse"));
+            assert_eq!(chosen("Cookie", &w(&["dev.kompozr.http"], &[])), None);
+            assert_eq!(chosen("HttpResponse", &w(&["dev.kompozr.media.engine", "dev.kompozr.http"], &[])), None);
+            // (a crate's package that has the name only by its modules: not by the package's wildcard)
+            assert_eq!(chosen("Container", &engine), None);
+            let streaming = w(&["dev.kompozr.media.engine.streaming"], &[]);
+            assert_eq!(
+                chosen("Container", &streaming).as_deref(),
+                Some("dev.kompozr.media.engine.streaming.Container")
+            );
         });
     }
 }

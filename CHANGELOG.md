@@ -5,6 +5,21 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The Kotlin syntax: Ktor's imports say which item a name is, and so do wildcards (stage 20, updater K2)
+
+- Ktor's own packages (`io.ktor.client`, `io.ktor.http`, `io.ktor.websocket`, `io.ktor.sse`, `io.ktor.serialization`,
+  `io.ktor.utils.io`, `io.ktor.util` and the packages under them) are kompoz-http's, accepted as written: a wildcard
+  (`import io.ktor.client.statement.*`) or an import by name (`import io.ktor.client.statement.HttpResponse`, an
+  error before) makes a name another library has too kompoz-http's. `HttpResponse` with the media engine (its own
+  HTTP answer) no longer fails kompoz-http's samples with every library on; `Cookie` and `ContentType` are Ktor's
+  with `import io.ktor.http.*`, the prelude's (compose-webview-multiplatform's, the UI's autofill type) without it.
+- A wildcard of a KompozR package says which of several items outside the prelude a name is, where nothing else
+  does (`import dev.kompozr.media.engine.*`: its `MediaInfo`); it doesn't override the prelude's choice. An import
+  by name comes first, as in Kotlin. A name imported by its crate's package whose item is in a module
+  (`import dev.kompozr.media.engine.HttpResponse`) is written by that path.
+- The original libraries' packages are one table with how each is read (KompozR's import named, or answered as
+  written); kompoz-http's `transfers.kr` sample imports `io.ktor.client.plugins.*` (`onDownload`, `onUpload`).
+
 ### kompoz-http: WebSockets, Ktor's API over each platform's own client (stage 20, updater H4)
 
 - The `WebSockets` plugin (`ping_interval_millis`, `max_frame_size`, `content_converter`) and its calls:

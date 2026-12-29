@@ -54,6 +54,7 @@ pub(crate) fn check(
     let mut gated: Vec<(String, Loc, &'static str)> = Vec::new();
     let mut uses = Vec::new();
     names_in(tokens, &mut uses);
+    let wildcards = crate::candidates::Wildcards::of(&file.imports);
     for (name, loc) in uses {
         if own.contains(name.as_str()) || declared(&name) || !seen.insert(name.clone()) {
             continue;
@@ -68,7 +69,7 @@ pub(crate) fn check(
         let absent = crate::index::absent_library(&name).filter(|l| !icon(l.library) && !kotlins);
         if absent.is_none()
             && !kotlins
-            && let Some(message) = several(&name, file)
+            && let Some(message) = several(&name, file, &wildcards)
         {
             diags.push(Diagnostic::error(loc, message));
             continue;
@@ -130,8 +131,9 @@ pub(crate) fn check(
 /// "`MediaInfo` is more than one item's name in KompozR: import the one meant, `import dev.kompozr.media.engine.
 /// MediaInfo` or `import dev.kompozr.ui.MediaInfo`" —, where rustc would say only that it isn't found. A member's name
 /// is never one (`with(TextFieldDefaults) { Container(…) }`: the receiver's), nor a name one item has; one of the
-/// types' constructors (media-engine's `MediaInfo(…)`, its `new`) leaves the type's name as it is.
-fn several(name: &str, file: &File) -> Option<String> {
+/// types' constructors (media-engine's `MediaInfo(…)`, its `new`) leaves the type's name as it is. (stage 20 K2) A
+/// wildcard import may say which too ([`crate::candidates::Candidates::by_wildcard`]).
+fn several(name: &str, file: &File, wildcards: &crate::candidates::Wildcards) -> Option<String> {
     if !name.starts_with(|c: char| c.is_ascii_uppercase()) {
         return None;
     }
@@ -141,8 +143,13 @@ fn several(name: &str, file: &File) -> Option<String> {
     if file.imports.iter().any(imported) || crate::index::lookup(name).iter().any(member) {
         return None;
     }
-    // (the candidates and their order: [`crate::candidates`], the language server's too)
-    crate::candidates::of(name).several()
+    // (the candidates and their order: [`crate::candidates`], the language server's too; (stage 20 K2) one a
+    // wildcard import names, `import io.ktor.client.statement.*` or `import dev.kompozr.media.engine.*`, is meant)
+    let candidates = crate::candidates::of(name);
+    if candidates.by_wildcard(wildcards).is_some() {
+        return None;
+    }
+    candidates.several()
 }
 
 /// The names Kotlin imports into every file (`kotlin.*`, `kotlin.collections.*`, `kotlin.ranges.*`, …) that a
@@ -548,7 +555,7 @@ fn declared_in(tokens: &[Token], out: &mut BTreeSet<String>) {
 
 /// The names the text uses: not a member's (after `.`, `?.`, `::`), not in an `import` or `package` line; a string
 /// template's too.
-fn names_in(tokens: &[Token], out: &mut Vec<(String, Loc)>) {
+pub(crate) fn names_in(tokens: &[Token], out: &mut Vec<(String, Loc)>) {
     let mut header = false;
     for k in 0..tokens.len() {
         let t = &tokens[k];

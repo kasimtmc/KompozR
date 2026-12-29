@@ -252,7 +252,9 @@ fn jvm_imports(tokens: &[Token]) -> Imports {
             .then(|| tokens.get(j + 1).filter(|t| t.is_ident()).map(|t| t.text.clone()))
             .flatten();
         if tokens.get(j).is_some_and(|t| t.is_op(".")) && tokens.get(j + 1).is_some_and(|t| t.is_op("*")) {
-            stars.extend(crate::names::crate_of(&path.join(".")));
+            // ((stage 20 K2) an original library's package its crate answers is that crate's, `io.ktor.http.*`)
+            let package = path.join(".");
+            stars.extend(crate::names::crate_of(&package).or_else(|| crate::names::answered_crate(&package)));
         } else if let Some(last) = path.last() {
             let name = alias.unwrap_or_else(|| last.to_string());
             names.push(name.clone());

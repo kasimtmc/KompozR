@@ -436,3 +436,65 @@ fn types_by_their_module_paths_whether_the_prelude_reaches_them_or_not() {
     assert_eq!(d.len(), 1, "{d:?}");
     assert!(d[0].contains("`import dev.kompozr.ui.input.PointerEventType`"), "{d:?}");
 }
+
+/// (stage 20 K2) Ktor's own imports, which kompoz-http answers as written: a name another library has too
+/// (`HttpResponse`, the media engine's own HTTP answer beside Ktor's) is kompoz-http's by a wildcard of Ktor's package
+/// or by its import by name, and still the error naming the imports without one; a wildcard of KompozR's package says
+/// which where nothing else does. A name the umbrella's table picks another library's item of (`Cookie`,
+/// compose-webview-multiplatform's) is kompoz-http's by a Ktor wildcard too, an import by name coming before it.
+#[test]
+fn ktors_imports_say_which_item_a_name_is() {
+    let rust = |text: &str| {
+        let opts = Options {
+            paths: kompoz_kotlin::Paths::umbrella(&proc_macro2::Ident::new("kompoz", proc_macro2::Span::call_site())),
+            ..Default::default()
+        };
+        let t = translate(text, Pos::start(1, 1), &OneSpan::default(), &opts);
+        let d: Vec<String> = t.diagnostics.iter().map(|d| format!("{}: {}", d.loc.start, d.message)).collect();
+        (t.tokens.to_string().replace(' ', ""), d)
+    };
+    let answer = "fun f(r: HttpResponse): HttpResponse = r\n";
+    // (no import: the error, naming the imports)
+    let (_, d) = rust(answer);
+    assert_eq!(
+        d,
+        ["1:10: `HttpResponse` is more than one item's name in KompozR: import the one meant, \
+          `import dev.kompozr.http.HttpResponse` or `import dev.kompozr.media.engine.HttpResponse`"]
+    );
+    // (Ktor's wildcards — the package Ktor has it in, and another of Ktor's — and its import by name)
+    for import in ["io.ktor.client.statement.*", "io.ktor.client.*", "io.ktor.client.statement.HttpResponse"] {
+        let (r, d) = rust(&format!("import {import}\n{answer}"));
+        assert_eq!(d, Vec::<String>::new(), "{import}");
+        assert!(r.contains("r:::kompoz::http::HttpResponse)->::kompoz::http::HttpResponse"), "{import}: {r}");
+    }
+    // (a wildcard of KompozR's package: the one it has; Ktor's before it)
+    let (r, d) = rust(&format!("import dev.kompozr.media.engine.*\n{answer}"));
+    assert_eq!(d, Vec::<String>::new());
+    assert!(r.contains("r:::kompoz::media_engine::http::HttpResponse)"), "{r}");
+    let (r, d) = rust(&format!("import dev.kompozr.media.engine.*\nimport io.ktor.client.statement.*\n{answer}"));
+    assert_eq!(d, Vec::<String>::new());
+    assert!(r.contains("r:::kompoz::http::HttpResponse)"), "{r}");
+    // (an import by name before a wildcard)
+    let (r, d) =
+        rust(&format!("import io.ktor.client.statement.*\nimport dev.kompozr.media.engine.HttpResponse\n{answer}"));
+    assert_eq!(d, Vec::<String>::new());
+    assert!(r.contains("r:::kompoz::media_engine::http::HttpResponse)"), "{r}");
+    // (the table's pick, compose-webview-multiplatform's `Cookie`: Ktor's by its wildcard or import by name; an import
+    // by name of the pick's before the wildcard)
+    let cookie = "fun c(c: Cookie): Cookie = c\n";
+    let http = "use::kompoz::http::Cookie;";
+    assert!(!rust(cookie).0.contains(http));
+    for import in ["io.ktor.http.*", "io.ktor.http.Cookie"] {
+        let (r, d) = rust(&format!("import {import}\n{cookie}"));
+        assert_eq!(d, Vec::<String>::new(), "{import}");
+        assert!(r.contains(http), "{import}: {r}");
+    }
+    let (r, d) = rust(&format!("import io.ktor.http.*\nimport dev.kompozr.webview.Cookie\n{cookie}"));
+    assert_eq!(d, Vec::<String>::new());
+    assert!(!r.contains(http), "{r}");
+    // (Ktor's imports are accepted as written, a name kompoz-http hasn't too, as kotlinx.serialization's are)
+    let d = diagnose(
+        "import io.ktor.client.engine.cio.CIO\nimport io.ktor.http.ContentType\nimport io.ktor.utils.io.*\nfun f() {}\n",
+    );
+    assert_eq!(d, Vec::<String>::new());
+}
