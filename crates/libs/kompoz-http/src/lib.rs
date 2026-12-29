@@ -26,6 +26,8 @@
 //! - **plugins**: `HttpTimeout`, `ContentNegotiation` (kompoz-json), `UserAgent`, `DefaultRequest`,
 //!   `HttpRequestRetry`, `HttpRedirect` (installed by default), `Logging`, `HttpCallValidator`; a plugin of the app's
 //!   own implements [`HttpClientPlugin`] on the pipeline's hooks ([`PluginInstaller`]);
+//! - **server-sent events**: [`sse`] (`SSE`, `client.sse(url, |session| …)`, the WHATWG parser, reconnection with
+//!   `Last-Event-ID`, typed events);
 //! - **failures**: [`HttpException`], Ktor's exceptions (`ClientRequestException` … `HttpRequestTimeoutException`).
 //!
 //! What KompozR adds: HTTPS only unless the config sets `allow_insecure_http` (a device on the LAN); the futures
@@ -49,6 +51,7 @@ mod plugin;
 pub mod plugins;
 mod request;
 mod response;
+pub mod sse;
 mod status;
 mod timer;
 mod url;
@@ -111,6 +114,7 @@ pub mod prelude {
     pub use crate::plugins::timeout::HttpTimeout;
     pub use crate::plugins::user_agent::UserAgent;
     pub use crate::plugins::validator::HttpCallValidator;
+    pub use crate::sse::{ClientSSESession, SSE, ServerSentEvent, TypedServerSentEvent};
     pub use crate::{
         ByteReadChannel, ContentType, ContentTypeApplication, ContentTypeImage, ContentTypeMultiPart, ContentTypeText,
         FormDataContent, Headers, HttpClient, HttpClientConfig, HttpException, HttpHeaders, HttpMethod,

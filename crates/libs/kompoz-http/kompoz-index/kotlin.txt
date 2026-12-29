@@ -113,6 +113,10 @@ param	0	0	SerializationException	none		0
 item	ServerResponse	ServerResponse	Variant	exception	HttpException		None	HttpException	
 param	0	0	Box<HttpResponse>	none		0
 item	SocketTimeout	SocketTimeout	Variant	exception	HttpException		None	HttpException	
+item	SseClient	SseClient	Variant	exception	HttpException		None	HttpException	
+param	response	response	Option<Box<HttpResponse>>	none		0
+param	cause	cause	Option<Box<HttpException>>	none		0
+param	message	message	Option<String>	none		0
 item	State	State	Variant	plugin	RequestPhase		None	RequestPhase	
 item	TIMEOUT	TIMEOUT	Value	request			None	AttributeKey<HttpTimeoutConfig>	
 item	Text	Text	Variant	content	Body		None	Body	
@@ -164,6 +168,8 @@ item	apply	apply	Method	request	HttpRequestBuilder		RefMut	&mut Self
 param	block	block	impl FnOnce(&mut HttpRequestBuilder)	none		0	FnOnce	1	&mut HttpRequestBuilder	()	HttpRequestBuilder	0	0
 item	apply	apply	Method	request	HttpStatement		Value	HttpStatement	
 param	block	block	impl FnOnce(&mut HttpRequestBuilder)	none		0	FnOnce	1	&mut HttpRequestBuilder	()	HttpRequestBuilder	0	0
+item	apply	apply	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
+param	block	block	impl FnOnce(&mut HttpRequestBuilder)	none		0	FnOnce	1	&mut HttpRequestBuilder	()	HttpRequestBuilder	0	0
 item	applyTo	apply_to	Method	request		UrlArg	Value	()	
 param	builder	builder	&mut HttpRequestBuilder	none		0
 field	attributes	attributes	plugins::default_request	DefaultRequestBuilder	Attributes
@@ -174,7 +180,12 @@ item	availableForRead	available_for_read	Method	channel	ByteReadChannel		Ref	usi
 item	basicAuth	basic_auth	Method	request	HttpRequestBuilder		RefMut	&mut Self	
 param	username	username	&str	none		0
 param	password	password	&str	none		0
+item	basicAuth	basic_auth	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
+param	username	username	&str	none		0
+param	password	password	&str	none		0
 item	bearerAuth	bearer_auth	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	token	token	&str	none		0
+item	bearerAuth	bearer_auth	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
 param	token	token	&str	none		0
 item	body	body	Method	request	HttpRequestBuilder		Ref	&Body	
 field	body	body	request	HttpRequestData	OutgoingContent
@@ -209,6 +220,11 @@ item	client	client	Method	response	HttpResponse		Ref	&HttpClient
 item	close	close	Method	channel	ByteWriter		Value	()	
 item	close	close	Method	client	HttpClient		Ref	()	
 item	close	close	Method	engine		HttpClientEngine	Ref	()	REACHABLE
+item	close	close	Method	sse::session	ClientSSESession		Ref	()	
+item	collect	collect	Method	sse::session	SseIncoming		Value	Result<(), HttpException>	SUSPEND
+param	action	action	impl FnMut(ServerSentEvent)	none		0	FnMut	1	ServerSentEvent	()		0	0
+item	comments	comments	Property	sse::event	ServerSentEvent		Ref	Option<String>	
+field	comments	comments	sse::event	TypedServerSentEvent	Option<String>
 item	computeIfAbsent	compute_if_absent	Method	attributes	Attributes		RefMut	&T	
 param	key	key	AttributeKey<T>	none		0
 param	make	make	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
@@ -243,6 +259,8 @@ item	copyTo	copy_to	Method	channel	ByteReadChannel		RefMut	Result<u64, HttpExcep
 param	out	out	&mut dyn std::io::Write	none		0
 item	createOrDefault	create_or_default	Function	url	URLProtocol		None	URLProtocol	
 param	name	name	&str	none		0
+item	data	data	Property	sse::event	ServerSentEvent		Ref	Option<String>	
+field	data	data	sse::event	TypedServerSentEvent	Option<T>
 item	decodeJson	decode_json	Method	response	TypeTarget		Ref	Result<Box<dyn Any>, kompoz_json::SerializationException>	
 param	json	json	&kompoz_json::Json	none		0
 param	text	text	&str	none		0
@@ -269,6 +287,10 @@ param	url	url	impl UrlArg	none		0
 field	description	description	status	HttpStatusCode	Cow<'static, str>
 item	description	description	Method	status	HttpStatusCode		Ref	HttpStatusCode	
 param	value	value	impl Into<Cow<'static, str>>	none		0
+item	deserialize	deserialize	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
+param	deserializer	deserializer	impl Fn(&TypeTarget, &str) -> Result<Box<dyn Any>, HttpException> + Send + Sync + 'static	none		0	Fn	2	&TypeTarget	&str	Result<Box<dyn Any>, HttpException>		0	0
+item	deserialize	deserialize	Method	sse::session	ClientSSESession		Ref	Result<Option<T>, HttpException>	TURBOFISH
+param	data	data	Option<&str>	none		0
 item	discard	discard	Method	channel	ByteReadChannel		RefMut	Result<u64, HttpException>	SUSPEND
 param	max	max	u64	none		0
 item	empty	empty	Function	channel	ByteReadChannel		None	ByteReadChannel	
@@ -293,12 +315,16 @@ field	encodedQuery	encoded_query	url	Url	String
 item	engine	engine	Method	client	HttpClient		Ref	&Arc<dyn HttpClientEngine>	
 item	escapeIfNeeded	escape_if_needed	Function	content_type			None	Cow<'_, str>	
 param	value	value	&str	none		0
+item	event	event	Property	sse::event	ServerSentEvent		Ref	Option<String>	
+field	event	event	sse::event	TypedServerSentEvent	Option<String>
 item	execute	execute	Method	engine		HttpClientEngine	Ref	LocalBoxFuture<'static, Result<HttpResponseData, HttpException>>	REACHABLE|SUSPEND
 param	request	request	HttpRequestData	none		0
 item	execute	execute	Method	plugin	Sender		Ref	LocalBoxFuture<'static, Result<HttpResponse, HttpException>>	SUSPEND
 param	request	request	HttpRequestBuilder	none		0
 item	execute	execute	Method	request	HttpStatement		Value	Result<R, HttpException>	SUSPEND
 param	block	block	impl FnOnce(HttpResponse) -> Fut	none		0	FnOnce	1	HttpResponse	Result<R, HttpException>		1	0
+item	execute	execute	Method	sse	SseSessionBuilder		Value	Result<R, HttpException>	REACHABLE|SUSPEND
+param	block	block	impl FnOnce(ClientSSESession) -> Fut	none		0	FnOnce	1	ClientSSESession	Result<R, HttpException>		1	0
 item	expectSuccess	expect_success	Method	client	HttpClient		Ref	bool	
 item	expectSuccess	expect_success	Property	client	HttpClientConfig		Ref	bool	SETTER
 item	expectSuccess	expect_success	Method	plugin	PluginInstaller		Ref	bool	
@@ -350,6 +376,9 @@ param	name	name	&str	none		0
 param	value	value	impl fmt::Display	none		0
 item	header	header	Method	request	HttpRequestData		Ref	Option<String>	
 param	name	name	&str	none		0
+item	header	header	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
+param	name	name	&str	none		0
+param	value	value	impl fmt::Display	none		0
 field	headers	headers	engine::mock	MockResponse	Headers
 item	headers	headers	Method	forms	PartData		Ref	&Headers	
 item	headers	headers	Function	headers			None	Headers	
@@ -374,6 +403,9 @@ item	hostWithPort	host_with_port	Method	url	Url		Ref	String
 item	httpResponseValidator	http_response_validator	Method	plugins::validator	HttpClientConfig		RefMut	()	REACHABLE
 param	block	block	impl FnOnce(&mut HttpCallValidatorConfig)	none		0	FnOnce	1	&mut HttpCallValidatorConfig	()	HttpCallValidatorConfig	0	0
 field	httpsOnly	https_only	request	HttpRequestData	bool
+item	id	id	Property	sse::event	ServerSentEvent		Ref	Option<String>	
+field	id	id	sse::event	TypedServerSentEvent	Option<String>
+item	incoming	incoming	Method	sse::session	ClientSSESession		Ref	SseIncoming	
 item	install	install	Method	client	HttpClientConfig		RefMut	()	
 param	plugin	plugin	P	none		0
 param	configure	configure	impl FnOnce(&mut P::Config)	none		0	FnOnce	1	&mut P::Config	()	Config	0	0
@@ -384,13 +416,16 @@ item	intoBody	into_body	Method	content		IntoBody	Value	Body
 item	intoChannel	into_channel	Method	engine::mock		MockContent	Value	ByteReadChannel	REACHABLE
 item	isCancelled	is_cancelled	Method	request	CancelToken		Ref	bool	
 item	isClosed	is_closed	Method	client	HttpClient		Ref	bool	
+item	isClosed	is_closed	Method	sse::session	ClientSSESession		Ref	bool	
 item	isClosedForRead	is_closed_for_read	Method	channel	ByteReadChannel		Ref	bool	
+item	isCommentsEvent	is_comments_event	Method	sse::event	ServerSentEvent		Ref	bool	
 item	isEmpty	is_empty	Method	content	OutgoingContent		Ref	bool	
 item	isInstalled	is_installed	Method	client	HttpClientConfig		Ref	bool	
 param	_plugin	plugin	&P	none		0
 item	isReaderGone	is_reader_gone	Method	channel	ByteWriter		Ref	bool	
 item	isRelative	is_relative	Method	url	URLBuilder		Ref	bool	
 item	isRepeatable	is_repeatable	Method	content	OutgoingContent		Ref	bool	
+item	isRetryEvent	is_retry_event	Method	sse::event	ServerSentEvent		Ref	bool	
 item	isSaved	is_saved	Method	response	HttpResponse		Ref	bool	
 item	isSecure	is_secure	Method	url	URLProtocol		Ref	bool	
 item	isSuccess	is_success	Method	status	HttpStatusCode		Ref	bool	
@@ -401,6 +436,8 @@ item	isWebsocket	is_websocket	Method	url	URLProtocol		Ref	bool
 field	json	json	plugins::content_negotiation	ContentConverterRegistration	Json
 item	json	json	Method	plugins::content_negotiation	ContentNegotiationConfig		RefMut	&mut Self	REACHABLE
 param	json	json	Json	none		0
+item	json	json	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
+param	json	json	kompoz_json::Json	none		0
 item	jsonFor	json_for	Method	plugins::content_negotiation	ContentNegotiationConfig		RefMut	&mut Self	REACHABLE
 param	json	json	Json	none		0
 param	content_type	contentType	ContentType	none		0
@@ -416,6 +453,7 @@ item	matches	matches	Method	content_type	ContentType		Ref	bool
 param	pattern	pattern	&ContentType	none		0
 item	matchesStr	matches_str	Method	content_type	ContentType		Ref	bool	
 param	value	value	&str	none		0
+item	maxReconnectionAttempts	max_reconnection_attempts	Property	sse	SSEConfig		Ref	u32	REACHABLE|SETTER
 field	maxRedirects	max_redirects	request	HttpRequestData	u32
 field	maxRetries	max_retries	plugins::retry	HttpRequestRetryConfig	u32
 field	method	method	request	HttpRequest	HttpMethod
@@ -444,7 +482,20 @@ item	new	new	Function	response	HttpResponseData		None	HttpResponseData
 param	status	status	HttpStatusCode	none		0
 param	headers	headers	Headers	none		0
 param	body	body	ByteReadChannel	none		0
+item	new	new	Function	sse::event	ServerSentEvent		None	ServerSentEvent	
+param	data	data	Option<String>	none		0
+param	event	event	Option<String>	none		0
+param	id	id	Option<String>	none		0
+param	retry	retry	Option<u64>	none		0
+param	comments	comments	Option<String>	none		0
+item	new	new	Function	sse::event	TypedServerSentEvent		None	TypedServerSentEvent<T>	
+param	data	data	Option<T>	none		0
+param	event	event	Option<String>	none		0
+param	id	id	Option<String>	none		0
+param	retry	retry	Option<u64>	none		0
+param	comments	comments	Option<String>	none		0
 item	new	new	Function	url	URLBuilder		None	URLBuilder	
+item	next	next	Method	sse::session	SseIncoming		RefMut	Option<ServerSentEvent>	SUSPEND
 item	noRetry	no_retry	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
 item	of	of	Function	engine::mock	MockEngine		None	MockEngine	REACHABLE
 param	config	config	MockEngineConfig	none		0
@@ -479,6 +530,9 @@ param	url	url	impl UrlArg	none		0
 item	parameter	parameter	Method	content_type	ContentType		Ref	Option<&str>	
 param	name	name	&str	none		0
 item	parameter	parameter	Method	request	HttpRequestBuilder		RefMut	&mut Self	
+param	name	name	&str	none		0
+param	value	value	impl fmt::Display	none		0
+item	parameter	parameter	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
 param	name	name	&str	none		0
 param	value	value	impl fmt::Display	none		0
 item	parameter	parameter	Method	url	URLBuilder		RefMut	&mut Self	
@@ -545,6 +599,9 @@ item	readFully	read_fully	Method	channel	ByteReadChannel		RefMut	Result<(), Http
 param	buffer	buffer	&mut [u8]	none		0
 item	readRemaining	read_remaining	Method	channel	ByteReadChannel		RefMut	Result<Vec<u8>, HttpException>	SUSPEND
 param	limit	limit	usize	none		0
+item	reconnectionTime	reconnection_time	Property	sse	SSEConfig		Ref	std::time::Duration	REACHABLE|SETTER
+item	reconnectionTime	reconnection_time	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
+param	time	time	std::time::Duration	none		0
 field	registrations	registrations	plugins::content_negotiation	ContentNegotiationConfig	Vec<ContentConverterRegistration>
 item	remove	remove	Method	attributes	Attributes		RefMut	()	
 param	key	key	AttributeKey<T>	none		0
@@ -555,6 +612,7 @@ field	request	request	plugins::retry	HttpRetryDelayContext	&'a HttpRequestBuilde
 field	request	request	plugins::retry	HttpRetryModifyRequestContext	&'a mut HttpRequestBuilder
 item	request	request	Method	request	HttpStatement		Ref	&HttpRequestBuilder	
 field	request	request	response	HttpResponse	HttpRequest
+item	request	request	Method	sse	SseSessionBuilder		Ref	&HttpRequestBuilder	REACHABLE
 field	requestHandlers	request_handlers	engine::mock	MockEngineConfig	Vec<MockRequestHandler>
 item	requestHistory	request_history	Method	engine::mock	MockEngine		Ref	Vec<HttpRequestData>	REACHABLE
 field	requestTime	request_time	response	HttpResponse	SystemTime
@@ -576,10 +634,13 @@ param	content	content	impl MockContent	none		0
 item	response	response	Method	exception	HttpException		Ref	Option<&HttpResponse>	
 field	response	response	plugins::retry	HttpRetryDelayContext	Option<&'a HttpResponse>
 field	response	response	plugins::retry	HttpRetryModifyRequestContext	Option<&'a HttpResponse>
+item	response	response	Method	sse::session	ClientSSESession		Ref	HttpResponse	
 item	responseHistory	response_history	Method	engine::mock	MockEngine		Ref	Vec<MockResponse>	REACHABLE
 field	responseTime	response_time	response	HttpResponse	SystemTime
 item	retry	retry	Method	plugins::retry	HttpRequestBuilder		RefMut	&mut Self	REACHABLE
 param	block	block	impl FnOnce(&mut HttpRequestRetryConfig)	none		0	FnOnce	1	&mut HttpRequestRetryConfig	()	HttpRequestRetryConfig	0	0
+item	retry	retry	Property	sse::event	ServerSentEvent		Ref	Option<u64>	
+field	retry	retry	sse::event	TypedServerSentEvent	Option<u64>
 field	retryCount	retry_count	plugins::retry	HttpRetryModifyRequestContext	u32
 field	retryCount	retry_count	plugins::retry	HttpRetryShouldRetryContext	u32
 item	retryIf	retry_if	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
@@ -605,10 +666,21 @@ item	setBody	set_body	Method	request	HttpRequestBuilder		RefMut	&mut Self
 param	body	body	impl IntoBody<M>	none		0
 item	setBody	set_body	Method	request	HttpStatement		Value	HttpStatement	
 param	body	body	impl IntoBody<M>	none		0
+item	showCommentEvents	show_comment_events	Method	sse	SSEConfig		RefMut	()	REACHABLE
+item	showCommentEvents	show_comment_events	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
+param	show	show	bool	none		0
+item	showRetryEvents	show_retry_events	Method	sse	SSEConfig		RefMut	()	REACHABLE
+item	showRetryEvents	show_retry_events	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
+param	show	show	bool	none		0
 field	size	size	forms	InputProvider	Option<u64>
 field	socketTimeout	socket_timeout	request	HttpRequestData	Option<std::time::Duration>
 item	socketTimeoutMillis	socket_timeout_millis	Property	plugins::timeout	HttpTimeoutConfig		Ref	Option<u64>	REACHABLE|SETTER
 field	specifiedPort	specified_port	url	Url	Option<u16>
+item	sse	sse	Method	sse	HttpClient		Ref	Result<R, HttpException>	REACHABLE|SUSPEND
+param	url	url	impl UrlArg	none		0
+param	block	block	impl FnOnce(ClientSSESession) -> Fut	none		0	FnOnce	1	ClientSSESession	Result<R, HttpException>		1	0
+item	sseSession	sse_session	Method	sse	HttpClient		Ref	SseSessionBuilder	REACHABLE
+param	url	url	impl UrlArg	none		0
 field	status	status	engine::mock	MockResponse	HttpStatusCode
 field	status	status	response	HttpResponse	HttpStatusCode
 field	status	status	response	HttpResponseData	HttpStatusCode
@@ -640,9 +712,12 @@ item	transformRequestBody	transform_request_body	Method	plugin	PluginInstaller		
 param	hook	hook	impl Fn(&HttpRequestBuilder, &TypedBody) -> Option<Result<OutgoingContent, HttpException>> + Send + Sync + 'static	none		0	Fn	2	&HttpRequestBuilder	&TypedBody	Option<Result<OutgoingContent, HttpException>>	HttpRequestBuilder	0	0
 item	transformResponseBody	transform_response_body	Method	plugin	PluginInstaller		RefMut	()	
 param	hook	hook	impl Fn(&HttpResponse, &TypeTarget, &[u8]) -> Option<Result<Box<dyn Any>, HttpException>> + Send + Sync + 'static	none		0	Fn	3	&HttpResponse	&TypeTarget	&[u8]	Option<Result<Box<dyn Any>, HttpException>>		0	0
+item	tryNext	try_next	Method	sse::session	SseIncoming		RefMut	Result<Option<ServerSentEvent>, HttpException>	SUSPEND
 field	typeId	type_id	response	TypeTarget	TypeId
 field	typeName	type_name	content	TypedBody	&'static str
 field	typeName	type_name	response	TypeTarget	&'static str
+item	typed	typed	Method	sse::session	ClientSSESession		Ref	Result<TypedServerSentEvent<T>, HttpException>	TURBOFISH
+param	event	event	&ServerSentEvent	none		0
 item	uploadListener	upload_listener	Method	request	HttpRequestData		Ref	Option<Arc<dyn Fn(u64, Option<u64>) + Send + Sync>>	
 field	url	url	plugins::default_request	DefaultRequestBuilder	URLBuilder
 item	url	url	Method	plugins::default_request	DefaultRequestBuilder		RefMut	&mut Self	REACHABLE
@@ -715,6 +790,7 @@ deref	MockEngine	HttpClientEngine
 deref	MultiPartFormDataContent	IntoBody
 deref	OutgoingContent	IntoBody
 deref	PlatformEngine	HttpClientEngine
+deref	SSE	HttpClientPlugin
 deref	SimpleLogger	Logger
 deref	String	MockContent
 deref	String	UrlArg
@@ -723,6 +799,7 @@ deref	Url	UrlArg
 deref	UserAgent	HttpClientPlugin
 type	Attributes	Attributes
 type	ByteReadChannel	ByteReadChannel
+type	ClientSSESession	ClientSSESession
 type	ContentNegotiation	ContentNegotiation
 type	ContentNegotiationConfig	ContentNegotiationConfig
 type	DefaultRequest	DefaultRequest
@@ -755,18 +832,25 @@ type	MockEngine	MockEngine
 type	MockEngineConfig	MockEngineConfig
 type	OutgoingContent	OutgoingContent
 type	PartData	PartData
+type	SSE	SSE
+type	SSEConfig	SSEConfig
+type	ServerSentEvent	ServerSentEvent
+type	TypedServerSentEvent	TypedServerSentEvent
 type	URLBuilder	URLBuilder
 type	UserAgent	UserAgent
 type	UserAgentConfig	UserAgentConfig
 generics	AttributeKey	1	T
 generics	IntoBody	1	M
+generics	TypedServerSentEvent	1	T
 fn-bounds	content	TypedBody	new	1	T	Serializable + Send + Sync
 fn-bounds	engine::mock	MockEngineConfig	add_handler	1	F	Future<Output = Result<HttpResponseData, HttpException>>
 fn-bounds	request	HttpStatement	body	1	T	kompoz_json::Serializable
 fn-bounds	response	HttpResponse	body	1	T	Serializable
 fn-bounds	attributes	Attributes	compute_if_absent	1	T	Send + Sync
 fn-bounds	plugins::retry	HttpRequestRetryConfig	delay	1	F	Future<Output = ()>
+fn-bounds	sse::session	ClientSSESession	deserialize	1	T	Serializable
 fn-bounds	request	HttpStatement	execute	2	R		Fut	Future<Output = Result<R, HttpException>>
+fn-bounds	sse	SseSessionBuilder	execute	2	R		Fut	Future<Output = Result<R, HttpException>>
 fn-bounds	attributes	Attributes	get	1	T	Send + Sync
 fn-bounds	plugins::validator	HttpCallValidatorConfig	handle_response_exception_with_request	1	F	Future<Output = Result<(), HttpException>>
 fn-bounds	headers		headers_of	2	N	AsRef<str>	V	AsRef<str>
@@ -783,6 +867,8 @@ fn-bounds	headers		parameters_of	2	N	AsRef<str>	V	AsRef<str>
 fn-bounds	client	HttpClient	plugin	1	P	HttpClientPlugin
 fn-bounds	client	HttpClient	plugin_of	1	P	HttpClientPlugin
 fn-bounds	attributes	Attributes	put	1	T	Send + Sync
+fn-bounds	sse	HttpClient	sse	2	R		Fut	Future<Output = Result<R, HttpException>>
+fn-bounds	sse::session	ClientSSESession	typed	1	T	Serializable
 fn-bounds	plugin	PluginInstaller	validate_response	1	F	Future<Output = Result<(), HttpException>>
 fn-bounds	plugins::validator	HttpCallValidatorConfig	validate_response	1	F	Future<Output = Result<(), HttpException>>
 alias	CloseHook	Arc<dyn Fn() + Send + Sync>
@@ -796,6 +882,7 @@ alias	RequestHook	Arc<dyn Fn(HttpClient, HttpRequestBuilder) -> LocalBoxFuture<'
 alias	ResponseBodyHook	Arc<dyn Fn(&HttpResponse, &TypeTarget, &[u8]) -> Option<Result<Box<dyn Any>, HttpException>> + Send + Sync>
 alias	ResponseHook	Arc<dyn Fn(HttpResponse) -> LocalBoxFuture<'static, Result<(), HttpException>> + Send + Sync>
 alias	SendHook	Arc<dyn Fn(Sender, HttpRequestBuilder) -> LocalBoxFuture<'static, Result<HttpResponse, HttpException>> + Send + Sync>
+alias	SseDeserializer	Arc<dyn Fn(&TypeTarget, &str) -> Result<Box<dyn Any>, HttpException> + Send + Sync>
 thread-safe	HttpClientEngine
 thread-safe	Logger
 copy	ContentNegotiation
@@ -811,6 +898,7 @@ copy	HttpTimeout
 copy	LogLevel
 copy	Logging
 copy	RequestPhase
+copy	SSE
 copy	SimpleLogger
 copy	UserAgent
 package	AttributeKey
@@ -820,6 +908,7 @@ package	ByteArrayContent
 package	ByteReadChannel
 package	ByteWriter
 package	CancelToken
+package	ClientSSESession
 package	CloseHook
 package	ContentConverterRegistration
 package	ContentNegotiation
@@ -892,13 +981,20 @@ package	RequestHook
 package	RequestPhase
 package	ResponseBodyHook
 package	ResponseHook
+package	SSE
+package	SSEConfig
 package	SendHook
 package	Sender
+package	ServerSentEvent
 package	SimpleLogger
+package	SseDeserializer
+package	SseIncoming
+package	SseSessionBuilder
 package	TIMEOUT
 package	TextContent
 package	TypeTarget
 package	TypedBody
+package	TypedServerSentEvent
 package	UPLOAD_PROGRESS
 package	URLBuilder
 package	URLProtocol
@@ -933,6 +1029,7 @@ package	capabilities
 package	charset
 package	client
 package	close
+package	collect
 package	computeIfAbsent
 package	constantDelay
 package	contains
@@ -950,6 +1047,7 @@ package	delay
 package	delayMillis
 package	delete
 package	description
+package	deserialize
 package	discard
 package	encode
 package	encodeJson
@@ -980,17 +1078,20 @@ package	headersOf
 package	host
 package	hostWithPort
 package	httpResponseValidator
+package	incoming
 package	install
 package	intoBody
 package	intoChannel
 package	isCancelled
 package	isClosed
 package	isClosedForRead
+package	isCommentsEvent
 package	isEmpty
 package	isInstalled
 package	isReaderGone
 package	isRelative
 package	isRepeatable
+package	isRetryEvent
 package	isSaved
 package	isSecure
 package	isSuccess
@@ -1007,6 +1108,7 @@ package	method
 package	modifyRequest
 package	name
 package	names
+package	next
 package	noRetry
 package	onCallFailure
 package	onCancel
@@ -1041,6 +1143,7 @@ package	putMissing
 package	readAvailable
 package	readFully
 package	readRemaining
+package	reconnectionTime
 package	remove
 package	request
 package	requestHistory
@@ -1060,6 +1163,10 @@ package	retryOnServerErrors
 package	sameOrigin
 package	sanitizeHeader
 package	setBody
+package	showCommentEvents
+package	showRetryEvents
+package	sse
+package	sseSession
 package	submitForm
 package	submitFormWithBinaryData
 package	takeFrom
@@ -1071,6 +1178,8 @@ package	toByteArray
 package	totalBytesRead
 package	transformRequestBody
 package	transformResponseBody
+package	tryNext
+package	typed
 package	uploadListener
 package	url
 package	urlWith
@@ -1091,6 +1200,7 @@ outside	ByteArrayContent
 outside	ByteReadChannel	
 outside	ByteWriter	
 outside	CancelToken	
+outside	ClientSSESession	sse
 outside	ContentConverterRegistration	plugins::content_negotiation
 outside	ContentNegotiation	plugins::content_negotiation
 outside	ContentNegotiationConfig	plugins::content_negotiation
@@ -1156,12 +1266,19 @@ outside	ProgressListener
 outside	RETRY	plugins::retry
 outside	ReadOpener	
 outside	RequestPhase	
+outside	SSE	sse
+outside	SSEConfig	sse
 outside	Sender	
+outside	ServerSentEvent	sse
 outside	SimpleLogger	plugins::logging
+outside	SseDeserializer	sse
+outside	SseIncoming	sse
+outside	SseSessionBuilder	sse
 outside	TIMEOUT	
 outside	TextContent	
 outside	TypeTarget	
 outside	TypedBody	
+outside	TypedServerSentEvent	sse
 outside	UPLOAD_PROGRESS	
 outside	URLBuilder	
 outside	URLProtocol	
