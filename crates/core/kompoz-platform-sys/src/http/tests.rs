@@ -1,4 +1,4 @@
-use super::head::{HeaderLines, make_head, status_line};
+use super::head::{HeaderLines, make_head, split_set_cookie, status_line};
 use super::redirect::{Hop, headers_after, next};
 use super::url::{Url, check, remove_dot_segments};
 use super::*;
@@ -283,4 +283,19 @@ fn hand_following_drives_hops() {
     let mut request = HttpRequest::get("https://a/start");
     request.request_timeout = Some(std::time::Duration::ZERO);
     assert_eq!(redirect::follow(request, &mut Seen::default(), &mut send), Err(HttpError::RequestTimeout));
+}
+
+#[test]
+fn set_cookies_joined_by_commas_are_split_again() {
+    let joined = "a=1; Path=/, b=2; Expires=Wed, 21 Oct 2026 07:28:00 GMT; HttpOnly,c=3, d=; Max-Age=0";
+    assert_eq!(
+        split_set_cookie(joined),
+        ["a=1; Path=/", "b=2; Expires=Wed, 21 Oct 2026 07:28:00 GMT; HttpOnly", "c=3", "d=; Max-Age=0"]
+    );
+    assert_eq!(split_set_cookie("a=1"), ["a=1"]);
+    // (an Expires date's comma, whatever its case; a comma not followed by a cookie stays)
+    let expired = "x=1; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    assert_eq!(split_set_cookie(expired), [expired]);
+    assert_eq!(split_set_cookie("x=1; Comment=a, b"), ["x=1; Comment=a, b"]);
+    assert!(split_set_cookie("").is_empty());
 }

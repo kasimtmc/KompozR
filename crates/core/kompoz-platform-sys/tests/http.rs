@@ -163,7 +163,7 @@ fn serve(stream: TcpStream, seen: &Mutex<Vec<Seen>>, stop: &AtomicBool) {
         // A body of `query` bytes in parts of 64 KiB, its length not told (until the connection closes).
         "/big" => {
             let n: usize = query.parse().unwrap();
-            let mut r = out.write_all(head("200 OK", "", None).as_bytes());
+            let mut r = out.write_all(head("200 OK", NOT_SNIFFED, None).as_bytes());
             let data: Vec<u8> = (0..n).map(|i| (i % 251) as u8).collect();
             for part in data.chunks(64 * 1024) {
                 r = r.and_then(|_| out.write_all(part));

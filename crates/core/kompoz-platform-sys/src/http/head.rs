@@ -81,6 +81,32 @@ pub fn make_head(
     HttpHead { status, reason, version, headers, content_length, final_url }
 }
 
+/// The cookies of `Set-Cookie` headers a client gave joined with commas (`NSURLSession`'s dictionary of headers):
+/// split again where a comma starts another cookie (`, name=`), not at the one an `Expires` date has after its weekday
+/// (`Expires=Wed, 21 Oct 2026 …`); a cookie's name and value have no comma (RFC 6265).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn split_set_cookie(joined: &str) -> Vec<String> {
+    let mut cookies = Vec::new();
+    let mut start = 0;
+    for (at, _) in joined.match_indices(',') {
+        let before = &joined[start..at];
+        let attribute = before.rsplit(';').next().unwrap_or("").trim_start();
+        let in_date = attribute.len() <= "expires=".len() + 3
+            && attribute.get(..8).is_some_and(|a| a.eq_ignore_ascii_case("expires="));
+        let after = joined[at + 1..].trim_start();
+        let next_cookie = after.split_once('=').is_some_and(|(name, _)| {
+            !name.is_empty() && !name.contains([';', ',', ' ', '\t']) && !name.chars().any(|c| c.is_control())
+        });
+        if !in_date && next_cookie {
+            cookies.push(before.trim().to_string());
+            start = at + 1;
+        }
+    }
+    cookies.push(joined[start..].trim().to_string());
+    cookies.retain(|c| !c.is_empty());
+    cookies
+}
+
 #[cfg_attr(not(any(windows, target_os = "android", target_os = "macos")), allow(dead_code))]
 /// Whether a response to `method` with `status` has no body whatever its headers say (RFC 9110 §6.4.1).
 pub fn has_no_body(method: &super::HttpMethod, status: u16) -> bool {

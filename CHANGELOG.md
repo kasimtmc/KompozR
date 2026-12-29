@@ -14,8 +14,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   updater (kompoz-macros' `updates`, which the umbrella's `updater` and kompoz-updater turn on). kompoz-updater builds
   kompoz-archive only where it unpacks one (Linux, Windows, macOS).
 - macOS: a response's reason is the code's standard one (`NSURLSession` gives none; it was the system's localized
-  words, "no error" for a 200), and a session's timeout is the socket timeout, connected or not; NSURLSession's sniff
-  of a body's type, which holds the first 512 bytes back, and its own `permessage-deflate` offer are in the limits.
+  words, "no error" for a 200), a session's timeout is the socket timeout, connected or not, and `Set-Cookie`
+  headers, which the session's dictionary joins with commas, are split back into one header per cookie;
+  NSURLSession's sniff of a body's type, which holds the first 512 bytes back, its own `permessage-deflate` offer,
+  and a WebSocket close that ends the connection as its close frame goes are in the limits. The WebSocket tests read
+  what their servers saw once the server is done with the connection (no fixed waits).
 - Windows: a WebSocket's close with no reason is sent (WinHTTP was given an empty reason by a dangling pointer, and
   a refused close now fails instead of waiting for an answer that can't come).
 - kompoz-updater's tests run on Windows too: the restart's program is the test program itself (no `/bin/sh`), the

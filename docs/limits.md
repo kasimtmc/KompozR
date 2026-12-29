@@ -1500,8 +1500,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - `HttpEngine` has no timeouts of a request: KompozR keeps them (no answer within the connect timeout, nothing within
   the socket timeout); its upload progress counts the bytes handed to it.
 - macOS: a response's headers are `NSURLSession`'s dictionary (a header repeated comes once, its values joined with
-  commas), its version is told as HTTP/1.1 whatever was spoken, and the connect timeout is measured as no answer and
-  no upload progress in that time (the session has no timeout of the connection alone). The status line's reason
+  commas; `Set-Cookie`'s are split back into their cookies), its version is told as HTTP/1.1 whatever was spoken,
+  and the connect timeout is measured as no answer and no upload progress in that time (the session has no timeout of
+  the connection alone). The status line's reason
   isn't given (the code's standard one stands, as in Ktor's Darwin engine); a server that answers nothing within the
   socket timeout fails with it, connected or not. Where a server doesn't say a body's type for sure (no
   `Content-Type`, or one the system sniffs), `NSURLSession` holds the head and the first 512 bytes back to sniff it,
@@ -1526,7 +1527,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   timeout (15 s unless set). WinHTTP sends its own keep-alive pings at that interval (at least 15 s) and has no pong
   timeout.
 - macOS: the 101's headers are `NSURLSession`'s dictionary (as an HTTP response's); a server breaking the protocol is
-  told as the connection lost (the session doesn't say what it broke).
+  told as the connection lost (the session doesn't say what it broke). The app's close ends the connection as its close
+  frame goes (`cancelWithCloseCode:reason:` ends the task), not once the server's answer has come.
 - Wine's WinHTTP (not Windows'): a ping among a message's fragments, or a ping with a payload, fails the connection,
   its pongs are empty, and the upgrade's answer is waited for on the calling thread (no cancel meanwhile; its timeout
   the socket's own); the tests run around these under Wine.

@@ -15,7 +15,7 @@
 
 #![allow(unsafe_code)]
 
-use crate::http::head::{has_no_body, make_head};
+use crate::http::head::{has_no_body, make_head, split_set_cookie};
 use crate::http::{
     Deadlines, HttpBodyReader, HttpClientKind, HttpError, HttpExchange, HttpFeatures, HttpHead, HttpRequest,
     HttpRequestBody, HttpVersion, redirect, url,
@@ -99,7 +99,12 @@ pub(super) unsafe fn head_of(response: &AnyObject, url: &str) -> HttpHead {
                 let key: *mut AnyObject = msg_send![keys, objectAtIndex: i];
                 let value: *mut AnyObject = msg_send![fields, objectForKey: key];
                 if let (Some(k), Some(v)) = (text(key), text(value)) {
-                    headers.push((k, v));
+                    // (its Set-Cookies joined with commas: each cookie its own header again, as they came)
+                    if k.eq_ignore_ascii_case("set-cookie") {
+                        headers.extend(split_set_cookie(&v).into_iter().map(|c| (k.clone(), c)));
+                    } else {
+                        headers.push((k, v));
+                    }
                 }
             }
         }

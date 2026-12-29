@@ -1583,8 +1583,8 @@ Android telefon).
 - `HttpEngine`'in bir isteğe ait süre sınırları yoktur: onları KompozR tutar (bağlanma süresi içinde yanıt yoksa,
   soket süresi içinde hiçbir şey gelmezse); yükleme ilerlemesi ona verilen baytları sayar.
 - macOS: bir yanıtın başlıkları `NSURLSession`'ın sözlüğüdür (yinelenen bir başlık bir kez gelir, değerleri virgülle
-  birleşir), sürümü ne konuşulmuş olursa olsun HTTP/1.1 diye söylenir, bağlanma süresi de o süre içinde yanıt ve
-  yükleme ilerlemesi olmaması diye ölçülür (oturumun yalnızca bağlantıya ait bir süre sınırı yoktur). Durum
+  birleşir; `Set-Cookie`'lar yeniden çerezlerine ayrılır), sürümü ne konuşulmuş olursa olsun HTTP/1.1 diye
+  söylenir, bağlanma süresi de o süre içinde yanıt ve yükleme ilerlemesi olmaması diye ölçülür (oturumun yalnızca bağlantıya ait bir süre sınırı yoktur). Durum
   satırının açıklaması verilmez (Ktor'un Darwin motorunda olduğu gibi kodun standart açıklaması geçer); soket süresi
   içinde hiçbir şey yanıtlamayan bir sunucu, bağlanılmış olsun olmasın, o süreyle başarısız olur. Bir sunucu
   gövdenin türünü kesin söylemediğinde (`Content-Type` yoksa ya da sistemin kokladığı bir türse) `NSURLSession`, bir
@@ -1610,7 +1610,8 @@ Android telefon).
   15 sn) bağlantıyı düşürür. WinHTTP o aralıkta kendi canlı tutma ping'lerini gönderir (en az 15 sn), pong süresi
   yoktur.
 - macOS: 101'in başlıkları `NSURLSession`'ın sözlüğüdür (bir HTTP yanıtınınki gibi); protokolü bozan bir sunucu,
-  bağlantı koptu diye söylenir (oturum neyi bozduğunu söylemez).
+  bağlantı koptu diye söylenir (oturum neyi bozduğunu söylemez). Uygulamanın kapatması, bağlantıyı kapatma çerçevesi
+  giderken bitirir (`cancelWithCloseCode:reason:` görevi bitirir), sunucunun yanıtı geldiğinde değil.
 - Wine'ın WinHTTP'si (Windows'unki değil): bir iletinin parçaları arasındaki bir ping ya da yüklü bir ping bağlantıyı
   düşürür, pong'ları boştur, yükseltmenin yanıtı da çağıran iş parçacığında beklenir (bu sırada iptal yok; süre sınırı
   soketin kendisininki); sınamalar Wine altında bunların çevresinden dolaşır.
