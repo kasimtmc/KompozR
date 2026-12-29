@@ -36,7 +36,6 @@ mod foundation {
     kompoz_file!("../kompoz-foundation/samples/style.kr");
     kompoz_file!("../kompoz-foundation/samples/text.kr");
     kompoz_file!("../kompoz-foundation/samples/tooltip.kr");
-    kompoz_file!("../kompoz-foundation/samples/window.kr");
 }
 
 mod lifecycle {
@@ -316,6 +315,11 @@ mod vico {
 mod webview {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-webview/samples/web_view.kr");
+}
+
+mod window_frame {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-window-frame/samples/window_title_bar.kr");
 }
 
 mod zoomable {

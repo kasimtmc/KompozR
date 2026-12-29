@@ -6,6 +6,7 @@ import dev.kompozr.graphics.dp
 import dev.kompozr.material3.*
 import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
+import dev.kompozr.window.frame.*
 
 // A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
 // KompozR's title bar above the content, in the colors of the app's theme (nothing else to do).

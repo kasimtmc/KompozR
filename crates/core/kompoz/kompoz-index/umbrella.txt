@@ -96,6 +96,7 @@ library	kompoz_vico	vico	vico	1
 library	kompoz_video	video	video	1
 library	kompoz_wallpaper_color_scheme	wallpaper-color-scheme	wallpaper-color-scheme	1
 library	kompoz_webview	webview	webview	1
+library	kompoz_window_frame	window-frame	window-frame	1
 library	kompoz_zoomable	zoomable	zoomable	1
 pick	Alignment	kompoz_ui
 pick	AudioFormat	kompoz_audio
@@ -5825,7 +5826,7 @@ catalog	VpnKeyOff	kompoz_material_icons_extended
 catalog	VpnLock	kompoz_material_icons_extended
 catalog	Vrpano	kompoz_material_icons_extended
 catalog	WHITE_POINT_D65	kompoz_graphics
-catalog	WINDOW_TITLE_BAR_BUTTON	kompoz_foundation
+catalog	WINDOW_TITLE_BAR_BUTTON	kompoz_window_frame
 catalog	WaitingHook	kompoz_media_engine
 catalog	WallClock	kompoz_media_engine
 catalog	Wallet	kompoz_material_icons_extended
@@ -5961,8 +5962,8 @@ catalog	WindowSizeClass	kompoz_material3
 catalog	WindowSizeClass	kompoz_material3_adaptive
 catalog	WindowSizeClassSelectors	kompoz_material3_adaptive
 catalog	WindowState	kompoz_ui
-catalog	WindowTitleBar	kompoz_foundation
-catalog	WindowTitleBarDefaults	kompoz_foundation
+catalog	WindowTitleBar	kompoz_window_frame
+catalog	WindowTitleBarDefaults	kompoz_window_frame
 catalog	WindowWidthSizeClass	kompoz_material3
 catalog	WindowWidthSizeClass	kompoz_material3_adaptive
 catalog	WineBar	kompoz_material_icons_extended
@@ -9351,6 +9352,7 @@ catalog	install	kompoz_media_engine
 catalog	install	kompoz_media_session
 catalog	install	kompoz_secrets
 catalog	install	kompoz_storage_volumes
+catalog	install	kompoz_window_frame
 catalog	installMediaControl	kompoz_media_control
 catalog	installedIcon	kompoz_notifications
 catalog	instantiate	kompoz_navigation
@@ -14536,7 +14538,7 @@ catalog	widthWithHyphens	kompoz_text
 catalog	window	kompoz_lifecycle
 catalog	window	kompoz_ui
 catalog	windowAction	kompoz_ui
-catalog	windowButtonAction	kompoz_foundation
+catalog	windowButtonAction	kompoz_window_frame
 catalog	windowCaptionButton	kompoz_foundation
 catalog	windowColorMode	kompoz_ui
 catalog	windowFocused	kompoz_ui
@@ -14560,11 +14562,11 @@ catalog	windowShadowInsets	kompoz_ui
 catalog	windowSize	kompoz_audio_spectrum
 catalog	windowSize	kompoz_lifecycle
 catalog	windowState	kompoz_ui
-catalog	windowTitleBarButtonColors	kompoz_foundation
-catalog	windowTitleBarButtonTag	kompoz_foundation
-catalog	windowTitleBarButtons	kompoz_foundation
-catalog	windowTitleBarContentColor	kompoz_foundation
-catalog	windowTitleBarGlyph	kompoz_foundation
+catalog	windowTitleBarButtonColors	kompoz_window_frame
+catalog	windowTitleBarButtonTag	kompoz_window_frame
+catalog	windowTitleBarButtons	kompoz_window_frame
+catalog	windowTitleBarContentColor	kompoz_window_frame
+catalog	windowTitleBarGlyph	kompoz_window_frame
 catalog	windowToLocal	kompoz_ui
 catalog	windowTransform	kompoz_ui
 catalog	windowWidth	kompoz_ui

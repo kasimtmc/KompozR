@@ -708,6 +708,7 @@ dependencies = [
  "kompoz-video",
  "kompoz-wallpaper-color-scheme",
  "kompoz-webview",
+ "kompoz-window-frame",
  "kompoz-zoomable",
  "trybuild",
 ]
@@ -1252,6 +1253,7 @@ dependencies = [
  "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-window-frame",
  "writeable",
 ]
 
@@ -1746,6 +1748,7 @@ dependencies = [
  "kompoz-ui",
  "kompoz-wallpaper-color-scheme",
  "kompoz-web",
+ "kompoz-window-frame",
  "libc",
  "objc2",
  "objc2-app-kit",
@@ -2226,6 +2229,19 @@ dependencies = [
  "windows",
  "windows-core",
  "windows-numerics",
+]
+
+[[package]]
+name = "kompoz-window-frame"
+version = "0.6.0"
+dependencies = [
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-test-runner",
+ "kompoz-ui",
 ]
 
 [[package]]

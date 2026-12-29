@@ -575,6 +575,7 @@ tested	kompoz-webview	0.4.0	0.5.0
 tested	kompoz-webview	0.5.0	0.5.0
 tested	kompoz-webview	0.5.0	0.6.0
 tested	kompoz-webview	0.6.0	0.6.0
+tested	kompoz-window-frame	0.6.0	0.6.0
 tested	kompoz-zoomable	0.3.0	0.3.0
 tested	kompoz-zoomable	0.3.0	0.4.0
 tested	kompoz-zoomable	0.4.0	0.4.0

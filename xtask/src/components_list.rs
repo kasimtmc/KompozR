@@ -123,6 +123,8 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
     ),
     // (KompozR's own, no port's: their library is none, "")
     ("motion", &[("kompoz_motion", "")]),
+    // (stage 20: a window's own frame where the desktop asks for one, its title bar: KompozR's own)
+    ("window frame", &[("kompoz_window_frame", "")]),
     // (stage 20 WP4: the system services, each a KompozR library of its own: KompozR's own, no port's)
     (
         "services",

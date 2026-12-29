@@ -319,6 +319,9 @@ pub use kompoz_wallpaper_color_scheme as wallpaper_color_scheme;
 // (stage 20 U2: the activity's picture-in-picture, its controls on desktops)
 #[cfg(feature = "pip")]
 pub use kompoz_pip as pip;
+// (stage 20: a window's own frame where the desktop asks for one, its title bar)
+#[cfg(feature = "window-frame")]
+pub use kompoz_window_frame as window_frame;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
@@ -394,6 +397,8 @@ kompoz_platform::link_libraries!(kompoz_tray);
 kompoz_platform::link_libraries!(kompoz_wallpaper_color_scheme);
 #[cfg(feature = "pip")]
 kompoz_platform::link_libraries!(kompoz_pip);
+#[cfg(feature = "window-frame")]
+kompoz_platform::link_libraries!(kompoz_window_frame);
 #[cfg(feature = "gles")]
 kompoz_platform::link_libraries!(kompoz_gpu_gles);
 
@@ -635,6 +640,9 @@ pub mod prelude {
     // (stage 19: dev.kompozr.motion, KompozR's own)
     #[cfg(feature = "motion")]
     pub use kompoz_motion::prelude::*;
+    // (stage 20: a window's own title bar, KompozR's own)
+    #[cfg(feature = "window-frame")]
+    pub use kompoz_window_frame::prelude::*;
     // (WP8: adaptive — androidx.compose.material3.adaptive{,.layout,.navigation}, androidx.window.core.layout,
     // androidx.compose.material3.adaptive.navigationsuite)
     #[cfg(feature = "material3-adaptive")]

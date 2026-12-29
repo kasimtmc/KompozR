@@ -71,7 +71,6 @@ In all: 349 composables, 263 modifiers, 187 state and effects.
 - *scrollbar*: `HorizontalScrollbar`, `VerticalScrollbar`
 - *text*: `BasicSecureTextField`, `BasicText`, `BasicTextField`, `CursorHandle`, `DisableSelection`, `HandlePopup`, `SelectionContainer`, `SelectionContainerWithSelection`, `SelectionContainerWithState`, `SelectionHandle`, `SelectionHandleIcon`, `SimpleLayout`, `SmoothText`, `TextContextMenuArea`
 - *tooltip_area*: `BoxWithTooltip`, `TooltipArea`
-- *window*: `WindowTitleBar`
 
 **Modifiers**
 
@@ -513,6 +512,14 @@ In all: 349 composables, 263 modifiers, 187 state and effects.
 
 - *indicators*: `DotsProgressIndicator`, `GradientCircularProgressIndicator`, `PulsingLinearProgressIndicator`, `SegmentedLinearProgressIndicator`, `StripedLinearProgressIndicator`
 - *thumbs*: `HaloThumb`, `MorphThumb`, `SunThumb`
+
+## window frame
+
+### kompoz-window-frame — KompozR's own
+
+**Composables**
+
+- *(root)*: `WindowTitleBar`
 
 ## services
 

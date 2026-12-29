@@ -110,6 +110,7 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `wallpaper-color-scheme` | Duvar kâğıdının renkleri; Material 3'ün `wallpaperLightColorScheme` ve `wallpaperDarkColorScheme`'u onları okur (Android, Linux, Windows) | |
 | `pip` | Resim içinde resim: Android'in sistem penceresi, masaüstünün küçük penceresi, tarayıcınınki | |
 | `gles` | Eski donanım ve WebGPU'su olmayan tarayıcılar için OpenGL ES 3 / WebGL 2 GPU arka ucu (Linux, Android, web) | |
+| `window-frame` | Masaüstünün istediği yerde pencerenin kendi çerçevesi (`Window(ownFrame = true)`, Yurt masaüstününki): başlık şeridi, `WindowTitleBar`, ve kenarı | |
 | `test` | Test kuralı, `kompoz::test` (bir geliştirme bağımlılığının özelliği) | |
 | `full` | Yukarıdaki bütün kütüphaneler (`test` değil) | |
 

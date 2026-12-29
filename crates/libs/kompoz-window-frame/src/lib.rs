@@ -1,8 +1,19 @@
-//! (stage 20, KompozR's own) A window's own title bar: [`WindowTitleBar`], what a window drawing its own frame shows
-//! at its top (kompoz-ui's `own_frame` module: `Window(ownFrame = true)` on the Yurt desktop, or forced).
+//! A window's own frame, a KompozR library (stage 20; KompozR's own: Compose for Desktop has none, Jewel's
+//! `DecoratedWindow` is the nearest): what a window draws where the desktop asks apps to draw their own frames —
+//! `Window(ownFrame = true)` on the Yurt desktop (kompoz-ui's `own_frame`: `XDG_CURRENT_DESKTOP` naming `Yurt`, or
+//! `KOMPOZ_OWN_FRAME=1`). [`WindowTitleBar`] is its title bar: KompozR's above the content, or placed by the content
+//! itself (in its theme, its own items in the bar); [`WindowTitleBarDefaults`] its shade over the glass and the
+//! window's edge, which this library draws too.
+//!
+//! The umbrella `kompoz` links it (feature `window-frame`); an app on the crates writes
+//! `kompoz_platform::link_libraries!(kompoz_window_frame)`. Its installer gives the core its drawing as the platform
+//! starts ([`install`]: kompoz-ui's `set_own_frame_drawing`); without the library a window asking for its own frame
+//! keeps the frame its other parameters say, and an app carries nothing of it.
 
-use super::{AreaActions, draggable_area_gestures};
-use crate::prelude::*;
+#![allow(non_upper_case_globals, non_snake_case)]
+
+use kompoz_foundation::prelude::*;
+use kompoz_foundation::window::{AreaActions, draggable_area_gestures};
 use kompoz_graphics::material_color::palettes::{DynamicTonalPalette, palette_tone};
 use kompoz_graphics::{
     BlendMode, Color, ColorFilter, Dp, ImageVector, Offset, PathFillType, RoundedCornerShape, SolidColor, StrokeCap,
@@ -13,10 +24,48 @@ use kompoz_ui::layout::LayoutCoordinates;
 use kompoz_ui::platform::{LocalDynamicTonalPalette, LocalPlatform, LocalWindowInfo, is_system_in_dark_theme};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::strings::LocalStrings;
-use kompoz_ui::window::{LocalWindowFrame, OWN_TITLE_BAR_HEIGHT, WindowAction, WindowButton, WindowFrameInfo};
+use kompoz_ui::window::{
+    LocalWindowFrame, OWN_TITLE_BAR_HEIGHT, OwnFrameDrawing, WindowAction, WindowButton, WindowFrameInfo,
+    set_own_frame_drawing,
+};
 use kompoz_ui::{Alignment, Modifier};
 use std::cell::RefCell;
 use std::rc::Rc;
+
+/// The library's names an app takes with `kompoz::prelude::*`.
+pub mod prelude {
+    pub use crate::{WindowTitleBar, WindowTitleBarDefaults};
+}
+
+/// The library's drawing given to the core: KompozR's bar above the content, the window's edge (its installer's, as
+/// the platform starts; a test's of its own core). Once is enough; again changes nothing.
+pub fn install() {
+    set_own_frame_drawing(OwnFrameDrawing { title_bar: own_window_title_bar, edge: own_frame_edge });
+}
+
+fn start(_: &kompoz_platform_sys::library::Start) {
+    install();
+}
+
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-window-frame").on_start(start));
+
+/// The window's edge on its framed content: a hairline (the glass's edge) in a light tint of its title bar's content
+/// color (the content's bar's, else the app's theme's, else the system theme's), following its corners; none while
+/// no bar is shown (no frame of its own, full screen) or maximized.
+fn own_frame_edge(modifier: Modifier, corner_radius: Dp) -> Modifier {
+    let frame = LocalWindowFrame.current();
+    if !frame.is_title_bar_shown() || frame.is_maximized() {
+        return modifier;
+    }
+    let bar = frame.title_bar_content_color();
+    let content = window_title_bar_content_color(
+        if bar.is_specified() { bar } else { frame.theme_content_color() },
+        is_system_in_dark_theme(),
+        LocalDynamicTonalPalette.current().as_ref(),
+        true,
+    );
+    modifier.border_with(Dp::Hairline, WindowTitleBarDefaults::edge_color(content), RoundedCornerShape(corner_radius))
+}
 
 /// The bar's buttons' size (width, height).
 pub const WINDOW_TITLE_BAR_BUTTON: (Dp, Dp) = (Dp(36.0), Dp(28.0));
@@ -222,10 +271,9 @@ pub fn WindowTitleBar(
 }
 
 /// The bar KompozR draws above the content while the content places none of its own ([`WindowTitleBar`], not
-/// counted as the content's): the platform's app core's.
-#[doc(hidden)]
+/// counted as the content's): the platform's app core's, through the drawing [`install`] gives it.
 #[kompozable]
-pub fn OwnWindowTitleBar(modifier: Modifier) {
+fn own_window_title_bar(modifier: Modifier) {
     let frame = LocalWindowFrame.current();
     if frame.is_title_bar_shown() {
         OwnTitleBarRow(frame, modifier, Color::Unspecified, Color::Unspecified, None);

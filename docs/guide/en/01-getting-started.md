@@ -110,6 +110,7 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `wallpaper-color-scheme` | The wallpaper's colors, which Material 3's `wallpaperLightColorScheme` and `wallpaperDarkColorScheme` read (Android, Linux, Windows) | |
 | `pip` | Picture-in-picture: Android's system window, a desktop's small window, the browser's | |
 | `gles` | The OpenGL ES 3 / WebGL 2 GPU backend for old hardware and browsers without WebGPU (Linux, Android, the web) | |
+| `window-frame` | A window's own frame where the desktop asks for one (`Window(ownFrame = true)`, the Yurt desktop's): its title bar, `WindowTitleBar`, and its edge | |
 | `test` | The test rule, `kompoz::test` (a dev-dependency's feature) | |
 | `full` | Every library above (not `test`) | |
 

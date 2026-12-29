@@ -12,7 +12,7 @@ publish = false
 workspace = true
 
 [dependencies]
-kompoz = { path = "../../crates/core/kompoz", features = ["material3"] }
+kompoz = { path = "../../crates/core/kompoz", features = ["material3", "window-frame"] }
 
 # The program's Windows resources (the Counter's icon, the manifest: per-monitor DPI, UTF-8): kompoz-platform's build
 # helper alone (no platforms).

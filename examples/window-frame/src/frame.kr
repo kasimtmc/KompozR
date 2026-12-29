@@ -7,6 +7,7 @@ import dev.kompozr.graphics.*
 import dev.kompozr.material3.*
 import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
+import dev.kompozr.window.frame.*
 
 /** A window of its own frame where the desktop wants one: KompozR's bar above the content, or (`tabbed`) the
  *  content's own bar with its tabs in the middle, in the app's theme and on its glass. */

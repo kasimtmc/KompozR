@@ -7003,6 +7003,7 @@ copy	NestedScrollSource
 copy	NightMode
 copy	NodeKind
 copy	NodeRecording
+copy	OwnFrameDrawing
 copy	PaintingStyle
 copy	PermissionStatus
 copy	PlatformContextMenuRequest

@@ -24,18 +24,8 @@
 //! there (Wayland's `xdg_toplevel.show_window_menu`, X11's `_GTK_SHOW_WINDOW_MENU`, Windows' system menu; macOS has
 //! none). On Android and the web (one window, not the app's to move) it is a plain area.
 //!
-//! (stage 20, KompozR's own) [`WindowTitleBar`]: the title bar of a window that draws its own frame (kompoz-ui's
-//! `own_frame`: `Window(ownFrame = true)` on the Yurt desktop) — KompozR's above the content, or placed by the content
-//! itself (in its theme, its own items in the bar); [`WindowTitleBarDefaults`]: its shade over the glass, the window's
-//! edge.
-
-// (stage 20, KompozR's own: a window's own title bar, where the window draws its own frame)
-mod title_bar;
-pub use title_bar::{
-    OwnWindowTitleBar, WINDOW_TITLE_BAR_BUTTON, WindowTitleBar, WindowTitleBarDefaults, window_button_action,
-    window_title_bar_button_colors, window_title_bar_button_tag, window_title_bar_buttons,
-    window_title_bar_content_color, window_title_bar_glyph,
-};
+//! (stage 20) The title bar of a window that draws its own frame (`Window(ownFrame = true)` on the Yurt desktop),
+//! `WindowTitleBar`, is the window-frame library's (`kompoz-window-frame`), built on these gestures.
 
 use crate::gestures::{AwaitPointerEventScopeGestures as _, PointerInputScopeGestures as _};
 use crate::layout::Box;
@@ -98,12 +88,15 @@ impl FrameWindowScope {
 }
 
 /// What a draggable area asks of its window: the action, where (px local to the area).
-type AreaActions = Rc<dyn Fn(WindowAction, Offset)>;
+#[doc(hidden)]
+pub type AreaActions = Rc<dyn Fn(WindowAction, Offset)>;
 
 /// A draggable area's gestures, as a system title bar's: a drag moves the window (from where it passed the slop), a
 /// double click (the primary button's, or a finger's) is the title bar's double click, the secondary button's press
 /// opens the window manager's menu there. Positions local to the area.
-fn draggable_area_gestures(modifier: Modifier, act: AreaActions) -> Modifier {
+/// (The window-frame library's title bar is such an area too.)
+#[doc(hidden)]
+pub fn draggable_area_gestures(modifier: Modifier, act: AreaActions) -> Modifier {
     let (drag, tap, menu) = (act.clone(), act.clone(), act);
     modifier
         .pointer_input(0, move |s: PointerInputScope| {

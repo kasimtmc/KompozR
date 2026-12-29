@@ -78,6 +78,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`wallpaper-color-scheme`](#wallpaper-color-scheme) | `kompoz-wallpaper-color-scheme` | `kompoz::wallpaper_color_scheme` | `dev.kompozr.wallpaper.color.scheme` |  |
 | [`pip`](#pip) | `kompoz-pip` | `kompoz::pip` | `dev.kompozr.pip` |  |
 | [`gles`](#gles) | `kompoz-gpu-gles` | `kompoz::gles` |  |  |
+| [`window-frame`](#window-frame) | `kompoz-window-frame` | `kompoz::window_frame` | `dev.kompozr.window.frame` |  |
 
 ## The core
 
@@ -1204,6 +1205,18 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Web:** its JavaScript module `src/web/webgl.js`
 - **System libraries:**
   - OpenGL ES (Linux, Android; required): OpenGL ES 3.0 through EGL
+
+### `window-frame`
+
+- **Guide:** [10. Platform services: The desktop's own frame: Yurt](guide/en/10-platform-services.md#the-desktops-own-frame-yurt)
+
+#### kompoz-window-frame
+
+*A window's own frame where the desktop asks apps for one (`Window(ownFrame = true)`, the Yurt desktop's): KompozR's title bar above the content or `WindowTitleBar` placed by it (part of the window's glass, Minimize, Maximize and Close), the window's edge, a KompozR library giving the core its drawing*
+
+- Rust `kompoz::window_frame` · Kotlin `dev.kompozr.window.frame`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** its prelude, `kompoz_window_frame::prelude`
 
 ## The crates under them
 

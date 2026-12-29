@@ -26,12 +26,14 @@
 //! [`LocalWindowFrame`] tells the content what it got.
 
 use super::application::WindowPlacement;
+use crate::Modifier;
 use kompoz_graphics::{Color, Dp};
 use kompoz_runtime::{
     DisposableEffect, KompozitionLocal, MutableState, SideEffect, kompozable, mutable_confined_state_of, on_dispose,
 };
 use std::fmt;
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 /// The environment variable that forces a window's own frame on (`1`) or off (`0`) wherever the app asks for it
 /// (`Window(ownFrame = true)`), the desktop's wish left aside: for trying it out and finding faults.
@@ -58,11 +60,53 @@ pub fn own_frame_wanted(force: Option<&str>, desktops: Option<&str>) -> bool {
     desktops.is_some_and(|d| d.split(':').any(|name| name.trim().eq_ignore_ascii_case(OWN_FRAME_DESKTOP)))
 }
 
-/// [`own_frame_wanted`] as this process's environment says.
+/// What draws a window's own frame: the window-frame library's (`kompoz-window-frame`, the umbrella's `window-frame`
+/// feature), given as it starts ([`set_own_frame_drawing`]). Without it a window asking for its own frame is what its
+/// other parameters say (told once on the standard error where the desktop wants one), and an app carries nothing of
+/// the frame's drawing: the bar, the edge.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct OwnFrameDrawing {
+    /// KompozR's bar above the content (where the content places none of its own), with the platform's modifier.
+    pub title_bar: fn(Modifier),
+    /// The window's edge laid on its framed content (`modifier`), its corners `corner_radius` round: in a
+    /// composition, as the frame is now (none maximized).
+    pub edge: fn(Modifier, Dp) -> Modifier,
+}
+
+static DRAWING: OnceLock<OwnFrameDrawing> = OnceLock::new();
+
+/// The window-frame library's drawing given to the core (its installer's, as the platform starts; a test's). Only
+/// the first is kept.
+#[doc(hidden)]
+pub fn set_own_frame_drawing(drawing: OwnFrameDrawing) {
+    let _ = DRAWING.set(drawing);
+}
+
+/// What draws a window's own frame, where the window-frame library gave it.
+#[doc(hidden)]
+pub fn own_frame_drawing() -> Option<OwnFrameDrawing> {
+    DRAWING.get().copied()
+}
+
+/// [`own_frame_wanted`] as this process's environment says, where the window-frame library draws the frame
+/// ([`own_frame_drawing`]).
 pub fn own_frame_wanted_here() -> bool {
     let force = std::env::var(OWN_FRAME_ENV).ok();
     let desktops = std::env::var("XDG_CURRENT_DESKTOP").ok();
-    own_frame_wanted(force.as_deref(), desktops.as_deref())
+    let wanted = own_frame_wanted(force.as_deref(), desktops.as_deref());
+    if wanted && own_frame_drawing().is_none() {
+        static TOLD: std::sync::Once = std::sync::Once::new();
+        TOLD.call_once(|| {
+            eprintln!(
+                "kompoz: Window(own_frame = true) where the desktop wants windows' own frames, but the app hasn't the \
+                 window-frame library (feature `window-frame` of `kompoz`): the window keeps the frame its other \
+                 parameters say"
+            )
+        });
+        return false;
+    }
+    wanted
 }
 
 struct Inner {
@@ -256,7 +300,7 @@ pub static LocalWindowFrameThemed: KompozitionLocal<bool> = KompozitionLocal::ne
 /// where the window has no frame of its own, nor inside another theme (the outermost theme of the window wins).
 #[kompozable]
 pub fn WindowFrameTheme(content_color: Color, background: Color) {
-    if LocalWindowFrameThemed.current() {
+    if own_frame_drawing().is_none() || LocalWindowFrameThemed.current() {
         return;
     }
     let frame = LocalWindowFrame.current();
@@ -274,6 +318,17 @@ pub fn WindowFrameTheme(content_color: Color, background: Color) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_frame_nothing_draws_is_never_drawn() {
+        // (forced on: drawn only where the window-frame library gave its drawing, none in this crate's tests)
+        // SAFETY: no other test of this crate reads or writes the variable.
+        unsafe { std::env::set_var(OWN_FRAME_ENV, "1") };
+        let wanted = own_frame_wanted_here();
+        unsafe { std::env::remove_var(OWN_FRAME_ENV) };
+        assert!(own_frame_drawing().is_none());
+        assert!(!wanted);
+    }
 
     #[test]
     fn the_frame_is_yurt_s_or_forced() {

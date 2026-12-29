@@ -1084,6 +1084,21 @@ macro_rules! __kompoz_feature_webview {
     };
 }
 
+#[cfg(feature = "window-frame")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_window_frame {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "window-frame"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_window_frame {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `window-frame` library (feature `window-frame` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "zoomable")]
 #[doc(hidden)]
 #[macro_export]

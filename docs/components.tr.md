@@ -71,7 +71,6 @@ Toplam: 349 oluşturulabilirler, 263 değiştiriciler, 187 durum ve etkiler.
 - *scrollbar*: `HorizontalScrollbar`, `VerticalScrollbar`
 - *text*: `BasicSecureTextField`, `BasicText`, `BasicTextField`, `CursorHandle`, `DisableSelection`, `HandlePopup`, `SelectionContainer`, `SelectionContainerWithSelection`, `SelectionContainerWithState`, `SelectionHandle`, `SelectionHandleIcon`, `SimpleLayout`, `SmoothText`, `TextContextMenuArea`
 - *tooltip_area*: `BoxWithTooltip`, `TooltipArea`
-- *window*: `WindowTitleBar`
 
 **Değiştiriciler**
 
@@ -513,6 +512,14 @@ Toplam: 349 oluşturulabilirler, 263 değiştiriciler, 187 durum ve etkiler.
 
 - *indicators*: `DotsProgressIndicator`, `GradientCircularProgressIndicator`, `PulsingLinearProgressIndicator`, `SegmentedLinearProgressIndicator`, `StripedLinearProgressIndicator`
 - *thumbs*: `HaloThumb`, `MorphThumb`, `SunThumb`
+
+## window frame
+
+### kompoz-window-frame — KompozR'ın kendi
+
+**Oluşturulabilirler**
+
+- *(kök)*: `WindowTitleBar`
 
 ## services
 

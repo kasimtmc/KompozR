@@ -49,8 +49,11 @@ tests!(
 /// them — its shade a dark theme's over a dark theme —, an inner theme changes nothing, and they are taken back as
 /// the theme goes. A window without a frame of its own is told nothing.
 fn the_window_s_own_frame_takes_the_outermost_theme_s_colors() {
-    use kompoz_foundation::window::{OwnWindowTitleBar, WindowTitleBarDefaults};
-    use kompoz_ui::window::{LocalWindowFrame, WindowFrameInfo, WindowPlacement};
+    use kompoz_ui::window::{LocalWindowFrame, WindowFrameInfo, WindowPlacement, own_frame_drawing};
+    use kompoz_window_frame::WindowTitleBarDefaults;
+    // (the window-frame library's drawing, as its installer gives it to the core: the bar the platform's frame draws)
+    kompoz_window_frame::install();
+    let bar = own_frame_drawing().expect("the library's drawing").title_bar;
     let frame = WindowFrameInfo::new();
     frame.update(true, WindowPlacement::Floating, (true, true));
     let dark = mutable_state_of(true);
@@ -64,7 +67,7 @@ fn the_window_s_own_frame_takes_the_outermost_theme_s_colors() {
                 modifier = Modifier.size_wh(Dp(200.0), Dp(100.0)),
                 content = move || {
                     // (where the platform's frame puts it: above the content, outside its theme)
-                    OwnWindowTitleBar(Modifier.test_tag("bar"));
+                    bar(Modifier.test_tag("bar"));
                     if t.get() {
                         let scheme = if d.get() { dark_color_scheme() } else { light_color_scheme() };
                         MaterialTheme(

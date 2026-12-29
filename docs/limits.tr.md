@@ -1798,6 +1798,7 @@ elle denenmesi gerekiyor.
   %10'u); camın arkasında compositor'ın gösterdiği (bulanıklık, masaüstü) compositor'ındır; bir görüntüleyici onu
   kendi zemininin üstünde gösterir (beyaz üstünde açık gri).
 - `singleWindowApplication`'ın `ownFrame` parametresi yok: `application { }` içindeki bir `Window`'un var.
+- Çerçeve window-frame kütüphanesinindir (`kompoz`'un `window-frame` özelliği): o olmadan uygulama hiç çizmez, `Window(ownFrame = true)` öbür parametrelerinin dediği çerçeveyi korur (masaüstü çerçeve istediğinde standart hata bunu bir kez söyler).
 - Wayland: Küçült ve Büyüt yalnızca compositor `xdg_toplevel.wm_capabilities` gönderdiğinde gizlenir (xdg-shell 5.
   sürümden sonra); pencere menüsü compositor'ın `show_window_menu`'südür (onu yok sayan yerde hiçbir şey). Çift
   tıklama masaüstünün başlık çubuğuna çift tıklama ayarının dediğini yapar (KDE'nin, GNOME'un ayarı; hiçbir şey

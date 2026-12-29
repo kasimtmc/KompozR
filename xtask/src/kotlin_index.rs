@@ -153,6 +153,8 @@ const API_CRATES: &[&str] = &[
     // (stage 20 U2: the wallpaper's colors, the activity's picture-in-picture)
     "kompoz-wallpaper-color-scheme",
     "kompoz-pip",
+    // (stage 20: a window's own frame, its title bar)
+    "kompoz-window-frame",
     // (stage 20: sound played as it is written, Android's AudioTrack)
     "kompoz-audio",
     "kompoz-test",

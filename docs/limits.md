@@ -1708,6 +1708,7 @@ below it; a nested cosmic-comp with `XDG_CURRENT_DESKTOP=Yurt` (and KDE unchange
   black at 10% in a dark theme), what the compositor shows behind the glass (the blur, the desktop) being the
   compositor's; a viewer shows it over its own ground (a light grey over white).
 - `singleWindowApplication` has no `ownFrame` parameter: a `Window` in `application { }` has.
+- The frame is the window-frame library's (feature `window-frame` of `kompoz`): without it an app draws none, its `Window(ownFrame = true)` keeping the frame its other parameters say (told once on the standard error where the desktop wants one).
 - Wayland: Minimize and Maximize are hidden only where the compositor sends `xdg_toplevel.wm_capabilities`
   (xdg-shell version 5 on); the window menu is the compositor's `show_window_menu` (nothing where it ignores it). A
   double click does what the desktop says a title bar's double click does (KDE's, GNOME's setting; maximizing or

@@ -2111,7 +2111,7 @@ fn an_own_frame_draws_its_title_bar_above_the_content() {
                             modifier = Modifier.fill_max_size(),
                             content = move || {
                                 if places_own {
-                                    kompoz_foundation::window::WindowTitleBar();
+                                    kompoz_window_frame::WindowTitleBar();
                                 }
                                 let saw = saw.clone();
                                 Box(modifier = Modifier.fill_max_size().on_globally_positioned(
@@ -2634,6 +2634,8 @@ fn an_own_frame_s_first_shot_has_the_theme_s_bar() {
 
 fn main() {
     kompoz_runtime::set_ui_thread();
+    // (stage 20: a window's own frame drawn by the window-frame library, as its installer gives it as an app starts)
+    kompoz_window_frame::install();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
     match device::create(device::NATIVE_BACKEND, Surface::default()) {
         Ok(d) => println!("device: {}", d.device_name()),

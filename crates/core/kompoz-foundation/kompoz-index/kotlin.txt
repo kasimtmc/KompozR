@@ -305,7 +305,6 @@ item	DELETE_TO_LINE_END	DELETE_TO_LINE_END	Variant	text::key_mapping	KeyCommand	
 item	DESELECT	DESELECT	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	DOWN	DOWN	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	DarkDefaultContextMenuRepresentation	DarkDefaultContextMenuRepresentation	Value	context_menu			None	DefaultContextMenuRepresentation	REACHABLE
-item	DarkTint	DarkTint	Constant	window::title_bar	WindowTitleBarDefaults		None	Color	
 item	DeadKeyCombiner	new	Function	text::dead_key_combiner	DeadKeyCombiner		None	DeadKeyCombiner	
 item	DecayAnimationSpec	DecayAnimationSpec	Function	gestures::anchored_draggable	AnchoredDraggableDefaults		None	Arc<dyn DecayAnimationSpec<f32>>	
 item	Default	Default	Constant	gestures::desktop_scroll	DesktopScrollConfig		None	DesktopScrollConfig	
@@ -464,7 +463,6 @@ param	handle_reference_point	handleReferencePoint	Alignment	none		0
 param	position_provider	positionProvider	OffsetProvider	none		0
 item	HandleWidth	HandleWidth	Value	text::selection::handles			None	Dp	
 item	HandwritingPointerIcon	HandwritingPointerIcon	Value	text::handwriting			None	PointerIcon	REACHABLE
-item	Height	Height	Constant	window::title_bar	WindowTitleBarDefaults		None	Dp	
 item	Hidden	Hidden	Constant	text::input::internal::selection::text_field_handle_state	TextFieldHandleState		None	TextFieldHandleState	
 item	Hidden	Hidden	Variant	text::input::text_obfuscation_mode	TextObfuscationMode		None	TextObfuscationMode	
 item	HideDisabledMenuItems	HideDisabledMenuItems	Constant	text::context_menu_area	dyn TextContextMenu		None	BasicTextContextMenu	REACHABLE
@@ -702,7 +700,6 @@ param	text_delegate	textDelegate	TextDelegate	none		0
 param	recompose_scope	recomposeScope	MutableState<u64>	none		0
 param	keyboard_controller	keyboardController	Option<SoftwareKeyboardController>	none		0
 item	LightDefaultContextMenuRepresentation	LightDefaultContextMenuRepresentation	Value	context_menu			None	DefaultContextMenuRepresentation	REACHABLE
-item	LightTint	LightTint	Constant	window::title_bar	WindowTitleBarDefaults		None	Color	
 item	Linux	Linux	Variant	text::key_mapping	DesktopPlatform		None	DesktopPlatform	
 item	LocalAutofillHighlightBrush	LocalAutofillHighlightBrush	Value	text::autofill_highlight			None	KompozitionLocal<Brush>	
 item	LocalAutofillHighlightColor	LocalAutofillHighlightColor	Value	text::autofill_highlight			None	KompozitionLocal<Color>	
@@ -1213,7 +1210,6 @@ item	Visible	Visible	Constant	layout::flow_layout	ContextualFlowRowOverflow		Non
 item	Visible	Visible	Constant	layout::flow_layout	FlowColumnOverflow		None	FlowColumnOverflow	
 item	Visible	Visible	Constant	layout::flow_layout	FlowRowOverflow		None	FlowRowOverflow	
 item	Visible	Visible	Variant	text::input::text_obfuscation_mode	TextObfuscationMode		None	TextObfuscationMode	
-item	WINDOW_TITLE_BAR_BUTTON	WINDOW_TITLE_BAR_BUTTON	Value	window::title_bar			None	(Dp, Dp)	
 item	Waiting	Waiting	Variant	gesture_node	GestureState		None	GestureState	REACHABLE
 item	Wheel	Wheel	Variant	gestures::desktop_scroll	DesktopScrollType		None	DesktopScrollType	
 item	WheelAndSwipe	WheelAndSwipe	Variant	gestures::desktop_scroll	DesktopScrollType		None	DesktopScrollType	
@@ -1226,11 +1222,6 @@ param	left	left	Dp	rust	0.dp()	0
 param	top	top	Dp	rust	0.dp()	0
 param	right	right	Dp	rust	0.dp()	0
 param	bottom	bottom	Dp	rust	0.dp()	0
-item	WindowTitleBar	WindowTitleBar	Function	window::title_bar			None	()	KOMPOZABLE|NAMED
-param	modifier	modifier	Modifier	rust	Modifier	0
-param	content_color	contentColor	Color	rust	Color::Unspecified	0
-param	tint	tint	Color	rust	Color::Unspecified	0
-param	content	content	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
 item	Windows	Windows	Variant	text::key_mapping	DesktopPlatform		None	DesktopPlatform	
 item	Word	Word	Variant	text::selection::adjustment	SelectionAdjustment		None	SelectionAdjustment	
 item	Wrap	Wrap	Constant	layout::flex_box	FlexWrap		None	FlexWrap	
@@ -2310,8 +2301,6 @@ item	dropShadow	drop_shadow	Method	style::scope		ShadowScope	Ref	()
 param	value	value	ShapeShadow	none		0
 item	dropShadow	drop_shadows	Method	style::scope		ShadowScope	Ref	()	
 param	value	value	&[ShapeShadow]	none		1
-item	edgeColor	edge_color	Function	window::title_bar	WindowTitleBarDefaults		None	Color	
-param	content_color	contentColor	Color	none		0
 item	edit	edit	Method	text::input::text_field_state	TextFieldState		Ref	()	ASYNC_TWIN
 param	block	block	impl FnOnce(&mut TextFieldBuffer)	none		0	FnOnce	1	&mut TextFieldBuffer	()	TextFieldBuffer	0	0
 item	editAsUser	edit_as_user	Method	text::input::text_field_state	TextFieldState		Ref	()	
@@ -4870,8 +4859,6 @@ param	original_text	originalText	&str	none		0
 param	limit	limit	usize	none		0
 field	timeInMillis	time_in_millis	text::input::internal::undo	TextUndoOperation	i64
 item	timeNowMillis	time_now_millis	Function	text::input::internal::undo			None	i64	REACHABLE
-item	tint	tint	Function	window::title_bar	WindowTitleBarDefaults		None	Color	
-param	content_color	contentColor	Color	none		0
 item	toImeOptions	to_ime_options	Method	text::keyboard_options	KeyboardOptions		Ref	ImeOptions	
 param	single_line	singleLine	bool	none		0
 item	toImmutable	to_immutable	Method	text::input::internal::text_style_buffer	TextStyleBuffer		Ref	TextStyleBuffer	REACHABLE
@@ -5248,8 +5235,6 @@ param	max	max	Dp	rust	Dp::Unspecified	0
 item	widthInWith	width_in_with	Method	layout::size	Modifier	SizeModifiers	Value	Modifier	NAMED
 param	min	min	Dp	none		0
 param	max	max	Dp	none		0
-item	windowButtonAction	window_button_action	Function	window::title_bar			None	WindowAction	
-param	button	button	WindowButton	none		0
 item	windowCaptionButton	window_caption_button	Method	window	Modifier	WindowChromeModifiers	Value	Modifier	NAMED|REACHABLE
 param	button	button	WindowButton	none		0
 item	windowInsetsBottomHeight	window_insets_bottom_height	Method	layout::window_insets_size	Modifier	WindowInsetsSizeModifiers	Value	Modifier	NAMED
@@ -5264,24 +5249,6 @@ item	windowInsetsTopHeight	window_insets_top_height	Method	layout::window_insets
 param	insets	insets	WindowInsets	none		0
 item	windowResizeHandle	window_resize_handle	Method	window	Modifier	WindowChromeModifiers	Value	Modifier	NAMED|REACHABLE
 param	edge	edge	ResizeEdge	none		0
-item	windowTitleBarButtonColors	window_title_bar_button_colors	Function	window::title_bar			None	(Color, Color)	
-param	button	button	WindowButton	none		0
-param	content	content	Color	none		0
-param	hovered	hovered	bool	none		0
-param	pressed	pressed	bool	none		0
-item	windowTitleBarButtonTag	window_title_bar_button_tag	Function	window::title_bar			None	&'static str	
-param	button	button	WindowButton	none		0
-item	windowTitleBarButtons	window_title_bar_buttons	Function	window::title_bar			None	Vec<WindowButton>	
-param	can_minimize	canMinimize	bool	none		0
-param	can_maximize	canMaximize	bool	none		0
-item	windowTitleBarContentColor	window_title_bar_content_color	Function	window::title_bar			None	Color	
-param	content_color	contentColor	Color	none		0
-param	dark	dark	bool	none		0
-param	palette	palette	Option<&DynamicTonalPalette>	none		0
-param	focused	focused	bool	none		0
-item	windowTitleBarGlyph	window_title_bar_glyph	Function	window::title_bar			None	ImageVector	
-param	button	button	WindowButton	none		0
-param	maximized	maximized	bool	none		0
 item	windowsKeyMapping	windows_key_mapping	Function	text::key_mapping			None	impl KeyMapping	
 item	withAll	with_all	Function	text::input::text_field_char_sequence	TextFieldCharSequence		None	Self	
 param	text	text	impl Into<Arc<str>>	none		0
@@ -6071,7 +6038,6 @@ type	LazyLayoutPrefetchState.PrefetchHandle	PrefetchHandle
 type	Selection.AnchorInfo	AnchorInfo
 type	TextFieldBuffer.ChangeList	ChangeList
 type	TransferableContent.Source	TransferableContentSource
-type	WindowTitleBarDefaults	WindowTitleBarDefaults
 type	android.view.Surface	AndroidSurface
 generics	AlignBy	1	M
 generics	AnchoredDraggableNode	1	T
@@ -6843,14 +6809,11 @@ package	Unfocus
 package	Vertical
 package	VerticalPager
 package	VerticalScrollbar
-package	WINDOW_TITLE_BAR_BUTTON
 package	WedgeAffinity
 package	WindowChromeNode
 package	WindowDraggableArea
 package	WindowInsets
 package	WindowInsetsSides
-package	WindowTitleBar
-package	WindowTitleBarDefaults
 package	ZIndexScope
 package	absoluteOffset
 package	absoluteOffsetWith
@@ -8063,7 +8026,6 @@ package	weightWith
 package	width
 package	widthIn
 package	widthInWith
-package	windowButtonAction
 package	windowCaptionButton
 package	windowInsetsBottomHeight
 package	windowInsetsEndWidth
@@ -8071,11 +8033,6 @@ package	windowInsetsPadding
 package	windowInsetsStartWidth
 package	windowInsetsTopHeight
 package	windowResizeHandle
-package	windowTitleBarButtonColors
-package	windowTitleBarButtonTag
-package	windowTitleBarButtons
-package	windowTitleBarContentColor
-package	windowTitleBarGlyph
 package	windowsKeyMapping
 package	withInterval
 package	withWheelScrollAmount
@@ -8308,7 +8265,6 @@ outside	TransformedTextFieldState	text::input::internal::transformed_text_field_
 outside	UNASSIGNED_SLOT	text::selection
 outside	UndoManager	text::input::internal::undo
 outside	UndoManager	text::undo_manager
-outside	WINDOW_TITLE_BAR_BUTTON	window
 outside	WedgeAffinity	text::input::internal::transformed_text_field_state
 outside	WindowChromeNode	window
 outside	adjust_text_range	text::input
@@ -8415,12 +8371,6 @@ outside	update_text_delegate	text::text_delegate
 outside	update_text_layout_result	text::text_field_delegate
 outside	validating_empty_offset_mapping_identity	text::validating_offset_mapping
 outside	visible_bounds	text::selection
-outside	window_button_action	window
-outside	window_title_bar_button_colors	window
-outside	window_title_bar_button_tag	window
-outside	window_title_bar_buttons	window
-outside	window_title_bar_content_color	window
-outside	window_title_bar_glyph	window
 outside	windows_key_mapping	text
 module	AbsoluteArrangement	layout
 module	AlignBy	layout
@@ -8779,8 +8729,6 @@ module	VerticalPager	pager
 module	VerticalScrollbar	scrollbar
 module	WindowInsets	layout
 module	WindowInsetsSides	layout
-module	WindowTitleBar	window
-module	WindowTitleBarDefaults	window
 module	ZIndexScope	style
 module	anchored_draggable_state_configured	gestures
 module	anchored_draggable_state_configured_with_anchors	gestures

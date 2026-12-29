@@ -71,7 +71,8 @@ pub use frame_style::WindowFrameStyle;
 pub use fullscreen::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
 pub use own_frame::{
     LocalWindowFrame, LocalWindowFrameThemed, OWN_FRAME_CORNER_RADIUS, OWN_FRAME_DESKTOP, OWN_FRAME_ENV,
-    OWN_TITLE_BAR_HEIGHT, WindowFrameInfo, WindowFrameTheme, own_frame_wanted, own_frame_wanted_here,
+    OWN_TITLE_BAR_HEIGHT, OwnFrameDrawing, WindowFrameInfo, WindowFrameTheme, own_frame_drawing, own_frame_wanted,
+    own_frame_wanted_here, set_own_frame_drawing,
 };
 pub use popup::{AlignmentOffsetPositionProvider, Popup, PopupPositionProvider, PopupProperties};
 

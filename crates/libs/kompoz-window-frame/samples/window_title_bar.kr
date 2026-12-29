@@ -1,12 +1,13 @@
-// Samples of kompoz-foundation's window parts: a window's own title bar where the window draws its own frame (the
-// Yurt desktop's), shown in the editors' documentation of the composables they name.
-package dev.kompozr.foundation.samples
+// Samples of kompoz-window-frame: a window's own title bar where the window draws its own frame (the Yurt
+// desktop's), shown in the editors' documentation of the composables they name.
+package dev.kompozr.window.frame.samples
 
 import dev.kompozr.foundation.*
 import dev.kompozr.graphics.*
 import dev.kompozr.material3.*
 import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
+import dev.kompozr.window.frame.*
 
 @Sample(WindowTitleBar)
 @Kompozable

@@ -25,7 +25,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   click maximizes or restores it, the secondary button opens the compositor's window menu; Minimize and Maximize follow
   Wayland's `xdg_toplevel.wm_capabilities`; Close calls `on_close_request`; its buttons never take the keyboard's focus
   and are buttons with names to screen readers.
-- foundation's `WindowTitleBar(modifier, content_color, tint, content)` is that bar: placed by the content at its top
+- The window-frame library's (`kompoz-window-frame`, feature `window-frame` of `kompoz`; a KompozR library giving
+  the core its drawing as the platform starts) `WindowTitleBar(modifier, content_color, tint, content)` is that bar: placed by the content at its top
   (in the app's theme, its items from the bar's start where the app's padding puts them, empty glass without them) it
   is the window's bar and KompozR draws none above the content; it is nothing where the window has no frame of its
   own. `WindowTitleBarDefaults` (`Height`, `LightTint`, `DarkTint`, `tint`, `edge_color`) holds its defaults. `LocalWindowFrame` (`WindowFrameInfo`: `is_active`,
@@ -33,6 +34,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `is_title_bar_placed_by_content`) tells the content what it got. `own_frame_wanted`, `own_frame_wanted_here`,
   `own_frame_applied`, `OWN_FRAME_ENV`, `OWN_TITLE_BAR_HEIGHT`, `OWN_FRAME_CORNER_RADIUS` in kompoz-ui;
   `WindowProperties::own_frame`; kompoz_platform's `Platform::window_capabilities` (Wayland's from the compositor).
+- The frame's drawing is the library's, not the core's: an app without it carries none of it (the Counter's
+  Android APK had grown by about 150 KB with it in the core), and its `Window(own_frame = true)` keeps the frame its
+  other parameters say, told once on the standard error where the desktop wants one.
 - The guide's part 10 has the section "The desktop's own frame: Yurt"; `examples/window-frame` shows it in Rust and
   in Kotlin's syntax (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`); docs/limits.md says what each platform does and
   what is still to be tried on a real compositor.
