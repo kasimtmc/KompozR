@@ -2,7 +2,7 @@
 
 A KompozR package says what it is in its `Cargo.toml`: Cargo's own `[package]` fields and KompozR's table, `[package.metadata.kompoz]`. Two kinds of package have that table:
 
-- **an app**: its identity on every platform and what its packages say of it (`kompoz package` reads them; `app_id!()` reads its id at build time);
+- **an app**: its identity on every platform and what its packages say of it (`kompoz package` reads them; `app_id!()` reads its id at build time, `app_updates!()` where it updates itself from);
 - **a KompozR package**, one with `part`: a crate of the framework's core, an add-on library (KompozR's own or a third party's, see [libraries](libraries.md)), or a tool: what it is, the core it works with, and what Cargo doesn't see of it (its Android module, its JavaScript for the web, the system libraries it loads).
 
 The standard is one table in the framework (kompoz-api-index's `manifest` module, a crate the `kompoz` tool depends on): `cargo xtask manifests --check` (CI's linux job) checks every manifest of the repository against it, and that this page in both languages names each of its keys. A key the standard doesn't have is an error, with the nearest known key suggested (`mime_type`? `mime_types`), so a typo isn't silently ignored; so is a value of the wrong type, or one a key doesn't take. Türkçesi: [manifest.md](../tr/manifest.md).
@@ -40,6 +40,11 @@ packages = ["com.example.gallery"]  # the other apps it opens (Android 11+'s pac
 
 [package.metadata.kompoz.linux]
 appimage_update = "gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync"  # where its AppImage's updates are
+
+[package.metadata.kompoz.updates]
+github = "example/notes"          # the repository whose releases it updates itself from
+prereleases = false               # also pre-releases (default false)
+public_key = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3"  # signify's: its releases' SHA256SUMS signed by it
 ```
 
 ### Cargo's fields
@@ -77,7 +82,11 @@ Every key is optional for an app of KompozR's own repository; outside it, `id` i
 | `android.queries` | table | none | The other apps it sees on Android 11 and later: its manifest's `<queries>` |
 | `android.queries.packages` | texts | none | The package names of the apps it opens or asks about (`com.example.gallery`; two parts or more, letters, digits and `_`, each once): a `<package android:name="…" />` each in `<queries>`. `open_app` finds no app it doesn't name. Never all apps (`QUERY_ALL_PACKAGES`: Play allows it only to a few kinds of app) |
 | `linux` | table | none | What its Linux packages say beyond the keys above: the AppImage's update information (below) |
-| `linux.appimage_update` | text | none (no updates, no `.zsync`) | The AppImage's update information, the AppImage specification's: `gh-releases-zsync\|<owner>\|<repo>\|<release>\|<file>.zsync` (a GitHub release's file, `latest` or a tag, `*` any text), `zsync\|<http(s) URL>` or `pling-v1-zsync\|<product id>\|<file>.zsync`; printable ASCII without spaces, at most 1023 bytes. Embedded in the AppImage, its `.zsync` written beside it, so AppImageUpdate updates it |
+| `linux.appimage_update` | text | derived from `updates.github` (below); without it none (no updates, no `.zsync`) | The AppImage's update information, the AppImage specification's: `gh-releases-zsync\|<owner>\|<repo>\|<release>\|<file>.zsync` (a GitHub release's file, `latest` or a tag, `*` any text), `zsync\|<http(s) URL>` or `pling-v1-zsync\|<product id>\|<file>.zsync`; printable ASCII without spaces, at most 1023 bytes. Embedded in the AppImage, its `.zsync` written beside it, so AppImageUpdate updates it |
+| `updates` | table | none (it doesn't update itself) | Where the app updates itself from, with the updater library: its GitHub releases (below). `kompoz::app_updates!()` reads it at build time |
+| `updates.github` | text | (required in `updates`) | The GitHub repository of its releases, `owner/repo` (`example/notes`; the owner's letters, digits and `-`, the repository's also `_` and `.`) |
+| `updates.prereleases` | true or false | `false` | Whether it also updates to pre-releases (a release GitHub marks so; SemVer's order, `1.1.0-beta.2` before `1.1.0`) |
+| `updates.public_key` | text | none (SHA256SUMS unsigned) | signify's Ed25519 public key, its key file's second line (`RWQ…`: 56 characters of base64, of `Ed`, the 8-byte key number and the 32-byte key; `kompoz keys generate`'s, `signify -G`'s): a release's `SHA256SUMS` must then be signed by it (`SHA256SUMS.sig`), else the update is refused |
 
 ### Its version
 
@@ -99,9 +108,19 @@ From Android 11 on, an app sees only the other apps it declares (package visibil
 
 An AppImage updates itself from where its update information says (AppImageUpdate, and the launchers that use it): only the blocks that changed are downloaded, as a `.zsync` file published beside the AppImage describes them. An app that publishes its AppImage in GitHub's releases names the release and the file in `[package.metadata.kompoz.linux]`'s `appimage_update`: `gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync`, the version left as `*`, the arch written out (an AppImage of another arch must not update itself from this one's). `kompoz package linux` embeds it (appimagetool's `--updateinformation`: the AppImage's `.upd_info` section) and writes `notes-<version>-linux-x86_64.AppImage.zsync` beside the AppImage (appimagetool's own zsyncmake); a file pattern that doesn't match the AppImage's `.zsync` stops packaging before the build. The AppImage is read back to carry the value, and the `.zsync` must be its own (its name and length; `--check`: its SHA-1). Publish both in the release. KompozR's showcase sets it, and its release attaches the `.zsync`.
 
+### Updates from its releases
+
+An app with the updater library (`kompoz-updater`, the umbrella's `updater` feature) updates itself from its GitHub releases: it checks the newest release (`/releases/latest`, or `/releases` with `prereleases`), offers a newer version (SemVer's order) and installs the file of the release made for how it was installed (its APK, AppImage, `.deb`, `.rpm`, `.pkg.tar.zst`, tar, Windows zip or macOS `.app`). `[package.metadata.kompoz.updates]` says where: `github`'s repository, whether pre-releases count, and the public key its releases are signed with. `kompoz::app_updates!()` reads the table at build time, with the package's name (the release files' prefix: `notes-1.2.0-linux-x86_64.AppImage`) and version and the app's `name`, as the updater's configuration: `AppUpdateManager::create(kompoz::app_updates!())`. A table the standard refuses (no `github`, a repository that isn't `owner/repo`, a key that isn't signify's) fails the build, as `kompoz check` says.
+
+Every release has a `SHA256SUMS` (`kompoz package` writes it); with `public_key`, its signature `SHA256SUMS.sig` too, made with the secret half of the key (`kompoz release sign`, the secret in CI's secrets, never in `Cargo.toml`). The updater installs a file only when its digest is `SHA256SUMS`' line, and with a key only when the signature verifies with it: a release published without the secret can't be installed. A version trusts the key it was built with: a new key ships in a release signed by the old one, and the release after it is signed by the new one.
+
+With `updates.github` and no `linux.appimage_update`, the AppImage's update information is derived from it, `gh-releases-zsync|<owner>|<repo>|latest|<package>-*-linux-<arch>.AppImage.zsync` (`latest-all` with `prereleases`), so AppImageUpdate updates the AppImage from the same releases.
+
+A build for a store (Play, F-Droid) leaves out the `updater` feature: a store updates the app itself, and Play restricts (F-Droid forbids) an app installing its own updates.
+
 ### Signing
 
-The manifest never holds a signing key, a certificate or a password: signing is the publisher's, outside the sources. Today `kompoz package android` makes a debug APK, signed with the debug key; macOS's bundle is signed ad hoc (no identity); Linux's and Windows' packages aren't signed. Before publishing on a store, sign with your own identity (`apksigner`, `codesign`, `signtool`, the repositories' keys); where the tool comes to sign with your key, it will take the key at packaging time, never from `Cargo.toml`.
+The manifest never holds a signing key, a certificate or a password (`updates.public_key` is a public key, the half that only verifies): signing is the publisher's, outside the sources. Today `kompoz package android` makes a debug APK, signed with the debug key; macOS's bundle is signed ad hoc (no identity); Linux's and Windows' packages aren't signed. Before publishing on a store, sign with your own identity (`apksigner`, `codesign`, `signtool`, the repositories' keys); where the tool comes to sign with your key, it will take the key at packaging time, never from `Cargo.toml`.
 
 ## A KompozR package
 

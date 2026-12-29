@@ -2,7 +2,7 @@
 
 Bir KompozR paketi ne olduğunu `Cargo.toml`'unda söyler: Cargo'nun kendi `[package]` alanlarıyla ve KompozR'ın tablosu `[package.metadata.kompoz]` ile. Bu tablo iki tür pakette bulunur:
 
-- **bir uygulama**: her platformdaki kimliği ve paketlerinin onun hakkında söyledikleri (`kompoz package` bunları okur; `app_id!()` kimliğini derleme anında okur);
+- **bir uygulama**: her platformdaki kimliği ve paketlerinin onun hakkında söyledikleri (`kompoz package` bunları okur; `app_id!()` kimliğini, `app_updates!()` kendini nereden güncellediğini derleme anında okur);
 - **bir KompozR paketi**, yani `part` anahtarı olan paket: platformun çekirdeğinin bir crate'i, bir eklenti kütüphanesi (KompozR'ın kendisininki ya da üçüncü bir tarafınki, bkz. [kütüphaneler](libraries.md)) ya da bir araç: ne olduğu, hangi çekirdekle çalıştığı ve Cargo'nun onda görmedikleri (Android modülü, web için JavaScript'i, yüklediği sistem kütüphaneleri).
 
 Standart, platformdaki tek bir tablodur (kompoz-api-index'in `manifest` modülü; `kompoz` aracı da bu crate'e bağlıdır): `cargo xtask manifests --check` (CI'ın linux işi) deponun her manifestini ona göre denetler, bu sayfanın iki dilde de her anahtarı andığını da. Standardın bilmediği bir anahtar hatadır ve en yakın bilinen anahtar önerilir (`mime_type`? `mime_types`), böylece bir yazım hatası sessizce yok sayılmaz; yanlış türde bir değer ya da anahtarın almadığı bir değer de hatadır. In English: [manifest.md](../en/manifest.md).
@@ -40,6 +40,11 @@ packages = ["com.example.gallery"]  # açtığı diğer uygulamalar (Android 11+
 
 [package.metadata.kompoz.linux]
 appimage_update = "gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync"  # AppImage'ının güncellemelerinin yeri
+
+[package.metadata.kompoz.updates]
+github = "example/notes"          # kendini sürümlerinden güncellediği depo
+prereleases = false               # ön sürümler de (varsayılan false)
+public_key = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3"  # signify'ınki: sürümlerinin SHA256SUMS dosyası onunla imzalı
 ```
 
 ### Cargo'nun alanları
@@ -77,7 +82,11 @@ KompozR'ın kendi deposundaki bir uygulama için her anahtar isteğe bağlıdır
 | `android.queries` | tablo | yok | Android 11 ve sonrasında gördüğü diğer uygulamalar: manifestinin `<queries>` öğesi |
 | `android.queries.packages` | metinler | yok | Açtığı ya da sorduğu uygulamaların paket adları (`com.example.gallery`; iki ya da daha çok parça, harfler, rakamlar ve `_`, her biri bir kez): her biri `<queries>` içinde bir `<package android:name="…" />`. `open_app` adını vermediği bir uygulamayı bulamaz. Asla bütün uygulamalar değil (`QUERY_ALL_PACKAGES`: Play onu yalnızca birkaç tür uygulamaya tanır) |
 | `linux` | tablo | yok | Linux paketlerinin yukarıdaki anahtarların ötesinde söyledikleri: AppImage'ın güncelleme bilgisi (aşağıda) |
-| `linux.appimage_update` | metin | yok (güncelleme yok, `.zsync` yok) | AppImage'ın güncelleme bilgisi, AppImage belirtimininki: `gh-releases-zsync\|<sahip>\|<depo>\|<sürüm>\|<dosya>.zsync` (bir GitHub sürümünün dosyası, `latest` ya da bir etiket, `*` herhangi bir metin), `zsync\|<http(s) URL>` ya da `pling-v1-zsync\|<ürün kimliği>\|<dosya>.zsync`; boşluksuz yazdırılabilir ASCII, en çok 1023 bayt. AppImage'a gömülür, `.zsync` dosyası yanına yazılır; AppImageUpdate onu böyle günceller |
+| `linux.appimage_update` | metin | `updates.github`'tan türetilir (aşağıda); o yoksa yok (güncelleme yok, `.zsync` yok) | AppImage'ın güncelleme bilgisi, AppImage belirtimininki: `gh-releases-zsync\|<sahip>\|<depo>\|<sürüm>\|<dosya>.zsync` (bir GitHub sürümünün dosyası, `latest` ya da bir etiket, `*` herhangi bir metin), `zsync\|<http(s) URL>` ya da `pling-v1-zsync\|<ürün kimliği>\|<dosya>.zsync`; boşluksuz yazdırılabilir ASCII, en çok 1023 bayt. AppImage'a gömülür, `.zsync` dosyası yanına yazılır; AppImageUpdate onu böyle günceller |
+| `updates` | tablo | yok (kendini güncellemez) | Uygulamanın güncelleyici kütüphaneyle kendini nereden güncellediği: GitHub sürümleri (aşağıda). `kompoz::app_updates!()` onu derleme anında okur |
+| `updates.github` | metin | (`updates` içinde zorunlu) | Sürümlerinin GitHub deposu, `sahip/depo` (`example/notes`; sahibinde harfler, rakamlar ve `-`, deponunkinde ayrıca `_` ve `.`) |
+| `updates.prereleases` | true ya da false | `false` | Ön sürümlere de güncellenip güncellenmediği (GitHub'ın öyle işaretlediği bir sürüm; SemVer'in sırası, `1.1.0-beta.2` `1.1.0`'dan önce) |
+| `updates.public_key` | metin | yok (SHA256SUMS imzasız) | signify'ın Ed25519 açık anahtarı, anahtar dosyasının ikinci satırı (`RWQ…`: `Ed`'in, 8 baytlık anahtar numarasının ve 32 baytlık anahtarın base64'ü, 56 karakter; `kompoz keys generate`'in, `signify -G`'nin yaptığı): bir sürümün `SHA256SUMS` dosyası o zaman onunla imzalanmış olmalıdır (`SHA256SUMS.sig`), yoksa güncelleme reddedilir |
 
 ### Sürümü
 
@@ -99,9 +108,19 @@ Android 11'den bu yana bir uygulama yalnızca bildirdiği diğer uygulamaları g
 
 Bir AppImage kendini güncelleme bilgisinin söylediği yerden günceller (AppImageUpdate ve onu kullanan başlatıcılar): yalnızca değişen bloklar indirilir; AppImage'ın yanında yayımlanan bir `.zsync` dosyası onları tanımlar. AppImage'ını GitHub'ın sürümlerinde yayımlayan bir uygulama, sürümü ve dosyayı `[package.metadata.kompoz.linux]` tablosunun `appimage_update` anahtarında adlandırır: `gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync`; sürüm `*` bırakılır, mimari açıkça yazılır (başka mimarinin AppImage'ı kendini bunun dosyasından güncellememelidir). `kompoz package linux` bunu gömer (appimagetool'un `--updateinformation` seçeneği: AppImage'ın `.upd_info` bölümü) ve AppImage'ın yanına `notes-<sürüm>-linux-x86_64.AppImage.zsync` dosyasını yazar (appimagetool'un kendi zsyncmake'i); AppImage'ın `.zsync` dosyasına uymayan bir dosya kalıbı paketlemeyi derlemeden önce durdurur. AppImage'ın değeri taşıdığı geri okunarak denetlenir, `.zsync` da onun olmalıdır (adı ve uzunluğu; `--check`: SHA-1'i). İkisini de sürümde yayımlayın. KompozR'ın vitrin uygulaması bu anahtarı kullanır, sürümü de `.zsync` dosyasını ekler.
 
+### Sürümlerinden güncellemeler
+
+Güncelleyici kütüphanesi olan bir uygulama (`kompoz-updater`, şemsiye crate'in `updater` özelliği) kendini GitHub sürümlerinden günceller: en yeni sürümü denetler (`/releases/latest`, `prereleases` ile `/releases`), daha yeni bir sürümü (SemVer'in sırasıyla) önerir ve sürümün, nasıl kurulduğuna göre yapılmış dosyasını kurar (APK'sı, AppImage'ı, `.deb`, `.rpm`, `.pkg.tar.zst`, tar, Windows zip'i ya da macOS `.app` paketi). Nereden olduğunu `[package.metadata.kompoz.updates]` söyler: `github`'ın deposu, ön sürümlerin sayılıp sayılmadığı ve sürümlerinin imzalandığı açık anahtar. `kompoz::app_updates!()` tabloyu derleme anında, paketin adıyla (sürüm dosyalarının öneki: `notes-1.2.0-linux-x86_64.AppImage`), sürümüyle ve uygulamanın `name` değeriyle birlikte güncelleyicinin yapılandırması olarak okur: `AppUpdateManager::create(kompoz::app_updates!())`. Standardın reddettiği bir tablo (`github` yok, depo `sahip/depo` değil, anahtar signify'ınki değil) derlemeyi, `kompoz check`'in söylediği gibi durdurur.
+
+Her sürümün bir `SHA256SUMS` dosyası vardır (`kompoz package` yazar); `public_key` ile imzası `SHA256SUMS.sig` de, anahtarın gizli yarısıyla yapılır (`kompoz release sign`; gizli anahtar CI'ın gizli değerlerinde, asla `Cargo.toml`'da değil). Güncelleyici bir dosyayı yalnızca özeti `SHA256SUMS`'taki satırı olduğunda, bir anahtar varsa yalnızca imza onunla doğrulandığında kurar: gizli anahtar olmadan yayımlanan bir sürüm kurulamaz. Bir sürüm, birlikte derlendiği anahtara güvenir: yeni bir anahtar eskisiyle imzalanmış bir sürümle gelir, ondan sonraki sürüm de yenisiyle imzalanır.
+
+`updates.github` varken `linux.appimage_update` yoksa AppImage'ın güncelleme bilgisi ondan türetilir: `gh-releases-zsync|<sahip>|<depo>|latest|<paket>-*-linux-<mimari>.AppImage.zsync` (`prereleases` ile `latest-all`); böylece AppImageUpdate AppImage'ı aynı sürümlerden günceller.
+
+Bir mağaza (Play, F-Droid) için yapılan derleme `updater` özelliğini dışarıda bırakır: uygulamayı mağaza kendisi günceller, Play bir uygulamanın kendi güncellemelerini kurmasını kısıtlar (F-Droid yasaklar).
+
 ### İmzalama
 
-Manifest asla bir imzalama anahtarı, sertifika ya da parola taşımaz: imzalama yayımcınındır, kaynakların dışındadır. Bugün `kompoz package android` hata ayıklama anahtarıyla imzalanmış bir hata ayıklama APK'sı yapar; macOS paketi ad hoc imzalanır (kimliksiz); Linux ve Windows paketleri imzalanmaz. Bir mağazada yayımlamadan önce kendi kimliğinizle imzalayın (`apksigner`, `codesign`, `signtool`, depoların anahtarları); araç sizin anahtarınızla imzalamaya başladığında anahtarı paketleme anında alacak, asla `Cargo.toml`'dan değil.
+Manifest asla bir imzalama anahtarı, sertifika ya da parola taşımaz (`updates.public_key` açık anahtardır, yalnızca doğrulayan yarı): imzalama yayımcınındır, kaynakların dışındadır. Bugün `kompoz package android` hata ayıklama anahtarıyla imzalanmış bir hata ayıklama APK'sı yapar; macOS paketi ad hoc imzalanır (kimliksiz); Linux ve Windows paketleri imzalanmaz. Bir mağazada yayımlamadan önce kendi kimliğinizle imzalayın (`apksigner`, `codesign`, `signtool`, depoların anahtarları); araç sizin anahtarınızla imzalamaya başladığında anahtarı paketleme anında alacak, asla `Cargo.toml`'dan değil.
 
 ## Bir KompozR paketi
 

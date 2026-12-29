@@ -123,7 +123,22 @@ pub const APP: &[Key] = &[
         Type::Text,
         "the AppImage's update information, the AppImage specification's (`gh-releases-zsync|owner|repo|latest|\
          notes-*-linux-x86_64.AppImage.zsync`, `zsync|https://…`, `pling-v1-zsync|id|file`): embedded in the \
-         AppImage (its `.upd_info` section), its `.zsync` written beside it, so AppImageUpdate updates it",
+         AppImage (its `.upd_info` section), its `.zsync` written beside it, so AppImageUpdate updates it; none and \
+         `updates.github` given: that repository's releases' (`gh-releases-zsync|owner|repo|latest|<package>-*-linux-\
+         <arch>.AppImage.zsync`)",
+    ),
+    key(
+        "updates",
+        Type::Table,
+        "where the app updates itself from (the updater library, `app_updates!()` at build time): its GitHub releases",
+    ),
+    key("updates.github", Type::Text, "the GitHub repository of its releases, `owner/repo` (required in `updates`)"),
+    key("updates.prereleases", Type::Bool, "whether it also updates to pre-releases (default false)"),
+    key(
+        "updates.public_key",
+        Type::Text,
+        "signify's Ed25519 public key (its file's second line: `RWQ…`, base64 of `Ed`, the key number and the key): \
+         a release's SHA256SUMS must be signed by it (SHA256SUMS.sig); none: SHA256SUMS unsigned",
     ),
 ];
 
@@ -356,6 +371,31 @@ fn values_of_app(name: &str, m: &Json, problems: &mut Vec<String>) {
     {
         problems.push(format!("{name}: {e}"));
     }
+    if let Err(e) = updates(m.get("updates")) {
+        problems.push(format!("{name}: {e}"));
+    }
+}
+
+/// `updates`' values read and checked (its keys' types are [`check`]'s): none where the table has no `updates`.
+fn updates(table: &Json) -> Result<Option<Updates>, String> {
+    if !matches!(table, Json::Object(_)) {
+        return Ok(None);
+    }
+    let Some(github) = table.get("github").as_str() else {
+        return Err(
+            "[package.metadata.kompoz.updates] has no `github` (the repository of its releases: `owner/repo`)".into()
+        );
+    };
+    github_repository(github)?;
+    let public_key = table.get("public_key").as_str().map(String::from);
+    if let Some(key) = &public_key {
+        signify_public_key(key)?;
+    }
+    Ok(Some(Updates {
+        github: github.to_string(),
+        prereleases: table.get("prereleases").as_bool().unwrap_or(false),
+        public_key,
+    }))
 }
 
 /// `android.queries.packages`' names: package names as Android takes them (two parts or more split by `.`, each a
@@ -491,6 +531,21 @@ pub struct App {
     /// `linux.appimage_update`: the AppImage's update information ([`appimage_update`]'s forms; none: the AppImage
     /// has none, and no `.zsync` is made).
     pub linux_appimage_update: Option<String>,
+    /// `updates`: where the app updates itself from; none where the table has no `updates`.
+    pub updates: Option<Updates>,
+}
+
+/// (stage 20) `[package.metadata.kompoz.updates]`: the releases an app updates itself from (the updater library;
+/// `app_updates!()` reads it at build time).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Updates {
+    /// `updates.github`: the GitHub repository of its releases, `owner/repo` ([`github_repository`]'s form).
+    pub github: String,
+    /// `updates.prereleases`: whether it also takes pre-releases (false where the table says nothing).
+    pub prereleases: bool,
+    /// `updates.public_key`: signify's Ed25519 public key ([`signify_public_key`]'s form) a release's SHA256SUMS
+    /// must be signed by; none: SHA256SUMS is taken unsigned.
+    pub public_key: Option<String>,
 }
 
 impl App {
@@ -525,6 +580,7 @@ impl App {
             mpv_codecs_left_out: table.get("mpv").get("codecs_left_out").strings(),
             android_query_packages: table.get("android").get("queries").get("packages").strings(),
             linux_appimage_update: table.get("linux").get("appimage_update").as_str().map(String::from),
+            updates: updates(table.get("updates")).map_err(|e| format!("{name}: {e}"))?,
         };
         if let Some(id) = &app.id {
             app_id(id).map_err(|e| format!("{name}: {e}"))?;
@@ -538,6 +594,22 @@ impl App {
             appimage_update(info).map_err(|e| format!("{name}: {e}"))?;
         }
         Ok(app)
+    }
+
+    /// (stage 20) The AppImage's update information for the package `package` (Cargo's name) of the arch `arch`
+    /// (`x86_64`, `aarch64`): `linux.appimage_update` where given, else derived from `updates.github` — its
+    /// releases' `.zsync` of the same arch,
+    /// `gh-releases-zsync|<owner>|<repo>|latest|<package>-*-linux-<arch>.AppImage.zsync` (`latest-all` where
+    /// `updates.prereleases`: the newest release, a pre-release too, as the app's own updater takes) — so
+    /// AppImageUpdate updates its AppImage from the releases the app updates itself from; none where it has neither.
+    pub fn appimage_update(&self, package: &str, arch: &str) -> Option<String> {
+        if let Some(info) = &self.linux_appimage_update {
+            return Some(info.clone());
+        }
+        let updates = self.updates.as_ref()?;
+        let (owner, repo) = updates.github.split_once('/')?;
+        let release = if updates.prereleases { "latest-all" } else { "latest" };
+        Some(format!("gh-releases-zsync|{owner}|{repo}|{release}|{package}-*-linux-{arch}.AppImage.zsync"))
     }
 
     /// (stage 20) The app's own part of its Android manifest that its table says (`android.*`), merged into the
@@ -590,17 +662,10 @@ pub fn appimage_update(info: &str) -> Result<(), String> {
             let [_, owner, repo, release, file] = fields[..] else {
                 return bad("gh-releases-zsync has five fields split by `|`");
             };
-            // (GitHub's names: an owner's letters, digits and `-`; a repository's also `_` and `.`)
-            if owner.is_empty()
-                || owner.starts_with('-')
-                || !owner.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-            {
+            if !github_owner(owner) {
                 return bad("the owner isn't a GitHub user's or organization's name");
             }
-            if repo.is_empty()
-                || matches!(repo, "." | "..")
-                || !repo.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-            {
+            if !github_repo(repo) {
                 return bad("the repository isn't a GitHub repository's name");
             }
             if release.is_empty() {
@@ -629,6 +694,89 @@ pub fn appimage_update(info: &str) -> Result<(), String> {
         _ => return bad("an unknown transport"),
     }
     Ok(())
+}
+
+/// A GitHub user's or organization's name: letters, digits and `-`, not first.
+fn github_owner(owner: &str) -> bool {
+    !owner.is_empty() && !owner.starts_with('-') && owner.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// A GitHub repository's name: letters, digits, `-`, `_` and `.`, neither `.` nor `..`.
+fn github_repo(repo: &str) -> bool {
+    !repo.is_empty()
+        && !matches!(repo, "." | "..")
+        && repo.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+}
+
+/// (stage 20) `updates.github`'s value: a GitHub repository, `owner/repo` (`kasimtmc/Raf`) by GitHub's names.
+pub fn github_repository(repository: &str) -> Result<(), String> {
+    match repository.split_once('/') {
+        Some((owner, repo)) if github_owner(owner) && github_repo(repo) => Ok(()),
+        _ => Err(format!(
+            "`updates.github` = {repository:?} isn't a GitHub repository (`owner/repo`: the owner's letters, digits \
+             and -, the repository's also _ and .)"
+        )),
+    }
+}
+
+/// (stage 20) `updates.public_key`'s value: signify's Ed25519 public key as its key file's second line has it
+/// (`signify -G`'s, `kompoz keys generate`'s): the standard base64 of 42 bytes — `Ed` (the algorithm), the 8-byte
+/// key number a signature names, the 32-byte key — in 56 characters.
+pub fn signify_public_key(key: &str) -> Result<(), String> {
+    let bad = |why: &str| {
+        Err(format!(
+            "`updates.public_key` = {key:?}: {why} (signify's Ed25519 public key: its key file's second line, 56 \
+             characters of base64 starting `RWQ`)"
+        ))
+    };
+    if key.contains("untrusted comment") || key.contains('\n') {
+        return bad("the key's line alone, without the file's comment line");
+    }
+    let Some(bytes) = base64(key) else { return bad("not base64") };
+    if bytes.len() != 42 {
+        return bad(&format!("{} bytes, not a public key's 42", bytes.len()));
+    }
+    if &bytes[..2] != b"Ed" {
+        return bad("not an Ed25519 key (its bytes start `Ed`)");
+    }
+    Ok(())
+}
+
+/// The standard base64 (RFC 4648 section 4, `=` padded) `text` decoded; none where it isn't that exactly (a
+/// character outside the alphabet, a length that isn't a multiple of 4, bits past the last byte that aren't zero).
+fn base64(text: &str) -> Option<Vec<u8>> {
+    let bytes = text.as_bytes();
+    if !bytes.len().is_multiple_of(4) {
+        return None;
+    }
+    let value = |c: u8| match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let groups = bytes.len() / 4;
+    let mut out = Vec::with_capacity(groups * 3);
+    for (i, chunk) in bytes.chunks(4).enumerate() {
+        let pad = chunk.iter().rev().take_while(|c| **c == b'=').count();
+        if pad > 2 || (pad > 0 && i + 1 != groups) {
+            return None;
+        }
+        let mut n = 0u32;
+        for &c in &chunk[..4 - pad] {
+            n = n << 6 | u32::from(value(c)?);
+        }
+        n <<= 6 * pad as u32;
+        let decoded = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
+        // (the bits past the last byte zero: one text a value)
+        if decoded[3 - pad..].iter().any(|b| *b != 0) {
+            return None;
+        }
+        out.extend_from_slice(&decoded[..3 - pad]);
+    }
+    Some(out)
 }
 
 /// A MIME type (`type/subtype`) or a URI scheme's (`x-scheme-handler/myapp`).
@@ -683,6 +831,10 @@ mod tests {
             "android.queries.packages",
             "linux",
             "linux.appimage_update",
+            "updates",
+            "updates.github",
+            "updates.prereleases",
+            "updates.public_key",
         ];
         let mut read: Vec<&str> = READ.to_vec();
         let mut standard: Vec<&str> = APP.iter().map(|k| k.path).collect();
@@ -769,6 +921,135 @@ mod tests {
         assert!(p.contains("(`linux.appimage_update`?)"), "{p}");
         let p = check("raf", &parse(r#"{"linux":{"appimage_update":["x"]}}"#).unwrap()).join("\n");
         assert!(p.contains("`linux.appimage_update` is an array, not a text"), "{p}");
+    }
+
+    /// signify's public key of a key pair made for these tests (`RWQ…`: `Ed`, the key number, the key).
+    const KEY: &str = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
+
+    #[test]
+    fn an_apps_updates_are_read_and_checked() {
+        let table =
+            parse(&format!(r#"{{"updates":{{"github":"kasimtmc/Raf","prereleases":true,"public_key":"{KEY}"}}}}"#))
+                .unwrap();
+        assert!(check("raf", &table).is_empty(), "{:?}", check("raf", &table));
+        let app = App::read("raf", &table).unwrap();
+        let want = Updates { github: "kasimtmc/Raf".into(), prereleases: true, public_key: Some(KEY.into()) };
+        assert_eq!(app.updates.as_ref(), Some(&want));
+        // Only `github` given: no pre-releases, SHA256SUMS unsigned.
+        let app = App::read("raf", &parse(r#"{"updates":{"github":"some-org/my_app.rs"}}"#).unwrap()).unwrap();
+        let want = Updates { github: "some-org/my_app.rs".into(), prereleases: false, public_key: None };
+        assert_eq!(app.updates, Some(want));
+        assert_eq!(App::read("raf", &Json::Null).unwrap().updates, None);
+        // What a table can get wrong: check says each, App::read refuses the values.
+        for (bad, want) in [
+            (r#"{"updates":{}}"#.to_string(), "[package.metadata.kompoz.updates] has no `github`"),
+            (r#"{"updates":{"prereleases":true}}"#.into(), "has no `github`"),
+            (r#"{"updates":{"github":"Raf"}}"#.into(), "`updates.github` = \"Raf\" isn't a GitHub repository"),
+            (r#"{"updates":{"github":"kasimtmc/Raf/releases"}}"#.into(), "isn't a GitHub repository"),
+            (r#"{"updates":{"github":"-kasim/Raf"}}"#.into(), "isn't a GitHub repository"),
+            (r#"{"updates":{"github":"kasimtmc/.."}}"#.into(), "isn't a GitHub repository"),
+            (r#"{"updates":{"github":"https://github.com/kasimtmc/Raf"}}"#.into(), "isn't a GitHub repository"),
+            (r#"{"updates":{"github":"a/b","public_key":"RWQ"}}"#.into(), "`updates.public_key` = \"RWQ\": not base64"),
+        ] {
+            let table = parse(&bad).unwrap();
+            let p = check("raf", &table).join("\n");
+            assert!(p.contains(want), "{bad}: {p}");
+            let e = App::read("raf", &table).unwrap_err();
+            assert!(e.starts_with("raf: ") && e.contains(want), "{bad}: {e}");
+        }
+        // The keys' types, and a typo.
+        let p = check(
+            "raf",
+            &parse(r#"{"updates":{"github":"a/b","prereleases":"yes","public-key":"x","publickey":1}}"#).unwrap(),
+        )
+        .join("\n");
+        for want in [
+            "`updates.prereleases` is a text, not true or false",
+            "`updates.public-key` isn't an app's key of [package.metadata.kompoz] (`updates.public_key`?)",
+            "`updates.publickey` isn't an app's key of [package.metadata.kompoz] (`updates.public_key`?)",
+        ] {
+            assert!(p.contains(want), "{want} in:\n{p}");
+        }
+        let p = check("raf", &parse(r#"{"updates":"kasimtmc/Raf"}"#).unwrap()).join("\n");
+        assert!(p.contains("`updates` is a text, not a table"), "{p}");
+        // A KompozR package has none.
+        let p = check("kompoz-x", &parse(r#"{"part":"library","core":"0.5","updates":{}}"#).unwrap()).join("\n");
+        assert!(p.contains("`updates` is an app's key: a package with `part` hasn't it"), "{p}");
+    }
+
+    #[test]
+    fn a_public_key_is_signifys() {
+        assert_eq!(signify_public_key(KEY), Ok(()));
+        // (base64 of `Ed` and 40 bytes of 0xff, of 0)
+        let mut bytes = b"Ed".to_vec();
+        bytes.extend([0xff; 40]);
+        let ones = encode(&bytes);
+        assert_eq!(signify_public_key(&ones), Ok(()));
+        assert_eq!(base64(&ones), Some(bytes));
+        for (bad, why) in [
+            ("", "0 bytes"),
+            (&KEY[..52], "39 bytes"),
+            (&format!("{KEY}AAAA"), "45 bytes"),
+            (&KEY[1..], "not base64"),
+            (&format!("{} ", &KEY[..55]), "not base64"),
+            (&KEY.replace('Q', "-"), "not base64"),
+            (&KEY.replace('R', "_"), "not base64"),
+            (&format!("untrusted comment: signify public key\n{KEY}"), "without the file's comment line"),
+            (&format!("{KEY}\n"), "without the file's comment line"),
+            // a signature's 74 bytes, a secret key's 104
+            (&encode(&[b"Ed".as_slice(), &[1; 72]].concat()), "74 bytes"),
+            (&encode(&[b"Ed".as_slice(), &[0; 102]].concat()), "104 bytes"),
+            // another algorithm
+            (&encode(&[b"BK".as_slice(), &[7; 40]].concat()), "not an Ed25519 key"),
+        ] {
+            let e = signify_public_key(bad).unwrap_err();
+            assert!(e.starts_with("`updates.public_key` = ") && e.contains(why), "{bad:?}: {e}");
+        }
+        // The base64 itself: RFC 4648's examples, padding, and one text a value.
+        for (text, want) in [("", ""), ("Zg==", "f"), ("Zm8=", "fo"), ("Zm9v", "foo"), ("Zm9vYg==", "foob")] {
+            assert_eq!(base64(text), Some(want.as_bytes().to_vec()), "{text}");
+        }
+        for bad in ["Zg", "Zg=", "Zh==", "Zm9=", "Z===", "Zg==Zg==", "Zm9v\n", "Zm 9"] {
+            assert_eq!(base64(bad), None, "{bad}");
+        }
+    }
+
+    /// Standard base64, padded (the tests' encoder).
+    fn encode(bytes: &[u8]) -> String {
+        const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for chunk in bytes.chunks(3) {
+            let n = chunk.iter().enumerate().fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
+            for i in 0..4 {
+                out.push(if i <= chunk.len() { ALPHABET[(n >> (18 - 6 * i)) as usize & 63] as char } else { '=' });
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_appimage_update_information_is_derived_from_updates() {
+        let read = |json: &str| App::read("raf", &parse(json).unwrap()).unwrap();
+        let app = read(r#"{"updates":{"github":"kasimtmc/Raf"}}"#);
+        let derived = app.appimage_update("raf", "x86_64").unwrap();
+        assert_eq!(derived, "gh-releases-zsync|kasimtmc|Raf|latest|raf-*-linux-x86_64.AppImage.zsync");
+        assert_eq!(appimage_update(&derived), Ok(()));
+        // Of the package's arch: another arch's AppImage doesn't update from it.
+        assert_eq!(
+            app.appimage_update("raf", "aarch64").as_deref(),
+            Some("gh-releases-zsync|kasimtmc|Raf|latest|raf-*-linux-aarch64.AppImage.zsync")
+        );
+        // Pre-releases taken: the newest release of all.
+        let app = read(r#"{"updates":{"github":"some-org/my_app.rs","prereleases":true}}"#);
+        let derived = app.appimage_update("my-app", "x86_64").unwrap();
+        assert_eq!(derived, "gh-releases-zsync|some-org|my_app.rs|latest-all|my-app-*-linux-x86_64.AppImage.zsync");
+        assert_eq!(appimage_update(&derived), Ok(()));
+        // Given, it is the app's own.
+        let app =
+            read(r#"{"updates":{"github":"kasimtmc/Raf"},"linux":{"appimage_update":"zsync|https://a.b/c.zsync"}}"#);
+        assert_eq!(app.appimage_update("raf", "x86_64").as_deref(), Some("zsync|https://a.b/c.zsync"));
+        // Neither: none (no update information, no `.zsync`).
+        assert_eq!(read("{}").appimage_update("raf", "x86_64"), None);
     }
 
     #[test]
