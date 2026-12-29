@@ -145,6 +145,10 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
   testleriyle ve wine altında bir çalıştırmayla (açılır, görülecek appbar yoktur) sınandı, gerçek bir PC'de sınanmadı:
   süreç öldürülünce (ABM_REMOVE çalışmaz) panelin çalışma alanı, aynı kenardaki görev çubuğu, çözünürlük ve ölçek
   değişimleri `examples/layer-panel`'in README'sinde elle denemek için yazılıdır.
+- (aşama 21) Bir katman penceresinin köşeleri (`cornerRadius`) Windows'ta DWM'nindir
+  (`DWMWA_WINDOW_CORNER_PREFERENCE`): pencere ekranın kenarına değerken (kenar boşluğu olmayan, bir kenardaki panel)
+  DWM köşeleri kare çizer, değmeyince (kenar boşluğuyla ya da `Center`) yuvarlak. Gölgesi ve ayırdığı alan KompozR'ındır,
+  bundan etkilenmez.
 
 ## macOS
 

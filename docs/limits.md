@@ -137,6 +137,9 @@ Narrator and NVDA. The rest below has not been tried by hand.
   the unit tests and a run under wine (where it opens, with no appbar to see), not a real PC: a panel's work area
   after the process is killed (no `ABM_REMOVE`), the taskbar at the same edge, resolution and scale changes are in
   `examples/layer-panel`'s README to try by hand.
+- (stage 21) A layer window's corners (`cornerRadius`) on Windows are DWM's (`DWMWA_WINDOW_CORNER_PREFERENCE`): DWM
+  draws them square while the window touches the screen's edge (a panel on an edge with no margin), and round once it
+  doesn't (a margin, or `Center`). Its shadow and the space it reserves are KompozR's and stay as they are.
 
 ## macOS
 
