@@ -110,6 +110,7 @@ fn comments_are_one_line() {
     let key = PublicKey::parse(PUBLIC).unwrap();
     assert!(matches!(key.to_file("two\nlines"), Err(Error::Format(_))));
     assert!(matches!(key.to_file(&"x".repeat(1010)), Err(Error::Format(_))));
+    assert!(matches!(key.to_file(""), Err(Error::Format(_))));
 }
 
 /// The tests' own base64 (the standard alphabet, padded), to build records by hand.

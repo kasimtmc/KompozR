@@ -114,6 +114,10 @@ fn file(comment: &str, record: &[u8]) -> Result<String, Error> {
     if COMMENT_HEADER.len() + comment.len() > COMMENT_MAX_LENGTH {
         return Err(Error::Format("the comment line is longer than 1024 bytes".into()));
     }
+    if comment.is_empty() {
+        // signify refuses a file whose comment line is the header alone.
+        return Err(Error::Format("a comment can't be empty".into()));
+    }
     Ok(format!("{COMMENT_HEADER}{comment}\n{}\n", crate::base64::encode(record)))
 }
 
