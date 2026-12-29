@@ -5,6 +5,8 @@ crate	kompoz_updater
 doc	state	UpdateError	Aborted	PackageInstaller's: aborted.
 doc	kind	InstallKind	Android	An APK installed by hand (or by the app itself): PackageInstaller.
 doc	kind	InstallKind	AppImage	An AppImage (`$APPIMAGE`): replaced in place, its path kept.
+doc	ui::card		AppUpdateCard	The app's updates as a Settings card: its name and version, where the update is ("Raf is up to date", "Raf 0.2.0 is out", the download's progress, a failure), the release's notes (`showReleaseNotes`, folded), "Check", the button the state asks for — "Update" (the release page where this copy doesn't install itself), "Cancel" while it downloads, "Restart" once the new version is in place, "Open the release page" after a failure — and the automatic checks' switch. Its texts are the library's, in the UI's language (English and Turkish; English otherwise). It shows nothing where the platform has no updater (the web).
+sample	AppUpdateCardSample	Column(modifier = Modifier.padding(16.dp)) {\n    // "Raf 0.1.0", "Raf is up to date", Check, the switch; "Update" once a release is out\n    AppUpdateCard(showReleaseNotes = false)\n}
 doc	state	AppUpdateManager	create	The app's updater for `config` (`kompoz.appUpdates!()`'s). Made on the UI thread; the first one made is the app's (`LocalAppUpdateManager`'s default).
 doc	state	AppUpdateManagerFactory	create	`AppUpdateManager.AppUpdateManagerFactory.create`.
 doc	state	AppUpdateResult	Available	A release newer than this copy, told once for each version (a notice's).
@@ -23,6 +25,7 @@ doc	state	AppUpdateResult	InProgress	An update on its way (downloading, installi
 doc	state	UpdateError	Incompatible	PackageInstaller's: not for this device (or a lower version code).
 doc	state	AppUpdateState	Installed	Once, on the first start of the new version.
 doc	state	AppUpdateState	Installing	pkexec's or UAC's prompt, the portal, Android's screen.
+doc	state	AppUpdateState	InstallingBySystem	Desktop: the update handed to the system's software center (a Flatpak bundle), which installs it; this process runs the old version until it quits, the next start is the new one.
 doc	state	UpdateError	Invalid	PackageInstaller's: the APK is malformed.
 doc	state		LocalAppUpdateManager	The app's `AppUpdateManager` in composition (`LocalAppUpdateManager.current`): the one provided, else the one the app made.\n\n**Panics**\n\nRead where the app made none.
 doc	kind	InstallKind	MacosApp	A macOS `.app` bundle.
@@ -48,16 +51,26 @@ doc	restart		WAIT_VARIABLE	The variable the new program is started with: the old
 doc	kind	InstallKind	WindowsZip	The Windows zip unpacked in a folder.
 doc	store	Store	app	The app's updater store.
 doc	config	AppUpdateConfig	app_name	The app's name as the texts say it ("Raf").
+doc	ui::state	AppUpdateCardState	app_name	The app's name, as the card says it ("Raf"; the config's).
+doc	ui::texts		app_update_status	Where the update is, in words of the UI's language — "Raf is up to date", "Raf 0.2.0 is out", "Downloading · 12 MB / 40 MB", a failure's reason — as `AppUpdateCard` says it under its title: for a card of the app's own. None before the first check.
+sample	MyUpdatesCardSample	val update = rememberAppUpdateState()\nvar copying by remember { mutableStateOf(false) }   // (the app's own: a copy running)\nColumn {\n    Text("${update.appName} ${update.currentVersion}")\n    appUpdateStatus(update)?.let { Text(it) }   // the library's words: "Raf is up to date", …\n    when (update.state) {\n        is AppUpdateState.Available -> Button(onClick = { update.update() }) { Text("Update") }\n        is AppUpdateState.Downloading -> LinearProgressIndicator(progress = { update.fraction ?: 0f })\n        is AppUpdateState.RestartRequired -> Button(onClick = { if (!copying) update.restart() }) { Text("Restart") }\n        else -> Button(onClick = { update.check() }, enabled = !update.busy) { Text("Check") }\n    }\n}
 doc	state	AppUpdateInfo	assets	All its files.
 doc	state	AppUpdateManager	auto_check	Whether the updater checks by itself (kept; on unless turned off).
+doc	ui::state	AppUpdateCardState	auto_check	Whether the updater checks by itself (observable).
 doc	state	AppUpdateInfo	available_version	Its version (`0.2.0`).
+doc	ui::state	AppUpdateCardState	busy	Whether an update is under way: a check, a download, an install, a restart waiting (the card's "Check" is off meanwhile; observable).
 doc	state	AppUpdateManager	can_install	Whether this copy updates itself (else its updates are the release page's, or its store's).
+doc	ui::state	AppUpdateCardState	can_install	Whether this copy installs its updates itself (else "Update" is the release page).
 doc	state	AppUpdateManager	cancel	Stops a download (back to `Available`); an install's privileged step isn't stopped.
+doc	ui::state	AppUpdateCardState	cancel	The download stopped (`AppUpdateManager.cancel`).
+doc	ui::state	AppUpdateCardState	check	A check shown as it runs (the card's "Check"; `AppUpdateManager.checkForUpdate`).
 doc	state	AppUpdateManager	check_for_update	A check shown as it runs (`Checking`, then `UpToDate`, `Available` or `Failed`): the card's "Check". Ignored while one runs or an update is under way.
 doc	config	AppUpdateConfig	check_interval	How often the automatic check runs while the app does (`CHECK_INTERVAL`).
 doc	state	AppUpdateManager	complete_update	Installs the downloaded update (Play's `completeUpdate`): `Installing`, then on the desktop `RestartRequired` — never a restart by itself: the app calls `restart` when it decides.
 doc	config	AppUpdateConfig	current_version	The app's version (its Cargo version, SemVer).
+doc	ui::state	AppUpdateCardState	current_version	The version running ("0.1.0"; the config's).
 doc	config	AppUpdateConfig	first_check_delay	How long after the start the first automatic check runs (`FIRST_CHECK_DELAY`).
+doc	ui::state	AppUpdateCardState	fraction	How much of the download is in, 0 to 1, while it downloads (observable); none otherwise, or while its size isn't known.
 doc	kind	InstallKind	from_name	The kind a name gives (`name`'s; `store` alone, `store(<installer>)` too); none for another.
 doc	version	Version	from_tag	A release's tag as a version: `v1.2.0`, `V1.2.0` or `1.2.0`.
 doc	release	ReleaseClient	http	The HTTP client (the downloads').
@@ -69,11 +82,13 @@ doc	version	Version	is_prerelease	Whether it is a pre-release (`1.0.0-rc.1`).
 doc	state	AppUpdateManager	is_supported	Whether the platform has the updater (not the web).
 doc	release	ReleaseClient	latest	The release to compare with, asked with `etag` (the last answer's, where its body is kept).
 doc	store	Store	load	What was kept (the defaults where the file can't be read: logged).
+doc	ui::state	AppUpdateCardState	manager	The manager it is of.
 doc	kind	InstallKind	name	Its name, as `KOMPOZ_UPDATE_KIND` takes it (`appimage`, `windows-zip`, `store:org.fdroid.fdroid`).
 doc	release	ReleaseClient	new	The client of `config`'s repository, over `engine` (the platform's where none); none where the repository isn't `owner/repo`.
 doc	kind	Detected	of	A copy of `kind` with nothing else known.
 doc	store	Store	of	A store of `data` (a test's).
 doc	state	AppUpdateManager	open_release_page	Opens the release's page (the repository's releases where no release is known); for a store's copy (Android: installed by Play, F-Droid …) that store's page of the app, its updates being the store's.
+doc	ui::state	AppUpdateCardState	open_release_page	The release's page opened (`AppUpdateManager.openReleasePage`).
 doc	config	AppUpdateConfig	package	The Cargo package's name: what the release's files start with (`raf-0.2.0-linux-x86_64.AppImage`).
 doc	version	Version	parse	`text` read strictly by SemVer 2.0.0's grammar: `MAJOR.MINOR.PATCH`, numbers without leading zeros, then `-` and dot-separated pre-release identifiers (numeric ones without leading zeros), then `+` and build identifiers; nothing else around it.
 param	text	read strictly by SemVer 2.0.0's grammar: `MAJOR.MINOR.PATCH`, numbers without leading zeros, then `-` and dot-separated pre-release identifiers (numeric ones without leading zeros), then `+` and build identifiers
@@ -82,20 +97,27 @@ doc	config	AppUpdateConfig	public_key	signify's Ed25519 public key (`RWQ…`): w
 doc	state	AppUpdateInfo	published_at	When it was published (GitHub's ISO 8601 time).
 doc	state	AppUpdateInfo	release_notes	Its notes (Markdown).
 doc	state	AppUpdateInfo	release_page	Its page.
+doc	ui::state		remember_app_update_state	The card's state for `manager` (by default `LocalAppUpdateManager`'s), kept across compositions while the manager stays (Compose's `remember…State`).
+sample	MyUpdatesCardSample	val update = rememberAppUpdateState()\nvar copying by remember { mutableStateOf(false) }   // (the app's own: a copy running)\nColumn {\n    Text("${update.appName} ${update.currentVersion}")\n    appUpdateStatus(update)?.let { Text(it) }   // the library's words: "Raf is up to date", …\n    when (update.state) {\n        is AppUpdateState.Available -> Button(onClick = { update.update() }) { Text("Update") }\n        is AppUpdateState.Downloading -> LinearProgressIndicator(progress = { update.fraction ?: 0f })\n        is AppUpdateState.RestartRequired -> Button(onClick = { if (!copying) update.restart() }) { Text("Restart") }\n        else -> Button(onClick = { update.check() }, enabled = !update.busy) { Text("Check") }\n    }\n}
 doc	config	AppUpdateConfig	repository	The GitHub repository of the releases, `owner/repo`.
 doc	state	AppUpdateManager	request_update_flow	The update's results as they come (Play KTX's `requestUpdateFlow`): a check asked for where none ran yet, then `NotAvailable`, `Available` (once for each version: a notice's), `InProgress`, `Downloaded`.
 doc	state	AppUpdateManager	restart	The new version started and this one quit (state `RestartRequired` only): the app decides when — from the card's "Restart", or when no copy runs and nothing is unsaved. Quitting normally is fine too: the next launch is the new version.
+doc	ui::state	AppUpdateCardState	restart	The new version started and this one quit (`AppUpdateManager.restart`; `RestartRequired` only).
+sample	MyUpdatesCardSample	val update = rememberAppUpdateState()\nvar copying by remember { mutableStateOf(false) }   // (the app's own: a copy running)\nColumn {\n    Text("${update.appName} ${update.currentVersion}")\n    appUpdateStatus(update)?.let { Text(it) }   // the library's words: "Raf is up to date", …\n    when (update.state) {\n        is AppUpdateState.Available -> Button(onClick = { update.update() }) { Text("Update") }\n        is AppUpdateState.Downloading -> LinearProgressIndicator(progress = { update.fraction ?: 0f })\n        is AppUpdateState.RestartRequired -> Button(onClick = { if (!copying) update.restart() }) { Text("Restart") }\n        else -> Button(onClick = { update.check() }, enabled = !update.busy) { Text("Check") }\n    }\n}
 doc	install	InstallEvents	set	The state from now on (`RequiresPermission`, `PendingUserAction` …).
 doc	state	AppUpdateManager	set_auto_check	Turns the automatic checks on or off (kept).
+doc	ui::state	AppUpdateCardState	set_auto_check	The automatic checks turned on or off (kept; `AppUpdateManager.setAutoCheck`).
 doc	store	Store	set_checked	A check done at `at`, its answer's ETag `tag` (none: forgotten).
 doc	store	Store	set_installing	The version being installed (none: none).
 doc	release	ReleaseClient	small_file	The bytes of a release's small file `asset` (SHA256SUMS, its signature), at most `limit`.
 doc	state	AppUpdateManager	start_update	Downloads and verifies the update (Play's `startUpdateFlow`): `Available` (or a failure of it) to `Downloading`, `Verifying`, `Downloaded`. A copy that doesn't install itself opens the release page instead.
 doc	state	AppUpdateManager	state	The state, as it changes.
+doc	ui::state	AppUpdateCardState	state	Where the update is (observable: what reads it recomposes as it changes).
 doc	state	AppUpdateManager	request_app_update_info	The newest release and what this copy would do with it (Play's `appUpdateInfo`): a check that shows nothing while it runs (its failure given here, the state left as it was); one running is waited for; an update under way gives its release (`DeveloperTriggeredUpdateInProgress`).
 doc	state	AppUpdateInfo	tag	Its tag (`v0.2.0`).
 doc	kind	Os	this	The platform this is built for.
 doc	state	AppUpdateManager	update	`startUpdate`, and once downloaded `completeUpdate`: one button's ("Update").
+doc	ui::state	AppUpdateCardState	update	The update downloaded, verified and installed (`AppUpdateManager.update`); the release page where this copy doesn't install itself.
 doc	state	ReleaseAsset	url	Its download (`https://github.com/<owner>/<repo>/releases/download/<tag>/<name>`).
 type	config	AppUpdateConfig	Where an app's releases are and what this copy is: `kompoz.appUpdates!()` reads them from the app's manifest (`[package.metadata.kompoz.updates]`: `github`, `prereleases`, `publicKey`) with its package's name and version; the times are the defaults' unless the app sets them.
 type	kind	InstallKind	How this copy was installed: what it updates itself with.
@@ -107,3 +129,4 @@ type	state	AppUpdateState	Where the updater is.
 type	state	ReleaseAsset	A file of a release.
 type	state	UpdateAvailability	Whether an update is there (Play's `UpdateAvailability`).
 type	state	UpdateError	Why an update didn't happen.
+type	ui::state	AppUpdateCardState	What an update card shows and does, the manager's state collected (`rememberAppUpdateState`): read in a composition, what reads it recomposes as the update moves on.

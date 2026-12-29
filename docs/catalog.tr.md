@@ -1056,7 +1056,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 - Rust `kompoz::updater` · Kotlin `dev.kompozr.updater`
 - **Karşılığı:** Play's in-app updates
-- **`kompoz::prelude` içinde:** şu adlar: `AppUpdateConfig`, `AppUpdateInfo`, `AppUpdateManager`, `AppUpdateManagerFactory`, `AppUpdateResult`, `AppUpdateState`, `InstallKind`, `LocalAppUpdateManager`, `ReleaseAsset`, `UpdateAvailability`, `UpdateError`
+- **`kompoz::prelude` içinde:** şu adlar: `AppUpdateCardState`, `AppUpdateConfig`, `AppUpdateInfo`, `AppUpdateManager`, `AppUpdateManagerFactory`, `AppUpdateResult`, `AppUpdateState`, `InstallKind`, `LocalAppUpdateManager`, `ReleaseAsset`, `UpdateAvailability`, `UpdateError`, `remember_app_update_state`
 - **Android:** Gradle modülü `:kompoz-updater` (`android/`); ad alanı `dev.kompozr.updater`; en düşük SDK 29; derlendiği SDK 36; izinleri `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`
 
 ### `folder-watch`

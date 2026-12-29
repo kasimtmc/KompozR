@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AppUpdateCard's texts (kompoz-updater's string resources): English, what every language without its own
+     translation falls back to. %1$s is the app's name, %2$s a version. The translations are values-<language>/. -->
+<resources>
+    <string name="title">%1$s %2$s</string>
+    <string name="checking">Checking…</string>
+    <string name="up_to_date">%1$s is up to date</string>
+    <string name="available">%1$s %2$s is out</string>
+    <string name="downloading">Downloading · %1$s / %2$s</string>
+    <string name="verifying">Verifying…</string>
+    <string name="downloaded">%1$s %2$s is downloaded</string>
+    <string name="installing">Installing…</string>
+    <string name="confirm_install">Confirm the install</string>
+    <string name="finish_in_software_center">Finish the update in the software center: the new version starts next time</string>
+    <string name="restart_required">%1$s %2$s is installed: restart to use it</string>
+    <string name="restarting">Restarting…</string>
+    <string name="installed">Updated to %1$s %2$s</string>
+    <string name="restart">Restart</string>
+    <string name="check">Check</string>
+    <string name="update">Update</string>
+    <string name="open_page">Open the release page</string>
+    <string name="cancel">Cancel</string>
+    <string name="auto_check">Check for updates automatically</string>
+    <string name="notes">Release notes</string>
+    <string name="allow_installs">Allow %1$s to install apps, then come back</string>
+    <string name="error_http">GitHub can't be reached: check the connection and try again</string>
+    <string name="error_rate_limited">GitHub's limit for checks was reached: try again after %1$s</string>
+    <string name="error_rate_limited_later">GitHub's limit for checks was reached: try again later</string>
+    <string name="error_no_release">No release was found</string>
+    <string name="error_bad_release">The release can't be used</string>
+    <string name="error_no_asset">The release has no file for this install</string>
+    <string name="error_no_checksum">The release has no checksum for its file: it wasn't installed</string>
+    <string name="error_no_signature">The release isn't signed: it wasn't installed</string>
+    <string name="error_bad_signature">The release's signature doesn't match: it wasn't installed</string>
+    <string name="error_checksum_mismatch">The download is damaged</string>
+    <string name="error_not_writable">The app's folder can't be written to</string>
+    <string name="error_no_polkit">No password prompt can be shown (polkit)</string>
+    <string name="error_not_authorized">Permission wasn't given</string>
+    <string name="error_install_failed">The install failed</string>
+    <string name="error_aborted">The install was stopped</string>
+    <string name="error_conflicting_signature">The update is signed with another key</string>
+    <string name="error_incompatible">The update isn't for this device</string>
+    <string name="error_storage">There's no room for the update</string>
+    <string name="error_blocked">The install was blocked</string>
+    <string name="error_invalid">The update's package is damaged</string>
+    <string name="error_cancelled">Cancelled</string>
+</resources>

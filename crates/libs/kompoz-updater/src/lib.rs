@@ -50,6 +50,7 @@ mod restart;
 mod state;
 mod store;
 mod sums;
+mod ui;
 mod version;
 
 #[cfg(test)]
@@ -62,6 +63,11 @@ pub use state::{
     AppUpdateInfo, AppUpdateManager, AppUpdateManagerFactory, AppUpdateResult, AppUpdateState, LocalAppUpdateManager,
     ReleaseAsset, UpdateAvailability, UpdateError,
 };
+#[cfg(feature = "material3")]
+pub use ui::AppUpdateCard;
+#[cfg(feature = "resources")]
+pub use ui::app_update_status;
+pub use ui::{AppUpdateCardState, remember_app_update_state};
 
 /// The library's registration: started as the Windows zip's elevated swap step (`--kompoz-update-apply`), that
 /// step and the process's end; else a restarted version waits for the old one to end (`KOMPOZ_UPDATE_WAIT`) as the app
@@ -91,6 +97,11 @@ kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz
 
 /// What an app's update code uses (`import dev.kompozr.updater.*`).
 pub mod prelude {
+    #[cfg(feature = "material3")]
+    pub use crate::AppUpdateCard;
+    #[cfg(feature = "resources")]
+    pub use crate::app_update_status;
+    pub use crate::{AppUpdateCardState, remember_app_update_state};
     pub use crate::{
         AppUpdateConfig, AppUpdateInfo, AppUpdateManager, AppUpdateManagerFactory, AppUpdateResult, AppUpdateState,
         InstallKind, LocalAppUpdateManager, ReleaseAsset, UpdateAvailability, UpdateError,

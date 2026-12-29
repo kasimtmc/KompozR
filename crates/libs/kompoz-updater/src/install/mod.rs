@@ -66,6 +66,9 @@ pub(crate) enum Installed {
     Restart(Restart),
     /// The system replaces the process itself (Android): nothing more to do.
     BySystem,
+    /// The update handed to the system's software center, which installs it (a Flatpak bundle): the state
+    /// `InstallingBySystem` until the app quits; the new version is its next start.
+    HandedToSystem,
 }
 
 /// One kind's install.

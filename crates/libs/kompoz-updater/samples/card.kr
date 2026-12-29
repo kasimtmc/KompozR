@@ -1,0 +1,34 @@
+// Samples of kompoz-updater's card: the ready-made Settings card, and a card of the app's own on the same holder.
+package dev.kompozr.updater.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.updater.*
+
+@Sample(AppUpdateCard)
+@Kompozable
+fun AppUpdateCardSample() {
+    Column(modifier = Modifier.padding(16.dp)) {
+        // "Raf 0.1.0", "Raf is up to date", Check, the switch; "Update" once a release is out
+        AppUpdateCard(showReleaseNotes = false)
+    }
+}
+
+@Sample(rememberAppUpdateState, appUpdateStatus, AppUpdateCardState.restart)
+@Kompozable
+fun MyUpdatesCardSample() {
+    val update = rememberAppUpdateState()
+    var copying by remember { mutableStateOf(false) }   // (the app's own: a copy running)
+    Column {
+        Text("${update.appName} ${update.currentVersion}")
+        appUpdateStatus(update)?.let { Text(it) }   // the library's words: "Raf is up to date", …
+        when (update.state) {
+            is AppUpdateState.Available -> Button(onClick = { update.update() }) { Text("Update") }
+            is AppUpdateState.Downloading -> LinearProgressIndicator(progress = { update.fraction ?: 0f })
+            is AppUpdateState.RestartRequired -> Button(onClick = { if (!copying) update.restart() }) { Text("Restart") }
+            else -> Button(onClick = { update.check() }, enabled = !update.busy) { Text("Check") }
+        }
+    }
+}

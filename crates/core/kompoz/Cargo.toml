@@ -37,8 +37,8 @@ full = [
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
 test = ["dep:kompoz-test"]
 
-# Material 3 (its components, theme, ripple) and Material's ripple
-material3 = ["dep:kompoz-material3", "dep:kompoz-material3-ripple", "material-ripple"]
+# Material 3 (its components, theme, ripple) and Material's ripple; with `updater` too, its AppUpdateCard
+material3 = ["dep:kompoz-material3", "dep:kompoz-material3-ripple", "material-ripple", "kompoz-updater?/material3"]
 material-ripple = ["dep:kompoz-material-ripple"]
 # Material 3 Adaptive and its navigation suite
 material3-adaptive = ["dep:kompoz-material3-adaptive", "dep:kompoz-material3-adaptive-navigation-suite", "material3"]
@@ -68,8 +68,9 @@ icons-twotone = [
 # Navigation (NavHost) and Navigation 3
 navigation = ["dep:kompoz-navigation"]
 navigation3 = ["dep:kompoz-navigation3"]
-# Resources (Res.string/drawable/font, animated vectors) and Coil's AsyncImage
-resources = ["dep:kompoz-resources", "dep:kompoz-animation-graphics"]
+# Resources (Res.string/drawable/font, animated vectors) and Coil's AsyncImage; with `updater` too, the update in
+# words (app_update_status)
+resources = ["dep:kompoz-resources", "dep:kompoz-animation-graphics", "kompoz-updater?/resources"]
 coil = ["dep:kompoz-coil"]
 # The components' libraries
 vico = ["dep:kompoz-vico", "material3"]
@@ -165,7 +166,7 @@ json-serde = ["json", "kompoz-json/serde"]
 http = ["dep:kompoz-http", "json"]
 # (stage 20 U2) The app updating itself from its GitHub releases (Play's in-app update API's names: AppUpdateManager,
 # startUpdate, completeUpdate; `kompoz::app_updates!()` the manifest's [package.metadata.kompoz.updates]); a store
-# flavor builds without it
+# flavor builds without it; with `material3` too, its AppUpdateCard
 updater = ["dep:kompoz-updater", "http", "json", "datastore"]
 # (stage 20) Sound played as it is written: Android's AudioTrack (streaming), AudioFormat, AudioAttributes
 audio = ["dep:kompoz-audio"]

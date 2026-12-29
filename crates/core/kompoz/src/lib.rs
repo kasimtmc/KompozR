@@ -888,6 +888,11 @@ pub mod prelude {
         AppUpdateConfig, AppUpdateInfo, AppUpdateManager, AppUpdateManagerFactory, AppUpdateResult, AppUpdateState,
         InstallKind, LocalAppUpdateManager, ReleaseAsset, UpdateAvailability, UpdateError,
     };
+    // (stage 20 U6: the update card's holder; the card and the update's words, which need Material 3 or the
+    // resources too, are `kompoz::updater::AppUpdateCard` and `app_update_status` — the prelude's names are one
+    // library's each)
+    #[cfg(feature = "updater")]
+    pub use kompoz_updater::{AppUpdateCardState, remember_app_update_state};
     // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs; stage 20 WP4b: the
     // KompozR library kompoz-notifications; WP4c: a notification's action and progress too)
     #[cfg(feature = "notifications")]

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AppUpdateCard's texts in Turkish. -->
+<resources>
+    <string name="title">%1$s %2$s</string>
+    <string name="checking">Denetleniyor…</string>
+    <string name="up_to_date">%1$s güncel</string>
+    <string name="available">%1$s %2$s çıktı</string>
+    <string name="downloading">İndiriliyor · %1$s / %2$s</string>
+    <string name="verifying">Doğrulanıyor…</string>
+    <string name="downloaded">%1$s %2$s indirildi</string>
+    <string name="installing">Kuruluyor…</string>
+    <string name="confirm_install">Kurulumu onaylayın</string>
+    <string name="finish_in_software_center">Güncellemeyi yazılım merkezinde tamamlayın: yeni sürüm bir sonraki açılışta başlar</string>
+    <string name="restart_required">%1$s %2$s kuruldu: kullanmak için yeniden başlatın</string>
+    <string name="restarting">Yeniden başlatılıyor…</string>
+    <string name="installed">%1$s %2$s sürümüne güncellendi</string>
+    <string name="restart">Yeniden başlat</string>
+    <string name="check">Denetle</string>
+    <string name="update">Güncelle</string>
+    <string name="open_page">Sürüm sayfasını aç</string>
+    <string name="cancel">İptal</string>
+    <string name="auto_check">Güncellemeleri kendiliğinden denetle</string>
+    <string name="notes">Sürüm notları</string>
+    <string name="allow_installs">%1$s'a uygulama yükleme izni verin, sonra geri dönün</string>
+    <string name="error_http">GitHub'a ulaşılamıyor: bağlantıyı denetleyip yeniden deneyin</string>
+    <string name="error_rate_limited">GitHub'ın denetleme sınırına ulaşıldı: %1$s sonrasında yeniden deneyin</string>
+    <string name="error_rate_limited_later">GitHub'ın denetleme sınırına ulaşıldı: daha sonra yeniden deneyin</string>
+    <string name="error_no_release">Sürüm bulunamadı</string>
+    <string name="error_bad_release">Bu sürüm kullanılamıyor</string>
+    <string name="error_no_asset">Sürümde bu kurulum için dosya yok</string>
+    <string name="error_no_checksum">Sürümde dosyasının sağlama toplamı yok: kurulmadı</string>
+    <string name="error_no_signature">Sürüm imzalı değil: kurulmadı</string>
+    <string name="error_bad_signature">Sürümün imzası tutmuyor: kurulmadı</string>
+    <string name="error_checksum_mismatch">İndirilen dosya bozuk</string>
+    <string name="error_not_writable">Uygulamanın klasörüne yazılamıyor</string>
+    <string name="error_no_polkit">Parola penceresi açılamıyor (polkit)</string>
+    <string name="error_not_authorized">İzin verilmedi</string>
+    <string name="error_install_failed">Kurulum başarısız oldu</string>
+    <string name="error_aborted">Kurulum durduruldu</string>
+    <string name="error_conflicting_signature">Güncelleme başka bir anahtarla imzalanmış</string>
+    <string name="error_incompatible">Güncelleme bu aygıt için değil</string>
+    <string name="error_storage">Güncelleme için yer yok</string>
+    <string name="error_blocked">Kurulum engellendi</string>
+    <string name="error_invalid">Güncellemenin paketi bozuk</string>
+    <string name="error_cancelled">İptal edildi</string>
+</resources>

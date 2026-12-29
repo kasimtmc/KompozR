@@ -21,6 +21,15 @@ maven = []
 [lints]
 workspace = true
 
+[features]
+default = []
+# app_update_status: the update in words (the library's string resources, kompozResources/: English and Turkish), for
+# a card of the app's own. The umbrella turns it on where an app has both `updater` and `resources`.
+resources = ["dep:kompoz-resources"]
+# AppUpdateCard: the ready-made Settings card (Material 3), its words `resources`'. The umbrella turns it on where an
+# app has both `updater` and `material3`: nobody builds Material who didn't add it.
+material3 = ["resources", "dep:kompoz-material3", "dep:kompoz-foundation", "dep:kompoz-graphics"]
+
 [dependencies]
 # (the release's checks, its files' downloads: Ktor's client over the platform's own)
 kompoz-http = { path = "../kompoz-http", version = "0.6.0" }
@@ -40,6 +49,13 @@ kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
 kompoz-ui = { path = "../../core/kompoz-ui", version = "0.6.0" }
 # (its registration: the restart's wait before the app's single-instance claim; the app's id, cache folder, log)
 kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+# (features resources, material3: the update's words — the card's, and a card of the app's own — as the library's
+# string resources, kompozResources/, English and Turkish, in the UI's language)
+kompoz-resources = { path = "../kompoz-resources", version = "0.6.0", optional = true }
+# (feature material3: AppUpdateCard — Material's card, buttons, switch and progress, their layout)
+kompoz-material3 = { path = "../kompoz-material3", version = "0.6.0", optional = true }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.6.0", optional = true }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.6.0", optional = true }
 
 # Windows: whether the app runs packaged (an MSIX's updates are its store's: GetCurrentPackageFullName), the
 # restart's wait for the old process (OpenProcess, WaitForSingleObject), and the zip's swap re-run elevated through
@@ -56,3 +72,5 @@ features = [
 kompoz-crypto = { path = "../../core/kompoz-crypto", features = ["sign"] }
 # (the installs' tests' own archives)
 kompoz-archive = { path = "../../core/kompoz-archive", features = ["write"] }
+# (the card's tests: headless, on the tests' UI thread)
+kompoz-test = { path = "../../core/kompoz-test" }
