@@ -2,21 +2,37 @@ name: Release
 
 # KompozR's release: the showcase packaged for every platform on that platform's runner (`cargo xtask package
 # <platform> --check`: each package made, then run as a user gets it — unpacked, started headless by a script, its
-# shot taken), then the GitHub release of the tag with the packages, their SHA-256 sums and the notes of the
-# version's entry in CHANGELOG.md.
+# shot taken), then the GitHub release of the tag with the packages, their SHA-256 sums (SHA256SUMS) and its
+# signature (SHA256SUMS.sig) and the notes of the version's entry in CHANGELOG.md.
 #
 # - A pushed tag `v*` (v0.1.0): everything, and the release (a pre-release where the version has a `-`).
-# - By hand (workflow_dispatch) or from CI (workflow_call): a dry run, the packages kept as the run's artifacts and
-#   no release.
+# - By hand (workflow_dispatch): a dry run, the packages kept as the run's artifacts, and (its input `sign`, on by
+#   default) the release job's sums signed and verified as a tag's are, kept as the artifact `release-sums`; no
+#   release.
+# - From CI (workflow_call, CI's `packages` job): the packages alone, as the run's artifacts (no signing key there).
 #
-# No identity signs anything (Q7): macOS's bundle is signed ad hoc, Android's APK with the debug key, Windows' and
-# Linux's packages not at all; GitHub's sums and the tag's commit say where they come from.
+# (stage 20) SHA256SUMS is signed with KompozR's release key (OpenBSD signify's format, Ed25519: `kompoz release
+# sign`), whose public half is the showcase's `[package.metadata.kompoz.updates] public_key`: the showcase's updater
+# (kompoz-updater) installs a release's file only when the signature and the file's sum check. The secret key is the
+# repository's secret KOMPOZ_SIGNING_KEY, handed to that one step's environment and read by the kompoz tool alone
+# (never printed, never written to a file). No other identity signs anything (Q7): macOS's bundle is signed ad hoc,
+# Android's APK with the debug key, Windows' and Linux's packages not at all.
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      sign:
+        description: "The release job's dry run: SHA256SUMS signed with KOMPOZ_SIGNING_KEY and verified (no release)"
+        type: boolean
+        default: true
   workflow_call:
+    inputs:
+      sign:
+        description: "The release job's dry run (needs the repository's KOMPOZ_SIGNING_KEY: never from CI)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -233,27 +249,47 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
-  # The release: on a tag only. Its notes are the version's entry in CHANGELOG.md (`## [0.1.0]` or `## 0.1.0` up to
-  # the next `## `), else a heading of the version; the packages and SHA256SUMS attached. An entry longer than a
-  # release's body may be (GitHub: 125000 characters) is attached whole as CHANGELOG-<version>.md, the notes then
-  # its `### ` headings and a link to the entry in CHANGELOG.md at the tag.
+  # The release: on a tag, or by hand as a dry run (`sign`). Its notes are the version's entry in CHANGELOG.md
+  # (`## [0.1.0]` or `## 0.1.0` up to the next `## `), else a heading of the version; the packages, SHA256SUMS and its
+  # signature attached. An entry longer than a release's body may be (GitHub: 125000 characters) is attached whole
+  # as CHANGELOG-<version>.md, the notes then its `### ` headings and a link to the entry in CHANGELOG.md at the tag.
+  # A dry run's version is the showcase's (Cargo.toml), its sums, signature and notes kept as the run's artifact.
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || inputs.sign
     needs: [linux, windows, macos, android, web]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # (stage 20) The kompoz tool, which signs and verifies the sums, at the revision xtask/kompoz-tool.toml pins.
+      - name: The kompoz tool
+        run: cargo xtask tool install
       - uses: actions/download-artifact@v4
         with:
           pattern: package-*
           path: dist
           merge-multiple: true
-      - name: The notes (CHANGELOG.md's entry) and the sums
+      - name: The version
+        id: version
         env:
-          TAG: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then
+            tag="$REF_NAME"
+          else
+            # (a dry run: the showcase's version, as its package's files are named)
+            tag="v$(cargo pkgid -p showcase | sed 's/.*[#@]//')"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "the release of $tag"
+      - name: The notes (CHANGELOG.md's entry)
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           version="${TAG#v}"
           notes=notes.md
@@ -278,13 +314,41 @@ jobs:
             } > "$notes"
             [ "$(wc -m < "$notes")" -le "$limit" ] || { echo "even the headings are too long for a release's body"; exit 1; }
           fi
-          (cd dist && sha256sum -- * > SHA256SUMS)
-          ls -l dist
           cat "$notes"
+      # (stage 20) SHA256SUMS over every file the release attaches, and its signature by KompozR's release key: the
+      # secret only in this step's environment, read by the tool (which never prints it). Without it the step fails:
+      # the showcase's manifest names the key, so its updater would refuse an unsigned release.
+      - name: SHA256SUMS and its signature (kompoz release sign)
+        env:
+          KOMPOZ_SIGNING_KEY: ${{ secrets.KOMPOZ_SIGNING_KEY }}
+        run: |
+          if [ -z "$KOMPOZ_SIGNING_KEY" ]; then
+            echo "::error::the repository's secret KOMPOZ_SIGNING_KEY isn't set (or isn't given to this run: a fork's): a release of the showcase, whose manifest names updates.public_key, must be signed"
+            exit 1
+          fi
+          kompoz release sign dist -p showcase
+      # (as the showcase's updater checks it: the signature by the manifest's public key over SHA256SUMS's bytes,
+      # then every file's sum, and every file listed)
+      - name: The signed sums verified (kompoz release verify)
+        run: |
+          kompoz release verify dist -p showcase
+          ls -l dist
+          cat dist/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push'
+        with:
+          retention-days: 3
+          name: release-sums
+          path: |
+            dist/SHA256SUMS
+            dist/SHA256SUMS.sig
+            notes.md
+          if-no-files-found: error
       - name: The GitHub release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           prerelease=()
           case "$TAG" in *-*) prerelease=(--prerelease) ;; esac
