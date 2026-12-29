@@ -180,13 +180,34 @@ appimage_update = "gh-releases-zsync|owner|repo|latest|my-app-*-linux-x86_64.App
 
 `kompoz package linux` embeds it in the AppImage and writes `my-app-<version>-linux-x86_64.AppImage.zsync` beside it (appimagetool's own zsyncmake: nothing to install). Publish both in the release; AppImageUpdate and the AppImage launchers then download only the blocks that changed. `zsync|<URL>` and `pling-v1-zsync|<id>|<file>` are taken too; a value of no known form is refused as the manifest is read, and a file pattern that doesn't match the AppImage's `.zsync` (another arch's) before anything is built. The AppImage is checked to carry the value and the `.zsync` to be its own (with `--check`, its SHA-1 too). KompozR's showcase sets it, and its release attaches the `.zsync`.
 
+Without `appimage_update`, an app whose manifest names the releases it updates itself from gets it derived: `[package.metadata.kompoz.updates] github = "owner/repo"` gives `gh-releases-zsync|owner|repo|latest|my-app-*-linux-<arch>.AppImage.zsync` (`latest-all` with `prereleases = true`), so the AppImage updates from the same releases as the app's own updater.
+
+The .tar.gz lists what it installs in `lib/my-app/kompoz-installed-files.txt`: every file and link, relative to the prefix it is copied into (`~/.local`, `/usr/local`). The updater replaces a tar install by that list and removes what an older version had that the newer one hasn't; its README says to remove the app by it; `--check` compares it with what the system's tar unpacks.
+
+Every `kompoz package` also writes `SHA256SUMS` (`sha256sum`'s format) in its output folder. The list is merged: the lines of the files this run made are replaced or added, and the other lines are kept while their files are there, so the runs of several platforms into one folder make one list. The updater installs a release's file only when `SHA256SUMS` lists it with the right digest, and when the manifest has a public key, only when `SHA256SUMS.sig` verifies with it:
+
+```toml
+[package.metadata.kompoz.updates]
+github = "owner/repo"
+public_key = "RWQ…"   # printed by `kompoz keys generate`
+```
+
+```bash
+kompoz keys generate release.sec              # the secret key (mode 0600; keep it out of the repository) and release.pub
+KOMPOZ_SIGNING_KEY="$(cat release.sec)" kompoz package linux   # SHA256SUMS and SHA256SUMS.sig
+kompoz release sign dist                       # SHA256SUMS anew over every file of dist/, signed (a release job's)
+kompoz release verify dist                     # the release checked as the updater checks it
+```
+
+The signature is OpenBSD signify's (Ed25519, by kompoz-crypto: `signify -V -p release.pub -m SHA256SUMS` checks it too), and the secret key is signify's unencrypted one (`signify -G -n` makes one as well). CI keeps the key file's text in a secret and gives it as `KOMPOZ_SIGNING_KEY`. The key's public half must be the manifest's `public_key`; a key for an app whose manifest has none is an error, since its updater would never check the signature. A manifest with a key and no secret: `kompoz package` writes the list unsigned and warns that the updater would refuse the release, and `kompoz release sign` fails. A release whose packages are made in several jobs runs `kompoz release sign` in its release job, over the collected files. `kompoz release verify` takes `--public-key <key or .pub file>`, else the app's own key.
+
 Windows has no libmpv, so its folder (`kompoz windows-dist`) and zip (`package windows`) ship one beside the program, where Windows loads it from. Nothing is downloaded: give it with `--mpv <libmpv-2.dll or the folder holding it>` (or `KOMPOZ_MPV_WINDOWS`), from shinchiro's [mpv-winbuild-cmake releases](https://github.com/shinchiro/mpv-winbuild-cmake/releases) (`mpv-dev-x86_64-<date>-git-<commit>.7z`, extracted: `libmpv-2.dll`), or install the tool's `libmpv` package for Windows (`kompoz packages install libmpv --target x86_64-pc-windows-msvc`), which is shipped when neither is given. An app that plays with mpv is refused without it, saying where to get it; `--no-mpv` makes a package without it (its mpv player then says mpv isn't there). The two differ in their license: shinchiro's build is under the GPL (version 2 or later: mpv's and FFmpeg's GPL parts), and its notice is shipped with it (`licenses/mpv/libmpv.txt`, naming its source): whoever passes the package on passes libmpv on under the GPL. The tool's package is mpv's own LGPL build (LGPL version 3 or later), shipped with the package's own license files.
 
 A program built for MinGW (`x86_64-pc-windows-gnu`, the cross build from Linux) with a dependency written in C++ — one its build script compiles as C++, or builds with CMake — would import MinGW's C++ runtime, `libstdc++-6.dll` (and the DLLs it needs), which Windows doesn't have; `kompoz windows-dist` refuses such a program. The app's build script links that runtime into the program instead: `kompoz_platform::build::windows_resources` (every app made by `kompoz new` calls it) puts a copy of the toolchain's static `libstdc++.a` where the linker looks first, found with MinGW-w64's `g++` for the target (or the `CXX` cc-rs reads). The program then imports none of MinGW's DLLs; libstdc++'s license (the GPL with the GCC Runtime Library Exception) allows that for a program of any license. MSVC's builds link their C runtime in already (`+crt-static`).
 
 They are made as the distributions' linters want them: the program stripped of its symbol table (an optimized build's; a `--profile dev` build's is kept as built), its manual page, the .deb's Debian copyright and changelog, the .rpm's group and changelog. Their maintainer is the manifest's `maintainer = "Name <mail@example.com>"` (else the crate's first author with an address): Debian's tools want an address. Where lintian and rpmlint are installed, `--check` runs them on the .deb (lintian's Debian profile) and the .rpm, and their errors fail it; what they flag that is a choice, not a fault, is said in the packages themselves (the .deb's lintian overrides, the .rpm's rpmlint filters beside its spec).
 
-No package is signed with a developer's identity: sign them with yours before publishing them in a store.
+No package is signed with a developer's identity (the signature above is of the release's checksums, for the app's updater): sign them with yours before publishing them in a store.
 
 ## The toolchain: `kompoz doctor`
 

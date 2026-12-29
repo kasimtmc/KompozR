@@ -180,13 +180,34 @@ appimage_update = "gh-releases-zsync|owner|repo|latest|my-app-*-linux-x86_64.App
 
 `kompoz package linux` bunu AppImage'a gömer ve yanına `my-app-<sürüm>-linux-x86_64.AppImage.zsync` dosyasını yazar (appimagetool'un kendi zsyncmake'i: kurulacak bir şey yok). İkisini de sürümde yayımlayın; AppImageUpdate ve AppImage başlatıcıları yalnızca değişen blokları indirir. `zsync|<URL>` ve `pling-v1-zsync|<kimlik>|<dosya>` biçimleri de alınır; bilinen bir biçimde olmayan değer manifest okunurken reddedilir, AppImage'ın `.zsync` dosyasına uymayan bir dosya kalıbı (başka bir mimarininki) de daha hiçbir şey derlenmeden. AppImage'ın değeri taşıdığı ve `.zsync` dosyasının onun olduğu denetlenir (`--check` ile SHA-1'i de). KompozR'ın vitrin uygulaması bu anahtarı kullanır, sürümü de `.zsync` dosyasını ekler.
 
+`appimage_update` yoksa, manifesti kendini güncellediği sürümleri adlandıran bir uygulamanınki türetilir: `[package.metadata.kompoz.updates] github = "owner/repo"`, `gh-releases-zsync|owner|repo|latest|my-app-*-linux-<mimari>.AppImage.zsync` verir (`prereleases = true` ile `latest-all`); böylece AppImage, uygulamanın kendi güncelleyicisiyle aynı sürümlerden güncellenir.
+
+.tar.gz kurduklarını `lib/my-app/kompoz-installed-files.txt` dosyasında listeler: kopyalandığı önekten (`~/.local`, `/usr/local`) göreli her dosya ve bağlantı. Güncelleyici tar kurulumunu bu listeye göre değiştirir, eski sürümde olup yenisinde olmayanları siler; README'si uygulamanın buna göre kaldırılacağını söyler; `--check` listeyi sistemin tar'ının açtıklarıyla karşılaştırır.
+
+Her `kompoz package` çıktı klasörüne ayrıca `SHA256SUMS` yazar (`sha256sum`'ın biçimi). Liste birleştirilir: bu çalıştırmanın yaptığı dosyaların satırları değiştirilir ya da eklenir, öteki satırlar dosyaları durdukça kalır; böylece birkaç platformun aynı klasöre yapılan çalıştırmaları tek bir liste olur. Güncelleyici bir sürümün dosyasını ancak `SHA256SUMS` onu doğru özetle listeliyorsa kurar; manifestte bir açık anahtar varsa ayrıca `SHA256SUMS.sig` onunla doğrulanmalıdır:
+
+```toml
+[package.metadata.kompoz.updates]
+github = "owner/repo"
+public_key = "RWQ…"   # `kompoz keys generate`'in yazdırdığı
+```
+
+```bash
+kompoz keys generate release.sec              # gizli anahtar (kip 0600; depoya girmez) ve release.pub
+KOMPOZ_SIGNING_KEY="$(cat release.sec)" kompoz package linux   # SHA256SUMS ve SHA256SUMS.sig
+kompoz release sign dist                       # dist/'teki her dosya için SHA256SUMS baştan, imzalı (sürüm işinin)
+kompoz release verify dist                     # sürüm, güncelleyicinin denetlediği gibi denetlenir
+```
+
+İmza OpenBSD signify'ınkidir (Ed25519, kompoz-crypto ile: `signify -V -p release.pub -m SHA256SUMS` de denetler), gizli anahtar da signify'ın şifresiz anahtarıdır (`signify -G -n` de böyle bir anahtar yapar). CI anahtar dosyasının metnini bir gizli değişkende tutar ve `KOMPOZ_SIGNING_KEY` olarak verir. Anahtarın açık yarısı manifestteki `public_key` olmalıdır; manifestinde anahtar olmayan bir uygulama için anahtar verilmesi hatadır, çünkü güncelleyicisi imzayı hiç denetlemezdi. Manifestte anahtar var ama gizli anahtar yoksa `kompoz package` listeyi imzasız yazar ve güncelleyicinin sürümü reddedeceği uyarısını verir, `kompoz release sign` ise hata verir. Paketleri birkaç işte yapılan bir sürüm, `kompoz release sign`'ı sürüm işinde, toplanan dosyalar üzerinde çalıştırır. `kompoz release verify`, `--public-key <anahtar ya da .pub dosyası>` alır; verilmezse uygulamanın kendi anahtarını kullanır.
+
 Windows'ta libmpv yoktur; bu yüzden klasörü (`kompoz windows-dist`) ve zip'i (`package windows`) programın yanında, Windows'un onu yüklediği yerde, bir libmpv taşır. Hiçbir şey indirilmez: `--mpv <libmpv-2.dll ya da onu tutan klasör>` (ya da `KOMPOZ_MPV_WINDOWS`) ile verilir; shinchiro'nun [mpv-winbuild-cmake sürümlerinden](https://github.com/shinchiro/mpv-winbuild-cmake/releases) (`mpv-dev-x86_64-<tarih>-git-<commit>.7z`, açılmış: `libmpv-2.dll`); ya da aracın Windows için `libmpv` paketini kurun (`kompoz packages install libmpv --target x86_64-pc-windows-msvc`): ikisi de verilmediğinde o taşınır. mpv ile oynatan bir uygulama o olmadan reddedilir ve nereden alınacağı söylenir; `--no-mpv` onsuz bir paket yapar (mpv oynatıcısı o zaman mpv'nin orada olmadığını söyler). İkisinin lisansı ayrıdır: shinchiro'nun derlemesi GPL altındadır (sürüm 2 ya da sonrası: mpv'nin ve FFmpeg'in GPL parçaları) ve bildirimi onunla birlikte taşınır (`licenses/mpv/libmpv.txt`, kaynağını adlandırır): paketi başkasına veren, libmpv'yi GPL altında vermiş olur. Aracın paketi mpv'nin kendi LGPL derlemesidir (LGPL sürüm 3 ya da sonrası), paketin kendi lisans dosyalarıyla taşınır.
 
 MinGW için (`x86_64-pc-windows-gnu`, Linux'tan çapraz derleme) derlenen ve C++ ile yazılmış bir bağımlılığı olan bir program — derleme betiğinin C++ olarak derlediği ya da CMake ile kurduğu bir bağımlılık — MinGW'nin C++ çalışma zamanını, `libstdc++-6.dll`'i (ve onun gerektirdiği DLL'leri) içe aktarırdı; Windows'ta bunlar yoktur ve `kompoz windows-dist` böyle bir programı reddeder. Bunun yerine uygulamanın derleme betiği o çalışma zamanını programın içine bağlar: `kompoz_platform::build::windows_resources` (`kompoz new`'un yaptığı her uygulama onu çağırır) araç zincirinin statik `libstdc++.a`'sının bir kopyasını bağlayıcının önce baktığı yere koyar; onu hedef için MinGW-w64'ün `g++`'ı (ya da cc-rs'in okuduğu `CXX`) bulur. Program o zaman MinGW'nin hiçbir DLL'ini içe aktarmaz; libstdc++'ın lisansı (GCC Runtime Library Exception'lı GPL) buna her lisanstan bir program için izin verir. MSVC derlemeleri C çalışma zamanını zaten içlerine bağlar (`+crt-static`).
 
 Paketler dağıtımların denetleyicilerinin istediği gibi yapılır: program sembol tablosundan arındırılır (iyileştirilmiş bir derlemenin; `--profile dev` derlemesininki derlendiği gibi kalır), kılavuz sayfası, .deb'in Debian telif dosyası ile değişiklik günlüğü, .rpm'in grubu ile değişiklik günlüğü. Bakımcıları bildirimdeki `maintainer = "Ad <posta@example.com>"`'dır (yoksa crate'in adresi olan ilk yazarı): Debian'ın araçları bir adres ister. lintian ve rpmlint kuruluysa `--check` onları .deb (lintian'ın Debian profili) ve .rpm üzerinde çalıştırır, hataları denetimi başarısız kılar; işaretledikleri şeylerden hata değil seçim olanlar paketlerin kendisinde söylenir (.deb'in lintian istisnaları, .rpm'in spec'inin yanındaki rpmlint süzgeçleri).
 
-Hiçbir paket bir geliştiricinin kimliğiyle imzalanmaz: bir mağazada yayımlamadan önce kendi kimliğinizle imzalayın.
+Hiçbir paket bir geliştiricinin kimliğiyle imzalanmaz (yukarıdaki imza, uygulamanın güncelleyicisi için sürümün özetlerinindir): bir mağazada yayımlamadan önce kendi kimliğinizle imzalayın.
 
 ## Araç takımı: `kompoz doctor`
 

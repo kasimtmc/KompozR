@@ -5,6 +5,21 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The kompoz tool's signed releases (stage 20, updater T1)
+
+- The kompoz tool (branch `upd-t1`, pinned in xtask/kompoz-tool.toml at 7c03e8f5; KompozR's crates in it pinned at
+  updater 6a7c31b2) writes `SHA256SUMS` with every `kompoz package` (merged into the output folder's: one list for
+  several runs) and signs it into `SHA256SUMS.sig` (signify's Ed25519 format, by kompoz-crypto) with
+  `KOMPOZ_SIGNING_KEY`, whose public half must be the manifest's `updates.public_key`. New commands: `kompoz release
+  sign <dir>` (SHA256SUMS over a folder of collected files, signed; it fails without the key where the manifest has
+  one), `kompoz release verify <dir> [--public-key …]` (the release checked as the updater checks it) and `kompoz
+  keys generate <file>` (a key pair, the secret with mode 0600, the manifest's `public_key` line printed).
+- The .tar.gz lists what it installs in `lib/<package>/kompoz-installed-files.txt`, which the updater replaces a tar
+  install by. The AppImage's update information is derived from `updates.github` (`App::appimage_update`).
+- The tool's zip and tar.gz writers are kompoz-archive's, its prebuilt packages' archives are unpacked by
+  kompoz-archive's checked tar reader, and its SHA-256, SHA-1 and randomness are kompoz-crypto's.
+- The guide's part 13 (EN and TR), Packaging, says how to sign a release.
+
 ### An app's updates in its manifest: `[package.metadata.kompoz.updates]` and `app_updates!()` (stage 20, updater U1)
 
 - The manifest standard has an app's `[package.metadata.kompoz.updates]`: `github` (the repository of its
