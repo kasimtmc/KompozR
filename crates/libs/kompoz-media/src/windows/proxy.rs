@@ -3,8 +3,9 @@
 //! it forwards (Nucleus's `HeaderProxy`, the way its desktop engines do it). The proxied URL keeps the original path
 //! (and query), so the relative URLs an HLS or DASH manifest holds (its variants, segments, keys) resolve to the
 //! proxy too and carry the headers; absolute URLs to another host bypass it. The method, the byte
-//! range, the status, the body and the headers describing it pass through untouched; the origin is reached with
-//! WinHTTP ([`kompoz_platform_sys::windows::http::request`]: the system's proxy settings, redirects followed).
+//! range, the status, the body and the headers describing it pass through untouched; the origin is reached through
+//! the core HTTP layer (`kompoz_platform_sys::http::http_execute`: WinHTTP, the system's proxy settings, redirects
+//! followed).
 //!
 //! (stage 17 V6a) An adaptive stream's manifest can be served rewritten ([`uri_filtered`]): with the video variant
 //! the app chose its only one, which the engine (adapting by itself, with no way to be told a variant) then keeps to.
@@ -18,10 +19,11 @@
 //! the third played in under 4 s.
 
 use kompoz_media_engine::loopback::LoopbackListener;
-use kompoz_platform_sys::windows::http;
+use kompoz_platform_sys::http::{HttpExchange, HttpHead, HttpMethod, HttpRequest, http_collect, http_execute};
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// What rewrites a manifest's text as it is served.
 pub(crate) type ManifestFilter = Arc<dyn Fn(&str) -> String + Send + Sync>;
@@ -86,12 +88,59 @@ fn route(uri: &str, headers: &[(String, String)], filter: Option<ManifestFilter>
 }
 
 /// The headers of the response passed through: what describes its body.
-const PASSED: [(&str, u32); 4] = [
-    ("Content-Type", ::windows::Win32::Networking::WinHttp::WINHTTP_QUERY_CONTENT_TYPE),
-    ("Content-Range", ::windows::Win32::Networking::WinHttp::WINHTTP_QUERY_CONTENT_RANGE),
-    ("Accept-Ranges", ::windows::Win32::Networking::WinHttp::WINHTTP_QUERY_ACCEPT_RANGES),
-    ("Content-Length", ::windows::Win32::Networking::WinHttp::WINHTTP_QUERY_CONTENT_LENGTH),
-];
+const PASSED: [&str; 4] = ["Content-Type", "Content-Range", "Accept-Ranges", "Content-Length"];
+
+/// What a request to the origin is sent with: the route's headers, the engine's range, the body's bytes as they are
+/// (the engine reads the lengths and ranges of the bytes the origin has).
+fn origin_headers(route: &Route, range: Option<String>) -> Vec<(String, String)> {
+    let mut headers = route.headers.clone();
+    if let Some(range) = range {
+        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("range"));
+        headers.push(("Range".into(), range));
+    }
+    if !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("accept-encoding")) {
+        headers.push(("Accept-Encoding".into(), "identity".into()));
+    }
+    headers
+}
+
+/// A request through the core HTTP layer (plain HTTP as the source's URL has it, redirects followed), 15 seconds to
+/// connect, 20 without a byte.
+fn origin_request<'a>(method: HttpMethod, url: &'a str, headers: &'a [(String, String)]) -> HttpRequest<'a> {
+    let mut request = HttpRequest::new(method, url);
+    request.headers = headers;
+    request.https_only = false;
+    request.connect_timeout = Some(Duration::from_secs(15));
+    request.socket_timeout = Some(Duration::from_secs(20));
+    request
+}
+
+/// The origin's answer written to the engine as it comes: its status, the headers describing its body, the body.
+struct Passed<'c> {
+    client: &'c mut TcpStream,
+    head_only: bool,
+}
+
+impl HttpExchange for Passed<'_> {
+    fn on_head(&mut self, head: &HttpHead) -> bool {
+        let mut answer = format!("HTTP/1.1 {} Proxied\r\n", head.status);
+        for name in PASSED {
+            if let Some(value) = head.header(name) {
+                answer.push_str(&format!("{name}: {value}\r\n"));
+            }
+        }
+        answer.push_str("Connection: close\r\n\r\n");
+        self.client.write_all(answer.as_bytes()).is_ok() && !self.head_only
+    }
+
+    fn on_data(&mut self, bytes: &[u8]) -> bool {
+        self.client.write_all(bytes).is_ok()
+    }
+
+    fn cancelled(&self) -> bool {
+        kompoz_platform_sys::http::stopping()
+    }
+}
 
 fn forward(mut client: TcpStream, route: &Route) {
     let mut head = Vec::new();
@@ -114,57 +163,30 @@ fn forward(mut client: TcpStream, route: &Route) {
         k.trim().eq_ignore_ascii_case("range").then(|| v.trim().to_string())
     });
     let rest = target.trim_start_matches('/');
-    let (origin, mut headers, manifest) = (&route.origin, route.headers.clone(), route.manifest.as_ref());
-    let url = format!("{origin}/{rest}");
+    let url = format!("{}/{rest}", route.origin);
     // The manifest, whole and rewritten.
-    if let Some((_, filter)) = manifest.filter(|(path, _)| path == rest) {
-        let Ok(request) = http::request(&url, "GET", &headers) else { return };
-        let mut body = Vec::new();
-        let mut part = vec![0u8; 64 * 1024];
-        while let Ok(n) = request.read(&mut part) {
-            if n == 0 {
-                break;
-            }
-            body.extend_from_slice(&part[..n]);
-        }
-        let text = filter(&String::from_utf8_lossy(&body));
-        let kind = request.header(PASSED[0].1).unwrap_or_else(|| "application/octet-stream".into());
-        let answer = format!(
+    if let Some((_, filter)) = route.manifest.as_ref().filter(|(path, _)| path == rest) {
+        let headers = origin_headers(route, None);
+        let request = origin_request(HttpMethod::Get, &url, &headers);
+        let Ok(answer) = http_collect(request, usize::MAX, &kompoz_platform_sys::http::stopping) else { return };
+        let text = filter(&String::from_utf8_lossy(&answer.body));
+        let kind = answer.head.header("content-type").unwrap_or("application/octet-stream");
+        let reply = format!(
             "HTTP/1.1 {} Proxied\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-            request.status,
+            answer.head.status,
             text.len()
         );
-        let _ = client.write_all(answer.as_bytes());
+        let _ = client.write_all(reply.as_bytes());
         if !method.eq_ignore_ascii_case("HEAD") {
             let _ = client.write_all(text.as_bytes());
         }
         return;
     }
-    if let Some(range) = range {
-        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("range"));
-        headers.push(("Range".into(), range));
-    }
-    let request = match http::request(&url, &method, &headers) {
-        Ok(r) => r,
-        // The origin can't be reached: the engine sees the connection fail, as it would.
-        Err(_) => return,
-    };
-    let mut answer = format!("HTTP/1.1 {} Proxied\r\n", request.status);
-    for (name, info) in PASSED {
-        if let Some(value) = request.header(info) {
-            answer.push_str(&format!("{name}: {value}\r\n"));
-        }
-    }
-    answer.push_str("Connection: close\r\n\r\n");
-    if client.write_all(answer.as_bytes()).is_err() || method.eq_ignore_ascii_case("HEAD") {
-        return;
-    }
-    let mut part = vec![0u8; 64 * 1024];
-    while let Ok(n) = request.read(&mut part) {
-        if n == 0 || client.write_all(&part[..n]).is_err() {
-            return;
-        }
-    }
+    let headers = origin_headers(route, range);
+    let head_only = method.eq_ignore_ascii_case("HEAD");
+    let request = origin_request(HttpMethod::parse(&method), &url, &headers);
+    // (the origin can't be reached: the engine sees the connection close without an answer, as it would)
+    let _ = http_execute(request, &mut Passed { client: &mut client, head_only });
 }
 
 #[cfg(test)]

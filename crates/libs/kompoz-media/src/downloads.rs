@@ -2,14 +2,24 @@
 //! ([`kompoz_media_engine::offline::FileDownloads`] in the app's data directory) with the platform's HTTP client.
 //! (The adaptive streams' formats are registered by their own libraries since stage 20: kompoz-media-hls, -dash,
 //! -smoothstreaming, each as it is linked.)
+//!
+//! (stage 20, H1) The media modules' HTTP client is the core HTTP layer's ([`PlatformHttp`]: libcurl, WinHTTP,
+//! `NSURLSession`, Android's HttpEngine or HttpURLConnection, through `kompoz_platform_sys::http::http_execute`): one
+//! client per platform.
 
+#[cfg(not(target_family = "wasm"))]
+use kompoz_media_engine::http::{HttpBodySink, HttpHead, HttpResponse, MediaHttp};
+#[cfg(not(target_family = "wasm"))]
+use kompoz_platform_sys::http::{HttpExchange, HttpRequest, http_collect, http_execute, stopping};
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 use std::sync::Arc;
+#[cfg(not(target_family = "wasm"))]
+use std::time::Duration;
 
 /// The desktop's downloads, kept in the app's data directory (`KOMPOZ_MEDIA_DOWNLOADS_DIR` instead), fetched with
 /// `http`; none where there is no such directory (no home).
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
-pub fn install_desktop_downloads(http: Arc<dyn kompoz_media_engine::http::MediaHttp>) {
+pub fn install_desktop_downloads(http: Arc<dyn MediaHttp>) {
     use kompoz_media_engine::downloads::set_downloads_backend;
     use kompoz_media_engine::offline::{FileDownloads, default_downloads_dir};
     kompoz_media_engine::http::set_media_http(Some(http));
@@ -19,176 +29,102 @@ pub fn install_desktop_downloads(http: Arc<dyn kompoz_media_engine::http::MediaH
     }
 }
 
-/// Linux's HTTP client for the media modules: libcurl's (loaded at run time).
-#[cfg(target_os = "linux")]
-pub struct CurlHttp;
+/// The media modules' HTTP client on every platform but the web: the core HTTP layer's. Plain HTTP allowed (a
+/// media's URL is the app's, as Media3's `DefaultHttpDataSource` takes it), redirects followed, 15 seconds to
+/// connect and 20 without a byte; a request whole or by parts 60 seconds at most, a body read as it arrives no limit
+/// on the whole; the bytes as the server has them (`Accept-Encoding: identity` unless the request asks otherwise:
+/// a compressed body's bytes and length wouldn't be the media's); given up as the app quits.
+#[cfg(not(target_family = "wasm"))]
+pub struct PlatformHttp;
 
-#[cfg(target_os = "linux")]
-impl kompoz_media_engine::http::MediaHttp for CurlHttp {
-    fn get(
-        &self,
-        url: &str,
-        headers: &[(String, String)],
-        range: Option<(u64, Option<u64>)>,
-    ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
-        curl_get(url, headers, range, usize::MAX)
+/// A media request: `headers` and `range`, `Accept-Encoding: identity` added where they have none.
+#[cfg(not(target_family = "wasm"))]
+fn request_headers(headers: &[(String, String)], range: Option<(u64, Option<u64>)>) -> Vec<(String, String)> {
+    let mut all = headers.to_vec();
+    if let Some((first, last)) = range {
+        all.retain(|(k, _)| !k.eq_ignore_ascii_case("range"));
+        all.push(("Range".into(), format!("bytes={first}-{}", last.map(|l| l.to_string()).unwrap_or_default())));
     }
-
-    fn get_part(
-        &self,
-        url: &str,
-        headers: &[(String, String)],
-        first: u64,
-        length: u64,
-    ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
-        curl_get(url, headers, Some(part(first, length)), usize::try_from(length).unwrap_or(usize::MAX))
+    if !all.iter().any(|(k, _)| k.eq_ignore_ascii_case("accept-encoding")) {
+        all.push(("Accept-Encoding".into(), "identity".into()));
     }
-
-    /// (stage 20) The body as it arrives (a live stream's): libcurl's write callback hands each part over.
-    fn stream(
-        &self,
-        url: &str,
-        headers: &[(String, String)],
-        sink: &mut dyn kompoz_media_engine::http::HttpBodySink,
-    ) -> Result<(), String> {
-        use kompoz_media_engine::http::HttpHead;
-        // (both callbacks hand over to the one sink: never at the same time, on libcurl's one thread)
-        let sink = std::cell::RefCell::new(sink);
-        kompoz_platform_sys::linux::curl::stream(
-            url,
-            headers,
-            &mut |status, fields| {
-                let status = status.clamp(0, i64::from(u16::MAX)) as u16;
-                sink.borrow_mut().head(&HttpHead::of_headers(status, fields, None))
-            },
-            &mut |bytes| sink.borrow_mut().data(bytes),
-            &|| sink.try_borrow().is_ok_and(|s| s.cancelled()),
-        )
-    }
+    all
 }
 
-#[cfg(target_os = "linux")]
-fn curl_get(
-    url: &str,
-    headers: &[(String, String)],
-    range: Option<(u64, Option<u64>)>,
-    limit: usize,
-) -> Result<kompoz_media_engine::http::HttpResponse, String> {
-    let r = kompoz_platform_sys::linux::curl::request(url, headers, range, limit)?;
-    Ok(response(r.status, r.body, &r.headers, Some(r.url)))
+#[cfg(not(target_family = "wasm"))]
+fn media_request<'a>(url: &'a str, headers: &'a [(String, String)], whole: Option<Duration>) -> HttpRequest<'a> {
+    let mut request = HttpRequest::get(url);
+    request.headers = headers;
+    request.https_only = false;
+    request.connect_timeout = Some(Duration::from_secs(15));
+    request.socket_timeout = Some(Duration::from_secs(20));
+    request.request_timeout = whole;
+    request
 }
 
-/// The range of `length` bytes from `first` on.
-#[cfg(any(target_os = "linux", target_os = "macos", windows))]
-pub fn part(first: u64, length: u64) -> (u64, Option<u64>) {
-    (first, Some(first.saturating_add(length.max(1)) - 1))
-}
-
-/// Windows' HTTP client for the media modules: WinHTTP's (the system's proxy settings, redirects followed).
-#[cfg(windows)]
-pub struct WinHttp;
-
-#[cfg(windows)]
-impl kompoz_media_engine::http::MediaHttp for WinHttp {
-    fn get(
-        &self,
-        url: &str,
-        headers: &[(String, String)],
-        range: Option<(u64, Option<u64>)>,
-    ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
-        WinHttp::get_up_to(url, headers, range, usize::MAX)
-    }
-
-    fn get_part(
-        &self,
-        url: &str,
-        headers: &[(String, String)],
-        first: u64,
-        length: u64,
-    ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
-        WinHttp::get_up_to(url, headers, Some(part(first, length)), usize::try_from(length).unwrap_or(usize::MAX))
-    }
-
-    /// (stage 20) The body as it arrives (a live stream's): each part WinHTTP has handed over as it reads it.
-    fn stream(
-        &self,
-        url: &str,
-        headers: &[(String, String)],
-        sink: &mut dyn kompoz_media_engine::http::HttpBodySink,
-    ) -> Result<(), String> {
-        use ::windows::Win32::Networking::WinHttp::{
-            WINHTTP_QUERY_ACCEPT_RANGES, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_CONTENT_TYPE,
-            WINHTTP_QUERY_TRANSFER_ENCODING,
-        };
-        let request = kompoz_platform_sys::windows::http::request(url, "GET", headers)?;
-        let mut found = Vec::new();
-        for (name, info) in [
-            ("content-length", WINHTTP_QUERY_CONTENT_LENGTH),
-            ("content-type", WINHTTP_QUERY_CONTENT_TYPE),
-            ("accept-ranges", WINHTTP_QUERY_ACCEPT_RANGES),
-            ("transfer-encoding", WINHTTP_QUERY_TRANSFER_ENCODING),
-        ] {
-            if let Some(v) = request.header(info) {
-                found.push((name.to_string(), v));
-            }
-        }
-        let status = u16::try_from(request.status).unwrap_or(0);
-        if !sink.head(&kompoz_media_engine::http::HttpHead::of_headers(status, &found, None)) {
-            return Ok(());
-        }
-        let mut part = vec![0u8; 64 * 1024];
-        while !sink.cancelled() {
-            let n = request.read(&mut part)?;
-            if n == 0 || !sink.data(&part[..n]) {
-                break;
-            }
-        }
-        Ok(())
-    }
-}
-
-#[cfg(windows)]
-impl WinHttp {
-    /// A GET whose body is read up to `limit` bytes (the request closed there).
+#[cfg(not(target_family = "wasm"))]
+impl PlatformHttp {
+    /// A GET whose body is read up to `limit` bytes (the request ended there).
     fn get_up_to(
         url: &str,
         headers: &[(String, String)],
         range: Option<(u64, Option<u64>)>,
         limit: usize,
-    ) -> Result<kompoz_media_engine::http::HttpResponse, String> {
-        use ::windows::Win32::Networking::WinHttp::{
-            WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_QUERY_CONTENT_TYPE,
-        };
-        let mut all = headers.to_vec();
-        if let Some((first, last)) = range {
-            all.push(("Range".into(), format!("bytes={first}-{}", last.map(|l| l.to_string()).unwrap_or_default())));
-        }
-        let request = kompoz_platform_sys::windows::http::request(url, "GET", &all)?;
-        let mut body = Vec::new();
-        let mut part = vec![0u8; 64 * 1024];
-        while body.len() < limit {
-            let n = request.read(&mut part)?;
-            if n == 0 {
-                break;
-            }
-            body.extend_from_slice(&part[..n]);
-        }
-        body.truncate(limit);
-        let mut found = Vec::new();
-        for (name, info) in [
-            ("content-range", WINHTTP_QUERY_CONTENT_RANGE),
-            ("content-length", WINHTTP_QUERY_CONTENT_LENGTH),
-            ("content-type", WINHTTP_QUERY_CONTENT_TYPE),
-        ] {
-            if let Some(v) = request.header(info) {
-                found.push((name.to_string(), v));
-            }
-        }
-        Ok(response(i64::from(request.status), body, &found, None))
+    ) -> Result<HttpResponse, String> {
+        let headers = request_headers(headers, range);
+        let request = media_request(url, &headers, Some(Duration::from_secs(60)));
+        let answer = http_collect(request, limit, &stopping).map_err(|e| e.to_string())?;
+        let head = answer.head;
+        Ok(response(i64::from(head.status), answer.body, &head.headers, Some(head.final_url)))
     }
 }
 
-/// A response's fields from its status, body and headers (names lowercase): its whole size from `Content-Range`'s
+#[cfg(not(target_family = "wasm"))]
+impl MediaHttp for PlatformHttp {
+    fn get(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        range: Option<(u64, Option<u64>)>,
+    ) -> Result<HttpResponse, String> {
+        PlatformHttp::get_up_to(url, headers, range, usize::MAX)
+    }
+
+    fn get_part(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        first: u64,
+        length: u64,
+    ) -> Result<HttpResponse, String> {
+        let last = first.saturating_add(length.max(1)) - 1;
+        PlatformHttp::get_up_to(url, headers, Some((first, Some(last))), usize::try_from(length).unwrap_or(usize::MAX))
+    }
+
+    /// The body as it arrives (a live stream's): each part handed over as the client reads it.
+    fn stream(&self, url: &str, headers: &[(String, String)], sink: &mut dyn HttpBodySink) -> Result<(), String> {
+        struct Sink<'s>(&'s mut dyn HttpBodySink);
+        impl HttpExchange for Sink<'_> {
+            fn on_head(&mut self, head: &kompoz_platform_sys::http::HttpHead) -> bool {
+                let final_url = Some(head.final_url.clone());
+                self.0.head(&HttpHead::of_headers(head.status, &head.headers, final_url))
+            }
+            fn on_data(&mut self, bytes: &[u8]) -> bool {
+                self.0.data(bytes)
+            }
+            fn cancelled(&self) -> bool {
+                self.0.cancelled() || stopping()
+            }
+        }
+        let headers = request_headers(headers, None);
+        match http_execute(media_request(url, &headers, None), &mut Sink(sink)) {
+            Ok(()) | Err(kompoz_platform_sys::http::HttpError::Cancelled) => Ok(()),
+            Err(why) => Err(why.to_string()),
+        }
+    }
+}
+
+/// A response's fields from its status, body and headers (names in any case): its whole size from `Content-Range`'s
 /// total, else `Content-Length`.
 pub fn response(
     status: i64,
@@ -219,14 +155,16 @@ mod tests {
         assert_eq!(r.total_length, Some(1));
     }
 
-    /// (stage 20) libcurl's body handed over as it arrives: a chunked body of no length, its first part before the
-    /// rest is sent, asked for with no range; and a cancel ends the transfer.
-    #[cfg(target_os = "linux")]
+    /// (stage 20) The core HTTP layer's body (the platform's client's) handed over as it arrives: a chunked body of no length,
+    /// its first part before the rest is sent, asked for with no range and the bytes as they are; and a cancel ends
+    /// the transfer.
+    #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
     #[test]
-    fn libcurl_streams_a_chunked_body_as_it_arrives() {
+    fn the_platform_client_streams_a_chunked_body_as_it_arrives() {
         use kompoz_media_engine::http::{HttpBodySink, HttpHead, MediaHttp};
         use std::io::{BufRead, BufReader, Write};
         use std::sync::mpsc;
+        #[cfg(target_os = "linux")]
         if kompoz_platform_sys::linux::curl::load().is_err() {
             eprintln!("no libcurl here: not checked");
             return;
@@ -290,15 +228,16 @@ mod tests {
         }
         let url = format!("http://127.0.0.1:{port}/live.mp4");
         let mut sink = Sink { head: None, body: Vec::new(), gate: Some(gate_tx), cancel_after_first: false };
-        super::CurlHttp.stream(&url, &[("X-Check".into(), "1".into())], &mut sink).unwrap();
+        super::PlatformHttp.stream(&url, &[("X-Check".into(), "1".into())], &mut sink).unwrap();
         let head = sink.head.unwrap();
         assert_eq!((head.status, head.total_length, head.accepts_ranges), (200, None, None));
         assert_eq!(sink.body, b"firstrest");
         let request = requests.recv().unwrap().to_ascii_lowercase();
         assert!(request.contains("x-check: 1") && !request.contains("range:"), "{request}");
+        assert!(request.contains("accept-encoding: identity"), "{request}");
         let started = std::time::Instant::now();
         let mut sink = Sink { head: None, body: Vec::new(), gate: None, cancel_after_first: true };
-        let _ = super::CurlHttp.stream(&url, &[], &mut sink);
+        let _ = super::PlatformHttp.stream(&url, &[], &mut sink);
         assert_eq!(sink.body, b"first");
         assert!(started.elapsed() < std::time::Duration::from_secs(4), "the cancel took {:?}", started.elapsed());
         server.join().unwrap();

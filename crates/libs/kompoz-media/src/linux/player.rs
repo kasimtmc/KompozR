@@ -1433,7 +1433,7 @@ pub fn install_media_engine() {
     kompoz_media_engine::export::set_export_platform(Some(Arc::new(LinuxExport)));
     // (stage 17 V6a) The downloads, fetched with libcurl (the adaptive streams' formats — variants, events — are their
     // libraries', registered as they are linked).
-    crate::downloads::install_desktop_downloads(std::sync::Arc::new(crate::downloads::CurlHttp));
+    crate::downloads::install_desktop_downloads(std::sync::Arc::new(crate::downloads::PlatformHttp));
     let sink = std::env::var("KOMPOZ_MEDIA_AUDIO_SINK").ok().filter(|s| !s.is_empty());
     set_platform_playback_engine_factory(Some(Arc::new(move |config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
