@@ -129,10 +129,10 @@ pub(crate) fn text(text: &str) -> OsString {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use std::future::Future;
     use std::os::unix::fs::PermissionsExt;
-    use std::sync::Arc;
-    use std::task::{Context, Poll, Wake, Waker};
+
+    // (the installs' own helpers, every platform's)
+    pub(crate) use crate::install::tests::{block_on, events, job};
 
     /// A folder of a test's own, removed when dropped.
     pub(crate) struct Dir(pub PathBuf);
@@ -201,65 +201,6 @@ pub(crate) mod tests {
         std::fs::create_dir(&ro).unwrap();
         std::fs::set_permissions(&ro, std::fs::Permissions::from_mode(0o555)).unwrap();
         writable(&ro)
-    }
-
-    /// An install of Raf 0.2.0 (the Cargo package `raf`) over 0.1.0 for `detected`, its file `file`, staged in
-    /// `staging`, started with `--open "a b"`.
-    pub(crate) fn job(detected: Detected, file: Option<PathBuf>, staging: PathBuf) -> crate::install::InstallJob {
-        use crate::state::{AppUpdateInfo, UpdateAvailability};
-        crate::install::InstallJob {
-            file,
-            info: AppUpdateInfo {
-                update_availability: UpdateAvailability::UpdateAvailable,
-                available_version: "0.2.0".into(),
-                tag: "v0.2.0".into(),
-                prerelease: false,
-                published_at: String::new(),
-                release_notes: String::new(),
-                release_page: "https://github.com/kasimtmc/Raf/releases/tag/v0.2.0".into(),
-                assets: Vec::new(),
-                install_assets: Vec::new(),
-                total_bytes_to_download: 0,
-            },
-            detected,
-            config: crate::AppUpdateConfig {
-                repository: "kasimtmc/Raf".into(),
-                current_version: "0.1.0".into(),
-                package: "raf".into(),
-                app_name: "Raf".into(),
-                ..Default::default()
-            },
-            staging,
-            args: vec!["--open".into(), "a b".into()],
-        }
-    }
-
-    /// An install's events, the states told kept.
-    pub(crate) fn events() -> (crate::install::InstallEvents, Rc<std::cell::RefCell<Vec<crate::AppUpdateState>>>) {
-        let told: Rc<std::cell::RefCell<Vec<crate::AppUpdateState>>> = Rc::default();
-        let keep = told.clone();
-        (crate::install::InstallEvents { set: Rc::new(move |s| keep.borrow_mut().push(s)) }, told)
-    }
-
-    struct Thread(std::thread::Thread);
-
-    impl Wake for Thread {
-        fn wake(self: Arc<Self>) {
-            self.0.unpark();
-        }
-    }
-
-    /// `future` run to its end on this thread (an install's future: its steps on the coroutines' workers).
-    pub(crate) fn block_on<T>(future: impl Future<Output = T>) -> T {
-        let waker = Waker::from(Arc::new(Thread(std::thread::current())));
-        let mut cx = Context::from_waker(&waker);
-        let mut future = std::pin::pin!(future);
-        loop {
-            if let Poll::Ready(v) = future.as_mut().poll(&mut cx) {
-                return v;
-            }
-            std::thread::park_timeout(std::time::Duration::from_millis(50));
-        }
     }
 
     #[test]

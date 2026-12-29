@@ -11,6 +11,13 @@ repository.workspace = true
 part = "library"
 core = "0.6.0"
 
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.updater"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
 [lints]
 workspace = true
 

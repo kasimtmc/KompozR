@@ -857,7 +857,8 @@ impl AppUpdateManager {
         self.set_state(AppUpdateState::Available(info));
     }
 
-    /// Opens the release's page (the repository's releases where no release is known).
+    /// Opens the release's page (the repository's releases where no release is known); for a store's copy (Android:
+    /// installed by Play, F-Droid …) that store's page of the app, its updates being the store's.
     ///
     /// Kotlin: `openReleasePage()`
     pub fn open_release_page(&self) {
@@ -871,6 +872,10 @@ impl AppUpdateManager {
             .unwrap_or_else(|| self.0.config.releases_page());
         if let Some(open) = &self.0.open {
             open(page);
+            return;
+        }
+        // (a store's copy: its updates are that store's, whose page of the app is opened instead)
+        if self.0.detection.get().is_some_and(crate::install::hand_off) {
             return;
         }
         if let Some(scope) = &self.0.scope {
