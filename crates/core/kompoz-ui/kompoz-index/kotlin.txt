@@ -805,6 +805,7 @@ item	LocalViewConfiguration	LocalViewConfiguration	Value	platform			None	Kompozi
 item	LocalWallpaperTonalPalette	LocalWallpaperTonalPalette	Value	platform			None	KompozitionLocal<Option<DynamicTonalPalette>>	REACHABLE
 item	LocalWindowBackdrop	LocalWindowBackdrop	Value	window::backdrop			None	KompozitionLocal<WindowBackdropInfo>	REACHABLE
 item	LocalWindowBehavior	LocalWindowBehavior	Value	window			None	KompozitionLocal<WindowBehavior>	REACHABLE
+item	LocalWindowFrame	LocalWindowFrame	Value	window::own_frame			None	KompozitionLocal<WindowFrameInfo>	REACHABLE
 item	LocalWindowFullscreen	LocalWindowFullscreen	Value	window::fullscreen			None	KompozitionLocal<WindowFullscreen>	REACHABLE
 item	LocalWindowInfo	LocalWindowInfo	Value	platform			None	KompozitionLocal<WindowInfo>	REACHABLE
 item	LocalWindowRegistry	LocalWindowRegistry	Value	window::application			None	KompozitionLocal<Option<WindowRegistry>>	REACHABLE
@@ -1007,6 +1008,10 @@ item	O	O	Constant	input::key	Key		None	Key
 item	ORIENTATION_LANDSCAPE	ORIENTATION_LANDSCAPE	Constant	configuration	Configuration		None	i32	REACHABLE
 item	ORIENTATION_PORTRAIT	ORIENTATION_PORTRAIT	Constant	configuration	Configuration		None	i32	REACHABLE
 item	ORIENTATION_UNDEFINED	ORIENTATION_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
+item	OWN_FRAME_CORNER_RADIUS	OWN_FRAME_CORNER_RADIUS	Value	window::own_frame			None	Dp	REACHABLE
+item	OWN_FRAME_DESKTOP	OWN_FRAME_DESKTOP	Value	window::own_frame			None	&str	REACHABLE
+item	OWN_FRAME_ENV	OWN_FRAME_ENV	Value	window::own_frame			None	&str	REACHABLE
+item	OWN_TITLE_BAR_HEIGHT	OWN_TITLE_BAR_HEIGHT	Value	window::own_frame			None	Dp	REACHABLE
 item	Observer	Observer	Constant	modifier::node	NodeKind		None	NodeKind	
 item	Off	Off	Variant	state	ToggleableState		None	ToggleableState	REACHABLE
 item	Offscreen	Offscreen	Variant	layout::layer	CompositingStrategy		None	CompositingStrategy	
@@ -1604,6 +1609,7 @@ param	popup	popup	Option<WindowPopup>	rust	None	0
 param	layer	layer	Option<WindowLayer>	rust	None	0
 param	backdrop	backdrop	WindowBackdrop	rust	WindowBackdrop::None	0
 param	frame_style	frameStyle	WindowFrameStyle	rust	WindowFrameStyle::None	0
+param	own_frame	ownFrame	bool	rust	false	0
 param	on_preview_key_event	onPreviewKeyEvent	impl Fn(&KeyEvent) -> bool + 'static	rust	| _: &KeyEvent | false	0	Fn	1	&KeyEvent	bool		0	0
 param	on_key_event	onKeyEvent	impl Fn(&KeyEvent) -> bool + 'static	rust	| _: &KeyEvent | false	0	Fn	1	&KeyEvent	bool		0	0
 param	content	content	impl Fn(&FrameWindowScope) + 'static	none		0	Fn	1	&FrameWindowScope	()	FrameWindowScope	0	0
@@ -2041,6 +2047,8 @@ item	canControlIme	can_control_ime	Method	platform		PlatformCallbacks	Ref	bool	R
 item	canFocus	can_focus	Method	focus	Focusability		Value	bool	REACHABLE
 param	cx	cx	&NodeCx	none		0
 item	canFocus	can_focus	Property	focus::properties	FocusProperties		Ref	bool	SETTER
+item	canMaximize	can_maximize	Method	window::own_frame	WindowFrameInfo		Ref	bool	REACHABLE
+item	canMinimize	can_minimize	Method	window::own_frame	WindowFrameInfo		Ref	bool	REACHABLE
 item	canRequest	can_request	Method	permissions	PermissionStatus		Ref	bool	REACHABLE
 item	cancel	cancel	Method	autofill	AutofillManager		Ref	()	REACHABLE
 item	cancel	cancel	Method	idle	IdleWorkQueue		Ref	()	REACHABLE
@@ -3425,6 +3433,7 @@ item	htmlText	html_text	Method	clipboard	ClipItem		Ref	Option<String>	REACHABLE
 item	icon	icon	Method	input::hover_icon	HoverIconModifierNode		Ref	PointerIcon	
 field	icon	icon	window::application	WindowProperties	Option<Rc<dyn Painter>>
 field	icon	icon	window::menu	MenuItem	Option<Rc<dyn Painter>>
+item	icon	icon	Method	window::own_frame	WindowFrameInfo		Ref	Option<Rc<dyn Painter>>	REACHABLE
 field	id	id	context_menu	PlatformContextMenuRequest	u64
 field	id	id	input::indirect	IndirectPointerInputChange	PointerId
 item	id	id	Property	input::pointer	PointerInputChange		Ref	PointerId	
@@ -3588,6 +3597,7 @@ param	id	id	&T	none		0
 item	is	is	Method	modifier	dyn AnyElement		Ref	bool	REACHABLE|TURBOFISH
 item	is	is	Method	modifier::node	NodeCx		Ref	bool	TURBOFISH
 item	is1d	is_1d	Method	focus::owner	FocusDirection		Value	bool	
+item	isActive	is_active	Method	window::own_frame	WindowFrameInfo		Ref	bool	REACHABLE
 item	isAltGraphPressed	is_alt_graph_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isAltPressed	is_alt_pressed	Method	input::key	KeyEvent		Ref	bool	
 item	isAltPressed	is_alt_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
@@ -3666,6 +3676,7 @@ item	isLongPressClaimed	is_long_press_claimed	Method	input::pointer	PointerInput
 item	isLookahead	is_lookahead	Method	layout::coordinates	LayoutCoordinates		Ref	bool	
 item	isLookingAhead	is_looking_ahead	Method	layout::measure	MeasureScope		Ref	bool	
 item	isLookingAhead	is_looking_ahead	Method	layout::measure	PlacementScope		Ref	bool	
+item	isMaximized	is_maximized	Method	window::own_frame	WindowFrameInfo		Ref	bool	REACHABLE
 item	isMeasurementApproachInProgress	is_measurement_approach_in_progress	Method	layout::lookahead		ApproachLayoutModifierNode	RefMut	bool	
 param	lookahead_size	lookaheadSize	IntSize	none		0
 field	isMergingSemanticsOfDescendants	is_merging_semantics_of_descendants	semantics::configuration	SemanticsConfiguration	bool
@@ -3724,6 +3735,8 @@ item	isSupported	is_supported	Method	window::fullscreen	WindowFullscreen		Ref	bo
 item	isSymPressed	is_sym_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isSystemInDarkTheme	is_system_in_dark_theme	Function	platform			None	bool	REACHABLE
 item	isTertiaryPressed	is_tertiary_pressed	Method	input::pointer	PointerButtons		Value	bool	
+item	isTitleBarPlacedByContent	is_title_bar_placed_by_content	Method	window::own_frame	WindowFrameInfo		Ref	bool	REACHABLE
+item	isTitleBarShown	is_title_bar_shown	Method	window::own_frame	WindowFrameInfo		Ref	bool	REACHABLE
 field	isTransliterationSuggestionSelected	is_transliteration_suggestion_selected	semantics::properties	InputTextSuggestionState	bool
 item	isTransparent	is_transparent	Method	semantics::node	SemanticsNode		Ref	bool	
 field	isVisible	is_visible	layout::window_insets_rulers	WindowInsetsAnimation	bool
@@ -4184,6 +4197,7 @@ item	new	new	Function	window::backdrop	WindowBackdropInfo		None	WindowBackdropIn
 item	new	new	Function	window::fullscreen	WindowFullscreen		None	WindowFullscreen	REACHABLE
 param	state	state	WindowState	none		0
 param	supported	supported	bool	none		0
+item	new	new	Function	window::own_frame	WindowFrameInfo		None	WindowFrameInfo	REACHABLE
 item	newHorizontal	new_horizontal	Function	layout::alignment_line	AlignmentLine		None	AlignmentLine	CONST
 param	name	name	&'static str	none		0
 param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
@@ -4500,6 +4514,17 @@ item	overlayCount	overlay_count	Method	host	KompozHost		Ref	usize	REACHABLE
 field	overlays	overlays	host	KompozHost	Overlays
 item	overlays	overlays	Method	window	LayoutNode		Ref	Vec<Rc<LayoutNode>>	REACHABLE
 item	overrideDescendants	override_descendants	Method	input::hover_icon	HoverIconModifierNode		Ref	bool	
+field	ownFrame	own_frame	window::application	WindowProperties	bool
+item	ownFrameApplied	own_frame_applied	Function	window::application			None	(bool, bool, Dp, Option<ShapeShadow>)	REACHABLE
+param	own	own	bool	none		0
+param	undecorated	undecorated	bool	none		0
+param	transparent	transparent	bool	none		0
+param	corner_radius	cornerRadius	Dp	none		0
+param	shadow	shadow	Option<ShapeShadow>	none		0
+item	ownFrameWanted	own_frame_wanted	Function	window::own_frame			None	bool	REACHABLE
+param	force	force	Option<&str>	none		0
+param	desktops	desktops	Option<&str>	none		0
+item	ownFrameWantedHere	own_frame_wanted_here	Function	window::own_frame			None	bool	REACHABLE
 item	packFloats	pack_floats	Function	util			None	i64	CONST|REACHABLE
 param	val1	val1	f32	none		0
 param	val2	val2	f32	none		0
@@ -6093,6 +6118,8 @@ field	timeMillis	time_millis	input::suspending	PointerEventTimeoutCancellation	i
 item	title	title	Method	window::application	KompozWindow		Ref	String	REACHABLE
 field	title	title	window::application	WindowProperties	String
 item	title	title	Method	window::application	WindowRequest		Ref	String	REACHABLE
+item	title	title	Method	window::own_frame	WindowFrameInfo		Ref	String	REACHABLE
+item	titleBarHeight	title_bar_height	Method	window::own_frame	WindowFrameInfo		Ref	Dp	REACHABLE
 item	toEditingBuffer	to_editing_buffer	Method	text_input	TextEditState		Ref	EditingBuffer	REACHABLE
 item	toFront	to_front	Method	window::application	KompozWindow		Ref	()	REACHABLE
 item	toFront	to_front	Method	window::application	WindowState		Ref	()	REACHABLE
@@ -6247,6 +6274,12 @@ param	node	node	&mut Self::Node	none		0
 item	update	update	Method	window::backdrop	WindowBackdropInfo		Ref	()	REACHABLE
 param	backdrop	backdrop	WindowBackdrop	none		0
 param	blurred	blurred	bool	none		0
+item	update	update	Method	window::own_frame	WindowFrameInfo		Ref	()	REACHABLE
+param	active	active	bool	none		0
+param	placement	placement	WindowPlacement	none		0
+param	(can_minimize, can_maximize)	(canMinimize, canMaximize)	(bool, bool)	none		0
+param	title	title	&str	none		0
+param	icon	icon	Option<Rc<dyn Painter>>	none		0
 item	updateFoldingFeatures	update_folding_features	Method	media_query	UiMediaScope		Ref	()	REACHABLE
 param	features	features	&[FoldingFeature]	none		0
 item	updateFrom	update_from	Method	configuration	Configuration		Ref	i32	REACHABLE
@@ -6790,6 +6823,7 @@ type	UiMediaScope.ViewingDistance	ViewingDistance
 type	UserDirectory	UserDirectory
 type	WindowBackdrop	WindowBackdrop
 type	WindowBackdropInfo	WindowBackdropInfo
+type	WindowFrameInfo	WindowFrameInfo
 type	WindowFrameStyle	WindowFrameStyle
 type	WindowFullscreen	WindowFullscreen
 type	WindowManager.LayoutParams	WindowManagerLayoutParams
@@ -7284,6 +7318,7 @@ package	LocalViewConfiguration
 package	LocalWallpaperTonalPalette
 package	LocalWindowBackdrop
 package	LocalWindowBehavior
+package	LocalWindowFrame
 package	LocalWindowFullscreen
 package	LocalWindowInfo
 package	LocalWindowRegistry
@@ -7337,6 +7372,10 @@ package	NodeCx
 package	NodeHandle
 package	NodeKind
 package	NodeRecording
+package	OWN_FRAME_CORNER_RADIUS
+package	OWN_FRAME_DESKTOP
+package	OWN_FRAME_ENV
+package	OWN_TITLE_BAR_HEIGHT
 package	ObserverModifierNode
 package	OnGloballyPositionedNode
 package	OnOcclusionsChangedNode
@@ -7525,6 +7564,7 @@ package	WindowButton
 package	WindowContent
 package	WindowControlNode
 package	WindowFacts
+package	WindowFrameInfo
 package	WindowFrameStyle
 package	WindowFullscreen
 package	WindowHitArea
@@ -7666,6 +7706,8 @@ package	calls
 package	cameraDistance
 package	canControlIme
 package	canFocus
+package	canMaximize
+package	canMinimize
 package	canRequest
 package	cancel
 package	cancelFocusChange
@@ -8075,6 +8117,7 @@ package	invalidateSemantics
 package	invisibleToUser
 package	is
 package	is1d
+package	isActive
 package	isAltGraphPressed
 package	isAltPressed
 package	isAttached
@@ -8122,6 +8165,7 @@ package	isLayoutSizeAtLeast
 package	isLongPressClaimed
 package	isLookahead
 package	isLookingAhead
+package	isMaximized
 package	isMeasurementApproachInProgress
 package	isMergingSemanticsOfDescendants
 package	isMetaPressed
@@ -8164,6 +8208,8 @@ package	isSupported
 package	isSymPressed
 package	isSystemInDarkTheme
 package	isTertiaryPressed
+package	isTitleBarPlacedByContent
+package	isTitleBarShown
 package	isTransparent
 package	isTraversalGroup
 package	isVisible
@@ -8390,6 +8436,9 @@ package	outline
 package	overlayCount
 package	overlays
 package	overrideDescendants
+package	ownFrameApplied
+package	ownFrameWanted
+package	ownFrameWantedHere
 package	packFloats
 package	packInts
 package	pageDown
@@ -8914,6 +8963,7 @@ package	textValue
 package	then
 package	thenElement
 package	title
+package	titleBarHeight
 package	to
 package	toDefaults
 package	toEditingBuffer
@@ -9239,6 +9289,10 @@ outside	NoIntrinsicsMessage	layout
 outside	NoPlatform	platform
 outside	NodeCoordinator	node
 outside	NodeRecording	graphics_context
+outside	OWN_FRAME_CORNER_RADIUS	window::own_frame
+outside	OWN_FRAME_DESKTOP	window::own_frame
+outside	OWN_FRAME_ENV	window::own_frame
+outside	OWN_TITLE_BAR_HEIGHT	window::own_frame
 outside	ObserverModifierNode	modifier
 outside	OnGloballyPositionedNode	layout
 outside	OnOcclusionsChangedNode	spatial
@@ -9450,6 +9504,9 @@ outside	no_system_insets	platform
 outside	on_lifecycle_changed	host
 outside	on_system_theme_changed	platform
 outside	on_visibility_changed_node	layout
+outside	own_frame_applied	window::application
+outside	own_frame_wanted	window::own_frame
+outside	own_frame_wanted_here	window::own_frame
 outside	pack_floats	util
 outside	pack_ints	util
 outside	pending_draws	draw
@@ -9598,6 +9655,7 @@ module	LocalUriHandler	platform
 module	LocalViewConfiguration	platform
 module	LocalWallpaperTonalPalette	platform
 module	LocalWindowBackdrop	window::backdrop
+module	LocalWindowFrame	window::own_frame
 module	LocalWindowFullscreen	window::fullscreen
 module	LocalWindowInfo	platform
 module	LookaheadScope	layout
@@ -9673,6 +9731,7 @@ module	WindowBackdrop	window::backdrop
 module	WindowBackdropInfo	window::backdrop
 module	WindowBackdropMaterial	window::backdrop
 module	WindowButton	window::chrome
+module	WindowFrameInfo	window::own_frame
 module	WindowFrameStyle	window::frame_style
 module	WindowFullscreen	window::fullscreen
 module	WindowLayer	window::application

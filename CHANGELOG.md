@@ -5,6 +5,31 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### A window's own frame where the desktop asks for one: `Window(ownFrame = true)`, the Yurt desktop's (stage 20)
+
+- `Window` has a new `own_frame: bool` (Kotlin: `ownFrame = true`): the window draws its own frame and title bar where
+  the session wants apps to (`XDG_CURRENT_DESKTOP`, a `:`-split list, naming `Yurt`), or wherever `KOMPOZ_OWN_FRAME=1`
+  forces it (`0` forces it off); elsewhere it is exactly what its other parameters say. Drawn, the window is
+  undecorated and transparent, rounded by 12 dp with a soft shadow (its own `cornerRadius`, `shadow`, `frameStyle`
+  where they give one), its backdrop kept; square and without a shadow maximized, without a bar full screen; resized
+  from its edges as before.
+- KompozR draws a title bar 40 dp tall above the content: the app's icon (18 dp) and name at its start, Minimize,
+  Maximize/Restore and Close at its end (thin line glyphs; a faint overlay under the pointer, Close's a soft red; dimmed
+  while the window isn't focused), on the window's glass with a thin divider. Its empty part drags the window, a double
+  click maximizes or restores it, the secondary button opens the compositor's window menu; Minimize and Maximize follow
+  Wayland's `xdg_toplevel.wm_capabilities`; Close calls `on_close_request`; its buttons never take the keyboard's focus
+  and are buttons with names to screen readers.
+- foundation's `WindowTitleBar(modifier, content_color, content)` is that bar: placed by the content at its top (in the
+  app's theme, on its own glass, tabs in its middle) it is the window's bar and KompozR draws none above the content;
+  it is nothing where the window has no frame of its own. `LocalWindowFrame` (`WindowFrameInfo`: `is_active`,
+  `is_title_bar_shown`, `title_bar_height`, `is_maximized`, `can_minimize`, `can_maximize`,
+  `is_title_bar_placed_by_content`) tells the content what it got. `own_frame_wanted`, `own_frame_wanted_here`,
+  `own_frame_applied`, `OWN_FRAME_ENV`, `OWN_TITLE_BAR_HEIGHT`, `OWN_FRAME_CORNER_RADIUS` in kompoz-ui;
+  `WindowProperties::own_frame`; kompoz_platform's `Platform::window_capabilities` (Wayland's from the compositor).
+- The guide's part 10 has the section "The desktop's own frame: Yurt"; `examples/window-frame` shows it in Rust and
+  in Kotlin's syntax (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`); docs/limits.md says what each platform does and
+  what is still to be tried on a real compositor.
+
 ### Layer windows: `Window(layer = WindowLayer(…))`, panels and launchers (stage 21)
 
 - A window can be a layer of the desktop: a panel along an edge that keeps the other windows out of its thickness, a

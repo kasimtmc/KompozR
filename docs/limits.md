@@ -1689,6 +1689,33 @@ for its shadow, and square while it is maximized or full screen.
   false)` keeps KompozR's band away, but AppKit still resizes a resizable window from its edges.
 - The web and Android: nothing (the window, the page or the activity stays as it is).
 
+## A window's own frame (Yurt)
+
+`Window(ownFrame = true)`, `WindowTitleBar` and `LocalWindowFrame` are KompozR's own (Compose for Desktop has none;
+Jewel's `DecoratedWindow` is the nearest). The frame is drawn only where `XDG_CURRENT_DESKTOP` names `Yurt`, or where
+`KOMPOZ_OWN_FRAME=1` forces it (`0` forces it off); elsewhere nothing changes. Not yet tried on a real compositor:
+the unit and headless tests check the decision, the bar's layout, its buttons and gestures and the content laid out
+below it; a nested cosmic-comp with `XDG_CURRENT_DESKTOP=Yurt` (and KDE unchanged) is still to be tried by hand.
+
+- The bar KompozR draws above the content when the content places none has no ground of its own and the system
+  theme's colors (light or dark, the system's palette): over a ground the app draws in its content it shows only the
+  window's backdrop. For the app's own theme (`LocalContentColor`) and glass the content places `WindowTitleBar`
+  itself (`contentColor = LocalContentColor.current`).
+- `singleWindowApplication` has no `ownFrame` parameter: a `Window` in `application { }` has.
+- Wayland: Minimize and Maximize are hidden only where the compositor sends `xdg_toplevel.wm_capabilities`
+  (xdg-shell version 5 on); the window menu is the compositor's `show_window_menu` (nothing where it ignores it). A
+  double click does what the desktop says a title bar's double click does (KDE's, GNOME's setting; maximizing or
+  restoring where nothing says). cosmic-comp still draws its focus outline round the active window.
+- X11: Minimize and Maximize are always shown (`_NET_WM_ALLOWED_ACTIONS` is not read); the window menu is
+  `_GTK_SHOW_WINDOW_MENU`, nothing where the window manager doesn't take it; the shadow and rounded corners need a
+  compositing manager (as for any undecorated window). Not tried by hand.
+- Windows (forced only): the existing undecorated pieces — DWM's corners (round or small round, not the exact
+  12 dp), a window opened with a backdrop having DWM's shadow, the buttons told to Windows as the caption's (Windows
+  11's snap layouts over Maximize), the system menu on the secondary button. Not tried by hand.
+- macOS (forced only): no window menu (macOS has none); the shadow is macOS's own; no traffic lights (the window is
+  undecorated). Not tried by hand.
+- The web and Android: no windows of the app's own; the option has nothing to do there.
+
 ## The platform's own context menus
 
 `Modifier.platformContextMenu`, `PlatformContextMenu` and `PlatformContextMenuRepresentation` are KompozR's own

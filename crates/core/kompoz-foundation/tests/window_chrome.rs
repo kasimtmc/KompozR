@@ -17,8 +17,10 @@ use kompoz_runtime::*;
 use kompoz_test::*;
 use kompoz_ui::input::PointerButton;
 use kompoz_ui::platform::PlatformCallbacks;
+use kompoz_ui::semantics::Role;
 use kompoz_ui::window::{
-    FrameWindowScope, KompozWindow, WindowAction, WindowHitArea, WindowProperties, WindowRequest, WindowState,
+    FrameWindowScope, KompozWindow, LocalWindowFrame, WindowAction, WindowFrameInfo, WindowHitArea, WindowPlacement,
+    WindowProperties, WindowRequest, WindowState,
 };
 use kompoz_ui::*;
 use std::cell::RefCell;
@@ -197,4 +199,182 @@ fn resize_handles_resize_from_their_edge() {
     assert!(p.areas().is_empty());
 }
 
-tests!(the_draggable_area_is_a_title_bar, resize_handles_resize_from_their_edge);
+// ---- (stage 20) A window's own title bar (`WindowTitleBar`) ----
+
+/// A window's own frame as the app core has it: drawn, floating, both buttons the window manager's.
+fn own_frame() -> WindowFrameInfo {
+    let frame = WindowFrameInfo::new();
+    frame.update(true, WindowPlacement::Floating, (true, true), "Tını", None);
+    frame
+}
+
+/// A window 400 by 300 whose content places the own frame's bar (`slot` in its middle) at its top.
+fn own_bar(frame: WindowFrameInfo, shown: MutableState<bool>, slot: Option<Rc<dyn Fn()>>) -> KompozTestRule {
+    KompozTestRule::new(kompozable_lambda!(move || {
+        if !shown.get() {
+            return;
+        }
+        let slot = slot.clone();
+        KompozitionLocalProvider(&[LocalWindowFrame.provides(frame.clone())], move || {
+            let slot = slot.clone();
+            Box(
+                modifier = Modifier.size_wh(Dp(400.0), Dp(300.0)),
+                content = move || WindowTitleBar(modifier = Modifier.test_tag("bar"), content = slot.clone()),
+            );
+        });
+    }))
+}
+
+fn the_own_title_bar_lays_its_buttons_out_at_its_end() {
+    let shown = mutable_state_of(false);
+    let frame = own_frame();
+    let rule = own_bar(frame.clone(), shown.clone(), None);
+    let p = platform(&rule, &shown);
+    // 40 dp across the window, the name at its start; counted as the content's own (KompozR's not drawn above it).
+    assert_eq!(rule.on_node_with_tag("bar").get_bounds_in_root(), Rect::new(0.0, 0.0, 400.0, 40.0));
+    rule.on_node_with_text("Tını").assert_exists();
+    assert!(frame.is_title_bar_placed_by_content());
+    // Minimize, Maximize, Close: 36 by 28, 4 apart, 6 from the end, centered in the bar; Windows told what each is.
+    assert_eq!(
+        p.areas(),
+        [
+            (WindowHitArea::Button(WindowButton::Minimize), Rect::new(278.0, 6.0, 314.0, 34.0)),
+            (WindowHitArea::Button(WindowButton::Maximize), Rect::new(318.0, 6.0, 354.0, 34.0)),
+            (WindowHitArea::Button(WindowButton::Close), Rect::new(358.0, 6.0, 394.0, 34.0)),
+        ]
+    );
+    // To screen readers buttons with their names, none of them taking the keyboard's focus.
+    for name in ["Minimize", "Maximize", "Close"] {
+        rule.on_node_with_content_description(name).assert_exists();
+    }
+    for tag in ["windowTitleBar.minimize", "windowTitleBar.maximize", "windowTitleBar.close"] {
+        let button = rule.on_node_with_tag(tag);
+        button.assert(has_role(Role::Button)).assert_has_click_action();
+        button.request_focus();
+        rule.wait_for_idle();
+        rule.on_node_with_tag(tag).assert_is_not_focused();
+    }
+    // Gone: no longer the content's, nor told.
+    shown.set(false);
+    rule.wait_for_idle();
+    assert!(!frame.is_title_bar_placed_by_content());
+    assert!(p.areas().is_empty());
+}
+
+fn the_own_title_bar_moves_maximizes_and_closes_the_window() {
+    let shown = mutable_state_of(false);
+    let rule = own_bar(own_frame(), shown.clone(), None);
+    let p = platform(&rule, &shown);
+    let bar = || rule.on_node_with_tag("bar");
+    // Its buttons: what each asks of the window (Close the window's `on_close_request`, through the platform).
+    for (tag, action) in [
+        ("windowTitleBar.close", WindowAction::Close),
+        ("windowTitleBar.maximize", WindowAction::ToggleMaximize),
+        ("windowTitleBar.minimize", WindowAction::Minimize),
+    ] {
+        rule.on_node_with_tag(tag).perform_click();
+        rule.main_clock().advance_time_by(500);
+        rule.wait_for_idle();
+        let asked: Vec<WindowAction> = p.taken().into_iter().map(|(a, _)| a).collect();
+        assert_eq!(asked, [action], "{tag}");
+    }
+    // Its empty part: double-clicked, the title bar's double click there; the secondary button, the menu.
+    bar().perform_mouse_input(|m| m.double_click_with(Offset::new(200.0, 20.0), PointerButton::Primary));
+    rule.wait_for_idle();
+    assert_eq!(p.taken(), [(WindowAction::CaptionDoubleClick, Offset::new(200.0, 20.0))]);
+    rule.main_clock().advance_time_by(500);
+    bar().perform_mouse_input(|m| m.click_with(Offset::new(150.0, 15.0), PointerButton::Secondary));
+    rule.wait_for_idle();
+    assert_eq!(p.taken(), [(WindowAction::Menu, Offset::new(150.0, 15.0))]);
+    rule.main_clock().advance_time_by(500);
+    // Dragged: moved.
+    bar().perform_mouse_input(|m| {
+        m.move_to(Offset::new(100.0, 20.0));
+        m.press_button(PointerButton::Primary);
+        m.move_to(Offset::new(160.0, 20.0));
+        m.release_button(PointerButton::Primary);
+    });
+    rule.wait_for_idle();
+    let moved = p.taken();
+    assert!(matches!(moved.as_slice(), [(WindowAction::Move, _)]), "{moved:?}");
+}
+
+fn the_own_title_bar_follows_the_window() {
+    let shown = mutable_state_of(false);
+    let frame = own_frame();
+    let rule = own_bar(frame.clone(), shown.clone(), None);
+    let p = platform(&rule, &shown);
+    let buttons = |p: &WindowPlatform| p.areas().into_iter().map(|(a, _)| a).collect::<Vec<_>>();
+    // No Minimize where the window manager has none (xdg_toplevel.wm_capabilities), nor Maximize.
+    frame.update(true, WindowPlacement::Floating, (false, true), "Tını", None);
+    rule.wait_for_idle();
+    rule.on_node_with_tag("windowTitleBar.minimize").assert_does_not_exist();
+    assert_eq!(
+        buttons(&p),
+        [WindowHitArea::Button(WindowButton::Maximize), WindowHitArea::Button(WindowButton::Close)]
+    );
+    frame.update(true, WindowPlacement::Floating, (false, false), "Tını", None);
+    rule.wait_for_idle();
+    assert_eq!(buttons(&p), [WindowHitArea::Button(WindowButton::Close)]);
+    // Maximized: Maximize restores.
+    frame.update(true, WindowPlacement::Maximized, (true, true), "Tını", None);
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("Restore").assert_exists();
+    rule.on_node_with_content_description("Maximize").assert_does_not_exist();
+    // Full screen: no bar; the frame not drawn: none either.
+    frame.update(true, WindowPlacement::Fullscreen, (true, true), "Tını", None);
+    rule.wait_for_idle();
+    rule.on_node_with_tag("bar").assert_does_not_exist();
+    assert!(p.areas().is_empty());
+    frame.update(false, WindowPlacement::Floating, (true, true), "Tını", None);
+    rule.wait_for_idle();
+    rule.on_node_with_tag("bar").assert_does_not_exist();
+    frame.update(true, WindowPlacement::Floating, (true, true), "Raf", None);
+    rule.wait_for_idle();
+    rule.on_node_with_text("Raf").assert_exists();
+}
+
+fn the_own_title_bar_s_middle_is_the_app_s() {
+    let shown = mutable_state_of(false);
+    let clicks = Rc::new(RefCell::new(0));
+    let tabs = clicks.clone();
+    let slot: Rc<dyn Fn()> = Rc::new(move || {
+        let tabs = tabs.clone();
+        kompozable_block!({
+            let tabs = tabs.clone();
+            Row(content = move || {
+                let tabs = tabs.clone();
+                Box(modifier = Modifier
+                    .size_wh(Dp(80.0), Dp(28.0))
+                    .test_tag("tab")
+                    .clickable(on_click = move || *tabs.borrow_mut() += 1));
+                Spacer(modifier = Modifier.width(Dp(40.0)));
+                Box(modifier = Modifier.size_wh(Dp(80.0), Dp(28.0)).test_tag("tab2"));
+            });
+        });
+    });
+    let rule = own_bar(own_frame(), shown.clone(), Some(slot));
+    let p = platform(&rule, &shown);
+    // The items in the name's place, after the start's room.
+    rule.on_node_with_text("Tını").assert_does_not_exist();
+    assert_eq!(rule.on_node_with_tag("tab").get_bounds_in_root(), Rect::new(12.0, 6.0, 92.0, 34.0));
+    // An item's click its own; the gap between items still the bar's.
+    rule.on_node_with_tag("tab").perform_click();
+    rule.main_clock().advance_time_by(500);
+    rule.wait_for_idle();
+    assert_eq!(*clicks.borrow(), 1);
+    assert!(p.taken().is_empty());
+    rule.on_node_with_tag("bar")
+        .perform_mouse_input(|m| m.double_click_with(Offset::new(110.0, 20.0), PointerButton::Primary));
+    rule.wait_for_idle();
+    assert_eq!(p.taken(), [(WindowAction::CaptionDoubleClick, Offset::new(110.0, 20.0))]);
+}
+
+tests!(
+    the_draggable_area_is_a_title_bar,
+    resize_handles_resize_from_their_edge,
+    the_own_title_bar_lays_its_buttons_out_at_its_end,
+    the_own_title_bar_moves_maximizes_and_closes_the_window,
+    the_own_title_bar_follows_the_window,
+    the_own_title_bar_s_middle_is_the_app_s,
+);

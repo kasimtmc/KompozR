@@ -30,6 +30,7 @@ mod kotlin {
     kompoz_file!("kr/platform/windows.kr");
     kompoz_file!("kr/platform/backdrop.kr");
     kompoz_file!("kr/platform/glass_window.kr");
+    kompoz_file!("kr/platform/own_frame.kr");
     kompoz_file!("kr/platform/layer_window.kr");
     kompoz_file!("kr/platform/title_bar.kr");
     kompoz_file!("kr/platform/clipboard.kr");
@@ -118,6 +119,8 @@ mod night_mode;
 mod notifications;
 #[path = "../rs/platform/open_app.rs"]
 mod open_app;
+#[path = "../rs/platform/own_frame.rs"]
+mod own_frame;
 #[path = "../rs/platform/pdf_pages.rs"]
 mod pdf_pages;
 #[path = "../rs/platform/permissions.rs"]
@@ -385,6 +388,57 @@ fn backdrop_rust() {
 }
 fn glass_window_kotlin() {
     glass_window(true);
+}
+
+/// (stage 20) The windows of their own frame: forced on (`KOMPOZ_OWN_FRAME=1`, as in the Yurt desktop's sessions)
+/// undecorated, transparent, rounded by 12 dp with the default shadow, their blur kept; forced off as they say
+/// otherwise (decorated, transparent, square); the file manager's tabs in its own bar, or above the content.
+fn own_frame(kotlin: bool) {
+    use kotlin::{ApplicationScopeFilesExt, ApplicationScopePlayerExt};
+    for (force, own) in [("1", true), ("0", false)] {
+        // SAFETY: the tests run one after another on this thread; nothing else reads the environment meanwhile.
+        unsafe { std::env::set_var("KOMPOZ_OWN_FRAME", force) };
+        let app = ApplicationScope::new(Rc::new(|| {}));
+        let rule = KompozTestRule::with_viewport(
+            kompozable_lambda!(move || {
+                if kotlin {
+                    app.Player();
+                    app.Files();
+                } else {
+                    own_frame::Player(app.clone());
+                    own_frame::Files(app.clone());
+                }
+            }),
+            IntSize::new(500, 400),
+        );
+        rule.wait_for_idle();
+        unsafe { std::env::remove_var("KOMPOZ_OWN_FRAME") };
+        let windows = rule.host().window_registry().windows();
+        assert_eq!(windows.iter().map(|w| w.title()).collect::<Vec<_>>(), ["Player", "Files"]);
+        for window in &windows {
+            let p = window.properties();
+            assert_eq!((p.own_frame, p.undecorated, p.transparent), (own, own, true), "{}", window.title());
+            assert_eq!(p.backdrop, WindowBackdrop::Blur);
+            assert_eq!(p.corner_radius, if own { 12.dp() } else { 0.dp() });
+            assert_eq!(p.shadow, own.then(WindowFrameStyle::default_shadow));
+        }
+        // The file manager's content: its tabs (above the content here, no frame of its own outside a platform's
+        // window).
+        let content = windows[1].content();
+        let scope = FrameWindowScope::new(KompozWindow::new(&windows[1]));
+        let inside = KompozTestRule::with_viewport(kompozable_lambda!(move || content(&scope)), IntSize::new(800, 560));
+        inside.wait_for_idle();
+        inside.on_node_with_text("Downloads").perform_click();
+        inside.wait_for_idle();
+        inside.on_all_nodes_with_text("Downloads").assert_count_equals(2);
+    }
+}
+
+fn own_frame_kotlin() {
+    own_frame(true);
+}
+fn own_frame_rust() {
+    own_frame(false);
 }
 fn glass_window_rust() {
     glass_window(false);
@@ -1849,6 +1903,8 @@ guide_examples::checks!(
     backdrop_kotlin,
     backdrop_rust,
     glass_window_kotlin,
+    own_frame_kotlin,
+    own_frame_rust,
     glass_window_rust,
     layer_window_kotlin,
     layer_window_rust,

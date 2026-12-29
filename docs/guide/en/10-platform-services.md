@@ -386,6 +386,145 @@ pub fn main() -> ExitCode {
 }
 ```
 
+### The desktop's own frame: Yurt
+
+Some desktops want every app to draw its own frame, so that all windows look alike: the Yurt desktop does. `Window(ownFrame = true)` (KompozR's own) asks for that frame in one line, and it is drawn only where the session wants it: where `XDG_CURRENT_DESKTOP` (a list split by `:`) names `Yurt`, or wherever `KOMPOZ_OWN_FRAME=1` forces it, for trying it out (`KOMPOZ_OWN_FRAME=0` forces it off, Yurt's too). Everywhere else the window is exactly what its other parameters say, the system's frame and title bar included; the decision looks at nothing else (not at whether the compositor would decorate the window: an undecorated window asks for no title bar, so two never show).
+
+While the frame is drawn the window is undecorated and transparent, its corners rounded by 12 dp and a soft shadow round it (its own `cornerRadius`, `shadow` or `frameStyle` where they give one), its `backdrop` kept; maximized its corners are square and it has no shadow, full screen it has no bar. Its edges resize it as any undecorated window's do. KompozR draws a title bar 40 dp tall at its top, above the content: the app's icon (18 dp; the window's `icon`, else the app's) and the window's title at its start, Minimize, Maximize (Restore while maximized) and Close at its end, thin line glyphs in the bar's content color. The bar has no ground of its own: it is part of the window's glass, a thin divider along its bottom. A button the pointer is over shows a faint overlay of the content color (Close a soft red); while the window isn't focused the name and the buttons are dimmed. Dragging the bar's empty part moves the window, a double click maximizes or restores it (what the desktop says a title bar's double click does), the secondary button opens the compositor's window menu (Wayland's `xdg_toplevel.show_window_menu`; nothing where it has none). Minimize and Maximize are shown only where the window manager has them (Wayland's `xdg_toplevel.wm_capabilities`, when the compositor sends it). Close asks for the window's `onCloseRequest`, as the system's Close does: an app that keeps running in the tray when its window is closed keeps doing so. The bar's buttons never take the keyboard's focus; screen readers see them as buttons with their names, in the app's language.
+
+`WindowTitleBar(modifier, contentColor, content)` (foundation, KompozR's own) is that bar. Placed by the content, at its top, it is the window's bar and KompozR draws none of its own above the content: in the app's theme (`contentColor = LocalContentColor.current`; unspecified, the system theme's text color), on the app's own glass, and `content` in the title's place after the icon (a tab row: the gaps between its items still move the window). Where the window has no frame of its own it is nothing, so the same content runs everywhere. `LocalWindowFrame.current` tells the content what it got: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp, 0 while it isn't shown), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
+
+<!-- example: kr/platform/own_frame.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
+// KompozR's title bar above the content.
+@Kompozable
+fun ApplicationScope.Player() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Player",
+        transparent = true,
+        backdrop = WindowBackdrop.Blur,
+        ownFrame = true,
+    ) {
+        Text("Now playing", Modifier.padding(16.dp))
+    }
+}
+
+// A file manager placing the bar itself: in its theme, on its own glass, its tabs in the bar's middle; where the
+// window has no frame of its own (outside Yurt) the bar is nothing and the tabs stay above the content.
+@Kompozable
+fun ApplicationScope.Files() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Files",
+        transparent = true,
+        backdrop = WindowBackdrop.Blur,
+        ownFrame = true,
+        state = rememberWindowState(size = DpSize(800.dp, 560.dp)),
+    ) {
+        MaterialTheme {
+            val frame = LocalWindowFrame.current
+            var selected by remember { mutableStateOf(0) }
+            val tabs: @Kompozable () -> Unit = {
+                Row {
+                    listOf("Home", "Downloads").forEachIndexed { i, name ->
+                        FilterChip(selected = i == selected, onClick = { selected = i }, label = { Text(name) })
+                    }
+                }
+            }
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.75f))) {
+                WindowTitleBar(contentColor = MaterialTheme.colorScheme.onSurface, content = tabs)
+                if (!frame.isTitleBarShown) tabs()
+                Text(if (selected == 0) "Home" else "Downloads", Modifier.padding(16.dp))
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/own_frame.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
+// KompozR's title bar above the content.
+#[kompozable]
+pub fn Player(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Player".to_string(),
+        transparent = true,
+        backdrop = WindowBackdrop::Blur,
+        own_frame = true,
+        content = |_: &FrameWindowScope| Text("Now playing", modifier = Modifier.padding(16.dp())),
+    );
+}
+
+// A file manager placing the bar itself: in its theme, on its own glass, its tabs in the bar's middle; where the
+// window has no frame of its own (outside Yurt) the bar is nothing and the tabs stay above the content.
+#[kompozable]
+pub fn Files(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Files".to_string(),
+        transparent = true,
+        backdrop = WindowBackdrop::Blur,
+        own_frame = true,
+        state = remember_window_state(size = DpSize(800.dp(), 560.dp())),
+        content = |_: &FrameWindowScope| MaterialTheme(content = || FilesContent()),
+    );
+}
+
+#[kompozable]
+fn FilesContent() {
+    let frame = LocalWindowFrame.current();
+    let selected = remember(|| mutable_state_of(0usize));
+    let tabs: Rc<dyn Fn()> = {
+        let selected = selected.clone();
+        Rc::new(move || {
+            let selected = selected.clone();
+            kompozable_block!({
+                let selected = selected.clone();
+                Row(content = move || {
+                    for (i, name) in ["Home", "Downloads"].into_iter().enumerate() {
+                        let on = selected.clone();
+                        FilterChip(
+                            selected = selected.get() == i,
+                            on_click = move || on.set(i),
+                            label = move || Text(name),
+                        );
+                    }
+                });
+            });
+        })
+    };
+    let colors = MaterialTheme::color_scheme();
+    Column(
+        modifier = Modifier.fill_max_size().background(colors.surface.copy(alpha = 0.75)),
+        content = move || {
+            WindowTitleBar(content_color = colors.on_surface, content = Some(tabs.clone()));
+            if !frame.is_title_bar_shown() {
+                tabs();
+            }
+            Text(if selected.get() == 0 { "Home" } else { "Downloads" }, modifier = Modifier.padding(16.dp()));
+        },
+    );
+}
+```
+
+Rust's names: `Window(own_frame = true)`, `WindowTitleBar(modifier, content_color, content: Option<Rc<dyn Fn()>>)`, `LocalWindowFrame` (a `WindowFrameInfo`: `is_active()`, `is_title_bar_shown()`, `title_bar_height()`, `is_maximized()`, `can_minimize()`, `can_maximize()`, `is_title_bar_placed_by_content()`), `own_frame_wanted(force, desktops)` (the decision, as the environment's values say), `OWN_FRAME_ENV`. `WindowProperties::own_frame` says whether the window draws it. A platform of its own tells the buttons the window manager has through `Platform::window_capabilities`. The example `examples/window-frame` shows both forms (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`). What each platform does is in docs/limits.md.
+
 ## Layer windows: panels and launchers
 
 `Window(layer = WindowLayer(…))` makes a window a layer of the desktop: a panel along an edge of the screen, a launcher or an overlay in the middle of it. It has no title bar and no taskbar button; the platform puts it where `anchor` says, at the `level` in front of or behind the other windows, and with `reserve_space` the other windows keep out of its thickness, as they do of a taskbar. The platform picks the screen (the primary one, or the compositor's choice on Wayland). Kotlin and Rust write the same type, `WindowLayer`.

@@ -11,6 +11,7 @@ use super::menu_bar::{MENU_BAR_ID, MenuBarFrame, MenuBarView};
 use super::pip::{PipOverlay, PipRequest, pip_backend};
 use super::{TitleBar, TitleBarStyle, WindowAction, WindowButton};
 use kompoz_foundation::prelude::*;
+use kompoz_foundation::window::OwnWindowTitleBar;
 use kompoz_graphics::material_color::palettes::{DynamicTonalPalette, palette_tone};
 use kompoz_graphics::{
     BlendMode, CircleShape, Color, ColorFilter, Dp, ImageVector, LayoutDirection, PathFillType, RoundedCornerShape,
@@ -26,7 +27,7 @@ use kompoz_ui::layout::layout_into;
 use kompoz_ui::platform::{LocalDynamicTonalPalette, LocalLayoutDirection, LocalWindowInfo, is_system_in_dark_theme};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::strings::LocalStrings;
-use kompoz_ui::window::{RESIZER_THICKNESS, ResizeEdge};
+use kompoz_ui::window::{LocalWindowFrame, RESIZER_THICKNESS, ResizeEdge};
 use kompoz_ui::{Alignment, Constraints, Measurable, MeasurePolicy, MeasureResult, MeasureScope, Modifier, Placeable};
 use std::rc::Rc;
 
@@ -582,6 +583,13 @@ fn FramedContent(
         key(&0, || match title_bar.clone().filter(|_| !in_pip) {
             Some(bar) if bar.style == TitleBarStyle::Windows => CaptionBar(bar, title.clone(), act.clone()),
             Some(bar) => Bar(bar, title.clone(), act.clone()),
+            // (stage 20) The window's own frame's bar above the content, unless the content places its own.
+            None if !in_pip => {
+                let frame = LocalWindowFrame.current();
+                if frame.is_title_bar_shown() && !frame.is_title_bar_placed_by_content() {
+                    OwnWindowTitleBar(Modifier.layout_id(TITLE_BAR_ID));
+                }
+            }
             None => {}
         });
         key(&2, || {

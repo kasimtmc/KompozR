@@ -2999,6 +2999,7 @@ catalog	LocalViewModelStoreOwnerLocal	kompoz_lifecycle
 catalog	LocalWallpaperTonalPalette	kompoz_ui
 catalog	LocalWindowBackdrop	kompoz_ui
 catalog	LocalWindowBehavior	kompoz_ui
+catalog	LocalWindowFrame	kompoz_ui
 catalog	LocalWindowFullscreen	kompoz_ui
 catalog	LocalWindowInfo	kompoz_ui
 catalog	LocalWindowRegistry	kompoz_ui
@@ -3585,6 +3586,10 @@ catalog	NumberFieldValue	kompoz_material3
 catalog	Numbers	kompoz_material_icons_extended
 catalog	OCTET_STREAM	kompoz_mime
 catalog	ONGOING	kompoz_notifications
+catalog	OWN_FRAME_CORNER_RADIUS	kompoz_ui
+catalog	OWN_FRAME_DESKTOP	kompoz_ui
+catalog	OWN_FRAME_ENV	kompoz_ui
+catalog	OWN_TITLE_BAR_HEIGHT	kompoz_ui
 catalog	ObserverHandle	kompoz_runtime
 catalog	ObserverModifierNode	kompoz_ui
 catalog	OfflineBolt	kompoz_material_icons_extended
@@ -5820,6 +5825,7 @@ catalog	VpnKeyOff	kompoz_material_icons_extended
 catalog	VpnLock	kompoz_material_icons_extended
 catalog	Vrpano	kompoz_material_icons_extended
 catalog	WHITE_POINT_D65	kompoz_graphics
+catalog	WINDOW_TITLE_BAR_BUTTON	kompoz_foundation
 catalog	WaitingHook	kompoz_media_engine
 catalog	WallClock	kompoz_media_engine
 catalog	Wallet	kompoz_material_icons_extended
@@ -5925,6 +5931,7 @@ catalog	WindowContent	kompoz_ui
 catalog	WindowControlNode	kompoz_ui
 catalog	WindowDraggableArea	kompoz_foundation
 catalog	WindowFacts	kompoz_ui
+catalog	WindowFrameInfo	kompoz_ui
 catalog	WindowFrameStyle	kompoz_ui
 catalog	WindowFullscreen	kompoz_ui
 catalog	WindowHeightSizeClass	kompoz_material3
@@ -5953,6 +5960,7 @@ catalog	WindowSizeClass	kompoz_material3
 catalog	WindowSizeClass	kompoz_material3_adaptive
 catalog	WindowSizeClassSelectors	kompoz_material3_adaptive
 catalog	WindowState	kompoz_ui
+catalog	WindowTitleBar	kompoz_foundation
 catalog	WindowWidthSizeClass	kompoz_material3
 catalog	WindowWidthSizeClass	kompoz_material3_adaptive
 catalog	WineBar	kompoz_material_icons_extended
@@ -6834,6 +6842,8 @@ catalog	canGoBack	kompoz_webview
 catalog	canGoForward	kompoz_webview
 catalog	canHandle	kompoz_webview
 catalog	canIncreaseListLevel	kompoz_richtext
+catalog	canMaximize	kompoz_ui
+catalog	canMinimize	kompoz_ui
 catalog	canMorph	kompoz_graphics
 catalog	canNavigateBack	kompoz_material3_adaptive
 catalog	canNavigateBackWith	kompoz_material3_adaptive
@@ -9424,6 +9434,7 @@ catalog	isActive	kompoz_media_engine
 catalog	isActive	kompoz_media_player
 catalog	isActive	kompoz_media_transformer
 catalog	isActive	kompoz_notifications
+catalog	isActive	kompoz_ui
 catalog	isAfterPunctuation	kompoz_text
 catalog	isAlive	kompoz_graphics
 catalog	isAlive	kompoz_runtime
@@ -9679,6 +9690,7 @@ catalog	isLooping	kompoz_haptics
 catalog	isLooping	kompoz_media_transformer
 catalog	isLtr	kompoz_vico
 catalog	isMatchFound	kompoz_animation
+catalog	isMaximized	kompoz_ui
 catalog	isMeasurementApproachInProgress	kompoz_ui
 catalog	isMediaPlaylist	kompoz_media_hls
 catalog	isMergingSemanticsOfDescendants	kompoz_ui
@@ -9861,6 +9873,8 @@ catalog	isTertiaryPressed	kompoz_ui
 catalog	isTextChanged	kompoz_foundation
 catalog	isTextFieldFocused	kompoz_chiptextfield
 catalog	isTintable	kompoz_graphics
+catalog	isTitleBarPlacedByContent	kompoz_ui
+catalog	isTitleBarShown	kompoz_ui
 catalog	isToggleable	kompoz_test
 catalog	isTopResumed	kompoz_lifecycle
 catalog	isTopResumedActivity	kompoz_lifecycle
@@ -11150,6 +11164,9 @@ catalog	overlineContentColor	kompoz_material3
 catalog	overrideDescendants	kompoz_ui
 catalog	overscroll	kompoz_foundation
 catalog	overwriteWith	kompoz_lifecycle
+catalog	ownFrameApplied	kompoz_ui
+catalog	ownFrameWanted	kompoz_ui
+catalog	ownFrameWantedHere	kompoz_ui
 catalog	owners	kompoz_lifecycle
 catalog	packFloats	kompoz_ui
 catalog	packInts	kompoz_ui
@@ -13918,6 +13935,7 @@ catalog	title	kompoz_audio_tags
 catalog	title	kompoz_lifecycle
 catalog	title	kompoz_notifications
 catalog	title	kompoz_ui
+catalog	titleBarHeight	kompoz_ui
 catalog	titleChanged	kompoz_webview
 catalog	titleContentColor	kompoz_material3
 catalog	titleOr	kompoz_filekit
@@ -14516,6 +14534,7 @@ catalog	widthWithHyphens	kompoz_text
 catalog	window	kompoz_lifecycle
 catalog	window	kompoz_ui
 catalog	windowAction	kompoz_ui
+catalog	windowButtonAction	kompoz_foundation
 catalog	windowCaptionButton	kompoz_foundation
 catalog	windowColorMode	kompoz_ui
 catalog	windowFocused	kompoz_ui
@@ -14539,6 +14558,11 @@ catalog	windowShadowInsets	kompoz_ui
 catalog	windowSize	kompoz_audio_spectrum
 catalog	windowSize	kompoz_lifecycle
 catalog	windowState	kompoz_ui
+catalog	windowTitleBarButtonColors	kompoz_foundation
+catalog	windowTitleBarButtonTag	kompoz_foundation
+catalog	windowTitleBarButtons	kompoz_foundation
+catalog	windowTitleBarContentColor	kompoz_foundation
+catalog	windowTitleBarGlyph	kompoz_foundation
 catalog	windowToLocal	kompoz_ui
 catalog	windowTransform	kompoz_ui
 catalog	windowWidth	kompoz_ui

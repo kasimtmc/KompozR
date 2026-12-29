@@ -200,11 +200,14 @@ pub mod prelude {
     pub use crate::window::WindowDraggableAreaScope;
     // (stage 20, KompozR's own: an undecorated window's own resize handles and title bar buttons)
     pub use crate::window::WindowChromeModifiers;
+    // (stage 20, KompozR's own: a window's own title bar, and what the window's own frame is now)
+    pub use crate::window::WindowTitleBar;
     pub use crate::{
         BackgroundModifiers, BitmapImage, BorderModifiers, Canvas, Image, KompozFoundationFlags, VectorImage,
     };
     pub use crate::{MutatePriority, MutatorMutex};
     pub use kompoz_ui::layout::SlotKey;
+    pub use kompoz_ui::window::{LocalWindowFrame, WindowFrameInfo};
     pub use kompoz_ui::window::{ResizeEdge, WindowButton};
 }
 

@@ -27,7 +27,8 @@
 //! [`WindowPopup`], KompozR's); (stage 20) a transparent window's backdrop blurred by the system behind it
 //! (`Window(backdrop = WindowBackdrop.Blur)`: [`backdrop`], KompozR's); an undecorated window's own frame — rounded
 //! corners, a shadow, a backdrop and the band resizing it as one value (`Window(frameStyle =
-//! WindowFrameStyle(…))`: [`frame_style`], KompozR's).
+//! WindowFrameStyle(…))`: [`frame_style`], KompozR's); a window's own frame and title bar where the desktop asks
+//! apps for one, the Yurt desktop's (`Window(ownFrame = true)`: [`own_frame`], KompozR's).
 
 pub mod app_icon;
 pub mod application;
@@ -38,6 +39,7 @@ mod dialog;
 pub mod frame_style;
 pub mod fullscreen;
 pub mod menu;
+pub mod own_frame;
 mod popup;
 
 pub use app_icon::{
@@ -48,7 +50,8 @@ pub use application::{
     ApplicationControl, ApplicationScope, FrameWindowScope, KompozWindow, LayerAnchor, LayerKeyboard, LayerLevel,
     LocalWindowRegistry, SingleWindowApplicationScope, Window, WindowContent, WindowId, WindowLayer, WindowPlacement,
     WindowPopup, WindowPosition, WindowPositionArgs, WindowProperties, WindowRegistry, WindowRequest, WindowScope,
-    WindowState, exit_application, remember_window_state, set_application_control, window_layout_direction,
+    WindowState, exit_application, own_frame_applied, remember_window_state, set_application_control,
+    window_layout_direction,
 };
 pub use menu::{
     KeyShortcut, MenuBarScope, MenuItem, MenuItemKind, MenuItemPlacement, MenuItemRole, MenuScope, item_at, menu_items,
@@ -66,6 +69,10 @@ pub use desktop_popup::{
 pub use dialog::{Dialog, DialogProperties};
 pub use frame_style::WindowFrameStyle;
 pub use fullscreen::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
+pub use own_frame::{
+    LocalWindowFrame, OWN_FRAME_CORNER_RADIUS, OWN_FRAME_DESKTOP, OWN_FRAME_ENV, OWN_TITLE_BAR_HEIGHT, WindowFrameInfo,
+    own_frame_wanted, own_frame_wanted_here,
+};
 pub use popup::{AlignmentOffsetPositionProvider, Popup, PopupPositionProvider, PopupProperties};
 
 use crate::graphics_context::GraphicsContext;

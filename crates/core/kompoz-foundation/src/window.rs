@@ -23,6 +23,17 @@
 //! (maximizing or restoring the window where it says nothing), the secondary button opens the window manager's menu
 //! there (Wayland's `xdg_toplevel.show_window_menu`, X11's `_GTK_SHOW_WINDOW_MENU`, Windows' system menu; macOS has
 //! none). On Android and the web (one window, not the app's to move) it is a plain area.
+//!
+//! (stage 20, KompozR's own) [`WindowTitleBar`]: the title bar of a window that draws its own frame (kompoz-ui's
+//! `own_frame`: `Window(ownFrame = true)` on the Yurt desktop) — KompozR's above the content, or placed by the content
+//! itself (in its theme, on its own ground, its own items in the bar's middle).
+
+// (stage 20, KompozR's own: a window's own title bar, where the window draws its own frame)
+mod title_bar;
+pub use title_bar::{
+    OwnWindowTitleBar, WINDOW_TITLE_BAR_BUTTON, WindowTitleBar, window_button_action, window_title_bar_button_colors,
+    window_title_bar_button_tag, window_title_bar_buttons, window_title_bar_content_color, window_title_bar_glyph,
+};
 
 use crate::gestures::{AwaitPointerEventScopeGestures as _, PointerInputScopeGestures as _};
 use crate::layout::Box;

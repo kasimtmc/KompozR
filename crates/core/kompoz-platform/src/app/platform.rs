@@ -471,6 +471,12 @@ pub trait Platform {
     fn caption_double_click(&self) -> Option<WindowAction> {
         Some(WindowAction::ToggleMaximize)
     }
+    /// (stage 20) Whether the window manager minimizes and maximizes the window (Wayland's
+    /// `xdg_toplevel.wm_capabilities`, where the compositor tells them): what a window's own title bar shows buttons
+    /// for. By default both.
+    fn window_capabilities(&self) -> (bool, bool) {
+        (true, true)
+    }
     /// (stage 20) What the parts of the window's own chrome are to the window system, where each is (px in the
     /// drawable): an undecorated window's title bar buttons and resize handles
     /// (`Modifier.window_caption_button`, `Modifier.window_resize_handle`, KompozR's own band inside its edges), told

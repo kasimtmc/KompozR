@@ -56,9 +56,10 @@ use kompoz_ui::platform::{
 use kompoz_ui::strings::{Strings, is_rtl_language};
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
-    ApplicationScope, FrameWindowScope, KompozWindow, LayerKeyboard, LocalWindowBackdrop, LocalWindowFullscreen,
-    WindowBackdrop, WindowBackdropInfo, WindowFullscreen, WindowHitArea, WindowLayer, WindowPlacement, WindowPopup,
-    WindowPosition, WindowProperties, WindowRequest, WindowState, window_layout_direction,
+    ApplicationScope, FrameWindowScope, KompozWindow, LayerKeyboard, LocalWindowBackdrop, LocalWindowFrame,
+    LocalWindowFullscreen, WindowBackdrop, WindowBackdropInfo, WindowFrameInfo, WindowFullscreen, WindowHitArea,
+    WindowLayer, WindowPlacement, WindowPopup, WindowPosition, WindowProperties, WindowRequest, WindowState,
+    window_layout_direction,
 };
 use kompoz_ui::{DisplayList, KompozHost};
 use std::cell::{Cell, RefCell};
@@ -363,6 +364,8 @@ pub struct AppCore<P: Platform> {
     /// whether an opaque window's backdrop, left out, was told in the log.
     backdrop: WindowBackdropInfo,
     backdrop_told: bool,
+    /// (stage 20) The window's own frame as it is now (`LocalWindowFrame`), followed between frames.
+    frame: WindowFrameInfo,
 }
 
 /// (stage 19) The activity in picture-in-picture on a desktop.
@@ -482,6 +485,7 @@ impl<P: Platform> AppCore<P> {
             fullscreen: WindowFullscreen::new(WindowState::default(), true),
             backdrop: WindowBackdropInfo::new(),
             backdrop_told: false,
+            frame: WindowFrameInfo::new(),
         }
     }
 
@@ -893,13 +897,19 @@ impl<P: Platform> AppCore<P> {
         let window_chrome = self.chrome.clone();
         // (stage 20) The window's backdrop as the platform shows it, for the content to follow.
         let backdrop = self.backdrop.clone();
+        // (stage 20) The window's own frame, for its title bar and the content (as it is before the first frame).
+        self.update_frame();
+        let frame = self.frame.clone();
         let framed = kompozable_lambda!(move || {
             let pip = pip_overlay.get().map(|o| (o, pip_act.clone()));
             let bar = title_bar.get().filter(|_| !fullscreen.is_fullscreen());
             let chrome = window_chrome.get();
             let (title, act, menu_bar, content) = (title.get(), act.clone(), menu_bar.clone(), content.clone());
-            let locals =
-                [LocalWindowFullscreen.provides(fullscreen.clone()), LocalWindowBackdrop.provides(backdrop.clone())];
+            let locals = [
+                LocalWindowFullscreen.provides(fullscreen.clone()),
+                LocalWindowBackdrop.provides(backdrop.clone()),
+                LocalWindowFrame.provides(frame.clone()),
+            ];
             KompozitionLocalProvider(&locals, move || {
                 let (bar, title, act, menu_bar) = (bar.clone(), title.clone(), act.clone(), menu_bar.clone());
                 ShapedWindowFrame(chrome.clone(), bar, title, act, menu_bar, pip.clone(), content.clone());
@@ -2972,6 +2982,19 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
+    /// (stage 20) The window's own frame as it is now, for its title bar and the content (`LocalWindowFrame`): drawn
+    /// where its `Window` asked for it and the desktop wants it (its properties say: kompoz-ui's `own_frame`), not in
+    /// picture-in-picture; the window's placement as the platform has it (else its state's), the buttons the window
+    /// manager has, its title and icon (else the app's).
+    fn update_frame(&self) {
+        let Kind::Window(request) = &self.kind else { return };
+        let p = request.properties();
+        let active = p.own_frame && self.pip.is_none();
+        let placement = self.platform.window_placement().unwrap_or_else(|| request.state().peek().0);
+        let icon = p.icon.clone().or_else(kompoz_ui::window::current_app_icon_painter);
+        self.frame.update(active, placement, self.platform.window_capabilities(), &p.title, icon);
+    }
+
     /// A `Window`'s title, state and parameters as its request has them now, given to the platform where they
     /// changed (between frames); how the window manager placed it and where read back into its
     /// state.
@@ -2993,6 +3016,7 @@ impl<P: Platform> AppCore<P> {
             self.logf(&format!("kompoz: the window '{}' isn't transparent: its backdrop is left out", p.title));
         }
         self.backdrop.update(backdrop, self.window_open && !backdrop.is_none() && self.platform.backdrop_shown());
+        self.update_frame();
         if !self.window_open {
             return; // (hidden: the rest as it is shown again)
         }

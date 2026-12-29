@@ -325,8 +325,8 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * super VectorConfig - KtClassOf
 * super VectorPainter - Painter
 * super VirtualLayoutNode - Node
-* kompozable Window rddddddddddddddddddr crates/core/kompoz-ui/src/window/application.rs
-* lambdas Window 20/0:on_close_request:F0,17:on_preview_key_event:V1,18:on_key_event:V1,19:content:F1 crates/core/kompoz-ui/src/window/application.rs
+* kompozable Window rdddddddddddddddddddr crates/core/kompoz-ui/src/window/application.rs
+* lambdas Window 21/0:on_close_request:F0,18:on_preview_key_event:V1,19:on_key_event:V1,20:content:F1 crates/core/kompoz-ui/src/window/application.rs
 * kompozable WindowBackHandler rrr crates/core/kompoz-ui/src/navigationevent.rs
 * fn WindowBackdrop r crates/core/kompoz-ui/src/window/backdrop.rs
 * super WindowControlElement - ModifierNodeElement

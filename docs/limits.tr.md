@@ -1778,6 +1778,36 @@ köşeleri düzdür.
   pencereyi kenarlarından yine boyutlandırır.
 - Web ve Android: hiçbir şey (pencere, sayfa ya da etkinlik olduğu gibi kalır).
 
+## Pencerenin kendi çerçevesi (Yurt)
+
+`Window(ownFrame = true)`, `WindowTitleBar` ve `LocalWindowFrame` KompozR'ın kendisinindir (Compose for Desktop'ta
+yok; en yakını Jewel'in `DecoratedWindow`'u). Çerçeve yalnızca `XDG_CURRENT_DESKTOP` `Yurt` adını taşıdığında ya da
+`KOMPOZ_OWN_FRAME=1` onu zorladığında çizilir (`0` kapatır); başka yerde hiçbir şey değişmez. Henüz gerçek bir
+compositor'da denenmedi: birim ve başsız testler kararı, şeridin yerleşimini, düğmelerini ve hareketlerini, içeriğin
+onun altına yerleştiğini doğrular; `XDG_CURRENT_DESKTOP=Yurt` ile iç içe bir cosmic-comp'ta (ve KDE'nin değişmediği)
+elle denenmesi gerekiyor.
+
+- İçerik kendi şeridini koymadığında KompozR'ın içeriğin üstüne çizdiği şeridin kendi zemini yoktur, renkleri sistem
+  temasınındır (açık ya da koyu, sistemin paleti): uygulamanın içeriğinde çizdiği bir zeminin üstünde yalnızca
+  pencerenin arka planını gösterir. Uygulamanın kendi teması (`LocalContentColor`) ve camı için içerik
+  `WindowTitleBar`'ı kendisi koyar (`contentColor = LocalContentColor.current`).
+- `singleWindowApplication`'ın `ownFrame` parametresi yok: `application { }` içindeki bir `Window`'un var.
+- Wayland: Küçült ve Büyüt yalnızca compositor `xdg_toplevel.wm_capabilities` gönderdiğinde gizlenir (xdg-shell 5.
+  sürümden sonra); pencere menüsü compositor'ın `show_window_menu`'südür (onu yok sayan yerde hiçbir şey). Çift
+  tıklama masaüstünün başlık çubuğuna çift tıklama ayarının dediğini yapar (KDE'nin, GNOME'un ayarı; hiçbir şey
+  demiyorsa büyütür ya da eski boyuna döndürür). cosmic-comp etkin pencerenin çevresine odak çerçevesini çizmeyi
+  sürdürür.
+- X11: Küçült ve Büyüt her zaman görünür (`_NET_WM_ALLOWED_ACTIONS` okunmaz); pencere menüsü
+  `_GTK_SHOW_WINDOW_MENU`'dür, pencere yöneticisi onu almıyorsa hiçbir şey; gölge ve yuvarlak köşeler (her çerçevesiz
+  pencerede olduğu gibi) bir birleştirici (compositing manager) ister. Elle denenmedi.
+- Windows (yalnızca zorlanınca): var olan çerçevesiz pencere parçaları — DWM'in köşeleri (yuvarlak ya da küçük
+  yuvarlak, tam 12 dp değil), arka planla açılan pencerede DWM'in gölgesi, Windows'a başlığın düğmeleri olarak
+  bildirilen düğmeler (Büyüt'ün üstünde Windows 11'in yerleşim düzenleri), ikincil düğmede sistem menüsü. Elle
+  denenmedi.
+- macOS (yalnızca zorlanınca): pencere menüsü yok (macOS'ta yok); gölge macOS'un kendisinin; trafik ışıkları yok
+  (pencere çerçevesiz). Elle denenmedi.
+- Web ve Android: uygulamanın kendi pencereleri yok; seçeneğin orada yapacağı bir şey yok.
+
 ## Platformun kendi bağlam menüleri
 
 `Modifier.platformContextMenu`, `PlatformContextMenu` ve `PlatformContextMenuRepresentation` KompozR'ın kendisinindir

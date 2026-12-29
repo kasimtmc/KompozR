@@ -1739,6 +1739,10 @@ impl Platform for WaylandPlatform {
         self.desktop.caption_double_click()
     }
 
+    fn window_capabilities(&self) -> (bool, bool) {
+        (self.win.can_minimize, self.win.can_maximize)
+    }
+
     fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
         self.act(action, x, y);
     }

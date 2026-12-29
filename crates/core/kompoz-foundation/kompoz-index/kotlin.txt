@@ -1210,6 +1210,7 @@ item	Visible	Visible	Constant	layout::flow_layout	ContextualFlowRowOverflow		Non
 item	Visible	Visible	Constant	layout::flow_layout	FlowColumnOverflow		None	FlowColumnOverflow	
 item	Visible	Visible	Constant	layout::flow_layout	FlowRowOverflow		None	FlowRowOverflow	
 item	Visible	Visible	Variant	text::input::text_obfuscation_mode	TextObfuscationMode		None	TextObfuscationMode	
+item	WINDOW_TITLE_BAR_BUTTON	WINDOW_TITLE_BAR_BUTTON	Value	window::title_bar			None	(Dp, Dp)	
 item	Waiting	Waiting	Variant	gesture_node	GestureState		None	GestureState	REACHABLE
 item	Wheel	Wheel	Variant	gestures::desktop_scroll	DesktopScrollType		None	DesktopScrollType	
 item	WheelAndSwipe	WheelAndSwipe	Variant	gestures::desktop_scroll	DesktopScrollType		None	DesktopScrollType	
@@ -1222,6 +1223,10 @@ param	left	left	Dp	rust	0.dp()	0
 param	top	top	Dp	rust	0.dp()	0
 param	right	right	Dp	rust	0.dp()	0
 param	bottom	bottom	Dp	rust	0.dp()	0
+item	WindowTitleBar	WindowTitleBar	Function	window::title_bar			None	()	KOMPOZABLE|NAMED
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	content_color	contentColor	Color	rust	Color::Unspecified	0
+param	content	content	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
 item	Windows	Windows	Variant	text::key_mapping	DesktopPlatform		None	DesktopPlatform	
 item	Word	Word	Variant	text::selection::adjustment	SelectionAdjustment		None	SelectionAdjustment	
 item	Wrap	Wrap	Constant	layout::flex_box	FlexWrap		None	FlexWrap	
@@ -5235,6 +5240,8 @@ param	max	max	Dp	rust	Dp::Unspecified	0
 item	widthInWith	width_in_with	Method	layout::size	Modifier	SizeModifiers	Value	Modifier	NAMED
 param	min	min	Dp	none		0
 param	max	max	Dp	none		0
+item	windowButtonAction	window_button_action	Function	window::title_bar			None	WindowAction	
+param	button	button	WindowButton	none		0
 item	windowCaptionButton	window_caption_button	Method	window	Modifier	WindowChromeModifiers	Value	Modifier	NAMED|REACHABLE
 param	button	button	WindowButton	none		0
 item	windowInsetsBottomHeight	window_insets_bottom_height	Method	layout::window_insets_size	Modifier	WindowInsetsSizeModifiers	Value	Modifier	NAMED
@@ -5249,6 +5256,24 @@ item	windowInsetsTopHeight	window_insets_top_height	Method	layout::window_insets
 param	insets	insets	WindowInsets	none		0
 item	windowResizeHandle	window_resize_handle	Method	window	Modifier	WindowChromeModifiers	Value	Modifier	NAMED|REACHABLE
 param	edge	edge	ResizeEdge	none		0
+item	windowTitleBarButtonColors	window_title_bar_button_colors	Function	window::title_bar			None	(Color, Color)	
+param	button	button	WindowButton	none		0
+param	content	content	Color	none		0
+param	hovered	hovered	bool	none		0
+param	pressed	pressed	bool	none		0
+item	windowTitleBarButtonTag	window_title_bar_button_tag	Function	window::title_bar			None	&'static str	
+param	button	button	WindowButton	none		0
+item	windowTitleBarButtons	window_title_bar_buttons	Function	window::title_bar			None	Vec<WindowButton>	
+param	can_minimize	canMinimize	bool	none		0
+param	can_maximize	canMaximize	bool	none		0
+item	windowTitleBarContentColor	window_title_bar_content_color	Function	window::title_bar			None	Color	
+param	content_color	contentColor	Color	none		0
+param	dark	dark	bool	none		0
+param	palette	palette	Option<&DynamicTonalPalette>	none		0
+param	focused	focused	bool	none		0
+item	windowTitleBarGlyph	window_title_bar_glyph	Function	window::title_bar			None	ImageVector	
+param	button	button	WindowButton	none		0
+param	maximized	maximized	bool	none		0
 item	windowsKeyMapping	windows_key_mapping	Function	text::key_mapping			None	impl KeyMapping	
 item	withAll	with_all	Function	text::input::text_field_char_sequence	TextFieldCharSequence		None	Self	
 param	text	text	impl Into<Arc<str>>	none		0
@@ -6809,11 +6834,13 @@ package	Unfocus
 package	Vertical
 package	VerticalPager
 package	VerticalScrollbar
+package	WINDOW_TITLE_BAR_BUTTON
 package	WedgeAffinity
 package	WindowChromeNode
 package	WindowDraggableArea
 package	WindowInsets
 package	WindowInsetsSides
+package	WindowTitleBar
 package	ZIndexScope
 package	absoluteOffset
 package	absoluteOffsetWith
@@ -8026,6 +8053,7 @@ package	weightWith
 package	width
 package	widthIn
 package	widthInWith
+package	windowButtonAction
 package	windowCaptionButton
 package	windowInsetsBottomHeight
 package	windowInsetsEndWidth
@@ -8033,6 +8061,11 @@ package	windowInsetsPadding
 package	windowInsetsStartWidth
 package	windowInsetsTopHeight
 package	windowResizeHandle
+package	windowTitleBarButtonColors
+package	windowTitleBarButtonTag
+package	windowTitleBarButtons
+package	windowTitleBarContentColor
+package	windowTitleBarGlyph
 package	windowsKeyMapping
 package	withInterval
 package	withWheelScrollAmount
@@ -8265,6 +8298,7 @@ outside	TransformedTextFieldState	text::input::internal::transformed_text_field_
 outside	UNASSIGNED_SLOT	text::selection
 outside	UndoManager	text::input::internal::undo
 outside	UndoManager	text::undo_manager
+outside	WINDOW_TITLE_BAR_BUTTON	window
 outside	WedgeAffinity	text::input::internal::transformed_text_field_state
 outside	WindowChromeNode	window
 outside	adjust_text_range	text::input
@@ -8371,6 +8405,12 @@ outside	update_text_delegate	text::text_delegate
 outside	update_text_layout_result	text::text_field_delegate
 outside	validating_empty_offset_mapping_identity	text::validating_offset_mapping
 outside	visible_bounds	text::selection
+outside	window_button_action	window
+outside	window_title_bar_button_colors	window
+outside	window_title_bar_button_tag	window
+outside	window_title_bar_buttons	window
+outside	window_title_bar_content_color	window
+outside	window_title_bar_glyph	window
 outside	windows_key_mapping	text
 module	AbsoluteArrangement	layout
 module	AlignBy	layout
@@ -8729,6 +8769,7 @@ module	VerticalPager	pager
 module	VerticalScrollbar	scrollbar
 module	WindowInsets	layout
 module	WindowInsetsSides	layout
+module	WindowTitleBar	window
 module	ZIndexScope	style
 module	anchored_draggable_state_configured	gestures
 module	anchored_draggable_state_configured_with_anchors	gestures

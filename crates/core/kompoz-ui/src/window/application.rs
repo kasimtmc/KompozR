@@ -488,6 +488,10 @@ pub struct WindowProperties {
     pub layer: Option<WindowLayer>,
     /// (stage 20) What the system draws behind the transparent window ([`WindowBackdrop`], KompozR's).
     pub backdrop: WindowBackdrop,
+    /// (stage 20, KompozR's own) Whether the window draws its own frame and title bar ([`own_frame`](super::own_frame)):
+    /// its `Window` asked for it and the desktop wants it (or it is forced). Then `undecorated` and `transparent` are
+    /// set, its corners and shadow the own frame's where its parameters give none.
+    pub own_frame: bool,
 }
 
 impl PartialEq for WindowProperties {
@@ -512,6 +516,7 @@ impl PartialEq for WindowProperties {
             && self.popup == o.popup
             && self.layer == o.layer
             && self.backdrop == o.backdrop
+            && self.own_frame == o.own_frame
     }
 }
 
@@ -533,6 +538,7 @@ impl fmt::Debug for WindowProperties {
             .field("popup", &self.popup)
             .field("layer", &self.layer)
             .field("backdrop", &self.backdrop)
+            .field("own_frame", &self.own_frame)
             .finish()
     }
 }
@@ -555,6 +561,7 @@ impl Default for WindowProperties {
             popup: None,
             layer: None,
             backdrop: WindowBackdrop::None,
+            own_frame: false,
         }
     }
 }
@@ -992,6 +999,12 @@ pub fn window_layout_direction(locals: &KompozitionLocalContext, system: LayoutD
 /// (stage 20) `frame_style` (KompozR's) gives an undecorated transparent window's own frame as one value
 /// ([`WindowFrameStyle`]: `WindowFrameStyle(corner_radius, shadow, backdrop, resize_band)`), each part it gives over
 /// the parameter of its own (`corner_radius`, `shadow`, `backdrop`); [`WindowFrameStyle::None`], the default, gives none.
+/// (stage 20) `own_frame` (KompozR's) asks for the window's own frame where the desktop wants apps to draw one, the
+/// Yurt desktop's (`KOMPOZ_OWN_FRAME=1` or `0` forcing it on or off: [`own_frame`](super::own_frame)): the window
+/// undecorated and transparent, its corners rounded by 12 dp and a shadow around it unless its other parameters give
+/// their own, its backdrop kept, and KompozR's title bar at its top (foundation's `WindowTitleBar`: the app's icon
+/// and name, Minimize, Maximize and Close — Close its `on_close_request`); elsewhere nothing changes. Not for a
+/// `popup` or a `layer` (ignored there).
 /// `on_preview_key_event` and `on_key_event` see the window's keys before and after its focused path. Its menu bar:
 /// [`FrameWindowScope::MenuBar`].
 #[kompozable]
@@ -1013,6 +1026,7 @@ pub fn Window(
     #[default(None)] layer: Option<WindowLayer>,
     #[default(WindowBackdrop::None)] backdrop: WindowBackdrop,
     #[default(WindowFrameStyle::None)] frame_style: WindowFrameStyle,
+    #[default(false)] own_frame: bool,
     #[default(|_: &KeyEvent| false)] on_preview_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     #[default(|_: &KeyEvent| false)] on_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     content: impl Fn(&FrameWindowScope) + 'static,
@@ -1020,6 +1034,10 @@ pub fn Window(
     assert!(popup.is_none() || layer.is_none(), "kompoz: a Window can't be both a popup and a layer");
     let Some(registry) = LocalWindowRegistry.current() else { return };
     let (corner_radius, shadow, backdrop, resize_band) = frame_style.applied_to(corner_radius, shadow, backdrop);
+    // (stage 20) The window's own frame, where the desktop wants it (read as each composition makes the properties).
+    let own_frame = own_frame && popup.is_none() && layer.is_none() && super::own_frame::own_frame_wanted_here();
+    let (undecorated, transparent, corner_radius, shadow) =
+        own_frame_applied(own_frame, undecorated, transparent, corner_radius, shadow);
     let properties = WindowProperties {
         title,
         visible,
@@ -1036,6 +1054,7 @@ pub fn Window(
         popup,
         layer,
         backdrop,
+        own_frame,
     };
     let content: WindowContent = Rc::new(content);
     let locals = current_kompozition_local_context();
@@ -1076,6 +1095,23 @@ pub fn Window(
             super::app_icon::set_app_icon_painter(super::app_icon::AppIconSource::Window, id.0, None);
         })
     });
+}
+
+/// A window's parts with its own frame drawn (`own`) over them: undecorated, transparent, its corners
+/// [`OWN_FRAME_CORNER_RADIUS`](super::OWN_FRAME_CORNER_RADIUS) where `corner_radius` gives none, the frame's default
+/// shadow where `shadow` gives none; as they are without it.
+pub fn own_frame_applied(
+    own: bool,
+    undecorated: bool,
+    transparent: bool,
+    corner_radius: Dp,
+    shadow: Option<ShapeShadow>,
+) -> (bool, bool, Dp, Option<ShapeShadow>) {
+    if !own {
+        return (undecorated, transparent, corner_radius, shadow);
+    }
+    let radius = if corner_radius.0 > 0.0 { corner_radius } else { super::OWN_FRAME_CORNER_RADIUS };
+    (true, true, radius, shadow.or_else(|| Some(WindowFrameStyle::default_shadow())))
 }
 
 /// What the app's composition is given in `application { }` (Compose Desktop's ApplicationScope): ending the app.
@@ -1182,6 +1218,26 @@ mod layer_tests {
         assert!(!l.reserve_space);
         assert_eq!(l.margin, Dp(0.0));
         assert_eq!(l, WindowLayer::default());
+    }
+
+    #[test]
+    fn an_own_frame_is_undecorated_transparent_rounded_and_shadowed() {
+        let own = ShapeShadow::new(
+            Dp(4.0),
+            Dp(0.0),
+            kompoz_graphics::DpOffset::Zero,
+            kompoz_graphics::Color::Black,
+            None,
+            1.0,
+            kompoz_graphics::BlendMode::SrcOver,
+        );
+        assert_eq!(own_frame_applied(false, false, false, Dp(0.0), None), (false, false, Dp(0.0), None));
+        assert_eq!(
+            own_frame_applied(true, false, false, Dp(0.0), None),
+            (true, true, Dp(12.0), Some(WindowFrameStyle::default_shadow()))
+        );
+        // (the window's own radius and shadow kept)
+        assert_eq!(own_frame_applied(true, false, true, Dp(8.0), Some(own.clone())), (true, true, Dp(8.0), Some(own)));
     }
 
     #[test]

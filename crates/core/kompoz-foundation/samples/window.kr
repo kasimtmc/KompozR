@@ -1,0 +1,36 @@
+// Samples of kompoz-foundation's window parts: a window's own title bar where the window draws its own frame (the
+// Yurt desktop's), shown in the editors' documentation of the composables they name.
+package dev.kompozr.foundation.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(WindowTitleBar)
+@Kompozable
+fun WindowTitleBarSample() {
+    var tabs by remember { mutableStateOf(listOf("Home", "Pictures")) }
+    var selected by remember { mutableStateOf(0) }
+    // The window's own frame where the desktop wants it (Yurt): its bar placed by the content, in the app's theme and on
+    // its own ground, the tabs in the bar's middle; elsewhere the tabs above the content, as they always were.
+    Window(onCloseRequest = {}, title = "Files", transparent = true, backdrop = WindowBackdrop.Blur, ownFrame = true) {
+        MaterialTheme {
+            val frame = LocalWindowFrame.current
+            val tabRow: @Kompozable () -> Unit = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    tabs.forEachIndexed { i, name ->
+                        FilterChip(selected = i == selected, onClick = { selected = i }, label = { Text(name) })
+                    }
+                    IconButton(onClick = { tabs = tabs + "New" }) { Text("+") }
+                }
+            }
+            Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.75f))) {
+                WindowTitleBar(contentColor = LocalContentColor.current, content = tabRow)
+                if (!frame.isTitleBarShown) tabRow()
+                Text(tabs[selected], modifier = Modifier.padding(16.dp))
+            }
+        }
+    }
+}

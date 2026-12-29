@@ -2078,6 +2078,73 @@ fn a_shaped_layer_window_takes_its_corners_and_shadow() {
     assert_eq!(corner(None, popup), (Dp(0.0), false, 255), "a popup");
 }
 
+/// (stage 20) `Window(own_frame = true)`, forced on by `KOMPOZ_OWN_FRAME` (as the Yurt desktop's sessions want it):
+/// the window undecorated, transparent, rounded by 12 dp with a shadow, KompozR's title bar above the content (40 dp:
+/// the content's top there), the content told; a content placing its own bar: none of KompozR's above it. Forced off:
+/// the window as its other parameters say, no bar.
+fn an_own_frame_draws_its_title_bar_above_the_content() {
+    struct Seen {
+        top: Cell<f32>,
+        shown: Cell<bool>,
+        height: Cell<Dp>,
+    }
+    let frame_of = |force: &str, places_own: bool| {
+        // SAFETY: the tests run one after another on this thread, nothing else reads the environment meanwhile.
+        unsafe { std::env::set_var("KOMPOZ_OWN_FRAME", force) };
+        let seen = Rc::new(Seen { top: Cell::new(-1.0), shown: Cell::new(false), height: Cell::new(Dp(-1.0)) });
+        let saw = seen.clone();
+        let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+            let saw = saw.clone();
+            kompozable_block!({
+                let saw = saw.clone();
+                Window(
+                    on_close_request = || {},
+                    title = "Tını".to_string(),
+                    own_frame = true,
+                    state = remember_window_state(size = DpSize(Dp(400.0), Dp(300.0))),
+                    content = move |_: &FrameWindowScope| {
+                        let saw = saw.clone();
+                        let frame = kompoz_ui::window::LocalWindowFrame.current();
+                        saw.shown.set(frame.is_title_bar_shown());
+                        saw.height.set(frame.title_bar_height());
+                        Column(
+                            modifier = Modifier.fill_max_size(),
+                            content = move || {
+                                if places_own {
+                                    kompoz_foundation::window::WindowTitleBar();
+                                }
+                                let saw = saw.clone();
+                                Box(modifier = Modifier.fill_max_size().on_globally_positioned(
+                                    move |c: &kompoz_ui::layout::LayoutCoordinates| saw.top.set(c.position_in_root().y),
+                                ));
+                            },
+                        );
+                    },
+                );
+            });
+        }));
+        let platform = HeadlessPlatform::new();
+        let (shared, queue) = (platform.shared(), platform.queue());
+        let mut windows = headless_windows(platform, &config(400.0, 300.0), &content);
+        assert!(windows.start());
+        rounds(&mut windows, &queue, 4);
+        unsafe { std::env::remove_var("KOMPOZ_OWN_FRAME") };
+        let w = shared.window_titled("Tını").expect("the window opened");
+        let (id, _) = shared.windows().into_iter().find(|(_, w)| w.title == "Tını").unwrap();
+        let scale = windows.core_mut(id).expect("its core").platform().metrics().scale;
+        let [_, margin_top, ..] = windows.core_mut(id).unwrap().platform().metrics().shadow_margin;
+        let top = (seen.top.get() - margin_top as f32) / scale;
+        (w.undecorated, w.transparent, seen.shown.get(), seen.height.get(), top)
+    };
+    // Forced on: undecorated, transparent; the bar shown and 40 dp; the content below KompozR's bar.
+    assert_eq!(frame_of("1", false), (true, true, true, Dp(40.0), 40.0), "KompozR's bar above the content");
+    // The content's own bar at its top: none of KompozR's above it (its own the same 40 dp).
+    assert_eq!(frame_of("1", true), (true, true, true, Dp(40.0), 40.0), "the content's own bar");
+    // Forced off (Yurt's too): as without the option.
+    assert_eq!(frame_of("0", false), (false, false, false, Dp(0.0), 0.0), "no frame of its own");
+    assert_eq!(frame_of("0", true), (false, false, false, Dp(0.0), 0.0), "no bar of the content's either");
+}
+
 /// `KOMPOZ_WINDOW_FILE`'s place is a window of its own's: a layer's size is its own, and its geometry isn't saved.
 fn a_layer_windows_geometry_is_not_kept_in_the_window_file() {
     let dir = temp_dir("layer-window-file");
@@ -2520,6 +2587,7 @@ fn main() {
         ),
         ("escape_closes_a_layer_that_takes_the_keyboard", escape_closes_a_layer_that_takes_the_keyboard),
         ("a_shaped_layer_window_takes_its_corners_and_shadow", a_shaped_layer_window_takes_its_corners_and_shadow),
+        ("an_own_frame_draws_its_title_bar_above_the_content", an_own_frame_draws_its_title_bar_above_the_content),
         (
             "a_layer_windows_geometry_is_not_kept_in_the_window_file",
             a_layer_windows_geometry_is_not_kept_in_the_window_file,
