@@ -153,13 +153,12 @@ impl World {
             Rc::new(move |_| {
                 let installer: Rc<dyn Installer> = Rc::new(FakeInstaller {
                     files: files.clone(),
-                    result: Rc::new(|job| {
-                        // (the restart: a shell telling the id it is given)
-                        let out = job.staging.join("restarted");
-                        let script = format!("printf %s \"$KOMPOZ_UPDATE_WAIT\" > '{}'", out.display());
+                    result: Rc::new(|_| {
+                        // (the restart: this test program again, running only `the_restarted_program`, which tells
+                        // the id it is given — the same on every system, no shell)
                         Ok(Installed::Restart(Restart::Program {
-                            program: PathBuf::from("/bin/sh"),
-                            args: vec!["-c".into(), script.into()],
+                            program: std::env::current_exe().unwrap(),
+                            args: vec!["--ignored".into(), "--exact".into(), "tests::the_restarted_program".into()],
                         }))
                     }),
                 });
@@ -265,6 +264,16 @@ fn public(seed: u8) -> Option<String> {
 }
 
 const PACKAGE: &[u8] = b"the new deb's bytes";
+
+/// (What the next test restarts as its new version: told the old one's id, it writes it into that test's updates
+/// folder, `world("full")`'s of that process.)
+#[test]
+#[ignore = "the restarted program of a_newer_release_is_checked_downloaded_verified_installed_and_restarted_by_the_app"]
+fn the_restarted_program() {
+    let Ok(wait) = std::env::var(crate::restart::WAIT_VARIABLE) else { return };
+    let updates = std::env::temp_dir().join(format!("kompoz-updater-full-{wait}")).join("updates");
+    std::fs::write(updates.join("restarted"), wait).unwrap();
+}
 
 #[test]
 fn a_newer_release_is_checked_downloaded_verified_installed_and_restarted_by_the_app() {

@@ -57,6 +57,14 @@ const PART: usize = 64 * 1024;
 const CLOSING_WAIT: Duration = Duration::from_secs(2);
 /// Winsock's `WSAECONNREFUSED`, which Wine's WinHTTP fails with.
 const WSAECONNREFUSED: u32 = 10061;
+/// `ERROR_IO_PENDING`: an asynchronous handle's call begun, its completion a callback's.
+const ERROR_IO_PENDING: u32 = 997;
+
+/// A close's reason as WinHTTP takes it: none (a null pointer, length 0) where it is empty, not a dangling pointer
+/// of an empty buffer.
+fn reason_pointer(reason: &[u8]) -> Option<*const c_void> {
+    (!reason.is_empty()).then(|| reason.as_ptr().cast())
+}
 
 /// What a handle's callbacks tell.
 #[derive(Debug)]
@@ -278,11 +286,11 @@ impl WinWs {
     }
 
     /// The close frame sent once (`WinHttpWebSocketShutdown`: the server's comes to a receive).
-    fn shutdown(&self, code: u16, reason: &str) {
+    fn shutdown(&self, code: u16, reason: &str) -> Result<(), WsError> {
         {
             let mut sent = self.close_sent.lock().unwrap_or_else(|e| e.into_inner());
             if sent.is_some() || self.over.load(Ordering::SeqCst) {
-                return;
+                return Ok(());
             }
             *sent = Some(Instant::now());
         }
@@ -290,12 +298,19 @@ impl WinWs {
         *kept = frame::close_payload(Some(code), reason).split_off(2);
         // SAFETY: the WebSocket is alive; the reason is kept by the connection (never changed again: one close) until
         // its handle's closing.
-        unsafe { WinHttpWebSocketShutdown(self.socket, code, Some(kept.as_ptr().cast()), kept.len() as u32) };
+        let refused = unsafe { WinHttpWebSocketShutdown(self.socket, code, reason_pointer(&kept), kept.len() as u32) };
+        if refused == 0 || refused == ERROR_IO_PENDING {
+            return Ok(());
+        }
+        // (nothing went: no close to wait for)
+        *self.close_sent.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        Err(WsError::Other(format!("WinHTTP refused the close frame ({refused})")))
     }
 
     /// Fails the connection for `v` (its close frame sent first).
     fn fail(&self, v: Violation) -> WsError {
-        self.shutdown(v.code, &v.why);
+        // (refused, it isn't waited for: the handle is closed all the same)
+        let _ = self.shutdown(v.code, &v.why);
         // (the close frame given a moment to go before the handle is closed)
         let closes = self.closes.lock().unwrap_or_else(|e| e.into_inner());
         let _ = closes.recv_timeout(Duration::from_millis(500));
@@ -335,8 +350,7 @@ impl WinWs {
             *kept = close.reason.as_bytes().to_vec();
             let code = close.code.unwrap_or(codes::NO_STATUS);
             // SAFETY: as in `shutdown`: the reason kept by the connection until its handle's closing.
-            let started =
-                unsafe { WinHttpWebSocketClose(self.socket, code, Some(kept.as_ptr().cast()), kept.len() as u32) };
+            let started = unsafe { WinHttpWebSocketClose(self.socket, code, reason_pointer(&kept), kept.len() as u32) };
             drop(kept);
             if started == 0 {
                 let closes = self.closes.lock().unwrap_or_else(|e| e.into_inner());
@@ -497,8 +511,7 @@ impl Transport for WinWs {
     }
 
     fn close(&self, code: u16, reason: &str) -> Result<(), WsError> {
-        self.shutdown(code, reason);
-        Ok(())
+        self.shutdown(code, reason)
     }
 
     fn abort(&self) {

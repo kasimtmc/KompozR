@@ -261,7 +261,11 @@ fn messages_both_ways_and_the_clients_close(server: &Server, client: WsClientKin
     std::thread::sleep(Duration::from_millis(100));
     let seen = server.last("/echo");
     assert!(seen.head.contains("Authorization: Bearer t\r\n"), "{}", seen.head);
-    assert!(!seen.head.to_ascii_lowercase().contains("permessage-deflate"), "{}", seen.head);
+    // (no extension offered — but NSURLSessionWebSocketTask offers its own permessage-deflate, which it runs itself
+    // where a server takes it; this one doesn't)
+    if !cfg!(target_os = "macos") {
+        assert!(!seen.head.to_ascii_lowercase().contains("permessage-deflate"), "{}", seen.head);
+    }
     assert_eq!(seen.closes(), vec![frame::close_payload(Some(1000), "done")]);
     // (a close code that can't be sent is refused)
     let url = server.url("/quiet");

@@ -17,6 +17,7 @@ pub mod jni;
 #[cfg(target_os = "android")]
 pub mod ndk;
 #[cfg(target_os = "android")]
+#[cfg(feature = "websocket")]
 pub mod websocket;
 
 #[cfg(target_os = "android")]

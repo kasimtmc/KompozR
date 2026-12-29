@@ -5,6 +5,22 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The updater's work out of an app's default build; macOS's HTTP and the tests on every system (stage 20, updater CI)
+
+- An app without the updater or kompoz-http builds no cryptography again (kompoz-crypto had come into every app's
+  build, 107 crates for the counter): the core's WebSockets are kompoz-platform-sys's feature `websocket`
+  (kompoz-http's), and kompoz-api-index's SHA-256 and signify (`bridges`, `manifest::signify_public_key`, the
+  deprecated `sha256`) its feature `crypto` — the xtask's, the kompoz tool's, and the macros' where an app has the
+  updater (kompoz-macros' `updates`, which the umbrella's `updater` and kompoz-updater turn on). kompoz-updater builds
+  kompoz-archive only where it unpacks one (Linux, Windows, macOS).
+- macOS: a response's reason is the code's standard one (`NSURLSession` gives none; it was the system's localized
+  words, "no error" for a 200), and a session's timeout is the socket timeout, connected or not; NSURLSession's sniff
+  of a body's type, which holds the first 512 bytes back, and its own `permessage-deflate` offer are in the limits.
+- Windows: a WebSocket's close with no reason is sent (WinHTTP was given an empty reason by a dangling pointer, and
+  a refused close now fails instead of waiting for an answer that can't come).
+- kompoz-updater's tests run on Windows too: the restart's program is the test program itself (no `/bin/sh`), the
+  Linux rows' paths are read as Linux's on any host. Clippy 1.101's `unnecessary_box_pin` in kompoz-http's tests.
+
 ### The Kotlin syntax: a file's imports are its own, in a module of several files (stage 20, updater K3)
 
 - A type a file imports from another crate than the prelude's of its name (`import io.ktor.http.*`'s `ContentType`

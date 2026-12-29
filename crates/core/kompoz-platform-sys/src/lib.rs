@@ -47,6 +47,7 @@ pub use kompoz_runtime::linked;
 pub use kompoz_runtime::{linked_section, linked_slot};
 pub mod loaded;
 pub mod system;
+#[cfg(feature = "websocket")]
 pub mod websocket;
 
 #[cfg(any(target_os = "android", test))]

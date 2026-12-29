@@ -104,10 +104,10 @@ pub(super) unsafe fn head_of(response: &AnyObject, url: &str) -> HttpHead {
             }
         }
         let status = u16::try_from(status).unwrap_or(0);
-        let reason: *mut AnyObject =
-            msg_send![class!(NSHTTPURLResponse), localizedStringForStatusCode: status as isize];
-        // (the session decodes a body whose Content-Encoding it knows whatever the request asked for)
-        make_head(HttpVersion::Http11, status, text(reason).unwrap_or_default(), headers, url.to_string(), true)
+        // (no reason: NSURLSession doesn't give the status line's — `localizedStringForStatusCode` is the system's
+        // words in the user's language, "no error" for a 200 — so the code's standard one stands, as Ktor's Darwin
+        // engine has it; the session decodes a body whose Content-Encoding it knows whatever the request asked for)
+        make_head(HttpVersion::Http11, status, String::new(), headers, url.to_string(), true)
     }
 }
 
@@ -314,12 +314,16 @@ fn session(request: &HttpRequest<'_>, delegate: &Exchange) -> Retained<AnyObject
     }
 }
 
-/// What a task's error means for the exchange (`answered`: its head came, `started`: it was answered or sent some).
-fn failure(code: isize, what: String, answered: bool, started: bool) -> HttpError {
+/// What a task's error means for the exchange (`answered`: its head came).
+///
+/// The session's timeout is the socket's idle time (`timeoutIntervalForRequest`; its whole-exchange one is later
+/// than this thread's deadline): the connect timeout is this thread's own (`one`), so a session that timed out was
+/// idle too long — connected or not, as NSURLSession doesn't say; a server that answers nothing, or whose first
+/// bytes it holds back, has no head yet then.
+fn failure(code: isize, what: String, answered: bool) -> HttpError {
     match code {
         CANCELLED => HttpError::Cancelled,
-        TIMED_OUT if started => HttpError::SocketTimeout,
-        TIMED_OUT => HttpError::ConnectTimeout,
+        TIMED_OUT => HttpError::SocketTimeout,
         INSECURE => HttpError::Insecure(what),
         CONNECTION_LOST if answered => HttpError::Body(what),
         // (the host not found, no connection or lost before the answer, the TLS connection's failures)
@@ -409,7 +413,7 @@ fn one(mut request: HttpRequest<'_>, exchange: &mut dyn HttpExchange) -> Result<
                 }
             }
             Event::Done(None) => break Ok(()),
-            Event::Done(Some((code, what))) => break Err(failure(code, what, head.is_some(), started)),
+            Event::Done(Some((code, what))) => break Err(failure(code, what, head.is_some())),
         }
     };
     ended?;

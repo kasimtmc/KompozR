@@ -6,4 +6,5 @@
 pub mod exception;
 pub mod http;
 pub mod sys;
+#[cfg(feature = "websocket")]
 pub(crate) mod websocket;

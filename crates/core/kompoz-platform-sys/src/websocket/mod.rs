@@ -12,7 +12,8 @@
 //! once from any thread ([`abort`](WsConnection::abort)). Pings and pongs are the connection's own: a ping is
 //! answered as it comes, and with [`WsRequest::ping_interval`] one is sent that often while `receive` waits, the
 //! connection failing ([`WsError::PongTimeout`]) when no pong came within [`WsRequest::pong_timeout`]. Only `wss://`
-//! unless the request allows `ws://`; no redirect is followed; no extension (per-message deflate) is offered.
+//! unless the request allows `ws://`; no redirect is followed; no extension (per-message deflate) is offered (but on
+//! macOS `NSURLSessionWebSocketTask`'s own, which it runs itself where a server takes it).
 
 pub mod frame;
 #[cfg_attr(not(any(target_os = "linux", target_os = "android", test)), allow(dead_code))]

@@ -33,7 +33,7 @@ const DEB: &str = "raf-0.2.0-linux-x86_64.deb";
 const PACKAGE: &[u8] = b"the new deb's bytes";
 const PAGE: &str = "https://github.com/kasimtmc/Raf/releases/tag/v0.2.0";
 
-/// An install of the test's: the new version "in place", its restart a shell that does nothing; `handed`: the
+/// An install of the test's: the new version "in place", its restart a program that does nothing; `handed`: the
 /// update handed to the software center instead (a Flatpak bundle's).
 #[derive(Clone, Copy)]
 struct FakeInstaller {
@@ -47,13 +47,20 @@ impl Installer for FakeInstaller {
             if handed {
                 return Ok(Installed::HandedToSystem);
             }
+            // (this test program again, running only `a_restarted_program`, which does nothing: the same on every
+            // system, no shell)
             Ok(Installed::Restart(Restart::Program {
-                program: PathBuf::from("/bin/sh"),
-                args: vec!["-c".into(), ":".into()],
+                program: std::env::current_exe().unwrap(),
+                args: vec!["--ignored".into(), "--exact".into(), "ui::tests::a_restarted_program".into()],
             }))
         })
     }
 }
+
+/// (What the card's restart starts as the new version: nothing.)
+#[test]
+#[ignore = "the restarted program of card_buttons"]
+fn a_restarted_program() {}
 
 /// The fake manager and what it was asked to do.
 struct World {

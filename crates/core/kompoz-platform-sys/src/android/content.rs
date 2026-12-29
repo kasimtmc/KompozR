@@ -36,6 +36,7 @@ static CONTENT: OnceLock<Content> = OnceLock::new();
 /// whether KompozContent's are there (logged if not: no `content://`).
 pub fn load(env: &Env<'_>) -> bool {
     super::http::load(env);
+    #[cfg(feature = "websocket")]
     super::websocket::load(env);
     let found = (|| {
         let class = env.find_class(c"dev/kompozr/KompozContent")?;

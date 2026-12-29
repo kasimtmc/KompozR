@@ -167,7 +167,7 @@ http = ["dep:kompoz-http", "json"]
 # (stage 20 U2) The app updating itself from its GitHub releases (Play's in-app update API's names: AppUpdateManager,
 # startUpdate, completeUpdate; `kompoz::app_updates!()` the manifest's [package.metadata.kompoz.updates]); a store
 # flavor builds without it; with `material3` too, its AppUpdateCard
-updater = ["dep:kompoz-updater", "http", "json", "datastore"]
+updater = ["dep:kompoz-updater", "http", "json", "datastore", "kompoz-macros/updates"]
 # (stage 20) Sound played as it is written: Android's AudioTrack (streaming), AudioFormat, AudioAttributes
 audio = ["dep:kompoz-audio"]
 camera = ["dep:kompoz-camera"]
