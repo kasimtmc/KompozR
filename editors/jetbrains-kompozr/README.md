@@ -6,8 +6,9 @@ blocks of Rust sources, and in whole `.kr` files read by `kompoz_file!("screen.k
 - **kompoz-lsp**, KompozR's language server, is started for `.kr` files and for Rust sources with `kompoz!` (or
   `kompoz_file!`) in them, as `kompoz-lsp --lsp --no-rust-analyzer`: the IDE's own Rust support keeps the Rust, the
   server the Kotlin (the generator's errors on the Kotlin's lines, and rustc's through its shadow-project bridge;
-  hovers, completion, going to definitions). The IDE asks it for its colors (semantic tokens) in these files, the
-  Kotlin's.
+  hovers with an item's documentation and samples, completion that writes the call, signature help (Parameter Info
+  after a call's completion), going to definitions). The IDE asks it for its colors (semantic tokens) in these
+  files, the Kotlin's.
 - **`.kr` files** are highlighted with the plugin's Kotlin grammar, a TextMate bundle (the VS Code extension's
   grammar, `editors/vscode-kompozr/syntaxes/kotlin.tmLanguage.json`): RustRover and CLion have no Kotlin of their
   own. The VS Code extension's injection for `kompoz!` has no counterpart here: a `.rs` file is the Rust plugin's,

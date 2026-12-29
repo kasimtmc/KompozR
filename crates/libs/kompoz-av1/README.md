@@ -59,9 +59,9 @@ while let Some(frame) = decoder.get_picture()? { /* the last frames */ }
 
 - `cargo test -p kompoz-av1` runs:
   - seven libaom test vectors (`tests/data/libaom`, `vectors.tsv`), including scalable streams at each operating point;
-  - 28 streams of KompozR's own (`tests/data/kompoz`, `kompoz.tsv`), made by `tests/gen/make-streams.sh` with
+  - 29 streams of KompozR's own (`tests/data/kompoz`, `kompoz.tsv`), made by `tests/gen/make-streams.sh` with
     libaom, SVT-AV1 and rav1e. They cover 8, 10 and 12 bits, 4:2:0, 4:2:2, 4:4:4 and monochrome, film grain, tiles,
-    odd sizes, frames resized as the stream goes, superres, IVF, OBUs and Annex B.
+    odd sizes, frames resized as the stream goes, superres, HDR10's colours and metadata, IVF, OBUs and Annex B.
 
   Each must match dav1d's MD5 of its frames, with 1 and 4 threads.
 - `KOMPOZ_AV1_TEST_DATA=<dav1d-test-data> cargo test --release -p kompoz-av1 --test conformance -- --ignored` runs the

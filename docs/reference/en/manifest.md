@@ -110,7 +110,7 @@ The framework's own crates, the add-on libraries (KompozR's under `crates/libs`,
 ```toml
 [package.metadata.kompoz]
 part = "library"
-core = "0.3.0"
+core = "0.6.0"
 
 [package.metadata.kompoz.android]
 module = "android"
@@ -135,7 +135,7 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | Key | Type | What it is |
 |---|---|---|
 | `part` | text, required | What it is: `"core"` (a crate of the core, released with it, its version the core's), `"library"` (an add-on), `"tool"` |
-| `core` | text | A library's and a tool's: the core releases it works with, in Cargo's requirement syntax (`"0.3.0"`, `">=0.3, <0.5"`). Its dependencies on the core's crates ask for the same. Not a core crate's |
+| `core` | text | A library's and a tool's: the core releases it works with, in Cargo's requirement syntax (`"0.6.0"`, `">=0.6, <0.8"`). Its dependencies on the core's crates ask for the same. Not a core crate's |
 | `android` | table | Its Android module, beside its crate: |
 | `android.module` | text | the module's directory beside the manifest (`android`) |
 | `android.project` | text | the module's Gradle project path (`:kompoz`, kompoz-platform's, the one the libraries' modules compile against); else `:` and the crate's name. An app's Gradle settings and the kompoz tool include the module of every crate of the app's build that declares `android.module` |

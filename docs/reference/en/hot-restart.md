@@ -31,6 +31,7 @@ Plain `remember` state starts over, as it does after a process death. If somethi
 | `--release` | A release build. |
 | `--headless` | Desktop: the app on the headless platform (`KOMPOZ_HEADLESS=1`), for scripts and CI. |
 | `--port <n>` | Web: the server's port (8765). |
+| `--threads` | Web: the page served cross-origin isolated, with the threaded decoding module built beside it at each build ([software video decoders](software-video-decoders.md#in-the-video-player)). |
 | `--serial <device>` | Android: which device (`adb -s`). |
 | `--polling` | Look at the files twice a second instead of using the system's file events. |
 | `-- <args>…` | Desktop: the app's own arguments (a deep link, say). |

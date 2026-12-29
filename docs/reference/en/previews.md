@@ -84,7 +84,7 @@ fn UserPreview(#[preview_parameter(UserProvider, limit = 2)] user: User) {
 
 `@Preview` can be repeated. Compose's multipreview annotations are there too: `#[preview_light_dark]` / `@PreviewLightDark`, `#[preview_font_scale]` / `@PreviewFontScale`, `#[preview_screen_sizes]` / `@PreviewScreenSizes`, `#[preview_dynamic_colors]` / `@PreviewDynamicColors`. In Kotlin's syntax the arguments must be constants: literals, `Configuration.UI_MODE_*` (joined with `or`), `Devices.*`, `Wallpapers.*`.
 
-Rust: `#[preview]` comes from `kompoz::preview` (also in `kompoz::prelude`), or from the `kompoz-preview` crate where you don't use the `kompoz` crate. It may be written before or after `#[kompozable]`.
+Previews are the `preview` library's: the `kompoz` crate's feature `preview` (`kompoz add preview`). Rust: `#[preview]` comes from `kompoz::preview` (also in `kompoz::prelude`), or from the `kompoz-preview` crate where you don't use the `kompoz` crate. It may be written before or after `#[kompozable]`.
 
 ## Seeing them
 

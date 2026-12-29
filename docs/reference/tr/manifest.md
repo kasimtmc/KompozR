@@ -110,7 +110,7 @@ Platformun kendi crate'leri, eklenti kütüphaneleri (KompozR'ınkiler `crates/l
 ```toml
 [package.metadata.kompoz]
 part = "library"
-core = "0.3.0"
+core = "0.6.0"
 
 [package.metadata.kompoz.android]
 module = "android"
@@ -135,7 +135,7 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | Anahtar | Tür | Ne olduğu |
 |---|---|---|
 | `part` | metin, zorunlu | Ne olduğu: `"core"` (çekirdeğin bir crate'i, onunla yayımlanır, sürümü çekirdeğinkidir), `"library"` (bir eklenti), `"tool"` |
-| `core` | metin | Bir kütüphanenin ve bir aracın: çalıştığı çekirdek sürümleri, Cargo'nun gereksinim sözdizimiyle (`"0.3.0"`, `">=0.3, <0.5"`). Çekirdeğin crate'lerine bağımlılıkları da aynısını ister. Bir çekirdek crate'inde olmaz |
+| `core` | metin | Bir kütüphanenin ve bir aracın: çalıştığı çekirdek sürümleri, Cargo'nun gereksinim sözdizimiyle (`"0.6.0"`, `">=0.6, <0.8"`). Çekirdeğin crate'lerine bağımlılıkları da aynısını ister. Bir çekirdek crate'inde olmaz |
 | `android` | tablo | Crate'inin yanındaki Android modülü: |
 | `android.module` | metin | modülün manifestin yanındaki klasörü (`android`) |
 | `android.project` | metin | modülün Gradle proje yolu (`:kompoz`, kompoz-platform'unki: kütüphanelerin modüllerinin karşısında derlendiği); yoksa `:` ve crate'in adı. Bir uygulamanın Gradle ayarları ve kompoz aracı, uygulamanın derlemesindeki `android.module` bildiren her crate'in modülünü dahil eder |
