@@ -144,6 +144,8 @@ impl Default for HttpClient {
 impl HttpClient {
     /// A client of the platform's engine (the core HTTP layer's client natively, `fetch` on the web), configured by
     /// `block` (Ktor's `HttpClient { … }`).
+    ///
+    /// Kotlin: `HttpClient(block: HttpClientConfig.() -> Unit = {})`
     pub fn new(block: impl FnOnce(&mut HttpClientConfig)) -> HttpClient {
         HttpClient::with_shared_engine(crate::engine::platform_engine(), block)
     }
@@ -153,7 +155,10 @@ impl HttpClient {
         HttpClient::with_shared_engine(Arc::new(engine), block)
     }
 
-    /// A client of a shared `engine`, configured by `block`.
+    /// A client of a shared `engine`, configured by `block` (Ktor's `HttpClient(engine) { … }`: a `MockEngine` in
+    /// tests, given as a function's `engine: HttpClientEngine`).
+    ///
+    /// Kotlin: `HttpClient(engine: HttpClientEngine, block: HttpClientConfig.() -> Unit = {})`
     pub fn with_shared_engine(
         engine: Arc<dyn HttpClientEngine>,
         block: impl FnOnce(&mut HttpClientConfig),

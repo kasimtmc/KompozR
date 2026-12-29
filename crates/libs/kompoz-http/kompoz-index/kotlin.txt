@@ -107,7 +107,10 @@ item	HeaderValueParam	new	Function	content_type	HeaderValueParam		None	HeaderVal
 param	name	name	impl Into<Cow<'static, str>>	none		0
 param	value	value	impl Into<Cow<'static, str>>	none		0
 item	HttpClient	new	Function	client	HttpClient		None	HttpClient	
-param	block	block	impl FnOnce(&mut HttpClientConfig)	none		0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
+param	block	block	impl FnOnce(&mut HttpClientConfig)	kotlin	{}	0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
+item	HttpClient	with_shared_engine	Function	client	HttpClient		None	HttpClient	
+param	engine	engine	Arc<dyn HttpClientEngine>	none		0
+param	block	block	impl FnOnce(&mut HttpClientConfig)	kotlin	{}	0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
 item	HttpStatusCode	new	Function	status	HttpStatusCode		None	HttpStatusCode	
 param	value	value	u16	none		0
 param	description	description	impl Into<Cow<'static, str>>	none		0
@@ -1144,9 +1147,6 @@ param	block	block	impl FnOnce(&mut HttpClientConfig)	none		0	FnOnce	1	&mut HttpC
 item	withParameter	with_parameter	Method	content_type	ContentType		Ref	ContentType	
 param	name	name	&str	none		0
 param	value	value	&str	none		0
-item	withSharedEngine	with_shared_engine	Function	client	HttpClient		None	HttpClient	
-param	engine	engine	Arc<dyn HttpClientEngine>	none		0
-param	block	block	impl FnOnce(&mut HttpClientConfig)	none		0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
 item	withStore	with_store	Function	plugins::cookies::persistent	PersistentCookiesStorage		None	PersistentCookiesStorage	
 param	store	store	DataStore<Preferences>	none		0
 item	withStoreAndClock	with_store_and_clock	Function	plugins::cookies::persistent	PersistentCookiesStorage		None	PersistentCookiesStorage	

@@ -614,12 +614,15 @@ impl AppUpdateManager {
         self.0.history.borrow().clone()
     }
 
-    /// Its config (the card's title: the app's name and version).
-    pub(crate) fn config(&self) -> &AppUpdateConfig {
+    // ---- the API ----
+
+    /// What it was made with (`app_updates!()`'s): the releases' repository, the app's name and version, the key,
+    /// the checks' times.
+    ///
+    /// Kotlin: `config: AppUpdateConfig`
+    pub fn config(&self) -> &AppUpdateConfig {
         &self.0.config
     }
-
-    // ---- the API ----
 
     /// Whether the platform has the updater (not the web).
     ///

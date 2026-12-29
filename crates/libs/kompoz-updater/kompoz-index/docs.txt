@@ -67,6 +67,7 @@ doc	ui::state	AppUpdateCardState	check	A check shown as it runs (the card's "Che
 doc	state	AppUpdateManager	check_for_update	A check shown as it runs (`Checking`, then `UpToDate`, `Available` or `Failed`): the card's "Check". Ignored while one runs or an update is under way.
 doc	config	AppUpdateConfig	check_interval	How often the automatic check runs while the app does (`CHECK_INTERVAL`).
 doc	state	AppUpdateManager	complete_update	Installs the downloaded update (Play's `completeUpdate`): `Installing`, then on the desktop `RestartRequired` — never a restart by itself: the app calls `restart` when it decides.
+doc	state	AppUpdateManager	config	What it was made with (`appUpdates!()`'s): the releases' repository, the app's name and version, the key, the checks' times.
 doc	config	AppUpdateConfig	current_version	The app's version (its Cargo version, SemVer).
 doc	ui::state	AppUpdateCardState	current_version	The version running ("0.1.0"; the config's).
 doc	config	AppUpdateConfig	first_check_delay	How long after the start the first automatic check runs (`FIRST_CHECK_DELAY`).

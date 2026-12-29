@@ -50,6 +50,8 @@ doc	websocket::frame	CloseReasonCodes	GOING_AWAY	1001: the end going away (a pag
 doc	plugins::logging	LogLevel	HEADERS	The lines and the headers (the default).
 doc	client	HttpClient	new	A client of the platform's engine (the core HTTP layer's client natively, `fetch` on the web), configured by `block` (Ktor's `HttpClient { … }`).
 sample	HttpClientSample	val github = HttpClient {\n    expectSuccess = true\n    install(HttpTimeout) { requestTimeoutMillis = 30_000 }\n    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }\n    install(UserAgent) { agent = "Raf/0.1.0" }\n    defaultRequest { url("https://api.github.com/"); header(HttpHeaders.Accept, "application/vnd.github+json") }\n}\ngithub.close()
+doc	client	HttpClient	with_shared_engine	A client of a shared `engine`, configured by `block` (Ktor's `HttpClient(engine) { … }`: a `MockEngine` in tests, given as a function's `engine: HttpClientEngine`).
+sample	HttpClientSample	val github = HttpClient {\n    expectSuccess = true\n    install(HttpTimeout) { requestTimeoutMillis = 30_000 }\n    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }\n    install(UserAgent) { agent = "Raf/0.1.0" }\n    defaultRequest { url("https://api.github.com/"); header(HttpHeaders.Accept, "application/vnd.github+json") }\n}\ngithub.close()
 doc	status	HttpStatusCode	new	A status of `value` saying `description`.
 doc	plugins::cookies	RequestCredentials	INCLUDE	To every origin (the server must allow it: `Access-Control-Allow-Credentials`).
 doc	plugins::timeout		INFINITE_TIMEOUT_MS	Ktor's `HttpTimeoutConfig.INFINITE_TIMEOUT_MS`: no timeout.
@@ -652,7 +654,6 @@ doc	content	LocalFileContent	with_content_type	`file` with `contentType`.
 doc	content	OutgoingContent	with_content_type	The same with its type `contentType` (where it has a body).
 doc	client	HttpClient	with_engine	A client of `engine` (a `MockEngine` in tests), configured by `block` (Ktor's `HttpClient(engine) { … }`).
 doc	content_type	ContentType	with_parameter	The same type with `name=value` added (Ktor's `withParameter`: one of that name replaced).
-doc	client	HttpClient	with_shared_engine	A client of a shared `engine`, configured by `block`.
 doc	plugins::cookies::persistent	PersistentCookiesStorage	with_store	A storage kept in `store` (one store, one storage: make it once).
 doc	plugins::cookies::persistent	PersistentCookiesStorage	with_store_and_clock	A storage kept in `store` whose time is `clock`'s (milliseconds since the epoch: a test's).
 doc	content_type	ContentType	without_parameters	The same type without its parameters (Ktor's `withoutParameters()`).

@@ -505,8 +505,9 @@ thread_local! {
 
 /// (stage 20) The showcase's updater (kompoz-updater): its manifest's `[package.metadata.kompoz.updates]` —
 /// KompozR's GitHub releases, signed with KompozR's key — read at build time by `app_updates!()`, made once on the
-/// UI thread (the shell provides it as `LocalAppUpdateManager`; the about dialog shows its card). Rust because the
-/// Kotlin syntax has no form of the macro yet.
+/// UI thread (the shell provides it as `LocalAppUpdateManager`; the about dialog shows its card). Rust because it
+/// changes the configuration's times (an app that keeps them writes `AppUpdateManagerFactory.create(appUpdates())`
+/// in its Kotlin).
 pub fn showcase_updates() -> kompoz::updater::AppUpdateManager {
     UPDATES.with(|updates| {
         updates

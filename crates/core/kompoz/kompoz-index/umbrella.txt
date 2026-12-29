@@ -7428,6 +7428,7 @@ catalog	config	kompoz_audio_spectrum
 catalog	config	kompoz_graphics
 catalog	config	kompoz_richtext
 catalog	config	kompoz_ui
+catalog	config	kompoz_updater
 catalog	configuration	kompoz_json
 catalog	configuration	kompoz_ui
 catalog	configure	kompoz_foundation
