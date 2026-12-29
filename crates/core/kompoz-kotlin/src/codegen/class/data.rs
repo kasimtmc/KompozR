@@ -39,6 +39,8 @@ impl Gen<'_, '_> {
         {
             route = quote_spanned!(span=> #[derive(#rt::Saveable)]);
         }
+        // ((stage 20 K1) kompoz-json's typed JSON too, where it writes the class)
+        let json = self.json_derive(c, span);
         let (g_decl, g_use, g_struct) = self.class_generics(d, span);
         let cx = MemberCx {
             owner: info.rust.clone(),
@@ -110,6 +112,23 @@ impl Gen<'_, '_> {
                 quote_spanned!(pspan=> #route_default #[saveable(name = #kotlin_name)])
             } else {
                 route_default
+            };
+            // ((stage 20 K1) kompoz-json's of its default and its Kotlin name, the typed JSON's key)
+            let route_default = if json.is_empty() {
+                route_default
+            } else {
+                let default = cp.param.default.as_ref().map(|d| {
+                    let saved = std::mem::take(&mut self.scopes);
+                    self.scopes = vec![HashMap::new()];
+                    let nullable = cp.param.ty.as_ref().is_some_and(|t| t.nullable);
+                    let v = self.value_want(d, expr::Want { some: nullable, ..Default::default() });
+                    self.scopes = saved;
+                    quote_spanned!(pspan=> #[default_value(#v)])
+                });
+                let key = super::serial::serial_name(&cp.param.annotations)
+                    .or_else(|| (snake(kotlin_name) != *kotlin_name).then(|| kotlin_name.clone()))
+                    .map(|n| quote_spanned!(pspan=> #[serial_name(#n)]));
+                quote_spanned!(pspan=> #route_default #default #key)
             };
             route_attrs.push(route_default.clone());
             compared.push(i.clone());
@@ -621,6 +640,7 @@ impl Gen<'_, '_> {
             #allow
             #[derive(::core::clone::Clone #derive_eq)]
             #route
+            #json
             #vis struct #name #g_struct { #(#fields),* }
 
             #serializer

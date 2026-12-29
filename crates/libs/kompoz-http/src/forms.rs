@@ -185,6 +185,8 @@ impl FormBuilder {
     /// A field `key` of `value` with `headers` of its own after its `Content-Disposition` (Ktor's
     /// `append(key, value, headers)`: a file's `filename`, its `Content-Type`). A part of bytes or of an input of a
     /// known size says its `Content-Length`, as Ktor's does.
+    ///
+    /// Kotlin: `append(key: String, value: FormValue, headers: Headers)`
     pub fn append_with_headers(&mut self, key: &str, value: impl Into<FormValue>, headers: Headers) -> &mut Self {
         let mut h = HeadersBuilder::new();
         h.append(HttpHeaders::ContentDisposition, format!("form-data; name={}", escape_if_needed(key)));

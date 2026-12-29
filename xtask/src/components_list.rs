@@ -432,17 +432,17 @@ mod tests {
     use super::*;
 
     const FRAGMENTS: [&str; 3] = [
-        "kompoz-kotlin-index 1.2
+        "kompoz-kotlin-index 1.3
 crate\tkompoz_material3
 item\tButton\tButton\tFunction\tbutton\t\t\tNone\t()\tKOMPOZABLE|NAMED
 param\ton_click\tonClick\timpl Fn() + 'static\tnone\t\t0
 ",
-        "kompoz-kotlin-index 1.2
+        "kompoz-kotlin-index 1.3
 crate\tkompoz_foundation
 item\tpadding\tpadding\tMethod\tlayout::padding\tModifier\tPaddingModifiers\tValue\tModifier\t
 item\trememberScrollState\tremember_scroll_state\tFunction\tscroll\t\t\tNone\tScrollState\tKOMPOZABLE|NAMED|REACHABLE
 ",
-        "kompoz-kotlin-index 1.2
+        "kompoz-kotlin-index 1.3
 crate\tkompoz_graphics
 item\tRed\tRed\tConstant\tcolor\tColor\t\tNone\tColor\t
 ",
@@ -479,7 +479,7 @@ item\tRed\tRed\tConstant\tcolor\tColor\t\tNone\tColor\t
     /// its trait's; one that no public module names stays where it is.
     #[test]
     fn an_item_of_a_private_module_is_listed_where_its_public_path_is() {
-        let fragment = "kompoz-kotlin-index 1.2
+        let fragment = "kompoz-kotlin-index 1.3
 crate\tkompoz_notifications
 item\trememberNotification\tremember_notification\tFunction\tdata\t\t\tNone\tNotification\tKOMPOZABLE|NAMED
 item\tNavHost\tNavHost\tFunction\tcompose::host\t\t\tNone\t()\tKOMPOZABLE|NAMED

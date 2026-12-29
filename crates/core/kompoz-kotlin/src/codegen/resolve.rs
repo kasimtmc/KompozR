@@ -739,6 +739,10 @@ pub(crate) enum PDefault {
     Builder,
     /// A Kotlin expression (an index doc line's) the call gives when it leaves the parameter out.
     Kotlin(String),
+    /// (stage 20) Kotlin's block of what the function gives, a parameter Rust's function hasn't ([`builder_block`]:
+    /// Ktor's `client.get(url) { header(…) }`): given, it is written `.apply(block)` on the call's value (the
+    /// builder's own block, before the call is awaited); left out, nothing.
+    Applied,
 }
 
 /// A lambda parameter: what a lambda given to it becomes.
@@ -972,16 +976,79 @@ impl Callee {
                 }
             }
         }
+        // ((stage 20) the block Kotlin's function takes for the builder it gives: Ktor's `client.get(url) { … }`)
+        if !builder && let Some(block) = builder_block(item) {
+            params.push(block);
+        }
         Callee {
             rust: item.rust.to_string(),
             params,
             builder: item.has(index::flags::NAMED) || item.has(index::flags::KOMPOZABLE),
             suspend: item.has(index::flags::SUSPEND),
-            ret: Ty::from_rust(item.ret),
+            ret: unthrown(Ty::from_rust(call_ret(item))),
             kompozable: item.has(index::flags::KOMPOZABLE),
             item: Some(item),
         }
     }
+}
+
+/// (stage 20) The Rust type Kotlin's call of `item` gives, as text: the output of a type Kotlin awaits where it
+/// suspends giving one (the index's `into-future`: `client.get(url)`'s `Result<HttpResponse, HttpException>`, not
+/// its `HttpRequestBuilder`), else what it gives.
+pub(crate) fn call_ret(item: &Item) -> &'static str {
+    if item.has(index::flags::SUSPEND)
+        && let Some(output) = index::into_future_output(item.ret)
+    {
+        return output;
+    }
+    item.ret
+}
+
+/// (stage 20) What Kotlin's value of a call giving `t` is: a `Result<T, E>` whose `E` is a Kotlin exception (the
+/// index's `exception`: kompoz-http's `HttpException`) is the `T`, the call throwing `E` ([`throws`]); any other
+/// type, a `Result` of another error too (Kotlin's `Result<T>`), as it is.
+pub(crate) fn unthrown(t: Ty) -> Ty {
+    match t {
+        Ty::Named(n, a) if n == "Result" && throws_error(&a) => a.into_iter().next().unwrap_or(Ty::Unknown),
+        t => t,
+    }
+}
+
+/// (stage 20) Whether a call giving `t` throws in Kotlin: a `Result` of a Kotlin exception ([`unthrown`]).
+pub(crate) fn throws(t: &Ty) -> bool {
+    matches!(t, Ty::Named(n, a) if n == "Result" && throws_error(a))
+}
+
+/// A `Result`'s type arguments of a Kotlin exception: `T`, `E` with `E` one ([`index::kotlin_exception`]).
+fn throws_error(args: &[Ty]) -> bool {
+    matches!(args, [_, Ty::Named(e, ea)] if ea.is_empty() && index::kotlin_exception(e))
+}
+
+/// (stage 20) The block Kotlin's function takes for the builder `item` gives, a parameter Rust's function hasn't:
+/// Ktor's `client.get(url) { header(…) }`, `prepareGet(url) { onDownload { … } }` — the builder (`HttpRequestBuilder`,
+/// `HttpStatement`) has the block's method, `apply(block: impl FnOnce(&mut T))`, Kotlin's `T.() -> Unit` —, the call
+/// writing it `.apply(block)` on its value ([`PDefault::Applied`]). None where `item` takes a lambda last already (a
+/// trailing lambda is its own then), or gives no such builder.
+pub(crate) fn builder_block(item: &Item) -> Option<PInfo> {
+    if item.params.last().is_some_and(|p| p.lambda.is_some()) || item.kind == index::Kind::Property {
+        return None;
+    }
+    let ret = item.ret.trim();
+    if ret.is_empty() || !ret.chars().all(|c| c.is_alphanumeric() || c == '_') || ret == "Self" || ret == item.owner {
+        return None;
+    }
+    let apply = index::item_of(ret, "apply").filter(|a| a.kind == index::Kind::Method && a.params.len() == 1)?;
+    let p = &apply.params[0];
+    let l = p.lambda.as_ref()?;
+    let lent = format!("&mut {}", l.receiver);
+    if l.kind != LambdaKind::FnOnce || !l.inputs.iter().map(|i| i.trim()).eq([lent.as_str()]) {
+        return None;
+    }
+    let mut block = param_of_item(p);
+    block.kotlin = "block".to_string();
+    block.rust = apply.rust.to_string();
+    block.default = PDefault::Applied;
+    Some(block)
 }
 
 /// Whether `item` is one of Compose's inline functions running their block with a snapshot current: Kotlin lets the

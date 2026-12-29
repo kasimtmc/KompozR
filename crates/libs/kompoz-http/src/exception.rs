@@ -141,16 +141,25 @@ impl HttpException {
     /// Thrown as its Kotlin exception (a panic the Kotlin syntax's `catch` and `kompoz_runtime::kt::catching` take
     /// back as it, this exception its object): what the Kotlin syntax's calls do with it.
     pub fn throw(self) -> ! {
-        let class = self.kotlin_class();
-        let base = self.kotlin_base();
-        let message = self.to_string();
-        kompoz_runtime::kt::throw(kompoz_runtime::kt::Throwable::of_object(
-            class,
-            base,
-            Some(message),
+        kompoz_runtime::kt::throw(self)
+    }
+}
+
+/// A Kotlin exception (Ktor's, [`HttpException::kotlin_class`]): what `throw` takes, and (the Kotlin index's
+/// `exception` record) what the Kotlin syntax's call of a function giving a `Result<T, HttpException>` throws, the
+/// call giving `T` (Ktor's `client.get(url).body<T>()`). Its Kotlin classes, the doc line's: what a `catch (e:
+/// ClientRequestException)` takes as an `HttpException` (`e.response`).
+///
+/// Kotlin: `ClientRequestException, ServerResponseException, RedirectResponseException, HttpRequestTimeoutException, ConnectTimeoutException, SocketTimeoutException, InsecureHttpException, NoTransformationFoundException, NoHttpEngineException, URLParserException, SendCountExceedException, ClientEngineClosedException, SSEClientException, WebSocketException, WebsocketConverterNotFoundException, WebsocketDeserializeException`
+impl kompoz_runtime::kt::KtThrowable for HttpException {
+    fn to_throwable(&self) -> kompoz_runtime::kt::Throwable {
+        kompoz_runtime::kt::Throwable::of_object(
+            self.kotlin_class(),
+            self.kotlin_base(),
+            Some(self.to_string()),
             None,
-            Rc::new(self),
-        ))
+            Rc::new(self.clone()),
+        )
     }
 }
 

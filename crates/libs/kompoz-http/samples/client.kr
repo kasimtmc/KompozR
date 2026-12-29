@@ -1,0 +1,67 @@
+// Samples of kompoz-http's client, written as Ktor's: a client with its plugins, a GET read as a class, a POST of
+// JSON with its own timeout, an error answer caught as Ktor's exception.
+package dev.kompozr.http.samples
+
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.plugins.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import io.ktor.serialization.kotlinx.json.*
+import kotlinx.serialization.*
+import kotlinx.serialization.json.*
+
+@Serializable data class Release(val tag_name: String, val body: String = "", val draft: Boolean = false)
+
+val client = HttpClient {
+    expectSuccess = true
+    install(HttpTimeout) { requestTimeoutMillis = 30_000; connectTimeoutMillis = 15_000; socketTimeoutMillis = 20_000 }
+    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+    install(UserAgent) { agent = "Raf/0.1.0" }
+    defaultRequest { url("https://api.github.com/"); header(HttpHeaders.Accept, "application/vnd.github+json") }
+}
+
+@Sample(HttpClient, HttpClientConfig.install, HttpClientConfig.defaultRequest)
+fun HttpClientSample() {
+    val github = HttpClient {
+        expectSuccess = true
+        install(HttpTimeout) { requestTimeoutMillis = 30_000 }
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        install(UserAgent) { agent = "Raf/0.1.0" }
+        defaultRequest { url("https://api.github.com/"); header(HttpHeaders.Accept, "application/vnd.github+json") }
+    }
+    github.close()
+}
+
+@Sample(HttpClient.get, HttpResponse.body)
+suspend fun GetSample() {
+    val latest: Release = client.get("repos/kasimtmc/Raf/releases/latest").body()
+    println(latest.tag_name)
+}
+
+@Sample(HttpClient.post, HttpRequestBuilder.setBody, HttpRequestBuilder.timeout)
+suspend fun PostSample() {
+    val status: HttpStatusCode = client.post("https://example.com/notes") {
+        contentType(ContentType.Application.Json)
+        setBody(buildJsonObject { put("text", "hello") })
+        timeout { requestTimeoutMillis = 5_000 }
+    }.status
+    println(status.value)
+}
+
+@Sample(HttpResponse.bodyAsText)
+suspend fun BodyAsTextSample() {
+    val text: String = client.get("https://example.com/").bodyAsText()
+    println(text.length)
+}
+
+@Sample(HttpException.response)
+suspend fun ClientRequestExceptionSample() {
+    try {
+        client.get("repos/kasimtmc/Raf/releases/tags/none")
+    } catch (e: ClientRequestException) {
+        println("refused: ${e.response?.status?.value}")
+    }
+}

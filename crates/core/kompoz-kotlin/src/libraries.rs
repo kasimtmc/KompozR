@@ -49,6 +49,9 @@ pub(crate) fn check(
     declared_in(tokens, &mut own);
     let mut seen = BTreeSet::new();
     let mut markers = TokenStream::new();
+    // (the gated names' markers: written once every name is read, a name a library the text uses has as a member
+    // left out — see below)
+    let mut gated: Vec<(String, Loc, &'static str)> = Vec::new();
     let mut uses = Vec::new();
     names_in(tokens, &mut uses);
     for (name, loc) in uses {
@@ -72,11 +75,8 @@ pub(crate) fn check(
         }
         if crate::names::known(&name) && absent.is_none() {
             let feature = crate::index::gated_feature(&name).filter(|f| !(f.starts_with("icons") && name != "Icons"));
-            if let (Some(umbrella), Some(feature)) = (umbrella, feature) {
-                let span = spans.span_of(loc);
-                let marker = Ident::new(&format!("__kompoz_feature_{}", feature.replace('-', "_")), span);
-                let umbrella = crate::codegen::respan(umbrella.clone(), span);
-                markers.extend(quote_spanned!(span=> #umbrella::#marker!(#name);));
+            if let Some(feature) = feature {
+                gated.push((name.clone(), loc, feature));
             }
         } else if let Some(lib) = absent {
             let mut d = Diagnostic::error(loc, crate::index::needs(&name, lib));
@@ -84,6 +84,20 @@ pub(crate) fn check(
                 d = d.note(note, None);
             }
             diags.push(d);
+        }
+    }
+    // ((stage 20 K1) a gated name another library the text uses has as a member is that one's, on an implicit
+    // receiver — `install(HttpTimeout) { … }` kompoz-http's, the text using `HttpClient` —: no marker of its own)
+    let used: BTreeSet<&str> = gated.iter().map(|(_, _, f)| *f).collect();
+    if let Some(umbrella) = umbrella {
+        for (name, loc, feature) in &gated {
+            if crate::index::gated_member_features(name).iter().any(|f| f != feature && used.contains(f)) {
+                continue;
+            }
+            let span = spans.span_of(*loc);
+            let marker = Ident::new(&format!("__kompoz_feature_{}", feature.replace('-', "_")), span);
+            let umbrella = crate::codegen::respan(umbrella.clone(), span);
+            markers.extend(quote_spanned!(span=> #umbrella::#marker!(#name);));
         }
     }
     // (a Material icon: its theme's feature's marker — `Icons.Outlined.Search`, `icons-outlined`'s —, the `icons`
@@ -567,7 +581,9 @@ fn names_in(tokens: &[Token], out: &mut Vec<(String, Loc)>) {
         // (Kotlin's own names: a property accessor's backing `field` — the tray library has a function `field` —, a
         // lambda's `it`)
         let kotlins = matches!(t.text.as_str(), "field" | "it");
-        if !member && !label && !infix && !kotlins {
+        // ((stage 20 K1) a library's sample marker, `@Sample(…)`: no library's `Sample` — the media engine's —)
+        let sample = t.text == "Sample" && k > 0 && tokens[k - 1].is_op("@");
+        if !member && !label && !infix && !kotlins && !sample {
             out.push((t.text.clone(), t.loc));
         }
     }

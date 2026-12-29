@@ -17,7 +17,9 @@
 //! [`read`] finds them in a file's text, with each function's body as the documentation shows it (its lines without
 //! their common indentation); `cargo xtask kotlin-index` writes them into the library's `docs.txt` (its `sample`
 //! records, [`crate::docs`]) and checks that each names a composable of the library and that every composable has
-//! one.
+//! one. (Stage 20) A sample may show any other item of the library too, a member by its type's name
+//! (`@Sample(HttpClient.get)`, a constructor by its own: `@Sample(HttpClient)`): a library without composables has
+//! samples.
 
 /// The directory of a library's samples, beside its `Cargo.toml`.
 pub const DIR: &str = "samples";

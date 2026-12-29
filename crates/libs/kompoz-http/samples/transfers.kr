@@ -1,0 +1,42 @@
+// Samples of kompoz-http's transfers, written as Ktor's: a download streamed with its progress, a multipart upload,
+// and a client allowed plain HTTP (a device on the LAN).
+package dev.kompozr.http.samples
+
+import io.ktor.client.*
+import io.ktor.client.request.*
+import io.ktor.client.request.forms.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import java.io.File
+
+var progress = 0f
+
+@Sample(HttpClient.prepareGet, HttpStatement.execute, HttpRequestBuilder.onDownload)
+suspend fun DownloadSample() {
+    val bytes: ByteArray = client.prepareGet("https://example.com/raf.apk") {
+        onDownload { bytesSentTotal, contentLength -> progress = bytesSentTotal.toFloat() / (contentLength ?: 1L) }
+    }.execute { response ->
+        response.bodyAsBytes()
+    }
+    println(bytes.size)
+}
+
+@Sample(HttpClient.submitFormWithBinaryData, formData, HttpRequestBuilder.onUpload)
+suspend fun UploadSample() {
+    val file = File("pic.png")
+    val response = client.submitFormWithBinaryData(
+        url = "https://example.com/upload",
+        formData = formData {
+            append("description", "a picture")
+            append("file", file.readBytes(), headers { append(HttpHeaders.ContentDisposition, "filename=\"pic.png\"") })
+        },
+    ) { onUpload { sent, total -> progress = sent.toFloat() / (total ?: 1L) } }
+    println(response.status.value)
+}
+
+@Sample(HttpClientConfig.allowInsecureHttp)
+fun AllowInsecureHttpSample() {
+    // KompozR's switch; Ktor has none (its engines allow http)
+    val lan = HttpClient { allowInsecureHttp = true }
+    lan.close()
+}

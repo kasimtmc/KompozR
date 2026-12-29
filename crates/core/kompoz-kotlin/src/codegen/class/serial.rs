@@ -3,6 +3,21 @@
 use super::super::hierarchy;
 use super::*;
 
+/// `@SerialName("…")`'s name, of a class's or a property's annotations.
+pub(super) fn serial_name(annotations: &[Annotation]) -> Option<String> {
+    annotations.iter().filter(|a| a.name.last().name == "SerialName").find_map(|a| match a.args.as_deref() {
+        Some([arg]) => match &arg.value.kind {
+            ExprKind::String(lit) => match lit.parts.as_slice() {
+                [StringPart::Text { text, .. }] => Some(text.clone()),
+                [] => Some(String::new()),
+                _ => None,
+            },
+            _ => None,
+        },
+        _ => None,
+    })
+}
+
 impl Gen<'_, '_> {
     /// ((stage 15 closing) A class implementing android.os's `Parcelable`: `Saveable` as Android keeps it in a
     /// `Bundle` — what it writes into a parcel (`writeToParcel`), read back by its companion `CREATOR`'s
@@ -268,7 +283,8 @@ impl Gen<'_, '_> {
             return quote!();
         }
         if params.iter().any(|p| custom_serializer(&p.param)) {
-            return quote_spanned!(span=> #[derive(RouteValue)]);
+            let (_, value) = self.route_derives(span);
+            return quote_spanned!(span=> #[derive(#value)]);
         }
         let fields: Vec<TokenStream> = params
             .iter()
@@ -280,32 +296,35 @@ impl Gen<'_, '_> {
             .collect();
         // (`@SerialName("…")`: the route's name, as a data class's)
         let named = self.route_derive(&c.annotations, span).into_iter().skip(2).collect::<TokenStream>();
-        quote_spanned!(span=> #[derive(Route, RouteValue)] #named #[route(class(#(#fields),*))])
+        let (route, value) = self.route_derives(span);
+        quote_spanned!(span=> #[derive(#route, #value)] #named #[route(class(#(#fields),*))])
+    }
+
+    /// The derives `Route` and `RouteValue`: (stage 20 K1) the umbrella crate's `__KotlinRoute` and `__KotlinRouteValue`
+    /// — kompoz-navigation's with the `navigation` feature, nothing without it (a `@Serializable` class of an app
+    /// without navigation, Ktor's `body<Release>()`'s) —, the prelude's outside it.
+    fn route_derives(&self, span: Span) -> (TokenStream, TokenStream) {
+        match self.cx.paths.umbrella.as_ref() {
+            Some(u) => {
+                let u = respan(u.clone(), span);
+                (quote_spanned!(span=> #u::__KotlinRoute), quote_spanned!(span=> #u::__KotlinRouteValue))
+            }
+            None => (quote_spanned!(span=> Route), quote_spanned!(span=> RouteValue)),
+        }
     }
 
     /// `#[derive(Route, Saveable)]` for `@Serializable`.
     pub(super) fn route_derive(&self, annotations: &[Annotation], span: Span) -> TokenStream {
         if annotations.iter().any(|a| a.name.last().name == "Serializable") {
             // ((stage 14 WPD) `@SerialName("login")`: the route's name)
-            let serial_name = annotations.iter().filter(|a| a.name.last().name == "SerialName").find_map(|a| {
-                match a.args.as_deref() {
-                    Some([arg]) => match &arg.value.kind {
-                        ExprKind::String(lit) => match lit.parts.as_slice() {
-                            [StringPart::Text { text, .. }] => Some(text.clone()),
-                            [] => Some(String::new()),
-                            _ => None,
-                        },
-                        _ => None,
-                    },
-                    _ => None,
-                }
-            });
+            let serial_name = serial_name(annotations);
             // (and saved as kotlinx serializes it: `#[derive(Saveable)]`, what a back stack's keys, `rememberSerializable`
             // and `encodeToSavedState` take)
             let rt = respan(self.rt().clone(), span);
+            let (route, _) = self.route_derives(span);
             match serial_name {
-                Some(n) => quote_spanned!(span=> #[derive(Route, #rt::Saveable)] #[route(name = #n)]),
-                None => quote_spanned!(span=> #[derive(Route, #rt::Saveable)]),
+                Some(n) => quote_spanned!(span=> #[derive(#route, #rt::Saveable)] #[route(name = #n)]),
+                None => quote_spanned!(span=> #[derive(#route, #rt::Saveable)]),
             }
         } else {
             quote!()
@@ -332,6 +351,82 @@ impl Gen<'_, '_> {
                     #rt::serializer::<Self>()
                 }
             }
+        }
+    }
+
+    /// (stage 20 K1) kompoz-json's `#[derive(Serializable)]` of a data class [`Self::json_derivable`] (none: another
+    /// class, or Rust outside the umbrella crate), its `@SerialName` the type's: the umbrella's
+    /// `__KotlinSerializable`, the derive with the `json` feature, nothing without it (its attributes taken).
+    pub(super) fn json_derive(&self, c: &Class, span: Span) -> TokenStream {
+        let Some(umbrella) = self.cx.paths.umbrella.as_ref().filter(|_| self.json_derivable(c)) else {
+            return quote!();
+        };
+        let umbrella = respan(umbrella.clone(), span);
+        let named = serial_name(&c.annotations).map(|n| quote_spanned!(span=> #[serial_name(#n)]));
+        quote_spanned!(span=> #[derive(#umbrella::__KotlinSerializable)] #named)
+    }
+
+    /// (stage 20 K1) Whether a `@Serializable` data class is kompoz-json's typed JSON too, `#[derive(Serializable)]`
+    /// (Ktor's `response.body<Release>()`, `setBody(value)`, `Json.encodeToString(value)`): one whose value is its
+    /// constructor's `val`s alone (no `var` — a shared cell —, no stored property of its body, no base class), each
+    /// of a type kompoz-json writes — a number, `Boolean`, `Char`, `String`, a list of them, another such class, one
+    /// of them nullable —, none with a serializer of its own (`@Serializable(with = …)`). Another class keeps what
+    /// `@Serializable` gives it otherwise (a route, `Saveable`): rustc names what `body<T>()` lacks.
+    pub(super) fn json_derivable(&self, c: &Class) -> bool {
+        self.json_class(c, &mut Vec::new())
+    }
+
+    fn json_class(&self, c: &Class, seen: &mut Vec<String>) -> bool {
+        if !c.annotations.iter().any(|a| a.name.last().name == "Serializable")
+            || !c.is_data()
+            || !c.type_params.is_empty()
+            || c.supers.iter().any(|s| s.constructor_args.is_some() || s.delegate.is_some())
+            || seen.contains(&c.name.name)
+        {
+            return false;
+        }
+        let stored = c.body.members.iter().any(|m| match m {
+            Member::Decl(Decl::Property(p)) => !(p.getter.is_some() && matches!(p.init, PropertyInit::None)),
+            _ => false,
+        });
+        if stored {
+            return false;
+        }
+        seen.push(c.name.name.clone());
+        let ok = c.primary_constructor.iter().flat_map(|p| &p.params).all(|p| {
+            p.property == Some(Mutability::Val)
+                && !super::custom_serializer(&p.param)
+                && p.param.ty.as_ref().is_some_and(|t| self.json_type(t, seen))
+        });
+        seen.pop();
+        ok
+    }
+
+    /// A type kompoz-json writes, of [`Self::json_derivable`]'s.
+    fn json_type(&self, t: &Type, seen: &mut Vec<String>) -> bool {
+        let TypeKind::Named(segs) = &t.kind else { return false };
+        if !t.annotations.is_empty() {
+            return false;
+        }
+        let name = segs.iter().map(|s| s.name.name.as_str()).collect::<Vec<_>>().join(".");
+        let args: Vec<&Type> = segs
+            .iter()
+            .flat_map(|s| &s.args)
+            .filter_map(|a| match a {
+                TypeArg::Type { ty, .. } => Some(ty),
+                TypeArg::Star(_) => None,
+            })
+            .collect();
+        let user = self.classes.decls.iter().find(|d| d.info.kotlin == name);
+        match (name.as_str(), args.as_slice(), user) {
+            (_, _, Some(d)) => match &d.ast {
+                ClassAst::Class(c) => args.is_empty() && self.json_class(c, seen),
+                ClassAst::Object(_) => false,
+            },
+            ("Int" | "Long" | "Short" | "Byte" | "Float" | "Double" | "Boolean" | "Char" | "String", [], _) => true,
+            ("IntArray" | "LongArray" | "ByteArray", [], _) => true,
+            ("List" | "Collection" | "Iterable" | "Array", [a], _) => self.json_type(a, seen),
+            _ => false,
         }
     }
 }

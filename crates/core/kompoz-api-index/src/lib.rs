@@ -67,6 +67,10 @@
 //! copy <type>
 //! module <name> <module>
 //! kotlin-package <package> <module>
+//! field <kotlin> <rust> <module> <owner> <type>
+//! exception <type>
+//! into-future <type> <output>
+//! assoc-type <type> <trait> <name> <target>
 //! ```
 //!
 //! - `item`: an item of the API: `kind` one of `Function`, `Method`, `Property`, `Value`, `Constant`, `Variant`,
@@ -98,6 +102,18 @@
 //!   com.example.charts.axis axis`: the names of the Rust module `axis`, `import com.example.charts.axis.AxisStyle`).
 //!   KompozR's own crates have none: theirs is their name's (`kompoz-material3` → `dev.kompozr.material3`). The rules:
 //!   [`packages`].
+//! - `field` (format 1.2): a public field of a public struct, Kotlin's property read as the field itself.
+//! - `exception` (format 1.3): a type that is a Kotlin exception (`impl kompoz_runtime::kt::KtThrowable for
+//!   HttpException`): a function giving a `Result<T, E>` of it is Kotlin's giving `T` that throws `E` (Ktor's
+//!   `body<T>()`), a lambda whose Rust closure gives such a `Result` Kotlin's giving `T`. Any other `Result` is
+//!   Kotlin's `Result<T>`. Then the Kotlin classes its values are thrown as, space-separated (the impl's doc line
+//!   ``Kotlin: `ClientRequestException, ServerResponseException` ``): a `catch` of one takes the type's value.
+//! - `into-future` (format 1.3): a type a call gives that Kotlin awaits (`impl IntoFuture for HttpRequestBuilder`,
+//!   doc-lined ``Kotlin: `suspend` ``), and its `Output`: a function giving one is `SUSPEND`, its value the output
+//!   (Ktor's `client.get(url)`, an `HttpResponse`).
+//! - `assoc-type` (format 1.3): a trait's associated type of a type implementing it (`HttpTimeout`'s
+//!   `HttpClientPlugin::Config`, `HttpTimeoutConfig`): what a generic function's `P::Config` is where its `P` is given
+//!   a value of the type (`install(HttpTimeout) { … }`'s block's receiver).
 //!
 //! A library that isn't KompozR's own is outside the umbrella's prelude whole: each of its types, free functions and
 //! values has an `outside` record (the module empty for one its crate's root has), and the generated Rust names it

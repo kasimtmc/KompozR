@@ -128,6 +128,12 @@ mod haptics {
     kompoz_file!("../../libs/kompoz-haptics/samples/haptics.kr");
 }
 
+mod http {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-http/samples/client.kr");
+    kompoz_file!("../../libs/kompoz-http/samples/transfers.kr");
+}
+
 mod jewel {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-jewel/samples/lazy_tree.kr");

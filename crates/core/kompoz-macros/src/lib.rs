@@ -310,6 +310,38 @@ pub fn derive_serializable(item: TokenStream) -> TokenStream {
     serializable::derive(parse_macro_input!(item as DeriveInput)).unwrap_or_else(|e| e.to_compile_error()).into()
 }
 
+/// (stage 20 K1) What the Kotlin syntax's `@Serializable` data class derives for kompoz-json where the umbrella crate
+/// is built without it (its `__KotlinSerializable`, kompoz-json's `Serializable` with the `json` feature): nothing,
+/// the attributes of [`Serializable`](derive_serializable) taken.
+#[doc(hidden)]
+#[proc_macro_derive(
+    NoSerializable,
+    attributes(
+        serial_name,
+        serial_names,
+        json_names,
+        transient,
+        default_value,
+        encode_default,
+        json_class_discriminator,
+        json_ignore_unknown_keys,
+        default_deserializer,
+        sealed
+    )
+)]
+pub fn no_serializable(_item: TokenStream) -> TokenStream {
+    TokenStream::new()
+}
+
+/// (stage 20 K1) What the Kotlin syntax's `@Serializable` class derives for a typed route where the umbrella crate is
+/// built without navigation (its `__KotlinRoute` and `__KotlinRouteValue`, [`Route`](derive_route) and
+/// [`RouteValue`](derive_route_value) with the `navigation` feature): nothing, the attribute `route` taken.
+#[doc(hidden)]
+#[proc_macro_derive(NoRoute, attributes(route))]
+pub fn no_route(_item: TokenStream) -> TokenStream {
+    TokenStream::new()
+}
+
 /// `#[derive(Route)]`: a typed navigation route (Compose's `@Serializable` route class or object; see `route`).
 #[proc_macro_derive(Route, attributes(route))]
 pub fn derive_route(item: TokenStream) -> TokenStream {

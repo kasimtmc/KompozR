@@ -390,6 +390,18 @@ pub fn throw(e: impl KtThrowable) -> ! {
     std::panic::panic_any(text)
 }
 
+/// (stage 20) A Rust function's `Result` whose error is a Kotlin exception (the API index's `exception` record:
+/// kompoz-http's `HttpException`), as the Kotlin syntax calls it: its value, else the error thrown — Kotlin's function
+/// giving `T` that throws (Ktor's `client.get(url).body<T>()`).
+#[track_caller]
+#[doc(hidden)]
+pub fn or_throw<T, E: KtThrowable>(result: Result<T, E>) -> T {
+    match result {
+        Ok(v) => v,
+        Err(e) => throw(e),
+    }
+}
+
 /// What no `catch` of a `try` took, thrown on (the same exception).
 #[track_caller]
 #[doc(hidden)]

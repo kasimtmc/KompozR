@@ -585,6 +585,18 @@ impl Gen<'_, '_> {
                     // `jumps`)
                     (Some(quote_spanned!(cspan=> #e.is_a(#lit))), quote_spanned!(cspan=> #e), Ty::named("Throwable"))
                 }
+                // ((stage 20 K1) a class an API's exception type is thrown as — Ktor's `ClientRequestException`,
+                // kompoz-http's `HttpException` —: an object of it, as the type's value, `e.response`)
+                None if let Some(rust) = crate::index::exception_of_class(&class) => {
+                    let lit = proc_macro2::Literal::string(&class);
+                    let i = proc_macro2::Ident::new(rust, cspan);
+                    let t = self.outside_path(rust, None, cspan).unwrap_or_else(|| quote!(#i));
+                    (
+                        Some(quote_spanned!(cspan=> #e.is_a(#lit))),
+                        quote_spanned!(cspan=> ::core::option::Option::unwrap(#e.downcast::<#t>())),
+                        Ty::named(rust),
+                    )
+                }
                 None => {
                     self.error(c.ty.loc, format!("`{class}` isn't an exception class KompozR knows"));
                     continue;

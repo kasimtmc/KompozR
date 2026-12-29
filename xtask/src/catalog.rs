@@ -556,6 +556,7 @@ fn parse_umbrella(lib: &str, picks: &str) -> Umbrella {
     // (the open braces: a module's name, or none for any other block)
     let mut stack: Vec<Option<String>> = Vec::new();
     let mut pending_feature: Option<String> = None;
+    let mut pending_hidden = false;
     let mut statement = String::new();
     let picks_lines: Vec<&str> = picks.lines().collect();
     let mut lines: Vec<&str> = Vec::new();
@@ -572,6 +573,11 @@ fn parse_umbrella(lib: &str, picks: &str) -> Umbrella {
             continue;
         }
         if t.starts_with("#[") {
+            // ((stage 20 K1) a hidden re-export — what the Kotlin syntax's output names, `__KotlinSerializable` —
+            // is no path of a library's)
+            if t == "#[doc(hidden)]" {
+                pending_hidden = true;
+            }
             if let Some(f) = cfg_feature(t) {
                 pending_feature = Some(f);
             } else if t.starts_with("#[cfg(") {
@@ -587,7 +593,8 @@ fn parse_umbrella(lib: &str, picks: &str) -> Umbrella {
             if t.ends_with(';') {
                 let s = std::mem::take(&mut statement);
                 let feature = pending_feature.take();
-                if feature.as_deref() != Some("!") {
+                let hidden = std::mem::take(&mut pending_hidden);
+                if feature.as_deref() != Some("!") && !hidden {
                     umbrella_use(&mut u, &modules, s.trim().trim_end_matches(';').trim(), feature);
                 }
             }
@@ -595,6 +602,7 @@ fn parse_umbrella(lib: &str, picks: &str) -> Umbrella {
         }
         // (a statement over several lines is gathered above; a block's braces are counted below)
         let feature = pending_feature.take();
+        pending_hidden = false;
         if let Some(rest) = t.strip_prefix("pub mod ")
             && let Some(name) = rest.strip_suffix('{').map(str::trim)
         {
@@ -1225,7 +1233,7 @@ pub mod prelude {
 
     #[test]
     fn kotlin_modules_are_those_an_import_may_name() {
-        let text = "kompoz-kotlin-index 1.2
+        let text = "kompoz-kotlin-index 1.3
 crate\tkompoz_material3
 item\tPullToRefreshBox\tPullToRefreshBox\tFunction\tpulltorefresh\t\t\tNone\t()\tKOMPOZABLE|REACHABLE
 item\tHorizontalMultiBrowseCarousel\tHorizontalMultiBrowseCarousel\tFunction\tcarousel::carousel\t\t\tNone\t()\t

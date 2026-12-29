@@ -158,7 +158,7 @@ pub use string::{KtByteArray, KtChar, KtDelimiters, KtNeedle, KtNullableStr, KtS
 pub use text::{KtDisplay, KtToString, to_string};
 pub use throwable::{
     Jump, KtExceptionArg, KtThrowable, KtThrowableObject, Leave, OnCancel, Throwable, catching, catching_async,
-    exception, is_standard_class, leave, leaving, leaving_async, parent_class, rethrow, throw,
+    exception, is_standard_class, leave, leaving, leaving_async, or_throw, parent_class, rethrow, throw,
 };
 
 #[doc(hidden)]

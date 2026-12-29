@@ -78,6 +78,26 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (U3–U5); the card is U6's.
 - kompoz-api-index: `updates.public_key` is read with kompoz-crypto's signify parser (its key a point of the curve);
   its own base64 decoder is gone.
+### The Kotlin syntax writes Ktor's client: awaited builders, thrown exceptions, plugins' configs (stage 20, updater K1)
+
+- A call giving a type Kotlin awaits is suspending: kompoz-http's `HttpRequestBuilder` (`IntoFuture`, doc-lined
+  ``Kotlin: `suspend` ``), so `client.get(url)` in a coroutine sends and gives the `HttpResponse`, as Ktor's does.
+  Other `IntoFuture`s (`Deferred`, the gesture detectors) keep their meaning.
+- A `Result<T, E>` whose `E` is a Kotlin exception (it implements `kt::KtThrowable`: `HttpException`) is Kotlin's
+  `T`, the error thrown (`client.get(url).body<Release>()`); a lambda whose Rust closure gives one gives `T`
+  (`execute { response -> response.bodyAsBytes() }`); `catch (e: ClientRequestException)` takes the
+  `HttpException`. Every other `Result` is Kotlin's `Result<T>` as before.
+- `install(HttpTimeout) { requestTimeoutMillis = … }`: the block's receiver is the plugin's `Config` (a generic
+  function's `P::Config`, the type the call gives `P`).
+- The block after `get`/`post`/`request`/`prepareGet`/`submitForm…` (`client.get(url) { header(…) }`) is the
+  builder's, written `.apply(…)` on the call's value before it is awaited.
+- A `@Serializable` data class of `val`s that kompoz-json writes is its typed JSON too (`#[derive(Serializable)]`,
+  its defaults and Kotlin names kept), with the `json` feature; `@Serializable`'s typed route is navigation's only
+  with the `navigation` feature (an app without it no longer fails on `Route`).
+- The index format 1.3: `exception`, `into-future` and `assoc-type` records (docs/reference/*/libraries.md);
+  samples may show any item of a library (`@Sample(HttpClient.get)`), kompoz-http's `samples/` the first.
+- `contentLength ?: 1L` of a `u64`: the literal of the integer's type; an API type outside the prelude by its path
+  as a value (`HttpTimeout`) and a type's member (`HttpHeaders.Accept`, `ContentType.Application.Json`).
 
 ### kompoz-http: Ktor's client for KompozR apps (stage 20, updater H2)
 

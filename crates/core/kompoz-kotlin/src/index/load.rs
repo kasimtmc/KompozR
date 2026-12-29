@@ -34,6 +34,16 @@ pub struct Index {
     pub outside: Vec<(&'static str, &'static str, &'static str)>,
     /// (stage 20) The public types that are `Copy`.
     pub copy: Vec<&'static str>,
+    /// (stage 20, format 1.3) The types that are Kotlin exceptions (`exception`).
+    pub exceptions: Vec<&'static str>,
+    /// (stage 20) The Kotlin classes the exceptions are thrown as, each with its type (`exception`'s classes):
+    /// `("ClientRequestException", "HttpException")`.
+    pub exception_classes: Vec<(&'static str, &'static str)>,
+    /// (stage 20, format 1.3) The types a call gives that Kotlin awaits, and their outputs (`into-future`).
+    pub into_futures: Vec<(&'static str, &'static str)>,
+    /// (stage 20, format 1.3) Traits' associated types of the types implementing them: (type, trait, name, target)
+    /// (`assoc-type`).
+    pub assoc_types: Vec<(&'static str, &'static str, &'static str, &'static str)>,
     /// (stage 20) The public items the umbrella's prelude brings into scope, by the public module a path reaches
     /// them by: (name, crate, module).
     pub modules: Vec<(&'static str, &'static str, &'static str)>,
@@ -492,6 +502,18 @@ impl Index {
                     ret: kept(ty),
                     flags: flags::FIELD,
                 }),
+                // ((stage 20, format 1.3) a Kotlin exception, a type Kotlin awaits, an associated type)
+                Record::Exception { ty, classes } => {
+                    let ty = kept(ty);
+                    own.exceptions.push(ty);
+                    for class in kept(classes).split(' ').filter(|c| !c.is_empty()) {
+                        own.exception_classes.push((class, ty));
+                    }
+                }
+                Record::IntoFuture { ty, output } => own.into_futures.push((kept(ty), kept(output))),
+                Record::AssocType { ty, trait_, name, target } => {
+                    own.assoc_types.push((kept(ty), kept(trait_), kept(name), kept(target)))
+                }
             }
         }
         flush(&mut pending, &mut own.items);
@@ -550,6 +572,10 @@ impl Index {
         self.packages.extend(other.packages);
         self.outside.extend(other.outside);
         self.copy.extend(other.copy);
+        self.exceptions.extend(other.exceptions);
+        self.exception_classes.extend(other.exception_classes);
+        self.into_futures.extend(other.into_futures);
+        self.assoc_types.extend(other.assoc_types);
         self.modules.extend(other.modules);
         self.importable.extend(other.importable);
         self.kotlin_packages.extend(other.kotlin_packages);
@@ -610,6 +636,11 @@ impl Index {
         set(&mut self.packages);
         set(&mut self.outside);
         set(&mut self.copy);
+        set(&mut self.exceptions);
+        self.exception_classes.sort_unstable();
+        self.exception_classes.dedup();
+        set(&mut self.into_futures);
+        set(&mut self.assoc_types);
         set(&mut self.modules);
         set(&mut self.importable);
         set(&mut self.kotlin_packages);
