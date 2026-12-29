@@ -54,6 +54,14 @@ packages = ["com.android.settings"]
 [package.metadata.kompoz.linux]
 appimage_update = "gh-releases-zsync|kasimtmc|KompozR|latest|showcase-*-linux-x86_64.AppImage.zsync"
 
+# (stage 20) Where the showcase updates itself from (kompoz-updater, `app_updates!()`: the about dialog's card):
+# KompozR's GitHub releases, whose files start with the package's name (`showcase-0.7.0-linux-x86_64.AppImage`), their
+# SHA256SUMS signed with KompozR's release key (the release workflow's `kompoz release sign`; the secret half is the
+# repository's KOMPOZ_SIGNING_KEY secret, never in the repository). Pre-releases (`v0.7.0-beta.1`) aren't taken.
+[package.metadata.kompoz.updates]
+github = "kasimtmc/KompozR"
+public_key = "RWRgry2dH4wH32MMHFNwqEN4AYB8xUEcAUcX5fi19LYjCgm15pziZSFL"
+
 # The showcase composed section by section by the test rule, and run headless (a GPU device: lavapipe in CI) through
 # its screens: one thread, in sequence.
 [[test]]

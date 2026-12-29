@@ -49,6 +49,8 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
     val systemDirection = LocalLayoutDirection.current
     var rightToLeft by remember { mutableStateOf(systemDirection == LayoutDirection.Rtl) }
     var about by remember { mutableStateOf(false) }
+    // The showcase's updater (KompozR's releases; showcaseUpdates(): lib.rs), the about dialog's card its state's.
+    val updates = remember { showcaseUpdates() }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     // The app bar scrolls away with the content and comes back when it scrolls the other way.
@@ -258,11 +260,17 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
                 icon = { Icon(Icons.Filled.Info, contentDescription = "Bilgi") },
                 title = { Text("KompozR") },
                 text = {
-                    Text("Rust ile Jetpack Compose tarzı, çok platformlu bir uygulama platformu: Linux, Windows, macOS, " +
-                             "Android ve web; arayüzü Kotlin'in sözdizimiyle de yazılır. Apache 2.0 lisanslı.\n\n" +
-                             "İçindekiler: Noto Sans fontları (SIL OFL 1.1), resimler (assets/images/NOTICE.txt). " +
-                             "Lisans metinleri uygulamanın licenses klasöründe.\n\n" +
-                             "Çizen: " + activeGpuName())
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Text("Rust ile Jetpack Compose tarzı, çok platformlu bir uygulama platformu: Linux, Windows, macOS, " +
+                                 "Android ve web; arayüzü Kotlin'in sözdizimiyle de yazılır. Apache 2.0 lisanslı.\n\n" +
+                                 "İçindekiler: Noto Sans fontları (SIL OFL 1.1), resimler (assets/images/NOTICE.txt). " +
+                                 "Lisans metinleri uygulamanın licenses klasöründe.\n\n" +
+                                 "Çizen: " + activeGpuName())
+                        // Its updates (kompoz-updater's ready-made card): the version, Check, the switch, and
+                        // Update once a newer release of KompozR is out.
+                        Spacer(Modifier.height(16.dp))
+                        AppUpdateCard(showReleaseNotes = false)
+                    }
                 })
         }
     }
@@ -320,6 +328,7 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
         // The showcase speaks Turkish, and so do the library's own texts in it (LocalStrings).
         CompositionLocalProvider(
             LocalStrings provides Strings.turkish(),
+            LocalAppUpdateManager provides updates,
             LocalShowRekompozitions provides showRekompozitions,
             LocalLayoutDirection provides (if (rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr),
             LocalPipVideo provides pipVideo,

@@ -535,6 +535,8 @@ fn the_menu_bar_runs_the_shell() {
     let f1 = KeyEvent::new(Key::F1, KeyEventType::KeyDown, KeyModifiers::default());
     assert!(request.menu_bar_key(&f1, true));
     rule.wait_for_idle();
+    // (stage 20) Its update card: the app's name and version (the manifest's), checked by hand only in a test.
+    rule.on_node_with_text(&format!("KompozR Showcase {}", env!("CARGO_PKG_VERSION"))).assert_exists();
     rule.on_node_with_text("Tamam").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text("Tamam").assert_does_not_exist();
