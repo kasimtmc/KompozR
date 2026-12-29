@@ -65,6 +65,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`secrets`](#secrets) | `kompoz-secrets` | `kompoz::secrets` | `dev.kompozr.secrets` |  |
 | [`datastore`](#datastore) | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`json`](#json) | `kompoz-json` | `kompoz::json` | `dev.kompozr.json` |  |
+| [`http`](#http) | `kompoz-http` | `kompoz::http` | `dev.kompozr.http` | `json` |
 | [`folder-watch`](#folder-watch) | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`storage-volumes`](#storage-volumes) | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`broadcast`](#broadcast) | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
@@ -1029,6 +1030,20 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - Rust `kompoz::json` · Kotlin `dev.kompozr.json`
 - **Counterpart:** kotlinx.serialization.json
 - **In `kompoz::prelude`:** these names: `Json`, `JsonArray`, `JsonArrayBuilder`, `JsonBuilder`, `JsonDecodingException`, `JsonElement`, `JsonNull`, `JsonObject`, `JsonObjectBuilder`, `JsonPrimitive`, `MutableJsonObject`, `Serializable`, `SerializationException`, `build_json_array`, `build_json_object`, `json_of`
+
+### `http`
+
+- **Turns on:** `json`
+
+#### kompoz-http
+
+*KompozR's HTTP client, Ktor's client API for KompozR apps, a KompozR library: HttpClient and its config, the plugins (HttpTimeout, ContentNegotiation with kompoz-json, UserAgent, DefaultRequest, HttpRequestRetry, HttpRedirect, Logging), request builders, HttpResponse and HttpStatement for streaming, ByteReadChannel, forms and multipart, Ktor's exceptions; engines: the platform's own client (the core HTTP layer: libcurl, WinHTTP, NSURLSession, Cronet's HttpEngine or HttpURLConnection), the web's fetch, and MockEngine for tests; HTTPS only unless asked*
+
+- Rust `kompoz::http` · Kotlin `dev.kompozr.http`
+- **Counterpart:** Ktor's client
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+- **Public submodules:** `engine` (`kompoz::http::engine`, `dev.kompozr.http.engine`); `plugins` (`kompoz::http::plugins`, in Kotlin its names are the package's)
+- **Web:** its JavaScript module `src/web/http.js`
 
 ### `folder-watch`
 

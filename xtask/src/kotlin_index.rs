@@ -142,6 +142,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-broadcast",
     // (stage 20: kotlinx.serialization.json's elements)
     "kompoz-json",
+    // (stage 20 H2: Ktor's HTTP client)
+    "kompoz-http",
     "kompoz-authentication",
     "kompoz-haptics",
     "kompoz-camera",

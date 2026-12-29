@@ -279,6 +279,9 @@ pub use kompoz_datastore as datastore;
 // (JSON: kotlinx.serialization.json's elements)
 #[cfg(feature = "json")]
 pub use kompoz_json as json;
+// (HTTP: Ktor's client; `kompoz::http::prelude::*` its names)
+#[cfg(feature = "http")]
+pub use kompoz_http as http;
 // (folders watched)
 #[cfg(feature = "folder-watch")]
 pub use kompoz_folder_watch as folder_watch;
@@ -370,6 +373,8 @@ kompoz_text::link_hyphenation_patterns!(kompoz_hyphenation_patterns);
 kompoz_platform::link_libraries!(kompoz_secrets);
 #[cfg(feature = "datastore")]
 kompoz_platform::link_libraries!(kompoz_datastore);
+#[cfg(feature = "http")]
+kompoz_platform::link_libraries!(kompoz_http);
 #[cfg(feature = "folder-watch")]
 kompoz_platform::link_libraries!(kompoz_folder_watch);
 #[cfg(feature = "storage-volumes")]

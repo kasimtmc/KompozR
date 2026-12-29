@@ -259,6 +259,21 @@ macro_rules! __kompoz_feature_haptics {
     };
 }
 
+#[cfg(feature = "http")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_http {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "http"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_http {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `http` library (feature `http` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "hyphenation-patterns")]
 #[doc(hidden)]
 #[macro_export]
