@@ -1,12 +1,15 @@
 //! libcurl on Linux, loaded at run time (where it isn't installed, requests fail with
 //! [`NoClient`](crate::http::HttpError::NoClient)): the core HTTP layer's client there ([`http`]: one easy transfer
-//! per hop). Its FFI — the library's table, the options' numbers, the easy handle — is the `ffi` module's (W1's
-//! WebSockets add theirs beside it).
+//! per hop) and the core's WebSockets' (`ws`: libcurl's WebSocket API, else KompozR's framing over its raw
+//! connection). Its FFI — the library's table, the options' numbers, the easy handle — is the `ffi` module's.
 
 mod ffi;
 mod http;
+mod ws;
 
 pub(crate) use http::execute;
+pub(crate) use ws::connect as ws_connect;
+pub use ws::{has_websocket_api, set_websocket_api};
 
 /// Whether libcurl can be had (why not if not): loaded (and initialized) once, when first asked or used.
 pub fn load() -> Result<(), String> {

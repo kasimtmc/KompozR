@@ -1,7 +1,9 @@
 //! libcurl, loaded at run time (`dlopen` of libcurl.so.4: a binary that runs where it isn't installed, its requests
 //! then failing with [`NoClient`](crate::http::HttpError::NoClient)): the functions used, looked up once, the
 //! options' and infos' numbers (curl.h's), and the easy handle and header list as owned values. The exchange made
-//! with them is the `http` module's.
+//! with them is the `http` module's; the WebSocket API's functions (`curl_ws_*`, libcurl 7.86 on, where it was built
+//! with it) and the raw connection's (`curl_easy_send`/`curl_easy_recv`) are looked up beside them, where they are
+//! there, for the `ws` module.
 
 #![allow(unsafe_code)]
 
@@ -30,6 +32,8 @@ pub(super) const E_RECV_ERROR: c_int = 56;
 pub(super) const E_PEER_FAILED_VERIFICATION: c_int = 60;
 pub(super) const E_BAD_CONTENT_ENCODING: c_int = 61;
 pub(super) const E_SSL_CACERT_BADFILE: c_int = 77;
+pub(super) const E_GOT_NOTHING: c_int = 52;
+pub(super) const E_AGAIN: c_int = 81;
 pub(super) const E_HTTP2_STREAM: c_int = 92;
 /// `CURL_GLOBAL_DEFAULT` (`CURL_GLOBAL_ALL`: SSL and Win32's sockets).
 const GLOBAL_DEFAULT: c_long = 3;
@@ -55,6 +59,8 @@ pub(super) const OPT_NOBODY: c_int = OPT_LONG + 44;
 pub(super) const OPT_UPLOAD: c_int = OPT_LONG + 46;
 pub(super) const OPT_POST: c_int = OPT_LONG + 47;
 pub(super) const OPT_FOLLOWLOCATION: c_int = OPT_LONG + 52;
+pub(super) const OPT_HTTPPROXYTUNNEL: c_int = OPT_LONG + 61;
+pub(super) const OPT_HTTP_VERSION: c_int = OPT_LONG + 84;
 pub(super) const OPT_XFERINFODATA: c_int = OPT_POINTER + 57;
 pub(super) const OPT_HEADERFUNCTION: c_int = OPT_FUNCTION + 79;
 pub(super) const OPT_HTTPGET: c_int = OPT_LONG + 80;
@@ -62,8 +68,13 @@ pub(super) const OPT_NOSIGNAL: c_int = OPT_LONG + 99;
 pub(super) const OPT_ACCEPT_ENCODING: c_int = OPT_POINTER + 102;
 pub(super) const OPT_INFILESIZE_LARGE: c_int = OPT_OFF_T + 115;
 pub(super) const OPT_POSTFIELDSIZE_LARGE: c_int = OPT_OFF_T + 120;
+pub(super) const OPT_CONNECT_ONLY: c_int = OPT_LONG + 141;
+pub(super) const OPT_TIMEOUT_MS: c_int = OPT_LONG + 155;
 pub(super) const OPT_CONNECTTIMEOUT_MS: c_int = OPT_LONG + 156;
 pub(super) const OPT_XFERINFOFUNCTION: c_int = OPT_FUNCTION + 219;
+pub(super) const OPT_PROTOCOLS_STR: c_int = OPT_POINTER + 318;
+/// `CURL_HTTP_VERSION_1_1` (`CURLOPT_HTTP_VERSION`'s): only HTTP/1.1 offered (TLS's ALPN too).
+pub(super) const HTTP_VERSION_1_1: c_long = 2;
 /// `CURL_ERROR_SIZE`: what `CURLOPT_ERRORBUFFER` writes at most.
 pub(super) const ERROR_SIZE: usize = 256;
 /// `CURL_READFUNC_ABORT`: what a read callback returns to fail the transfer.
@@ -73,6 +84,17 @@ pub(super) const READFUNC_ABORT: usize = 0x1000_0000;
 pub(super) const INFO_RESPONSE_CODE: c_int = 0x0020_0000 + 2;
 pub(super) const INFO_CONNECT_TIME: c_int = 0x0030_0000 + 5;
 pub(super) const INFO_APPCONNECT_TIME: c_int = 0x0030_0000 + 33;
+/// `CURLINFO_LASTSOCKET` (`CURLINFO_LONG + 29`) and `CURLINFO_ACTIVESOCKET` (`CURLINFO_SOCKET + 44`, 7.45 on): the
+/// connection's socket.
+pub(super) const INFO_LASTSOCKET: c_int = 0x0020_0000 + 29;
+pub(super) const INFO_ACTIVESOCKET: c_int = 0x0050_0000 + 44;
+/// `curl_ws_frame`'s flags (websockets.h).
+pub(super) const WS_TEXT: c_int = 1 << 0;
+pub(super) const WS_BINARY: c_int = 1 << 1;
+pub(super) const WS_CONT: c_int = 1 << 2;
+pub(super) const WS_CLOSE: c_int = 1 << 3;
+pub(super) const WS_PING: c_int = 1 << 4;
+pub(super) const WS_PONG: c_int = 1 << 6;
 /// `curl_version_info_data`'s `features` bits: HTTP/2 and HTTP/3 built in.
 const VERSION_HTTP2: c_int = 1 << 16;
 const VERSION_HTTP3: c_int = 1 << 25;
@@ -92,6 +114,33 @@ struct VersionInfo {
     version_num: c_uint,
     host: *const c_char,
     features: c_int,
+    ssl_version: *const c_char,
+    ssl_version_num: c_long,
+    libz_version: *const c_char,
+    /// The protocols it was built with: a null-terminated array of names.
+    protocols: *const *const c_char,
+}
+
+/// `struct curl_ws_frame` (websockets.h; age 0).
+#[repr(C)]
+pub(super) struct WsFrame {
+    pub age: c_int,
+    pub flags: c_int,
+    pub offset: OffT,
+    pub bytesleft: OffT,
+    pub len: usize,
+}
+
+/// The WebSocket API (libcurl 7.86 on, where it was built with it).
+pub(super) struct WsFunctions {
+    pub recv: unsafe extern "C" fn(Ptr, *mut c_void, usize, *mut usize, *mut *const WsFrame) -> c_int,
+    pub send: unsafe extern "C" fn(Ptr, *const c_void, usize, *mut usize, OffT, c_uint) -> c_int,
+}
+
+/// A connection's raw bytes after `CURLOPT_CONNECT_ONLY` (libcurl 7.18 on).
+pub(super) struct RawFunctions {
+    pub send: unsafe extern "C" fn(Ptr, *const c_void, usize, *mut usize) -> c_int,
+    pub recv: unsafe extern "C" fn(Ptr, *mut c_void, usize, *mut usize) -> c_int,
 }
 
 /// The functions used, looked up once.
@@ -116,6 +165,10 @@ pub(super) struct Lib {
     pub version: String,
     pub http2: bool,
     pub http3: bool,
+    /// The WebSocket API, where libcurl has it (exported, and `ws` among the protocols it was built with).
+    pub ws: Option<WsFunctions>,
+    /// The raw connection's calls.
+    pub raw: Option<RawFunctions>,
     _library: Library,
 }
 
@@ -128,6 +181,15 @@ unsafe fn function<F: Copy>(library: &Library, name: &CStr) -> Result<F, String>
     debug_assert_eq!(std::mem::size_of::<F>(), std::mem::size_of::<*mut c_void>());
     // SAFETY: the caller says `F` is the symbol's signature, a function pointer as big as `p`.
     Ok(unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) })
+}
+
+/// Looks `name` up in `library` as a function pointer of type `F`, if it is there.
+///
+/// # Safety
+/// As [`function`]'s.
+unsafe fn optional<F: Copy>(library: &Library, name: &CStr) -> Option<F> {
+    // SAFETY: the caller's.
+    unsafe { function(library, name) }.ok()
 }
 
 impl Lib {
@@ -158,19 +220,41 @@ impl Lib {
         }
         // SAFETY: curl_version_info returns a pointer to a static struct of libcurl's (CURLVERSION_FIRST: 0), whose
         // first fields are `VersionInfo`'s; its version string is static and NUL-terminated.
-        let (version, features) = unsafe {
+        // Its protocols' names likewise: static, NUL-terminated, the array ended by a null.
+        let (version, features, protocols) = unsafe {
             let info = (f.version_info)(0);
             if info.is_null() || (*info).version.is_null() {
-                (String::new(), 0)
+                (String::new(), 0, Vec::new())
             } else {
-                (CStr::from_ptr((*info).version).to_string_lossy().into_owned(), (*info).features)
+                let mut protocols = Vec::new();
+                let mut p = (*info).protocols;
+                while !p.is_null() && !(*p).is_null() {
+                    protocols.push(CStr::from_ptr(*p).to_string_lossy().into_owned());
+                    p = p.add(1);
+                }
+                (CStr::from_ptr((*info).version).to_string_lossy().into_owned(), (*info).features, protocols)
             }
+        };
+        // SAFETY: each type is websockets.h's or easy.h's signature of its symbol, as `WsFunctions` and
+        // `RawFunctions` declare them (CURLcode an int, curl_off_t 64 bits, the flags an unsigned int).
+        let (ws, raw) = unsafe {
+            let ws = match (optional(l, c"curl_ws_recv"), optional(l, c"curl_ws_send")) {
+                (Some(recv), Some(send)) if protocols.iter().any(|p| p == "ws") => Some(WsFunctions { recv, send }),
+                _ => None,
+            };
+            let raw = match (optional(l, c"curl_easy_send"), optional(l, c"curl_easy_recv")) {
+                (Some(send), Some(recv)) => Some(RawFunctions { send, recv }),
+                _ => None,
+            };
+            (ws, raw)
         };
         Ok(Lib {
             f,
             version,
             http2: features & VERSION_HTTP2 != 0,
             http3: features & VERSION_HTTP3 != 0,
+            ws,
+            raw,
             _library: library,
         })
     }
@@ -248,6 +332,18 @@ impl<'a> Easy<'a> {
         // SAFETY: a CURLINFO_LONG info writes a `long` through the pointer, which points at `value`.
         let code = unsafe { (self.lib.f.easy_getinfo)(self.raw, info, &raw mut value) };
         (code == OK).then_some(value)
+    }
+
+    /// The connection's socket (`CURLINFO_ACTIVESOCKET`, else `CURLINFO_LASTSOCKET` on a libcurl before 7.45).
+    pub fn info_socket(&self) -> Option<c_int> {
+        // (curl_socket_t is an int on Linux)
+        let mut socket: c_int = -1;
+        // SAFETY: CURLINFO_ACTIVESOCKET writes a curl_socket_t through the pointer, which points at `socket`.
+        let code = unsafe { (self.lib.f.easy_getinfo)(self.raw, INFO_ACTIVESOCKET, &raw mut socket) };
+        if code == OK && socket >= 0 {
+            return Some(socket);
+        }
+        self.info_long(INFO_LASTSOCKET).and_then(|s| c_int::try_from(s).ok()).filter(|&s| s >= 0)
     }
 
     /// A `double` info of the transfer.
