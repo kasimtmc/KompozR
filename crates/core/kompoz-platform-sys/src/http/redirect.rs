@@ -220,3 +220,72 @@ pub fn follow(
         }
     }
 }
+
+/// What the clients whose answer is read on as it is wanted share (WinHTTP's and Android's `open`: the media
+/// player's ranged source): `request` sent hop by hop through `start` (its head received, its body left to read),
+/// each redirect followed by [`next`]'s rules while `follow_redirects` says so, the whole exchange's time shared by
+/// the hops. A body of bytes only: a stream can't be sent again.
+#[cfg_attr(not(any(windows, target_os = "android")), allow(dead_code))]
+pub fn open<R>(
+    request: HttpRequest<'_>,
+    start: &mut dyn FnMut(HttpRequest<'_>) -> Result<(R, HttpHead), HttpError>,
+) -> Result<(R, HttpHead), HttpError> {
+    let bytes = match request.body {
+        HttpRequestBody::None => None,
+        HttpRequestBody::Bytes(b) => Some(b),
+        HttpRequestBody::Stream { .. } => {
+            return Err(HttpError::Other("an answer read as it is wanted is asked for with a body of bytes".into()));
+        }
+    };
+    let deadline = request.request_timeout.map(|t| Instant::now() + t);
+    let mut headers = request.headers.to_vec();
+    let mut url = request.url.to_string();
+    let mut method = request.method.clone();
+    let mut has_body = bytes.is_some();
+    let mut followed = 0;
+    loop {
+        let left = match deadline {
+            Some(d) => match d.saturating_duration_since(Instant::now()) {
+                left if left.is_zero() => return Err(HttpError::RequestTimeout),
+                left => Some(left),
+            },
+            None => None,
+        };
+        let hop = HttpRequest {
+            method: method.clone(),
+            url: &url,
+            headers: &headers,
+            body: match (has_body, bytes) {
+                (true, Some(b)) => HttpRequestBody::Bytes(b),
+                _ => HttpRequestBody::None,
+            },
+            https_only: request.https_only,
+            follow_redirects: false,
+            max_redirects: 0,
+            connect_timeout: request.connect_timeout,
+            socket_timeout: request.socket_timeout,
+            request_timeout: left,
+        };
+        let (answer, head) = start(hop)?;
+        let hop = if request.follow_redirects {
+            next(
+                &url,
+                &method,
+                head.status,
+                head.header("location"),
+                request.https_only,
+                followed,
+                request.max_redirects,
+            )?
+        } else {
+            None
+        };
+        let Some(hop) = hop else { return Ok((answer, head)) };
+        drop(answer);
+        headers = headers_after(&headers, &hop);
+        has_body &= !hop.drop_body;
+        followed += 1;
+        url = hop.url;
+        method = hop.method;
+    }
+}

@@ -595,59 +595,12 @@ impl HttpExchange for Quiet {
 /// head received: the answer to read on as it is wanted (the media player's source, read by ranges).
 pub fn open(request: HttpRequest<'_>) -> Result<Response, HttpError> {
     url::check(request.url, request.https_only)?;
-    if matches!(request.body, HttpRequestBody::Stream { .. }) {
-        return Err(HttpError::Other("open reads an answer as it is wanted: its request's body is bytes".into()));
-    }
     let session = session(&user_agent(request.headers))?;
-    let bytes = match request.body {
-        HttpRequestBody::Bytes(b) => Some(b),
-        _ => None,
-    };
-    let mut headers = request.headers.to_vec();
-    let mut url = request.url.to_string();
-    let mut method = request.method.clone();
-    let mut has_body = bytes.is_some();
-    let mut followed = 0;
-    loop {
-        let hop = HttpRequest {
-            method: method.clone(),
-            url: &url,
-            headers: &headers,
-            body: match (has_body, bytes) {
-                (true, Some(b)) => HttpRequestBody::Bytes(b),
-                _ => HttpRequestBody::None,
-            },
-            https_only: request.https_only,
-            follow_redirects: false,
-            max_redirects: 0,
-            connect_timeout: request.connect_timeout,
-            socket_timeout: request.socket_timeout,
-            request_timeout: request.request_timeout,
-        };
+    let ((r, no_body), head) = redirect::open(request, &mut |hop| {
         let (r, head, no_body) = start(&session, hop, &mut Quiet)?;
-        let next = if request.follow_redirects {
-            redirect::next(
-                &url,
-                &method,
-                head.status,
-                head.header("location"),
-                request.https_only,
-                followed,
-                request.max_redirects,
-            )?
-        } else {
-            None
-        };
-        let Some(next) = next else {
-            return Ok(Response { head, request: r, no_body, _session: session });
-        };
-        drop(r);
-        headers = redirect::headers_after(&headers, &next);
-        has_body &= !next.drop_body;
-        followed += 1;
-        url = next.url;
-        method = next.method;
-    }
+        Ok(((r, no_body), head))
+    })?;
+    Ok(Response { head, request: r, no_body, _session: session })
 }
 
 /// What WinHTTP here can do.

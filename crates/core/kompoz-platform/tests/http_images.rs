@@ -1,8 +1,8 @@
-//! Images from http URLs through libcurl (the core HTTP layer's client on Linux), against a tiny HTTP server of the test's own
-//! on 127.0.0.1 (no network, no TLS): a PNG, redirects followed, errors (404, 500, refused) giving nothing, a slow
-//! body waited for, what was downloaded kept in the disk cache (only what decodes) and served from it, and a stalled
-//! download given up as the app quits. Skipped where libcurl can't be loaded, unless `KOMPOZ_CURL_REQUIRED=1`. One
-//! thread, in sequence (the loader's state is the process's).
+//! Images from http URLs through libcurl (the core HTTP layer's client on Linux), against a tiny HTTP server of the
+//! test's own on 127.0.0.1 (no network, no TLS): a PNG, redirects followed, errors (404, 500, refused) giving nothing,
+//! a slow body waited for, what was downloaded kept in the disk cache (only what decodes) and served from it, and a
+//! stalled download given up as the app quits. Skipped where libcurl can't be loaded, unless `KOMPOZ_CURL_REQUIRED=1`.
+//! One thread, in sequence (the loader's state is the process's).
 
 #[cfg(target_os = "linux")]
 mod linux {

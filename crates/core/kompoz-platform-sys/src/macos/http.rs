@@ -146,7 +146,13 @@ define_class!(
         }
 
         #[unsafe(method(URLSession:dataTask:didReceiveResponse:completionHandler:))]
-        fn answered(&self, _session: &AnyObject, _task: &AnyObject, response: &AnyObject, handler: &Block<dyn Fn(isize)>) {
+        fn answered(
+            &self,
+            _session: &AnyObject,
+            _task: &AnyObject,
+            response: &AnyObject,
+            handler: &Block<dyn Fn(isize)>,
+        ) {
             // SAFETY: an http(s) task's response: an NSHTTPURLResponse.
             let head = unsafe { head_of(response, &self.ivars().url) };
             let _ = self.ivars().events.send(Event::Head(head));

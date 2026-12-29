@@ -12,19 +12,22 @@
 //! - [`loaded`]: the dynamic libraries the process has loaded (`KOMPOZ_INFO=1`'s list).
 //! - [`bundle_wire`]: how an Android `Bundle` crosses JNI as bytes (an intent's extras, a broadcast's result, a
 //!   content provider's call), read and written on every host.
-//! - [`http`]: the app's HTTP client (the platform's own: libcurl, WinHTTP, HttpURLConnection).
+//! - [`http`]: the core HTTP layer (`http_execute`: any method, headers, a body sent and received as it goes,
+//!   timeouts, cancel, redirects by KompozR's own rules, HTTPS only unless a request opts in) over the platform's own
+//!   client — libcurl, WinHTTP, `NSURLSession`, Cronet's `HttpEngine` or HttpURLConnection —, and the image loader's
+//!   `http_get` on it.
 //! - `unix` (Linux, Android): eventfds, timerfds, `poll`, the monotonic clock, pipes, `dlopen`, inotify; the waker
 //!   an eventfd makes.
 //! - `linux`: memfds, mappings, signals and V4L2 on top of `unix`'s (`linux::sys`), KompozR's own D-Bus client
 //!   (`linux::dbus`), libcurl (`linux::curl`).
 //! - `windows`: the Win32 helpers (wide strings, errors, a panic caught at a callback, Wine) and WinHTTP.
-//! - `macos`: the catch of Objective-C exceptions before they reach Rust.
+//! - `macos`: the catch of Objective-C exceptions before they reach Rust, `NSURLSession` (`macos::http`).
 //! - `android`: JNI (`android::jni`), the NDK's log and API level (`android::ndk`), the process's VM, the natives'
-//!   guard, KompozContent's HTTP and `content://` reads (`android::content`).
+//!   guard, KompozContent's `content://` reads (`android::content`), KompozHttp (`android::http`).
 //!
 //! `unsafe` code is confined to the FFI modules (`dl`, `unix::sys`, `linux::sys`, `linux::curl`'s `ffi`, `windows::sys`,
-//! `windows::http`, `macos::exception`, `macos::sys`, `android::jni`, `android::ndk`), each block with a `// SAFETY:`
-//! comment; everything else is safe.
+//! `windows::http`, `macos::exception`, `macos::sys`, `macos::http`, `android::jni`, `android::ndk`), each block with a
+//! `// SAFETY:` comment; everything else is safe.
 
 #![deny(unsafe_code, unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 
