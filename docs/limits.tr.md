@@ -1609,6 +1609,8 @@ Android telefon).
 - Ping'ler: bir ping aralığı verilmişse KompozR onları gönderir, pong yanıtı pong süresi içinde gelmezse (verilmemişse
   15 sn) bağlantıyı düşürür. WinHTTP o aralıkta kendi canlı tutma ping'lerini gönderir (en az 15 sn), pong süresi
   yoktur.
+- Windows: WinHTTP sunucunun çerçevelerini kendisi denetler (bir metnin UTF-8'i de); onları bozan bir sunucu bağlantıyı
+  `WsError::Protocol` ile düşürür, hâlâ gidebiliyorsa kapatma çerçevesi bir protokol hatasınınkidir (1002).
 - macOS: 101'in başlıkları `NSURLSession`'ın sözlüğüdür (bir HTTP yanıtınınki gibi); protokolü bozan bir sunucu,
   bağlantı koptu diye söylenir (oturum neyi bozduğunu söylemez). Uygulamanın kapatması, bağlantıyı kapatma çerçevesi
   giderken bitirir (`cancelWithCloseCode:reason:` görevi bitirir), sunucunun yanıtı geldiğinde değil.

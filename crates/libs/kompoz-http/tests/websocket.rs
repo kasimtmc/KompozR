@@ -549,7 +549,10 @@ fn platform_cases(through: &str) {
     assert_eq!(reason, Some(CloseReason::new(CloseReasonCodes::NORMAL, "bye")));
     let echo = seen.ended("GET /echo ");
     assert!(echo.head.contains("Sec-WebSocket-Protocol: chat, superchat\r\n"), "{}", echo.head);
-    assert!(echo.frames.iter().any(|(o, _)| *o == Opcode::Ping), "no ping was sent: {:?}", echo.frames);
+    // (WinHTTP has no ping of the app's: its own keep-alive comes every 15 s at the most often)
+    if !cfg!(windows) {
+        assert!(echo.frames.iter().any(|(o, _)| *o == Opcode::Ping), "no ping was sent: {:?}", echo.frames);
+    }
     assert_eq!(
         echo.frames.last().map(|(o, p)| (*o, p.clone())),
         Some((Opcode::Close, vec![0x03, 0xE8, b'b', b'y', b'e']))

@@ -1526,6 +1526,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - Pings: with a ping interval KompozR sends them and fails the connection when a pong doesn't come within the pong
   timeout (15 s unless set). WinHTTP sends its own keep-alive pings at that interval (at least 15 s) and has no pong
   timeout.
+- Windows: WinHTTP checks the server's frames itself (a text's UTF-8 among them); a server breaking them fails the
+  connection with `WsError::Protocol`, its close frame a protocol error's (1002) where one still goes.
 - macOS: the 101's headers are `NSURLSession`'s dictionary (as an HTTP response's); a server breaking the protocol is
   told as the connection lost (the session doesn't say what it broke). The app's close ends the connection as its close
   frame goes (`cancelWithCloseCode:reason:` ends the task), not once the server's answer has come.

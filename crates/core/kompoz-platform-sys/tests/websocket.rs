@@ -357,7 +357,16 @@ fn a_broken_server_and_the_size_limit(server: &Server, ours: bool) {
     let e = ws.receive().unwrap_err();
     drop(ws);
     let closes = server.ended("/bad-utf8").closes();
-    if ours {
+    if ours && cfg!(windows) && !wine() {
+        // (Windows' WinHTTP checks a text's UTF-8 itself and fails the connection: a broken protocol all the same,
+        // its close frame, if one goes, ours (a protocol error) or WinHTTP's (an inconsistent text))
+        assert!(matches!(e, WsError::Protocol(_)), "{e}");
+        assert!(closes.len() <= 1, "{closes:?}");
+        for close in &closes {
+            let code = frame::parse_close(close).unwrap().code;
+            assert!(matches!(code, Some(codes::PROTOCOL_ERROR | codes::NOT_CONSISTENT)), "{code:?}");
+        }
+    } else if ours {
         assert!(matches!(e, WsError::Protocol(_)), "{e}");
         assert_eq!(closes.len(), 1);
         assert_eq!(frame::parse_close(&closes[0]).unwrap().code, Some(codes::NOT_CONSISTENT));

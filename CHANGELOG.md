@@ -20,7 +20,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   and a WebSocket close that ends the connection as its close frame goes are in the limits. The WebSocket tests read
   what their servers saw once the server is done with the connection (no fixed waits).
 - Windows: a WebSocket's close with no reason is sent (WinHTTP was given an empty reason by a dangling pointer, and
-  a refused close now fails instead of waiting for an answer that can't come).
+  a refused close now fails instead of waiting for an answer that can't come). A server breaking the frames, which
+  WinHTTP checks itself (`ERROR_WINHTTP_INVALID_SERVER_RESPONSE`, a text's bad UTF-8 among them), fails the
+  connection as a broken protocol (`WsError::Protocol`), not as a connection lost.
 - kompoz-updater's tests run on Windows too: the restart's program is the test program itself (no `/bin/sh`), the
   Linux rows' paths are read as Linux's on any host. Clippy 1.101's `unnecessary_box_pin` in kompoz-http's tests.
 

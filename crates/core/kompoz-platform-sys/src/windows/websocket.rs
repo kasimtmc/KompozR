@@ -59,6 +59,18 @@ const CLOSING_WAIT: Duration = Duration::from_secs(2);
 const WSAECONNREFUSED: u32 = 10061;
 /// `ERROR_IO_PENDING`: an asynchronous handle's call begun, its completion a callback's.
 const ERROR_IO_PENDING: u32 = 997;
+/// `ERROR_WINHTTP_INVALID_SERVER_RESPONSE`: Windows' WinHTTP checks the server's frames itself (a text's UTF-8
+/// among them) and refuses the next receive with it where they broke the protocol. (A receive's completion failing
+/// with it is a connection lost: Wine's WinHTTP tells a dropped connection so.)
+const ERROR_WINHTTP_INVALID_SERVER_RESPONSE: u32 = 12152;
+
+/// A receive refused with `code` as a broken protocol, if WinHTTP told it so.
+fn broken_by_server(code: u32) -> Option<Violation> {
+    (code == ERROR_WINHTTP_INVALID_SERVER_RESPONSE).then(|| Violation {
+        code: codes::PROTOCOL_ERROR,
+        why: format!("the server broke the WebSocket protocol (WinHTTP error {code})"),
+    })
+}
 
 /// A close's reason as WinHTTP takes it: none (a null pointer, length 0) where it is empty, not a dangling pointer
 /// of an empty buffer.
@@ -309,11 +321,12 @@ impl WinWs {
 
     /// Fails the connection for `v` (its close frame sent first).
     fn fail(&self, v: Violation) -> WsError {
-        // (refused, it isn't waited for: the handle is closed all the same)
-        let _ = self.shutdown(v.code, &v.why);
-        // (the close frame given a moment to go before the handle is closed)
-        let closes = self.closes.lock().unwrap_or_else(|e| e.into_inner());
-        let _ = closes.recv_timeout(Duration::from_millis(500));
+        // (the close frame given a moment to go before the handle is closed; refused, as where WinHTTP failed the
+        // connection itself, nothing is waited for: the handle is closed all the same)
+        if self.shutdown(v.code, &v.why).is_ok() {
+            let closes = self.closes.lock().unwrap_or_else(|e| e.into_inner());
+            let _ = closes.recv_timeout(Duration::from_millis(500));
+        }
         self.end();
         if v.code == codes::TOO_BIG { WsError::TooBig(self.max_message) } else { WsError::Protocol(v.why) }
     }
@@ -452,6 +465,9 @@ impl Transport for WinWs {
                     )
                 };
                 if code != 0 {
+                    if let Some(v) = broken_by_server(code).filter(|_| !self.aborted.load(Ordering::SeqCst)) {
+                        return Err(self.fail(v));
+                    }
                     self.end();
                     return Err(if self.aborted.load(Ordering::SeqCst) {
                         WsError::Cancelled
