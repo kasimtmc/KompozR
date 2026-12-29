@@ -24,6 +24,12 @@ pub use kompoz_media_effect::Contrast;
 #[cfg(not(feature = "media"))]
 #[allow(deprecated)]
 pub use crate::__unavailable::Contrast;
+#[cfg(feature = "webview")]
+#[allow(deprecated)]
+pub use kompoz_webview::Cookie;
+#[cfg(not(feature = "webview"))]
+#[allow(deprecated)]
+pub use crate::__unavailable::Cookie;
 #[allow(deprecated)]
 pub use kompoz_foundation::prelude::DecorationBox;
 #[cfg(feature = "media")]

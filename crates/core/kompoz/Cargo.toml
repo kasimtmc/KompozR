@@ -151,15 +151,17 @@ broadcast = ["dep:kompoz-broadcast"]
 authentication = ["dep:kompoz-authentication"]
 haptics = ["dep:kompoz-haptics"]
 # (stage 20) The app's settings and data kept in files: Jetpack DataStore (Preferences DataStore, a typed DataStore<T>);
-# `datastore-serde` its JSON serializer of serde's types (serde, serde_json)
-datastore = ["dep:kompoz-datastore"]
+# `datastore-serde` its JSON serializer of serde's types (serde, serde_json); with `http` too, kompoz-http's
+# PersistentCookiesStorage (its cookies kept in a Preferences DataStore)
+datastore = ["dep:kompoz-datastore", "kompoz-http?/persistent-cookies"]
 datastore-serde = ["datastore", "kompoz-datastore/serde"]
 # (stage 20) JSON: kotlinx.serialization.json's elements (Json.parseToJsonElement, JsonObject, buildJsonObject …);
 # `json-serde` an element as a serde value and back
 json = ["dep:kompoz-json"]
 json-serde = ["json", "kompoz-json/serde"]
 # (stage 20 H2) HTTP: Ktor's client (HttpClient, its plugins, the platform's own client underneath, fetch on the web,
-# MockEngine for tests); its ContentNegotiation's JSON is kompoz-json's
+# MockEngine for tests, HttpCookies and Auth); its ContentNegotiation's JSON is kompoz-json's; with `datastore` too,
+# its PersistentCookiesStorage
 http = ["dep:kompoz-http", "json"]
 # (stage 20) Sound played as it is written: Android's AudioTrack (streaming), AudioFormat, AudioAttributes
 audio = ["dep:kompoz-audio"]
