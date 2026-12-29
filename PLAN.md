@@ -362,7 +362,9 @@ resim önbelleği, panoda kes/kopyala ayrımı (`x-special/gnome-copied-files`),
 Android'de SAF'ta dosya tanıtıcısıyla ve akışla okuma/yazma, yeniden adlandırma, kopyalama ve taşıma, çoklu paylaşım
 (`ACTION_SEND_MULTIPLE`), tür seçimli ve seçicili "birlikte aç", `MediaScannerConnection.scanFile`, uzun işlerde
 `PARTIAL_WAKE_LOCK`, APK bilgisi, simgesi ve kurulumu, `GET_CONTENT`/`OPEN_DOCUMENT` isteklerine yanıt, ana ekran
-kısayolu. *Ses:* AndroidX'siz Android medya oturumu (platform `MediaSession`, `Notification.MediaStyle`,
+kısayolu. *Arşiv* (kullanıcının kararı, 2026-12-30; Raf'ın isteği; Raf o zamana dek saf Rust crate'leriyle
+yazar, kütüphane gelince ona geçer): kendi arşiv kütüphanemiz — zip ve tar.gz/xz/zst oluşturma ve açma, içeriği
+klasör gibi listeleme, ilerleme ve iptal; her biçim ayrı özellik, yalnız ekleyen derler. *Ses:* AndroidX'siz Android medya oturumu (platform `MediaSession`, `Notification.MediaStyle`,
 `mediaPlayback` ön plan hizmeti, kulaklık ve Bluetooth tuşları, kilit ekranı) KompozR'ın kendi MediaCodec motoru için;
 Android'in MediaCodec motorunda ve Linux'ta örnek düzeyinde gerçek boşluksuz geçiş (LAME/Xing gecikme ve dolgu, MP4
 iTunSMPB ve düzenleme listesi) ve isteğe bağlı çapraz geçiş; (ses etiketi okuyucusu yazmasıyla birlikte 20. aşamaya
