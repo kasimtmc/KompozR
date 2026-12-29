@@ -1,0 +1,47 @@
+[package]
+name = "kompoz-http"
+description = "KompozR's HTTP client, Ktor's client API for KompozR apps, a KompozR library: HttpClient and its config, the plugins (HttpTimeout, ContentNegotiation with kompoz-json, UserAgent, DefaultRequest, HttpRequestRetry, HttpRedirect, Logging), request builders, HttpResponse and HttpStatement for streaming, ByteReadChannel, forms and multipart, Ktor's exceptions; engines: the platform's own client (the core HTTP layer: libcurl, WinHTTP, NSURLSession, Cronet's HttpEngine or HttpURLConnection), the web's fetch, and MockEngine for tests; HTTPS only unless asked"
+version = "0.5.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.5.0"
+
+# The web's engine (fetch, with an AbortController): a part of the page's glue as the library is linked.
+[package.metadata.kompoz.web]
+module = "src/web/http.js"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (the coroutines' clock: HttpRequestRetry's delays and the request timeout of engines that don't keep it, on the
+# dispatcher's time — a test's virtual one)
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.5.0" }
+# (the core HTTP layer, `http_execute`: the platform's engine; the log, Logging's)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.5.0" }
+# (Kotlin's exceptions the Kotlin syntax throws: Ktor's)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.5.0" }
+# (ContentNegotiation's JSON: kotlinx.serialization's, `body::<T>()` and `set_body(value)` of `#[derive(Serializable)]`
+# types)
+kompoz-json = { path = "../kompoz-json", version = "0.5.0" }
+
+# The web's engine: fetch through http.js, its answers as the page's records (the platform's loop hands them over).
+[target.'cfg(target_family = "wasm")'.dependencies]
+kompoz-web = { path = "../../core/kompoz-web", version = "0.5.0" }
+kompoz-platform = { path = "../../core/kompoz-platform", version = "0.5.0", default-features = false, features = ["platform"] }
+
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
+# The client against MockEngine (no network): builders, DefaultRequest, expect_success, the exceptions,
+# ContentNegotiation both ways, forms and multipart as Ktor writes them, HttpRequestRetry's delays on virtual time,
+# onDownload, the channel's backpressure, cancellation; and the platform's engine against a server of the test's own
+# on 127.0.0.1.
+[[test]]
+name = "client"
+harness = false

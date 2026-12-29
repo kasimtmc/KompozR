@@ -1,0 +1,79 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
+# :N where a trailing closure goes to the parameter N, one before the last.
+# <scope> <kind> <name> <parameters> <owner>
+* super Body - IntoBody
+* super ByteArrayContent - IntoBody
+* super ByteReadChannel - IntoBody
+* super ByteReadChannel - MockContent
+* super ContentNegotiation - HttpClientPlugin
+* super DefaultLogger - Logger
+* super DefaultRequest - HttpClientPlugin
+* super EmptyLogger - Logger
+* super FetchEngine - HttpClientEngine
+* super FormDataContent - IntoBody
+* super HttpCallValidator - HttpClientPlugin
+* super HttpRedirect - HttpClientPlugin
+* super HttpRequestRetry - HttpClientPlugin
+* super HttpTimeout - HttpClientPlugin
+* super LocalFileContent - IntoBody
+* super Logging - HttpClientPlugin
+* super MockEngine - HttpClientEngine
+* super MultiPartFormDataContent - IntoBody
+* super OutgoingContent - IntoBody
+* super PlatformEngine - HttpClientEngine
+* super SimpleLogger - Logger
+* super String - MockContent
+* super String - UrlArg
+* super TextContent - IntoBody
+* super Url - UrlArg
+* super UserAgent - HttpClientPlugin
+* method-lambdas add_handler 1/0:handler:S1 crates/libs/kompoz-http/src/engine/mock.rs MockEngineConfig
+* method-lambdas apply 1/0:block:F1 crates/libs/kompoz-http/src/plugins/default_request.rs DefaultRequestConfig
+* method-lambdas apply 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpRequestBuilder
+* method-lambdas apply 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpStatement
+* method-lambdas compute_if_absent 2/1:make:v0 crates/libs/kompoz-http/src/attributes.rs Attributes
+* method-lambdas config 1/0:block:f1 crates/libs/kompoz-http/src/engine/mock.rs MockEngine
+* method-lambdas default_request 1/0:block:F1 crates/libs/kompoz-http/src/client.rs HttpClientConfig
+* method-lambdas delay 1/0:block:S1 crates/libs/kompoz-http/src/plugins/retry.rs HttpRequestRetryConfig
+* method-lambdas delay_millis 2/1:block:V1 crates/libs/kompoz-http/src/plugins/retry.rs HttpRequestRetryConfig
+* method-lambdas execute 1/0:block:s1 crates/libs/kompoz-http/src/request.rs HttpStatement
+* method-lambdas filter 1/0:predicate:V1 crates/libs/kompoz-http/src/plugins/logging.rs LoggingConfig
+* lambdas form_data 1/0:builder:f1 crates/libs/kompoz-http/src/forms.rs
+* method-lambdas handle_response_exception_with_request 1/0:block:S2 crates/libs/kompoz-http/src/plugins/validator.rs HttpCallValidatorConfig
+* lambdas headers 1/0:builder:f1 crates/libs/kompoz-http/src/headers.rs
+* method-lambdas headers 1/0:block:f1 crates/libs/kompoz-http/src/plugins/default_request.rs DefaultRequestBuilder
+* method-lambdas headers 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpRequestBuilder
+* method-lambdas http_response_validator 1/0:block:f1 crates/libs/kompoz-http/src/plugins/validator.rs HttpClientConfig
+* method-lambdas install 2/1:configure:f1 crates/libs/kompoz-http/src/client.rs HttpClientConfig
+* method-lambdas modify_request 1/0:block:F1 crates/libs/kompoz-http/src/plugins/retry.rs HttpRequestRetryConfig
+* method-lambdas new 1/0:block:f1 crates/libs/kompoz-http/src/client.rs HttpClient
+* method-lambdas new 1/0:handler:S1 crates/libs/kompoz-http/src/engine/mock.rs MockEngine
+* method-lambdas new 2/1:open:V0 crates/libs/kompoz-http/src/forms.rs InputProvider
+* method-lambdas on_call_failure 1/0:hook:S2 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas on_cancel 1/0:listener:F0 crates/libs/kompoz-http/src/request.rs CancelToken
+* method-lambdas on_close 1/0:hook:F0 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas on_download 1/0:listener:F2 crates/libs/kompoz-http/src/request.rs HttpRequestBuilder
+* method-lambdas on_download 1/0:listener:F2 crates/libs/kompoz-http/src/request.rs HttpStatement
+* method-lambdas on_request 2/1:hook:S2 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas on_request_data 1/0:hook:V2 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas on_response 1/0:hook:S1 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas on_send 1/0:hook:S2 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas on_send_monitoring 1/0:hook:S2 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas on_upload 1/0:listener:F2 crates/libs/kompoz-http/src/request.rs HttpRequestBuilder
+* method-lambdas on_upload 1/0:listener:F2 crates/libs/kompoz-http/src/request.rs HttpStatement
+* lambdas parameters 1/0:builder:f1 crates/libs/kompoz-http/src/headers.rs
+* method-lambdas retry 1/0:block:f1 crates/libs/kompoz-http/src/plugins/retry.rs HttpRequestBuilder
+* method-lambdas retry_if 2/1:block:V2 crates/libs/kompoz-http/src/plugins/retry.rs HttpRequestRetryConfig
+* method-lambdas retry_on_exception_if 2/1:block:V2 crates/libs/kompoz-http/src/plugins/retry.rs HttpRequestRetryConfig
+* method-lambdas sanitize_header 2/1:predicate:V1 crates/libs/kompoz-http/src/plugins/logging.rs LoggingConfig
+* method-lambdas timeout 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpRequestBuilder
+* method-lambdas timeout 1/0:block:f1 crates/libs/kompoz-http/src/request.rs HttpStatement
+* method-lambdas transform_request_body 1/0:hook:V2 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas transform_response_body 1/0:hook:V3 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas url_with 1/0:block:f1 crates/libs/kompoz-http/src/plugins/default_request.rs DefaultRequestBuilder
+* method-lambdas validate_response 1/0:block:S1 crates/libs/kompoz-http/src/plugins/validator.rs HttpCallValidatorConfig
+* method-lambdas validate_response 1/0:hook:S1 crates/libs/kompoz-http/src/plugin.rs PluginInstaller
+* method-lambdas with_engine 2/1:block:f1 crates/libs/kompoz-http/src/client.rs HttpClient
+* method-lambdas with_shared_engine 2/1:block:f1 crates/libs/kompoz-http/src/client.rs HttpClient
