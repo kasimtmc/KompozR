@@ -53,6 +53,22 @@ pub enum HttpException {
     /// A stream of server-sent events that couldn't be connected (Ktor's `SSEClientException`): an answer other than
     /// a 200 of `text/event-stream` (a 204 among them; `response` it), or the call's failure (`cause`); what was said.
     SseClient { response: Option<Box<HttpResponse>>, cause: Option<Box<HttpException>>, message: Option<String> },
+    /// A call that can't be made in the client's state (Kotlin's `IllegalStateException`): a WebSocket of a client
+    /// without the `WebSockets` plugin.
+    IllegalState(String),
+    /// A WebSocket that didn't open (Ktor's `WebSocketException`): the server's answer wasn't 101 (`Handshake
+    /// exception, expected status code 101 but was 404`), the handshake failed.
+    WebSocket(String),
+    /// A WebSocket's value with no converter for it, or a frame the converter doesn't read (Ktor's
+    /// `WebsocketConverterNotFoundException`).
+    WebsocketConverterNotFound(String),
+    /// A WebSocket's frame that couldn't be read as the type asked for, the frame (Ktor's
+    /// `WebsocketDeserializeException`).
+    WebsocketDeserialize(String, Box<crate::websocket::Frame>),
+    /// A frame sent to a WebSocket session that closed (Kotlin's `ClosedSendChannelException`).
+    ClosedSendChannel,
+    /// A frame received from a WebSocket session that closed (Kotlin's `ClosedReceiveChannelException`).
+    ClosedReceiveChannel,
 }
 
 impl HttpException {
@@ -95,6 +111,12 @@ impl HttpException {
             HttpException::EngineClosed => "ClientEngineClosedException",
             HttpException::IllegalArgument(_) => "IllegalArgumentException",
             HttpException::SseClient { .. } => "SSEClientException",
+            HttpException::IllegalState(_) => "IllegalStateException",
+            HttpException::WebSocket(_) => "WebSocketException",
+            HttpException::WebsocketConverterNotFound(_) => "WebsocketConverterNotFoundException",
+            HttpException::WebsocketDeserialize(..) => "WebsocketDeserializeException",
+            HttpException::ClosedSendChannel => "ClosedSendChannelException",
+            HttpException::ClosedReceiveChannel => "ClosedReceiveChannelException",
         }
     }
 
@@ -109,6 +131,9 @@ impl HttpException {
                 "UnsupportedOperationException"
             }
             HttpException::Serialization(_) | HttpException::IllegalArgument(_) => "IllegalArgumentException",
+            // (Ktor's ContentConvertException: an Exception)
+            HttpException::WebsocketConverterNotFound(_) | HttpException::WebsocketDeserialize(..) => "Exception",
+            HttpException::ClosedReceiveChannel => "NoSuchElementException",
             _ => "IllegalStateException",
         }
     }
@@ -161,6 +186,11 @@ impl fmt::Display for HttpException {
             HttpException::EngineClosed => f.write_str("Client already closed"),
             HttpException::IllegalArgument(why) => f.write_str(why),
             HttpException::SseClient { message, .. } => f.write_str(message.as_deref().unwrap_or("SSE client failed")),
+            HttpException::IllegalState(why)
+            | HttpException::WebSocket(why)
+            | HttpException::WebsocketConverterNotFound(why)
+            | HttpException::WebsocketDeserialize(why, _) => f.write_str(why),
+            HttpException::ClosedSendChannel | HttpException::ClosedReceiveChannel => f.write_str("Channel was closed"),
         }
     }
 }

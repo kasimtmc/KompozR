@@ -6,8 +6,11 @@ item	ALL	ALL	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
 item	Any	Any	Constant	content_type	ContentType		None	ContentType	
 item	AttributeKey	new	Function	attributes	AttributeKey		None	AttributeKey<T>	CONST
 param	name	name	&'static str	none		0
+item	BINARY	BINARY	Variant	websocket::frame	FrameType		None	FrameType	REACHABLE
 item	BODY	BODY	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
 item	Before	Before	Variant	plugin	RequestPhase		None	RequestPhase	
+item	Binary	Binary	Variant	websocket::frame	Frame		None	Frame	REACHABLE
+param	0	0	Vec<u8>	none		0
 item	BinaryItem	BinaryItem	Variant	forms	PartData		None	PartData	
 param	bytes	bytes	Arc<[u8]>	none		0
 param	headers	headers	Headers	none		0
@@ -21,6 +24,9 @@ item	Bytes	Bytes	Variant	content	Body		None	Body
 param	0	0	Arc<[u8]>	none		0
 item	Bytes	Bytes	Variant	forms	FormValue		None	FormValue	
 param	0	0	Arc<[u8]>	none		0
+item	CANNOT_ACCEPT	CANNOT_ACCEPT	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
+item	CLOSE	CLOSE	Variant	websocket::frame	FrameType		None	FrameType	REACHABLE
+item	CLOSED_ABNORMALLY	CLOSED_ABNORMALLY	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	CancelToken	new	Function	request	CancelToken		None	CancelToken	
 item	Cancelled	Cancelled	Variant	exception	HttpException		None	HttpException	
 item	Channel	Channel	Variant	content	OutgoingContent		None	OutgoingContent	
@@ -29,6 +35,11 @@ param	length	length	Option<u64>	none		0
 param	content_type	contentType	Option<ContentType>	none		0
 item	ClientRequest	ClientRequest	Variant	exception	HttpException		None	HttpException	
 param	0	0	Box<HttpResponse>	none		0
+item	Close	Close	Variant	websocket::frame	Frame		None	Frame	REACHABLE
+param	0	0	Option<CloseReason>	none		0
+item	CloseReasonCell	new	Function	websocket::engine	CloseReasonCell		None	CloseReasonCell	REACHABLE
+item	ClosedReceiveChannel	ClosedReceiveChannel	Variant	exception	HttpException		None	HttpException	
+item	ClosedSendChannel	ClosedSendChannel	Variant	exception	HttpException		None	HttpException	
 item	ConnectTimeout	ConnectTimeout	Variant	exception	HttpException		None	HttpException	
 item	Content	Content	Variant	content	Body		None	Body	
 param	0	0	OutgoingContent	none		0
@@ -39,14 +50,19 @@ param	parameters	parameters	Vec<HeaderValueParam>	none		0
 item	DEFAULT_METHODS	DEFAULT_METHODS	Constant	method	HttpMethod		None	[HttpMethod; 7]	
 item	DOWNLOAD_PROGRESS	DOWNLOAD_PROGRESS	Value	request			None	AttributeKey<ProgressListener>	
 item	Delete	Delete	Variant	method	HttpMethod		None	HttpMethod	
+item	ENTRIES	ENTRIES	Constant	websocket::frame	CloseReasonCodes		None	[CloseReasonCodes; 12]	REACHABLE
 item	EXPECT_SUCCESS	EXPECT_SUCCESS	Value	request			None	AttributeKey<bool>	
 item	Empty	Empty	Variant	content	Body		None	Body	
 item	EngineClosed	EngineClosed	Variant	exception	HttpException		None	HttpException	
+item	EngineWebSocket	new	Function	websocket::engine	EngineWebSocket		None	EngineWebSocket	REACHABLE
+param	abort	abort	impl Fn() + Send + Sync + 'static	none		0	Fn	0	()		0	0
+item	FRAME_CHANNEL_CAPACITY	FRAME_CHANNEL_CAPACITY	Value	websocket::engine			None	usize	REACHABLE
 item	FormDataContent	new	Function	forms	FormDataContent		None	FormDataContent	
 param	form_data	formData	Parameters	none		0
 item	FormItem	FormItem	Variant	forms	PartData		None	PartData	
 param	value	value	String	none		0
 param	headers	headers	Headers	none		0
+item	GOING_AWAY	GOING_AWAY	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	Get	Get	Variant	method	HttpMethod		None	HttpMethod	
 item	HEADERS	HEADERS	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
 item	HTTP	HTTP	Constant	url	URLProtocol		None	URLProtocol	
@@ -65,7 +81,10 @@ param	value	value	u16	none		0
 param	description	description	impl Into<Cow<'static, str>>	none		0
 item	INFINITE_TIMEOUT_MS	INFINITE_TIMEOUT_MS	Value	plugins::timeout			None	u64	REACHABLE
 item	INFO	INFO	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
+item	INTERNAL_ERROR	INTERNAL_ERROR	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	IllegalArgument	IllegalArgument	Variant	exception	HttpException		None	HttpException	
+param	0	0	String	none		0
+item	IllegalState	IllegalState	Variant	exception	HttpException		None	HttpException	
 param	0	0	String	none		0
 item	Input	Input	Variant	forms	FormValue		None	FormValue	
 param	0	0	InputProvider	none		0
@@ -79,12 +98,17 @@ item	InsecureUrl	InsecureUrl	Variant	exception	HttpException		None	HttpException
 param	0	0	String	none		0
 item	Io	Io	Variant	exception	HttpException		None	HttpException	
 param	0	0	String	none		0
+item	KotlinxWebsocketSerializationConverter	new	Function	websocket::converter	KotlinxWebsocketSerializationConverter		None	KotlinxWebsocketSerializationConverter	REACHABLE
+param	format	format	Json	none		0
 item	LocalFileContent	new	Function	content	LocalFileContent		None	LocalFileContent	
 param	file	file	impl Into<PathBuf>	none		0
 item	MAX_REDIRECTS	MAX_REDIRECTS	Value	plugins::redirect			None	u32	REACHABLE
 item	MultiPartFormDataContent	new	Function	forms	MultiPartFormDataContent		None	MultiPartFormDataContent	
 param	parts	parts	Vec<PartData>	none		0
 item	NONE	NONE	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
+item	NORMAL	NORMAL	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
+item	NOT_CONSISTENT	NOT_CONSISTENT	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
+item	NO_EXTENSION	NO_EXTENSION	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	NoContent	NoContent	Variant	content	OutgoingContent		None	OutgoingContent	
 item	NoEngine	NoEngine	Variant	exception	HttpException		None	HttpException	
 param	0	0	String	none		0
@@ -94,7 +118,14 @@ item	Options	Options	Variant	method	HttpMethod		None	HttpMethod
 item	Other	Other	Variant	method	HttpMethod		None	HttpMethod	
 param	0	0	String	none		0
 item	PART_SIZE	PART_SIZE	Value	channel			None	usize	
+item	PING	PING	Variant	websocket::frame	FrameType		None	FrameType	REACHABLE
+item	PONG	PONG	Variant	websocket::frame	FrameType		None	FrameType	REACHABLE
+item	PROTOCOL_ERROR	PROTOCOL_ERROR	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	Patch	Patch	Variant	method	HttpMethod		None	HttpMethod	
+item	Ping	Ping	Variant	websocket::frame	Frame		None	Frame	REACHABLE
+param	0	0	Vec<u8>	none		0
+item	Pong	Pong	Variant	websocket::frame	Frame		None	Frame	REACHABLE
+param	0	0	Vec<u8>	none		0
 item	Post	Post	Variant	method	HttpMethod		None	HttpMethod	
 item	Put	Put	Variant	method	HttpMethod		None	HttpMethod	
 item	QUIC	QUIC	Constant	response	HttpProtocolVersion		None	HttpProtocolVersion	
@@ -106,6 +137,7 @@ param	content_type	contentType	Option<ContentType>	none		0
 item	RedirectResponse	RedirectResponse	Variant	exception	HttpException		None	HttpException	
 param	0	0	Box<HttpResponse>	none		0
 item	RequestTimeout	RequestTimeout	Variant	exception	HttpException		None	HttpException	
+item	SERVICE_RESTART	SERVICE_RESTART	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	SOCKS	SOCKS	Constant	url	URLProtocol		None	URLProtocol	
 item	SPDY_3	SPDY_3	Constant	response	HttpProtocolVersion		None	HttpProtocolVersion	
 item	Serialization	Serialization	Variant	exception	HttpException		None	HttpException	
@@ -118,10 +150,16 @@ param	response	response	Option<Box<HttpResponse>>	none		0
 param	cause	cause	Option<Box<HttpException>>	none		0
 param	message	message	Option<String>	none		0
 item	State	State	Variant	plugin	RequestPhase		None	RequestPhase	
+item	TEXT	TEXT	Variant	websocket::frame	FrameType		None	FrameType	REACHABLE
 item	TIMEOUT	TIMEOUT	Value	request			None	AttributeKey<HttpTimeoutConfig>	
+item	TIMEOUT_MILLIS	TIMEOUT_MILLIS	Value	websocket			None	u64	REACHABLE
+item	TOO_BIG	TOO_BIG	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
+item	TRY_AGAIN_LATER	TRY_AGAIN_LATER	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	Text	Text	Variant	content	Body		None	Body	
 param	0	0	String	none		0
 item	Text	Text	Variant	forms	FormValue		None	FormValue	
+param	0	0	String	none		0
+item	Text	Text	Variant	websocket::frame	Frame		None	Frame	REACHABLE
 param	0	0	String	none		0
 item	TextContent	new	Function	content	TextContent		None	TextContent	
 param	text	text	impl Into<String>	none		0
@@ -138,14 +176,25 @@ item	UnsupportedMethod	UnsupportedMethod	Variant	exception	HttpException		None	H
 param	0	0	HttpMethod	none		0
 item	UrlParser	UrlParser	Variant	exception	HttpException		None	HttpException	
 param	0	0	String	none		0
+item	VIOLATED_POLICY	VIOLATED_POLICY	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	WS	WS	Constant	url	URLProtocol		None	URLProtocol	
 item	WSS	WSS	Constant	url	URLProtocol		None	URLProtocol	
+item	WebSocket	WebSocket	Variant	exception	HttpException		None	HttpException	
+param	0	0	String	none		0
+item	WebsocketConverterNotFound	WebsocketConverterNotFound	Variant	exception	HttpException		None	HttpException	
+param	0	0	String	none		0
+item	WebsocketDeserialize	WebsocketDeserialize	Variant	exception	HttpException		None	HttpException	
+param	0	0	String	none		0
+param	1	1	Box<crate::websocket::Frame>	none		0
+item	abort	abort	Method	websocket::engine	EngineWebSocket		Ref	()	REACHABLE
 item	accept	accept	Method	request	HttpRequestBuilder		RefMut	&mut Self	
 param	content_type	contentType	ContentType	none		0
 item	addBlock	add_block	Method	plugins::default_request	DefaultRequestConfig		RefMut	()	REACHABLE
 param	block	block	Arc<dyn Fn(&mut DefaultRequestBuilder) + Send + Sync>	none		0	Fn	1	&mut DefaultRequestBuilder	()	DefaultRequestBuilder	0	0
 item	addHandler	add_handler	Method	engine::mock	MockEngineConfig		RefMut	()	REACHABLE
 param	handler	handler	impl Fn(HttpRequestData) -> F + Send + Sync + 'static	none		0	Fn	1	HttpRequestData	Result<HttpResponseData, HttpException>		1	0
+item	addWebSocketHandler	add_web_socket_handler	Method	engine::mock	MockEngineConfig		RefMut	()	REACHABLE
+param	handler	handler	impl Fn(HttpRequestData, crate::websocket::MockWebSocketServer) -> F + Send + Sync + 'static	none		0	Fn	2	HttpRequestData	crate::websocket::MockWebSocketServer	Result<(), HttpException>		1	0
 item	agent	agent	Property	plugins::user_agent	UserAgentConfig		Ref	String	REACHABLE|SETTER
 item	allowHttpsDowngrade	allow_https_downgrade	Property	plugins::redirect	HttpRedirectConfig		Ref	bool	REACHABLE|SETTER
 item	allowInsecureHttp	allow_insecure_http	Method	client	HttpClient		Ref	bool	
@@ -170,6 +219,8 @@ item	apply	apply	Method	request	HttpStatement		Value	HttpStatement
 param	block	block	impl FnOnce(&mut HttpRequestBuilder)	none		0	FnOnce	1	&mut HttpRequestBuilder	()	HttpRequestBuilder	0	0
 item	apply	apply	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
 param	block	block	impl FnOnce(&mut HttpRequestBuilder)	none		0	FnOnce	1	&mut HttpRequestBuilder	()	HttpRequestBuilder	0	0
+item	apply	apply	Method	websocket	WebSocketSessionBuilder		Value	WebSocketSessionBuilder	REACHABLE
+param	block	block	impl FnOnce(&mut HttpRequestBuilder)	none		0	FnOnce	1	&mut HttpRequestBuilder	()	HttpRequestBuilder	0	0
 item	applyTo	apply_to	Method	request		UrlArg	Value	()	
 param	builder	builder	&mut HttpRequestBuilder	none		0
 field	attributes	attributes	plugins::default_request	DefaultRequestBuilder	Attributes
@@ -183,9 +234,14 @@ param	password	password	&str	none		0
 item	basicAuth	basic_auth	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
 param	username	username	&str	none		0
 param	password	password	&str	none		0
+item	basicAuth	basic_auth	Method	websocket	WebSocketSessionBuilder		Value	WebSocketSessionBuilder	REACHABLE
+param	username	username	&str	none		0
+param	password	password	&str	none		0
 item	bearerAuth	bearer_auth	Method	request	HttpRequestBuilder		RefMut	&mut Self	
 param	token	token	&str	none		0
 item	bearerAuth	bearer_auth	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
+param	token	token	&str	none		0
+item	bearerAuth	bearer_auth	Method	websocket	WebSocketSessionBuilder		Value	WebSocketSessionBuilder	REACHABLE
 param	token	token	&str	none		0
 item	body	body	Method	request	HttpRequestBuilder		Ref	&Body	
 field	body	body	request	HttpRequestData	OutgoingContent
@@ -202,13 +258,17 @@ item	build	build	Method	forms	FormBuilder		Value	Vec<PartData>
 item	build	build	Method	request	HttpRequestBuilder		Ref	Result<HttpRequestData, HttpException>	
 item	build	build	Method	url	URLBuilder		Ref	Result<Url, HttpException>	
 item	buildString	build_string	Method	url	URLBuilder		Ref	String	
+item	byCode	by_code	Function	websocket::frame	CloseReasonCodes		None	Option<CloseReasonCodes>	REACHABLE
+param	code	code	u16	none		0
 field	bytes	bytes	content	ByteArrayContent	Vec<u8>
 item	bytes	bytes	Method	content	OutgoingContent		Ref	Option<&[u8]>	
 item	bytes	bytes	Method	forms	FormDataContent		Ref	Vec<u8>	
 item	bytes	bytes	Method	forms	MultiPartFormDataContent		Ref	Option<Vec<u8>>	
+item	call	call	Method	websocket::session	DefaultClientWebSocketSession		Ref	&HttpResponse	
 item	cancel	cancel	Method	channel	ByteReadChannel		RefMut	()	
 item	cancel	cancel	Method	request	CancelToken		Ref	()	
 field	cancel	cancel	request	HttpRequestData	CancelToken
+item	cancel	cancel	Method	websocket::session	DefaultClientWebSocketSession		Ref	()	
 item	capabilities	capabilities	Method	engine		HttpClientEngine	Ref	EngineCapabilities	REACHABLE
 field	cause	cause	plugins::retry	HttpRetryDelayContext	Option<&'a HttpException>
 field	cause	cause	plugins::retry	HttpRetryModifyRequestContext	Option<&'a HttpException>
@@ -221,10 +281,22 @@ item	close	close	Method	channel	ByteWriter		Value	()
 item	close	close	Method	client	HttpClient		Ref	()	
 item	close	close	Method	engine		HttpClientEngine	Ref	()	REACHABLE
 item	close	close	Method	sse::session	ClientSSESession		Ref	()	
+item	close	close	Method	websocket::mock	MockWebSocketServer		Ref	Result<(), HttpException>	REACHABLE|SUSPEND
+param	reason	reason	CloseReason	none		0
+item	close	close	Method	websocket::session	DefaultClientWebSocketSession		Ref	Result<(), HttpException>	SUSPEND
+param	reason	reason	CloseReason	none		0
+field	closeReason	close_reason	websocket::engine	EngineWebSocket	CloseReasonCell
+item	closeReason	close_reason	Method	websocket::mock	MockWebSocketServer		Ref	Option<CloseReason>	REACHABLE|SUSPEND
+item	closeReason	close_reason	Method	websocket::session	DefaultClientWebSocketSession		Ref	Option<CloseReason>	SUSPEND
+item	closeReasonNow	close_reason_now	Method	websocket::session	DefaultClientWebSocketSession		Ref	Option<Option<CloseReason>>	
+field	code	code	websocket::frame	CloseReason	u16
+item	code	code	Method	websocket::frame	CloseReasonCodes		Value	u16	REACHABLE
 item	collect	collect	Method	sse::session	SseIncoming		Value	Result<(), HttpException>	SUSPEND
 param	action	action	impl FnMut(ServerSentEvent)	none		0	FnMut	1	ServerSentEvent	()		0	0
 item	comments	comments	Property	sse::event	ServerSentEvent		Ref	Option<String>	
 field	comments	comments	sse::event	TypedServerSentEvent	Option<String>
+item	complete	complete	Method	websocket::engine	CloseReasonCell		Ref	bool	REACHABLE
+param	reason	reason	Option<CloseReason>	none		0
 item	computeIfAbsent	compute_if_absent	Method	attributes	Attributes		RefMut	&T	
 param	key	key	AttributeKey<T>	none		0
 param	make	make	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
@@ -239,6 +311,7 @@ param	respect_retry_after	respectRetryAfter	bool	none		0
 item	contains	contains	Method	attributes	Attributes		Ref	bool	
 param	key	key	AttributeKey<T>	none		0
 field	content	content	request	HttpRequest	OutgoingContent
+field	contentConverter	content_converter	websocket	WebSocketsConfig	Option<Arc<dyn WebsocketContentConverter>>
 item	contentLength	content_length	Method	content	OutgoingContent		Ref	Option<u64>	
 item	contentLength	content_length	Method	forms	MultiPartFormDataContent		Ref	Option<u64>	
 item	contentLength	content_length	Method	response	HttpResponse		Ref	Option<u64>	
@@ -255,12 +328,15 @@ item	contentType	content_type	Method	request	HttpRequestBuilder		RefMut	&mut Sel
 param	content_type	contentType	ContentType	none		0
 item	contentType	content_type	Method	response	HttpResponse		Ref	Option<ContentType>	
 item	contentTypeOf	content_type_of	Method	request	HttpRequestBuilder		Ref	Option<ContentType>	
+item	controlFrame	control_frame	Method	websocket::frame	FrameType		Value	bool	REACHABLE
+item	converter	converter	Method	websocket::session	DefaultClientWebSocketSession		Ref	Option<&Arc<dyn WebsocketContentConverter>>	
 item	copyTo	copy_to	Method	channel	ByteReadChannel		RefMut	Result<u64, HttpException>	SUSPEND
 param	out	out	&mut dyn std::io::Write	none		0
 item	createOrDefault	create_or_default	Function	url	URLProtocol		None	URLProtocol	
 param	name	name	&str	none		0
 item	data	data	Property	sse::event	ServerSentEvent		Ref	Option<String>	
 field	data	data	sse::event	TypedServerSentEvent	Option<T>
+item	data	data	Method	websocket::frame	Frame		Ref	Vec<u8>	REACHABLE
 item	decodeJson	decode_json	Method	response	TypeTarget		Ref	Result<Box<dyn Any>, kompoz_json::SerializationException>	
 param	json	json	&kompoz_json::Json	none		0
 param	text	text	&str	none		0
@@ -291,6 +367,9 @@ item	deserialize	deserialize	Method	sse	SseSessionBuilder		Value	SseSessionBuild
 param	deserializer	deserializer	impl Fn(&TypeTarget, &str) -> Result<Box<dyn Any>, HttpException> + Send + Sync + 'static	none		0	Fn	2	&TypeTarget	&str	Result<Box<dyn Any>, HttpException>		0	0
 item	deserialize	deserialize	Method	sse::session	ClientSSESession		Ref	Result<Option<T>, HttpException>	TURBOFISH
 param	data	data	Option<&str>	none		0
+item	deserialize	deserialize	Method	websocket::converter		WebsocketContentConverter	Ref	Result<Box<dyn Any>, HttpException>	REACHABLE
+param	target	target	&TypeTarget	none		0
+param	content	content	&Frame	none		0
 item	discard	discard	Method	channel	ByteReadChannel		RefMut	Result<u64, HttpException>	SUSPEND
 param	max	max	u64	none		0
 item	empty	empty	Function	channel	ByteReadChannel		None	ByteReadChannel	
@@ -343,7 +422,10 @@ item	file	file	Function	forms	InputProvider		None	InputProvider
 param	path	path	impl Into<std::path::PathBuf>	none		0
 item	filter	filter	Method	plugins::logging	LoggingConfig		RefMut	&mut Self	REACHABLE
 param	predicate	predicate	impl Fn(&HttpRequestBuilder) -> bool + Send + Sync + 'static	none		0	Fn	1	&HttpRequestBuilder	bool	HttpRequestBuilder	0	0
+item	fin	fin	Method	websocket::frame	Frame		Ref	bool	REACHABLE
 field	finalUrl	final_url	response	HttpResponseData	Option<Url>
+item	finish	finish	Method	websocket::engine	EngineWebSocket		Ref	()	REACHABLE
+param	reason	reason	Option<CloseReason>	none		0
 item	followRedirects	follow_redirects	Property	client	HttpClientConfig		Ref	bool	SETTER
 item	followRedirects	follow_redirects	Method	plugin	PluginInstaller		Ref	bool	
 field	followRedirects	follow_redirects	request	HttpRequestData	bool
@@ -353,9 +435,11 @@ param	builder	builder	impl FnOnce(&mut FormBuilder)	none		0	FnOnce	1	&mut FormBu
 field	formData	form_data	forms	FormDataContent	Parameters
 item	formUrlEncode	form_url_encode	Function	forms			None	String	
 param	parameters	parameters	&Parameters	none		0
+item	format	format	Method	websocket::converter	KotlinxWebsocketSerializationConverter		Ref	&Json	REACHABLE
 item	fragment	fragment	Method	url	URLBuilder		RefMut	&mut Self	
 param	fragment	fragment	&str	none		0
 item	fragment	fragment	Method	url	Url		Ref	String	
+item	frameType	frame_type	Method	websocket::frame	Frame		Ref	FrameType	REACHABLE
 item	fromValue	from_value	Function	status	HttpStatusCode		None	HttpStatusCode	
 param	value	value	u16	none		0
 item	fullPath	full_path	Method	url	Url		Ref	String	
@@ -364,6 +448,9 @@ item	get	get	Method	attributes	Attributes		Ref	Option<&T>
 param	key	key	AttributeKey<T>	none		0
 item	get	get	Method	client	HttpClient		Ref	HttpRequestBuilder	
 param	url	url	impl UrlArg	none		0
+item	get	get	Method	websocket::engine	CloseReasonCell		Ref	Option<Option<CloseReason>>	REACHABLE
+item	get	get	Function	websocket::frame	FrameType		None	Option<FrameType>	REACHABLE
+param	opcode	opcode	u8	none		0
 item	handleResponseExceptionWithRequest	handle_response_exception_with_request	Method	plugins::validator	HttpCallValidatorConfig		RefMut	&mut Self	REACHABLE
 param	block	block	impl Fn(HttpException, HttpRequestBuilder) -> F + Send + Sync + 'static	none		0	Fn	2	HttpException	HttpRequestBuilder	Result<(), HttpException>		1	0
 item	head	head	Method	client	HttpClient		Ref	HttpRequestBuilder	
@@ -377,6 +464,9 @@ param	value	value	impl fmt::Display	none		0
 item	header	header	Method	request	HttpRequestData		Ref	Option<String>	
 param	name	name	&str	none		0
 item	header	header	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
+param	name	name	&str	none		0
+param	value	value	impl fmt::Display	none		0
+item	header	header	Method	websocket	WebSocketSessionBuilder		Value	WebSocketSessionBuilder	REACHABLE
 param	name	name	&str	none		0
 param	value	value	impl fmt::Display	none		0
 field	headers	headers	engine::mock	MockResponse	Headers
@@ -406,6 +496,9 @@ field	httpsOnly	https_only	request	HttpRequestData	bool
 item	id	id	Property	sse::event	ServerSentEvent		Ref	Option<String>	
 field	id	id	sse::event	TypedServerSentEvent	Option<String>
 item	incoming	incoming	Method	sse::session	ClientSSESession		Ref	SseIncoming	
+field	incoming	incoming	websocket::engine	EngineWebSocket	Channel<Frame>
+field	incoming	incoming	websocket::mock	MockWebSocketServer	Channel<Frame>
+field	incoming	incoming	websocket::session	DefaultClientWebSocketSession	Channel<Frame>
 item	install	install	Method	client	HttpClientConfig		RefMut	()	
 param	plugin	plugin	P	none		0
 param	configure	configure	impl FnOnce(&mut P::Config)	none		0	FnOnce	1	&mut P::Config	()	Config	0	0
@@ -414,11 +507,15 @@ param	plugin	plugin	Arc<Self::Plugin>	none		0
 param	scope	scope	&mut PluginInstaller<'_>	none		0
 item	intoBody	into_body	Method	content		IntoBody	Value	Body	
 item	intoChannel	into_channel	Method	engine::mock		MockContent	Value	ByteReadChannel	REACHABLE
+item	isApplicable	is_applicable	Method	websocket::converter		WebsocketContentConverter	Ref	bool	REACHABLE
+param	frame	frame	&Frame	none		0
 item	isCancelled	is_cancelled	Method	request	CancelToken		Ref	bool	
 item	isClosed	is_closed	Method	client	HttpClient		Ref	bool	
 item	isClosed	is_closed	Method	sse::session	ClientSSESession		Ref	bool	
+item	isClosed	is_closed	Method	websocket::session	DefaultClientWebSocketSession		Ref	bool	
 item	isClosedForRead	is_closed_for_read	Method	channel	ByteReadChannel		Ref	bool	
 item	isCommentsEvent	is_comments_event	Method	sse::event	ServerSentEvent		Ref	bool	
+item	isCompleted	is_completed	Method	websocket::engine	CloseReasonCell		Ref	bool	REACHABLE
 item	isEmpty	is_empty	Method	content	OutgoingContent		Ref	bool	
 item	isInstalled	is_installed	Method	client	HttpClientConfig		Ref	bool	
 param	_plugin	plugin	&P	none		0
@@ -442,6 +539,7 @@ item	jsonFor	json_for	Method	plugins::content_negotiation	ContentNegotiationConf
 param	json	json	Json	none		0
 param	content_type	contentType	ContentType	none		0
 field	keepsTimeouts	keeps_timeouts	engine	EngineCapabilities	bool
+item	knownReason	known_reason	Method	websocket::frame	CloseReason		Ref	Option<CloseReasonCodes>	REACHABLE
 item	kotlinClass	kotlin_class	Method	exception	HttpException		Ref	&'static str	
 item	level	level	Property	plugins::logging	LoggingConfig		Ref	LogLevel	REACHABLE|SETTER
 item	log	log	Method	plugins::logging		Logger	Ref	()	REACHABLE
@@ -453,9 +551,13 @@ item	matches	matches	Method	content_type	ContentType		Ref	bool
 param	pattern	pattern	&ContentType	none		0
 item	matchesStr	matches_str	Method	content_type	ContentType		Ref	bool	
 param	value	value	&str	none		0
+field	maxFrameSize	max_frame_size	websocket	WebSocketsConfig	u64
+field	maxFrameSize	max_frame_size	websocket::engine	WebSocketOptions	u64
+item	maxFrameSize	max_frame_size	Method	websocket::session	DefaultClientWebSocketSession		Ref	u64	
 item	maxReconnectionAttempts	max_reconnection_attempts	Property	sse	SSEConfig		Ref	u32	REACHABLE|SETTER
 field	maxRedirects	max_redirects	request	HttpRequestData	u32
 field	maxRetries	max_retries	plugins::retry	HttpRequestRetryConfig	u32
+field	message	message	websocket::frame	CloseReason	String
 field	method	method	request	HttpRequest	HttpMethod
 field	method	method	request	HttpRequestBuilder	HttpMethod
 item	method	method	Method	request	HttpRequestBuilder		RefMut	&mut Self	
@@ -495,6 +597,9 @@ param	id	id	Option<String>	none		0
 param	retry	retry	Option<u64>	none		0
 param	comments	comments	Option<String>	none		0
 item	new	new	Function	url	URLBuilder		None	URLBuilder	
+item	new	new	Function	websocket::frame	CloseReason		None	CloseReason	REACHABLE
+param	code	code	impl Into<u16>	none		0
+param	message	message	impl Into<String>	none		0
 item	next	next	Method	sse::session	SseIncoming		RefMut	Option<ServerSentEvent>	SUSPEND
 item	noRetry	no_retry	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
 item	of	of	Function	engine::mock	MockEngine		None	MockEngine	REACHABLE
@@ -525,8 +630,12 @@ item	onUpload	on_upload	Method	request	HttpRequestBuilder		RefMut	&mut Self
 param	listener	listener	impl Fn(u64, Option<u64>) + Send + Sync + 'static	none		0	Fn	2	u64	Option<u64>	()		0	0
 item	onUpload	on_upload	Method	request	HttpStatement		Value	HttpStatement	
 param	listener	listener	impl Fn(u64, Option<u64>) + Send + Sync + 'static	none		0	Fn	2	u64	Option<u64>	()		0	0
+item	opcode	opcode	Method	websocket::frame	FrameType		Value	u8	REACHABLE
 item	options	options	Method	client	HttpClient		Ref	HttpRequestBuilder	
 param	url	url	impl UrlArg	none		0
+field	outgoing	outgoing	websocket::engine	EngineWebSocket	Channel<Frame>
+field	outgoing	outgoing	websocket::mock	MockWebSocketServer	Channel<Frame>
+field	outgoing	outgoing	websocket::session	DefaultClientWebSocketSession	Channel<Frame>
 item	parameter	parameter	Method	content_type	ContentType		Ref	Option<&str>	
 param	name	name	&str	none		0
 item	parameter	parameter	Method	request	HttpRequestBuilder		RefMut	&mut Self	
@@ -538,6 +647,9 @@ param	value	value	impl fmt::Display	none		0
 item	parameter	parameter	Method	url	URLBuilder		RefMut	&mut Self	
 param	name	name	&str	none		0
 param	value	value	&str	none		0
+item	parameter	parameter	Method	websocket	WebSocketSessionBuilder		Value	WebSocketSessionBuilder	REACHABLE
+param	name	name	&str	none		0
+param	value	value	impl fmt::Display	none		0
 field	parameters	parameters	content_type	ContentType	Cow<'static, [HeaderValueParam]>
 item	parameters	parameters	Function	headers			None	Parameters	
 param	builder	builder	impl FnOnce(&mut ParametersBuilder)	none		0	FnOnce	1	&mut ParametersBuilder	()	ParametersBuilder	0	0
@@ -559,10 +671,14 @@ param	url	url	impl UrlArg	none		0
 item	path	path	Method	url	URLBuilder		RefMut	&mut Self	
 param	segments	segments	&[&str]	none		0
 item	pathSegments	path_segments	Method	url	Url		Ref	Vec<String>	
+field	pingInterval	ping_interval	websocket::engine	WebSocketOptions	Option<std::time::Duration>
+field	pingIntervalMillis	ping_interval_millis	websocket	WebSocketsConfig	Option<u64>
+item	pingIntervalMillis	ping_interval_millis	Method	websocket::session	DefaultClientWebSocketSession		Ref	Option<u64>	
 item	pipe	pipe	Function	channel	ByteReadChannel		None	(ByteWriter, ByteReadChannel)	
 item	plugin	plugin	Method	client	HttpClient		Ref	Option<Arc<P::Plugin>>	
 param	_plugin	plugin	P	none		0
 item	pluginOf	plugin_of	Method	client	HttpClient		Ref	Option<Arc<P::Plugin>>	TURBOFISH
+field	pongTimeout	pong_timeout	websocket::engine	WebSocketOptions	std::time::Duration
 item	port	port	Method	plugins::default_request	DefaultRequestBuilder		RefMut	&mut Self	REACHABLE
 param	port	port	u16	none		0
 field	port	port	url	URLBuilder	Option<u16>
@@ -586,6 +702,7 @@ item	prepareRequestWith	prepare_request_with	Method	client	HttpClient		Ref	HttpS
 param	builder	builder	HttpRequestBuilder	none		0
 field	protocol	protocol	url	URLBuilder	Option<URLProtocol>
 field	protocol	protocol	url	Url	URLProtocol
+item	protocol	protocol	Method	websocket::session	DefaultClientWebSocketSession		Ref	Option<String>	
 item	put	put	Method	attributes	Attributes		RefMut	()	
 param	key	key	AttributeKey<T>	none		0
 param	value	value	T	none		0
@@ -595,10 +712,14 @@ item	putMissing	put_missing	Method	attributes	Attributes		RefMut	()
 param	other	other	&Attributes	none		0
 item	readAvailable	read_available	Method	channel	ByteReadChannel		RefMut	Result<Option<Vec<u8>>, HttpException>	SUSPEND
 param	max	max	usize	none		0
+item	readBytes	read_bytes	Method	websocket::frame	Frame		Ref	Vec<u8>	REACHABLE
 item	readFully	read_fully	Method	channel	ByteReadChannel		RefMut	Result<(), HttpException>	SUSPEND
 param	buffer	buffer	&mut [u8]	none		0
+item	readReason	read_reason	Method	websocket::frame	Frame		Ref	Option<CloseReason>	REACHABLE
 item	readRemaining	read_remaining	Method	channel	ByteReadChannel		RefMut	Result<Vec<u8>, HttpException>	SUSPEND
 param	limit	limit	usize	none		0
+item	readText	read_text	Method	websocket::frame	Frame		Ref	String	REACHABLE
+item	receiveDeserialized	receive_deserialized	Method	websocket::session	DefaultClientWebSocketSession		Ref	Result<T, HttpException>	SUSPEND|TURBOFISH
 item	reconnectionTime	reconnection_time	Property	sse	SSEConfig		Ref	std::time::Duration	REACHABLE|SETTER
 item	reconnectionTime	reconnection_time	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
 param	time	time	std::time::Duration	none		0
@@ -613,6 +734,7 @@ field	request	request	plugins::retry	HttpRetryModifyRequestContext	&'a mut HttpR
 item	request	request	Method	request	HttpStatement		Ref	&HttpRequestBuilder	
 field	request	request	response	HttpResponse	HttpRequest
 item	request	request	Method	sse	SseSessionBuilder		Ref	&HttpRequestBuilder	REACHABLE
+item	request	request	Method	websocket	WebSocketSessionBuilder		Ref	&HttpRequestBuilder	REACHABLE
 field	requestHandlers	request_handlers	engine::mock	MockEngineConfig	Vec<MockRequestHandler>
 item	requestHistory	request_history	Method	engine::mock	MockEngine		Ref	Vec<HttpRequestData>	REACHABLE
 field	requestTime	request_time	response	HttpResponse	SystemTime
@@ -662,6 +784,14 @@ param	other	other	&Url	none		0
 item	sanitizeHeader	sanitize_header	Method	plugins::logging	LoggingConfig		RefMut	&mut Self	REACHABLE
 param	placeholder	placeholder	&str	none		0
 param	predicate	predicate	impl Fn(&str) -> bool + Send + Sync + 'static	none		0	Fn	1	&str	bool		0	0
+item	send	send	Method	websocket::mock	MockWebSocketServer		Ref	Result<(), HttpException>	REACHABLE|SUSPEND
+param	frame	frame	impl Into<Frame>	none		0
+item	send	send	Method	websocket::session	DefaultClientWebSocketSession		Ref	Result<(), HttpException>	SUSPEND
+param	frame	frame	impl Into<Frame>	none		0
+item	sendSerialized	send_serialized	Method	websocket::session	DefaultClientWebSocketSession		Ref	Result<(), HttpException>	SUSPEND
+param	data	data	T	none		0
+item	serialize	serialize	Method	websocket::converter		WebsocketContentConverter	Ref	Result<Frame, HttpException>	REACHABLE
+param	value	value	&TypedBody	none		0
 item	setBody	set_body	Method	request	HttpRequestBuilder		RefMut	&mut Self	
 param	body	body	impl IntoBody<M>	none		0
 item	setBody	set_body	Method	request	HttpStatement		Value	HttpStatement	
@@ -703,6 +833,9 @@ item	timeout	timeout	Method	request	HttpRequestBuilder		RefMut	&mut Self
 param	block	block	impl FnOnce(&mut HttpTimeoutConfig)	none		0	FnOnce	1	&mut HttpTimeoutConfig	()	HttpTimeoutConfig	0	0
 item	timeout	timeout	Method	request	HttpStatement		Value	HttpStatement	
 param	block	block	impl FnOnce(&mut HttpTimeoutConfig)	none		0	FnOnce	1	&mut HttpTimeoutConfig	()	HttpTimeoutConfig	0	0
+item	timeout	timeout	Method	websocket	WebSocketSessionBuilder		Value	WebSocketSessionBuilder	REACHABLE
+param	block	block	impl FnOnce(&mut HttpTimeoutConfig)	none		0	FnOnce	1	&mut HttpTimeoutConfig	()	HttpTimeoutConfig	0	0
+item	timeoutMillis	timeout_millis	Method	websocket::session	DefaultClientWebSocketSession		Ref	u64	
 item	toBuilder	to_builder	Method	url	Url		Ref	URLBuilder	
 item	toByteArray	to_byte_array	Method	content	OutgoingContent		Ref	Result<Vec<u8>, crate::HttpException>	SUSPEND
 item	totalBytesRead	total_bytes_read	Method	channel	ByteReadChannel		Ref	u64	
@@ -718,6 +851,8 @@ field	typeName	type_name	content	TypedBody	&'static str
 field	typeName	type_name	response	TypeTarget	&'static str
 item	typed	typed	Method	sse::session	ClientSSESession		Ref	Result<TypedServerSentEvent<T>, HttpException>	TURBOFISH
 param	event	event	&ServerSentEvent	none		0
+item	unbounded	unbounded	Function	websocket::engine	EngineWebSocket		None	EngineWebSocket	REACHABLE
+param	abort	abort	impl Fn() + Send + Sync + 'static	none		0	Fn	0	()		0	0
 item	uploadListener	upload_listener	Method	request	HttpRequestData		Ref	Option<Arc<dyn Fn(u64, Option<u64>) + Send + Sync>>	
 field	url	url	plugins::default_request	DefaultRequestBuilder	URLBuilder
 item	url	url	Method	plugins::default_request	DefaultRequestBuilder		RefMut	&mut Self	REACHABLE
@@ -733,6 +868,8 @@ field	user	user	url	URLBuilder	Option<String>
 field	user	user	url	Url	Option<String>
 item	userAgent	user_agent	Method	request	HttpRequestBuilder		RefMut	&mut Self	
 param	agent	agent	&str	none		0
+item	userAgent	user_agent	Method	websocket	WebSocketSessionBuilder		Value	WebSocketSessionBuilder	REACHABLE
+param	agent	agent	&str	none		0
 item	validateResponse	validate_response	Method	plugin	PluginInstaller		RefMut	()	
 param	hook	hook	impl Fn(HttpResponse) -> F + Send + Sync + 'static	none		0	Fn	1	HttpResponse	Result<(), HttpException>		1	0
 item	validateResponse	validate_response	Method	plugins::validator	HttpCallValidatorConfig		RefMut	&mut Self	REACHABLE
@@ -744,6 +881,22 @@ field	value	value	status	HttpStatusCode	u16
 field	version	version	engine::mock	MockResponse	HttpProtocolVersion
 field	version	version	response	HttpResponse	HttpProtocolVersion
 field	version	version	response	HttpResponseData	HttpProtocolVersion
+item	wait	wait	Method	websocket::engine	CloseReasonCell		Ref	impl Future<Output = Option<CloseReason>> + Send + 'static	REACHABLE|SUSPEND
+item	webSocket	web_socket	Method	engine		HttpClientEngine	Ref	LocalBoxFuture<'static, Result<(HttpResponseData, EngineWebSocket), HttpException>>	REACHABLE|SUSPEND
+param	request	request	HttpRequestData	none		0
+param	options	options	WebSocketOptions	none		0
+item	webSocket	web_socket	Function	engine::mock	MockEngine		None	MockEngine	REACHABLE
+param	handler	handler	impl Fn(HttpRequestData, crate::websocket::MockWebSocketServer) -> F + Send + Sync + 'static	none		0	Fn	2	HttpRequestData	crate::websocket::MockWebSocketServer	Result<(), HttpException>		1	0
+item	webSocket	web_socket	Method	websocket	HttpClient		Ref	Result<R, HttpException>	REACHABLE|SUSPEND
+param	url	url	impl UrlArg	none		0
+param	block	block	impl FnOnce(DefaultClientWebSocketSession) -> Fut	none		0	FnOnce	1	DefaultClientWebSocketSession	Result<R, HttpException>		1	0
+field	webSocketHandlers	web_socket_handlers	engine::mock	MockEngineConfig	Vec<crate::websocket::MockWebSocketHandler>
+item	webSocketSession	web_socket_session	Method	websocket	HttpClient		Ref	WebSocketSessionBuilder	REACHABLE
+param	url	url	impl UrlArg	none		0
+item	webSocketWith	web_socket_with	Method	websocket	HttpClient		Ref	Result<R, HttpException>	REACHABLE|SUSPEND
+param	url	url	impl UrlArg	none		0
+param	request	request	impl FnOnce(&mut HttpRequestBuilder)	none		0	FnOnce	1	&mut HttpRequestBuilder	()	HttpRequestBuilder	0	0
+param	block	block	impl FnOnce(DefaultClientWebSocketSession) -> Fut	none		0	FnOnce	1	DefaultClientWebSocketSession	Result<R, HttpException>		1	0
 item	withBoundary	with_boundary	Function	forms	MultiPartFormDataContent		None	MultiPartFormDataContent	
 param	parts	parts	Vec<PartData>	none		0
 param	boundary	boundary	impl Into<String>	none		0
@@ -770,6 +923,12 @@ item	writeBlocking	write_blocking	Method	channel	ByteWriter		Ref	bool
 param	bytes	bytes	&[u8]	none		0
 item	writeNow	write_now	Method	channel	ByteWriter		Ref	bool	
 param	bytes	bytes	&[u8]	none		0
+item	ws	ws	Method	websocket	HttpClient		Ref	Result<R, HttpException>	REACHABLE|SUSPEND
+param	url	url	impl UrlArg	none		0
+param	block	block	impl FnOnce(DefaultClientWebSocketSession) -> Fut	none		0	FnOnce	1	DefaultClientWebSocketSession	Result<R, HttpException>		1	0
+item	wss	wss	Method	websocket	HttpClient		Ref	Result<R, HttpException>	REACHABLE|SUSPEND
+param	url	url	impl UrlArg	none		0
+param	block	block	impl FnOnce(DefaultClientWebSocketSession) -> Fut	none		0	FnOnce	1	DefaultClientWebSocketSession	Result<R, HttpException>		1	0
 deref	Body	IntoBody
 deref	ByteArrayContent	IntoBody
 deref	ByteReadChannel	IntoBody
@@ -784,6 +943,7 @@ deref	HttpCallValidator	HttpClientPlugin
 deref	HttpRedirect	HttpClientPlugin
 deref	HttpRequestRetry	HttpClientPlugin
 deref	HttpTimeout	HttpClientPlugin
+deref	KotlinxWebsocketSerializationConverter	WebsocketContentConverter
 deref	LocalFileContent	IntoBody
 deref	Logging	HttpClientPlugin
 deref	MockEngine	HttpClientEngine
@@ -797,14 +957,20 @@ deref	String	UrlArg
 deref	TextContent	IntoBody
 deref	Url	UrlArg
 deref	UserAgent	HttpClientPlugin
+deref	WebSockets	HttpClientPlugin
 type	Attributes	Attributes
 type	ByteReadChannel	ByteReadChannel
 type	ClientSSESession	ClientSSESession
+type	CloseReason	CloseReason
+type	CloseReason.Codes	CloseReasonCodes
 type	ContentNegotiation	ContentNegotiation
 type	ContentNegotiationConfig	ContentNegotiationConfig
+type	DefaultClientWebSocketSession	DefaultClientWebSocketSession
 type	DefaultRequest	DefaultRequest
 type	DefaultRequest.DefaultRequestBuilder	DefaultRequestBuilder
 type	FormBuilder	FormBuilder
+type	Frame	Frame
+type	FrameType	FrameType
 type	HttpCallValidator	HttpCallValidator
 type	HttpCallValidatorConfig	HttpCallValidatorConfig
 type	HttpClientConfig	HttpClientConfig
@@ -830,6 +996,7 @@ type	Logging	Logging
 type	LoggingConfig	LoggingConfig
 type	MockEngine	MockEngine
 type	MockEngineConfig	MockEngineConfig
+type	MockWebSocketServer	MockWebSocketServer
 type	OutgoingContent	OutgoingContent
 type	PartData	PartData
 type	SSE	SSE
@@ -839,11 +1006,15 @@ type	TypedServerSentEvent	TypedServerSentEvent
 type	URLBuilder	URLBuilder
 type	UserAgent	UserAgent
 type	UserAgentConfig	UserAgentConfig
+type	WebSockets	WebSockets
+type	WebSockets.Config	WebSocketsConfig
+type	WebsocketContentConverter	WebsocketContentConverter
 generics	AttributeKey	1	T
 generics	IntoBody	1	M
 generics	TypedServerSentEvent	1	T
 fn-bounds	content	TypedBody	new	1	T	Serializable + Send + Sync
 fn-bounds	engine::mock	MockEngineConfig	add_handler	1	F	Future<Output = Result<HttpResponseData, HttpException>>
+fn-bounds	engine::mock	MockEngineConfig	add_web_socket_handler	1	F	Future<Output = Result<(), HttpException>>
 fn-bounds	request	HttpStatement	body	1	T	kompoz_json::Serializable
 fn-bounds	response	HttpResponse	body	1	T	Serializable
 fn-bounds	attributes	Attributes	compute_if_absent	1	T	Send + Sync
@@ -867,13 +1038,21 @@ fn-bounds	headers		parameters_of	2	N	AsRef<str>	V	AsRef<str>
 fn-bounds	client	HttpClient	plugin	1	P	HttpClientPlugin
 fn-bounds	client	HttpClient	plugin_of	1	P	HttpClientPlugin
 fn-bounds	attributes	Attributes	put	1	T	Send + Sync
+fn-bounds	websocket::session	DefaultClientWebSocketSession	receive_deserialized	1	T	Serializable
+fn-bounds	websocket::session	DefaultClientWebSocketSession	send_serialized	1	T	Serializable + Send + Sync
 fn-bounds	sse	HttpClient	sse	2	R		Fut	Future<Output = Result<R, HttpException>>
 fn-bounds	sse::session	ClientSSESession	typed	1	T	Serializable
 fn-bounds	plugin	PluginInstaller	validate_response	1	F	Future<Output = Result<(), HttpException>>
 fn-bounds	plugins::validator	HttpCallValidatorConfig	validate_response	1	F	Future<Output = Result<(), HttpException>>
+fn-bounds	engine::mock	MockEngine	web_socket	1	F	Future<Output = Result<(), HttpException>>
+fn-bounds	websocket	HttpClient	web_socket	2	R		Fut	Future<Output = Result<R, HttpException>>
+fn-bounds	websocket	HttpClient	web_socket_with	2	R		Fut	Future<Output = Result<R, HttpException>>
+fn-bounds	websocket	HttpClient	ws	2	R		Fut	Future<Output = Result<R, HttpException>>
+fn-bounds	websocket	HttpClient	wss	2	R		Fut	Future<Output = Result<R, HttpException>>
 alias	CloseHook	Arc<dyn Fn() + Send + Sync>
 alias	FailureHook	Arc<dyn Fn(HttpException, HttpRequestBuilder) -> LocalBoxFuture<'static, Result<(), HttpException>> + Send + Sync>
 alias	MockRequestHandler	Arc<dyn Fn(HttpRequestData) -> LocalBoxFuture<'static, Result<HttpResponseData, HttpException>> + Send + Sync>
+alias	MockWebSocketHandler	Arc<dyn Fn(HttpRequestData, MockWebSocketServer) -> LocalBoxFuture<'static, Result<(), HttpException>> + Send + Sync>
 alias	ProgressListener	Arc<dyn Fn(u64, Option<u64>) + Send + Sync>
 alias	ReadOpener	Arc<dyn Fn() -> std::io::Result<Box<dyn Read + Send>> + Send + Sync>
 alias	RequestBodyHook	Arc<dyn Fn(&HttpRequestBuilder, &TypedBody) -> Option<Result<OutgoingContent, HttpException>> + Send + Sync>
@@ -885,11 +1064,14 @@ alias	SendHook	Arc<dyn Fn(Sender, HttpRequestBuilder) -> LocalBoxFuture<'static,
 alias	SseDeserializer	Arc<dyn Fn(&TypeTarget, &str) -> Result<Box<dyn Any>, HttpException> + Send + Sync>
 thread-safe	HttpClientEngine
 thread-safe	Logger
+thread-safe	WebsocketContentConverter
+copy	CloseReasonCodes
 copy	ContentNegotiation
 copy	DefaultLogger
 copy	DefaultRequest
 copy	EmptyLogger
 copy	EngineCapabilities
+copy	FrameType
 copy	HttpCallValidator
 copy	HttpRedirect
 copy	HttpRequestRetry
@@ -901,6 +1083,8 @@ copy	RequestPhase
 copy	SSE
 copy	SimpleLogger
 copy	UserAgent
+copy	WebSocketOptions
+copy	WebSockets
 package	AttributeKey
 package	Attributes
 package	Body
@@ -910,21 +1094,28 @@ package	ByteWriter
 package	CancelToken
 package	ClientSSESession
 package	CloseHook
+package	CloseReason
+package	CloseReasonCell
 package	ContentConverterRegistration
 package	ContentNegotiation
 package	ContentNegotiationConfig
 package	ContentType
 package	DOWNLOAD_PROGRESS
+package	DefaultClientWebSocketSession
 package	DefaultLogger
 package	DefaultRequest
 package	DefaultRequestConfig
 package	EXPECT_SUCCESS
 package	EmptyLogger
 package	EngineCapabilities
+package	EngineWebSocket
+package	FRAME_CHANNEL_CAPACITY
 package	FailureHook
 package	FormBuilder
 package	FormDataContent
 package	FormValue
+package	Frame
+package	FrameType
 package	HeaderValueParam
 package	HttpCallValidator
 package	HttpCallValidatorConfig
@@ -955,6 +1146,7 @@ package	HttpTimeoutConfig
 package	INFINITE_TIMEOUT_MS
 package	InputProvider
 package	IntoBody
+package	KotlinxWebsocketSerializationConverter
 package	LocalBoxFuture
 package	LocalFileContent
 package	LogLevel
@@ -967,6 +1159,8 @@ package	MockEngine
 package	MockEngineConfig
 package	MockRequestHandler
 package	MockResponse
+package	MockWebSocketHandler
+package	MockWebSocketServer
 package	MultiPartFormDataContent
 package	OutgoingContent
 package	PART_SIZE
@@ -991,6 +1185,7 @@ package	SseDeserializer
 package	SseIncoming
 package	SseSessionBuilder
 package	TIMEOUT
+package	TIMEOUT_MILLIS
 package	TextContent
 package	TypeTarget
 package	TypedBody
@@ -1002,9 +1197,15 @@ package	Url
 package	UrlArg
 package	UserAgent
 package	UserAgentConfig
+package	WebSocketOptions
+package	WebSocketSessionBuilder
+package	WebSockets
+package	WebsocketContentConverter
+package	abort
 package	accept
 package	addBlock
 package	addHandler
+package	addWebSocketHandler
 package	allowInsecureHttp
 package	append
 package	appendPart
@@ -1024,19 +1225,27 @@ package	bodyText
 package	build
 package	buildString
 package	bytes
+package	call
 package	cancel
 package	capabilities
 package	charset
 package	client
 package	close
+package	closeReason
+package	closeReasonNow
+package	code
 package	collect
+package	complete
 package	computeIfAbsent
 package	constantDelay
 package	contains
 package	contentLength
 package	contentType
 package	contentTypeOf
+package	controlFrame
+package	converter
 package	copyTo
+package	data
 package	decodeJson
 package	decodeText
 package	decodeUrlPart
@@ -1063,10 +1272,14 @@ package	exponentialDelay
 package	fail
 package	fetchResponse
 package	filter
+package	fin
+package	finish
 package	followRedirects
 package	formData
 package	formUrlEncode
+package	format
 package	fragment
+package	frameType
 package	fullPath
 package	generateBoundary
 package	get
@@ -1082,10 +1295,12 @@ package	incoming
 package	install
 package	intoBody
 package	intoChannel
+package	isApplicable
 package	isCancelled
 package	isClosed
 package	isClosedForRead
 package	isCommentsEvent
+package	isCompleted
 package	isEmpty
 package	isInstalled
 package	isReaderGone
@@ -1099,11 +1314,13 @@ package	isTimeout
 package	isWebsocket
 package	json
 package	jsonFor
+package	knownReason
 package	kotlinClass
 package	log
 package	logger
 package	matches
 package	matchesStr
+package	maxFrameSize
 package	method
 package	modifyRequest
 package	name
@@ -1120,6 +1337,7 @@ package	onResponse
 package	onSend
 package	onSendMonitoring
 package	onUpload
+package	opcode
 package	options
 package	parameter
 package	parameters
@@ -1127,6 +1345,7 @@ package	parametersOf
 package	patch
 package	path
 package	pathSegments
+package	pingIntervalMillis
 package	plugin
 package	pluginOf
 package	port
@@ -1138,11 +1357,16 @@ package	preparePost
 package	preparePut
 package	prepareRequest
 package	prepareRequestWith
+package	protocol
 package	put
 package	putMissing
 package	readAvailable
+package	readBytes
 package	readFully
+package	readReason
 package	readRemaining
+package	readText
+package	receiveDeserialized
 package	reconnectionTime
 package	remove
 package	request
@@ -1162,6 +1386,9 @@ package	retryOnExceptionOrServerErrors
 package	retryOnServerErrors
 package	sameOrigin
 package	sanitizeHeader
+package	send
+package	sendSerialized
+package	serialize
 package	setBody
 package	showCommentEvents
 package	showRetryEvents
@@ -1173,6 +1400,7 @@ package	takeFrom
 package	takeFromUrl
 package	throw
 package	timeout
+package	timeoutMillis
 package	toBuilder
 package	toByteArray
 package	totalBytesRead
@@ -1186,6 +1414,10 @@ package	urlWith
 package	userAgent
 package	validateResponse
 package	value
+package	wait
+package	webSocket
+package	webSocketSession
+package	webSocketWith
 package	withCharset
 package	withContentType
 package	withParameter
@@ -1193,6 +1425,8 @@ package	withoutParameters
 package	write
 package	writeBlocking
 package	writeNow
+package	ws
+package	wss
 outside	AttributeKey	
 outside	Attributes	
 outside	Body	
@@ -1201,10 +1435,14 @@ outside	ByteReadChannel
 outside	ByteWriter	
 outside	CancelToken	
 outside	ClientSSESession	sse
+outside	CloseReason	websocket::frame
+outside	CloseReasonCell	websocket::engine
+outside	CloseReasonCodes	websocket::frame
 outside	ContentConverterRegistration	plugins::content_negotiation
 outside	ContentNegotiation	plugins::content_negotiation
 outside	ContentNegotiationConfig	plugins::content_negotiation
 outside	DOWNLOAD_PROGRESS	
+outside	DefaultClientWebSocketSession	websocket
 outside	DefaultLogger	plugins::logging
 outside	DefaultRequest	plugins::default_request
 outside	DefaultRequestBuilder	plugins::default_request
@@ -1212,9 +1450,13 @@ outside	DefaultRequestConfig	plugins::default_request
 outside	EXPECT_SUCCESS	
 outside	EmptyLogger	plugins::logging
 outside	EngineCapabilities	engine
+outside	EngineWebSocket	websocket::engine
+outside	FRAME_CHANNEL_CAPACITY	websocket::engine
 outside	FormBuilder	
 outside	FormDataContent	
 outside	FormValue	
+outside	Frame	websocket::frame
+outside	FrameType	websocket::frame
 outside	HeaderValueParam	
 outside	HttpCallValidator	plugins::validator
 outside	HttpCallValidatorConfig	plugins::validator
@@ -1245,6 +1487,7 @@ outside	HttpTimeoutConfig	plugins::timeout
 outside	INFINITE_TIMEOUT_MS	plugins::timeout
 outside	InputProvider	
 outside	IntoBody	
+outside	KotlinxWebsocketSerializationConverter	websocket::converter
 outside	LocalBoxFuture	
 outside	LocalFileContent	
 outside	LogLevel	plugins::logging
@@ -1257,6 +1500,8 @@ outside	MockEngine	engine::mock
 outside	MockEngineConfig	engine::mock
 outside	MockRequestHandler	engine::mock
 outside	MockResponse	engine::mock
+outside	MockWebSocketHandler	websocket::mock
+outside	MockWebSocketServer	websocket::mock
 outside	MultiPartFormDataContent	
 outside	OutgoingContent	
 outside	PART_SIZE	
@@ -1275,6 +1520,7 @@ outside	SseDeserializer	sse
 outside	SseIncoming	sse
 outside	SseSessionBuilder	sse
 outside	TIMEOUT	
+outside	TIMEOUT_MILLIS	websocket
 outside	TextContent	
 outside	TypeTarget	
 outside	TypedBody	
@@ -1286,6 +1532,11 @@ outside	Url
 outside	UrlArg	
 outside	UserAgent	plugins::user_agent
 outside	UserAgentConfig	plugins::user_agent
+outside	WebSocketOptions	websocket::engine
+outside	WebSocketSessionBuilder	websocket
+outside	WebSockets	websocket
+outside	WebSocketsConfig	websocket
+outside	WebsocketContentConverter	websocket::converter
 outside	decode_text	
 outside	decode_url_part	
 outside	decode_url_query_component	

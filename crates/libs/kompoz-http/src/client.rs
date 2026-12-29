@@ -446,11 +446,27 @@ impl HttpClient {
         for hook in &self.inner.pipeline.request_data {
             hook(&builder, &mut data)?;
         }
+        let web_socket = data.attributes.get(crate::websocket::WEB_SOCKET).cloned();
+        if web_socket.is_some() {
+            // (a WebSocket: ws or wss, an http(s) URL taken as it; its request and socket timeouts don't apply,
+            // Ktor's rule)
+            let protocol = &data.url.protocol;
+            if *protocol == URLProtocol::HTTP || *protocol == URLProtocol::WS {
+                data.url.protocol = URLProtocol::WS;
+            } else if *protocol == URLProtocol::HTTPS || *protocol == URLProtocol::WSS {
+                data.url.protocol = URLProtocol::WSS;
+            } else {
+                return Err(HttpException::UrlParser(format!("{}: not a WebSocket URL", data.url)));
+            }
+            data.request_timeout = None;
+            data.socket_timeout = None;
+        }
         let protocol = &data.url.protocol;
-        if *protocol != URLProtocol::HTTP && *protocol != URLProtocol::HTTPS {
+        let secure = *protocol == URLProtocol::HTTPS || *protocol == URLProtocol::WSS;
+        if web_socket.is_none() && *protocol != URLProtocol::HTTP && *protocol != URLProtocol::HTTPS {
             return Err(HttpException::UrlParser(format!("{}: not an http(s) URL", data.url)));
         }
-        if data.https_only && *protocol == URLProtocol::HTTP {
+        if data.https_only && !secure {
             return Err(HttpException::InsecureUrl(data.url.to_string()));
         }
         let token = data.cancel.clone();
@@ -467,7 +483,20 @@ impl HttpClient {
         let request_timeout = data.request_timeout.filter(|_| !self.inner.capabilities.keeps_timeouts);
         let download = data.attributes.get(DOWNLOAD_PROGRESS).cloned();
         let guard = CancelOnDrop(Some(token.clone()));
-        let exchange = self.inner.engine.execute(data);
+        let exchange = match web_socket {
+            Some(call) => {
+                let opened = self.inner.engine.web_socket(data, call.options);
+                Box::pin(async move {
+                    let (head, socket) = opened.await?;
+                    // (a hop's before it, sent again: given up)
+                    if let Some(earlier) = call.socket.lock().unwrap_or_else(|e| e.into_inner()).replace(socket) {
+                        earlier.abort();
+                    }
+                    Ok(head)
+                })
+            }
+            None => self.inner.engine.execute(data),
+        };
         let answered = match request_timeout {
             Some(limit) => match crate::timer::within(limit, exchange).await {
                 Some(r) => r,

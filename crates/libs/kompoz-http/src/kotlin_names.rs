@@ -31,7 +31,46 @@ const _: () = {
     }
 };
 
+const _: () = {
+    use crate::websocket::frame::FrameType;
+    impl ::kompoz_runtime::kt::KtToString for FrameType {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::TEXT => "TEXT",
+                Self::BINARY => "BINARY",
+                Self::CLOSE => "CLOSE",
+                Self::PING => "PING",
+                Self::PONG => "PONG",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::websocket::frame::CloseReasonCodes;
+    impl ::kompoz_runtime::kt::KtToString for CloseReasonCodes {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::NORMAL => "NORMAL",
+                Self::GOING_AWAY => "GOING_AWAY",
+                Self::PROTOCOL_ERROR => "PROTOCOL_ERROR",
+                Self::CANNOT_ACCEPT => "CANNOT_ACCEPT",
+                Self::CLOSED_ABNORMALLY => "CLOSED_ABNORMALLY",
+                Self::NOT_CONSISTENT => "NOT_CONSISTENT",
+                Self::VIOLATED_POLICY => "VIOLATED_POLICY",
+                Self::TOO_BIG => "TOO_BIG",
+                Self::NO_EXTENSION => "NO_EXTENSION",
+                Self::INTERNAL_ERROR => "INTERNAL_ERROR",
+                Self::SERVICE_RESTART => "SERVICE_RESTART",
+                Self::TRY_AGAIN_LATER => "TRY_AGAIN_LATER",
+            });
+        }
+    }
+};
+
 // The crate's types Kotlin names otherwise than Rust: what a value's `::class` names.
 ::kompoz_runtime::kt_renamed!(
+    "CloseReasonCodes" => "CloseReason.Codes",
     "DefaultRequestBuilder" => "DefaultRequest.DefaultRequestBuilder",
+    "WebSocketsConfig" => "WebSockets.Config",
 );
