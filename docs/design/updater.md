@@ -1,207 +1,153 @@
-# Design draft: an app updating itself from its GitHub releases
+# Design: an app updating itself from its GitHub releases
 
-Status: **draft for review** (phase 1: research, design and API; nothing implemented). Asked for by the downstream
-app Raf, whose Settings card should read like Konrul's: "Raf 0.1.0 / Raf güncel", a "Denetle" button, a
-"Güncellemeleri kendiliğinden denetle" switch, and "Güncelle" once a release is out.
+Status: **design, decisions taken** (phase 1: research, design, API and the work plan; nothing implemented).
+Asked for by the downstream app Raf, whose Settings card should read like Konrul's: "Raf 0.1.0 / Raf güncel", a
+"Denetle" button, a "Güncellemeleri kendiliğinden denetle" switch, and "Güncelle" once a release is out.
 
-What this draft read: Konrul's updater (`app-rs/src/model/updates.rs`, `update_install.rs`, the Android
-`Updater.kt` and the `airlink-update` crate under it), KompozR's HTTP layer (`kompoz-platform-sys`'s `http`,
-`linux/curl`, `windows/http.rs`, `android/content.rs`, and the media modules' `MediaHttp` with macOS's
-`NSURLSession` client in `kompoz-media`), the packager (kompoz-tool's `crates/kompoz-tool-core/src/package/`,
-branch `appimage-update`), KompozR's release workflow, the libraries table, the manifest standard, kompoz-json,
-kompoz-datastore and kompoz-notifications (a library with an Android module, a receiver and permissions).
+What was read: Konrul's updater (`app-rs/src/model/updates.rs`, `update_install.rs`, the Android `Updater.kt` and
+the `airlink-update` crate under it), KompozR's HTTP layer (`kompoz-platform-sys`'s `http`, `linux/curl`,
+`windows/http.rs`, `android/content.rs`, the media modules' `MediaHttp` and macOS's `NSURLSession` client in
+`kompoz-media`), the packager (kompoz-tool's `crates/kompoz-tool-core/src/package/`, branch `appimage-update`),
+KompozR's release workflow, the libraries table, the manifest standard, kompoz-json, kompoz-datastore,
+kompoz-notifications (an Android module with a receiver and permissions) and kompoz-material3's translated texts.
 
-## 1. Summary
+The public HTTP library that comes with this is designed in [http.md](http.md). Section 12 below is the
+implementation plan for both.
 
-- Two pieces of work: **the platform's HTTP client made complete** (streaming with progress and cancel, request
-  headers, HTTPS only, on all four native platforms, in the core's `kompoz-platform-sys`), and **a new KompozR
-  library, `kompoz-updater`** (umbrella feature `updater`, Kotlin package `dev.kompozr.updater`).
-- The API is modelled on the one Android convention for this, **Play Core's in-app updates** (`AppUpdateManager`,
-  `AppUpdateInfo`, `UpdateAvailability`, `InstallStatus`, `InstallState`, its KTX `requestUpdateFlow()` and
-  `AppUpdateResult`), with GitHub's release in place of Play's, plus a Compose state holder for a Settings card
-  (`rememberAppUpdateState()`), as KompozR's other services pair a manager with a `Local…`/`remember…`.
-- Configuration comes from the app's manifest (`[package.metadata.kompoz.updates] github = "owner/repo"`), read
-  at build time by a macro, as `app_id!()` reads the id: the running version is the app's Cargo `version`, the asset
-  names the packager's.
-- Security: HTTPS only (redirects included), the release's `SHA256SUMS` is required and every file is checked
-  against it before anything is installed, no install without an asset that matches this copy's kind exactly,
-  privileged steps only through `pkexec` with a fixed command line.
-- Install kinds: `android` (PackageInstaller), `appimage`, `flatpak` (the Flatpak portal's own update monitor),
-  `pacman`, `deb`, `rpm`, `tar`, `windows-zip`, `macos-app`, `store` (someone else updates it), `none` (a cargo
-  build: the release page only). Each kind's assets, install and restart are in section 6.
+## 1. Summary and decisions
+
+| # | Decision |
+|---|---|
+| 1 | A public **`kompoz-http`** (Ktor's client API) comes now; the updater uses it ([http.md](http.md)) |
+| 2 | **Ed25519-signed SHA256SUMS** now. The public key is in `[package.metadata.kompoz.updates]`; a signed release is required whenever the manifest has a key. Ed25519 is in-house: verification at run time, signing in kompoz-tool, one shared crate (`kompoz-crypto`, section 8) |
+| 3 | `kompoz package` writes `SHA256SUMS`, and its signature when there is a key (section 9) |
+| 4 | The updater's settings are kept in **kompoz-datastore** |
+| 5 | SHA-256 and the zip reader leave kompoz-api-index for core crates of their own (`kompoz-crypto`, `kompoz-archive`); kompoz-api-index uses them from there; no run-time dependency on a build-tools crate |
+| 6 | The rpm is trusted through SHA256SUMS and its signature: the unsigned-package flags are passed for that one file; a generic pkexec prompt, no per-app polkit action |
+| 7 | No background check while the app isn't running |
+| 8 | zsync deltas later; the AppImage keeps its path |
+| 9 | `appimage_update` is derived from `updates.github` when not given |
+| 10 | tar in a prefix the user can't write: copied with pkexec; the packager writes an installed-files list |
+| 11 | Windows folder needing elevation: the install step re-run elevated (UAC) |
+| 12 | macOS self-replace from the zip, tested on CI |
+| 13 | A ready **`AppUpdateCard`** composable on the state holder; its texts are the library's, translated |
+| 14 | A store flavor builds without the `updater` feature; the docs say so |
+| 15 | (Raf) **Restart is the app's decision**: after a desktop install the library never restarts by itself (a file manager may be copying); the state becomes `RestartRequired`, the app calls `restart()`, `AppUpdateCard` shows a "Restart" button. Android's PackageInstaller flow is unchanged |
+| 16 | (Raf) Kind detection and asset choice checked against Raf's working rules (section 5, section 6) |
+
+Crates (section 8 and http.md section 1):
+
+| Crate | Kind | Has |
+|---|---|---|
+| `kompoz-crypto` | core, new | SHA-256 (moved from kompoz-api-index), SHA-512, Ed25519 verification; feature `sign`: signing and key generation; signify's key and signature formats |
+| `kompoz-archive` | core, new | the zip reader (kompoz-api-index's `jar`, extended), gzip and tar readers; feature `write`: the zip and tar.gz writers (moved from kompoz-tool's `package/archive.rs`) |
+| `kompoz-platform-sys` | core | the core HTTP layer completed (http.md section 2) |
+| `kompoz-http` | library, feature `http` | Ktor's client (http.md) |
+| `kompoz-updater` | library, feature `updater` | the updater; with kompoz-material3 present, `AppUpdateCard` |
 
 ## 2. What Konrul does, and what changes
 
-Konrul's updater works and is the starting point, but it is app code with several things a framework can't keep:
-
 | Konrul | Here |
 |---|---|
-| `airlink-update`: reqwest + rustls + ring + tokio + serde_json + sha2 | the platform's own HTTP clients (libcurl, WinHTTP, NSURLSession, HttpURLConnection), kompoz-json, the SHA-256 KompozR already has (kompoz-api-index's `sha256`): no new third-party crate |
-| `newer()` drops pre-release suffixes (`0.3.0-beta` is not older than `0.3.0`) | SemVer 2.0.0 precedence, pre-release identifiers included, build metadata ignored |
-| only `/releases/latest`, pre-releases never | `/releases/latest`, or `/releases` when the app takes pre-releases |
-| kind by Konrul's own paths (`/opt/konrul/`, `packaging/install.sh`) | kind by the package managers' own records and the packager's layout (section 5) |
-| SHA256SUMS used when present, skipped when missing | SHA256SUMS **required** |
-| download into memory-backed `tokio` streams, no cancel | streamed to a `.part` file, hashed as it comes, cancellable |
-| restart through `setsid sh -c 'while kill -0 …'` | the new process started with the old one's pid to wait for (section 7.3) |
-| Windows: NSIS installer `/S`, PowerShell for the zip | the packager makes only the zip: unpacked and swapped by the library itself (renaming the running `.exe` is allowed on Windows) |
-| Flatpak: the bundle opened in the software center | the Flatpak portal's `UpdateMonitor.Update()` (no extra sandbox permission); the bundle only where the install has no remote |
-| Android: "grant the permission, then press Güncelle again" | the settings page opened, and the install continues by itself when the app resumes with the permission |
-| strings, notices and the card are Konrul's | the library has no UI text: states and typed errors; the card and its words are the app's (a sample shows one) |
+| `airlink-update`: reqwest + rustls + ring + tokio + serde_json + sha2 | kompoz-http over the platforms' own clients, kompoz-json, kompoz-crypto: no new third-party crate |
+| `newer()` drops pre-release suffixes | SemVer 2.0.0 precedence, pre-release identifiers included, build metadata ignored |
+| `/releases/latest` only | `/releases/latest`, or `/releases` when the app takes pre-releases |
+| kind by Konrul's own paths | kind by the package managers' records and the packager's layout (section 5) |
+| SHA256SUMS used when present | SHA256SUMS required; with a key in the manifest, its Ed25519 signature too |
+| download through tokio streams, no cancel | streamed to a `.part` file, hashed as it comes, cancelled with the coroutine |
+| restart through `setsid sh -c 'while kill -0 …'`, by itself after the install | `RestartRequired`; the app calls `restart()`, which starts the new process with the old pid to wait for (section 7.3) |
+| Windows: NSIS `/S`, PowerShell for the zip | the zip unpacked and swapped by the library (a running `.exe` can be renamed), elevated through UAC where the folder needs it |
+| Flatpak: the bundle opened in the software center | the Flatpak portal's `UpdateMonitor.Update()`; the bundle only where the install has no remote |
+| Android: "grant the permission, then press Güncelle again" | the install continues by itself when the app resumes with the permission |
+| the card and its strings are Konrul's | `AppUpdateCard` and its texts are the library's, translated |
 
-## 3. The HTTP layer
+## 3. HTTP
 
-### 3.1 What there is
-
-| Platform | Client | Whole body | Headers | Streaming with progress | Cancel | HTTPS only |
-|---|---|---|---|---|---|---|
-| Linux | libcurl, loaded at run time (`linux::curl`) | `get` (30 s cap) | `request`, `stream` | `stream` (`on_head`, `on_data`, 20 s stall limit) | callback, polled ~1/s | no (`http://` allowed, redirects to `http://` followed) |
-| Windows | WinHTTP (`windows::http`) | `get` (30 s cap) | `request` | `Request::read` in parts (no callback API) | between parts | redirects https→http refused (WinHTTP's default policy); `http://` URLs allowed |
-| macOS | NSURLSession, **in `kompoz-media`** (`macos/http.rs`), not in the core | yes | yes | yes (a delegate per request) | yes | ATS refuses `http://` unless the app opts out |
-| Android | HttpURLConnection (`KompozContent.httpGet`) | yes, into a `byte[]` | **no** (no headers at all) | **no** | **no** | HttpURLConnection never follows a redirect across schemes; `http://` URLs allowed (cleartext blocked by default from API 28) |
-| Web | none in the core (the media modules use the page's `fetch`) | | | | | |
-
-Two layers overlap: the core's `kompoz_platform_sys::http` (`HttpGet = fn(&str) -> Option<Vec<u8>>`, the image
-loader's) and the media engine's `MediaHttp` trait, whose Linux, Windows and macOS implementations sit in
-`kompoz-media`. Neither is enough for the updater: Android can't send `User-Agent`/`Accept`/`If-None-Match` nor
-stream a 40 MB APK with progress, macOS has no client in the core, and nothing refuses plain HTTP.
-
-### 3.2 What is added (in the core: `kompoz-platform-sys`)
-
-One request/stream API in `kompoz_platform_sys::http`, every native platform's client behind it, the existing
-`http_get` and the media modules' `MediaHttp` then thin wrappers over it (cleanest: one client per platform, not
-two):
-
-```rust
-pub struct HttpRequest<'a> {
-    pub url: &'a str,
-    pub headers: &'a [(String, String)],
-    pub range: Option<(u64, Option<u64>)>,
-    /// Only https:// for the URL and every redirect (an http:// step fails the request).
-    pub https_only: bool,
-    /// None of this many seconds without a byte (a stall); the whole transfer has no limit.
-    pub stall_timeout_secs: u32,
-}
-
-pub struct HttpHead { pub status: u16, pub headers: Vec<(String, String)>, pub content_length: Option<u64>, pub final_url: Option<String> }
-
-/// `on_head` once, then `on_data` for each part; either returning false ends it. `cancelled` is asked about once a
-/// second (and between parts); the app quitting also ends it.
-pub fn http_stream(
-    request: &HttpRequest<'_>,
-    on_head: &mut dyn FnMut(&HttpHead) -> bool,
-    on_data: &mut dyn FnMut(&[u8]) -> bool,
-    cancelled: &dyn Fn() -> bool,
-) -> Result<(), HttpError>;
-
-/// A small body read whole (a release's JSON, SHA256SUMS), refused past `limit` bytes.
-pub fn http_fetch(request: &HttpRequest<'_>, limit: usize) -> Result<(HttpHead, Vec<u8>), HttpError>;
-
-pub enum HttpError { NoClient(String), Insecure(String), Connect(String), Timeout, Cancelled, TooLarge, Other(String) }
-```
-
-Per platform:
-
-- **Linux**: `stream` exists; add `CURLOPT_PROTOCOLS_STR`/`CURLOPT_REDIR_PROTOCOLS_STR = "https"` when
-  `https_only` (libcurl 7.85+; the bitmask `CURLOPT_PROTOCOLS`/`CURLOPT_REDIR_PROTOCOLS` on older ones, both
-  tried), the response headers kept for `HttpHead`.
-- **Windows**: `request` + `Request::read` exist; wrap them in `http_stream`, refuse a non-https URL before
-  sending, check the final URL's scheme (WinHTTP's default policy already refuses https→http).
-- **macOS**: move `NsHttp` from `kompoz-media/src/macos/http.rs` into the core (it needs objc2 and objc2-foundation, which
-  kompoz-platform-sys already has on macOS, and block2, which the workspace has already: kompoz-platform's); kompoz-media then uses the core's. The redirect delegate refuses an
-  `http://` step.
-- **Android**: `KompozContent.httpOpen(request) → handle`, `httpRead(handle, buffer) → count`, `httpClose(handle)`
-  (HttpURLConnection, headers set, the connection's `instanceFollowRedirects` with a check of each hop's scheme),
-  JNI-called from the worker thread in 64 KiB parts; `cancelled` checked between reads, `disconnect()` on cancel.
-  `httpGet` becomes a call of these.
-- **Web**: not needed by the updater (section 6.12); left as it is.
-
-**A public HTTP API?** Not required by the updater, which uses the core's API above. A public, Kotlin-shaped client
-would mirror **Ktor's client** (`HttpClient`, `client.get(url) { header(…) }`, `bodyAsText()`,
-`prepareGet(url).execute { it.bodyAsChannel() }`, `onDownload { sent, total -> }`), the HTTP client Compose
-Multiplatform apps use. Proposed as **its own KompozR library (`kompoz-http`), a separate decision** (open
-question 1): it is a large, independent API, and the updater shouldn't wait for it.
+The updater uses `kompoz-http` ([http.md](http.md)): one `HttpClient` with `UserAgent` (`<app name>/<version>`),
+`DefaultRequest` (`Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`), `HttpTimeout`
+(connect 15 s, socket 30 s; no whole-request limit on downloads) and `ContentNegotiation` with kompoz-json.
+HTTPS only (the library's default). Its tests use `MockEngine`.
 
 ## 4. The library: `kompoz-updater`
 
-- Crate `crates/libs/kompoz-updater`, `part = "library"`, umbrella feature `updater`, libraries table line
+- Crate `crates/libs/kompoz-updater`, `part = "library"`, umbrella feature `updater`, libraries table
   `library updater updater kompoz_updater`, Kotlin package `dev.kompozr.updater`.
-- Depends on: `kompoz-platform-sys` (HTTP, app id, paths, D-Bus for the Flatpak portal, JNI), `kompoz-coroutines`
-  (`StateFlow`, `Dispatchers.IO`), `kompoz-runtime` (the Compose state holder), `kompoz-json` (the release's JSON),
-  `kompoz-datastore` (the persisted settings, open question 4), and the SHA-256 and zip reader KompozR already has
-  (open question 5). No new third-party crate.
-- Android: a Gradle module `android/` (namespace `dev.kompozr.updater`) with `KompozUpdater.kt` and its manifest
-  (section 6.1): merged into an app's manifest only when the app has the library. An app's store build that must not
-  carry `REQUEST_INSTALL_PACKAGES` (Google Play restricts it to a few kinds of app) is built without the `updater`
-  feature, or removes it with `tools:node="remove"` (and the library then reports `store`).
+- Depends on: `kompoz-http`, `kompoz-json`, `kompoz-crypto`, `kompoz-archive`, `kompoz-datastore`,
+  `kompoz-coroutines`, `kompoz-runtime`, `kompoz-ui` (texts' locale, `exit_application`), `kompoz-platform-sys`
+  (app id, paths, D-Bus for the Flatpak portal, JNI). Optional `kompoz-material3` (feature `material3`) for
+  `AppUpdateCard`: the umbrella's `material3` feature enables `kompoz-updater?/material3`, so the card is there
+  exactly when an app has both.
+- Android: a Gradle module `android/` (namespace `dev.kompozr.updater`), `KompozUpdater.kt` and its manifest
+  (section 6.1), merged into an app's manifest only when the app has the library.
+- **Store flavors** build without the `updater` feature: no `REQUEST_INSTALL_PACKAGES` (Google Play restricts it),
+  no self-update (F-Droid forbids it). The guide and the library's docs say so, with the Gradle flavor and the
+  cargo feature set side by side.
 - Registers through `kompoz_platform_sys::library!(Library::new("kompoz-updater").on_start(start))`: `start`
-  removes what an earlier update left, finishes a restart (section 7.3), registers the JNI natives.
+  finishes a restart (section 7.3), removes what an earlier update left, registers the JNI natives.
 
 ### 4.1 Configuration from the manifest
 
 ```toml
 [package.metadata.kompoz.updates]
-github = "kasimtmc/Raf"      # owner/repo of the releases
-prereleases = false          # also take pre-releases (default false)
+github = "kasimtmc/Raf"                                         # owner/repo of the releases
+prereleases = false                                             # also take pre-releases (default false)
+public_key = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3"   # signify's public key: SHA256SUMS must be signed by it
 ```
 
-New keys of the manifest standard (`updates`, `updates.github`, `updates.prereleases`), checked by
-kompoz-api-index's `manifest` like every key. `kompoz::app_updates!()` reads them at build time with the
-package's `name` and `version` and expands to an `AppUpdateConfig`; an app may build one by hand instead
-(`AppUpdateConfig::github("kasimtmc/Raf", env!("CARGO_PKG_VERSION"))`). The packager can derive the AppImage's
-update information from the same key (`gh-releases-zsync|kasimtmc|Raf|latest|raf-*-linux-x86_64.AppImage.zsync`,
-the `appimage_update` key of branch `appimage-update`), so an app says where its releases are once (open question 9).
+New keys of the manifest standard (`updates`, `updates.github`, `updates.prereleases`, `updates.public_key`),
+checked by kompoz-api-index's `manifest` (the key's form: base64 of `Ed` + 8-byte key number + 32-byte key).
+`kompoz::app_updates!()` reads them at build time with the package's `name` and `version` and expands to an
+`AppUpdateConfig`. The packager derives `[package.metadata.kompoz.linux] appimage_update` from `github` when it
+isn't given: `gh-releases-zsync|<owner>|<repo>|latest|<pkg>-*-linux-<arch>.AppImage.zsync`.
+
+**Key rotation**: a version trusts the key it was built with. A new key ships in a release signed by the old one;
+the release after it is signed by the new one.
 
 ### 4.2 Public API, Rust
 
 ```rust
-/// Where the releases are and what this copy is.
 pub struct AppUpdateConfig {
-    pub repository: String,          // "owner/repo"
-    pub current_version: String,     // the app's Cargo version
-    pub package: String,             // the Cargo package name: the assets' prefix
+    pub repository: String,           // "owner/repo"
+    pub current_version: String,      // the app's Cargo version
+    pub package: String,              // the Cargo package name: the assets' prefix
+    pub app_name: String,             // what the card says ("Raf")
     pub prereleases: bool,
-    /// The first automatic check after start, then the interval (defaults: 20 s, 12 h).
-    pub first_check_delay: Duration,
-    pub check_interval: Duration,
+    pub public_key: Option<String>,   // Some: a signed SHA256SUMS is required
+    pub first_check_delay: Duration,  // 20 s
+    pub check_interval: Duration,     // 12 h, while the app runs
 }
 
-/// Process-wide, like NotificationManager: made once from the config, `LocalAppUpdateManager` in composition.
+/// Process-wide (one per app), as NotificationManager; `LocalAppUpdateManager` in composition.
 pub struct AppUpdateManager { /* … */ }
 
 impl AppUpdateManager {
-    pub fn create(config: AppUpdateConfig) -> AppUpdateManager;      // AppUpdateManagerFactory.create(…)
-    /// What the Settings card shows (and what a notice reacts to).
+    pub fn create(config: AppUpdateConfig) -> AppUpdateManager;     // AppUpdateManagerFactory.create(…)
+    pub fn is_supported(&self) -> bool;                            // false on the web
     pub fn state(&self) -> StateFlow<AppUpdateState>;
-    /// The automatic checks' switch, persisted (default on).
-    pub fn auto_check(&self) -> StateFlow<bool>;
+    pub fn auto_check(&self) -> StateFlow<bool>;                   // persisted, default true
     pub fn set_auto_check(&self, on: bool);
-    /// This copy's install kind (detected once, on a worker).
     pub fn install_kind(&self) -> InstallKind;
-    /// Checks now (Play's `requestAppUpdateInfo()`): the latest release and whether it is newer.
-    pub async fn request_app_update_info(&self) -> Result<AppUpdateInfo, UpdateError>;
-    /// Downloads the available release's files for this kind and checks them (Play's flexible update's download).
-    pub fn start_update(&self);
-    /// Installs what was downloaded and restarts where that is sensible (Play's `completeUpdate()`).
-    pub fn complete_update(&self);
-    /// Stops a download (a running privileged install isn't stopped).
-    pub fn cancel(&self);
-    /// The release page in the browser (a `none`/`store` copy's only action, any copy's "notes").
+    pub fn can_install(&self) -> bool;                             // this kind updates itself
+    pub async fn request_app_update_info(&self) -> Result<AppUpdateInfo, UpdateError>;   // Play's
+    pub fn start_update(&self);                                    // download and verify
+    pub fn complete_update(&self);                                 // install (Play's completeUpdate); never restarts on the desktop
+    /// The new version started and this one ended (state RestartRequired only): the app decides when.
+    pub fn restart(&self);
+    pub fn cancel(&self);                                          // a download; a privileged step isn't stopped
     pub fn open_release_page(&self);
-    /// Play KTX's `requestUpdateFlow()`.
-    pub fn request_update_flow(&self) -> Flow<AppUpdateResult>;
+    pub fn request_update_flow(&self) -> Flow<AppUpdateResult>;    // Play KTX's
 }
 
 pub struct AppUpdateInfo {
     pub update_availability: UpdateAvailability,
-    pub available_version: String,   // "0.2.0" (the tag without its "v")
-    pub tag: String,                 // "v0.2.0"
+    pub available_version: String,    // "0.2.0"
+    pub tag: String,                  // "v0.2.0"
     pub prerelease: bool,
-    pub published_at: String,        // RFC 3339, as GitHub gives it
-    pub release_notes: String,       // the release's body, Markdown (kompoz-markdown can show it)
-    pub release_page: String,        // html_url
-    pub assets: Vec<ReleaseAsset>,   // every asset of the release
-    /// The assets this copy would install (empty: it can't update itself; `can_install` false).
-    pub install_assets: Vec<ReleaseAsset>,
+    pub published_at: String,
+    pub release_notes: String,        // Markdown
+    pub release_page: String,
+    pub assets: Vec<ReleaseAsset>,
+    pub install_assets: Vec<ReleaseAsset>,   // what this copy installs (empty: can't update itself)
     pub total_bytes_to_download: u64,
 }
 
@@ -209,193 +155,231 @@ pub struct ReleaseAsset { pub name: String, pub url: String, pub size: u64, pub 
 
 pub enum UpdateAvailability { Unknown, UpdateNotAvailable, UpdateAvailable, DeveloperTriggeredUpdateInProgress }
 
-/// The card's state (Play's InstallStatus, with the check's own steps before it).
+pub enum AppUpdateResult { NotAvailable, Available(AppUpdateInfo), InProgress(AppUpdateState), Downloaded(AppUpdateInfo) }
+
 pub enum AppUpdateState {
-    Idle,                                        // never checked yet
+    Idle,
     Checking,
     UpToDate { checked_at: SystemTime },
     Available(AppUpdateInfo),
     Downloading { info: AppUpdateInfo, bytes_downloaded: u64, total_bytes_to_download: u64 },
-    Downloaded(AppUpdateInfo),                   // checked; complete_update() installs it
-    RequiresPermission(AppUpdateInfo),           // Android: "install unknown apps" asked for
-    Installing(AppUpdateInfo),                   // pkexec's prompt, the portal, Android's own screen
-    PendingUserAction(AppUpdateInfo),            // Android: the system's confirmation is showing
-    Restarting,
-    Installed { version: String },               // told once, on the first start of the new version
+    Verifying(AppUpdateInfo),
+    Downloaded(AppUpdateInfo),
+    RequiresPermission(AppUpdateInfo),          // Android: "install unknown apps" asked for
+    Installing(AppUpdateInfo),                  // pkexec's or UAC's prompt, the portal, Android's screen
+    PendingUserAction(AppUpdateInfo),           // Android: the system's confirmation is showing
+    /// Desktop: the new version is in place; this process still runs the old one until the app calls restart().
+    RestartRequired { version: String },
+    Restarting,                                 // restart() called
+    Installed { version: String },              // once, on the first start of the new version
     Failed { info: Option<AppUpdateInfo>, error: UpdateError },
 }
 
 pub enum InstallKind { Android, AppImage, Flatpak, Pacman, Deb, Rpm, Tar, WindowsZip, MacosApp, Store(String), None }
 
 pub enum UpdateError {
-    Offline(String), RateLimited { reset_at: Option<SystemTime> }, NoRelease, Http(u16), BadRelease(String),
-    NoAsset,                         // the release has no file for this kind
-    NoChecksum,                      // no SHA256SUMS, or no line for the file
+    Http(HttpException),              // offline, timeouts, 5xx …
+    RateLimited { reset_at: Option<SystemTime> },
+    NoRelease, BadRelease(String),
+    NoAsset,                          // no file for this kind and architecture
+    NoChecksum,                       // no SHA256SUMS, or no line for the file
+    NoSignature,                      // a key in the manifest, no SHA256SUMS.sig
+    BadSignature,                     // the signature doesn't verify with the manifest's key
     ChecksumMismatch { file: String },
-    NotWritable(PathBuf),            // the AppImage's folder, the tar's prefix, the zip's folder, the .app's
-    NoPolkit,                        // no pkexec, or no authentication agent (exit 127)
-    NotAuthorized,                   // the password prompt dismissed (exit 126)
+    NotWritable(PathBuf),
+    NoPolkit,                         // no pkexec, or no authentication agent (exit 127)
+    NotAuthorized,                    // the prompt dismissed (pkexec 126, UAC declined)
     InstallFailed { code: Option<i32>, message: String },
-    // Android's PackageInstaller results
-    Aborted, ConflictingSignature, Incompatible, Storage, Blocked, Invalid,
+    Aborted, ConflictingSignature, Incompatible, Storage, Blocked, Invalid,   // PackageInstaller's
     Cancelled,
 }
 
-/// The Settings card's holder (Compose's `remember…State` shape), the manager's state collected.
-#[kompozable] pub fn remember_app_update_state() -> AppUpdateCardState;
-pub struct AppUpdateCardState { /* state(), auto_check(), set_auto_check(), check(), update(), cancel(), … */ }
-pub static LocalAppUpdateManager: ProvidableCompositionLocal<Option<AppUpdateManager>>;
+/// The card's holder (Compose's remember…State), the manager's state collected.
+#[kompozable] pub fn remember_app_update_state(manager: AppUpdateManager = LocalAppUpdateManager.current) -> AppUpdateCardState;
+pub struct AppUpdateCardState { /* state, auto_check, busy, can_install, fraction; check(), update(), cancel(), restart(), set_auto_check(), open_release_page() */ }
+
+/// The Settings card (feature material3).
+#[kompozable] pub fn AppUpdateCard(
+    modifier: Modifier = Modifier,
+    state: AppUpdateCardState = remember_app_update_state(),
+    show_release_notes: bool = true,
+    colors: CardColors = CardDefaults.card_colors(),
+);
 ```
 
-`check()` on the card is `request_app_update_info()` launched in the composition's scope; `update()` is
-`start_update()` then, once `Downloaded`, `complete_update()` (one button: "Güncelle"; Play's flexible flow's two
-steps stay available on the manager).
+`update()` is `start_update()` and, once `Downloaded`, `complete_update()`: one button. Play's two steps stay on the
+manager for an app with its own UI. After a desktop install the state is `RestartRequired` and stays so until the
+app calls `restart()` (from the card's "Restart" button, or when it judges the moment right: no copy, no unsaved
+work); quitting normally is fine too, the next launch is the new version.
 
 ### 4.3 Public API, Kotlin syntax (`.kr`)
 
 ```kotlin
 import dev.kompozr.updater.*
 
-val updates = AppUpdateManagerFactory.create(appUpdates())     // appUpdates(): the manifest's [updates]
+fun main() = application {
+    val updates = remember { AppUpdateManagerFactory.create(appUpdates()) }    // appUpdates(): the manifest's
+    CompositionLocalProvider(LocalAppUpdateManager provides updates) { App() }
+}
 
 @Composable
-fun UpdatesCard() {
+fun SettingsScreen() {
+    Column {
+        AppUpdateCard()                       // "Raf 0.1.0", "Raf güncel", Denetle, the switch, Güncelle
+    }
+}
+
+// Or a card of the app's own, on the same holder:
+@Composable
+fun MyUpdatesCard() {
     val update = rememberAppUpdateState()
     val state by update.state.collectAsState()
-    val autoCheck by update.autoCheck.collectAsState()
-    Card {
-        Text("Raf ${BuildConfig.version}")
-        Text(when (val s = state) {
-            is AppUpdateState.Checking -> "Denetleniyor…"
-            is AppUpdateState.UpToDate -> "Raf güncel"
-            is AppUpdateState.Available -> "Raf ${s.info.availableVersion} çıktı"
-            is AppUpdateState.Downloading -> "İndiriliyor · ${s.bytesDownloaded} / ${s.totalBytesToDownload}"
-            is AppUpdateState.Installing, is AppUpdateState.PendingUserAction -> "Kuruluyor…"
-            is AppUpdateState.Failed -> s.error.toString()
-            else -> ""
-        })
-        if (state is AppUpdateState.Downloading) LinearProgressIndicator(progress = { update.fraction })
-        Row {
-            OutlinedButton(onClick = { update.check() }, enabled = !update.busy) { Text("Denetle") }
-            if (state is AppUpdateState.Available) {
-                Button(onClick = { update.update() }) {
-                    Text(if (update.canInstall) "Güncelle" else "Sürüm sayfasını aç")
-                }
-            }
-        }
-        Row {
-            Text("Güncellemeleri kendiliğinden denetle")
-            Switch(checked = autoCheck, onCheckedChange = { update.setAutoCheck(it) })
-        }
+    when (state) {
+        is AppUpdateState.Available -> Button(onClick = { update.update() }) { Text("Güncelle") }
+        is AppUpdateState.RestartRequired -> Button(onClick = { if (!copying) update.restart() }) { Text("Yeniden başlat") }
+        else -> {}
     }
 }
 
-// Play KTX's shape, for an app that reacts outside a card (a notice, a notification)
+// Play KTX's flow, for a notice:
 LaunchedEffect(Unit) {
-    updates.requestUpdateFlow().collect { result ->
-        if (result is AppUpdateResult.Available) notices.show("Raf ${result.updateInfo.availableVersion} çıktı")
+    LocalAppUpdateManager.current.requestUpdateFlow().collect { result ->
+        if (result is AppUpdateResult.Available) snackbar.showSnackbar("Raf ${result.info.availableVersion}")
     }
 }
 ```
 
-`AppUpdateResult` (Play KTX's): `NotAvailable`, `Available(updateInfo)` (`startUpdate()`), `InProgress(installState)`,
-`Downloaded` (`completeUpdate()`). Kotlin names are the Rust ones in camelCase, as kotlin-index makes them.
+### 4.4 `AppUpdateCard` and its texts
 
-### 4.4 State and flow
+A Material 3 `Card` (`OutlinedCard` look, the card's default colors) laid out as Konrul's:
 
 ```
-            start (+20 s, then every 12 h, while auto_check) ──┐   "Denetle" ──┐
-                                                               v              v
- Idle ──> Checking ──> UpToDate                      (silent check: no Checking shown when
-              │   └──> Failed(Offline|RateLimited|…)  Available is already showing; a silent
-              v                                        check's failure goes back to the last state)
-          Available ──"Güncelle"──> Downloading ──> Downloaded ──> Installing ──> Restarting ──> (new version starts)
-              │  (can_install false:          │ cancel ─> Available                │                 └─> Installed (once)
-              │   the release page)           └ ChecksumMismatch|Offline ─> Failed │
-              │                                                                    ├ Android: RequiresPermission ─(resume, granted)─> Installing
-              └ none/store: release page only                                      ├ Android: PendingUserAction ─> success: the process is replaced
-                                                                                   └ NotAuthorized|NoPolkit|Conflicting… ─> Failed
+┌───────────────────────────────────────────────────────┐
+│ Raf 0.1.0                                             │
+│ Raf güncel   ·   Raf 0.2.0 çıktı   ·   İndiriliyor · 12 MB / 40 MB │
+│ [▓▓▓▓▓▓▓░░░░░░] (Downloading, Verifying)              │
+│ Sürüm notları (expandable, Markdown as text)          │
+│ [Denetle]        [Güncelle | Sürüm sayfasını aç | İptal | Yeniden başlat] │
+│ Güncellemeleri kendiliğinden denetle          (switch)│
+└───────────────────────────────────────────────────────┘
 ```
 
-- **Persisted** (DataStore preferences file `kompoz-updater`): `auto_check` (default true), `last_check` (time),
-  `etag` of the last `/releases` answer (an `If-None-Match` check answered 304 doesn't count against GitHub's
-  60-an-hour limit), `announced` (the last version the app was told about, so a notice comes once), `installing`
-  (the version being installed: on the next start equal to the running version → `Installed` once, then cleared).
-- **Timing**: the first automatic check `first_check_delay` after start, unless `last_check` is younger than the
-  interval; then every `check_interval` while the app runs. No background job when the app isn't running
-  (WorkManager on Android, timers on the desktop: open question 7).
-- **One at a time**: a check while checking or downloading is ignored; the state's `busy` says so to the card.
-- **Threads**: HTTP, hashing, unpacking and pkexec run on `Dispatchers.IO`'s workers; the state changes on the UI
-  thread (a `StateFlow` set there).
+The texts are the library's own `Strings` (kompoz-material3's way: ids, a translation table per locale, the UI's
+locale through `LocalStrings`' locale chain, English last), with the app's name and versions as arguments.
+English and Turkish are written with the library; the table is the place other languages go (question for the
+user, section 13):
+
+| Id | English | Türkçe |
+|---|---|---|
+| title | %1$s %2$s | %1$s %2$s |
+| checking | Checking… | Denetleniyor… |
+| up_to_date | %1$s is up to date | %1$s güncel |
+| available | %1$s %2$s is out | %1$s %2$s çıktı |
+| downloading | Downloading · %1$s / %2$s | İndiriliyor · %1$s / %2$s |
+| verifying | Verifying… | Doğrulanıyor… |
+| installing | Installing… | Kuruluyor… |
+| restart_required | %1$s %2$s is installed: restart to use it | %1$s %2$s kuruldu: kullanmak için yeniden başlatın |
+| restart | Restart | Yeniden başlat |
+| check | Check | Denetle |
+| update | Update | Güncelle |
+| open_page | Open the release page | Sürüm sayfasını aç |
+| cancel | Cancel | İptal |
+| auto_check | Check for updates automatically | Güncellemeleri kendiliğinden denetle |
+| notes | Release notes | Sürüm notları |
+| allow_installs | Allow %1$s to install apps, then come back | %1$s'a uygulama yükleme izni verin, sonra geri dönün |
+| error_* | one per `UpdateError` (offline, rate limited until %1$s, no file for this install, the download is damaged, the signature doesn't match, permission not given, no password prompt (polkit), signed with another key, …) | the same in Turkish |
+
+### 4.5 State and flow
+
+```
+ start (+20 s unless checked < 12 h ago, then every 12 h while auto_check and the app runs) ──┐   "Denetle" ──┐
+                                                                                             v              v
+ Idle ──> Checking ──> UpToDate                (a silent check shows no Checking over Available,
+              │   └──> Failed(Http|RateLimited|…) and its failure leaves the last state)
+              v
+          Available ──"Güncelle"──> Downloading ──> Verifying ──> Downloaded ──> Installing ──> RestartRequired ──restart()──> Restarting ──> (new version)
+              │ (can't install:        │ cancel ─> Available   │ NoChecksum|BadSignature|        │   (desktop; the app decides)                └─> Installed (once)
+              │  the release page)     └ Http ─> Failed        │ ChecksumMismatch ─> Failed      ├ Android: RequiresPermission ─(resume, granted)─> Installing
+              └ none/store: release page                                                         ├ Android: PendingUserAction ─> the process is replaced
+                                                                                                 └ NotAuthorized|NoPolkit|Conflicting… ─> Failed
+```
+
+- **Persisted** (a Preferences DataStore, `kompoz-updater`): `auto_check` (true), `last_check`, the `etag` of the
+  last answer (a 304 to `If-None-Match` doesn't count against GitHub's 60 an hour), `announced` (the version a
+  notice was given for), `installing` (the version being installed: equal to the running one at the next start →
+  `Installed` once, then cleared).
+- **One at a time**: a check while checking or downloading is ignored (`busy`).
+- **Threads**: HTTP, hashing, unpacking, pkexec on the coroutines' workers; the state set on the UI thread.
 
 ## 5. Install kind detection
 
-Detected once on a worker, first match wins:
+Once, on a worker, first match wins. Raf's working rules (`FLATPAK_ID`, `APPIMAGE`, `/usr/lib/<pkg>` with
+pacman's, dpkg's or rpm's record, `~/.local/lib/<pkg>` and `/usr/local/lib/<pkg>` for tar) are its rows 2 to 7, with
+two refinements: a record must list the running program (not only exist), and a tar in another prefix is found by
+its layout. A `/usr/lib/<pkg>` program with no record is `none` (a hand copy: the release page).
+`KOMPOZ_UPDATE_KIND` overrides it; read through an `Environment` trait (env
+vars, a root directory, the program's path, a command runner) so that CI tests every row on a fake root.
 
 | Order | Kind | How |
 |---|---|---|
-| 1 | `android` / `store(installer)` | `PackageManager.getInstallSourceInfo(pkg).installingPackageName` (API 30+; `getInstallerPackageName` below): `null`, `com.android.packageinstaller`, `com.google.android.packageinstaller`, `com.android.shell` (adb) or the app itself (it updated itself before) → `android`; any other (`com.android.vending`, `org.fdroid.fdroid`, `com.amazon.venezia`, `com.sec.android.app.samsungapps`, …) → `store(that)`. The manifest without `REQUEST_INSTALL_PACKAGES` → `store` too |
-| 2 | `flatpak` | `$FLATPAK_ID` set (and `/.flatpak-info` present) |
-| 3 | `appimage` | `$APPIMAGE` set, non-empty, an existing file |
-| 4 | `pacman` | `/var/lib/pacman/local` exists and a package's `files` lists the running program (`/usr/lib/<pkg>/<prog>`: `pacman -Qqo` without spawning, by reading the local database's `files`); the package's name kept (the AUR's is `<pkg>-bin`) |
-| 5 | `deb` | `/var/lib/dpkg/info/*.list` lists the program (read directly; `dpkg-query -S` as the fallback) |
-| 6 | `rpm` | `rpm -qf <program>` answers a package (rpm's database is SQLite: asked, not read) |
-| 7 | `tar` | the packager's layout: the program at `<prefix>/lib/<pkg>/<prog>`, `<prefix>/bin/<prog>` a link to it, `<prefix>/share/applications/<id>.desktop`, owned by no package manager (any prefix: `~/.local`, `/usr/local`, elsewhere) |
-| 8 | `windows-zip` | Windows, the program beside the zip's files (`<prog>.exe` in a folder that isn't cargo's `target\{debug,release}` and has no `Cargo.toml` above it); an MSIX/Store install (`GetCurrentPackageFullName` succeeds) → `store` |
-| 9 | `macos-app` | macOS, the program inside `<Name>.app/Contents/MacOS/`, not translocated (`SecTranslocateIsTranslocatedURL`, or the path under `/private/var/folders/…/AppTranslocation/`) |
-| 10 | `none` | anything else: a cargo build, the web, an unknown layout |
-
-An environment variable `KOMPOZ_UPDATE_KIND` overrides it (tests, and someone who knows better); the detection reads
-through a small `Environment` trait (env vars, a root directory, the program's path, a command runner) so that CI
-tests every row against a fake root.
+| 1 | `android` / `store(installer)` | `PackageManager.getInstallSourceInfo(pkg).installingPackageName` (API 30+; `getInstallerPackageName` below): `null`, `com.android.packageinstaller`, `com.google.android.packageinstaller`, `com.android.shell` or the app itself → `android`; any other (`com.android.vending`, `org.fdroid.fdroid`, …) → `store` |
+| 2 | `flatpak` | `$FLATPAK_ID` set and `/.flatpak-info` present |
+| 3 | `appimage` | `$APPIMAGE` set to an existing file |
+| 4 | `pacman` | the program under `/usr/lib/<pkg>/` (Raf's rule) and pacman's record: `/var/lib/pacman/local/<pkg>-bin-*/` (or `<pkg>-*`, its `desc`'s `%NAME%` exactly the package's: `raf-tools-*` isn't `raf`'s) whose `files` lists the program |
+| 5 | `deb` | the program under `/usr/lib/<pkg>/` and `/var/lib/dpkg/info/<pkg>.list` (or `<pkg>:<arch>.list`) listing it |
+| 6 | `rpm` | the program under `/usr/lib/<pkg>/` and `rpm -q <pkg>` answering (the program's owner confirmed with `rpm -qf`) |
+| 7 | `tar` | the program under `~/.local/lib/<pkg>/` or `/usr/local/lib/<pkg>/` (Raf's rule), or any other `<prefix>/lib/<pkg>/` with the packager's layout (`<prefix>/bin/<prog>` a link to it, `lib/<pkg>/kompoz-installed-files.txt`, section 9), and no package manager's record of it |
+| 8 | `windows-zip` | Windows, the program in a folder that isn't cargo's `target\{debug,release}`, no `Cargo.toml` above it; packaged (`GetCurrentPackageFullName` succeeds) → `store` |
+| 9 | `macos-app` | macOS, inside `<Name>.app/Contents/MacOS/`, not translocated (`SecTranslocateIsTranslocatedURL`) |
+| 10 | `none` | a cargo build, the web, anything else |
 
 ## 6. Kinds: assets, install, restart
 
-Asset names are the packager's (kompoz-tool `package/linux.rs`, `system.rs`, `windows.rs`, `macos.rs`,
-`android.rs`). `<pkg>` is the Cargo package name, `<v>` its version, `<arch>` Rust's (`x86_64`, `aarch64`; the
-.deb's file name too, though its control file says `amd64`). The matcher takes the exact name first, then the same
-pattern with any version (a release whose files were renamed by hand is refused, not guessed at), and an app may
-give its own matcher (`AppUpdateConfig::asset_names`).
+Names are the packager's: `<pkg>` the Cargo package name, `<v>` its version, `<arch>` Rust's (`x86_64`,
+`aarch64`; the .deb's file name too). An asset is picked **by its ending**, as Raf picks it (`-linux-x86_64.AppImage`,
+`-linux-x86_64.deb`, `-x86_64.pkg.tar.zst`, `-android-arm64.apk` …), among the release's files that start with
+`<pkg>-`; where several end alike, the one with the release's version in its name wins, and two still alike are
+`BadRelease` (never a guess). APKs: the device's ABIs in `Build.SUPPORTED_ABIS` order, each as
+`-android-<abi>.apk` (`arm64-v8a` also as `arm64`, `armeabi-v7a` as `armv7`/`arm`, `x86_64`, `x86`), then the
+universal `-android.apk`.
 
-| Kind | Asset(s) | Install | Restart |
+| Kind | Asset | Install | Restart |
 |---|---|---|---|
-| `android` | `<pkg>-<v>-android.apk` (the packager's, every ABI); `<pkg>-<v>-android-<abi>.apk` first where a release has per-ABI ones (`arm64`/`arm64-v8a`, `x86_64`, …, from `Build.SUPPORTED_ABIS`) | PackageInstaller session (6.1) | the system replaces the process; the confirmation screen offers "Open" |
-| `appimage` | `<pkg>-<v>-linux-<arch>.AppImage` (+ `.AppImage.zsync`, for a delta, open question 8) | written beside `$APPIMAGE` as `.<name>.new` (same filesystem), `0755`, `fsync`, renamed over `$APPIMAGE` (the running one keeps its open file) | yes |
-| `flatpak` | none from the release when the install has a remote; else `<pkg>-<v>-linux-<arch>.flatpak` | the Flatpak portal (6.2) | yes, `Spawn` with `LATEST_VERSION` |
-| `pacman` | `<pkg>-bin-<pkgver>-1-<arch>.pkg.tar.zst` (`pkgver`: the version with `-` removed once, then `-`→`.`, `+`→`_`) | `pkexec pacman -U --noconfirm <file>` | yes |
-| `deb` | `<pkg>-<v>-linux-<arch>.deb` | `pkexec apt-get install -y <abs path>` (resolves new dependencies); `pkexec dpkg -i <file>` without apt | yes |
-| `rpm` | `<pkg>-<v>-linux-<arch>.rpm` | `pkexec dnf install -y <file>` (dnf 4 and 5); `pkexec zypper --non-interactive install <file>`; `pkexec rpm -U <file>` without either (open question 6: the packager's .rpm isn't signed) | yes |
-| `tar` | `<pkg>-<v>-linux-<arch>.tar.gz` | unpacked into `<prefix>/lib/.<pkg>-update/`, then `lib/<pkg>` swapped by two renames, the other files of the layout copied over (6.3); a prefix the user can't write: open question 10 | yes |
-| `windows-zip` | `<pkg>-<v>-windows-<arch>.zip` | unpacked into `<dir>\.update\`, the running `<prog>.exe` renamed `<prog>.exe.old` (allowed while it runs), the new files moved in; the `.old` removed on the next start (6.4) | yes |
-| `macos-app` | `<pkg>-<v>-macos-<arch>.zip` (the `.app` zipped; the `.dmg` is for people) | unpacked beside the bundle, its signature checked (`codesign --verify`, the same ad hoc or Developer ID signer as the running one), the old bundle renamed aside, the new one renamed in, the old one removed (6.5) | yes, `open -n` the bundle after this process ends |
-| `store(…)` | none | none: the store updates it; no automatic check, `Available` still shown if the app asks (`request_app_update_info`) | — |
+| `android` | `<pkg>-<v>-android-<abi>.apk` for the device's first ABI where the release has per-ABI files, else `<pkg>-<v>-android.apk` (the packager's, every ABI) | PackageInstaller (6.1) | the system's (unchanged); its screen offers "Open" |
+| `appimage` | `<pkg>-<v>-linux-<arch>.AppImage` | written beside `$APPIMAGE` as `.<name>.new`, `0755`, `fsync`, renamed over `$APPIMAGE`: **the path is kept** (desktop entries and launchers point at it) even though its name says the old version; a folder the user can't write → `NotWritable`, the release page | `restart()` |
+| `flatpak` | none with a remote; else `<pkg>-<v>-linux-<arch>.flatpak` | the Flatpak portal (6.2) | `restart()`: `Spawn` with `LATEST_VERSION` |
+| `pacman` | `<pkg>-bin-<pkgver>-1-<arch>.pkg.tar.zst` | `pkexec pacman -U --noconfirm <file>` | `restart()` |
+| `deb` | `<pkg>-<v>-linux-<arch>.deb` | `pkexec apt-get install -y <file>`; `pkexec dpkg -i <file>` without apt | `restart()` |
+| `rpm` | `<pkg>-<v>-linux-<arch>.rpm` | `pkexec dnf install -y --nogpgcheck <file>` (dnf 4 and 5); `pkexec zypper --non-interactive install --allow-unsigned-rpm <file>`; `pkexec rpm -U <file>` (rpm checks digests, not signatures, by default). The flags apply to that one local file, which SHA256SUMS and its signature already vouch for | `restart()` |
+| `tar` | `<pkg>-<v>-linux-<arch>.tar.gz` | 6.3 | `restart()` |
+| `windows-zip` | `<pkg>-<v>-windows-<arch>.zip` | 6.4 | `restart()` |
+| `macos-app` | `<pkg>-<v>-macos-<arch>.zip` | 6.5 | `restart()`: `open -n` |
+| `store(…)` | none | the store's; no automatic check | — |
 | `none` | none | the release page | — |
 
-The current KompozR release workflow (`cargo xtask package linux --flatpak --deb --rpm`) attaches no `.pkg.tar.zst`
-(no makepkg on the runner): a `pacman` copy gets `NoAsset` → the release page and "update it with your AUR helper"
-unless the app's own workflow builds it (`--aur` where makepkg is). Raf's release workflow must also attach
-`SHA256SUMS` (KompozR's does: `sha256sum -- * > SHA256SUMS`); the packager could write it itself (open question 3).
+Every `pkexec` command is a fixed argv (no shell, except 6.3's fixed script); the only variable part is a path in
+the app's own cache directory, which only the user can write. polkit's own generic prompt is shown.
+
+The release workflow must attach SHA256SUMS (and the signature): `kompoz package` writes them (section 9).
+KompozR's current workflow attaches no `.pkg.tar.zst` (no makepkg on its runner): a `pacman` copy of such a
+release gets `NoAsset` and the release page; an app whose workflow runs `--aur` where makepkg is gets it.
 
 ### 6.1 Android
 
-`KompozUpdater.kt`, a port of Konrul's `Updater.kt` with:
+`KompozUpdater.kt`, after Konrul's `Updater.kt`:
 
-- `canRequestPackageInstalls()` false → `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` with `package:<pkg>`,
-  state `RequiresPermission`; on the activity's next `ON_RESUME` the permission is checked again and the install
-  continues by itself (denied: `Failed(NotAuthorized)`).
-- `PackageInstaller.SessionParams(MODE_FULL_INSTALL)`, `setAppPackageName(<pkg>)` (a different package's APK
-  fails), `setInstallReason(INSTALL_REASON_USER)`, on API 31+ `setRequireUserAction(USER_ACTION_NOT_REQUIRED)`
-  (a silent update where the app is the installer of record), `setRequestUpdateOwnership` (API 34+) not called
-  (another installer's ownership of the app isn't taken); the APK streamed from the app's cache (`cacheDir/updates/`) into
-  `openWrite`, `fsync`, `commit` with an explicit `PendingIntent.getBroadcast` (`FLAG_MUTABLE` on 31+: the
-  installer fills its extras).
-- `KompozUpdater$Receiver`: `STATUS_PENDING_USER_ACTION` → the confirmation `Intent.EXTRA_INTENT` started
-  (state `PendingUserAction`); `STATUS_SUCCESS` (the process ends as the package is replaced); `FAILURE_ABORTED`
-  → `Aborted`; `FAILURE_CONFLICT` → `ConflictingSignature`; `FAILURE_INCOMPATIBLE` → `Incompatible` (a lower
-  `versionCode` too: the release's must be higher; `kompoz package android` takes it from the app's Gradle file);
-  `FAILURE_STORAGE` → `Storage`; `FAILURE_BLOCKED` → `Blocked`; `FAILURE_INVALID` → `Invalid`; anything else
-  `InstallFailed{message: EXTRA_STATUS_MESSAGE}`. Results go to Rust through a registered native.
-- The manifest the module merges:
+- `canRequestPackageInstalls()` false → `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` (`package:<pkg>`), state
+  `RequiresPermission`; at the activity's next `ON_RESUME` checked again and the install continues (still denied:
+  `Failed(NotAuthorized)`).
+- `SessionParams(MODE_FULL_INSTALL)`, `setAppPackageName(<pkg>)`, `setInstallReason(INSTALL_REASON_USER)`, API 31+
+  `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` (silent where the app is the installer of record); the APK from
+  `cacheDir/updates/` streamed into `openWrite`, `fsync`, `commit` with an explicit `PendingIntent.getBroadcast`
+  (`FLAG_MUTABLE` on 31+).
+- `KompozUpdater$Receiver`: `STATUS_PENDING_USER_ACTION` → `EXTRA_INTENT` started (`PendingUserAction`);
+  `STATUS_SUCCESS`; `FAILURE_ABORTED` → `Aborted`; `FAILURE_CONFLICT` → `ConflictingSignature`;
+  `FAILURE_INCOMPATIBLE` → `Incompatible` (a lower `versionCode` too); `FAILURE_STORAGE`, `FAILURE_BLOCKED`,
+  `FAILURE_INVALID`; anything else `InstallFailed{message: EXTRA_STATUS_MESSAGE}`; results to Rust by a native.
+- The module's manifest:
 
 ```xml
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -406,189 +390,234 @@ unless the app's own workflow builds it (`--aur` where makepkg is). Raf's releas
 </manifest>
 ```
 
-  `INTERNET` is the core's already. No `FileProvider` (the APK is streamed into the session, never handed to
-  another app by URI).
-
 ### 6.2 Flatpak
 
-The Flatpak portal (`org.freedesktop.portal.Flatpak`, on the session bus inside every sandbox, no extra permission)
-has the update API Flatpak made for this: `CreateUpdateMonitor()` → an `UpdateMonitor` with the
-`UpdateAvailable` signal and `Update(parent_window, options)` with `Progress` signals (`n_ops`, `op`, `progress`,
-`status`: running, empty, done, failed). The library uses it where the installed ref has a remote (Flathub, a
-repository): the GitHub release is only what the card shows. After `done`, `Spawn(…, flags: LATEST_VERSION)`
-starts the new version and this one ends. An install from a bundle with no remote can't update this way: its
-`.flatpak` asset is downloaded and checked, then opened with the software center (the portal's `OpenFile`),
-Konrul's way; the state says so (`Installing`, then the app stays as it is). Uses the core's D-Bus client
-(`kompoz_platform_sys::linux::dbus`).
+`org.freedesktop.portal.Flatpak` (every sandbox has it, no extra permission): `CreateUpdateMonitor()` →
+`UpdateMonitor` (`UpdateAvailable`, `Update(parent_window, options)`, `Progress`: running, empty, done, failed).
+Used where the installed ref has a remote; the GitHub release is what the card shows. After `done` the state is
+`RestartRequired`; `restart()` calls `Spawn(…, LATEST_VERSION)` and this one ends. A bundle install with no remote: its `.flatpak` downloaded,
+verified, opened with the software center (the portal's `OpenFile`). The core's D-Bus client.
 
 ### 6.3 tar
 
-The layout is the packager's (`bin/<prog>` → `../lib/<pkg>/<prog>`, `lib/<pkg>/`, `share/applications`,
-`share/icons/hicolor`, `share/metainfo`, `share/man`, `share/licenses/<pkg>`) in a top folder
-`<pkg>-<v>-linux-<arch>/` with a README.txt. Unpacked in the process (gzip by miniz_oxide, already a dependency
-of the workspace; a ustar/GNU/pax reader of ~200 lines; every path checked to stay under the target, no links
-leaving it, no device files), into `<prefix>/lib/.<pkg>-update/`. Then `lib/<pkg>` → `lib/.<pkg>-old`, the new one
-renamed in (an atomic step for the program and its files), the rest of the layout written over the old (atomic
-per file), `lib/.<pkg>-old` removed on the next start. Files a newer version no longer has stay outside `lib/<pkg>`
-unless the packager writes a list of the installed files (open question 10).
+The packager's layout (`bin/<prog>` → `../lib/<pkg>/<prog>`, `lib/<pkg>/`, `share/…`) in a top folder with a
+README.txt, and (new, section 9) `lib/<pkg>/kompoz-installed-files.txt`: every path the archive installs,
+relative to the prefix. Unpacked with kompoz-archive (paths checked to stay under the target, no link leaving it,
+no device files) into `<prefix>/lib/.<pkg>-update/`. Then `lib/<pkg>` → `lib/.<pkg>-old`, the new one renamed in,
+the rest of the layout written over the old one file by file (each atomic), the old list's paths that the new
+list lacks removed, `lib/.<pkg>-old` removed on the next start. A prefix the user can't write (`/usr/local`): the
+same steps by `pkexec /bin/sh -c '<the fixed script>' sh <staged> <prefix> <pkg>` (the script is the library's
+text, the paths positional arguments, never spliced into it), one prompt.
 
 ### 6.4 Windows
 
-The packager makes only the zip (no installer, unlike Konrul's NSIS). Unpacked with KompozR's zip reader into
-`<dir>\.update\`; a running `.exe` can't be overwritten or deleted but can be renamed, so `<prog>.exe` →
-`<prog>.exe.old`, each new file moved in (`MoveFileExW` with `MOVEFILE_REPLACE_EXISTING`), the new `<prog>.exe`
-started with the old pid to wait for, the old one exits; the next start deletes `*.old` and `.update\`. A folder
-the user can't write (`Program Files`) → `NotWritable` → the release page (no elevation of an unpacked zip:
-open question 11).
+The zip unpacked into `<dir>\.update\`; `<prog>.exe` → `<prog>.exe.old` (a running `.exe` can be renamed), each
+new file moved in (`MoveFileExW`, `MOVEFILE_REPLACE_EXISTING`), then `RestartRequired` (`restart()` starts the new
+`.exe` with the old pid to wait for); `*.old` and `.update\` removed at the next start. **A folder that needs elevation** (`Program Files`): the
+swap step is re-run elevated: `ShellExecuteExW` with `runas` on the running program with
+`--kompoz-update-apply <staged> <dir>` (`SEE_MASK_NOCLOSEPROCESS`), which the library's `on_start` handles before
+any window (swap, exit code, exit); the unelevated app waits for it and goes to `RestartRequired`; `restart()`
+starts the new version from the unelevated app (so it doesn't run elevated). UAC declined → `NotAuthorized`.
 
 ### 6.5 macOS
 
-The zip's `.app` unpacked next to the running bundle (same volume, so renames are atomic), its signature verified
-with the Security framework (`SecStaticCodeCheckValidity`; its designated requirement satisfied by the running
-app's: the same Developer ID team, or both ad hoc), the running bundle renamed `<Name>.app.old`, the new one
-renamed in, `open -n <bundle>` after this process ends, the `.old` removed on the next start. A translocated app
-(run from a quarantined download) or a bundle in a folder the user can't write → the release page. Tested only on
-CI's macOS runners (no Mac at hand): open question 12.
+The zip's `.app` unpacked next to the running bundle (same volume), its signature checked
+(`SecStaticCodeCheckValidity`, its designated requirement satisfied as the running app's: the same Developer ID
+team, or both ad hoc), the running bundle renamed `<Name>.app.old`, the new one renamed in, `RestartRequired` (`restart()`: `open -n` once this
+process ends), `.old` removed at the next start. A translocated app or a folder the user can't write → the release
+page. Tested on CI's macOS runners with an ad hoc–signed test bundle.
 
 ### 6.6 Web
 
-Not applicable: the page is the latest version whenever it loads. `InstallKind::None`, `request_app_update_info`
-is `Failed(NoClient)`, the card hides itself (`AppUpdateManager::is_supported()` false).
+Not applicable: `is_supported()` false, `AppUpdateCard` shows nothing.
 
 ## 7. Security
 
-1. **HTTPS only.** The API URL, the asset URLs and every redirect (`https_only` of section 3.2). An asset URL must
-   be `https://github.com/<owner>/<repo>/releases/download/…` (as `browser_download_url` is); its redirect target
-   (`release-assets.githubusercontent.com`, `objects.githubusercontent.com`) is whatever GitHub sends, HTTPS.
-2. **SHA256SUMS required.** The release must have an asset `SHA256SUMS` (≤ 1 MiB), lines of
-   `<64 hex> [ *]<name>`; no file is installed without its line and a matching digest, computed as the file
-   streams in. The downloaded length must equal the asset's `size`. A mismatch deletes the file.
-3. **No install without an exact match.** Only the assets of section 6 for this kind and architecture; none →
-   `NoAsset` and the release page. A newer version only (SemVer precedence; equal or older never installs).
-4. **Privileged steps.** Only through `pkexec` with a fixed argv (no shell, no string from the release in it but
-   the downloaded file's path in the app's own cache directory, which only the user can write); exit 126 →
-   `NotAuthorized`, 127 → `NoPolkit`. polkit's prompt names the program run (`/usr/bin/apt-get`…); an app-specific
-   polkit action with its own message is possible later (open question 6).
-5. **What this does not protect against**: a compromised GitHub account or repository (it can publish a release
-   and its SHA256SUMS together). A release signature checked against a public key built into the app (Ed25519
-   over SHA256SUMS, minisign's format) would; it needs an Ed25519 verifier in KompozR (open question 2).
-6. **Limits on what is read**: release JSON ≤ 4 MiB, SHA256SUMS ≤ 1 MiB, an archive's entries' paths and sizes
-   checked, nothing extracted outside its target, a download's `.part` in the app's cache directory.
-7. **Android**: the system checks the APK's signature against the installed one (`ConflictingSignature`), and the
-   package name (`setAppPackageName`). F-Droid forbids self-updaters in its builds (the `store` kind keeps them off).
+1. **HTTPS only**: kompoz-http's default, every redirect included. Asset URLs must be
+   `https://github.com/<owner>/<repo>/releases/download/…`.
+2. **SHA256SUMS required**: ≤ 1 MiB, lines `<64 hex> [ *]<name>`, duplicate names refused; every file's line found
+   and its digest equal, computed as it streams; its length equal to the asset's `size`.
+3. **Signature required when the manifest has a key**: `SHA256SUMS.sig` (signify's format: `untrusted comment:`
+   line, then base64 of `Ed` + key number + 64-byte signature) over SHA256SUMS's exact bytes, its key number the
+   manifest key's, verified with Ed25519 before SHA256SUMS is read. No key in the manifest: SHA256SUMS alone.
+4. **No install without an exact match**, and only a newer version (SemVer precedence).
+5. **Privileged steps**: pkexec (fixed argv; 126 → `NotAuthorized`, 127 → `NoPolkit`), UAC (`runas` of the
+   running program with a fixed argument), nothing else.
+6. **Limits**: release JSON ≤ 4 MiB, archive entries' paths and sizes checked, nothing extracted outside its target.
+7. **Android**: the system checks the APK's signer against the installed one and the package name.
 
 ### 7.3 Restart without a shell
 
-The new program is started directly (`/usr/bin/<prog>`, `$APPIMAGE`, the tar's program, the new `.exe`) with
-`KOMPOZ_UPDATE_WAIT=<old pid>` and the app's original arguments; the library's `on_start` (before the app's
-single-instance claim: to be checked in the core's start order) waits up to 10 s for that pid to end, so the new
-launch doesn't hand itself to the old one. The old process then calls `exit_application()`. Flatpak's goes through
-the portal's `Spawn`, macOS's through `open -n`, Android's is the system's.
+Never by the library itself after an install: `complete_update()` ends in `RestartRequired`, and only the app's
+`restart()` restarts (a file manager may be in the middle of a copy). `restart()` starts the new program
+(`/usr/bin/<prog>`, `$APPIMAGE`, the tar's program, the new `.exe`) directly with `KOMPOZ_UPDATE_WAIT=<old pid>` and
+the original arguments; the library's `on_start` waits up to 10 s for that pid
+to end before the app's single-instance claim (the core's start order must run library installers first: checked
+in work package U2). The old process then calls `exit_application()` (the app's normal quit: its windows close, its state is saved as on
+any quit). Flatpak's through the portal's `Spawn`, macOS's through `open -n` once this process ends. On Windows the
+elevated swap's helper only swaps; `restart()` is still the unelevated app's. Android is unchanged: the system
+replaces the process as PackageInstaller finishes.
 
-## 8. Platform behaviour
+## 8. The shared core crates
 
-| Platform / kind | Check | Download | Install | Restart | Can't: what the card offers |
+### 8.1 `kompoz-crypto` (core, no dependency)
+
+- `sha256` (moved from kompoz-api-index, unchanged API), `sha512` (FIPS 180-4; Ed25519 needs it).
+- `ed25519`: `PublicKey::from_bytes` (strict: a non-canonical `y ≥ p` refused, a small-order point refused, the
+  identity refused), `Signature::from_bytes`, `verify(public_key, message, signature)` per RFC 8032 §5.1.7, with
+  `S < L` required (non-canonical S refused) and R's encoding checked canonical; the cofactorless equation
+  `[S]B = R + [k]A` (RFC 8032's, as libsodium's and dalek's strict verification). Field arithmetic in radix 2^51
+  (`u128` products), points in extended coordinates, scalars mod L from 512 bits.
+- feature `sign`: `SigningKey::from_seed`, `generate()` (the OS's randomness: `getrandom(2)` / `/dev/urandom`,
+  `BCryptGenRandom`, `SecRandomCopyBytes`), `sign` (RFC 8032 §5.1.6, deterministic), constant-time scalar
+  multiplication (fixed windows, conditional selects, no secret-dependent branches or indices).
+- `signify`: public keys, unencrypted secret keys (`signify -G -n`'s: KDF rounds 0, its SHA-512 checksum), and
+  signatures, read and written: a key made by OpenBSD's `signify -n` works, and a signature made here verifies with
+  `signify -V`. An encrypted secret key (bcrypt_pbkdf) is refused, saying to make it with `-n` (CI keeps it in a
+  secret).
+- Tests: RFC 8032 §7.1's vectors and the non-canonical/small-order cases, copied from the local registry source
+  (`~/.cargo/registry/src/*/aws-lc-sys-0.48.0/aws-lc/crypto/fipsmodule/curve25519/ed25519_test.cc`: RFC 8032 §7.1 and
+  §5.1.3's rejections; its licence noted beside the data), plus cases of our own: every small-order point (the 8
+  of them, and their non-canonical encodings), `S = L`, `S = L + 1`, `S ≥ 2^253`, a flipped bit in each part, a
+  wrong key number, truncated and over-long inputs; SHA-512 by FIPS 180-4's examples; signing then verifying
+  random messages; the signify formats against a fixed key and signature made by the tests.
+
+### 8.2 `kompoz-archive` (core, miniz_oxide)
+
+- `zip::ZipReader` (kompoz-api-index's `Jar`, extended with Unix modes, symbolic links and zip64), `gzip` and
+  `tar` (ustar, GNU long names, pax `path`/`linkpath`/`size`) readers, each refusing a path outside its target.
+- feature `write`: the zip and tar.gz writers moved from kompoz-tool's `package/archive.rs` (reproducible: fixed
+  order and time, `SOURCE_DATE_EPOCH`), so kompoz-tool uses them from here.
+- kompoz-api-index's `archives` feature and `jar`/`sha256` modules re-export from the new crates for one release
+  (`#[deprecated]`), acknowledged in `xtask/api-breaks.txt` when removed; xtask and kompoz-tool move to the new
+  crates directly. kompoz-api-index's PNG reader stays where it is.
+
+## 9. The packager (kompoz-tool)
+
+- `kompoz package <platform>` writes `SHA256SUMS` in `--out`, merged: the lines of the files it made replaced or
+  added, others kept (several runs into one folder make one list), sorted by name, `sha256sum`'s format.
+- With `KOMPOZ_SIGNING_KEY` set (a signify secret key, unencrypted, as one line of base64 or the key file's text),
+  it also writes `SHA256SUMS.sig`; the key's public half must be the manifest's `updates.public_key` (else an error).
+  A manifest with a key and no secret: SHA256SUMS written, a warning that the release would be refused unsigned.
+- `kompoz release sign <dir>` (new): SHA256SUMS over every file of `<dir>` and its signature, failing without
+  the secret when the manifest has a key. For workflows whose packages are made in several jobs (KompozR's,
+  Raf's): run in the release job over the collected files.
+- `kompoz release verify <dir>`: the release as an updater would check it.
+- `kompoz keys generate` (new): a key pair in signify's format, the secret written to a file of mode 0600 and
+  the public key printed for the manifest; never in `Cargo.toml`.
+- The tar.gz's layout gets `lib/<pkg>/kompoz-installed-files.txt`.
+- `appimage_update` derived from `updates.github` (section 4.1).
+- The archive writers come from kompoz-archive; SHA-256 from kompoz-crypto.
+- The release workflow template `kompoz new` writes (and KompozR's own) runs `kompoz release sign dist`.
+
+## 10. Platform behaviour
+
+| Platform / kind | Check | Download | Install | Restart | Can't: the card offers |
 |---|---|---|---|---|---|
-| Android (APK) | yes | yes | PackageInstaller, the system's confirmation | system | permission denied: settings page again |
-| Android (store, F-Droid) | on request only | — | — | — | the store's page (`market://details?id=`) |
-| Linux AppImage | yes | yes | replace in place | yes | folder not writable: release page |
-| Linux Flatpak (remote) | yes | the portal's | portal `Update` | `Spawn` latest | — |
+| Android (APK) | yes | yes | PackageInstaller | system | permission denied: the settings page again |
+| Android store flavor | — (built without the feature) | | | | |
+| Linux AppImage | yes | yes | replace in place, the path kept | `restart()` | folder not writable: release page |
+| Linux Flatpak (remote) | yes | portal | portal `Update` | `restart()`: `Spawn` latest | — |
 | Linux Flatpak (bundle) | yes | yes | software center | — | — |
-| Linux pacman | yes | yes (if attached) | pkexec pacman -U | yes | no `.pkg.tar.zst`: release page, "use your AUR helper" |
-| Linux deb | yes | yes | pkexec apt-get / dpkg | yes | no polkit agent: release page |
-| Linux rpm | yes | yes | pkexec dnf / zypper / rpm | yes | as deb |
-| Linux tar | yes | yes | unpack over its prefix | yes | prefix not writable: open question 10 |
-| Windows zip | yes | yes | unpack, swap the .exe | yes | folder not writable: release page |
-| Windows MSIX/Store | on request only | — | — | — | — |
-| macOS .app | yes | yes | unpack, verify, swap | `open -n` | translocated or not writable: release page |
-| cargo build (`none`) | yes | — | — | — | release page |
-| Web | — | — | — | — | card hidden |
+| Linux pacman | yes | yes, if attached | pkexec pacman -U | `restart()` | no `.pkg.tar.zst`: release page |
+| Linux deb | yes | yes | pkexec apt-get / dpkg | `restart()` | no polkit agent: release page |
+| Linux rpm | yes | yes | pkexec dnf / zypper / rpm | `restart()` | as deb |
+| Linux tar | yes | yes | unpack and swap (pkexec where needed) | `restart()` | no polkit agent: release page |
+| Windows zip | yes | yes | unpack and swap (UAC where needed) | `restart()` | UAC declined: Failed |
+| Windows packaged | — | | | | store |
+| macOS .app | yes | yes | unpack, verify, swap | `restart()`: `open -n` | translocated, not writable: release page |
+| cargo build | yes | — | — | — | release page |
+| Web | — | — | — | — | nothing shown |
 
-## 9. Tests
+## 11. Tests
 
-**On CI** (headless, every platform's job where the code is):
+**CI** (each platform's job where the code is):
 
-- SemVer precedence (SemVer 2.0.0's own examples, `v` prefixes, build metadata, invalid tags refused).
-- Release JSON parsing (`/releases/latest` and `/releases` fixtures shaped like GitHub's answers: drafts,
-  pre-releases, no assets, a missing `SHA256SUMS`), 404 → `NoRelease`, 403/429 with `x-ratelimit-remaining: 0` →
-  `RateLimited`, 304 with the stored ETag → the last answer.
-- SHA256SUMS parsing (text and `*` binary forms, CRLF, duplicate names refused) and the streaming digest
-  (NIST's vectors are kompoz-api-index's already).
-- Asset matching: a table of every kind × arch × release file list, including renamed and missing files.
-- Kind detection: every row of section 5 against a fake root (pacman's local database, dpkg's lists, the tar
-  layout, `$APPIMAGE`, `$FLATPAK_ID`), and a fake command runner for `rpm -qf`.
-- The download pipeline through the core's HTTP layer against a test server on 127.0.0.1 (as
-  `kompoz-platform/tests/http_images.rs` does): progress, cancel, a stall, a short body, a wrong digest; with a
-  test-only switch that allows `http://127.0.0.1` (never in a release build), and a test that `https_only` refuses
-  `http://` URLs and an https→http redirect.
-- The privileged installs' command lines: pkexec, apt-get, dnf, zypper, pacman replaced by stub scripts on `PATH`
-  that record their argv and exit 0/126/127.
-- AppImage replace, tar unpack-and-swap, the restart's wait (Linux job); zip unpack and running-`.exe` swap
-  (Windows job); `.app` unpack, verify and swap of an ad hoc–signed test bundle (macOS job).
-- The Flatpak portal: a fake `org.freedesktop.portal.Flatpak` on a test bus (kompoz-platform-sys's D-Bus testing
-  module), its `UpdateMonitor` signals driving the state.
-- The Android module compiles and its manifest merges (Android job); the receiver's status mapping as a Rust test
-  of the codes.
-- The Compose card: a headless `KompozTestRule` test of the sample card through every state.
+- kompoz-crypto: section 8.1's vectors and cases; kompoz-archive: round trips with the writers, archives made by
+  GNU tar, bsdtar and Info-ZIP committed as small fixtures, path traversal, links leaving the target, zip64.
+- SemVer (2.0.0's own precedence examples, `v` prefixes, build metadata, bad tags).
+- The release client against `MockEngine`: `/releases/latest` and `/releases` shaped like GitHub's answers,
+  drafts, pre-releases, 404 → `NoRelease`, 403/429 with `x-ratelimit-remaining: 0` → `RateLimited`, 304 with the
+  ETag, SHA256SUMS and signature present, missing, wrong, damaged, of another key.
+- Asset matching: every kind × arch × file list. Kind detection: every row of section 5 on a fake root.
+- The download: progress, cancel, a short body, a wrong digest (MockEngine).
+- The privileged installs' command lines with stub `pkexec`/`apt-get`/`dnf`/`zypper`/`rpm`/`pacman` on `PATH`
+  recording argv and exiting 0/126/127; tar's pkexec script run with a stub pkexec that runs it unprivileged.
+- No desktop install restarts by itself (each ends in `RestartRequired`, no process started); `restart()` starts
+  the new one with `KOMPOZ_UPDATE_WAIT` and the old one's wait works.
+- AppImage replace, tar unpack-swap-and-prune, the restart's wait (Linux); zip swap of a running `.exe` (Windows;
+  the elevated path's argument handling, UAC itself by hand); `.app` unpack, verify and swap (macOS).
+- The Flatpak portal faked on a test bus (kompoz-platform-sys's D-Bus testing module).
+- Android: the module builds and its manifest merges; the receiver's status mapping as a Rust test of the codes.
+- `AppUpdateCard` headless (`KompozTestRule`) in every state (its "Restart" button in `RestartRequired`), in English and Turkish; the `.kr` samples compiled.
+- kompoz-tool: SHA256SUMS merging, signing and `release verify`, a signature checked by kompoz-crypto, the
+  installed-files list, `appimage_update` derived.
 
-**On the phone / the PC / a VM (by hand, once per platform before the release that ships it):** a real APK update
-on the phone (permission flow, confirmation, a conflicting signature); AppImage, pacman (CachyOS), deb and rpm with
-a real polkit prompt; a Flatpak from a test remote; Windows zip on the Windows PC; macOS only on CI.
+**By hand, before the release that ships it**: an APK update on the phone (permission, confirmation, a
+conflicting signature); AppImage, pacman (CachyOS), deb and rpm with a real polkit prompt; tar under `/usr/local`;
+a Flatpak from a test remote; the Windows zip on the Windows PC, in a folder needing UAC too; and one signed
+release of Raf end to end.
 
-## 10. Cost estimate
+## 12. Implementation plan
 
-| Part | New code (approx. lines, tests included) |
+Work packages for separate agents. "Needs" is what must be merged first; packages on the same line of the graph
+run in parallel:
+
+```
+C1 (crypto) ─┬─────────────────────────────┬─> U2 ─> U3, U4, U5, U6 ─> U7
+C2 (archive) ┘                             │
+H1 (core HTTP) ─> H2 (kompoz-http) ────────┘
+C1 + C2 ─> T1 (kompoz-tool)
+```
+
+| WP | What | Files | Needs | Tests |
+|---|---|---|---|---|
+| **C1** kompoz-crypto | the crate; SHA-256 moved, SHA-512, Ed25519 verify, `sign` feature, signify formats; kompoz-api-index and xtask moved onto it (re-export, deprecated) | `crates/core/kompoz-crypto/**`, `crates/core/kompoz-api-index/src/{lib,sha256}.rs`, `xtask/src/shaders.rs`, workspace `Cargo.toml`, `xtask/api-breaks.txt` | — | 8.1 |
+| **C2** kompoz-archive | the crate; zip reader moved and extended, gzip and tar readers, `write` feature with the writers ported from kompoz-tool; kompoz-api-index and xtask onto it | `crates/core/kompoz-archive/**`, `crates/core/kompoz-api-index/src/{lib,jar}.rs`, `xtask/src/{compose_l10n,material_icons,material3_strings,compose_ui_strings}.rs` | — | 8.2 |
+| **H1** core HTTP | `http_execute` and its types; curl, WinHTTP, NSURLSession moved in, Android open/write/read/close (Kotlin + JNI); `http_get` and the media modules' `MediaHttp` over it, their own clients removed | `crates/core/kompoz-platform-sys/src/{http.rs,linux/curl/*,windows/http.rs,macos/http.rs,android/content.rs}`, `crates/core/kompoz-platform/android/.../KompozContent.kt`, `crates/libs/kompoz-media/src/{downloads.rs,macos/http.rs,windows/proxy.rs,…}` | — | http.md §5 (core); the image and media tests still pass |
+| **H2** kompoz-http | the library: client, config, plugins, builders, response, channel, forms, multipart, exceptions, the platform engine, the web engine (JS), `MockEngine`; Kotlin index, `.kr` samples, docs | `crates/libs/kompoz-http/**`, `crates/core/kompoz/{Cargo.toml,libraries.txt,src/…}`, `xtask/src/kotlin_index.rs` | H1 | http.md §5 |
+| **T1** kompoz-tool | SHA256SUMS in `package`, `release sign`/`verify`, `keys generate`, the installed-files list, `appimage_update` derived, writers from kompoz-archive (kompoz-tool repo; KompozR's `xtask/kompoz-tool.toml` pin moved after) | kompoz-tool `crates/kompoz-tool-core/src/package/{mod,linux,archive,system}.rs`, a new `release.rs`, `keys.rs`, the CLI | C1, C2 | §11 (kompoz-tool) |
+| **U1** manifest keys | `updates.*` in the manifest standard, `app_updates!()` | `crates/core/kompoz-api-index/src/manifest.rs`, `crates/core/kompoz-macros/src/app_updates.rs`, `docs/reference/{en,tr}/manifest.md` | — | the manifest checks; the macro's expansion |
+| **U2** updater core | the crate's skeleton, config, SemVer, release client, SHA256SUMS + signature, asset matching, kind detection (all kinds), download and verify, state (`RestartRequired`), DataStore persistence, `restart()` and its wait, `on_start` order checked | `crates/libs/kompoz-updater/src/{lib,config,version,release,sums,assets,kind,download,state,store,restart}.rs` | C1, H2, U1 | §11 (all but installs) |
+| **U3** Linux installs | AppImage, deb, rpm, pacman, tar (with pkexec), Flatpak portal | `src/install/{appimage,packages,tar,flatpak}.rs` | U2, C2 | §11 (Linux) |
+| **U4** Android | the Gradle module, `KompozUpdater.kt`, manifest, JNI, the permission resume, the store detection | `crates/libs/kompoz-updater/android/**`, `src/android.rs` | U2 | §11 (Android) |
+| **U5** Windows and macOS | zip swap, UAC step, `.app` swap and signature check | `src/install/{windows,macos}.rs` | U2, C2 | §11 (Windows, macOS) |
+| **U6** the card | `remember_app_update_state`, `AppUpdateCard`, `Strings` with English and Turkish, the umbrella's weak feature | `src/card.rs`, `src/strings*.rs`, `samples/*.kr`, `crates/core/kompoz/Cargo.toml` | U2 | §11 (card) |
+| **U7** docs and wiring | guide sections en+tr (updates; HTTP), reference page, limits en+tr (PATCH on Android if so, the web's uploads, zsync later), CHANGELOG, catalog and components lists, the showcase's Settings card, Raf's release workflow notes | `docs/**`, `CHANGELOG.md`, `examples/showcase/…` | U3–U6, H2, T1 | `xtask docs/catalog/components-list/features/kotlin-index --check` |
+
+C1, C2, H1 and U1 start at once. Then H2 and T1. U2 waits for C1, H2 and U1. U3 to U6 run in parallel after U2.
+Each package runs its own crate's tests, clippy, fmt and the xtask checks locally. The lead runs one combined CI
+round at the end.
+
+## 13. Cost estimate
+
+| Part | Lines (approx., tests included) |
 |---|---|
-| HTTP: `http_stream`/`http_fetch`, curl's HTTPS-only, WinHTTP's wrapper, NSURLSession moved into the core, Android streaming (Kotlin + JNI), `http_get`/`MediaHttp` over it, tests | 1,300 (≈400 of it moved) |
-| SemVer, GitHub release client, SHA256SUMS, asset matching | 900 |
-| Kind detection | 500 |
-| Linux installs (AppImage, pacman, deb, rpm, tar with its tar reader), restart | 1,100 |
-| Flatpak portal | 400 |
-| Windows zip, macOS .app | 700 |
-| Android module (Kotlin, manifest, JNI, permission resume) | 450 |
-| Manager, state, persistence, Compose holder, `app_updates!()` and the manifest keys | 800 |
-| Docs (guide en+tr section, reference, limits en+tr, CHANGELOG), Kotlin index, sample card | 600 |
-| **Total** | **≈ 6,700** |
+| C1 kompoz-crypto (SHA-512, Ed25519 field/group/scalar, verify, sign, signify, vectors) | 1,700 |
+| C2 kompoz-archive (readers new and moved, writers moved) | 1,100 (≈600 moved) |
+| H1 core HTTP (four clients, NSURLSession moved, Android Kotlin + JNI, wrappers) | 1,800 (≈400 moved) |
+| H2 kompoz-http (API, plugins, forms, multipart, engines, MockEngine, web JS, Kotlin index, samples) | 3,000 |
+| T1 kompoz-tool | 700 |
+| U1 manifest keys and macro | 250 |
+| U2 updater core | 1,800 |
+| U3 Linux installs and Flatpak portal | 1,300 |
+| U4 Android | 500 |
+| U5 Windows and macOS | 800 |
+| U6 card and texts | 600 |
+| U7 docs (en+tr), CHANGELOG, showcase | 900 |
+| **Total** | **≈ 14,500** (≈1,000 of it moved) |
 
-Work: four agents in parallel after review — (a) the HTTP layer, (b) the updater's core and Linux, (c) Android,
-(d) Windows and macOS (b–d start on the HTTP layer's API as specified above) — then one combined CI round and the
-hand tests. Binary cost for an app without the feature: none (a KompozR library, gated). With it: no new
-third-party code.
+Up to five agents at once in the first round (C1, C2, H1, U1, then T1), four in the second (U3–U6).
 
-## 11. Open questions
+## 14. Questions left
 
-1. **A public HTTP library** (`kompoz-http`, Ktor client's API) now, later, or never? The updater doesn't need it.
-2. **Release signatures**: SHA256SUMS protects against corruption and mirrors, not against a compromised repository.
-   Add Ed25519-signed SHA256SUMS (a key in the manifest, an in-house verifier, the packager or the release
-   workflow signing) now, or later as an option?
-3. **SHA256SUMS from the packager**: should `kompoz package` write `SHA256SUMS` beside what it made (so every
-   app's release has it without workflow code), or stay the release workflow's?
-4. **Where the settings live**: kompoz-datastore (a dependency, but the framework's settings store) or a small
-   file of the library's own in the app's data directory (lighter)?
-5. **SHA-256 and zip reading at run time**: both are in `kompoz-api-index` (a build-tools crate, zip behind its
-   `archives` feature). Depend on it from a runtime library, or move `sha256` (and the zip reader) into a runtime
-   core crate (`kompoz-platform-sys`) that both use?
-6. **rpm and polkit**: the packager's `.rpm` isn't signed; dnf 5 and zypper refuse an unsigned local package
-   unless told (`--nogpgcheck`, `--allow-unsigned-rpm`). Pass those flags (the SHA-256 check stands in for the
-   signature), or have the packager sign rpms? And should the packager ship a polkit action for the updater, for a
-   prompt in the app's own words?
-7. **Background checks** when the app isn't running (WorkManager on Android, nothing on the desktop): wanted, or
-   only while it runs (Konrul's way)?
-8. **AppImage delta updates (zsync)**: an in-house zsync client (rolling checksum, MD4 block sums, SHA-1 of the
-   whole: ≈600 lines) in this stage, later, or never (whole-file download only)? And the AppImage's file name keeps
-   the old version after an in-place replace (`raf-0.1.0-…AppImage` now holding 0.2.0): keep the path (desktop
-   integrations point at it), or write the new name and remove the old?
-9. **One manifest key**: derive the AppImage's `appimage_update` (branch `appimage-update`) from
-   `[package.metadata.kompoz.updates] github`, so an app says where its releases are once?
-10. **tar into a prefix the user can't write** (`/usr/local`): pkexec a copy, or refuse and open the release page?
-    And should the packager write a list of the installed files, so an update can remove what a newer version no
-    longer has?
-11. **Windows zip in a folder that needs elevation**: refuse (release page), or re-run the app elevated
-    (`runas`) to swap the files?
-12. **macOS**: self-replace from the zip (section 6.5, testable only on CI's runners), or the release page only
-    until a Mac can test it?
-13. **A ready-made card**: should the library ship an `AppUpdateCard` composable (it would need material3 and the
-    card's strings in Compose's translated sets), or only the state holder and a sample the app copies?
-14. **Android store builds**: Play restricts `REQUEST_INSTALL_PACKAGES`. Is "build the Play flavor without the
-    `updater` feature" enough, or should the library offer a manifest-free mode (kind `store`, release page only)
-    selected at run time?
+For the user:
+
+1. **Languages of the card's texts**: the library writes English and Turkish. Compose's own texts come in about 80
+   languages from upstream, but these are KompozR's own with no upstream. Ship en + tr (others fall back to English),
+   or also other languages, and if so which, and who checks them?
+
+For the lead (decisions within the design, not the user's):
+
+2. PATCH on Android (http.md §6): Cronet's `HttpEngine` where present, or `UnsupportedMethod`?
+3. Cookies, auth plugins, WebSockets and SSE in kompoz-http: later (limits.md), as proposed?
