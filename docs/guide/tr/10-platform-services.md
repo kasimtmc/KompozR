@@ -394,6 +394,8 @@ Bazı masaüstleri her uygulamanın kendi çerçevesini çizmesini ister, böyle
 
 `WindowTitleBar(modifier, contentColor, tint, content)` (foundation, KompozR'ın kendi) bu şerittir. İçerik onu tepesine koyarsa pencerenin şeridi odur ve KompozR içeriğin üstüne kendininkini çizmez: `contentColor` bir renk veriyorsa o renkte (belirtilmezse KompozR'ın kendi şeridindeki gibi uygulamanın temasınınki; pencerenin kenar çizgisi de onu izler), gölgesi `tint` (belirtilmezse `WindowTitleBarDefaults.tint(contentColor)`: `LightTint` ya da `DarkTint`), `content` de şeridin başından başlar: bir sekme satırı, uygulamanın kendi boşluğunun koyduğu yerden (Raf'ın sekmeleri ana alanla aynı hizadan başlar, kenar çubuğunun üstü boş cam kalır); öğelerinin arasındaki boşluklar yine pencereyi taşır. `content` yoksa şerit boş camdır. Pencerenin kendi çerçevesi yokken hiçbir şey çizmez; aynı içerik her yerde çalışır. `LocalWindowFrame.current` içeriğe ne olduğunu söyler: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp; gösterilmezken 0), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
 
+Camın üstüne kendi zeminini (yarı saydam bir yüzey, bir geçiş) yalnızca içeriğinin altına seren bir uygulamada KompozR'ın kendi şeridi o zeminin dışında kalır: şerit çıplak camdır, bu yüzden altındaki içerikten daha açık (ya da daha koyu) görünür. Böyle bir uygulama `WindowTitleBar()`'ı zemini seren kutunun en üstüne, onun içine koyar: şerit o zaman içeriğin zeminini paylaşır ve pencere tek bir yüzey gibi görünür. Zemini pencerenin `background`'u olan (ya da hiç zemin sermeyen) bir uygulamanın yapacağı bir şey yoktur.
+
 <!-- example: kr/platform/own_frame.kr -->
 ```kotlin
 package guide.platform

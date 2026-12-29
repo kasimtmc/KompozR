@@ -394,6 +394,8 @@ While the frame is drawn the window is undecorated and transparent, its corners 
 
 `WindowTitleBar(modifier, contentColor, tint, content)` (foundation, KompozR's own) is that bar. Placed by the content, at its top, it is the window's bar and KompozR draws none of its own above the content: in its own color where `contentColor` gives one (unspecified, the app's theme's, as for KompozR's own bar; the window's edge line follows it), its shade `tint` (unspecified, `WindowTitleBarDefaults.tint(contentColor)`: `LightTint` or `DarkTint`), and `content` from the bar's start: a tab row, starting where the app's own padding puts it (Raf's tabs line up with its main area, the glass above its side bar left empty); the gaps between its items still move the window. Without `content` the bar is empty glass. Where the window has no frame of its own it is nothing, so the same content runs everywhere. `LocalWindowFrame.current` tells the content what it got: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp, 0 while it isn't shown), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
 
+An app that lays a ground of its own over the glass (a half-transparent surface, a gradient) only under its content leaves KompozR's own bar outside that ground: the bar is the bare glass, so it looks lighter (or darker) than the content below it. Such an app places `WindowTitleBar()` at the top of the box that lays the ground, inside it: the bar then shares the content's ground and the window reads as one surface. An app whose ground is the window's `background` (or that lays none) has nothing to do.
+
 <!-- example: kr/platform/own_frame.kr -->
 ```kotlin
 package guide.platform
