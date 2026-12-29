@@ -68,13 +68,13 @@ help: the trait `Fn()` is not implemented for `__kz_Required_Marker`
    | ^^^^^^^^^^^^^
    = help: the following other types implement trait `kompoz::prelude::Content`:
              kompoz::kompoz_foundation::layout::box_::__kz_Box_Marker
+             kompoz::kompoz_foundation::window::title_bar::__kz_WindowTitleBar_Marker
              kompoz::kompoz_material3_adaptive::layout::levitated_pane_scrim::__kz_LevitatedPaneScrim_Marker
              material3::badge::__kz_Badge_Marker
              material3::divider::__kz_Divider_Marker
              material3::divider::__kz_HorizontalDivider_Marker
              material3::divider::__kz_VerticalDivider_Marker
              material3::drag_handle::__kz_VerticalDragHandle_Marker
-             material3::loading_indicator::__kz_IndeterminateContainedLoadingIndicator_Marker
            and $N others
    = note: required for `__kz_Required_Marker` to implement `kompoz::prelude::Content`
    = note: this error originates in the attribute macro `kompozable` (in Nightly builds, run with -Z macro-backtrace for more info)
