@@ -194,6 +194,8 @@ impl std::fmt::Debug for WsConnection {
 }
 
 impl WsConnection {
+    // (the web has no core WebSocket client: the browser's WebSocket is kompoz-http's own)
+    #[cfg_attr(not(any(target_os = "linux", windows, target_os = "macos", target_os = "android")), allow(dead_code))]
     pub(crate) fn new(
         transport: Box<dyn Transport>,
         head: HttpHead,
