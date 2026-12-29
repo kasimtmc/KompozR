@@ -381,6 +381,15 @@ fn streamed_bodies_and_progress() {
             assert_eq!(r.uploads.last().unwrap().1, Some(data.len() as u64));
         }
     }
+    // A body of bytes: its progress told too, ending at the whole of its length.
+    let mut request = plain(HttpMethod::Post, &url);
+    request.body = HttpRequestBody::Bytes(&data);
+    let (result, r) = run(request);
+    result.unwrap();
+    assert!(server.last("/echo").body == data);
+    assert!(!r.uploads.is_empty(), "upload progress told");
+    assert!(r.uploads.windows(2).all(|w| w[0].0 <= w[1].0));
+    assert_eq!(r.uploads.last().unwrap(), &(data.len() as u64, Some(data.len() as u64)));
     // A failing reader fails the exchange.
     let mut read = |_: &mut [u8]| -> std::io::Result<usize> { Err(std::io::Error::other("disk gone")) };
     let mut request = plain(HttpMethod::Post, &url);

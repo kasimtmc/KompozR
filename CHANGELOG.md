@@ -19,6 +19,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   NSURLSession's sniff of a body's type, which holds the first 512 bytes back, its own `permessage-deflate` offer,
   and a WebSocket close that ends the connection as its close frame goes are in the limits. The WebSocket tests read
   what their servers saw once the server is done with the connection (no fixed waits).
+- macOS: a request's upload progress is told (`didSendBodyData`, which `NSURLSession` tells only for an upload task):
+  a request with a body is an upload task, of its bytes or streamed, its bound stream handed over when the session
+  asks for it (`needNewBodyStream`). kompoz-http's web WebSocket and `fetch` code keeps its state in KompozR's own
+  `thread_local!` (`kompoz_runtime::tls`), as all KompozR's code does.
 - Windows: a WebSocket's close with no reason is sent (WinHTTP was given an empty reason by a dangling pointer, and
   a refused close now fails instead of waiting for an answer that can't come). A server breaking the frames, which
   WinHTTP checks itself (`ERROR_WINHTTP_INVALID_SERVER_RESPONSE`, a text's bad UTF-8 among them), fails the
