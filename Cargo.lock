@@ -744,6 +744,7 @@ dependencies = [
 name = "kompoz-api-index"
 version = "0.5.0"
 dependencies = [
+ "kompoz-crypto",
  "miniz_oxide 0.9.1",
 ]
 
@@ -907,6 +908,10 @@ dependencies = [
 
 [[package]]
 name = "kompoz-cpus"
+version = "0.5.0"
+
+[[package]]
+name = "kompoz-crypto"
 version = "0.5.0"
 
 [[package]]
@@ -3094,6 +3099,7 @@ name = "xtask"
 version = "0.5.0"
 dependencies = [
  "kompoz-api-index",
+ "kompoz-crypto",
  "miniz_oxide 0.9.1",
  "proc-macro2",
  "quote",

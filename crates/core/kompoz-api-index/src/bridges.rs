@@ -42,7 +42,7 @@
 //! sources.
 
 pub use crate::format::{Format, Mode};
-use crate::sha256::Sha256;
+use kompoz_crypto::sha256::Sha256;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

@@ -19,4 +19,6 @@ workspace = true
 archives = ["dep:miniz_oxide"]
 
 [dependencies]
+# (SHA-256: the bridges' sources' hash; the deprecated `sha256` re-export)
+kompoz-crypto = { path = "../kompoz-crypto", version = "0.5.0" }
 miniz_oxide = { version = "0.9", optional = true }

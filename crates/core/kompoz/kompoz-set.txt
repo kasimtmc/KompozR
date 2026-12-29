@@ -21,6 +21,7 @@ crate	kompoz-coil	0.5.0	library	coil	0.5.0
 crate	kompoz-colorpicker	0.5.0	library	colorpicker	0.5.0
 crate	kompoz-coroutines	0.5.0	core	-	-
 crate	kompoz-cpus	0.5.0	core	-	-
+crate	kompoz-crypto	0.5.0	core	-	-
 crate	kompoz-datastore	0.5.0	library	datastore	0.5.0
 crate	kompoz-datatable	0.5.0	library	datatable	0.5.0
 crate	kompoz-file-icons	0.5.0	library	file-icons	0.5.0

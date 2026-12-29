@@ -142,7 +142,12 @@ pub mod packages;
 #[cfg(feature = "archives")]
 pub mod png;
 pub mod samples;
-pub mod sha256;
+/// SHA-256, moved to kompoz-crypto (the updater checks a release's files with it, and an app shouldn't build the
+/// tools' index for it): kept here for one release.
+#[deprecated(note = "SHA-256 moved to kompoz-crypto: use `kompoz_crypto::sha256`")]
+pub mod sha256 {
+    pub use kompoz_crypto::sha256::*;
+}
 pub mod shipped;
 pub mod xml;
 

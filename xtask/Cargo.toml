@@ -14,6 +14,8 @@ workspace = true
 [dependencies]
 # (stage 20 WP-IDX: the index fragments' text format)
 kompoz-api-index = { path = "../crates/core/kompoz-api-index", features = ["archives"] }
+# (SHA-256: the shaders' versions)
+kompoz-crypto = { path = "../crates/core/kompoz-crypto" }
 # (inflating the jars the material generators read; the web test's PNG pictures)
 miniz_oxide = "0.9"
 proc-macro2.workspace = true
