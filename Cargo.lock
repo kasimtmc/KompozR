@@ -1778,6 +1778,7 @@ dependencies = [
  "block2",
  "cc",
  "dispatch2",
+ "kompoz-crypto",
  "kompoz-platform-sys-fixture",
  "kompoz-runtime",
  "kompoz-test-runner",

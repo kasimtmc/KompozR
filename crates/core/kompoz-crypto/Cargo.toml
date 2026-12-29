@@ -14,8 +14,11 @@ part = "core"
 workspace = true
 
 [features]
-# Signing, key generation and the system's randomness (getrandom, SecRandomCopyBytes, BCryptGenRandom): the
-# packager's and the tools' (kompoz-tool's `kompoz release sign`, `kompoz keys generate`); an app only verifies.
-sign = []
+# Signing and key generation: the packager's and the tools' (kompoz-tool's `kompoz release sign`, `kompoz keys
+# generate`); an app only verifies.
+sign = ["random"]
+# The system's cryptographic randomness (getrandom, SecRandomCopyBytes, BCryptGenRandom): signing's keys, and the
+# WebSocket handshake's key and frame masks (kompoz-platform-sys's `websocket`).
+random = []
 
 [dependencies]

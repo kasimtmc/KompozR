@@ -108,11 +108,11 @@ unsafe extern "system" fn callback(_: *mut c_void, context: usize, status: u32, 
     }
 }
 
-/// A WinHTTP handle (session, connection), closed when it goes.
-struct Internet(*mut c_void);
+/// A WinHTTP handle (session, connection), closed when it goes (the WebSockets' too: `windows::websocket`).
+pub(super) struct Internet(pub(super) *mut c_void);
 
 impl Internet {
-    fn made(raw: *mut c_void, what: &str) -> Result<Internet, HttpError> {
+    pub(super) fn made(raw: *mut c_void, what: &str) -> Result<Internet, HttpError> {
         if raw.is_null() {
             Err(HttpError::Other(format!("{what} failed ({})", super::sys::last_error())))
         } else {
@@ -155,7 +155,7 @@ fn session(agent: &str) -> Result<Internet, HttpError> {
 }
 
 /// A timeout in WinHTTP's milliseconds (0: none).
-fn ms(timeout: Option<Duration>) -> i32 {
+pub(super) fn ms(timeout: Option<Duration>) -> i32 {
     timeout.map_or(0, |t| i32::try_from(t.as_millis().max(1)).unwrap_or(i32::MAX))
 }
 
@@ -277,76 +277,10 @@ impl Request {
         Ok(())
     }
 
-    /// The response's header `info` (a `WINHTTP_QUERY_*`), its text.
-    fn query_text(&self, info: u32) -> Option<String> {
-        let mut size = 0u32;
-        let mut index = 0u32;
-        // SAFETY: the request is alive and its headers available; no buffer: its size asked for.
-        let _ = unsafe { WinHttpQueryHeaders(self.handle, info, PCWSTR::null(), None, &mut size, &mut index) };
-        if size == 0 {
-            return None;
-        }
-        let mut buffer = vec![0u16; size as usize / 2 + 1];
-        let mut size = (buffer.len() * 2) as u32;
-        let mut index = 0u32;
-        // SAFETY: as above; `buffer` has room for `size` bytes, written as text.
-        unsafe {
-            WinHttpQueryHeaders(
-                self.handle,
-                info,
-                PCWSTR::null(),
-                Some(buffer.as_mut_ptr().cast()),
-                &mut size,
-                &mut index,
-            )
-        }
-        .ok()?;
-        buffer.truncate(size as usize / 2);
-        Some(String::from_utf16_lossy(&buffer))
-    }
-
     /// The response's head (`url` the request's).
     fn head(&self, url: &str, decoded: bool) -> HttpHead {
-        let raw = self.query_text(WINHTTP_QUERY_RAW_HEADERS_CRLF).unwrap_or_default();
-        let mut lines = raw.split("\r\n");
-        let (mut version, mut status, reason) =
-            lines.next().and_then(status_line).unwrap_or((HttpVersion::Http11, 0, String::new()));
-        if status == 0 {
-            let mut number = 0u32;
-            let mut size = 4u32;
-            let mut index = 0u32;
-            // SAFETY: the request is alive; `number` (its size said) written as a number.
-            let _ = unsafe {
-                WinHttpQueryHeaders(
-                    self.handle,
-                    WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                    PCWSTR::null(),
-                    Some((&raw mut number).cast()),
-                    &mut size,
-                    &mut index,
-                )
-            };
-            status = u16::try_from(number).unwrap_or(0);
-            if let Some(v) = self.query_text(WINHTTP_QUERY_VERSION).and_then(|v| version_of(&v)) {
-                version = v;
-            }
-        }
-        let mut used = 0u32;
-        let mut size = 4u32;
-        // SAFETY: the request is alive; a DWORD (its size said) written.
-        if unsafe {
-            WinHttpQueryOption(self.handle, WINHTTP_OPTION_HTTP_PROTOCOL_USED, Some((&raw mut used).cast()), &mut size)
-        }
-        .is_ok()
-            && used & WINHTTP_PROTOCOL_FLAG_HTTP2 != 0
-        {
-            version = HttpVersion::Http2;
-        }
-        let mut headers = HeaderLines::default();
-        for line in lines {
-            headers.push(line);
-        }
-        make_head(version, status, reason, headers.headers, url.to_string(), decoded)
+        // SAFETY: the request is alive, its headers available (HEADERS_AVAILABLE came).
+        unsafe { head_of(self.handle, url, decoded) }
     }
 
     /// The body's next part into `buffer`: how much (0 at its end). What is there is asked for first
@@ -373,6 +307,77 @@ impl Request {
         buffer[..n].copy_from_slice(&self.buffer[..n]);
         Ok(n)
     }
+}
+
+/// The response's header `info` (a `WINHTTP_QUERY_*`), its text.
+///
+/// # Safety
+/// `handle` is a live request's whose headers are available.
+unsafe fn query_text(handle: *mut c_void, info: u32) -> Option<String> {
+    let mut size = 0u32;
+    let mut index = 0u32;
+    // SAFETY: the caller's request is alive and its headers available; no buffer: its size asked for.
+    let _ = unsafe { WinHttpQueryHeaders(handle, info, PCWSTR::null(), None, &mut size, &mut index) };
+    if size == 0 {
+        return None;
+    }
+    let mut buffer = vec![0u16; size as usize / 2 + 1];
+    let mut size = (buffer.len() * 2) as u32;
+    let mut index = 0u32;
+    // SAFETY: as above; `buffer` has room for `size` bytes, written as text.
+    unsafe {
+        WinHttpQueryHeaders(handle, info, PCWSTR::null(), Some(buffer.as_mut_ptr().cast()), &mut size, &mut index)
+    }
+    .ok()?;
+    buffer.truncate(size as usize / 2);
+    Some(String::from_utf16_lossy(&buffer))
+}
+
+/// A request's response's head (`url` the request's), its headers available (the WebSocket's upgrade's too).
+///
+/// # Safety
+/// `handle` is a live request's whose headers are available.
+pub(super) unsafe fn head_of(handle: *mut c_void, url: &str, decoded: bool) -> HttpHead {
+    // SAFETY: (the caller's) a live request with its headers.
+    let raw = unsafe { query_text(handle, WINHTTP_QUERY_RAW_HEADERS_CRLF) }.unwrap_or_default();
+    let mut lines = raw.split("\r\n");
+    let (mut version, mut status, reason) =
+        lines.next().and_then(status_line).unwrap_or((HttpVersion::Http11, 0, String::new()));
+    if status == 0 {
+        let mut number = 0u32;
+        let mut size = 4u32;
+        let mut index = 0u32;
+        // SAFETY: the request is alive; `number` (its size said) written as a number.
+        let _ = unsafe {
+            WinHttpQueryHeaders(
+                handle,
+                WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                PCWSTR::null(),
+                Some((&raw mut number).cast()),
+                &mut size,
+                &mut index,
+            )
+        };
+        status = u16::try_from(number).unwrap_or(0);
+        // SAFETY: as above.
+        if let Some(v) = unsafe { query_text(handle, WINHTTP_QUERY_VERSION) }.and_then(|v| version_of(&v)) {
+            version = v;
+        }
+    }
+    let mut used = 0u32;
+    let mut size = 4u32;
+    // SAFETY: the request is alive; a DWORD (its size said) written.
+    if unsafe { WinHttpQueryOption(handle, WINHTTP_OPTION_HTTP_PROTOCOL_USED, Some((&raw mut used).cast()), &mut size) }
+        .is_ok()
+        && used & WINHTTP_PROTOCOL_FLAG_HTTP2 != 0
+    {
+        version = HttpVersion::Http2;
+    }
+    let mut headers = HeaderLines::default();
+    for line in lines {
+        headers.push(line);
+    }
+    make_head(version, status, reason, headers.headers, url.to_string(), decoded)
 }
 
 // SAFETY: WinHTTP's handles may be used from any thread; a request is used by one thread at a time (its owner's).

@@ -1,5 +1,5 @@
-//! The system's cryptographic randomness (the `sign` feature: new keys, signify's salt), with no dependency: each
-//! system's own call.
+//! The system's cryptographic randomness (the `random` feature, `sign`'s too: new keys, signify's salt, the WebSocket
+//! handshake's key and frame masks), with no dependency: each system's own call.
 
 use std::io;
 

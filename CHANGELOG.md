@@ -25,6 +25,26 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   before. macOS is compiled here, its tests run on CI; Android's two clients are left for a phone.
 - The limits (EN and TR) have a part for HTTP.
 
+### The core's WebSockets: `ws_connect` over the platform's own client, RFC 6455's framing (stage 20, updater W1)
+
+- kompoz-platform-sys's `websocket::ws_connect`: a WebSocket over the platform's own client — libcurl's WebSocket
+  API, or KompozR's framing over libcurl's raw connection where the system's libcurl has no WebSocket API (Linux);
+  WinHTTP's WebSocket in its asynchronous mode (Windows); `NSURLSessionWebSocketTask` (macOS); KompozR's framing over
+  the system's `SSLSocket` with the system's proxy (an HTTP proxy's `CONNECT` tunnel, or SOCKS) on Android
+  (KompozWebSocket, Kotlin, in the core's Gradle module). Whole text and binary messages, sent from any thread and
+  received by one, the close handshake both ways, pings answered and (with a ping interval) sent with a pong timeout,
+  a message size limit, a subprotocol, cancel while connecting and abort from any thread. `wss://` only unless the
+  request allows `ws://`; no redirect followed, no extension offered.
+- `websocket::frame` and `websocket::handshake`: RFC 6455's frame codec (masking, fragments, control frames, close
+  codes, UTF-8 checked as the fragments come; each failure with its close code) and the upgrade's request and
+  answer (Sec-WebSocket-Accept by kompoz-crypto's SHA-1).
+- kompoz-crypto: `base64` is public, and the system's randomness (`random`) is a feature of its own (`sign` has it).
+- Tests: the codec by RFC 6455's examples and Autobahn-like cases, the framing against an in-process server, and every
+  client against a local WebSocket server — libcurl's WebSocket API and its raw-connection fallback on Linux, WinHTTP
+  under Wine. macOS and Android are compiled here (KompozWebSocket by the Gradle build too); macOS's tests run on CI,
+  Android's path is left for a phone.
+- The limits (EN and TR) have a part for WebSockets.
+
 ### The kompoz tool's signed releases (stage 20, updater T1)
 
 - The kompoz tool (branch `upd-t1`, pinned in xtask/kompoz-tool.toml at 7c03e8f5; KompozR's crates in it pinned at

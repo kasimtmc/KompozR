@@ -1565,6 +1565,29 @@ Android telefon).
 - Linux'ta (libcurl) ve Wine altında (WinHTTP) denendi; Windows CI'da; macOS yalnızca derlendi (sınamalarını CI
   çalıştırır); Android'in iki istemcisi henüz bir telefonda denenmedi.
 
+## WebSocket'ler (çekirdeğin `ws_connect`'i)
+
+- (20. aşama) Her platformun WebSocket'i kendi istemcisinindir: sistemin libcurl'ünde varsa libcurl'ün WebSocket API'si
+  (7.86'dan itibaren, onunla derlenmişse), yoksa libcurl'ün ham bağlantısı üstünde KompozR'ın kendi çerçevelemesi
+  (vekil sunucusunun tüneli ve TLS'si onun); WinHTTP'nin WebSocket'i (Windows); `NSURLSessionWebSocketTask` (macOS);
+  Android'de sistemin `SSLSocket`'i üstünde KompozR'ın kendi çerçevelemesi (`ProxySelector`'ın verdiği vekil: bir HTTP
+  vekilinin `CONNECT` tüneli ya da SOCKS; uygulamanın ağ güvenliği yapılandırmasının güveni; bir `ws://` yalnızca o
+  yapılandırma açık metne izin veriyorsa).
+- İstek `ws://`'ye izin vermedikçe yalnızca `wss://`. Hiçbir yönlendirme izlenmez. Hiçbir istemcide uzantı önerilmez
+  (`permessage-deflate` yok); sunucunun seçtiği alt protokol isteğin önerdiklerinden biri olmalıdır.
+- Bir ileti bütün olarak alınır (parçaları birleşir; hiçbiri isteğin sınırından büyük olamaz) ve bütün olarak, tek
+  çerçeve halinde gönderilir.
+- Ping'ler: bir ping aralığı verilmişse KompozR onları gönderir, pong yanıtı pong süresi içinde gelmezse (verilmemişse
+  15 sn) bağlantıyı düşürür. WinHTTP o aralıkta kendi canlı tutma ping'lerini gönderir (en az 15 sn), pong süresi
+  yoktur.
+- macOS: 101'in başlıkları `NSURLSession`'ın sözlüğüdür (bir HTTP yanıtınınki gibi); protokolü bozan bir sunucu,
+  bağlantı koptu diye söylenir (oturum neyi bozduğunu söylemez).
+- Wine'ın WinHTTP'si (Windows'unki değil): bir iletinin parçaları arasındaki bir ping ya da yüklü bir ping bağlantıyı
+  düşürür, pong'ları boştur, yükseltmenin yanıtı da çağıran iş parçacığında beklenir (bu sırada iptal yok; süre sınırı
+  soketin kendisininki); sınamalar Wine altında bunların çevresinden dolaşır.
+- Linux'ta (libcurl'ün WebSocket API'si ve ham bağlantı) ve Wine altında (WinHTTP) denendi; Windows CI'da; macOS
+  yalnızca derlendi (sınamalarını CI çalıştırır); Android yalnızca derlendi, henüz bir telefonda denenmedi.
+
 ## JSON
 
 - kotlinx.serialization.json'ın öğe API'si ve bir Rust uygulamasının kendi türleri için türlü serileştirmesi

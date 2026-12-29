@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-platform-sys"
-description = "KompozR's platform internals shared by the core platform and the KompozR libraries that carry their own platform backends: the libraries' link-time registry (what a library's installers are, gathered by the linker), the log and the app's identity, files and directories, the core HTTP layer, and per system the kernel's and C library's facilities and dlopen (Linux, Android), KompozR's own D-Bus client and libcurl (Linux), Win32 helpers and WinHTTP (Windows), the catch of Objective-C exceptions and NSURLSession (macOS), JNI, the NDK's log, the process's VM and KompozHttp (Android)"
+description = "KompozR's platform internals shared by the core platform and the KompozR libraries that carry their own platform backends: the libraries' link-time registry (what a library's installers are, gathered by the linker), the log and the app's identity, files and directories, the core HTTP layer and WebSockets, and per system the kernel's and C library's facilities and dlopen (Linux, Android), KompozR's own D-Bus client and libcurl (Linux), Win32 helpers and WinHTTP (Windows), the catch of Objective-C exceptions and NSURLSession (macOS), JNI, the NDK's log, the process's VM, KompozHttp and KompozWebSocket (Android)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -29,6 +29,8 @@ media-foundation = ["windows/Win32_Media_MediaFoundation"]
 
 [dependencies]
 kompoz-runtime = { path = "../kompoz-runtime", version = "0.5.0" }
+# (the WebSocket handshake's SHA-1 and base64, its key's and its masks' randomness)
+kompoz-crypto = { path = "../kompoz-crypto", version = "0.5.0", features = ["random"] }
 
 # (Linux and Android: eventfds, timerfds, poll, dlopen; Linux's memfds, signals, D-Bus's socket; the NDK's log)
 [target.'cfg(unix)'.dependencies]

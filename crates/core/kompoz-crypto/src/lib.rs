@@ -10,8 +10,11 @@
 //! - [`sha1`] and [`md5`], for the protocols that name them only (the WebSocket handshake, HTTP Digest
 //!   authentication): both are broken for collisions and never trust data here.
 //!
-//! The `sign` feature (signing, key generation, the system's randomness) is the packager's and the tools'; an app
-//! verifies and needs none of it.
+//! - [`base64`] (RFC 4648's standard alphabet, padded): signify's lines, the WebSocket handshake's key.
+//!
+//! The `sign` feature (signing, key generation) is the packager's and the tools'; an app verifies and needs none of
+//! it. The `random` feature (the system's randomness, [`random::fill`]; `sign` has it) is also the WebSocket
+//! handshake's and its masks'.
 
 pub mod ed25519;
 pub mod md5;
@@ -20,6 +23,6 @@ pub mod sha256;
 pub mod sha512;
 pub mod signify;
 
-mod base64;
-#[cfg(feature = "sign")]
+pub mod base64;
+#[cfg(feature = "random")]
 pub mod random;

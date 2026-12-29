@@ -16,18 +16,26 @@
 //!   timeouts, cancel, redirects by KompozR's own rules, HTTPS only unless a request opts in) over the platform's own
 //!   client — libcurl, WinHTTP, `NSURLSession`, Cronet's `HttpEngine` or HttpURLConnection —, and the image loader's
 //!   `http_get` on it.
+//! - [`websocket`]: the core's WebSockets (`ws_connect`: whole messages sent from any thread and received by a
+//!   worker, pings, the close handshake, cancel) over the platform's own client — libcurl's WebSocket API, WinHTTP's,
+//!   `NSURLSessionWebSocketTask` — and RFC 6455's framing and handshake of KompozR's own where there is none
+//!   (libcurl's raw connection, Android's `SSLSocket`).
 //! - `unix` (Linux, Android): eventfds, timerfds, `poll`, the monotonic clock, pipes, `dlopen`, inotify; the waker
 //!   an eventfd makes.
 //! - `linux`: memfds, mappings, signals and V4L2 on top of `unix`'s (`linux::sys`), KompozR's own D-Bus client
-//!   (`linux::dbus`), libcurl (`linux::curl`).
-//! - `windows`: the Win32 helpers (wide strings, errors, a panic caught at a callback, Wine) and WinHTTP.
-//! - `macos`: the catch of Objective-C exceptions before they reach Rust, `NSURLSession` (`macos::http`).
+//!   (`linux::dbus`), libcurl (`linux::curl`: HTTP and WebSockets).
+//! - `windows`: the Win32 helpers (wide strings, errors, a panic caught at a callback, Wine) and WinHTTP (its
+//!   requests, `windows::http`, and its WebSockets, `windows::websocket`).
+//! - `macos`: the catch of Objective-C exceptions before they reach Rust, `NSURLSession` (`macos::http`, and its
+//!   WebSocket tasks, `macos::websocket`).
 //! - `android`: JNI (`android::jni`), the NDK's log and API level (`android::ndk`), the process's VM, the natives'
-//!   guard, KompozContent's `content://` reads (`android::content`), KompozHttp (`android::http`).
+//!   guard, KompozContent's `content://` reads (`android::content`), KompozHttp (`android::http`), KompozWebSocket
+//!   (`android::websocket`).
 //!
-//! `unsafe` code is confined to the FFI modules (`dl`, `unix::sys`, `linux::sys`, `linux::curl`'s `ffi`, `windows::sys`,
-//! `windows::http`, `macos::exception`, `macos::sys`, `macos::http`, `android::jni`, `android::ndk`), each block with a
-//! `// SAFETY:` comment; everything else is safe.
+//! `unsafe` code is confined to the FFI modules (`dl`, `unix::sys`, `linux::sys`, `linux::curl`'s `ffi`, `http` and
+//! `ws`, `windows::sys`, `windows::http`, `windows::websocket`, `macos::exception`, `macos::sys`, `macos::http`,
+//! `macos::websocket`, `android::jni`, `android::ndk`), each block with a `// SAFETY:` comment; everything else is
+//! safe.
 
 #![deny(unsafe_code, unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 
@@ -39,6 +47,7 @@ pub use kompoz_runtime::linked;
 pub use kompoz_runtime::{linked_section, linked_slot};
 pub mod loaded;
 pub mod system;
+pub mod websocket;
 
 #[cfg(any(target_os = "android", test))]
 pub mod android;
