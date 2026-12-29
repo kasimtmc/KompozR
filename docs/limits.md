@@ -1486,6 +1486,28 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - Tried on Linux (libcurl) and under Wine (WinHTTP); Windows on CI; macOS compiled only (CI runs its tests); Android's
   two clients not yet on a phone.
 
+## WebSockets (the core's `ws_connect`)
+
+- (stage 20) Every platform's WebSocket is its own client's: libcurl's WebSocket API where the system's libcurl has it
+  (7.86 on, built with it), else KompozR's own framing over libcurl's raw connection (its proxy's tunnel and TLS);
+  WinHTTP's WebSocket (Windows); `NSURLSessionWebSocketTask` (macOS); on Android KompozR's own framing over the
+  system's `SSLSocket` (the proxy `ProxySelector` gives: an HTTP proxy's `CONNECT` tunnel, or SOCKS; the app's network
+  security config's trust; a `ws://` only where that config permits cleartext).
+- `wss://` only unless the request allows `ws://`. No redirect is followed. No extension is offered on any client
+  (no `permessage-deflate`); a subprotocol the server chose must be one the request offered.
+- A message is received whole (its fragments joined; none bigger than the request's limit) and sent whole, as one
+  frame.
+- Pings: with a ping interval KompozR sends them and fails the connection when a pong doesn't come within the pong
+  timeout (15 s unless set). WinHTTP sends its own keep-alive pings at that interval (at least 15 s) and has no pong
+  timeout.
+- macOS: the 101's headers are `NSURLSession`'s dictionary (as an HTTP response's); a server breaking the protocol is
+  told as the connection lost (the session doesn't say what it broke).
+- Wine's WinHTTP (not Windows'): a ping among a message's fragments, or a ping with a payload, fails the connection,
+  its pongs are empty, and the upgrade's answer is waited for on the calling thread (no cancel meanwhile; its timeout
+  the socket's own); the tests run around these under Wine.
+- Tried on Linux (libcurl's WebSocket API and the raw connection) and under Wine (WinHTTP); Windows on CI; macOS
+  compiled only (CI runs its tests); Android compiled only, not yet on a phone.
+
 ## JSON
 
 - kotlinx.serialization.json's element API, and its typed serialization for a Rust app's own types
