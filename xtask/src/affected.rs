@@ -198,6 +198,9 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-av1", &[Linux, Windows, Android, Web]),
     ("kompoz-broadcast", &[Android]),
     ("kompoz-camera", &[Linux, Windows, Macos, Android, Web]),
+    // (stage 20: the system's randomness — getrandom, SecRandomCopyBytes, BCryptGenRandom; not in an app's default
+    // build since its WebSockets and the macros' key check are features)
+    ("kompoz-crypto", &[Linux, Windows, Macos, Android]),
     ("kompoz-datastore", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-filekit", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-folder-watch", &[Linux, Windows, Macos, Android]),
