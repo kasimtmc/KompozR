@@ -204,8 +204,11 @@ fn serve(stream: TcpStream, seen: &Mutex<Vec<Seen>>, stop: &AtomicBool) {
             }
             Ok(())
         }
-        // 100 bytes said, 10 sent, the connection closed.
-        "/short" => out.write_all(head("200 OK", "", Some(100)).as_bytes()).and_then(|_| out.write_all(b"0123456789")),
+        // 100 bytes said, 10 sent, the connection closed (its type said for sure: NSURLSession, sniffing, would hold
+        // the head back until the end, and a connection lost before a head is no broken body).
+        "/short" => {
+            out.write_all(head("200 OK", NOT_SNIFFED, Some(100)).as_bytes()).and_then(|_| out.write_all(b"0123456789"))
+        }
         "/missing" => out.write_all(head("404 Not Found", "", Some(4)).as_bytes()).and_then(|_| out.write_all(b"none")),
         // A body sent in chunks, its second 300 ms after the first.
         "/chunked" => {
