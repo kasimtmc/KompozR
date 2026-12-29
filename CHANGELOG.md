@@ -26,6 +26,29 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   the limits and the exceptions) and the platform's engine against a WebSocket server of the test's own on 127.0.0.1
   (a subprotocol, pings, closes both ways, a refused upgrade, a message over the limit, the client closed; on Linux
   through libcurl's WebSocket API and its raw connection).
+### kompoz-http: cookies and authentication (stage 20, updater H3)
+
+- `HttpCookies`, Ktor's plugin: each answer's `Set-Cookie` kept and a request's `Cookie` made on every hop (while it
+  is installed the client follows redirects itself, so a redirect's cookies are taken and sent on), a request's own
+  `Cookie` header sent with them to its origin; `client.cookies(url)`. RFC 6265's rules: `Set-Cookie` read by its
+  algorithm (its lenient dates, `Max-Age` over `Expires`, `SameSite` and the rest kept as extensions), host-only
+  cookies, domains and paths matched, a `Domain` outside the host refused (and a single label's: no public suffix
+  list, as Ktor's), `Secure` over https only, the `__Secure-`/`__Host-` prefixes, RFC 6265's least limits. Storages:
+  `AcceptAllCookiesStorage` (the default), `ConstantCookiesStorage`, and KompozR's `PersistentCookiesStorage(name)`
+  (the feature `persistent-cookies`, which the umbrella turns on with both `http` and `datastore`): the persistent
+  cookies in a Preferences DataStore, the session ones in memory only, the expired dropped as it loads. On the web
+  the browser keeps the cookies: a request's `credentials` (`RequestCredentials`, per request or the client's
+  `DefaultRequest`) says whether they go with it.
+- `Auth`, Ktor's plugin: `bearer` (`load_tokens`, cached until `clear_token()`; `refresh_tokens` after a 401, once
+  while every request waiting on it waits, then each sent again with the new tokens; a request marked
+  `mark_as_refresh_token_request()` is never refreshed itself), `basic` and `digest` (RFC 7616: MD5, SHA-256 and
+  their `-sess` forms, `qop` `auth` or `auth-int`, `userhash`), each with `send_without_request` and a realm, and an
+  app's own `AuthProvider`; the provider chosen by the challenge's scheme and realm; `client.auth_provider::<P>()`.
+  Credentials go only over https, `allow_insecure_http` or not, unless the provider sets `allow_insecure`.
+- Tests: RFC 6265's parsing, dates, domain, path, `Secure`, expiry and refusal cases; RFC 7616's and RFC 2617's
+  digest examples; against MockEngine the cookies on each hop, the storages and the persistent one across a reopened
+  DataStore, the refresh once for six waiting requests, no loop on the refresh's own 401, Basic's and Digest's headers
+  and count, no credentials over http; against a local server the platforms' own jars shown off.
 
 ### kompoz-http: Ktor's client for KompozR apps (stage 20, updater H2)
 

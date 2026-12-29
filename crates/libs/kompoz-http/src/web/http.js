@@ -9,11 +9,13 @@
 // Its WebSockets are the browser's `WebSocket`: `ws` records (the socket's id, what, the rest): open (the subprotocol
 // chosen), message (`text` or `binary`; its bytes held, in order, until the module takes them), close (the code, the
 // reason, whether it was clean), failed (the constructor's error). Their imports are the module's `web_ws_*`.
+// Cookies are the browser's (it hides `Set-Cookie` from scripts and drops a script's `Cookie` header): a call's
+// `credentials` says whether they go with it.
 
 import { encoded, libraryPart } from "./platform.js";
 
 class WebHttp {
-    httpStart(id, method, url, headerText, body, follow) {
+    httpStart(id, method, url, headerText, body, follow, credentials) {
         const controller = new AbortController();
         const call = { controller, reader: null, held: null, reading: false };
         this.httpCalls.set(id, call);
@@ -39,6 +41,8 @@ class WebHttp {
             headers,
             body: body === null ? undefined : body,
             redirect: follow ? "follow" : "manual",
+            // (the browser's cookies and credentials: HttpCookies' RequestCredentials, Fetch's own default unless set)
+            credentials,
             signal: controller.signal,
             cache: "no-store",
         })
@@ -161,8 +165,25 @@ class WebHttp {
     // The library's imports (`s`: a string of the module's memory).
     webHttpImports(glue, s) {
         return {
-            web_http_start: (id, mp, ml, up, ul, hp, hl, bp, bl, hasBody, follow) =>
-                this.httpStart(id, s(mp, ml), s(up, ul), s(hp, hl), hasBody ? glue.view(bp, bl).slice() : null, !!follow),
+            web_http_start: (id, mp, ml, up, ul, hp, hl, bp, bl, hasBody, follow, credentials) =>
+                this.httpStart(
+                    id,
+                    s(mp, ml),
+                    s(up, ul),
+                    s(hp, hl),
+                    hasBody ? glue.view(bp, bl).slice() : null,
+                    !!follow,
+                    ["same-origin", "omit", "include"][credentials] || "same-origin",
+                ),
+            // `length` random bytes written at `pointer` (Auth's digest's client nonce): 1, or 0 without the Web
+            // Crypto API. (getRandomValues refuses a shared memory's view, so a copy of its own is filled.)
+            web_http_random: (pointer, length) => {
+                if (!globalThis.crypto || !globalThis.crypto.getRandomValues) return 0;
+                const bytes = new Uint8Array(length);
+                globalThis.crypto.getRandomValues(bytes);
+                glue.view(pointer, length).set(bytes);
+                return 1;
+            },
             web_http_read: (id) => this.httpRead(id),
             // What the call's last record left held (its head, its part), handed over once.
             web_http_take: (id) => {

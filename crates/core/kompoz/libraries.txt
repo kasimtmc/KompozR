@@ -117,6 +117,9 @@ pick ContentType kompoz_ui semantics::ContentType
 pick Composition kompoz_runtime Composition
 pick Content kompoz_runtime Content
 pick Contrast kompoz_media_effect Contrast
+# (stage 20 H3: compose-webview-multiplatform's `com.multiplatform.webview.cookie.Cookie`, the prelude's as before;
+# Ktor's `io.ktor.http.Cookie`, kompoz-http's, by its import, `import io.ktor.http.*`)
+pick Cookie kompoz_webview Cookie
 pick DecorationBox kompoz_foundation prelude::DecorationBox
 # (Media3's `androidx.media3.common.Effect`; haptics' is its Android vibration effect's, a private module's)
 pick Effect kompoz_media_effect Effect

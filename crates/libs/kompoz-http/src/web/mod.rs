@@ -3,7 +3,8 @@
 //! body is read part by part as the channel's reader asks for it (`data` records, `end` or `error` at the end), so a
 //! body nobody reads is not fetched. `fetch` sends a request's body whole: its upload is told once, after it went.
 //! The browser keeps the connection's own limits; the client keeps the request timeout (connecting and the
-//! socket's have no counterpart in `fetch`).
+//! socket's have no counterpart in `fetch`). The browser keeps the cookies: a request's `credentials`
+//! (`HttpCookies`' `RequestCredentials`) says whether they go with it.
 
 mod sys;
 
@@ -38,6 +39,11 @@ struct Call {
 thread_local! {
     static CALLS: RefCell<HashMap<u32, Rc<RefCell<Call>>>> = RefCell::new(HashMap::new());
     static NEXT: Cell<u32> = const { Cell::new(1) };
+}
+
+/// `buf` filled with the page's cryptographic randomness (Auth's digest's client nonce): whether it was.
+pub(crate) fn random(buf: &mut [u8]) -> bool {
+    sys::random(buf)
 }
 
 /// The engine's records listened to (the library's start on the web).
@@ -197,6 +203,12 @@ impl HttpClientEngine for FetchEngine {
                 headers.push_str(&value);
                 headers.push('\n');
             }
+            use crate::plugins::cookies::{FETCH_CREDENTIALS, RequestCredentials};
+            let credentials = match request.attributes.get(FETCH_CREDENTIALS) {
+                None | Some(RequestCredentials::SAME_ORIGIN) => 0,
+                Some(RequestCredentials::OMIT) => 1,
+                Some(RequestCredentials::INCLUDE) => 2,
+            };
             sys::start(
                 id,
                 request.method.value(),
@@ -204,6 +216,7 @@ impl HttpClientEngine for FetchEngine {
                 &headers,
                 has_body.then_some(&body[..]),
                 request.follow_redirects,
+                credentials,
             );
             let head = std::future::poll_fn(|cx| {
                 let mut b = c.borrow_mut();

@@ -3,11 +3,24 @@ kompoz-kotlin-index 1.2
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_http
 item	ALL	ALL	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
+item	APRIL	APRIL	Variant	plugins::cookies::date	Month		None	Month	
+item	AUGUST	AUGUST	Variant	plugins::cookies::date	Month		None	Month	
+item	AUTH_CIRCUIT_BREAKER	AUTH_CIRCUIT_BREAKER	Value	plugins::auth			None	AttributeKey<()>	REACHABLE
+item	AcceptAllCookiesStorage	new	Function	plugins::cookies	AcceptAllCookiesStorage		None	AcceptAllCookiesStorage	REACHABLE
 item	Any	Any	Constant	content_type	ContentType		None	ContentType	
 item	AttributeKey	new	Function	attributes	AttributeKey		None	AttributeKey<T>	CONST
 param	name	name	&'static str	none		0
+item	BASE64_ENCODING	BASE64_ENCODING	Variant	plugins::cookies::cookie	CookieEncoding		None	CookieEncoding	
 item	BINARY	BINARY	Variant	websocket::frame	FrameType		None	FrameType	REACHABLE
 item	BODY	BODY	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
+item	Basic	Basic	Constant	plugins::auth::header	AuthScheme		None	&'static str	
+item	BasicAuthCredentials	new	Function	plugins::auth::basic	BasicAuthCredentials		None	BasicAuthCredentials	
+param	username	username	impl Into<String>	none		0
+param	password	password	impl Into<String>	none		0
+item	Bearer	Bearer	Constant	plugins::auth::header	AuthScheme		None	&'static str	
+item	BearerTokens	new	Function	plugins::auth::bearer	BearerTokens		None	BearerTokens	
+param	access_token	accessToken	impl Into<String>	none		0
+param	refresh_token	refreshToken	Option<String>	none		0
 item	Before	Before	Variant	plugin	RequestPhase		None	RequestPhase	
 item	Binary	Binary	Variant	websocket::frame	Frame		None	Frame	REACHABLE
 param	0	0	Vec<u8>	none		0
@@ -41,27 +54,43 @@ item	CloseReasonCell	new	Function	websocket::engine	CloseReasonCell		None	CloseR
 item	ClosedReceiveChannel	ClosedReceiveChannel	Variant	exception	HttpException		None	HttpException	
 item	ClosedSendChannel	ClosedSendChannel	Variant	exception	HttpException		None	HttpException	
 item	ConnectTimeout	ConnectTimeout	Variant	exception	HttpException		None	HttpException	
+item	ConstantCookiesStorage	new	Function	plugins::cookies	ConstantCookiesStorage		None	ConstantCookiesStorage	REACHABLE
+param	cookies	cookies	impl IntoIterator<Item = Cookie>	none		0
 item	Content	Content	Variant	content	Body		None	Body	
 param	0	0	OutgoingContent	none		0
 item	ContentType	new	Function	content_type	ContentType		None	ContentType	
 param	content_type	contentType	impl Into<Cow<'static, str>>	none		0
 param	content_subtype	contentSubtype	impl Into<Cow<'static, str>>	none		0
 param	parameters	parameters	Vec<HeaderValueParam>	none		0
+item	Cookie	new	Function	plugins::cookies::cookie	Cookie		None	Cookie	
+param	name	name	impl Into<String>	none		0
+param	value	value	impl Into<String>	none		0
+item	DECEMBER	DECEMBER	Variant	plugins::cookies::date	Month		None	Month	
 item	DEFAULT_METHODS	DEFAULT_METHODS	Constant	method	HttpMethod		None	[HttpMethod; 7]	
 item	DOWNLOAD_PROGRESS	DOWNLOAD_PROGRESS	Value	request			None	AttributeKey<ProgressListener>	
+item	DQUOTES	DQUOTES	Variant	plugins::cookies::cookie	CookieEncoding		None	CookieEncoding	
 item	Delete	Delete	Variant	method	HttpMethod		None	HttpMethod	
+item	Digest	Digest	Constant	plugins::auth::header	AuthScheme		None	&'static str	
+item	DigestAuthCredentials	new	Function	plugins::auth::digest	DigestAuthCredentials		None	DigestAuthCredentials	
+param	username	username	impl Into<String>	none		0
+param	password	password	impl Into<String>	none		0
 item	ENTRIES	ENTRIES	Constant	websocket::frame	CloseReasonCodes		None	[CloseReasonCodes; 12]	REACHABLE
 item	EXPECT_SUCCESS	EXPECT_SUCCESS	Value	request			None	AttributeKey<bool>	
 item	Empty	Empty	Variant	content	Body		None	Body	
 item	EngineClosed	EngineClosed	Variant	exception	HttpException		None	HttpException	
 item	EngineWebSocket	new	Function	websocket::engine	EngineWebSocket		None	EngineWebSocket	REACHABLE
 param	abort	abort	impl Fn() + Send + Sync + 'static	none		0	Fn	0	()		0	0
+item	FEBRUARY	FEBRUARY	Variant	plugins::cookies::date	Month		None	Month	
+item	FETCH_CREDENTIALS	FETCH_CREDENTIALS	Value	plugins::cookies			None	AttributeKey<RequestCredentials>	REACHABLE
 item	FRAME_CHANNEL_CAPACITY	FRAME_CHANNEL_CAPACITY	Value	websocket::engine			None	usize	REACHABLE
+item	FRIDAY	FRIDAY	Variant	plugins::cookies::date	WeekDay		None	WeekDay	
 item	FormDataContent	new	Function	forms	FormDataContent		None	FormDataContent	
 param	form_data	formData	Parameters	none		0
 item	FormItem	FormItem	Variant	forms	PartData		None	PartData	
 param	value	value	String	none		0
 param	headers	headers	Headers	none		0
+item	GMTDate	new	Function	plugins::cookies::date	GMTDate		None	GMTDate	
+param	timestamp	timestamp	Option<i64>	none		0
 item	GOING_AWAY	GOING_AWAY	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	Get	Get	Variant	method	HttpMethod		None	HttpMethod	
 item	HEADERS	HEADERS	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
@@ -79,6 +108,7 @@ param	block	block	impl FnOnce(&mut HttpClientConfig)	none		0	FnOnce	1	&mut HttpC
 item	HttpStatusCode	new	Function	status	HttpStatusCode		None	HttpStatusCode	
 param	value	value	u16	none		0
 param	description	description	impl Into<Cow<'static, str>>	none		0
+item	INCLUDE	INCLUDE	Variant	plugins::cookies	RequestCredentials		None	RequestCredentials	REACHABLE
 item	INFINITE_TIMEOUT_MS	INFINITE_TIMEOUT_MS	Value	plugins::timeout			None	u64	REACHABLE
 item	INFO	INFO	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
 item	INTERNAL_ERROR	INTERNAL_ERROR	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
@@ -98,22 +128,33 @@ item	InsecureUrl	InsecureUrl	Variant	exception	HttpException		None	HttpException
 param	0	0	String	none		0
 item	Io	Io	Variant	exception	HttpException		None	HttpException	
 param	0	0	String	none		0
+item	JANUARY	JANUARY	Variant	plugins::cookies::date	Month		None	Month	
+item	JULY	JULY	Variant	plugins::cookies::date	Month		None	Month	
+item	JUNE	JUNE	Variant	plugins::cookies::date	Month		None	Month	
 item	KotlinxWebsocketSerializationConverter	new	Function	websocket::converter	KotlinxWebsocketSerializationConverter		None	KotlinxWebsocketSerializationConverter	REACHABLE
 param	format	format	Json	none		0
 item	LocalFileContent	new	Function	content	LocalFileContent		None	LocalFileContent	
 param	file	file	impl Into<PathBuf>	none		0
+item	MARCH	MARCH	Variant	plugins::cookies::date	Month		None	Month	
 item	MAX_REDIRECTS	MAX_REDIRECTS	Value	plugins::redirect			None	u32	REACHABLE
+item	MAY	MAY	Variant	plugins::cookies::date	Month		None	Month	
+item	MONDAY	MONDAY	Variant	plugins::cookies::date	WeekDay		None	WeekDay	
 item	MultiPartFormDataContent	new	Function	forms	MultiPartFormDataContent		None	MultiPartFormDataContent	
 param	parts	parts	Vec<PartData>	none		0
 item	NONE	NONE	Variant	plugins::logging	LogLevel		None	LogLevel	REACHABLE
 item	NORMAL	NORMAL	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	NOT_CONSISTENT	NOT_CONSISTENT	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
+item	NOVEMBER	NOVEMBER	Variant	plugins::cookies::date	Month		None	Month	
 item	NO_EXTENSION	NO_EXTENSION	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
+item	Negotiate	Negotiate	Constant	plugins::auth::header	AuthScheme		None	&'static str	
 item	NoContent	NoContent	Variant	content	OutgoingContent		None	OutgoingContent	
 item	NoEngine	NoEngine	Variant	exception	HttpException		None	HttpException	
 param	0	0	String	none		0
 item	NoTransformationFound	NoTransformationFound	Variant	exception	HttpException		None	HttpException	
 param	0	0	String	none		0
+item	OAuth	OAuth	Constant	plugins::auth::header	AuthScheme		None	&'static str	
+item	OCTOBER	OCTOBER	Variant	plugins::cookies::date	Month		None	Month	
+item	OMIT	OMIT	Variant	plugins::cookies	RequestCredentials		None	RequestCredentials	REACHABLE
 item	Options	Options	Variant	method	HttpMethod		None	HttpMethod	
 item	Other	Other	Variant	method	HttpMethod		None	HttpMethod	
 param	0	0	String	none		0
@@ -121,7 +162,12 @@ item	PART_SIZE	PART_SIZE	Value	channel			None	usize
 item	PING	PING	Variant	websocket::frame	FrameType		None	FrameType	REACHABLE
 item	PONG	PONG	Variant	websocket::frame	FrameType		None	FrameType	REACHABLE
 item	PROTOCOL_ERROR	PROTOCOL_ERROR	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
+item	Parameterized	Parameterized	Variant	plugins::auth::header	HttpAuthHeader		None	HttpAuthHeader	
+param	auth_scheme	authScheme	String	none		0
+param	parameters	parameters	Vec<(String, String)>	none		0
 item	Patch	Patch	Variant	method	HttpMethod		None	HttpMethod	
+item	PersistentCookiesStorage	new	Function	plugins::cookies::persistent	PersistentCookiesStorage		None	PersistentCookiesStorage	
+param	name	name	&str	none		0
 item	Ping	Ping	Variant	websocket::frame	Frame		None	Frame	REACHABLE
 param	0	0	Vec<u8>	none		0
 item	Pong	Pong	Variant	websocket::frame	Frame		None	Frame	REACHABLE
@@ -129,6 +175,7 @@ param	0	0	Vec<u8>	none		0
 item	Post	Post	Variant	method	HttpMethod		None	HttpMethod	
 item	Put	Put	Variant	method	HttpMethod		None	HttpMethod	
 item	QUIC	QUIC	Constant	response	HttpProtocolVersion		None	HttpProtocolVersion	
+item	RAW	RAW	Variant	plugins::cookies::cookie	CookieEncoding		None	CookieEncoding	
 item	RETRY	RETRY	Value	plugins::retry			None	AttributeKey<HttpRequestRetryConfig>	REACHABLE
 item	Read	Read	Variant	content	OutgoingContent		None	OutgoingContent	
 param	open	open	ReadOpener	none		0
@@ -137,13 +184,20 @@ param	content_type	contentType	Option<ContentType>	none		0
 item	RedirectResponse	RedirectResponse	Variant	exception	HttpException		None	HttpException	
 param	0	0	Box<HttpResponse>	none		0
 item	RequestTimeout	RequestTimeout	Variant	exception	HttpException		None	HttpException	
+item	SAME_ORIGIN	SAME_ORIGIN	Variant	plugins::cookies	RequestCredentials		None	RequestCredentials	REACHABLE
+item	SATURDAY	SATURDAY	Variant	plugins::cookies::date	WeekDay		None	WeekDay	
+item	SEPTEMBER	SEPTEMBER	Variant	plugins::cookies::date	Month		None	Month	
 item	SERVICE_RESTART	SERVICE_RESTART	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	SOCKS	SOCKS	Constant	url	URLProtocol		None	URLProtocol	
 item	SPDY_3	SPDY_3	Constant	response	HttpProtocolVersion		None	HttpProtocolVersion	
+item	SUNDAY	SUNDAY	Variant	plugins::cookies::date	WeekDay		None	WeekDay	
 item	Serialization	Serialization	Variant	exception	HttpException		None	HttpException	
 param	0	0	SerializationException	none		0
 item	ServerResponse	ServerResponse	Variant	exception	HttpException		None	HttpException	
 param	0	0	Box<HttpResponse>	none		0
+item	Single	Single	Variant	plugins::auth::header	HttpAuthHeader		None	HttpAuthHeader	
+param	auth_scheme	authScheme	String	none		0
+param	blob	blob	String	none		0
 item	SocketTimeout	SocketTimeout	Variant	exception	HttpException		None	HttpException	
 item	SseClient	SseClient	Variant	exception	HttpException		None	HttpException	
 param	response	response	Option<Box<HttpResponse>>	none		0
@@ -151,10 +205,12 @@ param	cause	cause	Option<Box<HttpException>>	none		0
 param	message	message	Option<String>	none		0
 item	State	State	Variant	plugin	RequestPhase		None	RequestPhase	
 item	TEXT	TEXT	Variant	websocket::frame	FrameType		None	FrameType	REACHABLE
+item	THURSDAY	THURSDAY	Variant	plugins::cookies::date	WeekDay		None	WeekDay	
 item	TIMEOUT	TIMEOUT	Value	request			None	AttributeKey<HttpTimeoutConfig>	
 item	TIMEOUT_MILLIS	TIMEOUT_MILLIS	Value	websocket			None	u64	REACHABLE
 item	TOO_BIG	TOO_BIG	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
 item	TRY_AGAIN_LATER	TRY_AGAIN_LATER	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
+item	TUESDAY	TUESDAY	Variant	plugins::cookies::date	WeekDay		None	WeekDay	
 item	Text	Text	Variant	content	Body		None	Body	
 param	0	0	String	none		0
 item	Text	Text	Variant	forms	FormValue		None	FormValue	
@@ -172,11 +228,13 @@ item	TypedBody	new	Function	content	TypedBody		None	TypedBody
 param	value	value	T	none		0
 item	UNSAFE_HEADERS_LIST	UNSAFE_HEADERS_LIST	Constant	headers	HttpHeaders		None	[&'static str; 3]	
 item	UPLOAD_PROGRESS	UPLOAD_PROGRESS	Value	request			None	AttributeKey<ProgressListener>	
+item	URI_ENCODING	URI_ENCODING	Variant	plugins::cookies::cookie	CookieEncoding		None	CookieEncoding	
 item	UnsupportedMethod	UnsupportedMethod	Variant	exception	HttpException		None	HttpException	
 param	0	0	HttpMethod	none		0
 item	UrlParser	UrlParser	Variant	exception	HttpException		None	HttpException	
 param	0	0	String	none		0
 item	VIOLATED_POLICY	VIOLATED_POLICY	Variant	websocket::frame	CloseReasonCodes		None	CloseReasonCodes	REACHABLE
+item	WEDNESDAY	WEDNESDAY	Variant	plugins::cookies::date	WeekDay		None	WeekDay	
 item	WS	WS	Constant	url	URLProtocol		None	URLProtocol	
 item	WSS	WSS	Constant	url	URLProtocol		None	URLProtocol	
 item	WebSocket	WebSocket	Variant	exception	HttpException		None	HttpException	
@@ -189,14 +247,26 @@ param	1	1	Box<crate::websocket::Frame>	none		0
 item	abort	abort	Method	websocket::engine	EngineWebSocket		Ref	()	REACHABLE
 item	accept	accept	Method	request	HttpRequestBuilder		RefMut	&mut Self	
 param	content_type	contentType	ContentType	none		0
+field	accessToken	access_token	plugins::auth::bearer	BearerTokens	String
 item	addBlock	add_block	Method	plugins::default_request	DefaultRequestConfig		RefMut	()	REACHABLE
 param	block	block	Arc<dyn Fn(&mut DefaultRequestBuilder) + Send + Sync>	none		0	Fn	1	&mut DefaultRequestBuilder	()	DefaultRequestBuilder	0	0
+item	addCookie	add_cookie	Method	plugins::cookies		CookiesStorage	Ref	LocalBoxFuture<'a, ()>	REACHABLE|SUSPEND
+param	request_url	requestUrl	&'a Url	none		0
+param	cookie	cookie	Cookie	none		0
 item	addHandler	add_handler	Method	engine::mock	MockEngineConfig		RefMut	()	REACHABLE
 param	handler	handler	impl Fn(HttpRequestData) -> F + Send + Sync + 'static	none		0	Fn	1	HttpRequestData	Result<HttpResponseData, HttpException>		1	0
+item	addRequestHeaders	add_request_headers	Method	plugins::auth		AuthProvider	Ref	LocalBoxFuture<'a, ()>	REACHABLE|SUSPEND
+param	request	request	&'a mut HttpRequestBuilder	none		0
+param	auth_header	authHeader	Option<&'a HttpAuthHeader>	none		0
 item	addWebSocketHandler	add_web_socket_handler	Method	engine::mock	MockEngineConfig		RefMut	()	REACHABLE
 param	handler	handler	impl Fn(HttpRequestData, crate::websocket::MockWebSocketServer) -> F + Send + Sync + 'static	none		0	Fn	2	HttpRequestData	crate::websocket::MockWebSocketServer	Result<(), HttpException>		1	0
 item	agent	agent	Property	plugins::user_agent	UserAgentConfig		Ref	String	REACHABLE|SETTER
+field	algorithmName	algorithm_name	plugins::auth::digest	DigestAuthConfig	String
 item	allowHttpsDowngrade	allow_https_downgrade	Property	plugins::redirect	HttpRedirectConfig		Ref	bool	REACHABLE|SETTER
+item	allowInsecure	allow_insecure	Method	plugins::auth		AuthProvider	Ref	bool	REACHABLE
+field	allowInsecure	allow_insecure	plugins::auth::basic	BasicAuthConfig	bool
+field	allowInsecure	allow_insecure	plugins::auth::bearer	BearerAuthConfig	bool
+field	allowInsecure	allow_insecure	plugins::auth::digest	DigestAuthConfig	bool
 item	allowInsecureHttp	allow_insecure_http	Method	client	HttpClient		Ref	bool	
 item	allowInsecureHttp	allow_insecure_http	Property	client	HttpClientConfig		Ref	bool	SETTER
 item	allowInsecureHttp	allow_insecure_http	Method	plugin	PluginInstaller		Ref	bool	
@@ -227,7 +297,12 @@ field	attributes	attributes	plugins::default_request	DefaultRequestBuilder	Attri
 field	attributes	attributes	request	HttpRequest	Attributes
 field	attributes	attributes	request	HttpRequestBuilder	Attributes
 field	attributes	attributes	request	HttpRequestData	Attributes
+item	authProvider	auth_provider	Method	plugins::auth	HttpClient		Ref	Option<Arc<P>>	REACHABLE|TURBOFISH
+item	authProviders	auth_providers	Method	plugins::auth	HttpClient		Ref	Vec<Arc<dyn AuthProvider>>	REACHABLE
+item	authScheme	auth_scheme	Method	plugins::auth::header	HttpAuthHeader		Ref	&str	
 item	availableForRead	available_for_read	Method	channel	ByteReadChannel		Ref	usize	
+item	basic	basic	Method	plugins::auth	AuthConfig		RefMut	&mut Self	REACHABLE
+param	block	block	impl FnOnce(&mut BasicAuthConfig)	none		0	FnOnce	1	&mut BasicAuthConfig	()	BasicAuthConfig	0	0
 item	basicAuth	basic_auth	Method	request	HttpRequestBuilder		RefMut	&mut Self	
 param	username	username	&str	none		0
 param	password	password	&str	none		0
@@ -237,6 +312,8 @@ param	password	password	&str	none		0
 item	basicAuth	basic_auth	Method	websocket	WebSocketSessionBuilder		Value	WebSocketSessionBuilder	REACHABLE
 param	username	username	&str	none		0
 param	password	password	&str	none		0
+item	bearer	bearer	Method	plugins::auth	AuthConfig		RefMut	&mut Self	REACHABLE
+param	block	block	impl FnOnce(&mut BearerAuthConfig)	none		0	FnOnce	1	&mut BearerAuthConfig	()	BearerAuthConfig	0	0
 item	bearerAuth	bearer_auth	Method	request	HttpRequestBuilder		RefMut	&mut Self	
 param	token	token	&str	none		0
 item	bearerAuth	bearer_auth	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
@@ -275,11 +352,16 @@ field	cause	cause	plugins::retry	HttpRetryModifyRequestContext	Option<&'a HttpEx
 item	charset	charset	Method	content_type	ContentType		Ref	Option<&str>	
 item	charset	charset	Method	response	HttpResponse		Ref	String	
 item	checkHttpMethod	check_http_method	Property	plugins::redirect	HttpRedirectConfig		Ref	bool	REACHABLE|SETTER
+item	clearToken	clear_token	Method	plugins::auth::basic	BasicAuthProvider		Ref	()	
+item	clearToken	clear_token	Method	plugins::auth::bearer	BearerAuthProvider		Ref	()	
+item	clearToken	clear_token	Method	plugins::auth::digest	DigestAuthProvider		Ref	()	
 item	client	client	Method	plugin	Sender		Ref	&HttpClient	
+field	client	client	plugins::auth::bearer	RefreshTokensParams	HttpClient
 item	client	client	Method	response	HttpResponse		Ref	&HttpClient	
 item	close	close	Method	channel	ByteWriter		Value	()	
 item	close	close	Method	client	HttpClient		Ref	()	
 item	close	close	Method	engine		HttpClientEngine	Ref	()	REACHABLE
+item	close	close	Method	plugins::cookies		CookiesStorage	Ref	()	REACHABLE
 item	close	close	Method	sse::session	ClientSSESession		Ref	()	
 item	close	close	Method	websocket::mock	MockWebSocketServer		Ref	Result<(), HttpException>	REACHABLE|SUSPEND
 param	reason	reason	CloseReason	none		0
@@ -330,13 +412,31 @@ item	contentType	content_type	Method	response	HttpResponse		Ref	Option<ContentTy
 item	contentTypeOf	content_type_of	Method	request	HttpRequestBuilder		Ref	Option<ContentType>	
 item	controlFrame	control_frame	Method	websocket::frame	FrameType		Value	bool	REACHABLE
 item	converter	converter	Method	websocket::session	DefaultClientWebSocketSession		Ref	Option<&Arc<dyn WebsocketContentConverter>>	
+item	cookies	cookies	Method	plugins::cookies	HttpClient		Ref	Vec<Cookie>	REACHABLE|SUSPEND
+param	url	url	&str	none		0
+item	cookiesOf	cookies_of	Method	plugins::cookies	HttpClient		Ref	Vec<Cookie>	REACHABLE|SUSPEND
+param	url	url	&Url	none		0
 item	copyTo	copy_to	Method	channel	ByteReadChannel		RefMut	Result<u64, HttpException>	SUSPEND
 param	out	out	&mut dyn std::io::Write	none		0
 item	createOrDefault	create_or_default	Function	url	URLProtocol		None	URLProtocol	
 param	name	name	&str	none		0
+item	credentials	credentials	Method	plugins::auth::basic	BasicAuthConfig		RefMut	&mut Self	
+param	block	block	impl Fn() -> F + Send + Sync + 'static	none		0	Fn	0	Option<BasicAuthCredentials>		1	0
+item	credentials	credentials	Method	plugins::auth::digest	DigestAuthConfig		RefMut	&mut Self	
+param	block	block	impl Fn() -> F + Send + Sync + 'static	none		0	Fn	0	Option<DigestAuthCredentials>		1	0
+item	credentials	credentials	Method	plugins::cookies	DefaultRequestBuilder		RefMut	&mut Self	REACHABLE
+param	credentials	credentials	RequestCredentials	none		0
+item	credentials	credentials	Method	plugins::cookies	HttpRequestBuilder		RefMut	&mut Self	REACHABLE
+param	credentials	credentials	RequestCredentials	none		0
 item	data	data	Property	sse::event	ServerSentEvent		Ref	Option<String>	
 field	data	data	sse::event	TypedServerSentEvent	Option<T>
 item	data	data	Method	websocket::frame	Frame		Ref	Vec<u8>	REACHABLE
+field	dayOfMonth	day_of_month	plugins::cookies::date	GMTDate	u8
+field	dayOfWeek	day_of_week	plugins::cookies::date	GMTDate	WeekDay
+field	dayOfYear	day_of_year	plugins::cookies::date	GMTDate	u16
+item	decodeCookieValue	decode_cookie_value	Function	plugins::cookies::cookie			None	String	
+param	encoded	encoded	&str	none		0
+param	encoding	encoding	CookieEncoding	none		0
 item	decodeJson	decode_json	Method	response	TypeTarget		Ref	Result<Box<dyn Any>, kompoz_json::SerializationException>	
 param	json	json	&kompoz_json::Json	none		0
 param	text	text	&str	none		0
@@ -348,6 +448,8 @@ param	text	text	&str	none		0
 item	decodeUrlQueryComponent	decode_url_query_component	Function	url			None	String	
 param	text	text	&str	none		0
 param	plus_is_space	plusIsSpace	bool	none		0
+item	default	default	Method	plugins::cookies	HttpCookiesConfig		RefMut	&mut Self	REACHABLE
+param	block	block	impl Fn(Arc<dyn CookiesStorage>) -> F + Send + Sync + 'static	none		0	Fn	1	Arc<dyn CookiesStorage>	()		1	0
 item	defaultForFile	default_for_file	Function	content			None	ContentType	
 param	file	file	&Path	none		0
 field	defaultPort	default_port	url	URLProtocol	u16
@@ -370,11 +472,17 @@ param	data	data	Option<&str>	none		0
 item	deserialize	deserialize	Method	websocket::converter		WebsocketContentConverter	Ref	Result<Box<dyn Any>, HttpException>	REACHABLE
 param	target	target	&TypeTarget	none		0
 param	content	content	&Frame	none		0
+item	digest	digest	Method	plugins::auth	AuthConfig		RefMut	&mut Self	REACHABLE
+param	block	block	impl FnOnce(&mut DigestAuthConfig)	none		0	FnOnce	1	&mut DigestAuthConfig	()	DigestAuthConfig	0	0
 item	discard	discard	Method	channel	ByteReadChannel		RefMut	Result<u64, HttpException>	SUSPEND
 param	max	max	u64	none		0
+field	domain	domain	plugins::cookies::cookie	Cookie	Option<String>
 item	empty	empty	Function	channel	ByteReadChannel		None	ByteReadChannel	
 item	encode	encode	Function	base64			None	String	
 param	bytes	bytes	&[u8]	none		0
+item	encodeCookieValue	encode_cookie_value	Function	plugins::cookies::cookie			None	String	
+param	value	value	&str	none		0
+param	encoding	encoding	CookieEncoding	none		0
 item	encodeJson	encode_json	Method	content	TypedBody		Ref	Result<String, SerializationException>	
 param	json	json	&Json	none		0
 item	encodeUrlParameter	encode_url_parameter	Function	url			None	String	
@@ -391,6 +499,7 @@ field	encodedPath	encoded_path	url	URLBuilder	String
 field	encodedPath	encoded_path	url	Url	String
 item	encodedPathAndQuery	encoded_path_and_query	Method	url	Url		Ref	String	
 field	encodedQuery	encoded_query	url	Url	String
+field	encoding	encoding	plugins::cookies::cookie	Cookie	CookieEncoding
 item	engine	engine	Method	client	HttpClient		Ref	&Arc<dyn HttpClientEngine>	
 item	escapeIfNeeded	escape_if_needed	Function	content_type			None	Cow<'_, str>	
 param	value	value	&str	none		0
@@ -409,11 +518,15 @@ item	expectSuccess	expect_success	Property	client	HttpClientConfig		Ref	bool	SET
 item	expectSuccess	expect_success	Method	plugin	PluginInstaller		Ref	bool	
 item	expectSuccess	expect_success	Method	request	HttpRequestBuilder		RefMut	&mut Self	
 param	expect	expect	bool	none		0
+field	expires	expires	plugins::cookies::cookie	Cookie	Option<GMTDate>
 item	exponentialDelay	exponential_delay	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
 param	base	base	f64	none		0
 param	max_delay_millis	maxDelayMillis	u64	none		0
 param	randomization_millis	randomizationMillis	u64	none		0
 param	respect_retry_after	respectRetryAfter	bool	none		0
+item	extension	extension	Method	plugins::cookies::cookie	Cookie		Ref	Option<Option<&str>>	
+param	name	name	&str	none		0
+field	extensions	extensions	plugins::cookies::cookie	Cookie	Vec<(String, Option<String>)>
 item	fail	fail	Method	channel	ByteWriter		Value	()	
 param	e	e	HttpException	none		0
 item	fetchResponse	fetch_response	Method	request	HttpStatement		Value	Result<HttpResponse, HttpException>	SUSPEND
@@ -440,6 +553,12 @@ item	fragment	fragment	Method	url	URLBuilder		RefMut	&mut Self
 param	fragment	fragment	&str	none		0
 item	fragment	fragment	Method	url	Url		Ref	String	
 item	frameType	frame_type	Method	websocket::frame	Frame		Ref	FrameType	REACHABLE
+item	fromOrdinal	from_ordinal	Function	plugins::cookies::date	Month		None	Month	
+param	ordinal	ordinal	usize	none		0
+item	fromOrdinal	from_ordinal	Function	plugins::cookies::date	WeekDay		None	WeekDay	
+param	ordinal	ordinal	usize	none		0
+item	fromValue	from_value	Function	plugins::cookies::date	Month		None	Option<Month>	
+param	value	value	&str	none		0
 item	fromValue	from_value	Function	status	HttpStatusCode		None	HttpStatusCode	
 param	value	value	u16	none		0
 item	fullPath	full_path	Method	url	Url		Ref	String	
@@ -448,6 +567,10 @@ item	get	get	Method	attributes	Attributes		Ref	Option<&T>
 param	key	key	AttributeKey<T>	none		0
 item	get	get	Method	client	HttpClient		Ref	HttpRequestBuilder	
 param	url	url	impl UrlArg	none		0
+item	get	get	Method	plugins::cookies		CookiesStorage	Ref	LocalBoxFuture<'a, Vec<Cookie>>	REACHABLE|SUSPEND
+param	request_url	requestUrl	&'a Url	none		0
+item	get	get	Method	plugins::cookies	HttpCookiesPlugin		Ref	Vec<Cookie>	REACHABLE|SUSPEND
+param	request_url	requestUrl	&Url	none		0
 item	get	get	Method	websocket::engine	CloseReasonCell		Ref	Option<Option<CloseReason>>	REACHABLE
 item	get	get	Function	websocket::frame	FrameType		None	Option<FrameType>	REACHABLE
 param	opcode	opcode	u8	none		0
@@ -490,6 +613,8 @@ param	host	host	&str	none		0
 field	host	host	url	URLBuilder	String
 field	host	host	url	Url	String
 item	hostWithPort	host_with_port	Method	url	Url		Ref	String	
+field	hours	hours	plugins::cookies::date	GMTDate	u8
+field	httpOnly	http_only	plugins::cookies::cookie	Cookie	bool
 item	httpResponseValidator	http_response_validator	Method	plugins::validator	HttpClientConfig		RefMut	()	REACHABLE
 param	block	block	impl FnOnce(&mut HttpCallValidatorConfig)	none		0	FnOnce	1	&mut HttpCallValidatorConfig	()	HttpCallValidatorConfig	0	0
 field	httpsOnly	https_only	request	HttpRequestData	bool
@@ -507,6 +632,8 @@ param	plugin	plugin	Arc<Self::Plugin>	none		0
 param	scope	scope	&mut PluginInstaller<'_>	none		0
 item	intoBody	into_body	Method	content		IntoBody	Value	Body	
 item	intoChannel	into_channel	Method	engine::mock		MockContent	Value	ByteReadChannel	REACHABLE
+item	isApplicable	is_applicable	Method	plugins::auth		AuthProvider	Ref	bool	REACHABLE
+param	auth	auth	&HttpAuthHeader	none		0
 item	isApplicable	is_applicable	Method	websocket::converter		WebsocketContentConverter	Ref	bool	REACHABLE
 param	frame	frame	&Frame	none		0
 item	isCancelled	is_cancelled	Method	request	CancelToken		Ref	bool	
@@ -524,6 +651,8 @@ item	isRelative	is_relative	Method	url	URLBuilder		Ref	bool
 item	isRepeatable	is_repeatable	Method	content	OutgoingContent		Ref	bool	
 item	isRetryEvent	is_retry_event	Method	sse::event	ServerSentEvent		Ref	bool	
 item	isSaved	is_saved	Method	response	HttpResponse		Ref	bool	
+item	isScheme	is_scheme	Method	plugins::auth::header	HttpAuthHeader		Ref	bool	
+param	scheme	scheme	&str	none		0
 item	isSecure	is_secure	Method	url	URLProtocol		Ref	bool	
 item	isSuccess	is_success	Method	status	HttpStatusCode		Ref	bool	
 item	isTimeout	is_timeout	Method	exception	HttpException		Ref	bool	
@@ -542,15 +671,21 @@ field	keepsTimeouts	keeps_timeouts	engine	EngineCapabilities	bool
 item	knownReason	known_reason	Method	websocket::frame	CloseReason		Ref	Option<CloseReasonCodes>	REACHABLE
 item	kotlinClass	kotlin_class	Method	exception	HttpException		Ref	&'static str	
 item	level	level	Property	plugins::logging	LoggingConfig		Ref	LogLevel	REACHABLE|SETTER
+item	loadTokens	load_tokens	Method	plugins::auth::bearer	BearerAuthConfig		RefMut	&mut Self	
+param	block	block	impl Fn() -> F + Send + Sync + 'static	none		0	Fn	0	Option<BearerTokens>		1	0
 item	log	log	Method	plugins::logging		Logger	Ref	()	REACHABLE
 param	message	message	&str	none		0
 item	logger	logger	Method	plugins::logging	LoggingConfig		RefMut	&mut Self	REACHABLE
 param	logger	logger	impl Logger + 'static	none		0
 field	major	major	response	HttpProtocolVersion	u8
+item	markAsRefreshTokenRequest	mark_as_refresh_token_request	Method	plugins::auth	HttpRequestBuilder		RefMut	&mut Self	REACHABLE
+item	markAsRefreshTokenRequest	mark_as_refresh_token_request	Method	plugins::auth::bearer	RefreshTokensParams		Ref	()	
+param	request	request	&mut HttpRequestBuilder	none		0
 item	matches	matches	Method	content_type	ContentType		Ref	bool	
 param	pattern	pattern	&ContentType	none		0
 item	matchesStr	matches_str	Method	content_type	ContentType		Ref	bool	
 param	value	value	&str	none		0
+field	maxAge	max_age	plugins::cookies::cookie	Cookie	Option<i64>
 field	maxFrameSize	max_frame_size	websocket	WebSocketsConfig	u64
 field	maxFrameSize	max_frame_size	websocket::engine	WebSocketOptions	u64
 item	maxFrameSize	max_frame_size	Method	websocket::session	DefaultClientWebSocketSession		Ref	u64	
@@ -564,12 +699,15 @@ item	method	method	Method	request	HttpRequestBuilder		RefMut	&mut Self
 param	method	method	HttpMethod	none		0
 field	method	method	request	HttpRequestData	HttpMethod
 field	minor	minor	response	HttpProtocolVersion	u8
+field	minutes	minutes	plugins::cookies::date	GMTDate	u8
 item	modifyRequest	modify_request	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
 param	block	block	impl Fn(&mut HttpRetryModifyRequestContext<'_>) + Send + Sync + 'static	none		0	Fn	1	&mut HttpRetryModifyRequestContext<'_>	()		0	0
+field	month	month	plugins::cookies::date	GMTDate	Month
 field	name	name	attributes	AttributeKey	&'static str
 field	name	name	content_type	HeaderValueParam	Cow<'static, str>
 item	name	name	Method	engine		HttpClientEngine	Ref	String	REACHABLE
 item	name	name	Method	forms	PartData		Ref	Option<String>	
+field	name	name	plugins::cookies::cookie	Cookie	String
 field	name	name	response	HttpProtocolVersion	Cow<'static, str>
 field	name	name	url	URLProtocol	Cow<'static, str>
 item	names	names	Method	attributes	Attributes		Ref	Vec<&'static str>	
@@ -579,6 +717,12 @@ param	bytes	bytes	impl Into<Arc<[u8]>>	none		0
 item	new	new	Function	engine::mock	MockEngine		None	MockEngine	REACHABLE
 param	handler	handler	impl Fn(HttpRequestData) -> F + Send + Sync + 'static	none		0	Fn	1	HttpRequestData	Result<HttpResponseData, HttpException>		1	0
 item	new	new	Function	forms	FormBuilder		None	FormBuilder	
+item	new	new	Function	plugins::auth::basic	BasicAuthProvider		None	BasicAuthProvider	
+param	config	config	BasicAuthConfig	none		0
+item	new	new	Function	plugins::auth::bearer	BearerAuthProvider		None	BearerAuthProvider	
+param	config	config	BearerAuthConfig	none		0
+item	new	new	Function	plugins::auth::digest	DigestAuthProvider		None	DigestAuthProvider	
+param	config	config	DigestAuthConfig	none		0
 item	new	new	Function	request	HttpRequestBuilder		None	HttpRequestBuilder	
 item	new	new	Function	response	HttpResponseData		None	HttpResponseData	
 param	status	status	HttpStatusCode	none		0
@@ -604,7 +748,17 @@ item	next	next	Method	sse::session	SseIncoming		RefMut	Option<ServerSentEvent>	S
 item	noRetry	no_retry	Method	plugins::retry	HttpRequestRetryConfig		RefMut	&mut Self	REACHABLE
 item	of	of	Function	engine::mock	MockEngine		None	MockEngine	REACHABLE
 param	config	config	MockEngineConfig	none		0
+item	of	of	Function	plugins::cookies::date	GMTDate		None	Option<GMTDate>	
+param	seconds	seconds	u8	none		0
+param	minutes	minutes	u8	none		0
+param	hours	hours	u8	none		0
+param	day_of_month	dayOfMonth	u8	none		0
+param	month	month	Month	none		0
+param	year	year	i32	none		0
 item	of	of	Function	response	TypeTarget		None	TypeTarget	TURBOFISH
+item	ofTimestamp	of_timestamp	Function	plugins::cookies::date	GMTDate		None	GMTDate	
+param	timestamp	timestamp	i64	none		0
+field	oldTokens	old_tokens	plugins::auth::bearer	RefreshTokensParams	Option<BearerTokens>
 item	onCallFailure	on_call_failure	Method	plugin	PluginInstaller		RefMut	()	
 param	hook	hook	impl Fn(HttpException, HttpRequestBuilder) -> F + Send + Sync + 'static	none		0	Fn	2	HttpException	HttpRequestBuilder	Result<(), HttpException>		1	0
 item	onCancel	on_cancel	Method	request	CancelToken		Ref	()	
@@ -638,6 +792,8 @@ field	outgoing	outgoing	websocket::mock	MockWebSocketServer	Channel<Frame>
 field	outgoing	outgoing	websocket::session	DefaultClientWebSocketSession	Channel<Frame>
 item	parameter	parameter	Method	content_type	ContentType		Ref	Option<&str>	
 param	name	name	&str	none		0
+item	parameter	parameter	Method	plugins::auth::header	HttpAuthHeader		Ref	Option<&str>	
+param	name	name	&str	none		0
 item	parameter	parameter	Method	request	HttpRequestBuilder		RefMut	&mut Self	
 param	name	name	&str	none		0
 param	value	value	impl fmt::Display	none		0
@@ -663,11 +819,24 @@ item	parse	parse	Function	method	HttpMethod		None	HttpMethod
 param	method	method	&str	none		0
 item	parse	parse	Function	url	Url		None	Result<Url, HttpException>	
 param	text	text	&str	none		0
+item	parseAuthorizationHeader	parse_authorization_header	Function	plugins::auth::header			None	Option<HttpAuthHeader>	
+param	header	header	&str	none		0
+item	parseAuthorizationHeaders	parse_authorization_headers	Function	plugins::auth::header			None	Vec<HttpAuthHeader>	
+param	header	header	&str	none		0
+item	parseClientCookiesHeader	parse_client_cookies_header	Function	plugins::cookies::cookie			None	Vec<(String, String)>	
+param	header	header	&str	none		0
+item	parseCookieDate	parse_cookie_date	Function	plugins::cookies::date			None	Option<GMTDate>	
+param	text	text	&str	none		0
+item	parseServerSetCookieHeader	parse_server_set_cookie_header	Function	plugins::cookies::cookie			None	Option<Cookie>	
+param	header	header	&str	none		0
 field	parts	parts	forms	MultiPartFormDataContent	Vec<PartData>
+field	password	password	plugins::auth::basic	BasicAuthCredentials	String
+field	password	password	plugins::auth::digest	DigestAuthCredentials	String
 field	password	password	url	URLBuilder	Option<String>
 field	password	password	url	Url	Option<String>
 item	patch	patch	Method	client	HttpClient		Ref	HttpRequestBuilder	
 param	url	url	impl UrlArg	none		0
+field	path	path	plugins::cookies::cookie	Cookie	Option<String>
 item	path	path	Method	url	URLBuilder		RefMut	&mut Self	
 param	segments	segments	&[&str]	none		0
 item	pathSegments	path_segments	Method	url	Url		Ref	Vec<String>	
@@ -703,6 +872,10 @@ param	builder	builder	HttpRequestBuilder	none		0
 field	protocol	protocol	url	URLBuilder	Option<URLProtocol>
 field	protocol	protocol	url	Url	URLProtocol
 item	protocol	protocol	Method	websocket::session	DefaultClientWebSocketSession		Ref	Option<String>	
+item	provider	provider	Method	plugins::auth	AuthConfig		RefMut	&mut Self	REACHABLE
+param	provider	provider	P	none		0
+item	provider	provider	Method	plugins::auth	AuthPlugin		Ref	Option<Arc<P>>	REACHABLE|TURBOFISH
+item	providers	providers	Method	plugins::auth	AuthPlugin		Ref	Vec<Arc<dyn AuthProvider>>	REACHABLE
 item	put	put	Method	attributes	Attributes		RefMut	()	
 param	key	key	AttributeKey<T>	none		0
 param	value	value	T	none		0
@@ -710,6 +883,8 @@ item	put	put	Method	client	HttpClient		Ref	HttpRequestBuilder
 param	url	url	impl UrlArg	none		0
 item	putMissing	put_missing	Method	attributes	Attributes		RefMut	()	
 param	other	other	&Attributes	none		0
+item	reAuthorizeOnResponse	re_authorize_on_response	Method	plugins::auth	AuthConfig		RefMut	&mut Self	REACHABLE
+param	block	block	impl Fn(&HttpResponse) -> bool + Send + Sync + 'static	none		0	Fn	1	&HttpResponse	bool		0	0
 item	readAvailable	read_available	Method	channel	ByteReadChannel		RefMut	Result<Option<Vec<u8>>, HttpException>	SUSPEND
 param	max	max	usize	none		0
 item	readBytes	read_bytes	Method	websocket::frame	Frame		Ref	Vec<u8>	REACHABLE
@@ -719,13 +894,24 @@ item	readReason	read_reason	Method	websocket::frame	Frame		Ref	Option<CloseReaso
 item	readRemaining	read_remaining	Method	channel	ByteReadChannel		RefMut	Result<Vec<u8>, HttpException>	SUSPEND
 param	limit	limit	usize	none		0
 item	readText	read_text	Method	websocket::frame	Frame		Ref	String	REACHABLE
+field	realm	realm	plugins::auth::basic	BasicAuthConfig	Option<String>
+field	realm	realm	plugins::auth::bearer	BearerAuthConfig	Option<String>
+field	realm	realm	plugins::auth::digest	DigestAuthConfig	Option<String>
 item	receiveDeserialized	receive_deserialized	Method	websocket::session	DefaultClientWebSocketSession		Ref	Result<T, HttpException>	SUSPEND|TURBOFISH
 item	reconnectionTime	reconnection_time	Property	sse	SSEConfig		Ref	std::time::Duration	REACHABLE|SETTER
 item	reconnectionTime	reconnection_time	Method	sse	SseSessionBuilder		Value	SseSessionBuilder	REACHABLE
 param	time	time	std::time::Duration	none		0
+item	refreshToken	refresh_token	Method	plugins::auth		AuthProvider	Ref	LocalBoxFuture<'a, bool>	REACHABLE|SUSPEND
+param	response	response	&'a HttpResponse	none		0
+field	refreshToken	refresh_token	plugins::auth::bearer	BearerTokens	Option<String>
+item	refreshTokens	refresh_tokens	Method	plugins::auth::bearer	BearerAuthConfig		RefMut	&mut Self	
+param	block	block	impl Fn(RefreshTokensParams) -> F + Send + Sync + 'static	none		0	Fn	1	RefreshTokensParams	Option<BearerTokens>		1	0
 field	registrations	registrations	plugins::content_negotiation	ContentNegotiationConfig	Vec<ContentConverterRegistration>
 item	remove	remove	Method	attributes	Attributes		RefMut	()	
 param	key	key	AttributeKey<T>	none		0
+item	render	render	Method	plugins::auth::header	HttpAuthHeader		Ref	String	
+item	renderClientCookies	render_client_cookies	Function	plugins::cookies::cookie			None	String	
+param	cookies	cookies	&[Cookie]	none		0
 item	request	request	Method	client	HttpClient		Ref	HttpRequestBuilder	
 param	method	method	HttpMethod	none		0
 param	url	url	impl UrlArg	none		0
@@ -754,6 +940,7 @@ param	content	content	&str	none		0
 item	respondOk	respond_ok	Function	engine::mock			None	HttpResponseData	REACHABLE
 param	content	content	impl MockContent	none		0
 item	response	response	Method	exception	HttpException		Ref	Option<&HttpResponse>	
+field	response	response	plugins::auth::bearer	RefreshTokensParams	HttpResponse
 field	response	response	plugins::retry	HttpRetryDelayContext	Option<&'a HttpResponse>
 field	response	response	plugins::retry	HttpRetryModifyRequestContext	Option<&'a HttpResponse>
 item	response	response	Method	sse::session	ClientSSESession		Ref	HttpResponse	
@@ -784,12 +971,22 @@ param	other	other	&Url	none		0
 item	sanitizeHeader	sanitize_header	Method	plugins::logging	LoggingConfig		RefMut	&mut Self	REACHABLE
 param	placeholder	placeholder	&str	none		0
 param	predicate	predicate	impl Fn(&str) -> bool + Send + Sync + 'static	none		0	Fn	1	&str	bool		0	0
+field	seconds	seconds	plugins::cookies::date	GMTDate	u8
+field	secure	secure	plugins::cookies::cookie	Cookie	bool
 item	send	send	Method	websocket::mock	MockWebSocketServer		Ref	Result<(), HttpException>	REACHABLE|SUSPEND
 param	frame	frame	impl Into<Frame>	none		0
 item	send	send	Method	websocket::session	DefaultClientWebSocketSession		Ref	Result<(), HttpException>	SUSPEND
 param	frame	frame	impl Into<Frame>	none		0
 item	sendSerialized	send_serialized	Method	websocket::session	DefaultClientWebSocketSession		Ref	Result<(), HttpException>	SUSPEND
 param	data	data	T	none		0
+item	sendWithoutRequest	send_without_request	Method	plugins::auth		AuthProvider	Ref	bool	REACHABLE
+param	request	request	&HttpRequestBuilder	none		0
+item	sendWithoutRequest	send_without_request	Method	plugins::auth::basic	BasicAuthConfig		RefMut	&mut Self	
+param	block	block	impl Fn(&HttpRequestBuilder) -> bool + Send + Sync + 'static	none		0	Fn	1	&HttpRequestBuilder	bool	HttpRequestBuilder	0	0
+item	sendWithoutRequest	send_without_request	Method	plugins::auth::bearer	BearerAuthConfig		RefMut	&mut Self	
+param	block	block	impl Fn(&HttpRequestBuilder) -> bool + Send + Sync + 'static	none		0	Fn	1	&HttpRequestBuilder	bool	HttpRequestBuilder	0	0
+item	sendWithoutRequest	send_without_request	Method	plugins::auth::digest	DigestAuthConfig		RefMut	&mut Self	
+param	block	block	impl Fn(&HttpRequestBuilder) -> bool + Send + Sync + 'static	none		0	Fn	1	&HttpRequestBuilder	bool	HttpRequestBuilder	0	0
 item	serialize	serialize	Method	websocket::converter		WebsocketContentConverter	Ref	Result<Frame, HttpException>	REACHABLE
 param	value	value	&TypedBody	none		0
 item	setBody	set_body	Method	request	HttpRequestBuilder		RefMut	&mut Self	
@@ -814,6 +1011,8 @@ param	url	url	impl UrlArg	none		0
 field	status	status	engine::mock	MockResponse	HttpStatusCode
 field	status	status	response	HttpResponse	HttpStatusCode
 field	status	status	response	HttpResponseData	HttpStatusCode
+field	storage	storage	plugins::cookies	HttpCookiesConfig	Box<dyn CookiesStorage>
+item	storage	storage	Method	plugins::cookies	HttpCookiesPlugin		Ref	&Arc<dyn CookiesStorage>	REACHABLE
 item	submitForm	submit_form	Method	client	HttpClient		Ref	HttpRequestBuilder	
 param	url	url	impl UrlArg	none		0
 param	form_parameters	formParameters	Parameters	none		0
@@ -836,8 +1035,10 @@ param	block	block	impl FnOnce(&mut HttpTimeoutConfig)	none		0	FnOnce	1	&mut Http
 item	timeout	timeout	Method	websocket	WebSocketSessionBuilder		Value	WebSocketSessionBuilder	REACHABLE
 param	block	block	impl FnOnce(&mut HttpTimeoutConfig)	none		0	FnOnce	1	&mut HttpTimeoutConfig	()	HttpTimeoutConfig	0	0
 item	timeoutMillis	timeout_millis	Method	websocket::session	DefaultClientWebSocketSession		Ref	u64	
+field	timestamp	timestamp	plugins::cookies::date	GMTDate	i64
 item	toBuilder	to_builder	Method	url	Url		Ref	URLBuilder	
 item	toByteArray	to_byte_array	Method	content	OutgoingContent		Ref	Result<Vec<u8>, crate::HttpException>	SUSPEND
+item	toHttpDate	to_http_date	Method	plugins::cookies::date	GMTDate		Ref	String	
 item	totalBytesRead	total_bytes_read	Method	channel	ByteReadChannel		Ref	u64	
 field	trailingQuery	trailing_query	url	URLBuilder	bool
 field	trailingQuery	trailing_query	url	Url	bool
@@ -870,6 +1071,8 @@ item	userAgent	user_agent	Method	request	HttpRequestBuilder		RefMut	&mut Self
 param	agent	agent	&str	none		0
 item	userAgent	user_agent	Method	websocket	WebSocketSessionBuilder		Value	WebSocketSessionBuilder	REACHABLE
 param	agent	agent	&str	none		0
+field	username	username	plugins::auth::basic	BasicAuthCredentials	String
+field	username	username	plugins::auth::digest	DigestAuthCredentials	String
 item	validateResponse	validate_response	Method	plugin	PluginInstaller		RefMut	()	
 param	hook	hook	impl Fn(HttpResponse) -> F + Send + Sync + 'static	none		0	Fn	1	HttpResponse	Result<(), HttpException>		1	0
 item	validateResponse	validate_response	Method	plugins::validator	HttpCallValidatorConfig		RefMut	&mut Self	REACHABLE
@@ -877,6 +1080,9 @@ param	block	block	impl Fn(HttpResponse) -> F + Send + Sync + 'static	none		0	Fn	
 field	value	value	content	TypedBody	Arc<dyn Any + Send + Sync>
 field	value	value	content_type	HeaderValueParam	Cow<'static, str>
 item	value	value	Method	method	HttpMethod		Ref	&str	
+field	value	value	plugins::cookies::cookie	Cookie	String
+item	value	value	Method	plugins::cookies::date	Month		Value	&'static str	
+item	value	value	Method	plugins::cookies::date	WeekDay		Value	&'static str	
 field	value	value	status	HttpStatusCode	u16
 field	version	version	engine::mock	MockResponse	HttpProtocolVersion
 field	version	version	response	HttpResponse	HttpProtocolVersion
@@ -902,6 +1108,8 @@ param	parts	parts	Vec<PartData>	none		0
 param	boundary	boundary	impl Into<String>	none		0
 item	withCharset	with_charset	Method	content_type	ContentType		Ref	ContentType	
 param	charset	charset	&str	none		0
+item	withClock	with_clock	Function	plugins::cookies	AcceptAllCookiesStorage		None	AcceptAllCookiesStorage	REACHABLE
+param	clock	clock	impl Fn() -> i64 + Send + Sync + 'static	none		0	Fn	0	i64		0	0
 item	withContentType	with_content_type	Function	content	LocalFileContent		None	LocalFileContent	
 param	file	file	impl Into<PathBuf>	none		0
 param	content_type	contentType	ContentType	none		0
@@ -916,6 +1124,11 @@ param	value	value	&str	none		0
 item	withSharedEngine	with_shared_engine	Function	client	HttpClient		None	HttpClient	
 param	engine	engine	Arc<dyn HttpClientEngine>	none		0
 param	block	block	impl FnOnce(&mut HttpClientConfig)	none		0	FnOnce	1	&mut HttpClientConfig	()	HttpClientConfig	0	0
+item	withStore	with_store	Function	plugins::cookies::persistent	PersistentCookiesStorage		None	PersistentCookiesStorage	
+param	store	store	DataStore<Preferences>	none		0
+item	withStoreAndClock	with_store_and_clock	Function	plugins::cookies::persistent	PersistentCookiesStorage		None	PersistentCookiesStorage	
+param	store	store	DataStore<Preferences>	none		0
+param	clock	clock	Clock	none		0
 item	withoutParameters	without_parameters	Method	content_type	ContentType		Ref	ContentType	
 item	write	write	Method	channel	ByteWriter		Ref	bool	SUSPEND
 param	bytes	bytes	&[u8]	none		0
@@ -929,17 +1142,25 @@ param	block	block	impl FnOnce(DefaultClientWebSocketSession) -> Fut	none		0	FnOn
 item	wss	wss	Method	websocket	HttpClient		Ref	Result<R, HttpException>	REACHABLE|SUSPEND
 param	url	url	impl UrlArg	none		0
 param	block	block	impl FnOnce(DefaultClientWebSocketSession) -> Fut	none		0	FnOnce	1	DefaultClientWebSocketSession	Result<R, HttpException>		1	0
+field	year	year	plugins::cookies::date	GMTDate	i32
+deref	AcceptAllCookiesStorage	CookiesStorage
+deref	Auth	HttpClientPlugin
+deref	BasicAuthProvider	AuthProvider
+deref	BearerAuthProvider	AuthProvider
 deref	Body	IntoBody
 deref	ByteArrayContent	IntoBody
 deref	ByteReadChannel	IntoBody
 deref	ByteReadChannel	MockContent
+deref	ConstantCookiesStorage	CookiesStorage
 deref	ContentNegotiation	HttpClientPlugin
 deref	DefaultLogger	Logger
 deref	DefaultRequest	HttpClientPlugin
+deref	DigestAuthProvider	AuthProvider
 deref	EmptyLogger	Logger
 deref	FetchEngine	HttpClientEngine
 deref	FormDataContent	IntoBody
 deref	HttpCallValidator	HttpClientPlugin
+deref	HttpCookies	HttpClientPlugin
 deref	HttpRedirect	HttpClientPlugin
 deref	HttpRequestRetry	HttpClientPlugin
 deref	HttpTimeout	HttpClientPlugin
@@ -949,6 +1170,7 @@ deref	Logging	HttpClientPlugin
 deref	MockEngine	HttpClientEngine
 deref	MultiPartFormDataContent	IntoBody
 deref	OutgoingContent	IntoBody
+deref	PersistentCookiesStorage	CookiesStorage
 deref	PlatformEngine	HttpClientEngine
 deref	SSE	HttpClientPlugin
 deref	SimpleLogger	Logger
@@ -959,23 +1181,40 @@ deref	Url	UrlArg
 deref	UserAgent	HttpClientPlugin
 deref	WebSockets	HttpClientPlugin
 type	Attributes	Attributes
+type	Auth	Auth
+type	Auth	AuthPlugin
+type	AuthConfig	AuthConfig
+type	AuthProvider	AuthProvider
+type	AuthScheme	AuthScheme
+type	BasicAuthConfig	BasicAuthConfig
+type	BasicAuthProvider	BasicAuthProvider
+type	BearerAuthConfig	BearerAuthConfig
+type	BearerAuthProvider	BearerAuthProvider
 type	ByteReadChannel	ByteReadChannel
 type	ClientSSESession	ClientSSESession
 type	CloseReason	CloseReason
 type	CloseReason.Codes	CloseReasonCodes
 type	ContentNegotiation	ContentNegotiation
 type	ContentNegotiationConfig	ContentNegotiationConfig
+type	CookieEncoding	CookieEncoding
+type	CookiesStorage	CookiesStorage
 type	DefaultClientWebSocketSession	DefaultClientWebSocketSession
 type	DefaultRequest	DefaultRequest
 type	DefaultRequest.DefaultRequestBuilder	DefaultRequestBuilder
+type	DigestAuthConfig	DigestAuthConfig
+type	DigestAuthProvider	DigestAuthProvider
 type	FormBuilder	FormBuilder
 type	Frame	Frame
 type	FrameType	FrameType
+type	HttpAuthHeader	HttpAuthHeader
 type	HttpCallValidator	HttpCallValidator
 type	HttpCallValidatorConfig	HttpCallValidatorConfig
 type	HttpClientConfig	HttpClientConfig
 type	HttpClientEngine	HttpClientEngine
 type	HttpClientPlugin	HttpClientPlugin
+type	HttpCookies	HttpCookies
+type	HttpCookies	HttpCookiesPlugin
+type	HttpCookiesConfig	HttpCookiesConfig
 type	HttpHeaders	HttpHeaders
 type	HttpMethod	HttpMethod
 type	HttpRedirect	HttpRedirect
@@ -997,8 +1236,11 @@ type	LoggingConfig	LoggingConfig
 type	MockEngine	MockEngine
 type	MockEngineConfig	MockEngineConfig
 type	MockWebSocketServer	MockWebSocketServer
+type	Month	Month
 type	OutgoingContent	OutgoingContent
 type	PartData	PartData
+type	RefreshTokensParams	RefreshTokensParams
+type	RequestCredentials	RequestCredentials
 type	SSE	SSE
 type	SSEConfig	SSEConfig
 type	ServerSentEvent	ServerSentEvent
@@ -1009,15 +1251,20 @@ type	UserAgentConfig	UserAgentConfig
 type	WebSockets	WebSockets
 type	WebSockets.Config	WebSocketsConfig
 type	WebsocketContentConverter	WebsocketContentConverter
+type	WeekDay	WeekDay
 generics	AttributeKey	1	T
 generics	IntoBody	1	M
 generics	TypedServerSentEvent	1	T
 fn-bounds	content	TypedBody	new	1	T	Serializable + Send + Sync
 fn-bounds	engine::mock	MockEngineConfig	add_handler	1	F	Future<Output = Result<HttpResponseData, HttpException>>
 fn-bounds	engine::mock	MockEngineConfig	add_web_socket_handler	1	F	Future<Output = Result<(), HttpException>>
+fn-bounds	plugins::auth	HttpClient	auth_provider	1	P	AuthProvider
 fn-bounds	request	HttpStatement	body	1	T	kompoz_json::Serializable
 fn-bounds	response	HttpResponse	body	1	T	Serializable
 fn-bounds	attributes	Attributes	compute_if_absent	1	T	Send + Sync
+fn-bounds	plugins::auth::basic	BasicAuthConfig	credentials	1	F	Future<Output = Option<BasicAuthCredentials>>
+fn-bounds	plugins::auth::digest	DigestAuthConfig	credentials	1	F	Future<Output = Option<DigestAuthCredentials>>
+fn-bounds	plugins::cookies	HttpCookiesConfig	default	1	F	Future<Output = ()>
 fn-bounds	plugins::retry	HttpRequestRetryConfig	delay	1	F	Future<Output = ()>
 fn-bounds	sse::session	ClientSSESession	deserialize	1	T	Serializable
 fn-bounds	request	HttpStatement	execute	2	R		Fut	Future<Output = Result<R, HttpException>>
@@ -1027,6 +1274,7 @@ fn-bounds	plugins::validator	HttpCallValidatorConfig	handle_response_exception_w
 fn-bounds	headers		headers_of	2	N	AsRef<str>	V	AsRef<str>
 fn-bounds	client	HttpClientConfig	install	1	P	HttpClientPlugin
 fn-bounds	client	HttpClientConfig	is_installed	1	P	HttpClientPlugin
+fn-bounds	plugins::auth::bearer	BearerAuthConfig	load_tokens	1	F	Future<Output = Option<BearerTokens>>
 fn-bounds	engine::mock	MockEngine	new	1	F	Future<Output = Result<HttpResponseData, HttpException>>
 fn-bounds	response	TypeTarget	of	1	T	Serializable
 fn-bounds	plugin	PluginInstaller	on_call_failure	1	F	Future<Output = Result<(), HttpException>>
@@ -1037,8 +1285,11 @@ fn-bounds	plugin	PluginInstaller	on_send_monitoring	1	F	Future<Output = Result<H
 fn-bounds	headers		parameters_of	2	N	AsRef<str>	V	AsRef<str>
 fn-bounds	client	HttpClient	plugin	1	P	HttpClientPlugin
 fn-bounds	client	HttpClient	plugin_of	1	P	HttpClientPlugin
+fn-bounds	plugins::auth	AuthConfig	provider	1	P	AuthProvider
+fn-bounds	plugins::auth	AuthPlugin	provider	1	P	AuthProvider
 fn-bounds	attributes	Attributes	put	1	T	Send + Sync
 fn-bounds	websocket::session	DefaultClientWebSocketSession	receive_deserialized	1	T	Serializable
+fn-bounds	plugins::auth::bearer	BearerAuthConfig	refresh_tokens	1	F	Future<Output = Option<BearerTokens>>
 fn-bounds	websocket::session	DefaultClientWebSocketSession	send_serialized	1	T	Serializable + Send + Sync
 fn-bounds	sse	HttpClient	sse	2	R		Fut	Future<Output = Result<R, HttpException>>
 fn-bounds	sse::session	ClientSSESession	typed	1	T	Serializable
@@ -1062,31 +1313,53 @@ alias	ResponseBodyHook	Arc<dyn Fn(&HttpResponse, &TypeTarget, &[u8]) -> Option<R
 alias	ResponseHook	Arc<dyn Fn(HttpResponse) -> LocalBoxFuture<'static, Result<(), HttpException>> + Send + Sync>
 alias	SendHook	Arc<dyn Fn(Sender, HttpRequestBuilder) -> LocalBoxFuture<'static, Result<HttpResponse, HttpException>> + Send + Sync>
 alias	SseDeserializer	Arc<dyn Fn(&TypeTarget, &str) -> Result<Box<dyn Any>, HttpException> + Send + Sync>
+thread-safe	AuthProvider
+thread-safe	CookiesStorage
 thread-safe	HttpClientEngine
 thread-safe	Logger
 thread-safe	WebsocketContentConverter
+copy	Auth
+copy	AuthScheme
 copy	CloseReasonCodes
 copy	ContentNegotiation
+copy	CookieEncoding
 copy	DefaultLogger
 copy	DefaultRequest
 copy	EmptyLogger
 copy	EngineCapabilities
 copy	FrameType
+copy	GMTDate
 copy	HttpCallValidator
+copy	HttpCookies
 copy	HttpRedirect
 copy	HttpRequestRetry
 copy	HttpRetryShouldRetryContext
 copy	HttpTimeout
 copy	LogLevel
 copy	Logging
+copy	Month
+copy	RequestCredentials
 copy	RequestPhase
 copy	SSE
 copy	SimpleLogger
 copy	UserAgent
 copy	WebSocketOptions
 copy	WebSockets
+copy	WeekDay
+package	AUTH_CIRCUIT_BREAKER
+package	AcceptAllCookiesStorage
 package	AttributeKey
 package	Attributes
+package	Auth
+package	AuthConfig
+package	AuthProvider
+package	AuthScheme
+package	BasicAuthConfig
+package	BasicAuthCredentials
+package	BasicAuthProvider
+package	BearerAuthConfig
+package	BearerAuthProvider
+package	BearerTokens
 package	Body
 package	ByteArrayContent
 package	ByteReadChannel
@@ -1096,19 +1369,27 @@ package	ClientSSESession
 package	CloseHook
 package	CloseReason
 package	CloseReasonCell
+package	ConstantCookiesStorage
 package	ContentConverterRegistration
 package	ContentNegotiation
 package	ContentNegotiationConfig
 package	ContentType
+package	Cookie
+package	CookieEncoding
+package	CookiesStorage
 package	DOWNLOAD_PROGRESS
 package	DefaultClientWebSocketSession
 package	DefaultLogger
 package	DefaultRequest
 package	DefaultRequestConfig
+package	DigestAuthConfig
+package	DigestAuthCredentials
+package	DigestAuthProvider
 package	EXPECT_SUCCESS
 package	EmptyLogger
 package	EngineCapabilities
 package	EngineWebSocket
+package	FETCH_CREDENTIALS
 package	FRAME_CHANNEL_CAPACITY
 package	FailureHook
 package	FormBuilder
@@ -1116,13 +1397,17 @@ package	FormDataContent
 package	FormValue
 package	Frame
 package	FrameType
+package	GMTDate
 package	HeaderValueParam
+package	HttpAuthHeader
 package	HttpCallValidator
 package	HttpCallValidatorConfig
 package	HttpClient
 package	HttpClientConfig
 package	HttpClientEngine
 package	HttpClientPlugin
+package	HttpCookies
+package	HttpCookiesConfig
 package	HttpException
 package	HttpHeaders
 package	HttpMethod
@@ -1161,15 +1446,19 @@ package	MockRequestHandler
 package	MockResponse
 package	MockWebSocketHandler
 package	MockWebSocketServer
+package	Month
 package	MultiPartFormDataContent
 package	OutgoingContent
 package	PART_SIZE
 package	PartData
+package	PersistentCookiesStorage
 package	PluginInstaller
 package	ProgressListener
 package	RETRY
 package	ReadOpener
+package	RefreshTokensParams
 package	RequestBodyHook
+package	RequestCredentials
 package	RequestDataHook
 package	RequestHook
 package	RequestPhase
@@ -1201,11 +1490,15 @@ package	WebSocketOptions
 package	WebSocketSessionBuilder
 package	WebSockets
 package	WebsocketContentConverter
+package	WeekDay
 package	abort
 package	accept
 package	addBlock
+package	addCookie
 package	addHandler
+package	addRequestHeaders
 package	addWebSocketHandler
+package	allowInsecure
 package	allowInsecureHttp
 package	append
 package	appendPart
@@ -1213,8 +1506,13 @@ package	appendPathSegments
 package	appendWithHeaders
 package	apply
 package	applyTo
+package	authProvider
+package	authProviders
+package	authScheme
 package	availableForRead
+package	basic
 package	basicAuth
+package	bearer
 package	bearerAuth
 package	body
 package	bodyAsBytes
@@ -1229,6 +1527,7 @@ package	call
 package	cancel
 package	capabilities
 package	charset
+package	clearToken
 package	client
 package	close
 package	closeReason
@@ -1244,12 +1543,17 @@ package	contentType
 package	contentTypeOf
 package	controlFrame
 package	converter
+package	cookies
+package	cookiesOf
 package	copyTo
+package	credentials
 package	data
+package	decodeCookieValue
 package	decodeJson
 package	decodeText
 package	decodeUrlPart
 package	decodeUrlQueryComponent
+package	default
 package	defaultForFile
 package	defaultRequest
 package	delay
@@ -1257,8 +1561,10 @@ package	delayMillis
 package	delete
 package	description
 package	deserialize
+package	digest
 package	discard
 package	encode
+package	encodeCookieValue
 package	encodeJson
 package	encodeUrlParameter
 package	encodeUrlPath
@@ -1269,6 +1575,7 @@ package	escapeIfNeeded
 package	execute
 package	expectSuccess
 package	exponentialDelay
+package	extension
 package	fail
 package	fetchResponse
 package	filter
@@ -1308,6 +1615,7 @@ package	isRelative
 package	isRepeatable
 package	isRetryEvent
 package	isSaved
+package	isScheme
 package	isSecure
 package	isSuccess
 package	isTimeout
@@ -1316,8 +1624,10 @@ package	json
 package	jsonFor
 package	knownReason
 package	kotlinClass
+package	loadTokens
 package	log
 package	logger
+package	markAsRefreshTokenRequest
 package	matches
 package	matchesStr
 package	maxFrameSize
@@ -1342,6 +1652,11 @@ package	options
 package	parameter
 package	parameters
 package	parametersOf
+package	parseAuthorizationHeader
+package	parseAuthorizationHeaders
+package	parseClientCookiesHeader
+package	parseCookieDate
+package	parseServerSetCookieHeader
 package	patch
 package	path
 package	pathSegments
@@ -1358,8 +1673,11 @@ package	preparePut
 package	prepareRequest
 package	prepareRequestWith
 package	protocol
+package	provider
+package	providers
 package	put
 package	putMissing
+package	reAuthorizeOnResponse
 package	readAvailable
 package	readBytes
 package	readFully
@@ -1368,7 +1686,11 @@ package	readRemaining
 package	readText
 package	receiveDeserialized
 package	reconnectionTime
+package	refreshToken
+package	refreshTokens
 package	remove
+package	render
+package	renderClientCookies
 package	request
 package	requestHistory
 package	requestWith
@@ -1388,12 +1710,14 @@ package	sameOrigin
 package	sanitizeHeader
 package	send
 package	sendSerialized
+package	sendWithoutRequest
 package	serialize
 package	setBody
 package	showCommentEvents
 package	showRetryEvents
 package	sse
 package	sseSession
+package	storage
 package	submitForm
 package	submitFormWithBinaryData
 package	takeFrom
@@ -1403,6 +1727,7 @@ package	timeout
 package	timeoutMillis
 package	toBuilder
 package	toByteArray
+package	toHttpDate
 package	totalBytesRead
 package	transformRequestBody
 package	transformResponseBody
@@ -1427,8 +1752,21 @@ package	writeBlocking
 package	writeNow
 package	ws
 package	wss
+outside	AUTH_CIRCUIT_BREAKER	plugins::auth
+outside	AcceptAllCookiesStorage	plugins::cookies
 outside	AttributeKey	
 outside	Attributes	
+outside	Auth	plugins::auth
+outside	AuthConfig	plugins::auth
+outside	AuthPlugin	plugins::auth
+outside	AuthProvider	plugins::auth
+outside	AuthScheme	plugins::auth
+outside	BasicAuthConfig	plugins::auth
+outside	BasicAuthCredentials	plugins::auth
+outside	BasicAuthProvider	plugins::auth
+outside	BearerAuthConfig	plugins::auth
+outside	BearerAuthProvider	plugins::auth
+outside	BearerTokens	plugins::auth
 outside	Body	
 outside	ByteArrayContent	
 outside	ByteReadChannel	
@@ -1438,32 +1776,44 @@ outside	ClientSSESession	sse
 outside	CloseReason	websocket::frame
 outside	CloseReasonCell	websocket::engine
 outside	CloseReasonCodes	websocket::frame
+outside	ConstantCookiesStorage	plugins::cookies
 outside	ContentConverterRegistration	plugins::content_negotiation
 outside	ContentNegotiation	plugins::content_negotiation
 outside	ContentNegotiationConfig	plugins::content_negotiation
+outside	CookieEncoding	plugins::cookies
+outside	CookiesStorage	plugins::cookies
 outside	DOWNLOAD_PROGRESS	
 outside	DefaultClientWebSocketSession	websocket
 outside	DefaultLogger	plugins::logging
 outside	DefaultRequest	plugins::default_request
 outside	DefaultRequestBuilder	plugins::default_request
 outside	DefaultRequestConfig	plugins::default_request
+outside	DigestAuthConfig	plugins::auth
+outside	DigestAuthCredentials	plugins::auth
+outside	DigestAuthProvider	plugins::auth
 outside	EXPECT_SUCCESS	
 outside	EmptyLogger	plugins::logging
 outside	EngineCapabilities	engine
 outside	EngineWebSocket	websocket::engine
+outside	FETCH_CREDENTIALS	plugins::cookies
 outside	FRAME_CHANNEL_CAPACITY	websocket::engine
 outside	FormBuilder	
 outside	FormDataContent	
 outside	FormValue	
 outside	Frame	websocket::frame
 outside	FrameType	websocket::frame
+outside	GMTDate	plugins::cookies
 outside	HeaderValueParam	
+outside	HttpAuthHeader	plugins::auth
 outside	HttpCallValidator	plugins::validator
 outside	HttpCallValidatorConfig	plugins::validator
 outside	HttpClient	
 outside	HttpClientConfig	
 outside	HttpClientEngine	engine
 outside	HttpClientPlugin	
+outside	HttpCookies	plugins::cookies
+outside	HttpCookiesConfig	plugins::cookies
+outside	HttpCookiesPlugin	plugins::cookies
 outside	HttpException	
 outside	HttpHeaders	
 outside	HttpMethod	
@@ -1502,14 +1852,18 @@ outside	MockRequestHandler	engine::mock
 outside	MockResponse	engine::mock
 outside	MockWebSocketHandler	websocket::mock
 outside	MockWebSocketServer	websocket::mock
+outside	Month	plugins::cookies
 outside	MultiPartFormDataContent	
 outside	OutgoingContent	
 outside	PART_SIZE	
 outside	PartData	
+outside	PersistentCookiesStorage	plugins::cookies
 outside	PluginInstaller	
 outside	ProgressListener	
 outside	RETRY	plugins::retry
 outside	ReadOpener	
+outside	RefreshTokensParams	plugins::auth
+outside	RequestCredentials	plugins::cookies
 outside	RequestPhase	
 outside	SSE	sse
 outside	SSEConfig	sse
@@ -1537,10 +1891,13 @@ outside	WebSocketSessionBuilder	websocket
 outside	WebSockets	websocket
 outside	WebSocketsConfig	websocket
 outside	WebsocketContentConverter	websocket::converter
+outside	WeekDay	plugins::cookies
+outside	decode_cookie_value	plugins::cookies
 outside	decode_text	
 outside	decode_url_part	
 outside	decode_url_query_component	
 outside	default_for_file	
+outside	encode_cookie_value	plugins::cookies
 outside	encode_url_parameter	
 outside	encode_url_path	
 outside	encode_url_path_part	
@@ -1552,7 +1909,14 @@ outside	headers
 outside	headers_of	
 outside	parameters	
 outside	parameters_of	
+outside	parse_authorization_header	plugins::auth
+outside	parse_authorization_headers	plugins::auth
+outside	parse_client_cookies_header	plugins::cookies
+outside	parse_cookie_date	plugins::cookies
+outside	parse_server_set_cookie_header	plugins::cookies
+outside	render_client_cookies	plugins::cookies
 outside	respond	engine::mock
 outside	respond_bad_request	engine::mock
 outside	respond_error	engine::mock
 outside	respond_ok	engine::mock
+module	Cookie	plugins::cookies
