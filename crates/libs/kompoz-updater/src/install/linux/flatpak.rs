@@ -308,6 +308,9 @@ mod tests {
     use kompoz_platform_sys::linux::dbus::{Message, MessageType, errors};
     use std::sync::mpsc;
 
+    /// `RequestName`'s answer: the name is this connection's now (`DBUS_REQUEST_NAME_REPLY_PRIMARY_OWNER`).
+    const PRIMARY_OWNER: u32 = 1;
+
     /// What the fake portal answers `Update()` with: an error, or the progress signals' statuses (with an error
     /// name for a failure).
     #[derive(Clone)]
@@ -319,7 +322,20 @@ mod tests {
     /// The Flatpak portal played on `bus`: what it was asked, sent on the channel (`Spawn`'s body too).
     fn portal(bus: &TestBus, plays: Plays) -> (mpsc::Receiver<(String, Vec<Value>)>, std::thread::JoinHandle<()>) {
         let mut portal = bus.connect();
-        portal.request_name(PORTAL, 0).unwrap();
+        // The name the portal's once the bus says so: a portal of the test's earlier part may hold it still (its
+        // connection closed, the bus not yet done with it), this one queued then until the bus drops that one.
+        // Asked meanwhile, the bus would hand the call to the old one, gone without replying.
+        if portal.request_name(PORTAL, 0).unwrap() != PRIMARY_OWNER {
+            loop {
+                let m = portal.read(Some(TIMEOUT), None).unwrap().expect("the portal's name never came");
+                if m.kind == MessageType::Signal
+                    && m.member.as_deref() == Some("NameAcquired")
+                    && m.arg(0).and_then(Value::as_str) == Some(PORTAL)
+                {
+                    break;
+                }
+            }
+        }
         let (heard, hear) = mpsc::channel();
         let side = std::thread::spawn(move || {
             while let Ok(Some(m)) = portal.read(Some(TIMEOUT), None) {

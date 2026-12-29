@@ -349,6 +349,9 @@ struct Inner {
     open: Option<Rc<dyn Fn(String)>>,
     args: Vec<OsString>,
     arch: String,
+    /// Each state set, in order (a test's).
+    #[cfg(test)]
+    history: RefCell<Vec<AppUpdateState>>,
 }
 
 /// The app's updater (Play's `AppUpdateManager`): one for the app, made once ([`create`](Self::create)) and
@@ -480,6 +483,8 @@ impl AppUpdateManager {
             open: parts.open,
             args: parts.args,
             arch: parts.arch,
+            #[cfg(test)]
+            history: RefCell::new(Vec::new()),
         };
         let manager = AppUpdateManager(Rc::new(inner));
         if let Some(scope) = &manager.0.scope {
@@ -501,7 +506,7 @@ impl AppUpdateManager {
     async fn start(&self) {
         let saved = self.saved().await;
         if saved.installing.as_deref() == Some(self.0.config.current_version.as_str()) {
-            self.0.state.set_value(AppUpdateState::Installed { version: self.0.config.current_version.clone() });
+            self.set_state(AppUpdateState::Installed { version: self.0.config.current_version.clone() });
         }
         if saved.installing.is_some() {
             // (taken, or not: a later update starts anew)
@@ -586,8 +591,20 @@ impl AppUpdateManager {
         Some((detected, installer))
     }
 
+    /// The one way the state is set (a test's [`history`](Self::history) has each).
     fn set_state(&self, state: AppUpdateState) {
+        #[cfg(test)]
+        if self.0.state.value() != state {
+            self.0.history.borrow_mut().push(state.clone());
+        }
         self.0.state.set_value(state);
+    }
+
+    /// Every state the manager went through, in order (a collector of [`state`](Self::state) may miss one: a
+    /// state flow is conflated).
+    #[cfg(test)]
+    pub(crate) fn history(&self) -> Vec<AppUpdateState> {
+        self.0.history.borrow().clone()
     }
 
     // ---- the API ----
@@ -784,8 +801,8 @@ impl AppUpdateManager {
         let job = scope.launch(async move {
             me.set_state(AppUpdateState::Installing(info.clone()));
             me.0.store.set_installing(Some(&info.available_version)).await;
-            let state = me.0.state.clone();
-            let events = InstallEvents { set: Rc::new(move |s| state.set_value(s)) };
+            let state = me.clone();
+            let events = InstallEvents { set: Rc::new(move |s| state.set_state(s)) };
             let (file, sha256) = me.0.downloaded.borrow_mut().take().unzip();
             let job = InstallJob {
                 file,
@@ -958,7 +975,7 @@ impl AppUpdateManager {
                     let inner = &self.0.0;
                     inner.checking.set(false);
                     if matches!(inner.state.value(), AppUpdateState::Checking) {
-                        inner.state.set_value(AppUpdateState::Idle);
+                        self.0.set_state(AppUpdateState::Idle);
                     }
                     inner.checks.update(|n| n + 1);
                 }

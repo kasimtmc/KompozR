@@ -13,7 +13,7 @@ use crate::state::{Parts, first_delay};
 use crate::store::Store;
 use crate::sums::tests::{key, sign};
 use crate::*;
-use kompoz_coroutines::{AsFlow, CoroutineScope, Dispatcher};
+use kompoz_coroutines::{CoroutineScope, Dispatcher};
 use kompoz_crypto::sha256::sha256;
 use kompoz_http::engine::{respond, respond_ok};
 use kompoz_http::{ByteReadChannel, Headers, HttpRequestData, HttpStatusCode, LocalBoxFuture, MockEngine, headers_of};
@@ -239,6 +239,25 @@ impl Drop for World {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.dir);
     }
+}
+
+/// A file's answer held until the test lets it go (`release.send(())`), then `body` whole: the manager stays in the
+/// state it is in meanwhile, however fast or slow the machine is.
+fn gated(body: Vec<u8>) -> (std::sync::mpsc::Sender<()>, Arc<dyn Fn() -> ByteReadChannel + Send + Sync>) {
+    let (release, gate) = std::sync::mpsc::channel::<()>();
+    let gate = Arc::new(Mutex::new(gate));
+    let answer = Arc::new(move || {
+        let (writer, channel) = ByteReadChannel::pipe();
+        let (body, gate) = (body.clone(), gate.clone());
+        std::thread::spawn(move || {
+            // (the test gone: the answer breaks off)
+            if gate.lock().unwrap().recv().is_ok() && writer.write_blocking(&body) {
+                writer.close();
+            }
+        });
+        channel
+    });
+    (release, answer)
 }
 
 fn public(seed: u8) -> Option<String> {
@@ -515,25 +534,26 @@ fn the_downloads_progress_and_its_cancel() {
     assert!(matches!(m.state().value(), AppUpdateState::Available(_)));
     w.until("the exchange stopped", || *gone.lock().unwrap());
     w.until("the .part removed", || !w.dir.join("updates").join(format!("{DEB}.part")).exists());
-    // The whole of it then (the plain file served): Downloading, Verifying, Downloaded.
+    // The whole of it then (the plain file served): Downloading, Verifying, Downloaded, and nothing else between.
+    // (Each state the manager set, from its history: a collector of the state flow may miss one, the flow being
+    // conflated, as a fast download goes from Verifying to Downloaded before the collector runs.)
     w.server.lock().unwrap().streamed.clear();
-    let seen: Rc<RefCell<Vec<&'static str>>> = Rc::default();
-    let record = seen.clone();
-    CoroutineScope::new(&w.dispatcher).launch(m.state().as_flow().collect(move |s| {
-        let name = match s {
-            AppUpdateState::Downloading { .. } => "downloading",
-            AppUpdateState::Verifying(_) => "verifying",
-            AppUpdateState::Downloaded(_) => "downloaded",
-            _ => return,
-        };
-        if record.borrow().last() != Some(&name) {
-            record.borrow_mut().push(name);
-        }
-    }));
+    let before = m.history().len();
     m.start_update();
     w.state(&m, "Downloaded", |s| matches!(s, AppUpdateState::Downloaded(_)));
-    w.dispatcher.run_ready();
-    assert_eq!(*seen.borrow(), ["downloading", "verifying", "downloaded"]);
+    let mut seen: Vec<String> = Vec::new();
+    for s in &m.history()[before..] {
+        let name = match s {
+            AppUpdateState::Downloading { .. } => "downloading".to_string(),
+            AppUpdateState::Verifying(_) => "verifying".to_string(),
+            AppUpdateState::Downloaded(_) => "downloaded".to_string(),
+            other => format!("{other:?}"),
+        };
+        if seen.last() != Some(&name) {
+            seen.push(name);
+        }
+    }
+    assert_eq!(seen, ["downloading", "verifying", "downloaded"]);
     assert_eq!(std::fs::read(w.dir.join("updates").join(DEB)).unwrap(), big);
 }
 
@@ -565,6 +585,9 @@ fn a_copy_that_doesnt_install_itself_offers_the_release_page() {
 fn the_update_flow_tells_each_version_once() {
     let w = world("flow");
     w.release("v0.2.0", &[(DEB, PACKAGE)], None, &[(DEB, PACKAGE)]);
+    // (the file's answer held: the manager stays Downloading until the flow told it)
+    let (release, answer) = gated(PACKAGE.to_vec());
+    w.server.lock().unwrap().streamed.insert(DEB.into(), answer);
     let m = w.manager(config("0.1.0", None), true);
     let results: Rc<RefCell<Vec<AppUpdateResult>>> = Rc::default();
     let into = results.clone();
@@ -578,14 +601,17 @@ fn the_update_flow_tells_each_version_once() {
     let into = told.clone();
     CoroutineScope::new(&w.dispatcher).launch(next.request_update_flow().collect(move |r| into.borrow_mut().push(r)));
     w.state(&next, "Available", |s| matches!(s, AppUpdateState::Available(_)));
-    for _ in 0..50 {
-        w.dispatcher.run_ready();
-        std::thread::sleep(Duration::from_millis(1));
-    }
-    assert!(told.borrow().is_empty(), "{:?}", told.borrow());
+    // (the flow given Available: what it was woken for run)
+    w.until("the flow ran", || !w.dispatcher.has_ready());
     next.start_update();
+    let downloading =
+        |r: &AppUpdateResult| matches!(r, AppUpdateResult::InProgress(AppUpdateState::Downloading { .. }));
+    w.until("Downloading told", || told.borrow().iter().any(downloading));
+    release.send(()).unwrap();
     w.until("Downloaded told", || told.borrow().iter().any(|r| matches!(r, AppUpdateResult::Downloaded(_))));
-    assert!(told.borrow().iter().any(|r| matches!(r, AppUpdateResult::InProgress(AppUpdateState::Downloading { .. }))));
+    let told = told.borrow();
+    assert!(!told.iter().any(|r| matches!(r, AppUpdateResult::Available(_))), "{told:?}");
+    assert!(downloading(&told[0]) && matches!(told.last(), Some(AppUpdateResult::Downloaded(_))), "{told:?}");
 }
 
 #[test]

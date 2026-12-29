@@ -159,11 +159,26 @@ pub(crate) mod tests {
         }
 
         /// A stub program `name` in `bin/`: records its arguments (one a line) in `<name>.argv`, then `body`.
+        ///
+        /// Written by a child process, never by the test's own: a file this process held open for writing is open
+        /// in every child another test forks meanwhile (until that child's exec), and running it then fails with
+        /// `ETXTBSY` ("Text file busy"). The child's descriptor is in no other process, and gone when it exits.
         pub(crate) fn stub(&self, name: &str, body: &str) -> PathBuf {
             let log = self.path(&format!("{name}.argv"));
             let script =
                 format!("#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > '{}'\n{body}\n", log.display());
-            self.write(&format!("bin/{name}"), &script, 0o755)
+            let at = self.path(&format!("bin/{name}"));
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            let status = std::process::Command::new("/bin/sh")
+                .arg("-c")
+                .arg("printf %s \"$1\" > \"$0\"")
+                .arg(&at)
+                .arg(&script)
+                .status()
+                .unwrap();
+            assert!(status.success(), "the stub {name} not written: {status}");
+            std::fs::set_permissions(&at, std::fs::Permissions::from_mode(0o755)).unwrap();
+            at
         }
 
         /// The arguments the stub `name` was run with.
