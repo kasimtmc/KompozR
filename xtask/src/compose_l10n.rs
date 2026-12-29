@@ -5,7 +5,7 @@
 //! array of the texts by id.
 
 use crate::material3_tokens::{snake, upstream_note};
-use kompoz_api_index::jar::Jar;
+use kompoz_archive::zip::ZipReader;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -31,7 +31,7 @@ pub type Extra = Vec<(String, BTreeMap<String, String>)>;
 
 /// Converts `spec`'s texts from `jar`: the files of its `l10n/` directory (a file per Kotlin file, and `mod.rs`),
 /// with `extra`'s texts after its own (a translation takes a text by the first of its locale tags that has one).
-pub fn convert(jar: &Jar, spec: &Spec, extra: &Extra) -> Result<BTreeMap<String, String>, String> {
+pub fn convert(jar: &ZipReader, spec: &Spec, extra: &Extra) -> Result<BTreeMap<String, String>, String> {
     // The ids: `actual val NavigationMenu = Strings(0)`.
     let mut ids: Vec<(String, usize)> = Vec::new();
     for line in jar.text(spec.strings)?.lines() {

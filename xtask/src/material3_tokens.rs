@@ -11,11 +11,11 @@
 //! `FontFamily.X`, `FontWeight.X`, another token (`ElevationTokens.Level1`, `PaletteTokens.Neutral98`, the same
 //! object's `Primary`). A form it doesn't know fails the conversion (a newer material3 needs it taught).
 //!
-//! It reads the sources jar from Gradle's cache or `~/.cache/compose-src/` (kompoz_api_index::jar); `--check` converts and
+//! It reads the sources jar from Gradle's cache or `~/.cache/compose-src/` (crate::compose_sources); `--check` converts and
 //! compares with what is committed where the jar is, and says it skipped where it isn't (a failure with
 //! `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1`, as on CI).
 
-use kompoz_api_index::jar::Jar;
+use kompoz_archive::zip::ZipReader;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -28,11 +28,11 @@ pub const VERSION: &str = "1.6.0-alpha01";
 const PREFIX: &str = "commonMain/androidx/compose/material3/tokens/";
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
-    let Some(jar) = Jar::find(GROUP, ARTIFACT, VERSION, "-sources.jar") else {
+    let Some(jar) = crate::compose_sources::find(GROUP, ARTIFACT, VERSION, "-sources.jar") else {
         let what = format!("no {GROUP}:{ARTIFACT}:{VERSION} sources jar in Gradle's cache or ~/.cache/compose-src");
-        return kompoz_api_index::jar::missing("material3-tokens", &what, check);
+        return crate::compose_sources::missing("material3-tokens", &what, check);
     };
-    let jar = Jar::open(&jar)?;
+    let jar = ZipReader::open(&jar)?;
     let files = convert(&jar)?;
     crate::write_generated(root, OUT, &files, check, "material3-tokens")
 }
@@ -65,7 +65,7 @@ struct Value {
     expr: String,
 }
 
-fn convert(jar: &Jar) -> Result<BTreeMap<String, String>, String> {
+fn convert(jar: &ZipReader) -> Result<BTreeMap<String, String>, String> {
     let mut parsed = Vec::new();
     // (each Kotlin file's attribution, for its generated file's header: by the file's name)
     let mut notes: BTreeMap<String, String> = BTreeMap::new();

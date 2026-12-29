@@ -20,7 +20,7 @@
 //! --license Apache-2.0 --target android` makes the prebuilt package repository's archive of.
 
 use super::{MIN_SDK, newest_build_tools, project, sdk};
-use kompoz_api_index::jar::Jar;
+use kompoz_archive::zip::ZipReader;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -89,10 +89,10 @@ fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
 
 /// An AAR or a JAR unpacked into a bridge's folder; its class JARs (for d8) written to `jars`.
 fn unpack(file: &Path, into: &Path, jars: &Path) -> Result<(Vec<PathBuf>, Option<String>), String> {
-    let zip = Jar::open(file)?;
+    let zip = ZipReader::open(file)?;
     let mut class_jars = Vec::new();
     let resources = |jar_path: &Path, into: &Path| -> Result<(), String> {
-        let jar = Jar::open(jar_path)?;
+        let jar = ZipReader::open(jar_path)?;
         for name in jar.all_names().into_iter().filter(|n| is_java_resource(n)) {
             let target = into.join("resources").join(&name);
             if !target.exists() {

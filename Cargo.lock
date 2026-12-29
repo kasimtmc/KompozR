@@ -744,6 +744,15 @@ dependencies = [
 name = "kompoz-api-index"
 version = "0.5.0"
 dependencies = [
+ "kompoz-archive",
+ "miniz_oxide 0.9.1",
+]
+
+[[package]]
+name = "kompoz-archive"
+version = "0.5.0"
+dependencies = [
+ "kompoz-archive",
  "miniz_oxide 0.9.1",
 ]
 
@@ -3094,6 +3103,7 @@ name = "xtask"
 version = "0.5.0"
 dependencies = [
  "kompoz-api-index",
+ "kompoz-archive",
  "miniz_oxide 0.9.1",
  "proc-macro2",
  "quote",

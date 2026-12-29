@@ -14,7 +14,9 @@ workspace = true
 [dependencies]
 # (stage 20 WP-IDX: the index fragments' text format)
 kompoz-api-index = { path = "../crates/core/kompoz-api-index", features = ["archives"] }
-# (inflating the jars the material generators read; the web test's PNG pictures)
+# (the jars and AARs the generators read, the prebuilt Android bridges' archives)
+kompoz-archive = { path = "../crates/core/kompoz-archive" }
+# (gzipping the web's modules; the web test's PNG pictures)
 miniz_oxide = "0.9"
 proc-macro2.workspace = true
 quote.workspace = true

@@ -82,28 +82,9 @@ pub fn decode(bytes: &[u8]) -> Result<Picture, String> {
     Ok(Picture { width, height, rgba })
 }
 
-/// CRC-32 (PNG's, gzip's), a byte at a time by its table (a module of a hundred megabytes gzipped by `web serve`).
+/// CRC-32 (PNG's, gzip's): kompoz-archive's.
 pub fn crc32(bytes: &[u8]) -> u32 {
-    const TABLE: [u32; 256] = {
-        let mut table = [0u32; 256];
-        let mut i = 0;
-        while i < 256 {
-            let mut crc = i as u32;
-            let mut k = 0;
-            while k < 8 {
-                crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
-                k += 1;
-            }
-            table[i] = crc;
-            i += 1;
-        }
-        table
-    };
-    let mut crc = 0xFFFF_FFFFu32;
-    for &b in bytes {
-        crc = TABLE[((crc ^ b as u32) & 0xFF) as usize] ^ (crc >> 8);
-    }
-    !crc
+    kompoz_archive::crc32(bytes)
 }
 
 /// A picture as a PNG file (RGBA, no filters).

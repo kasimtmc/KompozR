@@ -141,6 +141,7 @@ mod cldr_relative_time;
 mod compat;
 mod components_list;
 mod compose_l10n;
+mod compose_sources;
 mod compose_ui_strings;
 mod devtools;
 mod docs;

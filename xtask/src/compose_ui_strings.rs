@@ -10,11 +10,11 @@
 //!   — `selected` and `partially_checked` (Compose's `indeterminate`) — by BCP 47 tag, what `Strings::for_language`
 //!   takes for the languages KompozR has no texts of its own in.
 //!
-//! It reads the aar from Gradle's cache or `~/.cache/compose-src/` (kompoz_api_index::jar); `--check` compares where the aar is
+//! It reads the aar from Gradle's cache or `~/.cache/compose-src/` (crate::compose_sources); `--check` compares where the aar is
 //! and says it skipped where it isn't (a failure with `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1`, as on CI).
 
-use kompoz_api_index::jar::Jar;
 use kompoz_api_index::xml::{self, Element, Node};
+use kompoz_archive::zip::ZipReader;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
@@ -39,11 +39,11 @@ const ANDROID: [&str; 9] = [
 ];
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
-    let Some(aar) = Jar::find(GROUP, ARTIFACT, VERSION, ".aar") else {
+    let Some(aar) = crate::compose_sources::find(GROUP, ARTIFACT, VERSION, ".aar") else {
         let what = format!("no {GROUP}:{ARTIFACT}:{VERSION} aar in Gradle's cache or ~/.cache/compose-src");
-        return kompoz_api_index::jar::missing("compose-ui-strings", &what, check);
+        return crate::compose_sources::missing("compose-ui-strings", &what, check);
     };
-    let aar = Jar::open(&aar)?;
+    let aar = ZipReader::open(&aar)?;
     // qualifier ("" for the default, "de", "pt-rBR", "b+sr+Latn") -> texts by Compose's name
     let mut languages: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
     for name in aar.names("res/values", ".xml") {
