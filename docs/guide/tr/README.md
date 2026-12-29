@@ -23,5 +23,7 @@ English: [../en/README.md](../en/README.md).
 13. [Araçlar](13-tools.md): sıcak yeniden başlatma, önizlemeler, düzenleyiciler, paketleme, ölçüm ve betikler.
 14. [Kotlin yazımı](14-kotlin-syntax.md): neyin desteklendiği, Rust'a nasıl karşılık geldiği, sınırları.
 15. [Çizelgeler](15-charts.md): çizgiler ve sütunlar, verileri, eksenleri ve renkleri.
+16. [HTTP](16-http.md): Ktor'un istemcisi, eklentileri, çerezler ve kimlik doğrulama, WebSocket'ler, sunucunun gönderdiği olaylar, `MockEngine` ile testler.
+17. [Uygulama güncellemeleri](17-updates.md): bildirim dosyasındaki güncellemeler, yönetici ve kartı, her kurulum türü, yeniden başlatmalar, imzalı sürümler.
 
 Ayrıca: [çekirdeğin ve kütüphanelerin kataloğu](../../catalog.tr.md), [bileşenler listesi](../../components.tr.md), [bilinen sınırlar](../../limits.tr.md), [katkı rehberi](../../../CONTRIBUTING.tr.md).

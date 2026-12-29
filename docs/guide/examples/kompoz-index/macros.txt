@@ -62,6 +62,7 @@ guide-examples/layout kompozable PhotoStrip r docs/guide/examples/rs/layout/mous
 guide-examples/layout kompozable ProfileRow rr docs/guide/examples/rs/layout/profile.rs
 guide-examples/charts kompozable SalesChart d docs/guide/examples/rs/charts/sales.rs
 guide-examples/platform kompozable SettingsScreen r docs/guide/examples/rs/platform/datastore.rs
+guide-examples/updates kompozable SettingsScreen r docs/guide/examples/rs/updates/settings.rs
 guide-examples/platform kompozable ShareCode r docs/guide/examples/rs/platform/clipboard.rs
 guide-examples/getting_started kompozable Shelf - docs/guide/examples/rs/getting_started/names.rs
 guide-examples/platform kompozable ShowInGallery r docs/guide/examples/rs/platform/open_app.rs
@@ -88,6 +89,7 @@ guide-examples/material3 kompozable ThemedButton - docs/guide/examples/rs/materi
 guide-examples/platform kompozable TitleBar rrr docs/guide/examples/rs/platform/title_bar.rs
 guide-examples/platform kompozable TokenBox - docs/guide/examples/rs/platform/secrets.rs
 guide-examples/platform kompozable TrackRow rr docs/guide/examples/rs/platform/audio_tags.rs
+guide-examples/updates kompozable UpdatesRow r docs/guide/examples/rs/updates/own_card.rs
 guide-examples/material3 kompozable UploadScreen r docs/guide/examples/rs/material3/motion.rs
 guide-examples/platform kompozable VideoCaption r docs/guide/examples/rs/platform/media_probe.rs
 guide-examples/platform kompozable VideoCover rd docs/guide/examples/rs/platform/video_cover.rs

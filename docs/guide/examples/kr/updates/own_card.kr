@@ -1,0 +1,23 @@
+package guide.updates
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.updater.*
+
+// A card of the app's own on the same holder as AppUpdateCard: the library's words for the state, the app's own
+// buttons. A restart waits while the app copies files (the update is in place, the running copy is the old one).
+@Kompozable
+fun UpdatesRow(copying: Boolean) {
+    val update = rememberAppUpdateState()
+    Column {
+        Text("${update.appName} ${update.currentVersion}")
+        appUpdateStatus(update)?.let { Text(it) }
+        when (update.state) {
+            is AppUpdateState.Available -> Button(onClick = { update.update() }) { Text("Update") }
+            is AppUpdateState.Downloading -> LinearProgressIndicator(progress = { update.fraction ?: 0f })
+            is AppUpdateState.RestartRequired -> Button(onClick = { update.restart() }, enabled = !copying) { Text("Restart") }
+            else -> Button(onClick = { update.check() }, enabled = !update.busy) { Text("Check") }
+        }
+    }
+}

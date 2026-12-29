@@ -1,0 +1,40 @@
+package guide.http
+
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.engine.*
+import io.ktor.client.plugins.auth.*
+import io.ktor.client.plugins.auth.providers.*
+import io.ktor.client.plugins.cookies.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+
+// A client of an account's API: its cookies kept as a browser keeps them (in memory), its requests signed with a
+// bearer token, a fresh one asked for when the server answers 401.
+fun accountClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
+    install(HttpCookies) { storage = AcceptAllCookiesStorage() }
+    install(Auth) {
+        bearer {
+            // (the tokens the app saved, kompoz-secrets' store in a real app)
+            loadTokens { BearerTokens("saved-access", "saved-refresh") }
+            // (once for every request waiting on the same 401; the refresh's own request is never refreshed)
+            refreshTokens { params ->
+                val refreshToken = params.oldTokens?.refreshToken ?: ""
+                val fresh = params.client.post("https://auth.example.com/token") {
+                    markAsRefreshTokenRequest()
+                    contentType(ContentType.Application.FormUrlEncoded)
+                    setBody("grant_type=refresh_token&refresh_token=$refreshToken")
+                }.bodyAsText()
+                BearerTokens(fresh, refreshToken)
+            }
+        }
+    }
+}
+
+// The account's name, and how many cookies the server set on the way.
+suspend fun accountName(client: HttpClient): String {
+    val name = client.get("https://api.example.com/me").bodyAsText()
+    val cookies = client.cookies("https://api.example.com/")
+    return "$name, cookies: ${cookies.size}"
+}

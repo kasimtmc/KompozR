@@ -23,5 +23,7 @@ Türkçesi: [../tr/README.md](../tr/README.md).
 13. [Tools](13-tools.md): hot restart, previews, the editors, packaging, profiling and scripts.
 14. [The Kotlin syntax](14-kotlin-syntax.md): what is supported, how it maps to Rust, its limits.
 15. [Charts](15-charts.md): lines and columns, their data, axes and colors.
+16. [HTTP](16-http.md): Ktor's client, its plugins, cookies and authentication, WebSockets, server-sent events, tests with `MockEngine`.
+17. [App updates](17-updates.md): the manifest's updates, the manager and its card, each kind of install, restarts, signed releases.
 
 See also: [the catalog of the core and the libraries](../../catalog.md), [the components list](../../components.md), [the known limits](../../limits.md), [CONTRIBUTING](../../../CONTRIBUTING.md).

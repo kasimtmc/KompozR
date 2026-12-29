@@ -17,6 +17,11 @@ workspace = true
 name = "Hello"
 id = "org.example.hello"
 
+# Where the app updates itself from (the updates part's `appUpdates()` / `app_updates!()`): KompozR's own releases
+# stand in for an app's (the tests never check them: a store's copy, no network).
+[package.metadata.kompoz.updates]
+github = "kasimtmc/KompozR"
+
 [dependencies]
 # (the guide shows every library: its chapters' examples need them all)
 kompoz = { path = "../../../crates/core/kompoz", features = ["test", "full"] }
@@ -82,5 +87,13 @@ harness = false
 
 [[test]]
 name = "charts"
+harness = false
+
+[[test]]
+name = "http"
+harness = false
+
+[[test]]
+name = "updates"
 harness = false
 

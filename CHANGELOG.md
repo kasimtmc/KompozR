@@ -5,6 +5,28 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The updater's and kompoz-http's guide, limits and wiring; signed releases (stage 20, updater U7)
+
+- The guide's parts 16 (HTTP: Ktor's client, its plugins, cookies and bearer tokens, WebSockets, server-sent events,
+  the engines and `MockEngine` in tests) and 17 (app updates: the manifest's `[package.metadata.kompoz.updates]`,
+  `appUpdates()`, the manager, each kind of install, the card, restarts, signed releases), in English and Turkish,
+  each example in Kotlin's syntax and in Rust, compiled and run by the guide's tests against `MockEngine`.
+- The Kotlin syntax calls the app crate's own macros through one table of the front end: `appUpdates()` is
+  `app_updates!()`, `appId()` `app_id!()`, `appIcon()` `app_icon!()`; a name the file declares itself keeps its
+  meaning. Ktor's `HttpClient(engine) { … }` is written in Kotlin (`HttpClient::with_shared_engine`), and the
+  manager's `config` is public. A `when` whose subject isn't a local (`when (update.state)`) matches an API enum's
+  variant by its `is` (`is AppUpdateState.Available`), as a local's `when` and `x is T` did.
+- kompoz-http's Kotlin samples of its cookies and auth, WebSockets and SSE; the WebSocket and SSE session builders are
+  awaited in Kotlin, and the configs' fields Kotlin writes have setters.
+- kompoz-media-session's artwork provider downloads through the core HTTP layer (its own `HttpURLConnection` is gone).
+- KompozR's release workflow signs `SHA256SUMS` with the release key (`kompoz release sign`, the repository's secret
+  in that step's environment alone), verifies it and attaches `SHA256SUMS.sig`; a manual run is a dry run that keeps
+  the sums and the signature as an artifact. The showcase updates itself from KompozR's releases (its manifest has
+  the release key's public half) and shows `AppUpdateCard` in its about dialog.
+- docs/limits.md: kompoz-http's limits (the web's uploads, cookies and WebSockets, no public suffix list, the SSE
+  timeouts), the updater's (no zsync delta yet, what each kind needs, the by-hand checks still to do) and the Kotlin
+  syntax's gaps around Ktor's blocks.
+
 ### The Kotlin syntax: Ktor's imports say which item a name is, and so do wildcards (stage 20, updater K2)
 
 - Ktor's own packages (`io.ktor.client`, `io.ktor.http`, `io.ktor.websocket`, `io.ktor.sse`, `io.ktor.serialization`,
@@ -19,6 +41,59 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (`import dev.kompozr.media.engine.HttpResponse`) is written by that path.
 - The original libraries' packages are one table with how each is read (KompozR's import named, or answered as
   written); kompoz-http's `transfers.kr` sample imports `io.ktor.client.plugins.*` (`onDownload`, `onUpload`).
+
+### kompoz-updater: AppUpdateCard, the ready-made Settings card (stage 20, updater U6)
+
+- `AppUpdateCard()` (the umbrella's `updater` with `material3`): the app's name and version, the state in words
+  ("Raf is up to date", "Raf 0.2.0 is out", the download's bytes, verifying, installing, "restart to use it", each
+  error's own text), its progress, the release notes (expandable), Check, then Update or the release page, Cancel,
+  Restart, and the automatic checks' switch.
+- Its holder, `remember_app_update_state()` (`AppUpdateCardState`: the state, `auto_check`, `busy`, `can_install`,
+  `fraction`; `check()`, `update()`, `cancel()`, `restart()`, `set_auto_check()`, `open_release_page()`), for a card
+  of the app's own; `app_update_status()` (with `resources`) gives the library's words for it.
+- The texts are the library's string resources (`kompozResources/`) in English and Turkish, in the UI's language;
+  others fall back to English.
+- A Flatpak bundle handed to the software center has a state of its own (`InstallingBySystem`,
+  `Installed::HandedToSystem`): the card says to finish the update there.
+- Tests: every state headless against a fake manager, in English and Turkish, its accessibility and its recorded
+  drawing; the `.kr` samples.
+
+### kompoz-updater: the Windows zip's and the macOS app's installs (stage 20, updater U5)
+
+- Windows: the zip checked against its digest again, unpacked into `<dir>\.update\`, each file swapped in (the old one
+  renamed `.old` first, a running `.exe` too), every step undone where one fails, what was displaced removed at the
+  next start. A folder that needs elevation re-runs the swap through UAC (`runas` of the running program with
+  `--kompoz-update-apply`, handled by the library's register hook before any window); `restart()` starts the new
+  `.exe` unelevated. A packaged copy (`store:msix`) is the store's.
+- macOS: the `.app` from the zip (or the disk image where the release has no zip) staged beside the running bundle,
+  its signature checked against the running app's (the same team's designated requirement, or both ad hoc), swapped
+  in one step (`renamex_np`'s swap, two renames where the volume can't); `restart()` runs `open -n` once this process
+  ends.
+- The install job carries the file's verified SHA-256. Tests: the swaps and their undoing, the elevated step's
+  arguments (UAC itself by hand), a real ad hoc–signed bundle on CI's macOS runner.
+
+### kompoz-updater: the Android install (stage 20, updater U4)
+
+- The library's Android module (`:kompoz-updater`, `dev.kompozr.updater.KompozUpdater`), merged into an app only
+  when it has the library: `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` and PackageInstaller's
+  receiver.
+- The verified APK installed through a PackageInstaller session (silent where the app is the installer of record on
+  Android 12 and later); "install unknown apps" asked for on its system page and looked at again as the activity
+  resumes; the receiver's statuses mapped to the states and errors (`Aborted`, `ConflictingSignature`,
+  `Incompatible`, `Storage`, `Blocked`, `Invalid`). The installer of record and `Build.SUPPORTED_ABIS` read through
+  it: a store's copy opens its store's page instead of the release page.
+- The installs' test helpers are shared by every platform; the APK update itself is checked by hand on a phone.
+
+### kompoz-updater: the Linux installs (stage 20, updater U3)
+
+- The AppImage replaced atomically with its path kept; pacman, deb and rpm through `pkexec` of a fixed argv (126 is
+  `NotAuthorized`, 127 `NoPolkit`); the tar unpacked with kompoz-archive and swapped by the library's fixed script
+  (through pkexec where the prefix isn't the user's), rolled back where it fails, the old list's paths pruned.
+- The Flatpak through the portal's `UpdateMonitor.Update()` and `Spawn(LATEST_VERSION)`, the restart waiting on a
+  lock file across the sandboxes (`KOMPOZ_UPDATE_WAIT_LOCK`); a bundle with no remote opened with the software
+  center.
+- Tests: the command lines with stub `pkexec` and package managers on `PATH`, the tar script run unprivileged, the
+  AppImage and tar swaps, the Flatpak portal faked on a test bus.
 
 ### kompoz-http: WebSockets, Ktor's API over each platform's own client (stage 20, updater H4)
 
@@ -41,6 +116,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   the limits and the exceptions) and the platform's engine against a WebSocket server of the test's own on 127.0.0.1
   (a subprotocol, pings, closes both ways, a refused upgrade, a message over the limit, the client closed; on Linux
   through libcurl's WebSocket API and its raw connection).
+### kompoz-http: server-sent events, Ktor's `SSE` (stage 20, updater H5)
+
+- The `SSE` plugin (`reconnection_time`, `max_reconnection_attempts`, `show_comment_events`, `show_retry_events`) and
+  its calls: `sse(url, |session| …)` and `sse_session(url)` (`ClientSSESession`: `incoming`, `typed::<T>(event)`
+  through kompoz-json, `close()`), on the streaming body of any engine with `Accept: text/event-stream`.
+- The WHATWG event-stream parser as the body arrives (`data`, `event`, `id`, `retry`, comments; CR, LF and CRLF; a
+  BOM; an event split across reads); a dropped stream reconnects after the server's `retry` or the plugin's time with
+  `Last-Event-ID`, the attempts counted in a row; a 204 or an answer that isn't `text/event-stream` is Ktor's
+  `SSEClientException`.
+- Tests: the parser's cases, reconnection against MockEngine on virtual time and the platform's engine against a
+  server of the test's own on 127.0.0.1.
+
 ### kompoz-http: cookies and authentication (stage 20, updater H3)
 
 - `HttpCookies`, Ktor's plugin: each answer's `Set-Cookie` kept and a request's `Cookie` made on every hop (while it
