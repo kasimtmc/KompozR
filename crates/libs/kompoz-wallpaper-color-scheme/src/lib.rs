@@ -9,10 +9,11 @@
 //!   :kompoz-wallpaper-color-scheme): `WallpaperManager`'s colors (primary, secondary, tertiary), the palettes seeded by the first colorful enough,
 //!   followed by its colors-changed listener.
 //! - Linux ([`linux`]): the wallpaper the desktop says (KDE Plasma's, GNOME's and the desktops' that keep its
-//!   settings, Cinnamon's, MATE's, Xfce's, Yurt's (its Kilim's settings, else Yurt's own picture); a picture for the
-//!   dark theme where it has one), decoded small and its
+//!   settings, Cinnamon's, MATE's, Xfce's; a picture for the dark theme where it has one), decoded small and its
 //!   palette picked on a thread of its own, again when the desktop's settings files are written (inotify) and every
-//!   30 seconds.
+//!   30 seconds. On Yurt no picture is decoded: the palette is the one its Kilim (a KompozR app) works out with this
+//!   library and writes for every app, in `~/.config/yurt/kilim-palet.toml` ([`linux::yurt_palette_file`],
+//!   [`palette::write_palette_file`]), followed as Kilim writes it again.
 //! - Windows (`windows`): the wallpaper of the monitor the app's window is on (IDesktopWallpaper), else the
 //!   desktop's, else the copy Windows keeps of it; again as Windows says it changed (`WM_SETTINGCHANGE` on the
 //!   platform's helper window) and every 30 seconds.
@@ -20,7 +21,10 @@
 //!
 //! Whether the wallpaper's color is the desktop's own setting, for every app alike
 //! ([`is_wallpaper_color_system_setting`]: Yurt's, the first such desktop) tells an app to hide its own "use the
-//! wallpaper's colors" setting there; kompoz-ui's `is_dark_theme_system_setting` is the dark theme's.
+//! wallpaper's colors" setting there; kompoz-ui's `is_dark_theme_system_setting` is the dark theme's. Where a
+//! palette comes from ([`PaletteSource`]: the wallpaper, KompozR's default, a color the user picked) is
+//! [`wallpaper_palette_source`], beside `LocalWallpaperTonalPalette`: the wallpaper's wherever this library takes
+//! the palette of a wallpaper itself, what Kilim's file says on Yurt (whose glass is tinted only with a wallpaper's).
 //!
 //! `KOMPOZ_NO_WALLPAPER_COLORS` leaves the wallpaper unread (screenshots the same on every machine; the variable's
 //! name is older than this library's, KompozR 0.4.0's core read it already).
@@ -49,6 +53,7 @@ pub mod linux;
 /// A wallpaper's palette: what Linux's and Windows' backends share (the picture read, decoded and its palette picked
 /// on a thread of its own).
 pub mod palette;
+pub use palette::{PaletteSource, WallpaperPalette};
 #[cfg(target_os = "linux")]
 mod toml;
 #[cfg(windows)]
@@ -58,6 +63,7 @@ use kompoz_coroutines::{CoroutineScope, Dispatcher};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_lifecycle::LifecycleState;
 use kompoz_platform_sys::library::PlatformKind;
+use kompoz_runtime::{MutableState, mutable_state_of};
 use kompoz_ui::platform::SystemTheme;
 use std::cell::{Cell, RefCell};
 use std::future::Future;
@@ -75,6 +81,11 @@ pub type Notify = Arc<dyn Fn() + Send + Sync>;
 pub trait WallpaperSource {
     /// The palettes now (none: no wallpaper found, or it couldn't be read).
     fn palette(&self) -> Option<DynamicTonalPalette>;
+    /// The palettes now and where they come from ([`palette`](WallpaperSource::palette)'s, the wallpaper's, unless the
+    /// source says otherwise: Yurt's palette file).
+    fn wallpaper_palette(&self) -> Option<WallpaperPalette> {
+        self.palette().map(|palette| WallpaperPalette { palette, source: PaletteSource::Wallpaper })
+    }
     /// The system's theme is dark (or not) now: a wallpaper with a picture for the dark theme reads that one.
     fn set_dark_theme(&self, dark: bool) {
         let _ = dark;
@@ -89,6 +100,8 @@ kompoz_runtime::tls::thread_local! {
     static SYSTEM: Cell<Option<MakeSource>> = const { Cell::new(None) };
     /// The watch running on this thread: on a host's dispatcher.
     static WATCH: RefCell<Option<Watch>> = const { RefCell::new(None) };
+    /// Where the palette set on this thread comes from ([`wallpaper_palette_source`]).
+    static SOURCE: MutableState<Option<PaletteSource>> = mutable_state_of(None);
 }
 
 /// The wallpaper followed: its source, and the coroutine setting the palettes as it tells (on `dispatcher`).
@@ -131,7 +144,7 @@ fn stop(_: &kompoz_platform_sys::library::Stop) {
     WATCH.with(|w| w.borrow_mut().take());
     SYSTEM.with(|s| s.set(None));
     WALLPAPER_COLOR_SETTING.store(false, Ordering::Relaxed);
-    kompoz_ui::platform::set_wallpaper_tonal_palette(None);
+    set_palette(None);
 }
 
 #[cfg(target_os = "android")]
@@ -179,7 +192,7 @@ fn lifecycle_changed(dispatcher: &Dispatcher, state: LifecycleState) {
     let theirs = source.clone();
     scope.launch(async move {
         loop {
-            kompoz_ui::platform::set_wallpaper_tonal_palette(theirs.palette());
+            set_palette(theirs.wallpaper_palette());
             signal.next().await;
         }
     });
@@ -197,7 +210,32 @@ fn theme_changed(theme: SystemTheme) {
 
 /// The palettes as the platform's source has them now (none: no watch, no wallpaper).
 pub fn current_palette() -> Option<DynamicTonalPalette> {
-    WATCH.with(|w| w.borrow().as_ref().and_then(|w| w.source.palette()))
+    current_wallpaper_palette().map(|p| p.palette)
+}
+
+/// [`current_palette`] and where it comes from (none: no watch, no wallpaper).
+pub fn current_wallpaper_palette() -> Option<WallpaperPalette> {
+    WATCH.with(|w| w.borrow().as_ref().and_then(|w| w.source.wallpaper_palette()))
+}
+
+/// Where the wallpaper's palette every host of this (UI) thread provides as `LocalWallpaperTonalPalette` comes from
+/// (KompozR's own): [`PaletteSource::Wallpaper`] wherever this library takes it of a wallpaper (Android's, Windows',
+/// the Linux desktops'), what Kilim's palette file says on Yurt (the wallpaper's, KompozR's default or a color the user
+/// picked); none where there is no palette. Read in a composition, it is composed again as it changes, with the
+/// palette. Kotlin: `wallpaperPaletteSource()`.
+pub fn wallpaper_palette_source() -> Option<PaletteSource> {
+    SOURCE.with(MutableState::get)
+}
+
+/// The palette set for every host of this thread (kompoz-ui's `LocalWallpaperTonalPalette`), its source beside it.
+fn set_palette(palette: Option<WallpaperPalette>) {
+    kompoz_ui::platform::set_wallpaper_tonal_palette(palette.map(|p| p.palette));
+    let source = palette.map(|p| p.source);
+    SOURCE.with(|s| {
+        if s.peek() != source {
+            s.set(source);
+        }
+    });
 }
 
 /// The desktops whose wallpaper's color is a setting of the desktop's own, for every app alike, as
