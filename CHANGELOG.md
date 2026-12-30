@@ -5,6 +5,21 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Small fixes: macOS's upload progress, Java hex floats, alignments' biases, the semantics sort (stage 20, updater small2)
+
+- kompoz-net on macOS: a body's upload progress ends at the whole body when the answer's head comes, as on the other
+  systems. `NSURLSession` tells what it sent only now and then (a fast local upload could end with no progress at
+  all, the flake of `streamed_bodies_and_progress`); a body handed over in full whose answer isn't a refusal (a
+  status under 400) is told as sent.
+- Java's hexadecimal floats (`toDouble()`, `toFloat()`, NavType's float and double, read since stage 20): an exponent
+  past a double's range that the digits bring back (`0x0.000…1p1200004`) reads as Java reads it, no longer capped
+  at 2^20 before the digits moved it.
+- The other alignments written as Compose writes them, as `Alignment`'s already were (`Horizontal(bias=-1.0)`): a
+  spaced arrangement is `Arrangement#spacedAligned(8.0.dp, Horizontal(bias=-1.0))` (its space as Kotlin writes a
+  `Dp`, `null` for no alignment), no longer `8.dp` and `Some(Horizontal(…))`; `LineHeightStyle` and its
+  `Alignment`, `Trim` and `Mode` are Compose's `toString()` (`LineHeightStyle.Alignment(topPercentage = 0.25)`,
+  `LineHeightStyle.Mode.Fixed`), both as `Debug` and as the Kotlin syntax's text (`"$mode"`).
+
 ### Small fixes from the 0.6.0 docs sweep and CI (stage 20, updater)
 
 - A library's or a tool's manifest without `core` is told to declare the core it works with as the current core's

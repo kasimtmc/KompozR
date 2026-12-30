@@ -168,19 +168,6 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::style::line_height_style::LineHeightStyleMode;
-    impl ::kompoz_runtime::kt::KtToString for LineHeightStyleMode {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Fixed => "Fixed",
-                Self::Minimum => "Minimum",
-                Self::Tight => "Tight",
-            });
-        }
-    }
-};
-
-const _: () = {
     use crate::text_granularity::TextGranularity;
     impl ::kompoz_runtime::kt::KtToString for TextGranularity {
         fn kt_write(&self, out: &mut String) {

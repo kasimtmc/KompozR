@@ -1507,7 +1507,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   isn't given (the code's standard one stands, as in Ktor's Darwin engine); a server that answers nothing within the
   socket timeout fails with it, connected or not. Where a server doesn't say a body's type for sure (no
   `Content-Type`, or one the system sniffs), `NSURLSession` holds the head and the first 512 bytes back to sniff it,
-  as a browser does: a slow stream's first bytes come late.
+  as a browser does: a slow stream's first bytes come late. The session tells how much of a body it sent only now
+  and then: the upload progress ends at the whole body when the answer's head comes (where all of it was handed over
+  and the status is under 400; a refusal's progress is the session's own count).
 - A body streamed from the app can't be sent again: a 307 or 308 redirect of such a request fails.
 - Tried on Linux (libcurl) and under Wine (WinHTTP); Windows on CI; macOS compiled only (CI runs its tests); Android's
   two clients not yet on a phone.

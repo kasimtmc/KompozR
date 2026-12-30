@@ -8,7 +8,9 @@
 //! the task's data, a streamed body the input end of a bound pair of streams that the delegate hands over when the
 //! session asks for it (`needNewBodyStream`, once: a body read as it goes can't be read again), written from this
 //! thread as the session reads it. The upload's progress is the task's count of the body's bytes sent, read as the
-//! exchange goes too (the delegate is told it only now and then: a small body sent fast may go without a word).
+//! exchange goes too (the delegate is told it only now and then: a small body sent fast may go without a word), and
+//! ends at the whole body when the answer's head comes, as the other clients' progress does: a body handed over in
+//! full whose answer isn't a refusal (a status under 400) was sent, whatever count the session told by then.
 //!
 //! What it can't say as the other clients do: the head's headers are the session's dictionary (a repeated header
 //! comes once, its values joined with commas), its version is HTTP/1.1 whatever was spoken (the session tells the
@@ -208,6 +210,8 @@ struct Upload<'r> {
     pending: Vec<u8>,
     at: usize,
     ended: bool,
+    /// The bytes of the body written so far (all of it once `ended`).
+    written: u64,
 }
 
 impl Upload<'_> {
@@ -240,6 +244,7 @@ impl Upload<'_> {
                 return Err(HttpError::Body("the session stopped reading the request body".into()));
             }
             self.at += written as usize;
+            self.written += written as u64;
             if written == 0 {
                 return Ok(true);
             }
@@ -259,11 +264,15 @@ impl Drop for Upload<'_> {
 
 /// The upload's progress as told: the task's count of the body's bytes sent, from `didSendBodyData` and from the
 /// task's `countOfBytesSent`, which the exchange loop reads too (the session calls its delegate about the body
-/// only now and then: a small body sent fast may go without a word before its answer comes), each count told once.
+/// only now and then: a small body sent fast may go without a word before its answer comes), each count told once;
+/// the whole body told when the answer's head comes ([`Progress::answered`]).
 struct Progress {
     /// The body's length where it is known (the request's; the session's own is the same or unknown).
     total: Option<u64>,
     told: u64,
+    /// The whole body's length once all of it was handed to the session (a body of bytes from the start, a streamed
+    /// one once its stream closed).
+    handed: Option<u64>,
 }
 
 impl Progress {
@@ -281,6 +290,18 @@ impl Progress {
         // SAFETY: NSURLSessionTask's `countOfBytesSent` (an atomic int64_t property, readable from any thread).
         let sent: i64 = unsafe { msg_send![task, countOfBytesSent] };
         self.tell(u64::try_from(sent).unwrap_or(0), exchange, started);
+    }
+
+    /// The answer's head came: the task's count told, then the whole body if it was all handed over and the answer
+    /// isn't a refusal. The session tells its count late or not at all for a body sent fast (a local upload may end
+    /// with none told), while the other clients have told all of it by the head (WinHTTP writes it before asking for
+    /// the answer; libcurl and Cronet count what they were handed); a server that answers before it read the body
+    /// answers with a refusal (413, 401, 417…), whose count stays the session's.
+    fn answered(&mut self, task: &AnyObject, status: u16, exchange: &mut dyn HttpExchange, started: &mut bool) {
+        self.read(task, exchange, started);
+        if let Some(whole) = self.handed.filter(|_| status < 400) {
+            self.tell(whole, exchange, started);
+        }
     }
 }
 
@@ -336,7 +357,7 @@ fn ns_request<'r>(request: &mut HttpRequest<'r>) -> Result<(Retained<AnyObject>,
                 };
                 // (the session opens the input end it is handed; this thread writes the output end)
                 let _: () = msg_send![&*output, open];
-                Body::Stream(input, Upload { output, read, pending: Vec::new(), at: 0, ended: false })
+                Body::Stream(input, Upload { output, read, pending: Vec::new(), at: 0, ended: false, written: 0 })
             }
         };
         Ok((r, body))
@@ -394,12 +415,17 @@ fn one(mut request: HttpRequest<'_>, exchange: &mut dyn HttpExchange) -> Result<
     let connect_by = request.connect_timeout.map(|t| Instant::now() + t);
     let (events, received) = mpsc::channel();
     let has_body = request.body.is_some();
-    let mut progress = Progress { total: request.body.length(), told: 0 };
+    let mut progress = Progress { total: request.body.length(), told: 0, handed: None };
     let (task, mut upload) = autoreleasepool(|_| -> Result<_, HttpError> {
         let (r, body) = ns_request(&mut request)?;
         let (body, stream, upload) = match body {
             Body::None => (None, None, None),
-            Body::Data(data) => (Some(data), None, None),
+            Body::Data(data) => {
+                // SAFETY: an NSData's `length`.
+                let length: usize = unsafe { msg_send![&*data, length] };
+                progress.handed = Some(length as u64);
+                (Some(data), None, None)
+            }
             Body::Stream(input, upload) => (None, Some(input), Some(upload)),
         };
         let streamed = stream.is_some();
@@ -447,7 +473,10 @@ fn one(mut request: HttpRequest<'_>, exchange: &mut dyn HttpExchange) -> Result<
         if let Some(u) = upload.as_mut() {
             match u.pump() {
                 Ok(true) => {}
-                Ok(false) => upload = None,
+                Ok(false) => {
+                    progress.handed = Some(u.written);
+                    upload = None;
+                }
                 Err(e) => {
                     cancel();
                     break Err(e);
@@ -469,7 +498,7 @@ fn one(mut request: HttpRequest<'_>, exchange: &mut dyn HttpExchange) -> Result<
             Event::Head(h) => {
                 // (what was sent of the body before the answer came: told first)
                 if has_body {
-                    progress.read(&task, exchange, &mut started);
+                    progress.answered(&task, h.status, exchange, &mut started);
                 }
                 started = true;
                 wanted = exchange.on_head(&h) && !has_no_body(&request.method, h.status);

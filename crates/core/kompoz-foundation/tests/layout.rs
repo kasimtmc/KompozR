@@ -441,6 +441,20 @@ fn arrangements_compare_by_how_they_were_made() {
     assert_ne!(HorizontalArrangement::Center, AbsoluteArrangement::Center);
     assert_eq!(format!("{:?}", HorizontalArrangement::SpaceAround), "Arrangement#SpaceAround");
     assert_eq!(format!("{:?}", AbsoluteArrangement::Left), "AbsoluteArrangement#Left");
+    // A spaced one: its space as Kotlin writes a Dp, its alignment's text (biases as Kotlin writes a Float).
+    assert_eq!(
+        format!("{:?}", HorizontalArrangement::spaced_by(8.dp())),
+        "Arrangement#spacedAligned(8.0.dp, Horizontal(bias=-1.0))"
+    );
+    assert_eq!(
+        format!("{:?}", AbsoluteArrangement::spaced_by::<Horizontal>(4.dp())),
+        "AbsoluteArrangement#spacedAligned(4.0.dp, null)"
+    );
+    assert_eq!(
+        format!("{:?}", VerticalArrangement::spaced_by_aligned(2.5.dp(), Alignment::Bottom)),
+        // (a vertical one doesn't mirror: Compose's text names it Absolute)
+        "AbsoluteArrangement#spacedAligned(2.5.dp, Vertical(bias=1.0))"
+    );
 }
 
 fn a_row_arranges_its_children_and_mirrors_right_to_left() {

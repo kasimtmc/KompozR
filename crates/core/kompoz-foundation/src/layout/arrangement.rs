@@ -16,6 +16,7 @@
 
 use super::{round, same_dp};
 use kompoz_graphics::{Density, Dp, LayoutDirection};
+use kompoz_runtime::kt::KtToString;
 use kompoz_ui::{Alignment, HorizontalAlignment, VerticalAlignment};
 use std::fmt;
 use std::marker::PhantomData;
@@ -112,10 +113,20 @@ enum Kind {
 
 /// Where a spaced arrangement puts its children's group in the space they leave (Compose's
 /// SpacingAlignmentCalculator).
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq)]
 pub enum SpacingAlignment {
     Horizontal(HorizontalAlignment),
     Vertical(VerticalAlignment),
+}
+
+/// The alignment's own text (`Horizontal(bias=-1.0)`): Compose's is a lambda's, of no text of its own.
+impl fmt::Debug for SpacingAlignment {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            SpacingAlignment::Horizontal(a) => a.fmt(f),
+            SpacingAlignment::Vertical(a) => a.fmt(f),
+        }
+    }
 }
 
 impl SpacingAlignment {
@@ -362,7 +373,8 @@ impl<A: ArrangementAxis> PartialEq for Arrangement<A> {
 }
 
 impl<A: ArrangementAxis> fmt::Debug for Arrangement<A> {
-    /// Compose's toString.
+    /// Compose's toString: `Arrangement#spacedAligned(8.0.dp, Horizontal(bias=-1.0))` for a spaced one, its space as
+    /// Kotlin writes a `Dp` and its alignment's text (`null` for none).
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         let name = match &self.kind {
             Kind::Start => "Arrangement#Start",
@@ -381,9 +393,15 @@ impl<A: ArrangementAxis> fmt::Debug for Arrangement<A> {
             Kind::AbsoluteSpaceAround => "AbsoluteArrangement#SpaceAround",
             Kind::SpacedAligned { space, rtl_mirror, alignment } => {
                 let prefix = if *rtl_mirror { "" } else { "Absolute" };
-                return write!(f, "{prefix}Arrangement#spacedAligned({space:?}, {alignment:?})");
+                let space = space.kt_to_string();
+                return match alignment {
+                    Some(a) => write!(f, "{prefix}Arrangement#spacedAligned({space}, {a:?})"),
+                    None => write!(f, "{prefix}Arrangement#spacedAligned({space}, null)"),
+                };
             }
-            Kind::Custom { spacing, .. } => return write!(f, "Arrangement(custom, spacing = {spacing:?})"),
+            Kind::Custom { spacing, .. } => {
+                return write!(f, "Arrangement(custom, spacing = {})", spacing.kt_to_string());
+            }
         };
         f.write_str(name)
     }

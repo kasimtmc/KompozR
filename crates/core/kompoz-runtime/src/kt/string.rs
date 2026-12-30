@@ -394,10 +394,11 @@ fn parse_hex_float(hex: &str, single: bool) -> Option<f64> {
     if exponent_digits.is_empty() || !exponent_digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    // (an exponent past a million is past any double's range either way: capped, it reads the same)
+    // (capped at 2^50: the digits move the value by 4 bits each, and no text has 2^47 of them, so an exponent past
+    // the cap is past any double's range whatever the digits are: capped, it reads the same)
     let mut binary_exponent: i64 = 0;
     for b in exponent_digits.bytes() {
-        binary_exponent = (binary_exponent * 10 + i64::from(b - b'0')).min(1 << 20);
+        binary_exponent = (binary_exponent * 10 + i64::from(b - b'0')).min(1 << 50);
     }
     if exponent.starts_with('-') {
         binary_exponent = -binary_exponent;
