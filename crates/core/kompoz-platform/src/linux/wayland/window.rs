@@ -269,6 +269,9 @@ impl WaylandPlatform {
         self.win.popup = app.popup;
         self.win.layer = app.layer;
         self.win.backdrop = app.backdrop;
+        self.win.minimizable = app.minimizable;
+        self.win.maximizable = app.maximizable;
+        self.win.foreign_parent = app.foreign_parent.clone();
         self.win.pip = app.picture_in_picture;
         self.win.layer_drag = None;
         self.win.minimized = false; // (stage 19: a window opened again — picture-in-picture's — as it is asked)
@@ -351,6 +354,8 @@ impl WaylandPlatform {
         }
         // Exported (xdg-foreign) for the desktop portal's dialogs to be this window's own: over it, modal.
         let exported = g.exporter.as_ref().and_then(|e| e.export_toplevel(&surface));
+        // (stage 20) The child of another app's window (a portal's dialog), before it first shows: placed over it.
+        let imported = self.import_foreign_parent(&surface);
         surface.commit();
         self.win.window = Some(Window {
             icon: None,
@@ -360,6 +365,7 @@ impl WaylandPlatform {
             frame_callback: None,
             inhibitor: None,
             exported,
+            imported,
             blur: None,
             blur_applied: None,
             role: Role::Toplevel { decoration, toplevel, xdg_surface },
@@ -444,6 +450,7 @@ impl WaylandPlatform {
             frame_callback: None,
             inhibitor: None,
             exported: None,
+            imported: None,
             blur: None,
             blur_applied: None,
             role: Role::Layer(layer),
@@ -884,7 +891,54 @@ impl WaylandPlatform {
     /// The title bar KompozR draws: its buttons as the desktop lays them out, those the window manager does,
     /// maximized or not.
     pub(super) fn title_bar(&self) -> TitleBar {
-        self.desktop.title_bar(self.win.state.maximized, self.win.can_minimize, self.win.can_maximize)
+        let (minimize, maximize) =
+            (self.win.can_minimize && self.win.minimizable, self.win.can_maximize && self.win.maximizable);
+        self.desktop.title_bar(self.win.state.maximized, minimize, maximize)
+    }
+
+    /// (stage 20) The window's foreign parent (`WindowSpec::foreign_parent`) imported and made the parent of its
+    /// toplevel's `surface` (xdg-foreign v2): none where it has none, it is an X11 window, or the compositor has no
+    /// importer (told once). A handle the compositor doesn't know comes back destroyed
+    /// ([`foreign_parent_gone`](Self::foreign_parent_gone)).
+    pub(super) fn import_foreign_parent(&self, surface: &WlSurface) -> Option<ZxdgImportedV2> {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static NOT_WAYLAND: AtomicBool = AtomicBool::new(false);
+        static NO_IMPORTER: AtomicBool = AtomicBool::new(false);
+        let parent = self.win.foreign_parent.as_ref()?;
+        let kompoz_ui::window::ForeignParent::Wayland(handle) = parent else {
+            if !NOT_WAYLAND.swap(true, Ordering::Relaxed) {
+                crate::system::log(&format!(
+                    "kompoz: Wayland: '{parent}' isn't a Wayland window: the window opens unparented"
+                ));
+            }
+            return None;
+        };
+        let Some(importer) = &self.globals.importer else {
+            if !NO_IMPORTER.swap(true, Ordering::Relaxed) {
+                crate::system::log(
+                    "kompoz: Wayland: the compositor has no zxdg_importer_v2: the window opens unparented",
+                );
+            }
+            return None;
+        };
+        let imported = importer.import_toplevel(handle)?;
+        imported.set_parent_of(surface);
+        Some(imported)
+    }
+
+    /// (stage 20) The window's foreign parent went (`zxdg_imported_v2.destroyed`: its app closed or unexported it,
+    /// or the compositor didn't know its handle): the imported object destroyed, the window kept, unparented.
+    pub(super) fn foreign_parent_gone(&mut self) {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static TOLD: AtomicBool = AtomicBool::new(false);
+        if let Some(w) = &mut self.win.window {
+            w.imported = None;
+        }
+        if !TOLD.swap(true, Ordering::Relaxed) {
+            crate::system::log(
+                "kompoz: Wayland: a window's foreign parent is gone (or its handle unknown): the window stays, unparented",
+            );
+        }
     }
 
     /// What KompozR's title bar asks of the window: moved by the press it was dragged with,

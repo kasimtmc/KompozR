@@ -20,8 +20,8 @@ use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::PlatformCallbacks;
 use kompoz_ui::window::{
-    LayerAnchor, LayerKeyboard, LayerLevel, MenuItemKind, MenuItemPlacement, MenuItemRole, WindowBackdrop, WindowId,
-    WindowLayer, WindowPlacement, WindowPopup,
+    ForeignParent, LayerAnchor, LayerKeyboard, LayerLevel, MenuItemKind, MenuItemPlacement, MenuItemRole,
+    WindowBackdrop, WindowId, WindowLayer, WindowPlacement, WindowPopup,
 };
 use std::rc::Rc;
 
@@ -78,6 +78,17 @@ pub struct WindowSpec {
     /// (stage 20) What the system draws behind the window (`Window`'s `backdrop`, KompozR's; none where it isn't
     /// `transparent`), applied as it opens; changed later by [`Platform::set_backdrop`].
     pub backdrop: WindowBackdrop,
+    /// (stage 20, KompozR's own) Whether the user minimizes it (a Minimize button, the window manager's own ways): false
+    /// for a dialog's Close alone (`Window(minimizable = false)`). Applied as it opens; changed later by
+    /// [`Platform::set_window_buttons`].
+    pub minimizable: bool,
+    /// (stage 20, KompozR's own) Whether the user maximizes it (a Maximize button, the title bar's double click, the
+    /// window manager's own ways), as `minimizable`.
+    pub maximizable: bool,
+    /// (stage 20, KompozR's own) The window of another process's it opens over as its child (`Window(foreign_parent)`:
+    /// a desktop portal's dialog's parent): applied as it opens, before it is shown; changed later by
+    /// [`Platform::set_foreign_parent`]. Only a toplevel's (none for a popup or a layer).
+    pub foreign_parent: Option<ForeignParent>,
 }
 
 /// A layer window's anchor as the platform places it: an edge or corner of the screen, never a side named by the
@@ -292,6 +303,9 @@ impl WindowSpec {
             app_title: title.to_string(),
             picture_in_picture: None,
             backdrop: WindowBackdrop::None,
+            minimizable: true,
+            maximizable: true,
+            foreign_parent: None,
         }
     }
 }
@@ -680,6 +694,19 @@ pub trait Platform {
     /// Kept above the others.
     fn set_always_on_top(&mut self, on_top: bool) {
         let _ = on_top;
+    }
+    /// (stage 20) Whether the user minimizes and maximizes it ([`WindowSpec::minimizable`], `maximizable`): the
+    /// buttons of the frame the system draws, and what its window manager does on the user's request, where the
+    /// platform can say (the title bar KompozR draws follows the app core's [`Platform::window_capabilities`] and
+    /// these together).
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        let _ = (minimizable, maximizable);
+    }
+    /// (stage 20) The window of another process's it is the child of ([`WindowSpec::foreign_parent`]; none: no
+    /// parent), where the platform has such parents (Wayland's xdg-foreign, X11's `WM_TRANSIENT_FOR`). One it can't
+    /// use leaves the window unparented.
+    fn set_foreign_parent(&mut self, parent: Option<&ForeignParent>) {
+        let _ = parent;
     }
     /// A layer window ([`WindowSpec::layer`]) placed again as `layer` says, the window kept: its anchor resolved anew
     /// as its content's layout direction changed (Wayland's anchor set and committed, X11's place and strut, Windows'

@@ -1615,9 +1615,10 @@ impl Hwnd {
     }
 
     /// Its system menu shown at (x, y) on the screen, its items as the window is (Restore while maximized or
-    /// minimized, Move and Size while floating, Size and Maximize while resizable, Close the default), and the command
-    /// picked carried out (posted as WM_SYSCOMMAND, as Windows' own menu does). Modal (its own loop) until done.
-    pub fn show_system_menu(self, x: i32, y: i32, resizable: bool) {
+    /// minimized, Move and Size while floating, Size while resizable, Minimize while `minimizable`, Maximize while
+    /// `maximizable`, Close the default), and the command picked carried out (posted as WM_SYSCOMMAND, as Windows' own
+    /// menu does). Modal (its own loop) until done.
+    pub fn show_system_menu(self, x: i32, y: i32, resizable: bool, minimizable: bool, maximizable: bool) {
         use ::windows::Win32::UI::WindowsAndMessaging as w;
         let (maximized, minimized) = (self.is_maximized(), self.is_minimized());
         let floating = !maximized && !minimized;
@@ -1632,8 +1633,8 @@ impl Hwnd {
             let _ = w::EnableMenuItem(menu, w::SC_RESTORE, w::MF_BYCOMMAND | state(!floating));
             let _ = w::EnableMenuItem(menu, w::SC_MOVE, w::MF_BYCOMMAND | state(floating));
             let _ = w::EnableMenuItem(menu, w::SC_SIZE, w::MF_BYCOMMAND | state(floating && resizable));
-            let _ = w::EnableMenuItem(menu, w::SC_MINIMIZE, w::MF_BYCOMMAND | state(!minimized));
-            let _ = w::EnableMenuItem(menu, w::SC_MAXIMIZE, w::MF_BYCOMMAND | state(!maximized && resizable));
+            let _ = w::EnableMenuItem(menu, w::SC_MINIMIZE, w::MF_BYCOMMAND | state(!minimized && minimizable));
+            let _ = w::EnableMenuItem(menu, w::SC_MAXIMIZE, w::MF_BYCOMMAND | state(!maximized && maximizable));
             let _ = w::EnableMenuItem(menu, w::SC_CLOSE, w::MF_BYCOMMAND | w::MF_ENABLED);
             let _ = w::SetMenuDefaultItem(menu, w::SC_CLOSE, 0);
             let flags = w::TPM_RETURNCMD | w::TPM_LEFTALIGN | w::TPM_TOPALIGN | w::TPM_RIGHTBUTTON;

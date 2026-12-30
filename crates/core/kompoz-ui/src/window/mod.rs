@@ -28,7 +28,9 @@
 //! (`Window(backdrop = WindowBackdrop.Blur)`: [`backdrop`], KompozR's); an undecorated window's own frame — rounded
 //! corners, a shadow, a backdrop and the band resizing it as one value (`Window(frameStyle =
 //! WindowFrameStyle(…))`: [`frame_style`], KompozR's); a window's own frame and title bar where the desktop asks
-//! apps for one, the Yurt desktop's (`Window(ownFrame = true)`: [`own_frame`], KompozR's).
+//! apps for one, the Yurt desktop's (`Window(ownFrame = true)`: [`own_frame`], KompozR's); a window opened over another
+//! process's, a desktop portal's dialog over the app that asked for it (`Window(foreignParent =
+//! ForeignParent.parse(parentWindow))`: [`foreign_parent`], KompozR's).
 
 pub mod app_icon;
 pub mod application;
@@ -36,6 +38,7 @@ pub mod backdrop;
 pub mod chrome;
 mod desktop_popup;
 mod dialog;
+pub mod foreign_parent;
 pub mod frame_style;
 pub mod fullscreen;
 pub mod menu;
@@ -67,6 +70,7 @@ pub use desktop_popup::{
     remember_popup_position_provider_at_position,
 };
 pub use dialog::{Dialog, DialogProperties};
+pub use foreign_parent::ForeignParent;
 pub use frame_style::WindowFrameStyle;
 pub use fullscreen::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
 pub use own_frame::{

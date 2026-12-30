@@ -2,7 +2,9 @@
 //! window of its own as it is composed and closes as it leaves, its content drawn with the caller's locals; scripts
 //! reach it by its title ("@Title: command"); the user closing it is its `on_close_request` (the main window's ends
 //! the app); its state is followed both ways (size, minimized, placement, position, to the front); hidden, its
-//! composition and state stay; `application { }` ends with `exit_application` or with its last window; an app of
+//! composition and state stay; `application { }` ends with `exit_application` or with its last window — (stage 20)
+//! once its effects' coroutines are done too: a desktop portal's backend opening and closing windows at run time,
+//! running on with none open —; an app of
 //! windows' script quits after its windows ran what it handed them; (stage 20) a transparent window's backdrop given to
 //! the platform, what its content reads of it following the platform (stage 20 WP4c: the tray icon's tests are
 //! kompoz-tray's). One device-holding test after another
@@ -408,6 +410,105 @@ fn an_application_ends_with_exit_or_its_last_window() {
     let after = dir.join("after.png");
     run(content, &format!("wait 3; @Last: window close; wait 10; shot {}; quit", after.display()), &[]);
     assert!(!open.peek());
+}
+
+/// (stage 20) A desktop portal's backend's windows: one per request open (`requests`' numbers), a dialog's (Close
+/// alone, the calling app's X11 window its parent), each taken out by its close request.
+#[kompozable]
+fn PortalRequests(requests: MutableState<Vec<u32>>) {
+    for n in requests.get() {
+        let r = requests.clone();
+        key(&n, move || {
+            let r = r.clone();
+            Window(
+                on_close_request = move || r.update(|v| v.retain(|&m| m != n)),
+                title = format!("Request {n}"),
+                state = remember_window_state(size = DpSize(Dp(40.0), Dp(30.0))),
+                minimizable = false,
+                maximizable = false,
+                foreign_parent = ForeignParent::parse(&format!("x11:{:x}", 0x400000 + n)),
+                content = |_: &FrameWindowScope| Second(Color::Green),
+            );
+        });
+    }
+}
+
+/// (stage 20) `application { }` as a desktop portal's backend: no window as it starts, its `LaunchedEffect` (serving
+/// the portal) keeping it running (Compose Desktop's active composition); windows opened and closed at run time, two
+/// at once, one closed by the user (its close request), one by the app, none open for a while (the app going on), one
+/// opened after all had closed; the effect done, the app ends by itself. The windows opened as their `Window` says:
+/// Close alone, their foreign parent.
+fn a_portal_backend_opens_and_closes_windows_and_lives_on_with_none() {
+    let platform = HeadlessPlatform::new();
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let seen: Seen = Rc::default();
+    let (s, sh, q) = (seen.clone(), shared.clone(), queue.clone());
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let (s, sh, q) = (s.clone(), sh.clone(), q.clone());
+        kompozable_block!({
+            let requests = remember(|| mutable_state_of(Vec::<u32>::new()));
+            PortalRequests(requests.clone());
+            let (s, sh, q, r) = (s.clone(), sh.clone(), q.clone(), requests.clone());
+            LaunchedEffect((), async move {
+                let open = |sh: &HeadlessShared| -> Vec<String> {
+                    sh.windows().values().map(|w| w.title.clone()).collect::<Vec<_>>()
+                };
+                // (what the platform shows, waited for: up to 20 s, lavapipe's devices made one by one)
+                let until = |want: Vec<&'static str>| {
+                    let sh = sh.clone();
+                    async move {
+                        for _ in 0..1000 {
+                            if open(&sh) == want {
+                                return true;
+                            }
+                            delay_ms(20).await;
+                        }
+                        false
+                    }
+                };
+                let note = |s: &Seen, what: String| s.borrow_mut().push(what);
+                delay_ms(200).await;
+                note(&s, format!("none: {:?}", open(&sh)));
+                r.update(|v| v.extend([1, 2]));
+                note(&s, format!("two: {}", until(vec!["Request 1", "Request 2"]).await));
+                if let Some(w) = sh.window_titled("Request 2") {
+                    note(&s, format!("{} {} {:?}", w.minimizable, w.maximizable, w.foreign_parent));
+                }
+                // (the user closes the first: its close request)
+                let first = sh.windows().iter().find(|(_, w)| w.title == "Request 1").map(|(id, _)| *id);
+                if let Some(id) = first {
+                    q.post_to(id, Event::CloseRequest);
+                }
+                note(&s, format!("closed by the user: {}", until(vec!["Request 2"]).await));
+                r.update(|v| v.clear());
+                note(&s, format!("closed by the app: {}", until(vec![]).await));
+                delay_ms(300).await;
+                note(&s, format!("still going: {:?}", open(&sh)));
+                r.update(|v| v.push(3));
+                note(&s, format!("another: {}", until(vec!["Request 3"]).await));
+                r.update(|v| v.clear());
+                note(&s, format!("none again: {}", until(vec![]).await));
+            });
+        });
+    }));
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start(), "the app starts");
+    run_windows(&mut windows, &queue);
+    drop(windows);
+    assert_eq!(
+        *seen.borrow(),
+        [
+            "none: []",
+            "two: true",
+            "false false Some(X11(4194306))",
+            "closed by the user: true",
+            "closed by the app: true",
+            "still going: []",
+            "another: true",
+            "none again: true",
+        ],
+        "the app ran through its effect, then ended by itself"
+    );
 }
 
 /// (stage 20) `application { }` with no window open (kept running as a tray icon keeps it): its `LocalClipboard` is
@@ -1295,6 +1396,10 @@ fn main() {
         ("the_windows_state_is_followed_both_ways", the_windows_state_is_followed_both_ways),
         ("a_hidden_window_keeps_its_composition", a_hidden_window_keeps_its_composition),
         ("an_application_ends_with_exit_or_its_last_window", an_application_ends_with_exit_or_its_last_window),
+        (
+            "a_portal_backend_opens_and_closes_windows_and_lives_on_with_none",
+            a_portal_backend_opens_and_closes_windows_and_lives_on_with_none,
+        ),
         ("a_secure_window_and_those_it_opened", a_secure_window_and_those_it_opened),
         ("a_window_in_a_window_opens_too", a_window_in_a_window_opens_too),
         ("an_application_copies_with_no_window_open", an_application_copies_with_no_window_open),

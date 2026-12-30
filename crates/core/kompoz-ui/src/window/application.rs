@@ -25,6 +25,7 @@
 //! On Android and the web, which give an app one window, a `Window` isn't shown (the platforms report one window).
 
 use super::backdrop::WindowBackdrop;
+use super::foreign_parent::ForeignParent;
 use super::frame_style::WindowFrameStyle;
 use super::menu::{MenuBarScope, MenuItem, MenuItemKind, item_at, same_items, shortcut_item};
 use crate::alignment::Alignment;
@@ -492,6 +493,16 @@ pub struct WindowProperties {
     /// its `Window` asked for it and the desktop wants it (or it is forced). Then `undecorated` and `transparent` are
     /// set, its corners and shadow the own frame's where its parameters give none.
     pub own_frame: bool,
+    /// (stage 20, KompozR's own) Whether the window shows a Minimize button and the window manager minimizes it on
+    /// the user's request (`Window(minimizable = false)`: a dialog's). The app's own `WindowState` still minimizes it.
+    pub minimizable: bool,
+    /// (stage 20, KompozR's own) Whether the window shows a Maximize button, and its title bar's double click and the
+    /// window manager maximize it on the user's request (`Window(maximizable = false)`: a dialog's). The app's own
+    /// `WindowState` still maximizes it.
+    pub maximizable: bool,
+    /// (stage 20, KompozR's own) The window of another process's it opens over, as its child ([`ForeignParent`]: a
+    /// desktop portal's dialog's parent; none: a window of its own).
+    pub foreign_parent: Option<ForeignParent>,
 }
 
 impl PartialEq for WindowProperties {
@@ -517,6 +528,9 @@ impl PartialEq for WindowProperties {
             && self.layer == o.layer
             && self.backdrop == o.backdrop
             && self.own_frame == o.own_frame
+            && self.minimizable == o.minimizable
+            && self.maximizable == o.maximizable
+            && self.foreign_parent == o.foreign_parent
     }
 }
 
@@ -539,6 +553,9 @@ impl fmt::Debug for WindowProperties {
             .field("layer", &self.layer)
             .field("backdrop", &self.backdrop)
             .field("own_frame", &self.own_frame)
+            .field("minimizable", &self.minimizable)
+            .field("maximizable", &self.maximizable)
+            .field("foreign_parent", &self.foreign_parent)
             .finish()
     }
 }
@@ -562,6 +579,9 @@ impl Default for WindowProperties {
             layer: None,
             backdrop: WindowBackdrop::None,
             own_frame: false,
+            minimizable: true,
+            maximizable: true,
+            foreign_parent: None,
         }
     }
 }
@@ -1006,6 +1026,17 @@ pub fn window_layout_direction(locals: &KompozitionLocalContext, system: LayoutD
 /// part of the glass, Minimize, Maximize and Close at its end — Close its `on_close_request`); elsewhere nothing
 /// changes. Not for a `popup` or a `layer` (ignored there). The frame is drawn by the window-frame library
 /// (`kompoz-window-frame`, feature `window-frame` of `kompoz`): without it nothing changes either.
+/// (stage 20) `minimizable` and `maximizable` (KompozR's) leave the Minimize and the Maximize button out of the
+/// window's title bar — both false, a dialog's: Close alone —, and the window manager doesn't minimize or maximize it
+/// on the user's request (a title bar's double click, a shortcut, a snap); the app's own `state` still does. Every
+/// frame KompozR draws follows them (its own frame's bar, Wayland's and Windows' title bars of its own), and the
+/// system's frame where it can: X11's Motif hints (the window manager's buttons and functions), Windows'
+/// `WS_MINIMIZEBOX` and `WS_MAXIMIZEBOX`, macOS's miniaturizable style and zoom button; a Wayland compositor's own
+/// frame (xdg-decoration's server side) has no way to be told and keeps its buttons.
+/// (stage 20) `foreign_parent` (KompozR's) opens the window over a window of another process's, as its child: a
+/// desktop portal's dialog over the app that asked for it ([`ForeignParent`]: `ForeignParent::parse` of the portal's
+/// `parent_window`; Wayland's xdg-foreign, X11's `WM_TRANSIENT_FOR`; elsewhere ignored). A parent the platform can't
+/// use, or one that goes, leaves the window unparented, open. Not for a `popup` or a `layer` (ignored there).
 /// `on_preview_key_event` and `on_key_event` see the window's keys before and after its focused path. Its menu bar:
 /// [`FrameWindowScope::MenuBar`].
 #[kompozable]
@@ -1028,6 +1059,9 @@ pub fn Window(
     #[default(WindowBackdrop::None)] backdrop: WindowBackdrop,
     #[default(WindowFrameStyle::None)] frame_style: WindowFrameStyle,
     #[default(false)] own_frame: bool,
+    #[default(true)] minimizable: bool,
+    #[default(true)] maximizable: bool,
+    #[default(None)] foreign_parent: Option<ForeignParent>,
     #[default(|_: &KeyEvent| false)] on_preview_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     #[default(|_: &KeyEvent| false)] on_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     content: impl Fn(&FrameWindowScope) + 'static,
@@ -1039,6 +1073,8 @@ pub fn Window(
     let own_frame = own_frame && popup.is_none() && layer.is_none() && super::own_frame::own_frame_wanted_here();
     let (undecorated, transparent, corner_radius, shadow) =
         own_frame_applied(own_frame, undecorated, transparent, corner_radius, shadow);
+    // (stage 20) A foreign parent is a window's of its own: none for a popup or a layer.
+    let foreign_parent = foreign_parent.filter(|_| popup.is_none() && layer.is_none());
     let properties = WindowProperties {
         title,
         visible,
@@ -1056,6 +1092,9 @@ pub fn Window(
         layer,
         backdrop,
         own_frame,
+        minimizable,
+        maximizable,
+        foreign_parent,
     };
     let content: WindowContent = Rc::new(content);
     let locals = current_kompozition_local_context();

@@ -113,10 +113,12 @@ pub const MOD4_MASK: c_uint = 1 << 6;
 pub const XA_ATOM: Atom = 4;
 pub const XA_CARDINAL: Atom = 6;
 pub const XA_STRING: Atom = 31;
+pub const XA_WINDOW: Atom = 33;
 pub const XA_WM_NAME: Atom = 39;
 pub const XA_WM_HINTS: Atom = 35;
 pub const XA_WM_NORMAL_HINTS: Atom = 40;
 pub const XA_WM_SIZE_HINTS: Atom = 41;
+pub const XA_WM_TRANSIENT_FOR: Atom = 68;
 
 // Window creation.
 const CW_BACK_PIXEL: c_ulong = 1 << 1;

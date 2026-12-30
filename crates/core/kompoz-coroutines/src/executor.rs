@@ -791,6 +791,11 @@ impl ScopeState {
         self.jobs.borrow().is_empty()
     }
 
+    /// (stage 20) Whether a coroutine of its is running: launched, not done, not waiting to be started (`LAZY`).
+    pub(crate) fn has_active_job(&self) -> bool {
+        self.jobs.borrow().iter().any(|j| !j.done.get() && !j.lazy.get())
+    }
+
     pub(crate) fn set_when_empty(&self, waker: Waker) {
         *self.when_empty.borrow_mut() = Some(waker);
     }

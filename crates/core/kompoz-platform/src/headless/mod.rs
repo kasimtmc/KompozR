@@ -17,7 +17,7 @@
 
 use crate::app::{
     AppConfig, AppContent, AppCore, AppWindows, Event, LayerSpec, MenuBarShown, Metrics, Platform, TrayImage,
-    TrayMenuItem, WindowSpec,
+    TrayMenuItem, WindowAction, WindowSpec,
 };
 use crate::system::{log, preferred_language};
 use kompoz_gpu::device::{Backend, NATIVE_BACKEND, SharedSize, Surface};
@@ -28,7 +28,7 @@ use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{ForeignParent, WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::process::ExitCode;
@@ -162,6 +162,13 @@ pub struct HeadlessWindow {
     pub corner_radius: kompoz_graphics::Dp,
     pub shadow: Option<kompoz_graphics::ShapeShadow>,
     pub resize_band: bool,
+    /// (stage 20) Whether the user minimizes and maximizes it (`Window(minimizable, maximizable)`), as the platform
+    /// was last given them.
+    pub minimizable: bool,
+    pub maximizable: bool,
+    /// (stage 20) The window of another process's it is the child of (`Window(foreign_parent)`), as the platform was
+    /// last given it.
+    pub foreign_parent: Option<ForeignParent>,
 }
 
 /// (stage 20) A context menu of the platform's own as a headless window shows it: its number, anchor (points),
@@ -193,9 +200,17 @@ pub struct HeadlessShared {
     blurs: Cell<bool>,
     /// (stage 20) The text actions run (`KOMPOZ_HEADLESS_PROCESS_TEXT`'s): window, number, component, text, editable.
     processed: RefCell<Vec<(WindowId, u64, String, String, bool)>>,
+    /// (stage 20) What the windows' title bars asked of them (`Platform::window_action`), in order.
+    window_actions: RefCell<Vec<(WindowId, WindowAction)>>,
 }
 
 impl HeadlessShared {
+    /// (stage 20) What the windows' title bars and draggable areas asked of them since the last call
+    /// (`Platform::window_action`: what the app core let through), in order.
+    pub fn take_window_actions(&self) -> Vec<(WindowId, WindowAction)> {
+        std::mem::take(&mut *self.window_actions.borrow_mut())
+    }
+
     /// The clock stopped where it is: the windows' time moves only as [`advance_clock`](Self::advance_clock) says
     /// (a test whose steps would otherwise take real time it checks).
     pub fn hold_clock(&self) {
@@ -481,6 +496,9 @@ impl Platform for HeadlessPlatform {
                 corner_radius: window.corner_radius,
                 shadow: window.shadow.clone(),
                 resize_band: window.resize_band,
+                minimizable: window.minimizable,
+                maximizable: window.maximizable,
+                foreign_parent: window.foreign_parent.clone(),
             },
         );
         let drawable = self.size.clone();
@@ -619,6 +637,19 @@ impl Platform for HeadlessPlatform {
 
     fn set_always_on_top(&mut self, on_top: bool) {
         self.with_window(|w| w.always_on_top = on_top);
+    }
+
+    /// (stage 20) Kept for a test ([`HeadlessShared::take_window_actions`]); nothing done.
+    fn window_action(&mut self, action: WindowAction, _x: f32, _y: f32) {
+        self.shared.window_actions.borrow_mut().push((self.window, action));
+    }
+
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        self.with_window(|w| (w.minimizable, w.maximizable) = (minimizable, maximizable));
+    }
+
+    fn set_foreign_parent(&mut self, parent: Option<&ForeignParent>) {
+        self.with_window(|w| w.foreign_parent = parent.cloned());
     }
 
     /// Kept for a test ([`HeadlessWindow::layer`], counted in `layer_placed`), for a window opened as a layer.

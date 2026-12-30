@@ -126,7 +126,8 @@ struct Inner {
 }
 
 /// What a window's own frame is now ([`LocalWindowFrame`]): whether it is drawn, whether its title bar is shown and
-/// how tall it is, and what the bar shows (the window's maximized state, the buttons the window manager has). Each a state, read as any state (a read recomposes as it changes). Clones are the same
+/// how tall it is, and what the bar shows (the window's maximized state, the buttons the window asks for and the
+/// window manager has). Each a state, read as any state (a read recomposes as it changes). Clones are the same
 /// window's.
 ///
 /// Kotlin: `WindowFrameInfo`
@@ -176,16 +177,17 @@ impl WindowFrameInfo {
         self.0.placement.get() == WindowPlacement::Maximized
     }
 
-    /// Whether the window manager minimizes the window (Wayland's `xdg_toplevel.wm_capabilities`, where the
-    /// compositor tells it; else true): the bar's Minimize shown only then.
+    /// Whether the window is minimized from its bar: the window asks for it (`Window(minimizable)`, true unless it
+    /// says otherwise) and the window manager minimizes it (Wayland's `xdg_toplevel.wm_capabilities`, where the
+    /// compositor tells it; else true). The bar's Minimize shown only then.
     ///
     /// Kotlin: `canMinimize`
     pub fn can_minimize(&self) -> bool {
         self.0.can_minimize.get()
     }
 
-    /// Whether the window manager maximizes the window (as [`can_minimize`](Self::can_minimize)): the bar's Maximize
-    /// shown, and its double click maximizing, only then.
+    /// Whether the window is maximized from its bar (`Window(maximizable)` and the window manager, as
+    /// [`can_minimize`](Self::can_minimize)): the bar's Maximize shown, and its double click maximizing, only then.
     ///
     /// Kotlin: `canMaximize`
     pub fn can_maximize(&self) -> bool {
