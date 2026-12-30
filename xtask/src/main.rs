@@ -57,7 +57,7 @@
 //!                                build; with `--size` the counter's stripped release binary against its target's
 //!                                budget and tolerance, the build time a failure when its excess is repeated; with
 //!                                `--apk` the counter's release APKs, with Gradle and without (budgets.rs)
-//! cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>]
+//! cargo xtask affected [--base <ref> | --files <path>… | --full [--why <text>]] [--json] [--github-output <file>]
 //!                                change-based CI: the packages a change touches and affects, and the jobs that
 //!                                must run for it, from one table of what each job covers (affected.rs)
 //! cargo xtask components-list [--check]
@@ -79,10 +79,14 @@
 //!                                a package's cargo check with rustc's errors and warnings on its Kotlin's lines
 //!                                (.kr files, kompoz! blocks), rustc's way, the Rust's place a note; kompoz-lsp's
 //!                                mapping, `kompoz-lsp --check` (check.rs)
-//! cargo xtask versions [--check | --set <core|library|crate> <version>]
+//! cargo xtask versions [--check | --set <core|library|crate> <version> | --propose [--base <tag>] [--write]]
 //!                                the packages' versions and what each declares of the core it works with
 //!                                ([package.metadata.kompoz]), the requirements of their dependencies on each other,
-//!                                the tested set and the compatibility matrix, written or checked (versions.rs)
+//!                                the tested set and the compatibility matrix, written or checked (versions.rs); with
+//!                                `--propose` the next release's versions: each unit (the core, each library, each
+//!                                crate of no library, kompoz-lsp) changed since the last release (`--base`) and its
+//!                                semver step from its files and the API checks, set with `--write`
+//!                                (versions/propose.rs)
 //! cargo xtask compat [--list] [--all]
 //!                                the compatibility matrix's pairs built: the releases' packages with the
 //!                                workspace's core and the workspace's with the releases' cores (compat.rs)
@@ -178,12 +182,12 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] [crate…] | cargo xta
                      cargo xtask adaptive-strings [--check] | cargo xtask compose-ui-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
                      showcase-shots compare [--showcase <binary>] [--out <dir>] | cargo xtask showcase-shots reference \
                      [--note <text>] | cargo xtask docs [--check] | cargo xtask features [--check] [--list] [--chunk K/N] | cargo xtask \
-                     budgets [--check | --size [--update] | --apk [--update]] | cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>] | cargo xtask components-list [--check] | cargo xtask catalog [--check] | cargo xtask android-packages [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
+                     budgets [--check | --size [--update] | --apk [--update]] | cargo xtask affected [--base <ref> | --files <path>… | --full [--why <text>]] [--json] [--github-output <file>] | cargo xtask components-list [--check] | cargo xtask catalog [--check] | cargo xtask android-packages [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
                      android for its usage) | cargo xtask web test [--firefox|--webkit] [--gpu] [--release] [apps…] \
                      | cargo xtask tzdata [--check] | cargo xtask cldr-relative-time [--check] | cargo xtask hyphen-patterns [--check | --import <aosp> <hyph-utf8>] | cargo xtask new|package|windows-dist|dev|check|preview|web \
                      build|serve … (the kompoz tool's commands: `kompoz <command> --help`) | cargo xtask tool \
-                     install|test … | cargo xtask versions [--check | --set <what> <version>] | cargo xtask compat \
+                     install|test … | cargo xtask versions [--check | --set <what> <version> | --propose [--base <tag>] [--write]] | cargo xtask compat \
                      [--list] [--all] | cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>] | cargo xtask fuzz list | run … | --check (cargo \
                      xtask fuzz for its usage) | cargo xtask local-tests [tray | webview | gradle]… [--list] | cargo xtask downstream \
                      [--features <a,b,…>] [--keep]";

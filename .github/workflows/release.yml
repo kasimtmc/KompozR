@@ -38,6 +38,10 @@ permissions:
   contents: read
 
 env:
+  # (stage 20) The Rust a release is built with: CI's pins, the toolchain its full run tested (ci.yml's RUST_STABLE and
+  # RUST_NIGHTLY; `cargo xtask affected --check` holds these to them)
+  RUST_STABLE: "1.101.0"
+  RUST_NIGHTLY: nightly-2026-11-13
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -53,7 +57,9 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan on lavapipe, fonts, Flatpak's tools, rpmbuild, libmpv, the desktop files' validators
         run: |
@@ -99,7 +105,9 @@ jobs:
       VULKAN_SDK: "1.4.341.1"
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
       - uses: Swatinem/rust-cache@v2
       - uses: actions/cache@v4
         id: mesa
@@ -157,7 +165,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
       - uses: Swatinem/rust-cache@v2
       # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
       # xtask/kompoz-tool.toml pins.
@@ -183,8 +193,9 @@ jobs:
       CARGO_NDK_VERSION: "4.1.2"
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_STABLE }}
           targets: aarch64-linux-android, x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
       # (Java, Gradle's caches saved from this branch too, Maven Central through Google's mirror, Gradle's retries:
@@ -229,7 +240,9 @@ jobs:
         with:
           toolchain: ${{ env.KOMPOZ_WEB_TOOLCHAIN }}
           components: rust-src
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
       - uses: Swatinem/rust-cache@v2
       # (Chrome's WebGPU on SwiftShader goes through ANGLE's Vulkan: the loader, as the web-gpu job installs it)
       - name: Vulkan's loader for headless Chrome
@@ -263,7 +276,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
       - uses: Swatinem/rust-cache@v2
       # (stage 20) The kompoz tool, which signs and verifies the sums, at the revision xtask/kompoz-tool.toml pins.
       - name: The kompoz tool
@@ -314,6 +329,12 @@ jobs:
             } > "$notes"
             [ "$(wc -m < "$notes")" -le "$limit" ] || { echo "even the headings are too long for a release's body"; exit 1; }
           fi
+          # (stage 20) The tag is the set's number, the core's version; a library has a version of its own, new only
+          # where this release changed it (`cargo xtask versions --propose`): where each package's version is
+          set_url="https://github.com/$GITHUB_REPOSITORY/blob/$TAG/crates/core/kompoz/kompoz-set.txt"
+          catalog_url="https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/catalog.md"
+          printf '\n---\n\nKompozR %s is a set of versions tested together, the core at %s. The version of each library in it is in [kompoz-set.txt](%s) and in [the catalog](%s).\n' \
+            "$version" "$version" "$set_url" "$catalog_url" >> "$notes"
           cat "$notes"
       # (stage 20) SHA256SUMS over every file the release attaches, and its signature by KompozR's release key: the
       # secret only in this step's environment, read by the tool (which never prints it). Without it the step fails:

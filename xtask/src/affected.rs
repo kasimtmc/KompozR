@@ -1,5 +1,6 @@
-//! (stage 20) `cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>]`:
-//! which packages a change touches, which packages that affects, and which of CI's jobs must run for it.
+//! (stage 20) `cargo xtask affected [--base <ref> | --files <path>… | --full [--why <text>]] [--json]
+//! [--github-output <file>]`: which packages a change touches, which packages that affects, and which of CI's jobs
+//! must run for it.
 //!
 //! - The touched files: `--base <ref>`'s (`git diff --name-only` from the merge base of `<ref>` and `HEAD`, the
 //!   working tree's changes and untracked files included), or `--files`' list.
@@ -29,7 +30,15 @@
 //!   - A step over the affected packages on another platform (`$CARGO_ARGS`: [`Covers::Workspace`]) tests them all
 //!     when its job runs.
 //!
-//! On a push to main, a tag and a run by hand (by default) CI asks for `--full`: every job, every package. The output
+//! - A change of the CI's Rust toolchain ([`TOOLCHAIN_PINS`]: ci.yml's `RUST_STABLE`, `RUST_NIGHTLY`, the MSRV and
+//!   the jobs' own nightlies) means everything, said as such (with `--base`: the pins at the merge base against the
+//!   working tree's). `--check` holds every toolchain step of ci.yml and release.yml to those pins
+//!   ([`toolchain_errors`]): `dtolnay/rust-toolchain@master` with `toolchain: ${{ env.<pin> }}`, one nightly
+//!   everywhere, release.yml's pins ci.yml's, xtask's own nightly the same.
+//!
+//! (the user's decision of 2026-12-30) The full CI runs before a release (a run by hand with `selection=full`), on the
+//! weekly schedule, on a tag and on a toolchain change; a branch's run, a pull request's and a push to main's are
+//! their change's. CI asks for `--full --why <text>` then: every job, every package. The output
 //! is text, or JSON (`--json`), and GitHub Actions' outputs (`--github-output "$GITHUB_OUTPUT"`): `full`, `jobs` and
 //! `packages` (JSON arrays: `contains(fromJSON(needs.changes.outputs.jobs), 'linux')`), `cargo-args` (`--workspace`
 //! or `-p a -p b …`) and `cargo-args-no-showcase` (the same without the showcase, which the Windows job tests apart).
@@ -59,6 +68,18 @@ pub(crate) const EVERYTHING: &[&str] = &[
     "clippy.toml",
     ".gitattributes",
 ];
+/// The workflow whose jobs [`JOBS`] are.
+pub(crate) const CI: &str = ".github/workflows/ci.yml";
+/// The release's workflow, built with CI's toolchain.
+const RELEASE: &str = ".github/workflows/release.yml";
+/// The CI's Rust toolchains: ci.yml's environment keys that pin them (its workflow's `RUST_STABLE` and
+/// `RUST_NIGHTLY`, the msrv job's `MSRV` — the workspace's `rust-version`, `cargo xtask msrv --check` —, the api and
+/// web jobs' names of the nightly). A change of one is a change of everything's compiler: the full CI.
+pub(crate) const TOOLCHAIN_PINS: &[&str] =
+    &["RUST_STABLE", "RUST_NIGHTLY", "MSRV", "KOMPOZ_API_TOOLCHAIN", "WEB_NIGHTLY", "KOMPOZ_WEB_TOOLCHAIN"];
+/// The pins that name the one nightly (`RUST_NIGHTLY`'s value).
+const NIGHTLY_PINS: &[&str] = &["RUST_NIGHTLY", "KOMPOZ_API_TOOLCHAIN", "WEB_NIGHTLY", "KOMPOZ_WEB_TOOLCHAIN"];
+
 /// Files outside the packages that only the docs checks read (`cargo xtask docs --check`: the guide's pages and the
 /// READMEs against the guide's examples; `components-list --check`; `catalog --check`, whose chapter links read the
 /// guide's pages), or no check at all but the docs': the root's
@@ -561,6 +582,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let mut files: Option<Vec<String>> = None;
     let mut base = None;
     let mut full = false;
+    let mut why_full = None;
     let mut as_json = false;
     let mut github_output = None;
     let mut times_file = None;
@@ -570,6 +592,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         match *arg {
             "--base" => base = Some(*rest.next().ok_or("affected: --base needs a ref")?),
             "--full" => full = true,
+            "--why" => why_full = Some(*rest.next().ok_or("affected: --why needs a text")?),
             "--check" => return check(root, &Workspace::read(root)?),
             "--json" => as_json = true,
             "--github-output" => github_output = Some(*rest.next().ok_or("affected: --github-output needs a file")?),
@@ -581,7 +604,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
             other => {
                 return Err(format!(
                     "affected: unknown argument {other:?} (usage: cargo xtask affected [--base <ref> | --files \
-                     <path>… | --full] [--json] [--github-output <file>] | cargo xtask affected --check | cargo xtask affected \
+                     <path>… | --full [--why <text>]] [--json] [--github-output <file>] | cargo xtask affected --check | cargo xtask affected \
                      --times <jobs.json> --kind <kind>)"
                 ));
             }
@@ -597,15 +620,31 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     }
     let ws = Workspace::read(root)?;
     let selection = if full {
-        ws.select_full("asked for (--full)")
+        ws.select_full(why_full.unwrap_or("asked for (--full)"))
     } else {
-        let files = match (files, base) {
-            (Some(files), None) => files,
-            (None, Some(base)) => changed_files(root, base)?,
-            (None, None) => changed_files(root, "origin/main")?,
+        if why_full.is_some() {
+            return Err("affected: --why is --full's".into());
+        }
+        let (files, base) = match (files, base) {
+            (Some(files), None) => (files, None),
+            (None, Some(base)) => (changed_files(root, base)?, Some(base)),
+            (None, None) => (changed_files(root, "origin/main")?, Some("origin/main")),
             (Some(_), Some(_)) => return Err("affected: --base or --files, not both".into()),
         };
-        ws.select(&files, &cross_reads(root, &ws))
+        let selection = ws.select(&files, &cross_reads(root, &ws));
+        // (the toolchain's pins at the merge base against the working tree's)
+        let toolchain = match base {
+            Some(base) if files.iter().any(|f| f == CI) => {
+                let old = git_show(root, &merge_base(root, base)?, CI).unwrap_or_default();
+                let new = std::fs::read_to_string(root.join(CI)).map_err(|e| format!("{CI}: {e}"))?;
+                toolchain_change(&old, &new)
+            }
+            _ => None,
+        };
+        match toolchain {
+            Some(why) => Selection { files: selection.files, changed: selection.changed, ..ws.select_full(&why) },
+            None => selection,
+        }
     };
     if let Some(path) = github_output {
         use std::io::Write as _;
@@ -631,20 +670,136 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+fn git(root: &Path, args: &[&str]) -> Result<String, String> {
+    let output = Command::new("git").current_dir(root).args(args).output().map_err(|e| format!("git: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("git {}: {}", args.join(" "), String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The merge base of `base` and `HEAD`.
+fn merge_base(root: &Path, base: &str) -> Result<String, String> {
+    Ok(git(root, &["merge-base", base, "HEAD"])?.trim().to_string())
+}
+
+/// A file as a commit has it (`None` where it hasn't the file).
+fn git_show(root: &Path, commit: &str, file: &str) -> Option<String> {
+    git(root, &["show", &format!("{commit}:{file}")]).ok()
+}
+
 /// The files changed since the merge base of `base` and `HEAD`: committed, in the working tree, untracked.
-fn changed_files(root: &Path, base: &str) -> Result<Vec<String>, String> {
-    let git = |args: &[&str]| -> Result<String, String> {
-        let output = Command::new("git").current_dir(root).args(args).output().map_err(|e| format!("git: {e}"))?;
-        if !output.status.success() {
-            return Err(format!("git {}: {}", args.join(" "), String::from_utf8_lossy(&output.stderr).trim()));
-        }
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-    };
-    let merge_base = git(&["merge-base", base, "HEAD"])?;
+pub(crate) fn changed_files(root: &Path, base: &str) -> Result<Vec<String>, String> {
+    let merge_base = merge_base(root, base)?;
     let mut files: BTreeSet<String> = BTreeSet::new();
-    files.extend(git(&["diff", "--name-only", "--no-renames", merge_base.trim()])?.lines().map(String::from));
-    files.extend(git(&["ls-files", "--others", "--exclude-standard"])?.lines().map(String::from));
+    files.extend(git(root, &["diff", "--name-only", "--no-renames", &merge_base])?.lines().map(String::from));
+    files.extend(git(root, &["ls-files", "--others", "--exclude-standard"])?.lines().map(String::from));
     Ok(files.into_iter().filter(|f| !f.is_empty()).collect())
+}
+
+/// A workflow's toolchain pins ([`TOOLCHAIN_PINS`]): each `<pin>: <value>` line's value (unquoted), every one of a
+/// key in the order written.
+pub(crate) fn toolchain_pins(yaml: &str) -> BTreeMap<&'static str, Vec<String>> {
+    let mut out: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
+    for line in yaml.lines().map(str::trim).filter(|l| !l.starts_with('#')) {
+        for pin in TOOLCHAIN_PINS {
+            if let Some(v) = line.strip_prefix(pin).and_then(|r| r.strip_prefix(':')) {
+                out.entry(pin).or_default().push(v.trim().trim_matches(['"', '\'']).to_string());
+            }
+        }
+    }
+    out
+}
+
+/// What of the toolchain changed from one ci.yml to another: why everything runs, or `None`.
+pub(crate) fn toolchain_change(old: &str, new: &str) -> Option<String> {
+    let (o, n) = (toolchain_pins(old), toolchain_pins(new));
+    let changes: Vec<String> = TOOLCHAIN_PINS
+        .iter()
+        .filter(|p| o.get(*p) != n.get(*p))
+        .map(|p| {
+            let v = |m: &BTreeMap<&str, Vec<String>>| m.get(p).map_or("(none)".to_string(), |v| v.join(", "));
+            format!("{p} {} → {}", v(&o), v(&n))
+        })
+        .collect();
+    (!changes.is_empty()).then(|| format!("the CI's Rust toolchain changed ({CI}: {})", changes.join("; ")))
+}
+
+/// What is wrong with the toolchain steps of ci.yml (`ci`) and release.yml (`release`): each
+/// `dtolnay/rust-toolchain` is `@master` with `toolchain: ${{ env.<pin> }}` of a [`TOOLCHAIN_PINS`] key, each `rustup
+/// default` names `$RUST_STABLE` or `$RUST_NIGHTLY`; the nightly's pins have `RUST_NIGHTLY`'s value, xtask's own
+/// (`nightly`) too; release.yml's pins are ci.yml's.
+pub(crate) fn toolchain_errors(ci: &str, release: &str, nightly: &[(&str, &str)]) -> Vec<String> {
+    let mut errors = Vec::new();
+    let pins = toolchain_pins(ci);
+    for (file, yaml) in [(CI, ci), (RELEASE, release)] {
+        let lines: Vec<&str> = yaml.lines().collect();
+        for (i, line) in lines.iter().enumerate() {
+            let t = line.trim().trim_start_matches("- ");
+            if let Some(r) = t.strip_prefix("uses: dtolnay/rust-toolchain@") {
+                let indent = line.len() - line.trim_start().len();
+                // (its `with:` keys: the lines indented more than the step's)
+                let toolchain = lines[i + 1..]
+                    .iter()
+                    .take_while(|l| l.trim().is_empty() || l.len() - l.trim_start().len() > indent)
+                    .find_map(|l| l.trim().strip_prefix("toolchain:").map(str::trim));
+                let pinned = toolchain
+                    .and_then(|t| t.strip_prefix("${{ env.")?.strip_suffix(" }}"))
+                    .is_some_and(|k| TOOLCHAIN_PINS.contains(&k));
+                if r != "master" || !pinned {
+                    errors.push(format!(
+                        "{file}:{}: a toolchain step isn't pinned (`dtolnay/rust-toolchain@master` with `toolchain: \
+                         ${{{{ env.RUST_STABLE }}}}`, or another of {})",
+                        i + 1,
+                        TOOLCHAIN_PINS.join(", ")
+                    ));
+                }
+            }
+            if t.contains("rustup default") && !t.contains("$RUST_STABLE") && !t.contains("$RUST_NIGHTLY") {
+                errors.push(format!("{file}:{}: `rustup default` of a toolchain not pinned ($RUST_STABLE)", i + 1));
+            }
+        }
+    }
+    let one = |k: &str| pins.get(k).and_then(|v| v.first()).cloned();
+    match one("RUST_STABLE") {
+        None => errors.push(format!("{CI}: no RUST_STABLE (the stable Rust every job builds with)")),
+        Some(v) if !rust_release(&v) => {
+            errors.push(format!("{CI}: RUST_STABLE `{v}` isn't a release (major.minor.patch)"))
+        }
+        Some(_) => {}
+    }
+    let Some(nightly_pin) = one("RUST_NIGHTLY") else {
+        errors.push(format!("{CI}: no RUST_NIGHTLY (the nightly of the web's jobs, the API check and Miri)"));
+        return errors;
+    };
+    for k in NIGHTLY_PINS {
+        for v in pins.get(k).into_iter().flatten().filter(|v| **v != nightly_pin) {
+            errors.push(format!("{CI}: {k} is {v}, RUST_NIGHTLY {nightly_pin}: one nightly"));
+        }
+    }
+    for (what, v) in nightly.iter().filter(|(_, v)| *v != nightly_pin) {
+        errors.push(format!("{what} is {v}, {CI}'s RUST_NIGHTLY {nightly_pin}: one nightly"));
+    }
+    let rpins = toolchain_pins(release);
+    for (k, vs) in &rpins {
+        let want = if NIGHTLY_PINS.contains(k) { Some(nightly_pin.clone()) } else { one(k) };
+        for v in vs.iter().filter(|v| Some(*v) != want.as_ref()) {
+            errors.push(format!(
+                "{RELEASE}: {k} is {v}, {CI}'s {}: a release is built with the CI's toolchain",
+                want.as_deref().unwrap_or("(none)")
+            ));
+        }
+    }
+    for k in ["RUST_STABLE", "RUST_NIGHTLY"].iter().filter(|k| !rpins.contains_key(*k)) {
+        errors.push(format!("{RELEASE}: no {k} (ci.yml's)"));
+    }
+    errors
+}
+
+/// Whether `v` is a Rust release's number (`1.101.0`).
+fn rust_release(v: &str) -> bool {
+    let parts: Vec<&str> = v.split('.').collect();
+    parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Whether `path` (relative, `/`-separated) matches `pattern`: `dir/**` (anything under it), `*.ext` (a file at
@@ -712,7 +867,7 @@ pub(crate) struct Selection {
 }
 
 impl Workspace {
-    fn read(root: &Path) -> Result<Workspace, String> {
+    pub(crate) fn read(root: &Path) -> Result<Workspace, String> {
         let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
         let output = Command::new(cargo)
             .current_dir(root)
@@ -880,7 +1035,7 @@ impl Workspace {
     }
 
     /// The package whose folder holds `file` (the deepest).
-    fn owner(&self, file: &str) -> Option<usize> {
+    pub(crate) fn owner(&self, file: &str) -> Option<usize> {
         self.packages
             .iter()
             .enumerate()
@@ -1416,9 +1571,18 @@ pub(crate) fn step_packages(block: &str, names: &BTreeSet<&str>) -> (BTreeSet<St
 /// back; [`PLATFORMS`] declares at least what the code shows ([`sniff_platforms`]); every job of every workflow
 /// has its time limit ([`timeout_errors`]).
 pub(crate) fn check(root: &Path, ws: &Workspace) -> Result<(), String> {
-    const WORKFLOW: &str = ".github/workflows/ci.yml";
+    const WORKFLOW: &str = CI;
     let mut errors = Vec::new();
     let yaml = std::fs::read_to_string(root.join(WORKFLOW)).map_err(|e| format!("{WORKFLOW}: {e}"))?;
+    let release = std::fs::read_to_string(root.join(RELEASE)).map_err(|e| format!("{RELEASE}: {e}"))?;
+    errors.extend(toolchain_errors(
+        &yaml,
+        &release,
+        &[
+            ("xtask/src/api.rs's TOOLCHAIN", crate::api::TOOLCHAIN),
+            ("xtask/src/web_gpu_test.rs's WEB_NIGHTLY", crate::web_gpu_test::WEB_NIGHTLY),
+        ],
+    ));
     let blocks = workflow_jobs(&yaml);
     for (workflow, text) in workflows(root)? {
         errors.extend(timeout_errors(&workflow, &text));
@@ -1870,5 +2034,65 @@ mod tests {
     fn workflow_jobs_are_read() {
         let yaml = "on:\n  push:\njobs:\n  a:\n    runs-on: x\n  # note\n  b-c:\n    steps:\n      - x:\n";
         assert_eq!(workflow_jobs(yaml).keys().collect::<Vec<_>>(), ["a", "b-c"]);
+    }
+
+    const CI_YAML: &str = "env:\n  RUST_STABLE: \"1.101.0\"\n  RUST_NIGHTLY: nightly-2026-11-13\njobs:\n  a:\n    steps:\n      - uses: dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.RUST_STABLE }}\n          components: clippy\n      - run: cargo test\n  msrv:\n    env:\n      MSRV: \"1.95\"\n    steps:\n      - uses: dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.MSRV }}\n  web:\n    env:\n      WEB_NIGHTLY: nightly-2026-11-13\n";
+    const RELEASE_YAML: &str = "env:\n  RUST_STABLE: \"1.101.0\"\n  RUST_NIGHTLY: nightly-2026-11-13\njobs:\n  a:\n    steps:\n      - uses: dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.RUST_STABLE }}\n";
+
+    #[test]
+    fn a_toolchain_change_runs_everything() {
+        assert_eq!(toolchain_change(CI_YAML, CI_YAML), None);
+        let other_job = CI_YAML.replace("cargo test", "cargo test --release");
+        assert_eq!(toolchain_change(CI_YAML, &other_job), None, "the pins are the same");
+        let newer = CI_YAML.replace("\"1.101.0\"", "\"1.102.0\"");
+        assert_eq!(
+            toolchain_change(CI_YAML, &newer).as_deref(),
+            Some("the CI's Rust toolchain changed (.github/workflows/ci.yml: RUST_STABLE 1.101.0 → 1.102.0)")
+        );
+        let nightly = CI_YAML.replace("nightly-2026-11-13", "nightly-2027-01-05");
+        let why = toolchain_change(CI_YAML, &nightly).unwrap();
+        assert!(why.contains("RUST_NIGHTLY nightly-2026-11-13 → nightly-2027-01-05; WEB_NIGHTLY"), "{why}");
+        let msrv = CI_YAML.replace("\"1.95\"", "\"1.96\"");
+        assert!(toolchain_change(CI_YAML, &msrv).unwrap().ends_with("MSRV 1.95 → 1.96)"));
+    }
+
+    #[test]
+    fn toolchain_steps_are_pinned() {
+        let xtask = [("xtask's", "nightly-2026-11-13")];
+        assert_eq!(toolchain_errors(CI_YAML, RELEASE_YAML, &xtask), Vec::<String>::new());
+        let floating = CI_YAML.replacen(
+            "dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.RUST_STABLE }}\n",
+            "dtolnay/rust-toolchain@stable\n        with:\n",
+            1,
+        );
+        let e = toolchain_errors(&floating, RELEASE_YAML, &xtask);
+        assert!(e.len() == 1 && e[0].starts_with(".github/workflows/ci.yml:7: a toolchain step isn't pinned"), "{e:?}");
+        let rustup = CI_YAML.replace("cargo test", "rustup default stable");
+        assert_eq!(toolchain_errors(&rustup, RELEASE_YAML, &xtask).len(), 1);
+        let two = CI_YAML.replace("WEB_NIGHTLY: nightly-2026-11-13", "WEB_NIGHTLY: nightly-2026-12-01");
+        assert_eq!(
+            toolchain_errors(&two, RELEASE_YAML, &[("xtask's", "nightly-2026-10-01")]),
+            [
+                ".github/workflows/ci.yml: WEB_NIGHTLY is nightly-2026-12-01, RUST_NIGHTLY nightly-2026-11-13: one nightly",
+                "xtask's is nightly-2026-10-01, .github/workflows/ci.yml's RUST_NIGHTLY nightly-2026-11-13: one nightly",
+            ]
+        );
+        let release = RELEASE_YAML.replace("\"1.101.0\"", "\"1.100.1\"");
+        let e = toolchain_errors(CI_YAML, &release, &xtask);
+        assert_eq!(
+            e,
+            [
+                ".github/workflows/release.yml: RUST_STABLE is 1.100.1, .github/workflows/ci.yml's 1.101.0: a release is \
+              built with the CI's toolchain"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_workflows_toolchains_are_pinned() {
+        let root = crate::workspace();
+        let read = |f: &str| std::fs::read_to_string(root.join(f)).unwrap();
+        let nightly = [("api.rs", crate::api::TOOLCHAIN), ("web_gpu_test.rs", crate::web_gpu_test::WEB_NIGHTLY)];
+        assert_eq!(toolchain_errors(&read(CI), &read(RELEASE), &nightly), Vec::<String>::new());
     }
 }

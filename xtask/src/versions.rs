@@ -1,6 +1,7 @@
-//! (stage 20, PLAN section 1's versioning principle) `cargo xtask versions [--check] | --set <what> <version>`:
-//! what each KompozR package declares of its versions and of the core it works with, written and checked
-//! (kompoz-api-index's `compat` module has the scheme and the formats).
+//! (stage 20, PLAN section 1's versioning principle) `cargo xtask versions [--check] | --set <what> <version> |
+//! --propose [--base <tag>] [--write]`: what each KompozR package declares of its versions and of the core it works
+//! with, written and checked (kompoz-api-index's `compat` module has the scheme and the formats); and the versions of
+//! the next release, from what changed since the last ([`propose`]).
 //!
 //! The framework's packages are `crates/core/*` (the core: one version, the workspace's), `crates/libs/*` (the add-on
 //! libraries: each its own version, the crates of one library of `crates/core/kompoz/libraries.txt` one version) and
@@ -28,6 +29,10 @@
 //!
 //! `--set core <version>` sets the core's version (the workspace's) — a library whose `core` doesn't take it gets
 //! it, said —; `--set <library or crate> <version>` a library's crates' (or one crate's); then writes as above.
+//!
+//! From 0.7.0 (the user's decision, 2026-12-30) a release gives a new version only to what changed since the last
+//! one, each by its own step; the others keep theirs, and the set (the release's tag, `v<the core's version>`) says
+//! which versions go together. `--propose` says which and how (its table), `--propose --write` sets them.
 
 use kompoz_api_index::compat::{self, Android, Matrix, Part, Set, SetCrate, System, Version, VersionReq, Web};
 use kompoz_api_index::json::{self, Json};
@@ -35,6 +40,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+mod propose;
 
 pub const SET: &str = "crates/core/kompoz/kompoz-set.txt";
 pub const MATRIX: &str = "crates/core/kompoz/compat-matrix.txt";
@@ -145,8 +152,12 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
             set_version(root, what, version)?;
             write_all(root, false)
         }
-        _ => Err("usage: cargo xtask versions [--check] | cargo xtask versions --set <core|library|crate> <version>"
-            .to_string()),
+        ["--propose", rest @ ..] => propose::run(root, rest),
+        _ => {
+            Err("usage: cargo xtask versions [--check] | cargo xtask versions --set <core|library|crate> <version> | \
+                  cargo xtask versions --propose [--base <tag>] [--write]"
+                .to_string())
+        }
     }
 }
 
