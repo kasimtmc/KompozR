@@ -3,7 +3,7 @@
 //! `JNI_OnLoad`) and a worker thread's env ([`thread_env`]), the log into logcat ([`log_line`], [`log_error`],
 //! [`media_trace`]), the guard every native entry runs in ([`guard`]) and KompozContent's `content://` reads
 //! ([`content`]). (The core HTTP layer's client, KompozHttp, and the WebSockets' connection, KompozWebSocket, are
-//! kompoz-net's.)
+//! kompoz-net's and kompoz-net-websocket's.)
 //!
 //! (`jni` is built on the host's tests too: its own, against a stand-in `JNIEnv`.)
 

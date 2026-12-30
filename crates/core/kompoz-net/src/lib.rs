@@ -14,8 +14,10 @@
 //! - `linux`: libcurl (`linux::curl`: HTTP and WebSockets), loaded at run time.
 //! - `windows`: WinHTTP (its requests, `windows::http`, and its WebSockets).
 //! - `macos`: `NSURLSession` (`macos::http`, and its WebSocket tasks).
-//! - `android`: KompozHttp (`android::http`) and KompozWebSocket (`android::websocket`), the Kotlin classes of this
-//!   crate's Gradle module (`:kompoz-net`, package `dev.kompozr.net`).
+//! - `android`: KompozHttp (`android::http`), a Kotlin class of this crate's Gradle module (`:kompoz-net`, package
+//!   `dev.kompozr.net`), and KompozWebSocket (`android::websocket`), kompoz-net-websocket's module's
+//!   (`:kompoz-net-websocket`, package `dev.kompozr.net.websocket`), which the `websocket` feature brings: an app that
+//!   fetches without WebSockets ships neither its Rust nor its Kotlin.
 //!
 //! **A library of the registry.** It registers itself ([`kompoz_platform_sys::library!`]): as a platform registers
 //! its libraries the image loader gets its client ([`install`]), and on Android KompozHttp's and KompozWebSocket's

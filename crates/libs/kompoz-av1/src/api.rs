@@ -88,7 +88,8 @@ pub enum DecodeFrameType {
 #[derive(Clone)]
 pub struct Av1DecoderSettings {
     /// Worker threads: 0, as many as the machine has logical processors (up to 256); 1, decoded on the calling
-    /// thread. (Always 1 on wasm32.)
+    /// thread. (On the web: the threaded decoding module's — `kompoz web build --threads`, a cross-origin isolated
+    /// page —, 0 counting its worker pool's free threads; always 1 in the app's own module, which can't start one.)
     pub threads: u32,
     /// How many frames may be decoded at once (frame threading): 0, chosen from `threads`; 1, none in parallel
     /// (the lowest latency). Up to 256.
@@ -147,9 +148,14 @@ impl fmt::Debug for Av1DecoderSettings {
     }
 }
 
+/// Whether a decoder may start threads: everywhere but in a web module without shared memory (wasm without the
+/// `atomics` target feature: the app's own module, which has no threads; the threaded decoding module has kompoz-thread's
+/// workers).
+const CAN_START_THREADS: bool = !cfg!(all(target_family = "wasm", not(target_feature = "atomics")));
+
 impl Av1DecoderSettings {
     fn to_rav1d(&self) -> Result<Rav1dSettings, Av1Error> {
-        let threads = if cfg!(target_arch = "wasm32") { 1 } else { self.threads };
+        let threads = if CAN_START_THREADS { self.threads } else { 1 };
         let n_threads = u16::try_from(threads).ok().and_then(InRange::new);
         let max_frame_delay = u16::try_from(self.max_frame_delay).ok().and_then(InRange::new);
         let operating_point = InRange::new(self.operating_point);
@@ -654,5 +660,19 @@ impl fmt::Debug for Frame {
             .field("keyframe", &self.keyframe)
             .field("pts", &self.pts)
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_threads_asked_for_are_kept_where_threads_can_start() {
+        for threads in [0, 1, 4] {
+            let s = Av1DecoderSettings { threads, ..Default::default() }.to_rav1d().unwrap();
+            let want = if CAN_START_THREADS { threads as u16 } else { 1 };
+            assert_eq!(s.n_threads.get(), want, "{threads}");
+        }
     }
 }

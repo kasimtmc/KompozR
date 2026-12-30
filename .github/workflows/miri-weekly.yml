@@ -9,6 +9,8 @@ on:
   workflow_dispatch:
 
 env:
+  # (stage 20) ci.yml's pinned nightly, the one its `miri` job runs (`cargo xtask affected --check` holds it to it)
+  RUST_NIGHTLY: nightly-2026-11-13
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -36,8 +38,9 @@ jobs:
     name: miri (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@nightly
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_NIGHTLY }}
           components: miri, rust-src
       - uses: Swatinem/rust-cache@v2
         with:

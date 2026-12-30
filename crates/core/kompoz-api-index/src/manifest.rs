@@ -439,6 +439,10 @@ fn codecs(names: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// The core release this crate is of (a crate of the core: its version is the core's, the workspace's): the `core`
+/// a package without one is told to declare.
+const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 fn values_of_package(name: &str, m: &Json, problems: &mut Vec<String>) {
     let part = text(m, "part").map(Part::parse);
     if let Some(Err(e)) = &part {
@@ -452,7 +456,7 @@ fn values_of_package(name: &str, m: &Json, problems: &mut Vec<String>) {
             problems.push(format!("{name}: the umbrella has no `core` (its dependencies are the set's core's crates)"));
         }
         (Some(Ok(Part::Library | Part::Tool)), None) => {
-            problems.push(format!("{name}: no `core`: the core releases it works with (\"0.3.0\")"));
+            problems.push(format!("{name}: no `core`: the core releases it works with (\"{CORE_VERSION}\")"));
         }
         (_, Some(req)) => {
             if let Err(e) = VersionReq::parse(req) {
@@ -1099,8 +1103,10 @@ mod tests {
         )
         .unwrap();
         let p = check("kompoz-x", &bad).join("\n");
+        let no_core = format!("no `core`: the core releases it works with (\"{}\")", env!("CARGO_PKG_VERSION"));
+        assert!(VersionReq::parse(CORE_VERSION).is_ok(), "{CORE_VERSION}");
         for want in [
-            "no `core`",
+            no_core.as_str(),
             "`id` is an app's key: a package with `part` hasn't it",
             "`android.min-sdk` is a text, not a whole number",
             "has no `compile-sdk`",

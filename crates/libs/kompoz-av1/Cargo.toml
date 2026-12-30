@@ -37,16 +37,18 @@ static_assertions = "1.1"
 strum = { version = "0.26", features = ["derive"] }
 zerocopy = { version = "0.8", features = ["derive"] }
 
-# (Arm 32-bit Linux and Android: the CPU's features from the kernel, `getauxval`.)
-# (stage 18) The web's threaded module (wasm32 with shared memory): parking_lot's threads park as the module's do,
-# with wasm's atomic wait (its "nightly" parker; the module is built on a nightly); without it they can't park.
 # (the fast cores' count outside the web, where kompoz-thread counts the worker pool's threads)
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 kompoz-cpus = { path = "../../core/kompoz-cpus", version = "0.6.0" }
 
+# (stage 18) The web's threaded decoding module (wasm32 with shared memory, `kompoz web build --threads`), where the
+# decoder runs on kompoz-thread's workers: parking_lot's threads park as the module's do, with wasm's atomic wait (its
+# "nightly" parker; the module is built on a nightly); without it they can't park. (The app's own module has no
+# shared memory: there the decoder keeps to its one thread.)
 [target.'cfg(all(target_family = "wasm", target_feature = "atomics"))'.dependencies]
 parking_lot_core = { version = "0.10", features = ["nightly"] }
 
+# (Arm 32-bit Linux and Android: the CPU's features from the kernel, `getauxval`.)
 [target.'cfg(all(target_arch = "arm", any(target_os = "linux", target_os = "android")))'.dependencies]
 libc = "0.2"
 

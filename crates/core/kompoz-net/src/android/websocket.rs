@@ -42,7 +42,7 @@ static SOCKET: OnceLock<Socket> = OnceLock::new();
 /// thread's class loader can't see the app's classes): whether they are there (logged if not: no WebSockets).
 pub fn load(env: &Env<'_>) -> bool {
     let found = (|| {
-        let class = env.find_class(c"dev/kompozr/net/KompozWebSocket")?;
+        let class = env.find_class(c"dev/kompozr/net/websocket/KompozWebSocket")?;
         let m = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.static_method(&class, name, signature);
         Some(Socket {
             open: m(c"open", c"(Ljava/lang/String;IZI)J")?,
@@ -150,7 +150,11 @@ pub(crate) fn connect(
     url: &Url,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<WsConnection, WsError> {
-    let none = || WsError::NoClient("KompozWebSocket isn't there (kompoz-net's Gradle module, :kompoz-net)".into());
+    let none = || {
+        WsError::NoClient(
+            "KompozWebSocket isn't there (kompoz-net-websocket's Gradle module, :kompoz-net-websocket)".into(),
+        )
+    };
     let socket = SOCKET.get().ok_or_else(none)?;
     let env = thread_env().ok_or_else(none)?;
     let clock = ConnectClock::of(request);

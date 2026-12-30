@@ -835,13 +835,18 @@ fn snackbar_samples() {
     rule.on_node_with_content_description("Dismiss").perform_click();
     rule.on_node_with_text("Snackbar # 1").assert_does_not_exist();
 
-    // (a flow collected with a suspending collector: each count shown in turn; its action resets the count)
-    let rule = KompozTestRule::new(SnackbarForEachCount);
+    // (a conflated channel's flow collected with a suspending collector: the clicks while one shows keep the last)
+    let rule = KompozTestRule::new(ScaffoldWithCoroutinesSnackbar);
+    rule.on_node_with_text("Snackbar demo").assert_exists();
     rule.on_node_with_text("Show snackbar").perform_click();
+    rule.wait_for_idle();
     rule.on_node_with_text("Snackbar # 1").assert_exists();
+    rule.on_node_with_text("Show snackbar").perform_click();
+    rule.on_node_with_text("Show snackbar").perform_click();
     rule.on_node_with_text("Action on 1").perform_click();
-    rule.on_node_with_text("Snackbar # 1").assert_does_not_exist();
-    rule.on_node_with_text("Snackbar demo: 0").assert_exists();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Snackbar # 3").assert_exists();
+    rule.on_node_with_text("Snackbar # 2").assert_does_not_exist();
 
     // (a local class implementing SnackbarVisuals, its own property read back through `as?`: the first an error)
     let rule = KompozTestRule::new(ScaffoldWithCustomSnackbar);

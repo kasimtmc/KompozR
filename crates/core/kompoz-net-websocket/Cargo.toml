@@ -1,0 +1,26 @@
+[package]
+name = "kompoz-net-websocket"
+description = "The Kotlin half of KompozR's core WebSockets on Android (KompozWebSocket, an SSLSocket): kompoz-net's `websocket` feature brings it, so that an app that fetches without WebSockets ships none of it; no Rust of its own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.net.websocket"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+# (stage 20) A crate for its Gradle module alone: an app's Android build includes a crate's module where the crate is
+# in its graph (kompoz-api-index's `linked`, the showcase's settings.gradle.kts, what `kompoz new --android` writes),
+# and kompoz-net depends on this one on Android only with its `websocket` feature (kompoz-http's WebSockets). Its
+# Rust side, `kompoz_net::android::websocket`, is kompoz-net's; it finds the class as kompoz-net loads.
+
+[lints]
+workspace = true

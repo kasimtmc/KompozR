@@ -123,13 +123,18 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
 /// The toolchain the web is built with: KOMPOZ_WEB_TOOLCHAIN, else the web's pinned nightly if installed, else
 /// nightly.
 pub(crate) fn web_toolchain() -> String {
-    std::env::var("KOMPOZ_WEB_TOOLCHAIN").unwrap_or_else(|_| {
+    pinned_nightly("KOMPOZ_WEB_TOOLCHAIN", WEB_NIGHTLY)
+}
+
+/// A task's nightly: the one the environment's `var` names, else `pin` if rustup has it installed, else `nightly`.
+pub(crate) fn pinned_nightly(var: &str, pin: &str) -> String {
+    std::env::var(var).unwrap_or_else(|_| {
         let installed = Command::new("rustup")
             .args(["toolchain", "list"])
             .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l.starts_with(WEB_NIGHTLY)))
+            .map(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l.starts_with(pin)))
             .unwrap_or(false);
-        if installed { WEB_NIGHTLY.to_string() } else { "nightly".to_string() }
+        if installed { pin.to_string() } else { "nightly".to_string() }
     })
 }
 

@@ -136,21 +136,26 @@ fun ScaffoldWithCustomSnackbar() {
     )
 }
 
-// (ScaffoldWithCoroutinesSnackbar makes its queue with kotlinx's `Channel<Int>(Channel.CONFLATED)`: KompozR's
-// coroutines have the channel (`Channel::conflated()`) but not kotlinx's `Channel(capacity)` factory and its
-// companion's constants, so that sample is in Rust only (kompoz-material3's tests). Its flow collected with a
-// suspending collector is written here of a snapshot flow instead.)
 @Kompozable
-fun SnackbarForEachCount() {
+fun ScaffoldWithCoroutinesSnackbar() {
+    // decouple snackbar host state from scaffold state for demo purposes
+    // this state, channel and flow is for demo purposes to demonstrate business logic layer
     val snackbarHostState = remember { SnackbarHostState() }
-    var clickCount by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
-        snapshotFlow { clickCount }.collect { index ->
-            if (index > 0) {
-                val result = snackbarHostState.showSnackbar(message = "Snackbar # $index", actionLabel = "Action on $index")
-                when (result) {
-                    SnackbarResult.ActionPerformed -> clickCount = 0
-                    SnackbarResult.Dismissed -> {}
+    // we allow only one snackbar to be in the queue here, hence conflated
+    val channel = remember { Channel<Int>(Channel.CONFLATED) }
+    LaunchedEffect(channel) {
+        channel.receiveAsFlow().collect { index ->
+            val result =
+                snackbarHostState.showSnackbar(
+                    message = "Snackbar # $index",
+                    actionLabel = "Action on $index",
+                )
+            when (result) {
+                SnackbarResult.ActionPerformed -> {
+                    /* action has been performed */
+                }
+                SnackbarResult.Dismissed -> {
+                    /* dismissed, no action needed */
                 }
             }
         }
@@ -158,10 +163,21 @@ fun SnackbarForEachCount() {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { clickCount++ }) { Text("Show snackbar") }
+            var clickCount by remember { mutableStateOf(0) }
+            ExtendedFloatingActionButton(
+                onClick = {
+                    // offset snackbar data to the business logic
+                    channel.trySend(++clickCount)
+                }
+            ) {
+                Text("Show snackbar")
+            }
         },
         content = { innerPadding ->
-            Text("Snackbar demo: $clickCount", modifier = Modifier.padding(innerPadding).fillMaxSize().wrapContentSize())
+            Text(
+                "Snackbar demo",
+                modifier = Modifier.padding(innerPadding).fillMaxSize().wrapContentSize(),
+            )
         },
     )
 }

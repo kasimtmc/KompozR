@@ -4,6 +4,7 @@ kompoz-kotlin-index 1.3
 crate	kompoz_coroutines
 item	ATOMIC	ATOMIC	Variant	executor	CoroutineStart		None	CoroutineStart	
 item	BUFFERED	BUFFERED	Constant	channel	Channel		None	usize	
+item	CONFLATED	CONFLATED	Constant	channel	Channel		None	usize	
 item	Channel	Channel	Function	channel			None	Channel<T>	TURBOFISH
 param	capacity	capacity	usize	kotlin	Channel.RENDEZVOUS	0
 param	on_buffer_overflow	onBufferOverflow	BufferOverflow	kotlin	BufferOverflow.SUSPEND	0
@@ -222,7 +223,7 @@ param	scope	scope	&CoroutineScope	none		0
 param	capacity	capacity	usize	none		0
 param	producer	producer	impl FnOnce(Channel<T>) -> Fut	none		0	FnOnce	1	Channel<T>	()		1	0
 item	produce	produce	Method	channel	CoroutineScope		Ref	Channel<T>	NAMED
-param	capacity	capacity	usize	rust	Channel::<T>::RENDEZVOUS	0
+param	capacity	capacity	usize	rust	Channel::RENDEZVOUS	0
 param	block	block	impl FnOnce(ProducerScope<T>) -> Fut	none		0	FnOnce	1	ProducerScope<T>	()	ProducerScope	1	0
 item	produceState	produce_state	Function	compose			None	State<T>	KOMPOZABLE
 param	initial	initial	T	none		0

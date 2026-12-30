@@ -164,8 +164,12 @@ impl<T: 'static> Default for Channel<T> {
 }
 
 /// A channel of `capacity` (kotlinx's `Channel<E>(capacity, onBufferOverflow)` factory): `RENDEZVOUS` (0, the
-/// default), a number, `BUFFERED`, `UNLIMITED`; a full one does what `on_buffer_overflow` says. (Kotlin's
-/// `CONFLATED` is [`Channel::conflated`]; its `onUndeliveredElement` has no form here.)
+/// default), a number, `BUFFERED`, `UNLIMITED`, `CONFLATED` (the latest element alone, [`Channel::conflated`]); a
+/// full one does what `on_buffer_overflow` says. (Its `onUndeliveredElement` has no form here.)
+///
+/// # Panics
+///
+/// `CONFLATED` with an `on_buffer_overflow` other than `SUSPEND`, as kotlinx's requirement.
 ///
 /// Kotlin: `Channel(capacity: Int = Channel.RENDEZVOUS, onBufferOverflow: BufferOverflow = BufferOverflow.SUSPEND)`
 #[allow(non_snake_case)]
@@ -173,15 +177,35 @@ pub fn Channel<T: 'static>(capacity: usize, on_buffer_overflow: BufferOverflow) 
     Channel::new(capacity, on_buffer_overflow)
 }
 
-impl<T: 'static> Channel<T> {
+/// The capacities a channel is made with, kotlinx's `Channel` companion's (`Channel.Factory`): of no element type, so
+/// that `Channel::CONFLATED` names one as Kotlin's `Channel.CONFLATED` does (on `Channel<T>` they would need a `T`).
+impl Channel<()> {
     /// No buffer: a send waits until a receiver takes the element.
     pub const RENDEZVOUS: usize = 0;
     /// Kotlin's default buffer size.
     pub const BUFFERED: usize = 64;
+    /// A buffer without a limit: a send never waits.
     pub const UNLIMITED: usize = usize::MAX;
+    /// Only the latest element kept, an older one dropped (kotlinx's `CONFLATED`: a capacity of 1 that drops the
+    /// oldest); with `BufferOverflow::Suspend` alone.
+    pub const CONFLATED: usize = usize::MAX - 1;
+}
 
-    /// A channel buffering `capacity` elements, doing what `overflow` says with one more.
+impl<T: 'static> Channel<T> {
+    /// A channel buffering `capacity` elements, doing what `overflow` says with one more (kotlinx's factory: a
+    /// rendezvous channel that doesn't suspend buffers one; `CONFLATED` keeps the latest).
+    ///
+    /// # Panics
+    ///
+    /// `CONFLATED` with an `overflow` other than `Suspend` ("CONFLATED capacity cannot be used with non-default
+    /// onBufferOverflow", kotlinx's).
     pub fn new(capacity: usize, overflow: BufferOverflow) -> Self {
+        let (capacity, overflow) = match (capacity, overflow) {
+            (Channel::CONFLATED, BufferOverflow::Suspend) => (1, BufferOverflow::DropOldest),
+            (Channel::CONFLATED, _) => panic!("CONFLATED capacity cannot be used with non-default onBufferOverflow"),
+            (Channel::RENDEZVOUS, o) if o != BufferOverflow::Suspend => (1, o),
+            other => other,
+        };
         Channel {
             cell: Arc::new(Mutex::new(Cell {
                 buffer: VecDeque::new(),
@@ -194,17 +218,17 @@ impl<T: 'static> Channel<T> {
         }
     }
     pub fn rendezvous() -> Self {
-        Self::new(Self::RENDEZVOUS, BufferOverflow::Suspend)
+        Self::new(Channel::RENDEZVOUS, BufferOverflow::Suspend)
     }
     pub fn buffered() -> Self {
-        Self::new(Self::BUFFERED, BufferOverflow::Suspend)
+        Self::new(Channel::BUFFERED, BufferOverflow::Suspend)
     }
     pub fn unlimited() -> Self {
-        Self::new(Self::UNLIMITED, BufferOverflow::Suspend)
+        Self::new(Channel::UNLIMITED, BufferOverflow::Suspend)
     }
     /// Keeps only the latest element (Kotlin's CONFLATED).
     pub fn conflated() -> Self {
-        Self::new(1, BufferOverflow::DropOldest)
+        Self::new(Channel::CONFLATED, BufferOverflow::Suspend)
     }
 
     /// Sends `value`, waiting while there is no room; false if the channel is closed.
@@ -478,7 +502,7 @@ impl CoroutineScope {
     /// Kotlin: `produce(capacity: Int = 0, block: suspend ProducerScope<E>.() -> Unit)`
     pub fn produce<T: 'static, Fut: Future<Output = ()> + 'static>(
         &self,
-        #[default(Channel::<T>::RENDEZVOUS)] capacity: usize,
+        #[default(Channel::RENDEZVOUS)] capacity: usize,
         block: impl FnOnce(ProducerScope<T>) -> Fut,
     ) -> Channel<T> {
         let scope = self.clone();

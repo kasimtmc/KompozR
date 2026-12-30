@@ -80,6 +80,7 @@ crate	kompoz-navigation	0.6.0	library	navigation	0.6.0
 crate	kompoz-navigation3	0.6.0	library	navigation3	0.6.0
 crate	kompoz-navigationevent	0.6.0	core	-	-
 crate	kompoz-net	0.6.0	core	-	-
+crate	kompoz-net-websocket	0.6.0	core	-	-
 crate	kompoz-notifications	0.6.0	library	notifications	0.6.0
 crate	kompoz-opus	0.6.0	library	-	0.6.0
 crate	kompoz-pdf	0.6.0	library	pdf	0.6.0
@@ -131,6 +132,7 @@ android	kompoz-media-hls	android	dev.kompozr.media.hls	29	36	1	androidx.media3:m
 android	kompoz-media-session	android	dev.kompozr.media.session	29	36	2	androidx.media3:media3-exoplayer:1.11.1	androidx.media3:media3-session:1.11.1
 android	kompoz-media-smoothstreaming	android	dev.kompozr.media.smoothstreaming	29	36	1	androidx.media3:media3-exoplayer-smoothstreaming:1.11.1
 android	kompoz-net	android	dev.kompozr.net	29	36	0
+android	kompoz-net-websocket	android	dev.kompozr.net.websocket	29	36	0
 android	kompoz-notifications	android	dev.kompozr.notifications	29	36	0
 android	kompoz-pdf	android	dev.kompozr.pdf	29	36	0
 android	kompoz-pip	android	dev.kompozr.pip	29	36	0

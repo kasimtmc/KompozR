@@ -9,13 +9,22 @@
 //! - The corpus of a target is fuzz/corpus/<target>/ (git-ignored; CI keeps it in its cache): the seeds of
 //!   [`TARGETS`]' fixtures copied in where missing, then whatever the fuzzer finds. fuzz/seeds/<target>/ (committed,
 //!   small) is read too. Crashes are written to fuzz/artifacts/<target>/.
-//! - Runs on nightly (`cargo +nightly fuzz`), with AddressSanitizer (`--sanitizer none` for speed) and debug
-//!   assertions (overflow checks), each input at most 2 GB and 60 s (`-rss_limit_mb`, `-timeout`).
+//! - Runs on the CI's pinned nightly ([`TOOLCHAIN`], ci.yml's `RUST_NIGHTLY`; `KOMPOZ_FUZZ_TOOLCHAIN` names another,
+//!   and where the pinned one isn't installed, `nightly`), with AddressSanitizer (`--sanitizer none` for speed) and
+//!   debug assertions (overflow checks), each input at most 2 GB and 60 s (`-rss_limit_mb`, `-timeout`).
 //! - A target that crashes doesn't stop the others; the command fails at the end, naming each crash's file
-//!   (`cargo +nightly fuzz run --fuzz-dir fuzz <target> --features <group> <file>` runs it again).
+//!   (`cargo +<the nightly> fuzz run --fuzz-dir fuzz <target> --features <group> <file>` runs it again).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// The nightly the targets are built with: ci.yml's `RUST_NIGHTLY` (`cargo xtask affected --check` holds it to it).
+pub(crate) const TOOLCHAIN: &str = "nightly-2026-11-13";
+
+/// The toolchain fuzzing runs on: `KOMPOZ_FUZZ_TOOLCHAIN`, else [`TOOLCHAIN`] if installed, else `nightly`.
+fn toolchain() -> String {
+    crate::web_gpu_test::pinned_nightly("KOMPOZ_FUZZ_TOOLCHAIN", TOOLCHAIN)
+}
 
 /// A fuzz target: its name (fuzz/fuzz_targets/<name>.rs), its group (the fuzz crate's feature it needs) and the
 /// fixtures its seeds are made from.
@@ -197,6 +206,7 @@ fn run_targets(root: &Path, args: &[&str]) -> Result<(), String> {
     }
     let fuzz = root.join("fuzz");
     lock_file(root)?;
+    let toolchain = toolchain();
     let mut crashed = Vec::new();
     for t in chosen {
         let corpus = fuzz.join("corpus").join(t.name);
@@ -204,9 +214,13 @@ fn run_targets(root: &Path, args: &[&str]) -> Result<(), String> {
         let artifacts = fuzz.join("artifacts").join(t.name);
         std::fs::create_dir_all(&artifacts).map_err(|e| format!("{}: {e}", artifacts.display()))?;
         println!("fuzz {} ({} group, {seconds} s, {seeded} seeds added)", t.name, t.group);
+        // (rustup's cargo for the toolchain: not the one running this task, which $CARGO names)
         let mut cmd = Command::new("cargo");
         cmd.current_dir(&fuzz)
-            .args(["+nightly", "fuzz", "run", "--fuzz-dir", "."])
+            .env_remove("RUSTUP_TOOLCHAIN")
+            .env_remove("CARGO")
+            .arg(format!("+{toolchain}"))
+            .args(["fuzz", "run", "--fuzz-dir", "."])
             .args(["--features", t.group, "--sanitizer", sanitizer, "--debug-assertions", t.name])
             .arg(&corpus);
         let committed = fuzz.join("seeds").join(t.name);
@@ -222,7 +236,7 @@ fn run_targets(root: &Path, args: &[&str]) -> Result<(), String> {
             cmd.env("ASAN_OPTIONS", "detect_leaks=0");
         }
         cmd.args(libfuzzer);
-        let status = cmd.status().map_err(|e| format!("cargo +nightly fuzz (cargo install cargo-fuzz): {e}"))?;
+        let status = cmd.status().map_err(|e| format!("cargo +{toolchain} fuzz (cargo install cargo-fuzz): {e}"))?;
         if !status.success() {
             crashed.push(t);
         }
@@ -243,7 +257,7 @@ fn run_targets(root: &Path, args: &[&str]) -> Result<(), String> {
         message += &format!("\n  {} ({}):", t.name, t.group);
         for f in files.unwrap_or_default() {
             message += &format!(
-                "\n    cargo +nightly fuzz run --fuzz-dir fuzz {} --features {} {}",
+                "\n    cargo +{toolchain} fuzz run --fuzz-dir fuzz {} --features {} {}",
                 t.name,
                 t.group,
                 f.display()

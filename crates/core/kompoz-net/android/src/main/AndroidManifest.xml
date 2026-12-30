@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- KompozR's core HTTP layer and WebSockets (KompozHttp, KompozWebSocket): no component of their own, and no
-     permission — a network read needs the app's INTERNET permission, which the app's manifest declares. -->
+<!-- KompozR's core HTTP layer (KompozHttp, KompozHttpEngine): no component of its own, and no permission — a
+     network read needs the app's INTERNET permission, which the app's manifest declares. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" />

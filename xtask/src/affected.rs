@@ -32,9 +32,9 @@
 //!
 //! - A change of the CI's Rust toolchain ([`TOOLCHAIN_PINS`]: ci.yml's `RUST_STABLE`, `RUST_NIGHTLY`, the MSRV and
 //!   the jobs' own nightlies) means everything, said as such (with `--base`: the pins at the merge base against the
-//!   working tree's). `--check` holds every toolchain step of ci.yml and release.yml to those pins
-//!   ([`toolchain_errors`]): `dtolnay/rust-toolchain@master` with `toolchain: ${{ env.<pin> }}`, one nightly
-//!   everywhere, release.yml's pins ci.yml's, xtask's own nightly the same.
+//!   working tree's). `--check` holds every toolchain step of every workflow to those pins ([`toolchain_errors`]):
+//!   `dtolnay/rust-toolchain@master` with `toolchain: ${{ env.<pin> }}`, one nightly everywhere, the other
+//!   workflows' pins ci.yml's (release.yml's, the weekly Miri's and fuzzing's), xtask's own nightlies the same.
 //!
 //! (the user's decision of 2026-12-30) The full CI runs before a release (a run by hand with `selection=full`), on the
 //! weekly schedule, on a tag and on a toolchain change; a branch's run, a pull request's and a push to main's are
@@ -70,7 +70,7 @@ pub(crate) const EVERYTHING: &[&str] = &[
 ];
 /// The workflow whose jobs [`JOBS`] are.
 pub(crate) const CI: &str = ".github/workflows/ci.yml";
-/// The release's workflow, built with CI's toolchain.
+/// The release's workflow, built with CI's toolchain (both of its pins).
 const RELEASE: &str = ".github/workflows/release.yml";
 /// The CI's Rust toolchains: ci.yml's environment keys that pin them (its workflow's `RUST_STABLE` and
 /// `RUST_NIGHTLY`, the msrv job's `MSRV` — the workspace's `rust-version`, `cargo xtask msrv --check` —, the api and
@@ -79,6 +79,12 @@ pub(crate) const TOOLCHAIN_PINS: &[&str] =
     &["RUST_STABLE", "RUST_NIGHTLY", "MSRV", "KOMPOZ_API_TOOLCHAIN", "WEB_NIGHTLY", "KOMPOZ_WEB_TOOLCHAIN"];
 /// The pins that name the one nightly (`RUST_NIGHTLY`'s value).
 const NIGHTLY_PINS: &[&str] = &["RUST_NIGHTLY", "KOMPOZ_API_TOOLCHAIN", "WEB_NIGHTLY", "KOMPOZ_WEB_TOOLCHAIN"];
+/// xtask's own nightlies, `RUST_NIGHTLY`'s too: the API check's, the web's, fuzzing's.
+const XTASK_NIGHTLIES: &[(&str, &str)] = &[
+    ("xtask/src/api.rs's TOOLCHAIN", crate::api::TOOLCHAIN),
+    ("xtask/src/web_gpu_test.rs's WEB_NIGHTLY", crate::web_gpu_test::WEB_NIGHTLY),
+    ("xtask/src/fuzz.rs's TOOLCHAIN", crate::fuzz::TOOLCHAIN),
+];
 
 /// Files outside the packages that only the docs checks read (`cargo xtask docs --check`: the guide's pages and the
 /// READMEs against the guide's examples; `components-list --check`; `catalog --check`, whose chapter links read the
@@ -253,6 +259,8 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     // (stage 20: the core HTTP layer and WebSockets — libcurl, WinHTTP, NSURLSession, KompozHttp and KompozWebSocket;
     // not in an app's default build, only in one that fetches)
     ("kompoz-net", &[Linux, Windows, Macos, Android]),
+    // (KompozWebSocket's Gradle module, no Rust: Android's, with kompoz-net's `websocket`)
+    ("kompoz-net-websocket", &[Android]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
@@ -730,15 +738,16 @@ pub(crate) fn toolchain_change(old: &str, new: &str) -> Option<String> {
     (!changes.is_empty()).then(|| format!("the CI's Rust toolchain changed ({CI}: {})", changes.join("; ")))
 }
 
-/// What is wrong with the toolchain steps of ci.yml (`ci`) and release.yml (`release`): each
-/// `dtolnay/rust-toolchain` is `@master` with `toolchain: ${{ env.<pin> }}` of a [`TOOLCHAIN_PINS`] key (a stable one
-/// with clippy and rustfmt: a pinned toolchain is installed minimal), each `rustup
-/// default` names `$RUST_STABLE` or `$RUST_NIGHTLY`; the nightly's pins have `RUST_NIGHTLY`'s value, xtask's own
-/// (`nightly`) too; release.yml's pins are ci.yml's.
-pub(crate) fn toolchain_errors(ci: &str, release: &str, nightly: &[(&str, &str)]) -> Vec<String> {
+/// What is wrong with the toolchain steps of ci.yml (`ci`) and the other workflows (`others`: each file's name and
+/// text; release.yml, the weekly Miri's and fuzzing's): each `dtolnay/rust-toolchain` is `@master` with `toolchain:
+/// ${{ env.<pin> }}` of a [`TOOLCHAIN_PINS`] key (a stable one with clippy and rustfmt: a pinned toolchain is
+/// installed minimal), each `rustup default` names `$RUST_STABLE` or `$RUST_NIGHTLY`; the nightly's pins have
+/// `RUST_NIGHTLY`'s value, xtask's own (`nightly`) too; another workflow's pins are ci.yml's, each one its steps
+/// name its own (release.yml has both).
+pub(crate) fn toolchain_errors(ci: &str, others: &[(&str, &str)], nightly: &[(&str, &str)]) -> Vec<String> {
     let mut errors = Vec::new();
     let pins = toolchain_pins(ci);
-    for (file, yaml) in [(CI, ci), (RELEASE, release)] {
+    for &(file, yaml) in std::iter::once(&(CI, ci)).chain(others) {
         let lines: Vec<&str> = yaml.lines().collect();
         for (i, line) in lines.iter().enumerate() {
             let t = line.trim().trim_start_matches("- ");
@@ -763,6 +772,14 @@ pub(crate) fn toolchain_errors(ci: &str, release: &str, nightly: &[(&str, &str)]
                     && !["rustfmt", "clippy"].iter().all(|c| components.split(',').any(|x| x.trim() == *c))
                 {
                     errors.push(format!("{file}:{}: a RUST_STABLE step without `components: clippy, rustfmt`", i + 1));
+                }
+                // (another workflow's pin is its own `env`'s: a workflow sees no other's)
+                if let Some(k) = toolchain.and_then(|t| t.strip_prefix("${{ env.")?.strip_suffix(" }}"))
+                    && file != CI
+                    && pinned
+                    && !toolchain_pins(yaml).contains_key(k)
+                {
+                    errors.push(format!("{file}:{}: no {k} in its `env` (ci.yml's)", i + 1));
                 }
                 if r != "master" || !pinned {
                     errors.push(format!(
@@ -798,18 +815,24 @@ pub(crate) fn toolchain_errors(ci: &str, release: &str, nightly: &[(&str, &str)]
     for (what, v) in nightly.iter().filter(|(_, v)| *v != nightly_pin) {
         errors.push(format!("{what} is {v}, {CI}'s RUST_NIGHTLY {nightly_pin}: one nightly"));
     }
-    let rpins = toolchain_pins(release);
-    for (k, vs) in &rpins {
-        let want = if NIGHTLY_PINS.contains(k) { Some(nightly_pin.clone()) } else { one(k) };
-        for v in vs.iter().filter(|v| Some(*v) != want.as_ref()) {
-            errors.push(format!(
-                "{RELEASE}: {k} is {v}, {CI}'s {}: a release is built with the CI's toolchain",
-                want.as_deref().unwrap_or("(none)")
-            ));
+    for &(file, yaml) in others {
+        let theirs = toolchain_pins(yaml);
+        let why = if file == RELEASE {
+            "a release is built with the CI's toolchain"
+        } else {
+            "built with the CI's toolchain"
+        };
+        for (k, vs) in &theirs {
+            let want = if NIGHTLY_PINS.contains(k) { Some(nightly_pin.clone()) } else { one(k) };
+            for v in vs.iter().filter(|v| Some(*v) != want.as_ref()) {
+                errors.push(format!("{file}: {k} is {v}, {CI}'s {}: {why}", want.as_deref().unwrap_or("(none)")));
+            }
         }
-    }
-    for k in ["RUST_STABLE", "RUST_NIGHTLY"].iter().filter(|k| !rpins.contains_key(*k)) {
-        errors.push(format!("{RELEASE}: no {k} (ci.yml's)"));
+        if file == RELEASE {
+            for k in ["RUST_STABLE", "RUST_NIGHTLY"].iter().filter(|k| !theirs.contains_key(*k)) {
+                errors.push(format!("{RELEASE}: no {k} (ci.yml's)"));
+            }
+        }
     }
     errors
 }
@@ -1592,18 +1615,16 @@ pub(crate) fn check(root: &Path, ws: &Workspace) -> Result<(), String> {
     const WORKFLOW: &str = CI;
     let mut errors = Vec::new();
     let yaml = std::fs::read_to_string(root.join(WORKFLOW)).map_err(|e| format!("{WORKFLOW}: {e}"))?;
-    let release = std::fs::read_to_string(root.join(RELEASE)).map_err(|e| format!("{RELEASE}: {e}"))?;
-    errors.extend(toolchain_errors(
-        &yaml,
-        &release,
-        &[
-            ("xtask/src/api.rs's TOOLCHAIN", crate::api::TOOLCHAIN),
-            ("xtask/src/web_gpu_test.rs's WEB_NIGHTLY", crate::web_gpu_test::WEB_NIGHTLY),
-        ],
-    ));
+    let all = workflows(root)?;
+    if !all.iter().any(|(f, _)| f == RELEASE) {
+        errors.push(format!("{RELEASE}: missing (the release's workflow)"));
+    }
+    let others: Vec<(&str, &str)> =
+        all.iter().filter(|(f, _)| f != CI).map(|(f, t)| (f.as_str(), t.as_str())).collect();
+    errors.extend(toolchain_errors(&yaml, &others, XTASK_NIGHTLIES));
     let blocks = workflow_jobs(&yaml);
-    for (workflow, text) in workflows(root)? {
-        errors.extend(timeout_errors(&workflow, &text));
+    for (workflow, text) in &all {
+        errors.extend(timeout_errors(workflow, text));
     }
     for name in blocks.keys().filter(|n| !JOBS.iter().any(|j| j.name == n.as_str())) {
         errors.push(format!("{WORKFLOW}'s job {name} isn't in xtask/src/affected.rs's JOBS"));
@@ -2077,31 +2098,32 @@ mod tests {
     #[test]
     fn toolchain_steps_are_pinned() {
         let xtask = [("xtask's", "nightly-2026-11-13")];
-        assert_eq!(toolchain_errors(CI_YAML, RELEASE_YAML, &xtask), Vec::<String>::new());
+        let release = [(RELEASE, RELEASE_YAML)];
+        assert_eq!(toolchain_errors(CI_YAML, &release, &xtask), Vec::<String>::new());
         let floating = CI_YAML.replacen(
             "dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.RUST_STABLE }}\n",
             "dtolnay/rust-toolchain@stable\n        with:\n",
             1,
         );
-        let e = toolchain_errors(&floating, RELEASE_YAML, &xtask);
+        let e = toolchain_errors(&floating, &release, &xtask);
         assert!(e.len() == 1 && e[0].starts_with(".github/workflows/ci.yml:7: a toolchain step isn't pinned"), "{e:?}");
         let bare = CI_YAML.replace("          components: clippy, rustfmt\n", "");
         assert_eq!(
-            toolchain_errors(&bare, RELEASE_YAML, &xtask),
+            toolchain_errors(&bare, &release, &xtask),
             [".github/workflows/ci.yml:7: a RUST_STABLE step without `components: clippy, rustfmt`"]
         );
         let rustup = CI_YAML.replace("cargo test", "rustup default stable");
-        assert_eq!(toolchain_errors(&rustup, RELEASE_YAML, &xtask).len(), 1);
+        assert_eq!(toolchain_errors(&rustup, &release, &xtask).len(), 1);
         let two = CI_YAML.replace("WEB_NIGHTLY: nightly-2026-11-13", "WEB_NIGHTLY: nightly-2026-12-01");
         assert_eq!(
-            toolchain_errors(&two, RELEASE_YAML, &[("xtask's", "nightly-2026-10-01")]),
+            toolchain_errors(&two, &release, &[("xtask's", "nightly-2026-10-01")]),
             [
                 ".github/workflows/ci.yml: WEB_NIGHTLY is nightly-2026-12-01, RUST_NIGHTLY nightly-2026-11-13: one nightly",
                 "xtask's is nightly-2026-10-01, .github/workflows/ci.yml's RUST_NIGHTLY nightly-2026-11-13: one nightly",
             ]
         );
-        let release = RELEASE_YAML.replace("\"1.101.0\"", "\"1.100.1\"");
-        let e = toolchain_errors(CI_YAML, &release, &xtask);
+        let older = RELEASE_YAML.replace("\"1.101.0\"", "\"1.100.1\"");
+        let e = toolchain_errors(CI_YAML, &[(RELEASE, &older)], &xtask);
         assert_eq!(
             e,
             [
@@ -2109,13 +2131,41 @@ mod tests {
               built with the CI's toolchain"
             ]
         );
+        // (a weekly workflow: its nightly pinned as ci.yml's, in its own `env`)
+        const WEEKLY: &str = ".github/workflows/miri-weekly.yml";
+        let weekly = "env:\n  RUST_NIGHTLY: nightly-2026-11-13\njobs:\n  miri:\n    steps:\n      - uses: dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.RUST_NIGHTLY }}\n          components: miri, rust-src\n";
+        let both = [(RELEASE, RELEASE_YAML), (WEEKLY, weekly)];
+        assert_eq!(toolchain_errors(CI_YAML, &both, &xtask), Vec::<String>::new());
+        let floating = weekly.replace(
+            "@master\n        with:\n          toolchain: ${{ env.RUST_NIGHTLY }}\n",
+            "@nightly\n        with:\n",
+        );
+        let e = toolchain_errors(CI_YAML, &[(WEEKLY, &floating)], &xtask);
+        assert!(
+            e.len() == 1 && e[0].starts_with(".github/workflows/miri-weekly.yml:6: a toolchain step isn't pinned"),
+            "{e:?}"
+        );
+        let other = weekly.replace("RUST_NIGHTLY: nightly-2026-11-13", "RUST_NIGHTLY: nightly-2026-12-01");
+        assert_eq!(
+            toolchain_errors(CI_YAML, &[(WEEKLY, &other)], &xtask),
+            [".github/workflows/miri-weekly.yml: RUST_NIGHTLY is nightly-2026-12-01, .github/workflows/ci.yml's \
+              nightly-2026-11-13: built with the CI's toolchain"]
+        );
+        let unset = weekly.replace("env:\n  RUST_NIGHTLY: nightly-2026-11-13\n", "");
+        assert_eq!(
+            toolchain_errors(CI_YAML, &[(WEEKLY, &unset)], &xtask),
+            [".github/workflows/miri-weekly.yml:4: no RUST_NIGHTLY in its `env` (ci.yml's)"]
+        );
     }
 
     #[test]
     fn the_workflows_toolchains_are_pinned() {
         let root = crate::workspace();
         let read = |f: &str| std::fs::read_to_string(root.join(f)).unwrap();
-        let nightly = [("api.rs", crate::api::TOOLCHAIN), ("web_gpu_test.rs", crate::web_gpu_test::WEB_NIGHTLY)];
-        assert_eq!(toolchain_errors(&read(CI), &read(RELEASE), &nightly), Vec::<String>::new());
+        let all = workflows(&root).unwrap();
+        let others: Vec<(&str, &str)> =
+            all.iter().filter(|(f, _)| f != CI).map(|(f, t)| (f.as_str(), t.as_str())).collect();
+        assert!(others.iter().any(|(f, _)| *f == RELEASE) && others.len() >= 3, "{others:?}");
+        assert_eq!(toolchain_errors(&read(CI), &others, XTASK_NIGHTLIES), Vec::<String>::new());
     }
 }

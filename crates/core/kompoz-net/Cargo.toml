@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-net"
-description = "KompozR's core HTTP layer and WebSockets over each platform's own client — libcurl (Linux), WinHTTP (Windows), NSURLSession (macOS), Cronet's HttpEngine or HttpURLConnection and an SSLSocket (Android: KompozHttp and KompozWebSocket) —, redirects by KompozR's own rules, RFC 6455's framing where a platform has none, and the image loader's client: built only into an app that fetches (kompoz-http, network images, the media libraries)"
+description = "KompozR's core HTTP layer and WebSockets over each platform's own client — libcurl (Linux), WinHTTP (Windows), NSURLSession (macOS), Cronet's HttpEngine or HttpURLConnection and an SSLSocket (Android: KompozHttp, and kompoz-net-websocket's KompozWebSocket) —, redirects by KompozR's own rules, RFC 6455's framing where a platform has none, and the image loader's client: built only into an app that fetches (kompoz-http, network images, the media libraries)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,8 +17,9 @@ min-sdk = 29
 compile-sdk = 36
 maven = []
 
-# The Kotlin half on Android (KompozHttp, KompozHttpEngine, KompozWebSocket): a module of its own beside the crate,
-# so that an app that fetches nothing carries none of it; an app's Gradle project includes it as `:kompoz-net`.
+# The Kotlin half on Android (KompozHttp, KompozHttpEngine): a module of its own beside the crate, so that an app that
+# fetches nothing carries none of it; an app's Gradle project includes it as `:kompoz-net`. The WebSockets' class,
+# KompozWebSocket, is kompoz-net-websocket's module, which the `websocket` feature brings.
 
 # (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
 # `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
@@ -34,9 +35,9 @@ workspace = true
 
 [features]
 # (stage 20) The core's WebSockets (`websocket`: `ws_connect` over libcurl's, WinHTTP's, NSURLSession's, KompozR's
-# own framing; KompozWebSocket on Android): kompoz-http's, which enables it; an app without it builds neither the
-# WebSockets nor their cryptography.
-websocket = ["dep:kompoz-crypto", "dep:libc"]
+# own framing; KompozWebSocket on Android, kompoz-net-websocket's Gradle module): kompoz-http's, which enables it; an
+# app without it builds neither the WebSockets nor their cryptography, and on Android ships no KompozWebSocket.
+websocket = ["dep:kompoz-crypto", "dep:libc", "dep:kompoz-net-websocket"]
 
 [dependencies]
 # (the log, the app's identity; dlopen, poll, JNI and the process's VM, the Win32 helpers; the libraries' registry,
@@ -48,6 +49,10 @@ kompoz-crypto = { path = "../kompoz-crypto", version = "0.6.0", features = ["ran
 # (Linux, feature websocket: libcurl's raw connection shut down as a WebSocket is aborted)
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { version = "0.2", optional = true }
+
+# (Android, feature websocket: KompozWebSocket's Gradle module, which the app's build includes with this crate; no Rust)
+[target.'cfg(target_os = "android")'.dependencies]
+kompoz-net-websocket = { path = "../kompoz-net-websocket", version = "0.6.0", optional = true }
 
 # (Windows: WinHTTP, its requests and its WebSockets)
 [target.'cfg(windows)'.dependencies.windows]

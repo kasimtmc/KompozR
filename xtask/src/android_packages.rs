@@ -382,6 +382,25 @@ mod tests {
         assert_eq!(package_of(&t, "kompoz-unknown", false), None);
         // (a part of the core outside the table: kompoz-net, the core HTTP layer)
         assert_eq!(package_of(&t, "kompoz-net", true).as_deref(), Some("dev.kompozr.net"));
+        assert_eq!(package_of(&t, "kompoz-net-websocket", true).as_deref(), Some("dev.kompozr.net.websocket"));
+    }
+
+    /// The real graphs on Android (`cargo tree`, `cargo metadata`: offline where cargo is): what fetches without
+    /// WebSockets (kompoz-coil's network images) has kompoz-net's Gradle module and not KompozWebSocket's; kompoz-http
+    /// (with WebSockets) both; the counter neither.
+    #[test]
+    fn kompozwebsocket_ships_only_with_websockets() {
+        use kompoz_api_index::linked::{ANDROID_TARGET, Graph};
+        let root = crate::workspace();
+        let table = crate::libraries::table(&root).unwrap();
+        let modules = |package: &str| -> Vec<String> {
+            let linked = Graph::of(&root, None, package, ANDROID_TARGET).unwrap().linked(&table).unwrap();
+            let projects = linked.android_modules().into_iter().filter_map(|c| c.android.as_ref());
+            projects.map(|m| m.project.clone()).filter(|p| p.starts_with(":kompoz-net")).collect()
+        };
+        assert_eq!(modules("kompoz-coil"), [":kompoz-net"]);
+        assert_eq!(modules("kompoz-http"), [":kompoz-net", ":kompoz-net-websocket"]);
+        assert!(modules("counter").is_empty());
     }
 
     #[test]

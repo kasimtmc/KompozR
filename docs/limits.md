@@ -349,7 +349,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Runtime
 
-- `Channel.CONFLATED` is not there (`Channel(capacity, onBufferOverflow)` and `Channel.conflated()` are).
 - No platform installs a `RetainedValuesStore` at the root, as Compose's Android activity does for a configuration
   change: KompozR's activity is kept across configuration changes (`configChanges`), so there is nothing to retain
   across; the root's store is the forgetful one.

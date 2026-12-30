@@ -4,7 +4,8 @@ kompoz-docs-index 1.1
 crate	kompoz_coroutines
 doc	executor	CoroutineStart	ATOMIC	Dispatched as `DEFAULT`, but not cancellable before it starts: it runs up to its first suspension even if cancelled meanwhile.
 doc	channel	Channel	BUFFERED	Kotlin's default buffer size.
-doc	channel		Channel	A channel of `capacity` (kotlinx's `Channel < E > capacity to onBufferOverflow` factory): `RENDEZVOUS` (0, the default), a number, `BUFFERED`, `UNLIMITED`; a full one does what `onBufferOverflow` says. (Kotlin's `CONFLATED` is `Channel.conflated`; its `onUndeliveredElement` has no form here.)
+doc	channel	Channel	CONFLATED	Only the latest element kept, an older one dropped (kotlinx's `CONFLATED`: a capacity of 1 that drops the oldest); with `BufferOverflow.SUSPEND` alone.
+doc	channel		Channel	A channel of `capacity` (kotlinx's `Channel < E > capacity to onBufferOverflow` factory): `RENDEZVOUS` (0, the default), a number, `BUFFERED`, `UNLIMITED`, `CONFLATED` (the latest element alone, `Channel.conflated`); a full one does what `onBufferOverflow` says. (Its `onUndeliveredElement` has no form here.)\n\n**Panics**\n\n`CONFLATED` with an `onBufferOverflow` other than `SUSPEND`, as kotlinx's requirement.
 doc	context	CoroutineContext	new	No elements (Kotlin's EmptyCoroutineContext).
 doc	executor	CoroutineScope	new	A scope of its own on `dispatcher` (a ViewModel's, a screen's): cancel it when it is done with.
 doc	executor	CoroutineStart	DEFAULT	Dispatched: queued on its dispatcher, it starts when the dispatcher next runs what is ready; cancelled before that, it never runs.
@@ -25,6 +26,7 @@ doc	sync		Mutex	A new mutex, unlocked unless `locked` (kotlinx's `Mutex(locked: 
 doc	channel	Channel	RENDEZVOUS	No buffer: a send waits until a receiver takes the element.
 doc	channel	BufferOverflow	Suspend	`send` waits for room, `trySend` fails.
 doc	executor	CoroutineStart	UNDISPATCHED	Run at once, in the caller, up to its first suspension (even if already cancelled); dispatched as usual once resumed from there.
+doc	channel	Channel	UNLIMITED	A buffer without a limit: a send never waits.
 doc	background	Dispatchers	Unconfined	Kotlin's `Dispatchers.Unconfined`: where the coroutine is, the UI thread.
 doc	hot	SharingStarted	WhileSubscribed	While someone collects, and `stopTimeout` after the last one left; `replayExpiration` after it stopped, its replayed values are forgotten (a state flow back at its initial value; `kotlin.time.Duration.MAX`: never).
 param	replayExpiration	after it stopped, its replayed values are forgotten (a state flow back at its initial value; `kotlin.time.Duration.MAX`: never)
@@ -108,7 +110,7 @@ doc	context	DispatchGate	may_run	Whether the coroutine of `waker` may run now (i
 doc	executor	Failure	message	The panic's message, if it had one.
 doc	context	CoroutineContext	minus_key	This one without the element of type `E` (Kotlin's `minusKey`).
 doc	time		nanos	In nanoseconds, within `i64` (zero or less: no wait).
-doc	channel	Channel	new	A channel buffering `capacity` elements, doing what `overflow` says with one more.
+doc	channel	Channel	new	A channel buffering `capacity` elements, doing what `overflow` says with one more (kotlinx's factory: a rendezvous channel that doesn't suspend buffers one; `CONFLATED` keeps the latest).\n\n**Panics**\n\n`CONFLATED` with an `overflow` other than `Suspend` ("CONFLATED capacity cannot be used with non-default onBufferOverflow", kotlinx's).
 doc	sync	Mutex	new	A new mutex, unlocked unless `locked` (kotlinx's `Mutex(locked)`).
 doc	executor	CoroutineScope	new_supervisor	A scope whose coroutines fail on their own (Kotlin's `CoroutineScope(SupervisorJob() + context)`: a lifecycle's, a ViewModel's): one failing is reported and cancels none of the others.
 doc	executor	CoroutineScope	new_with_context	The same, its coroutines run with `context` (Kotlin's `CoroutineScope(context)`).

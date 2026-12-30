@@ -1,4 +1,4 @@
-package dev.kompozr.net
+package dev.kompozr.net.websocket
 
 import android.security.NetworkSecurityPolicy
 import java.io.IOException
