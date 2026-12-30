@@ -74,6 +74,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           # (xtask's build, the ci-times job's too)
@@ -285,6 +286,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           key: docs
@@ -339,6 +341,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       # (stage 20) Sway (wlroots' headless backend: wlr-data-control) and wl-clipboard for the clipboard's writes
       # with no window open, read back by another app.
@@ -513,6 +516,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan (the loader, Mesa's lavapipe, the validation layers)
         run: |
@@ -653,6 +657,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: SPIRV-Tools (spirv-val), glslang's validator
         run: |
@@ -749,7 +754,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
-          components: rust-analyzer, rust-src
+          components: rustfmt, clippy, rust-analyzer, rust-src
       - uses: Swatinem/rust-cache@v2
       - name: ksyntaxhighlighter6
         run: |
@@ -820,6 +825,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: The public API against the last release's
         run: |
@@ -857,6 +863,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           key: features-${{ matrix.chunk }}
@@ -873,7 +880,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
-          components: clippy
+          components: rustfmt, clippy
           targets: x86_64-pc-windows-gnu, aarch64-linux-android, x86_64-linux-android, aarch64-apple-darwin, x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
       # (The examples' Windows resources are compiled by their build scripts: MinGW-w64's windres.)
@@ -933,7 +940,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
-          components: clippy
+          components: rustfmt, clippy
           targets: aarch64-linux-android, x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
       - name: Clippy (aarch64-linux-android, x86_64-linux-android; the affected packages, `--workspace` on a full run)
@@ -1084,6 +1091,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
           targets: x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
       - uses: actions/download-artifact@v4
@@ -1385,7 +1393,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
-          components: clippy
+          components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - name: Clippy (Windows' cfg; the affected packages, `--workspace` on a full run)
         env:
@@ -1423,6 +1431,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           key: windows-tests-${{ matrix.shard }}
@@ -1504,6 +1513,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Lavapipe, the validation layer, the loader to ship, Media Foundation (.github/actions/windows-gpu)
         uses: ./.github/actions/windows-gpu
@@ -1761,6 +1771,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Lavapipe, the validation layer, the loader to ship, Media Foundation (.github/actions/windows-gpu)
         uses: ./.github/actions/windows-gpu
@@ -1874,6 +1885,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           key: macos-tests-${{ matrix.shard }}
@@ -1973,6 +1985,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: The display tests and the apps, built
         run: |
@@ -2157,6 +2170,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       # (Firefox's WebGPU, and the apps' native runs the web's shots are compared with)
       - name: Vulkan (the loader, Mesa's lavapipe)
@@ -2251,6 +2265,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan on lavapipe, fonts, Flatpak's tools, rpmbuild, libmpv, the desktop files' validators
         run: |
@@ -2393,6 +2408,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: xtask

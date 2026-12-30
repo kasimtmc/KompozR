@@ -60,6 +60,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan on lavapipe, fonts, Flatpak's tools, rpmbuild, libmpv, the desktop files' validators
         run: |
@@ -108,6 +109,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - uses: actions/cache@v4
         id: mesa
@@ -168,6 +170,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
       # xtask/kompoz-tool.toml pins.
@@ -196,6 +199,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
           targets: aarch64-linux-android, x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
       # (Java, Gradle's caches saved from this branch too, Maven Central through Google's mirror, Gradle's retries:
@@ -243,6 +247,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       # (Chrome's WebGPU on SwiftShader goes through ANGLE's Vulkan: the loader, as the web-gpu job installs it)
       - name: Vulkan's loader for headless Chrome
@@ -279,6 +284,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       # (stage 20) The kompoz tool, which signs and verifies the sums, at the revision xtask/kompoz-tool.toml pins.
       - name: The kompoz tool

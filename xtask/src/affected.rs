@@ -726,7 +726,8 @@ pub(crate) fn toolchain_change(old: &str, new: &str) -> Option<String> {
 }
 
 /// What is wrong with the toolchain steps of ci.yml (`ci`) and release.yml (`release`): each
-/// `dtolnay/rust-toolchain` is `@master` with `toolchain: ${{ env.<pin> }}` of a [`TOOLCHAIN_PINS`] key, each `rustup
+/// `dtolnay/rust-toolchain` is `@master` with `toolchain: ${{ env.<pin> }}` of a [`TOOLCHAIN_PINS`] key (a stable one
+/// with clippy and rustfmt: a pinned toolchain is installed minimal), each `rustup
 /// default` names `$RUST_STABLE` or `$RUST_NIGHTLY`; the nightly's pins have `RUST_NIGHTLY`'s value, xtask's own
 /// (`nightly`) too; release.yml's pins are ci.yml's.
 pub(crate) fn toolchain_errors(ci: &str, release: &str, nightly: &[(&str, &str)]) -> Vec<String> {
@@ -746,6 +747,18 @@ pub(crate) fn toolchain_errors(ci: &str, release: &str, nightly: &[(&str, &str)]
                 let pinned = toolchain
                     .and_then(|t| t.strip_prefix("${{ env.")?.strip_suffix(" }}"))
                     .is_some_and(|k| TOOLCHAIN_PINS.contains(&k));
+                // (a pinned stable is installed minimal: the tools the runner's own stable had, which the steps and
+                // the tests run — rustfmt formats generated code, clippy lints)
+                let components = lines[i + 1..]
+                    .iter()
+                    .take_while(|l| l.trim().is_empty() || l.len() - l.trim_start().len() > indent)
+                    .find_map(|l| l.trim().strip_prefix("components:"))
+                    .unwrap_or("");
+                if toolchain == Some("${{ env.RUST_STABLE }}")
+                    && !["rustfmt", "clippy"].iter().all(|c| components.split(',').any(|x| x.trim() == *c))
+                {
+                    errors.push(format!("{file}:{}: a RUST_STABLE step without `components: clippy, rustfmt`", i + 1));
+                }
                 if r != "master" || !pinned {
                     errors.push(format!(
                         "{file}:{}: a toolchain step isn't pinned (`dtolnay/rust-toolchain@master` with `toolchain: \
@@ -2036,8 +2049,8 @@ mod tests {
         assert_eq!(workflow_jobs(yaml).keys().collect::<Vec<_>>(), ["a", "b-c"]);
     }
 
-    const CI_YAML: &str = "env:\n  RUST_STABLE: \"1.101.0\"\n  RUST_NIGHTLY: nightly-2026-11-13\njobs:\n  a:\n    steps:\n      - uses: dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.RUST_STABLE }}\n          components: clippy\n      - run: cargo test\n  msrv:\n    env:\n      MSRV: \"1.95\"\n    steps:\n      - uses: dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.MSRV }}\n  web:\n    env:\n      WEB_NIGHTLY: nightly-2026-11-13\n";
-    const RELEASE_YAML: &str = "env:\n  RUST_STABLE: \"1.101.0\"\n  RUST_NIGHTLY: nightly-2026-11-13\njobs:\n  a:\n    steps:\n      - uses: dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.RUST_STABLE }}\n";
+    const CI_YAML: &str = "env:\n  RUST_STABLE: \"1.101.0\"\n  RUST_NIGHTLY: nightly-2026-11-13\njobs:\n  a:\n    steps:\n      - uses: dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.RUST_STABLE }}\n          components: clippy, rustfmt\n      - run: cargo test\n  msrv:\n    env:\n      MSRV: \"1.95\"\n    steps:\n      - uses: dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.MSRV }}\n  web:\n    env:\n      WEB_NIGHTLY: nightly-2026-11-13\n";
+    const RELEASE_YAML: &str = "env:\n  RUST_STABLE: \"1.101.0\"\n  RUST_NIGHTLY: nightly-2026-11-13\njobs:\n  a:\n    steps:\n      - uses: dtolnay/rust-toolchain@master\n        with:\n          toolchain: ${{ env.RUST_STABLE }}\n          components: rustfmt, clippy\n";
 
     #[test]
     fn a_toolchain_change_runs_everything() {
@@ -2067,6 +2080,11 @@ mod tests {
         );
         let e = toolchain_errors(&floating, RELEASE_YAML, &xtask);
         assert!(e.len() == 1 && e[0].starts_with(".github/workflows/ci.yml:7: a toolchain step isn't pinned"), "{e:?}");
+        let bare = CI_YAML.replace("          components: clippy, rustfmt\n", "");
+        assert_eq!(
+            toolchain_errors(&bare, RELEASE_YAML, &xtask),
+            [".github/workflows/ci.yml:7: a RUST_STABLE step without `components: clippy, rustfmt`"]
+        );
         let rustup = CI_YAML.replace("cargo test", "rustup default stable");
         assert_eq!(toolchain_errors(&rustup, RELEASE_YAML, &xtask).len(), 1);
         let two = CI_YAML.replace("WEB_NIGHTLY: nightly-2026-11-13", "WEB_NIGHTLY: nightly-2026-12-01");
