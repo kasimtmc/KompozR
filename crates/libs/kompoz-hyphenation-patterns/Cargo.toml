@@ -174,3 +174,6 @@ zh-latn-pinyin = []
 
 [dependencies]
 kompoz-text = { path = "../../core/kompoz-text", version = "0.6.0" }
+
+[dev-dependencies]
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
