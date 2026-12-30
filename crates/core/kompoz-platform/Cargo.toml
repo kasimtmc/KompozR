@@ -234,6 +234,11 @@ kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-net = { path = "../kompoz-net" }
 kompoz-test-runner = { path = "../kompoz-test-runner" }
 
+# (x11_windows, wayland_display: stage 20, a window hidden to the tray and shown again from its menu, the tray
+# icon the KompozR library kompoz-tray's)
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+kompoz-tray = { path = "../../libs/kompoz-tray" }
+
 # (macos_display reads the app's accessibility from inside it, as AppKit's assistive technologies do: the view's
 # NSAccessibility elements, on the main thread through its dispatch queue; its windows moved, resized, zoomed,
 # minimized and closed by AppKit, and its status items' buttons and menus, the same way.)

@@ -20,6 +20,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The Kotlin Counter (examples/counter-kotlin) has an X11 display test, as the Rust Counter's: in a real window
   (Xvfb in CI), clicked, resized and quit by the script, no validation errors, its shots before and after the click
   the Rust Counter's drawn headless on the same device, pixel for pixel.
+- A window hidden to the tray and shown again (`Window(visible = …)` driven by a kompoz-tray icon's menu) is tested
+  on real X11 and Wayland displays: the test plays the desktop's tray on a D-Bus of its own (the
+  StatusNotifierWatcher, and the host clicking the menu's items over dbusmenu) and hides and shows the window three
+  times — its X window or Wayland toplevel gone, then back with a frame of it presented (green on the screen where
+  ImageMagick's `import` can read it back), its content's state kept — and ends the app from the menu.
 
 ### Small fixes from the 0.6.0 docs sweep and CI (stage 20, updater)
 

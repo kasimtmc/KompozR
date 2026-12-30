@@ -31,7 +31,9 @@
 //! framed by a `WindowFrameStyle` (its shadow's room outside the blur region, none of the shadow under the glass); a
 //! decorated transparent window's blur (xdg-decoration's server mode, the region its whole surface, its content
 //! translucent, kwin's frame round it); the pointer hidden over a window (`PointerIcon::Hidden`: kwin's fake input
-//! moving its pointer there, `wl_pointer.set_cursor` without a surface).
+//! moving its pointer there, `wl_pointer.set_cursor` without a surface). And a window hidden to the tray and shown
+//! again from the tray's menu, three times (support/hide_to_tray.rs: the test the desktop's tray on a D-Bus of its
+//! own): its toplevel destroyed, then a new one with a frame of it presented (`WAYLAND_DEBUG`), its state kept.
 
 #![allow(non_snake_case)]
 
@@ -41,6 +43,13 @@ use kompoz_platform::App;
 
 // (stage 20 U2: the activity's picture-in-picture is the kompoz-pip library's, started with the app)
 kompoz_platform::link_libraries!(kompoz_pip);
+// (stage 20) The tray is the KompozR library kompoz-tray's: linked, its start picks the platform's backend.
+#[cfg(target_os = "linux")]
+kompoz_platform::link_libraries!(kompoz_tray);
+
+#[cfg(target_os = "linux")]
+#[path = "support/hide_to_tray.rs"]
+mod hide_to_tray;
 use kompoz_runtime::*;
 use kompoz_text::input::{OffsetMapping, TextFieldValue};
 use kompoz_text::{TextRange, TextStyle};
@@ -902,6 +911,87 @@ fn Editor() {
 /// The child's mark: it runs the app (`editor`: the Editor, else the Counter).
 const CHILD: &str = "KOMPOZ_WAYLAND_TEST_CHILD";
 
+/// What the app's protocol traffic (`WAYLAND_DEBUG`) says of the window's toplevels: how many were made, how many
+/// destroyed, and whether the last one made had a buffer attached and committed to its surface after it (a frame
+/// presented: the GPU's WSI attaches each frame's buffer).
+#[cfg(target_os = "linux")]
+fn toplevels(log: &str) -> (usize, usize, bool) {
+    let (mut made, mut destroyed, mut drawn) = (0, 0, false);
+    let (mut surface, mut toplevel) = (String::new(), String::new());
+    let mut attached = false;
+    // (an object's name as the log has it: `xdg_toplevel#31`)
+    let object = |text: &str, interface: &str| -> Option<String> {
+        let at = text.find(&format!("{interface}#"))?;
+        let rest = &text[at..];
+        Some(
+            rest[..rest.find(|c: char| c != '#' && c != '_' && !c.is_ascii_alphanumeric()).unwrap_or(rest.len())]
+                .into(),
+        )
+    };
+    for line in log.lines().filter(|l| l.contains(" -> ")) {
+        let request = &line[line.find(" -> ").unwrap() + 4..];
+        if request.contains(".get_xdg_surface(") {
+            // (`xdg_wm_base#N.get_xdg_surface(new id xdg_surface#A, wl_surface#S)`: the surface's the window's)
+            surface = object(request.split_once(',').map_or("", |(_, s)| s), "wl_surface").unwrap_or_default();
+        } else if request.contains(".get_toplevel(") {
+            made += 1;
+            toplevel = object(request.split_once('(').map_or("", |(_, a)| a), "xdg_toplevel").unwrap_or_default();
+            (attached, drawn) = (false, false);
+        } else if !toplevel.is_empty() && request.starts_with(&format!("{toplevel}.destroy(")) {
+            destroyed += 1;
+            toplevel.clear();
+        } else if !surface.is_empty() && request.starts_with(&format!("{surface}.attach(wl_buffer#")) {
+            attached = true;
+        } else if attached && !surface.is_empty() && request.starts_with(&format!("{surface}.commit(")) {
+            drawn = true;
+        }
+    }
+    (made, destroyed, drawn && !toplevel.is_empty())
+}
+
+/// (stage 20) Hidden to the tray and shown again (support/hide_to_tray.rs) on Wayland: the window's toplevel
+/// destroyed as it is hidden, a new one made as it is shown and a frame of it presented (a buffer attached and
+/// committed to its surface, read from the app's `WAYLAND_DEBUG` traffic; and `KOMPOZ_FRAME_TIMES`' frames shown),
+/// three times; the app ended from the tray.
+#[cfg(target_os = "linux")]
+fn hide_to_tray_on(compositor: &Compositor, work: &Path, env: &[(&str, &str)]) {
+    use hide_to_tray::*;
+    let mut tray = TrayHost::start();
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command
+        .env(CHILD, "tray")
+        .env("WAYLAND_DISPLAY", &compositor.socket)
+        .env("WAYLAND_DEBUG", "1")
+        .env("KOMPOZ_PLATFORM", "wayland")
+        .env("KOMPOZ_GPU_VALIDATION", "1")
+        .env("KOMPOZ_FRAME_TIMES", "1")
+        .env("KOMPOZ_SCALE", "1")
+        .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
+        .env("DBUS_SESSION_BUS_ADDRESS", tray.address()) // (the desktop's tray: the test's)
+        .env("KOMPOZ_ATSPI", "0")
+        .env("XDG_CACHE_HOME", work.join("cache"))
+        .env_remove("KOMPOZ_HEADLESS")
+        .env_remove("KOMPOZ_SCRIPT")
+        .env_remove("DISPLAY");
+    for (k, v) in env {
+        command.env(k, v);
+    }
+    let app = AppRun::start(command, work);
+    let back = |round: usize| {
+        let (made, destroyed, drawn) = toplevels(&log(work));
+        made == round + 1 && destroyed == round && drawn
+    };
+    let gone = |round: usize| {
+        let (made, destroyed, _) = toplevels(&log(work));
+        made == round && destroyed == round
+    };
+    let out = drive(&mut tray, app, work, back, gone);
+    for line in ["the connection broke", "protocol error"] {
+        assert!(!out.contains(line), "logged '{line}'");
+    }
+    println!("  hidden and shown {ROUNDS} times; {} frames presented", frames_shown(&out));
+}
+
 /// A compositor of the test's own, stopped (its whole process group) when dropped.
 struct Compositor {
     child: Child,
@@ -1078,6 +1168,9 @@ enum Drive {
     DecoratedBackdrop(bool),
     /// (stage 20) The pointer hidden over a window: by the theme's surface (`false`), or with cursor-shape-v1.
     HiddenPointer(bool),
+    /// (stage 20) A window hidden to the tray and shown again from its menu.
+    #[cfg(target_os = "linux")]
+    HideToTray,
 }
 
 /// The Counter's script: shots before and after a click on its button (70, 70 dp: in it with a title bar above it
@@ -1680,6 +1773,12 @@ fn main() -> ExitCode {
         if child == "hidden" {
             return App::new("Gizli imleç").size(780.dp(), 560.dp()).run(HiddenPointer);
         }
+        #[cfg(target_os = "linux")]
+        if child == "tray" {
+            let app =
+                kompozable_lambda!(|app: &kompoz_ui::window::ApplicationScope| hide_to_tray::HideToTray(app.clone()));
+            return App::new("Tepsi testi").application(app);
+        }
         if child == "glass" {
             return App::new("Çizgili").size(780.dp(), 560.dp()).run(DecoratedGlass);
         }
@@ -1834,6 +1933,9 @@ fn main() -> ExitCode {
             ("KOMPOZ_WAYLAND_IGNORE", "wp_cursor_shape_manager_v1"),
         ],
     ));
+    // (stage 20) A window hidden to the tray and shown again from its menu.
+    #[cfg(target_os = "linux")]
+    runs.push(("hide to tray: lavapipe", Drive::HideToTray, vec![("VK_DRIVER_FILES", lavapipe)]));
     runs.push((
         "editor: lavapipe, the protocol logged",
         Drive::Editor,
@@ -1924,6 +2026,8 @@ fn main() -> ExitCode {
                     let out = run_app(&compositor, &work, "panel", &panel_script(&work), &env);
                     check_panel(&work, &out, stays);
                 }
+                #[cfg(target_os = "linux")]
+                Drive::HideToTray => hide_to_tray_on(&compositor, &work, &env),
                 #[cfg(target_os = "linux")]
                 Drive::Extras(global) => {
                     // (A global menu: the app's session bus a test's own, with a registrar on it.)
