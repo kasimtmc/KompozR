@@ -1,6 +1,6 @@
 //! The wallpaper's own colors on Linux desktops, the way Android 12 takes them from the wallpaper: the
 //! wallpaper found (KDE Plasma's, GNOME's and the desktops' that keep its
-//! settings, Cinnamon's, MATE's, Xfce's), decoded small and its palette picked
+//! settings, Cinnamon's, MATE's, Xfce's, Yurt's), decoded small and its palette picked
 //! ([`DynamicTonalPalette::from_image`], what Windows' backend shares: [`palette`](crate::palette)) on
 //! a thread of its own, and again whenever it changes — told by inotify when the desktop's settings files are
 //! written, looked at again every 30 seconds (a picture replaced in place); it notifies as each palette comes. A
@@ -13,7 +13,7 @@ use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_platform_sys::unix::sys::{self, PollFd};
 use std::fs::File;
 use std::io::Read;
-use std::os::fd::{AsFd, AsRawFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,9 +21,33 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime};
 
-/// The settings files whose writing may change the wallpaper (KDE's, its activities', dconf's, Xfce's).
-const SETTINGS_FILES: [&str; 4] =
-    ["plasma-org.kde.plasma.desktop-appletsrc", "kactivitymanagerdrc", "user", "xfce4-desktop.xml"];
+/// The settings files whose writing may change the wallpaper (KDE's, its activities', dconf's, Xfce's, Yurt's
+/// Kilim's), and Yurt's settings directory (made in `$XDG_CONFIG_HOME` after the watch started: watched from then on).
+const SETTINGS_FILES: [&str; 6] = [
+    "plasma-org.kde.plasma.desktop-appletsrc",
+    "kactivitymanagerdrc",
+    "user",
+    "xfce4-desktop.xml",
+    KILIM_SETTINGS,
+    YURT_CONFIG_DIR,
+];
+
+/// The inotify events that say a settings file was written whole or moved in (as KConfig, dconf and the others
+/// write theirs), or a settings directory made.
+const SETTINGS_EVENTS: u32 = libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_CREATE;
+
+/// The Yurt desktop, as `XDG_CURRENT_DESKTOP` names it.
+const YURT_DESKTOP: &str = "Yurt";
+
+/// Yurt's settings directory in `$XDG_CONFIG_HOME`.
+const YURT_CONFIG_DIR: &str = "yurt";
+
+/// The settings of Kilim, the program drawing Yurt's wallpaper, in [`YURT_CONFIG_DIR`].
+const KILIM_SETTINGS: &str = "kilim.toml";
+
+/// Yurt's own wallpaper, where Kilim's settings name none that is there (one picture for the light and the dark
+/// theme).
+pub const YURT_DEFAULT_WALLPAPER: &str = "/usr/share/backgrounds/yurt/gol-kiyisinda-yurtlar.webp";
 
 /// Where the desktop keeps its settings, and which desktop it is.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -220,10 +244,44 @@ pub fn kde_wallpaper_from_config(
     })
 }
 
+/// Where Yurt's wallpaper is, as `kilim` (the text of Kilim's settings, `$XDG_CONFIG_HOME/yurt/kilim.toml`; empty
+/// where there are none) says, as Kilim itself finds it: the picture its `gorsel` names (an absolute path; a TOML
+/// string), else `default` (Yurt's own, [`YURT_DEFAULT_WALLPAPER`]) where the settings name none or the picture they
+/// name isn't there; none where the default isn't there either. One picture for the light and the dark theme.
+/// `is_file` says whether a path is a file.
+pub fn yurt_wallpaper_from_config(kilim: &str, default: &str, is_file: &dyn Fn(&str) -> bool) -> Option<String> {
+    crate::toml::top_level_string(kilim, "gorsel")
+        .filter(|path| Path::new(path).is_absolute() && is_file(path))
+        .or_else(|| is_file(default).then(|| default.to_string()))
+}
+
+/// Whether `XDG_CURRENT_DESKTOP`'s value (a list split by `:`) names `name`, its case aside.
+fn desktop_names(desktops: &str, name: &str) -> bool {
+    desktops.split(':').any(|d| d.trim().eq_ignore_ascii_case(name))
+}
+
+/// Watches Yurt's settings directory (Kilim's settings) where it is; again once it was made (a watch added again is
+/// the same one).
+fn watch_yurt_settings(inotify: BorrowedFd<'_>, config_home: &Path) {
+    let _ = sys::inotify_add_watch(inotify, &config_home.join(YURT_CONFIG_DIR), SETTINGS_EVENTS);
+}
+
 /// Where the wallpaper is, as the desktop says, for the dark theme or the light one; none if it doesn't say.
 pub fn find_wallpaper(dark: bool, options: &WallpaperOptions) -> Option<String> {
     let desktop = options.desktop.to_lowercase();
-    let found = if desktop.contains("kde") {
+    let found = if desktop_names(&options.desktop, YURT_DESKTOP) {
+        let kilim =
+            std::fs::read_to_string(options.config_home.join(YURT_CONFIG_DIR).join(KILIM_SETTINGS)).unwrap_or_default();
+        // (A picture the settings name that isn't there is told once: why the wallpaper's colors are the default's.)
+        let is_file = |path: &str| {
+            let file = Path::new(path).is_file();
+            if !file && path != YURT_DEFAULT_WALLPAPER {
+                report_unusable(path);
+            }
+            file
+        };
+        yurt_wallpaper_from_config(&kilim, YURT_DEFAULT_WALLPAPER, &is_file).unwrap_or_default()
+    } else if desktop.contains("kde") {
         let config = std::fs::read_to_string(options.config_home.join("plasma-org.kde.plasma.desktop-appletsrc"))
             .unwrap_or_default();
         if config.is_empty() {
@@ -331,9 +389,11 @@ impl WallpaperColorScheme {
                 // The settings directories watched for files written whole or moved in (as KConfig and dconf write).
                 let inotify = sys::inotify().ok().map(|fd| {
                     let config = &options.config_home;
-                    let mask = libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_CREATE;
                     for dir in [config.clone(), config.join("dconf"), config.join("xfce4/xfconf/xfce-perchannel-xml")] {
-                        let _ = sys::inotify_add_watch(fd.as_fd(), &dir, mask);
+                        let _ = sys::inotify_add_watch(fd.as_fd(), &dir, SETTINGS_EVENTS);
+                    }
+                    if desktop_names(&options.desktop, YURT_DESKTOP) {
+                        watch_yurt_settings(fd.as_fd(), config); // (and again as it waits: `run`)
                     }
                     File::from(fd)
                 });
@@ -409,6 +469,7 @@ fn run(shared: &Shared, wake: &Arc<OwnedFd>, mut inotify: Option<File>, options:
     // The wallpaper whose palette was told last, and the one whose palette is being worked out.
     let mut told: Option<Key> = None;
     let mut working: Option<(Key, Work)> = None;
+    let yurt = desktop_names(&options.desktop, YURT_DESKTOP);
     while shared.running.load(Ordering::SeqCst) {
         let path = find_wallpaper(shared.dark.load(Ordering::SeqCst), options);
         let stamp = path.as_ref().and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
@@ -434,6 +495,10 @@ fn run(shared: &Shared, wake: &Arc<OwnedFd>, mut inotify: Option<File>, options:
                     shared.tell(None);
                 }
             }
+        }
+        if yurt && let Some(inotify) = &inotify {
+            // (Its settings directory made, or made again, since: watched from now on.)
+            watch_yurt_settings(inotify.as_fd(), &options.config_home);
         }
         wait_for_change(wake, inotify.as_mut());
     }
@@ -509,5 +574,67 @@ mod tests {
         assert_eq!(named_area("1920x1080-dark.jpg"), 1920 * 1080);
         assert_eq!(named_area("screenshot.png"), 0);
         assert_eq!(named_area("x10.png"), 0);
+    }
+
+    #[test]
+    fn yurt_is_named_in_the_desktops_list() {
+        assert!(desktop_names("Yurt", YURT_DESKTOP));
+        assert!(desktop_names("yurt", YURT_DESKTOP));
+        assert!(desktop_names("GNOME:YURT", YURT_DESKTOP));
+        assert!(desktop_names("Yurt:GNOME", YURT_DESKTOP));
+        assert!(!desktop_names("Yurtish", YURT_DESKTOP));
+        assert!(!desktop_names("", YURT_DESKTOP));
+        assert!(!desktop_names("KDE", YURT_DESKTOP));
+    }
+
+    /// Yurt's wallpaper as Kilim finds it: the settings' picture, else the default, else none; the machine's files
+    /// never looked at (`is_file` says which are there).
+    #[test]
+    fn yurt_s_wallpaper_is_kilim_s() {
+        const DEFAULT: &str = "/usr/share/backgrounds/yurt/default.webp";
+        let there = |files: &'static [&'static str]| move |path: &str| files.contains(&path);
+        let both = there(&["/home/me/Pictures/göl.webp", DEFAULT]);
+        let find = |kilim: &str, is_file: &dyn Fn(&str) -> bool| yurt_wallpaper_from_config(kilim, DEFAULT, is_file);
+        // The settings name a picture that is there.
+        let settings = "# Kilim\ngorsel = \"/home/me/Pictures/göl.webp\"\n";
+        assert_eq!(find(settings, &both).as_deref(), Some("/home/me/Pictures/göl.webp"));
+        assert_eq!(find("gorsel = '/home/me/Pictures/göl.webp'", &both).as_deref(), Some("/home/me/Pictures/göl.webp"));
+        // No settings, settings without `gorsel`, an empty or relative one, one that isn't a string: the default.
+        assert_eq!(find("", &both).as_deref(), Some(DEFAULT));
+        assert_eq!(find("# nothing yet\nother = 1\n", &both).as_deref(), Some(DEFAULT));
+        assert_eq!(find("gorsel = \"\"", &both).as_deref(), Some(DEFAULT));
+        assert_eq!(
+            find("gorsel = \"Pictures/göl.webp\"", &there(&["Pictures/göl.webp", DEFAULT])).as_deref(),
+            Some(DEFAULT)
+        );
+        assert_eq!(find("gorsel = 3", &both).as_deref(), Some(DEFAULT));
+        // The picture the settings name isn't there (moved or deleted): the default.
+        assert_eq!(find("gorsel = \"/home/me/moved.png\"", &both).as_deref(), Some(DEFAULT));
+        // The default isn't there either: none (no colors taken).
+        assert_eq!(find("gorsel = \"/home/me/moved.png\"", &there(&[])), None);
+        assert_eq!(find("", &there(&[])), None);
+        // (The settings' picture there, the default not: the settings'.)
+        assert_eq!(
+            find(settings, &there(&["/home/me/Pictures/göl.webp"])).as_deref(),
+            Some("/home/me/Pictures/göl.webp")
+        );
+    }
+
+    /// `find_wallpaper` on Yurt reads `$XDG_CONFIG_HOME/yurt/kilim.toml` (a scratch config directory here).
+    #[test]
+    fn yurt_s_settings_are_read_from_its_config_directory() {
+        let home = std::env::temp_dir().join(format!("kompoz-wallpaper-yurt-unit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join("yurt")).unwrap();
+        let picture = home.join("göl.jpg");
+        std::fs::write(&picture, b"not decoded here").unwrap();
+        std::fs::write(home.join("yurt/kilim.toml"), format!("gorsel = \"{}\"\n", picture.display())).unwrap();
+        let options = WallpaperOptions { config_home: home.clone(), desktop: "ubuntu:Yurt".into(), enabled: true };
+        assert_eq!(find_wallpaper(false, &options).as_deref(), picture.to_str());
+        assert_eq!(find_wallpaper(true, &options).as_deref(), picture.to_str()); // (one picture for both themes)
+        // (Another desktop doesn't read Yurt's settings.)
+        let other = WallpaperOptions { desktop: "Sway".into(), ..options };
+        assert_eq!(find_wallpaper(false, &other), None);
+        let _ = std::fs::remove_dir_all(&home);
     }
 }

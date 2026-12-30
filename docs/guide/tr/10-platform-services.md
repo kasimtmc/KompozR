@@ -839,7 +839,9 @@ API'si (kompoz-lifecycle'ınki: uygulamanın çağırdığı; işi `kompoz-pip` 
 20. aşamanın U2 adımından beri sistemin görünüşünden ve pencerelerinden iki parça daha çekirdekten çıktı. Duvar
 kâğıdının kendi renkleri `kompoz-wallpaper-color-scheme`'tır (`wallpaper-color-scheme` özelliği): Android'in
 WallpaperManager'ı (Gradle modülü `:kompoz-wallpaper-color-scheme`), Linux masaüstlerinin duvar kâğıdı (KDE Plasma'nın ayar dosyası, GNOME
-ailesinin ayarları) ve Windows'unki (her ekranınki), değiştikçe izlenir. Çekirdek, kütüphanenin ayarladığı
+ailesinin ayarları, Cinnamon'unki, MATE'inki ve Xfce'ninki, bir de Yurt'unki: Kilim'in `~/.config/yurt/kilim.toml`
+dosyasında `gorsel` ile adı verilen resim, o yoksa Yurt'un kendi resmi) ve Windows'unki (her ekranınki), değiştikçe
+izlenir. Çekirdek, kütüphanenin ayarladığı
 `LocalWallpaperTonalPalette`'i tutar (`kompoz_ui::platform::set_wallpaper_tonal_palette`); kütüphane yoksa `None`
 kalır ve Material 3'ün `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()`'sı vurgu renginin şemalarına
 (`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), sistemin vurgu rengi de yoksa temel şemasına döner —

@@ -1,5 +1,6 @@
 //! The wallpaper's colors on Linux: KDE Plasma's config read, and the wallpaper followed as it changes, from a KDE
-//! config of the tests' own in a scratch config directory, changed as KConfig does; the watch stopped at once while a
+//! config of the tests' own in a scratch config directory, changed as KConfig does; Yurt's, as Kilim's settings
+//! (kilim.toml) change, its WebP decoded; the watch stopped at once while a
 //! big wallpaper's palette is still being worked out. One thread, in sequence. (Stage 20 U2: kompoz-platform's
 //! until then.)
 
@@ -9,7 +10,7 @@ mod linux {
     use kompoz_graphics::material_color::hct::Hct;
     use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
     use kompoz_wallpaper_color_scheme::linux::{
-        WallpaperColorScheme, WallpaperOptions, kde_wallpaper_from_config, palette_of,
+        WallpaperColorScheme, WallpaperOptions, YURT_DEFAULT_WALLPAPER, kde_wallpaper_from_config, palette_of,
     };
     use std::path::Path;
     use std::sync::Arc;
@@ -45,6 +46,42 @@ mod linux {
             }
         }
         std::fs::write(path, b).unwrap();
+    }
+
+    /// A lossless WebP of one color, 64 × 48: VP8L with no transforms, its five prefix codes of one symbol each (the
+    /// color's green, red, blue, alpha; distance 0), so every pixel takes no bits — what libwebp writes for one color.
+    fn write_webp(path: &Path, rgb: u32) {
+        let (w, h) = (64u32, 48u32);
+        let mut bits: Vec<(u32, u32)> = vec![(0x2f, 8), (w - 1, 14), (h - 1, 14), (0, 1), (0, 3)];
+        bits.extend([(0, 1), (0, 1), (0, 1)]); // (no transform, no color cache, no meta prefix codes)
+        for channel in [(rgb >> 8) & 0xff, (rgb >> 16) & 0xff, rgb & 0xff, 0xff] {
+            bits.extend([(1, 1), (0, 1), (1, 1), (channel, 8)]); // (simple, one symbol, 8 bits of it)
+        }
+        bits.extend([(1, 1), (0, 1), (0, 1), (0, 1)]); // (distance: simple, one symbol, 1 bit of it: 0)
+        let mut data = Vec::new();
+        let (mut acc, mut n) = (0u64, 0);
+        for (value, count) in bits {
+            acc |= u64::from(value) << n;
+            n += count;
+            while n >= 8 {
+                data.push(acc as u8);
+                acc >>= 8;
+                n -= 8;
+            }
+        }
+        if n > 0 {
+            data.push(acc as u8);
+        }
+        let size = data.len() as u32;
+        if size % 2 == 1 {
+            data.push(0); // (RIFF's padding, not the chunk's)
+        }
+        let mut file = b"RIFF".to_vec();
+        file.extend((4 + 8 + data.len() as u32).to_le_bytes());
+        file.extend(b"WEBPVP8L");
+        file.extend(size.to_le_bytes());
+        file.extend(data);
+        std::fs::write(path, file).unwrap();
     }
 
     fn dirs(d: &str) -> Vec<String> {
@@ -245,6 +282,71 @@ PreviewImage=/ignored.png
         let _ = std::fs::remove_dir_all(&home);
     }
 
+    /// Yurt's wallpaper (`XDG_CURRENT_DESKTOP` naming Yurt) followed as Kilim's settings change, from a scratch config
+    /// directory: its yurt/ directory made after the watch started, kilim.toml written there in place and renamed
+    /// over, its pictures WebP (Yurt's own is) and BMP; a picture that isn't there gives Yurt's default (what it gives on
+    /// this machine: its palette, or none where it isn't installed).
+    pub fn yurt_wallpaper_is_followed() {
+        let home = std::env::temp_dir().join(format!("kompoz-wallpaper-yurt-tests-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        let (red, blue) = (home.join("kırmızı.webp"), home.join("blue.bmp"));
+        write_webp(&red, 0xD32F2F);
+        write_bmp(&blue, 0x1976D2);
+        // (The WebP decodes, its color the one written.)
+        let red_seed = Hct::from_color(DynamicTonalPalette::from_seed(Color::hex(0xD32F2F)).accent1[8]).hue();
+        let decoded = palette_of(red.to_str().unwrap()).expect("the WebP's palette");
+        assert!((Hct::from_color(decoded.accent1[8]).hue() - red_seed).abs() < 8.0);
+        let default = Path::new(YURT_DEFAULT_WALLPAPER).is_file().then(|| palette_of(YURT_DEFAULT_WALLPAPER)).flatten();
+        println!("  Yurt's default wallpaper here: {}", if default.is_some() { "installed" } else { "none" });
+
+        let options = WallpaperOptions { config_home: home.clone(), desktop: "Yurt".into(), enabled: true };
+        let colors = WallpaperColorScheme::new(false, Arc::new(|| {}), options);
+        assert!(colors.listening());
+        let wait_for = |done: &dyn Fn() -> bool| {
+            for _ in 0..60 {
+                if done() {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            false
+        };
+        let hue_near = |rgb: u32| {
+            let hue = Hct::from_color(DynamicTonalPalette::from_seed(Color::hex(rgb)).accent1[8]).hue();
+            let colors = &colors;
+            move || colors.palette().is_some_and(|p| (Hct::from_color(p.accent1[8]).hue() - hue).abs() < 8.0)
+        };
+        // No settings yet: Yurt's default.
+        assert!(wait_for(&|| colors.palette() == default));
+        // Its settings directory made after the watch started, then kilim.toml written in it in place: told by
+        // inotify (in 3 seconds, not the 30 of looking again).
+        std::fs::create_dir(home.join("yurt")).unwrap();
+        std::thread::sleep(Duration::from_millis(700));
+        let kilim = home.join("yurt/kilim.toml");
+        let t0 = Instant::now();
+        std::fs::write(&kilim, format!("# Kilim\ngorsel = \"{}\"\n", red.display())).unwrap();
+        assert!(wait_for(&hue_near(0xD32F2F)), "the settings' WebP");
+        assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());
+        // Another written and renamed over it (as an editor saves).
+        let t0 = Instant::now();
+        let tmp = home.join("yurt/kilim.toml.tmp");
+        std::fs::write(&tmp, format!("gorsel = '{}'\n", blue.display())).unwrap();
+        std::fs::rename(&tmp, &kilim).unwrap();
+        assert!(wait_for(&hue_near(0x1976D2)), "the settings' BMP");
+        assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());
+        // The picture named isn't there: the default's.
+        std::fs::write(&kilim, format!("gorsel = \"{}\"\n", home.join("moved.webp").display())).unwrap();
+        assert!(wait_for(&|| colors.palette() == default), "the default's");
+        // Back to one that is there, then settings without `gorsel`: the default's again.
+        std::fs::write(&kilim, format!("gorsel = \"{}\"\n", red.display())).unwrap();
+        assert!(wait_for(&hue_near(0xD32F2F)));
+        std::fs::write(&kilim, "# no picture chosen\n").unwrap();
+        assert!(wait_for(&|| colors.palette() == default), "the default's");
+        drop(colors);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
     /// The app quits while a big wallpaper's palette is being worked out (decoding it takes seconds in a debug build,
     /// most of it in one call): the desktop's services stop at once all the same, the palette never told. And the
     /// wallpaper changed meanwhile: the new one's palette comes without waiting for the big one's.
@@ -318,6 +420,7 @@ fn main() {
         let tests: &[(&str, fn())] = &[
             ("kde_config_is_read", linux::kde_config_is_read),
             ("wallpaper_changes_are_followed", linux::wallpaper_changes_are_followed),
+            ("yurt_wallpaper_is_followed", linux::yurt_wallpaper_is_followed),
             ("stopping_never_waits_for_a_palette", linux::stopping_never_waits_for_a_palette),
         ];
         kompoz_test_runner::run(tests);

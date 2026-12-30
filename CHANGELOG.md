@@ -41,6 +41,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   in Kotlin's syntax (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`); docs/limits.md says what each platform does and
   what is still to be tried on a real compositor.
 
+### The wallpaper's colors on the Yurt desktop (stage 20)
+
+- `kompoz-wallpaper-color-scheme` finds Yurt's wallpaper where `XDG_CURRENT_DESKTOP` (a `:`-split list, its case
+  aside) names `Yurt`, as Kilim, the program drawing it, does: the picture `gorsel` names in
+  `$XDG_CONFIG_HOME/yurt/kilim.toml` (`~/.config/yurt/kilim.toml`; an absolute path, a TOML string read by a small
+  reader of the library's own: basic and literal strings, one-line or multi-line, their escapes, comments, other keys
+  skipped), else Yurt's own `/usr/share/backgrounds/yurt/gol-kiyisinda-yurtlar.webp` where the settings name none or
+  their picture isn't there, else none; one picture for the light and the dark theme. kilim.toml is watched as the
+  other desktops' settings files are (inotify; its directory too where it is made after the app started), so the
+  colors follow when the picture is changed. `linux::yurt_wallpaper_from_config` and `linux::YURT_DEFAULT_WALLPAPER`
+  are new. Yurt's WebP pictures are decoded by kompoz-graphics' own WebP decoder, as before.
+
 ### Layer windows: `Window(layer = WindowLayer(…))`, panels and launchers (stage 21)
 
 - A window can be a layer of the desktop: a panel along an edge that keeps the other windows out of its thickness, a

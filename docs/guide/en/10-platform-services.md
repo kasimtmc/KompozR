@@ -835,8 +835,9 @@ what the app calls; `kompoz-pip` does it).
 
 Since stage 20 U2 two parts of the system's appearance and windows left the core as well. The wallpaper's own colours
 are `kompoz-wallpaper-color-scheme` (feature `wallpaper-color-scheme`): Android's WallpaperManager (its Gradle module
-`:kompoz-wallpaper-color-scheme`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings) and
-Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
+`:kompoz-wallpaper-color-scheme`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings,
+Cinnamon's, MATE's and Xfce's, and Yurt's: the picture its Kilim's `~/.config/yurt/kilim.toml` names in `gorsel`, else
+Yurt's own) and Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
 (`kompoz_ui::platform::set_wallpaper_tonal_palette`); without the library it stays `None` and Material 3's
 `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes
 (`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), and to its baseline where the system has no accent either — as they do while the

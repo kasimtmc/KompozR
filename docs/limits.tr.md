@@ -1036,6 +1036,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   `enterPictureInPictureMode` false döndürür ve `maxNumPictureInPictureActions` 0'dır. Duvar kâğıdının kendi renkleri
   (`wallpaperLightColorScheme` …) `wallpaper-color-scheme` kütüphanesini (kompoz-wallpaper-color-scheme)
   gerektirir; o yoksa vurgu renginin şemalarıdır (`dynamicLightColorScheme` …), vurgu rengi de yoksa Material'ın temel şemasıdır. (Sistemin kendi renkleri, Android 12'ninkiler ve vurgu rengi, çekirdeğindir.)
+  Linux'ta kütüphane duvar kâğıdını yalnızca tanıdığı masaüstlerinde bulur (`XDG_CURRENT_DESKTOP`'a göre): KDE
+  Plasma, GNOME ve onun ayarlarını kullanan masaüstleri (Unity, Budgie, Pantheon), Cinnamon, MATE, Xfce ve Yurt
+  (Kilim'in `$XDG_CONFIG_HOME/yurt/kilim.toml` dosyasında `gorsel`'in adını verdiği resim, mutlak bir yol, o yoksa
+  Yurt'un kendi `/usr/share/backgrounds/yurt/gol-kiyisinda-yurtlar.webp` resmi); başka yerlerde (Sway, Hyprland,
+  COSMIC, LXQt …) duvar kâğıdının renkleri yoktur. KDE Plasma'nın slayt gösterisi duvar kâğıdı okunmaz.
 - (aşama 19) Masaüstlerinde ve web'de resim içinde resim (etkinliğin penceresi, kılavuzun 10. bölümü):
   - Wayland bir pencereyi ötekilerin üstüne koyamaz, yerini de belirleyemez. wlr-layer-shell varsa (KDE Plasma, Sway,
     Hyprland) pencere bir kaplama katman yüzeyi olarak yeniden açılır (GPU yüzeyi yeniden yapılır: bir karelik

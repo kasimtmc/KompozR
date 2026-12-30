@@ -9,7 +9,8 @@
 //!   :kompoz-wallpaper-color-scheme): `WallpaperManager`'s colors (primary, secondary, tertiary), the palettes seeded by the first colorful enough,
 //!   followed by its colors-changed listener.
 //! - Linux ([`linux`]): the wallpaper the desktop says (KDE Plasma's, GNOME's and the desktops' that keep its
-//!   settings, Cinnamon's, MATE's, Xfce's; a picture for the dark theme where it has one), decoded small and its
+//!   settings, Cinnamon's, MATE's, Xfce's, Yurt's (its Kilim's settings, else Yurt's own picture); a picture for the
+//!   dark theme where it has one), decoded small and its
 //!   palette picked on a thread of its own, again when the desktop's settings files are written (inotify) and every
 //!   30 seconds.
 //! - Windows (`windows`): the wallpaper of the monitor the app's window is on (IDesktopWallpaper), else the
@@ -44,6 +45,8 @@ pub mod linux;
 /// A wallpaper's palette: what Linux's and Windows' backends share (the picture read, decoded and its palette picked
 /// on a thread of its own).
 pub mod palette;
+#[cfg(target_os = "linux")]
+mod toml;
 #[cfg(windows)]
 mod windows;
 

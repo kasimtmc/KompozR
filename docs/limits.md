@@ -986,6 +986,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   `enterPictureInPictureMode` returns false and `maxNumPictureInPictureActions` is 0. The wallpaper's own colors
   (`wallpaperLightColorScheme` …) need the `wallpaper-color-scheme` library (kompoz-wallpaper-color-scheme); without
   it they are the accent's schemes (`dynamicLightColorScheme` …), Material's baseline where there is no accent either. (The system's own colors, Android 12's and the accent, are the core's.)
+  On Linux the library finds the wallpaper only on the desktops it knows (by `XDG_CURRENT_DESKTOP`): KDE Plasma,
+  GNOME and the desktops keeping its settings (Unity, Budgie, Pantheon), Cinnamon, MATE, Xfce and Yurt (the picture
+  `gorsel` names in Kilim's `$XDG_CONFIG_HOME/yurt/kilim.toml`, an absolute path, else Yurt's own
+  `/usr/share/backgrounds/yurt/gol-kiyisinda-yurtlar.webp`); elsewhere (Sway, Hyprland, COSMIC, LXQt …) the wallpaper's
+  colors are none. KDE Plasma's slideshow wallpaper isn't read.
 - (stage 19) Picture-in-picture on desktops and the web (the activity's window, the guide's chapter 10):
   - Wayland can't put a window above the others nor place it. With wlr-layer-shell (KDE Plasma, Sway, Hyprland) the
     window is reopened as an overlay layer surface (its GPU surface made again: a frame's pause), moved and resized
