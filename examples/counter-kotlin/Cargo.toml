@@ -38,3 +38,9 @@ harness = false
 [[test]]
 name = "windows"
 harness = false
+
+# The Kotlin Counter in a real window on X11 (KOMPOZ_DISPLAY_TESTS=1, DISPLAY an X server), its shots the Rust
+# Counter's drawn headless in the test's process: one thread.
+[[test]]
+name = "x11"
+harness = false

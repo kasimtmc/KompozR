@@ -17,6 +17,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   the window manager takes it. Tested on
   a fake compositor of the test's own (the protocol's tablet events, the move's request read back); the limit is
   gone.
+- The Kotlin Counter (examples/counter-kotlin) has an X11 display test, as the Rust Counter's: in a real window
+  (Xvfb in CI), clicked, resized and quit by the script, no validation errors, its shots before and after the click
+  the Rust Counter's drawn headless on the same device, pixel for pixel.
 
 ### Small fixes from the 0.6.0 docs sweep and CI (stage 20, updater)
 

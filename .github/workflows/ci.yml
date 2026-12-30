@@ -493,6 +493,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p kompoz-platform --test x11_windows
           KOMPOZ_X11_XTEST=1 xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p kompoz-platform --test drag_display
           xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p counter --test x11
+          VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)" KOMPOZ_GPU_REQUIRED=1 xvfb-run -a -s "-screen 0 1280x1024x24" cargo test -p counter-kotlin --test x11
       - name: The Wayland display tests' runs that failed
         if: failure()
         uses: actions/upload-artifact@v4
