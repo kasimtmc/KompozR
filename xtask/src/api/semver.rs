@@ -12,8 +12,8 @@
 //! toolchain), and the feature sets are the umbrella's matrix's, as the packages resolve them.
 //!
 //! Each failure of a lint is a break, judged as the api check judges its own: a lint saying a path is gone
-//! (`*_missing`) is `removed` (`gated` when the path is there with `full`; allowed when it was `#[deprecated]` in the
-//! release), any other `changed`; it is acknowledged by `xtask/api-breaks.txt`'s entries of that class, `any`, or one
+//! (`*_missing`) is `removed` (`gated` when the path is there with `full`), any other `changed`; one of a path that
+//! was `#[deprecated]` in the release is allowed (the break its deprecation announced); any other is acknowledged by `xtask/api-breaks.txt`'s entries of that class, `any`, or one
 //! for the lint itself, `semver:<lint> <path pattern> <why>` (which the api check leaves to this task). A lint's
 //! warning (not a break) is reported, not judged. A package new since the release has nothing to compare; one with
 //! breaks takes a breaking version as with the api check. The report is `target/api/semver-report.txt`, each
@@ -38,15 +38,22 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
 }
 
 /// (`cargo xtask versions --propose`) Each package's breaks by the lints: every failure but those `kept` (a
-/// deprecated path's removal counted: it needs a breaking version too).
-pub(super) fn breaks(root: &Path, p: &Prepared) -> Result<BTreeMap<String, usize>, String> {
+/// deprecated path's break counted: it needs a breaking version too); and how many of them are of paths deprecated
+/// in the release.
+pub(super) type Counts = BTreeMap<String, usize>;
+
+pub(super) fn breaks(root: &Path, p: &Prepared) -> Result<(Counts, Counts), String> {
     tool_version()?;
     let (_, findings, _) = lint(root, p)?;
-    let mut out: BTreeMap<String, usize> = BTreeMap::new();
+    let (mut all, mut deprecated) = (Counts::new(), Counts::new());
     for f in findings.keys().filter(|f| f.class != "kept") {
-        *out.entry(f.path[0].replace('_', "-")).or_default() += 1;
+        let package = f.path[0].replace('_', "-");
+        if f.class == "deprecated" {
+            *deprecated.entry(package.clone()).or_default() += 1;
+        }
+        *all.entry(package).or_default() += 1;
     }
-    Ok(out)
+    Ok((all, deprecated))
 }
 
 /// The package configurations compared (each with the feature sets it is in), the lints' failures and warnings.
@@ -122,11 +129,13 @@ fn lint(root: &Path, p: &Prepared) -> Result<Linted, String> {
                         // (still there, as it was: another package's item re-exported now, which the tool doesn't
                         // follow; there as something else: the api check's `changed`)
                         (Some(was), Some(is)) if was.kind == is.kind && was.sig == is.sig => "kept",
-                        (Some(_), Some(_)) => "changed",
                         _ if deprecated(&o, rel) => "deprecated",
+                        (Some(_), Some(_)) => "changed",
                         _ if present(&all, rel) => "gated",
                         _ => "removed",
                     }
+                } else if deprecated(&o, rel) {
+                    "deprecated"
                 } else {
                     "changed"
                 };
@@ -143,7 +152,7 @@ fn lint(root: &Path, p: &Prepared) -> Result<Linted, String> {
 struct Finding {
     path: Vec<String>,
     lint: String,
-    /// `removed`, `gated`, `changed`; not breaks: `deprecated` (removed, and `#[deprecated]` in the release),
+    /// `removed`, `gated`, `changed`; allowed: `deprecated` (a break of a path `#[deprecated]` in the release),
     /// `kept` (the tool sees a path gone that is there as it was: another package's item re-exported now).
     class: &'static str,
     /// The tool's line.
@@ -407,7 +416,7 @@ fn finish(
     fs::write(&out, &text).map_err(|e| format!("{}: {e}", out.display()))?;
     let rel = out.strip_prefix(root).unwrap_or(&out).display().to_string();
     println!(
-        "semver: {} breaks against {} ({} acknowledged, {} deprecated in the release and removed, {} not \
+        "semver: {} breaks against {} ({} acknowledged, {} deprecated in the release and removed or changed, {} not \
          acknowledged; {kept} paths the tool saw gone are there as they were), {} warnings; every one in {rel}",
         findings.len() - kept,
         p.release.label,

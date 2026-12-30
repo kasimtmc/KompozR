@@ -5,8 +5,8 @@
 //! Two kinds of package carry the table:
 //! - **an app** (no `part`): its identity on every platform and what its packages say of it ([`APP`]: `id`, `name`,
 //!   `icons`, `mime_types` …); its version is Cargo's (`[package] version`);
-//! - **a KompozR package** (`part = "core" | "library" | "tool"`: the framework's crates, an add-on library, a third
-//!   party's library on top of KompozR): what it is, the core it works with, and what Cargo doesn't see of it — its
+//! - **a KompozR package** (`part = "core" | "library" | "tool" | "umbrella"`: the framework's crates, an add-on
+//!   library, a third party's library on top of KompozR, the umbrella `kompoz`): what it is, the core it works with, and what Cargo doesn't see of it — its
 //!   Android module, its JavaScript on the web, the system libraries it loads ([`PACKAGE`]; [`crate::compat`] reads
 //!   them into the tested set).
 //!
@@ -148,7 +148,8 @@ pub const PACKAGE: &[Key] = &[
         path: "part",
         ty: Type::Text,
         required: true,
-        doc: "what it is: \"core\" (a crate of the core, released with it), \"library\" (an add-on), \"tool\"",
+        doc: "what it is: \"core\" (a crate of the core, released with it), \"library\" (an add-on), \"tool\", \
+              \"umbrella\" (`kompoz`: the tested set's, its version the set's number)",
     },
     key(
         "core",
@@ -446,6 +447,9 @@ fn values_of_package(name: &str, m: &Json, problems: &mut Vec<String>) {
     match (part, text(m, "core")) {
         (Some(Ok(Part::Core)), Some(_)) => {
             problems.push(format!("{name}: a crate of the core has no `core` (its version is the core's)"));
+        }
+        (Some(Ok(Part::Umbrella)), Some(_)) => {
+            problems.push(format!("{name}: the umbrella has no `core` (its dependencies are the set's core's crates)"));
         }
         (Some(Ok(Part::Library | Part::Tool)), None) => {
             problems.push(format!("{name}: no `core`: the core releases it works with (\"0.3.0\")"));

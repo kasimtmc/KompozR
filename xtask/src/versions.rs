@@ -3,14 +3,15 @@
 //! with, written and checked (kompoz-api-index's `compat` module has the scheme and the formats); and the versions of
 //! the next release, from what changed since the last ([`propose`]).
 //!
-//! The framework's packages are `crates/core/*` (the core: one version, the workspace's), `crates/libs/*` (the add-on
+//! The framework's packages are `crates/core/*` (the core: one version, the workspace's), the umbrella
+//! `crates/core/kompoz` (the set's: its version the set's number, the release's tag), `crates/libs/*` (the add-on
 //! libraries: each its own version, the crates of one library of `crates/core/kompoz/libraries.txt` one version) and
 //! `editors/kompoz-lsp` (a tool), all but those with `publish = false`. Without `--check` the task writes what follows
 //! from the manifests; with it, it fails where a file differs:
 //!
-//! - `[package.metadata.kompoz]`: `part` (`core`, `library`, `tool`, by the folder) and, for a library and a tool,
-//!   `core` (the core releases it works with; kept as written, the core's version where there is none); a library's
-//!   and a tool's own `version` written in its manifest (not the workspace's);
+//! - `[package.metadata.kompoz]`: `part` (`core`, `umbrella`, `library`, `tool`, by the folder and the name) and, for
+//!   a library and a tool, `core` (the core releases it works with; kept as written, the core's version where there is
+//!   none); the umbrella's, a library's and a tool's own `version` written in its manifest (not the workspace's);
 //! - every normal and build dependency on a framework package has a version: a library's and a tool's on a crate of
 //!   the core its `core`, any other the package's version (Cargo's `^`); a dev-dependency on one has none (Cargo
 //!   leaves those out when it publishes: a test's cycle — kompoz-ui's tests use kompoz-foundation — never blocks one);
@@ -23,18 +24,26 @@
 //! - the compatibility matrix, `crates/core/kompoz/compat-matrix.txt` (published with the umbrella too): each
 //!   (package version, core version) pair the declarations admit — the workspace's own, and those of the releases
 //!   (`v*` tags whose tree has a set) crossed with the workspace —, kept with the pairs of earlier releases. `cargo
-//!   xtask compat` (CI) builds them; a failure fails CI, so each pair on `main` was built;
+//!   xtask compat` (CI) builds them; a failure fails CI, so each pair on `main` was built. And the umbrella's row of
+//!   each set (the workspace's and the releases'): its version with the set's core, which tells the tools the core
+//!   of an umbrella's version;
 //! - the copies of the sources two packages share (`COPIES`: kompoz-resources' XML reader in kompoz-macros), the
 //!   same.
 //!
 //! `--set core <version>` sets the core's version (the workspace's) — a library whose `core` doesn't take it gets
-//! it, said —; `--set <library or crate> <version>` a library's crates' (or one crate's); then writes as above.
+//! it, said —; `--set kompoz <version>` the umbrella's (the set's number); `--set <library or crate> <version>` a
+//! library's crates' (or one crate's); then writes as above.
 //!
-//! From 0.7.0 (the user's decision, 2026-12-30) a release gives a new version only to what changed since the last
-//! one, each by its own step; the others keep theirs, and the set (the release's tag, `v<the core's version>`) says
-//! which versions go together. `--propose` says which and how (its table), `--propose --write` sets them.
+//! From 0.7.0 (the user's decisions, 2026-12-30: "like Compose") a release gives a new version only to what changed
+//! since the last one, each by its own step; the others keep theirs. The core's crates move together under one
+//! version; each library has its own; the umbrella `kompoz` is the set (Compose's BOM): its version, the release's
+//! tag `v<its version>`, moves with every release and says which versions go together. A library's break moves that
+//! library, what depends on it and the umbrella, not the core nor the other libraries. `--propose` says which and how
+//! (its table), `--propose --write` sets them.
 
-use kompoz_api_index::compat::{self, Android, Matrix, Part, Set, SetCrate, System, Version, VersionReq, Web};
+use kompoz_api_index::compat::{
+    self, Android, Matrix, Part, Set, SetCrate, System, UMBRELLA, Version, VersionReq, Web,
+};
 use kompoz_api_index::json::{self, Json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -57,9 +66,10 @@ what each declares (kompoz-api-index's `compat` module reads it). Written by `ca
 manifests; `cargo xtask versions --check` (CI) fails where it differs. Don't edit it by hand.";
 
 const MATRIX_COMMENT: &str = "KompozR's compatibility matrix: each (package, version, core version) pair built together
-(`cargo xtask compat`, CI's linux job: a failure fails CI, so each pair on main was built). Written by
-`cargo xtask versions` from the declarations — the workspace's and the releases' (v* tags with a set) crossed —,
-the pairs of earlier releases kept. Don't edit it by hand.";
+(`cargo xtask compat`, CI's linux job: a failure fails CI, so each pair on main was built), and the umbrella's
+(kompoz's) row of each set: its version with the set's core. Written by `cargo xtask versions` from the
+declarations — the workspace's and the releases' (v* tags with a set) crossed —, the pairs of earlier releases
+kept. Don't edit it by hand.";
 
 /// A workspace package, as `cargo metadata` and its manifest say.
 #[derive(Clone, Debug)]
@@ -109,7 +119,9 @@ pub fn packages(root: &Path) -> Result<Vec<Pkg>, String> {
         let manifest = PathBuf::from(p.get("manifest_path").as_str().unwrap_or_default());
         let rel = manifest.strip_prefix(&root).unwrap_or(&manifest).to_string_lossy().replace('\\', "/");
         let folder = rel.rsplitn(3, '/').nth(2).unwrap_or("");
+        let name = p.get("name").as_str().unwrap_or_default();
         let part = match folder {
+            "crates/core" if name == UMBRELLA => Some(Part::Umbrella),
             "crates/core" => Some(Part::Core),
             "crates/libs" => Some(Part::Library),
             "editors" => Some(Part::Tool),
@@ -181,8 +193,11 @@ fn write_all(root: &Path, check: bool) -> Result<(), String> {
         let rel = rel(root, &p.manifest);
         let mut edited = text.clone();
         let part = p.part.expect("a framework package");
+        // (a library and a tool declare the cores they work with; the core's crates and the umbrella none: the
+        // umbrella's dependencies on the core's crates are the core's version, the set's)
+        let declares = matches!(part, Part::Library | Part::Tool);
         let declared = p.core.clone().unwrap_or_else(|| core.clone());
-        edited = with_metadata(&edited, part, (part != Part::Core).then_some(declared.as_str()), p.dir())
+        edited = with_metadata(&edited, part, declares.then_some(declared.as_str()), p.dir())
             .map_err(|e| format!("{rel}: {e}"))?;
         if part != Part::Core {
             edited = own_version(&edited, &p.version);
@@ -192,7 +207,7 @@ fn write_all(root: &Path, check: bool) -> Result<(), String> {
             if !d.framework() {
                 return None;
             }
-            Some(if part != Part::Core && d.part == Some(Part::Core) { declared.clone() } else { d.version.clone() })
+            Some(if declares && d.part == Some(Part::Core) { declared.clone() } else { d.version.clone() })
         })
         .map_err(|e| format!("{rel}: {e}"))?;
         if edited != text {
@@ -272,6 +287,9 @@ fn rules(root: &Path, pkgs: &[Pkg], core: &str) -> Vec<String> {
         }
         match (part, &p.core) {
             (Part::Core, Some(_)) => out.push(format!("{}: a crate of the core declares no `core`", p.name)),
+            (Part::Umbrella, Some(_)) => {
+                out.push(format!("{}: the umbrella declares no `core` (its dependencies are the set's)", p.name))
+            }
             (Part::Core, None) if p.version != core => {
                 out.push(format!("{}: a crate of the core has the core's version, {core}", p.name))
             }
@@ -495,7 +513,8 @@ pub fn cells(head: &Set, releases: &[(String, Set)]) -> Vec<Cell> {
     let mut out = Vec::new();
     let Some(core) = &head.core else { return out };
     let admits = |c: &SetCrate, v: &Version| c.core.as_ref().is_some_and(|r| r.matches(v));
-    for c in head.crates.iter().filter(|c| c.part != Part::Core) {
+    let declares = |c: &SetCrate| matches!(c.part, Part::Library | Part::Tool);
+    for c in head.crates.iter().filter(|c| declares(c)) {
         if admits(c, core) {
             out.push(Cell {
                 krate: c.name.clone(),
@@ -508,7 +527,7 @@ pub fn cells(head: &Set, releases: &[(String, Set)]) -> Vec<Cell> {
     }
     for (tag, set) in releases {
         let Some(rcore) = &set.core else { continue };
-        for c in set.crates.iter().filter(|c| c.part != Part::Core) {
+        for c in set.crates.iter().filter(|c| declares(c)) {
             if head.krate(&c.name).is_some_and(|h| h.version == c.version) || !admits(c, core) {
                 continue;
             }
@@ -523,7 +542,7 @@ pub fn cells(head: &Set, releases: &[(String, Set)]) -> Vec<Cell> {
         if rcore == core {
             continue;
         }
-        for c in head.crates.iter().filter(|c| c.part != Part::Core && admits(c, rcore)) {
+        for c in head.crates.iter().filter(|c| declares(c) && admits(c, rcore)) {
             out.push(Cell {
                 krate: c.name.clone(),
                 version: c.version.clone(),
@@ -538,15 +557,23 @@ pub fn cells(head: &Set, releases: &[(String, Set)]) -> Vec<Cell> {
     out
 }
 
-/// The matrix: what the file has (the earlier releases' pairs) and the pairs of [`cells`].
+/// The umbrella's row of a set: its version (the set's number) with the set's core.
+fn umbrella_row(set: &Set) -> Option<(String, Version, Version)> {
+    Some((UMBRELLA.to_string(), set.version.clone()?, set.core.clone()?))
+}
+
+/// The matrix: what the file has (the earlier releases' pairs), the pairs of [`cells`] and the umbrella's row of
+/// each set.
 fn matrix_of(root: &Path, head: &Set) -> Result<Matrix, String> {
     let mut matrix = match fs::read_to_string(root.join(MATRIX)) {
         Ok(t) => Matrix::parse(&t).map_err(|e| format!("{MATRIX}: {e}"))?,
         Err(_) => Matrix::default(),
     };
-    for c in cells(head, &release_sets(root)) {
+    let releases = release_sets(root);
+    for c in cells(head, &releases) {
         matrix.tested.push((c.krate, c.version, c.core_version));
     }
+    matrix.tested.extend(releases.iter().map(|(_, s)| s).chain([head]).filter_map(umbrella_row));
     matrix.tested.sort();
     matrix.tested.dedup();
     Ok(matrix)

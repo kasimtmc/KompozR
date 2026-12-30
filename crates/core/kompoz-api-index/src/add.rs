@@ -206,7 +206,7 @@ fn relative(path: &Path, base: &Path) -> PathBuf {
 /// (`base`: [`base`]): a path is the same checkout's crate folder (`../KompozR/crates/core/kompoz` →
 /// `../KompozR/crates/libs/kompoz-media`), a Git source the same repository and revision, a version the one that
 /// goes with the app's core `core` ([`Tested::version_for`]), else the requirement the app's KompozR is written
-/// with, else the core's minor.
+/// with where that is a crate of the core's (the umbrella's is a set's number, no library's), else the core's minor.
 pub fn source(
     base: &Entry,
     krate: &str,
@@ -240,7 +240,7 @@ pub fn source(
         let version = core
             .and_then(|core| tested.version_for(krate, core))
             .map(|v| v.to_string())
-            .or_else(|| base.version.as_ref().map(|v| v.value.clone()))
+            .or_else(|| base.version.as_ref().filter(|_| base.package != UMBRELLA).map(|v| v.value.clone()))
             .or_else(|| core.map(|c| format!("{}.{}", c.major, c.minor)))
             .ok_or("no version of KompozR's to give the library")?;
         Ok(vec![("version".to_string(), version)])
@@ -414,6 +414,8 @@ mod tests {
         // (a registry's: the version tested with the app's core; else as the app's KompozR is written)
         assert_eq!(of("kompoz = \"0.3\"", "kompoz-media"), keys("version", "0.3.2"));
         assert_eq!(of("kompoz-runtime = { version = \"0.3\" }", "kompoz-camera"), keys("version", "0.3"));
+        // (the umbrella's requirement is a set's number, no library's: the core's minor then)
+        assert_eq!(of("kompoz = \"0.9\"", "kompoz-camera"), keys("version", "0.3"));
         assert_eq!(
             of("kompoz-platform = { git = \"https://example.org/k\", tag = \"v1\" }", "kompoz-media"),
             Ok(vec![("git".to_string(), "https://example.org/k".to_string()), ("tag".to_string(), "v1".to_string())])

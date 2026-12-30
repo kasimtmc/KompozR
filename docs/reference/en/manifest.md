@@ -153,7 +153,7 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 
 | Key | Type | What it is |
 |---|---|---|
-| `part` | text, required | What it is: `"core"` (a crate of the core, released with it, its version the core's), `"library"` (an add-on), `"tool"` |
+| `part` | text, required | What it is: `"core"` (a crate of the core, released with it, its version the core's), `"library"` (an add-on), `"tool"`, `"umbrella"` (`kompoz`: the tested set, its version the set's number and the release's tag; it declares no `core`) |
 | `core` | text | A library's and a tool's: the core releases it works with, in Cargo's requirement syntax (`"0.6.0"`, `">=0.6, <0.8"`). Its dependencies on the core's crates ask for the same. Not a core crate's |
 | `android` | table | Its Android module, beside its crate: |
 | `android.module` | text | the module's directory beside the manifest (`android`) |

@@ -127,8 +127,8 @@ struct Words {
     index_head: &'static str,
     core: &'static str,
     core_intro: &'static str,
-    /// The core's version's line: before the version, after it.
-    core_version: (&'static str, &'static str),
+    /// The versions' line: `{core}` the core's version, `{set}` the umbrella's (the set's number).
+    core_version: &'static str,
     full: &'static str,
     full_text: &'static str,
     full_but: &'static str,
@@ -192,12 +192,12 @@ const EN: Words = Words {
     core_intro: "`kompoz` with no feature: these crates, always there (in KompozR's repository under `crates/core/`). \
                  The macros' crates have no module of the umbrella: an app uses their attributes and macros \
                  (`#[kompozable]`, `kompoz!`, `kompoz_file!`, `app_id!`) from `kompoz` and its prelude.",
-    core_version: (
-        "The core's version, every crate's of it:",
-        "— the release's, its tag `v<version>`. A library has a version of its own (the table above, its crates' one), \
-         given anew only by a release that changed it; the tested set, `crates/core/kompoz/kompoz-set.txt` (published \
-         with `kompoz`), has every package's version of the release.",
-    ),
+    core_version: "The core's version, every crate's of it: `{core}`. The set's, `kompoz`'s: `{set}` — the \
+                   release's, its tag `v<version>`; like Compose's BOM it moves with every release, by the largest \
+                   step of what the release changed. A library has a version of its own (the table above, its \
+                   crates' one), and the core its own, each given anew only by a release that changed it; the tested \
+                   set, `crates/core/kompoz/kompoz-set.txt` (published with `kompoz`), has every package's version of \
+                   the release.",
     full: "## `full`",
     full_text: "`full` is a group, not a library: it",
     full_but: "but",
@@ -264,12 +264,11 @@ const TR: Words = Words {
                  `crates/core/` altında). Makroların paketlerinin şemsiyede modülü yoktur: uygulama onların \
                  niteliklerini ve makrolarını (`#[kompozable]`, `kompoz!`, `kompoz_file!`, `app_id!`) `kompoz`'dan ve \
                  onun ön yüklemesinden kullanır.",
-    core_version: (
-        "Çekirdeğin sürümü, her paketininki:",
-        "— yayının sürümü, etiketi `v<sürüm>`. Kütüphanenin kendi sürümü vardır (yukarıdaki tablo, paketlerinin tek \
-         sürümü) ve yalnızca onu değiştiren bir yayında yenilenir; denenmiş takım, `crates/core/kompoz/kompoz-set.txt` \
-         (`kompoz`'la yayımlanır), yayının her paketinin sürümünü taşır.",
-    ),
+    core_version: "Çekirdeğin sürümü, her paketininki: `{core}`. Takımın, `kompoz`'un sürümü: `{set}` — yayının \
+                   sürümü, etiketi `v<sürüm>`; Compose'un BOM'u gibi her yayında, yayının değiştirdiklerinin en büyük \
+                   adımıyla ilerler. Kütüphanenin kendi sürümü vardır (yukarıdaki tablo, paketlerinin tek sürümü), \
+                   çekirdeğin de kendi sürümü; her biri yalnızca onu değiştiren bir yayında yenilenir; denenmiş takım, \
+                   `crates/core/kompoz/kompoz-set.txt` (`kompoz`'la yayımlanır), yayının her paketinin sürümünü taşır.",
     full: "## `full`",
     full_text: "`full` bir kütüphane değil, bir topluluktur:",
     full_but: "dışındaki",
@@ -895,8 +894,9 @@ fn render(data: &Data, w: &Words) -> Result<String, String> {
     let _ = writeln!(o, "{}\n", w.core);
     let _ = writeln!(o, "{}\n", w.core_intro);
     let core = data.table.libraries.iter().find(|l| l.feature.is_none()).ok_or("catalog: the table has no core")?;
-    let core_version = data.packages.get(UMBRELLA).map_or("", |p| p.version.as_str());
-    let _ = writeln!(o, "{} `{core_version}` {}\n", w.core_version.0, w.core_version.1);
+    let version = |k: &str| data.packages.get(k).map_or("", |p| p.version.as_str());
+    let line = w.core_version.replace("{core}", version("kompoz_runtime")).replace("{set}", version(UMBRELLA));
+    let _ = writeln!(o, "{line}\n");
     for k in &core.crates {
         render_crate(o, data, w, k, None)?;
     }

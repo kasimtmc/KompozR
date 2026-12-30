@@ -85,7 +85,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 
 Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (KompozR'ın deposunda `crates/core/` altında). Makroların paketlerinin şemsiyede modülü yoktur: uygulama onların niteliklerini ve makrolarını (`#[kompozable]`, `kompoz!`, `kompoz_file!`, `app_id!`) `kompoz`'dan ve onun ön yüklemesinden kullanır.
 
-Çekirdeğin sürümü, her paketininki: `0.6.0` — yayının sürümü, etiketi `v<sürüm>`. Kütüphanenin kendi sürümü vardır (yukarıdaki tablo, paketlerinin tek sürümü) ve yalnızca onu değiştiren bir yayında yenilenir; denenmiş takım, `crates/core/kompoz/kompoz-set.txt` (`kompoz`'la yayımlanır), yayının her paketinin sürümünü taşır.
+Çekirdeğin sürümü, her paketininki: `0.6.0`. Takımın, `kompoz`'un sürümü: `0.6.0` — yayının sürümü, etiketi `v<sürüm>`; Compose'un BOM'u gibi her yayında, yayının değiştirdiklerinin en büyük adımıyla ilerler. Kütüphanenin kendi sürümü vardır (yukarıdaki tablo, paketlerinin tek sürümü), çekirdeğin de kendi sürümü; her biri yalnızca onu değiştiren bir yayında yenilenir; denenmiş takım, `crates/core/kompoz/kompoz-set.txt` (`kompoz`'la yayımlanır), yayının her paketinin sürümünü taşır.
 
 ### kompoz-runtime
 

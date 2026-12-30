@@ -7,11 +7,16 @@
 //!
 //! A break is a path the release had and this tree hasn't (removed; behind a feature it didn't need: "gated"), or one
 //! whose signature changed (a function's parameters, a struct's private fields, a trait impl's bounds …). The promise
-//! (CONTRIBUTING.md, "The stable API"): what a release has stays until a breaking release (0.x: the next minor one),
-//! and goes only after it was `#[deprecated]` in a release. So:
-//! - a path `#[deprecated]` in the release may go;
-//! - any other break must be acknowledged in [`BREAKS`] (`xtask/api-breaks.txt`): a pattern of the paths and why,
-//!   reviewed with the change; the file names the release it is against and is started anew after each release;
+//! (CONTRIBUTING.md, "The stable API"; Compose's: nothing goes without a deprecation first): what a release has stays
+//! until a breaking release (0.x: the next minor one), and goes only after it was `#[deprecated]` in a release. So:
+//! - a path `#[deprecated]` in the release (it, or the item it is a member of) may be removed, gated or changed:
+//!   counted as "deprecated in the release", the breaking step its deprecation announced;
+//! - any other break fails the check unless it is acknowledged in [`BREAKS`] (`xtask/api-breaks.txt`): a pattern of
+//!   the paths (naming at least one segment: no pattern of wildcards alone) and why, reviewed with the change — the
+//!   escape for a real case (a platform's API gone, a layer moved), not for skipping the deprecation; the file names
+//!   the release it is against and is started anew after each release;
+//! - a path deprecated since the release is counted too ([`Changes::deprecated`]: a minor step of its package's for
+//!   `cargo xtask versions --propose`, its removal a later release's);
 //! - a package with breaks must take a breaking version when it is released (`cargo xtask versions --propose`
 //!   proposes it from this comparison, [`changes`]; `--set` sets one): while its version is still the release's, it
 //!   is said ("its next release breaks: 0.4.0"); once it isn't, a version the release's is compatible with (0.3.1
@@ -121,14 +126,16 @@ impl Prepared {
     }
 }
 
-/// (stage 20) What `cargo xtask versions --propose` reads of the public API against a release: each package's
-/// breaks (the api check's and cargo-semver-checks', acknowledged or not, a deprecated path's removal too: each needs
-/// a breaking version) and how many paths it has that the release hadn't, by package name. A package the release
-/// hadn't is in neither.
+/// (stage 20) What `cargo xtask versions --propose` reads of the public API against a release, by package name: each
+/// package's breaks (the api check's and cargo-semver-checks', acknowledged or not, a deprecated path's removal too:
+/// each needs a breaking version) and how many of them are of paths deprecated in the release, how many paths it has
+/// that the release hadn't, and how many it deprecated since. A package the release hadn't is in none.
 #[derive(Debug, Default)]
 pub struct Changes {
     pub breaks: BTreeMap<String, usize>,
+    pub deprecated_broken: BTreeMap<String, usize>,
     pub added: BTreeMap<String, usize>,
+    pub deprecated: BTreeMap<String, usize>,
 }
 
 /// [`Changes`] of this tree against `tag`, both trees documented as `cargo xtask api` and `semver` document them
@@ -137,12 +144,20 @@ pub fn changes(root: &Path, tag: &str) -> Result<Changes, String> {
     let p = Prepared::open(root, tag, "versions")?;
     let mut report = Report::default();
     compare(&p.head, &p.cur, &p.release, &p.old, &mut report)?;
-    let mut out = Changes { added: report.added, ..Changes::default() };
-    for (path, _) in report.breaks.keys() {
-        *out.breaks.entry(path[0].replace('_', "-")).or_default() += 1;
+    let mut out = Changes { added: report.added, deprecated: report.deprecated, ..Changes::default() };
+    for (path, what) in report.breaks.keys() {
+        let package = path[0].replace('_', "-");
+        *out.breaks.entry(package.clone()).or_default() += 1;
+        if what.deprecated() {
+            *out.deprecated_broken.entry(package).or_default() += 1;
+        }
     }
-    for (package, n) in semver::breaks(root, &p)? {
+    let (breaks, deprecated) = semver::breaks(root, &p)?;
+    for (package, n) in breaks {
         *out.breaks.entry(package).or_default() += n;
+    }
+    for (package, n) in deprecated {
+        *out.deprecated_broken.entry(package).or_default() += n;
     }
     Ok(out)
 }
@@ -632,10 +647,12 @@ enum What {
     /// It is there only with more features of the umbrella (it is with `full`).
     Gated {
         kind: String,
+        deprecated: bool,
     },
     Changed {
         old: String,
         new: String,
+        deprecated: bool,
     },
     /// The whole package is gone.
     Package,
@@ -651,12 +668,23 @@ impl What {
         }
     }
 
-    fn describe(&self) -> String {
+    /// Whether the path was `#[deprecated]` in the release (it, or the item it is a member of): its break is the
+    /// one its deprecation announced.
+    fn deprecated(&self) -> bool {
         match self {
-            What::Removed { kind, deprecated: true } => format!("removed ({kind}, deprecated in the release)"),
-            What::Removed { kind, .. } => format!("removed ({kind})"),
-            What::Gated { kind } => format!("needs a feature now ({kind}: there with `full`)"),
-            What::Changed { old, new } => format!("changed: {old}  →  {new}"),
+            What::Removed { deprecated, .. } | What::Gated { deprecated, .. } | What::Changed { deprecated, .. } => {
+                *deprecated
+            }
+            What::Package => false,
+        }
+    }
+
+    fn describe(&self) -> String {
+        let was = if self.deprecated() { ", deprecated in the release" } else { "" };
+        match self {
+            What::Removed { kind, .. } => format!("removed ({kind}{was})"),
+            What::Gated { kind, .. } => format!("needs a feature now ({kind}: there with `full`{was})"),
+            What::Changed { old, new, .. } => format!("changed{was}: {old}  →  {new}"),
             What::Package => "the package is gone".into(),
         }
     }
@@ -670,6 +698,8 @@ struct Report {
     compared: BTreeMap<String, BTreeSet<usize>>,
     /// Packages with paths the release hadn't.
     added: BTreeMap<String, usize>,
+    /// Packages with paths `#[deprecated]` since the release.
+    deprecated: BTreeMap<String, usize>,
     unresolved: BTreeSet<String>,
 }
 
@@ -697,9 +727,12 @@ fn compare(head: &Tree, cur: &Docs, release: &Tree, old: &Docs, report: &mut Rep
                 let c = fc.flatten(name, gc, &mut Vec::new());
                 let o = fo.flatten(name, go, &mut Vec::new());
                 let all = with_full.get(name).cloned().unwrap_or_else(|| c.clone());
-                let (breaks, added) = diff(&o, &c, &all, &mut members_memo);
+                let Diff { breaks, added, deprecated } = diff(&o, &c, &all, &mut members_memo);
                 if added > 0 {
                     *report.added.entry(name.clone()).or_default() += added;
+                }
+                if deprecated > 0 {
+                    *report.deprecated.entry(name.clone()).or_default() += deprecated;
                 }
                 let crate_name = name.replace('-', "_");
                 let breaks = breaks
@@ -732,29 +765,39 @@ fn compare(head: &Tree, cur: &Docs, release: &Tree, old: &Docs, report: &mut Rep
     Ok(())
 }
 
-/// The breaks from `old` to `new` (`all`: the package's paths with every feature), and how many paths are new.
-fn diff(
-    old: &Flat,
-    new: &Flat,
-    all: &Flat,
-    memo: &mut HashMap<(usize, usize), Vec<(String, What)>>,
-) -> (Vec<(Vec<String>, What)>, usize) {
+/// What [`diff`] found.
+struct Diff {
+    breaks: Vec<(Vec<String>, What)>,
+    /// How many paths (and members) are new.
+    added: usize,
+    /// How many paths (and members of items that weren't) are `#[deprecated]` now and weren't.
+    deprecated: usize,
+}
+
+/// The breaks from `old` to `new` (`all`: the package's paths with every feature), how many paths are new and how
+/// many were deprecated.
+fn diff(old: &Flat, new: &Flat, all: &Flat, memo: &mut HashMap<(usize, usize), Vec<(String, What)>>) -> Diff {
     let mut out = Vec::new();
+    let mut deprecated = 0;
     for (path, (o, o_borrowed)) in old {
+        let was = o.entry.deprecated;
         let Some((n, n_borrowed)) = new.get(path) else {
             let kind = o.entry.kind.to_string();
             out.push((
                 path.clone(),
                 if all.contains_key(path) {
-                    What::Gated { kind }
+                    What::Gated { kind, deprecated: was }
                 } else {
-                    What::Removed { kind, deprecated: o.entry.deprecated }
+                    What::Removed { kind, deprecated: was }
                 },
             ));
             continue;
         };
         if o.entry.kind != n.entry.kind {
-            out.push((path.clone(), What::Changed { old: entry_sig(&o.entry), new: entry_sig(&n.entry) }));
+            out.push((
+                path.clone(),
+                What::Changed { old: entry_sig(&o.entry), new: entry_sig(&n.entry), deprecated: was },
+            ));
             continue;
         }
         // (a re-export of another package's item on both sides: compared where it is defined)
@@ -762,19 +805,32 @@ fn diff(
             continue;
         }
         if o.entry.sig != n.entry.sig {
-            out.push((path.clone(), What::Changed { old: entry_sig(&o.entry), new: entry_sig(&n.entry) }));
+            out.push((
+                path.clone(),
+                What::Changed { old: entry_sig(&o.entry), new: entry_sig(&n.entry), deprecated: was },
+            ));
+        }
+        let newly = !was && n.entry.deprecated;
+        if newly {
+            deprecated += 1;
+        }
+        // (a member deprecated by itself; one of an item deprecated now is the item's)
+        if !newly {
+            deprecated += o
+                .members
+                .iter()
+                .filter(|(name, oe)| !oe.deprecated && n.members.get(*name).is_some_and(|ne| ne.deprecated))
+                .count();
         }
         let key = (Rc::as_ptr(o) as usize, Rc::as_ptr(n) as usize);
         let members = memo.entry(key).or_insert_with(|| {
             let mut m = Vec::new();
             for (name, oe) in &o.members {
+                let deprecated = oe.deprecated || was;
                 match n.members.get(name) {
-                    None => m.push((
-                        name.clone(),
-                        What::Removed { kind: oe.kind.to_string(), deprecated: oe.deprecated || o.entry.deprecated },
-                    )),
+                    None => m.push((name.clone(), What::Removed { kind: oe.kind.to_string(), deprecated })),
                     Some(ne) if ne.kind != oe.kind || ne.sig != oe.sig => {
-                        m.push((name.clone(), What::Changed { old: entry_sig(oe), new: entry_sig(ne) }))
+                        m.push((name.clone(), What::Changed { old: entry_sig(oe), new: entry_sig(ne), deprecated }))
                     }
                     Some(_) => {}
                 }
@@ -794,7 +850,7 @@ fn diff(
                 old.get(p).map(|(o, _)| n.members.keys().filter(|m| !o.members.contains_key(*m)).count())
             })
             .sum::<usize>();
-    (out, added)
+    Diff { breaks: out, added, deprecated }
 }
 
 /// `xtask/api-breaks.txt`: the release it is against and the acknowledged breaks.
@@ -843,12 +899,16 @@ impl Acks {
                     semver::CLASS
                 ));
             }
-            entries.push(Ack {
-                class: first.to_string(),
-                pattern: pattern.split("::").map(String::from).collect(),
-                reason: reason.to_string(),
-                line: i + 1,
-            });
+            let pattern: Vec<String> = pattern.split("::").map(String::from).collect();
+            if pattern.iter().all(|s| s.chars().all(|c| c == '*')) {
+                return Err(format!(
+                    "{BREAKS}:{}: `{}` names no path: a pattern names what it acknowledges (a crate, a module …), \
+                     wildcards alone would let any break through",
+                    i + 1,
+                    pattern.join("::")
+                ));
+            }
+            entries.push(Ack { class: first.to_string(), pattern, reason: reason.to_string(), line: i + 1 });
         }
         Ok(Acks { base: base.ok_or_else(|| format!("{BREAKS}: no `base <tag>` line"))?, entries })
     }
@@ -953,7 +1013,7 @@ impl Report {
                 format!(" [with {}{more}]", names.join("; "))
             };
             let line = format!("{} {}{where_}", path.join("::"), what.describe());
-            let verdict = if matches!(what, What::Removed { deprecated: true, .. }) {
+            let verdict = if what.deprecated() {
                 deprecated_removals += 1;
                 "deprecated".to_string()
             } else if let Some(a) = acks.find(path, what) {
@@ -975,8 +1035,8 @@ impl Report {
         fs::write(out, &text).map_err(|e| format!("{}: {e}", out.display()))?;
         let rel = out.strip_prefix(root).unwrap_or(out).display().to_string();
         println!(
-            "api: {} breaks against {} ({} acknowledged, {} deprecated in the release and removed, {} not \
-             acknowledged); every one in {rel}",
+            "api: {} breaks against {} ({} acknowledged, {} deprecated in the release and removed or changed, {} \
+             not acknowledged); every one in {rel}",
             self.breaks.len(),
             release.label,
             self.breaks.len() - unacknowledged.len() - deprecated_removals,
@@ -1014,13 +1074,18 @@ impl Report {
         if !unacknowledged.is_empty() {
             let shown = 200.min(unacknowledged.len());
             errors.push(format!(
-                "{} breaks against {} not acknowledged: keep the API (deprecate first: `#[deprecated(note = \"…\")]`, \
-                 and remove in the next breaking release), or acknowledge them in {BREAKS} (`<removed|gated|changed|any> \
-                 <path pattern> <why>`) for a breaking release:\n  {}{}",
+                "{} breaks against {} not acknowledged, of paths that weren't deprecated in it: keep the API and \
+                 deprecate it first (`#[deprecated(note = \"use …\")]`: released deprecated, it may go in a later \
+                 breaking release), or, for a real case only, acknowledge them in {BREAKS} with why \
+                 (`<removed|gated|changed|any> <path pattern> <why>`) for a breaking release:\n  {}{}",
                 unacknowledged.len(),
                 release.label,
                 unacknowledged[..shown].join("\n  "),
-                if shown < unacknowledged.len() { format!("\n  … and {} more ({rel})", unacknowledged.len() - shown) } else { String::new() }
+                if shown < unacknowledged.len() {
+                    format!("\n  … and {} more ({rel})", unacknowledged.len() - shown)
+                } else {
+                    String::new()
+                }
             ));
         }
         if errors.is_empty() { Ok(()) } else { Err(format!("api:\n{}", errors.join("\n"))) }
@@ -1065,8 +1130,13 @@ mod tests {
         let removed = What::Removed { kind: "fn".into(), deprecated: false };
         assert_eq!(a.find(&p("kompoz_platform::media::play"), &removed), Some(0));
         assert_eq!(a.find(&p("kompoz::prelude::Button"), &removed), None, "gated only");
-        assert_eq!(a.find(&p("kompoz::prelude::Button"), &What::Gated { kind: "fn".into() }), Some(1));
+        assert_eq!(
+            a.find(&p("kompoz::prelude::Button"), &What::Gated { kind: "fn".into(), deprecated: false }),
+            Some(1)
+        );
         assert!(Acks::parse("base v1\nremoved a::b\n").is_err(), "a reason is required");
+        assert!(Acks::parse("base v1\nany ** everything\n").err().unwrap().contains("names no path"));
+        assert!(Acks::parse("base v1\nchanged *::** everything\n").is_err());
     }
 
     #[test]
@@ -1089,9 +1159,51 @@ mod tests {
         new.insert(p("b"), (node("fn", "(u8)", &[]), false));
         let mut all = new.clone();
         all.insert(p("C"), (node("struct", "{ }", &[]), false));
-        let (breaks, added) = diff(&old, &new, &all, &mut HashMap::new());
-        let got: Vec<(String, &'static str)> = breaks.iter().map(|(p, w)| (p.join("::"), w.class())).collect();
+        let d = diff(&old, &new, &all, &mut HashMap::new());
+        let got: Vec<(String, &'static str)> = d.breaks.iter().map(|(p, w)| (p.join("::"), w.class())).collect();
         assert_eq!(got, [("A::f".to_string(), "changed"), ("A::g".into(), "removed"), ("C".into(), "gated")]);
-        assert_eq!(added, 1);
+        assert!(d.breaks.iter().all(|(_, w)| !w.deprecated()));
+        assert_eq!((d.added, d.deprecated), (1, 0));
+    }
+
+    #[test]
+    fn what_was_deprecated_may_break_and_a_deprecation_is_counted() {
+        let entry = |kind: &'static str, sig: &str, deprecated: bool| Entry { kind, sig: sig.into(), deprecated };
+        let node = |sig: &str, deprecated: bool, members: &[(&str, &str, bool)]| {
+            Rc::new(Node {
+                entry: entry("fn", sig, deprecated),
+                members: members.iter().map(|(n, s, d)| (n.to_string(), entry("fn", s, *d))).collect(),
+            })
+        };
+        let mut old = Flat::new();
+        old.insert(p("gone"), (node("()", true, &[]), false));
+        old.insert(p("changed"), (node("(u8)", true, &[]), false));
+        old.insert(p("Kept"), (node("()", false, &[("m", "()", true), ("n", "()", false), ("o", "()", false)]), false));
+        old.insert(p("now"), (node("()", false, &[("x", "()", false)]), false));
+        old.insert(p("plain"), (node("()", false, &[]), false));
+        let mut new = Flat::new();
+        new.insert(p("changed"), (node("(u16)", false, &[]), false));
+        new.insert(p("Kept"), (node("()", false, &[("n", "(u8)", false), ("o", "()", true)]), false));
+        new.insert(p("now"), (node("()", true, &[("x", "()", true)]), false));
+        let all = new.clone();
+        let d = diff(&old, &new, &all, &mut HashMap::new());
+        let got: Vec<(String, &'static str, bool)> =
+            d.breaks.iter().map(|(p, w)| (p.join("::"), w.class(), w.deprecated())).collect();
+        assert_eq!(
+            got,
+            [
+                ("Kept::m".to_string(), "removed", true),
+                ("Kept::n".into(), "changed", false),
+                ("changed".into(), "changed", true),
+                ("gone".into(), "removed", true),
+                ("plain".into(), "removed", false),
+            ]
+        );
+        // (deprecated since the release: `now` (its member with it) and `Kept::o`)
+        assert_eq!(d.deprecated, 2);
+        assert_eq!(
+            What::Changed { old: "fn (u8)".into(), new: "fn (u16)".into(), deprecated: true }.describe(),
+            "changed, deprecated in the release: fn (u8)  →  fn (u16)"
+        );
     }
 }

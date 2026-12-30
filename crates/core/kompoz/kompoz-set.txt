@@ -1,10 +1,10 @@
 # KompozR's tested version set (a BOM): the packages of this release, the versions tested together,
 # what each declares (kompoz-api-index's `compat` module reads it). Written by `cargo xtask versions` from the
 # manifests; `cargo xtask versions --check` (CI) fails where it differs. Don't edit it by hand.
-kompoz-set 1
+kompoz-set 2
 set	0.6.0
 core	0.6.0
-crate	kompoz	0.6.0	core	-	-
+crate	kompoz	0.6.0	umbrella	-	-
 crate	kompoz-animation	0.6.0	core	-	-
 crate	kompoz-animation-graphics	0.6.0	library	resources	0.6.0
 crate	kompoz-api-index	0.6.0	core	-	-
