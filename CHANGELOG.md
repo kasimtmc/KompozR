@@ -90,6 +90,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - kompoz-updater's tests run on Windows too: the restart's program is the test program itself (no `/bin/sh`), the
   Linux rows' paths are read as Linux's on any host. Clippy 1.101's `unnecessary_box_pin` in kompoz-http's tests.
 
+### The Kotlin syntax: Ktor's fields, blocks' receivers and builders (stage 20, updater K4)
+
+- A name several crates' types have means, for its members, the type the file's imports say (by name, then its
+  wildcards, then the prelude's pick), as it already did for the type itself: kompoz-http's `Cookie` with `import
+  io.ktor.http.*` reads its public fields `cookie.name` and `cookie.value` (and `cookies.map { it.name }`) as fields,
+  where the web view's `Cookie` getters of those names were called before and didn't compile. A field the same
+  type's getter shadows is that crate's own only.
+- A public field of an API struct is written where it is a field of the object a block is lent mutably, which a write
+  reaches as Kotlin's does: `maxRetries = 3` and `maxRetries += 2` in `install(HttpRequestRetry) { }`, `method = …`
+  and `url.encodedPath = …` in a request's block, `host = …` in `defaultRequest { url { } }`; elsewhere it is still read
+  only (a copied value). An integer of another type assigned to a place (`maxFrameSize = 1L shl 20`, a `u64`) is
+  converted as a call's argument is.
+- `cargo xtask kotlin-index` expands a file's own `macro_rules!` of several identifiers and literals
+  (`string_values!(Parameters, ParametersBuilder, false)`): kompoz-http's `Parameters`, `Headers` and their builders
+  have their members in the index, so `parameters { append("a", "1") }` and `headers { append(…) }` call the
+  builder's (a `headers { }` inside `formData { }` appended to the form's builder before); Compose's
+  `HorizontalRuler`/`VerticalRuler` members and two Vico models' supertypes, which macros make too, are indexed.
+- A doc line's Kotlin function type says whether a lambda has a receiver where Rust's closure takes what the Kotlin
+  lambda has: Ktor's `webSocket`, `ws`, `wss` and `sse` blocks have their session as their receiver (`send(…)`,
+  `incoming`), `refreshTokens { }` its `RefreshTokensParams` (`oldTokens`), and `sendWithoutRequest { request -> … }`
+  its request as a parameter; FlexBox's `alignItems { it… }` and `alignSelf { it… }` their `Measured` as a parameter
+  too, as Compose's. kompoz-http's samples and the guide's HTTP examples (en, tr) write the session and the refresh's
+  parameters as Ktor's receivers now, not as the blocks' parameters.
+- An implicit receiver's public field is read as the field (`incoming` of a session, `oldTokens` of the refresh's
+  parameters); a call of an implicit receiver's member throwing a Kotlin exception has its value's type, as the call on
+  `this` written has (`typed<Price>(event).data` in an SSE block).
+- An API enum's variant holding values is made by its enum's path, its values a call's arguments
+  (`send(Frame.Text("hi"))`), and matched by it (`is Frame.Text`).
+- kompoz-http: `defaultRequest { url { … } }` (Kotlin's `url(block)`), `install(SSE)` without a block (the plugin's
+  configuration defaults to `{}`), `submitForm`'s `encodeInQuery` defaults to `false`.
+
 ### The Kotlin syntax: a file's imports are its own, in a module of several files (stage 20, updater K3)
 
 - A type a file imports from another crate than the prelude's of its name (`import io.ktor.http.*`'s `ContentType`

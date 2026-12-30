@@ -21,9 +21,9 @@ val events = HttpClient {
 
 @Sample(SSEConfig.showCommentEvents, SSEConfig.setReconnectionTime, HttpClient.sse, ServerSentEvent.data)
 suspend fun SseSample() {
-    // (the session is the block's parameter here: Ktor's block has it as its receiver)
-    events.sse("https://example.com/events") { session ->
-        session.incoming.collect { event -> println("${event.event}: ${event.data}") }
+    // (the session is the block's receiver)
+    events.sse("https://example.com/events") {
+        incoming.collect { event -> println("${event.event}: ${event.data}") }
     }
 }
 
@@ -37,9 +37,9 @@ suspend fun SseSessionSample() {
 
 @Sample(ClientSSESession.typed)
 suspend fun TypedSseSample() {
-    events.sse("https://example.com/prices") { session ->
-        session.incoming.collect { event ->
-            val price: Price? = session.typed<Price>(event).data
+    events.sse("https://example.com/prices") {
+        incoming.collect { event ->
+            val price: Price? = typed<Price>(event).data
             println(price?.value)
         }
     }

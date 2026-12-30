@@ -19,9 +19,9 @@ fun accountClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
             // (the tokens the app saved, kompoz-secrets' store in a real app)
             loadTokens { BearerTokens("saved-access", "saved-refresh") }
             // (once for every request waiting on the same 401; the refresh's own request is never refreshed)
-            refreshTokens { params ->
-                val refreshToken = params.oldTokens?.refreshToken ?: ""
-                val fresh = params.client.post("https://auth.example.com/token") {
+            refreshTokens {
+                val refreshToken = oldTokens?.refreshToken ?: ""
+                val fresh = client.post("https://auth.example.com/token") {
                     markAsRefreshTokenRequest()
                     contentType(ContentType.Application.FormUrlEncoded)
                     setBody("grant_type=refresh_token&refresh_token=$refreshToken")

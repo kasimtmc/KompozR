@@ -3626,7 +3626,9 @@ impl Gen<'_, '_> {
                 }
                 if let Some(t) = self.receiver_values().iter().find_map(|(r, value)| {
                     members_called(r, &n.name).next().map(|i| {
-                        let t = owner_arg_ret(value, i.ret);
+                        // ((updater) its value where it throws, as the call on the receiver written: `typed<T>(event)`'s
+                        // `TypedServerSentEvent<T>`, not its `Result`)
+                        let t = super::resolve::unthrown(owner_arg_ret(value, super::resolve::call_ret(i)));
                         // ((stage 14 M3NODE) a generic method's own type parameter, told by its arguments:
                         // `currentValueOf(LocalContentColor)` a `Color`)
                         if t.is_vague() || matches!(&t, Ty::Named(n, a) if a.is_empty() && n.len() == 1) {
@@ -3958,7 +3960,9 @@ impl Gen<'_, '_> {
             }
             _ => item,
         };
-        let t = self.generic_ret_of_one(item, type_args, args, trailing);
+        // ((updater) Kotlin's value of a call throwing a Kotlin exception, its `Result`'s value: `typed<Price>(event)`'s
+        // `TypedServerSentEvent<Price>`)
+        let t = super::resolve::unthrown(self.generic_ret_of_one(item, type_args, args, trailing));
         // (one of several type parameters, or one told by a part of an argument's type — `checkNotNull(x)`'s `T` of a
         // `T?` —: each bound as a method's are)
         if (t == Ty::Unknown || t.is_vague()) && !item.has(crate::index::flags::OVERLOADED) && type_args.is_empty() {

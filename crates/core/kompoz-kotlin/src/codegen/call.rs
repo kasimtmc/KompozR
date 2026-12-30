@@ -1219,7 +1219,7 @@ impl Gen<'_, '_> {
                 .filter(|i| i.kind == Kind::Variant && i.owner == rust_q && !i.params.is_empty())
                 .collect();
             if items.is_empty()
-                && let Some(c) = (!variants.is_empty()).then(|| self.choose(&variants, args, loc)).flatten()
+                && let Some(c) = (!variants.is_empty()).then(|| self.choose_quiet(&variants, args)).flatten()
                 && let Some(item) = c.item
             {
                 let e = self.variant_owner(item, qspan);

@@ -4236,7 +4236,7 @@ mod tests {
     #[test]
     fn doc_lines_say_a_lambdas_receiver() {
         // ((updater) Kotlin's function type: its receiver and parameters, whatever wraps it)
-        let shape = |t: &str| kotlin_lambda_shape(t).map(|(r, n)| (r, n));
+        let shape = kotlin_lambda_shape;
         assert_eq!(
             shape("suspend DefaultClientWebSocketSession.() -> Unit"),
             Some(("DefaultClientWebSocketSession".into(), 0))

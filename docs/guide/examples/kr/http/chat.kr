@@ -20,12 +20,12 @@ fun chatClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
 }
 
 // One question asked over the chat's WebSocket, its answer read back; the session is closed after the block.
-// (The session is the block's parameter here: Ktor's block has it as its receiver.)
+// (The session is the block's receiver, as Ktor's.)
 suspend fun ask(client: HttpClient, question: String): String {
     var answer = ""
-    client.wss("wss://chat.example.com/ask") { session ->
-        session.sendSerialized(ChatMessage(question))
-        val reply: ChatMessage = session.receiveDeserialized()
+    client.wss("wss://chat.example.com/ask") {
+        sendSerialized(ChatMessage(question))
+        val reply: ChatMessage = receiveDeserialized()
         answer = reply.text
     }
     return answer

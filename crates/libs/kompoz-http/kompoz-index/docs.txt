@@ -171,7 +171,7 @@ doc	request	HttpRequestBuilder	basic_auth	`Authorization: Basic …` of `usernam
 doc	sse	SseSessionBuilder	basic_auth	`HttpRequestBuilder.basicAuth`.
 doc	websocket	WebSocketSessionBuilder	basic_auth	`HttpRequestBuilder.basicAuth`.
 doc	plugins::auth	AuthConfig	bearer	A bearer provider set up by `block` (Ktor's `bearer { }`).
-sample	BearerSample	val api = HttpClient {\n    install(Auth) {\n        bearer {\n            loadTokens { BearerTokens("the saved access token", "the saved refresh token") }\n            // (once for every request waiting on the same 401; the refresh's own request isn't refreshed)\n            refreshTokens { params ->\n                val refreshToken = params.oldTokens?.refreshToken ?: ""\n                val fresh: TokenInfo = params.client.post("https://auth.example.com/token") {\n                    markAsRefreshTokenRequest()\n                    contentType(ContentType.Application.FormUrlEncoded)\n                    setBody("grant_type=refresh_token&refresh_token=$refreshToken")\n                }.body()\n                BearerTokens(fresh.access_token, fresh.refresh_token)\n            }\n        }\n    }\n}\napi.close()
+sample	BearerSample	val api = HttpClient {\n    install(Auth) {\n        bearer {\n            loadTokens { BearerTokens("the saved access token", "the saved refresh token") }\n            // (once for every request waiting on the same 401; the refresh's own request isn't refreshed)\n            refreshTokens {\n                val refreshToken = oldTokens?.refreshToken ?: ""\n                val fresh: TokenInfo = client.post("https://auth.example.com/token") {\n                    markAsRefreshTokenRequest()\n                    contentType(ContentType.Application.FormUrlEncoded)\n                    setBody("grant_type=refresh_token&refresh_token=$refreshToken")\n                }.body()\n                BearerTokens(fresh.access_token, fresh.refresh_token)\n            }\n        }\n    }\n}\napi.close()
 doc	request	HttpRequestBuilder	bearer_auth	`Authorization: Bearer token` (Ktor's `bearerAuth`).
 doc	sse	SseSessionBuilder	bearer_auth	`HttpRequestBuilder.bearerAuth`.
 doc	websocket	WebSocketSessionBuilder	bearer_auth	`HttpRequestBuilder.bearerAuth`.
@@ -264,7 +264,7 @@ doc	plugins::auth::digest	DigestAuthConfig	credentials	Where the user and passwo
 doc	plugins::cookies	DefaultRequestBuilder	credentials	The web's `fetch` credentials of every request that sets none (`HttpRequestBuilder.credentials`): a client's `defaultRequest { credentials(INCLUDE) }`.
 doc	plugins::cookies	HttpRequestBuilder	credentials	Whether the web's `fetch` sends the browser's cookies with this request (Fetch's `credentials`): Ktor's `fetchOptions { credentials = … }`. Natively it changes nothing.
 doc	sse::event	ServerSentEvent	data	
-sample	SseSample	// (the session is the block's parameter here: Ktor's block has it as its receiver)\nevents.sse("https://example.com/events") { session ->\n    session.incoming.collect { event -> println("${event.event}: ${event.data}") }\n}
+sample	SseSample	// (the session is the block's receiver)\nevents.sse("https://example.com/events") {\n    incoming.collect { event -> println("${event.event}: ${event.data}") }\n}
 doc	websocket::frame	Frame	data	Its payload's bytes (Ktor's `data`): a text's UTF-8, a close's code (big-endian) and reason.
 doc	plugins::cookies::date	GMTDate	day_of_year	The day of the year, from 1.
 doc	plugins::cookies::cookie		decode_cookie_value	`encoded` read as `encoding` says (Ktor's `decodeCookieValue`): a raw or quoted value without its quotes.
@@ -424,7 +424,7 @@ doc	engine	EngineCapabilities	keeps_timeouts	It keeps the request timeout (`Http
 doc	websocket::frame	CloseReason	known_reason	Its code, if it is a standard one (Ktor's `knownReason`).
 doc	exception	HttpException	kotlin_class	Its Kotlin exception's class (`ClientRequestException` …).
 doc	plugins::auth::bearer	BearerAuthConfig	load_tokens	Where the tokens come from first (Ktor's `loadTokens { }`): its tokens cached until `clearToken()`, none asked again next time.
-sample	BearerSample	val api = HttpClient {\n    install(Auth) {\n        bearer {\n            loadTokens { BearerTokens("the saved access token", "the saved refresh token") }\n            // (once for every request waiting on the same 401; the refresh's own request isn't refreshed)\n            refreshTokens { params ->\n                val refreshToken = params.oldTokens?.refreshToken ?: ""\n                val fresh: TokenInfo = params.client.post("https://auth.example.com/token") {\n                    markAsRefreshTokenRequest()\n                    contentType(ContentType.Application.FormUrlEncoded)\n                    setBody("grant_type=refresh_token&refresh_token=$refreshToken")\n                }.body()\n                BearerTokens(fresh.access_token, fresh.refresh_token)\n            }\n        }\n    }\n}\napi.close()
+sample	BearerSample	val api = HttpClient {\n    install(Auth) {\n        bearer {\n            loadTokens { BearerTokens("the saved access token", "the saved refresh token") }\n            // (once for every request waiting on the same 401; the refresh's own request isn't refreshed)\n            refreshTokens {\n                val refreshToken = oldTokens?.refreshToken ?: ""\n                val fresh: TokenInfo = client.post("https://auth.example.com/token") {\n                    markAsRefreshTokenRequest()\n                    contentType(ContentType.Application.FormUrlEncoded)\n                    setBody("grant_type=refresh_token&refresh_token=$refreshToken")\n                }.body()\n                BearerTokens(fresh.access_token, fresh.refresh_token)\n            }\n        }\n    }\n}\napi.close()
 doc	plugins::logging	LoggingConfig	logger	The lines go to `logger` (Ktor's `logger = …`).
 doc	plugins::auth	HttpRequestBuilder	mark_as_refresh_token_request	This request marked as a token refresh's own (Ktor's `markAsRefreshTokenRequest()`): a 401 answering it is given back as it is, never refreshed again (no loop); a bearer provider adds only the tokens it holds now.
 doc	plugins::auth::bearer	RefreshTokensParams	mark_as_refresh_token_request	`request` marked as the refresh's own (Ktor's `markAsRefreshTokenRequest()` in the block).
@@ -555,11 +555,11 @@ doc	plugins::auth::basic	BasicAuthConfig	realm	The realm it answers, any where n
 doc	plugins::auth::bearer	BearerAuthConfig	realm	The realm it answers, any where none (Ktor's `realm`).
 doc	plugins::auth::digest	DigestAuthConfig	realm	The realm it answers, any where none (Ktor's `realm`).
 doc	websocket::session	DefaultClientWebSocketSession	receive_deserialized	The next frame read through the plugin's converter as a `T` (Ktor's `receiveDeserialized < T > Unit`). No converter, or a frame it doesn't read: `WebsocketConverterNotFoundException`; the session closed: Kotlin's `ClosedReceiveChannelException`; not a `T`: `WebsocketDeserializeException` (or kotlinx's `kotlinx.serialization.SerializationException`).
-sample	SerializedSample	sockets.wss("wss://echo.example.com/chat") { session ->\n    session.sendSerialized(ChatMessage("hi"))\n    val answer: ChatMessage = session.receiveDeserialized()\n    println(answer.text)\n}
+sample	SerializedSample	sockets.wss("wss://echo.example.com/chat") {\n    sendSerialized(ChatMessage("hi"))\n    val answer: ChatMessage = receiveDeserialized()\n    println(answer.text)\n}
 doc	sse	SseSessionBuilder	reconnection_time	The wait before a reconnection where the server asked for none, this call's (Ktor's `reconnectionTime` argument).
 doc	plugins::auth		refresh_token	Its credentials refreshed after `response`'s 401: whether there are some to send again (Ktor's `refreshToken`).
 doc	plugins::auth::bearer	BearerAuthConfig	refresh_tokens	New tokens after a 401 (Ktor's `refreshTokens { }`): once while every request waiting on it waits; none: the 401 is the answer (and the tokens are dropped).
-sample	BearerSample	val api = HttpClient {\n    install(Auth) {\n        bearer {\n            loadTokens { BearerTokens("the saved access token", "the saved refresh token") }\n            // (once for every request waiting on the same 401; the refresh's own request isn't refreshed)\n            refreshTokens { params ->\n                val refreshToken = params.oldTokens?.refreshToken ?: ""\n                val fresh: TokenInfo = params.client.post("https://auth.example.com/token") {\n                    markAsRefreshTokenRequest()\n                    contentType(ContentType.Application.FormUrlEncoded)\n                    setBody("grant_type=refresh_token&refresh_token=$refreshToken")\n                }.body()\n                BearerTokens(fresh.access_token, fresh.refresh_token)\n            }\n        }\n    }\n}\napi.close()
+sample	BearerSample	val api = HttpClient {\n    install(Auth) {\n        bearer {\n            loadTokens { BearerTokens("the saved access token", "the saved refresh token") }\n            // (once for every request waiting on the same 401; the refresh's own request isn't refreshed)\n            refreshTokens {\n                val refreshToken = oldTokens?.refreshToken ?: ""\n                val fresh: TokenInfo = client.post("https://auth.example.com/token") {\n                    markAsRefreshTokenRequest()\n                    contentType(ContentType.Application.FormUrlEncoded)\n                    setBody("grant_type=refresh_token&refresh_token=$refreshToken")\n                }.body()\n                BearerTokens(fresh.access_token, fresh.refresh_token)\n            }\n        }\n    }\n}\napi.close()
 doc	attributes	Attributes	remove	The value under `key` taken away.
 doc	headers	HeadersBuilder	remove	`name` and its values taken away; whether it had them.
 param	name	and its values taken away
@@ -600,10 +600,10 @@ doc	websocket::mock	MockWebSocketServer	send	`frame` sent to the client; once th
 param	frame	sent to the client
 doc	websocket::session	DefaultClientWebSocketSession	send	`frame` sent (Ktor's `send(frame)`, `send(text)`, `send(bytes)`): queued to go, waiting while the queue is full; once the session closed, Kotlin's `ClosedSendChannelException`.
 param	frame	sent (Ktor's `send(frame)`, `send(text)`, `send(bytes)`): queued to go, waiting while the queue is full
-sample	WebSocketSample	// (the session is the block's parameter here: Ktor's block has it as its receiver)\nsockets.webSocket("wss://echo.example.com/chat") { session ->\n    session.send("hello")\n    for (frame in session.incoming) {\n        println(frame.frameType)\n    }\n}
+sample	WebSocketSample	// (the session is the block's receiver)\nsockets.webSocket("wss://echo.example.com/chat") {\n    send("hello")\n    for (frame in incoming) {\n        println(frame.frameType)\n    }\n}
 doc	websocket::session	DefaultClientWebSocketSession	send_serialized	`data` sent through the plugin's converter (Ktor's `sendSerialized(data)`): kotlinx.serialization's writes a text frame of its JSON. No converter: `WebsocketConverterNotFoundException`.
 param	data	sent through the plugin's converter (Ktor's `sendSerialized(data)`): kotlinx.serialization's writes a text frame of its JSON
-sample	SerializedSample	sockets.wss("wss://echo.example.com/chat") { session ->\n    session.sendSerialized(ChatMessage("hi"))\n    val answer: ChatMessage = session.receiveDeserialized()\n    println(answer.text)\n}
+sample	SerializedSample	sockets.wss("wss://echo.example.com/chat") {\n    sendSerialized(ChatMessage("hi"))\n    val answer: ChatMessage = receiveDeserialized()\n    println(answer.text)\n}
 doc	plugins::auth		send_without_request	Whether `request` gets its credentials before any challenge (Ktor's `sendWithoutRequest`).
 doc	plugins::auth::basic	BasicAuthConfig	send_without_request	Which requests get the credentials before any challenge (Ktor's `sendWithoutRequest { }`; none by default).
 doc	plugins::auth::bearer	BearerAuthConfig	send_without_request	Which requests get the token before any challenge (Ktor's `sendWithoutRequest { }`; every one by default).
@@ -624,23 +624,23 @@ doc	request	HttpStatement	set_body	`HttpRequestBuilder.setBody`.
 doc	websocket	WebSocketsConfig	set_content_converter	What `sendSerialized` and `receiveDeserialized` convert with set (Ktor's `contentConverter = KotlinxWebsocketSerializationConverter(kotlinx.serialization.json.Json)`).
 doc	websocket	WebSocketsConfig	set_max_frame_size	The largest message taken set (Ktor's `maxFrameSize = …`).
 doc	websocket	WebSocketsConfig	set_ping_interval_millis	The ping interval set, none (or 0) for none (Ktor's `pingIntervalMillis = 20_000`; its `PINGER_DISABLED`, 0).
-sample	WebSocketSample	// (the session is the block's parameter here: Ktor's block has it as its receiver)\nsockets.webSocket("wss://echo.example.com/chat") { session ->\n    session.send("hello")\n    for (frame in session.incoming) {\n        println(frame.frameType)\n    }\n}
+sample	WebSocketSample	// (the session is the block's receiver)\nsockets.webSocket("wss://echo.example.com/chat") {\n    send("hello")\n    for (frame in incoming) {\n        println(frame.frameType)\n    }\n}
 doc	plugins::auth::basic	BasicAuthConfig	set_realm	Its realm set, none for any (Ktor's `realm = "…"`, in Kotlin syntax the assignment).
 doc	plugins::auth::bearer	BearerAuthConfig	set_realm	Its realm set, none for any (Ktor's `realm = "…"`, in Kotlin syntax the assignment).
 doc	plugins::auth::digest	DigestAuthConfig	set_realm	Its realm set, none for any (Ktor's `realm = "…"`, in Kotlin syntax the assignment).
 doc	sse	SSEConfig	set_reconnection_time	The wait before a reconnection set (Ktor's `reconnectionTime = 3.seconds`: a Kotlin `kotlin.time.Duration` too).
-sample	SseSample	// (the session is the block's parameter here: Ktor's block has it as its receiver)\nevents.sse("https://example.com/events") { session ->\n    session.incoming.collect { event -> println("${event.event}: ${event.data}") }\n}
+sample	SseSample	// (the session is the block's receiver)\nevents.sse("https://example.com/events") {\n    incoming.collect { event -> println("${event.event}: ${event.data}") }\n}
 doc	plugins::cookies	HttpCookiesConfig	set_storage	Where the cookies are kept set (Ktor's `storage = AcceptAllCookiesStorage()`, in Kotlin syntax the assignment).
 sample	HttpCookiesSample	val browser = HttpClient {\n    install(HttpCookies) { storage = AcceptAllCookiesStorage() }   // Ktor's default: in memory\n}\nbrowser.get("https://example.com/login")\nval cookies = browser.cookies("https://example.com/")\nprintln(cookies.size)\nbrowser.close()
 doc	sse	SSEConfig	show_comment_events	Comment events given too (Ktor's `showCommentEvents()`).
-sample	SseSample	// (the session is the block's parameter here: Ktor's block has it as its receiver)\nevents.sse("https://example.com/events") { session ->\n    session.incoming.collect { event -> println("${event.event}: ${event.data}") }\n}
+sample	SseSample	// (the session is the block's receiver)\nevents.sse("https://example.com/events") {\n    incoming.collect { event -> println("${event.event}: ${event.data}") }\n}
 doc	sse	SseSessionBuilder	show_comment_events	Whether comment events are given, this call's (Ktor's `showCommentEvents` argument).
 doc	sse	SSEConfig	show_retry_events	Retry events given too (Ktor's `showRetryEvents()`).
 doc	sse	SseSessionBuilder	show_retry_events	Whether retry events are given, this call's (Ktor's `showRetryEvents` argument).
 doc	plugins::timeout	HttpTimeoutConfig	socket_timeout_millis	Between two bytes sent or received.
 doc	url	Url	specified_port	The port the URL names, none for its protocol's default (Ktor's `specifiedPort`, 0 there).
 doc	sse	HttpClient	sse	A stream of server-sent events of `urlString` (Ktor's `sse(urlString) { … }`): connected, `block` given its session, the session closed after it. Needs `SSE` installed. Its request, reconnection time, shown events and deserializer set: `sseSession``(url)…``.execute(block)`.
-sample	SseSample	// (the session is the block's parameter here: Ktor's block has it as its receiver)\nevents.sse("https://example.com/events") { session ->\n    session.incoming.collect { event -> println("${event.event}: ${event.data}") }\n}
+sample	SseSample	// (the session is the block's receiver)\nevents.sse("https://example.com/events") {\n    incoming.collect { event -> println("${event.event}: ${event.data}") }\n}
 doc	sse	HttpClient	sse_session	A stream of server-sent events of `url` to make (Ktor's `sseSession(urlString) { … }`): awaited, it is connected, its session given (closed by `ClientSSESession.close`). Needs `SSE` installed.
 sample	SseSessionSample	val token = "abc"\nval session = events.sseSession("https://example.com/events") { header("Authorization", "Bearer $token") }\nsession.incoming.collect { event -> println(event.id) }\nsession.close()
 doc	plugins::cookies	HttpCookiesConfig	storage	Where the cookies are kept (Ktor's `storage`; an `AcceptAllCookiesStorage` by default).
@@ -673,7 +673,7 @@ doc	sse::session	SseIncoming	try_next	The next event, none at the stream's end, 
 doc	content	TypedBody	type_name	Its Rust type's name (what an error names).
 doc	sse::session	ClientSSESession	typed	`event` with its data read as a `T` (`deserialize`).
 param	event	with its data read as a `T` (`deserialize`)
-sample	TypedSseSample	events.sse("https://example.com/prices") { session ->\n    session.incoming.collect { event ->\n        val price: Price? = session.typed<Price>(event).data\n        println(price?.value)\n    }\n}
+sample	TypedSseSample	events.sse("https://example.com/prices") {\n    incoming.collect { event ->\n        val price: Price? = typed<Price>(event).data\n        println(price?.value)\n    }\n}
 doc	websocket::engine	EngineWebSocket	unbounded	The same, its incoming channel unbounded (the browser's `WebSocket`, which can't be made to wait).
 doc	request	HttpRequestData	upload_listener	The listener of its upload, if it has one.
 doc	plugins::default_request	DefaultRequestBuilder	url	The base URL (Ktor's `url(urlString)`).
@@ -696,9 +696,9 @@ doc	engine		web_socket	`request` connected as a WebSocket (Ktor's `WebSocketCapa
 param	request	connected as a WebSocket (Ktor's `WebSocketCapability`): the server's 101 answer and the open WebSocket, its frames moved by the engine
 doc	engine::mock	MockEngine	web_socket	An engine of the one WebSocket `handler` (KompozR's: `MockEngine.webSocket(|request, server| async move { … })`).
 doc	websocket	HttpClient	web_socket	A WebSocket to `urlString` (`wss://…`, or a path of `DefaultRequest`'s), `block` given its session, the session closed after it (Ktor's `webSocket(urlString) { … }`). The `WebSockets` plugin must be installed.
-sample	WebSocketSample	// (the session is the block's parameter here: Ktor's block has it as its receiver)\nsockets.webSocket("wss://echo.example.com/chat") { session ->\n    session.send("hello")\n    for (frame in session.incoming) {\n        println(frame.frameType)\n    }\n}
+sample	WebSocketSample	// (the session is the block's receiver)\nsockets.webSocket("wss://echo.example.com/chat") {\n    send("hello")\n    for (frame in incoming) {\n        println(frame.frameType)\n    }\n}
 doc	websocket	HttpClient	web_socket_with	The same, its request changed by `request` first — a header, a subprotocol offered as `Sec-WebSocket-Protocol`, a parameter (Ktor's `webSocket(urlString, request = { … }) { … }`).
-sample	WebSocketSample	// (the session is the block's parameter here: Ktor's block has it as its receiver)\nsockets.webSocket("wss://echo.example.com/chat") { session ->\n    session.send("hello")\n    for (frame in session.incoming) {\n        println(frame.frameType)\n    }\n}
+sample	WebSocketSample	// (the session is the block's receiver)\nsockets.webSocket("wss://echo.example.com/chat") {\n    send("hello")\n    for (frame in incoming) {\n        println(frame.frameType)\n    }\n}
 doc	engine::mock	MockEngineConfig	web_socket_handlers	The WebSocket servers, each request's in turn (KompozR's).
 doc	websocket	HttpClient	web_socket_session	A WebSocket's session to `url` (Ktor's `webSocketSession(urlString) { … }`): its request's builder methods chain, and awaited it connects. Close the session when done with it (`close`), or it closes normally as the last of its clones goes.
 sample	WebSocketSessionSample	val token = "abc"\nval session = sockets.webSocketSession("wss://example.com/feed") { header("Authorization", "Bearer $token") }\nsession.send("subscribe")\nsession.close(CloseReason(CloseReason.Codes.NORMAL, "bye"))
@@ -720,7 +720,7 @@ doc	channel	ByteWriter	write_now	`bytes` handed over without waiting (a pulling 
 param	bytes	handed over without waiting (a pulling engine's, which writes only what was asked for)
 doc	websocket	HttpClient	ws	`webSocket` (Ktor's `ws(urlString) { … }`).
 doc	websocket	HttpClient	wss	A WebSocket to `urlString` over TLS whatever its scheme (`wss://` and its port; Ktor's `wss(urlString) { … }`).
-sample	SerializedSample	sockets.wss("wss://echo.example.com/chat") { session ->\n    session.sendSerialized(ChatMessage("hi"))\n    val answer: ChatMessage = session.receiveDeserialized()\n    println(answer.text)\n}
+sample	SerializedSample	sockets.wss("wss://echo.example.com/chat") {\n    sendSerialized(ChatMessage("hi"))\n    val answer: ChatMessage = receiveDeserialized()\n    println(answer.text)\n}
 type	attributes	AttributeKey	The key of a value of type `T` (Ktor's `AttributeKey < T > name`): its name is unique among the keys of a request.
 type	attributes	Attributes	Values by their `AttributeKey`s (Ktor's `Attributes`): a request builder's, copied with it.
 type	channel	ByteReadChannel	Bytes read as they come (Ktor's `ByteReadChannel`): a streamed response's body, a request body sent from one.
