@@ -1,12 +1,13 @@
-//! A top-level string read from a TOML document (TOML 1.0): what Yurt's wallpaper's settings say (Kilim's
-//! kilim.toml, `gorsel = "…"`), without a TOML crate. Just enough of TOML to find the key: every other key's value is
-//! skipped as TOML writes it (strings, arrays and inline tables across lines, comments), so nothing in them is taken
-//! for the key; the key is looked for before the document's first table (whose keys are that table's).
+//! Top-level values read from a TOML document (TOML 1.0): what the wallpaper's palette file says (the palette Yurt's
+//! Kilim writes for the apps: [`palette`](crate::palette)), without a TOML crate. Just enough of TOML to find a key:
+//! every other key's value is skipped as TOML writes it (strings, arrays and inline tables across lines, comments), so
+//! nothing in them is taken for the key; the key is looked for before the document's first table (whose keys are
+//! that table's).
 
-/// The value of the top-level key `key` of a TOML document, if it is a string (a basic or literal string, on one line
-/// or multi-line, its escapes read); none if the document has no such key before its first table, its value isn't a
-/// string, or the document isn't TOML up to it.
-pub(crate) fn top_level_string(toml: &str, key: &str) -> Option<String> {
+/// The value of the top-level key `key` of a TOML document as `value` reads it; none if the document has no such key
+/// before its first table, `value` reads none there (its value isn't of that kind), or the document isn't TOML up to
+/// it.
+fn top_level<T>(toml: &str, key: &str, value: impl Fn(&mut Reader<'_>) -> Option<T>) -> Option<T> {
     let mut reader = Reader { text: toml.strip_prefix('\u{feff}').unwrap_or(toml), at: 0 };
     loop {
         reader.skip_blank_lines();
@@ -20,7 +21,7 @@ pub(crate) fn top_level_string(toml: &str, key: &str) -> Option<String> {
         }
         reader.skip_spaces();
         if path.len() == 1 && path[0] == key {
-            let value = reader.string()?;
+            let value = value(&mut reader)?;
             return reader.line_ends().then_some(value);
         }
         reader.skip_value()?;
@@ -28,6 +29,23 @@ pub(crate) fn top_level_string(toml: &str, key: &str) -> Option<String> {
             return None;
         }
     }
+}
+
+/// The top-level key `key`'s string (a basic or literal string, on one line or multi-line, its escapes read).
+pub(crate) fn top_level_string(toml: &str, key: &str) -> Option<String> {
+    top_level(toml, key, |r| r.string())
+}
+
+/// The top-level key `key`'s integer: decimal digits, a sign before them or not (TOML's other ways of writing one,
+/// `_` between digits, hex, octal and binary, are not read: none).
+pub(crate) fn top_level_integer(toml: &str, key: &str) -> Option<i64> {
+    top_level(toml, key, |r| r.integer())
+}
+
+/// The top-level key `key`'s array of strings (each a basic or literal string, on one line or multi-line), across
+/// lines, comments in it; none if it isn't an array or one of its values isn't a string.
+pub(crate) fn top_level_strings(toml: &str, key: &str) -> Option<Vec<String>> {
+    top_level(toml, key, |r| r.strings())
 }
 
 /// A TOML document read from its start.
@@ -220,6 +238,55 @@ impl Reader<'_> {
         Some(())
     }
 
+    /// A decimal integer here, a sign before it or not.
+    fn integer(&mut self) -> Option<i64> {
+        let start = self.at;
+        if matches!(self.peek(), Some(b'+' | b'-')) {
+            self.at += 1;
+        }
+        let digits = self.at;
+        while self.peek().is_some_and(|b| b.is_ascii_digit()) {
+            self.at += 1;
+        }
+        if self.at == digits || self.peek().is_some_and(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'.') {
+            return None;
+        }
+        self.text[start..self.at].parse().ok()
+    }
+
+    /// Blank space in an array: spaces, newlines and comments.
+    fn skip_array_space(&mut self) {
+        loop {
+            self.skip_spaces();
+            self.skip_comment();
+            if !self.newline() {
+                return;
+            }
+        }
+    }
+
+    /// An array of strings here (a comma after the last one or not).
+    fn strings(&mut self) -> Option<Vec<String>> {
+        if self.next() != Some(b'[') {
+            return None;
+        }
+        let mut out = Vec::new();
+        loop {
+            self.skip_array_space();
+            if self.peek() == Some(b']') {
+                self.at += 1;
+                return Some(out);
+            }
+            out.push(self.string()?);
+            self.skip_array_space();
+            match self.next()? {
+                b',' => {}
+                b']' => return Some(out),
+                _ => return None,
+            }
+        }
+    }
+
     /// A value of any kind, skipped: a string, an array or an inline table (to its closing bracket, across lines,
     /// comments in an array too), else a number, a boolean or a date and time (to its line's end or its comment).
     fn skip_value(&mut self) -> Option<()> {
@@ -261,10 +328,37 @@ impl Reader<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::top_level_string;
+    use super::{top_level_integer, top_level_string, top_level_strings};
 
+    /// (A string key's: `gorsel`, a path, here.)
     fn gorsel(toml: &str) -> Option<String> {
         top_level_string(toml, "gorsel")
+    }
+
+    #[test]
+    fn integers_are_read() {
+        assert_eq!(top_level_integer("version = 1\n", "version"), Some(1));
+        assert_eq!(top_level_integer("# x\nversion=+12 # twelve", "version"), Some(12));
+        assert_eq!(top_level_integer("version = -3", "version"), Some(-3));
+        for bad in ["version = 1.0", "version = 1_0", "version = 0x1", "version = \"1\"", "version = ", "version = 1a"]
+        {
+            assert_eq!(top_level_integer(bad, "version"), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn arrays_of_strings_are_read() {
+        let strings = |toml: &str| top_level_strings(toml, "a");
+        assert_eq!(strings("a = []"), Some(vec![]));
+        assert_eq!(strings("a = [\"x\", 'y']"), Some(vec!["x".to_string(), "y".to_string()]));
+        assert_eq!(
+            strings("a = [\n  \"x\", # one\n  \"y\",\n]\nb = 1\n"),
+            Some(vec!["x".to_string(), "y".to_string()])
+        );
+        assert_eq!(strings("b = [1, 2]\na = [\"z\"]"), Some(vec!["z".to_string()]));
+        for bad in ["a = [1]", "a = [\"x\" \"y\"]", "a = [\"x\",,]", "a = [\"x\"", "a = \"x\"", "a = [\"x\"] y"] {
+            assert_eq!(strings(bad), None, "{bad}");
+        }
     }
 
     #[test]

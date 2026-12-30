@@ -1038,9 +1038,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   gerektirir; o yoksa vurgu renginin şemalarıdır (`dynamicLightColorScheme` …), vurgu rengi de yoksa Material'ın temel şemasıdır. (Sistemin kendi renkleri, Android 12'ninkiler ve vurgu rengi, çekirdeğindir.)
   Linux'ta kütüphane duvar kâğıdını yalnızca tanıdığı masaüstlerinde bulur (`XDG_CURRENT_DESKTOP`'a göre): KDE
   Plasma, GNOME ve onun ayarlarını kullanan masaüstleri (Unity, Budgie, Pantheon), Cinnamon, MATE, Xfce ve Yurt
-  (Kilim'in `$XDG_CONFIG_HOME/yurt/kilim.toml` dosyasında `gorsel`'in adını verdiği resim, mutlak bir yol ya da `~/` ile başlayan (`$HOME` altında) bir yol, o yoksa
-  Yurt'un kendi `/usr/share/backgrounds/yurt/gol-kiyisinda-yurtlar.webp` resmi); başka yerlerde (Sway, Hyprland,
-  COSMIC, LXQt …) duvar kâğıdının renkleri yoktur. KDE Plasma'nın slayt gösterisi duvar kâğıdı okunmaz.
+  (hiçbir resim çözülmez: Kilim'in `$XDG_CONFIG_HOME/yurt/kilim-palet.toml` dosyasına nereden geldiğiyle birlikte
+  yazdığı palet; Kilim bir palet yazmamışken ya da dosya biçime uymuyorken palet yoktur); başka yerlerde (Sway,
+  Hyprland, COSMIC, LXQt …) duvar kâğıdının renkleri yoktur. KDE Plasma'nın slayt gösterisi duvar kâğıdı okunmaz.
+  `is_dark_theme_system_setting` ve `is_wallpaper_color_system_setting` yalnızca Yurt'ta doğrudur: KompozR'ın tanıdığı
+  başka hiçbir masaüstü ikisinden birini her uygulama için tek bir ayar olarak tutmaz (Android'in, Windows'un ve
+  macOS'un sistem koyu teması var, ama uygulamaları kendi tema ayarlarını tutar).
 - (aşama 19) Masaüstlerinde ve web'de resim içinde resim (etkinliğin penceresi, kılavuzun 10. bölümü):
   - Wayland bir pencereyi ötekilerin üstüne koyamaz, yerini de belirleyemez. wlr-layer-shell varsa (KDE Plasma, Sway,
     Hyprland) pencere bir kaplama katman yüzeyi olarak yeniden açılır (GPU yüzeyi yeniden yapılır: bir karelik

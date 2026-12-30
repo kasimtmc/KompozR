@@ -563,6 +563,68 @@ fn FilesContent() {
 
 Rust's names: `Window(own_frame = true)`, `WindowTitleBar(modifier, content_color, tint, content: Option<Rc<dyn Fn()>>)`, `WindowTitleBarDefaults` (`Height`, `LightTint`, `DarkTint`, `tint(content_color)`, `edge_color(content_color)`), `LocalWindowFrame` (a `WindowFrameInfo`: `is_active()`, `is_title_bar_shown()`, `title_bar_height()`, `is_maximized()`, `can_minimize()`, `can_maximize()`, `is_title_bar_placed_by_content()`), `own_frame_wanted(force, desktops)` (the decision, as the environment's values say), `OWN_FRAME_ENV`. `WindowProperties::own_frame` says whether the window draws it. A platform of its own tells the buttons the window manager has through `Platform::window_capabilities`. The library is `kompoz::window_frame` (the crate `kompoz-window-frame`; its names in the prelude); the example `examples/window-frame` shows both forms (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`). What each platform does is in docs/limits.md.
 
+### The desktop's own settings: Yurt's dark theme and wallpaper colours
+
+On most desktops an app offers its own theme setting (light, dark, the system's) and its own "use the wallpaper's colours" setting. On the Yurt desktop both are system settings, the same for every app, kept by Yurt's Kilim (the program drawing the wallpaper): an app hides its own settings there and follows the system's. Two small queries tell an app where that is so (KompozR's own; Yurt is the first such desktop):
+
+- `isDarkThemeSystemSetting()` (kompoz-ui's `is_dark_theme_system_setting`, in the prelude): true on Yurt (`XDG_CURRENT_DESKTOP`, a list split by `:`, naming `Yurt`, as Linux's Wayland or X11 platform starts); false on the other Linux desktops, Windows, macOS, Android, the web and the headless platform. The theme itself still comes through `isSystemInDarkTheme()` (on Yurt from the settings portal's colour scheme, which Kilim writes).
+- `isWallpaperColorSystemSetting()` (the wallpaper-color-scheme library's `is_wallpaper_color_system_setting`): the same for the wallpaper's colours.
+
+```kotlin
+@Composable
+fun AppearanceSettings(settings: Settings) {
+    if (!isDarkThemeSystemSetting()) ThemeChoice(settings)            // light, dark, the system's
+    if (!isWallpaperColorSystemSetting()) WallpaperColorSwitch(settings)
+}
+```
+
+On Yurt the wallpaper's palette is Kilim's, for every app alike: Kilim is a KompozR app, works the palette out with this library and writes it to a file, `~/.config/yurt/kilim-palet.toml` (`$XDG_CONFIG_HOME` where it is set; `yurtPaletteFile()`, Rust's `linux::yurt_palette_file()`), and on Yurt the library reads that file in every other app (and follows it as Kilim writes it again) instead of decoding the wallpaper. The file says where the palette comes from too: `PaletteSource.Wallpaper` (the wallpaper's colours), `PaletteSource.Default` (KompozR's default, Google blue's, the wallpaper's colours off) or `PaletteSource.Chosen(color)` (the palette of a colour the user picked). `wallpaperPaletteSource()` reads it beside `LocalWallpaperTonalPalette` (composed again as it changes); elsewhere it is `Wallpaper` wherever there is a palette. Yurt tints its glass with the palette only when it is the wallpaper's.
+
+Kilim's side, in Rust:
+
+```rust
+use kompoz_graphics::Color;
+use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
+use kompoz_graphics::material_color::wallpaper::GOOGLE_BLUE;
+use kompoz_wallpaper_color_scheme::linux::yurt_palette_file;
+use kompoz_wallpaper_color_scheme::palette::{PaletteSource, WallpaperPalette, palette_of, write_palette_file};
+
+fn write_palette(picture: &str, wallpaper_colors_on: bool, chosen: Option<Color>) -> std::io::Result<()> {
+    // KompozR's default palette: Google blue's (what Android and this library make where a wallpaper has no colour).
+    let default = || WallpaperPalette {
+        palette: DynamicTonalPalette::from_seed(Color::from_argb(GOOGLE_BLUE)),
+        source: PaletteSource::Default,
+    };
+    let palette = match (wallpaper_colors_on, chosen) {
+        (true, _) => palette_of(picture)
+            .map(|palette| WallpaperPalette { palette, source: PaletteSource::Wallpaper })
+            .unwrap_or_else(default),
+        (false, Some(color)) => {
+            WallpaperPalette { palette: DynamicTonalPalette::from_seed(color), source: PaletteSource::Chosen(color) }
+        }
+        (false, None) => default(),
+    };
+    // Written whole (a file beside it renamed over it): a reader never sees half of it.
+    write_palette_file(&yurt_palette_file().to_string_lossy(), Some(&palette))
+}
+```
+
+The file is a small versioned TOML, each key colour's 13 tones from tone 100 to 0, so the palette read is the one written exactly:
+
+```toml
+# The wallpaper's palette (kompoz-wallpaper-color-scheme): each key color's 13 tones, tone 100 to tone 0.
+version = 1
+source = "chosen"
+chosen = "#FF2E7D32"
+accent1 = ["#FFFFFFFF", …, "#FF000000"]
+accent2 = [ … ]
+accent3 = [ … ]
+neutral1 = [ … ]
+neutral2 = [ … ]
+```
+
+`source` is `"wallpaper"`, `"default"` or `"chosen"` (with `chosen`). Kilim always writes a palette; the file may still say there is none (the version alone: `write_palette_file(path, None)`), and a file that is not there, unreadable, of another version or not of this form is no palette too. The format's names: `palette::palette_file_text`, `palette_from_file_text`, `write_palette_file`, `read_palette_file`, `PALETTE_FILE_VERSION`; `WallpaperPalette { palette, source }`, `current_wallpaper_palette()`.
+
 ### Dialogs over another app's window: a desktop portal
 
 A desktop portal's backend (the file chooser a Linux desktop shows for every app) opens its dialogs over the window of the app that asked, as that window's child: the compositor keeps the dialog above it and centres it there. The portal hands the backend that window as a string, its `parent_window`; `ForeignParent.parse(handle)` (KompozR's own) reads it and `Window(foreignParent = …)` opens the window as its child: on Wayland `wayland:<handle>` is imported through xdg-foreign (`zxdg_importer_v2`) and made the window's parent before it first shows; on X11 `x11:<hex id>` becomes its `WM_TRANSIENT_FOR`. Nothing about it fails: an empty or malformed string is no parent (`parse` gives `null`), and where the parent can't be had (another windowing system's handle, a compositor without the importer, a handle it doesn't know or one whose window has gone) the window opens unparented, the standard error saying why once. On Windows, macOS, Android and the web the parameter does nothing (docs/limits.md). An app that passes none pays nothing for it.
@@ -918,8 +980,8 @@ what the app calls; `kompoz-pip` does it).
 Since stage 20 U2 two parts of the system's appearance and windows left the core as well. The wallpaper's own colours
 are `kompoz-wallpaper-color-scheme` (feature `wallpaper-color-scheme`): Android's WallpaperManager (its Gradle module
 `:kompoz-wallpaper-color-scheme`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings,
-Cinnamon's, MATE's and Xfce's, and Yurt's: the picture its Kilim's `~/.config/yurt/kilim.toml` names in `gorsel`, else
-Yurt's own) and Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
+Cinnamon's, MATE's and Xfce's, and Yurt's: the palette its Kilim writes in `~/.config/yurt/kilim-palet.toml`, no
+picture decoded; see "The desktop's own settings" above) and Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
 (`kompoz_ui::platform::set_wallpaper_tonal_palette`); without the library it stays `None` and Material 3's
 `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes
 (`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), and to its baseline where the system has no accent either — as they do while the

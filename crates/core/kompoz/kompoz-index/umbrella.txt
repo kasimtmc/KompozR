@@ -1164,6 +1164,7 @@ catalog	D55	kompoz_graphics
 catalog	D60	kompoz_graphics
 catalog	D65	kompoz_graphics
 catalog	D75	kompoz_graphics
+catalog	DARK_THEME_SETTING_DESKTOPS	kompoz_ui
 catalog	DASH_MIME_TYPE	kompoz_media_dash
 catalog	DEFAULT_ARGS_KEY	kompoz_lifecycle
 catalog	DEFAULT_CHANNEL_ID	kompoz_notifications
@@ -3690,6 +3691,7 @@ catalog	OverzoomEffect	kompoz_zoomable
 catalog	P010	kompoz_graphics
 catalog	P012	kompoz_graphics
 catalog	P016	kompoz_graphics
+catalog	PALETTE_FILE_VERSION	kompoz_wallpaper_color_scheme
 catalog	PASSWORD_MANAGER_HINT	kompoz_ui
 catalog	POSITION_TICK_MS	kompoz_media_engine
 catalog	PREFERENCES_FILE_EXTENSION	kompoz_datastore
@@ -3717,6 +3719,7 @@ catalog	PainterNode	kompoz_ui
 catalog	PaintingStyle	kompoz_ui
 catalog	Palette	kompoz_material_icons_extended
 catalog	PaletteContentScale	kompoz_colorpicker
+catalog	PaletteSource	kompoz_wallpaper_color_scheme
 catalog	PaletteWork	kompoz_wallpaper_color_scheme
 catalog	PanDirection	kompoz_zoomable
 catalog	PanTool	kompoz_material_icons_extended
@@ -5827,6 +5830,7 @@ catalog	VpnKey	kompoz_material_icons_extended
 catalog	VpnKeyOff	kompoz_material_icons_extended
 catalog	VpnLock	kompoz_material_icons_extended
 catalog	Vrpano	kompoz_material_icons_extended
+catalog	WALLPAPER_COLOR_SETTING_DESKTOPS	kompoz_wallpaper_color_scheme
 catalog	WHITE_POINT_D65	kompoz_graphics
 catalog	WINDOW_TITLE_BAR_BUTTON	kompoz_window_frame
 catalog	WaitingHook	kompoz_media_engine
@@ -5836,6 +5840,7 @@ catalog	Wallpaper	kompoz_material_icons_extended
 catalog	WallpaperColorScheme	kompoz_wallpaper_color_scheme
 catalog	WallpaperColors	kompoz_graphics
 catalog	WallpaperOptions	kompoz_wallpaper_color_scheme
+catalog	WallpaperPalette	kompoz_wallpaper_color_scheme
 catalog	WallpaperSource	kompoz_wallpaper_color_scheme
 catalog	Warehouse	kompoz_material_icons_extended
 catalog	Warning	kompoz_material_icons_core
@@ -5996,7 +6001,6 @@ catalog	XmlResourceError	kompoz_animation_graphics
 catalog	XmlResources	kompoz_animation_graphics
 catalog	Xyz	kompoz_graphics
 catalog	YCbCrMatrix	kompoz_video
-catalog	YURT_DEFAULT_WALLPAPER	kompoz_wallpaper_color_scheme
 catalog	YUV420	kompoz_graphics
 catalog	Yard	kompoz_material_icons_extended
 catalog	YoutubeSearchedFor	kompoz_material_icons_extended
@@ -7516,6 +7520,7 @@ catalog	currentValue	kompoz_runtime
 catalog	currentValueOf	kompoz_ui
 catalog	currentVideo	kompoz_media_engine
 catalog	currentVolume	kompoz_audio_player
+catalog	currentWallpaperPalette	kompoz_wallpaper_color_scheme
 catalog	currentWindowAdaptiveInfo	kompoz_material3_adaptive
 catalog	currentWindowAdaptiveInfoV2	kompoz_material3_adaptive
 catalog	currentWindowDpSize	kompoz_material3_adaptive
@@ -7748,6 +7753,8 @@ catalog	deserialize	kompoz_json
 catalog	deserialize	kompoz_navigation3
 catalog	deserialize	kompoz_runtime
 catalog	design	kompoz_text
+catalog	desktopKeepsDarkTheme	kompoz_ui
+catalog	desktopKeepsWallpaperColor	kompoz_wallpaper_color_scheme
 catalog	desktopScrollType	kompoz_foundation
 catalog	destination	kompoz_graphics
 catalog	destination	kompoz_navigation
@@ -9524,6 +9531,7 @@ catalog	isCurve	kompoz_graphics
 catalog	isCutAllowed	kompoz_foundation
 catalog	isCutout	kompoz_material3
 catalog	isDark	kompoz_ui
+catalog	isDarkThemeSystemSetting	kompoz_ui
 catalog	isDashUri	kompoz_media_dash
 catalog	isDataDifferential	kompoz_ui
 catalog	isDeactivated	kompoz_runtime
@@ -9912,6 +9920,7 @@ catalog	isVisible	kompoz_foundation
 catalog	isVisible	kompoz_material3
 catalog	isVisible	kompoz_ui
 catalog	isWallpaperColorAvailable	kompoz_material3
+catalog	isWallpaperColorSystemSetting	kompoz_wallpaper_color_scheme
 catalog	isWeightOn	kompoz_text
 catalog	isWellKnownName	kompoz_media_control
 catalog	isWhole	kompoz_media_engine
@@ -11216,6 +11225,8 @@ catalog	paintsAt	kompoz_ui
 catalog	palette	kompoz_graphics
 catalog	palette	kompoz_wallpaper_color_scheme
 catalog	paletteBitmap	kompoz_colorpicker
+catalog	paletteFileText	kompoz_wallpaper_color_scheme
+catalog	paletteFromFileText	kompoz_wallpaper_color_scheme
 catalog	paletteImageBitmap	kompoz_colorpicker
 catalog	paletteOf	kompoz_wallpaper_color_scheme
 catalog	paletteOfBytes	kompoz_wallpaper_color_scheme
@@ -11821,6 +11832,7 @@ catalog	readIccProfile	kompoz_graphics
 catalog	readImage	kompoz_ui
 catalog	readOnly	kompoz_foundation
 catalog	readOnly	kompoz_runtime
+catalog	readPaletteFile	kompoz_wallpaper_color_scheme
 catalog	readPart	kompoz_resources
 catalog	readPixels	kompoz_graphics
 catalog	readPlainText	kompoz_ui
@@ -14488,6 +14500,7 @@ catalog	waker	kompoz_ui
 catalog	wallpaperDarkColorScheme	kompoz_material3
 catalog	wallpaperLightColorScheme	kompoz_material3
 catalog	wallpaperPalette	kompoz_wallpaper_color_scheme
+catalog	wallpaperPaletteSource	kompoz_wallpaper_color_scheme
 catalog	wallpaperTonalPalette	kompoz_ui
 catalog	wants	kompoz_media_engine
 catalog	wantsBack	kompoz_ui
@@ -14678,6 +14691,7 @@ catalog	write	kompoz_media_engine
 catalog	writeAt	kompoz_media_engine
 catalog	writeAudio	kompoz_media_engine
 catalog	writeMpd	kompoz_media_dash
+catalog	writePaletteFile	kompoz_wallpaper_color_scheme
 catalog	writeSample	kompoz_media_engine
 catalog	writeString	kompoz_filekit
 catalog	writeTo	kompoz_datastore
@@ -14702,7 +14716,7 @@ catalog	ycbcrToRgbConverted	kompoz_video
 catalog	year	kompoz_audio_tags
 catalog	yearRange	kompoz_material3
 catalog	yield	kompoz_coroutines
-catalog	yurtWallpaperFromConfig	kompoz_wallpaper_color_scheme
+catalog	yurtPaletteFile	kompoz_wallpaper_color_scheme
 catalog	yuv420ToRgba	kompoz_camera
 catalog	yuyvToRgba	kompoz_camera
 catalog	z	kompoz_graphics

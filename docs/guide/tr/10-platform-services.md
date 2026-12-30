@@ -563,6 +563,68 @@ fn FilesContent() {
 
 Rust'taki adlar: `Window(own_frame = true)`, `WindowTitleBar(modifier, content_color, tint, content: Option<Rc<dyn Fn()>>)`, `WindowTitleBarDefaults` (`Height`, `LightTint`, `DarkTint`, `tint(content_color)`, `edge_color(content_color)`), `LocalWindowFrame` (bir `WindowFrameInfo`: `is_active()`, `is_title_bar_shown()`, `title_bar_height()`, `is_maximized()`, `can_minimize()`, `can_maximize()`, `is_title_bar_placed_by_content()`), `own_frame_wanted(force, desktops)` (ortamın değerlerine göre karar), `OWN_FRAME_ENV`. `WindowProperties::own_frame` pencerenin çerçeveyi çizip çizmediğini söyler. Kendi platformunu yazan, pencere yöneticisinin hangi düğmeleri yaptığını `Platform::window_capabilities` ile bildirir. Kütüphane `kompoz::window_frame`'dir (`kompoz-window-frame` paketi; adları prelude'da); `examples/window-frame` örneği iki biçimi de gösterir (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`). Her platformun ne yaptığı docs/limits.tr.md'dedir.
 
+### Masaüstünün kendi ayarları: Yurt'un koyu teması ve duvar kâğıdı renkleri
+
+Çoğu masaüstünde bir uygulama kendi tema ayarını (açık, koyu, sistemin) ve kendi "duvar kâğıdının renklerini kullan" ayarını sunar. Yurt masaüstünde ikisi de sistemin ayarlarıdır, her uygulama için aynıdır ve onları Yurt'un Kilim'i (duvar kâğıdını çizen program) tutar: uygulama orada kendi ayarlarını gizler ve sistemin ayarına uyar. İki küçük sorgu bunun nerede böyle olduğunu söyler (KompozR'ın kendisinin; Yurt böyle ilk masaüstüdür):
+
+- `isDarkThemeSystemSetting()` (kompoz-ui'nin `is_dark_theme_system_setting`'i, prelude'da): Yurt'ta doğru (`XDG_CURRENT_DESKTOP`, `:` ile ayrılmış bir liste, Linux'un Wayland ya da X11 platformu başlarken `Yurt` adını taşıyorsa); başka Linux masaüstlerinde, Windows'ta, macOS'ta, Android'de, web'de ve başsız platformda yanlış. Temanın kendisi yine `isSystemInDarkTheme()` ile gelir (Yurt'ta ayarlar portalının renk düzeninden; onu Kilim yazar).
+- `isWallpaperColorSystemSetting()` (wallpaper-color-scheme kütüphanesinin `is_wallpaper_color_system_setting`'i): duvar kâğıdının renkleri için aynısı.
+
+```kotlin
+@Composable
+fun AppearanceSettings(settings: Settings) {
+    if (!isDarkThemeSystemSetting()) ThemeChoice(settings)            // açık, koyu, sistemin
+    if (!isWallpaperColorSystemSetting()) WallpaperColorSwitch(settings)
+}
+```
+
+Yurt'ta duvar kâğıdının paleti, her uygulama için aynı, Kilim'inkidir: Kilim bir KompozR uygulamasıdır, paleti bu kütüphaneyle çıkarır ve bir dosyaya yazar, `~/.config/yurt/kilim-palet.toml` (`$XDG_CONFIG_HOME` ayarlıysa onun altında; `yurtPaletteFile()`, Rust'ta `linux::yurt_palette_file()`); Yurt'ta kütüphane öbür her uygulamada duvar kâğıdını çözmek yerine bu dosyayı okur (Kilim yeniden yazdıkça da izler). Dosya paletin nereden geldiğini de söyler: `PaletteSource.Wallpaper` (duvar kâğıdının renkleri), `PaletteSource.Default` (KompozR'ın varsayılanı, Google mavisininki; duvar kâğıdının renkleri kapalı) ya da `PaletteSource.Chosen(color)` (kullanıcının seçtiği bir rengin paleti). `wallpaperPaletteSource()` onu `LocalWallpaperTonalPalette`'in yanında okur (değiştikçe yeniden oluşturulur); başka yerlerde palet olan her yerde `Wallpaper`'dır. Yurt camını paletle yalnızca palet duvar kâğıdınınken renklendirir.
+
+Kilim'in tarafı, Rust'ta:
+
+```rust
+use kompoz_graphics::Color;
+use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
+use kompoz_graphics::material_color::wallpaper::GOOGLE_BLUE;
+use kompoz_wallpaper_color_scheme::linux::yurt_palette_file;
+use kompoz_wallpaper_color_scheme::palette::{PaletteSource, WallpaperPalette, palette_of, write_palette_file};
+
+fn write_palette(picture: &str, wallpaper_colors_on: bool, chosen: Option<Color>) -> std::io::Result<()> {
+    // KompozR'ın varsayılan paleti: Google mavisininki (Android'in ve bu kütüphanenin, duvar kâğıdının rengi olmadığında yaptığı).
+    let default = || WallpaperPalette {
+        palette: DynamicTonalPalette::from_seed(Color::from_argb(GOOGLE_BLUE)),
+        source: PaletteSource::Default,
+    };
+    let palette = match (wallpaper_colors_on, chosen) {
+        (true, _) => palette_of(picture)
+            .map(|palette| WallpaperPalette { palette, source: PaletteSource::Wallpaper })
+            .unwrap_or_else(default),
+        (false, Some(color)) => {
+            WallpaperPalette { palette: DynamicTonalPalette::from_seed(color), source: PaletteSource::Chosen(color) }
+        }
+        (false, None) => default(),
+    };
+    // Bütün olarak yazılır (yanına yazılan bir dosya üstüne taşınır): okuyan hiçbir zaman yarısını görmez.
+    write_palette_file(&yurt_palette_file().to_string_lossy(), Some(&palette))
+}
+```
+
+Dosya, sürümü olan küçük bir TOML'dur; her ana rengin 13 tonu 100'den 0'a yazılır, okunan palet de yazılanın tam kendisidir:
+
+```toml
+# The wallpaper's palette (kompoz-wallpaper-color-scheme): each key color's 13 tones, tone 100 to tone 0.
+version = 1
+source = "chosen"
+chosen = "#FF2E7D32"
+accent1 = ["#FFFFFFFF", …, "#FF000000"]
+accent2 = [ … ]
+accent3 = [ … ]
+neutral1 = [ … ]
+neutral2 = [ … ]
+```
+
+`source` `"wallpaper"`, `"default"` ya da `"chosen"`'dır (`chosen` ile). Kilim her zaman bir palet yazar; dosya yine de palet olmadığını söyleyebilir (yalnızca sürüm: `write_palette_file(path, None)`), ayrıca olmayan, okunamayan, başka sürümden ya da bu biçimde olmayan bir dosya da palet yok demektir. Biçimin adları: `palette::palette_file_text`, `palette_from_file_text`, `write_palette_file`, `read_palette_file`, `PALETTE_FILE_VERSION`; `WallpaperPalette { palette, source }`, `current_wallpaper_palette()`.
+
 ### Başka bir uygulamanın penceresi üstünde diyaloglar: masaüstü portalı
 
 Bir masaüstü portalının arka ucu (bir Linux masaüstünün her uygulama için gösterdiği dosya seçici), diyaloglarını isteyen uygulamanın penceresinin üstünde, o pencerenin çocuğu olarak açar: dizgici diyaloğu onun üstünde tutar ve ortasına koyar. Portal bu pencereyi arka uca bir dizge olarak, `parent_window` olarak verir; `ForeignParent.parse(handle)` (KompozR'ın kendi adı) onu okur, `Window(foreignParent = …)` da pencereyi onun çocuğu olarak açar: Wayland'de `wayland:<handle>` xdg-foreign ile (`zxdg_importer_v2`) içe alınır ve pencere ilk görünmeden önce onun ebeveyni yapılır; X11'de `x11:<onaltılık kimlik>` pencerenin `WM_TRANSIENT_FOR`'u olur. Bunun hiçbir parçası hata vermez: boş ya da bozuk bir dizge ebeveyn değildir (`parse` `null` verir); ebeveynin alınamadığı yerde (başka bir pencere sisteminin tutamacı, içe alıcısı olmayan bir dizgici, onun tanımadığı ya da penceresi gitmiş bir tutamaç) pencere ebeveynsiz açılır, standart hata nedenini bir kez söyler. Windows'ta, macOS'ta, Android'de ve web'de bu parametre hiçbir şey yapmaz (docs/limits.tr.md). Onu vermeyen uygulama bunun için hiçbir şey ödemez.
@@ -921,9 +983,9 @@ API'si (kompoz-lifecycle'ınki: uygulamanın çağırdığı; işi `kompoz-pip` 
 20. aşamanın U2 adımından beri sistemin görünüşünden ve pencerelerinden iki parça daha çekirdekten çıktı. Duvar
 kâğıdının kendi renkleri `kompoz-wallpaper-color-scheme`'tır (`wallpaper-color-scheme` özelliği): Android'in
 WallpaperManager'ı (Gradle modülü `:kompoz-wallpaper-color-scheme`), Linux masaüstlerinin duvar kâğıdı (KDE Plasma'nın ayar dosyası, GNOME
-ailesinin ayarları, Cinnamon'unki, MATE'inki ve Xfce'ninki, bir de Yurt'unki: Kilim'in `~/.config/yurt/kilim.toml`
-dosyasında `gorsel` ile adı verilen resim, o yoksa Yurt'un kendi resmi) ve Windows'unki (her ekranınki), değiştikçe
-izlenir. Çekirdek, kütüphanenin ayarladığı
+ailesinin ayarları, Cinnamon'unki, MATE'inki ve Xfce'ninki, bir de Yurt'unki: Kilim'in `~/.config/yurt/kilim-palet.toml`
+dosyasına yazdığı palet, hiçbir resim çözülmeden; yukarıdaki "Masaüstünün kendi ayarları"na bakın) ve Windows'unki (her
+ekranınki), değiştikçe izlenir. Çekirdek, kütüphanenin ayarladığı
 `LocalWallpaperTonalPalette`'i tutar (`kompoz_ui::platform::set_wallpaper_tonal_palette`); kütüphane yoksa `None`
 kalır ve Material 3'ün `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()`'sı vurgu renginin şemalarına
 (`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), sistemin vurgu rengi de yoksa temel şemasına döner —

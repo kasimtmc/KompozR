@@ -83,17 +83,32 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   logged as a warning with the URI and the panic's message. A panic inside a callback a platform library calls from C
   still aborts, as it can't unwind through C, and so does any panic in a `panic = "abort"` build.
 
-### The wallpaper's colors on the Yurt desktop (stage 20)
+### The wallpaper's colors and the dark theme as the Yurt desktop's settings (stage 20)
 
-- `kompoz-wallpaper-color-scheme` finds Yurt's wallpaper where `XDG_CURRENT_DESKTOP` (a `:`-split list, its case
-  aside) names `Yurt`, as Kilim, the program drawing it, does: the picture `gorsel` names in
-  `$XDG_CONFIG_HOME/yurt/kilim.toml` (`~/.config/yurt/kilim.toml`; an absolute path or one starting with `~/`, under `$HOME`, as Kilim opens it; a TOML string read by a small
-  reader of the library's own: basic and literal strings, one-line or multi-line, their escapes, comments, other keys
-  skipped), else Yurt's own `/usr/share/backgrounds/yurt/gol-kiyisinda-yurtlar.webp` where the settings name none or
-  their picture isn't there, else none; one picture for the light and the dark theme. kilim.toml is watched as the
-  other desktops' settings files are (inotify; its directory too where it is made after the app started), so the
-  colors follow when the picture is changed. `linux::yurt_wallpaper_from_config` and `linux::YURT_DEFAULT_WALLPAPER`
-  are new. Yurt's WebP pictures are decoded by kompoz-graphics' own WebP decoder, as before.
+- On the Yurt desktop (`XDG_CURRENT_DESKTOP`, a `:`-split list, its case aside, naming `Yurt`) the dark theme and
+  "use the wallpaper's colors" are system settings kept by Yurt's Kilim, the same for every app. Two queries tell an
+  app to hide its own settings there: kompoz-ui's `is_dark_theme_system_setting()` (Kotlin
+  `isDarkThemeSystemSetting()`, in the prelude; `desktop_keeps_dark_theme(desktops)`, `DARK_THEME_SETTING_DESKTOPS`)
+  and kompoz-wallpaper-color-scheme's `is_wallpaper_color_system_setting()` (`isWallpaperColorSystemSetting()`;
+  `desktop_keeps_wallpaper_color(desktops)`, `WALLPAPER_COLOR_SETTING_DESKTOPS`). Both are true on Yurt as Linux's
+  Wayland or X11 platform starts, false on every other desktop and platform, the headless one included.
+- `kompoz-wallpaper-color-scheme` takes Yurt's wallpaper palette from Kilim, a KompozR app that works it out with
+  `palette_of` and writes it to `$XDG_CONFIG_HOME/yurt/kilim-palet.toml` (`linux::yurt_palette_file()`), followed by
+  the same inotify watch as the other desktops' settings (its directory too where it is made after the app started);
+  no picture is decoded on Yurt. The file is a small versioned TOML (`version = 1`) of the palette's five key colors,
+  13 tones each as `#AARRGGBB` (any other color as `0x` and its 64-bit value: the palette read is the one written
+  exactly), and where the palette comes from (`source = "wallpaper" | "default" | "chosen"`, `chosen = "#AARRGGBB"`).
+  `palette::write_palette_file(path, Option<&WallpaperPalette>)` writes it whole (a file beside it renamed over it),
+  `read_palette_file`, `palette_file_text`, `palette_from_file_text` and `PALETTE_FILE_VERSION` are the format; a file
+  not there, unreadable, of another version, malformed or saying none is no palette.
+- Where a palette comes from: `PaletteSource` (`Wallpaper`, `Default`: KompozR's default, Google blue's
+  `from_seed`; `Chosen(color)`: a color the user picked, `from_seed` of it), `WallpaperPalette { palette, source }`;
+  `wallpaper_palette_source()` (Kotlin `wallpaperPaletteSource()`) beside `LocalWallpaperTonalPalette`, composed again
+  as it changes, `current_wallpaper_palette()`, `WallpaperColorScheme::wallpaper_palette()` and
+  `WallpaperSource::wallpaper_palette()` (defaulted: the wallpaper's). Every palette the library takes of a wallpaper
+  itself is `Wallpaper`'s; Yurt tints its glass only with those.
+- The guide's part 10 has the section "The desktop's own settings: Yurt's dark theme and wallpaper colours", with
+  Kilim's side.
 
 ### Layer windows: `Window(layer = WindowLayer(…))`, panels and launchers (stage 21)
 
