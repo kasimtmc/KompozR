@@ -1218,6 +1218,17 @@ fn conflated_and_dropping_channels_keep_what_their_overflow_says() {
     );
     let full = Channel::<i32>::new(1, BufferOverflow::Suspend);
     assert!(full.try_send(1).is_success() && !full.try_send(2).is_success()); // Suspend: try_send fails when full
+    // (kotlinx's factory: `Channel(CONFLATED)` is the conflated channel; a rendezvous one that doesn't suspend
+    // buffers one element)
+    let factory = kompoz_coroutines::Channel::<i32>(Channel::CONFLATED, BufferOverflow::Suspend);
+    let rendezvous = Channel::<i32>::new(Channel::RENDEZVOUS, BufferOverflow::DropLatest);
+    for i in 1..=3 {
+        assert!(factory.try_send(i).is_success() && rendezvous.try_send(i).is_success());
+    }
+    assert!(factory.try_receive().get_or_null() == Some(3) && factory.try_receive().get_or_null().is_none());
+    assert!(rendezvous.try_receive().get_or_null() == Some(1) && rendezvous.try_receive().get_or_null().is_none());
+    let refused = std::panic::catch_unwind(|| Channel::<i32>::new(Channel::CONFLATED, BufferOverflow::DropOldest));
+    assert!(refused.is_err(), "CONFLATED with an overflow other than SUSPEND");
 }
 
 fn closed_channels_give_what_is_left_and_cancelled_ones_drop_it() {
@@ -1298,7 +1309,7 @@ fn produce_sends_from_a_coroutine_and_consume_each_takes_it_all() {
         let scope = remember_coroutine_scope();
         let (g, n) = (g.clone(), n.clone());
         LaunchedEffect(0, async move {
-            let ch = produce(&scope, Channel::<i32>::RENDEZVOUS, |out| async move {
+            let ch = produce(&scope, Channel::RENDEZVOUS, |out| async move {
                 for i in 1..=5 {
                     out.send(i * i).await;
                 }
@@ -1459,7 +1470,7 @@ fn closed_channels_answer_at_once_and_consumers_and_producers_end_them() {
         LaunchedEffect(0, async move {
             se.set(Some(cl.send(1).await));
             re.set(Some(cl.receive().await));
-            *ea.borrow_mut() = Some(produce(&scope, Channel::<i32>::UNLIMITED, |out| async move {
+            *ea.borrow_mut() = Some(produce(&scope, Channel::UNLIMITED, |out| async move {
                 for i in 1..=3 {
                     out.send(i).await;
                 }
@@ -1480,7 +1491,7 @@ fn closed_channels_answer_at_once_and_consumers_and_producers_end_them() {
     );
     // A producer cancelled while it waits: its channel cancelled.
     let producers = CoroutineScope::new(&rule.dispatcher);
-    let stuck = produce(&producers, Channel::<i32>::RENDEZVOUS, |out| async move {
+    let stuck = produce(&producers, Channel::RENDEZVOUS, |out| async move {
         out.send(1).await; // nobody receives
     });
     rule.wait_for_idle();

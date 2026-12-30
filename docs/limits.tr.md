@@ -370,7 +370,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Çalışma zamanı
 
-- `Channel.CONFLATED` yok (`Channel(capacity, onBufferOverflow)` ve `Channel.conflated()` var).
 - Hiçbir platform, Compose'un Android etkinliğinin bir yapılandırma değişikliği için yaptığı gibi köke bir
   `RetainedValuesStore` kurmaz: KompozR'ın etkinliği yapılandırma değişikliklerinde korunur (`configChanges`), bu
   yüzden arasında saklanacak bir şey yoktur; kökün deposu unutkan depodur.

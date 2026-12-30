@@ -55,7 +55,7 @@ impl ResultEventBus {
         if let Some(c) = self.channel_map.get(&result_key.to_string()) {
             return c;
         }
-        let c = Channel::new(Channel::<Rc<dyn Any>>::BUFFERED, BufferOverflow::Suspend);
+        let c = Channel::<Rc<dyn Any>>::new(Channel::BUFFERED, BufferOverflow::Suspend);
         self.channel_map.put(result_key.to_string(), c.clone());
         c
     }

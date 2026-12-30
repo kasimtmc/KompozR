@@ -12,6 +12,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - kompoz-av1 decodes on threads in the web's threaded decoding module (`kompoz web build --threads`, a cross-origin
   isolated page), as the guide and the limits said it does: `Av1DecoderSettings::threads` was held to 1 on every
   wasm32 build, and is now only in the app's own module (no shared memory, no threads).
+- kompoz-coroutines: `Channel::CONFLATED`, and the factory `Channel(capacity, on_buffer_overflow)` (and
+  `Channel::new`) as kotlinx's: `CONFLATED` is the latest element alone (with `SUSPEND` only: another overflow panics
+  as kotlinx's requirement), a rendezvous channel that doesn't suspend buffers one. The capacities (`RENDEZVOUS`,
+  `BUFFERED`, `UNLIMITED`, `CONFLATED`) are the companion's, of no element type: `Channel::BUFFERED`, as Kotlin's
+  `Channel.BUFFERED` (Kotlin's syntax names them so; `Channel::<T>::BUFFERED` is no longer written). The Kotlin
+  syntax's snackbar samples have `ScaffoldWithCoroutinesSnackbar` whole (`Channel<Int>(Channel.CONFLATED)`), and the
+  limit is gone.
 
 ### `kompoz` versioned apart from the core, as Compose's BOM, and the deprecation process enforced (stage 20, updater versioning)
 
