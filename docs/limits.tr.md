@@ -370,9 +370,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Çalışma zamanı
 
-- Hiçbir platform, Compose'un Android etkinliğinin bir yapılandırma değişikliği için yaptığı gibi köke bir
-  `RetainedValuesStore` kurmaz: KompozR'ın etkinliği yapılandırma değişikliklerinde korunur (`configChanges`), bu
-  yüzden arasında saklanacak bir şey yoktur; kökün deposu unutkan depodur.
+- Bilerek: hiçbir platform, Compose'un Android etkinliğinin bir yapılandırma değişikliği için yaptığı gibi köke bir
+  `RetainedValuesStore` kurmaz. KompozR'ın etkinliği yapılandırma değişikliklerinde korunur (`configChanges`), süreç
+  yaşarken yeniden yapılan bir etkinlik de aynı oluşturmayı geri alır; bu yüzden oluşturmadan ayrılıp arada
+  saklanacak bir şey yoktur, kökteki `LocalRetainedValuesStore` unutkan depodur. Navigation 3'ün girdileri
+  `rememberRetainedValuesStoreNavEntryDecorator()` ile birer depo alır; Navigation 2'nin `NavHost`'u, Compose'daki
+  gibi, hiç kurmaz.
 
 ## Gezinme
 

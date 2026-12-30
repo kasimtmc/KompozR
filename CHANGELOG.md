@@ -33,6 +33,19 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   break between words only; each language's fewest letters before and after a point are kept (two and three in
   American English, two and two in Turkish). No behaviour changed.
 
+### `retain { }` per Navigation 3 entry (stage 20, updater retain)
+
+- kompoz-navigation3: `RetainedValuesStoreNavEntryDecorator(registry)` and
+  `rememberRetainedValuesStoreNavEntryDecorator(registry = retainRetainedValuesStoreRegistry())` (Rust:
+  `remember_retained_values_store_nav_entry_decorator`), the decorator of Navigation 3's documented retain recipe,
+  come with KompozR: each entry's content in its registry's store of its content key, so what it `retain`s is kept
+  while another entry is above it and given back, the same object, when it is shown again; the store cleared (its
+  values retired) when the entry is popped, so an entry pushed again retains new values, and every store retired with
+  the registry when the display goes for good. Sample `RetainedValuesStoreNavEntryDecoratorSample` in
+  `samples/nav_display.kr`; the guide's state and navigation chapters say it. Navigation 2's `NavHost` installs no
+  store (as in Compose), and no platform a root store: KompozR's Android activity keeps its composition across
+  configuration changes and recreations (limits, "Runtime", now said on purpose).
+
 ### `kompoz` versioned apart from the core, as Compose's BOM, and the deprecation process enforced (stage 20, updater versioning)
 
 - The umbrella `kompoz` is the tested set: its version is the set's number and the release's tag (`v<kompoz's

@@ -349,9 +349,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Runtime
 
-- No platform installs a `RetainedValuesStore` at the root, as Compose's Android activity does for a configuration
-  change: KompozR's activity is kept across configuration changes (`configChanges`), so there is nothing to retain
-  across; the root's store is the forgetful one.
+- On purpose: no platform installs a `RetainedValuesStore` at the root, as Compose's Android activity does for a
+  configuration change. KompozR's activity is kept across configuration changes (`configChanges`), and one made
+  again while the process lives gets the same composition back, so nothing leaves the composition to be retained
+  across; `LocalRetainedValuesStore` at the root is the forgetful store. Navigation 3's entries get a store each
+  from `rememberRetainedValuesStoreNavEntryDecorator()`; Navigation 2's `NavHost` installs none, as in Compose.
 
 ## Navigation
 
