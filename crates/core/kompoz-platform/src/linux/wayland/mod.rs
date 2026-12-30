@@ -44,6 +44,8 @@ mod data_control;
 mod data_device;
 mod decorations;
 mod drag_source;
+#[cfg(test)]
+mod fake_compositor;
 pub mod ffi;
 pub mod generated;
 mod input;
@@ -758,6 +760,17 @@ enum Route {
     Keyboard,
 }
 
+/// What made the last press (the one a move, a resize or the window menu goes by, and a drag starts from).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Press {
+    /// The pointer's button.
+    Pointer,
+    /// A finger (wl_touch's id).
+    Touch(i32),
+    /// A tablet's tool touching it (tablet-v2's down: a stylus, an eraser, a tablet's mouse or finger).
+    Tool(ObjectId),
+}
+
 /// The Wayland platform: the connection, the seat, the globals, and the app's windows. Its
 /// fields are dropped in order: the windows and the seat's objects, then the globals, then the connection.
 pub struct WaylandPlatform {
@@ -797,10 +810,10 @@ pub struct WaylandPlatform {
     xkb: xkb::Context,
     event_loop: EventLoop,
     /// The serial of the last input event (what the clipboard is set with), and of the last press (what a move or
-    /// the window menu goes by) and its finger (none: the pointer's).
+    /// the window menu goes by) and what pressed (the pointer, a finger, a tablet's tool).
     last_serial: u32,
     press_serial: u32,
-    press_touch: Option<i32>,
+    press: Press,
     /// The surface the pointer is over, where it is on the window, the wheel gathered until the pointer's frame.
     pointer_on: ObjectId,
     pointer_x: f64,
@@ -832,13 +845,18 @@ pub struct WaylandPlatform {
 impl WaylandPlatform {
     /// The display, its globals and the seat; why not where the app can't run here.
     pub fn connect() -> Result<WaylandPlatform, String> {
-        let connection = Connection::connect()?;
+        let mut p = Self::connect_with(Connection::connect()?)?;
+        if let Err(e) = p.event_loop.quit_on_signals() {
+            log(&format!("kompoz: SIGINT and SIGTERM won't quit the app ({e})"));
+        }
+        Ok(p)
+    }
+
+    /// On `connection` (the display's, or a test's fake compositor's), SIGINT and SIGTERM left as they are.
+    fn connect_with(connection: Connection) -> Result<WaylandPlatform, String> {
         let xkb = xkb::Context::new()?;
         let mut event_loop = EventLoop::new().map_err(|e| format!("no event loop: {e}"))?;
         event_loop.watch(connection.fd(), DISPLAY);
-        if let Err(e) = event_loop.quit_on_signals() {
-            log(&format!("kompoz: SIGINT and SIGTERM won't quit the app ({e})"));
-        }
         let compose = xkb.compose_table(&xkb::compose_locale()).and_then(|t| ComposeState::new(&t));
         let shared = Rc::new(Shared {
             connection: connection.clone(),
@@ -885,7 +903,7 @@ impl WaylandPlatform {
             event_loop,
             last_serial: 0,
             press_serial: 0,
-            press_touch: None,
+            press: Press::Pointer,
             pointer_on: ObjectId::NULL,
             pointer_x: 0.0,
             pointer_y: 0.0,

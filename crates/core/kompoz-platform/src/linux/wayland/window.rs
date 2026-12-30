@@ -5,7 +5,7 @@
 //! edges, [`decorations`](super::decorations), kept as it is).
 
 use super::generated::*;
-use super::{OutputObject, Role, WaylandPlatform, Window};
+use super::{OutputObject, Press, Role, WaylandPlatform, Window};
 use crate::app::{Event, TitleBar, WindowAction, WindowSpec};
 use crate::linux::wayland::ffi::{CommitGate, Object, ObjectId};
 use kompoz_graphics::{IntOffset, IntRect};
@@ -732,7 +732,7 @@ impl WaylandPlatform {
         if self.win.pip.is_some()
             && self.win.window.as_ref().and_then(Window::layer).is_some()
             && matches!(action, WindowAction::Move | WindowAction::Resize(_))
-            && self.press_touch.is_none()
+            && self.press == Press::Pointer
         {
             let edge = match action {
                 WindowAction::Resize(edge) => Some(edge),
@@ -790,8 +790,8 @@ impl WaylandPlatform {
     /// the window (no release comes to the window after).
     fn let_go(&mut self) {
         let time = crate::linux::sys::monotonic_now();
-        match self.press_touch {
-            None => {
+        match self.press {
+            Press::Pointer => {
                 self.held.let_go(); // (the compositor's move takes the pointer: nothing to call off as it leaves)
                 let modifiers = self.keyboard.modifiers();
                 self.win.events.push_back(Event::MouseUp {
@@ -802,10 +802,14 @@ impl WaylandPlatform {
                     time,
                 });
             }
-            Some(id) => {
+            Press::Touch(id) => {
                 if let Some((x, y)) = self.touches.remove(&id) {
                     self.win.events.push_back(Event::TouchUp { pointer: id as i64, x: x as f32, y: y as f32, time });
                 }
+            }
+            Press::Tool(tool) => {
+                let lifted = self.shared.tablet.borrow_mut().lift(tool, self.keyboard.modifiers(), time);
+                self.win.events.extend(lifted);
             }
         }
     }
