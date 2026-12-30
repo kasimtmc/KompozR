@@ -17,6 +17,9 @@ on:
         default: ""
 
 env:
+  # (stage 20) ci.yml's pinned nightly, the one xtask's fuzzing builds with (xtask/src/fuzz.rs's TOOLCHAIN; `cargo
+  # xtask affected --check` holds both to it)
+  RUST_NIGHTLY: nightly-2026-11-13
   CARGO_TERM_COLOR: always
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
@@ -31,7 +34,9 @@ jobs:
     name: fuzz (${{ matrix.group }})
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@nightly
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_NIGHTLY }}
       - uses: Swatinem/rust-cache@v2
         with:
           key: fuzz-${{ matrix.group }}
