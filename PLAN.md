@@ -70,6 +70,12 @@ yoksa bu ve kalınması gereken çekirdek sürümü söylenir. Geliştirme ortam
 tıkla düzeltme, komut satırında `kompoz doctor` raporu, derlemenin en başında anlaşılır bir hata (Rust ya da
 bağlayıcı hatalarının arasında kaybolmadan), katalogda "projendeki çekirdekle çalışır / çalışmaz". Bir API önce en
 az bir ara sürüm boyunca "kullanımdan kalkacak" diye işaretlenir; araçlar uyarır ve yerine geleni önerir.
+Compose gibi (kullanıcının kararı, 2026-12-30): şemsiye `kompoz` takımın kendisidir, sürümü takımın numarasıdır
+(yayının etiketi `v<kompoz'un sürümü>`); çekirdeğin paketleri tek sürümle birlikte, her kütüphane kendi sürümüyle,
+yalnızca kendi değişiklikleriyle ilerler; bir kütüphanenin uyumu kırması o kütüphaneyi, ona bağımlıları ve `kompoz`'u
+ilerletir, çekirdeği ve öbür kütüphaneleri değil. Kaldırma süreci zorunludur: son yayında kullanımdan kalkmamış bir
+API'yi kaldıran ya da kıran değişikliği `cargo xtask api` reddeder; gerçek bir istisna `xtask/api-breaks.txt`'ye
+nedeniyle yazılır.
 
 ## 2. Paket yapısı (Cargo çalışma alanı)
 

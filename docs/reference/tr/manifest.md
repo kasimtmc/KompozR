@@ -153,7 +153,7 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 
 | Anahtar | Tür | Ne olduğu |
 |---|---|---|
-| `part` | metin, zorunlu | Ne olduğu: `"core"` (çekirdeğin bir crate'i, onunla yayımlanır, sürümü çekirdeğinkidir), `"library"` (bir eklenti), `"tool"` |
+| `part` | metin, zorunlu | Ne olduğu: `"core"` (çekirdeğin bir crate'i, onunla yayımlanır, sürümü çekirdeğinkidir), `"library"` (bir eklenti), `"tool"`, `"umbrella"` (`kompoz`: denenmiş takım, sürümü takımın numarası ve yayının etiketi; `core` bildirmez) |
 | `core` | metin | Bir kütüphanenin ve bir aracın: çalıştığı çekirdek sürümleri, Cargo'nun gereksinim sözdizimiyle (`"0.6.0"`, `">=0.6, <0.8"`). Çekirdeğin crate'lerine bağımlılıkları da aynısını ister. Bir çekirdek crate'inde olmaz |
 | `android` | tablo | Crate'inin yanındaki Android modülü: |
 | `android.module` | metin | modülün manifestin yanındaki klasörü (`android`) |

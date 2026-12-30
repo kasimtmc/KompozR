@@ -5,6 +5,30 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### `kompoz` versioned apart from the core, as Compose's BOM, and the deprecation process enforced (stage 20, updater versioning)
+
+- The umbrella `kompoz` is the tested set: its version is the set's number and the release's tag (`v<kompoz's
+  version>`), no longer the core's. The core's crates keep one shared version and move together, each library keeps
+  its own; a library's breaking change moves that library, what depends on it and `kompoz`, not the core nor the
+  other libraries. `kompoz`'s manifest says `part = "umbrella"` (kompoz-api-index's `compat::Part::Umbrella`) and has
+  its own version; it declares no `core`.
+- `cargo xtask versions --propose` has `kompoz` as a unit of its own, taking the largest step of the release (the
+  core no longer takes a patch for the set), and ends its table with the count of units per step: against v0.6.0 the
+  unchanged libraries are no longer moved. `--set kompoz <version>` sets the set's number.
+- The tested set's format 2 (`kompoz-set 2`: the umbrella's record has the part `umbrella`); format 1 (KompozR 0.3.0
+  to 0.6.0) is still read, a newer one refused with "update the tool". The matrix has the umbrella's row of each set
+  (its version with the set's core), how the tools tell the core of a `kompoz` version: kompoz-lsp's checks and quick
+  fixes of an app's `Cargo.toml` take the core of the set `kompoz` asks for and set `kompoz` to the set of the core
+  they raise to; `compat::graph` finds the registry's `kompoz-<version>` whose set is of the app's core, and no
+  longer lists the umbrella as an undeclared library. The catalog's heading has the core's and the set's versions,
+  the release's notes the core's from the set, and the release fails where its tag isn't the set's number.
+- The deprecation process, as Compose's, enforced: `cargo xtask api` and `semver` allow a break (removed, gated or
+  changed) of a path deprecated in the base release — counted as "deprecated in the release and removed or
+  changed" —, and fail on any other unless `xtask/api-breaks.txt` acknowledges it with why; an acknowledgement's
+  pattern names at least one segment (wildcards alone would let every break through). `--propose` counts the paths
+  deprecated since the base as a minor step and says a deprecated path's removal as the breaking step it is.
+  CONTRIBUTING ("Deprecation, then removal") and the guide's "Versions and compatibility" say the process.
+
 ### Each package's own version from 0.7.0, and CI by change (stage 20, updater versioning)
 
 - A release gives a new version only to what changed since the last one, each by its own semantic step; the rest keep
