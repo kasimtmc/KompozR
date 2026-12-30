@@ -942,13 +942,28 @@ pub struct InputModeManager {
     pub(crate) mode: MutableState<InputMode>,
 }
 
+impl InputMode {
+    /// The mode a window starts in, its platform's: `Keyboard` on the desktops and the web (Compose Desktop's
+    /// `DefaultInputModeManager`, whose start is `InputMode.Keyboard`), `Touch` on Android and iOS (Compose
+    /// Android's start in touch mode). A finger or a touching stylus puts a window in touch mode, a key (Tab, the
+    /// arrows moving the focus) in keyboard mode, on every platform.
+    pub const fn platform_start() -> InputMode {
+        if cfg!(any(target_os = "android", target_os = "ios")) { InputMode::Touch } else { InputMode::Keyboard }
+    }
+}
+
 impl Default for InputModeManager {
+    /// One starting in the platform's mode ([`InputMode::platform_start`]).
     fn default() -> Self {
-        InputModeManager { mode: mutable_state_of(InputMode::Touch) }
+        InputModeManager::new(InputMode::platform_start())
     }
 }
 
 impl InputModeManager {
+    /// One starting in `mode`.
+    pub fn new(mode: InputMode) -> InputModeManager {
+        InputModeManager { mode: mutable_state_of(mode) }
+    }
     pub fn input_mode(&self) -> InputMode {
         self.mode.get()
     }

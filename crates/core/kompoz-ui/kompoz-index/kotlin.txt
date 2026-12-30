@@ -670,6 +670,8 @@ item	InfiniteAnimationPolicy	new	Function	infinite_animation_policy	InfiniteAnim
 param	policy	policy	impl Fn(InfiniteOperation) -> InfiniteOperation + 'static	none		0	Fn	1	InfiniteOperation	()		1	1
 item	Info	Info	Constant	input::key	Key		None	Key	
 item	Initial	Initial	Variant	input::pointer	PointerEventPass		None	PointerEventPass	
+item	InputModeManager	new	Function	platform	InputModeManager		None	InputModeManager	REACHABLE
+param	mode	mode	InputMode	none		0
 item	InputText	InputText	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<AnnotatedString>	
 item	InputTextSuggestionState	InputTextSuggestionState	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<InputTextSuggestionState>	
 item	Insert	Insert	Constant	input::key	Key		None	Key	
@@ -4728,6 +4730,7 @@ param	picked	picked	Option<&[usize]>	none		0
 item	platformDragEnded	platform_drag_ended	Method	host	KompozHost		Ref	()	REACHABLE
 param	action	action	Option<DragAndDropTransferAction>	none		0
 field	platformImeOptions	platform_ime_options	platform	ImeOptions	Option<PlatformImeOptions>
+item	platformStart	platform_start	Function	platform	InputMode		None	InputMode	CONST|REACHABLE
 item	platformTextLayout	platform_text_layout	Method	platform_text_input	PlatformTextInputMethodRequest		Ref	Option<PlatformTextLayout>	REACHABLE
 field	play	play	strings	Strings	String
 field	pm	pm	strings	Strings	String

@@ -308,6 +308,7 @@ doc	semantics::properties	ProgressBarRangeInfo	Indeterminate	A progress of no kn
 doc	semantics::properties	SemanticsProperties	IndexForKey	A lazy layout's key to index mapping.
 doc	infinite_animation_policy	InfiniteAnimationPolicy	new	A policy: given the block, the future that runs it (or doesn't).
 doc	input::key	Key	Info	Android's `KEYCODE_INFO`.
+doc	platform	InputModeManager	new	One starting in `mode`.
 doc	semantics::properties	SemanticsProperties	InputText	A field's text as typed (before its visual transformation).
 doc	input::key	Key	Insert	Android's `KEYCODE_INSERT`.
 doc	platform_text_input		InterceptPlatformTextInput	Intercepts the input method requests of the text fields in `content` (Compose's InterceptPlatformTextInput): innermost interceptors first, each given the next one out (the platform last). An interceptor changed while a session runs intercepts its request again.
@@ -1897,6 +1898,7 @@ doc	draw::layer_draw	LayerDraw	plain	A layer over `bounds` that does nothing: dr
 doc	host	KompozHost	platform_context_menu	(stage 20) The platform's own context menu, as the root's `LocalPlatformContextMenu` has it.
 doc	host	KompozHost	platform_context_menu_closed	(stage 20) The platform's own context menu `id` (one `PlatformCallbacks.showContextMenu` showed) closed, the item at `picked` (its path in the menu) picked or none: its click runs, then the menu's `onDismiss` (`PlatformContextMenu`).
 doc	host	KompozHost	platform_drag_ended	The platform's drag of the app's own (a drag within the app it took as it left the window: `PlatformCallbacks.startDragAndDrop`) ended, dropped with `action` or not taken (none): its source is told (Compose desktop's `onTransferCompleted`).
+doc	platform	InputMode	platform_start	The mode a window starts in, its platform's: `Keyboard` on the desktops and the web (Compose Desktop's `DefaultInputModeManager`, whose start is `InputMode.Keyboard`), `Touch` on Android and iOS (Compose Android's start in touch mode). A finger or a touching stylus puts a window in touch mode, a key (Tab, the arrows moving the focus) in keyboard mode, on every platform.
 doc	platform_text_input	PlatformTextInputMethodRequest	platform_text_layout	How the editor's text is laid out and where, as the platform reads it (read in a snapshot): none until it is laid out and placed.
 doc	strings	Strings	play	(stage 19) Media controls KompozR draws (the desktop's picture-in-picture window's, from the app's media session).
 doc	host	KompozHost	pointer_down	A pointer went down at `position` (px in the window), at `timeNanos` on the frame clock (-1: the last frame's). Whether a node took it.

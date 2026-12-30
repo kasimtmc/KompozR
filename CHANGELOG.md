@@ -66,6 +66,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The guide's part 10 has the section "Dialogs over another app's window: a desktop portal" (a portal's file chooser,
   in Rust and in Kotlin's syntax); docs/limits.md says what each platform does.
 
+### A desktop window starts in keyboard mode: no touch handles before a finger touches it (stage 20)
+
+- Every window started in `InputMode::Touch`; on Linux, Windows, macOS and the web it now starts in
+  `InputMode::Keyboard`, as Compose Desktop's (`DefaultInputModeManager`) does, Android and iOS keeping touch mode
+  (Compose Android's). A text field the app focuses with a range selected no longer shows touch selection handles
+  until the user types or moves the mouse; a finger (or a touching stylus) still puts the window in touch mode, a
+  key in keyboard mode. `InputMode::platform_start()` and `InputModeManager::new(mode)` are new; headless hosts and
+  tests start in the mode of the platform they are built for (keyboard mode on a desktop).
+
 ### The wallpaper's colors on the Yurt desktop (stage 20)
 
 - `kompoz-wallpaper-color-scheme` finds Yurt's wallpaper where `XDG_CURRENT_DESKTOP` (a `:`-split list, its case
