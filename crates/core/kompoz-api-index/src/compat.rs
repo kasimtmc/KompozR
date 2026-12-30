@@ -10,9 +10,15 @@
 //!
 //! ```toml
 //! [package.metadata.kompoz]
-//! part = "library"   # "core" (a crate of the core, released with it), "library" (an add-on), "tool"
+//! part = "library"   # "core" (a crate of the core, released with it), "library" (an add-on), "tool", "umbrella"
 //! core = "0.3.0"     # a library's and a tool's: the core releases it works with (Cargo's requirement syntax)
 //! ```
+//!
+//! The umbrella, `kompoz` (`part = "umbrella"`), is the set's: its version is the tested set's number (the release's
+//! tag, `v<its version>`), its dependencies the set's versions of the core's crates and of the libraries; it declares
+//! no `core` (its dependencies on the core's crates are the core's version). As Compose's BOM, it moves with every
+//! release, by the largest step of what the release changed; the core's crates keep one version of their own, and
+//! each library its own (until KompozR 0.6.0 the umbrella was a crate of the core, its version the core's).
 //!
 //! Its dependencies on the core's crates have that same requirement (`kompoz-ui = { path = …, version = "0.3.0" }`),
 //! its dependencies on sibling libraries their versions: Cargo resolves and checks those. What Cargo doesn't see is
@@ -35,7 +41,7 @@
 //! comments; a list field is its length, then its elements.
 //!
 //! ```text
-//! kompoz-set 1
+//! kompoz-set 2
 //! set <the set's version: the umbrella's>
 //! core <the core's version>
 //! crate <name> <version> <part> <library, `-` for none> <core requirement, `-` for the core's own crates>
@@ -46,6 +52,12 @@
 //! kompoz-compat-matrix 1
 //! tested <crate> <version> <core version>
 //! ```
+//!
+//! Format 2 of the set (KompozR 0.7.0) has the part `umbrella` (the umbrella's record; format 1's umbrella is a
+//! `core` crate, its version the core's): [`Set::parse`] reads both, [`Set::write`] writes 2. The matrix has a row of
+//! the umbrella for each set (its version and the set's core: [`Matrix::umbrella_cores`]), the one record of which
+//! version of `kompoz` goes with which core; a matrix without one is of a KompozR whose umbrella had the core's
+//! version.
 
 use crate::{escape, fields, is_record, unescape};
 use std::cmp::Ordering;
@@ -53,12 +65,17 @@ use std::fmt::{self, Write as _};
 
 pub mod graph;
 
-/// The first line of the set.
-pub const SET_HEADER: &str = "kompoz-set 1";
+/// The first line of the set (the format [`Set::write`] writes).
+pub const SET_HEADER: &str = "kompoz-set 2";
+/// The first lines of the sets [`Set::parse`] reads: format 1 (KompozR 0.3.0 to 0.6.0, its umbrella a crate of the
+/// core) and [`SET_HEADER`].
+pub const SET_HEADERS: &[&str] = &["kompoz-set 1", SET_HEADER];
 /// The first line of the matrix.
 pub const MATRIX_HEADER: &str = "kompoz-compat-matrix 1";
 /// The set's file name, in the umbrella crate's directory.
 pub const SET_FILE: &str = "kompoz-set.txt";
+/// The umbrella crate's name.
+pub const UMBRELLA: &str = "kompoz";
 /// `links` of the core's runtime: one core in an app's graph.
 pub const CORE_LINKS: &str = "kompozr-core";
 
@@ -330,6 +347,8 @@ pub enum Part {
     Library,
     /// A tool (the language server).
     Tool,
+    /// The umbrella crate, `kompoz`: the tested set's, its version the set's number (format 2 of the set on).
+    Umbrella,
 }
 
 impl Part {
@@ -338,7 +357,8 @@ impl Part {
             "core" => Ok(Part::Core),
             "library" => Ok(Part::Library),
             "tool" => Ok(Part::Tool),
-            _ => Err(format!("part `{s}` is none of `core`, `library`, `tool`")),
+            "umbrella" => Ok(Part::Umbrella),
+            _ => Err(format!("part `{s}` is none of `core`, `library`, `tool`, `umbrella`")),
         }
     }
 
@@ -347,6 +367,7 @@ impl Part {
             Part::Core => "core",
             Part::Library => "library",
             Part::Tool => "tool",
+            Part::Umbrella => "umbrella",
         }
     }
 }
@@ -453,31 +474,43 @@ impl<'a> Fields<'a> {
     }
 }
 
-/// The records of a text whose first record is `header`.
-fn records<'a>(text: &'a str, header: &str) -> Result<impl Iterator<Item = &'a str>, String> {
+/// The records of a text whose first record is one of `headers` (the newest last), and which one (its index).
+fn records<'a>(text: &'a str, headers: &[&str]) -> Result<(usize, impl Iterator<Item = &'a str>), String> {
     let mut lines = text.lines().filter(|l| is_record(l));
+    let newest = headers.last().copied().unwrap_or_default();
     match lines.next() {
-        Some(l) if l == header => Ok(lines),
-        Some(l) => Err(format!("`{l}` isn't `{header}` (another version of the format?)")),
-        None => Err(format!("empty (no `{header}`)")),
+        Some(l) => match headers.iter().position(|h| *h == l) {
+            Some(i) => Ok((i, lines)),
+            None => {
+                Err(format!("`{l}` isn't `{newest}` (another version of the format? a newer one: update the tool)"))
+            }
+        },
+        None => Err(format!("empty (no `{newest}`)")),
     }
 }
 
 impl Set {
     pub fn parse(text: &str) -> Result<Set, String> {
         let mut set = Set::default();
-        for line in records(text, SET_HEADER)? {
+        let (format, lines) = records(text, SET_HEADERS)?;
+        for line in lines {
             let mut f = Fields::new(line);
             match f.next()?.as_str() {
                 "set" => set.version = Some(Version::parse(&f.next()?)?),
                 "core" => set.core = Some(Version::parse(&f.next()?)?),
-                "crate" => set.crates.push(SetCrate {
-                    name: f.next()?,
-                    version: Version::parse(&f.next()?)?,
-                    part: Part::parse(&f.next()?)?,
-                    library: f.opt()?,
-                    core: f.opt()?.map(|r| VersionReq::parse(&r)).transpose()?,
-                }),
+                "crate" => {
+                    let c = SetCrate {
+                        name: f.next()?,
+                        version: Version::parse(&f.next()?)?,
+                        part: Part::parse(&f.next()?)?,
+                        library: f.opt()?,
+                        core: f.opt()?.map(|r| VersionReq::parse(&r)).transpose()?,
+                    };
+                    if c.part == Part::Umbrella && format == 0 {
+                        return Err(format!("the part `umbrella` is format 2's, not {}'s: {line}", SET_HEADERS[0]));
+                    }
+                    set.crates.push(c);
+                }
                 "android" => set.android.push(Android {
                     krate: f.next()?,
                     module: f.next()?,
@@ -578,7 +611,7 @@ pub struct Matrix {
 impl Matrix {
     pub fn parse(text: &str) -> Result<Matrix, String> {
         let mut m = Matrix::default();
-        for line in records(text, MATRIX_HEADER)? {
+        for line in records(text, &[MATRIX_HEADER])?.1 {
             let mut f = Fields::new(line);
             match f.next()?.as_str() {
                 "tested" => {
@@ -633,6 +666,12 @@ impl Matrix {
         cores.sort();
         cores.dedup();
         cores
+    }
+
+    /// The umbrella's versions the matrix has, each with the core of its set (oldest first); none in a matrix of a
+    /// KompozR whose umbrella had the core's version (before its rows: up to 0.6.0).
+    pub fn umbrella_cores(&self) -> Vec<(&Version, &Version)> {
+        self.tested.iter().filter(|(c, _, _)| c == UMBRELLA).map(|(_, v, k)| (v, k)).collect()
     }
 
     /// The cores `krate` `version` was tested with, oldest first.
@@ -824,6 +863,13 @@ mod tests {
             version: Some(v("0.3.0")),
             core: Some(v("0.3.0")),
             crates: vec![
+                SetCrate {
+                    name: "kompoz".into(),
+                    version: v("0.7.0"),
+                    part: Part::Umbrella,
+                    library: None,
+                    core: None,
+                },
                 SetCrate { name: "kompoz-ui".into(), version: v("0.3.0"), part: Part::Core, library: None, core: None },
                 SetCrate {
                     name: "kompoz-media".into(),
@@ -853,10 +899,14 @@ mod tests {
             }],
         };
         let text = set.write("a comment\n\nmore");
-        assert!(text.starts_with("# a comment\n#\n# more\nkompoz-set 1\n"));
+        assert!(text.starts_with("# a comment\n#\n# more\nkompoz-set 2\n"));
         assert_eq!(Set::parse(&text).unwrap(), set);
-        assert!(Set::parse("kompoz-set 2\n").is_err());
-        assert!(Set::parse("kompoz-set 1\ncrate\tx\n").is_err());
+        assert!(Set::parse("kompoz-set 3\n").unwrap_err().contains("update the tool"));
+        assert!(Set::parse("kompoz-set 2\ncrate\tx\n").is_err());
+        // (format 1: KompozR 0.6.0's, the umbrella a crate of the core; it has no `umbrella` part)
+        let old = Set::parse("kompoz-set 1\nset\t0.6.0\ncore\t0.6.0\ncrate\tkompoz\t0.6.0\tcore\t-\t-\n").unwrap();
+        assert_eq!((old.version, old.crates[0].part), (Some(v("0.6.0")), Part::Core));
+        assert!(Set::parse("kompoz-set 1\ncrate\tkompoz\t0.7.0\tumbrella\t-\t-\n").is_err());
     }
 
     #[test]
@@ -866,6 +916,10 @@ mod tests {
         matrix.tested.push(("kompoz-media".into(), v("0.4.0"), v("0.4.0")));
         let text = matrix.write("");
         assert_eq!(Matrix::parse(&text).unwrap(), matrix);
+        assert!(matrix.umbrella_cores().is_empty());
+        matrix.tested.push(("kompoz".into(), v("0.7.0"), v("0.6.0")));
+        assert_eq!(matrix.umbrella_cores(), [(&v("0.7.0"), &v("0.6.0"))]);
+        matrix.tested.pop();
         let app = [
             Resolved {
                 name: "kompoz-media".into(),

@@ -238,16 +238,19 @@ pub fn check(path: &Path, text: &str, root: Option<&str>, app: &App) -> Vec<Foun
             })
         })
         .collect();
+    // (the dependencies whose version chooses the core: the core's crates, and the umbrella, whose version is a
+    // set's, of one core)
     let is_core = |krate: &str| match &app.graph {
-        Some(g) => g.is_core(krate),
-        None => app.tested.is_core(krate),
+        Some(g) => krate == graph::UMBRELLA || g.is_core(krate),
+        None => app.tested.chooses_core(krate),
     };
     // The core the manifest asks for, as written: the lock file's while the core's dependencies still take it,
-    // else what cargo would resolve them to (the umbrella's first).
+    // else what cargo would resolve them to (the umbrella's first: the core of the set it asks for).
     let core_deps: Vec<&Dep> = deps.iter().filter(|d| d.by_version && is_core(d.package)).collect();
-    let asked = core_deps.iter().find(|d| d.package == graph::UMBRELLA).or(core_deps.first()).and_then(|d| d.req());
-    let core = match &asked {
-        Some(req) => app.tested.core_for(req, app.core.as_ref()),
+    let asked = core_deps.iter().find(|d| d.package == graph::UMBRELLA).or(core_deps.first());
+    let core = match asked.and_then(|d| Some((d.package == graph::UMBRELLA, d.req()?))) {
+        Some((true, req)) => app.tested.core_of_umbrella(&req, app.core.as_ref()),
+        Some((false, req)) => app.tested.core_for(&req, app.core.as_ref()),
         None => app.core.clone(),
     };
     // (the graph's report holds while the core it was resolved with is still the one asked for)
@@ -352,9 +355,20 @@ fn fixes(problem: &Problem, dep: &Dep, deps: &[Dep], app: &App, is_core: &dyn Fn
             edits.push(edit);
         }
     };
+    // (the umbrella's version: the set's of that core)
+    let umbrella = app.tested.umbrella_for(target);
     for d in &core_deps {
-        if !d.req().is_some_and(|r| r.matches(target))
-            && let Some(edit) = d.set(target)
+        let wanted = if d.package == graph::UMBRELLA {
+            match &umbrella {
+                Some(v) => v,
+                // (no set of that core known: the umbrella's version for it can't be told)
+                None => return out,
+            }
+        } else {
+            target
+        };
+        if !d.req().is_some_and(|r| r.matches(wanted))
+            && let Some(edit) = d.set(wanted)
         {
             push(edit);
         }
@@ -483,6 +497,41 @@ mod tests {
         );
         assert_eq!(after[0].fixes.len(), 1);
         assert!(after[0].fixes[0].title.starts_with("Use KompozR's core 0.3.0, which kompoz-old 0.3.0 works with"));
+    }
+
+    #[test]
+    fn the_umbrellas_version_is_its_sets_not_the_cores() {
+        // (KompozR 0.7.0 on: the umbrella's version is the set's number; the matrix says each one's core)
+        let tested = Tested {
+            set: Some(
+                Set::parse(
+                    "kompoz-set 2\nset\t0.8.0\ncore\t0.7.0\ncrate\tkompoz\t0.8.0\tumbrella\t-\t-\n\
+                     crate\tkompoz-runtime\t0.7.0\tcore\t-\t-\ncrate\tkompoz-camera\t0.8.0\tlibrary\tcamera\t0.7.0\n",
+                )
+                .unwrap(),
+            ),
+            matrix: Some(
+                Matrix::parse(
+                    "kompoz-compat-matrix 1\ntested\tkompoz\t0.7.0\t0.6.0\ntested\tkompoz\t0.8.0\t0.7.0\n\
+                     tested\tkompoz-camera\t0.7.0\t0.6.0\ntested\tkompoz-camera\t0.8.0\t0.7.0\n",
+                )
+                .unwrap(),
+            ),
+        };
+        let app = App { core: Some(Version::new(0, 6, 0)), tested, graph: None, notes: Vec::new(), umbrella: None };
+        let path = Path::new("/app/Cargo.toml");
+        let text = "[dependencies]\nkompoz = \"0.7\"\nkompoz-camera = \"0.8\"\n";
+        let found = check(path, text, None, &app);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(&text[found[0].span.clone()], "\"0.8\"");
+        assert!(found[0].message.contains("the app's is 0.6.0"), "{}", found[0].message);
+        assert_eq!(found[0].fixes[0].title, "Use kompoz-camera 0.7.0, the newest one tested with core 0.6.0");
+        // (the core raised: the umbrella to the set of that core, 0.8.0, not to the core's 0.7.0)
+        let raised = apply(text, &found[0].fixes[1].edits);
+        assert_eq!(raised, "[dependencies]\nkompoz = \"0.8.0\"\nkompoz-camera = \"0.8\"\n");
+        assert!(check(path, &raised, None, &app).is_empty());
+        // (the umbrella asking for 0.8: the core of its set, 0.7.0)
+        assert!(check(path, "[dependencies]\nkompoz = \"0.8\"\nkompoz-camera = \"0.8\"\n", None, &app).is_empty());
     }
 
     #[test]

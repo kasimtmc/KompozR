@@ -30,6 +30,7 @@
 //! else the lock file itself (the core it has, and the umbrella's set and matrix where cargo has them), with which
 //! the requirements of the manifest are checked as written.
 
+pub use super::UMBRELLA;
 use super::{Finding, Matrix, Part, Resolved, SET_FILE, Set, Version, VersionReq};
 use crate::json::{Json, quote};
 use std::collections::{BTreeMap, BTreeSet};
@@ -40,9 +41,6 @@ pub const MATRIX_FILE: &str = "compat-matrix.txt";
 
 /// The crate whose version is the core's.
 pub const CORE_CRATE: &str = "kompoz-runtime";
-
-/// The umbrella crate: its folder has the tested set and the matrix.
-pub const UMBRELLA: &str = "kompoz";
 
 fn text<'a>(v: &'a Json, key: &str) -> Option<&'a str> {
     v.get(key).as_str()
@@ -113,11 +111,57 @@ impl Tested {
     }
 
     /// Whether `krate` is one of the core's crates (released with the core, its version the core's): the set's
-    /// record of it, else — without a set — the umbrella and [`CORE_CRATE`] by their names.
+    /// record of it, else — without a set — [`CORE_CRATE`] by its name. The umbrella is one in a set of format 1
+    /// (KompozR up to 0.6.0, its version the core's), not since: [`Tested::chooses_core`] is both.
     pub fn is_core(&self, krate: &str) -> bool {
         match self.set.as_ref().and_then(|s| s.krate(krate)) {
             Some(record) => record.part == Part::Core,
-            None => krate == UMBRELLA || krate == CORE_CRATE,
+            None => krate == CORE_CRATE,
+        }
+    }
+
+    /// Whether a dependency on `krate` chooses the app's core: a crate of the core, or the umbrella (whose version
+    /// is a set's, of one core).
+    pub fn chooses_core(&self, krate: &str) -> bool {
+        krate == UMBRELLA || self.is_core(krate)
+    }
+
+    /// The umbrella's versions known here, each with its set's core: the matrix's rows of it and the set's own.
+    /// None where KompozR's umbrella had the core's version (a matrix without its rows, a set of format 1).
+    fn umbrella_pairs(&self) -> Option<Vec<(Version, Version)>> {
+        let mut pairs: Vec<(Version, Version)> =
+            self.matrix.iter().flat_map(|m| m.umbrella_cores()).map(|(v, k)| (v.clone(), k.clone())).collect();
+        if let Some(set) = &self.set
+            && let (Some(v), Some(core)) = (&set.version, &set.core)
+            && set.krate(UMBRELLA).is_some_and(|c| c.part == Part::Umbrella)
+        {
+            pairs.push((v.clone(), core.clone()));
+        }
+        pairs.sort();
+        pairs.dedup();
+        (!pairs.is_empty()).then_some(pairs)
+    }
+
+    /// The core an app asking `req` of the umbrella has: `locked` where a version of the umbrella `req` takes is of
+    /// that core, else the core of the newest one `req` takes (what cargo resolves to); none where that can't be told.
+    /// Where the umbrella had the core's version, [`Tested::core_for`].
+    pub fn core_of_umbrella(&self, req: &VersionReq, locked: Option<&Version>) -> Option<Version> {
+        let Some(pairs) = self.umbrella_pairs() else { return self.core_for(req, locked) };
+        let takes: Vec<&(Version, Version)> = pairs.iter().filter(|(v, _)| req.matches(v)).collect();
+        if let Some(core) = locked
+            && takes.iter().any(|(_, k)| k == core)
+        {
+            return Some(core.clone());
+        }
+        takes.iter().max_by(|a, b| a.0.cmp(&b.0)).map(|(_, k)| k.clone())
+    }
+
+    /// The umbrella's version for the core `core`: the newest known of a set of that core (where the umbrella had
+    /// the core's version, the core's own).
+    pub fn umbrella_for(&self, core: &Version) -> Option<Version> {
+        match self.umbrella_pairs() {
+            None => Some(core.clone()),
+            Some(pairs) => pairs.into_iter().filter(|(_, k)| k == core).map(|(v, _)| v).max(),
         }
     }
 }
@@ -226,12 +270,29 @@ fn dir_of(p: &Json) -> Option<PathBuf> {
     Path::new(text(p, "manifest_path")?).parent().map(Path::to_path_buf)
 }
 
-/// The umbrella's folder beside the core's crate where cargo has it (a KompozR checkout or a Git source: `kompoz`;
-/// the registry's sources: `kompoz-<the core's version>`), if it has the tested set.
+/// The umbrella's folder beside the core's crate where cargo has it, if it has the tested set: a KompozR checkout's
+/// or a Git source's `kompoz`; in the registry's sources the newest `kompoz-<version>` whose set is of the core's
+/// version (the umbrella's version is the set's number, not the core's).
 fn beside(core_dir: &Path, core_version: &str) -> Option<PathBuf> {
     let parent = core_dir.parent()?;
-    let versioned = format!("{UMBRELLA}-{core_version}");
-    [UMBRELLA, versioned.as_str()].iter().map(|d| parent.join(d)).find(|d| d.join(SET_FILE).is_file())
+    let own = parent.join(UMBRELLA);
+    if own.join(SET_FILE).is_file() {
+        return Some(own);
+    }
+    let core = Version::parse(core_version).ok()?;
+    let prefix = format!("{UMBRELLA}-");
+    std::fs::read_dir(parent)
+        .ok()?
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let version = Version::parse(name.strip_prefix(&prefix)?).ok()?;
+            let dir = e.path();
+            let set = Set::parse(&std::fs::read_to_string(dir.join(SET_FILE)).ok()?).ok()?;
+            (set.core.as_ref() == Some(&core)).then_some((version, dir))
+        })
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, dir)| dir)
 }
 
 /// The folder with the tested set and the matrix: the graph's umbrella's (the newest), else — an app depending on
@@ -266,7 +327,7 @@ pub fn packages_of(metadata: &Json, set: Option<&Set>) -> Vec<Package> {
             let part = declares(p, "part").and_then(|s| Part::parse(s).ok());
             let core = declares(p, "core").and_then(|r| VersionReq::parse(r).ok());
             let library = match (part, set.and_then(|s| s.krate(&name))) {
-                (Some(Part::Core), _) => None,
+                (Some(Part::Core | Part::Umbrella), _) => None,
                 (_, Some(record)) => record.library.clone(),
                 (Some(_), None) => Some(name.clone()),
                 (None, None) => core.as_ref().map(|_| name.clone()),
@@ -407,7 +468,11 @@ pub fn check(metadata: &Json) -> Report {
         });
     }
     for p in &packages {
-        if p.core.is_none() && p.name != CORE_CRATE && p.part != Some(Part::Core) {
+        if p.core.is_none()
+            && p.name != CORE_CRATE
+            && p.name != UMBRELLA
+            && !matches!(p.part, Some(Part::Core | Part::Umbrella))
+        {
             report.undeclared.push(format!("{} {}", p.name, p.version));
         }
         if let Some(record) = tested.set.as_ref().and_then(|s| s.krate(&p.name))
@@ -450,7 +515,7 @@ pub fn to_text(r: &Report) -> String {
     let libraries: BTreeSet<String> = r
         .packages
         .iter()
-        .filter(|p| p.part != Some(Part::Core) && p.name != CORE_CRATE)
+        .filter(|p| !matches!(p.part, Some(Part::Core | Part::Umbrella)) && p.name != CORE_CRATE && p.name != UMBRELLA)
         .filter_map(|p| match &p.library {
             Some(l) if *l != p.name => Some(format!("{} {} ({l})", p.name, p.version)),
             Some(_) => Some(format!("{} {}", p.name, p.version)),
@@ -968,8 +1033,57 @@ mod tests {
         assert_eq!(t.core_for(&req("0.4"), Some(&v("0.3.0"))), Some(v("0.4.0")));
         assert_eq!(t.core_for(&req(">=0.2"), None), Some(v("0.4.0")));
         assert_eq!(t.core_for(&req("0.9"), Some(&v("0.3.0"))), None);
+        // (a set of format 1: the umbrella a crate of the core, its version the core's)
         assert!(t.is_core("kompoz") && t.is_core("kompoz-runtime") && !t.is_core("kompoz-camera"));
-        assert!(Tested::default().is_core("kompoz") && !Tested::default().is_core("kompoz-ui"));
+        assert!(!Tested::default().is_core("kompoz") && Tested::default().chooses_core("kompoz"));
+        assert!(Tested::default().is_core("kompoz-runtime") && !Tested::default().is_core("kompoz-ui"));
+        assert_eq!(t.core_of_umbrella(&req("0.4"), None), Some(v("0.4.0")));
+        assert_eq!(t.umbrella_for(&v("0.3.0")), Some(v("0.3.0")));
+    }
+
+    #[test]
+    fn the_umbrella_has_the_sets_version() {
+        // (format 2: the umbrella's version is the set's number; the matrix has a row of it for each set)
+        let t = Tested {
+            set: Some(
+                Set::parse(
+                    "kompoz-set 2\nset\t0.8.0\ncore\t0.6.1\ncrate\tkompoz\t0.8.0\tumbrella\t-\t-\n\
+                     crate\tkompoz-runtime\t0.6.1\tcore\t-\t-\ncrate\tkompoz-camera\t0.7.0\tlibrary\tcamera\t0.6.0\n",
+                )
+                .unwrap(),
+            ),
+            matrix: Some(
+                Matrix::parse(
+                    "kompoz-compat-matrix 1\ntested\tkompoz\t0.6.0\t0.6.0\ntested\tkompoz\t0.7.0\t0.6.0\n\
+                     tested\tkompoz-camera\t0.7.0\t0.6.1\n",
+                )
+                .unwrap(),
+            ),
+        };
+        assert!(!t.is_core("kompoz") && t.chooses_core("kompoz") && t.is_core("kompoz-runtime"));
+        assert_eq!(t.core_of_umbrella(&req("0.8"), None), Some(v("0.6.1")));
+        assert_eq!(t.core_of_umbrella(&req("0.7"), Some(&v("0.6.0"))), Some(v("0.6.0")));
+        assert_eq!(t.core_of_umbrella(&req("0.6"), None), Some(v("0.6.0")));
+        assert_eq!(t.core_of_umbrella(&req("0.9"), None), None);
+        assert_eq!(t.umbrella_for(&v("0.6.0")), Some(v("0.7.0")));
+        assert_eq!(t.umbrella_for(&v("0.6.1")), Some(v("0.8.0")));
+        assert_eq!(t.umbrella_for(&v("0.5.0")), None);
+
+        // (the registry's sources: the umbrella whose set is of the core's version, not the one named by it)
+        let root = std::env::temp_dir().join(format!("kompoz-compat-beside-{}", std::process::id()));
+        let set = |core: &str| format!("kompoz-set 2\nset\t0.0.0\ncore\t{core}\n");
+        for (dir, core) in [("kompoz-0.7.0", "0.6.0"), ("kompoz-0.8.0", "0.6.1"), ("kompoz-0.6.1", "0.6.0")] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+            std::fs::write(root.join(dir).join(SET_FILE), set(core)).unwrap();
+        }
+        std::fs::create_dir_all(root.join("kompoz-runtime-0.6.0")).unwrap();
+        let found = beside(&root.join("kompoz-runtime-0.6.0"), "0.6.0");
+        let found_newer = beside(&root.join("kompoz-runtime-0.6.0"), "0.6.1");
+        let none = beside(&root.join("kompoz-runtime-0.6.0"), "0.5.0");
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(found, Some(root.join("kompoz-0.7.0")));
+        assert_eq!(found_newer, Some(root.join("kompoz-0.8.0")));
+        assert_eq!(none, None);
     }
 
     #[test]

@@ -85,7 +85,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 
 `kompoz` with no feature: these crates, always there (in KompozR's repository under `crates/core/`). The macros' crates have no module of the umbrella: an app uses their attributes and macros (`#[kompozable]`, `kompoz!`, `kompoz_file!`, `app_id!`) from `kompoz` and its prelude.
 
-The core's version, every crate's of it: `0.6.0` — the release's, its tag `v<version>`. A library has a version of its own (the table above, its crates' one), given anew only by a release that changed it; the tested set, `crates/core/kompoz/kompoz-set.txt` (published with `kompoz`), has every package's version of the release.
+The core's version, every crate's of it: `0.6.0`. The set's, `kompoz`'s: `0.6.0` — the release's, its tag `v<version>`; like Compose's BOM it moves with every release, by the largest step of what the release changed. A library has a version of its own (the table above, its crates' one), and the core its own, each given anew only by a release that changed it; the tested set, `crates/core/kompoz/kompoz-set.txt` (published with `kompoz`), has every package's version of the release.
 
 ### kompoz-runtime
 

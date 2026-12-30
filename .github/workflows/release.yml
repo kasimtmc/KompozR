@@ -311,6 +311,7 @@ jobs:
       - name: The notes (CHANGELOG.md's entry)
         env:
           TAG: ${{ steps.version.outputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
           version="${TAG#v}"
           notes=notes.md
@@ -335,12 +336,20 @@ jobs:
             } > "$notes"
             [ "$(wc -m < "$notes")" -le "$limit" ] || { echo "even the headings are too long for a release's body"; exit 1; }
           fi
-          # (stage 20) The tag is the set's number, the core's version; a library has a version of its own, new only
-          # where this release changed it (`cargo xtask versions --propose`): where each package's version is
-          set_url="https://github.com/$GITHUB_REPOSITORY/blob/$TAG/crates/core/kompoz/kompoz-set.txt"
+          # (stage 20) The tag is the set's number, the umbrella `kompoz`'s version (Compose's BOM); the core and each
+          # library have versions of their own, new only where this release changed them (`cargo xtask versions
+          # --propose`): where each package's version is
+          set_file=crates/core/kompoz/kompoz-set.txt
+          set_version="$(awk -F'\t' '$1 == "set" { print $2 }' "$set_file")"
+          core_version="$(awk -F'\t' '$1 == "core" { print $2 }' "$set_file")"
+          if [ "$REF_TYPE" = tag ] && [ "$set_version" != "$version" ]; then
+            echo "::error::the tag $TAG isn't the set's number: $set_file says $set_version (kompoz's version)"
+            exit 1
+          fi
+          set_url="https://github.com/$GITHUB_REPOSITORY/blob/$TAG/$set_file"
           catalog_url="https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/catalog.md"
           printf '\n---\n\nKompozR %s is a set of versions tested together, the core at %s. The version of each library in it is in [kompoz-set.txt](%s) and in [the catalog](%s).\n' \
-            "$version" "$version" "$set_url" "$catalog_url" >> "$notes"
+            "$version" "$core_version" "$set_url" "$catalog_url" >> "$notes"
           cat "$notes"
       # (stage 20) SHA256SUMS over every file the release attaches, and its signature by KompozR's release key: the
       # secret only in this step's environment, read by the tool (which never prints it). Without it the step fails:
