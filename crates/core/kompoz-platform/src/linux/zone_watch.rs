@@ -99,36 +99,28 @@ fn names(events: &[u8]) -> impl Iterator<Item = &str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::{Duration, Instant};
+    use crate::test_dir::TestDir;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    /// The longest a change is waited on: the event comes at once, this only bounds a machine under load.
+    const PATIENCE: Duration = Duration::from_secs(60);
 
     #[test]
     fn a_zone_file_made_again_is_told() {
-        let folder = std::env::temp_dir().join(format!("kompoz-zone-watch-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
-        let told = Arc::new(AtomicUsize::new(0));
-        let t = told.clone();
-        let watch = ZoneWatch::new(&folder, Arc::new(move || _ = t.fetch_add(1, Ordering::SeqCst))).expect("watched");
-        let wait = |at_least: usize| {
-            let until = Instant::now() + Duration::from_secs(5);
-            while told.load(Ordering::SeqCst) < at_least && Instant::now() < until {
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            told.load(Ordering::SeqCst)
-        };
+        let folder = TestDir::new("zone-watch");
+        let (told, heard) = mpsc::channel();
+        let watch = ZoneWatch::new(&folder, Arc::new(move || _ = told.send(()))).expect("watched");
         // (another file of the folder isn't the zone's)
         std::fs::write(folder.join("hostname"), "a").unwrap();
-        std::thread::sleep(Duration::from_millis(100));
-        assert_eq!(told.load(Ordering::SeqCst), 0);
+        assert!(heard.recv_timeout(Duration::from_millis(100)).is_err(), "hostname isn't the zone's");
         // (as timedatectl does: a new link moved over the old)
         std::os::unix::fs::symlink("/usr/share/zoneinfo/Europe/Istanbul", folder.join(".localtime.new")).unwrap();
         std::fs::rename(folder.join(".localtime.new"), folder.join("localtime")).unwrap();
-        assert!(wait(1) >= 1);
-        let before = told.load(Ordering::SeqCst);
+        heard.recv_timeout(PATIENCE).expect("localtime's link told");
+        assert!(heard.recv_timeout(Duration::from_millis(100)).is_err(), "told once");
         std::fs::write(folder.join("timezone"), "Europe/Istanbul\n").unwrap();
-        assert!(wait(before + 1) > before);
+        heard.recv_timeout(PATIENCE).expect("timezone written told");
         drop(watch);
-        let _ = std::fs::remove_dir_all(&folder);
     }
 }

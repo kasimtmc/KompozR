@@ -411,9 +411,7 @@ mod tests {
     #[test]
     fn a_compilers_static_library_is_found_by_its_printed_path() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("kompoz-static-cxx-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::test_dir::TestDir::new("static-cxx");
         let archive = dir.join("libstdc++.a");
         std::fs::write(&archive, b"!<arch>\n").unwrap();
         let compiler = |name: &str, prints: &str| {
@@ -427,7 +425,6 @@ mod tests {
         assert_eq!(library_of(&has, "libstdc++.a"), Some(archive.clone()));
         assert_eq!(library_of(&hasnt, "libstdc++.a"), None);
         assert_eq!(library_of(&dir.join("no-such-g++"), "libstdc++.a"), None);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

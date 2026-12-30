@@ -393,6 +393,7 @@ pub(crate) fn xsettings(big: bool, settings: &[(&str, Result<i32, &str>)]) -> Ve
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_dir::TestDir;
 
     #[test]
     fn kdeglobals_kde_group_is_read() {
@@ -406,7 +407,7 @@ mod tests {
         let off = parse_kdeglobals("[KDE]\nCursorBlinkRate=0\nDoubleClickInterval=abc\n");
         assert_eq!((off.cursor_blink, off.cursor_blink_ms, off.double_click_ms), (Some(false), Some(0), None));
         // The user's file over the system's, the system's where the user's says none; none where none is there.
-        let dir = std::env::temp_dir().join(format!("kompoz-kdeglobals-read-{}", std::process::id()));
+        let dir = TestDir::new("kdeglobals-read");
         let (system, user) = (dir.join("xdg"), dir.join("home"));
         std::fs::create_dir_all(&system).unwrap();
         std::fs::create_dir_all(&user).unwrap();
@@ -418,7 +419,6 @@ mod tests {
         assert_eq!((s.double_click_ms, s.drag_threshold), (Some(300), Some(20)));
         assert_eq!(read_kdeglobals(&[dir.join("none")]), None);
         assert_eq!(kdeglobals_files(&user, ""), [PathBuf::from("/etc/xdg/kdeglobals"), user.join("kdeglobals")]);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -511,35 +511,24 @@ mod tests {
 
     #[test]
     fn kdeglobals_written_anew_is_told() {
-        use std::sync::atomic::{AtomicU32, Ordering};
-        let dir = std::env::temp_dir().join(format!("kompoz-kdeglobals-watch-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = TestDir::new("kdeglobals-watch");
         let file = dir.join("kdeglobals");
         std::fs::write(&file, "[KDE]\nDoubleClickInterval=400\n").unwrap();
-        let told = std::sync::Arc::new(AtomicU32::new(0));
-        let t = told.clone();
-        let watch = KdeGlobals::new(
-            dir.clone(),
-            vec![file.clone()],
-            std::sync::Arc::new(move || {
-                t.fetch_add(1, Ordering::SeqCst);
-            }),
-        );
+        let (told, heard) = std::sync::mpsc::channel();
+        let watch =
+            KdeGlobals::new(dir.to_path_buf(), vec![file.clone()], std::sync::Arc::new(move || _ = told.send(())));
         assert!(watch.listening());
         assert_eq!(watch.settings().and_then(|s| s.double_click_ms), Some(400));
         // Another file in the directory: nothing told.
         std::fs::write(dir.join("other"), "x").unwrap();
-        // KConfig's way: a new file moved in.
+        assert!(heard.recv_timeout(Duration::from_millis(100)).is_err(), "another file isn't kdeglobals");
+        // KConfig's way: a new file moved in. (The event comes at once; the bound is only for a machine under load.)
         let new = dir.join("kdeglobals.new");
         std::fs::write(&new, "[KDE]\nDoubleClickInterval=650\n").unwrap();
         std::fs::rename(&new, &file).unwrap();
-        let until = std::time::Instant::now() + Duration::from_secs(5);
-        while told.load(Ordering::SeqCst) == 0 && std::time::Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        assert_eq!(told.load(Ordering::SeqCst), 1);
+        heard.recv_timeout(Duration::from_secs(60)).expect("the new kdeglobals told");
         assert_eq!(watch.settings().and_then(|s| s.double_click_ms), Some(650));
+        assert!(heard.recv_timeout(Duration::from_millis(100)).is_err(), "told once");
         drop(watch);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -5,6 +5,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Linux: stable file-watch tests (stage 20, updater linux)
+
+- kompoz-platform's library tests no longer flake under load: the time zone's and kdeglobals' watch tests wait on
+  the change they are told of (a channel, bounded at a minute) instead of polling for 5 s, and every test that
+  writes files has a directory of its own, unique within a run and across runs and removed when it ends, also when
+  it fails (pid-named directories are gone).
+
 ### Small fixes from the 0.6.0 docs sweep and CI (stage 20, updater)
 
 - A library's or a tool's manifest without `core` is told to declare the core it works with as the current core's

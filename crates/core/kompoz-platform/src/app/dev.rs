@@ -149,8 +149,7 @@ mod tests {
 
     #[test]
     fn window_places_round_trip_by_title() {
-        let dir = std::env::temp_dir().join(format!("kompoz-dev-geometry-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::test_dir::TestDir::new("dev-geometry");
         let path = dir.join("windows").to_string_lossy().into_owned();
         let main =
             Geometry { position: Some((100.0, 50.0)), size: (360.0, 480.0), placement: WindowPlacement::Floating };
@@ -163,7 +162,6 @@ mod tests {
         assert_eq!(read_geometry(&path, "Sayaç"), Some(moved));
         assert_eq!(read_geometry(&path, "Other window"), Some(other));
         assert_eq!(read_geometry(&path, "None"), None);
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
