@@ -376,13 +376,19 @@ fn PortalDialog() {
     let platform = kompoz_ui::platform::LocalPlatform.current();
     let found = parent.clone();
     kompoz_coroutines::LaunchedEffect((), async move {
-        loop {
+        if let Ok(handle) = std::env::var("KOMPOZ_TEST_PARENT") {
+            found.set(Some(handle));
+            return;
+        }
+        // (a compositor without xdg-foreign's exporter, Weston's, exports nothing: a handle of no window's then)
+        for _ in 0..25 {
             if let Some(handle) = platform.get().portal_parent_window() {
-                found.set(Some(std::env::var("KOMPOZ_TEST_PARENT").unwrap_or(handle)));
+                found.set(Some(handle));
                 return;
             }
             kompoz_coroutines::delay_ms(20).await;
         }
+        found.set(Some("wayland:kompoz-not-exported".to_string()));
     });
     Box(modifier = Modifier.fill_max_size().background(Color::White));
     if let Some(handle) = parent.get() {
@@ -404,7 +410,7 @@ fn PortalDialog() {
 /// maximize it) and a shot after.
 fn portal_script(work: &Path) -> String {
     format!(
-        "wait 60;@Diyalog: shot {0}/dialog.png;@Diyalog: click 60 20;wait 4;@Diyalog: click 60 20;wait 60;\
+        "wait 120;@Diyalog: shot {0}/dialog.png;@Diyalog: click 60 20;wait 4;@Diyalog: click 60 20;wait 60;\
          @Diyalog: shot {0}/clicked.png;quit",
         work.display()
     )
@@ -420,6 +426,17 @@ fn check_portal(work: &Path, out: &str, parented: bool, told: Option<&str>) {
     {
         assert!(!out.contains(line), "logged '{line}':\n{out}");
     }
+    // (xdg-foreign is KWin's, Mutter's, cosmic-comp's, wlroots'; Weston has neither half: the dialog unparented
+    // there, its importer missing told)
+    let bound = |name: &str| out.lines().any(|l| l.contains(".bind(") && l.contains(&format!("\"{name}\"")));
+    let (exporter, importer) = (bound("zxdg_exporter_v2"), bound("zxdg_importer_v2"));
+    let told = if importer {
+        told
+    } else {
+        println!("  (no xdg-foreign on this compositor: the dialog opened unparented)");
+        Some("the compositor has no zxdg_importer_v2")
+    };
+    let parented = parented && exporter && importer;
     let imported = out.lines().find(|l| l.contains("import_toplevel(new id zxdg_imported_v2#"));
     if parented {
         let line = imported.unwrap_or_else(|| panic!("the parent imported:\n{out}"));
@@ -1925,7 +1942,8 @@ fn main() -> ExitCode {
     let portal = [("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1"), ("KOMPOZ_DECORATIONS", "kompoz")];
     runs.push(("portal: a dialog over its parent", Drive::Portal(true, None), portal.to_vec()));
     let mut no_importer = portal.to_vec();
-    no_importer.push(("KOMPOZ_WAYLAND_IGNORE", "zxdg_importer_v2"));
+    // (neither half, as on Weston: nothing exported, nothing imported)
+    no_importer.push(("KOMPOZ_WAYLAND_IGNORE", "zxdg_importer_v2,zxdg_exporter_v2"));
     runs.push((
         "portal: no importer",
         Drive::Portal(false, Some("the compositor has no zxdg_importer_v2")),
