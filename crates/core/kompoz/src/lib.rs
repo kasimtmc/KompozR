@@ -904,6 +904,8 @@ pub mod prelude {
     pub use kompoz_ui::window::{LocalWindowBackdrop, WindowBackdrop, WindowBackdropInfo, WindowBackdropMaterial};
     // (stage 20) KompozR's own: an undecorated window's own frame (rounded corners, shadow, backdrop, resize band)
     pub use kompoz_ui::window::WindowFrameStyle;
+    // (stage 20) KompozR's own: a window opened as another program's window's child (a desktop portal's dialog)
+    pub use kompoz_ui::window::ForeignParent;
     // (stage 20) KompozR's own: the platform's own context menu (Modifier.platform_context_menu is foundation's
     // prelude's), its items' place in Android's floating toolbar and their text actions
     pub use kompoz_ui::context_menu::{LocalPlatformContextMenu, PlatformContextMenu, PlatformContextMenuStyle};

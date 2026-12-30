@@ -390,7 +390,7 @@ pub fn main() -> ExitCode {
 
 Some desktops want every app to draw its own frame, so that all windows look alike: the Yurt desktop does. `Window(ownFrame = true)` (KompozR's own) asks for that frame in one line, and it is drawn only where the session wants it: where `XDG_CURRENT_DESKTOP` (a list split by `:`) names `Yurt`, or wherever `KOMPOZ_OWN_FRAME=1` forces it, for trying it out (`KOMPOZ_OWN_FRAME=0` forces it off, Yurt's too). Everywhere else the window is exactly what its other parameters say, the system's frame and title bar included; the decision looks at nothing else (not at whether the compositor would decorate the window: an undecorated window asks for no title bar, so two never show). The frame is the window-frame library's (feature `window-frame` of `kompoz`): an app that doesn't add it carries none of it, and its `Window(ownFrame = true)` keeps the frame its other parameters say (the standard error says so once where the desktop wants one).
 
-While the frame is drawn the window is undecorated and transparent, its corners rounded by 12 dp and a soft shadow round it (its own `cornerRadius`, `shadow` or `frameStyle` where they give one), its `backdrop` kept, a thin light line along its edge (the glass's edge, a light tint of the bar's content color, following its corners); maximized its corners are square and it has no shadow or edge line, full screen it has no bar. Its edges resize it as any undecorated window's do. KompozR draws a title bar 40 dp tall at its top, the content starting below it: no name and no icon, only Minimize, Maximize (Restore while maximized) and Close at its end, thin line glyphs in the bar's content color: the app's theme's (its window's outermost `MaterialTheme` tells the frame its `onSurface` and `surface`; a theme of the app's own does it through `WindowFrameTheme(contentColor, background)`), the system theme's where no theme tells them. The app changes nothing but `ownFrame = true`. The bar is part of the window's glass: no color of its own and no divider, only a shade so faint it is seen as one looks closely (black at 4% over the glass in a light theme, 10% in a dark one). A button the pointer is over shows a faint overlay of the content color (Close a soft red); while the window isn't focused the buttons are dimmed. Dragging the bar's empty part moves the window, a double click maximizes or restores it (what the desktop says a title bar's double click does), the secondary button opens the compositor's window menu (Wayland's `xdg_toplevel.show_window_menu`; nothing where it has none). Minimize and Maximize are shown only where the window manager has them (Wayland's `xdg_toplevel.wm_capabilities`, when the compositor sends it). Close asks for the window's `onCloseRequest`, as the system's Close does: an app that keeps running in the tray when its window is closed keeps doing so. The bar's buttons never take the keyboard's focus; screen readers see them as buttons with their names, in the app's language.
+While the frame is drawn the window is undecorated and transparent, its corners rounded by 12 dp and a soft shadow round it (its own `cornerRadius`, `shadow` or `frameStyle` where they give one), its `backdrop` kept, a thin light line along its edge (the glass's edge, a light tint of the bar's content color, following its corners); maximized its corners are square and it has no shadow or edge line, full screen it has no bar. Its edges resize it as any undecorated window's do. KompozR draws a title bar 40 dp tall at its top, the content starting below it: no name and no icon, only Minimize, Maximize (Restore while maximized) and Close at its end, thin line glyphs in the bar's content color: the app's theme's (its window's outermost `MaterialTheme` tells the frame its `onSurface` and `surface`; a theme of the app's own does it through `WindowFrameTheme(contentColor, background)`), the system theme's where no theme tells them. The app changes nothing but `ownFrame = true`. The bar is part of the window's glass: no color of its own and no divider, only a shade so faint it is seen as one looks closely (black at 4% over the glass in a light theme, 10% in a dark one). A button the pointer is over shows a faint overlay of the content color (Close a soft red); while the window isn't focused the buttons are dimmed. Dragging the bar's empty part moves the window, a double click maximizes or restores it (what the desktop says a title bar's double click does), the secondary button opens the compositor's window menu (Wayland's `xdg_toplevel.show_window_menu`; nothing where it has none). Minimize and Maximize are shown only where the window manager has them (Wayland's `xdg_toplevel.wm_capabilities`, when the compositor sends it) and the window doesn't take them out (`minimizable`, `maximizable`: a dialog's Close alone, below). Close asks for the window's `onCloseRequest`, as the system's Close does: an app that keeps running in the tray when its window is closed keeps doing so. The bar's buttons never take the keyboard's focus; screen readers see them as buttons with their names, in the app's language.
 
 `WindowTitleBar(modifier, contentColor, tint, content)` (the window-frame library's, KompozR's own) is that bar. Placed by the content, at its top, it is the window's bar and KompozR draws none of its own above the content: in its own color where `contentColor` gives one (unspecified, the app's theme's, as for KompozR's own bar; the window's edge line follows it), its shade `tint` (unspecified, `WindowTitleBarDefaults.tint(contentColor)`: `LightTint` or `DarkTint`), and `content` from the bar's start: a tab row, starting where the app's own padding puts it (Raf's tabs line up with its main area, the glass above its side bar left empty); the gaps between its items still move the window. Without `content` the bar is empty glass. Where the window has no frame of its own it is nothing, so the same content runs everywhere. `LocalWindowFrame.current` tells the content what it got: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp, 0 while it isn't shown), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
 
@@ -562,6 +562,88 @@ fn FilesContent() {
 ```
 
 Rust's names: `Window(own_frame = true)`, `WindowTitleBar(modifier, content_color, tint, content: Option<Rc<dyn Fn()>>)`, `WindowTitleBarDefaults` (`Height`, `LightTint`, `DarkTint`, `tint(content_color)`, `edge_color(content_color)`), `LocalWindowFrame` (a `WindowFrameInfo`: `is_active()`, `is_title_bar_shown()`, `title_bar_height()`, `is_maximized()`, `can_minimize()`, `can_maximize()`, `is_title_bar_placed_by_content()`), `own_frame_wanted(force, desktops)` (the decision, as the environment's values say), `OWN_FRAME_ENV`. `WindowProperties::own_frame` says whether the window draws it. A platform of its own tells the buttons the window manager has through `Platform::window_capabilities`. The library is `kompoz::window_frame` (the crate `kompoz-window-frame`; its names in the prelude); the example `examples/window-frame` shows both forms (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`). What each platform does is in docs/limits.md.
+
+### Dialogs over another app's window: a desktop portal
+
+A desktop portal's backend (the file chooser a Linux desktop shows for every app) opens its dialogs over the window of the app that asked, as that window's child: the compositor keeps the dialog above it and centres it there. The portal hands the backend that window as a string, its `parent_window`; `ForeignParent.parse(handle)` (KompozR's own) reads it and `Window(foreignParent = …)` opens the window as its child: on Wayland `wayland:<handle>` is imported through xdg-foreign (`zxdg_importer_v2`) and made the window's parent before it first shows; on X11 `x11:<hex id>` becomes its `WM_TRANSIENT_FOR`. Nothing about it fails: an empty or malformed string is no parent (`parse` gives `null`), and where the parent can't be had (another windowing system's handle, a compositor without the importer, a handle it doesn't know or one whose window has gone) the window opens unparented, the standard error saying why once. On Windows, macOS, Android and the web the parameter does nothing (docs/limits.md). An app that passes none pays nothing for it.
+
+Such a dialog has Close alone: `Window(minimizable = false, maximizable = false)` (KompozR's own) takes Minimize and Maximize out of its title bar, wherever it is drawn: KompozR's own frame (Yurt's, `WindowTitleBar`) and KompozR's own title bar where the compositor draws none show Close only, X11's window manager is told through the Motif hints, Windows drops the buttons (and the system menu's items), macOS leaves the window unminiaturizable and its zoom button disabled. A double click on its title bar then maximizes nothing, and neither does any other minimize or maximize of the user's (the app's own `WindowState.placement` still does).
+
+The backend has no window of its own and opens and closes dialogs as the requests come: each `Window` in the composition is a window, as Compose Desktop's are, and a closed one is taken out. `application { }` ends as Compose Desktop's does: once no window is open and no effect's coroutine is running. So the backend's `LaunchedEffect` reading the requests keeps it running with no dialog open; `exitApplication()` ends it whatever is open.
+
+<!-- example: kr/platform/portal_dialogs.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.consumeEach
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A desktop portal's file chooser: no window of its own; each request (the parent_window the portal hands it) opens a
+// dialog over the window of the app that asked, Close alone in its title bar, gone once closed. The effect reading
+// the requests keeps the application running while no dialog is open.
+@Kompozable
+fun FileChooserPortal(requests: Channel<String>) {
+    val dialogs = remember { mutableStateListOf<String>() }
+    LaunchedEffect(Unit) {
+        requests.consumeEach { parent -> dialogs.add(parent) }
+    }
+    // (one dialog for each window that asks)
+    for (parent in dialogs) {
+        key(parent) {
+            Window(
+                onCloseRequest = { dialogs.remove(parent) },
+                title = "Open a file",
+                state = rememberWindowState(size = DpSize(640.dp, 420.dp)),
+                minimizable = false,
+                maximizable = false,
+                foreignParent = ForeignParent.parse(parent),
+            ) {
+                Text("Files")
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/portal_dialogs.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A desktop portal's file chooser: no window of its own; each request (the parent_window the portal hands it) opens a
+// dialog over the window of the app that asked, Close alone in its title bar, gone once closed. The effect reading
+// the requests keeps the application running while no dialog is open.
+#[kompozable]
+pub fn FileChooserPortal(requests: Channel<String>) {
+    let dialogs = remember(mutable_state_list_of(Vec::<String>::new()));
+    let opened = dialogs.clone();
+    LaunchedEffect((), async move {
+        requests.consume_each(|parent| opened.add(parent)).await;
+    });
+    // (one dialog for each window that asks)
+    for parent in dialogs.to_vec() {
+        let dialogs = dialogs.clone();
+        key(&parent.clone(), move || {
+            let (dialogs, closed) = (dialogs.clone(), parent.clone());
+            Window(
+                on_close_request = move || dialogs.retain(|p| *p != closed),
+                title = "Open a file".to_string(),
+                state = remember_window_state(size = DpSize(640.dp(), 420.dp())),
+                minimizable = false,
+                maximizable = false,
+                foreign_parent = ForeignParent::parse(&parent),
+                content = |_: &FrameWindowScope| Text("Files"),
+            );
+        });
+    }
+}
+```
+
+Rust's names: `ForeignParent` (`ForeignParent::Wayland(handle)`, `ForeignParent::X11(id)`; `ForeignParent::parse(&str) -> Option<ForeignParent>`, `handle()` and `Display` writing it as it is read), `Window(foreign_parent, minimizable, maximizable)`, `WindowProperties::{foreign_parent, minimizable, maximizable}`. A platform of its own follows them through `WindowSpec`'s fields of the same names, `Platform::set_foreign_parent` and `Platform::set_window_buttons`. `PlatformCallbacks::portal_parent_window` is the other side: a window's own handle, what an app hands a portal. What each platform does is in docs/limits.md.
 
 ## Layer windows: panels and launchers
 

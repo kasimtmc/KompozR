@@ -19,8 +19,9 @@
 //! the platform's app core opens, keeps up to date and closes the windows of every host it runs. With
 //! `App::run` the app's own window is the main one (closing it ends the app); with `application { }`
 //! the app's composition has no window of its own (Compose Desktop's), and ends with
-//! [`ApplicationScope::exit_application`] or when nothing is left in it (no window, no keep-alive held: a tray
-//! icon's, [`WindowRegistry::keeps_alive`]).
+//! [`ApplicationScope::exit_application`] or when nothing is left in it (no window, no effect's coroutine running —
+//! Compose Desktop's active composition: a desktop portal's backend serving requests with none open —, no keep-alive
+//! held: a tray icon's, [`WindowRegistry::keeps_alive`]).
 //!
 //! On Android and the web, which give an app one window, a `Window` isn't shown (the platforms report one window).
 
@@ -860,7 +861,7 @@ impl WindowRegistry {
         self.0.keep_alive.borrow_mut().push(holder);
         self.changed();
     }
-    /// (stage 20 WP4c) `holder`'s hold let go: the app ends with its last window then (`application { }`).
+    /// (stage 20 WP4c) `holder`'s hold let go: the app ends with its last window then (`application { }`), once its effects are done.
     pub fn release_keep_alive(&self, holder: u64) {
         self.0.keep_alive.borrow_mut().retain(|h| *h != holder);
         self.changed();

@@ -31,6 +31,7 @@ mod kotlin {
     kompoz_file!("kr/platform/backdrop.kr");
     kompoz_file!("kr/platform/glass_window.kr");
     kompoz_file!("kr/platform/own_frame.kr");
+    kompoz_file!("kr/platform/portal_dialogs.kr");
     kompoz_file!("kr/platform/layer_window.kr");
     kompoz_file!("kr/platform/title_bar.kr");
     kompoz_file!("kr/platform/clipboard.kr");
@@ -125,6 +126,8 @@ mod own_frame;
 mod pdf_pages;
 #[path = "../rs/platform/permissions.rs"]
 mod permissions;
+#[path = "../rs/platform/portal_dialogs.rs"]
+mod portal_dialogs;
 #[path = "../rs/platform/provider_call.rs"]
 mod provider_call;
 #[path = "../rs/platform/qr.rs"]
@@ -442,6 +445,62 @@ fn own_frame_kotlin() {
 }
 fn own_frame_rust() {
     own_frame(false);
+}
+
+/// (stage 20) The portal's file chooser: no window as it starts; a dialog for each request, over the window that
+/// asked, Close alone (neither minimizable nor maximizable); a closed one gone, the others open; the effect reading
+/// the requests still running with none open.
+fn portal_dialogs(kotlin: bool) {
+    let requests = Channel::<String>::unlimited();
+    let r = requests.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                kotlin::FileChooserPortal(r.clone());
+            } else {
+                portal_dialogs::FileChooserPortal(r.clone());
+            }
+        }),
+        IntSize::new(400, 300),
+    );
+    rule.wait_for_idle();
+    let registry = rule.host().window_registry().clone();
+    assert!(registry.windows().is_empty(), "no window of its own");
+    for parent in ["wayland:a1b2-c3", "x11:4a0001f"] {
+        assert!(requests.try_send(parent.to_string()).is_success());
+    }
+    rule.wait_for_idle();
+    let windows = registry.windows();
+    assert_eq!(windows.len(), 2, "a dialog for each request");
+    let parents: Vec<_> = windows.iter().map(|w| w.properties().foreign_parent).collect();
+    assert_eq!(
+        parents,
+        [Some(ForeignParent::Wayland("a1b2-c3".into())), Some(ForeignParent::X11(0x4a0001f))],
+        "over the window that asked"
+    );
+    for window in &windows {
+        let p = window.properties();
+        assert_eq!((window.title().as_str(), p.minimizable, p.maximizable), ("Open a file", false, false));
+        assert_eq!(window.state().size(), DpSize(640.dp(), 420.dp()));
+    }
+    windows[0].close_requested();
+    rule.wait_for_idle();
+    let left: Vec<_> = registry.windows().iter().map(|w| w.properties().foreign_parent).collect();
+    assert_eq!(left, [Some(ForeignParent::X11(0x4a0001f))], "the closed one gone");
+    registry.windows()[0].close_requested();
+    rule.wait_for_idle();
+    assert!(registry.windows().is_empty(), "none open");
+    // (still reading the requests: a later one opens a dialog again)
+    assert!(requests.try_send("x11:5".to_string()).is_success());
+    rule.wait_for_idle();
+    assert_eq!(registry.windows().len(), 1, "a later request's dialog");
+}
+
+fn portal_dialogs_kotlin() {
+    portal_dialogs(true);
+}
+fn portal_dialogs_rust() {
+    portal_dialogs(false);
 }
 fn glass_window_rust() {
     glass_window(false);
@@ -1908,6 +1967,8 @@ guide_examples::checks!(
     glass_window_kotlin,
     own_frame_kotlin,
     own_frame_rust,
+    portal_dialogs_kotlin,
+    portal_dialogs_rust,
     glass_window_rust,
     layer_window_kotlin,
     layer_window_rust,

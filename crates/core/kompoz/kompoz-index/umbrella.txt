@@ -1645,6 +1645,7 @@ catalog	EditedMediaItemSequenceBuilder	kompoz_media_transformer
 catalog	EditingBuffer	kompoz_text
 catalog	Effect	kompoz_haptics
 catalog	Effect	kompoz_media_effect
+catalog	EffectJobs	kompoz_coroutines
 catalog	Effects	kompoz_media_transformer
 catalog	EffectsProcessor	kompoz_media_engine
 catalog	Egg	kompoz_material_icons_extended
@@ -2075,6 +2076,7 @@ catalog	ForegroundJobScope	kompoz_notifications
 catalog	ForegroundJobState	kompoz_notifications
 catalog	ForegroundScope	kompoz_foundation
 catalog	ForegroundServiceType	kompoz_notifications
+catalog	ForeignParent	kompoz_ui
 catalog	Forest	kompoz_material_icons_extended
 catalog	ForgetfulRetainedValuesStore	kompoz_runtime
 catalog	ForkLeft	kompoz_material_icons_extended

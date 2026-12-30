@@ -1714,11 +1714,11 @@ below it; a nested cosmic-comp with `XDG_CURRENT_DESKTOP=Yurt` (and KDE unchange
   compositor's; a viewer shows it over its own ground (a light grey over white).
 - `singleWindowApplication` has no `ownFrame` parameter: a `Window` in `application { }` has.
 - The frame is the window-frame library's (feature `window-frame` of `kompoz`): without it an app draws none, its `Window(ownFrame = true)` keeping the frame its other parameters say (told once on the standard error where the desktop wants one).
-- Wayland: Minimize and Maximize are hidden only where the compositor sends `xdg_toplevel.wm_capabilities`
-  (xdg-shell version 5 on); the window menu is the compositor's `show_window_menu` (nothing where it ignores it). A
+- Wayland: Minimize and Maximize are hidden by the compositor only where it sends `xdg_toplevel.wm_capabilities`
+  (xdg-shell version 5 on), by the window where it takes them out (`minimizable`, `maximizable`); the window menu is the compositor's `show_window_menu` (nothing where it ignores it). A
   double click does what the desktop says a title bar's double click does (KDE's, GNOME's setting; maximizing or
   restoring where nothing says). cosmic-comp still draws its focus outline round the active window.
-- X11: Minimize and Maximize are always shown (`_NET_WM_ALLOWED_ACTIONS` is not read); the window menu is
+- X11: Minimize and Maximize are shown unless the window takes them out (`_NET_WM_ALLOWED_ACTIONS` is not read); the window menu is
   `_GTK_SHOW_WINDOW_MENU`, nothing where the window manager doesn't take it; the shadow and rounded corners need a
   compositing manager (as for any undecorated window). Not tried by hand.
 - Windows (forced only): the existing undecorated pieces — DWM's corners (round or small round, not the exact
@@ -1727,6 +1727,42 @@ below it; a nested cosmic-comp with `XDG_CURRENT_DESKTOP=Yurt` (and KDE unchange
 - macOS (forced only): no window menu (macOS has none); the shadow is macOS's own; no traffic lights (the window is
   undecorated). Not tried by hand.
 - The web and Android: no windows of the app's own; the option has nothing to do there.
+
+## A portal's windows: a foreign parent, Close alone, no window open
+
+`ForeignParent`, `Window(foreignParent)`, `Window(minimizable, maximizable)` are KompozR's own (Compose for Desktop
+has none: its windows are AWT's, and AWT has no parent of another process's). Tried on a real compositor: Wayland on
+a nested KWin (the dialog imported and parented before it shows, kept by the compositor; without the importer and
+with a handle it doesn't know, opened unparented; Close alone in KompozR's title bar, its double click maximizing
+nothing) and X11 on its Xwayland (`WM_TRANSIENT_FOR`, the Motif hints); Windows and macOS are compiled and their
+tests run in CI, not tried by hand.
+
+- A foreign parent is read from a portal's `parent_window` only: `wayland:<handle>` and `x11:<hex id>`
+  (`ForeignParent.parse`; anything else, and an X11 id of 0, is no parent). Where it can't be had the window opens
+  unparented and the standard error says why once (KompozR's log has no levels): another windowing system's handle
+  (`x11:` on Wayland, `wayland:` on X11), a compositor without `zxdg_importer_v2` (xdg-foreign-unstable-v2; v1 isn't
+  used), a handle the compositor doesn't know or whose window has gone (its `destroyed` event: the window stays
+  open, unparented). An X11 id isn't checked: a window manager ignores one that names no window.
+- The parent makes the window its child (stacked above it, placed over it by the compositor), not modal: the parent
+  stays usable (xdg-dialog-v1's `set_modal`, X11's `_NET_WM_STATE_MODAL` aren't set), and on X11 the window's type
+  stays `_NET_WM_WINDOW_TYPE_NORMAL`.
+- Windows, macOS, Android and the web: `foreignParent` does nothing (the desktop portals are Linux's; another
+  process's window as a parent isn't done there).
+- Wayland: the buttons go only from title bars KompozR draws (its own frame, its title bar where the compositor
+  draws none); a frame the compositor draws (KDE's server-side decorations) keeps its own Minimize and Maximize, as
+  xdg-shell can't take them out. A minimize or maximize of the user's that reaches the app (a title bar's double
+  click, its buttons) does nothing; the compositor's own (its shortcuts, its frame's buttons) isn't the app's to
+  refuse.
+- X11: the Motif hints take Minimize and Maximize out of the function and decoration hints (Mutter, xfwm4 and
+  Openbox follow both); KWin reads only their move, resize and close functions and keeps both in its own frame and
+  `_NET_WM_ALLOWED_ACTIONS`.
+- macOS: Minimize goes (the window isn't miniaturizable) and the zoom button is disabled, the user's zoom refused
+  (`windowShouldZoom:toFrame:`); the app's own `WindowState.placement` still zooms it.
+- `application { }` ends once no window is open and no effect's coroutine is running (Compose Desktop's active
+  composition: `LaunchedEffect`'s, and those launched from `rememberCoroutineScope`'s scope while they run).
+  Compose also counts a `rememberCoroutineScope` with nothing running (its job is active while the composition
+  holds it); KompozR doesn't: such a scope keeps nothing running. `singleWindowApplication` and `App::run` end with
+  their window, as before.
 
 ## The platform's own context menus
 

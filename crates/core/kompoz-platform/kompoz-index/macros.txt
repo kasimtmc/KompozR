@@ -46,6 +46,8 @@ kompoz-platform/wayland_display kompozable PictureInPicture - crates/core/kompoz
 kompoz-platform/x11_windows kompozable PictureInPicture - crates/core/kompoz-platform/tests/x11_windows.rs
 * kompozable PipWindowFrame rrrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 kompoz-platform/dbus kompozable Plus r crates/core/kompoz-platform/tests/dbus.rs
+kompoz-platform/wayland_display kompozable PortalDialog - crates/core/kompoz-platform/tests/wayland_display.rs
+kompoz-platform/windows kompozable PortalRequests r crates/core/kompoz-platform/tests/windows.rs
 kompoz-platform/app_core kompozable Reader r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/app_core kompozable Recorder r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/wayland_display kompozable Rounded - crates/core/kompoz-platform/tests/wayland_display.rs
