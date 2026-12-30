@@ -113,6 +113,8 @@ item	ResultEventBusNavEntryDecorator	ResultEventBusNavEntryDecorator	Function	ru
 param	bus	bus	ResultEventBus	kotlin	ResultEventBus()	0
 item	ResultHandler	ResultHandler	FunInterface	runtime::result			None	ResultHandler	
 param	block	block	impl ResultHandler	none		0	Fn	1	T	()		1	0
+item	RetainedValuesStoreNavEntryDecorator	RetainedValuesStoreNavEntryDecorator	Function	runtime::retain_decorator			None	NavEntryDecorator<T>	TURBOFISH
+param	registry	registry	Rc<RetainedValuesStoreRegistry>	none		0
 item	SaveableStateHolderNavEntryDecorator	SaveableStateHolderNavEntryDecorator	Function	runtime::saveable_decorator			None	NavEntryDecorator<T>	TURBOFISH
 param	saveable_state_holder	saveableStateHolder	SaveableStateHolder	none		0
 item	SceneDecoratorStrategy	SceneDecoratorStrategy	FunInterface	scene::scene			None	SceneDecoratorStrategy	
@@ -379,6 +381,8 @@ param	scene_state	sceneState	SceneState<T>	none		0
 item	rememberResultEventBus	remember_result_event_bus	Function	runtime::result			None	ResultEventBus	KOMPOZABLE
 item	rememberResultEventBusNavEntryDecorator	remember_result_event_bus_nav_entry_decorator	Function	runtime::result			None	NavEntryDecorator<T>	KOMPOZABLE|NAMED|TURBOFISH
 param	result_event_bus	resultEventBus	ResultEventBus	rust	remember_result_event_bus()	0
+item	rememberRetainedValuesStoreNavEntryDecorator	remember_retained_values_store_nav_entry_decorator	Function	runtime::retain_decorator			None	NavEntryDecorator<T>	KOMPOZABLE|NAMED|TURBOFISH
+param	registry	registry	Rc<RetainedValuesStoreRegistry>	rust	retain_retained_values_store_registry()	0
 item	rememberSaveableStateHolderNavEntryDecorator	remember_saveable_state_holder_nav_entry_decorator	Function	runtime::saveable_decorator			None	NavEntryDecorator<T>	KOMPOZABLE|NAMED|TURBOFISH
 param	saveable_state_holder	saveableStateHolder	SaveableStateHolder	rust	remember_saveable_state_holder()	0
 item	rememberSceneState	remember_scene_state	Function	scene::state			None	SceneState<T>	KOMPOZABLE|NAMED
@@ -527,6 +531,7 @@ fn-bounds	scene::info		SceneNavigationBackHandler	1	T	NavEntryKey
 fn-bounds	runtime::result		ResultEffect	1	T	Clone
 fn-bounds	runtime::result		ResultEffectOfKey	1	T	Clone
 fn-bounds	runtime::result		ResultEventBusNavEntryDecorator	1	T	NavEntryKey
+fn-bounds	runtime::retain_decorator		RetainedValuesStoreNavEntryDecorator	1	T	NavEntryKey
 fn-bounds	runtime::saveable_decorator		SaveableStateHolderNavEntryDecorator	1	T	NavEntryKey
 fn-bounds	scene::scene		SceneDecoratorStrategy	1	T	NavEntryKey
 fn-bounds	scene::info		SceneInfo	1	T	NavEntryKey
@@ -557,6 +562,7 @@ fn-bounds	runtime::decorated		remember_decorated_nav_entries	1	T	NavEntryKey
 fn-bounds	runtime::decorated		remember_decorated_nav_entries_of	1	T	NavEntryKey
 fn-bounds	scene::info		remember_navigation_event_state_of_scene_state	1	T	NavEntryKey
 fn-bounds	runtime::result		remember_result_event_bus_nav_entry_decorator	1	T	NavEntryKey
+fn-bounds	runtime::retain_decorator		remember_retained_values_store_nav_entry_decorator	1	T	NavEntryKey
 fn-bounds	runtime::saveable_decorator		remember_saveable_state_holder_nav_entry_decorator	1	T	NavEntryKey
 fn-bounds	scene::state		remember_scene_state	1	T	NavEntryKey
 fn-bounds	viewmodel		remember_view_model_store_nav_entry_decorator	1	T	NavEntryKey
@@ -631,6 +637,7 @@ package	ResultEffect
 package	ResultEventBus
 package	ResultEventBusNavEntryDecorator
 package	ResultHandler
+package	RetainedValuesStoreNavEntryDecorator
 package	SaveableStateHolderNavEntryDecorator
 package	Scene
 package	SceneDecoratorStrategy
@@ -741,6 +748,7 @@ package	rememberNavBackStack
 package	rememberNavigationEventState
 package	rememberResultEventBus
 package	rememberResultEventBusNavEntryDecorator
+package	rememberRetainedValuesStoreNavEntryDecorator
 package	rememberSaveableStateHolderNavEntryDecorator
 package	rememberSceneState
 package	rememberViewModelStoreNavEntryDecorator
@@ -823,6 +831,7 @@ module	ResultEffectOfKey	runtime
 module	ResultEventBus	runtime
 module	ResultEventBusNavEntryDecorator	runtime
 module	ResultHandler	runtime
+module	RetainedValuesStoreNavEntryDecorator	runtime
 module	SaveableStateHolderNavEntryDecorator	runtime
 module	Scene	scene
 module	SceneDecoratorStrategy	scene
@@ -855,6 +864,7 @@ module	remember_nav_back_stack_configured	runtime
 module	remember_navigation_event_state_of_scene_state	scene
 module	remember_result_event_bus	runtime
 module	remember_result_event_bus_nav_entry_decorator	runtime
+module	remember_retained_values_store_nav_entry_decorator	runtime
 module	remember_saveable_state_holder_nav_entry_decorator	runtime
 module	remember_scene_state	scene
 module	remember_view_model_store_nav_entry_decorator	viewmodel

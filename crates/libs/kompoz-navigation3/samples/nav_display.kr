@@ -73,6 +73,43 @@ fun NavEntryDecoratorsSample() {
     )
 }
 
+@Serializable object Playlist : NavKey
+
+@Serializable data class Track(val id: Int) : NavKey
+
+class TrackPlayer(val id: Int) {
+    var position by mutableStateOf(0)
+}
+
+@Sample(rememberRetainedValuesStoreNavEntryDecorator)
+@Kompozable
+fun RetainedValuesStoreNavEntryDecoratorSample() {
+    val backStack = rememberNavBackStack(Playlist)
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        // What each entry retains is kept while another entry is shown above it, and retired once it is popped.
+        entryDecorators =
+            listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberRetainedValuesStoreNavEntryDecorator(),
+            ),
+        entryProvider =
+            entryProvider {
+                entry<Playlist> {
+                    Button(onClick = { backStack.add(Track(1)) }) { Text("Play track 1") }
+                }
+                entry<Track> { key ->
+                    // Back on this entry, the same player: not saved and restored, the object itself.
+                    val player = retain { TrackPlayer(key.id) }
+                    Button(onClick = { player.position++; backStack.add(Track(key.id + 1)) }) {
+                        Text("Track ${player.id} at ${player.position}: next")
+                    }
+                }
+            },
+    )
+}
+
 @Sample(rememberDecoratedNavEntries)
 @Kompozable
 fun RememberDecoratedNavEntriesSample() {

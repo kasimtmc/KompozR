@@ -1295,6 +1295,97 @@ fn nav_back_stack_samples() {
     assert_eq!(decoded.to_list(), back.to_list());
 }
 
+/// A value retained by an entry, telling its callbacks (named by its entry, numbered as made).
+struct Kept {
+    tag: String,
+    log: Log,
+}
+
+impl RetainObserver for Kept {
+    fn on_retained(&self) {
+        self.log.borrow_mut().push(format!("{} retained", self.tag));
+    }
+    fn on_entered_composition(&self) {
+        self.log.borrow_mut().push(format!("{} entered", self.tag));
+    }
+    fn on_exited_composition(&self) {
+        self.log.borrow_mut().push(format!("{} exited", self.tag));
+    }
+    fn on_retired(&self) {
+        self.log.borrow_mut().push(format!("{} retired", self.tag));
+    }
+    fn on_unused(&self) {
+        self.log.borrow_mut().push(format!("{} unused", self.tag));
+    }
+}
+
+/// The retained values' decorator (Navigation 3's retain recipe): what an entry retains is kept while another entry
+/// is shown above it and given back, the same object, when it is shown again (its `remember`ed values made anew);
+/// popped, its values are retired, and the entry pushed again retains new ones; when the NavDisplay goes for good,
+/// the registry it retained is retired and every entry's values with it.
+fn retained_values_are_kept_per_entry_until_popped() {
+    let stack = NavBackStack(vec!["a".to_string()]);
+    let events = log();
+    let made = Rc::new(Cell::new(0));
+    let remembered = Rc::new(Cell::new(0));
+    let shown_display = mutable_state_of(true);
+    let (s, e, m, r, d) = (stack.clone(), events.clone(), made.clone(), remembered.clone(), shown_display.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if !d.get() {
+            return;
+        }
+        let (e, m, r) = (e.clone(), m.clone(), r.clone());
+        NavDisplay(
+            s.clone(),
+            entry_decorators = vec![
+                remember_saveable_state_holder_nav_entry_decorator(),
+                remember_retained_values_store_nav_entry_decorator(),
+            ],
+            entry_provider = move |k: String| {
+                let (e, m, r) = (e.clone(), m.clone(), r.clone());
+                NavEntry::new(k.clone(), SlotKey::new(k), Metadata::new(), move |k: String| {
+                    let (e, m) = (e.clone(), m.clone());
+                    let kept = retain_observer(move || {
+                        m.set(m.get() + 1);
+                        Kept { tag: format!("{k}#{}", m.get()), log: e }
+                    });
+                    let r = r.clone();
+                    let fresh = remember(move || {
+                        r.set(r.get() + 1);
+                        r.get()
+                    });
+                    BasicText(format!("{} remembered {fresh}", kept.tag));
+                })
+            },
+        );
+    }));
+    assert!(shown(&rule, "a#1 remembered 1"));
+    assert_eq!(taken(&events), ["a#1 retained", "a#1 entered"]);
+    // b over a: a's value exits and is kept, not retired.
+    stack.add("b".to_string());
+    rule.wait_for_idle();
+    assert!(shown(&rule, "b#2 remembered 2"));
+    assert_eq!(taken(&events), ["b#2 retained", "b#2 entered", "a#1 exited"]);
+    // Back to a: the same value enters again (not retained anew), its `remember` made again; b popped is retired.
+    stack.remove_last_or_null();
+    rule.wait_for_idle();
+    assert!(shown(&rule, "a#1 remembered 3"));
+    assert_eq!(taken(&events), ["a#1 entered", "b#2 exited", "b#2 retired"]);
+    // b pushed again starts with a new value.
+    stack.add("b".to_string());
+    rule.wait_for_idle();
+    assert!(shown(&rule, "b#3 remembered 4"));
+    assert_eq!(taken(&events), ["b#3 retained", "b#3 entered", "a#1 exited"]);
+    // The NavDisplay gone: the shown entry's value exits, and the registry retired retires every value it kept.
+    shown_display.set(false);
+    rule.wait_for_idle();
+    let mut gone = taken(&events);
+    assert_eq!(gone[0], "b#3 exited");
+    gone.sort();
+    assert_eq!(gone, ["a#1 retired", "b#3 exited", "b#3 retired"]);
+    assert_eq!(made.get(), 3);
+}
+
 fn main() {
     let tests: &[(&str, fn())] = &[
         ("entry_providers_find_entries_by_key_then_class", entry_providers_find_entries_by_key_then_class),
@@ -1321,6 +1412,7 @@ fn main() {
             scene_states_tell_overlays_current_and_previous_scenes,
         ),
         ("view_models_are_scoped_to_their_entries", view_models_are_scoped_to_their_entries),
+        ("retained_values_are_kept_per_entry_until_popped", retained_values_are_kept_per_entry_until_popped),
         ("the_animated_content_scope_is_local_to_entries", the_animated_content_scope_is_local_to_entries),
         ("scene_state_sample", scene_state_sample),
         ("scene_strategy_on_back_sample", scene_strategy_on_back_sample),

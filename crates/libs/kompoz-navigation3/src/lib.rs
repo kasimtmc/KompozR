@@ -7,7 +7,7 @@
 //!   [`NavBackStack`](runtime::NavBackStack) and [`remember_nav_back_stack`](runtime::remember_nav_back_stack),
 //!   [`NavEntryDecorator`](runtime::NavEntryDecorator)s and
 //!   [`remember_decorated_nav_entries`](runtime::remember_decorated_nav_entries), the saveable state holder's
-//!   decorator; deep links ([`runtime::deeplink`]) and results between screens;
+//!   decorator and the retained values' (`retain { }` per entry); deep links ([`runtime::deeplink`]) and results between screens;
 //! - [`scene`] (androidx.navigation3.scene) — scenes, overlay scenes, scene strategies (a single pane, a dialog) and
 //!   scene decorator strategies, the scene state, scenes in the navigation event history;
 //! - [`ui`] (androidx.navigation3.ui) — [`NavDisplay`](ui::NavDisplay): scenes animated (a navigation, a pop, a

@@ -98,6 +98,7 @@ kompoz-navigation3/navigation3 kompozable get_tab_entries rr crates/libs/kompoz-
 * kompozable remember_navigation_event_state_of_scene_state r crates/libs/kompoz-navigation3/src/scene/info.rs
 * kompozable remember_result_event_bus - crates/libs/kompoz-navigation3/src/runtime/result.rs
 * kompozable remember_result_event_bus_nav_entry_decorator d crates/libs/kompoz-navigation3/src/runtime/result.rs
+* kompozable remember_retained_values_store_nav_entry_decorator d crates/libs/kompoz-navigation3/src/runtime/retain_decorator.rs
 * kompozable remember_saveable_state_holder_nav_entry_decorator d crates/libs/kompoz-navigation3/src/runtime/saveable_decorator.rs
 * kompozable remember_scene_setup_nav_entry_decorator - crates/libs/kompoz-navigation3/src/scene/state.rs
 * kompozable remember_scene_state rrddr crates/libs/kompoz-navigation3/src/scene/state.rs
