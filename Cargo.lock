@@ -1517,6 +1517,7 @@ dependencies = [
  "kompoz-media-effect",
  "kompoz-media-engine",
  "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-test-runner",

@@ -11,3 +11,12 @@ semver:constructible_struct_adds_field kompoz_ui::window::WindowProperties::laye
 semver:constructible_struct_adds_field kompoz_platform::headless::HeadlessWindow::layer the same: the headless window records the layer it opened as (its readers are tests, the platform builds it)
 semver:constructible_struct_adds_field kompoz_platform::headless::HeadlessWindow::layer_placed the same: how often the headless window was placed again as the layout direction changed
 semver:constructible_struct_adds_field kompoz_ui::window::WindowProperties::own_frame a window's own frame where the desktop asks for one (stage 20, `Window(ownFrame = true)`): whether the window draws it, a field added to a struct built with its fields (`..WindowProperties::default()` keeps building it)
+semver:constructible_struct_adds_field kompoz_ui::window::WindowProperties::minimizable a desktop portal's dialogs (stage 20, `Window(minimizable = false, maximizable = false)`, Close alone): whether the window has Minimize, a field added to a struct built with its fields (`..WindowProperties::default()` keeps building it)
+semver:constructible_struct_adds_field kompoz_ui::window::WindowProperties::maximizable the same: whether the window has Maximize
+semver:constructible_struct_adds_field kompoz_ui::window::WindowProperties::foreign_parent the same (`Window(foreignParent = ForeignParent.parse(handle))`): another program's window the window opens as the child of
+semver:constructible_struct_adds_field kompoz_platform::WindowSpec::minimizable the same: what the platform opens the window with (`..WindowSpec::default()` keeps building it)
+semver:constructible_struct_adds_field kompoz_platform::WindowSpec::maximizable the same
+semver:constructible_struct_adds_field kompoz_platform::WindowSpec::foreign_parent the same
+semver:constructible_struct_adds_field kompoz_platform::headless::HeadlessWindow::minimizable the same: the headless window records what it opened with (its readers are tests, the platform builds it)
+semver:constructible_struct_adds_field kompoz_platform::headless::HeadlessWindow::maximizable the same
+semver:constructible_struct_adds_field kompoz_platform::headless::HeadlessWindow::foreign_parent the same

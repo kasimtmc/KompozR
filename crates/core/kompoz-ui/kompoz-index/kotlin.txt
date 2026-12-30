@@ -553,6 +553,8 @@ param	bounds	bounds	IntRect	none		0
 param	type	type	FoldingFeatureType	none		0
 param	state	state	FoldingFeatureState	none		0
 item	FollowSystem	FollowSystem	Variant	night_mode	NightMode		None	NightMode	REACHABLE
+item	ForeignParent.parse	parse	Function	window::foreign_parent	ForeignParent		None	Option<ForeignParent>	REACHABLE
+param	handle	handle	&str	none		0
 item	Forward	Forward	Constant	input::key	Key		None	Key	
 item	Forward	Forward	Constant	input::pointer	PointerButton		None	PointerButton	
 item	Four	Four	Constant	input::key	Key		None	Key	
@@ -668,6 +670,8 @@ item	InfiniteAnimationPolicy	new	Function	infinite_animation_policy	InfiniteAnim
 param	policy	policy	impl Fn(InfiniteOperation) -> InfiniteOperation + 'static	none		0	Fn	1	InfiniteOperation	()		1	1
 item	Info	Info	Constant	input::key	Key		None	Key	
 item	Initial	Initial	Variant	input::pointer	PointerEventPass		None	PointerEventPass	
+item	InputModeManager	new	Function	platform	InputModeManager		None	InputModeManager	REACHABLE
+param	mode	mode	InputMode	none		0
 item	InputText	InputText	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<AnnotatedString>	
 item	InputTextSuggestionState	InputTextSuggestionState	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<InputTextSuggestionState>	
 item	Insert	Insert	Constant	input::key	Key		None	Key	
@@ -1582,6 +1586,8 @@ item	Waterfall	Waterfall	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	Wayland	Wayland	Variant	platform	NativeLayerHandle		None	NativeLayerHandle	REACHABLE
 param	display	display	usize	none		0
 param	surface	surface	usize	none		0
+item	Wayland	Wayland	Variant	window::foreign_parent	ForeignParent		None	ForeignParent	REACHABLE
+param	0	0	String	none		0
 item	Web	Web	Variant	platform	NativeLayerHandle		None	NativeLayerHandle	REACHABLE
 param	element	element	u32	none		0
 item	Web	Web	Variant	platform	NativeWindow		None	NativeWindow	REACHABLE
@@ -1610,6 +1616,9 @@ param	layer	layer	Option<WindowLayer>	rust	None	0
 param	backdrop	backdrop	WindowBackdrop	rust	WindowBackdrop::None	0
 param	frame_style	frameStyle	WindowFrameStyle	rust	WindowFrameStyle::None	0
 param	own_frame	ownFrame	bool	rust	false	0
+param	minimizable	minimizable	bool	rust	true	0
+param	maximizable	maximizable	bool	rust	true	0
+param	foreign_parent	foreignParent	Option<ForeignParent>	rust	None	0
 param	on_preview_key_event	onPreviewKeyEvent	impl Fn(&KeyEvent) -> bool + 'static	rust	| _: &KeyEvent | false	0	Fn	1	&KeyEvent	bool		0	0
 param	on_key_event	onKeyEvent	impl Fn(&KeyEvent) -> bool + 'static	rust	| _: &KeyEvent | false	0	Fn	1	&KeyEvent	bool		0	0
 param	content	content	impl Fn(&FrameWindowScope) + 'static	none		0	Fn	1	&FrameWindowScope	()	FrameWindowScope	0	0
@@ -1658,6 +1667,8 @@ item	X	X	Variant	input::indirect	IndirectPointerEventPrimaryDirectionalMotionAxi
 item	X	X	Constant	input::key	Key		None	Key	
 item	X11	X11	Variant	platform	NativeLayerHandle		None	NativeLayerHandle	REACHABLE
 param	window	window	u64	none		0
+item	X11	X11	Variant	window::foreign_parent	ForeignParent		None	ForeignParent	REACHABLE
+param	0	0	u32	none		0
 item	Y	Y	Variant	input::indirect	IndirectPointerEventPrimaryDirectionalMotionAxis		None	IndirectPointerEventPrimaryDirectionalMotionAxis	
 item	Y	Y	Constant	input::key	Key		None	Key	
 item	YEAR_IN_MILLIS	YEAR_IN_MILLIS	Constant	text_format	DateUtils		None	i64	REACHABLE
@@ -3198,6 +3209,7 @@ param	f	f	impl FnMut(&'static str, String)	none		0	FnMut	2	&'static str	String	(
 item	forLanguage	for_language	Function	strings	Strings		None	Strings	REACHABLE
 param	language	language	&str	none		0
 item	forceRemeasure	force_remeasure	Method	node::layout_node	LayoutNode		Ref	()	
+field	foreignParent	foreign_parent	window::application	WindowProperties	Option<ForeignParent>
 item	formatDateTimeFor	format_date_time_for	Function	text_format	DateUtils		None	String	REACHABLE
 param	locale	locale	&JavaLocale	none		0
 param	zone	zone	&TimeZone	none		0
@@ -3343,6 +3355,7 @@ item	handle	handle	Method	host	KompozHost		Ref	HostHandle	REACHABLE
 item	handle	handle	Method	modifier::node	NodeCx		Ref	NodeHandle	
 item	handle	handle	Method	modifier::node_base	ModifierNodeImpl		Ref	Option<NodeHandle>	
 item	handle	handle	Method	platform		NativeLayer	Ref	NativeLayerHandle	REACHABLE
+item	handle	handle	Method	window::foreign_parent	ForeignParent		Ref	String	REACHABLE
 item	handlerCount	handler_count	Method	single_instance	SecondInstances		Ref	usize	REACHABLE
 item	handles	handles	Method	permissions		PlatformPermissions	Ref	bool	REACHABLE
 param	permission	permission	&str	none		0
@@ -4005,6 +4018,7 @@ item	maxPictureInPictureActions	max_picture_in_picture_actions	Method	platform		
 field	maxValue	max_value	semantics::accessibility	ScrollPosition	f32
 field	maxValue	max_value	semantics::properties	ScrollAxisRange	Rc<dyn Fn() -> f32>
 field	maxWidth	max_width	platform	ImageRequestSize	i32
+field	maximizable	maximizable	window::application	WindowProperties	bool
 field	maximize	maximize	strings	Strings	String
 item	maximum	maximum	Method	layout::window_insets_rulers	WindowInsetsRulers		Ref	RectRulers	
 field	maximumFlingVelocity	maximum_fling_velocity	platform	ViewConfiguration	f32
@@ -4102,6 +4116,7 @@ item	minIntrinsicWidth	min_intrinsic_width	Method	layout::measure		MeasurePolicy
 param	scope	scope	&IntrinsicMeasureScope	none		0
 param	measurables	measurables	&[&dyn IntrinsicMeasurable]	none		0
 param	height	height	i32	none		0
+field	minimizable	minimizable	window::application	WindowProperties	bool
 field	minimize	minimize	strings	Strings	String
 field	minimumFlingVelocity	minimum_fling_velocity	platform	ViewConfiguration	f32
 field	minimumTouchTargetSize	minimum_touch_target_size	platform	ViewConfiguration	Size
@@ -4715,6 +4730,7 @@ param	picked	picked	Option<&[usize]>	none		0
 item	platformDragEnded	platform_drag_ended	Method	host	KompozHost		Ref	()	REACHABLE
 param	action	action	Option<DragAndDropTransferAction>	none		0
 field	platformImeOptions	platform_ime_options	platform	ImeOptions	Option<PlatformImeOptions>
+item	platformStart	platform_start	Function	platform	InputMode		None	InputMode	CONST|REACHABLE
 item	platformTextLayout	platform_text_layout	Method	platform_text_input	PlatformTextInputMethodRequest		Ref	Option<PlatformTextLayout>	REACHABLE
 field	play	play	strings	Strings	String
 field	pm	pm	strings	Strings	String
@@ -6809,6 +6825,7 @@ type	BeyondBoundsLayout.LayoutDirection	BeyondBoundsDirection
 type	FoldingFeature.OcclusionType	FoldingFeatureOcclusionType
 type	FoldingFeature.Orientation	FoldingFeatureOrientation
 type	FoldingFeature.State	FoldingFeatureState
+type	ForeignParent	ForeignParent
 type	Manifest.permission	ManifestPermission
 type	Modifier.Node	ModifierNodeBase
 type	PermissionStatus	PermissionStatus
@@ -7200,6 +7217,7 @@ package	FocusTargetNode
 package	Focusability
 package	FoldingFeature
 package	FoldingFeatureType
+package	ForeignParent
 package	FrameRate
 package	FrameRateCategory
 package	FrameRateNode
@@ -9603,6 +9621,7 @@ module	DragAndDropTransferData	draganddrop
 module	DragData	draganddrop
 module	FirstBaseline	layout
 module	FocusRequester	focus
+module	ForeignParent	window::foreign_parent
 module	FrameWindowScope	window::application
 module	FullscreenEffect	window::fullscreen
 module	HorizontalAlignment	alignment

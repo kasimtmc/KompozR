@@ -41,6 +41,48 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   in Kotlin's syntax (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`); docs/limits.md says what each platform does and
   what is still to be tried on a real compositor.
 
+### A desktop portal's windows: a foreign parent, Close alone, `application { }` running with none open (stage 20)
+
+- `ForeignParent` (kompoz-ui, in the prelude): `ForeignParent::parse(handle)` reads a portal's `parent_window`
+  (`wayland:<handle>`, `x11:<hex id>`; anything else is `None`, never an error), `handle()` and `Display` write it back.
+  `Window(foreign_parent = …)` (Kotlin: `foreignParent`) opens the window as that window's child: Wayland imports it
+  through xdg-foreign (`zxdg_importer_v2`, bound where the compositor has it) and sets it as the parent before the
+  window first shows, its `destroyed` leaving the window open and unparented; X11 sets `WM_TRANSIENT_FOR`. Another
+  windowing system's handle, no importer, a handle the compositor doesn't know: the window opens unparented, the
+  standard error saying why once. Nothing on Windows, macOS, Android and the web.
+- `Window(minimizable = false, maximizable = false)`: Close alone. KompozR's own frame and its own title bar show
+  Close only (`LocalWindowFrame`'s `can_minimize`, `can_maximize` are the window's wish and the window manager's
+  capability); X11's Motif hints take both out; Windows drops `WS_MINIMIZEBOX`, `WS_MAXIMIZEBOX` and the system
+  menu's items; macOS makes the window unminiaturizable, disables its zoom button and refuses the user's zoom. A title
+  bar's double click, and any other minimize or maximize of the user's that reaches the app, does nothing then.
+- `application { }` ends once no window is open and no effect's coroutine is running, as Compose Desktop's does: a
+  `LaunchedEffect` serving requests keeps it running with no window, and windows open and close at run time as the
+  composition has them. (Before, it ended with its last window, unless a tray icon held it.)
+- `WindowProperties::{foreign_parent, minimizable, maximizable}`; kompoz_platform's `WindowSpec` fields of the same
+  names, `Platform::set_foreign_parent`, `Platform::set_window_buttons`; the headless platform's windows record them
+  and `HeadlessShared::take_window_actions` the window actions asked.
+- Fixed: Wayland's and X11's windows besides the main one didn't forward the desktop's title-bar double-click setting
+  nor the compositor's capabilities (their own frame showed every button, a double click always maximized).
+- The guide's part 10 has the section "Dialogs over another app's window: a desktop portal" (a portal's file chooser,
+  in Rust and in Kotlin's syntax); docs/limits.md says what each platform does.
+
+### A desktop window starts in keyboard mode: no touch handles before a finger touches it (stage 20)
+
+- Every window started in `InputMode::Touch`; on Linux, Windows, macOS and the web it now starts in
+  `InputMode::Keyboard`, as Compose Desktop's (`DefaultInputModeManager`) does, Android and iOS keeping touch mode
+  (Compose Android's). A text field the app focuses with a range selected no longer shows touch selection handles
+  until the user types or moves the mouse; a finger (or a touching stylus) still puts the window in touch mode, a
+  key in keyboard mode. `InputMode::platform_start()` and `InputModeManager::new(mode)` are new; headless hosts and
+  tests start in the mode of the platform they are built for (keyboard mode on a desktop).
+
+### A decoder's panic in `load_video_thumbnail` gives `None` (stage 20)
+
+- A decoder panicking on a corrupt video in `load_video_thumbnail` (`loadVideoThumbnail`) took the app down through
+  its caller; the decoding (the background decoder on Linux, Windows, macOS, Android and the headless platform, the
+  web's loader as it is called and polled) is now guarded, the panic ending as `None` (the media can't be read) and
+  logged as a warning with the URI and the panic's message. A panic inside a callback a platform library calls from C
+  still aborts, as it can't unwind through C, and so does any panic in a `panic = "abort"` build.
+
 ### The wallpaper's colors on the Yurt desktop (stage 20)
 
 - `kompoz-wallpaper-color-scheme` finds Yurt's wallpaper where `XDG_CURRENT_DESKTOP` (a `:`-split list, its case

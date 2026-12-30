@@ -2632,6 +2632,104 @@ fn an_own_frame_s_first_shot_has_the_theme_s_bar() {
     assert_eq!(at(&light, w / 4, bar / 2), [0, 0, 0, 10], "the light shade");
 }
 
+/// (stage 20) A dialog's Close alone (`Window(minimizable = false, maximizable = false)`) in its own frame: the
+/// platform given it as the window opens, the frame's bar told it has neither button (`LocalWindowFrame`), its double
+/// click (a maximize, as the desktop says here) and a Minimize asked of it going nowhere, its Close through; the
+/// window's buttons back while it is open: the platform told, the bar's double click maximizing again.
+fn a_dialog_shows_close_alone_and_is_never_maximized_from_its_bar() {
+    use kompoz_ui::window::WindowAction as A;
+    // SAFETY: the tests run one after another on this thread, nothing else reads the environment meanwhile.
+    unsafe { std::env::set_var("KOMPOZ_OWN_FRAME", "1") };
+    let dialog = mutable_state_of(true);
+    let buttons = Rc::new(Cell::new((true, true)));
+    let (d, b) = (dialog.clone(), buttons.clone());
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let (d, b) = (d.clone(), b.clone());
+        kompozable_block!({
+            let b = b.clone();
+            Window(
+                on_close_request = || {},
+                title = "Diyalog".to_string(),
+                own_frame = true,
+                minimizable = !d.get(),
+                maximizable = !d.get(),
+                state = remember_window_state(size = DpSize(Dp(240.0), Dp(120.0))),
+                content = move |_: &FrameWindowScope| {
+                    let frame = kompoz_ui::window::LocalWindowFrame.current();
+                    b.set((frame.can_minimize(), frame.can_maximize()));
+                },
+            );
+        });
+    }));
+    let platform = HeadlessPlatform::new();
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let mut windows = headless_windows(platform, &config(240.0, 120.0), &content);
+    assert!(windows.start());
+    rounds(&mut windows, &queue, 4);
+    let (id, w) = shared.windows().into_iter().find(|(_, w)| w.title == "Diyalog").expect("the dialog opened");
+    assert_eq!((w.minimizable, w.maximizable), (false, false), "the platform given it as it opened");
+    assert_eq!(buttons.get(), (false, false), "the bar: Close alone");
+    let core = windows.core_mut(id).expect("its core");
+    for action in [A::CaptionDoubleClick, A::ToggleMaximize, A::Minimize, A::Close] {
+        core.window_action(action, Offset::Zero);
+    }
+    assert_eq!(shared.take_window_actions(), [(id, A::Close)], "nothing minimized or maximized from its bar");
+    dialog.set(false);
+    rounds(&mut windows, &queue, 4);
+    let w = shared.window_titled("Diyalog").expect("still open");
+    assert_eq!((w.minimizable, w.maximizable), (true, true), "the platform told");
+    assert_eq!(buttons.get(), (true, true), "the bar's buttons back");
+    windows.core_mut(id).expect("its core").window_action(A::CaptionDoubleClick, Offset::Zero);
+    assert_eq!(shared.take_window_actions(), [(id, A::ToggleMaximize)], "its double click maximizing");
+    unsafe { std::env::remove_var("KOMPOZ_OWN_FRAME") };
+    drop(windows);
+}
+
+/// (stage 20) A `Window`'s foreign parent (`ForeignParent::parse` of a portal's `parent_window`) reaches the platform
+/// as the window opens and as it changes; an empty or malformed one, or a popup's, is none.
+fn a_foreign_parent_reaches_the_platform() {
+    use kompoz_ui::window::{ForeignParent, WindowPopup};
+    let parent = mutable_state_of("wayland:abc-123".to_string());
+    let p = parent.clone();
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let p = p.clone();
+        kompozable_block!({
+            Window(
+                on_close_request = || {},
+                title = "Seç".to_string(),
+                foreign_parent = ForeignParent::parse(&p.get()),
+                content = |_: &FrameWindowScope| {},
+            );
+            Window(
+                on_close_request = || {},
+                title = "Panel".to_string(),
+                popup = Some(WindowPopup()),
+                foreign_parent = ForeignParent::parse("x11:2a"),
+                content = |_: &FrameWindowScope| {},
+            );
+        });
+    }));
+    let platform = HeadlessPlatform::new();
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let mut windows = headless_windows(platform, &config(240.0, 120.0), &content);
+    assert!(windows.start());
+    rounds(&mut windows, &queue, 4);
+    let of = |title: &str| shared.window_titled(title).expect("open").foreign_parent;
+    assert_eq!(of("Seç"), Some(ForeignParent::Wayland("abc-123".into())), "as it opened");
+    assert_eq!(of("Panel"), None, "a popup has none");
+    for (given, want) in [
+        ("x11:4a0000b", Some(ForeignParent::X11(0x4a0000b))),
+        ("", None),
+        ("x11:nope", None),
+        ("wayland:def", Some(ForeignParent::Wayland("def".into()))),
+    ] {
+        parent.set(given.to_string());
+        rounds(&mut windows, &queue, 3);
+        assert_eq!(of("Seç"), want, "'{given}' followed, the window kept open");
+    }
+    drop(windows);
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     // (stage 20: a window's own frame drawn by the window-frame library, as its installer gives it as an app starts)
@@ -2673,6 +2771,11 @@ fn main() {
         ("a_shaped_layer_window_takes_its_corners_and_shadow", a_shaped_layer_window_takes_its_corners_and_shadow),
         ("an_own_frame_draws_its_title_bar_above_the_content", an_own_frame_draws_its_title_bar_above_the_content),
         ("an_own_frame_s_first_shot_has_the_theme_s_bar", an_own_frame_s_first_shot_has_the_theme_s_bar),
+        (
+            "a_dialog_shows_close_alone_and_is_never_maximized_from_its_bar",
+            a_dialog_shows_close_alone_and_is_never_maximized_from_its_bar,
+        ),
+        ("a_foreign_parent_reaches_the_platform", a_foreign_parent_reaches_the_platform),
         (
             "a_layer_windows_geometry_is_not_kept_in_the_window_file",
             a_layer_windows_geometry_is_not_kept_in_the_window_file,

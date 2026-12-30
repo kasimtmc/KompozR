@@ -131,6 +131,32 @@ fn position_hint(hints: &mut [c_long; 18], at: (i32, i32)) {
     hints[2] = at.1 as c_long;
 }
 
+/// (stage 20) The Motif hints (`_MOTIF_WM_HINTS`: flags, functions, decorations, input mode, status) of a window the
+/// window manager `decorated` or not, that the user minimizes and maximizes or not (`WindowSpec::minimizable`,
+/// `maximizable`): an undecorated window's decorations none; Minimize and Maximize taken out of what the window
+/// manager does and of its frame's buttons where the window has them not (`MWM_FUNC_ALL` and `MWM_DECOR_ALL` with
+/// the ones left out). None: no hints (decorated, both).
+fn motif_hints(decorated: bool, minimizable: bool, maximizable: bool) -> Option<[c_long; 5]> {
+    const FUNCTIONS: c_long = 1; // (MWM_HINTS_FUNCTIONS)
+    const DECORATIONS: c_long = 2; // (MWM_HINTS_DECORATIONS)
+    const ALL: c_long = 1; // (MWM_FUNC_ALL, MWM_DECOR_ALL: all but those named)
+    let (mut functions, mut decorations) = (ALL, ALL);
+    if !minimizable {
+        functions |= 8; // (MWM_FUNC_MINIMIZE)
+        decorations |= 32; // (MWM_DECOR_MINIMIZE)
+    }
+    if !maximizable {
+        functions |= 16; // (MWM_FUNC_MAXIMIZE)
+        decorations |= 64; // (MWM_DECOR_MAXIMIZE)
+    }
+    let flags = if functions == ALL { 0 } else { FUNCTIONS };
+    match decorated {
+        true if flags == 0 => None,
+        true => Some([flags | DECORATIONS, functions, decorations, 0, 0]),
+        false => Some([flags | DECORATIONS, if flags == 0 { 0 } else { functions }, 0, 0, 0]),
+    }
+}
+
 /// ICCCM's WM_NORMAL_HINTS for a window of `size` (its X window's): not `resizable`, that size its least and its
 /// largest; else the least size `min_size` where there is one (the room for its shadow in it); and the place the app
 /// asked for, if it did. (flags, x, y, width, height, min w/h, max w/h, increments, aspects, base w/h, gravity)
@@ -991,6 +1017,11 @@ struct XWindowData {
     pip_saved: Option<PipSaved>,
     /// Whether the user can resize it (its size hints otherwise its size).
     resizable: bool,
+    /// (stage 20) Whether the window manager decorates it (not undecorated, a popup or a layer), and whether the
+    /// user minimizes and maximizes it (`WindowSpec::minimizable`, `maximizable`): its Motif hints ([`motif_hints`]).
+    decorated: bool,
+    minimizable: bool,
+    maximizable: bool,
     /// (stage 19) The least size its content needs, its pixels (none: none of the app's).
     min_size: Option<(i32, i32)>,
     /// (stage 19 WP-N) Its `_NET_WM_SYNC_REQUEST_COUNTER` (none: the server has no sync extension), and the value the
@@ -1055,6 +1086,9 @@ impl XWindowData {
             #[cfg(feature = "picture-in-picture")]
             pip_saved: None,
             resizable: true,
+            decorated: true,
+            minimizable: true,
+            maximizable: true,
             min_size: None,
             sync_counter: None,
             sync_value: None,
@@ -2097,6 +2131,26 @@ impl X11Platform {
         d.flush();
     }
 
+    /// (stage 20) `window` the child of `parent` (ICCCM's WM_TRANSIENT_FOR: the portal spec's meaning of an `x11:`
+    /// parent), or of none (the property deleted). A Wayland parent is no X window: none (told once).
+    fn apply_foreign_parent(&self, window: Window, parent: Option<&kompoz_ui::window::ForeignParent>) {
+        use kompoz_ui::window::ForeignParent;
+        let d = &self.shared.display;
+        match parent {
+            Some(ForeignParent::X11(id)) => {
+                d.set_property_32(window, ffi::XA_WM_TRANSIENT_FOR, ffi::XA_WINDOW, &[*id as c_long]);
+            }
+            Some(other) => {
+                static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+                if !TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    log(&format!("kompoz: X11: '{other}' isn't an X11 window: the window opens unparented"));
+                }
+                d.delete_property(window, ffi::XA_WM_TRANSIENT_FOR);
+            }
+            None => d.delete_property(window, ffi::XA_WM_TRANSIENT_FOR),
+        }
+    }
+
     /// The window's size bounds (ICCCM's WM_NORMAL_HINTS): its size now, or (resizable) the least size its content
     /// needs where it told one (stage 19), else none; (stage 20) and the place the app asked for, if it did.
     fn size_hints(&self, resizable: bool) {
@@ -2219,10 +2273,15 @@ impl Platform for X11Platform {
         d.set_property_32(window, a._NET_WM_WINDOW_TYPE, ffi::XA_ATOM, &[kind as c_long]);
         d.set_property_32(window, a.XdndAware, ffi::XA_ATOM, &[5]);
         self.win.popup = app.popup;
-        if app.undecorated || app.popup.is_some() || layer.is_some() {
-            // (Motif's hints: the decorations field, none.)
-            d.set_property_32(window, a._MOTIF_WM_HINTS, a._MOTIF_WM_HINTS, &[2, 0, 0, 0, 0]);
+        // (Motif's hints: an undecorated window's decorations none; (stage 20) Minimize and Maximize as it asks.)
+        self.win.decorated = !(app.undecorated || app.popup.is_some() || layer.is_some());
+        (self.win.minimizable, self.win.maximizable) = (app.minimizable, app.maximizable);
+        if let Some(hints) = motif_hints(self.win.decorated, app.minimizable, app.maximizable) {
+            d.set_property_32(window, a._MOTIF_WM_HINTS, a._MOTIF_WM_HINTS, &hints);
         }
+        // (stage 20) The child of another app's window (a portal's dialog): ICCCM's WM_TRANSIENT_FOR, before it maps.
+        let parent = app.foreign_parent.as_ref().filter(|_| app.popup.is_none() && layer.is_none());
+        self.apply_foreign_parent(window, parent);
         let open_focus = layer.as_ref().map(layer::open_focus);
         if !app.focusable || open_focus == Some(layer::OpenFocus::Never) {
             // (ICCCM's WM_HINTS: InputHint, no input; the window manager gives it no focus.)
@@ -2633,6 +2692,37 @@ impl Platform for X11Platform {
         }
     }
 
+    /// (stage 20) The Motif hints anew ([`motif_hints`]): the window manager's buttons and functions (while the window
+    /// is picture-in-picture, the hints it goes back to).
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        (self.win.minimizable, self.win.maximizable) = (minimizable, maximizable);
+        let window = self.window();
+        if window == NONE {
+            return;
+        }
+        let hints = motif_hints(self.win.decorated, minimizable, maximizable);
+        #[cfg(feature = "picture-in-picture")]
+        if let Some(saved) = &mut self.win.pip_saved {
+            saved.motif = hints.map(|h| h.to_vec());
+            return;
+        }
+        let (d, a) = (self.shared.display.clone(), self.shared.atoms);
+        match hints {
+            Some(h) => d.set_property_32(window, a._MOTIF_WM_HINTS, a._MOTIF_WM_HINTS, &h),
+            None => d.delete_property(window, a._MOTIF_WM_HINTS),
+        }
+        d.flush();
+    }
+
+    /// (stage 20) WM_TRANSIENT_FOR anew ([`apply_foreign_parent`](Self::apply_foreign_parent)).
+    fn set_foreign_parent(&mut self, parent: Option<&kompoz_ui::window::ForeignParent>) {
+        let window = self.window();
+        if window != NONE && self.win.popup.is_none() && self.win.layer.is_none() {
+            self.apply_foreign_parent(window, parent);
+            self.shared.display.flush();
+        }
+    }
+
     /// A layer window placed anew (its content's layout direction changed): moved, its strut told again; its size as
     /// its app asked, its kind (a dock or not) as it opened (an edge anchor resolves to an edge in both directions).
     fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
@@ -2929,6 +3019,15 @@ impl Platform for X11Window {
     fn set_always_on_top(&mut self, on_top: bool) {
         self.on().set_always_on_top(on_top);
     }
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        self.on().caption_double_click()
+    }
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        self.on().set_window_buttons(minimizable, maximizable);
+    }
+    fn set_foreign_parent(&mut self, parent: Option<&kompoz_ui::window::ForeignParent>) {
+        self.on().set_foreign_parent(parent);
+    }
     fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
         self.on().place_layer(layer);
     }
@@ -2963,5 +3062,23 @@ impl Platform for X11Window {
     }
     fn screen_size(&self) -> Option<(i32, i32)> {
         self.on().screen_size()
+    }
+}
+
+#[cfg(test)]
+mod motif_tests {
+    use super::motif_hints;
+
+    #[test]
+    fn a_dialogs_motif_hints_leave_minimize_and_maximize_out() {
+        // (decorated, every button: no hints; undecorated: no decorations, as before)
+        assert_eq!(motif_hints(true, true, true), None);
+        assert_eq!(motif_hints(false, true, true), Some([2, 0, 0, 0, 0]));
+        // (Close alone: all the functions and decorations but Minimize and Maximize)
+        assert_eq!(motif_hints(true, false, false), Some([3, 1 | 8 | 16, 1 | 32 | 64, 0, 0]));
+        assert_eq!(motif_hints(true, false, true), Some([3, 1 | 8, 1 | 32, 0, 0]));
+        assert_eq!(motif_hints(true, true, false), Some([3, 1 | 16, 1 | 64, 0, 0]));
+        // (undecorated: the window manager's own minimizing and maximizing left out too, no decorations)
+        assert_eq!(motif_hints(false, false, false), Some([3, 1 | 8 | 16, 0, 0, 0]));
     }
 }

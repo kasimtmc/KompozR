@@ -663,8 +663,14 @@ fn system_defined_focusability_follows_the_input_mode() {
         Box(Modifier.size(20.dp()).then_element(SystemDefinedTarget).test_tag("t"));
     }));
     let mode = rule.on_node_with_tag("t").layout_node().current_value_of(&LocalInputModeManager);
-    // Touch mode (the start): it can't take the focus.
-    assert_eq!(mode.input_mode(), InputMode::Touch);
+    // The start is the platform's: keyboard mode on the desktops and the web (Compose Desktop's), touch mode on
+    // Android and iOS (Compose Android's).
+    let desktop = !cfg!(any(target_os = "android", target_os = "ios"));
+    assert_eq!(InputMode::platform_start(), if desktop { InputMode::Keyboard } else { InputMode::Touch });
+    assert_eq!(mode.input_mode(), InputMode::platform_start());
+    // In touch mode it can't take the focus.
+    mode.request_input_mode(InputMode::Touch);
+    rule.wait_for_idle();
     assert!(!rule.host().move_focus(FocusDirection::Next));
     // A key puts the UI in keyboard mode: then it can.
     assert!(key(&rule, Key::Tab));

@@ -207,6 +207,8 @@ pub struct AppCore<P: Platform> {
     content: Rc<dyn Content>,
     kind: Kind,
     host: Option<KompozHost>,
+    /// (stage 20) The coroutines the app's composition's effects run (`application { }`'s: [`effects_running`]).
+    effect_jobs: kompoz_coroutines::EffectJobs,
     gpu: Option<Gpu>,
     /// The core's number (its window's GPU's on the render thread).
     id: u64,
@@ -399,6 +401,7 @@ impl<P: Platform> AppCore<P> {
             content,
             kind: Kind::Main,
             host: None,
+            effect_jobs: kompoz_coroutines::EffectJobs::new(),
             gpu: None,
             id: NEXT_CORE.fetch_add(1, Ordering::Relaxed),
             render: None,
@@ -561,6 +564,13 @@ impl<P: Platform> AppCore<P> {
         matches!(self.kind, Kind::Application)
     }
 
+    /// (stage 20) Whether a coroutine its composition's effects launched is running (`LaunchedEffect`,
+    /// `produce_state`, `remember_coroutine_scope`'s: Compose's active composition), for the app's composition
+    /// (`application { }`); never for a window's.
+    pub fn effects_running(&self) -> bool {
+        self.is_application() && self.effect_jobs.is_active()
+    }
+
     /// The window's title now.
     pub fn title(&self) -> String {
         self.title.peek()
@@ -621,6 +631,14 @@ impl<P: Platform> AppCore<P> {
             },
             a => a,
         };
+        // (stage 20) Nothing minimized or maximized from the bar where the window has no such button
+        // (`Window(minimizable, maximizable)`, the window manager's capabilities): its double click either.
+        let (can_minimize, can_maximize) = self.window_buttons();
+        match action {
+            WindowAction::Minimize if !can_minimize => return,
+            WindowAction::ToggleMaximize if !can_maximize => return,
+            _ => {}
+        }
         let k = 1.0 / self.point_to_px;
         self.platform.window_action(action, at.x * k, at.y * k);
     }
@@ -927,6 +945,9 @@ impl<P: Platform> AppCore<P> {
         let host = match &self.kind {
             Kind::Main => KompozHost::with_effect_coroutine_context(framed, effects),
             Kind::Application => {
+                // (stage 20) Its effects' coroutines followed: running, they keep the app going with no window open
+                // (Compose Desktop's `application`: `AppWindows::quitting`).
+                let effects = effects.plus_element(self.effect_jobs.clone());
                 let content = self.content.clone();
                 KompozHost::with_effect_coroutine_context(kompozable_lambda!(move || content.compose()), effects)
             }
@@ -1141,6 +1162,9 @@ impl<P: Platform> AppCore<P> {
             spec.always_on_top = p.always_on_top;
             spec.popup = p.popup;
             spec.layer = p.layer.map(|l| LayerSpec::resolved(&l, self.content_direction()));
+            spec.minimizable = p.minimizable;
+            spec.maximizable = p.maximizable;
+            spec.foreign_parent = p.foreign_parent;
             spec.position = self.position_on_screen(&position, spec.width, spec.height);
         } else {
             spec.transparent = self.transparent_main;
@@ -2999,7 +3023,21 @@ impl<P: Platform> AppCore<P> {
         let p = request.properties();
         let active = p.own_frame && self.pip.is_none();
         let placement = self.platform.window_placement().unwrap_or_else(|| request.state().peek().0);
-        self.frame.update(active, placement, self.platform.window_capabilities());
+        self.frame.update(active, placement, self.window_buttons());
+    }
+
+    /// (stage 20) Whether the window is minimized and maximized from its title bar: as its `Window` asks
+    /// (`minimizable`, `maximizable`; the main window's always) and the window manager does
+    /// ([`Platform::window_capabilities`]).
+    fn window_buttons(&self) -> (bool, bool) {
+        let (can_minimize, can_maximize) = self.platform.window_capabilities();
+        match &self.kind {
+            Kind::Window(request) => {
+                let p = request.properties();
+                (can_minimize && p.minimizable, can_maximize && p.maximizable)
+            }
+            _ => (can_minimize, can_maximize),
+        }
     }
 
     /// A `Window`'s title, state and parameters as its request has them now, given to the platform where they
@@ -3102,6 +3140,12 @@ impl<P: Platform> AppCore<P> {
         }
         if before.always_on_top != p.always_on_top {
             self.platform.set_always_on_top(p.always_on_top);
+        }
+        if (before.minimizable, before.maximizable) != (p.minimizable, p.maximizable) {
+            self.platform.set_window_buttons(p.minimizable, p.maximizable);
+        }
+        if before.foreign_parent != p.foreign_parent {
+            self.platform.set_foreign_parent(p.foreign_parent.as_ref());
         }
         if self.applied.backdrop != Some(backdrop) {
             self.platform.set_backdrop(&backdrop);

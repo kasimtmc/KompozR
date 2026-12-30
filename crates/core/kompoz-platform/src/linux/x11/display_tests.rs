@@ -734,3 +734,44 @@ fn an_xsettings_managers_mouse_settings_are_read_and_followed() {
     manager.flush();
     assert!(told(&mut p, 400), "its going: the desktops' 400 ms");
 }
+
+/// (stage 20) A window opened as another app's window's child (`WindowSpec::foreign_parent`: a portal's
+/// `x11:<id>`): WM_TRANSIENT_FOR that window, before it maps; a dialog's Close alone (`minimizable`, `maximizable`
+/// false): Motif's hints taking Minimize and Maximize out of the window manager's functions and buttons. Changed
+/// while it is open: the parent gone (the property deleted), the buttons back (the hints deleted). A Wayland
+/// parent: none.
+#[test]
+fn a_portals_dialog_is_its_parents_child_with_close_alone() {
+    if !enabled() {
+        return;
+    }
+    use crate::app::WindowSpec;
+    use kompoz_graphics::Dp;
+    use kompoz_ui::window::ForeignParent;
+    let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
+    let d = p.shared.display.clone();
+    let parent = d.create_window(200, 150, ffi::PROPERTY_CHANGE_MASK).expect("the parent");
+    let mut spec = WindowSpec::main("Dialog", Dp(120.0), Dp(90.0));
+    spec.foreign_parent = Some(ForeignParent::X11(parent as u32));
+    (spec.minimizable, spec.maximizable) = (false, false);
+    p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the dialog opened");
+    let window = p.window();
+    let a = p.shared.atoms;
+    let longs = |property| d.property(window, property, false).map(|v| v.longs());
+    assert_eq!(longs(ffi::XA_WM_TRANSIENT_FOR), Some(vec![parent as c_long]), "its parent's child");
+    assert_eq!(longs(a._MOTIF_WM_HINTS), Some(vec![3, 1 | 8 | 16, 1 | 32 | 64, 0, 0]), "Close alone");
+    // (Mapped as a window manager's child: KWin's, on Xwayland here. KWin keeps Minimize and Maximize: it reads
+    // Motif's move, resize and close functions alone; Mutter, xfwm4 and Openbox read all of them.)
+    assert!(wait(&d, |e| e.kind() == ffi::EXPOSE && e.window() == window).is_some(), "the dialog mapped");
+    p.set_foreign_parent(None);
+    p.set_window_buttons(true, true);
+    assert_eq!(longs(ffi::XA_WM_TRANSIENT_FOR), None, "no parent");
+    assert_eq!(longs(a._MOTIF_WM_HINTS), None, "all the buttons");
+    p.set_foreign_parent(Some(&ForeignParent::Wayland("abc".into())));
+    assert_eq!(longs(ffi::XA_WM_TRANSIENT_FOR), None, "a Wayland parent is no X window's");
+    p.set_foreign_parent(Some(&ForeignParent::X11(parent as u32)));
+    assert_eq!(longs(ffi::XA_WM_TRANSIENT_FOR), Some(vec![parent as c_long]), "its parent's child again");
+    p.close_window();
+    d.destroy_window(parent);
+    d.flush();
+}

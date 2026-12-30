@@ -40,7 +40,8 @@ use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSColor, NSDragOperation, NSDraggingInfo, NSDraggingItem, NSEvent, NSEventButtonMask,
     NSEventPhase, NSEventSubtype, NSFloatingWindowLevel, NSNormalWindowLevel, NSPointingDeviceType,
     NSPopUpMenuWindowLevel, NSScreen, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
-    NSVisualEffectView, NSWindowCollectionBehavior, NSWindowOrderingMode, NSWindowSharingType, NSWindowStyleMask,
+    NSVisualEffectView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowOrderingMode,
+    NSWindowSharingType, NSWindowStyleMask,
 };
 use objc2_foundation::{NSArray, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 use std::cell::{Cell, RefCell};
@@ -150,6 +151,10 @@ pub struct WindowState {
     /// (stage 20) An undecorated transparent window's rounded corners' radius, points (`WindowSpec::corner_radius`,
     /// KompozR's dp): its backdrop's corners too.
     corner_radius: Cell<f32>,
+    /// (stage 20) Whether the user maximizes (zooms) it (`WindowSpec::maximizable`): its zoom button enabled, AppKit's
+    /// zooming let through (`windowShouldZoom:toFrame:`); the app's own zooming always (`zooming` while it does).
+    pub(super) maximizable: Cell<bool>,
+    pub(super) zooming: Cell<bool>,
     /// (stage 19) The activity's picture-in-picture: what the window was (to go back to); where it is to go once
     /// out of full screen (AppKit leaves it by an animation); a resize by the mouse from an edge under way (the edge,
     /// the frame and the pointer on the screen at its press).
@@ -170,6 +175,22 @@ pub struct WindowState {
 }
 
 impl WindowState {
+    /// (stage 20) `window` zoomed or unzoomed by the app (its state, picture-in-picture), not the user: let through
+    /// where the user can't zoom it (`windowShouldZoom:toFrame:`).
+    fn zoom_by_app(&self, window: &NSWindow) {
+        self.zooming.set(true);
+        window.zoom(None);
+        self.zooming.set(false);
+    }
+
+    /// (stage 20) Its zoom button enabled as the window is maximizable (`WindowSpec::maximizable`).
+    fn apply_zoom_button(&self) {
+        let Some(window) = self.window() else { return };
+        if let Some(button) = window.standardWindowButton(NSWindowButton::ZoomButton) {
+            button.setEnabled(self.maximizable.get());
+        }
+    }
+
     fn new(shared: &Rc<Shared>, id: WindowId) -> WindowState {
         let scale_option = kompoz_runtime::environment::var("KOMPOZ_SCALE")
             .and_then(|v| v.trim().parse::<f64>().ok())
@@ -211,6 +232,8 @@ impl WindowState {
             effect: RefCell::new(None),
             backdrop: Cell::new(WindowBackdrop::None),
             corner_radius: Cell::new(0.0),
+            maximizable: Cell::new(true),
+            zooming: Cell::new(false),
             #[cfg(feature = "picture-in-picture")]
             pip: RefCell::new(None),
             #[cfg(feature = "picture-in-picture")]
@@ -931,7 +954,7 @@ impl WindowState {
             window.setContentMinSize(NSSize::new(mw as f64, mh as f64));
             window.setFrame_display(saved.frame, true);
             if saved.zoomed && !window.isZoomed() {
-                window.zoom(None);
+                self.zoom_by_app(&window);
             }
             self.push(Event::MetricsChanged);
             return;
@@ -947,7 +970,7 @@ impl WindowState {
             }
             let zoomed = window.isZoomed();
             if zoomed {
-                window.zoom(None);
+                self.zoom_by_app(&window);
             }
             *self.pip.borrow_mut() = Some(MacPip {
                 style: window.styleMask(),
@@ -1386,6 +1409,11 @@ impl Platform for MacWindow {
         if spec.resizable && spec.popup.is_none() && spec.layer.is_none() {
             style |= NSWindowStyleMask::Resizable;
         }
+        // (stage 20) A dialog's Close alone: not miniaturizable (its button disabled, ⌘M doing nothing); its zoom
+        // button disabled below.
+        if !spec.minimizable {
+            style.remove(NSWindowStyleMask::Miniaturizable);
+        }
         let (width, height) = (spec.width.0.max(1.0) as f64, spec.height.0.max(1.0) as f64);
         let window =
             KompozWindow::new(mtm, style, width, height, layer::takes_keys(spec.layer.as_ref(), spec.focusable));
@@ -1407,6 +1435,7 @@ impl Platform for MacWindow {
         }
         window.setDelegate(Some(ProtocolObject::from_ref(&*view)));
         window.makeFirstResponder(Some(&view));
+        state.maximizable.set(spec.maximizable);
         window.setTitle(&NSString::from_str(&spec.title));
         window.setAcceptsMouseMovedEvents(true);
         window.setCollectionBehavior(NSWindowCollectionBehavior::FullScreenPrimary);
@@ -1459,6 +1488,7 @@ impl Platform for MacWindow {
         view.registerForDraggedTypes(&NSArray::from_retained_slice(&dragged));
         *state.window.borrow_mut() = Some(window.clone());
         *state.view.borrow_mut() = Some(view.clone());
+        state.apply_zoom_button();
         match spec.position {
             _ if spec.popup.is_some_and(|p| p.anchor.is_some()) => self.place_popup(),
             _ if spec.layer.is_some() => self.place_layer_window(),
@@ -1487,7 +1517,7 @@ impl Platform for MacWindow {
             window.orderFront(None);
         }
         match spec.placement {
-            WindowPlacement::Maximized if !window.isZoomed() => window.zoom(None),
+            WindowPlacement::Maximized if !window.isZoomed() => state.zoom_by_app(&window),
             WindowPlacement::Fullscreen => window.toggleFullScreen(None),
             _ => {}
         }
@@ -1716,8 +1746,8 @@ impl Platform for MacWindow {
             WindowPlacement::Fullscreen if !full => window.toggleFullScreen(None),
             WindowPlacement::Fullscreen => {}
             _ if full => window.toggleFullScreen(None), // (then zoomed or not as it was before)
-            WindowPlacement::Maximized if !window.isZoomed() => window.zoom(None),
-            WindowPlacement::Floating if window.isZoomed() => window.zoom(None),
+            WindowPlacement::Maximized if !window.isZoomed() => self.state.zoom_by_app(&window),
+            WindowPlacement::Floating if window.isZoomed() => self.state.zoom_by_app(&window),
             _ => {}
         }
     }
@@ -1796,6 +1826,24 @@ impl Platform for MacWindow {
         let mut style = window.styleMask();
         style.set(NSWindowStyleMask::Resizable, resizable);
         window.setStyleMask(style);
+    }
+
+    /// (stage 20) Miniaturizable or not (a panel or a layer never is), its zoom button enabled or not (while it is
+    /// picture-in-picture, the style it goes back to).
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        self.state.maximizable.set(maximizable);
+        let Some(window) = self.window() else { return };
+        if self.state.popup.get().is_none() && self.state.layer.get().is_none() {
+            #[cfg(feature = "picture-in-picture")]
+            if let Some(pip) = self.state.pip.borrow_mut().as_mut() {
+                pip.style.set(NSWindowStyleMask::Miniaturizable, minimizable);
+                return;
+            }
+            let mut style = window.styleMask();
+            style.set(NSWindowStyleMask::Miniaturizable, minimizable);
+            window.setStyleMask(style);
+        }
+        self.state.apply_zoom_button();
     }
 
     /// (stage 19) AppKit's `contentMinSize` (points), kept for a window made again and while picture-in-picture is

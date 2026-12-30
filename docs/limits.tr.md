@@ -1804,12 +1804,12 @@ elle denenmesi gerekiyor.
   kendi zemininin üstünde gösterir (beyaz üstünde açık gri).
 - `singleWindowApplication`'ın `ownFrame` parametresi yok: `application { }` içindeki bir `Window`'un var.
 - Çerçeve window-frame kütüphanesinindir (`kompoz`'un `window-frame` özelliği): o olmadan uygulama hiç çizmez, `Window(ownFrame = true)` öbür parametrelerinin dediği çerçeveyi korur (masaüstü çerçeve istediğinde standart hata bunu bir kez söyler).
-- Wayland: Küçült ve Büyüt yalnızca compositor `xdg_toplevel.wm_capabilities` gönderdiğinde gizlenir (xdg-shell 5.
-  sürümden sonra); pencere menüsü compositor'ın `show_window_menu`'südür (onu yok sayan yerde hiçbir şey). Çift
+- Wayland: Küçült ve Büyüt'ü compositor yalnızca `xdg_toplevel.wm_capabilities` gönderdiğinde gizler (xdg-shell 5.
+  sürümden sonra), pencere ise onları çıkardığında (`minimizable`, `maximizable`); pencere menüsü compositor'ın `show_window_menu`'südür (onu yok sayan yerde hiçbir şey). Çift
   tıklama masaüstünün başlık çubuğuna çift tıklama ayarının dediğini yapar (KDE'nin, GNOME'un ayarı; hiçbir şey
   demiyorsa büyütür ya da eski boyuna döndürür). cosmic-comp etkin pencerenin çevresine odak çerçevesini çizmeyi
   sürdürür.
-- X11: Küçült ve Büyüt her zaman görünür (`_NET_WM_ALLOWED_ACTIONS` okunmaz); pencere menüsü
+- X11: Küçült ve Büyüt pencere onları çıkarmadıkça görünür (`_NET_WM_ALLOWED_ACTIONS` okunmaz); pencere menüsü
   `_GTK_SHOW_WINDOW_MENU`'dür, pencere yöneticisi onu almıyorsa hiçbir şey; gölge ve yuvarlak köşeler (her çerçevesiz
   pencerede olduğu gibi) bir birleştirici (compositing manager) ister. Elle denenmedi.
 - Windows (yalnızca zorlanınca): var olan çerçevesiz pencere parçaları — DWM'in köşeleri (yuvarlak ya da küçük
@@ -1819,6 +1819,44 @@ elle denenmesi gerekiyor.
 - macOS (yalnızca zorlanınca): pencere menüsü yok (macOS'ta yok); gölge macOS'un kendisinin; trafik ışıkları yok
   (pencere çerçevesiz). Elle denenmedi.
 - Web ve Android: uygulamanın kendi pencereleri yok; seçeneğin orada yapacağı bir şey yok.
+
+## Bir portalın pencereleri: yabancı ebeveyn, yalnızca Kapat, açık pencere yokken
+
+`ForeignParent`, `Window(foreignParent)`, `Window(minimizable, maximizable)` KompozR'ın kendi adlarıdır (Compose for
+Desktop'ta yoktur: pencereleri AWT'nindir, AWT'de de başka bir sürecin penceresi ebeveyn olamaz). Gerçek bir
+compositor üzerinde denendi: Wayland iç içe bir KWin'de (diyalog görünmeden önce içe alınıp ebeveyne bağlandı,
+compositor onu tuttu; içe alıcı yokken ve tanımadığı bir tutamaçla ebeveynsiz açıldı; KompozR'ın başlık çubuğunda
+yalnızca Kapat, çift tıklaması hiçbir şeyi büyütmedi), X11 onun Xwayland'inde (`WM_TRANSIENT_FOR`, Motif ipuçları);
+Windows ve macOS derlenir, testleri CI'da çalışır, elle denenmedi.
+
+- Yabancı ebeveyn yalnızca bir portalın `parent_window`'undan okunur: `wayland:<handle>` ve `x11:<onaltılık kimlik>`
+  (`ForeignParent.parse`; başka her şey ve 0 olan bir X11 kimliği ebeveyn değildir). Alınamadığı yerde pencere
+  ebeveynsiz açılır, standart hata nedenini bir kez söyler (KompozR'ın günlüğünün düzeyleri yoktur): başka bir
+  pencere sisteminin tutamacı (Wayland'de `x11:`, X11'de `wayland:`), `zxdg_importer_v2`'si olmayan bir compositor
+  (xdg-foreign-unstable-v2; v1 kullanılmaz), compositor'ın tanımadığı ya da penceresi gitmiş bir tutamaç (onun
+  `destroyed` olayı: pencere açık kalır, ebeveynsiz). Bir X11 kimliği denetlenmez: pencere yöneticisi hiçbir
+  pencereyi adlandırmayanı yok sayar.
+- Ebeveyn pencereyi kendi çocuğu yapar (onun üstünde durur, compositor onu üstüne yerleştirir), kipli değildir:
+  ebeveyn kullanılabilir kalır (xdg-dialog-v1'in `set_modal`'ı, X11'in `_NET_WM_STATE_MODAL`'ı verilmez); X11'de
+  pencerenin türü `_NET_WM_WINDOW_TYPE_NORMAL` kalır.
+- Windows, macOS, Android ve web: `foreignParent` hiçbir şey yapmaz (masaüstü portalları Linux'undur; başka bir
+  sürecin penceresini ebeveyn yapmak orada yapılmaz).
+- Wayland: düğmeler yalnızca KompozR'ın çizdiği başlık çubuklarından kalkar (kendi çerçevesi, compositor'ın
+  çizmediği yerde kendi başlık çubuğu); compositor'ın çizdiği bir çerçeve (KDE'nin sunucu tarafı süslemeleri) kendi
+  Küçült ve Büyüt'ünü tutar, xdg-shell onları çıkaramaz. Kullanıcının uygulamaya ulaşan bir küçültmesi ya da
+  büyütmesi (başlık çubuğuna çift tıklama, onun düğmeleri) hiçbir şey yapmaz; compositor'ın kendisininkini (kısayolları,
+  çerçevesinin düğmeleri) uygulama geri çeviremez.
+- X11: Motif ipuçları Küçült ile Büyüt'ü işlev ve süsleme ipuçlarından çıkarır (Mutter, xfwm4 ve Openbox ikisine de
+  uyar); KWin onların yalnızca taşıma, boyutlandırma ve kapatma işlevlerini okur, ikisini de kendi çerçevesinde ve
+  `_NET_WM_ALLOWED_ACTIONS`'ta tutar.
+- macOS: Küçült gider (pencere simge durumuna küçültülemez), yakınlaştırma düğmesi devre dışı kalır, kullanıcının
+  yakınlaştırması geri çevrilir (`windowShouldZoom:toFrame:`); uygulamanın kendi `WindowState.placement`'ı onu yine
+  yakınlaştırır.
+- `application { }` hiçbir pencere açık değilken ve hiçbir efektin eşyordamı çalışmıyorken biter (Compose
+  Desktop'un etkin kompozisyonu: `LaunchedEffect`'inkiler ve `rememberCoroutineScope`'un kapsamından başlatılanlar,
+  çalıştıkları sürece). Compose içinde hiçbir şey çalışmayan bir `rememberCoroutineScope`'u da sayar (işi,
+  kompozisyon onu tuttukça etkindir); KompozR saymaz: böyle bir kapsam hiçbir şeyi çalışır tutmaz.
+  `singleWindowApplication` ve `App::run` eskisi gibi pencereleriyle biter.
 
 ## Platformun kendi bağlam menüleri
 

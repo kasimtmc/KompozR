@@ -234,6 +234,9 @@ struct Globals {
     activation: Option<XdgActivationV1>,
     /// xdg-foreign (a window exported, for the desktop portal's dialogs to be its own: over it, modal).
     exporter: Option<ZxdgExporterV2>,
+    /// (stage 20) xdg-foreign's importer (a window made the child of another app's exported one:
+    /// `WindowSpec::foreign_parent`).
+    importer: Option<ZxdgImporterV2>,
     /// KDE's appmenu (a window's menu bar's address on the bus, for the global menu).
     appmenu: Option<OrgKdeKwinAppmenuManager>,
     /// xdg-toplevel-icon (a window's own icon).
@@ -265,6 +268,9 @@ struct Window {
     inhibitor: Option<ZwpIdleInhibitorV1>,
     /// It exported (xdg-foreign): its handle the portal's dialogs' parent ([`Shared::exported`]).
     exported: Option<ZxdgExportedV2>,
+    /// (stage 20) Its foreign parent imported (xdg-foreign: `WindowSpec::foreign_parent`) and made its parent, until
+    /// the parent goes (`zxdg_imported_v2.destroyed`) or the window does.
+    imported: Option<ZxdgImportedV2>,
     /// (stage 20) Its backdrop's blur (ext-background-effect's or KDE's), and what it was last given.
     blur: Option<backdrop::Blur>,
     blur_applied: Option<backdrop::BlurApplied>,
@@ -575,6 +581,12 @@ pub(crate) struct WindowData {
     /// What the window manager does (xdg_toplevel's wm_capabilities: all until it says).
     can_minimize: bool,
     can_maximize: bool,
+    /// (stage 20) Whether the window asks to be minimized and maximized by the user (`WindowSpec::minimizable`,
+    /// `maximizable`): KompozR's own title bar's buttons are these and the window manager's together.
+    minimizable: bool,
+    maximizable: bool,
+    /// (stage 20) The window of another process's it is to be the child of (`WindowSpec::foreign_parent`).
+    foreign_parent: Option<kompoz_ui::window::ForeignParent>,
     /// KompozR decorates the window (the compositor has no decorations, or KOMPOZ_DECORATIONS=kompoz, or the
     /// `Window` is undecorated: then without a title bar): the title bar in the metrics, the edges around it
     /// ([`decorations`]).
@@ -704,6 +716,9 @@ impl WindowData {
             state: WindowState::default(),
             can_minimize: true,
             can_maximize: true,
+            minimizable: true,
+            maximizable: true,
+            foreign_parent: None,
             own_decorations: false,
             undecorated: false,
             shadow_insets: None,
@@ -755,6 +770,7 @@ impl WindowData {
             || w._fractional.as_ref().is_some_and(|f| f.id() == id)
             || w.frame_callback.as_ref().is_some_and(|c| c.id() == id)
             || w.exported.as_ref().is_some_and(|e| e.id() == id)
+            || w.imported.as_ref().is_some_and(|i| i.id() == id)
             || w.edges.edge_of(id).is_some()
     }
 }
@@ -1312,6 +1328,14 @@ impl WaylandPlatform {
                     self.shared.exported.borrow_mut().insert(window, handle);
                 }
             }
+            // (stage 20) The foreign parent gone (its app closed it or unexported it, or the compositor rejected the
+            // handle): the window kept, unparented.
+            E::ZxdgImportedV2(ZxdgImportedV2Event::Destroyed) => {
+                if let Some(window) = self.window_of(sender) {
+                    self.select(window);
+                    self.foreign_parent_gone();
+                }
+            }
             E::WlRegistry(e) => self.on_registry(e),
             E::XdgWmBase(XdgWmBaseEvent::Ping { serial }) => {
                 if let Some(base) = &self.globals.wm_base {
@@ -1437,6 +1461,7 @@ impl WaylandPlatform {
                     "zwp_idle_inhibit_manager_v1" => g.idle_inhibits = bind(registry, name, version, 1),
                     "xdg_activation_v1" => g.activation = bind(registry, name, version, 1),
                     "zxdg_exporter_v2" => g.exporter = bind(registry, name, version, 1),
+                    "zxdg_importer_v2" => g.importer = bind(registry, name, version, 1),
                     "org_kde_kwin_appmenu_manager" => g.appmenu = bind(registry, name, version, 1),
                     "xdg_toplevel_icon_manager_v1" => g.toplevel_icons = bind(registry, name, version, 1),
                     "zwlr_layer_shell_v1" => g.layer_shell = bind(registry, name, version, 4),
@@ -1908,6 +1933,31 @@ impl Platform for WaylandPlatform {
         self.apply_resizable(resizable);
     }
 
+    /// (stage 20) KompozR's own title bar's Minimize and Maximize as the window asks (the compositor's own frame has
+    /// no way to be told: xdg-decoration's server side keeps its buttons).
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        (self.win.minimizable, self.win.maximizable) = (minimizable, maximizable);
+        self.win.events.push_back(Event::MetricsChanged); // (the title bar read again: its buttons)
+    }
+
+    /// (stage 20) The window made the child of `parent` anew (xdg-foreign: the one imported before destroyed first),
+    /// or of none.
+    fn set_foreign_parent(&mut self, parent: Option<&kompoz_ui::window::ForeignParent>) {
+        self.win.foreign_parent = parent.cloned();
+        let Some(surface) = self.win.window.as_ref().filter(|w| w.toplevel().is_some()).map(|w| w.surface.clone())
+        else {
+            return;
+        };
+        if let Some(w) = &mut self.win.window {
+            w.imported = None;
+        }
+        let imported = self.import_foreign_parent(&surface);
+        if let Some(w) = &mut self.win.window {
+            w.imported = imported;
+        }
+        let _ = self.connection.flush();
+    }
+
     /// A layer surface anchored anew (its content's layout direction changed), committed: the compositor configures
     /// it there (a plain toplevel, where the compositor has no layer-shell, keeps its place).
     fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
@@ -2195,6 +2245,18 @@ impl Platform for WaylandWindow {
     }
     fn set_resizable(&mut self, resizable: bool) {
         self.on().set_resizable(resizable);
+    }
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        self.on().caption_double_click()
+    }
+    fn window_capabilities(&self) -> (bool, bool) {
+        self.on().window_capabilities()
+    }
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        self.on().set_window_buttons(minimizable, maximizable);
+    }
+    fn set_foreign_parent(&mut self, parent: Option<&kompoz_ui::window::ForeignParent>) {
+        self.on().set_foreign_parent(parent);
     }
     fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
         self.on().place_layer(layer);

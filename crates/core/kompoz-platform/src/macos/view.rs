@@ -425,6 +425,13 @@ define_class!(
             false
         }
 
+        /// (stage 20) The user's zooming (the zoom button, the title bar's double click, the Window menu's Zoom) only
+        /// where the window is maximizable; the app's own always.
+        #[unsafe(method(windowShouldZoom:toFrame:))]
+        fn window_should_zoom(&self, _window: &NSWindow, _frame: NSRect) -> bool {
+            self.state().is_none_or(|s| s.maximizable.get() || s.zooming.get())
+        }
+
         #[unsafe(method(windowDidResize:))]
         fn window_did_resize(&self, _notification: &NSNotification) {
             if let Some(state) = self.state() {

@@ -171,10 +171,12 @@ impl<P: Platform> AppWindows<P> {
         wanted
     }
 
-    /// Whether a host's composition keeps the app running without a window (a tray icon's: its keep-alive).
+    /// Whether a host's composition keeps the app running without a window (a tray icon's: its keep-alive), or (stage
+    /// 20) the app's composition has a coroutine running (Compose Desktop's active composition: a `LaunchedEffect`'s).
     fn kept_alive(&self) -> bool {
         let hosts = std::iter::once(&self.app).chain(self.windows.iter().map(|w| &w.core));
-        hosts.filter_map(|core| core.host()).any(|host| host.window_registry().keeps_alive())
+        self.app.effects_running()
+            || hosts.filter_map(|core| core.host()).any(|host| host.window_registry().keeps_alive())
     }
 
     /// Between frames: the windows as their requests are now — those gone closed, the
@@ -291,7 +293,9 @@ impl<P: Platform> AppWindows<P> {
     /// `quit`), a window's script quit, or (`application { }`) nothing is left in it — no window asked for (hidden
     /// ones too: their compositions go on), no host's keep-alive held
     /// ([`WindowRegistry::keeps_alive`](kompoz_ui::window::WindowRegistry::keeps_alive): a tray icon's, the KompozR
-    /// library kompoz-tray's) — after its first frame (Compose Desktop's application ends as its last window closes).
+    /// library kompoz-tray's), (stage 20) no coroutine of its composition's effects running (a `LaunchedEffect`'s: a
+    /// desktop portal's backend serving its requests) — after its first frame (Compose Desktop's application ends
+    /// as its last window closes and its effects are done).
     pub fn quitting(&self) -> bool {
         if self.app.quitting() || self.windows.iter().any(|w| w.core.quitting()) {
             return true;

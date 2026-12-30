@@ -634,6 +634,10 @@ pub struct WindowState {
     menu: RefCell<Option<(Menu, MenuModel)>>,
     accelerators: RefCell<Option<Accelerators>>,
     resizable: Cell<bool>,
+    /// (stage 20) Whether the user minimizes and maximizes it (`WindowSpec::minimizable`, `maximizable`):
+    /// `WS_MINIMIZEBOX` and `WS_MAXIMIZEBOX`, KompozR's own frame's buttons, the system menu's items.
+    minimizable: Cell<bool>,
+    maximizable: Cell<bool>,
     /// (stage 19) The least size its content needs, client px (none: none of the app's): its least track size.
     min_size: Cell<Option<(i32, i32)>>,
     /// What full screen left: its styles and its rectangle, to go back to.
@@ -713,6 +717,8 @@ impl WindowState {
             menu: RefCell::new(None),
             accelerators: RefCell::new(None),
             resizable: Cell::new(true),
+            minimizable: Cell::new(true),
+            maximizable: Cell::new(true),
             min_size: Cell::new(None),
             windowed: Cell::new(None),
             #[cfg(feature = "picture-in-picture")]
@@ -825,6 +831,14 @@ impl WindowState {
         if !self.resizable.get() {
             style &= !(wm::WS_THICKFRAME | wm::WS_MAXIMIZEBOX);
         }
+        // (stage 20) A dialog's Close alone: no Minimize or Maximize box (nor their caption buttons, Aero Snap's
+        // maximizing, the caption's double click maximizing).
+        if !self.minimizable.get() {
+            style &= !wm::WS_MINIMIZEBOX;
+        }
+        if !self.maximizable.get() {
+            style &= !wm::WS_MAXIMIZEBOX;
+        }
         (style, layered)
     }
 
@@ -914,8 +928,11 @@ impl WindowState {
         if self.frame.get() != Frame::Own || self.windowed.get().is_some() {
             return None;
         }
-        let mut end = vec![WindowButton::Minimize];
-        if self.resizable.get() {
+        let mut end = Vec::with_capacity(3);
+        if self.minimizable.get() {
+            end.push(WindowButton::Minimize);
+        }
+        if self.resizable.get() && self.maximizable.get() {
             end.push(WindowButton::Maximize);
         }
         end.push(WindowButton::Close);
@@ -1585,7 +1602,8 @@ impl WindowHandler for WindowState {
             wm::WM_NCACTIVATE if framed => Some(hwnd.default_procedure(message, w, -1)),
             WM_SYSTEM_MENU => {
                 let (x, y) = point_of(l);
-                hwnd.show_system_menu(x, y, self.resizable.get());
+                let maximizable = self.resizable.get() && self.maximizable.get();
+                hwnd.show_system_menu(x, y, self.resizable.get(), self.minimizable.get(), maximizable);
                 Some(0)
             }
             WM_CONTEXT_MENU => {
@@ -1969,6 +1987,22 @@ impl Win32Window {
         self.state.hwnd.get()
     }
 
+    /// Its frame's styles as its state is now (`styles`), its frame drawn again; KompozR's own title bar told.
+    fn restyle(&mut self) {
+        let hwnd = self.hwnd();
+        if hwnd.is_none() || self.state.windowed.get().is_some() {
+            return;
+        }
+        let (style, _) = self.state.styles();
+        let keep = hwnd.style() & (wm::WS_VISIBLE | wm::WS_MINIMIZE | wm::WS_MAXIMIZE);
+        hwnd.set_styles(style | keep, hwnd.ex_style());
+        let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
+        hwnd.set_pos(None, 0, 0, 0, 0, flags);
+        if self.state.frame.get() == Frame::Own {
+            self.state.push(Event::MetricsChanged); // (the title bar's Minimize and Maximize there or not)
+        }
+    }
+
     /// Its window's handle (tests).
     #[cfg(test)]
     pub(super) fn handle(&self) -> Hwnd {
@@ -2221,6 +2255,8 @@ impl Platform for Win32Window {
         state.appbar.set(None);
         state.foreground_before.set(None);
         state.resizable.set(spec.resizable);
+        state.minimizable.set(spec.minimizable);
+        state.maximizable.set(spec.maximizable);
         // (stage 20) KompozR's shadow in room round the window; a window opened with a backdrop has DWM's instead
         // (DWM's backdrop fills all of the window: none in the room)
         let composed = state.transparency.get() == Transparency::Composed;
@@ -2819,18 +2855,14 @@ impl Platform for Win32Window {
     /// Its resizing frame and maximize button there or not.
     fn set_resizable(&mut self, resizable: bool) {
         self.state.resizable.set(resizable);
-        let hwnd = self.hwnd();
-        if hwnd.is_none() || self.state.windowed.get().is_some() {
-            return;
-        }
-        let (style, _) = self.state.styles();
-        let keep = hwnd.style() & (wm::WS_VISIBLE | wm::WS_MINIMIZE | wm::WS_MAXIMIZE);
-        hwnd.set_styles(style | keep, hwnd.ex_style());
-        let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
-        hwnd.set_pos(None, 0, 0, 0, 0, flags);
-        if self.state.frame.get() == Frame::Own {
-            self.state.push(Event::MetricsChanged); // (the title bar's Maximize there or not)
-        }
+        self.restyle();
+    }
+
+    /// (stage 20) Its Minimize and Maximize boxes there or not (KompozR's own frame's buttons with them).
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        self.state.minimizable.set(minimizable);
+        self.state.maximizable.set(maximizable);
+        self.restyle();
     }
 
     /// (stage 19) Its least track size (WM_GETMINMAXINFO's: Windows' points are its pixels), the frame added there.
@@ -3096,6 +3128,17 @@ mod tests {
         w.set_resizable(false);
         assert_eq!(w.metrics().title_bar.unwrap().end, [WindowButton::Minimize, WindowButton::Close]);
         assert_eq!(hit_at(hwnd, cw / 2, 0), HTCAPTION);
+        // (stage 20) A dialog's Close alone (`minimizable`, `maximizable` false): neither box, nor their buttons;
+        // back again.
+        w.set_resizable(true);
+        w.set_window_buttons(false, false);
+        assert_eq!(w.metrics().title_bar.unwrap().end, [WindowButton::Close]);
+        assert_eq!(hwnd.style() & (wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX), wm::WINDOW_STYLE(0));
+        w.set_window_buttons(false, true);
+        assert_eq!(w.metrics().title_bar.unwrap().end, [WindowButton::Maximize, WindowButton::Close]);
+        assert_eq!(hwnd.style() & (wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX), wm::WS_MAXIMIZEBOX);
+        w.set_window_buttons(true, true);
+        assert_eq!(hwnd.style() & (wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX), wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX);
         // Its menu bar is drawn by KompozR (no system caption to hang Windows' under).
         assert_eq!(w.set_menu_bar(Some(&[])), MenuBarShown::Drawn);
         assert!(!hwnd.has_menu());
