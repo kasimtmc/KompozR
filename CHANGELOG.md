@@ -5,6 +5,24 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Each package's own version from 0.7.0, and CI by change (stage 20, updater versioning)
+
+- A release gives a new version only to what changed since the last one, each by its own semantic step; the rest keep
+  theirs (PLAN's versioning principle, applied from 0.7.0). `cargo xtask versions --propose [--base <tag>] [--write]`
+  says which and how: each unit (the core, each library, each crate of no library, kompoz-lsp) changed since the last
+  `v*` tag — its files (not its tests, benches and examples), what it reads of another package's folder, the
+  workspace keys it inherits —, its step from `cargo xtask api`'s and `semver`'s comparison (new public paths: minor;
+  a break: major, Cargo's 0.x rule), the dependents of a break, the core's patch for the set, and the libraries whose
+  `core` no longer takes the core's proposed version; `--write` sets the table through `--set`. A release's tag stays
+  `v<the core's version>`, the set's number: each package's version is in `kompoz-set.txt`, in the catalog's new
+  Version column and in the release's notes.
+- CI runs a change's jobs on branches, pull requests and merges to main (a push to main against main before it, a run
+  by hand by default; `selection=full` by hand before a release); the full CI runs then, on a weekly schedule
+  (Saturday, with the platforms' packages and the JetBrains plugin), on a tag and when the toolchain changes. The
+  toolchain is pinned: `ci.yml`'s `RUST_STABLE` (1.101.0) and `RUST_NIGHTLY` for every job, `release.yml` the same;
+  `cargo xtask affected` runs everything when a pin changes and says so, `affected --check` holds every toolchain
+  step to the pins and one nightly everywhere, and the `changes` job notes a newer stable Rust.
+
 ### The updater's work out of an app's default build; macOS's HTTP and the tests on every system (stage 20, updater CI)
 
 - An app without the updater or kompoz-http builds no cryptography again (kompoz-crypto had come into every app's
