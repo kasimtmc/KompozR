@@ -271,6 +271,15 @@ PreviewImage=/ignored.png
             ),
         );
         assert!(wait_for(&hue_near(0xD32F2F)));
+        // The config deleted: none, told by inotify as a write is (not by looking again a while later); written
+        // again: its picture's.
+        let t0 = Instant::now();
+        std::fs::remove_file(home.join("plasma-org.kde.plasma.desktop-appletsrc")).unwrap();
+        assert!(wait_for(&|| colors.palette().is_none()), "the config deleted");
+        let seen = t0.elapsed();
+        assert!(seen >= Duration::from_millis(250) && seen < Duration::from_secs(3), "{seen:?}");
+        write_config(blue.to_str().unwrap());
+        assert!(wait_for(&hue_near(0x1976D2)));
         // A file that isn't a picture: none.
         let not_a_picture = home.join("not-a-picture.png");
         std::fs::write(&not_a_picture, "not a picture").unwrap();
@@ -287,8 +296,9 @@ PreviewImage=/ignored.png
     /// Yurt's palette (`XDG_CURRENT_DESKTOP` naming Yurt) followed as Kilim writes its palette file, from a scratch
     /// config directory: its yurt/ directory made after the watch started, the file written there (whole, renamed
     /// over: `write_palette_file`) as Kilim writes it — a WebP wallpaper's palette, a chosen color's, KompozR's default,
-    /// none — then broken; and no picture is ever decoded on Yurt (a `gorsel` in kilim.toml beside it changes nothing).
-    /// Another desktop with the same directory reads none of it.
+    /// none — then broken, deleted, moved away, its directory deleted and made again, moved away and another made
+    /// (each told by inotify, in the time a write is); and no picture is ever decoded on Yurt (a `gorsel` in kilim.toml
+    /// beside it changes nothing). Another desktop with the same directory reads none of it.
     pub fn yurt_palette_file_is_followed() {
         let home = std::env::temp_dir().join(format!("kompoz-wallpaper-yurt-tests-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
@@ -372,8 +382,48 @@ PreviewImage=/ignored.png
         }
         write_palette_file(path, Some(&wallpaper)).unwrap();
         assert!(wait_for(&|| colors.wallpaper_palette() == Some(wallpaper)));
+        // Deleted (Kilim gone, or the setting reset): none, told by inotify as a write is (in 3 seconds, not the 30 of
+        // looking again).
+        let t0 = Instant::now();
         std::fs::remove_file(&file).unwrap();
-        // (A file deleted is told by no event this watch hears: looked at again within 30 seconds.)
+        assert!(wait_for(&|| colors.wallpaper_palette().is_none()), "deleted");
+        assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());
+        // Moved away (renamed to another name): none the same way.
+        write_palette_file(path, Some(&wallpaper)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(wallpaper)));
+        let t0 = Instant::now();
+        std::fs::rename(&file, home.join("yurt/kilim-palet.toml.old")).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette().is_none()), "moved away");
+        assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());
+        // Its settings directory deleted whole, then made again and the file written in it: none, then the palette,
+        // each in 3 seconds (the directory watched again once made again).
+        write_palette_file(path, Some(&wallpaper)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(wallpaper)));
+        let t0 = Instant::now();
+        std::fs::remove_dir_all(home.join("yurt")).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette().is_none()), "its directory deleted");
+        assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());
+        std::fs::create_dir(home.join("yurt")).unwrap();
+        std::thread::sleep(Duration::from_millis(700));
+        let t0 = Instant::now();
+        write_palette_file(path, Some(&chosen)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(chosen)), "its directory made again");
+        assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());
+        // Its settings directory moved away, another made where it was: the one moved away no longer read, the new
+        // one's file followed.
+        let moved = home.join("yurt-moved");
+        std::fs::rename(home.join("yurt"), &moved).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette().is_none()), "its directory moved away");
+        std::fs::create_dir(home.join("yurt")).unwrap();
+        std::thread::sleep(Duration::from_millis(700));
+        write_palette_file(path, Some(&default)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(default)), "a new directory where it was");
+        notified.store(0, Ordering::SeqCst);
+        let moved_file = moved.join("kilim-palet.toml");
+        write_palette_file(moved_file.to_str().unwrap(), Some(&wallpaper)).unwrap();
+        std::thread::sleep(Duration::from_millis(1000));
+        assert_eq!(colors.wallpaper_palette(), Some(default), "the moved directory's file isn't read");
+        assert_eq!(notified.load(Ordering::SeqCst), 0);
         drop(colors);
 
         // Another desktop: Yurt's palette file isn't read (no wallpaper of its own there: none).
