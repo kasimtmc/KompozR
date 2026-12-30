@@ -301,10 +301,18 @@ mod tests {
             )
             .unwrap();
         device.set_running(true);
-        std::thread::sleep(std::time::Duration::from_millis(60));
+        // (its thread pulls 10 ms at a time from when it starts: waited for, not slept on — a loaded machine may
+        // start it late, CI's linux job once got none in 60 ms)
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while rec.last().unwrap().pulled_frames < 480 && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
         device.set_running(false);
         let last = rec.last().unwrap();
         assert!(last.pulled_frames >= 480, "{}", last.pulled_frames);
+        // (stopped: it pulls no more)
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        assert_eq!(rec.last().unwrap().pulled_frames, last.pulled_frames);
         assert!(last.samples.iter().all(|&s| s == 0.5));
     }
 }
