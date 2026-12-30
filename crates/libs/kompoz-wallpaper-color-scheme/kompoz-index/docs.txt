@@ -4,6 +4,7 @@ kompoz-docs-index 1.1
 crate	kompoz_wallpaper_color_scheme
 doc	linux	WallpaperColorScheme	new	Starts looking (nothing comes where none is found), for the dark theme or the light one; `notify` is called on its thread as each palette comes.
 param	notify	is called on its thread as each palette comes
+doc	linux		YURT_DEFAULT_WALLPAPER	Yurt's own wallpaper, where Kilim's settings name none that is there (one picture for the light and the dark theme).
 doc	linux	WallpaperOptions	config_home	`$XDG_CONFIG_HOME` (else `~/.config`).
 doc			current_palette	The palettes as the platform's source has them now (none: no watch, no wallpaper).
 doc	linux	WallpaperOptions	desktop	`$XDG_CURRENT_DESKTOP` ("KDE", "GNOME", "ubuntu:GNOME").
@@ -22,6 +23,8 @@ doc			set_dark_theme	The system's theme is dark (or not) now: a wallpaper with a
 doc	linux	WallpaperColorScheme	set_dark_theme	Some wallpapers have a picture for the dark theme (KDE's packages, GNOME's picture-uri-dark).
 doc	palette	PaletteWork	take	The palette, once it was worked out.
 doc	android		wallpaper_palette	The palettes made from the wallpaper's colours (Android's `WallpaperColors`' primary, secondary, tertiary; 0: none): from the first colourful enough to seed one (chroma 5 or more), else Google blue's. None without colours.
+doc	linux		yurt_wallpaper_from_config	Where Yurt's wallpaper is, as `kilim` (the text of Kilim's settings, `$XDG_CONFIG_HOME/yurt/kilim.toml`; empty where there are none) says, as Kilim itself finds it: the picture its `gorsel` names (an absolute path; a TOML string), else `default` (Yurt's own, `YURT_DEFAULT_WALLPAPER`) where the settings name none or the picture they name isn't there; none where the default isn't there either. One picture for the light and the dark theme. `isFile` says whether a path is a file.
+param	isFile	says whether a path is a file
 type		Notify	What a platform's backend tells as the palettes may have changed (called on any thread): the UI thread's watch reads them again.
 type		WallpaperSource	The wallpaper's colors as a platform reads them: started with what it calls as they may have changed.
 type	linux	WallpaperColorScheme	The wallpaper's color scheme: the wallpaper found and followed on a thread of its own, the palettes of its colors picked (what Material 3's wallpaper color schemes are made from).

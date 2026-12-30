@@ -5994,6 +5994,7 @@ catalog	XmlResourceError	kompoz_animation_graphics
 catalog	XmlResources	kompoz_animation_graphics
 catalog	Xyz	kompoz_graphics
 catalog	YCbCrMatrix	kompoz_video
+catalog	YURT_DEFAULT_WALLPAPER	kompoz_wallpaper_color_scheme
 catalog	YUV420	kompoz_graphics
 catalog	Yard	kompoz_material_icons_extended
 catalog	YoutubeSearchedFor	kompoz_material_icons_extended
@@ -14699,6 +14700,7 @@ catalog	ycbcrToRgbConverted	kompoz_video
 catalog	year	kompoz_audio_tags
 catalog	yearRange	kompoz_material3
 catalog	yield	kompoz_coroutines
+catalog	yurtWallpaperFromConfig	kompoz_wallpaper_color_scheme
 catalog	yuv420ToRgba	kompoz_camera
 catalog	yuyvToRgba	kompoz_camera
 catalog	z	kompoz_graphics

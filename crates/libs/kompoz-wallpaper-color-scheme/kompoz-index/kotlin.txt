@@ -6,6 +6,7 @@ item	WallpaperColorScheme	new	Function	linux	WallpaperColorScheme		None	Wallpape
 param	dark_theme	darkTheme	bool	none		0
 param	notify	notify	Arc<dyn Fn() + Send + Sync>	none		0	Fn	0	()		0	0
 param	options	options	WallpaperOptions	none		0
+item	YURT_DEFAULT_WALLPAPER	YURT_DEFAULT_WALLPAPER	Value	linux			None	&str	REACHABLE
 field	configHome	config_home	linux	WallpaperOptions	PathBuf
 item	currentPalette	current_palette	Function				None	Option<DynamicTonalPalette>	REACHABLE
 field	desktop	desktop	linux	WallpaperOptions	String
@@ -41,6 +42,10 @@ param	done	done	impl Fn() + Send + Sync + 'static	none		0	Fn	0	()		0	0
 item	take	take	Method	palette	PaletteWork		Ref	Option<Option<DynamicTonalPalette>>	REACHABLE
 item	wallpaperPalette	wallpaper_palette	Function	android			None	Option<DynamicTonalPalette>	
 param	colors	colors	&[i32]	none		0
+item	yurtWallpaperFromConfig	yurt_wallpaper_from_config	Function	linux			None	Option<String>	REACHABLE
+param	kilim	kilim	&str	none		0
+param	default	default	&str	none		0
+param	is_file	isFile	&dyn Fn(&str) -> bool	none		0	Fn	1	&str	bool		0	0
 deref	AndroidWallpaper	WallpaperSource
 deref	Wallpaper	WallpaperSource
 deref	WallpaperColorScheme	WallpaperSource
@@ -50,6 +55,7 @@ package	PaletteWork
 package	WallpaperColorScheme
 package	WallpaperOptions
 package	WallpaperSource
+package	YURT_DEFAULT_WALLPAPER
 package	currentPalette
 package	darkTheme
 package	findWallpaper
@@ -62,14 +68,17 @@ package	paletteUnlessStopped
 package	setDarkTheme
 package	take
 package	wallpaperPalette
+package	yurtWallpaperFromConfig
 outside	Notify	
 outside	PaletteWork	palette
 outside	WallpaperColorScheme	linux
 outside	WallpaperOptions	linux
 outside	WallpaperSource	
+outside	YURT_DEFAULT_WALLPAPER	linux
 outside	current_palette	
 outside	find_wallpaper	linux
 outside	kde_wallpaper_from_config	linux
 outside	palette_of	palette
 outside	palette_of_bytes	palette
 outside	palette_unless_stopped	palette
+outside	yurt_wallpaper_from_config	linux
