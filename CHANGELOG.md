@@ -5,6 +5,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Small fixes from the 0.6.0 docs sweep and CI (stage 20, updater)
+
+- A library's or a tool's manifest without `core` is told to declare the core it works with as the current core's
+  version (kompoz-api-index's own, the workspace's), no longer a fixed "0.3.0".
+
 ### `kompoz` versioned apart from the core, as Compose's BOM, and the deprecation process enforced (stage 20, updater versioning)
 
 - The umbrella `kompoz` is the tested set: its version is the set's number and the release's tag (`v<kompoz's
