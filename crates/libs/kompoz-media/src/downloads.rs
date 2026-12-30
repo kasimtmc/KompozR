@@ -4,13 +4,13 @@
 //! -smoothstreaming, each as it is linked.)
 //!
 //! (stage 20, H1) The media modules' HTTP client is the core HTTP layer's ([`PlatformHttp`]: libcurl, WinHTTP,
-//! `NSURLSession`, Android's HttpEngine or HttpURLConnection, through `kompoz_platform_sys::http::http_execute`): one
+//! `NSURLSession`, Android's HttpEngine or HttpURLConnection, through `kompoz_net::http::http_execute`): one
 //! client per platform.
 
 #[cfg(not(target_family = "wasm"))]
 use kompoz_media_engine::http::{HttpBodySink, HttpHead, HttpResponse, MediaHttp};
 #[cfg(not(target_family = "wasm"))]
-use kompoz_platform_sys::http::{HttpExchange, HttpRequest, http_collect, http_execute, stopping};
+use kompoz_net::http::{HttpExchange, HttpRequest, http_collect, http_execute, stopping};
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 use std::sync::Arc;
 #[cfg(not(target_family = "wasm"))]
@@ -105,7 +105,7 @@ impl MediaHttp for PlatformHttp {
     fn stream(&self, url: &str, headers: &[(String, String)], sink: &mut dyn HttpBodySink) -> Result<(), String> {
         struct Sink<'s>(&'s mut dyn HttpBodySink);
         impl HttpExchange for Sink<'_> {
-            fn on_head(&mut self, head: &kompoz_platform_sys::http::HttpHead) -> bool {
+            fn on_head(&mut self, head: &kompoz_net::http::HttpHead) -> bool {
                 let final_url = Some(head.final_url.clone());
                 self.0.head(&HttpHead::of_headers(head.status, &head.headers, final_url))
             }
@@ -118,7 +118,7 @@ impl MediaHttp for PlatformHttp {
         }
         let headers = request_headers(headers, None);
         match http_execute(media_request(url, &headers, None), &mut Sink(sink)) {
-            Ok(()) | Err(kompoz_platform_sys::http::HttpError::Cancelled) => Ok(()),
+            Ok(()) | Err(kompoz_net::http::HttpError::Cancelled) => Ok(()),
             Err(why) => Err(why.to_string()),
         }
     }
@@ -165,7 +165,7 @@ mod tests {
         use std::io::{BufRead, BufReader, Write};
         use std::sync::mpsc;
         #[cfg(target_os = "linux")]
-        if kompoz_platform_sys::linux::curl::load().is_err() {
+        if kompoz_net::linux::curl::load().is_err() {
             eprintln!("no libcurl here: not checked");
             return;
         }

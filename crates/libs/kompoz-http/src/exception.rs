@@ -219,10 +219,10 @@ impl From<SerializationException> for HttpException {
     }
 }
 
-impl From<kompoz_platform_sys::http::HttpError> for HttpException {
+impl From<kompoz_net::http::HttpError> for HttpException {
     /// The core layer's failure as Ktor's exception.
-    fn from(e: kompoz_platform_sys::http::HttpError) -> HttpException {
-        use kompoz_platform_sys::http::HttpError;
+    fn from(e: kompoz_net::http::HttpError) -> HttpException {
+        use kompoz_net::http::HttpError;
         match e {
             HttpError::NoClient(why) => HttpException::NoEngine(why),
             HttpError::Insecure(url) => HttpException::InsecureUrl(url),

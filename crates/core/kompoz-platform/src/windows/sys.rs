@@ -7,7 +7,7 @@
 //!
 //! A window's handle ([`Hwnd`]) is a plain value: Win32 checks the handles it is given, so a call on a window gone
 //! fails (and does nothing) rather than touching freed memory. The one module of the platform with `unsafe` code
-//! besides the Vulkan surface's and WinHTTP's: each block says why it holds.
+//! besides the Vulkan surface's: each block says why it holds.
 
 #![allow(unsafe_code)]
 

@@ -1429,7 +1429,7 @@ pub fn gstreamer_available() -> bool {
 /// modules fetch their side files (subtitles) with the images' HTTP client. (stage 20) The media transformer's
 /// exports go through GStreamer too ([`LinuxExport`]).
 pub fn install_media_engine() {
-    set_media_http_client(Some(kompoz_platform_sys::http::http_get));
+    set_media_http_client(Some(kompoz_net::http::http_get));
     kompoz_media_engine::export::set_export_platform(Some(Arc::new(LinuxExport)));
     // (stage 17 V6a) The downloads, fetched with libcurl (the adaptive streams' formats — variants, events — are their
     // libraries', registered as they are linked).

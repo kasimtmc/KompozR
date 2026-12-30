@@ -12,7 +12,7 @@ use crate::request::{CancelToken, HttpRequestData, LocalBoxFuture, ProgressListe
 use crate::response::{HttpProtocolVersion, HttpResponseData};
 use crate::status::HttpStatusCode;
 use crate::url::Url;
-use kompoz_platform_sys::http::{self as core, HttpExchange, HttpHead, HttpRequestBody};
+use kompoz_net::http::{self as core, HttpExchange, HttpHead, HttpRequestBody};
 use std::io::Read;
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};

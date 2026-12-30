@@ -1,8 +1,9 @@
-package dev.kompozr
+package dev.kompozr.net
 
 import android.os.Build
 import android.os.ext.SdkExtensions
 import android.util.Log
+import dev.kompozr.KompozRuntime
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -22,7 +23,7 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLException
 
 /**
- * The core HTTP layer's client on Android (kompoz-platform-sys's `android::http`): each exchange a handle, one hop
+ * The core HTTP layer's client on Android (kompoz-net's `android::http`): each exchange a handle, one hop
  * (redirects are followed by the Rust side's rules, never here), run on Cronet's `HttpEngine` where the system has
  * it ([KompozHttpEngine]: Android 14, or an older one whose system extensions are of S's 7th version on), on
  * HttpURLConnection where it doesn't. Its request comes as bytes ([open]), its body in parts ([write]: an empty part
@@ -163,7 +164,7 @@ internal object KompozHttp {
         val exchange = Exchange(parse(request))
         val handle = nextHandle.getAndIncrement()
         exchanges[handle] = exchange
-        val engine = KompozContent.context?.takeIf { hasEngine }
+        val engine = KompozRuntime.applicationContext?.takeIf { hasEngine }
         if (engine != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             KompozHttpEngine.start(engine, exchange)
         } else {

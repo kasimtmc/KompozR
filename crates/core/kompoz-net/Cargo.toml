@@ -1,0 +1,65 @@
+[package]
+name = "kompoz-net"
+description = "KompozR's core HTTP layer and WebSockets over each platform's own client — libcurl (Linux), WinHTTP (Windows), NSURLSession (macOS), Cronet's HttpEngine or HttpURLConnection and an SSLSocket (Android: KompozHttp and KompozWebSocket) —, redirects by KompozR's own rules, RFC 6455's framing where a platform has none, and the image loader's client: built only into an app that fetches (kompoz-http, network images, the media libraries)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "core"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.net"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+# The Kotlin half on Android (KompozHttp, KompozHttpEngine, KompozWebSocket): a module of its own beside the crate,
+# so that an app that fetches nothing carries none of it; an app's Gradle project includes it as `:kompoz-net`.
+
+# (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
+# `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
+[[package.metadata.kompoz.system]]
+name = "libcurl"
+platforms = ["linux"]
+files = ["libcurl.so.4", "libcurl-gnutls.so.4"]
+required = false
+note = "the HTTP client's (libcurl 4's ABI); without it a request fails saying so"
+
+[lints]
+workspace = true
+
+[features]
+# (stage 20) The core's WebSockets (`websocket`: `ws_connect` over libcurl's, WinHTTP's, NSURLSession's, KompozR's
+# own framing; KompozWebSocket on Android): kompoz-http's, which enables it; an app without it builds neither the
+# WebSockets nor their cryptography.
+websocket = ["dep:kompoz-crypto", "dep:libc"]
+
+[dependencies]
+# (the log, the app's identity; dlopen, poll, JNI and the process's VM, the Win32 helpers; the libraries' registry,
+# which this crate registers in: the image loader's client given to the core, KompozHttp found as the library loads)
+kompoz-platform-sys = { path = "../kompoz-platform-sys", version = "0.6.0" }
+# (feature websocket: the handshake's SHA-1 and base64, its key's and its masks' randomness)
+kompoz-crypto = { path = "../kompoz-crypto", version = "0.6.0", features = ["random"], optional = true }
+
+# (Linux, feature websocket: libcurl's raw connection shut down as a WebSocket is aborted)
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { version = "0.2", optional = true }
+
+# (Windows: WinHTTP, its requests and its WebSockets)
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = ["Win32_Foundation", "Win32_Networking_WinHttp"]
+
+# (macOS: NSURLSession, whose delegate's completion handlers are blocks, and its WebSocket tasks)
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+
+[dev-dependencies]
+# (the WebSockets' tests)
+kompoz-net = { path = ".", features = ["websocket"] }

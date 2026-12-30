@@ -7,7 +7,7 @@
 
 #![allow(unsafe_code)]
 
-use crate::linux::sys::Library;
+use kompoz_platform_sys::linux::sys::Library;
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_long, c_uint, c_void};
 use std::sync::OnceLock;
 

@@ -31,13 +31,9 @@ unsafe impl Sync for Content {}
 
 static CONTENT: OnceLock<Content> = OnceLock::new();
 
-/// KompozContent's methods found (the platform's `JNI_OnLoad`, on the UI thread), and KompozHttp's (the HTTP
-/// layer's, [`http::load`](super::http::load)) and KompozWebSocket's ([`websocket::load`](super::websocket::load)):
-/// whether KompozContent's are there (logged if not: no `content://`).
+/// KompozContent's methods found (the platform's `JNI_OnLoad`, on the UI thread): whether they are there (logged if
+/// not: no `content://`).
 pub fn load(env: &Env<'_>) -> bool {
-    super::http::load(env);
-    #[cfg(feature = "websocket")]
-    super::websocket::load(env);
     let found = (|| {
         let class = env.find_class(c"dev/kompozr/KompozContent")?;
         let m = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.static_method(&class, name, signature);

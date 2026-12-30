@@ -21,7 +21,7 @@ import dev.kompozr.KompozRuntime
  * `content://` URI opened as a file descriptor (an "open with" from a gallery or a file manager) and the audio focus —
  * asked for as a session plays, as its interruption mode says — with the interruptions it brings (focus lost, ducking,
  * headphones unplugged) told to the session ([nativeInterruption]). (Its http(s) media are read through the core HTTP
- * layer since stage 20: KompozHttp, kompoz-platform's.) Called from the sessions' threads (attached to the VM) and the
+ * layer since stage 20: KompozHttp, kompoz-net's.) Called from the sessions' threads (attached to the VM) and the
  * UI thread.
  */
 internal object KompozMediaCodecSupport {

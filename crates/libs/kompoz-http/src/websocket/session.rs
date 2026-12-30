@@ -202,13 +202,13 @@ impl fmt::Debug for DefaultClientWebSocketSession {
 
 /// Whether `reason` can be sent in a close frame (RFC 6455 §7.4).
 pub(crate) fn check_close(reason: &CloseReason) -> Result<(), HttpException> {
-    if !kompoz_platform_sys::websocket::frame::is_valid_close_code(reason.code) {
+    if !kompoz_net::websocket::frame::is_valid_close_code(reason.code) {
         return Err(HttpException::IllegalArgument(format!("{} isn't a close code that can be sent", reason.code)));
     }
-    if reason.message.len() > kompoz_platform_sys::websocket::frame::MAX_CLOSE_REASON {
+    if reason.message.len() > kompoz_net::websocket::frame::MAX_CLOSE_REASON {
         return Err(HttpException::IllegalArgument(format!(
             "a close reason over {} bytes",
-            kompoz_platform_sys::websocket::frame::MAX_CLOSE_REASON
+            kompoz_net::websocket::frame::MAX_CLOSE_REASON
         )));
     }
     Ok(())

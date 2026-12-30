@@ -11,8 +11,8 @@
 //! the activity's surface, frames and lifecycle; its input's decoding built on every target).
 //!
 //! The system's own layers that the KompozR libraries' backends share with these platforms — the log and the app's
-//! identity, the HTTP client, the kernel's facilities, D-Bus, libcurl, Win32's and WinHTTP's helpers, macOS's run
-//! loop, JNI and the NDK — are kompoz-platform-sys's, re-exported here at their places (`system`, `unix::sys`,
+//! identity, the image loader's HTTP client, the kernel's facilities, D-Bus, Win32's helpers, macOS's run loop, JNI and
+//! the NDK — are kompoz-platform-sys's, re-exported here at their places (`system`, `unix::sys`,
 //! `linux::dbus`, `android::jni`, …), as is the libraries' link-time registry ([`library`](mod@library), [`link_libraries!`]).
 //!
 //! `unsafe` code is confined to `windows::sys` and the FFI modules (`linux::xkb`'s, `linux::wayland`'s `ffi` and

@@ -6,7 +6,7 @@
 
 #![cfg(any(target_os = "linux", windows, target_os = "macos"))]
 
-use kompoz_platform_sys::http::{
+use kompoz_net::http::{
     HttpError, HttpExchange, HttpHead, HttpMethod, HttpRequest, HttpRequestBody, HttpVersion, http_collect,
     http_execute,
 };
@@ -269,7 +269,7 @@ fn run(request: HttpRequest<'_>) -> (Result<(), HttpError>, Record) {
 
 fn client_available() -> bool {
     #[cfg(target_os = "linux")]
-    if let Err(why) = kompoz_platform_sys::linux::curl::load() {
+    if let Err(why) = kompoz_net::linux::curl::load() {
         assert!(
             std::env::var("KOMPOZ_CURL_REQUIRED").as_deref() != Ok("1"),
             "KOMPOZ_CURL_REQUIRED=1 but libcurl can't be loaded: {why}"

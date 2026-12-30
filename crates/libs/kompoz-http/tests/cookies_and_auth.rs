@@ -551,7 +551,7 @@ fn serve(seen: Arc<Mutex<Vec<(String, Option<String>)>>>, answer: fn(&str) -> St
 }
 
 fn the_platforms_jars_are_off() {
-    if kompoz_platform_sys::http::platform_http_features().unavailable.is_some() {
+    if kompoz_net::http::platform_http_features().unavailable.is_some() {
         eprintln!("no HTTP client in the core on this machine: the platform engine's part skipped");
         return;
     }

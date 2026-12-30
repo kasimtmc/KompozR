@@ -1,5 +1,5 @@
 //! KompozArtworkProvider's downloads (stage 20): a URL's artwork fetched through the core HTTP layer
-//! (`kompoz_platform_sys::http`: Cronet's `HttpEngine` where the system has it, else HttpURLConnection, the core's
+//! (`kompoz_net::http`: Cronet's `HttpEngine` where the system has it, else HttpURLConnection, the core's
 //! redirect rules), as the media modules' and the image loader's are — no HTTP client of the provider's own. Plain
 //! HTTP is allowed (an artwork's URL is the app's, as a media's is); the app's cleartext permission still applies.
 //!
@@ -9,7 +9,7 @@ use super::VM;
 use super::guard;
 use super::jni::{Env, JNIEnv, JObject, native};
 use super::log_line;
-use kompoz_platform_sys::http::{HttpError, HttpExchange, HttpHead, HttpRequest, http_execute, stopping};
+use kompoz_net::http::{HttpError, HttpExchange, HttpHead, HttpRequest, http_execute, stopping};
 use std::ffi::c_void;
 use std::fs::File;
 use std::io::Write;

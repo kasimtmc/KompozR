@@ -18,7 +18,7 @@ workspace = true
 # generate`); an app only verifies.
 sign = ["random"]
 # The system's cryptographic randomness (getrandom, SecRandomCopyBytes, BCryptGenRandom): signing's keys, and the
-# WebSocket handshake's key and frame masks (kompoz-platform-sys's `websocket`).
+# WebSocket handshake's key and frame masks (kompoz-net's `websocket`).
 random = []
 
 [dependencies]

@@ -68,6 +68,9 @@ kompoz-gpu = { path = "../../core/kompoz-gpu", version = "0.6.0" }
 kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.6.0" }
 kompoz-platform = { path = "../../core/kompoz-platform", version = "0.6.0", default-features = false, features = ["platform"] }
 kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0", features = ["media-foundation"] }
+# (the core HTTP layer: the players' side files, downloads and range requests, Windows' proxy, Android's MediaCodec
+# source)
+kompoz-net = { path = "../../core/kompoz-net", version = "0.6.0" }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
 kompoz-ui = { path = "../../core/kompoz-ui", version = "0.6.0" }
 kompoz-video = { path = "../kompoz-video", version = "0.6.0" }

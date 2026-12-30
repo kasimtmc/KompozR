@@ -446,7 +446,7 @@ fn the_platform_engine_against_a_local_server() {
     use std::net::TcpListener;
     use std::sync::mpsc;
 
-    if kompoz_platform_sys::http::platform_http_features().unavailable.is_some() {
+    if kompoz_net::http::platform_http_features().unavailable.is_some() {
         eprintln!("no HTTP client in the core on this machine: the platform engine's part skipped");
         return;
     }

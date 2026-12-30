@@ -12,13 +12,13 @@
 use super::ffi::{self, Easy, HeaderList, OffT, Ptr, WriteFn, WsFrame, WsFunctions, XferInfoFn};
 use crate::http::head::{HeaderLines, make_head, status_line};
 use crate::http::url::Url;
-use crate::unix::sys::{PollFd, poll};
 use crate::websocket::frame::{self, Assembler, Frame, Opcode, Violation, codes};
 use crate::websocket::framed::{self, Framed, Stream};
 use crate::websocket::{
     CLOSE_WAIT, ConnectClock, PingDue, Pings, TICK, Transport, WsClientKind, WsConnection, WsError, WsEvent, WsMessage,
     WsRequest, handshake,
 };
+use kompoz_platform_sys::unix::sys::{PollFd, poll};
 use std::ffi::{CStr, CString, c_char, c_int, c_long, c_uint, c_void};
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};

@@ -79,6 +79,7 @@ crate	kompoz-mpv	0.6.0	library	mpv	0.6.0
 crate	kompoz-navigation	0.6.0	library	navigation	0.6.0
 crate	kompoz-navigation3	0.6.0	library	navigation3	0.6.0
 crate	kompoz-navigationevent	0.6.0	core	-	-
+crate	kompoz-net	0.6.0	core	-	-
 crate	kompoz-notifications	0.6.0	library	notifications	0.6.0
 crate	kompoz-opus	0.6.0	library	-	0.6.0
 crate	kompoz-pdf	0.6.0	library	pdf	0.6.0
@@ -129,6 +130,7 @@ android	kompoz-media-exoplayer	android	dev.kompozr.media.exoplayer	29	36	3	andro
 android	kompoz-media-hls	android	dev.kompozr.media.hls	29	36	1	androidx.media3:media3-exoplayer-hls:1.11.1
 android	kompoz-media-session	android	dev.kompozr.media.session	29	36	2	androidx.media3:media3-exoplayer:1.11.1	androidx.media3:media3-session:1.11.1
 android	kompoz-media-smoothstreaming	android	dev.kompozr.media.smoothstreaming	29	36	1	androidx.media3:media3-exoplayer-smoothstreaming:1.11.1
+android	kompoz-net	android	dev.kompozr.net	29	36	0
 android	kompoz-notifications	android	dev.kompozr.notifications	29	36	0
 android	kompoz-pdf	android	dev.kompozr.pdf	29	36	0
 android	kompoz-pip	android	dev.kompozr.pip	29	36	0
@@ -157,10 +159,10 @@ system	kompoz-gpu-gles	OpenGL ES	-	1	2	linux	android	2	libEGL.so.1	libGLESv2.so.
 system	kompoz-media	GStreamer	>=1.22	0	1	linux	6	libgstreamer-1.0.so.0	libgstapp-1.0.so.0	libgstaudio-1.0.so.0	libgstvideo-1.0.so.0	libgstpbutils-1.0.so.0	libgstallocators-1.0.so.0	playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation; the media transformer's exports: an H.264 or HEVC encoder (x264 of -ugly, x265, or a hardware one) and an AAC or Opus encoder (gst-libav's avenc_aac, fdk-aac)
 system	kompoz-media	CUDA	-	0	1	linux	2	libcuda.so.1	libgstcuda-1.0.so.0	NVIDIA's driver's CUDA and gst-plugins-bad's CUDA library: NVIDIA's decoders' frames copied inside the GPU where the renderer draws on that GPU; without them they come in memory
 system	kompoz-mpv	libmpv	>=0.35	0	3	linux	windows	macos	4	libmpv.so.2	libmpv-2.dll	mpv-2.dll	libmpv.2.dylib	mpv's client API 2.x; without it MpvPlayerState says why it is unavailable
+system	kompoz-net	libcurl	-	0	1	linux	2	libcurl.so.4	libcurl-gnutls.so.4	the HTTP client's (libcurl 4's ABI); without it a request fails saying so
 system	kompoz-pdf	PDFium	-	0	3	linux	windows	macos	3	libpdfium.so	pdfium.dll	libpdfium.dylib	Chrome's PDF engine (its C API, fpdfview.h): the system's, the app's own beside its program, or KOMPOZ_PDFIUM_LIBRARY's; without it or Poppler, PdfRenderer::open says PDF rendering is unavailable
 system	kompoz-pdf	Poppler GLib	>=0.18	0	3	linux	windows	macos	6	libpoppler-glib.so.8	libcairo.so.2	libgobject-2.0.so.0	libglib-2.0.so.0	libpoppler-glib-8.dll	libpoppler-glib.8.dylib	Poppler's GLib API drawing into cairo (Debian/Ubuntu: libpoppler-glib8; Fedora: poppler-glib; Arch: poppler-glib): used where PDFium isn't there
 system	kompoz-platform	Wayland	-	0	1	linux	3	libwayland-client.so.0	libwayland-cursor.so.0	libxkbcommon.so.0	the Wayland session's window system; X11 where there is none
 system	kompoz-platform	X11	-	0	1	linux	8	libX11.so.6	libX11-xcb.so.1	libXcursor.so.1	libXi.so.6	libXrandr.so.2	libXfixes.so.3	libXext.so.6	libxkbcommon-x11.so.0	the X11 session's window system (Xlib, XInput 2, RandR); one of Wayland and X11 is needed
-system	kompoz-platform-sys	libcurl	-	0	1	linux	2	libcurl.so.4	libcurl-gnutls.so.4	the HTTP client's (libcurl 4's ABI); without it a request fails saying so
 system	kompoz-webview	WPE WebKit	>=2.50, <3	0	1	linux	1	libWPEWebKit-2.0.so.1	its platform API (2.5x's class sizes, checked as it loads)
 system	kompoz-webview	WebView2 runtime	-	0	1	windows	1	EmbeddedBrowserWebView.dll	Edge's WebView2 runtime, installed or the app's fixed version; WebView2Loader.dll beside the app optional

@@ -1,19 +1,19 @@
-//! [`ws_connect`](crate::websocket::ws_connect) on Android: KompozWebSocket (a Kotlin class of the core's Gradle
-//! module) opens the connection — the system's proxy for the URL (`ProxySelector`: an HTTP proxy's `CONNECT` tunnel,
-//! or SOCKS), TLS by the system's `SSLSocket` (the app's network security config's trust, the host's name checked,
-//! SNI, ALPN's `http/1.1`), a cleartext `ws://` only where that config permits it — and KompozR's own framing
-//! ([`framed`](crate::websocket::framed)) runs over it: the upgrade, the frames, the pings and the close are this
-//! side's, as on libcurl's raw connection. Neither `HttpEngine` nor HttpURLConnection has a WebSocket.
+//! [`ws_connect`](crate::websocket::ws_connect) on Android: KompozWebSocket (a Kotlin class of this crate's Gradle
+//! module, `:kompoz-net`) opens the connection — the system's proxy for the URL (`ProxySelector`: an HTTP proxy's
+//! `CONNECT` tunnel, or SOCKS), TLS by the system's `SSLSocket` (the app's network security config's trust, the host's
+//! name checked, SNI, ALPN's `http/1.1`), a cleartext `ws://` only where that config permits it — and KompozR's own
+//! framing ([`framed`](crate::websocket::framed)) runs over it: the upgrade, the frames, the pings and the close are
+//! this side's, as on libcurl's raw connection. Neither `HttpEngine` nor HttpURLConnection has a WebSocket.
 //!
 //! The connection is a handle: its open is waited for a second at a time (cancel and the connect's deadline asked
 //! between), its bytes read by a thread of its own on the Kotlin side and taken here with a wait, written whole;
 //! closing the handle ends a read or write waiting on it at once.
 
-use super::jni::{Env, Global, MethodId, jvalue};
-use super::thread_env;
 use crate::http::url::Url;
 use crate::websocket::framed::{self, Framed, Stream};
 use crate::websocket::{ConnectClock, WsClientKind, WsConnection, WsError, WsRequest};
+use kompoz_platform_sys::android::jni::{Env, Global, MethodId, jvalue};
+use kompoz_platform_sys::android::thread_env;
 use std::io;
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -38,11 +38,11 @@ unsafe impl Sync for Socket {}
 
 static SOCKET: OnceLock<Socket> = OnceLock::new();
 
-/// KompozWebSocket's methods found (the platform's `JNI_OnLoad`, on the UI thread: a worker thread's class loader
-/// can't see the app's classes): whether they are there (logged if not: no WebSockets).
+/// KompozWebSocket's methods found (this library's JNI hook in the platform's `JNI_OnLoad`, on the UI thread: a worker
+/// thread's class loader can't see the app's classes): whether they are there (logged if not: no WebSockets).
 pub fn load(env: &Env<'_>) -> bool {
     let found = (|| {
-        let class = env.find_class(c"dev/kompozr/KompozWebSocket")?;
+        let class = env.find_class(c"dev/kompozr/net/KompozWebSocket")?;
         let m = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.static_method(&class, name, signature);
         Some(Socket {
             open: m(c"open", c"(Ljava/lang/String;IZI)J")?,
@@ -54,7 +54,7 @@ pub fn load(env: &Env<'_>) -> bool {
         })
     })();
     let Some(socket) = found else {
-        super::log_error("kompoz: KompozWebSocket's methods aren't there: no WebSockets");
+        kompoz_platform_sys::android::log_error("kompoz: KompozWebSocket's methods aren't there: no WebSockets");
         return false;
     };
     let _ = SOCKET.set(socket);
@@ -150,7 +150,7 @@ pub(crate) fn connect(
     url: &Url,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<WsConnection, WsError> {
-    let none = || WsError::NoClient("KompozWebSocket isn't there (the core's Gradle module)".into());
+    let none = || WsError::NoClient("KompozWebSocket isn't there (kompoz-net's Gradle module, :kompoz-net)".into());
     let socket = SOCKET.get().ok_or_else(none)?;
     let env = thread_env().ok_or_else(none)?;
     let clock = ConnectClock::of(request);

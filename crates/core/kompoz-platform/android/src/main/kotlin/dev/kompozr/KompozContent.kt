@@ -13,9 +13,9 @@ import java.io.InputStream
 import java.nio.IntBuffer
 
 /**
- * What a KompozR app reads from other apps (its HTTP is [KompozHttp]'s): a `content://` URI's bytes (or its file
- * descriptor) through the ContentResolver, another app's content provider's method called ([callProvider]), and the
- * pictures our decoders lack (HEIF, AVIF) decoded by BitmapFactory. Called from the app's worker threads (the image
+ * What a KompozR app reads from other apps (its HTTP is kompoz-net's KompozHttp): a `content://` URI's bytes (or its
+ * file descriptor) through the ContentResolver, another app's content provider's method called ([callProvider]), and
+ * the pictures our decoders lack (HEIF, AVIF) decoded by BitmapFactory. Called from the app's worker threads (the image
  * loader's), attached to the VM; the app's context is the application's, kept as the first activity is created.
  */
 internal object KompozContent {

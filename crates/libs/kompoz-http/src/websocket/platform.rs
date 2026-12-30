@@ -12,7 +12,7 @@ use crate::headers::{HeadersBuilder, HttpHeaders};
 use crate::request::{HttpRequestData, LocalBoxFuture};
 use crate::response::{HttpProtocolVersion, HttpResponseData};
 use crate::status::HttpStatusCode;
-use kompoz_platform_sys::websocket::{self as core, WsConnection, WsError, WsEvent, WsMessage};
+use kompoz_net::websocket::{self as core, WsConnection, WsError, WsEvent, WsMessage};
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
 use std::time::SystemTime;

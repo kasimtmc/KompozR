@@ -1,9 +1,9 @@
-//! The core HTTP layer on Android: KompozHttp (a Kotlin class of the core's Gradle module) runs each hop on Cronet's
-//! `HttpEngine` where the system has it (Android 14, or an older Android whose system extensions are of S's 7th
-//! version on: `SdkExtensions`), on HttpURLConnection where it doesn't. Its exchange is a handle: the request crosses
-//! JNI as bytes ([`wire_request`]), its body is written in parts, and what comes back (upload progress, the head, the
-//! body's parts, the end, a failure) is waited for an event at a time, a second at most, so that cancel and the
-//! exchange's deadlines are asked about once a second (closing the handle ends the exchange at once). Redirects are
+//! The core HTTP layer on Android: KompozHttp (a Kotlin class of this crate's Gradle module, `:kompoz-net`) runs each
+//! hop on Cronet's `HttpEngine` where the system has it (Android 14, or an older Android whose system extensions are of
+//! S's 7th version on: `SdkExtensions`), on HttpURLConnection where it doesn't. Its exchange is a handle: the request
+//! crosses JNI as bytes ([`wire_request`]), its body is written in parts, and what comes back (upload progress, the
+//! head, the body's parts, the end, a failure) is waited for an event at a time, a second at most, so that cancel and
+//! the exchange's deadlines are asked about once a second (closing the handle ends the exchange at once). Redirects are
 //! followed by the core's [`redirect`](crate::http::redirect) rules, never by the client; neither keeps cookies
 //! (HttpURLConnection has no cookie handler unless the app sets one for the whole process: `CookieHandler.setDefault`
 //! is the app's choice, and then it applies) and neither caches.
@@ -13,12 +13,12 @@
 //! has no timeouts of its own: those of a request are this side's (no answer within `connect_timeout`, nothing within
 //! `socket_timeout`).
 
-use super::jni::{Env, Global, MethodId, jvalue};
-use super::thread_env;
 use crate::http::{
     Deadlines, HttpClientKind, HttpError, HttpExchange, HttpFeatures, HttpHead, HttpMethod, HttpRequest,
     HttpRequestBody, HttpVersion, redirect, url,
 };
+use kompoz_platform_sys::android::jni::{Env, Global, MethodId, jvalue};
+use kompoz_platform_sys::android::thread_env;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
@@ -42,11 +42,11 @@ unsafe impl Sync for Http {}
 
 static HTTP: OnceLock<Http> = OnceLock::new();
 
-/// KompozHttp's methods found (the platform's `JNI_OnLoad`, on the UI thread: a worker thread's class loader can't
-/// see the app's classes): whether they are there (logged if not: no HTTP).
+/// KompozHttp's methods found (this library's JNI hook in the platform's `JNI_OnLoad`, on the UI thread: a worker
+/// thread's class loader can't see the app's classes): whether they are there (logged if not: no HTTP).
 pub fn load(env: &Env<'_>) -> bool {
     let found = (|| {
-        let class = env.find_class(c"dev/kompozr/KompozHttp")?;
+        let class = env.find_class(c"dev/kompozr/net/KompozHttp")?;
         let m = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.static_method(&class, name, signature);
         Some(Http {
             open: m(c"open", c"([B)J")?,
@@ -58,7 +58,7 @@ pub fn load(env: &Env<'_>) -> bool {
         })
     })();
     let Some(http) = found else {
-        super::log_error("kompoz: KompozHttp's methods aren't there: no HTTP");
+        kompoz_platform_sys::android::log_error("kompoz: KompozHttp's methods aren't there: no HTTP");
         return false;
     };
     let _ = HTTP.set(http);
@@ -226,7 +226,7 @@ enum Waited {
 impl Hop {
     /// Sent (its body still to write): KompozHttp's exchange of it.
     fn open(request: &HttpRequest<'_>) -> Result<Hop, HttpError> {
-        let none = || HttpError::NoClient("KompozHttp isn't there (the core's Gradle module)".into());
+        let none = || HttpError::NoClient("KompozHttp isn't there (kompoz-net's Gradle module, :kompoz-net)".into());
         let http = HTTP.get().ok_or_else(none)?;
         let env = thread_env().ok_or_else(none)?;
         let wire = env.new_bytes(&wire_request(request)).ok_or_else(none)?;
@@ -538,7 +538,7 @@ pub fn features() -> HttpFeatures {
                     http3: *http3 != 0,
                     unavailable: None,
                 },
-                _ => HttpFeatures::none("KompozHttp isn't there (the core's Gradle module)"),
+                _ => HttpFeatures::none("KompozHttp isn't there (kompoz-net's Gradle module, :kompoz-net)"),
             }
         })
         .clone()

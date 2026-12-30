@@ -657,12 +657,12 @@ struct HttpSource {
     url: String,
     pos: u64,
     /// The answer being read (the core HTTP layer's, through WinHTTP) and the position its body is at.
-    open: Option<(kompoz_platform_sys::windows::http::Response, u64)>,
+    open: Option<(kompoz_net::windows::http::Response, u64)>,
 }
 
 impl std::io::Read for HttpSource {
     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        let failed = |e: kompoz_platform_sys::http::HttpError| std::io::Error::other(e.to_string());
+        let failed = |e: kompoz_net::http::HttpError| std::io::Error::other(e.to_string());
         loop {
             let pos = self.pos;
             if matches!(&self.open, Some((_, at)) if *at > pos || pos - *at > HTTP_SKIP) {
@@ -673,12 +673,12 @@ impl std::io::Read for HttpSource {
                     ("Range".to_string(), format!("bytes={}-", self.pos)),
                     ("Accept-Encoding".to_string(), "identity".to_string()),
                 ];
-                let mut request = kompoz_platform_sys::http::HttpRequest::get(&self.url);
+                let mut request = kompoz_net::http::HttpRequest::get(&self.url);
                 request.headers = &headers;
                 request.https_only = false;
                 request.connect_timeout = Some(Duration::from_secs(15));
                 request.socket_timeout = Some(Duration::from_secs(20));
-                let request = kompoz_platform_sys::windows::http::open(request).map_err(failed)?;
+                let request = kompoz_net::windows::http::open(request).map_err(failed)?;
                 let at = match request.head.status {
                     206 => self.pos,
                     200 => 0,
@@ -1545,7 +1545,7 @@ fn source_facts(url: &str) -> Option<SourceFacts> {
 /// an error saying so where it isn't installed; `KOMPOZ_MEDIA=0` turns playback off. The media modules fetch their
 /// side files (subtitles) with the images' HTTP client.
 pub fn install_media_engine() {
-    set_media_http_client(Some(kompoz_platform_sys::http::http_get));
+    set_media_http_client(Some(kompoz_net::http::http_get));
     // (stage 17 V6a) The downloads, fetched with WinHTTP (the adaptive streams' formats — variants, events — are
     // their libraries', registered as they are linked).
     crate::downloads::install_desktop_downloads(Arc::new(crate::downloads::PlatformHttp));

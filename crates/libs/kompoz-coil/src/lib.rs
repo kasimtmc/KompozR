@@ -9,7 +9,9 @@
 //! kompoz-platform's decoders, scaled down as they decode, downloads in its disk cache), behind a memory cache of
 //! what was loaded (by model, the biggest so far, 64 MB): an image of the model already there is
 //! shown while a bigger one loads, and until a file changed since is loaded again. Animated GIFs and WebPs are played
-//! (coil-gif's part: [`AnimatedImagePainter`]).
+//! (coil-gif's part: [`AnimatedImagePainter`]). An http(s) model is fetched through the core HTTP layer, kompoz-net,
+//! which this library brings into the app (as Coil's network module brings its fetcher): an app without network
+//! images builds none of it.
 //!
 //! ```ignore
 //! AsyncImage("https://example.com/photo.jpg", Some("Photo".into()), modifier = Modifier.size(100.dp()),
@@ -17,6 +19,11 @@
 //! ```
 
 #![allow(non_snake_case, non_upper_case_globals)]
+
+// (the core HTTP layer linked with this library, so that its registration gives the image loader its client: nothing
+// of kompoz-net is named here otherwise)
+#[cfg(not(target_family = "wasm"))]
+kompoz_platform_sys::link_libraries!(kompoz_net);
 
 pub mod animated;
 pub mod compose;

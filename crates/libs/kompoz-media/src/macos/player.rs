@@ -1919,7 +1919,7 @@ fn av_decode_frame(
 /// `KOMPOZ_MEDIA=0` turns playback off (every open failing with an error saying so). The media modules fetch their
 /// side files (subtitles) with the images' HTTP client.
 pub fn install_media_engine() {
-    set_media_http_client(Some(kompoz_platform_sys::http::http_get));
+    set_media_http_client(Some(kompoz_net::http::http_get));
     // (stage 17 V6a) The downloads, fetched with NSURLSession (the adaptive streams' formats, which the bridge reads
     // DASH and Smooth Streaming with, are their libraries', registered as they are linked).
     crate::downloads::install_desktop_downloads(Arc::new(crate::downloads::PlatformHttp));

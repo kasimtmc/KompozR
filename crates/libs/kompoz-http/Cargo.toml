@@ -32,8 +32,10 @@ kompoz-datastore = { path = "../kompoz-datastore", version = "0.6.0", optional =
 # (the coroutines' clock: HttpRequestRetry's delays and the request timeout of engines that don't keep it, on the
 # dispatcher's time — a test's virtual one)
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
-# (the core HTTP layer, `http_execute`: the platform's engine; its WebSockets, `ws_connect`; the log, Logging's)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0", features = ["websocket"] }
+# (the core HTTP layer, `http_execute`: the platform's engine; its WebSockets, `ws_connect`)
+kompoz-net = { path = "../../core/kompoz-net", version = "0.6.0", features = ["websocket"] }
+# (the log, Logging's; the libraries' registry)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
 # (Kotlin's exceptions the Kotlin syntax throws: Ktor's)
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
 # (ContentNegotiation's JSON: kotlinx.serialization's, `body::<T>()` and `set_body(value)` of `#[derive(Serializable)]`

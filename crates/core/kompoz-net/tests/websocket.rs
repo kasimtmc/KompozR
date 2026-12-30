@@ -8,8 +8,8 @@
 
 #![cfg(any(target_os = "linux", windows, target_os = "macos"))]
 
-use kompoz_platform_sys::websocket::frame::{self, Decoder, Opcode, Role, codes};
-use kompoz_platform_sys::websocket::{
+use kompoz_net::websocket::frame::{self, Decoder, Opcode, Role, codes};
+use kompoz_net::websocket::{
     WsClientKind, WsClose, WsConnection, WsError, WsEvent, WsMessage, WsRequest, handshake, ws_connect,
 };
 use std::io::{Read, Write};
@@ -463,7 +463,7 @@ fn websockets_through_the_platforms_client() {
     let server = Server::start();
     #[cfg(target_os = "linux")]
     {
-        use kompoz_platform_sys::linux::curl;
+        use kompoz_net::linux::curl;
         if let Err(why) = curl::load() {
             assert!(
                 std::env::var("KOMPOZ_CURL_REQUIRED").as_deref() != Ok("1"),

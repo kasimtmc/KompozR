@@ -8,11 +8,26 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 ### The updater's work out of an app's default build; macOS's HTTP and the tests on every system (stage 20, updater CI)
 
 - An app without the updater or kompoz-http builds no cryptography again (kompoz-crypto had come into every app's
-  build, 107 crates for the counter): the core's WebSockets are kompoz-platform-sys's feature `websocket`
-  (kompoz-http's), and kompoz-api-index's SHA-256 and signify (`bridges`, `manifest::signify_public_key`, the
+  build, 107 crates for the counter): the core's WebSockets are a feature, `websocket` (now kompoz-net's, below;
+  kompoz-http enables it), and kompoz-api-index's SHA-256 and signify (`bridges`, `manifest::signify_public_key`, the
   deprecated `sha256`) its feature `crypto` — the xtask's, the kompoz tool's, and the macros' where an app has the
   updater (kompoz-macros' `updates`, which the umbrella's `updater` and kompoz-updater turn on). kompoz-updater builds
   kompoz-archive only where it unpacks one (Linux, Windows, macOS).
+- The core HTTP layer and the WebSockets are a core crate of their own, `kompoz-net`, which only an app that fetches
+  builds and ships: they were in kompoz-platform-sys, where the image loader's default client linked all of them into
+  every app (the Counter's Android APK carried 48 KB of their Rust and KompozHttp, KompozHttpEngine and
+  KompozWebSocket, 50 KB of classes, over its budget with rustc 1.101's own growth: CI +3.07% and +3.17% against
+  3%). `kompoz_net::http` (`http_execute`, `http_collect`, `platform_http_features`, the image loader's
+  `platform_http_get`) and `kompoz_net::websocket` (feature `websocket`) over libcurl, WinHTTP, `NSURLSession` and,
+  on Android, the module `:kompoz-net` (package `dev.kompozr.net`: KompozHttp, KompozHttpEngine, KompozWebSocket)
+  out of the core's Gradle module; libcurl is kompoz-net's system library. kompoz-net registers itself as a library:
+  it gives the image loader its client as the platform registers its libraries (kompoz-platform-sys's `http` keeps
+  only that hook — `http_get`, `set_http_client` over the new `set_platform_http_client`, `stopping` — and an app's
+  own client stands over kompoz-net's), and finds its classes in `JNI_OnLoad`. kompoz-http, kompoz-media and
+  kompoz-media-session (Android) depend on it, and kompoz-coil brings it for its http(s) models (anchored with
+  `link_libraries!`; not on the web, whose browser fetches); an app that fetches nothing has no http(s) image loading.
+  The android-packages scheme names a core crate outside the umbrella's table as a library's (`dev.kompozr.net`).
+  `kompoz_platform::{linux::curl, windows::http}` are gone with them.
 - macOS: a response's reason is the code's standard one (`NSURLSession` gives none; it was the system's localized
   words, "no error" for a 200), a session's timeout is the socket timeout, connected or not, and `Set-Cookie`
   headers, which the session's dictionary joins with commas, are split back into one header per cookie;

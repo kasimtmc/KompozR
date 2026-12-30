@@ -7,9 +7,11 @@
 //! ([`redirect`](self::redirect): each hop's scheme checked), and HTTPS only unless a request opts in to plain HTTP.
 //! The platforms' own cookie jars and caches are off: cookies are kompoz-http's `HttpCookies`.
 //!
-//! What the rest of the core and the KompozR libraries fetch with sits on it: the image loader's [`http_get`] (its
-//! client until [`set_http_client`] says otherwise) and the media modules' client (kompoz-media's `PlatformHttp`).
-//! Whether the app is quitting ([`stopping`]) is what a long download checks to stop early.
+//! What the KompozR libraries fetch with sits on it: the image loader's client ([`platform_http_get`], given to
+//! kompoz-platform-sys's [`http_get`] as this crate registers: network images where the app has this crate, its
+//! client until [`set_http_client`] says otherwise), kompoz-http's platform engine and the media modules' client
+//! (kompoz-media's `PlatformHttp`). Whether the app is quitting ([`stopping`]) is what a long download checks to stop
+//! early.
 //!
 //! (W1's WebSockets sit beside it in `websocket`, sharing [`url`] and the heads' parsing.)
 
@@ -23,8 +25,6 @@ pub mod url;
 
 pub use collect::{HttpCollected, http_collect};
 
-use std::sync::RwLock;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 /// A request's method (Ktor's `HttpMethod`'s).
@@ -384,33 +384,9 @@ pub fn platform_http_features() -> HttpFeatures {
     HttpFeatures::none("no HTTP client in the core on this platform")
 }
 
-/// What fetches an http(s) URL's body (none if it failed): the image loader's client.
-pub type HttpGet = fn(&str) -> Option<Vec<u8>>;
-
-/// The image loader's client until [`set_http_client`] says otherwise: [`platform_http_get`] where the platform has
-/// a client.
-#[cfg(any(target_os = "linux", windows, target_os = "macos", target_os = "android"))]
-const PLATFORM_HTTP: Option<HttpGet> = Some(platform_http_get);
-#[cfg(not(any(target_os = "linux", windows, target_os = "macos", target_os = "android")))]
-const PLATFORM_HTTP: Option<HttpGet> = None;
-
-static HTTP: RwLock<Option<HttpGet>> = RwLock::new(PLATFORM_HTTP);
-static STOPPING: AtomicBool = AtomicBool::new(false);
-
-/// The image loader's HTTP client from now on (the platform's own until then); none: no URL is fetched.
-pub fn set_http_client(get: Option<HttpGet>) {
-    *HTTP.write().unwrap_or_else(|e| e.into_inner()) = get;
-}
-
-/// The image loader's HTTP client (none: there is none in this build, or it was taken away).
-pub fn http_client() -> Option<HttpGet> {
-    *HTTP.read().unwrap_or_else(|e| e.into_inner())
-}
-
-/// An http(s) URL's body through the image loader's HTTP client (none: it failed, or there is no client). Any thread.
-pub fn http_get(url: &str) -> Option<Vec<u8>> {
-    http_client().and_then(|get| get(url))
-}
+// (the image loader's client and whether the app is quitting: kompoz-platform-sys's, which the core's image loader
+// reads without this crate; [`platform_http_get`] is given there as this crate registers)
+pub use kompoz_platform_sys::http::{HttpGet, http_client, http_get, set_http_client, set_stopping, stopping};
 
 /// The image loader's GET through [`http_execute`]: the body of a 2xx answer, none otherwise (why logged). Plain
 /// HTTP allowed (an image's URL is the app's or its content's, as Coil's are), redirects followed, 15 seconds to
@@ -424,26 +400,15 @@ pub fn platform_http_get(url: &str) -> Option<Vec<u8>> {
     match http_collect(request, usize::MAX, &stopping) {
         Ok(answer) if answer.head.is_success() => Some(answer.body),
         Ok(answer) => {
-            crate::system::log(&format!("kompoz: {url}: HTTP {}", answer.head.status));
+            kompoz_platform_sys::system::log(&format!("kompoz: {url}: HTTP {}", answer.head.status));
             None
         }
         Err(HttpError::Cancelled) => None,
         Err(why) => {
-            crate::system::log(&format!("kompoz: {url}: {why}"));
+            kompoz_platform_sys::system::log(&format!("kompoz: {url}: {why}"));
             None
         }
     }
-}
-
-/// Whether the app is quitting (what a long download checks to stop early).
-pub fn stopping() -> bool {
-    STOPPING.load(Ordering::Relaxed)
-}
-
-/// Whether the app is quitting from now on ([`stopping`]): the platform says so at exit (and not as an app starts
-/// again in the process).
-pub fn set_stopping(stopping: bool) {
-    STOPPING.store(stopping, Ordering::Relaxed);
 }
 
 /// What the clients that wait for their events shares (WinHTTP, `NSURLSession`, Android's): the whole exchange's

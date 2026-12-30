@@ -14,7 +14,6 @@
 
 #![allow(unsafe_code)]
 
-use super::sys::wide;
 use crate::http::head::{HeaderLines, has_no_body, make_head, status_line, version_of};
 use crate::http::{
     Deadlines, HttpClientKind, HttpError, HttpExchange, HttpFeatures, HttpHead, HttpRequest, HttpRequestBody,
@@ -37,6 +36,7 @@ use ::windows::Win32::Networking::WinHttp::{
     WinHttpWriteData,
 };
 use ::windows::core::PCWSTR;
+use kompoz_platform_sys::windows::sys::wide;
 use std::ffi::c_void;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
@@ -114,7 +114,7 @@ pub(super) struct Internet(pub(super) *mut c_void);
 impl Internet {
     pub(super) fn made(raw: *mut c_void, what: &str) -> Result<Internet, HttpError> {
         if raw.is_null() {
-            Err(HttpError::Other(format!("{what} failed ({})", super::sys::last_error())))
+            Err(HttpError::Other(format!("{what} failed ({})", kompoz_platform_sys::windows::sys::last_error())))
         } else {
             Ok(Internet(raw))
         }
@@ -413,7 +413,10 @@ fn start(
         )
     };
     if handle.is_null() {
-        return Err(HttpError::Other(format!("WinHttpOpenRequest failed ({})", super::sys::last_error())));
+        return Err(HttpError::Other(format!(
+            "WinHttpOpenRequest failed ({})",
+            kompoz_platform_sys::windows::sys::last_error()
+        )));
     }
     let (sender, events) = mpsc::channel();
     let context = Arc::into_raw(Arc::new(Context { events: sender })) as usize;

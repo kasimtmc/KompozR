@@ -34,8 +34,8 @@ impl HttpProtocolVersion {
     pub const QUIC: HttpProtocolVersion = HttpProtocolVersion { name: Cow::Borrowed("QUIC"), major: 1, minor: 0 };
 
     #[cfg_attr(target_family = "wasm", allow(dead_code))]
-    pub(crate) fn of_core(v: kompoz_platform_sys::http::HttpVersion) -> HttpProtocolVersion {
-        use kompoz_platform_sys::http::HttpVersion;
+    pub(crate) fn of_core(v: kompoz_net::http::HttpVersion) -> HttpProtocolVersion {
+        use kompoz_net::http::HttpVersion;
         match v {
             HttpVersion::Http10 => HttpProtocolVersion::HTTP_1_0,
             HttpVersion::Http11 => HttpProtocolVersion::HTTP_1_1,

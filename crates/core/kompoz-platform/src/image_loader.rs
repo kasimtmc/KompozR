@@ -1,8 +1,9 @@
 //! Images for `AsyncImage` and image resources: read from the app's files or fetched
 //! from an http(s) URL, decoded (kompoz-graphics' PNG, JPEG, WebP, GIF, BMP decoders, scaled down as they are asked for),
 //! on a few worker threads; what was downloaded kept in a disk cache in the app's cache directory ([`DiskCache`],
-//! the least recently used going first) for the next time and the next run. Fetching is the platform's
-//! ([`set_http_client`]: libcurl on Linux); without a client, URLs that aren't in the cache don't load.
+//! the least recently used going first) for the next time and the next run. Fetching is the core HTTP layer's,
+//! kompoz-net's, where the app has it (kompoz-coil's network images bring it; [`set_http_client`] chooses another);
+//! without a client, URLs that aren't in the cache don't load.
 
 use crate::system::{app_cache_directory, file_stamp, log, read_file};
 use kompoz_graphics::{
@@ -258,10 +259,11 @@ fn forget(s: &mut CacheState, name: &str) {
 
 // ---- Fetching, decoding ----------------------------------------------------------------------------------------
 
-/// The app's HTTP client — what fetches an http(s) URL's body: the platform's own (libcurl, WinHTTP,
-/// HttpURLConnection) until [`set_http_client`] says otherwise; none: URLs load only from the disk cache — and whether
-/// the app is quitting ([`stopping`]): kompoz-platform-sys's ([`kompoz_platform_sys::http`]), which the KompozR
-/// libraries' backends fetch with too (a media player's subtitles).
+/// The app's HTTP client — what fetches an http(s) URL's body: the platform's own (the core HTTP layer's, kompoz-net's:
+/// libcurl, WinHTTP, `NSURLSession`, Cronet's `HttpEngine` or HttpURLConnection — where the app has it, as network
+/// images, kompoz-http and the media libraries bring it) until [`set_http_client`] says otherwise; none: URLs load
+/// only from the disk cache — and whether the app is quitting ([`stopping`]): kompoz-platform-sys's
+/// ([`kompoz_platform_sys::http`]), which the KompozR libraries' backends fetch with too (a media player's subtitles).
 pub use kompoz_platform_sys::http::{HttpGet, http_client, http_get, set_http_client, stopping};
 
 static DISK: RwLock<Option<Arc<DiskCache>>> = RwLock::new(None);
@@ -415,7 +417,7 @@ pub fn load_now(model: &str, size: ImageRequestSize) -> Option<ImageBitmap> {
             from = "network";
             match kompoz_platform_sys::http::http_client() {
                 Some(get) => bytes = get(model),
-                None => log(&format!("kompoz: no HTTP client in this build: {model}")),
+                None => log(&format!("kompoz: no HTTP client in this build (no kompoz-net): {model}")),
             }
         } else {
             bytes = read_file(&file_uri_path(model).unwrap_or_else(|| model.to_string()));

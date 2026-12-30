@@ -15,8 +15,8 @@
 use super::ffi::*;
 use kompoz_media_engine::SessionErrorKind;
 use kompoz_media_engine::progressive::{ProgressiveReader, ProgressiveStream};
-use kompoz_platform_sys::android::http::{HttpCloser, Response};
-use kompoz_platform_sys::http::HttpRequest;
+use kompoz_net::android::http::{HttpCloser, Response};
+use kompoz_net::http::HttpRequest;
 use std::ffi::{CString, c_void};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -119,7 +119,7 @@ impl Source {
     fn http(uri: &str, headers: &[u8]) -> Result<Source, SourceError> {
         use kompoz_media_engine::http::HttpHead;
         let pairs = media_headers(headers, None);
-        let response = kompoz_platform_sys::android::http::open(media_request(uri, &pairs))
+        let response = kompoz_net::android::http::open(media_request(uri, &pairs))
             .map_err(|e| (SessionErrorKind::Network, format!("{uri} can't be reached ({e})")))?;
         let status = response.head.status;
         if !(200..300).contains(&status) {
@@ -264,7 +264,7 @@ fn media_request<'a>(url: &'a str, headers: &'a [(String, String)]) -> HttpReque
 /// ignores ranges sends the whole body: what is before the offset read past).
 fn read_range(url: &str, headers: &[u8], offset: u64, length: usize) -> Option<Vec<u8>> {
     let pairs = media_headers(headers, Some(format!("bytes={offset}-{}", offset + length as u64 - 1)));
-    let mut response = kompoz_platform_sys::android::http::open(media_request(url, &pairs)).ok()?;
+    let mut response = kompoz_net::android::http::open(media_request(url, &pairs)).ok()?;
     let mut skip = match response.head.status {
         206 => 0,
         200 => offset,

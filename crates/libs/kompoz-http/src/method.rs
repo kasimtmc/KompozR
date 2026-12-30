@@ -68,8 +68,8 @@ impl HttpMethod {
 
     /// The core layer's method of the same name.
     #[cfg_attr(target_family = "wasm", allow(dead_code))]
-    pub(crate) fn to_core(&self) -> kompoz_platform_sys::http::HttpMethod {
-        kompoz_platform_sys::http::HttpMethod::parse(self.value())
+    pub(crate) fn to_core(&self) -> kompoz_net::http::HttpMethod {
+        kompoz_net::http::HttpMethod::parse(self.value())
     }
 }
 

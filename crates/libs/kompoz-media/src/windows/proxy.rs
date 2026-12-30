@@ -4,7 +4,7 @@
 //! (and query), so the relative URLs an HLS or DASH manifest holds (its variants, segments, keys) resolve to the
 //! proxy too and carry the headers; absolute URLs to another host bypass it. The method, the byte
 //! range, the status, the body and the headers describing it pass through untouched; the origin is reached through
-//! the core HTTP layer (`kompoz_platform_sys::http::http_execute`: WinHTTP, the system's proxy settings, redirects
+//! the core HTTP layer (`kompoz_net::http::http_execute`: WinHTTP, the system's proxy settings, redirects
 //! followed).
 //!
 //! (stage 17 V6a) An adaptive stream's manifest can be served rewritten ([`uri_filtered`]): with the video variant
@@ -19,7 +19,7 @@
 //! the third played in under 4 s.
 
 use kompoz_media_engine::loopback::LoopbackListener;
-use kompoz_platform_sys::http::{HttpExchange, HttpHead, HttpMethod, HttpRequest, http_collect, http_execute};
+use kompoz_net::http::{HttpExchange, HttpHead, HttpMethod, HttpRequest, http_collect, http_execute};
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::Arc;
@@ -138,7 +138,7 @@ impl HttpExchange for Passed<'_> {
     }
 
     fn cancelled(&self) -> bool {
-        kompoz_platform_sys::http::stopping()
+        kompoz_net::http::stopping()
     }
 }
 
@@ -168,7 +168,7 @@ fn forward(mut client: TcpStream, route: &Route) {
     if let Some((_, filter)) = route.manifest.as_ref().filter(|(path, _)| path == rest) {
         let headers = origin_headers(route, None);
         let request = origin_request(HttpMethod::Get, &url, &headers);
-        let Ok(answer) = http_collect(request, usize::MAX, &kompoz_platform_sys::http::stopping) else { return };
+        let Ok(answer) = http_collect(request, usize::MAX, &kompoz_net::http::stopping) else { return };
         let text = filter(&String::from_utf8_lossy(&answer.body));
         let kind = answer.head.header("content-type").unwrap_or("application/octet-stream");
         let reply = format!(

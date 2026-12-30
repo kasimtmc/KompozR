@@ -346,8 +346,8 @@ fn limits_and_exceptions_as_ktor_says_them() {
 /// client's frames of each connection kept (opcode, payload).
 #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
 mod server {
-    use kompoz_platform_sys::websocket::frame::{self, Decoder, Opcode, Role};
-    use kompoz_platform_sys::websocket::handshake;
+    use kompoz_net::websocket::frame::{self, Decoder, Opcode, Role};
+    use kompoz_net::websocket::handshake;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
     use std::sync::{Arc, Condvar, Mutex};
@@ -483,7 +483,7 @@ mod server {
 fn the_platform_engine_against_a_local_server() {
     #[cfg(target_os = "linux")]
     {
-        use kompoz_platform_sys::linux::curl;
+        use kompoz_net::linux::curl;
         if let Err(why) = curl::load() {
             assert!(
                 std::env::var("KOMPOZ_CURL_REQUIRED").as_deref() != Ok("1"),
@@ -511,7 +511,7 @@ fn the_platform_engine_against_a_local_server() {}
 #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
 fn platform_cases(through: &str) {
     use kompoz_http::plugins::timeout::HttpTimeout;
-    use kompoz_platform_sys::websocket::frame::Opcode;
+    use kompoz_net::websocket::frame::Opcode;
     println!("through {through}");
     let (port, seen) = server::start();
     let url = |path: &str| format!("ws://127.0.0.1:{port}{path}");

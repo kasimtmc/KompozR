@@ -2,16 +2,17 @@
 //! test's own on 127.0.0.1 (no network, no TLS): a PNG, redirects followed, errors (404, 500, refused) giving nothing,
 //! a slow body waited for, what was downloaded kept in the disk cache (only what decodes) and served from it, and a
 //! stalled download given up as the app quits. Skipped where libcurl can't be loaded, unless `KOMPOZ_CURL_REQUIRED=1`.
-//! One thread, in sequence (the loader's state is the process's).
+//! The client is kompoz-net's, not the core's: none until its library registers (the platform's
+//! `register_libraries`, as `App::run` calls it). One thread, in sequence (the loader's state is the process's).
 
 #[cfg(target_os = "linux")]
 mod linux {
+    use kompoz_net::http::{HttpCollected, HttpError, HttpRequest, http_collect};
+    use kompoz_net::linux::curl;
     use kompoz_platform::image_loader::{
         http_get, image_disk_cache, load_image_async, load_now, start_image_disk_cache, stop_image_loader,
     };
-    use kompoz_platform::linux::curl;
     use kompoz_platform::system::set_cache_directory;
-    use kompoz_platform_sys::http::{HttpCollected, HttpError, HttpRequest, http_collect};
     use kompoz_ui::platform::ImageRequestSize;
     use std::collections::HashMap;
     use std::io::{Read, Write};
@@ -302,6 +303,11 @@ fn main() {
         if !linux::curl_available() {
             return;
         }
+        // (the core has no HTTP client of its own: kompoz-net's is given to the image loader as its library registers)
+        assert!(kompoz_platform::image_loader::http_client().is_none(), "the core has an HTTP client of its own");
+        assert!(kompoz_platform::library::linked().iter().any(|l| l.name() == "kompoz-net"), "kompoz-net isn't linked");
+        kompoz_platform::library::register_libraries();
+        assert!(kompoz_platform::image_loader::http_client().is_some(), "kompoz-net's registration gave no client");
         let tests: &[(&str, fn())] = &[
             ("downloads_follow_redirects_and_fail_on_errors", linux::downloads_follow_redirects_and_fail_on_errors),
             ("downloads_are_kept_in_the_disk_cache", linux::downloads_are_kept_in_the_disk_cache),

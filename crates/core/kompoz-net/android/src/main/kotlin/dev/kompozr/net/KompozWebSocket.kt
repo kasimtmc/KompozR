@@ -1,4 +1,4 @@
-package dev.kompozr
+package dev.kompozr.net
 
 import android.security.NetworkSecurityPolicy
 import java.io.IOException
@@ -23,7 +23,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
 /**
- * The core WebSockets' connection on Android (kompoz-platform-sys's `android::websocket`): a socket to the host, through
+ * The core WebSockets' connection on Android (kompoz-net's `android::websocket`): a socket to the host, through
  * the system's proxy for its URL (an HTTP proxy's `CONNECT` tunnel, or SOCKS), with TLS by the system's [SSLSocket]
  * for `wss://` (the app's network security config's trust, the host's name checked, SNI, ALPN's `http/1.1`); a
  * cleartext `ws://` only where that config permits it. The WebSocket's upgrade and framing are the Rust side's: this

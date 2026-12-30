@@ -84,7 +84,7 @@ pub(crate) fn load(env: &jni::Env<'_>) {
     // (The media modules fetch their side files — an http(s) subtitle track's file — with the images' HTTP client,
     // as on the desktops; (stage 20, H1) and their requests — a probe's ranges, a manifest — with the core HTTP
     // layer's, as on the desktops too.)
-    set_media_http_client(Some(kompoz_platform_sys::http::http_get));
+    set_media_http_client(Some(kompoz_net::http::http_get));
     kompoz_media_engine::http::set_media_http(Some(Arc::new(crate::downloads::PlatformHttp)));
     // (KompozR's own engine, the NDK's MediaCodec: its Java side, KompozMediaCodecSupport.)
     mediacodec::load(env);

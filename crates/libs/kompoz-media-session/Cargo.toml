@@ -35,6 +35,10 @@ kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.
 kompoz-platform = { path = "../../core/kompoz-platform", version = "0.6.0", default-features = false }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
 
+# (Android: the core HTTP layer, the artwork's downloads, KompozArtworkProvider's)
+[target.'cfg(target_os = "android")'.dependencies]
+kompoz-net = { path = "../../core/kompoz-net", version = "0.6.0" }
+
 # (the web's session: the page through the web glue)
 [target.'cfg(target_family = "wasm")'.dependencies]
 kompoz-web = { path = "../../core/kompoz-web", version = "0.6.0" }

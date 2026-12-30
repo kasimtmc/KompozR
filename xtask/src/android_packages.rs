@@ -5,7 +5,9 @@
 //! `crates/core/kompoz/libraries.txt`) is `dev.kompozr`; a library's crate is `dev.kompozr.<crate>`, its name without
 //! `kompoz-` and with a dot for each `-` (`kompoz-webview`: `dev.kompozr.webview`, `kompoz-storage-volumes`:
 //! `dev.kompozr.storage.volumes`, `kompoz-media-dash`, part of `media-streaming`: `dev.kompozr.media.dash`), which
-//! for a library's own crate is `dev.kompozr.<library>`. What it checks:
+//! for a library's own crate is `dev.kompozr.<library>`; a part of the core that isn't the umbrella's always-there
+//! core (a `crates/core` crate outside the table, in an app only through what needs it: kompoz-net, the core HTTP
+//! layer) is named as a library's crate (`dev.kompozr.net`). What it checks:
 //!
 //! - each `crates/{core,libs}/<crate>/android` module: the crate is in the table; its Gradle `namespace` is its
 //!   package; every Kotlin and Java file of its source sets declares that package (or one under it) and sits in its
@@ -39,8 +41,9 @@ pub fn run(root: &Path) -> Result<(), String> {
         modules += 1;
         let name = dir.file_name().unwrap().to_string_lossy().into_owned();
         let shown = format!("{}/android", dir.strip_prefix(root).unwrap_or(&dir).display());
-        let Some(package) = package_of(&table, &name) else {
-            errors.push(format!("{shown}: the crate {name} isn't in {TABLE}"));
+        let in_core = dir.parent().is_some_and(|p| p.ends_with("crates/core"));
+        let Some(package) = package_of(&table, &name, in_core) else {
+            errors.push(format!("{shown}: the crate {name} isn't in {TABLE} (nor a part of the core)"));
             continue;
         };
         let gradle_text = read(&gradle)?;
@@ -142,11 +145,14 @@ pub fn run(root: &Path) -> Result<(), String> {
     }
 }
 
-/// The scheme's package of a crate's Android part (`None`: the crate isn't in the table).
-fn package_of(table: &Table, dir: &str) -> Option<String> {
-    let library = table.library_of(&dir.replace('-', "_"))?;
-    if library.feature.is_none() {
-        return Some(ROOT.to_string());
+/// The scheme's package of a crate's Android part (`None`: the crate isn't in the table, nor of `crates/core`).
+fn package_of(table: &Table, dir: &str, in_core: bool) -> Option<String> {
+    match table.library_of(&dir.replace('-', "_")) {
+        Some(library) if library.feature.is_none() => return Some(ROOT.to_string()),
+        Some(_) => {}
+        // (a part of the core outside the always-there core: named as a library's crate)
+        None if in_core => {}
+        None => return None,
     }
     let words = dir.strip_prefix("kompoz-").unwrap_or(dir);
     Some(format!("{ROOT}.{}", words.replace('-', ".")))
@@ -369,11 +375,13 @@ mod tests {
     #[test]
     fn the_scheme() {
         let t = table();
-        assert_eq!(package_of(&t, "kompoz-platform").as_deref(), Some("dev.kompozr"));
-        assert_eq!(package_of(&t, "kompoz-webview").as_deref(), Some("dev.kompozr.webview"));
-        assert_eq!(package_of(&t, "kompoz-storage-volumes").as_deref(), Some("dev.kompozr.storage.volumes"));
-        assert_eq!(package_of(&t, "kompoz-media-dash").as_deref(), Some("dev.kompozr.media.dash"));
-        assert_eq!(package_of(&t, "kompoz-unknown"), None);
+        assert_eq!(package_of(&t, "kompoz-platform", true).as_deref(), Some("dev.kompozr"));
+        assert_eq!(package_of(&t, "kompoz-webview", false).as_deref(), Some("dev.kompozr.webview"));
+        assert_eq!(package_of(&t, "kompoz-storage-volumes", false).as_deref(), Some("dev.kompozr.storage.volumes"));
+        assert_eq!(package_of(&t, "kompoz-media-dash", false).as_deref(), Some("dev.kompozr.media.dash"));
+        assert_eq!(package_of(&t, "kompoz-unknown", false), None);
+        // (a part of the core outside the table: kompoz-net, the core HTTP layer)
+        assert_eq!(package_of(&t, "kompoz-net", true).as_deref(), Some("dev.kompozr.net"));
     }
 
     #[test]

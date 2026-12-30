@@ -1,4 +1,4 @@
-package dev.kompozr
+package dev.kompozr.net
 
 import android.annotation.SuppressLint
 import android.content.Context

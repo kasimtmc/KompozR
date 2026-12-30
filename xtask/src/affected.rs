@@ -198,6 +198,8 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-av1", &[Linux, Windows, Android, Web]),
     ("kompoz-broadcast", &[Android]),
     ("kompoz-camera", &[Linux, Windows, Macos, Android, Web]),
+    // (stage 20: the core HTTP layer brought in for its network images everywhere but the web, whose browser fetches)
+    ("kompoz-coil", &[Web]),
     // (stage 20: the system's randomness — getrandom, SecRandomCopyBytes, BCryptGenRandom; not in an app's default
     // build since its WebSockets and the macros' key check are features)
     ("kompoz-crypto", &[Linux, Windows, Macos, Android]),
@@ -227,6 +229,9 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-media-session", &[Android, Web]),
     ("kompoz-media-smoothstreaming", &[Android]),
     ("kompoz-mpv", &[Linux, Windows, Macos, Android, Web]),
+    // (stage 20: the core HTTP layer and WebSockets — libcurl, WinHTTP, NSURLSession, KompozHttp and KompozWebSocket;
+    // not in an app's default build, only in one that fetches)
+    ("kompoz-net", &[Linux, Windows, Macos, Android]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),

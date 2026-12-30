@@ -16,10 +16,10 @@
 //! window of the platform's own owns the clipboard and hears the system's broadcasts (the theme, the devices, the
 //! session ending), whatever windows the app has.
 //!
-//! The process: per-monitor DPI aware (also from the program's manifest: [`build`](crate::build)), its log lines to
-//! its standard error (a GUI program's to the console it was started from, `AttachConsole`) and to the debugger
+//! The process: per-monitor DPI aware (also from the program's manifest: [`build`](crate::build)), its log lines to its
+//! standard error (a GUI program's to the console it was started from, `AttachConsole`) and to the debugger
 //! (`OutputDebugStringW`), Ctrl+C in that console a quit (the app writes its state on the way out), and the session
-//! ending too. Images from http URLs come through WinHTTP (`http`).
+//! ending too. (Images from http URLs come through WinHTTP where the app has the core HTTP layer: kompoz-net's.)
 //!
 //! The input methods (`input_method`): TSF's text services through a text store of the focused field's where TSF
 //! can be activated, IMM32's input methods otherwise (`KOMPOZ_WIN_IME=imm32`: always) — their composition drawn in
@@ -71,8 +71,6 @@ mod desktop;
 mod event_loop;
 mod formats;
 mod frame;
-// (kompoz-platform-sys's: the KompozR libraries' Windows backends fetch with it too)
-pub use kompoz_platform_sys::windows::http;
 mod images;
 mod ime;
 mod imm;

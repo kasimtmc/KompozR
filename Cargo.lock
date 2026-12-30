@@ -889,6 +889,8 @@ dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
  "kompoz-material3",
+ "kompoz-net",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-test-runner",
@@ -1096,6 +1098,7 @@ dependencies = [
  "kompoz-crypto",
  "kompoz-datastore",
  "kompoz-json",
+ "kompoz-net",
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
@@ -1364,6 +1367,7 @@ dependencies = [
  "kompoz-media-player",
  "kompoz-media-smoothstreaming",
  "kompoz-media-transformer",
+ "kompoz-net",
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
@@ -1565,6 +1569,7 @@ dependencies = [
  "kompoz-lifecycle",
  "kompoz-media-control",
  "kompoz-media-engine",
+ "kompoz-net",
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
@@ -1687,6 +1692,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-net"
+version = "0.6.0"
+dependencies = [
+ "block2",
+ "kompoz-crypto",
+ "kompoz-net",
+ "kompoz-platform-sys",
+ "libc",
+ "objc2",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-notifications"
 version = "0.6.0"
 dependencies = [
@@ -1767,6 +1786,7 @@ dependencies = [
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-lifecycle",
+ "kompoz-net",
  "kompoz-notifications",
  "kompoz-pip",
  "kompoz-platform-sys",
@@ -1793,11 +1813,8 @@ dependencies = [
 name = "kompoz-platform-sys"
 version = "0.6.0"
 dependencies = [
- "block2",
  "cc",
  "dispatch2",
- "kompoz-crypto",
- "kompoz-platform-sys",
  "kompoz-platform-sys-fixture",
  "kompoz-runtime",
  "kompoz-test-runner",

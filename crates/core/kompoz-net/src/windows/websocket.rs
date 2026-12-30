@@ -15,7 +15,6 @@
 #![allow(unsafe_code)]
 
 use super::http::{Internet, head_of, ms};
-use super::sys::wide;
 use crate::http::url::Url;
 use crate::websocket::frame::{self, Assembler, Frame, Opcode, Violation, codes};
 use crate::websocket::{
@@ -44,6 +43,7 @@ use ::windows::Win32::Networking::WinHttp::{
     WinHttpWebSocketQueryCloseStatus, WinHttpWebSocketReceive, WinHttpWebSocketSend, WinHttpWebSocketShutdown,
 };
 use ::windows::core::PCWSTR;
+use kompoz_platform_sys::windows::sys::wide;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
@@ -621,7 +621,10 @@ pub(crate) fn connect(
         )
     };
     if handle.is_null() {
-        return Err(WsError::Other(format!("WinHttpOpenRequest failed ({})", super::sys::last_error())));
+        return Err(WsError::Other(format!(
+            "WinHttpOpenRequest failed ({})",
+            kompoz_platform_sys::windows::sys::last_error()
+        )));
     }
     let (sender, events) = mpsc::channel();
     let context = Arc::into_raw(Arc::new(Context::Request(sender))) as usize;
@@ -686,7 +689,7 @@ pub(crate) fn connect(
         drop(unsafe { Arc::from_raw(context as *const Context) });
         return Err(WsError::Handshake {
             status: 101,
-            why: format!("WinHTTP refused the upgrade ({})", super::sys::last_error()),
+            why: format!("WinHTTP refused the upgrade ({})", kompoz_platform_sys::windows::sys::last_error()),
         });
     }
     drop(upgrade);
