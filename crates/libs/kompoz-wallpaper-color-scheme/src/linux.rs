@@ -245,12 +245,24 @@ pub fn kde_wallpaper_from_config(
 }
 
 /// Where Yurt's wallpaper is, as `kilim` (the text of Kilim's settings, `$XDG_CONFIG_HOME/yurt/kilim.toml`; empty
-/// where there are none) says, as Kilim itself finds it: the picture its `gorsel` names (an absolute path; a TOML
-/// string), else `default` (Yurt's own, [`YURT_DEFAULT_WALLPAPER`]) where the settings name none or the picture they
-/// name isn't there; none where the default isn't there either. One picture for the light and the dark theme.
-/// `is_file` says whether a path is a file.
-pub fn yurt_wallpaper_from_config(kilim: &str, default: &str, is_file: &dyn Fn(&str) -> bool) -> Option<String> {
+/// where there are none) says, as Kilim itself finds it: the picture its `gorsel` names (a TOML string; an absolute
+/// path, or one that starts with `~/`, which is under `home`, `$HOME`; a relative one names nothing, nor does `~/`
+/// with no `home`; `~user/` isn't opened), else `default` (Yurt's own, [`YURT_DEFAULT_WALLPAPER`]) where the
+/// settings name none or the picture they name isn't there; none where the default isn't there either. One picture
+/// for the light and the dark theme. `is_file` says whether a path is a file.
+pub fn yurt_wallpaper_from_config(
+    kilim: &str,
+    home: Option<&str>,
+    default: &str,
+    is_file: &dyn Fn(&str) -> bool,
+) -> Option<String> {
     crate::toml::top_level_string(kilim, "gorsel")
+        .and_then(|path| match path.strip_prefix("~/") {
+            Some(rest) => {
+                home.filter(|home| !home.is_empty()).map(|home| format!("{}/{rest}", home.trim_end_matches('/')))
+            }
+            None => Some(path),
+        })
         .filter(|path| Path::new(path).is_absolute() && is_file(path))
         .or_else(|| is_file(default).then(|| default.to_string()))
 }
@@ -280,7 +292,8 @@ pub fn find_wallpaper(dark: bool, options: &WallpaperOptions) -> Option<String> 
             }
             file
         };
-        yurt_wallpaper_from_config(&kilim, YURT_DEFAULT_WALLPAPER, &is_file).unwrap_or_default()
+        let home = std::env::var("HOME").ok();
+        yurt_wallpaper_from_config(&kilim, home.as_deref(), YURT_DEFAULT_WALLPAPER, &is_file).unwrap_or_default()
     } else if desktop.contains("kde") {
         let config = std::fs::read_to_string(options.config_home.join("plasma-org.kde.plasma.desktop-appletsrc"))
             .unwrap_or_default();
@@ -594,7 +607,9 @@ mod tests {
         const DEFAULT: &str = "/usr/share/backgrounds/yurt/default.webp";
         let there = |files: &'static [&'static str]| move |path: &str| files.contains(&path);
         let both = there(&["/home/me/Pictures/göl.webp", DEFAULT]);
-        let find = |kilim: &str, is_file: &dyn Fn(&str) -> bool| yurt_wallpaper_from_config(kilim, DEFAULT, is_file);
+        let find = |kilim: &str, is_file: &dyn Fn(&str) -> bool| {
+            yurt_wallpaper_from_config(kilim, Some("/home/me"), DEFAULT, is_file)
+        };
         // The settings name a picture that is there.
         let settings = "# Kilim\ngorsel = \"/home/me/Pictures/göl.webp\"\n";
         assert_eq!(find(settings, &both).as_deref(), Some("/home/me/Pictures/göl.webp"));
@@ -608,6 +623,19 @@ mod tests {
             Some(DEFAULT)
         );
         assert_eq!(find("gorsel = 3", &both).as_deref(), Some(DEFAULT));
+        // `~/` is under `$HOME`, as Kilim opens it; `~user/` isn't opened, and `~/` with no `$HOME` names nothing.
+        assert_eq!(find("gorsel = \"~/Pictures/göl.webp\"", &both).as_deref(), Some("/home/me/Pictures/göl.webp"));
+        let user = there(&["~me/Pictures/göl.webp", "/home/me/Pictures/göl.webp", DEFAULT]);
+        assert_eq!(find("gorsel = \"~me/Pictures/göl.webp\"", &user).as_deref(), Some(DEFAULT));
+        assert_eq!(
+            yurt_wallpaper_from_config("gorsel = \"~/Pictures/göl.webp\"", None, DEFAULT, &both).as_deref(),
+            Some(DEFAULT)
+        );
+        assert_eq!(
+            yurt_wallpaper_from_config("gorsel = \"~/Pictures/göl.webp\"", Some("/home/me/"), DEFAULT, &both)
+                .as_deref(),
+            Some("/home/me/Pictures/göl.webp")
+        );
         // The picture the settings name isn't there (moved or deleted): the default.
         assert_eq!(find("gorsel = \"/home/me/moved.png\"", &both).as_deref(), Some(DEFAULT));
         // The default isn't there either: none (no colors taken).

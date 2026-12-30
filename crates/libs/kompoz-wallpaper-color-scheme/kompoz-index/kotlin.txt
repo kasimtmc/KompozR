@@ -44,6 +44,7 @@ item	wallpaperPalette	wallpaper_palette	Function	android			None	Option<DynamicTo
 param	colors	colors	&[i32]	none		0
 item	yurtWallpaperFromConfig	yurt_wallpaper_from_config	Function	linux			None	Option<String>	REACHABLE
 param	kilim	kilim	&str	none		0
+param	home	home	Option<&str>	none		0
 param	default	default	&str	none		0
 param	is_file	isFile	&dyn Fn(&str) -> bool	none		0	Fn	1	&str	bool		0	0
 deref	AndroidWallpaper	WallpaperSource

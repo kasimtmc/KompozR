@@ -45,7 +45,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 - `kompoz-wallpaper-color-scheme` finds Yurt's wallpaper where `XDG_CURRENT_DESKTOP` (a `:`-split list, its case
   aside) names `Yurt`, as Kilim, the program drawing it, does: the picture `gorsel` names in
-  `$XDG_CONFIG_HOME/yurt/kilim.toml` (`~/.config/yurt/kilim.toml`; an absolute path, a TOML string read by a small
+  `$XDG_CONFIG_HOME/yurt/kilim.toml` (`~/.config/yurt/kilim.toml`; an absolute path or one starting with `~/`, under `$HOME`, as Kilim opens it; a TOML string read by a small
   reader of the library's own: basic and literal strings, one-line or multi-line, their escapes, comments, other keys
   skipped), else Yurt's own `/usr/share/backgrounds/yurt/gol-kiyisinda-yurtlar.webp` where the settings name none or
   their picture isn't there, else none; one picture for the light and the dark theme. kilim.toml is watched as the
