@@ -143,6 +143,14 @@ sample	AllowInsecureHttpSample	// KompozR's switch; Ktor has none (its engines a
 doc	plugin	PluginInstaller	allow_insecure_http	Whether the client allows plain HTTP (`allowInsecureHttp`).
 doc	forms	FormBuilder	append	A field `key` of `value` (Ktor's `append(key, value)`).
 doc	forms	FormBuilder	append_with_headers	A field `key` of `value` with `headers` of its own after its `Content-Disposition` (Ktor's `append(key, value, headers)`: a file's `filename`, its `Content-Type`). A part of bytes or of an input of a known size says its `Content-Length`, as Ktor's does.
+doc	headers	HeadersBuilder	append	`value` added to `name`'s values.
+doc	headers	ParametersBuilder	append	`value` added to `name`'s values.
+doc	headers	HeadersBuilder	append_all	Every name and value of `other` added (Ktor's `appendAll`).
+doc	headers	ParametersBuilder	append_all	Every name and value of `other` added (Ktor's `appendAll`).
+doc	headers	HeadersBuilder	append_all_values	Every value of `values` added to `name`'s.
+doc	headers	ParametersBuilder	append_all_values	Every value of `values` added to `name`'s.
+doc	headers	HeadersBuilder	append_missing	The values of `other` of the names this has none of added (Ktor's `appendMissing`).
+doc	headers	ParametersBuilder	append_missing	The values of `other` of the names this has none of added (Ktor's `appendMissing`).
 doc	forms	FormBuilder	append_part	A part as it is (Ktor's `append(part)`).
 doc	url	URLBuilder	append_path_segments	`segments` added to the path, each encoded (Ktor's `appendPathSegments`; a segment's `/`s split it).
 param	segments	added to the path, each encoded (Ktor's `appendPathSegments`; a segment's `/`s split it)
@@ -178,6 +186,10 @@ sample	BodyAsTextSample	val text: String = client.get("https://example.com/").bo
 doc	request	HttpRequestData	body_bytes	Its body's bytes, read whole (what a `MockEngine` handler checks).
 doc	request	HttpRequestData	body_text	Its body's text, read whole (UTF-8).
 doc	forms	FormBuilder	build	The parts.
+doc	headers	Headers	build	Built by `builder` (Ktor's `build { }`).
+doc	headers	HeadersBuilder	build	What it holds, built.
+doc	headers	Parameters	build	Built by `builder` (Ktor's `build { }`).
+doc	headers	ParametersBuilder	build	What it holds, built.
 doc	request	HttpRequestBuilder	build	The request it builds, as an engine is given it (Ktor's `build()`): an error where its URL isn't absolute or a header can't be sent.
 doc	url	URLBuilder	build	The URL it holds (Ktor's `build()`): `https` where no protocol is given; an error where it has no host (a relative URL no `DefaultRequest` resolved).
 doc	url	URLBuilder	build_string	The URL it holds as text, relative ones too (Ktor's `buildString()`).
@@ -195,6 +207,8 @@ doc	plugins::retry	HttpRetryModifyRequestContext	cause	The failure retried, wher
 doc	content_type	ContentType	charset	Its `charset` parameter (Ktor's `charset()`).
 doc	response	HttpResponse	charset	Its body's charset: its `Content-Type`'s, else UTF-8 (Ktor's `HttpPlainText`'s fallback).
 doc	plugins::redirect	HttpRedirectConfig	check_http_method	Only GET and HEAD followed (true).
+doc	headers	HeadersBuilder	clear	Everything taken away.
+doc	headers	ParametersBuilder	clear	Everything taken away.
 doc	plugins::auth::basic	BasicAuthProvider	clear_token	The cached credentials dropped: the next request asks for them again (Ktor's `clearToken()`).
 doc	plugins::auth::bearer	BearerAuthProvider	clear_token	The cached tokens dropped: the next request loads them again (Ktor's `clearToken()`; after logging out).
 sample	ClearTokenSample	val api = HttpClient { install(Auth) { bearer { loadTokens { BearerTokens("access", null) } } } }\n// (after logging out: the next request loads the tokens again)\napi.authProvider<BearerAuthProvider>()?.clearToken()\napi.close()
@@ -223,6 +237,12 @@ doc	engine::mock	MockEngine	config	An engine configured by `block` (Ktor's `Mock
 doc	plugins::timeout	HttpTimeoutConfig	connect_timeout_millis	Connecting.
 doc	plugins::retry	HttpRequestRetryConfig	constant_delay	The same wait each time, plus up to `randomMillis` (Ktor's `constantDelay(millis, randomizationMs, respectRetryAfter)`; 1000, 0, false).
 doc	attributes	Attributes	contains	Whether there is a value under `key`.
+doc	headers	Headers	contains	Whether it has `name`.
+doc	headers	HeadersBuilder	contains	Whether it has `name`.
+doc	headers	Parameters	contains	Whether it has `name`.
+doc	headers	ParametersBuilder	contains	Whether it has `name`.
+doc	headers	Headers	contains_value	Whether it has `name` with `value`.
+doc	headers	Parameters	contains_value	Whether it has `name` with `value`.
 doc	websocket	WebSocketsConfig	content_converter	What `sendSerialized` and `receiveDeserialized` convert with (Ktor's `contentConverter`; none).
 doc	content	OutgoingContent	content_length	Its length where it is known (Ktor's `contentLength`).
 doc	forms	MultiPartFormDataContent	content_length	Its length, where every part's is known.
@@ -270,6 +290,8 @@ doc	plugins::auth	AuthConfig	digest	A digest provider set up by `block` (Ktor's 
 sample	BasicAndDigestSample	val admin = HttpClient {\n    install(Auth) {\n        basic {\n            credentials { BasicAuthCredentials(username = "ada", password = "secret") }\n            realm = "Admin"\n        }\n        digest {\n            credentials { DigestAuthCredentials(username = "ada", password = "secret") }\n        }\n    }\n}\nadmin.close()
 doc	channel	ByteReadChannel	discard	Up to `max` bytes read and dropped (Ktor's `discard(max)`): how many.
 doc	channel	ByteReadChannel	empty	An empty one, closed (Ktor's `ByteReadChannel.Empty`).
+doc	headers	Headers	empty	None.
+doc	headers	Parameters	empty	None.
 doc	base64		encode	`bytes` in Base64 (Ktor's `encodeBase64()`).
 param	bytes	in Base64 (Ktor's `encodeBase64()`)
 doc	plugins::cookies::cookie		encode_cookie_value	`value` written as `encoding` says (Ktor's `encodeCookieValue`).
@@ -286,6 +308,8 @@ doc	url	Url	encoded_path	The path, encoded, from its `/` (empty: none).
 doc	url	Url	encoded_path_and_query	The path and query as a request line sends them (Ktor's `encodedPathAndQuery`; `/` for an empty path).
 doc	url	Url	encoded_query	The query without its `?`, encoded as given (empty: none).
 doc	client	HttpClient	engine	Its engine (Ktor's `engine`).
+doc	headers	Headers	entries	Each name with its values (Ktor's `entries()`).
+doc	headers	Parameters	entries	Each name with its values (Ktor's `entries()`).
 doc	content_type		escape_if_needed	`value` as a header's parameter writes it (Ktor's `escapeIfNeeded`): quoted (with `\\\\`, `\\"` and the line ends escaped) where it is empty or has a separator, as it is otherwise.
 param	value	as a header's parameter writes it (Ktor's `escapeIfNeeded`): quoted (with `\\\\`, `\\"` and the line ends escaped) where it is empty or has a separator, as it is otherwise
 doc	engine		execute	`request` sent: the answer's head and its body as it comes (Ktor's `execute`).
@@ -330,10 +354,18 @@ doc	forms		generate_boundary	A boundary of its own (Ktor's `generateBoundary()`:
 doc	attributes	Attributes	get	The value under `key` (Ktor's `getOrNull`).
 doc	client	HttpClient	get	A GET of `url` (Ktor's `get(urlString)`).
 sample	GetSample	val latest: Release = client.get("repos/kasimtmc/Raf/releases/latest").body()\nprintln(latest.tag_name)
+doc	headers	Headers	get	The first value of `name`.
+doc	headers	HeadersBuilder	get	The first value of `name`.
+doc	headers	Parameters	get	The first value of `name`.
+doc	headers	ParametersBuilder	get	The first value of `name`.
 doc	plugins::cookies		get	The cookies a request to `requestUrl` sends, in the order they are sent (Ktor's `get`).
 doc	plugins::cookies	HttpCookiesPlugin	get	The cookies a request to `requestUrl` sends (Ktor's `HttpCookies.get`).
 doc	websocket::engine	CloseReasonCell	get	The reason if it was completed (Ktor's `getCompleted()`).
 doc	websocket::frame	FrameType	get	The kind of `opcode`, if it is one (Ktor's `FrameType.get(opcode)`).
+doc	headers	Headers	get_all	Every value of `name`, in order (Ktor's `getAll`: none where there is no such name).
+doc	headers	HeadersBuilder	get_all	Every value of `name`.
+doc	headers	Parameters	get_all	Every value of `name`, in order (Ktor's `getAll`: none where there is no such name).
+doc	headers	ParametersBuilder	get_all	Every value of `name`.
 doc	plugins::validator	HttpCallValidatorConfig	handle_response_exception_with_request	`block` given each call's failure and its request: an error of its own fails the call instead (Ktor's `handleResponseExceptionWithRequest { cause, request -> }`).
 param	block	given each call's failure and its request: an error of its own fails the call instead (Ktor's `handleResponseExceptionWithRequest { cause, request -> }`)
 doc	client	HttpClient	head	A HEAD of `url` (Ktor's `head`).
@@ -369,6 +401,10 @@ doc	channel	ByteReadChannel	is_closed_for_read	Whether everything was read and t
 doc	sse::event	ServerSentEvent	is_comments_event	Whether it is a comment event: comments and nothing else.
 doc	websocket::engine	CloseReasonCell	is_completed	Whether it was completed.
 doc	content	OutgoingContent	is_empty	Whether it is none.
+doc	headers	Headers	is_empty	Whether it has none (Ktor's `isEmpty()`).
+doc	headers	HeadersBuilder	is_empty	Whether it has none.
+doc	headers	Parameters	is_empty	Whether it has none (Ktor's `isEmpty()`).
+doc	headers	ParametersBuilder	is_empty	Whether it has none.
 doc	client	HttpClientConfig	is_installed	Whether `plugin` is installed.
 doc	channel	ByteWriter	is_reader_gone	Whether the reader is gone (dropped or cancelled): the writer stops.
 doc	url	URLBuilder	is_relative	Whether it has no host yet: a URL relative to the `DefaultRequest`'s.
@@ -408,8 +444,14 @@ doc	engine		name	Its name (`"platform (libcurl)"`, `"MockEngine"`).
 doc	forms	PartData	name	Its field's name, from its `Content-Disposition` (Ktor's `name`).
 doc	url	URLProtocol	name	Its name, lowercase (`https`).
 doc	attributes	Attributes	names	The keys' names.
+doc	headers	Headers	names	The names, in the order first given.
+doc	headers	HeadersBuilder	names	The names, in the order first given.
+doc	headers	Parameters	names	The names, in the order first given.
+doc	headers	ParametersBuilder	names	The names, in the order first given.
 doc	channel	ByteReadChannel	new	A channel of `bytes`, closed after them (Ktor's `ByteReadChannel(content: ByteArray)`).
 doc	engine::mock	MockEngine	new	An engine of the one `handler` (Ktor's `MockEngine { request -> … }`).
+doc	headers	HeadersBuilder	new	An empty one.
+doc	headers	ParametersBuilder	new	An empty one.
 doc	request	HttpRequestBuilder	new	A request of no client's (GET, nothing set): one to send with `HttpClient.requestWith` or to `takeFrom`.
 doc	response	HttpResponseData	new	An answer of `status` with `headers` and `body`, HTTP/1.1, now.
 doc	sse::event	ServerSentEvent	new	An event of these fields (Ktor's constructor).
@@ -448,6 +490,8 @@ doc	client	HttpClient	options	An OPTIONS of `url` (Ktor's `options`).
 doc	websocket::engine	EngineWebSocket	outgoing	What the session sends (the engine receives from it).
 doc	websocket::mock	MockWebSocketServer	outgoing	The frames to the client (a close starts the close handshake).
 doc	websocket::session	DefaultClientWebSocketSession	outgoing	The frames to send (Ktor's `outgoing`): a text or binary sent as a message, a close starting the close handshake (pings and pongs are the connection's own: dropped).
+doc	headers	Headers	pairs	Each name and value, a name once for each of its values, in order.
+doc	headers	Parameters	pairs	Each name and value, a name once for each of its values, in order.
 doc	content_type	ContentType	parameter	The value of its parameter `name` (any case).
 doc	plugins::auth::header	HttpAuthHeader	parameter	The value of its parameter `name` (names are case-insensitive; Ktor's `parameter(name)`).
 doc	request	HttpRequestBuilder	parameter	The query parameter `name=value` added (Ktor's `parameter(key, value)`).
@@ -517,6 +561,10 @@ doc	plugins::auth		refresh_token	Its credentials refreshed after `response`'s 40
 doc	plugins::auth::bearer	BearerAuthConfig	refresh_tokens	New tokens after a 401 (Ktor's `refreshTokens { }`): once while every request waiting on it waits; none: the 401 is the answer (and the tokens are dropped).
 sample	BearerSample	val api = HttpClient {\n    install(Auth) {\n        bearer {\n            loadTokens { BearerTokens("the saved access token", "the saved refresh token") }\n            // (once for every request waiting on the same 401; the refresh's own request isn't refreshed)\n            refreshTokens { params ->\n                val refreshToken = params.oldTokens?.refreshToken ?: ""\n                val fresh: TokenInfo = params.client.post("https://auth.example.com/token") {\n                    markAsRefreshTokenRequest()\n                    contentType(ContentType.Application.FormUrlEncoded)\n                    setBody("grant_type=refresh_token&refresh_token=$refreshToken")\n                }.body()\n                BearerTokens(fresh.access_token, fresh.refresh_token)\n            }\n        }\n    }\n}\napi.close()
 doc	attributes	Attributes	remove	The value under `key` taken away.
+doc	headers	HeadersBuilder	remove	`name` and its values taken away; whether it had them.
+param	name	and its values taken away
+doc	headers	ParametersBuilder	remove	`name` and its values taken away; whether it had them.
+param	name	and its values taken away
 doc	plugins::auth::header	HttpAuthHeader	render	As a header writes it (Ktor's `render()`): its parameters' values quoted where they aren't tokens.
 doc	plugins::cookies::cookie		render_client_cookies	Cookies as a request's `Cookie` header writes them (Ktor's `renderClientCookies`): `a=1; b=2`.
 doc	client	HttpClient	request	A request of `method` to `url` (Ktor's `request(urlString) { method = … }`): awaited, it is sent.
@@ -562,6 +610,10 @@ doc	plugins::auth::bearer	BearerAuthConfig	send_without_request	Which requests g
 doc	plugins::auth::digest	DigestAuthConfig	send_without_request	Which requests get credentials before a new challenge, on the last one's nonce (KompozR's, as basic's `sendWithoutRequest { }`; none by default, and none before a first challenge).
 doc	websocket::converter		serialize	`value` as a frame (Ktor's `serialize(charset, typeInfo, value)`).
 param	value	as a frame (Ktor's `serialize(charset, typeInfo, value)`)
+doc	headers	HeadersBuilder	set	`name`'s only value from now on.
+param	name	's only value from now on
+doc	headers	ParametersBuilder	set	`name`'s only value from now on.
+param	name	's only value from now on
 doc	plugins::auth::digest	DigestAuthConfig	set_algorithm_name	The algorithm where a challenge names none set (Ktor's `algorithmName = "SHA-256"`).
 doc	plugins::auth::basic	BasicAuthConfig	set_allow_insecure	Whether it may send its credentials over plain `http://` set (in Kotlin syntax `allowInsecure = true`).
 doc	plugins::auth::bearer	BearerAuthConfig	set_allow_insecure	Whether it may send its credentials over plain `http://` set (in Kotlin syntax `allowInsecure = true`).
@@ -587,7 +639,7 @@ doc	sse	SSEConfig	show_retry_events	Retry events given too (Ktor's `showRetryEve
 doc	sse	SseSessionBuilder	show_retry_events	Whether retry events are given, this call's (Ktor's `showRetryEvents` argument).
 doc	plugins::timeout	HttpTimeoutConfig	socket_timeout_millis	Between two bytes sent or received.
 doc	url	Url	specified_port	The port the URL names, none for its protocol's default (Ktor's `specifiedPort`, 0 there).
-doc	sse	HttpClient	sse	A stream of server-sent events of `url` (Ktor's `sse(urlString) { … }`): connected, `block` given its session, the session closed after it. Needs `SSE` installed. Its request, reconnection time, shown events and deserializer set: `sseSession``(url)…``.execute(block)`.
+doc	sse	HttpClient	sse	A stream of server-sent events of `urlString` (Ktor's `sse(urlString) { … }`): connected, `block` given its session, the session closed after it. Needs `SSE` installed. Its request, reconnection time, shown events and deserializer set: `sseSession``(url)…``.execute(block)`.
 sample	SseSample	// (the session is the block's parameter here: Ktor's block has it as its receiver)\nevents.sse("https://example.com/events") { session ->\n    session.incoming.collect { event -> println("${event.event}: ${event.data}") }\n}
 doc	sse	HttpClient	sse_session	A stream of server-sent events of `url` to make (Ktor's `sseSession(urlString) { … }`): awaited, it is connected, its session given (closed by `ClientSSESession.close`). Needs `SSE` installed.
 sample	SseSessionSample	val token = "abc"\nval session = events.sseSession("https://example.com/events") { header("Authorization", "Bearer $token") }\nsession.incoming.collect { event -> println(event.id) }\nsession.close()
@@ -606,6 +658,8 @@ doc	request	HttpStatement	timeout	`HttpRequestBuilder.timeout`.
 doc	websocket	WebSocketSessionBuilder	timeout	`HttpRequestBuilder.timeout` (its connect timeout: the rest don't apply to a WebSocket).
 doc	websocket::session	DefaultClientWebSocketSession	timeout_millis	How long a ping's pong is waited for (Ktor's `timeoutMillis`: 15 seconds).
 doc	plugins::cookies::date	GMTDate	timestamp	Milliseconds since 1970-01-01T00:00Z.
+doc	headers	Headers	to_builder	Its builder, holding the same (to change a copy).
+doc	headers	Parameters	to_builder	Its builder, holding the same (to change a copy).
 doc	url	Url	to_builder	Its builder, holding the same (Ktor's `URLBuilder(url)`).
 doc	content	OutgoingContent	to_byte_array	All of it read (the web's `fetch`, which streams no uploads; MockEngine's `body`).
 doc	plugins::cookies::date	GMTDate	to_http_date	As an HTTP date (RFC 9110's IMF-fixdate; Ktor's `toHttpDate()`): `Sun, 06 Nov 1994 08:49:37 GMT`.
@@ -623,8 +677,8 @@ sample	TypedSseSample	events.sse("https://example.com/prices") { session ->\n   
 doc	websocket::engine	EngineWebSocket	unbounded	The same, its incoming channel unbounded (the browser's `WebSocket`, which can't be made to wait).
 doc	request	HttpRequestData	upload_listener	The listener of its upload, if it has one.
 doc	plugins::default_request	DefaultRequestBuilder	url	The base URL (Ktor's `url(urlString)`).
-doc	request	HttpRequestBuilder	url	Its URL, or a change of it (Ktor's `url(urlString)`, `url { … }`).
 doc	plugins::default_request	DefaultRequestBuilder	url_with	The base URL changed by `block` (Ktor's `url { … }`).
+doc	request	HttpRequestBuilder	url	Its URL, or a change of it (Ktor's `url(urlString)`, `url { … }`).
 doc	url	Url	user	The user and password before the host, decoded.
 doc	request	HttpRequestBuilder	user_agent	`User-Agent: agent` (Ktor's `userAgent(agent)`).
 doc	websocket	WebSocketSessionBuilder	user_agent	`HttpRequestBuilder.userAgent`.
@@ -641,12 +695,13 @@ doc	websocket::engine	CloseReasonCell	wait	The reason, once it is completed (Kto
 doc	engine		web_socket	`request` connected as a WebSocket (Ktor's `WebSocketCapability`): the server's 101 answer and the open WebSocket, its frames moved by the engine; as `options` say. An engine without WebSockets fails (Ktor's `IllegalArgumentException`: the default).
 param	request	connected as a WebSocket (Ktor's `WebSocketCapability`): the server's 101 answer and the open WebSocket, its frames moved by the engine
 doc	engine::mock	MockEngine	web_socket	An engine of the one WebSocket `handler` (KompozR's: `MockEngine.webSocket(|request, server| async move { … })`).
-doc	websocket	HttpClient	web_socket	A WebSocket to `url` (`wss://…`, or a path of `DefaultRequest`'s), `block` given its session, the session closed after it (Ktor's `webSocket(urlString) { … }`). The `WebSockets` plugin must be installed.
+doc	websocket	HttpClient	web_socket	A WebSocket to `urlString` (`wss://…`, or a path of `DefaultRequest`'s), `block` given its session, the session closed after it (Ktor's `webSocket(urlString) { … }`). The `WebSockets` plugin must be installed.
+sample	WebSocketSample	// (the session is the block's parameter here: Ktor's block has it as its receiver)\nsockets.webSocket("wss://echo.example.com/chat") { session ->\n    session.send("hello")\n    for (frame in session.incoming) {\n        println(frame.frameType)\n    }\n}
+doc	websocket	HttpClient	web_socket_with	The same, its request changed by `request` first — a header, a subprotocol offered as `Sec-WebSocket-Protocol`, a parameter (Ktor's `webSocket(urlString, request = { … }) { … }`).
 sample	WebSocketSample	// (the session is the block's parameter here: Ktor's block has it as its receiver)\nsockets.webSocket("wss://echo.example.com/chat") { session ->\n    session.send("hello")\n    for (frame in session.incoming) {\n        println(frame.frameType)\n    }\n}
 doc	engine::mock	MockEngineConfig	web_socket_handlers	The WebSocket servers, each request's in turn (KompozR's).
 doc	websocket	HttpClient	web_socket_session	A WebSocket's session to `url` (Ktor's `webSocketSession(urlString) { … }`): its request's builder methods chain, and awaited it connects. Close the session when done with it (`close`), or it closes normally as the last of its clones goes.
 sample	WebSocketSessionSample	val token = "abc"\nval session = sockets.webSocketSession("wss://example.com/feed") { header("Authorization", "Bearer $token") }\nsession.send("subscribe")\nsession.close(CloseReason(CloseReason.Codes.NORMAL, "bye"))
-doc	websocket	HttpClient	web_socket_with	The same, its request changed by `request` first — a header, a subprotocol offered as `Sec-WebSocket-Protocol`, a parameter (Ktor's `webSocket(urlString, request = { … }) { … }`).
 doc	forms	MultiPartFormDataContent	with_boundary	`parts` with `boundary`.
 doc	content_type	ContentType	with_charset	The same type with its `charset` (Ktor's `withCharset(Charsets.UTF_8)`: the charset's name).
 doc	plugins::cookies	AcceptAllCookiesStorage	with_clock	An empty storage on `clock` (milliseconds since the epoch: a test's; Ktor's `AcceptAllCookiesStorage(clock)`).
@@ -664,7 +719,7 @@ param	bytes	handed over, waiting on this thread while the reader is four parts b
 doc	channel	ByteWriter	write_now	`bytes` handed over without waiting (a pulling engine's, which writes only what was asked for); false where the reader is gone.
 param	bytes	handed over without waiting (a pulling engine's, which writes only what was asked for)
 doc	websocket	HttpClient	ws	`webSocket` (Ktor's `ws(urlString) { … }`).
-doc	websocket	HttpClient	wss	A WebSocket to `url` over TLS whatever its scheme (`wss://` and its port; Ktor's `wss(urlString) { … }`).
+doc	websocket	HttpClient	wss	A WebSocket to `urlString` over TLS whatever its scheme (`wss://` and its port; Ktor's `wss(urlString) { … }`).
 sample	SerializedSample	sockets.wss("wss://echo.example.com/chat") { session ->\n    session.sendSerialized(ChatMessage("hi"))\n    val answer: ChatMessage = session.receiveDeserialized()\n    println(answer.text)\n}
 type	attributes	AttributeKey	The key of a value of type `T` (Ktor's `AttributeKey < T > name`): its name is unique among the keys of a request.
 type	attributes	Attributes	Values by their `AttributeKey`s (Ktor's `Attributes`): a request builder's, copied with it.

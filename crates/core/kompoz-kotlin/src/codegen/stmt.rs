@@ -361,6 +361,10 @@ impl Gen<'_, '_> {
                 }
             }
             ExprKind::Member { receiver, safe: false, name } => {
+                // ((updater) a field of the API's object a block is lent: stepped in place)
+                if let Some((place, _)) = self.field_place(operand) {
+                    return quote_spanned!(span=> #place = #kt::KtInc::#f(#place));
+                }
                 let r = self.expr(receiver).ts;
                 let setter = ident(&format!("set_{}", snake(&name.name)), self.span(name.loc));
                 let getter = ident(&snake(&name.name), self.span(name.loc));
@@ -436,6 +440,45 @@ impl Gen<'_, '_> {
                 self.error(loc, "`++`/`--` needs a variable, a property or an element (Kotlin's rule)");
                 quote!()
             }
+        }
+    }
+
+    /// (updater) A public field of the API's struct as a place written in the value itself: a field of a receiver
+    /// lent mutably (`maxRetries = 3` in `install(HttpRequestRetry) { }`, `this.method`), or of such a field
+    /// (`url.encodedPath` in a request's block) — the API's object the block is given, as Kotlin's receiver is, so a
+    /// write reaches it. Its Rust place and type; none for anything else (a local's value is a copy: written, it
+    /// would reach no one sharing it, [`Self::assign`]'s error).
+    pub(crate) fn field_place(&mut self, e: &Expr) -> Option<(TokenStream, Ty)> {
+        // (a field beside methods of its name taking arguments — a request's `url` and `url(…)` —; one a getter
+        // shadows isn't among the members)
+        let field_of = |owner: &str, kotlin: &str| {
+            let mut members = members_of(owner, kotlin);
+            members.find(|i| i.has(crate::index::flags::FIELD))
+        };
+        let span = self.span(e.loc);
+        match &e.kind {
+            ExprKind::Name(n) if self.local(&n.name).is_none() => {
+                let r = self.receivers.iter().rev().find(|r| members_of(&r.ty, &n.name).next().is_some())?.clone();
+                let item = field_of(&r.ty, &n.name).filter(|_| r.by_mut)?;
+                let r = self.use_receiver(&r);
+                let ri = super::names::ident(&r.rust, span);
+                let f = ident(item.rust, self.span(n.loc));
+                Some((quote_spanned!(span=> #ri.#f), Ty::from_rust(item.ret)))
+            }
+            ExprKind::Member { receiver, safe: false, name } => {
+                let (place, ty) = match &receiver.kind {
+                    ExprKind::This { label } => {
+                        let r = self.receiver(label.as_ref().map(|l| l.name.as_str())).filter(|r| r.by_mut)?;
+                        let ri = super::names::ident(&r.rust, span);
+                        (quote_spanned!(span=> (*#ri)), r.value.clone())
+                    }
+                    _ => self.field_place(receiver)?,
+                };
+                let item = field_of(ty.owner()?, &name.name)?;
+                let f = ident(item.rust, self.span(name.loc));
+                Some((quote_spanned!(span=> #place.#f), Ty::from_rust(item.ret)))
+            }
+            _ => None,
         }
     }
 
@@ -1021,6 +1064,18 @@ impl Gen<'_, '_> {
                     let v = me.coerce(v, &from, read_ty, span);
                     quote_spanned!(span=> ::std::string::String::from(#v))
                 }
+                // ((updater) an integer of another integer type than the place's — `maxFrameSize = 1L shl 20` of a
+                // `u64` —: converted as `int_convert` does, checked where not every value fits; an `Int` literal is of
+                // the place's type as it is)
+                AssignOp::Assign
+                    if int_lit(value).is_none()
+                        && !read_ty.is_nullable()
+                        && me.peek_ty(value) != *read_ty
+                        && int_conversion(&me.peek_ty(value), read_ty).is_some() =>
+                {
+                    let from = me.peek_ty(value);
+                    me.int_convert(v.clone(), &from, read_ty, span).unwrap_or(v)
+                }
                 AssignOp::Assign => {
                     let from = me.peek_ty(value);
                     me.coerce(v, &from, read_ty, span)
@@ -1093,6 +1148,11 @@ impl Gen<'_, '_> {
                     let v = combined(self, read, &read_ty);
                     return quote_spanned!(span=> #ri.#setter(#v););
                 }
+                // ((updater) a field of the API's object a block is lent, `maxRetries = 3`: set in place)
+                if let Some((place, ty)) = self.field_place(target) {
+                    let v = combined(self, place.clone(), &ty);
+                    return quote_spanned!(span=> #place = #v;);
+                }
                 // ((stage 14 WPB) a top-level `var`)
                 if let Some(ts) = self.file_var_assign(n, op, value, loc) {
                     return ts;
@@ -1119,8 +1179,13 @@ impl Gen<'_, '_> {
                     );
                     return quote!();
                 }
-                // ((stage 20) a public field of the API's struct: read only — the struct is a value, copied where Kotlin
-                // shares an object, a write of its field reaching no one)
+                // ((updater) a field of the API's object a block is lent, `this.url.encodedPath = "/a"`: set in place)
+                if let Some((place, ty)) = self.field_place(target) {
+                    let v = combined(self, place.clone(), &ty);
+                    return quote_spanned!(span=> #place = #v;);
+                }
+                // ((stage 20) a public field of the API's struct elsewhere: read only — the struct is a value, copied
+                // where Kotlin shares an object, a write of its field reaching no one)
                 if let Some(owner) = self.peek_ty(receiver).owner()
                     && members_of(owner, &name.name).any(|i| i.has(crate::index::flags::FIELD))
                 {

@@ -31,6 +31,8 @@ impl DefaultRequestBuilder {
     }
 
     /// The base URL changed by `block` (Ktor's `url { … }`).
+    ///
+    /// Kotlin: `url(block: URLBuilder.() -> Unit)`
     pub fn url_with(&mut self, block: impl FnOnce(&mut URLBuilder)) -> &mut Self {
         block(&mut self.url);
         self

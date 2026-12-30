@@ -353,6 +353,8 @@ pub fn generate(
     crate::libraries::bound_in_file(file, &mut g.file.bound);
     g.collect(file, &own, &module);
     g.protected_uses(file);
+    // ((updater) the crates the file's imports say its names of several crates' types mean: those types' members)
+    g.file_types = Some(resolve::install_file_types(g.file_types_of(file)));
     // ((stage 17 K8) the types the file imports from another crate than the prelude's of their name are written by
     // their paths, `Gen::outside_path`: no `use` of the file's own, which another file of the module importing the
     // name too would define again, nor one the module's other files would see)
@@ -512,6 +514,9 @@ pub(crate) struct Gen<'a, 'd> {
     pub classes: class::ClassTable,
     /// The index's overlay while the translation runs (see [`crate::index::overlay`]).
     pub overlay: Option<crate::index::overlay::Installed>,
+    /// (updater) What the file means by the names of several crates' types while the translation runs
+    /// ([`resolve::FileTypes`]).
+    pub file_types: Option<resolve::FileTypesInstalled>,
     counter: usize,
     /// What is recorded for a language server ([`crate::analysis`]), when the translation asks for it.
     pub analysis: Option<crate::analysis::Analysis>,
@@ -569,6 +574,7 @@ impl<'a, 'd> Gen<'a, 'd> {
             call_type_tys: Vec::new(),
             classes: Default::default(),
             overlay: None,
+            file_types: None,
             counter: 0,
             analysis: if cx.analyze { Some(Default::default()) } else { None },
             quiet_depth: 0,
@@ -1038,6 +1044,23 @@ impl<'a, 'd> Gen<'a, 'd> {
             }
             self.outside_by_import(&name, krate, module, true);
         }
+    }
+
+    /// (updater) What `file` means by the names of several crates' types ([`resolve::FileTypes`]): its imports
+    /// [`Self::collect_imports`] read.
+    fn file_types_of(&self, file: &File) -> resolve::FileTypes {
+        let mut imported: HashMap<String, &'static str> =
+            self.file.outside_imports.iter().map(|(n, (k, _))| (n.clone(), *k)).collect();
+        imported.extend(self.file.crate_imports.iter().map(|(n, k)| (n.clone(), *k)));
+        let mut own: std::collections::HashSet<String> = file
+            .imports
+            .iter()
+            .filter(|i| !i.star)
+            .filter_map(|i| i.alias.as_ref().or(i.path.segments.last()))
+            .map(|n| n.name.clone())
+            .collect();
+        own.extend(self.file.bound.iter().cloned());
+        resolve::FileTypes { imported, wildcards: crate::candidates::Wildcards::of(&file.imports), own }
     }
 
     /// (stage 17 K8) A name the umbrella's prelude picks another crate's item of, imported from `krate` (by name, or

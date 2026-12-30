@@ -6484,10 +6484,13 @@ catalog	append	kompoz_http
 catalog	append	kompoz_mpv
 catalog	append	kompoz_richtext
 catalog	append	kompoz_text
+catalog	appendAll	kompoz_http
+catalog	appendAllValues	kompoz_http
 catalog	appendChar	kompoz_foundation
 catalog	appendInfo	kompoz_foundation
 catalog	appendInlineContent	kompoz_text
 catalog	appendInlineContentWith	kompoz_text
+catalog	appendMissing	kompoz_http
 catalog	appendPart	kompoz_http
 catalog	appendPathSegments	kompoz_http
 catalog	appendRange	kompoz_foundation
@@ -7182,6 +7185,7 @@ catalog	cleanUp	kompoz_datastore
 catalog	clear	kompoz_datastore
 catalog	clear	kompoz_foundation
 catalog	clear	kompoz_graphics
+catalog	clear	kompoz_http
 catalog	clear	kompoz_json
 catalog	clear	kompoz_lifecycle
 catalog	clear	kompoz_material3_adaptive
@@ -7494,6 +7498,7 @@ catalog	containsName	kompoz_navigation3
 catalog	containsName	kompoz_ui
 catalog	containsOffset	kompoz_text
 catalog	containsRange	kompoz_graphics
+catalog	containsValue	kompoz_http
 catalog	containsValue	kompoz_json
 catalog	content	kompoz_json
 catalog	content	kompoz_navigation3
@@ -8360,6 +8365,7 @@ catalog	enterPictureInPictureMode	kompoz_lifecycle
 catalog	enterPip	kompoz_media_player
 catalog	enterSelectionMode	kompoz_foundation
 catalog	enterWith	kompoz_test
+catalog	entries	kompoz_http
 catalog	entries	kompoz_json
 catalog	entries	kompoz_navigation
 catalog	entries	kompoz_navigation3
@@ -8861,6 +8867,7 @@ catalog	getActiveCues	kompoz_media_player
 catalog	getAdjustedCoordinates	kompoz_foundation
 catalog	getAlignmentLinePosition	kompoz_ui
 catalog	getAll	kompoz_audio_tags
+catalog	getAll	kompoz_http
 catalog	getAllStringAnnotations	kompoz_text
 catalog	getAllStyles	kompoz_foundation
 catalog	getAnchorSelectable	kompoz_foundation
@@ -11543,6 +11550,7 @@ catalog	painter	kompoz_qr
 catalog	painterEq	kompoz_ui
 catalog	painterResource	kompoz_resources
 catalog	paintsAt	kompoz_ui
+catalog	pairs	kompoz_http
 catalog	palette	kompoz_graphics
 catalog	palette	kompoz_wallpaper_color_scheme
 catalog	paletteBitmap	kompoz_colorpicker
@@ -13085,6 +13093,7 @@ catalog	set	kompoz_audio_tags
 catalog	set	kompoz_datastore
 catalog	set	kompoz_foundation
 catalog	set	kompoz_graphics
+catalog	set	kompoz_http
 catalog	set	kompoz_lifecycle
 catalog	set	kompoz_media_engine
 catalog	set	kompoz_navigation3
@@ -14771,7 +14780,6 @@ catalog	urisInUriList	kompoz_ui
 catalog	url	kompoz_http
 catalog	urlChanged	kompoz_webview
 catalog	urlOrNull	kompoz_webview
-catalog	urlWith	kompoz_http
 catalog	usage	kompoz_audio
 catalog	useExistingImageAsPlaceholder	kompoz_coil
 catalog	usedAfterRelease	kompoz_media_engine
@@ -14947,7 +14955,6 @@ catalog	webCookieStore	kompoz_webview
 catalog	webSettings	kompoz_webview
 catalog	webSocket	kompoz_http
 catalog	webSocketSession	kompoz_http
-catalog	webSocketWith	kompoz_http
 catalog	webStateSaver	kompoz_webview
 catalog	weight	kompoz_foundation
 catalog	weight	kompoz_material3

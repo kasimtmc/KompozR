@@ -22,6 +22,13 @@ mod ktor {
     kompoz_file!("../kompoz-kotlin/tests/golden/ktor_picks_other.file.kr");
 }
 
+// (updater) Ktor's public fields read as fields (kompoz-http's `Cookie`, not the web view's of that name) and written
+// through the blocks' receivers; the WebSocket's and SSE's blocks with their sessions as receivers
+mod ktor_fields {
+    use kompoz::prelude::*;
+    kompoz_file!("../kompoz-kotlin/tests/golden/ktor_fields.file.kr");
+}
+
 fn kotlin_bare_names_are_the_picks() {
     // (each argument of the expected crate's type: the Kotlin's parameter types are those items)
     assert_eq!(alignment_name(kompoz::ui::Alignment::Center), "center");
@@ -54,6 +61,17 @@ fn ktor_names_of_two_files_of_one_module() {
     assert_eq!(ktor::kept_or_null(Some(cookie)).map(|c| c.value).as_deref(), Some("abc"));
 }
 
+fn ktor_fields_read_and_written() {
+    let cookie = kompoz::http::plugins::cookies::Cookie::new("session", "abc");
+    assert_eq!(ktor_fields::cookie_name(cookie.clone()), "session");
+    assert_eq!(ktor_fields::cookie_value(cookie.clone()), "abc");
+    assert_eq!(ktor_fields::names(vec![cookie.clone()]), vec!["session".to_string()]);
+    assert!(!ktor_fields::any_secure(vec![cookie]));
+    assert_eq!(ktor_fields::form.with(|f| f.get("a").map(str::to_owned)).as_deref(), Some("1"));
+    // (the client's blocks compile; nothing is sent)
+    let _ = (|| ktor_fields::put("https://example.com"), ktor_fields::submit, ktor_fields::chat, ktor_fields::events);
+}
+
 fn rust_prelude_means_the_same() {
     fn same<T>(_: T, _: T) {}
     same(Alignment::Center, kompoz::ui::Alignment::Center);
@@ -74,5 +92,6 @@ tests!(
     kotlin_bare_names_are_the_picks,
     kotlin_import_of_the_other_crates,
     ktor_names_of_two_files_of_one_module,
+    ktor_fields_read_and_written,
     rust_prelude_means_the_same
 );

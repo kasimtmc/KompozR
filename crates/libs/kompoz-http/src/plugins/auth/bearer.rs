@@ -116,6 +116,8 @@ impl BearerAuthConfig {
 
     /// New tokens after a 401 (Ktor's `refreshTokens { }`): once while every request waiting on it waits; none: the
     /// 401 is the answer (and the tokens are dropped).
+    ///
+    /// Kotlin: `refreshTokens(block: suspend RefreshTokensParams.() -> BearerTokens?)`
     pub fn refresh_tokens<F>(&mut self, block: impl Fn(RefreshTokensParams) -> F + Send + Sync + 'static) -> &mut Self
     where
         F: Future<Output = Option<BearerTokens>> + 'static,
@@ -125,6 +127,8 @@ impl BearerAuthConfig {
     }
 
     /// Which requests get the token before any challenge (Ktor's `sendWithoutRequest { }`; every one by default).
+    ///
+    /// Kotlin: `sendWithoutRequest(block: (HttpRequestBuilder) -> Boolean)`
     pub fn send_without_request(
         &mut self,
         block: impl Fn(&HttpRequestBuilder) -> bool + Send + Sync + 'static,

@@ -295,6 +295,7 @@ doc	semantics::properties	SemanticsProperties	HideFromAccessibility	Accessibilit
 doc	platform	HdrType	Hlg	HLG (ARIB STD-B67).
 doc	input::key	Key	Home	Android's `KEYCODE_HOME`.
 doc	user_dirs	UserDirectory	Home	The user's home folder (Android: none).
+doc	layout::ruler	HorizontalRuler	new	A ruler whose values layouts provide (Compose's constructor).
 doc	window::backdrop	WindowBackdropMaterial	HudWindow	macOS's heads-up display material.
 doc	input::key	Key	I	Android's `KEYCODE_I`.
 doc	graphics_context	LayerTransform	Identity	Nothing done, about the middle.
@@ -716,6 +717,7 @@ doc	input::key	Key	V	Android's `KEYCODE_V`.
 doc	draw::painter	VectorPainter	new	`vector` at `density` (its default size in px).
 doc	input::velocity		VelocityTracker	A tracker of nothing yet (Compose's `VelocityTracker()`).
 doc	input::velocity	VelocityTracker1D	new	A tracker of positions, or with `isDataDifferential` of the changes between them, by the impulse strategy (Compose's public `VelocityTracker1D(isDataDifferential)`; its 2D tracker fits each axis by Lsq2).
+doc	layout::ruler	VerticalRuler	new	A ruler whose values layouts provide (Compose's constructor).
 doc	user_dirs	UserDirectory	Videos	Videos (macOS's and Android's "Movies").
 doc	input::key	Key	VoiceAssist	Android's `KEYCODE_VOICE_ASSIST`.
 doc	input::key	Key	VolumeDown	Android's `KEYCODE_VOLUME_DOWN`.
@@ -1010,6 +1012,8 @@ doc	layout::subcompose	SubcomposeLayoutState	create_paused_precomposition	A prec
 doc	layout::subcompose	SubcomposeLayoutState	create_paused_precomposition_shared	`createPausedPrecomposition` with content kept by its instance.
 doc	focus::requester	FocusRequester	create_refs	`N` requesters at once (Compose's `createRefs`): `let [a, b] = FocusRequester.createRefs();`.
 doc	layout::measure	PlacementScope	current	`ruler`'s value where this places (in the placing layout's coordinates), else `default` (Compose's `Ruler.current`): a derived ruler works it out; another is the value the nearest layout around providing it gave, and reading it places this again when that changes. None while placing to work out alignment lines.
+doc	layout::ruler	HorizontalRuler	current	Its value where `scope` places, else `default` (Compose's `Ruler.current` in a placement scope).
+doc	layout::ruler	VerticalRuler	current	Its value where `scope` places, else `default` (Compose's `Ruler.current` in a placement scope).
 doc	layout::window_insets_rulers	WindowInsetsRulers	current	What the kind leaves free of the window now (Compose's `current`): the root provides every kind's, the window's edges where it covers nothing.
 doc	window	WindowBehavior	current	The platform's: Android's on Android, the desktop's elsewhere (the web's Compose is skiko's too).
 doc	window::app_icon		current_app_icon_painter	The app's icon now: the explicit one, else a window's, else a tray's (none: nothing gave one).
@@ -1064,6 +1068,8 @@ doc	configuration	WindowFacts	density	px per dp.
 doc	input::suspending	PointerInputScope	density	The node's density (PointerInputScope is a Density in Compose).
 doc	configuration	Configuration	density_dpi	The screen's density, dots an inch (160: a dp a pixel).
 doc	configuration	DisplayMetrics	density_dpi	The density, dots an inch.
+doc	layout::ruler	HorizontalRuler	derived	A ruler worked out from what the placement scope gives, other rulers' values (Compose's `derived`): `calculation` gets the scope and the default asked with.
+doc	layout::ruler	VerticalRuler	derived	A ruler worked out from what the placement scope gives, other rulers' values (Compose's `derived`): `calculation` gets the scope and the default asked with.
 doc	media_query		derived_media_query	The same as a state that changes only when the answer does (Compose's `derivedMediaQuery`): for queries of the window's size, which changes with every step of a resize. The latest `query` is the one asked.
 sample	DerivedMediaQuerySample	// Asked again as the window is resized, but this is recomposed only when the answer changes.\nval isWide by derivedMediaQuery { windowWidth >= 600.dp }\nif (isWide) {\n    Row {\n        Text("Mailboxes", modifier = Modifier.weight(1f))\n        Text("Messages", modifier = Modifier.weight(2f))\n    }\n} else {\n    Text("Messages")\n}
 doc	layout::subcompose		describe	What it is, for messages: its value if it is a text or a number, else its type.
@@ -1611,6 +1617,8 @@ doc	clipboard	ClipItem	materialized	The same item with every representation read
 doc	layout::layer	GraphicsLayerScope	matrix	The matrix the layer is drawn and hit through: scaled about its pivot, turned (in 3D seen from the camera, as Android's RenderNode), then moved.
 doc	graphics_context	CornerRadii	max	The largest.
 doc	layout::measure		max_intrinsic_width	The width past which giving it more doesn't make it shorter, at `height`.
+doc	layout::ruler	HorizontalRuler	max_of	The greatest value of those of `rulers` provided, else the default (Compose's `maxOf`).
+doc	layout::ruler	VerticalRuler	max_of	The greatest value of those of `rulers` provided, else the default (Compose's `maxOf`).
 doc	platform		max_picture_in_picture_actions	How many actions the platform's picture-in-picture window shows (0: it has none).
 doc	layout::window_insets_rulers	WindowInsetsRulers	maximum	What it would leave free shown, whether it is or not (Compose's `maximum`; the keyboard provides none).
 doc	platform	ViewConfiguration	maximum_fling_velocity	The fastest fling, px/s.
@@ -1641,6 +1649,8 @@ doc	draganddrop	DragAndDropEvent	mime_types	Its MIME types (Compose's `mimeTypes
 doc	draganddrop	DragAndDropTransferData	mime_types	Its MIME types (its entry's metadata).
 doc	layout::lookahead		min_approach_intrinsic_width	Its min intrinsic width in the approach (Compose's `minApproachIntrinsicWidth`): measured by its approach with what it wraps answering with its intrinsic size, once it was measured in lookahead; before, what it wraps' own.
 doc	layout::measure		min_intrinsic_width	The least width it can be laid out in at `height` and still show itself well.
+doc	layout::ruler	HorizontalRuler	min_of	The least value of those of `rulers` provided, else the default (Compose's `minOf`).
+doc	layout::ruler	VerticalRuler	min_of	The least value of those of `rulers` provided, else the default (Compose's `minOf`).
 doc	strings	Strings	minimize	The title bar KompozR draws where the desktop leaves a window undecorated (its close button: `close`).
 doc	platform	ViewConfiguration	minimum_fling_velocity	The slowest fling, px/s.
 doc	platform	ViewConfiguration	minimum_touch_target_size	The least size of something touched (48 dp at density 1: Compose's default).
@@ -1659,7 +1669,9 @@ doc	host	KompozHost	move_focus	Moves the focus in the window taking the keys (Co
 doc	display_list	DisplayFrame	moves	Its moves.
 doc	display_list	DisplayList	moves	The last `end()`'s moves.
 doc	modifier		name	Its name in a modifier's Debug (Compose's inspector name): the type's by default.
+doc	layout::ruler	HorizontalRuler	named	The same, named (what it prints as).
 doc	layout::ruler	RectRulers	named	The same, named (what it prints as).
+doc	layout::ruler	VerticalRuler	named	The same, named (what it prints as).
 doc	semantics::configuration	SemanticsConfiguration	names	The names of the properties set, in the order they were first set.
 doc	input::key	Key	native	The key of a platform key code (Compose's `Key(nativeKeyCode)`).
 doc	input::key	Key	native_key_code	Its platform key code (Compose's `nativeKeyCode`).

@@ -1908,16 +1908,18 @@ const NOT_KOTLIN: &[(&str, &str, &str)] = &[
     ("kompoz_foundation", "AbsoluteArrangement", "spaced_by_aligned"),
 ];
 
-/// Expands, in place, the invocations of a file's own `macro_rules!` that make items from a type's name: a macro of
-/// one arm taking `$name:ident` (`transforms!(DrawScope);`, the transforms of each drawing scope). What such a
-/// macro makes is the API as much as what is written out; other macros' items aren't read.
+/// Expands, in place, the invocations of a file's own `macro_rules!` that make items from types' names: a macro of
+/// one arm taking `$name:ident`s and `$flag:literal`s, comma-separated (`transforms!(DrawScope);`, the transforms of
+/// each drawing scope; `string_values!(Parameters, ParametersBuilder, false);`, Ktor's `StringValues` and its
+/// builder's members), invoked with an identifier or a literal for each. What such a macro makes is the API as much
+/// as what is written out; other macros' items aren't read.
 fn expand_local_macros(items: &mut Vec<Item>) {
-    let mut macros: BTreeMap<String, (String, TokenStream)> = BTreeMap::new();
+    let mut macros: BTreeMap<String, (Vec<String>, TokenStream)> = BTreeMap::new();
     for item in items.iter() {
         if let Item::Macro(m) = item
             && m.mac.path.is_ident("macro_rules")
             && let Some(name) = &m.ident
-            && let Some(arm) = ident_arm(m.mac.tokens.clone())
+            && let Some(arm) = simple_arm(m.mac.tokens.clone())
         {
             macros.insert(name.to_string(), arm);
         }
@@ -1927,13 +1929,11 @@ fn expand_local_macros(items: &mut Vec<Item>) {
         match item {
             Item::Macro(m) if m.ident.is_none() => {
                 let name = m.mac.path.get_ident().map(|i| i.to_string()).unwrap_or_default();
-                let arg: Vec<TokenTree> = m.mac.tokens.clone().into_iter().collect();
-                let expanded = match (macros.get(&name), arg.as_slice()) {
-                    (Some((param, body)), [TokenTree::Ident(ty)]) => {
-                        syn::parse2::<syn::File>(substitute(body.clone(), param, ty)).ok()
-                    }
-                    _ => None,
-                };
+                let expanded = macros.get(&name).and_then(|(params, body)| {
+                    let args = simple_args(m.mac.tokens.clone()).filter(|a| a.len() == params.len())?;
+                    let by: BTreeMap<&str, &TokenTree> = params.iter().map(String::as_str).zip(&args).collect();
+                    syn::parse2::<syn::File>(substitute(body.clone(), &by)).ok()
+                });
                 match expanded {
                     Some(file) => out.extend(file.items),
                     None => out.push(Item::Macro(m)),
@@ -1951,8 +1951,8 @@ fn expand_local_macros(items: &mut Vec<Item>) {
     *items = out;
 }
 
-/// A `macro_rules!` body of one arm `($name:ident) => { … }`: the parameter's name and the arm's body.
-fn ident_arm(tokens: TokenStream) -> Option<(String, TokenStream)> {
+/// A `macro_rules!` body of one arm `($a:ident, $b:literal, …) => { … }`: the parameters' names and the arm's body.
+fn simple_arm(tokens: TokenStream) -> Option<(Vec<String>, TokenStream)> {
     let tts: Vec<TokenTree> = tokens.into_iter().collect();
     let (matcher, body) = match tts.as_slice() {
         [TokenTree::Group(m), TokenTree::Punct(eq), TokenTree::Punct(gt), TokenTree::Group(b), rest @ ..]
@@ -1965,30 +1965,57 @@ fn ident_arm(tokens: TokenStream) -> Option<(String, TokenStream)> {
         _ => return None,
     };
     let m: Vec<TokenTree> = matcher.into_iter().collect();
-    match m.as_slice() {
-        [TokenTree::Punct(d), TokenTree::Ident(name), TokenTree::Punct(c), TokenTree::Ident(kind)]
-            if d.as_char() == '$' && c.as_char() == ':' && kind == "ident" =>
-        {
-            Some((name.to_string(), body))
+    let mut params = Vec::new();
+    for part in m.split(|t| matches!(t, TokenTree::Punct(p) if p.as_char() == ',')) {
+        match part {
+            [TokenTree::Punct(d), TokenTree::Ident(name), TokenTree::Punct(c), TokenTree::Ident(kind)]
+                if d.as_char() == '$' && c.as_char() == ':' && (kind == "ident" || kind == "literal") =>
+            {
+                params.push(name.to_string())
+            }
+            // (a trailing comma)
+            [] if !params.is_empty() => {}
+            _ => return None,
         }
-        _ => None,
     }
+    (!params.is_empty()).then_some((params, body))
 }
 
-/// `body` with `$param` made `ty`.
-fn substitute(body: TokenStream, param: &str, ty: &proc_macro2::Ident) -> TokenStream {
+/// An invocation's arguments, each one identifier or literal, comma-separated.
+fn simple_args(tokens: TokenStream) -> Option<Vec<TokenTree>> {
+    let tts: Vec<TokenTree> = tokens.into_iter().collect();
+    let mut args = Vec::new();
+    for part in tts.split(|t| matches!(t, TokenTree::Punct(p) if p.as_char() == ',')) {
+        match part {
+            [t @ (TokenTree::Ident(_) | TokenTree::Literal(_))] => args.push(t.clone()),
+            [] if !args.is_empty() => {}
+            _ => return None,
+        }
+    }
+    Some(args)
+}
+
+/// `body` with each `$param` made what `by` gives it.
+fn substitute(body: TokenStream, by: &BTreeMap<&str, &TokenTree>) -> TokenStream {
     let mut out = Vec::new();
     let mut tts = body.into_iter().peekable();
     while let Some(t) = tts.next() {
         match t {
-            TokenTree::Punct(p)
-                if p.as_char() == '$' && matches!(tts.peek(), Some(TokenTree::Ident(i)) if i == param) =>
-            {
-                tts.next();
-                out.push(TokenTree::Ident(ty.clone()));
+            TokenTree::Punct(p) if p.as_char() == '$' => {
+                let arg = match tts.peek() {
+                    Some(TokenTree::Ident(i)) => by.get(i.to_string().as_str()).copied(),
+                    _ => None,
+                };
+                match arg {
+                    Some(arg) => {
+                        tts.next();
+                        out.push(arg.clone());
+                    }
+                    None => out.push(TokenTree::Punct(p)),
+                }
             }
             TokenTree::Group(g) => {
-                let mut ng = proc_macro2::Group::new(g.delimiter(), substitute(g.stream(), param, ty));
+                let mut ng = proc_macro2::Group::new(g.delimiter(), substitute(g.stream(), by));
                 ng.set_span(g.span());
                 out.push(TokenTree::Group(ng));
             }
@@ -2958,11 +2985,32 @@ fn function(cx: &Cx, attrs: &[Attribute], sig: &Signature, owner: &str, via: &st
                 .iter()
                 .find(|k| k.0 == p.kotlin)
                 .or_else(|| (doc.params.len() == typed.len()).then(|| &doc.params[i]));
-            if let Some((kname, _, kdefault, vararg)) = found {
+            if let Some((kname, kty, kdefault, vararg)) = found {
                 p.kotlin = kname.clone();
                 p.vararg = *vararg;
                 if p.default.is_none() {
                     p.default = kdefault.clone().map(|d| (true, d));
+                }
+                // ((updater) the doc line's function type says whether the lambda has a receiver: Ktor's
+                // `webSocket(…, block: suspend DefaultClientWebSocketSession.() -> Unit)` has the session Rust gives
+                // by value, `sendWithoutRequest(block: (HttpRequestBuilder) -> Boolean)` none though Rust's lends it)
+                // (only where Rust's closure takes what Kotlin's lambda has: the receiver, of its name, first, then
+                // the parameters; a scope Rust gives otherwise — a composable's `RowScope`, a `Saver`'s scope beside
+                // the value — keeps what the closure's own types say)
+                if let Some(l) = &mut p.lambda
+                    && let Some((receiver, params)) = kotlin_lambda_shape(kty)
+                {
+                    let first = l.inputs.first().map(|t| type_base_name(t));
+                    if receiver.is_empty() && l.inputs.len() == params {
+                        l.receiver = String::new();
+                    } else if !receiver.is_empty()
+                        // (a type parameter's, `with(receiver: T, block: T.() -> R)`: the generator's scope functions)
+                        && !(receiver.len() == 1 && receiver.chars().all(|c| c.is_ascii_uppercase()))
+                        && l.inputs.len() == params + 1
+                        && first.as_deref() == Some(receiver.as_str())
+                    {
+                        l.receiver = receiver;
+                    }
                 }
             }
         }
@@ -3310,6 +3358,59 @@ fn from_bounds(
         let receiver = args.inputs.first().map(|a| receiver_of(&a.ty)).unwrap_or_default();
         Some(KLambda { kind, inputs, output, receiver, suspend, boxed })
     })
+}
+
+/// (updater) What a Kotlin function type of a doc line takes: its receiver's name (`T` of `T.() -> R`, `suspend
+/// T.(A) -> R`, `(T.() -> R)?`, `@Composable T.() -> Unit`; empty for `(A) -> R`) and how many parameters; none for
+/// what isn't a function type.
+fn kotlin_lambda_shape(ty: &str) -> Option<(String, usize)> {
+    let mut t = ty.trim();
+    // (a nullable one, `(T.() -> R)?`, or one in parentheses — theirs the whole type's, not a parameter list's,
+    // `(A) -> R`)
+    loop {
+        let s = t.strip_suffix('?').unwrap_or(t).trim();
+        let mut depth = 0;
+        let whole = s.starts_with('(')
+            && s.char_indices().find_map(|(i, c)| {
+                match c {
+                    '(' => depth += 1,
+                    ')' => depth -= 1,
+                    _ => {}
+                }
+                (depth == 0).then_some(i)
+            }) == Some(s.len() - 1);
+        if !whole {
+            t = s;
+            break;
+        }
+        t = s[1..s.len() - 1].trim();
+    }
+    // (its annotations and `suspend`)
+    while let Some(rest) = t.strip_prefix('@') {
+        t = rest.split_once(' ').map(|(_, r)| r.trim()).unwrap_or("");
+    }
+    let t = t.strip_prefix("suspend ").map(str::trim).unwrap_or(t);
+    let arrow = t.find("->")?;
+    let head = t[..arrow].trim();
+    let (receiver, list) = match head.strip_prefix('(') {
+        Some(_) => (String::new(), head),
+        None => {
+            let open = head.rfind(".(")?;
+            (type_base_name(&head[..open]), &head[open + 1..])
+        }
+    };
+    let inner = list.strip_prefix('(')?.strip_suffix(')')?;
+    let params = split_top(inner, ',').iter().filter(|p| !p.trim().is_empty()).count();
+    Some((receiver, params))
+}
+
+/// A Rust or Kotlin type's text without its reference, generics and path: `&mut Segment<S>` → `Segment`.
+fn type_base_name(ty: &str) -> String {
+    let t = ty.trim().trim_start_matches('&').trim();
+    let t = t.strip_prefix("mut ").unwrap_or(t).trim();
+    let t = t.strip_prefix("dyn ").unwrap_or(t).trim();
+    let t = t.split('<').next().unwrap_or(t);
+    t.rsplit("::").next().unwrap_or(t).rsplit('.').next().unwrap_or(t).trim().to_string()
 }
 
 /// A lambda's receiver: its first parameter's type when that is a scope (`&mut DrawScope`, `PointerInputScope`,
@@ -4130,6 +4231,79 @@ mod tests {
         assert_eq!(text(e.to_token_stream()), "Arc::new(RectangleShape)");
         let e: Expr = syn::parse_str("|t: &T| t.to_string()").unwrap();
         assert_eq!(text(e.to_token_stream()), "| t: &T | t.to_string()");
+    }
+
+    #[test]
+    fn doc_lines_say_a_lambdas_receiver() {
+        // ((updater) Kotlin's function type: its receiver and parameters, whatever wraps it)
+        let shape = |t: &str| kotlin_lambda_shape(t).map(|(r, n)| (r, n));
+        assert_eq!(
+            shape("suspend DefaultClientWebSocketSession.() -> Unit"),
+            Some(("DefaultClientWebSocketSession".into(), 0))
+        );
+        assert_eq!(shape("(HttpRequestBuilder) -> Boolean"), Some((String::new(), 1)));
+        assert_eq!(shape("(Segment<S>.(Int, Int) -> Unit)?"), Some(("Segment".into(), 2)));
+        assert_eq!(shape("@Composable RowScope.() -> Unit"), Some(("RowScope".into(), 0)));
+        assert_eq!(shape("((A, B) -> R)?"), Some((String::new(), 2)));
+        assert_eq!(shape("List<String>"), None);
+        assert_eq!(type_base_name("&mut kompoz_ui::Segment<S>"), "Segment");
+        // (Rust's closure taking what the Kotlin lambda has: the doc line decides; a scope Rust gives otherwise —
+        // none of its inputs — keeps what the closure's types say)
+        let file: syn::File = syn::parse_str(
+            r#"
+            impl Client {
+                /// Kotlin: `webSocket(urlString: String, block: suspend Session.() -> Unit)`
+                pub fn web_socket(&self, url: &str, block: impl FnOnce(Session)) {}
+                /// Kotlin: `sendWithoutRequest(block: (RequestBuilder) -> Boolean)`
+                pub fn send_without_request(&mut self, block: impl Fn(&RequestBuilder) -> bool) {}
+                /// Kotlin: `row(content: @Composable RowScope.() -> Unit)`
+                pub fn row(&self, content: impl Fn()) {}
+            }
+            "#,
+        )
+        .unwrap();
+        let mut scan = Scan::default();
+        prescan(&file.items, &mut scan);
+        collect(&file.items, &Cx { krate: "k", module: "m", public: true }, &mut scan);
+        let receiver = |k: &str| {
+            let i = scan.items.iter().find(|i| i.kotlin == k).unwrap_or_else(|| panic!("no {k}"));
+            i.params.last().and_then(|p| p.lambda.as_ref()).map(|l| l.receiver.clone()).unwrap()
+        };
+        assert_eq!(receiver("webSocket"), "Session");
+        assert_eq!(receiver("sendWithoutRequest"), "");
+        assert_eq!(receiver("row"), "");
+    }
+
+    #[test]
+    fn macros_of_several_names_are_expanded() {
+        // ((updater) a file's own macro taking identifiers and literals, comma-separated: kompoz-http's
+        // `string_values!(Parameters, ParametersBuilder, false)`)
+        let mut file: syn::File = syn::parse_str(
+            r#"
+            pub struct Parameters;
+            pub struct ParametersBuilder;
+            macro_rules! string_values {
+                ($name:ident, $builder:ident, $insensitive:literal) => {
+                    impl $builder {
+                        pub fn append(&mut self, name: &str, value: &str) -> &mut Self { self }
+                        pub fn build(&self) -> $name { let _ = $insensitive; todo!() }
+                    }
+                };
+            }
+            string_values!(Parameters, ParametersBuilder, false);
+            "#,
+        )
+        .unwrap();
+        expand_local_macros(&mut file.items);
+        let mut scan = Scan::default();
+        prescan(&file.items, &mut scan);
+        collect(&file.items, &Cx { krate: "k", module: "m", public: true }, &mut scan);
+        let append = scan.items.iter().find(|i| i.kotlin == "append").expect("append");
+        assert_eq!(append.owner, "ParametersBuilder");
+        let build = scan.items.iter().find(|i| i.kotlin == "build").expect("build");
+        assert_eq!(build.ret, "Parameters");
+        assert_eq!(simple_args("A, B, false".parse().unwrap()).map(|a| a.len()), Some(3));
+        assert!(simple_args("A::B".parse().unwrap()).is_none());
     }
 
     #[test]

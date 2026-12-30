@@ -86,6 +86,8 @@ impl BasicAuthConfig {
     }
 
     /// Which requests get the credentials before any challenge (Ktor's `sendWithoutRequest { }`; none by default).
+    ///
+    /// Kotlin: `sendWithoutRequest(block: (HttpRequestBuilder) -> Boolean)`
     pub fn send_without_request(
         &mut self,
         block: impl Fn(&HttpRequestBuilder) -> bool + Send + Sync + 'static,

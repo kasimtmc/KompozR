@@ -229,6 +229,8 @@ where
 impl HttpClient {
     /// A WebSocket to `url` (`wss://…`, or a path of `DefaultRequest`'s), `block` given its session, the session
     /// closed after it (Ktor's `webSocket(urlString) { … }`). The `WebSockets` plugin must be installed.
+    ///
+    /// Kotlin: `webSocket(urlString: String, block: suspend DefaultClientWebSocketSession.() -> Unit)`
     pub async fn web_socket<R, Fut>(
         &self,
         url: impl UrlArg,
@@ -242,6 +244,8 @@ impl HttpClient {
 
     /// The same, its request changed by `request` first — a header, a subprotocol offered as
     /// `Sec-WebSocket-Protocol`, a parameter (Ktor's `webSocket(urlString, request = { … }) { … }`).
+    ///
+    /// Kotlin: `webSocket(urlString: String, request: HttpRequestBuilder.() -> Unit, block: suspend DefaultClientWebSocketSession.() -> Unit)`
     pub async fn web_socket_with<R, Fut>(
         &self,
         url: impl UrlArg,
@@ -257,6 +261,8 @@ impl HttpClient {
     }
 
     /// [`web_socket`](Self::web_socket) (Ktor's `ws(urlString) { … }`).
+    ///
+    /// Kotlin: `ws(urlString: String, block: suspend DefaultClientWebSocketSession.() -> Unit)`
     pub async fn ws<R, Fut>(
         &self,
         url: impl UrlArg,
@@ -269,6 +275,8 @@ impl HttpClient {
     }
 
     /// A WebSocket to `url` over TLS whatever its scheme (`wss://` and its port; Ktor's `wss(urlString) { … }`).
+    ///
+    /// Kotlin: `wss(urlString: String, block: suspend DefaultClientWebSocketSession.() -> Unit)`
     pub async fn wss<R, Fut>(
         &self,
         url: impl UrlArg,
