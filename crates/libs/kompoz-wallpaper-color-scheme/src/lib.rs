@@ -51,10 +51,9 @@ mod android;
 #[cfg(target_os = "linux")]
 pub mod linux;
 /// A wallpaper's palette: what Linux's and Windows' backends share (the picture read, decoded and its palette picked
-/// on a thread of its own).
+/// on a thread of its own), and the palette file (Yurt's Kilim's, on every platform: its writer and reader).
 pub mod palette;
 pub use palette::{PaletteSource, WallpaperPalette};
-#[cfg(target_os = "linux")]
 mod toml;
 #[cfg(windows)]
 mod windows;
@@ -270,13 +269,8 @@ pub fn is_wallpaper_color_system_setting() -> bool {
 /// Whether the wallpaper's color is the desktop's setting on `platform`, as the environment says: Linux's desktop
 /// platforms' `XDG_CURRENT_DESKTOP` ([`desktop_keeps_wallpaper_color`]); never elsewhere.
 fn wallpaper_color_setting_on(platform: PlatformKind) -> bool {
-    match platform {
-        #[cfg(target_os = "linux")]
-        PlatformKind::Wayland | PlatformKind::X11 => {
-            desktop_keeps_wallpaper_color(kompoz_runtime::environment::var("XDG_CURRENT_DESKTOP").as_deref())
-        }
-        _ => false,
-    }
+    let linux_desktop = cfg!(target_os = "linux") && matches!(platform, PlatformKind::Wayland | PlatformKind::X11);
+    linux_desktop && desktop_keeps_wallpaper_color(kompoz_runtime::environment::var("XDG_CURRENT_DESKTOP").as_deref())
 }
 
 /// Raised from any thread, awaited on the UI thread: the source told.
