@@ -248,6 +248,8 @@ impl DigestAuthConfig {
 
     /// Which requests get credentials before a new challenge, on the last one's nonce (KompozR's, as basic's
     /// `sendWithoutRequest { }`; none by default, and none before a first challenge).
+    ///
+    /// Kotlin: `sendWithoutRequest(block: (HttpRequestBuilder) -> Boolean)`
     pub fn send_without_request(
         &mut self,
         block: impl Fn(&HttpRequestBuilder) -> bool + Send + Sync + 'static,

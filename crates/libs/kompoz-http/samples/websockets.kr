@@ -21,10 +21,10 @@ val sockets = HttpClient {
 
 @Sample(WebSocketsConfig.setPingIntervalMillis, HttpClient.webSocket, DefaultClientWebSocketSession.send)
 suspend fun WebSocketSample() {
-    // (the session is the block's parameter here: Ktor's block has it as its receiver)
-    sockets.webSocket("wss://echo.example.com/chat") { session ->
-        session.send("hello")
-        for (frame in session.incoming) {
+    // (the session is the block's receiver)
+    sockets.webSocket("wss://echo.example.com/chat") {
+        send("hello")
+        for (frame in incoming) {
             println(frame.frameType)
         }
     }
@@ -32,9 +32,9 @@ suspend fun WebSocketSample() {
 
 @Sample(HttpClient.wss, DefaultClientWebSocketSession.sendSerialized, DefaultClientWebSocketSession.receiveDeserialized)
 suspend fun SerializedSample() {
-    sockets.wss("wss://echo.example.com/chat") { session ->
-        session.sendSerialized(ChatMessage("hi"))
-        val answer: ChatMessage = session.receiveDeserialized()
+    sockets.wss("wss://echo.example.com/chat") {
+        sendSerialized(ChatMessage("hi"))
+        val answer: ChatMessage = receiveDeserialized()
         println(answer.text)
     }
 }

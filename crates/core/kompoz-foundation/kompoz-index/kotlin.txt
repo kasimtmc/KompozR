@@ -1284,13 +1284,13 @@ param	value	value	FlexAlignContent	none		0
 item	alignItems	align_items	Method	layout::flex_box	FlexBoxConfigScope		RefMut	()	
 param	value	value	FlexAlignItems	none		0
 item	alignItems	align_items_by	Method	layout::flex_box	FlexBoxConfigScope		RefMut	()	
-param	alignment_line_block	alignmentLineBlock	impl Fn(&Placeable) -> i32 + 'static	none		0	Fn	1	&Placeable	i32	Placeable	0	0
+param	alignment_line_block	alignmentLineBlock	impl Fn(&Placeable) -> i32 + 'static	none		0	Fn	1	&Placeable	i32		0	0
 item	alignItems	align_items_by_line	Method	layout::flex_box	FlexBoxConfigScope		RefMut	()	
 param	alignment_line	alignmentLine	impl Into<AlignmentLine>	none		0
 item	alignSelf	align_self	Method	layout::flex_box	FlexConfigScope		RefMut	()	
 param	value	value	FlexAlignSelf	none		0
 item	alignSelf	align_self_by	Method	layout::flex_box	FlexConfigScope		RefMut	()	
-param	alignment_line_block	alignmentLineBlock	impl Fn(&Placeable) -> i32 + 'static	none		0	Fn	1	&Placeable	i32	Placeable	0	0
+param	alignment_line_block	alignmentLineBlock	impl Fn(&Placeable) -> i32 + 'static	none		0	Fn	1	&Placeable	i32		0	0
 item	alignSelf	align_self_by_line	Method	layout::flex_box	FlexConfigScope		RefMut	()	
 param	alignment_line	alignmentLine	impl Into<AlignmentLine>	none		0
 item	aligned	aligned	Function	layout::arrangement	AbsoluteArrangement		None	HorizontalArrangement	

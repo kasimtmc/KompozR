@@ -363,6 +363,8 @@ impl HttpClient {
     /// A stream of server-sent events of `url` (Ktor's `sse(urlString) { … }`): connected, `block` given its
     /// session, the session closed after it. Needs [`SSE`] installed. Its request, reconnection time, shown events
     /// and deserializer set: [`sse_session`](Self::sse_session)`(url)…`[`.execute(block)`](SseSessionBuilder::execute).
+    ///
+    /// Kotlin: `sse(urlString: String, block: suspend ClientSSESession.() -> Unit)`
     pub async fn sse<R, Fut>(
         &self,
         url: impl UrlArg,

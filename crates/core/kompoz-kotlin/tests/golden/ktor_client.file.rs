@@ -220,18 +220,13 @@ pub async fn upload(file: JavaFile) -> HttpResponse {
                     ::std::string::String::from("https://example.com/upload"),
                     ::kompoz::http::form_data(|this: &mut ::kompoz::http::FormBuilder| {
                         this.append("description", ::std::string::String::from("a picture"));
-                        {
-                            let __kz_a1 = "file";
-                            let __kz_a2 = file.read_bytes();
-                            let __kz_a3 = ::kompoz::http::headers(|this1: &mut ::kompoz::http::HeadersBuilder| {
-                                let _ = &this1;
-                                this.append(
-                                    ::kompoz::http::HttpHeaders::ContentDisposition,
-                                    ::std::string::String::from("filename=\"pic.png\""),
-                                );
-                            });
-                            this.append_with_headers(__kz_a1, __kz_a2, __kz_a3)
-                        };
+                        this.append_with_headers(
+                            "file",
+                            file.read_bytes(),
+                            ::kompoz::http::headers(|this1: &mut ::kompoz::http::HeadersBuilder| {
+                                this1.append(::kompoz::http::HttpHeaders::ContentDisposition, "filename=\"pic.png\"");
+                            }),
+                        );
                     }),
                 )
                 .apply(|this| {
@@ -270,8 +265,8 @@ pub async fn status(
                 if __kz_e.is_a("ClientRequestException") {
                     #[allow(unused_variables)]
                     let e = ::core::option::Option::unwrap(__kz_e.downcast::<::kompoz::http::HttpException>());
-                    ::kompoz::runtime::kt::safe!(e.response(), |__kz_it4| ::core::clone::Clone::clone(
-                        &(__kz_it4).status
+                    ::kompoz::runtime::kt::safe!(e.response(), |__kz_it1| ::core::clone::Clone::clone(
+                        &(__kz_it1).status
                     ))
                 } else {
                     ::kompoz::runtime::kt::rethrow(__kz_e)

@@ -27,6 +27,7 @@
 * super ColorScaleLineFill - LineFill
 * fn ColumnCartesianLayer rddddddddddd crates/libs/kompoz-vico/src/cartesian/layer/column.rs
 * super ColumnCartesianLayer - CartesianLayer
+* super ColumnCartesianLayerModel - CartesianLayerModel
 * super ColumnDrawingModelInterpolator - CartesianLayerDrawingModelInterpolator
 * super ContentZoom - Zoom
 * super CountItemPlacer - VerticalAxisItemPlacer
@@ -67,6 +68,7 @@
 * fn LineCartesianLayer rddddd crates/libs/kompoz-vico/src/cartesian/layer/line.rs
 * super LineCartesianLayer - CartesianLayer
 * fn LineCartesianLayerLine rdddddddd crates/libs/kompoz-vico/src/cartesian/layer/line.rs
+* super LineCartesianLayerModel - CartesianLayerModel
 * fn LineCartesianLayerPoint rd crates/libs/kompoz-vico/src/cartesian/layer/line.rs
 * fn LineComponent rdddddd crates/libs/kompoz-vico/src/common/component.rs
 * super LineComponent - Component

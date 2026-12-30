@@ -470,8 +470,14 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
     aritmetikte `Int` ve `Long` ile karışmaz.
   - Bir üye özelliğin `saved { }` anahtarı, sınıfın yalın adı ile özelliğin adıdır.
   - (aşama 20) Arayüzün bir yapısının açık bir alanı Kotlin'in özelliği olarak, değerinin bir kopyası olarak okunur;
-    ona yazılmaz (`action.enabled = false`, değerle yeni bir tane yapmayı söyleyen bir hatadır): yapı bir Rust
-    değeridir, Kotlin ise tek bir nesneyi paylaşırdı.
+    ona yalnızca bir bloğa ödünç verilen nesnenin alanı olduğu yerde yazılır (`install(HttpRequestRetry) { }` içinde
+    `maxRetries = 3`, bir isteğin bloğunda `url.encodedPath = …`), başka yerde yazılmaz (`action.enabled = false`,
+    değerle yeni bir tane yapmayı söyleyen bir hatadır): yapı bir Rust değeridir, Kotlin ise tek bir nesneyi
+    paylaşırdı.
+  - (aşama 20) Birkaç kütüphanede aynı adda bir tür olduğunda (kompoz-http'nin `Cookie`'si ve web görünümününki), bir
+    değerin üyeleri, adın dosyada anlattığı türünkilerdir — adıyla içe aktarılması, kütüphanenin paketinin bir joker
+    içe aktarması (`import io.ktor.http.*`), yoksa ön yüklemenin seçimi —: içe aktarmaları onu anmayan bir dosyada
+    öbür türün bir değeri (bir API işlevinin verdiği) adın ön yüklemedeki türünün üyelerine sahiptir. Onu içe aktarın.
   - (aşama 20) Compose'un iki `Shadow` sınıfı KompozR'ın `Shadow`'u (metninki, piksel olarak) ve `ShapeShadow`'udur
     (`ui.graphics.shadow`'unki, dp olarak; `dropShadow`, `innerShadow` ve bir stilin gölgelerinin aldığı).
     `Shadow(radius = …)` ve `Shadow(radius = …, brush = …)` ikincisini, başka her `Shadow(…)` birincisini yapar;
@@ -480,17 +486,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   - Üst düzeydeki bir `var`, sabit olmayan üst düzey bir `val` ve bir `object`'in durumu her iş parçacığının
     kendisinindir: başka bir iş parçacığındaki kod (`withContext(Dispatchers.IO)` içinde) orada yeniden yapılmış bir
     kopyasını görür.
-  - (aşama 20) Kotlin yazımında Ktor'un istemcisi: Rust kapanışı değerini parametre olarak alan bir blok onu alıcısı
-    olarak görmez — `webSocket`, `wss`, `sse` ve `refreshTokens`, `{ session -> session.send(…) }` ve
-    `{ params -> params.client… }` diye yazılır; `sendWithoutRequest { … }`'e ulaşılmaz. Yöntemlerini bir Rust
-    makrosunun yaptığı oluşturucular API dizininde yoktur, bu yüzden `parameters { append(…) }` çözülmez,
-    `parametersOf(…)` da çözülmez (bir yenileme formunu metin olarak gönderir). Bir WebSocket'in `Frame.Text(…)`'i ve
-    `is Frame.Text` yazılmaz: `send("text")`, `sendSerialized` ve bir çerçevenin `frameType`'ı yazılır. Bir lambdanın
-    yakaladığı `var` bir `Rc` ile paylaşılır, bu yüzden her iş parçacığında çalışan `loadTokens` ve öbür kimlik
-    bilgisi yükleyicileri onu yakalayamaz (saklananı okurlar: bir depo, bir gizli bilgi). `1L shl 20`, `ULong` bir
-    boyutun alındığı yerde `Long`'dur (sayıyı yazın) ve `submitForm`'un `encodeInQuery`'sinin varsayılanı yoktur.
-    `Cookie` (`io.ktor.http`'inki) adıyla bulunmaz ve bir çerezin alanları bir lambdada (`cookies.map { it.name }`)
-    okunmaz: `cookies.size` okunur.
+  - (aşama 20) Kotlin yazımında Ktor'un istemcisi: `parametersOf(…)` yazılmaz (Ktor'un aşırı yüklemeleri bir ad ile
+    değerlerini ya da bir ad ile bir değer listesinden oluşan çiftleri alır; kompoz-http'nin `parameters_of`'u her
+    biri tek değerli çiftler alır): `parameters { append(…) }` yazılır. Bir lambdanın yakaladığı `var` bir `Rc` ile
+    paylaşılır, bu yüzden her iş parçacığında çalışan `loadTokens` ve öbür kimlik bilgisi yükleyicileri onu
+    yakalayamaz (saklananı okurlar: bir depo, bir gizli bilgi).
 
 ## WebView
 

@@ -439,25 +439,25 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
     `i128` and `u128` have no Kotlin type: such a value keeps Rust's, and doesn't mix with `Int` and `Long` in
     arithmetic.
   - A member property's `saved { }` key is the class's simple name and the property's.
-  - (stage 20) A public field of an API struct is read as Kotlin's property, a copy of its value; it isn't
-    written (`action.enabled = false` is an error saying to make a new value): the struct is a Rust value, where
-    Kotlin would share one object.
+  - (stage 20) A public field of an API struct is read as Kotlin's property, a copy of its value; it is written only
+    where it is a field of the object a block is lent (`maxRetries = 3` in `install(HttpRequestRetry) { }`,
+    `url.encodedPath = …` in a request's block), elsewhere not (`action.enabled = false` is an error saying to make a
+    new value): the struct is a Rust value, where Kotlin would share one object.
+  - (stage 20) Where several libraries have a type of one name (kompoz-http's `Cookie` and the web view's), a value's
+    members are those of the type the name means in the file — its import by name, a wildcard of the library's
+    package (`import io.ktor.http.*`), else the prelude's pick —: a value of the other type in a file whose imports
+    don't name it (one an API function gives) has the members of the prelude's type of the name. Import it.
   - (stage 20) Compose's two `Shadow` classes are KompozR's `Shadow` (text's, in pixels) and `ShapeShadow`
     (`ui.graphics.shadow`'s, in dp, what `dropShadow`, `innerShadow` and a style's shadows take). `Shadow(radius =
     …)` and `Shadow(radius = …, brush = …)` make the second, any other `Shadow(…)` the first; a type written `Shadow`
     is text's, so a variable of the second is written `ShapeShadow` or left to inference.
   - A top-level `var`, a top-level `val` that isn't a constant and an `object`'s state are each thread's own: code on
     another thread (inside `withContext(Dispatchers.IO)`) sees a copy made afresh there.
-  - (stage 20) Ktor's client in the Kotlin syntax: a block whose Rust closure takes its value as a parameter doesn't
-    have it as its receiver — `webSocket`, `wss`, `sse` and `refreshTokens` are written `{ session -> session.send(…) }`
-    and `{ params -> params.client… }`; `sendWithoutRequest { … }` isn't reached. Builders whose methods a Rust macro
-    makes aren't in the API index, so `parameters { append(…) }` doesn't resolve, nor does `parametersOf(…)` (a refresh
-    posts its form as text). A WebSocket's `Frame.Text(…)` and `is Frame.Text` aren't written: `send("text")`,
-    `sendSerialized` and a frame's `frameType` are. A `var` a lambda captures is shared through an `Rc`, so it can't be
-    captured by `loadTokens` and the other credentials' loaders, which run on any thread (they read what is kept: a
-    store, a secret). `1L shl 20` is a `Long` where a `ULong` size is taken (write the number), and `submitForm`'s
-    `encodeInQuery` has no default. `Cookie` (`io.ktor.http`'s) isn't found by its name, and a cookie's fields in
-    a lambda (`cookies.map { it.name }`) aren't read: `cookies.size` is.
+  - (stage 20) Ktor's client in the Kotlin syntax: `parametersOf(…)` isn't written (Ktor's overloads take a name and
+    its values, or pairs of a name and a list of values; kompoz-http's `parameters_of` takes pairs of one value each):
+    `parameters { append(…) }` is. A `var` a lambda captures is shared through an `Rc`, so it can't be captured by
+    `loadTokens` and the other credentials' loaders, which run on any thread (they read what is kept: a store, a
+    secret).
 
 ## WebView
 

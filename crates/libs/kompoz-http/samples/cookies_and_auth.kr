@@ -42,9 +42,9 @@ fun BearerSample() {
             bearer {
                 loadTokens { BearerTokens("the saved access token", "the saved refresh token") }
                 // (once for every request waiting on the same 401; the refresh's own request isn't refreshed)
-                refreshTokens { params ->
-                    val refreshToken = params.oldTokens?.refreshToken ?: ""
-                    val fresh: TokenInfo = params.client.post("https://auth.example.com/token") {
+                refreshTokens {
+                    val refreshToken = oldTokens?.refreshToken ?: ""
+                    val fresh: TokenInfo = client.post("https://auth.example.com/token") {
                         markAsRefreshTokenRequest()
                         contentType(ContentType.Application.FormUrlEncoded)
                         setBody("grant_type=refresh_token&refresh_token=$refreshToken")

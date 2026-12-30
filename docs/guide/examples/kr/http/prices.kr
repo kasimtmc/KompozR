@@ -20,15 +20,15 @@ fun pricesClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
 }
 
 // The prices the stream sends until its `end` event, each event's data read as a Price.
-// (The session is the block's parameter here: Ktor's block has it as its receiver.)
+// (The session is the block's receiver, as Ktor's.)
 suspend fun prices(client: HttpClient): List<String> {
     val seen = mutableListOf<String>()
-    client.sse("https://prices.example.com/stream") { session ->
-        session.incoming.collect { event ->
+    client.sse("https://prices.example.com/stream") {
+        incoming.collect { event ->
             if (event.event == "end") {
-                session.close()
+                close()
             } else {
-                val price: Price? = session.typed<Price>(event).data
+                val price: Price? = typed<Price>(event).data
                 if (price != null) seen.add("${price.symbol} ${price.value}")
             }
         }

@@ -156,9 +156,9 @@ fun accountClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
             // (the tokens the app saved, kompoz-secrets' store in a real app)
             loadTokens { BearerTokens("saved-access", "saved-refresh") }
             // (once for every request waiting on the same 401; the refresh's own request is never refreshed)
-            refreshTokens { params ->
-                val refreshToken = params.oldTokens?.refreshToken ?: ""
-                val fresh = params.client.post("https://auth.example.com/token") {
+            refreshTokens {
+                val refreshToken = oldTokens?.refreshToken ?: ""
+                val fresh = client.post("https://auth.example.com/token") {
                     markAsRefreshTokenRequest()
                     contentType(ContentType.Application.FormUrlEncoded)
                     setBody("grant_type=refresh_token&refresh_token=$refreshToken")
@@ -250,12 +250,12 @@ fun chatClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
 }
 
 // One question asked over the chat's WebSocket, its answer read back; the session is closed after the block.
-// (The session is the block's parameter here: Ktor's block has it as its receiver.)
+// (The session is the block's receiver, as Ktor's.)
 suspend fun ask(client: HttpClient, question: String): String {
     var answer = ""
-    client.wss("wss://chat.example.com/ask") { session ->
-        session.sendSerialized(ChatMessage(question))
-        val reply: ChatMessage = session.receiveDeserialized()
+    client.wss("wss://chat.example.com/ask") {
+        sendSerialized(ChatMessage(question))
+        val reply: ChatMessage = receiveDeserialized()
         answer = reply.text
     }
     return answer
@@ -327,15 +327,15 @@ fun pricesClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
 }
 
 // The prices the stream sends until its `end` event, each event's data read as a Price.
-// (The session is the block's parameter here: Ktor's block has it as its receiver.)
+// (The session is the block's receiver, as Ktor's.)
 suspend fun prices(client: HttpClient): List<String> {
     val seen = mutableListOf<String>()
-    client.sse("https://prices.example.com/stream") { session ->
-        session.incoming.collect { event ->
+    client.sse("https://prices.example.com/stream") {
+        incoming.collect { event ->
             if (event.event == "end") {
-                session.close()
+                close()
             } else {
-                val price: Price? = session.typed<Price>(event).data
+                val price: Price? = typed<Price>(event).data
                 if (price != null) seen.add("${price.symbol} ${price.value}")
             }
         }

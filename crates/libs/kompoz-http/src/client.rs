@@ -69,6 +69,8 @@ impl Default for HttpClientConfig {
 impl HttpClientConfig {
     /// `plugin` installed, its config set by `configure` (Ktor's `install(Plugin) { … }`; installed again, the block
     /// changes the same config).
+    ///
+    /// Kotlin: `install(plugin: HttpClientPlugin<TBuilder, TPlugin>, configure: TBuilder.() -> Unit = {})`
     pub fn install<P: HttpClientPlugin>(&mut self, plugin: P, configure: impl FnOnce(&mut P::Config)) {
         if let Some(entry) = self.plugins.iter_mut().find(|e| e.key == P::KEY) {
             configure(entry.config.downcast_mut::<P::Config>().expect("a plugin's config of its type"));
@@ -346,6 +348,8 @@ impl HttpClient {
 
     /// A form's fields sent to `url` (Ktor's `submitForm(url, formParameters, encodeInQuery)`): a POST of them
     /// URL-encoded, or (`encode_in_query`) a GET with them in its query.
+    ///
+    /// Kotlin: `submitForm(url: String, formParameters: Parameters, encodeInQuery: Boolean = false)`
     pub fn submit_form(
         &self,
         url: impl UrlArg,

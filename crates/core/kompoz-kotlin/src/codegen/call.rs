@@ -1211,6 +1211,27 @@ impl Gen<'_, '_> {
                     &name.name,
                 );
             }
+            // ((updater) an API enum's variant holding values, `Frame.Text("hi")`: made by the enum's path, its values
+            // given as a call's arguments are)
+            let rust_q = crate::index::rust_type(&q).unwrap_or(&q).to_string();
+            let variants: Vec<&'static crate::index::Item> = lookup(&name.name)
+                .iter()
+                .filter(|i| i.kind == Kind::Variant && i.owner == rust_q && !i.params.is_empty())
+                .collect();
+            if items.is_empty()
+                && let Some(c) = (!variants.is_empty()).then(|| self.choose_quiet(&variants, args)).flatten()
+                && let Some(item) = c.item
+            {
+                let e = self.variant_owner(item, qspan);
+                let m = ident(item.rust, nspan);
+                return self.emit(
+                    &c,
+                    Target::Path(quote_spanned!(span=> #e::#m), c.rust.clone()),
+                    args,
+                    loc,
+                    &name.name,
+                );
+            }
             let m = self.name_ident(&snake(&name.name), name.loc);
             let vals: Vec<TokenStream> =
                 args.iter().map(|a| self.with_label(&name.name, |me| me.loose_arg(a))).collect();

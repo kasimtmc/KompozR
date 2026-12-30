@@ -1,0 +1,76 @@
+package golden
+
+import io.ktor.client.*
+import io.ktor.client.plugins.*
+import io.ktor.client.plugins.auth.*
+import io.ktor.client.plugins.auth.providers.*
+import io.ktor.client.plugins.cookies.*
+import io.ktor.client.plugins.sse.*
+import io.ktor.client.plugins.websocket.*
+import io.ktor.client.request.*
+import io.ktor.client.request.forms.*
+import io.ktor.http.*
+import io.ktor.websocket.*
+
+// (updater) A public field of an API struct read as the field: kompoz-http's `Cookie`'s `name` and `value` (the web
+// view's `Cookie` has getters of those names: a name several crates' types have is the type the file's imports mean,
+// here Ktor's), in a lambda too.
+fun cookieName(cookie: Cookie): String = cookie.name
+
+fun cookieValue(cookie: Cookie): String = cookie.value
+
+fun names(cookies: List<Cookie>): List<String> = cookies.map { it.name }
+
+fun anySecure(cookies: List<Cookie>): Boolean = cookies.any { c -> c.secure }
+
+// (updater) A field written where the block's receiver is the API's object it is lent (`maxRetries`, `host`,
+// `method`, `url.encodedPath`), a `Long` given to a `u64` field (`1L shl 20`); `url { }`, `parameters { append(…) }`
+// (the builders' members a macro of kompoz-http's makes), `submitForm`'s `encodeInQuery` left to its default.
+val client = HttpClient {
+    install(HttpRequestRetry) {
+        maxRetries = 3
+        maxRetries += 2
+    }
+    install(WebSockets) { maxFrameSize = 1L shl 20 }
+    install(SSE)
+    defaultRequest { url { host = "example.com"; port = 8080 } }
+    install(Auth) {
+        bearer {
+            loadTokens { BearerTokens("a", "b") }
+            // (the block's receiver Ktor's, `oldTokens`, and `sendWithoutRequest`'s request its parameter)
+            refreshTokens { BearerTokens(oldTokens?.refreshToken ?: "", "") }
+            sendWithoutRequest { request -> request.url.host == "example.com" }
+        }
+    }
+}
+
+val form = parameters { append("a", "1") }
+
+suspend fun put(address: String): HttpStatusCode = client.get(address) {
+    method = HttpMethod.Put
+    url.encodedPath = "/a"
+    this.url.host = "example.com"
+}.status
+
+suspend fun submit(): HttpStatusCode = client.submitForm("https://example.com", form).status
+
+// (updater) `webSocket { }` and `sse { }`'s blocks have the session as their receiver, as Ktor's do; a frame made
+// and matched by its class, `Frame.Text`.
+suspend fun chat(): List<String> {
+    val texts = mutableListOf<String>()
+    client.webSocket("wss://example.com") {
+        send(Frame.Text("hi"))
+        for (frame in incoming) {
+            if (frame is Frame.Text) {
+                texts.add(frame.readText())
+            }
+        }
+    }
+    return texts
+}
+
+suspend fun events() {
+    client.sse("https://example.com/events") {
+        incoming.collect { event -> println(event.data) }
+    }
+}

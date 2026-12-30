@@ -1215,18 +1215,89 @@ pub(crate) fn members_of(owner: &str, kotlin: &str) -> impl Iterator<Item = &'st
         return found.into_iter();
     }
     for o in index::deref_chain(owner) {
+        let at = found.len();
         found.extend(items.iter().filter(|i| {
             matches!(i.kind, Kind::Method | Kind::Property)
                 && (i.owner == o || (i.owner.is_empty() && i.via.starts_with(o)))
         }));
+        // ((updater) a name several crates' types have — kompoz-http's `Cookie` and the web view's —: the members of
+        // the one the name means in the file, [`file_type_crate`]; a type's own members are its crate's, Rust's
+        // inherent impls being in the crate that declares it)
+        let own = |i: &Item| i.owner == o && i.via.is_empty() && !i.krate.is_empty();
+        let mut crates = found[at..].iter().filter(|i| own(i)).map(|i| i.krate);
+        if let Some(first) = crates.next()
+            && crates.any(|k| k != first)
+            && let Some(k) = file_type_crate(o)
+            && found[at..].iter().any(|i| own(i) && i.krate == k)
+        {
+            let mut k_at = 0;
+            found.retain(|i| {
+                k_at += 1;
+                k_at <= at || !own(i) || i.krate == k
+            });
+        }
     }
-    // ((stage 20) a public field is no property where its type has a getter of the name: the getter is)
-    let getter =
-        |f: &Item| found.iter().any(|g| !g.has(index::flags::FIELD) && g.owner == f.owner && g.params.is_empty());
+    // ((stage 20) a public field is no property where its type has a getter of the name: the getter is — the same
+    // type's, of its crate)
+    let getter = |f: &Item| {
+        found
+            .iter()
+            .any(|g| !g.has(index::flags::FIELD) && g.owner == f.owner && g.krate == f.krate && g.params.is_empty())
+    };
     let shadowed: Vec<bool> = found.iter().map(|f| f.has(index::flags::FIELD) && getter(f)).collect();
     let mut keep = shadowed.into_iter().map(|s| !s);
     found.retain(|_| keep.next().unwrap_or(true));
     found.into_iter()
+}
+
+/// (updater) What the file being written means by the names of types several crates have (kompoz-http's `Cookie`
+/// and the web view's, the media engine's `MediaItem` and the transformer's), as Kotlin's imports say: its imports
+/// by name, then its wildcards (`import io.ktor.http.*`: kompoz-http's), then the umbrella's prelude's pick.
+#[derive(Default)]
+pub(crate) struct FileTypes {
+    /// The types it imports by name from another crate than the prelude's, and those outside the prelude it imports
+    /// by their packages or modules: name → crate.
+    pub imported: HashMap<String, &'static str>,
+    /// Its wildcard imports.
+    pub wildcards: crate::candidates::Wildcards,
+    /// The names it imports by name (a wildcard doesn't say which of their types they are) or declares itself.
+    pub own: std::collections::HashSet<String>,
+}
+
+thread_local! {
+    static FILE_TYPES: std::cell::RefCell<Option<std::rc::Rc<FileTypes>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Puts back the file's types there were when it is dropped ([`install_file_types`]).
+pub(crate) struct FileTypesInstalled(Option<std::rc::Rc<FileTypes>>);
+
+impl Drop for FileTypesInstalled {
+    fn drop(&mut self) {
+        FILE_TYPES.with(|f| *f.borrow_mut() = self.0.take());
+    }
+}
+
+/// Makes `types` the file's for [`members_of`] until the guard is dropped.
+pub(crate) fn install_file_types(types: FileTypes) -> FileTypesInstalled {
+    FileTypesInstalled(FILE_TYPES.with(|f| f.borrow_mut().replace(std::rc::Rc::new(types))))
+}
+
+/// The crate whose type of Rust name `owner` the file being written means by the name ([`FileTypes`]); outside a
+/// file (a tool's lookup), the prelude's pick.
+pub(crate) fn file_type_crate(owner: &str) -> Option<&'static str> {
+    let file = FILE_TYPES.with(|f| f.borrow().clone());
+    if let Some(file) = file {
+        if let Some(k) = file.imported.get(owner) {
+            return Some(k);
+        }
+        if !file.own.contains(owner)
+            && !file.wildcards.is_empty()
+            && let Some(c) = crate::candidates::of(owner).by_wildcard(&file.wildcards)
+        {
+            return Some(c.krate);
+        }
+    }
+    index::prelude_pick(owner)
 }
 
 /// (stage 18) Kotlin's `density` read on a scope that is itself a `Density` (a `DrawScope`, `MeasureScope`,

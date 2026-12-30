@@ -618,6 +618,7 @@ item	Horizontal	Horizontal	Variant	window_layout	FoldingFeatureOrientation		None
 item	HorizontalAlignmentLine	new	Function	layout::alignment_line	HorizontalAlignmentLine		None	HorizontalAlignmentLine	CONST
 param	name	name	&'static str	none		0
 param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
+item	HorizontalRuler	new	Function	layout::ruler	HorizontalRuler		None	HorizontalRuler	
 item	HorizontalScrollAxisRange	HorizontalScrollAxisRange	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ScrollAxisRange>	
 item	HudWindow	HudWindow	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	I	I	Constant	input::key	Key		None	Key	
@@ -1535,6 +1536,7 @@ item	Vertical	Vertical	Variant	window_layout	FoldingFeatureOrientation		None	Fol
 item	VerticalAlignmentLine	new	Function	layout::alignment_line	VerticalAlignmentLine		None	VerticalAlignmentLine	CONST
 param	name	name	&'static str	none		0
 param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
+item	VerticalRuler	new	Function	layout::ruler	VerticalRuler		None	VerticalRuler	
 item	VerticalScrollAxisRange	VerticalScrollAxisRange	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ScrollAxisRange>	
 item	Videos	Videos	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	Virtual	Virtual	Variant	media_query	KeyboardKind		None	KeyboardKind	REACHABLE
@@ -2304,6 +2306,12 @@ field	ctrl	ctrl	window::menu	KeyShortcut	bool
 item	current	current	Method	layout::measure	PlacementScope		Ref	f32	
 param	ruler	ruler	impl Into<Ruler>	none		0
 param	default	default	f32	none		0
+item	current	current	Method	layout::ruler	HorizontalRuler		Ref	f32	
+param	scope	scope	&PlacementScope	none		0
+param	default	default	f32	none		0
+item	current	current	Method	layout::ruler	VerticalRuler		Ref	f32	
+param	scope	scope	&PlacementScope	none		0
+param	default	default	f32	none		0
 item	current	current	Method	layout::window_insets_rulers	WindowInsetsRulers		Ref	RectRulers	
 field	current	current	semantics::properties	ProgressBarRangeInfo	f32
 item	current	current	Function	window	WindowBehavior		None	WindowBehavior	REACHABLE
@@ -2433,6 +2441,10 @@ field	densityDpi	density_dpi	configuration	ConfigurationValues	i32
 field	densityDpi	density_dpi	configuration	DisplayMetrics	i32
 item	densityDpi	density_dpi	Method	configuration	DisplayMetrics		Ref	i32	REACHABLE
 item	depth	depth	Method	node::layout_node	LayoutNode		Ref	u32	
+item	derived	derived	Function	layout::ruler	HorizontalRuler		None	HorizontalRuler	
+param	calculation	calculation	impl Fn(&PlacementScope, f32) -> f32 + 'static	none		0	Fn	2	&PlacementScope	f32	f32	PlacementScope	0	0
+item	derived	derived	Function	layout::ruler	VerticalRuler		None	VerticalRuler	
+param	calculation	calculation	impl Fn(&PlacementScope, f32) -> f32 + 'static	none		0	Fn	2	&PlacementScope	f32	f32	PlacementScope	0	0
 item	derivedMediaQuery	derived_media_query	Function	media_query			None	DerivedState<T>	KOMPOZABLE|REACHABLE
 param	query	query	impl Fn(&UiMediaScope) -> T + 'static	none		0	Fn	1	&UiMediaScope	T	UiMediaScope	0	0
 item	describe	describe	Method	layout::subcompose		SlotId	Ref	String	
@@ -3951,6 +3963,10 @@ item	maxIntrinsicWidth	max_intrinsic_width	Method	layout::measure		MeasurePolicy
 param	scope	scope	&IntrinsicMeasureScope	none		0
 param	measurables	measurables	&[&dyn IntrinsicMeasurable]	none		0
 param	height	height	i32	none		0
+item	maxOf	max_of	Function	layout::ruler	HorizontalRuler		None	HorizontalRuler	
+param	rulers	rulers	&[HorizontalRuler]	none		0
+item	maxOf	max_of	Function	layout::ruler	VerticalRuler		None	VerticalRuler	
+param	rulers	rulers	&[VerticalRuler]	none		0
 item	maxPictureInPictureActions	max_picture_in_picture_actions	Method	platform		PlatformCallbacks	Ref	i32	REACHABLE
 field	maxValue	max_value	semantics::accessibility	ScrollPosition	f32
 field	maxValue	max_value	semantics::properties	ScrollAxisRange	Rc<dyn Fn() -> f32>
@@ -4052,6 +4068,10 @@ item	minIntrinsicWidth	min_intrinsic_width	Method	layout::measure		MeasurePolicy
 param	scope	scope	&IntrinsicMeasureScope	none		0
 param	measurables	measurables	&[&dyn IntrinsicMeasurable]	none		0
 param	height	height	i32	none		0
+item	minOf	min_of	Function	layout::ruler	HorizontalRuler		None	HorizontalRuler	
+param	rulers	rulers	&[HorizontalRuler]	none		0
+item	minOf	min_of	Function	layout::ruler	VerticalRuler		None	VerticalRuler	
+param	rulers	rulers	&[VerticalRuler]	none		0
 field	minimize	minimize	strings	Strings	String
 field	minimumFlingVelocity	minimum_fling_velocity	platform	ViewConfiguration	f32
 field	minimumTouchTargetSize	minimum_touch_target_size	platform	ViewConfiguration	Size
@@ -4089,8 +4109,12 @@ item	name	name	Method	layout::alignment_line	AlignmentLine		Ref	&'static str
 item	name	name	Method	modifier		AnyElement	Ref	&'static str	REACHABLE
 item	name	name	Method	modifier		ModifierNodeElement	Ref	&'static str	REACHABLE
 item	name	name	Method	semantics::configuration	SemanticsPropertyKey		Ref	&'static str	
+item	named	named	Function	layout::ruler	HorizontalRuler		None	HorizontalRuler	
+param	name	name	impl Into<String>	none		0
 item	named	named	Function	layout::ruler	RectRulers		None	RectRulers	
 param	name	name	&str	none		0
+item	named	named	Function	layout::ruler	VerticalRuler		None	VerticalRuler	
+param	name	name	impl Into<String>	none		0
 item	names	names	Method	semantics::configuration	SemanticsConfiguration		Ref	Vec<&'static str>	
 item	native	native	Function	input::key	Key		None	Key	CONST
 param	code	code	i32	none		0

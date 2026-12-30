@@ -762,8 +762,18 @@ impl Gen<'_, '_> {
     /// an enum (`DragData.Text`: `DragData::Text { .. }`, whatever the variant holds) —; none for another type.
     pub(crate) fn api_variant_pattern(&self, ty: &Type, span: proc_macro2::Span) -> Option<TokenStream> {
         let item = self.api_variant(ty)?;
-        let (e, v) = (ident(item.owner, span), ident(item.rust, span));
+        let (e, v) = (self.variant_owner(item, span), ident(item.rust, span));
         Some(quote_spanned!(span=> #e::#v { .. }))
+    }
+
+    /// (updater) The enum an API variant `item` is of, as the generated Rust names it: by its path where the
+    /// prelude doesn't bring it into scope (kompoz-http's `Frame`, `::kompoz::http::websocket::frame::Frame`) or the
+    /// name is another crate's there.
+    pub(crate) fn variant_owner(&self, item: &crate::index::Item, span: proc_macro2::Span) -> TokenStream {
+        self.crate_qualified(item.owner, item.krate, span).unwrap_or_else(|| {
+            let e = ident(item.owner, span);
+            quote!(#e)
+        })
     }
 
     /// (stage 20) A value smart-cast to an API enum's variant (a local narrowed by `is`, see
@@ -775,7 +785,7 @@ impl Gen<'_, '_> {
         let item = local.variant?;
         let p = item.params.iter().find(|p| p.kotlin == name.name)?;
         let span = self.span(loc);
-        let (e, v) = (ident(item.owner, span), ident(item.rust, span));
+        let (e, v) = (self.variant_owner(item, span), ident(item.rust, span));
         let f = ident(p.rust, span);
         let value = ident(&local.rust, span);
         let ts = quote_spanned!(span=> match &#value {
@@ -981,6 +991,11 @@ impl Gen<'_, '_> {
             let r = crate::codegen::names::ident(&recv.rust, span);
             let m = ident(item.rust, span);
             let ty = owner_arg_ret(&recv.value, item.ret);
+            // ((updater) a public field of the API's struct, `incoming` in a WebSocket's block, `oldTokens` in
+            // `refreshTokens { }`: the field itself, a clone of it, as `x.field` is read)
+            if item.has(crate::index::flags::FIELD) {
+                return Out::plain(quote_spanned!(span=> ::core::clone::Clone::clone(&#r.#m)), ty);
+            }
             // ((stage 18) `density` in a scope that is a Density, a DrawScope's: Kotlin's Float)
             if let Some(own) = density_shadowing(&recv.ty, item) {
                 let g = ident(own.rust, span);
@@ -3611,7 +3626,9 @@ impl Gen<'_, '_> {
                 }
                 if let Some(t) = self.receiver_values().iter().find_map(|(r, value)| {
                     members_called(r, &n.name).next().map(|i| {
-                        let t = owner_arg_ret(value, i.ret);
+                        // ((updater) its value where it throws, as the call on the receiver written: `typed<T>(event)`'s
+                        // `TypedServerSentEvent<T>`, not its `Result`)
+                        let t = super::resolve::unthrown(owner_arg_ret(value, super::resolve::call_ret(i)));
                         // ((stage 14 M3NODE) a generic method's own type parameter, told by its arguments:
                         // `currentValueOf(LocalContentColor)` a `Color`)
                         if t.is_vague() || matches!(&t, Ty::Named(n, a) if a.is_empty() && n.len() == 1) {
@@ -3943,7 +3960,9 @@ impl Gen<'_, '_> {
             }
             _ => item,
         };
-        let t = self.generic_ret_of_one(item, type_args, args, trailing);
+        // ((updater) Kotlin's value of a call throwing a Kotlin exception, its `Result`'s value: `typed<Price>(event)`'s
+        // `TypedServerSentEvent<Price>`)
+        let t = super::resolve::unthrown(self.generic_ret_of_one(item, type_args, args, trailing));
         // (one of several type parameters, or one told by a part of an argument's type — `checkNotNull(x)`'s `T` of a
         // `T?` —: each bound as a method's are)
         if (t == Ty::Unknown || t.is_vague()) && !item.has(crate::index::flags::OVERLOADED) && type_args.is_empty() {
