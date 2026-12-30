@@ -5,6 +5,14 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Hyphenation patterns: paragraphs laid out with them tested (stage 20, updater hyphenation)
+
+- `kompoz-hyphenation-patterns` tests a paragraph laid out with its own linked patterns, as an app's text is:
+  `Hyphens.Auto` breaks American English and Turkish words at their TeX points with a hyphen drawn there, with the
+  simple and the paragraph strategies; `Hyphens.None`, Hungarian (left out of the crate) and a tag of no language
+  break between words only; each language's fewest letters before and after a point are kept (two and three in
+  American English, two and two in Turkish). No behaviour changed.
+
 ### `kompoz` versioned apart from the core, as Compose's BOM, and the deprecation process enforced (stage 20, updater versioning)
 
 - The umbrella `kompoz` is the tested set: its version is the set's number and the release's tag (`v<kompoz's
