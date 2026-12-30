@@ -101,6 +101,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `palette::write_palette_file(path, Option<&WallpaperPalette>)` writes it whole (a file beside it renamed over it),
   `read_palette_file`, `palette_file_text`, `palette_from_file_text` and `PALETTE_FILE_VERSION` are the format; a file
   not there, unreadable, of another version, malformed or saying none is no palette.
+- The Linux watch hears a settings file deleted or moved away as it hears one written (inotify's `IN_DELETE` and
+  `IN_MOVED_FROM` beside `IN_CLOSE_WRITE`, `IN_MOVED_TO` and `IN_CREATE`): Kilim's palette file or KDE's config
+  deleted is no palette within the same 300 ms as a write, not at the next 30-second look again. A settings directory
+  (Yurt's, dconf's, Xfce's and the ones on the way to it) deleted or moved away and made again is watched again, before
+  its files are read.
 - Where a palette comes from: `PaletteSource` (`Wallpaper`, `Default`: KompozR's default, Google blue's
   `from_seed`; `Chosen(color)`: a color the user picked, `from_seed` of it), `WallpaperPalette { palette, source }`;
   `wallpaper_palette_source()` (Kotlin `wallpaperPaletteSource()`) beside `LocalWallpaperTonalPalette`, composed again

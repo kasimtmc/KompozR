@@ -3,7 +3,8 @@
 //! settings, Cinnamon's, MATE's, Xfce's), decoded small and its palette picked
 //! ([`DynamicTonalPalette::from_image`], what Windows' backend shares: [`palette`](crate::palette)) on
 //! a thread of its own, and again whenever it changes — told by inotify when the desktop's settings files are
-//! written, looked at again every 30 seconds (a picture replaced in place); it notifies as each palette comes. A
+//! written, moved in, deleted or moved away (their directories too, watched again where they are made again), looked
+//! at again every 30 seconds (a picture replaced in place); it notifies as each palette comes. A
 //! palette is worked out on a thread of its own again, which stopping (the app quitting) never waits for. (Stage 20
 //! U2: the core's desktop services' until then.)
 //!
@@ -27,21 +28,52 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime};
 
-/// The settings files whose writing may change the wallpaper (KDE's, its activities', dconf's, Xfce's, the palette
-/// file Yurt's Kilim writes), and Yurt's settings directory (made in `$XDG_CONFIG_HOME` after the watch started:
-/// watched from then on).
-const SETTINGS_FILES: [&str; 6] = [
+/// The settings files whose writing or deleting may change the wallpaper (KDE's, its activities', dconf's, Xfce's,
+/// the palette file Yurt's Kilim writes), and the directories they are in ([`settings_dirs`]: made after the watch
+/// started, or deleted and made again, watched from then on).
+const SETTINGS_NAMES: [&str; 10] = [
     "plasma-org.kde.plasma.desktop-appletsrc",
     "kactivitymanagerdrc",
     "user",
     "xfce4-desktop.xml",
     YURT_PALETTE_FILE,
+    DCONF_DIR,
+    XFCE_DIRS[0],
+    XFCE_DIRS[1],
+    XFCE_DIRS[2],
     YURT_CONFIG_DIR,
 ];
 
 /// The inotify events that say a settings file was written whole or moved in (as KConfig, dconf and the others
-/// write theirs), or a settings directory made.
-const SETTINGS_EVENTS: u32 = libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_CREATE;
+/// write theirs), deleted or moved away, or a settings directory made, deleted or moved; and that a watched directory
+/// itself was deleted or moved away.
+const SETTINGS_EVENTS: u32 = libc::IN_CLOSE_WRITE
+    | libc::IN_MOVED_TO
+    | libc::IN_CREATE
+    | libc::IN_DELETE
+    | libc::IN_MOVED_FROM
+    | libc::IN_DELETE_SELF
+    | libc::IN_MOVE_SELF;
+
+/// The events watched in a directory on the way to a settings directory (Xfce's `xfce4/xfconf`): directories made,
+/// deleted or moved in it, and it deleted or moved away (no file written there counts).
+const PATH_EVENTS: u32 = libc::IN_CREATE
+    | libc::IN_MOVED_TO
+    | libc::IN_DELETE
+    | libc::IN_MOVED_FROM
+    | libc::IN_DELETE_SELF
+    | libc::IN_MOVE_SELF
+    | libc::IN_ONLYDIR;
+
+/// The events that say a watched directory itself went away (deleted, or moved: its watch stopped, to be added again
+/// where a directory of its name is there again).
+const SELF_EVENTS: u32 = libc::IN_DELETE_SELF | libc::IN_MOVE_SELF;
+
+/// dconf's settings directory in `$XDG_CONFIG_HOME` (its `user` file).
+const DCONF_DIR: &str = "dconf";
+
+/// Xfce's settings directory in `$XDG_CONFIG_HOME`, as its path's parts (its `xfce4-desktop.xml`).
+const XFCE_DIRS: [&str; 3] = ["xfce4", "xfconf", "xfce-perchannel-xml"];
 
 /// The Yurt desktop, as `XDG_CURRENT_DESKTOP` names it.
 const YURT_DESKTOP: &str = "Yurt";
@@ -264,10 +296,32 @@ fn desktop_names(desktops: &str, name: &str) -> bool {
     desktops.split(':').any(|d| d.trim().eq_ignore_ascii_case(name))
 }
 
-/// Watches Yurt's settings directory (Kilim's palette file) where it is; again once it was made (a watch added again is
-/// the same one).
-fn watch_yurt_settings(inotify: BorrowedFd<'_>, config_home: &Path) {
-    let _ = sys::inotify_add_watch(inotify, &config_home.join(YURT_CONFIG_DIR), SETTINGS_EVENTS);
+/// The directories watched for the desktop's settings files, and the events watched in each: `$XDG_CONFIG_HOME` (KDE's
+/// files, and the settings directories made or deleted there); on Yurt its settings directory (Kilim's palette file);
+/// on the others dconf's and Xfce's (the directories on the way to Xfce's for directories alone).
+fn settings_dirs(options: &WallpaperOptions) -> Vec<(PathBuf, u32)> {
+    let config = &options.config_home;
+    let mut dirs = vec![(config.clone(), SETTINGS_EVENTS)];
+    if desktop_names(&options.desktop, YURT_DESKTOP) {
+        dirs.push((config.join(YURT_CONFIG_DIR), SETTINGS_EVENTS));
+    } else {
+        dirs.push((config.join(DCONF_DIR), SETTINGS_EVENTS));
+        let mut xfce = config.clone();
+        for (i, part) in XFCE_DIRS.iter().enumerate() {
+            xfce.push(part);
+            let events = if i + 1 == XFCE_DIRS.len() { SETTINGS_EVENTS } else { PATH_EVENTS };
+            dirs.push((xfce.clone(), events));
+        }
+    }
+    dirs
+}
+
+/// Watches the settings directories that are there ([`settings_dirs`]); again before each wait, so that one made
+/// since (or deleted and made again) is watched from then on (a watch added again where it is is the same one).
+fn watch_settings(inotify: BorrowedFd<'_>, options: &WallpaperOptions) {
+    for (dir, events) in settings_dirs(options) {
+        let _ = sys::inotify_add_watch(inotify, &dir, events);
+    }
 }
 
 /// Where the wallpaper is, as the desktop says, for the dark theme or the light one; none if it doesn't say. None on
@@ -386,15 +440,10 @@ impl WallpaperColorScheme {
             .enabled
             .then(|| {
                 let wake = Arc::new(sys::eventfd().ok()?);
-                // The settings directories watched for files written whole or moved in (as KConfig and dconf write).
+                // The settings directories watched for files written whole or moved in (as KConfig and dconf write),
+                // deleted or moved away (and watched again before each wait: `wait_for_change`).
                 let inotify = sys::inotify().ok().map(|fd| {
-                    let config = &options.config_home;
-                    for dir in [config.clone(), config.join("dconf"), config.join("xfce4/xfconf/xfce-perchannel-xml")] {
-                        let _ = sys::inotify_add_watch(fd.as_fd(), &dir, SETTINGS_EVENTS);
-                    }
-                    if desktop_names(&options.desktop, YURT_DESKTOP) {
-                        watch_yurt_settings(fd.as_fd(), config); // (and again as it waits: `run`)
-                    }
+                    watch_settings(fd.as_fd(), &options);
                     File::from(fd)
                 });
                 let (shared, their_wake) = (shared.clone(), wake.clone());
@@ -478,7 +527,7 @@ type Key = (Option<String>, Option<SystemTime>);
 /// On Yurt Kilim's palette file read instead ([`run_yurt`]).
 fn run(shared: &Shared, wake: &Arc<OwnedFd>, mut inotify: Option<File>, options: &WallpaperOptions) {
     if desktop_names(&options.desktop, YURT_DESKTOP) {
-        return run_yurt(shared, wake, inotify, &options.config_home);
+        return run_yurt(shared, wake, inotify, options);
     }
     // The wallpaper whose palette was told last, and the one whose palette is being worked out.
     let mut told: Option<Key> = None;
@@ -509,28 +558,26 @@ fn run(shared: &Shared, wake: &Arc<OwnedFd>, mut inotify: Option<File>, options:
                 }
             }
         }
-        wait_for_change(wake, inotify.as_mut());
+        wait_for_change(wake, inotify.as_mut(), options);
     }
     // (A palette still being worked out is told to stop as `working` goes, and not waited for.)
 }
 
 /// The thread on Yurt: Kilim's palette file read whenever it may have changed (Kilim writes it again as the
 /// wallpaper or the setting changes), its palette told where it changed.
-fn run_yurt(shared: &Shared, wake: &OwnedFd, mut inotify: Option<File>, config_home: &Path) {
-    let file = yurt_palette_file_in(config_home);
+fn run_yurt(shared: &Shared, wake: &OwnedFd, mut inotify: Option<File>, options: &WallpaperOptions) {
+    let file = yurt_palette_file_in(&options.config_home);
     while shared.running.load(Ordering::SeqCst) {
         shared.tell(file.to_str().and_then(read_palette_file));
-        if let Some(inotify) = &inotify {
-            // (Its settings directory made, or made again, since: watched from now on.)
-            watch_yurt_settings(inotify.as_fd(), config_home);
-        }
-        wait_for_change(wake, inotify.as_mut());
+        wait_for_change(wake, inotify.as_mut(), options);
     }
 }
 
-/// Waits for a change: a settings file written (then the rest of the change, 300 ms), the theme changed, a palette
-/// worked out or stopping, or a while (30 seconds with inotify, else 3).
-fn wait_for_change(wake: &OwnedFd, inotify: Option<&mut File>) {
+/// Waits for a change: a settings file written, moved in, deleted or moved away, or a settings directory made or gone
+/// (then the rest of the change, 300 ms), the theme changed, a palette worked out or stopping, or a while (30 seconds
+/// with inotify, else 3). The settings directories made since (or made again) are watched as it starts and as a change
+/// settled, before the files are read again.
+fn wait_for_change(wake: &OwnedFd, inotify: Option<&mut File>, options: &WallpaperOptions) {
     let Some(inotify) = inotify else {
         let mut fds = [PollFd::readable(wake.as_raw_fd())];
         if sys::poll(&mut fds, Some(Duration::from_secs(3))).is_ok() && fds[0].ready {
@@ -538,6 +585,7 @@ fn wait_for_change(wake: &OwnedFd, inotify: Option<&mut File>) {
         }
         return;
     };
+    watch_settings(inotify.as_fd(), options);
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     loop {
         let left = deadline.saturating_duration_since(std::time::Instant::now());
@@ -557,12 +605,16 @@ fn wait_for_change(wake: &OwnedFd, inotify: Option<&mut File>) {
             let mut fds = [PollFd::readable(wake.as_raw_fd())];
             let _ = sys::poll(&mut fds, Some(Duration::from_millis(300)));
             settings_written(inotify);
+            // (A settings directory made meanwhile watched before its files are read: none written after is missed.)
+            watch_settings(inotify.as_fd(), options);
             return;
         }
     }
 }
 
-/// Whether the files the events read name were among the settings files (other files in ~/.config are not).
+/// Whether the events read were the settings files' or their directories' (other files in ~/.config are not), or a
+/// watched directory's own going away (one moved away is watched there no more: its watch stopped, the directory
+/// watched again where one of its name is there again).
 fn settings_written(inotify: &mut File) -> bool {
     let mut ours = false;
     let mut buf = [0u8; 4096];
@@ -573,10 +625,17 @@ fn settings_written(inotify: &mut File) -> bool {
         // struct inotify_event: wd (i32), mask, cookie, len (u32s), then the name, NUL-padded to len.
         let mut at = 0;
         while at + 16 <= n {
-            let len = u32::from_ne_bytes(buf[at + 12..at + 16].try_into().expect("4 bytes")) as usize;
+            let word = |i: usize| u32::from_ne_bytes(buf[at + i..at + i + 4].try_into().expect("4 bytes"));
+            let (wd, mask, len) = (word(0) as i32, word(4), word(12) as usize);
             let name = &buf[at + 16..(at + 16 + len).min(n)];
             let name = &name[..name.iter().position(|&b| b == 0).unwrap_or(name.len())];
-            if SETTINGS_FILES.iter().any(|f| f.as_bytes() == name) {
+            if mask & SELF_EVENTS != 0 {
+                if mask & libc::IN_MOVE_SELF != 0 {
+                    // (Its watch would follow it where it went; a deleted one's the kernel stops.)
+                    let _ = sys::inotify_rm_watch(inotify.as_fd(), wd);
+                }
+                ours = true;
+            } else if SETTINGS_NAMES.iter().any(|f| f.as_bytes() == name) {
                 ours = true;
             }
             at += 16 + len;
@@ -608,6 +667,41 @@ mod tests {
         assert!(!desktop_names("Yurtish", YURT_DESKTOP));
         assert!(!desktop_names("", YURT_DESKTOP));
         assert!(!desktop_names("KDE", YURT_DESKTOP));
+    }
+
+    /// The directories watched: `$XDG_CONFIG_HOME` and Yurt's on Yurt; elsewhere dconf's and Xfce's, the ones on the
+    /// way to Xfce's for directories alone; each settings directory's name among the names that count (its making or
+    /// deleting wakes the watch, then it is watched again).
+    #[test]
+    fn settings_directories_are_watched() {
+        let home = PathBuf::from("/home/me/.config");
+        let options =
+            |desktop: &str| WallpaperOptions { config_home: home.clone(), desktop: desktop.into(), enabled: true };
+        assert_eq!(
+            settings_dirs(&options("Yurt")),
+            [(home.clone(), SETTINGS_EVENTS), (home.join("yurt"), SETTINGS_EVENTS)]
+        );
+        assert_eq!(
+            settings_dirs(&options("KDE")),
+            [
+                (home.clone(), SETTINGS_EVENTS),
+                (home.join("dconf"), SETTINGS_EVENTS),
+                (home.join("xfce4"), PATH_EVENTS),
+                (home.join("xfce4/xfconf"), PATH_EVENTS),
+                (home.join("xfce4/xfconf/xfce-perchannel-xml"), SETTINGS_EVENTS),
+            ]
+        );
+        for desktop in ["Yurt", "XFCE", "GNOME"] {
+            for (dir, _) in settings_dirs(&options(desktop)).iter().skip(1) {
+                let name = dir.file_name().unwrap().to_str().unwrap();
+                assert!(SETTINGS_NAMES.contains(&name), "{name}");
+            }
+        }
+        for events in [SETTINGS_EVENTS, PATH_EVENTS] {
+            assert_eq!(events & (libc::IN_DELETE | libc::IN_MOVED_FROM), libc::IN_DELETE | libc::IN_MOVED_FROM);
+            assert_eq!(events & SELF_EVENTS, SELF_EVENTS);
+        }
+        assert_eq!(PATH_EVENTS & libc::IN_CLOSE_WRITE, 0, "no file written on the way counts");
     }
 
     /// On Yurt the palette is the one in `$XDG_CONFIG_HOME/yurt/kilim-palet.toml` (a scratch config directory here),
