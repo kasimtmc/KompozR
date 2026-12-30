@@ -9,6 +9,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 - A library's or a tool's manifest without `core` is told to declare the core it works with as the current core's
   version (kompoz-api-index's own, the workspace's), no longer a fixed "0.3.0".
+- kompoz-av1 decodes on threads in the web's threaded decoding module (`kompoz web build --threads`, a cross-origin
+  isolated page), as the guide and the limits said it does: `Av1DecoderSettings::threads` was held to 1 on every
+  wasm32 build, and is now only in the app's own module (no shared memory, no threads).
 
 ### `kompoz` versioned apart from the core, as Compose's BOM, and the deprecation process enforced (stage 20, updater versioning)
 
