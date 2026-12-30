@@ -24,7 +24,7 @@
 //!   guard, KompozContent's `content://` reads (`android::content`).
 //!
 //! The core HTTP layer and the WebSockets (libcurl, WinHTTP, `NSURLSession`, KompozHttp, KompozWebSocket) are
-//! kompoz-net's, built only into an app that fetches.
+//! kompoz-net's (KompozWebSocket's Gradle module kompoz-net-websocket's), built only into an app that fetches.
 //!
 //! `unsafe` code is confined to the FFI modules (`dl`, `unix::sys`, `linux::sys`, `windows::sys`, `macos::exception`,
 //! `macos::sys`, `android::jni`, `android::ndk`), each block with a `// SAFETY:` comment; everything else is safe.

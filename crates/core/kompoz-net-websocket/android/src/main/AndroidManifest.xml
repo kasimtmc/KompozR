@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's core WebSockets on Android (KompozWebSocket): no component of its own, and no permission — a
+     connection needs the app's INTERNET permission, which the app's manifest declares. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

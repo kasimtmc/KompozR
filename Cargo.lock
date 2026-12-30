@@ -1698,12 +1698,17 @@ dependencies = [
  "block2",
  "kompoz-crypto",
  "kompoz-net",
+ "kompoz-net-websocket",
  "kompoz-platform-sys",
  "libc",
  "objc2",
  "objc2-foundation",
  "windows",
 ]
+
+[[package]]
+name = "kompoz-net-websocket"
+version = "0.6.0"
 
 [[package]]
 name = "kompoz-notifications"

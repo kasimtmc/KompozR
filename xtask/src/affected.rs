@@ -259,6 +259,8 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     // (stage 20: the core HTTP layer and WebSockets — libcurl, WinHTTP, NSURLSession, KompozHttp and KompozWebSocket;
     // not in an app's default build, only in one that fetches)
     ("kompoz-net", &[Linux, Windows, Macos, Android]),
+    // (KompozWebSocket's Gradle module, no Rust: Android's, with kompoz-net's `websocket`)
+    ("kompoz-net-websocket", &[Android]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),

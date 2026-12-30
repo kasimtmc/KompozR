@@ -1,6 +1,7 @@
-//! The core HTTP layer's client on Android, KompozHttp ([`http`]: Cronet's `HttpEngine` or HttpURLConnection), and
-//! the WebSockets' connection, KompozWebSocket (`websocket`: an `SSLSocket`): Kotlin classes of this crate's Gradle
-//! module (`:kompoz-net`), found as the library loads ([`load`]).
+//! The core HTTP layer's client on Android, KompozHttp ([`http`]: Cronet's `HttpEngine` or HttpURLConnection), a
+//! Kotlin class of this crate's Gradle module (`:kompoz-net`), and the WebSockets' connection, KompozWebSocket
+//! (`websocket`: an `SSLSocket`), kompoz-net-websocket's module's (`:kompoz-net-websocket`, with the `websocket`
+//! feature): found as the library loads ([`load`]).
 
 pub mod http;
 #[cfg(feature = "websocket")]

@@ -19,6 +19,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `Channel.BUFFERED` (Kotlin's syntax names them so; `Channel::<T>::BUFFERED` is no longer written). The Kotlin
   syntax's snackbar samples have `ScaffoldWithCoroutinesSnackbar` whole (`Channel<Int>(Channel.CONFLATED)`), and the
   limit is gone.
+- KompozWebSocket out of kompoz-net's Gradle module: an Android app that fetches without WebSockets (network images,
+  the media libraries) no longer ships it. It is the module of a core crate of its own, kompoz-net-websocket
+  (`:kompoz-net-websocket`, package `dev.kompozr.net.websocket`, no Rust), which kompoz-net's `websocket` feature
+  brings on Android (kompoz-http has it); an app's Gradle settings and the kompoz tool include it as they include any
+  crate's module, from the app's graph.
 
 ### `kompoz` versioned apart from the core, as Compose's BOM, and the deprecation process enforced (stage 20, updater versioning)
 

@@ -5,7 +5,8 @@ cookies, authentication, WebSockets and server-sent events. The lead: Cronet's H
 implemented yet. The updater's design is [updater.md](updater.md); the work packages of both are in its section 12.
 
 (Since the updater's CI: the core HTTP layer and the WebSockets below are the core crate `kompoz-net`
-(`kompoz_net::http`, `kompoz_net::websocket`, the Gradle module `:kompoz-net` with KompozHttp and KompozWebSocket),
+(`kompoz_net::http`, `kompoz_net::websocket`, the Gradle module `:kompoz-net` with KompozHttp, and KompozWebSocket in
+`:kompoz-net-websocket`, kompoz-net-websocket's, which only the `websocket` feature brings),
 not kompoz-platform-sys: an app that fetches nothing builds and ships none of it — the Counter's APK carried 48 KB of
 its Rust and 50 KB of its classes. kompoz-platform-sys keeps the image loader's client hook (`http_get`,
 `set_http_client`, `stopping`), which kompoz-net fills as it registers; kompoz-coil brings it for network images.
