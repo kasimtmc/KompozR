@@ -12,9 +12,10 @@
 //! - a path `#[deprecated]` in the release may go;
 //! - any other break must be acknowledged in [`BREAKS`] (`xtask/api-breaks.txt`): a pattern of the paths and why,
 //!   reviewed with the change; the file names the release it is against and is started anew after each release;
-//! - a package with breaks must take a breaking version when it is released (`cargo xtask versions --set`): while its
-//!   version is still the release's, it is said ("its next release breaks: 0.4.0"); once it isn't, a version the
-//!   release's is compatible with (0.3.1 after 0.3.0) fails.
+//! - a package with breaks must take a breaking version when it is released (`cargo xtask versions --propose`
+//!   proposes it from this comparison, [`changes`]; `--set` sets one): while its version is still the release's, it
+//!   is said ("its next release breaks: 0.4.0"); once it isn't, a version the release's is compatible with (0.3.1
+//!   after 0.3.0) fails.
 //!
 //! Each tree (this one, and the release's, extracted from the tag under `target/api/<tag>/src`) is documented once
 //! per distinct package configuration: the packages without features of their own in one `cargo doc`, the umbrella
@@ -41,7 +42,7 @@ use std::rc::Rc;
 pub const BREAKS: &str = "xtask/api-breaks.txt";
 /// The toolchain rustdoc's JSON is made with (the web's pinned nightly: CI installs it for the web's jobs);
 /// `KOMPOZ_API_TOOLCHAIN` names another.
-const TOOLCHAIN: &str = "nightly-2026-11-13";
+pub(crate) const TOOLCHAIN: &str = "nightly-2026-11-13";
 /// The JSON format [`render`] reads (rustdoc's `format_version`).
 const FORMAT: f64 = 61.0;
 const UMBRELLA: &str = "kompoz";
@@ -76,19 +77,20 @@ impl Prepared {
                 other => return Err(format!("{task}: unknown argument {other} (--base <tag>, --list)")),
             }
         }
-        let combos = crate::features::combinations(root)?;
-        let acks = Acks::read(root)?;
         let Some(tag) = base.or_else(|| last_release(root)) else {
             println!("{task}: no release (a v* tag) to compare with: `git fetch --tags`");
             return Ok(None);
         };
-        println!("{task}: this tree's API against {tag}'s, under {} feature sets of the umbrella", combos.len());
         if list {
+            let combos = crate::features::combinations(root)?;
+            println!("{task}: this tree's API against {tag}'s, under {} feature sets of the umbrella", combos.len());
             for (i, c) in combos.iter().enumerate() {
                 println!("{:3} {}", i + 1, combo_name(c));
             }
             return Ok(None);
         }
+        // (the acknowledgements are of the last release's breaks: judged before anything is documented)
+        let acks = Acks::read(root)?;
         if acks.base != tag {
             return Err(format!(
                 "{task}: {BREAKS} acknowledges the breaks since {}, and the last release is {tag}: those were its \
@@ -96,19 +98,53 @@ impl Prepared {
                 acks.base
             ));
         }
+        Prepared::open(root, &tag, task).map(Some)
+    }
+
+    /// Both trees documented, this one and `tag`'s (the acknowledgements read, not judged).
+    fn open(root: &Path, tag: &str, task: &str) -> Result<Prepared, String> {
+        let combos = crate::features::combinations(root)?;
+        let acks = Acks::read(root)?;
+        println!("{task}: this tree's API against {tag}'s, under {} feature sets of the umbrella", combos.len());
         let toolchain = std::env::var("KOMPOZ_API_TOOLCHAIN").unwrap_or_else(|_| TOOLCHAIN.to_string());
         let api = root.join("target/api");
         let head = Tree::open(root.to_path_buf(), api.join("head"), "this tree", &toolchain)?;
-        let release_dir = extract(root, &tag, &api.join(&tag))?;
-        let release = Tree::open(release_dir, api.join(&tag).join("target"), &tag, &toolchain)?;
+        let release_dir = extract(root, tag, &api.join(tag))?;
+        let release = Tree::open(release_dir, api.join(tag).join("target"), tag, &toolchain)?;
 
         let cur = head.document(&combos)?;
         let release_features = release.umbrella_features();
         let release_combos: Vec<Vec<String>> =
             combos.iter().map(|c| c.iter().filter(|f| release_features.contains(*f)).cloned().collect()).collect();
         let old = release.document(&release_combos)?;
-        Ok(Some(Prepared { combos, acks, head, cur, release, old }))
+        Ok(Prepared { combos, acks, head, cur, release, old })
     }
+}
+
+/// (stage 20) What `cargo xtask versions --propose` reads of the public API against a release: each package's
+/// breaks (the api check's and cargo-semver-checks', acknowledged or not, a deprecated path's removal too: each needs
+/// a breaking version) and how many paths it has that the release hadn't, by package name. A package the release
+/// hadn't is in neither.
+#[derive(Debug, Default)]
+pub struct Changes {
+    pub breaks: BTreeMap<String, usize>,
+    pub added: BTreeMap<String, usize>,
+}
+
+/// [`Changes`] of this tree against `tag`, both trees documented as `cargo xtask api` and `semver` document them
+/// (their JSON kept under `target/api/`: after those tasks nothing is documented again).
+pub fn changes(root: &Path, tag: &str) -> Result<Changes, String> {
+    let p = Prepared::open(root, tag, "versions")?;
+    let mut report = Report::default();
+    compare(&p.head, &p.cur, &p.release, &p.old, &mut report)?;
+    let mut out = Changes { added: report.added, ..Changes::default() };
+    for (path, _) in report.breaks.keys() {
+        *out.breaks.entry(path[0].replace('_', "-")).or_default() += 1;
+    }
+    for (package, n) in semver::breaks(root, &p)? {
+        *out.breaks.entry(package).or_default() += n;
+    }
+    Ok(out)
 }
 
 fn combo_name(c: &[String]) -> String {

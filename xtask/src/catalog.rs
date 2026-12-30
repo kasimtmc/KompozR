@@ -127,6 +127,8 @@ struct Words {
     index_head: &'static str,
     core: &'static str,
     core_intro: &'static str,
+    /// The core's version's line: before the version, after it.
+    core_version: (&'static str, &'static str),
     full: &'static str,
     full_text: &'static str,
     full_but: &'static str,
@@ -185,11 +187,17 @@ const EN: Words = Words {
             sources and the API index (CI checks it), so it is what the crates have; what a crate doesn't record \
             isn't here. Türkçesi: [catalog.tr.md](catalog.tr.md).",
     index: "## The libraries at a glance",
-    index_head: "| Feature | Crates | Rust | Kotlin | Turns on |\n|---|---|---|---|---|",
+    index_head: "| Feature | Version | Crates | Rust | Kotlin | Turns on |\n|---|---|---|---|---|---|",
     core: "## The core",
     core_intro: "`kompoz` with no feature: these crates, always there (in KompozR's repository under `crates/core/`). \
                  The macros' crates have no module of the umbrella: an app uses their attributes and macros \
                  (`#[kompozable]`, `kompoz!`, `kompoz_file!`, `app_id!`) from `kompoz` and its prelude.",
+    core_version: (
+        "The core's version, every crate's of it:",
+        "— the release's, its tag `v<version>`. A library has a version of its own (the table above, its crates' one), \
+         given anew only by a release that changed it; the tested set, `crates/core/kompoz/kompoz-set.txt` (published \
+         with `kompoz`), has every package's version of the release.",
+    ),
     full: "## `full`",
     full_text: "`full` is a group, not a library: it",
     full_but: "but",
@@ -250,12 +258,18 @@ const TR: Words = Words {
             bilgi burada yoktur. Paketlerin açıklamaları ve sistem kütüphanelerinin notları, bildirim dosyalarında yazıldığı \
             gibi, İngilizcedir. English: [catalog.md](catalog.md).",
     index: "## Kütüphanelere toplu bakış",
-    index_head: "| Özellik | Paketler | Rust | Kotlin | Açtıkları |\n|---|---|---|---|---|",
+    index_head: "| Özellik | Sürüm | Paketler | Rust | Kotlin | Açtıkları |\n|---|---|---|---|---|---|",
     core: "## Çekirdek",
     core_intro: "Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (KompozR'ın deposunda \
                  `crates/core/` altında). Makroların paketlerinin şemsiyede modülü yoktur: uygulama onların \
                  niteliklerini ve makrolarını (`#[kompozable]`, `kompoz!`, `kompoz_file!`, `app_id!`) `kompoz`'dan ve \
                  onun ön yüklemesinden kullanır.",
+    core_version: (
+        "Çekirdeğin sürümü, her paketininki:",
+        "— yayının sürümü, etiketi `v<sürüm>`. Kütüphanenin kendi sürümü vardır (yukarıdaki tablo, paketlerinin tek \
+         sürümü) ve yalnızca onu değiştiren bir yayında yenilenir; denenmiş takım, `crates/core/kompoz/kompoz-set.txt` \
+         (`kompoz`'la yayımlanır), yayının her paketinin sürümünü taşır.",
+    ),
     full: "## `full`",
     full_text: "`full` bir kütüphane değil, bir topluluktur:",
     full_but: "dışındaki",
@@ -303,6 +317,7 @@ const TR: Words = Words {
 struct Package {
     /// Its name as Rust writes it (`kompoz_material3`).
     krate: String,
+    version: String,
     description: String,
     dir: PathBuf,
     /// `[package.metadata.kompoz]`'s `part`: "core", "library", "tool"; empty for none.
@@ -507,6 +522,7 @@ fn metadata(root: &Path) -> Result<(BTreeMap<String, Package>, BTreeMap<String, 
             krate.clone(),
             Package {
                 krate,
+                version: text(p.get("version")),
                 description: text(p.get("description")),
                 dir,
                 part: text(kompoz.get("part")),
@@ -861,9 +877,11 @@ fn render(data: &Data, w: &Words) -> Result<String, String> {
         let rust: Vec<String> = l.crates.iter().filter_map(|k| first_path(data, k)).collect();
         let kotlin: Vec<String> = l.crates.iter().filter(|k| has_package(data, k)).map(|k| kotlin_package(k)).collect();
         let on = turned_on(&data.features[feature]);
+        // (a library's crates have one version: `cargo xtask versions --check`)
+        let version = l.crates.iter().find_map(|k| data.packages.get(k)).map_or("", |p| p.version.as_str());
         let _ = writeln!(
             o,
-            "| [`{feature}`](#{}) | {} | {} | {} | {} |",
+            "| [`{feature}`](#{}) | {version} | {} | {} | {} | {} |",
             anchor(&format!("`{feature}`")),
             ticked(l.crates.iter().map(|k| dashed(k))),
             ticked(&rust),
@@ -877,6 +895,8 @@ fn render(data: &Data, w: &Words) -> Result<String, String> {
     let _ = writeln!(o, "{}\n", w.core);
     let _ = writeln!(o, "{}\n", w.core_intro);
     let core = data.table.libraries.iter().find(|l| l.feature.is_none()).ok_or("catalog: the table has no core")?;
+    let core_version = data.packages.get(UMBRELLA).map_or("", |p| p.version.as_str());
+    let _ = writeln!(o, "{} `{core_version}` {}\n", w.core_version.0, w.core_version.1);
     for k in &core.crates {
         render_crate(o, data, w, k, None)?;
     }

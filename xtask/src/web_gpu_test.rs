@@ -32,7 +32,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// The web's pinned nightly (CI's web jobs and `cargo check-web` pin the same).
-const WEB_NIGHTLY: &str = "nightly-2026-11-13";
+pub(crate) const WEB_NIGHTLY: &str = "nightly-2026-11-13";
 
 /// What the page sends.
 enum Message {

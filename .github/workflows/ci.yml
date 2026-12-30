@@ -1,25 +1,38 @@
 name: CI
 
+# (stage 20, the user's decision of 2026-12-30) A branch's run, a pull request's and a push to main (a merge) run the
+# jobs their change needs (`cargo xtask affected`); the full CI runs before a release (by hand, `-f
+# selection=full`), once a week (the schedule: Saturday, apart from Miri's Monday and the fuzzers' Tuesday) and when
+# the CI's Rust toolchain changes (RUST_STABLE, RUST_NIGHTLY, the MSRV: `affected` says so).
 on:
   push:
     branches: [main]
   pull_request:
-  # (by hand: the JetBrains plugin's build too, which downloads the IDEs it is built and verified against; every job
-  # by default, or the change's jobs against main: `gh workflow run ci.yml --ref <branch> -f selection=affected`, or
-  # against another base, the branch it was made from: `-f base=stage20`)
+  schedule:
+    - cron: "23 2 * * 6"
+  # (by hand: the change's jobs against main by default, `gh workflow run ci.yml --ref <branch>`; against another
+  # base, the branch it was made from: `-f base=stage20`; every job, the JetBrains plugin's build and the packages too
+  # (which download the IDEs and the platforms' tools): `-f selection=full`, before a release)
   workflow_dispatch:
     inputs:
       selection:
-        description: "full: every job; affected: the jobs the change against the base needs (cargo xtask affected)"
+        description: "affected: the jobs the change against the base needs (cargo xtask affected); full: every job"
         type: choice
-        options: [full, affected]
-        default: full
+        options: [affected, full]
+        default: affected
       base:
         description: "affected: the base the change is taken against (a branch, or a commit)"
         type: string
         default: main
 
 env:
+  # (stage 20) The CI's Rust, pinned: every job's stable compiler, and the nightly of the web's jobs, the API check
+  # and Miri (as the jobs' own KOMPOZ_API_TOOLCHAIN, WEB_NIGHTLY and KOMPOZ_WEB_TOOLCHAIN, xtask's api.rs and
+  # web_gpu_test.rs, and release.yml name it). A new Rust is a change of these lines: that run is the full CI
+  # (`cargo xtask affected` says the toolchain changed; `affected --check` holds every toolchain step of ci.yml and
+  # release.yml to these lines). The changes job says when a newer stable is out.
+  RUST_STABLE: "1.101.0"
+  RUST_NIGHTLY: nightly-2026-11-13
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
   # Line tables only (a panic's backtrace keeps its files and lines): the workspace's tests built with whole debug
@@ -29,12 +42,13 @@ env:
 jobs:
   # (stage 20) Change-based CI: which jobs this run needs, from the files it changes (`cargo xtask affected`; what
   # each job tests or builds is one table, xtask/src/affected.rs's JOBS, held to the steps here by `affected
-  # --check`: a step's new `-p` or app goes into the table too). Everything on a push to main or a tag, and on a run
-  # by hand unless its `selection` input is `affected`; a pull request's change against its base, a run by hand's
-  # against its `base` input (main by default; a branch made from stage20 against stage20: against main, the stage's
-  # own change to this file would run everything). Every other job needs this one and runs if its `jobs` output
-  # names it; ci-ok, last, is the check branch protection requires; ci-times, after it, the run's times against its
-  # kind's target (xtask/ci-times.txt).
+  # --check`: a step's new `-p` or app goes into the table too). Everything on the weekly schedule, a tag, and a run
+  # by hand whose `selection` input is `full`; a push to main's change against the commit main was before it; a
+  # pull request's against its base; a run by hand's against its `base` input (main by default; a branch made from
+  # stage20 against stage20: against main, the stage's own change to this file would run everything). A change of the
+  # CI's toolchain (RUST_STABLE, RUST_NIGHTLY, the MSRV) is everything. Every other job needs this one and runs if
+  # its `jobs` output names it; ci-ok, last, is the check branch protection requires; ci-times, after it, the run's
+  # times against its kind's target (xtask/ci-times.txt).
   #
   # Every job has a `timeout-minutes` (`affected --check` fails one without): about twice its longest measured time
   # (xtask/ci-times.txt and the full runs since), never under 15. A job that stops answering is cancelled then, not
@@ -57,11 +71,23 @@ jobs:
           # (the history for the merge base, the files' contents only where they are checked out)
           fetch-depth: 0
           filter: blob:none
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           # (xtask's build, the ci-times job's too)
           shared-key: xtask
+      # (the newest stable Rust, from the channel's manifest: a notice where the pin is older, a reminder to move
+      # RUST_STABLE; nothing fails here)
+      - name: The newest stable Rust
+        run: |
+          newest=$(curl -fsS --max-time 20 https://static.rust-lang.org/dist/channel-rust-stable.toml \
+            | sed -n '/^\[pkg\.rustc\]/,/^\[/s/^version = "\([0-9.]*\) .*/\1/p' | head -n 1) || true
+          if [ -n "$newest" ] && [ "$newest" != "$RUST_STABLE" ]; then
+            echo "::notice::Rust $newest is out, CI's RUST_STABLE is $RUST_STABLE (ci.yml and release.yml: a full run tests it)"
+          fi
       - name: cargo xtask affected
         id: affected
         env:
@@ -70,11 +96,14 @@ jobs:
           SELECTION: ${{ inputs.selection }}
           BASE_REF: ${{ github.base_ref }}
           BASE: ${{ inputs.base }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          if [ "$REF" = refs/heads/main ] || [[ "$REF" == refs/tags/* ]]; then
-            args=(--full)
-          elif [ "$EVENT" = workflow_dispatch ] && [ "$SELECTION" != affected ]; then
-            args=(--full)
+          if [ "$EVENT" = schedule ]; then
+            args=(--full --why "the weekly full run")
+          elif [[ "$REF" == refs/tags/* ]]; then
+            args=(--full --why "a release's tag")
+          elif [ "$EVENT" = workflow_dispatch ] && [ "$SELECTION" = full ]; then
+            args=(--full --why "asked for by hand (selection=full)")
           elif [ "$EVENT" = pull_request ]; then
             args=(--base "origin/$BASE_REF")
           elif [ "$EVENT" = workflow_dispatch ] && [ -n "$BASE" ]; then
@@ -83,6 +112,13 @@ jobs:
               args=(--base "origin/$BASE")
             else
               args=(--base "$BASE")
+            fi
+          elif [ "$EVENT" = push ]; then
+            # (a push to main: its change against main before it; a commit not here, a forced push's, is everything)
+            if git rev-parse -q --verify "$BEFORE^{commit}" > /dev/null; then
+              args=(--base "$BEFORE")
+            else
+              args=(--full --why "a push whose commit before ($BEFORE) isn't in the history")
             fi
           else
             args=(--base origin/main)
@@ -102,8 +138,9 @@ jobs:
       checks: read
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_STABLE }}
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       # The platform's keyboards: libxkbcommon, xkeyboard-config's keymaps, libX11's compose tables (its tests need
@@ -246,7 +283,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           key: docs
@@ -269,7 +309,7 @@ jobs:
       - name: WPE WebKit, a toolchain, git
         run: pacman -Syu --noconfirm --needed wpewebkit rustup gcc git
       - uses: actions/checkout@v7
-      - run: rustup default stable
+      - run: rustup default "$RUST_STABLE"
       - run: cargo test -p kompoz-webview --test wpe_webview
         env:
           KOMPOZ_WPE_REQUIRED: "1"
@@ -298,7 +338,10 @@ jobs:
       DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       # (stage 20) Sway (wlroots' headless backend: wlr-data-control) and wl-clipboard for the clipboard's writes
       # with no window open, read back by another app.
@@ -470,7 +513,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan (the loader, Mesa's lavapipe, the validation layers)
         run: |
@@ -608,7 +654,10 @@ jobs:
       SPIRV_CROSS_SHA256: f708982e88b763ef5b0394ed468fc2c3628f68cdab89f2e7a946cd628c04e721
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: SPIRV-Tools (spirv-val), glslang's validator
         run: |
@@ -683,8 +732,9 @@ jobs:
     name: miri (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@nightly
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_NIGHTLY }}
           components: miri, rust-src
       - uses: Swatinem/rust-cache@v2
         with:
@@ -701,9 +751,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
-          components: rust-analyzer, rust-src
+          toolchain: ${{ env.RUST_STABLE }}
+          components: rustfmt, clippy, rust-analyzer, rust-src
       - uses: Swatinem/rust-cache@v2
       - name: ksyntaxhighlighter6
         run: |
@@ -771,7 +822,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.KOMPOZ_API_TOOLCHAIN }}
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: The public API against the last release's
         run: |
@@ -806,7 +860,10 @@ jobs:
         chunk: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           key: features-${{ matrix.chunk }}
@@ -820,9 +877,10 @@ jobs:
     timeout-minutes: 95
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
-          components: clippy
+          toolchain: ${{ env.RUST_STABLE }}
+          components: rustfmt, clippy
           targets: x86_64-pc-windows-gnu, aarch64-linux-android, x86_64-linux-android, aarch64-apple-darwin, x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
       # (The examples' Windows resources are compiled by their build scripts: MinGW-w64's windres.)
@@ -879,9 +937,10 @@ jobs:
       CARGO_NDK_VERSION: "4.1.2"
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
-          components: clippy
+          toolchain: ${{ env.RUST_STABLE }}
+          components: rustfmt, clippy
           targets: aarch64-linux-android, x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
       - name: Clippy (aarch64-linux-android, x86_64-linux-android; the affected packages, `--workspace` on a full run)
@@ -1029,8 +1088,10 @@ jobs:
         -camera-back none
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
           targets: x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
       - uses: actions/download-artifact@v4
@@ -1329,9 +1390,10 @@ jobs:
       RUSTFLAGS: -D warnings -Clink-arg=/STACK:8388608
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
-          components: clippy
+          toolchain: ${{ env.RUST_STABLE }}
+          components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - name: Clippy (Windows' cfg; the affected packages, `--workspace` on a full run)
         env:
@@ -1366,7 +1428,10 @@ jobs:
       RUSTFLAGS: -D warnings -Clink-arg=/STACK:8388608
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           key: windows-tests-${{ matrix.shard }}
@@ -1445,7 +1510,10 @@ jobs:
       RUSTFLAGS: -D warnings -Clink-arg=/STACK:8388608
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Lavapipe, the validation layer, the loader to ship, Media Foundation (.github/actions/windows-gpu)
         uses: ./.github/actions/windows-gpu
@@ -1700,7 +1768,10 @@ jobs:
       RUSTFLAGS: -D warnings -Clink-arg=/STACK:8388608
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Lavapipe, the validation layer, the loader to ship, Media Foundation (.github/actions/windows-gpu)
         uses: ./.github/actions/windows-gpu
@@ -1811,7 +1882,10 @@ jobs:
         -p counter -p counter-kotlin -p showcase -p kompoz-media -p kompoz-media-control -p kompoz-webview -p kompoz-filekit
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           key: macos-tests-${{ matrix.shard }}
@@ -1908,7 +1982,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: The display tests and the apps, built
         run: |
@@ -2090,7 +2167,10 @@ jobs:
           toolchain: ${{ env.KOMPOZ_WEB_TOOLCHAIN }}
           components: rust-src
       # (xtask itself on stable, the default after this)
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       # (Firefox's WebGPU, and the apps' native runs the web's shots are compared with)
       - name: Vulkan (the loader, Mesa's lavapipe)
@@ -2182,7 +2262,10 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan on lavapipe, fonts, Flatpak's tools, rpmbuild, libmpv, the desktop files' validators
         run: |
@@ -2229,11 +2312,11 @@ jobs:
           # (the AUR's .SRCINFO starts with a dot)
           include-hidden-files: true
 
-  # The other platforms' packages (Windows, macOS, Android, the web) by hand: the release workflow's jobs as a dry
-  # run (its packages kept as artifacts; a release only ever from a pushed tag).
+  # The other platforms' packages (Windows, macOS, Android, the web) by hand and in the weekly run: the release
+  # workflow's jobs as a dry run (its packages kept as artifacts; a release only ever from a pushed tag).
   packages:
     needs: changes
-    if: github.event_name == 'workflow_dispatch' && contains(fromJSON(needs.changes.outputs.jobs), 'packages')
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && contains(fromJSON(needs.changes.outputs.jobs), 'packages')
     uses: ./.github/workflows/release.yml
     # (what the called workflow's jobs may ask for, its release job's included: a called workflow can't be given
     # less than it declares; that job — the sums signed with KOMPOZ_SIGNING_KEY, the release — runs only on a pushed
@@ -2268,10 +2351,10 @@ jobs:
           path: editors/vscode-kompozr/*.vsix
 
   # The JetBrains plugin (CLion, RustRover): built, tested and verified against the IDEs it downloads (several GB:
-  # by hand only).
+  # by hand and in the weekly run only).
   jetbrains:
     needs: changes
-    if: github.event_name == 'workflow_dispatch' && contains(fromJSON(needs.changes.outputs.jobs), 'jetbrains')
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && contains(fromJSON(needs.changes.outputs.jobs), 'jetbrains')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -2322,7 +2405,10 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_STABLE }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: xtask

@@ -33,6 +33,31 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         println!("semver: cargo-semver-checks {installed} here, {VERSION} in CI (its lints may differ)");
     }
     let Some(p) = Prepared::new(root, args, "semver")? else { return Ok(()) };
+    let (pairs, findings, warnings) = lint(root, &p)?;
+    finish(root, &p, &pairs, findings, warnings)
+}
+
+/// (`cargo xtask versions --propose`) Each package's breaks by the lints: every failure but those `kept` (a
+/// deprecated path's removal counted: it needs a breaking version too).
+pub(super) fn breaks(root: &Path, p: &Prepared) -> Result<BTreeMap<String, usize>, String> {
+    tool_version()?;
+    let (_, findings, _) = lint(root, p)?;
+    let mut out: BTreeMap<String, usize> = BTreeMap::new();
+    for f in findings.keys().filter(|f| f.class != "kept") {
+        *out.entry(f.path[0].replace('_', "-")).or_default() += 1;
+    }
+    Ok(out)
+}
+
+/// The package configurations compared (each with the feature sets it is in), the lints' failures and warnings.
+type Linted = (
+    BTreeMap<(String, String, String), BTreeSet<usize>>,
+    BTreeMap<Finding, BTreeSet<usize>>,
+    BTreeMap<(String, String), BTreeSet<usize>>,
+);
+
+/// The tool on each package configuration of this tree against the release's, its findings judged.
+fn lint(root: &Path, p: &Prepared) -> Result<Linted, String> {
     let mut fc = Flattener::new(&p.cur, &p.head);
     let mut fo = Flattener::new(&p.old, &p.release);
     let full = p.cur.graphs.last().cloned().unwrap_or_default();
@@ -110,7 +135,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
             }
         }
     }
-    finish(root, &p, &pairs, findings, warnings)
+    Ok((pairs, findings, warnings))
 }
 
 /// A failure of a lint at a path.
