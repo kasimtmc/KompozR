@@ -11,6 +11,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   systems. `NSURLSession` tells what it sent only now and then (a fast local upload could end with no progress at
   all, the flake of `streamed_bodies_and_progress`); a body handed over in full whose answer isn't a refusal (a
   status under 400) is told as sent.
+- Java's hexadecimal floats (`toDouble()`, `toFloat()`, NavType's float and double, read since stage 20): an exponent
+  past a double's range that the digits bring back (`0x0.000…1p1200004`) reads as Java reads it, no longer capped
+  at 2^20 before the digits moved it.
 
 ### Small fixes from the 0.6.0 docs sweep and CI (stage 20, updater)
 
