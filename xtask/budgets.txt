@@ -13,7 +13,7 @@ crates kompoz gles 109
 # one's own; elsewhere a warning). `cargo xtask budgets --size --update` writes the host's lines from what it measured
 # there; CI's job summary prints the lines CI measured.
 # size <package> <target> <stripped release binary, bytes> <tolerance, %> <where measured: ci|local-rustc-<version>>
-size counter x86_64-unknown-linux-gnu 15825800 3 ci-rustc-1.100.1
+size counter x86_64-unknown-linux-gnu 16276496 3 ci-rustc-1.101.0
 # The release build's time, at most the seconds times the factor: over it is a warning, and a failure when the
 # measurement before was over too (this run's earlier attempt, or the branch's earlier run that measured it: each run's
 # number kept as a notice annotation of its job, read back through GitHub's API; xtask/src/budget_history.rs).
@@ -25,8 +25,8 @@ build-seconds counter x86_64-unknown-linux-gnu 177 1.5 ci-rustc-1.100.1
 # --gradle|--no-gradle`), and fails when one is over the bytes plus the tolerance where the line was measured (as
 # `size`); `--apk --update` writes the lines measured, CI's job summary prints them.
 # apk <package> <abi> <gradle|gradle-free> <APK, bytes> <tolerance, %> <where measured: ci|local-rustc-<version>>
-apk counter arm64-v8a gradle 16226015 3 ci-rustc-1.100.1
-apk counter arm64-v8a gradle-free 16234476 3 ci-rustc-1.100.1
+apk counter arm64-v8a gradle 16724283 3 ci-rustc-1.101.0
+apk counter arm64-v8a gradle-free 16748804 3 ci-rustc-1.101.0
 
 # record <what> <value> <how it was measured> — kept for comparison, not checked (see xtask/src/budgets.rs)
 record kompoz-full-crates 185 cargo-tree-e-normal,build-linux-2026-12-20
