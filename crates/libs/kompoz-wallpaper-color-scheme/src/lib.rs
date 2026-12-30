@@ -18,6 +18,10 @@
 //!   platform's helper window) and every 30 seconds.
 //! - None on macOS, the web and headless (there the palettes are none). See docs/limits.md.
 //!
+//! Whether the wallpaper's color is the desktop's own setting, for every app alike
+//! ([`is_wallpaper_color_system_setting`]: Yurt's, the first such desktop) tells an app to hide its own "use the
+//! wallpaper's colors" setting there; kompoz-ui's `is_dark_theme_system_setting` is the dark theme's.
+//!
 //! `KOMPOZ_NO_WALLPAPER_COLORS` leaves the wallpaper unread (screenshots the same on every machine; the variable's
 //! name is older than this library's, KompozR 0.4.0's core read it already).
 //!
@@ -53,13 +57,13 @@ mod windows;
 use kompoz_coroutines::{CoroutineScope, Dispatcher};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_lifecycle::LifecycleState;
-#[cfg(any(target_os = "linux", windows, target_os = "android"))]
 use kompoz_platform_sys::library::PlatformKind;
 use kompoz_ui::platform::SystemTheme;
 use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
@@ -117,6 +121,7 @@ fn start(start: &kompoz_platform_sys::library::Start) {
         }
     };
     SYSTEM.with(|s| s.set(system));
+    WALLPAPER_COLOR_SETTING.store(wallpaper_color_setting_on(start.platform), Ordering::Relaxed);
     kompoz_ui::host::on_lifecycle_changed(lifecycle_changed);
     kompoz_ui::platform::on_system_theme_changed(theme_changed);
 }
@@ -125,6 +130,7 @@ fn start(start: &kompoz_platform_sys::library::Start) {
 fn stop(_: &kompoz_platform_sys::library::Stop) {
     WATCH.with(|w| w.borrow_mut().take());
     SYSTEM.with(|s| s.set(None));
+    WALLPAPER_COLOR_SETTING.store(false, Ordering::Relaxed);
     kompoz_ui::platform::set_wallpaper_tonal_palette(None);
 }
 
@@ -194,6 +200,47 @@ pub fn current_palette() -> Option<DynamicTonalPalette> {
     WATCH.with(|w| w.borrow().as_ref().and_then(|w| w.source.palette()))
 }
 
+/// The desktops whose wallpaper's color is a setting of the desktop's own, for every app alike, as
+/// `XDG_CURRENT_DESKTOP` names them: Yurt (its Kilim keeps the setting and writes the color the apps' palettes are
+/// made from).
+pub const WALLPAPER_COLOR_SETTING_DESKTOPS: &[&str] = &["Yurt"];
+
+/// Whether the wallpaper's color is the desktop's setting now ([`is_wallpaper_color_system_setting`]): set as the
+/// platform starts.
+static WALLPAPER_COLOR_SETTING: AtomicBool = AtomicBool::new(false);
+
+/// Whether the desktops `desktops` names (`XDG_CURRENT_DESKTOP`'s value, a list split by `:`, each name's case aside;
+/// none: no desktop) keep the wallpaper's color as a setting of their own ([`WALLPAPER_COLOR_SETTING_DESKTOPS`]).
+pub fn desktop_keeps_wallpaper_color(desktops: Option<&str>) -> bool {
+    desktops.is_some_and(|d| {
+        d.split(':')
+            .any(|name| WALLPAPER_COLOR_SETTING_DESKTOPS.iter().any(|ours| name.trim().eq_ignore_ascii_case(ours)))
+    })
+}
+
+/// Whether using the wallpaper's colors is a system setting on this desktop, the same for every app (KompozR's own):
+/// true on Yurt, whose Kilim keeps the setting and gives the color (the palettes are none while it is off); an app
+/// hides its own "use the wallpaper's colors" setting then and follows the system's (`LocalWallpaperTonalPalette`,
+/// Material 3's `is_wallpaper_color_available`). False on the other Linux desktops, Windows, macOS, Android, the web
+/// and the headless platform (the app's own setting kept), and before a platform started this library. Known as the
+/// platform starts (Wayland's or X11's `XDG_CURRENT_DESKTOP`: [`desktop_keeps_wallpaper_color`]); never changes while
+/// it runs. kompoz-ui's `is_dark_theme_system_setting` is the dark theme's.
+pub fn is_wallpaper_color_system_setting() -> bool {
+    WALLPAPER_COLOR_SETTING.load(Ordering::Relaxed)
+}
+
+/// Whether the wallpaper's color is the desktop's setting on `platform`, as the environment says: Linux's desktop
+/// platforms' `XDG_CURRENT_DESKTOP` ([`desktop_keeps_wallpaper_color`]); never elsewhere.
+fn wallpaper_color_setting_on(platform: PlatformKind) -> bool {
+    match platform {
+        #[cfg(target_os = "linux")]
+        PlatformKind::Wayland | PlatformKind::X11 => {
+            desktop_keeps_wallpaper_color(kompoz_runtime::environment::var("XDG_CURRENT_DESKTOP").as_deref())
+        }
+        _ => false,
+    }
+}
+
 /// Raised from any thread, awaited on the UI thread: the source told.
 #[derive(Clone, Default)]
 struct Signal(Arc<Mutex<(bool, Option<Waker>)>>);
@@ -235,6 +282,39 @@ impl Future for Next<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The wallpaper's color is the desktop's setting on Yurt alone (anywhere in the list, its case aside).
+    #[test]
+    fn the_wallpaper_s_color_is_yurt_s_setting() {
+        for yes in ["Yurt", "yurt", "YURT", "ubuntu:Yurt", "Yurt:GNOME", " Yurt "] {
+            assert!(desktop_keeps_wallpaper_color(Some(yes)), "{yes}");
+        }
+        for no in ["", "KDE", "GNOME", "ubuntu:GNOME", "Yurtish", "COSMIC", "X-Cinnamon", "Yurt-Test"] {
+            assert!(!desktop_keeps_wallpaper_color(Some(no)), "{no}");
+        }
+        assert!(!desktop_keeps_wallpaper_color(None));
+    }
+
+    /// Known as the platform starts, from its environment: Wayland and X11 on Yurt only; the headless platform and
+    /// the others never (whatever `XDG_CURRENT_DESKTOP` says).
+    #[test]
+    fn the_setting_is_the_started_platform_s() {
+        assert!(!is_wallpaper_color_system_setting(), "before a platform started");
+        // SAFETY: no other test of this crate reads or writes the variable.
+        unsafe { std::env::set_var("XDG_CURRENT_DESKTOP", "ubuntu:Yurt") };
+        let others = [PlatformKind::Headless, PlatformKind::Windows, PlatformKind::MacOs, PlatformKind::Android];
+        for other in others.into_iter().chain([PlatformKind::Web]) {
+            assert!(!wallpaper_color_setting_on(other), "{other:?}");
+        }
+        assert_eq!(wallpaper_color_setting_on(PlatformKind::Wayland), cfg!(target_os = "linux"));
+        assert_eq!(wallpaper_color_setting_on(PlatformKind::X11), cfg!(target_os = "linux"));
+        // SAFETY: as above.
+        unsafe { std::env::set_var("XDG_CURRENT_DESKTOP", "KDE") };
+        assert!(!wallpaper_color_setting_on(PlatformKind::Wayland));
+        // SAFETY: as above.
+        unsafe { std::env::remove_var("XDG_CURRENT_DESKTOP") };
+        assert!(!wallpaper_color_setting_on(PlatformKind::X11));
+    }
 
     #[test]
     fn a_raised_signal_is_taken_once() {
