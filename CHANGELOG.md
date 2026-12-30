@@ -75,6 +75,14 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   key in keyboard mode. `InputMode::platform_start()` and `InputModeManager::new(mode)` are new; headless hosts and
   tests start in the mode of the platform they are built for (keyboard mode on a desktop).
 
+### A decoder's panic in `load_video_thumbnail` gives `None` (stage 20)
+
+- A decoder panicking on a corrupt video in `load_video_thumbnail` (`loadVideoThumbnail`) took the app down through
+  its caller; the decoding (the background decoder on Linux, Windows, macOS, Android and the headless platform, the
+  web's loader as it is called and polled) is now guarded, the panic ending as `None` (the media can't be read) and
+  logged as a warning with the URI and the panic's message. A panic inside a callback a platform library calls from C
+  still aborts, as it can't unwind through C, and so does any panic in a `panic = "abort"` build.
+
 ### The wallpaper's colors on the Yurt desktop (stage 20)
 
 - `kompoz-wallpaper-color-scheme` finds Yurt's wallpaper where `XDG_CURRENT_DESKTOP` (a `:`-split list, its case

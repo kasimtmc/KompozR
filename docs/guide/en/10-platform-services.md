@@ -3779,7 +3779,9 @@ see [the limits](../../limits.md#video-player).
 apart from any player: a gallery's cover, a seek bar's preview, a chapter's picture. It takes what a player opens (a
 path, a `file:` URI, an http(s) URL with its `headers`; on Android `content://`, `fd:N` and `asset:///` too), the
 time in milliseconds and `maxSize`, the longer side's bound (320 by default): the frame is scaled down to fit, its shape
-kept, never up. It is null when the media can't be read or has no video.
+kept, never up. It is null when the media can't be read or has no video. A decoder's panic gives null too: a corrupt
+video that trips a decoder doesn't take the app down (the standard error warns of it, with the URI and the panic's
+message: a decoder panicking is still a bug to report).
 
 `seekMode` says which frame: `SeekMode.EXACT` (the default) is the one a paused player shows at the time, decoded from
 the key frame before it; `SeekMode.CLOSEST_SYNC` is the key frame nearest the time, that frame alone decoded — what a

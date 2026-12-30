@@ -3794,7 +3794,9 @@ söyleyebilir: [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
 ayrı çözülmüş bir `ImageBitmap` olarak verir: bir galerinin kapağı, bir arama çubuğunun önizlemesi, bir bölümün resmi.
 Bir oynatıcının açtıklarını alır (bir yol, bir `file:` URI'si, `headers`'ıyla bir http(s) adresi; Android'de
 `content://`, `fd:N` ve `asset:///` de), milisaniye olarak zamanı ve `maxSize`'ı, uzun kenarın sınırını (öntanımlı 320):
-kare sığacak kadar küçültülür, biçimi korunur, hiç büyütülmez. Ortam okunamıyorsa ya da videosu yoksa null'dır.
+kare sığacak kadar küçültülür, biçimi korunur, hiç büyütülmez. Ortam okunamıyorsa ya da videosu yoksa null'dır. Bir
+çözücünün paniği de null verir: bir çözücüyü tökezleten bozuk bir video uygulamayı çökertmez (standart hata, URI'yi ve
+paniğin iletisini vererek uyarır: panikleyen bir çözücü yine de bildirilecek bir hatadır).
 
 `seekMode` hangi kare olduğunu söyler: `SeekMode.EXACT` (öntanımlı) duraklatılmış bir oynatıcının o zamanda gösterdiği
 karedir, öncesindeki anahtar kareden çözülür; `SeekMode.CLOSEST_SYNC` zamana en yakın anahtar karedir, yalnızca o kare
