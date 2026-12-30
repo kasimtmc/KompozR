@@ -5,6 +5,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Small fixes: macOS's upload progress, Java hex floats, alignments' biases, the semantics sort (stage 20, updater small2)
+
+- kompoz-net on macOS: a body's upload progress ends at the whole body when the answer's head comes, as on the other
+  systems. `NSURLSession` tells what it sent only now and then (a fast local upload could end with no progress at
+  all, the flake of `streamed_bodies_and_progress`); a body handed over in full whose answer isn't a refusal (a
+  status under 400) is told as sent.
+
 ### Small fixes from the 0.6.0 docs sweep and CI (stage 20, updater)
 
 - A library's or a tool's manifest without `core` is told to declare the core it works with as the current core's

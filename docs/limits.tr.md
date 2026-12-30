@@ -1588,6 +1588,9 @@ Android telefon).
   içinde hiçbir şey yanıtlamayan bir sunucu, bağlanılmış olsun olmasın, o süreyle başarısız olur. Bir sunucu
   gövdenin türünü kesin söylemediğinde (`Content-Type` yoksa ya da sistemin kokladığı bir türse) `NSURLSession`, bir
   tarayıcının yaptığı gibi türü anlamak için başlığı ve ilk 512 baytı tutar: yavaş bir akışın ilk baytları geç gelir.
+  Oturum bir gövdenin ne kadarını gönderdiğini yalnızca arada bir söyler: yükleme ilerlemesi yanıtın başlığı gelince
+  gövdenin tamamında biter (tamamı verilmişse ve durum 400'ün altındaysa; bir reddin ilerlemesi oturumun kendi
+  sayısıdır).
 - Uygulamadan akıtılan bir gövde yeniden gönderilemez: böyle bir isteğin 307 ya da 308 yönlendirmesi başarısız olur.
 - Linux'ta (libcurl) ve Wine altında (WinHTTP) denendi; Windows CI'da; macOS yalnızca derlendi (sınamalarını CI
   çalıştırır); Android'in iki istemcisi henüz bir telefonda denenmedi.
