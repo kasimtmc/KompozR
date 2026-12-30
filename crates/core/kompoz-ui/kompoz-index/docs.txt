@@ -139,6 +139,7 @@ doc	semantics::accessibility	SemanticsAction	CustomAction	Its custom action at t
 doc	semantics::properties	SemanticsActions	CustomActions	Its own actions; a merging parent's are its own then its children's.
 doc	input::key	Key	Cut	Android's `KEYCODE_CUT`.
 doc	input::key	Key	D	Android's `KEYCODE_D`.
+doc	platform		DARK_THEME_SETTING_DESKTOPS	(stage 20) The desktops whose dark or light theme is a setting of the desktop's own, for every app alike, as `XDG_CURRENT_DESKTOP` names them: Yurt (its Kilim keeps the setting and writes it where the system's color scheme is, which the settings portal gives every app).
 doc	platform	WheelScrollAmount	DEFAULT_LINES	The lines a notch is where the system says nothing (Windows' default).
 doc	configuration	DisplayMetrics	DENSITY_DEFAULT	Android's `DENSITY_DEFAULT`: 160 dots an inch, a dp a pixel.
 doc	semantics::properties	FillableData	Date	A date, milliseconds since the epoch.
@@ -1082,6 +1083,7 @@ doc	configuration	DisplayMetrics	density_dpi	The density, dots an inch.
 doc	media_query		derived_media_query	The same as a state that changes only when the answer does (Compose's `derivedMediaQuery`): for queries of the window's size, which changes with every step of a resize. The latest `query` is the one asked.
 sample	DerivedMediaQuerySample	// Asked again as the window is resized, but this is recomposed only when the answer changes.\nval isWide by derivedMediaQuery { windowWidth >= 600.dp }\nif (isWide) {\n    Row {\n        Text("Mailboxes", modifier = Modifier.weight(1f))\n        Text("Messages", modifier = Modifier.weight(2f))\n    }\n} else {\n    Text("Messages")\n}
 doc	layout::subcompose		describe	What it is, for messages: its value if it is a text or a number, else its type.
+doc	platform		desktop_keeps_dark_theme	(stage 20) Whether the desktops `desktops` names (`XDG_CURRENT_DESKTOP`'s value, a list split by `:`, each name's case aside; none: no desktop) keep the dark or light theme as a setting of their own (`DARK_THEME_SETTING_DESKTOPS`).
 doc	modifier::node_base		detach_node_base	Detaches a node of Kotlin's `Modifier.Node` class: its `onDetach` (its place still known), then its place forgotten. What its `ModifierNode.onDetach` does.
 doc	shell	ShellAnswer	detached	An answer read back by `tryTake` (a backend's tests).
 doc	configuration	Configuration	diff	What `delta` defines otherwise (Android's `diff`): `ActivityInfo.CONFIG_*` bits.
@@ -1470,6 +1472,7 @@ doc	input::pointer	PointerInputChange	is_consumed	Whether a handler took it (Com
 doc	platform	ImeController	is_controlling	Whether the keyboard is being moved by hand.
 doc	input::hover_icon	HoverIconModifierNode	is_cursor_in_bounds	Whether the pointer is over it.
 doc	night_mode	NightMode	is_dark	Whether the app is dark in this night mode, the system's theme dark or not (`systemDark`).
+doc	platform		is_dark_theme_system_setting	(stage 20) Whether the dark or light theme is a system setting on this desktop, the same for every app (KompozR's own): true on Yurt, whose Kilim keeps it; an app hides its own theme setting (light, dark, the system's) then and follows the system's (`isSystemInDarkTheme`). False on the other Linux desktops, Windows, macOS, Android, the web and the headless platform (the app's own setting kept), and before a platform started. Known as Linux's desktop platform (Wayland, X11) starts, from its `XDG_CURRENT_DESKTOP` (`desktopKeepsDarkTheme`); never changes while it runs. The wallpaper-color-scheme library's `isWallpaperColorSystemSetting` is the wallpaper's color's.
 doc	node::layout_node	LayoutNode	is_deactivated	Whether its composition deactivated it (kept for reuse; Compose's `isDeactivated`).
 doc	input::pointer	PointerEvent	is_deep_press	Whether the platform calls it a deep press (Compose foundation's `isDeepPress`).
 doc	modifier::node	DelegatableNode	is_delegate_of	Whether `cx`'s node delegates to it.

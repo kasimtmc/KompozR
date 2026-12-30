@@ -304,6 +304,7 @@ item	Cut	Cut	Variant	window::menu	MenuItemRole		None	MenuItemRole	REACHABLE
 item	CutText	CutText	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	CutText	CutText	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
 item	D	D	Constant	input::key	Key		None	Key	
+item	DARK_THEME_SETTING_DESKTOPS	DARK_THEME_SETTING_DESKTOPS	Value	platform			None	&[&str]	REACHABLE
 item	DAY_IN_MILLIS	DAY_IN_MILLIS	Constant	text_format	DateUtils		None	i64	REACHABLE
 item	DEFAULT_LINES	DEFAULT_LINES	Constant	platform	WheelScrollAmount		None	f32	REACHABLE
 item	DENSITY_DEFAULT	DENSITY_DEFAULT	Constant	configuration	DisplayMetrics		None	i32	REACHABLE
@@ -2492,6 +2493,8 @@ item	describe	describe	Method	layout::subcompose		SlotId	Ref	String
 field	desiredMaxAverageLuminance	desired_max_average_luminance	platform	HdrCapabilities	f32
 field	desiredMaxLuminance	desired_max_luminance	platform	HdrCapabilities	f32
 field	desiredMinLuminance	desired_min_luminance	platform	HdrCapabilities	f32
+item	desktopKeepsDarkTheme	desktop_keeps_dark_theme	Function	platform			None	bool	REACHABLE
+param	desktops	desktops	Option<&str>	none		0
 item	detachNodeBase	detach_node_base	Function	modifier::node_base			None	()	
 param	node	node	&N	none		0
 param	cx	cx	&NodeCx	none		0
@@ -3645,6 +3648,7 @@ item	isCtrlPressed	is_ctrl_pressed	Method	input::pointer	PointerKeyboardModifier
 item	isCursorInBounds	is_cursor_in_bounds	Method	input::hover_icon	HoverIconModifierNode		Ref	bool	
 item	isDark	is_dark	Method	night_mode	NightMode		Value	bool	REACHABLE
 param	system_dark	systemDark	bool	none		0
+item	isDarkThemeSystemSetting	is_dark_theme_system_setting	Function	platform			None	bool	REACHABLE
 item	isDataDifferential	is_data_differential	Method	input::velocity	VelocityTracker1D		Ref	bool	
 item	isDeactivated	is_deactivated	Method	node::layout_node	LayoutNode		Ref	bool	
 item	isDeepPress	is_deep_press	Method	input::pointer	PointerEvent		Ref	bool	
@@ -7151,6 +7155,7 @@ package	Context
 package	CoreSemanticsModifierNode
 package	CornerRadii
 package	CustomAccessibilityAction
+package	DARK_THEME_SETTING_DESKTOPS
 package	DateFormat
 package	DateUtils
 package	DeepLinks
@@ -7854,6 +7859,7 @@ package	densityDpi
 package	depth
 package	derivedMediaQuery
 package	describe
+package	desktopKeepsDarkTheme
 package	detachNodeBase
 package	dialog
 package	diff
@@ -8152,6 +8158,7 @@ package	isControlling
 package	isCtrlPressed
 package	isCursorInBounds
 package	isDark
+package	isDarkThemeSystemSetting
 package	isDataDifferential
 package	isDeactivated
 package	isDeepPress
@@ -9167,6 +9174,7 @@ outside	ContentDrawScope	draw
 outside	ContentType	semantics
 outside	CoreSemanticsModifierNode	semantics
 outside	CornerRadii	graphics_context
+outside	DARK_THEME_SETTING_DESKTOPS	platform
 outside	DateUtils	text_format
 outside	DeepLinks	platform
 outside	DefaultAccessibilityManager	platform
@@ -9492,6 +9500,7 @@ outside	default_draw_shadow_path	graphics_context
 outside	default_draw_shape_shadow	graphics_context
 outside	deliver	single_instance
 outside	derived_media_query	media_query
+outside	desktop_keeps_dark_theme	platform
 outside	detach_node_base	modifier
 outside	drag	draganddrop
 outside	draw_into_bitmap	draw
@@ -9768,6 +9777,7 @@ module	current_nested_scroll_input	input
 module	default_night_mode	night_mode
 module	drag_and_drop_transfer_data	draganddrop
 module	exit_application	window::application
+module	is_dark_theme_system_setting	platform
 module	is_system_in_dark_theme	platform
 module	measure_policy	layout
 module	menu_items	window::menu

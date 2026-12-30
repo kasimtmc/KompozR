@@ -44,7 +44,7 @@
 //! version = 1
 //! source = "chosen"
 //! chosen = "#FF2E7D32"
-//! accent1 = ["#FFFFFFFF", "#FFF6FFF0", "#FFCBFFBA", …, "#FF000000"]
+//! accent1 = ["#FFFFFFFF", …, "#FF000000"]
 //! accent2 = [ … ]
 //! accent3 = [ … ]
 //! neutral1 = [ … ]

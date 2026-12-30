@@ -2,19 +2,28 @@ kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_wallpaper_color_scheme's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_wallpaper_color_scheme
+item	Chosen	Chosen	Variant	palette	PaletteSource		None	PaletteSource	REACHABLE
+param	0	0	Color	none		0
+item	Default	Default	Variant	palette	PaletteSource		None	PaletteSource	REACHABLE
+item	PALETTE_FILE_VERSION	PALETTE_FILE_VERSION	Value	palette			None	i64	REACHABLE
+item	WALLPAPER_COLOR_SETTING_DESKTOPS	WALLPAPER_COLOR_SETTING_DESKTOPS	Value				None	&[&str]	REACHABLE
+item	Wallpaper	Wallpaper	Variant	palette	PaletteSource		None	PaletteSource	REACHABLE
 item	WallpaperColorScheme	new	Function	linux	WallpaperColorScheme		None	WallpaperColorScheme	REACHABLE
 param	dark_theme	darkTheme	bool	none		0
 param	notify	notify	Arc<dyn Fn() + Send + Sync>	none		0	Fn	0	()		0	0
 param	options	options	WallpaperOptions	none		0
-item	YURT_DEFAULT_WALLPAPER	YURT_DEFAULT_WALLPAPER	Value	linux			None	&str	REACHABLE
 field	configHome	config_home	linux	WallpaperOptions	PathBuf
 item	currentPalette	current_palette	Function				None	Option<DynamicTonalPalette>	REACHABLE
+item	currentWallpaperPalette	current_wallpaper_palette	Function				None	Option<WallpaperPalette>	REACHABLE
 field	desktop	desktop	linux	WallpaperOptions	String
+item	desktopKeepsWallpaperColor	desktop_keeps_wallpaper_color	Function				None	bool	REACHABLE
+param	desktops	desktops	Option<&str>	none		0
 field	enabled	enabled	linux	WallpaperOptions	bool
 item	findWallpaper	find_wallpaper	Function	linux			None	Option<String>	REACHABLE
 param	dark	dark	bool	none		0
 param	options	options	&WallpaperOptions	none		0
 item	fromEnv	from_env	Function	linux	WallpaperOptions		None	WallpaperOptions	REACHABLE
+item	isWallpaperColorSystemSetting	is_wallpaper_color_system_setting	Function				None	bool	REACHABLE
 item	kdeWallpaperFromConfig	kde_wallpaper_from_config	Function	linux			None	Option<String>	REACHABLE
 param	config	config	&str	none		0
 param	activity	activity	&str	none		0
@@ -24,6 +33,11 @@ param	is_file	isFile	&dyn Fn(&str) -> bool	none		0	Fn	1	&str	bool		0	0
 item	listening	listening	Method	linux	WallpaperColorScheme		Ref	bool	REACHABLE
 item	palette	palette	Method			WallpaperSource	Ref	Option<DynamicTonalPalette>	REACHABLE
 item	palette	palette	Method	linux	WallpaperColorScheme		Ref	Option<DynamicTonalPalette>	REACHABLE
+field	palette	palette	palette	WallpaperPalette	DynamicTonalPalette
+item	paletteFileText	palette_file_text	Function	palette			None	String	REACHABLE
+param	palette	palette	Option<&WallpaperPalette>	none		0
+item	paletteFromFileText	palette_from_file_text	Function	palette			None	Option<WallpaperPalette>	REACHABLE
+param	text	text	&str	none		0
 item	paletteOf	palette_of	Function	palette			None	Option<DynamicTonalPalette>	REACHABLE
 param	path	path	&str	none		0
 item	paletteOfBytes	palette_of_bytes	Function	palette			None	Option<DynamicTonalPalette>	REACHABLE
@@ -32,54 +46,83 @@ param	stop	stop	&AtomicBool	none		0
 item	paletteUnlessStopped	palette_unless_stopped	Function	palette			None	Option<DynamicTonalPalette>	REACHABLE
 param	path	path	&str	none		0
 param	stop	stop	&AtomicBool	none		0
+item	readPaletteFile	read_palette_file	Function	palette			None	Option<WallpaperPalette>	REACHABLE
+param	path	path	&str	none		0
 item	setDarkTheme	set_dark_theme	Method			WallpaperSource	Ref	()	REACHABLE
 param	dark	dark	bool	none		0
 item	setDarkTheme	set_dark_theme	Method	linux	WallpaperColorScheme		Ref	()	REACHABLE
 param	dark	dark	bool	none		0
+field	source	source	palette	WallpaperPalette	PaletteSource
 item	start	start	Function	palette	PaletteWork		None	PaletteWork	REACHABLE
 param	path	path	String	none		0
 param	done	done	impl Fn() + Send + Sync + 'static	none		0	Fn	0	()		0	0
 item	take	take	Method	palette	PaletteWork		Ref	Option<Option<DynamicTonalPalette>>	REACHABLE
+item	wallpaperPalette	wallpaper_palette	Method			WallpaperSource	Ref	Option<WallpaperPalette>	REACHABLE
 item	wallpaperPalette	wallpaper_palette	Function	android			None	Option<DynamicTonalPalette>	
 param	colors	colors	&[i32]	none		0
-item	yurtWallpaperFromConfig	yurt_wallpaper_from_config	Function	linux			None	Option<String>	REACHABLE
-param	kilim	kilim	&str	none		0
-param	home	home	Option<&str>	none		0
-param	default	default	&str	none		0
-param	is_file	isFile	&dyn Fn(&str) -> bool	none		0	Fn	1	&str	bool		0	0
+item	wallpaperPalette	wallpaper_palette	Method	linux	WallpaperColorScheme		Ref	Option<WallpaperPalette>	REACHABLE
+item	wallpaperPaletteSource	wallpaper_palette_source	Function				None	Option<PaletteSource>	REACHABLE
+item	writePaletteFile	write_palette_file	Function	palette			None	std::io::Result<()>	REACHABLE
+param	path	path	&str	none		0
+param	palette	palette	Option<&WallpaperPalette>	none		0
+item	yurtPaletteFile	yurt_palette_file	Function	linux			None	PathBuf	REACHABLE
 deref	AndroidWallpaper	WallpaperSource
 deref	Wallpaper	WallpaperSource
 deref	WallpaperColorScheme	WallpaperSource
 alias	Notify	Arc<dyn Fn() + Send + Sync>
+copy	PaletteSource
+copy	WallpaperPalette
 package	Notify
+package	PALETTE_FILE_VERSION
+package	PaletteSource
 package	PaletteWork
+package	WALLPAPER_COLOR_SETTING_DESKTOPS
 package	WallpaperColorScheme
 package	WallpaperOptions
+package	WallpaperPalette
 package	WallpaperSource
-package	YURT_DEFAULT_WALLPAPER
 package	currentPalette
+package	currentWallpaperPalette
 package	darkTheme
+package	desktopKeepsWallpaperColor
 package	findWallpaper
+package	isWallpaperColorSystemSetting
 package	kdeWallpaperFromConfig
 package	listening
 package	palette
+package	paletteFileText
+package	paletteFromFileText
 package	paletteOf
 package	paletteOfBytes
 package	paletteUnlessStopped
+package	readPaletteFile
 package	setDarkTheme
 package	take
 package	wallpaperPalette
-package	yurtWallpaperFromConfig
+package	wallpaperPaletteSource
+package	writePaletteFile
+package	yurtPaletteFile
 outside	Notify	
+outside	PALETTE_FILE_VERSION	palette
+outside	PaletteSource	palette
 outside	PaletteWork	palette
+outside	WALLPAPER_COLOR_SETTING_DESKTOPS	
 outside	WallpaperColorScheme	linux
 outside	WallpaperOptions	linux
+outside	WallpaperPalette	palette
 outside	WallpaperSource	
-outside	YURT_DEFAULT_WALLPAPER	linux
 outside	current_palette	
+outside	current_wallpaper_palette	
+outside	desktop_keeps_wallpaper_color	
 outside	find_wallpaper	linux
+outside	is_wallpaper_color_system_setting	
 outside	kde_wallpaper_from_config	linux
+outside	palette_file_text	palette
+outside	palette_from_file_text	palette
 outside	palette_of	palette
 outside	palette_of_bytes	palette
 outside	palette_unless_stopped	palette
-outside	yurt_wallpaper_from_config	linux
+outside	read_palette_file	palette
+outside	wallpaper_palette_source	
+outside	write_palette_file	palette
+outside	yurt_palette_file	linux
