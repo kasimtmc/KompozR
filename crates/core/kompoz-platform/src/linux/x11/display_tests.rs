@@ -386,7 +386,7 @@ fn a_layer_window_is_a_dock_with_its_strut() {
     let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
     let d = p.shared.display.clone();
     let a = p.shared.atoms;
-    let (monitor, _) = p.layer_monitor();
+    let (monitor, ..) = p.layer_monitor();
     let mut layer = WindowLayer::default();
     layer.anchor = LayerAnchor::Top;
     layer.keyboard = LayerKeyboard::None;
@@ -426,6 +426,20 @@ fn a_layer_window_is_a_dock_with_its_strut() {
     p.place_layer_window();
     assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), want, "the strut told again");
     assert_eq!(p.win.position, (monitor.left, monitor.top));
+    // (stage 21) Its size asked anew (its state's): placed again, the monitor's width kept along the top, 48 high,
+    // its strut and size hints told again.
+    p.set_window_size(200, 48);
+    let want = [0, 0, top + 48, 0, 0, 0, 0, 0, monitor.left as c_long, (monitor.right - 1) as c_long, 0, 0];
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), want, "the strut: the new thickness");
+    assert_eq!(longs(window, a._NET_WM_STRUT), want[..4]);
+    let normal = longs(window, ffi::XA_WM_NORMAL_HINTS);
+    assert_eq!(normal[5..9], [width, 48, width, 48], "WM_NORMAL_HINTS: the new placed size");
+    assert_eq!(p.win.position, (monitor.left, monitor.top), "where it was");
+    let deadline = sys::monotonic_now() + 5_000_000_000;
+    while d.geometry(window).is_some_and(|g| (g.width, g.height) != (width as i32, 48)) {
+        assert!(sys::monotonic_now() < deadline, "the X window the monitor's width by 48: {:?}", d.geometry(window));
+        std::thread::sleep(Duration::from_millis(20));
+    }
     p.close_window();
 
     // A corner: a utility window, below the others, reserving nothing.
@@ -451,6 +465,82 @@ fn a_layer_window_is_a_dock_with_its_strut() {
     p.place_layer(&rtl);
     assert_eq!(p.window(), window, "the same window");
     assert_eq!(p.win.position, (monitor.left, monitor.bottom - 200));
+    p.close_window();
+}
+
+/// (stage 21) A layer window's margin and size are dp: as the desktop's scale changes (Xft.dpi in the root window's
+/// resources), the window is placed again in pixels at the new scale — a top panel of 36 dp and an 8 dp margin 72 px
+/// high and 16 px in at twice the scale, its strut and size hints with it —, and back again.
+#[test]
+fn a_layer_window_follows_the_desktops_scale() {
+    if !enabled() || std::env::var_os("KOMPOZ_SCALE").is_some() {
+        return;
+    }
+    use crate::app::{LayerSpec, WindowSpec};
+    use kompoz_graphics::{Dp, LayoutDirection};
+    use kompoz_ui::window::{LayerAnchor, LayerKeyboard, WindowLayer};
+    let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
+    let d = p.shared.display.clone();
+    let a = p.shared.atoms;
+    let root = d.root();
+    // (the display's resources as they were put back however the test ends)
+    struct Restore(std::rc::Rc<Display>, ffi::Atom, Option<Vec<u8>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let (d, resources) = (&self.0, self.1);
+            match &self.2 {
+                Some(bytes) => d.set_property_8(d.root(), resources, ffi::XA_STRING, bytes),
+                None => d.delete_property(d.root(), resources),
+            }
+            d.flush();
+        }
+    }
+    let before = d.property(root, a.RESOURCE_MANAGER, false).map(|v| v.bytes);
+    let _restore = Restore(d.clone(), a.RESOURCE_MANAGER, before);
+    let set_dpi = |dpi: u32| {
+        d.set_property_8(root, a.RESOURCE_MANAGER, ffi::XA_STRING, format!("Xft.dpi:\t{dpi}\n").as_bytes());
+        d.flush();
+    };
+    set_dpi(96);
+    // (until the platform has read it)
+    let read = |p: &mut X11Platform, scale: f64| {
+        let deadline = sys::monotonic_now() + 5_000_000_000;
+        while sys::monotonic_now() < deadline && p.dpi_scale != scale {
+            p.wait(Some(Duration::from_millis(20)));
+            p.pump();
+            p.take_events();
+        }
+        p.dpi_scale == scale
+    };
+    assert!(read(&mut p, 1.0), "Xft.dpi 96");
+    let (monitor, ..) = p.layer_monitor();
+    let mut layer = WindowLayer::default();
+    layer.anchor = LayerAnchor::Top;
+    layer.keyboard = LayerKeyboard::None;
+    layer.reserve_space = true;
+    layer.margin = Dp(8.0);
+    let mut spec = WindowSpec::main("Bar", Dp(200.0), Dp(36.0));
+    spec.layer = Some(LayerSpec::resolved(&layer, LayoutDirection::Ltr));
+    spec.resizable = false;
+    p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the bar opened");
+    let window = p.window();
+    let longs = |window, property| d.property(window, property, false).map(|v| v.longs()).unwrap_or_default();
+    let strut = |thickness: c_long| {
+        let (left, right) = (monitor.left as c_long, (monitor.right - 1) as c_long);
+        vec![0, 0, monitor.top as c_long + thickness, 0, 0, 0, 0, 0, left, right, 0, 0]
+    };
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), strut(36 + 8), "at 1: 36 and 8 px");
+    assert_eq!(p.win.asked_position, Some((monitor.left + 8, monitor.top + 8)));
+    set_dpi(192);
+    assert!(read(&mut p, 2.0), "Xft.dpi 192: twice the scale");
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), strut(72 + 16), "at 2: 72 and 16 px");
+    assert_eq!(p.win.asked_position, Some((monitor.left + 16, monitor.top + 16)), "16 px in");
+    let width = (monitor.right - monitor.left - 32) as c_long;
+    let normal = longs(window, ffi::XA_WM_NORMAL_HINTS);
+    assert_eq!(normal[5..9], [width, 72, width, 72], "its size hints at the new scale");
+    set_dpi(96);
+    assert!(read(&mut p, 1.0), "back");
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), strut(36 + 8), "at 1 again");
     p.close_window();
 }
 

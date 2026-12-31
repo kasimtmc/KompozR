@@ -1002,8 +1002,10 @@ struct XWindowData {
     /// (stage 20) The room an undecorated transparent window keeps around itself for its shadow while it floats, px:
     /// left, top, right, bottom (`WindowSpec::shadow`; none: no shadow).
     shadow_insets: Option<[i32; 4]>,
-    /// A layer window (`WindowSpec::layer`, its margin in pixels) and the size its app asked for (pixels).
-    layer: Option<(crate::app::LayerSpec, IntSize)>,
+    /// A layer window (`WindowSpec::layer`, its margin in dp) and the size its app asked for (dp: as it opened, then
+    /// as `set_window_size` asks), turned into pixels at the scale of each placing ([`layer_in_pixels`]
+    /// (X11Platform::layer_in_pixels): the desktop's scale may change while it is open).
+    layer: Option<(crate::app::LayerSpec, (f64, f64))>,
     /// (stage 20) An undecorated transparent window's rounded corners' radius, dp (`WindowSpec::corner_radius`), and
     /// the input shape last set (none: all of the window).
     corner_radius: f32,
@@ -1519,7 +1521,23 @@ impl X11Platform {
                 if window == self.display().root() && atom == a.RESOURCE_MANAGER {
                     let s = self.desktop_scale();
                     if s != self.dpi_scale {
+                        // (stage 21) Every layer window's margin and size (dp) in pixels at the new scale: placed
+                        // again (the room for its shadow as it was before the change: its frame told again with it)
+                        let current = self.win.id;
+                        let held: Vec<(WindowId, [i32; 4])> = self
+                            .window_ids()
+                            .into_iter()
+                            .map(|id| {
+                                self.select(id);
+                                (id, self.shadow_margin())
+                            })
+                            .collect();
                         self.dpi_scale = s;
+                        for (id, room) in held {
+                            self.select(id);
+                            self.replace_layer_window(room);
+                        }
+                        self.select(current);
                         self.routed.push_back((Route::All, Event::MetricsChanged));
                     }
                 } else if window == self.xsettings_owner && window != NONE && atom == a._XSETTINGS_SETTINGS {
@@ -1895,16 +1913,40 @@ impl X11Platform {
         d.flush();
     }
 
-    /// The monitor a layer window goes on and the screen's size, in that order: the primary one (XRandR's), else the
-    /// one at the screen's origin, else the first one showing anything, else the screen ([`layer::pick_monitor`]).
-    fn layer_monitor(&self) -> (IntRect, IntSize) {
+    /// The monitor a layer window goes on, the screen's size and every monitor showing something, in that order: the
+    /// primary one (XRandR's), else the one at the screen's origin, else the first one showing anything, else the
+    /// screen ([`layer::pick_monitor`]).
+    fn layer_monitor(&self) -> (IntRect, IntSize, Vec<IntRect>) {
         let d = self.shared.display.clone();
         let (rw, rh) = d.geometry(d.root()).map_or((1, 1), |g| (g.width, g.height));
         let rect = |c: &ffi::Crtc| IntRect::new(c.x, c.y, c.x + c.width as i32, c.y + c.height as i32);
         let monitors: Vec<IntRect> =
             d.crtcs().iter().filter(|c| c.mode.is_some() && c.width > 0 && c.height > 0).map(rect).collect();
         let primary = d.primary_crtc().filter(|c| c.width > 0 && c.height > 0).map(|c| rect(&c));
-        (layer::pick_monitor(&monitors, primary, IntRect::new(0, 0, rw, rh)), IntSize::new(rw, rh))
+        let monitor = layer::pick_monitor(&monitors, primary, IntRect::new(0, 0, rw, rh));
+        (monitor, IntSize::new(rw, rh), monitors)
+    }
+
+    /// (stage 21) The layer window's layer and the size its app asked for in pixels at the scale now (the margin and
+    /// the size are dp: turned into pixels at each placing, so that a change of the desktop's scale is followed).
+    fn layer_in_pixels(&self) -> Option<(crate::app::LayerSpec, IntSize)> {
+        let (layer, (w, h)) = self.win.layer?;
+        let scale = self.scale();
+        let px = |dp: f64| ((dp * scale).round() as i32).max(1);
+        Some((layer::in_pixels(&layer, scale), IntSize::new(px(w), px(h))))
+    }
+
+    /// (stage 21) The layer window placed anew where it is (its layer, its asked size or the scale changed): moved and
+    /// sized, its strut and size hints told again; where the room round it for its shadow changed with it (`held`:
+    /// the room it had), its frame extents, input shape and blur region given again and the core told to draw with the
+    /// new room (the X window may keep its size: no configure tells it).
+    fn replace_layer_window(&mut self, held: [i32; 4]) {
+        self.place_layer_window();
+        if held != self.shadow_margin() {
+            self.apply_shadow_margin();
+            self.apply_backdrop();
+            self.win.events.push_back(Event::Resized);
+        }
     }
 
     /// A layer window put where its layer says on its monitor, and the room it reserves told (`_NET_WM_STRUT_PARTIAL`
@@ -1912,14 +1954,14 @@ impl X11Platform {
     /// primary one), so that the window follows. A window manager is told the place is the app's own (USPosition).
     /// (The size it takes comes back as the X server's configure event.)
     fn place_layer_window(&mut self) {
-        let Some((layer, asked)) = self.win.layer else { return };
+        let Some((layer, asked)) = self.layer_in_pixels() else { return };
         let window = self.window();
         if window == NONE {
             return;
         }
         let d = self.shared.display.clone();
         let a = self.shared.atoms;
-        let (monitor, root) = self.layer_monitor();
+        let (monitor, root, monitors) = self.layer_monitor();
         let place = layer::layer_geometry(&layer, monitor, asked);
         let panel = IntSize::new(place.right - place.left, place.bottom - place.top);
         // (stage 21) The X window the panel and the room round it for its shadow (none without one).
@@ -1930,8 +1972,9 @@ impl X11Platform {
         self.win.asked_position = Some((place.left, place.top));
         // (its bounds the placed size: a layer that isn't resizable is held to it, not to the size it had)
         self.size_hints_at(self.win.resizable, (size.width, size.height));
-        // (the panel's thickness reserved, not its shadow's room: the shadow lies over the other windows)
-        match layer::strut_partial(&layer, monitor, root, panel) {
+        // (the panel's thickness reserved, not its shadow's room: the shadow lies over the other windows; none on an
+        // edge between two monitors, which EWMH's struts, counted from the screen's edge, can't reserve alone)
+        match layer::strut_partial(&layer, monitor, &monitors, root, panel) {
             Some(strut) => {
                 let longs = strut.map(|v| v as c_long);
                 d.set_property_32(window, a._NET_WM_STRUT_PARTIAL, ffi::XA_CARDINAL, &longs);
@@ -2069,7 +2112,7 @@ impl X11Platform {
         match self.win.shadow_insets {
             Some(m) if self.win.placement == WindowPlacement::Floating && !self.win.in_pip() => match &self.win.layer {
                 // (stage 21) A layer's cut to its margin on its edges: the window where its margin says.
-                Some((l, _)) => layer::shadow_room(l, m),
+                Some(_) => self.layer_in_pixels().map_or(m, |(l, _)| layer::shadow_room(&l, m)),
                 None => m,
             },
             _ => [0; 4],
@@ -2216,14 +2259,14 @@ impl Platform for X11Platform {
         );
         // (a layer window: its place and size on the primary monitor, along its edge the monitor's whole length;
         // (stage 21) the room for its shadow round it, cut to its margin on its edges: `shadow_margin`)
-        let layer = app.layer.as_ref().map(|l| layer::in_pixels(l, scale));
-        let layer_asked = IntSize::new(asked.0, asked.1);
-        self.win.layer = layer.map(|l| (l, layer_asked));
+        // (its margin and size kept in dp, turned into pixels at each placing: `layer_in_pixels`)
+        self.win.layer = app.layer.map(|l| (l, (app.width.0 as f64, app.height.0 as f64)));
+        let layer = self.layer_in_pixels().map(|(l, _)| l);
         let [ml, mt, mr, mb] = self.shadow_margin();
         let (mut width, mut height) = (asked.0 + ml + mr, asked.1 + mt + mb);
-        if let Some(l) = &layer {
-            let (monitor, _) = self.layer_monitor();
-            let place = layer::with_room(layer::layer_geometry(l, monitor, layer_asked), self.shadow_margin());
+        if let Some((l, layer_asked)) = self.layer_in_pixels() {
+            let (monitor, ..) = self.layer_monitor();
+            let place = layer::with_room(layer::layer_geometry(&l, monitor, layer_asked), self.shadow_margin());
             (width, height) = (place.right - place.left, place.bottom - place.top);
         }
         let events = ffi::STRUCTURE_NOTIFY_MASK
@@ -2338,7 +2381,6 @@ impl Platform for X11Platform {
         // manager places it).
         self.win.asked_position = None;
         self.win.frame_extents = [0; 4];
-        self.win.layer = layer.map(|l| (l, layer_asked));
         self.place_layer_window();
         if let Some((x, y)) =
             app.position.filter(|_| app.popup.and_then(|p| p.anchor).is_none()).filter(|_| app.layer.is_none())
@@ -2472,6 +2514,17 @@ impl Platform for X11Platform {
     }
 
     fn set_window_size(&mut self, width: i32, height: i32) {
+        // (stage 21) A layer's size asked anew: kept (dp) and the layer placed again — along an edge it stretches on
+        // the monitor's whole length still, across it the new size; its place, strut and size hints told again.
+        if self.win.layer.is_some() && self.window() != NONE {
+            let scale = self.scale();
+            let held = self.shadow_margin();
+            if let Some((_, asked)) = &mut self.win.layer {
+                *asked = (width.max(1) as f64 / scale, height.max(1) as f64 / scale);
+            }
+            self.replace_layer_window(held);
+            return;
+        }
         if self.window() != NONE {
             // (the window itself: the room for its shadow around it)
             let [l, t, r, b] = self.shadow_margin();
@@ -2732,16 +2785,10 @@ impl Platform for X11Platform {
     fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
         let Some((_, asked)) = self.win.layer else { return };
         let room = self.shadow_margin();
-        self.win.layer = Some((layer::in_pixels(layer, self.scale()), asked));
-        self.place_layer_window();
+        self.win.layer = Some((*layer, asked));
         // (stage 21) The room for its shadow cut on other edges now (Start to Left, now Right, its margin smaller
-        // than its shadow): the X window may keep its size, so no configure tells it — its frame extents, input
-        // shape and blur region given again, the core told to draw with the new room.
-        if room != self.shadow_margin() {
-            self.apply_shadow_margin();
-            self.apply_backdrop();
-            self.win.events.push_back(Event::Resized);
-        }
+        // than its shadow): given again with it.
+        self.replace_layer_window(room);
     }
 
     /// (stage 20) KWin's blur behind the window (`_KDE_NET_WM_BLUR_BEHIND_REGION`), where its 32-bit visual shows

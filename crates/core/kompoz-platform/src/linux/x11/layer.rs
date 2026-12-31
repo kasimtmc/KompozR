@@ -1,6 +1,7 @@
 //! A layer window (`WindowSpec::layer`) on X11: where it goes on its monitor and the room it reserves (EWMH's
 //! `_NET_WM_STRUT_PARTIAL`). A window manager gives a dock window the screen's edge it asks for; the rest is the
-//! app's own placing. Sizes here are pixels, the layer's margin too ([`in_pixels`] makes it so).
+//! app's own placing. Sizes here are pixels, the layer's margin too ([`in_pixels`] makes it so, at each placing: the
+//! window keeps them in dp).
 
 use crate::app::{LayerSpec, LayerThickness, PhysicalAnchor};
 use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize};
@@ -90,8 +91,17 @@ pub(super) fn with_room(place: IntRect, room: [i32; 4]) -> IntRect {
 /// `_NET_WM_STRUT_PARTIAL`'s twelve values (left, right, top, bottom, left_start_y, left_end_y, right_start_y,
 /// right_end_y, top_start_x, top_end_x, bottom_start_x, bottom_end_x), in the root window's pixels: the edge's
 /// distance from the screen's, margin included, over the monitor's length of it. `None` if the layer reserves no room
-/// (`reserve_space` off, or not attached to an edge). `monitor` is the one the window is on, `root` the screen.
-pub(super) fn strut_partial(layer: &LayerSpec, monitor: IntRect, root: IntSize, size: IntSize) -> Option<[u32; 12]> {
+/// (`reserve_space` off, or not attached to an edge) or can't: on a monitor's inner edge — another of the `monitors`
+/// beyond it, in the strip a strut would reserve from the screen's edge — EWMH has no way to reserve the panel's
+/// room alone (a strut is counted from the screen's edge: it would take the neighbour's whole width or height too),
+/// so nothing is reserved there (docs/limits.md). `monitor` is the one the window is on, `root` the screen.
+pub(super) fn strut_partial(
+    layer: &LayerSpec,
+    monitor: IntRect,
+    monitors: &[IntRect],
+    root: IntSize,
+    size: IntSize,
+) -> Option<[u32; 12]> {
     if !layer.reserve_space {
         return None;
     }
@@ -104,12 +114,31 @@ pub(super) fn strut_partial(layer: &LayerSpec, monitor: IntRect, root: IntSize, 
     let (x0, x1) = (monitor.left.max(0) as u32, (monitor.right - 1).max(0) as u32);
     let (y0, y1) = (monitor.top.max(0) as u32, (monitor.bottom - 1).max(0) as u32);
     let mut s = [0u32; 12];
-    match layer.anchor {
-        PhysicalAnchor::Left => (s[0], s[4], s[5]) = (room(monitor.left), y0, y1),
-        PhysicalAnchor::Right => (s[1], s[6], s[7]) = (room(root.width - monitor.right), y0, y1),
-        PhysicalAnchor::Top => (s[2], s[8], s[9]) = (room(monitor.top), x0, x1),
-        PhysicalAnchor::Bottom => (s[3], s[10], s[11]) = (room(root.height - monitor.bottom), x0, x1),
+    // (and the strip it reserves, from the screen's edge, over the monitor's length)
+    let strip = match layer.anchor {
+        PhysicalAnchor::Left => {
+            (s[0], s[4], s[5]) = (room(monitor.left), y0, y1);
+            IntRect::new(0, monitor.top, s[0] as i32, monitor.bottom)
+        }
+        PhysicalAnchor::Right => {
+            (s[1], s[6], s[7]) = (room(root.width - monitor.right), y0, y1);
+            IntRect::new(root.width - s[1] as i32, monitor.top, root.width, monitor.bottom)
+        }
+        PhysicalAnchor::Top => {
+            (s[2], s[8], s[9]) = (room(monitor.top), x0, x1);
+            IntRect::new(monitor.left, 0, monitor.right, s[2] as i32)
+        }
+        PhysicalAnchor::Bottom => {
+            (s[3], s[10], s[11]) = (room(root.height - monitor.bottom), x0, x1);
+            IntRect::new(monitor.left, root.height - s[3] as i32, monitor.right, root.height)
+        }
         _ => return None,
+    };
+    // (an inner edge: the strip would cover a neighbour)
+    let overlaps =
+        |r: &IntRect| r.left < strip.right && strip.left < r.right && r.top < strip.bottom && strip.top < r.bottom;
+    if monitors.iter().any(|m| *m != monitor && overlaps(m)) {
+        return None;
     }
     Some(s)
 }
@@ -127,32 +156,68 @@ mod tests {
     const FIRST: IntRect = IntRect { left: 0, top: 0, right: 1920, bottom: 1080 };
     const ROOT: IntSize = IntSize { width: 3840, height: 1080 };
 
+    const SECOND: IntRect = IntRect { left: 1920, top: 0, right: 3840, bottom: 1080 };
+    /// Two monitors side by side.
+    const BOTH: [IntRect; 2] = [FIRST, SECOND];
+
     #[test]
     fn struts_reserve_the_panels_edge() {
         let top = layer(PhysicalAnchor::Top, true, 0.0);
         let bar = IntSize::new(1920, 36);
-        assert_eq!(strut_partial(&top, FIRST, ROOT, bar), Some([0, 0, 36, 0, 0, 0, 0, 0, 0, 1919, 0, 0]));
+        assert_eq!(strut_partial(&top, FIRST, &BOTH, ROOT, bar), Some([0, 0, 36, 0, 0, 0, 0, 0, 0, 1919, 0, 0]));
         // The same panel on the second monitor: its length of the top edge.
-        let second = IntRect::new(1920, 0, 3840, 1080);
-        let s = strut_partial(&top, second, ROOT, bar).unwrap();
+        let s = strut_partial(&top, SECOND, &BOTH, ROOT, bar).unwrap();
         assert_eq!((s[2], s[8], s[9]), (36, 1920, 3839));
         let bottom = layer(PhysicalAnchor::Bottom, true, 0.0);
-        let s = strut_partial(&bottom, FIRST, ROOT, IntSize::new(1920, 40)).unwrap();
+        let s = strut_partial(&bottom, FIRST, &BOTH, ROOT, IntSize::new(1920, 40)).unwrap();
         assert_eq!((s[3], s[10], s[11]), (40, 0, 1919));
-        assert_eq!(strut_partial(&layer(PhysicalAnchor::Top, false, 0.0), FIRST, ROOT, bar), None);
+        assert_eq!(strut_partial(&layer(PhysicalAnchor::Top, false, 0.0), FIRST, &BOTH, ROOT, bar), None);
         // Not attached to an edge: nothing to reserve.
-        assert_eq!(strut_partial(&layer(PhysicalAnchor::Center, true, 0.0), FIRST, ROOT, bar), None);
+        assert_eq!(strut_partial(&layer(PhysicalAnchor::Center, true, 0.0), FIRST, &BOTH, ROOT, bar), None);
     }
 
+    /// A strut is counted from the screen's own edge: on a monitor's outer edge that is the screen's (or has nothing
+    /// beyond it), it reserves the panel's thickness and margin from there.
     #[test]
     fn struts_count_the_distance_from_the_screens_own_edge() {
-        // Right edge of the first monitor: the second one is between it and the screen's edge.
+        // The outer edges of two side by side: the first's left, the second's right.
+        let left = layer(PhysicalAnchor::Left, true, 4.0);
+        let s = strut_partial(&left, FIRST, &BOTH, ROOT, IntSize::new(60, 1080)).unwrap();
+        assert_eq!((s[0], s[4], s[5]), (60 + 4, 0, 1079));
+        let right = layer(PhysicalAnchor::Right, true, 0.0);
+        let s = strut_partial(&right, SECOND, &BOTH, ROOT, IntSize::new(50, 1080)).unwrap();
+        assert_eq!((s[1], s[6], s[7]), (50, 0, 1079));
+        // A shorter monitor beside a taller one: its bottom edge has nothing below it (the screen is the taller
+        // one's height): the strut reaches up from the screen's bottom over the shorter one's width alone.
+        let tall = IntRect::new(1920, 0, 3840, 1440);
+        let root = IntSize::new(3840, 1440);
+        let bottom = layer(PhysicalAnchor::Bottom, true, 0.0);
+        let s = strut_partial(&bottom, FIRST, &[FIRST, tall], root, IntSize::new(1920, 40)).unwrap();
+        assert_eq!((s[3], s[10], s[11]), (1440 - 1080 + 40, 0, 1919));
+    }
+
+    /// (stage 21) On a monitor's inner edge (another monitor beyond it) a strut would take the neighbour too — EWMH's
+    /// struts are counted from the screen's edge —: nothing is reserved there, for either strut property.
+    #[test]
+    fn a_panel_on_an_inner_edge_reserves_nothing() {
+        // The first monitor's right edge, the second's left: the other monitor between it and the screen's edge.
         let right = layer(PhysicalAnchor::Right, true, 4.0);
-        let s = strut_partial(&right, FIRST, ROOT, IntSize::new(60, 1080)).unwrap();
-        assert_eq!((s[1], s[6], s[7]), (1920 + 60 + 4, 0, 1079));
+        assert_eq!(strut_partial(&right, FIRST, &BOTH, ROOT, IntSize::new(60, 1080)), None);
         let left = layer(PhysicalAnchor::Left, true, 0.0);
-        let s = strut_partial(&left, IntRect::new(1920, 0, 3840, 1080), ROOT, IntSize::new(50, 1080)).unwrap();
-        assert_eq!((s[0], s[4], s[5]), (1970, 0, 1079));
+        assert_eq!(strut_partial(&left, SECOND, &BOTH, ROOT, IntSize::new(50, 1080)), None);
+        // Stacked: the lower one's top edge, the upper one's bottom.
+        let (upper, lower) = (IntRect::new(0, 0, 1920, 1080), IntRect::new(0, 1080, 1920, 2160));
+        let root = IntSize::new(1920, 2160);
+        let top = layer(PhysicalAnchor::Top, true, 0.0);
+        assert_eq!(strut_partial(&top, lower, &[upper, lower], root, IntSize::new(1920, 36)), None);
+        let bottom = layer(PhysicalAnchor::Bottom, true, 0.0);
+        assert_eq!(strut_partial(&bottom, upper, &[upper, lower], root, IntSize::new(1920, 36)), None);
+        // (their outer edges still reserve)
+        assert!(strut_partial(&top, upper, &[upper, lower], root, IntSize::new(1920, 36)).is_some());
+        // A neighbour beside the strip, not in it (diagonal): an outer edge.
+        let beside = IntRect::new(1920, 1080, 3840, 2160);
+        let s = strut_partial(&top, upper, &[upper, beside], IntSize::new(3840, 2160), IntSize::new(1920, 36));
+        assert_eq!(s.map(|s| (s[2], s[8], s[9])), Some((36, 0, 1919)));
     }
 
     #[test]
@@ -250,7 +315,7 @@ mod tests {
         let window = with_room(place, room);
         assert_eq!(window, IntRect::new(0, 0, 1920, 60), "the X window: the panel and its room");
         let panel = IntSize::new(place.right - place.left, place.bottom - place.top);
-        let s = strut_partial(&top, FIRST, ROOT, panel).unwrap();
+        let s = strut_partial(&top, FIRST, &BOTH, ROOT, panel).unwrap();
         assert_eq!(s[2], 44, "the strut: 36 and the margin");
         let (w, h) = (window.right - window.left, window.bottom - window.top);
         let shape = kompoz_ui::window::WindowShape::window(w, h, room, 12.0);
