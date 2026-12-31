@@ -7,10 +7,20 @@
 //!
 //! What a mount is and which are shown is plain Rust (tested here on any mount table); reading the system's files is
 //! all that is left.
+//!
+//! (stage 21) UDisks2 ([`udisks`]) adds what the mount table can't tell: the drives plugged in and not mounted, the
+//! encrypted volumes locked, what can be done to each volume, and the actions themselves (mount, unmount, eject,
+//! unlock); its signals tell those changes too, heard on a thread of their own. Without UDisks2 (a container, a
+//! minimal system) the mounts are listed as before and the actions aren't supported.
+
+pub mod processes;
+pub mod udisks;
 
 use crate::{
-    PlatformStorageVolumes, StorageVolume, StorageVolumeKind, StorageVolumeState, VolumeWatch, VolumesChanged,
+    PlatformStorageVolumes, StorageVolume, StorageVolumeAction, StorageVolumeError, StorageVolumeKind,
+    StorageVolumeState, VolumeWatch, VolumesChanged,
 };
+use kompoz_platform_sys::linux::dbus::{Connection, MatchRule, MessageType};
 use kompoz_platform_sys::linux::sys;
 use std::os::fd::{AsFd, OwnedFd};
 use std::path::{Path, PathBuf};
@@ -159,6 +169,8 @@ const SYSTEM: &[&str] = &[
 /// What the system says of a mount's device.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct DeviceInfo {
+    /// Its device file, links followed (`/dev/sdb1`, `/dev/dm-0`).
+    pub device: Option<String>,
     pub label: Option<String>,
     pub uuid: Option<String>,
     /// Its disk says it is removable (`/sys/block/<disk>/removable`).
@@ -250,7 +262,8 @@ pub fn volumes_of(
         });
         let (total, free) = space(&m.mount_point).unwrap_or((0, 0));
         volumes.push(StorageVolume {
-            id: i.uuid.clone().unwrap_or_else(|| m.mount_point.clone()),
+            // (the UUID, else the device: what UDisks2's unmounted volume is named by too)
+            id: i.uuid.clone().or_else(|| i.device.clone()).unwrap_or_else(|| m.mount_point.clone()),
             uuid: i.uuid.clone(),
             description,
             directory: Some(m.mount_point.clone()),
@@ -262,6 +275,7 @@ pub fn volumes_of(
             file_system: m.fs_type.clone(),
             total_bytes: total.min(i64::MAX as u64) as i64,
             free_bytes: free.min(i64::MAX as u64) as i64,
+            actions: Vec::new(),
         });
     }
     volumes.sort_by(|a, b| (!a.is_primary, &a.directory).cmp(&(!b.is_primary, &b.directory)));
@@ -310,6 +324,7 @@ fn device_info(m: &Mount, labels: &[(PathBuf, String)], uuids: &[(PathBuf, Strin
     {
         info.label = labels.iter().find(|(t, _)| *t == device).map(|(_, l)| l.clone());
         info.uuid = uuids.iter().find(|(t, _)| *t == device).map(|(_, u)| u.clone());
+        info.device = Some(device.to_string_lossy().into_owned());
     }
     if m.major == 0 {
         return info; // (no block device: a network share, a FUSE file system)
@@ -337,18 +352,29 @@ fn read_volumes() -> Vec<StorageVolume> {
     volumes_of(&mounts, |m| device_info(m, &labels, &uuids), |p| sys::file_system_space(p).ok(), home.as_deref())
 }
 
-/// The mounts as the process's storage volumes.
-pub struct LinuxVolumes;
+/// The mounts as the process's storage volumes, with what UDisks2 on the bus at `bus` (the system bus's) adds.
+pub struct LinuxVolumes {
+    pub bus: String,
+}
 
-/// The thread waiting for the mount table to change; dropped, it is woken and ends.
-struct Watch {
+impl LinuxVolumes {
+    /// UDisks2's on the system bus.
+    pub fn system() -> LinuxVolumes {
+        LinuxVolumes { bus: kompoz_platform_sys::linux::dbus::system_bus_address() }
+    }
+
+    fn udisks(&self) -> Result<udisks::Client, StorageVolumeError> {
+        udisks::Client::open(&self.bus)
+    }
+}
+
+/// A thread waiting for the mount table, or for UDisks2's signals; dropped, it is woken and ends.
+struct Waiter {
     wake: Arc<OwnedFd>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
-impl VolumeWatch for Watch {}
-
-impl Drop for Watch {
+impl Drop for Waiter {
     fn drop(&mut self) {
         let _ = sys::eventfd_write(self.wake.as_fd(), 1);
         if let Some(t) = self.thread.take() {
@@ -357,38 +383,88 @@ impl Drop for Watch {
     }
 }
 
+/// The two waits.
+struct Watch {
+    _mounts: Option<Waiter>,
+    _udisks: Option<Waiter>,
+}
+
+impl VolumeWatch for Watch {}
+
+/// `wait` run on a thread of its own named `name`, given the eventfd that ends it.
+fn waiter(name: &str, wait: impl FnOnce(&OwnedFd) + Send + 'static) -> Option<Waiter> {
+    let wake = Arc::new(sys::eventfd().ok()?);
+    let w = wake.clone();
+    let thread = std::thread::Builder::new().name(name.into()).spawn(move || wait(&w)).ok()?;
+    Some(Waiter { wake, thread: Some(thread) })
+}
+
 impl PlatformStorageVolumes for LinuxVolumes {
     fn volumes(&self) -> Vec<StorageVolume> {
-        read_volumes()
+        let mut volumes = read_volumes();
+        if let Ok(objects) = self.udisks().and_then(|mut c| c.objects()) {
+            udisks::merge(&mut volumes, &objects);
+        }
+        volumes
     }
 
     fn watch(&self, changed: VolumesChanged) -> Option<Box<dyn VolumeWatch>> {
         let table = std::fs::File::open("/proc/self/mountinfo").ok()?;
-        let wake = Arc::new(sys::eventfd().ok()?);
-        let w = wake.clone();
-        let thread = std::thread::Builder::new()
-            .name("kompoz-mounts".into())
-            .spawn(move || {
-                loop {
-                    match sys::wait_priority(table.as_fd(), w.as_fd()) {
-                        Ok(true) => changed(),
-                        Ok(false) => {}
-                        Err(_) => return,
-                    }
-                    // (woken to end)
-                    if sys::eventfd_read(w.as_fd()).is_ok_and(|n| n > 0) {
-                        return;
+        let on_mount = changed.clone();
+        let mounts = waiter("kompoz-mounts", move |wake| {
+            loop {
+                match sys::wait_priority(table.as_fd(), wake.as_fd()) {
+                    Ok(true) => on_mount(),
+                    Ok(false) => {}
+                    Err(_) => return,
+                }
+                // (woken to end)
+                if sys::eventfd_read(wake.as_fd()).is_ok_and(|n| n > 0) {
+                    return;
+                }
+            }
+        });
+        // (UDisks2's signals: a drive plugged in, a volume unlocked; none without it)
+        let udisks = Connection::open(&self.bus).ok().and_then(|mut bus| {
+            bus.add_match(&MatchRule::signal().sender(udisks::UDISKS)).ok()?;
+            waiter("kompoz-udisks", move |wake| {
+                while let Ok(Some(m)) = bus.read(None, Some(wake.as_fd())) {
+                    if m.kind == MessageType::Signal {
+                        changed();
                     }
                 }
             })
-            .ok()?;
-        Some(Box::new(Watch { wake, thread: Some(thread) }))
+        });
+        if mounts.is_none() && udisks.is_none() {
+            return None;
+        }
+        Some(Box::new(Watch { _mounts: mounts, _udisks: udisks }))
+    }
+
+    fn supports(&self, _: StorageVolumeAction) -> bool {
+        self.udisks().is_ok_and(|mut c| c.is_there())
+    }
+
+    fn mount(&self, volume: &StorageVolume) -> Result<String, StorageVolumeError> {
+        self.udisks()?.mount(volume)
+    }
+
+    fn unmount(&self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
+        self.udisks()?.unmount(volume)
+    }
+
+    fn eject(&self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
+        self.udisks()?.eject(volume)
+    }
+
+    fn unlock(&self, volume: &StorageVolume, passphrase: &str) -> Result<StorageVolume, StorageVolumeError> {
+        self.udisks()?.unlock(volume, passphrase)
     }
 }
 
 /// The mounts as the process's storage volumes (set as the platform starts).
 pub fn install() {
-    crate::set_storage_volumes_backend(Some(Arc::new(LinuxVolumes)));
+    crate::set_storage_volumes_backend(Some(Arc::new(LinuxVolumes::system())));
 }
 
 #[cfg(test)]
@@ -419,7 +495,9 @@ mod tests {
                 usb: true,
                 ..Default::default()
             },
-            "/dev/sr0" => DeviceInfo { optical: true, removable: true, ..Default::default() },
+            "/dev/sr0" => {
+                DeviceInfo { optical: true, removable: true, device: Some("/dev/sr0".into()), ..Default::default() }
+            }
             "/dev/mmcblk0p1" => {
                 DeviceInfo { mmc: true, removable: true, uuid: Some("SD-1".into()), ..Default::default() }
             }
@@ -467,7 +545,8 @@ mod tests {
     #[test]
     fn the_running_system_s_volumes_are_read() {
         // (whatever this machine has: the root at least, its sizes known)
-        let v = LinuxVolumes.volumes();
+        // (the mount table alone: no bus, the system's UDisks2 not asked)
+        let v = LinuxVolumes { bus: "unix:path=/nonexistent/kompoz-bus".into() }.volumes();
         assert!(v.first().is_some_and(|r| r.is_primary && r.total_bytes > 0), "{v:?}");
     }
 }

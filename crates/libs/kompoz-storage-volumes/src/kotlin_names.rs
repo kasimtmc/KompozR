@@ -16,6 +16,7 @@ const _: () = {
                 Self::Removed => "Removed",
                 Self::BadRemoval => "BadRemoval",
                 Self::Unmountable => "Unmountable",
+                Self::Locked => "Locked",
                 Self::Unknown => "Unknown",
             });
         }

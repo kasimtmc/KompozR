@@ -199,6 +199,7 @@ mod win32 {
             file_system: narrow(&fs),
             total_bytes: total.min(i64::MAX as u64) as i64,
             free_bytes: free.min(i64::MAX as u64) as i64,
+            actions: Vec::new(),
         }
     }
 

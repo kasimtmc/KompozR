@@ -34,10 +34,9 @@ pub fn action_id(app_id: &str) -> String {
     format!("{}.authenticate", app_id.to_ascii_lowercase().replace('_', "-"))
 }
 
-/// The system bus's address.
+/// The system bus's address (the core's: [`kompoz_platform_sys::linux::dbus::system_bus_address`]).
 pub fn system_bus_address() -> String {
-    let set = std::env::var("DBUS_SYSTEM_BUS_ADDRESS").ok().filter(|a| !a.is_empty());
-    set.unwrap_or_else(|| "unix:path=/run/dbus/system_bus_socket;unix:path=/var/run/dbus/system_bus_socket".into())
+    kompoz_platform_sys::linux::dbus::system_bus_address()
 }
 
 /// Whether polkit, on the bus at `address`, would ask the user for `action`.

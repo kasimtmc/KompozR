@@ -22,7 +22,7 @@ pub mod signature;
 pub mod testing;
 pub mod value;
 
-pub use address::{Address, parse_address, session_bus_address};
+pub use address::{Address, parse_address, session_bus_address, system_bus_address};
 pub use connection::{BUS_TIMEOUT, Connection, MatchRule};
 pub use message::{Message, MessageType};
 pub use signature::Type;

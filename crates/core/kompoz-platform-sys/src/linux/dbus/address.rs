@@ -1,6 +1,7 @@
 //! Where a D-Bus bus is: its address ("unix:path=/run/user/1000/bus", "unix:abstract=…;unix:path=…"), the session
-//! bus's (`DBUS_SESSION_BUS_ADDRESS`, else `$XDG_RUNTIME_DIR/bus`, else `/run/user/<uid>/bus`), and the user the
-//! process runs as (what SASL's EXTERNAL tells the bus).
+//! bus's (`DBUS_SESSION_BUS_ADDRESS`, else `$XDG_RUNTIME_DIR/bus`, else `/run/user/<uid>/bus`), the system bus's
+//! (`DBUS_SYSTEM_BUS_ADDRESS`, else its standard socket), and the user the process runs as (what SASL's EXTERNAL
+//! tells the bus).
 
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -90,6 +91,16 @@ pub fn session_bus_address() -> Option<String> {
     socket_exists(&socket).then(|| format!("unix:path={}", escape(socket.as_os_str().as_encoded_bytes())))
 }
 
+/// (stage 21) The system bus's address: `DBUS_SYSTEM_BUS_ADDRESS`, else the standard socket
+/// (`/run/dbus/system_bus_socket`, then the older `/var/run/dbus/system_bus_socket`) — the address of polkit,
+/// UDisks2, logind and the other system services.
+pub fn system_bus_address() -> String {
+    match std::env::var("DBUS_SYSTEM_BUS_ADDRESS") {
+        Ok(address) if !address.is_empty() => address,
+        _ => "unix:path=/run/dbus/system_bus_socket;unix:path=/var/run/dbus/system_bus_socket".into(),
+    }
+}
+
 fn socket_exists(path: &Path) -> bool {
     use std::os::unix::fs::FileTypeExt;
     std::fs::metadata(path).is_ok_and(|m| m.file_type().is_socket())
@@ -115,5 +126,6 @@ mod tests {
         assert!(parse_address("").is_empty());
         assert_eq!(escape(b"/run/user/1000/a b"), "/run/user/1000/a%20b");
         assert!(uid().is_some());
+        assert!(!parse_address(&system_bus_address()).is_empty());
     }
 }

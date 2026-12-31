@@ -83,9 +83,12 @@ use kompoz_runtime::{
 };
 use std::cell::RefCell;
 use std::fmt;
+use std::future::Future;
+use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
+use std::task::{Context, Poll, Waker};
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -113,6 +116,9 @@ pub enum StorageVolumeState {
     BadRemoval,
     /// Its file system can't be mounted (blank, or damaged).
     Unmountable,
+    /// (stage 21) It is encrypted and its key wasn't given: [`StorageManager::unlock`] it with its passphrase, then
+    /// mount what that gives (a LUKS volume on Linux).
+    Locked,
     Unknown,
 }
 
@@ -172,12 +178,20 @@ pub struct StorageVolume {
     pub total_bytes: i64,
     /// How much of it is free for the app, bytes.
     pub free_bytes: i64,
+    /// (stage 21) What the platform can do to it now ([`StorageManager::mount`], `unmount`, `eject`, `unlock`):
+    /// none for the system's own volumes, a network share, a platform that can't ([`StorageManager::supports`]).
+    pub actions: Vec<StorageVolumeAction>,
 }
 
 impl StorageVolume {
     /// Whether its files can be read now.
     pub fn is_mounted(&self) -> bool {
         self.state.is_mounted()
+    }
+
+    /// (stage 21) Whether the platform can do `action` to it now (it is in its [`actions`](StorageVolume::actions)).
+    pub fn can(&self, action: StorageVolumeAction) -> bool {
+        self.actions.contains(&action)
     }
 
     /// How much of it is used, bytes.
@@ -215,6 +229,82 @@ impl StorageVolumeChange {
         matches!(self, StorageVolumeChange::Unmounted(_))
     }
 }
+
+/// (stage 21) What can be done to a volume: what [`StorageVolume::can`] and [`StorageManager::supports`] are asked of.
+///
+/// Kotlin: `StorageVolumeAction`
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum StorageVolumeAction {
+    /// Its file system mounted, where the platform chooses ([`StorageManager::mount`]).
+    Mount,
+    /// Its file system unmounted, the drive left in ([`StorageManager::unmount`]).
+    Unmount,
+    /// Its drive made safe to take out: every volume on it unmounted (and locked), then the medium ejected or the
+    /// drive powered off ([`StorageManager::eject`]; "safely remove").
+    Eject,
+    /// Its encryption opened with a passphrase ([`StorageManager::unlock`]).
+    Unlock,
+}
+
+/// (stage 21) A process that has files open on a volume (what keeps it busy), as the platform tells it.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default, KotlinProperties)]
+pub struct StorageVolumeProcess {
+    pub pid: u32,
+    /// Its name (Linux's `comm`, a program's file name).
+    pub name: String,
+    /// Its command line, its arguments separated by spaces (empty where it can't be read).
+    pub command_line: String,
+}
+
+/// (stage 21) Why a volume's action failed.
+///
+/// Kotlin: `StorageVolumeError`
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum StorageVolumeError {
+    /// Its files are in use: the processes using them where they can be told (Linux: the user's own, read from
+    /// `/proc`; macOS: the one the system names; none on Windows and where the platform doesn't say).
+    Busy(Vec<StorageVolumeProcess>),
+    /// The user or the system's policy didn't allow it (polkit's answer, an administrator's right asked for), with
+    /// the platform's text.
+    NotAuthorized(String),
+    /// The user dismissed the system's authentication prompt.
+    Cancelled,
+    /// The platform can't do this (to this volume: a network share, the system's own; or at all: Android's, a
+    /// mount on Windows), with why.
+    NotSupported(String),
+    /// It is encrypted and locked: [`StorageManager::unlock`] it first.
+    Locked,
+    /// The passphrase didn't open it.
+    WrongPassphrase,
+    /// It isn't there any more.
+    NotFound,
+    /// Anything else, with the platform's text.
+    Failed(String),
+}
+
+impl fmt::Display for StorageVolumeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            StorageVolumeError::Busy(processes) if processes.is_empty() => f.write_str("the volume is in use"),
+            StorageVolumeError::Busy(processes) => {
+                f.write_str("the volume is in use by ")?;
+                for (i, p) in processes.iter().enumerate() {
+                    write!(f, "{}{} ({})", if i > 0 { ", " } else { "" }, p.name, p.pid)?;
+                }
+                Ok(())
+            }
+            StorageVolumeError::NotAuthorized(why) => write!(f, "not authorized: {why}"),
+            StorageVolumeError::Cancelled => f.write_str("the authentication was dismissed"),
+            StorageVolumeError::NotSupported(why) => write!(f, "not supported: {why}"),
+            StorageVolumeError::Locked => f.write_str("the volume is locked"),
+            StorageVolumeError::WrongPassphrase => f.write_str("the passphrase is wrong"),
+            StorageVolumeError::NotFound => f.write_str("the volume isn't there"),
+            StorageVolumeError::Failed(why) => f.write_str(why),
+        }
+    }
+}
+
+impl std::error::Error for StorageVolumeError {}
 
 /// What changed from `before` to `after` (by id; their sizes aside).
 pub fn volume_changes(before: &[StorageVolume], after: &[StorageVolume]) -> Vec<StorageVolumeChange> {
@@ -266,6 +356,38 @@ pub trait PlatformStorageVolumes: Send + Sync {
     /// `changed` called as volumes are mounted, unmounted or change, until what it returns is dropped; none where
     /// the platform can't tell (its volumes are read as they are asked for).
     fn watch(&self, changed: VolumesChanged) -> Option<Box<dyn VolumeWatch>>;
+
+    /// (stage 21) Whether the platform can do `action` at all (to some volume; [`StorageVolume::can`] says for one).
+    fn supports(&self, action: StorageVolumeAction) -> bool {
+        let _ = action;
+        false
+    }
+
+    /// (stage 21) `volume` mounted, waited for (the system may ask the user to authenticate meanwhile): where its
+    /// files are now. Already mounted, where it is.
+    fn mount(&self, volume: &StorageVolume) -> Result<String, StorageVolumeError> {
+        let _ = volume;
+        Err(StorageVolumeError::NotSupported("this platform doesn't mount volumes".into()))
+    }
+
+    /// (stage 21) `volume` unmounted, waited for. Not mounted, nothing done.
+    fn unmount(&self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
+        let _ = volume;
+        Err(StorageVolumeError::NotSupported("this platform doesn't unmount volumes".into()))
+    }
+
+    /// (stage 21) `volume`'s drive made safe to take out, waited for.
+    fn eject(&self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
+        let _ = volume;
+        Err(StorageVolumeError::NotSupported("this platform doesn't eject drives".into()))
+    }
+
+    /// (stage 21) `volume`'s encryption opened with `passphrase`, waited for: the volume it opens (unmounted). Not
+    /// locked, that volume.
+    fn unlock(&self, volume: &StorageVolume, passphrase: &str) -> Result<StorageVolume, StorageVolumeError> {
+        let _ = (volume, passphrase);
+        Err(StorageVolumeError::NotSupported("this platform doesn't unlock volumes".into()))
+    }
 }
 
 static BACKEND: RwLock<Option<Arc<dyn PlatformStorageVolumes>>> = RwLock::new(None);
@@ -408,6 +530,62 @@ impl StorageManager {
         volumes.iter().find(|v| v.is_primary).or(volumes.first()).cloned()
     }
 
+    /// (stage 21) Whether the platform can do `action` to its volumes (Linux: all four, through UDisks2; Windows:
+    /// unmount and eject; macOS: all but unlock; Android and the web: none, the system mounts).
+    pub fn supports(&self, action: StorageVolumeAction) -> bool {
+        self.backend().is_some_and(|b| b.supports(action))
+    }
+
+    /// (stage 21) `volume` mounted (its [`can`](StorageVolume::can) `Mount`), the system asking the user to
+    /// authenticate where its policy wants it: where its files are now.
+    pub async fn mount(&self, volume: &StorageVolume) -> Result<String, StorageVolumeError> {
+        let v = volume.clone();
+        self.act(move |b| b.mount(&v)).await
+    }
+
+    /// (stage 21) `volume` unmounted, its drive left in; [`StorageVolumeError::Busy`] with the processes using it
+    /// where it is in use.
+    pub async fn unmount(&self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
+        let v = volume.clone();
+        self.act(move |b| b.unmount(&v)).await
+    }
+
+    /// (stage 21) `volume`'s drive made safe to take out ("safely remove"): every volume on it unmounted (and
+    /// locked), then its medium ejected (a disc, a card) or the drive powered off (a USB drive).
+    pub async fn eject(&self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
+        let v = volume.clone();
+        self.act(move |b| b.eject(&v)).await
+    }
+
+    /// (stage 21) A [`Locked`](StorageVolumeState::Locked) volume opened with the `passphrase` the app asked the
+    /// user for: the volume it opens, unmounted ([`mount`](StorageManager::mount) it next).
+    pub async fn unlock(&self, volume: &StorageVolume, passphrase: &str) -> Result<StorageVolume, StorageVolumeError> {
+        let (v, p) = (volume.clone(), passphrase.to_string());
+        self.act(move |b| b.unlock(&v, &p)).await
+    }
+
+    /// `work` done on a thread of its own (it may wait for the user's authentication as long as they take: not on
+    /// the background's few workers), what it gives awaited.
+    fn act<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&dyn PlatformStorageVolumes) -> Result<T, StorageVolumeError> + Send + 'static,
+    ) -> Acted<T> {
+        let shared = Arc::new(Mutex::new(ActedState { result: None, waker: None }));
+        let Some(backend) = self.backend() else {
+            lock(&shared).result = Some(Err(StorageVolumeError::NotSupported("no storage volumes here".into())));
+            return Acted(shared);
+        };
+        let done = ActedDone(shared.clone());
+        let spawned = std::thread::Builder::new().name("kompoz-volume".into()).spawn(move || {
+            let result = work(&*backend);
+            done.give(result);
+        });
+        if let Err(e) = spawned {
+            lock(&shared).result = Some(Err(StorageVolumeError::Failed(format!("no thread for it: {e}"))));
+        }
+        Acted(shared)
+    }
+
     /// The volume that holds `path` (Android's `getStorageVolume(File)`): the one whose directory is the longest that
     /// contains it.
     pub fn storage_volume_of(&self, path: &str) -> Option<StorageVolume> {
@@ -419,6 +597,53 @@ impl StorageManager {
             .into_iter()
             .filter(|v| v.directory.as_deref().is_some_and(inside))
             .max_by_key(|v| v.directory.as_ref().map_or(0, String::len))
+    }
+}
+
+struct ActedState<T> {
+    result: Option<Result<T, StorageVolumeError>>,
+    waker: Option<Waker>,
+}
+
+/// An action's result, awaited.
+struct Acted<T>(Arc<Mutex<ActedState<T>>>);
+
+impl<T> Future for Acted<T> {
+    type Output = Result<T, StorageVolumeError>;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        let mut state = lock(&self.0);
+        match state.result.take() {
+            Some(r) => Poll::Ready(r),
+            None => {
+                state.waker = Some(cx.waker().clone());
+                Poll::Pending
+            }
+        }
+    }
+}
+
+/// The action's thread's end of it: what it gives, or (dropped without it: its work panicked) a failure; the
+/// awaiting coroutine woken either way.
+struct ActedDone<T>(Arc<Mutex<ActedState<T>>>);
+
+impl<T> ActedDone<T> {
+    fn give(self, result: Result<T, StorageVolumeError>) {
+        lock(&self.0).result = Some(result);
+    }
+}
+
+impl<T> Drop for ActedDone<T> {
+    fn drop(&mut self) {
+        let waker = {
+            let mut state = lock(&self.0);
+            if state.result.is_none() {
+                state.result = Some(Err(StorageVolumeError::Failed("the platform's action panicked".into())));
+            }
+            state.waker.take()
+        };
+        if let Some(w) = waker {
+            w.wake();
+        }
     }
 }
 
@@ -489,11 +714,17 @@ pub fn StorageVolumeChangeHandler(on_change: impl Fn(StorageVolumeChange) + 'sta
 
 // ---- A test's volumes ----
 
-/// Volumes a test sets ([`set`](FakeStorageVolumes::set)), each change told to the watch.
+/// Volumes a test sets ([`set`](FakeStorageVolumes::set)), each change told to the watch; their actions done as a
+/// platform would (stage 21: a volume that [`can`](StorageVolume::can) it mounted at its directory, else
+/// `/media/<id>`; unmounted; ejected, gone; unlocked with the [passphrase](FakeStorageVolumes::set_passphrase)), or
+/// failing as the test says ([`fail_next`](FakeStorageVolumes::fail_next)).
 #[derive(Default)]
 pub struct FakeStorageVolumes {
     volumes: Mutex<Vec<StorageVolume>>,
     watchers: Arc<Mutex<Vec<(u64, VolumesChanged)>>>,
+    passphrase: Mutex<String>,
+    failure: Mutex<Option<StorageVolumeError>>,
+    done: Mutex<Vec<(StorageVolumeAction, String)>>,
 }
 
 struct FakeWatch(u64, Arc<Mutex<Vec<(u64, VolumesChanged)>>>);
@@ -508,7 +739,7 @@ impl Drop for FakeWatch {
 
 impl FakeStorageVolumes {
     pub fn new(volumes: Vec<StorageVolume>) -> FakeStorageVolumes {
-        FakeStorageVolumes { volumes: Mutex::new(volumes), watchers: Arc::default() }
+        FakeStorageVolumes { volumes: Mutex::new(volumes), ..FakeStorageVolumes::default() }
     }
 
     /// The volumes now: the watch told.
@@ -524,6 +755,39 @@ impl FakeStorageVolumes {
     pub fn watching(&self) -> usize {
         lock(&self.watchers).len()
     }
+
+    /// (stage 21) What opens its locked volumes.
+    pub fn set_passphrase(&self, passphrase: &str) {
+        *lock(&self.passphrase) = passphrase.to_string();
+    }
+
+    /// (stage 21) The next action fails with `error` (what a test of a busy drive, a dismissed prompt sets).
+    pub fn fail_next(&self, error: StorageVolumeError) {
+        *lock(&self.failure) = Some(error);
+    }
+
+    /// (stage 21) The actions done (those that didn't fail), in order, each with its volume's id.
+    pub fn actions_done(&self) -> Vec<(StorageVolumeAction, String)> {
+        lock(&self.done).clone()
+    }
+
+    /// `action` done to the volume `id` by `change` (its result, or the failure set).
+    fn act<T>(
+        &self,
+        action: StorageVolumeAction,
+        id: &str,
+        change: impl FnOnce(&mut Vec<StorageVolume>, usize) -> Result<T, StorageVolumeError>,
+    ) -> Result<T, StorageVolumeError> {
+        if let Some(e) = lock(&self.failure).take() {
+            return Err(e);
+        }
+        let mut volumes = lock(&self.volumes).clone();
+        let i = volumes.iter().position(|v| v.id == id).ok_or(StorageVolumeError::NotFound)?;
+        let result = change(&mut volumes, i)?;
+        lock(&self.done).push((action, id.to_string()));
+        self.set(volumes);
+        Ok(result)
+    }
 }
 
 impl PlatformStorageVolumes for FakeStorageVolumes {
@@ -535,6 +799,75 @@ impl PlatformStorageVolumes for FakeStorageVolumes {
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         lock(&self.watchers).push((id, changed));
         Some(Box::new(FakeWatch(id, self.watchers.clone())))
+    }
+
+    fn supports(&self, _: StorageVolumeAction) -> bool {
+        true
+    }
+
+    fn mount(&self, volume: &StorageVolume) -> Result<String, StorageVolumeError> {
+        use StorageVolumeAction::*;
+        self.act(Mount, &volume.id, |volumes, i| {
+            let v = &mut volumes[i];
+            match v.state {
+                StorageVolumeState::Locked => return Err(StorageVolumeError::Locked),
+                s if s.is_mounted() => return Ok(v.directory.clone().unwrap_or_default()),
+                _ if !v.can(Mount) => return Err(StorageVolumeError::NotSupported("it can't be mounted".into())),
+                _ => {}
+            }
+            let directory = v.directory.clone().unwrap_or_else(|| format!("/media/{}", v.id));
+            v.directory = Some(directory.clone());
+            v.state = StorageVolumeState::Mounted;
+            v.actions.retain(|a| *a != Mount);
+            v.actions.insert(0, Unmount);
+            Ok(directory)
+        })
+    }
+
+    fn unmount(&self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
+        use StorageVolumeAction::*;
+        self.act(Unmount, &volume.id, |volumes, i| {
+            let v = &mut volumes[i];
+            if !v.is_mounted() {
+                return Ok(());
+            }
+            if !v.can(Unmount) {
+                return Err(StorageVolumeError::NotSupported("it can't be unmounted".into()));
+            }
+            v.state = StorageVolumeState::Unmounted;
+            v.directory = None;
+            v.actions.retain(|a| *a != Unmount);
+            v.actions.insert(0, Mount);
+            Ok(())
+        })
+    }
+
+    fn eject(&self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
+        self.act(StorageVolumeAction::Eject, &volume.id, |volumes, i| {
+            if !volumes[i].can(StorageVolumeAction::Eject) {
+                return Err(StorageVolumeError::NotSupported("its drive can't be ejected".into()));
+            }
+            volumes.remove(i);
+            Ok(())
+        })
+    }
+
+    fn unlock(&self, volume: &StorageVolume, passphrase: &str) -> Result<StorageVolume, StorageVolumeError> {
+        use StorageVolumeAction::*;
+        let right = *lock(&self.passphrase) == passphrase;
+        self.act(Unlock, &volume.id, |volumes, i| {
+            let v = &mut volumes[i];
+            if v.state != StorageVolumeState::Locked {
+                return Ok(v.clone());
+            }
+            if !right {
+                return Err(StorageVolumeError::WrongPassphrase);
+            }
+            v.state = StorageVolumeState::Unmounted;
+            v.actions.retain(|a| *a != Unlock);
+            v.actions.insert(0, Mount);
+            Ok(v.clone())
+        })
     }
 }
 
@@ -584,5 +917,70 @@ mod tests {
         assert_eq!(m.storage_volume_of("/media/usb/a.txt").map(|v| v.id), Some("usb".into()));
         assert_eq!(m.storage_volume_of("/media/usbx").map(|v| v.id), Some("root".into()));
         assert_eq!(m.primary_storage_volume().map(|v| v.id), Some("root".into()));
+    }
+
+    /// `f` run to its end on this thread (what waits on the action's thread wakes it).
+    fn block_on<T>(f: impl Future<Output = T>) -> T {
+        struct Unpark(std::thread::Thread);
+        impl std::task::Wake for Unpark {
+            fn wake(self: Arc<Self>) {
+                self.0.unpark();
+            }
+        }
+        let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
+        let mut cx = Context::from_waker(&waker);
+        let mut f = std::pin::pin!(f);
+        loop {
+            if let Poll::Ready(v) = f.as_mut().poll(&mut cx) {
+                return v;
+            }
+            std::thread::park_timeout(std::time::Duration::from_millis(100));
+        }
+    }
+
+    #[test]
+    fn volumes_are_mounted_unmounted_unlocked_and_ejected() {
+        use StorageVolumeAction::*;
+        let stick = StorageVolume {
+            directory: None,
+            actions: vec![Mount, Eject],
+            ..volume("stick", StorageVolumeState::Unmounted)
+        };
+        let vault = StorageVolume {
+            directory: None,
+            actions: vec![Unlock, Eject],
+            ..volume("vault", StorageVolumeState::Locked)
+        };
+        let fake = Arc::new(FakeStorageVolumes::new(vec![stick.clone(), vault.clone()]));
+        fake.set_passphrase("açıl");
+        let m = StorageManager::with_backend(fake.clone());
+        assert!(m.supports(Mount));
+        assert_eq!(block_on(m.mount(&stick)).as_deref(), Ok("/media/stick"));
+        let now = &m.storage_volumes()[0];
+        assert_eq!((now.state, now.can(Unmount), now.can(Mount)), (StorageVolumeState::Mounted, true, false));
+        fake.fail_next(StorageVolumeError::Busy(vec![StorageVolumeProcess {
+            pid: 7,
+            name: "player".into(),
+            command_line: "player song.ogg".into(),
+        }]));
+        let busy = block_on(m.unmount(&stick)).unwrap_err();
+        assert_eq!(busy.to_string(), "the volume is in use by player (7)");
+        assert_eq!(block_on(m.unmount(&stick)), Ok(()));
+        assert_eq!(m.storage_volumes()[0].state, StorageVolumeState::Unmounted);
+        assert_eq!(block_on(m.mount(&vault)), Err(StorageVolumeError::Locked));
+        assert_eq!(block_on(m.unlock(&vault, "yanlış")), Err(StorageVolumeError::WrongPassphrase));
+        let open = block_on(m.unlock(&vault, "açıl")).unwrap();
+        assert_eq!((open.state, open.actions.clone()), (StorageVolumeState::Unmounted, vec![Mount, Eject]));
+        assert_eq!(block_on(m.eject(&stick)), Ok(()));
+        assert_eq!(block_on(m.eject(&stick)), Err(StorageVolumeError::NotFound));
+        let done: Vec<(StorageVolumeAction, &str)> =
+            fake.actions_done().iter().map(|(a, id)| (*a, if id == "stick" { "stick" } else { "vault" })).collect();
+        assert_eq!(done, [(Mount, "stick"), (Unmount, "stick"), (Unlock, "vault"), (Eject, "stick")]);
+        // (no platform's volumes: not supported)
+        let none = StorageManager { backend: None };
+        if storage_volumes_backend().is_none() {
+            assert!(!none.supports(Eject));
+            assert!(matches!(block_on(none.eject(&stick)), Err(StorageVolumeError::NotSupported(_))));
+        }
     }
 }

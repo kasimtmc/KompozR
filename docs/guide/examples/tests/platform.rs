@@ -559,6 +559,7 @@ fn drive(id: &str, description: &str, removable: bool) -> StorageVolume {
         file_system: "exfat".into(),
         total_bytes: 64_000_000_000,
         free_bytes: 12_000_000,
+        actions: Vec::new(),
     }
 }
 

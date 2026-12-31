@@ -146,6 +146,7 @@ fn read_volumes() -> Vec<StorageVolume> {
                 file_system: format,
                 total_bytes: number(&url, total_key),
                 free_bytes: free,
+                actions: Vec::new(),
             }
         })
         .collect();

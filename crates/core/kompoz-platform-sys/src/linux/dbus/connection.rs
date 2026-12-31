@@ -59,6 +59,11 @@ impl Connection {
         Connection::open(&address)
     }
 
+    /// (stage 21) A connection to the system bus ([`system_bus_address`](super::system_bus_address)).
+    pub fn system() -> Result<Connection, Error> {
+        Connection::open(&super::system_bus_address())
+    }
+
     /// A connection to the peer at `address`, authenticated but not registered (a peer that is no bus).
     pub fn connect(address: &str) -> Result<Connection, Error> {
         let mut why = Vec::new();
