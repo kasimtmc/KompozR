@@ -2818,3 +2818,21 @@ impl RecordedFrame for DisplayFrame {
         DisplayFrame::replay_from(self, canvas, area, hidden);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::node_key;
+
+    #[test]
+    fn node_keys_are_apart_for_every_node_an_app_makes() {
+        // A key shared by two nodes keeps one with the other's commands (the keep check's "segment N differs" in
+        // 0.4.0, whose combine gave 178 pairs among the first 300000 ids the same key: nodes a few hundred apart,
+        // met once a test suite had made enough nodes). Every node, drawn once or twice, has a key of its own.
+        let mut seen = std::collections::HashSet::with_capacity(600_000);
+        for node in 1..300_000u64 {
+            for occurrence in 0..2 {
+                assert!(seen.insert(node_key(node, occurrence)), "node {node} ({occurrence}) shares its key");
+            }
+        }
+    }
+}
