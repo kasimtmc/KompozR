@@ -971,6 +971,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-dsd"
+version = "0.6.0"
+
+[[package]]
 name = "kompoz-file-icons"
 version = "0.6.0"
 dependencies = [
