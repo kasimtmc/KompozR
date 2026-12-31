@@ -3,6 +3,7 @@
 # The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
 # :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
+guide-examples/platform kompozable ApkPicker r docs/guide/examples/rs/platform/apk_picker.rs
 guide-examples/getting_started kompozable App - docs/guide/examples/rs/getting_started/app.rs
 guide-examples/hello_rust kompozable App - docs/guide/examples/rs/getting_started/app.rs
 guide-examples/navigation kompozable AppNavigation - docs/guide/examples/rs/navigation/routes.rs
@@ -30,6 +31,7 @@ guide-examples/platform kompozable Drives - docs/guide/examples/rs/platform/stor
 guide-examples/graphics_animation kompozable ExpandingCard - docs/guide/examples/rs/graphics_animation/expand.rs
 guide-examples/platform kompozable FileActions r docs/guide/examples/rs/platform/context_menu.rs
 guide-examples/platform kompozable FileChooserPortal r docs/guide/examples/rs/platform/portal_dialogs.rs
+guide-examples/platform kompozable FileExtras rr docs/guide/examples/rs/platform/file_extras.rs
 guide-examples/platform kompozable FileRow r docs/guide/examples/rs/platform/file_types.rs
 guide-examples/resources kompozable FileRow rrr docs/guide/examples/rs/resources/dates.rs
 guide-examples/platform kompozable Files r docs/guide/examples/rs/platform/own_frame.rs

@@ -5647,3 +5647,281 @@ backend a platform of your own (or a test) sets: `set_file_manager_service_backe
 `set_wallpaper_backend`, `set_wake_lock_backend` (`kompoz::wake_lock::FakeWakeLocks` writes the locks down); the
 Linux backends are public too (`file_manager_service::linux::SessionBus`, `terminal::linux::DesktopTerminal`,
 `wallpaper::linux::DesktopWallpaper`, `wake_lock::linux::SleepInhibitor`), each at a bus or folders of your own.
+
+## Thumbnails, icons, a privileged helper, shortcuts
+
+Four more libraries for a file manager, each its own feature with its own "is it there" query.
+
+`kompoz-thumbnails` (feature `thumbnails`) is the thumbnail cache the desktop's apps share (freedesktop.org's
+Thumbnail Managing Standard, `~/.cache/thumbnails`): `findThumbnail(path, size)` finds the thumbnail any app made of a
+file (a `Thumbnail`: its `path`, `size`, the file's `uri`, `image()` its pixels), and only while it is still of the
+file as it is; `saveThumbnail(path, size, image, details)` writes one the app made (made smaller to fit,
+`ThumbnailDetails` its MIME type, the image's size, a document's pages, a video's length), so that GNOME's Files,
+Dolphin and the others needn't make it again. `recordThumbnailFailure(path, program)` notes that the app couldn't
+(`hasThumbnailFailed` says so until the file changes), and `moveThumbnails` and `deleteThumbnails` keep the cache in
+step as the app moves or deletes the file. The sizes are `ThumbnailSize.Normal` (128), `Large` (256), `XLarge` and
+`XxLarge`. Linux only: `isThumbnailCacheAvailable()` is false elsewhere (Windows' and macOS's caches are the
+system's own); an app keeps its own there.
+
+`kompoz-icon-theme` (feature `icon-theme`) looks icons up in the desktop's icon theme (freedesktop.org's Icon Theme
+Specification): `lookupIcon(name, size, scale)` gives the file of a named icon (`folder-documents`, `text-x-script`)
+in the user's theme, its parents and `hicolor`; `lookupFirstIcon(names, …)` the first of several found;
+`mimeTypeIcon` and `fileTypeIcon` a type's or a file's icon (an `IconImage`: `File` of the theme, or `Pixels`, as
+Windows' shell and macOS's NSWorkspace give it); `currentIconTheme()` and `installedIconThemes()` the themes (an
+`IconThemeInfo`); `reloadIconThemes()` after the user changed it. The theme is the desktop's choice (KDE's
+`kdeglobals`, GNOME's setting, XSETTINGS); with `open-with` too, `AppIcon.resolved` is an app's icon found this way.
+`isIconThemeAvailable(feature)` says which lookups this platform has: named icons on Linux, a type's icon on Linux,
+Windows and macOS.
+
+`kompoz-privileged` (feature `privileged`) runs a helper of the app's as root, the user asked first by the desktop's
+own prompt (polkit): `runPrivilegedHelper(name, args, input)` runs the helper the app's package installed
+(`helperPath(name)`: `<prefix>/libexec/<app id>/<name>`) and gives its `HelperOutput` (`exitCode`, `stdout`,
+`stderr`); `runPrivileged(program, args, input)` the same for an absolute path. `checkPrivilegedAuthorization(actionId,
+interactive)` asks polkit whether the user may (an `Authorization`: `Authorized`, `AuthenticationRequired`,
+`NotAuthorized`) without running anything. The user saying no is `PrivilegedError.NotAuthorized`, no prompt agent
+`NoAgent`. Each helper is declared in the [manifest](../../reference/en/manifest.md#privileged-helpers-linux)
+(`linux.privileged_helpers`: its `name`, the `message` the prompt shows, who may run it) and its packages carry the
+polkit policy made from it (`helperActionId(name)` is its action). The helper should do one small job and check its
+arguments: it runs as root. Linux only, and not inside a sandbox (Flatpak, Snap): `isPrivilegedAvailable(feature)` is
+false there and elsewhere.
+
+`kompoz-shortcuts` (feature `shortcuts`) pins a shortcut to one of the app's places (its deep link) where the user
+starts apps: `requestPinShortcut(ShortcutInfo(id, shortLabel, link))` (and its `longLabel`, an `icon` PNG) asks
+Android's launcher to pin it (the launcher asks the user; one of the same `id` is updated), writes a desktop entry on
+the Linux desktop (the app's program and the link, an AppImage's or a Flatpak's start where it is one) and a `.lnk` on
+the Windows desktop; `removeShortcut(id)` takes it away (on Android it is disabled: a launcher keeps a pinned
+shortcut until the user removes it). The link is what the app is opened with, as its deep links are. macOS has none:
+`isRequestPinShortcutSupported()` is false there and on the web.
+
+<!-- example: kr/platform/file_extras.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.icon.theme.*
+import dev.kompozr.material3.*
+import dev.kompozr.privileged.*
+import dev.kompozr.runtime.*
+import dev.kompozr.shortcuts.*
+import dev.kompozr.thumbnails.*
+import dev.kompozr.ui.*
+
+// A file manager's row of a file: its thumbnail from the cache the desktop's apps share (else its type's icon from
+// the icon theme), its owner changed by the app's helper run as root (the user asked by the desktop first), and its
+// folder pinned to the home screen or the desktop.
+@Kompozable
+fun FileExtras(file: String, helper: String) {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    val thumbnail = remember(file) { findThumbnail(file, ThumbnailSize.Normal) }
+    val icon = remember(file) { if (thumbnail == null) fileTypeIcon(file, 48, 1) else null }
+    Column {
+        Text(if (thumbnail != null) "Thumbnail ${thumbnail.size}" else if (icon != null) "Its type's icon" else "No icon")
+        if (isPrivilegedAvailable(PrivilegedFeature.RunHelper)) {
+            Button(onClick = {
+                scope.launch {
+                    val ran = runPrivileged(helper, listOf(file), "".encodeToByteArray())
+                    val output = ran.getOrNull()
+                    status = if (output != null && output.exitCode == 0) "Owner set" else "Not set: ${ran.exceptionOrNull()}"
+                }
+            }) { Text("Make it mine") }
+        }
+        if (isRequestPinShortcutSupported()) {
+            Button(onClick = {
+                val pinned = requestPinShortcut(ShortcutInfo("downloads", "Downloads", "raf://folder/Downloads"))
+                status = if (pinned.isSuccess) "Shortcut added" else "No shortcut: ${pinned.exceptionOrNull()}"
+            }) { Text("Add Downloads to the home screen") }
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/file_extras.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's row of a file: its thumbnail from the cache the desktop's apps share (else its type's icon from
+// the icon theme), its owner changed by the app's helper run as root (the user asked by the desktop first), and its
+// folder pinned to the home screen or the desktop.
+#[kompozable]
+pub fn FileExtras(file: String, helper: String) {
+    let scope = remember_coroutine_scope();
+    let mut status = remember(mutable_state_of(String::new()));
+    let thumbnail = remember_keyed(file.clone(), find_thumbnail(&file, ThumbnailSize::Normal));
+    let icon = remember_keyed(file.clone(), if thumbnail.is_none() { file_type_icon(&file, 48, 1) } else { None });
+    Column(
+        content = {
+            Text(match (&thumbnail, &icon) {
+                (Some(t), _) => format!("Thumbnail {:?}", t.size),
+                (None, Some(_)) => "Its type's icon".to_string(),
+                (None, None) => "No icon".to_string(),
+            });
+            if is_privileged_available(PrivilegedFeature::RunHelper) {
+                Button(
+                    on_click = {
+                        let (helper, file) = (helper.clone(), file.clone());
+                        scope.launch({
+                            status = match run_privileged(helper, vec![file], Vec::new()).await {
+                                Ok(output) if output.exit_code == 0 => "Owner set".to_string(),
+                                Ok(output) => format!("Not set: exit code {}", output.exit_code),
+                                Err(e) => format!("Not set: {e}"),
+                            };
+                        });
+                    },
+                    content = { Text("Make it mine") },
+                );
+            }
+            if is_request_pin_shortcut_supported() {
+                Button(
+                    on_click = {
+                        let shortcut = ShortcutInfo("downloads", "Downloads", "raf://folder/Downloads");
+                        status = match request_pin_shortcut(&shortcut) {
+                            Ok(()) => "Shortcut added".to_string(),
+                            Err(e) => format!("No shortcut: {e}"),
+                        };
+                    },
+                    content = { Text("Add Downloads to the home screen") },
+                );
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Rust's names: `find_thumbnail`, `save_thumbnail`, `record_thumbnail_failure`, `has_thumbnail_failed`,
+`move_thumbnails`, `delete_thumbnails`, `is_thumbnail_cache_available`, `Thumbnail`, `ThumbnailSize`,
+`ThumbnailImage`, `ThumbnailDetails`, `ThumbnailError` (`thumbnails::freedesktop::ThumbnailCache` is the cache over a
+folder of your own, and `set_thumbnail_cache` makes one the calls'); `lookup_icon`, `lookup_first_icon`,
+`file_type_icon`, `mime_type_icon`, `current_icon_theme`, `installed_icon_themes`, `reload_icon_themes`,
+`is_icon_theme_available`, `IconImage`, `IconThemeInfo`, `IconThemeFeature`; `run_privileged_helper`,
+`run_privileged`, `check_privileged_authorization`, `helper_path`, `helper_action_id`, `is_privileged_available`,
+`HelperOutput`, `Authorization`, `PrivilegedFeature`, `PrivilegedError` (`set_privileged_backend`;
+`privileged::polkit::Polkit` at a pkexec and a bus of your own); `request_pin_shortcut`, `remove_shortcut`,
+`is_request_pin_shortcut_supported`, `ShortcutInfo` (a function as Kotlin's constructor, and the struct),
+`ShortcutError` (`set_shortcuts_backend`; `shortcuts::desktop_entry::DesktopShortcuts` over a folder of your own).
+
+## APKs, another app's request for a file
+
+Three libraries of Android's, each its own feature; on the other platforms each says it isn't there.
+
+`kompoz-installer` (feature `installer`) installs an APK through Android's PackageInstaller session:
+`installPackage(apk, options, onState)` asks for the "install unknown apps" permission where the app hasn't it
+(`InstallState.RequiresPermission`), writes the APK into a session (`Installing`), shows the system's confirmation
+(`PendingUserAction`) and suspends until it ended; its errors are the system's (`InstallError.Aborted` where the user
+said no, `ConflictingSignature`, `Incompatible`, `Storage`, `Blocked`, `Invalid`). `InstallOptions` names the package
+expected (`packageName`: the system refuses another) and whether a confirmation is asked (`requireUserAction`: an
+update of the app itself may go without, Android 12 and later). `canRequestPackageInstalls()` says whether the app
+has the permission now. The library brings `REQUEST_INSTALL_PACKAGES` into the app's manifest (Google Play allows it
+only for apps whose main purpose needs it); kompoz-updater installs its APK updates through it.
+
+`kompoz-apk` (feature `apk`) reads an APK file before it is installed: `apkInfo(path, iconSize)` gives its
+`ApkInfo` (`packageName`, `label`, `versionName`, `versionCode`, `minSdk`, `targetSdk`, the `permissions` it asks for,
+its `icon` as a PNG of that size) as PackageManager reads it. With the `installer` library too, `installApk(path,
+onState)` installs it through the package installer, the APK's own package name expected. `isApkAvailable()` is
+false off Android.
+
+`kompoz-content-picker` (feature `content-picker`) makes the app one that other apps' "pick a file" opens
+(`ACTION_GET_CONTENT`, `ACTION_OPEN_DOCUMENT`): Android shows the app in their chooser, and it opens in a window of
+its own (its own process, so the app the user has open isn't taken over). `contentRequest()` is that request (a
+`ContentRequest`: its `kind`, the `mimeTypes` it takes, `allowMultiple`, `localOnly`; `accepts(mimeType)`), none when
+the user opened the app; `finishContentRequest(files)` gives the chosen files back (as KompozR's file provider's
+content URIs, readable by the asking app alone) and `cancelContentRequest()` gives nothing. `OPEN_DOCUMENT` is
+usually answered by the system's Files; an app is only listed there as a provider of its own documents.
+
+<!-- example: kr/platform/apk_picker.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.apk.*
+import dev.kompozr.content.picker.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// An app keeping APK backups, opened by another app asking for a file (GET_CONTENT): each backup shown with the
+// name and version its APK says, the one tapped given back to the asking app; Cancel gives nothing.
+@Kompozable
+fun ApkPicker(apks: List<String>) {
+    val request = remember { contentRequest() }
+    var status by remember { mutableStateOf("") }
+    Column {
+        if (request == null) {
+            Text("Opened by the user")
+        } else if (request.accepts("application/vnd.android.package-archive")) {
+            for (apk in apks) {
+                val info = remember(apk) { if (isApkAvailable()) apkInfo(apk, null).getOrNull() else null }
+                Button(onClick = {
+                    val given = finishContentRequest(listOf(apk))
+                    status = if (given.isSuccess) "Given" else "Not given: ${given.exceptionOrNull()}"
+                }) { Text(if (info != null) "${info.label} ${info.versionName ?: ""}" else apk) }
+            }
+            TextButton(onClick = {
+                status = if (cancelContentRequest().isSuccess) "Cancelled" else "Not cancelled"
+            }) { Text("Cancel") }
+        } else {
+            Text("It asks for something else")
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/apk_picker.rs -->
+```rust
+use kompoz::prelude::*;
+use std::path::PathBuf;
+
+// An app keeping APK backups, opened by another app asking for a file (GET_CONTENT): each backup shown with the
+// name and version its APK says, the one tapped given back to the asking app; Cancel gives nothing.
+#[kompozable]
+pub fn ApkPicker(apks: Vec<String>) {
+    let request = remember(content_request());
+    let mut status = remember(mutable_state_of(String::new()));
+    Column(
+        content = {
+            match &request {
+                None => Text("Opened by the user"),
+                Some(request) if request.accepts("application/vnd.android.package-archive") => {
+                    for apk in apks.clone() {
+                        let info = remember_keyed(
+                            apk.clone(),
+                            if is_apk_available() { apk_info(&apk, None).ok() } else { None },
+                        );
+                        let label = match &info {
+                            Some(info) => format!("{} {}", info.label, info.version_name.clone().unwrap_or_default()),
+                            None => apk.clone(),
+                        };
+                        Button(
+                            on_click = {
+                                status = match finish_content_request(&[PathBuf::from(&apk)]) {
+                                    Ok(()) => "Given".to_string(),
+                                    Err(e) => format!("Not given: {e}"),
+                                };
+                            },
+                            content = { Text(label.clone()) },
+                        );
+                    }
+                    TextButton(
+                        on_click = {
+                            status = if cancel_content_request().is_ok() { "Cancelled" } else { "Not cancelled" }.to_string();
+                        },
+                        content = { Text("Cancel") },
+                    );
+                }
+                Some(_) => Text("It asks for something else"),
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Rust's names: `install_package` (any `Into<PathBuf>`), `can_request_package_installs`,
+`is_package_installer_available`, `InstallOptions`, `InstallState`, `InstallError` (`set_package_installer_backend`);
+`apk_info`, `is_apk_available`, `ApkInfo`, `ApkError`, `apk::install_apk` (`set_apk_backend`); `content_request`,
+`finish_content_request` (`&[PathBuf]`), `cancel_content_request`, `is_content_picker_available`, `ContentRequest`,
+`ContentRequestKind`, `ContentPickerError` (`set_content_picker_backend`).

@@ -1,0 +1,35 @@
+package guide.platform
+
+import dev.kompozr.apk.*
+import dev.kompozr.content.picker.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// An app keeping APK backups, opened by another app asking for a file (GET_CONTENT): each backup shown with the
+// name and version its APK says, the one tapped given back to the asking app; Cancel gives nothing.
+@Kompozable
+fun ApkPicker(apks: List<String>) {
+    val request = remember { contentRequest() }
+    var status by remember { mutableStateOf("") }
+    Column {
+        if (request == null) {
+            Text("Opened by the user")
+        } else if (request.accepts("application/vnd.android.package-archive")) {
+            for (apk in apks) {
+                val info = remember(apk) { if (isApkAvailable()) apkInfo(apk, null).getOrNull() else null }
+                Button(onClick = {
+                    val given = finishContentRequest(listOf(apk))
+                    status = if (given.isSuccess) "Given" else "Not given: ${given.exceptionOrNull()}"
+                }) { Text(if (info != null) "${info.label} ${info.versionName ?: ""}" else apk) }
+            }
+            TextButton(onClick = {
+                status = if (cancelContentRequest().isSuccess) "Cancelled" else "Not cancelled"
+            }) { Text("Cancel") }
+        } else {
+            Text("It asks for something else")
+        }
+        Text(status)
+    }
+}

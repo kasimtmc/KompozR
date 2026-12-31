@@ -5,6 +5,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Thumbnails, icon themes, privileged helpers, shortcuts, APKs and content requests (stage 21, s21-low)
+
+- Seven new libraries, each its own feature of the umbrella and each with an availability query:
+  `kompoz-thumbnails` (`thumbnails`): the freedesktop.org shared thumbnail cache on Linux — `find_thumbnail`
+  (checked against the file's time and size; a removable disk's `.sh_thumbnails` too), `save_thumbnail` (a PNG with
+  the standard's keys, written then renamed, mode 0600), `record_thumbnail_failure` and `has_thumbnail_failed`,
+  `move_thumbnails`, `delete_thumbnails`, `set_thumbnail_cache`; `freedesktop::ThumbnailCache` over any folder.
+- `kompoz-icon-theme` (`icon-theme`): the freedesktop.org Icon Theme Specification on Linux — `lookup_icon`,
+  `lookup_first_icon`, `current_icon_theme` (KDE's `kdeglobals`, XSETTINGS, GNOME's setting through the portal,
+  GTK's `settings.ini`), `installed_icon_themes`, `reload_icon_themes`; `file_type_icon` and `mime_type_icon` on
+  Linux (by the shared MIME database's type), Windows (`SHGetFileInfo`) and macOS (NSWorkspace). With `open-with`,
+  `AppIcon::resolved`. kompoz-platform-sys keeps the X11 desktop's XSETTINGS (`linux::xsettings`), read by
+  kompoz-platform's X11 backend.
+- `kompoz-privileged` (`privileged`): a helper of the app's run as root through polkit on Linux —
+  `run_privileged_helper` (the helper at `helper_path`), `run_privileged`, `check_privileged_authorization`
+  (CheckAuthorization on the system bus), `helper_action_id`; none inside a sandbox.
+- `kompoz-shortcuts` (`shortcuts`): `request_pin_shortcut(ShortcutInfo)` and `remove_shortcut` — Android's
+  ShortcutManager (a VIEW intent of the link to the launcher activity), a desktop entry on the Linux Desktop (the
+  AppImage's or Flatpak's start where the app is one), a `.lnk` on the Windows Desktop (IShellLinkW); none on macOS.
+- `kompoz-installer` (`installer`): `install_package(apk, InstallOptions, on_state)` through
+  Android's PackageInstaller session (the install permission asked first, the system's confirmation, its statuses as
+  `InstallState`s and `InstallError`s), `can_request_package_installs`. kompoz-updater's APK install is this library's
+  now (its API unchanged; `REQUEST_INSTALL_PACKAGES` and the session's receiver moved with it).
+- `kompoz-apk` (`apk`): `apk_info(path, icon_size)` — an APK's package name, label, version, SDK
+  levels, permissions and icon (PackageManager's `getPackageArchiveInfo`) — and, with `installer` too, `install_apk`.
+- `kompoz-content-picker` (`content-picker`): the app answering other apps' `GET_CONTENT` and `OPEN_DOCUMENT` on
+  Android in an activity of its own process — `content_request()`, `finish_content_request(files)` (content URIs of
+  KompozR's file provider granted to the asking app), `cancel_content_request()`.
+- The manifest standard (kompoz-api-index): `linux.privileged_helpers` (`name`, `message`, `allow`), checked, with
+  `App::linux_privileged_helpers`, `App::polkit_action_id` and `App::polkit_policy` (the polkit policy file).
+
 ### The desktop's file manager, "open terminal here", "set as wallpaper", the device kept awake (stage 21, s21-shell)
 
 - Four new libraries, each its own feature of the umbrella and each with an availability query:

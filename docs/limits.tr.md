@@ -2118,6 +2118,59 @@ Android telefon).
   kendisi.
 - Webde hiçbiri yoktur (her kullanılabilirlik sorgusu false).
 
+## Küçük resimler, simge temaları, ayrıcalıklı yardımcılar, kısayollar, APK'lar, içerik istekleri (kompoz-thumbnails, kompoz-icon-theme, kompoz-privileged, kompoz-shortcuts, kompoz-installer, kompoz-apk, kompoz-content-picker)
+
+- Küçük resimler: yalnızca Linux (freedesktop.org'un önbelleği; Windows'un thumbcache'i ve macOS'un QuickLook
+  önbelleği sistemindir ve onlara hiçbir uygulama yazmaz). Bir küçük resim, `Thumb::MTime` (saniye) ve `Thumb::Size`
+  değerleri dosyanınkiyle aynı oldukça geçerlidir; `Thumb::Size` taşımayan biri, standardın izin verdiği gibi yalnızca
+  zamanına bakılarak alınır. Yalnızca `file://` URI'leri: uzak bir bağlama noktasındaki (gvfs, kio) bir dosya, başka
+  bir uygulamanın onun için kullandığı URI ile değil yerel yoluyla aranır. Çıkarılabilir bir diskin paylaşılan küçük
+  resimleri (`.sh_thumbnails`) okunur, hiç yazılmaz. Resimler 8 bitlik RGBA PNG olarak (paletsiz, taramasız) kendi
+  dosyalarına yazılıp yeniden adlandırılır; aynı küçük resmi aynı anda yazan başka bir uygulama ya bütünüyle kazanır
+  ya bütünüyle kaybeder. Küçük resimleri uygulama yapar: KompozR bir küçük resim yapıcısı çalıştırmaz (masaüstünün
+  `.thumbnailer` programlarından hiçbirini, bir D-Bus küçük resim hizmetini).
+- Simge temaları: adı verilen simgeler yalnızca Linux'ta; tema KDE'nin `kdeglobals`'ından, XSETTINGS'ten (X11),
+  masaüstü portalının GNOME ayarından ve GTK'nın `settings.ini`'sinden okunur; bu yüzden temayı başka yerde tutan bir
+  masaüstü `hicolor` alır. Değişiklikler izlenerek değil `reloadIconThemes()` ile (ya da bir temanın klasörü
+  değişince) görülür. SVG ve XPM simgeler dosya olarak verilir: onları çizmek uygulamanındır (kompoz-ui SVG çizer).
+  Windows'un dosya türü simgeleri sistemin resim listesinindir (16, 32, 48 ya da 256 piksel, en yakını); macOS'unkiler
+  istenen boyutta çizilir. Linux'ta bir dosyanın kendi simgesi (bir `.exe`'ninki, bir `.desktop` dosyasınınki)
+  okunmaz: türününki verilir.
+- Ayrıcalıklı yardımcılar: yalnızca polkit ve pkexec olan Linux'ta, bir kum havuzunun dışında. pkexec sistemin
+  klasörlerinde (`/usr/bin`, `/bin`, `/usr/local/bin`, `/usr/sbin`) aranır, hiç kullanıcının `PATH`'inde aranmaz.
+  Yardımcı temiz bir ortam alır (pkexec'in: `DISPLAY` yok, kullanıcının `HOME`'u yok) ve root olarak çalışır:
+  argümanlarıyla yaptığını güvenli kılmak uygulamanındır. 126 (izin yok ya da pencere kapatıldı) ve 127 (kimlik
+  doğrulama aracısı yok) çıkış kodları pkexec'inki olarak okunur; bu yüzden bir yardımcı onlarla çıkmamalıdır. polkit
+  ilkesini ve yardımcıyı uygulamanın paketleri kurar: ilkeyi manifest standardı ve `App::polkit_policy` yapar, ama onu
+  paketlere yazmak kompoz aracınındır ve henüz yapılmadı. Etkileşimli bir denetim kullanıcıyı en çok 30 dakika bekler.
+  Testlerin kendi pkexec'ine ve polkit'ine karşı denendi (testin bir betiği ve bir D-Bus'ı), hiç sistemin polkit'ine
+  karşı değil; hiçbir masaüstünün aracısı gösterilmedi.
+- Kısayollar: başlatıcının sabitlemeyi desteklediği Android'de (`isRequestPinShortcutSupported`); başlatıcı kendi
+  onayını gösterir ve çağrı kullanıcı ekleyince değil, sorulunca döner. Kaldırılan bir kısayol devre dışı bırakılır,
+  ana ekrandan alınmaz (Android bunu yalnızca kullanıcıya bırakır). Simgesi verilen PNG'dir (bütünüyle çözülür: küçük
+  tutun) ya da uygulamanın kendi simgesi. Linux, XDG Masaüstü klasörüne `<uygulama kimliği>.<id>.desktop` yazar: KDE
+  Plasma'nın ve Xfce'nin masaüstleri onu gösterir; GNOME bir Masaüstü klasörünün başlatıcılarını yalnızca bir masaüstü
+  simgeleri eklentisiyle gösterir ve o önce kullanıcıdan ona güvenmesini isteyebilir. Windows, Masaüstüne
+  `<etiket>.lnk` yazar, kimliği `%APPDATA%\<uygulama kimliği>\kompoz-shortcuts.txt` içinde tutulur; simgesi verilen
+  bir `.ico`'dur, yoksa programınki. Bağlantı uygulamaya komut satırının son argümanı (Linux, Windows) ya da bir VIEW
+  intent'inin verisi (Android) olarak geçer: onu uygulamanın kendi derin bağlantı işleyişi açar. macOS'ta ve web'de
+  yoktur.
+- Paket yükleyici: Android 10 ve sonrası (platformun en düşüğü). Kullanıcının onayı olmadan bir kurulum
+  (`requireUserAction = false`) yalnızca kayıtlı yükleyicinin kendi uygulamasını güncellemesinde, Android 12 ve
+  sonrasında çalışır; başka yerde sistem yine sorar. `REQUEST_INSTALL_PACKAGES` kütüphaneyle gelir: Google Play onu
+  asıl amacı bunu gerektiren uygulamalarla sınırlar. Bölünmüş APK'lar ve paketler (`.apks`, `.xapk`) kurulmaz: oturum
+  başına bir APK.
+- APK dosyaları: PackageManager'ın `getPackageArchiveInfo`'sunun okuduğu kadarı (APK doğrulanmaz: imzası yalnızca
+  kurulurken denetlenir). Etiket ve simge APK'nın kendi kaynaklarıdır, aygıtın dilinde.
+- İçerik istekleri: yalnızca Android. Seçici kendi sürecinde (`:kompozr_picker`) açılır; bu yüzden durumu uygulamanın
+  ana penceresininki değildir (bir DataStore ya da dosyalar paylaşılır; bellek paylaşılmaz). Geri verilen dosyalar
+  KompozR'ın dosya sağlayıcısıyla paylaşılır (uygulamanın kendi dosyaları ve okuyabildikleri); uygulamanın kendi belge
+  sağlayıcısı (sistemin Dosyalar'ındaki `OPEN_DOCUMENT` için) yapılmaz. Yalnızca `GET_CONTENT` isteyen bir uygulama
+  yine ikisini de yanıtlar.
+- Android, Windows ve macOS burada derlendi (çapraz clippy) ve Windows masaüstü bağlantıları Wine altında
+  çalıştırıldı; Android modüllerinin Kotlin tarafı burada çevrimdışı Gradle ile derlendi, bir aygıtta çalıştırılmadı
+  (sabitleme, kurulum, gerçek bir APK'nın okunması ve başka bir uygulamanın isteği CI'ın ya da bir aygıtın işidir).
+
 ## Pencere arka planları
 
 `Window(backdrop = …)` KompozR'ın kendisinindir (Compose for Desktop'ta yoktur). `transparent` bir pencere ister;
