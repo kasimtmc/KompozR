@@ -1,9 +1,9 @@
 # (stage 20) KompozR's fuzz targets (cargo-fuzz, libFuzzer): what reads untrusted input — the Kotlin front end, the
 # D-Bus and Wayland decoders, JSON, XML, vector drawables, SVG and path data, images, the media codecs, containers and
-# streaming manifests. A workspace of its own: no other build builds it or resolves its dependencies (nobody builds
-# what they didn't add). Run them with `cargo xtask fuzz` (list, run with a time limit; CONTRIBUTING.md), weekly in
-# CI (.github/workflows/fuzz-weekly.yml). Each target needs its group's feature (`required-features`), so a group
-# builds only the crates it fuzzes.
+# streaming manifests, the archives' decompressors. A workspace of its own: no other build builds it or resolves its
+# dependencies (nobody builds what they didn't add). Run them with `cargo xtask fuzz` (list, run with a time limit;
+# CONTRIBUTING.md), weekly in CI (.github/workflows/fuzz-weekly.yml). Each target needs its group's feature
+# (`required-features`), so a group builds only the crates it fuzzes.
 [package]
 name = "kompoz-fuzz"
 version = "0.0.0"
@@ -31,6 +31,8 @@ codecs = [
     "dep:kompoz-mp3",
     "dep:kompoz-flac",
 ]
+# (stage 21) The archives' Zstandard and xz readers (and the Zstandard encoder, whose frames are decoded again).
+archive = ["dep:kompoz-archive"]
 media = [
     "dep:kompoz-audio-tags",
     "dep:kompoz-media-engine",
@@ -73,6 +75,7 @@ kompoz-video = { path = "../crates/libs/kompoz-video", optional = true }
 kompoz-media-dash = { path = "../crates/libs/kompoz-media-dash", optional = true }
 kompoz-media-hls = { path = "../crates/libs/kompoz-media-hls", optional = true }
 kompoz-media-smoothstreaming = { path = "../crates/libs/kompoz-media-smoothstreaming", optional = true }
+kompoz-archive = { path = "../crates/core/kompoz-archive", features = ["xz", "zst", "write"], optional = true }
 
 # Fuzzing's own build: optimized, with line tables for the crashes' backtraces.
 [profile.release]
@@ -258,6 +261,22 @@ bench = false
 name = "audio_tags"
 path = "fuzz_targets/audio_tags.rs"
 required-features = ["media"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "zstd"
+path = "fuzz_targets/zstd.rs"
+required-features = ["archive"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xz"
+path = "fuzz_targets/xz.rs"
+required-features = ["archive"]
 test = false
 doc = false
 bench = false

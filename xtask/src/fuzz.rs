@@ -137,7 +137,12 @@ pub(crate) const TARGETS: &[Target] = &[
         group: "media",
         seeds: &[Seeds { dir: MEDIA, suffixes: &[".m3u8", ".mpd", "Manifest"], max: 64 << 10 }],
     },
+    // (stage 21) The archives' decompressors: the reference files the system's zstd and xz made.
+    Target { name: "zstd", group: "archive", seeds: &[Seeds { dir: ARCHIVE, suffixes: &[".zst"], max: 64 << 10 }] },
+    Target { name: "xz", group: "archive", seeds: &[Seeds { dir: ARCHIVE, suffixes: &[".xz"], max: 64 << 10 }] },
 ];
+
+const ARCHIVE: &str = "crates/core/kompoz-archive/tests/fixtures";
 
 /// libFuzzer's options a target needs beyond the common ones.
 fn options(target: &str) -> &'static [&'static str] {
