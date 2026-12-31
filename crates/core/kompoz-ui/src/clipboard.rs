@@ -29,6 +29,16 @@ pub const MIMETYPE_TEXT_URILIST: &str = "text/uri-list";
 /// A PNG image: what an image of the app's is offered as.
 pub const MIMETYPE_IMAGE_PNG: &str = "image/png";
 
+/// (stage 20) Files as GNOME's file manager and GTK's apps copy them (Nautilus pastes these, not a uri-list alone):
+/// `copy` — (stage 21) `cut` for files cut —, then a `file:` URI a line.
+pub const GNOME_COPIED_FILES: &str = "x-special/gnome-copied-files";
+/// (stage 21) KDE's mark of files cut (Dolphin's and KIO's): `1` when they were cut, `0` (or no mark) when copied.
+pub const KDE_CUT_SELECTION: &str = "application/x-kde-cutselection";
+/// (stage 21) Windows' mark of files cut or copied (the Explorer's "Preferred DropEffect" clipboard format, by its
+/// name): a little-endian DWORD of drop effects, `DROPEFFECT_MOVE` (2) when they were cut, `DROPEFFECT_COPY |
+/// DROPEFFECT_LINK` (5) when copied.
+pub const PREFERRED_DROP_EFFECT: &str = "Preferred DropEffect";
+
 /// The names text goes by on Linux's clipboards besides MIME types (X11's ICCCM targets): UTF-8, and Latin-1 as
 /// `STRING`.
 const X11_TEXT_NAMES: &[&str] = &["UTF8_STRING", "TEXT", "STRING", "COMPOUND_TEXT"];
@@ -452,6 +462,15 @@ impl ClipItem {
         self.uris().iter().filter_map(|u| file_path_of_uri(u)).collect()
     }
 
+    /// (stage 21) Whether it holds a platform's mark of files cut ([`ClipEntry::is_cut`]), read where it has the type.
+    fn is_cut_mark(&self) -> bool {
+        let read = |t: &str| self.0.representations.iter().any(|r| r.mime_type == t).then(|| self.bytes(t)).flatten();
+        read(KDE_CUT_SELECTION).is_some_and(|b| b.starts_with(b"1"))
+            || read(GNOME_COPIED_FILES).is_some_and(|b| b.split(|&c| c == b'\n').next() == Some(b"cut".as_slice()))
+            || read(PREFERRED_DROP_EFFECT)
+                .is_some_and(|b| b.first_chunk::<4>().is_some_and(|d| u32::from_le_bytes(*d) & DROPEFFECT_MOVE != 0))
+    }
+
     /// Its image: one it holds, else its bytes of an image type decoded (PNG, WebP, JPEG, BMP), else the image file
     /// its first `file:` URI names, decoded; none if it has none that decodes.
     pub fn image(&self) -> Option<ImageBitmap> {
@@ -576,6 +595,8 @@ impl ClipMetadata {
 struct EntryData {
     items: Vec<ClipItem>,
     metadata: ClipMetadata,
+    /// (stage 21) The app's own mark of files cut ([`ClipEntry::with_cut`]).
+    cut: bool,
 }
 
 /// What the clipboard (or a drag) holds (Compose's ClipEntry, Android's ClipData under it): its items and the
@@ -623,7 +644,7 @@ impl ClipEntry {
 
     /// An entry of `items` described by `metadata` (another app's, as it lists its types).
     pub fn with_metadata(items: Vec<ClipItem>, metadata: ClipMetadata) -> ClipEntry {
-        ClipEntry(Rc::new(EntryData { items, metadata }))
+        ClipEntry(Rc::new(EntryData { items, metadata, cut: false }))
     }
 
     /// Plain text (Compose's `ClipEntry.withPlainText`, Android's `ClipData.newPlainText`).
@@ -654,6 +675,28 @@ impl ClipEntry {
     /// Local files, an item each (their `file://` URIs).
     pub fn with_files(paths: Vec<String>) -> ClipEntry {
         ClipEntry::new(paths.iter().map(|p| ClipItem::with_file(p)).collect())
+    }
+
+    /// (stage 21) The same entry, its files marked as cut (`true`: a file manager's "Cut", the files to be moved
+    /// where they are pasted) or copied (`false`, as every entry is made): the clipboard offers them so on Linux
+    /// ([`GNOME_COPIED_FILES`]' `cut`, [`KDE_CUT_SELECTION`]'s `1`) and Windows ([`PREFERRED_DROP_EFFECT`]'s
+    /// `DROPEFFECT_MOVE`). macOS and Android have no such mark (no file manager of theirs cuts files to the
+    /// clipboard): another app pastes them there as copied.
+    ///
+    /// ```text
+    /// clipboard.setClipEntry(ClipEntry.withFiles(listOf("/home/me/a.txt")).withCut(true))
+    /// ```
+    pub fn with_cut(&self, cut: bool) -> ClipEntry {
+        ClipEntry(Rc::new(EntryData { items: self.0.items.clone(), metadata: self.0.metadata.clone(), cut }))
+    }
+
+    /// (stage 21) Whether its files were cut (to be moved where they are pasted) rather than copied: the app's own
+    /// mark ([`with_cut`](ClipEntry::with_cut)), or another app's as the platform's clipboard holds it — KDE's
+    /// [`KDE_CUT_SELECTION`] of `1`, GNOME's [`GNOME_COPIED_FILES`] whose first line is `cut`, Windows'
+    /// [`PREFERRED_DROP_EFFECT`] with `DROPEFFECT_MOVE` (each read when asked, once). False where there is no mark
+    /// (macOS, Android, an entry of no files).
+    pub fn is_cut(&self) -> bool {
+        self.0.cut || self.0.items.iter().any(ClipItem::is_cut_mark)
     }
 
     /// What describes it (Compose's `clipMetadata`).
@@ -729,9 +772,13 @@ impl ClipEntry {
         if !self.0.items.iter().any(ClipItem::is_read_on_request) {
             return self.clone();
         }
-        ClipEntry::with_metadata(self.0.items.iter().map(ClipItem::materialized).collect(), self.0.metadata.clone())
+        let items = self.0.items.iter().map(ClipItem::materialized).collect();
+        ClipEntry(Rc::new(EntryData { items, metadata: self.0.metadata.clone(), cut: self.0.cut }))
     }
 }
+
+/// Windows' `DROPEFFECT_MOVE`: of a [`PREFERRED_DROP_EFFECT`], files cut.
+const DROPEFFECT_MOVE: u32 = 2;
 
 #[cfg(test)]
 mod tests {
@@ -837,6 +884,60 @@ mod tests {
         assert_eq!(ClipEntry::with_uris(vec!["https://kompoz.dev".into()]).read_plain_text(), None);
         assert_eq!(e.materialized(), e); // (nothing to read)
         assert_ne!(ClipEntry::with_plain_text("a"), ClipEntry::with_plain_text("a")); // (by identity)
+    }
+
+    #[test]
+    fn files_are_marked_cut_or_copied() {
+        let files = ClipEntry::with_files(vec![FILE.into()]);
+        assert!(!files.is_cut(), "copied, as made");
+        let cut = files.with_cut(true);
+        assert!(cut.is_cut());
+        assert_eq!(cut.files(), [FILE]);
+        assert_eq!(cut.clip_metadata(), files.clip_metadata());
+        assert!(!cut.with_cut(false).is_cut());
+        assert!(cut.materialized().is_cut());
+
+        // Another app's marks, as its clipboard offers them (each read only where it has the type).
+        struct Marks(Vec<(&'static str, Vec<u8>)>, Cell<i32>);
+        impl ClipDataReader for Marks {
+            fn read(&self, mime_type: &str) -> Option<Vec<u8>> {
+                self.1.set(self.1.get() + 1);
+                self.0.iter().find(|(t, _)| *t == mime_type).map(|(_, b)| b.clone())
+            }
+        }
+        let theirs = |marks: Vec<(&'static str, Vec<u8>)>| {
+            let mut types = vec![MIMETYPE_TEXT_URILIST.to_string()];
+            types.extend(marks.iter().map(|(t, _)| t.to_string()));
+            let mut marks = marks;
+            marks.push((MIMETYPE_TEXT_URILIST, format!("{FILE_URI}\r\n").into_bytes()));
+            let reader = Rc::new(Marks(marks, Cell::new(0)));
+            (ClipEntry::new(vec![ClipItem::from_reader(types, reader.clone())]), reader)
+        };
+        let gnome = |first: &str| (GNOME_COPIED_FILES, format!("{first}\n{FILE_URI}").into_bytes());
+        // Dolphin's cut: KDE's mark and GNOME's list.
+        assert!(theirs(vec![(KDE_CUT_SELECTION, b"1".to_vec()), gnome("cut")]).0.is_cut());
+        // KDE's copy: its mark `0`, GNOME's list `copy`.
+        assert!(!theirs(vec![(KDE_CUT_SELECTION, b"0".to_vec()), gnome("copy")]).0.is_cut());
+        // Nautilus' cut and copy: GNOME's list alone.
+        assert!(theirs(vec![gnome("cut")]).0.is_cut());
+        assert!(!theirs(vec![gnome("copy")]).0.is_cut());
+        assert!(!theirs(vec![(GNOME_COPIED_FILES, b"cutting\n".to_vec())]).0.is_cut(), "the whole first line");
+        // The Explorer's: DROPEFFECT_MOVE cut, DROPEFFECT_COPY | DROPEFFECT_LINK copied.
+        assert!(theirs(vec![(PREFERRED_DROP_EFFECT, 2u32.to_le_bytes().to_vec())]).0.is_cut());
+        assert!(!theirs(vec![(PREFERRED_DROP_EFFECT, 5u32.to_le_bytes().to_vec())]).0.is_cut());
+        assert!(!theirs(vec![(PREFERRED_DROP_EFFECT, vec![2])]).0.is_cut(), "no DWORD");
+        // No mark: copied, and nothing read for it.
+        let (plain, reader) = theirs(vec![]);
+        assert!(!plain.is_cut());
+        assert_eq!(reader.1.get(), 0);
+        assert_eq!(plain.files(), [FILE]);
+        // The app's own items of the marks (as Raf made them before) are read alike.
+        let own = ClipEntry::new(vec![ClipItem::of(vec![
+            (MIMETYPE_TEXT_URILIST.into(), ClipValue::Text(FILE_URI.into())),
+            (KDE_CUT_SELECTION.into(), ClipValue::Bytes(Rc::from(&b"1"[..]))),
+        ])]);
+        assert!(own.is_cut());
+        assert!(!ClipEntry::with_plain_text("cut").is_cut());
     }
 
     /// A file, as the system writes its paths, and its URI.
