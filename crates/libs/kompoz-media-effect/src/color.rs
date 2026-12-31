@@ -249,6 +249,21 @@ impl SingleColorLut {
         SingleColorLut { lut }
     }
 
+    /// (stage 20) A table of `size`³ R'G'B' colours (0..1) given as values, red fastest, then green, then blue (a
+    /// `.cube` file's order): an app's own look (a filter's strength blended in as a slider moves) made without
+    /// writing `.cube` text to read again. KompozR's. An error where there aren't `size`³ of them, or `size` is under 2
+    /// or over 256.
+    ///
+    /// A `SingleColorLut` is shared, not copied: its clones hold the same table, and the items whose only colour
+    /// effect is one of them are drawn through one table on the GPU (one texture).
+    pub fn from_values(size: usize, values: Vec<[f32; 3]>) -> Result<SingleColorLut, String> {
+        if !(2..=256).contains(&size) || values.len() != size * size * size {
+            return Err(format!("a LUT of side {size} has {} values, not {}", size.pow(3), values.len()));
+        }
+        let table = values.into_iter().map(|c| c.map(|v| v.clamp(0.0, 1.0))).collect();
+        Ok(SingleColorLut { lut: Arc::new(Lut3d { size, domain: ([0.0; 3], [1.0; 3]), table }) })
+    }
+
     /// Kotlin: `getLength(presentationTimeUs: Long): Int`
     pub fn get_length(&self, _presentation_time_us: i64) -> i32 {
         self.lut.size as i32
@@ -358,6 +373,16 @@ mod tests {
         }
         let read = SingleColorLut::create_from_cube_text(&text).unwrap();
         assert_eq!(read.lut.table, lut.lut.table);
+        // (stage 20) The same from its values, no text; a clone the same table (one look, one texture).
+        let values = (0..8).map(|i| [1.0 - (i & 1) as f32, ((i >> 1) & 1) as f32, (i >> 2) as f32]).collect();
+        let made = SingleColorLut::from_values(2, values).unwrap();
+        assert_eq!(made.lut.table, lut.lut.table);
+        assert!(SingleColorLut::from_values(2, vec![[0.0; 3]; 7]).is_err());
+        assert!(SingleColorLut::from_values(1, vec![[0.0; 3]]).is_err());
+        let shared = made.clone();
+        assert!(Arc::ptr_eq(&shared.lut, &made.lut));
+        let looks = [made, shared].map(|l| bake_look(&[ColorStep::Lut(&l)], LookHdr::KeepHdr).unwrap().lut.unwrap());
+        assert!(Arc::ptr_eq(&looks[0], &looks[1]));
         // Order matters: brightness then invert (0.25 → 0.75 → 0.25), invert then brightness (0.75 → 1.25 → 1).
         let (b, i) = (Brightness(0.5), RgbFilter::create_inverted_filter());
         let one = bake_look(&[ColorStep::Matrix(&b), ColorStep::Matrix(&i)], LookHdr::KeepHdr).unwrap();

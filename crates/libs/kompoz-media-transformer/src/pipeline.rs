@@ -350,9 +350,11 @@ impl Drawing<'_> {
             return None;
         }
         if look.slide != 0.0 {
-            // (a slide moves across the layer's place, clipped to it: its rectangle, else where its frame is)
+            // (a slide moves across the layer's place, clipped to it: its rectangle, else where its input is — the
+            // whole picture for one filling it — not where its letterboxed frame is)
             let place = placement.clip.unwrap_or_else(|| {
-                let (l, t, r, b) = placement.transform.bounds(item.size.0, item.size.1);
+                let input = self.settings.placement(input, t_us, input_size, input_size, out);
+                let (l, t, r, b) = input.transform.bounds(input_size.0, input_size.1);
                 Rect::new(l, t, r, b)
             });
             placement.transform = placement.transform.then(Affine::translate(look.slide * (place.right - place.left), 0.0));
