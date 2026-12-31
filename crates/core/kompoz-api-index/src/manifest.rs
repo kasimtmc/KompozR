@@ -915,6 +915,15 @@ impl App {
     /// has no id.
     pub fn polkit_policy(&self, prefix: &str) -> Option<String> {
         let id = self.id.as_deref()?;
+        self.polkit_policy_in(&format!("{}/libexec/{id}", prefix.trim_end_matches('/')))
+    }
+
+    /// (stage 21) [`App::polkit_policy`] of the helpers' programs in the folder `dir`: `<dir>/<name>` each — a
+    /// distribution's own place where it isn't `<prefix>/libexec/<id>` (Arch Linux, which has no libexec:
+    /// `/usr/lib/<id>`, as the kompoz tool's AUR package installs them; the privileged library's `helper_path`
+    /// finds either).
+    pub fn polkit_policy_in(&self, dir: &str) -> Option<String> {
+        let id = self.id.as_deref()?;
         if self.linux_privileged_helpers.is_empty() {
             return None;
         }
@@ -927,14 +936,14 @@ impl App {
              <!-- Made from [package.metadata.kompoz.linux] of the app's Cargo.toml. -->\n<policyconfig>\n",
         );
         xml.push_str(&format!("  <vendor>{}</vendor>\n", escaped(&vendor)));
-        let prefix = prefix.trim_end_matches('/');
+        let dir = escaped(dir.trim_end_matches('/'));
         for h in &self.linux_privileged_helpers {
             // (the id and the name are checked as the table was read: nothing in them to escape)
             xml.push_str(&format!(
                 "  <action id=\"{}\">\n    <message>{}</message>\n    <defaults>\n      \
                  <allow_any>auth_admin</allow_any>\n      <allow_inactive>auth_admin</allow_inactive>\n      \
                  <allow_active>{}</allow_active>\n    </defaults>\n    <annotate \
-                 key=\"org.freedesktop.policykit.exec.path\">{prefix}/libexec/{id}/{}</annotate>\n  </action>\n",
+                 key=\"org.freedesktop.policykit.exec.path\">{dir}/{}</annotate>\n  </action>\n",
                 App::polkit_action_id(id, &h.name),
                 escaped(&h.message),
                 h.allow,
@@ -1434,8 +1443,12 @@ mod tests {
         let defaults = actions[1].elements().find(|e| e.name == "defaults").unwrap();
         assert_eq!(child(defaults, "allow_active"), "auth_self");
         assert_eq!(child(defaults, "allow_any"), "auth_admin");
+        // (Arch's place: the same actions, the programs in the folder given)
+        let arch = app.polkit_policy_in("/usr/lib/com.plyg.my_raf/").unwrap();
+        assert_eq!(arch, xml.replace("/usr/libexec/com.plyg.my_raf/", "/usr/lib/com.plyg.my_raf/"));
         // Nothing named, nothing made.
         assert_eq!(App::read("raf", &parse(r#"{"id":"a.b.c"}"#).unwrap()).unwrap().polkit_policy("/usr"), None);
+        assert_eq!(App::read("raf", &parse(r#"{"id":"a.b.c"}"#).unwrap()).unwrap().polkit_policy_in("/x"), None);
         // What the table can get wrong.
         for (bad, why) in [
             (r#"[{"name":"Chown","message":"m"}]"#, "isn't a helper's"),

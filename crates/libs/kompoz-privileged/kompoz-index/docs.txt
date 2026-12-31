@@ -17,7 +17,7 @@ doc			check	Whether the user may do the action `actionId`; with `interactive` th
 doc			check_privileged_authorization	Whether the user may do the action `actionId` (the app's helper's: `helperActionId`); with `interactive` the desktop's prompt asks the user where it takes that, the answer the prompt's; without, only what it would take.
 doc		HelperOutput	exit_code	Its exit code (0: done; -1 where a signal ended it).
 doc			helper_action_id	The polkit action of the app's helper `name`: `<app id>.<name>` (lower case, `` as `-`: polkit's ids), what its package's policy file declares.
-doc			helper_path	Where the app's package installed its helper `name`: `<prefix>/libexec/<app id>/<name>`, the prefix the app's own program's (`/usr/bin/raf` → `/usr/libexec/com.plyg.raf/<name>`); none where the program isn't in a `bin` folder.
+doc			helper_path	Where the app's package installed its helper `name`: `<prefix>/libexec/<app id>/<name>` (on Arch Linux, which has no libexec, `<prefix>/lib/<app id>/<name>`: the one of the two that is there), the prefix the app's own program's — `<prefix>/bin/<program>` (`/usr/bin/raf` → `/usr/libexec/com.plyg.raf/<name>`) or, as the kompoz tool's packages install it, `<prefix>/lib/<package>/<program>` (`/usr/lib/raf/raf`, its `bin/raf` a link to it); none where the program is in neither (a build folder's).
 doc			is_available	Whether it can do `feature` (asked on any thread, quickly).
 doc			is_privileged_available	Whether this platform can do `feature` (module docs): what an app shows its "as administrator" items by.
 doc	polkit		is_sandboxed	Whether the process runs in a sandbox (Flatpak, Snap), where nothing runs as root.

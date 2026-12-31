@@ -20,7 +20,8 @@
 //!   user in the desktop's authentication agent with the action's message (an administrator's password, kept a
 //!   while where the action says `auth_admin_keep`). The app's manifest names each helper
 //!   (`[[package.metadata.kompoz.linux.privileged_helpers]]`: its program's `name`, the prompt's `message`, who may:
-//!   `allow`); its package installs the program at `<prefix>/libexec/<app id>/<name>` ([`helper_path`]) and the action
+//!   `allow`); its package installs the program at `<prefix>/libexec/<app id>/<name>` (Arch's `<prefix>/lib/<app
+//!   id>/<name>`: [`helper_path`]) and the action
 //!   `<app id>.<name>` ([`helper_action_id`]) beside it (kompoz-api-index's `App::polkit_policy`). The authorization
 //!   is asked of polkit's authority on the system bus (`CheckAuthorization`, the app's connection the subject).
 //!   Inside a sandbox (Flatpak, Snap) nothing runs as the administrator: not available.
@@ -174,16 +175,33 @@ pub fn helper_action_id(name: &str) -> String {
     format!("{}.{}", id.to_ascii_lowercase().replace('_', "-"), name.to_ascii_lowercase().replace('_', "-"))
 }
 
-/// Where the app's package installed its helper `name`: `<prefix>/libexec/<app id>/<name>`, the prefix the app's own
-/// program's (`/usr/bin/raf` → `/usr/libexec/com.plyg.raf/<name>`); none where the program isn't in a `bin` folder.
+/// Where the app's package installed its helper `name`: `<prefix>/libexec/<app id>/<name>` (on Arch Linux, which has
+/// no libexec, `<prefix>/lib/<app id>/<name>`: the one of the two that is there), the prefix the app's own
+/// program's — `<prefix>/bin/<program>` (`/usr/bin/raf` → `/usr/libexec/com.plyg.raf/<name>`) or, as the kompoz
+/// tool's packages install it, `<prefix>/lib/<package>/<program>` (`/usr/lib/raf/raf`, its `bin/raf` a link to it);
+/// none where the program is in neither (a build folder's).
 ///
 /// Kotlin: `helperPath(name: String): String?`
 pub fn helper_path(name: &str) -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
-    let bin = exe.parent()?;
-    (bin.file_name()? == "bin").then(|| {
-        bin.parent().unwrap_or(Path::new("/")).join("libexec").join(kompoz_platform_sys::system::app_id()).join(name)
-    })
+    helper_path_of(&exe, &kompoz_platform_sys::system::app_id(), name)
+}
+
+/// [`helper_path`] of the program `exe` of the app `id`.
+fn helper_path_of(exe: &Path, id: &str, name: &str) -> Option<PathBuf> {
+    let dir = exe.parent()?;
+    let prefix = if dir.file_name()? == "bin" {
+        dir.parent().unwrap_or(Path::new("/"))
+    } else {
+        let lib = dir.parent()?;
+        if lib.file_name()? != "lib" {
+            return None;
+        }
+        lib.parent().unwrap_or(Path::new("/"))
+    };
+    let libexec = prefix.join("libexec").join(id).join(name);
+    let lib = prefix.join("lib").join(id).join(name);
+    Some(if !libexec.exists() && lib.exists() { lib } else { libexec })
 }
 
 // ---- The calls, each on a thread of its own ----------------------------------------------------------------------
@@ -281,4 +299,39 @@ pub async fn check_privileged_authorization(
 ) -> Result<Authorization, PrivilegedError> {
     let action = action_id.to_string();
     on_thread(move |b| b.check(&action, interactive)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::helper_path_of;
+    use std::path::{Path, PathBuf};
+
+    /// A helper is found at its prefix's libexec (Arch's lib where only it has it), the program at `bin/` or in
+    /// the kompoz tool's `lib/<package>/`; a program elsewhere (a build folder's) has none.
+    #[test]
+    fn a_helper_is_at_the_programs_prefix() {
+        let id = "com.plyg.raf";
+        let at = |exe: &str| helper_path_of(Path::new(exe), id, "chown-helper");
+        let libexec = Some(PathBuf::from("/usr/libexec/com.plyg.raf/chown-helper"));
+        assert_eq!(at("/usr/bin/raf"), libexec);
+        assert_eq!(at("/usr/lib/raf/raf"), libexec);
+        assert_eq!(at("/opt/x/bin/raf"), Some(PathBuf::from("/opt/x/libexec/com.plyg.raf/chown-helper")));
+        assert_eq!(at("/home/u/raf/target/debug/raf"), None);
+        assert_eq!(at("raf"), None);
+        // (only Arch's place there: that one)
+        let prefix = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/tmp")
+            .join(format!("kompoz-privileged-helper-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&prefix);
+        let arch = prefix.join("lib").join(id).join("chown-helper");
+        std::fs::create_dir_all(arch.parent().unwrap()).unwrap();
+        std::fs::write(&arch, b"").unwrap();
+        let exe = prefix.join("lib/raf/raf");
+        assert_eq!(helper_path_of(&exe, id, "chown-helper"), Some(arch));
+        let libexec = prefix.join("libexec").join(id).join("chown-helper");
+        std::fs::create_dir_all(libexec.parent().unwrap()).unwrap();
+        std::fs::write(&libexec, b"").unwrap();
+        assert_eq!(helper_path_of(&exe, id, "chown-helper"), Some(libexec));
+        let _ = std::fs::remove_dir_all(&prefix);
+    }
 }
