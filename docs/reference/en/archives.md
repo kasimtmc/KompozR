@@ -39,7 +39,14 @@ it, its progress the archive file's bytes read, and the observer may cancel it.
 - `read_file(path)`, `copy_file(path, out)`: one file's bytes.
 - Each `Entry` has its `path` (relative, `/`-separated, checked), its `kind` (`File`, `Directory`, `Symlink(target)`,
   `HardLink(target)`, `Special` for a device or a FIFO, listed and never unpacked), its `mode` (Unix permission
-  bits), its `size` and its `mtime` (seconds since 1970).
+  bits), its `size` and its `mtime` (seconds since 1970, UTC).
+- A zip entry's `mtime` is the UTC time of its extra fields where it has one (NTFS's, Info-ZIP's extended timestamp
+  `UT`, its older Unix field `UX`), else its MS-DOS time: a local time without its zone, as APPNOTE has it (Python's
+  `zipfile` and most Windows zips write only that), read in this machine's local time of that date, summer time
+  included (the C library's zone, `TZ` or the system's, on Linux, Android and macOS; Windows' own zone with its
+  yearly rules; UTC on the web). A time the clocks showed twice (when they go back) is the earlier instant, one they
+  skipped is moved later by the gap's length (03:30 in a gap from 03:00 to 04:00 is 04:30), as `java.time` resolves
+  them.
 
 A zip is read from its file (positional reads: a file of several gigabytes isn't loaded), its central directory
 listed; a tar is read as a stream from its start.
@@ -76,7 +83,9 @@ or empty folder through the same engine, every check before anything is written 
 all it holds under its own name, a folder's entries in name order.
 
 - zip: each file deflated (stored where it is empty), its Unix mode in the external attributes and its time in
-  Info-ZIP's extended timestamp (`unzip`, bsdtar and 7-Zip restore both), a link stored as a link, names in UTF-8,
+  Info-ZIP's extended timestamp (UTC; `unzip`, bsdtar and 7-Zip restore both) and in the MS-DOS fields in this
+  machine's local time (Info-ZIP's and 7-Zip's way: a reader without `UT`, Python's `zipfile` or Windows' Explorer,
+  shows the files' local time), a link stored as a link, names in UTF-8,
   zip64's records where an entry or the archive passes 4 GiB or 65535 entries.
 - tar: POSIX ustar headers, a pax extended header before one whose path, link, size, time or ids don't fit ustar's
   fields; the uid and gid kept (Unix), no user or group names. `.tar.gz`, `.tar.xz`, `.tar.zst`: that tar through
@@ -89,7 +98,8 @@ all it holds under its own name, a folder's entries in name order.
   (3).
 
 `kompoz_archive::write` keeps the kompoz tool's reproducible package writers (`write::zip`, `write::tar`,
-`write::gzip`: fixed order, one time, `SOURCE_DATE_EPOCH`).
+`write::gzip`: fixed order, one time, `SOURCE_DATE_EPOCH`). A zip of theirs keeps that time in `UT` and, in its
+MS-DOS fields, as its UTC calendar time rather than the host's local time: the same bytes on every host.
 
 ## The observer
 

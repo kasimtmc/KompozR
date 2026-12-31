@@ -6,7 +6,9 @@
 //! - `.tar.gz`: POSIX ustar entries (a path over 100 bytes split into its prefix field; one that can't be split
 //!   with GNU's `././@LongLink` record before it, which GNU tar and bsdtar read), gzip around them (RFC 1952).
 //! - `.zip`: deflated entries (stored where deflating doesn't help), made by "Unix" with each mode in the external
-//!   attributes (Info-ZIP's and bsdtar's way), so `unzip` restores them.
+//!   attributes (Info-ZIP's and bsdtar's way), so `unzip` restores them; the time in an extended timestamp (`UT`,
+//!   UTC) and in the MS-DOS fields as its UTC calendar time (not the host's local time, which would make the bytes
+//!   the host's: a reader without `UT`, Python's `zipfile`, shows that UTC time).
 //!
 //! What is written is what this crate's readers open and unpack: an entry's path must be plain (relative,
 //! `/`-separated, no `.`, `..` or empty components) and a link's target stay in the archive's folder (the crate's
@@ -261,34 +263,6 @@ pub fn write_tar_gz(dir: &Path, prefix: &str, out: &Path) -> Result<(), Error> {
 // ---- zip ---------------------------------------------------------------------------------------------------------
 
 #[cfg(feature = "zip")]
-/// MS-DOS's date and time of `secs` (UTC), as zip's headers keep them (1980 at the earliest).
-fn dos_time(secs: u64) -> (u16, u16) {
-    let days = (secs / 86400) as i64;
-    let rest = secs % 86400;
-    let (y, m, d) = civil_from_days(days);
-    if y < 1980 {
-        return (0, (1 << 5) | 1);
-    }
-    let time = ((rest / 3600) << 11) as u16 | (((rest % 3600) / 60) << 5) as u16 | ((rest % 60) / 2) as u16;
-    let date = (((y - 1980) as u16) << 9) | ((m as u16) << 5) | d as u16;
-    (time, date)
-}
-
-#[cfg(feature = "zip")]
-/// The civil date (year, month, day) of a day count since 1970-01-01 (Howard Hinnant's algorithm).
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
-    let z = z + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (yoe + era * 400 + i64::from(m <= 2), m, d)
-}
-
-#[cfg(feature = "zip")]
 /// The entries as a zip archive, their time [`source_date_epoch`].
 pub fn zip(entries: &[Entry]) -> Result<Vec<u8>, Error> {
     zip_at(entries, source_date_epoch())
@@ -297,7 +271,11 @@ pub fn zip(entries: &[Entry]) -> Result<Vec<u8>, Error> {
 #[cfg(feature = "zip")]
 /// The entries as a zip archive, their time `time` (seconds since 1970).
 pub fn zip_at(entries: &[Entry], time: u64) -> Result<Vec<u8>, Error> {
-    let (time, date) = dos_time(time);
+    // (the same bytes on every host: the MS-DOS time is `time`'s UTC calendar time, not a local one; the extended
+    // timestamp gives the readers that know it the exact instant)
+    let mtime = i64::try_from(time).unwrap_or(i64::MAX);
+    let (time, date) = crate::dostime::dos_of_civil(mtime);
+    let ut = crate::dostime::ut_field(mtime);
     let mut out = Vec::new();
     let mut central = Vec::new();
     for entry in entries {
@@ -328,11 +306,12 @@ pub fn zip_at(entries: &[Entry], time: u64) -> Result<Vec<u8>, Error> {
             v.extend_from_slice(&(stored.len() as u32).to_le_bytes());
             v.extend_from_slice(&(data.len() as u32).to_le_bytes());
             v.extend_from_slice(&(name.len() as u16).to_le_bytes());
-            v.extend_from_slice(&0u16.to_le_bytes());
+            v.extend_from_slice(&(ut.len() as u16).to_le_bytes());
         };
         out.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
         common(&mut out);
         out.extend_from_slice(name.as_bytes());
+        out.extend_from_slice(&ut);
         out.extend_from_slice(stored);
         central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
         // (made by: Unix, 2.0)
@@ -344,6 +323,7 @@ pub fn zip_at(entries: &[Entry], time: u64) -> Result<Vec<u8>, Error> {
         central.extend_from_slice(&((unix_mode << 16) | dos_attributes).to_le_bytes());
         central.extend_from_slice(&offset.to_le_bytes());
         central.extend_from_slice(name.as_bytes());
+        central.extend_from_slice(&ut);
     }
     let count = u16::try_from(entries.len())
         .map_err(|_| Error::Unsupported("over 65535 entries (zip64 isn't written)".to_string()))?;
@@ -369,13 +349,6 @@ pub fn write_zip(dir: &Path, prefix: &str, out: &Path) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn civil_dates_are_right() {
-        assert_eq!(civil_from_days(0), (1970, 1, 1));
-        assert_eq!(civil_from_days(20_423), (2025, 12, 1));
-        assert_eq!(civil_from_days(11_016), (2000, 2, 29));
-    }
 
     #[test]
     fn long_paths_split_into_ustar_fields() {

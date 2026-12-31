@@ -1416,6 +1416,12 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 - Kotlin sözdiziminde arşivin numaralandırmalarının (`Format`, `Answer`, `ErrorAnswer`) metni yalnızca bir dizgi
   şablonunda vardır (`"$format"`), bir listeninkinde değil (`formats.joinToString()`): kompoz-archive, öbür
   kütüphanelerin numaralandırmalarına Kotlin metnini veren çalışma zamanının altında derlenir.
+- Yalnızca MS-DOS zamanı olan bir zip girdisi (Python'un `zipfile`'ı, Windows'taki zip'lerin çoğu) dilim taşımaz:
+  okuyan makinenin yerel saatiyle okunur, bu yüzden başka bir dilimde yapılmış bir zip iki dilimin farkı kadar kaymış
+  okunur (`unzip`, 7-Zip ve Windows Gezgini de böyle okur); saatler geri alınınca tekrarlanan saatin önceki anı
+  alınır. Platformun burada dilimi olmadığı web'de UTC olarak okunur. kompoz aracının yeniden üretilebilir paket
+  zip'leri (`write::zip`) MS-DOS alanlarında UTC takvim zamanını (her makinede aynı baytlar), `UT`'de anı tutar;
+  `UT`'yi bilmeyen bir okuyucu orada UTC'yi gösterir.
 - Zip64, bsdtar'ın ve Python'un arşivlerinden okunur ve gerektiği yerde yazılır; 4 GiB'ı geçen bir arşiv sınamalarda
   yapılmadı ya da okunmadı (boyutları küçük kalır). Sınamaların yapıldığı makinede Info-ZIP'in `zip`'i yoktu; onun
   yolu, makinede olan bsdtar'ın ve 7-Zip'inkidir.
