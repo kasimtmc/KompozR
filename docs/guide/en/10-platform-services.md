@@ -3822,6 +3822,16 @@ container's start and end trimming (Ogg's pre-skip and last granule position, Ma
 their licences: [software sound decoders](../../reference/en/software-sound-decoders.md). Each is a library of its own,
 as the video ones are: `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`.
 
+(stage 21) The lossless and DSD formats of a music library have decoders of KompozR's own too, each a library of its
+own: ALAC (`media-codecs-alac`), WavPack (`media-codecs-wavpack`: lossless, and a hybrid file's lossy part), Monkey's
+Audio (`media-codecs-ape`: versions 3.95 to 3.99) and DSD (`media-codecs-dsd`: DSF and DSDIFF, DSD64 to DSD512,
+converted to PCM of 176.4 kHz — 88.2 kHz with `set_pcm_rate(PcmRate::Standard)` — through a linear-phase
+Kaiser-windowed FIR of 120 dB). KompozR's demuxer reads AIFF and AIFF-C, CAF, `.wv`, `.ape`, `.dsf` and `.dff`
+files, and ALAC in MP4 and Matroska; wherever the platform's engine can't play one, KompozR's own engine does (on
+Linux too, its sound on PulseAudio or PipeWire). The lossless ones give the samples ffmpeg and `wvunpack` give, bit
+for bit. What each decodes and leaves out, the filter's measures:
+[lossless and DSD sound](../../reference/en/lossless-sound-decoders.md).
+
 KompozR's own engine reads the sound of Matroska and WebM, Ogg, MP4 and QuickTime, FLAC, MP3 and WAV files, and plays
 it on the platform's sound output — Core Audio on macOS, WASAPI on Windows, an `AudioContext` on the web —; the picture
 follows the sound heard, as ExoPlayer's does. Its sessions have what other engines' have: exact seeks, the volume, the
@@ -3837,6 +3847,9 @@ speed with the pitch kept or following it, the equalizer and loudness, silences 
   sound-only file the browser can't play; decoded in the decoding worker off the page's thread, the file read there
   by HTTP range requests (a seek far into a long recording downloads only around it).
 - **Headless**: its sound files and videos, the sound decoded and not heard (no output), on a clock at real time.
+- (stage 21) **Linux, Windows, macOS, Android, web**: AIFF, CAF, WavPack, Monkey's Audio, DSF and DSDIFF files the
+  platform's engine doesn't read (Linux and Windows: all of them; macOS: WavPack, Monkey's Audio and DSD; Android: what
+  MediaExtractor doesn't read; the web: what the browser can't play).
 
 The platforms' own engines use KompozR's sound decoders inside them, the rest of the media theirs as ever:
 

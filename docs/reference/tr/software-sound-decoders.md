@@ -69,3 +69,4 @@ Opus, Vorbis ve FLAC telif ücretsiz biçimlerdir; MPEG sesi Katman III patentle
 
 - [Yazılım video çözücüleri](software-video-decoders.md)
 - [AV1 çözücüsü](av1-decoder.md)
+- [Kayıpsız ve DSD ses](lossless-sound-decoders.md) (aşama 21: ALAC, WavPack, Monkey's Audio, DSD)
