@@ -21,7 +21,14 @@ maven = []
 [lints]
 workspace = true
 
+[features]
+# (stage 21) `AppIcon::resolved`: an app's named icon (a Linux `.desktop` file's `Icon=`) looked up in the desktop's
+# icon theme (kompoz-icon-theme). The umbrella turns it on where an app has both `open-with` and `icon-theme`.
+icon-theme = ["dep:kompoz-icon-theme"]
+
 [dependencies]
+# (feature icon-theme: an app's named icon found in the desktop's icon theme)
+kompoz-icon-theme = { path = "../kompoz-icon-theme", version = "0.6.0", optional = true }
 # (a file's type: what its apps are looked for by)
 kompoz-mime = { path = "../kompoz-mime", version = "0.6.0" }
 # (its installer; Linux's D-Bus (the portal, D-Bus activation); Windows' wide strings; Android's JNI)

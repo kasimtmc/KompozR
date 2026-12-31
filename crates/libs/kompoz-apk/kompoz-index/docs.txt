@@ -1,0 +1,26 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_apk's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_apk
+doc		ApkError	Failed	What the system said went wrong otherwise, in its words.
+doc		ApkError	Invalid	It isn't an APK the system reads (`getPackageArchiveInfo` gave nothing).
+doc		ApkError	NotFound	The file isn't there.
+doc		ApkError	Unsupported	This platform reads no APK (`isApkAvailable`), or the library's Android module isn't in the app.
+doc			apk_backend	The platform's APK reader, if it has one.
+doc			apk_info	What the APK at `path` is, its icon a PNG `iconSize` pixels square (none: without its icon). Reads the file on this thread.
+sample	ApkInfoSample	val apk = "/storage/emulated/0/Download/notes.apk"\nval info = remember { apkInfo(apk, 96).getOrNull() }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isApkAvailable() && info != null) {\n        Text("${info.label} ${info.versionName}")\n        Text(info.packageName)\n        for (permission in info.permissions) Text(permission)\n    }\n}
+doc	decode		decode_info	KompozApk's answer (and the icon's PNG, empty: none) as an APK's details.
+doc		ApkInfo	icon	Its icon, a PNG of the size asked for (none where it has none, or none was asked for).
+doc			info	What the APK at `path` is, its icon `iconSize` pixels square (none: no icon).
+doc			install_apk	Installs the APK at `path` (its own package name given to the system), `onState` told where it is as it goes; suspends until it ended. With the feature `install`.
+doc			is_apk_available	Whether this platform reads APKs (Android, with the library's module in the app).
+doc		ApkInfo	label	Its label as people see it (its own resources', in the device's language).
+doc		ApkInfo	min_sdk	The lowest SDK level it runs on, and the one it targets.
+doc		ApkInfo	package_name	Its package name (`com.example.notes`).
+doc		ApkInfo	permissions	The permissions it asks for (`requestedPermissions`), in its manifest's order.
+doc			set_apk_backend	The platform's APK reader from now on (set as the app's library loads on Android; a test's; none: there is none).
+doc		ApkInfo	version_code	Its version code (`longVersionCode`).
+doc		ApkInfo	version_name	Its version's name (`1.2.0`), where it has one.
+type		ApkBackend	The platform's APK reader (`setApkBackend`; KompozApk on Android, a test's): called on the caller's thread.
+type		ApkError	Why an APK couldn't be read or installed.
+type		ApkInfo	What an APK is (PackageManager's `PackageInfo` of the archive, in its names).

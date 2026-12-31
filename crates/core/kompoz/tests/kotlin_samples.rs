@@ -78,6 +78,11 @@ mod animation_graphics {
     kompoz_file!("../../libs/kompoz-animation-graphics/samples/animated_vectors.kr");
 }
 
+mod apk {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-apk/samples/apk.kr");
+}
+
 mod audio_player {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-audio-player/samples/audio_player.kr");
@@ -101,6 +106,11 @@ mod coil {
 mod colorpicker {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-colorpicker/samples/color_pickers.kr");
+}
+
+mod content_picker {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-content-picker/samples/content_picker.kr");
 }
 
 mod datatable {
@@ -151,6 +161,16 @@ mod http {
     kompoz_file!("../../libs/kompoz-http/samples/sse.kr");
     kompoz_file!("../../libs/kompoz-http/samples/transfers.kr");
     kompoz_file!("../../libs/kompoz-http/samples/websockets.kr");
+}
+
+mod icon_theme {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-icon-theme/samples/icon_theme.kr");
+}
+
+mod installer {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-installer/samples/package_installer.kr");
 }
 
 mod intent {
@@ -276,6 +296,11 @@ mod pdf {
     kompoz_file!("../../libs/kompoz-pdf/samples/pdf.kr");
 }
 
+mod privileged {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-privileged/samples/privileged.kr");
+}
+
 mod qr {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-qr/samples/qr.kr");
@@ -322,6 +347,11 @@ mod shimmer {
     kompoz_file!("../../libs/kompoz-shimmer/samples/shimmer.kr");
 }
 
+mod shortcuts {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-shortcuts/samples/shortcuts.kr");
+}
+
 mod sonner {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-sonner/samples/toaster.kr");
@@ -345,6 +375,11 @@ mod terminal {
 mod textviewer {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-textviewer/samples/text_viewer.kr");
+}
+
+mod thumbnails {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-thumbnails/samples/thumbnails.kr");
 }
 
 mod trash {

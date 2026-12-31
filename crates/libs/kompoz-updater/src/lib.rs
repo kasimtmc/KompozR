@@ -82,11 +82,14 @@ fn register() {
     install::linux::flatpak::finish_restart();
 }
 
-/// Android: KompozUpdater (the library's Android module) found and its native registered as the app's library loads.
+/// Android: KompozUpdater (the library's Android module) found as the app's library loads.
 #[cfg(target_os = "android")]
 fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
     install::android::java::load(&load.env());
 }
+
+// (the APK's install: the package installer, its Android module and its backend, linked with the updater)
+kompoz_platform_sys::link_libraries!(kompoz_installer);
 
 #[cfg(target_os = "android")]
 kompoz_platform_sys::library!(

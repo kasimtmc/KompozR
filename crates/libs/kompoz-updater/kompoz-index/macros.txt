@@ -5,6 +5,7 @@
 # <scope> <kind> <name> <parameters> <owner>
 * kompozable AppUpdateCard dddd crates/libs/kompoz-updater/src/ui/card.rs
 * kompozable CardContent rr crates/libs/kompoz-updater/src/ui/card.rs
+* super FakeInstaller - PackageInstallerBackend
 * kompozable ReleaseNotes r crates/libs/kompoz-updater/src/ui/card.rs
 * kompozable app_update_status d crates/libs/kompoz-updater/src/ui/texts.rs
 * kompozable error_text r crates/libs/kompoz-updater/src/ui/texts.rs

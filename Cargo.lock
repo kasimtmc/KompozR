@@ -616,6 +616,7 @@ dependencies = [
  "kompoz",
  "kompoz-animation",
  "kompoz-animation-graphics",
+ "kompoz-apk",
  "kompoz-archive",
  "kompoz-audio",
  "kompoz-audio-player",
@@ -627,6 +628,7 @@ dependencies = [
  "kompoz-chiptextfield",
  "kompoz-coil",
  "kompoz-colorpicker",
+ "kompoz-content-picker",
  "kompoz-coroutines",
  "kompoz-datastore",
  "kompoz-datatable",
@@ -644,6 +646,8 @@ dependencies = [
  "kompoz-haptics",
  "kompoz-http",
  "kompoz-hyphenation-patterns",
+ "kompoz-icon-theme",
+ "kompoz-installer",
  "kompoz-intent",
  "kompoz-jewel",
  "kompoz-json",
@@ -695,6 +699,7 @@ dependencies = [
  "kompoz-placeholder",
  "kompoz-platform",
  "kompoz-preview",
+ "kompoz-privileged",
  "kompoz-qr",
  "kompoz-ratingbar",
  "kompoz-recent-files",
@@ -706,6 +711,7 @@ dependencies = [
  "kompoz-secrets",
  "kompoz-share",
  "kompoz-shimmer",
+ "kompoz-shortcuts",
  "kompoz-single-instance",
  "kompoz-sonner",
  "kompoz-splitpane",
@@ -715,6 +721,7 @@ dependencies = [
  "kompoz-test-runner",
  "kompoz-text",
  "kompoz-textviewer",
+ "kompoz-thumbnails",
  "kompoz-trash",
  "kompoz-tray",
  "kompoz-ui",
@@ -775,6 +782,15 @@ dependencies = [
  "kompoz-archive",
  "kompoz-crypto",
  "miniz_oxide 0.9.1",
+]
+
+[[package]]
+name = "kompoz-apk"
+version = "0.6.0"
+dependencies = [
+ "kompoz-installer",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
 ]
 
 [[package]]
@@ -936,6 +952,14 @@ dependencies = [
  "kompoz-test",
  "kompoz-test-runner",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-content-picker"
+version = "0.6.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
 ]
 
 [[package]]
@@ -1172,6 +1196,27 @@ version = "0.6.0"
 dependencies = [
  "kompoz-graphics",
  "kompoz-text",
+]
+
+[[package]]
+name = "kompoz-icon-theme"
+version = "0.6.0"
+dependencies = [
+ "kompoz-mime",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
+name = "kompoz-installer"
+version = "0.6.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
 ]
 
 [[package]]
@@ -1845,6 +1890,7 @@ version = "0.6.0"
 dependencies = [
  "block2",
  "dispatch2",
+ "kompoz-icon-theme",
  "kompoz-mime",
  "kompoz-platform-sys",
  "kompoz-runtime",
@@ -1990,6 +2036,15 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-text",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-privileged"
+version = "0.6.0"
+dependencies = [
+ "kompoz-api-index",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
 ]
 
 [[package]]
@@ -2161,6 +2216,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-shortcuts"
+version = "0.6.0"
+dependencies = [
+ "kompoz-file-links",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+]
+
+[[package]]
 name = "kompoz-single-instance"
 version = "0.6.0"
 dependencies = [
@@ -2287,6 +2352,16 @@ name = "kompoz-thread"
 version = "0.6.0"
 
 [[package]]
+name = "kompoz-thumbnails"
+version = "0.6.0"
+dependencies = [
+ "crc32fast",
+ "kompoz-crypto",
+ "kompoz-runtime",
+ "png",
+]
+
+[[package]]
 name = "kompoz-trash"
 version = "0.6.0"
 dependencies = [
@@ -2362,6 +2437,7 @@ dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
  "kompoz-http",
+ "kompoz-installer",
  "kompoz-json",
  "kompoz-macros",
  "kompoz-material3",

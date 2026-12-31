@@ -1,0 +1,80 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_shortcuts's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_shortcuts
+item	Failed	Failed	Variant		ShortcutError		None	ShortcutError	REACHABLE
+param	0	0	String	none		0
+item	Invalid	Invalid	Variant		ShortcutError		None	ShortcutError	REACHABLE
+param	0	0	String	none		0
+item	NotFound	NotFound	Variant		ShortcutError		None	ShortcutError	REACHABLE
+param	0	0	String	none		0
+item	ShortcutInfo	ShortcutInfo	Function				None	ShortcutInfo	REACHABLE
+param	id	id	impl Into<String>	none		0
+param	short_label	shortLabel	impl Into<String>	none		0
+param	link	link	impl Into<String>	none		0
+item	Unsupported	Unsupported	Variant		ShortcutError		None	ShortcutError	REACHABLE
+item	answerOf	answer_of	Function				None	Result<(), ShortcutError>	REACHABLE
+param	text	text	&str	none		0
+param	id	id	&str	none		0
+field	appId	app_id	desktop_entry	DesktopShortcuts	String
+item	check	check	Method		ShortcutInfo		Ref	Result<(), ShortcutError>	REACHABLE
+field	dir	dir	desktop_entry	DesktopShortcuts	PathBuf
+item	encodeShortcut	encode_shortcut	Function				None	Vec<u8>	REACHABLE
+param	shortcut	shortcut	&ShortcutInfo	none		0
+item	entry	entry	Method	desktop_entry	DesktopShortcuts		Ref	String	REACHABLE
+param	shortcut	shortcut	&ShortcutInfo	none		0
+item	execArgument	exec_argument	Function	desktop_entry			None	String	REACHABLE
+param	arg	arg	&str	none		0
+item	icon	icon	Property		ShortcutInfo		Ref	Option<PathBuf>	REACHABLE
+field	iconName	icon_name	desktop_entry	DesktopShortcuts	String
+item	id	id	Property		ShortcutInfo		Ref	String	REACHABLE
+item	isRequestPinShortcutSupported	is_request_pin_shortcut_supported	Function				None	bool	REACHABLE
+item	isSupported	is_supported	Method			ShortcutsBackend	Ref	bool	REACHABLE
+item	link	link	Property		ShortcutInfo		Ref	String	REACHABLE
+item	longLabel	long_label	Property		ShortcutInfo		Ref	Option<String>	REACHABLE
+item	pathOf	path_of	Method	desktop_entry	DesktopShortcuts		Ref	PathBuf	REACHABLE
+param	id	id	&str	none		0
+field	program	program	desktop_entry	DesktopShortcuts	Vec<String>
+item	remove	remove	Method			ShortcutsBackend	Ref	Result<(), ShortcutError>	REACHABLE
+param	id	id	&str	none		0
+item	removeShortcut	remove_shortcut	Function				None	Result<(), ShortcutError>	REACHABLE
+param	id	id	&str	none		0
+item	requestPin	request_pin	Method			ShortcutsBackend	Ref	Result<(), ShortcutError>	REACHABLE
+param	shortcut	shortcut	&ShortcutInfo	none		0
+item	requestPinShortcut	request_pin_shortcut	Function				None	Result<(), ShortcutError>	REACHABLE
+param	shortcut	shortcut	&ShortcutInfo	none		0
+item	session	session	Function	desktop_entry	DesktopShortcuts		None	Option<DesktopShortcuts>	REACHABLE
+item	setShortcutsBackend	set_shortcuts_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn ShortcutsBackend>>	none		0
+item	shortLabel	short_label	Property		ShortcutInfo		Ref	String	REACHABLE
+item	shortcutsBackend	shortcuts_backend	Function				None	Option<Arc<dyn ShortcutsBackend>>	REACHABLE
+deref	DesktopLinks	ShortcutsBackend
+deref	DesktopShortcuts	ShortcutsBackend
+deref	LauncherShortcuts	ShortcutsBackend
+type	ShortcutError	ShortcutError
+thread-safe	ShortcutsBackend
+package	DesktopShortcuts
+package	ShortcutError
+package	ShortcutInfo
+package	ShortcutsBackend
+package	answerOf
+package	check
+package	encodeShortcut
+package	entry
+package	execArgument
+package	isRequestPinShortcutSupported
+package	isSupported
+package	pathOf
+package	remove
+package	removeShortcut
+package	requestPin
+package	requestPinShortcut
+package	setShortcutsBackend
+package	shortcutsBackend
+outside	DesktopShortcuts	desktop_entry
+outside	ShortcutsBackend	
+outside	answer_of	
+outside	encode_shortcut	
+outside	exec_argument	desktop_entry
+outside	set_shortcuts_backend	
+outside	shortcuts_backend	

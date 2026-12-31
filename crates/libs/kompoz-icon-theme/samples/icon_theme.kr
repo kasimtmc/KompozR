@@ -1,0 +1,23 @@
+// Samples of kompoz-icon-theme: a named icon of the desktop's icon theme looked up, a file type's icon.
+package dev.kompozr.icon.theme.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.icon.theme.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(lookupIcon)
+@Kompozable
+fun LookupIconSample() {
+    val theme = remember { currentIconTheme() }
+    val folder = remember { lookupIcon("folder-documents", 48, 1) }
+    val pdf = remember { mimeTypeIcon("application/pdf", 48, 1) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isIconThemeAvailable(IconThemeFeature.NamedIcons)) {
+            Text("Theme: ${theme?.name ?: "none"}")
+            Text(if (folder != null) "Documents' icon found" else "Documents' icon not found")
+        }
+        if (pdf != null) Text("PDF files have an icon")
+    }
+}

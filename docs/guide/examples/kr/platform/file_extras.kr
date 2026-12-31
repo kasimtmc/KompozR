@@ -1,0 +1,41 @@
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.icon.theme.*
+import dev.kompozr.material3.*
+import dev.kompozr.privileged.*
+import dev.kompozr.runtime.*
+import dev.kompozr.shortcuts.*
+import dev.kompozr.thumbnails.*
+import dev.kompozr.ui.*
+
+// A file manager's row of a file: its thumbnail from the cache the desktop's apps share (else its type's icon from
+// the icon theme), its owner changed by the app's helper run as root (the user asked by the desktop first), and its
+// folder pinned to the home screen or the desktop.
+@Kompozable
+fun FileExtras(file: String, helper: String) {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    val thumbnail = remember(file) { findThumbnail(file, ThumbnailSize.Normal) }
+    val icon = remember(file) { if (thumbnail == null) fileTypeIcon(file, 48, 1) else null }
+    Column {
+        Text(if (thumbnail != null) "Thumbnail ${thumbnail.size}" else if (icon != null) "Its type's icon" else "No icon")
+        if (isPrivilegedAvailable(PrivilegedFeature.RunHelper)) {
+            Button(onClick = {
+                scope.launch {
+                    val ran = runPrivileged(helper, listOf(file), "".encodeToByteArray())
+                    val output = ran.getOrNull()
+                    status = if (output != null && output.exitCode == 0) "Owner set" else "Not set: ${ran.exceptionOrNull()}"
+                }
+            }) { Text("Make it mine") }
+        }
+        if (isRequestPinShortcutSupported()) {
+            Button(onClick = {
+                val pinned = requestPinShortcut(ShortcutInfo("downloads", "Downloads", "raf://folder/Downloads"))
+                status = if (pinned.isSuccess) "Shortcut added" else "No shortcut: ${pinned.exceptionOrNull()}"
+            }) { Text("Add Downloads to the home screen") }
+        }
+        Text(status)
+    }
+}

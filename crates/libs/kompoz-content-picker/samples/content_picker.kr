@@ -1,0 +1,27 @@
+// Samples of kompoz-content-picker: another app's request for a file answered with the one the user picks.
+package dev.kompozr.content.picker.samples
+
+import dev.kompozr.content.picker.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(contentRequest)
+@Kompozable
+fun ContentRequestSample() {
+    val request = remember { contentRequest() }
+    val file = "/storage/emulated/0/Pictures/dune.jpg"
+    var status by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isContentPickerAvailable() && request != null) {
+            if (request.accepts("image/jpeg")) {
+                Button(onClick = {
+                    status = finishContentRequest(listOf(file)).exceptionOrNull() ?: "Given"
+                }) { Text("Give dune.jpg") }
+            }
+            TextButton(onClick = { status = cancelContentRequest().exceptionOrNull() ?: "Cancelled" }) { Text("Cancel") }
+        }
+        Text(status)
+    }
+}

@@ -924,6 +924,8 @@ jobs:
             cargo clippy -p kompoz-runtime -p kompoz-text -p kompoz-gpu -p kompoz-platform -p kompoz-webview \
               -p kompoz-filekit -p kompoz-secrets -p kompoz-folder-watch -p kompoz-storage-volumes -p kompoz-open-with \
               -p kompoz-share -p kompoz-trash -p kompoz-terminal -p kompoz-wallpaper -p kompoz-wake-lock \
+              -p kompoz-icon-theme -p kompoz-thumbnails -p kompoz-privileged -p kompoz-installer \
+              -p kompoz-apk -p kompoz-content-picker -p kompoz-shortcuts \
               -p kompoz-recent-files -p kompoz-file-permissions -p kompoz-file-links \
               -p kompoz-broadcast -p kompoz-intent \
               -p kompoz-authentication -p kompoz-haptics -p kompoz-camera -p kompoz-single-instance \

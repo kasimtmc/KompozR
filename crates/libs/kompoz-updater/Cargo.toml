@@ -45,6 +45,9 @@ kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
 kompoz-macros = { path = "../../core/kompoz-macros", version = "0.6.0", features = ["updates"] }
 # (LocalAppUpdateManager)
 kompoz-runtime ={ path = "../../core/kompoz-runtime", version = "0.6.0" }
+# (an APK copy's install: Android's PackageInstaller session, shared with kompoz-apk; its module brings
+# REQUEST_INSTALL_PACKAGES and the receiver)
+kompoz-installer = { path = "../kompoz-installer", version = "0.6.0" }
 # (the app's quit as it restarts, the release page opened)
 kompoz-ui = { path = "../../core/kompoz-ui", version = "0.6.0" }
 # (its registration: the restart's wait before the app's single-instance claim; the app's id, cache folder, log)

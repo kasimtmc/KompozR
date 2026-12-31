@@ -70,13 +70,20 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`datastore`](#datastore) | 0.6.0 | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`json`](#json) | 0.6.0 | `kompoz-json` | `kompoz::json` | `dev.kompozr.json` |  |
 | [`http`](#http) | 0.6.0 | `kompoz-http` | `kompoz::http` | `dev.kompozr.http` | `json` |
-| [`updater`](#updater) | 0.6.0 | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `http`, `json`, `datastore`, `archive` |
+| [`updater`](#updater) | 0.6.0 | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `installer`, `http`, `json`, `datastore`, `archive` |
 | [`folder-watch`](#folder-watch) | 0.6.0 | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`archive`](#archive) | 0.6.0 | `kompoz-archive` | `kompoz::archive` | `dev.kompozr.archive` |  |
 | [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`open-with`](#open-with) | 0.6.0 | `kompoz-open-with` | `kompoz::open_with` | `dev.kompozr.open.with` | `mime` |
 | [`share`](#share) | 0.6.0 | `kompoz-share` | `kompoz::share` | `dev.kompozr.share` | `mime` |
 | [`trash`](#trash) | 0.6.0 | `kompoz-trash` | `kompoz::trash` | `dev.kompozr.trash` |  |
+| [`icon-theme`](#icon-theme) | 0.6.0 | `kompoz-icon-theme` | `kompoz::icon_theme` | `dev.kompozr.icon.theme` | `mime` |
+| [`thumbnails`](#thumbnails) | 0.6.0 | `kompoz-thumbnails` | `kompoz::thumbnails` | `dev.kompozr.thumbnails` |  |
+| [`privileged`](#privileged) | 0.6.0 | `kompoz-privileged` | `kompoz::privileged` | `dev.kompozr.privileged` |  |
+| [`installer`](#installer) | 0.6.0 | `kompoz-installer` | `kompoz::installer` | `dev.kompozr.installer` |  |
+| [`apk`](#apk) | 0.6.0 | `kompoz-apk` | `kompoz::apk` | `dev.kompozr.apk` |  |
+| [`content-picker`](#content-picker) | 0.6.0 | `kompoz-content-picker` | `kompoz::content_picker` | `dev.kompozr.content.picker` |  |
+| [`shortcuts`](#shortcuts) | 0.6.0 | `kompoz-shortcuts` | `kompoz::shortcuts` | `dev.kompozr.shortcuts` | `file-links` |
 | [`file-manager-service`](#file-manager-service) | 0.6.0 | `kompoz-file-manager-service` | `kompoz::file_manager_service` | `dev.kompozr.file.manager.service` |  |
 | [`terminal`](#terminal) | 0.6.0 | `kompoz-terminal` | `kompoz::terminal` | `dev.kompozr.terminal` |  |
 | [`wallpaper`](#wallpaper) | 0.6.0 | `kompoz-wallpaper` | `kompoz::wallpaper` | `dev.kompozr.wallpaper` |  |
@@ -1113,7 +1120,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 ### `updater`
 
-- **Açtıkları:** `http`, `json`, `datastore`, `archive`
+- **Açtıkları:** `installer`, `http`, `json`, `datastore`, `archive`
 
 #### kompoz-updater
 
@@ -1122,7 +1129,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - Rust `kompoz::updater` · Kotlin `dev.kompozr.updater`
 - **Karşılığı:** Play's in-app updates
 - **`kompoz::prelude` içinde:** şu adlar: `AppUpdateCardState`, `AppUpdateConfig`, `AppUpdateInfo`, `AppUpdateManager`, `AppUpdateManagerFactory`, `AppUpdateResult`, `AppUpdateState`, `InstallKind`, `LocalAppUpdateManager`, `ReleaseAsset`, `UpdateAvailability`, `UpdateError`, `remember_app_update_state`
-- **Android:** Gradle modülü `:kompoz-updater` (`android/`); ad alanı `dev.kompozr.updater`; en düşük SDK 29; derlendiği SDK 36; izinleri `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`
+- **Android:** Gradle modülü `:kompoz-updater` (`android/`); ad alanı `dev.kompozr.updater`; en düşük SDK 29; derlendiği SDK 36; izinleri `UPDATE_PACKAGES_WITHOUT_USER_ACTION`
 
 ### `folder-watch`
 
@@ -1205,6 +1212,89 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **`kompoz::prelude` içinde:** şu adlar: `TrashError`, `TrashFeature`, `TrashItem`, `delete_permanently`, `empty_trash`, `is_trash_available`, `move_to_trash`, `restore_from_trash`, `restore_from_trash_to`, `trashed_items`
 - **Herkese açık alt modülleri:** `freedesktop` (`kompoz::trash::freedesktop`, `dev.kompozr.trash.freedesktop`; yalnızca şu koşulda: `target_os = "linux"`)
 - **Android:** Gradle modülü `:kompoz-trash` (`android/`); ad alanı `dev.kompozr.trash`; en düşük SDK 29; derlendiği SDK 36
+
+### `icon-theme`
+
+- **Açtıkları:** `mime`
+
+#### kompoz-icon-theme
+
+*KompozR's icon themes: a named icon looked up in the desktop's icon theme at the size and scale wanted (the freedesktop.org Icon Theme specification: index.theme, Inherits, sizes, scales, Fixed, Scalable and Threshold directories, the hicolor fallback, cached), the current theme read from KDE's kdeglobals, GNOME's settings, XSETTINGS or GTK's settings.ini, and a file type's icon on every desktop (the MIME type's icon names on Linux, SHGetFileInfo on Windows, NSWorkspace on macOS), a KompozR library*
+
+- Rust `kompoz::icon_theme` · Kotlin `dev.kompozr.icon.theme`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `IconImage`, `IconThemeFeature`, `IconThemeInfo`, `current_icon_theme`, `file_type_icon`, `installed_icon_themes`, `is_icon_theme_available`, `lookup_first_icon`, `lookup_icon`, `mime_type_icon`, `reload_icon_themes`
+- **Herkese açık alt modülleri:** `current` (`kompoz::icon_theme::current`, `dev.kompozr.icon.theme.current`; yalnızca şu koşulda: `target_os = "linux"`); `freedesktop` (`kompoz::icon_theme::freedesktop`, `dev.kompozr.icon.theme.freedesktop`; yalnızca şu koşulda: `any(target_os = "linux", test)`)
+
+### `thumbnails`
+
+#### kompoz-thumbnails
+
+*KompozR's shared thumbnail cache: the freedesktop.org Thumbnail Managing Standard on Linux — a file's thumbnail found in ~/.cache/thumbnails (normal, large, x-large, xx-large; the MD5 of its URI; valid while its Thumb::URI, Thumb::MTime and Thumb::Size say so; a removable disk's shared .sh_thumbnails read too), the thumbnails other apps made read, one written as a PNG with its tEXt keys atomically and privately, a failure noted under fail/, the thumbnails of a file moved or deleted kept in step, a KompozR library*
+
+- Rust `kompoz::thumbnails` · Kotlin `dev.kompozr.thumbnails`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `Thumbnail`, `ThumbnailDetails`, `ThumbnailError`, `ThumbnailImage`, `ThumbnailSize`, `delete_thumbnails`, `find_thumbnail`, `has_thumbnail_failed`, `is_thumbnail_cache_available`, `move_thumbnails`, `record_thumbnail_failure`, `save_thumbnail`
+- **Herkese açık alt modülleri:** `freedesktop` (`kompoz::thumbnails::freedesktop`, `dev.kompozr.thumbnails.freedesktop`)
+
+### `privileged`
+
+#### kompoz-privileged
+
+*KompozR's privileged helper on Linux: one program the app's package installs run as the administrator through polkit's pkexec (the app's own polkit action asking the user in the desktop's prompt, its output given back), and polkit asked beforehand whether the user may (CheckAuthorization), with a query of whether this platform can; the action file made from the app's manifest (`linux.privileged_helpers`), a KompozR library*
+
+- Rust `kompoz::privileged` · Kotlin `dev.kompozr.privileged`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `Authorization`, `HelperOutput`, `PrivilegedError`, `PrivilegedFeature`, `check_privileged_authorization`, `helper_action_id`, `helper_path`, `is_privileged_available`, `run_privileged`, `run_privileged_helper`
+- **Herkese açık alt modülleri:** `polkit` (`kompoz::privileged::polkit`, `dev.kompozr.privileged.polkit`; yalnızca şu koşulda: `target_os = "linux"`)
+
+### `installer`
+
+#### kompoz-installer
+
+*KompozR's package installer on Android: an APK installed through the system's PackageInstaller session ("install unknown apps" asked for first where the app may not, the system's confirmation shown where it asks, its statuses as the install's states and errors), with a query of whether this platform can; shared by the updater (the app's own update) and kompoz-apk (any APK), a KompozR library*
+
+- Rust `kompoz::installer` · Kotlin `dev.kompozr.installer`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `InstallError`, `InstallOptions`, `InstallState`, `can_request_package_installs`, `install_package`, `is_package_installer_available`
+- **Herkese açık alt modülleri:** `session` (`kompoz::installer::session`, `dev.kompozr.installer.session`)
+- **Android:** Gradle modülü `:kompoz-installer` (`android/`); ad alanı `dev.kompozr.installer`; en düşük SDK 29; derlendiği SDK 36; izinleri `REQUEST_INSTALL_PACKAGES`
+
+### `apk`
+
+#### kompoz-apk
+
+*KompozR's APK files on Android: an APK's package name, label, version, SDK levels, permissions and icon read before it is installed (PackageManager's getPackageArchiveInfo), and with the feature `install` the APK installed (kompoz-installer's session), with a query of whether this platform can, a KompozR library*
+
+- Rust `kompoz::apk` · Kotlin `dev.kompozr.apk`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `ApkError`, `ApkInfo`, `apk_info`, `is_apk_available`
+- **Android:** Gradle modülü `:kompoz-apk` (`android/`); ad alanı `dev.kompozr.apk`; en düşük SDK 29; derlendiği SDK 36
+
+### `content-picker`
+
+#### kompoz-content-picker
+
+*KompozR's content picker on Android: the app offered to other apps as a place to pick files from (their GET_CONTENT and OPEN_DOCUMENT requests: an activity of the library's in a process of its own), the request read (its MIME types, one file or several, local ones only), the files the user chose given back as content URIs readable by the asking app, or the request cancelled; with a query of whether this platform can, a KompozR library*
+
+- Rust `kompoz::content_picker` · Kotlin `dev.kompozr.content.picker`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `ContentPickerError`, `ContentRequest`, `ContentRequestKind`, `cancel_content_request`, `content_request`, `finish_content_request`, `is_content_picker_available`
+- **Android:** Gradle modülü `:kompoz-content-picker` (`android/`); ad alanı `dev.kompozr.content.picker`; en düşük SDK 29; derlendiği SDK 36
+
+### `shortcuts`
+
+- **Açtıkları:** `file-links`
+
+#### kompoz-shortcuts
+
+*KompozR's pinned shortcuts: a shortcut to one of the app's places (a deep link) put on the home screen or the desktop — Android's ShortcutManager.requestPinShortcut (the launcher asking the user), a desktop entry on the Linux desktop, a .lnk on the Windows desktop — and taken away again, with a query of whether this platform can, a KompozR library*
+
+- Rust `kompoz::shortcuts` · Kotlin `dev.kompozr.shortcuts`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `ShortcutError`, `ShortcutInfo`, `is_request_pin_shortcut_supported`, `remove_shortcut`, `request_pin_shortcut`
+- **Herkese açık alt modülleri:** `desktop_entry` (`kompoz::shortcuts::desktop_entry`, `dev.kompozr.shortcuts.desktop_entry`)
+- **Android:** Gradle modülü `:kompoz-shortcuts` (`android/`); ad alanı `dev.kompozr.shortcuts`; en düşük SDK 29; derlendiği SDK 36
 
 ### `file-manager-service`
 

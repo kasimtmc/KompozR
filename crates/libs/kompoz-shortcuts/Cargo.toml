@@ -1,0 +1,34 @@
+[package]
+name = "kompoz-shortcuts"
+description = "KompozR's pinned shortcuts: a shortcut to one of the app's places (a deep link) put on the home screen or the desktop — Android's ShortcutManager.requestPinShortcut (the launcher asking the user), a desktop entry on the Linux desktop, a .lnk on the Windows desktop — and taken away again, with a query of whether this platform can, a KompozR library"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.shortcuts"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+[lints]
+workspace = true
+
+[dependencies]
+# (its installer; the app's id and name; Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+# (a shortcut's properties in Kotlin's syntax)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+# (the user's Desktop folder: XDG's user-dirs.dirs on Linux, the known folder on Windows)
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.6.0" }
+
+# Windows: the shell's links (kompoz-file-links' create_shortcut: IShellLinkW saved through IPersistFile).
+[target.'cfg(windows)'.dependencies]
+kompoz-file-links = { path = "../kompoz-file-links", version = "0.6.0" }

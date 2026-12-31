@@ -1,0 +1,48 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_installer's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_installer
+doc		InstallError	Aborted	The user dismissed the system's confirmation (`STATUS_FAILURE_ABORTED`).
+doc		InstallError	Blocked	The system or a policy blocked it (`STATUS_FAILURE_BLOCKED`).
+doc		InstallError	ConflictingSignature	It is signed with another key than the installed package (`STATUS_FAILURE_CONFLICT`).
+doc	session	InstallStep	Done	Installed.
+doc		InstallError	Failed	Another failure: the system's status code where it gave one, and its message.
+doc		InstallError	Incompatible	It isn't for this device (its ABI, its SDK level), or its version is lower (`STATUS_FAILURE_INCOMPATIBLE`).
+doc			InstallOptions	Install options (Kotlin's constructor, its defaults `InstallOptions.default`'s).
+doc		InstallState	Installing	Allowed: the package being written into the system's session.
+doc		InstallError	Invalid	It isn't a valid package (`STATUS_FAILURE_INVALID`).
+doc		InstallError	NotAuthorized	The user didn't allow the app to install packages ("install unknown apps"), or its page couldn't be opened.
+doc		InstallError	NotFound	The file isn't there.
+doc		InstallState	PendingUserAction	The system's confirmation is showing: the install goes on once the user answers.
+doc	session	Event	Permission	"Install unknown apps" as the activity resumed: allowed or not.
+doc		InstallState	RequiresPermission	The system's "install unknown apps" page is open: the install goes on once the user allows it.
+doc	session	Event	Status	A status of PackageInstaller's, and its message.
+doc		InstallError	Storage	No room for it (`STATUS_FAILURE_STORAGE`).
+doc		InstallError	Unsupported	This platform installs no package (`isPackageInstallerAvailable`), or the library's Android module isn't in the app.
+doc	session	InstallStep	UserAction	The system's confirmation is showing: the install goes on once the user answers.
+doc			ask_permission	The system's "install unknown apps" page for the app opened; the answer told for `id` as the app's activity resumes (`Event.Permission`). False where the page couldn't be opened.
+doc			can_request_installs	Whether the user lets the app install packages ("install unknown apps").
+doc			can_request_package_installs	Whether the user lets the app install packages now ("install unknown apps"; `installPackage` asks where not).
+doc	session		deliver	An event told for the install `id` (any thread): to its mailbox, its install woken; one for an install no longer waiting (cancelled, or an earlier process's session) is dropped.
+doc	session	Session	id	The id the backend tells its events for.
+doc			install	The APK at `apk` given to a session as `options` say; its statuses told for `id` (`Event.Status`). False where it couldn't be started.
+doc			install_package	Installs the APK at `apk` as `options` say, `onState` told where it is as it goes; suspends until it ended.
+sample	InstallPackageSample	val apk = "/storage/emulated/0/Download/notes.apk"\nvar status by remember { mutableStateOf("") }\nval scope = rememberCoroutineScope()\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isPackageInstallerAvailable()) {\n        Button(onClick = {\n            scope.launch {\n                val installed = installPackage(apk, InstallOptions(), { state -> status = "$state" })\n                status = installed.exceptionOrNull() ?: "Installed"\n            }\n        }) { Text("Install") }\n    }\n    Text(status)\n}
+doc			install_package_with	The same, through `backend`.
+doc	session	Session	is_open	Whether it is still open (a test's).
+doc			is_package_installer_available	Whether this platform installs packages (Android, with the library's module in the app).
+doc	session	Session	next	The next event told.
+doc	session	Event	of	The event of `nativeOnEvent(id, kind, status, message)`; none for a kind it doesn't have.
+doc	session	Session	open	A new install's.
+doc			package_installer_backend	The platform's installer, if it has one.
+doc		InstallOptions	package_name	The package's name, where it is known (`setAppPackageName`: the system refuses an APK of another package); the updater's, the app's own.
+doc		InstallOptions	require_user_action	Whether the system's confirmation is shown (true); false asks for none on Android 12+ (`USER_ACTION_NOT_REQUIRED`: counted only where the app is the package's installer of record and has `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, as the updater's module declares; otherwise the user still confirms).
+doc			set_package_installer_backend	The platform's installer from now on (set as the app's library loads on Android; a test's; none: there is none).
+doc	session		step	PackageInstaller's `status` (with its `EXTRA_STATUS_MESSAGE`) as the install's step.
+type		InstallError	Why a package wasn't installed.
+type		InstallOptions	How a package is installed.
+type		InstallState	Where an install is, as it goes.
+type		PackageInstallerBackend	The system's installer, as the library calls it (`setPackageInstallerBackend`; KompozPackageInstaller on Android, a test's): each call answers at once, what comes later told to `deliver` for the install's id.
+type	session	Event	What the backend tells about one install.
+type	session	InstallStep	What a status of PackageInstaller's means for the install.
+type	session	Session	One install's id and its mailbox, open until dropped (the install's end, or its future dropped).

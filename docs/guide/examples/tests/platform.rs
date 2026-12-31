@@ -5,7 +5,7 @@
 //! fake of the test's); a music file's tags (a sample copied into the test's folder); the spectrum of the sound a player
 //! plays (the test engine's); the WebView;
 //! a video's window on Android; a video's cover; another app opened by its package name (a platform of the
-//! test's); another app's activity started by an intent (the test's apps). Each in Kotlin's syntax and in Rust, composed headless: the
+//! test's); another app's activity started by an intent (the test's apps); a file's thumbnail (a cache folder of the test's), a privileged helper and a shortcut (backends of the test's); another app's request for an APK answered (the test's). Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows as the platform sees them (the host's window registry) and the tray (kompoz-tray's), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
 //! test's own, picture-in-picture a platform of the test's, the notifications written down by the test's own.
@@ -76,11 +76,15 @@ mod kotlin {
     kompoz_file!("kr/platform/share.kr");
     kompoz_file!("kr/platform/file_operations.kr");
     kompoz_file!("kr/platform/trash.kr");
+    kompoz_file!("kr/platform/file_extras.kr");
+    kompoz_file!("kr/platform/apk_picker.kr");
     kompoz_file!("kr/platform/recent_files.kr");
     kompoz_file!("kr/platform/file_permissions.kr");
     kompoz_file!("kr/platform/file_links.kr");
 }
 
+#[path = "../rs/platform/apk_picker.rs"]
+mod apk_picker;
 #[path = "../rs/platform/archive.rs"]
 mod archive;
 #[path = "../rs/platform/audio_spectrum.rs"]
@@ -109,6 +113,8 @@ mod desktop_services;
 mod desktop_shell;
 #[path = "../rs/platform/dragdrop.rs"]
 mod dragdrop;
+#[path = "../rs/platform/file_extras.rs"]
+mod file_extras;
 #[path = "../rs/platform/file_links.rs"]
 mod file_links;
 #[path = "../rs/platform/file_operations.rs"]
@@ -2361,6 +2367,172 @@ fn shell_actions(kotlin: bool) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// (stage 21) A file's extras: the thumbnail cache a folder of the test's (never the user's), the privileged helper
+/// and the shortcuts backends of the test's writing down what they are asked.
+#[derive(Default)]
+struct Extras {
+    ran: std::sync::Mutex<Vec<(std::path::PathBuf, Vec<String>)>>,
+    pinned: std::sync::Mutex<Vec<ShortcutInfo>>,
+}
+
+impl kompoz::privileged::PrivilegedBackend for Extras {
+    fn is_available(&self, _: PrivilegedFeature) -> bool {
+        true
+    }
+    fn run(&self, program: &std::path::Path, args: &[String], _: &[u8]) -> Result<HelperOutput, PrivilegedError> {
+        self.ran.lock().unwrap().push((program.to_path_buf(), args.to_vec()));
+        Ok(HelperOutput { exit_code: 0, stdout: Vec::new(), stderr: Vec::new() })
+    }
+    fn check(&self, _: &str, _: bool) -> Result<Authorization, PrivilegedError> {
+        Ok(Authorization::Authorized)
+    }
+}
+
+impl kompoz::shortcuts::ShortcutsBackend for Extras {
+    fn is_supported(&self) -> bool {
+        true
+    }
+    fn request_pin(&self, shortcut: &ShortcutInfo) -> Result<(), ShortcutError> {
+        self.pinned.lock().unwrap().push(shortcut.clone());
+        Ok(())
+    }
+    fn remove(&self, id: &str) -> Result<(), ShortcutError> {
+        Err(ShortcutError::NotFound(id.to_string()))
+    }
+}
+
+fn waits_for(rule: &KompozTestRule, text: &str) {
+    for _ in 0..5 {
+        let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == text))
+        }));
+        if waited.is_ok() {
+            return;
+        }
+    }
+    panic!("{text:?} isn't shown; drawn: {:?}", rule.drawn_texts());
+}
+
+fn file_extras_row(kotlin: bool) {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("guide-file-extras-{kotlin}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (photo, helper) = (dir.join("dune.jpg"), dir.join("set-owner"));
+    std::fs::write(&photo, b"\xff\xd8\xff").unwrap();
+    std::fs::write(&helper, b"#!/bin/sh\n").unwrap();
+    let cache = kompoz::thumbnails::freedesktop::ThumbnailCache::at(dir.join("thumbnails"));
+    let picture = ThumbnailImage { width: 2, height: 2, rgba: vec![255; 16] };
+    cache.save(&photo, ThumbnailSize::Normal, &picture, &ThumbnailDetails::default()).unwrap();
+    kompoz::thumbnails::set_thumbnail_cache(Some(cache));
+    let extras = std::sync::Arc::new(Extras::default());
+    kompoz::privileged::set_privileged_backend(Some(extras.clone()));
+    kompoz::shortcuts::set_shortcuts_backend(Some(extras.clone()));
+    let (file, program) = (photo.to_string_lossy().into_owned(), helper.to_string_lossy().into_owned());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if kotlin {
+            kotlin::FileExtras(file.clone(), program.clone());
+        } else {
+            file_extras::FileExtras(file.clone(), program.clone());
+        }
+    }));
+    rule.on_node_with_text("Thumbnail Normal").assert_exists();
+    rule.on_node_with_text("Make it mine").perform_click();
+    waits_for(&rule, "Owner set");
+    assert_eq!(*extras.ran.lock().unwrap(), [(helper.clone(), vec![photo.to_string_lossy().into_owned()])]);
+    rule.on_node_with_text("Add Downloads to the home screen").perform_click();
+    waits_for(&rule, "Shortcut added");
+    let pinned = extras.pinned.lock().unwrap().clone();
+    assert_eq!(pinned.len(), 1);
+    assert_eq!((pinned[0].id.as_str(), pinned[0].link.as_str()), ("downloads", "raf://folder/Downloads"));
+    drop(rule);
+    kompoz::thumbnails::set_thumbnail_cache(None);
+    kompoz::privileged::set_privileged_backend(None);
+    kompoz::shortcuts::set_shortcuts_backend(None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn file_extras_kotlin() {
+    file_extras_row(true);
+}
+fn file_extras_rust() {
+    file_extras_row(false);
+}
+
+/// (stage 21) Another app's request for an APK, as Android's would come (a backend of the test's), and the APKs'
+/// details as PackageManager would read them.
+#[derive(Default)]
+struct Picker {
+    given: std::sync::Mutex<Vec<std::path::PathBuf>>,
+}
+
+impl kompoz::content_picker::ContentPickerBackend for Picker {
+    fn request(&self) -> Option<ContentRequest> {
+        Some(ContentRequest {
+            kind: ContentRequestKind::GetContent,
+            mime_types: vec!["application/*".into()],
+            allow_multiple: false,
+            local_only: true,
+        })
+    }
+    fn finish(&self, files: &[std::path::PathBuf]) -> Result<(), ContentPickerError> {
+        self.given.lock().unwrap().extend_from_slice(files);
+        Ok(())
+    }
+    fn cancel(&self) -> Result<(), ContentPickerError> {
+        Ok(())
+    }
+}
+
+impl kompoz::apk::ApkBackend for Picker {
+    fn info(&self, path: &std::path::Path, _: Option<u32>) -> Result<ApkInfo, ApkError> {
+        Ok(ApkInfo {
+            package_name: "com.example.notes".into(),
+            label: if path.ends_with("notes-2.apk") { "Notes".into() } else { "Other".into() },
+            version_name: Some("2.0".into()),
+            version_code: 20,
+            min_sdk: 29,
+            target_sdk: 36,
+            permissions: Vec::new(),
+            icon: None,
+        })
+    }
+}
+
+fn apk_picker_list(kotlin: bool) {
+    let picker = std::sync::Arc::new(Picker::default());
+    kompoz::content_picker::set_content_picker_backend(Some(picker.clone()));
+    kompoz::apk::set_apk_backend(Some(picker.clone()));
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("guide-apk-picker-{kotlin}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (notes, other) = (dir.join("notes-2.apk"), dir.join("other.apk"));
+    std::fs::write(&notes, b"PK").unwrap();
+    std::fs::write(&other, b"PK").unwrap();
+    let apks = vec![notes.to_string_lossy().into_owned(), other.to_string_lossy().into_owned()];
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if kotlin {
+            kotlin::ApkPicker(apks.clone());
+        } else {
+            apk_picker::ApkPicker(apks.clone());
+        }
+    }));
+    rule.on_node_with_text("Other 2.0").assert_exists();
+    rule.on_node_with_text("Notes 2.0").perform_click();
+    waits_for(&rule, "Given");
+    assert_eq!(*picker.given.lock().unwrap(), [notes]);
+    drop(rule);
+    kompoz::content_picker::set_content_picker_backend(None);
+    kompoz::apk::set_apk_backend(None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn apk_picker_kotlin() {
+    apk_picker_list(true);
+}
+fn apk_picker_rust() {
+    apk_picker_list(false);
+}
+
 fn desktop_shell_kotlin() {
     shell_actions(true);
 }
@@ -2842,6 +3014,10 @@ guide_examples::checks!(
     file_operations_rust,
     trash_kotlin,
     trash_rust,
+    file_extras_kotlin,
+    file_extras_rust,
+    apk_picker_kotlin,
+    apk_picker_rust,
     start_activity_kotlin,
     start_activity_rust,
     recent_files_kotlin,

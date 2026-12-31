@@ -1,0 +1,28 @@
+[package]
+name = "kompoz-content-picker"
+description = "KompozR's content picker on Android: the app offered to other apps as a place to pick files from (their GET_CONTENT and OPEN_DOCUMENT requests: an activity of the library's in a process of its own), the request read (its MIME types, one file or several, local ones only), the files the user chose given back as content URIs readable by the asking app, or the request cancelled; with a query of whether this platform can, a KompozR library"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.content.picker"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+[lints]
+workspace = true
+
+[dependencies]
+# (its installer; Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+# (the request's properties in Kotlin's syntax)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }

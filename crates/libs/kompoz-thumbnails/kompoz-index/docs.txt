@@ -1,0 +1,54 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_thumbnails's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_thumbnails
+doc		ThumbnailSize	ALL	Every size, the smallest first.
+doc		ThumbnailError	Failed	What the system said went wrong otherwise, in its words.
+doc		ThumbnailError	InvalidImage	The pixels given aren't a picture (no pixels, or not as many as its size says), or a thumbnail's file isn't a PNG read.
+doc		ThumbnailSize	Large	256 pixels (`large/`).
+doc		ThumbnailSize	Normal	128 pixels (`normal/`).
+doc		ThumbnailError	NotFound	The file isn't there.
+doc		ThumbnailSize	for_pixels	The smallest whose pixels are `pixels` at least (the biggest where none is so big): what a list of `pixels`-wide pictures asks for.
+doc		ThumbnailError	Unsupported	This platform has no shared thumbnail cache (`isThumbnailCacheAvailable`).
+doc		ThumbnailSize	XLarge	512 pixels (`x-large/`).
+doc		ThumbnailSize	XxLarge	1024 pixels (`xx-large/`).
+doc	freedesktop	ThumbnailCache	at	The thumbnails under `root` (its `normal/`, `large/` … `fail/`).
+doc	freedesktop	ThumbnailCache	delete	Every thumbnail of the file `path` was (of every size, every program's failures) deleted: the file is gone.
+doc			delete_thumbnails	The thumbnails of the file that was at `path` deleted (it is gone: a file manager deleting it says so).
+doc	freedesktop		file_uri	`path`'s `file://` URI, as GLib makes it (the path made absolute, its links not followed).
+param	path	's `file://` URI, as GLib makes it (the path made absolute, its links not followed)
+doc	freedesktop	ThumbnailCache	find	The thumbnail of `size` of the file at `path` that is still its own (made of it as it is now), or a bigger one's (the next size up first) where there is none of that size; a removable disk's shared thumbnails first. None where there is none (or the file isn't there).
+doc			find_thumbnail	The thumbnail of `size` of the file at `path` (made by any app), checked that it is still of the file as it is now; a bigger one where there is none of that size. None where there is none (or no cache).
+sample	FindThumbnailSample	val path = "/home/me/Pictures/dune.jpg"\nval thumbnail = remember { findThumbnail(path, ThumbnailSize.Large) }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isThumbnailCacheAvailable()) {\n        if (thumbnail != null) {\n            Text("Thumbnail: ${thumbnail.path}")\n        } else if (hasThumbnailFailed(path, "raf-files")) {\n            Text("No thumbnail can be made")\n        } else {\n            Text("Not made yet")\n        }\n    }\n}
+doc	freedesktop	ThumbnailCache	has_failed	Whether `program` noted that it couldn't make a thumbnail of the file at `path` as it is now.
+doc			has_thumbnail_failed	Whether the app `program` noted it couldn't make a thumbnail of the file at `path` as it is now.
+doc		Thumbnail	image	Its pixels, decoded.
+doc		Thumbnail	image_width	The picture's own size in pixels, where it says it (a photo's, a video's).
+doc		ThumbnailDetails	image_width	The picture's own size in pixels (`Thumb.Image.Width`, `Thumb.Image.Height`).
+doc			is_thumbnail_cache_available	Whether this platform has a thumbnail cache the user's apps share: what an app uses it by (else a cache of its own).
+doc	freedesktop		md5_hex	The lower-case hex of `bytes`' MD5: a thumbnail's file name without `.png`.
+doc		Thumbnail	mime_type	The file's MIME type, where the thumbnail says it.
+doc		ThumbnailDetails	mime_type	The file's MIME type (`Thumb.Mimetype`).
+doc			move_thumbnails	The thumbnails of the file that was at `from` made those of `to`, where it was moved or renamed (its time kept), so that they needn't be made again.
+doc	freedesktop	ThumbnailCache	moved	The thumbnails of the file at `from` made those of the file at `to` (it was moved or renamed there, its time kept): each renamed with its `Thumb.URI` written anew; those of `to` there before replaced, a failure noted of `from` forgotten.
+doc		ThumbnailDetails	movie_length	A video's or a sound's length in seconds (`Thumb.Movie.Length`).
+doc		ThumbnailDetails	pages	A document's pages (`Thumb.Document.Pages`).
+doc		Thumbnail	path	Its PNG file (what an image loader reads: `AsyncImage(thumbnail.path)`).
+doc	freedesktop	ThumbnailCache	path_for	Where the thumbnail of `size` of the file at `path` is (or would be).
+doc		ThumbnailSize	pixels	Its longer side's pixels at most.
+doc	freedesktop	ThumbnailCache	record_failure	`program` (its name and version, as the standard asks: `kompozr-raf-0.2`) couldn't make a thumbnail of the file at `path`: noted, so that it doesn't try again until the file changes.
+doc			record_thumbnail_failure	The app `program` (its name and version: `raf-0.2`) couldn't make a thumbnail of the file at `path`: noted, so that it doesn't try again until the file changes (`hasThumbnailFailed`).
+doc	freedesktop	ThumbnailCache	root	Its folder.
+doc	freedesktop	ThumbnailCache	save	`image` written as the thumbnail of `size` of the file at `path` (made smaller to fit where it is bigger, its aspect kept), with the keys of the file as it is now and `details`; what is there replaced.
+doc			save_thumbnail	`image` written as the thumbnail of `size` of the file at `path` (made smaller to fit where it is bigger, its aspect kept), with `details`; what is there replaced, every app sharing it from then on.
+doc	freedesktop	ThumbnailCache	session	The user's: `$XDG_CACHE_HOME/thumbnails`, else `~/.cache/thumbnails`; none without either.
+doc			set_thumbnail_cache	The cache the calls use from now on: `Some` one of your own (a test's folder, a platform's), `null` the platform's again (the user's on Linux, none elsewhere).
+doc		Thumbnail	size	Its size (one bigger than asked for where there was none of that).
+doc		ThumbnailDetails	software	What made it (`Software`; "KompozR" where none is given).
+doc		Thumbnail	uri	The URI of the file it is of (empty: a removable disk's shared thumbnail, named by the file's name alone).
+type		Thumbnail	A file's thumbnail, found or written.
+type		ThumbnailDetails	What a thumbnail written says of its file besides its URI, time and size (each where the app knows it).
+type		ThumbnailError	Why it couldn't be done.
+type		ThumbnailImage	A picture: `width` × `height` pixels, 4 bytes each — red, green, blue and alpha, not premultiplied —, row by row from the top.
+type		ThumbnailSize	A thumbnail's size: the standard's folders, the longer side's pixels at most.
+type	freedesktop	ThumbnailCache	The thumbnails of a folder of them (the user's: `ThumbnailCache.session`).

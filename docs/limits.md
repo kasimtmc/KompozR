@@ -2073,6 +2073,54 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - Linux's were tested here on temporary folders; Windows' links, junctions and shortcuts under wine; macOS's and
   Android's compiled only.
 
+## Thumbnails, icon themes, privileged helpers, shortcuts, APKs, content requests (kompoz-thumbnails, kompoz-icon-theme, kompoz-privileged, kompoz-shortcuts, kompoz-installer, kompoz-apk, kompoz-content-picker)
+
+- Thumbnails: Linux alone (freedesktop.org's cache; Windows' thumbcache and macOS's QuickLook cache are the system's
+  and no app writes them). A thumbnail is valid while its `Thumb::MTime` (seconds) and `Thumb::Size` are the file's;
+  one without `Thumb::Size` is taken on its time alone, as the standard allows. Only `file://` URIs: a file of a
+  remote mount (gvfs, kio) is looked up by its local path, not the URI another app used for it. A removable disk's
+  shared thumbnails (`.sh_thumbnails`) are read, never written. The images are written as 8-bit RGBA PNGs (no palette
+  or interlace) through a file of their own then renamed; another app writing the same thumbnail at once wins or loses
+  whole. The app makes the thumbnails: KompozR runs no thumbnailer (none of the desktop's `.thumbnailer` programs, no
+  D-Bus thumbnailer service).
+- Icon themes: named icons on Linux only; the theme is read from KDE's `kdeglobals`, XSETTINGS (X11), the desktop
+  portal's GNOME setting and GTK's `settings.ini`, so another desktop that keeps it elsewhere gets `hicolor`. Changes
+  are seen at `reloadIconThemes()` (or once a theme's directory changed), not by watching. SVG and XPM icons are given
+  as files: drawing them is the app's (kompoz-ui draws SVGs). Windows' file type icons are the system image list's
+  (16, 32, 48 or 256 pixels, the nearest); macOS's are drawn at the size asked. A file's own icon (an `.exe`'s, a
+  `.desktop` file's) isn't read on Linux: its type's is given.
+- Privileged helpers: Linux with polkit and pkexec only, outside a sandbox. pkexec is looked for in the system's
+  folders (`/usr/bin`, `/bin`, `/usr/local/bin`, `/usr/sbin`), never the user's `PATH`. The helper gets a clean
+  environment (pkexec's: no `DISPLAY`, no `HOME` of the user's) and runs as root: what it does with its arguments is
+  the app's to make safe. Exit codes 126 (not authorized, or the dialog dismissed) and 127 (no authentication agent)
+  are read as pkexec's, so a helper shouldn't exit with them. The polkit policy and the helper are installed by the
+  app's packages: the manifest standard and `App::polkit_policy` make the policy, but writing it into the packages is
+  the kompoz tool's, not yet done. An interactive check waits for the user up to 30 minutes. Tested against a pkexec
+  and a polkit of the tests' own (a script and a D-Bus of the test's), never the system's polkit; no desktop's agent
+  was shown.
+- Shortcuts: Android where the launcher supports pinning (`isRequestPinShortcutSupported`); the launcher shows its own
+  confirmation, and the call returns once it was asked, not once the user added it. A removed shortcut is disabled,
+  not taken off the home screen (Android lets only the user do that). Its icon is the PNG given (decoded whole: keep
+  it small) or the app's own. Linux writes `<app id>.<id>.desktop` in the XDG Desktop folder: KDE Plasma's and Xfce's
+  desktops show it; GNOME shows a Desktop folder's launchers only with a desktop-icons extension, which may ask the
+  user to trust it first. Windows writes `<label>.lnk` on the Desktop, its id kept in `%APPDATA%\<app
+  id>\kompoz-shortcuts.txt`; its icon is an `.ico` given, else the program's. The link is passed to the app as its
+  command line's last argument (Linux, Windows) or a VIEW intent's data (Android): the app's own deep link handling
+  opens it. macOS and the web have none.
+- Package installer: Android 10 and later (the framework's minimum). An install without the user's confirmation
+  (`requireUserAction = false`) only works for the installer of record updating its own app, Android 12 and later;
+  elsewhere the system asks anyway. `REQUEST_INSTALL_PACKAGES` comes with the library: Google Play limits it to apps
+  whose main purpose needs it. Splits and bundles (`.apks`, `.xapk`) aren't installed: one APK per session.
+- APK files: what PackageManager's `getPackageArchiveInfo` reads (the APK isn't verified: its signature is checked
+  only when it is installed). The label and icon are the APK's own resources, in the device's language.
+- Content requests: Android only. The picker opens in its own process (`:kompozr_picker`), so its state isn't the
+  app's main window's (a DataStore or files are shared; memory isn't). The files given back are shared through
+  KompozR's file provider (the app's own files and those it can read); a document provider of the app's own (for
+  `OPEN_DOCUMENT` in the system's Files) isn't made. An app that wants only `GET_CONTENT` still answers both.
+- Android, Windows and macOS were compiled here (cross clippy) and the Windows desktop links were run under Wine; the
+  Kotlin side of the Android modules was compiled here with Gradle offline and not run on a device (pinning,
+  installing, a real APK read and another app's request are CI's or a device's).
+
 ## Window backdrops
 
 `Window(backdrop = …)` is KompozR's own (Compose for Desktop has none). It needs a `transparent` window; an opaque

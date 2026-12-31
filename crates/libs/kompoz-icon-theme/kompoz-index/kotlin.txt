@@ -1,0 +1,154 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_icon_theme's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_icon_theme
+item	File	File	Variant		IconImage		None	IconImage	REACHABLE
+param	0	0	PathBuf	none		0
+item	FileTypeIcons	FileTypeIcons	Variant		IconThemeFeature		None	IconThemeFeature	REACHABLE
+item	Fixed	Fixed	Variant	freedesktop	DirectoryType		None	DirectoryType	REACHABLE
+item	HICOLOR	HICOLOR	Value	freedesktop			None	&str	REACHABLE
+item	NamedIcons	NamedIcons	Variant		IconThemeFeature		None	IconThemeFeature	REACHABLE
+item	Pixels	Pixels	Variant		IconImage		None	IconImage	REACHABLE
+param	width	width	u32	none		0
+param	height	height	u32	none		0
+param	rgba	rgba	Vec<u8>	none		0
+item	Scalable	Scalable	Variant	freedesktop	DirectoryType		None	DirectoryType	REACHABLE
+item	Threshold	Threshold	Variant	freedesktop	DirectoryType		None	DirectoryType	REACHABLE
+item	at	at	Function	freedesktop	IconThemes		None	IconThemes	REACHABLE
+param	base_dirs	baseDirs	Vec<PathBuf>	none		0
+param	fallback_dirs	fallbackDirs	Vec<PathBuf>	none		0
+item	at	at	Function	freedesktop	MimeIcons		None	MimeIcons	REACHABLE
+param	dirs	dirs	&[PathBuf]	none		0
+item	baseDirs	base_dirs	Method	freedesktop	IconThemes		Ref	&[PathBuf]	REACHABLE
+item	comment	comment	Property		IconThemeInfo		Ref	Option<String>	REACHABLE
+field	comment	comment	freedesktop	ThemeIndex	Option<String>
+field	context	context	freedesktop	ThemeDirectory	Option<String>
+item	current	current	Function	current			None	Option<String>	REACHABLE
+item	currentIconTheme	current_icon_theme	Function				None	Option<IconThemeInfo>	REACHABLE
+field	directories	directories	freedesktop	ThemeIndex	Vec<ThemeDirectory>
+item	distance	distance	Method	freedesktop	ThemeDirectory		Ref	u32	REACHABLE
+param	size	size	u32	none		0
+param	scale	scale	u32	none		0
+item	example	example	Property		IconThemeInfo		Ref	Option<String>	REACHABLE
+field	example	example	freedesktop	ThemeIndex	Option<String>
+item	fileTypeIcon	file_type_icon	Function				None	Option<IconImage>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+param	size	size	u32	none		0
+param	scale	scale	u32	none		0
+item	forget	forget	Function	current			None	()	REACHABLE
+item	fromEnv	from_env	Function	freedesktop	IconThemes		None	IconThemes	REACHABLE
+item	genericFallbacks	generic_fallbacks	Function	freedesktop			None	Vec<String>	REACHABLE
+param	name	name	&str	none		0
+item	gtkTheme	gtk_theme	Function	current			None	Option<String>	REACHABLE
+param	dirs	dirs	&[PathBuf]	none		0
+field	hidden	hidden	freedesktop	ThemeIndex	bool
+item	id	id	Property		IconThemeInfo		Ref	String	REACHABLE
+field	id	id	freedesktop	ThemeIndex	String
+item	inherits	inherits	Property		IconThemeInfo		Ref	Vec<String>	REACHABLE
+field	inherits	inherits	freedesktop	ThemeIndex	Vec<String>
+item	iniValue	ini_value	Function	current			None	Option<String>	REACHABLE
+param	text	text	&str	none		0
+param	group	group	&str	none		0
+param	key	key	&str	none		0
+item	installed	installed	Method	freedesktop	IconThemes		Ref	Vec<IconThemeInfo>	REACHABLE
+item	installedIconThemes	installed_icon_themes	Function				None	Vec<IconThemeInfo>	REACHABLE
+item	isIconThemeAvailable	is_icon_theme_available	Function				None	bool	REACHABLE
+param	feature	feature	IconThemeFeature	none		0
+item	kdeTheme	kde_theme	Function	current			None	Option<String>	REACHABLE
+param	dirs	dirs	&[PathBuf]	none		0
+field	kind	kind	freedesktop	ThemeDirectory	DirectoryType
+item	lookup	lookup	Method	freedesktop	IconThemes		Ref	Option<PathBuf>	REACHABLE
+param	theme	theme	&str	none		0
+param	names	names	&[&str]	none		0
+param	size	size	u32	none		0
+param	scale	scale	u32	none		0
+item	lookupFirstIcon	lookup_first_icon	Function				None	Option<PathBuf>	REACHABLE
+param	names	names	&[S]	none		0
+param	size	size	u32	none		0
+param	scale	scale	u32	none		0
+item	lookupIcon	lookup_icon	Function				None	Option<PathBuf>	REACHABLE
+param	name	name	&str	none		0
+param	size	size	u32	none		0
+param	scale	scale	u32	none		0
+item	matches	matches	Method	freedesktop	ThemeDirectory		Ref	bool	REACHABLE
+param	size	size	u32	none		0
+param	scale	scale	u32	none		0
+field	maxSize	max_size	freedesktop	ThemeDirectory	u32
+item	mimeTypeIcon	mime_type_icon	Function				None	Option<IconImage>	REACHABLE
+param	mime_type	mimeType	&str	none		0
+param	size	size	u32	none		0
+param	scale	scale	u32	none		0
+field	minSize	min_size	freedesktop	ThemeDirectory	u32
+item	name	name	Property		IconThemeInfo		Ref	String	REACHABLE
+field	name	name	freedesktop	ThemeIndex	String
+item	names	names	Method	freedesktop	MimeIcons		Ref	Vec<String>	REACHABLE
+param	mime_type	mimeType	&str	none		0
+param	parents	parents	&[String]	none		0
+item	parse	parse	Function	freedesktop	ThemeIndex		None	Option<ThemeIndex>	REACHABLE
+param	id	id	&str	none		0
+param	text	text	&str	none		0
+field	path	path	freedesktop	ThemeDirectory	String
+item	portalTheme	portal_theme	Function	current			None	Option<String>	REACHABLE
+param	address	address	&str	none		0
+item	read	read	Function	current			None	Option<String>	REACHABLE
+item	reload	reload	Method	freedesktop	IconThemes		Ref	()	REACHABLE
+item	reloadIconThemes	reload_icon_themes	Function				None	()	REACHABLE
+field	scale	scale	freedesktop	ThemeDirectory	u32
+item	session	session	Function	freedesktop	IconThemes		None	&'static IconThemes	REACHABLE
+item	session	session	Function	freedesktop	MimeIcons		None	&'static MimeIcons	REACHABLE
+field	size	size	freedesktop	ThemeDirectory	u32
+item	theme	theme	Method	freedesktop	IconThemes		Ref	Option<IconThemeInfo>	REACHABLE
+param	id	id	&str	none		0
+field	threshold	threshold	freedesktop	ThemeDirectory	u32
+type	IconImage	IconImage
+type	IconThemeFeature	IconThemeFeature
+fn-bounds			lookup_first_icon	1	S	AsRef<str>
+copy	DirectoryType
+copy	IconThemeFeature
+package	DirectoryType
+package	HICOLOR
+package	IconImage
+package	IconThemeFeature
+package	IconThemeInfo
+package	IconThemes
+package	MimeIcons
+package	ThemeDirectory
+package	ThemeIndex
+package	baseDirs
+package	current
+package	currentIconTheme
+package	distance
+package	fileTypeIcon
+package	forget
+package	genericFallbacks
+package	gtkTheme
+package	iniValue
+package	installed
+package	installedIconThemes
+package	isIconThemeAvailable
+package	kdeTheme
+package	lookup
+package	lookupFirstIcon
+package	lookupIcon
+package	matches
+package	mimeTypeIcon
+package	names
+package	portalTheme
+package	read
+package	reload
+package	reloadIconThemes
+package	theme
+outside	DirectoryType	freedesktop
+outside	HICOLOR	freedesktop
+outside	IconThemes	freedesktop
+outside	MimeIcons	freedesktop
+outside	ThemeDirectory	freedesktop
+outside	ThemeIndex	freedesktop
+outside	current	current
+outside	forget	current
+outside	generic_fallbacks	freedesktop
+outside	gtk_theme	current
+outside	ini_value	current
+outside	kde_theme	current
+outside	portal_theme	current
+outside	read	current

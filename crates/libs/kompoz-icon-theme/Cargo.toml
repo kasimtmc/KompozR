@@ -1,0 +1,49 @@
+[package]
+name = "kompoz-icon-theme"
+description = "KompozR's icon themes: a named icon looked up in the desktop's icon theme at the size and scale wanted (the freedesktop.org Icon Theme specification: index.theme, Inherits, sizes, scales, Fixed, Scalable and Threshold directories, the hicolor fallback, cached), the current theme read from KDE's kdeglobals, GNOME's settings, XSETTINGS or GTK's settings.ini, and a file type's icon on every desktop (the MIME type's icon names on Linux, SHGetFileInfo on Windows, NSWorkspace on macOS), a KompozR library"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (a file's type: the icon of its MIME type)
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.0" }
+# (an icon theme's properties in Kotlin's syntax)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+
+# Linux: the desktop's types (the shared MIME database: a type's parents), its settings (the portal's GSettings over
+# D-Bus, the X11 platform's XSETTINGS).
+[target.'cfg(target_os = "linux")'.dependencies]
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.0", features = ["shared-mime-info"] }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+
+# Windows: the shell's icon of a file or a type (SHGetFileInfo, its system image lists), drawn in pixels.
+[target.'cfg(windows)'.dependencies]
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Registry",
+    "Win32_UI_Controls",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+# macOS: NSWorkspace's icon of a file or a type, drawn in pixels.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSWorkspace"] }

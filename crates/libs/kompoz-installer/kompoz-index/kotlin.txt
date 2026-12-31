@@ -1,0 +1,140 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_installer's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_installer
+item	Aborted	Aborted	Variant		InstallError		None	InstallError	REACHABLE
+item	Blocked	Blocked	Variant		InstallError		None	InstallError	REACHABLE
+item	ConflictingSignature	ConflictingSignature	Variant		InstallError		None	InstallError	REACHABLE
+item	Done	Done	Variant	session	InstallStep		None	InstallStep	REACHABLE
+item	EVENT_PERMISSION	EVENT_PERMISSION	Value	session			None	i32	REACHABLE
+item	EVENT_STATUS	EVENT_STATUS	Value	session			None	i32	REACHABLE
+item	Failed	Failed	Variant		InstallError		None	InstallError	REACHABLE
+param	code	code	Option<i32>	none		0
+param	message	message	String	none		0
+item	Failed	Failed	Variant	session	InstallStep		None	InstallStep	REACHABLE
+param	0	0	InstallError	none		0
+item	Incompatible	Incompatible	Variant		InstallError		None	InstallError	REACHABLE
+item	InstallOptions	InstallOptions	Function				None	InstallOptions	REACHABLE
+param	package_name	packageName	Option<String>	kotlin	null	0
+param	require_user_action	requireUserAction	bool	kotlin	true	0
+item	Installing	Installing	Variant		InstallState		None	InstallState	REACHABLE
+item	Invalid	Invalid	Variant		InstallError		None	InstallError	REACHABLE
+item	NotAuthorized	NotAuthorized	Variant		InstallError		None	InstallError	REACHABLE
+item	NotFound	NotFound	Variant		InstallError		None	InstallError	REACHABLE
+param	0	0	PathBuf	none		0
+item	PendingUserAction	PendingUserAction	Variant		InstallState		None	InstallState	REACHABLE
+item	Permission	Permission	Variant	session	Event		None	Event	REACHABLE
+param	0	0	bool	none		0
+item	RequiresPermission	RequiresPermission	Variant		InstallState		None	InstallState	REACHABLE
+item	STATUS_FAILURE	STATUS_FAILURE	Value	session			None	i32	REACHABLE
+item	STATUS_FAILURE_ABORTED	STATUS_FAILURE_ABORTED	Value	session			None	i32	REACHABLE
+item	STATUS_FAILURE_BLOCKED	STATUS_FAILURE_BLOCKED	Value	session			None	i32	REACHABLE
+item	STATUS_FAILURE_CONFLICT	STATUS_FAILURE_CONFLICT	Value	session			None	i32	REACHABLE
+item	STATUS_FAILURE_INCOMPATIBLE	STATUS_FAILURE_INCOMPATIBLE	Value	session			None	i32	REACHABLE
+item	STATUS_FAILURE_INVALID	STATUS_FAILURE_INVALID	Value	session			None	i32	REACHABLE
+item	STATUS_FAILURE_STORAGE	STATUS_FAILURE_STORAGE	Value	session			None	i32	REACHABLE
+item	STATUS_FAILURE_TIMEOUT	STATUS_FAILURE_TIMEOUT	Value	session			None	i32	REACHABLE
+item	STATUS_PENDING_USER_ACTION	STATUS_PENDING_USER_ACTION	Value	session			None	i32	REACHABLE
+item	STATUS_SUCCESS	STATUS_SUCCESS	Value	session			None	i32	REACHABLE
+item	Status	Status	Variant	session	Event		None	Event	REACHABLE
+param	0	0	i32	none		0
+param	1	1	String	none		0
+item	Storage	Storage	Variant		InstallError		None	InstallError	REACHABLE
+item	Unsupported	Unsupported	Variant		InstallError		None	InstallError	REACHABLE
+item	UserAction	UserAction	Variant	session	InstallStep		None	InstallStep	REACHABLE
+item	askPermission	ask_permission	Method			PackageInstallerBackend	Ref	bool	REACHABLE
+param	id	id	i32	none		0
+item	canRequestInstalls	can_request_installs	Method			PackageInstallerBackend	Ref	bool	REACHABLE
+item	canRequestPackageInstalls	can_request_package_installs	Function				None	bool	REACHABLE
+item	deliver	deliver	Function	session			None	()	REACHABLE
+param	id	id	i32	none		0
+param	event	event	Event	none		0
+item	id	id	Method	session	Session		Ref	i32	REACHABLE
+item	install	install	Method			PackageInstallerBackend	Ref	bool	REACHABLE
+param	id	id	i32	none		0
+param	apk	apk	&Path	none		0
+param	options	options	&InstallOptions	none		0
+item	installPackage	install_package	Function				None	Result<(), InstallError>	REACHABLE|SUSPEND
+param	apk	apk	impl Into<PathBuf>	none		0
+param	options	options	InstallOptions	kotlin	InstallOptions()	0
+param	on_state	onState	impl FnMut(InstallState)	kotlin	{ }	0	FnMut	1	InstallState	()		0	0
+item	installPackageWith	install_package_with	Function				None	Result<(), InstallError>	REACHABLE|SUSPEND
+param	backend	backend	Arc<dyn PackageInstallerBackend>	none		0
+param	apk	apk	PathBuf	none		0
+param	options	options	InstallOptions	none		0
+param	on_state	onState	impl FnMut(InstallState)	none		0	FnMut	1	InstallState	()		0	0
+item	isOpen	is_open	Function	session	Session		None	bool	REACHABLE
+param	id	id	i32	none		0
+item	isPackageInstallerAvailable	is_package_installer_available	Function				None	bool	REACHABLE
+item	next	next	Method	session	Session		Ref	impl Future<Output = Event> + '_	REACHABLE|SUSPEND
+item	of	of	Function	session	Event		None	Option<Event>	REACHABLE
+param	kind	kind	i32	none		0
+param	status	status	i32	none		0
+param	message	message	String	none		0
+item	open	open	Function	session	Session		None	Session	REACHABLE
+item	packageInstallerBackend	package_installer_backend	Function				None	Option<Arc<dyn PackageInstallerBackend>>	REACHABLE
+item	packageName	package_name	Property		InstallOptions		Ref	Option<String>	REACHABLE
+item	requireUserAction	require_user_action	Property		InstallOptions		Ref	bool	REACHABLE
+item	setPackageInstallerBackend	set_package_installer_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn PackageInstallerBackend>>	none		0
+item	step	step	Function	session			None	InstallStep	REACHABLE
+param	status	status	i32	none		0
+param	message	message	&str	none		0
+deref	JavaInstaller	PackageInstallerBackend
+type	InstallError	InstallError
+type	InstallState	InstallState
+thread-safe	PackageInstallerBackend
+copy	InstallState
+package	EVENT_PERMISSION
+package	EVENT_STATUS
+package	Event
+package	InstallError
+package	InstallOptions
+package	InstallState
+package	InstallStep
+package	PackageInstallerBackend
+package	STATUS_FAILURE
+package	STATUS_FAILURE_ABORTED
+package	STATUS_FAILURE_BLOCKED
+package	STATUS_FAILURE_CONFLICT
+package	STATUS_FAILURE_INCOMPATIBLE
+package	STATUS_FAILURE_INVALID
+package	STATUS_FAILURE_STORAGE
+package	STATUS_FAILURE_TIMEOUT
+package	STATUS_PENDING_USER_ACTION
+package	STATUS_SUCCESS
+package	Session
+package	askPermission
+package	canRequestInstalls
+package	canRequestPackageInstalls
+package	deliver
+package	id
+package	install
+package	installPackage
+package	installPackageWith
+package	isPackageInstallerAvailable
+package	next
+package	packageInstallerBackend
+package	setPackageInstallerBackend
+package	step
+outside	EVENT_PERMISSION	session
+outside	EVENT_STATUS	session
+outside	Event	session
+outside	InstallStep	session
+outside	PackageInstallerBackend	
+outside	STATUS_FAILURE	session
+outside	STATUS_FAILURE_ABORTED	session
+outside	STATUS_FAILURE_BLOCKED	session
+outside	STATUS_FAILURE_CONFLICT	session
+outside	STATUS_FAILURE_INCOMPATIBLE	session
+outside	STATUS_FAILURE_INVALID	session
+outside	STATUS_FAILURE_STORAGE	session
+outside	STATUS_FAILURE_TIMEOUT	session
+outside	STATUS_PENDING_USER_ACTION	session
+outside	STATUS_SUCCESS	session
+outside	Session	session
+outside	deliver	session
+outside	install_package_with	
+outside	package_installer_backend	
+outside	set_package_installer_backend	
+outside	step	session

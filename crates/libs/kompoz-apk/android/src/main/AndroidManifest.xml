@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's APK files (kompoz-apk), merged into the app's manifest. No permission or component of its own: it reads
+     only the APKs the app may read; the install's permission is the package installer's (feature `install`). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

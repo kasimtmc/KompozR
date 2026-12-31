@@ -94,6 +94,13 @@ library storage-volumes storage-volumes kompoz_storage_volumes
 library open-with open-with kompoz_open_with
 library share share kompoz_share
 library trash trash kompoz_trash
+library icon-theme icon-theme kompoz_icon_theme
+library thumbnails thumbnails kompoz_thumbnails
+library privileged privileged kompoz_privileged
+library installer installer kompoz_installer
+library apk apk kompoz_apk
+library content-picker content-picker kompoz_content_picker
+library shortcuts shortcuts kompoz_shortcuts
 library file-manager-service file-manager-service kompoz_file_manager_service
 library terminal terminal kompoz_terminal
 library wallpaper wallpaper kompoz_wallpaper

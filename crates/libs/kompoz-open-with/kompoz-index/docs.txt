@@ -7,7 +7,7 @@ doc		OpenWithError	Cancelled	The user closed the dialog without choosing.
 doc		OpenWithFeature	ChooseApp	The system's "choose another app" dialog: `chooseAppFor`.
 doc		OpenWithError	Failed	What the system said went wrong otherwise, in its words.
 doc		AppIcon	File	An image file (a Linux `.desktop` file's `Icon=/opt/app/icon.png`: PNG, SVG or XPM).
-doc		AppIcon	Named	A name in the desktop's icon theme (a Linux `.desktop` file's `Icon=org.kde.okular`), to look up in the theme at the size wanted.
+doc		AppIcon	Named	A name in the desktop's icon theme (a Linux `.desktop` file's `Icon=org.kde.okular`), to look up in the theme at the size wanted (`AppIcon.resolved` with the feature `icon-theme`).
 doc		OpenWithError	NoSuchApp	No such app (not installed, or not one that opens such files), by its id.
 doc		OpenWithError	NotFound	The file isn't there.
 doc		OpenWithFeature	OpenWith	Files opened with an app of those: `openWith`.
@@ -56,6 +56,7 @@ doc	desktop_entry	EntryLocale	parse	`de_DE.UTF-8@euro`'s parts; none for `C`, `P
 doc	mimeapps	MimeAppsList	parse	A list's text read (other groups and comments left out; a type given twice in a group: its first).
 doc	desktop_entry	DesktopEntry	raw	A key's value as written (not unescaped: the `Exec` line's, whose quoting has its own escapes).
 doc	desktop_entry	DesktopEntry	read	The file at `path` read.
+doc		AppIcon	resolved	(stage 21, feature `icon-theme`) The icon as an app draws it at `size` points and `scale` pixels a point: a `Named` one looked up in the desktop's icon theme (kompoz-icon-theme's `lookupIcon`: the theme's file of the size nearest, a theme's it inherits, hicolor's) as a `File`, none where the theme has none; a file's and pixels as they are.
 doc	linux	DesktopApps	sandboxed	As if sandboxed (a test's).
 doc	mimeapps	Apps	scan	The apps of `dirs`' directories, as they are now; `path` the directories `TryExec` programs are looked for in.
 param	path	the directories `TryExec` programs are looked for in

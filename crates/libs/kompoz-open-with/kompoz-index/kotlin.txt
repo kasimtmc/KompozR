@@ -118,6 +118,9 @@ param	key	key	&str	none		0
 item	read	read	Function	desktop_entry	DesktopEntry		None	Option<DesktopEntry>	REACHABLE
 param	path	path	&Path	none		0
 field	removed	removed	mimeapps	MimeAppsList	HashMap<String, Vec<String>>
+item	resolved	resolved	Method		AppIcon		Ref	Option<AppIcon>	REACHABLE
+param	size	size	u32	none		0
+param	scale	scale	u32	none		0
 item	sandboxed	sandboxed	Method	linux	DesktopApps		Value	DesktopApps	REACHABLE
 param	sandboxed	sandboxed	bool	none		0
 item	scan	scan	Function	mimeapps	Apps		None	Apps	REACHABLE
@@ -201,6 +204,7 @@ package	name
 package	openWith
 package	openWithBackend
 package	raw
+package	resolved
 package	sandboxed
 package	setDefault
 package	setDefaultApp

@@ -1,0 +1,57 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_content_picker's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_content_picker
+item	Failed	Failed	Variant		ContentPickerError		None	ContentPickerError	REACHABLE
+param	0	0	String	none		0
+item	GetContent	GetContent	Variant		ContentRequestKind		None	ContentRequestKind	REACHABLE
+item	NoRequest	NoRequest	Variant		ContentPickerError		None	ContentPickerError	REACHABLE
+item	NotFound	NotFound	Variant		ContentPickerError		None	ContentPickerError	REACHABLE
+param	0	0	PathBuf	none		0
+item	OpenDocument	OpenDocument	Variant		ContentRequestKind		None	ContentRequestKind	REACHABLE
+item	Unsupported	Unsupported	Variant		ContentPickerError		None	ContentPickerError	REACHABLE
+item	accepts	accepts	Method		ContentRequest		Ref	bool	REACHABLE
+param	mime	mimeType	&str	none		0
+item	allowMultiple	allow_multiple	Property		ContentRequest		Ref	bool	REACHABLE
+item	cancel	cancel	Method			ContentPickerBackend	Ref	Result<(), ContentPickerError>	REACHABLE
+item	cancelContentRequest	cancel_content_request	Function				None	Result<(), ContentPickerError>	REACHABLE
+item	contentPickerBackend	content_picker_backend	Function				None	Option<Arc<dyn ContentPickerBackend>>	REACHABLE
+item	contentRequest	content_request	Function				None	Option<ContentRequest>	REACHABLE
+item	decodeRequest	decode_request	Function				None	Option<ContentRequest>	REACHABLE
+param	bytes	bytes	&[u8]	none		0
+item	finish	finish	Method			ContentPickerBackend	Ref	Result<(), ContentPickerError>	REACHABLE
+param	files	files	&[PathBuf]	none		0
+item	finishContentRequest	finish_content_request	Function				None	Result<(), ContentPickerError>	REACHABLE
+param	files	files	&[P]	none		0
+item	isContentPickerAvailable	is_content_picker_available	Function				None	bool	REACHABLE
+item	kind	kind	Property		ContentRequest		Ref	ContentRequestKind	REACHABLE
+item	localOnly	local_only	Property		ContentRequest		Ref	bool	REACHABLE
+item	mimeTypes	mime_types	Property		ContentRequest		Ref	Vec<String>	REACHABLE
+item	request	request	Method			ContentPickerBackend	Ref	Option<ContentRequest>	REACHABLE
+item	setContentPickerBackend	set_content_picker_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn ContentPickerBackend>>	none		0
+deref	ActivityRequest	ContentPickerBackend
+type	ContentPickerError	ContentPickerError
+type	ContentRequestKind	ContentRequestKind
+fn-bounds			finish_content_request	1	P	AsRef<Path>
+thread-safe	ContentPickerBackend
+copy	ContentRequestKind
+package	ContentPickerBackend
+package	ContentPickerError
+package	ContentRequest
+package	ContentRequestKind
+package	accepts
+package	cancel
+package	cancelContentRequest
+package	contentPickerBackend
+package	contentRequest
+package	decodeRequest
+package	finish
+package	finishContentRequest
+package	isContentPickerAvailable
+package	request
+package	setContentPickerBackend
+outside	ContentPickerBackend	
+outside	content_picker_backend	
+outside	decode_request	
+outside	set_content_picker_backend	
