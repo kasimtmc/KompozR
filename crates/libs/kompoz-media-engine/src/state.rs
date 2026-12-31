@@ -17,9 +17,9 @@ use crate::engine::{
 use crate::metadata::VideoMetadata;
 use crate::play_order::PlayOrder;
 use crate::types::{
-    AndroidEngine, AudioMode, CacheConfig, EqualizerBand, ExtensionRendererMode, InitialPlayerState,
-    MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace, RepeatMode,
-    SeekMode, TimedMetadata, TrackType, VideoPlayerError,
+    AndroidEngine, AudioMode, CacheConfig, Crossfade, CrossfadeCurve, EqualizerBand, ExtensionRendererMode,
+    InitialPlayerState, MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace,
+    RepeatMode, SeekMode, TimedMetadata, TrackType, VideoPlayerError,
 };
 #[cfg(feature = "filekit")]
 use crate::util::PlatformFileUri;
@@ -38,8 +38,14 @@ const LOG: TaggedLogger = TaggedLogger::new("VideoPlayer");
 /// How often the position is read from the engine while a media is open, in milliseconds.
 pub const POSITION_TICK_MS: i64 = 100;
 
-/// How long before the end of an item the next one is opened, for a near-gapless switch.
+/// How long before the end of an item the next one is opened (and, with a [`Crossfade`], before its overlap
+/// starts): queued in the engine's session for a gapless join where it queues, else opened in a session of its own
+/// for a near-gapless switch.
 pub const PRELOAD_MS: i64 = 3_000;
+
+/// (stage 21) How often the volumes of a crossfade the player does itself (an engine that can't overlap two items)
+/// change, in milliseconds.
+const FADE_STEP_MS: u64 = 20;
 
 /// [`MediaPlaybackState::previous`] goes to the previous item within this much of the current one.
 pub const PREVIOUS_RESTARTS_AFTER_MS: i64 = 3_000;
@@ -77,6 +83,17 @@ struct Prepared {
     /// The tracks it reported while it waited (an engine tells them once, as the media opens: Nucleus drops them
     /// here, and its item came up with none until the engine told them again, which GStreamer's doesn't).
     tracks: Option<Vec<MediaTrack>>,
+}
+
+/// (stage 21) The item ending while the next one fades in, where the engine can't overlap them itself: its session
+/// played on, its volume faded down along the curve, its events ignored, released at the overlap's end.
+struct FadingOut {
+    session: Rc<dyn PlaybackSession>,
+    /// Where in it the overlap started, and how long it lasts (ms).
+    from_ms: i64,
+    len_ms: i64,
+    curve: CrossfadeCurve,
+    job: Option<CoroutineJob>,
 }
 
 type Callback0 = Option<Rc<dyn Fn()>>;
@@ -127,6 +144,12 @@ struct Inner {
     applied_skip_silence: Cell<Option<bool>>,
     applied_effects: RefCell<Option<(f32, Vec<EqualizerBand>)>>,
     applied_looping: Cell<bool>,
+    /// (stage 21) The crossfade the session was told (none: not yet), whether it overlaps the items itself, the
+    /// item fading out where the player does it, and the gain of the one fading in.
+    applied_crossfade: Cell<Option<Option<Crossfade>>>,
+    engine_crossfades: Cell<bool>,
+    fading_out: RefCell<Option<FadingOut>>,
+    fade_in_gain: Cell<f32>,
     engine_duration_ms: Cell<i64>,
     /// A live stream's seekable window (positions); none otherwise.
     live_window: Cell<Option<(i64, i64)>>,
@@ -173,6 +196,7 @@ struct Inner {
     speed: MutableState<f32>,
     preserves_pitch: MutableState<bool>,
     skip_silence: MutableState<bool>,
+    crossfade: MutableState<Option<Crossfade>>,
     loudness: MutableState<f32>,
     equalizer: MutableState<Vec<EqualizerBand>>,
     seek_mode: MutableState<SeekMode>,
@@ -287,6 +311,10 @@ impl MediaPlaybackState {
             applied_skip_silence: Cell::new(None),
             applied_effects: RefCell::new(None),
             applied_looping: Cell::new(false),
+            applied_crossfade: Cell::new(None),
+            engine_crossfades: Cell::new(false),
+            fading_out: RefCell::new(None),
+            fade_in_gain: Cell::new(1.0),
             engine_duration_ms: Cell::new(0),
             live_window: Cell::new(None),
             seek_hold_ticks: Cell::new(0),
@@ -320,6 +348,7 @@ impl MediaPlaybackState {
             speed: mutable_state_of(1.0),
             preserves_pitch: mutable_state_of(true),
             skip_silence: mutable_state_of(false),
+            crossfade: mutable_state_of(None),
             loudness: mutable_state_of(0.0),
             equalizer: mutable_state_of(Vec::new()),
             seek_mode: mutable_state_of(SeekMode::EXACT),
@@ -581,6 +610,23 @@ impl MediaPlaybackState {
     }
     pub fn set_skip_silence(&self, value: bool) {
         self.0.skip_silence.set(value);
+        self.0.request_reconcile();
+    }
+    /// (stage 21) Whether a playlist's items overlap ([`Crossfade`]: the next one fading in over the current one's
+    /// last `duration_ms`, along its curve) — none, the default: they are joined back to back, gaplessly where the
+    /// engine can. KompozR's own engines (the MediaCodec engine, KompozR's decoders' engine) mix the two items' samples
+    /// themselves; elsewhere the player overlaps two sessions, their volumes faded every 20 ms. The item changes
+    /// ([`current_index`](Self::current_index), `on_item_changed`) as the next one starts to be heard: at the
+    /// overlap's start. Kept across opens.
+    ///
+    /// Kotlin: `crossfade`
+    pub fn crossfade(&self) -> Option<Crossfade> {
+        self.0.crossfade.get()
+    }
+    /// Kotlin: `crossfade = value`
+    pub fn set_crossfade(&self, value: Option<Crossfade>) {
+        self.0.crossfade.set(value.filter(|c| c.overlap_us().is_some()));
+        self.0.post(|i| i.drop_prepared());
         self.0.request_reconcile();
     }
     /// A gain added after decoding, in dB (0, the default, to [`MAX_LOUDNESS_GAIN_DB`]): quiet media made louder,
@@ -1262,8 +1308,10 @@ impl Inner {
         }
         let Some(current) = self.session() else { return };
         let (Some(next_item), current_item) = (self.item(next), self.item(index)) else { return };
+        // (stage 21) A crossfade the engine doesn't do: the player overlaps two sessions, the next one its own.
+        let own_fade = self.crossfade.peek().is_some() && !self.engine_crossfades.get();
         // Queued in the current session only with the same headers: its requests share them.
-        if current.queues_next() && Some(&next_item.headers) == current_item.as_ref().map(|c| &c.headers) {
+        if !own_fade && current.queues_next() && Some(&next_item.headers) == current_item.as_ref().map(|c| &c.headers) {
             // The engine goes on into it by itself, gaplessly.
             current.queue_next(&next_item.uri);
             *self.prepared.borrow_mut() = Some(Prepared {
@@ -1314,32 +1362,107 @@ impl Inner {
                     self.open_on_serial(&item);
                 }
             }
-            Some(p) => {
-                self.video_output.set(p.session.video_output());
-                if let Some(output) = p.session.video_output() {
-                    output.set_color_transform(self.color_transform.borrow().clone());
-                    output.set_look(self.video_look.borrow().clone());
-                }
-                if let Some(surface) = self.native_surface.get() {
-                    p.session.set_native_surface(Some(surface));
-                }
-                *self.session.borrow_mut() = Some(p.session);
-                self.session_listener.set(p.listener);
-                self.start_ticker();
-                // (the previous item's tracks and cues aren't this one's)
-                self.tracks.set(p.tracks.unwrap_or_default());
-                self.cues.set(Vec::new());
-                match p.info {
-                    Some(info) => {
-                        self.metadata.clear();
-                        self.ready(&info);
-                    }
-                    None => self.reset_for_open(),
-                }
-            }
+            Some(p) => self.swap_in(p),
         }
         self.trace_event(PlayerTrace::ItemChanged { index: next });
         self.item_changed(next);
+    }
+
+    /// The prepared session `p` made the current one (ready already: no loading state in between).
+    fn swap_in(self: &Rc<Self>, p: Prepared) {
+        self.video_output.set(p.session.video_output());
+        if let Some(output) = p.session.video_output() {
+            output.set_color_transform(self.color_transform.borrow().clone());
+            output.set_look(self.video_look.borrow().clone());
+        }
+        if let Some(surface) = self.native_surface.get() {
+            p.session.set_native_surface(Some(surface));
+        }
+        *self.session.borrow_mut() = Some(p.session);
+        self.session_listener.set(p.listener);
+        self.start_ticker();
+        // (the previous item's tracks and cues aren't this one's)
+        self.tracks.set(p.tracks.unwrap_or_default());
+        self.cues.set(Vec::new());
+        match p.info {
+            Some(info) => {
+                self.metadata.clear();
+                self.ready(&info);
+            }
+            None => self.reset_for_open(),
+        }
+    }
+
+    /// (stage 21) Starts a crossfade of the player's own: the current item goes on as it fades out (from `from_ms`,
+    /// over `len_ms`), the prepared next one becomes the current one, fading in.
+    fn start_fade(self: &Rc<Self>, from_ms: i64, len_ms: i64) {
+        let Some(p) = self.prepared.borrow_mut().take() else { return };
+        let Some(ending) = self.session.borrow_mut().take() else {
+            p.session.release();
+            return;
+        };
+        let next = p.index;
+        let curve = self.crossfade.peek().map(|c| c.curve).unwrap_or_default();
+        self.close_session();
+        self.set_index(next);
+        self.current_index.set(next);
+        self.slider_pos.set(0.0);
+        self.current_time.set(0.0);
+        self.want_playing.set(true);
+        self.fade_in_gain.set(0.0);
+        let weak: Weak<Inner> = Rc::downgrade(self);
+        let job = self.scope.launch(async move {
+            loop {
+                delay_ms(FADE_STEP_MS).await;
+                let Some(inner) = weak.upgrade() else { return };
+                if !inner.fade_step() {
+                    return;
+                }
+            }
+        });
+        *self.fading_out.borrow_mut() = Some(FadingOut { session: ending, from_ms, len_ms, curve, job: Some(job) });
+        self.swap_in(p);
+        self.trace_event(PlayerTrace::ItemChanged { index: next });
+        self.item_changed(next);
+    }
+
+    /// (stage 21) One step of the player's own crossfade: the two volumes along the curve, by where the item fading
+    /// out is; false once it is over (that item released, the other at its full volume).
+    fn fade_step(self: &Rc<Self>) -> bool {
+        let x = {
+            let fading = self.fading_out.borrow();
+            let Some(f) = fading.as_ref() else { return false };
+            let x = (f.session.position_ms() - f.from_ms) as f64 / f.len_ms.max(1) as f64;
+            if x < 1.0 {
+                let (out_gain, in_gain) = f.curve.gains(x);
+                f.session.set_volume(self.volume.peek() * out_gain);
+                self.fade_in_gain.set(in_gain);
+            }
+            x
+        };
+        if x >= 1.0 {
+            self.end_fade();
+        }
+        if let Some(s) = self.session()
+            && self.ready.get()
+        {
+            let volume = self.volume.peek() * self.fade_in_gain.get();
+            if self.applied_volume.get() != volume {
+                s.set_volume(volume);
+                self.applied_volume.set(volume);
+            }
+        }
+        x < 1.0
+    }
+
+    /// (stage 21) The player's own crossfade over: the item fading out released, the one fading in at its volume.
+    fn end_fade(&self) {
+        self.fade_in_gain.set(1.0);
+        let Some(f) = self.fading_out.borrow_mut().take() else { return };
+        if let Some(job) = f.job {
+            job.cancel();
+        }
+        f.session.release();
     }
 
     fn item_changed(self: &Rc<Self>, index: i32) {
@@ -1389,6 +1512,8 @@ impl Inner {
         self.applied_skip_silence.set(None);
         *self.applied_effects.borrow_mut() = None;
         self.applied_looping.set(false);
+        self.applied_crossfade.set(None);
+        self.end_fade();
         self.engine_duration_ms.set(0);
         self.live_window.set(None);
         self.seek_hold_ticks.set(0);
@@ -1413,7 +1538,18 @@ impl Inner {
         if !self.ready.get() {
             return;
         }
-        let volume = self.volume.peek();
+        let crossfade = self.crossfade.peek();
+        if self.applied_crossfade.get() != Some(crossfade) {
+            self.engine_crossfades.set(s.set_crossfade(crossfade) && crossfade.is_some());
+            self.applied_crossfade.set(Some(crossfade));
+        }
+        let volume = self.volume.peek() * self.fade_in_gain.get();
+        if let Some(f) = self.fading_out.borrow().as_ref()
+            && self.applied_volume.get() != volume
+        {
+            let x = (f.session.position_ms() - f.from_ms) as f64 / f.len_ms.max(1) as f64;
+            f.session.set_volume(self.volume.peek() * f.curve.gains(x).0);
+        }
         if self.applied_volume.get() != volume {
             s.set_volume(volume);
             self.applied_volume.set(volume);
@@ -1450,6 +1586,9 @@ impl Inner {
         }
         let play = self.want_playing.get();
         if !play && self.applied_playing.get() {
+            if let Some(f) = self.fading_out.borrow().as_ref() {
+                f.session.pause();
+            }
             s.pause();
             self.applied_playing.set(false);
             self.pause_settle_ticks.set(PAUSE_SETTLE_TICKS);
@@ -1465,6 +1604,9 @@ impl Inner {
                 self.slider_pos.set(0.0);
                 self.current_time.set(0.0);
             }
+            if let Some(f) = self.fading_out.borrow().as_ref() {
+                f.session.play();
+            }
             s.play();
             self.applied_playing.set(true);
         }
@@ -1473,6 +1615,13 @@ impl Inner {
 
     fn seek_on_serial(&self, position_ms: i64) {
         let Some(s) = self.session() else { return };
+        // (stage 21: a seek during a crossfade of the player's own is one in the item fading in: the other gone)
+        if self.fading_out.borrow().is_some() {
+            self.end_fade();
+            let volume = self.volume.peek();
+            s.set_volume(volume);
+            self.applied_volume.set(volume);
+        }
         self.seek_hold_ticks.set(SEEK_HOLD_TICKS);
         self.pause_settle_ticks.set(0);
         let target = match self.live_window.get() {
@@ -1730,8 +1879,20 @@ impl Inner {
             let position = s.position_ms();
             self.publish_position(position);
             let duration = self.engine_duration_ms.get();
-            if duration > 0 && duration - position <= PRELOAD_MS {
+            let overlap_ms = self.crossfade.peek().and_then(|c| c.overlap_us()).map_or(0, |us| us / 1000);
+            if duration > 0 && duration - position <= PRELOAD_MS + overlap_ms {
                 self.prepare_next();
+            }
+            // (stage 21: the player's own crossfade, the next item ready in its session)
+            if overlap_ms > 0
+                && !self.engine_crossfades.get()
+                && duration > 0
+                && duration - position <= overlap_ms
+                && self.fading_out.borrow().is_none()
+                && self.prepared.borrow().as_ref().is_some_and(|p| !p.queued && p.info.is_some())
+            {
+                self.start_fade(duration - overlap_ms.min(duration), overlap_ms.min(duration));
+                return true;
             }
         } else if self.pause_settle_ticks.get() > 0 {
             self.pause_settle_ticks.set(self.pause_settle_ticks.get() - 1);

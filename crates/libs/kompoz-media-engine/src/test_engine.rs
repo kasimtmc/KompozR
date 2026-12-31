@@ -111,6 +111,7 @@ impl PlaybackEngine for TestEngine {
             displayed_frame_ms: Cell::new(None),
             loops_natively: Cell::new(false),
             queues_next: Cell::new(false),
+            crossfades: Cell::new(false),
             seeks_to_key_frames: Cell::new(false),
             stats: Cell::new(PlaybackStats::default()),
             output: self.frames.then(VideoOutput::new),
@@ -156,6 +157,8 @@ pub struct TestSession {
     displayed_frame_ms: Cell<Option<i64>>,
     loops_natively: Cell<bool>,
     queues_next: Cell<bool>,
+    /// (stage 21) Whether it overlaps two items itself ([`PlaybackSession::set_crossfade`]).
+    crossfades: Cell<bool>,
     seeks_to_key_frames: Cell<bool>,
     stats: Cell<PlaybackStats>,
     output: Option<VideoOutput>,
@@ -228,6 +231,11 @@ impl TestSession {
     }
     pub fn set_queues_next(&self, queues: bool) {
         self.queues_next.set(queues);
+    }
+    /// (stage 21) Whether it says it overlaps two items itself (a crossfade told is recorded as
+    /// `crossfade:<ms>:<curve>`; none isn't).
+    pub fn set_crossfades(&self, crossfades: bool) {
+        self.crossfades.set(crossfades);
     }
     pub fn set_seeks_to_key_frames(&self, key_frames: bool) {
         self.seeks_to_key_frames.set(key_frames);
@@ -374,6 +382,15 @@ impl PlaybackSession for TestSession {
     }
     fn clear_next(&self) {
         self.record("clearNext".into());
+    }
+    fn set_crossfade(&self, crossfade: Option<crate::Crossfade>) -> bool {
+        match crossfade {
+            Some(c) => {
+                self.record(format!("crossfade:{}:{:?}", c.duration_ms, c.curve));
+                self.crossfades.get()
+            }
+            None => true,
+        }
     }
     fn select_track(&self, id: &str) {
         self.record(format!("select:{id}"));

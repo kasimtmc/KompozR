@@ -1294,6 +1294,81 @@ fn an_engine_that_queues_continues_into_the_next_item_in_its_own_session() {
     });
 }
 
+/// (stage 21) An engine that overlaps two items itself is told the crossfade, and the next item is queued in its
+/// session that much earlier.
+fn an_engine_that_crossfades_is_told_and_queues_the_next_item_earlier() {
+    contract(|c| {
+        let p = &c.player;
+        p.set_crossfade(Some(Crossfade { duration_ms: 2_000, curve: CrossfadeCurve::LINEAR }));
+        assert_eq!(p.crossfade().map(|f| f.duration_ms), Some(2_000));
+        playlist(p, items(), 0, PLAY);
+        c.run_current();
+        let a = c.last();
+        a.set_queues_next(true);
+        a.set_crossfades(true);
+        a.ready_default();
+        c.run_current();
+        assert!(a.commands().contains(&"crossfade:2000:LINEAR".to_string()), "{:?}", a.commands());
+        a.set_position_ms(10_000 - PRELOAD_MS - 2_000 + 1);
+        c.advance_time_by(POSITION_TICK_MS + 1);
+        c.run_current();
+        assert!(a.commands().contains(&"queue:b.mp4".to_string()), "{:?}", a.commands());
+        assert_eq!(c.engine.sessions().len(), 1, "no second session");
+        // (none: off again, told as no crossfade)
+        p.set_crossfade(Some(Crossfade { duration_ms: 0, curve: CrossfadeCurve::LINEAR }));
+        assert_eq!(p.crossfade(), None, "an overlap of nothing is no crossfade");
+    });
+}
+
+/// (stage 21) An engine that can't overlap two items: the player plays the next one in a session of its own over the
+/// current one's last part, their volumes along the curve, the item changing as it starts.
+fn the_player_crossfades_two_sessions_where_the_engine_cannot() {
+    traced(|c| {
+        let p = &c.player;
+        p.set_crossfade(Some(Crossfade { duration_ms: 1_000, curve: CrossfadeCurve::LINEAR }));
+        playlist(p, items(), 0, PLAY);
+        c.run_current();
+        let a = c.last();
+        a.set_queues_next(true);
+        a.ready_default();
+        c.run_current();
+        a.set_position_ms(10_000 - PRELOAD_MS - 1_000 + 1);
+        c.advance_time_by(POSITION_TICK_MS + 1);
+        c.run_current();
+        assert!(!a.commands().iter().any(|x| x.starts_with("queue:")), "not queued: {:?}", a.commands());
+        let b = c.last();
+        assert_eq!(b.uri(), "b.mp4");
+        b.ready_default();
+        c.run_current();
+        assert!(!b.commands().contains(&"play".to_string()), "prepared paused: {:?}", b.commands());
+        c.trace.borrow_mut().clear();
+        a.set_position_ms(9_000);
+        c.advance_time_by(POSITION_TICK_MS + 1);
+        c.run_current();
+        assert_eq!(p.current_index(), 1, "the item changes as the next one starts");
+        assert_eq!(c.trace(), [PlayerTrace::ItemChanged { index: 1 }]);
+        assert!(!a.released(), "the ending item plays on");
+        assert!(b.commands().contains(&"play".to_string()), "{:?}", b.commands());
+        assert!(b.commands().contains(&"volume:0.0".to_string()), "{:?}", b.commands());
+        a.set_position_ms(9_500);
+        c.advance_time_by(40);
+        c.run_current();
+        assert_eq!(a.commands().last().map(String::as_str), Some("volume:0.5"), "{:?}", a.commands());
+        assert_eq!(b.commands().last().map(String::as_str), Some("volume:0.5"), "{:?}", b.commands());
+        p.pause();
+        c.run_current();
+        assert!(a.commands().ends_with(&["pause".to_string()]), "both paused: {:?}", a.commands());
+        p.play();
+        c.run_current();
+        a.set_position_ms(10_000);
+        c.advance_time_by(40);
+        c.run_current();
+        assert!(a.released(), "released at the overlap's end");
+        assert_eq!(b.commands().last().map(String::as_str), Some("volume:1.0"), "{:?}", b.commands());
+        assert!(!b.released());
+    });
+}
+
 fn open_uri_is_a_one_item_playlist() {
     contract(|c| {
         let p = &c.player;
@@ -1534,6 +1609,14 @@ fn main() {
         (
             "an_engine_that_queues_continues_into_the_next_item_in_its_own_session",
             an_engine_that_queues_continues_into_the_next_item_in_its_own_session,
+        ),
+        (
+            "an_engine_that_crossfades_is_told_and_queues_the_next_item_earlier",
+            an_engine_that_crossfades_is_told_and_queues_the_next_item_earlier,
+        ),
+        (
+            "the_player_crossfades_two_sessions_where_the_engine_cannot",
+            the_player_crossfades_two_sessions_where_the_engine_cannot,
         ),
         ("open_uri_is_a_one_item_playlist", open_uri_is_a_one_item_playlist),
         (
