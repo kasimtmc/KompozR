@@ -167,7 +167,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   elsewhere in the file read them the same (`object : Catalog.Filter { override fun keep(e: Catalog.Entry) … }`
   no longer met the library's `Entry` in the interface's signature and failed to compile). The innermost class's
   nested name is the one taken: two classes nesting an `Entry` each see their own, in types and in calls
-  (`Entry(n)`), no longer whichever was declared first. Outside its classes `Entry` stays the imported library's.
+  (`Entry(n)`), no longer whichever was declared first. Outside its classes `Entry` is the imported library's, by
+  its path (`::kompoz::archive::Entry`), no longer the bare name a nested class of the file held back.
   kompoz-kotlin's `ast::TypeSegment` has the nested class a name is bound to (`nested`, `TypeSegment::new`).
 
 ### `cargo xtask tool install` offline (stage 20, updater toolinst)
