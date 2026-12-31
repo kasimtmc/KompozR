@@ -14,11 +14,12 @@
 //! read — the events' own spacing kept, never later than read —, its wrap (49.7 days) followed; and the times given
 //! never go back (an event without a time of its own, a pointer's entering, is at the time it was read).
 //!
-//! A clock that doesn't keep up with ours isn't followed: an event timed 0 (a compositor's time for an event it made
-//! up), or timed as the last one but read [`STUCK_NS`] or more after it (a clock that doesn't move: a double click's
-//! two clicks at one time, the second under the double tap's minimum time), is at the time it was read; one read
-//! [`REBASE_NS`] or more later than the smallest delay seen places it (the compositor's clock gone back, or ahead
-//! once and back: every event after it would be at that one's time, never going back) places the rest from it on.
+//! A clock that doesn't keep up with ours isn't followed: an event timed 0 (X's `CurrentTime`, no time; a
+//! compositor's for an event it made up), or timed as the last one but read [`STUCK_NS`] or more after it (a clock
+//! that doesn't move: a double click's two clicks at one time, the second under the double tap's minimum time), is at
+//! the time it was read; an event read [`REBASE_NS`] or more later than the smallest delay seen would place it (the
+//! window system's clock gone back, or ahead once and back: every event after it held at that one's time, as the
+//! times never go back) places the rest from it on.
 
 /// How long after the last event one timed as it is must be read for the window system's clock to be one that
 /// doesn't move (ns): input of one millisecond is sent together (libinput's held taps are timed as far apart as the

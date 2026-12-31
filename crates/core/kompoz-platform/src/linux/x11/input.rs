@@ -336,12 +336,17 @@ mod tests {
     #[test]
     fn touches_crossings_and_pinches() {
         let mut input = Input::new(touchpad());
-        let t = |i: &mut Input, evtype| i.events(&device(evtype, 7, 0, vec![]), 3);
+        // (each timed 1000 ms by the server: X's time 0 is CurrentTime, no time of its own)
+        let t = |i: &mut Input, evtype| {
+            let XiEvent::Device(mut d) = device(evtype, 7, 0, vec![]) else { unreachable!() };
+            d.time = 1_000;
+            i.events(&XiEvent::Device(d), 3)
+        };
         assert_eq!(t(&mut input, XI_TOUCH_BEGIN), [Event::TouchDown { pointer: 7, x: 10.0, y: 20.0, time: 3 }]);
         assert_eq!(t(&mut input, XI_TOUCH_UPDATE), [Event::TouchMove { pointer: 7, x: 10.0, y: 20.0, time: 3 }]);
         assert_eq!(t(&mut input, XI_TOUCH_END), [Event::TouchUp { pointer: 7, x: 10.0, y: 20.0, time: 3 }]);
         let enter =
-            XiEvent::Crossing { enter: true, source: 11, x: 4.0, y: 5.0, mode: XI_NOTIFY_UNGRAB, mods: 1, time: 0 };
+            XiEvent::Crossing { enter: true, source: 11, x: 4.0, y: 5.0, mode: XI_NOTIFY_UNGRAB, mods: 1, time: 1_000 };
         assert_eq!(
             input.events(&enter, 4),
             [Event::MouseMove { x: 4.0, y: 5.0, modifiers: KeyModifiers::Shift, time: 3 }],
