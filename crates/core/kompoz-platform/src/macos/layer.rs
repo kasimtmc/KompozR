@@ -13,18 +13,31 @@ use kompoz_ui::window::LayerLevel;
 const DESKTOP_WINDOW_LEVEL: isize = -2_147_483_628;
 /// `kCGNormalWindowLevel` (and AppKit's `NSNormalWindowLevel`): the app windows'.
 const NORMAL_WINDOW_LEVEL: isize = 0;
-/// AppKit's `NSStatusWindowLevel` (`kCGStatusWindowLevel`): the status items', above the floating windows'.
-const STATUS_WINDOW_LEVEL: isize = 25;
+/// Core Graphics' `kCGUtilityWindowLevel` (`CGWindowLevelForKey(kCGUtilityWindowLevelKey)`): the utility panels', above
+/// the floating and the modal windows' (3, 8), below the Dock's (`kCGDockWindowLevel`, 20) and the menu bar's
+/// (`kCGMainMenuWindowLevel`, 24).
+const UTILITY_WINDOW_LEVEL: isize = 19;
+/// `kCGDockWindowLevel`: the Dock's.
+#[cfg(test)]
+const DOCK_WINDOW_LEVEL: isize = 20;
+/// `kCGMainMenuWindowLevel`: the menu bar's.
+#[cfg(test)]
+const MAIN_MENU_WINDOW_LEVEL: isize = 24;
+/// AppKit's `NSFloatingWindowLevel` (`kCGFloatingWindowLevel`): an always-on-top window's.
+#[cfg(test)]
+const FLOATING_WINDOW_LEVEL: isize = 3;
 /// AppKit's `NSScreenSaverWindowLevel` (`kCGScreenSaverWindowLevel`): above the Dock and the menu bar.
 const SCREEN_SAVER_WINDOW_LEVEL: isize = 1000;
 
 /// The window level a layer's `level` is: `Background` just above the desktop picture (below its icons), `Bottom`
-/// just below the normal windows, `Top` where the status items are, `Overlay` above the Dock and the menu bar.
+/// just below the normal windows, `Top` above the app windows (always-on-top ones too) but below the Dock and the menu
+/// bar (the utility panels' level: a panel, as Wayland's top layer is under the system's own), `Overlay` above the
+/// Dock and the menu bar.
 pub(super) fn layer_window_level(level: LayerLevel) -> isize {
     match level {
         LayerLevel::Background => DESKTOP_WINDOW_LEVEL + 1,
         LayerLevel::Bottom => NORMAL_WINDOW_LEVEL - 1,
-        LayerLevel::Top => STATUS_WINDOW_LEVEL,
+        LayerLevel::Top => UTILITY_WINDOW_LEVEL,
         LayerLevel::Overlay => SCREEN_SAVER_WINDOW_LEVEL,
     }
 }
@@ -106,8 +119,14 @@ mod tests {
         assert!(values.windows(2).all(|w| w[0] < w[1]), "{values:?}");
         assert_eq!(layer_window_level(LayerLevel::Background), -2_147_483_627);
         assert_eq!(layer_window_level(LayerLevel::Bottom), -1);
-        assert_eq!(layer_window_level(LayerLevel::Top), 25);
+        assert_eq!(layer_window_level(LayerLevel::Top), 19);
         assert_eq!(layer_window_level(LayerLevel::Overlay), 1000);
+        // (stage 21) `Top` above the app windows, always-on-top ones too, below the Dock and the menu bar; `Overlay`
+        // above them.
+        let top = layer_window_level(LayerLevel::Top);
+        assert!(FLOATING_WINDOW_LEVEL < top && top < DOCK_WINDOW_LEVEL && top < MAIN_MENU_WINDOW_LEVEL);
+        let overlay = layer_window_level(LayerLevel::Overlay);
+        assert!(overlay > DOCK_WINDOW_LEVEL && overlay > MAIN_MENU_WINDOW_LEVEL);
     }
 
     #[test]
