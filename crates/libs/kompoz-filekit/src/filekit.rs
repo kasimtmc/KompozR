@@ -12,7 +12,7 @@ use crate::launcher::{directory_request, picker_request, saver_request};
 use crate::mode::{
     FileKitDialogException, FileKitDialogSettings, FileKitModeMultiple, FileKitModeSingle, SuspendPickerMode, limit,
 };
-use crate::platform_file::PlatformFile;
+use crate::platform_file::{PlatformFile, media_scanner};
 use kompoz_coroutines::current_coroutine_context;
 use kompoz_runtime::kt::throw;
 use kompoz_ui::platform::PlatformHandle;
@@ -112,6 +112,31 @@ impl FileKit {
         if let Some(download) = download {
             download(bytes, file_name);
         }
+    }
+
+    /// (stage 21) Files (paths) told to the system's media index, Android's `MediaScannerConnection.scanFile` —
+    /// what a gallery or a music player lists —, on a worker thread: each one's `content://` URI in the index, in
+    /// their order, none for one that isn't media or isn't there (a deleted file's entry removed). `PlatformFile`'s
+    /// own writes, copies, moves, renames and deletes tell it already; this is for files written otherwise (another
+    /// library's, `std::fs`). Elsewhere there is no media index to tell (the desktops' galleries read the folders):
+    /// none for each ([`is_media_scanner_available`](FileKit::is_media_scanner_available)).
+    ///
+    /// Kotlin: `FileKit.scanFiles(files: List<PlatformFile>): List<String?>`
+    pub async fn scan_files(files: Vec<PlatformFile>) -> Vec<Option<String>> {
+        let paths: Vec<String> = files.iter().map(|f| f.path()).collect();
+        let Some(scanner) = media_scanner() else { return vec![None; paths.len()] };
+        let count = paths.len();
+        let mut found = kompoz_coroutines::with_background(move || scanner(&paths)).await;
+        found.resize(count, None);
+        found
+    }
+
+    /// (stage 21) Whether this platform has a media index files are told to ([`scan_files`](FileKit::scan_files)):
+    /// Android's.
+    ///
+    /// Kotlin: `FileKit.isMediaScannerAvailable(): Boolean`
+    pub fn is_media_scanner_available() -> bool {
+        media_scanner().is_some()
     }
 }
 

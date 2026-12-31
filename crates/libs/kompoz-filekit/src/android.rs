@@ -10,7 +10,7 @@
 #![allow(unsafe_code)]
 
 use crate::file_dialog::{FileDialogDone, FileDialogRequest, FileDialogResult};
-use crate::{ContentFileInfo, ContentFiles, set_content_files};
+use crate::{ContentFileInfo, ContentFiles, set_content_files, set_media_scanner};
 use kompoz_platform_sys::android::jni::{Env, Global, JNIEnv, JObject, MethodId, jlong, jvalue, native};
 use kompoz_platform_sys::android::{VM, env, guard, log_error};
 use std::collections::HashMap;
@@ -29,6 +29,13 @@ struct Java {
     create: MethodId,
     remove: MethodId,
     persist: MethodId,
+    // (stage 21)
+    open: MethodId,
+    rename: MethodId,
+    copy: MethodId,
+    move_to: MethodId,
+    parent: MethodId,
+    scan: MethodId,
 }
 
 // SAFETY: a global reference is valid on every thread (JNI's "global references ... can be used across threads"),
@@ -58,6 +65,12 @@ pub(crate) fn load(env: &Env<'_>) {
             create: s(c"create", c"(Ljava/lang/String;Ljava/lang/String;Z)Ljava/lang/String;")?,
             remove: s(c"remove", c"(Ljava/lang/String;)Z")?,
             persist: s(c"persist", c"(Ljava/lang/String;)Ljava/lang/String;")?,
+            open: s(c"open", c"(Ljava/lang/String;Ljava/lang/String;)I")?,
+            rename: s(c"rename", c"(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;")?,
+            copy: s(c"copy", c"(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;")?,
+            move_to: s(c"move", c"(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;")?,
+            parent: s(c"parent", c"(Ljava/lang/String;)Ljava/lang/String;")?,
+            scan: s(c"scan", c"([Ljava/lang/String;)[Ljava/lang/String;")?,
             class: env.new_global(class.object())?,
         };
         let natives =
@@ -122,7 +135,48 @@ pub(crate) fn load(env: &Env<'_>) {
                 None => Err("KompozFiles isn't there".into()),
             }
         }),
+        open: Arc::new(|uri, mode| {
+            use std::os::fd::{FromRawFd, OwnedFd};
+            let fd = with_java(|env, java| {
+                let (u, m) = (env.new_string(uri)?, env.new_string(mode)?);
+                let args = [jvalue::from(u.object()), jvalue::from(m.object())];
+                env.call_static_int(java.class.object(), java.open, &args)
+            })?;
+            if fd < 0 {
+                return None;
+            }
+            // SAFETY: KompozFiles.open detached the descriptor from its ParcelFileDescriptor (`detachFd`): it is open
+            // and nobody else's, its closing ours.
+            let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+            Some(std::fs::File::from(fd))
+        }),
+        rename: Arc::new(|uri, name| two_strings(|j| j.rename, uri, name)),
+        copy: Arc::new(|uri, folder| two_strings(|j| j.copy, uri, folder)),
+        move_to: Arc::new(|uri, folder| two_strings(|j| j.move_to, uri, folder)),
+        parent: Arc::new(|uri| call_with_uri(|j| j.parent, uri, |env, folder| env.string(folder))),
     }));
+    set_media_scanner(Some(Arc::new(|paths| {
+        let found = with_java(|env, java| {
+            let list = env.new_strings(paths)?;
+            let uris = env.call_static_object(java.class.object(), java.scan, &[jvalue::from(list.object())])?;
+            env.strings(uris.object())
+        });
+        // (an empty URI: not in the index)
+        let mut found: Vec<Option<String>> =
+            found.unwrap_or_default().into_iter().map(|u| (!u.is_empty()).then_some(u)).collect();
+        found.resize(paths.len(), None);
+        found
+    })));
+}
+
+/// `KompozFiles.<method>(a, b)`'s string (none: null, or it failed).
+fn two_strings(method: fn(&Java) -> MethodId, a: &str, b: &str) -> Option<String> {
+    with_java(|env, java| {
+        let (a, b) = (env.new_string(a)?, env.new_string(b)?);
+        let args = [jvalue::from(a.object()), jvalue::from(b.object())];
+        let answer = env.call_static_object(java.class.object(), method(java), &args)?;
+        env.string(answer.object())
+    })
 }
 
 /// Detaches the thread it belongs to as that ends (one this module attached).

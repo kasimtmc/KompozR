@@ -51,7 +51,8 @@ fn lock(s: &Store) -> std::sync::MutexGuard<'_, BTreeMap<String, Entry>> {
 
 /// The store's `ContentFiles` (any thread: the web has one; the background work runs on it), telling `page`.
 pub(crate) fn content_files(store: Store, page: Arc<dyn Page>) -> ContentFiles {
-    let (s1, s2, s3, s4, s5, s6) = (store.clone(), store.clone(), store.clone(), store.clone(), store.clone(), store);
+    let (s1, s2, s3, s4, s5, s6, s7) =
+        (store.clone(), store.clone(), store.clone(), store.clone(), store.clone(), store.clone(), store);
     let (p1, p2, p3) = (page.clone(), page.clone(), page);
     ContentFiles {
         read: Arc::new(move |uri| match lock(&s1).get(uri) {
@@ -120,6 +121,13 @@ pub(crate) fn content_files(store: Store, page: Arc<dyn Page>) -> ContentFiles {
         }),
         // (the page keeps nothing past its own life)
         persist: Arc::new(|_| Err("a page keeps no file past its own life".into())),
+        // (stage 21) A picked folder's entry's folder: renamed there as copied and deleted (the page renames nothing);
+        // no file descriptors, no provider's copies or moves (read and written whole, as streams too).
+        parent: Arc::new(move |uri| {
+            let (folder, _) = uri.rsplit_once('/')?;
+            matches!(lock(&s7).get(folder), Some(Entry::Folder)).then(|| folder.to_string())
+        }),
+        ..ContentFiles::default()
     }
 }
 

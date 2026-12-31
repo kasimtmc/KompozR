@@ -2,7 +2,9 @@
 //! (file_picker_launchers_ask_the_platform_and_give_back_what_it_chose,
 //! file_picker_with_state_gives_the_files_as_they_come, filekit_dialogs_in_a_coroutine,
 //! file_dialogs_fail_where_the_platform_has_none, platform_file_tells_reads_and_writes,
-//! platform_file_reaches_content_uris_through_the_platform).
+//! platform_file_reaches_content_uris_through_the_platform; stage 21:
+//! platform_file_streams_copies_moves_and_renames_paths, platform_file_content_ops_by_provider_and_as_streams — on a
+//! media scanner and a provider of the test's).
 
 #![allow(non_snake_case)]
 
@@ -370,6 +372,7 @@ fn platform_file_reaches_content_uris_through_the_platform() {
                 Ok(())
             }
         }),
+        ..ContentFiles::default()
     }));
     let picked = PlatformFile("content://t/picked");
     assert!(picked.is_directory() && picked.name() == "picked" && picked.parent().is_none() && picked.is_absolute());
@@ -406,6 +409,335 @@ fn platform_file_reaches_content_uris_through_the_platform() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// (stage 21) A media scanner of the test's: the paths it was told, each one's URI `media://<name>` (none for a
+/// path that isn't there: its entry removed).
+fn fake_scanner() -> Arc<Mutex<Vec<String>>> {
+    let told: Arc<Mutex<Vec<String>>> = Arc::default();
+    let t = told.clone();
+    set_media_scanner(Some(Arc::new(move |paths: &[String]| {
+        t.lock().unwrap().extend(paths.iter().cloned());
+        paths
+            .iter()
+            .map(|p| {
+                let path = std::path::Path::new(p);
+                path.exists().then(|| format!("media://{}", path.file_name().unwrap().to_string_lossy()))
+            })
+            .collect()
+    })));
+    told
+}
+
+/// What the scanner was told, once the workers it is told on are done.
+fn scanned(told: &Arc<Mutex<Vec<String>>>, root: &std::path::Path) -> Vec<String> {
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while kompoz_coroutines::background_work_in_flight() > 0 && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let mut out: Vec<String> = std::mem::take(&mut *told.lock().unwrap())
+        .into_iter()
+        .map(|p| p.strip_prefix(&*root.to_string_lossy()).unwrap_or(&p).trim_start_matches('/').to_string())
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn platform_file_streams_copies_moves_and_renames_paths() {
+    use std::io::{Read, Write};
+    let root = std::env::temp_dir().join(format!("kompoz-file-ops-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let told = fake_scanner();
+    let dir = PlatformFile(root.clone());
+    // A stream written, appended to and read back.
+    let log_file = &dir / "log.txt";
+    {
+        let mut sink = log_file.sink(false);
+        sink.write_all(b"bir ").unwrap();
+    }
+    log_file.sink(true).write_all(b"iki").unwrap();
+    let mut text = String::new();
+    log_file.source().read_to_string(&mut text).unwrap();
+    assert_eq!(text, "bir iki");
+    assert!(kompoz_runtime::kt::catching(|| dir.source()).is_err()); // (a folder isn't read as a stream)
+    assert_eq!(scanned(&told, &root), ["log.txt"]);
+
+    // A large file copied as a stream, its progress told on the coroutine's thread as it goes.
+    let big = &dir / "big.bin";
+    let bytes: Vec<u8> = (0..3 * 1024 * 1024 + 17).map(|i| (i % 251) as u8).collect();
+    std::fs::write(root.join("big.bin"), &bytes).unwrap();
+    let (rule, scope) = scope_rule();
+    let steps: Rc<RefCell<Vec<(i64, i64)>>> = Rc::default();
+    let log: Log = Rc::default();
+    let ui = std::thread::current().id();
+    (&dir / "copies").create_directories();
+    let (s, l, b, d) = (steps.clone(), log.clone(), big.clone(), dir.clone());
+    scope.launch(async move {
+        let s2 = s.clone();
+        let copy = b
+            .copy_to_with_progress(&(&d / "copies"), move |copied, total| {
+                assert_eq!(std::thread::current().id(), ui);
+                s2.borrow_mut().push((copied, total));
+            })
+            .await;
+        l.borrow_mut().push(copy.name());
+        // A folder copied with all it holds, into another.
+        (&d / "tree/a/b").create_directories();
+        (&d / "tree/a/b/c.txt").write_string("c").await;
+        (&d / "tree/top.txt").write_string("top").await;
+        let tree = (&d / "tree").copy_to_with_progress(&(&d / "copies"), |_, _| {}).await;
+        let c = (&tree / "a/b/c.txt").read_string().await;
+        l.borrow_mut().push(format!("{}:{c}", tree.name()));
+        // Moved into a folder, then as another name; renamed.
+        let moved = (&d / "log.txt").move_to(&(&d / "copies")).await;
+        l.borrow_mut().push(moved.path().strip_prefix(&*d.path()).unwrap().to_string());
+        let again = moved.move_to(&(&d / "copies/log2.txt")).await;
+        let renamed = again.rename("günlük.txt").await;
+        let text = renamed.read_string().await;
+        l.borrow_mut().push(format!("{}:{text}", renamed.name()));
+        // A name taken, or not a name, throws.
+        let taken = catching_async((&d / "copies/big.bin").rename("günlük.txt")).await.is_err();
+        let bad = catching_async(renamed.rename("a/b")).await.is_err();
+        l.borrow_mut().push(format!("taken {taken}, bad {bad}"));
+        // A folder moved; the scanner asked of files directly.
+        let tree2 = (&d / "copies/tree").move_to(&(&d / "moved-tree")).await;
+        let uris = FileKit::scan_files(vec![&tree2 / "top.txt", &d / "none.txt"]).await;
+        l.borrow_mut().push(format!("{uris:?}"));
+    });
+    rule.wait_for_idle();
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    while log.borrow().len() < 6 && std::time::Instant::now() < until {
+        rule.wait_for_idle();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let sep = std::path::MAIN_SEPARATOR;
+    assert_eq!(
+        *log.borrow(),
+        [
+            "big.bin".to_string(),
+            "tree:c".into(),
+            format!("{sep}copies{sep}log.txt"),
+            "günlük.txt:bir iki".into(),
+            "taken true, bad true".into(),
+            "[Some(\"media://top.txt\"), None]".into(),
+        ]
+    );
+    let steps = steps.borrow();
+    let total = bytes.len() as i64;
+    assert!(steps.len() >= 2, "{steps:?}"); // (told as it went, not only at the end)
+    assert!(steps.windows(2).all(|w| w[0].0 <= w[1].0) && steps.iter().all(|s| s.1 == total));
+    assert_eq!(*steps.last().unwrap(), (total, total));
+    assert_eq!(std::fs::read(root.join("copies/big.bin")).unwrap(), bytes);
+    assert!(!root.join("log.txt").exists() && !root.join("copies/log2.txt").exists());
+    assert!(root.join("moved-tree/a/b/c.txt").exists() && !root.join("copies/tree").exists());
+    assert!(root.join("tree/a/b/c.txt").exists()); // (the original of the copy left)
+    let s = scanned(&told, &root);
+    for changed in ["copies/big.bin", "copies/tree", "log.txt", "copies/log.txt", "copies/günlük.txt", "moved-tree"] {
+        assert!(s.contains(&changed.replace('/', &sep.to_string())), "{changed} not scanned: {s:?}");
+    }
+    // Copied onto itself: left as it is; a folder into itself: an IOException.
+    big.copy_to(&dir);
+    assert_eq!(std::fs::read(root.join("big.bin")).unwrap(), bytes);
+    assert!(kompoz_runtime::kt::catching(|| (&dir / "tree").copy_to(&(&dir / "tree/a"))).is_err());
+    (&dir / "copies").delete(true);
+    assert!(scanned(&told, &root).contains(&"copies".to_string()));
+    set_media_scanner(None);
+    assert!(!FileKit::is_media_scanner_available());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// (stage 21) A provider of the test's: `content://<authority>/<path>` under `root/<authority>`. Authority `p`'s
+/// documents are opened by file descriptor and renamed, copied and moved by it; `q`'s by none of that (streams read and
+/// written whole, renamed as copied and deleted).
+fn fake_provider(root: &std::path::Path, done: Arc<Mutex<Vec<String>>>) -> ContentFiles {
+    let root = root.to_path_buf();
+    let at = Arc::new(move |uri: &str| -> PathBuf { root.join(&uri["content://".len()..]) });
+    let uri_of = |path: &str, name: &str| format!("{path}/{name}");
+    let provider = |uri: &str| uri["content://".len()..].split('/').next().unwrap_or("").to_string();
+    let (a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11) = (
+        at.clone(),
+        at.clone(),
+        at.clone(),
+        at.clone(),
+        at.clone(),
+        at.clone(),
+        at.clone(),
+        at.clone(),
+        at.clone(),
+        at.clone(),
+        at.clone(),
+    );
+    let (d1, d2, d3, d4) = (done.clone(), done.clone(), done.clone(), done);
+    ContentFiles {
+        read: Arc::new(move |uri| std::fs::read(a1(uri)).ok()),
+        write: Arc::new(move |uri, bytes| {
+            d4.lock().unwrap().push(format!("whole {}", &uri["content://".len()..]));
+            std::fs::write(a2(uri), bytes).is_ok()
+        }),
+        query: Arc::new(move |uri| {
+            let p = a3(uri);
+            let meta = std::fs::metadata(&p).ok()?;
+            Some(ContentFileInfo {
+                name: p.file_name().unwrap().to_string_lossy().into_owned(),
+                size: if meta.is_dir() { -1 } else { meta.len() as i64 },
+                directory: meta.is_dir(),
+                ..ContentFileInfo::default()
+            })
+        }),
+        children: Arc::new(move |uri| {
+            let mut out: Vec<(String, String)> = std::fs::read_dir(a4(uri))
+                .map(|d| {
+                    d.flatten()
+                        .map(|e| {
+                            let name = e.file_name().to_string_lossy().into_owned();
+                            (uri_of(uri, &name), name)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            out.sort();
+            out
+        }),
+        create: Arc::new(move |parent, name, directory| {
+            let p = a5(parent).join(name);
+            if directory {
+                std::fs::create_dir_all(&p).ok()?
+            } else {
+                std::fs::write(&p, "").ok()?
+            }
+            Some(uri_of(parent, name))
+        }),
+        remove: Arc::new(move |uri| {
+            let p = a6(uri);
+            if p.is_dir() { std::fs::remove_dir_all(p).is_ok() } else { std::fs::remove_file(p).is_ok() }
+        }),
+        persist: Arc::new(|_| Ok(())),
+        open: Arc::new(move |uri, mode| {
+            if provider(uri) != "p" {
+                return None;
+            }
+            let p = a7(uri);
+            match mode {
+                "r" => std::fs::File::open(p).ok(),
+                "wt" => std::fs::File::create(p).ok(),
+                "wa" => std::fs::OpenOptions::new().append(true).open(p).ok(),
+                _ => None,
+            }
+        }),
+        rename: Arc::new(move |uri, name| {
+            if provider(uri) != "p" {
+                return None;
+            }
+            d1.lock().unwrap().push(format!("rename {}", &uri["content://".len()..]));
+            let p = a8(uri);
+            std::fs::rename(&p, p.with_file_name(name)).ok()?;
+            Some(uri_of(uri.rsplit_once('/').unwrap().0, name))
+        }),
+        copy: Arc::new(move |uri, folder| {
+            if provider(uri) != "p" {
+                return None;
+            }
+            d2.lock().unwrap().push(format!("copy {}", &uri["content://".len()..]));
+            let (from, name) = (a9(uri), uri.rsplit('/').next().unwrap().to_string());
+            std::fs::copy(from, a9(folder).join(&name)).ok()?;
+            Some(uri_of(folder, &name))
+        }),
+        move_to: Arc::new(move |uri, folder| {
+            if provider(uri) != "p" {
+                return None;
+            }
+            d3.lock().unwrap().push(format!("move {}", &uri["content://".len()..]));
+            let name = uri.rsplit('/').next().unwrap().to_string();
+            std::fs::rename(a10(uri), a10(folder).join(&name)).ok()?;
+            Some(uri_of(folder, &name))
+        }),
+        parent: Arc::new(move |uri| {
+            let (folder, _) = uri.rsplit_once('/')?;
+            a11(folder).is_dir().then(|| folder.to_string())
+        }),
+    }
+}
+
+fn platform_file_content_ops_by_provider_and_as_streams() {
+    use std::io::{Read, Write};
+    let root = std::env::temp_dir().join(format!("kompoz-content-ops-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    for dir in ["p/tree/in", "p/tree/out", "q/tree"] {
+        std::fs::create_dir_all(root.join(dir)).unwrap();
+    }
+    std::fs::write(root.join("p/tree/in/a.txt"), "aaa").unwrap();
+    let done: Arc<Mutex<Vec<String>>> = Arc::default();
+    set_content_files(Some(fake_provider(&root, done.clone())));
+    let take = || std::mem::take(&mut *done.lock().unwrap());
+    let (p, q) = (PlatformFile("content://p/tree"), PlatformFile("content://q/tree"));
+    // Streams: by file descriptor (p's), whole (q's: written as the sink is dropped).
+    let mut text = String::new();
+    (&p / "in/a.txt").source().read_to_string(&mut text).unwrap();
+    assert_eq!(text, "aaa");
+    (&p / "in/a.txt").sink(true).write_all(b"+").unwrap();
+    {
+        let mut sink = (&q / "new.txt").sink(false); // (made in the folder first)
+        sink.write_all(b"q").unwrap();
+        sink.write_all(b"q").unwrap();
+        assert!(sink.file().path().ends_with("q/tree/new.txt"));
+    }
+    assert_eq!(std::fs::read_to_string(root.join("p/tree/in/a.txt")).unwrap(), "aaa+");
+    assert_eq!(std::fs::read_to_string(root.join("q/tree/new.txt")).unwrap(), "qq");
+    assert_eq!(take(), ["whole q/tree/new.txt"]);
+    let (rule, scope) = scope_rule();
+    let log: Log = Rc::default();
+    let (l, p2, q2) = (log.clone(), p.clone(), q.clone());
+    scope.launch(async move {
+        // One provider's: copied, moved and renamed by it.
+        let copy = (&p2 / "in/a.txt").copy_to_with_progress(&(&p2 / "out"), |_, _| {}).await;
+        (&p2 / "in/sub").create_directories();
+        let moved = copy.move_to(&(&p2 / "in/sub")).await; // (into a folder made in it)
+        let renamed = moved.rename("b.txt").await;
+        l.borrow_mut().push(renamed.path());
+        // Across providers: as streams; renamed on q's as copied and deleted.
+        let across = renamed.copy_to_with_progress(&q2, |_, _| {}).await;
+        let back = across.rename("c.txt").await;
+        let text = back.read_string().await;
+        l.borrow_mut().push(format!("{} {text}", back.path()));
+        let gone = catching_async(across.read_bytes()).await.is_err();
+        l.borrow_mut().push(format!("old name gone: {gone}"));
+        // A folder copied out of a provider to a path, with what it holds.
+        let out = PlatformFile(root_path_of(&p2).join("copied"));
+        let tree = (&p2 / "in").copy_to_with_progress(&out, |_, _| {}).await;
+        l.borrow_mut().push(format!("{:?}", tree.list().iter().map(|f| f.name()).collect::<Vec<_>>()));
+    });
+    rule.wait_for_idle();
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    while log.borrow().len() < 4 && std::time::Instant::now() < until {
+        rule.wait_for_idle();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(
+        *log.borrow(),
+        ["content://p/tree/in/sub/b.txt", "content://q/tree/c.txt aaa+", "old name gone: true", "[\"a.txt\", \"sub\"]"]
+    );
+    assert_eq!(
+        take(),
+        [
+            "copy p/tree/in/a.txt",
+            "move p/tree/out/a.txt",
+            "rename p/tree/in/sub/a.txt",
+            "whole q/tree/b.txt",
+            "whole q/tree/c.txt"
+        ]
+    );
+    assert!(root.join("p/copied/sub/b.txt").exists() && root.join("p/copied/a.txt").exists());
+    set_content_files(None);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The folder a fake provider's files are under (the test's root), from one of them.
+fn root_path_of(file: &PlatformFile) -> PathBuf {
+    let rel = &file.path()["content://".len()..];
+    std::env::temp_dir()
+        .join(format!("kompoz-content-ops-test-{}", std::process::id()))
+        .join(rel.split('/').next().unwrap())
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -421,6 +753,8 @@ fn main() {
             "platform_file_reaches_content_uris_through_the_platform",
             platform_file_reaches_content_uris_through_the_platform,
         ),
+        ("platform_file_streams_copies_moves_and_renames_paths", platform_file_streams_copies_moves_and_renames_paths),
+        ("platform_file_content_ops_by_provider_and_as_streams", platform_file_content_ops_by_provider_and_as_streams),
     ];
     kompoz_test_runner::run(tests);
 }
