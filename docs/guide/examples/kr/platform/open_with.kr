@@ -1,0 +1,50 @@
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.open.with.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file's "Open with" list: the apps the system has for it (the default first), the file opened with the one
+// pressed, the system's own chooser where it has one, and the app pressed last made the default for its type.
+@Kompozable
+fun OpenWithList(file: String) {
+    val scope = rememberCoroutineScope()
+    var apps by remember { mutableStateOf(listOf<AppInfo>()) }
+    var chosen by remember { mutableStateOf<AppInfo?>(null) }
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(file) {
+        val found = appsFor(file)
+        apps = found.getOrNull() ?: listOf()
+        if (found.isFailure) status = "No apps: ${found.exceptionOrNull()}"
+    }
+    Column {
+        for (app in apps) {
+            Button(onClick = {
+                chosen = app
+                scope.launch {
+                    val opened = openWith(app.id, listOf(file))
+                    status = if (opened.isSuccess) "Opened with ${app.name}" else "Not opened: ${opened.exceptionOrNull()}"
+                }
+            }) { Text(if (app.isDefault) "${app.name} (default)" else app.name) }
+        }
+        if (isOpenWithAvailable(OpenWithFeature.ChooseApp)) {
+            Button(onClick = {
+                scope.launch { if (chooseAppFor(file).isFailure) status = "No other app chosen" }
+            }) { Text("Another app…") }
+        }
+        val app = chosen
+        if (app != null && !app.isDefault && isOpenWithAvailable(OpenWithFeature.SetDefault)) {
+            Button(onClick = {
+                scope.launch {
+                    val made = setDefaultApp(app.id, mimeTypeOf(file))
+                    if (made.isSuccess) apps = appsFor(file).getOrNull() ?: apps
+                    status = if (made.isSuccess) "${app.name} opens these now" else "Not made default"
+                }
+            }) { Text("Always use ${app.name}") }
+        }
+        Text(status)
+    }
+}

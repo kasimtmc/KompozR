@@ -5,6 +5,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### kompoz-open-with: "Open with" — the apps for a file, opening with one, the system's chooser, make default (stage 21, s21-openwith)
+
+- A new library (the umbrella's `open-with`): `apps_for(path)` / `apps_for_mime_type(mime)` (Kotlin's `appsFor`,
+  `appsForMimeType`) give the apps that open a file or a type as `AppInfo`s (id, name, `AppIcon`, `is_default`), the
+  default first; `open_with(app_id, paths)` opens files with one, `choose_app_for(path)` shows the system's own
+  chooser, `set_default_app(app_id, mime)` makes an app the default; `is_open_with_available(OpenWithFeature)` says
+  which of the four this platform does. Each suspends on a thread of its own and gives a `Result` of `OpenWithError`.
+- Linux: the `.desktop` files and `mimeapps.list` of every XDG location (the desktop's own lists, `Default`,
+  `Added`, `Removed` associations, MIME parents and aliases through kompoz-mime's shared MIME database), entries
+  hidden, `NoDisplay`, `OnlyShowIn` / `NotShowIn` and `TryExec` honoured, names localized; started from their `Exec`
+  line (quoting, escapes, every field code), `Path` and `Terminal`, or over D-Bus where `DBusActivatable`; made default
+  in the user's `mimeapps.list` as GLib does. Sandboxed (Flatpak, Snap): the portal's OpenURI `OpenFile` with `ask`.
+  The `.desktop` reader and the associations are public (`desktop_entry`, `mimeapps`, `linux::DesktopApps`).
+- Windows: `SHAssocEnumHandlers` (recommended handlers, their icons' pixels), `IAssocHandler::Invoke`,
+  `SHOpenWithDialog`. macOS: NSWorkspace (`URLsForApplicationsToOpenURL`, `openURLs:withApplicationAtURL:`,
+  `setDefaultApplicationAtURL:toOpenContentType:`) and an open panel of the apps. Android: `queryIntentActivities`
+  of `ACTION_VIEW`, the chosen activity started with the file's `KompozFileProvider` URI and read permission (several
+  through `ClipData`), `Intent.createChooser`.
+- D-Bus (kompoz-platform-sys): file descriptors passed with messages (`NEGOTIATE_UNIX_FD`, `SCM_RIGHTS`):
+  `Connection::passes_fds`, `send_with_fds`, `call_with_fds`, `take_fds`.
+
 ### kompoz-mime: the desktop's shared MIME database on Linux (stage 21, s21-openwith)
 
 - The `shared-mime-info` feature (the umbrella's `mime-shared-mime-info`; Linux, no dependency, nothing on the

@@ -1751,6 +1751,34 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default; it has no panels) and has its size back as it floats again; no
   key does it there by itself (F11 is the app's, as on a desktop: a script's `key F11` reaches the app's handling).
 
+## Open with (kompoz-open-with)
+
+- Make default: Linux alone writes it (the user's `mimeapps.list`, as GLib's `set_as_default_for_type`). Windows
+  guards its defaults (the UserChoice hash: an app may only open the Settings page) and Android lets no app set
+  another's, so both answer `SetDefault` unavailable; macOS asks the system (`setDefaultApplicationAtURL`, macOS 12+),
+  which may show its own confirmation.
+- Icons: Linux gives an icon theme's name (`AppIcon.Named`) or an image file as the `.desktop` file has it; looking
+  the name up in the icon theme is the app's (a theme lookup is a separate item of the plan). Windows, macOS and
+  Android give pixels (Windows the large shell icon, macOS 128 px, Android 192 px).
+- The system's chooser has no parent window: the portal's is asked with no parent, Windows' `SHOpenWithDialog`
+  without an owner, macOS's open panel runs app-modal; it isn't attached to the app's window as a sheet.
+- macOS has no "open with" dialog of its own: its chooser is an open panel of the Applications folder, the chosen
+  app opening the file. Android's chooser (`Intent.createChooser`) answers as soon as it is shown: whether the user
+  picked an app isn't told (`chooseAppFor` gives success).
+- Sandboxed on Linux (Flatpak, Snap): the desktop's apps aren't visible, so `AppsFor`, `OpenWith` and `SetDefault`
+  are unavailable and the portal's OpenURI chooser (`ask`, the file passed as a descriptor) is all there is; it needs
+  a portal of version 3 or later.
+- Linux starts an app from its `Exec` line itself (field codes, `TryExec`, `Path`, `Terminal` through the first
+  terminal found: `xdg-terminal-exec`, `$TERMINAL`, Konsole, GNOME Terminal, Ptyxis, Xfce's, xterm) or over D-Bus
+  (`DBusActivatable`); no startup notification or activation token is passed, so a Wayland compositor may not raise
+  the app's window.
+- Android: several files open through `ClipData` (`ACTION_SEND_MULTIPLE` isn't used: "open" stays `ACTION_VIEW`);
+  apps that only take one get the first. An app sees only the apps its manifest's queries allow (the library declares
+  viewing any type). Run on a phone: not yet; the Kotlin side was compiled by CI only.
+- Windows, macOS and Android were compiled here (cross clippy) and not run by hand; the Linux backend ran on a desktop
+  of the tests' own (XDG folders of a temporary directory, a D-Bus of the test's, a portal of the test's).
+- The web has none of it (`isOpenWithAvailable` false for every feature).
+
 ## Window backdrops
 
 `Window(backdrop = …)` is KompozR's own (Compose for Desktop has none). It needs a `transparent` window; an opaque

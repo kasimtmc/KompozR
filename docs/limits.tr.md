@@ -1845,6 +1845,35 @@ Android telefon).
   varsayılanı 1920x1080; panelleri yoktur) ve yeniden serbest kalınca kendi boyutuna döner; orada bunu kendiliğinden
   yapan bir tuş yoktur (F11 masaüstündeki gibi uygulamanındır: bir betiğin `key F11`'i uygulamanın işleyişine ulaşır).
 
+## Birlikte aç (kompoz-open-with)
+
+- Varsayılan yapmak: bunu yalnızca Linux yazar (kullanıcının `mimeapps.list`'i, GLib'in `set_as_default_for_type`'ı
+  gibi). Windows varsayılanlarını korur (UserChoice özeti: bir uygulama yalnızca Ayarlar sayfasını açabilir), Android
+  hiçbir uygulamanın başkasınınkini ayarlamasına izin vermez; ikisi de `SetDefault`'u yok sayar. macOS sisteme sorar
+  (`setDefaultApplicationAtURL`, macOS 12+), sistem kendi onayını gösterebilir.
+- Simgeler: Linux `.desktop` dosyasında ne varsa onu verir, bir simge temasındaki adı (`AppIcon.Named`) ya da bir resim
+  dosyası; adı simge temasında aramak uygulamanındır (tema araması planın ayrı bir maddesidir). Windows, macOS ve
+  Android piksel verir (Windows kabuğun büyük simgesi, macOS 128 px, Android 192 px).
+- Sistemin seçicisinin üst penceresi yoktur: portala üst pencere verilmeden sorulur, Windows'un `SHOpenWithDialog`'u
+  sahipsiz açılır, macOS'un açma paneli uygulama kipinde çalışır; uygulamanın penceresine bir sayfa olarak bağlanmaz.
+- macOS'un kendi "birlikte aç" penceresi yoktur: seçicisi Uygulamalar klasöründe açılan bir paneldir, seçilen uygulama
+  dosyayı açar. Android'in seçicisi (`Intent.createChooser`) gösterildiği anda yanıtlar: kullanıcının bir uygulama
+  seçip seçmediği bildirilmez (`chooseAppFor` başarı verir).
+- Linux'ta korumalı alanda (Flatpak, Snap): masaüstünün uygulamaları görünmez; `AppsFor`, `OpenWith` ve `SetDefault`
+  yoktur, tek şey portalın OpenURI seçicisidir (`ask`, dosya bir tanımlayıcı olarak geçirilir); 3 ya da sonraki
+  sürümden bir portal ister.
+- Linux bir uygulamayı `Exec` satırından kendisi başlatır (alan kodları, `TryExec`, `Path`, `Terminal` bulunan ilk
+  uçbirimle: `xdg-terminal-exec`, `$TERMINAL`, Konsole, GNOME Terminal, Ptyxis, Xfce'ninki, xterm) ya da D-Bus
+  üzerinden (`DBusActivatable`); başlangıç bildirimi ya da etkinleştirme belirteci geçirilmez, bu yüzden bir Wayland
+  bileşimcisi uygulamanın penceresini öne getirmeyebilir.
+- Android: birden çok dosya `ClipData` ile açılır (`ACTION_SEND_MULTIPLE` kullanılmaz: "açmak" `ACTION_VIEW` kalır);
+  yalnızca bir dosya alan uygulamalar ilkini alır. Bir uygulama yalnızca manifestinin sorgularının izin verdiği
+  uygulamaları görür (kütüphane her türü görüntülemeyi bildirir). Telefonda çalıştırılmadı; Kotlin tarafını yalnızca
+  CI derledi.
+- Windows, macOS ve Android burada derlendi (çapraz clippy), elle çalıştırılmadı; Linux arka ucu testlerin kendi
+  masaüstünde çalıştı (geçici bir klasörün XDG klasörleri, testin kendi D-Bus'ı, testin kendi portalı).
+- Web'de bunların hiçbiri yoktur (`isOpenWithAvailable` her özellik için false).
+
 ## Pencere arka planları
 
 `Window(backdrop = …)` KompozR'ın kendisinindir (Compose for Desktop'ta yoktur). `transparent` bir pencere ister;

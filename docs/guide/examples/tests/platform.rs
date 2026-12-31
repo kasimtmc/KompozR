@@ -65,6 +65,7 @@ mod kotlin {
     kompoz_file!("kr/platform/mpv.kr");
     kompoz_file!("kr/platform/desktop_services.kr");
     kompoz_file!("kr/platform/open_app.kr");
+    kompoz_file!("kr/platform/open_with.kr");
 }
 
 #[path = "../rs/platform/audio_spectrum.rs"]
@@ -115,6 +116,8 @@ mod night_mode;
 mod notifications;
 #[path = "../rs/platform/open_app.rs"]
 mod open_app;
+#[path = "../rs/platform/open_with.rs"]
+mod open_with;
 #[path = "../rs/platform/pdf_pages.rs"]
 mod pdf_pages;
 #[path = "../rs/platform/permissions.rs"]
@@ -1780,6 +1783,95 @@ fn open_app_rust() {
     show_in_gallery(false);
 }
 
+/// The system's apps for a file, as a backend of the test's answers: a viewer the default, a painter beside it.
+#[derive(Default)]
+struct OpenWithApps {
+    default: std::sync::Mutex<String>,
+    opened: std::sync::Mutex<Vec<(String, Vec<std::path::PathBuf>)>>,
+    chooser: std::sync::atomic::AtomicBool,
+}
+
+impl kompoz::open_with::OpenWithBackend for OpenWithApps {
+    fn is_available(&self, _: OpenWithFeature) -> bool {
+        true
+    }
+    fn apps_for(&self, path: Option<&std::path::Path>, mime_type: &str) -> Result<Vec<AppInfo>, OpenWithError> {
+        assert!(path.is_some_and(|p| p.is_absolute()));
+        assert_eq!(mime_type, "image/png");
+        let default = self.default.lock().unwrap().clone();
+        let app =
+            |id: &str, name: &str| AppInfo { id: id.into(), name: name.into(), icon: None, is_default: id == default };
+        let mut apps = vec![app("org.example.Viewer", "Viewer"), app("org.example.Painter", "Painter")];
+        apps.sort_by_key(|a| !a.is_default);
+        Ok(apps)
+    }
+    fn open_with(&self, app_id: &str, paths: &[std::path::PathBuf], _: &[String]) -> Result<(), OpenWithError> {
+        self.opened.lock().unwrap().push((app_id.to_string(), paths.to_vec()));
+        Ok(())
+    }
+    fn choose_app_for(&self, _: &std::path::Path, _: &str) -> Result<(), OpenWithError> {
+        self.chooser.store(true, std::sync::atomic::Ordering::SeqCst);
+        Err(OpenWithError::Cancelled)
+    }
+    fn set_default_app(&self, app_id: &str, mime_type: &str) -> Result<(), OpenWithError> {
+        assert_eq!(mime_type, "image/png");
+        *self.default.lock().unwrap() = app_id.to_string();
+        Ok(())
+    }
+}
+
+fn open_with_list(kotlin: bool) {
+    let apps = std::sync::Arc::new(OpenWithApps::default());
+    *apps.default.lock().unwrap() = "org.example.Viewer".to_string();
+    kompoz::open_with::set_open_with_backend(Some(apps.clone()));
+    let dir = std::env::temp_dir().join(format!("kompozr-guide-open-with-{}-{kotlin}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("cat.png");
+    std::fs::write(&file, b"\x89PNG\r\n\x1a\n").unwrap();
+    let path = file.to_string_lossy().into_owned();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if kotlin {
+            kotlin::OpenWithList(path.clone());
+        } else {
+            open_with::OpenWithList(path.clone());
+        }
+    }));
+    let shows = |text: &str| {
+        for _ in 0..5 {
+            let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == text))
+            }));
+            if waited.is_ok() {
+                return;
+            }
+        }
+        panic!("{text:?} isn't shown; drawn: {:?}", rule.drawn_texts());
+    };
+    shows("Viewer (default)");
+    shows("Painter");
+    rule.on_node_with_text("Painter").perform_click();
+    shows("Opened with Painter");
+    assert_eq!(*apps.opened.lock().unwrap(), [("org.example.Painter".to_string(), vec![file.clone()])]);
+    rule.on_node_with_text("Always use Painter").perform_click();
+    shows("Painter opens these now");
+    shows("Painter (default)");
+    assert_eq!(*apps.default.lock().unwrap(), "org.example.Painter");
+    // (the system's chooser closed without a choice)
+    rule.on_node_with_text("Another app…").perform_click();
+    shows("No other app chosen");
+    assert!(apps.chooser.load(std::sync::atomic::Ordering::SeqCst), "the system's chooser shown");
+    drop(rule);
+    kompoz::open_with::set_open_with_backend(None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn open_with_kotlin() {
+    open_with_list(true);
+}
+fn open_with_rust() {
+    open_with_list(false);
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -1857,4 +1949,6 @@ guide_examples::checks!(
     desktop_services_rust,
     open_app_kotlin,
     open_app_rust,
+    open_with_kotlin,
+    open_with_rust,
 );

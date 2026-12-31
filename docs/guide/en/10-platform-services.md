@@ -4043,3 +4043,168 @@ pub fn ShowInGallery(send: impl Fn() + Clone + 'static) {
 
 Rust's names: `open_app` (any `AsRef<str>`), `OpenAppResult` (`Failed(String)`). A platform of your own answers it
 with `ShellBackend::open_app` (`Unsupported` where it doesn't).
+
+## Open with
+
+The `kompoz-open-with` library (feature `open-with`) is a file's "Open with" menu as the system has it.
+`appsFor(path)` suspends until the system answers with the apps that open the file — each an `AppInfo`: its `id`
+(what the calls below take), `name` (in the user's language), `icon` (`AppIcon.Named` an icon theme's name,
+`AppIcon.File` an image file, `AppIcon.Pixels` RGBA pixels) and `isDefault` —, the default first; the type is the
+file's (`mimeTypeOf(path)`: on Linux the desktop's shared MIME database, its contents deciding). `appsForMimeType(mime)`
+is the same for a type, without a file. `openWith(appId, paths)` opens files with one of them (several at once where
+the app takes several), `chooseAppFor(path)` shows the system's own "choose another app" dialog, which opens the file
+with the app the user picks (`OpenWithError.Cancelled` if none is), and `setDefaultApp(appId, mime)` makes an app the
+one files of a type open with. Each gives a `Result`: `OpenWithError.NotFound` (the file isn't there), `NoSuchApp`,
+`Unsupported`, `Failed` with the system's words.
+
+Not every system does all four: `isOpenWithAvailable(OpenWithFeature.ChooseApp)` (`AppsFor`, `OpenWith`, `ChooseApp`,
+`SetDefault`) says whether this one does, so a menu shows only what works. On Linux the apps are the desktop's
+`.desktop` files and `mimeapps.list` associations (every XDG location, the desktop's own lists first, as GIO reads
+them), started from their `Exec` lines (or over D-Bus where they are D-Bus activatable); a sandboxed app (Flatpak,
+Snap) sees no apps and has the portal's chooser alone. Windows lists the shell's handlers and shows its "Open with"
+dialog, macOS asks NSWorkspace (its chooser an open panel of the Applications folder), Android lists the activities
+that view the file and shows its chooser (the file given as a `content://` URI the app may read); Windows and Android
+don't let an app make itself or another the default (`SetDefault` unavailable). The web has none of them.
+
+<!-- example: kr/platform/open_with.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.open.with.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file's "Open with" list: the apps the system has for it (the default first), the file opened with the one
+// pressed, the system's own chooser where it has one, and the app pressed last made the default for its type.
+@Kompozable
+fun OpenWithList(file: String) {
+    val scope = rememberCoroutineScope()
+    var apps by remember { mutableStateOf(listOf<AppInfo>()) }
+    var chosen by remember { mutableStateOf<AppInfo?>(null) }
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(file) {
+        val found = appsFor(file)
+        apps = found.getOrNull() ?: listOf()
+        if (found.isFailure) status = "No apps: ${found.exceptionOrNull()}"
+    }
+    Column {
+        for (app in apps) {
+            Button(onClick = {
+                chosen = app
+                scope.launch {
+                    val opened = openWith(app.id, listOf(file))
+                    status = if (opened.isSuccess) "Opened with ${app.name}" else "Not opened: ${opened.exceptionOrNull()}"
+                }
+            }) { Text(if (app.isDefault) "${app.name} (default)" else app.name) }
+        }
+        if (isOpenWithAvailable(OpenWithFeature.ChooseApp)) {
+            Button(onClick = {
+                scope.launch { if (chooseAppFor(file).isFailure) status = "No other app chosen" }
+            }) { Text("Another app…") }
+        }
+        val app = chosen
+        if (app != null && !app.isDefault && isOpenWithAvailable(OpenWithFeature.SetDefault)) {
+            Button(onClick = {
+                scope.launch {
+                    val made = setDefaultApp(app.id, mimeTypeOf(file))
+                    if (made.isSuccess) apps = appsFor(file).getOrNull() ?: apps
+                    status = if (made.isSuccess) "${app.name} opens these now" else "Not made default"
+                }
+            }) { Text("Always use ${app.name}") }
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/open_with.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file's "Open with" list: the apps the system has for it (the default first), the file opened with the one
+// pressed, the system's own chooser where it has one, and the app pressed last made the default for its type.
+#[kompozable]
+pub fn OpenWithList(file: String) {
+    let scope = remember_coroutine_scope();
+    let mut apps = remember(mutable_state_of(Vec::<AppInfo>::new()));
+    let mut chosen = remember(mutable_state_of(None::<AppInfo>));
+    let mut status = remember(mutable_state_of(String::new()));
+    LaunchedEffect(file.clone(), {
+        match apps_for(&file).await {
+            Ok(found) => apps = found,
+            Err(e) => {
+                apps = Vec::new();
+                status = format!("No apps: {e}");
+            }
+        }
+    });
+    Column(
+        content = {
+            for app in apps.clone() {
+                Button(
+                    on_click = {
+                        chosen = Some(app.clone());
+                        let (app, file) = (app.clone(), file.clone());
+                        scope.launch({
+                            status = match open_with(&app.id, [&file]).await {
+                                Ok(()) => format!("Opened with {}", app.name),
+                                Err(e) => format!("Not opened: {e}"),
+                            };
+                        });
+                    },
+                    content = {
+                        Text(if app.is_default { format!("{} (default)", app.name) } else { app.name.clone() });
+                    },
+                );
+            }
+            if is_open_with_available(OpenWithFeature::ChooseApp) {
+                Button(
+                    on_click = {
+                        let file = file.clone();
+                        scope.launch({
+                            if choose_app_for(&file).await.is_err() {
+                                status = "No other app chosen".to_string();
+                            }
+                        });
+                    },
+                    content = { Text("Another app…") },
+                );
+            }
+            if let Some(app) = chosen.clone()
+                && !app.is_default
+                && is_open_with_available(OpenWithFeature::SetDefault)
+            {
+                Button(
+                    on_click = {
+                        let (app, file) = (app.clone(), file.clone());
+                        scope.launch({
+                            let made = set_default_app(&app.id, mime_type_of(&file)).await;
+                            if made.is_ok()
+                                && let Ok(found) = apps_for(&file).await
+                            {
+                                apps = found;
+                            }
+                            status = match made {
+                                Ok(()) => format!("{} opens these now", app.name),
+                                Err(_) => "Not made default".to_string(),
+                            };
+                        });
+                    },
+                    content = { Text(format!("Always use {}", app.name)) },
+                );
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Rust's names: `apps_for` (any `Into<PathBuf>`), `apps_for_mime_type`, `open_with(app_id, paths)` (any iterable of
+paths), `choose_app_for`, `set_default_app`, `mime_type_of` (any `AsRef<Path>`), `is_open_with_available`,
+`AppInfo`, `AppIcon`, `OpenWithFeature`, `OpenWithError`. A platform of your own (or a test) answers them with an
+`OpenWithBackend` given to `kompoz::open_with::set_open_with_backend`; Linux's backend is public too
+(`open_with::linux::DesktopApps`, with the `desktop_entry` and `mimeapps` readers), for a launcher or file manager of
+your own.
