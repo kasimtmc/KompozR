@@ -4,11 +4,34 @@
 //! the platform's input, its windows' objects made by the test itself (no buffers, no GPU).
 
 use super::ffi::{Connection, Interface};
+use super::generated::WlSurface;
+use super::{Role, WaylandPlatform, Window};
 use std::io::{Read, Write};
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+
+/// The window of `role` on `surface`, made by the test (no buffers, nothing committed).
+pub(super) fn window_of(p: &WaylandPlatform, surface: WlSurface, role: Role) -> Window {
+    Window {
+        icon: None,
+        appmenu: None,
+        edges: Default::default(),
+        input_shape: None,
+        frame_callback: None,
+        inhibitor: None,
+        exported: None,
+        imported: None,
+        blur: None,
+        blur_applied: None,
+        role,
+        viewport: None,
+        _fractional: None,
+        commits: super::ffi::CommitGate::new(&p.connection, &surface),
+        surface: std::rc::Rc::new(surface),
+    }
+}
 
 /// A request read: the object's id, the opcode, its arguments' words (a string: its length, then its bytes in words).
 #[derive(Clone, Debug, PartialEq, Eq)]

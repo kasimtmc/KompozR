@@ -28,6 +28,14 @@ use std::time::Duration;
 /// The double click time where the desktop says none (GTK's, GSettings', Qt's and KDE's default), ms.
 pub const DEFAULT_DOUBLE_CLICK_MS: u32 = 400;
 
+/// The shortest double click time a desktop is taken at, ms: GNOME's and KDE's settings go no lower; a shorter one
+/// (a value misread, or written by hand) would leave no double click at all — as none told, the next source's or
+/// the default.
+pub const MIN_DOUBLE_CLICK_MS: u32 = 100;
+
+/// The longest double click time a desktop is taken at, ms (a longer one is this).
+pub const MAX_DOUBLE_CLICK_MS: u32 = 5000;
+
 /// The mouse's settings a desktop gives (none: it doesn't say). Lengths in the desktop's logical px (a dp at
 /// scale 1); blink times a whole blink, on and off, as GTK and Qt give them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -67,13 +75,16 @@ impl PointerSettings {
 
     /// What the desktop gives, from its sources: on KDE (`kde`) kdeglobals' (`kdeglobals`: none where the file
     /// couldn't be read), Qt's defaults for a key not there; elsewhere (and on a KDE whose kdeglobals can't be read)
-    /// the XSETTINGS manager's (`xsettings`, X11), then GSettings' through the portal (`portal`).
+    /// the XSETTINGS manager's (`xsettings`, X11), then GSettings' through the portal (`portal`). A double click time
+    /// under [`MIN_DOUBLE_CLICK_MS`] is taken as none told (the next source's).
     pub fn of_desktop(
         kde: bool,
         kdeglobals: Option<PointerSettings>,
         xsettings: Option<PointerSettings>,
         portal: PointerSettings,
     ) -> PointerSettings {
+        let (kdeglobals, xsettings, portal) =
+            (kdeglobals.map(PointerSettings::usable), xsettings.map(PointerSettings::usable), portal.usable());
         match kdeglobals {
             Some(k) if kde => k.or(PointerSettings::KDE_DEFAULTS),
             _ => {
@@ -83,12 +94,18 @@ impl PointerSettings {
         }
     }
 
+    /// These without a double click time too short to be one (under [`MIN_DOUBLE_CLICK_MS`]: as none told).
+    pub fn usable(self) -> PointerSettings {
+        PointerSettings { double_click_ms: self.double_click_ms.filter(|&ms| ms >= MIN_DOUBLE_CLICK_MS), ..self }
+    }
+
     /// The view configuration at `scale` px per dp: the double tap's timeout the double click time (400 ms where
-    /// none is told), its area the double click distance each way, the touch slop the drag threshold, the cursor's
-    /// blink half a blink (none where it doesn't blink); the rest Compose's at that density.
+    /// none is told, or one too short; at most [`MAX_DOUBLE_CLICK_MS`]), its area the double click distance each way,
+    /// the touch slop the drag threshold, the cursor's blink half a blink (none where it doesn't blink); the rest
+    /// Compose's at that density.
     pub fn view_configuration(&self, scale: f32) -> ViewConfiguration {
         let base = ViewConfiguration::for_density(Density::new(scale.max(0.1), 1.0));
-        let ms = self.double_click_ms.unwrap_or(DEFAULT_DOUBLE_CLICK_MS).clamp(1, 5000);
+        let ms = self.usable().double_click_ms.unwrap_or(DEFAULT_DOUBLE_CLICK_MS).min(MAX_DOUBLE_CLICK_MS);
         let double_tap = Duration::from_millis(u64::from(ms));
         let px = |v: u32| v as f32 * scale;
         ViewConfiguration {
@@ -505,8 +522,31 @@ mod tests {
         assert_eq!(c.long_press_timeout, ViewConfiguration::default().long_press_timeout);
         let off = PointerSettings { cursor_blink: Some(false), cursor_blink_ms: Some(1200), ..Default::default() };
         assert_eq!(off.view_configuration(1.0).cursor_blink_interval, None);
-        let short = PointerSettings { double_click_ms: Some(20), ..Default::default() };
-        assert_eq!(short.view_configuration(1.0).double_tap_min_time, Duration::from_millis(20));
+        // Too short to be a double click time (a value misread): the default; too long: at most 5 s.
+        for ms in [1, 20, 99] {
+            let short = PointerSettings { double_click_ms: Some(ms), ..Default::default() }.view_configuration(1.0);
+            assert_eq!((short.double_tap_timeout_millis(), short.double_tap_min_time_millis()), (400, 40), "{ms} ms");
+        }
+        let shortest = PointerSettings { double_click_ms: Some(100), ..Default::default() }.view_configuration(1.0);
+        assert_eq!(shortest.double_tap_timeout_millis(), 100);
+        let long = PointerSettings { double_click_ms: Some(60_000), ..Default::default() };
+        assert_eq!(long.view_configuration(1.0).double_tap_timeout_millis(), 5000);
+    }
+
+    /// (stage 20) The Yurt desktop (`XDG_CURRENT_DESKTOP=Yurt`: cosmic-comp, no kdeglobals, no XSETTINGS on
+    /// Wayland, GSettings through xdg-desktop-portal-gtk): not KDE, GSettings' double click time; one too short in a
+    /// source (a misread value) the next one's, the default where none is left.
+    #[test]
+    fn yurt_takes_gsettings_and_leaves_out_a_double_click_time_too_short() {
+        assert!(!kde_desktop("Yurt"));
+        let gsettings = PointerSettings { double_click_ms: Some(400), drag_threshold: Some(8), ..Default::default() };
+        let s = PointerSettings::of_desktop(kde_desktop("Yurt"), None, None, gsettings);
+        assert_eq!(s.view_configuration(1.0).double_tap_timeout_millis(), 400);
+        let tiny = PointerSettings { double_click_ms: Some(4), ..Default::default() };
+        let s = PointerSettings::of_desktop(false, None, Some(tiny), gsettings);
+        assert_eq!(s.double_click_ms, Some(400), "XSETTINGS' 4 ms left out: GSettings'");
+        let s = PointerSettings::of_desktop(false, None, None, tiny);
+        assert_eq!((s.double_click_ms, s.view_configuration(1.0).double_tap_timeout_millis()), (None, 400));
     }
 
     #[test]

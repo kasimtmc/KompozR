@@ -24,6 +24,13 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
 - Giriş yöntemleri (text-input-v3, XIM) gerçek bir fcitx5 ya da IBus ile elle denenmedi.
 - Gerçek bir pencerede elle denenmeyenler: kaydırma çubuklarının üstünde durma ve onları sürükleme, menülerde klavyeyle
   dolaşma, ölçekleri farklı ekranlar arasında sürükleme simgeleri, X11'de dokunarak sürükleme.
+- (aşama 20) Faresi ana makineninkinin aktarılmışı olan bir sanal makinede (QEMU'nun GTK penceresi `virtio-tablet` ya
+  da `usb-tablet` ile; bir uzak masaüstü de öyle) ana makinedeki dokunmatik yüzeyin dokunarak tıklamayla çift
+  dokunuşu bir tıklamadır, üçüncü dokunuş çift tıklama olur: ana makinenin libinput'u ilk dokunuşun bırakılışını
+  bekletir ve ikinci basılışı hemen arkasından gönderir, konuk sistem de onlara vardıkları anın zamanını verir;
+  ikinci basılış Compose'un 40 ms'lik çift dokunma alt süresinin altında kalır (dokunuşların kendi zamanları konuğun
+  bileşikçisine varmadan kaybolur). Farenin çift tıklaması, dokunmatik yüzeyin basılarak tıklanması ve konuğa
+  doğrudan verilen bir dokunmatik yüzey (QEMU'nun `virtio-input-host-pci`'ı) çift tıklamadır.
 
 ## Linux (Wayland)
 

@@ -764,6 +764,94 @@ impl WaylandPlatform {
 mod tests {
     use super::*;
 
+    /// (stage 20) The pointer's buttons on a compositor of the test's own: at the compositor's times where its clock
+    /// runs (a press and release read at once, 80 ms apart by theirs); as read where it doesn't — every event timed
+    /// alike, or timed 0 (a double click's clicks then as far apart as they came, not at one time with the second
+    /// press under the double tap's minimum time).
+    #[test]
+    fn the_pointers_buttons_at_the_compositors_times_or_as_read() {
+        use super::super::fake_compositor::{Arg, FakeCompositor, request_opcode, window_of};
+        if !super::super::ffi::available() || crate::linux::xkb::Context::new().is_err() {
+            return; // (no libwayland-client or libxkbcommon here)
+        }
+        let (mut fake, connection) = FakeCompositor::new(&[
+            (&WL_COMPOSITOR_INTERFACE, 6),
+            (&WL_SHM_INTERFACE, 1),
+            (&XDG_WM_BASE_INTERFACE, 6),
+            (&WL_SUBCOMPOSITOR_INTERFACE, 1),
+            (&WL_SEAT_INTERFACE, 8),
+            (&WP_CURSOR_SHAPE_MANAGER_V1_INTERFACE, 1),
+        ]);
+        let mut p = WaylandPlatform::connect_with(connection).expect("connected to the fake compositor");
+        let g = &p.globals;
+        let surface = g.compositor.as_ref().unwrap().create_surface().unwrap();
+        let xdg_surface = g.wm_base.as_ref().unwrap().get_xdg_surface(&surface).unwrap();
+        let toplevel = xdg_surface.get_toplevel().unwrap();
+        let role = super::super::Role::Toplevel { decoration: None, toplevel, xdg_surface };
+        p.win.window = Some(window_of(&p, surface, role));
+        p.roundtrip().unwrap();
+        let compositor = fake.bound(&WL_COMPOSITOR_INTERFACE);
+        let surface = fake.made_by(compositor, request_opcode(&WL_COMPOSITOR_INTERFACE, "create_surface"), 0);
+        let seat = fake.bound(&WL_SEAT_INTERFACE);
+        fake.send(seat, &WL_SEAT_INTERFACE, "capabilities", &[Arg::Uint(WlSeatCapability::POINTER.0)]);
+        p.roundtrip().unwrap();
+        p.roundtrip().unwrap(); // (the pointer it asked for, seen)
+        let pointer = fake.made_by(seat, request_opcode(&WL_SEAT_INTERFACE, "get_pointer"), 0);
+        let events = &WL_POINTER_INTERFACE;
+        fake.send(pointer, events, "enter", &[Arg::Uint(1), Arg::Uint(surface), Arg::Fixed(20.0), Arg::Fixed(20.0)]);
+        fake.send(pointer, events, "frame", &[]);
+        p.roundtrip().unwrap();
+        // A motion read at once: where the compositor's clock is placed.
+        fake.send(pointer, events, "motion", &[Arg::Uint(49_800), Arg::Fixed(21.0), Arg::Fixed(20.0)]);
+        fake.send(pointer, events, "frame", &[]);
+        p.roundtrip().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(280));
+        let mut serial = 1;
+        // Button events (pressed or not) the compositor timed as given, sent together and read now: the times the app
+        // is given for them.
+        let mut buttons = |p: &mut WaylandPlatform, sent: &[(bool, u32)]| {
+            for &(pressed, time) in sent {
+                serial += 1;
+                let state = if pressed { WlPointerButtonState::PRESSED } else { WlPointerButtonState::RELEASED };
+                let args = [Arg::Uint(serial), Arg::Uint(time), Arg::Uint(0x110), Arg::Uint(state.0)];
+                fake.send(pointer, events, "button", &args);
+                fake.send(pointer, events, "frame", &[]);
+            }
+            p.win.events.clear();
+            p.roundtrip().unwrap();
+            let times: Vec<i64> = p
+                .win
+                .events
+                .iter()
+                .filter_map(|e| match *e {
+                    Event::MouseDown { time, .. } | Event::MouseUp { time, .. } => Some(time),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(times.len(), sent.len(), "{:?}", p.win.events);
+            times
+        };
+        let sleep = |ms| std::thread::sleep(std::time::Duration::from_millis(ms));
+        const MS: i64 = 1_000_000;
+        // The compositor's clock running: a press and its release read together 200 ms after their own times, as far
+        // apart as their own times.
+        let click = buttons(&mut p, &[(true, 50_000), (false, 50_080)]);
+        assert_eq!(click[1] - click[0], 80 * MS, "read together, 80 ms apart by the compositor's clock");
+        // Its clock not moving (every event timed alike), or every event timed 0: as far apart as they came.
+        for time in [60_000, 0] {
+            let press = buttons(&mut p, &[(true, time)])[0];
+            sleep(80);
+            let release = buttons(&mut p, &[(false, time)])[0];
+            sleep(250);
+            let second = buttons(&mut p, &[(true, time)])[0];
+            assert!(release - press >= 80 * MS && second - release >= 250 * MS, "timed {time}");
+            buttons(&mut p, &[(false, time)]);
+            sleep(60);
+        }
+        drop(p);
+        drop(fake);
+    }
+
     #[test]
     fn buttons_are_evdevs() {
         assert_eq!(mouse_button(0x110), Some(MouseButton::Left));

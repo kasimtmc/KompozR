@@ -680,6 +680,15 @@ mod linux {
         assert_eq!(desktop.view_configuration(1.0).double_tap_timeout_millis(), 480);
         assert!(desktop.set_xsettings(None));
         assert_eq!(desktop.view_configuration(1.0).double_tap_timeout_millis(), 550);
+        // (GSettings alone, as on the Yurt desktop) A double click time too short to be one (a value misread): as
+        // none told, the desktops' 400 ms.
+        portal.set("org.gnome.desktop.peripherals.mouse", "double-click", Value::Int32(30));
+        assert!(wait_for(TIMEOUT, || {
+            let _ = desktop.take_events();
+            desktop.pointer().double_click_ms.is_none()
+        }));
+        assert_eq!(desktop.view_configuration(1.0).double_tap_timeout_millis(), 400);
+        let _ = desktop.take_events();
         // The accent alone.
         portal.set("org.freedesktop.appearance", "accent-color", rgb(0.0, 0.0, 1.0));
         let mut events = Vec::new();
