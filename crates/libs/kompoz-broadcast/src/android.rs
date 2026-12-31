@@ -11,24 +11,24 @@
 //! against the same bytes). A bundle's values are KompozR's [`Bundle`]'s; a list of mixed values isn't sent (see
 //! docs/limits.md).
 //!
-//! An intent: its action, data string and package (strings), its flags (`i32`), its categories (a count, the
-//! strings), its extras (a bundle). A filter: its priority (`i32`), its actions, categories and data schemes (each a
-//! count and the strings). A delivery (Java to Rust): whether the broadcast is ordered and the initial sticky one
+//! An intent and a filter are kompoz-intent's records ([`wire`](kompoz_intent::wire): an intent's action, data,
+//! type, package, component, flags, categories and extras; a filter's priority, actions, categories, data schemes and
+//! types), whose Kotlin half KompozIntentWire (kompoz-intent's module) KompozBroadcastWire builds on. A delivery (Java to Rust): whether the broadcast is ordered and the initial sticky one
 //! (two bytes), its result so far — its code (`i32`), data (a string), extras (a bundle) —, the intent. A result
 //! (Rust to Java): its code, data, extras, whether it aborted the broadcast (a byte).
 
 #![cfg_attr(target_os = "android", allow(unsafe_code))]
 
-use crate::intent::{Intent, IntentData, IntentFilterData};
 use crate::receiver::BroadcastResult;
+use kompoz_intent::wire;
+use kompoz_intent::{Intent, IntentData, IntentFilterData};
 use kompoz_lifecycle::Bundle;
 use kompoz_platform_sys::bundle_wire::{WireReader, WireWriter};
-use kompoz_runtime::SavedValue;
-use std::sync::Arc;
 
 // ---- Writing ----
 
-/// The format's writer with this crate's records: a bundle (KompozR's), a filter, a result.
+/// The format's writer with this crate's records: a bundle (KompozR's), a filter, a result; an intent and a filter
+/// as kompoz-intent's [`wire`](kompoz_intent::wire) writes them.
 #[derive(Default)]
 pub(crate) struct Writer(pub(crate) WireWriter);
 
@@ -38,28 +38,17 @@ impl Writer {
     }
 
     pub(crate) fn bundle(&mut self, b: Option<&Bundle>) {
-        match b {
-            None => self.0.bundle(None),
-            Some(b) => self.0.bundle(b.to_saved_value().as_map()),
-        }
+        wire::write_bundle(&mut self.0, b);
     }
 
     // (the tests': Java writes the intents)
     #[cfg(test)]
     pub(crate) fn intent(&mut self, i: &IntentData) {
-        self.0.string(i.action.as_deref());
-        self.0.string(i.data.as_deref());
-        self.0.string(i.package.as_deref());
-        self.0.i32(i.flags);
-        self.0.strings(&i.categories);
-        self.bundle(i.extras.as_ref());
+        wire::write_intent(&mut self.0, i);
     }
 
     pub(crate) fn filter(&mut self, f: &IntentFilterData) {
-        self.0.i32(f.priority);
-        self.0.strings(&f.actions);
-        self.0.strings(&f.categories);
-        self.0.strings(&f.schemes);
+        wire::write_filter(&mut self.0, f);
     }
 
     pub(crate) fn result(&mut self, r: &BroadcastResult) {
@@ -81,29 +70,17 @@ impl<'a> Reader<'a> {
     }
 
     pub(crate) fn bundle(&mut self) -> Option<Option<Bundle>> {
-        Some(self.0.bundle()?.map(|m| Bundle::from_saved_value(&SavedValue::Map(Arc::new(m)))))
+        wire::read_bundle(&mut self.0)
     }
 
     pub(crate) fn intent(&mut self) -> Option<IntentData> {
-        Some(IntentData {
-            action: self.0.string()?,
-            data: self.0.string()?,
-            package: self.0.string()?,
-            flags: self.0.i32()?,
-            categories: self.0.strings()?,
-            extras: self.bundle()?,
-        })
+        wire::read_intent(&mut self.0)
     }
 
     // (the tests': Rust writes the filters and Java reads the results)
     #[cfg(test)]
     pub(crate) fn filter(&mut self) -> Option<IntentFilterData> {
-        Some(IntentFilterData {
-            priority: self.0.i32()?,
-            actions: self.0.strings()?,
-            categories: self.0.strings()?,
-            schemes: self.0.strings()?,
-        })
+        wire::read_filter(&mut self.0)
     }
 
     #[cfg(test)]
@@ -168,8 +145,8 @@ pub(crate) use java::load;
 #[cfg(target_os = "android")]
 mod java {
     use super::{Reader, Writer};
-    use crate::intent::{Intent, IntentFilterData};
     use crate::receiver::PlatformBroadcastReceivers;
+    use kompoz_intent::{Intent, IntentFilterData};
     use kompoz_platform_sys::android::jni::{Env, Global, JNIEnv, JObject, MethodId, jlong, jvalue, native};
     use kompoz_platform_sys::android::{env, guard, log_error, thread_env};
     use std::ffi::c_void;
@@ -265,6 +242,7 @@ mod tests {
     use super::*;
     use kompoz_lifecycle::{BundleGetters, BundleSetters};
     use kompoz_platform_sys::bundle_wire::tag::{BOOL, INT, STRING_LIST};
+    use kompoz_runtime::SavedValue;
 
     /// The bytes of the sample both halves of the format are tested with (KompozBroadcastWireTest's `SAMPLE` holds
     /// the same): a result — code -1, data "ok", extras { "count": 2, "ok": true, "uris": ["file:///a"] }, not aborted.
@@ -368,7 +346,9 @@ mod tests {
         let intent = IntentData {
             action: Some("com.plyg.airlink.action.FLUNG".into()),
             data: Some("file:///sdcard/a.txt".into()),
+            mime_type: Some("text/plain".into()),
             package: None,
+            component: Some(kompoz_intent::ComponentName::new("com.plyg.raf", ".Main")),
             categories: vec!["android.intent.category.DEFAULT".into()],
             flags: 0x10,
             extras: Some(extras),
@@ -386,6 +366,7 @@ mod tests {
             actions: vec!["a".into(), "b".into()],
             categories: vec!["c".into()],
             schemes: vec!["file".into()],
+            types: vec!["text/*".into()],
             priority: -3,
         };
         let mut w = Writer::default();

@@ -1,0 +1,373 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_intent's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_intent
+item	ACTION_DIAL	ACTION_DIAL	Constant	intent	Intent		None	&'static str	
+item	ACTION_EDIT	ACTION_EDIT	Constant	intent	Intent		None	&'static str	
+item	ACTION_MAIN	ACTION_MAIN	Constant	intent	Intent		None	&'static str	
+item	ACTION_SEND	ACTION_SEND	Constant	intent	Intent		None	&'static str	
+item	ACTION_SENDTO	ACTION_SENDTO	Constant	intent	Intent		None	&'static str	
+item	ACTION_VIEW	ACTION_VIEW	Constant	intent	Intent		None	&'static str	
+item	ACTION_WEB_SEARCH	ACTION_WEB_SEARCH	Constant	intent	Intent		None	&'static str	
+item	CATEGORY_BROWSABLE	CATEGORY_BROWSABLE	Constant	intent	Intent		None	&'static str	
+item	CATEGORY_DEFAULT	CATEGORY_DEFAULT	Constant	intent	Intent		None	&'static str	
+item	CATEGORY_HOME	CATEGORY_HOME	Constant	intent	Intent		None	&'static str	
+item	CATEGORY_LAUNCHER	CATEGORY_LAUNCHER	Constant	intent	Intent		None	&'static str	
+item	Chooser	Chooser	Variant	activities	IntentResolution		None	IntentResolution	
+item	ComponentName	new	Function	intent	ComponentName		None	ComponentName	
+param	package_name	pkg	impl Into<String>	none		0
+param	class_name	cls	impl Into<String>	none		0
+item	ComponentName.unflattenFromString	unflatten_from_string	Function	intent	ComponentName		None	Option<ComponentName>	
+param	text	str	&str	none		0
+item	EXTRA_EMAIL	EXTRA_EMAIL	Constant	intent	Intent		None	&'static str	
+item	EXTRA_SUBJECT	EXTRA_SUBJECT	Constant	intent	Intent		None	&'static str	
+item	EXTRA_TEXT	EXTRA_TEXT	Constant	intent	Intent		None	&'static str	
+item	EXTRA_TITLE	EXTRA_TITLE	Constant	intent	Intent		None	&'static str	
+item	FLAG_ACTIVITY_CLEAR_TASK	FLAG_ACTIVITY_CLEAR_TASK	Constant	intent	Intent		None	i32	
+item	FLAG_ACTIVITY_CLEAR_TOP	FLAG_ACTIVITY_CLEAR_TOP	Constant	intent	Intent		None	i32	
+item	FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS	FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS	Constant	intent	Intent		None	i32	
+item	FLAG_ACTIVITY_MULTIPLE_TASK	FLAG_ACTIVITY_MULTIPLE_TASK	Constant	intent	Intent		None	i32	
+item	FLAG_ACTIVITY_NEW_TASK	FLAG_ACTIVITY_NEW_TASK	Constant	intent	Intent		None	i32	
+item	FLAG_ACTIVITY_NO_HISTORY	FLAG_ACTIVITY_NO_HISTORY	Constant	intent	Intent		None	i32	
+item	FLAG_ACTIVITY_REQUIRE_DEFAULT	FLAG_ACTIVITY_REQUIRE_DEFAULT	Constant	intent	Intent		None	i32	
+item	FLAG_ACTIVITY_REQUIRE_NON_BROWSER	FLAG_ACTIVITY_REQUIRE_NON_BROWSER	Constant	intent	Intent		None	i32	
+item	FLAG_ACTIVITY_SINGLE_TOP	FLAG_ACTIVITY_SINGLE_TOP	Constant	intent	Intent		None	i32	
+item	FLAG_GRANT_READ_URI_PERMISSION	FLAG_GRANT_READ_URI_PERMISSION	Constant	intent	Intent		None	i32	
+item	FLAG_GRANT_WRITE_URI_PERMISSION	FLAG_GRANT_WRITE_URI_PERMISSION	Constant	intent	Intent		None	i32	
+item	Failed	Failed	Variant	activities	StartActivityResult		None	StartActivityResult	
+param	0	0	String	none		0
+item	FakeActivities	new	Function	fake	FakeActivities		None	Arc<FakeActivities>	
+item	FakeActivity	new	Function	fake	FakeActivity		None	FakeActivity	
+param	component	component	ComponentName	none		0
+param	label	label	&str	none		0
+param	filters	filters	Vec<IntentFilterData>	none		0
+item	Intent	new	Function	intent	Intent		None	Intent	
+item	Intent	with_action	Function	intent	Intent		None	Intent	
+param	action	action	Option<&str>	none		0
+item	Intent	with_action_and_data	Function	intent	Intent		None	Intent	
+param	action	action	Option<&str>	none		0
+param	uri	uri	Option<&str>	none		0
+item	IntentFilter	new	Function	intent	IntentFilter		None	IntentFilter	
+item	IntentFilter	with_action	Function	intent	IntentFilter		None	IntentFilter	
+param	action	action	&str	none		0
+item	NoActivity	NoActivity	Variant	activities	StartActivityResult		None	StartActivityResult	
+item	None	None	Variant	activities	IntentResolution		None	IntentResolution	
+item	Package	Package	Variant	activities	IntentResolution		None	IntentResolution	
+param	0	0	ComponentName	none		0
+item	Started	Started	Variant	activities	StartActivityResult		None	StartActivityResult	
+item	Unsupported	Unsupported	Variant	activities	StartActivityResult		None	StartActivityResult	
+item	action	action	Method	intent	Intent		Ref	Option<String>	
+field	action	action	intent	IntentData	Option<String>
+field	actions	actions	intent	IntentFilterData	Vec<String>
+item	activitiesBackend	activities_backend	Function	activities			None	Option<Arc<dyn PlatformActivities>>	
+item	addAction	add_action	Method	intent	IntentFilter		Ref	()	
+param	action	action	&str	none		0
+item	addCategory	add_category	Method	intent	Intent		Ref	Intent	
+param	category	category	&str	none		0
+item	addCategory	add_category	Method	intent	IntentFilter		Ref	()	
+param	category	category	&str	none		0
+item	addDataScheme	add_data_scheme	Method	intent	IntentFilter		Ref	()	
+param	scheme	scheme	&str	none		0
+item	addDataType	add_data_type	Method	intent	IntentFilter		Ref	()	
+param	mime_type	mimeType	&str	none		0
+item	addFlags	add_flags	Method	intent	Intent		Ref	Intent	
+param	flags	flags	i32	none		0
+item	categories	categories	Method	intent	Intent		Ref	Option<Vec<String>>	
+field	categories	categories	intent	IntentData	Vec<String>
+field	categories	categories	intent	IntentFilterData	Vec<String>
+item	className	class_name	Method	intent	ComponentName		Ref	String	
+item	component	component	Property	activities	ResolvedActivity		Ref	ComponentName	
+field	component	component	fake	FakeActivity	ComponentName
+item	component	component	Method	intent	Intent		Ref	Option<ComponentName>	
+field	component	component	intent	IntentData	Option<ComponentName>
+item	countActions	count_actions	Method	intent	IntentFilter		Ref	i32	
+item	countCategories	count_categories	Method	intent	IntentFilter		Ref	i32	
+item	countDataSchemes	count_data_schemes	Method	intent	IntentFilter		Ref	i32	
+item	countDataTypes	count_data_types	Method	intent	IntentFilter		Ref	i32	
+field	data	data	intent	IntentData	Option<String>
+item	dataString	data_string	Method	intent	Intent		Ref	Option<String>	
+field	exported	exported	fake	FakeActivity	bool
+item	extras	extras	Method	intent	Intent		Ref	Option<Bundle>	
+field	extras	extras	intent	IntentData	Option<Bundle>
+field	filters	filters	fake	FakeActivity	Vec<IntentFilterData>
+item	flags	flags	Method	intent	Intent		Ref	i32	
+field	flags	flags	intent	IntentData	i32
+item	flattenToShortString	flatten_to_short_string	Method	intent	ComponentName		Ref	String	
+item	flattenToString	flatten_to_string	Method	intent	ComponentName		Ref	String	
+item	forComponent	for_component	Function	intent	Intent		None	Intent	
+param	component	component	ComponentName	none		0
+item	fromData	from_data	Function	intent	Intent		None	Intent	
+param	data	data	IntentData	none		0
+item	fromData	from_data	Function	intent	IntentFilter		None	IntentFilter	
+param	data	data	IntentFilterData	none		0
+item	getAction	get_action	Method	intent	IntentFilter		Ref	String	
+param	index	index	i32	none		0
+item	getBooleanExtra	get_boolean_extra	Method	intent	Intent		Ref	bool	
+param	name	name	&str	none		0
+param	default_value	defaultValue	bool	none		0
+item	getBundleExtra	get_bundle_extra	Method	intent	Intent		Ref	Option<Bundle>	
+param	name	name	&str	none		0
+item	getDoubleExtra	get_double_extra	Method	intent	Intent		Ref	f64	
+param	name	name	&str	none		0
+param	default_value	defaultValue	f64	none		0
+item	getFloatExtra	get_float_extra	Method	intent	Intent		Ref	f32	
+param	name	name	&str	none		0
+param	default_value	defaultValue	f32	none		0
+item	getIntExtra	get_int_extra	Method	intent	Intent		Ref	i32	
+param	name	name	&str	none		0
+param	default_value	defaultValue	i32	none		0
+item	getLongExtra	get_long_extra	Method	intent	Intent		Ref	i64	
+param	name	name	&str	none		0
+param	default_value	defaultValue	i64	none		0
+item	getPackage	get_package	Method	intent	Intent		Ref	Option<String>	
+item	getStringArrayExtra	get_string_array_extra	Method	intent	Intent		Ref	Option<Vec<String>>	
+param	name	name	&str	none		0
+item	getStringArrayListExtra	get_string_array_list_extra	Method	intent	Intent		Ref	Option<Vec<String>>	
+param	name	name	&str	none		0
+item	getStringExtra	get_string_extra	Method	intent	Intent		Ref	Option<String>	
+param	name	name	&str	none		0
+item	getType	get_type	Method	intent	Intent		Ref	Option<String>	
+item	hasAction	has_action	Method	intent	IntentFilter		Ref	bool	
+param	action	action	&str	none		0
+item	hasCategory	has_category	Method	intent	Intent		Ref	bool	
+param	category	category	&str	none		0
+item	hasCategory	has_category	Method	intent	IntentFilter		Ref	bool	
+param	category	category	&str	none		0
+item	hasDataScheme	has_data_scheme	Method	intent	IntentFilter		Ref	bool	
+param	scheme	scheme	&str	none		0
+item	hasDataType	has_data_type	Method	intent	IntentFilter		Ref	bool	
+param	mime_type	mimeType	&str	none		0
+item	hasExtra	has_extra	Method	intent	Intent		Ref	bool	
+param	name	name	&str	none		0
+item	install	install	Method	fake	FakeActivities		Ref	()	
+param	activity	activity	FakeActivity	none		0
+item	intentBytes	intent_bytes	Function	wire			None	Vec<u8>	REACHABLE
+param	i	i	&IntentData	none		0
+item	isDefault	is_default	Property	activities	ResolvedActivity		Ref	bool	
+field	isDefault	is_default	fake	FakeActivity	bool
+item	isStartActivityAvailable	is_start_activity_available	Function	activities			None	bool	
+item	label	label	Property	activities	ResolvedActivity		Ref	String	
+field	label	label	fake	FakeActivity	String
+item	matchAction	match_action	Method	intent	IntentFilter		Ref	bool	
+param	action	action	Option<&str>	none		0
+item	matches	matches	Method	intent	IntentFilter		Ref	bool	
+param	intent	intent	&Intent	none		0
+item	matches	matches	Method	intent	IntentFilterData		Ref	bool	
+param	intent	intent	&IntentData	none		0
+field	mimeType	mime_type	intent	IntentData	Option<String>
+field	package	package	intent	IntentData	Option<String>
+item	packageName	package_name	Method	intent	ComponentName		Ref	String	
+item	priority	priority	Method	intent	IntentFilter		Ref	i32	
+field	priority	priority	intent	IntentFilterData	i32
+item	putExtra	put_extra	Method	intent	Intent		Ref	Intent	
+param	name	name	&str	none		0
+param	value	value	impl IntentExtra	none		0
+item	putExtras	put_extras	Method	intent	Intent		Ref	Intent	
+param	extras	extras	&Bundle	none		0
+item	putIn	put_in	Method	intent		IntentExtra	Value	()	
+param	extras	extras	&Bundle	none		0
+param	name	name	&str	none		0
+item	putStringArrayListExtra	put_string_array_list_extra	Method	intent	Intent		Ref	Intent	
+param	name	name	&str	none		0
+param	value	value	Option<Vec<String>>	none		0
+item	putStringExtra	put_string_extra	Method	intent	Intent		Ref	Intent	
+param	name	name	&str	none		0
+param	value	value	Option<String>	none		0
+item	queryIntentActivities	query_intent_activities	Function	activities			None	Vec<ResolvedActivity>	
+param	intent	intent	&Intent	none		0
+item	queryIntentActivities	query_intent_activities	Method	activities		PlatformActivities	Ref	Vec<ResolvedActivity>	
+param	intent	intent	&IntentData	none		0
+item	readBundle	read_bundle	Function	wire			None	Option<Option<Bundle>>	REACHABLE
+param	r	r	&mut WireReader<'_>	none		0
+item	readFilter	read_filter	Function	wire			None	Option<IntentFilterData>	REACHABLE
+param	r	r	&mut WireReader<'_>	none		0
+item	readIntent	read_intent	Function	wire			None	Option<IntentData>	REACHABLE
+param	r	r	&mut WireReader<'_>	none		0
+item	readResolution	read_resolution	Function	wire			None	Option<(IntentResolution, Vec<ResolvedActivity>)>	REACHABLE
+param	bytes	bytes	&[u8]	none		0
+item	removeCategory	remove_category	Method	intent	Intent		Ref	()	
+param	category	category	&str	none		0
+item	removeExtra	remove_extra	Method	intent	Intent		Ref	()	
+param	name	name	&str	none		0
+item	removeFlags	remove_flags	Method	intent	Intent		Ref	()	
+param	flags	flags	i32	none		0
+item	resolutionBytes	resolution_bytes	Function	wire			None	Vec<u8>	REACHABLE
+param	resolution	resolution	&IntentResolution	none		0
+param	activities	activities	&[ResolvedActivity]	none		0
+item	resolveActivity	resolve_activity	Function	activities			None	IntentResolution	
+param	intent	intent	&Intent	none		0
+item	resolveActivity	resolve_activity	Method	activities		PlatformActivities	Ref	IntentResolution	
+param	intent	intent	&IntentData	none		0
+item	scheme	scheme	Method	intent	Intent		Ref	Option<String>	
+field	schemes	schemes	intent	IntentFilterData	Vec<String>
+item	setAction	set_action	Method	intent	Intent		Ref	Intent	
+param	action	action	Option<String>	none		0
+item	setActivitiesBackend	set_activities_backend	Function	activities			None	()	
+param	backend	backend	Option<Arc<dyn PlatformActivities>>	none		0
+item	setClassName	set_class_name	Method	intent	Intent		Ref	Intent	
+param	package_name	packageName	&str	none		0
+param	class_name	className	&str	none		0
+item	setComponent	set_component	Method	intent	Intent		Ref	Intent	
+param	component	component	Option<ComponentName>	none		0
+item	setDataAndType	set_data_and_type	Method	intent	Intent		Ref	Intent	
+param	uri	uri	Option<String>	none		0
+param	mime_type	mimeType	Option<String>	none		0
+item	setDataString	set_data_string	Method	intent	Intent		Ref	Intent	
+param	uri	uri	Option<String>	none		0
+item	setFlags	set_flags	Method	intent	Intent		Ref	Intent	
+param	flags	flags	i32	none		0
+item	setPackage	set_package	Method	intent	Intent		Ref	Intent	
+param	package	package	Option<String>	none		0
+item	setPriority	set_priority	Method	intent	IntentFilter		Ref	()	
+param	priority	priority	i32	none		0
+item	setType	set_type	Method	intent	Intent		Ref	Intent	
+param	mime_type	mimeType	Option<String>	none		0
+item	shortClassName	short_class_name	Method	intent	ComponentName		Ref	String	
+item	startActivity	start_activity	Function	activities			None	StartActivityResult	
+param	intent	intent	&Intent	none		0
+item	startActivity	start_activity	Method	activities		ContextActivities	Ref	StartActivityResult	
+param	intent	intent	&Intent	none		0
+item	startActivity	start_activity	Method	activities		PlatformActivities	Ref	StartActivityResult	
+param	intent	intent	&IntentData	none		0
+item	started	started	Method	fake	FakeActivities		Ref	Vec<Intent>	
+item	toData	to_data	Method	intent	Intent		Ref	IntentData	
+item	toData	to_data	Method	intent	IntentFilter		Ref	IntentFilterData	
+field	types	types	intent	IntentFilterData	Vec<String>
+item	uninstall	uninstall	Method	fake	FakeActivities		Ref	()	
+param	package_name	packageName	&str	none		0
+field	visible	visible	fake	FakeActivity	bool
+item	writeBundle	write_bundle	Function	wire			None	()	REACHABLE
+param	w	w	&mut WireWriter	none		0
+param	b	b	Option<&Bundle>	none		0
+item	writeFilter	write_filter	Function	wire			None	()	REACHABLE
+param	w	w	&mut WireWriter	none		0
+param	f	f	&IntentFilterData	none		0
+item	writeIntent	write_intent	Function	wire			None	()	REACHABLE
+param	w	w	&mut WireWriter	none		0
+param	i	i	&IntentData	none		0
+deref	AndroidActivities	PlatformActivities
+deref	Bundle	IntentExtra
+deref	Context	ContextActivities
+deref	FakeActivities	PlatformActivities
+deref	String	IntentExtra
+deref	bool	IntentExtra
+deref	f64	IntentExtra
+deref	i32	IntentExtra
+deref	i64	IntentExtra
+type	IntentResolution	IntentResolution
+type	StartActivityResult	StartActivityResult
+type	android.content.ComponentName	ComponentName
+type	android.content.Intent	Intent
+type	android.content.IntentFilter	IntentFilter
+thread-safe	PlatformActivities
+package	ComponentName
+package	ContextActivities
+package	FakeActivities
+package	FakeActivity
+package	Intent
+package	IntentData
+package	IntentExtra
+package	IntentFilter
+package	IntentFilterData
+package	IntentResolution
+package	PlatformActivities
+package	ResolvedActivity
+package	StartActivityResult
+package	action
+package	activitiesBackend
+package	addAction
+package	addCategory
+package	addDataScheme
+package	addDataType
+package	addFlags
+package	android
+package	categories
+package	className
+package	component
+package	countActions
+package	countCategories
+package	countDataSchemes
+package	countDataTypes
+package	dataAndType
+package	dataString
+package	extras
+package	flags
+package	flattenToShortString
+package	flattenToString
+package	getAction
+package	getBooleanExtra
+package	getBundleExtra
+package	getDoubleExtra
+package	getFloatExtra
+package	getIntExtra
+package	getLongExtra
+package	getPackage
+package	getStringArrayExtra
+package	getStringArrayListExtra
+package	getStringExtra
+package	getType
+package	hasAction
+package	hasCategory
+package	hasDataScheme
+package	hasDataType
+package	hasExtra
+package	install
+package	intentBytes
+package	isStartActivityAvailable
+package	matchAction
+package	matches
+package	package
+package	packageName
+package	priority
+package	putExtra
+package	putExtras
+package	putIn
+package	putStringArrayListExtra
+package	putStringExtra
+package	queryIntentActivities
+package	readBundle
+package	readFilter
+package	readIntent
+package	readResolution
+package	removeCategory
+package	removeExtra
+package	removeFlags
+package	resolutionBytes
+package	resolveActivity
+package	scheme
+package	setAction
+package	setActivitiesBackend
+package	setClassName
+package	setComponent
+package	setDataAndType
+package	setDataString
+package	setFlags
+package	setPackage
+package	setPriority
+package	setType
+package	shortClassName
+package	startActivity
+package	started
+package	toData
+package	type
+package	uninstall
+package	writeBundle
+package	writeFilter
+package	writeIntent
+outside	FakeActivities	
+outside	FakeActivity	
+outside	IntentData	
+outside	IntentExtra	
+outside	IntentFilterData	
+outside	PlatformActivities	
+outside	activities_backend	
+outside	intent_bytes	wire
+outside	read_bundle	wire
+outside	read_filter	wire
+outside	read_intent	wire
+outside	read_resolution	wire
+outside	resolution_bytes	wire
+outside	set_activities_backend	
+outside	write_bundle	wire
+outside	write_filter	wire
+outside	write_intent	wire

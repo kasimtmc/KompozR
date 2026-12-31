@@ -1,0 +1,41 @@
+// Samples of kompoz-intent: another app's activity started by an intent, the apps that take one listed.
+package dev.kompozr.intent.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.intent.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(startActivity)
+@Kompozable
+fun StartActivitySample() {
+    val intent = remember { Intent(Intent.ACTION_VIEW, "geo:0,0?q=Galata+Kulesi") }
+    val apps = remember(intent) { queryIntentActivities(intent) }
+    var status by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isStartActivityAvailable() && resolveActivity(intent) != IntentResolution.None) {
+            Button(onClick = {
+                status = when (val started = startActivity(intent)) {
+                    StartActivityResult.Started -> ""
+                    StartActivityResult.NoActivity -> "No maps app"
+                    else -> "The map didn't open: $started"
+                }
+            }) { Text("Show on the map") }
+        }
+        for (app in apps) Text(if (app.isDefault) "${app.label} (default)" else app.label)
+        Text(status)
+    }
+}
+
+@Sample(Intent)
+@Kompozable
+fun SendTextSample() {
+    val context = LocalContext.current
+    val text = "Meet at six"
+    Button(onClick = {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+            .putExtra("com.example.extra.COUNT", 3)
+        context.startActivity(send)
+    }) { Text("Send") }
+}

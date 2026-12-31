@@ -332,6 +332,9 @@ pub use kompoz_open_with as open_with;
 // (Android's broadcast receivers)
 #[cfg(feature = "broadcast")]
 pub use kompoz_broadcast as broadcast;
+// (stage 21: Android's intents, another app's activity started or resolved)
+#[cfg(feature = "intent")]
+pub use kompoz_intent as intent;
 // (the authentication prompt)
 #[cfg(feature = "authentication")]
 pub use kompoz_authentication as authentication;
@@ -426,6 +429,8 @@ kompoz_platform::link_libraries!(kompoz_storage_volumes);
 kompoz_platform::link_libraries!(kompoz_open_with);
 #[cfg(feature = "broadcast")]
 kompoz_platform::link_libraries!(kompoz_broadcast);
+#[cfg(feature = "intent")]
+kompoz_platform::link_libraries!(kompoz_intent);
 #[cfg(feature = "authentication")]
 kompoz_platform::link_libraries!(kompoz_authentication);
 #[cfg(feature = "haptics")]
@@ -949,8 +954,13 @@ pub mod prelude {
     // (stage 20: Android's broadcast receivers, an ordered broadcast answered while the screen is resumed)
     #[cfg(feature = "broadcast")]
     pub use kompoz_broadcast::{
-        BroadcastReceiver, BroadcastReceiverCallbacks, ContextCompat, ContextReceivers, Handler, Intent, IntentFilter,
-        Looper,
+        BroadcastReceiver, BroadcastReceiverCallbacks, ContextCompat, ContextReceivers, Handler, Looper,
+    };
+    // (stage 21: Android's intents — kompoz-broadcast's too —, another app's activity started by one or resolved)
+    #[cfg(feature = "intent")]
+    pub use kompoz_intent::{
+        ComponentName, ContextActivities, Intent, IntentFilter, IntentResolution, ResolvedActivity,
+        StartActivityResult, is_start_activity_available, query_intent_activities, resolve_activity, start_activity,
     };
     // (the clipboard's entries, Compose's androidx.compose.ui.platform.ClipEntry & co.)
     pub use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};
