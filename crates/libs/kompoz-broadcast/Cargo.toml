@@ -22,6 +22,8 @@ maven = []
 workspace = true
 
 [dependencies]
+# (its Intent and IntentFilter: Android's, shared with starting another app's activity; the format they cross JNI in)
+kompoz-intent = { path = "../kompoz-intent", version = "0.6.0" }
 # (an intent's extras and a result's: Android's Bundle, the saved state; Activity's result codes)
 kompoz-lifecycle = { path = "../../core/kompoz-lifecycle", version = "0.6.0" }
 # (its installer, the log; Android's JNI)

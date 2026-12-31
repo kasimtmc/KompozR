@@ -4925,6 +4925,142 @@ pub fn ShowInGallery(send: impl Fn() + Clone + 'static) {
 Rust'taki adları: `open_app` (herhangi bir `AsRef<str>`), `OpenAppResult` (`Failed(String)`). Kendi platformunuz onu
 `ShellBackend::open_app` ile yanıtlar (yapamadığı yerde `Unsupported`).
 
+## Başka bir uygulamanın ekranını başlatmak
+
+`kompoz-intent` kütüphanesi (`intent` özelliği; `broadcast` onu da getirir, çünkü onun `Intent`'i budur) başka bir
+uygulamanın ekranını Android kodunun başlattığı gibi başlatır: bir `Intent` — eylemi (`Intent.ACTION_VIEW`,
+`ACTION_SEND`, `ACTION_DIAL`, bir uygulamanın kendi eylemi), verisinin URI'si ve MIME türü (`Intent(action, uri)`,
+`setData…`, `setType`, `setDataAndType`), hangi paket ya da etkinlik için olduğu (`setPackage`,
+`setClassName(package, class)`, `setComponent(ComponentName(…))`), kategorileri, bayrakları (`addFlags`) ve ek
+verileri (bir metnin, bir `Int`'in, bir `Long`'un, bir `Boolean`'ın, bir `Double`'ın, bir metin dizisinin ya da bir
+bundle'ın `putExtra(name, value)`'su; `putStringArrayListExtra`) — `context.startActivity(intent)` ile
+(`LocalContext.current`'ınki) ya da `startActivity(intent)` ile başlatılır. Hemen bir `StartActivityResult` ile yanıt
+verir: `Started`; hiçbir uygulama onu almıyorsa `NoActivity` (Android'in `ActivityNotFoundException`'ı); sistemin
+sözleriyle `Failed` (bir `SecurityException`: dışa açık olmayan bir etkinlik); uygulamaları niyetle bilmeyen
+masaüstlerinde ve web'de `Unsupported` (`isStartActivityAvailable()` bunu önceden söyler, uygulama da birini
+başlatacak olanı gizler). Etkinlik kendi görevinde başlar (`FLAG_ACTIVITY_NEW_TASK`, `openApp` ile `openUri`'nin
+başlattıkları gibi); bir `file:` URI'si, başlatılan uygulamanın okuyabileceği, KompozR'ın dosya sağlayıcısının bir
+`content:` URI'si olarak verilir. Örtük bir niyeti birkaç uygulama alıyor ve hiçbiri varsayılan değilse sistem
+kullanıcıya hangisi olacağını sorar.
+
+`resolveActivity(intent)` onu başlatmanın ne yapacağını, başlatmadan söyler: etkinliğin `ComponentName`'iyle
+`IntentResolution.Package` (onu alan tek uygulama, kullanıcının seçtiği varsayılan ya da açıkça verilen bileşen),
+`Chooser` (birkaçı alıyor, hiçbiri varsayılan değil: sistem soracak) ya da `None` (hiçbir şey başlamayacak).
+`queryIntentActivities(intent)` onu alan her etkinliği — `component`, `label` ve `isDefault` — varsayılan önde
+listeler. Android 11'den bu yana bu ikisi yalnızca uygulamanın bildirdiği uygulamaları görür: örtük bir niyeti
+başlatmak hiçbir şey gerektirmez, ama hangi uygulamaların bir niyeti aldığını soran bir uygulama o niyeti
+`Cargo.toml` dosyasında adlandırır, kompoz aracı da onu Gradle ile de Gradle'sız da manifestin `<queries>` öğesine
+yazar (manifest standardının `packages` ve `providers` yanındaki `android.queries.intents` anahtarı):
+
+```toml
+[package.metadata.kompoz.android.queries]
+intents = [
+    { action = "android.intent.action.VIEW", scheme = "geo" },
+    { action = "android.intent.action.SEND", mime_type = "text/plain" },
+]
+```
+
+<!-- example: kr/platform/start_activity.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.intent.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A place shown in the user's maps app (whichever views a geo: URI; the button only where one does), and a note
+// sent to an app the user picks; the apps that view the place listed.
+@Kompozable
+fun PlaceActions(place: String, note: String) {
+    val context = LocalContext.current
+    val view = remember(place) { Intent(Intent.ACTION_VIEW, "geo:0,0?q=$place") }
+    val apps = remember(view) { queryIntentActivities(view) }
+    var status by remember { mutableStateOf("") }
+    Column {
+        if (!isStartActivityAvailable()) {
+            Text("Open a map yourself")
+        } else if (resolveActivity(view) != IntentResolution.None) {
+            Button(onClick = {
+                status = when (val started = context.startActivity(view)) {
+                    StartActivityResult.Started -> ""
+                    StartActivityResult.NoActivity -> "No maps app"
+                    else -> "The map didn't open: $started"
+                }
+            }) { Text("Show on the map") }
+            Button(onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, note)
+                context.startActivity(send)
+            }) { Text("Send the note") }
+        }
+        for (app in apps) Text(if (app.isDefault) "${app.label} (default)" else app.label)
+        if (status.isNotEmpty()) Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/start_activity.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A place shown in the user's maps app (whichever views a geo: URI; the button only where one does), and a note
+// sent to an app the user picks; the apps that view the place listed.
+#[kompozable]
+pub fn PlaceActions(place: String, note: String) {
+    let context = LocalContext.current();
+    let view = remember_keyed(
+        place.clone(),
+        Intent::with_action_and_data(Some(Intent::ACTION_VIEW), Some(&format!("geo:0,0?q={place}"))),
+    );
+    let apps = remember_keyed(view.clone(), query_intent_activities(&view));
+    let mut status = remember(mutable_state_of(String::new()));
+    Column(
+        content = {
+            if !is_start_activity_available() {
+                Text("Open a map yourself");
+            } else if resolve_activity(&view) != IntentResolution::None {
+                let (map_context, map_view) = (context.clone(), view.clone());
+                Button(
+                    on_click = {
+                        status = match map_context.start_activity(&map_view) {
+                            StartActivityResult::Started => String::new(),
+                            StartActivityResult::NoActivity => "No maps app".to_string(),
+                            other => format!("The map didn't open: {other}"),
+                        };
+                    },
+                    content = { Text("Show on the map") },
+                );
+                let (send_context, note) = (context.clone(), note.clone());
+                Button(
+                    on_click = {
+                        let send = Intent::with_action(Some(Intent::ACTION_SEND))
+                            .set_type(Some("text/plain".to_string()))
+                            .put_extra(Intent::EXTRA_TEXT, note.clone());
+                        send_context.start_activity(&send);
+                    },
+                    content = { Text("Send the note") },
+                );
+            }
+            for app in apps.iter() {
+                Text(if app.is_default { format!("{} (default)", app.label) } else { app.label.clone() });
+            }
+            if !status.is_empty() {
+                Text(status);
+            }
+        },
+    );
+}
+```
+
+Rust'taki adları: `Intent::with_action(Some(action))` ve `with_action_and_data(Some(action), Some(uri))` (Kotlin'in
+iki kurucusu), `set_type(Some(…))`, `get_type()`, `put_extra(name, value)` (herhangi bir `IntentExtra`: `&str`,
+`String`, `i32`, `i64`, `bool`, `f64`, `Vec<String>`, `Bundle`), `ContextActivities::start_activity`. Aynı `Intent` ve
+`IntentFilter` (artık veri türleriyle: `addDataType("image/*")`) kompoz-broadcast'inkilerdir. Kendi platformunuz
+`PlatformActivities` ile yanıtlar (`set_activities_backend`); bir test uygulamaları `FakeActivities` ile kurar (her
+biri bir `FakeActivity`: bileşeni, etiketi ve `IntentFilter`'ları, dışa açık mı, varsayılan mı, uygulamaya görünür
+mü) ve neyin başlatıldığını okur (`started()`).
+
 ## Birlikte aç
 
 `kompoz-open-with` kütüphanesi (`open-with` özelliği), bir dosyanın sistemdeki "Birlikte aç" menüsüdür.

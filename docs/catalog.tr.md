@@ -77,7 +77,8 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`terminal`](#terminal) | 0.6.0 | `kompoz-terminal` | `kompoz::terminal` | `dev.kompozr.terminal` |  |
 | [`wallpaper`](#wallpaper) | 0.6.0 | `kompoz-wallpaper` | `kompoz::wallpaper` | `dev.kompozr.wallpaper` |  |
 | [`wake-lock`](#wake-lock) | 0.6.0 | `kompoz-wake-lock` | `kompoz::wake_lock` | `dev.kompozr.wake.lock` |  |
-| [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
+| [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` | `intent` |
+| [`intent`](#intent) | 0.6.0 | `kompoz-intent` | `kompoz::intent` | `dev.kompozr.intent` |  |
 | [`authentication`](#authentication) | 0.6.0 | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | 0.6.0 | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
 | [`audio`](#audio) | 0.6.0 | `kompoz-audio` | `kompoz::audio` | `dev.kompozr.audio` |  |
@@ -1202,6 +1203,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 ### `broadcast`
 
+- **Açtıkları:** `intent`
 - **Rehber:** [10. Platform hizmetleri: Ekrandayken bir yayını yanıtlamak](guide/tr/10-platform-services.md#ekrandayken-bir-yayını-yanıtlamak)
 
 #### kompoz-broadcast
@@ -1210,8 +1212,19 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 - Rust `kompoz::broadcast` · Kotlin `dev.kompozr.broadcast`
 - **Karşılığı:** yok, KompozR'ın kendi
-- **`kompoz::prelude` içinde:** şu adlar: `BroadcastReceiver`, `BroadcastReceiverCallbacks`, `ContextCompat`, `ContextReceivers`, `Handler`, `Intent`, `IntentFilter`, `Looper`
+- **`kompoz::prelude` içinde:** şu adlar: `BroadcastReceiver`, `BroadcastReceiverCallbacks`, `ContextCompat`, `ContextReceivers`, `Handler`, `Looper`
 - **Android:** Gradle modülü `:kompoz-broadcast` (`android/`); ad alanı `dev.kompozr.broadcast`; en düşük SDK 29; derlendiği SDK 36; izinleri `${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`
+
+### `intent`
+
+#### kompoz-intent
+
+*Android's Intent, ComponentName and IntentFilter for KompozR apps, and another app's activity started by an intent or resolved without starting it (Context.startActivity, PackageManager.resolveActivity and queryIntentActivities), a KompozR library installing its own backend on Android; the desktops and the web say they have none*
+
+- Rust `kompoz::intent` · Kotlin `dev.kompozr.intent`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `ComponentName`, `ContextActivities`, `Intent`, `IntentFilter`, `IntentResolution`, `ResolvedActivity`, `StartActivityResult`, `is_start_activity_available`, `query_intent_activities`, `resolve_activity`, `start_activity`
+- **Android:** Gradle modülü `:kompoz-intent` (`android/`); ad alanı `dev.kompozr.intent`; en düşük SDK 29; derlendiği SDK 36
 
 ### `authentication`
 

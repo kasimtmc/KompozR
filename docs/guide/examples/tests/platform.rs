@@ -5,7 +5,7 @@
 //! fake of the test's); a music file's tags (a sample copied into the test's folder); the spectrum of the sound a player
 //! plays (the test engine's); the WebView;
 //! a video's window on Android; a video's cover; another app opened by its package name (a platform of the
-//! test's). Each in Kotlin's syntax and in Rust, composed headless: the
+//! test's); another app's activity started by an intent (the test's apps). Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows as the platform sees them (the host's window registry) and the tray (kompoz-tray's), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
 //! test's own, picture-in-picture a platform of the test's, the notifications written down by the test's own.
@@ -71,6 +71,7 @@ mod kotlin {
     kompoz_file!("kr/platform/open_app.kr");
     kompoz_file!("kr/platform/open_with.kr");
     kompoz_file!("kr/platform/desktop_shell.kr");
+    kompoz_file!("kr/platform/start_activity.kr");
     kompoz_file!("kr/platform/archive.kr");
     kompoz_file!("kr/platform/share.kr");
     kompoz_file!("kr/platform/file_operations.kr");
@@ -155,6 +156,8 @@ mod share;
 mod single_instance;
 #[path = "../rs/platform/software_decoders.rs"]
 mod software_decoders;
+#[path = "../rs/platform/start_activity.rs"]
+mod start_activity;
 #[path = "../rs/platform/storage_drives.rs"]
 mod storage_drives;
 #[path = "../rs/platform/storage_volumes.rs"]
@@ -2494,6 +2497,102 @@ fn file_operations_rust() {
     copy_with_progress(false);
 }
 
+/// Android's apps by intent, as a backend of the test's has them: two maps apps that view a `geo:` URI (neither the
+/// default), a notes app that takes text sent to it.
+fn place_actions(kotlin: bool) {
+    use kompoz::intent::{FakeActivities, FakeActivity, set_activities_backend};
+    let compose = || {
+        KompozTestRule::new(kompozable_lambda!(move || {
+            if kotlin {
+                kotlin::PlaceActions("Galata Kulesi".to_string(), "Meet at six".to_string());
+            } else {
+                start_activity::PlaceActions("Galata Kulesi".to_string(), "Meet at six".to_string());
+            }
+        }))
+    };
+    // The desktops and the web: no apps by intent.
+    set_activities_backend(None);
+    let rule = compose();
+    rule.on_node_with_text("Open a map yourself").assert_exists();
+    drop(rule);
+    // Android with no app that views a place: no button.
+    let apps = FakeActivities::new();
+    set_activities_backend(Some(apps.clone()));
+    let rule = compose();
+    rule.on_node_with_text("Show on the map").assert_does_not_exist();
+    drop(rule);
+    let filter = |action: &str, scheme: Option<&str>, mime_type: Option<&str>| {
+        let f = IntentFilter::with_action(action);
+        f.add_category(Intent::CATEGORY_DEFAULT);
+        if let Some(s) = scheme {
+            f.add_data_scheme(s);
+        }
+        if let Some(t) = mime_type {
+            f.add_data_type(t);
+        }
+        f.to_data()
+    };
+    for (package, label) in [("com.example.maps", "Maps"), ("org.osmand", "OsmAnd")] {
+        let viewer = FakeActivity::new(
+            ComponentName::new(package, ".MapActivity"),
+            label,
+            vec![filter(Intent::ACTION_VIEW, Some("geo"), None)],
+        );
+        apps.install(viewer);
+    }
+    apps.install(FakeActivity::new(
+        ComponentName::new("com.example.notes", ".ShareActivity"),
+        "Notes",
+        vec![filter(Intent::ACTION_SEND, None, Some("text/*"))],
+    ));
+    let rule = compose();
+    rule.on_node_with_text("Maps").assert_exists();
+    rule.on_node_with_text("OsmAnd").assert_exists();
+    rule.on_node_with_text("Show on the map").perform_click();
+    rule.on_node_with_text("Send the note").perform_click();
+    rule.wait_for_idle();
+    let started = apps.started();
+    assert_eq!(started.len(), 2, "{started:?}");
+    assert_eq!(started[0].action().as_deref(), Some(Intent::ACTION_VIEW));
+    assert_eq!(started[0].data_string().as_deref(), Some("geo:0,0?q=Galata Kulesi"));
+    assert_eq!(started[0].flags() & Intent::FLAG_ACTIVITY_NEW_TASK, Intent::FLAG_ACTIVITY_NEW_TASK);
+    assert_eq!(started[1].get_type().as_deref(), Some("text/plain"));
+    assert_eq!(started[1].get_string_extra(Intent::EXTRA_TEXT).as_deref(), Some("Meet at six"));
+    assert_eq!(
+        resolve_activity(&started[0]),
+        IntentResolution::Chooser,
+        "two maps apps, neither the default: the system asks"
+    );
+    // The user's default maps app: marked, and the one the place opens in.
+    let mut maps = FakeActivity::new(
+        ComponentName::new("com.example.maps", ".MapActivity"),
+        "Maps",
+        vec![filter(Intent::ACTION_VIEW, Some("geo"), None)],
+    );
+    maps.is_default = true;
+    apps.install(maps);
+    drop(rule);
+    let rule = compose();
+    rule.on_node_with_text("Maps (default)").assert_exists();
+    assert_eq!(
+        resolve_activity(&started[0]),
+        IntentResolution::Package(ComponentName::new("com.example.maps", "com.example.maps.MapActivity"))
+    );
+    // Both maps apps gone: the place's button gone, a start answering NoActivity.
+    apps.uninstall("com.example.maps");
+    apps.uninstall("org.osmand");
+    assert_eq!(start_activity(&started[0]), StartActivityResult::NoActivity);
+    drop(rule);
+    set_activities_backend(None);
+}
+
+fn start_activity_kotlin() {
+    place_actions(true);
+}
+fn start_activity_rust() {
+    place_actions(false);
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -2591,4 +2690,6 @@ guide_examples::checks!(
     file_operations_rust,
     trash_kotlin,
     trash_rust,
+    start_activity_kotlin,
+    start_activity_rust,
 );

@@ -224,6 +224,8 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-audio-tags", &[Linux, Macos, Android]),
     ("kompoz-av1", &[Linux, Windows, Android, Web]),
     ("kompoz-broadcast", &[Android]),
+    // (stage 21: an intent started or resolved: Android's; the desktops and the web say they have none)
+    ("kompoz-intent", &[Android]),
     ("kompoz-camera", &[Linux, Windows, Macos, Android, Web]),
     // (stage 20: the core HTTP layer brought in for its network images everywhere but the web, whose browser fetches)
     ("kompoz-coil", &[Web]),
@@ -400,6 +402,7 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-wallpaper",
     "kompoz-wake-lock",
     "kompoz-broadcast",
+    "kompoz-intent",
     "kompoz-authentication",
     "kompoz-haptics",
     "kompoz-camera",

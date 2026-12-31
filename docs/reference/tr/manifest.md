@@ -37,6 +37,7 @@ licenses = ["fonts/OFL.txt"]
 
 [package.metadata.kompoz.android.queries]
 packages = ["com.example.gallery"]  # açtığı diğer uygulamalar (Android 11+'ın paket görünürlüğü)
+intents = [{ action = "android.intent.action.VIEW", scheme = "geo" }]  # uygulamalarını listelediği niyetler
 
 [package.metadata.kompoz.linux]
 appimage_update = "gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync"  # AppImage'ının güncellemelerinin yeri
@@ -82,6 +83,13 @@ KompozR'ın kendi deposundaki bir uygulama için her anahtar isteğe bağlıdır
 | `android` | tablo | yok | Android paketinin kütüphanelerininkinin ötesinde söyledikleri: Android manifestinin uygulamanın kendi parçası (aşağıda) |
 | `android.queries` | tablo | yok | Android 11 ve sonrasında gördüğü diğer uygulamalar: manifestinin `<queries>` öğesi |
 | `android.queries.packages` | metinler | yok | Açtığı ya da sorduğu uygulamaların paket adları (`com.example.gallery`; iki ya da daha çok parça, harfler, rakamlar ve `_`, her biri bir kez): her biri `<queries>` içinde bir `<package android:name="…" />`. `open_app` adını vermediği bir uygulamayı bulamaz. Asla bütün uygulamalar değil (`QUERY_ALL_PACKAGES`: Play onu yalnızca birkaç tür uygulamaya tanır) |
+| `android.queries.intents` | tablolar | yok | (aşama 21) Uygulamalarını çözümlediği ya da listelediği niyetler (`resolve_activity`, `query_intent_activities`): her biri `<queries>` içinde bir `<intent>` (`<action>`'ı, her biri için bir `<category>`, verilen şemanın, ana makinenin ve türün bir `<data>`'sı), her niyet bir kez |
+| `android.queries.intents.action` | metin | (gerekli) | Niyetin eylemi (`android.intent.action.VIEW`; `.` ile ayrılmış harf, rakam ve `_` parçaları) |
+| `android.queries.intents.scheme` | metin | yok | Verisinin URI şeması (`geo`, `https`, `mailto`: bir harf, sonra harfler, rakamlar, `+`, `-`, `.`) |
+| `android.queries.intents.host` | metin | yok | Verisinin ana makinesi (`maps.example.com`, `*.example.com`), yalnızca `scheme` ile |
+| `android.queries.intents.mime_type` | metin | yok | Verisinin MIME türü (`image/*`, `text/plain`, `*/*`) |
+| `android.queries.intents.categories` | metinler | yok | Kategorileri (`android.intent.category.BROWSABLE`) |
+| `android.queries.providers` | metinler | yok | (aşama 21) Çağırdığı diğer uygulamaların içerik sağlayıcılarının yetkileri (`com.example.notes.provider`: `.` ile ayrılmış harf, rakam, `_` ve `-` parçaları, her biri bir kez): her biri `<queries>` içinde bir `<provider android:authorities="…" />` |
 | `linux` | tablo | yok | Linux paketlerinin yukarıdaki anahtarların ötesinde söyledikleri: AppImage'ın güncelleme bilgisi, veri yolunun onu başlattığı D-Bus adları (aşağıda) |
 | `linux.appimage_update` | metin | `updates.github`'tan türetilir (aşağıda); o yoksa yok (güncelleme yok, `.zsync` yok) | AppImage'ın güncelleme bilgisi, AppImage belirtimininki: `gh-releases-zsync\|<sahip>\|<depo>\|<sürüm>\|<dosya>.zsync` (bir GitHub sürümünün dosyası, `latest` ya da bir etiket, `*` herhangi bir metin), `zsync\|<http(s) URL>` ya da `pling-v1-zsync\|<ürün kimliği>\|<dosya>.zsync`; boşluksuz yazdırılabilir ASCII, en çok 1023 bayt. AppImage'a gömülür, `.zsync` dosyası yanına yazılır; AppImageUpdate onu böyle günceller |
 | `linux.dbus_services` | metinler | yok (hizmet dosyası yok) | Uygulamanın sunduğu ve oturum veri yolunun onun için uygulamayı başlattığı D-Bus adları (`org.freedesktop.FileManager1`: masaüstünün dosya yöneticisi, kompoz-file-manager-service): her biri bir D-Bus adı (iki parça ya da daha çok; harfler, rakamlar, `_` ve `-`; hiçbir parça rakamla başlamaz; en çok 255 bayt), her biri bir kez. Paketleri her biri için bir hizmet dosyası kurar (aşağıda) |
@@ -105,6 +113,8 @@ Bir uygulama KompozR kütüphanelerinin izinlerini bildirmez: her kütüphane ke
 ### Açtığı diğer uygulamalar (Android)
 
 Android 11'den bu yana bir uygulama yalnızca bildirdiği diğer uygulamaları görür (paket görünürlüğü): `PackageManager` ötekiler yüklü değilmiş gibi yanıt verir. Başka bir uygulamayı paket adıyla açan bir uygulama (`open_app("com.example.gallery")`, rehberin 10. bölümü) o paketi `[package.metadata.kompoz.android.queries]` tablosunun `packages` anahtarında adlandırır. kompoz aracı anahtarı uygulamanın manifestindeki `<queries>` öğesine çevirir (her biri için `<package android:name="com.example.gallery" />`), uygulamanın kendi manifestiyle ve kütüphanelerininkilerle birleştirir; Gradle ile de onsuz da (`kompoz package android`, `kompoz dev android`; `--check` APK'nın manifestinde eksik olanı söyler); KompozR'ın vitrin uygulaması da onu aynı yolla alır (`cargo xtask android build`). Kendi `android/` projesi olan bir uygulama `<queries>` öğesini `app/src/main/AndroidManifest.xml` dosyasına elle de yazabilir; ikisi birleştirilir. Adlandırmadığı bir paket, yüklü olmayan bir paket gibi `OpenAppResult::NotFound` olur.
+
+(aşama 21) Bir niyeti hangi uygulamaların aldığını soran bir uygulama (kompoz-intent'in `resolve_activity` ve `query_intent_activities` işlevleri, rehberin 10. bölümü) niyeti `intents` anahtarında adlandırır: bir eylem ve niyette olduğu gibi verisinin `scheme`, `host` ve `mime_type` değerleriyle `categories` — harita uygulamaları için `{ action = "android.intent.action.VIEW", scheme = "geo" }`, metin alanlar için `{ action = "android.intent.action.SEND", mime_type = "text/plain" }`. Örtük bir niyeti başlatmak bunların hiçbirini gerektirmez (sistem onu alan her uygulamayı bulur). Başka bir uygulamanın içerik sağlayıcısını çağıran bir uygulama onun yetkisini `providers` anahtarında adlandırır. İkisi de Gradle ile de onsuz da `packages` ile aynı `<queries>` öğesine yazılır; denetimler iki yapımda da aynıdır (şemasız bir ana makine, alt türü olmayan bir tür, iki kez adlandırılan bir niyet yapımı durdurur).
 
 ### AppImage güncellemeleri (Linux)
 

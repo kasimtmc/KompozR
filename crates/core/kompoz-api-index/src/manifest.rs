@@ -118,6 +118,28 @@ pub const APP: &[Key] = &[
          `open_app` finds no app it doesn't name); never all of them (QUERY_ALL_PACKAGES)",
     ),
     key(
+        "android.queries.intents",
+        Type::Tables,
+        "the intents whose apps it resolves or lists (`<intent>` each: an action, its data's scheme, host and type, \
+         categories; `resolve_activity` and `query_intent_activities` see no app it doesn't ask about)",
+    ),
+    Key {
+        path: "android.queries.intents.action",
+        ty: Type::Text,
+        required: true,
+        doc: "the intent's action (`android.intent.action.VIEW`)",
+    },
+    key("android.queries.intents.scheme", Type::Text, "its data's URI scheme (`geo`, `https`, `mailto`)"),
+    key("android.queries.intents.host", Type::Text, "its data's host (`maps.example.com`; with `scheme`)"),
+    key("android.queries.intents.mime_type", Type::Text, "its data's MIME type (`image/*`, `text/plain`)"),
+    key("android.queries.intents.categories", Type::Texts, "its categories (`android.intent.category.BROWSABLE`)"),
+    key(
+        "android.queries.providers",
+        Type::Texts,
+        "the authorities of the other apps' content providers it calls (`com.example.notes.provider`: `<provider \
+         android:authorities>` each)",
+    ),
+    key(
         "linux",
         Type::Table,
         "what its Linux packages say beyond the keys above (the AppImage's update information, the D-Bus names the \
@@ -381,6 +403,12 @@ fn values_of_app(name: &str, m: &Json, problems: &mut Vec<String>) {
     if let Err(e) = query_packages(&m.get("android").get("queries").get("packages").strings()) {
         problems.push(format!("{name}: {e}"));
     }
+    if let Err(e) = query_intents(m.get("android").get("queries").get("intents"), false) {
+        problems.push(format!("{name}: {e}"));
+    }
+    if let Err(e) = query_providers(&m.get("android").get("queries").get("providers").strings()) {
+        problems.push(format!("{name}: {e}"));
+    }
     if let Some(info) = text(m.get("linux"), "appimage_update")
         && let Err(e) = appimage_update(info)
     {
@@ -457,6 +485,114 @@ pub fn dbus_services(names: &[String]) -> Result<(), String> {
         }
         if names[..i].contains(n) {
             return Err(format!("`linux.dbus_services`: {n:?} is named twice"));
+        }
+    }
+    Ok(())
+}
+
+/// (stage 21) An intent `android.queries.intents` names: the other apps that take it are the ones the app sees
+/// (`<queries>`' `<intent>`: an `<action>`, a `<category>` each, a `<data>` of the scheme, host and type given).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct QueryIntent {
+    pub action: String,
+    pub scheme: Option<String>,
+    pub host: Option<String>,
+    pub mime_type: Option<String>,
+    pub categories: Vec<String>,
+}
+
+/// An intent's action or category as Android names them: parts of letters, digits and `_` split by `.`
+/// (`android.intent.action.VIEW`, `com.example.action.SYNC`).
+fn is_intent_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+}
+
+/// `android.queries.intents`' entries read and checked (none where there are none): each an action, then a scheme
+/// (a URI's: a letter, then letters, digits, `+`, `-` and `.`), a host (letters, digits, `-` and `.`, `*.` first for
+/// any subdomain; only with a scheme), a MIME type (`type/subtype`, `*` either), categories (as an action), each
+/// intent once.
+///
+/// An entry without its action is an error where `whole` (reading the table), else left to [`check`]'s own
+/// message of a required key.
+fn query_intents(entries: &Json, whole: bool) -> Result<Vec<QueryIntent>, String> {
+    let Json::Array(entries) = entries else { return Ok(Vec::new()) };
+    let mut found: Vec<QueryIntent> = Vec::new();
+    for e in entries {
+        let text = |k: &str| e.get(k).as_str().map(String::from);
+        let Some(action) = text("action") else {
+            if !whole {
+                continue;
+            }
+            return Err("an `android.queries.intents` entry has no `action` (`android.intent.action.VIEW`)".into());
+        };
+        let intent = QueryIntent {
+            action,
+            scheme: text("scheme"),
+            host: text("host"),
+            mime_type: text("mime_type"),
+            categories: e.get("categories").strings(),
+        };
+        let bad = |what: &str, v: &str, form: &str| {
+            Err(format!("`android.queries.intents`: {what} {v:?} isn't one ({form})"))
+        };
+        if !is_intent_name(&intent.action) {
+            return bad(
+                "the action",
+                &intent.action,
+                "parts of letters, digits and _ split by .: android.intent.action.VIEW",
+            );
+        }
+        for c in &intent.categories {
+            if !is_intent_name(c) {
+                return bad("the category", c, "android.intent.category.BROWSABLE");
+            }
+        }
+        if let Some(s) = &intent.scheme
+            && !(s.starts_with(|c: char| c.is_ascii_alphabetic())
+                && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')))
+        {
+            return bad("the scheme", s, "a URI's scheme: geo, https, mailto");
+        }
+        if let Some(h) = &intent.host {
+            let rest = h.strip_prefix("*.").unwrap_or(h);
+            if rest.is_empty() || !rest.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.')) {
+                return bad("the host", h, "a host name: maps.example.com, *.example.com");
+            }
+            if intent.scheme.is_none() {
+                return Err(format!(
+                    "`android.queries.intents`: the host {h:?} without a `scheme` (Android takes a host only with one)"
+                ));
+            }
+        }
+        if let Some(t) = &intent.mime_type
+            && !(t == "*"
+                || (is_mime_type(t)
+                    && t.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '*' | '+' | '-' | '.' | '_'))))
+        {
+            return bad("the MIME type", t, "type/subtype: image/*, text/plain");
+        }
+        if found.contains(&intent) {
+            return Err(format!("`android.queries.intents`: the intent of {:?} is named twice", intent.action));
+        }
+        found.push(intent);
+    }
+    Ok(found)
+}
+
+/// `android.queries.providers`' authorities: parts of letters, digits, `_` and `-` split by `.`
+/// (`com.example.notes.provider`), each once.
+fn query_providers(authorities: &[String]) -> Result<(), String> {
+    for (i, a) in authorities.iter().enumerate() {
+        let part = |p: &str| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'));
+        if !a.split('.').all(part) {
+            return Err(format!(
+                "`android.queries.providers`: {a:?} isn't a provider's authority (parts of letters, digits, _ and - \
+                 split by .: com.example.notes.provider)"
+            ));
+        }
+        if authorities[..i].contains(a) {
+            return Err(format!("`android.queries.providers`: {a:?} is named twice"));
         }
     }
     Ok(())
@@ -587,6 +723,10 @@ pub struct App {
     /// `android.queries.packages`: the other apps' packages it sees on Android 11 and later (its manifest's
     /// `<queries>`: [`App::android_manifest`]).
     pub android_query_packages: Vec<String>,
+    /// (stage 21) `android.queries.intents`: the intents whose apps it sees (its manifest's `<queries>`' `<intent>`s).
+    pub android_query_intents: Vec<QueryIntent>,
+    /// (stage 21) `android.queries.providers`: the other apps' content providers it sees, by authority.
+    pub android_query_providers: Vec<String>,
     /// `linux.appimage_update`: the AppImage's update information ([`appimage_update`]'s forms; none: the AppImage
     /// has none, and no `.zsync` is made).
     pub linux_appimage_update: Option<String>,
@@ -641,6 +781,9 @@ impl App {
             },
             mpv_codecs_left_out: table.get("mpv").get("codecs_left_out").strings(),
             android_query_packages: table.get("android").get("queries").get("packages").strings(),
+            android_query_intents: query_intents(table.get("android").get("queries").get("intents"), true)
+                .map_err(|e| format!("{name}: {e}"))?,
+            android_query_providers: table.get("android").get("queries").get("providers").strings(),
             linux_appimage_update: table.get("linux").get("appimage_update").as_str().map(String::from),
             linux_dbus_services: table.get("linux").get("dbus_services").strings(),
             updates: updates(table.get("updates")).map_err(|e| format!("{name}: {e}"))?,
@@ -653,6 +796,7 @@ impl App {
         }
         codecs(&app.mpv_codecs_left_out).map_err(|e| format!("{name}: {e}"))?;
         query_packages(&app.android_query_packages).map_err(|e| format!("{name}: {e}"))?;
+        query_providers(&app.android_query_providers).map_err(|e| format!("{name}: {e}"))?;
         if let Some(info) = &app.linux_appimage_update {
             appimage_update(info).map_err(|e| format!("{name}: {e}"))?;
         }
@@ -678,9 +822,14 @@ impl App {
 
     /// (stage 20) The app's own part of its Android manifest that its table says (`android.*`), merged into the
     /// manifest its package is built with (the kompoz tool's builds with Gradle and without it, KompozR's showcase):
-    /// `<queries>` with a `<package>` of each of `android.queries.packages`. None where the table says nothing of it.
+    /// `<queries>` with a `<package>` of each of `android.queries.packages`, (stage 21) an `<intent>` of each of
+    /// `android.queries.intents` (its `<action>`, a `<category>` each, a `<data>` of its scheme, host and type) and a
+    /// `<provider>` of each of `android.queries.providers`. None where the table says nothing of it.
     pub fn android_manifest(&self) -> Option<String> {
-        if self.android_query_packages.is_empty() {
+        if self.android_query_packages.is_empty()
+            && self.android_query_intents.is_empty()
+            && self.android_query_providers.is_empty()
+        {
             return None;
         }
         let mut xml = String::from(
@@ -688,9 +837,29 @@ impl App {
              app's Cargo.toml. -->\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    \
              <queries>\n",
         );
-        // (the names are package names, checked as the table was read: nothing in them to escape)
+        // (the values are checked as the table was read — names, schemes, hosts, types: nothing in them to escape)
         for p in &self.android_query_packages {
             xml.push_str(&format!("        <package android:name=\"{p}\" />\n"));
+        }
+        for i in &self.android_query_intents {
+            xml.push_str("        <intent>\n");
+            xml.push_str(&format!("            <action android:name=\"{}\" />\n", i.action));
+            for c in &i.categories {
+                xml.push_str(&format!("            <category android:name=\"{c}\" />\n"));
+            }
+            let mut data = String::new();
+            for (attribute, value) in [("scheme", &i.scheme), ("host", &i.host), ("mimeType", &i.mime_type)] {
+                if let Some(v) = value {
+                    data.push_str(&format!(" android:{attribute}=\"{v}\""));
+                }
+            }
+            if !data.is_empty() {
+                xml.push_str(&format!("            <data{data} />\n"));
+            }
+            xml.push_str("        </intent>\n");
+        }
+        for a in &self.android_query_providers {
+            xml.push_str(&format!("        <provider android:authorities=\"{a}\" />\n"));
         }
         xml.push_str("    </queries>\n</manifest>\n");
         Some(xml)
@@ -862,6 +1031,13 @@ mod tests {
             "android",
             "android.queries",
             "android.queries.packages",
+            "android.queries.intents",
+            "android.queries.intents.action",
+            "android.queries.intents.scheme",
+            "android.queries.intents.host",
+            "android.queries.intents.mime_type",
+            "android.queries.intents.categories",
+            "android.queries.providers",
             "linux",
             "linux.appimage_update",
             "linux.dbus_services",
@@ -902,6 +1078,14 @@ mod tests {
             r#"{"mpv":{"codecs_left_out":["hevc","hevc"]}}"#,
             r#"{"android":{"queries":{"packages":["sergi"]}}}"#,
             r#"{"android":{"queries":{"packages":["com.plyg.sergi","com.plyg.sergi"]}}}"#,
+            r#"{"android":{"queries":{"intents":[{"scheme":"geo"}]}}}"#,
+            r#"{"android":{"queries":{"intents":[{"action":"VIEW now"}]}}}"#,
+            r#"{"android":{"queries":{"intents":[{"action":"a.V","host":"x.org"}]}}}"#,
+            r#"{"android":{"queries":{"intents":[{"action":"a.V","mime_type":"png"}]}}}"#,
+            r#"{"android":{"queries":{"intents":[{"action":"a.V","scheme":"1geo"}]}}}"#,
+            r#"{"android":{"queries":{"intents":[{"action":"a.V"},{"action":"a.V"}]}}}"#,
+            r#"{"android":{"queries":{"providers":["com.x/provider"]}}}"#,
+            r#"{"android":{"queries":{"providers":["com.x","com.x"]}}}"#,
             r#"{"linux":{"appimage_update":"gh-releases-zsync|kasimtmc|Raf|latest"}}"#,
         ] {
             assert!(App::read("notes", &parse(bad).unwrap()).unwrap_err().starts_with("notes: "), "{bad}");
@@ -1134,6 +1318,78 @@ mod tests {
         assert!(p.contains("\"com.x\" is named twice"), "{p}");
         let p = check("raf", &parse(r#"{"android":{"queries":["com.x"]}}"#).unwrap()).join("\n");
         assert!(p.contains("`android.queries` is an array, not a table"), "{p}");
+    }
+
+    #[test]
+    fn an_apps_queried_intents_and_providers_make_its_manifests_part() {
+        let table = parse(
+            r#"{"android":{"queries":{"intents":[
+                {"action":"android.intent.action.VIEW","scheme":"geo"},
+                {"action":"android.intent.action.SEND","mime_type":"text/plain"},
+                {"action":"android.intent.action.VIEW","scheme":"https","host":"*.example.com",
+                 "categories":["android.intent.category.BROWSABLE"]},
+                {"action":"android.settings.SETTINGS"}],
+                "providers":["com.example.notes.provider"]}}}"#,
+        )
+        .unwrap();
+        assert!(check("raf", &table).is_empty(), "{:?}", check("raf", &table));
+        let app = App::read("raf", &table).unwrap();
+        assert_eq!(app.android_query_intents.len(), 4);
+        assert_eq!(app.android_query_intents[2].host.as_deref(), Some("*.example.com"));
+        assert_eq!(app.android_query_providers, ["com.example.notes.provider"]);
+        let xml = app.android_manifest().unwrap();
+        assert_eq!(
+            xml,
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- Made from [package.metadata.kompoz.android] of the \
+             app's Cargo.toml. -->\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    \
+             <queries>\n\
+             \x20       <intent>\n\
+             \x20           <action android:name=\"android.intent.action.VIEW\" />\n\
+             \x20           <data android:scheme=\"geo\" />\n\
+             \x20       </intent>\n\
+             \x20       <intent>\n\
+             \x20           <action android:name=\"android.intent.action.SEND\" />\n\
+             \x20           <data android:mimeType=\"text/plain\" />\n\
+             \x20       </intent>\n\
+             \x20       <intent>\n\
+             \x20           <action android:name=\"android.intent.action.VIEW\" />\n\
+             \x20           <category android:name=\"android.intent.category.BROWSABLE\" />\n\
+             \x20           <data android:scheme=\"https\" android:host=\"*.example.com\" />\n\
+             \x20       </intent>\n\
+             \x20       <intent>\n\
+             \x20           <action android:name=\"android.settings.SETTINGS\" />\n\
+             \x20       </intent>\n\
+             \x20       <provider android:authorities=\"com.example.notes.provider\" />\n    \
+             </queries>\n</manifest>\n"
+        );
+        let parsed = crate::xml::parse(&xml).unwrap();
+        let queries = parsed.elements().find(|e| e.name == "queries").unwrap();
+        let kinds: Vec<&str> = queries.elements().map(|e| e.name.as_str()).collect();
+        assert_eq!(kinds, ["intent", "intent", "intent", "intent", "provider"]);
+        // What the table can get wrong.
+        let bad = parse(
+            r#"{"android":{"queries":{"intents":[{"scheme":"geo","mime":"x/y"},{"action":"a.V","host":"x.org"},
+                {"action":"a.V","mime_type":"text plain"},{"action":"a b"}],"providers":["com.x","com.x"]}}}"#,
+        )
+        .unwrap();
+        let p = check("raf", &bad).join("\n");
+        for want in [
+            "a `android.queries.intents` entry has no `action`",
+            "`android.queries.intents.mime` isn't an app's key of [package.metadata.kompoz]",
+            "`android.queries.providers`: \"com.x\" is named twice",
+        ] {
+            assert!(p.contains(want), "{want} in:\n{p}");
+        }
+        for (bad, why) in [
+            (r#"[{"action":"a.V","host":"x.org"}]"#, "without a `scheme`"),
+            (r#"[{"action":"a.V","mime_type":"text plain"}]"#, "the MIME type \"text plain\" isn't one"),
+            (r#"[{"action":"a b"}]"#, "the action \"a b\" isn't one"),
+            (r#"[{"action":"a.V","categories":["c..d"]}]"#, "the category \"c..d\" isn't one"),
+            (r#"[{"action":"a.V","scheme":"geo"},{"action":"a.V","scheme":"geo"}]"#, "is named twice"),
+        ] {
+            let e = query_intents(&parse(bad).unwrap(), true).unwrap_err();
+            assert!(e.contains(why), "{bad}: {e}");
+        }
     }
 
     #[test]

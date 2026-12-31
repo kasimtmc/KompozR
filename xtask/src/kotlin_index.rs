@@ -150,6 +150,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-share",
     // (stage 20: Android's broadcast receivers)
     "kompoz-broadcast",
+    // (stage 21: Android's intents, another app's activity started or resolved)
+    "kompoz-intent",
     // (stage 20: kotlinx.serialization.json's elements)
     "kompoz-json",
     // (stage 20 H2: Ktor's HTTP client)

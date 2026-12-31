@@ -143,6 +143,11 @@ mod http {
     kompoz_file!("../../libs/kompoz-http/samples/websockets.kr");
 }
 
+mod intent {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-intent/samples/intent.kr");
+}
+
 mod jewel {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-jewel/samples/lazy_tree.kr");

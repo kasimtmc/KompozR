@@ -642,6 +642,7 @@ dependencies = [
  "kompoz-haptics",
  "kompoz-http",
  "kompoz-hyphenation-patterns",
+ "kompoz-intent",
  "kompoz-jewel",
  "kompoz-json",
  "kompoz-kotlin-macro",
@@ -851,6 +852,7 @@ dependencies = [
 name = "kompoz-broadcast"
 version = "0.6.0"
 dependencies = [
+ "kompoz-intent",
  "kompoz-lifecycle",
  "kompoz-platform-sys",
  "kompoz-runtime",
@@ -1133,6 +1135,16 @@ version = "0.6.0"
 dependencies = [
  "kompoz-graphics",
  "kompoz-text",
+]
+
+[[package]]
+name = "kompoz-intent"
+version = "0.6.0"
+dependencies = [
+ "kompoz-lifecycle",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
 ]
 
 [[package]]

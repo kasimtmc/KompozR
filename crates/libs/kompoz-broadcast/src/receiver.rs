@@ -2,7 +2,7 @@
 //! `Context.unregisterReceiver`), the receivers registered on the UI thread, and what a backend delivers to them
 //! ([`deliver_broadcast`]).
 
-use crate::intent::{Intent, IntentFilter, IntentFilterData};
+use kompoz_intent::{Intent, IntentFilter, IntentFilterData};
 use kompoz_lifecycle::Bundle;
 use kompoz_ui::configuration::Context;
 use std::cell::RefCell;

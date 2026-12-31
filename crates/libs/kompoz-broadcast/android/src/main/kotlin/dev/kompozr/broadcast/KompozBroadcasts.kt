@@ -9,6 +9,7 @@ import android.os.Looper
 import android.util.Log
 import dev.kompozr.KompozBundles
 import dev.kompozr.KompozRuntime
+import dev.kompozr.intent.KompozIntents
 
 /**
  * The app's broadcast receivers for kompoz-broadcast (its Rust `android` module the native side): for each receiver
@@ -20,8 +21,9 @@ import dev.kompozr.KompozRuntime
  * Before Android 13 the flags are ContextCompat's: a receiver not exported (and given no permission) is given the
  * signature permission `<app>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` this module's manifest declares.
  *
- * What crosses JNI is KompozBroadcastWire's records (on the core's KompozBundleWire); a bundle crosses as its values
- * (KompozBundles: a Parcelable other than a Bundle as its text, a Uri's string).
+ * What crosses JNI is KompozBroadcastWire's records (on the core's KompozBundleWire and kompoz-intent's
+ * KompozIntentWire: an intent is read as KompozIntents reads one); a bundle crosses as its values (KompozBundles: a
+ * Parcelable other than a Bundle as its text, a Uri's string).
  */
 internal object KompozBroadcasts {
     private const val TAG = "kompoz"
@@ -38,7 +40,7 @@ internal object KompozBroadcasts {
         override fun onReceive(context: Context, intent: Intent) {
             val delivery = KompozBroadcastWire.delivery(
                 isOrderedBroadcast, isInitialStickyBroadcast, resultCode, resultData,
-                KompozBundles.toMap(getResultExtras(false)), fields(intent),
+                KompozBundles.toMap(getResultExtras(false)), KompozIntents.fieldsOf(intent),
             )
             val answer = nativeOnReceive(id, delivery) ?: return
             if (!isOrderedBroadcast && !isInitialStickyBroadcast) return
@@ -66,6 +68,12 @@ internal object KompozBroadcasts {
             for (s in f.schemes) addDataScheme(s)
             priority = f.priority
         }
+        try {
+            for (t in f.types) intentFilter.addDataType(t)
+        } catch (e: IntentFilter.MalformedMimeTypeException) {
+            Log.w(TAG, "kompoz: a broadcast receiver's filter has a type that isn't one: $e")
+            return null
+        }
         val receiver = receivers.getOrPut(id) { Receiver(id) }
         val sticky = try {
             if (Build.VERSION.SDK_INT >= 33) {
@@ -83,7 +91,7 @@ internal object KompozBroadcasts {
             Log.w(TAG, "kompoz: a broadcast receiver couldn't be registered: $e")
             return null
         }
-        return sticky?.let { KompozBroadcastWire.intent(fields(it)) }
+        return sticky?.let { KompozBroadcastWire.intent(KompozIntents.fieldsOf(it)) }
     }
 
     /** Unregisters the receiver [id] (every filter of it). */
@@ -97,9 +105,4 @@ internal object KompozBroadcasts {
             // (never registered: its registration failed, and was logged)
         }
     }
-
-    private fun fields(intent: Intent) = KompozBroadcastWire.IntentFields(
-        intent.action, intent.dataString, intent.`package`, intent.flags,
-        intent.categories?.toList() ?: emptyList(), KompozBundles.toMap(intent.extras),
-    )
 }

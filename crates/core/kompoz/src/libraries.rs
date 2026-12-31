@@ -409,6 +409,21 @@ macro_rules! __kompoz_feature_icons_twotone {
     };
 }
 
+#[cfg(feature = "intent")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_intent {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "intent"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_intent {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `intent` library (feature `intent` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "jewel")]
 #[doc(hidden)]
 #[macro_export]
