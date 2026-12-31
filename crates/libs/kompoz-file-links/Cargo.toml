@@ -1,0 +1,34 @@
+[package]
+name = "kompoz-file-links"
+description = "KompozR's file links: symbolic links made and read on every platform (Windows' without administrator rights where Developer Mode allows it, a clear error where it doesn't), Windows' folder junctions, and Windows' .lnk shortcuts made and read (target, arguments, working folder, icon, description), with a query of what this platform can make"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (a shortcut's properties in Kotlin's syntax)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+
+# Windows: CreateSymbolicLinkW, a junction's reparse point (DeviceIoControl), Developer Mode's registry value and the
+# process's privileges, the shell's links (IShellLinkW, IPersistFile through COM).
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_IO",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+]

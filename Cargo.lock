@@ -971,6 +971,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-file-links"
+version = "0.6.0"
+dependencies = [
+ "kompoz-runtime",
+ "windows",
+]
+
+[[package]]
+name = "kompoz-file-permissions"
+version = "0.6.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-runtime",
+ "libc",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-filekit"
 version = "0.6.0"
 dependencies = [
