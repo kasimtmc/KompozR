@@ -131,10 +131,11 @@ impl DesktopTerminal {
         for line in text.lines().map(str::trim) {
             if line.starts_with('[') {
                 in_group = line == format!("[{group}]");
-            } else if in_group && let Some((k, v)) = line.split_once('=') {
-                if k.trim() == key {
-                    return Some(v.trim().to_string()).filter(|v| !v.is_empty());
-                }
+            } else if in_group
+                && let Some((k, v)) = line.split_once('=')
+                && k.trim() == key
+            {
+                return Some(v.trim().to_string()).filter(|v| !v.is_empty());
             }
         }
         None
@@ -164,7 +165,8 @@ impl DesktopTerminal {
         }
         if self.on("COSMIC") {
             let file = "cosmic/com.system76.CosmicSettings.Shortcuts/v1/system_actions";
-            let places = std::iter::once(self.config_home.join(file)).chain(self.data_dirs.iter().map(|d| d.join(file)));
+            let places =
+                std::iter::once(self.config_home.join(file)).chain(self.data_dirs.iter().map(|d| d.join(file)));
             out.extend(places.filter_map(|p| cosmic_terminal(&std::fs::read_to_string(p).ok()?)).take(1));
             out.push("cosmic-term".into());
         }

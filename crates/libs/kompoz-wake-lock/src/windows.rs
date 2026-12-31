@@ -11,7 +11,9 @@
 use crate::{HeldWakeLock, WakeLockBackend, WakeLockError};
 use kompoz_platform_sys::windows::sys::wide;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
-use windows::Win32::System::Power::{PowerClearRequest, PowerCreateRequest, PowerRequestSystemRequired, PowerSetRequest};
+use windows::Win32::System::Power::{
+    PowerClearRequest, PowerCreateRequest, PowerRequestSystemRequired, PowerSetRequest,
+};
 use windows::Win32::System::SystemServices::POWER_REQUEST_CONTEXT_VERSION;
 use windows::Win32::System::Threading::{POWER_REQUEST_CONTEXT_SIMPLE_STRING, REASON_CONTEXT, REASON_CONTEXT_0};
 use windows::core::PWSTR;

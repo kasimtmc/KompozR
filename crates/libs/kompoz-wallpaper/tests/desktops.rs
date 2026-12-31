@@ -82,10 +82,8 @@ mod linux {
                 let sender = m.sender.clone().unwrap().trim_start_matches(':').replace('.', "_");
                 let path = format!("/org/freedesktop/portal/desktop/request/{sender}/{token}");
                 portal.reply(&m, vec![Value::path(&path)]).unwrap();
-                let response = Message::signal(&path, REQUEST, "Response").with_body(vec![
-                    Value::Uint32(answer),
-                    Value::empty_properties(),
-                ]);
+                let response = Message::signal(&path, REQUEST, "Response")
+                    .with_body(vec![Value::Uint32(answer), Value::empty_properties()]);
                 portal.send(&response).unwrap();
                 heard.send((bytes, get("set-on").unwrap().as_str().unwrap().to_string(), get("show-preview"))).unwrap();
                 answer = 1;
@@ -114,7 +112,10 @@ mod linux {
         std::thread::spawn(move || {
             while let Ok(Some(m)) = shell.read(Some(std::time::Duration::from_secs(30)), None) {
                 if m.kind == MessageType::MethodCall && m.interface.as_deref() == Some(PLASMA_SHELL_INTERFACE) {
-                    assert_eq!((m.path.as_deref(), m.member.as_deref()), (Some("/PlasmaShell"), Some("evaluateScript")));
+                    assert_eq!(
+                        (m.path.as_deref(), m.member.as_deref()),
+                        (Some("/PlasmaShell"), Some("evaluateScript"))
+                    );
                     shell.reply(&m, Vec::new()).unwrap();
                     heard.send(m.arg(0).and_then(Value::as_str).unwrap().to_string()).unwrap();
                 }
@@ -136,7 +137,10 @@ mod linux {
         assert!(hear.try_recv().is_err(), "the lock screen alone");
         let rc = std::fs::read_to_string(s.config().join("kscreenlockerrc")).unwrap();
         assert!(rc.contains("[Greeter]\nWallpaperPlugin=org.kde.image"), "{rc}");
-        assert!(rc.contains(&format!("[Greeter][Wallpaper][org.kde.image][General]\nImage={uri}\nPreviewImage={uri}")), "{rc}");
+        assert!(
+            rc.contains(&format!("[Greeter][Wallpaper][org.kde.image][General]\nImage={uri}\nPreviewImage={uri}")),
+            "{rc}"
+        );
     }
 
     /// GNOME: picture-uri and picture-uri-dark (and the screensaver's for both), through gsettings writing the test's
@@ -167,7 +171,8 @@ mod linux {
         } else {
             assert!(matches!(gnome.set(&s.picture(), WallpaperTarget::Desktop), Err(WallpaperError::Failed(_))));
         }
-        let mate = s.backend(WallpaperDesktop::Mate, "unix:path=/nonexistent").set(&s.picture(), WallpaperTarget::Desktop);
+        let mate =
+            s.backend(WallpaperDesktop::Mate, "unix:path=/nonexistent").set(&s.picture(), WallpaperTarget::Desktop);
         if has("org.mate.background") {
             mate.unwrap();
             assert!(keyfile().contains(&format!("picture-filename='{}'", s.picture().display())));
@@ -189,12 +194,19 @@ mod linux {
         let all = std::fs::read_to_string(dir.join("all")).unwrap();
         assert!(all.contains(&format!("source: Path(\"{}\"),", s.picture().display())), "{all}");
         assert_eq!(std::fs::read_to_string(dir.join("same-on-all")).unwrap(), "true");
-        std::fs::write(dir.join("all"), "(\n    output: \"all\",\n    source: Color(Single((0.0, 0.0, 0.0))),\n    scaling_mode: Stretch,\n)").unwrap();
+        std::fs::write(
+            dir.join("all"),
+            "(\n    output: \"all\",\n    source: Color(Single((0.0, 0.0, 0.0))),\n    scaling_mode: Stretch,\n)",
+        )
+        .unwrap();
         let other = s.0.join("other.jpg");
         std::fs::write(&other, b"\xff\xd8\xff").unwrap();
         cosmic.set(&other, WallpaperTarget::Both).unwrap();
         let all = std::fs::read_to_string(dir.join("all")).unwrap();
-        assert!(all.contains(&format!("    source: Path(\"{}\"),\n    scaling_mode: Stretch,", other.display())), "{all}");
+        assert!(
+            all.contains(&format!("    source: Path(\"{}\"),\n    scaling_mode: Stretch,", other.display())),
+            "{all}"
+        );
         assert!(!dir.join("all.kompoz-part").exists());
         assert!(Path::new(&dir).is_dir());
     }

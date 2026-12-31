@@ -224,11 +224,8 @@ impl DesktopWallpaper {
             entry("set-on", Value::str(set_on)),
             entry("show-preview", Value::Boolean(false)),
         ];
-        let call = Message::method_call(Some(PORTAL), PORTAL_PATH, Some(WALLPAPER), "SetWallpaperFile").with_body(vec![
-            Value::str(""),
-            Value::UnixFd(0),
-            Value::dict(Type::String, Type::Variant, options),
-        ]);
+        let call = Message::method_call(Some(PORTAL), PORTAL_PATH, Some(WALLPAPER), "SetWallpaperFile")
+            .with_body(vec![Value::str(""), Value::UnixFd(0), Value::dict(Type::String, Type::Variant, options)]);
         let reply = bus.call_with_fds(call, &[file.as_fd()], TIMEOUT).map_err(|e| failed(e.to_string()))?;
         if let Some(Value::ObjectPath(p)) = reply.arg(0) {
             handle = p.clone();
@@ -258,9 +255,10 @@ impl WallpaperBackend for DesktopWallpaper {
         match self.desktop {
             WallpaperDesktop::Plasma | WallpaperDesktop::Portal => true,
             // (their lock screens show the desktop's wallpaper: theirs alone can't be set)
-            WallpaperDesktop::Gnome | WallpaperDesktop::Cinnamon | WallpaperDesktop::Mate | WallpaperDesktop::Cosmic => {
-                target != WallpaperTarget::LockScreen
-            }
+            WallpaperDesktop::Gnome
+            | WallpaperDesktop::Cinnamon
+            | WallpaperDesktop::Mate
+            | WallpaperDesktop::Cosmic => target != WallpaperTarget::LockScreen,
         }
     }
 
@@ -295,7 +293,9 @@ fn js_string(s: &str) -> String {
         match c {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
-            c if (c as u32) < 0x20 || c == '\u{2028}' || c == '\u{2029}' => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if (c as u32) < 0x20 || c == '\u{2028}' || c == '\u{2029}' => {
+                out.push_str(&format!("\\u{:04x}", c as u32))
+            }
             c => out.push(c),
         }
     }

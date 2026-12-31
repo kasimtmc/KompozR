@@ -92,8 +92,11 @@ impl SleepInhibitor {
         let mut bus = Connection::open(address).map_err(|e| e.to_string())?;
         let token = format!("kompoz{}_{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed) + 1);
         let entry = |k: &str, v: Value| (Value::str(k), Value::variant(v));
-        let options =
-            Value::dict(Type::String, Type::Variant, vec![entry("handle_token", Value::str(&token)), entry("reason", Value::str(why))]);
+        let options = Value::dict(
+            Type::String,
+            Type::Variant,
+            vec![entry("handle_token", Value::str(&token)), entry("reason", Value::str(why))],
+        );
         let call = Message::method_call(Some(PORTAL), PORTAL_PATH, Some(INHIBIT), "Inhibit").with_body(vec![
             Value::str(""),
             Value::Uint32(SUSPEND),

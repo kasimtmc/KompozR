@@ -310,7 +310,10 @@ mod tests {
 
     #[test]
     fn paths_become_file_uris() {
-        assert_eq!(file_uri(Path::new("/home/me/My Photos/dune #1.jpg")), "file:///home/me/My%20Photos/dune%20%231.jpg");
+        assert_eq!(
+            file_uri(Path::new("/home/me/My Photos/dune #1.jpg")),
+            "file:///home/me/My%20Photos/dune%20%231.jpg"
+        );
         assert_eq!(file_uri(Path::new("/tmp/ü.png")), "file:///tmp/%C3%BC.png");
     }
 }

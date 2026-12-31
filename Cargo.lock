@@ -970,6 +970,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-file-manager-service"
+version = "0.6.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test-runner",
+]
+
+[[package]]
 name = "kompoz-filekit"
 version = "0.6.0"
 dependencies = [

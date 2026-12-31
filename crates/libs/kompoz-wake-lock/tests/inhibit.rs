@@ -8,7 +8,9 @@
 mod linux {
     use kompoz_platform_sys::linux::dbus::testing::{TIMEOUT, TestBus, wait_for};
     use kompoz_platform_sys::linux::dbus::{Connection, MessageType, Value};
-    use kompoz_wake_lock::linux::{INHIBIT, LOGIND, LOGIND_MANAGER, LOGIND_PATH, PORTAL, REQUEST, SUSPEND, SleepInhibitor};
+    use kompoz_wake_lock::linux::{
+        INHIBIT, LOGIND, LOGIND_MANAGER, LOGIND_PATH, PORTAL, REQUEST, SUSPEND, SleepInhibitor,
+    };
     use kompoz_wake_lock::{WakeLockBackend, WakeLockError, acquire_wake_lock, set_wake_lock_backend};
     use std::io::Read;
     use std::os::fd::AsFd;
@@ -29,7 +31,8 @@ mod linux {
                 assert_eq!(m.signature(), "ssss");
                 let args = m.body.iter().map(|v| v.as_str().unwrap().to_string()).collect();
                 let (theirs, ours) = UnixStream::pair().unwrap();
-                let reply = kompoz_platform_sys::linux::dbus::Message::method_return(&m).with_body(vec![Value::UnixFd(0)]);
+                let reply =
+                    kompoz_platform_sys::linux::dbus::Message::method_return(&m).with_body(vec![Value::UnixFd(0)]);
                 daemon.send_with_fds(&reply, &[theirs.as_fd()]).unwrap();
                 drop(theirs);
                 if heard.send((args, ours)).is_err() {

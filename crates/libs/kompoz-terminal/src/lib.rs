@@ -163,7 +163,7 @@ pub fn open_terminal(directory: impl AsRef<Path>) -> Result<(), TerminalError> {
 
 /// `command` started on its own in `directory` (its process group where the platform has them; the app's activation
 /// token not handed on: it is the app's), its end waited for on a thread of its own.
-#[cfg_attr(not(any(unix, windows)), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", windows, target_os = "macos")), allow(dead_code))]
 pub(crate) fn spawn(command: &[String], directory: &Path) -> Result<(), TerminalError> {
     use std::process::{Command, Stdio};
     let Some((program, args)) = command.split_first() else {

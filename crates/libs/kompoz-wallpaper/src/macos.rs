@@ -9,7 +9,7 @@
 
 use crate::{WallpaperBackend, WallpaperError, WallpaperTarget};
 use objc2_app_kit::{NSScreen, NSWorkspace};
-use objc2_foundation::{NSDictionary, NSString, NSURL};
+use objc2_foundation::{NSString, NSURL};
 use std::path::Path;
 
 pub(crate) struct DesktopPicture;
@@ -28,7 +28,7 @@ impl WallpaperBackend for DesktopPicture {
             let url = NSURL::fileURLWithPath(&NSString::from_str(&path));
             let workspace = NSWorkspace::sharedWorkspace();
             for screen in NSScreen::screens(mtm).iter() {
-                let options = workspace.desktopImageOptionsForScreen(&screen).unwrap_or_else(NSDictionary::new);
+                let options = workspace.desktopImageOptionsForScreen(&screen).unwrap_or_default();
                 // SAFETY: the URL, the screen and the options (the screen's own, or none) are alive for the call.
                 unsafe { workspace.setDesktopImageURL_forScreen_options_error(&url, &screen, &options) }
                     .map_err(|e| WallpaperError::Failed(e.localizedDescription().to_string()))?;
