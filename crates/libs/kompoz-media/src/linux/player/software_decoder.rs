@@ -37,12 +37,49 @@ const STREAM_ERROR_DECODE: c_int = 7;
 /// Coded frames in a row that fail before the stream is given up.
 const MAX_ERRORS: u32 = 25;
 
-/// The elements: the codec, the element's name, its sink caps.
-const ELEMENTS: [(VideoCodec, &CStr, &CStr); 4] = [
-    (VideoCodec::Av1, c"kompozav1dec", c"video/x-av1, stream-format=(string)obu-stream, alignment=(string)tu"),
-    (VideoCodec::Vp9, c"kompozvp9dec", c"video/x-vp9"),
-    (VideoCodec::Vp8, c"kompozvp8dec", c"video/x-vp8"),
-    (VideoCodec::Theora, c"kompoztheoradec", c"video/x-theora"),
+/// One of KompozR's GStreamer video decoders: everything about it in one place, so a codec added is one entry.
+struct Element {
+    codec: VideoCodec,
+    /// The element's name (`gst_element_factory_make`'s).
+    name: &'static CStr,
+    /// Its GObject type's name.
+    type_name: &'static str,
+    /// The codec's name in the element's long name ("KompozR <it> decoder").
+    long: &'static str,
+    /// Its sink pad's caps.
+    caps: &'static CStr,
+}
+
+/// The elements, one per video codec KompozR decodes itself (each registered where this build decodes it).
+const ELEMENTS: [Element; 4] = [
+    Element {
+        codec: VideoCodec::Av1,
+        name: c"kompozav1dec",
+        type_name: "KompozAv1Dec",
+        long: "AV1",
+        caps: c"video/x-av1, stream-format=(string)obu-stream, alignment=(string)tu",
+    },
+    Element {
+        codec: VideoCodec::Vp9,
+        name: c"kompozvp9dec",
+        type_name: "KompozVp9Dec",
+        long: "VP9",
+        caps: c"video/x-vp9",
+    },
+    Element {
+        codec: VideoCodec::Vp8,
+        name: c"kompozvp8dec",
+        type_name: "KompozVp8Dec",
+        long: "VP8",
+        caps: c"video/x-vp8",
+    },
+    Element {
+        codec: VideoCodec::Theora,
+        name: c"kompoztheoradec",
+        type_name: "KompozTheoraDec",
+        long: "Theora",
+        caps: c"video/x-theora",
+    },
 ];
 
 /// The raw formats the elements give (their source pad's caps).
@@ -216,7 +253,7 @@ const INFO_STRIDE: usize = 104;
 /// What registration found: the elements' types (0: not registered), where an instance keeps its decoder, the parent
 /// class's `decide_allocation`.
 struct Registered {
-    types: [GType; 4],
+    types: [GType; ELEMENTS.len()],
     slot: usize,
     parent_decide_allocation: Option<unsafe extern "C" fn(Ptr, Ptr) -> Gboolean>,
 }
@@ -248,7 +285,7 @@ pub(super) fn forget(pipeline: Ptr) {
 
 /// Whether KompozR's element of a stream's codec is a decoder decodebin3 would plug.
 pub(super) fn is_ours(name: &str) -> bool {
-    ELEMENTS.iter().any(|(codec, n, _)| codec.decodes() && n.to_bytes() == name.as_bytes())
+    ELEMENTS.iter().any(|e| e.codec.decodes() && e.name.to_bytes() == name.as_bytes())
         || super::software_sound::is_ours(name)
 }
 
@@ -257,7 +294,7 @@ pub(super) fn register(f: &'static Functions) {
     FUNCTIONS.get_or_init(|| f);
     META.get_or_init(|| register_meta(f));
     REGISTERED.get_or_init(|| {
-        let mut registered = Registered { types: [0; 4], slot: 0, parent_decide_allocation: None };
+        let mut registered = Registered { types: [0; ELEMENTS.len()], slot: 0, parent_decide_allocation: None };
         // SAFETY: GObject's type system queried and extended with subclasses of GstVideoDecoder whose class and
         // instance sizes are the parent's (plus a pointer), their vfuncs ours; the names are static.
         unsafe {
@@ -269,11 +306,11 @@ pub(super) fn register(f: &'static Functions) {
             }
             let slot = (query.instance_size as usize).next_multiple_of(8);
             registered.slot = slot;
-            for (i, (codec, name, _)) in ELEMENTS.iter().enumerate() {
-                if !codec.decodes() {
+            for (i, e) in ELEMENTS.iter().enumerate() {
+                if !e.codec.decodes() {
                     continue;
                 }
-                let type_name = CString::new(format!("Kompoz{}Dec", ["Av1", "Vp9", "Vp8", "Theora"][i])).unwrap();
+                let type_name = CString::new(e.type_name).unwrap();
                 let info = TypeInfo {
                     class_size: query.class_size as u16,
                     base_init: std::ptr::null_mut(),
@@ -292,7 +329,7 @@ pub(super) fn register(f: &'static Functions) {
                     continue;
                 }
                 registered.types[i] = t;
-                if (f.gst_element_register)(std::ptr::null_mut(), name.as_ptr(), RANK, t) == 0 {
+                if (f.gst_element_register)(std::ptr::null_mut(), e.name.as_ptr(), RANK, t) == 0 {
                     registered.types[i] = 0;
                 }
             }
@@ -327,7 +364,7 @@ unsafe fn index_of_class(class: Ptr) -> Option<usize> {
 unsafe extern "C" fn class_init(class: Ptr, data: Ptr) {
     let f = functions();
     let i = data as usize;
-    let (codec, _, caps) = ELEMENTS[i];
+    let Element { codec, caps, .. } = ELEMENTS[i];
     // SAFETY: the class being initialized (a GstVideoDecoderClass, as big as the parent's): its pad templates, its
     // metadata and its vfuncs set.
     unsafe {
@@ -338,7 +375,7 @@ unsafe extern "C" fn class_init(class: Ptr, data: Ptr) {
         (f.gst_element_class_add_pad_template)(class, (f.gst_pad_template_new)(c"src".as_ptr(), 1, 0, source));
         (f.gst_mini_object_unref)(sink);
         (f.gst_mini_object_unref)(source);
-        let long = CString::new(format!("KompozR {} decoder", ["AV1", "VP9", "VP8", "Theora"][i])).unwrap();
+        let long = CString::new(format!("KompozR {} decoder", ELEMENTS[i].long)).unwrap();
         let about = CString::new(format!("Decodes {} with KompozR's own decoder", codec.mime())).unwrap();
         (f.gst_element_class_set_static_metadata)(
             class,
@@ -426,13 +463,13 @@ pub(super) unsafe fn session_of(f: &Functions, element: Ptr) -> (Option<Ptr>, Ex
 
 /// Whether a decoder other than KompozR's takes a codec's streams (rank marginal or more): remembered per codec.
 fn others_decode(f: &Functions, i: usize) -> bool {
-    static KNOWN: Mutex<[Option<bool>; 4]> = Mutex::new([None; 4]);
+    static KNOWN: Mutex<[Option<bool>; ELEMENTS.len()]> = Mutex::new([None; ELEMENTS.len()]);
     if let Some(known) = KNOWN.lock().unwrap_or_else(|e| e.into_inner())[i] {
         return known;
     }
     // SAFETY: as `decodable`'s: the lists and caps made here released here.
     let found = unsafe {
-        let caps = (f.gst_caps_from_string)(ELEMENTS[i].2.as_ptr());
+        let caps = (f.gst_caps_from_string)(ELEMENTS[i].caps.as_ptr());
         let (others, _) = decoders_of(f, caps);
         (f.gst_mini_object_unref)(caps);
         others
@@ -477,7 +514,7 @@ unsafe extern "C" fn open(element: Ptr) -> Gboolean {
     let Some(i) = i else { return 0 };
     let others = others_decode(f, i);
     let ours = mode.uses_ours(others, true);
-    media_log(|| format!("{}: {}", ELEMENTS[i].1.to_string_lossy(), if ours { "decodes" } else { "left out" }));
+    media_log(|| format!("{}: {}", ELEMENTS[i].name.to_string_lossy(), if ours { "decodes" } else { "left out" }));
     if !ours
         && !others
         && let Some(pipeline) = pipeline
@@ -492,7 +529,7 @@ unsafe extern "C" fn open(element: Ptr) -> Gboolean {
                 pipeline,
                 (f.gst_core_error_quark)(),
                 CORE_ERROR_MISSING_PLUGIN as c_int,
-                &format!("no decoder of {} (KompozR's left out: ExtensionRendererMode.OFF)", ELEMENTS[i].0.mime()),
+                &format!("no decoder of {} (KompozR's left out: ExtensionRendererMode.OFF)", ELEMENTS[i].codec.mime()),
             )
         };
     }
@@ -510,7 +547,7 @@ unsafe extern "C" fn start(element: Ptr) -> Gboolean {
     unsafe {
         let Some(i) = index_of_class(*(element as *const Ptr)) else { return 0 };
         *state(element) = Some(Box::new(Decoder {
-            codec: ELEMENTS[i].0,
+            codec: ELEMENTS[i].codec,
             decoder: None,
             config: Vec::new(),
             headers: Vec::new(),

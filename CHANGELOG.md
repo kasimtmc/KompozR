@@ -5,6 +5,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### kompoz-media on Linux no longer panics when the ALAC or WavPack decoder is linked
+
+- With `media-codecs-alac` or `media-codecs-wavpack` added, the Linux player panicked as GStreamer started ("index out
+  of bounds" in its own sound elements' registration): their table had grown to six codecs while two of its lists kept
+  four. Each element (sound and video) is now one entry holding its codec, names and caps, so the lists can't drift
+  apart; the engine tests link every codec library, so each element's registration runs.
+
 ### The kompoz tool packages privileged helpers, D-Bus services and the queries' intents (stage 21, rel07-toolpin)
 
 - The kompoz tool (pinned at its `rel07-tool` branch) now writes `linux.privileged_helpers` and

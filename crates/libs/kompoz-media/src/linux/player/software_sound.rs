@@ -29,19 +29,63 @@ const STREAM_ERROR_DECODE: c_int = 7;
 /// Packets in a row that fail before the stream is given up.
 const MAX_ERRORS: u32 = 25;
 
-/// The elements: the codec, the element's name, its type's name, its sink caps.
-const ELEMENTS: [(SoundCodec, &CStr, &str, &CStr); 6] = [
-    (SoundCodec::Opus, c"kompozopusdec", "KompozOpusDec", c"audio/x-opus"),
-    (SoundCodec::Vorbis, c"kompozvorbisdec", "KompozVorbisDec", c"audio/x-vorbis"),
-    (SoundCodec::Flac, c"kompozflacdec", "KompozFlacDec", c"audio/x-flac, framed=(boolean)true"),
-    (
-        SoundCodec::Mpeg { layer: 3 },
-        c"kompozmpadec",
-        "KompozMpegAudioDec",
-        c"audio/mpeg, mpegversion=(int)1, parsed=(boolean)true",
-    ),
-    (SoundCodec::Alac, c"kompozalacdec", "KompozAlacDec", c"audio/x-alac"),
-    (SoundCodec::WavPack, c"kompozwavpackdec", "KompozWavPackDec", c"audio/x-wavpack, framed=(boolean)true"),
+/// One of KompozR's GStreamer sound decoders: everything about it in one place, so a codec added is one entry.
+struct Element {
+    codec: SoundCodec,
+    /// The element's name (`gst_element_factory_make`'s).
+    name: &'static CStr,
+    /// Its GObject type's name.
+    type_name: &'static str,
+    /// The codec's name in the element's long name ("KompozR <it> decoder").
+    long: &'static str,
+    /// Its sink pad's caps.
+    caps: &'static CStr,
+}
+
+/// The elements, one per sound codec KompozR decodes itself (each registered where this build decodes it).
+const ELEMENTS: [Element; 6] = [
+    Element {
+        codec: SoundCodec::Opus,
+        name: c"kompozopusdec",
+        type_name: "KompozOpusDec",
+        long: "Opus",
+        caps: c"audio/x-opus",
+    },
+    Element {
+        codec: SoundCodec::Vorbis,
+        name: c"kompozvorbisdec",
+        type_name: "KompozVorbisDec",
+        long: "Vorbis",
+        caps: c"audio/x-vorbis",
+    },
+    Element {
+        codec: SoundCodec::Flac,
+        name: c"kompozflacdec",
+        type_name: "KompozFlacDec",
+        long: "FLAC",
+        caps: c"audio/x-flac, framed=(boolean)true",
+    },
+    Element {
+        codec: SoundCodec::Mpeg { layer: 3 },
+        name: c"kompozmpadec",
+        type_name: "KompozMpegAudioDec",
+        long: "MPEG audio",
+        caps: c"audio/mpeg, mpegversion=(int)1, parsed=(boolean)true",
+    },
+    Element {
+        codec: SoundCodec::Alac,
+        name: c"kompozalacdec",
+        type_name: "KompozAlacDec",
+        long: "ALAC",
+        caps: c"audio/x-alac",
+    },
+    Element {
+        codec: SoundCodec::WavPack,
+        name: c"kompozwavpackdec",
+        type_name: "KompozWavPackDec",
+        long: "WavPack",
+        caps: c"audio/x-wavpack, framed=(boolean)true",
+    },
 ];
 
 /// What the elements give.
@@ -73,7 +117,7 @@ const POSITIONS: [&[c_int]; 8] = [
 
 /// What registration found: the elements' types (0: not registered), where an instance keeps its decoder.
 struct Registered {
-    types: [GType; 4],
+    types: [GType; ELEMENTS.len()],
     slot: usize,
 }
 
@@ -86,7 +130,7 @@ fn functions() -> &'static Functions {
 
 /// Whether `name` is one of these elements (of a codec this build decodes).
 pub(super) fn is_ours(name: &str) -> bool {
-    ELEMENTS.iter().any(|(codec, n, _, _)| codec.decodes() && n.to_bytes() == name.as_bytes())
+    ELEMENTS.iter().any(|e| e.codec.decodes() && e.name.to_bytes() == name.as_bytes())
 }
 
 /// How many of the elements opened to decode (since the process started).
@@ -96,7 +140,7 @@ pub(super) static OPENED: AtomicU64 = AtomicU64::new(0);
 pub(super) fn register(f: &'static Functions) {
     FUNCTIONS.get_or_init(|| f);
     REGISTERED.get_or_init(|| {
-        let mut registered = Registered { types: [0; 4], slot: 0 };
+        let mut registered = Registered { types: [0; ELEMENTS.len()], slot: 0 };
         // SAFETY: GObject's type system queried and extended with subclasses of GstAudioDecoder whose class and
         // instance sizes are the parent's (plus a pointer), their vfuncs ours; the names are static.
         unsafe {
@@ -108,8 +152,8 @@ pub(super) fn register(f: &'static Functions) {
             }
             let slot = (query.instance_size as usize).next_multiple_of(8);
             registered.slot = slot;
-            for (i, (codec, name, type_name, _)) in ELEMENTS.iter().enumerate() {
-                if !codec.decodes() {
+            for (i, e) in ELEMENTS.iter().enumerate() {
+                if !e.codec.decodes() {
                     continue;
                 }
                 let info = software_decoder::TypeInfo::new(
@@ -119,13 +163,13 @@ pub(super) fn register(f: &'static Functions) {
                     (slot + std::mem::size_of::<usize>()) as u16,
                 );
                 // (the type keeps the name: leaked once per process)
-                let type_name = CString::new(*type_name).unwrap();
+                let type_name = CString::new(e.type_name).unwrap();
                 let t = (f.g_type_register_static)(parent, type_name.into_raw(), &info, 0);
                 if t == 0 {
                     continue;
                 }
                 registered.types[i] = t;
-                if (f.gst_element_register)(std::ptr::null_mut(), name.as_ptr(), RANK, t) == 0 {
+                if (f.gst_element_register)(std::ptr::null_mut(), e.name.as_ptr(), RANK, t) == 0 {
                     registered.types[i] = 0;
                 }
             }
@@ -147,7 +191,7 @@ unsafe fn index_of_class(class: Ptr) -> Option<usize> {
 unsafe extern "C" fn class_init(class: Ptr, data: Ptr) {
     let f = functions();
     let i = data as usize;
-    let (codec, _, _, caps) = ELEMENTS[i];
+    let Element { codec, caps, long: name, .. } = ELEMENTS[i];
     // SAFETY: the class being initialized (a GstAudioDecoderClass, as big as the parent's): its pad templates, its
     // metadata and its vfuncs set.
     unsafe {
@@ -158,7 +202,6 @@ unsafe extern "C" fn class_init(class: Ptr, data: Ptr) {
         (f.gst_element_class_add_pad_template)(class, (f.gst_pad_template_new)(c"src".as_ptr(), 1, 0, source));
         (f.gst_mini_object_unref)(sink);
         (f.gst_mini_object_unref)(source);
-        let name = ["Opus", "Vorbis", "FLAC", "MPEG audio"][i];
         let long = CString::new(format!("KompozR {name} decoder")).unwrap();
         let about = CString::new(format!("Decodes {} with KompozR's own decoder", codec.mime())).unwrap();
         (f.gst_element_class_set_static_metadata)(
@@ -208,13 +251,13 @@ unsafe fn state<'a>(element: Ptr) -> &'a mut Option<Box<Decoder>> {
 
 /// Whether a decoder other than KompozR's takes a codec's streams (rank marginal or more): remembered per codec.
 fn others_decode(f: &Functions, i: usize) -> bool {
-    static KNOWN: Mutex<[Option<bool>; 4]> = Mutex::new([None; 4]);
+    static KNOWN: Mutex<[Option<bool>; ELEMENTS.len()]> = Mutex::new([None; ELEMENTS.len()]);
     if let Some(known) = KNOWN.lock().unwrap_or_else(|e| e.into_inner())[i] {
         return known;
     }
     // SAFETY: the caps made here released here.
     let found = unsafe {
-        let caps = (f.gst_caps_from_string)(ELEMENTS[i].3.as_ptr());
+        let caps = (f.gst_caps_from_string)(ELEMENTS[i].caps.as_ptr());
         let (others, _) = decoders_of(f, caps);
         (f.gst_mini_object_unref)(caps);
         others
@@ -231,7 +274,7 @@ unsafe extern "C" fn open(element: Ptr) -> Gboolean {
     let Some(i) = i else { return 0 };
     let others = others_decode(f, i);
     let ours = mode.uses_ours(others, true);
-    media_log(|| format!("{}: {}", ELEMENTS[i].1.to_string_lossy(), if ours { "decodes" } else { "left out" }));
+    media_log(|| format!("{}: {}", ELEMENTS[i].name.to_string_lossy(), if ours { "decodes" } else { "left out" }));
     if !ours
         && !others
         && let Some(pipeline) = pipeline
@@ -245,7 +288,7 @@ unsafe extern "C" fn open(element: Ptr) -> Gboolean {
                 pipeline,
                 (f.gst_core_error_quark)(),
                 CORE_ERROR_MISSING_PLUGIN,
-                &format!("no decoder of {} (KompozR's left out: ExtensionRendererMode.OFF)", ELEMENTS[i].0.mime()),
+                &format!("no decoder of {} (KompozR's left out: ExtensionRendererMode.OFF)", ELEMENTS[i].codec.mime()),
             )
         };
     }
@@ -260,7 +303,7 @@ unsafe extern "C" fn start(element: Ptr) -> Gboolean {
     unsafe {
         let Some(i) = index_of_class(*(element as *const Ptr)) else { return 0 };
         *state(element) = Some(Box::new(Decoder {
-            codec: ELEMENTS[i].0,
+            codec: ELEMENTS[i].codec,
             decoder: None,
             headers: Vec::new(),
             rate: 0,

@@ -134,6 +134,11 @@ kompoz-media-codec-opus = { path = "../kompoz-media-codec-opus" }
 kompoz-media-codec-vorbis = { path = "../kompoz-media-codec-vorbis" }
 kompoz-media-codec-flac = { path = "../kompoz-media-codec-flac" }
 kompoz-media-codec-mp3 = { path = "../kompoz-media-codec-mp3" }
+# (each registers its sound codec: the Linux engine's own GStreamer elements are one per registered codec)
+kompoz-media-codec-alac = { path = "../kompoz-media-codec-alac" }
+kompoz-media-codec-wavpack = { path = "../kompoz-media-codec-wavpack" }
+kompoz-media-codec-ape = { path = "../kompoz-media-codec-ape" }
+kompoz-media-codec-dsd = { path = "../kompoz-media-codec-dsd" }
 kompoz-test = { path = "../../core/kompoz-test" }
 kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 kompoz-graphics = { path = "../../core/kompoz-graphics" }
