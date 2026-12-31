@@ -206,7 +206,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 ## `full`
 
-`full` bir kütüphane değil, bir topluluktur: `test` dışındaki bütün kütüphaneleri ve şu ek özellikleri açar: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`.
+`full` bir kütüphane değil, bir topluluktur: `test` dışındaki bütün kütüphaneleri ve şu ek özellikleri açar: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`, `mime-shared-mime-info`.
 
 ## Kütüphaneler
 
@@ -642,6 +642,8 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 ### `mime`
 
+- **Ek özellikleri:**
+  - `mime-shared-mime-info`: `kompoz-mime` paketinin `shared-mime-info` özelliğini açar; `mime` özelliğini açar
 - **Rehber:** [10. Platform hizmetleri: Dosyaların türleri ve simgeleri](guide/tr/10-platform-services.md#dosyaların-türleri-ve-simgeleri)
 
 #### kompoz-mime

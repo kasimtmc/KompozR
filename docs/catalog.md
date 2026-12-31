@@ -206,7 +206,7 @@ The core's version, every crate's of it: `0.6.0`. The set's, `kompoz`'s: `0.6.0`
 
 ## `full`
 
-`full` is a group, not a library: it turns on every library but `test`, and these extra features: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`.
+`full` is a group, not a library: it turns on every library but `test`, and these extra features: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`, `mime-shared-mime-info`.
 
 ## The libraries
 
@@ -642,6 +642,8 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 ### `mime`
 
+- **Its extra features:**
+  - `mime-shared-mime-info`: turns on `kompoz-mime`'s feature `shared-mime-info`; turns on `mime`
 - **Guide:** [10. Platform services: Files' types and icons](guide/en/10-platform-services.md#files-types-and-icons)
 
 #### kompoz-mime

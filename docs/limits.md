@@ -1140,6 +1140,11 @@ legends, decorations, fading edges and animated changes of the data. What differ
   bytes read the first 16 KiB and know the common formats only (no libmagic database): a format it doesn't know is
   text when its bytes are text, else `application/octet-stream`. A ZIP's kind (APK, JAR, OpenDocument, Office, EPUB)
   is told by its first entries' names.
+  On Linux the `shared-mime-info` feature reads the desktop's own database instead (the XDG data directories' shared
+  MIME info), as GIO does, read once as the app first asks: a database installed or updated while the app runs is
+  seen from its next start. Its XML namespaces (an XML file's type by its root element) and tree magic (a mounted
+  disc's type by its folders) aren't read, nor its descriptions and icon names. The other platforms have the table alone: Windows' registry, macOS's Uniform Type Identifiers and
+  Android's own `MimeTypeMap` aren't asked, so that a type is the same on each of them.
 - `kompoz-file-icons`' kinds are KompozR's own grouping (no Compose or Android counterpart); its icons are Material's
   extended set's, so a theme's icons build into the app with that theme's feature.
 - `kompoz-textviewer` highlights line by line with simple rules (keywords, strings, comments, numbers, annotations), not

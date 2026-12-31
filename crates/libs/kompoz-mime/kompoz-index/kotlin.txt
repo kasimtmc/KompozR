@@ -18,7 +18,7 @@ param	url	url	&str	none		0
 item	getMimeTypeFromExtension	get_mime_type_from_extension	Method		MimeTypeMap		Ref	Option<&'static str>	REACHABLE
 param	extension	extension	&str	none		0
 item	getSingleton	get_singleton	Function		MimeTypeMap		None	&'static MimeTypeMap	REACHABLE
-item	guessContentTypeFromBytes	guess_content_type_from_bytes	Function	magic			None	Option<&'static str>	
+item	guessContentTypeFromBytes	guess_content_type_from_bytes	Function				None	Option<&'static str>	REACHABLE
 param	bytes	bytes	&[u8]	none		0
 item	guessContentTypeFromFile	guess_content_type_from_file	Function				None	Option<&'static str>	REACHABLE
 param	path	path	impl AsRef<std::path::Path>	none		0
@@ -28,8 +28,14 @@ item	hasExtension	has_extension	Method		MimeTypeMap		Ref	bool	REACHABLE
 param	extension	extension	&str	none		0
 item	hasMimeType	has_mime_type	Method		MimeTypeMap		Ref	bool	REACHABLE
 param	mime_type	mimeType	&str	none		0
+item	isMimeTypeA	is_mime_type_a	Function				None	bool	REACHABLE
+param	mime_type	mimeType	&str	none		0
+param	supertype	supertype	&str	none		0
+item	mimeTypeParents	mime_type_parents	Function				None	Vec<String>	REACHABLE
+param	mime_type	mimeType	&str	none		0
 item	normalizeMimeType	normalize_mime_type	Function				None	String	REACHABLE
 param	mime_type	mimeType	&str	none		0
+item	usesSharedMimeInfo	uses_shared_mime_info	Function				None	bool	REACHABLE
 type	MimeTypeMap	MimeTypeMap
 package	ANDROID_MIME_TYPE_DIR
 package	MIME_TYPE_DIR
@@ -45,7 +51,10 @@ package	guessContentTypeFromFile
 package	guessContentTypeFromName
 package	hasExtension
 package	hasMimeType
+package	isMimeTypeA
+package	mimeTypeParents
 package	normalizeMimeType
+package	usesSharedMimeInfo
 outside	ANDROID_MIME_TYPE_DIR	
 outside	MIME_TYPE_DIR	
 outside	OCTET_STREAM	
@@ -55,4 +64,7 @@ outside	compare_mime_types
 outside	guess_content_type_from_bytes	
 outside	guess_content_type_from_file	
 outside	guess_content_type_from_name	
+outside	is_mime_type_a	
+outside	mime_type_parents	
 outside	normalize_mime_type	
+outside	uses_shared_mime_info	

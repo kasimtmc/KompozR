@@ -5,6 +5,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### kompoz-mime: the desktop's shared MIME database on Linux (stage 21, s21-openwith)
+
+- The `shared-mime-info` feature (the umbrella's `mime-shared-mime-info`; Linux, no dependency, nothing on the
+  other platforms): the XDG data directories' shared MIME info answers first — each one's `mime.cache`, else its
+  `globs2` (weights, case-sensitive globs), `globs`, `magic` (priorities, ranges, masks, host-order words, nested
+  matchlets), `aliases` and `subclasses`, merged with a higher directory's `__NOGLOBS__` / `__NOMAGIC__` taking a
+  lower one's away —, read once. `guess_content_type_from_name` follows the database's globs (literal names, the
+  longest suffix, the other patterns; weight, then length), `guess_content_type_from_bytes` its magic,
+  `guess_content_type_from_file` GIO's `g_content_type_guess` (the bytes decide among a name's several types, a
+  magic of priority 80 or more wins, devices, FIFOs and sockets their `inode/…` types); `canonical_mime_type`,
+  `compare_mime_types` and `MimeTypeMap` take its other names and extensions. The table answers for the rest.
+- New on every platform: `mime_type_parents`, `is_mime_type_a` (transitive, a pattern taken, the specification's
+  `text/plain` and `application/octet-stream` rules where there is no database) and `uses_shared_mime_info`.
+
 ### The media transformer: several video tracks, gaps, transitions and fades (stage 20, s21 multitrack part 1)
 
 - Every video sequence of a `Composition` is a layer of the exported picture: sequence 0 on top, as Media3's

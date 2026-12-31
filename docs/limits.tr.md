@@ -1201,6 +1201,12 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
   baytlara göre tahmini ilk 16 KiB'ı okur ve yalnızca yaygın biçimleri tanır (libmagic veritabanı yok): tanımadığı bir
   biçim, baytları metinse metindir, değilse `application/octet-stream`. Bir ZIP'in türü (APK, JAR, OpenDocument,
   Office, EPUB) ilk girdilerinin adlarından anlaşılır.
+  Linux'ta `shared-mime-info` özelliği bunun yerine masaüstünün kendi veritabanını okur (XDG veri dizinlerinin
+  paylaşılan MIME bilgisi), GIO gibi; uygulama ilk sorduğunda bir kez okunur: uygulama çalışırken kurulan ya da
+  güncellenen bir veritabanı bir sonraki açılışta görülür. Veritabanının XML ad alanları (bir XML dosyasının kök
+  ögesine göre türü) ve ağaç sihirli sayıları (takılı bir diskin klasörlerine göre türü) okunmaz, açıklamaları ve
+  simge adları da. Öteki platformlarda yalnız tablo vardır: Windows'un kayıt defterine, macOS'un Uniform Type
+  Identifier'larına ve Android'in kendi `MimeTypeMap`'ine sorulmaz; böylece bir tür her birinde aynıdır.
 - `kompoz-file-icons`'ın türleri KompozR'ın kendi gruplamasıdır (Compose'da ya da Android'de karşılığı yok); simgeleri
   Material'ın genişletilmiş setinindir, bir temanın simgeleri uygulamaya o temanın özelliğiyle derlenir.
 - `kompoz-textviewer` satır satır, basit kurallarla renklendirir (anahtar sözcükler, dizgeler, yorumlar, sayılar, ek

@@ -10035,6 +10035,7 @@ catalog	isMediaPlaylist	kompoz_media_hls
 catalog	isMergingSemanticsOfDescendants	kompoz_ui
 catalog	isMetaDown	kompoz_test
 catalog	isMetaPressed	kompoz_ui
+catalog	isMimeTypeA	kompoz_mime
 catalog	isMinimized	kompoz_ui
 catalog	isMinuteInputValid	kompoz_material3
 catalog	isMirrored	kompoz_text
@@ -10868,6 +10869,7 @@ catalog	mimeType	kompoz_filekit
 catalog	mimeType	kompoz_media_engine
 catalog	mimeType	kompoz_navigation
 catalog	mimeTypeCount	kompoz_ui
+catalog	mimeTypeParents	kompoz_mime
 catalog	mimeTypes	kompoz_ui
 catalog	min	kompoz_graphics
 catalog	min	kompoz_text
@@ -14854,6 +14856,7 @@ catalog	userDragging	kompoz_media_engine
 catalog	userDragging	kompoz_media_player
 catalog	usesOurs	kompoz_media_engine
 catalog	usesOursForSound	kompoz_media_engine
+catalog	usesSharedMimeInfo	kompoz_mime
 catalog	using	kompoz_animation
 catalog	v	kompoz_media_engine
 catalog	valid	kompoz_media_codec

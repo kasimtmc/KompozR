@@ -255,6 +255,8 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-media-player", &[Linux, Android]),
     ("kompoz-media-session", &[Android, Web]),
     ("kompoz-media-smoothstreaming", &[Android]),
+    // (stage 21: its `shared-mime-info` feature reads Linux's desktop database; the table everywhere)
+    ("kompoz-mime", &[Linux]),
     ("kompoz-mpv", &[Linux, Windows, Macos, Android, Web]),
     // (stage 20: the core HTTP layer and WebSockets — libcurl, WinHTTP, NSURLSession, KompozHttp and KompozWebSocket;
     // not in an app's default build, only in one that fetches)
