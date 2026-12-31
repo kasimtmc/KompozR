@@ -6,7 +6,7 @@
 //! chooser (`org.freedesktop.portal.OpenURI.OpenFile` with `ask`, the file passed as a descriptor). Inside a sandbox
 //! (Flatpak: `/.flatpak-info`; Snap: `$SNAP`) the host's apps and lists can't be read: the portal's chooser only.
 
-use crate::desktop_entry::{self, Locale, file_uri, find_program};
+use crate::desktop_entry::{self, EntryLocale, file_uri, find_program};
 use crate::mimeapps::{self, Apps, XdgDirs};
 use crate::{AppInfo, OpenWithBackend, OpenWithError, OpenWithFeature};
 use kompoz_platform_sys::linux::dbus::{Connection, MatchRule, Message, MessageType, Type, Value};
@@ -34,7 +34,7 @@ pub struct DesktopApps {
     /// The bus's address (none: the session's); `Some("")`: no bus at all.
     bus: Option<String>,
     sandboxed: bool,
-    locale: Option<Locale>,
+    locale: Option<EntryLocale>,
     path: Vec<PathBuf>,
     /// Whether the portal's chooser is there (asked once).
     chooser: std::sync::Arc<OnceLock<bool>>,
@@ -52,7 +52,7 @@ impl DesktopApps {
             dirs: XdgDirs::from_env(),
             bus: None,
             sandboxed: is_sandboxed(),
-            locale: Locale::from_env(),
+            locale: EntryLocale::from_env(),
             path: desktop_entry::env_path(),
             chooser: Default::default(),
         }
@@ -60,7 +60,7 @@ impl DesktopApps {
 
     /// A test's: these directories (not sandboxed), this bus (none: no portal, no D-Bus activation), this locale,
     /// programs looked for in `path`.
-    pub fn at(dirs: XdgDirs, bus: Option<String>, locale: Option<Locale>, path: Vec<PathBuf>) -> DesktopApps {
+    pub fn at(dirs: XdgDirs, bus: Option<String>, locale: Option<EntryLocale>, path: Vec<PathBuf>) -> DesktopApps {
         let bus = Some(bus.unwrap_or_default());
         DesktopApps { dirs, bus, sandboxed: false, locale, path, chooser: Default::default() }
     }

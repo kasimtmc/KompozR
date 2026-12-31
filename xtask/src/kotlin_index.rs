@@ -138,6 +138,7 @@ const API_CRATES: &[&str] = &[
     "kompoz-datastore",
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
+    "kompoz-open-with",
     // (stage 20: Android's broadcast receivers)
     "kompoz-broadcast",
     // (stage 20: kotlinx.serialization.json's elements)

@@ -11,17 +11,17 @@
 use crate::{AppIcon, AppInfo, OpenWithError};
 
 /// KompozOpenWith's texts per app: id, name, whether it is the default (`1`).
-pub const FIELDS: usize = 3;
+pub const APP_FIELDS: usize = 3;
 
 /// The icon size asked for, pixels (Android's launcher icons' 48 dp at xxxhdpi).
 pub const ICON_SIZE: i32 = 192;
 
-/// KompozOpenWith's list (per app [`FIELDS`] texts, each ended by a NUL), without icons.
+/// KompozOpenWith's list (per app [`APP_FIELDS`] texts, each ended by a NUL), without icons.
 pub fn decode_apps(bytes: &[u8]) -> Vec<AppInfo> {
     let text = String::from_utf8_lossy(bytes);
     let fields: Vec<&str> = text.split('\0').collect();
     fields
-        .as_chunks::<FIELDS>()
+        .as_chunks::<APP_FIELDS>()
         .0
         .iter()
         .map(|f| AppInfo { id: f[0].to_string(), name: f[1].to_string(), icon: None, is_default: f[2] == "1" })

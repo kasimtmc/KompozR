@@ -264,6 +264,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     // (KompozWebSocket's Gradle module, no Rust: Android's, with kompoz-net's `websocket`)
     ("kompoz-net-websocket", &[Android]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-open-with", &[Linux, Windows, Macos, Android]),
     ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-scaling", &[Macos, Android, Web]),
@@ -371,6 +372,7 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-secrets",
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
+    "kompoz-open-with",
     "kompoz-broadcast",
     "kompoz-authentication",
     "kompoz-haptics",

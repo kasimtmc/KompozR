@@ -9,7 +9,7 @@
 //!
 //! Plain Rust over the files, tested on every host.
 
-use crate::desktop_entry::{self, DesktopEntry, Locale};
+use crate::desktop_entry::{self, DesktopEntry, EntryLocale};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -137,7 +137,7 @@ impl MimeAppsList {
 
 /// An installed app: its desktop file id, where its file is, what it says.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct App {
+pub struct DesktopApp {
     pub id: String,
     pub file: PathBuf,
     pub entry: DesktopEntry,
@@ -145,9 +145,9 @@ pub struct App {
     dir: usize,
 }
 
-impl App {
+impl DesktopApp {
     /// Its name in `locale` (its id where it has none).
-    pub fn name(&self, locale: Option<&Locale>) -> String {
+    pub fn name(&self, locale: Option<&EntryLocale>) -> String {
         self.entry.localized("Name", locale).filter(|n| !n.is_empty()).unwrap_or_else(|| self.id.clone())
     }
 
@@ -168,7 +168,7 @@ impl App {
 pub struct Apps {
     dirs: XdgDirs,
     /// The apps that can be used, by id.
-    apps: HashMap<String, App>,
+    apps: HashMap<String, DesktopApp>,
     /// Each directory's usable apps' ids, sorted.
     by_dir: Vec<Vec<String>>,
 }
@@ -218,7 +218,7 @@ impl Apps {
                     && (entry.raw("Exec").is_some() || entry.boolean("DBusActivatable"));
                 if usable {
                     ids.push(id.clone());
-                    apps.insert(id.clone(), App { id, file, entry, dir: i });
+                    apps.insert(id.clone(), DesktopApp { id, file, entry, dir: i });
                 }
             }
             by_dir.push(ids);
@@ -227,14 +227,14 @@ impl Apps {
     }
 
     /// The app of an id, if it is installed and can be used.
-    pub fn get(&self, id: &str) -> Option<&App> {
+    pub fn get(&self, id: &str) -> Option<&DesktopApp> {
         self.apps.get(id)
     }
 
     /// The apps for `types` (a type then its parents, the nearest first), each once: the default first (the first
     /// installed one a list's `[Default Applications]` names for the type, the nearest type's first; else the
     /// first app of the type's associations), then the type's associations, then its parents'.
-    pub fn for_types(&self, types: &[String]) -> (Vec<&App>, Option<&App>) {
+    pub fn for_types(&self, types: &[String]) -> (Vec<&DesktopApp>, Option<&DesktopApp>) {
         let sources = self.dirs.sources();
         let lists: Vec<(usize, MimeAppsList)> = sources
             .iter()
@@ -245,7 +245,7 @@ impl Apps {
             })
             .collect();
         let list_at = |i: usize| lists.iter().find(|(at, _)| *at == i).map(|(_, l)| l);
-        let mut all: Vec<&App> = Vec::new();
+        let mut all: Vec<&DesktopApp> = Vec::new();
         let mut default = None;
         for t in types {
             let t = t.to_ascii_lowercase();
@@ -254,7 +254,7 @@ impl Apps {
                     lists.iter().filter_map(|(_, l)| l.defaults.get(&t)).flatten().find_map(|id| self.apps.get(id));
             }
             let mut removed: HashSet<&str> = HashSet::new();
-            let mut associated: Vec<&App> = Vec::new();
+            let mut associated: Vec<&DesktopApp> = Vec::new();
             for (i, source) in sources.iter().enumerate() {
                 match source {
                     Source::List(_) => {

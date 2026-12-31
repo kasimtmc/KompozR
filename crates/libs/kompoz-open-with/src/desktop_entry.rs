@@ -11,15 +11,15 @@ use std::path::{Path, PathBuf};
 
 /// A locale as the specification matches localized keys by: `lang_COUNTRY.ENCODING@MODIFIER`'s parts.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct Locale {
+pub struct EntryLocale {
     pub lang: String,
     pub country: Option<String>,
     pub modifier: Option<String>,
 }
 
-impl Locale {
+impl EntryLocale {
     /// `de_DE.UTF-8@euro`'s parts; none for `C`, `POSIX` or nothing.
-    pub fn parse(locale: &str) -> Option<Locale> {
+    pub fn parse(locale: &str) -> Option<EntryLocale> {
         let (rest, modifier) = match locale.split_once('@') {
             Some((r, m)) => (r, Some(m.to_string())),
             None => (locale, None),
@@ -32,16 +32,16 @@ impl Locale {
         if lang.is_empty() || lang == "C" || lang == "POSIX" {
             return None;
         }
-        Some(Locale { lang: lang.to_string(), country, modifier })
+        Some(EntryLocale { lang: lang.to_string(), country, modifier })
     }
 
     /// The user's (`LC_ALL`, else `LC_MESSAGES`, else `LANG`).
-    pub fn from_env() -> Option<Locale> {
+    pub fn from_env() -> Option<EntryLocale> {
         ["LC_ALL", "LC_MESSAGES", "LANG"]
             .iter()
             .filter_map(|v| std::env::var(v).ok())
             .find(|v| !v.is_empty())
-            .and_then(|v| Locale::parse(&v))
+            .and_then(|v| EntryLocale::parse(&v))
     }
 
     /// The keys' locales it takes, the best first (`lang_COUNTRY@MODIFIER`, `lang_COUNTRY`, `lang@MODIFIER`,
@@ -162,7 +162,7 @@ impl DesktopEntry {
     }
 
     /// A localized key's value in `locale`'s best language there is, else its own.
-    pub fn localized(&self, key: &str, locale: Option<&Locale>) -> Option<String> {
+    pub fn localized(&self, key: &str, locale: Option<&EntryLocale>) -> Option<String> {
         if let Some(locale) = locale {
             for l in locale.candidates() {
                 if let Some(v) = self.raw(&format!("{key}[{l}]")) {

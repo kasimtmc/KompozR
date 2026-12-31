@@ -108,7 +108,7 @@ fn apps_are_listed_started_with_the_files_and_made_default() {
     let backend = DesktopApps::at(
         dirs(&s),
         None,
-        kompoz_open_with::desktop_entry::Locale::parse("tr_TR.UTF-8"),
+        kompoz_open_with::desktop_entry::EntryLocale::parse("tr_TR.UTF-8"),
         vec![s.0.join("bin")],
     );
     assert!(backend.is_available(OpenWithFeature::AppsFor) && backend.is_available(OpenWithFeature::SetDefault));

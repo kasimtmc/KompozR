@@ -240,6 +240,11 @@ mod notifications {
     kompoz_file!("../../libs/kompoz-notifications/samples/notifications.kr");
 }
 
+mod open_with {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-open-with/samples/open_with.kr");
+}
+
 mod pdf {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-pdf/samples/pdf.kr");

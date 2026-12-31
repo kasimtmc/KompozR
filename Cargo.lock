@@ -680,6 +680,7 @@ dependencies = [
  "kompoz-navigation3",
  "kompoz-navigationevent",
  "kompoz-notifications",
+ "kompoz-open-with",
  "kompoz-pdf",
  "kompoz-pip",
  "kompoz-placeholder",

@@ -277,15 +277,15 @@ fn existing(path: impl Into<PathBuf>) -> Result<PathBuf, OpenWithError> {
 
 /// The type of the file at `path` as the apps are looked for by (kompoz-mime's: on Linux the desktop's shared MIME
 /// database's), bytes of no known type where nothing tells.
-pub fn mime_type_of(path: &Path) -> String {
-    kompoz_mime::guess_content_type_from_file(path).unwrap_or(kompoz_mime::OCTET_STREAM).to_string()
+pub fn mime_type_of(path: impl AsRef<Path>) -> String {
+    kompoz_mime::guess_content_type_from_file(path.as_ref()).unwrap_or(kompoz_mime::OCTET_STREAM).to_string()
 }
 
 /// The apps that open the file at `path` (by its type: [`mime_type_of`]), the default first; suspends until the
 /// system answered. A file that isn't there is [`OpenWithError::NotFound`].
 ///
 /// ```text
-/// appsFor("/home/me/report.pdf").onSuccess { apps -> menu = apps }
+/// val apps = appsFor("/home/me/report.pdf").getOrNull() ?: listOf()
 /// ```
 ///
 /// Kotlin: `appsFor(path: String): Result<List<AppInfo>>`
@@ -320,7 +320,7 @@ pub async fn open_with<P: Into<PathBuf>>(
     if paths.is_empty() {
         return Ok(());
     }
-    let types = paths.iter().map(|p| mime_type_of(p)).collect::<Vec<_>>();
+    let types = paths.iter().map(mime_type_of).collect::<Vec<_>>();
     on_thread(move |b| b.open_with(&app_id, &paths, &types)).await
 }
 

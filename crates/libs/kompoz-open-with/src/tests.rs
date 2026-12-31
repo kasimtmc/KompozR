@@ -1,4 +1,4 @@
-use super::desktop_entry::{DesktopEntry, Locale, file_uri, list, split_exec, unescape};
+use super::desktop_entry::{DesktopEntry, EntryLocale, file_uri, list, split_exec, unescape};
 use super::mimeapps::{Apps, MimeAppsList, XdgDirs, set_default, with_default};
 use super::*;
 use std::path::PathBuf;
@@ -57,13 +57,13 @@ fn desktop_entries_are_read_with_their_escapes_and_locales() {
     .unwrap();
     assert_eq!(e.string("Name").as_deref(), Some("Viewer"));
     assert_eq!(e.string("Comment").as_deref(), Some("Line\none and\ttab\\"));
-    let l = |s| Locale::parse(s);
+    let l = |s| EntryLocale::parse(s);
     assert_eq!(e.localized("Name", l("de_AT.UTF-8").as_ref()).as_deref(), Some("Schauer"));
     assert_eq!(e.localized("Name", l("de_CH").as_ref()).as_deref(), Some("Betrachter"));
     assert_eq!(e.localized("Name", l("sr_RS@latin").as_ref()).as_deref(), Some("Pregled"));
     assert_eq!(e.localized("Name", l("fr_FR").as_ref()).as_deref(), Some("Viewer"));
     assert_eq!(e.localized("Name", None).as_deref(), Some("Viewer"));
-    assert_eq!(Locale::parse("C.UTF-8"), None);
+    assert_eq!(EntryLocale::parse("C.UTF-8"), None);
     assert_eq!(e.list("MimeType"), ["image/png", "image/x-foo;bar"]);
     assert!(e.declares("IMAGE/PNG") && !e.declares("image/jpeg"));
     assert!(e.is_application());
@@ -177,7 +177,7 @@ fn desktop() -> (Scratch, XdgDirs) {
     (s, dirs)
 }
 
-fn ids(apps: &[&mimeapps::App]) -> Vec<String> {
+fn ids(apps: &[&mimeapps::DesktopApp]) -> Vec<String> {
     apps.iter().map(|a| a.id.clone()).collect()
 }
 

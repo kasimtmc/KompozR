@@ -1,0 +1,252 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_open_with's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_open_with
+item	APP_FIELDS	APP_FIELDS	Value	android			None	usize	
+item	AppsFor	AppsFor	Variant		OpenWithFeature		None	OpenWithFeature	REACHABLE
+item	Cancelled	Cancelled	Variant		OpenWithError		None	OpenWithError	REACHABLE
+item	ChooseApp	ChooseApp	Variant		OpenWithFeature		None	OpenWithFeature	REACHABLE
+item	Failed	Failed	Variant		OpenWithError		None	OpenWithError	REACHABLE
+param	0	0	String	none		0
+item	File	File	Variant		AppIcon		None	AppIcon	REACHABLE
+param	0	0	PathBuf	none		0
+item	ICON_SIZE	ICON_SIZE	Value	android			None	i32	
+item	Named	Named	Variant		AppIcon		None	AppIcon	REACHABLE
+param	0	0	String	none		0
+item	NoSuchApp	NoSuchApp	Variant		OpenWithError		None	OpenWithError	REACHABLE
+param	0	0	String	none		0
+item	NotFound	NotFound	Variant		OpenWithError		None	OpenWithError	REACHABLE
+param	0	0	PathBuf	none		0
+item	OpenWith	OpenWith	Variant		OpenWithFeature		None	OpenWithFeature	REACHABLE
+item	Pixels	Pixels	Variant		AppIcon		None	AppIcon	REACHABLE
+param	width	width	u32	none		0
+param	height	height	u32	none		0
+param	rgba	rgba	Vec<u8>	none		0
+item	SetDefault	SetDefault	Variant		OpenWithFeature		None	OpenWithFeature	REACHABLE
+item	Unsupported	Unsupported	Variant		OpenWithError		None	OpenWithError	REACHABLE
+field	added	added	mimeapps	MimeAppsList	HashMap<String, Vec<String>>
+item	answerOf	answer_of	Function	android			None	Result<(), OpenWithError>	
+param	text	text	&str	none		0
+param	app_id	appId	&str	none		0
+item	applicationDirs	application_dirs	Method	mimeapps	XdgDirs		Ref	Vec<PathBuf>	REACHABLE
+item	appsFor	apps_for	Function				None	Result<Vec<AppInfo>, OpenWithError>	REACHABLE|SUSPEND
+param	path	path	impl Into<PathBuf>	none		0
+item	appsFor	apps_for	Method			OpenWithBackend	Ref	Result<Vec<AppInfo>, OpenWithError>	REACHABLE
+param	path	path	Option<&Path>	none		0
+param	mime_type	mimeType	&str	none		0
+item	appsForMimeType	apps_for_mime_type	Function				None	Result<Vec<AppInfo>, OpenWithError>	REACHABLE|SUSPEND
+param	mime_type	mimeType	impl AsRef<str>	none		0
+item	at	at	Function	linux	DesktopApps		None	DesktopApps	REACHABLE
+param	dirs	dirs	XdgDirs	none		0
+param	bus	bus	Option<String>	none		0
+param	locale	locale	Option<EntryLocale>	none		0
+param	path	path	Vec<PathBuf>	none		0
+item	boolean	boolean	Method	desktop_entry	DesktopEntry		Ref	bool	REACHABLE
+param	key	key	&str	none		0
+item	chooseAppFor	choose_app_for	Function				None	Result<(), OpenWithError>	REACHABLE|SUSPEND
+param	path	path	impl Into<PathBuf>	none		0
+item	chooseAppFor	choose_app_for	Method			OpenWithBackend	Ref	Result<(), OpenWithError>	REACHABLE
+param	path	path	&Path	none		0
+param	mime_type	mimeType	&str	none		0
+item	commands	commands	Method	desktop_entry	DesktopEntry		Ref	Result<Vec<Vec<String>>, String>	REACHABLE
+param	files	files	&[PathBuf]	none		0
+param	name	name	&str	none		0
+param	desktop_file	desktopFile	&Path	none		0
+field	configDirs	config_dirs	mimeapps	XdgDirs	Vec<PathBuf>
+field	configHome	config_home	mimeapps	XdgDirs	PathBuf
+field	country	country	desktop_entry	EntryLocale	Option<String>
+field	dataDirs	data_dirs	mimeapps	XdgDirs	Vec<PathBuf>
+field	dataHome	data_home	mimeapps	XdgDirs	PathBuf
+item	declares	declares	Method	desktop_entry	DesktopEntry		Ref	bool	REACHABLE
+param	mime_type	mimeType	&str	none		0
+item	decodeApps	decode_apps	Function	android			None	Vec<AppInfo>	
+param	bytes	bytes	&[u8]	none		0
+item	decodeIcon	decode_icon	Function	android			None	Option<AppIcon>	
+param	ints	ints	&[i32]	none		0
+field	defaults	defaults	mimeapps	MimeAppsList	HashMap<String, Vec<String>>
+field	desktops	desktops	mimeapps	XdgDirs	Vec<String>
+field	entry	entry	mimeapps	DesktopApp	DesktopEntry
+item	envPath	env_path	Function	desktop_entry			None	Vec<PathBuf>	REACHABLE
+field	file	file	mimeapps	DesktopApp	PathBuf
+item	fileUri	file_uri	Function	desktop_entry			None	String	REACHABLE
+param	path	path	&Path	none		0
+item	findProgram	find_program	Function	desktop_entry			None	Option<PathBuf>	REACHABLE
+param	program	program	&str	none		0
+param	path	path	&[PathBuf]	none		0
+item	forTypes	for_types	Method	mimeapps	Apps		Ref	(Vec<&DesktopApp>, Option<&DesktopApp>)	REACHABLE
+param	types	types	&[String]	none		0
+item	fromEnv	from_env	Function	desktop_entry	EntryLocale		None	Option<EntryLocale>	REACHABLE
+item	fromEnv	from_env	Function	mimeapps	XdgDirs		None	XdgDirs	REACHABLE
+item	get	get	Method	mimeapps	Apps		Ref	Option<&DesktopApp>	REACHABLE
+param	id	id	&str	none		0
+item	icon	icon	Property		AppInfo		Ref	Option<AppIcon>	REACHABLE
+item	icon	icon	Method	mimeapps	DesktopApp		Ref	Option<crate::AppIcon>	REACHABLE
+item	id	id	Property		AppInfo		Ref	String	REACHABLE
+field	id	id	mimeapps	DesktopApp	String
+item	isApplication	is_application	Method	desktop_entry	DesktopEntry		Ref	bool	REACHABLE
+item	isAvailable	is_available	Method			OpenWithBackend	Ref	bool	REACHABLE
+param	feature	feature	OpenWithFeature	none		0
+item	isDefault	is_default	Property		AppInfo		Ref	bool	REACHABLE
+item	isOpenWithAvailable	is_open_with_available	Function				None	bool	REACHABLE
+param	feature	feature	OpenWithFeature	none		0
+item	isSandboxed	is_sandboxed	Function	linux			None	bool	REACHABLE
+item	isShownIn	is_shown_in	Method	desktop_entry	DesktopEntry		Ref	bool	REACHABLE
+param	desktops	desktops	&[String]	none		0
+item	joined	joined	Function	android			None	Vec<u8>	
+param	texts	texts	&[S]	none		0
+field	lang	lang	desktop_entry	EntryLocale	String
+item	list	list	Function	desktop_entry			None	Vec<String>	REACHABLE
+param	value	value	&str	none		0
+item	list	list	Method	desktop_entry	DesktopEntry		Ref	Vec<String>	REACHABLE
+param	key	key	&str	none		0
+item	localized	localized	Method	desktop_entry	DesktopEntry		Ref	Option<String>	REACHABLE
+param	key	key	&str	none		0
+param	locale	locale	Option<&EntryLocale>	none		0
+item	mimeTypeOf	mime_type_of	Function				None	String	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+field	modifier	modifier	desktop_entry	EntryLocale	Option<String>
+item	name	name	Property		AppInfo		Ref	String	REACHABLE
+item	name	name	Method	mimeapps	DesktopApp		Ref	String	REACHABLE
+param	locale	locale	Option<&EntryLocale>	none		0
+item	new	new	Function	tests	Scratch		None	Scratch	
+param	name	name	&str	none		0
+item	openWith	open_with	Function				None	Result<(), OpenWithError>	REACHABLE|SUSPEND
+param	app_id	appId	impl Into<String>	none		0
+param	paths	paths	impl IntoIterator<Item = P>	none		0
+item	openWith	open_with	Method			OpenWithBackend	Ref	Result<(), OpenWithError>	REACHABLE
+param	app_id	appId	&str	none		0
+param	paths	paths	&[PathBuf]	none		0
+param	mime_types	mimeTypes	&[String]	none		0
+item	openWithBackend	open_with_backend	Function				None	Option<Arc<dyn OpenWithBackend>>	REACHABLE
+item	parse	parse	Function	desktop_entry	DesktopEntry		None	Option<DesktopEntry>	REACHABLE
+param	text	text	&str	none		0
+item	parse	parse	Function	desktop_entry	EntryLocale		None	Option<EntryLocale>	REACHABLE
+param	locale	locale	&str	none		0
+item	parse	parse	Function	mimeapps	MimeAppsList		None	MimeAppsList	REACHABLE
+param	text	text	&str	none		0
+item	raw	raw	Method	desktop_entry	DesktopEntry		Ref	Option<&str>	REACHABLE
+param	key	key	&str	none		0
+item	read	read	Function	desktop_entry	DesktopEntry		None	Option<DesktopEntry>	REACHABLE
+param	path	path	&Path	none		0
+field	removed	removed	mimeapps	MimeAppsList	HashMap<String, Vec<String>>
+item	sandboxed	sandboxed	Method	linux	DesktopApps		Value	DesktopApps	REACHABLE
+param	sandboxed	sandboxed	bool	none		0
+item	scan	scan	Function	mimeapps	Apps		None	Apps	REACHABLE
+param	dirs	dirs	&XdgDirs	none		0
+param	path	path	&[PathBuf]	none		0
+item	session	session	Function	linux	DesktopApps		None	DesktopApps	REACHABLE
+item	setDefault	set_default	Function	mimeapps			None	std::io::Result<()>	REACHABLE
+param	dirs	dirs	&XdgDirs	none		0
+param	app_id	appId	&str	none		0
+param	mime_type	mimeType	&str	none		0
+item	setDefaultApp	set_default_app	Function				None	Result<(), OpenWithError>	REACHABLE|SUSPEND
+param	app_id	appId	impl Into<String>	none		0
+param	mime_type	mimeType	impl AsRef<str>	none		0
+item	setDefaultApp	set_default_app	Method			OpenWithBackend	Ref	Result<(), OpenWithError>	REACHABLE
+param	app_id	appId	&str	none		0
+param	mime_type	mimeType	&str	none		0
+item	setOpenWithBackend	set_open_with_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn OpenWithBackend>>	none		0
+item	splitExec	split_exec	Function	desktop_entry			None	Result<Vec<String>, String>	REACHABLE
+param	line	line	&str	none		0
+item	string	string	Method	desktop_entry	DesktopEntry		Ref	Option<String>	REACHABLE
+param	key	key	&str	none		0
+item	tryExecFound	try_exec_found	Method	desktop_entry	DesktopEntry		Ref	bool	REACHABLE
+param	path	path	&[PathBuf]	none		0
+item	unescape	unescape	Function	desktop_entry			None	String	REACHABLE
+param	value	value	&str	none		0
+item	userList	user_list	Method	mimeapps	XdgDirs		Ref	PathBuf	REACHABLE
+item	withDefault	with_default	Function	mimeapps			None	String	REACHABLE
+param	text	text	&str	none		0
+param	app_id	appId	&str	none		0
+param	mime_type	mimeType	&str	none		0
+item	write	write	Method	tests	Scratch		Ref	PathBuf	
+param	rel	rel	&str	none		0
+param	text	text	&str	none		0
+deref	AndroidApps	OpenWithBackend
+deref	DesktopApps	OpenWithBackend
+deref	Fake	OpenWithBackend
+deref	ShellHandlers	OpenWithBackend
+deref	Workspace	OpenWithBackend
+type	AppIcon	AppIcon
+type	OpenWithError	OpenWithError
+type	OpenWithFeature	OpenWithFeature
+fn-bounds	android		joined	1	S	AsRef<str>
+fn-bounds			open_with	1	P	Into<PathBuf>
+thread-safe	OpenWithBackend
+copy	OpenWithFeature
+package	APP_FIELDS
+package	AppIcon
+package	AppInfo
+package	Apps
+package	DesktopApp
+package	DesktopApps
+package	DesktopEntry
+package	EntryLocale
+package	ICON_SIZE
+package	MimeAppsList
+package	OpenWithBackend
+package	OpenWithError
+package	OpenWithFeature
+package	Scratch
+package	XdgDirs
+package	answerOf
+package	applicationDirs
+package	appsFor
+package	appsForMimeType
+package	boolean
+package	chooseAppFor
+package	commands
+package	declares
+package	decodeApps
+package	decodeIcon
+package	defaultApp
+package	envPath
+package	fileUri
+package	findProgram
+package	forTypes
+package	get
+package	icon
+package	isApplication
+package	isAvailable
+package	isOpenWithAvailable
+package	isSandboxed
+package	isShownIn
+package	joined
+package	list
+package	localized
+package	mimeTypeOf
+package	name
+package	openWith
+package	openWithBackend
+package	raw
+package	sandboxed
+package	setDefault
+package	setDefaultApp
+package	setOpenWithBackend
+package	splitExec
+package	string
+package	tryExecFound
+package	unescape
+package	userList
+package	withDefault
+package	write
+outside	Apps	mimeapps
+outside	DesktopApp	mimeapps
+outside	DesktopApps	linux
+outside	DesktopEntry	desktop_entry
+outside	EntryLocale	desktop_entry
+outside	MimeAppsList	mimeapps
+outside	OpenWithBackend	
+outside	XdgDirs	mimeapps
+outside	env_path	desktop_entry
+outside	file_uri	desktop_entry
+outside	find_program	desktop_entry
+outside	is_sandboxed	linux
+outside	list	desktop_entry
+outside	open_with_backend	
+outside	set_default	mimeapps
+outside	set_open_with_backend	
+outside	split_exec	desktop_entry
+outside	unescape	desktop_entry
+outside	with_default	mimeapps
