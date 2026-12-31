@@ -1785,6 +1785,35 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   of the tests' own (XDG folders of a temporary directory, a D-Bus of the test's, a portal of the test's).
 - The web has none of it (`isOpenWithAvailable` false for every feature).
 
+## Sharing (kompoz-share)
+
+- Linux has no share sheet common to its desktops (KDE's Purpose and GNOME's portals differ, and the XDG portal has
+  none), so `isShareAvailable()` is false there; nor do the web (`navigator.share` isn't wired) and the headless
+  platform have one.
+- The sheet's answer is that it was shown: which app or device the user chose, or whether they closed it, isn't told
+  (Android's chooser says nothing to the app, Windows and macOS are not asked).
+- Folders aren't shared (`ShareError.NotFound`); a file is sent as a copy the target reads, never moved. Android gives
+  each file as a URI of KompozR's own file provider (`${applicationId}.kompozr.files`, kompoz-platform's) with read
+  permission; a `content://` document is passed as it is, so its own provider's permission is what the target gets.
+  `ACTION_SEND_MULTIPLE` carries the files' common type (`image/*` for a PNG and a JPEG, `*/*` for unrelated ones).
+- Windows: the sheet belongs to the window (`IDataTransferManagerInterop`, Windows 10 and later); with no window of the
+  app's it is the active window's. Files are given as `StorageFile`s found on a thread of their own (20 s at most).
+- macOS: the picker is shown at the pointer when it is over the app's view, else in its middle; NSSharingServicePicker
+  is deprecated since macOS 13 in favour of SwiftUI's ShareLink, but still works and is the AppKit way.
+- Only the wire between Rust and Kotlin (JUnit) and a sheet of the tests' were run here; Android's chooser, Windows'
+  sheet and macOS's picker were compiled (cross clippy, Gradle) and not run by hand.
+
+## Files' operations (kompoz-filekit)
+
+- Android's providers differ: `copyDocument`, `moveDocument` and `renameDocument` are used where the document says it
+  supports them (`FLAG_SUPPORTS_COPY`, `_MOVE`, `_RENAME`), both on the same provider; elsewhere the bytes are streamed
+  and the original deleted. A provider's own copy or move tells no progress (only its end).
+- A rename by a provider may give the document another name than asked (a provider that keeps extensions): the file
+  given back is what the provider says.
+- The media scanner is told of paths only (`MediaScannerConnection.scanFile`); a document of a provider is that
+  provider's to announce. `FileKit.scanFiles` waits at most 60 s for the scanner.
+- The real providers and the media scanner run only on a device; here a provider and a scanner of the tests' were.
+
 ## Window backdrops
 
 `Window(backdrop = …)` is KompozR's own (Compose for Desktop has none). It needs a `transparent` window; an opaque

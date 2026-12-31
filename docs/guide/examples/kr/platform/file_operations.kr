@@ -1,0 +1,28 @@
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.filekit.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+
+// A file copied into a folder as a stream, its progress shown as it goes, then renamed there.
+@Kompozable
+fun CopyWithProgress(file: PlatformFile, folder: PlatformFile) {
+    val scope = rememberCoroutineScope()
+    var progress by remember { mutableStateOf(0f) }
+    var status by remember { mutableStateOf("") }
+    Column {
+        Button(onClick = {
+            scope.launch {
+                val copy = file.copyTo(folder) { copied, total ->
+                    if (total > 0) progress = copied.toFloat() / total
+                }
+                val renamed = copy.rename("copy of " + file.name)
+                status = "Copied as ${renamed.name}"
+            }
+        }) { Text("Copy") }
+        LinearProgressIndicator(progress = { progress })
+        Text(status)
+    }
+}

@@ -1881,6 +1881,39 @@ Android telefon).
   masaüstünde çalıştı (geçici bir klasörün XDG klasörleri, testin kendi D-Bus'ı, testin kendi portalı).
 - Web'de bunların hiçbiri yoktur (`isOpenWithAvailable` her özellik için false).
 
+## Paylaşmak (kompoz-share)
+
+- Linux'un masaüstlerinde ortak bir paylaşım sayfası yoktur (KDE'nin Purpose'u ile GNOME'unkiler farklıdır, XDG
+  portalında da yoktur); bu yüzden orada `isShareAvailable()` false'tur. Web'de (`navigator.share` bağlanmadı) ve
+  ekransız platformda da yoktur.
+- Sayfanın yanıtı gösterildiğidir: kullanıcının hangi uygulamayı ya da aygıtı seçtiği, ya da sayfayı kapatıp kapatmadığı
+  bildirilmez (Android'in seçicisi uygulamaya bir şey söylemez, Windows'a ve macOS'a sorulmaz).
+- Klasörler paylaşılmaz (`ShareError.NotFound`); bir dosya hedefin okuduğu bir kopya olarak gönderilir, asla taşınmaz.
+  Android her dosyayı KompozR'ın kendi dosya sağlayıcısının (`${applicationId}.kompozr.files`, kompoz-platform'unki)
+  bir URI'si olarak okuma izniyle verir; bir `content://` belgesi olduğu gibi geçer, böylece hedefin aldığı izin o
+  belgenin kendi sağlayıcısınınkidir. `ACTION_SEND_MULTIPLE` dosyaların ortak türünü taşır (bir PNG ile bir JPEG için
+  `image/*`, ilgisizler için `*/*`).
+- Windows: sayfa pencereye aittir (`IDataTransferManagerInterop`, Windows 10 ve sonrası); uygulamanın penceresi yoksa
+  etkin pencereninkidir. Dosyalar kendi iş parçacığında bulunan `StorageFile`'lar olarak verilir (en çok 20 sn).
+- macOS: seçici, imleç uygulamanın görünümünün üstündeyse imlecin olduğu yerde, yoksa ortasında gösterilir;
+  NSSharingServicePicker macOS 13'ten beri SwiftUI'nin ShareLink'i yararına eskimiş sayılır, ama hâlâ çalışır ve
+  AppKit'in yoludur.
+- Burada yalnızca Rust ile Kotlin arasındaki iletim (JUnit) ve testlerin kendi sayfası çalıştı; Android'in seçicisi,
+  Windows'un sayfası ve macOS'un seçicisi derlendi (çapraz clippy, Gradle), elle çalıştırılmadı.
+
+## Dosyaların işlemleri (kompoz-filekit)
+
+- Android'in sağlayıcıları farklıdır: `copyDocument`, `moveDocument` ve `renameDocument`, belge desteklediğini
+  söylediğinde (`FLAG_SUPPORTS_COPY`, `_MOVE`, `_RENAME`) ve ikisi aynı sağlayıcıdaysa kullanılır; başka yerde baytlar
+  akışla aktarılır ve asıl dosya silinir. Bir sağlayıcının kendi kopyası ya da taşıması ilerleme bildirmez (yalnızca
+  bitişini).
+- Bir sağlayıcının yeniden adlandırması belgeye istenenden başka bir ad verebilir (uzantıları koruyan bir sağlayıcı):
+  geri verilen dosya sağlayıcının söylediğidir.
+- Medya tarayıcısına yalnızca yollar bildirilir (`MediaScannerConnection.scanFile`); bir sağlayıcının belgesini duyurmak
+  o sağlayıcının işidir. `FileKit.scanFiles` tarayıcıyı en çok 60 sn bekler.
+- Gerçek sağlayıcılar ve medya tarayıcısı yalnızca bir aygıtta çalışır; burada testlerin kendi sağlayıcısı ve tarayıcısı
+  çalıştı.
+
 ## Pencere arka planları
 
 `Window(backdrop = …)` KompozR'ın kendisinindir (Compose for Desktop'ta yoktur). `transparent` bir pencere ister;

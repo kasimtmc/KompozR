@@ -24,6 +24,31 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Breaking: `FrameRenderer` gains `render_rgba` (a picture as RGBA, for the preview) and `Picture` a `scale` (drawn
   smaller than its layout); `SessionEvent` gains `MediaInfoChanged`.
 
+### kompoz-share: files and texts handed to the system's share sheet (stage 21, s21-share)
+
+- A new library (the umbrella's `share`): `share(items, title)` (Kotlin's `share(items: List<ShareItem>, title:
+  String? = null): Result<Unit>`) shares `ShareItem::File`s and `ShareItem::Text`s in their order, `share_files` and
+  `share_text` its short forms, `is_share_available()` whether the platform has a sheet; `ShareError::{Unsupported,
+  NotFound, Failed}`. A `ShareBackend` given to `set_share_backend` answers them on a platform of one's own or a test.
+- Android: `ACTION_SEND` / `ACTION_SEND_MULTIPLE` through the system's chooser, each file a URI of KompozR's file
+  provider (kompoz-platform's, no second one) with read permission and in the intent's `ClipData`, the files' common
+  type. Windows: the window's `DataTransferManager` sheet (texts, files as `StorageFile`s, the request deferred).
+  macOS: `NSSharingServicePicker` where the pointer is. Linux, the web and headless have none.
+
+### kompoz-filekit: files as streams, copies with their progress, moves, renames and the media scanner (stage 21, s21-share)
+
+- `PlatformFile::copy_to_with_progress` (Kotlin's `copyTo(destination, onProgress)`), `move_to`,
+  `move_to_with_progress` and `rename` suspend, done on a worker thread; folders are copied and moved with what they
+  hold. `copy_to` and `write` stream the bytes instead of reading them all into memory; `source()` and `sink(append)`
+  read and write a file as a stream (`std::io::Read` / `Write`).
+- Android: documents opened by their file descriptors (`openFileDescriptor`), and copied, moved and renamed by their
+  provider where it supports it (`DocumentsContract.copyDocument`, `moveDocument`, `renameDocument`), streamed
+  otherwise. What changes at a path is told to the media scanner (`MediaScannerConnection.scanFile`);
+  `FileKit::scan_files` (Kotlin's `FileKit.scanFiles`) and `FileKit::is_media_scanner_available` for files written
+  otherwise.
+- Breaking: `ContentFiles` gains the `open`, `rename`, `copy`, `move_to` and `parent` hooks (and `Default`).
+- xtask: `@Sample` names an object's function as Kotlin does (`FileKit.scanFiles`).
+
 ### kompoz-open-with: "Open with" — the apps for a file, opening with one, the system's chooser, make default (stage 21, s21-openwith)
 
 - A new library (the umbrella's `open-with`): `apps_for(path)` / `apps_for_mime_type(mime)` (Kotlin's `appsFor`,

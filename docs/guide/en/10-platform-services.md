@@ -1237,6 +1237,93 @@ pub fn OpenNote() {
 
 `rememberFileSaverLauncher`, `rememberDirectoryPickerLauncher`, several files at once (`FileKitMode.Multiple`) and images and videos (`FileKitType.ImageAndVideo`) are there as in FileKit.
 
+### Copying, moving and renaming files
+
+A `PlatformFile` — a path, or on Android a `content://` document the picker gave, a picked folder's children
+included — is copied, moved and renamed the same way everywhere. `copyTo(destination) { copied, total -> }` copies
+it into a folder (under its own name) or as another file on a worker thread, telling its progress on the coroutine's
+thread as it goes (a folder with all it holds); `moveTo(destination)` moves it (a rename where it stays on the same
+disk, else a copy and a delete) and `rename(newName)` renames it in its folder (a name taken throws an
+`IOException`); each gives back the file where it is now. `source()` and `sink(append)` read and write it as a
+stream instead of all of it in memory. On Android a document is opened by its file descriptor, and its provider
+copies, moves or renames it itself where it can (`DocumentsContract.copyDocument`, `moveDocument`,
+`renameDocument`); elsewhere the bytes are streamed. What is written, copied, moved, renamed or deleted at a path on
+Android is told to the media scanner (`MediaScannerConnection.scanFile`), so that the gallery shows a picture as soon
+as it is there; `FileKit.scanFiles(files)` tells it of files written otherwise (`FileKit.isMediaScannerAvailable()`:
+Android's only, the desktops' galleries read their folders).
+
+<!-- example: kr/platform/file_operations.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.filekit.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+
+// A file copied into a folder as a stream, its progress shown as it goes, then renamed there.
+@Kompozable
+fun CopyWithProgress(file: PlatformFile, folder: PlatformFile) {
+    val scope = rememberCoroutineScope()
+    var progress by remember { mutableStateOf(0f) }
+    var status by remember { mutableStateOf("") }
+    Column {
+        Button(onClick = {
+            scope.launch {
+                val copy = file.copyTo(folder) { copied, total ->
+                    if (total > 0) progress = copied.toFloat() / total
+                }
+                val renamed = copy.rename("copy of " + file.name)
+                status = "Copied as ${renamed.name}"
+            }
+        }) { Text("Copy") }
+        LinearProgressIndicator(progress = { progress })
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/file_operations.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file copied into a folder as a stream, its progress shown as it goes, then renamed there.
+#[kompozable]
+pub fn CopyWithProgress(file: PlatformFile, folder: PlatformFile) {
+    let scope = remember_coroutine_scope();
+    let mut progress = remember(mutable_state_of(0f32));
+    let mut status = remember(mutable_state_of(String::new()));
+    Column(
+        content = {
+            Button(
+                on_click = {
+                    let (file, folder) = (file.clone(), folder.clone());
+                    scope.launch({
+                        let copy = file
+                            .copy_to_with_progress(&folder, |copied, total| {
+                                if total > 0 {
+                                    progress = copied as f32 / total as f32;
+                                }
+                            })
+                            .await;
+                        let renamed = copy.rename(format!("copy of {}", file.name())).await;
+                        status = format!("Copied as {}", renamed.name());
+                    });
+                },
+                content = { Text("Copy") },
+            );
+            LinearProgressIndicator(progress = move || progress);
+            Text(status);
+        },
+    );
+}
+```
+
+Rust's names: `copy_to_with_progress`, `move_to`, `move_to_with_progress`, `rename` (each `async`), `copy_to` (done
+where it is called), `source()` (`std::io::Read`), `sink(append)` (`std::io::Write`, flushed as it is dropped),
+`FileKit::scan_files`, `FileKit::is_media_scanner_available`.
+
 ## The authentication prompt and secure windows
 
 `LocalAuthenticator` asks the user to prove it is them with what unlocks the device, in the system's own prompt: Android's `BiometricPrompt` (a fingerprint, a face, the PIN, pattern or password), Windows Hello, Touch ID or the password on macOS, polkit's on Linux; the web has none. `authenticate` suspends until the prompt is done and gives `Succeeded`, `Cancelled` or `Failed` with a reason; cancelling its coroutine takes the prompt away. `availability` says beforehand whether there is such a prompt (`isAvailable()`) and whether anything is enrolled (`NoneEnrolled`: no screen lock, no fingerprint). Its answer is the system's word to the app; it unlocks no key and decrypts nothing.
@@ -4257,3 +4344,91 @@ paths), `choose_app_for`, `set_default_app`, `mime_type_of` (any `AsRef<Path>`),
 `OpenWithBackend` given to `kompoz::open_with::set_open_with_backend`; Linux's backend is public too
 (`open_with::linux::DesktopApps`, with the `desktop_entry` and `mimeapps` readers), for a launcher or file manager of
 your own.
+
+## Sharing
+
+The `kompoz-share` library (feature `share`) hands files and texts to the system's share sheet, which sends them to
+the app, contact or device the user picks there. `share(items, title)` shares a list of `ShareItem.File(path)` and
+`ShareItem.Text(text)` in their order (`title` the sheet's, where the system shows one); `shareFiles(paths)` and
+`shareText(text)` are its short forms. Each suspends until the sheet shows what was given and gives a `Result`:
+`ShareError.NotFound` (a file that isn't there, or a folder), `Unsupported`, `Failed` with the system's words. What the
+user does in the sheet then (which app, or none) isn't told: not every system says. The sheet is shown over the window
+of the composition the coroutine was launched from (`rememberCoroutineScope`).
+
+`isShareAvailable()` says whether this system has a share sheet, so that a "Share" button is shown only where it
+works. Android has one: the files go as `ACTION_SEND` (one) or `ACTION_SEND_MULTIPLE` (several), each a `content://`
+URI of KompozR's own file provider that the app chosen may read (a `content://` document the picker gave is passed as
+it is), through the system's chooser. Windows 10 and later have the window's share sheet (`DataTransferManager`), macOS
+its sharing picker (`NSSharingServicePicker`, where the pointer is). Linux has no share sheet common to its desktops,
+nor have the web and the headless platform: `isShareAvailable()` is false there.
+
+<!-- example: kr/platform/share.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.share.*
+
+// A photo's "Share" button, there only where the system has a share sheet: the photo and a line about it handed to
+// the sheet, which sends them to the app or device the user picks.
+@Kompozable
+fun SharePhoto(photo: String) {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    Column {
+        if (isShareAvailable()) {
+            Button(onClick = {
+                scope.launch {
+                    val shared = share(listOf(ShareItem.File(photo), ShareItem.Text("Our cat")), "Share the photo")
+                    status = if (shared.isSuccess) "Shared" else "Not shared: ${shared.exceptionOrNull()}"
+                }
+            }) { Text("Share") }
+        } else {
+            Text("No share sheet here")
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/share.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A photo's "Share" button, there only where the system has a share sheet: the photo and a line about it handed to
+// the sheet, which sends them to the app or device the user picks.
+#[kompozable]
+pub fn SharePhoto(photo: String) {
+    let scope = remember_coroutine_scope();
+    let mut status = remember(mutable_state_of(String::new()));
+    Column(
+        content = {
+            if is_share_available() {
+                Button(
+                    on_click = {
+                        let photo = photo.clone();
+                        scope.launch({
+                            let items = vec![ShareItem::File(photo.into()), ShareItem::Text("Our cat".into())];
+                            status = match share(items, Some("Share the photo".into())).await {
+                                Ok(()) => "Shared".to_string(),
+                                Err(e) => format!("Not shared: {e}"),
+                            };
+                        });
+                    },
+                    content = { Text("Share") },
+                );
+            } else {
+                Text("No share sheet here");
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Rust's names: `share(items, title)` (`title` an `Option<String>`), `share_files` (any iterable of paths),
+`share_text`, `is_share_available`, `ShareItem`, `ShareError`. A platform of your own (or a test) answers them with a
+`ShareBackend` given to `kompoz::share::set_share_backend`.

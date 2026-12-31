@@ -66,6 +66,8 @@ mod kotlin {
     kompoz_file!("kr/platform/desktop_services.kr");
     kompoz_file!("kr/platform/open_app.kr");
     kompoz_file!("kr/platform/open_with.kr");
+    kompoz_file!("kr/platform/share.kr");
+    kompoz_file!("kr/platform/file_operations.kr");
 }
 
 #[path = "../rs/platform/audio_spectrum.rs"]
@@ -92,6 +94,8 @@ mod datastore;
 mod desktop_services;
 #[path = "../rs/platform/dragdrop.rs"]
 mod dragdrop;
+#[path = "../rs/platform/file_operations.rs"]
+mod file_operations;
 #[path = "../rs/platform/file_types.rs"]
 mod file_types;
 #[path = "../rs/platform/files.rs"]
@@ -128,6 +132,8 @@ mod provider_call;
 mod qr;
 #[path = "../rs/platform/secrets.rs"]
 mod secrets;
+#[path = "../rs/platform/share.rs"]
+mod share;
 #[path = "../rs/platform/single_instance.rs"]
 mod single_instance;
 #[path = "../rs/platform/software_decoders.rs"]
@@ -1872,6 +1878,95 @@ fn open_with_rust() {
     open_with_list(false);
 }
 
+/// The system's share sheet, as a backend of the test's: what it was asked.
+#[derive(Default)]
+struct ShareSheet {
+    asked: std::sync::Mutex<Vec<kompoz::share::ShareRequest>>,
+}
+
+impl kompoz::share::ShareBackend for ShareSheet {
+    fn is_available(&self) -> bool {
+        true
+    }
+    fn share(&self, request: kompoz::share::ShareRequest, done: kompoz::share::ShareDone) {
+        self.asked.lock().unwrap().push(request);
+        done(Ok(()));
+    }
+}
+
+fn share_photo(kotlin: bool) {
+    let dir = std::env::temp_dir().join(format!("kompozr-guide-share-{}-{kotlin}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("cat.png");
+    std::fs::write(&file, b"\x89PNG\r\n\x1a\n").unwrap();
+    let path = file.to_string_lossy().into_owned();
+    let composed = move || {
+        let path = path.clone();
+        kompozable_lambda!(move || {
+            if kotlin {
+                kotlin::SharePhoto(path.clone());
+            } else {
+                share::SharePhoto(path.clone());
+            }
+        })
+    };
+    // No share sheet (Linux's case): the button isn't there.
+    kompoz::share::set_share_backend(None);
+    let rule = KompozTestRule::new(composed());
+    rule.on_node_with_text("No share sheet here").assert_exists();
+    drop(rule);
+    let sheet = std::sync::Arc::new(ShareSheet::default());
+    kompoz::share::set_share_backend(Some(sheet.clone()));
+    let rule = KompozTestRule::new(composed());
+    rule.on_node_with_text("Share").perform_click();
+    rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == "Shared"));
+    let asked = sheet.asked.lock().unwrap();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].files[0].path, file);
+    assert_eq!(asked[0].files[0].mime_type, "image/png");
+    assert_eq!(asked[0].texts, ["Our cat"]);
+    assert_eq!(asked[0].title.as_deref(), Some("Share the photo"));
+    drop(asked);
+    drop(rule);
+    kompoz::share::set_share_backend(None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn share_kotlin() {
+    share_photo(true);
+}
+fn share_rust() {
+    share_photo(false);
+}
+
+fn copy_with_progress(kotlin: bool) {
+    let dir = std::env::temp_dir().join(format!("kompozr-guide-copy-{}-{kotlin}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("into")).unwrap();
+    std::fs::write(dir.join("notes.txt"), "a note".repeat(100_000)).unwrap();
+    let (file, folder) = (PlatformFile(dir.join("notes.txt")), PlatformFile(dir.join("into")));
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if kotlin {
+            kotlin::CopyWithProgress(file.clone(), folder.clone());
+        } else {
+            file_operations::CopyWithProgress(file.clone(), folder.clone());
+        }
+    }));
+    rule.on_node_with_text("Copy").perform_click();
+    rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == "Copied as copy of notes.txt"));
+    assert_eq!(std::fs::read(dir.join("into/copy of notes.txt")).unwrap().len(), 600_000);
+    assert!(!dir.join("into/notes.txt").exists() && dir.join("notes.txt").exists());
+    drop(rule);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn file_operations_kotlin() {
+    copy_with_progress(true);
+}
+fn file_operations_rust() {
+    copy_with_progress(false);
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -1951,4 +2046,8 @@ guide_examples::checks!(
     open_app_rust,
     open_with_kotlin,
     open_with_rust,
+    share_kotlin,
+    share_rust,
+    file_operations_kotlin,
+    file_operations_rust,
 );
