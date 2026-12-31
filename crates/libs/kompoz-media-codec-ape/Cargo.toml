@@ -1,0 +1,19 @@
+[package]
+name = "kompoz-media-codec-ape"
+description = "KompozR's Monkey's Audio (kompoz-ape) as a codec library of the media engine (stage 21): linked into a program, its players decode APE themselves on every platform"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-media-codec = { path = "../kompoz-media-codec", version = "0.6.0" }
+kompoz-ape = { path = "../kompoz-ape", version = "0.6.0" }

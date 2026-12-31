@@ -26,8 +26,9 @@ pub struct CodecLibrary {
     /// none where it doesn't read them.
     pub video_headers: fn(VideoCodec, &[u8], &[u8]) -> Option<(StreamLayout, BitstreamColor)>,
     /// A decoder of a sound stream of one of its codecs: `config` its configuration (Opus: `OpusHead`; Vorbis: its
-    /// three headers Xiph-laced; FLAC: `fLaC` and its metadata blocks; MPEG audio: nothing), `rate` and `channels` as
-    /// the container says.
+    /// three headers Xiph-laced; FLAC: `fLaC` and its metadata blocks; MPEG audio: nothing; (stage 21) ALAC: its
+    /// magic cookie; WavPack and DSD: nothing; Monkey's Audio: the file's descriptor and header, from its `MAC `),
+    /// `rate` and `channels` as the container says (DSD's rate the bits', each channel's).
     pub sound_decoder: fn(SoundCodec, &[u8], u32, usize) -> Result<Box<dyn SoundDecoder>, String>,
     /// A decoder of a sound stream's bytes as a platform hands them over, not one frame a packet (Windows' FLAC and
     /// MP3 sources); none for a codec whose packets are always framed (its `sound_decoder` serves).

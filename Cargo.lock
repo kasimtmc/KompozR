@@ -1419,12 +1419,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-media-codec-alac"
+version = "0.6.0"
+dependencies = [
+ "kompoz-alac",
+ "kompoz-media-codec",
+]
+
+[[package]]
+name = "kompoz-media-codec-ape"
+version = "0.6.0"
+dependencies = [
+ "kompoz-ape",
+ "kompoz-media-codec",
+]
+
+[[package]]
 name = "kompoz-media-codec-av1"
 version = "0.6.0"
 dependencies = [
  "kompoz-av1",
  "kompoz-media-codec",
  "kompoz-video",
+]
+
+[[package]]
+name = "kompoz-media-codec-dsd"
+version = "0.6.0"
+dependencies = [
+ "kompoz-dsd",
+ "kompoz-media-codec",
 ]
 
 [[package]]
@@ -1478,6 +1502,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-media-codec-wavpack"
+version = "0.6.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-wavpack",
+]
+
+[[package]]
 name = "kompoz-media-control"
 version = "0.6.0"
 dependencies = [
@@ -1523,13 +1555,17 @@ dependencies = [
  "kompoz-flac",
  "kompoz-graphics",
  "kompoz-media-codec",
+ "kompoz-media-codec-alac",
+ "kompoz-media-codec-ape",
  "kompoz-media-codec-av1",
+ "kompoz-media-codec-dsd",
  "kompoz-media-codec-flac",
  "kompoz-media-codec-mp3",
  "kompoz-media-codec-opus",
  "kompoz-media-codec-theora",
  "kompoz-media-codec-vorbis",
  "kompoz-media-codec-vpx",
+ "kompoz-media-codec-wavpack",
  "kompoz-media-engine",
  "kompoz-platform-sys",
  "kompoz-runtime",

@@ -1,5 +1,6 @@
-//! The sound codecs KompozR decodes itself (Opus, Vorbis, FLAC, MPEG audio by their codec libraries; PCM by the
-//! engine) and what a codec library gives the engine for a sound stream.
+//! The sound codecs KompozR decodes itself (Opus, Vorbis, FLAC, MPEG audio, and (stage 21) ALAC, WavPack, Monkey's
+//! Audio and DSD by their codec libraries; PCM by the engine) and what a codec library gives the engine for a sound
+//! stream.
 
 /// How PCM samples are stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -48,6 +49,16 @@ pub enum SoundCodec {
         layer: u8,
     },
     Pcm(PcmFormat),
+    /// (stage 21) Apple Lossless.
+    Alac,
+    /// (stage 21) WavPack 4 and 5 (its packets each a sample range's blocks, every one with its whole header).
+    WavPack,
+    /// (stage 21) Monkey's Audio (APE: its packets each a frame, as the engine's demuxer frames them — the blocks
+    /// it holds and the bytes before it to skip, then its bytes).
+    Ape,
+    /// (stage 21) DSD, 1-bit audio (DSF's, DSDIFF's), converted to PCM: its packets the bits, bytes of eight with
+    /// the earliest bit the most significant, interleaved byte by byte across the channels; its rate the bits'.
+    Dsd,
 }
 
 impl SoundCodec {
@@ -63,6 +74,10 @@ impl SoundCodec {
             SoundCodec::Pcm(PcmFormat::ALaw) => "audio/g711-alaw",
             SoundCodec::Pcm(PcmFormat::MuLaw) => "audio/g711-mlaw",
             SoundCodec::Pcm(_) => "audio/raw",
+            SoundCodec::Alac => "audio/alac",
+            SoundCodec::WavPack => "audio/x-wavpack",
+            SoundCodec::Ape => "audio/x-ape",
+            SoundCodec::Dsd => "audio/x-dsd",
         }
     }
 
@@ -81,6 +96,10 @@ impl SoundCodec {
             }
             "audio/g711-alaw" | "audio/x-alaw" => SoundCodec::Pcm(PcmFormat::ALaw),
             "audio/g711-mlaw" | "audio/x-mulaw" => SoundCodec::Pcm(PcmFormat::MuLaw),
+            "audio/alac" | "audio/x-alac" => SoundCodec::Alac,
+            "audio/x-wavpack" | "audio/wavpack" => SoundCodec::WavPack,
+            "audio/x-ape" | "audio/ape" | "audio/x-monkeys-audio" => SoundCodec::Ape,
+            "audio/x-dsd" | "audio/dsd" => SoundCodec::Dsd,
             _ => return None,
         })
     }
@@ -98,12 +117,15 @@ impl SoundCodec {
             "A_PCM/INT/LIT" => SoundCodec::Pcm(PcmFormat::Int { bits, bytes, big_endian: false, signed: bits > 8 }),
             "A_PCM/INT/BIG" => SoundCodec::Pcm(PcmFormat::Int { bits, bytes, big_endian: true, signed: bits > 8 }),
             "A_PCM/FLOAT/IEEE" => SoundCodec::Pcm(PcmFormat::Float { bits, big_endian: false }),
+            "A_ALAC" => SoundCodec::Alac,
+            "A_WAVPACK4" => SoundCodec::WavPack,
             _ => return None,
         })
     }
 
     /// Whether the program decodes it: PCM always (the engine's own), the others where a codec library of theirs is
-    /// linked or added (`kompoz-media-codec-opus`, `-vorbis`, `-flac`, `-mp3`; [`crate::decodes_sound`]).
+    /// linked or added (`kompoz-media-codec-opus`, `-vorbis`, `-flac`, `-mp3`, `-alac`, `-wavpack`, `-ape`, `-dsd`;
+    /// [`crate::decodes_sound`]).
     pub fn decodes(self) -> bool {
         match self {
             SoundCodec::Pcm(f) => f.valid(),

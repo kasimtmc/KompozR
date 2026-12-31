@@ -11,7 +11,8 @@
 //! The codec libraries are each its own crate, one per codec family, added by an app only where it plays that
 //! codec itself (the platform lightness principle: nobody builds or carries a decoder they didn't add):
 //! `kompoz-media-codec-av1` (AV1, kompoz-av1: its assembly needs nasm to build), `-vpx` (VP8 and VP9), `-theora`,
-//! `-opus`, `-vorbis`, `-flac` and `-mp3` (MPEG audio Layers I, II and III). The umbrella's `media-codecs-<family>`
+//! `-opus`, `-vorbis`, `-flac`, `-mp3` (MPEG audio Layers I, II and III), and (stage 21) `-alac`, `-wavpack`,
+//! `-ape` (Monkey's Audio) and `-dsd` (DSD converted to PCM). The umbrella's `media-codecs-<family>`
 //! features add them (`media-codecs` all of them) and anchor them; an app on the crates directly anchors those it
 //! added with [`link_codecs!`] (or names them anywhere: a crate the program uses is linked).
 //!
