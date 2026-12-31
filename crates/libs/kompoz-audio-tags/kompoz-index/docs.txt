@@ -9,7 +9,11 @@ doc	model	TagFormat	Ape	An APEv2 item (its key as written).
 doc		AudioTags	read	The tags of the file at `path`.
 doc		AudioTags	read_bytes	The tags of a file's bytes.
 doc		AudioTags	read_fd	The tags of the file open as the descriptor `fd` (Android's `ParcelFileDescriptor.getFd()` of `android.content.ContentResolver.openFileDescriptor(uri, "r")`): read through a duplicate of it, `fd` left open and its owner's. Unix and Android.
+doc	model	AudioFormat	Caf	(stage 21) Apple's Core Audio Format (`.caf`): its `info` chunk, read (not written).
+doc	model	TagFormat	CafInfo	(stage 21) A CAF `info` chunk's string (its key as written: `title`, `track number`).
 doc	model	TagKey	Date	The release's date as written: a year (`1987`) or an ISO 8601 date (`1987-06-15`).
+doc	model	AudioFormat	Dff	(stage 21) DSDIFF (`.dff`): an `ID3` chunk; its `DIIN` chunk's title and artist, read.
+doc	model	AudioFormat	Dsf	(stage 21) DSF: an ID3v2 tag at its end.
 doc	model	PictureType	FileIcon	A 32×32 PNG file icon.
 doc	model	AudioFormat	Flac	FLAC: Vorbis comments and PICTURE blocks.
 doc	model	TagFormat	Id3v1	An ID3v1 field (`title`, `artist`, `album`, `year`, `comment`, `track`, `genre`).
@@ -18,6 +22,7 @@ doc	model	SaveOutcome	InPlace	The tags were written over the old ones within the
 doc	error	TagError	Io	The file couldn't be opened, read or written: the system's words. A write that failed so left the file as `AudioTags.save`'s guarantees say.
 doc	error	TagError	Malformed	The file is of a known format but its structure is broken where the tags are (what is wrong, in words): nothing is written to such a file.
 doc	model	PictureType	Media	The medium itself (the CD's label side).
+doc	model	AudioFormat	MonkeysAudio	(stage 21) Monkey's Audio (`.ape`): APEv2 at its end (an ID3v1 after it; an ID3v2 before it, read).
 doc	model	AudioFormat	Mp3	MPEG audio (MP3, and AAC in ADTS): ID3v2 at its start, APEv2 and ID3v1 at its end.
 doc	model	AudioFormat	Mp4	MP4 (M4A, M4B: AAC, ALAC): iTunes' `moov/udta/meta/ilst` atoms.
 doc	model	TagFormat	Mp4	An MP4 `ilst` item (its atom's type: `©nam`; a freeform one's `----:` mean `:` name).
@@ -37,6 +42,7 @@ doc	error	TagError	UnknownFormat	The file is none of the formats this reads (FLA
 doc	error	TagError	Unsupported	What was asked can't be done to this file (why, in words): a tag the format can't hold, a structure this doesn't rewrite (a fragmented MP4 that would have to grow, an Ogg FLAC stream). The file is untouched.
 doc	model	TagFormat	VorbisComment	A Vorbis comment (its field name as written).
 doc	model	AudioFormat	Wav	WAV (RIFF WAVE): an `id3` chunk, a `LIST` `INFO` chunk.
+doc	model	AudioFormat	WavPack	(stage 21) WavPack (`.wv`): APEv2 at its end (an ID3v1 after it).
 doc		AudioTags	bitrate	The audio's bitrate in bits per second: an MP3's average from its Xing or VBRI header (its byte and frame counts; a LAME `Info` header's constant bitrate from its first audio frame), else its frame header's; an MP4's AAC's average from its `esds` (or `btrt`) where it says one; otherwise the audio's average, its bytes over its length (FLAC's frames, an MP4's samples from `stsz`, an Ogg stream's audio pages, an AIFF's `SSND`; a Vorbis stream's nominal bitrate where its length isn't known). A WAV's is its `fmt`'s byte rate.
 doc		AudioTags	bits_per_sample	The bits of a sample of lossless or uncompressed audio (FLAC's STREAMINFO, a PCM or floating-point WAV's `fmt` — its valid bits where it is `WAVE_FORMAT_EXTENSIBLE` —, an AIFF's `COMM` or an uncompressed AIFF-C's, ALAC's `alac` atom, an MP4's FLAC or PCM); none for lossy audio (MP3, AAC, Vorbis, Opus), which has no such depth.
 doc		AudioTags	channels	The audio's channels (1 mono, 2 stereo), from the same headers as its sample rate (an MP3's frame header: 1 for mono, else 2; AAC's channel configuration, a parametric-stereo stream's 2).

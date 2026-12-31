@@ -12,6 +12,8 @@
 #   tone.opus        Opus, its OpusTags
 #   tone.wav         a LIST INFO chunk
 #   tone.aiff        an ID3 chunk (ID3v2.4)
+#   tone.wv          (stage 21) WavPack, APEv2 at its end
+#   tone.caf         (stage 21) PCM, an info chunk
 #
 # Run from this folder.
 set -euo pipefail
@@ -35,4 +37,6 @@ ffmpeg -v error -y "${tone[@]}" -c:a libvorbis -q:a 0 "${meta[@]}" tone.ogg
 ffmpeg -v error -y -f lavfi -i "sine=f=440:d=0.3:r=48000" -c:a libopus -b:a 8k "${meta[@]}" tone.opus
 ffmpeg -v error -y "${tone[@]}" -c:a pcm_s16le "${meta[@]}" tone.wav
 ffmpeg -v error -y "${tone[@]}" -c:a pcm_s16be "${meta[@]}" -write_id3v2 1 -id3v2_version 4 tone.aiff
+ffmpeg -v error -y "${tone[@]}" -c:a wavpack "${meta[@]}" tone.wv
+ffmpeg -v error -y "${tone[@]}" -c:a pcm_s16be "${meta[@]}" tone.caf
 rm -f cover.png cover.jpg

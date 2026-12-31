@@ -19,6 +19,8 @@ const SAMPLES: &[(&str, AudioFormat)] = &[
     ("tone.opus", AudioFormat::OggOpus),
     ("tone.wav", AudioFormat::Wav),
     ("tone.aiff", AudioFormat::Aiff),
+    // (stage 21)
+    ("tone.wv", AudioFormat::WavPack),
 ];
 
 fn sample(name: &str) -> Vec<u8> {
@@ -295,6 +297,7 @@ fn every_sample_s_audio_properties_are_read() {
         ("tone.opus", 48000, None, 9280, 1),
         ("tone.wav", 8000, Some(16), 128000, 1),
         ("tone.aiff", 8000, Some(16), 128000, 1),
+        ("tone.wv", 8000, Some(16), WV_BITRATE, 1),
     ];
     assert_eq!(expected.len(), SAMPLES.len());
     for &(name, rate, bits, bitrate, channels) in expected {
@@ -693,7 +696,10 @@ fn growth_over_an_open_file_moves_or_appends_without_losing_audio() {
         let mut c = Cursor::new(old.clone());
         let outcome = t.save_to(&mut c).unwrap();
         let expected = match *name {
-            n if n.ends_with(".m4a") || n.ends_with(".wav") || n.ends_with(".aiff") => SaveOutcome::Resized,
+            // (stage 21: WavPack's tag at its end, the audio before it where it was)
+            n if n.ends_with(".m4a") || n.ends_with(".wav") || n.ends_with(".aiff") || n.ends_with(".wv") => {
+                SaveOutcome::Resized
+            }
             _ => SaveOutcome::Shifted,
         };
         assert_eq!(outcome, expected, "{name}");
@@ -734,9 +740,11 @@ fn growth_over_a_path_replaces_the_file_and_leaves_nothing_beside_it() {
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o640, "{name}");
         }
-        // (then a change in place)
+        // (then a change in place; (stage 21) WavPack's APEv2 tag has no padding: a tag of another length is a new
+        // file)
         t.set_title(Some("Yer".into()));
-        assert_eq!(t.save(&path).unwrap(), SaveOutcome::InPlace, "{name}");
+        let expected = if name.ends_with(".wv") { SaveOutcome::Replaced } else { SaveOutcome::InPlace };
+        assert_eq!(t.save(&path).unwrap(), expected, "{name}");
         assert_eq!(AudioTags::read(&path).unwrap().title().as_deref(), Some("Yer"), "{name}");
     }
     let left: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
@@ -953,6 +961,10 @@ fn a_number_0_another_tagger_wrote_reads_as_none() {
                     t.set_raw("DISCNUMBER", vec!["0/2".into()]);
                     t.set_raw("DISCTOTAL", Vec::new());
                 }
+                AudioFormat::WavPack => {
+                    t.set_raw("Track", vec!["0/12".into()]);
+                    t.set_raw("Disc", vec!["/2".into()]);
+                }
                 _ => {
                     t.set_raw("TRCK", vec!["0/12".into()]);
                     t.set_raw("TPOS", vec!["/2".into()]);
@@ -1006,5 +1018,229 @@ fn an_mp3_s_disc_number_removed_keeps_its_total() {
         assert!(!after.raw_tags().iter().any(|r| r.key == "TPOS"), "{name}: no `0/2`");
         let txxx = after.raw_tags().into_iter().find(|r| r.key == "TXXX:DISCTOTAL").unwrap();
         assert_eq!(txxx.values, vec!["2"], "{name}");
+    }
+}
+
+// ---- (stage 21) WavPack, Monkey's Audio, DSF, DSDIFF, CAF -----------------------------------------------------------
+
+/// The WavPack sample's audio's bytes (its APEv2 tag left out), and their bitrate over its 2400 samples.
+const WV_AUDIO_BYTES: u32 = 2118;
+const WV_BITRATE: u32 = WV_AUDIO_BYTES * 8 * 8000 / 2400;
+
+/// What FFprobe reads of a file's tags (none without FFprobe here): its format's tags, their keys lowercased.
+fn ffprobe_tags(bytes: &[u8], name: &str) -> Option<std::collections::BTreeMap<String, String>> {
+    let path = scratch(&format!("ffprobe-{name}")).join(name);
+    std::fs::write(&path, bytes).unwrap();
+    let out = std::process::Command::new("ffprobe")
+        .args(["-v", "error", "-show_entries", "format_tags", "-of", "default=noprint_wrappers=1"])
+        .arg(&path)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    Some(
+        text.lines()
+            .filter_map(|l| l.strip_prefix("TAG:")?.split_once('='))
+            .map(|(k, v)| (k.to_ascii_lowercase(), v.to_string()))
+            .collect(),
+    )
+}
+
+/// A file given a title, an artist and a track number, saved in memory: the file, read back.
+fn tagged(bytes: &[u8]) -> (Vec<u8>, AudioTags) {
+    let mut t = AudioTags::read_bytes(bytes).unwrap();
+    t.set_title(Some("Şarkı Türkçe".into()));
+    t.set_artist(Some("Işıl Ğüneş".into()));
+    t.set_track_number(Some(3));
+    let mut c = Cursor::new(bytes.to_vec());
+    t.save_to(&mut c).unwrap();
+    let out = c.into_inner();
+    let read = AudioTags::read_bytes(&out).unwrap();
+    assert_eq!(read.title().as_deref(), Some("Şarkı Türkçe"));
+    assert_eq!(read.artist().as_deref(), Some("Işıl Ğüneş"));
+    assert_eq!(read.track_number(), Some(3));
+    (out, read)
+}
+
+#[test]
+fn wavpack_s_tag_is_its_apev2_tag_as_ffmpeg_reads_it() {
+    let b = sample("tone.wv");
+    assert_eq!(audio(&b).len() as u32, WV_AUDIO_BYTES);
+    let t = AudioTags::read_bytes(&b).unwrap();
+    assert_eq!(t.duration_ms(), Some(300));
+    let (out, _) = tagged(&b);
+    if let Some(tags) = ffprobe_tags(&out, "tagged.wv") {
+        assert_eq!(tags.get("title").map(String::as_str), Some("Şarkı Türkçe"), "{tags:?}");
+        assert_eq!(tags.get("track").map(String::as_str), Some("3/12"), "{tags:?}");
+    }
+}
+
+/// The Monkey's Audio file kompoz-media's tests play (kompoz-ape's tests' encoder's: no Monkey's Audio encoder here):
+/// a second of 48 kHz 16-bit stereo, no tag.
+fn ape_file() -> Vec<u8> {
+    std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-media/tests/media/tone.ape")).unwrap()
+}
+
+#[test]
+fn monkeys_audio_gets_an_apev2_tag_ffmpeg_reads() {
+    let b = ape_file();
+    let t = AudioTags::read_bytes(&b).unwrap();
+    assert_eq!(t.format(), AudioFormat::MonkeysAudio);
+    assert_eq!(t.title(), None);
+    assert_eq!(
+        (t.duration_ms(), t.sample_rate(), t.bits_per_sample(), t.channels()),
+        (Some(1000), Some(48000), Some(16), Some(2))
+    );
+    let (out, read) = tagged(&b);
+    assert_eq!(&out[..b.len()], &b[..], "the audio as it was, the tag after it");
+    assert_eq!(read.duration_ms(), Some(1000));
+    if let Some(tags) = ffprobe_tags(&out, "tagged.ape") {
+        assert_eq!(tags.get("title").map(String::as_str), Some("Şarkı Türkçe"), "{tags:?}");
+        assert_eq!(tags.get("artist").map(String::as_str), Some("Işıl Ğüneş"), "{tags:?}");
+    }
+    // (an ID3v2 tag before it: read past)
+    let mut front = b"ID3\x04\x00\x00\x00\x00\x00\x0a".to_vec();
+    front.extend([0; 10]);
+    front.extend(&out);
+    let t = AudioTags::read_bytes(&front).unwrap();
+    assert_eq!((t.format(), t.title().as_deref()), (AudioFormat::MonkeysAudio, Some("Şarkı Türkçe")));
+}
+
+/// A DSF file of 32768 samples (4096 bytes) a channel, two channels at 2.8224 MHz, no tag.
+fn dsf_file() -> Vec<u8> {
+    let data_len = 12 + 2 * 4096u64;
+    let mut b = b"DSD ".to_vec();
+    b.extend(28u64.to_le_bytes());
+    b.extend((28 + 52 + data_len).to_le_bytes());
+    b.extend(0u64.to_le_bytes());
+    b.extend(b"fmt ");
+    b.extend(52u64.to_le_bytes());
+    for v in [1u32, 0, 2, 2, 2_822_400, 1] {
+        b.extend(v.to_le_bytes());
+    }
+    b.extend(32768u64.to_le_bytes());
+    b.extend(4096u32.to_le_bytes());
+    b.extend(0u32.to_le_bytes());
+    b.extend(b"data");
+    b.extend(data_len.to_le_bytes());
+    b.extend((0..2 * 4096).map(|i| [0x69u8, 0x96][i % 2]));
+    b
+}
+
+/// A DSDIFF chunk.
+fn dff_chunk(id: &[u8; 4], data: &[u8]) -> Vec<u8> {
+    let mut c = id.to_vec();
+    c.extend((data.len() as u64).to_be_bytes());
+    c.extend(data);
+    if data.len() % 2 == 1 {
+        c.push(0);
+    }
+    c
+}
+
+/// A DSDIFF file of two channels at 2.8224 MHz, 8192 bytes of sound, its DIIN's title `title`.
+fn dff_file(title: &str) -> Vec<u8> {
+    let mut prop = b"SND ".to_vec();
+    prop.extend(dff_chunk(b"FS  ", &2_822_400u32.to_be_bytes()));
+    prop.extend(dff_chunk(b"CHNL", b"\x00\x02SLFTSRGT"));
+    prop.extend(dff_chunk(b"CMPR", b"DSD \x0enot compressed\x00"));
+    let mut diti = (title.len() as u32).to_be_bytes().to_vec();
+    diti.extend(title.as_bytes());
+    let mut body = b"DSD ".to_vec();
+    body.extend(dff_chunk(b"FVER", &0x0105_0000u32.to_be_bytes()));
+    body.extend(dff_chunk(b"PROP", &prop));
+    body.extend(dff_chunk(b"DIIN", &dff_chunk(b"DITI", &diti)));
+    body.extend(dff_chunk(b"DSD ", &[0x69; 8192]));
+    let mut b = b"FRM8".to_vec();
+    b.extend((body.len() as u64).to_be_bytes());
+    b.extend(body);
+    b
+}
+
+#[test]
+fn dsf_s_tag_is_an_id3v2_tag_at_its_end_as_ffmpeg_reads_it() {
+    let b = dsf_file();
+    let t = AudioTags::read_bytes(&b).unwrap();
+    assert_eq!(t.format(), AudioFormat::Dsf);
+    assert_eq!(
+        (t.duration_ms(), t.sample_rate(), t.bits_per_sample(), t.channels(), t.bitrate()),
+        (Some(11), Some(2_822_400), Some(1), Some(2), Some(5_644_800))
+    );
+    let (out, read) = tagged(&b);
+    assert_eq!(&out[28..b.len()], &b[28..], "the audio as it was");
+    assert_eq!(u64::from_le_bytes(out[12..20].try_into().unwrap()), out.len() as u64);
+    assert_eq!(u64::from_le_bytes(out[20..28].try_into().unwrap()), b.len() as u64);
+    assert_eq!(read.duration_ms(), Some(11));
+    if let Some(tags) = ffprobe_tags(&out, "tagged.dsf") {
+        assert_eq!(tags.get("title").map(String::as_str), Some("Şarkı Türkçe"), "{tags:?}");
+    }
+    // (every tag removed: no tag, the pointer 0, the file as it was)
+    let mut t = read;
+    for k in TagKey::ALL {
+        t.set(k, None);
+    }
+    let mut c = Cursor::new(out);
+    t.save_to(&mut c).unwrap();
+    assert_eq!(c.into_inner(), b);
+}
+
+#[test]
+fn dsdiff_s_tag_is_an_id3_chunk_and_its_diin_title_is_read() {
+    let b = dff_file("Ön Başlık");
+    let t = AudioTags::read_bytes(&b).unwrap();
+    assert_eq!(t.format(), AudioFormat::Dff);
+    assert_eq!(t.title().as_deref(), Some("Ön Başlık"));
+    assert_eq!((t.duration_ms(), t.sample_rate(), t.channels()), (Some(11), Some(2_822_400), Some(2)));
+    let (out, _) = tagged(&b);
+    assert_eq!(&out[16..b.len()], &b[16..], "the chunks as they were, the ID3 chunk after them");
+    assert_eq!(u64::from_be_bytes(out[4..12].try_into().unwrap()), out.len() as u64 - 12);
+    // (changed again: the chunk replaced where it is)
+    let mut t = AudioTags::read_bytes(&out).unwrap();
+    t.set_title(Some("İkinci".into()));
+    let mut c = Cursor::new(out);
+    t.save_to(&mut c).unwrap();
+    let again = c.into_inner();
+    assert_eq!(AudioTags::read_bytes(&again).unwrap().title().as_deref(), Some("İkinci"));
+    assert_eq!(u64::from_be_bytes(again[4..12].try_into().unwrap()), again.len() as u64 - 12);
+}
+
+#[test]
+fn caf_s_info_chunk_is_read_and_not_written() {
+    let b = sample("tone.caf");
+    let t = AudioTags::read_bytes(&b).unwrap();
+    assert_eq!(t.format(), AudioFormat::Caf);
+    assert_eq!(t.title().as_deref(), Some("Şarkı Türkçe"));
+    assert_eq!(t.album_artist().as_deref(), Some("Öykü"));
+    assert_eq!((t.track_number(), t.track_total(), t.year()), (Some(3), Some(12), Some(1987)));
+    assert_eq!(
+        (t.duration_ms(), t.sample_rate(), t.bits_per_sample(), t.channels(), t.bitrate()),
+        (Some(300), Some(8000), Some(16), Some(1), Some(128_000))
+    );
+    assert!(t.raw_tags().iter().any(|r| r.format == TagFormat::CafInfo && r.key == "title"));
+    let mut t = t;
+    t.set_title(Some("Yeni".into()));
+    assert!(matches!(t.save_to(&mut Cursor::new(b)), Err(TagError::Unsupported(_))));
+}
+
+/// (stage 21) The new formats' readers and writers on damaged files: cut anywhere, bytes changed: never a panic.
+#[test]
+fn damaged_new_formats_never_panic() {
+    let mut x = 0x9E37_79B9_7F4A_7C15u64;
+    for b in [sample("tone.wv"), sample("tone.caf"), ape_file(), tagged(&dsf_file()).0, tagged(&dff_file("t")).0] {
+        for i in 0..64 {
+            let _ = AudioTags::read_bytes(&b[..b.len() * i / 64]);
+            let mut d = b.clone();
+            for _ in 0..4 {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                let at = (x % d.len() as u64) as usize;
+                let at = if x & 1 == 0 { at % 128 } else { at };
+                d[at] = (x >> 8) as u8;
+            }
+            if let Ok(mut t) = AudioTags::read_bytes(&d) {
+                t.set_title(Some("x".into()));
+                let _ = t.save_to(&mut Cursor::new(d));
+            }
+        }
     }
 }

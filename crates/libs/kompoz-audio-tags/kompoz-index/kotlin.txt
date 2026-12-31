@@ -20,13 +20,17 @@ item	BackCover	BackCover	Variant	model	PictureType		None	PictureType
 item	Band	Band	Variant	model	PictureType		None	PictureType	
 item	BandLogo	BandLogo	Variant	model	PictureType		None	PictureType	
 item	BrightColouredFish	BrightColouredFish	Variant	model	PictureType		None	PictureType	
+item	Caf	Caf	Variant	model	AudioFormat		None	AudioFormat	
+item	CafInfo	CafInfo	Variant	model	TagFormat		None	TagFormat	
 item	Comment	Comment	Variant	model	TagKey		None	TagKey	
 item	Composer	Composer	Variant	model	PictureType		None	PictureType	
 item	Composer	Composer	Variant	model	TagKey		None	TagKey	
 item	Conductor	Conductor	Variant	model	PictureType		None	PictureType	
 item	Date	Date	Variant	model	TagKey		None	TagKey	
+item	Dff	Dff	Variant	model	AudioFormat		None	AudioFormat	
 item	DiscNumber	DiscNumber	Variant	model	TagKey		None	TagKey	
 item	DiscTotal	DiscTotal	Variant	model	TagKey		None	TagKey	
+item	Dsf	Dsf	Variant	model	AudioFormat		None	AudioFormat	
 item	DuringPerformance	DuringPerformance	Variant	model	PictureType		None	PictureType	
 item	DuringRecording	DuringRecording	Variant	model	PictureType		None	PictureType	
 item	FileIcon	FileIcon	Variant	model	PictureType		None	PictureType	
@@ -45,6 +49,7 @@ item	Lyricist	Lyricist	Variant	model	PictureType		None	PictureType
 item	Malformed	Malformed	Variant	error	TagError		None	TagError	
 param	0	0	String	none		0
 item	Media	Media	Variant	model	PictureType		None	PictureType	
+item	MonkeysAudio	MonkeysAudio	Variant	model	AudioFormat		None	AudioFormat	
 item	MovieScreenCapture	MovieScreenCapture	Variant	model	PictureType		None	PictureType	
 item	Mp3	Mp3	Variant	model	AudioFormat		None	AudioFormat	
 item	Mp4	Mp4	Variant	model	AudioFormat		None	AudioFormat	
@@ -77,6 +82,7 @@ item	Unsupported	Unsupported	Variant	error	TagError		None	TagError
 param	0	0	String	none		0
 item	VorbisComment	VorbisComment	Variant	model	TagFormat		None	TagFormat	
 item	Wav	Wav	Variant	model	AudioFormat		None	AudioFormat	
+item	WavPack	WavPack	Variant	model	AudioFormat		None	AudioFormat	
 item	album	album	Method		AudioTags		Ref	Option<String>	REACHABLE
 item	albumArtist	album_artist	Method		AudioTags		Ref	Option<String>	REACHABLE
 field	albumGain	album_gain	model	ReplayGain	Option<f32>

@@ -14318,6 +14318,7 @@ catalog	solidFrameDecoder	kompoz_media_engine
 catalog	sort	kompoz_foundation
 catalog	sortByGeometryGroupings	kompoz_ui
 catalog	sound	kompoz_media_engine
+catalog	soundContainer	kompoz_media_engine
 catalog	soundDecoder	kompoz_media_codec
 catalog	soundDeviceOpener	kompoz_media_engine
 catalog	soundMime	kompoz_media_engine
