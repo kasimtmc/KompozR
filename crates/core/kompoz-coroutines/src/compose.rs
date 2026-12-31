@@ -32,6 +32,46 @@ fn dispatcher() -> Dispatcher {
 pub static LocalEffectCoroutineContext: KompozitionLocal<CoroutineContext> =
     KompozitionLocal::new_static(CoroutineContext::new);
 
+/// (stage 20) The coroutines a composition's effects run (Compose's `Recomposer.effectJob`'s children): an element
+/// of its effects' coroutine context ([`LocalEffectCoroutineContext`]) that the scopes of `LaunchedEffect`,
+/// `produce_state`, `collect_as_state` and `remember_coroutine_scope` join as they are made. Whether any of their
+/// coroutines is still running ([`is_active`](Self::is_active)) is what keeps Compose Desktop's `application { }`
+/// going with no window open (its KDoc's "active composition": one with an active coroutine). Clones are the same.
+/// For the platform's app core, not the API's.
+#[doc(hidden)]
+#[derive(Clone, Default)]
+pub struct EffectJobs(Rc<std::cell::RefCell<Vec<std::rc::Weak<crate::executor::ScopeState>>>>);
+
+impl EffectJobs {
+    pub fn new() -> EffectJobs {
+        EffectJobs::default()
+    }
+
+    /// `scope`'s coroutines counted from now on (as long as the scope lives; the scopes gone left out).
+    fn join(&self, scope: &CoroutineScope) {
+        let mut scopes = self.0.borrow_mut();
+        scopes.retain(|s| s.strong_count() > 0);
+        scopes.push(Rc::downgrade(&scope.0));
+    }
+
+    /// Whether a coroutine of theirs is running: launched and not done (one launched `LAZY` once it is started:
+    /// Kotlin's active job).
+    pub fn is_active(&self) -> bool {
+        self.0.borrow().iter().filter_map(|s| s.upgrade()).any(|s| s.has_active_job())
+    }
+}
+
+/// The scope an effect launches in, on `dispatcher` with `context`: joined to the composition's effect jobs where
+/// the context has them ([`EffectJobs`]).
+fn effect_scope(dispatcher: &Dispatcher, context: CoroutineContext) -> CoroutineScope {
+    let jobs = context.get::<EffectJobs>();
+    let scope = CoroutineScope::new_with_context(dispatcher, context);
+    if let Some(jobs) = jobs {
+        jobs.join(&scope);
+    }
+    scope
+}
+
 /// The coroutine context the composition's effects run with, where this composes (Compose's
 /// `currentComposer.applyCoroutineContext`): see [`LocalEffectCoroutineContext`].
 pub fn current_effect_coroutine_context() -> CoroutineContext {
@@ -62,7 +102,7 @@ pub fn LaunchedEffect<K: PartialEq + 'static>(keys: K, effect: impl Future<Outpu
     let d = dispatcher();
     let context = current_effect_coroutine_context();
     DisposableEffect(keys, move || {
-        let scope = CoroutineScope::new_with_context(&d, context);
+        let scope = effect_scope(&d, context);
         scope.launch(effect);
         on_dispose(move || scope.cancel())
     });
@@ -86,7 +126,7 @@ impl RememberObserver for ScopeHolder {
 pub fn remember_coroutine_scope() -> CoroutineScope {
     let d = dispatcher();
     let context = current_effect_coroutine_context();
-    remember_observer(move || ScopeHolder(CoroutineScope::new_with_context(&d, context))).0.clone()
+    remember_observer(move || ScopeHolder(effect_scope(&d, context))).0.clone()
 }
 
 /// What [`produce_state`]'s producer runs on (Compose's ProduceStateScope): the state it produces — it derefs to
@@ -283,4 +323,43 @@ pub fn snapshot_flow<T: PartialEq + Clone + 'static>(block: impl Fn() -> T + 'st
             }
         }
     })
+}
+
+#[cfg(test)]
+mod effect_jobs_tests {
+    use super::*;
+    use crate::executor::{CoroutineStart, Job};
+
+    #[test]
+    fn effect_jobs_are_active_while_an_effects_coroutine_runs() {
+        let d = Dispatcher::new();
+        let jobs = EffectJobs::new();
+        let context = CoroutineContext::new().plus_element(jobs.clone());
+        let scope = effect_scope(&d, context.clone());
+        assert!(!jobs.is_active(), "nothing launched");
+        // (one that ends: active until it ran)
+        scope.launch(async {});
+        assert!(jobs.is_active(), "launched, not run yet");
+        d.run_ready();
+        assert!(!jobs.is_active(), "done");
+        // (one that never ends: active until its scope is cancelled, as an effect leaving the composition is)
+        scope.launch(std::future::pending::<()>());
+        d.run_ready();
+        assert!(jobs.is_active(), "running");
+        scope.cancel();
+        assert!(!jobs.is_active(), "cancelled");
+        // (a lazy one: active once started, Kotlin's)
+        let other = effect_scope(&d, context);
+        let lazy = Job(other.0.launch(Box::pin(std::future::pending::<()>()), false, false, CoroutineStart::LAZY));
+        assert!(!jobs.is_active(), "not started");
+        lazy.start();
+        assert!(jobs.is_active(), "started");
+        lazy.cancel();
+        assert!(!jobs.is_active(), "gone");
+        // (a scope of no effect's: not counted)
+        let plain = CoroutineScope::new(&d);
+        plain.launch(std::future::pending::<()>());
+        assert!(!jobs.is_active(), "not an effect's");
+        plain.cancel();
+    }
 }

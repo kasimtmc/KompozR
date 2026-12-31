@@ -27,7 +27,10 @@
 //! [`WindowPopup`], KompozR's); (stage 20) a transparent window's backdrop blurred by the system behind it
 //! (`Window(backdrop = WindowBackdrop.Blur)`: [`backdrop`], KompozR's); an undecorated window's own frame — rounded
 //! corners, a shadow, a backdrop and the band resizing it as one value (`Window(frameStyle =
-//! WindowFrameStyle(…))`: [`frame_style`], KompozR's).
+//! WindowFrameStyle(…))`: [`frame_style`], KompozR's); a window's own frame and title bar where the desktop asks
+//! apps for one, the Yurt desktop's (`Window(ownFrame = true)`: [`own_frame`], KompozR's); a window opened over another
+//! process's, a desktop portal's dialog over the app that asked for it (`Window(foreignParent =
+//! ForeignParent.parse(parentWindow))`: [`foreign_parent`], KompozR's).
 
 pub mod app_icon;
 pub mod application;
@@ -35,9 +38,11 @@ pub mod backdrop;
 pub mod chrome;
 mod desktop_popup;
 mod dialog;
+pub mod foreign_parent;
 pub mod frame_style;
 pub mod fullscreen;
 pub mod menu;
+pub mod own_frame;
 mod popup;
 
 pub use app_icon::{
@@ -45,10 +50,11 @@ pub use app_icon::{
     set_app_icon_listener, set_app_icon_painter,
 };
 pub use application::{
-    ApplicationControl, ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowRegistry,
-    SingleWindowApplicationScope, Window, WindowContent, WindowId, WindowPlacement, WindowPopup, WindowPosition,
-    WindowPositionArgs, WindowProperties, WindowRegistry, WindowRequest, WindowScope, WindowState, exit_application,
-    remember_window_state, set_application_control,
+    ApplicationControl, ApplicationScope, FrameWindowScope, KompozWindow, LayerAnchor, LayerKeyboard, LayerLevel,
+    LocalWindowRegistry, SingleWindowApplicationScope, Window, WindowContent, WindowId, WindowLayer, WindowPlacement,
+    WindowPopup, WindowPosition, WindowPositionArgs, WindowProperties, WindowRegistry, WindowRequest, WindowScope,
+    WindowState, exit_application, own_frame_applied, remember_window_state, set_application_control,
+    window_layout_direction,
 };
 pub use menu::{
     KeyShortcut, MenuBarScope, MenuItem, MenuItemKind, MenuItemPlacement, MenuItemRole, MenuScope, item_at, menu_items,
@@ -64,8 +70,14 @@ pub use desktop_popup::{
     remember_popup_position_provider_at_position,
 };
 pub use dialog::{Dialog, DialogProperties};
+pub use foreign_parent::ForeignParent;
 pub use frame_style::WindowFrameStyle;
 pub use fullscreen::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
+pub use own_frame::{
+    LocalWindowFrame, LocalWindowFrameThemed, OWN_FRAME_CORNER_RADIUS, OWN_FRAME_DESKTOP, OWN_FRAME_ENV,
+    OWN_TITLE_BAR_HEIGHT, OwnFrameDrawing, WindowFrameInfo, WindowFrameTheme, own_frame_drawing, own_frame_wanted,
+    own_frame_wanted_here, set_own_frame_drawing,
+};
 pub use popup::{AlignmentOffsetPositionProvider, Popup, PopupPositionProvider, PopupProperties};
 
 use crate::graphics_context::GraphicsContext;

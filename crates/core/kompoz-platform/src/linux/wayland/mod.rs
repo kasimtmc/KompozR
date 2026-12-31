@@ -12,15 +12,21 @@
 //! wlr-layer-shell surface instead of a toplevel (KDE Plasma's, Sway's, Hyprland's), on its anchor's output
 //! (xdg-output's place of it) at the edge nearer the anchor, the keyboard on demand — exclusive while the pointer is
 //! on it with `focus_on_hover` —, or a plain undecorated toplevel where the compositor has no layer-shell (GNOME's);
-//! its scale fractional (fractional-scale + viewporter) or whole (the surface's preferred buffer scale, else its
-//! outputs'); the compositor's decorations (xdg-decoration) or, without them, KompozR's own (the title bar in the
-//! metrics, the window's actions; edges around the window with shadows, resizing it: [`decorations`]); the seat's
-//! pointer (wheel notches, touchpad scrolls and pinches), keyboard (xkbcommon, compose sequences, client-side repeat),
-//! touch screen, input method (text-input-v3) and graphics tablets (tablet-v2: styluses, erasers, tablet mice, pads);
-//! cursors by shape (cursor-shape-v1) or from the cursor theme (libwayland-cursor); the clipboard and drops from other
-//! apps (wl_data_device; the clipboard followed and written through data-control where the compositor has it, with no window or focus needed: [`data_control`]), the app's own drags out to them ([`drag_source`]); the screen kept on (idle-inhibit); and the desktop's services ([`DesktopServices`]: the
-//! theme, the accent, the text size, the title bar's buttons, screen readers, a microphone and
-//! a camera).
+//! a layer of the desktop (`Window(layer = …)`: a panel, a launcher) a wlr-layer-shell surface too, on the
+//! compositor's choice of output, anchored, at its level, its keyboard and exclusive zone as it asks, its size along
+//! an edge the compositor's (configured anew as the output changes; taken away with its output, opened again on the
+//! compositor's choice as soon as there is one: [`LayerGone`]), or a plain undecorated toplevel of its own size
+//! where there is no layer-shell; its scale fractional (fractional-scale + viewporter) or whole (the surface's
+//! preferred buffer scale, else its outputs'); the compositor's decorations (xdg-decoration) or, without them,
+//! KompozR's own (the title bar in the metrics, the window's actions; edges around the window with shadows, resizing
+//! it: [`decorations`]); the seat's pointer (wheel notches, touchpad scrolls and pinches), keyboard (xkbcommon,
+//! compose sequences, client-side repeat), touch screen, input method (text-input-v3) and graphics tablets
+//! (tablet-v2: styluses, erasers, tablet mice, pads); cursors by shape (cursor-shape-v1) or from the cursor theme
+//! (libwayland-cursor); the clipboard and drops from other apps (wl_data_device; the clipboard followed and written
+//! through data-control where the compositor has it, with no window or focus needed: [`data_control`]), the app's own
+//! drags out to them ([`drag_source`]); the screen kept on (idle-inhibit); and the desktop's services
+//! ([`DesktopServices`]: the theme, the accent, the text size, the title bar's buttons, screen readers, a microphone
+//! and a camera).
 //!
 //! Re-entrancy: protocol events are only queued while libwayland dispatches ([`ffi`]); the platform reads them
 //! between the cores' calls, gathering each window's [`Event`](crate::Event)s. The platform works on one window at a
@@ -115,6 +121,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     wayland.borrow_mut().app_id = app_id;
     // (stage 19: the file manager and handlers with their answer, folders watched)
     crate::linux::shell::install();
+    // (stage 20: whether the desktop keeps the dark theme as its own setting, for the apps' own to be hidden)
+    crate::linux::desktop::tell_system_settings(true);
     // (stage 20: the KompozR libraries' installers — each linked or added library's start hook, after the
     // platform's own services, before the first window: kompoz_platform_sys::library)
     kompoz_platform_sys::library::start_libraries(kompoz_platform_sys::library::Start::new(
@@ -128,11 +136,13 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     let mut windows = AppWindows::new(root, make);
     if !windows.start() {
         kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::Wayland);
+        crate::linux::desktop::tell_system_settings(false);
         return Some(ExitCode::FAILURE);
     }
     run_loop(&mut windows, &wayland);
     drop(windows); // (the windows and their devices before the connection)
     kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::Wayland);
+    crate::linux::desktop::tell_system_settings(false);
     Some(ExitCode::SUCCESS)
 }
 
@@ -231,6 +241,9 @@ struct Globals {
     activation: Option<XdgActivationV1>,
     /// xdg-foreign (a window exported, for the desktop portal's dialogs to be its own: over it, modal).
     exporter: Option<ZxdgExporterV2>,
+    /// (stage 20) xdg-foreign's importer (a window made the child of another app's exported one:
+    /// `WindowSpec::foreign_parent`).
+    importer: Option<ZxdgImporterV2>,
     /// KDE's appmenu (a window's menu bar's address on the bus, for the global menu).
     appmenu: Option<OrgKdeKwinAppmenuManager>,
     /// xdg-toplevel-icon (a window's own icon).
@@ -262,6 +275,9 @@ struct Window {
     inhibitor: Option<ZwpIdleInhibitorV1>,
     /// It exported (xdg-foreign): its handle the portal's dialogs' parent ([`Shared::exported`]).
     exported: Option<ZxdgExportedV2>,
+    /// (stage 20) Its foreign parent imported (xdg-foreign: `WindowSpec::foreign_parent`) and made its parent, until
+    /// the parent goes (`zxdg_imported_v2.destroyed`) or the window does.
+    imported: Option<ZxdgImportedV2>,
     /// (stage 20) Its backdrop's blur (ext-background-effect's or KDE's), and what it was last given.
     blur: Option<backdrop::Blur>,
     blur_applied: Option<backdrop::BlurApplied>,
@@ -535,6 +551,37 @@ impl PlatformCallbacks for WaylandCallbacks {
     }
 }
 
+/// (stage 21) Whether a layer of the desktop's surface was taken away by the compositor (wlr-layer-shell's `closed`:
+/// its output gone, or no output for it), and what its window waits for to be opened again (by its core, asked with
+/// `Event::ReopenRequest`: the window's content kept, never closed by it).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum LayerGone {
+    /// Shown, or never a layer.
+    No,
+    /// Taken away while it was shown: opened again as soon as the compositor has an output (the compositor's choice
+    /// of output, which may be another than the one that went).
+    Closed,
+    /// Taken away before it was ever shown (no output for it): opened again only once a new output comes.
+    NoOutput,
+}
+
+impl LayerGone {
+    /// What it is once `closed` comes, for a surface `configured` (shown) or not yet.
+    pub(super) fn closed(configured: bool) -> LayerGone {
+        if configured { LayerGone::Closed } else { LayerGone::NoOutput }
+    }
+
+    /// What it is as a new output comes: a window that found no output tries again.
+    pub(super) fn output_came(self) -> LayerGone {
+        if self == LayerGone::NoOutput { LayerGone::Closed } else { self }
+    }
+
+    /// Whether its window is to be opened again now, with `outputs` outputs there.
+    pub(super) fn reopen_now(self, outputs: usize) -> bool {
+        self == LayerGone::Closed && outputs > 0
+    }
+}
+
 /// A window's state on the connection (the main window's, a `Window`'s, the app's composition's without a surface):
 /// its objects, size, scale, configure and frame callbacks, the outputs it is on, its events for its core. The one
 /// the platform works on is its `win`; the others are parked ([`WaylandPlatform::select`]).
@@ -572,6 +619,12 @@ pub(crate) struct WindowData {
     /// What the window manager does (xdg_toplevel's wm_capabilities: all until it says).
     can_minimize: bool,
     can_maximize: bool,
+    /// (stage 20) Whether the window asks to be minimized and maximized by the user (`WindowSpec::minimizable`,
+    /// `maximizable`): KompozR's own title bar's buttons are these and the window manager's together.
+    minimizable: bool,
+    maximizable: bool,
+    /// (stage 20) The window of another process's it is to be the child of (`WindowSpec::foreign_parent`).
+    foreign_parent: Option<kompoz_ui::window::ForeignParent>,
     /// KompozR decorates the window (the compositor has no decorations, or KOMPOZ_DECORATIONS=kompoz, or the
     /// `Window` is undecorated: then without a title bar): the title bar in the metrics, the edges around it
     /// ([`decorations`]).
@@ -590,8 +643,14 @@ pub(crate) struct WindowData {
     resize_band: bool,
     /// A tray icon's panel (`WindowSpec::popup`): a layer surface where the compositor has layer-shell.
     popup: Option<WindowPopup>,
+    /// A layer of the desktop (`WindowSpec::layer`: a panel, a launcher): a layer surface where the compositor has
+    /// layer-shell, as it asks; else a plain undecorated toplevel.
+    layer: Option<crate::app::LayerSpec>,
     /// The output its layer surface is on (its global's name; none: the compositor's choice).
     layer_output: Option<u32>,
+    /// (stage 21) Its layer surface taken away by the compositor (`closed`: its output gone): opened again by its
+    /// core as soon as an output is there ([`LayerGone`]).
+    layer_gone: LayerGone,
     /// Its icon, as its `Window` gives it (given again to a window shown again).
     icon: Option<TrayImage>,
     /// Minimized by the app or its title bar (Wayland tells a client nothing of its minimizing): until the
@@ -698,13 +757,18 @@ impl WindowData {
             state: WindowState::default(),
             can_minimize: true,
             can_maximize: true,
+            minimizable: true,
+            maximizable: true,
+            foreign_parent: None,
             own_decorations: false,
             undecorated: false,
             shadow_insets: None,
             corner_radius: 0.0,
             resize_band: true,
             popup: None,
+            layer: None,
             layer_output: None,
+            layer_gone: LayerGone::No,
             icon: None,
             minimized: false,
             edge_x: 0.0,
@@ -748,6 +812,7 @@ impl WindowData {
             || w._fractional.as_ref().is_some_and(|f| f.id() == id)
             || w.frame_callback.as_ref().is_some_and(|c| c.id() == id)
             || w.exported.as_ref().is_some_and(|e| e.id() == id)
+            || w.imported.as_ref().is_some_and(|i| i.id() == id)
             || w.edges.edge_of(id).is_some()
     }
 }
@@ -986,6 +1051,15 @@ impl WaylandPlatform {
         // (stage 19) The app's own copy, without data-control: a change it tells itself.
         if std::mem::take(&mut self.shared.clipboard.borrow_mut().changed) {
             self.routed.push_back((Route::App, Event::ClipboardChanged));
+        }
+        // (stage 21) A layer whose surface the compositor took away: opened again by its core once an output is there
+        // (all the protocol's events of the moment read first: an output going is told after its layers' `closed`).
+        let outputs = self.outputs.len();
+        for w in std::iter::once(&mut self.win).chain(self.parked.iter_mut()) {
+            if w.layer_gone.reopen_now(outputs) {
+                w.layer_gone = LayerGone::No;
+                w.events.push_back(Event::ReopenRequest);
+            }
         }
         let mut out = Vec::new();
         let ids = self.window_ids();
@@ -1321,6 +1395,14 @@ impl WaylandPlatform {
                     self.shared.exported.borrow_mut().insert(window, handle);
                 }
             }
+            // (stage 20) The foreign parent gone (its app closed it or unexported it, or the compositor rejected the
+            // handle): the window kept, unparented.
+            E::ZxdgImportedV2(ZxdgImportedV2Event::Destroyed) => {
+                if let Some(window) = self.window_of(sender) {
+                    self.select(window);
+                    self.foreign_parent_gone();
+                }
+            }
             E::WlRegistry(e) => self.on_registry(e),
             E::XdgWmBase(XdgWmBaseEvent::Ping { serial }) => {
                 if let Some(base) = &self.globals.wm_base {
@@ -1446,6 +1528,7 @@ impl WaylandPlatform {
                     "zwp_idle_inhibit_manager_v1" => g.idle_inhibits = bind(registry, name, version, 1),
                     "xdg_activation_v1" => g.activation = bind(registry, name, version, 1),
                     "zxdg_exporter_v2" => g.exporter = bind(registry, name, version, 1),
+                    "zxdg_importer_v2" => g.importer = bind(registry, name, version, 1),
                     "org_kde_kwin_appmenu_manager" => g.appmenu = bind(registry, name, version, 1),
                     "xdg_toplevel_icon_manager_v1" => g.toplevel_icons = bind(registry, name, version, 1),
                     "zwlr_layer_shell_v1" => g.layer_shell = bind(registry, name, version, 4),
@@ -1468,6 +1551,10 @@ impl WaylandPlatform {
                                 info: Output::default(),
                                 place: OutputPlace::default(),
                             });
+                            // (stage 21) A layer that found no output tries again on this one.
+                            for w in std::iter::once(&mut self.win).chain(self.parked.iter_mut()) {
+                                w.layer_gone = w.layer_gone.output_came();
+                            }
                         }
                     }
                     _ => {}
@@ -1724,8 +1811,17 @@ impl Platform for WaylandPlatform {
     }
 
     fn set_window_size(&mut self, width: i32, height: i32) {
-        self.win.width = width.max(1);
-        self.win.height = height.max(1);
+        // (A layer surface's length along the edge it stretches on is the compositor's: kept.)
+        let stretched = match (&self.win.layer, self.win.window.as_ref().and_then(Window::layer)) {
+            (Some(layer), Some(_)) => window::layer_size(layer, width, height, [0; 4]),
+            _ => (1, 1),
+        };
+        if stretched.0 != 0 {
+            self.win.width = width.max(1);
+        }
+        if stretched.1 != 0 {
+            self.win.height = height.max(1);
+        }
         if self.win.state.floating() {
             (self.win.floating_width, self.win.floating_height) = (self.win.width, self.win.height);
         }
@@ -1737,6 +1833,10 @@ impl Platform for WaylandPlatform {
 
     fn caption_double_click(&self) -> Option<WindowAction> {
         self.desktop.caption_double_click()
+    }
+
+    fn window_capabilities(&self) -> (bool, bool) {
+        (self.win.can_minimize, self.win.can_maximize)
     }
 
     fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
@@ -1902,6 +2002,51 @@ impl Platform for WaylandPlatform {
     fn set_resizable(&mut self, resizable: bool) {
         self.win.resizable = resizable;
         self.apply_resizable(resizable);
+    }
+
+    /// (stage 20) KompozR's own title bar's Minimize and Maximize as the window asks (the compositor's own frame has
+    /// no way to be told: xdg-decoration's server side keeps its buttons).
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        (self.win.minimizable, self.win.maximizable) = (minimizable, maximizable);
+        self.win.events.push_back(Event::MetricsChanged); // (the title bar read again: its buttons)
+    }
+
+    /// (stage 20) The window made the child of `parent` anew (xdg-foreign: the one imported before destroyed first),
+    /// or of none.
+    fn set_foreign_parent(&mut self, parent: Option<&kompoz_ui::window::ForeignParent>) {
+        self.win.foreign_parent = parent.cloned();
+        let Some(surface) = self.win.window.as_ref().filter(|w| w.toplevel().is_some()).map(|w| w.surface.clone())
+        else {
+            return;
+        };
+        if let Some(w) = &mut self.win.window {
+            w.imported = None;
+        }
+        let imported = self.import_foreign_parent(&surface);
+        if let Some(w) = &mut self.win.window {
+            w.imported = imported;
+        }
+        let _ = self.connection.flush();
+    }
+
+    /// A layer surface anchored anew (its content's layout direction changed), committed: the compositor configures
+    /// it there (a plain toplevel, where the compositor has no layer-shell, keeps its place).
+    fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
+        if self.win.layer.is_none() {
+            return;
+        }
+        let room = self.shadow_margin();
+        self.win.layer = Some(*layer);
+        self.place_layer_surface();
+        if let Some(w) = self.win.window.as_ref().filter(|w| w.layer().is_some()) {
+            w.commit(self.win.presenting.as_ref());
+        }
+        // (stage 21) The room for its shadow cut on other edges now: the surface resized round the window.
+        if room != self.shadow_margin() {
+            self.apply_size();
+            self.update_edges();
+            self.win.events.push_back(Event::Resized);
+        }
     }
 
     /// (stage 19) xdg-toplevel's least size (the window's geometry, its title bar KompozR draws included: what the
@@ -2171,6 +2316,21 @@ impl Platform for WaylandWindow {
     }
     fn set_resizable(&mut self, resizable: bool) {
         self.on().set_resizable(resizable);
+    }
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        self.on().caption_double_click()
+    }
+    fn window_capabilities(&self) -> (bool, bool) {
+        self.on().window_capabilities()
+    }
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        self.on().set_window_buttons(minimizable, maximizable);
+    }
+    fn set_foreign_parent(&mut self, parent: Option<&kompoz_ui::window::ForeignParent>) {
+        self.on().set_foreign_parent(parent);
+    }
+    fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
+        self.on().place_layer(layer);
     }
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
         self.on().set_min_size(size);

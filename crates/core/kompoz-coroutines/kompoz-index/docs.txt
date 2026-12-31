@@ -91,6 +91,7 @@ doc	sync	Mutex	holds_lock	Whether `owner` holds the mutex (kotlinx's `holdsLock(
 doc	background	MainDispatcher	immediate	Kotlin's `Dispatchers.Main.immediate`: the UI thread's, as `Main` is here (the coroutine is on it already).
 doc	executor	CoroutineScope	invoke_on_completion	Calls `handler` once the scope is cancelled and its coroutines are done (Kotlin's `coroutineContext[Job]?.invokeOnCompletion { … }` on a scope's job), at once if that is so already; dispose the handle to take it back.
 doc	executor	Job	invoke_on_completion	Calls `handler` once it ends (completed, failed or cancelled: Kotlin's `Job.invokeOnCompletion { … }`, its cause not given, as `CoroutineScope.invokeOnCompletion`'s), at once if it has; dispose the handle to take it back.
+doc	compose	EffectJobs	is_active	Whether a coroutine of theirs is running: launched and not done (one launched `LAZY` once it is started: Kotlin's active job).
 doc	executor	Job	is_active	Running: started (not a `LAZY` one waiting to), not completed nor cancelled.
 doc	channel	ChannelResult	is_closed	Whether the channel is closed (Kotlin's `isClosed`).
 doc	channel	Channel	is_closed_for_receive	Closed, and nothing left to receive.

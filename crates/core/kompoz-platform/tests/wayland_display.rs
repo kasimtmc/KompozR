@@ -34,6 +34,10 @@
 //! moving its pointer there, `wl_pointer.set_cursor` without a surface). And a window hidden to the tray and shown
 //! again from the tray's menu, three times (support/hide_to_tray.rs: the test the desktop's tray on a D-Bus of its
 //! own): its toplevel destroyed, then a new one with a frame of it presented (`WAYLAND_DEBUG`), its state kept.
+//! (stage 20) And a desktop portal's dialog over the app that asked for it: the main window's exported handle imported
+//! (xdg-foreign's `zxdg_importer_v2`) and made the dialog's parent before it shows, the compositor keeping it; without
+//! the importer, or with a handle the compositor doesn't know, the dialog open all the same, unparented; its title bar
+//! Close alone, its double click not maximizing it.
 
 #![allow(non_snake_case)]
 
@@ -369,6 +373,99 @@ fn TwoWindows() {
             },
         );
     }
+}
+
+/// (stage 20) A desktop portal's dialog over the app that asked for it: the main window white; once xdg-foreign has
+/// exported it (its `wayland:<handle>`, as a portal is handed it), "Diyalog" (200 by 150 dp, red) opened as its child
+/// (`Window(foreign_parent)`: the handle `KOMPOZ_TEST_PARENT` names instead, where it is set), Close alone in its
+/// title bar (`minimizable`, `maximizable` false).
+#[kompozable]
+fn PortalDialog() {
+    let parent = remember(|| mutable_state_of(None::<String>));
+    let platform = kompoz_ui::platform::LocalPlatform.current();
+    let found = parent.clone();
+    kompoz_coroutines::LaunchedEffect((), async move {
+        if let Ok(handle) = std::env::var("KOMPOZ_TEST_PARENT") {
+            found.set(Some(handle));
+            return;
+        }
+        // (a compositor without xdg-foreign's exporter, Weston's, exports nothing: a handle of no window's then)
+        for _ in 0..25 {
+            if let Some(handle) = platform.get().portal_parent_window() {
+                found.set(Some(handle));
+                return;
+            }
+            kompoz_coroutines::delay_ms(20).await;
+        }
+        found.set(Some("wayland:kompoz-not-exported".to_string()));
+    });
+    Box(modifier = Modifier.fill_max_size().background(Color::White));
+    if let Some(handle) = parent.get() {
+        kompoz_ui::window::Window(
+            on_close_request = || {},
+            title = "Diyalog".to_string(),
+            minimizable = false,
+            maximizable = false,
+            foreign_parent = kompoz_ui::window::ForeignParent::parse(&handle),
+            state = kompoz_ui::window::remember_window_state(size = DpSize(200.dp(), 150.dp())),
+            content = |_: &kompoz_ui::window::FrameWindowScope| {
+                Box(modifier = Modifier.fill_max_size().background(Color::Red));
+            },
+        );
+    }
+}
+
+/// (stage 20) The portal dialog's script: a shot of the dialog; a double click on its title bar (which may not
+/// maximize it) and a shot after.
+fn portal_script(work: &Path) -> String {
+    format!(
+        "wait 120;@Diyalog: shot {0}/dialog.png;@Diyalog: click 60 20;wait 4;@Diyalog: click 60 20;wait 60;\
+         @Diyalog: shot {0}/clicked.png;quit",
+        work.display()
+    )
+}
+
+/// (stage 20) The portal dialog's run checked (`WAYLAND_DEBUG`'s traffic): the main window's handle imported and
+/// made the dialog's parent before it first showed (`parented`); else (no importer, or a handle the compositor
+/// doesn't know: `told`, what the log says) opened unparented all the same. Its title bar (KompozR's decorations,
+/// 200 dp wide) Close alone: the bar's own color where Maximize and Minimize would be; its double click leaving it its
+/// size. Nothing wrong logged.
+fn check_portal(work: &Path, out: &str, parented: bool, told: Option<&str>) {
+    for line in ["the connection broke", "GPU validation:", "couldn't be opened", "protocol error", "no window titled"]
+    {
+        assert!(!out.contains(line), "logged '{line}':\n{out}");
+    }
+    // (xdg-foreign is KWin's, Mutter's, cosmic-comp's, wlroots'; Weston has neither half: the dialog unparented
+    // there, its importer missing told)
+    let bound = |name: &str| out.lines().any(|l| l.contains(".bind(") && l.contains(&format!("\"{name}\"")));
+    let (exporter, importer) = (bound("zxdg_exporter_v2"), bound("zxdg_importer_v2"));
+    let told = if importer {
+        told
+    } else {
+        println!("  (no xdg-foreign on this compositor: the dialog opened unparented)");
+        Some("the compositor has no zxdg_importer_v2")
+    };
+    let parented = parented && exporter && importer;
+    let imported = out.lines().find(|l| l.contains("import_toplevel(new id zxdg_imported_v2#"));
+    if parented {
+        let line = imported.unwrap_or_else(|| panic!("the parent imported:\n{out}"));
+        let id = line.split("zxdg_imported_v2#").nth(1).and_then(|r| r.split(|c: char| !c.is_ascii_digit()).next());
+        let id = id.expect("the imported object's id");
+        assert!(out.contains(&format!("zxdg_imported_v2#{id}.set_parent_of(wl_surface#")), "made its parent:\n{out}");
+        assert!(!out.contains(&format!("zxdg_imported_v2#{id}.destroyed()")), "the compositor kept it:\n{out}");
+    }
+    if let Some(told) = told {
+        assert!(out.contains(told), "'{told}' told:\n{out}");
+    }
+    let dialog = work.join("dialog.png");
+    assert_eq!(png_size(&dialog), (200, 150), "the dialog at its state's size");
+    assert!(near(pixel(&dialog, 100, 120), 0xffff0000), "its content below its title bar");
+    // (Close's circle round its middle 22 dp from the end; Maximize's and Minimize's places 36 and 72 dp left of it)
+    assert!(near(pixel(&dialog, 167, 20), 0xFFE6E0E9), "Close: {:?}", pixel(&dialog, 167, 20));
+    for x in [131, 95] {
+        assert!(near(pixel(&dialog, x, 20), 0xFFF3EDF7), "no button at {x}: {:?}", pixel(&dialog, x, 20));
+    }
+    assert_eq!(png_size(&work.join("clicked.png")), (200, 150), "its double click didn't maximize it");
 }
 
 /// A transparent, undecorated window of its own with an icon and a menu bar (Dosya: Bitti, Ctrl+B), over the
@@ -1171,6 +1268,9 @@ enum Drive {
     /// (stage 20) A window hidden to the tray and shown again from its menu.
     #[cfg(target_os = "linux")]
     HideToTray,
+    /// (stage 20) A portal's dialog over the app that asked: parented (`true`), or opened unparented with what the log
+    /// tells.
+    Portal(bool, Option<&'static str>),
 }
 
 /// The Counter's script: shots before and after a click on its button (70, 70 dp: in it with a title bar above it
@@ -1779,6 +1879,9 @@ fn main() -> ExitCode {
                 kompozable_lambda!(|app: &kompoz_ui::window::ApplicationScope| hide_to_tray::HideToTray(app.clone()));
             return App::new("Tepsi testi").application(app);
         }
+        if child == "portal" {
+            return App::new("Ana").size(360.dp(), 480.dp()).run(PortalDialog);
+        }
         if child == "glass" {
             return App::new("Çizgili").size(780.dp(), 560.dp()).run(DecoratedGlass);
         }
@@ -1936,6 +2039,21 @@ fn main() -> ExitCode {
     // (stage 20) A window hidden to the tray and shown again from its menu.
     #[cfg(target_os = "linux")]
     runs.push(("hide to tray: lavapipe", Drive::HideToTray, vec![("VK_DRIVER_FILES", lavapipe)]));
+    // (stage 20) A desktop portal's dialog made the child of another window (xdg-foreign's importer); without the
+    // importer, and with a handle the compositor doesn't know: unparented, open all the same.
+    let portal = [("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1"), ("KOMPOZ_DECORATIONS", "kompoz")];
+    runs.push(("portal: a dialog over its parent", Drive::Portal(true, None), portal.to_vec()));
+    let mut no_importer = portal.to_vec();
+    // (neither half, as on Weston: nothing exported, nothing imported)
+    no_importer.push(("KOMPOZ_WAYLAND_IGNORE", "zxdg_importer_v2,zxdg_exporter_v2"));
+    runs.push((
+        "portal: no importer",
+        Drive::Portal(false, Some("the compositor has no zxdg_importer_v2")),
+        no_importer,
+    ));
+    let mut unknown = portal.to_vec();
+    unknown.push(("KOMPOZ_TEST_PARENT", "wayland:kompoz-no-such-handle"));
+    runs.push(("portal: an unknown handle", Drive::Portal(false, Some("foreign parent is gone")), unknown));
     runs.push((
         "editor: lavapipe, the protocol logged",
         Drive::Editor,
@@ -2015,6 +2133,10 @@ fn main() -> ExitCode {
                     let _ = mover.kill();
                     let _ = mover.wait();
                     check_hidden_pointer(&out, shapes);
+                }
+                Drive::Portal(parented, told) => {
+                    let out = run_app(&compositor, &work, "portal", &portal_script(&work), &env);
+                    check_portal(&work, &out, parented, told);
                 }
                 Drive::DecoratedBackdrop(ext) => {
                     let (out, shot) = run_glass(&compositor, &work, &env);

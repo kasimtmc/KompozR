@@ -1,0 +1,57 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_window_frame's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_window_frame
+item	DarkTint	DarkTint	Constant		WindowTitleBarDefaults		None	Color	REACHABLE
+item	Height	Height	Constant		WindowTitleBarDefaults		None	Dp	REACHABLE
+item	LightTint	LightTint	Constant		WindowTitleBarDefaults		None	Color	REACHABLE
+item	WINDOW_TITLE_BAR_BUTTON	WINDOW_TITLE_BAR_BUTTON	Value				None	(Dp, Dp)	REACHABLE
+item	WindowTitleBar	WindowTitleBar	Function				None	()	KOMPOZABLE|NAMED|REACHABLE
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	content_color	contentColor	Color	rust	Color::Unspecified	0
+param	tint	tint	Color	rust	Color::Unspecified	0
+param	content	content	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
+item	edgeColor	edge_color	Function		WindowTitleBarDefaults		None	Color	REACHABLE
+param	content_color	contentColor	Color	none		0
+item	install	install	Function				None	()	REACHABLE
+item	tint	tint	Function		WindowTitleBarDefaults		None	Color	REACHABLE
+param	content_color	contentColor	Color	none		0
+item	windowButtonAction	window_button_action	Function				None	WindowAction	REACHABLE
+param	button	button	WindowButton	none		0
+item	windowTitleBarButtonColors	window_title_bar_button_colors	Function				None	(Color, Color)	REACHABLE
+param	button	button	WindowButton	none		0
+param	content	content	Color	none		0
+param	hovered	hovered	bool	none		0
+param	pressed	pressed	bool	none		0
+item	windowTitleBarButtonTag	window_title_bar_button_tag	Function				None	&'static str	REACHABLE
+param	button	button	WindowButton	none		0
+item	windowTitleBarButtons	window_title_bar_buttons	Function				None	Vec<WindowButton>	REACHABLE
+param	can_minimize	canMinimize	bool	none		0
+param	can_maximize	canMaximize	bool	none		0
+item	windowTitleBarContentColor	window_title_bar_content_color	Function				None	Color	REACHABLE
+param	content_color	contentColor	Color	none		0
+param	dark	dark	bool	none		0
+param	palette	palette	Option<&DynamicTonalPalette>	none		0
+param	focused	focused	bool	none		0
+item	windowTitleBarGlyph	window_title_bar_glyph	Function				None	ImageVector	REACHABLE
+param	button	button	WindowButton	none		0
+param	maximized	maximized	bool	none		0
+type	WindowTitleBarDefaults	WindowTitleBarDefaults
+package	WINDOW_TITLE_BAR_BUTTON
+package	WindowTitleBar
+package	WindowTitleBarDefaults
+package	install
+package	windowButtonAction
+package	windowTitleBarButtonColors
+package	windowTitleBarButtonTag
+package	windowTitleBarButtons
+package	windowTitleBarContentColor
+package	windowTitleBarGlyph
+outside	WINDOW_TITLE_BAR_BUTTON	
+outside	install	
+outside	window_button_action	
+outside	window_title_bar_button_colors	
+outside	window_title_bar_button_tag	
+outside	window_title_bar_buttons	
+outside	window_title_bar_content_color	
+outside	window_title_bar_glyph	

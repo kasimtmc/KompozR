@@ -41,7 +41,76 @@ tests!(
     expressive_themes_nest,
     typography_of_a_font_family,
     the_theme_is_one_local,
+    the_window_s_own_frame_takes_the_outermost_theme_s_colors,
 );
+
+/// (stage 20) Where the window draws its own frame, its outermost `MaterialTheme` tells the frame its `on_surface`
+/// and `surface`: the bar KompozR draws above the content (outside the theme, no `WindowTitleBar` in the app) takes
+/// them — its shade a dark theme's over a dark theme —, an inner theme changes nothing, and they are taken back as
+/// the theme goes. A window without a frame of its own is told nothing.
+fn the_window_s_own_frame_takes_the_outermost_theme_s_colors() {
+    use kompoz_ui::window::{LocalWindowFrame, WindowFrameInfo, WindowPlacement, own_frame_drawing};
+    use kompoz_window_frame::WindowTitleBarDefaults;
+    // (the window-frame library's drawing, as its installer gives it to the core: the bar the platform's frame draws)
+    kompoz_window_frame::install();
+    let bar = own_frame_drawing().expect("the library's drawing").title_bar;
+    let frame = WindowFrameInfo::new();
+    frame.update(true, WindowPlacement::Floating, (true, true));
+    let dark = mutable_state_of(true);
+    let themed = mutable_state_of(true);
+    let (f, d, t) = (frame.clone(), dark.clone(), themed.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (d, t) = (d.clone(), t.clone());
+        KompozitionLocalProvider(&[LocalWindowFrame.provides(f.clone())], move || {
+            let (d, t) = (d.clone(), t.clone());
+            Column(
+                modifier = Modifier.size_wh(Dp(200.0), Dp(100.0)),
+                content = move || {
+                    // (where the platform's frame puts it: above the content, outside its theme)
+                    bar(Modifier.test_tag("bar"));
+                    if t.get() {
+                        let scheme = if d.get() { dark_color_scheme() } else { light_color_scheme() };
+                        MaterialTheme(
+                            color_scheme = scheme,
+                            content = || {
+                                // (an inner theme: the outermost one's colors stay the frame's)
+                                MaterialTheme(color_scheme = expressive_light_color_scheme(), content = || Text("App"));
+                            },
+                        );
+                    }
+                },
+            );
+        });
+    }));
+    rule.wait_for_idle();
+    let shade = |rule: &KompozTestRule| {
+        let mut canvas = kompoz_test::RecordingCanvas::new();
+        rule.host().draw(&mut canvas);
+        canvas
+            .rects
+            .iter()
+            .zip(&canvas.rect_colors)
+            .find(|(r, _)| *r == &Rect::new(0.0, 0.0, 200.0, 40.0))
+            .map(|(_, c)| *c)
+    };
+    assert_eq!(frame.theme_content_color(), dark_color_scheme().on_surface);
+    assert_eq!(frame.theme_background_color(), dark_color_scheme().surface);
+    assert_eq!(shade(&rule), Some(WindowTitleBarDefaults::DarkTint));
+    dark.set(false);
+    rule.wait_for_idle();
+    assert_eq!(frame.theme_content_color(), light_color_scheme().on_surface);
+    assert_eq!(shade(&rule), Some(WindowTitleBarDefaults::LightTint));
+    // The theme gone: no colors of the app's (the system theme's then).
+    themed.set(false);
+    rule.wait_for_idle();
+    assert_eq!(frame.theme_content_color(), Color::Unspecified);
+    // No frame of its own: nothing told.
+    frame.update(false, WindowPlacement::Floating, (true, true));
+    themed.set(true);
+    rule.wait_for_idle();
+    assert_eq!(frame.theme_content_color(), Color::Unspecified);
+    rule.on_node_with_tag("bar").assert_does_not_exist();
+}
 
 fn near(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() <= tolerance

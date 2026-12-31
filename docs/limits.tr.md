@@ -29,6 +29,26 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   protokol yok.
 - Bildirim alanı panelleri (`Window(popup = …)`), birleştiricide varsa wlr-layer-shell kullanır (KDE Plasma, Sway,
   Hyprland); başka yerlerde (GNOME) süssüz sıradan pencerelerdir.
+- (aşama 21) Katman pencereleri (`Window(layer = WindowLayer(…))`, aynı wlr-layer-shell), birleştiricide layer-shell
+  yoksa (GNOME) kendi boyutunda süssüz sıradan bir pencere olarak açılır: yer ayıramaz, öne alınmış kalamaz, bir
+  kenara yapışamaz. Çıktıyı birleştirici seçer; pencere bir çıktı isteyemez. KDE Plasma'nın kwin'inde (görüntü
+  testleri) ve iç içe çalışan cosmic-comp 1.12'de (bir `Top` paneli ve süssüz saydam sıradan bir pencere, 2026-12-28)
+  çalıştı; oradaki bulanıklığa ve gerçek bir DRM oturumuna, layer-shell'li başka birleştiricilere (sway, Hyprland)
+  bakılmadı. Yer ayıran bir katmanın münhasır alanı (exclusive zone) kalınlığıdır: kenar boşluğunu birleştirici ekler,
+  öbür pencereler kalınlık + kenar boşluğu kadar uzak durur. `shadow`'u olan kenarlıksız saydam bir katmanın yüzeyi o
+  kadar büyüktür (gölgesinin payı, bağlı olduğu kenarlarda kenar boşluğuna kırpılır): birleştiriciye kenar boşluğu bu
+  pay kadar eksik, münhasır alan bu pay kadar fazla verilir, böylece ayrılan yer aynı kalır; yeter ki birleştirici kenar
+  boşluğunu münhasır alana eklesin (wlroots, Smithay ve KWin ekler; eklemeyen bir birleştiricide öbür pencereler
+  yalnızca kalınlık ve pay kadar uzak durur). Gölge ve payı tıklama almaz. Çıktısı giden bir katman (birleştiricinin
+  `closed`'ı) birleştiricinin seçtiği çıktıda, içeriği korunarak yeniden açılır: iki sanal çıktısı sırayla kapatılan
+  bir kwin'de denendi; KWin bütün çıktıları kapatmaz, bu yüzden hiç çıktı kalmadığında birinin geri gelmesini bekleme
+  yalnızca birim testleriyle sınandı.
+- (aşama 21) Bir katman penceresinin `LayerKeyboard::OnDemand`'i wlr-layer-shell'in 4. sürümünü ister: klavyenin ya
+  hepsini ya hiçbirini bilen daha eski bir birleştiricide hiç klavye almaz (açılırken klavyenin hepsini alıp kapanana
+  dek öbür pencerelerden almak yerine), yani böyle bir katmana yazı yazılamaz; orada tuşları alması gereken bir katman
+  `Exclusive` olmalıdır.
+- (aşama 21) `LayerKeyboard::Exclusive` klavyeyi katman kapanana dek yalnızca `Top` ve `Overlay` katmanlarında tutar
+  (protokolün kuralı); `Bottom` ve `Background`'da birleştirici odağı öbür pencerelerdeki gibi taşıyabilir.
 - Bir `MenuBar` masaüstünün genel menüsüne yalnızca KDE Plasma'da (onun appmenu protokolüyle) gider, başka
   masaüstlerinde gitmez.
 - Giriş yöntemleri zengin içerik (resim, dosya) gönderemez: text-input-v3 yalnızca metin taşır.
@@ -56,6 +76,19 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   libinput sürücüsü olaylara gönderdiği anın zamanını verir, libinput'un beklettiği ilk dokunuşun bırakılışı sonraki
   basılışın zamanını alır, Compose'un 40 ms'lik çift dokunma alt süresinin altında kalır. Wayland'de bileşikçinin
   zamanları dokunuşların kendi zamanlarıdır ve bu bir çift tıklamadır.
+- (aşama 21) Bir kenardaki (`Top`, `Bottom`, `Start`, `End`, `Left`, `Right`) katman penceresi (`Window(layer = …)`)
+  yer ayırsın ayırmasın bir dock penceresidir (ayırdığı yerde `_NET_WM_STRUT_PARTIAL` ile); köşedeki, `Center` ya da
+  `Fill` olan süssüz bir yardımcı (utility) penceredir. RandR'ın birincil monitöründedir, çalışma alanına
+  (`_NET_WORKAREA`) değil bütün monitöre göre yerleşir: aynı kenardaki masaüstü panelinin üstüne biner, aynı kenarda
+  yer ayıran iki katman üst üste dizilmez. X11'de yalnızca iki düzey vardır: `Top` ve `Overlay` ikisi de
+  `_NET_WM_STATE_ABOVE`, `Background` ve `Bottom` ikisi de `_NET_WM_STATE_BELOW`'dur. Klavye: `Exclusive` açılırken
+  etkinleştirilir (`_NET_ACTIVE_WINDOW`), `OnDemand` eşlenirken odak almaz (`_NET_WM_USER_TIME` 0), `None` hiç almaz
+  (WM_HINTS'te giriş kapalı); yine de bir pencere yöneticisi bir dock'a odağı vermeyebilir ve kullanıcı başka bir
+  pencereye tıklayarak odağı `Exclusive` bir katmandan alabilir. İki monitörün arasındaki bir kenarda (soldakinin sağ
+  kenarı, alttakinin üst kenarı) yer ayıran bir katman hiç yer ayırmaz: EWMH'nin strut'ları ekranın kenarından sayılır,
+  orada `_NET_WM_STRUT_PARTIAL` komşu monitörün de bütün genişliğini ya da yüksekliğini alırdı. Kenar boşluğu ve boyutu
+  dp'dir, `Xft.dpi` değişince piksel olarak yeniden yerleştirilir (görüntü testlerinde). Pencere yöneticisinin
+  strut'ı, düzeyleri ve odağı nasıl ele aldığına yalnızca XWayland altında bakıldı, Xorg'da elle bakılmadı.
 
 ## Windows
 
@@ -97,6 +130,31 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
 - Gerçek bildirim alanındaki simgeler, bildirim balonları ve bildirim merkezi, Explorer'ın yeniden başlaması,
   odak yardımı, ekran başına DPI değişimleri ve çok ekranlı çalışma alanları elle denenmedi.
 - Yanında gönderilen lavapipe'ın yetkili bir süreçte doğrudan yüklenmesi yalnızca sürekli tümleştirmede çalıştı.
+- (aşama 21) Bir katman penceresi (`Window(layer = …)`) `WS_EX_TOOLWINDOW` bir penceredir; yer ayırdığı yerde bir
+  AppBar'dır (`ABM_NEW`, `ABM_SETPOS`, `ABM_ACTIVATE`, `ABM_WINDOWPOSCHANGED`, `ABM_REMOVE`, `WM_DESTROY`'da da),
+  birincil monitördedir. `Background` ve `Bottom` ikisi de
+  `HWND_BOTTOM`'dadır (Windows'ta masaüstü simgeleriyle pencereler arasında bir katman yoktur), `Overlay` yalnızca en
+  üstte (topmost) olur: görev çubuğununkinin üstünde bir düzey yoktur. Yer ayıran (AppBar olan) bir `Top` katmanı kendi
+  monitöründe tam ekran bir uygulama açıkken onun hemen arkasına geçer (`ABN_FULLSCREENAPP`, o zaman öndeki pencere;
+  sıradan pencerelerin yine üstündedir), sonra yine en üstte olur; kabuk uygulamanın kapandığını hiç bildirmezse bir
+  yedek yolu yoktur: katman yeniden açılana dek en üstte olmaz; yer ayırmayan birine kabuk bunu bildirmez, o tam ekran
+  uygulamaların (çerçevesiz bir video, bir oyun) üstünde kalır, `Overlay` gibi. `Exclusive` klavyeyi katman açılırken
+  alır; kullanıcı başka bir pencereye tıklayarak onu alabilir. Kapanırken öndeki pencere olan (foreground) bir katman
+  bu yeri, yok edilmeden önce aldığı pencereye verir (`Exclusive` açılırken, tıklanınca ya da dokunulunca, öne
+  getirilince aldığı), o pencere hâlâ varsa (aynı iş parçacığının aynı tanıtıcısı) ve görünüyorsa; yoksa altındaki,
+  Windows'un kendisinin seçeceği en yakın pencereye (araç penceresi değil, görev çubuğu ya da en üstteki başka bir
+  katman gibi; boyutsuz değil); hiçbir zaman bir `LayerKeyboard::None` katmanına değil. Sisteme bırakıldığında Windows
+  11'de başlatıcı kapanınca öndeki pencere None paneli oldu (gerçek bir PC'de görüldü); wine altında kapananın
+  altındaki pencere, yani panel, etkinleşir. Bir None katmanına tıklama `MA_NOACTIVATE` ile yanıtlanır, `to_front` onu
+  yalnızca öne alır, etkinleştirmez. Pencere testi wine altında çalıştı; geri verilenin başka bir uygulamanın
+  penceresi olduğu durum gerçek bir PC'de elle denenecektir (`examples/layer-panel`). AppBar'ın davranışı birim
+  testleriyle ve wine altında bir çalıştırmayla (açılır, görülecek appbar yoktur) sınandı, gerçek bir PC'de sınanmadı:
+  süreç öldürülünce (ABM_REMOVE çalışmaz) panelin çalışma alanı, aynı kenardaki görev çubuğu, çözünürlük ve ölçek
+  değişimleri `examples/layer-panel`'in README'sinde elle denemek için yazılıdır.
+- (aşama 21) Bir katman penceresinin köşeleri (`cornerRadius`) Windows'ta DWM'nindir
+  (`DWMWA_WINDOW_CORNER_PREFERENCE`): pencere ekranın kenarına değerken (kenar boşluğu olmayan, bir kenardaki panel)
+  DWM köşeleri kare çizer, değmeyince (kenar boşluğuyla ya da `Center`) yuvarlak. Gölgesi ve ayırdığı alan KompozR'ındır,
+  bundan etkilenmez.
 
 ## macOS
 
@@ -122,6 +180,18 @@ hiç çalışmadı.
   sanal Mac'inde sınandı; macOS'ta sağ tıklama için pencere menüsü yoktur.
 - (aşama 20) Çift tıklama süresi (`NSEvent.doubleClickInterval`) ölçüler güncellenirken okunur: AppKit onun
   değiştiğini bildirmez, Sistem Ayarları'ndaki bir değişiklik açık bir pencereye sonraki ölçü değişikliğiyle ulaşır.
+- (aşama 21) Bir katman penceresi (`Window(layer = …)`) bir pencere düzeyinde durur (`Background` masaüstü resminin
+  hemen üstünde, simgelerinin altında, `Bottom` sıradan pencerelerin hemen altında, `Top` yardımcı panellerin düzeyinde,
+  uygulama pencerelerinin önünde ama Dock'un ve menü çubuğunun arkasında, `Overlay` Dock'un ve menü çubuğunun üstünde),
+  her çalışma alanında, birincil ekranın görünür alanındadır (menü çubuğunun altı, Dock'un yanı; `Fill` o alandır).
+  `reserve_space` hiçbir şey ayırmaz: macOS'ta bir pencerenin öbür uygulamaları kenarından uzak tutması için bir API
+  yoktur, bu yüzden büyütülmüş pencereler panelin alanını örtebilir (`Top` düzeyindeki panel onların üstünde kalır ama
+  onlar küçültülmez). `Background` ya da `Bottom` bir katman uygulama pencerelerinin altındadır ve onların altında
+  kalabilir; `LayerKeyboard::None` olan bir pencere hiç anahtar pencere olmaz; `Exclusive` olan açılırken anahtar
+  penceredir, ama kullanıcı başka bir pencereye tıklayarak bunu alabilir. Ekranlar değişince (çözünürlük, Dock boyutu)
+  katman yeniden yerleştirilir, ama kendini gizleyip gösteren bir Dock geç izlenebilir. Başka bir uygulamanın tam ekran
+  çalışma alanında gösterilmez (`FullScreenAuxiliary` yok); `Overlay` tam ekran bir uygulamanın üstünde görünmeyebilir.
+  Gerçek bir Mac'te hiç çalıştırılmadı.
 
 ## Android
 
@@ -1016,8 +1086,16 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   `enterPictureInPictureMode` false döndürür ve `maxNumPictureInPictureActions` 0'dır. Duvar kâğıdının kendi renkleri
   (`wallpaperLightColorScheme` …) `wallpaper-color-scheme` kütüphanesini (kompoz-wallpaper-color-scheme)
   gerektirir; o yoksa vurgu renginin şemalarıdır (`dynamicLightColorScheme` …), vurgu rengi de yoksa Material'ın temel şemasıdır. (Sistemin kendi renkleri, Android 12'ninkiler ve vurgu rengi, çekirdeğindir.)
-  Kütüphaneyle duvar kâğıdı Android'de, Linux'ta (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) ve Windows'ta okunur;
-  macOS'ta, web'de ve başsız çalışmalarda duvar kâğıdının renkleri yoktur (orada da vurgu renginin şemaları).
+  Kütüphaneyle duvar kâğıdı Android'de, Linux'ta ve Windows'ta okunur; macOS'ta, web'de ve başsız çalışmalarda duvar
+  kâğıdının renkleri yoktur (orada da vurgu renginin şemaları).
+  Linux'ta kütüphane duvar kâğıdını yalnızca tanıdığı masaüstlerinde bulur (`XDG_CURRENT_DESKTOP`'a göre): KDE
+  Plasma, GNOME ve onun ayarlarını kullanan masaüstleri (Unity, Budgie, Pantheon), Cinnamon, MATE, Xfce ve Yurt
+  (hiçbir resim çözülmez: Kilim'in `$XDG_CONFIG_HOME/yurt/kilim-palet.toml` dosyasına nereden geldiğiyle birlikte
+  yazdığı palet; Kilim bir palet yazmamışken ya da dosya biçime uymuyorken palet yoktur); başka yerlerde (Sway,
+  Hyprland, COSMIC, LXQt …) duvar kâğıdının renkleri yoktur. KDE Plasma'nın slayt gösterisi duvar kâğıdı okunmaz.
+  `is_dark_theme_system_setting` ve `is_wallpaper_color_system_setting` yalnızca Yurt'ta doğrudur: KompozR'ın tanıdığı
+  başka hiçbir masaüstü ikisinden birini her uygulama için tek bir ayar olarak tutmaz (Android'in, Windows'un ve
+  macOS'un sistem koyu teması var, ama uygulamaları kendi tema ayarlarını tutar).
 - (aşama 19) Masaüstlerinde ve web'de resim içinde resim (etkinliğin penceresi, kılavuzun 10. bölümü):
   - Wayland bir pencereyi ötekilerin üstüne koyamaz, yerini de belirleyemez. wlr-layer-shell varsa (KDE Plasma, Sway,
     Hyprland) pencere bir kaplama katman yüzeyi olarak yeniden açılır (GPU yüzeyi yeniden yapılır: bir karelik
@@ -1992,6 +2070,81 @@ köşeleri düzdür.
   pencere). `WindowFrameStyle(resizeBand = false)` KompozR'ın şeridini kaldırır, ama AppKit boyutlandırılabilir bir
   pencereyi kenarlarından yine boyutlandırır.
 - Web ve Android: hiçbir şey (pencere, sayfa ya da etkinlik olduğu gibi kalır).
+
+## Pencerenin kendi çerçevesi (Yurt)
+
+`Window(ownFrame = true)`, `WindowTitleBar` ve `LocalWindowFrame` KompozR'ın kendisinindir (Compose for Desktop'ta
+yok; en yakını Jewel'in `DecoratedWindow`'u). Çerçeve yalnızca `XDG_CURRENT_DESKTOP` `Yurt` adını taşıdığında ya da
+`KOMPOZ_OWN_FRAME=1` onu zorladığında çizilir (`0` kapatır); başka yerde hiçbir şey değişmez. Henüz gerçek bir
+compositor'da denenmedi: birim ve başsız testler kararı, şeridin yerleşimini, düğmelerini ve hareketlerini, içeriğin
+onun altına yerleştiğini doğrular; `XDG_CURRENT_DESKTOP=Yurt` ile iç içe bir cosmic-comp'ta (ve KDE'nin değişmediği)
+elle denenmesi gerekiyor.
+
+- Şeridin kendi zemini yoktur: pencerenin camıdır (arka planı), üstünde çok hafif bir gölge vardır
+  (`WindowTitleBarDefaults.LightTint`, siyahın %4'ü; içerik rengi açıksa `DarkTint`, %10'u), içerik onun altından
+  başlar. Renkleri, uygulama hiçbir şey yapmadan uygulamanın temasınındır: pencerenin en dıştaki `MaterialTheme`'i
+  çerçeveye `onSurface` ve `surface` renklerini bildirir (kompoz-ui'nin `WindowFrameTheme`'i; uygulamanın kendi
+  teması da onu çağırabilir), pencerenin ilk karesinden başlayarak; bunları bildiren bir tema yoksa (Material 3
+  teması yoksa) şerit sistem temasının renklerini alır (açık ya da koyu, sistemin paleti). Pencerenin kenarındaki
+  ince açık çizgiyi compositor değil KompozR çizer, pencerenin şeklinin içine (tek aygıt pikseli kalınlığında). Bir
+  betiğin `shot`'u pencerenin kendi piksellerini tutar: şerit orada saydamdır (yalnızca gölgesi, koyu temada siyahın
+  %10'u); camın arkasında compositor'ın gösterdiği (bulanıklık, masaüstü) compositor'ındır; bir görüntüleyici onu
+  kendi zemininin üstünde gösterir (beyaz üstünde açık gri).
+- `singleWindowApplication`'ın `ownFrame` parametresi yok: `application { }` içindeki bir `Window`'un var.
+- Çerçeve window-frame kütüphanesinindir (`kompoz`'un `window-frame` özelliği): o olmadan uygulama hiç çizmez, `Window(ownFrame = true)` öbür parametrelerinin dediği çerçeveyi korur (masaüstü çerçeve istediğinde standart hata bunu bir kez söyler).
+- Wayland: Küçült ve Büyüt'ü compositor yalnızca `xdg_toplevel.wm_capabilities` gönderdiğinde gizler (xdg-shell 5.
+  sürümden sonra), pencere ise onları çıkardığında (`minimizable`, `maximizable`); pencere menüsü compositor'ın `show_window_menu`'südür (onu yok sayan yerde hiçbir şey). Çift
+  tıklama masaüstünün başlık çubuğuna çift tıklama ayarının dediğini yapar (KDE'nin, GNOME'un ayarı; hiçbir şey
+  demiyorsa büyütür ya da eski boyuna döndürür). cosmic-comp etkin pencerenin çevresine odak çerçevesini çizmeyi
+  sürdürür.
+- X11: Küçült ve Büyüt pencere onları çıkarmadıkça görünür (`_NET_WM_ALLOWED_ACTIONS` okunmaz); pencere menüsü
+  `_GTK_SHOW_WINDOW_MENU`'dür, pencere yöneticisi onu almıyorsa hiçbir şey; gölge ve yuvarlak köşeler (her çerçevesiz
+  pencerede olduğu gibi) bir birleştirici (compositing manager) ister. Elle denenmedi.
+- Windows (yalnızca zorlanınca): var olan çerçevesiz pencere parçaları — DWM'in köşeleri (yuvarlak ya da küçük
+  yuvarlak, tam 12 dp değil), arka planla açılan pencerede DWM'in gölgesi, Windows'a başlığın düğmeleri olarak
+  bildirilen düğmeler (Büyüt'ün üstünde Windows 11'in yerleşim düzenleri), ikincil düğmede sistem menüsü. Elle
+  denenmedi.
+- macOS (yalnızca zorlanınca): pencere menüsü yok (macOS'ta yok); gölge macOS'un kendisinin; trafik ışıkları yok
+  (pencere çerçevesiz). Elle denenmedi.
+- Web ve Android: uygulamanın kendi pencereleri yok; seçeneğin orada yapacağı bir şey yok.
+
+## Bir portalın pencereleri: yabancı ebeveyn, yalnızca Kapat, açık pencere yokken
+
+`ForeignParent`, `Window(foreignParent)`, `Window(minimizable, maximizable)` KompozR'ın kendi adlarıdır (Compose for
+Desktop'ta yoktur: pencereleri AWT'nindir, AWT'de de başka bir sürecin penceresi ebeveyn olamaz). Gerçek bir
+compositor üzerinde denendi: Wayland iç içe bir KWin'de (diyalog görünmeden önce içe alınıp ebeveyne bağlandı,
+compositor onu tuttu; içe alıcı yokken ve tanımadığı bir tutamaçla ebeveynsiz açıldı; KompozR'ın başlık çubuğunda
+yalnızca Kapat, çift tıklaması hiçbir şeyi büyütmedi), X11 onun Xwayland'inde (`WM_TRANSIENT_FOR`, Motif ipuçları);
+Windows ve macOS derlenir, testleri CI'da çalışır, elle denenmedi.
+
+- Yabancı ebeveyn yalnızca bir portalın `parent_window`'undan okunur: `wayland:<handle>` ve `x11:<onaltılık kimlik>`
+  (`ForeignParent.parse`; başka her şey ve 0 olan bir X11 kimliği ebeveyn değildir). Alınamadığı yerde pencere
+  ebeveynsiz açılır, standart hata nedenini bir kez söyler (KompozR'ın günlüğünün düzeyleri yoktur): başka bir
+  pencere sisteminin tutamacı (Wayland'de `x11:`, X11'de `wayland:`), `zxdg_importer_v2`'si olmayan bir compositor
+  (xdg-foreign-unstable-v2; v1 kullanılmaz), compositor'ın tanımadığı ya da penceresi gitmiş bir tutamaç (onun
+  `destroyed` olayı: pencere açık kalır, ebeveynsiz). Bir X11 kimliği denetlenmez: pencere yöneticisi hiçbir
+  pencereyi adlandırmayanı yok sayar.
+- Ebeveyn pencereyi kendi çocuğu yapar (onun üstünde durur, compositor onu üstüne yerleştirir), kipli değildir:
+  ebeveyn kullanılabilir kalır (xdg-dialog-v1'in `set_modal`'ı, X11'in `_NET_WM_STATE_MODAL`'ı verilmez); X11'de
+  pencerenin türü `_NET_WM_WINDOW_TYPE_NORMAL` kalır.
+- Windows, macOS, Android ve web: `foreignParent` hiçbir şey yapmaz (masaüstü portalları Linux'undur; başka bir
+  sürecin penceresini ebeveyn yapmak orada yapılmaz).
+- Wayland: düğmeler yalnızca KompozR'ın çizdiği başlık çubuklarından kalkar (kendi çerçevesi, compositor'ın
+  çizmediği yerde kendi başlık çubuğu); compositor'ın çizdiği bir çerçeve (KDE'nin sunucu tarafı süslemeleri) kendi
+  Küçült ve Büyüt'ünü tutar, xdg-shell onları çıkaramaz. Kullanıcının uygulamaya ulaşan bir küçültmesi ya da
+  büyütmesi (başlık çubuğuna çift tıklama, onun düğmeleri) hiçbir şey yapmaz; compositor'ın kendisininkini (kısayolları,
+  çerçevesinin düğmeleri) uygulama geri çeviremez.
+- X11: Motif ipuçları Küçült ile Büyüt'ü işlev ve süsleme ipuçlarından çıkarır (Mutter, xfwm4 ve Openbox ikisine de
+  uyar); KWin onların yalnızca taşıma, boyutlandırma ve kapatma işlevlerini okur, ikisini de kendi çerçevesinde ve
+  `_NET_WM_ALLOWED_ACTIONS`'ta tutar.
+- macOS: Küçült gider (pencere simge durumuna küçültülemez), yakınlaştırma düğmesi devre dışı kalır, kullanıcının
+  yakınlaştırması geri çevrilir (`windowShouldZoom:toFrame:`); uygulamanın kendi `WindowState.placement`'ı onu yine
+  yakınlaştırır.
+- `application { }` hiçbir pencere açık değilken ve hiçbir efektin eşyordamı çalışmıyorken biter (Compose
+  Desktop'un etkin kompozisyonu: `LaunchedEffect`'inkiler ve `rememberCoroutineScope`'un kapsamından başlatılanlar,
+  çalıştıkları sürece). Compose içinde hiçbir şey çalışmayan bir `rememberCoroutineScope`'u da sayar (işi,
+  kompozisyon onu tuttukça etkindir); KompozR saymaz: böyle bir kapsam hiçbir şeyi çalışır tutmaz.
+  `singleWindowApplication` ve `App::run` eskisi gibi pencereleriyle biter.
 
 ## Platformun kendi bağlam menüleri
 

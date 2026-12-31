@@ -27,6 +27,7 @@ use super::event_loop::{EventLoop, Waker};
 use super::frame::{self, Frame, HitFrame};
 use super::input_method::{self, InputMethod};
 use super::keyboard::{self, Characters, VK_CONTROL, VK_F4, VK_MENU, VK_SPACE};
+use super::layer;
 use super::manipulation::{self, Manipulation};
 use super::menus::MenuModel;
 use super::ole::{self, DropAnswers, DropTarget, OwnDrag};
@@ -37,8 +38,8 @@ use super::sys::{self, Accelerators, Cursor, Hwnd, Icon, LayeredSurface, Menu, P
 use super::uia_bridge::{UiaAction, UiaBridge};
 use super::{Route, StepKind, now, route};
 use crate::app::{
-    Event, MenuBarShown, Metrics, MouseButton, Platform, TitleBar, TitleBarColors, TitleBarStyle, TrayImage,
-    TrayMenuItem, WindowAction, WindowButton, WindowSpec,
+    Event, LayerSpec, LayerThickness, MenuBarShown, Metrics, MouseButton, PhysicalAnchor, Platform, TitleBar,
+    TitleBarColors, TitleBarStyle, TrayImage, TrayMenuItem, WindowAction, WindowButton, WindowSpec,
 };
 use crate::system::{log, preferred_language};
 use ::windows::Win32::UI::WindowsAndMessaging as wm;
@@ -53,7 +54,9 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::semantics::{SemanticsAction, SemanticsProperties};
-use kompoz_ui::window::{WindowBackdrop, WindowHitArea, WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{
+    LayerKeyboard, LayerLevel, WindowBackdrop, WindowHitArea, WindowId, WindowPlacement, WindowPopup,
+};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -88,6 +91,13 @@ const WM_SYSTEM_MENU: u32 = wm::WM_APP + 0x62;
 /// (stage 20) A context menu of the app's to show (`Platform::show_context_menu`, kept in the window's state):
 /// posted, so that its modal loop runs out of the app's frame.
 const WM_CONTEXT_MENU: u32 = wm::WM_APP + 0x63;
+
+/// (stage 20) The shell's word to a layer window that is an appbar (`ABN_*` in wParam: the taskbar or another appbar
+/// moved, a full screen app came).
+const WM_APPBAR: u32 = wm::WM_APP + 0x64;
+
+/// WM_SETTINGCHANGE's wParam when the work area changed (`SPI_SETWORKAREA`).
+const SPI_SETWORKAREA: usize = 0x2F;
 
 /// (stage 20) A context menu of the app's asked for: its number, its anchor (px in the client area), its dark form
 /// or its light one (the app's), and its items.
@@ -592,6 +602,14 @@ pub struct WindowState {
     composition: super::native_layer::CompositionSlot,
     /// A tray icon's panel (`WindowSpec::popup`): a `WS_POPUP` tool window, topmost, placed at its anchor.
     panel: Cell<Option<WindowPopup>>,
+    /// (stage 20) A desktop layer (`WindowSpec::layer`): a `WS_POPUP` tool window, topmost for the levels above
+    /// `Bottom`, placed by its anchor in its monitor; an appbar where it reserves its edge.
+    layer: Cell<Option<LayerSpec>>,
+    /// The room the layer reserved as an appbar (its strip on the screen), none while it is no appbar.
+    appbar: Cell<Option<sys::Rect>>,
+    /// (stage 21) The foreground window, any app's, as the layer last took the foreground from it (opened
+    /// `Exclusive`, clicked, touched, brought to the front): where it goes back to as the layer closes.
+    foreground_before: Cell<Option<(Hwnd, u32)>>,
     /// What a layered window shows (its frames' pixels), kept between frames.
     surface: RefCell<Option<LayeredSurface>>,
     /// (stage 20) A transparent window shown through DirectComposition: its last frame (where it paints), and
@@ -616,6 +634,10 @@ pub struct WindowState {
     menu: RefCell<Option<(Menu, MenuModel)>>,
     accelerators: RefCell<Option<Accelerators>>,
     resizable: Cell<bool>,
+    /// (stage 20) Whether the user minimizes and maximizes it (`WindowSpec::minimizable`, `maximizable`):
+    /// `WS_MINIMIZEBOX` and `WS_MAXIMIZEBOX`, KompozR's own frame's buttons, the system menu's items.
+    minimizable: Cell<bool>,
+    maximizable: Cell<bool>,
     /// (stage 19) The least size its content needs, client px (none: none of the app's): its least track size.
     min_size: Cell<Option<(i32, i32)>>,
     /// What full screen left: its styles and its rectangle, to go back to.
@@ -680,6 +702,9 @@ impl WindowState {
             transparency: Cell::new(Transparency::Opaque),
             composition: Default::default(),
             panel: Cell::new(None),
+            layer: Cell::new(None),
+            appbar: Cell::new(None),
+            foreground_before: Cell::new(None),
             surface: RefCell::new(None),
             drawn: RefCell::new(None),
             through: Cell::new(false),
@@ -692,6 +717,8 @@ impl WindowState {
             menu: RefCell::new(None),
             accelerators: RefCell::new(None),
             resizable: Cell::new(true),
+            minimizable: Cell::new(true),
+            maximizable: Cell::new(true),
             min_size: Cell::new(None),
             windowed: Cell::new(None),
             #[cfg(feature = "picture-in-picture")]
@@ -783,6 +810,18 @@ impl WindowState {
             // (A tray icon's panel: no frame, above the other windows, out of the taskbar and Alt+Tab.)
             return (wm::WS_POPUP, wm::WS_EX_TOOLWINDOW | wm::WS_EX_TOPMOST | layered);
         }
+        if let Some(layer) = self.layer.get() {
+            // (A desktop layer: no frame, out of the taskbar and Alt+Tab; above the other windows from `Top` up, never
+            // activated by a click where it takes no keyboard.)
+            let mut ex = wm::WS_EX_TOOLWINDOW | layered;
+            if matches!(layer.level, LayerLevel::Top | LayerLevel::Overlay) {
+                ex |= wm::WS_EX_TOPMOST;
+            }
+            if layer.keyboard == LayerKeyboard::None {
+                ex |= wm::WS_EX_NOACTIVATE;
+            }
+            return (wm::WS_POPUP, ex);
+        }
         let mut style = if self.popup() {
             // (A popup that still minimizes and restores from the taskbar, with a system menu.)
             wm::WS_POPUP | wm::WS_SYSMENU | wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX | wm::WS_THICKFRAME
@@ -791,6 +830,14 @@ impl WindowState {
         };
         if !self.resizable.get() {
             style &= !(wm::WS_THICKFRAME | wm::WS_MAXIMIZEBOX);
+        }
+        // (stage 20) A dialog's Close alone: no Minimize or Maximize box (nor their caption buttons, Aero Snap's
+        // maximizing, the caption's double click maximizing).
+        if !self.minimizable.get() {
+            style &= !wm::WS_MINIMIZEBOX;
+        }
+        if !self.maximizable.get() {
+            style &= !wm::WS_MAXIMIZEBOX;
         }
         (style, layered)
     }
@@ -805,6 +852,61 @@ impl WindowState {
         let size = IntSize::new(window.width(), window.height());
         let to = crate::app::popup_position(at, rect(monitor.rect), rect(monitor.work), size);
         hwnd.set_pos(None, to.x, to.y, 0, 0, wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+    }
+
+    /// A layer window in its monitor's place by its anchor (the primary monitor: where it was made): along the work
+    /// area's edge, the corners and the centre by its size, `Fill` all of the monitor; where it reserves its edge the
+    /// appbar's room asked of the shell (`ABM_QUERYPOS`, `ABM_SETPOS`: the other windows then keep out of it, the
+    /// work area shrinks) and the window in it. Again as the screen, the work area or the shell's appbars change.
+    fn place_layer(&self, hwnd: Hwnd) {
+        self.place_layer_from(hwnd, self.shadow_margin());
+    }
+
+    /// [`place_layer`](Self::place_layer) for a window whose rectangle holds `held` round the layer for its shadow
+    /// (the room it was last placed with: a layer placed anew by another anchor may cut its room on other edges),
+    /// the layer itself kept at its size.
+    fn place_layer_from(&self, hwnd: Hwnd, held: [i32; 4]) {
+        let Some(layer) = self.layer.get() else { return };
+        let Some(monitor) = sys::primary_monitor() else { return };
+        // (stage 21) The layer itself, inside the room round it for its shadow: placed and reserved, the room
+        // round it after.
+        let room = self.shadow_margin();
+        let r = hwnd.window_rect();
+        let size = (r.width() - held[0] - held[2], r.height() - held[1] - held[3]);
+        let margin = self.layer_margin(&layer);
+        let area = match (layer::appbar_edge(layer.anchor), layer.thickness()) {
+            (Some(edge), Some(thickness)) if self.appbar.get().is_some() => {
+                let across = match thickness {
+                    LayerThickness::Height => size.1,
+                    LayerThickness::Width => size.0,
+                };
+                let strip = layer::reserve(hwnd, edge, monitor.rect, across + margin, self.appbar.get());
+                self.appbar.set(Some(strip));
+                strip
+            }
+            _ if layer.anchor == PhysicalAnchor::Fill => monitor.rect,
+            _ => monitor.work,
+        };
+        let to = layer::with_room(layer::place(layer.anchor, area, size, margin), room);
+        let flags = wm::SWP_NOZORDER | wm::SWP_NOACTIVATE;
+        hwnd.set_pos(None, to.left, to.top, to.width(), to.height(), flags);
+    }
+
+    /// A `Bottom` or `Background` layer behind the other windows (Windows has no layer below them but this: the
+    /// desktop's icons stay behind it). Not for the others, which are topmost by their style.
+    fn layer_to_bottom(&self, hwnd: Hwnd) {
+        if self.layer.get().is_some_and(|l| matches!(l.level, LayerLevel::Background | LayerLevel::Bottom)) {
+            let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE;
+            hwnd.set_pos(Some(wm::HWND_BOTTOM.0 as isize), 0, 0, 0, 0, flags);
+        }
+    }
+
+    /// (stage 21) A layer about to take the foreground: the window that has it now kept with its thread (a handle
+    /// reused by then is another window), to go back to as the layer closes (not where it has it already).
+    fn foreground_taken(&self, hwnd: Hwnd) {
+        if self.layer.get().is_some() && !hwnd.is_foreground() {
+            self.foreground_before.set(Hwnd::foreground().map(|f| (f, f.thread_id())));
+        }
     }
 
     /// px per dp: `KOMPOZ_SCALE`, else the window's DPI / 96.
@@ -826,8 +928,11 @@ impl WindowState {
         if self.frame.get() != Frame::Own || self.windowed.get().is_some() {
             return None;
         }
-        let mut end = vec![WindowButton::Minimize];
-        if self.resizable.get() {
+        let mut end = Vec::with_capacity(3);
+        if self.minimizable.get() {
+            end.push(WindowButton::Minimize);
+        }
+        if self.resizable.get() && self.maximizable.get() {
             end.push(WindowButton::Maximize);
         }
         end.push(WindowButton::Close);
@@ -890,13 +995,25 @@ impl WindowState {
     }
 
     /// (stage 20) The room the window keeps around itself now for its shadow, client px (left, top, right, bottom):
-    /// its shadow's while it floats, none otherwise (maximized, minimized, full screen, picture-in-picture).
+    /// its shadow's while it floats, none otherwise (maximized, minimized, full screen, picture-in-picture). (stage
+    /// 21) A layer's cut to its margin on its edges (`LayerSpec::shadow_room`: the layer where its margin says).
     pub(super) fn shadow_margin(&self) -> [i32; 4] {
         let floating = self.placement.get() == WindowPlacement::Floating && self.windowed.get().is_none();
         match self.shadow_dp.get() {
-            Some(m) if floating && !self.in_pip() => m.map(|d| (d as f64 * self.scale()).round() as i32),
+            Some(m) if floating && !self.in_pip() => {
+                let insets = m.map(|d| (d as f64 * self.scale()).round() as i32);
+                match self.layer.get() {
+                    Some(layer) => layer.shadow_room(insets, self.layer_margin(&layer)),
+                    None => insets,
+                }
+            }
             _ => [0; 4],
         }
+    }
+
+    /// A layer's margin, px.
+    fn layer_margin(&self, layer: &LayerSpec) -> i32 {
+        (layer.margin.0.max(0.0) as f64 * self.scale()).round() as i32
     }
 
     /// (stage 20) A transparent window shown through DirectComposition lets the pointer through where the cursor is
@@ -1485,12 +1602,57 @@ impl WindowHandler for WindowState {
             wm::WM_NCACTIVATE if framed => Some(hwnd.default_procedure(message, w, -1)),
             WM_SYSTEM_MENU => {
                 let (x, y) = point_of(l);
-                hwnd.show_system_menu(x, y, self.resizable.get());
+                let maximizable = self.resizable.get() && self.maximizable.get();
+                hwnd.show_system_menu(x, y, self.resizable.get(), self.minimizable.get(), maximizable);
                 Some(0)
             }
             WM_CONTEXT_MENU => {
                 self.show_context_menu(hwnd);
                 Some(0)
+            }
+            // The shell's word to an appbar: the taskbar's or another appbar's place changed (ABN_POSCHANGED), a full
+            // screen app came or went (ABN_FULLSCREENAPP, lParam whether one is up, on any monitor): a `Top` layer
+            // goes right behind the full-screen window where it is on the layer's monitor (the foreground one), as
+            // Wayland's top layer and the taskbar do — still above the ordinary windows —, and is topmost again after.
+            WM_APPBAR => {
+                const ABN_POSCHANGED: usize = ::windows::Win32::UI::Shell::ABN_POSCHANGED as usize;
+                const ABN_FULLSCREENAPP: usize = ::windows::Win32::UI::Shell::ABN_FULLSCREENAPP as usize;
+                if w == ABN_POSCHANGED {
+                    self.place_layer(hwnd);
+                } else if w == ABN_FULLSCREENAPP && self.layer.get().is_some_and(|l| l.level == LayerLevel::Top) {
+                    let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE;
+                    if l == 0 {
+                        hwnd.set_topmost(true, flags);
+                    } else {
+                        let foreground = Hwnd::foreground().map(|f| (f.value(), f.monitor_handle()));
+                        let layer = (hwnd.value(), hwnd.monitor_handle());
+                        if let Some(after) = layer::behind_full_screen(layer, foreground) {
+                            // (not topmost, then just below the full-screen window: above the ordinary ones)
+                            hwnd.set_topmost(false, flags);
+                            hwnd.set_pos(Some(after), 0, 0, 0, 0, flags);
+                        }
+                    }
+                }
+                Some(0)
+            }
+            // (stage 21) An appbar destroyed by other means than its closing (which removes it first): its room given
+            // back to the other windows.
+            wm::WM_DESTROY if self.appbar.get().is_some() => {
+                self.appbar.set(None);
+                layer::remove(hwnd);
+                None
+            }
+            // The work area changed (an appbar came or went), or the screen's resolution: a layer is placed again.
+            wm::WM_SETTINGCHANGE if self.layer.get().is_some() && w == SPI_SETWORKAREA => {
+                self.place_layer(hwnd);
+                None
+            }
+            // A layer at the bottom stays there: a click that activates it would raise it above the other windows.
+            wm::WM_WINDOWPOSCHANGING
+                if self.layer.get().is_some_and(|l| matches!(l.level, LayerLevel::Background | LayerLevel::Bottom)) =>
+            {
+                m.keep_at_bottom();
+                None
             }
             // A menu bar's item clicked, or its shortcut typed (lParam 0: a menu's or an accelerator's command).
             wm::WM_COMMAND if l == 0 => {
@@ -1611,10 +1773,16 @@ impl WindowHandler for WindowState {
                 let Some(r) = m.suggested_rect() else { return Some(0) };
                 hwnd.set_pos(None, r.left, r.top, r.width(), r.height(), wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
                 self.show_icons(hwnd); // (at the sizes of the new DPI)
+                self.place_layer(hwnd);
                 self.push(Event::MetricsChanged);
                 Some(0)
             }
             wm::WM_WINDOWPOSCHANGED | wm::WM_DISPLAYCHANGE => {
+                if message == wm::WM_DISPLAYCHANGE {
+                    self.place_layer(hwnd); // (a layer follows the screen's new resolution)
+                } else if self.appbar.get().is_some() {
+                    layer::moved(hwnd); // (stage 21: an appbar's place or z-order told the shell, as it asks)
+                }
                 self.refresh_rate_changed(hwnd);
                 // (Moved — by the user, by another app, by Windows —: its core told, its state follows at its step.)
                 let at = (!hwnd.is_minimized()).then(|| {
@@ -1647,6 +1815,9 @@ impl WindowHandler for WindowState {
             }
             wm::WM_ACTIVATE => {
                 const WA_INACTIVE: usize = 0;
+                if self.appbar.get().is_some() {
+                    layer::activated(hwnd); // (stage 21: an appbar's activation told the shell, as it asks)
+                }
                 let child = self.focus_child.get();
                 if w & 0xffff == WA_INACTIVE {
                     // (the child kept: where the focus goes back to)
@@ -1704,7 +1875,19 @@ impl WindowHandler for WindowState {
             // (A pen's or a finger's touch activates the window as a click does, unless it isn't to take the focus.)
             wm::WM_POINTERACTIVATE => {
                 let no_activate = hwnd.ex_style().0 & wm::WS_EX_NOACTIVATE.0 != 0;
+                if !no_activate {
+                    self.foreground_taken(hwnd);
+                }
                 Some(if no_activate { wm::PA_NOACTIVATE } else { wm::PA_ACTIVATE } as isize)
+            }
+            // (stage 21) The mouse's click: the same, said outright (a None layer never activated, whatever
+            // DefWindowProc would answer); a layer that takes the keyboard keeps whose foreground it takes.
+            wm::WM_MOUSEACTIVATE => {
+                if hwnd.ex_style().0 & wm::WS_EX_NOACTIVATE.0 != 0 {
+                    return Some(wm::MA_NOACTIVATE as isize);
+                }
+                self.foreground_taken(hwnd);
+                None
             }
             wm::DM_POINTERHITTEST => {
                 let taken = self.manipulation.borrow().as_ref().is_some_and(|m| m.hit_test((w & 0xffff) as u32, now()));
@@ -1814,6 +1997,22 @@ impl Win32Window {
 
     fn hwnd(&self) -> Hwnd {
         self.state.hwnd.get()
+    }
+
+    /// Its frame's styles as its state is now (`styles`), its frame drawn again; KompozR's own title bar told.
+    fn restyle(&mut self) {
+        let hwnd = self.hwnd();
+        if hwnd.is_none() || self.state.windowed.get().is_some() {
+            return;
+        }
+        let (style, _) = self.state.styles();
+        let keep = hwnd.style() & (wm::WS_VISIBLE | wm::WS_MINIMIZE | wm::WS_MAXIMIZE);
+        hwnd.set_styles(style | keep, hwnd.ex_style());
+        let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
+        hwnd.set_pos(None, 0, 0, 0, 0, flags);
+        if self.state.frame.get() == Frame::Own {
+            self.state.push(Event::MetricsChanged); // (the title bar's Minimize and Maximize there or not)
+        }
     }
 
     /// Its window's handle (tests).
@@ -2054,12 +2253,22 @@ impl Platform for Win32Window {
         // under its caption (shown through DirectComposition: a layered window has no backdrop); decided as the
         // window is made, its style with it.
         let backdrop = !spec.backdrop.is_none() && state.transparency.get() == Transparency::Composed;
-        state.frame.set(Frame::of(spec.undecorated || spec.popup.is_some(), spec.transparent, own, backdrop));
+        state.frame.set(Frame::of(
+            spec.undecorated || spec.popup.is_some() || spec.layer.is_some(),
+            spec.transparent,
+            own,
+            backdrop,
+        ));
         // (nothing drawn in it yet, nothing let through: a window opened again starts afresh)
         state.drawn.borrow_mut().take();
         state.through.set(false);
         state.panel.set(spec.popup);
+        state.layer.set(spec.layer_shown()); // (stage 21: no keyboard where it isn't focusable)
+        state.appbar.set(None);
+        state.foreground_before.set(None);
         state.resizable.set(spec.resizable);
+        state.minimizable.set(spec.minimizable);
+        state.maximizable.set(spec.maximizable);
         // (stage 20) KompozR's shadow in room round the window; a window opened with a backdrop has DWM's instead
         // (DWM's backdrop fills all of the window: none in the room)
         let composed = state.transparency.get() == Transparency::Composed;
@@ -2076,7 +2285,7 @@ impl Platform for Win32Window {
             .scale_override
             .set(self.option("KOMPOZ_SCALE").and_then(|v| v.trim().parse::<f64>().ok()).filter(|&s| s > 0.0));
         let (style, mut ex_style) = state.styles();
-        if !spec.focusable {
+        if !spec.focusable && spec.layer.is_none() {
             // (Not activated by a click, still on the taskbar: a window that isn't activated isn't there otherwise.)
             ex_style |= wm::WS_EX_NOACTIVATE | wm::WS_EX_APPWINDOW;
         }
@@ -2098,6 +2307,11 @@ impl Platform for Win32Window {
         let at = match (spec.popup.and_then(|p| p.anchor), spec.position) {
             // (a panel made at its anchor — the screen's pixels —, so that its DPI is that monitor's)
             (Some(anchor), _) => Placed { x: anchor.x, y: anchor.y, width: 100, height: 100 },
+            // (a layer made in the primary monitor, where it is placed: its DPI that monitor's)
+            _ if spec.layer.is_some() => {
+                let work = sys::primary_monitor().map(|m| m.work).unwrap_or_default();
+                Placed { x: work.left, y: work.top, width: 100, height: 100 }
+            }
             (None, Some((x, y))) => Placed { x: px(x.0) - room_left, y: px(y.0) - room_top, width: 100, height: 100 },
             (None, None) => Placed { x: wm::CW_USEDEFAULT, y: wm::CW_USEDEFAULT, width: 100, height: 100 },
         };
@@ -2155,6 +2369,13 @@ impl Platform for Win32Window {
         let flags = wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
         hwnd.set_pos(None, 0, 0, fw, fh, flags);
         state.place_panel(hwnd);
+        if let Some(layer) = spec.layer {
+            // (an appbar where it reserves its edge: the shell then keeps the other windows out of its room)
+            if layer.reserve_space && layer::appbar_edge(layer.anchor).is_some() && layer::register(hwnd, WM_APPBAR) {
+                state.appbar.set(Some(sys::Rect::default()));
+            }
+            state.place_layer(hwnd);
+        }
         state.client_size(hwnd);
         state.backdrop.set(spec.backdrop);
         state.backdrop_shown.set(false);
@@ -2165,14 +2386,21 @@ impl Platform for Win32Window {
             (true, _) => wm::SW_SHOWMINNOACTIVE,
             (false, WindowPlacement::Maximized) => wm::SW_SHOWMAXIMIZED,
             _ if !spec.focusable => wm::SW_SHOWNOACTIVATE,
+            // (A layer takes the keyboard as it is clicked, not as it appears; `Exclusive` at once.)
+            _ if spec.layer_shown().is_some_and(|l| l.keyboard != LayerKeyboard::Exclusive) => wm::SW_SHOWNOACTIVATE,
             _ => wm::SW_SHOWNORMAL,
         };
         hwnd.show(show);
+        state.layer_to_bottom(hwnd);
         if spec.placement == WindowPlacement::Fullscreen {
             state.set_fullscreen(hwnd, true);
         }
         if spec.popup.is_some() && spec.focusable {
             hwnd.set_foreground(); // (the keyboard's: it closes as it loses it)
+        }
+        if spec.layer_shown().is_some_and(|l| l.keyboard == LayerKeyboard::Exclusive) {
+            state.foreground_taken(hwnd);
+            hwnd.set_foreground(); // (the keyboard's from the start)
         }
         state.push(Event::Shown);
         let size = state.size.clone();
@@ -2227,6 +2455,21 @@ impl Platform for Win32Window {
         self.state.tracking_nc_leave.set(false);
         // (Its DirectComposition tree is the window's: a window opened again makes its own.)
         self.state.composition.clear();
+        // (An appbar gives its room back to the other windows before it goes.)
+        if self.state.appbar.take().is_some() {
+            layer::remove(hwnd);
+        }
+        // (stage 21) A layer with the foreground gives it back before it is destroyed, to the window it took it from
+        // (the same handle of the same thread), else the nearest below that Windows would pick: left to the system,
+        // the None panel got it (on a real Windows 11 PC; under wine, which activates the window below).
+        let before = self.state.foreground_before.take();
+        if self.state.layer.get().is_some() && hwnd.is_foreground() {
+            let before = before.filter(|&(b, thread)| thread != 0 && b.thread_id() == thread).map(|(b, _)| b);
+            let (takes, picked) = (Hwnd::takes_foreground, Hwnd::picked_for_foreground);
+            if let Some(to) = frame::foreground_back(hwnd, before, hwnd.below(), takes, picked) {
+                to.set_foreground();
+            }
+        }
         hwnd.destroy();
     }
 
@@ -2295,6 +2538,7 @@ impl Platform for Win32Window {
         let (fw, fh) = self.state.outer_size(hwnd, width.max(1) + l + r, height.max(1) + t + b);
         hwnd.set_pos(None, 0, 0, fw, fh, wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
         self.state.place_panel(hwnd); // (a panel at the bottom grows upwards)
+        self.state.place_layer(hwnd); // (a layer's room, an appbar's, follows its thickness)
     }
 
     /// (stage 20) The parts of the window's own chrome: its hit test's answers there; what it lets through
@@ -2599,33 +2843,38 @@ impl Platform for Win32Window {
     }
 
     /// Restored if minimized, and to the foreground (as far as Windows lets the app — its input was
-    /// last in one of its windows).
+    /// last in one of its windows). (stage 21) A `LayerKeyboard::None` layer only restored and raised, not activated.
     fn to_front(&mut self) {
         let hwnd = self.hwnd();
         if hwnd.is_none() {
             return;
         }
+        // (stage 21) A layer that takes no keyboard is only raised, never activated (`SetForegroundWindow` would)
+        if self.state.layer.get().is_some_and(|l| l.keyboard == LayerKeyboard::None) {
+            if hwnd.is_minimized() {
+                hwnd.show(wm::SW_SHOWNOACTIVATE);
+            }
+            hwnd.raise();
+            return;
+        }
         if hwnd.is_minimized() {
             hwnd.show(wm::SW_RESTORE);
         }
+        self.state.foreground_taken(hwnd);
         hwnd.set_foreground();
     }
 
     /// Its resizing frame and maximize button there or not.
     fn set_resizable(&mut self, resizable: bool) {
         self.state.resizable.set(resizable);
-        let hwnd = self.hwnd();
-        if hwnd.is_none() || self.state.windowed.get().is_some() {
-            return;
-        }
-        let (style, _) = self.state.styles();
-        let keep = hwnd.style() & (wm::WS_VISIBLE | wm::WS_MINIMIZE | wm::WS_MAXIMIZE);
-        hwnd.set_styles(style | keep, hwnd.ex_style());
-        let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
-        hwnd.set_pos(None, 0, 0, 0, 0, flags);
-        if self.state.frame.get() == Frame::Own {
-            self.state.push(Event::MetricsChanged); // (the title bar's Maximize there or not)
-        }
+        self.restyle();
+    }
+
+    /// (stage 20) Its Minimize and Maximize boxes there or not (KompozR's own frame's buttons with them).
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        self.state.minimizable.set(minimizable);
+        self.state.maximizable.set(maximizable);
+        self.restyle();
     }
 
     /// (stage 19) Its least track size (WM_GETMINMAXINFO's: Windows' points are its pixels), the frame added there.
@@ -2641,6 +2890,21 @@ impl Platform for Win32Window {
         let hwnd = self.hwnd();
         if !hwnd.is_none() {
             hwnd.set_topmost(on_top, wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE);
+        }
+    }
+
+    /// A layer window placed anew (its content's layout direction changed), the window kept: an appbar's room asked
+    /// for along its new edge (`ABM_SETPOS`), the window moved.
+    fn place_layer(&mut self, layer: &LayerSpec) {
+        if self.state.layer.get().is_none() {
+            return;
+        }
+        // (the room the window holds now, before the new anchor cuts its own: the layer's size kept)
+        let held = self.state.shadow_margin();
+        self.state.layer.set(Some(*layer));
+        let hwnd = self.hwnd();
+        if !hwnd.is_none() {
+            self.state.place_layer_from(hwnd, held);
         }
     }
 
@@ -2876,6 +3140,17 @@ mod tests {
         w.set_resizable(false);
         assert_eq!(w.metrics().title_bar.unwrap().end, [WindowButton::Minimize, WindowButton::Close]);
         assert_eq!(hit_at(hwnd, cw / 2, 0), HTCAPTION);
+        // (stage 20) A dialog's Close alone (`minimizable`, `maximizable` false): neither box, nor their buttons;
+        // back again.
+        w.set_resizable(true);
+        w.set_window_buttons(false, false);
+        assert_eq!(w.metrics().title_bar.unwrap().end, [WindowButton::Close]);
+        assert_eq!(hwnd.style() & (wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX), wm::WINDOW_STYLE(0));
+        w.set_window_buttons(false, true);
+        assert_eq!(w.metrics().title_bar.unwrap().end, [WindowButton::Maximize, WindowButton::Close]);
+        assert_eq!(hwnd.style() & (wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX), wm::WS_MAXIMIZEBOX);
+        w.set_window_buttons(true, true);
+        assert_eq!(hwnd.style() & (wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX), wm::WS_MINIMIZEBOX | wm::WS_MAXIMIZEBOX);
         // Its menu bar is drawn by KompozR (no system caption to hang Windows' under).
         assert_eq!(w.set_menu_bar(Some(&[])), MenuBarShown::Drawn);
         assert!(!hwnd.has_menu());
@@ -3836,5 +4111,220 @@ mod tests {
         // tests/win32_windows.rs, a process of its own)
         drop(w);
         shared.close();
+    }
+
+    /// (stage 21) A reserving layer is an appbar (`ABM_NEW`) that tells the shell of its activations and moves
+    /// (`ABM_ACTIVATE`, `ABM_WINDOWPOSCHANGED`: no return to see) and is no appbar once its window is destroyed — by
+    /// its closing (`ABM_REMOVE` first) or by other means (its `WM_DESTROY`): its room the other windows' again. Where
+    /// the shell takes no appbar (none to ask), said so.
+    #[test]
+    fn a_destroyed_appbar_gives_its_room_back() {
+        use kompoz_graphics::LayoutDirection;
+        use kompoz_ui::window::WindowLayer;
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut asked = WindowLayer::default();
+        asked.reserve_space = true;
+        asked.keyboard = LayerKeyboard::None;
+        let layer = LayerSpec::resolved(&asked, LayoutDirection::Ltr);
+        let w = open_as(&shared, WindowId::MAIN, "Appbar", |s| s.layer = Some(layer), &[]);
+        if w.state.appbar.get().is_none() {
+            eprintln!("skipped: the shell took no appbar");
+            return;
+        }
+        let hwnd = w.hwnd();
+        // (its activation and its moves told the shell: nothing to see but that nothing breaks)
+        hwnd.set_pos(None, 0, 0, 0, 0, wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+        pump();
+        assert!(w.state.appbar.get().is_some(), "still an appbar");
+        hwnd.destroy();
+        pump();
+        assert_eq!(w.state.appbar.get(), None, "no appbar once destroyed: its room given back");
+    }
+
+    /// (stage 20) A layer (`WindowSpec::layer`): a `WS_POPUP` tool window, topmost from `Top` up and never activated
+    /// where it takes no keyboard, along its anchor's edge of the primary monitor's work area (a `Bottom` one not
+    /// topmost). (An appbar's room is the shell's: tried by hand.)
+    #[test]
+    fn a_layer_is_a_tool_window_along_its_anchor() {
+        use kompoz_graphics::LayoutDirection;
+        use kompoz_ui::window::{LayerAnchor, WindowLayer};
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let monitor = sys::primary_monitor().expect("a monitor");
+        let mut asked = WindowLayer::default();
+        asked.anchor = LayerAnchor::Bottom;
+        asked.keyboard = LayerKeyboard::None;
+        let layer = LayerSpec::resolved(&asked, LayoutDirection::Ltr);
+        let w = open_as(&shared, WindowId::MAIN, "Layer", |s| s.layer = Some(layer), &[]);
+        let hwnd = w.hwnd();
+        assert_eq!(hwnd.style().0 & (wm::WS_POPUP.0 | wm::WS_CAPTION.0), wm::WS_POPUP.0, "no frame");
+        let ex = hwnd.ex_style().0;
+        assert_ne!(ex & wm::WS_EX_TOOLWINDOW.0, 0, "out of the taskbar and Alt+Tab");
+        assert_ne!(ex & wm::WS_EX_TOPMOST.0, 0, "the Top level is above the other windows");
+        assert_ne!(ex & wm::WS_EX_NOACTIVATE.0, 0, "no keyboard: never activated");
+        let r = hwnd.window_rect();
+        assert_eq!((r.left, r.right, r.bottom), (monitor.work.left, monitor.work.right, monitor.work.bottom));
+        drop(w);
+        let mut asked = WindowLayer::default();
+        asked.level = LayerLevel::Bottom;
+        let layer = LayerSpec::resolved(&asked, LayoutDirection::Ltr);
+        let w = open_as(&shared, WindowId::MAIN, "Layer", |s| s.layer = Some(layer), &[]);
+        assert_eq!(w.hwnd().ex_style().0 & wm::WS_EX_TOPMOST.0, 0, "the Bottom level is not");
+        // (a plain visible window of the test's own, shown without activating it, which the layer must stay below:
+        // opened after it, since wine orders its windows as the X server stacks them when they map, the later one
+        // on top, without a WM_WINDOWPOSCHANGING to the layer)
+        let control = open_as(&shared, WindowId(9), "Control", |s| s.focusable = false, &[]);
+        // (at the bottom as it opens; raised, it goes back: below the control window, and no window seen is below it,
+        // the desktop's own windows aside, which Windows keeps below every other)
+        let hwnd = w.hwnd();
+        let chain = |when: &str| {
+            eprintln!("z-order below the Bottom layer {when}:");
+            for b in hwnd.chain_below() {
+                let (class, visible, cloaked, shell) = (&b.class, b.visible, b.cloaked, b.shell);
+                eprintln!("  {class:?} visible={visible} cloaked={cloaked} shell_window={shell}");
+            }
+        };
+        chain("at open");
+        assert!(control.hwnd().is_above(hwnd), "opened below the control window");
+        assert_eq!(hwnd.seen_below(), Vec::<String>::new(), "opened at the bottom");
+        hwnd.set_pos(Some(wm::HWND_TOP.0 as isize), 0, 0, 0, 0, wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE);
+        chain("after a raise");
+        assert!(control.hwnd().is_above(hwnd), "raised, still below the control window");
+        assert_eq!(hwnd.seen_below(), Vec::<String>::new(), "still at the bottom");
+        drop(w);
+        drop(control);
+        // A corner at its content's start: the top left, then (laid out right to left now) moved to the top right,
+        // the same window.
+        let mut asked = WindowLayer::default();
+        asked.anchor = LayerAnchor::TopStart;
+        let mut w = open_as(&shared, WindowId::MAIN, "Layer", |s| s.layer = Some(layer_of(asked)), &[]);
+        let hwnd = w.hwnd();
+        let r = hwnd.window_rect();
+        assert_eq!((r.left, r.top), (monitor.work.left, monitor.work.top), "at the start: the left");
+        w.place_layer(&LayerSpec::resolved(&asked, LayoutDirection::Rtl));
+        let r = w.hwnd().window_rect();
+        assert_eq!(w.hwnd(), hwnd, "the same window");
+        assert_eq!((r.right, r.top), (monitor.work.right, monitor.work.top), "right to left: the right");
+        drop(w);
+        shared.close();
+    }
+
+    /// (stage 21) A layer that took the keyboard gives the foreground back, as it closes, to the window that had it
+    /// before (here a control window of the test's own), never to a layer that takes no keyboard (the panel, topmost,
+    /// right below it in the z-order: what Windows itself activates in its place, `WS_EX_NOACTIVATE` or not); a
+    /// click never activates that one (`WM_MOUSEACTIVATE`'s `MA_NOACTIVATE`). The foreground printed at each step.
+    #[test]
+    fn a_closing_keyboard_layer_gives_the_foreground_back_not_to_a_panel() {
+        use kompoz_ui::window::{LayerAnchor, WindowLayer};
+        // (the foreground followed step by step: no other test's window on the desktop meanwhile, which a plain
+        // window, shown activated, would take from the test's)
+        crate::windows::test_desktop::alone();
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let named = |h: Option<Hwnd>, ours: &[(&str, Hwnd)]| match h {
+            None => "none".to_string(),
+            Some(h) => match ours.iter().find(|(_, o)| *o == h) {
+                Some((name, _)) => format!("{name} {:#x} ({})", h.value(), h.class_name()),
+                None => format!("another {:#x} ({})", h.value(), h.class_name()),
+            },
+        };
+        // (under wine on a Wayland desktop the compositor activates a window it maps a little later: the foreground
+        // waited for until it holds for a while)
+        let steady = |held: &dyn Fn() -> bool| {
+            settle(held);
+            let until = std::time::Instant::now() + std::time::Duration::from_millis(300);
+            while held() && std::time::Instant::now() < until {
+                pump();
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            settle(held);
+        };
+        let mut control = open_as(&shared, WindowId(9), "Control", |_| {}, &[]);
+        control.to_front();
+        steady(&|| control.hwnd().is_foreground());
+        let mut ours = vec![("control", control.hwnd())];
+        eprintln!("foreground with the control window open: {}", named(Hwnd::foreground(), &ours));
+        if !control.hwnd().is_foreground() {
+            // (Windows' foreground rules: a process not started by the foreground one, a desktop of a CI runner's;
+            // `KOMPOZ_REQUIRE_FOREGROUND=1`, a run by hand from the terminal in front, fails instead)
+            let why = "the control window couldn't take the foreground: nothing to give back to";
+            assert!(std::env::var("KOMPOZ_REQUIRE_FOREGROUND").as_deref() != Ok("1"), "{why}");
+            eprintln!("SKIPPED: {why}; the foreground isn't checked here (KOMPOZ_REQUIRE_FOREGROUND=1 fails instead)");
+            drop(control);
+            shared.close();
+            return;
+        }
+        let mut asked = WindowLayer::default();
+        asked.anchor = LayerAnchor::Bottom;
+        asked.keyboard = LayerKeyboard::None;
+        let panel = open_as(&shared, WindowId::MAIN, "Panel", |s| s.layer = Some(layer_of(asked)), &[]);
+        ours.push(("panel", panel.hwnd()));
+        eprintln!("foreground with the None panel open: {}", named(Hwnd::foreground(), &ours));
+        assert!(control.hwnd().is_foreground(), "a None layer takes nothing as it opens");
+        // A click on the panel: not activated.
+        let hit = (frame::HTCLIENT as usize) | ((wm::WM_LBUTTONDOWN as usize) << 16);
+        let answer = panel.hwnd().send(wm::WM_MOUSEACTIVATE, panel.hwnd().value() as usize, hit as isize);
+        assert_eq!(answer, wm::MA_NOACTIVATE as isize, "a click doesn't activate a None layer");
+        let mut asked = WindowLayer::default();
+        asked.anchor = LayerAnchor::Center;
+        asked.keyboard = LayerKeyboard::Exclusive;
+        let mut launcher = open_as(&shared, WindowId(4), "Launcher", |s| s.layer = Some(layer_of(asked)), &[]);
+        let hwnd = launcher.hwnd();
+        ours.push(("launcher", hwnd));
+        settle(|| hwnd.is_foreground());
+        eprintln!("foreground with the Exclusive launcher open: {}", named(Hwnd::foreground(), &ours));
+        let order: Vec<String> =
+            hwnd.below().filter(|h| h.is_visible()).take(4).map(|h| named(Some(h), &ours)).collect();
+        eprintln!("visible windows below the launcher: {order:?}");
+        assert!(hwnd.is_foreground(), "an Exclusive layer takes the foreground as it opens");
+        launcher.close_window();
+        settle(|| Hwnd::foreground().is_some_and(|f| f != hwnd));
+        let after = Hwnd::foreground();
+        eprintln!("foreground with the launcher closed: {}", named(after, &ours));
+        assert_ne!(panel.hwnd().ex_style().0 & wm::WS_EX_NOACTIVATE.0, 0, "the panel still WS_EX_NOACTIVATE");
+        assert_ne!(after, Some(panel.hwnd()), "never the None panel");
+        assert_eq!(after, Some(control.hwnd()), "back to the window that had it before");
+        drop(launcher);
+        // An OnDemand launcher clicked (its WM_MOUSEACTIVATE, then the activation Windows gives it), then closed,
+        // another window of the test's above the control window then (below the panel): not the nearest window below
+        // that takes the foreground, the one that had it.
+        let other = open_as(&shared, WindowId(6), "Other", |_| {}, &[]);
+        ours.push(("other", other.hwnd()));
+        steady(&|| other.hwnd().is_foreground());
+        control.to_front();
+        steady(&|| control.hwnd().is_foreground());
+        let flags = wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE;
+        other.hwnd().set_pos(Some(wm::HWND_TOP.0 as isize), 0, 0, 0, 0, flags);
+        settle(|| other.hwnd().is_above(control.hwnd()));
+        assert!(control.hwnd().is_foreground(), "the control window has the foreground again");
+        assert!(other.hwnd().is_above(control.hwnd()), "the other window above it");
+        let mut asked = WindowLayer::default();
+        asked.anchor = LayerAnchor::Center;
+        asked.keyboard = LayerKeyboard::OnDemand;
+        let mut launcher = open_as(&shared, WindowId(5), "Launcher", |s| s.layer = Some(layer_of(asked)), &[]);
+        let hwnd = launcher.hwnd();
+        ours.push(("on-demand launcher", hwnd));
+        eprintln!("foreground with the OnDemand launcher open: {}", named(Hwnd::foreground(), &ours));
+        assert!(control.hwnd().is_foreground(), "an OnDemand layer takes nothing as it opens");
+        assert_eq!(hwnd.send(wm::WM_MOUSEACTIVATE, hwnd.value() as usize, hit as isize), wm::MA_ACTIVATE as isize);
+        hwnd.set_foreground();
+        settle(|| hwnd.is_foreground());
+        eprintln!("foreground with the OnDemand launcher clicked: {}", named(Hwnd::foreground(), &ours));
+        let order: Vec<String> =
+            hwnd.below().filter(|h| h.is_visible()).take(4).map(|h| named(Some(h), &ours)).collect();
+        eprintln!("visible windows below the OnDemand launcher: {order:?}");
+        assert!(hwnd.is_foreground(), "clicked: it takes the keyboard");
+        launcher.close_window();
+        settle(|| Hwnd::foreground().is_some_and(|f| f != hwnd));
+        let after = Hwnd::foreground();
+        eprintln!("foreground with the OnDemand launcher closed: {}", named(after, &ours));
+        assert_eq!(after, Some(control.hwnd()), "back to the window it was clicked from, not the other");
+        drop(launcher);
+        drop(other);
+        drop(panel);
+        drop(control);
+        shared.close();
+    }
+
+    fn layer_of(asked: kompoz_ui::window::WindowLayer) -> LayerSpec {
+        LayerSpec::resolved(&asked, kompoz_graphics::LayoutDirection::Ltr)
     }
 }

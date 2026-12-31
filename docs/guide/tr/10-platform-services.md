@@ -386,6 +386,468 @@ pub fn main() -> ExitCode {
 }
 ```
 
+### Masaüstünün istediği kendi çerçeve: Yurt
+
+Bazı masaüstleri her uygulamanın kendi çerçevesini çizmesini ister, böylece bütün pencereler aynı görünür: Yurt masaüstü böyledir. `Window(ownFrame = true)` (KompozR'ın kendi) bu çerçeveyi tek satırla ister; çerçeve yalnızca oturum istediğinde çizilir: `XDG_CURRENT_DESKTOP` (`:` ile ayrılmış bir liste) `Yurt` adını taşıdığında ya da denemek için `KOMPOZ_OWN_FRAME=1` onu zorladığında (`KOMPOZ_OWN_FRAME=0` Yurt'ta da kapatır). Başka her yerde pencere tam olarak öbür parametrelerinin dediğidir, sistemin çerçevesi ve başlık çubuğu da dahil; karar başka hiçbir şeye bakmaz (compositor'ın pencereyi süsleyip süslemeyeceğine de: çerçevesiz pencere başlık istemediği için iki başlık hiç görünmez). Çerçeve window-frame kütüphanesinindir (`kompoz`'un `window-frame` özelliği): onu eklemeyen uygulama ondan hiçbir şey taşımaz, `Window(ownFrame = true)` öbür parametrelerinin dediği çerçeveyi korur (masaüstü çerçeve istediğinde standart hata bunu bir kez söyler).
+
+Çerçeve çizilirken pencere çerçevesiz ve saydamdır, köşeleri 12 dp yuvarlanır ve çevresinde yumuşak bir gölge olur (kendi `cornerRadius`, `shadow` ya da `frameStyle` bir değer veriyorsa onunki), `backdrop`'u korunur, kenarında ince açık bir çizgi vardır (camın kenarı: şeridin içerik renginin açık bir tonu, köşeleri izler); büyütülünce köşeleri kare olur, gölgesi ve kenar çizgisi kalkar, tam ekranda şeridi gizlenir. Kenarları onu her çerçevesiz pencere gibi yeniden boyutlandırır. KompozR tepesine 40 dp yüksekliğinde bir başlık şeridi çizer, içerik onun altından başlar: ad ve simge yoktur, yalnızca sonunda Küçült, Büyüt (büyütülmüşken Geri al) ve Kapat durur; ince çizgili simgeler şeridin içerik rengiyle boyanır: uygulamanın temasınınki (penceresinin en dıştaki `MaterialTheme`'i çerçeveye `onSurface` ve `surface` renklerini bildirir; uygulamanın kendi teması bunu `WindowFrameTheme(contentColor, background)` ile yapar), hiçbir tema bildirmiyorsa sistem temasınınki. Uygulama `ownFrame = true` dışında hiçbir şeyi değiştirmez. Şerit pencerenin camının parçasıdır: kendi rengi ve ayracı yoktur, yalnızca dikkatle bakınca seçilen çok hafif bir gölgesi vardır (açık temada camın üstünde siyahın %4'ü, koyu temada %10'u). İmlecin üstünde durduğu düğmede içerik renginin hafif bir katmanı çıkar (Kapat'ta yumuşak bir kırmızı); pencere etkin değilken düğmeler soluklaşır. Şeridin boş yerinden sürüklemek pencereyi taşır, çift tıklamak büyütür ya da eski boyuna döndürür (masaüstü başlık çubuğuna çift tıklamaya ne diyorsa o), ikincil düğme compositor'ın pencere menüsünü açar (Wayland'in `xdg_toplevel.show_window_menu`'sü; olmayan yerde hiçbir şey). Küçült ve Büyüt yalnızca pencere yöneticisi onları yapıyorsa (compositor gönderdiğinde Wayland'in `xdg_toplevel.wm_capabilities`'i) ve pencere onları çıkarmıyorsa (`minimizable`, `maximizable`: bir diyaloğun yalnızca Kapat'ı, aşağıda) görünür. Kapat, sistemin Kapat'ı gibi pencerenin `onCloseRequest`'ini çağırır: penceresi kapanınca tepside çalışmayı sürdüren bir uygulama yine sürdürür. Şeridin düğmeleri klavye odağını hiç almaz; ekran okuyucular onları adlarıyla, uygulamanın dilinde düğme olarak görür.
+
+`WindowTitleBar(modifier, contentColor, tint, content)` (window-frame kütüphanesinin, KompozR'ın kendi) bu şerittir. İçerik onu tepesine koyarsa pencerenin şeridi odur ve KompozR içeriğin üstüne kendininkini çizmez: `contentColor` bir renk veriyorsa o renkte (belirtilmezse KompozR'ın kendi şeridindeki gibi uygulamanın temasınınki; pencerenin kenar çizgisi de onu izler), gölgesi `tint` (belirtilmezse `WindowTitleBarDefaults.tint(contentColor)`: `LightTint` ya da `DarkTint`), `content` de şeridin başından başlar: bir sekme satırı, uygulamanın kendi boşluğunun koyduğu yerden (Raf'ın sekmeleri ana alanla aynı hizadan başlar, kenar çubuğunun üstü boş cam kalır); öğelerinin arasındaki boşluklar yine pencereyi taşır. `content` yoksa şerit boş camdır. Pencerenin kendi çerçevesi yokken hiçbir şey çizmez; aynı içerik her yerde çalışır. `LocalWindowFrame.current` içeriğe ne olduğunu söyler: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp; gösterilmezken 0), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
+
+Camın üstüne kendi zeminini (yarı saydam bir yüzey, bir geçiş) yalnızca içeriğinin altına seren bir uygulamada KompozR'ın kendi şeridi o zeminin dışında kalır: şerit çıplak camdır, bu yüzden altındaki içerikten daha açık (ya da daha koyu) görünür. Böyle bir uygulama `WindowTitleBar()`'ı zemini seren kutunun en üstüne, onun içine koyar: şerit o zaman içeriğin zeminini paylaşır ve pencere tek bir yüzey gibi görünür. Zemini pencerenin `background`'u olan (ya da hiç zemin sermeyen) bir uygulamanın yapacağı bir şey yoktur.
+
+<!-- example: kr/platform/own_frame.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.window.frame.*
+
+// A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
+// KompozR's title bar above the content, in the colors of the app's theme (nothing else to do).
+@Kompozable
+fun ApplicationScope.Player() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Player",
+        transparent = true,
+        backdrop = WindowBackdrop.Blur,
+        ownFrame = true,
+    ) {
+        MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            Text("Now playing", Modifier.padding(16.dp))
+        }
+    }
+}
+
+// A file manager placing the bar itself, in its theme: its tabs in the bar, lined up with its main area (the glass
+// above its side bar left empty), its panels below the bar; where the window has no frame of its own (outside Yurt)
+// the bar is nothing and the tabs stay above the content.
+@Kompozable
+fun ApplicationScope.Files() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Files",
+        transparent = true,
+        backdrop = WindowBackdrop.Blur,
+        ownFrame = true,
+        state = rememberWindowState(size = DpSize(800.dp, 560.dp)),
+    ) {
+        MaterialTheme {
+            val frame = LocalWindowFrame.current
+            var selected by remember { mutableStateOf(0) }
+            val tabs: @Kompozable () -> Unit = {
+                Row(Modifier.padding(start = 200.dp)) {
+                    listOf("Home", "Downloads").forEachIndexed { i, name ->
+                        FilterChip(selected = i == selected, onClick = { selected = i }, label = { Text(name) })
+                    }
+                }
+            }
+            val panel = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+            Column(Modifier.fillMaxSize()) {
+                WindowTitleBar(content = tabs)
+                if (!frame.isTitleBarShown) tabs()
+                Row(Modifier.fillMaxSize().padding(8.dp)) {
+                    Box(Modifier.width(192.dp).fillMaxHeight().background(panel, RoundedCornerShape(12.dp)))
+                    Box(Modifier.padding(start = 8.dp).fillMaxSize().background(panel, RoundedCornerShape(12.dp))) {
+                        Text(if (selected == 0) "Home" else "Downloads", Modifier.padding(16.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/own_frame.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
+// KompozR's title bar above the content, in the colors of the app's theme (nothing else to do).
+#[kompozable]
+pub fn Player(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Player".to_string(),
+        transparent = true,
+        backdrop = WindowBackdrop::Blur,
+        own_frame = true,
+        content = |_: &FrameWindowScope| {
+            let scheme = if is_system_in_dark_theme() { dark_color_scheme() } else { light_color_scheme() };
+            MaterialTheme(
+                color_scheme = scheme,
+                content = || Text("Now playing", modifier = Modifier.padding(16.dp())),
+            );
+        },
+    );
+}
+
+// A file manager placing the bar itself, in its theme: its tabs in the bar, lined up with its main area (the glass
+// above its side bar left empty), its panels below the bar; where the window has no frame of its own (outside Yurt)
+// the bar is nothing and the tabs stay above the content.
+#[kompozable]
+pub fn Files(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Files".to_string(),
+        transparent = true,
+        backdrop = WindowBackdrop::Blur,
+        own_frame = true,
+        state = remember_window_state(size = DpSize(800.dp(), 560.dp())),
+        content = |_: &FrameWindowScope| MaterialTheme(content = || FilesContent()),
+    );
+}
+
+#[kompozable]
+fn FilesContent() {
+    let frame = LocalWindowFrame.current();
+    let selected = remember(|| mutable_state_of(0usize));
+    let tabs: Rc<dyn Fn()> = {
+        let selected = selected.clone();
+        Rc::new(move || {
+            let selected = selected.clone();
+            kompozable_block!({
+                let selected = selected.clone();
+                Row(
+                    modifier = Modifier.padding_sides(start = 200.dp()),
+                    content = move || {
+                        for (i, name) in ["Home", "Downloads"].into_iter().enumerate() {
+                            let on = selected.clone();
+                            FilterChip(
+                                selected = selected.get() == i,
+                                on_click = move || on.set(i),
+                                label = move || Text(name),
+                            );
+                        }
+                    },
+                );
+            });
+        })
+    };
+    let colors = MaterialTheme::color_scheme();
+    let panel = colors.surface.copy(alpha = 0.6);
+    Column(
+        modifier = Modifier.fill_max_size(),
+        content = move || {
+            WindowTitleBar(content = Some(tabs.clone()));
+            if !frame.is_title_bar_shown() {
+                tabs();
+            }
+            let selected = selected.clone();
+            Row(
+                modifier = Modifier.fill_max_size().padding(8.dp()),
+                content = move || {
+                    let round = RoundedCornerShape(12.dp());
+                    Box(modifier = Modifier.width(192.dp()).fill_max_height().background_with(panel, round.clone()));
+                    let selected = selected.clone();
+                    Box(
+                        modifier = Modifier.padding_sides(start = 8.dp()).fill_max_size().background_with(panel, round),
+                        content = move || {
+                            let page = if selected.get() == 0 { "Home" } else { "Downloads" };
+                            Text(page, modifier = Modifier.padding(16.dp()));
+                        },
+                    );
+                },
+            );
+        },
+    );
+}
+```
+
+Rust'taki adlar: `Window(own_frame = true)`, `WindowTitleBar(modifier, content_color, tint, content: Option<Rc<dyn Fn()>>)`, `WindowTitleBarDefaults` (`Height`, `LightTint`, `DarkTint`, `tint(content_color)`, `edge_color(content_color)`), `LocalWindowFrame` (bir `WindowFrameInfo`: `is_active()`, `is_title_bar_shown()`, `title_bar_height()`, `is_maximized()`, `can_minimize()`, `can_maximize()`, `is_title_bar_placed_by_content()`), `own_frame_wanted(force, desktops)` (ortamın değerlerine göre karar), `OWN_FRAME_ENV`. `WindowProperties::own_frame` pencerenin çerçeveyi çizip çizmediğini söyler. Kendi platformunu yazan, pencere yöneticisinin hangi düğmeleri yaptığını `Platform::window_capabilities` ile bildirir. Kütüphane `kompoz::window_frame`'dir (`kompoz-window-frame` paketi; adları prelude'da); `examples/window-frame` örneği iki biçimi de gösterir (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`). Her platformun ne yaptığı docs/limits.tr.md'dedir.
+
+### Masaüstünün kendi ayarları: Yurt'un koyu teması ve duvar kâğıdı renkleri
+
+Çoğu masaüstünde bir uygulama kendi tema ayarını (açık, koyu, sistemin) ve kendi "duvar kâğıdının renklerini kullan" ayarını sunar. Yurt masaüstünde ikisi de sistemin ayarlarıdır, her uygulama için aynıdır ve onları Yurt'un Kilim'i (duvar kâğıdını çizen program) tutar: uygulama orada kendi ayarlarını gizler ve sistemin ayarına uyar. İki küçük sorgu bunun nerede böyle olduğunu söyler (KompozR'ın kendisinin; Yurt böyle ilk masaüstüdür):
+
+- `isDarkThemeSystemSetting()` (kompoz-ui'nin `is_dark_theme_system_setting`'i, prelude'da): Yurt'ta doğru (`XDG_CURRENT_DESKTOP`, `:` ile ayrılmış bir liste, Linux'un Wayland ya da X11 platformu başlarken `Yurt` adını taşıyorsa); başka Linux masaüstlerinde, Windows'ta, macOS'ta, Android'de, web'de ve başsız platformda yanlış. Temanın kendisi yine `isSystemInDarkTheme()` ile gelir (Yurt'ta ayarlar portalının renk düzeninden; onu Kilim yazar).
+- `isWallpaperColorSystemSetting()` (wallpaper-color-scheme kütüphanesinin `is_wallpaper_color_system_setting`'i): duvar kâğıdının renkleri için aynısı.
+
+```kotlin
+@Composable
+fun AppearanceSettings(settings: Settings) {
+    if (!isDarkThemeSystemSetting()) ThemeChoice(settings)            // açık, koyu, sistemin
+    if (!isWallpaperColorSystemSetting()) WallpaperColorSwitch(settings)
+}
+```
+
+Yurt'ta duvar kâğıdının paleti, her uygulama için aynı, Kilim'inkidir: Kilim bir KompozR uygulamasıdır, paleti bu kütüphaneyle çıkarır ve bir dosyaya yazar, `~/.config/yurt/kilim-palet.toml` (`$XDG_CONFIG_HOME` ayarlıysa onun altında; `yurtPaletteFile()`, Rust'ta `linux::yurt_palette_file()`); Yurt'ta kütüphane öbür her uygulamada duvar kâğıdını çözmek yerine bu dosyayı okur (Kilim yeniden yazdıkça da izler; dosya silinince palet yoktur). Dosya paletin nereden geldiğini de söyler: `PaletteSource.Wallpaper` (duvar kâğıdının renkleri), `PaletteSource.Default` (KompozR'ın varsayılanı, Google mavisininki; duvar kâğıdının renkleri kapalı) ya da `PaletteSource.Chosen(color)` (kullanıcının seçtiği bir rengin paleti). `wallpaperPaletteSource()` onu `LocalWallpaperTonalPalette`'in yanında okur (değiştikçe yeniden oluşturulur); başka yerlerde palet olan her yerde `Wallpaper`'dır. Yurt camını paletle yalnızca palet duvar kâğıdınınken renklendirir.
+
+Kilim'in tarafı, Rust'ta:
+
+```rust
+use kompoz_graphics::Color;
+use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
+use kompoz_graphics::material_color::wallpaper::GOOGLE_BLUE;
+use kompoz_wallpaper_color_scheme::linux::yurt_palette_file;
+use kompoz_wallpaper_color_scheme::palette::{PaletteSource, WallpaperPalette, palette_of, write_palette_file};
+
+fn write_palette(picture: &str, wallpaper_colors_on: bool, chosen: Option<Color>) -> std::io::Result<()> {
+    // KompozR'ın varsayılan paleti: Google mavisininki (Android'in ve bu kütüphanenin, duvar kâğıdının rengi olmadığında yaptığı).
+    let default = || WallpaperPalette {
+        palette: DynamicTonalPalette::from_seed(Color::from_argb(GOOGLE_BLUE)),
+        source: PaletteSource::Default,
+    };
+    let palette = match (wallpaper_colors_on, chosen) {
+        (true, _) => palette_of(picture)
+            .map(|palette| WallpaperPalette { palette, source: PaletteSource::Wallpaper })
+            .unwrap_or_else(default),
+        (false, Some(color)) => {
+            WallpaperPalette { palette: DynamicTonalPalette::from_seed(color), source: PaletteSource::Chosen(color) }
+        }
+        (false, None) => default(),
+    };
+    // Bütün olarak yazılır (yanına yazılan bir dosya üstüne taşınır): okuyan hiçbir zaman yarısını görmez.
+    write_palette_file(&yurt_palette_file().to_string_lossy(), Some(&palette))
+}
+```
+
+Dosya, sürümü olan küçük bir TOML'dur; her ana rengin 13 tonu 100'den 0'a yazılır, okunan palet de yazılanın tam kendisidir:
+
+```toml
+# The wallpaper's palette (kompoz-wallpaper-color-scheme): each key color's 13 tones, tone 100 to tone 0.
+version = 1
+source = "chosen"
+chosen = "#FF2E7D32"
+accent1 = ["#FFFFFFFF", …, "#FF000000"]
+accent2 = [ … ]
+accent3 = [ … ]
+neutral1 = [ … ]
+neutral2 = [ … ]
+```
+
+`source` `"wallpaper"`, `"default"` ya da `"chosen"`'dır (`chosen` ile). Kilim her zaman bir palet yazar; dosya yine de palet olmadığını söyleyebilir (yalnızca sürüm: `write_palette_file(path, None)`), ayrıca olmayan, okunamayan, başka sürümden ya da bu biçimde olmayan bir dosya da palet yok demektir. Biçimin adları: `palette::palette_file_text`, `palette_from_file_text`, `write_palette_file`, `read_palette_file`, `PALETTE_FILE_VERSION`; `WallpaperPalette { palette, source }`, `current_wallpaper_palette()`.
+
+### Başka bir uygulamanın penceresi üstünde diyaloglar: masaüstü portalı
+
+Bir masaüstü portalının arka ucu (bir Linux masaüstünün her uygulama için gösterdiği dosya seçici), diyaloglarını isteyen uygulamanın penceresinin üstünde, o pencerenin çocuğu olarak açar: dizgici diyaloğu onun üstünde tutar ve ortasına koyar. Portal bu pencereyi arka uca bir dizge olarak, `parent_window` olarak verir; `ForeignParent.parse(handle)` (KompozR'ın kendi adı) onu okur, `Window(foreignParent = …)` da pencereyi onun çocuğu olarak açar: Wayland'de `wayland:<handle>` xdg-foreign ile (`zxdg_importer_v2`) içe alınır ve pencere ilk görünmeden önce onun ebeveyni yapılır; X11'de `x11:<onaltılık kimlik>` pencerenin `WM_TRANSIENT_FOR`'u olur. Bunun hiçbir parçası hata vermez: boş ya da bozuk bir dizge ebeveyn değildir (`parse` `null` verir); ebeveynin alınamadığı yerde (başka bir pencere sisteminin tutamacı, içe alıcısı olmayan bir dizgici, onun tanımadığı ya da penceresi gitmiş bir tutamaç) pencere ebeveynsiz açılır, standart hata nedenini bir kez söyler. Windows'ta, macOS'ta, Android'de ve web'de bu parametre hiçbir şey yapmaz (docs/limits.tr.md). Onu vermeyen uygulama bunun için hiçbir şey ödemez.
+
+Böyle bir diyaloğun yalnızca Kapat düğmesi vardır: `Window(minimizable = false, maximizable = false)` (KompozR'ın kendi adları) Küçült ile Büyüt'ü başlık çubuğundan, nerede çizilirse çizilsin, çıkarır: KompozR'ın kendi çerçevesi (Yurt'unki, `WindowTitleBar`) ve dizgicinin çizmediği yerde KompozR'ın kendi başlık çubuğu yalnızca Kapat'ı gösterir; X11'in pencere yöneticisine Motif ipuçlarıyla söylenir; Windows düğmeleri (ve sistem menüsünün öğelerini) kaldırır; macOS pencereyi simge durumuna küçültülemez yapar, yakınlaştırma düğmesini devre dışı bırakır. Başlık çubuğuna çift tıklamak o zaman hiçbir şeyi büyütmez, kullanıcının başka bir küçültmesi ya da büyütmesi de (uygulamanın kendi `WindowState.placement`'ı yine yapar).
+
+Arka ucun kendi penceresi yoktur; istekler geldikçe diyalog açıp kapatır: kompozisyondaki her `Window` bir penceredir, Compose Desktop'takiler gibi; kapatılan çıkarılır. `application { }` Compose Desktop'taki gibi biter: hiçbir pencere açık değilken ve hiçbir efektin eşyordamı çalışmıyorken. Böylece arka ucun istekleri okuyan `LaunchedEffect`'i, açık diyalog yokken de onu çalışır tutar; `exitApplication()` ne açık olursa olsun onu bitirir.
+
+<!-- example: kr/platform/portal_dialogs.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.consumeEach
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A desktop portal's file chooser: no window of its own; each request (the parent_window the portal hands it) opens a
+// dialog over the window of the app that asked, Close alone in its title bar, gone once closed. The effect reading
+// the requests keeps the application running while no dialog is open.
+@Kompozable
+fun FileChooserPortal(requests: Channel<String>) {
+    val dialogs = remember { mutableStateListOf<String>() }
+    LaunchedEffect(Unit) {
+        requests.consumeEach { parent -> dialogs.add(parent) }
+    }
+    // (one dialog for each window that asks)
+    for (parent in dialogs) {
+        key(parent) {
+            Window(
+                onCloseRequest = { dialogs.remove(parent) },
+                title = "Open a file",
+                state = rememberWindowState(size = DpSize(640.dp, 420.dp)),
+                minimizable = false,
+                maximizable = false,
+                foreignParent = ForeignParent.parse(parent),
+            ) {
+                Text("Files")
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/portal_dialogs.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A desktop portal's file chooser: no window of its own; each request (the parent_window the portal hands it) opens a
+// dialog over the window of the app that asked, Close alone in its title bar, gone once closed. The effect reading
+// the requests keeps the application running while no dialog is open.
+#[kompozable]
+pub fn FileChooserPortal(requests: Channel<String>) {
+    let dialogs = remember(mutable_state_list_of(Vec::<String>::new()));
+    let opened = dialogs.clone();
+    LaunchedEffect((), async move {
+        requests.consume_each(|parent| opened.add(parent)).await;
+    });
+    // (one dialog for each window that asks)
+    for parent in dialogs.to_vec() {
+        let dialogs = dialogs.clone();
+        key(&parent.clone(), move || {
+            let (dialogs, closed) = (dialogs.clone(), parent.clone());
+            Window(
+                on_close_request = move || dialogs.retain(|p| *p != closed),
+                title = "Open a file".to_string(),
+                state = remember_window_state(size = DpSize(640.dp(), 420.dp())),
+                minimizable = false,
+                maximizable = false,
+                foreign_parent = ForeignParent::parse(&parent),
+                content = |_: &FrameWindowScope| Text("Files"),
+            );
+        });
+    }
+}
+```
+
+Rust'taki adlar: `ForeignParent` (`ForeignParent::Wayland(handle)`, `ForeignParent::X11(id)`; `ForeignParent::parse(&str) -> Option<ForeignParent>`, okunduğu gibi yazan `handle()` ve `Display`), `Window(foreign_parent, minimizable, maximizable)`, `WindowProperties::{foreign_parent, minimizable, maximizable}`. Kendi platformunu yazan bunları `WindowSpec`'in aynı adlı alanları, `Platform::set_foreign_parent` ve `Platform::set_window_buttons` ile izler. `PlatformCallbacks::portal_parent_window` öbür yüzdür: bir pencerenin kendi tutamacı, bir uygulamanın portala verdiği. Her platformun ne yaptığı docs/limits.tr.md'dedir.
+
+## Katman pencereleri: paneller ve başlatıcılar
+
+`Window(layer = WindowLayer(…))` bir pencereyi masaüstünün bir katmanı yapar: ekranın bir kenarında bir panel, ortasında bir başlatıcı ya da bir yer paylaşımı (overlay). Başlık çubuğu ve görev çubuğu düğmesi yoktur; platform onu `anchor`'ın dediği yere koyar, `level`'ın dediği gibi öbür pencerelerin önüne ya da arkasına yerleştirir ve `reserve_space` ile öbür pencereler, görev çubuğundan uzak durdukları gibi onun kalınlığından uzak durur. Ekranı platform seçer (birincil ekran; Wayland'de birleştiricinin seçtiği). Kotlin ve Rust aynı türü yazar: `WindowLayer`.
+
+<!-- example: kr/platform/layer_window.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A panel along the top of the screen that keeps the other windows out of its 36 dp, and a launcher in the middle of it
+// that takes the keyboard as it is clicked, Escape closing it. The panel's 8 dp margin keeps it 8 dp in from the top,
+// the left and the right of the screen.
+@Kompozable
+fun ApplicationScope.Shell() {
+    var launcher by remember { mutableStateOf(false) }
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Panel",
+        layer = WindowLayer(
+            anchor = LayerAnchor.Top,
+            level = LayerLevel.Top,
+            keyboard = LayerKeyboard.None,
+            reserveSpace = true,
+            margin = 8.dp,
+        ),
+        state = rememberWindowState(size = DpSize(800.dp, 36.dp)),
+    ) {
+        Row(Modifier.fillMaxSize().background(Color(0xFF202030))) {
+            Button(onClick = { launcher = true }) { Text("Apps") }
+        }
+    }
+    if (launcher) {
+        Window(
+            onCloseRequest = { launcher = false },
+            title = "Launcher",
+            layer = WindowLayer(
+                anchor = LayerAnchor.Center,
+                level = LayerLevel.Overlay,
+                keyboard = LayerKeyboard.OnDemand,
+                closeOnEscape = true,
+            ),
+            state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
+        ) {
+            Column(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
+                Text("Type to search; Escape closes")
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/layer_window.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A panel along the top of the screen that keeps the other windows out of its 36 dp, and a launcher in the middle of it
+// that takes the keyboard as it is clicked, Escape closing it. The panel's 8 dp margin keeps it 8 dp in from the top,
+// the left and the right of the screen.
+#[kompozable]
+pub fn Shell(app: ApplicationScope) {
+    let mut launcher = remember(mutable_state_of(false));
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Panel".to_string(),
+        layer = Some(named_args!(WindowLayer(
+            anchor = LayerAnchor::Top,
+            level = LayerLevel::Top,
+            keyboard = LayerKeyboard::None,
+            reserve_space = true,
+            margin = 8.dp()
+        ))),
+        state = remember_window_state(size = DpSize(800.dp(), 36.dp())),
+        content = |_: &FrameWindowScope| {
+            Row(
+                modifier = Modifier.fill_max_size().background(Color(0xFF202030_i64)),
+                content = || {
+                    Button(on_click = launcher = true, content = { Text("Apps") });
+                },
+            );
+        },
+    );
+    if launcher {
+        Window(
+            on_close_request = launcher = false,
+            title = "Launcher".to_string(),
+            layer = Some(named_args!(WindowLayer(
+                anchor = LayerAnchor::Center,
+                level = LayerLevel::Overlay,
+                keyboard = LayerKeyboard::OnDemand,
+                close_on_escape = true
+            ))),
+            state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
+            content = |_: &FrameWindowScope| {
+                Column(
+                    modifier = Modifier.fill_max_size().background(Color::White).padding(16.dp()),
+                    content = || Text("Type to search; Escape closes"),
+                );
+            },
+        );
+    }
+}
+```
+
+Bir pencere ya katman ya da açılır pencere (popup: `Window(popup = …)`, tepsi simgesinin paneli) olabilir, ikisi birden olamaz: ikisi birlikte verilirse `Window` panik eder. İkisinden biri verilince, kaldırılınca ya da değişince pencere yeniden açılır (katmanın yönü değişince yalnızca yer değiştirir, aşağıda); odak başka yere gidince pencere kapanmaz (açılır pencerenin kapanır). Esc bir katmanı yalnızca katman bunu istiyorsa, `close_on_escape = true` (bir başlatıcınınki, bir menününkü), ve klavyeyi alıyorsa kapatır: içindeki hiçbir şey tuşu kullanmazsa `on_close_request` çalışır. Bu olmadan (varsayılan: bir panel) Esc yalnızca içeriğinindir. `focusable` olmayan bir `Window`, `keyboard` ne derse desin, katman olarak her platformda hiç klavye almaz.
+
+Kenarlıksız ve saydam bir katman (`undecorated = true, transparent = true`), `Window`'un `corner_radius`'unu ve `shadow`'unu yüzen bir pencere gibi alır: içeriği yuvarlak köşelere kırpılır, arka planının bulanıklığı onları izler, gölgesi dışında kalır ve oraya yapılan tıklamalar arkadaki pencereye gider. Katmanın kendisi `margin`'in dediği yerde durur ve yalnızca kendi kalınlığını ayırır; bağlı olduğu bir kenarda gölge `margin`'den öteye uzanmaz (ekranın tepesine yaslanmış bir panelin gölgesi yalnızca altındadır).
+
+### Nereye gider
+
+`LayerAnchor`'ın üç ad takımı vardır; Compose'un `Alignment` ve `AbsoluteAlignment`'ı iki takım kullanır:
+
+- Hiçbir yana bağlı olmayanlar: `Top` ve `Bottom` o kenar boyunca uzanır (pencerenin kenarı kesen boyutu, yani kalınlığı kendisinindir), `Center` pencerenin kendi boyutunu ortada tutar, `Fill` bütün ekrandır (macOS'ta görünür çerçevesi: menü çubuğunun altı, Dock'un yanı).
+- Göreli olanlar, yerleşim yönüyle çevrilir: `Start` ve `End`, bir metin satırının başladığı ve bittiği yan kenar boyunca uzanır; `TopStart`, `TopEnd`, `BottomStart` ve `BottomEnd` köşelerdir. Soldan sağa yazılan bir yerleşimde `Start` sol kenar, `TopEnd` sağ üst köşedir; sağdan sola yazılanda `Start` sağ kenar, `TopEnd` sol üst köşedir.
+- Fiziksel olanlar, hiç çevrilmez: `Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`. Her dilde ekranın solunda kalması gereken panel `Left` olur; okuyucuyu izleyen, örneğin bir kenar çubuğu, `Start` olur.
+
+Yön, `Window(…)` çağrısının bulunduğu yerdeki yöndür (Compose Desktop'ın penceresinin aldığı gibi): pencerenin çevresinde verilmiş bir `LocalLayoutDirection`, o yoksa sistemin dili (ya da `KOMPOZ_LAYOUT_DIRECTION`). Bir uygulamada pencerenin yönü, `Window(…)`'un çevresinde bir yön verilmedikçe uygulama kökünün yönünü (sistemin dilini) izler; `LocalConfiguration`'ın yönü, `LocalLayoutDirection` verilmiş olan yerde de sistemin yönü olarak kalır. Pencerenin içeriğinde verilen bir yön katmanı oynatmaz. Pencere açıkken yön değişirse pencere yeniden açılmadan yeni adın gösterdiği yere geçer.
+
+`margin`, katmanın bağlandığı her kenardan uygulanır. 8 dp kenar boşluklu bir üst panel, ekranın üstünden, solundan ve sağından 8 dp içeridedir; bir köşe iki kenarından o kadar içeridedir; `Fill` dördünden, `Center` hiçbirinden. `reserve_space` kenar bağlarına (`Top`, `Bottom`, `Start`, `End`, `Left`, `Right`) özgüdür: öbür pencerelerin uzak durduğu yer, pencerenin kalınlığı ile o kenardaki kenar boşluğudur (Wayland'de KompozR kalınlığı ister, kenar boşluğunu protokolün dediği gibi birleştirici ekler).
+
+### Düzey ve klavye
+
+`LayerLevel` katmanları masaüstünün kendi katmanları gibi sıralar: `Background` (duvar kâğıdı) pencerelerin simgelerinin arkasında, `Bottom` pencerelerin arkasında, `Top` (panel) pencerelerin önünde, `Overlay` (başlatıcı) her şeyin, tam ekran pencerelerin de önündedir.
+
+`LayerKeyboard` katmanın klavyeyi ne zaman aldığını söyler: `None` hiçbir zaman (yalnızca tıklanan bir panel), `OnDemand` tıklanınca (bir başlatıcının arama alanı), `Exclusive` açılırken (bir kilit ekranı). Pencere açılırken klavyeyi yalnızca `Exclusive` alır (wlr-layer-shell'i 4. sürümden eski, isteğe bağlı klavyesi olmayan bir Wayland birleştiricisinde `OnDemand` bir katman klavyenin hepsini almak yerine hiç almaz: docs/limits.md). Klavyeyi katman kapanana dek yalnızca Wayland'in `Top` ve `Overlay` katmanları tutar; onun alt katmanlarında, X11'de, Windows'ta ve macOS'ta kullanıcı başka bir pencereye tıklayarak onu alabilir. Yalnızca tıklanan bir panel `LayerKeyboard::None`'dır (varsayılan `OnDemand` ile bir tıklama tuşları ona verir; kullanılmayan bir Esc onu yalnızca `close_on_escape` ile kapatır).
+
+### Her platform ne yapar
+
+- Wayland: bir wlr-layer-shell yüzeyi; katmanı, bağları, kenar boşlukları, ayrılan bölge ve klavye etkileşimi protokoldeki gibidir (KDE Plasma, Sway, Hyprland, cosmic-comp). Çıktıyı birleştirici seçer; bir kenar boyunca uzanan boyutu da birleştiricinindir ve çıktı değişince yeniden bildirilir (çözünürlük değişince panel yeni genişliği alır). Çıktı gidince (bir monitör çıkarılınca ya da kapatılınca) birleştirici katmanı kaldırır: KompozR pencereyi birleştiricinin sonra seçtiği çıktıda, ya da bir çıktı geri gelir gelmez, içeriği korunarak yeniden açar; pencere bu yüzden hiç kapanmaz (`on_close_request` çağrılmaz). Birleştiricide layer-shell yoksa (GNOME) pencere kendi boyutunda sıradan, süssüz bir pencere olarak açılır: yer ayıramaz, öne alınmış kalamaz, bir kenara yapışamaz, ama çökmez.
+- X11: bir kenarda, yer ayırsın ayırmasın süssüz bir dock penceresi (ayırdığı yerde `_NET_WM_STRUT_PARTIAL` ile); köşedeki, `Center` ya da `Fill` olan süssüz bir yardımcı (utility) pencere. `Top` ve `Overlay` ikisi de öbürlerinin önünde, `Background` ve `Bottom` ikisi de arkasındadır. Birincil monitördedir (RandR), çalışma alanına değil bütün monitöre göre yerleşir, bu yüzden aynı kenardaki masaüstü panelinin üstüne biner; ekran değişince, boyutu yeniden istenince (pencere durumunun) ve masaüstünün ölçeği değişince (`Xft.dpi`: kenar boşluğu ve boyutu dp'dir) onu izler. İki monitörün arasındaki bir kenarda (soldakinin sağ kenarı) hiç yer ayırmaz: EWMH'nin strut'ları ekranın kenarından sayılır, orada biri komşu monitörü de alırdı (docs/limits.md).
+- Windows: `WS_EX_TOOLWINDOW` bir pencere; görev çubuğunda ve Alt+Tab'da görünmez; yer ayırdığı yerde bir AppBar'dır (`SHAppBarMessage`): çalışma alanı küçülür ve büyütülmüş bir pencere panelin kenarında durur; etkinleştirilince ve taşınınca kabuğa bildirir, giderken yerini geri verir. `Background` ve `Bottom` ikisi de `HWND_BOTTOM`'dadır; `Overlay` yalnızca en üstte (topmost) olur. Yer ayıran bir `Top` paneli tam ekran bir uygulama açıkken onun arkasına geçer; yer ayırmayan onun üstünde kalır. Klavyeyi almış bir katman kapanırken öndeki pencere olmayı (foreground) aldığı pencereye geri verir; bir `None` katmanı ne bir tıklamayla ne de Windows'ça etkinleştirilir. Birincil monitör.
+- macOS: her çalışma alanında bir pencere düzeyinde çerçevesiz bir pencere: `Top` uygulama pencerelerinin önünde ama Dock'un ve menü çubuğunun arkasında, `Overlay` onların da önünde; `Fill` ekranın görünür alanıdır. Yer ayırmaz: macOS'ta bir pencerenin öbürlerini bir kenardan uzak tutmasının yolu yoktur, bu yüzden orada `reserve_space`'in etkisi yoktur.
+
+`examples/layer-panel`, anchor, level, klavye, yer ayırma ve kenar boşluğu ortam değişkenlerinden verilen bir panel ve bir başlatıcıdır (README'si her durumu her platformda nasıl deneyeceğinizi anlatır).
+
 ## Farenin ayarları
 
 Çift tıklama, bir sürüklemenin başlaması ve metin imlecinin yanıp sönmesi, sistemin kendi uygulamalarındaki gibi sistemin ayarlarına uyar: çift dokunmanın süresi (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, `combinedClickable`'ın `onDoubleClick`'inin ve `detectTapGestures`'ın `onDoubleTap`'inin beklediği) sistemin çift tıklama süresidir, dokunma eşiği sürükleme eşiğidir. Windows `GetDoubleClickTime`'ı, sürükleme dikdörtgenini ve imlecin yanıp sönmesini okur; macOS `NSEvent.doubleClickInterval`'ı; Android ViewConfiguration'ını. Linux'ta her masaüstünün kendi yeri okunur ve değiştikçe izlenir: KDE Plasma'da kdeglobals'ın `[KDE]` grubu (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, Qt'nin KDE temasının okuduğu gibi, ayarlanmamış bir anahtar için onun varsayılanları), GNOME'da ve GTK masaüstlerinde ayarlar portalı üzerinden GSettings'in `org.gnome.desktop.peripherals.mouse`'u (`double-click`, `drag-threshold`) ve `org.gnome.desktop.interface`'i (`cursor-blink`, `cursor-blink-time`), X11'de de önce, GTK'nin okuduğu gibi XSETTINGS yöneticisinin `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` ve `Net/CursorBlinkTime`'ı. Hiçbiri bir şey söylemiyorsa çift tıklama süresi GTK'nin, GNOME'un, Qt'nin ve KDE'nin varsayılanı olan 400 ms'dir (Compose for Desktop sistem ne derse desin Android'in 300 ms'sini tutar). Webde sistemin bir değeri yoktur: Compose'un 300 ms'si.
@@ -530,7 +992,9 @@ API'si (kompoz-lifecycle'ınki: uygulamanın çağırdığı; işi `kompoz-pip` 
 20. aşamanın U2 adımından beri sistemin görünüşünden ve pencerelerinden iki parça daha çekirdekten çıktı. Duvar
 kâğıdının kendi renkleri `kompoz-wallpaper-color-scheme`'tır (`wallpaper-color-scheme` özelliği): Android'in
 WallpaperManager'ı (Gradle modülü `:kompoz-wallpaper-color-scheme`), Linux masaüstlerinin duvar kâğıdı (KDE Plasma'nın ayar dosyası, GNOME
-ailesinin ayarları) ve Windows'unki (her ekranınki), değiştikçe izlenir. Çekirdek, kütüphanenin ayarladığı
+ailesinin ayarları, Cinnamon'unki, MATE'inki ve Xfce'ninki, bir de Yurt'unki: Kilim'in `~/.config/yurt/kilim-palet.toml`
+dosyasına yazdığı palet, hiçbir resim çözülmeden; yukarıdaki "Masaüstünün kendi ayarları"na bakın) ve Windows'unki (her
+ekranınki), değiştikçe izlenir. Çekirdek, kütüphanenin ayarladığı
 `LocalWallpaperTonalPalette`'i tutar (`kompoz_ui::platform::set_wallpaper_tonal_palette`); kütüphane yoksa `None`
 kalır ve Material 3'ün `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()`'sı vurgu renginin şemalarına
 (`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), sistemin vurgu rengi de yoksa temel şemasına döner —
@@ -3613,7 +4077,9 @@ söyleyebilir: [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
 ayrı çözülmüş bir `ImageBitmap` olarak verir: bir galerinin kapağı, bir arama çubuğunun önizlemesi, bir bölümün resmi.
 Bir oynatıcının açtıklarını alır (bir yol, bir `file:` URI'si, `headers`'ıyla bir http(s) adresi; Android'de
 `content://`, `fd:N` ve `asset:///` de), milisaniye olarak zamanı ve `maxSize`'ı, uzun kenarın sınırını (öntanımlı 320):
-kare sığacak kadar küçültülür, biçimi korunur, hiç büyütülmez. Ortam okunamıyorsa ya da videosu yoksa null'dır.
+kare sığacak kadar küçültülür, biçimi korunur, hiç büyütülmez. Ortam okunamıyorsa ya da videosu yoksa null'dır. Bir
+çözücünün paniği de null verir: bir çözücüyü tökezleten bozuk bir video uygulamayı çökertmez (standart hata, URI'yi ve
+paniğin iletisini vererek uyarır: panikleyen bir çözücü yine de bildirilecek bir hatadır).
 
 `seekMode` hangi kare olduğunu söyler: `SeekMode.EXACT` (öntanımlı) duraklatılmış bir oynatıcının o zamanda gösterdiği
 karedir, öncesindeki anahtar kareden çözülür; `SeekMode.CLOSEST_SYNC` zamana en yakın anahtar karedir, yalnızca o kare

@@ -713,6 +713,7 @@ dependencies = [
  "kompoz-video",
  "kompoz-wallpaper-color-scheme",
  "kompoz-webview",
+ "kompoz-window-frame",
  "kompoz-zoomable",
  "trybuild",
 ]
@@ -1293,6 +1294,7 @@ dependencies = [
  "kompoz-test-runner",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-window-frame",
  "writeable",
 ]
 
@@ -1557,6 +1559,7 @@ dependencies = [
  "kompoz-media-effect",
  "kompoz-media-engine",
  "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-test-runner",
@@ -1826,6 +1829,7 @@ dependencies = [
  "kompoz-ui",
  "kompoz-wallpaper-color-scheme",
  "kompoz-web",
+ "kompoz-window-frame",
  "libc",
  "objc2",
  "objc2-app-kit",
@@ -2347,6 +2351,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-window-frame"
+version = "0.6.0"
+dependencies = [
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-test-runner",
+ "kompoz-ui",
+]
+
+[[package]]
 name = "kompoz-zoomable"
 version = "0.6.0"
 dependencies = [
@@ -2358,6 +2375,14 @@ dependencies = [
  "kompoz-test",
  "kompoz-test-runner",
  "kompoz-ui",
+]
+
+[[package]]
+name = "layer-panel"
+version = "0.6.0"
+dependencies = [
+ "kompoz",
+ "kompoz-platform",
 ]
 
 [[package]]
@@ -3074,6 +3099,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
  "windows-sys",
+]
+
+[[package]]
+name = "window-frame"
+version = "0.6.0"
+dependencies = [
+ "kompoz",
+ "kompoz-platform",
 ]
 
 [[package]]

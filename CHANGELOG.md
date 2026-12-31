@@ -709,6 +709,167 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Tests: archives made by GNU tar (gnu and pax formats), bsdtar (tar.gz, zip, zip64), 7-Zip and Python's zipfile
   (zip64) read and unpacked; traversal and links leaving the folder refused (fixtures and made-up headers); the
   writers' round trips, the same bytes each time, and the system's `tar` and `unzip` reading them.
+
+### A window's own frame where the desktop asks for one: `Window(ownFrame = true)`, the Yurt desktop's (stage 20)
+
+- `Window` has a new `own_frame: bool` (Kotlin: `ownFrame = true`): the window draws its own frame and title bar where
+  the session wants apps to (`XDG_CURRENT_DESKTOP`, a `:`-split list, naming `Yurt`), or wherever `KOMPOZ_OWN_FRAME=1`
+  forces it (`0` forces it off); elsewhere it is exactly what its other parameters say. Drawn, the window is
+  undecorated and transparent, rounded by 12 dp with a soft shadow (its own `cornerRadius`, `shadow`, `frameStyle`
+  where they give one), its backdrop kept; square and without a shadow maximized, without a bar full screen; resized
+  from its edges as before.
+- KompozR draws a title bar 40 dp tall above the content: no name or icon, Minimize, Maximize/Restore and Close at its
+  end (thin line glyphs; a faint overlay under the pointer, Close's a soft red; dimmed while the window isn't
+  focused), part of the window's glass (no color or divider of its own, a faint shade: black at 4%, 10% in a dark
+  theme); a thin light line along the window's edge, none maximized. Its colors are the app's theme's with nothing
+  else changed in the app: the window's outermost `MaterialTheme` tells the frame its `on_surface` and `surface`
+  (kompoz-ui's `WindowFrameTheme(content_color, background)`, for a theme of the app's own too; inner themes change
+  nothing), the system theme's where no theme tells them; a window's first frame (and a script's `shot` of it) has
+  them, and its corners and shadow, as the later ones do. A script's `shot` of a see-through window has the colors
+  drawn there (its PNG's alpha straight, not premultiplied). Its empty part drags the window, a double
+  click maximizes or restores it, the secondary button opens the compositor's window menu; Minimize and Maximize follow
+  Wayland's `xdg_toplevel.wm_capabilities`; Close calls `on_close_request`; its buttons never take the keyboard's focus
+  and are buttons with names to screen readers.
+- The window-frame library's (`kompoz-window-frame`, feature `window-frame` of `kompoz`; a KompozR library giving
+  the core its drawing as the platform starts) `WindowTitleBar(modifier, content_color, tint, content)` is that bar: placed by the content at its top
+  (in the app's theme, its items from the bar's start where the app's padding puts them, empty glass without them) it
+  is the window's bar and KompozR draws none above the content; it is nothing where the window has no frame of its
+  own. `WindowTitleBarDefaults` (`Height`, `LightTint`, `DarkTint`, `tint`, `edge_color`) holds its defaults. `LocalWindowFrame` (`WindowFrameInfo`: `is_active`,
+  `is_title_bar_shown`, `title_bar_height`, `is_maximized`, `can_minimize`, `can_maximize`,
+  `is_title_bar_placed_by_content`) tells the content what it got. `own_frame_wanted`, `own_frame_wanted_here`,
+  `own_frame_applied`, `OWN_FRAME_ENV`, `OWN_TITLE_BAR_HEIGHT`, `OWN_FRAME_CORNER_RADIUS` in kompoz-ui;
+  `WindowProperties::own_frame`; kompoz_platform's `Platform::window_capabilities` (Wayland's from the compositor).
+- The frame's drawing is the library's, not the core's: an app without it carries none of it (the Counter's
+  Android APK had grown by about 150 KB with it in the core), and its `Window(own_frame = true)` keeps the frame its
+  other parameters say, told once on the standard error where the desktop wants one.
+- The guide's part 10 has the section "The desktop's own frame: Yurt"; `examples/window-frame` shows it in Rust and
+  in Kotlin's syntax (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`); docs/limits.md says what each platform does and
+  what is still to be tried on a real compositor.
+
+### A desktop portal's windows: a foreign parent, Close alone, `application { }` running with none open (stage 20)
+
+- `ForeignParent` (kompoz-ui, in the prelude): `ForeignParent::parse(handle)` reads a portal's `parent_window`
+  (`wayland:<handle>`, `x11:<hex id>`; anything else is `None`, never an error), `handle()` and `Display` write it back.
+  `Window(foreign_parent = …)` (Kotlin: `foreignParent`) opens the window as that window's child: Wayland imports it
+  through xdg-foreign (`zxdg_importer_v2`, bound where the compositor has it) and sets it as the parent before the
+  window first shows, its `destroyed` leaving the window open and unparented; X11 sets `WM_TRANSIENT_FOR`. Another
+  windowing system's handle, no importer, a handle the compositor doesn't know: the window opens unparented, the
+  standard error saying why once. Nothing on Windows, macOS, Android and the web.
+- `Window(minimizable = false, maximizable = false)`: Close alone. KompozR's own frame and its own title bar show
+  Close only (`LocalWindowFrame`'s `can_minimize`, `can_maximize` are the window's wish and the window manager's
+  capability); X11's Motif hints take both out; Windows drops `WS_MINIMIZEBOX`, `WS_MAXIMIZEBOX` and the system
+  menu's items; macOS makes the window unminiaturizable, disables its zoom button and refuses the user's zoom. A title
+  bar's double click, and any other minimize or maximize of the user's that reaches the app, does nothing then.
+- `application { }` ends once no window is open and no effect's coroutine is running, as Compose Desktop's does: a
+  `LaunchedEffect` serving requests keeps it running with no window, and windows open and close at run time as the
+  composition has them. (Before, it ended with its last window, unless a tray icon held it.)
+- `WindowProperties::{foreign_parent, minimizable, maximizable}`; kompoz_platform's `WindowSpec` fields of the same
+  names, `Platform::set_foreign_parent`, `Platform::set_window_buttons`; the headless platform's windows record them
+  and `HeadlessShared::take_window_actions` the window actions asked.
+- Fixed: Wayland's and X11's windows besides the main one didn't forward the desktop's title-bar double-click setting
+  nor the compositor's capabilities (their own frame showed every button, a double click always maximized).
+- The guide's part 10 has the section "Dialogs over another app's window: a desktop portal" (a portal's file chooser,
+  in Rust and in Kotlin's syntax); docs/limits.md says what each platform does.
+
+### A desktop window starts in keyboard mode: no touch handles before a finger touches it (stage 20)
+
+- Every window started in `InputMode::Touch`; on Linux, Windows, macOS and the web it now starts in
+  `InputMode::Keyboard`, as Compose Desktop's (`DefaultInputModeManager`) does, Android and iOS keeping touch mode
+  (Compose Android's). A text field the app focuses with a range selected no longer shows touch selection handles
+  until the user types or moves the mouse; a finger (or a touching stylus) still puts the window in touch mode, a
+  key in keyboard mode. `InputMode::platform_start()` and `InputModeManager::new(mode)` are new; headless hosts and
+  tests start in the mode of the platform they are built for (keyboard mode on a desktop).
+
+### A decoder's panic in `load_video_thumbnail` gives `None` (stage 20)
+
+- A decoder panicking on a corrupt video in `load_video_thumbnail` (`loadVideoThumbnail`) took the app down through
+  its caller; the decoding (the background decoder on Linux, Windows, macOS, Android and the headless platform, the
+  web's loader as it is called and polled) is now guarded, the panic ending as `None` (the media can't be read) and
+  logged as a warning with the URI and the panic's message. A panic inside a callback a platform library calls from C
+  still aborts, as it can't unwind through C, and so does any panic in a `panic = "abort"` build.
+
+### The wallpaper's colors and the dark theme as the Yurt desktop's settings (stage 20)
+
+- On the Yurt desktop (`XDG_CURRENT_DESKTOP`, a `:`-split list, its case aside, naming `Yurt`) the dark theme and
+  "use the wallpaper's colors" are system settings kept by Yurt's Kilim, the same for every app. Two queries tell an
+  app to hide its own settings there: kompoz-ui's `is_dark_theme_system_setting()` (Kotlin
+  `isDarkThemeSystemSetting()`, in the prelude; `desktop_keeps_dark_theme(desktops)`, `DARK_THEME_SETTING_DESKTOPS`)
+  and kompoz-wallpaper-color-scheme's `is_wallpaper_color_system_setting()` (`isWallpaperColorSystemSetting()`;
+  `desktop_keeps_wallpaper_color(desktops)`, `WALLPAPER_COLOR_SETTING_DESKTOPS`). Both are true on Yurt as Linux's
+  Wayland or X11 platform starts, false on every other desktop and platform, the headless one included.
+- `kompoz-wallpaper-color-scheme` takes Yurt's wallpaper palette from Kilim, a KompozR app that works it out with
+  `palette_of` and writes it to `$XDG_CONFIG_HOME/yurt/kilim-palet.toml` (`linux::yurt_palette_file()`), followed by
+  the same inotify watch as the other desktops' settings (its directory too where it is made after the app started);
+  no picture is decoded on Yurt. The file is a small versioned TOML (`version = 1`) of the palette's five key colors,
+  13 tones each as `#AARRGGBB` (any other color as `0x` and its 64-bit value: the palette read is the one written
+  exactly), and where the palette comes from (`source = "wallpaper" | "default" | "chosen"`, `chosen = "#AARRGGBB"`).
+  `palette::write_palette_file(path, Option<&WallpaperPalette>)` writes it whole (a file beside it renamed over it),
+  `read_palette_file`, `palette_file_text`, `palette_from_file_text` and `PALETTE_FILE_VERSION` are the format; a file
+  not there, unreadable, of another version, malformed or saying none is no palette.
+- The Linux watch hears a settings file deleted or moved away as it hears one written (inotify's `IN_DELETE` and
+  `IN_MOVED_FROM` beside `IN_CLOSE_WRITE`, `IN_MOVED_TO` and `IN_CREATE`): Kilim's palette file or KDE's config
+  deleted is no palette within the same 300 ms as a write, not at the next 30-second look again. A settings directory
+  (Yurt's, dconf's, Xfce's and the ones on the way to it) deleted or moved away and made again is watched again, before
+  its files are read.
+- Where a palette comes from: `PaletteSource` (`Wallpaper`, `Default`: KompozR's default, Google blue's
+  `from_seed`; `Chosen(color)`: a color the user picked, `from_seed` of it), `WallpaperPalette { palette, source }`;
+  `wallpaper_palette_source()` (Kotlin `wallpaperPaletteSource()`) beside `LocalWallpaperTonalPalette`, composed again
+  as it changes, `current_wallpaper_palette()`, `WallpaperColorScheme::wallpaper_palette()` and
+  `WallpaperSource::wallpaper_palette()` (defaulted: the wallpaper's). Every palette the library takes of a wallpaper
+  itself is `Wallpaper`'s; Yurt tints its glass only with those.
+- The guide's part 10 has the section "The desktop's own settings: Yurt's dark theme and wallpaper colours", with
+  Kilim's side.
+
+### Layer windows: `Window(layer = WindowLayer(…))`, panels and launchers (stage 21)
+
+- A window can be a layer of the desktop: a panel along an edge that keeps the other windows out of its thickness, a
+  launcher in the middle, an overlay. `Window` has a new `layer: Option<WindowLayer>` (Kotlin: `layer = WindowLayer(…)`,
+  the same named type) of an `anchor` (`LayerAnchor`), a `level` (`LayerLevel`: `Background`, `Bottom`, `Top`,
+  `Overlay`), a `keyboard` (`LayerKeyboard`: `None`, `OnDemand`, `Exclusive`), `reserve_space`, a `margin` and
+  `close_on_escape` (Kotlin `closeOnEscape`). A window cannot be both a layer and a popup (`Window` panics given both);
+  given, taken away or changed, either one opens the window again. Escape, unused in a layer that takes the keyboard,
+  calls its `on_close_request` only with `close_on_escape` (a launcher's; off by default: a panel's Escape is its
+  content's). A `Window` that isn't `focusable` takes no keyboard as a layer, whatever `keyboard` says, on every
+  platform.
+- The anchors are named in three sets, as Compose's `Alignment` and `AbsoluteAlignment` are: on no side (`Top`,
+  `Bottom`, `Center`, `Fill`), relative to the layout direction (`Start`, `End`, `TopStart`, `TopEnd`, `BottomStart`,
+  `BottomEnd`: flipped right to left), and physical (`Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`,
+  `BottomRight`: never flipped). The direction is the one at the `Window(…)` call; as it changes, the window moves
+  without opening again. The `margin` applies from every edge the layer is anchored to (a top panel of 8 dp is 8 dp in
+  from the top, left and right).
+- Wayland: a wlr-layer-shell surface (a plain undecorated window where the compositor has none, GNOME's), its
+  exclusive zone the thickness (the compositor adds the margin); a layer whose output goes (the compositor's `closed`)
+  is opened again on the output the compositor picks, or as soon as one comes, its content kept and the app never
+  closed by it; before layer-shell 4 an `OnDemand` layer takes no keyboard (rather than all of it). X11: a dock window
+  on an edge (with `_NET_WM_STRUT_PARTIAL` where it reserves space, none on an edge between two monitors, which a strut
+  counted from the screen's edge would take whole), a utility window in a corner, the middle or `Fill`, placed again
+  as its size is asked anew and as `Xft.dpi` changes (its margin and size dp); Windows: a tool window, an AppBar where
+  it reserves space (telling the shell of its activations and moves, removed as it is destroyed; `Background` and
+  `Bottom` are both `HWND_BOTTOM`, `Overlay` only topmost, a reserving `Top` panel behind a full-screen app, the
+  foreground given back as a layer that took it closes, never to a `None` layer); macOS: a window level on every space
+  (`Top` above the app windows, below the Dock and the menu bar; `Overlay` above them), no space reserved. Only
+  `Exclusive` takes the keyboard as the layer opens, and only Wayland's top and overlay layers keep it until it
+  closes. The platforms' limits are in docs/limits.md; the guide's part 10 has
+  the section "Layer windows: panels and launchers". `examples/layer-panel` is a panel and a launcher, Rust and
+  Kotlin, set from the environment (README.md says how to try each case).
+- An undecorated transparent layer window takes its `cornerRadius` and `shadow` as a floating window does: its content
+  clipped, its backdrop's region rounded (Wayland's blur region, KWin's on X11, DWM's corners, macOS's effect view),
+  its shadow drawn by KompozR in room round it on Wayland, X11 and Windows (macOS's own there; DWM's with a backdrop).
+  The layer stays where its `margin` says (the compositor's margin less that room on its edges, the shadow cut to the
+  margin there), reserves its own thickness alone, and the clicks on its shadow go to what is behind it. No new
+  parameter. On Wayland the exclusive zone given is the thickness and the room on the reserved edge: the protocol's
+  zone includes the margin, and the margin given is that room less, so thickness + margin is kept as before. On X11
+  the dock's `_GTK_FRAME_EXTENTS` (the shadow's room) has not been tried on KWin or xfwm4 yet.
+- `kompoz_platform`: `WindowSpec::layer` (`LayerSpec`, `PhysicalAnchor`, `resolve_anchor`), `Platform::place_layer`,
+  `Event::ReopenRequest` (the platform's ask to open a window again on its core, its content kept: Wayland's layer
+  taken away), `LayerSpec::of_focusable` and `WindowSpec::layer_shown` (no keyboard where the window isn't focusable),
+  the headless window's `layer` and `layer_placed`, `HeadlessShared::opens`; `WindowSpec::corner_radius` and `shadow` given to a shaped layer
+  (the headless window records them).
+- Wayland, with the stylus's press (the updater branch's `Press::Tool`): a stylus pressed on a layer window (or on
+  picture-in-picture's layer surface) and its drag area asking to move or resize it keeps the press the app's — no
+  toplevel to move, the stylus not lifted for the app, picture-in-picture's own drag the pointer's alone — tested on a
+  fake compositor's layer shell (`a_stylus_press_on_a_layer_window_stays_the_apps`).
+
 ## [0.6.0] - 2026-12-29
 
 ### AppImage updates: an app's update information in its manifest, its .zsync beside its AppImage (stage 20)

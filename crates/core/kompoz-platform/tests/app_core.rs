@@ -22,10 +22,10 @@ use kompoz_lifecycle::{
     ComponentActivity, LifecycleEvent, LifecycleObserver, LifecycleOwner, LifecycleState, LocalActivity,
     PictureInPictureParamsBuilder, Rational, remember_is_in_pip_mode,
 };
-use kompoz_platform::headless::{EventQueue, HeadlessPlatform, run_core};
+use kompoz_platform::headless::{EventQueue, HeadlessPlatform, HeadlessShared, headless_windows, run_core};
 use kompoz_platform::{
-    AppConfig, AppCore, Event, GpuPriority, Metrics, MouseButton, PipChange, PipWindow, Platform, PresentThread,
-    TitleBar, WindowAction, WindowButton, WindowSpec,
+    AppConfig, AppContent, AppCore, AppWindows, Event, GpuPriority, LayerSpec, Metrics, MouseButton, PhysicalAnchor,
+    PipChange, PipWindow, Platform, PresentThread, TitleBar, WindowAction, WindowButton, WindowSpec, resolve_anchor,
 };
 use kompoz_runtime::*;
 use kompoz_ui::KompozHost;
@@ -34,10 +34,15 @@ use kompoz_ui::clipboard_watch::ClipboardChangedEffect;
 use kompoz_ui::draganddrop::{DragAndDropEvent, DragAndDropTarget, DragAndDropTransferData};
 use kompoz_ui::input::*;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
-use kompoz_ui::platform::{ImeOptions, LocalClipboard, PlatformCallbacks, TextEditState, ViewConfiguration};
+use kompoz_ui::platform::{
+    ImeOptions, LocalClipboard, LocalLayoutDirection, PlatformCallbacks, TextEditState, ViewConfiguration,
+};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::text_input::EditCommand;
-use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowPlacement};
+use kompoz_ui::window::{
+    ApplicationScope, FrameWindowScope, FullscreenEffect, LayerAnchor, LayerKeyboard, LocalWindowFullscreen, Window,
+    WindowId, WindowLayer, WindowPlacement, WindowPopup, WindowRequest, remember_window_state,
+};
 use kompoz_ui::{Alignment, Modifier};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -1923,8 +1928,879 @@ fn the_platforms_commits_go_between_the_frames() {
     assert_eq!(taken(&presents), ["not presenting", "closed"]);
 }
 
+/// An `application { }` of one `Window` titled "Layer" whose `layer` is what `layer` holds as it is composed, on the
+/// headless platform: the windows' platform and what it was given for the window.
+fn layer_app(
+    layer: &MutableState<Option<WindowLayer>>,
+) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>) {
+    layer_app_of(layer, LayerShape::default(), None)
+}
+
+/// How [`layer_app_of`]'s window is drawn: undecorated, transparent, with a shadow (and rounded by 20 dp where it is
+/// both undecorated and transparent), a popup.
+#[derive(Clone, Copy, Default)]
+struct LayerShape {
+    undecorated: bool,
+    transparent: bool,
+    shadow: bool,
+    popup: bool,
+}
+
+impl LayerShape {
+    /// Undecorated, transparent and with a shadow: a floating window's own frame.
+    const SHAPED: LayerShape = LayerShape { undecorated: true, transparent: true, shadow: true, popup: false };
+}
+
+/// [`layer_app`] with its window drawn as `shape` says, and `KOMPOZ_WINDOW_FILE` `file` where it has one.
+fn layer_app_of(
+    layer: &MutableState<Option<WindowLayer>>,
+    shape: LayerShape,
+    file: Option<&std::path::Path>,
+) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>) {
+    let layer = layer.clone();
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let layer = layer.clone();
+        let shaped = shape.undecorated && shape.transparent;
+        let shadow = shape.shadow.then(|| {
+            ShapeShadow::new(
+                Dp(12.0),
+                Dp(0.0),
+                DpOffset { x: Dp(0.0), y: Dp(4.0) },
+                Color::Black,
+                None,
+                0.5,
+                BlendMode::SrcOver,
+            )
+        });
+        kompozable_block!({
+            Window(
+                on_close_request = || {},
+                layer = layer.get(),
+                popup = shape.popup.then(WindowPopup::default),
+                undecorated = shape.undecorated,
+                transparent = shape.transparent,
+                corner_radius = Dp(if shaped { 20.0 } else { 0.0 }),
+                shadow = shadow.clone(),
+                title = "Layer".to_string(),
+                state = remember_window_state(size = DpSize(Dp(400.0), Dp(36.0))),
+                content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size().background(Color::White)),
+            );
+        });
+    }));
+    let mut platform = HeadlessPlatform::new();
+    if let Some(file) = file {
+        platform.set_option("KOMPOZ_WINDOW_FILE", file.to_str().unwrap());
+    }
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let mut windows = headless_windows(platform, &config(400.0, 300.0), &content);
+    assert!(windows.start());
+    (windows, shared, queue)
+}
+
+/// The windows' events handled, their compositions synced and their frames drawn, `n` rounds.
+fn rounds(windows: &mut AppWindows<HeadlessPlatform>, queue: &Arc<EventQueue>, n: usize) {
+    for _ in 0..n {
+        for (id, e) in queue.take() {
+            if e != Event::Wake {
+                windows.handle(id, &e);
+            }
+        }
+        windows.sync();
+        for core in windows.cores_mut() {
+            core.frame(None);
+        }
+        windows.sync();
+    }
+}
+
+/// `layer` as the platform is given it, its content laid out left to right (its anchors here are on no side).
+fn given(layer: WindowLayer) -> LayerSpec {
+    LayerSpec::resolved(&layer, LayoutDirection::Ltr)
+}
+
+/// `Window(layer = …)`: the platform is given the layer as the app asked for it.
+fn a_layer_window_reaches_the_platform() {
+    let asked = named_args!(WindowLayer(anchor = LayerAnchor::Bottom, reserve_space = true));
+    let layer = mutable_state_of(Some(asked));
+    let (mut windows, shared, queue) = layer_app(&layer);
+    rounds(&mut windows, &queue, 3);
+    let panel = shared.window_titled("Layer").expect("the layer window opened");
+    assert_eq!(panel.layer, Some(given(asked)), "the platform was given the layer");
+    assert_eq!(panel.popup, None);
+}
+
+/// A window's layer is read as it opens: given another, the window is opened again with it (and with none, as a
+/// window of its own).
+fn changing_the_layer_reopens_the_window() {
+    let first = named_args!(WindowLayer(anchor = LayerAnchor::Bottom, reserve_space = true));
+    let layer = mutable_state_of(Some(first));
+    let (mut windows, shared, queue) = layer_app(&layer);
+    rounds(&mut windows, &queue, 3);
+    assert_eq!(shared.window_titled("Layer").map(|w| w.layer), Some(Some(given(first))));
+    let second = named_args!(WindowLayer(anchor = LayerAnchor::Top));
+    layer.set(Some(second));
+    rounds(&mut windows, &queue, 4);
+    let panel = shared.window_titled("Layer").expect("the window is open again");
+    assert_eq!(panel.layer, Some(given(second)), "opened again with the new layer");
+    assert_eq!(shared.windows().len(), 1, "closed, not kept beside the new one");
+    layer.set(None);
+    rounds(&mut windows, &queue, 4);
+    assert_eq!(shared.window_titled("Layer").map(|w| w.layer), Some(None), "a window of its own again");
+}
+
+/// (stage 21) A layer window that is undecorated and transparent takes its `corner_radius` and `shadow` as a floating
+/// window of its own does (a layer is never maximized): the platform is given them, its content is clipped to its
+/// rounded corners. One that is not transparent, or decorated, gets none (its corners the content's), as a popup.
+fn a_shaped_layer_window_takes_its_corners_and_shadow() {
+    let corner = |layer: Option<WindowLayer>, shape: LayerShape| {
+        let layer = mutable_state_of(layer);
+        let (mut windows, shared, queue) = layer_app_of(&layer, shape, None);
+        rounds(&mut windows, &queue, 4);
+        let spec = shared.window_titled("Layer").expect("the window opened");
+        let (id, _) = shared.windows().into_iter().find(|(_, w)| w.title == "Layer").unwrap();
+        let core = windows.core_mut(id).expect("its core");
+        let (_, _, px) = core.read_frame(0, 0, 1, 1).expect("a frame drawn");
+        (spec.corner_radius, spec.shadow.is_some(), px[3])
+    };
+    let panel = Some(named_args!(WindowLayer(anchor = LayerAnchor::Top, reserve_space = true)));
+    // (the control: a window of its own, rounded, its corner pixel clear)
+    assert_eq!(corner(None, LayerShape::SHAPED), (Dp(20.0), true, 0), "a shaped window's corner is clipped");
+    // (a layer: the same)
+    assert_eq!(corner(Some(WindowLayer()), LayerShape::SHAPED), (Dp(20.0), true, 0), "a shaped layer");
+    assert_eq!(corner(panel, LayerShape::SHAPED), (Dp(20.0), true, 0), "a shaped top panel");
+    // (not transparent, or decorated: none, its corner pixel the content's)
+    let opaque = LayerShape { transparent: false, ..LayerShape::SHAPED };
+    assert_eq!(corner(panel, opaque), (Dp(0.0), false, 255), "an opaque layer");
+    let decorated = LayerShape { undecorated: false, ..LayerShape::SHAPED };
+    assert_eq!(corner(panel, decorated), (Dp(0.0), false, 255), "a decorated layer");
+    // (a popup: none either)
+    let popup = LayerShape { popup: true, ..LayerShape::SHAPED };
+    assert_eq!(corner(None, popup), (Dp(0.0), false, 255), "a popup");
+}
+
+/// (stage 20) `Window(own_frame = true)`, forced on by `KOMPOZ_OWN_FRAME` (as the Yurt desktop's sessions want it):
+/// the window undecorated, transparent, rounded by 12 dp with a shadow, KompozR's title bar above the content (40 dp:
+/// the content's top there), the content told; a content placing its own bar: none of KompozR's above it. Forced off:
+/// the window as its other parameters say, no bar.
+fn an_own_frame_draws_its_title_bar_above_the_content() {
+    struct Seen {
+        top: Cell<f32>,
+        shown: Cell<bool>,
+        height: Cell<Dp>,
+    }
+    let frame_of = |force: &str, places_own: bool| {
+        // SAFETY: the tests run one after another on this thread, nothing else reads the environment meanwhile.
+        unsafe { std::env::set_var("KOMPOZ_OWN_FRAME", force) };
+        let seen = Rc::new(Seen { top: Cell::new(-1.0), shown: Cell::new(false), height: Cell::new(Dp(-1.0)) });
+        let saw = seen.clone();
+        let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+            let saw = saw.clone();
+            kompozable_block!({
+                let saw = saw.clone();
+                Window(
+                    on_close_request = || {},
+                    title = "Tını".to_string(),
+                    own_frame = true,
+                    state = remember_window_state(size = DpSize(Dp(400.0), Dp(300.0))),
+                    content = move |_: &FrameWindowScope| {
+                        let saw = saw.clone();
+                        let frame = kompoz_ui::window::LocalWindowFrame.current();
+                        saw.shown.set(frame.is_title_bar_shown());
+                        saw.height.set(frame.title_bar_height());
+                        Column(
+                            modifier = Modifier.fill_max_size(),
+                            content = move || {
+                                if places_own {
+                                    kompoz_window_frame::WindowTitleBar();
+                                }
+                                let saw = saw.clone();
+                                Box(modifier = Modifier.fill_max_size().on_globally_positioned(
+                                    move |c: &kompoz_ui::layout::LayoutCoordinates| saw.top.set(c.position_in_root().y),
+                                ));
+                            },
+                        );
+                    },
+                );
+            });
+        }));
+        let platform = HeadlessPlatform::new();
+        let (shared, queue) = (platform.shared(), platform.queue());
+        let mut windows = headless_windows(platform, &config(400.0, 300.0), &content);
+        assert!(windows.start());
+        rounds(&mut windows, &queue, 4);
+        unsafe { std::env::remove_var("KOMPOZ_OWN_FRAME") };
+        let w = shared.window_titled("Tını").expect("the window opened");
+        let (id, _) = shared.windows().into_iter().find(|(_, w)| w.title == "Tını").unwrap();
+        let scale = windows.core_mut(id).expect("its core").platform().metrics().scale;
+        let [_, margin_top, ..] = windows.core_mut(id).unwrap().platform().metrics().shadow_margin;
+        let top = (seen.top.get() - margin_top as f32) / scale;
+        // The glass's edge: a hairline stroked round the window, light, following its 12 dp corners.
+        let mut canvas = kompoz_test::RecordingCanvas::new();
+        windows.core_mut(id).unwrap().host().unwrap().draw(&mut canvas);
+        let edge = canvas
+            .strokes
+            .iter()
+            .zip(&canvas.stroke_colors)
+            .zip(&canvas.stroke_corners)
+            .find(|((r, _), _)| r.width() / scale > 390.0 && r.height() / scale > 290.0)
+            .map(|((_, c), k)| {
+                assert!(c.red() > 0.8 && c.alpha() > 0.1 && c.alpha() < 0.8, "{c:?}");
+                (k.top_left / scale).round()
+            });
+        (w.undecorated, w.transparent, seen.shown.get(), seen.height.get(), top, edge)
+    };
+    // Forced on: undecorated, transparent; the bar shown and 40 dp; the content below KompozR's bar; the edge.
+    assert_eq!(frame_of("1", false), (true, true, true, Dp(40.0), 40.0, Some(12.0)), "KompozR's bar above the content");
+    // The content's own bar at its top: none of KompozR's above it (its own the same 40 dp).
+    assert_eq!(frame_of("1", true), (true, true, true, Dp(40.0), 40.0, Some(12.0)), "the content's own bar");
+    // Forced off (Yurt's too): as without the option.
+    assert_eq!(frame_of("0", false), (false, false, false, Dp(0.0), 0.0, None), "no frame of its own");
+    assert_eq!(frame_of("0", true), (false, false, false, Dp(0.0), 0.0, None), "no bar of the content's either");
+}
+
+/// `KOMPOZ_WINDOW_FILE`'s place is a window of its own's: a layer's size is its own, and its geometry isn't saved.
+fn a_layer_windows_geometry_is_not_kept_in_the_window_file() {
+    let dir = temp_dir("layer-window-file");
+    let file = dir.join("windows.txt");
+    let kept = "Layer\t10\t20\t200\t50\tfloating\n";
+    for layer in [None, Some(WindowLayer())] {
+        std::fs::write(&file, kept).unwrap();
+        let layer_state = mutable_state_of(layer);
+        let (mut windows, shared, queue) = layer_app_of(&layer_state, LayerShape::default(), Some(&file));
+        rounds(&mut windows, &queue, 3);
+        let size = shared.window_titled("Layer").expect("opened").size;
+        windows.quit();
+        drop(windows);
+        let after = std::fs::read_to_string(&file).unwrap();
+        if layer.is_none() {
+            assert_eq!(size, (200, 50), "the control: a window of its own opens where the file says");
+        } else {
+            assert_eq!(size, (400, 36), "a layer's size is the app's");
+            assert_eq!(after, kept, "a layer's geometry isn't written");
+        }
+    }
+}
+
+/// What an `application { }` of one `Window` titled "Role" has in `role_app`: its popup and layer as they are composed,
+/// its `on_close_request`s counted, the platform windows made (the first `refuse` asked for refused) counted.
+struct RoleApp {
+    layer: MutableState<Option<WindowLayer>>,
+    popup: MutableState<Option<WindowPopup>>,
+    closes: Rc<Cell<u32>>,
+    makes: Rc<Cell<u32>>,
+    /// Whether the window is `focusable` (true unless a test says).
+    focusable: MutableState<bool>,
+    /// The times its content's `remember` made its value (once while its composition lasts).
+    remembered: Rc<Cell<u32>>,
+}
+
+/// The app of [`RoleApp`] on the headless platform (`KOMPOZ_STATE_FILE` `state` where it has one), its platform
+/// refusing the first `refuse` windows.
+fn role_app(
+    state: Option<&std::path::Path>,
+    refuse: u32,
+    layer: Option<WindowLayer>,
+) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>, RoleApp) {
+    role_app_of(state, refuse, None, layer)
+}
+
+/// The same, the window a popup as `popup` says from the start.
+fn role_app_of(
+    state: Option<&std::path::Path>,
+    refuse: u32,
+    popup: Option<WindowPopup>,
+    layer: Option<WindowLayer>,
+) -> (AppWindows<HeadlessPlatform>, Rc<HeadlessShared>, Arc<EventQueue>, RoleApp) {
+    let app = RoleApp {
+        layer: mutable_state_of(layer),
+        popup: mutable_state_of(popup),
+        closes: Rc::default(),
+        makes: Rc::default(),
+        focusable: mutable_state_of(true),
+        remembered: Rc::default(),
+    };
+    let (layer, popup, closes) = (app.layer.clone(), app.popup.clone(), app.closes.clone());
+    let (focusable, remembered) = (app.focusable.clone(), app.remembered.clone());
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let (layer, popup, closes) = (layer.clone(), popup.clone(), closes.clone());
+        let (focusable, remembered) = (focusable.clone(), remembered.clone());
+        kompozable_block!({
+            Window(
+                on_close_request = move || closes.set(closes.get() + 1),
+                layer = layer.get(),
+                popup = popup.get(),
+                focusable = focusable.get(),
+                title = "Role".to_string(),
+                state = remember_window_state(size = DpSize(Dp(400.0), Dp(36.0))),
+                content = |_: &FrameWindowScope| {
+                    let remembered = remembered.clone();
+                    remember(move || remembered.set(remembered.get() + 1));
+                    Box(modifier = Modifier.fill_max_size().background(Color::White))
+                },
+            );
+        });
+    }));
+    let mut platform = HeadlessPlatform::new();
+    if let Some(state) = state {
+        platform.set_option("KOMPOZ_STATE_FILE", state.to_str().unwrap());
+    }
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let base = platform.for_window(WindowId::MAIN);
+    let core = content.core(platform.for_window(WindowId::APPLICATION), &config(400.0, 300.0));
+    let (asked, makes) = (Cell::new(0), app.makes.clone());
+    let make = move |r: &WindowRequest| {
+        asked.set(asked.get() + 1);
+        if asked.get() <= refuse {
+            return None;
+        }
+        makes.set(makes.get() + 1);
+        Some(base.for_window(r.id()))
+    };
+    let mut windows = AppWindows::new(core, Box::new(make));
+    assert!(windows.start());
+    (windows, shared, queue, app)
+}
+
+/// A popup alone opens as a popup (no layer), a layer alone as a layer (no popup): each the role it asks, on the
+/// platform (the control for `Window`'s panic given both, kompoz-ui's `a_window_cant_be_both_a_popup_and_a_layer`).
+fn a_popup_alone_and_a_layer_alone_open_as_they_ask() {
+    let popup = WindowPopup::default();
+    let (mut windows, shared, queue, app) = role_app_of(None, 0, Some(popup), None);
+    rounds(&mut windows, &queue, 3);
+    let opened = shared.window_titled("Role").expect("the popup opened");
+    assert_eq!((opened.popup, opened.layer), (Some(popup), None), "a popup, not a layer");
+    assert_eq!(app.makes.get(), 1);
+    let layer = named_args!(WindowLayer(anchor = LayerAnchor::Bottom, keyboard = LayerKeyboard::None));
+    let (mut windows, shared, queue, app) = role_app_of(None, 0, None, Some(layer));
+    rounds(&mut windows, &queue, 3);
+    let opened = shared.window_titled("Role").expect("the layer opened");
+    assert_eq!((opened.popup, opened.layer), (None, Some(given(layer))), "a layer, not a popup");
+    assert_eq!(app.makes.get(), 1);
+}
+
+/// A popup given or taken away, a layer given, taken away or changed: the window is opened again as it says (one
+/// rule for the roles), and that is not the app quitting (nothing a quit does is done: its state file isn't written).
+fn a_changed_role_opens_the_window_again_not_ending_it() {
+    let dir = temp_dir("role-reopen");
+    let state = dir.join("state");
+    let (mut windows, shared, queue, app) = role_app(Some(&state), 0, None);
+    rounds(&mut windows, &queue, 3);
+    let seen = || shared.window_titled("Role").map(|w| (w.popup, w.layer));
+    assert_eq!((seen(), app.makes.get()), (Some((None, None)), 1));
+    let popup = WindowPopup::default();
+    let layer = named_args!(WindowLayer(anchor = LayerAnchor::Bottom));
+    let steps: [(Option<WindowPopup>, Option<WindowLayer>); 5] =
+        [(Some(popup), None), (None, None), (None, Some(layer)), (None, Some(WindowLayer())), (Some(popup), None)];
+    for (i, (p, l)) in steps.into_iter().enumerate() {
+        app.layer.set(l);
+        app.popup.set(p);
+        rounds(&mut windows, &queue, 4);
+        assert_eq!(seen(), Some((p, l.map(given))), "step {i}: the platform was given the role");
+        assert_eq!(app.makes.get(), 2 + i as u32, "step {i}: opened again once");
+        assert!(!windows.quitting(), "step {i}: the app goes on");
+        assert!(!state.exists(), "step {i}: no state written, as a quit does");
+    }
+    // The same role given again leaves it be.
+    app.popup.set(Some(popup));
+    rounds(&mut windows, &queue, 3);
+    assert_eq!(app.makes.get(), 6);
+    // (the control: the app's end writes it)
+    windows.quit();
+    assert!(state.exists(), "a quit writes the state");
+}
+
+/// A window that couldn't be opened is tried again as its request changes (its role), not before.
+fn a_changed_request_is_tried_again_where_the_window_couldnt_be_opened() {
+    let (mut windows, shared, queue, app) = role_app(None, 1, Some(WindowLayer()));
+    rounds(&mut windows, &queue, 4);
+    assert!(shared.window_titled("Role").is_none(), "the first opening was refused");
+    rounds(&mut windows, &queue, 4);
+    assert!(shared.window_titled("Role").is_none(), "nothing changed: not tried again");
+    assert_eq!(app.makes.get(), 0);
+    app.layer.set(Some(named_args!(WindowLayer(anchor = LayerAnchor::Bottom))));
+    rounds(&mut windows, &queue, 4);
+    let opened = shared.window_titled("Role").expect("the changed request was tried again");
+    assert_eq!(opened.layer.map(|l| l.anchor), Some(PhysicalAnchor::Bottom));
+    assert_eq!(app.makes.get(), 1);
+}
+
+/// The Escape key pressed in window `id` (down and up).
+fn escape(queue: &Arc<EventQueue>, id: WindowId) {
+    for down in [true, false] {
+        let (key, code_point, modifiers, time) = (Key::Escape, 0, KeyModifiers::None, 0);
+        queue.post_to(
+            id,
+            match down {
+                true => Event::KeyDown { key, code_point, modifiers, time, from_soft_keyboard: false },
+                false => Event::KeyUp { key, code_point, modifiers, time, from_soft_keyboard: false },
+            },
+        );
+    }
+}
+
+/// Escape its content leaves unused closes a layer that asked for it (`close_on_escape`: a launcher's) and takes the
+/// keyboard (`on_close_request`), as a popup's; one that never has it (`LayerKeyboard::None`) isn't asked to, nor is
+/// one that didn't ask (the default: a panel's, which Escape in its content never closes); the focus gone elsewhere
+/// closes no layer.
+fn escape_closes_a_layer_that_asks_for_it_and_takes_the_keyboard() {
+    let cases = [
+        (LayerKeyboard::OnDemand, true, 1),
+        (LayerKeyboard::Exclusive, true, 1),
+        (LayerKeyboard::None, true, 0),
+        (LayerKeyboard::OnDemand, false, 0),
+        (LayerKeyboard::Exclusive, false, 0),
+    ];
+    for (keyboard, close_on_escape, closes) in cases {
+        let layer = named_args!(WindowLayer(keyboard = keyboard, close_on_escape = close_on_escape));
+        let (mut windows, shared, queue, app) = role_app(None, 0, Some(layer));
+        rounds(&mut windows, &queue, 3);
+        let (id, _) = shared.windows().into_iter().find(|(_, w)| w.title == "Role").expect("opened");
+        queue.post_to(id, Event::FocusLost);
+        rounds(&mut windows, &queue, 2);
+        assert_eq!(app.closes.get(), 0, "{keyboard:?}: the focus lost closes a popup only");
+        escape(&queue, id);
+        rounds(&mut windows, &queue, 3);
+        assert_eq!(app.closes.get(), closes, "{keyboard:?}, close_on_escape {close_on_escape}");
+    }
+}
+
+/// (stage 21) A `Window` that isn't focusable takes no keyboard as a layer whatever its layer asks: the platform is
+/// given `LayerKeyboard::None` (on every platform alike), and Escape doesn't close it even where it asked for that.
+fn a_layer_that_isnt_focusable_takes_no_keyboard() {
+    for keyboard in [LayerKeyboard::OnDemand, LayerKeyboard::Exclusive, LayerKeyboard::None] {
+        let layer = named_args!(WindowLayer(keyboard = keyboard, close_on_escape = true));
+        let (mut windows, shared, queue, app) = role_app(None, 0, Some(layer));
+        app.focusable.set(false);
+        rounds(&mut windows, &queue, 3);
+        let (id, opened) = shared.windows().into_iter().find(|(_, w)| w.title == "Role").expect("opened");
+        assert_eq!(opened.layer.map(|l| l.keyboard), Some(LayerKeyboard::None), "{keyboard:?}");
+        escape(&queue, id);
+        rounds(&mut windows, &queue, 3);
+        assert_eq!(app.closes.get(), 0, "{keyboard:?}: no keyboard, nothing closed by a key");
+    }
+    // (focusable: the layer's own keyboard)
+    let (mut windows, shared, queue, _app) =
+        role_app(None, 0, Some(named_args!(WindowLayer(keyboard = LayerKeyboard::Exclusive))));
+    rounds(&mut windows, &queue, 3);
+    let opened = shared.window_titled("Role").expect("opened");
+    assert_eq!(opened.layer.map(|l| l.keyboard), Some(LayerKeyboard::Exclusive));
+}
+
+/// (stage 21) The platform's `ReopenRequest` (a Wayland layer whose output went: its surface taken away by the
+/// compositor) opens the window again as it is, its composition kept (its content's `remember` not made again),
+/// nothing closed: no `on_close_request`, the app going on.
+fn a_reopen_request_opens_the_window_again_its_content_kept() {
+    let (mut windows, shared, queue, app) = role_app(None, 0, Some(named_args!(WindowLayer(reserve_space = true))));
+    rounds(&mut windows, &queue, 3);
+    let (id, opened) = shared.windows().into_iter().find(|(_, w)| w.title == "Role").expect("opened");
+    assert_eq!((shared.opens(id), app.remembered.get()), (1, 1));
+    queue.post_to(id, Event::ReopenRequest);
+    rounds(&mut windows, &queue, 3);
+    let again = shared.window_titled("Role").expect("open again");
+    assert_eq!(shared.opens(id), 2, "the platform window opened again");
+    assert_eq!(again.layer, opened.layer, "as it was");
+    assert_eq!(app.remembered.get(), 1, "its composition kept");
+    assert_eq!((app.closes.get(), app.makes.get()), (0, 1), "nothing closed, the same core");
+    assert!(!windows.quitting(), "the app goes on");
+}
+
+/// A layer's relative anchors (`Start`, `End` and the corners named by them) follow its content's layout direction:
+/// `Start` is the left in a left-to-right layout, the right in a right-to-left one. The physical ones (`Left`,
+/// `TopRight` …) and those on no side (`Top`, `Bottom`, `Center`, `Fill`) are the same in both.
+fn relative_anchors_follow_the_layout_direction() {
+    use LayoutDirection::{Ltr, Rtl};
+    assert_eq!(resolve_anchor(LayerAnchor::TopStart, Ltr), PhysicalAnchor::TopLeft);
+    assert_eq!(resolve_anchor(LayerAnchor::End, Ltr), PhysicalAnchor::Right);
+    assert_eq!(resolve_anchor(LayerAnchor::TopStart, Rtl), PhysicalAnchor::TopRight);
+    assert_eq!(resolve_anchor(LayerAnchor::Start, Rtl), PhysicalAnchor::Right);
+    assert_eq!(resolve_anchor(LayerAnchor::BottomEnd, Rtl), PhysicalAnchor::BottomLeft);
+    // Every relative anchor, in both directions.
+    let relative = [
+        (LayerAnchor::Start, PhysicalAnchor::Left, PhysicalAnchor::Right),
+        (LayerAnchor::End, PhysicalAnchor::Right, PhysicalAnchor::Left),
+        (LayerAnchor::TopStart, PhysicalAnchor::TopLeft, PhysicalAnchor::TopRight),
+        (LayerAnchor::TopEnd, PhysicalAnchor::TopRight, PhysicalAnchor::TopLeft),
+        (LayerAnchor::BottomStart, PhysicalAnchor::BottomLeft, PhysicalAnchor::BottomRight),
+        (LayerAnchor::BottomEnd, PhysicalAnchor::BottomRight, PhysicalAnchor::BottomLeft),
+    ];
+    for (anchor, ltr, rtl) in relative {
+        assert_eq!((resolve_anchor(anchor, Ltr), resolve_anchor(anchor, Rtl)), (ltr, rtl), "{anchor:?}");
+    }
+    // The physical ones and those on no side: never flipped.
+    let fixed = [
+        (LayerAnchor::Top, PhysicalAnchor::Top),
+        (LayerAnchor::Bottom, PhysicalAnchor::Bottom),
+        (LayerAnchor::Center, PhysicalAnchor::Center),
+        (LayerAnchor::Fill, PhysicalAnchor::Fill),
+        (LayerAnchor::Left, PhysicalAnchor::Left),
+        (LayerAnchor::Right, PhysicalAnchor::Right),
+        (LayerAnchor::TopLeft, PhysicalAnchor::TopLeft),
+        (LayerAnchor::TopRight, PhysicalAnchor::TopRight),
+        (LayerAnchor::BottomLeft, PhysicalAnchor::BottomLeft),
+        (LayerAnchor::BottomRight, PhysicalAnchor::BottomRight),
+    ];
+    for (anchor, physical) in fixed {
+        assert_eq!((resolve_anchor(anchor, Ltr), resolve_anchor(anchor, Rtl)), (physical, physical), "{anchor:?}");
+    }
+}
+
+/// The platform sees a layer's anchor resolved by its content's layout direction: a `TopStart` layer whose content is
+/// laid out right to left is at the top right (and, the control, at the top left left to right).
+fn a_layer_reaches_the_platform_resolved() {
+    for (direction, expected) in [("rtl", PhysicalAnchor::TopRight), ("ltr", PhysicalAnchor::TopLeft)] {
+        let layer = named_args!(WindowLayer(anchor = LayerAnchor::TopStart, margin = Dp(8.0)));
+        let (mut windows, shared, queue, _app) = role_app(None, 0, Some(layer));
+        // (The system's direction, told to the app too: its root provides it around `Window(…)`, as Compose's
+        // `application` provides the locale's.)
+        shared.set_option("KOMPOZ_LAYOUT_DIRECTION", direction);
+        queue.post_to(windows.app_id(), Event::MetricsChanged);
+        rounds(&mut windows, &queue, 3);
+        let given = shared.window_titled("Role").expect("opened").layer.expect("as a layer");
+        assert_eq!(given.anchor, expected, "{direction}");
+        assert_eq!(given.margin, Dp(8.0), "{direction}: the rest as the app asked");
+    }
+}
+
+/// The layout direction changing while a layer is open moves it, the window kept (not opened again: it is no new
+/// role): the platform is asked once to place it again at the anchor the new direction resolves to.
+fn a_direction_change_moves_the_layer_without_reopening() {
+    let layer = named_args!(WindowLayer(anchor = LayerAnchor::Start, reserve_space = true));
+    let (mut windows, shared, queue, app) = role_app(None, 0, Some(layer));
+    shared.set_option("KOMPOZ_LAYOUT_DIRECTION", "ltr");
+    rounds(&mut windows, &queue, 3);
+    let (id, opened) = shared.windows().into_iter().find(|(_, w)| w.title == "Role").expect("opened");
+    assert_eq!(opened.layer.map(|l| l.anchor), Some(PhysicalAnchor::Left));
+    assert_eq!((opened.layer_placed, app.makes.get()), (0, 1));
+    // (A change of the system's: every window told, the app's composition too, as the platforms route it.)
+    shared.set_option("KOMPOZ_LAYOUT_DIRECTION", "rtl");
+    queue.post_to(windows.app_id(), Event::MetricsChanged);
+    queue.post_to(id, Event::MetricsChanged);
+    rounds(&mut windows, &queue, 3);
+    let now = shared.windows();
+    assert_eq!(now.keys().copied().collect::<Vec<_>>(), [id], "the same window, alone");
+    let moved = &now[&id];
+    assert_eq!(moved.layer.map(|l| l.anchor), Some(PhysicalAnchor::Right), "placed at the new direction's start");
+    assert_eq!(moved.layer_placed, 1, "placed again once");
+    assert_eq!(app.makes.get(), 1, "not opened again");
+    // Nothing changed: not placed again.
+    rounds(&mut windows, &queue, 3);
+    assert_eq!(shared.windows()[&id].layer_placed, 1);
+    // And back.
+    shared.set_option("KOMPOZ_LAYOUT_DIRECTION", "ltr");
+    queue.post_to(windows.app_id(), Event::MetricsChanged);
+    queue.post_to(id, Event::MetricsChanged);
+    rounds(&mut windows, &queue, 3);
+    let back = &shared.windows()[&id];
+    assert_eq!((back.layer.map(|l| l.anchor), back.layer_placed, app.makes.get()), (Some(PhysicalAnchor::Left), 2, 1));
+}
+
+/// A `TopStart` layer window "Dir" whose `Window(…)` is wrapped in a `LocalLayoutDirection` provider of `provided`'s
+/// value (none: not wrapped), its content noting the direction it sees; on the headless platform, its system direction
+/// `system` (`KOMPOZ_LAYOUT_DIRECTION`). The app windows, the platform, its queue, the provided value's state, the
+/// direction the content saw last and how many platform windows were made.
+#[allow(clippy::type_complexity)]
+fn direction_app(
+    provided: Option<LayoutDirection>,
+    system: &str,
+) -> (
+    AppWindows<HeadlessPlatform>,
+    Rc<HeadlessShared>,
+    Arc<EventQueue>,
+    MutableState<LayoutDirection>,
+    Rc<Cell<Option<LayoutDirection>>>,
+    Rc<Cell<u32>>,
+) {
+    let wrapped = provided.is_some();
+    let direction = mutable_state_of(provided.unwrap_or(LayoutDirection::Ltr));
+    let seen: Rc<Cell<Option<LayoutDirection>>> = Rc::default();
+    let (given, noted) = (direction.clone(), seen.clone());
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let (given, noted) = (given.clone(), noted.clone());
+        kompozable_block!({
+            let window = move || {
+                let noted = noted.clone();
+                Window(
+                    on_close_request = || {},
+                    layer = Some(named_args!(WindowLayer(anchor = LayerAnchor::TopStart))),
+                    title = "Dir".to_string(),
+                    state = remember_window_state(size = DpSize(Dp(200.0), Dp(36.0))),
+                    content = move |_: &FrameWindowScope| {
+                        noted.set(Some(LocalLayoutDirection.current()));
+                        Box(modifier = Modifier.fill_max_size().background(Color::White));
+                    },
+                );
+            };
+            if wrapped {
+                KompozitionLocalProvider(&[LocalLayoutDirection.provides(given.get())], window);
+            } else {
+                window();
+            }
+        });
+    }));
+    let mut platform = HeadlessPlatform::new();
+    platform.set_option("KOMPOZ_LAYOUT_DIRECTION", system);
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let base = platform.for_window(WindowId::MAIN);
+    let core = content.core(platform.for_window(WindowId::APPLICATION), &config(400.0, 300.0));
+    let makes: Rc<Cell<u32>> = Rc::default();
+    let made = makes.clone();
+    let make = move |r: &WindowRequest| {
+        made.set(made.get() + 1);
+        Some(base.for_window(r.id()))
+    };
+    let mut windows = AppWindows::new(core, Box::new(make));
+    assert!(windows.start());
+    rounds(&mut windows, &queue, 3);
+    (windows, shared, queue, direction, seen, makes)
+}
+
+/// No `LocalLayoutDirection` provided around `Window(…)`: the window's content and its layer's anchor follow the
+/// system's direction (`KOMPOZ_LAYOUT_DIRECTION` here), as Compose Desktop's window falls back to the locale.
+fn without_a_provider_the_window_follows_the_system_direction() {
+    use LayoutDirection::{Ltr, Rtl};
+    for (system, direction, anchor) in [("ltr", Ltr, PhysicalAnchor::TopLeft), ("rtl", Rtl, PhysicalAnchor::TopRight)] {
+        let (_windows, shared, _queue, _given, seen, makes) = direction_app(None, system);
+        let opened = shared.window_titled("Dir").expect("opened");
+        assert_eq!(seen.get(), Some(direction), "{system}: the content's");
+        assert_eq!(opened.layer.map(|l| l.anchor), Some(anchor), "{system}: the anchor's");
+        assert_eq!(makes.get(), 1);
+    }
+}
+
+/// A `LocalLayoutDirection` provided around `Window(…)` reaches the window (Compose Desktop's `Window` reads it at the
+/// call and sets its window's orientation from it): wrapped in `Rtl` on a left-to-right system, its content is laid out
+/// right to left and a `TopStart` layer is at the top right; wrapped in `Ltr` on a right-to-left one, the reverse.
+fn a_direction_provided_around_the_window_reaches_it() {
+    use LayoutDirection::{Ltr, Rtl};
+    for (system, provided, anchor) in [("ltr", Rtl, PhysicalAnchor::TopRight), ("rtl", Ltr, PhysicalAnchor::TopLeft)] {
+        let (_windows, shared, _queue, _given, seen, _makes) = direction_app(Some(provided), system);
+        let opened = shared.window_titled("Dir").expect("opened");
+        assert_eq!(seen.get(), Some(provided), "{system}: the content sees the provided direction");
+        assert_eq!(opened.layer.map(|l| l.anchor), Some(anchor), "{system}: the anchor resolved by it");
+    }
+}
+
+/// The direction provided around `Window(…)` changing while the window is open: its content is composed again in the
+/// new one and the layer is placed again at the anchor it names, the window kept (the same one, not made again).
+fn a_provided_direction_change_moves_the_layer_without_reopening() {
+    use LayoutDirection::{Ltr, Rtl};
+    let (mut windows, shared, queue, given, seen, makes) = direction_app(Some(Ltr), "ltr");
+    let (id, opened) = shared.windows().into_iter().find(|(_, w)| w.title == "Dir").expect("opened");
+    assert_eq!((seen.get(), opened.layer.map(|l| l.anchor)), (Some(Ltr), Some(PhysicalAnchor::TopLeft)));
+    assert_eq!((opened.layer_placed, makes.get()), (0, 1));
+    given.set(Rtl);
+    rounds(&mut windows, &queue, 3);
+    let now = shared.windows();
+    assert_eq!(now.keys().copied().collect::<Vec<_>>(), [id], "the same window, alone");
+    let moved = &now[&id];
+    assert_eq!(seen.get(), Some(Rtl), "the content composed again in the new direction");
+    assert_eq!(moved.layer.map(|l| l.anchor), Some(PhysicalAnchor::TopRight), "placed at the new direction's start");
+    assert_eq!((moved.layer_placed, makes.get()), (1, 1), "placed again once, not opened again");
+    // Nothing changed: not placed again.
+    rounds(&mut windows, &queue, 3);
+    assert_eq!(shared.windows()[&id].layer_placed, 1);
+    // And back.
+    given.set(Ltr);
+    rounds(&mut windows, &queue, 3);
+    let back = &shared.windows()[&id];
+    assert_eq!(seen.get(), Some(Ltr));
+    assert_eq!((back.layer.map(|l| l.anchor), back.layer_placed, makes.get()), (Some(PhysicalAnchor::TopLeft), 2, 1));
+}
+
+/// The system's direction changing (a language, `KOMPOZ_LAYOUT_DIRECTION` here, told the app and its windows) with no
+/// provider around `Window(…)`: the window's content is composed again in the new direction (what it reads of
+/// `LocalLayoutDirection`), and its layer placed again at the anchor that names, the window kept.
+fn a_system_direction_change_reaches_the_windows_content() {
+    use LayoutDirection::{Ltr, Rtl};
+    let (mut windows, shared, queue, _given, seen, makes) = direction_app(None, "ltr");
+    let (id, opened) = shared.windows().into_iter().find(|(_, w)| w.title == "Dir").expect("opened");
+    assert_eq!((seen.get(), opened.layer.map(|l| l.anchor)), (Some(Ltr), Some(PhysicalAnchor::TopLeft)));
+    for (system, direction, anchor, placed) in
+        [("rtl", Rtl, PhysicalAnchor::TopRight, 1), ("ltr", Ltr, PhysicalAnchor::TopLeft, 2)]
+    {
+        // (as the platforms route a language change: the app's composition and every window told)
+        shared.set_option("KOMPOZ_LAYOUT_DIRECTION", system);
+        queue.post_to(windows.app_id(), Event::MetricsChanged);
+        queue.post_to(id, Event::MetricsChanged);
+        rounds(&mut windows, &queue, 3);
+        assert_eq!(seen.get(), Some(direction), "{system}: the content sees the system's new direction");
+        let now = &shared.windows()[&id];
+        assert_eq!(now.layer.map(|l| l.anchor), Some(anchor), "{system}: the anchor follows it");
+        assert_eq!((now.layer_placed, makes.get()), (placed, 1), "{system}: placed again, the same window");
+    }
+}
+
+/// (stage 20) An own frame's title bar in the app's theme's colors from the window's first frame on, in a script's
+/// shot as on the screen: the window's outermost theme tells the frame its colors (kompoz-ui's `WindowFrameTheme`,
+/// as kompoz-material3's `MaterialTheme` does) as the content composes, and the bar above it — composed before it —
+/// takes them within the same frame (the host composes again while a pass wrote state). The shot's first frame and a
+/// later one are the same picture: the bar's dark theme's shade (`DarkTint`, black at 10%: see-through, the glass —
+/// what the compositor shows behind it isn't the window's) and its glyphs in the theme's light content color, with
+/// their own colors (a PNG's alpha is straight); without a theme, the system theme's (the headless one's light).
+fn an_own_frame_s_first_shot_has_the_theme_s_bar() {
+    let shots = |themed: bool| {
+        let dir = temp_dir(if themed { "own-frame-themed" } else { "own-frame-unthemed" });
+        let (first, later) = (dir.join("first.png"), dir.join("later.png"));
+        // SAFETY: the tests run one after another on this thread, nothing else reads the environment meanwhile.
+        unsafe { std::env::set_var("KOMPOZ_OWN_FRAME", "1") };
+        let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+            kompozable_block!({
+                Window(
+                    on_close_request = || {},
+                    title = "Gece".to_string(),
+                    own_frame = true,
+                    state = remember_window_state(size = DpSize(Dp(240.0), Dp(120.0))),
+                    content = move |_: &FrameWindowScope| {
+                        // (Material 3's dark scheme's on_surface and surface, as its MaterialTheme tells them)
+                        if themed {
+                            kompoz_ui::window::WindowFrameTheme(
+                                Color::from_argb(0xFFE6E0E9),
+                                Color::from_argb(0xFF141218),
+                            );
+                        }
+                        Box(modifier = Modifier.fill_max_size().background(Color::from_argb(0xFF141218)));
+                    },
+                );
+            });
+        }));
+        let mut platform = HeadlessPlatform::new();
+        let script = format!("@Gece: shot {};wait 10;@Gece: shot {};wait 2;quit", first.display(), later.display());
+        platform.set_option("KOMPOZ_SCRIPT", &script);
+        let queue = platform.queue();
+        let mut windows = headless_windows(platform, &config(240.0, 120.0), &content);
+        assert!(windows.start());
+        kompoz_platform::headless::run_windows(&mut windows, &queue);
+        unsafe { std::env::remove_var("KOMPOZ_OWN_FRAME") };
+        drop(windows);
+        let (first, later) = (picture(&first), picture(&later));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(first.pixels() == later.pixels(), "the first frame is the later frames' (themed: {themed})");
+        first
+    };
+    let at = |img: &ImageBitmap, x: usize, y: usize| -> [u8; 4] {
+        img.pixels()[(y * img.width() as usize + x) * 4..][..4].try_into().unwrap()
+    };
+    // (the bar 40 dp at the window's top, its buttons at its end; the content below it)
+    let dark = shots(true);
+    let (w, h) = (dark.width() as usize, dark.height() as usize);
+    let k = h as f32 / 120.0;
+    let bar = (40.0 * k) as usize;
+    assert_eq!(at(&dark, w / 4, bar / 2), [0, 0, 0, 26], "the dark theme's shade, see-through");
+    assert_eq!(at(&dark, w / 4, bar + (h - bar) / 2), [0x14, 0x12, 0x18, 255], "the content");
+    let glyphs: Vec<[u8; 4]> = (w / 2..w)
+        .flat_map(|x| (0..bar).map(move |y| (x, y)))
+        .map(|(x, y)| at(&dark, x, y))
+        .filter(|p| p[3] > 128)
+        .collect();
+    assert!(!glyphs.is_empty(), "the buttons' glyphs are drawn");
+    assert!(glyphs.iter().all(|p| p[..3].iter().all(|&c| c > 200)), "in the theme's light content color: {glyphs:?}");
+    // Without a theme: the system theme's (the headless platform's light one: its light shade).
+    let light = shots(false);
+    assert_eq!(at(&light, w / 4, bar / 2), [0, 0, 0, 10], "the light shade");
+}
+
+/// (stage 20) A dialog's Close alone (`Window(minimizable = false, maximizable = false)`) in its own frame: the
+/// platform given it as the window opens, the frame's bar told it has neither button (`LocalWindowFrame`), its double
+/// click (a maximize, as the desktop says here) and a Minimize asked of it going nowhere, its Close through; the
+/// window's buttons back while it is open: the platform told, the bar's double click maximizing again.
+fn a_dialog_shows_close_alone_and_is_never_maximized_from_its_bar() {
+    use kompoz_ui::window::WindowAction as A;
+    // SAFETY: the tests run one after another on this thread, nothing else reads the environment meanwhile.
+    unsafe { std::env::set_var("KOMPOZ_OWN_FRAME", "1") };
+    let dialog = mutable_state_of(true);
+    let buttons = Rc::new(Cell::new((true, true)));
+    let (d, b) = (dialog.clone(), buttons.clone());
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let (d, b) = (d.clone(), b.clone());
+        kompozable_block!({
+            let b = b.clone();
+            Window(
+                on_close_request = || {},
+                title = "Diyalog".to_string(),
+                own_frame = true,
+                minimizable = !d.get(),
+                maximizable = !d.get(),
+                state = remember_window_state(size = DpSize(Dp(240.0), Dp(120.0))),
+                content = move |_: &FrameWindowScope| {
+                    let frame = kompoz_ui::window::LocalWindowFrame.current();
+                    b.set((frame.can_minimize(), frame.can_maximize()));
+                },
+            );
+        });
+    }));
+    let platform = HeadlessPlatform::new();
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let mut windows = headless_windows(platform, &config(240.0, 120.0), &content);
+    assert!(windows.start());
+    rounds(&mut windows, &queue, 4);
+    let (id, w) = shared.windows().into_iter().find(|(_, w)| w.title == "Diyalog").expect("the dialog opened");
+    assert_eq!((w.minimizable, w.maximizable), (false, false), "the platform given it as it opened");
+    assert_eq!(buttons.get(), (false, false), "the bar: Close alone");
+    let core = windows.core_mut(id).expect("its core");
+    for action in [A::CaptionDoubleClick, A::ToggleMaximize, A::Minimize, A::Close] {
+        core.window_action(action, Offset::Zero);
+    }
+    assert_eq!(shared.take_window_actions(), [(id, A::Close)], "nothing minimized or maximized from its bar");
+    dialog.set(false);
+    rounds(&mut windows, &queue, 4);
+    let w = shared.window_titled("Diyalog").expect("still open");
+    assert_eq!((w.minimizable, w.maximizable), (true, true), "the platform told");
+    assert_eq!(buttons.get(), (true, true), "the bar's buttons back");
+    windows.core_mut(id).expect("its core").window_action(A::CaptionDoubleClick, Offset::Zero);
+    assert_eq!(shared.take_window_actions(), [(id, A::ToggleMaximize)], "its double click maximizing");
+    unsafe { std::env::remove_var("KOMPOZ_OWN_FRAME") };
+    drop(windows);
+}
+
+/// (stage 20) A `Window`'s foreign parent (`ForeignParent::parse` of a portal's `parent_window`) reaches the platform
+/// as the window opens and as it changes; an empty or malformed one, or a popup's, is none.
+fn a_foreign_parent_reaches_the_platform() {
+    use kompoz_ui::window::{ForeignParent, WindowPopup};
+    let parent = mutable_state_of("wayland:abc-123".to_string());
+    let p = parent.clone();
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let p = p.clone();
+        kompozable_block!({
+            Window(
+                on_close_request = || {},
+                title = "Seç".to_string(),
+                foreign_parent = ForeignParent::parse(&p.get()),
+                content = |_: &FrameWindowScope| {},
+            );
+            Window(
+                on_close_request = || {},
+                title = "Panel".to_string(),
+                popup = Some(WindowPopup()),
+                foreign_parent = ForeignParent::parse("x11:2a"),
+                content = |_: &FrameWindowScope| {},
+            );
+        });
+    }));
+    let platform = HeadlessPlatform::new();
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let mut windows = headless_windows(platform, &config(240.0, 120.0), &content);
+    assert!(windows.start());
+    rounds(&mut windows, &queue, 4);
+    let of = |title: &str| shared.window_titled(title).expect("open").foreign_parent;
+    assert_eq!(of("Seç"), Some(ForeignParent::Wayland("abc-123".into())), "as it opened");
+    assert_eq!(of("Panel"), None, "a popup has none");
+    for (given, want) in [
+        ("x11:4a0000b", Some(ForeignParent::X11(0x4a0000b))),
+        ("", None),
+        ("x11:nope", None),
+        ("wayland:def", Some(ForeignParent::Wayland("def".into()))),
+    ] {
+        parent.set(given.to_string());
+        rounds(&mut windows, &queue, 3);
+        assert_eq!(of("Seç"), want, "'{given}' followed, the window kept open");
+    }
+    drop(windows);
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
+    // (stage 20: a window's own frame drawn by the window-frame library, as its installer gives it as an app starts)
+    kompoz_window_frame::install();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
     match device::create(device::NATIVE_BACKEND, Surface::default()) {
         Ok(d) => println!("device: {}", d.device_name()),
@@ -1934,6 +2810,51 @@ fn main() {
         }
     }
     let tests: &[(&str, fn())] = &[
+        ("relative_anchors_follow_the_layout_direction", relative_anchors_follow_the_layout_direction),
+        ("a_layer_reaches_the_platform_resolved", a_layer_reaches_the_platform_resolved),
+        ("a_direction_change_moves_the_layer_without_reopening", a_direction_change_moves_the_layer_without_reopening),
+        (
+            "without_a_provider_the_window_follows_the_system_direction",
+            without_a_provider_the_window_follows_the_system_direction,
+        ),
+        ("a_direction_provided_around_the_window_reaches_it", a_direction_provided_around_the_window_reaches_it),
+        (
+            "a_provided_direction_change_moves_the_layer_without_reopening",
+            a_provided_direction_change_moves_the_layer_without_reopening,
+        ),
+        ("a_layer_window_reaches_the_platform", a_layer_window_reaches_the_platform),
+        ("a_popup_alone_and_a_layer_alone_open_as_they_ask", a_popup_alone_and_a_layer_alone_open_as_they_ask),
+        (
+            "a_system_direction_change_reaches_the_windows_content",
+            a_system_direction_change_reaches_the_windows_content,
+        ),
+        ("changing_the_layer_reopens_the_window", changing_the_layer_reopens_the_window),
+        ("a_changed_role_opens_the_window_again_not_ending_it", a_changed_role_opens_the_window_again_not_ending_it),
+        (
+            "a_changed_request_is_tried_again_where_the_window_couldnt_be_opened",
+            a_changed_request_is_tried_again_where_the_window_couldnt_be_opened,
+        ),
+        (
+            "escape_closes_a_layer_that_asks_for_it_and_takes_the_keyboard",
+            escape_closes_a_layer_that_asks_for_it_and_takes_the_keyboard,
+        ),
+        ("a_layer_that_isnt_focusable_takes_no_keyboard", a_layer_that_isnt_focusable_takes_no_keyboard),
+        (
+            "a_reopen_request_opens_the_window_again_its_content_kept",
+            a_reopen_request_opens_the_window_again_its_content_kept,
+        ),
+        ("a_shaped_layer_window_takes_its_corners_and_shadow", a_shaped_layer_window_takes_its_corners_and_shadow),
+        ("an_own_frame_draws_its_title_bar_above_the_content", an_own_frame_draws_its_title_bar_above_the_content),
+        ("an_own_frame_s_first_shot_has_the_theme_s_bar", an_own_frame_s_first_shot_has_the_theme_s_bar),
+        (
+            "a_dialog_shows_close_alone_and_is_never_maximized_from_its_bar",
+            a_dialog_shows_close_alone_and_is_never_maximized_from_its_bar,
+        ),
+        ("a_foreign_parent_reaches_the_platform", a_foreign_parent_reaches_the_platform),
+        (
+            "a_layer_windows_geometry_is_not_kept_in_the_window_file",
+            a_layer_windows_geometry_is_not_kept_in_the_window_file,
+        ),
         ("a_scripts_click_changes_the_shot", a_scripts_click_changes_the_shot),
         ("a_resize_gives_the_window_its_size", a_resize_gives_the_window_its_size),
         ("a_scripts_mouse_holds_its_modifiers", a_scripts_mouse_holds_its_modifiers),

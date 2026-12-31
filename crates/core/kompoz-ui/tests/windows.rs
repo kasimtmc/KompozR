@@ -1345,6 +1345,39 @@ fn fingers_joining_a_gesture_and_hovers_under_popups() {
     assert_eq!(taken(&log), ["popup entered"]);
 }
 
+// (This file's own harness has no `#[should_panic]`: the panic is caught and its message checked.)
+fn a_window_cant_be_both_a_popup_and_a_layer() {
+    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _rule = KompozTestRule::new(kompozable_lambda!(|| {
+            Window(
+                on_close_request = || {},
+                popup = Some(WindowPopup::default()),
+                layer = Some(WindowLayer()),
+                content = |_: &FrameWindowScope| {},
+            );
+        }));
+    }))
+    .expect_err("a popup and a layer together panic");
+    let message =
+        panic.downcast_ref::<String>().cloned().or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()));
+    assert_eq!(message.as_deref(), Some("kompoz: a Window can't be both a popup and a layer"));
+}
+
+// The control for the panic: a popup alone and a layer alone compose, neither panics. (That each opens as the role it
+// asks, a popup with no layer and a layer with no popup, is the platform's: kompoz-platform's tests/app_core.rs,
+// `a_popup_alone_and_a_layer_alone_open_as_they_ask`.)
+fn a_popup_alone_and_a_layer_alone_are_each_taken() {
+    let composed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _popup = KompozTestRule::new(kompozable_lambda!(|| {
+            Window(on_close_request = || {}, popup = Some(WindowPopup::default()), content = |_: &FrameWindowScope| {});
+        }));
+        let _layer = KompozTestRule::new(kompozable_lambda!(|| {
+            Window(on_close_request = || {}, layer = Some(WindowLayer()), content = |_: &FrameWindowScope| {});
+        }));
+    }));
+    assert!(composed.is_ok(), "a popup alone, and a layer alone, compose without a panic");
+}
+
 tests!(
     fingers_joining_a_gesture_and_hovers_under_popups,
     a_press_in_a_popup_above_a_focusable_one_is_the_upper_ones,
@@ -1370,4 +1403,6 @@ tests!(
     a_focusable_popup_not_touch_modal_lets_the_press_outside_through,
     frame_times_fall_on_the_displays_beat,
     run_on_ui_thread_from_background,
+    a_window_cant_be_both_a_popup_and_a_layer,
+    a_popup_alone_and_a_layer_alone_are_each_taken,
 );

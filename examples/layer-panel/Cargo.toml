@@ -1,0 +1,20 @@
+[package]
+name = "layer-panel"
+description = "A panel along an edge of the screen that keeps the other windows out of its way, and a launcher in the middle that takes the keyboard as it is clicked: KompozR's layer windows (`Window(layer = WindowLayer(..))`) in Rust and in Kotlin's syntax, set from the environment to try each anchor, level and keyboard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz = { path = "../../crates/core/kompoz", features = ["material3"] }
+
+# The program's Windows resources (the Counter's icon, the manifest: per-monitor DPI, UTF-8): kompoz-platform's build
+# helper alone (no platforms).
+[build-dependencies]
+kompoz-platform = { path = "../../crates/core/kompoz-platform", default-features = false }

@@ -26,7 +26,7 @@ use kompoz_ui::layout::layout_into;
 use kompoz_ui::platform::{LocalDynamicTonalPalette, LocalLayoutDirection, LocalWindowInfo, is_system_in_dark_theme};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::strings::LocalStrings;
-use kompoz_ui::window::{RESIZER_THICKNESS, ResizeEdge};
+use kompoz_ui::window::{LocalWindowFrame, RESIZER_THICKNESS, ResizeEdge, own_frame_drawing};
 use kompoz_ui::{Alignment, Constraints, Measurable, MeasurePolicy, MeasureResult, MeasureScope, Modifier, Placeable};
 use std::rc::Rc;
 
@@ -546,7 +546,12 @@ pub fn ShapedWindowFrame(
         framed = framed.drop_shadow_outside(shape.clone(), shadow);
     }
     if chrome.corner_radius.0 > 0.0 {
-        framed = framed.clip(shape);
+        framed = framed.clip(shape.clone());
+    }
+    // (stage 20) A window's own frame: its edge, following its corners (the window-frame library's drawing: none
+    // without the library, nor maximized or full screen).
+    if let Some(drawing) = own_frame_drawing() {
+        framed = (drawing.edge)(framed, chrome.corner_radius);
     }
     let policy = remember_keyed(margin, || -> Rc<dyn MeasurePolicy> { Rc::new(ChromeMeasurePolicy { margin }) });
     let resizer = chrome.resizer;
@@ -582,6 +587,17 @@ fn FramedContent(
         key(&0, || match title_bar.clone().filter(|_| !in_pip) {
             Some(bar) if bar.style == TitleBarStyle::Windows => CaptionBar(bar, title.clone(), act.clone()),
             Some(bar) => Bar(bar, title.clone(), act.clone()),
+            // (stage 20) The window's own frame's bar above the content, unless the content places its own (the
+            // window-frame library's drawing: none without the library).
+            None if !in_pip => {
+                let frame = LocalWindowFrame.current();
+                if let Some(drawing) = own_frame_drawing()
+                    && frame.is_title_bar_shown()
+                    && !frame.is_title_bar_placed_by_content()
+                {
+                    (drawing.title_bar)(Modifier.layout_id(TITLE_BAR_ID));
+                }
+            }
             None => {}
         });
         key(&2, || {

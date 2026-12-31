@@ -386,6 +386,468 @@ pub fn main() -> ExitCode {
 }
 ```
 
+### The desktop's own frame: Yurt
+
+Some desktops want every app to draw its own frame, so that all windows look alike: the Yurt desktop does. `Window(ownFrame = true)` (KompozR's own) asks for that frame in one line, and it is drawn only where the session wants it: where `XDG_CURRENT_DESKTOP` (a list split by `:`) names `Yurt`, or wherever `KOMPOZ_OWN_FRAME=1` forces it, for trying it out (`KOMPOZ_OWN_FRAME=0` forces it off, Yurt's too). Everywhere else the window is exactly what its other parameters say, the system's frame and title bar included; the decision looks at nothing else (not at whether the compositor would decorate the window: an undecorated window asks for no title bar, so two never show). The frame is the window-frame library's (feature `window-frame` of `kompoz`): an app that doesn't add it carries none of it, and its `Window(ownFrame = true)` keeps the frame its other parameters say (the standard error says so once where the desktop wants one).
+
+While the frame is drawn the window is undecorated and transparent, its corners rounded by 12 dp and a soft shadow round it (its own `cornerRadius`, `shadow` or `frameStyle` where they give one), its `backdrop` kept, a thin light line along its edge (the glass's edge, a light tint of the bar's content color, following its corners); maximized its corners are square and it has no shadow or edge line, full screen it has no bar. Its edges resize it as any undecorated window's do. KompozR draws a title bar 40 dp tall at its top, the content starting below it: no name and no icon, only Minimize, Maximize (Restore while maximized) and Close at its end, thin line glyphs in the bar's content color: the app's theme's (its window's outermost `MaterialTheme` tells the frame its `onSurface` and `surface`; a theme of the app's own does it through `WindowFrameTheme(contentColor, background)`), the system theme's where no theme tells them. The app changes nothing but `ownFrame = true`. The bar is part of the window's glass: no color of its own and no divider, only a shade so faint it is seen as one looks closely (black at 4% over the glass in a light theme, 10% in a dark one). A button the pointer is over shows a faint overlay of the content color (Close a soft red); while the window isn't focused the buttons are dimmed. Dragging the bar's empty part moves the window, a double click maximizes or restores it (what the desktop says a title bar's double click does), the secondary button opens the compositor's window menu (Wayland's `xdg_toplevel.show_window_menu`; nothing where it has none). Minimize and Maximize are shown only where the window manager has them (Wayland's `xdg_toplevel.wm_capabilities`, when the compositor sends it) and the window doesn't take them out (`minimizable`, `maximizable`: a dialog's Close alone, below). Close asks for the window's `onCloseRequest`, as the system's Close does: an app that keeps running in the tray when its window is closed keeps doing so. The bar's buttons never take the keyboard's focus; screen readers see them as buttons with their names, in the app's language.
+
+`WindowTitleBar(modifier, contentColor, tint, content)` (the window-frame library's, KompozR's own) is that bar. Placed by the content, at its top, it is the window's bar and KompozR draws none of its own above the content: in its own color where `contentColor` gives one (unspecified, the app's theme's, as for KompozR's own bar; the window's edge line follows it), its shade `tint` (unspecified, `WindowTitleBarDefaults.tint(contentColor)`: `LightTint` or `DarkTint`), and `content` from the bar's start: a tab row, starting where the app's own padding puts it (Raf's tabs line up with its main area, the glass above its side bar left empty); the gaps between its items still move the window. Without `content` the bar is empty glass. Where the window has no frame of its own it is nothing, so the same content runs everywhere. `LocalWindowFrame.current` tells the content what it got: `isActive`, `isTitleBarShown`, `titleBarHeight` (40 dp, 0 while it isn't shown), `isMaximized`, `canMinimize`, `canMaximize`, `isTitleBarPlacedByContent`.
+
+An app that lays a ground of its own over the glass (a half-transparent surface, a gradient) only under its content leaves KompozR's own bar outside that ground: the bar is the bare glass, so it looks lighter (or darker) than the content below it. Such an app places `WindowTitleBar()` at the top of the box that lays the ground, inside it: the bar then shares the content's ground and the window reads as one surface. An app whose ground is the window's `background` (or that lays none) has nothing to do.
+
+<!-- example: kr/platform/own_frame.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.window.frame.*
+
+// A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
+// KompozR's title bar above the content, in the colors of the app's theme (nothing else to do).
+@Kompozable
+fun ApplicationScope.Player() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Player",
+        transparent = true,
+        backdrop = WindowBackdrop.Blur,
+        ownFrame = true,
+    ) {
+        MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            Text("Now playing", Modifier.padding(16.dp))
+        }
+    }
+}
+
+// A file manager placing the bar itself, in its theme: its tabs in the bar, lined up with its main area (the glass
+// above its side bar left empty), its panels below the bar; where the window has no frame of its own (outside Yurt)
+// the bar is nothing and the tabs stay above the content.
+@Kompozable
+fun ApplicationScope.Files() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Files",
+        transparent = true,
+        backdrop = WindowBackdrop.Blur,
+        ownFrame = true,
+        state = rememberWindowState(size = DpSize(800.dp, 560.dp)),
+    ) {
+        MaterialTheme {
+            val frame = LocalWindowFrame.current
+            var selected by remember { mutableStateOf(0) }
+            val tabs: @Kompozable () -> Unit = {
+                Row(Modifier.padding(start = 200.dp)) {
+                    listOf("Home", "Downloads").forEachIndexed { i, name ->
+                        FilterChip(selected = i == selected, onClick = { selected = i }, label = { Text(name) })
+                    }
+                }
+            }
+            val panel = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+            Column(Modifier.fillMaxSize()) {
+                WindowTitleBar(content = tabs)
+                if (!frame.isTitleBarShown) tabs()
+                Row(Modifier.fillMaxSize().padding(8.dp)) {
+                    Box(Modifier.width(192.dp).fillMaxHeight().background(panel, RoundedCornerShape(12.dp)))
+                    Box(Modifier.padding(start = 8.dp).fillMaxSize().background(panel, RoundedCornerShape(12.dp))) {
+                        Text(if (selected == 0) "Home" else "Downloads", Modifier.padding(16.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/own_frame.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// A player whose window draws its own frame where the desktop asks for it (Yurt), the system's elsewhere: one line;
+// KompozR's title bar above the content, in the colors of the app's theme (nothing else to do).
+#[kompozable]
+pub fn Player(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Player".to_string(),
+        transparent = true,
+        backdrop = WindowBackdrop::Blur,
+        own_frame = true,
+        content = |_: &FrameWindowScope| {
+            let scheme = if is_system_in_dark_theme() { dark_color_scheme() } else { light_color_scheme() };
+            MaterialTheme(
+                color_scheme = scheme,
+                content = || Text("Now playing", modifier = Modifier.padding(16.dp())),
+            );
+        },
+    );
+}
+
+// A file manager placing the bar itself, in its theme: its tabs in the bar, lined up with its main area (the glass
+// above its side bar left empty), its panels below the bar; where the window has no frame of its own (outside Yurt)
+// the bar is nothing and the tabs stay above the content.
+#[kompozable]
+pub fn Files(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Files".to_string(),
+        transparent = true,
+        backdrop = WindowBackdrop::Blur,
+        own_frame = true,
+        state = remember_window_state(size = DpSize(800.dp(), 560.dp())),
+        content = |_: &FrameWindowScope| MaterialTheme(content = || FilesContent()),
+    );
+}
+
+#[kompozable]
+fn FilesContent() {
+    let frame = LocalWindowFrame.current();
+    let selected = remember(|| mutable_state_of(0usize));
+    let tabs: Rc<dyn Fn()> = {
+        let selected = selected.clone();
+        Rc::new(move || {
+            let selected = selected.clone();
+            kompozable_block!({
+                let selected = selected.clone();
+                Row(
+                    modifier = Modifier.padding_sides(start = 200.dp()),
+                    content = move || {
+                        for (i, name) in ["Home", "Downloads"].into_iter().enumerate() {
+                            let on = selected.clone();
+                            FilterChip(
+                                selected = selected.get() == i,
+                                on_click = move || on.set(i),
+                                label = move || Text(name),
+                            );
+                        }
+                    },
+                );
+            });
+        })
+    };
+    let colors = MaterialTheme::color_scheme();
+    let panel = colors.surface.copy(alpha = 0.6);
+    Column(
+        modifier = Modifier.fill_max_size(),
+        content = move || {
+            WindowTitleBar(content = Some(tabs.clone()));
+            if !frame.is_title_bar_shown() {
+                tabs();
+            }
+            let selected = selected.clone();
+            Row(
+                modifier = Modifier.fill_max_size().padding(8.dp()),
+                content = move || {
+                    let round = RoundedCornerShape(12.dp());
+                    Box(modifier = Modifier.width(192.dp()).fill_max_height().background_with(panel, round.clone()));
+                    let selected = selected.clone();
+                    Box(
+                        modifier = Modifier.padding_sides(start = 8.dp()).fill_max_size().background_with(panel, round),
+                        content = move || {
+                            let page = if selected.get() == 0 { "Home" } else { "Downloads" };
+                            Text(page, modifier = Modifier.padding(16.dp()));
+                        },
+                    );
+                },
+            );
+        },
+    );
+}
+```
+
+Rust's names: `Window(own_frame = true)`, `WindowTitleBar(modifier, content_color, tint, content: Option<Rc<dyn Fn()>>)`, `WindowTitleBarDefaults` (`Height`, `LightTint`, `DarkTint`, `tint(content_color)`, `edge_color(content_color)`), `LocalWindowFrame` (a `WindowFrameInfo`: `is_active()`, `is_title_bar_shown()`, `title_bar_height()`, `is_maximized()`, `can_minimize()`, `can_maximize()`, `is_title_bar_placed_by_content()`), `own_frame_wanted(force, desktops)` (the decision, as the environment's values say), `OWN_FRAME_ENV`. `WindowProperties::own_frame` says whether the window draws it. A platform of its own tells the buttons the window manager has through `Platform::window_capabilities`. The library is `kompoz::window_frame` (the crate `kompoz-window-frame`; its names in the prelude); the example `examples/window-frame` shows both forms (`KOMPOZ_OWN_FRAME=1 cargo run -p window-frame`). What each platform does is in docs/limits.md.
+
+### The desktop's own settings: Yurt's dark theme and wallpaper colours
+
+On most desktops an app offers its own theme setting (light, dark, the system's) and its own "use the wallpaper's colours" setting. On the Yurt desktop both are system settings, the same for every app, kept by Yurt's Kilim (the program drawing the wallpaper): an app hides its own settings there and follows the system's. Two small queries tell an app where that is so (KompozR's own; Yurt is the first such desktop):
+
+- `isDarkThemeSystemSetting()` (kompoz-ui's `is_dark_theme_system_setting`, in the prelude): true on Yurt (`XDG_CURRENT_DESKTOP`, a list split by `:`, naming `Yurt`, as Linux's Wayland or X11 platform starts); false on the other Linux desktops, Windows, macOS, Android, the web and the headless platform. The theme itself still comes through `isSystemInDarkTheme()` (on Yurt from the settings portal's colour scheme, which Kilim writes).
+- `isWallpaperColorSystemSetting()` (the wallpaper-color-scheme library's `is_wallpaper_color_system_setting`): the same for the wallpaper's colours.
+
+```kotlin
+@Composable
+fun AppearanceSettings(settings: Settings) {
+    if (!isDarkThemeSystemSetting()) ThemeChoice(settings)            // light, dark, the system's
+    if (!isWallpaperColorSystemSetting()) WallpaperColorSwitch(settings)
+}
+```
+
+On Yurt the wallpaper's palette is Kilim's, for every app alike: Kilim is a KompozR app, works the palette out with this library and writes it to a file, `~/.config/yurt/kilim-palet.toml` (`$XDG_CONFIG_HOME` where it is set; `yurtPaletteFile()`, Rust's `linux::yurt_palette_file()`), and on Yurt the library reads that file in every other app (and follows it as Kilim writes it again; deleted, there is no palette) instead of decoding the wallpaper. The file says where the palette comes from too: `PaletteSource.Wallpaper` (the wallpaper's colours), `PaletteSource.Default` (KompozR's default, Google blue's, the wallpaper's colours off) or `PaletteSource.Chosen(color)` (the palette of a colour the user picked). `wallpaperPaletteSource()` reads it beside `LocalWallpaperTonalPalette` (composed again as it changes); elsewhere it is `Wallpaper` wherever there is a palette. Yurt tints its glass with the palette only when it is the wallpaper's.
+
+Kilim's side, in Rust:
+
+```rust
+use kompoz_graphics::Color;
+use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
+use kompoz_graphics::material_color::wallpaper::GOOGLE_BLUE;
+use kompoz_wallpaper_color_scheme::linux::yurt_palette_file;
+use kompoz_wallpaper_color_scheme::palette::{PaletteSource, WallpaperPalette, palette_of, write_palette_file};
+
+fn write_palette(picture: &str, wallpaper_colors_on: bool, chosen: Option<Color>) -> std::io::Result<()> {
+    // KompozR's default palette: Google blue's (what Android and this library make where a wallpaper has no colour).
+    let default = || WallpaperPalette {
+        palette: DynamicTonalPalette::from_seed(Color::from_argb(GOOGLE_BLUE)),
+        source: PaletteSource::Default,
+    };
+    let palette = match (wallpaper_colors_on, chosen) {
+        (true, _) => palette_of(picture)
+            .map(|palette| WallpaperPalette { palette, source: PaletteSource::Wallpaper })
+            .unwrap_or_else(default),
+        (false, Some(color)) => {
+            WallpaperPalette { palette: DynamicTonalPalette::from_seed(color), source: PaletteSource::Chosen(color) }
+        }
+        (false, None) => default(),
+    };
+    // Written whole (a file beside it renamed over it): a reader never sees half of it.
+    write_palette_file(&yurt_palette_file().to_string_lossy(), Some(&palette))
+}
+```
+
+The file is a small versioned TOML, each key colour's 13 tones from tone 100 to 0, so the palette read is the one written exactly:
+
+```toml
+# The wallpaper's palette (kompoz-wallpaper-color-scheme): each key color's 13 tones, tone 100 to tone 0.
+version = 1
+source = "chosen"
+chosen = "#FF2E7D32"
+accent1 = ["#FFFFFFFF", …, "#FF000000"]
+accent2 = [ … ]
+accent3 = [ … ]
+neutral1 = [ … ]
+neutral2 = [ … ]
+```
+
+`source` is `"wallpaper"`, `"default"` or `"chosen"` (with `chosen`). Kilim always writes a palette; the file may still say there is none (the version alone: `write_palette_file(path, None)`), and a file that is not there, unreadable, of another version or not of this form is no palette too. The format's names: `palette::palette_file_text`, `palette_from_file_text`, `write_palette_file`, `read_palette_file`, `PALETTE_FILE_VERSION`; `WallpaperPalette { palette, source }`, `current_wallpaper_palette()`.
+
+### Dialogs over another app's window: a desktop portal
+
+A desktop portal's backend (the file chooser a Linux desktop shows for every app) opens its dialogs over the window of the app that asked, as that window's child: the compositor keeps the dialog above it and centres it there. The portal hands the backend that window as a string, its `parent_window`; `ForeignParent.parse(handle)` (KompozR's own) reads it and `Window(foreignParent = …)` opens the window as its child: on Wayland `wayland:<handle>` is imported through xdg-foreign (`zxdg_importer_v2`) and made the window's parent before it first shows; on X11 `x11:<hex id>` becomes its `WM_TRANSIENT_FOR`. Nothing about it fails: an empty or malformed string is no parent (`parse` gives `null`), and where the parent can't be had (another windowing system's handle, a compositor without the importer, a handle it doesn't know or one whose window has gone) the window opens unparented, the standard error saying why once. On Windows, macOS, Android and the web the parameter does nothing (docs/limits.md). An app that passes none pays nothing for it.
+
+Such a dialog has Close alone: `Window(minimizable = false, maximizable = false)` (KompozR's own) takes Minimize and Maximize out of its title bar, wherever it is drawn: KompozR's own frame (Yurt's, `WindowTitleBar`) and KompozR's own title bar where the compositor draws none show Close only, X11's window manager is told through the Motif hints, Windows drops the buttons (and the system menu's items), macOS leaves the window unminiaturizable and its zoom button disabled. A double click on its title bar then maximizes nothing, and neither does any other minimize or maximize of the user's (the app's own `WindowState.placement` still does).
+
+The backend has no window of its own and opens and closes dialogs as the requests come: each `Window` in the composition is a window, as Compose Desktop's are, and a closed one is taken out. `application { }` ends as Compose Desktop's does: once no window is open and no effect's coroutine is running. So the backend's `LaunchedEffect` reading the requests keeps it running with no dialog open; `exitApplication()` ends it whatever is open.
+
+<!-- example: kr/platform/portal_dialogs.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.consumeEach
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A desktop portal's file chooser: no window of its own; each request (the parent_window the portal hands it) opens a
+// dialog over the window of the app that asked, Close alone in its title bar, gone once closed. The effect reading
+// the requests keeps the application running while no dialog is open.
+@Kompozable
+fun FileChooserPortal(requests: Channel<String>) {
+    val dialogs = remember { mutableStateListOf<String>() }
+    LaunchedEffect(Unit) {
+        requests.consumeEach { parent -> dialogs.add(parent) }
+    }
+    // (one dialog for each window that asks)
+    for (parent in dialogs) {
+        key(parent) {
+            Window(
+                onCloseRequest = { dialogs.remove(parent) },
+                title = "Open a file",
+                state = rememberWindowState(size = DpSize(640.dp, 420.dp)),
+                minimizable = false,
+                maximizable = false,
+                foreignParent = ForeignParent.parse(parent),
+            ) {
+                Text("Files")
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/portal_dialogs.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A desktop portal's file chooser: no window of its own; each request (the parent_window the portal hands it) opens a
+// dialog over the window of the app that asked, Close alone in its title bar, gone once closed. The effect reading
+// the requests keeps the application running while no dialog is open.
+#[kompozable]
+pub fn FileChooserPortal(requests: Channel<String>) {
+    let dialogs = remember(mutable_state_list_of(Vec::<String>::new()));
+    let opened = dialogs.clone();
+    LaunchedEffect((), async move {
+        requests.consume_each(|parent| opened.add(parent)).await;
+    });
+    // (one dialog for each window that asks)
+    for parent in dialogs.to_vec() {
+        let dialogs = dialogs.clone();
+        key(&parent.clone(), move || {
+            let (dialogs, closed) = (dialogs.clone(), parent.clone());
+            Window(
+                on_close_request = move || dialogs.retain(|p| *p != closed),
+                title = "Open a file".to_string(),
+                state = remember_window_state(size = DpSize(640.dp(), 420.dp())),
+                minimizable = false,
+                maximizable = false,
+                foreign_parent = ForeignParent::parse(&parent),
+                content = |_: &FrameWindowScope| Text("Files"),
+            );
+        });
+    }
+}
+```
+
+Rust's names: `ForeignParent` (`ForeignParent::Wayland(handle)`, `ForeignParent::X11(id)`; `ForeignParent::parse(&str) -> Option<ForeignParent>`, `handle()` and `Display` writing it as it is read), `Window(foreign_parent, minimizable, maximizable)`, `WindowProperties::{foreign_parent, minimizable, maximizable}`. A platform of its own follows them through `WindowSpec`'s fields of the same names, `Platform::set_foreign_parent` and `Platform::set_window_buttons`. `PlatformCallbacks::portal_parent_window` is the other side: a window's own handle, what an app hands a portal. What each platform does is in docs/limits.md.
+
+## Layer windows: panels and launchers
+
+`Window(layer = WindowLayer(…))` makes a window a layer of the desktop: a panel along an edge of the screen, a launcher or an overlay in the middle of it. It has no title bar and no taskbar button; the platform puts it where `anchor` says, at the `level` in front of or behind the other windows, and with `reserve_space` the other windows keep out of its thickness, as they do of a taskbar. The platform picks the screen (the primary one, or the compositor's choice on Wayland). Kotlin and Rust write the same type, `WindowLayer`.
+
+<!-- example: kr/platform/layer_window.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A panel along the top of the screen that keeps the other windows out of its 36 dp, and a launcher in the middle of it
+// that takes the keyboard as it is clicked, Escape closing it. The panel's 8 dp margin keeps it 8 dp in from the top,
+// the left and the right of the screen.
+@Kompozable
+fun ApplicationScope.Shell() {
+    var launcher by remember { mutableStateOf(false) }
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Panel",
+        layer = WindowLayer(
+            anchor = LayerAnchor.Top,
+            level = LayerLevel.Top,
+            keyboard = LayerKeyboard.None,
+            reserveSpace = true,
+            margin = 8.dp,
+        ),
+        state = rememberWindowState(size = DpSize(800.dp, 36.dp)),
+    ) {
+        Row(Modifier.fillMaxSize().background(Color(0xFF202030))) {
+            Button(onClick = { launcher = true }) { Text("Apps") }
+        }
+    }
+    if (launcher) {
+        Window(
+            onCloseRequest = { launcher = false },
+            title = "Launcher",
+            layer = WindowLayer(
+                anchor = LayerAnchor.Center,
+                level = LayerLevel.Overlay,
+                keyboard = LayerKeyboard.OnDemand,
+                closeOnEscape = true,
+            ),
+            state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
+        ) {
+            Column(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
+                Text("Type to search; Escape closes")
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/layer_window.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A panel along the top of the screen that keeps the other windows out of its 36 dp, and a launcher in the middle of it
+// that takes the keyboard as it is clicked, Escape closing it. The panel's 8 dp margin keeps it 8 dp in from the top,
+// the left and the right of the screen.
+#[kompozable]
+pub fn Shell(app: ApplicationScope) {
+    let mut launcher = remember(mutable_state_of(false));
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Panel".to_string(),
+        layer = Some(named_args!(WindowLayer(
+            anchor = LayerAnchor::Top,
+            level = LayerLevel::Top,
+            keyboard = LayerKeyboard::None,
+            reserve_space = true,
+            margin = 8.dp()
+        ))),
+        state = remember_window_state(size = DpSize(800.dp(), 36.dp())),
+        content = |_: &FrameWindowScope| {
+            Row(
+                modifier = Modifier.fill_max_size().background(Color(0xFF202030_i64)),
+                content = || {
+                    Button(on_click = launcher = true, content = { Text("Apps") });
+                },
+            );
+        },
+    );
+    if launcher {
+        Window(
+            on_close_request = launcher = false,
+            title = "Launcher".to_string(),
+            layer = Some(named_args!(WindowLayer(
+                anchor = LayerAnchor::Center,
+                level = LayerLevel::Overlay,
+                keyboard = LayerKeyboard::OnDemand,
+                close_on_escape = true
+            ))),
+            state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
+            content = |_: &FrameWindowScope| {
+                Column(
+                    modifier = Modifier.fill_max_size().background(Color::White).padding(16.dp()),
+                    content = || Text("Type to search; Escape closes"),
+                );
+            },
+        );
+    }
+}
+```
+
+A window can be a layer or a popup (`Window(popup = …)`, the tray icon's panel), not both: `Window` panics given both. Given, taken away or changed, either one makes the window open again (a layer's direction changing only moves it, below); the window is not closed as the focus goes elsewhere (a popup's is). Escape closes a layer only where it asks for that, `close_on_escape = true` (a launcher's, a menu's), and takes the keyboard: when nothing in it used the key, its `on_close_request` runs. Without it (the default: a panel) Escape is its content's alone. A `Window` that isn't `focusable` takes no keyboard as a layer, whatever its `keyboard` says, on every platform.
+
+An undecorated transparent layer (`undecorated = true, transparent = true`) takes the `Window`'s `corner_radius` and `shadow` as a floating window does: its content is clipped to the rounded corners, its backdrop's blur follows them, and the shadow lies outside it, the clicks there going to the window behind. The layer itself stays where `margin` says and reserves only its own thickness; on an edge it is attached to, the shadow reaches no farther than `margin` (a panel flush with the top of the screen has its shadow below it alone).
+
+### Where it goes
+
+`LayerAnchor` has three sets of names, as Compose's `Alignment` and `AbsoluteAlignment` have two:
+
+- On no side: `Top` and `Bottom` stretch along that edge (the window's own size across it, its thickness), `Center` keeps the window's own size in the middle, `Fill` is the whole screen (on macOS its visible frame: below the menu bar, beside the Dock).
+- Relative, flipped by the layout direction: `Start` and `End` stretch along the side edge where a line of text starts and ends, and `TopStart`, `TopEnd`, `BottomStart` and `BottomEnd` are the corners. Left to right, `Start` is the left edge and `TopEnd` the top right corner; right to left, `Start` is the right edge and `TopEnd` the top left.
+- Physical, never flipped: `Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`. A panel that must stay on the left of the screen in every language is `Left`; one that follows the reader, such as a sidebar, is `Start`.
+
+The direction is the one at the `Window(…)` call, as Compose Desktop's window takes it: a `LocalLayoutDirection` provided around the window, else the system's language (or `KOMPOZ_LAYOUT_DIRECTION`). In an application a window's direction follows the app root's (the system's language) unless one is provided around `Window(…)`; `LocalConfiguration`'s direction stays the system's even where `LocalLayoutDirection` is provided. One provided inside the window's content does not move the layer. When the direction changes while the window is open, the window moves to the anchor it now names, without opening again.
+
+`margin` applies from every edge the layer is anchored to. A top panel with margin 8dp sits 8dp in from the top, left and right of the screen; a corner is that far in from both its edges; `Fill` from all four; `Center` from none. `reserve_space` is for the edge anchors (`Top`, `Bottom`, `Start`, `End`, `Left`, `Right`): the space the other windows keep out of is the window's thickness plus the margin on its edge (on Wayland KompozR asks for the thickness and the compositor adds the margin, as the protocol says).
+
+### Level and keyboard
+
+`LayerLevel` orders the layers as the desktop's own are: `Background` (a wallpaper) behind the windows' icons, `Bottom` behind the windows, `Top` (a panel) above them and `Overlay` (a launcher) above all of it, full-screen windows too.
+
+`LayerKeyboard` says when the layer takes the keyboard: `None` never (a panel that is only clicked), `OnDemand` as it is clicked (a launcher's search field), `Exclusive` as it opens (a lock screen). Only `Exclusive` takes the keyboard as the window opens (on a Wayland compositor with wlr-layer-shell older than version 4, which has no on demand, an `OnDemand` layer takes none at all rather than all of it: docs/limits.md). Only Wayland's `Top` and `Overlay` layers keep it until the layer closes; on its lower layers, X11, Windows and macOS the user can click another window and take it. A panel that is only clicked is `LayerKeyboard::None` (with the default, `OnDemand`, a click gives it the keys; an unused Escape closes it only with `close_on_escape`).
+
+### What each platform does
+
+- Wayland: a wlr-layer-shell surface, its layer, anchors, margins, exclusive zone and keyboard interactivity as the protocol has them (KDE Plasma, Sway, Hyprland, cosmic-comp). The compositor picks the output, and a size along an edge is the compositor's, configured anew as the output changes (a resolution change gives the panel the new width). When the output goes (a monitor unplugged or turned off), the compositor takes the layer away: KompozR opens the window again on the output the compositor picks next, or as soon as one comes back, its content kept; it is never closed by it (no `on_close_request`). Where the compositor has no layer-shell (GNOME) the window opens as a plain undecorated window of its own size: it cannot reserve space, keep in front or take an edge, but it does not crash.
+- X11: an undecorated dock window on an edge, whether or not it reserves space (with `_NET_WM_STRUT_PARTIAL` where it does); a corner, `Center` or `Fill` one is an undecorated utility window. `Top` and `Overlay` are both above the others, `Background` and `Bottom` both below. It is on the primary monitor (RandR), placed against the whole monitor rather than the work area, so it overlaps a desktop's own panel on the same edge; it follows the screen changing, its size asked anew (its window state's) and the desktop's scale (`Xft.dpi`: its margin and size are dp). On an edge between two monitors (the right edge of the left one) it reserves nothing: EWMH's struts are counted from the screen's edge, so one there would take the neighbouring monitor too (docs/limits.md).
+- Windows: a `WS_EX_TOOLWINDOW` window, out of the taskbar and Alt+Tab; an AppBar (`SHAppBarMessage`) where it reserves space, so the work area shrinks and a maximized window stops at the panel's edge; it tells the shell as it is activated and moved, and gives its room back as it goes. `Background` and `Bottom` both sit at `HWND_BOTTOM`; `Overlay` is only topmost. A reserving `Top` panel goes behind a full-screen app while one is up; one that doesn't reserve stays above it. A layer that took the keyboard gives the foreground back as it closes to the window it took it from; a `None` layer is never activated, by a click or by Windows. The primary monitor.
+- macOS: a borderless window at a window level on every space: `Top` above the app windows but below the Dock and the menu bar, `Overlay` above them; `Fill` is the screen's visible area. It reserves no space: macOS has no way for a window to keep the others away from an edge, so `reserve_space` has no effect there.
+
+`examples/layer-panel` is a panel and a launcher whose anchor, level, keyboard, reserve and margin are set from the environment (its README says how to try each case on each platform).
+
 ## The mouse's settings
 
 A double click, a drag's start and the text cursor's blink follow the system's settings, as its own apps do: the double tap's timeout (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, what `combinedClickable`'s `onDoubleClick` and `detectTapGestures`' `onDoubleTap` wait for) is the system's double click time, the touch slop its drag threshold. Windows reads `GetDoubleClickTime`, the drag rectangle and the caret's blink; macOS `NSEvent.doubleClickInterval`; Android its ViewConfiguration. On Linux each desktop's own place is read and followed as it changes: on KDE Plasma kdeglobals' `[KDE]` group (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, as Qt's KDE theme reads them, its defaults for a key not set), on GNOME and the GTK desktops GSettings' `org.gnome.desktop.peripherals.mouse` (`double-click`, `drag-threshold`) and `org.gnome.desktop.interface` (`cursor-blink`, `cursor-blink-time`) through the settings portal, and on X11 the XSETTINGS manager's `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` and `Net/CursorBlinkTime` first, as GTK reads them. Where none says, the double click time is 400 ms, GTK's, GNOME's, Qt's and KDE's default (Compose for Desktop keeps Android's 300 ms whatever the system says). The web has no system value: Compose's 300 ms.
@@ -526,8 +988,9 @@ what the app calls; `kompoz-pip` does it).
 
 Since stage 20 U2 two parts of the system's appearance and windows left the core as well. The wallpaper's own colours
 are `kompoz-wallpaper-color-scheme` (feature `wallpaper-color-scheme`): Android's WallpaperManager (its Gradle module
-`:kompoz-wallpaper-color-scheme`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings) and
-Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
+`:kompoz-wallpaper-color-scheme`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings,
+Cinnamon's, MATE's and Xfce's, and Yurt's: the palette its Kilim writes in `~/.config/yurt/kilim-palet.toml`, no
+picture decoded; see "The desktop's own settings" above) and Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
 (`kompoz_ui::platform::set_wallpaper_tonal_palette`); without the library it stays `None` and Material 3's
 `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes
 (`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), and to its baseline where the system has no accent either — as they do while the
@@ -3597,7 +4060,9 @@ see [the limits](../../limits.md#video-player).
 apart from any player: a gallery's cover, a seek bar's preview, a chapter's picture. It takes what a player opens (a
 path, a `file:` URI, an http(s) URL with its `headers`; on Android `content://`, `fd:N` and `asset:///` too), the
 time in milliseconds and `maxSize`, the longer side's bound (320 by default): the frame is scaled down to fit, its shape
-kept, never up. It is null when the media can't be read or has no video.
+kept, never up. It is null when the media can't be read or has no video. A decoder's panic gives null too: a corrupt
+video that trips a decoder doesn't take the app down (the standard error warns of it, with the URI and the panic's
+message: a decoder panicking is still a bug to report).
 
 `seekMode` says which frame: `SeekMode.EXACT` (the default) is the one a paused player shows at the time, decoded from
 the key frame before it; `SeekMode.CLOSEST_SYNC` is the key frame nearest the time, that frame alone decoded — what a

@@ -14,7 +14,10 @@ use super::app_core::paint_image;
 use super::{AppCore, Event, Platform, TrayMenuItem};
 use crate::system::log;
 use kompoz_ui::input::{Key, KeyModifiers};
-use kompoz_ui::window::{ApplicationControl, MenuItem, MenuItemKind, WindowId, WindowRequest, set_application_control};
+use kompoz_ui::window::{
+    ApplicationControl, MenuItem, MenuItemKind, WindowId, WindowLayer, WindowPopup, WindowRequest,
+    set_application_control,
+};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -22,9 +25,28 @@ use std::rc::Rc;
 /// where it can't be made, or the platform gives an app one window (Android, the web).
 pub type MakeWindow<P> = Box<dyn FnMut(&WindowRequest) -> Option<P>>;
 
-/// A `Window` open: its request, its core.
+/// What a `Window` is among the windows: a window of its own, a tray icon's panel (`popup`) or a layer of the desktop
+/// (`layer`). Read as it opens: given another, the window is opened again (a request changed is a new one: one tried
+/// again where it couldn't be opened).
+/// A layer as the app asked for it: its anchor resolved by its content's layout direction is not part of it (the
+/// direction changing moves the window, `AppCore::sync_window`, not opening it again).
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Role {
+    popup: Option<WindowPopup>,
+    layer: Option<WindowLayer>,
+}
+
+impl Role {
+    fn of(request: &WindowRequest) -> Role {
+        let p = request.properties();
+        Role { popup: p.popup, layer: p.layer }
+    }
+}
+
+/// A `Window` open: its request, the role it was opened with, its core.
 struct Open<P: Platform> {
     request: Rc<WindowRequest>,
+    role: Role,
     core: AppCore<P>,
 }
 
@@ -50,7 +72,7 @@ pub struct AppWindows<P: Platform> {
     windows: Vec<Open<P>>,
     app: AppCore<P>,
     /// Requests whose window couldn't be made: not tried again while they last.
-    failed: Vec<WindowId>,
+    failed: Vec<(WindowId, Role)>,
     make: MakeWindow<P>,
 }
 
@@ -149,10 +171,12 @@ impl<P: Platform> AppWindows<P> {
         wanted
     }
 
-    /// Whether a host's composition keeps the app running without a window (a tray icon's: its keep-alive).
+    /// Whether a host's composition keeps the app running without a window (a tray icon's: its keep-alive), or (stage
+    /// 20) the app's composition has a coroutine running (Compose Desktop's active composition: a `LaunchedEffect`'s).
     fn kept_alive(&self) -> bool {
         let hosts = std::iter::once(&self.app).chain(self.windows.iter().map(|w| &w.core));
-        hosts.filter_map(|core| core.host()).any(|host| host.window_registry().keeps_alive())
+        self.app.effects_running()
+            || hosts.filter_map(|core| core.host()).any(|host| host.window_registry().keeps_alive())
     }
 
     /// Between frames: the windows as their requests are now — those gone closed, the
@@ -165,14 +189,22 @@ impl<P: Platform> AppWindows<P> {
         let mut i = self.windows.len();
         while i > 0 {
             i -= 1;
-            if !is_wanted(self.windows[i].request.id()) {
+            let w = &self.windows[i];
+            if !is_wanted(w.request.id()) {
                 self.close(i);
+            } else if Role::of(&w.request) != w.role {
+                // (its role is read as it opens: opened again below, not ended — the app goes on)
+                self.reopen(i);
             }
         }
-        self.failed.retain(|&id| is_wanted(id));
+        // (a request changed — its role — is tried again where it couldn't be opened)
+        self.failed.retain(|&(id, role)| wanted.iter().any(|r| r.id() == id && Role::of(r) == role));
         for r in &wanted {
             let id = r.id();
-            if !r.visible() || self.windows.iter().any(|w| w.request.id() == id) || self.failed.contains(&id) {
+            if !r.visible()
+                || self.windows.iter().any(|w| w.request.id() == id)
+                || self.failed.iter().any(|f| f.0 == id)
+            {
                 continue;
             }
             let opened = (self.make)(r).and_then(|platform| {
@@ -180,10 +212,10 @@ impl<P: Platform> AppWindows<P> {
                 core.start().then_some(core)
             });
             match opened {
-                Some(core) => self.windows.push(Open { request: r.clone(), core }),
+                Some(core) => self.windows.push(Open { request: r.clone(), role: Role::of(r), core }),
                 None => {
                     log(&format!("kompoz: the window '{}' couldn't be opened", r.title()));
-                    self.failed.push(id);
+                    self.failed.push((id, Role::of(r)));
                 }
             }
         }
@@ -249,11 +281,21 @@ impl<P: Platform> AppWindows<P> {
         drop(w);
     }
 
+    /// Window `index`'s role changed: its platform window and core released, not quit (the app goes on: no state or
+    /// geometry written), the window opened again as its request now says.
+    fn reopen(&mut self, index: usize) {
+        // (No `save_window_geometry`: the window isn't going, it is made again, and a layer or popup's place is the
+        // platform's to choose, not the user's to be kept for the next run.)
+        drop(self.windows.remove(index));
+    }
+
     /// Whether the app is done: its root asked (the main window closed, a signal, `exit_application`, a script's
     /// `quit`), a window's script quit, or (`application { }`) nothing is left in it — no window asked for (hidden
     /// ones too: their compositions go on), no host's keep-alive held
     /// ([`WindowRegistry::keeps_alive`](kompoz_ui::window::WindowRegistry::keeps_alive): a tray icon's, the KompozR
-    /// library kompoz-tray's) — after its first frame (Compose Desktop's application ends as its last window closes).
+    /// library kompoz-tray's), (stage 20) no coroutine of its composition's effects running (a `LaunchedEffect`'s: a
+    /// desktop portal's backend serving its requests) — after its first frame (Compose Desktop's application ends
+    /// as its last window closes and its effects are done).
     pub fn quitting(&self) -> bool {
         if self.app.quitting() || self.windows.iter().any(|w| w.core.quitting()) {
             return true;
@@ -261,7 +303,7 @@ impl<P: Platform> AppWindows<P> {
         self.app.is_application()
             && self.app.frames() > 0
             && self.windows.is_empty()
-            && self.wanted().iter().all(|r| self.failed.contains(&r.id()))
+            && self.wanted().iter().all(|r| self.failed.iter().any(|f| f.0 == r.id()))
             && !self.kept_alive()
     }
 

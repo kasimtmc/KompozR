@@ -1,5 +1,6 @@
 //! The wallpaper's colors on Linux: KDE Plasma's config read, and the wallpaper followed as it changes, from a KDE
-//! config of the tests' own in a scratch config directory, changed as KConfig does; the watch stopped at once while a
+//! config of the tests' own in a scratch config directory, changed as KConfig does; Yurt's, as the palette file
+//! Kilim writes (kilim-palet.toml) changes, a WebP decoded as Kilim would; the watch stopped at once while a
 //! big wallpaper's palette is still being worked out. One thread, in sequence. (Stage 20 U2: kompoz-platform's
 //! until then.)
 
@@ -11,6 +12,7 @@ mod linux {
     use kompoz_wallpaper_color_scheme::linux::{
         WallpaperColorScheme, WallpaperOptions, kde_wallpaper_from_config, palette_of,
     };
+    use kompoz_wallpaper_color_scheme::palette::{PaletteSource, WallpaperPalette, write_palette_file};
     use std::path::Path;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -45,6 +47,42 @@ mod linux {
             }
         }
         std::fs::write(path, b).unwrap();
+    }
+
+    /// A lossless WebP of one color, 64 × 48: VP8L with no transforms, its five prefix codes of one symbol each (the
+    /// color's green, red, blue, alpha; distance 0), so every pixel takes no bits — what libwebp writes for one color.
+    fn write_webp(path: &Path, rgb: u32) {
+        let (w, h) = (64u32, 48u32);
+        let mut bits: Vec<(u32, u32)> = vec![(0x2f, 8), (w - 1, 14), (h - 1, 14), (0, 1), (0, 3)];
+        bits.extend([(0, 1), (0, 1), (0, 1)]); // (no transform, no color cache, no meta prefix codes)
+        for channel in [(rgb >> 8) & 0xff, (rgb >> 16) & 0xff, rgb & 0xff, 0xff] {
+            bits.extend([(1, 1), (0, 1), (1, 1), (channel, 8)]); // (simple, one symbol, 8 bits of it)
+        }
+        bits.extend([(1, 1), (0, 1), (0, 1), (0, 1)]); // (distance: simple, one symbol, 1 bit of it: 0)
+        let mut data = Vec::new();
+        let (mut acc, mut n) = (0u64, 0);
+        for (value, count) in bits {
+            acc |= u64::from(value) << n;
+            n += count;
+            while n >= 8 {
+                data.push(acc as u8);
+                acc >>= 8;
+                n -= 8;
+            }
+        }
+        if n > 0 {
+            data.push(acc as u8);
+        }
+        let size = data.len() as u32;
+        if size % 2 == 1 {
+            data.push(0); // (RIFF's padding, not the chunk's)
+        }
+        let mut file = b"RIFF".to_vec();
+        file.extend((4 + 8 + data.len() as u32).to_le_bytes());
+        file.extend(b"WEBPVP8L");
+        file.extend(size.to_le_bytes());
+        file.extend(data);
+        std::fs::write(path, file).unwrap();
     }
 
     fn dirs(d: &str) -> Vec<String> {
@@ -208,6 +246,7 @@ PreviewImage=/ignored.png
             move || colors.palette().is_some_and(|p| (Hct::from_color(p.accent1[8]).hue() - hue).abs() < 8.0)
         };
         assert!(wait_for(&hue_near(0xD32F2F)));
+        assert_eq!(colors.wallpaper_palette().map(|p| p.source), Some(PaletteSource::Wallpaper), "a picture's");
         let t0 = Instant::now();
         write_config(&format!("file://{}", blue.display()));
         assert!(wait_for(&hue_near(0x1976D2)));
@@ -232,6 +271,15 @@ PreviewImage=/ignored.png
             ),
         );
         assert!(wait_for(&hue_near(0xD32F2F)));
+        // The config deleted: none, told by inotify as a write is (not by looking again a while later); written
+        // again: its picture's.
+        let t0 = Instant::now();
+        std::fs::remove_file(home.join("plasma-org.kde.plasma.desktop-appletsrc")).unwrap();
+        assert!(wait_for(&|| colors.palette().is_none()), "the config deleted");
+        let seen = t0.elapsed();
+        assert!(seen >= Duration::from_millis(250) && seen < Duration::from_secs(3), "{seen:?}");
+        write_config(blue.to_str().unwrap());
+        assert!(wait_for(&hue_near(0x1976D2)));
         // A file that isn't a picture: none.
         let not_a_picture = home.join("not-a-picture.png");
         std::fs::write(&not_a_picture, "not a picture").unwrap();
@@ -241,6 +289,149 @@ PreviewImage=/ignored.png
         let off = WallpaperOptions { config_home: home.clone(), desktop: "KDE".into(), enabled: false };
         let none = WallpaperColorScheme::new(false, Arc::new(|| {}), off);
         assert!(!none.listening() && none.palette().is_none());
+        drop(colors);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// Yurt's palette (`XDG_CURRENT_DESKTOP` naming Yurt) followed as Kilim writes its palette file, from a scratch
+    /// config directory: its yurt/ directory made after the watch started, the file written there (whole, renamed
+    /// over: `write_palette_file`) as Kilim writes it — a WebP wallpaper's palette, a chosen color's, KompozR's default,
+    /// none — then broken, deleted, moved away, its directory deleted and made again, moved away and another made
+    /// (each told by inotify, in the time a write is); and no picture is ever decoded on Yurt (a `gorsel` in kilim.toml
+    /// beside it changes nothing). Another desktop with the same directory reads none of it.
+    pub fn yurt_palette_file_is_followed() {
+        let home = std::env::temp_dir().join(format!("kompoz-wallpaper-yurt-tests-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        let red = home.join("kırmızı.webp");
+        write_webp(&red, 0xD32F2F);
+        // (The WebP decodes, its color the one written: the palette Kilim takes of it.)
+        let red_palette = palette_of(red.to_str().unwrap()).expect("the WebP's palette");
+        let red_seed = Hct::from_color(DynamicTonalPalette::from_seed(Color::hex(0xD32F2F)).accent1[8]).hue();
+        assert!((Hct::from_color(red_palette.accent1[8]).hue() - red_seed).abs() < 8.0);
+
+        let options = WallpaperOptions { config_home: home.clone(), desktop: "Yurt".into(), enabled: true };
+        let notified = Arc::new(AtomicUsize::new(0));
+        let n = notified.clone();
+        let colors = WallpaperColorScheme::new(
+            false,
+            Arc::new(move || {
+                n.fetch_add(1, Ordering::SeqCst);
+            }),
+            options,
+        );
+        assert!(colors.listening());
+        let wait_for = |done: &dyn Fn() -> bool| {
+            for _ in 0..60 {
+                if done() {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            false
+        };
+        // No file yet: no palette.
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(colors.wallpaper_palette(), None);
+        // Its settings directory made after the watch started, then the file written in it: told by inotify (in 3
+        // seconds, not the 30 of looking again).
+        std::fs::create_dir(home.join("yurt")).unwrap();
+        std::thread::sleep(Duration::from_millis(700));
+        let file = home.join("yurt/kilim-palet.toml");
+        let path = file.to_str().unwrap();
+        // (A picture Kilim draws, named in its own settings: never read here.)
+        std::fs::write(home.join("yurt/kilim.toml"), format!("gorsel = \"{}\"\n", red.display())).unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        assert_eq!(colors.wallpaper_palette(), None, "kilim.toml's picture isn't decoded");
+        let wallpaper = WallpaperPalette { palette: red_palette, source: PaletteSource::Wallpaper };
+        let t0 = Instant::now();
+        write_palette_file(path, Some(&wallpaper)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(wallpaper)), "the wallpaper's palette");
+        assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());
+        assert_eq!(colors.palette(), Some(red_palette));
+        // The user's color, the default, then none.
+        let green = Color::hex(0x2E7D32);
+        let chosen =
+            WallpaperPalette { palette: DynamicTonalPalette::from_seed(green), source: PaletteSource::Chosen(green) };
+        write_palette_file(path, Some(&chosen)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(chosen)), "the chosen color's");
+        let google_blue = Color::from_argb(kompoz_graphics::material_color::wallpaper::GOOGLE_BLUE);
+        let default =
+            WallpaperPalette { palette: DynamicTonalPalette::from_seed(google_blue), source: PaletteSource::Default };
+        write_palette_file(path, Some(&default)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(default)), "the default");
+        // (The same palette again: not told again.)
+        notified.store(0, Ordering::SeqCst);
+        write_palette_file(path, Some(&default)).unwrap();
+        std::thread::sleep(Duration::from_millis(1000));
+        assert_eq!(notified.load(Ordering::SeqCst), 0);
+        // (The same palette from another source: told, the source being another.)
+        let same_as_wallpaper = WallpaperPalette { source: PaletteSource::Wallpaper, ..default };
+        write_palette_file(path, Some(&same_as_wallpaper)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(same_as_wallpaper)), "the source changed");
+        write_palette_file(path, None).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette().is_none()), "none written");
+        // Back to one, then broken (another version, then not the format), then gone: none each time.
+        for broken in ["version = 2\nsource = \"default\"\n", "not a palette"] {
+            write_palette_file(path, Some(&wallpaper)).unwrap();
+            assert!(wait_for(&|| colors.wallpaper_palette() == Some(wallpaper)));
+            let tmp = home.join("yurt/tmp");
+            std::fs::write(&tmp, broken).unwrap();
+            std::fs::rename(&tmp, &file).unwrap();
+            assert!(wait_for(&|| colors.wallpaper_palette().is_none()), "{broken}");
+        }
+        write_palette_file(path, Some(&wallpaper)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(wallpaper)));
+        // Deleted (Kilim gone, or the setting reset): none, told by inotify as a write is (in 3 seconds, not the 30 of
+        // looking again).
+        let t0 = Instant::now();
+        std::fs::remove_file(&file).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette().is_none()), "deleted");
+        assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());
+        // Moved away (renamed to another name): none the same way.
+        write_palette_file(path, Some(&wallpaper)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(wallpaper)));
+        let t0 = Instant::now();
+        std::fs::rename(&file, home.join("yurt/kilim-palet.toml.old")).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette().is_none()), "moved away");
+        assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());
+        // Its settings directory deleted whole, then made again and the file written in it: none, then the palette,
+        // each in 3 seconds (the directory watched again once made again).
+        write_palette_file(path, Some(&wallpaper)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(wallpaper)));
+        let t0 = Instant::now();
+        std::fs::remove_dir_all(home.join("yurt")).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette().is_none()), "its directory deleted");
+        assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());
+        std::fs::create_dir(home.join("yurt")).unwrap();
+        std::thread::sleep(Duration::from_millis(700));
+        let t0 = Instant::now();
+        write_palette_file(path, Some(&chosen)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(chosen)), "its directory made again");
+        assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());
+        // Its settings directory moved away, another made where it was: the one moved away no longer read, the new
+        // one's file followed.
+        let moved = home.join("yurt-moved");
+        std::fs::rename(home.join("yurt"), &moved).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette().is_none()), "its directory moved away");
+        std::fs::create_dir(home.join("yurt")).unwrap();
+        std::thread::sleep(Duration::from_millis(700));
+        write_palette_file(path, Some(&default)).unwrap();
+        assert!(wait_for(&|| colors.wallpaper_palette() == Some(default)), "a new directory where it was");
+        notified.store(0, Ordering::SeqCst);
+        let moved_file = moved.join("kilim-palet.toml");
+        write_palette_file(moved_file.to_str().unwrap(), Some(&wallpaper)).unwrap();
+        std::thread::sleep(Duration::from_millis(1000));
+        assert_eq!(colors.wallpaper_palette(), Some(default), "the moved directory's file isn't read");
+        assert_eq!(notified.load(Ordering::SeqCst), 0);
+        drop(colors);
+
+        // Another desktop: Yurt's palette file isn't read (no wallpaper of its own there: none).
+        write_palette_file(path, Some(&wallpaper)).unwrap();
+        let other = WallpaperOptions { config_home: home.clone(), desktop: "Sway".into(), enabled: true };
+        let colors = WallpaperColorScheme::new(false, Arc::new(|| {}), other);
+        std::thread::sleep(Duration::from_millis(500));
+        assert_eq!(colors.wallpaper_palette(), None);
         drop(colors);
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -318,6 +509,7 @@ fn main() {
         let tests: &[(&str, fn())] = &[
             ("kde_config_is_read", linux::kde_config_is_read),
             ("wallpaper_changes_are_followed", linux::wallpaper_changes_are_followed),
+            ("yurt_palette_file_is_followed", linux::yurt_palette_file_is_followed),
             ("stopping_never_waits_for_a_palette", linux::stopping_never_waits_for_a_palette),
         ];
         kompoz_test_runner::run(tests);

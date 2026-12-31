@@ -88,9 +88,9 @@ impl<P: Platform> AppCore<P> {
         match self.pip_support {
             PipChange::InPlace => self.platform.set_picture_in_picture(Some(&window)),
             PipChange::Reopen => {
-                if !self.reopen_window(PipReopen::Into(window)) {
+                if !self.reopen_window(Some(PipReopen::Into(window))) {
                     // (back as it was)
-                    self.reopen_window(PipReopen::Back { size: restore, minimized: self.minimized });
+                    self.reopen_window(Some(PipReopen::Back { size: restore, minimized: self.minimized }));
                     return false;
                 }
             }
@@ -119,7 +119,7 @@ impl<P: Platform> AppCore<P> {
         match self.pip_support {
             PipChange::InPlace => self.platform.set_picture_in_picture(None),
             PipChange::Reopen => {
-                self.reopen_window(PipReopen::Back { size: active.restore, minimized: minimize });
+                self.reopen_window(Some(PipReopen::Back { size: active.restore, minimized: minimize }));
             }
             PipChange::Unsupported => {}
         }
@@ -177,33 +177,5 @@ impl<P: Platform> AppCore<P> {
             return None;
         }
         self.host.as_ref()?.picture_in_picture_params().filter(|p| p.is_auto_enter_enabled())
-    }
-
-    /// The window closed and opened again (a `Reopen` platform's picture-in-picture, or back from it): its GPU device
-    /// made afresh (the app's bitmaps taken over again where it had them), all of it drawn. False if it couldn't be
-    /// (logged).
-    pub(super) fn reopen_window(&mut self, how: PipReopen) -> bool {
-        self.pip_reopen = Some(how);
-        self.applied.menu_bar = None; // (told again as it opens)
-        let owner = self.bitmaps_owner;
-        self.release_gpu();
-        self.retake_bitmaps = owner;
-        let opened = self.start_planned_gpu();
-        self.retake_bitmaps = false;
-        self.pip_reopen = None;
-        if !opened {
-            self.logf("kompoz: picture-in-picture: the window couldn't be opened again: no GPU device");
-            return false;
-        }
-        if owner {
-            self.own_bitmaps();
-        }
-        self.display.invalidate();
-        self.show_frame = true;
-        self.metrics_changed = true;
-        if let Some(host) = &self.host {
-            host.request_redraw();
-        }
-        true
     }
 }

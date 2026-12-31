@@ -74,3 +74,15 @@ fun SecondInstanceHandlerSample() {
         for (file in openedFiles) Text(file)
     }
 }
+
+@Sample(WindowFrameTheme)
+@Kompozable
+fun WindowFrameThemeSample() {
+    // A theme of the app's own tells the window's own frame its colors (Material 3's MaterialTheme does it itself):
+    // the bar KompozR draws, and the window's edge, follow them.
+    val dark = isSystemInDarkTheme()
+    val ink = if (dark) Color(0xFFE6E0E9) else Color(0xFF1D1B20)
+    val paper = if (dark) Color(0xFF141218) else Color(0xFFFEF7FF)
+    WindowFrameTheme(contentColor = ink, background = paper)
+    Text("Themed", color = ink)
+}

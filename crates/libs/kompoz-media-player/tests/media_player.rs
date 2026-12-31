@@ -21,7 +21,9 @@ use kompoz_ui::platform::LocalInspectionMode;
 use kompoz_ui::*;
 use kompoz_video::VideoBitmap;
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 type Slot = Rc<RefCell<Option<Rc<dyn VideoPlayerState>>>>;
@@ -636,6 +638,67 @@ fn a_thumbnail_comes_from_the_engines_loader_where_it_has_one() {
     set_playback_engine_factory(None);
 }
 
+/// (stage 20) A decoder's panic on a corrupt video: none, as a media that can't be read, the app going on — the
+/// background decoder's (the desktops', Android's, the headless platform's) and the web's loader's (its call and its
+/// polling); a thumbnail after it decoded as before.
+fn a_decoders_panic_gives_no_thumbnail() {
+    let engine = TestEngine::new();
+    let good = solid_frame_decoder(640, 360);
+    engine.set_frame_decoder(Some(Arc::new(
+        move |uri: &str, position_ms, seek, headers: &BTreeMap<String, String>| {
+            if uri == "bozuk.mp4" {
+                panic!("a decoder's panic (expected in this test)");
+            }
+            good(uri, position_ms, seek, headers)
+        },
+    )));
+    engine.install();
+    let got: Rc<RefCell<Vec<Option<ImageBitmap>>>> = Rc::default();
+    let g = got.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let g = g.clone();
+        LaunchedEffect((), async move {
+            let corrupt = load_video_thumbnail("bozuk.mp4", 0).await;
+            let after = load_video_thumbnail("a.mp4", 0).await;
+            g.borrow_mut().extend([corrupt, after]);
+        });
+    }));
+    assert!(wait_until(&rule, || got.borrow().len() == 2));
+    assert!(got.borrow()[0].is_none(), "the decoder's panic: none");
+    assert!(got.borrow()[1].is_some(), "the next one decoded");
+    drop(rule);
+    // The web's loader: panicking as it is called, and as it is polled.
+    engine.set_frame_loader(Some(Rc::new(|uri: &str, _: i64, _: SeekMode, _: i32, _: &BTreeMap<String, String>| {
+        if uri == "bozuk.webm" {
+            panic!("a loader's panic (expected in this test)");
+        }
+        let polled = uri == "bozuk-sonra.webm";
+        Box::pin(async move {
+            if polled {
+                panic!("a loader's panic as it is polled (expected in this test)");
+            }
+            Some(kompoz_media_engine::VideoFrame::new(1, 1, vec![0, 200, 0, 255]))
+        })
+    })));
+    let got: Rc<RefCell<Vec<Option<ImageBitmap>>>> = Rc::default();
+    let g = got.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let g = g.clone();
+        LaunchedEffect((), async move {
+            let called = load_video_thumbnail("bozuk.webm", 0).await;
+            let polled = load_video_thumbnail("bozuk-sonra.webm", 0).await;
+            let fine = load_video_thumbnail("a.webm", 0).await;
+            g.borrow_mut().extend([called, polled, fine]);
+        });
+    }));
+    assert!(wait_until(&rule, || got.borrow().len() == 3));
+    let got = got.borrow();
+    assert!(got[0].is_none() && got[1].is_none(), "the loader's panics: none");
+    assert!(got[2].is_some(), "the next one loaded");
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
 fn the_medias_cues_and_an_external_track_are_drawn_over_the_picture() {
     let engine = TestEngine::with_video();
     let (rule, slot) = player_rule(&engine, ContentScale::Fit);
@@ -983,6 +1046,7 @@ fn main() {
             "a_thumbnail_comes_from_the_engines_loader_where_it_has_one",
             a_thumbnail_comes_from_the_engines_loader_where_it_has_one,
         ),
+        ("a_decoders_panic_gives_no_thumbnail", a_decoders_panic_gives_no_thumbnail),
         ("a_decoders_frame_is_drawn_as_one_decoded", a_decoders_frame_is_drawn_as_one_decoded),
         ("srt_files_are_read", srt_files_are_read),
         ("webvtt_files_are_read_with_their_cue_settings", webvtt_files_are_read_with_their_cue_settings),

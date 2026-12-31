@@ -113,10 +113,12 @@ pub const MOD4_MASK: c_uint = 1 << 6;
 pub const XA_ATOM: Atom = 4;
 pub const XA_CARDINAL: Atom = 6;
 pub const XA_STRING: Atom = 31;
+pub const XA_WINDOW: Atom = 33;
 pub const XA_WM_NAME: Atom = 39;
 pub const XA_WM_HINTS: Atom = 35;
 pub const XA_WM_NORMAL_HINTS: Atom = 40;
 pub const XA_WM_SIZE_HINTS: Atom = 41;
+pub const XA_WM_TRANSIENT_FOR: Atom = 68;
 
 // Window creation.
 const CW_BACK_PIXEL: c_ulong = 1 << 1;
@@ -781,6 +783,13 @@ struct XrrScreenResources {
     modes: *mut XrrModeInfo,
 }
 
+/// The start of libXrandr's `XRROutputInfo`: what is read of it (the CRTC it is on; none if 0).
+#[repr(C)]
+struct XrrOutputInfo {
+    timestamp: Time,
+    crtc: Xid,
+}
+
 #[repr(C)]
 struct XrrCrtcInfo {
     timestamp: Time,
@@ -970,6 +979,9 @@ struct RandrFunctions {
     free_screen_resources: unsafe extern "C" fn(*mut XrrScreenResources),
     get_crtc_info: unsafe extern "C" fn(D, *mut XrrScreenResources, Xid) -> *mut XrrCrtcInfo,
     free_crtc_info: unsafe extern "C" fn(*mut XrrCrtcInfo),
+    get_output_primary: unsafe extern "C" fn(D, Window) -> Xid,
+    get_output_info: unsafe extern "C" fn(D, *mut XrrScreenResources, Xid) -> *mut XrrOutputInfo,
+    free_output_info: unsafe extern "C" fn(*mut XrrOutputInfo),
 }
 
 /// The libraries, loaded once for the process, and their functions.
@@ -1121,6 +1133,9 @@ impl Xlib {
                     free_screen_resources: function(l, c"XRRFreeScreenResources").ok()?,
                     get_crtc_info: function(l, c"XRRGetCrtcInfo").ok()?,
                     free_crtc_info: function(l, c"XRRFreeCrtcInfo").ok()?,
+                    get_output_primary: function(l, c"XRRGetOutputPrimary").ok()?,
+                    get_output_info: function(l, c"XRRGetOutputInfo").ok()?,
+                    free_output_info: function(l, c"XRRFreeOutputInfo").ok()?,
                 })
             }
         });

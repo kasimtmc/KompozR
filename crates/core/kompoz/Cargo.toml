@@ -31,8 +31,8 @@ full = [
     "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-color-scheme", "pip",
     "gles", "audio", "datastore", "datastore-serde", "json-serde", "mime", "mime-shared-mime-info", "share",
     "file-icons", "textviewer", "pdf", "hyphenation-patterns", "broadcast", "audio-tags", "audio-spectrum", "json",
-    "http", "updater", "archive", "archive-zip", "archive-tar", "archive-gz", "archive-xz", "archive-zst",
-    "archive-write",
+    "http", "updater", "window-frame", "archive", "archive-zip", "archive-tar", "archive-gz", "archive-xz",
+    "archive-zst", "archive-write",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -201,6 +201,9 @@ pip = ["dep:kompoz-pip"]
 # (stage 20) The OpenGL ES 3 / WebGL 2 GPU backend (Linux, Android, the web): old and limited hardware, browsers
 # without WebGPU
 gles = ["dep:kompoz-gpu-gles"]
+# (stage 20) A window's own frame where the desktop asks for one (`Window(own_frame = true)`, the Yurt desktop's):
+# its title bar (`WindowTitleBar`) and its edge; without it such a window keeps the frame its other parameters say
+window-frame = ["dep:kompoz-window-frame"]
 
 [dependencies]
 # The core (always there)
@@ -339,6 +342,8 @@ kompoz-wallpaper-color-scheme = { path = "../../libs/kompoz-wallpaper-color-sche
 kompoz-pip = { path = "../../libs/kompoz-pip", version = "0.6.0", optional = true }
 # (stage 20: the OpenGL ES 3 / WebGL 2 GPU backend)
 kompoz-gpu-gles = { path = "../../libs/kompoz-gpu-gles", version = "0.6.0", optional = true }
+# (stage 20: a window's own frame)
+kompoz-window-frame = { path = "../../libs/kompoz-window-frame", version = "0.6.0", optional = true }
 
 [dev-dependencies]
 # (its own tests use `kompoz::test`, and every library: the Kotlin goldens use them all)

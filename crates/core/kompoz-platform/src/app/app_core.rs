@@ -26,8 +26,8 @@ use super::script::{Command, Script, WindowEvent, parse_command};
 use super::title_bar::{ShapedWindowFrame, WindowActions, WindowChrome};
 use super::windows::{menu_item, menu_item_sized};
 use super::{
-    AppConfig, Event, MenuBarShown, MouseButton, PipChange, PipWindow, Platform, TitleBar, TrayImage, WindowAction,
-    WindowSpec,
+    AppConfig, Event, LayerSpec, MenuBarShown, MouseButton, PipChange, PipWindow, Platform, TitleBar, TrayImage,
+    WindowAction, WindowSpec,
 };
 use crate::image_loader::{self, load_image_async, load_image_file, start_image_disk_cache, stop_image_loader};
 use crate::system::{app_cache_directory, log, read_file};
@@ -56,9 +56,10 @@ use kompoz_ui::platform::{
 use kompoz_ui::strings::{Strings, is_rtl_language};
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
-    ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowBackdrop, LocalWindowFullscreen, WindowBackdrop,
-    WindowBackdropInfo, WindowFullscreen, WindowHitArea, WindowPlacement, WindowPopup, WindowPosition,
-    WindowProperties, WindowRequest, WindowState,
+    ApplicationScope, FrameWindowScope, KompozWindow, LayerKeyboard, LocalWindowBackdrop, LocalWindowFrame,
+    LocalWindowFullscreen, WindowBackdrop, WindowBackdropInfo, WindowFrameInfo, WindowFullscreen, WindowHitArea,
+    WindowLayer, WindowPlacement, WindowPopup, WindowPosition, WindowProperties, WindowRequest, WindowState,
+    window_layout_direction,
 };
 use kompoz_ui::{DisplayList, KompozHost};
 use std::cell::{Cell, RefCell};
@@ -206,6 +207,8 @@ pub struct AppCore<P: Platform> {
     content: Rc<dyn Content>,
     kind: Kind,
     host: Option<KompozHost>,
+    /// (stage 20) The coroutines the app's composition's effects run (`application { }`'s: [`effects_running`]).
+    effect_jobs: kompoz_coroutines::EffectJobs,
     gpu: Option<Gpu>,
     /// The core's number (its window's GPU's on the render thread).
     id: u64,
@@ -223,6 +226,12 @@ pub struct AppCore<P: Platform> {
     /// A `Window`'s: shown (its `visible`); hidden, its host goes on without a GPU device or a platform window.
     shown: bool,
     applied: Applied,
+    /// The system's layout direction (its language's, or `KOMPOZ_LAYOUT_DIRECTION`), known from before the window
+    /// opens: a `Window`'s content's and its layer's anchor's where no direction is provided around its `Window(…)`
+    /// ([`content_direction`](Self::content_direction)).
+    layout_direction: LayoutDirection,
+    /// A layer window's layer as the platform last placed it (none: not a layer, or not open).
+    placed_layer: Option<LayerSpec>,
     /// The window's title (KompozR's title bar shows it).
     title: MutableState<String>,
     /// `exit_application` asked (the app ends after this frame).
@@ -357,6 +366,8 @@ pub struct AppCore<P: Platform> {
     /// whether an opaque window's backdrop, left out, was told in the log.
     backdrop: WindowBackdropInfo,
     backdrop_told: bool,
+    /// (stage 20) The window's own frame as it is now (`LocalWindowFrame`), followed between frames.
+    frame: WindowFrameInfo,
 }
 
 /// (stage 19) The activity in picture-in-picture on a desktop.
@@ -390,6 +401,7 @@ impl<P: Platform> AppCore<P> {
             content,
             kind: Kind::Main,
             host: None,
+            effect_jobs: kompoz_coroutines::EffectJobs::new(),
             gpu: None,
             id: NEXT_CORE.fetch_add(1, Ordering::Relaxed),
             render: None,
@@ -400,6 +412,8 @@ impl<P: Platform> AppCore<P> {
             opened_at: 0,
             shown: true,
             applied: Applied::default(),
+            layout_direction: LayoutDirection::Ltr,
+            placed_layer: None,
             title,
             exit: Rc::new(Cell::new(false)),
             exit_wake: Rc::default(),
@@ -474,6 +488,7 @@ impl<P: Platform> AppCore<P> {
             fullscreen: WindowFullscreen::new(WindowState::default(), true),
             backdrop: WindowBackdropInfo::new(),
             backdrop_told: false,
+            frame: WindowFrameInfo::new(),
         }
     }
 
@@ -549,6 +564,13 @@ impl<P: Platform> AppCore<P> {
         matches!(self.kind, Kind::Application)
     }
 
+    /// (stage 20) Whether a coroutine its composition's effects launched is running (`LaunchedEffect`,
+    /// `produce_state`, `remember_coroutine_scope`'s: Compose's active composition), for the app's composition
+    /// (`application { }`); never for a window's.
+    pub fn effects_running(&self) -> bool {
+        self.is_application() && self.effect_jobs.is_active()
+    }
+
     /// The window's title now.
     pub fn title(&self) -> String {
         self.title.peek()
@@ -609,28 +631,48 @@ impl<P: Platform> AppCore<P> {
             },
             a => a,
         };
+        // (stage 20) Nothing minimized or maximized from the bar where the window has no such button
+        // (`Window(minimizable, maximizable)`, the window manager's capabilities): its double click either.
+        let (can_minimize, can_maximize) = self.window_buttons();
+        match action {
+            WindowAction::Minimize if !can_minimize => return,
+            WindowAction::ToggleMaximize if !can_maximize => return,
+            _ => {}
+        }
         let k = 1.0 / self.point_to_px;
         self.platform.window_action(action, at.x * k, at.y * k);
     }
 
     /// (stage 20) An undecorated window's own frame as it is now: its resizing band while it is resizable and floats
     /// (Compose Desktop's `UndecoratedWindowResizer`), the room the platform keeps around it for its shadow (px), its
-    /// corners and shadow (an undecorated transparent window's, while it floats).
+    /// corners and shadow (an undecorated transparent window's, while it floats). (stage 21) A layer's too: never
+    /// maximized, it always floats; its size is its layer's, no band resizes it.
     fn current_chrome(&self) -> WindowChrome {
         let Kind::Window(request) = &self.kind else { return WindowChrome::default() };
         let p = request.properties();
         if !p.undecorated || p.popup.is_some() || self.pip.is_some() || !self.window_open {
             return WindowChrome::default();
         }
-        let floating = self.platform.window_placement().unwrap_or_default() == WindowPlacement::Floating;
+        let layer = p.layer.is_some();
+        let floating = layer || self.platform.window_placement().unwrap_or_default() == WindowPlacement::Floating;
         let margin = self.platform.metrics().shadow_margin.map(|v| (v as f32 * self.point_to_px).round() as i32);
         let shaped = p.transparent && floating;
         WindowChrome {
-            resizer: p.resizable && p.resize_band && floating,
+            resizer: p.resizable && p.resize_band && floating && !layer,
             margin,
             corner_radius: if shaped { p.corner_radius } else { Dp(0.0) },
             // (drawn only in the room the platform keeps for it: none on macOS — its own shadow —, nor maximized)
             shadow: p.shadow.filter(|_| shaped && margin != [0; 4]),
+        }
+    }
+
+    /// (stage 20) The window's own chrome as it is now ([`current_chrome`](Self::current_chrome)), for the frame to
+    /// compose with: before each frame's composition — a window's first frame is drawn with its corners and shadow,
+    /// a frame after the window manager maximized it without them — and after what the bar asked was done.
+    fn update_chrome(&self) {
+        let chrome = self.current_chrome();
+        if self.chrome.peek() != chrome {
+            self.chrome.set(chrome);
         }
     }
 
@@ -663,10 +705,7 @@ impl<P: Platform> AppCore<P> {
             }
         }
         // (stage 20) The window's own chrome as it is now, and what its parts are to the window system.
-        let chrome = self.current_chrome();
-        if self.chrome.peek() != chrome {
-            self.chrome.set(chrome);
-        }
+        self.update_chrome();
         let told = {
             let mut h = self.hit_areas.borrow_mut();
             std::mem::take(&mut h.changed).then(|| h.areas.values().copied().collect::<Vec<_>>())
@@ -824,9 +863,11 @@ impl<P: Platform> AppCore<P> {
             });
         }
         // (The platform's scale before the window opens: a `Window`'s place is worked out in dp from it.)
+        // (And its content's layout direction: a layer's anchor is resolved by it as the window opens.)
         if matches!(self.kind, Kind::Window(_)) {
             let m = self.platform.metrics();
             (self.scale, self.point_to_px) = (if m.scale > 0.0 { m.scale } else { 1.0 }, m.point_to_px.max(1e-3));
+            self.layout_direction = self.layout_direction_for(&m.language);
         }
         let scripted = self.flag("KOMPOZ_SCRIPT"); // (an error is logged, not shown in a box to close)
         if !self.start_planned_gpu() {
@@ -881,13 +922,19 @@ impl<P: Platform> AppCore<P> {
         let window_chrome = self.chrome.clone();
         // (stage 20) The window's backdrop as the platform shows it, for the content to follow.
         let backdrop = self.backdrop.clone();
+        // (stage 20) The window's own frame, for its title bar and the content (as it is before the first frame).
+        self.update_frame();
+        let frame = self.frame.clone();
         let framed = kompozable_lambda!(move || {
             let pip = pip_overlay.get().map(|o| (o, pip_act.clone()));
             let bar = title_bar.get().filter(|_| !fullscreen.is_fullscreen());
             let chrome = window_chrome.get();
             let (title, act, menu_bar, content) = (title.get(), act.clone(), menu_bar.clone(), content.clone());
-            let locals =
-                [LocalWindowFullscreen.provides(fullscreen.clone()), LocalWindowBackdrop.provides(backdrop.clone())];
+            let locals = [
+                LocalWindowFullscreen.provides(fullscreen.clone()),
+                LocalWindowBackdrop.provides(backdrop.clone()),
+                LocalWindowFrame.provides(frame.clone()),
+            ];
             KompozitionLocalProvider(&locals, move || {
                 let (bar, title, act, menu_bar) = (bar.clone(), title.clone(), act.clone(), menu_bar.clone());
                 ShapedWindowFrame(chrome.clone(), bar, title, act, menu_bar, pip.clone(), content.clone());
@@ -898,6 +945,9 @@ impl<P: Platform> AppCore<P> {
         let host = match &self.kind {
             Kind::Main => KompozHost::with_effect_coroutine_context(framed, effects),
             Kind::Application => {
+                // (stage 20) Its effects' coroutines followed: running, they keep the app going with no window open
+                // (Compose Desktop's `application`: `AppWindows::quitting`).
+                let effects = effects.plus_element(self.effect_jobs.clone());
                 let content = self.content.clone();
                 KompozHost::with_effect_coroutine_context(kompozable_lambda!(move || content.compose()), effects)
             }
@@ -1063,6 +1113,32 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
+    /// The window's layer (a `Window`'s `layer`: a panel of the desktop), none for a window of its own.
+    fn layer(&self) -> Option<WindowLayer> {
+        match &self.kind {
+            Kind::Window(r) => r.properties().layer,
+            _ => None,
+        }
+    }
+
+    /// Whether an Escape the content leaves unused closes the window (its `on_close_request`): a popup's, and a
+    /// layer's that asked for it (`close_on_escape`: a launcher's, not a panel's) where it takes the keyboard (a layer
+    /// that doesn't — `LayerKeyboard::None`, or a window that isn't `focusable` — never has it). Its focus lost closes
+    /// only a popup.
+    fn closes_on_escape(&self) -> bool {
+        let Kind::Window(r) = &self.kind else { return false };
+        let p = r.properties();
+        p.popup.is_some()
+            || p.layer.is_some_and(|l| l.close_on_escape && l.keyboard != LayerKeyboard::None && p.focusable)
+    }
+
+    /// A window's `layer` as the platform is given it: its anchor resolved by its content's layout direction; its
+    /// keyboard `None` where the window isn't `focusable`, whatever the layer asks (one rule for every platform:
+    /// `focusable = false` wins).
+    fn layer_spec(&self, layer: Option<WindowLayer>, focusable: bool) -> Option<LayerSpec> {
+        layer.map(|l| LayerSpec::resolved(&l, self.content_direction()).of_focusable(focusable))
+    }
+
     /// A popup's focus lost or an Escape unused: as the user closing it, its `Window`'s `on_close_request`.
     fn popup_close_requested(&self) {
         if let Kind::Window(r) = &self.kind {
@@ -1088,7 +1164,8 @@ impl<P: Platform> AppCore<P> {
             spec.undecorated = p.undecorated;
             spec.transparent = p.transparent;
             spec.resizable = p.resizable;
-            // (stage 20) An undecorated transparent window's shape (KompozR's own).
+            spec.layer = self.layer_spec(p.layer, p.focusable);
+            // (stage 20) An undecorated transparent window's shape (KompozR's own); (stage 21) a layer's too.
             if p.undecorated && p.transparent && p.popup.is_none() {
                 spec.corner_radius = p.corner_radius;
                 spec.shadow = p.shadow;
@@ -1097,12 +1174,17 @@ impl<P: Platform> AppCore<P> {
             spec.focusable = p.focusable;
             spec.always_on_top = p.always_on_top;
             spec.popup = p.popup;
+            spec.minimizable = p.minimizable;
+            spec.maximizable = p.maximizable;
+            spec.foreign_parent = p.foreign_parent;
             spec.position = self.position_on_screen(&position, spec.width, spec.height);
         } else {
             spec.transparent = self.transparent_main;
         }
         // (stage 16 T1) Where the window was before a hot restart (`KOMPOZ_WINDOW_FILE`, by its title).
+        // (a popup's or a layer's place is the compositor's, or its anchor's)
         if spec.popup.is_none()
+            && spec.layer.is_none()
             && let Some(path) = self.platform.option("KOMPOZ_WINDOW_FILE").filter(|p| !p.is_empty())
             && let Some(g) = super::dev::read_geometry(&path, &spec.title)
         {
@@ -1139,7 +1221,7 @@ impl<P: Platform> AppCore<P> {
     /// the next build's window opens there). Where the platform places windows itself (Wayland), no position.
     pub fn save_window_geometry(&self) {
         let Some(path) = self.platform.option("KOMPOZ_WINDOW_FILE").filter(|p| !p.is_empty()) else { return };
-        if !self.window_open || self.is_application() || self.popup().is_some() {
+        if !self.window_open || self.is_application() || self.popup().is_some() || self.layer().is_some() {
             return;
         }
         let m = self.platform.metrics();
@@ -1277,6 +1359,7 @@ impl<P: Platform> AppCore<P> {
         surface.transparent = spec.transparent && !self.is_application();
         surface.gpu_only = attempt.gpu_only;
         self.applied.backdrop = Some(spec.backdrop); // (stage 20: the window opened with it)
+        self.placed_layer = spec.layer.filter(|_| !self.is_application());
         self.window_open = !self.is_application();
         (self.secure.told, self.secure.until) = (false, None); // (a new window)
         self.content_min.borrow_mut().reapply(); // (its least size given again: a new platform window knows none)
@@ -1395,6 +1478,35 @@ impl<P: Platform> AppCore<P> {
             self.platform.close_window();
             self.window_open = false;
         }
+    }
+
+    /// The window closed and opened again, its core kept (its composition goes on): a `Reopen` platform's
+    /// picture-in-picture, or back from it (`pip`), or (stage 21) as the platform asks (`Event::ReopenRequest`: a
+    /// Wayland layer's surface taken away by the compositor). Its GPU device made afresh (the app's bitmaps taken
+    /// over again where it had them), all of it drawn. False if it couldn't be (logged).
+    fn reopen_window(&mut self, pip: Option<PipReopen>) -> bool {
+        self.pip_reopen = pip;
+        self.applied.menu_bar = None; // (told again as it opens)
+        let owner = self.bitmaps_owner;
+        self.release_gpu();
+        self.retake_bitmaps = owner;
+        let opened = self.start_planned_gpu();
+        self.retake_bitmaps = false;
+        self.pip_reopen = None;
+        if !opened {
+            self.logf("kompoz: the window couldn't be opened again: no GPU device");
+            return false;
+        }
+        if owner {
+            self.own_bitmaps();
+        }
+        self.display.invalidate();
+        self.show_frame = true;
+        self.metrics_changed = true;
+        if let Some(host) = &self.host {
+            host.request_redraw();
+        }
+        true
     }
 
     /// A `Window` shown or hidden (its `visible`): hidden, its GPU device and platform window let go, its host going
@@ -1520,11 +1632,8 @@ impl<P: Platform> AppCore<P> {
         // The preferred language: right to left when it is written so (KOMPOZ_LAYOUT_DIRECTION=rtl|ltr decides
         // instead), and the library's texts in it (KOMPOZ_LANGUAGE=tr|en decides instead).
         let mut language = m.language.clone();
-        let mut rtl = is_rtl_language(&language);
-        if let Some(forced) = self.platform.option("KOMPOZ_LAYOUT_DIRECTION") {
-            rtl = forced == "rtl";
-        }
-        host.set_layout_direction(if rtl { LayoutDirection::Rtl } else { LayoutDirection::Ltr });
+        self.layout_direction = self.layout_direction_for(&language);
+        host.set_layout_direction(self.layout_direction);
         if let Some(forced) = self.platform.option("KOMPOZ_LANGUAGE") {
             language = forced;
         }
@@ -1534,6 +1643,26 @@ impl<P: Platform> AppCore<P> {
         if let Some(host) = &self.host {
             host.request_redraw();
         }
+    }
+
+    /// The direction a `Window`'s content is laid out in, the one its layer's relative anchor is resolved by: the
+    /// `LocalLayoutDirection` provided around its `Window(…)`, else the system's (its host decides the same:
+    /// `window_layout_direction`, so the two never differ). The app's own window: the system's.
+    fn content_direction(&self) -> LayoutDirection {
+        match &self.kind {
+            Kind::Window(request) => window_layout_direction(&request.locals().peek(), self.layout_direction),
+            _ => self.layout_direction,
+        }
+    }
+
+    /// The direction the content is laid out in for the platform's preferred `language`: right to left where it is
+    /// written so (`KOMPOZ_LAYOUT_DIRECTION=rtl|ltr` decides instead).
+    fn layout_direction_for(&self, language: &str) -> LayoutDirection {
+        let rtl = match self.platform.option("KOMPOZ_LAYOUT_DIRECTION") {
+            Some(forced) => forced == "rtl",
+            None => is_rtl_language(language),
+        };
+        if rtl { LayoutDirection::Rtl } else { LayoutDirection::Ltr }
     }
 
     /// The device and the window's folds for the media scope, as the platform knows them (a microphone and a camera looked for only after
@@ -1624,6 +1753,12 @@ impl<P: Platform> AppCore<P> {
                 Kind::Window(r) => r.clone().close_requested(),
                 Kind::Application => {}
             },
+            // (stage 21) The platform took the window away (a Wayland layer's output gone) and can show it again:
+            // opened again as it is, its composition kept; nothing closes (where it can't be, a later request tries
+            // again).
+            Event::ReopenRequest if self.shown && !self.is_application() => {
+                self.reopen_window(None);
+            }
             Event::FocusGained | Event::FocusLost => {
                 self.focused = matches!(e, Event::FocusGained);
                 host.set_window_focused(self.focused);
@@ -1822,8 +1957,9 @@ impl<P: Platform> AppCore<P> {
                     if matches!(e, Event::KeyDown { .. }) { KeyEventType::KeyDown } else { KeyEventType::KeyUp };
                 let event = KeyEvent::with_code_point(key, r#type, code_point, modifiers);
                 let used = host.send_key_event(KeyEvent { from_soft_keyboard, ..event });
-                // Escape a popup's content left unused (no menu or field of its own took it) closes it.
-                if !used && key == Key::Escape && r#type == KeyEventType::KeyDown && self.popup().is_some() {
+                // Escape a popup's or a keyboard-taking layer's content left unused (no menu or field of its own took
+                // it) closes it.
+                if !used && key == Key::Escape && r#type == KeyEventType::KeyDown && self.closes_on_escape() {
                     self.popup_close_requested();
                 }
             }
@@ -2059,6 +2195,7 @@ impl<P: Platform> AppCore<P> {
             self.metrics_changed = false;
             self.update_metrics();
         }
+        self.update_chrome();
         let Some(host) = &self.host else { return Next { quit: true, ..Next::default() } };
         let timing = self.timing();
         let t0 = if timing { self.now() } else { 0 };
@@ -2692,8 +2829,8 @@ impl<P: Platform> AppCore<P> {
                     host.key_up(key, modifiers);
                     // (the modifier keys let go with it: what comes next isn't Ctrl's)
                     host.set_keyboard_modifiers(KeyModifiers::None);
-                    // (as the user's Escape: one a popup's content leaves unused closes it)
-                    if !used && key == Key::Escape && self.popup().is_some() {
+                    // (as the user's Escape: one a popup's or a layer's content leaves unused closes it)
+                    if !used && key == Key::Escape && self.closes_on_escape() {
                         self.popup_close_requested();
                     }
                 }
@@ -2924,6 +3061,32 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
+    /// (stage 20) The window's own frame as it is now, for its title bar and the content (`LocalWindowFrame`): drawn
+    /// where its `Window` asked for it and the desktop wants it (its properties say: kompoz-ui's `own_frame`), not in
+    /// picture-in-picture; the window's placement as the platform has it (else its state's), the buttons the window
+    /// manager has, its title and icon (else the app's).
+    fn update_frame(&self) {
+        let Kind::Window(request) = &self.kind else { return };
+        let p = request.properties();
+        let active = p.own_frame && self.pip.is_none();
+        let placement = self.platform.window_placement().unwrap_or_else(|| request.state().peek().0);
+        self.frame.update(active, placement, self.window_buttons());
+    }
+
+    /// (stage 20) Whether the window is minimized and maximized from its title bar: as its `Window` asks
+    /// (`minimizable`, `maximizable`; the main window's always) and the window manager does
+    /// ([`Platform::window_capabilities`]).
+    fn window_buttons(&self) -> (bool, bool) {
+        let (can_minimize, can_maximize) = self.platform.window_capabilities();
+        match &self.kind {
+            Kind::Window(request) => {
+                let p = request.properties();
+                (can_minimize && p.minimizable, can_maximize && p.maximizable)
+            }
+            _ => (can_minimize, can_maximize),
+        }
+    }
+
     /// A `Window`'s title, state and parameters as its request has them now, given to the platform where they
     /// changed (between frames); how the window manager placed it and where read back into its
     /// state.
@@ -2945,6 +3108,7 @@ impl<P: Platform> AppCore<P> {
             self.logf(&format!("kompoz: the window '{}' isn't transparent: its backdrop is left out", p.title));
         }
         self.backdrop.update(backdrop, self.window_open && !backdrop.is_none() && self.platform.backdrop_shown());
+        self.update_frame();
         if !self.window_open {
             return; // (hidden: the rest as it is shown again)
         }
@@ -3008,12 +3172,27 @@ impl<P: Platform> AppCore<P> {
             self.applied.front = front;
             self.platform.to_front();
         }
+        // A layer's anchor resolved anew as its content's layout direction changed (the system's, or the one provided
+        // around its `Window(…)`): the window moved there, kept. Only the anchor is compared: any other change of the
+        // layer is a new role, which opens the window again (`AppWindows::sync`, before or after this).
+        if let Some(layer) = self.layer_spec(p.layer, p.focusable)
+            && self.placed_layer.is_some_and(|placed| placed.anchor != layer.anchor)
+        {
+            self.placed_layer = Some(layer);
+            self.platform.place_layer(&layer);
+        }
         let before = self.applied.properties.replace(p.clone()).unwrap_or_default();
         if before.resizable != p.resizable {
             self.platform.set_resizable(p.resizable);
         }
         if before.always_on_top != p.always_on_top {
             self.platform.set_always_on_top(p.always_on_top);
+        }
+        if (before.minimizable, before.maximizable) != (p.minimizable, p.maximizable) {
+            self.platform.set_window_buttons(p.minimizable, p.maximizable);
+        }
+        if before.foreign_parent != p.foreign_parent {
+            self.platform.set_foreign_parent(p.foreign_parent.as_ref());
         }
         if self.applied.backdrop != Some(backdrop) {
             self.platform.set_backdrop(&backdrop);

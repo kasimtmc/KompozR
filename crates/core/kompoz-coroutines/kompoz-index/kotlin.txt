@@ -155,6 +155,7 @@ item	invokeOnCompletion	invoke_on_completion	Method	executor	CoroutineScope		Ref
 param	handler	handler	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
 item	invokeOnCompletion	invoke_on_completion	Method	executor	Job		Ref	DisposableHandle	
 param	handler	handler	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
+item	isActive	is_active	Method	compose	EffectJobs		Ref	bool	
 item	isActive	is_active	Method	executor	CoroutineScope		Ref	bool	
 item	isActive	is_active	Method	executor	Job		Ref	bool	
 item	isCancelled	is_cancelled	Method	executor	Job		Ref	bool	
@@ -192,6 +193,7 @@ item	nanos	nanos	Method	time		DelayTime	Value	i64
 item	new	new	Function	channel	Channel		None	Self	
 param	capacity	capacity	usize	none		0
 param	overflow	overflow	BufferOverflow	none		0
+item	new	new	Function	compose	EffectJobs		None	EffectJobs	
 item	new	new	Function	sync	Mutex		None	Mutex	REACHABLE
 param	locked	locked	bool	none		0
 item	newSupervisor	new_supervisor	Function	executor	CoroutineScope		None	CoroutineScope	
@@ -417,6 +419,7 @@ package	DispatchGate
 package	Dispatcher
 package	Dispatchers
 package	DisposableHandle
+package	EffectJobs
 package	Failure
 package	Flow
 package	FlowCollector

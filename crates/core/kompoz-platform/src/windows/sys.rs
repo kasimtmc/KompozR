@@ -519,6 +519,9 @@ pub fn create_window(
     at: Placed,
     handler: Handler,
 ) -> Option<Hwnd> {
+    // (the crate's tests: a window on the desktop they share, see `test_desktop`)
+    #[cfg(test)]
+    super::test_desktop::share();
     let (class, title) = (wide(class), wide(title));
     let data = Box::into_raw(Box::new(handler));
     // SAFETY: the strings live through the call; `data` is the handler box the window procedure takes at
@@ -557,6 +560,21 @@ pub fn create_hidden_window(class: &str, handler: Handler) -> Option<Hwnd> {
         Placed { x: 0, y: 0, width: 0, height: 0 },
         handler,
     )
+}
+
+/// (tests) A window below another in the z-order, as [`Hwnd::chain_below`] finds it.
+#[cfg(test)]
+#[derive(Clone, Debug)]
+pub struct BelowWindow {
+    pub hwnd: Hwnd,
+    pub class: String,
+    pub visible: bool,
+    /// DWM's `DWMWA_CLOAKED` (a suspended store app's window).
+    pub cloaked: bool,
+    /// `GetShellWindow()`'s.
+    pub shell: bool,
+    /// The desktop's own: the shell window, `Progman`, a `WorkerW`.
+    pub desktop: bool,
 }
 
 /// A window's handle (its value: see the module's notes). `Hwnd::NONE`: no window.
@@ -726,6 +744,46 @@ impl Hwnd {
         Rect::of(r)
     }
 
+    /// The windows below it in the z-order that are seen (tests): their class names, none where it is at the bottom.
+    /// Left out: hidden and cloaked windows (a suspended store app's), and the desktop's own (the shell window,
+    /// `Progman`, its `WorkerW`s), which Windows keeps below every other: `HWND_BOTTOM` places a window above them.
+    #[cfg(test)]
+    pub fn seen_below(self) -> Vec<String> {
+        self.chain_below().into_iter().filter(|w| w.visible && !w.cloaked && !w.desktop).map(|w| w.class).collect()
+    }
+
+    /// Every window below it in the z-order, nothing left out (tests: what a real desktop has there, printed).
+    #[cfg(test)]
+    pub fn chain_below(self) -> Vec<BelowWindow> {
+        use ::windows::Win32::UI::WindowsAndMessaging::{GW_HWNDNEXT, GetClassNameW, GetShellWindow, GetWindow};
+        // (dwmapi.h's DWMWA_CLOAKED, a u32: not 0 where the window is cloaked)
+        const DWMWA_CLOAKED: u32 = 14;
+        // SAFETY: queries; `name` is written up to its length.
+        unsafe {
+            let shell_window = GetShellWindow();
+            let mut below = Vec::new();
+            let mut at = self.raw();
+            while let Ok(next) = GetWindow(at, GW_HWNDNEXT) {
+                at = next;
+                let mut name = [0u16; 256];
+                let n = GetClassNameW(at, &mut name).max(0) as usize;
+                let class = String::from_utf16_lossy(&name[..n]);
+                let cloaked = Hwnd(at.0 as isize).dwm_attribute(DWMWA_CLOAKED).unwrap_or(0) != 0;
+                let shell = at == shell_window;
+                let desktop = shell || class == "Progman" || class == "WorkerW";
+                let visible = IsWindowVisible(at).as_bool();
+                below.push(BelowWindow { hwnd: Hwnd(at.0 as isize), class, visible, cloaked, shell, desktop });
+            }
+            below
+        }
+    }
+
+    /// Whether `other` is below it in the z-order (tests).
+    #[cfg(test)]
+    pub fn is_above(self, other: Hwnd) -> bool {
+        self.chain_below().iter().any(|w| w.hwnd == other)
+    }
+
     /// Its DPI (its monitor's, per-monitor aware; the system's otherwise).
     pub fn dpi(self) -> u32 {
         // SAFETY: see the module's notes on handles.
@@ -794,16 +852,82 @@ impl Hwnd {
         unsafe { IsWindowVisible(self.raw()) }.as_bool()
     }
 
+    /// (stage 21) The foreground window (the one the keyboard's input goes to), any app's; none where there is none.
+    pub fn foreground() -> Option<Hwnd> {
+        // SAFETY: a query.
+        let h = unsafe { GetForegroundWindow() };
+        (!h.is_invalid()).then_some(Hwnd(h.0 as isize))
+    }
+
     /// Whether it is the foreground window (the one the keyboard's input goes to).
     pub fn is_foreground(self) -> bool {
         // SAFETY: a query.
         (unsafe { GetForegroundWindow() }) == self.raw()
     }
 
+    /// (stage 21) To the top of its band of the z-order (the topmost windows' for a topmost one), not activated.
+    pub fn raise(self) {
+        use ::windows::Win32::UI::WindowsAndMessaging::{HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+        self.set_pos(Some(HWND_TOP.0 as isize), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
     /// To the foreground (as far as Windows lets the app: when its input was last).
     pub fn set_foreground(self) {
         // SAFETY: see the module's notes on handles.
         let _ = unsafe { SetForegroundWindow(self.raw()) };
+    }
+
+    /// (stage 21) Whether the foreground could be given to it: a window still there, visible, enabled, not
+    /// minimized, not cloaked, not `WS_EX_NOACTIVATE` (one that never takes the keyboard).
+    pub fn takes_foreground(self) -> bool {
+        use ::windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
+        use ::windows::Win32::UI::WindowsAndMessaging::{IsWindow, WS_EX_NOACTIVATE};
+        // (dwmapi.h's DWMWA_CLOAKED, a u32: not 0 where the window is cloaked)
+        const DWMWA_CLOAKED: u32 = 14;
+        // SAFETY: queries (of a handle that may be gone: IsWindow first).
+        unsafe {
+            !self.is_none()
+                && IsWindow(Some(self.raw())).as_bool()
+                && IsWindowVisible(self.raw()).as_bool()
+                && IsWindowEnabled(self.raw()).as_bool()
+                && !IsIconic(self.raw()).as_bool()
+                && self.ex_style().0 & WS_EX_NOACTIVATE.0 == 0
+                && self.dwm_attribute(DWMWA_CLOAKED).unwrap_or(0) == 0
+        }
+    }
+
+    /// (stage 21) Whether Windows would pick it itself for the foreground as another window goes: not a tool window
+    /// (the taskbar, another app's topmost overlay), not `WS_EX_NOACTIVATE`, not of no size.
+    pub fn picked_for_foreground(self) -> bool {
+        use ::windows::Win32::UI::WindowsAndMessaging::{WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW};
+        let r = self.window_rect();
+        self.ex_style().0 & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) == 0 && r.width() > 0 && r.height() > 0
+    }
+
+    /// (stage 21) The thread that made it (`GetWindowThreadProcessId`); 0 for a window gone. A handle seen again
+    /// with another thread is another window.
+    pub fn thread_id(self) -> u32 {
+        use ::windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+        // SAFETY: a query (no process id asked for).
+        unsafe { GetWindowThreadProcessId(self.raw(), None) }
+    }
+
+    /// (stage 21) The windows below it in the z-order, nearest first (top-level ones for a top-level window).
+    pub fn below(self) -> impl Iterator<Item = Hwnd> {
+        use ::windows::Win32::UI::WindowsAndMessaging::{GW_HWNDNEXT, GetWindow};
+        // SAFETY: a query; a window gone ends the walk.
+        let next = |at: &Hwnd| unsafe { GetWindow(at.raw(), GW_HWNDNEXT) }.ok().map(|h| Hwnd(h.0 as isize));
+        std::iter::successors(Some(self), next).skip(1).filter(|h| !h.is_none())
+    }
+
+    /// Its window class's name (tests: what a window is, printed).
+    #[cfg(test)]
+    pub fn class_name(self) -> String {
+        use ::windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
+        let mut name = [0u16; 256];
+        // SAFETY: `name` is written up to its length.
+        let n = unsafe { GetClassNameW(self.raw(), &mut name) }.max(0) as usize;
+        String::from_utf16_lossy(&name[..n])
     }
 
     /// The mouse captured by the window (its moves and its buttons' release come to it, outside it too).
@@ -838,6 +962,12 @@ impl Hwnd {
         // SAFETY: `p` is read and written.
         let _ = unsafe { ::windows::Win32::Graphics::Gdi::ClientToScreen(self.raw(), &mut p) };
         (p.x, p.y)
+    }
+
+    /// (stage 21) The handle of the monitor the window is on (the nearest), as a raw value (to compare).
+    pub fn monitor_handle(self) -> isize {
+        // SAFETY: a query.
+        unsafe { MonitorFromWindow(self.raw(), MONITOR_DEFAULTTONEAREST) }.0 as isize
     }
 
     /// The monitor the window is on (the nearest).
@@ -1429,6 +1559,19 @@ impl WindowMessage {
         unsafe { *(self.l as *mut RECT) = r.raw() };
     }
 
+    /// WM_WINDOWPOSCHANGING answered: the window kept at the bottom of the z-order, whatever the change was (an
+    /// activation that would raise it included).
+    pub fn keep_at_bottom(&self) {
+        if self.id != ::windows::Win32::UI::WindowsAndMessaging::WM_WINDOWPOSCHANGING || self.l == 0 {
+            return;
+        }
+        // SAFETY: WM_WINDOWPOSCHANGING's lParam points to a WINDOWPOS the handler may change, valid while the
+        // message is handled (see `setting_name`).
+        let pos = unsafe { &mut *(self.l as *mut ::windows::Win32::UI::WindowsAndMessaging::WINDOWPOS) };
+        pos.hwndInsertAfter = ::windows::Win32::UI::WindowsAndMessaging::HWND_BOTTOM;
+        pos.flags &= !::windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER;
+    }
+
     /// WM_GETMINMAXINFO answered: maximized, the window is `width` × `height` at (x, y), relative to its monitor's
     /// top left (an undecorated window maximized over the work area, not the whole monitor).
     pub fn set_maximized_rect(&self, x: i32, y: i32, width: i32, height: i32) {
@@ -1472,9 +1615,10 @@ impl Hwnd {
     }
 
     /// Its system menu shown at (x, y) on the screen, its items as the window is (Restore while maximized or
-    /// minimized, Move and Size while floating, Size and Maximize while resizable, Close the default), and the command
-    /// picked carried out (posted as WM_SYSCOMMAND, as Windows' own menu does). Modal (its own loop) until done.
-    pub fn show_system_menu(self, x: i32, y: i32, resizable: bool) {
+    /// minimized, Move and Size while floating, Size while resizable, Minimize while `minimizable`, Maximize while
+    /// `maximizable`, Close the default), and the command picked carried out (posted as WM_SYSCOMMAND, as Windows' own
+    /// menu does). Modal (its own loop) until done.
+    pub fn show_system_menu(self, x: i32, y: i32, resizable: bool, minimizable: bool, maximizable: bool) {
         use ::windows::Win32::UI::WindowsAndMessaging as w;
         let (maximized, minimized) = (self.is_maximized(), self.is_minimized());
         let floating = !maximized && !minimized;
@@ -1489,8 +1633,8 @@ impl Hwnd {
             let _ = w::EnableMenuItem(menu, w::SC_RESTORE, w::MF_BYCOMMAND | state(!floating));
             let _ = w::EnableMenuItem(menu, w::SC_MOVE, w::MF_BYCOMMAND | state(floating));
             let _ = w::EnableMenuItem(menu, w::SC_SIZE, w::MF_BYCOMMAND | state(floating && resizable));
-            let _ = w::EnableMenuItem(menu, w::SC_MINIMIZE, w::MF_BYCOMMAND | state(!minimized));
-            let _ = w::EnableMenuItem(menu, w::SC_MAXIMIZE, w::MF_BYCOMMAND | state(!maximized && resizable));
+            let _ = w::EnableMenuItem(menu, w::SC_MINIMIZE, w::MF_BYCOMMAND | state(!minimized && minimizable));
+            let _ = w::EnableMenuItem(menu, w::SC_MAXIMIZE, w::MF_BYCOMMAND | state(!maximized && maximizable));
             let _ = w::EnableMenuItem(menu, w::SC_CLOSE, w::MF_BYCOMMAND | w::MF_ENABLED);
             let _ = w::SetMenuDefaultItem(menu, w::SC_CLOSE, 0);
             let flags = w::TPM_RETURNCMD | w::TPM_LEFTALIGN | w::TPM_TOPALIGN | w::TPM_RIGHTBUTTON;

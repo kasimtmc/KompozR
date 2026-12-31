@@ -366,6 +366,9 @@ pub use kompoz_wallpaper_color_scheme as wallpaper_color_scheme;
 // (stage 20 U2: the activity's picture-in-picture, its controls on desktops)
 #[cfg(feature = "pip")]
 pub use kompoz_pip as pip;
+// (stage 20: a window's own frame where the desktop asks for one, its title bar)
+#[cfg(feature = "window-frame")]
+pub use kompoz_window_frame as window_frame;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
@@ -449,6 +452,8 @@ kompoz_platform::link_libraries!(kompoz_tray);
 kompoz_platform::link_libraries!(kompoz_wallpaper_color_scheme);
 #[cfg(feature = "pip")]
 kompoz_platform::link_libraries!(kompoz_pip);
+#[cfg(feature = "window-frame")]
+kompoz_platform::link_libraries!(kompoz_window_frame);
 #[cfg(feature = "gles")]
 kompoz_platform::link_libraries!(kompoz_gpu_gles);
 
@@ -694,6 +699,9 @@ pub mod prelude {
     // (stage 19: dev.kompozr.motion, KompozR's own)
     #[cfg(feature = "motion")]
     pub use kompoz_motion::prelude::*;
+    // (stage 20: a window's own title bar, KompozR's own)
+    #[cfg(feature = "window-frame")]
+    pub use kompoz_window_frame::prelude::*;
     // (WP8: adaptive — androidx.compose.material3.adaptive{,.layout,.navigation}, androidx.window.core.layout,
     // androidx.compose.material3.adaptive.navigationsuite)
     #[cfg(feature = "material3-adaptive")]
@@ -856,9 +864,9 @@ pub mod prelude {
     pub use kompoz_platform::{application, single_window_application};
     // (what `application` and `singleWindowApplication` return: a Kotlin `fun main() = application { … }`'s type)
     pub use kompoz_ui::window::{
-        ApplicationScope, FrameWindowScope, KeyShortcut, KompozWindow, MenuScope, SingleWindowApplicationScope,
-        WindowPlacement, WindowPopup, WindowPosition, WindowScope, WindowState, exit_application,
-        remember_window_state,
+        ApplicationScope, FrameWindowScope, KeyShortcut, KompozWindow, LayerAnchor, LayerKeyboard, LayerLevel,
+        MenuScope, SingleWindowApplicationScope, WindowLayer, WindowPlacement, WindowPopup, WindowPosition,
+        WindowScope, WindowState, exit_application, remember_window_state,
     };
     // (stage 20 WP4c: Compose Desktop's tray icon, its state and notifications: the KompozR library kompoz-tray, the
     // data a notification carries kompoz-notifications')
@@ -981,6 +989,8 @@ pub mod prelude {
     pub use kompoz_ui::window::{LocalWindowBackdrop, WindowBackdrop, WindowBackdropInfo, WindowBackdropMaterial};
     // (stage 20) KompozR's own: an undecorated window's own frame (rounded corners, shadow, backdrop, resize band)
     pub use kompoz_ui::window::WindowFrameStyle;
+    // (stage 20) KompozR's own: a window opened as another program's window's child (a desktop portal's dialog)
+    pub use kompoz_ui::window::ForeignParent;
     // (stage 20) KompozR's own: the platform's own context menu (Modifier.platform_context_menu is foundation's
     // prelude's), its items' place in Android's floating toolbar and their text actions
     pub use kompoz_ui::context_menu::{LocalPlatformContextMenu, PlatformContextMenu, PlatformContextMenuStyle};
@@ -1018,6 +1028,8 @@ pub mod prelude {
     // (the system's theme, Compose's androidx.compose.foundation.isSystemInDarkTheme: what a theme picks its scheme
     // by)
     pub use kompoz_ui::platform::is_system_in_dark_theme;
+    // (stage 20) KompozR's own: whether the dark theme is the desktop's setting (Yurt's), the app's own hidden there
+    pub use kompoz_ui::platform::is_dark_theme_system_setting;
     // (stage 20) KompozR's own: the app's night mode, AppCompat's `setDefaultNightMode` — what
     // `is_system_in_dark_theme` and the platform's own UI (context menus, frames, system bars) follow
     pub use kompoz_ui::night_mode::{NightMode, default_night_mode, set_default_night_mode};

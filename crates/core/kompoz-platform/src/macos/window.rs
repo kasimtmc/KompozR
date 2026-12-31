@@ -13,6 +13,7 @@ use super::app::{Shared, host_waker, wake_loop};
 use super::clipboard::{self, Items};
 use super::display_link::{DisplayLink, Tick};
 use super::keyboard;
+use super::layer;
 use super::services;
 use super::text_input::{Ime, NOT_FOUND};
 use super::types;
@@ -34,12 +35,13 @@ use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditSt
 use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2::{AnyThread, Message};
+use objc2::{AnyThread, MainThreadMarker, Message};
 use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSColor, NSDragOperation, NSDraggingInfo, NSDraggingItem, NSEvent, NSEventButtonMask,
     NSEventPhase, NSEventSubtype, NSFloatingWindowLevel, NSNormalWindowLevel, NSPointingDeviceType,
     NSPopUpMenuWindowLevel, NSScreen, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
-    NSVisualEffectView, NSWindowCollectionBehavior, NSWindowOrderingMode, NSWindowSharingType, NSWindowStyleMask,
+    NSVisualEffectView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowOrderingMode,
+    NSWindowSharingType, NSWindowStyleMask,
 };
 use objc2_foundation::{NSArray, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 use std::cell::{Cell, RefCell};
@@ -115,6 +117,8 @@ pub struct WindowState {
     pointer_inside: Cell<bool>,
     /// The window a tray icon's panel (`WindowSpec::popup`): placed at its anchor, the key window on hover if it says.
     popup: Cell<Option<WindowPopup>>,
+    /// The window a layer window (`WindowSpec::layer`): placed on the primary screen's visible part by its anchor.
+    layer: Cell<Option<crate::app::LayerSpec>>,
     /// The pointer's last place (a drop's leaving is told there).
     last_point: Cell<(f32, f32)>,
     /// The mouse's buttons pressed on the view: what a release another tracking loop took (a menu's, a modal
@@ -147,6 +151,10 @@ pub struct WindowState {
     /// (stage 20) An undecorated transparent window's rounded corners' radius, points (`WindowSpec::corner_radius`,
     /// KompozR's dp): its backdrop's corners too.
     corner_radius: Cell<f32>,
+    /// (stage 20) Whether the user maximizes (zooms) it (`WindowSpec::maximizable`): its zoom button enabled, AppKit's
+    /// zooming let through (`windowShouldZoom:toFrame:`); the app's own zooming always (`zooming` while it does).
+    pub(super) maximizable: Cell<bool>,
+    pub(super) zooming: Cell<bool>,
     /// (stage 19) The activity's picture-in-picture: what the window was (to go back to); where it is to go once
     /// out of full screen (AppKit leaves it by an animation); a resize by the mouse from an edge under way (the edge,
     /// the frame and the pointer on the screen at its press).
@@ -167,6 +175,22 @@ pub struct WindowState {
 }
 
 impl WindowState {
+    /// (stage 20) `window` zoomed or unzoomed by the app (its state, picture-in-picture), not the user: let through
+    /// where the user can't zoom it (`windowShouldZoom:toFrame:`).
+    fn zoom_by_app(&self, window: &NSWindow) {
+        self.zooming.set(true);
+        window.zoom(None);
+        self.zooming.set(false);
+    }
+
+    /// (stage 20) Its zoom button enabled as the window is maximizable (`WindowSpec::maximizable`).
+    fn apply_zoom_button(&self) {
+        let Some(window) = self.window() else { return };
+        if let Some(button) = window.standardWindowButton(NSWindowButton::ZoomButton) {
+            button.setEnabled(self.maximizable.get());
+        }
+    }
+
     fn new(shared: &Rc<Shared>, id: WindowId) -> WindowState {
         let scale_option = kompoz_runtime::environment::var("KOMPOZ_SCALE")
             .and_then(|v| v.trim().parse::<f64>().ok())
@@ -188,6 +212,7 @@ impl WindowState {
             cursor: Cell::new(PointerIcon::Default),
             pointer_inside: Cell::new(false),
             popup: Cell::new(None),
+            layer: Cell::new(None),
             last_point: Cell::new((0.0, 0.0)),
             held: Cell::new(crate::app::HeldButtons::default()),
             ime: RefCell::new(Ime::default()),
@@ -207,6 +232,8 @@ impl WindowState {
             effect: RefCell::new(None),
             backdrop: Cell::new(WindowBackdrop::None),
             corner_radius: Cell::new(0.0),
+            maximizable: Cell::new(true),
+            zooming: Cell::new(false),
             #[cfg(feature = "picture-in-picture")]
             pip: RefCell::new(None),
             #[cfg(feature = "picture-in-picture")]
@@ -245,6 +272,31 @@ impl WindowState {
 
     pub(super) fn window(&self) -> Option<Retained<KompozWindow>> {
         self.window.borrow().clone()
+    }
+
+    /// A layer window (`WindowSpec::layer`) put where its layer says on the primary screen's visible part (below the
+    /// menu bar, beside the Dock; the screen with the menu bar, the first of `NSScreen.screens`), at the size it has
+    /// (along the edge it is attached to, the whole length). Called as it opens and whenever the screens change (a
+    /// resolution, the Dock's size or hiding, a screen coming or going), and by whatever changes the layer's place
+    /// (its size, a later layout direction). `reserve_space` reserves nothing here: macOS has no way to tell the
+    /// other apps to keep off a window's edge.
+    pub(super) fn place_layer_window(&self, mtm: MainThreadMarker) {
+        let Some(layer) = self.layer.get() else { return };
+        let Some(window) = self.window() else { return };
+        let screens = NSScreen::screens(mtm);
+        let Some(screen) = screens.firstObject().or_else(|| NSScreen::mainScreen(mtm)) else { return };
+        let top = screen.frame().size.height;
+        let visible = screen.visibleFrame();
+        let visible =
+            layer::points_down((visible.origin.x, visible.origin.y), (visible.size.width, visible.size.height), top);
+        let size = window.frame().size;
+        let size = IntSize::new(size.width.round() as i32, size.height.round() as i32);
+        let frame = layer::layer_frame(&layer, visible, size);
+        let (x, y) = layer::appkit_origin(frame, top);
+        let rect = NSRect::new(NSPoint::new(x, y), NSSize::new(frame.width() as f64, frame.height() as f64));
+        if window.frame() != rect {
+            window.setFrame_display(rect, true);
+        }
     }
 
     pub(super) fn view(&self) -> Option<Retained<KompozView>> {
@@ -902,7 +954,7 @@ impl WindowState {
             window.setContentMinSize(NSSize::new(mw as f64, mh as f64));
             window.setFrame_display(saved.frame, true);
             if saved.zoomed && !window.isZoomed() {
-                window.zoom(None);
+                self.zoom_by_app(&window);
             }
             self.push(Event::MetricsChanged);
             return;
@@ -918,7 +970,7 @@ impl WindowState {
             }
             let zoomed = window.isZoomed();
             if zoomed {
-                window.zoom(None);
+                self.zoom_by_app(&window);
             }
             *self.pip.borrow_mut() = Some(MacPip {
                 style: window.styleMask(),
@@ -1198,6 +1250,11 @@ impl MacWindow {
         window.setFrameTopLeftPoint(NSPoint::new(to.x as f64, top - to.y as f64));
     }
 
+    /// A layer window put where its layer says (see [`WindowState::place_layer_window`]).
+    fn place_layer_window(&self) {
+        self.state.place_layer_window(self.shared.mtm);
+    }
+
     fn screen(&self) -> Option<Retained<NSScreen>> {
         self.window().and_then(|w| w.screen()).or_else(|| NSScreen::mainScreen(self.shared.mtm))
     }
@@ -1341,18 +1398,25 @@ impl Platform for MacWindow {
             *self.shared.app_title.borrow_mut() = spec.app_title.clone();
         }
         state.popup.set(spec.popup);
-        let mut style = if spec.popup.is_some() {
+        state.layer.set(spec.layer_shown()); // (stage 21: no keyboard where it isn't focusable)
+        let mut style = if spec.popup.is_some() || spec.layer.is_some() {
             NSWindowStyleMask::Borderless // (a panel: no frame, nothing to minimize it to)
         } else if spec.undecorated {
             NSWindowStyleMask::Borderless | NSWindowStyleMask::Miniaturizable
         } else {
             NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Miniaturizable
         };
-        if spec.resizable && spec.popup.is_none() {
+        if spec.resizable && spec.popup.is_none() && spec.layer.is_none() {
             style |= NSWindowStyleMask::Resizable;
         }
+        // (stage 20) A dialog's Close alone: not miniaturizable (its button disabled, ⌘M doing nothing); its zoom
+        // button disabled below.
+        if !spec.minimizable {
+            style.remove(NSWindowStyleMask::Miniaturizable);
+        }
         let (width, height) = (spec.width.0.max(1.0) as f64, spec.height.0.max(1.0) as f64);
-        let window = KompozWindow::new(mtm, style, width, height, spec.focusable);
+        let window =
+            KompozWindow::new(mtm, style, width, height, layer::takes_keys(spec.layer.as_ref(), spec.focusable));
         let view = KompozView::new(mtm, state, width, height);
         if spec.transparent {
             // (stage 20) Its view in a container of its own: what its backdrop's visual effect view goes under.
@@ -1371,6 +1435,7 @@ impl Platform for MacWindow {
         }
         window.setDelegate(Some(ProtocolObject::from_ref(&*view)));
         window.makeFirstResponder(Some(&view));
+        state.maximizable.set(spec.maximizable);
         window.setTitle(&NSString::from_str(&spec.title));
         window.setAcceptsMouseMovedEvents(true);
         window.setCollectionBehavior(NSWindowCollectionBehavior::FullScreenPrimary);
@@ -1379,7 +1444,8 @@ impl Platform for MacWindow {
             window.setBackgroundColor(Some(&NSColor::clearColor()));
         }
         // (stage 20) An undecorated transparent window's shadow is macOS's own, of what the window paints (its
-        // rounded corners too): there with `shadow`, none without it.
+        // rounded corners too): there with `shadow`, none without it. (stage 21) A layer window's too: outside its
+        // frame, which stays where its layer says.
         if spec.undecorated && spec.transparent && spec.popup.is_none() {
             window.setHasShadow(spec.shadow.is_some());
         }
@@ -1393,6 +1459,16 @@ impl Platform for MacWindow {
             window.setCollectionBehavior(
                 NSWindowCollectionBehavior::CanJoinAllSpaces
                     | NSWindowCollectionBehavior::Transient
+                    | NSWindowCollectionBehavior::IgnoresCycle,
+            );
+        }
+        // A layer window: at its level, on every space and kept there (not moved by Mission Control), out of the
+        // window cycling.
+        if let Some(l) = &spec.layer {
+            window.setLevel(layer::layer_window_level(l.level));
+            window.setCollectionBehavior(
+                NSWindowCollectionBehavior::CanJoinAllSpaces
+                    | NSWindowCollectionBehavior::Stationary
                     | NSWindowCollectionBehavior::IgnoresCycle,
             );
         }
@@ -1412,8 +1488,10 @@ impl Platform for MacWindow {
         view.registerForDraggedTypes(&NSArray::from_retained_slice(&dragged));
         *state.window.borrow_mut() = Some(window.clone());
         *state.view.borrow_mut() = Some(view.clone());
+        state.apply_zoom_button();
         match spec.position {
             _ if spec.popup.is_some_and(|p| p.anchor.is_some()) => self.place_popup(),
+            _ if spec.layer.is_some() => self.place_layer_window(),
             Some((x, y)) => self.set_position(x.0.round() as i32, y.0.round() as i32),
             None => window.center(),
         }
@@ -1430,7 +1508,7 @@ impl Platform for MacWindow {
         if spec.minimized {
             window.orderFront(None);
             window.miniaturize(None);
-        } else if spec.focusable {
+        } else if spec.focusable && layer::keys_on_open(spec.layer.as_ref()) {
             window.makeKeyAndOrderFront(None);
             #[allow(deprecated)]
             // (macOS 14's `activate` asks rather than takes; a program started from a shell needs this)
@@ -1439,7 +1517,7 @@ impl Platform for MacWindow {
             window.orderFront(None);
         }
         match spec.placement {
-            WindowPlacement::Maximized if !window.isZoomed() => window.zoom(None),
+            WindowPlacement::Maximized if !window.isZoomed() => state.zoom_by_app(&window),
             WindowPlacement::Fullscreen => window.toggleFullScreen(None),
             _ => {}
         }
@@ -1555,6 +1633,7 @@ impl Platform for MacWindow {
         if let Some(window) = self.window() {
             window.setContentSize(NSSize::new(width.max(1) as f64, height.max(1) as f64));
             self.place_popup(); // (a panel at the bottom grows upwards; at the top it stays under the menu bar)
+            self.place_layer_window();
         }
     }
 
@@ -1667,8 +1746,8 @@ impl Platform for MacWindow {
             WindowPlacement::Fullscreen if !full => window.toggleFullScreen(None),
             WindowPlacement::Fullscreen => {}
             _ if full => window.toggleFullScreen(None), // (then zoomed or not as it was before)
-            WindowPlacement::Maximized if !window.isZoomed() => window.zoom(None),
-            WindowPlacement::Floating if window.isZoomed() => window.zoom(None),
+            WindowPlacement::Maximized if !window.isZoomed() => self.state.zoom_by_app(&window),
+            WindowPlacement::Floating if window.isZoomed() => self.state.zoom_by_app(&window),
             _ => {}
         }
     }
@@ -1749,6 +1828,24 @@ impl Platform for MacWindow {
         window.setStyleMask(style);
     }
 
+    /// (stage 20) Miniaturizable or not (a panel or a layer never is), its zoom button enabled or not (while it is
+    /// picture-in-picture, the style it goes back to).
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        self.state.maximizable.set(maximizable);
+        let Some(window) = self.window() else { return };
+        if self.state.popup.get().is_none() && self.state.layer.get().is_none() {
+            #[cfg(feature = "picture-in-picture")]
+            if let Some(pip) = self.state.pip.borrow_mut().as_mut() {
+                pip.style.set(NSWindowStyleMask::Miniaturizable, minimizable);
+                return;
+            }
+            let mut style = window.styleMask();
+            style.set(NSWindowStyleMask::Miniaturizable, minimizable);
+            window.setStyleMask(style);
+        }
+        self.state.apply_zoom_button();
+    }
+
     /// (stage 19) AppKit's `contentMinSize` (points), kept for a window made again and while picture-in-picture is
     /// left.
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
@@ -1768,6 +1865,14 @@ impl Platform for MacWindow {
     fn set_always_on_top(&mut self, on_top: bool) {
         if let Some(window) = self.window() {
             window.setLevel(if on_top { NSFloatingWindowLevel } else { NSNormalWindowLevel });
+        }
+    }
+
+    /// A layer window put where its layer now says (its content's layout direction changed), the window kept.
+    fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
+        if self.state.layer.get().is_some() {
+            self.state.layer.set(Some(*layer));
+            self.place_layer_window();
         }
     }
 
