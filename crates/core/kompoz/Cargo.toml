@@ -29,7 +29,7 @@ full = [
     "media-codecs-opus", "media-codecs-vorbis", "media-codecs-flac", "media-codecs-mp3", "media-codecs",
     "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes",
     "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-color-scheme", "pip",
-    "gles", "audio", "datastore", "datastore-serde", "json-serde", "mime",
+    "gles", "audio", "datastore", "datastore-serde", "json-serde", "mime", "mime-shared-mime-info",
     "file-icons", "textviewer", "pdf", "hyphenation-patterns", "broadcast", "audio-tags", "audio-spectrum", "json",
     "http", "updater",
 ]
@@ -98,8 +98,10 @@ motion = ["dep:kompoz-motion", "material3"]
 webview = ["dep:kompoz-webview", "json"]
 filekit = ["dep:kompoz-filekit", "mime", "kompoz-media-engine?/filekit", "kompoz-media-player?/filekit"]
 # (stage 20) Files' MIME types (Android's MimeTypeMap, URLConnection's guesses by name and by bytes); a file type's
-# Material icon (its themes the icons-<theme> features'); a huge text or code file viewed; PDF pages rendered
+# Material icon (its themes the icons-<theme> features'); a huge text or code file viewed; PDF pages rendered;
+# (stage 21) `mime-shared-mime-info` the desktop's own MIME database on Linux (shared-mime-info) answering first
 mime = ["dep:kompoz-mime"]
+mime-shared-mime-info = ["mime", "kompoz-mime/shared-mime-info"]
 file-icons = ["dep:kompoz-file-icons", "mime", "icons"]
 textviewer = ["dep:kompoz-textviewer", "material3"]
 pdf = ["dep:kompoz-pdf"]

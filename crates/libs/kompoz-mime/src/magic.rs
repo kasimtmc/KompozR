@@ -6,7 +6,7 @@
 /// OpenDocument or an Office Open XML document), an executable, a font, a database, a script by its `#!` line, an
 /// XML, HTML or SVG document, a calendar, a contact; `text/plain` for other text (UTF-8, or UTF-16 with its byte
 /// order mark); none for bytes of no kind it knows.
-pub fn guess_content_type_from_bytes(bytes: &[u8]) -> Option<&'static str> {
+pub(crate) fn guess_content_type_from_bytes(bytes: &[u8]) -> Option<&'static str> {
     // (UTF-16's byte order mark before an MPEG audio frame's sync, which it would match)
     if bytes.starts_with(b"\xff\xfe") || bytes.starts_with(b"\xfe\xff") {
         return Some("text/plain");

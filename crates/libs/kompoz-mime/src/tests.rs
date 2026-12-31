@@ -217,3 +217,20 @@ fn files_by_name_then_bytes() {
     assert_eq!(guess_content_type_from_file(dir.join("missing")), None);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn parents_by_the_specifications_rules() {
+    assert_eq!(mime_type_parents("text/x-csrc"), ["text/plain"]);
+    assert_eq!(mime_type_parents("text/plain"), ["application/octet-stream"]);
+    assert_eq!(mime_type_parents("Image/PNG; x=1"), ["application/octet-stream"]);
+    assert!(mime_type_parents("inode/directory").is_empty());
+    assert!(mime_type_parents("application/octet-stream").is_empty());
+    assert!(is_mime_type_a("text/x-csrc", "text/plain"));
+    assert!(is_mime_type_a("TEXT/X-CSRC", "application/octet-stream"));
+    assert!(is_mime_type_a("image/png", "image/*") && is_mime_type_a("image/png", "*/*"));
+    assert!(is_mime_type_a("audio/mp3", "audio/mpeg") && is_mime_type_a("image/png", "image/png"));
+    assert!(!is_mime_type_a("image/png", "text/plain"));
+    assert!(!is_mime_type_a("inode/directory", "application/octet-stream"));
+    // (a crate's unit tests have no system database: the table answers)
+    assert!(!uses_shared_mime_info());
+}
