@@ -72,9 +72,53 @@ pub trait AudioProcessor: Send {
     ///
     /// Kotlin: `flush()`
     fn flush(&mut self);
+    /// (stage 20) Forgets what it holds, told where in its stream the next input is (Media3 1.11's
+    /// `flush(StreamMetadata)`: a processor whose output depends on the position, a [`GainProcessor`]
+    /// (crate::GainProcessor)'s fades, starts there). The export calls it as each item's sound starts (at 0); by
+    /// default [`flush`](Self::flush).
+    ///
+    /// Kotlin: `flush(streamMetadata: AudioProcessor.StreamMetadata)`
+    fn flush_with(&mut self, stream_metadata: &StreamMetadata) {
+        let _ = stream_metadata;
+        self.flush();
+    }
     /// Kotlin: `reset()`
     fn reset(&mut self) {
         self.flush();
+    }
+}
+
+/// Media3's `AudioProcessor.StreamMetadata` (1.11): where in its stream a processor's next input is, as it is
+/// flushed.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct StreamMetadata {
+    /// The input's position from the stream's start, µs (the item's, after its speed is applied).
+    pub position_offset_us: i64,
+}
+
+/// Media3's `AudioProcessor.StreamMetadata.Builder`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct StreamMetadataBuilder(StreamMetadata);
+
+impl StreamMetadata {
+    /// Kotlin: `AudioProcessor.StreamMetadata.DEFAULT`
+    pub const DEFAULT: StreamMetadata = StreamMetadata { position_offset_us: 0 };
+
+    /// Kotlin: `AudioProcessor.StreamMetadata.Builder()`
+    #[allow(non_snake_case)]
+    pub fn Builder() -> StreamMetadataBuilder {
+        StreamMetadataBuilder::default()
+    }
+}
+
+impl StreamMetadataBuilder {
+    /// Kotlin: `setPositionOffsetUs(positionOffsetUs: Long)`
+    pub fn set_position_offset_us(mut self, position_offset_us: i64) -> Self {
+        self.0.position_offset_us = position_offset_us;
+        self
+    }
+    pub fn build(self) -> StreamMetadata {
+        self.0
     }
 }
 

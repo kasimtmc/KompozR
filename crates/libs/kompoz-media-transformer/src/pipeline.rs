@@ -1,48 +1,65 @@
-//! An export, on its own thread: the composition's items opened and timed (clipping, speed, sequences one after
-//! another, looping ones repeated until the others end), the picture's sequence decoded frame by frame, drawn on
-//! the GPU and encoded, every sequence's sound decoded, stretched, processed, made the output's format and mixed,
-//! written alongside the pictures up to their time.
+//! An export, on its own thread: the composition's items probed and placed (clipping, speed, gaps, timeline starts,
+//! transitions; looping sequences repeated until the others end); the pictures drawn on the GPU — every video
+//! sequence a layer, each of its items decoded only while it is on screen, composited, the composition's effects
+//! over them — and encoded; every sequence's sound decoded, stretched, processed, faded, made the output's format
+//! and mixed, written alongside the pictures up to their time.
+//!
+//! Two clocks: one video sequence with neither gaps nor transitions keeps its source's frames and their times (no
+//! frame made or dropped but where a later item is faster than 60 fps); otherwise the export draws on a clock of
+//! its own (the composition's frame rate), each layer showing its frame at or before each tick.
 
-use crate::audio::{AudioFormat, AudioProcessor, ChannelMixingMatrix, Resampler, mix_into};
+use crate::audio::{AudioFormat, AudioProcessor, ChannelMixingMatrix, Resampler, StreamMetadata, mix_into};
 use crate::composition::{Composition, EditedMediaItem, HdrMode};
+use crate::compositor::{LayerPlacement, VideoCompositorSettings};
+use crate::gain::FadeProvider;
 use crate::speed::TimeMap;
+use crate::timeline::{self, Placed};
 use crate::transformer::{AUDIO_AAC, AUDIO_OPUS, ExportException, ExportResult, VIDEO_H264, VIDEO_H265};
-use kompoz_media_effect::{Effect, VideoEffects};
+use kompoz_graphics::Rect;
+use kompoz_media_effect::{Affine, VideoEffects};
 use kompoz_media_engine::export::{
-    AudioDecoder, AudioEncoding, ExportPlatform, FragmentOutput, MediaSink, SinkOutput, SinkSettings, VideoDecoder,
-    VideoEncoding, YuvLayout,
+    AudioDecoder, AudioEncoding, ExportPlatform, FragmentOutput, MediaSink, PcmFormat, SinkOutput, SinkSettings,
+    VideoDecoder, VideoEncoding, VideoTrackInfo, YuvLayout,
 };
 use kompoz_media_engine::time_stretch::TimeStretch;
-use kompoz_video::{ColorTransfer, LookHdr, VideoLook};
+use kompoz_video::{ColorTransfer, GpuVideoFrame, LookHdr, VideoLook};
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 
-/// What draws a decoded frame into the encoder's picture (the GPU's, or a test's).
+/// One layer of a picture: a decoded frame, its item's effects and look, where it goes, and the black over it (0..1:
+/// a fade through black).
+#[derive(Clone)]
+pub struct Layer {
+    pub frame: Arc<GpuVideoFrame>,
+    pub effects: VideoEffects,
+    pub look: Option<VideoLook>,
+    pub placement: LayerPlacement,
+    pub black: f32,
+}
+
+/// A picture to draw: its layers (bottom first) composited into `size` (on black), then the composition's
+/// `effects` (its colours by `look`) over it, at `t_us` of the output.
+pub struct Picture<'a> {
+    pub size: (i32, i32),
+    pub layers: &'a [Layer],
+    pub effects: &'a VideoEffects,
+    pub look: Option<&'a VideoLook>,
+    pub t_us: i64,
+}
+
+/// What draws the export's pictures into the encoder's (the GPU's, or a test's).
 pub trait FrameRenderer {
     fn imports_hardware_buffers(&self) -> bool;
-    fn render(
-        &mut self,
-        frame: kompoz_video::GpuVideoFrame,
-        effects: &VideoEffects,
-        look: Option<&VideoLook>,
-        t_out_us: i64,
-        layout: &YuvLayout,
-    ) -> Result<Vec<u8>, String>;
+    /// `picture` drawn, fitted into the output, made `layout`'s YCbCr.
+    fn render(&mut self, picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String>;
 }
 
 impl FrameRenderer for crate::gpu::GpuFrames {
     fn imports_hardware_buffers(&self) -> bool {
         crate::gpu::GpuFrames::imports_hardware_buffers(self)
     }
-    fn render(
-        &mut self,
-        frame: kompoz_video::GpuVideoFrame,
-        effects: &VideoEffects,
-        look: Option<&VideoLook>,
-        t_out_us: i64,
-        layout: &YuvLayout,
-    ) -> Result<Vec<u8>, String> {
-        crate::gpu::GpuFrames::render(self, frame, effects, look, t_out_us, layout)
+    fn render(&mut self, picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
+        crate::gpu::GpuFrames::render(self, picture, layout)
     }
 }
 
@@ -75,15 +92,19 @@ pub struct Job {
     pub fallbacks: Arc<Mutex<Vec<String>>>,
 }
 
-/// One item as the export times it.
+/// One item as probed: what it has, its part of its media, how it is timed and drawn.
 struct Item {
     edited: EditedMediaItem,
-    video: Option<Box<dyn VideoDecoder>>,
-    audio: Option<Box<dyn AudioDecoder>>,
+    /// Its video track (none: none, removed, a gap's, or its layer not shown).
+    video: Option<VideoTrackInfo>,
+    /// Its sound's format (none: none, removed, a gap's).
+    audio: Option<PcmFormat>,
     start_us: i64,
     end_us: i64,
     map: TimeMap,
     effects: VideoEffects,
+    /// Its frames' size after its effects (px).
+    size: (f32, f32),
 }
 
 impl Item {
@@ -94,8 +115,34 @@ impl Item {
 
 struct Sequence {
     items: Vec<Item>,
+    placed: Placed,
     looping: bool,
-    duration_us: i64,
+    end_fade: Option<(i64, Arc<dyn FadeProvider>)>,
+    /// Its input id where it is a layer (an item of it may have video), and whether that is shown.
+    input: Option<usize>,
+    shown: bool,
+}
+
+impl Sequence {
+    fn duration_us(&self) -> i64 {
+        self.placed.duration_us
+    }
+    /// Whether it draws anything: shown, with an item of video.
+    fn draws(&self) -> bool {
+        self.shown && self.items.iter().any(|i| i.video.is_some())
+    }
+    /// Its layer's size: its first video item's, after its effects.
+    fn input_size(&self) -> (f32, f32) {
+        self.items.iter().find(|i| i.video.is_some()).map_or((0.0, 0.0), |i| i.size)
+    }
+    /// The round and the time in it that `t_us` of the output is (none: past its end, it not looping).
+    fn local(&self, t_us: i64) -> Option<(i64, i64)> {
+        let d = self.duration_us();
+        match self.looping && d > 0 {
+            true => Some((t_us / d, t_us % d)),
+            false => (t_us < d).then_some((0, t_us)),
+        }
+    }
 }
 
 fn io_error(message: String) -> ExportException {
@@ -106,12 +153,39 @@ fn decoding_error(message: String) -> ExportException {
     ExportException::new(ExportException::ERROR_CODE_DECODING_FAILED, message)
 }
 
-/// The composition's items opened and timed.
-fn open(job: &Job, hardware: bool) -> Result<Vec<Sequence>, ExportException> {
+fn decoder_init_error(uri: &str, e: String) -> ExportException {
+    ExportException::new(ExportException::ERROR_CODE_DECODER_INIT_FAILED, format!("{uri}: {e}"))
+}
+
+/// The composition's items probed (each decoder opened for its track's description and closed again; a layer not
+/// shown opens no video decoder), not yet placed.
+fn probe(job: &Job) -> Result<Vec<Sequence>, ExportException> {
+    let settings = &job.composition.video_compositor_settings;
     let mut sequences = Vec::new();
+    let mut next_input = 0;
     for seq in &job.composition.sequences {
+        let is_input = seq.edited_media_items.iter().any(|i| !i.is_gap() && !i.remove_video);
+        let input = is_input.then(|| {
+            next_input += 1;
+            next_input - 1
+        });
+        let shown = input.is_some_and(|i| settings.shows_input(i));
         let mut items = Vec::new();
         for edited in &seq.edited_media_items {
+            if edited.is_gap() {
+                let d = edited.duration_us.max(0);
+                items.push(Item {
+                    edited: edited.clone(),
+                    video: None,
+                    audio: None,
+                    start_us: 0,
+                    end_us: d,
+                    map: TimeMap::new(None, d),
+                    effects: VideoEffects::default(),
+                    size: (0.0, 0.0),
+                });
+                continue;
+            }
             let uri = &edited.media_item.uri;
             if let Some(path) = local_path(uri)
                 && !path.is_file()
@@ -121,25 +195,25 @@ fn open(job: &Job, hardware: bool) -> Result<Vec<Sequence>, ExportException> {
                     format!("{uri}: no such file"),
                 ));
             }
-            let video = if edited.remove_video {
-                None
-            } else {
-                job.platform.open_video(uri, hardware).map_err(|e| {
-                    ExportException::new(ExportException::ERROR_CODE_DECODER_INIT_FAILED, format!("{uri}: {e}"))
-                })?
+            let video = match !edited.remove_video && shown {
+                true => job.platform.open_video(uri, true).map_err(|e| decoder_init_error(uri, e))?,
+                false => None,
             };
-            let audio = if edited.remove_audio {
-                None
-            } else {
-                job.platform.open_audio(uri).map_err(|e| {
-                    ExportException::new(ExportException::ERROR_CODE_DECODER_INIT_FAILED, format!("{uri}: {e}"))
-                })?
+            let audio = match edited.remove_audio {
+                true => None,
+                false => job.platform.open_audio(uri).map_err(|e| decoder_init_error(uri, e))?,
             };
-            let duration = video
-                .as_ref()
-                .and_then(|v| v.info().duration_us)
-                .or_else(|| audio.as_ref().and_then(|a| a.duration_us()));
             let clip = edited.media_item.clipping_configuration;
+            let mut duration =
+                video.as_ref().and_then(|v| v.info().duration_us).or_else(|| audio.as_ref().and_then(|a| a.duration_us()));
+            if duration.is_none() && clip.end_us().is_none() && !edited.remove_video && !shown {
+                // (a hidden layer's item whose length nothing else says: its video asked, once)
+                duration = job
+                    .platform
+                    .open_video(uri, false)
+                    .map_err(|e| decoder_init_error(uri, e))?
+                    .and_then(|v| v.info().duration_us);
+            }
             let start_us = clip.start_us();
             let end_us = match (clip.end_us(), duration) {
                 (Some(e), Some(d)) => e.min(d),
@@ -151,22 +225,45 @@ fn open(job: &Job, hardware: bool) -> Result<Vec<Sequence>, ExportException> {
                 return Err(io_error(format!("{uri}: nothing between {start_us} µs and {end_us} µs")));
             }
             let map = TimeMap::new(edited.speed_provider.as_deref(), end_us - start_us);
-            let chain: Vec<Effect> =
-                edited.effects.video_effects.iter().chain(&job.composition.effects.video_effects).cloned().collect();
+            let effects = VideoEffects::new(edited.effects.video_effects.clone());
+            let info = video.as_ref().map(|v| v.info().clone());
+            let size = info.as_ref().map_or((0.0, 0.0), |i| {
+                let (dw, dh) = i.display_size;
+                effects.plan(dw as f32, dh as f32, 0).output_size()
+            });
             items.push(Item {
                 edited: edited.clone(),
-                video,
-                audio,
+                video: info,
+                audio: audio.as_ref().map(|a| a.format()),
                 start_us,
                 end_us,
                 map,
-                effects: VideoEffects::new(chain),
+                effects,
+                size,
             });
         }
-        let duration_us = items.iter().map(Item::output_us).sum();
-        sequences.push(Sequence { items, looping: seq.is_looping, duration_us });
+        sequences.push(Sequence {
+            items,
+            placed: Placed { spans: Vec::new(), duration_us: 0 },
+            looping: seq.is_looping,
+            end_fade: seq.audio_fade_out_at_end.as_ref().map(|f| (f.duration_us, f.shape.clone())),
+            input,
+            shown,
+        });
     }
     Ok(sequences)
+}
+
+/// Each sequence's items placed, starts snapped within `tolerance_us` (an output frame).
+fn place(sequences: &mut [Sequence], composition: &Composition, tolerance_us: i64) -> Result<(), ExportException> {
+    for (k, seq) in sequences.iter_mut().enumerate() {
+        let edited = &composition.sequences[k].edited_media_items;
+        let lengths: Vec<Option<i64>> = seq.items.iter().map(|i| Some(i.output_us())).collect();
+        seq.placed = timeline::place(edited, &lengths, tolerance_us).map_err(|e| {
+            ExportException::new(ExportException::ERROR_CODE_FAILED_RUNTIME_CHECK, format!("sequence {k}: {e}"))
+        })?;
+    }
+    Ok(())
 }
 
 /// The file a URI names on this device (a path, a `file://` URI without escapes), if it names one.
@@ -222,55 +319,224 @@ fn even(v: f32) -> i32 {
     ((v.round() as i32) & !1).max(2)
 }
 
-/// A sequence's sound in the output's format, pulled as the export goes: its items one after another (silence for
-/// one without sound, or with it removed), each exactly as long as it is in the output; looping if it loops.
-struct SequenceAudio {
-    rate: u32,
-    channels: usize,
-    looping: bool,
-    /// The item playing (index), its output's end (frames of the output from the sequence's start), what it gave
-    /// and wasn't taken yet.
-    index: usize,
-    item_start_frames: i64,
-    item_end_frames: i64,
-    /// The output's frames given so far.
-    given: i64,
-    pending: Vec<f32>,
-    stream: Option<ItemSound>,
-    /// Whether an item was started.
-    item_open: bool,
-    /// Output µs of the items before this round (looping).
-    round_start_us: i64,
-    done: bool,
+/// What every picture of the export is drawn with.
+struct Drawing<'a> {
+    settings: &'a dyn VideoCompositorSettings,
+    /// The composited picture's size.
+    size: (i32, i32),
+    effects: VideoEffects,
+    look: Option<VideoLook>,
+    /// The items' looks' HDR handling.
+    look_hdr: LookHdr,
+    force_sdr: bool,
 }
 
-/// One item's sound being made.
+impl Drawing<'_> {
+    /// The layer of `item`'s `frame` (input `input`, its size `input_size`) at `t_us` of the output, as `look` shows
+    /// it; none where it shows nothing.
+    fn layer(
+        &self,
+        item: &Item,
+        input: usize,
+        input_size: (f32, f32),
+        frame: Arc<GpuVideoFrame>,
+        t_us: i64,
+        look: timeline::SpanLook,
+    ) -> Option<Layer> {
+        let out = (self.size.0 as f32, self.size.1 as f32);
+        let mut placement = self.settings.placement(input, t_us, item.size, input_size, out);
+        placement.alpha = (placement.alpha * look.alpha).clamp(0.0, 1.0);
+        if placement.alpha <= 0.0 {
+            return None;
+        }
+        if look.slide != 0.0 {
+            // (a slide moves across the layer's place, clipped to it: its rectangle, else where its frame is)
+            let place = placement.clip.unwrap_or_else(|| {
+                let (l, t, r, b) = placement.transform.bounds(item.size.0, item.size.1);
+                Rect::new(l, t, r, b)
+            });
+            placement.transform = placement.transform.then(Affine::translate(look.slide * (place.right - place.left), 0.0));
+            placement.clip = Some(place);
+        }
+        Some(Layer { frame, effects: item.effects.clone(), look: item.effects.look(self.look_hdr), placement, black: look.black })
+    }
+
+    fn render(
+        &self,
+        renderer: &mut dyn FrameRenderer,
+        layers: &[Layer],
+        t_us: i64,
+        layout: &YuvLayout,
+    ) -> Result<Vec<u8>, ExportException> {
+        let picture = Picture { size: self.size, layers, effects: &self.effects, look: self.look.as_ref(), t_us };
+        renderer
+            .render(&picture, layout)
+            .map_err(|e| ExportException::new(ExportException::ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED, e))
+    }
+
+    /// A decoded frame as drawn (HDR taken as SDR where the mode says so).
+    fn frame(&self, mut frame: GpuVideoFrame) -> Arc<GpuVideoFrame> {
+        if self.force_sdr {
+            frame.color.transfer = ColorTransfer::Sdr;
+        }
+        Arc::new(frame)
+    }
+}
+
+/// An item of a layer on screen: its decoder, the frame shown and the next one (their output times).
+struct OnScreen {
+    round: i64,
+    span: usize,
+    /// The output time its span starts at.
+    base_us: i64,
+    decoder: Box<dyn VideoDecoder>,
+    done: bool,
+    current: Option<(i64, Arc<GpuVideoFrame>)>,
+    next: Option<(i64, Arc<GpuVideoFrame>)>,
+}
+
+impl OnScreen {
+    /// The decoder's next frame of the item into `next` (none at the item's end).
+    fn read(&mut self, item: &Item, drawing: &Drawing<'_>) -> Result<(), ExportException> {
+        while self.next.is_none() && !self.done {
+            match self.decoder.next_frame().map_err(decoding_error)? {
+                None => self.done = true,
+                Some((pts, _)) if pts < item.start_us => {}
+                Some((pts, _)) if pts >= item.end_us => self.done = true,
+                Some((pts, frame)) => {
+                    let t = self.base_us + item.map.output_us(pts - item.start_us);
+                    self.next = Some((t, drawing.frame(frame)));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The frame shown at `t_us` of the output: the last at or before it (before the item's first: its first).
+    fn frame_at(&mut self, t_us: i64, item: &Item, drawing: &Drawing<'_>) -> Result<Option<Arc<GpuVideoFrame>>, ExportException> {
+        loop {
+            self.read(item, drawing)?;
+            match &self.next {
+                Some((t, _)) if *t <= t_us => self.current = self.next.take(),
+                _ => break,
+            }
+        }
+        Ok(self.current.as_ref().or(self.next.as_ref()).map(|(_, f)| f.clone()))
+    }
+}
+
+/// A layer's items on screen as the clock goes.
+struct LayerState {
+    seq: usize,
+    input: usize,
+    on: Vec<OnScreen>,
+}
+
+impl LayerState {
+    /// The layer's pictures at `t_us` of the output into `layers` (its items' decoders opened as they come on
+    /// screen and closed as they go).
+    fn layers_at(
+        &mut self,
+        t_us: i64,
+        seq: &Sequence,
+        platform: &dyn ExportPlatform,
+        hardware: bool,
+        drawing: &Drawing<'_>,
+        layers: &mut Vec<Layer>,
+    ) -> Result<(), ExportException> {
+        let Some((round, local)) = seq.local(t_us) else {
+            self.on.clear();
+            return Ok(());
+        };
+        let spans = &seq.placed.spans;
+        let on: Vec<usize> =
+            (0..spans.len()).filter(|&k| spans[k].is_on(local) && seq.items[spans[k].entry].video.is_some()).collect();
+        self.on.retain(|o| o.round == round && on.contains(&o.span));
+        for &k in &on {
+            if self.on.iter().any(|o| o.span == k) {
+                continue;
+            }
+            let item = &seq.items[spans[k].entry];
+            let uri = &item.edited.media_item.uri;
+            let Some(mut decoder) = platform.open_video(uri, hardware).map_err(|e| decoder_init_error(uri, e))? else {
+                continue;
+            };
+            decoder.seek(item.start_us).map_err(decoding_error)?;
+            let base_us = round * seq.duration_us() + spans[k].start_us;
+            self.on.push(OnScreen { round, span: k, base_us, decoder, done: false, current: None, next: None });
+        }
+        self.on.sort_by_key(|o| o.span);
+        let input_size = seq.input_size();
+        for o in &mut self.on {
+            let span = &spans[o.span];
+            let item = &seq.items[span.entry];
+            let Some(frame) = o.frame_at(t_us, item, drawing)? else { continue };
+            let Some(look) = span.look_at(local, spans.get(o.span + 1)) else { continue };
+            layers.extend(drawing.layer(item, self.input, input_size, frame, t_us, look));
+        }
+        Ok(())
+    }
+}
+
+/// One item's sound being made: its decoder, what it has placed, its processing.
 struct ItemSound {
+    decoder: Box<dyn AudioDecoder>,
     decoder_done: bool,
     /// The decoder's frames placed so far, from the item's start (where its next samples belong).
     placed_frames: i64,
     stretch: Option<TimeStretch>,
-    format: kompoz_media_engine::export::PcmFormat,
+    format: PcmFormat,
     processors: Vec<Arc<Mutex<dyn AudioProcessor>>>,
     mix: Option<ChannelMixingMatrix>,
     resampler: Option<Resampler>,
 }
 
+/// An item's sound in the output: its span (of which round), its output frames, what it gave and wasn't taken.
+struct SoundStream {
+    span: usize,
+    round_start_us: i64,
+    start_frame: i64,
+    end_frame: i64,
+    /// The output's frames it gave (from `start_frame`).
+    taken: i64,
+    pending: Vec<f32>,
+    sound: ItemSound,
+}
+
+/// A sequence's sound in the output's format, pulled as the export goes: its items where they are (silence in its
+/// gaps, and for one without sound or with it removed), each exactly as long as it is in the output, faded over
+/// its transitions; looping if it loops; faded out at the composition's end where it says so.
+struct SequenceAudio {
+    rate: u32,
+    channels: usize,
+    total_frames: i64,
+    /// The next span to start: its round and index.
+    next: (i64, usize),
+    scheduled: bool,
+    streams: Vec<SoundStream>,
+    /// The output's frames given so far.
+    given: i64,
+    /// Its fade at the composition's end: its first frame, length (frames) and shape.
+    end_fade: Option<(i64, i64, Arc<dyn FadeProvider>)>,
+}
+
 impl SequenceAudio {
-    fn new(rate: u32, channels: usize, looping: bool) -> SequenceAudio {
+    fn new(rate: u32, channels: usize, seq: &Sequence, total_us: i64) -> SequenceAudio {
+        let frames_at = |us: i64| (us as i128 * rate as i128 / 1_000_000) as i64;
+        let total_frames = frames_at(total_us);
+        let end_fade = seq.end_fade.as_ref().filter(|(d, _)| *d > 0).map(|(d, shape)| {
+            let len = frames_at((*d).min(total_us)).max(1);
+            (total_frames - len, len, shape.clone())
+        });
         SequenceAudio {
             rate,
             channels,
-            looping,
-            index: 0,
-            item_start_frames: 0,
-            item_end_frames: 0,
+            total_frames,
+            next: (0, 0),
+            scheduled: false,
+            streams: Vec::new(),
             given: 0,
-            pending: Vec::new(),
-            stream: None,
-            item_open: false,
-            round_start_us: 0,
-            done: false,
+            end_fade,
         }
     }
 
@@ -278,14 +544,24 @@ impl SequenceAudio {
         (us as i128 * self.rate as i128 / 1_000_000) as i64
     }
 
-    /// Starts item `index` (its decoder sought to its start, its processors configured).
-    fn start_item(&mut self, seq: &mut Sequence, offset_us: i64) -> Result<(), ExportException> {
-        let item = &mut seq.items[self.index];
-        self.item_start_frames = self.frames_at(offset_us);
-        self.item_end_frames = self.frames_at(offset_us + item.output_us());
-        self.pending.clear();
-        self.stream = None;
-        let Some(decoder) = item.audio.as_mut() else { return Ok(()) };
+    /// Item `span`'s sound of round `round` started (its decoder opened and sought to its start, its processors
+    /// configured); none where it has none.
+    fn start(
+        &self,
+        seq: &Sequence,
+        span: usize,
+        round: i64,
+        platform: &dyn ExportPlatform,
+    ) -> Result<Option<SoundStream>, ExportException> {
+        let s = seq.placed.spans[span];
+        let item = &seq.items[s.entry];
+        if item.audio.is_none() {
+            return Ok(None);
+        }
+        let uri = &item.edited.media_item.uri;
+        let Some(mut decoder) = platform.open_audio(uri).map_err(|e| decoder_init_error(uri, e))? else {
+            return Ok(None);
+        };
         decoder.seek(item.start_us).map_err(decoding_error)?;
         let format = decoder.format();
         let stretch = (!item.map.is_identity()).then(|| TimeStretch::new(format.channels, format.sample_rate));
@@ -293,22 +569,38 @@ impl SequenceAudio {
         let mut f = AudioFormat::float(format.sample_rate as i32, format.channels as i32);
         for p in &processors {
             let mut p = p.lock().unwrap_or_else(|e| e.into_inner());
-            p.flush();
             f = p.configure(f).map_err(|e| {
                 ExportException::new(ExportException::ERROR_CODE_AUDIO_PROCESSING_FAILED, e.to_string())
             })?;
+            p.flush_with(&StreamMetadata::DEFAULT);
         }
         let (ch, rate) = (f.channel_count.max(1) as usize, f.sample_rate.max(1) as u32);
         let mix = (ch != self.channels).then(|| ChannelMixingMatrix::create(ch, self.channels));
         let resampler = (rate != self.rate).then(|| Resampler::new(self.channels, rate, self.rate));
-        self.stream =
-            Some(ItemSound { decoder_done: false, placed_frames: 0, stretch, format, processors, mix, resampler });
-        Ok(())
+        let round_start_us = round * seq.duration_us();
+        Ok(Some(SoundStream {
+            span,
+            round_start_us,
+            start_frame: self.frames_at(round_start_us + s.start_us),
+            end_frame: self.frames_at(round_start_us + s.end_us()),
+            taken: 0,
+            pending: Vec::new(),
+            sound: ItemSound {
+                decoder,
+                decoder_done: false,
+                placed_frames: 0,
+                stretch,
+                format,
+                processors,
+                mix,
+                resampler,
+            },
+        }))
     }
 
-    /// More of the item's sound into `pending` (false: it has no more).
-    fn decode_more(&mut self, item: &mut Item) -> Result<bool, ExportException> {
-        let (Some(s), Some(decoder)) = (self.stream.as_mut(), item.audio.as_mut()) else { return Ok(false) };
+    /// More of the stream's sound into its `pending` (false: it has no more).
+    fn decode_more(&self, stream: &mut SoundStream, item: &Item) -> Result<bool, ExportException> {
+        let s = &mut stream.sound;
         if s.decoder_done {
             return Ok(false);
         }
@@ -316,7 +608,7 @@ impl SequenceAudio {
         let rate = s.format.sample_rate.max(1) as i64;
         let mut raw = Vec::new();
         let mut end = false;
-        match decoder.next_samples().map_err(decoding_error)? {
+        match s.decoder.next_samples().map_err(decoding_error)? {
             None => end = true,
             Some((t, mut samples)) => {
                 // The item's first buffer placed by its time (what comes before the clip's start dropped, a seek
@@ -377,87 +669,146 @@ impl SequenceAudio {
         };
         match &mut s.resampler {
             Some(r) => {
-                r.process(&mixed, &mut self.pending);
+                r.process(&mixed, &mut stream.pending);
                 if end {
-                    r.drain(&mut self.pending);
+                    r.drain(&mut stream.pending);
                 }
             }
-            None => self.pending.extend_from_slice(&mixed),
+            None => stream.pending.extend_from_slice(&mixed),
         }
         Ok(!end)
     }
 
-    /// The next `frames` of the sequence's sound.
-    fn pull(&mut self, seq: &mut Sequence, frames: usize) -> Result<Vec<f32>, ExportException> {
+    /// The stream's next `frames` (silence past its sound's end).
+    fn take(&self, stream: &mut SoundStream, item: &Item, frames: usize) -> Result<Vec<f32>, ExportException> {
         let c = self.channels;
-        let mut out = Vec::with_capacity(frames * c);
-        while out.len() < frames * c {
-            if self.done || seq.items.is_empty() {
-                out.resize(frames * c, 0.0);
+        while stream.pending.len() < frames * c && self.decode_more(stream, item)? {}
+        let have = (stream.pending.len() / c).min(frames);
+        let mut out: Vec<f32> = stream.pending.drain(..have * c).collect();
+        out.resize(frames * c, 0.0);
+        stream.taken += frames as i64;
+        Ok(out)
+    }
+
+    /// The next `frames` of the sequence's sound.
+    fn pull(&mut self, seq: &Sequence, frames: usize, platform: &dyn ExportPlatform) -> Result<Vec<f32>, ExportException> {
+        let c = self.channels;
+        let (g0, g1) = (self.given, self.given + frames as i64);
+        // The spans starting before this piece's end, started.
+        let spans = &seq.placed.spans;
+        while !self.scheduled {
+            let (round, k) = self.next;
+            if k >= spans.len() {
+                if seq.looping && seq.duration_us() > 0 && !spans.is_empty() {
+                    self.next = (round + 1, 0);
+                    continue;
+                }
+                self.scheduled = true;
                 break;
             }
-            if !self.item_open || self.given >= self.item_end_frames {
-                // (the first item, or the next one)
-                if self.item_open {
-                    self.index += 1;
-                }
-                self.item_open = true;
-                if self.index >= seq.items.len() {
-                    if !self.looping || self.frames_at(seq.duration_us) == 0 {
-                        self.done = true;
-                        continue;
-                    }
-                    self.index = 0;
-                    self.round_start_us += seq.duration_us;
-                }
-                let offset = self.round_start_us + seq.items[..self.index].iter().map(Item::output_us).sum::<i64>();
-                self.start_item(seq, offset)?;
-                continue;
+            let start = self.frames_at(round * seq.duration_us() + spans[k].start_us);
+            if start >= self.total_frames {
+                self.scheduled = true;
+                break;
             }
-            let want = (frames - out.len() / c).min((self.item_end_frames - self.given) as usize);
-            while self.pending.len() < want * c && self.decode_more(&mut seq.items[self.index])? {}
-            let have = (self.pending.len() / c).min(want);
-            out.extend(self.pending.drain(..have * c));
-            // (what the item doesn't have: silence, so the next starts on time)
-            let silent = if self.stream.as_ref().is_none_or(|s| s.decoder_done) { want - have } else { 0 };
-            out.resize(out.len() + silent * c, 0.0);
-            self.given += (have + silent) as i64;
-            if self.given >= self.item_end_frames {
-                self.pending.clear();
+            if start >= g1 {
+                break;
+            }
+            self.next = (round, k + 1);
+            if let Some(s) = self.start(seq, k, round, platform)? {
+                self.streams.push(s);
             }
         }
+        let mut out = vec![0.0f32; frames * c];
+        let mut streams = std::mem::take(&mut self.streams);
+        for st in &mut streams {
+            let span = spans[st.span];
+            let item = &seq.items[span.entry];
+            let lo = g0.max(st.start_frame);
+            let hi = g1.min(st.end_frame).min(self.total_frames);
+            // (what it should have given before this piece, had it started earlier: dropped)
+            let behind = lo - st.start_frame - st.taken;
+            if behind > 0 {
+                self.take(st, item, behind as usize)?;
+            }
+            if hi <= lo {
+                continue;
+            }
+            let part = self.take(st, item, (hi - lo) as usize)?;
+            let next = spans.get(st.span + 1);
+            let faded = span.transition_in.is_some() || span.transition_out.is_some() || next.is_some_and(|n| n.over_previous);
+            for (j, frame) in part.chunks_exact(c).enumerate() {
+                let f = lo + j as i64;
+                let mut gain = 1.0;
+                if faded {
+                    let t = (f as i128 * 1_000_000 / self.rate as i128) as i64 - st.round_start_us;
+                    gain = span.gain_at(t, next);
+                }
+                gain *= self.end_gain(f);
+                let at = (f - g0) as usize * c;
+                for (o, v) in out[at..at + c].iter_mut().zip(frame) {
+                    *o += v * gain;
+                }
+            }
+        }
+        streams.retain(|s| s.end_frame > g1);
+        self.streams = streams;
+        self.given = g1;
         Ok(out)
+    }
+
+    /// The composition's end fade's gain at output frame `f`.
+    fn end_gain(&self, f: i64) -> f32 {
+        match &self.end_fade {
+            Some((start, len, shape)) if f >= *start => shape.get_gain_factor_at((f - start).min(*len), *len).clamp(0.0, 1.0),
+            _ => 1.0,
+        }
     }
 }
 
 /// Runs an export to its end (or its cancel, or an error).
 pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
     let cancelled = || job.cancel.load(Ordering::Relaxed);
-    // (whether the device takes hardware buffers is known once the renderer is made: frames in memory until then
-    // would be slower, so the first open asks for them where the platform can give them)
-    let mut sequences = open(job, true)?;
+    let mut sequences = probe(job)?;
     let has_audio = sequences.iter().any(|s| s.items.iter().any(|i| i.audio.is_some()));
-    let video_seq = sequences.iter().position(|s| s.items.iter().any(|i| i.video.is_some()));
-    if !has_audio && video_seq.is_none() {
+    // The first video: the first shown layer's first item with video (what gives the frame rate and HDR).
+    let first_video = sequences.iter().filter(|s| s.draws()).find_map(|s| s.items.iter().find_map(|i| i.video.clone()));
+    if !has_audio && first_video.is_none() {
         return Err(io_error("the composition has neither video nor sound".into()));
     }
+    let frame_rate = job
+        .composition
+        .frame_rate
+        .or_else(|| first_video.as_ref().and_then(|v| v.frame_rate).filter(|f| *f > 0.0))
+        .unwrap_or(30.0)
+        .min(60.0);
+    place(&mut sequences, &job.composition, (1_000_000.0 / frame_rate as f64) as i64)?;
     // The composition's length: its longest sequence that doesn't loop (all of them looping: the longest).
     let total_us = sequences
         .iter()
         .filter(|s| !s.looping)
-        .map(|s| s.duration_us)
+        .map(Sequence::duration_us)
         .max()
-        .unwrap_or_else(|| sequences.iter().map(|s| s.duration_us).max().unwrap_or(0))
+        .unwrap_or_else(|| sequences.iter().map(Sequence::duration_us).max().unwrap_or(0))
         .max(1);
 
-    // The output's video: the first video item's frame through its effects; HDR kept where asked and possible.
+    // The output's video: the layers composited at the settings' size, then through the composition's effects; HDR
+    // kept where asked and possible.
+    let settings = job.composition.video_compositor_settings.clone();
+    let comp_effects = VideoEffects::new(job.composition.effects.video_effects.clone());
     let mut video_encoding = None;
     let mut look_hdr = job.composition.hdr_mode.look_hdr();
-    if let Some(vs) = video_seq {
-        let first = sequences[vs].items.iter().find(|i| i.video.is_some()).unwrap();
-        let info = first.video.as_ref().unwrap().info().clone();
-        let (dw, dh) = info.display_size;
-        let (ow, oh) = first.effects.plan(dw as f32, dh as f32, 0).output_size();
+    let mut size = (0, 0);
+    if let Some(info) = &first_video {
+        let inputs = sequences.iter().filter(|s| s.input.is_some()).count();
+        let mut input_sizes = vec![(0, 0); inputs];
+        for s in sequences.iter().filter(|s| s.draws()) {
+            let (w, h) = s.input_size();
+            input_sizes[s.input.unwrap()] = (w.round() as i32, h.round() as i32);
+        }
+        let (w, h) = settings.output_size(&input_sizes);
+        size = (even(w as f32), even(h as f32));
+        let (ow, oh) = comp_effects.plan(size.0 as f32, size.1 as f32, 0).output_size();
         let mut hdr = match (job.composition.hdr_mode, info.color.transfer) {
             (HdrMode::KeepHdr, t @ (ColorTransfer::Pq | ColorTransfer::Hlg)) => Some(t),
             _ => None,
@@ -476,7 +827,6 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         } else {
             choose_video_mime(job.platform.as_ref(), &wanted, &job.fallbacks)?
         };
-        let frame_rate = info.frame_rate.filter(|f| *f > 0.0).unwrap_or(30.0).min(60.0);
         video_encoding = Some(VideoEncoding {
             mime,
             width: even(ow),
@@ -495,7 +845,7 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         false => None,
     };
     let audio_encoding = audio_mime.map(|mime| {
-        let first = sequences.iter().flat_map(|s| &s.items).find_map(|i| i.audio.as_ref()).unwrap().format();
+        let first = sequences.iter().flat_map(|s| &s.items).find_map(|i| i.audio).unwrap();
         AudioEncoding {
             mime,
             sample_rate: first.sample_rate.clamp(8000, 48_000),
@@ -510,19 +860,8 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         ),
         None => None,
     };
-    // (a device that can't take hardware buffers: the video opened again for frames in memory)
-    if let (Some(r), Some(vs)) = (&renderer, video_seq)
-        && !r.imports_hardware_buffers()
-    {
-        for item in &mut sequences[vs].items {
-            if item.video.is_some() {
-                item.video = job
-                    .platform
-                    .open_video(&item.edited.media_item.uri, false)
-                    .map_err(|e| ExportException::new(ExportException::ERROR_CODE_DECODER_INIT_FAILED, e))?;
-            }
-        }
-    }
+    // (the decoders give hardware buffers where the renderer takes them, else frames in memory)
+    let hardware = renderer.as_ref().is_some_and(|r| r.imports_hardware_buffers());
     // Where it goes: an MP4 file, or fragmented MP4 to the file and/or the app's stream (the file made now).
     let output = match job.fragment_duration_us {
         Some(fragment_duration_us) => {
@@ -533,10 +872,10 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         }
         None => SinkOutput::Mp4(job.path.clone().unwrap_or_default()),
     };
-    let settings =
+    let settings_out =
         SinkSettings { output, video: video_encoding.clone(), audio: audio_encoding.clone(), orientation_degrees: 0 };
-    let mut sink = job.platform.create_sink(&settings).map_err(|e| {
-        settings.output.abandon();
+    let mut sink = job.platform.create_sink(&settings_out).map_err(|e| {
+        settings_out.output.abandon();
         ExportException::new(ExportException::ERROR_CODE_ENCODER_INIT_FAILED, e)
     })?;
     let mut writer = Writer {
@@ -547,76 +886,110 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         configured: false,
     };
     if let Some(a) = &audio_encoding {
-        writer.sequences = sequences.iter().map(|s| SequenceAudio::new(a.sample_rate, a.channels, s.looping)).collect();
+        writer.sequences = sequences.iter().map(|s| SequenceAudio::new(a.sample_rate, a.channels, s, total_us)).collect();
     }
+    let platform = job.platform.as_ref();
+    let drawing = Drawing {
+        settings: settings.as_ref(),
+        size,
+        look: comp_effects.look(LookHdr::KeepHdr),
+        effects: comp_effects.clone(),
+        look_hdr,
+        force_sdr: job.composition.hdr_mode == HdrMode::ExperimentalForceInterpretHdrAsSdr,
+    };
     let result = (|| -> Result<i64, ExportException> {
         let mut frames = 0i64;
-        if let (Some(vs), Some(enc), Some(r)) = (video_seq, &video_encoding, renderer.as_mut()) {
+        if let (Some(enc), Some(r)) = (&video_encoding, renderer.as_mut()) {
             let layout =
                 sink.video_layout().unwrap_or_else(|| YuvLayout::packed(enc.width, enc.height, enc.hdr.is_some()));
-            let min_gap = (1_000_000.0 / 60.0 * 0.9) as i64;
-            let mut last: Option<i64> = None;
-            let mut round_us = 0i64;
-            let looping = sequences[vs].looping;
-            'rounds: loop {
-                let mut offset = round_us;
-                for idx in 0..sequences[vs].items.len() {
-                    let (start, end, out_len) = {
-                        let it = &sequences[vs].items[idx];
-                        (it.start_us, it.end_us, it.output_us())
-                    };
-                    if sequences[vs].items[idx].video.is_some() {
-                        let look = sequences[vs].items[idx].effects.look(look_hdr);
-                        let force_sdr = job.composition.hdr_mode == HdrMode::ExperimentalForceInterpretHdrAsSdr;
-                        sequences[vs].items[idx].video.as_mut().unwrap().seek(start).map_err(decoding_error)?;
-                        loop {
-                            if cancelled() {
-                                return Err(ExportException::cancelled());
-                            }
-                            let next = sequences[vs].items[idx]
-                                .video
-                                .as_mut()
-                                .unwrap()
-                                .next_frame()
-                                .map_err(decoding_error)?;
-                            let Some((pts, mut frame)) = next else { break };
-                            if pts < start {
-                                continue;
-                            }
-                            if pts >= end {
-                                break;
-                            }
-                            let t = offset + sequences[vs].items[idx].map.output_us(pts - start);
-                            if t >= total_us {
+            let shown: Vec<usize> = (0..sequences.len()).filter(|&k| sequences[k].draws()).collect();
+            let mut emit = |t: i64, yuv: Vec<u8>, writer: &mut Writer| -> Result<(), ExportException> {
+                sink.write_video(&yuv, t).map_err(|e| ExportException::new(ExportException::ERROR_CODE_ENCODING_FAILED, e))?;
+                frames += 1;
+                writer.write_until(&sequences, platform, sink.as_mut(), t)?;
+                job.progress.store(((t * 100) / total_us).clamp(0, 99) as i32, Ordering::Relaxed);
+                Ok(())
+            };
+            match shown.as_slice() {
+                // One video sequence without gaps or transitions: its source's frames, at their times.
+                [vs] if sequences[*vs].placed.is_plain() => {
+                    let seq = &sequences[*vs];
+                    let (input, input_size) = (seq.input.unwrap(), seq.input_size());
+                    let min_gap = (1_000_000.0 / 60.0 * 0.9) as i64;
+                    let mut last: Option<i64> = None;
+                    let mut round_us = 0i64;
+                    'rounds: loop {
+                        for span in &seq.placed.spans {
+                            let item = &seq.items[span.entry];
+                            let offset = round_us + span.start_us;
+                            if offset >= total_us {
                                 break 'rounds;
                             }
-                            if last.is_some_and(|l| t < l + min_gap) {
+                            if item.video.is_none() {
                                 continue;
                             }
-                            if force_sdr {
-                                frame.color.transfer = ColorTransfer::Sdr;
+                            let uri = &item.edited.media_item.uri;
+                            let Some(mut decoder) =
+                                platform.open_video(uri, hardware).map_err(|e| decoder_init_error(uri, e))?
+                            else {
+                                continue;
+                            };
+                            decoder.seek(item.start_us).map_err(decoding_error)?;
+                            loop {
+                                if cancelled() {
+                                    return Err(ExportException::cancelled());
+                                }
+                                let Some((pts, frame)) = decoder.next_frame().map_err(decoding_error)? else { break };
+                                if pts < item.start_us {
+                                    continue;
+                                }
+                                if pts >= item.end_us {
+                                    break;
+                                }
+                                let t = offset + item.map.output_us(pts - item.start_us);
+                                if t >= total_us {
+                                    break 'rounds;
+                                }
+                                if last.is_some_and(|l| t < l + min_gap) {
+                                    continue;
+                                }
+                                let layer = drawing.layer(item, input, input_size, drawing.frame(frame), t, timeline::SpanLook::PLAIN);
+                                let yuv = drawing.render(r.as_mut(), layer.as_slice(), t, &layout)?;
+                                emit(t, yuv, &mut writer)?;
+                                last = Some(t);
                             }
-                            let effects = sequences[vs].items[idx].effects.clone();
-                            let yuv = r.render(frame, &effects, look.as_ref(), t, &layout).map_err(|e| {
-                                ExportException::new(ExportException::ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED, e)
-                            })?;
-                            sink.write_video(&yuv, t)
-                                .map_err(|e| ExportException::new(ExportException::ERROR_CODE_ENCODING_FAILED, e))?;
-                            frames += 1;
-                            last = Some(t);
-                            writer.write_until(&mut sequences, sink.as_mut(), t)?;
-                            job.progress.store(((t * 100) / total_us).clamp(0, 99) as i32, Ordering::Relaxed);
                         }
-                    }
-                    offset += out_len;
-                    if offset >= total_us {
-                        break 'rounds;
+                        if !seq.looping || seq.duration_us() <= 0 {
+                            break;
+                        }
+                        round_us += seq.duration_us();
                     }
                 }
-                if !looping || sequences[vs].duration_us <= 0 {
-                    break;
+                // Otherwise on the composition's clock: each shown layer's frame at or before each tick.
+                _ => {
+                    let mut states: Vec<LayerState> = shown
+                        .iter()
+                        .map(|&k| LayerState { seq: k, input: sequences[k].input.unwrap(), on: Vec::new() })
+                        .collect();
+                    // (bottom first: the last input under the others)
+                    states.sort_by_key(|s| std::cmp::Reverse(s.input));
+                    let mut layers = Vec::new();
+                    for tick in 0i64.. {
+                        let t = (tick as f64 * 1_000_000.0 / frame_rate as f64).round() as i64;
+                        if t >= total_us {
+                            break;
+                        }
+                        if cancelled() {
+                            return Err(ExportException::cancelled());
+                        }
+                        layers.clear();
+                        for s in &mut states {
+                            s.layers_at(t, &sequences[s.seq], platform, hardware, &drawing, &mut layers)?;
+                        }
+                        let yuv = drawing.render(r.as_mut(), &layers, t, &layout)?;
+                        emit(t, yuv, &mut writer)?;
+                    }
                 }
-                round_us += sequences[vs].duration_us;
             }
         }
         // The rest of the sound.
@@ -627,7 +1000,7 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
                 return Err(ExportException::cancelled());
             }
             t = (t + step).min(total_us);
-            writer.write_until(&mut sequences, sink.as_mut(), t)?;
+            writer.write_until(&sequences, platform, sink.as_mut(), t)?;
             job.progress.store(((t * 100) / total_us).clamp(0, 99) as i32, Ordering::Relaxed);
         }
         Ok(frames)
@@ -636,9 +1009,9 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         Ok(f) => f,
         Err(e) => {
             sink.abandon();
-            settings.output.abandon();
+            settings_out.output.abandon();
             // (the app's stream refusing a piece: the output's failure, not the encoder's that met it)
-            return Err(match &settings.output {
+            return Err(match &settings_out.output {
                 SinkOutput::FragmentedMp4 { output, .. } if e != ExportException::cancelled() => match output.failure()
                 {
                     Some(why) => ExportException::new(ExportException::ERROR_CODE_MUXING_FAILED, why),
@@ -649,7 +1022,7 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         }
     };
     let written = sink.finish().map_err(|e| {
-        settings.output.abandon();
+        settings_out.output.abandon();
         ExportException::new(ExportException::ERROR_CODE_MUXING_FAILED, e)
     })?;
     job.progress.store(100, Ordering::Relaxed);
@@ -691,7 +1064,8 @@ impl Writer {
     /// Sound up to `t_us` of the output written (in pieces of at most 100 ms).
     fn write_until(
         &mut self,
-        seqs: &mut [Sequence],
+        seqs: &[Sequence],
+        platform: &dyn ExportPlatform,
         sink: &mut dyn MediaSink,
         t_us: i64,
     ) -> Result<(), ExportException> {
@@ -700,10 +1074,10 @@ impl Writer {
             let mut f = AudioFormat::float(a.sample_rate as i32, a.channels as i32);
             for p in &self.processors {
                 let mut p = p.lock().unwrap_or_else(|e| e.into_inner());
-                p.flush();
                 f = p.configure(f).map_err(|e| {
                     ExportException::new(ExportException::ERROR_CODE_AUDIO_PROCESSING_FAILED, e.to_string())
                 })?;
+                p.flush_with(&StreamMetadata::DEFAULT);
             }
             self.configured = true;
         }
@@ -711,8 +1085,8 @@ impl Writer {
         while self.written_frames < target {
             let n = ((target - self.written_frames) as usize).min(a.sample_rate as usize / 10).max(1);
             let mut mixed = vec![0.0f32; n * a.channels];
-            for (s, seq) in self.sequences.iter_mut().zip(seqs.iter_mut()) {
-                let part = s.pull(seq, n)?;
+            for (s, seq) in self.sequences.iter_mut().zip(seqs.iter()) {
+                let part = s.pull(seq, n, platform)?;
                 mix_into(&mut mixed, &part);
             }
             for p in &self.processors {

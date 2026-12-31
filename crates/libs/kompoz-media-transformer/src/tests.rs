@@ -2,11 +2,11 @@
 //! and a renderer that draws nothing: the timeline, speed, sequences, mixing, cancel and errors.
 
 use super::*;
-use crate::pipeline::{FrameRenderer, RendererFactory};
+use crate::pipeline::{FrameRenderer, Picture, RendererFactory};
 use crate::transformer::{exports, output_mime_types};
-use kompoz_media_effect::{Presentation, VideoEffects};
+use kompoz_media_effect::Presentation;
 use kompoz_media_engine::export::*;
-use kompoz_video::{ColorTransfer, GpuVideoFrame, PlaneLayout, VideoColor, VideoLook, VideoPixelFormat};
+use kompoz_video::{ColorTransfer, GpuVideoFrame, PlaneLayout, VideoColor, VideoPixelFormat};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -267,14 +267,7 @@ impl FrameRenderer for NoGpu {
     fn imports_hardware_buffers(&self) -> bool {
         false
     }
-    fn render(
-        &mut self,
-        _frame: GpuVideoFrame,
-        _effects: &VideoEffects,
-        _look: Option<&VideoLook>,
-        _t: i64,
-        layout: &YuvLayout,
-    ) -> Result<Vec<u8>, String> {
+    fn render(&mut self, _picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
         Ok(vec![0; layout.len()])
     }
 }

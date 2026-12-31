@@ -64,10 +64,13 @@
 
 pub mod audio;
 pub mod composition;
+pub mod compositor;
+pub mod gain;
 pub mod gpu;
 pub mod muxer;
 pub mod pipeline;
 pub mod speed;
+pub mod timeline;
 pub mod transformer;
 pub mod yuv;
 
@@ -75,13 +78,17 @@ mod kotlin_names;
 
 pub use audio::{
     AudioFormat, AudioProcessor, ChannelMixingAudioProcessor, ChannelMixingMatrix, ENCODING_PCM_FLOAT, Resampler,
-    SonicAudioProcessor, UnhandledAudioFormatException,
+    SonicAudioProcessor, StreamMetadata, StreamMetadataBuilder, UnhandledAudioFormatException,
 };
 pub use composition::{
     ClippingConfiguration, ClippingConfigurationBuilder, Composition, CompositionBuilder, EditedMediaItem,
-    EditedMediaItemBuilder, EditedMediaItemSequence, EditedMediaItemSequenceBuilder, Effects, HdrMode, MediaItem,
-    MediaItemBuilder, TIME_END_OF_SOURCE,
+    EditedMediaItemBuilder, EditedMediaItemSequence, EditedMediaItemSequenceBuilder, Effects, EndFade, HdrMode,
+    MediaItem, MediaItemBuilder, TIME_END_OF_SOURCE, Transition, TransitionKind,
 };
+pub use compositor::{
+    DefaultVideoCompositorSettings, LayerPlacement, TrackLayout, TrackPlacement, VideoCompositorSettings,
+};
+pub use gain::{DefaultGainProvider, DefaultGainProviderBuilder, FadeProvider, GainProcessor, GainProvider};
 pub use kompoz_media_effect as effect;
 pub use muxer::{
     InAppFragmentedMp4Muxer, InAppFragmentedMp4MuxerFactory, InAppMp4Muxer, InAppMp4MuxerFactory, MuxerFactory,
@@ -93,14 +100,16 @@ pub use transformer::{
 };
 
 /// What an app names (Media3's `androidx.media3.transformer` classes), for the umbrella crate's prelude. Kotlin's
-/// nested names (`Transformer.Listener`) aren't, nor its `MediaItem` and `Composition` (the player's and the
-/// runtime's are the prelude's): named by their path (`kompoz::media_transformer::Composition`), or the Kotlin
-/// syntax's import of `dev.kompozr.media.transformer.Composition`.
+/// nested names (`Transformer.Listener`) aren't, nor its `MediaItem`, `Composition` and `Transition` (the player's,
+/// the runtime's and the animations' are the prelude's): named by their path
+/// (`kompoz::media_transformer::Composition`), or the Kotlin syntax's import of
+/// `dev.kompozr.media.transformer.Composition`.
 pub mod prelude {
     pub use crate::{
         AudioProcessor, ChannelMixingAudioProcessor, ChannelMixingMatrix, ClippingConfiguration, ConstantSpeedProvider,
-        EditedMediaItem, EditedMediaItemSequence, Effects, ExportException, ExportResult, InAppFragmentedMp4Muxer,
-        InAppMp4Muxer, MuxerFactory, ProgressHolder, SonicAudioProcessor, SpeedProvider, Transformer,
+        DefaultGainProvider, EditedMediaItem, EditedMediaItemSequence, Effects, ExportException, ExportResult,
+        GainProcessor, InAppFragmentedMp4Muxer, InAppMp4Muxer, MuxerFactory, ProgressHolder, SonicAudioProcessor,
+        SpeedProvider, TrackLayout, TrackPlacement, Transformer, TransitionKind, VideoCompositorSettings,
     };
 }
 

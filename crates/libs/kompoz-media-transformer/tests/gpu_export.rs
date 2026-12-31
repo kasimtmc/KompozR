@@ -89,7 +89,7 @@ fn sdr_frames_keep_their_colours_and_take_the_effects() {
     let Some(mut gpu) = frames(64, 36, None) else { return };
     let layout = YuvLayout::packed(64, 36, false);
     let none = VideoEffects::default();
-    let before = gpu.render(sdr_frame(), &none, None, 0, &layout).expect("a picture");
+    let before = gpu.render_frame(sdr_frame(), &none, None, 0, &layout).expect("a picture");
     save("before.png", &nv12_to_rgba(&before, &layout), 64, 36);
     let red = nv12_at(&before, &layout, 8, 18);
     let grey = nv12_at(&before, &layout, 56, 18);
@@ -111,7 +111,7 @@ fn sdr_frames_keep_their_colours_and_take_the_effects() {
     assert!(look.is_some());
     let Some(mut gpu) = frames(128, 72, None) else { return };
     let layout = YuvLayout::packed(128, 72, false);
-    let after = gpu.render(sdr_frame(), &effects, look.as_ref(), 0, &layout).expect("a picture");
+    let after = gpu.render_frame(sdr_frame(), &effects, look.as_ref(), 0, &layout).expect("a picture");
     save("after.png", &nv12_to_rgba(&after, &layout), 128, 72);
     // The red half grey now (its chroma neutral), at the scaled place.
     let was_red = nv12_at(&after, &layout, 16, 20);
@@ -151,7 +151,7 @@ fn hdr_frames_stay_hdr() {
         || GpuVideoFrame::from_planes(w as i32, h as i32, VideoPixelFormat::P010, color, data.clone(), planes.clone());
     let Some(mut gpu) = frames(32, 16, Some(ColorTransfer::Pq)) else { return };
     let layout = YuvLayout::packed(32, 16, true);
-    let out = gpu.render(frame(), &VideoEffects::default(), None, 0, &layout).expect("a picture");
+    let out = gpu.render_frame(frame(), &VideoEffects::default(), None, 0, &layout).expect("a picture");
     let code = |x: usize| u16::from_le_bytes([out[x * 2 + 8 * layout.stride], out[x * 2 + 1 + 8 * layout.stride]]) >> 6;
     assert!((code(4) as i32 - 572).abs() <= 8, "SDR white: {}", code(4));
     assert!((code(28) as i32 - 723).abs() <= 8, "1000 cd/m²: {}", code(28));
@@ -159,7 +159,7 @@ fn hdr_frames_stay_hdr() {
     let Some(mut gpu) = frames(32, 16, None) else { return };
     let look = kompoz_video::VideoLook { lut: None, hdr: LookHdr::ToneMapToSdr };
     let layout = YuvLayout::packed(32, 16, false);
-    let sdr = gpu.render(frame(), &VideoEffects::default(), Some(&look), 0, &layout).expect("a picture");
+    let sdr = gpu.render_frame(frame(), &VideoEffects::default(), Some(&look), 0, &layout).expect("a picture");
     let (white, bright) = (nv12_at(&sdr, &layout, 4, 8).0, nv12_at(&sdr, &layout, 28, 8).0);
     assert!(white > 150 && bright >= white, "{white} {bright}");
 }
