@@ -10,8 +10,8 @@ use super::sys::{Hwnd, Rect};
 use crate::app::PhysicalAnchor;
 use ::windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use ::windows::Win32::UI::Shell::{
-    ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, APPBARDATA,
-    SHAppBarMessage,
+    ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_ACTIVATE, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS,
+    ABM_WINDOWPOSCHANGED, APPBARDATA, SHAppBarMessage,
 };
 use std::ffi::c_void;
 
@@ -95,6 +95,18 @@ pub fn register(hwnd: Hwnd, callback: u32) -> bool {
 /// The window no longer an appbar (`ABM_REMOVE`): the room it kept is the other windows' again.
 pub fn remove(hwnd: Hwnd) {
     send(ABM_REMOVE, &mut data(hwnd, 0, ABE_TOP, Rect::default()));
+}
+
+/// (stage 21) The appbar activated or deactivated (its `WM_ACTIVATE`, as the appbar protocol asks): the shell told
+/// (`ABM_ACTIVATE`), which puts the other appbars' z-order right (an auto-hide one shown on its edge).
+pub fn activated(hwnd: Hwnd) {
+    send(ABM_ACTIVATE, &mut data(hwnd, 0, ABE_TOP, Rect::default()));
+}
+
+/// (stage 21) The appbar moved or resized or its z-order changed (its `WM_WINDOWPOSCHANGED`, as the appbar protocol
+/// asks): the shell told (`ABM_WINDOWPOSCHANGED`), which tells the other appbars.
+pub fn moved(hwnd: Hwnd) {
+    send(ABM_WINDOWPOSCHANGED, &mut data(hwnd, 0, ABE_TOP, Rect::default()));
 }
 
 /// The room an appbar along `edge` of `monitor` (its whole rectangle) is given for `thickness` px: asked for

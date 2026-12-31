@@ -1635,6 +1635,13 @@ impl WindowHandler for WindowState {
                 }
                 Some(0)
             }
+            // (stage 21) An appbar destroyed by other means than its closing (which removes it first): its room given back
+            // to the other windows.
+            wm::WM_DESTROY if self.appbar.get().is_some() => {
+                self.appbar.set(None);
+                layer::remove(hwnd);
+                None
+            }
             // The work area changed (an appbar came or went), or the screen's resolution: a layer is placed again.
             wm::WM_SETTINGCHANGE if self.layer.get().is_some() && w == SPI_SETWORKAREA => {
                 self.place_layer(hwnd);
@@ -1773,6 +1780,8 @@ impl WindowHandler for WindowState {
             wm::WM_WINDOWPOSCHANGED | wm::WM_DISPLAYCHANGE => {
                 if message == wm::WM_DISPLAYCHANGE {
                     self.place_layer(hwnd); // (a layer follows the screen's new resolution)
+                } else if self.appbar.get().is_some() {
+                    layer::moved(hwnd); // (stage 21: an appbar's place or z-order told the shell, as it asks)
                 }
                 self.refresh_rate_changed(hwnd);
                 // (Moved — by the user, by another app, by Windows —: its core told, its state follows at its step.)
@@ -1806,6 +1815,9 @@ impl WindowHandler for WindowState {
             }
             wm::WM_ACTIVATE => {
                 const WA_INACTIVE: usize = 0;
+                if self.appbar.get().is_some() {
+                    layer::activated(hwnd); // (stage 21: an appbar's activation told the shell, as it asks)
+                }
                 let child = self.focus_child.get();
                 if w & 0xffff == WA_INACTIVE {
                     // (the child kept: where the focus goes back to)
@@ -4099,6 +4111,34 @@ mod tests {
         // tests/win32_windows.rs, a process of its own)
         drop(w);
         shared.close();
+    }
+
+    /// (stage 21) A reserving layer is an appbar (`ABM_NEW`) that tells the shell of its activations and moves
+    /// (`ABM_ACTIVATE`, `ABM_WINDOWPOSCHANGED`: no return to see) and is no appbar once its window is destroyed — by its
+    /// closing (`ABM_REMOVE` first) or by other means (its `WM_DESTROY`): its room the other windows' again. Where the
+    /// shell takes no appbar (none to ask), said so.
+    #[test]
+    fn a_destroyed_appbar_gives_its_room_back() {
+        use kompoz_graphics::LayoutDirection;
+        use kompoz_ui::window::WindowLayer;
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut asked = WindowLayer::default();
+        asked.reserve_space = true;
+        asked.keyboard = LayerKeyboard::None;
+        let layer = LayerSpec::resolved(&asked, LayoutDirection::Ltr);
+        let w = open_as(&shared, WindowId::MAIN, "Appbar", |s| s.layer = Some(layer), &[]);
+        if w.state.appbar.get().is_none() {
+            eprintln!("skipped: the shell took no appbar");
+            return;
+        }
+        let hwnd = w.hwnd();
+        // (its activation and its moves told the shell: nothing to see but that nothing breaks)
+        hwnd.set_pos(None, 0, 0, 0, 0, wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+        pump();
+        assert!(w.state.appbar.get().is_some(), "still an appbar");
+        hwnd.destroy();
+        pump();
+        assert_eq!(w.state.appbar.get(), None, "no appbar once destroyed: its room given back");
     }
 
     /// (stage 20) A layer (`WindowSpec::layer`): a `WS_POPUP` tool window, topmost from `Top` up and never activated
