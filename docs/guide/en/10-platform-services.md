@@ -873,7 +873,8 @@ and give it to the app as the getting-started programs (part 1) do: `App::new("H
 Some KompozR libraries carry their own platform parts — mpv's player; the media engines of every platform
 (`kompoz-media`: GStreamer, Media Foundation, AVFoundation, MediaCodec, the web's `<video>` and KompozR's own
 player; `kompoz-media-exoplayer`: Media3's ExoPlayer on Android); the system's media controls (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
-Playing); the media sessions of Android and the web (`kompoz-media-session`); HLS, DASH and Smooth Streaming (each
+Playing); the media sessions of Android and the web (`kompoz-media-session`; Media3's session on Android,
+`kompoz-media-session-media3`); HLS, DASH and Smooth Streaming (each
 registering its format); the WebView's engines (`kompoz-webview`); FileKit's file dialogs (`kompoz-filekit`); the
 previews the app's entry runs instead of the app (`kompoz-preview`); and the system services (the secret store, the
 authentication prompt, the haptics engine, the camera, … below) —
@@ -893,7 +894,7 @@ kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session,
 
 A library's other halves come with it the same way. On Android it has a Gradle module of its own beside its crate
 (`kompoz-media/android` is `:kompoz-media`, `kompoz-media-session/android` `:kompoz-media-session`, with its
-manifest's playback service and permissions; `kompoz-webview/android` is `:kompoz-webview`, `kompoz-filekit/android` `:kompoz-filekit`, with FileKit's dialog activity; the app's
+manifest's playback service and permissions, `kompoz-media-session-media3/android` `:kompoz-media-session-media3`; `kompoz-webview/android` is `:kompoz-webview`, `kompoz-filekit/android` `:kompoz-filekit`, with FileKit's dialog activity; the app's
 settings.gradle.kts finds each crate's folder through `cargo metadata`, as `kompoz new --android` writes it). On
 the web it has a JavaScript module of its own, named in its manifest:
 
@@ -969,6 +970,17 @@ On Android each with an Android side of its own has its Gradle module beside its
 permissions (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, …), merged into the app's manifest: the app's manifest declares none of
 them. A test gives a library's backend its own fake (`set_haptics_backend`, `set_camera_backend`,
 `set_authentication_backend`, `set_notifications_backend`, `set_tray_backend`, …).
+
+Stage 21's system services are KompozR libraries in the same way, each a feature of the umbrella (part 1) and each
+with its section below: `kompoz-intent` (another app's screen started; `kompoz-broadcast` builds on it),
+`kompoz-open-with` ("Open with"), `kompoz-share` (the share sheet), `kompoz-trash` (the trash), `kompoz-recent-files`,
+`kompoz-file-permissions` (files' modes and owners), `kompoz-file-links` (links and Windows' shortcuts),
+`kompoz-shortcuts` (a launcher's shortcuts), `kompoz-thumbnails`, `kompoz-icon-theme`, `kompoz-privileged` (a helper run
+as root), `kompoz-file-manager-service`, `kompoz-terminal`, `kompoz-wallpaper`, `kompoz-wake-lock`, `kompoz-installer`,
+`kompoz-apk` and `kompoz-content-picker`. Those with an Android side have their Gradle modules (`:kompoz-intent`,
+`:kompoz-open-with`, `:kompoz-share`, `:kompoz-trash`, `:kompoz-shortcuts`, `:kompoz-installer`, `:kompoz-apk`,
+`:kompoz-content-picker`, `:kompoz-wallpaper`, `:kompoz-wake-lock`), each with its own permissions
+(`REQUEST_INSTALL_PACKAGES` with `installer`, `SET_WALLPAPER` with `wallpaper`, `WAKE_LOCK` with `wake-lock`).
 
 The tray has no Android or web side: there `isTraySupported()` is `false` and a `Tray` shows nothing. Its backends are
 the library's own (the StatusNotifierItem and its watcher on Linux, the notification area on Windows, the status bar's
@@ -2987,7 +2999,7 @@ pub fn FlingAnswer(selected: Vec<String>) {
 }
 ```
 
-`onReceive` runs on the UI thread (Android's main thread, where the receiver is registered), so it reads the app's state as it is at that moment and its answer is the broadcast's result as soon as it returns: no thread is waited for. `rememberUpdatedState` gives the receiver, registered once while resumed, the latest value. On Android each receiver is a `BroadcastReceiver` registered with the application's context (before Android 13 a receiver not exported is given androidx's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, as `ContextCompat` does); the permission a sender holds is the app's to declare in its manifest (`<uses-permission>`), and for a signature permission the app must be signed by the permission's owner. A result's extras cross as a `Bundle` of Android's own types. On desktops and the web there are no broadcasts: registering does nothing and no receiver is ever called. Tests set a `FakeBroadcasts` (`set_broadcast_receivers_backend`) and send broadcasts to the app themselves. See [what KompozR doesn't do](../../limits.md).
+`onReceive` runs on the UI thread (Android's main thread, where the receiver is registered), so it reads the app's state as it is at that moment and its answer is the broadcast's result as soon as it returns: no thread is waited for. `rememberUpdatedState` gives the receiver, registered once while resumed, the latest value. On Android each receiver is a `BroadcastReceiver` registered with the application's context (before Android 13 a receiver not exported is given androidx's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, as `ContextCompat` does); the permission a sender holds is the app's to declare in its manifest (`<uses-permission>`), and for a signature permission the app must be signed by the permission's owner. A result's extras cross as a `Bundle` of Android's own types. On desktops and the web there are no broadcasts: registering does nothing and no receiver is ever called. Tests set a `FakeBroadcasts` (`set_broadcast_receivers_backend`) and send broadcasts to the app themselves. (stage 21) The `Intent` and `IntentFilter` are kompoz-intent's, which `broadcast` brings and re-exports (`kompoz_broadcast::Intent` is the same type): an intent crosses with its data's type and its component, a filter with its data types ("Another app's screen started" below). See [what KompozR doesn't do](../../limits.md).
 
 ## JSON
 
@@ -3199,7 +3211,7 @@ The `mime` library (crate kompoz-mime) is Android's `MimeTypeMap` and `URLConnec
 
 On Linux the `mime-shared-mime-info` feature of `kompoz` (kompoz-mime's `shared-mime-info`) makes the desktop's own MIME database answer first, so that a file's type is the one the desktop's file managers show: the shared MIME info of the XDG data directories (`~/.local/share/mime`, then each `$XDG_DATA_DIRS` one's `mime`; each one's `mime.cache`, else its `globs2`, `magic`, `aliases` and `subclasses`), read once, the way GLib reads it. A name's type is its globs' (a literal name, then the longest `*.ext` suffix, then the other patterns; the most weighted first; case-insensitive unless a glob says otherwise), bytes' type the magic's of the highest priority, and `guessContentTypeFromFile(path)` decides as GIO does: a name one type matches is that type; where several match (a text named `x.doc`), its bytes choose among them; a strong magic match (priority 80 or more) wins over the name. `canonicalMimeType` and `compareMimeTypes` take the database's other names, `mimeTypeParents(type)` gives a type's parents (`text/x-csrc`: `text/plain`) and `isMimeTypeA(type, supertype)` whether a type is a kind of another (`isMimeTypeA("image/svg+xml", "application/xml")`, a pattern such as `image/*` too); `usesSharedMimeInfo()` tells whether the database is in use. What the database says nothing of, the other platforms and an app without the feature have the table's answers; `mimeTypeParents` and `isMimeTypeA` then know the specification's rules alone (a text is a kind of `text/plain`, every file's type of `application/octet-stream`).
 
-The `file-icons` library (crate kompoz-file-icons) turns a file into a `FileType` — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` or `Unknown` — by its MIME type (`FileType.ofMimeType`), its name (`ofFileName`, `ofExtension`), both (`FileType.of(name, mimeType, isDirectory)`) or its bytes (`ofFile(path)`), and gives its Material icon in each theme: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (each with the `icons-<theme>` feature of that theme; the extended set's icons, a document's, a book's and a plain file's the auto-mirrored ones).
+The `file-icons` library (crate kompoz-file-icons) turns a file into a `FileType` — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` or `Unknown` — by its MIME type (`FileType.ofMimeType`), its name (`ofFileName`, `ofExtension`), both (`FileType.of(name, mimeType, isDirectory)`) or its bytes (`ofFile(path)`), and gives its Material icon in each theme: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (each with the `icons-<theme>` feature of that theme; the extended set's icons, a document's, a book's and a plain file's the auto-mirrored ones). (stage 21) The system's own icon of a file or a type — the desktop's icon theme on Linux, the shell's on Windows, NSWorkspace's on macOS — is `kompoz-icon-theme`'s (`fileTypeIcon`, `mimeTypeIcon`: "Thumbnails, icons, a privileged helper, shortcuts" below).
 
 <!-- example: kr/platform/file_types.kr -->
 ```kotlin
@@ -3409,6 +3421,8 @@ The engine is the platform's: on Android its own `PdfRenderer` (the library's Gr
 ## Audio tags
 
 The `audio-tags` library (crate kompoz-audio-tags, KompozR's own, written in Rust with no system library) reads and writes a music file's tags: FLAC (Vorbis comment, PICTURE blocks), MP3 (ID3v2.2, 2.3 and 2.4 — unsynchronisation, extended headers, compressed frames —, ID3v1 and v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` items, `covr`, freeform `----` items), Ogg Vorbis and Opus (their comment headers, `METADATA_BLOCK_PICTURE`), WAV (an `id3 ` chunk, LIST INFO) and AIFF/AIFF-C (an `ID3 ` chunk, its text chunks). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; a `Result`) gives the fields as properties — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —, `replayGain` (track and album gain and peak; an Opus file's R128 gains as ReplayGain's), `pictures()` (each a `Picture`: its `pictureType`, `mimeType`, `description` and `data`) and `frontCover()`, `format`, and `rawTags()`: every tag as the file has it. `get(key)` and `getAll(key)` read a field by its `TagKey`, several values (two artists) as several. A track or disc number (or total) of 0 is none, read or set: a total without its number (`0/12` as some taggers write it) reads as `trackNumber == null`, `trackTotal == 12`, and is saved in each format's own way, never as a number 0 (Vorbis comments' `TRACKTOTAL` alone, MP4's `trkn` with iTunes' "no number", ID3v2's and APEv2's `TRACKTOTAL` field of its own).
+
+(stage 21) The lossless and DSD files of a music library have their tags read and written too: WavPack's (`.wv`) and Monkey's Audio's (`.ape`) APEv2 tag at the file's end (a new one written where the file has none; an ID3v1 after it updated, a Monkey's Audio file's ID3v2 before it read and kept as it is), a DSF file's ID3v2 tag (at its end, where its header points; the header's size and pointer set as it is saved) and a DSDIFF (`.dff`) file's `ID3 ` chunk (its `DIIN` chunk's title and artist read). A CAF file's `info` chunk (Apple's names: title, artist, album, track number, year, genre, composer, …; `TagFormat.CafInfo` in `rawTags()`) is read only: saving it gives `TagError.Unsupported`. `format` is `AudioFormat.WavPack`, `MonkeysAudio`, `Dsf`, `Dff` or `Caf`, each with its length, rate, bits, channels and bitrate (a DSD file's rate the 1-bit stream's, its `bitsPerSample` 1).
 
 The audio's properties are read from its headers, nothing decoded, where the file says them (each `null` where it doesn't): `durationMs`; `sampleRate` in Hz (an Opus stream's 48000, the rate it is decoded at; HE-AAC's the rate its SBR extension says); `bitsPerSample` of lossless or uncompressed audio only — FLAC, ALAC, a PCM or floating-point WAV (its valid bits where it is `WAVE_FORMAT_EXTENSIBLE`), an AIFF or an uncompressed AIFF-C — and `null` for MP3, AAC, Vorbis and Opus, which have no such depth; `bitrate` in bits per second — an MP3's average from its Xing or VBRI header, its constant bitrate from its frames otherwise (a LAME `Info` header's file too), AAC's average from its `esds` where it says one, a WAV's byte rate, and otherwise the audio's bytes over its length (FLAC's frames, an MP4's samples, an Ogg stream's audio pages, an AIFF's `SSND`; the tags, pictures and padding left out) —; and `channels`. A desktop player's "WAV · 44.1 kHz · 16-bit · 1411 kbps" is those four. They're read-only: a save never changes them.
 
@@ -5642,8 +5656,9 @@ their folders, `ShowItemProperties`), its `uris` as given and `paths()` the loca
 `activationToken` (what lets the window take the focus on Wayland). Only one app serves the name: where another file
 manager has it the service logs why and serves nothing (`replaceExisting = true` takes it where that manager allows
 it); `serveFileManager(replaceExisting, onRequest)` is the same without a composable (the requests on the service's
-own thread). For the bus to start the app when it isn't running, its packages carry a service file
-(`linux.dbus_services` in the [manifest](../../reference/en/manifest.md#started-by-the-bus-linux)). Linux only:
+own thread). For the bus to start the app when it isn't running, its packages are to carry a service file
+(`linux.dbus_services` in the [manifest](../../reference/en/manifest.md#started-by-the-bus-linux); the kompoz tool
+doesn't write it into them yet, see the limits). Linux only:
 `isFileManagerServiceAvailable()` is false elsewhere (Windows, macOS and Android have no such name to serve).
 
 `kompoz-terminal` (feature `terminal`) is "Open terminal here": `openTerminal(folder)` starts the user's terminal in
@@ -6204,8 +6219,9 @@ own prompt (polkit): `runPrivilegedHelper(name, args, input)` runs the helper th
 interactive)` asks polkit whether the user may (an `Authorization`: `Authorized`, `AuthenticationRequired`,
 `NotAuthorized`) without running anything. The user saying no is `PrivilegedError.NotAuthorized`, no prompt agent
 `NoAgent`. Each helper is declared in the [manifest](../../reference/en/manifest.md#privileged-helpers-linux)
-(`linux.privileged_helpers`: its `name`, the `message` the prompt shows, who may run it) and its packages carry the
-polkit policy made from it (`helperActionId(name)` is its action). The helper should do one small job and check its
+(`linux.privileged_helpers`: its `name`, the `message` the prompt shows, who may run it) and its packages are to carry
+the polkit policy made from it and the helper (`helperActionId(name)` is its action; the kompoz tool doesn't write
+them into the packages yet, see the limits). The helper should do one small job and check its
 arguments: it runs as root. Linux only, and not inside a sandbox (Flatpak, Snap): `isPrivilegedAvailable(feature)` is
 false there and elsewhere.
 

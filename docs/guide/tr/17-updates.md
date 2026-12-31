@@ -172,7 +172,7 @@ Kopyanın nasıl kurulduğu dosyayı ve kurulumu belirler (`installKind`; `KOMPO
 | Bir mağazanınki (Play, F-Droid, bir MSIX) | yok | mağazanınki: kendiliğinden denetim yok |
 | Bir cargo derlemesi, web | yok | sürüm sayfası; web'de kart bir şey göstermez |
 
-Mağaza sürümü `updater` özelliği olmadan derlenir: Google Play `REQUEST_INSTALL_PACKAGES`'ı kısıtlar, F-Droid kendi kendini güncellemeyi yasaklar. Bir Android uygulamasının Gradle sürüm türü ve cargo özellikleri yan yana gider (mağazanınki `updater` olmadan).
+Mağaza sürümü `updater` özelliği olmadan derlenir: Google Play `REQUEST_INSTALL_PACKAGES`'ı kısıtlar, F-Droid kendi kendini güncellemeyi yasaklar. İzin ve PackageInstaller'ın oturumu `kompoz-installer`'ındır (`:kompoz-installer`, `updater`'ın açtığı `installer` özelliği; 10. bölüm, "APK'lar, başka bir uygulamanın dosya isteği"): iki özelliği de olmayan bir uygulama onu bildirmez. Bir Android uygulamasının Gradle sürüm türü ve cargo özellikleri yan yana gider (mağazanınki `updater` olmadan).
 
 ## Yeniden başlatma
 

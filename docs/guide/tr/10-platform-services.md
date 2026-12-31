@@ -873,7 +873,8 @@ ve uygulamaya, başlarken programlarının (1. bölüm) yaptığı gibi verin: `
 Bazı KompozR kütüphaneleri kendi platform parçalarını taşır — mpv oynatıcısı; her platformun medya motorları
 (`kompoz-media`: GStreamer, Media Foundation, AVFoundation, MediaCodec, web'in `<video>`'su ve KompozR'ın kendi
 oynatıcısı; `kompoz-media-exoplayer`: Android'de Media3'ün ExoPlayer'ı); sistemin medya denetimleri (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
-Playing); Android'in ve web'in medya oturumları (`kompoz-media-session`); HLS, DASH ve Smooth Streaming (her biri kendi
+Playing); Android'in ve web'in medya oturumları (`kompoz-media-session`; Android'de Media3'ün oturumu,
+`kompoz-media-session-media3`); HLS, DASH ve Smooth Streaming (her biri kendi
 biçimini kaydeder); WebView'in motorları (`kompoz-webview`); FileKit'in dosya pencereleri (`kompoz-filekit`);
 uygulamanın girişinin uygulama yerine çalıştırdığı önizlemeler (`kompoz-preview`); sistem hizmetleri (gizli
 bilgi deposu, kimlik doğrulama istemi, titreşim motoru, kamera, … aşağıda) — ve onları platform başlarken kurar
@@ -894,7 +895,7 @@ kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session,
 
 Kütüphanenin öbür yarıları da onunla aynı yoldan gelir. Android'de paketinin yanında kendi Gradle modülü vardır
 (`kompoz-media/android`, `:kompoz-media`'dır; `kompoz-media-session/android`, manifestosunun oynatma servisi ve
-izinleriyle `:kompoz-media-session`'dır; `kompoz-webview/android` `:kompoz-webview`, `kompoz-filekit/android` FileKit'in pencere etkinliğiyle `:kompoz-filekit`'tir); uygulamanın
+izinleriyle `:kompoz-media-session`'dır; `kompoz-media-session-media3/android` `:kompoz-media-session-media3`'tür; `kompoz-webview/android` `:kompoz-webview`, `kompoz-filekit/android` FileKit'in pencere etkinliğiyle `:kompoz-filekit`'tir); uygulamanın
 settings.gradle.kts'i, `kompoz new --android`'in yazdığı gibi, her paketin klasörünü `cargo metadata` ile bulur.
 Web'de manifestosunda adı geçen kendi JavaScript modülü vardır:
 
@@ -972,6 +973,18 @@ Android'de kendi Android tarafı olan her birinin crate'inin yanında kendi Grad
 `CAMERA`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, …) o bildirir, bunlar uygulamanın manifest'ine katılır: uygulamanın manifest'i hiçbirini
 bildirmez. Bir test, bir kütüphanenin arka ucuna kendi sahtesini verir (`set_haptics_backend`, `set_camera_backend`,
 `set_authentication_backend`, `set_notifications_backend`, `set_tray_backend`, …).
+
+21. aşamanın sistem hizmetleri de aynı biçimde KompozR kütüphaneleridir; her biri şemsiyenin bir özelliğidir (1. bölüm)
+ve aşağıda kendi kısmı vardır: `kompoz-intent` (başka bir uygulamanın ekranını başlatmak; `kompoz-broadcast` onun
+üstüne kuruludur), `kompoz-open-with` ("Birlikte aç"), `kompoz-share` (paylaşım sayfası), `kompoz-trash` (çöp kutusu),
+`kompoz-recent-files`, `kompoz-file-permissions` (dosyaların kipleri ve sahipleri), `kompoz-file-links` (bağlantılar ve
+Windows'un kısayolları), `kompoz-shortcuts` (başlatıcının kısayolları), `kompoz-thumbnails`, `kompoz-icon-theme`,
+`kompoz-privileged` (root olarak çalışan bir yardımcı), `kompoz-file-manager-service`, `kompoz-terminal`,
+`kompoz-wallpaper`, `kompoz-wake-lock`, `kompoz-installer`, `kompoz-apk` ve `kompoz-content-picker`. Android tarafı
+olanların Gradle modülleri vardır (`:kompoz-intent`, `:kompoz-open-with`, `:kompoz-share`, `:kompoz-trash`,
+`:kompoz-shortcuts`, `:kompoz-installer`, `:kompoz-apk`, `:kompoz-content-picker`, `:kompoz-wallpaper`,
+`:kompoz-wake-lock`); her biri kendi izinlerini bildirir (`installer` ile `REQUEST_INSTALL_PACKAGES`, `wallpaper` ile
+`SET_WALLPAPER`, `wake-lock` ile `WAKE_LOCK`).
 
 Tepsinin Android ya da web tarafı yoktur: orada `isTraySupported()` `false`'tur ve bir `Tray` hiçbir şey göstermez.
 Arka uçları kütüphanenin kendisinindir (Linux'ta StatusNotifierItem ve izleyicisi, Windows'ta bildirim alanı, macOS'ta
@@ -3002,7 +3015,7 @@ pub fn FlingAnswer(selected: Vec<String>) {
 }
 ```
 
-`onReceive` UI iş parçacığında çalışır (Android'in ana iş parçacığı, alıcının kaydedildiği yer); bu yüzden uygulamanın durumunu o anki hâliyle okur ve yanıtı, döner dönmez yayının sonucu olur: hiçbir iş parçacığı beklenmez. `rememberUpdatedState`, ekran açıkken bir kez kaydedilen alıcıya en son değeri verir. Android'de her alıcı, uygulamanın bağlamıyla kaydedilen bir `BroadcastReceiver`'dır (Android 13'ten önce dışa açık olmayan bir alıcıya, `ContextCompat`'ın yaptığı gibi androidx'in `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` izni verilir); gönderenin sahip olduğu izni uygulama kendi manifestinde bildirir (`<uses-permission>`), imza izninde uygulama iznin sahibiyle aynı imzayı taşımalıdır. Bir sonucun ekleri Android'in kendi türlerinden bir `Bundle` olarak geçer. Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Testler bir `FakeBroadcasts` kurar (`set_broadcast_receivers_backend`) ve uygulamaya yayınları kendileri gönderir. Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
+`onReceive` UI iş parçacığında çalışır (Android'in ana iş parçacığı, alıcının kaydedildiği yer); bu yüzden uygulamanın durumunu o anki hâliyle okur ve yanıtı, döner dönmez yayının sonucu olur: hiçbir iş parçacığı beklenmez. `rememberUpdatedState`, ekran açıkken bir kez kaydedilen alıcıya en son değeri verir. Android'de her alıcı, uygulamanın bağlamıyla kaydedilen bir `BroadcastReceiver`'dır (Android 13'ten önce dışa açık olmayan bir alıcıya, `ContextCompat`'ın yaptığı gibi androidx'in `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` izni verilir); gönderenin sahip olduğu izni uygulama kendi manifestinde bildirir (`<uses-permission>`), imza izninde uygulama iznin sahibiyle aynı imzayı taşımalıdır. Bir sonucun ekleri Android'in kendi türlerinden bir `Bundle` olarak geçer. Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Testler bir `FakeBroadcasts` kurar (`set_broadcast_receivers_backend`) ve uygulamaya yayınları kendileri gönderir. (21. aşama) `Intent` ve `IntentFilter` kompoz-intent'indir; `broadcast` onu getirir ve yeniden dışa aktarır (`kompoz_broadcast::Intent` aynı türdür): bir `Intent` verisinin türü ve bileşeniyle, bir `IntentFilter` veri türleriyle geçer (aşağıda "Başka bir uygulamanın ekranını başlatmak"). Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
 ## JSON
 
@@ -3214,7 +3227,7 @@ Linux'ta ve macOS'te aynı satırlar bir Unix soketinden, Windows'ta adlandırı
 
 Linux'ta `kompoz`'un `mime-shared-mime-info` özelliği (kompoz-mime'ın `shared-mime-info`'su) önce masaüstünün kendi MIME veritabanını yanıtlatır; böylece bir dosyanın türü, masaüstünün dosya yöneticilerinin gösterdiği türdür: XDG veri dizinlerinin paylaşılan MIME bilgisi (`~/.local/share/mime`, sonra `$XDG_DATA_DIRS`'teki her dizinin `mime`'ı; her birinin `mime.cache`'i, yoksa `globs2`, `magic`, `aliases` ve `subclasses` dosyaları), bir kez, GLib'in okuduğu gibi okunur. Bir adın türü onun kalıplarınındır (önce tam ad, sonra en uzun `*.uzantı` soneki, sonra öteki kalıplar; en ağırlıklısı önce; bir kalıp büyük-küçük harfe duyarlı olduğunu söylemedikçe harf farkı gözetilmez), baytların türü en yüksek öncelikli eşleşen sihirli sayınındır; `guessContentTypeFromFile(path)` GIO gibi karar verir: adına tek tür uyan dosya o türdendir; birkaçı uyarsa (`x.doc` adlı bir metin) baytları aralarından seçer; güçlü bir sihirli sayı eşleşmesi (öncelik 80 ya da üstü) addan üstün gelir. `canonicalMimeType` ve `compareMimeTypes` veritabanının öteki adlarını tanır; `mimeTypeParents(type)` bir türün üst türlerini verir (`text/x-csrc`: `text/plain`), `isMimeTypeA(type, supertype)` bir türün ötekinin bir çeşidi olup olmadığını söyler (`isMimeTypeA("image/svg+xml", "application/xml")`; `image/*` gibi bir kalıp da olur); `usesSharedMimeInfo()` veritabanının kullanılıp kullanılmadığını söyler. Veritabanının hakkında bir şey söylemediği türlerde, öteki platformlarda ve bu özelliği eklemeyen bir uygulamada yanıtlar tablonundur; `mimeTypeParents` ve `isMimeTypeA` o zaman yalnız belirtimin kurallarını bilir (bir metin `text/plain`'in, her dosyanın türü `application/octet-stream`'in bir çeşididir).
 
-`file-icons` kütüphanesi (kompoz-file-icons crate'i) bir dosyayı bir `FileType`'a çevirir — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` ya da `Unknown` —: MIME türüne (`FileType.ofMimeType`), adına (`ofFileName`, `ofExtension`), ikisine (`FileType.of(name, mimeType, isDirectory)`) ya da baytlarına (`ofFile(path)`) göre; ve onun Material simgesini her temada verir: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (her biri o temanın `icons-<tema>` özelliğiyle; genişletilmiş setin simgeleri, bir belgeninki, bir kitabınki ve düz bir dosyanınki otomatik aynalananlar).
+`file-icons` kütüphanesi (kompoz-file-icons crate'i) bir dosyayı bir `FileType`'a çevirir — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` ya da `Unknown` —: MIME türüne (`FileType.ofMimeType`), adına (`ofFileName`, `ofExtension`), ikisine (`FileType.of(name, mimeType, isDirectory)`) ya da baytlarına (`ofFile(path)`) göre; ve onun Material simgesini her temada verir: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (her biri o temanın `icons-<tema>` özelliğiyle; genişletilmiş setin simgeleri, bir belgeninki, bir kitabınki ve düz bir dosyanınki otomatik aynalananlar). (21. aşama) Bir dosyanın ya da türün sistemdeki kendi simgesi — Linux'ta masaüstünün simge teması, Windows'ta kabuğunki, macOS'ta NSWorkspace'inki — `kompoz-icon-theme`'indir (`fileTypeIcon`, `mimeTypeIcon`: aşağıda "Küçük resimler, simgeler, ayrıcalıklı bir yardımcı, kısayollar").
 
 <!-- example: kr/platform/file_types.kr -->
 ```kotlin
@@ -3424,6 +3437,8 @@ Motor platformunkidir: Android'de kendi `PdfRenderer`'ı (kütüphanenin Gradle 
 ## Ses etiketleri
 
 `audio-tags` kütüphanesi (kompoz-audio-tags crate'i; KompozR'ın kendi, Rust'ta yazılmış, hiçbir sistem kütüphanesi istemez) bir müzik dosyasının etiketlerini okur ve yazar: FLAC (Vorbis yorumu, PICTURE blokları), MP3 (ID3v2.2, 2.3 ve 2.4 — eşzamansızlaştırma, genişletilmiş başlıklar, sıkıştırılmış çerçeveler —, ID3v1 ve v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` öğeleri, `covr`, serbest biçimli `----` öğeleri), Ogg Vorbis ve Opus (yorum başlıkları, `METADATA_BLOCK_PICTURE`), WAV (bir `id3 ` parçası, LIST INFO) ve AIFF/AIFF-C (bir `ID3 ` parçası, metin parçaları). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; bir `Result`) alanları özellik olarak verir — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —; ayrıca `replayGain` (parçanın ve albümün kazancı ve tepe değeri; bir Opus dosyasının R128 kazançları ReplayGain'inkiler olarak), `pictures()` (her biri bir `Picture`: `pictureType`, `mimeType`, `description` ve `data`) ve `frontCover()`, `format` ve `rawTags()`: her etiket dosyadaki hâliyle. `get(key)` ve `getAll(key)` bir alanı `TagKey`'iyle okur; birkaç değer (iki sanatçı) birkaç değer olarak kalır. 0 olan bir parça ya da disk numarası (ya da toplamı), okunsa da ayarlansa da yoktur: numarasız bir toplam (bazı etiketleyicilerin yazdığı `0/12`) `trackNumber == null`, `trackTotal == 12` diye okunur ve her biçimin kendi yoluyla kaydedilir, hiçbir zaman 0 numarası olarak değil (Vorbis yorumlarında yalnız `TRACKTOTAL`, MP4'ün `trkn`'inde iTunes'un "numara yok"u, ID3v2'de ve APEv2'de kendi başına bir `TRACKTOTAL` alanı).
+
+(21. aşama) Bir müzik arşivinin kayıpsız ve DSD dosyalarının etiketleri de okunur ve yazılır: WavPack'in (`.wv`) ve Monkey's Audio'nun (`.ape`) dosyanın sonundaki APEv2 etiketi (dosyada yoksa yenisi yazılır; ardındaki ID3v1 güncellenir, bir Monkey's Audio dosyasının önündeki ID3v2 okunur ve olduğu gibi korunur), bir DSF dosyasının ID3v2 etiketi (sonunda, başlığının gösterdiği yerde; kaydedilirken başlığın boyutu ve göstericisi ayarlanır) ve bir DSDIFF (`.dff`) dosyasının `ID3 ` parçası (`DIIN` parçasının başlığı ve sanatçısı okunur). Bir CAF dosyasının `info` parçası (Apple'ın adları: başlık, sanatçı, albüm, parça numarası, yıl, tür, besteci, …; `rawTags()` içinde `TagFormat.CafInfo`) yalnızca okunur: kaydetmek `TagError.Unsupported` verir. `format` `AudioFormat.WavPack`, `MonkeysAudio`, `Dsf`, `Dff` ya da `Caf`'tır; her birinin uzunluğu, hızı, bitleri, kanalları ve bit hızı vardır (bir DSD dosyasının hızı 1 bitlik akışınkidir, `bitsPerSample`'ı 1).
 
 Sesin özellikleri, hiçbir şey çözülmeden, dosya söylüyorsa başlıklarından okunur (söylemiyorsa her biri `null`): `durationMs`; Hz cinsinden `sampleRate` (bir Opus akışınınki 48000, çözüldüğü hız; HE-AAC'ınki SBR uzantısının söylediği hız); yalnızca kayıpsız ya da sıkıştırılmamış sesin `bitsPerSample`'ı — FLAC, ALAC, PCM ya da kayan noktalı bir WAV (`WAVE_FORMAT_EXTENSIBLE` ise geçerli bitleri), bir AIFF ya da sıkıştırılmamış bir AIFF-C —, böyle bir derinliği olmayan MP3, AAC, Vorbis ve Opus için `null`; saniyedeki bit cinsinden `bitrate` — bir MP3'ün Xing ya da VBRI başlığından ortalaması, yoksa çerçevelerinden sabit bit hızı (LAME `Info` başlıklı bir dosyanınki de), AAC'ın `esds`'i söylüyorsa ortalaması, bir WAV'ın bayt hızı, bunların dışında sesin baytları bölü uzunluğu (FLAC'ın çerçeveleri, bir MP4'ün örnekleri, bir Ogg akışının ses sayfaları, bir AIFF'in `SSND`'si; etiketler, resimler ve dolgu hariç) —; ve `channels`. Bir masaüstü oynatıcının "WAV · 44.1 kHz · 16-bit · 1411 kbps" satırı bu dördüdür. Salt okunurdur: bir kayıt onları hiçbir zaman değiştirmez.
 
@@ -5685,8 +5700,9 @@ gibi `uris` ve yerel olanları `paths()`, bir de çağıranın `activationToken`
 almasını sağlayan). Adı yalnızca bir uygulama sunar: başka bir dosya yöneticisi onu tutuyorsa hizmet nedenini günlüğe
 yazar ve bir şey sunmaz (`replaceExisting = true`, o yönetici izin veriyorsa adı alır);
 `serveFileManager(replaceExisting, onRequest)` aynısıdır, oluşturulabilir işlev olmadan (istekler hizmetin kendi iş
-parçacığında). Uygulama çalışmıyorken veri yolunun onu başlatması için paketleri bir hizmet dosyası taşır
-([manifestte](../../reference/tr/manifest.md#veri-yolunun-başlatması-linux) `linux.dbus_services`). Yalnızca Linux:
+parçacığında). Uygulama çalışmıyorken veri yolunun onu başlatması için paketlerinin bir hizmet dosyası taşıması gerekir
+([manifestte](../../reference/tr/manifest.md#veri-yolunun-başlatması-linux) `linux.dbus_services`; kompoz aracı onu
+henüz paketlere yazmıyor, bkz. sınırlar). Yalnızca Linux:
 `isFileManagerServiceAvailable()` başka yerde false'tur (Windows'ta, macOS'ta ve Android'de sunulacak böyle bir ad
 yoktur).
 
@@ -6253,8 +6269,9 @@ yardımcıyı (`helperPath(name)`: `<önek>/libexec/<uygulama kimliği>/<ad>`) �
 polkit'e sorar (bir `Authorization`: `Authorized`, `AuthenticationRequired`, `NotAuthorized`). Kullanıcının hayır
 demesi `PrivilegedError.NotAuthorized`, istem aracısının olmaması `NoAgent`'tır. Her yardımcı
 [manifestte](../../reference/tr/manifest.md#ayrıcalıklı-yardımcılar-linux) bildirilir (`linux.privileged_helpers`:
-`name`, istemin gösterdiği `message`, kimin çalıştırabileceği) ve paketleri ondan yapılan polkit ilkesini taşır
-(`helperActionId(name)` onun eylemidir). Yardımcı küçük tek bir iş yapmalı ve argümanlarını denetlemelidir: root
+`name`, istemin gösterdiği `message`, kimin çalıştırabileceği) ve paketlerinin ondan yapılan polkit ilkesini
+ve yardımcıyı taşıması gerekir (`helperActionId(name)` onun eylemidir; kompoz aracı bunları henüz paketlere yazmıyor,
+bkz. sınırlar). Yardımcı küçük tek bir iş yapmalı ve argümanlarını denetlemelidir: root
 olarak çalışır. Yalnızca Linux'ta ve bir kum havuzunun (Flatpak, Snap) dışında: `isPrivilegedAvailable(feature)`
 orada ve başka yerlerde false'tur.
 
