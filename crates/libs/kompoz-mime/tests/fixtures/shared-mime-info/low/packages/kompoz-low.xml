@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- kompoz-mime's test database, the lower directory (tests/fixtures/shared-mime-info/README.md). -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-kompoz-ole">
+    <comment>Compound document</comment>
+    <magic priority="50"><match type="string" value="\xd0\xcf\x11\xe0" offset="0"/></magic>
+  </mime-type>
+  <mime-type type="application/x-kompoz-doc">
+    <comment>Kompoz document</comment>
+    <sub-class-of type="application/x-kompoz-ole"/>
+    <alias type="application/x-kompoz-alias"/>
+    <glob pattern="*.kdoc"/>
+  </mime-type>
+  <mime-type type="text/x-kompoz-doc">
+    <comment>Kompoz text document</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.kdoc"/>
+  </mime-type>
+  <mime-type type="application/x-kompoz-strong">
+    <comment>Strong magic</comment>
+    <magic priority="90"><match type="string" value="KOMPOZ!" offset="0"/></magic>
+  </mime-type>
+  <mime-type type="application/x-kompoz-one">
+    <comment>One glob</comment>
+    <glob pattern="*.kone"/>
+  </mime-type>
+  <mime-type type="application/x-kompoz-light">
+    <comment>Light glob</comment>
+    <glob pattern="*.kw" weight="40"/>
+  </mime-type>
+  <mime-type type="application/x-kompoz-heavy">
+    <comment>Heavy glob</comment>
+    <glob pattern="*.kw" weight="60"/>
+  </mime-type>
+  <mime-type type="application/x-kompoz-gz">
+    <comment>Compressed</comment>
+    <glob pattern="*.kgz"/>
+  </mime-type>
+  <mime-type type="application/x-kompoz-tar-gz">
+    <comment>Compressed archive</comment>
+    <sub-class-of type="application/x-kompoz-gz"/>
+    <glob pattern="*.ktar.kgz"/>
+  </mime-type>
+  <mime-type type="text/x-kompozfile">
+    <comment>Kompozfile</comment>
+    <sub-class-of type="text/x-kompoz-anyfile"/>
+    <glob pattern="Kompozfile"/>
+  </mime-type>
+  <mime-type type="text/x-kompoz-anyfile">
+    <comment>Any file</comment>
+    <glob pattern="*ozfile"/>
+  </mime-type>
+  <mime-type type="text/x-kompoz-cs">
+    <comment>Case-sensitive</comment>
+    <glob pattern="*.Kcs" case-sensitive="true"/>
+  </mime-type>
+  <mime-type type="text/x-kompoz-cfg">
+    <comment>Configuration</comment>
+    <glob pattern="[Kk]ompoz?.cfg"/>
+  </mime-type>
+  <mime-type type="application/x-kompoz-old">
+    <comment>Old</comment>
+    <glob pattern="*.kold"/>
+    <magic priority="50"><match type="string" value="KOLD" offset="0"/></magic>
+  </mime-type>
+  <mime-type type="application/x-kompoz-low">
+    <comment>Low priority</comment>
+    <magic priority="40"><match type="string" value="PRIO" offset="0"/></magic>
+  </mime-type>
+  <mime-type type="application/x-kompoz-high">
+    <comment>High priority</comment>
+    <magic priority="70"><match type="string" value="PRIO" offset="0"/></magic>
+  </mime-type>
+  <mime-type type="application/x-kompoz-nested">
+    <comment>Nested</comment>
+    <magic priority="60">
+      <match type="string" value="KNST" offset="0">
+        <match type="string" value="v2" offset="8"/>
+        <match type="string" value="v3" offset="8"/>
+      </match>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-kompoz-ranged">
+    <comment>Ranged</comment>
+    <magic priority="55"><match type="string" value="MARK" offset="4:16"/></magic>
+  </mime-type>
+  <mime-type type="application/x-kompoz-masked">
+    <comment>Masked</comment>
+    <magic priority="55"><match type="string" value="KM" mask="0xffdf" offset="0"/></magic>
+  </mime-type>
+  <mime-type type="application/x-kompoz-word">
+    <comment>Big-endian word</comment>
+    <magic priority="55"><match type="big32" value="0x4b5a5752" offset="0"/></magic>
+  </mime-type>
+  <mime-type type="application/x-kompoz-host">
+    <comment>Host-order word</comment>
+    <magic priority="55"><match type="host16" value="0x4b48" offset="0"/></magic>
+  </mime-type>
+</mime-info>

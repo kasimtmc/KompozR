@@ -1146,6 +1146,11 @@ legends, decorations, fading edges and animated changes of the data. What differ
   bytes read the first 16 KiB and know the common formats only (no libmagic database): a format it doesn't know is
   text when its bytes are text, else `application/octet-stream`. A ZIP's kind (APK, JAR, OpenDocument, Office, EPUB)
   is told by its first entries' names.
+  On Linux the `shared-mime-info` feature reads the desktop's own database instead (the XDG data directories' shared
+  MIME info), as GIO does, read once as the app first asks: a database installed or updated while the app runs is
+  seen from its next start. Its XML namespaces (an XML file's type by its root element) and tree magic (a mounted
+  disc's type by its folders) aren't read, nor its descriptions and icon names. The other platforms have the table alone: Windows' registry, macOS's Uniform Type Identifiers and
+  Android's own `MimeTypeMap` aren't asked, so that a type is the same on each of them.
 - `kompoz-file-icons`' kinds are KompozR's own grouping (no Compose or Android counterpart); its icons are Material's
   extended set's, so a theme's icons build into the app with that theme's feature.
 - `kompoz-textviewer` highlights line by line with simple rules (keywords, strings, comments, numbers, annotations), not
@@ -1751,6 +1756,34 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   Windows were not tried by hand. Headless a window full screen or maximized fills the headless screen
   (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default; it has no panels) and has its size back as it floats again; no
   key does it there by itself (F11 is the app's, as on a desktop: a script's `key F11` reaches the app's handling).
+
+## Open with (kompoz-open-with)
+
+- Make default: Linux alone writes it (the user's `mimeapps.list`, as GLib's `set_as_default_for_type`). Windows
+  guards its defaults (the UserChoice hash: an app may only open the Settings page) and Android lets no app set
+  another's, so both answer `SetDefault` unavailable; macOS asks the system (`setDefaultApplicationAtURL`, macOS 12+),
+  which may show its own confirmation.
+- Icons: Linux gives an icon theme's name (`AppIcon.Named`) or an image file as the `.desktop` file has it; looking
+  the name up in the icon theme is the app's (a theme lookup is a separate item of the plan). Windows, macOS and
+  Android give pixels (Windows the large shell icon, macOS 128 px, Android 192 px).
+- The system's chooser has no parent window: the portal's is asked with no parent, Windows' `SHOpenWithDialog`
+  without an owner, macOS's open panel runs app-modal; it isn't attached to the app's window as a sheet.
+- macOS has no "open with" dialog of its own: its chooser is an open panel of the Applications folder, the chosen
+  app opening the file. Android's chooser (`Intent.createChooser`) answers as soon as it is shown: whether the user
+  picked an app isn't told (`chooseAppFor` gives success).
+- Sandboxed on Linux (Flatpak, Snap): the desktop's apps aren't visible, so `AppsFor`, `OpenWith` and `SetDefault`
+  are unavailable and the portal's OpenURI chooser (`ask`, the file passed as a descriptor) is all there is; it needs
+  a portal of version 3 or later.
+- Linux starts an app from its `Exec` line itself (field codes, `TryExec`, `Path`, `Terminal` through the first
+  terminal found: `xdg-terminal-exec`, `$TERMINAL`, Konsole, GNOME Terminal, Ptyxis, Xfce's, xterm) or over D-Bus
+  (`DBusActivatable`); no startup notification or activation token is passed, so a Wayland compositor may not raise
+  the app's window.
+- Android: several files open through `ClipData` (`ACTION_SEND_MULTIPLE` isn't used: "open" stays `ACTION_VIEW`);
+  apps that only take one get the first. An app sees only the apps its manifest's queries allow (the library declares
+  viewing any type). Run on a phone: not yet; the Kotlin side was compiled by CI only.
+- Windows, macOS and Android were compiled here (cross clippy) and not run by hand; the Linux backend ran on a desktop
+  of the tests' own (XDG folders of a temporary directory, a D-Bus of the test's, a portal of the test's).
+- The web has none of it (`isOpenWithAvailable` false for every feature).
 
 ## Window backdrops
 

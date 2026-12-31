@@ -255,6 +255,8 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-media-player", &[Linux, Android]),
     ("kompoz-media-session", &[Android, Web]),
     ("kompoz-media-smoothstreaming", &[Android]),
+    // (stage 21: its `shared-mime-info` feature reads Linux's desktop database; the table everywhere)
+    ("kompoz-mime", &[Linux]),
     ("kompoz-mpv", &[Linux, Windows, Macos, Android, Web]),
     // (stage 20: the core HTTP layer and WebSockets — libcurl, WinHTTP, NSURLSession, KompozHttp and KompozWebSocket;
     // not in an app's default build, only in one that fetches)
@@ -262,6 +264,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     // (KompozWebSocket's Gradle module, no Rust: Android's, with kompoz-net's `websocket`)
     ("kompoz-net-websocket", &[Android]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-open-with", &[Linux, Windows, Macos, Android]),
     ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-scaling", &[Macos, Android, Web]),
@@ -369,6 +372,7 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-secrets",
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
+    "kompoz-open-with",
     "kompoz-broadcast",
     "kompoz-authentication",
     "kompoz-haptics",

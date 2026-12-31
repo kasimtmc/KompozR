@@ -69,6 +69,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`updater`](#updater) | 0.6.0 | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `http`, `json`, `datastore` |
 | [`folder-watch`](#folder-watch) | 0.6.0 | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
+| [`open-with`](#open-with) | 0.6.0 | `kompoz-open-with` | `kompoz::open_with` | `dev.kompozr.open.with` | `mime` |
 | [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
 | [`authentication`](#authentication) | 0.6.0 | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | 0.6.0 | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
@@ -206,7 +207,7 @@ The core's version, every crate's of it: `0.6.0`. The set's, `kompoz`'s: `0.6.0`
 
 ## `full`
 
-`full` is a group, not a library: it turns on every library but `test`, and these extra features: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`.
+`full` is a group, not a library: it turns on every library but `test`, and these extra features: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`, `mime-shared-mime-info`.
 
 ## The libraries
 
@@ -642,6 +643,8 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 ### `mime`
 
+- **Its extra features:**
+  - `mime-shared-mime-info`: turns on `kompoz-mime`'s feature `shared-mime-info`; turns on `mime`
 - **Guide:** [10. Platform services: Files' types and icons](guide/en/10-platform-services.md#files-types-and-icons)
 
 #### kompoz-mime
@@ -1085,6 +1088,20 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Counterpart:** none, KompozR's own
 - **In `kompoz::prelude`:** these names: `LocalStorageManager`, `StorageManager`, `StorageVolume`, `StorageVolumeChange`, `StorageVolumeChangeHandler`, `StorageVolumeKind`, `StorageVolumeState`, `remember_storage_volumes`
 - **Android:** Gradle module `:kompoz-storage-volumes` (`android/`); namespace `dev.kompozr.storage.volumes`; lowest SDK 29; compiled against SDK 36
+
+### `open-with`
+
+- **Turns on:** `mime`
+
+#### kompoz-open-with
+
+*KompozR's "open with": the apps that open a file or a MIME type (name, icon, id, the default), a file opened with the app chosen, the system's "choose another app" dialog and "make default", a KompozR library installing its own backends: mimeapps.list and the .desktop files (the desktop portal's OpenURI when sandboxed) on Linux, SHAssocEnumHandlers and SHOpenWithDialog on Windows, NSWorkspace on macOS, queryIntentActivities and createChooser on Android*
+
+- Rust `kompoz::open_with` · Kotlin `dev.kompozr.open.with`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `AppIcon`, `AppInfo`, `OpenWithError`, `OpenWithFeature`, `apps_for`, `apps_for_mime_type`, `choose_app_for`, `is_open_with_available`, `mime_type_of`, `open_with`, `set_default_app`
+- **Public submodules:** `desktop_entry` (`kompoz::open_with::desktop_entry`, `dev.kompozr.open.with.desktop_entry`; only where `any(target_os = "linux", test)`); `linux` (`kompoz::open_with::linux`, `dev.kompozr.open.with.linux`; only where `target_os = "linux"`); `mimeapps` (`kompoz::open_with::mimeapps`, `dev.kompozr.open.with.mimeapps`; only where `any(target_os = "linux", test)`)
+- **Android:** Gradle module `:kompoz-open-with` (`android/`); namespace `dev.kompozr.open.with`; lowest SDK 29; compiled against SDK 36
 
 ### `broadcast`
 

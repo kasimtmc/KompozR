@@ -24,6 +24,41 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Breaking: `FrameRenderer` gains `render_rgba` (a picture as RGBA, for the preview) and `Picture` a `scale` (drawn
   smaller than its layout); `SessionEvent` gains `MediaInfoChanged`.
 
+### kompoz-open-with: "Open with" — the apps for a file, opening with one, the system's chooser, make default (stage 21, s21-openwith)
+
+- A new library (the umbrella's `open-with`): `apps_for(path)` / `apps_for_mime_type(mime)` (Kotlin's `appsFor`,
+  `appsForMimeType`) give the apps that open a file or a type as `AppInfo`s (id, name, `AppIcon`, `is_default`), the
+  default first; `open_with(app_id, paths)` opens files with one, `choose_app_for(path)` shows the system's own
+  chooser, `set_default_app(app_id, mime)` makes an app the default; `is_open_with_available(OpenWithFeature)` says
+  which of the four this platform does. Each suspends on a thread of its own and gives a `Result` of `OpenWithError`.
+- Linux: the `.desktop` files and `mimeapps.list` of every XDG location (the desktop's own lists, `Default`,
+  `Added`, `Removed` associations, MIME parents and aliases through kompoz-mime's shared MIME database), entries
+  hidden, `NoDisplay`, `OnlyShowIn` / `NotShowIn` and `TryExec` honoured, names localized; started from their `Exec`
+  line (quoting, escapes, every field code), `Path` and `Terminal`, or over D-Bus where `DBusActivatable`; made default
+  in the user's `mimeapps.list` as GLib does. Sandboxed (Flatpak, Snap): the portal's OpenURI `OpenFile` with `ask`.
+  The `.desktop` reader and the associations are public (`desktop_entry`, `mimeapps`, `linux::DesktopApps`).
+- Windows: `SHAssocEnumHandlers` (recommended handlers, their icons' pixels), `IAssocHandler::Invoke`,
+  `SHOpenWithDialog`. macOS: NSWorkspace (`URLsForApplicationsToOpenURL`, `openURLs:withApplicationAtURL:`,
+  `setDefaultApplicationAtURL:toOpenContentType:`) and an open panel of the apps. Android: `queryIntentActivities`
+  of `ACTION_VIEW`, the chosen activity started with the file's `KompozFileProvider` URI and read permission (several
+  through `ClipData`), `Intent.createChooser`.
+- D-Bus (kompoz-platform-sys): file descriptors passed with messages (`NEGOTIATE_UNIX_FD`, `SCM_RIGHTS`):
+  `Connection::passes_fds`, `send_with_fds`, `call_with_fds`, `take_fds`.
+
+### kompoz-mime: the desktop's shared MIME database on Linux (stage 21, s21-openwith)
+
+- The `shared-mime-info` feature (the umbrella's `mime-shared-mime-info`; Linux, no dependency, nothing on the
+  other platforms): the XDG data directories' shared MIME info answers first — each one's `mime.cache`, else its
+  `globs2` (weights, case-sensitive globs), `globs`, `magic` (priorities, ranges, masks, host-order words, nested
+  matchlets), `aliases` and `subclasses`, merged with a higher directory's `__NOGLOBS__` / `__NOMAGIC__` taking a
+  lower one's away —, read once. `guess_content_type_from_name` follows the database's globs (literal names, the
+  longest suffix, the other patterns; weight, then length), `guess_content_type_from_bytes` its magic,
+  `guess_content_type_from_file` GIO's `g_content_type_guess` (the bytes decide among a name's several types, a
+  magic of priority 80 or more wins, devices, FIFOs and sockets their `inode/…` types); `canonical_mime_type`,
+  `compare_mime_types` and `MimeTypeMap` take its other names and extensions. The table answers for the rest.
+- New on every platform: `mime_type_parents`, `is_mime_type_a` (transitive, a pattern taken, the specification's
+  `text/plain` and `application/octet-stream` rules where there is no database) and `uses_shared_mime_info`.
+
 ### The media transformer: several video tracks, gaps, transitions and fades (stage 20, s21 multitrack part 1)
 
 - Every video sequence of a `Composition` is a layer of the exported picture: sequence 0 on top, as Media3's

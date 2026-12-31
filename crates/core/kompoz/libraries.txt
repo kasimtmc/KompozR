@@ -86,6 +86,7 @@ library http http kompoz_http
 library updater updater kompoz_updater
 library folder-watch folder-watch kompoz_folder_watch
 library storage-volumes storage-volumes kompoz_storage_volumes
+library open-with open-with kompoz_open_with
 library broadcast broadcast kompoz_broadcast
 library authentication authentication kompoz_authentication
 library haptics haptics kompoz_haptics

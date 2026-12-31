@@ -1,0 +1,32 @@
+// Samples of kompoz-open-with: the apps that open a file listed, the file opened with one, the system's chooser.
+package dev.kompozr.open.with.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.open.with.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(appsFor)
+@Kompozable
+fun AppsForSample() {
+    val path = "/home/me/Pictures/cat.png"
+    var apps by remember { mutableStateOf(listOf<AppInfo>()) }
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(path) { apps = appsFor(path).getOrNull() ?: listOf() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (app in apps) {
+            TextButton(onClick = {
+                scope.launch { status = openWith(app.id, listOf(path)).exceptionOrNull() ?: "Opened with ${app.name}" }
+            }) {
+                Text(if (app.isDefault) "${app.name} (default)" else app.name)
+            }
+        }
+        if (isOpenWithAvailable(OpenWithFeature.ChooseApp)) {
+            Button(onClick = { scope.launch { chooseAppFor(path) } }) { Text("Choose another app") }
+        }
+        Text(status)
+    }
+}

@@ -13,3 +13,9 @@ core = "0.6.0"
 
 [lints]
 workspace = true
+
+[features]
+# (stage 21) Linux: the desktop's own MIME database (the XDG data directories' shared MIME info: `mime.cache`, else
+# `globs2`, `magic`, `aliases`, `subclasses`) answers first, as the desktop's file managers do; the table for what it
+# says nothing of. No dependency; nothing on the other platforms.
+shared-mime-info = []

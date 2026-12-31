@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- kompoz-mime's test database, the higher directory: it takes the old type's globs and magic away. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-kompoz-old">
+    <comment>Old, renewed</comment>
+    <glob-deleteall/>
+    <magic-deleteall/>
+    <glob pattern="*.knew"/>
+  </mime-type>
+  <mime-type type="application/x-kompoz-higher">
+    <comment>Only in the higher directory</comment>
+    <alias type="application/x-kompoz-other-name"/>
+    <glob pattern="*.khigh"/>
+  </mime-type>
+</mime-info>

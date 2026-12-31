@@ -69,6 +69,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`updater`](#updater) | 0.6.0 | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `http`, `json`, `datastore` |
 | [`folder-watch`](#folder-watch) | 0.6.0 | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
+| [`open-with`](#open-with) | 0.6.0 | `kompoz-open-with` | `kompoz::open_with` | `dev.kompozr.open.with` | `mime` |
 | [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
 | [`authentication`](#authentication) | 0.6.0 | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | 0.6.0 | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
@@ -206,7 +207,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 ## `full`
 
-`full` bir kütüphane değil, bir topluluktur: `test` dışındaki bütün kütüphaneleri ve şu ek özellikleri açar: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`.
+`full` bir kütüphane değil, bir topluluktur: `test` dışındaki bütün kütüphaneleri ve şu ek özellikleri açar: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`, `mime-shared-mime-info`.
 
 ## Kütüphaneler
 
@@ -642,6 +643,8 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 ### `mime`
 
+- **Ek özellikleri:**
+  - `mime-shared-mime-info`: `kompoz-mime` paketinin `shared-mime-info` özelliğini açar; `mime` özelliğini açar
 - **Rehber:** [10. Platform hizmetleri: Dosyaların türleri ve simgeleri](guide/tr/10-platform-services.md#dosyaların-türleri-ve-simgeleri)
 
 #### kompoz-mime
@@ -1085,6 +1088,20 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Karşılığı:** yok, KompozR'ın kendi
 - **`kompoz::prelude` içinde:** şu adlar: `LocalStorageManager`, `StorageManager`, `StorageVolume`, `StorageVolumeChange`, `StorageVolumeChangeHandler`, `StorageVolumeKind`, `StorageVolumeState`, `remember_storage_volumes`
 - **Android:** Gradle modülü `:kompoz-storage-volumes` (`android/`); ad alanı `dev.kompozr.storage.volumes`; en düşük SDK 29; derlendiği SDK 36
+
+### `open-with`
+
+- **Açtıkları:** `mime`
+
+#### kompoz-open-with
+
+*KompozR's "open with": the apps that open a file or a MIME type (name, icon, id, the default), a file opened with the app chosen, the system's "choose another app" dialog and "make default", a KompozR library installing its own backends: mimeapps.list and the .desktop files (the desktop portal's OpenURI when sandboxed) on Linux, SHAssocEnumHandlers and SHOpenWithDialog on Windows, NSWorkspace on macOS, queryIntentActivities and createChooser on Android*
+
+- Rust `kompoz::open_with` · Kotlin `dev.kompozr.open.with`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `AppIcon`, `AppInfo`, `OpenWithError`, `OpenWithFeature`, `apps_for`, `apps_for_mime_type`, `choose_app_for`, `is_open_with_available`, `mime_type_of`, `open_with`, `set_default_app`
+- **Herkese açık alt modülleri:** `desktop_entry` (`kompoz::open_with::desktop_entry`, `dev.kompozr.open.with.desktop_entry`; yalnızca şu koşulda: `any(target_os = "linux", test)`); `linux` (`kompoz::open_with::linux`, `dev.kompozr.open.with.linux`; yalnızca şu koşulda: `target_os = "linux"`); `mimeapps` (`kompoz::open_with::mimeapps`, `dev.kompozr.open.with.mimeapps`; yalnızca şu koşulda: `any(target_os = "linux", test)`)
+- **Android:** Gradle modülü `:kompoz-open-with` (`android/`); ad alanı `dev.kompozr.open.with`; en düşük SDK 29; derlendiği SDK 36
 
 ### `broadcast`
 

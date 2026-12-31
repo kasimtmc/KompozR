@@ -1,0 +1,89 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_open_with's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_open_with
+doc	android		APP_FIELDS	KompozOpenWith's texts per app: id, name, whether it is the default (`1`).
+doc		OpenWithFeature	AppsFor	The apps that open a file or a type: `appsFor`, `appsForMimeType`.
+doc		OpenWithError	Cancelled	The user closed the dialog without choosing.
+doc		OpenWithFeature	ChooseApp	The system's "choose another app" dialog: `chooseAppFor`.
+doc		OpenWithError	Failed	What the system said went wrong otherwise, in its words.
+doc		AppIcon	File	An image file (a Linux `.desktop` file's `Icon=/opt/app/icon.png`: PNG, SVG or XPM).
+doc	android		ICON_SIZE	The icon size asked for, pixels (Android's launcher icons' 48 dp at xxxhdpi).
+doc		AppIcon	Named	A name in the desktop's icon theme (a Linux `.desktop` file's `Icon=org.kde.okular`), to look up in the theme at the size wanted.
+doc		OpenWithError	NoSuchApp	No such app (not installed, or not one that opens such files), by its id.
+doc		OpenWithError	NotFound	The file isn't there.
+doc		OpenWithFeature	OpenWith	Files opened with an app of those: `openWith`.
+doc		AppIcon	Pixels	Its pixels (Windows', macOS's and Android's): `width` × `height`, 4 bytes each — red, green, blue and alpha, not premultiplied —, row by row from the top.
+doc		OpenWithFeature	SetDefault	An app made the default of a type: `setDefaultApp`.
+doc		OpenWithError	Unsupported	This platform can't do it (`isOpenWithAvailable` says so), or no backend was set.
+doc	android		answer_of	KompozOpenWith's answer to a start (UTF-8): `ok`, `no such app`, else what failed.
+doc	mimeapps	XdgDirs	application_dirs	The `applications` directories, the first the strongest (the user's, then the data directories').
+doc			apps_for	The apps that open files of `mimeType` (normalized, never empty) — `path`'s, where one is asked about —, the default first.
+sample	AppsForSample	val path = "/home/me/Pictures/cat.png"\nvar apps by remember { mutableStateOf(listOf<AppInfo>()) }\nvar status by remember { mutableStateOf("") }\nval scope = rememberCoroutineScope()\nLaunchedEffect(path) { apps = appsFor(path).getOrNull() ?: listOf() }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    for (app in apps) {\n        TextButton(onClick = {\n            scope.launch { status = openWith(app.id, listOf(path)).exceptionOrNull() ?: "Opened with ${app.name}" }\n        }) {\n            Text(if (app.isDefault) "${app.name} (default)" else app.name)\n        }\n    }\n    if (isOpenWithAvailable(OpenWithFeature.ChooseApp)) {\n        Button(onClick = { scope.launch { chooseAppFor(path) } }) { Text("Choose another app") }\n    }\n    Text(status)\n}
+doc			apps_for_mime_type	The apps that open files of `mimeType` (`image/png`; its case and parameters aside), the default first.
+doc	linux	DesktopApps	at	A test's: these directories (not sandboxed), this bus (none: no portal, no D-Bus activation), this locale, programs looked for in `path`.
+doc	desktop_entry	DesktopEntry	boolean	A boolean key's value (`true`; anything else, or none: false).
+doc			choose_app_for	The system's dialog of the apps for `path` (there, absolute; of `mimeType`), which opens it with the one the user chooses: done once it was opened, `OpenWithError.Cancelled` if none was chosen.
+doc	desktop_entry	DesktopEntry	commands	The commands its `Exec` line makes to open `files` (none: start it without any): several where it takes one file at a time (`%f`, `%u`: one command per file, as GLib starts them), one otherwise. `name` is its `%c`, `desktopFile` its `%k`. A line that has none of the file codes gets the files after its arguments (as KDE starts such an app). An error where its line can't be split (an unclosed quote) or is empty.
+doc	mimeapps	XdgDirs	config_dirs	`XDG_CONFIG_DIRS` (`/etc/xdg`).
+doc	mimeapps	XdgDirs	config_home	`XDG_CONFIG_HOME` (`~/.config`): the user's `mimeapps.list`, the one "make default" writes.
+doc	mimeapps	XdgDirs	data_dirs	`XDG_DATA_DIRS` (`/usr/local/share:/usr/share`).
+doc	mimeapps	XdgDirs	data_home	`XDG_DATA_HOME` (`~/.local/share`): the user's apps.
+doc	desktop_entry	DesktopEntry	declares	Whether it opens files of `mimeType` by its own `MimeType` key.
+doc	android		decode_apps	KompozOpenWith's list (per app `APP_FIELDS` texts, each ended by a NUL), without icons.
+doc	android		decode_icon	An icon as KompozOpenWith draws it: its width, its height, then its pixels (`Bitmap.getPixels`' ARGB, not premultiplied) — RGBA bytes; none where it isn't one.
+doc	mimeapps	XdgDirs	desktops	`XDG_CURRENT_DESKTOP`'s names, as written (`KDE`; `ubuntu:GNOME` two).
+doc	desktop_entry		env_path	The directories of `PATH`.
+doc	desktop_entry		file_uri	A path's `file://` URI (its bytes other than the unreserved ones and `/` percent-encoded, RFC 3986).
+doc	desktop_entry		find_program	Where the program `program` is: itself where it is a path (with a `/`), else the first executable file of that name in `path`'s directories.
+doc	mimeapps	Apps	for_types	The apps for `types` (a type then its parents, the nearest first), each once: the default first (the first installed one a list's `[Default Applications]` names for the type, the nearest type's first; else the first app of the type's associations), then the type's associations, then its parents'.
+doc	desktop_entry	EntryLocale	from_env	The user's (`LC_ALL`, else `LC_MESSAGES`, else `LANG`).
+doc	mimeapps	XdgDirs	from_env	The process's (the specification's defaults where a variable isn't set or isn't absolute).
+doc	mimeapps	Apps	get	The app of an id, if it is installed and can be used.
+doc	mimeapps	DesktopApp	icon	Its icon: a theme's name, or a file where its `Icon` is a path.
+doc		AppInfo	id	What tells it from the others, for `openWith` and `setDefaultApp`: its desktop file id on Linux (`org.kde.okular.desktop`), its handler's name on Windows (its program's path, or the id of a Store app), its bundle identifier on macOS (`com.apple.Preview`), its activity's component on Android (`com.example.viewer/.ViewerActivity`).
+doc	desktop_entry	DesktopEntry	is_application	Whether it is an app (`Type=Application`; an older file without `Type` is taken as one).
+doc			is_available	Whether it can do `feature` (asked on any thread, quickly).
+doc		AppInfo	is_default	Whether it is the one the system opens such files with (at most one app of a list).
+doc			is_open_with_available	Whether this platform can do `feature` (module docs): what an app shows its "Open with" menu's items by.
+doc	linux		is_sandboxed	Whether this process runs in a Flatpak or a Snap sandbox.
+doc	desktop_entry	DesktopEntry	is_shown_in	Whether it is one to show on a desktop of these names (`XDG_CURRENT_DESKTOP`'s, as written: `KDE`, `GNOME`, `ubuntu:GNOME` split): not `Hidden` (a deleted entry), its `OnlyShowIn` naming one of them where it has one, its `NotShowIn` none.
+doc	android		joined	Texts joined for KompozOpenWith, each ended by a NUL.
+doc	desktop_entry		list	A list value (`a;b;c;`, `\\;` a `;` of an item) split.
+doc	desktop_entry	DesktopEntry	list	A list key's items.
+doc	desktop_entry	DesktopEntry	localized	A localized key's value in `locale`'s best language there is, else its own.
+doc			mime_type_of	The type of the file at `path` as the apps are looked for by (kompoz-mime's: on Linux the desktop's shared MIME database's), bytes of no known type where nothing tells.
+doc		AppInfo	name	Its name as the user knows it, in the user's language where the app has it.
+doc	mimeapps	DesktopApp	name	Its name in `locale` (its id where it has none).
+doc			open_with	`paths` (there, absolute; one at least) opened with the app `appId`; `mimeTypes` theirs, in their order.
+doc			open_with_backend	The platform's "open with", if it has one.
+doc	desktop_entry	DesktopEntry	parse	The `[Desktop Entry]` group of a file's text (comments, blank lines and the other groups left out; a key given twice: its first); none where there is no such group.
+doc	desktop_entry	EntryLocale	parse	`de_DE.UTF-8@euro`'s parts; none for `C`, `POSIX` or nothing.
+doc	mimeapps	MimeAppsList	parse	A list's text read (other groups and comments left out; a type given twice in a group: its first).
+doc	desktop_entry	DesktopEntry	raw	A key's value as written (not unescaped: the `Exec` line's, whose quoting has its own escapes).
+doc	desktop_entry	DesktopEntry	read	The file at `path` read.
+doc	linux	DesktopApps	sandboxed	As if sandboxed (a test's).
+doc	mimeapps	Apps	scan	The apps of `dirs`' directories, as they are now; `path` the directories `TryExec` programs are looked for in.
+param	path	the directories `TryExec` programs are looked for in
+doc	linux	DesktopApps	session	The session's: the environment's directories, desktop, locale and `PATH`, the session bus.
+doc	mimeapps		set_default	`appId` made the default of `mimeType` in the user's own list (`XdgDirs.userList`), written whole (a file beside it renamed over it).
+doc			set_default_app	The app `appId` made the one files of `mimeType` open with.
+doc			set_open_with_backend	The platform's "open with" from now on (set as it starts; a test's; none: there is none).
+doc	desktop_entry		split_exec	An `Exec` line (its string escapes already undone) split into its arguments: spaces between them; a double quoted one may have spaces, and `\\"`, ``\\```, `\\$` and `\\\\` in it are those characters.
+doc	desktop_entry	DesktopEntry	string	A string key's value.
+doc	desktop_entry	DesktopEntry	try_exec_found	Whether its `TryExec` program is there (an absolute path to an executable file, or a name on `path`); true without one.
+doc	desktop_entry		unescape	A string value's escapes (`\\s \\n \\t \\r \\\\`) undone; an unknown one kept as it is.
+doc	mimeapps	XdgDirs	user_list	The list "make default" writes: the user's own (`$XDG_CONFIG_HOME/mimeapps.list`).
+doc	mimeapps		with_default	`text` (a `mimeapps.list`'s, maybe empty) with `appId` made the default of `mimeType`, as GLib's `gAppInfoSetAsDefaultForType` writes it: the type's `[Default Applications]` the app, its `[Added Associations]` the app first (the others after it), and the app out of its `[Removed Associations]`.
+type		AppIcon	An app's icon, as the platform gives it.
+type		AppInfo	An app that opens a file or a type.
+type		OpenWithBackend	A platform's "open with" (`setOpenWithBackend`): each call made on a thread of `kompozOpenWith`'s own (blocking it as long as it takes: the system's lists, a dialog until it closes), never on the UI thread.
+type		OpenWithError	Why it couldn't be done.
+type		OpenWithFeature	What `isOpenWithAvailable` is asked about.
+type	desktop_entry	DesktopEntry	A `.desktop` file's `[Desktop Entry]` group.
+type	desktop_entry	EntryLocale	A locale as the specification matches localized keys by: `lang_COUNTRY.ENCODING@MODIFIER`'s parts.
+type	linux	DesktopApps	The desktop's apps (the XDG directories of the environment, or a test's), the session bus (or a test's), whether the app is sandboxed.
+type	mimeapps	Apps	The apps of the `applications` directories: every desktop file id once (the strongest directory's file; one there that is hidden, not an app, not for this desktop or without its `TryExec` program hides those under it).
+type	mimeapps	DesktopApp	An installed app: its desktop file id, where its file is, what it says.
+type	mimeapps	MimeAppsList	A `mimeapps.list`'s three groups, by type (lowercase).
+type	mimeapps	XdgDirs	The XDG base directories and the desktop's names, as the environment gives them (a test's own).

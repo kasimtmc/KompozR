@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's "open with" (KompozOpenWith): no component and no permission of its own. Android 11 and later show an
+     app only the apps its manifest asks to see: the activities that view files of any type, local (KompozR's file
+     provider's content:// URIs) or not, merged into the app's manifest. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:mimeType="*/*" />
+        </intent>
+    </queries>
+</manifest>

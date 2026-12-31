@@ -82,6 +82,7 @@ crate	kompoz-navigationevent	0.6.0	core	-	-
 crate	kompoz-net	0.6.0	core	-	-
 crate	kompoz-net-websocket	0.6.0	core	-	-
 crate	kompoz-notifications	0.6.0	library	notifications	0.6.0
+crate	kompoz-open-with	0.6.0	library	open-with	0.6.0
 crate	kompoz-opus	0.6.0	library	-	0.6.0
 crate	kompoz-pdf	0.6.0	library	pdf	0.6.0
 crate	kompoz-pip	0.6.0	library	pip	0.6.0
@@ -134,6 +135,7 @@ android	kompoz-media-smoothstreaming	android	dev.kompozr.media.smoothstreaming	2
 android	kompoz-net	android	dev.kompozr.net	29	36	0
 android	kompoz-net-websocket	android	dev.kompozr.net.websocket	29	36	0
 android	kompoz-notifications	android	dev.kompozr.notifications	29	36	0
+android	kompoz-open-with	android	dev.kompozr.open.with	29	36	0
 android	kompoz-pdf	android	dev.kompozr.pdf	29	36	0
 android	kompoz-pip	android	dev.kompozr.pip	29	36	0
 android	kompoz-platform	android	dev.kompozr	29	36	0

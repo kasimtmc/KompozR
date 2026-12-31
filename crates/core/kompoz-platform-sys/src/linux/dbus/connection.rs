@@ -13,8 +13,8 @@ use super::{Error, errors};
 use crate::linux::sys::{self, PollFd};
 use std::collections::VecDeque;
 use std::fmt;
-use std::io::{self, Read, Write};
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, RawFd};
+use std::io::{self, Write};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd};
 use std::os::linux::net::SocketAddrExt;
 use std::os::unix::net::{SocketAddr, UnixStream};
 use std::time::{Duration, Instant};
@@ -41,7 +41,17 @@ pub struct Connection {
     queue: VecDeque<Message>,
     serial: u32,
     unique_name: String,
+    /// (stage 21) Whether the peer agreed to file descriptors passed with messages (`NEGOTIATE_UNIX_FD`).
+    unix_fds: bool,
+    /// File descriptors received and not yet given to the message they came with (they come with its first byte).
+    fds_in: VecDeque<OwnedFd>,
+    /// The file descriptors of messages read (by serial and sender), until [`take_fds`](Connection::take_fds) takes
+    /// them; the oldest closed past [`KEPT_FDS`].
+    passed: VecDeque<(u32, Option<String>, Vec<OwnedFd>)>,
 }
+
+/// How many messages' file descriptors a connection keeps for [`Connection::take_fds`].
+const KEPT_FDS: usize = 32;
 
 impl Connection {
     /// A connection to the bus at `address` (the first of its places that takes it), authenticated and registered
@@ -77,6 +87,9 @@ impl Connection {
                         queue: VecDeque::new(),
                         serial: 0,
                         unique_name: String::new(),
+                        unix_fds: false,
+                        fds_in: VecDeque::new(),
+                        passed: VecDeque::new(),
                     };
                     c.authenticate()?;
                     return Ok(c);
@@ -91,7 +104,9 @@ impl Connection {
         }))
     }
 
-    /// SASL's EXTERNAL: the uid (its digits in hex) the bus checks against the socket's credentials, then BEGIN.
+    /// SASL's EXTERNAL: the uid (its digits in hex) the bus checks against the socket's credentials; file descriptors
+    /// passed with messages asked for (`NEGOTIATE_UNIX_FD`: agreed, or not and the connection works without them);
+    /// then BEGIN.
     fn authenticate(&mut self) -> Result<(), Error> {
         let uid = uid().ok_or_else(|| Error::Auth("the process's uid can't be told (no /proc)".into()))?;
         let hex: String = uid.to_string().bytes().map(|b| format!("{b:02x}")).collect();
@@ -101,6 +116,8 @@ impl Connection {
         loop {
             let line = self.auth_line(deadline)?;
             if line == "OK" || line.starts_with("OK ") {
+                self.stream.write_all(b"NEGOTIATE_UNIX_FD\r\n")?;
+                self.unix_fds = self.auth_line(deadline)? == "AGREE_UNIX_FD";
                 self.stream.write_all(b"BEGIN\r\n")?;
                 return Ok(());
             }
@@ -152,10 +169,12 @@ impl Connection {
             }
             if fds[0].ready {
                 let mut chunk = [0u8; 16 * 1024];
-                match self.stream.read(&mut chunk) {
+                let mut fds = Vec::new();
+                match sys::recv_with_fds(self.stream.as_fd(), &mut chunk, &mut fds) {
                     Ok(0) => return Err(Error::Closed),
                     Ok(n) => {
                         self.input.extend_from_slice(&chunk[..n]);
+                        self.fds_in.extend(fds);
                         return Ok(Filled::Read);
                     }
                     Err(e) if e.kind() == io::ErrorKind::Interrupted || e.kind() == io::ErrorKind::WouldBlock => {}
@@ -174,25 +193,75 @@ impl Connection {
             if self.input.len() < length {
                 break;
             }
-            let message = Message::decode(&self.input[..length])?;
+            let (message, fds) = Message::decode_passing(&self.input[..length])?;
             self.input.drain(..length);
+            if fds > 0 {
+                if self.fds_in.len() < fds as usize {
+                    return Err(Error::Protocol(format!(
+                        "a message said to carry {fds} file descriptors without them"
+                    )));
+                }
+                let taken = self.fds_in.drain(..fds as usize).collect();
+                if self.passed.len() == KEPT_FDS {
+                    self.passed.pop_front();
+                }
+                self.passed.push_back((message.serial, message.sender.clone(), taken));
+            }
             self.queue.push_back(message);
         }
         Ok(())
     }
 
+    /// (stage 21) Whether the peer takes file descriptors passed with messages ([`send_with_fds`](Self::send_with_fds)).
+    pub fn passes_fds(&self) -> bool {
+        self.unix_fds
+    }
+
+    /// (stage 21) The file descriptors that came with `message` (one this connection read), in its order: what its
+    /// `UnixFd` values index; none for one that carried none, or whose were taken. Those of a message nobody takes
+    /// are closed once newer ones came.
+    pub fn take_fds(&mut self, message: &Message) -> Vec<OwnedFd> {
+        let i =
+            self.passed.iter().position(|(serial, sender, _)| *serial == message.serial && *sender == message.sender);
+        i.and_then(|i| self.passed.remove(i)).map(|(_, _, fds)| fds).unwrap_or_default()
+    }
+
     /// `message` sent (its serial set: what it returns); a call waits for nothing.
     pub fn send(&mut self, message: &Message) -> Result<u32, Error> {
+        self.send_with_fds(message, &[])
+    }
+
+    /// (stage 21) `message` sent with `fds` passed alongside (its `UnixFd` values index them: the receiver gets its
+    /// own copies); an error if the peer takes none ([`passes_fds`](Self::passes_fds)).
+    pub fn send_with_fds(&mut self, message: &Message, fds: &[BorrowedFd<'_>]) -> Result<u32, Error> {
+        if !fds.is_empty() && !self.unix_fds {
+            return Err(Error::Protocol("the bus takes no file descriptors with messages".into()));
+        }
         self.serial = self.serial.wrapping_add(1).max(1);
-        let bytes = message.encode(self.serial)?;
-        self.stream.write_all(&bytes)?;
+        let bytes = message.encode_passing(self.serial, fds.len() as u32)?;
+        if fds.is_empty() {
+            self.stream.write_all(&bytes)?;
+        } else {
+            let sent = sys::send_with_fds(self.stream.as_fd(), &bytes, fds)?;
+            self.stream.write_all(&bytes[sent..])?;
+        }
         Ok(self.serial)
     }
 
     /// Calls `call` and waits for its reply at most `timeout`: its return, or its error as
     /// [`Error::Remote`]. What else comes meanwhile is kept for [`read`](Connection::read).
     pub fn call(&mut self, call: Message, timeout: Duration) -> Result<Message, Error> {
-        let serial = self.send(&call)?;
+        self.call_with_fds(call, &[], timeout)
+    }
+
+    /// (stage 21) [`call`](Self::call) with `fds` passed alongside ([`send_with_fds`](Self::send_with_fds)).
+    pub fn call_with_fds(
+        &mut self,
+        call: Message,
+        fds: &[BorrowedFd<'_>],
+        timeout: Duration,
+    ) -> Result<Message, Error> {
+        let serial = self.send_with_fds(&call, fds)?;
         let deadline = Instant::now() + timeout;
         loop {
             self.take_messages()?;
@@ -457,5 +526,43 @@ mod tests {
         let other = Message { body: vec![Value::str("org.gnome.desktop.interface")], ..signal.clone() };
         assert!(!rule.matches(&other));
         assert!(!rule.clone().member("Other").matches(&signal));
+    }
+
+    /// (stage 21) A pipe's end passed from one connection to another through a dbus-daemon of the test's own: the
+    /// receiver reads what was written into it; a message without any still goes as before.
+    #[test]
+    fn file_descriptors_pass_with_messages() {
+        use super::super::Type;
+        use super::super::testing::{TIMEOUT, TestBus};
+        use std::io::Read;
+        let Some(bus) = TestBus::start() else { return };
+        let (mut a, mut b) = (bus.connect(), bus.connect());
+        assert!(a.passes_fds() && b.passes_fds());
+        let (read, write) = sys::pipe(false).unwrap();
+        std::fs::File::from(write).write_all(b"through the bus").unwrap();
+        let call = Message::method_call(Some(b.unique_name()), "/test", Some("test.Fds"), "Take")
+            .with_body(vec![Value::UnixFd(0), Value::str("one")]);
+        a.send_with_fds(&call, &[read.as_fd()]).unwrap();
+        drop(read);
+        let got = loop {
+            match b.read(Some(TIMEOUT), None).unwrap() {
+                Some(m) if m.member.as_deref() == Some("Take") => break m,
+                Some(_) => {}
+                None => panic!("the call didn't come"),
+            }
+        };
+        assert_eq!(got.body, vec![Value::UnixFd(0), Value::str("one")]);
+        let fds = b.take_fds(&got);
+        assert_eq!(fds.len(), 1);
+        assert!(b.take_fds(&got).is_empty());
+        let mut text = String::new();
+        std::fs::File::from(fds.into_iter().next().unwrap()).read_to_string(&mut text).unwrap();
+        assert_eq!(text, "through the bus");
+        let plain = Message::method_call(Some(b.unique_name()), "/test", Some("test.Fds"), "Plain")
+            .with_body(vec![Value::array(Type::String, vec![])]);
+        a.send(&plain).unwrap();
+        let got = b.read(Some(TIMEOUT), None).unwrap().expect("the plain call");
+        assert_eq!(got.member.as_deref(), Some("Plain"));
+        assert!(b.take_fds(&got).is_empty());
     }
 }

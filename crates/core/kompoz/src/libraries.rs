@@ -739,6 +739,21 @@ macro_rules! __kompoz_feature_notifications {
     };
 }
 
+#[cfg(feature = "open-with")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_open_with {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "open-with"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_open_with {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `open-with` library (feature `open-with` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "pdf")]
 #[doc(hidden)]
 #[macro_export]

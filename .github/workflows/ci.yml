@@ -236,6 +236,13 @@ jobs:
       - name: kompoz-media-engine without FileKit
         if: contains(fromJSON(needs.changes.outputs.packages), 'kompoz-media-engine')
         run: cargo clippy -p kompoz-media-engine
+      # (stage 21) kompoz-mime's desktop database (its own test databases, and the runner's shared-mime-info read
+      # both ways)
+      - name: kompoz-mime with shared-mime-info
+        if: contains(fromJSON(needs.changes.outputs.packages), 'kompoz-mime')
+        run: |
+          cargo clippy -p kompoz-mime --all-targets --features shared-mime-info -- -D warnings
+          cargo test -p kompoz-mime --features shared-mime-info
       # (stage 20) kompoz-audio's real stream: a PulseAudio of the job's own with a null sink (what is played goes
       # nowhere), which its device test plays silence and a quiet tone into (KOMPOZ_AUDIO_SINK names it,
       # KOMPOZ_AUDIO_REQUIRED makes a missing output a failure).
@@ -915,7 +922,8 @@ jobs:
         run: |
           for target in x86_64-linux-android x86_64-apple-darwin; do
             cargo clippy -p kompoz-runtime -p kompoz-text -p kompoz-gpu -p kompoz-platform -p kompoz-webview \
-              -p kompoz-filekit -p kompoz-secrets -p kompoz-folder-watch -p kompoz-storage-volumes -p kompoz-broadcast \
+              -p kompoz-filekit -p kompoz-secrets -p kompoz-folder-watch -p kompoz-storage-volumes -p kompoz-open-with \
+              -p kompoz-broadcast \
               -p kompoz-authentication -p kompoz-haptics -p kompoz-camera -p kompoz-single-instance \
               -p kompoz-notifications -p kompoz-tray -p kompoz-wallpaper-color-scheme -p kompoz-pip -p kompoz-audio \
               -p kompoz-datastore --target "$target" \

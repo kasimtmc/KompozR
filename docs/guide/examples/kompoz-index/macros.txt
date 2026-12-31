@@ -53,6 +53,7 @@ guide-examples/text_input kompozable NameField - docs/guide/examples/rs/text_inp
 guide-examples/modifiers kompozable Note rr docs/guide/examples/rs/modifiers/custom.rs
 guide-examples/material3 kompozable NotesScreen - docs/guide/examples/rs/material3/scaffold.rs
 guide-examples/platform kompozable OpenNote - docs/guide/examples/rs/platform/files.rs
+guide-examples/platform kompozable OpenWithList r docs/guide/examples/rs/platform/open_with.rs
 guide-examples/platform kompozable OpenedFiles - docs/guide/examples/rs/platform/single_instance.rs
 guide-examples/state kompozable Order - docs/guide/examples/rs/state/hoisting.rs
 guide-examples/platform kompozable Pairing r docs/guide/examples/rs/platform/qr.rs
