@@ -4,7 +4,7 @@
 //!
 //! | feature | what it adds |
 //! |---|---|
-//! | `zip` | [`zip::ZipReader`]: a zip's entries from its central directory (zip64 too), stored or deflated ones read with their CRC-32 checked, each entry's Unix mode and symbolic link where the zip was made on Unix (Info-ZIP's, bsdtar's and 7-Zip's way: the mode in the external attributes' upper half); read from the file as needed, never loaded whole |
+//! | `zip` | [`zip::ZipReader`]: a zip's entries from its central directory (zip64 too), stored or deflated ones read with their CRC-32 checked, each entry's Unix mode and symbolic link where the zip was made on Unix (Info-ZIP's, bsdtar's and 7-Zip's way: the mode in the external attributes' upper half), its time the UTC one of its extra fields, else its MS-DOS time in this machine's local time; read from the file as needed, never loaded whole |
 //! | `tar` | [`tar::TarReader`] and [`tar::TarStream`]: POSIX ustar (its name and prefix fields), GNU's long names and links (`././@LongLink`), GNU's base-256 sizes, pax extended headers' `path`, `linkpath`, `size` and `mtime`; a stream read as it comes |
 //! | `gz` | [`gzip`]: RFC 1952's members (one or several, as `gzip -d` reads them), each one's CRC-32 and length checked, decoded in memory or as a stream ([`gzip::GzDecoder`]) |
 //! | `xz` | [`xz`]: the .xz container (its streams, blocks, index and checks: CRC-32, CRC-64, SHA-256) KompozR's own, LZMA2 and the BCJ and delta filters lzma-rust2's (pure Rust); the dictionary limited |
@@ -59,6 +59,8 @@ mod archive;
 mod create;
 #[cfg(any(feature = "zip", feature = "gz"))]
 mod deflate;
+#[cfg(feature = "zip")]
+mod dostime;
 mod extract;
 mod format;
 #[cfg(feature = "gz")]
@@ -156,8 +158,11 @@ pub struct Entry {
     pub mode: u32,
     /// Its data's length (a file's; a link's and a folder's 0).
     pub size: u64,
-    /// When it was last modified, in seconds since 1970 (UTC; a zip without an extended or NTFS timestamp keeps a
-    /// local time without its zone, read as UTC).
+    /// When it was last modified, in seconds since 1970 (UTC). A zip entry's is its extended timestamp's (`UT`), its
+    /// NTFS time's or Info-ZIP's Unix field's where it has one (each UTC); else its MS-DOS time, a local time without
+    /// its zone (APPNOTE's), read in this machine's local time of that date, summer time included (Python's
+    /// `zipfile` and most Windows zips have only that): where clocks went back the earlier of the two instants,
+    /// where they skipped the hour the instant the gap's length later, as `java.time` resolves them.
     pub mtime: u64,
 }
 

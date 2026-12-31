@@ -1339,6 +1339,12 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - In Kotlin's syntax the archive's enums (`Format`, `Answer`, `ErrorAnswer`) have their text in a string template
   (`"$format"`) only, not in a list's (`formats.joinToString()`): kompoz-archive is built below the runtime, which
   gives the other libraries' enums their Kotlin text.
+- A zip entry with only an MS-DOS time (Python's `zipfile`, most Windows zips) carries no zone: it is read in the
+  reading machine's local time, so a zip made in another zone reads shifted by the zones' difference (as `unzip`,
+  7-Zip and Windows' Explorer read it), and of the hour clocks repeat when they go back the earlier instant is
+  taken. On the web, where the platform has no zone here, it is read as UTC. The kompoz tool's reproducible
+  package zips (`write::zip`) keep their UTC calendar time in the MS-DOS fields (the same bytes on every host) and
+  the instant in `UT`, so a reader without `UT` shows UTC there.
 - Zip64 is read from bsdtar's and Python's archives and written where it is needed; an archive past 4 GiB wasn't made
   or read by the tests (their sizes stay small). Info-ZIP's `zip` wasn't on the machine the tests were made on; its
   way is bsdtar's and 7-Zip's, which are.

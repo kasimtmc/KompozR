@@ -4,8 +4,9 @@
 //! only when whole (the first free one, "name (2).zip", where its own was taken meanwhile).
 //!
 //! - zip: each file deflated (stored where it is empty), its Unix mode in the external attributes and its time in
-//!   an extended timestamp (Info-ZIP's way, so `unzip` and bsdtar restore both), a link's target as its data,
-//!   zip64's records where an entry or the archive is past 4 GiB or 65535 entries; names in UTF-8.
+//!   an extended timestamp (UTC; Info-ZIP's way, so `unzip` and bsdtar restore both) with the MS-DOS time in this
+//!   machine's local time (APPNOTE's, for the readers without `UT`: Python's `zipfile`, Windows' Explorer), a
+//!   link's target as its data, zip64's records where an entry or the archive is past 4 GiB or 65535 entries; names in UTF-8.
 //! - tar: POSIX ustar headers, a pax extended header before one whose path, link, size, time or ids don't fit
 //!   ustar's fields; its uid and gid kept (Unix), no user or group names.
 //! - `.tar.gz` / `.tar.xz` / `.tar.zst`: the tar through [`crate::gzip::GzEncoder`], [`crate::xz::XzEncoder`],
@@ -322,6 +323,8 @@ impl Packer<'_> {
         let mut out = Counted { inner: out, at: 0 };
         let mut central = Vec::new();
         let mut count = 0u64;
+        // (the MS-DOS times are this machine's local time, as APPNOTE has them; the extended timestamp the UTC one)
+        let zone = crate::dostime::LocalZone::current();
         for item in items {
             self.begin(item)?;
             let mode = mode_of(&item.meta);
@@ -340,7 +343,8 @@ impl Packer<'_> {
                 self.done();
                 continue;
             };
-            let entry = self.zip_entry(&mut out, item, &name, mtime, data, level)?;
+            let dos = crate::dostime::dos_of_civil(zone.local_of(mtime));
+            let entry = self.zip_entry(&mut out, item, &name, (mtime, dos), data, level)?;
             let wide = entry.size >= 0xFFFF_FFFF || entry.compressed >= 0xFFFF_FFFF || entry.offset >= 0xFFFF_FFFF;
             // (the central directory's record)
             central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
@@ -355,7 +359,7 @@ impl Packer<'_> {
             let clamp = |v: u64| if wide { 0xFFFF_FFFFu32 } else { v as u32 };
             central.extend_from_slice(&clamp(entry.compressed).to_le_bytes());
             central.extend_from_slice(&clamp(entry.size).to_le_bytes());
-            let mut extra = ut_field(mtime, false);
+            let mut extra = crate::dostime::ut_field(mtime);
             if wide {
                 extra.extend_from_slice(&0x0001u16.to_le_bytes());
                 extra.extend_from_slice(&24u16.to_le_bytes());
@@ -412,12 +416,11 @@ impl Packer<'_> {
         out: &mut Counted<BufWriter<File>>,
         item: &Item,
         name: &str,
-        mtime: i64,
+        (mtime, (dos_time, dos_date)): (i64, (u16, u16)),
         data: ZipData,
         level: u32,
     ) -> Result<ZipEntry, Failure> {
         let offset = out.at;
-        let (dos_time, dos_date) = dos_time(mtime);
         let (method, known) = match &data {
             ZipData::None => (0u16, 0u64),
             ZipData::Bytes(b) => (0, b.len() as u64),
@@ -436,7 +439,7 @@ impl Packer<'_> {
         // (the CRC-32 and sizes: written back)
         header.extend_from_slice(&[0; 4]);
         header.extend_from_slice(&(if wide { [0xFF; 8] } else { [0; 8] }));
-        let mut extra = ut_field(mtime, true);
+        let mut extra = crate::dostime::ut_field(mtime);
         let wide_at = extra.len() + 4;
         if wide {
             extra.extend_from_slice(&0x0001u16.to_le_bytes());
@@ -586,36 +589,6 @@ struct ZipEntry {
     method: u16,
     dos_time: u16,
     dos_date: u16,
-}
-
-/// Info-ZIP's extended timestamp (`UT`): the modification time (the central directory's the same, without the
-/// others).
-#[cfg(all(feature = "write", feature = "zip"))]
-fn ut_field(mtime: i64, _local: bool) -> Vec<u8> {
-    let mut f = 0x5455u16.to_le_bytes().to_vec();
-    f.extend_from_slice(&5u16.to_le_bytes());
-    f.push(1);
-    f.extend_from_slice(&(mtime.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32).to_le_bytes());
-    f
-}
-
-/// MS-DOS's date and time of `secs` (UTC), as zip's headers keep them (1980 to 2107).
-#[cfg(all(feature = "write", feature = "zip"))]
-fn dos_time(secs: i64) -> (u16, u16) {
-    let secs = secs.clamp(315_532_800, 4_354_819_199);
-    let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    let time = ((rest / 3600) << 11) as u16 | (((rest % 3600) / 60) << 5) as u16 | ((rest % 60) / 2) as u16;
-    let date = (((y - 1980) as u16) << 9) | ((m as u16) << 5) | d as u16;
-    (time, date)
 }
 
 /// The tar's stream: written as is, or through a compressor.
@@ -824,13 +797,5 @@ mod tests {
         let long = "x".repeat(95);
         let r = pax_record("path", &long);
         assert_eq!(r.len(), r.split(' ').next().unwrap().parse::<usize>().unwrap());
-    }
-
-    #[cfg(all(feature = "write", feature = "zip"))]
-    #[test]
-    fn dos_times_are_clamped_to_their_range() {
-        assert_eq!(dos_time(0), (0, (1 << 5) | 1));
-        // (2025-12-01 13:45:30)
-        assert_eq!(dos_time(1_764_596_730), ((13 << 11) | (45 << 5) | 15, ((2025 - 1980) << 9) | (12 << 5) | 1));
     }
 }

@@ -423,15 +423,14 @@ fn links_and_paths_that_leave_are_refused() {
     }
 }
 
+// (a symbolic link made by the test: Unix's)
+#[cfg(unix)]
 #[test]
 fn a_link_selected_alone_still_stays_in_the_folder() {
     // (`project/docs/up` -> `../link`: inside the archive, but one folder up of where it is placed when selected)
     let dir = scratch("link-depth");
     let top = tree(&dir.join("src"));
-    #[cfg(unix)]
     std::os::unix::fs::symlink("../big.txt", top.join("docs/up")).unwrap();
-    #[cfg(not(unix))]
-    return;
     let target = dir.join("a.zip");
     create(&[top], &target, Format::Zip, &CreateOptions::default(), &Silent).unwrap();
     let archive = Archive::open(&target).unwrap();

@@ -1,8 +1,10 @@
 //! zip archives (PKWARE's APPNOTE): the entries listed from the central directory (zip64's records and extra fields
 //! where an archive or an entry is past 4 GiB or 65535 entries), stored and deflated entries read with their CRC-32
 //! checked. An entry made on Unix keeps its mode and, where it is one, its symbolic link (the mode in the external
-//! attributes' upper half, the link's target its data); its time is the extended timestamp's (`UT`) or NTFS's where
-//! it has one, else MS-DOS's. A name not marked UTF-8 is read as UTF-8 where it is (Info-ZIP's Unicode path field
+//! attributes' upper half, the link's target its data); its time is the UTC one of its extra fields where it has one
+//! (NTFS's, else the extended timestamp's `UT`, else Info-ZIP's older Unix field's), else its MS-DOS time read in
+//! this machine's local time (the `dostime` module: how a local time clocks showed twice or never is resolved). A
+//! name not marked UTF-8 is read as UTF-8 where it is (Info-ZIP's Unicode path field
 //! where it has one). Encrypted entries, other compression methods and split archives are refused as
 //! [`Error::Unsupported`].
 
@@ -11,6 +13,7 @@ use std::io::{self, Read};
 use std::path::Path;
 
 use crate::deflate::Inflate;
+use crate::dostime::LocalZone;
 use crate::{Crc32, Entry, EntryKind, Error, checked_path, crc32, to_io};
 
 /// A zip's entries, read from its file (as each one is asked for, never loaded whole) or its bytes. Every entry's
@@ -365,6 +368,8 @@ fn central_directory(source: &Source) -> Result<(Vec<Entry>, Vec<Stored>), Error
     // (each entry's data: where its local header is, and where its data ends at the least: its header's fixed part
     // and its compressed size after it)
     let mut spans = Vec::with_capacity(count);
+    // (the machine's zone, read when an entry first needs it: one with only an MS-DOS time)
+    let mut zone: Option<LocalZone> = None;
     for n in 0..count {
         let bad = || Error::Malformed(format!("the central directory's entry {n} is damaged"));
         let b = &b[..];
@@ -387,8 +392,9 @@ fn central_directory(source: &Source) -> Result<(Vec<Entry>, Vec<Stored>), Error
             Ok(name) => name.to_string(),
             Err(_) => String::from_utf8_lossy(name_bytes).into_owned(),
         };
-        let mut mtime = dos_time(time, date);
-        // (the extra fields: zip64's sizes and offset, the Unix time, Info-ZIP's Unicode path)
+        // (the UTC times of the extra fields: NTFS's, the extended timestamp's, Info-ZIP's older Unix field's)
+        let (mut ntfs, mut ut, mut ux) = (None, None, None);
+        // (the extra fields: zip64's sizes and offset, the times, Info-ZIP's Unicode path)
         let mut e = 0;
         while e + 4 <= extra.len() {
             let id = u16::from_le_bytes([extra[e], extra[e + 1]]);
@@ -407,13 +413,30 @@ fn central_directory(source: &Source) -> Result<(Vec<Entry>, Vec<Stored>), Error
                     wide(&mut compressed_size)?;
                     wide(&mut local_header)?;
                 }
+                // (Info-ZIP's extended timestamp: its flags, then the modification time first where bit 0 says so,
+                // signed seconds since 1970, UTC)
                 0x5455 if field.len() >= 5 && field[0] & 1 != 0 => {
-                    mtime = i32::from_le_bytes(field[1..5].try_into().unwrap()).max(0) as u64;
+                    ut = Some(i64::from(i32::from_le_bytes(field[1..5].try_into().unwrap())));
                 }
-                // (NTFS's times, 7-Zip's and Windows': attribute 1, the modification time first, in 100 ns since 1601)
-                0x000A if field.len() >= 32 && field[4..8] == [1, 0, 24, 0] => {
-                    let filetime = u64::from_le_bytes(field[8..16].try_into().unwrap());
-                    mtime = (filetime / 10_000_000).saturating_sub(11_644_473_600);
+                // (NTFS's times, 7-Zip's and Windows': 4 reserved bytes, then tagged attributes; attribute 1's 24
+                // bytes the modification, access and creation times, in 100 ns since 1601, UTC)
+                0x000A => {
+                    let mut a = 4;
+                    while a + 4 <= field.len() {
+                        let tag = u16::from_le_bytes([field[a], field[a + 1]]);
+                        let size = usize::from(u16::from_le_bytes([field[a + 2], field[a + 3]]));
+                        if tag == 1 && size >= 8 && a + 12 <= field.len() {
+                            let filetime = u64::from_le_bytes(field[a + 4..a + 12].try_into().unwrap());
+                            ntfs = Some((filetime / 10_000_000) as i64 - 11_644_473_600);
+                            break;
+                        }
+                        a += 4 + size;
+                    }
+                }
+                // (Info-ZIP's older Unix field, "UX": the access time, then the modification time, seconds since
+                // 1970, UTC; the uid and gid after them in a local header. Its newer 0x7855 holds only ids.)
+                0x5855 if field.len() >= 8 => {
+                    ux = Some(i64::from(i32::from_le_bytes(field[4..8].try_into().unwrap())));
                 }
                 0x7075 if field.len() > 5 && field[0] == 1 => {
                     let header_crc = u32::from_le_bytes(field[1..5].try_into().unwrap());
@@ -425,6 +448,14 @@ fn central_directory(source: &Source) -> Result<(Vec<Entry>, Vec<Stored>), Error
             }
             e += 4 + len;
         }
+        let mtime = match ntfs.or(ut).or(ux) {
+            Some(utc) => utc,
+            None => match crate::dostime::civil_of_dos(time, date) {
+                Some(civil) => zone.get_or_insert_with(LocalZone::current).utc_of(civil),
+                None => 0,
+            },
+        }
+        .max(0) as u64;
         if disk != 0 && disk != 0xFFFF {
             return Err(Error::Unsupported("a zip split over several disks".into()));
         }
@@ -467,36 +498,9 @@ fn central_directory(source: &Source) -> Result<(Vec<Entry>, Vec<Stored>), Error
     Ok((entries, stored))
 }
 
-/// An MS-DOS date and time (a local time, its zone unknown: read as UTC) in seconds since 1970; 0 where it isn't one.
-fn dos_time(time: u16, date: u16) -> u64 {
-    let (year, month, day) = (i64::from(date >> 9) + 1980, i64::from((date >> 5) & 15), i64::from(date & 31));
-    if !(1..=12).contains(&month) || day == 0 {
-        return 0;
-    }
-    // (Howard Hinnant's days_from_civil)
-    let y = if month <= 2 { year - 1 } else { year };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    let seconds = i64::from(time >> 11) * 3600 + i64::from((time >> 5) & 63) * 60 + i64::from(time & 31) * 2;
-    (days * 86_400 + seconds).max(0) as u64
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn dos_times_are_read() {
-        // (2025-12-01 13:45:30)
-        let date = ((2025 - 1980) << 9) | (12 << 5) | 1;
-        let time = (13 << 11) | (45 << 5) | 15;
-        assert_eq!(dos_time(time, date), 1_764_596_730);
-        assert_eq!(dos_time(0, (1 << 5) | 1), 315_532_800);
-        assert_eq!(dos_time(0, 0), 0);
-    }
 
     #[test]
     fn what_isnt_a_zip_is_refused() {

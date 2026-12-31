@@ -99,7 +99,7 @@ doc	archive	Limits	max_entries	How many entries it has.
 doc	archive	Limits	max_size	The bytes all its entries unpack to (their sizes declared, and what decoding a compressed tar gives).
 doc	archive	Limits	max_window	The memory a Zstandard window or an xz dictionary may ask for.
 doc		Entry	mode	Its Unix permission bits (`0o755` for a program): the archive's, else `0o755` for a folder and `0o644` for a file (a zip made on Windows has none).
-doc		Entry	mtime	When it was last modified, in seconds since 1970 (UTC; a zip without an extended or NTFS timestamp keeps a local time without its zone, read as UTC).
+doc		Entry	mtime	When it was last modified, in seconds since 1970 (UTC). A zip entry's is its extended timestamp's (`UT`), its NTFS time's or Info-ZIP's Unix field's where it has one (each UTC); else its MS-DOS time, a local time without its zone (APPNOTE's), read in this machine's local time of that date, summer time included (Python's `zipfile` and most Windows zips have only that): where clocks went back the earlier of the two instants, where they skipped the hour the instant the gap's length later, as `java.time` resolves them.
 doc	zip	ZipReader	names	The names (as the archive has them: a folder's ends in `/`) of its entries under `prefix` ending in `suffix`, sorted.
 doc	tar	TarStream	next_entry	The next entry (what is left of the one before skipped), its path checked; `null` at the archive's end.
 doc	archive	Archive	open	The archive at `path`, of any format this build reads (by its first bytes), with the default `Limits`.

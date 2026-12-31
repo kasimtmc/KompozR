@@ -800,8 +800,10 @@ version = "0.6.0"
 dependencies = [
  "kompoz-archive",
  "kompoz-crypto",
+ "libc",
  "lzma-rust2",
  "miniz_oxide 0.9.1",
+ "windows",
 ]
 
 [[package]]

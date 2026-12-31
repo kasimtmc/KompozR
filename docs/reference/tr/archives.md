@@ -40,7 +40,14 @@ edebilir.
 - `read_file(path)`, `copy_file(path, out)`: bir dosyanın baytları.
 - Her `Entry`'nin `path`'i (göreli, `/` ile ayrılmış, denetlenmiş), `kind`'ı (`File`, `Directory`,
   `Symlink(target)`, `HardLink(target)`, bir aygıt ya da FIFO için `Special`: listelenir, hiç açılmaz), `mode`'u
-  (Unix izin bitleri), `size`'ı ve `mtime`'ı (1970'ten beri saniye) vardır.
+  (Unix izin bitleri), `size`'ı ve `mtime`'ı (1970'ten beri saniye, UTC) vardır.
+- Bir zip girdisinin `mtime`'ı, varsa ek alanlarının UTC zamanıdır (NTFS'inki, Info-ZIP'in genişletilmiş zaman
+  damgası `UT`, onun eski Unix alanı `UX`); yoksa MS-DOS zamanıdır: APPNOTE'taki gibi dilimi yazılmamış bir yerel
+  zaman (Python'un `zipfile`'ı ve Windows'taki zip'lerin çoğu yalnızca bunu yazar), bu makinenin o tarihteki yerel
+  saatiyle, yaz saati de hesaba katılarak okunur (Linux'ta, Android'de ve macOS'te C kütüphanesinin dilimi, `TZ` ya
+  da sistemin; Windows'ta sistemin kendi dilimi, yıllık kurallarıyla; web'de UTC). Saatlerin iki kez gösterdiği bir
+  zaman (geri alındıklarında) önceki andır; atladıkları bir zaman boşluğun uzunluğu kadar sonraya kayar (03:00'ten
+  04:00'e bir boşlukta 03:30, 04:30 olur): `java.time`'ın çözdüğü gibi.
 
 Bir zip dosyasından okunur (konumlu okumalarla: birkaç gigabaytlık bir dosya belleğe alınmaz), merkez dizini
 listelenir; bir tar başından bir akış olarak okunur.
@@ -76,8 +83,10 @@ ya da boş bir klasöre açar: her denetim hiçbir şey yazılmadan önce yapıl
 `create(sources, target, format, &options, observer)` `sources`'tan (dosyalar, klasörler, bağlar) `target`'ı yapar;
 her biri tuttuğu her şeyle kendi adı altında, bir klasörün girdileri ad sırasıyla.
 
-- zip: her dosya sıkıştırılır (boşsa saklanır), Unix kipi dış özniteliklerde ve zamanı Info-ZIP'in genişletilmiş
-  zaman damgasında (`unzip`, bsdtar ve 7-Zip ikisini de geri koyar), bir bağ bağ olarak saklanır, adlar UTF-8'dir;
+- zip: her dosya sıkıştırılır (boşsa saklanır), Unix kipi dış özniteliklerde, zamanı Info-ZIP'in genişletilmiş
+  zaman damgasında (UTC; `unzip`, bsdtar ve 7-Zip ikisini de geri koyar) ve MS-DOS alanlarında bu makinenin yerel
+  saatiyle (Info-ZIP'in ve 7-Zip'in yolu: `UT`'yi bilmeyen bir okuyucu, Python'un `zipfile`'ı ya da Windows Gezgini,
+  dosyaların yerel saatini gösterir), bir bağ bağ olarak saklanır, adlar UTF-8'dir;
   bir girdi ya da arşiv 4 GiB'ı ya da 65535 girdiyi geçince zip64'ün kayıtları yazılır.
 - tar: POSIX ustar üstbilgileri; yolu, bağı, boyutu, zamanı ya da kimlikleri ustar'ın alanlarına sığmayan bir
   girdinin önünde bir pax genişletilmiş üstbilgisi; uid ve gid korunur (Unix), kullanıcı ve grup adları yazılmaz.
@@ -90,7 +99,8 @@ her biri tuttuğu her şeyle kendi adı altında, bir klasörün girdileri ad s�
   Zstandard'ın 1 ile 9 (3).
 
 `kompoz_archive::write` kompoz aracının yeniden üretilebilir paket yazıcılarını tutar (`write::zip`, `write::tar`,
-`write::gzip`: sabit sıra, tek zaman, `SOURCE_DATE_EPOCH`).
+`write::gzip`: sabit sıra, tek zaman, `SOURCE_DATE_EPOCH`). Bunların bir zip'i o zamanı `UT`'de ve MS-DOS
+alanlarında makinenin yerel saatiyle değil UTC takvim zamanıyla tutar: her makinede aynı baytlar.
 
 ## Gözlemci
 

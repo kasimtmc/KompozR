@@ -5,6 +5,24 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### A zip's MS-DOS times are local times (stage 21, s21-zipdostime)
+
+- kompoz-archive's zip reader read an entry's MS-DOS date and time as UTC; APPNOTE keeps it in local time, so a zip
+  with nothing else (Python's `zipfile`, most Windows zips) was unpacked with its times shifted by the local offset
+  (Raf: written at 15:18 in Istanbul, unpacked at 18:18). Such a time is now read in this machine's local time of
+  that date, summer time included (localtime_r's zone on Linux, Android and macOS; Windows' dynamic zone and its
+  yearly rules; UTC on the web): a time the clocks showed twice is the earlier instant, one they skipped is moved
+  later by the gap, as `java.time` resolves them. A UTC extra field is taken first: NTFS's, the extended timestamp
+  (`UT`), and now Info-ZIP's older Unix field (`UX`, 0x5855); NTFS's modification time is found among its other
+  attributes too.
+- `create` writes a zip's MS-DOS times in local time beside the extended timestamp's UTC time (Info-ZIP's and
+  7-Zip's way), so Python's `zipfile` and Windows' Explorer show the files' local time and the readers of `UT` the
+  exact instant. The kompoz tool's reproducible `write::zip` now writes `UT` too; its MS-DOS fields keep the UTC
+  calendar time, so its bytes stay the same on every host.
+- Tests: Python-made zips read and unpacked in Europe/Istanbul and America/New_York (a child process per `TZ`,
+  2015's and 2025's summer-time changes, the hour skipped and the one repeated), `UT`, NTFS and `UX` fields read as
+  UTC, `create`'s zips read back by Python's `zipfile` and `zipinfo -T` with their local time.
+
 ### The Kotlin index: only what a path from outside a crate reaches is its API (stage 21, upd-ktunreach)
 
 - `cargo xtask kotlin-index` no longer writes a private module's `pub` items that nothing re-exports (a platform
