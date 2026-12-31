@@ -336,28 +336,6 @@ tarayıcıda denenmesi; tarayıcıda IME, pano ve `sessionStorage` uçtan uca te
 (bir Mac bulunduğunda); NVIDIA'nın CUDA karelerinin kopyasız alınması. Sürümleme ve uyumluluk (1. bölümdeki ilke, 2026-12-17): her paketin bildiriminde çekirdek aralığı ve kardeş kütüphane sürümleri, Android modülleri ve Rust dışı parçalar için aynı bilgi; CI'da kütüphane × çekirdek sürümü uyumluluk matrisi; birlikte denenmiş sürüm takımı (BOM gibi); `kompoz add`'in uyumlu sürümü seçmesi ya da çekirdek yükseltmesini etkilenenlerle birlikte önermesi; `kompoz doctor`'un uyumluluk raporu; derlemenin en başında anlaşılır uyumsuzluk hatası; kullanımdan kaldırma işaretleri ve uyarıları. Bağımlılık ekleme, çıkarma ve uyumluluk uyarıları desteklenen her geliştirme ortamında aynı biçimde çalışır (VS Code, JetBrains ailesi, Kate). Eski ve sınırlı donanım için OpenGL ES 3 / WebGL 2 arka ucu (kullanıcının kararı, 2026-12-15): tek arka uç, Android'de ve Linux'ta EGL ile OpenGL ES 3.0, web'de WebGL 2 (masaüstü OpenGL yok); gölgelendiriciler Slang'den GLSL ES 3.00'e (Direct3D 11'in HLSL yolu gibi); 19. aşamanın arka uç seçicisine yeni bir seçenek olarak girer, geliştirici kendisi de seçebilir. Otomatik seçim yalnız o platformda olan arka uçlar arasından yapılır (Linux: Vulkan → OpenGL ES 3 → lavapipe; Android: Vulkan → OpenGL ES 3; web: WebGPU → WebGL 2; Windows: Vulkan → Direct3D 11 → WARP → lavapipe; Apple: Metal) ve bozuk sürücü listesindeki aygıtları atlar. Sıra: önce web (WebGPU'suz tarayıcılarda uygulama bugün hiç açılmıyor), sonra Android (Vulkan'ı olmayan ya da sürücüsü sorunlu eski cihazlar), sonra Linux (eski Intel, eski sürücülü kartlar, virgl'li sanal makineler). Zayıf kalanlar belgelenir (HDR, web'de kopyasız video yok); başvuru resimleri her ortamda doğrulanır. *Doğrulama:* derleme süresi ve paket boyutu
 ölçümü önce ve sonra, profil ölçümleri, fuzz ve Miri işlerinin CI'da temiz koşması, cihazlarda deneme.
 
-**Lisans aşaması — Çevirilerin bağımsız yeniden yazımı ve `MIT OR Apache-2.0`** (kullanıcının kararı, 2026-12-27; 20.
-aşamadan sonra, 21. aşamadan önce). 20. aşamadaki bir denetim, KompozR'ın bazı dosyalarının Apache-2.0 lisanslı
-kaynaklardan (Jetpack Compose ve öbür AndroidX kütüphaneleri, AOSP çatısı ve hwui, graphics-shapes, Coil, Compose
-Multiplatform) satır satır çeviri (A sınıfı) ya da yakın uyarlama (B sınıfı) olduğunu buldu; 20. aşamada KompozR
-Apache-2.0 kalır, bu dosyalar NOTICE'ta ve başlıklarında kaynaklarıyla anılır. Bu aşamada her A ve B dosyası bağımsız
-olarak yeniden yazılır: aynı genel API ve aynı gözlenebilir davranış, testler geçmeye devam eder; kaynağın yapısı, özel
-yardımcıları, yerel adları ve yorumları alınmaz. İş paket paket yürür; bir paketin çeviri dosyası kalmayınca lisansı
-`MIT OR Apache-2.0` olur, NOTICE'taki ve başlıklarındaki anılma kaldırılır (hazır lisans değişikliği
-`origin/s20-dual-license` dalında bekler: MIT lisans dosyası, README ve CONTRIBUTING metni, paketlerin lisans ifadeleri).
-Denetimin diskte kaynağını bulamadıkları da tamamlanır: Vico'nun kaynakları ve üçüncü taraf Compose kütüphanelerinin
-(taşınanların) kaynakları kullanıcının onayıyla indirilip aynı yolla denetlenir. Denetimin sayıları (A/B; ayrıntı:
-araç notlarındaki `port-audit/ab_all.tsv`): kompoz-foundation 92/44, kompoz-material3 96/34, kompoz-animation 22/5,
-kompoz-graphics 15/6, kompoz-ui 9/14, kompoz-material3-adaptive 10/8, kompoz-text 4/5, kompoz-navigation 4/5,
-kompoz-navigation3 2/4, kompoz-lifecycle 2/3, kompoz-navigationevent 3/2, kompoz-animation-graphics 3/2, kompoz-test
-0/3, kompoz-resources 1/2, kompoz-material-ripple 2/0, kompoz-material3-ripple 1/1,
-kompoz-material3-adaptive-navigation-suite 1/1, kompoz-coil 0/1, kompoz-platform 0/1; elle bakınca bunlara 17 dosya
-daha eklendi (kompoz-foundation 11, kompoz-material3 2, kompoz-ui, kompoz-lifecycle, kompoz-navigation3,
-kompoz-material3-adaptive ve kompoz-material3-ripple birer; denetimin C sayıları üst sınırdır, küçük dosyaları
-kaçırır: aşamanın başında her paket yeniden taranır), kompoz-audio-tags ve kompoz-richtext'in birer dosyası ise elle
-bakınca C çıktı. *Doğrulama:* her paketin testleri yeniden yazımdan önce ve sonra aynı geçer; denetimin betikleri
-yeniden koşunca paketin A ve B dosyası kalmaz; `cargo deny` lisans listesi.
-
 **Aşama 21 — Dosya ve ses eklentileri** (kullanıcının kararı, 2026-12-15; Raf'ın ve Player'ın istekleri). 20. aşamanın
 çekirdeği üzerine ayrı eklenti kütüphaneleri olarak yazılır; yalnız ekleyen derler ve taşır. Sıra: önce Raf'ın ilk
 aşamasının istedikleri, sonra Player'ın en önemlileri, sonra kalanlar. *Dosya sistemi ve masaüstü kabuğu:* Linux'ta
@@ -392,8 +370,29 @@ taşındı: kompoz-audio-tags); kendi ALAC çözücümüz, AIFF/AIFF-C, DSD'den 
 yeniden örneklemesiz hi-res çıkış (AAudio dosyanın hızında ve bit derinliğinde, PipeWire'a dosyanın hızı; isteğe bağlı
 USB DAC'a bit-perfect); çıkış cihazı seçimi ve değişiklik olayı; (çalan sesin spektrum verisi 20. aşamaya taşındı:
 kompoz-audio-spectrum); WavPack ve APE
-çözücüleri. *Doğrulama:* her eklentinin yalnız başına derlenmesi, testler ve başvuru dosyaları, gerçek cihazda ve
+çözücüleri. *Sergi'nin çok parçalı videosu* (kullanıcının kararı, 2026-12-31; 21. aşamanın ilk işi; taslak Sergi'yle kararlaştırıldı): kompoz-media-transformer'da en çok üç video parçası ve üç ses parçası, parça başına yerleşim (konum, boyut, saydamlık, sıra), boşluklar, geçişler (çapraz geçiş, siyaha geçiş, kaydırma), öğe başına ve bileşimin sonunda ses kısılması; önizleme için CompositionPlayer karşılığı (değişiklikte yeniden açmadan güncellenir). Katmanlar, geçişler ve önizleme iki platformda da KompozR'ın kendi GPU çizicisinde bir kez yazılır. *Android'de başka bir uygulamanın ekranını açmak* (kullanıcının kararı, 2026-12-28; 2026-12-31'de sıradaki iş): bir kompoz Intent'iyle başka bir uygulamanın etkinliğini başlatma ve başlatmadan çözümleme; kompoz-broadcast ile aynı Intent türü. *Doğrulama:* her eklentinin yalnız başına derlenmesi, testler ve başvuru dosyaları, gerçek cihazda ve
 masaüstlerinde (GNOME, KDE) deneme.
+
+**Lisans aşaması — Çevirilerin bağımsız yeniden yazımı ve `MIT OR Apache-2.0`** (kullanıcının kararı, 2026-12-27; 2026-12-31'de 21. aşamanın en sonuna alındı: 21. aşamanın öbür işleri bittikten sonra). 20. aşamadaki bir denetim, KompozR'ın bazı dosyalarının Apache-2.0 lisanslı
+kaynaklardan (Jetpack Compose ve öbür AndroidX kütüphaneleri, AOSP çatısı ve hwui, graphics-shapes, Coil, Compose
+Multiplatform) satır satır çeviri (A sınıfı) ya da yakın uyarlama (B sınıfı) olduğunu buldu; 20. aşamada KompozR
+Apache-2.0 kalır, bu dosyalar NOTICE'ta ve başlıklarında kaynaklarıyla anılır. Bu aşamada her A ve B dosyası bağımsız
+olarak yeniden yazılır: aynı genel API ve aynı gözlenebilir davranış, testler geçmeye devam eder; kaynağın yapısı, özel
+yardımcıları, yerel adları ve yorumları alınmaz. İş paket paket yürür; bir paketin çeviri dosyası kalmayınca lisansı
+`MIT OR Apache-2.0` olur, NOTICE'taki ve başlıklarındaki anılma kaldırılır (hazır lisans değişikliği
+`origin/s20-dual-license` dalında bekler: MIT lisans dosyası, README ve CONTRIBUTING metni, paketlerin lisans ifadeleri).
+Denetimin diskte kaynağını bulamadıkları da tamamlanır: Vico'nun kaynakları ve üçüncü taraf Compose kütüphanelerinin
+(taşınanların) kaynakları kullanıcının onayıyla indirilip aynı yolla denetlenir. Denetimin sayıları (A/B; ayrıntı:
+araç notlarındaki `port-audit/ab_all.tsv`): kompoz-foundation 92/44, kompoz-material3 96/34, kompoz-animation 22/5,
+kompoz-graphics 15/6, kompoz-ui 9/14, kompoz-material3-adaptive 10/8, kompoz-text 4/5, kompoz-navigation 4/5,
+kompoz-navigation3 2/4, kompoz-lifecycle 2/3, kompoz-navigationevent 3/2, kompoz-animation-graphics 3/2, kompoz-test
+0/3, kompoz-resources 1/2, kompoz-material-ripple 2/0, kompoz-material3-ripple 1/1,
+kompoz-material3-adaptive-navigation-suite 1/1, kompoz-coil 0/1, kompoz-platform 0/1; elle bakınca bunlara 17 dosya
+daha eklendi (kompoz-foundation 11, kompoz-material3 2, kompoz-ui, kompoz-lifecycle, kompoz-navigation3,
+kompoz-material3-adaptive ve kompoz-material3-ripple birer; denetimin C sayıları üst sınırdır, küçük dosyaları
+kaçırır: aşamanın başında her paket yeniden taranır), kompoz-audio-tags ve kompoz-richtext'in birer dosyası ise elle
+bakınca C çıktı. *Doğrulama:* her paketin testleri yeniden yazımdan önce ve sonra aynı geçer; denetimin betikleri
+yeniden koşunca paketin A ve B dosyası kalmaz; `cargo deny` lisans listesi.
 
 **Aşama 22 — Görsel tasarımcı, katalog ve geliştirici araçları** (kullanıcının kararı, 2026-12-17; 1. bölümdeki
 geliştirici deneyimi ilkesi). 20. ve 21. aşamaların çekirdeği, eklenti kaydı ve önizleme altyapısı üzerine.
