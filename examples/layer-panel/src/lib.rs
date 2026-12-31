@@ -160,7 +160,8 @@ fn parse_keyboard(name: &str) -> Option<LayerKeyboard> {
 }
 
 /// A panel (a window of `layer`; none: a plain undecorated one) and, as its button is pressed, a launcher in the middle
-/// of the screen: a layer at the overlay level that takes the keyboard as it is clicked; Escape closes it.
+/// of the screen: a layer at the overlay level that takes the keyboard as it is clicked; Escape closes it
+/// (`close_on_escape`: the panel's own Escape is its content's).
 #[kompozable]
 pub fn Shell(
     app: ApplicationScope,
@@ -204,7 +205,8 @@ pub fn Shell(
             layer = Some(named_args!(WindowLayer(
                 anchor = LayerAnchor::Center,
                 level = LayerLevel::Overlay,
-                keyboard = LayerKeyboard::OnDemand
+                keyboard = LayerKeyboard::OnDemand,
+                close_on_escape = true
             ))),
             state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
             content = |_: &FrameWindowScope| {

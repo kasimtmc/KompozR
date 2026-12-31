@@ -36,7 +36,12 @@ fun ApplicationScope.KotlinShell(layer: WindowLayer?, transparent: Boolean, corn
             onCloseRequest = { launcher = false },
             title = "Launcher",
             undecorated = true,
-            layer = WindowLayer(anchor = LayerAnchor.Center, level = LayerLevel.Overlay, keyboard = LayerKeyboard.OnDemand),
+            layer = WindowLayer(
+                anchor = LayerAnchor.Center,
+                level = LayerLevel.Overlay,
+                keyboard = LayerKeyboard.OnDemand,
+                closeOnEscape = true,
+            ),
             state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
         ) {
             Column(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {

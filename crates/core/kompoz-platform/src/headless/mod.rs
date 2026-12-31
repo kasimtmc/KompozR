@@ -202,9 +202,17 @@ pub struct HeadlessShared {
     processed: RefCell<Vec<(WindowId, u64, String, String, bool)>>,
     /// (stage 20) What the windows' title bars asked of them (`Platform::window_action`), in order.
     window_actions: RefCell<Vec<(WindowId, WindowAction)>>,
+    /// (stage 21) The times each window was opened (`open_window`), from the first.
+    opens: RefCell<BTreeMap<WindowId, u32>>,
 }
 
 impl HeadlessShared {
+    /// (stage 21) The times window `id` was opened so far (a window opened again — its role changed, the platform's
+    /// `Event::ReopenRequest`, picture-in-picture's — counts each time).
+    pub fn opens(&self, id: WindowId) -> u32 {
+        self.opens.borrow().get(&id).copied().unwrap_or(0)
+    }
+
     /// (stage 20) What the windows' title bars and draggable areas asked of them since the last call
     /// (`Platform::window_action`: what the app core let through), in order.
     pub fn take_window_actions(&self) -> Vec<(WindowId, WindowAction)> {
@@ -471,6 +479,7 @@ impl Platform for HeadlessPlatform {
             size = screen;
         }
         self.size.set(size);
+        *self.shared.opens.borrow_mut().entry(self.window).or_default() += 1;
         self.shared.windows.borrow_mut().insert(
             self.window,
             HeadlessWindow {

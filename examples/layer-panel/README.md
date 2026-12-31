@@ -5,7 +5,7 @@ takes the keyboard as it is clicked. It is KompozR's layer window (`Window(layer
 (`src/lib.rs`) and in Kotlin's syntax (`src/shell.kr`); `LAYER_SYNTAX=kotlin` runs the Kotlin form of the same windows.
 The panel is a light strip, 300 x 36 dp (along an edge the window is stretched; for `left` and `right` its thickness is
 the 300 dp width), with an **Apps** button and a line saying its anchor, level, keyboard and reserve. **Apps** opens the
-launcher (`Center`, `Overlay`, `OnDemand`); click it, then Escape closes it.
+launcher (`Center`, `Overlay`, `OnDemand`, `close_on_escape`); click it, then Escape closes it.
 
 ```text
 cargo run -p layer-panel
@@ -75,7 +75,8 @@ Checks (the panel is the light strip):
 9. **Apps**, then click the launcher: its keyboard focus is taken on the click; typing goes to it. Escape closes it,
    and the window that was in front before the launcher was clicked (another app's) is in front again, not the panel.
    The panel (`LAYER_KEYBOARD=none`) never takes the keyboard: clicking it leaves the focus in the other window.
-   `LAYER_KEYBOARD=on_demand`: Escape in the panel, once clicked, ends the app.
+   `LAYER_KEYBOARD=on_demand`: Escape in the panel, once clicked, does nothing (the panel doesn't ask for
+   `close_on_escape`: the key is its content's).
 10. `KOMPOZ_LAYOUT_DIRECTION=rtl` with `LAYER_ANCHOR=start`: the strip is on the right; `left` stays on the left.
 11. Corners and shadow: `LAYER_TRANSPARENT=1 LAYER_CORNER=16 LAYER_SHADOW=1` (also `LAYER_SHADOW=24`, and with
     `LAYER_MARGIN=8`, `LAYER_ANCHOR=bottom`, `LAYER_SYNTAX=kotlin`). The AppBar (on Linux the exclusive zone or strut)

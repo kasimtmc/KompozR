@@ -33,7 +33,8 @@ pub fn Shell(app: ApplicationScope) {
             layer = Some(named_args!(WindowLayer(
                 anchor = LayerAnchor::Center,
                 level = LayerLevel::Overlay,
-                keyboard = LayerKeyboard::OnDemand
+                keyboard = LayerKeyboard::OnDemand,
+                close_on_escape = true
             ))),
             state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
             content = |_: &FrameWindowScope| {

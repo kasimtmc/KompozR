@@ -2188,6 +2188,10 @@ struct RoleApp {
     popup: MutableState<Option<WindowPopup>>,
     closes: Rc<Cell<u32>>,
     makes: Rc<Cell<u32>>,
+    /// Whether the window is `focusable` (true unless a test says).
+    focusable: MutableState<bool>,
+    /// The times its content's `remember` made its value (once while its composition lasts).
+    remembered: Rc<Cell<u32>>,
 }
 
 /// The app of [`RoleApp`] on the headless platform (`KOMPOZ_STATE_FILE` `state` where it has one), its platform
@@ -2212,18 +2216,27 @@ fn role_app_of(
         popup: mutable_state_of(popup),
         closes: Rc::default(),
         makes: Rc::default(),
+        focusable: mutable_state_of(true),
+        remembered: Rc::default(),
     };
     let (layer, popup, closes) = (app.layer.clone(), app.popup.clone(), app.closes.clone());
+    let (focusable, remembered) = (app.focusable.clone(), app.remembered.clone());
     let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
         let (layer, popup, closes) = (layer.clone(), popup.clone(), closes.clone());
+        let (focusable, remembered) = (focusable.clone(), remembered.clone());
         kompozable_block!({
             Window(
                 on_close_request = move || closes.set(closes.get() + 1),
                 layer = layer.get(),
                 popup = popup.get(),
+                focusable = focusable.get(),
                 title = "Role".to_string(),
                 state = remember_window_state(size = DpSize(Dp(400.0), Dp(36.0))),
-                content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size().background(Color::White)),
+                content = |_: &FrameWindowScope| {
+                    let remembered = remembered.clone();
+                    remember(move || remembered.set(remembered.get() + 1));
+                    Box(modifier = Modifier.fill_max_size().background(Color::White))
+                },
             );
         });
     }));
@@ -2311,30 +2324,84 @@ fn a_changed_request_is_tried_again_where_the_window_couldnt_be_opened() {
     assert_eq!(app.makes.get(), 1);
 }
 
-/// Escape its content leaves unused closes a layer that takes the keyboard (`on_close_request`), as a popup's; one
-/// that never has it (`LayerKeyboard::None`) isn't asked to; the focus gone elsewhere closes neither layer.
-fn escape_closes_a_layer_that_takes_the_keyboard() {
-    for (keyboard, closes) in [(LayerKeyboard::OnDemand, 1), (LayerKeyboard::Exclusive, 1), (LayerKeyboard::None, 0)] {
-        let layer = named_args!(WindowLayer(keyboard = keyboard));
+/// The Escape key pressed in window `id` (down and up).
+fn escape(queue: &Arc<EventQueue>, id: WindowId) {
+    for down in [true, false] {
+        let (key, code_point, modifiers, time) = (Key::Escape, 0, KeyModifiers::None, 0);
+        queue.post_to(
+            id,
+            match down {
+                true => Event::KeyDown { key, code_point, modifiers, time, from_soft_keyboard: false },
+                false => Event::KeyUp { key, code_point, modifiers, time, from_soft_keyboard: false },
+            },
+        );
+    }
+}
+
+/// Escape its content leaves unused closes a layer that asked for it (`close_on_escape`: a launcher's) and takes the
+/// keyboard (`on_close_request`), as a popup's; one that never has it (`LayerKeyboard::None`) isn't asked to, nor is
+/// one that didn't ask (the default: a panel's, which Escape in its content never closes); the focus gone elsewhere
+/// closes no layer.
+fn escape_closes_a_layer_that_asks_for_it_and_takes_the_keyboard() {
+    let cases = [
+        (LayerKeyboard::OnDemand, true, 1),
+        (LayerKeyboard::Exclusive, true, 1),
+        (LayerKeyboard::None, true, 0),
+        (LayerKeyboard::OnDemand, false, 0),
+        (LayerKeyboard::Exclusive, false, 0),
+    ];
+    for (keyboard, close_on_escape, closes) in cases {
+        let layer = named_args!(WindowLayer(keyboard = keyboard, close_on_escape = close_on_escape));
         let (mut windows, shared, queue, app) = role_app(None, 0, Some(layer));
         rounds(&mut windows, &queue, 3);
         let (id, _) = shared.windows().into_iter().find(|(_, w)| w.title == "Role").expect("opened");
         queue.post_to(id, Event::FocusLost);
         rounds(&mut windows, &queue, 2);
         assert_eq!(app.closes.get(), 0, "{keyboard:?}: the focus lost closes a popup only");
-        queue.post_to(
-            id,
-            Event::KeyDown {
-                key: Key::Escape,
-                code_point: 0,
-                modifiers: KeyModifiers::None,
-                time: 0,
-                from_soft_keyboard: false,
-            },
-        );
+        escape(&queue, id);
         rounds(&mut windows, &queue, 3);
-        assert_eq!(app.closes.get(), closes, "{keyboard:?}");
+        assert_eq!(app.closes.get(), closes, "{keyboard:?}, close_on_escape {close_on_escape}");
     }
+}
+
+/// (stage 21) A `Window` that isn't focusable takes no keyboard as a layer whatever its layer asks: the platform is
+/// given `LayerKeyboard::None` (on every platform alike), and Escape doesn't close it even where it asked for that.
+fn a_layer_that_isnt_focusable_takes_no_keyboard() {
+    for keyboard in [LayerKeyboard::OnDemand, LayerKeyboard::Exclusive, LayerKeyboard::None] {
+        let layer = named_args!(WindowLayer(keyboard = keyboard, close_on_escape = true));
+        let (mut windows, shared, queue, app) = role_app(None, 0, Some(layer));
+        app.focusable.set(false);
+        rounds(&mut windows, &queue, 3);
+        let (id, opened) = shared.windows().into_iter().find(|(_, w)| w.title == "Role").expect("opened");
+        assert_eq!(opened.layer.map(|l| l.keyboard), Some(LayerKeyboard::None), "{keyboard:?}");
+        escape(&queue, id);
+        rounds(&mut windows, &queue, 3);
+        assert_eq!(app.closes.get(), 0, "{keyboard:?}: no keyboard, nothing closed by a key");
+    }
+    // (focusable: the layer's own keyboard)
+    let (mut windows, shared, queue, _app) =
+        role_app(None, 0, Some(named_args!(WindowLayer(keyboard = LayerKeyboard::Exclusive))));
+    rounds(&mut windows, &queue, 3);
+    let opened = shared.window_titled("Role").expect("opened");
+    assert_eq!(opened.layer.map(|l| l.keyboard), Some(LayerKeyboard::Exclusive));
+}
+
+/// (stage 21) The platform's `ReopenRequest` (a Wayland layer whose output went: its surface taken away by the
+/// compositor) opens the window again as it is, its composition kept (its content's `remember` not made again),
+/// nothing closed: no `on_close_request`, the app going on.
+fn a_reopen_request_opens_the_window_again_its_content_kept() {
+    let (mut windows, shared, queue, app) = role_app(None, 0, Some(named_args!(WindowLayer(reserve_space = true))));
+    rounds(&mut windows, &queue, 3);
+    let (id, opened) = shared.windows().into_iter().find(|(_, w)| w.title == "Role").expect("opened");
+    assert_eq!((shared.opens(id), app.remembered.get()), (1, 1));
+    queue.post_to(id, Event::ReopenRequest);
+    rounds(&mut windows, &queue, 3);
+    let again = shared.window_titled("Role").expect("open again");
+    assert_eq!(shared.opens(id), 2, "the platform window opened again");
+    assert_eq!(again.layer, opened.layer, "as it was");
+    assert_eq!(app.remembered.get(), 1, "its composition kept");
+    assert_eq!((app.closes.get(), app.makes.get()), (0, 1), "nothing closed, the same core");
+    assert!(!windows.quitting(), "the app goes on");
 }
 
 /// A layer's relative anchors (`Start`, `End` and the corners named by them) follow its content's layout direction:
@@ -2767,7 +2834,15 @@ fn main() {
             "a_changed_request_is_tried_again_where_the_window_couldnt_be_opened",
             a_changed_request_is_tried_again_where_the_window_couldnt_be_opened,
         ),
-        ("escape_closes_a_layer_that_takes_the_keyboard", escape_closes_a_layer_that_takes_the_keyboard),
+        (
+            "escape_closes_a_layer_that_asks_for_it_and_takes_the_keyboard",
+            escape_closes_a_layer_that_asks_for_it_and_takes_the_keyboard,
+        ),
+        ("a_layer_that_isnt_focusable_takes_no_keyboard", a_layer_that_isnt_focusable_takes_no_keyboard),
+        (
+            "a_reopen_request_opens_the_window_again_its_content_kept",
+            a_reopen_request_opens_the_window_again_its_content_kept,
+        ),
         ("a_shaped_layer_window_takes_its_corners_and_shadow", a_shaped_layer_window_takes_its_corners_and_shadow),
         ("an_own_frame_draws_its_title_bar_above_the_content", an_own_frame_draws_its_title_bar_above_the_content),
         ("an_own_frame_s_first_shot_has_the_theme_s_bar", an_own_frame_s_first_shot_has_the_theme_s_bar),

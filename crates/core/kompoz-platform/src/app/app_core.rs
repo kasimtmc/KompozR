@@ -1122,9 +1122,27 @@ impl<P: Platform> AppCore<P> {
     }
 
     /// Whether an Escape the content leaves unused closes the window (its `on_close_request`): a popup's, and a
-    /// layer's where it takes the keyboard (a layer that doesn't never has it). Its focus lost closes only a popup.
+    /// layer's that asked for it (`close_on_escape`: a launcher's, not a panel's) where it takes the keyboard (a layer
+    /// that doesn't — `LayerKeyboard::None`, or a window that isn't `focusable` — never has it). Its focus lost closes
+    /// only a popup.
     fn closes_on_escape(&self) -> bool {
-        self.popup().is_some() || self.layer().is_some_and(|l| l.keyboard != LayerKeyboard::None)
+        let Kind::Window(r) = &self.kind else { return false };
+        let p = r.properties();
+        p.popup.is_some()
+            || p.layer.is_some_and(|l| l.close_on_escape && l.keyboard != LayerKeyboard::None && p.focusable)
+    }
+
+    /// A window's `layer` as the platform is given it: its anchor resolved by its content's layout direction; its
+    /// keyboard `None` where the window isn't `focusable`, whatever the layer asks (one rule for every platform:
+    /// `focusable = false` wins).
+    fn layer_spec(&self, layer: Option<WindowLayer>, focusable: bool) -> Option<LayerSpec> {
+        layer.map(|l| {
+            let mut layer = LayerSpec::resolved(&l, self.content_direction());
+            if !focusable {
+                layer.keyboard = LayerKeyboard::None;
+            }
+            layer
+        })
     }
 
     /// A popup's focus lost or an Escape unused: as the user closing it, its `Window`'s `on_close_request`.
@@ -1152,6 +1170,7 @@ impl<P: Platform> AppCore<P> {
             spec.undecorated = p.undecorated;
             spec.transparent = p.transparent;
             spec.resizable = p.resizable;
+            spec.layer = self.layer_spec(p.layer, p.focusable);
             // (stage 20) An undecorated transparent window's shape (KompozR's own); (stage 21) a layer's too.
             if p.undecorated && p.transparent && p.popup.is_none() {
                 spec.corner_radius = p.corner_radius;
@@ -1161,7 +1180,6 @@ impl<P: Platform> AppCore<P> {
             spec.focusable = p.focusable;
             spec.always_on_top = p.always_on_top;
             spec.popup = p.popup;
-            spec.layer = p.layer.map(|l| LayerSpec::resolved(&l, self.content_direction()));
             spec.minimizable = p.minimizable;
             spec.maximizable = p.maximizable;
             spec.foreign_parent = p.foreign_parent;
@@ -1468,6 +1486,35 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
+    /// The window closed and opened again, its core kept (its composition goes on): a `Reopen` platform's
+    /// picture-in-picture, or back from it (`pip`), or (stage 21) as the platform asks (`Event::ReopenRequest`: a
+    /// Wayland layer's surface taken away by the compositor). Its GPU device made afresh (the app's bitmaps taken
+    /// over again where it had them), all of it drawn. False if it couldn't be (logged).
+    fn reopen_window(&mut self, pip: Option<PipReopen>) -> bool {
+        self.pip_reopen = pip;
+        self.applied.menu_bar = None; // (told again as it opens)
+        let owner = self.bitmaps_owner;
+        self.release_gpu();
+        self.retake_bitmaps = owner;
+        let opened = self.start_planned_gpu();
+        self.retake_bitmaps = false;
+        self.pip_reopen = None;
+        if !opened {
+            self.logf("kompoz: the window couldn't be opened again: no GPU device");
+            return false;
+        }
+        if owner {
+            self.own_bitmaps();
+        }
+        self.display.invalidate();
+        self.show_frame = true;
+        self.metrics_changed = true;
+        if let Some(host) = &self.host {
+            host.request_redraw();
+        }
+        true
+    }
+
     /// A `Window` shown or hidden (its `visible`): hidden, its GPU device and platform window let go, its host going
     /// on (its state kept, Compose Desktop's); shown again, a window and a device made afresh, all of it drawn.
     /// False if it can't be shown again (logged).
@@ -1712,6 +1759,11 @@ impl<P: Platform> AppCore<P> {
                 Kind::Window(r) => r.clone().close_requested(),
                 Kind::Application => {}
             },
+            // (stage 21) The platform took the window away (a Wayland layer's output gone) and can show it again: opened
+            // again as it is, its composition kept; nothing closes (where it can't be, a later request tries again).
+            Event::ReopenRequest if self.shown && !self.is_application() => {
+                self.reopen_window(None);
+            }
             Event::FocusGained | Event::FocusLost => {
                 self.focused = matches!(e, Event::FocusGained);
                 host.set_window_focused(self.focused);
@@ -3128,7 +3180,7 @@ impl<P: Platform> AppCore<P> {
         // A layer's anchor resolved anew as its content's layout direction changed (the system's, or the one provided
         // around its `Window(…)`): the window moved there, kept. Only the anchor is compared: any other change of the
         // layer is a new role, which opens the window again (`AppWindows::sync`, before or after this).
-        if let Some(layer) = p.layer.map(|l| LayerSpec::resolved(&l, self.content_direction()))
+        if let Some(layer) = self.layer_spec(p.layer, p.focusable)
             && self.placed_layer.is_some_and(|placed| placed.anchor != layer.anchor)
         {
             self.placed_layer = Some(layer);

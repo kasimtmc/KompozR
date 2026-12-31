@@ -179,7 +179,8 @@ pub fn WindowPopup(
 /// `AbsoluteAlignment` name a side: three sets of names, on no side, the layout direction's and the screen's.
 ///
 /// - On no side, the same in every direction: `Top` and `Bottom` stretch along that edge (the window's own size across
-///   it), `Center` keeps the window's own size in the middle, `Fill` is the whole screen.
+///   it), `Center` keeps the window's own size in the middle, `Fill` is the whole screen (on macOS its visible frame:
+///   below the menu bar, beside the Dock).
 /// - Relative, flipped right to left: `Start` and `End` stretch along the side edge where a line of text starts and
 ///   ends, as `Left` and `Right` do; the corners `TopStart`, `TopEnd`, `BottomStart` and `BottomEnd` keep the window's
 ///   own size. In a left-to-right layout `Start` is the left and `TopEnd` the top right; in a right-to-left one
@@ -247,9 +248,11 @@ pub enum LayerKeyboard {
 /// ([`LayerAnchor`]: a relative one flipped right to left), `margin` away from every edge it is attached to, in front
 /// or behind the other windows as `level` says, taking the keyboard as `keyboard` says. With `reserve_space` (an edge
 /// anchor only: `Top`, `Bottom`, `Start`, `End`, `Left`, `Right`) the other windows keep out of its thickness (its size
-/// across that edge), as of a panel's. The platform picks the screen. Built only through `WindowLayer(…)`. Its
-/// `on_close_request` is called as the Escape key goes unused in it where it takes the keyboard (not with
-/// `LayerKeyboard::None`; `OnDemand` once it is clicked).
+/// across that edge), as of a panel's. The platform picks the screen. Built only through `WindowLayer(…)`. With
+/// `close_on_escape` (a launcher's, a menu's) its `on_close_request` is called as the Escape key goes unused in it
+/// where it has the keyboard (never with `LayerKeyboard::None`; `OnDemand` once it is clicked); without it (the
+/// default: a panel) Escape is only its content's. A `Window` that isn't `focusable` takes the keyboard as
+/// `LayerKeyboard::None` does, whatever `keyboard` says, on every platform.
 ///
 /// Wayland: a wlr-layer-shell surface (the layers' levels, anchors, margins, exclusive zone and keyboard interactivity
 /// as the protocol has them); where the compositor has no layer-shell (GNOME) a plain undecorated window of its own
@@ -257,8 +260,10 @@ pub enum LayerKeyboard {
 /// or not it reserves (a `Fill`, `Center` or corner one of the utility type), kept above or below the others as
 /// `level` says, with a strut for `reserve_space`. Windows: a `WS_POPUP` tool window, an appbar (`SHAppBarMessage`)
 /// for `reserve_space`, topmost for the levels above `Bottom` (a `Top` appbar behind a full-screen app while one is
-/// up). macOS: a borderless window at a window level as `level` says (`Overlay` above the menu bar), out of the Dock
-/// and Mission Control; `reserve_space` has no system to ask and is ignored. Read as the window opens (given, taken
+/// up). macOS: a borderless window at a window level as `level` says (`Top` above the app windows, below the Dock and
+/// the menu bar; `Overlay` above them), out of the Dock and Mission Control; `reserve_space` has no system to ask and
+/// is ignored. Wayland's compositor can take a layer surface away (its output gone): the window is opened again on
+/// the output the compositor picks (as soon as there is one), its content kept, never closed by it. Read as the window opens (given, taken
 /// away or changed, the window is opened again, as for a popup; a change of the layout direction at the `Window(…)`
 /// call, which a relative anchor follows, only moves it: [`LayerAnchor`]). It is not closed as the focus goes
 /// elsewhere (a popup's). A window can't be both a popup and a layer: `Window` panics given both. Undecorated and
@@ -276,6 +281,9 @@ pub struct WindowLayer {
     pub reserve_space: bool,
     /// The distance from every edge it is attached to (none for `Center`).
     pub margin: Dp,
+    /// Whether an Escape its content leaves unused calls the window's `on_close_request` (a launcher's, a menu's),
+    /// where it has the keyboard; off by default (a panel isn't closed by a key).
+    pub close_on_escape: bool,
 }
 
 impl Default for WindowLayer {
@@ -286,6 +294,7 @@ impl Default for WindowLayer {
             keyboard: LayerKeyboard::OnDemand,
             reserve_space: false,
             margin: Dp(0.0),
+            close_on_escape: false,
         }
     }
 }
@@ -298,8 +307,9 @@ pub fn WindowLayer(
     #[default(LayerKeyboard::OnDemand)] keyboard: LayerKeyboard,
     #[default(false)] reserve_space: bool,
     #[default(Dp(0.0))] margin: Dp,
+    #[default(false)] close_on_escape: bool,
 ) -> WindowLayer {
-    WindowLayer { anchor, level, keyboard, reserve_space, margin }
+    WindowLayer { anchor, level, keyboard, reserve_space, margin, close_on_escape }
 }
 
 /// A window's state (Compose Desktop's WindowState), observable and set from code (the window follows at its next
