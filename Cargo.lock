@@ -1938,6 +1938,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-recent-files"
+version = "0.6.0"
+dependencies = [
+ "dispatch2",
+ "kompoz-coroutines",
+ "kompoz-mime",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-reorderable"
 version = "0.6.0"
 dependencies = [

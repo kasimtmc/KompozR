@@ -1,0 +1,42 @@
+[package]
+name = "kompoz-recent-files"
+description = "KompozR's recent files: a file noted in the system's list of recently used files, the list read (the latest first), a file taken out and the list cleared, with a query of what this platform can do, a KompozR library installing its own backends: freedesktop.org's recently-used.xbel on Linux (GTK's and KDE's, written as GLib does under a lock), SHAddToRecentDocs and the Recent folder on Windows, NSDocumentController's app list on macOS, the app's own list on Android"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (each call on a worker thread)
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
+# (a file's type as noted)
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.0" }
+# (its installer; the program's name; Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+# (Kotlin's syntax of its types; the environment's XDG_DATA_HOME)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+
+# Linux's list notes a file's type as GTK's apps do: the shared MIME database's.
+[target.'cfg(target_os = "linux")'.dependencies]
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.0", features = ["shared-mime-info"] }
+
+# Windows' backend: SHAddToRecentDocs, the Recent folder (SHGetKnownFolderPath), its shortcuts' targets (IShellLinkW,
+# IPersistFile through COM).
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell"]
+
+# macOS's backend: NSDocumentController's recent documents, on the main thread.
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3.1"
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", features = ["NSArray", "NSString", "NSURL"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSDocumentController"] }
