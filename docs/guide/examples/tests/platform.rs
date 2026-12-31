@@ -47,6 +47,7 @@ mod kotlin {
     kompoz_file!("kr/platform/datastore.kr");
     kompoz_file!("kr/platform/haptics.kr");
     kompoz_file!("kr/platform/audio_track.kr");
+    kompoz_file!("kr/platform/audio_devices.kr");
     kompoz_file!("kr/platform/qr.kr");
     kompoz_file!("kr/platform/notifications.kr");
     kompoz_file!("kr/platform/permissions.kr");
@@ -83,6 +84,8 @@ mod kotlin {
 
 #[path = "../rs/platform/archive.rs"]
 mod archive;
+#[path = "../rs/platform/audio_devices.rs"]
+mod audio_devices;
 #[path = "../rs/platform/audio_spectrum.rs"]
 mod audio_spectrum;
 #[path = "../rs/platform/audio_tags.rs"]
@@ -615,6 +618,50 @@ fn audio_track_kotlin() {
 }
 fn audio_track_rust() {
     phone_sound(audio_track::phone_sound, audio_track::beep);
+}
+
+/// A platform with a USB DAC beside the speaker (bit-perfect where `bit_perfect`), a track sent to it.
+fn on_dac(usb_dac: fn(&AudioManager) -> Option<AudioDeviceInfo>, play: fn(&AudioManager, &AudioTrack) -> bool) {
+    use kompoz::audio::FakeAudioDevices;
+    use kompoz::audio::device::{RecordingOutput, set_output_backend};
+    let speaker =
+        AudioDeviceInfo::output("speaker", "Speaker", AudioDeviceInfo::TYPE_BUILTIN_SPEAKER).with_default(true);
+    let dac = AudioDeviceInfo::output("usb-dac", "USB DAC", AudioDeviceInfo::TYPE_USB_DEVICE)
+        .with_sample_rates(vec![44_100, 96_000, 192_000])
+        .with_encodings(vec![AudioFormat::ENCODING_PCM_16BIT, AudioFormat::ENCODING_PCM_24BIT_PACKED]);
+    let rec = RecordingOutput::new();
+    set_output_backend(Some(std::sync::Arc::new(rec.clone())));
+    let mixed =
+        AudioManager::with_backend(std::sync::Arc::new(FakeAudioDevices::new(vec![speaker.clone(), dac.clone()])));
+    assert_eq!(usb_dac(&mixed), Some(dac.clone()));
+    let track = audio_track::phone_sound();
+    assert!(!play(&mixed, &track), "no bit-perfect playback there: mixed");
+    assert_eq!(track.preferred_device(), Some(dac.clone()));
+    let bit_perfect = AudioManager::with_backend(std::sync::Arc::new(
+        FakeAudioDevices::new(vec![speaker.clone(), dac.clone()]).with_features(&[
+            AudioOutputFeature::DeviceList,
+            AudioOutputFeature::DeviceSelection,
+            AudioOutputFeature::NativeSampleRate,
+            AudioOutputFeature::HighBitDepth,
+            AudioOutputFeature::BitPerfect,
+        ]),
+    ));
+    let media = AudioAttributesBuilder().set_usage(AudioAttributes::USAGE_MEDIA).build();
+    assert!(play(&bit_perfect, &track));
+    let preferred = bit_perfect.get_preferred_mixer_attributes(media, dac.clone()).expect("preferred");
+    assert!(preferred.is_bit_perfect());
+    assert!(bit_perfect.clear_preferred_mixer_attributes(media, dac));
+    let without = AudioManager::with_backend(std::sync::Arc::new(FakeAudioDevices::new(vec![speaker])));
+    assert_eq!(usb_dac(&without), None);
+    track.release();
+    set_output_backend(None);
+}
+
+fn audio_devices_kotlin() {
+    on_dac(|m| kotlin::usb_dac(m.clone()), |m, t| kotlin::play_on_dac(m.clone(), t.clone()));
+}
+fn audio_devices_rust() {
+    on_dac(audio_devices::usb_dac, audio_devices::play_on_dac);
 }
 
 // ---- QR codes -------------------------------------------------------------------------------------------------------
@@ -2776,6 +2823,8 @@ guide_examples::checks!(
     haptics_rust,
     audio_track_kotlin,
     audio_track_rust,
+    audio_devices_kotlin,
+    audio_devices_rust,
     qr_kotlin,
     qr_rust,
     notifications_kotlin,

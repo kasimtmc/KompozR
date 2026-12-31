@@ -3,8 +3,12 @@ kompoz-docs-index 1.1
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_audio
 doc	attributes		AudioAttributesBuilder	A builder of nothing set (Kotlin's `AudioAttributes.Builder()`).
+doc	devices	AudioDeviceCallback	new	A callback doing what `imp` does.
+sample	AudioDeviceCallbackSample	val manager = LocalAudioManager.current\nvar last by remember { mutableStateOf("Plug in headphones or a USB DAC") }\nDisposableEffect(manager) {\n    val callback = object : AudioDeviceCallback() {\n        override fun onAudioDevicesAdded(addedDevices: List<AudioDeviceInfo>) {\n            last = "Added: " + addedDevices.joinToString { it.productName }\n        }\n\n        override fun onAudioDevicesRemoved(removedDevices: List<AudioDeviceInfo>) {\n            last = "Removed: " + removedDevices.joinToString { it.productName }\n        }\n    }\n    manager.registerAudioDeviceCallback(callback)\n    onDispose { manager.unregisterAudioDeviceCallback(callback) }\n}\nText(last)
 doc	format		AudioFormatBuilder	A builder of nothing set (Kotlin's `AudioFormat.Builder()`).
+doc	devices		AudioMixerAttributesBuilder	A builder of `format`, mixing by default (Kotlin's `AudioMixerAttributes.Builder(String.format)`).
 doc	track		AudioTrackBuilder	A builder of nothing set (Kotlin's `AudioTrack.Builder()`): media's attributes, 16-bit stereo at the device's rate, the least buffer, streaming.
+doc	devices	AudioOutputFeature	BitPerfect	The samples played as they are, unchanged by any mixer (`AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT`).
 doc	format	AudioFormat	CHANNEL_INVALID	No channel mask said.
 doc	format	AudioFormat	CHANNEL_OUT_5POINT1	5.1: the quad's, the centre and the low frequencies.
 doc	format	AudioFormat	CHANNEL_OUT_7POINT1_SURROUND	7.1: 5.1's and the two sides.
@@ -13,6 +17,9 @@ doc	format	AudioFormat	CHANNEL_OUT_MONO	One channel.
 doc	format	AudioFormat	CHANNEL_OUT_QUAD	Four: front and back, left and right.
 doc	format	AudioFormat	CHANNEL_OUT_STEREO	Two channels, left and right.
 doc	format	AudioFormat	CHANNEL_OUT_SURROUND	Four: left, right, centre and back centre.
+doc	devices	AudioOutputFeature	DeviceChanges	Their changes told (`AudioDeviceCallback`): added, removed, the default changed.
+doc	devices	AudioOutputFeature	DeviceList	The outputs listed (`AudioManager.getDevices`).
+doc	devices	AudioOutputFeature	DeviceSelection	A track or a player sent to one of them (`AudioTrack.setPreferredDevice`).
 doc	format	AudioFormat	ENCODING_DEFAULT	The default encoding: 16-bit PCM.
 doc	format	AudioFormat	ENCODING_INVALID	No valid encoding.
 doc	format	AudioFormat	ENCODING_PCM_16BIT	Signed 16-bit PCM, little-endian (Kotlin's `ShortArray`, or two bytes each).
@@ -21,12 +28,25 @@ doc	format	AudioFormat	ENCODING_PCM_32BIT	Signed 32-bit PCM, little-endian.
 doc	format	AudioFormat	ENCODING_PCM_8BIT	Unsigned 8-bit PCM (128 the silence).
 doc	format	AudioFormat	ENCODING_PCM_FLOAT	32-bit float PCM, -1 to 1 (Kotlin's `FloatArray`, or four bytes each).
 doc	track	AudioTrack	ERROR_DEAD_OBJECT	The output went and no other could be opened.
+doc	devices	AudioOutputFeature	ExclusiveMode	The device the app's alone while it plays (WASAPI's exclusive mode, Core Audio's hog mode, AAudio's exclusive sharing).
 doc	attributes	AudioAttributes	FLAG_AUDIBILITY_ENFORCED	Heard whatever the volume (where the system allows it).
 doc	attributes	AudioAttributes	FLAG_HW_AV_SYNC	Kept in step with a video through the hardware (Android's; nothing elsewhere).
 doc	attributes	AudioAttributes	FLAG_LOW_LATENCY	Played with the least delay: as `AudioTrack`'s `PERFORMANCE_MODE_LOW_LATENCY`.
+doc	devices	FakeAudioDevices	new	`devices` listed, every feature but the device list's, selection's and changes' off.
+param	devices	listed, every feature but the device list's, selection's and changes' off
+doc	devices	AudioManager	GET_DEVICES_ALL	Both.
+doc	devices	AudioManager	GET_DEVICES_INPUTS	`getDevices`' flag: the inputs (none here: this library plays).
+doc	devices	AudioManager	GET_DEVICES_OUTPUTS	The outputs.
+doc	devices	AudioOutputFeature	HighBitDepth	24 and 32-bit samples given to the device as they are (a mixer attributes' encoding).
+doc	devices		LocalAudioManager	The device's sound outputs.
+sample	RememberAudioOutputDevicesSample	val devices by rememberAudioOutputDevices()\nval manager = LocalAudioManager.current\nvar chosen by remember { mutableStateOf<AudioDeviceInfo?>(null) }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (!manager.supports(AudioOutputFeature.DeviceSelection)) {\n        Text("This platform plays to its default output only")\n    }\n    for (device in devices) {\n        val usb = device.type == AudioDeviceInfo.TYPE_USB_DEVICE || device.type == AudioDeviceInfo.TYPE_USB_HEADSET\n        val name = device.productName + (if (device.isDefault) " (default)" else "") + (if (usb) " — USB" else "")\n        Row(verticalAlignment = Alignment.CenterVertically) {\n            RadioButton(selected = chosen == device, onClick = { chosen = device })\n            Text(name)\n        }\n    }\n    if (manager.supports(AudioOutputFeature.BitPerfect)) {\n        Text("Bit-perfect playback is available")\n    }\n}
+doc	devices	AudioMixerAttributes	MIXER_BEHAVIOR_BIT_PERFECT	The device plays the app's stream alone, as it is: no other sound, no volume, no resampling.
+doc	devices	AudioMixerAttributes	MIXER_BEHAVIOR_DEFAULT	The device mixes the app's sound with the others' (at the format's rate).
 doc	track	AudioTrack	MODE_STATIC	The data is written once and played from there (not supported: a builder of it fails).
 doc	track	AudioTrack	MODE_STREAM	The data is written as it plays.
+doc	devices	AudioOutputFeature	NativeSampleRate	The device run at the stream's own rate (not resampled): a mixer attributes' rate (`AudioManager.setPreferredMixerAttributes`).
 doc	track	AudioTrackError	NoOutput	No sound output could be opened, and why (no sound server, no device).
+doc	devices	AudioOutputFeature	OutputPicker	The platform's own output picker shown to the app's user (`AudioManager.selectAudioOutput`: the web's `selectAudioOutput`, where the browser has it).
 doc	track	AudioTrack	PERFORMANCE_MODE_LOW_LATENCY	The least delay (smaller device buffers).
 doc	track	AudioTrack	PERFORMANCE_MODE_NONE	The device's usual buffering.
 doc	track	AudioTrack	PERFORMANCE_MODE_POWER_SAVING	Larger device buffers, fewer wake-ups.
@@ -36,13 +56,31 @@ doc	format	AudioFormat	SAMPLE_RATE_UNSPECIFIED	No sample rate said (an `AudioTra
 doc	track	AudioTrack	STATE_INITIALIZED	Ready.
 doc	track	AudioTrack	STATE_NO_STATIC_DATA	A static track waiting for its data (never: no static tracks).
 doc	track	AudioTrack	STATE_UNINITIALIZED	Released.
+doc	devices	AudioDeviceInfo	TYPE_BLE_HEADSET	A Bluetooth LE Audio headset.
+doc	devices	AudioDeviceInfo	TYPE_BLE_SPEAKER	A Bluetooth LE Audio speaker.
+doc	devices	AudioDeviceInfo	TYPE_BLUETOOTH_A2DP	A Bluetooth device for media (A2DP: headphones, a speaker).
+doc	devices	AudioDeviceInfo	TYPE_BLUETOOTH_SCO	A Bluetooth device for calls (SCO).
+doc	devices	AudioDeviceInfo	TYPE_BUILTIN_EARPIECE	A phone's earpiece.
+doc	devices	AudioDeviceInfo	TYPE_BUILTIN_SPEAKER	The device's own speakers.
+doc	devices	AudioDeviceInfo	TYPE_HDMI	An HDMI output (a screen's speakers).
+doc	devices	AudioDeviceInfo	TYPE_IP	A device over the network (AirPlay, a network sink).
+doc	devices	AudioDeviceInfo	TYPE_LINE_ANALOG	An analog line out.
+doc	devices	AudioDeviceInfo	TYPE_LINE_DIGITAL	A digital line out (S/PDIF).
+doc	devices	AudioDeviceInfo	TYPE_REMOTE_SUBMIX	The system's own capture of what it plays (a monitor, a virtual device).
+doc	devices	AudioDeviceInfo	TYPE_USB_DEVICE	A USB audio device (a USB DAC, a USB sound card).
+doc	devices	AudioDeviceInfo	TYPE_USB_HEADSET	A USB headset.
+doc	devices	AudioDeviceInfo	TYPE_WIRED_HEADPHONES	Wired headphones.
+doc	devices	AudioDeviceInfo	TYPE_WIRED_HEADSET	A wired headset (headphones and a microphone).
 doc	attributes	AudioAttributes	USAGE_MEDIA	Music, a film's sound, a stream's.
 doc	attributes	AudioAttributes	USAGE_VOICE_COMMUNICATION	A call's voice.
 doc	attributes	AudioAttributes	USAGE_VOICE_COMMUNICATION_SIGNALLING	A call's tones.
 doc	track	AudioTrackError	UnsupportedOperation	A setting the track can't take (its format, buffer size, transfer mode), and why.
 doc	track	AudioTrack	WRITE_BLOCKING	A write waits until all of it is in the buffer.
 doc	track	AudioTrack	WRITE_NON_BLOCKING	A write takes what fits now.
+doc	devices	AudioDeviceInfo	address	The platform's name of it: PulseAudio's sink name, Windows' endpoint id, Core Audio's device UID, the web's device id; Android's address (a Bluetooth device's MAC, empty for most).
 doc	track	AudioTrack	audio_attributes	The attributes it was built with.
+doc	devices		audio_device_changes	What changed from `before` to `after` (two lists of the outputs).
+doc	devices		audio_devices_backend	The process's devices: a test's, else the platform's; none where there are none (the headless platform, a platform not started).
 doc	track	AudioTrack	audio_format	The encoding (`AudioFormat.ENCODING_*`).
 doc	track	AudioTrack	buffer_capacity_in_frames	The buffer's capacity in frames (the builder's size).
 doc	track	AudioTrack	buffer_size_in_frames	The buffer's size in frames (at most its capacity).
@@ -53,28 +91,67 @@ doc	format	AudioFormat	bytes_per_sample	The bytes of a sample of `encoding`; non
 doc	track	AudioTrack	channel_configuration	The channel mask (`AudioFormat.CHANNEL_OUT_*`).
 doc	format	AudioFormat	channel_count	The channels of a frame: the channel mask's, else the index mask's (0 where neither was set).
 doc	format	AudioFormat	channel_count_of_mask	The channels of an output channel mask (`CHANNEL_OUT_*`); 0 for an invalid one.
+doc	devices	AudioDeviceInfo	channel_counts	The channel counts it takes (empty: any).
 doc	format	AudioFormat	channel_index_mask	The channel index mask (a bit per channel by its index; 0: none set).
 doc	format	AudioFormat	channel_mask	The channel mask (`CHANNEL_OUT_*`), `CHANNEL_INVALID` where none was set.
+doc	devices	AudioManager	clear_preferred_mixer_attributes	The mixer attributes set for `attributes` on `device` cleared (the device mixes as the system does); whether there were any.
 doc	attributes	AudioAttributes	content_type	What it holds (`CONTENT_TYPE_*`).
+doc	devices		devices_for_usage	The devices a sound of `usage` plays to now (Android's routing; elsewhere the default output).
+doc	format		encode_samples	(stage 21) `samples` (-1 to 1) as `encoding`'s bytes (little-endian) into `out`, which holds as many samples of it: what a device given integers is written. A float of a 16 or 24-bit sample (`decodeBytes`', a decoder's) is that sample again, exactly: bit-perfect; 32-bit samples keep a float's 24 bits.
 doc	format	AudioFormat	encoding	The encoding (`ENCODING_*`).
+doc	devices	AudioDeviceInfo	encodings	The encodings it takes (`AudioFormat.ENCODING_*`; empty: any).
 doc	attributes	AudioAttributes	flags	Its flags (`FLAG_*`).
 doc	track	AudioTrack	flush	Drops what was written and not played (a paused or stopped track's; nothing while playing). The playback head starts again at 0.
+doc	devices	AudioMixerAttributes	format	The mixer's format.
 doc	track	AudioTrack	format	The format it plays (the device's rate where its format said none).
 doc	track	AudioTimestamp	frame_position	The frame heard, counted as the playback head is.
 doc	format	AudioFormat	frame_size_in_bytes	The bytes of a frame (a sample of each channel); 1 for an encoding that isn't PCM.
+doc	devices	AudioManager	get_audio_devices_for_attributes	The devices a sound of `attributes` plays to now (Android 13's): the default output on the desktops, Android's route of its usage.
+doc	devices	AudioManager	get_devices	The devices of `flags` (`GET_DEVICES_OUTPUTS`…): the outputs (inputs aren't listed), the default one first. Empty where the platform lists none (`supports``DeviceList`).
 doc	track	AudioTrack	get_min_buffer_size	The least buffer, in bytes, a streaming track of this format works with (two of the device's 10 ms periods); `ERROR_BAD_VALUE` for a format it can't play. `channelConfig` is a `CHANNEL_OUT_*` mask.
 param	channelConfig	is a `CHANNEL_OUT_*` mask
+doc	devices	AudioManager	get_preferred_mixer_attributes	The mixer attributes set for `attributes` on `device`, if any.
+doc	devices	AudioManager	get_supported_mixer_attributes	The mixer attributes `device` can be set to (`setPreferredMixerAttributes`): its rates with the encodings the platform gives it as they are, mixing and (where the platform has it) bit-perfect; empty where it can't run at another rate (Android before 14; Windows' shared mode is the endpoint's own: there, only bit-perfect's exclusive mode).
 doc	track	AudioTrack	get_timestamp	The frame being heard now and when (from the device's latency); false before anything played.
+doc	devices	AudioDeviceInfo	id	What tells it from the others while the process runs (Android's, the platform's own there; the process's elsewhere, the same for the same device).
+doc	devices	AudioMixerAttributes	is_bit_perfect	Whether it is bit-perfect.
+doc	devices	AudioDeviceInfo	is_default	(KompozR's) Whether it is the system's default output now (what a sound with no device chosen plays to): the desktop's default sink or endpoint; Android's media route.
+doc	devices	AudioDeviceChanges	is_empty	Whether nothing changed.
 doc	format	AudioFormat	is_encoding_linear_pcm	Whether `encoding` is linear PCM (one KompozR plays).
+doc	devices	AudioDeviceInfo	is_sink	Whether sound can be played to it (every device listed here: outputs).
+doc	devices	AudioDeviceInfo	is_source	Whether sound can be recorded from it (none listed here).
+doc	devices		listen_audio_devices	`listener` told the outputs' changes, from the platform's thread, until what this returns is dropped (what `AudioManager.registerAudioDeviceCallback` and the composables are made of; a thread of the app's own listens with it).
+param	listener	told the outputs' changes, from the platform's thread, until what this returns is dropped (what `AudioManager.registerAudioDeviceCallback` and the composables are made of; a thread of the app's own listens with it)
+doc	devices	AudioMixerAttributes	mixer_behavior	Its behaviour (`MIXER_BEHAVIOR_*`).
 doc	track	AudioTimestamp	nano_time	When it was heard, in the monotonic clock's nanoseconds (Kotlin's `System.nanoTime()`).
+doc	devices		on_audio_devices_added	Outputs came (headphones plugged in, a Bluetooth speaker connected, a USB DAC); as the callback is registered, every output there is (Android's first call).
+doc	devices		on_audio_devices_removed	Outputs went.
+doc	devices		on_default_audio_device_changed	(KompozR's) The system's default output changed (the user chose another in the desktop's settings, or the system moved to the headphones plugged in): what a sound with no device chosen plays to now; none where there is no output.
+doc	devices	AudioDeviceInfo	output	An output at `address` (the platform's name of it) called `productName`, of `type` (`TYPE_*`): what a backend lists (its id the process's for that address; Android's own: `withId`).
+doc	devices	AudioDeviceInfo	output_address	(KompozR's) The platform's name of where to open an output on it (`OutputConfig.device`): its address, or (Android, whose addresses are mostly empty) its id.
+doc	devices		output_devices	The outputs now, the default one marked (`AudioDeviceInfo.isDefault`).
+doc	track	AudioTrack	output_format	(stage 21) How its output plays (the rate the device runs at, what it is given, exclusive, bit-perfect): what a player shows as "bit-perfect, 96 kHz / 24-bit"; none while it has no output.
 doc	track	AudioTrack	pause	Stops playing, keeping what is written (played again from there by `play`).
 doc	track	AudioTrack	performance_mode	`PERFORMANCE_MODE_*`.
 doc	track	AudioTrack	play	Starts playing what is written (and what will be). Nothing once released.
 doc	track	AudioTrack	play_state	`PLAYSTATE_*`.
 doc	track	AudioTrack	playback_head_position	Frames presented since the track started, a flush or a stop (as Android's: a 32-bit count that wraps).
+doc	devices	FakeAudioDevices	preferences	The preferences it was told, in order: (usage, the device's id, the attributes; none: cleared).
+doc	track	AudioTrack	preferred_device	(stage 21) The device chosen (`setPreferredDevice`); none: the default.
+doc	devices	AudioDeviceInfo	product_name	Its name as the system shows it ("Built-in Audio Analog Stereo", "WH-1000XM4", "Speakers (USB DAC)").
+doc	devices	AudioManager	register_audio_device_callback	`callback` told the outputs' changes on the UI thread (the one this is called on, a host's: Android's main looper, its `Handler` left out) until it is unregistered; first, as Android does, every output there is (`onAudioDevicesAdded`). Registering it again does nothing. Off a host's thread nothing is told (the log says so: `listenAudioDevices` listens there).
+param	callback	told the outputs' changes on the UI thread (the one this is called on, a host's: Android's main looper, its `Handler` left out) until it is unregistered
 doc	track	AudioTrack	release	Closes the track's output: it plays nothing more, its writes fail (`ERROR_INVALID_OPERATION`), a write waiting returns. (Its last handle dropped does the same.)
+doc	devices		remember_audio_output_devices	The outputs as a state (`AudioManager.getDevices`' list, the default first), read again as they change, while the caller is composed: what a device picker shows.
+sample	RememberAudioOutputDevicesSample	val devices by rememberAudioOutputDevices()\nval manager = LocalAudioManager.current\nvar chosen by remember { mutableStateOf<AudioDeviceInfo?>(null) }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (!manager.supports(AudioOutputFeature.DeviceSelection)) {\n        Text("This platform plays to its default output only")\n    }\n    for (device in devices) {\n        val usb = device.type == AudioDeviceInfo.TYPE_USB_DEVICE || device.type == AudioDeviceInfo.TYPE_USB_HEADSET\n        val name = device.productName + (if (device.isDefault) " (default)" else "") + (if (usb) " — USB" else "")\n        Row(verticalAlignment = Alignment.CenterVertically) {\n            RadioButton(selected = chosen == device, onClick = { chosen = device })\n            Text(name)\n        }\n    }\n    if (manager.supports(AudioOutputFeature.BitPerfect)) {\n        Text("Bit-perfect playback is available")\n    }\n}
+doc	track	AudioTrack	routed_device	(stage 21) The device it plays to now (Android's `getRoutedDevice`): the chosen one where it opened there, else the system's default output; none where the platform lists no devices.
 doc	format	AudioFormat	sample_rate	The sample rate in Hz (`SAMPLE_RATE_UNSPECIFIED` where none was set).
+doc	devices	AudioDeviceInfo	sample_rates	The sample rates it takes, Hz (empty: any, the system converting).
+doc	devices		select_audio_output	The platform's own output picker shown (the device chosen is listed as the list is read again); whether the platform has one.
+doc	devices	AudioManager	select_audio_output	(KompozR's) The platform's own output picker shown to the app's user (the web's `selectAudioOutput`, in a gesture's handler: a click's), the device chosen then listed — with its name — as the list changes; whether the platform has one (`AudioOutputFeature.OutputPicker`).
+doc	devices	FakeAudioDevices	set	The outputs now, the watches told.
 doc	track	AudioTrackBuilder	set_audio_attributes	What the sound is (its role on the desktop, its usage on Android).
+doc	devices		set_audio_devices_backend	The process's devices: `backend` (a test's), none: the platform's again.
 doc	track	AudioTrackBuilder	set_audio_format	The samples' encoding, rate and channels.
 doc	track	AudioTrackBuilder	set_buffer_size_in_bytes	The buffer's size in bytes (whole frames): how much can be written ahead of what plays.
 doc	track	AudioTrack	set_buffer_size_in_frames	Sets how much of the buffer is used, in frames (less: less delay, sooner an underrun), at most its capacity and at least two of the device's 10 ms periods; the size now, or an `ERROR_*`.
@@ -83,7 +160,11 @@ doc	format	AudioFormatBuilder	set_channel_mask	The channels by their positions (
 doc	attributes	AudioAttributesBuilder	set_content_type	What it holds (`AudioAttributes.CONTENT_TYPE_*`).
 doc	format	AudioFormatBuilder	set_encoding	The encoding (`AudioFormat.ENCODING_*`; `ENCODING_DEFAULT` is 16-bit PCM).
 doc	attributes	AudioAttributesBuilder	set_flags	Its flags (`AudioAttributes.FLAG_*`), added to those set.
+doc	devices	AudioMixerAttributesBuilder	set_mixer_behavior	The behaviour (`AudioMixerAttributes.MIXER_BEHAVIOR_*`).
 doc	track	AudioTrackBuilder	set_performance_mode	`AudioTrack.PERFORMANCE_MODE_*`: how much the device buffers.
+doc	track	AudioTrack	set_preferred_device	(stage 21) Plays to `deviceInfo` from now on (Android's `setPreferredDevice`; none: the system's default again): the output opened on it at once. While it isn't there (unplugged) the track plays to the default output, and goes back to it as it comes back. False for a device that isn't an output.
+doc	devices		set_preferred_mixer_attributes	The platform told of the app's preference for `device` (`null`: cleared), as Android's own `setPreferredMixerAttributes`; whether it took it. KompozR's outputs follow the preference as they open.
+doc	devices	AudioManager	set_preferred_mixer_attributes	How `device` is to play the sound of `attributes` (only `USAGE_MEDIA`'s, as Android): its mixer at `mixerAttributes`' rate and encoding (not resampled), bit-perfect where they say so. Every output of that usage opened on that device after this follows it (a player's sound as its next item opens); whether it was taken (false for another usage, a platform that can't: `supports`).
 doc	format	AudioFormatBuilder	set_sample_rate	The sample rate in Hz.
 doc	track	AudioTrackBuilder	set_stream_name	(KompozR's) The stream's name on the desktop: PulseAudio's and PipeWire's `media.name`, Windows' session's display name (none: the app's name). Android and the web show none.
 doc	track	AudioTrackBuilder	set_transfer_mode	`AudioTrack.MODE_STREAM` (`MODE_STATIC` isn't supported: `build` fails).
@@ -92,13 +173,42 @@ doc	track	AudioTrack	set_volume	The gain the samples are played at, 0 to 1; `SUC
 doc	track	AudioTrack	state	`STATE_*`: initialized until released.
 doc	track	AudioTrack	stop	Stops: what was written plays out first (a playing track), or is dropped (a paused one). For a stop at once, `pause` then `flush`.
 doc	track	AudioTrack	stream_name	The stream's name on the desktop (empty: the app's).
+doc	devices		supported_mixer_attributes	The mixer attributes `device` can be set to (Android's own list; elsewhere those of its rates and encodings the platform can play to it unresampled).
+doc	devices		supports	Whether the platform can do `feature`.
+doc	devices	AudioManager	supports	(KompozR's) Whether the platform can do `feature` (what an app shows a device picker or a "bit-perfect" switch by).
 doc	track	AudioTrackBuilder	try_build	The track, its output opened (stopped, nothing written); why it can't be.
+doc	devices	AudioDeviceInfo	type	What kind of device it is (`TYPE_*`).
 doc	track	AudioTrack	underrun_count	How many times the buffer ran dry while playing (each time silence played until frames came again).
+doc	devices	AudioManager	unregister_audio_device_callback	`callback` told nothing more.
+param	callback	told nothing more
 doc	attributes	AudioAttributes	usage	What it is for (`USAGE_*`).
+doc	devices		watch	`changed` called whenever the outputs or the default one change, until what this returns is dropped; none where the platform tells no changes.
+param	changed	called whenever the outputs or the default one change, until what this returns is dropped
+doc	devices	FakeAudioDevices	watching	How many watch it now.
+doc	devices	AudioManager	with_backend	A manager of `backend`'s devices (a test's), not the process's.
+doc	devices	AudioDeviceInfo	with_channel_counts	It with the channel counts it takes.
+doc	devices	AudioDeviceInfo	with_default	It as the system's default output (or not).
+doc	devices	AudioDeviceInfo	with_encodings	It with the encodings it takes (`AudioFormat.ENCODING_*`).
+doc	devices	FakeAudioDevices	with_features	It with `features` (in place of the three it has).
+doc	devices	AudioDeviceInfo	with_id	It with the platform's own id (Android's `getId()`).
+doc	devices	AudioDeviceInfo	with_sample_rates	It with the rates it takes (Hz).
 doc	track	AudioTrack	write	Writes samples, waiting until all of them are in the buffer: bytes (`u8`) of the track's encoding (little-endian), 16-bit samples (`i16`: a `ENCODING_PCM_16BIT` track's) or floats from -1 to 1 (`f32`: a `ENCODING_PCM_FLOAT` track's), as Android's overloads of a `ByteArray`, a `ShortArray` and a `FloatArray`; `offsetInBytes` and `sizeInBytes` count them. What was written (in the same unit), or an `ERROR_*` (`ERROR_INVALID_OPERATION` for samples of another encoding than the track's).
 doc	track	AudioTrack	write_with_mode	Writes samples as `write`: all of them, waiting for room (`WRITE_BLOCKING`), or what fits now (`WRITE_NON_BLOCKING`); what was written, or an `ERROR_*`.
 type	attributes	AudioAttributes	What a sound is: its usage, its content and flags (Android's `android.media.AudioAttributes`). The desktop's stream follows them: PulseAudio's and PipeWire's `media.role`, Windows' stream category, AAudio's usage and content type on Android.
 type	attributes	AudioAttributesBuilder	Builds `AudioAttributes` (Android's `AudioAttributes.Builder`).
+type	devices	AudioDeviceCallback	A callback of the outputs' changes (Android's `android.media.AudioDeviceCallback`), registered with `AudioManager.registerAudioDeviceCallback`. A clone is the same callback (Kotlin's reference: what `unregisterAudioDeviceCallback` is given).
+type	devices	AudioDeviceCallbackImpl	What an `AudioDeviceCallback` does (Kotlin's open methods of the abstract class `AudioDeviceCallback`, a subclass's overrides): each runs on the UI thread as the outputs change. The Kotlin syntax's `object : AudioDeviceCallback() { override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) { … } }` is an `AudioDeviceCallback` of an implementation of it.
+type	devices	AudioDeviceChanges	What changed among the outputs at once: the devices added and removed, and the default one where it changed (`null`: there is none now).
+type	devices	AudioDeviceInfo	A sound device (Android's `android.media.AudioDeviceInfo`): an output here — the speakers, headphones, a Bluetooth speaker, a USB DAC, an HDMI screen —, its name as the system shows it, its kind (`type`: `TYPE_*`), its address (the platform's name of it: what a track or a player is sent to), and what it takes: its sample rates, channel counts and encodings (empty: any, converted by the system). Two are the same device when their `id`s are (Android's `equals`).
+type	devices	AudioDevicesChanged	What a backend calls as its devices change (from any thread): the list is read again, what changed told.
+type	devices	AudioDevicesListener	A listener of the outputs' changes (`listenAudioDevices`); dropped, it stops listening (the platform's watch stops with the last).
+type	devices	AudioDevicesWatch	A backend's watch of its devices: dropped, it stops.
+type	devices	AudioManager	The device's sound outputs (`LocalAudioManager`'s; Android's `AudioManager`, its devices' part): over the process's backend (`audioDevicesBackend`), or one given (`withBackend`).
+type	devices	AudioMixerAttributes	How a device plays the sound of a usage (Android 14's `android.media.AudioMixerAttributes`): the format its mixer runs at — its rate and encoding: a stream at that rate isn't resampled — and its behaviour (`MIXER_BEHAVIOR_BIT_PERFECT`: nothing but the app's stream, unchanged). Set with `AudioManager.setPreferredMixerAttributes`. KompozR's: a format of `SAMPLE_RATE_UNSPECIFIED` asks for each stream's own rate (a player's: each file's), and of `ENCODING_INVALID` each stream's own encoding.
+type	devices	AudioMixerAttributesBuilder	Builds an `AudioMixerAttributes` (Android's `AudioMixerAttributes.Builder`).
+type	devices	AudioOutputFeature	What a platform's sound output can do (`AudioManager.supports`): what an app shows its settings by.
+type	devices	FakeAudioDevices	Outputs a test sets (`set`), each change told to the watch, with the features it says (`withFeatures`); the mixer preferences it was told kept (`preferences`).
+type	devices	PlatformAudioDevices	A platform's sound devices (this library's backends; a test's `FakeAudioDevices`).
 type	format	AudioFormat	The encoding, sample rate and channels of PCM samples (Android's `android.media.AudioFormat`).
 type	format	AudioFormatBuilder	Builds an `AudioFormat` (Android's `AudioFormat.Builder`).
 type	track	AudioData	What `AudioTrack.write` takes (Android's `write` overloads): bytes of the track's encoding (`u8`), 16-bit samples (`i16`), floats (`f32`).

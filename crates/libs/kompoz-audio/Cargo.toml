@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-audio"
-description = "KompozR's sound output (Android's AudioTrack in streaming mode, AudioFormat, AudioAttributes: PCM played as it is written, from any thread), a KompozR library with each platform's output: PulseAudio or PipeWire through libpulse (loaded at run time) on Linux, WASAPI on Windows, Core Audio on macOS, AAudio on Android, an AudioContext on the web, a recorder headless"
+description = "KompozR's sound output (Android's AudioTrack in streaming mode, AudioFormat, AudioAttributes: PCM played as it is written, from any thread; AudioManager's output devices, their changes and Android 14's mixer attributes for hi-res and bit-perfect output), a KompozR library with each platform's output and devices: PulseAudio or PipeWire through libpulse (loaded at run time) on Linux, WASAPI on Windows, Core Audio on macOS, AAudio on Android, an AudioContext on the web, a recorder headless"
 version = "0.6.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -11,14 +11,15 @@ repository.workspace = true
 part = "library"
 core = "0.6.0"
 
-# (stage 21) Android's output devices, their changes and the preferred mixer attributes: KompozAudioDevices
-# (AudioManager, an AudioDeviceCallback), this crate's Gradle module; the sound itself is AAudio's, from Rust.
 [package.metadata.kompoz.android]
 module = "android"
 namespace = "dev.kompozr.audio"
 min-sdk = 29
 compile-sdk = 36
 maven = []
+
+# (stage 21) Android's output devices, their changes and the preferred mixer attributes: KompozAudioDevices
+# (AudioManager, an AudioDeviceCallback), this crate's Gradle module; the sound itself is AAudio's, from Rust.
 
 # (its JavaScript on the web: the AudioContexts the samples are scheduled on, a part of the page's glue loaded as the
 # library is linked)

@@ -1454,6 +1454,37 @@ CI's (API 34) runs it with the emulator job.
 - On the web `WRITE_BLOCKING` can't wait (the page has one thread): it takes what fits, as `WRITE_NON_BLOCKING`. The
   browser may start an `AudioContext` only after the user touched the page.
 - A volume (`setVolume`) is applied to the samples; the system's stream volume is the user's.
+- (stage 21) Output devices: tested on a private PipeWire (null sinks, the test's own server: listed, a sink added,
+  removed and made the default heard, a track moved to a chosen sink, the graph switched to a 96 kHz stream's rate),
+  Windows' listing under Wine (its endpoints over the same private server), and with `FakeAudioDevices`; macOS's,
+  Android's and the web's device code is compiled, not yet run on a real device, and no hi-res or bit-perfect output
+  has been heard on a real USB DAC yet.
+- Where each feature is (`AudioManager.supports`): the list, a device chosen and the changes everywhere a sound
+  server or browser has them (Linux needs libpulse and a server; the web needs `mediaDevices`); the device's rate
+  following the stream's on PipeWire (within `default.clock.allowed-rates`), Windows (exclusive mode), macOS (the
+  nominal rate) and Android 14 (mixer attributes); bit-perfect only on Windows (exclusive mode), macOS (hog mode and
+  an integer physical format) and Android 14 to a device that lists a bit-perfect mixer attribute (USB). PulseAudio
+  and PipeWire's pulse server always mix in floats: no exclusive or bit-perfect stream on Linux (PipeWire's own
+  exclusive nodes aren't reached through libpulse).
+- Bit-perfect means the stream's own samples at volume 1 with no effects: a 16 or 24-bit file's samples are exact
+  through KompozR's float render; 32-bit integer files lose their lowest 8 bits. A track's volume, a player's
+  equalizer, loudness or speed other than 1 change the samples.
+- Windows: an exclusive stream holds the endpoint (another app's sound waits, or the stream falls back to shared where
+  another app holds it); Media Foundation's player can't choose a device (`isAudioDeviceRouted` false: its sound
+  stays on the default; KompozR's own engine, playing what Media Foundation doesn't, can).
+- macOS: a nominal rate set changes the device for every app while the track plays (given back as it closes); hog
+  mode keeps other apps' sound off the device meanwhile.
+- Android: the default is the media route (`getAudioDevicesForAttributes`, Android 13; before it Android's routing
+  order is guessed: Bluetooth, USB, wired, HDMI, the speaker); mixer attributes need Android 14 (`supports` false
+  before), and a rate left to the stream is set as each track opens. The app's Gradle project includes
+  `:kompoz-audio` (what `cargo xtask new --android` writes).
+- Web: `setSinkId` on an AudioContext is Chromium's (Chrome, Edge 110 and later), on a media element Chromium's and
+  Firefox's (116 and later); Safari has neither (the sound stays on the default). Device names are empty until the
+  page may see them (a microphone's permission, or `selectAudioOutput`, Firefox's picker: `OutputPicker`). The kind of
+  device is guessed from its name. No hi-res, exclusive or bit-perfect output.
+- The device types are Android's; a desktop names fewer kinds (a USB headset is `TYPE_USB_DEVICE` where the system
+  doesn't say it has a microphone, a DisplayPort output is `TYPE_HDMI`). Input devices aren't listed (`GET_DEVICES_INPUTS`
+  gives none).
 
 ## QR codes and the camera
 

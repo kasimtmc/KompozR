@@ -3,8 +3,13 @@ kompoz-kotlin-index 1.3
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_audio
 item	AudioAttributes.Builder	AudioAttributesBuilder	Function	attributes			None	AudioAttributesBuilder	
+item	AudioDeviceCallback	new	Function	devices	AudioDeviceCallback		None	AudioDeviceCallback	
+param	imp	imp	impl AudioDeviceCallbackImpl	none		0
 item	AudioFormat.Builder	AudioFormatBuilder	Function	format			None	AudioFormatBuilder	
+item	AudioMixerAttributes.Builder	AudioMixerAttributesBuilder	Function	devices			None	AudioMixerAttributesBuilder	
+param	format	format	AudioFormat	none		0
 item	AudioTrack.Builder	AudioTrackBuilder	Function	track			None	AudioTrackBuilder	
+item	BitPerfect	BitPerfect	Variant	devices	AudioOutputFeature		None	AudioOutputFeature	
 item	CHANNEL_INVALID	CHANNEL_INVALID	Constant	format	AudioFormat		None	i32	
 item	CHANNEL_OUT_5POINT1	CHANNEL_OUT_5POINT1	Constant	format	AudioFormat		None	i32	
 item	CHANNEL_OUT_7POINT1_SURROUND	CHANNEL_OUT_7POINT1_SURROUND	Constant	format	AudioFormat		None	i32	
@@ -29,6 +34,9 @@ item	CONTENT_TYPE_MUSIC	CONTENT_TYPE_MUSIC	Constant	attributes	AudioAttributes		
 item	CONTENT_TYPE_SONIFICATION	CONTENT_TYPE_SONIFICATION	Constant	attributes	AudioAttributes		None	i32	
 item	CONTENT_TYPE_SPEECH	CONTENT_TYPE_SPEECH	Constant	attributes	AudioAttributes		None	i32	
 item	CONTENT_TYPE_UNKNOWN	CONTENT_TYPE_UNKNOWN	Constant	attributes	AudioAttributes		None	i32	
+item	DeviceChanges	DeviceChanges	Variant	devices	AudioOutputFeature		None	AudioOutputFeature	
+item	DeviceList	DeviceList	Variant	devices	AudioOutputFeature		None	AudioOutputFeature	
+item	DeviceSelection	DeviceSelection	Variant	devices	AudioOutputFeature		None	AudioOutputFeature	
 item	ENCODING_DEFAULT	ENCODING_DEFAULT	Constant	format	AudioFormat		None	i32	
 item	ENCODING_INVALID	ENCODING_INVALID	Constant	format	AudioFormat		None	i32	
 item	ENCODING_PCM_16BIT	ENCODING_PCM_16BIT	Constant	format	AudioFormat		None	i32	
@@ -40,13 +48,25 @@ item	ERROR	ERROR	Constant	track	AudioTrack		None	i32
 item	ERROR_BAD_VALUE	ERROR_BAD_VALUE	Constant	track	AudioTrack		None	i32	
 item	ERROR_DEAD_OBJECT	ERROR_DEAD_OBJECT	Constant	track	AudioTrack		None	i32	
 item	ERROR_INVALID_OPERATION	ERROR_INVALID_OPERATION	Constant	track	AudioTrack		None	i32	
+item	ExclusiveMode	ExclusiveMode	Variant	devices	AudioOutputFeature		None	AudioOutputFeature	
 item	FLAG_AUDIBILITY_ENFORCED	FLAG_AUDIBILITY_ENFORCED	Constant	attributes	AudioAttributes		None	i32	
 item	FLAG_HW_AV_SYNC	FLAG_HW_AV_SYNC	Constant	attributes	AudioAttributes		None	i32	
 item	FLAG_LOW_LATENCY	FLAG_LOW_LATENCY	Constant	attributes	AudioAttributes		None	i32	
+item	FakeAudioDevices	new	Function	devices	FakeAudioDevices		None	FakeAudioDevices	
+param	devices	devices	Vec<AudioDeviceInfo>	none		0
+item	GET_DEVICES_ALL	GET_DEVICES_ALL	Constant	devices	AudioManager		None	i32	
+item	GET_DEVICES_INPUTS	GET_DEVICES_INPUTS	Constant	devices	AudioManager		None	i32	
+item	GET_DEVICES_OUTPUTS	GET_DEVICES_OUTPUTS	Constant	devices	AudioManager		None	i32	
+item	HighBitDepth	HighBitDepth	Variant	devices	AudioOutputFeature		None	AudioOutputFeature	
+item	LocalAudioManager	LocalAudioManager	Value	devices			None	KompozitionLocal<AudioManager>	
+item	MIXER_BEHAVIOR_BIT_PERFECT	MIXER_BEHAVIOR_BIT_PERFECT	Constant	devices	AudioMixerAttributes		None	i32	
+item	MIXER_BEHAVIOR_DEFAULT	MIXER_BEHAVIOR_DEFAULT	Constant	devices	AudioMixerAttributes		None	i32	
 item	MODE_STATIC	MODE_STATIC	Constant	track	AudioTrack		None	i32	
 item	MODE_STREAM	MODE_STREAM	Constant	track	AudioTrack		None	i32	
+item	NativeSampleRate	NativeSampleRate	Variant	devices	AudioOutputFeature		None	AudioOutputFeature	
 item	NoOutput	NoOutput	Variant	track	AudioTrackError		None	AudioTrackError	
 param	0	0	String	none		0
+item	OutputPicker	OutputPicker	Variant	devices	AudioOutputFeature		None	AudioOutputFeature	
 item	PERFORMANCE_MODE_LOW_LATENCY	PERFORMANCE_MODE_LOW_LATENCY	Constant	track	AudioTrack		None	i32	
 item	PERFORMANCE_MODE_NONE	PERFORMANCE_MODE_NONE	Constant	track	AudioTrack		None	i32	
 item	PERFORMANCE_MODE_POWER_SAVING	PERFORMANCE_MODE_POWER_SAVING	Constant	track	AudioTrack		None	i32	
@@ -60,6 +80,35 @@ item	STATE_INITIALIZED	STATE_INITIALIZED	Constant	track	AudioTrack		None	i32
 item	STATE_NO_STATIC_DATA	STATE_NO_STATIC_DATA	Constant	track	AudioTrack		None	i32	
 item	STATE_UNINITIALIZED	STATE_UNINITIALIZED	Constant	track	AudioTrack		None	i32	
 item	SUCCESS	SUCCESS	Constant	track	AudioTrack		None	i32	
+item	TYPE_AUX_LINE	TYPE_AUX_LINE	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_BLE_BROADCAST	TYPE_BLE_BROADCAST	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_BLE_HEADSET	TYPE_BLE_HEADSET	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_BLE_SPEAKER	TYPE_BLE_SPEAKER	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_BLUETOOTH_A2DP	TYPE_BLUETOOTH_A2DP	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_BLUETOOTH_SCO	TYPE_BLUETOOTH_SCO	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_BUILTIN_EARPIECE	TYPE_BUILTIN_EARPIECE	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_BUILTIN_MIC	TYPE_BUILTIN_MIC	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_BUILTIN_SPEAKER	TYPE_BUILTIN_SPEAKER	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_BUILTIN_SPEAKER_SAFE	TYPE_BUILTIN_SPEAKER_SAFE	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_BUS	TYPE_BUS	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_DOCK	TYPE_DOCK	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_DOCK_ANALOG	TYPE_DOCK_ANALOG	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_FM	TYPE_FM	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_HDMI	TYPE_HDMI	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_HDMI_ARC	TYPE_HDMI_ARC	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_HDMI_EARC	TYPE_HDMI_EARC	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_HEARING_AID	TYPE_HEARING_AID	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_IP	TYPE_IP	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_LINE_ANALOG	TYPE_LINE_ANALOG	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_LINE_DIGITAL	TYPE_LINE_DIGITAL	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_REMOTE_SUBMIX	TYPE_REMOTE_SUBMIX	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_TELEPHONY	TYPE_TELEPHONY	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_UNKNOWN	TYPE_UNKNOWN	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_USB_ACCESSORY	TYPE_USB_ACCESSORY	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_USB_DEVICE	TYPE_USB_DEVICE	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_USB_HEADSET	TYPE_USB_HEADSET	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_WIRED_HEADPHONES	TYPE_WIRED_HEADPHONES	Constant	devices	AudioDeviceInfo		None	i32	
+item	TYPE_WIRED_HEADSET	TYPE_WIRED_HEADSET	Constant	devices	AudioDeviceInfo		None	i32	
 item	USAGE_ALARM	USAGE_ALARM	Constant	attributes	AudioAttributes		None	i32	
 item	USAGE_ASSISTANCE_ACCESSIBILITY	USAGE_ASSISTANCE_ACCESSIBILITY	Constant	attributes	AudioAttributes		None	i32	
 item	USAGE_ASSISTANCE_NAVIGATION_GUIDANCE	USAGE_ASSISTANCE_NAVIGATION_GUIDANCE	Constant	attributes	AudioAttributes		None	i32	
@@ -77,11 +126,18 @@ item	UnsupportedOperation	UnsupportedOperation	Variant	track	AudioTrackError		No
 param	0	0	String	none		0
 item	WRITE_BLOCKING	WRITE_BLOCKING	Constant	track	AudioTrack		None	i32	
 item	WRITE_NON_BLOCKING	WRITE_NON_BLOCKING	Constant	track	AudioTrack		None	i32	
+field	added	added	devices	AudioDeviceChanges	Vec<AudioDeviceInfo>
+item	address	address	Method	devices	AudioDeviceInfo		Ref	String	
 item	audioAttributes	audio_attributes	Method	track	AudioTrack		Ref	AudioAttributes	
+item	audioDeviceChanges	audio_device_changes	Function	devices			None	AudioDeviceChanges	
+param	before	before	&[AudioDeviceInfo]	none		0
+param	after	after	&[AudioDeviceInfo]	none		0
+item	audioDevicesBackend	audio_devices_backend	Function	devices			None	Option<Arc<dyn PlatformAudioDevices>>	
 item	audioFormat	audio_format	Method	track	AudioTrack		Ref	i32	
 item	bufferCapacityInFrames	buffer_capacity_in_frames	Method	track	AudioTrack		Ref	i32	
 item	bufferSizeInFrames	buffer_size_in_frames	Method	track	AudioTrack		Ref	i32	
 item	build	build	Method	attributes	AudioAttributesBuilder		Value	AudioAttributes	
+item	build	build	Method	devices	AudioMixerAttributesBuilder		Value	AudioMixerAttributes	
 item	build	build	Method	format	AudioFormatBuilder		Value	AudioFormat	
 item	build	build	Method	track	AudioTrackBuilder		Value	AudioTrack	
 item	bytesPerSample	bytes_per_sample	Function	format	AudioFormat		None	Option<i32>	
@@ -91,37 +147,98 @@ item	channelCount	channel_count	Method	format	AudioFormat		Ref	i32
 item	channelCount	channel_count	Method	track	AudioTrack		Ref	i32	
 item	channelCountOfMask	channel_count_of_mask	Function	format	AudioFormat		None	i32	
 param	mask	mask	i32	none		0
+item	channelCounts	channel_counts	Method	devices	AudioDeviceInfo		Ref	Vec<i32>	
 item	channelIndexMask	channel_index_mask	Method	format	AudioFormat		Ref	i32	
 item	channelMask	channel_mask	Method	format	AudioFormat		Ref	i32	
+item	clearPreferredMixerAttributes	clear_preferred_mixer_attributes	Method	devices	AudioManager		Ref	bool	
+param	attributes	attributes	AudioAttributes	none		0
+param	device	device	AudioDeviceInfo	none		0
 item	contentType	content_type	Method	attributes	AudioAttributes		Ref	i32	
+field	defaultChanged	default_changed	devices	AudioDeviceChanges	Option<Option<AudioDeviceInfo>>
+item	devicesForUsage	devices_for_usage	Method	devices		PlatformAudioDevices	Ref	Vec<AudioDeviceInfo>	
+param	usage	usage	i32	none		0
+item	encodeSamples	encode_samples	Function	format			None	()	
+param	samples	samples	&[f32]	none		0
+param	encoding	encoding	i32	none		0
+param	out	out	&mut [u8]	none		0
 item	encoding	encoding	Method	format	AudioFormat		Ref	i32	
+item	encodings	encodings	Method	devices	AudioDeviceInfo		Ref	Vec<i32>	
 item	flags	flags	Method	attributes	AudioAttributes		Ref	i32	
 item	flush	flush	Method	track	AudioTrack		Ref	()	
+item	format	format	Method	devices	AudioMixerAttributes		Ref	AudioFormat	
 item	format	format	Method	track	AudioTrack		Ref	AudioFormat	
 field	framePosition	frame_position	track	AudioTimestamp	i64
 item	frameSizeInBytes	frame_size_in_bytes	Method	format	AudioFormat		Ref	i32	
+item	getAudioDevicesForAttributes	get_audio_devices_for_attributes	Method	devices	AudioManager		Ref	Vec<AudioDeviceInfo>	
+param	attributes	attributes	AudioAttributes	none		0
+item	getDevices	get_devices	Method	devices	AudioManager		Ref	Vec<AudioDeviceInfo>	
+param	flags	flags	i32	none		0
 item	getMinBufferSize	get_min_buffer_size	Function	track	AudioTrack		None	i32	
 param	sample_rate_in_hz	sampleRateInHz	i32	none		0
 param	channel_config	channelConfig	i32	none		0
 param	audio_format	audioFormat	i32	none		0
+item	getPreferredMixerAttributes	get_preferred_mixer_attributes	Method	devices	AudioManager		Ref	Option<AudioMixerAttributes>	
+param	attributes	attributes	AudioAttributes	none		0
+param	device	device	AudioDeviceInfo	none		0
+item	getSupportedMixerAttributes	get_supported_mixer_attributes	Method	devices	AudioManager		Ref	Vec<AudioMixerAttributes>	
+param	device	device	AudioDeviceInfo	none		0
 item	getTimestamp	get_timestamp	Method	track	AudioTrack		Ref	bool	
 param	timestamp	timestamp	&mut AudioTimestamp	none		0
+item	id	id	Method	devices	AudioDeviceInfo		Ref	i32	
+item	isBitPerfect	is_bit_perfect	Method	devices	AudioMixerAttributes		Ref	bool	
+item	isDefault	is_default	Method	devices	AudioDeviceInfo		Ref	bool	
+item	isEmpty	is_empty	Method	devices	AudioDeviceChanges		Ref	bool	
 item	isEncodingLinearPcm	is_encoding_linear_pcm	Function	format	AudioFormat		None	bool	
 param	encoding	encoding	i32	none		0
+item	isSink	is_sink	Method	devices	AudioDeviceInfo		Ref	bool	
+item	isSource	is_source	Method	devices	AudioDeviceInfo		Ref	bool	
+item	listenAudioDevices	listen_audio_devices	Function	devices			None	AudioDevicesListener	
+param	listener	listener	impl Fn(&AudioDeviceChanges) + Send + Sync + 'static	none		0	Fn	1	&AudioDeviceChanges	()		0	0
+item	mixerBehavior	mixer_behavior	Method	devices	AudioMixerAttributes		Ref	i32	
 field	nanoTime	nano_time	track	AudioTimestamp	i64
 item	new	new	Function	attributes	AudioAttributesBuilder		None	AudioAttributesBuilder	
+item	new	new	Function	devices	AudioMixerAttributesBuilder		None	AudioMixerAttributesBuilder	
+param	format	format	AudioFormat	none		0
 item	new	new	Function	format	AudioFormatBuilder		None	AudioFormatBuilder	
 item	new	new	Function	track	AudioTrackBuilder		None	AudioTrackBuilder	
+item	onAudioDevicesAdded	on_audio_devices_added	Method	devices		AudioDeviceCallbackImpl	Ref	()	
+param	added_devices	addedDevices	Vec<AudioDeviceInfo>	none		0
+item	onAudioDevicesRemoved	on_audio_devices_removed	Method	devices		AudioDeviceCallbackImpl	Ref	()	
+param	removed_devices	removedDevices	Vec<AudioDeviceInfo>	none		0
+item	onDefaultAudioDeviceChanged	on_default_audio_device_changed	Method	devices		AudioDeviceCallbackImpl	Ref	()	
+param	device	device	Option<AudioDeviceInfo>	none		0
+item	output	output	Function	devices	AudioDeviceInfo		None	AudioDeviceInfo	
+param	address	address	&str	none		0
+param	product_name	productName	&str	none		0
+param	type	type	i32	none		0
+item	outputAddress	output_address	Method	devices	AudioDeviceInfo		Ref	String	
+item	outputDevices	output_devices	Method	devices		PlatformAudioDevices	Ref	Vec<AudioDeviceInfo>	
+item	outputFormat	output_format	Method	track	AudioTrack		Ref	Option<crate::device::OutputFormat>	
 item	pause	pause	Method	track	AudioTrack		Ref	()	
 item	performanceMode	performance_mode	Method	track	AudioTrack		Ref	i32	
 item	play	play	Method	track	AudioTrack		Ref	()	
 item	playState	play_state	Method	track	AudioTrack		Ref	i32	
 item	playbackHeadPosition	playback_head_position	Method	track	AudioTrack		Ref	i32	
+item	preferences	preferences	Method	devices	FakeAudioDevices		Ref	Vec<(i32, i32, Option<AudioMixerAttributes>)>	
+item	preferredDevice	preferred_device	Method	track	AudioTrack		Ref	Option<AudioDeviceInfo>	
+item	productName	product_name	Method	devices	AudioDeviceInfo		Ref	String	
+item	registerAudioDeviceCallback	register_audio_device_callback	Method	devices	AudioManager		Ref	()	
+param	callback	callback	AudioDeviceCallback	none		0
 item	release	release	Method	track	AudioTrack		Ref	()	
+item	rememberAudioOutputDevices	remember_audio_output_devices	Function	devices			None	State<Vec<AudioDeviceInfo>>	KOMPOZABLE
+field	removed	removed	devices	AudioDeviceChanges	Vec<AudioDeviceInfo>
+item	routedDevice	routed_device	Method	track	AudioTrack		Ref	Option<AudioDeviceInfo>	
 item	sampleRate	sample_rate	Method	format	AudioFormat		Ref	i32	
 item	sampleRate	sample_rate	Method	track	AudioTrack		Ref	i32	
+item	sampleRates	sample_rates	Method	devices	AudioDeviceInfo		Ref	Vec<i32>	
+item	selectAudioOutput	select_audio_output	Method	devices		PlatformAudioDevices	Ref	bool	
+item	selectAudioOutput	select_audio_output	Method	devices	AudioManager		Ref	bool	
+item	set	set	Method	devices	FakeAudioDevices		Ref	()	
+param	devices	devices	Vec<AudioDeviceInfo>	none		0
 item	setAudioAttributes	set_audio_attributes	Method	track	AudioTrackBuilder		Value	AudioTrackBuilder	
 param	attributes	attributes	AudioAttributes	none		0
+item	setAudioDevicesBackend	set_audio_devices_backend	Function	devices			None	()	
+param	backend	backend	Option<Arc<dyn PlatformAudioDevices>>	none		0
 item	setAudioFormat	set_audio_format	Method	track	AudioTrackBuilder		Value	AudioTrackBuilder	
 param	format	format	AudioFormat	none		0
 item	setBufferSizeInBytes	set_buffer_size_in_bytes	Method	track	AudioTrackBuilder		Value	AudioTrackBuilder	
@@ -138,8 +255,20 @@ item	setEncoding	set_encoding	Method	format	AudioFormatBuilder		Value	AudioForma
 param	encoding	encoding	i32	none		0
 item	setFlags	set_flags	Method	attributes	AudioAttributesBuilder		Value	AudioAttributesBuilder	
 param	flags	flags	i32	none		0
+item	setMixerBehavior	set_mixer_behavior	Method	devices	AudioMixerAttributesBuilder		Value	AudioMixerAttributesBuilder	
+param	mixer_behavior	mixerBehavior	i32	none		0
 item	setPerformanceMode	set_performance_mode	Method	track	AudioTrackBuilder		Value	AudioTrackBuilder	
 param	performance_mode	performanceMode	i32	none		0
+item	setPreferredDevice	set_preferred_device	Method	track	AudioTrack		Ref	bool	
+param	device_info	deviceInfo	Option<AudioDeviceInfo>	none		0
+item	setPreferredMixerAttributes	set_preferred_mixer_attributes	Method	devices		PlatformAudioDevices	Ref	bool	
+param	usage	usage	i32	none		0
+param	device	device	&AudioDeviceInfo	none		0
+param	mixer_attributes	mixerAttributes	Option<&AudioMixerAttributes>	none		0
+item	setPreferredMixerAttributes	set_preferred_mixer_attributes	Method	devices	AudioManager		Ref	bool	
+param	attributes	attributes	AudioAttributes	none		0
+param	device	device	AudioDeviceInfo	none		0
+param	mixer_attributes	mixerAttributes	AudioMixerAttributes	none		0
 item	setSampleRate	set_sample_rate	Method	format	AudioFormatBuilder		Value	AudioFormatBuilder	
 param	sample_rate	sampleRate	i32	none		0
 item	setStreamName	set_stream_name	Method	track	AudioTrackBuilder		Value	AudioTrackBuilder	
@@ -153,9 +282,35 @@ param	gain	gain	f32	none		0
 item	state	state	Method	track	AudioTrack		Ref	i32	
 item	stop	stop	Method	track	AudioTrack		Ref	()	
 item	streamName	stream_name	Method	track	AudioTrack		Ref	String	
+item	supportedMixerAttributes	supported_mixer_attributes	Method	devices		PlatformAudioDevices	Ref	Vec<AudioMixerAttributes>	
+param	device	device	&AudioDeviceInfo	none		0
+item	supports	supports	Method	devices		PlatformAudioDevices	Ref	bool	
+param	feature	feature	AudioOutputFeature	none		0
+item	supports	supports	Method	devices	AudioManager		Ref	bool	
+param	feature	feature	AudioOutputFeature	none		0
 item	tryBuild	try_build	Method	track	AudioTrackBuilder		Value	Result<AudioTrack, AudioTrackError>	
+item	type	type	Method	devices	AudioDeviceInfo		Ref	i32	
 item	underrunCount	underrun_count	Method	track	AudioTrack		Ref	i32	
+item	unregisterAudioDeviceCallback	unregister_audio_device_callback	Method	devices	AudioManager		Ref	()	
+param	callback	callback	AudioDeviceCallback	none		0
 item	usage	usage	Method	attributes	AudioAttributes		Ref	i32	
+item	watch	watch	Method	devices		PlatformAudioDevices	Ref	Option<Box<dyn AudioDevicesWatch>>	
+param	changed	changed	Arc<dyn Fn() + Send + Sync>	none		0	Fn	0	()		0	0
+item	watching	watching	Method	devices	FakeAudioDevices		Ref	usize	
+item	withBackend	with_backend	Function	devices	AudioManager		None	AudioManager	
+param	backend	backend	Arc<dyn PlatformAudioDevices>	none		0
+item	withChannelCounts	with_channel_counts	Method	devices	AudioDeviceInfo		Value	AudioDeviceInfo	
+param	channel_counts	channelCounts	Vec<i32>	none		0
+item	withDefault	with_default	Method	devices	AudioDeviceInfo		Value	AudioDeviceInfo	
+param	default	default	bool	none		0
+item	withEncodings	with_encodings	Method	devices	AudioDeviceInfo		Value	AudioDeviceInfo	
+param	encodings	encodings	Vec<i32>	none		0
+item	withFeatures	with_features	Method	devices	FakeAudioDevices		Value	FakeAudioDevices	
+param	features	features	&[AudioOutputFeature]	none		0
+item	withId	with_id	Method	devices	AudioDeviceInfo		Value	AudioDeviceInfo	
+param	id	id	i32	none		0
+item	withSampleRates	with_sample_rates	Method	devices	AudioDeviceInfo		Value	AudioDeviceInfo	
+param	sample_rates	sampleRates	Vec<i32>	none		0
 item	write	write	Method	track	AudioTrack		Ref	i32	
 param	audio_data	audioData	&[T]	none		0
 param	offset	offsetInBytes	i32	none		0
@@ -165,24 +320,53 @@ param	audio_data	audioData	&[T]	none		0
 param	offset	offsetInBytes	i32	none		0
 param	size	sizeInBytes	i32	none		0
 param	write_mode	writeMode	i32	none		0
+deref	AudioDeviceCallbackImpl	KtClassOf
+deref	ComposedListener	RememberObserver
+deref	FakeAudioDevices	PlatformAudioDevices
 type	AudioAttributes.Builder	AudioAttributesBuilder
 type	AudioFormat.Builder	AudioFormatBuilder
+type	AudioMixerAttributes.Builder	AudioMixerAttributesBuilder
+type	AudioOutputFeature	AudioOutputFeature
 type	AudioTrack.Builder	AudioTrackBuilder
 fn-bounds	track	AudioTrack	write	1	T	AudioData
 fn-bounds	track	AudioTrack	write_with_mode	1	T	AudioData
+alias	AudioDevicesChanged	Arc<dyn Fn() + Send + Sync>
+base	AudioDeviceCallback	AudioDeviceCallbackImpl	0	AudioDeviceCallback	0	0	0
+thread-safe	AudioDevicesWatch
+thread-safe	PlatformAudioDevices
 copy	AudioAttributes
 copy	AudioAttributesBuilder
 copy	AudioFormat
 copy	AudioFormatBuilder
+copy	AudioMixerAttributes
+copy	AudioMixerAttributesBuilder
+copy	AudioOutputFeature
 copy	AudioTimestamp
+supertraits-only	AudioDevicesWatch
 package	AudioAttributes
 package	AudioData
+package	AudioDeviceCallback
+package	AudioDeviceCallbackImpl
+package	AudioDeviceChanges
+package	AudioDeviceInfo
+package	AudioDevicesChanged
+package	AudioDevicesListener
+package	AudioDevicesWatch
 package	AudioFormat
+package	AudioManager
+package	AudioMixerAttributes
+package	AudioOutputFeature
 package	AudioTimestamp
 package	AudioTrack
 package	AudioTrackError
+package	FakeAudioDevices
+package	LocalAudioManager
+package	PlatformAudioDevices
 package	Sealed
+package	address
 package	audioAttributes
+package	audioDeviceChanges
+package	audioDevicesBackend
 package	audioFormat
 package	bufferCapacityInFrames
 package	bufferSizeInBytes
@@ -190,23 +374,57 @@ package	bufferSizeInFrames
 package	build
 package	channelConfiguration
 package	channelCount
+package	channelCounts
 package	channelIndexMask
 package	channelMask
+package	clearPreferredMixerAttributes
 package	contentType
+package	devicesForUsage
+package	encodeSamples
 package	encoding
+package	encodings
 package	flags
 package	flush
 package	format
 package	frameSizeInBytes
+package	getAudioDevicesForAttributes
+package	getDevices
+package	getPreferredMixerAttributes
+package	getSupportedMixerAttributes
 package	getTimestamp
+package	id
+package	isBitPerfect
+package	isDefault
+package	isEmpty
+package	isSink
+package	isSource
+package	listenAudioDevices
+package	mixerBehavior
+package	onAudioDevicesAdded
+package	onAudioDevicesRemoved
+package	onDefaultAudioDeviceChanged
+package	outputAddress
+package	outputDevices
+package	outputFormat
 package	pause
 package	performanceMode
 package	play
 package	playState
 package	playbackHeadPosition
+package	preferences
+package	preferredDevice
+package	preferredMixerAttributes
+package	productName
+package	registerAudioDeviceCallback
 package	release
+package	rememberAudioOutputDevices
+package	routedDevice
 package	sampleRate
+package	sampleRates
+package	selectAudioOutput
+package	set
 package	setAudioAttributes
+package	setAudioDevicesBackend
 package	setAudioFormat
 package	setBufferSizeInBytes
 package	setBufferSizeInFrames
@@ -215,7 +433,10 @@ package	setChannelMask
 package	setContentType
 package	setEncoding
 package	setFlags
+package	setMixerBehavior
 package	setPerformanceMode
+package	setPreferredDevice
+package	setPreferredMixerAttributes
 package	setSampleRate
 package	setStreamName
 package	setTransferMode
@@ -224,9 +445,32 @@ package	setVolume
 package	state
 package	stop
 package	streamName
+package	supportedMixerAttributes
+package	supports
 package	transferMode
 package	tryBuild
+package	type
 package	underrunCount
+package	unregisterAudioDeviceCallback
 package	usage
 package	volume
+package	watch
+package	watching
+package	withChannelCounts
+package	withDefault
+package	withEncodings
+package	withFeatures
+package	withId
+package	withSampleRates
 package	write
+outside	AudioDeviceChanges	
+outside	AudioDevicesChanged	
+outside	AudioDevicesListener	
+outside	AudioDevicesWatch	
+outside	FakeAudioDevices	
+outside	PlatformAudioDevices	
+outside	audio_device_changes	
+outside	audio_devices_backend	
+outside	encode_samples	
+outside	listen_audio_devices	
+outside	set_audio_devices_backend	

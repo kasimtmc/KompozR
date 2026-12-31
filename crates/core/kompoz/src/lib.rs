@@ -1111,6 +1111,13 @@ pub mod prelude {
         AudioAttributes, AudioAttributesBuilder, AudioData, AudioFormatBuilder, AudioTimestamp, AudioTrack,
         AudioTrackBuilder, AudioTrackError,
     };
+    // (stage 21: the output devices — Android's AudioManager, AudioDeviceInfo, AudioDeviceCallback,
+    // AudioMixerAttributes —, their changes and what each platform can do with them)
+    #[cfg(feature = "audio")]
+    pub use kompoz_audio::{
+        AudioDeviceCallback, AudioDeviceCallbackImpl, AudioDeviceInfo, AudioManager, AudioMixerAttributes,
+        AudioMixerAttributesBuilder, AudioOutputFeature, LocalAudioManager, remember_audio_output_devices,
+    };
     pub use kompoz_ui::platform::{
         LocalClipboard, LocalClipboardManager, LocalCursorBlinkEnabled, LocalDeepLinks, LocalDensity,
         LocalDynamicTonalPalette, LocalFocusManager, LocalFontFamilyResolver, LocalHapticFeedback, LocalImeController,

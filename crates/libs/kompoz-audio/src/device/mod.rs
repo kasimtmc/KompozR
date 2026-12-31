@@ -2,14 +2,14 @@
 //! it, on the device's own thread (or callback), and plays what it is given. What an [`AudioTrack`](crate::AudioTrack)
 //! plays through, and the media engine's sound (kompoz-media's own engine on Windows, macOS and the web) too.
 //!
-//! | Platform | Output |
-//! |---|---|
-//! | Linux | PulseAudio's (PipeWire's pulse server too): libpulse, loaded at run time, a stream of the threaded main loop whose write callback pulls (`media.name`, `media.role`) |
-//! | Windows | WASAPI: the default render endpoint's shared-mode stream, event-driven, on a thread of its own (its session's display name, its stream category) |
-//! | macOS | Core Audio's default output unit, its render callback pulling |
-//! | Android | AAudio (the NDK's): a stream whose data callback pulls (its usage and content type) |
-//! | web | an `AudioContext`, the samples scheduled on it as buffers one after another ([`OutputDevice::service`]) |
-//! | headless | a [`RecordingOutput`] as the headless platform starts (what was played is kept) |
+//! | Platform | Output | (stage 21) Its devices |
+//! |---|---|---|
+//! | Linux | PulseAudio's (PipeWire's pulse server too): libpulse, loaded at run time, a stream of the threaded main loop whose write callback pulls (`media.name`, `media.role`) | the sinks (their subscription); a sink by name; PipeWire's `node.rate` |
+//! | Windows | WASAPI: the default render endpoint's shared-mode stream, event-driven, on a thread of its own (its session's display name, its stream category) | the render endpoints (`IMMNotificationClient`); an endpoint by id; exclusive streams |
+//! | macOS | Core Audio's default output unit, its render callback pulling | the output devices (property listeners); a HAL unit on one; nominal rate, hog mode, physical format |
+//! | Android | AAudio (the NDK's): a stream whose data callback pulls (its usage and content type) | AudioManager's (KompozAudioDevices, `:kompoz-audio`); `setDeviceId`; integer streams, exclusive sharing; Android 14's mixer attributes |
+//! | web | an `AudioContext`, the samples scheduled on it as buffers one after another ([`OutputDevice::service`]) | `enumerateDevices` (`devicechange`); `setSinkId`; `selectAudioOutput` |
+//! | headless | a [`RecordingOutput`] as the headless platform starts (what was played is kept) | none ([`FakeAudioDevices`](crate::FakeAudioDevices) in tests) |
 //!
 //! A render never waits: it takes what it has (its lock with `try_lock`) and gives silence for the rest. Where to
 //! open (a test's [`RecordingOutput`], the headless platform's) is [`set_output_backend`]'s and

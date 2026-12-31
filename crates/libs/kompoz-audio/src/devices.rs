@@ -71,6 +71,14 @@ impl PartialEq for AudioDeviceInfo {
 
 impl Eq for AudioDeviceInfo {}
 
+/// (Kotlin's `toString()`: Android's is the object's; KompozR's says which device it is)
+impl kompoz_runtime::kt::KtToString for AudioDeviceInfo {
+    fn kt_write(&self, out: &mut String) {
+        use std::fmt::Write;
+        let _ = write!(out, "AudioDeviceInfo(id={}, productName={}, type={})", self.id, self.product_name, self.kind);
+    }
+}
+
 impl std::hash::Hash for AudioDeviceInfo {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.id.hash(state);

@@ -288,6 +288,7 @@ doc	types		default_android_engine	The engine `AndroidEngine.Auto` means now (`se
 doc	offline		default_downloads_dir	Where downloads are kept by default: `KOMPOZ_MEDIA_DOWNLOADS_DIR`, else the platform's data directory of the app (`$XDG_DATA_HOME/<app>` or `~/.local/share/<app>` on Linux, `~/Library/Application Support/<app>` on macOS, `%LOCALAPPDATA%\\<app>` on Windows), `media-downloads` in it (Nucleus's place).
 doc	export	SinkOutput	describe	What it is, for a log or an error ("out.mp4", "fragmented MP4 to out.mp4 and a stream").
 doc	state	MediaPlaybackState	detected_log_curve	(stage 17 V8) The camera log encoding the media's metadata says (its frames' transfer), as its last frame said; none for other video.
+doc	software_video::sound::output	SoundFeed	device	(stage 21) The output device the sound is to be heard on (its address; none: the default).
 doc	offline	FileDownloads	directory_of	Where `uri` is stored.
 doc	software_video::presenter		discard_us	(sound) How much of the end of the frame just given is padding to drop, in µs (Matroska's DiscardPadding).
 doc	audio	SilenceSkipper	discontinuity	The audio stops being continuous here (a flush): what follows starts a new run.
@@ -441,6 +442,7 @@ doc	types	AudioMode	interruption_mode	How this player meets other apps' audio.
 doc	audio	AudioEffects	is_active	Whether effects were asked for (the processing and the level run from then on).
 doc	audio	EffectsProcessor	is_active	Whether the next buffer is processed (effects asked for and a format known).
 doc	metadata	VideoMetadata	is_all_null	Whether nothing is known (every field none).
+doc	state	MediaPlaybackState	is_audio_device_routed	(KompozR's) Whether the session plays to the preferred device (false: none is preferred, or the engine can't choose one).
 doc	progressive	ProgressiveStream	is_closed	Whether it was closed (read no more of the connection).
 doc	probe	ProbedAudioTrack	is_default	Whether the media marks it as played unless another is chosen.
 doc	probe	ProbedSubtitleTrack	is_default	Whether the media marks it as shown unless another is chosen.
@@ -636,6 +638,7 @@ doc	state	MediaPlaybackState	position_ms	The position in milliseconds.
 doc	state	MediaPlaybackState	position_text	The position as a player writes it: `MM:SS`, or `HH:MM:SS` from an hour on.
 doc	software_video::presenter	WallClock	position_us	The time now, in µs.
 doc	software_video::sound::output	MediaClock	position_us	The time now, in µs.
+doc	state	MediaPlaybackState	preferred_audio_device	The output device preferred (`setPreferredAudioDevice`).
 doc	software_video::sound::player	SoundTiming	preroll_us	How long before a seek's target decoding starts (`SoundCodec.prerollUs`).
 doc	mp4	Emsg	presentation_time	Version 1: absolute, in `timescale`. Version 0: relative to its segment's start (`relative`).
 doc	types	TimedMetadata	presentation_time_ms	When it starts, in the media's timeline.
@@ -763,6 +766,7 @@ doc	software_video::sound::output	SoundFeed	set_channels	The channels of each fr
 doc	engine	VideoOutput	set_color_transform	(stage 17 V8) The colour transform applied to the decoder's frames from now on (log footage made viewable, a LUT: `ColorTransform`), the frame showing now converted again.
 doc	state	MediaPlaybackState	set_color_transform	(stage 17 V8) Converts the video's colours on every platform (the renderer's LUT stage): log footage made viewable (`ColorTransform.ToDisplay`: the curve said or the one detected from the media's metadata), a `.cube` LUT, or both; `ColorTransform.None`: as the video's colour tags say (log footage shown as log). This session and the next ones.
 doc	types		set_default_android_engine	The engine `AndroidEngine.Auto` means from now on, for the whole app (`Auto`: the one the app's Gradle project carries, ExoPlayer first).
+doc	software_video::sound::output	SoundFeed	set_device	Sets it (`device`): an opener's device on another is lost, opened again.
 doc	downloads		set_downloads_backend	Sets the platform's downloads (as it starts; a test's own).
 doc	audio	SilenceSkipper	set_enabled	Turns skipping on or off (what was seen is forgotten either way).
 doc	software_video::presenter	WallClock	set_end_us	Where it stops (the media's end); none: it runs on.
@@ -788,6 +792,9 @@ doc	engine		set_platform_playback_engine_factory	(stage 20) Sets the platform's 
 doc	engine		set_playback_engine_factory	Sets this thread's own engine maker, before the platform's (a test's engine, on its thread: the media states made there open through it, whatever the platform's); none: the platform's again.
 doc	state	MediaPlaybackState	set_playback_speed	Sets the rate, clamped to `MIN_PLAYBACK_SPEED`..`MAX_PLAYBACK_SPEED`.
 doc	state	MediaPlaybackState	set_playlist	Replaces the playlist with `items` and opens the one at `startIndex`, playing at once or paused at its start. Each item then follows the previous one at its end (see `repeatMode`, `shuffle`); the next one is prepared ahead, so the switch is near gapless.
+doc	engine		set_preferred_audio_device	(stage 21) The sound sent to `device` (none: the platform's default, followed as it changes); whether the engine plays there (an engine that can't choose: false, its sound on the default).
+doc	state	MediaPlaybackState	set_preferred_audio_device	(stage 21) The output device the sound is sent to (Media3's `setPreferredAudioDevice`; none: the platform's default, followed as it changes — the default). Kept across opens. A device that goes (unplugged) leaves the sound on the default until it is back. Where an engine can't choose a device (Windows' Media Foundation engine: docs/limits.md), the sound stays on the default: `isAudioDeviceRouted` says so.
+doc	software_video::sound::player	SoftwareSound	set_preferred_device	(stage 21) The output device to be heard on (its address; none: the default): the device is opened again on it (where the opener follows `SoundFeed.device`).
 doc	engine		set_preserves_pitch	Whether a rate other than 1 keeps the pitch (time-stretched) or shifts it with the speed.
 doc	engine		set_rate	Playback rate, clamped to the supported range already.
 doc	software_video::sound::output		set_running	Starts or stops taking samples (play / pause).

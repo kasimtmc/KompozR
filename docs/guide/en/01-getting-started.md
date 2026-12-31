@@ -108,7 +108,7 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `single-instance` | A single instance | |
 | `notifications` | The app's notifications and long jobs | |
 | `tray` | Desktop tray icons, their menus and notifications (Linux, Windows, macOS) | enables `notifications` |
-| `audio` | Sound played as it is written: Android's `AudioTrack`, `AudioFormat`, `AudioAttributes` | |
+| `audio` | Sound played as it is written: Android's `AudioTrack`, `AudioFormat`, `AudioAttributes`; the output devices (`AudioManager`, `AudioDeviceInfo`), hi-res and bit-perfect output | |
 | `wallpaper-color-scheme` | The wallpaper's colors, which Material 3's `wallpaperLightColorScheme` and `wallpaperDarkColorScheme` read (Android, Linux, Windows) | |
 | `pip` | Picture-in-picture: Android's system window, a desktop's small window, the browser's | |
 | `gles` | The OpenGL ES 3 / WebGL 2 GPU backend for old hardware and browsers without WebGPU (Linux, Android, the web) | |

@@ -5,6 +5,38 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Output devices: listed, chosen, their changes heard; hi-res and bit-perfect output (stage 21, s21-audiodev)
+
+- kompoz-audio: Android's `AudioManager` (`getDevices(GET_DEVICES_OUTPUTS)`, `registerAudioDeviceCallback` /
+  `unregisterAudioDeviceCallback` with an `AudioDeviceCallback` — `onAudioDevicesAdded`, `onAudioDevicesRemoved`,
+  KompozR's `onDefaultAudioDeviceChanged` —, `getAudioDevicesForAttributes`), `AudioDeviceInfo` (id, product name,
+  type, address, rates, channel counts, encodings, KompozR's `isDefault`), `LocalAudioManager`,
+  `rememberAudioOutputDevices()`, `listen_audio_devices`, `audio_device_changes`, `FakeAudioDevices` for tests.
+- A track's output: `AudioTrack.setPreferredDevice`, `getPreferredDevice`, `getRoutedDevice`, KompozR's
+  `output_format()` (the device's rate, the samples' encoding, exclusive, bit-perfect); `OutputConfig.device`,
+  `encoding`, `device_rate`, `exclusive`, `bit_perfect`; `encode_samples`.
+- Hi-res and bit-perfect output as Android 14 has it: `AudioMixerAttributes` (`MIXER_BEHAVIOR_DEFAULT`,
+  `MIXER_BEHAVIOR_BIT_PERFECT`, `AudioMixerAttributes.Builder`), `AudioManager.getSupportedMixerAttributes`,
+  `setPreferredMixerAttributes`, `getPreferredMixerAttributes`, `clearPreferredMixerAttributes` (a rate left
+  unspecified: each stream's own). The availability query `AudioManager.supports(AudioOutputFeature)`: `DeviceList`,
+  `DeviceSelection`, `DeviceChanges`, `NativeSampleRate`, `HighBitDepth`, `ExclusiveMode`, `BitPerfect`,
+  `OutputPicker` (and `selectAudioOutput`, the web's picker).
+- Each platform: Linux's sinks and their changes (PulseAudio's subscription, PipeWire's pulse server), a stream on a
+  sink by name, PipeWire's `node.rate` asked for; Windows' render endpoints and `IMMNotificationClient`, an endpoint
+  by id, exclusive (bit-perfect) streams of 16, 24 or 32-bit integers; macOS's devices and their property listeners,
+  a HAL output unit on a chosen device, its nominal rate, hog mode and integer physical format; Android's devices
+  (KompozAudioDevices, the new `:kompoz-audio` Gradle module), AAudio's `setDeviceId`, 16/24/32-bit and float
+  streams, exclusive sharing, Android 14's mixer attributes; the web's `enumerateDevices`, `devicechange`,
+  `AudioContext.setSinkId` and `selectAudioOutput`.
+- The media players: `MediaPlaybackState.setPreferredAudioDevice` / `preferredAudioDevice` (Media3's names) and
+  KompozR's `isAudioDeviceRouted`, `AudioPlayer`'s too: KompozR's own engine, GStreamer (its own `pulsesink`, moved),
+  AVPlayer (`audioOutputDeviceUniqueID`), Android's MediaCodec engine (AAudio's device), ExoPlayer
+  (`setPreferredAudioDevice`), the web's media element and context (`setSinkId`); Windows' Media Foundation player
+  can't (a limit). `PlaybackSession::set_preferred_audio_device`; `SoundFeed::device`, `SoftwareSound::set_preferred_device`.
+- Tests: the unit tests with `FakeAudioDevices`, `tests/audio_devices.rs` on a private PipeWire (`KOMPOZ_PRIVATE_PULSE=1`:
+  listed, watched, a track moved to a sink, the graph at a 96 kHz stream's rate), the player contract's device test;
+  the guide's "Output devices and hi-res output" (en, tr) and the limits.
+
 ### The desktop's file manager, "open terminal here", "set as wallpaper", the device kept awake (stage 21, s21-shell)
 
 - Four new libraries, each its own feature of the umbrella and each with an availability query:

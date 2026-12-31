@@ -78,6 +78,11 @@ mod animation_graphics {
     kompoz_file!("../../libs/kompoz-animation-graphics/samples/animated_vectors.kr");
 }
 
+mod audio {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-audio/samples/audio_devices.kr");
+}
+
 mod audio_player {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-audio-player/samples/audio_player.kr");

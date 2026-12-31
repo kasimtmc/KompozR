@@ -3,9 +3,28 @@
 //! Kotlin text (`modes.joinToString()`, `listOf(mode).toString()`, `"$mode"`) —, and the names of its
 //! types Kotlin names otherwise than Rust, what a value's `::class` names (`kt::KtRenamed`).
 
+const _: () = {
+    use crate::devices::AudioOutputFeature;
+    impl ::kompoz_runtime::kt::KtToString for AudioOutputFeature {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::DeviceList => "DeviceList",
+                Self::DeviceSelection => "DeviceSelection",
+                Self::DeviceChanges => "DeviceChanges",
+                Self::NativeSampleRate => "NativeSampleRate",
+                Self::HighBitDepth => "HighBitDepth",
+                Self::ExclusiveMode => "ExclusiveMode",
+                Self::BitPerfect => "BitPerfect",
+                Self::OutputPicker => "OutputPicker",
+            });
+        }
+    }
+};
+
 // The crate's types Kotlin names otherwise than Rust: what a value's `::class` names.
 ::kompoz_runtime::kt_renamed!(
     "AudioAttributesBuilder" => "AudioAttributes.Builder",
     "AudioFormatBuilder" => "AudioFormat.Builder",
+    "AudioMixerAttributesBuilder" => "AudioMixerAttributes.Builder",
     "AudioTrackBuilder" => "AudioTrack.Builder",
 );

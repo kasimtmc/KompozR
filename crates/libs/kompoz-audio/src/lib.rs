@@ -34,8 +34,15 @@
 //!   Audio's output unit on macOS, AAudio on Android, an `AudioContext` on the web, a [`device::RecordingOutput`] on
 //!   the headless platform and in tests.
 //!
+//! - (stage 21) The output devices, as Android names them: [`AudioManager`] ([`get_devices`](AudioManager::get_devices),
+//!   [`register_audio_device_callback`](AudioManager::register_audio_device_callback) with an
+//!   [`AudioDeviceCallback`]), [`AudioDeviceInfo`], [`remember_audio_output_devices`], [`LocalAudioManager`]; a
+//!   track sent to one ([`AudioTrack::set_preferred_device`]); hi-res and bit-perfect output by Android 14's
+//!   [`AudioMixerAttributes`] ([`AudioManager::set_preferred_mixer_attributes`]); what each platform can do
+//!   ([`AudioManager::supports`], [`AudioOutputFeature`]).
+//!
 //! What isn't there: `MODE_STATIC` (a builder of it fails), Android's `ByteBuffer` writes, loop points, markers and
-//! listeners. See docs/limits.md.
+//! listeners; input devices. See docs/limits.md.
 //!
 //! (stage 20 U2) A KompozR library: the umbrella `kompoz` links it (`kompoz::audio`, its names in the prelude); an app
 //! on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_audio);` (only for the headless
