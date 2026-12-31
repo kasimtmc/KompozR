@@ -933,11 +933,12 @@ pub mod prelude {
         remember_multiple_permissions_state, remember_permission_state,
     };
     // (stage 19: the storage volumes, Android's StorageManager's, and their changes; stage 20 WP4: the KompozR library
-    // kompoz-storage-volumes)
+    // kompoz-storage-volumes; stage 21: their mount, unmount, eject and unlock)
     #[cfg(feature = "storage-volumes")]
     pub use kompoz_storage_volumes::{
-        LocalStorageManager, StorageManager, StorageVolume, StorageVolumeChange, StorageVolumeChangeHandler,
-        StorageVolumeKind, StorageVolumeState, remember_storage_volumes,
+        LocalStorageManager, StorageManager, StorageVolume, StorageVolumeAction, StorageVolumeChange,
+        StorageVolumeChangeHandler, StorageVolumeError, StorageVolumeKind, StorageVolumeProcess, StorageVolumeState,
+        remember_storage_volumes,
     };
     // (stage 21: "open with", the KompozR library kompoz-open-with)
     #[cfg(feature = "open-with")]

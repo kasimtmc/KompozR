@@ -1101,11 +1101,11 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 #### kompoz-storage-volumes
 
-*KompozR's storage volumes (StorageManager: the internal storage, SD cards, USB drives, a desktop's disks and network shares, and their changes), a KompozR library installing its own backends: the mount table on Linux, the logical drives on Windows, the mounted volumes on macOS, StorageManager's volumes on Android*
+*KompozR's storage volumes (StorageManager: the internal storage, SD cards, USB drives, a desktop's disks and network shares, their changes, and their mount, unmount, eject and unlock), a KompozR library installing its own backends: the mount table and UDisks2 on Linux, the logical drives and the eject of removable ones on Windows, the volumes and DiskArbitration on macOS, StorageManager's volumes on Android*
 
 - Rust `kompoz::storage_volumes` (ayrıca `kompoz::ui::storage_volumes`) · Kotlin `dev.kompozr.storage.volumes`
 - **Karşılığı:** yok, KompozR'ın kendi
-- **`kompoz::prelude` içinde:** şu adlar: `LocalStorageManager`, `StorageManager`, `StorageVolume`, `StorageVolumeChange`, `StorageVolumeChangeHandler`, `StorageVolumeKind`, `StorageVolumeState`, `remember_storage_volumes`
+- **`kompoz::prelude` içinde:** şu adlar: `LocalStorageManager`, `StorageManager`, `StorageVolume`, `StorageVolumeAction`, `StorageVolumeChange`, `StorageVolumeChangeHandler`, `StorageVolumeError`, `StorageVolumeKind`, `StorageVolumeProcess`, `StorageVolumeState`, `remember_storage_volumes`
 - **Android:** Gradle modülü `:kompoz-storage-volumes` (`android/`); ad alanı `dev.kompozr.storage.volumes`; en düşük SDK 29; derlendiği SDK 36
 
 ### `open-with`

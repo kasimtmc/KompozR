@@ -163,6 +163,7 @@ fn volume(id: &str, description: &str, primary: bool, removable: bool) -> Storag
         file_system: "vfat".into(),
         total_bytes: 64_000,
         free_bytes: 16_000,
+        actions: Vec::new(),
     }
 }
 

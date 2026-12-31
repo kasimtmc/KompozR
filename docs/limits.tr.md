@@ -1592,11 +1592,19 @@ Android telefon).
   okunur, sistem (soruyorsa) kullanıldıkça sorar. macOS'un Tam Disk Erişimi TCC veritabanı açılmaya çalışılarak okunur
   (korumalı alandaki bir uygulamaya hayır denir). `openAppSettings` platformda böyle bir sayfa varsa kameranın gizlilik
   ayarlarını açar, yoksa bir şey yapmaz.
-- Depolama birimleri: Linux yalnızca bağlı olanları listeler (bir kullanıcının hangi bağlamaları gördüğü için GIO'nun
-  kuralları; udisks'in bildiği bağlı olmayan bir sürücü listelenmez), bağlamaz ve çıkarmaz. Windows harfi olan
-  sürücüleri listeler (bir klasöre bağlı birimler listelenmez); bir ağ sürücüsünün boyutları paylaşımınkidir. macOS:
-  gizli birimler dışarıda kalır. Web'de birim yok (`isAvailable` yanlış). Hiçbir platform KompozR üzerinden birim
-  çıkarmaz.
+- Depolama birimleri: Linux bağlamaları bir kullanıcının hangilerini gördüğüne dair GIO'nun kurallarıyla, UDisks2
+  üzerinden de onun bildiği bağlı olmayan sürücüleri ve şifreli birimleri listeler; UDisks2 yoksa (bir kapsayıcı,
+  asgari bir sistem) yalnızca bağlamalar listelenir ve hiçbir şey bağlanmaz, ayrılmaz, çıkarılmaz, kilidi açılmaz.
+  Linux'ta bir ağ paylaşımı ayrılmaz (UDisks2 yalnızca blok aygıtlarını bağlar). Meşgul bir birimin süreçleri,
+  `/proc`'un uygulamaya okuttuğu, kullanıcının süreçleridir (başka bir kullanıcınınkiler adlandırılmaz). Windows harfi
+  olan sürücüleri listeler (bir klasöre bağlı birimler listelenmez); bir ağ sürücüsünün boyutları paylaşımınkidir;
+  her birimi kendisi bağlar (bağlama yok, BitLocker kilidi açma yok), yalnızca çıkarılabilir sürücüleri ayırır ve
+  çıkarır (bir USB sabit diskin ayrılan birimi bir sonraki kullanımda yeniden bağlanır) ve bir sürücüyü meşgul tutan
+  süreci, çıkarmanın vetosunun adlandırdığı program dışında söylemez (pid'i söylenmez). macOS: gizli birimler dışarıda
+  kalır; şifreli bir APFS biriminin kilidi açılmaz; bağlı olmayan diskler DiskArbitration'dan listelenir ama gelip
+  gitmeleri yalnızca NSWorkspace'in bağlamaları söylediği kadar söylenir. Web'de birim yok (`isAvailable` yanlış);
+  Android kendi birimlerini kendisi bağlar (orada hiçbir işlem desteklenmez). Windows ve macOS işlemleri burada
+  hedefleri için derlenir ama henüz gerçek bir bilgisayarda ya da Mac'te denenmedi.
 - Masaüstünde açılır pencereler ve iletişim kutuları penceresinin katmanlarıdır (kendi pencereleri değil): onların
   `LocalWindowInfo`'su pencereninkidir.
 

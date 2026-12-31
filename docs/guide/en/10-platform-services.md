@@ -2130,6 +2130,123 @@ pub fn BackupTargets() {
 
 On Android these are StorageManager's volumes (a card or a USB drive's path needs all files access to be read by path), told again by its `StorageVolumeCallback` on Android 11 and later (the media broadcasts before). On Linux they are the mounts a file manager shows (GIO's rules: the root, what is mounted under `/media`, `/run/media`, `/mnt` and the home folder, removable media and network shares), followed through `/proc/self/mountinfo`; on Windows the drives with letters, followed by `WM_DEVICECHANGE`; on macOS NSFileManager's mounted volumes, followed by NSWorkspace's notifications. The web has none (`isAvailable()` is false). See [what KompozR doesn't do](../../limits.md).
 
+### Mounting, unmounting and ejecting
+
+A file manager does more than list them: `storage.mount(volume)` mounts a volume (giving where its files are now),
+`unmount(volume)` unmounts it and leaves the drive in, `eject(volume)` makes its drive safe to take out ("safely
+remove": every volume on the drive unmounted, an encrypted one locked, then the medium ejected or the drive powered
+off), and `unlock(volume, passphrase)` opens a `Locked` (encrypted) volume with the passphrase the app asked the
+user for, giving the volume it opens, to mount next. Each suspends until it is done (the system may ask the user to
+authenticate meanwhile) and gives a `Result` whose error says why it failed: `StorageVolumeError.Busy` (with the
+processes keeping it so, where the platform can tell: a `StorageVolumeProcess`'s `pid`, `name` and `commandLine`),
+`NotAuthorized`, `Cancelled` (the prompt dismissed), `NotSupported`, `Locked`, `WrongPassphrase`, `NotFound` or
+`Failed`. What can be done to a volume now is its `actions` (`volume.can(StorageVolumeAction.Eject)`: nothing for
+the system's own volumes); what the platform can do at all, `storage.supports(StorageVolumeAction.Mount)`.
+
+<!-- example: kr/platform/storage_drives.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.storage.volumes.*
+import dev.kompozr.ui.*
+
+// A file manager's drives: each one something can be done to, with the buttons its state offers. An eject is "safely
+// remove" (every volume on the drive unmounted first); a busy drive says who keeps it so.
+@Kompozable
+fun Drives() {
+    val volumes by rememberStorageVolumes()
+    val storage = LocalStorageManager.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    Column {
+        for (volume in volumes.filter { it.actions.isNotEmpty() }) {
+            Text(volume.description)
+            if (volume.can(StorageVolumeAction.Mount)) {
+                Button(onClick = {
+                    scope.launch {
+                        val mounted = storage.mount(volume)
+                        status = if (mounted.isSuccess) "Mounted at ${mounted.getOrThrow()}" else "Not mounted: ${mounted.exceptionOrNull()}"
+                    }
+                }) { Text("Mount") }
+            }
+            if (volume.can(StorageVolumeAction.Eject)) {
+                Button(onClick = {
+                    scope.launch {
+                        val ejected = storage.eject(volume)
+                        status = if (ejected.isSuccess) "Safe to remove" else "Not ejected: ${ejected.exceptionOrNull()}"
+                    }
+                }) { Text("Eject") }
+            }
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/storage_drives.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's drives: each one something can be done to, with the buttons its state offers. An eject is "safely
+// remove" (every volume on the drive unmounted first); a busy drive says who keeps it so.
+#[kompozable]
+pub fn Drives() {
+    let volumes = remember_storage_volumes();
+    let storage = LocalStorageManager.current();
+    let scope = remember_coroutine_scope();
+    let mut status = remember(mutable_state_of(String::new()));
+    Column(
+        content = {
+            for volume in volumes.get().into_iter().filter(|v| !v.actions.is_empty()) {
+                Text(volume.description.clone());
+                if volume.can(StorageVolumeAction::Mount) {
+                    Button(
+                        on_click = {
+                            let (storage, volume) = (storage.clone(), volume.clone());
+                            scope.launch({
+                                status = match storage.mount(&volume).await {
+                                    Ok(directory) => format!("Mounted at {directory}"),
+                                    Err(e) => format!("Not mounted: {e}"),
+                                };
+                            });
+                        },
+                        content = { Text("Mount") },
+                    );
+                }
+                if volume.can(StorageVolumeAction::Eject) {
+                    Button(
+                        on_click = {
+                            let (storage, volume) = (storage.clone(), volume.clone());
+                            scope.launch({
+                                status = match storage.eject(&volume).await {
+                                    Ok(()) => "Safe to remove".to_string(),
+                                    Err(e) => format!("Not ejected: {e}"),
+                                };
+                            });
+                        },
+                        content = { Text("Eject") },
+                    );
+                }
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Linux does it through UDisks2 on the system bus (as GNOME's and KDE's file managers do): the drives plugged in and not
+mounted and the encrypted volumes locked are listed too (`Unmounted`, `Locked`), polkit asks the user where the
+system's policy wants it, and a busy volume's processes are the user's own that have files open under it. Windows
+mounts every volume itself: a removable drive's volume is unmounted as Explorer's "Eject" does it (its medium
+ejected) and its drive ejected as "Safely Remove Hardware" does; nothing is mounted or unlocked. macOS unmounts and
+ejects as the Finder does (NSFileManager: the process that keeps a volume busy named) and mounts the disks
+DiskArbitration has that aren't mounted; an encrypted volume isn't unlocked. Android mounts its volumes itself:
+`supports` is false for every action there, as on the web.
+
 ## Answering a broadcast while on screen
 
 Another app may ask yours something while yours is on screen, by an ordered broadcast it expects answered there and then: a sharing app asking a file manager for the files selected, say. The `kompoz-broadcast` library (feature `broadcast`) has Android's receivers as Compose code registers them: `object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) { … } }` registered with `ContextCompat.registerReceiver(context, receiver, IntentFilter(action), permission, null, ContextCompat.RECEIVER_EXPORTED)` (or `context.registerReceiver(receiver, filter, flags)`) inside a `LifecycleResumeEffect`, unregistered in its `onPauseOrDispose { context.unregisterReceiver(receiver) }`, with `LocalContext.current` the context. In `onReceive` the receiver reads the `Intent` (`action`, `getStringExtra`, `getStringArrayListExtra`, `extras` …) and sets the result as Android's receivers do: `resultCode = Activity.RESULT_OK`, `resultData`, `setResultExtras(bundleOf(key to value, …))`, `getResultExtras(true)`, `setResult(code, data, extras)`, `abortBroadcast()`. An `IntentFilter` has its actions, categories, data schemes and `priority`; the permission given is the one a sender must hold to reach the receiver.

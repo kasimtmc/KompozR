@@ -1,0 +1,40 @@
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.storage.volumes.*
+import dev.kompozr.ui.*
+
+// A file manager's drives: each one something can be done to, with the buttons its state offers. An eject is "safely
+// remove" (every volume on the drive unmounted first); a busy drive says who keeps it so.
+@Kompozable
+fun Drives() {
+    val volumes by rememberStorageVolumes()
+    val storage = LocalStorageManager.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    Column {
+        for (volume in volumes.filter { it.actions.isNotEmpty() }) {
+            Text(volume.description)
+            if (volume.can(StorageVolumeAction.Mount)) {
+                Button(onClick = {
+                    scope.launch {
+                        val mounted = storage.mount(volume)
+                        status = if (mounted.isSuccess) "Mounted at ${mounted.getOrThrow()}" else "Not mounted: ${mounted.exceptionOrNull()}"
+                    }
+                }) { Text("Mount") }
+            }
+            if (volume.can(StorageVolumeAction.Eject)) {
+                Button(onClick = {
+                    scope.launch {
+                        val ejected = storage.eject(volume)
+                        status = if (ejected.isSuccess) "Safe to remove" else "Not ejected: ${ejected.exceptionOrNull()}"
+                    }
+                }) { Text("Eject") }
+            }
+        }
+        Text(status)
+    }
+}

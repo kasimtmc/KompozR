@@ -25,6 +25,7 @@ guide-examples/getting_started kompozable CopyGreeting r docs/guide/examples/rs/
 guide-examples/state kompozable Counter - docs/guide/examples/rs/state/counter.rs
 guide-examples/tools kompozable CountsPreview r docs/guide/examples/rs/tools/preview.rs
 guide-examples/platform kompozable DrawnWith - docs/guide/examples/rs/platform/gpu_backend.rs
+guide-examples/platform kompozable Drives - docs/guide/examples/rs/platform/storage_drives.rs
 guide-examples/graphics_animation kompozable ExpandingCard - docs/guide/examples/rs/graphics_animation/expand.rs
 guide-examples/platform kompozable FileActions r docs/guide/examples/rs/platform/context_menu.rs
 guide-examples/platform kompozable FileRow r docs/guide/examples/rs/platform/file_types.rs

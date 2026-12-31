@@ -57,6 +57,7 @@ pub fn decode(bytes: &[u8]) -> Vec<StorageVolume> {
                 file_system: String::new(),
                 total_bytes: number(f[7]),
                 free_bytes: number(f[8]),
+                actions: Vec::new(),
             }
         })
         .collect();
