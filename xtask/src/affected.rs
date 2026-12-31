@@ -269,6 +269,8 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-scaling", &[Macos, Android, Web]),
     ("kompoz-secrets", &[Linux, Windows, Macos, Android, Web]),
+    // (stage 21: no Linux backend — Linux has no share sheet —, the rest of the crate the same on every host)
+    ("kompoz-share", &[Windows, Macos, Android]),
     ("kompoz-single-instance", &[Linux, Windows, Macos]),
     ("kompoz-storage-volumes", &[Linux, Windows, Macos, Android]),
     ("kompoz-test", &[Web]),
@@ -373,6 +375,7 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
     "kompoz-open-with",
+    "kompoz-share",
     "kompoz-broadcast",
     "kompoz-authentication",
     "kompoz-haptics",

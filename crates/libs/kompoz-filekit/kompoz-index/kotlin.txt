@@ -15,6 +15,7 @@ param	0	0	PlatformFile	none		0
 item	FileKit.download	download	Function	filekit	FileKit		None	()	
 param	bytes	bytes	&[u8]	none		0
 param	file_name	fileName	&str	none		0
+item	FileKit.isMediaScannerAvailable	is_media_scanner_available	Function	filekit	FileKit		None	bool	
 item	FileKit.openDirectoryPicker	open_directory_picker	Function	filekit	FileKit		None	Option<PlatformFile>	SUSPEND
 param	directory	directory	Option<PlatformFile>	kotlin	null	0
 param	dialog_settings	dialogSettings	FileKitDialogSettings	kotlin	FileKitDialogSettings.createDefault()	0
@@ -34,6 +35,8 @@ param	default_extension	defaultExtension	Option<String>	kotlin	null	0
 param	allowed_extensions	allowedExtensions	Vec<String>	kotlin	emptyList()	0
 param	directory	directory	Option<PlatformFile>	kotlin	null	0
 param	dialog_settings	dialogSettings	FileKitDialogSettings	kotlin	FileKitDialogSettings.createDefault()	0
+item	FileKit.scanFiles	scan_files	Function	filekit	FileKit		None	Vec<Option<String>>	SUSPEND
+param	files	files	Vec<PlatformFile>	none		0
 item	FileKitDialogSettings	FileKitDialogSettings	Function	mode			None	FileKitDialogSettings	NAMED
 param	title	title	Option<String>	rust	None	0
 param	mac_os	macOs	FileKitMacOSSettings	rust	FileKitMacOSSettings::default()	0
@@ -79,8 +82,12 @@ item	cause	cause	Method	mode	FileKitPickerStateFailed		Ref	FileKitDialogExceptio
 field	children	children	platform_file	ContentFiles	Arc<dyn Fn(&str) -> Vec<(String, String)> + Send + Sync>
 item	chosen	chosen	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
 param	files	files	Vec<String>	none		0
+field	copy	copy	platform_file	ContentFiles	Arc<dyn Fn(&str, &str) -> Option<String> + Send + Sync>
 item	copyTo	copy_to	Method	platform_file	PlatformFile		Ref	()	
 param	target	target	&PlatformFile	none		0
+item	copyTo	copy_to_with_progress	Method	platform_file	PlatformFile		Ref	PlatformFile	SUSPEND
+param	target	destination	&PlatformFile	none		0
+param	on_progress	onProgress	impl FnMut(i64, i64)	none		0	FnMut	2	i64	i64	()		0	0
 field	create	create	platform_file	ContentFiles	Arc<dyn Fn(&str, &str, bool) -> Option<String> + Send + Sync>
 item	createDirectories	create_directories	Method	platform_file	PlatformFile		Ref	()	
 field	defaultExtension	default_extension	file_dialog	FileDialogRequest	Option<String>
@@ -98,6 +105,7 @@ item	extension	extension	Method	platform_file	PlatformFile		Ref	String
 field	extensions	extensions	file_dialog	FileKitType	Vec<String>
 item	failed	failed	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
 param	error	error	impl Into<String>	none		0
+item	file	file	Method	platform_file	PlatformFileSink		Ref	&PlatformFile	
 item	fileDialogs	file_dialogs	Function	dialog			None	Option<Rc<dyn FileDialogs>>	
 item	filePickerLauncher	file_picker_launcher	Function	launcher			None	PickerResultLauncher	KOMPOZABLE
 param	type	type	FileKitType	none		0
@@ -132,6 +140,12 @@ field	maxItems	max_items	mode	FileKitModeMultipleWithState	Option<i32>
 item	message	message	Method	mode	FileKitDialogException		Ref	Option<String>	
 field	mimeType	mime_type	platform_file	ContentFileInfo	String
 item	mimeType	mime_type	Method	platform_file	PlatformFile		Ref	Option<String>	
+field	moveTo	move_to	platform_file	ContentFiles	Arc<dyn Fn(&str, &str) -> Option<String> + Send + Sync>
+item	moveTo	move_to	Method	platform_file	PlatformFile		Ref	PlatformFile	SUSPEND
+param	target	destination	&PlatformFile	none		0
+item	moveTo	move_to_with_progress	Method	platform_file	PlatformFile		Ref	PlatformFile	SUSPEND
+param	target	destination	&PlatformFile	none		0
+param	on_progress	onProgress	impl FnMut(i64, i64)	none		0	FnMut	2	i64	i64	()		0	0
 field	multiple	multiple	file_dialog	FileDialogRequest	bool
 item	multiple	multiple	Method	mode		PickerMode	Ref	Option<Option<i32>>	
 field	name	name	platform_file	ContentFileInfo	String
@@ -141,6 +155,8 @@ item	new	new	Function	mode	FileKitDialogException		None	FileKitDialogException
 param	message	message	impl Into<String>	none		0
 item	new	new	Function	platform_file	PlatformFile		None	PlatformFile	
 param	path	path	impl Into<String>	none		0
+field	open	open	platform_file	ContentFiles	Arc<dyn Fn(&str, &str) -> Option<fs::File> + Send + Sync>
+field	parent	parent	platform_file	ContentFiles	Arc<dyn Fn(&str) -> Option<String> + Send + Sync>
 item	parent	parent	Method	platform_file	PlatformFile		Ref	Option<PlatformFile>	
 item	path	path	Method	platform_file	PlatformFile		Ref	String	
 item	pathStr	path_str	Method	platform_file	PlatformFile		Ref	&str	
@@ -196,6 +212,9 @@ param	dialog_settings	dialogSettings	FileKitDialogSettings	rust	FileKitDialogSet
 param	on_error	onError	Option<Rc<dyn Fn(&FileKitDialogException)>>	rust	None	0	Fn	1	&FileKitDialogException	()		0	0
 param	on_result	onResult	impl Fn(Option<PlatformFile>) + 'static	none		0	Fn	1	Option<PlatformFile>	()		0	0
 field	remove	remove	platform_file	ContentFiles	Arc<dyn Fn(&str) -> bool + Send + Sync>
+field	rename	rename	platform_file	ContentFiles	Arc<dyn Fn(&str, &str) -> Option<String> + Send + Sync>
+item	rename	rename	Method	platform_file	PlatformFile		Ref	PlatformFile	SUSPEND
+param	new_name	newName	impl Into<String>	none		0
 item	resolve	resolve	Method	platform_file	PlatformFile		Ref	PlatformFile	
 param	relative	relative	&str	none		0
 field	resolvesAliases	resolves_aliases	file_dialog	FileKitMacOSSettings	Option<bool>
@@ -207,12 +226,17 @@ item	setDownload	set_download	Function	filekit			None	()
 param	download	download	Option<fn(&[u8], &str)>	none		0	Fn	2	&[u8]	&str	()		0	0
 item	setFileDialogs	set_file_dialogs	Function	dialog			None	()	
 param	dialogs	dialogs	Option<Rc<dyn FileDialogs>>	none		0
+item	setMediaScanner	set_media_scanner	Function	platform_file			None	()	
+param	scanner	scanner	Option<Arc<dyn Fn(&[String]) -> Vec<Option<String>> + Send + Sync>>	none		0	Fn	1	&[String]	Vec<Option<String>>		0	0
 item	show	show	Method	dialog		FileDialogs	Ref	()	
 param	platform	platform	&dyn PlatformCallbacks	none		0
 param	request	request	&FileDialogRequest	none		0
 param	done	done	Box<dyn FnOnce(FileDialogResult) + Send>	none		0	FnOnce	1	FileDialogResult	()		0	0
+item	sink	sink	Method	platform_file	PlatformFile		Ref	PlatformFileSink	
+param	append	append	bool	kotlin	false	0
 field	size	size	platform_file	ContentFileInfo	i64
 item	size	size	Method	platform_file	PlatformFile		Ref	i64	
+item	source	source	Method	platform_file	PlatformFile		Ref	PlatformFileSource	
 field	suggestedName	suggested_name	file_dialog	FileDialogRequest	String
 field	title	title	file_dialog	FileDialogRequest	Option<String>
 field	title	title	mode	FileKitDialogSettings	Option<String>
@@ -259,6 +283,7 @@ fn-bounds	file_dialog	FileKitType	File	1	S	Into<String>
 fn-bounds	launcher		file_picker_launcher	2	M	PickerMode<Result = R>	R	
 fn-bounds	filekit	FileKit	pick_files	1	M	SuspendPickerMode
 alias	FileDialogDone	Box<dyn FnOnce(FileDialogResult) + Send>
+alias	MediaScanner	Arc<dyn Fn(&[String]) -> Vec<Option<String>> + Send + Sync>
 copy	FileDialogKind
 copy	FileKit
 copy	FileKitMode
@@ -285,10 +310,13 @@ package	FileKitMode
 package	FileKitPickerState
 package	FileKitType
 package	FileKitTypeKind
+package	MediaScanner
 package	PickerMode
 package	PickerResultLauncher
 package	PlatformFile
 package	PlatformFileArgs
+package	PlatformFileSink
+package	PlatformFileSource
 package	SaverResultLauncher
 package	Source
 package	SuspendPickerMode
@@ -303,6 +331,7 @@ package	delete
 package	deliver
 package	exists
 package	extension
+package	file
 package	fileDialogs
 package	filePickerLauncher
 package	intoSource
@@ -315,6 +344,7 @@ package	launch
 package	list
 package	message
 package	mimeType
+package	moveTo
 package	multiple
 package	name
 package	nameWithoutExtension
@@ -329,14 +359,18 @@ package	readString
 package	rememberDirectoryPickerLauncher
 package	rememberFilePickerLauncher
 package	rememberFileSaverLauncher
+package	rename
 package	resolve
 package	result
 package	saveName
 package	setContentFiles
 package	setDownload
 package	setFileDialogs
+package	setMediaScanner
 package	show
+package	sink
 package	size
+package	source
 package	titleOr
 package	total
 package	write
@@ -349,8 +383,11 @@ outside	FileDialogRequest	file_dialog
 outside	FileDialogResult	file_dialog
 outside	FileDialogs	
 outside	FileKitTypeKind	file_dialog
+outside	MediaScanner	
 outside	PickerMode	
 outside	PlatformFileArgs	
+outside	PlatformFileSink	
+outside	PlatformFileSource	
 outside	Source	
 outside	SuspendPickerMode	
 outside	WriteSource	
@@ -359,5 +396,6 @@ outside	is_content_uri
 outside	set_content_files	
 outside	set_download	
 outside	set_file_dialogs	
+outside	set_media_scanner	
 module	FileKitMacOSSettings	file_dialog
 module	FileKitType	file_dialog

@@ -13,8 +13,10 @@
 * super PlatformDialogs - FileDialogs
 * super PlatformFile - WriteSource
 * super SuspendPickerMode - PickerMode
+* method-lambdas copy_to_with_progress 2/1:on_progress:f2 crates/libs/kompoz-filekit/src/platform_file.rs PlatformFile
 * kompozable file_picker_launcher rrrrrr crates/libs/kompoz-filekit/src/launcher.rs
 * lambdas file_picker_launcher 6/5:on_result:F1 crates/libs/kompoz-filekit/src/launcher.rs
+* method-lambdas move_to_with_progress 2/1:on_progress:f2 crates/libs/kompoz-filekit/src/platform_file.rs PlatformFile
 * kompozable remember_directory_picker_launcher dddr crates/libs/kompoz-filekit/src/launcher.rs
 * lambdas remember_directory_picker_launcher 4/3:on_result:F1 crates/libs/kompoz-filekit/src/launcher.rs
 * kompozable remember_file_launcher r crates/libs/kompoz-filekit/src/launcher.rs

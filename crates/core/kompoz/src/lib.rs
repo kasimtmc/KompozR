@@ -329,6 +329,9 @@ pub use kompoz_storage_volumes as storage_volumes;
 // (stage 21: "open with")
 #[cfg(feature = "open-with")]
 pub use kompoz_open_with as open_with;
+// (stage 21: sharing)
+#[cfg(feature = "share")]
+pub use kompoz_share as share;
 // (Android's broadcast receivers)
 #[cfg(feature = "broadcast")]
 pub use kompoz_broadcast as broadcast;
@@ -424,6 +427,8 @@ kompoz_platform::link_libraries!(kompoz_folder_watch);
 kompoz_platform::link_libraries!(kompoz_storage_volumes);
 #[cfg(feature = "open-with")]
 kompoz_platform::link_libraries!(kompoz_open_with);
+#[cfg(feature = "share")]
+kompoz_platform::link_libraries!(kompoz_share);
 #[cfg(feature = "broadcast")]
 kompoz_platform::link_libraries!(kompoz_broadcast);
 #[cfg(feature = "authentication")]
@@ -946,6 +951,9 @@ pub mod prelude {
         AppIcon, AppInfo, OpenWithError, OpenWithFeature, apps_for, apps_for_mime_type, choose_app_for,
         is_open_with_available, mime_type_of, open_with, set_default_app,
     };
+    // (stage 21: sharing, the KompozR library kompoz-share)
+    #[cfg(feature = "share")]
+    pub use kompoz_share::{ShareError, ShareItem, is_share_available, share, share_files, share_text};
     // (stage 20: Android's broadcast receivers, an ordered broadcast answered while the screen is resumed)
     #[cfg(feature = "broadcast")]
     pub use kompoz_broadcast::{

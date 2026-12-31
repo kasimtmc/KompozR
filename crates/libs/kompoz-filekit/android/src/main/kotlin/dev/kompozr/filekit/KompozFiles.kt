@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +15,8 @@ import android.util.Log
 import android.webkit.MimeTypeMap
 import dev.kompozr.KompozRuntime
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The system's file dialogs for KompozR's FileKit launchers (kompoz-filekit), and the
@@ -325,6 +328,127 @@ class KompozFiles : Activity() {
                 Log.w("kompoz", "can't keep the access to $uri: $e")
                 "$e"
             }
+        }
+
+        // ---- (stage 21) streams, the provider's renames, copies and moves, the media scanner -----------------------
+
+        /**
+         * It opened by its file descriptor — mode `r`, `wt` (from empty) or `wa` (after what it holds) —, what native
+         * code reads or writes as a file without all of it in memory: the descriptor detached from its
+         * ParcelFileDescriptor (native code closes it); -1 if it can't be opened.
+         */
+        @JvmStatic
+        fun open(uri: String, mode: String): Int {
+            val r = resolver() ?: return -1
+            val u = Uri.parse(uri)
+            return try {
+                val pfd = try {
+                    r.openFileDescriptor(u, mode)
+                } catch (e: IllegalArgumentException) {
+                    if (mode == "wt") r.openFileDescriptor(u, "w") else throw e // (providers without truncation)
+                } catch (e: UnsupportedOperationException) {
+                    if (mode == "wt") r.openFileDescriptor(u, "w") else throw e
+                }
+                pfd?.detachFd() ?: -1
+            } catch (e: Exception) {
+                Log.w("kompoz", "can't open $uri ($mode): $e")
+                -1
+            }
+        }
+
+        /** A document's flags (`Document.COLUMN_FLAGS`: what its provider does with it); none if not told. */
+        private fun flags(u: Uri): Int = try {
+            resolver()?.query(u, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else 0
+            } ?: 0
+        } catch (e: Exception) {
+            0
+        }
+
+        /** Whether `u` is a document whose provider does what `flag` says (`FLAG_SUPPORTS_RENAME`, …). */
+        private fun supports(u: Uri, flag: Int): Boolean {
+            val c = context ?: return false
+            return DocumentsContract.isDocumentUri(c, u) && (flags(u) and flag) != 0
+        }
+
+        /** It renamed by its provider (`renameDocument`): its URI now; null where the provider doesn't rename it. */
+        @JvmStatic
+        fun rename(uri: String, name: String): String? {
+            val u = Uri.parse(uri)
+            if (!supports(u, DocumentsContract.Document.FLAG_SUPPORTS_RENAME)) return null
+            return try {
+                resolver()?.let { DocumentsContract.renameDocument(it, u, name) }?.toString()
+            } catch (e: Exception) {
+                Log.w("kompoz", "can't rename $uri: $e")
+                null
+            }
+        }
+
+        /** It copied by its provider into `folder` (`copyDocument`): the copy's URI; null where it doesn't copy it. */
+        @JvmStatic
+        fun copy(uri: String, folder: String): String? {
+            val u = Uri.parse(uri)
+            if (!supports(u, DocumentsContract.Document.FLAG_SUPPORTS_COPY)) return null
+            return try {
+                resolver()?.let { DocumentsContract.copyDocument(it, u, Uri.parse(folder)) }?.toString()
+            } catch (e: Exception) {
+                Log.w("kompoz", "can't copy $uri: $e")
+                null
+            }
+        }
+
+        /** It moved by its provider into `folder` (`moveDocument`, from the folder it is in): its URI now; null where
+         *  it doesn't move it (or its folder isn't known). */
+        @JvmStatic
+        fun move(uri: String, folder: String): String? {
+            val u = Uri.parse(uri)
+            if (!supports(u, DocumentsContract.Document.FLAG_SUPPORTS_MOVE)) return null
+            val from = parentOf(u) ?: return null
+            return try {
+                resolver()?.let { DocumentsContract.moveDocument(it, u, from, Uri.parse(folder)) }?.toString()
+            } catch (e: Exception) {
+                Log.w("kompoz", "can't move $uri: $e")
+                null
+            }
+        }
+
+        /** The folder a document is in (`findDocumentPath`, from its tree's root); null where it isn't known. */
+        @JvmStatic
+        fun parent(uri: String): String? = parentOf(Uri.parse(uri))?.toString()
+
+        private fun parentOf(u: Uri): Uri? {
+            val c = context ?: return null
+            if (!DocumentsContract.isDocumentUri(c, u)) return null
+            return try {
+                val path = DocumentsContract.findDocumentPath(c.contentResolver, u)?.path ?: return null
+                if (path.size < 2) return null
+                val id = path[path.size - 2]
+                if (DocumentsContract.isTreeUri(u)) {
+                    DocumentsContract.buildDocumentUriUsingTree(u, id)
+                } else {
+                    DocumentsContract.buildDocumentUri(u.authority, id)
+                }
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+        /**
+         * Files (paths) told to the media index (`MediaScannerConnection.scanFile`, their types by their names), on
+         * the calling thread (a native worker's) until scanned: each one's URI in the index, empty for one that isn't
+         * media or isn't there (a deleted file's entry removed).
+         */
+        @JvmStatic
+        fun scan(paths: Array<String>): Array<String> {
+            val c = context ?: return Array(paths.size) { "" }
+            val found = HashMap<String, String>()
+            val done = CountDownLatch(paths.size)
+            MediaScannerConnection.scanFile(c, paths, null) { path, uri ->
+                synchronized(found) { if (uri != null) found[path] = uri.toString() }
+                done.countDown()
+            }
+            done.await(60, TimeUnit.SECONDS)
+            return synchronized(found) { Array(paths.size) { found[paths[it]] ?: "" } }
         }
 
         /** The URI a picker's grant of `uri` is on: a tree's document's is the tree's (`…/tree/X`). */

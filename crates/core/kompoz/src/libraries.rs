@@ -934,6 +934,21 @@ macro_rules! __kompoz_feature_secrets {
     };
 }
 
+#[cfg(feature = "share")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_share {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "share"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_share {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `share` library (feature `share` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "shimmer")]
 #[doc(hidden)]
 #[macro_export]

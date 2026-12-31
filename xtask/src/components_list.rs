@@ -135,6 +135,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_folder_watch", ""),
             ("kompoz_storage_volumes", ""),
             ("kompoz_open_with", ""),
+            ("kompoz_share", ""),
             ("kompoz_broadcast", ""),
             ("kompoz_authentication", ""),
             ("kompoz_haptics", ""),

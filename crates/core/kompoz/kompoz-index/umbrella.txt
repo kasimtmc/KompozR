@@ -84,6 +84,7 @@ library	kompoz_richtext	richtext	richtext	1
 library	kompoz_runtime	core	-	0
 library	kompoz_scaling	scaling	scaling	1
 library	kompoz_secrets	secrets	secrets	1
+library	kompoz_share	share	share	1
 library	kompoz_shimmer	shimmer	shimmer	1
 library	kompoz_single_instance	single-instance	single-instance	1
 library	kompoz_sonner	sonner	sonner	1
@@ -3331,6 +3332,7 @@ catalog	MediaPlaylistInfo	kompoz_media_engine
 catalog	MediaProbe	kompoz_media_engine
 catalog	MediaProbeLoader	kompoz_media_engine
 catalog	MediaProber	kompoz_media_engine
+catalog	MediaScanner	kompoz_filekit
 catalog	MediaSessionBinding	kompoz_media_session
 catalog	MediaSessionEffect	kompoz_media_session
 catalog	MediaSink	kompoz_media_engine
@@ -4127,6 +4129,8 @@ catalog	PlatformDragAndDrop	kompoz_ui
 catalog	PlatformEngineFactory	kompoz_media_engine
 catalog	PlatformFile	kompoz_filekit
 catalog	PlatformFileArgs	kompoz_filekit
+catalog	PlatformFileSink	kompoz_filekit
+catalog	PlatformFileSource	kompoz_filekit
 catalog	PlatformFileUri	kompoz_media_engine
 catalog	PlatformFlingScrollFriction	kompoz_animation
 catalog	PlatformGlyphImage	kompoz_text
@@ -4939,8 +4943,14 @@ catalog	ShapedGlyph	kompoz_text
 catalog	ShapedRun	kompoz_text
 catalog	Shapes	kompoz_material3
 catalog	Share	kompoz_material_icons_core
+catalog	ShareBackend	kompoz_share
+catalog	ShareDone	kompoz_share
+catalog	ShareError	kompoz_share
+catalog	ShareItem	kompoz_share
 catalog	ShareLocation	kompoz_material_icons_extended
+catalog	ShareRequest	kompoz_share
 catalog	SharedContentConfig	kompoz_animation
+catalog	SharedFile	kompoz_share
 catalog	SharedFlow	kompoz_coroutines
 catalog	SharedHyphenator	kompoz_text
 catalog	SharedState	kompoz_runtime
@@ -6555,6 +6565,7 @@ catalog	answerAll	kompoz_ui
 catalog	answerCall	kompoz_media_control
 catalog	answerOf	kompoz_open_with
 catalog	answerOf	kompoz_secrets
+catalog	answerOf	kompoz_share
 catalog	answersDeepLink	kompoz_navigation
 catalog	antiAliased	kompoz_test
 catalog	any	kompoz_graphics
@@ -7477,6 +7488,7 @@ catalog	commitContent	kompoz_ui
 catalog	commitText	kompoz_ui
 catalog	commitText	kompoz_webview
 catalog	commonKeyMapping	kompoz_foundation
+catalog	commonMimeType	kompoz_share
 catalog	compare	kompoz_foundation
 catalog	compareAndSet	kompoz_coroutines
 catalog	compareMimeTypes	kompoz_mime
@@ -8648,6 +8660,7 @@ catalog	fetchText	kompoz_media_engine
 catalog	fetcher	kompoz_media_engine
 catalog	fft	kompoz_audio_spectrum
 catalog	file	kompoz_archive
+catalog	file	kompoz_filekit
 catalog	fileDialogs	kompoz_filekit
 catalog	filePathOfUri	kompoz_ui
 catalog	filePickerLauncher	kompoz_filekit
@@ -9914,6 +9927,7 @@ catalog	isAvailable	kompoz_camera
 catalog	isAvailable	kompoz_mpv
 catalog	isAvailable	kompoz_notifications
 catalog	isAvailable	kompoz_open_with
+catalog	isAvailable	kompoz_share
 catalog	isAvailable	kompoz_storage_volumes
 catalog	isAxisAligned	kompoz_media_effect
 catalog	isBackEnabled	kompoz_navigationevent
@@ -10306,6 +10320,7 @@ catalog	isSelectionHandleInVisibleBound	kompoz_foundation
 catalog	isSensitive	kompoz_ui
 catalog	isSensitiveData	kompoz_ui
 catalog	isSeparating	kompoz_ui
+catalog	isShareAvailable	kompoz_share
 catalog	isShiftDown	kompoz_test
 catalog	isShiftPressed	kompoz_ui
 catalog	isShowing	kompoz_material3
@@ -10434,6 +10449,7 @@ catalog	job	kompoz_coroutines
 catalog	join	kompoz_coroutines
 catalog	join	kompoz_notifications
 catalog	joined	kompoz_open_with
+catalog	joined	kompoz_share
 catalog	jsBridge	kompoz_webview
 catalog	jsBridgeName	kompoz_webview
 catalog	jsMessage	kompoz_webview
@@ -11102,6 +11118,7 @@ catalog	moveCursorUpByLine	kompoz_foundation
 catalog	moveCursorUpByPage	kompoz_foundation
 catalog	moveEnabled	kompoz_splitpane
 catalog	moveFocus	kompoz_ui
+catalog	moveTo	kompoz_filekit
 catalog	moveTo	kompoz_graphics
 catalog	moveTo	kompoz_test
 catalog	moveToPointer	kompoz_test
@@ -12707,6 +12724,7 @@ catalog	removeVideo	kompoz_media_transformer
 catalog	removeWindow	kompoz_ui
 catalog	remux	kompoz_media_hls
 catalog	remuxPackedAudio	kompoz_media_hls
+catalog	rename	kompoz_filekit
 catalog	render	kompoz_haptics
 catalog	render	kompoz_http
 catalog	render	kompoz_media_transformer
@@ -13648,6 +13666,7 @@ catalog	setMediaHttpClient	kompoz_media_engine
 catalog	setMediaId	kompoz_media_transformer
 catalog	setMediaInfo	kompoz_ui
 catalog	setMediaPlayerLoggingLevel	kompoz_media_engine
+catalog	setMediaScanner	kompoz_filekit
 catalog	setMenuBar	kompoz_ui
 catalog	setMenuBarKeys	kompoz_ui
 catalog	setMessage	kompoz_notifications
@@ -13832,6 +13851,7 @@ catalog	setSerializersModule	kompoz_lifecycle
 catalog	setShadowElevation	kompoz_ui
 catalog	setShape	kompoz_qr
 catalog	setShape	kompoz_ui
+catalog	setShareBackend	kompoz_share
 catalog	setSharpness	kompoz_haptics
 catalog	setShellBackend	kompoz_ui
 catalog	setShouldAutoSnap	kompoz_material3
@@ -14025,8 +14045,12 @@ catalog	shapeSizeIncrease	kompoz_qr
 catalog	shapes	kompoz_material3
 catalog	shapes	kompoz_qr
 catalog	shapesFor	kompoz_material3
+catalog	share	kompoz_share
+catalog	shareBackend	kompoz_share
+catalog	shareFiles	kompoz_share
 catalog	shareIn	kompoz_coroutines
 catalog	sharePointerInputWithSiblings	kompoz_ui
+catalog	shareText	kompoz_share
 catalog	sharedBounds	kompoz_animation
 catalog	sharedElement	kompoz_animation
 catalog	sharedElementWithCallerManagedVisibility	kompoz_animation
@@ -14121,6 +14145,7 @@ catalog	since	kompoz_media_engine
 catalog	singleAdvanceFlingBehavior	kompoz_material3
 catalog	singleInstanceClaim	kompoz_ui
 catalog	singleWindowApplication	kompoz_platform
+catalog	sink	kompoz_filekit
 catalog	sink	kompoz_media_engine
 catalog	size	kompoz_animation
 catalog	size	kompoz_coil
@@ -14210,6 +14235,7 @@ catalog	soundDeviceOpener	kompoz_media_engine
 catalog	soundMime	kompoz_media_engine
 catalog	soundOutput	kompoz_media_transformer
 catalog	soundStream	kompoz_media_codec
+catalog	source	kompoz_filekit
 catalog	source	kompoz_foundation
 catalog	source	kompoz_graphics
 catalog	sourceDateEpoch	kompoz_archive
@@ -15274,6 +15300,7 @@ catalog	windowWidth	kompoz_ui
 catalog	windowWidthSizeClass	kompoz_material3_adaptive
 catalog	windows	kompoz_ui
 catalog	windowsKeyMapping	kompoz_foundation
+catalog	wire	kompoz_share
 catalog	with	kompoz_animation
 catalog	with	kompoz_runtime
 catalog	with	kompoz_ui

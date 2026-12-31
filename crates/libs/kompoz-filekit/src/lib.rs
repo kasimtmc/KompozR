@@ -29,6 +29,15 @@
 //! the app keeps access to it after a restart once [`PlatformFile::bookmark_data`] was taken. On the web picked
 //! files are the page's (read when picked), a saved one written through the browser.
 //!
+//! **Files' operations** (stage 21). A file is read and written whole ([`PlatformFile::read_bytes`],
+//! [`PlatformFile::write`]) or as a stream ([`PlatformFile::source`], [`PlatformFile::sink`]: on Android a document
+//! opened by its file descriptor, not all of it in memory); copied ([`PlatformFile::copy_to`],
+//! [`PlatformFile::copy_to_with_progress`]), moved ([`PlatformFile::move_to`]) and renamed
+//! ([`PlatformFile::rename`]) — on Android by the document's provider where it can
+//! (`DocumentsContract.copyDocument`, `moveDocument`, `renameDocument`), else as a stream, the progress told. On
+//! Android what is written, copied, moved, renamed or deleted at a path is told to the media scanner
+//! (`MediaScannerConnection.scanFile`), so that galleries see it; [`FileKit::scan_files`] tells it of others.
+//!
 //! **The dialogs.** This library carries each platform's dialogs (stage 20: they left the core platform) and
 //! registers itself as it is linked (kompoz-platform-sys's `library!`): its start hook sets the platform's dialogs,
 //! its `content://` files (Android's, the web's picked ones) and downloads (the web's) as the platform starts, on the
@@ -90,8 +99,8 @@ pub use mode::{
     PickerMode, SuspendPickerMode,
 };
 pub use platform_file::{
-    ContentFileInfo, ContentFiles, PlatformFile, PlatformFileArgs, Source, WriteSource, is_content_uri,
-    set_content_files,
+    ContentFileInfo, ContentFiles, MediaScanner, PlatformFile, PlatformFileArgs, PlatformFileSink, PlatformFileSource,
+    Source, WriteSource, is_content_uri, set_content_files, set_media_scanner,
 };
 
 /// What an app writes with.

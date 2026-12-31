@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's sharing (KompozShare): no component and no permission of its own. Its files go as content:// URIs of
+     KompozR's own file provider (kompoz-platform's KompozFileProvider, in every app's manifest already), each granted
+     to the app chosen; the system's chooser needs no <queries>. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

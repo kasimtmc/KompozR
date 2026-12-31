@@ -141,6 +141,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-open-with",
     // (stage 21: archives listed, unpacked and made)
     "kompoz-archive",
+    // (stage 21: sharing)
+    "kompoz-share",
     // (stage 20: Android's broadcast receivers)
     "kompoz-broadcast",
     // (stage 20: kotlinx.serialization.json's elements)
@@ -1814,7 +1816,9 @@ fn collect_samples(root: &Path, packages: &[Package], items: &[KItem]) -> Result
 /// constructor, `HttpClient`, and a composable by their own).
 fn sample_key(i: &KItem) -> String {
     let composable = i.flags.contains("KOMPOZABLE") && matches!(i.kind, "Function" | "Overload");
-    if i.owner.is_empty() || i.owner == i.kotlin || composable {
+    // (an object's function Kotlin names with its object already, `FileKit.scanFiles`: as it is)
+    let owned = i.kotlin.strip_prefix(i.owner.as_str()).is_some_and(|rest| rest.starts_with('.'));
+    if i.owner.is_empty() || i.owner == i.kotlin || composable || owned {
         i.kotlin.clone()
     } else {
         format!("{}.{}", i.owner, i.kotlin)

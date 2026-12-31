@@ -695,6 +695,7 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-scaling",
  "kompoz-secrets",
+ "kompoz-share",
  "kompoz-shimmer",
  "kompoz-single-instance",
  "kompoz-sonner",
@@ -2011,6 +2012,22 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-test-runner",
  "windows",
+]
+
+[[package]]
+name = "kompoz-share"
+version = "0.6.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-mime",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
+ "windows-collections",
 ]
 
 [[package]]

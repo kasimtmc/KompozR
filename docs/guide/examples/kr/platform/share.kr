@@ -1,0 +1,28 @@
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.share.*
+
+// A photo's "Share" button, there only where the system has a share sheet: the photo and a line about it handed to
+// the sheet, which sends them to the app or device the user picks.
+@Kompozable
+fun SharePhoto(photo: String) {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    Column {
+        if (isShareAvailable()) {
+            Button(onClick = {
+                scope.launch {
+                    val shared = share(listOf(ShareItem.File(photo), ShareItem.Text("Our cat")), "Share the photo")
+                    status = if (shared.isSuccess) "Shared" else "Not shared: ${shared.exceptionOrNull()}"
+                }
+            }) { Text("Share") }
+        } else {
+            Text("No share sheet here")
+        }
+        Text(status)
+    }
+}

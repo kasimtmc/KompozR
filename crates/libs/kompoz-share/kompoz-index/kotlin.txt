@@ -1,0 +1,77 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_share's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_share
+item	Failed	Failed	Variant		ShareError		None	ShareError	REACHABLE
+param	0	0	String	none		0
+item	File	File	Variant		ShareItem		None	ShareItem	REACHABLE
+param	0	0	std::path::PathBuf	none		0
+item	NotFound	NotFound	Variant		ShareError		None	ShareError	REACHABLE
+param	0	0	PathBuf	none		0
+item	Text	Text	Variant		ShareItem		None	ShareItem	REACHABLE
+param	0	0	String	none		0
+item	Unsupported	Unsupported	Variant		ShareError		None	ShareError	REACHABLE
+item	answerOf	answer_of	Function	android			None	Result<(), ShareError>	
+param	text	text	&str	none		0
+item	commonMimeType	common_mime_type	Function				None	String	REACHABLE
+param	types	types	&[S]	none		0
+field	files	files		ShareRequest	Vec<SharedFile>
+item	isAvailable	is_available	Method			ShareBackend	Ref	bool	REACHABLE
+item	isShareAvailable	is_share_available	Function				None	bool	REACHABLE
+item	joined	joined	Function	android			None	Vec<u8>	
+param	texts	texts	&[S]	none		0
+field	mimeType	mime_type		SharedFile	String
+field	path	path		SharedFile	PathBuf
+item	setShareBackend	set_share_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn ShareBackend>>	none		0
+item	share	share	Function				None	Result<(), ShareError>	REACHABLE|SUSPEND
+param	items	items	Vec<ShareItem>	none		0
+param	title	title	Option<String>	kotlin	null	0
+item	share	share	Method			ShareBackend	Ref	()	REACHABLE
+param	request	request	ShareRequest	none		0
+param	done	done	Box<dyn FnOnce(Result<(), ShareError>) + Send>	none		0	FnOnce	1	Result<(), ShareError>	()		0	0
+item	shareBackend	share_backend	Function				None	Option<Arc<dyn ShareBackend>>	REACHABLE
+item	shareFiles	share_files	Function				None	Result<(), ShareError>	REACHABLE|SUSPEND
+param	paths	paths	impl IntoIterator<Item = P>	none		0
+item	shareText	share_text	Function				None	Result<(), ShareError>	REACHABLE|SUSPEND
+param	text	text	impl Into<String>	none		0
+field	texts	texts		ShareRequest	Vec<String>
+field	title	title		ShareRequest	Option<String>
+field	window	window		ShareRequest	Option<NativeWindow>
+item	wire	wire	Function	android			None	[Vec<u8>; 4]	
+param	request	request	&ShareRequest	none		0
+deref	Fake	ShareBackend
+deref	ShareIntent	ShareBackend
+deref	ShareSheet	ShareBackend
+deref	SharingServicePicker	ShareBackend
+type	ShareError	ShareError
+type	ShareItem	ShareItem
+fn-bounds			common_mime_type	1	S	AsRef<str>
+fn-bounds	android		joined	1	S	AsRef<str>
+fn-bounds			share_files	1	P	Into<PathBuf>
+alias	ShareDone	Box<dyn FnOnce(Result<(), ShareError>) + Send>
+thread-safe	ShareBackend
+package	ShareBackend
+package	ShareDone
+package	ShareError
+package	ShareItem
+package	ShareRequest
+package	SharedFile
+package	answerOf
+package	commonMimeType
+package	isAvailable
+package	isShareAvailable
+package	joined
+package	setShareBackend
+package	share
+package	shareBackend
+package	shareFiles
+package	shareText
+package	wire
+outside	ShareBackend	
+outside	ShareDone	
+outside	ShareRequest	
+outside	SharedFile	
+outside	common_mime_type	
+outside	set_share_backend	
+outside	share_backend	
