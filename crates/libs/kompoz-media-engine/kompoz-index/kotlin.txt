@@ -1980,6 +1980,7 @@ deref	OwnedBytes	ByteSource
 deref	PlatformFile	PlatformFileUri
 deref	ProgressiveReader	ByteSource
 deref	Ranges	ByteSource
+deref	RoutedDevice	SoundDevice
 deref	Server	MediaHttp
 deref	SoftwareEngine	PlaybackEngine
 deref	SoftwareSession	PlaybackSession

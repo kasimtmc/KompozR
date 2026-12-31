@@ -362,7 +362,6 @@ package	AudioTrackError
 package	FakeAudioDevices
 package	LocalAudioManager
 package	PlatformAudioDevices
-package	Sealed
 package	address
 package	audioAttributes
 package	audioDeviceChanges
