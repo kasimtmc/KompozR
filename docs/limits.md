@@ -9,7 +9,9 @@ does; a difference that isn't listed is a bug worth reporting.
 - Not published on crates.io: use KompozR from its git repository (or the release's source archive).
 - No code-signing identities are used anywhere: macOS apps are signed ad hoc (Gatekeeper treats them as from an
   unidentified developer), Android APKs with the debug key unless the app's own keystore is given
-  (`kompoz package android --release --keystore`), Windows programs are not signed.
+  (`kompoz package android --release --keystore`), Windows programs are not signed. (stage 20) What a release signs
+  is its `SHA256SUMS` alone, with KompozR's release key (signify's Ed25519, `SHA256SUMS.sig`), which the updater
+  checks; no package's own signature comes from it.
 - The editor plugins are not on the VS Code Marketplace or JetBrains Marketplace yet; they are built from
   `editors/`.
 - The Flatpak is built locally from the app's program; nothing is published to Flathub.
@@ -2448,8 +2450,9 @@ tests run in CI, not tried by hand.
 - (stage 20) An AppImage's update information (`appimage_update`) and its `.zsync` are written and checked as the
   AppImage is made (its `.upd_info` section, the `.zsync`'s name and length, with `--check` its SHA-1), but no update
   from one release to the next has been run through AppImageUpdate yet (0.6.0 is the first release with them).
-  KompozR has no updater of its own: an app doesn't look for or apply its updates, AppImageUpdate or the AppImage
-  launcher does.
+  An app without the updater library doesn't look for or apply its updates: AppImageUpdate or the AppImage launcher
+  does. One with it (kompoz-updater) updates its AppImage itself from its GitHub releases, downloading the whole file
+  (no zsync delta yet: "App updates").
 - The .deb recommends WPE WebKit as `libwpewebkit-2.0-1` (the name checked in Debian's package index, 2026-12-26: its
   `libWPEWebKit-2.0.so.1` holds the WPE Platform API, `wpe-platform-2.0` in its -dev package). Only Debian forky and
   sid have one new enough (2.54); trixie's is 2.48 (no WPE Platform API: the WebView says so at run time) and

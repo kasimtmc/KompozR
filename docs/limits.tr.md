@@ -10,6 +10,8 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
 - Hiçbir yerde kod imzalama kimliği kullanılmıyor: macOS uygulamaları geçici (ad hoc) imzalı (Gatekeeper onları
   tanınmayan bir geliştiricinin sayar), Android APK'ları, uygulamanın kendi anahtar deposu verilmedikçe
   (`kompoz package android --release --keystore`), hata ayıklama anahtarıyla imzalı, Windows programları imzasız.
+  (aşama 20) Bir sürümün imzaladığı yalnızca `SHA256SUMS`'tır, KompozR'ın sürüm anahtarıyla (signify'ın Ed25519'u,
+  `SHA256SUMS.sig`); güncelleyici onu denetler, hiçbir paketin kendi imzası ondan gelmez.
 - Düzenleyici eklentileri henüz VS Code Marketplace'te ya da JetBrains Marketplace'te yok; `editors/` altından
   derlenir.
 - Flatpak, uygulamanın programından yerelde oluşturulur; Flathub'a bir şey yayımlanmadı.
@@ -2594,9 +2596,10 @@ Windows ve macOS derlenir, testleri CI'da çalışır, elle denenmedi.
   küme reddedilir); .deb, .rpm ve AUR paketi yine sistemin libmpv'sine bağlanır, onun kodekleri de dağıtımınkilerdir.
 - (aşama 20) Bir AppImage'ın güncelleme bilgisi (`appimage_update`) ve `.zsync`'i AppImage yapılırken yazılır ve
   denetlenir (`.upd_info` bölümü, `.zsync`'in adı ve uzunluğu, `--check` ile SHA-1'i), ama bir sürümden ötekine bir
-  güncelleme henüz AppImageUpdate ile çalıştırılmadı (onları taşıyan ilk sürüm 0.6.0'dır). KompozR'ın kendi
-  güncelleyicisi yoktur: bir uygulama güncellemelerini kendisi aramaz ve uygulamaz, bunu AppImageUpdate ya da
-  AppImage başlatıcısı yapar.
+  güncelleme henüz AppImageUpdate ile çalıştırılmadı (onları taşıyan ilk sürüm 0.6.0'dır). Güncelleyici
+  kütüphanesi olmayan bir uygulama güncellemelerini kendisi aramaz ve uygulamaz, bunu AppImageUpdate ya da AppImage
+  başlatıcısı yapar. Onunla (kompoz-updater) uygulama AppImage'ını GitHub sürümlerinden kendisi günceller, bütün
+  dosyayı indirerek (henüz zsync farkı yok: "Uygulama güncellemeleri").
 - .deb, WPE WebKit'i `libwpewebkit-2.0-1` adıyla önerir (ad Debian'ın paket dizininde denetlendi, 2026-12-26: bu
   paketin `libWPEWebKit-2.0.so.1`'i WPE Platform API'sini içerir, -dev paketinde `wpe-platform-2.0` var). Yeterince
   yeni olanı (2.54) yalnızca Debian forky ve sid'de var; trixie'ninki 2.48'dir (WPE Platform API'si yok: WebView
