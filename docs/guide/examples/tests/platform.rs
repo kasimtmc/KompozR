@@ -30,6 +30,9 @@ mod kotlin {
     kompoz_file!("kr/platform/windows.kr");
     kompoz_file!("kr/platform/backdrop.kr");
     kompoz_file!("kr/platform/glass_window.kr");
+    kompoz_file!("kr/platform/own_frame.kr");
+    kompoz_file!("kr/platform/portal_dialogs.kr");
+    kompoz_file!("kr/platform/layer_window.kr");
     kompoz_file!("kr/platform/title_bar.kr");
     kompoz_file!("kr/platform/clipboard.kr");
     kompoz_file!("kr/platform/clipboard_watch.kr");
@@ -103,6 +106,8 @@ mod gpu_backend;
 mod haptics;
 #[path = "../rs/platform/json.rs"]
 mod json;
+#[path = "../rs/platform/layer_window.rs"]
+mod layer_window;
 #[path = "../rs/platform/media_engine.rs"]
 mod media_engine;
 #[path = "../rs/platform/media_probe.rs"]
@@ -115,10 +120,14 @@ mod night_mode;
 mod notifications;
 #[path = "../rs/platform/open_app.rs"]
 mod open_app;
+#[path = "../rs/platform/own_frame.rs"]
+mod own_frame;
 #[path = "../rs/platform/pdf_pages.rs"]
 mod pdf_pages;
 #[path = "../rs/platform/permissions.rs"]
 mod permissions;
+#[path = "../rs/platform/portal_dialogs.rs"]
+mod portal_dialogs;
 #[path = "../rs/platform/provider_call.rs"]
 mod provider_call;
 #[path = "../rs/platform/qr.rs"]
@@ -314,6 +323,66 @@ fn glass_window(kotlin: bool) {
     assert!(exited.get());
 }
 
+/// (stage 21) The panel and the launcher: the panel a layer along the top reserving its 36 dp, 8 dp from the edges,
+/// never taking the keyboard; the launcher, opened by the panel's button, a layer in the middle at the overlay level
+/// taking the keyboard as it is clicked; closing the launcher takes it away, closing the panel ends the app.
+fn layer_window(kotlin: bool) {
+    use kotlin::ApplicationScopeShellExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.Shell();
+            } else {
+                layer_window::Shell(app.clone());
+            }
+        }),
+        IntSize::new(800, 36),
+    );
+    let registry = rule.host().window_registry().clone();
+    assert_eq!(registry.windows().len(), 1);
+    let panel = registry.windows()[0].clone();
+    assert_eq!(panel.title(), "Panel");
+    let layer = panel.properties().layer.expect("the panel is a layer");
+    assert_eq!(
+        (layer.anchor, layer.level, layer.keyboard, layer.reserve_space, layer.margin),
+        (LayerAnchor::Top, LayerLevel::Top, LayerKeyboard::None, true, 8.dp())
+    );
+    assert_eq!(panel.state().size(), DpSize(800.dp(), 36.dp()));
+    // Its button opens the launcher.
+    let content = panel.content();
+    let scope = FrameWindowScope::new(KompozWindow::new(&panel));
+    let inside = KompozTestRule::with_viewport(kompozable_lambda!(move || content(&scope)), IntSize::new(800, 36));
+    inside.wait_for_idle();
+    inside.on_node_with_text("Apps").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(registry.windows().len(), 2);
+    let launcher = registry.windows()[1].clone();
+    assert_eq!(launcher.title(), "Launcher");
+    let layer = launcher.properties().layer.expect("the launcher is a layer");
+    assert_eq!(
+        (layer.anchor, layer.level, layer.keyboard, layer.reserve_space),
+        (LayerAnchor::Center, LayerLevel::Overlay, LayerKeyboard::OnDemand, false)
+    );
+    launcher.close_requested();
+    rule.wait_for_idle();
+    assert_eq!(registry.windows().len(), 1);
+    assert!(!exited.get());
+    panel.close_requested();
+    assert!(exited.get());
+}
+
+fn layer_window_kotlin() {
+    layer_window(true);
+}
+fn layer_window_rust() {
+    layer_window(false);
+}
+
 fn backdrop_kotlin() {
     glass_notes(true);
 }
@@ -322,6 +391,116 @@ fn backdrop_rust() {
 }
 fn glass_window_kotlin() {
     glass_window(true);
+}
+
+/// (stage 20) The windows of their own frame: forced on (`KOMPOZ_OWN_FRAME=1`, as in the Yurt desktop's sessions)
+/// undecorated, transparent, rounded by 12 dp with the default shadow, their blur kept; forced off as they say
+/// otherwise (decorated, transparent, square); the file manager's tabs in its own bar, or above the content.
+fn own_frame(kotlin: bool) {
+    use kotlin::{ApplicationScopeFilesExt, ApplicationScopePlayerExt};
+    // (the window-frame library's drawing, as its start gives it to the core where a platform starts the app: none
+    // here, a test rule's composition)
+    kompoz::window_frame::install();
+    for (force, own) in [("1", true), ("0", false)] {
+        // SAFETY: the tests run one after another on this thread; nothing else reads the environment meanwhile.
+        unsafe { std::env::set_var("KOMPOZ_OWN_FRAME", force) };
+        let app = ApplicationScope::new(Rc::new(|| {}));
+        let rule = KompozTestRule::with_viewport(
+            kompozable_lambda!(move || {
+                if kotlin {
+                    app.Player();
+                    app.Files();
+                } else {
+                    own_frame::Player(app.clone());
+                    own_frame::Files(app.clone());
+                }
+            }),
+            IntSize::new(500, 400),
+        );
+        rule.wait_for_idle();
+        unsafe { std::env::remove_var("KOMPOZ_OWN_FRAME") };
+        let windows = rule.host().window_registry().windows();
+        assert_eq!(windows.iter().map(|w| w.title()).collect::<Vec<_>>(), ["Player", "Files"]);
+        for window in &windows {
+            let p = window.properties();
+            assert_eq!((p.own_frame, p.undecorated, p.transparent), (own, own, true), "{}", window.title());
+            assert_eq!(p.backdrop, WindowBackdrop::Blur);
+            assert_eq!(p.corner_radius, if own { 12.dp() } else { 0.dp() });
+            assert_eq!(p.shadow, own.then(WindowFrameStyle::default_shadow));
+        }
+        // The file manager's content: its tabs (above the content here, no frame of its own outside a platform's
+        // window).
+        let content = windows[1].content();
+        let scope = FrameWindowScope::new(KompozWindow::new(&windows[1]));
+        let inside = KompozTestRule::with_viewport(kompozable_lambda!(move || content(&scope)), IntSize::new(800, 560));
+        inside.wait_for_idle();
+        inside.on_node_with_text("Downloads").perform_click();
+        inside.wait_for_idle();
+        inside.on_all_nodes_with_text("Downloads").assert_count_equals(2);
+    }
+}
+
+fn own_frame_kotlin() {
+    own_frame(true);
+}
+fn own_frame_rust() {
+    own_frame(false);
+}
+
+/// (stage 20) The portal's file chooser: no window as it starts; a dialog for each request, over the window that
+/// asked, Close alone (neither minimizable nor maximizable); a closed one gone, the others open; the effect reading
+/// the requests still running with none open.
+fn portal_dialogs(kotlin: bool) {
+    let requests = Channel::<String>::unlimited();
+    let r = requests.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                kotlin::FileChooserPortal(r.clone());
+            } else {
+                portal_dialogs::FileChooserPortal(r.clone());
+            }
+        }),
+        IntSize::new(400, 300),
+    );
+    rule.wait_for_idle();
+    let registry = rule.host().window_registry().clone();
+    assert!(registry.windows().is_empty(), "no window of its own");
+    for parent in ["wayland:a1b2-c3", "x11:4a0001f"] {
+        assert!(requests.try_send(parent.to_string()).is_success());
+    }
+    rule.wait_for_idle();
+    let windows = registry.windows();
+    assert_eq!(windows.len(), 2, "a dialog for each request");
+    let parents: Vec<_> = windows.iter().map(|w| w.properties().foreign_parent).collect();
+    assert_eq!(
+        parents,
+        [Some(ForeignParent::Wayland("a1b2-c3".into())), Some(ForeignParent::X11(0x4a0001f))],
+        "over the window that asked"
+    );
+    for window in &windows {
+        let p = window.properties();
+        assert_eq!((window.title().as_str(), p.minimizable, p.maximizable), ("Open a file", false, false));
+        assert_eq!(window.state().size(), DpSize(640.dp(), 420.dp()));
+    }
+    windows[0].close_requested();
+    rule.wait_for_idle();
+    let left: Vec<_> = registry.windows().iter().map(|w| w.properties().foreign_parent).collect();
+    assert_eq!(left, [Some(ForeignParent::X11(0x4a0001f))], "the closed one gone");
+    registry.windows()[0].close_requested();
+    rule.wait_for_idle();
+    assert!(registry.windows().is_empty(), "none open");
+    // (still reading the requests: a later one opens a dialog again)
+    assert!(requests.try_send("x11:5".to_string()).is_success());
+    rule.wait_for_idle();
+    assert_eq!(registry.windows().len(), 1, "a later request's dialog");
+}
+
+fn portal_dialogs_kotlin() {
+    portal_dialogs(true);
+}
+fn portal_dialogs_rust() {
+    portal_dialogs(false);
 }
 fn glass_window_rust() {
     glass_window(false);
@@ -1786,7 +1965,13 @@ guide_examples::checks!(
     backdrop_kotlin,
     backdrop_rust,
     glass_window_kotlin,
+    own_frame_kotlin,
+    own_frame_rust,
+    portal_dialogs_kotlin,
+    portal_dialogs_rust,
     glass_window_rust,
+    layer_window_kotlin,
+    layer_window_rust,
     title_bar_kotlin,
     title_bar_rust,
     clipboard_kotlin,

@@ -97,6 +97,7 @@ library tray tray kompoz_tray
 library wallpaper-color-scheme wallpaper-color-scheme kompoz_wallpaper_color_scheme
 library pip pip kompoz_pip
 library gles gles kompoz_gpu_gles
+library window-frame window-frame kompoz_window_frame
 
 # pick <name> <crate> <its path in the crate>
 # (the name the prelude means where several crates' packages have it; the others' are named by their path, or by a

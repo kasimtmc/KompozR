@@ -1,0 +1,50 @@
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A panel along the top of the screen that keeps the other windows out of its 36 dp, and a launcher in the middle of it
+// that takes the keyboard as it is clicked, Escape closing it. The panel's 8 dp margin keeps it 8 dp in from the top,
+// the left and the right of the screen.
+@Kompozable
+fun ApplicationScope.Shell() {
+    var launcher by remember { mutableStateOf(false) }
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Panel",
+        layer = WindowLayer(
+            anchor = LayerAnchor.Top,
+            level = LayerLevel.Top,
+            keyboard = LayerKeyboard.None,
+            reserveSpace = true,
+            margin = 8.dp,
+        ),
+        state = rememberWindowState(size = DpSize(800.dp, 36.dp)),
+    ) {
+        Row(Modifier.fillMaxSize().background(Color(0xFF202030))) {
+            Button(onClick = { launcher = true }) { Text("Apps") }
+        }
+    }
+    if (launcher) {
+        Window(
+            onCloseRequest = { launcher = false },
+            title = "Launcher",
+            layer = WindowLayer(
+                anchor = LayerAnchor.Center,
+                level = LayerLevel.Overlay,
+                keyboard = LayerKeyboard.OnDemand,
+                closeOnEscape = true,
+            ),
+            state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
+        ) {
+            Column(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
+                Text("Type to search; Escape closes")
+            }
+        }
+    }
+}

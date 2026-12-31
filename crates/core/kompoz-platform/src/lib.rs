@@ -100,6 +100,7 @@ mod windows_tested_here {
 mod macos_tested_here {
     mod ax;
     mod keyboard;
+    mod layer;
     mod text_input;
     mod types;
 }
@@ -114,10 +115,11 @@ pub use app::{ActivityPip, DocumentPip, pip_backend};
 #[cfg(feature = "platform")]
 pub use app::{
     App, AppConfig, AppContent, AppCore, AppWindows, CaptionPart, DISPLAY_PLATFORMS, DisplayPlatform, Event, GpuApi,
-    GpuBackend, GpuFallback, GpuPriority, MakeWindow, MenuBarShown, Metrics, MouseButton, Next, PIP_MAX_ACTIONS,
-    PipBackend, PipChange, PipControls, PipFrame, PipOverlay, PipOverlayAction, PipRequest, PipWindow, PipWindowFrame,
-    Platform, PresentThread, ResizeEdge, ShapedWindowFrame, TitleBar, TitleBarColors, TitleBarStyle, TrayImage,
-    TrayMenuItem, WindowAction, WindowActions, WindowButton, WindowChrome, WindowFrame, WindowSpec, active_gpu,
-    active_gpu_name, application, button_action, button_icon, caption_button_colors, caption_button_icon, caption_part,
-    resizer_handles, set_pip_backend, single_window_application,
+    GpuBackend, GpuFallback, GpuPriority, LayerSpec, LayerThickness, MakeWindow, MenuBarShown, Metrics, MouseButton,
+    Next, PIP_MAX_ACTIONS, PhysicalAnchor, PipBackend, PipChange, PipControls, PipFrame, PipOverlay, PipOverlayAction,
+    PipRequest, PipWindow, PipWindowFrame, Platform, PresentThread, ResizeEdge, ShapedWindowFrame, TitleBar,
+    TitleBarColors, TitleBarStyle, TrayImage, TrayMenuItem, WindowAction, WindowActions, WindowButton, WindowChrome,
+    WindowFrame, WindowSpec, active_gpu, active_gpu_name, application, button_action, button_icon,
+    caption_button_colors, caption_button_icon, caption_part, resizer_handles, resolve_anchor, set_pip_backend,
+    single_window_application,
 };

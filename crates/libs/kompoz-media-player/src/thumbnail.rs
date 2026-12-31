@@ -5,7 +5,12 @@ use kompoz_coroutines::with_background;
 use kompoz_graphics::ImageBitmap;
 use kompoz_media_engine::{EngineConfig, SeekMode, VideoFrame, make_playback_engine};
 use kompoz_runtime::kt::KtMap;
+use std::any::Any;
 use std::collections::BTreeMap;
+use std::future::Future;
+use std::panic::AssertUnwindSafe;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 
 /// The default bound of [`load_video_thumbnail`]'s longer side, in pixels.
 pub const DEFAULT_THUMBNAIL_SIZE: i32 = 320;
@@ -74,6 +79,12 @@ fn scaled(frame: &VideoFrame, width: i32, height: i32) -> Vec<u8> {
 /// the process's, set as the platform starts, so it decodes there as it would for the UI thread. Called on such a
 /// thread before the platform started (no engine yet), it is none, and that is logged once.
 ///
+/// (stage 20) A decoder's panic gives None, as a media that can't be read does: a corrupt video that trips a decoder
+/// doesn't take the app down. It is logged as a warning with `uri` and the panic's message (a decoder panicking is
+/// still a bug, worth reporting). The decoding alone is guarded: a panic in a callback the platform's library calls
+/// from C (GStreamer's source setup on Linux) can't unwind through it and aborts, as any such panic does; a build
+/// with `panic = "abort"` aborts on every panic.
+///
 /// Kotlin: `loadVideoThumbnail(uri: String, positionMs: Long, maxSize: Int = DEFAULT_THUMBNAIL_SIZE, headers: Map<String, String> = emptyMap(), seekMode: SeekMode = SeekMode.EXACT): ImageBitmap?`
 #[kompoz_runtime::named]
 pub async fn load_video_thumbnail(
@@ -88,10 +99,24 @@ pub async fn load_video_thumbnail(
     let headers: BTreeMap<String, String> = headers.into_iter().collect();
     let frame = match engine.frame_loader() {
         // (the web's: no thread to block, the browser decodes)
-        Some(loader) => loader(&uri, position_ms.max(0), seek_mode, max_size, &headers).await?,
+        Some(loader) => {
+            let loading = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                loader(&uri, position_ms.max(0), seek_mode, max_size, &headers)
+            }));
+            match loading {
+                Ok(loading) => CaughtPanic { uri: &uri, inner: loading }.await?,
+                Err(panic) => decoders_panic(&uri, panic.as_ref())?,
+            }
+        }
         None => {
             let decoder = engine.frame_decoder()?;
-            with_background(move || decoder(&uri, position_ms.max(0), seek_mode, &headers)).await?
+            with_background(move || {
+                // (the decoding alone: what the engine's code runs on this thread; a callback the platform's library
+                // calls from C stays out of reach, as a panic can't unwind through it)
+                std::panic::catch_unwind(AssertUnwindSafe(|| decoder(&uri, position_ms.max(0), seek_mode, &headers)))
+                    .unwrap_or_else(|panic| decoders_panic(&uri, panic.as_ref()))
+            })
+            .await?
         }
     };
     if frame.width <= 0 || frame.height <= 0 || frame.rgba.len() < (frame.width * frame.height * 4) as usize {
@@ -100,6 +125,37 @@ pub async fn load_video_thumbnail(
     // (fitted as it is shown: an anamorphic frame's pixels stretched to their aspect ratio by the scaling)
     let (w, h) = fit_thumbnail(frame.display_width(), frame.height, max_size);
     ImageBitmap::from_pixels(w, h, scaled(&frame, w, h))
+}
+
+/// A decoder's panic in [`load_video_thumbnail`]: logged as a warning (`uri` and the panic's message; a decoder
+/// panicking is still a bug of the decoder's), the media none (it can't be read).
+fn decoders_panic(uri: &str, panic: &(dyn Any + Send)) -> Option<VideoFrame> {
+    let message = panic
+        .downcast_ref::<&str>()
+        .map(|m| m.to_string())
+        .or_else(|| panic.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "(no message)".to_string());
+    kompoz_platform_sys::system::log(&format!(
+        "kompoz: warning: load_video_thumbnail: the decoder panicked on {uri}: {message} (none given; a decoder's \
+         panic is a bug of the decoder's, worth reporting)"
+    ));
+    None
+}
+
+/// The web's loader polled, a panic in its polling ending it as none ([`decoders_panic`]).
+struct CaughtPanic<'a> {
+    uri: &'a str,
+    inner: Pin<Box<dyn Future<Output = Option<VideoFrame>>>>,
+}
+
+impl Future for CaughtPanic<'_> {
+    type Output = Option<VideoFrame>;
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        let this = &mut *self;
+        let polled = std::panic::catch_unwind(AssertUnwindSafe(|| this.inner.as_mut().poll(cx)));
+        polled.unwrap_or_else(|panic| Poll::Ready(decoders_panic(this.uri, panic.as_ref())))
+    }
 }
 
 #[cfg(test)]

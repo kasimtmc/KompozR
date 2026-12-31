@@ -197,4 +197,4 @@ fn resize_handles_resize_from_their_edge() {
     assert!(p.areas().is_empty());
 }
 
-tests!(the_draggable_area_is_a_title_bar, resize_handles_resize_from_their_edge);
+tests!(the_draggable_area_is_a_title_bar, resize_handles_resize_from_their_edge,);

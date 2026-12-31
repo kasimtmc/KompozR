@@ -801,22 +801,8 @@ mod tests {
         let surface = g.compositor.as_ref().unwrap().create_surface().unwrap();
         let xdg_surface = g.wm_base.as_ref().unwrap().get_xdg_surface(&surface).unwrap();
         let toplevel = xdg_surface.get_toplevel().unwrap();
-        p.win.window = Some(super::super::Window {
-            icon: None,
-            appmenu: None,
-            edges: Default::default(),
-            input_shape: None,
-            frame_callback: None,
-            inhibitor: None,
-            exported: None,
-            blur: None,
-            blur_applied: None,
-            role: super::super::Role::Toplevel { decoration: None, toplevel, xdg_surface },
-            viewport: None,
-            _fractional: None,
-            commits: super::super::ffi::CommitGate::new(&p.connection, &surface),
-            surface: Rc::new(surface),
-        });
+        let role = super::super::Role::Toplevel { decoration: None, toplevel, xdg_surface };
+        p.win.window = Some(window_of(&p, surface, role));
         p.roundtrip().unwrap();
         // (the objects' ids on the wire, from the requests that made them)
         let compositor = fake.bound(&WL_COMPOSITOR_INTERFACE);
@@ -886,6 +872,110 @@ mod tests {
         p.roundtrip().unwrap();
         assert_eq!((p.press_serial, p.press), (7, Press::Pointer));
         drop(other);
+        drop(p);
+        drop(fake);
+    }
+
+    /// The window of `role` on `surface`, made here (no buffers, nothing committed).
+    fn window_of(p: &WaylandPlatform, surface: WlSurface, role: super::super::Role) -> super::super::Window {
+        super::super::Window {
+            icon: None,
+            appmenu: None,
+            edges: Default::default(),
+            input_shape: None,
+            frame_callback: None,
+            inhibitor: None,
+            exported: None,
+            imported: None,
+            blur: None,
+            blur_applied: None,
+            role,
+            viewport: None,
+            _fractional: None,
+            commits: super::super::ffi::CommitGate::new(&p.connection, &surface),
+            surface: Rc::new(surface),
+        }
+    }
+
+    /// A stylus pressed on a layer window (stage 21's `Window(layer = …)`: a panel's layer surface, no toplevel) and
+    /// its title bar or drag area asking to move it: the press stays the app's (no `xdg_toplevel.move` to give it to,
+    /// the stylus not lifted for the app), its up the app's as any. The same on picture-in-picture's layer surface,
+    /// whose drag (KompozR's own, by the pointer's motion) a stylus doesn't start.
+    #[test]
+    fn a_stylus_press_on_a_layer_window_stays_the_apps() {
+        use super::super::fake_compositor::{Arg, FakeCompositor, request_opcode};
+        use crate::app::{LayerSpec, PipWindow, WindowAction};
+        if !super::super::ffi::available() || crate::linux::xkb::Context::new().is_err() {
+            return; // (no libwayland-client or libxkbcommon here)
+        }
+        let (mut fake, connection) = FakeCompositor::new(&[
+            (&WL_COMPOSITOR_INTERFACE, 6),
+            (&WL_SHM_INTERFACE, 1),
+            (&XDG_WM_BASE_INTERFACE, 6),
+            (&WL_SUBCOMPOSITOR_INTERFACE, 1),
+            (&WL_SEAT_INTERFACE, 8),
+            (&ZWP_TABLET_MANAGER_V2_INTERFACE, 1),
+            (&WP_CURSOR_SHAPE_MANAGER_V1_INTERFACE, 1),
+            (&ZWLR_LAYER_SHELL_V1_INTERFACE, 4),
+        ]);
+        let mut p = WaylandPlatform::connect_with(connection).expect("connected to the fake compositor");
+        // The window: a top panel's layer surface.
+        let g = &p.globals;
+        let surface = g.compositor.as_ref().unwrap().create_surface().unwrap();
+        let shell = g.layer_shell.as_ref().expect("the fake's layer shell");
+        let layer = shell.get_layer_surface(&surface, None, ZwlrLayerShellV1Layer::TOP, "panel").unwrap();
+        p.win.window = Some(window_of(&p, surface, super::super::Role::Layer(layer)));
+        p.win.layer =
+            Some(LayerSpec::resolved(&kompoz_ui::window::WindowLayer(), kompoz_graphics::LayoutDirection::Ltr));
+        p.roundtrip().unwrap();
+        let compositor = fake.bound(&WL_COMPOSITOR_INTERFACE);
+        let surface = fake.made_by(compositor, request_opcode(&WL_COMPOSITOR_INTERFACE, "create_surface"), 0);
+        let manager = fake.bound(&ZWP_TABLET_MANAGER_V2_INTERFACE);
+        let tablet_seat = fake.made_by(manager, request_opcode(&ZWP_TABLET_MANAGER_V2_INTERFACE, "get_tablet_seat"), 0);
+        let (tablet, pen) = (fake.new_id(), fake.new_id());
+        let seat_events = &ZWP_TABLET_SEAT_V2_INTERFACE;
+        fake.send(tablet_seat, seat_events, "tablet_added", &[Arg::Uint(tablet)]);
+        fake.send(tablet, &ZWP_TABLET_V2_INTERFACE, "done", &[]);
+        fake.send(tablet_seat, seat_events, "tool_added", &[Arg::Uint(pen)]);
+        let tool = &ZWP_TABLET_TOOL_V2_INTERFACE;
+        fake.send(pen, tool, "type", &[Arg::Uint(ZwpTabletToolV2Type::PEN.0)]);
+        fake.send(pen, tool, "done", &[]);
+        // Near the panel, touching it: the press the window's (its serial and its tool).
+        fake.send(pen, tool, "proximity_in", &[Arg::Uint(41), Arg::Uint(tablet), Arg::Uint(surface)]);
+        fake.send(pen, tool, "motion", &[Arg::Fixed(30.0), Arg::Fixed(10.0)]);
+        fake.send(pen, tool, "down", &[Arg::Uint(42)]);
+        fake.send(pen, tool, "frame", &[Arg::Uint(1000)]);
+        p.roundtrip().unwrap();
+        let pen_id = p.shared.tablet.borrow().tools[0].tool.id();
+        assert_eq!((p.press_serial, p.press), (42, Press::Tool(pen_id)));
+        let lifted = |events: &std::collections::VecDeque<Event>| {
+            events.iter().any(|e| matches!(e, Event::Stylus { down: false, .. }))
+        };
+        // Asked to move (and to resize): nothing to move it by, the stylus still down for the app.
+        let before = fake.requests().len();
+        p.win.events.clear();
+        p.act(WindowAction::Move, 30.0, 10.0);
+        p.act(WindowAction::Resize(crate::app::ResizeEdge::Bottom), 30.0, 10.0);
+        p.roundtrip().unwrap();
+        assert!(!lifted(&p.win.events), "not lifted: {:?}", p.win.events);
+        assert!(p.win.layer_drag.is_none());
+        // (nothing asked of the panel's surface or its layer surface, no toplevel made to move)
+        let shell = fake.bound(&ZWLR_LAYER_SHELL_V1_INTERFACE);
+        let layer = fake.made_by(shell, request_opcode(&ZWLR_LAYER_SHELL_V1_INTERFACE, "get_layer_surface"), 0);
+        let wm_base = fake.bound(&XDG_WM_BASE_INTERFACE);
+        let asked: Vec<_> = fake.requests()[before..].iter().map(|r| (r.object, r.opcode)).collect();
+        assert!(asked.iter().all(|&(o, _)| o != surface && o != layer && o != wm_base), "{asked:?}");
+        // Picture-in-picture's layer surface: its drag the pointer's alone.
+        p.win.layer = None;
+        p.win.pip = Some(PipWindow { position: None, width: 320, height: 180, aspect: None });
+        p.act(WindowAction::Move, 30.0, 10.0);
+        assert!(p.win.layer_drag.is_none() && !lifted(&p.win.events), "{:?}", p.win.events);
+        // Its up: the app's lift.
+        fake.send(pen, tool, "up", &[]);
+        fake.send(pen, tool, "frame", &[Arg::Uint(1100)]);
+        p.roundtrip().unwrap();
+        assert!(lifted(&p.win.events), "lifted by its up: {:?}", p.win.events);
+        p.win.pip = None;
         drop(p);
         drop(fake);
     }

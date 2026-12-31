@@ -1,0 +1,64 @@
+// The Window Frame example in Kotlin's syntax: the same window as the Rust form (src/lib.rs).
+
+package com.example.windowframe
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.window.frame.*
+
+/** A window of its own frame where the desktop wants one: KompozR's bar above the content, or (`tabbed`) the
+ *  content's own bar with its tabs in the middle, in the app's theme and on its glass. */
+@Kompozable
+fun ApplicationScope.KotlinFrameWindow(tabbedAtFirst: Boolean) {
+    var tabbed by remember { mutableStateOf(tabbedAtFirst) }
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Window frame",
+        state = rememberWindowState(size = DpSize(720.dp, 480.dp)),
+        transparent = true,
+        backdrop = WindowBackdrop.Blur,
+        ownFrame = true,
+    ) {
+        val scheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
+        MaterialTheme(colorScheme = scheme) {
+            val blurred = LocalWindowBackdrop.current.isBlurred
+            val frame = LocalWindowFrame.current
+            var tabs by remember { mutableStateOf(listOf("Home", "Pictures")) }
+            var selected by remember { mutableStateOf(0) }
+            val tabRow: @Kompozable () -> Unit = {
+                Row(
+                    Modifier.padding(start = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    tabs.forEachIndexed { i, name ->
+                        FilterChip(selected = i == selected, onClick = { selected = i }, label = { Text(name) })
+                    }
+                    TextButton(onClick = { tabs = tabs + "Tab ${tabs.size + 1}" }) { Text("+") }
+                }
+            }
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                Column(Modifier.fillMaxSize().background(scheme.surface.copy(alpha = if (blurred) 0.75f else 0.95f))) {
+                    if (tabbed) {
+                        WindowTitleBar(content = tabRow)
+                        if (!frame.isTitleBarShown) tabRow()
+                    }
+                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(if (frame.isActive) "Kotlin: the window draws its own frame" else "Kotlin: the system's frame",
+                             style = MaterialTheme.typography.titleMedium)
+                        Text("Title bar: " + (if (frame.isTitleBarShown) "${frame.titleBarHeight}" else "none") +
+                             (if (frame.isTitleBarPlacedByContent) ", the content's own" else ""))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = tabbed, onCheckedChange = { tabbed = it })
+                            Text("Tabs in the title bar", modifier = Modifier.padding(start = 12.dp))
+                        }
+                        if (tabbed) Text("Tab: " + tabs[selected])
+                    }
+                }
+            }
+        }
+    }
+}

@@ -371,6 +371,179 @@ fn a_tray_panel_is_a_utility_window_at_its_anchor_taking_the_focus_on_hover() {
     p.close_window();
 }
 
+/// A layer window (`WindowSpec::layer`) at the screen's top: a dock window (`_NET_WM_WINDOW_TYPE_DOCK`) above the
+/// others, on every desktop, out of the taskbar and the pager, undecorated, taking no keyboard (WM_HINTS' input off),
+/// its room reserved (`_NET_WM_STRUT_PARTIAL`, and the older `_NET_WM_STRUT`); one in a corner a utility window
+/// below the others, reserving nothing.
+#[test]
+fn a_layer_window_is_a_dock_with_its_strut() {
+    if !enabled() {
+        return;
+    }
+    use crate::app::{LayerSpec, PhysicalAnchor, WindowSpec};
+    use kompoz_graphics::{Dp, LayoutDirection};
+    use kompoz_ui::window::{LayerAnchor, LayerKeyboard, LayerLevel, WindowLayer};
+    let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
+    let d = p.shared.display.clone();
+    let a = p.shared.atoms;
+    let (monitor, ..) = p.layer_monitor();
+    let mut layer = WindowLayer::default();
+    layer.anchor = LayerAnchor::Top;
+    layer.keyboard = LayerKeyboard::None;
+    layer.reserve_space = true;
+    let mut spec = WindowSpec::main("Bar", Dp(200.0), Dp(36.0));
+    spec.layer = Some(LayerSpec::resolved(&layer, LayoutDirection::Ltr));
+    spec.resizable = false;
+    p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the bar opened");
+    let window = p.window();
+    let longs = |window, property| d.property(window, property, false).map(|v| v.longs()).unwrap_or_default();
+    assert_eq!(longs(window, a._NET_WM_WINDOW_TYPE), [a._NET_WM_WINDOW_TYPE_DOCK as c_long], "a dock window");
+    let states = longs(window, a._NET_WM_STATE);
+    for state in
+        [a._NET_WM_STATE_ABOVE, a._NET_WM_STATE_STICKY, a._NET_WM_STATE_SKIP_TASKBAR, a._NET_WM_STATE_SKIP_PAGER]
+    {
+        assert!(states.contains(&(state as c_long)), "above, sticky, out of the taskbar and the pager: {states:?}");
+    }
+    assert!(!states.contains(&(a._NET_WM_STATE_BELOW as c_long)));
+    assert_eq!(longs(window, a._MOTIF_WM_HINTS), [2, 0, 0, 0, 0], "undecorated");
+    let hints = longs(window, ffi::XA_WM_HINTS);
+    assert_eq!(hints[..2], [1, 0], "WM_HINTS: an input hint, no input: no keyboard");
+    let top = monitor.top as c_long;
+    let want = [0, 0, top + 36, 0, 0, 0, 0, 0, monitor.left as c_long, (monitor.right - 1) as c_long, 0, 0];
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), want, "the strut reserving the top edge");
+    assert_eq!(longs(window, a._NET_WM_STRUT), want[..4], "and the older one");
+    assert_eq!(p.win.size.get(), (monitor.right - monitor.left, 36), "the monitor's width, 36 high");
+    assert_eq!(p.win.position, (monitor.left, monitor.top));
+    // (not resizable: held to the size it was placed at, the monitor's width, not the 200 it was asked)
+    let normal = longs(window, ffi::XA_WM_NORMAL_HINTS);
+    let width = (monitor.right - monitor.left) as c_long;
+    assert_eq!(normal[5..9], [width, 36, width, 36], "WM_NORMAL_HINTS: its placed size, least and largest");
+    assert!(longs(window, a._NET_WM_USER_TIME).is_empty(), "no keyboard: no user time asked");
+    // Placed again (as when the screen changes, a resolution or a primary monitor): what a stale window had is put
+    // right (the strut gone, the place moved: back).
+    d.delete_property(window, a._NET_WM_STRUT_PARTIAL);
+    p.win.position = (7, 7);
+    p.place_layer_window();
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), want, "the strut told again");
+    assert_eq!(p.win.position, (monitor.left, monitor.top));
+    // (stage 21) Its size asked anew (its state's): placed again, the monitor's width kept along the top, 48 high,
+    // its strut and size hints told again.
+    p.set_window_size(200, 48);
+    let want = [0, 0, top + 48, 0, 0, 0, 0, 0, monitor.left as c_long, (monitor.right - 1) as c_long, 0, 0];
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), want, "the strut: the new thickness");
+    assert_eq!(longs(window, a._NET_WM_STRUT), want[..4]);
+    let normal = longs(window, ffi::XA_WM_NORMAL_HINTS);
+    assert_eq!(normal[5..9], [width, 48, width, 48], "WM_NORMAL_HINTS: the new placed size");
+    assert_eq!(p.win.position, (monitor.left, monitor.top), "where it was");
+    let deadline = sys::monotonic_now() + 5_000_000_000;
+    while d.geometry(window).is_some_and(|g| (g.width, g.height) != (width as i32, 48)) {
+        assert!(sys::monotonic_now() < deadline, "the X window the monitor's width by 48: {:?}", d.geometry(window));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    p.close_window();
+
+    // A corner: a utility window, below the others, reserving nothing.
+    let mut corner = WindowLayer::default();
+    corner.anchor = LayerAnchor::BottomEnd;
+    corner.level = LayerLevel::Bottom;
+    corner.reserve_space = true;
+    let mut spec = WindowSpec::main("Widget", Dp(300.0), Dp(200.0));
+    spec.layer = Some(LayerSpec::resolved(&corner, LayoutDirection::Ltr));
+    p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the widget opened");
+    let window = p.window();
+    assert_eq!(longs(window, a._NET_WM_WINDOW_TYPE), [a._NET_WM_WINDOW_TYPE_UTILITY as c_long]);
+    let states = longs(window, a._NET_WM_STATE);
+    assert!(
+        states.contains(&(a._NET_WM_STATE_BELOW as c_long)) && !states.contains(&(a._NET_WM_STATE_ABOVE as c_long))
+    );
+    assert!(longs(window, a._NET_WM_STRUT_PARTIAL).is_empty(), "no room reserved at a corner");
+    assert_eq!(longs(window, a._NET_WM_USER_TIME), [0], "OnDemand: not focused as it maps (user time 0)");
+    assert_eq!(p.win.position, (monitor.right - 300, monitor.bottom - 200));
+    // Its content laid out right to left now: its end the bottom left, the window moved there (not made again).
+    let rtl = LayerSpec::resolved(&corner, LayoutDirection::Rtl);
+    assert_eq!(rtl.anchor, PhysicalAnchor::BottomLeft);
+    p.place_layer(&rtl);
+    assert_eq!(p.window(), window, "the same window");
+    assert_eq!(p.win.position, (monitor.left, monitor.bottom - 200));
+    p.close_window();
+}
+
+/// (stage 21) A layer window's margin and size are dp: as the desktop's scale changes (Xft.dpi in the root window's
+/// resources), the window is placed again in pixels at the new scale — a top panel of 36 dp and an 8 dp margin 72 px
+/// high and 16 px in at twice the scale, its strut and size hints with it —, and back again.
+#[test]
+fn a_layer_window_follows_the_desktops_scale() {
+    if !enabled() || std::env::var_os("KOMPOZ_SCALE").is_some() {
+        return;
+    }
+    use crate::app::{LayerSpec, WindowSpec};
+    use kompoz_graphics::{Dp, LayoutDirection};
+    use kompoz_ui::window::{LayerAnchor, LayerKeyboard, WindowLayer};
+    let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
+    let d = p.shared.display.clone();
+    let a = p.shared.atoms;
+    let root = d.root();
+    // (the display's resources as they were put back however the test ends)
+    struct Restore(std::rc::Rc<Display>, ffi::Atom, Option<Vec<u8>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let (d, resources) = (&self.0, self.1);
+            match &self.2 {
+                Some(bytes) => d.set_property_8(d.root(), resources, ffi::XA_STRING, bytes),
+                None => d.delete_property(d.root(), resources),
+            }
+            d.flush();
+        }
+    }
+    let before = d.property(root, a.RESOURCE_MANAGER, false).map(|v| v.bytes);
+    let _restore = Restore(d.clone(), a.RESOURCE_MANAGER, before);
+    let set_dpi = |dpi: u32| {
+        d.set_property_8(root, a.RESOURCE_MANAGER, ffi::XA_STRING, format!("Xft.dpi:\t{dpi}\n").as_bytes());
+        d.flush();
+    };
+    set_dpi(96);
+    // (until the platform has read it)
+    let read = |p: &mut X11Platform, scale: f64| {
+        let deadline = sys::monotonic_now() + 5_000_000_000;
+        while sys::monotonic_now() < deadline && p.dpi_scale != scale {
+            p.wait(Some(Duration::from_millis(20)));
+            p.pump();
+            p.take_events();
+        }
+        p.dpi_scale == scale
+    };
+    assert!(read(&mut p, 1.0), "Xft.dpi 96");
+    let (monitor, ..) = p.layer_monitor();
+    let mut layer = WindowLayer::default();
+    layer.anchor = LayerAnchor::Top;
+    layer.keyboard = LayerKeyboard::None;
+    layer.reserve_space = true;
+    layer.margin = Dp(8.0);
+    let mut spec = WindowSpec::main("Bar", Dp(200.0), Dp(36.0));
+    spec.layer = Some(LayerSpec::resolved(&layer, LayoutDirection::Ltr));
+    spec.resizable = false;
+    p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the bar opened");
+    let window = p.window();
+    let longs = |window, property| d.property(window, property, false).map(|v| v.longs()).unwrap_or_default();
+    let strut = |thickness: c_long| {
+        let (left, right) = (monitor.left as c_long, (monitor.right - 1) as c_long);
+        vec![0, 0, monitor.top as c_long + thickness, 0, 0, 0, 0, 0, left, right, 0, 0]
+    };
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), strut(36 + 8), "at 1: 36 and 8 px");
+    assert_eq!(p.win.asked_position, Some((monitor.left + 8, monitor.top + 8)));
+    set_dpi(192);
+    assert!(read(&mut p, 2.0), "Xft.dpi 192: twice the scale");
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), strut(72 + 16), "at 2: 72 and 16 px");
+    assert_eq!(p.win.asked_position, Some((monitor.left + 16, monitor.top + 16)), "16 px in");
+    let width = (monitor.right - monitor.left - 32) as c_long;
+    let normal = longs(window, ffi::XA_WM_NORMAL_HINTS);
+    assert_eq!(normal[5..9], [width, 72, width, 72], "its size hints at the new scale");
+    set_dpi(96);
+    assert!(read(&mut p, 1.0), "back");
+    assert_eq!(longs(window, a._NET_WM_STRUT_PARTIAL), strut(36 + 8), "at 1 again");
+    p.close_window();
+}
+
 /// (stage 20) A window at a place of the app's own (Compose's `WindowPosition(x, y)`): moved there before it maps and
 /// the place told in its size hints as the user's own (ICCCM's USPosition | PPosition, as AWT asks for it), so that a
 /// window manager keeps it rather than placing the window itself (KWin centres it otherwise); moved while mapped
@@ -507,8 +680,10 @@ fn a_selections_changes_are_followed_through_xfixes() {
     assert!(told.is_some(), "the owner letting it go told");
     watcher.follow_selection(selection, false);
     other.set_selection_owner(selection, window, ffi::CURRENT_TIME);
-    other.flush();
-    std::thread::sleep(Duration::from_millis(200));
+    // Barriers, not a sleep: the server has handled the owner change (a round trip on `other`), then whatever it sent
+    // `watcher` for it is queued (one on `watcher`); `follow_selection(.., false)` was itself a round trip.
+    other.sync();
+    watcher.sync();
     assert!(watcher.check_if_event(&mut |e| watcher.selection_changed(e).is_some()).is_none(), "no longer told");
 }
 
@@ -648,4 +823,45 @@ fn an_xsettings_managers_mouse_settings_are_read_and_followed() {
     manager.destroy_window(window);
     manager.flush();
     assert!(told(&mut p, 400), "its going: the desktops' 400 ms");
+}
+
+/// (stage 20) A window opened as another app's window's child (`WindowSpec::foreign_parent`: a portal's
+/// `x11:<id>`): WM_TRANSIENT_FOR that window, before it maps; a dialog's Close alone (`minimizable`, `maximizable`
+/// false): Motif's hints taking Minimize and Maximize out of the window manager's functions and buttons. Changed
+/// while it is open: the parent gone (the property deleted), the buttons back (the hints deleted). A Wayland
+/// parent: none.
+#[test]
+fn a_portals_dialog_is_its_parents_child_with_close_alone() {
+    if !enabled() {
+        return;
+    }
+    use crate::app::WindowSpec;
+    use kompoz_graphics::Dp;
+    use kompoz_ui::window::ForeignParent;
+    let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
+    let d = p.shared.display.clone();
+    let parent = d.create_window(200, 150, ffi::PROPERTY_CHANGE_MASK).expect("the parent");
+    let mut spec = WindowSpec::main("Dialog", Dp(120.0), Dp(90.0));
+    spec.foreign_parent = Some(ForeignParent::X11(parent as u32));
+    (spec.minimizable, spec.maximizable) = (false, false);
+    p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the dialog opened");
+    let window = p.window();
+    let a = p.shared.atoms;
+    let longs = |property| d.property(window, property, false).map(|v| v.longs());
+    assert_eq!(longs(ffi::XA_WM_TRANSIENT_FOR), Some(vec![parent as c_long]), "its parent's child");
+    assert_eq!(longs(a._MOTIF_WM_HINTS), Some(vec![3, 1 | 8 | 16, 1 | 32 | 64, 0, 0]), "Close alone");
+    // (Mapped as a window manager's child: KWin's, on Xwayland here. KWin keeps Minimize and Maximize: it reads
+    // Motif's move, resize and close functions alone; Mutter, xfwm4 and Openbox read all of them.)
+    assert!(wait(&d, |e| e.kind() == ffi::EXPOSE && e.window() == window).is_some(), "the dialog mapped");
+    p.set_foreign_parent(None);
+    p.set_window_buttons(true, true);
+    assert_eq!(longs(ffi::XA_WM_TRANSIENT_FOR), None, "no parent");
+    assert_eq!(longs(a._MOTIF_WM_HINTS), None, "all the buttons");
+    p.set_foreign_parent(Some(&ForeignParent::Wayland("abc".into())));
+    assert_eq!(longs(ffi::XA_WM_TRANSIENT_FOR), None, "a Wayland parent is no X window's");
+    p.set_foreign_parent(Some(&ForeignParent::X11(parent as u32)));
+    assert_eq!(longs(ffi::XA_WM_TRANSIENT_FOR), Some(vec![parent as c_long]), "its parent's child again");
+    p.close_window();
+    d.destroy_window(parent);
+    d.flush();
 }

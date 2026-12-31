@@ -2,28 +2,46 @@ kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_wallpaper_color_scheme's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_wallpaper_color_scheme
+doc	palette	PaletteSource	Chosen	The palette of a color the user picked (`DynamicTonalPalette.fromSeed(color)`), the wallpaper's colors off.
+doc	palette	PaletteSource	Default	KompozR's default palette, the wallpaper's colors off: Google blue's (`DynamicTonalPalette.fromSeed(Color.fromArgb(GOOGLE_BLUE))`, kompoz-graphics' `GOOGLE_BLUE`: what Android's System UI and this library make where a wallpaper gives no color).
+doc	palette		PALETTE_FILE_VERSION	The palette file's format's version (`paletteFileText`): a file of another is read as no palette.
+doc			WALLPAPER_COLOR_SETTING_DESKTOPS	The desktops whose wallpaper's color is a setting of the desktop's own, for every app alike, as `XDG_CURRENT_DESKTOP` names them: Yurt (its Kilim keeps the setting and writes the color the apps' palettes are made from).
+doc	palette	PaletteSource	Wallpaper	The wallpaper's own colors (`paletteOf`): every palette this library takes of a wallpaper itself (Android's, Windows', the Linux desktops' but Yurt's).
 doc	linux	WallpaperColorScheme	new	Starts looking (nothing comes where none is found), for the dark theme or the light one; `notify` is called on its thread as each palette comes.
 param	notify	is called on its thread as each palette comes
 doc	linux	WallpaperOptions	config_home	`$XDG_CONFIG_HOME` (else `~/.config`).
 doc			current_palette	The palettes as the platform's source has them now (none: no watch, no wallpaper).
+doc			current_wallpaper_palette	`currentPalette` and where it comes from (none: no watch, no wallpaper).
 doc	linux	WallpaperOptions	desktop	`$XDG_CURRENT_DESKTOP` ("KDE", "GNOME", "ubuntu:GNOME").
+doc			desktop_keeps_wallpaper_color	Whether the desktops `desktops` names (`XDG_CURRENT_DESKTOP`'s value, a list split by `:`, each name's case aside; none: no desktop) keep the wallpaper's color as a setting of their own (`WALLPAPER_COLOR_SETTING_DESKTOPS`).
 doc	linux	WallpaperOptions	enabled	Not `KOMPOZ_NO_WALLPAPER_COLORS`.
-doc	linux		find_wallpaper	Where the wallpaper is, as the desktop says, for the dark theme or the light one; none if it doesn't say.
+doc	linux		find_wallpaper	Where the wallpaper is, as the desktop says, for the dark theme or the light one; none if it doesn't say. None on Yurt, whose wallpaper's palette is the one Kilim writes, no picture read (`yurtPaletteFile`).
+doc			is_wallpaper_color_system_setting	Whether using the wallpaper's colors is a system setting on this desktop, the same for every app (KompozR's own): true on Yurt, whose Kilim keeps the setting and gives the color (the palettes are none while it is off); an app hides its own "use the wallpaper's colors" setting then and follows the system's (`LocalWallpaperTonalPalette`, Material 3's `isWallpaperColorAvailable`). False on the other Linux desktops, Windows, macOS, Android, the web and the headless platform (the app's own setting kept), and before a platform started this library. Known as the platform starts (Wayland's or X11's `XDG_CURRENT_DESKTOP`: `desktopKeepsWallpaperColor`); never changes while it runs. kompoz-ui's `isDarkThemeSystemSetting` is the dark theme's.
 doc	linux		kde_wallpaper_from_config	Where KDE Plasma's wallpaper is, as `config` (the text of plasma-org.kde.plasma.desktop-appletsrc) says, for the dark theme or the light one: the desktop (not a panel) of the first screen, in `activity` (the current one's id, or empty), showing a picture; a package's best picture. A desktop whose picture isn't there (a file moved or deleted, a package without pictures) is passed over for the next best one; none if no desktop shows a picture that is there. Panels never count: Plasma shows the desktop's picture, not a panel's (whose wallpaper settings are kept but never shown). `readDir` lists a directory's files; `isFile` says whether a path is a file.
 param	readDir	lists a directory's files
 param	isFile	says whether a path is a file
 doc	linux	WallpaperColorScheme	listening	Whether it was started: it notifies when the palette is learned or changes.
 doc			palette	The palettes now (none: no wallpaper found, or it couldn't be read).
 doc	linux	WallpaperColorScheme	palette	The latest palette; none: no wallpaper found (or it couldn't be read).
+doc	palette		palette_file_text	A palette file's text (module docs): `palette`'s source, key colors and their tones, or none (the version alone). `paletteFromFileText` of it is `palette` exactly.
+doc	palette		palette_from_file_text	The palette a palette file's text holds (module docs); none where it holds none (the version alone), is of another version, or isn't of the format (no source or one it doesn't know, a chosen color missing, a key color missing, not 13 tones, a tone not a color).
 doc	palette		palette_of	The wallpaper's palette, if it is a picture that can be read.
 doc	palette		palette_of_bytes	A picture's palette from its file's bytes (any format our decoders read: Windows' TranscodedWallpaper has no extension), given up at the step after `stop` is set.
 doc	palette		palette_unless_stopped	`paletteOf`, given up (none) at the step after `stop` is set: read, decoded, made ARGB, its palette picked.
+doc	palette		read_palette_file	The palette the palette file at `path` holds (`paletteFromFileText`); none where it holds none, isn't there or can't be read.
 doc			set_dark_theme	The system's theme is dark (or not) now: a wallpaper with a picture for the dark theme reads that one.
 doc	linux	WallpaperColorScheme	set_dark_theme	Some wallpapers have a picture for the dark theme (KDE's packages, GNOME's picture-uri-dark).
 doc	palette	PaletteWork	take	The palette, once it was worked out.
+doc			wallpaper_palette	The palettes now and where they come from (`palette`'s, the wallpaper's, unless the source says otherwise: Yurt's palette file).
 doc	android		wallpaper_palette	The palettes made from the wallpaper's colours (Android's `WallpaperColors`' primary, secondary, tertiary; 0: none): from the first colourful enough to seed one (chroma 5 or more), else Google blue's. None without colours.
+doc	linux	WallpaperColorScheme	wallpaper_palette	The latest palette and where it comes from (the wallpaper's on every desktop but Yurt, where it is what Kilim's palette file says); none: no wallpaper found (or it couldn't be read).
+doc			wallpaper_palette_source	Where the wallpaper's palette every host of this (UI) thread provides as `LocalWallpaperTonalPalette` comes from (KompozR's own): `PaletteSource.Wallpaper` wherever this library takes it of a wallpaper (Android's, Windows', the Linux desktops'), what Kilim's palette file says on Yurt (the wallpaper's, KompozR's default or a color the user picked); none where there is no palette. Read in a composition, it is composed again as it changes, with the palette. Kotlin: `wallpaperPaletteSource()`.
+doc	palette		write_palette_file	Writes the palette file at `path` (`paletteFileText`; none: no palette), its directory made where it isn't there: whole, as a file written beside it and renamed over it, so a reader never reads half of one.
+doc	linux		yurt_palette_file	Where Yurt's palette file is, as the environment says: `$XDG_CONFIG_HOME/yurt/kilim-palet.toml` (else `~/.config/yurt/kilim-palet.toml`). What Yurt's Kilim writes (`writePaletteFile`) and this library reads on Yurt: the wallpaper's palette and where it comes from (the module's docs).
 type		Notify	What a platform's backend tells as the palettes may have changed (called on any thread): the UI thread's watch reads them again.
 type		WallpaperSource	The wallpaper's colors as a platform reads them: started with what it calls as they may have changed.
 type	linux	WallpaperColorScheme	The wallpaper's color scheme: the wallpaper found and followed on a thread of its own, the palettes of its colors picked (what Material 3's wallpaper color schemes are made from).
 type	linux	WallpaperOptions	Where the desktop keeps its settings, and which desktop it is.
+type	palette	PaletteSource	Where a wallpaper palette comes from (KompozR's own): what Yurt tints its glass with only when it is the wallpaper's.\n\nKotlin: `PaletteSource` (`PaletteSource.Wallpaper`, `PaletteSource.Default`, `PaletteSource.Chosen(color)`)
 type	palette	PaletteWork	A palette being worked out on a thread of its own, told to stop when dropped (its result then goes nowhere): `done` is called on that thread when it is ready (to wake whoever waits for it), never after it was dropped.
+type	palette	WallpaperPalette	A wallpaper palette and where it comes from: what the palette file holds (`writePaletteFile`) and what an app reads with `currentWallpaperPalette` (the palette alone, as Material 3 reads it: `LocalWallpaperTonalPalette`).

@@ -206,6 +206,11 @@ define_class!(
         #[unsafe(method(applicationDidChangeScreenParameters:))]
         fn application_did_change_screen_parameters(&self, _notification: &NSNotification) {
             if let Some(shared) = self.ivars().shared.upgrade() {
+                // (a layer window follows the visible part of the screen it is on)
+                let windows: Vec<_> = shared.windows.borrow().clone();
+                for window in windows {
+                    window.place_layer_window(shared.mtm);
+                }
                 shared.push(Route::All, Event::MetricsChanged);
             }
         }

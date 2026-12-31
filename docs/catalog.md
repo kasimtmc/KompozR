@@ -80,6 +80,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`wallpaper-color-scheme`](#wallpaper-color-scheme) | 0.6.0 | `kompoz-wallpaper-color-scheme` | `kompoz::wallpaper_color_scheme` | `dev.kompozr.wallpaper.color.scheme` |  |
 | [`pip`](#pip) | 0.6.0 | `kompoz-pip` | `kompoz::pip` | `dev.kompozr.pip` |  |
 | [`gles`](#gles) | 0.6.0 | `kompoz-gpu-gles` | `kompoz::gles` |  |  |
+| [`window-frame`](#window-frame) | 0.6.0 | `kompoz-window-frame` | `kompoz::window_frame` | `dev.kompozr.window.frame` |  |
 
 ## The core
 
@@ -1201,7 +1202,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-wallpaper-color-scheme
 
-*The wallpaper's own colors as Material palettes (what Material 3's wallpaper color schemes read), a KompozR library installing its own backends: Android's WallpaperManager, the Linux desktops' wallpaper (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) and Windows' (each monitor's), followed as they change*
+*The wallpaper's own colors as Material palettes (what Material 3's wallpaper color schemes read), a KompozR library installing its own backends: Android's WallpaperManager, the Linux desktops' wallpaper (KDE Plasma, GNOME, Cinnamon, MATE, Xfce, Yurt) and Windows' (each monitor's), followed as they change*
 
 - Rust `kompoz::wallpaper_color_scheme` · Kotlin `dev.kompozr.wallpaper.color.scheme`
 - **Counterpart:** none, KompozR's own
@@ -1235,6 +1236,18 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Web:** its JavaScript module `src/web/webgl.js`
 - **System libraries:**
   - OpenGL ES (Linux, Android; required): OpenGL ES 3.0 through EGL
+
+### `window-frame`
+
+- **Guide:** [10. Platform services: The desktop's own frame: Yurt](guide/en/10-platform-services.md#the-desktops-own-frame-yurt)
+
+#### kompoz-window-frame
+
+*A window's own frame where the desktop asks apps for one (`Window(ownFrame = true)`, the Yurt desktop's): KompozR's title bar above the content or `WindowTitleBar` placed by it (part of the window's glass, Minimize, Maximize and Close), the window's edge, a KompozR library giving the core its drawing*
+
+- Rust `kompoz::window_frame` · Kotlin `dev.kompozr.window.frame`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** its prelude, `kompoz_window_frame::prelude`
 
 ## The crates under them
 

@@ -225,6 +225,8 @@ features = [
 
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
+# (stage 20: a window's own frame is drawn by the window-frame library: the app core's tests of it with its drawing)
+kompoz-window-frame = { path = "../../libs/kompoz-window-frame" }
 # (stage 20 U2: the activity's picture-in-picture is the kompoz-pip library's: its tests here — the app core's, the
 # windows' — with it, which builds the core's machinery: the `picture-in-picture` feature)
 kompoz-pip = { path = "../../libs/kompoz-pip" }
@@ -381,6 +383,13 @@ required-features = ["platform"]
 # headless backend, as CI runs it), running the Counter: KOMPOZ_DISPLAY_TESTS=1.
 [[test]]
 name = "wayland_display"
+harness = false
+required-features = ["platform"]
+
+# A layer of the desktop (Window(layer = …)) on the session's Wayland compositor (KOMPOZ_DISPLAY_TESTS=1 with
+# WAYLAND_DISPLAY): a top panel as wide as its screen; a plain window where layer-shell is ignored.
+[[test]]
+name = "layer_windows"
 harness = false
 required-features = ["platform"]
 

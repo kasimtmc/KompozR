@@ -32,6 +32,7 @@ mod drag;
 pub mod ffi;
 mod input;
 mod keyboard;
+mod layer;
 mod metrics;
 mod preedit;
 mod selection;
@@ -64,7 +65,7 @@ use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
-use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{LayerLevel, WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -99,6 +100,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     x11.borrow_mut().app_id = app_id;
     // (stage 19: the file manager and handlers with their answer, folders watched)
     crate::linux::shell::install();
+    // (stage 20: whether the desktop keeps the dark theme as its own setting, for the apps' own to be hidden)
+    crate::linux::desktop::tell_system_settings(true);
     // (stage 20: the KompozR libraries' installers — each linked or added library's start hook, after the
     // platform's own services, before the first window: kompoz_platform_sys::library)
     kompoz_platform_sys::library::start_libraries(kompoz_platform_sys::library::Start::new(
@@ -112,11 +115,13 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     let mut windows = AppWindows::new(root, make);
     if !windows.start() {
         kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::X11);
+        crate::linux::desktop::tell_system_settings(false);
         return Some(ExitCode::FAILURE);
     }
     run_loop(&mut windows, &x11);
     drop(windows); // (the windows and their devices before the connection)
     kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::X11);
+    crate::linux::desktop::tell_system_settings(false);
     Some(ExitCode::SUCCESS)
 }
 
@@ -128,6 +133,59 @@ fn position_hint(hints: &mut [c_long; 18], at: (i32, i32)) {
     hints[0] |= 1 | 4;
     hints[1] = at.0 as c_long;
     hints[2] = at.1 as c_long;
+}
+
+/// (stage 20) The Motif hints (`_MOTIF_WM_HINTS`: flags, functions, decorations, input mode, status) of a window the
+/// window manager `decorated` or not, that the user minimizes and maximizes or not (`WindowSpec::minimizable`,
+/// `maximizable`): an undecorated window's decorations none; Minimize and Maximize taken out of what the window
+/// manager does and of its frame's buttons where the window has them not (`MWM_FUNC_ALL` and `MWM_DECOR_ALL` with
+/// the ones left out). None: no hints (decorated, both).
+fn motif_hints(decorated: bool, minimizable: bool, maximizable: bool) -> Option<[c_long; 5]> {
+    const FUNCTIONS: c_long = 1; // (MWM_HINTS_FUNCTIONS)
+    const DECORATIONS: c_long = 2; // (MWM_HINTS_DECORATIONS)
+    const ALL: c_long = 1; // (MWM_FUNC_ALL, MWM_DECOR_ALL: all but those named)
+    let (mut functions, mut decorations) = (ALL, ALL);
+    if !minimizable {
+        functions |= 8; // (MWM_FUNC_MINIMIZE)
+        decorations |= 32; // (MWM_DECOR_MINIMIZE)
+    }
+    if !maximizable {
+        functions |= 16; // (MWM_FUNC_MAXIMIZE)
+        decorations |= 64; // (MWM_DECOR_MAXIMIZE)
+    }
+    let flags = if functions == ALL { 0 } else { FUNCTIONS };
+    match decorated {
+        true if flags == 0 => None,
+        true => Some([flags | DECORATIONS, functions, decorations, 0, 0]),
+        false => Some([flags | DECORATIONS, if flags == 0 { 0 } else { functions }, 0, 0, 0]),
+    }
+}
+
+/// ICCCM's WM_NORMAL_HINTS for a window of `size` (its X window's): not `resizable`, that size its least and its
+/// largest; else the least size `min_size` where there is one (the room for its shadow in it); and the place the app
+/// asked for, if it did. (flags, x, y, width, height, min w/h, max w/h, increments, aspects, base w/h, gravity)
+fn normal_hints(
+    resizable: bool,
+    size: (i32, i32),
+    min_size: Option<(i32, i32)>,
+    asked_position: Option<(i32, i32)>,
+) -> [c_long; 18] {
+    let mut hints = [0 as c_long; 18];
+    if !resizable {
+        hints[0] = 16 | 32; // (PMinSize | PMaxSize)
+        hints[5] = size.0 as c_long;
+        hints[6] = size.1 as c_long;
+        hints[7] = size.0 as c_long;
+        hints[8] = size.1 as c_long;
+    } else if let Some((mw, mh)) = min_size {
+        hints[0] = 16; // (PMinSize)
+        hints[5] = mw as c_long;
+        hints[6] = mh as c_long;
+    }
+    if let Some(at) = asked_position {
+        position_hint(&mut hints, at);
+    }
+    hints
 }
 
 /// (stage 19) EWMH's `_NET_WM_MOVERESIZE` direction resizing from `edge` (`_NET_WM_MOVERESIZE_SIZE_TOPLEFT` 0 …
@@ -252,6 +310,7 @@ atoms! {
     _NET_WM_STATE_FULLSCREEN = c"_NET_WM_STATE_FULLSCREEN",
     _NET_WM_STATE_HIDDEN = c"_NET_WM_STATE_HIDDEN",
     _NET_WM_STATE_ABOVE = c"_NET_WM_STATE_ABOVE",
+    _NET_WM_STATE_BELOW = c"_NET_WM_STATE_BELOW",
     _NET_WM_STATE_SKIP_TASKBAR = c"_NET_WM_STATE_SKIP_TASKBAR",
     _NET_WM_STATE_SKIP_PAGER = c"_NET_WM_STATE_SKIP_PAGER",
     _NET_WM_STATE_STICKY = c"_NET_WM_STATE_STICKY",
@@ -264,6 +323,7 @@ atoms! {
     _NET_WORKAREA = c"_NET_WORKAREA",
     _NET_ACTIVE_WINDOW = c"_NET_ACTIVE_WINDOW",
     _NET_STARTUP_ID = c"_NET_STARTUP_ID",
+    _NET_WM_USER_TIME = c"_NET_WM_USER_TIME",
     _NET_WM_ICON = c"_NET_WM_ICON",
     _MOTIF_WM_HINTS = c"_MOTIF_WM_HINTS",
     WM_DELETE_WINDOW = c"WM_DELETE_WINDOW",
@@ -273,6 +333,9 @@ atoms! {
     _NET_WM_NAME = c"_NET_WM_NAME",
     _NET_WM_PID = c"_NET_WM_PID",
     _NET_WM_WINDOW_TYPE = c"_NET_WM_WINDOW_TYPE",
+    _NET_WM_WINDOW_TYPE_DOCK = c"_NET_WM_WINDOW_TYPE_DOCK",
+    _NET_WM_STRUT = c"_NET_WM_STRUT",
+    _NET_WM_STRUT_PARTIAL = c"_NET_WM_STRUT_PARTIAL",
     _NET_WM_WINDOW_TYPE_NORMAL = c"_NET_WM_WINDOW_TYPE_NORMAL",
     _NET_WM_WINDOW_TYPE_UTILITY = c"_NET_WM_WINDOW_TYPE_UTILITY",
     UTF8_STRING = c"UTF8_STRING",
@@ -939,6 +1002,10 @@ struct XWindowData {
     /// (stage 20) The room an undecorated transparent window keeps around itself for its shadow while it floats, px:
     /// left, top, right, bottom (`WindowSpec::shadow`; none: no shadow).
     shadow_insets: Option<[i32; 4]>,
+    /// A layer window (`WindowSpec::layer`, its margin in dp) and the size its app asked for (dp: as it opened, then
+    /// as `set_window_size` asks), turned into pixels at the scale of each placing ([`layer_in_pixels`]
+    /// (X11Platform::layer_in_pixels): the desktop's scale may change while it is open).
+    layer: Option<(crate::app::LayerSpec, (f64, f64))>,
     /// (stage 20) An undecorated transparent window's rounded corners' radius, dp (`WindowSpec::corner_radius`), and
     /// the input shape last set (none: all of the window).
     corner_radius: f32,
@@ -956,6 +1023,11 @@ struct XWindowData {
     pip_saved: Option<PipSaved>,
     /// Whether the user can resize it (its size hints otherwise its size).
     resizable: bool,
+    /// (stage 20) Whether the window manager decorates it (not undecorated, a popup or a layer), and whether the
+    /// user minimizes and maximizes it (`WindowSpec::minimizable`, `maximizable`): its Motif hints ([`motif_hints`]).
+    decorated: bool,
+    minimizable: bool,
+    maximizable: bool,
     /// (stage 19) The least size its content needs, its pixels (none: none of the app's).
     min_size: Option<(i32, i32)>,
     /// (stage 19 WP-N) Its `_NET_WM_SYNC_REQUEST_COUNTER` (none: the server has no sync extension), and the value the
@@ -1010,6 +1082,7 @@ impl XWindowData {
             placement: WindowPlacement::Floating,
             minimized: false,
             shadow_insets: None,
+            layer: None,
             corner_radius: 0.0,
             resize_band: true,
             input_shape: None,
@@ -1019,6 +1092,9 @@ impl XWindowData {
             #[cfg(feature = "picture-in-picture")]
             pip_saved: None,
             resizable: true,
+            decorated: true,
+            minimizable: true,
+            maximizable: true,
             min_size: None,
             sync_counter: None,
             sync_value: None,
@@ -1358,6 +1434,13 @@ impl X11Platform {
             self.select(id);
         }
         if self.display().is_randr_event(e) {
+            // (the screen changed: every layer window follows it, not only the one the event was routed to)
+            let current = self.win.id;
+            for id in self.window_ids() {
+                self.select(id);
+                self.place_layer_window();
+            }
+            self.select(current);
             return self.displays_changed();
         }
         let a = self.shared.atoms;
@@ -1438,7 +1521,23 @@ impl X11Platform {
                 if window == self.display().root() && atom == a.RESOURCE_MANAGER {
                     let s = self.desktop_scale();
                     if s != self.dpi_scale {
+                        // (stage 21) Every layer window's margin and size (dp) in pixels at the new scale: placed
+                        // again (the room for its shadow as it was before the change: its frame told again with it)
+                        let current = self.win.id;
+                        let held: Vec<(WindowId, [i32; 4])> = self
+                            .window_ids()
+                            .into_iter()
+                            .map(|id| {
+                                self.select(id);
+                                (id, self.shadow_margin())
+                            })
+                            .collect();
                         self.dpi_scale = s;
+                        for (id, room) in held {
+                            self.select(id);
+                            self.replace_layer_window(room);
+                        }
+                        self.select(current);
                         self.routed.push_back((Route::All, Event::MetricsChanged));
                     }
                 } else if window == self.xsettings_owner && window != NONE && atom == a._XSETTINGS_SETTINGS {
@@ -1814,6 +1913,82 @@ impl X11Platform {
         d.flush();
     }
 
+    /// The monitor a layer window goes on, the screen's size and every monitor showing something, in that order: the
+    /// primary one (XRandR's), else the one at the screen's origin, else the first one showing anything, else the
+    /// screen ([`layer::pick_monitor`]).
+    fn layer_monitor(&self) -> (IntRect, IntSize, Vec<IntRect>) {
+        let d = self.shared.display.clone();
+        let (rw, rh) = d.geometry(d.root()).map_or((1, 1), |g| (g.width, g.height));
+        let rect = |c: &ffi::Crtc| IntRect::new(c.x, c.y, c.x + c.width as i32, c.y + c.height as i32);
+        let monitors: Vec<IntRect> =
+            d.crtcs().iter().filter(|c| c.mode.is_some() && c.width > 0 && c.height > 0).map(rect).collect();
+        let primary = d.primary_crtc().filter(|c| c.width > 0 && c.height > 0).map(|c| rect(&c));
+        let monitor = layer::pick_monitor(&monitors, primary, IntRect::new(0, 0, rw, rh));
+        (monitor, IntSize::new(rw, rh), monitors)
+    }
+
+    /// (stage 21) The layer window's layer and the size its app asked for in pixels at the scale now (the margin and
+    /// the size are dp: turned into pixels at each placing, so that a change of the desktop's scale is followed).
+    fn layer_in_pixels(&self) -> Option<(crate::app::LayerSpec, IntSize)> {
+        let (layer, (w, h)) = self.win.layer?;
+        let scale = self.scale();
+        let px = |dp: f64| ((dp * scale).round() as i32).max(1);
+        Some((layer::in_pixels(&layer, scale), IntSize::new(px(w), px(h))))
+    }
+
+    /// (stage 21) The layer window placed anew where it is (its layer, its asked size or the scale changed): moved and
+    /// sized, its strut and size hints told again; where the room round it for its shadow changed with it (`held`:
+    /// the room it had), its frame extents, input shape and blur region given again and the core told to draw with the
+    /// new room (the X window may keep its size: no configure tells it).
+    fn replace_layer_window(&mut self, held: [i32; 4]) {
+        self.place_layer_window();
+        if held != self.shadow_margin() {
+            self.apply_shadow_margin();
+            self.apply_backdrop();
+            self.win.events.push_back(Event::Resized);
+        }
+    }
+
+    /// A layer window put where its layer says on its monitor, and the room it reserves told (`_NET_WM_STRUT_PARTIAL`
+    /// and the older `_NET_WM_STRUT`): as it opens, and again when the screen changes (a resolution, a monitor, the
+    /// primary one), so that the window follows. A window manager is told the place is the app's own (USPosition).
+    /// (The size it takes comes back as the X server's configure event.)
+    fn place_layer_window(&mut self) {
+        let Some((layer, asked)) = self.layer_in_pixels() else { return };
+        let window = self.window();
+        if window == NONE {
+            return;
+        }
+        let d = self.shared.display.clone();
+        let a = self.shared.atoms;
+        let (monitor, root, monitors) = self.layer_monitor();
+        let place = layer::layer_geometry(&layer, monitor, asked);
+        let panel = IntSize::new(place.right - place.left, place.bottom - place.top);
+        // (stage 21) The X window the panel and the room round it for its shadow (none without one).
+        let place = layer::with_room(place, self.shadow_margin());
+        let size = IntSize::new(place.right - place.left, place.bottom - place.top);
+        d.move_resize(window, place.left, place.top, size.width as u32, size.height as u32);
+        self.win.position = (place.left, place.top);
+        self.win.asked_position = Some((place.left, place.top));
+        // (its bounds the placed size: a layer that isn't resizable is held to it, not to the size it had)
+        self.size_hints_at(self.win.resizable, (size.width, size.height));
+        // (the panel's thickness reserved, not its shadow's room: the shadow lies over the other windows; none on an
+        // edge between two monitors, which EWMH's struts, counted from the screen's edge, can't reserve alone)
+        match layer::strut_partial(&layer, monitor, &monitors, root, panel) {
+            Some(strut) => {
+                let longs = strut.map(|v| v as c_long);
+                d.set_property_32(window, a._NET_WM_STRUT_PARTIAL, ffi::XA_CARDINAL, &longs);
+                // (the older four values, for window managers which read only them)
+                d.set_property_32(window, a._NET_WM_STRUT, ffi::XA_CARDINAL, &longs[..4]);
+            }
+            None => {
+                d.delete_property(window, a._NET_WM_STRUT_PARTIAL);
+                d.delete_property(window, a._NET_WM_STRUT);
+            }
+        }
+        d.flush();
+    }
+
     /// A tray icon's panel at its anchor's monitor's top or bottom (whichever the anchor is nearer: where the panel
     /// is) inside its work area (`_NET_WORKAREA`: the panels left out), along it at the anchor, kept on the monitor;
     /// the window manager told the position is the user's own (ICCCM's USPosition), so that it keeps it.
@@ -1935,7 +2110,11 @@ impl X11Platform {
     /// shadow's while it floats, none otherwise (maximized, full screen; picture-in-picture).
     fn shadow_margin(&self) -> [i32; 4] {
         match self.win.shadow_insets {
-            Some(m) if self.win.placement == WindowPlacement::Floating && !self.win.in_pip() => m,
+            Some(m) if self.win.placement == WindowPlacement::Floating && !self.win.in_pip() => match &self.win.layer {
+                // (stage 21) A layer's cut to its margin on its edges: the window where its margin says.
+                Some(_) => self.layer_in_pixels().map_or(m, |(l, _)| layer::shadow_room(&l, m)),
+                None => m,
+            },
             _ => [0; 4],
         }
     }
@@ -1999,28 +2178,39 @@ impl X11Platform {
         d.flush();
     }
 
+    /// (stage 20) `window` the child of `parent` (ICCCM's WM_TRANSIENT_FOR: the portal spec's meaning of an `x11:`
+    /// parent), or of none (the property deleted). A Wayland parent is no X window: none (told once).
+    fn apply_foreign_parent(&self, window: Window, parent: Option<&kompoz_ui::window::ForeignParent>) {
+        use kompoz_ui::window::ForeignParent;
+        let d = &self.shared.display;
+        match parent {
+            Some(ForeignParent::X11(id)) => {
+                d.set_property_32(window, ffi::XA_WM_TRANSIENT_FOR, ffi::XA_WINDOW, &[*id as c_long]);
+            }
+            Some(other) => {
+                static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+                if !TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    log(&format!("kompoz: X11: '{other}' isn't an X11 window: the window opens unparented"));
+                }
+                d.delete_property(window, ffi::XA_WM_TRANSIENT_FOR);
+            }
+            None => d.delete_property(window, ffi::XA_WM_TRANSIENT_FOR),
+        }
+    }
+
     /// The window's size bounds (ICCCM's WM_NORMAL_HINTS): its size now, or (resizable) the least size its content
     /// needs where it told one (stage 19), else none; (stage 20) and the place the app asked for, if it did.
     fn size_hints(&self, resizable: bool) {
-        let (w, h) = self.win.size.get();
+        self.size_hints_at(resizable, self.win.size.get());
+    }
+
+    /// The same for a window about to be `size` (a layer just placed: the X server's configure event, which `size`
+    /// follows, not come yet).
+    fn size_hints_at(&self, resizable: bool, size: (i32, i32)) {
         // (the window's own least size with the room for its shadow around it)
         let [ml, mt, mr, mb] = self.shadow_margin();
-        // (flags, x, y, width, height, min w/h, max w/h, increments, aspects, base w/h, gravity)
-        let mut hints = [0 as c_long; 18];
-        if !resizable {
-            hints[0] = 16 | 32; // (PMinSize | PMaxSize)
-            hints[5] = w as c_long;
-            hints[6] = h as c_long;
-            hints[7] = w as c_long;
-            hints[8] = h as c_long;
-        } else if let Some((mw, mh)) = self.win.min_size {
-            hints[0] = 16; // (PMinSize)
-            hints[5] = (mw + ml + mr) as c_long;
-            hints[6] = (mh + mt + mb) as c_long;
-        }
-        if let Some(at) = self.win.asked_position {
-            position_hint(&mut hints, at);
-        }
+        let min_size = self.win.min_size.map(|(mw, mh)| (mw + ml + mr, mh + mt + mb));
+        let hints = normal_hints(resizable, size, min_size, self.win.asked_position);
         self.display().set_property_32(self.window(), ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
         self.display().flush();
     }
@@ -2059,12 +2249,26 @@ impl Platform for X11Platform {
             [l, t, r, b].map(|d| (d.0 as f64 * scale).round() as i32)
         });
         self.win.corner_radius = if app.undecorated && app.transparent { app.corner_radius.0.max(0.0) } else { 0.0 };
-        self.win.resize_band = app.resizable && app.resize_band;
+        // (a layer's size is its layer's: no band reaches into the room for its shadow)
+        self.win.resize_band = app.resizable && app.resize_band && app.layer.is_none();
         self.win.input_shape = None;
         self.win.placement = app.placement;
+        let asked = (
+            ((app.width.0 as f64 * scale).round() as i32).max(1),
+            ((app.height.0 as f64 * scale).round() as i32).max(1),
+        );
+        // (a layer window: its place and size on the primary monitor, along its edge the monitor's whole length;
+        // (stage 21) the room for its shadow round it, cut to its margin on its edges: `shadow_margin`)
+        // (its margin and size kept in dp, turned into pixels at each placing: `layer_in_pixels`)
+        self.win.layer = app.layer_shown().map(|l| (l, (app.width.0 as f64, app.height.0 as f64)));
+        let layer = self.layer_in_pixels().map(|(l, _)| l);
         let [ml, mt, mr, mb] = self.shadow_margin();
-        let width = ((app.width.0 as f64 * scale).round() as i32).max(1) + ml + mr;
-        let height = ((app.height.0 as f64 * scale).round() as i32).max(1) + mt + mb;
+        let (mut width, mut height) = (asked.0 + ml + mr, asked.1 + mt + mb);
+        if let Some((l, layer_asked)) = self.layer_in_pixels() {
+            let (monitor, ..) = self.layer_monitor();
+            let place = layer::with_room(layer::layer_geometry(&l, monitor, layer_asked), self.shadow_margin());
+            (width, height) = (place.right - place.left, place.bottom - place.top);
+        }
         let events = ffi::STRUCTURE_NOTIFY_MASK
             | ffi::FOCUS_CHANGE_MASK
             | ffi::EXPOSURE_MASK
@@ -2105,17 +2309,34 @@ impl Platform for X11Platform {
         d.set_property_32(window, a._NET_WM_PID, ffi::XA_CARDINAL, &[std::process::id() as c_long]);
         self.enable_sync_request(window);
         // (a tray icon's panel: a utility window, which window managers keep out of the task switcher)
-        let kind = if app.popup.is_some() { a._NET_WM_WINDOW_TYPE_UTILITY } else { a._NET_WM_WINDOW_TYPE_NORMAL };
+        // (a layer window attached to an edge: a dock, which window managers put at the screen's edge; else a utility
+        // window)
+        let kind = match &layer {
+            Some(l) if layer::is_dock(l) => a._NET_WM_WINDOW_TYPE_DOCK,
+            Some(_) => a._NET_WM_WINDOW_TYPE_UTILITY,
+            None if app.popup.is_some() => a._NET_WM_WINDOW_TYPE_UTILITY,
+            None => a._NET_WM_WINDOW_TYPE_NORMAL,
+        };
         d.set_property_32(window, a._NET_WM_WINDOW_TYPE, ffi::XA_ATOM, &[kind as c_long]);
         d.set_property_32(window, a.XdndAware, ffi::XA_ATOM, &[5]);
         self.win.popup = app.popup;
-        if app.undecorated || app.popup.is_some() {
-            // (Motif's hints: the decorations field, none.)
-            d.set_property_32(window, a._MOTIF_WM_HINTS, a._MOTIF_WM_HINTS, &[2, 0, 0, 0, 0]);
+        // (Motif's hints: an undecorated window's decorations none; (stage 20) Minimize and Maximize as it asks.)
+        self.win.decorated = !(app.undecorated || app.popup.is_some() || layer.is_some());
+        (self.win.minimizable, self.win.maximizable) = (app.minimizable, app.maximizable);
+        if let Some(hints) = motif_hints(self.win.decorated, app.minimizable, app.maximizable) {
+            d.set_property_32(window, a._MOTIF_WM_HINTS, a._MOTIF_WM_HINTS, &hints);
         }
-        if !app.focusable {
+        // (stage 20) The child of another app's window (a portal's dialog): ICCCM's WM_TRANSIENT_FOR, before it maps.
+        let parent = app.foreign_parent.as_ref().filter(|_| app.popup.is_none() && layer.is_none());
+        self.apply_foreign_parent(window, parent);
+        let open_focus = layer.as_ref().map(layer::open_focus);
+        if !app.focusable || open_focus == Some(layer::OpenFocus::Never) {
             // (ICCCM's WM_HINTS: InputHint, no input; the window manager gives it no focus.)
             d.set_property_32(window, ffi::XA_WM_HINTS, ffi::XA_WM_HINTS, &[1, 0, 0, 0, 0, 0, 0, 0, 0]);
+        }
+        if open_focus == Some(layer::OpenFocus::OnClick) {
+            // (EWMH's _NET_WM_USER_TIME 0: not to be focused as it maps, a click's then)
+            d.set_property_32(window, a._NET_WM_USER_TIME, ffi::XA_CARDINAL, &[0]);
         }
         // States the window maps with (EWMH: set before mapping).
         let mut states = Vec::new();
@@ -2133,6 +2354,18 @@ impl Platform for X11Platform {
             // (a panel: out of the taskbar and the pager, as the panels' own applets are)
             states.extend([a._NET_WM_STATE_SKIP_TASKBAR as c_long, a._NET_WM_STATE_SKIP_PAGER as c_long]);
         }
+        if let Some(l) = &layer {
+            // (on every desktop, out of the taskbar and the pager; above the other windows or below them)
+            let level = match l.level {
+                LayerLevel::Top | LayerLevel::Overlay => a._NET_WM_STATE_ABOVE,
+                LayerLevel::Background | LayerLevel::Bottom => a._NET_WM_STATE_BELOW,
+            };
+            for state in [level, a._NET_WM_STATE_STICKY, a._NET_WM_STATE_SKIP_TASKBAR, a._NET_WM_STATE_SKIP_PAGER] {
+                if !states.contains(&(state as c_long)) {
+                    states.push(state as c_long);
+                }
+            }
+        }
         if app.minimized {
             states.push(a._NET_WM_STATE_HIDDEN as c_long);
         }
@@ -2148,14 +2381,18 @@ impl Platform for X11Platform {
         // manager places it).
         self.win.asked_position = None;
         self.win.frame_extents = [0; 4];
-        if let Some((x, y)) = app.position.filter(|_| app.popup.and_then(|p| p.anchor).is_none()) {
+        self.place_layer_window();
+        if let Some((x, y)) =
+            app.position.filter(|_| app.popup.and_then(|p| p.anchor).is_none()).filter(|_| app.layer.is_none())
+        {
             let [l, t, ..] = self.shadow_margin();
             let (x, y) = ((x.0 as f64 * scale).round() as i32 - l, (y.0 as f64 * scale).round() as i32 - t);
             d.move_window(window, x, y);
             self.win.position = (x, y);
             self.win.asked_position = Some((x, y));
         }
-        if !app.resizable || self.win.min_size.is_some() || self.win.asked_position.is_some() {
+        // (a layer's told as it was placed, its placed size's: this window's size is the one it had)
+        if app.layer.is_none() && (!app.resizable || self.win.min_size.is_some() || self.win.asked_position.is_some()) {
             self.size_hints(app.resizable);
         }
         // (stage 20) The room for its shadow told the window manager and the X server, as it maps.
@@ -2193,6 +2430,9 @@ impl Platform for X11Platform {
         d.flush();
         if app.popup.is_some() && app.focusable {
             self.to_front(); // (the keyboard's: it closes as it loses it)
+        }
+        if open_focus == Some(layer::OpenFocus::Activated) {
+            self.to_front(); // (the keyboard's from the start)
         }
         self.win.events.push_back(Event::Shown);
         let size = self.win.size.clone();
@@ -2274,6 +2514,17 @@ impl Platform for X11Platform {
     }
 
     fn set_window_size(&mut self, width: i32, height: i32) {
+        // (stage 21) A layer's size asked anew: kept (dp) and the layer placed again — along an edge it stretches on
+        // the monitor's whole length still, across it the new size; its place, strut and size hints told again.
+        if self.win.layer.is_some() && self.window() != NONE {
+            let scale = self.scale();
+            let held = self.shadow_margin();
+            if let Some((_, asked)) = &mut self.win.layer {
+                *asked = (width.max(1) as f64 / scale, height.max(1) as f64 / scale);
+            }
+            self.replace_layer_window(held);
+            return;
+        }
         if self.window() != NONE {
             // (the window itself: the room for its shadow around it)
             let [l, t, r, b] = self.shadow_margin();
@@ -2496,6 +2747,48 @@ impl Platform for X11Platform {
         if self.window() != NONE {
             self.ask_wm_state(on_top, self.shared.atoms._NET_WM_STATE_ABOVE, NONE);
         }
+    }
+
+    /// (stage 20) The Motif hints anew ([`motif_hints`]): the window manager's buttons and functions (while the window
+    /// is picture-in-picture, the hints it goes back to).
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        (self.win.minimizable, self.win.maximizable) = (minimizable, maximizable);
+        let window = self.window();
+        if window == NONE {
+            return;
+        }
+        let hints = motif_hints(self.win.decorated, minimizable, maximizable);
+        #[cfg(feature = "picture-in-picture")]
+        if let Some(saved) = &mut self.win.pip_saved {
+            saved.motif = hints.map(|h| h.to_vec());
+            return;
+        }
+        let (d, a) = (self.shared.display.clone(), self.shared.atoms);
+        match hints {
+            Some(h) => d.set_property_32(window, a._MOTIF_WM_HINTS, a._MOTIF_WM_HINTS, &h),
+            None => d.delete_property(window, a._MOTIF_WM_HINTS),
+        }
+        d.flush();
+    }
+
+    /// (stage 20) WM_TRANSIENT_FOR anew ([`apply_foreign_parent`](Self::apply_foreign_parent)).
+    fn set_foreign_parent(&mut self, parent: Option<&kompoz_ui::window::ForeignParent>) {
+        let window = self.window();
+        if window != NONE && self.win.popup.is_none() && self.win.layer.is_none() {
+            self.apply_foreign_parent(window, parent);
+            self.shared.display.flush();
+        }
+    }
+
+    /// A layer window placed anew (its content's layout direction changed): moved, its strut told again; its size as
+    /// its app asked, its kind (a dock or not) as it opened (an edge anchor resolves to an edge in both directions).
+    fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
+        let Some((_, asked)) = self.win.layer else { return };
+        let room = self.shadow_margin();
+        self.win.layer = Some((*layer, asked));
+        // (stage 21) The room for its shadow cut on other edges now (Start to Left, now Right, its margin smaller
+        // than its shadow): given again with it.
+        self.replace_layer_window(room);
     }
 
     /// (stage 20) KWin's blur behind the window (`_KDE_NET_WM_BLUR_BEHIND_REGION`), where its 32-bit visual shows
@@ -2777,6 +3070,18 @@ impl Platform for X11Window {
     fn set_always_on_top(&mut self, on_top: bool) {
         self.on().set_always_on_top(on_top);
     }
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        self.on().caption_double_click()
+    }
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        self.on().set_window_buttons(minimizable, maximizable);
+    }
+    fn set_foreign_parent(&mut self, parent: Option<&kompoz_ui::window::ForeignParent>) {
+        self.on().set_foreign_parent(parent);
+    }
+    fn place_layer(&mut self, layer: &crate::app::LayerSpec) {
+        self.on().place_layer(layer);
+    }
     fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
         self.on().set_backdrop(backdrop);
     }
@@ -2808,5 +3113,23 @@ impl Platform for X11Window {
     }
     fn screen_size(&self) -> Option<(i32, i32)> {
         self.on().screen_size()
+    }
+}
+
+#[cfg(test)]
+mod motif_tests {
+    use super::motif_hints;
+
+    #[test]
+    fn a_dialogs_motif_hints_leave_minimize_and_maximize_out() {
+        // (decorated, every button: no hints; undecorated: no decorations, as before)
+        assert_eq!(motif_hints(true, true, true), None);
+        assert_eq!(motif_hints(false, true, true), Some([2, 0, 0, 0, 0]));
+        // (Close alone: all the functions and decorations but Minimize and Maximize)
+        assert_eq!(motif_hints(true, false, false), Some([3, 1 | 8 | 16, 1 | 32 | 64, 0, 0]));
+        assert_eq!(motif_hints(true, false, true), Some([3, 1 | 8, 1 | 32, 0, 0]));
+        assert_eq!(motif_hints(true, true, false), Some([3, 1 | 16, 1 | 64, 0, 0]));
+        // (undecorated: the window manager's own minimizing and maximizing left out too, no decorations)
+        assert_eq!(motif_hints(false, false, false), Some([3, 1 | 8 | 16, 0, 0, 0]));
     }
 }

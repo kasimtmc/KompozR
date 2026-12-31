@@ -942,13 +942,28 @@ pub struct InputModeManager {
     pub(crate) mode: MutableState<InputMode>,
 }
 
+impl InputMode {
+    /// The mode a window starts in, its platform's: `Keyboard` on the desktops and the web (Compose Desktop's
+    /// `DefaultInputModeManager`, whose start is `InputMode.Keyboard`), `Touch` on Android and iOS (Compose
+    /// Android's start in touch mode). A finger or a touching stylus puts a window in touch mode, a key (Tab, the
+    /// arrows moving the focus) in keyboard mode, on every platform.
+    pub const fn platform_start() -> InputMode {
+        if cfg!(any(target_os = "android", target_os = "ios")) { InputMode::Touch } else { InputMode::Keyboard }
+    }
+}
+
 impl Default for InputModeManager {
+    /// One starting in the platform's mode ([`InputMode::platform_start`]).
     fn default() -> Self {
-        InputModeManager { mode: mutable_state_of(InputMode::Touch) }
+        InputModeManager::new(InputMode::platform_start())
     }
 }
 
 impl InputModeManager {
+    /// One starting in `mode`.
+    pub fn new(mode: InputMode) -> InputModeManager {
+        InputModeManager { mode: mutable_state_of(mode) }
+    }
     pub fn input_mode(&self) -> InputMode {
         self.mode.get()
     }
@@ -2125,6 +2140,40 @@ pub fn is_system_in_dark_theme() -> bool {
     LocalSystemTheme.current() == SystemTheme::Dark
 }
 
+/// (stage 20) The desktops whose dark or light theme is a setting of the desktop's own, for every app alike, as
+/// `XDG_CURRENT_DESKTOP` names them: Yurt (its Kilim keeps the setting and writes it where the system's color scheme
+/// is, which the settings portal gives every app).
+pub const DARK_THEME_SETTING_DESKTOPS: &[&str] = &["Yurt"];
+
+static DARK_THEME_SETTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// (stage 20) Whether the desktops `desktops` names (`XDG_CURRENT_DESKTOP`'s value, a list split by `:`, each name's
+/// case aside; none: no desktop) keep the dark or light theme as a setting of their own
+/// ([`DARK_THEME_SETTING_DESKTOPS`]).
+pub fn desktop_keeps_dark_theme(desktops: Option<&str>) -> bool {
+    desktops.is_some_and(|d| {
+        d.split(':').any(|name| DARK_THEME_SETTING_DESKTOPS.iter().any(|ours| name.trim().eq_ignore_ascii_case(ours)))
+    })
+}
+
+/// (stage 20) Whether the dark or light theme is a system setting on this desktop, the same for every app (KompozR's
+/// own): true on Yurt, whose Kilim keeps it; an app hides its own theme setting (light, dark, the system's) then and
+/// follows the system's ([`is_system_in_dark_theme`]). False on the other Linux desktops, Windows, macOS, Android,
+/// the web and the headless platform (the app's own setting kept), and before a platform started. Known as Linux's
+/// desktop platform (Wayland, X11) starts, from its `XDG_CURRENT_DESKTOP` ([`desktop_keeps_dark_theme`]); never
+/// changes while it runs. The wallpaper-color-scheme library's `is_wallpaper_color_system_setting` is the
+/// wallpaper's color's.
+pub fn is_dark_theme_system_setting() -> bool {
+    DARK_THEME_SETTING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// (stage 20) What [`is_dark_theme_system_setting`] answers: Linux's desktop platforms' as they start (from their
+/// `XDG_CURRENT_DESKTOP`, [`desktop_keeps_dark_theme`]), false again as they stop.
+#[doc(hidden)]
+pub fn set_dark_theme_system_setting(desktop_keeps_it: bool) {
+    DARK_THEME_SETTING.store(desktop_keeps_it, std::sync::atomic::Ordering::Relaxed);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The window's modifiers
 
@@ -2482,5 +2531,28 @@ mod visible_parts_tests {
                 assert!(!overlaps, "{a:?} overlaps {b:?}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod system_setting_tests {
+    use super::*;
+
+    /// The dark theme is the desktop's setting on Yurt alone (anywhere in the list, its case aside), and only as a
+    /// Linux desktop platform tells it.
+    #[test]
+    fn the_dark_theme_is_yurt_s_setting() {
+        for yes in ["Yurt", "yurt", "YURT", "ubuntu:Yurt", "Yurt:GNOME", " Yurt "] {
+            assert!(desktop_keeps_dark_theme(Some(yes)), "{yes}");
+        }
+        for no in ["", "KDE", "GNOME", "ubuntu:GNOME", "Yurtish", "COSMIC", "X-Cinnamon", "Yurt-Test"] {
+            assert!(!desktop_keeps_dark_theme(Some(no)), "{no}");
+        }
+        assert!(!desktop_keeps_dark_theme(None));
+        assert!(!is_dark_theme_system_setting(), "before a platform tells it");
+        set_dark_theme_system_setting(true);
+        assert!(is_dark_theme_system_setting());
+        set_dark_theme_system_setting(false);
+        assert!(!is_dark_theme_system_setting());
     }
 }

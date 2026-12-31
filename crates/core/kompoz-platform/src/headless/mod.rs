@@ -16,8 +16,8 @@
 //!   platform's own would (not drawn; the shortcuts KompozR's, or the platform's), not drawn by KompozR.
 
 use crate::app::{
-    AppConfig, AppContent, AppCore, AppWindows, Event, MenuBarShown, Metrics, Platform, TrayImage, TrayMenuItem,
-    WindowSpec,
+    AppConfig, AppContent, AppCore, AppWindows, Event, LayerSpec, MenuBarShown, Metrics, Platform, TrayImage,
+    TrayMenuItem, WindowAction, WindowSpec,
 };
 use crate::system::{log, preferred_language};
 use kompoz_gpu::device::{Backend, NATIVE_BACKEND, SharedSize, Surface};
@@ -28,7 +28,7 @@ use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{ForeignParent, WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::process::ExitCode;
@@ -138,6 +138,11 @@ pub struct HeadlessWindow {
     pub transparent: bool,
     /// A tray icon's panel (`Window(popup = …)`), as the platform was given it.
     pub popup: Option<WindowPopup>,
+    /// A layer of the desktop (`Window(layer = …)`), as the platform was given it (its anchor resolved), or last
+    /// placed again.
+    pub layer: Option<LayerSpec>,
+    /// The times its layer was placed again (`place_layer`: its content's layout direction changed) since it opened.
+    pub layer_placed: u32,
     /// Kept out of screenshots (`Modifier.secure_window`).
     pub secure: bool,
     /// `to_front`s asked.
@@ -157,6 +162,13 @@ pub struct HeadlessWindow {
     pub corner_radius: kompoz_graphics::Dp,
     pub shadow: Option<kompoz_graphics::ShapeShadow>,
     pub resize_band: bool,
+    /// (stage 20) Whether the user minimizes and maximizes it (`Window(minimizable, maximizable)`), as the platform
+    /// was last given them.
+    pub minimizable: bool,
+    pub maximizable: bool,
+    /// (stage 20) The window of another process's it is the child of (`Window(foreign_parent)`), as the platform was
+    /// last given it.
+    pub foreign_parent: Option<ForeignParent>,
 }
 
 /// (stage 20) A context menu of the platform's own as a headless window shows it: its number, anchor (points),
@@ -188,9 +200,25 @@ pub struct HeadlessShared {
     blurs: Cell<bool>,
     /// (stage 20) The text actions run (`KOMPOZ_HEADLESS_PROCESS_TEXT`'s): window, number, component, text, editable.
     processed: RefCell<Vec<(WindowId, u64, String, String, bool)>>,
+    /// (stage 20) What the windows' title bars asked of them (`Platform::window_action`), in order.
+    window_actions: RefCell<Vec<(WindowId, WindowAction)>>,
+    /// (stage 21) The times each window was opened (`open_window`), from the first.
+    opens: RefCell<BTreeMap<WindowId, u32>>,
 }
 
 impl HeadlessShared {
+    /// (stage 21) The times window `id` was opened so far (a window opened again — its role changed, the platform's
+    /// `Event::ReopenRequest`, picture-in-picture's — counts each time).
+    pub fn opens(&self, id: WindowId) -> u32 {
+        self.opens.borrow().get(&id).copied().unwrap_or(0)
+    }
+
+    /// (stage 20) What the windows' title bars and draggable areas asked of them since the last call
+    /// (`Platform::window_action`: what the app core let through), in order.
+    pub fn take_window_actions(&self) -> Vec<(WindowId, WindowAction)> {
+        std::mem::take(&mut *self.window_actions.borrow_mut())
+    }
+
     /// The clock stopped where it is: the windows' time moves only as [`advance_clock`](Self::advance_clock) says
     /// (a test whose steps would otherwise take real time it checks).
     pub fn hold_clock(&self) {
@@ -228,6 +256,14 @@ impl HeadlessShared {
 
     fn option(&self, name: &str) -> Option<String> {
         self.options.borrow().get(name).cloned().or_else(|| kompoz_runtime::environment::var(name))
+    }
+
+    /// `name` set to `value` instead of the environment's, for all the windows, from now on (as
+    /// [`HeadlessPlatform::set_option`], once the platform is the app's: a test changing `KOMPOZ_LAYOUT_DIRECTION`
+    /// tells the app (`app_id()`) as well as the windows with `Event::MetricsChanged`, since a window's direction
+    /// follows the app root's).
+    pub fn set_option(&self, name: &str, value: &str) {
+        self.options.borrow_mut().insert(name.to_string(), value.to_string());
     }
 
     /// (stage 19) Another app put `entry` on the clipboard (none: cleared it): the app told, if it follows the
@@ -443,6 +479,7 @@ impl Platform for HeadlessPlatform {
             size = screen;
         }
         self.size.set(size);
+        *self.shared.opens.borrow_mut().entry(self.window).or_default() += 1;
         self.shared.windows.borrow_mut().insert(
             self.window,
             HeadlessWindow {
@@ -456,6 +493,8 @@ impl Platform for HeadlessPlatform {
                 undecorated: window.undecorated,
                 transparent: window.transparent,
                 popup: window.popup,
+                layer: window.layer,
+                layer_placed: 0,
                 secure: false,
                 fronted: 0,
                 icon: None,
@@ -466,6 +505,9 @@ impl Platform for HeadlessPlatform {
                 corner_radius: window.corner_radius,
                 shadow: window.shadow.clone(),
                 resize_band: window.resize_band,
+                minimizable: window.minimizable,
+                maximizable: window.maximizable,
+                foreign_parent: window.foreign_parent.clone(),
             },
         );
         let drawable = self.size.clone();
@@ -604,6 +646,29 @@ impl Platform for HeadlessPlatform {
 
     fn set_always_on_top(&mut self, on_top: bool) {
         self.with_window(|w| w.always_on_top = on_top);
+    }
+
+    /// (stage 20) Kept for a test ([`HeadlessShared::take_window_actions`]); nothing done.
+    fn window_action(&mut self, action: WindowAction, _x: f32, _y: f32) {
+        self.shared.window_actions.borrow_mut().push((self.window, action));
+    }
+
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        self.with_window(|w| (w.minimizable, w.maximizable) = (minimizable, maximizable));
+    }
+
+    fn set_foreign_parent(&mut self, parent: Option<&ForeignParent>) {
+        self.with_window(|w| w.foreign_parent = parent.cloned());
+    }
+
+    /// Kept for a test ([`HeadlessWindow::layer`], counted in `layer_placed`), for a window opened as a layer.
+    fn place_layer(&mut self, layer: &LayerSpec) {
+        self.with_window(|w| {
+            if w.layer.is_some() {
+                w.layer = Some(*layer);
+                w.layer_placed += 1;
+            }
+        });
     }
 
     fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {

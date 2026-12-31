@@ -1,0 +1,35 @@
+package guide.platform
+
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.consumeEach
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A desktop portal's file chooser: no window of its own; each request (the parent_window the portal hands it) opens a
+// dialog over the window of the app that asked, Close alone in its title bar, gone once closed. The effect reading
+// the requests keeps the application running while no dialog is open.
+@Kompozable
+fun FileChooserPortal(requests: Channel<String>) {
+    val dialogs = remember { mutableStateListOf<String>() }
+    LaunchedEffect(Unit) {
+        requests.consumeEach { parent -> dialogs.add(parent) }
+    }
+    // (one dialog for each window that asks)
+    for (parent in dialogs) {
+        key(parent) {
+            Window(
+                onCloseRequest = { dialogs.remove(parent) },
+                title = "Open a file",
+                state = rememberWindowState(size = DpSize(640.dp, 420.dp)),
+                minimizable = false,
+                maximizable = false,
+                foreignParent = ForeignParent.parse(parent),
+            ) {
+                Text("Files")
+            }
+        }
+    }
+}

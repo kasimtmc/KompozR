@@ -205,6 +205,8 @@ pub mod prelude {
     };
     pub use crate::{MutatePriority, MutatorMutex};
     pub use kompoz_ui::layout::SlotKey;
+    // (stage 20, KompozR's own: what the window's own frame is now)
+    pub use kompoz_ui::window::{LocalWindowFrame, WindowFrameInfo};
     pub use kompoz_ui::window::{ResizeEdge, WindowButton};
 }
 

@@ -28,6 +28,24 @@ does; a difference that isn't listed is a bug worth reporting.
 - A `Window`'s position and `alwaysOnTop` aren't followed: Wayland has no protocol for a client to set them.
 - Tray panels (`Window(popup = …)`) use wlr-layer-shell where the compositor has it (KDE Plasma, Sway, Hyprland);
   elsewhere (GNOME) they are plain undecorated windows.
+- (stage 21) Layer windows (`Window(layer = WindowLayer(…))`, the same wlr-layer-shell) are a plain undecorated window
+  of their own size where the compositor has no layer-shell (GNOME): they cannot reserve space, stay in front, or take
+  an edge. The compositor picks the output; the window cannot ask for one. KDE Plasma's kwin has run them (the display
+  tests), and cosmic-comp 1.12, nested, has run a `Top` panel and a plain undecorated transparent window (2026-12-28);
+  blur and a real DRM session there, and other layer-shell compositors (sway, Hyprland), have not been looked at.
+  A reserving layer's exclusive zone is its thickness: the compositor adds its margin, so the other windows keep out
+  of thickness + margin. An undecorated transparent layer with a `shadow` has its surface that much larger (the room
+  for its shadow, cut to the margin on its edges): the compositor is given the margin less that room and the zone
+  plus it, so the room kept is the same, as long as the compositor adds its margin to the zone (wlroots, Smithay and
+  KWin do; one that doesn't keeps out of the thickness and the room alone). The shadow and its room take no clicks.
+  A layer whose output goes (the compositor's `closed`) is opened again on the output the compositor picks, its
+  content kept: tried on a kwin of two virtual outputs turned off in turn; KWin won't turn every output off, so the
+  wait for one to come back where none is left has had unit tests only.
+- (stage 21) A layer window's `LayerKeyboard::OnDemand` needs wlr-layer-shell version 4: on an older compositor, which
+  knows only all of the keyboard or none, it takes none (rather than all of it as it opens, from every other window
+  until it closes), so such a layer is never typed into; one that must take the keys there is `Exclusive`.
+- (stage 21) `LayerKeyboard::Exclusive` keeps the keyboard until the layer closes only on the `Top` and `Overlay`
+  layers (the protocol's rule); on `Bottom` and `Background` the compositor may move the focus as for other windows.
 - A `MenuBar` goes to the desktop's global menu only on KDE Plasma (its appmenu protocol), not on other desktops.
 - Input methods can't commit rich content (images, files): text-input-v3 carries text only.
 - The PRIMARY selection (middle-click paste) is not supported, as in Compose for Desktop.
@@ -52,6 +70,19 @@ does; a difference that isn't listed is a bug worth reporting.
 - (stage 20) A touchpad's tap-to-click double tap under Xorg may be a click: Xorg's libinput driver stamps events as
   it posts them, so the first tap's release, held back by libinput, has the next press's time, under Compose's 40 ms
   double tap minimum time. On Wayland the compositor's times are the taps' own and it is a double click.
+- (stage 21) A layer window (`Window(layer = …)`) on an edge (`Top`, `Bottom`, `Start`, `End`, `Left`, `Right`) is a
+  dock window whether or not it reserves space (with `_NET_WM_STRUT_PARTIAL` where it does); a corner, `Center` or
+  `Fill` one is an undecorated utility window. It goes on RandR's primary monitor, placed against the whole monitor,
+  not the work area (`_NET_WORKAREA`): it overlaps a desktop's own panel on the same edge, and two reserving layers
+  on one edge are not stacked. X11 has two levels only: `Top` and `Overlay` are both `_NET_WM_STATE_ABOVE`,
+  `Background` and `Bottom` both `_NET_WM_STATE_BELOW`. The keyboard: `Exclusive` is activated as it opens
+  (`_NET_ACTIVE_WINDOW`), `OnDemand` is not focused as it maps (`_NET_WM_USER_TIME` 0), `None` never (WM_HINTS'
+  input off); a window manager may still refuse a dock the focus, and the user can click another window away from an
+  `Exclusive` one. A reserving layer on an edge between two monitors (the left one's right edge, the lower one's top
+  edge) reserves nothing: EWMH's struts are counted from the screen's edge, so `_NET_WM_STRUT_PARTIAL` there would
+  take the neighbouring monitor's whole width or height too. Its margin and size are dp, placed in pixels again as
+  `Xft.dpi` changes (the display tests'). How a window manager treats the strut, the levels and the focus was checked
+  under XWayland only, not by hand on Xorg.
 
 ## Windows
 
@@ -91,6 +122,29 @@ Narrator and NVDA. The rest below has not been tried by hand.
 - Tray icons in the real notification area, toasts and the notification center, Explorer restarts, focus assist,
   per-monitor DPI changes and multi-monitor work areas have not been tried by hand.
 - Loading the shipped lavapipe directly in an elevated process is only exercised on CI.
+- (stage 21) A layer window (`Window(layer = …)`) is a `WS_EX_TOOLWINDOW` window, an AppBar (`ABM_NEW`, `ABM_SETPOS`,
+  `ABM_ACTIVATE`, `ABM_WINDOWPOSCHANGED`, `ABM_REMOVE`, also on `WM_DESTROY`) where it reserves space, on the primary
+  monitor. `Background` and `Bottom` are both `HWND_BOTTOM`
+  (Windows has no layer between the desktop's icons and the windows), and `Overlay` is only topmost: there is no level
+  above the taskbar's. A `Top` layer that reserves space (an AppBar) goes right behind a full-screen app on its own
+  monitor while one is up (`ABN_FULLSCREENAPP`, the foreground window then; still above the ordinary windows) and is
+  topmost again after; if the shell never says the app is gone, there is no fallback: it stays not topmost until it is
+  opened again; one that doesn't reserve gets no such word from the shell and stays above full-screen apps (a borderless
+  video or game), as `Overlay` does. `Exclusive` takes the keyboard as the layer opens; the user can click another
+  window and take it. A layer that has the foreground as it closes hands it, before it is destroyed, to the window it
+  took it from (as it opened `Exclusive`, was clicked or touched, or brought to the front), if that window is still
+  there (the same handle of the same thread) and shown; else to the nearest window below it that Windows would pick
+  itself (no tool window, such as the taskbar or another topmost overlay, none of no size); never to a
+  `LayerKeyboard::None` layer. Left to the system, on Windows 11 the None panel took the foreground after the launcher
+  closed (seen on a real PC); under wine the window below the closing one is activated, the panel. A click on a None
+  layer is answered `MA_NOACTIVATE`, and `to_front` only raises it. The window test ran under wine; another app's
+  window as the one given back is to try by hand on a real PC (`examples/layer-panel`). The AppBar's behaviour has had
+  the unit tests and a run under wine (where it opens, with no appbar to see), not a real PC: a panel's work area
+  after the process is killed (no `ABM_REMOVE`), the taskbar at the same edge, resolution and scale changes are in
+  `examples/layer-panel`'s README to try by hand.
+- (stage 21) A layer window's corners (`cornerRadius`) on Windows are DWM's (`DWMWA_WINDOW_CORNER_PREFERENCE`): DWM
+  draws them square while the window touches the screen's edge (a panel on an edge with no margin), and round once it
+  doesn't (a margin, or `Center`). Its shadow and the space it reserves are KompozR's and stay as they are.
 
 ## macOS
 
@@ -114,6 +168,16 @@ macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), 
   the right click.
 - (stage 20) The double click time (`NSEvent.doubleClickInterval`) is read as the metrics are updated: AppKit tells no
   change of it, so a change in System Settings reaches an open window with its next metrics change.
+- (stage 21) A layer window (`Window(layer = …)`) sits at a window level (`Background` just above the desktop picture,
+  below its icons, `Bottom` just below the normal windows, `Top` at the utility panels' level, above the app windows but
+  below the Dock and the menu bar, `Overlay` above the Dock and the menu bar) on every space, on the primary screen's
+  visible area (below the menu bar, beside the Dock; `Fill` is that area). `reserve_space` reserves nothing: macOS has
+  no API for a window to make the other apps keep off its edge, so maximized windows can cover the panel's area (a `Top`
+  panel stays above them, but they are not shrunk). A `Background` or `Bottom` layer sits below the app windows and can
+  be hidden under them; a window with `LayerKeyboard::None` never becomes key, and an `Exclusive` one is key as it opens
+  but the user can click another window and take it. The layer is placed again as the screens change (resolution, Dock
+  size), but a Dock that hides and shows itself may be followed late. It is not shown over another app's full-screen
+  space (no `FullScreenAuxiliary`), and `Overlay` may not show over a full-screen app. Never run on a real Mac.
 
 ## Android
 
@@ -960,8 +1024,15 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   `enterPictureInPictureMode` returns false and `maxNumPictureInPictureActions` is 0. The wallpaper's own colors
   (`wallpaperLightColorScheme` …) need the `wallpaper-color-scheme` library (kompoz-wallpaper-color-scheme); without
   it they are the accent's schemes (`dynamicLightColorScheme` …), Material's baseline where there is no accent either. (The system's own colors, Android 12's and the accent, are the core's.)
-  With it the wallpaper is read on Android, Linux (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) and Windows; macOS, the
-  web and headless runs have no wallpaper's colors (the accent's schemes there too).
+  With it the wallpaper is read on Android, Linux and Windows; macOS, the web and headless runs have no wallpaper's
+  colors (the accent's schemes there too).
+  On Linux the library finds the wallpaper only on the desktops it knows (by `XDG_CURRENT_DESKTOP`): KDE Plasma,
+  GNOME and the desktops keeping its settings (Unity, Budgie, Pantheon), Cinnamon, MATE, Xfce and Yurt (no picture
+  decoded: the palette Kilim writes in `$XDG_CONFIG_HOME/yurt/kilim-palet.toml`, with where it comes from; none while
+  Kilim has written none, or the file is not of the format); elsewhere (Sway, Hyprland, COSMIC, LXQt …) the wallpaper's
+  colors are none. KDE Plasma's slideshow wallpaper isn't read. `is_dark_theme_system_setting` and
+  `is_wallpaper_color_system_setting` are true on Yurt alone: no other desktop KompozR knows keeps either as one setting
+  for every app (Android, Windows and macOS have a system dark theme, but their apps keep their own theme setting).
 - (stage 19) Picture-in-picture on desktops and the web (the activity's window, the guide's chapter 10):
   - Wayland can't put a window above the others nor place it. With wlr-layer-shell (KDE Plasma, Sway, Hyprland) the
     window is reopened as an overlay layer surface (its GPU surface made again: a frame's pause), moved and resized
@@ -1789,6 +1860,76 @@ for its shadow, and square while it is maximized or full screen.
   (`isBlurred` false). Tried only on CI's macOS (an undecorated and a titled window). `WindowFrameStyle(resizeBand =
   false)` keeps KompozR's band away, but AppKit still resizes a resizable window from its edges.
 - The web and Android: nothing (the window, the page or the activity stays as it is).
+
+## A window's own frame (Yurt)
+
+`Window(ownFrame = true)`, `WindowTitleBar` and `LocalWindowFrame` are KompozR's own (Compose for Desktop has none;
+Jewel's `DecoratedWindow` is the nearest). The frame is drawn only where `XDG_CURRENT_DESKTOP` names `Yurt`, or where
+`KOMPOZ_OWN_FRAME=1` forces it (`0` forces it off); elsewhere nothing changes. Not yet tried on a real compositor:
+the unit and headless tests check the decision, the bar's layout, its buttons and gestures and the content laid out
+below it; a nested cosmic-comp with `XDG_CURRENT_DESKTOP=Yurt` (and KDE unchanged) is still to be tried by hand.
+
+- The bar has no ground of its own: it is the window's glass (its backdrop) with a faint shade
+  (`WindowTitleBarDefaults.LightTint`, black at 4%; `DarkTint`, 10%, where the content color is light), the content
+  starting below it. Its colors are the app's theme's without the app doing anything: the window's outermost
+  `MaterialTheme` tells the frame its `onSurface` and `surface` (kompoz-ui's `WindowFrameTheme`, which a theme of
+  the app's own can call too), from the window's first frame on; with no theme that tells them (no Material 3
+  theme) the bar takes the system theme's colors (light or dark, the system's palette). The thin light line along
+  the window's edge is KompozR's, drawn inside the window's shape (a hairline, one device pixel), not the
+  compositor's. A script's `shot` holds the window's own pixels: the bar there is see-through (its shade alone,
+  black at 10% in a dark theme), what the compositor shows behind the glass (the blur, the desktop) being the
+  compositor's; a viewer shows it over its own ground (a light grey over white).
+- `singleWindowApplication` has no `ownFrame` parameter: a `Window` in `application { }` has.
+- The frame is the window-frame library's (feature `window-frame` of `kompoz`): without it an app draws none, its `Window(ownFrame = true)` keeping the frame its other parameters say (told once on the standard error where the desktop wants one).
+- Wayland: Minimize and Maximize are hidden by the compositor only where it sends `xdg_toplevel.wm_capabilities`
+  (xdg-shell version 5 on), by the window where it takes them out (`minimizable`, `maximizable`); the window menu is the compositor's `show_window_menu` (nothing where it ignores it). A
+  double click does what the desktop says a title bar's double click does (KDE's, GNOME's setting; maximizing or
+  restoring where nothing says). cosmic-comp still draws its focus outline round the active window.
+- X11: Minimize and Maximize are shown unless the window takes them out (`_NET_WM_ALLOWED_ACTIONS` is not read); the window menu is
+  `_GTK_SHOW_WINDOW_MENU`, nothing where the window manager doesn't take it; the shadow and rounded corners need a
+  compositing manager (as for any undecorated window). Not tried by hand.
+- Windows (forced only): the existing undecorated pieces — DWM's corners (round or small round, not the exact
+  12 dp), a window opened with a backdrop having DWM's shadow, the buttons told to Windows as the caption's (Windows
+  11's snap layouts over Maximize), the system menu on the secondary button. Not tried by hand.
+- macOS (forced only): no window menu (macOS has none); the shadow is macOS's own; no traffic lights (the window is
+  undecorated). Not tried by hand.
+- The web and Android: no windows of the app's own; the option has nothing to do there.
+
+## A portal's windows: a foreign parent, Close alone, no window open
+
+`ForeignParent`, `Window(foreignParent)`, `Window(minimizable, maximizable)` are KompozR's own (Compose for Desktop
+has none: its windows are AWT's, and AWT has no parent of another process's). Tried on a real compositor: Wayland on
+a nested KWin (the dialog imported and parented before it shows, kept by the compositor; without the importer and
+with a handle it doesn't know, opened unparented; Close alone in KompozR's title bar, its double click maximizing
+nothing) and X11 on its Xwayland (`WM_TRANSIENT_FOR`, the Motif hints); Windows and macOS are compiled and their
+tests run in CI, not tried by hand.
+
+- A foreign parent is read from a portal's `parent_window` only: `wayland:<handle>` and `x11:<hex id>`
+  (`ForeignParent.parse`; anything else, and an X11 id of 0, is no parent). Where it can't be had the window opens
+  unparented and the standard error says why once (KompozR's log has no levels): another windowing system's handle
+  (`x11:` on Wayland, `wayland:` on X11), a compositor without `zxdg_importer_v2` (xdg-foreign-unstable-v2; v1 isn't
+  used), a handle the compositor doesn't know or whose window has gone (its `destroyed` event: the window stays
+  open, unparented). An X11 id isn't checked: a window manager ignores one that names no window.
+- The parent makes the window its child (stacked above it, placed over it by the compositor), not modal: the parent
+  stays usable (xdg-dialog-v1's `set_modal`, X11's `_NET_WM_STATE_MODAL` aren't set), and on X11 the window's type
+  stays `_NET_WM_WINDOW_TYPE_NORMAL`.
+- Windows, macOS, Android and the web: `foreignParent` does nothing (the desktop portals are Linux's; another
+  process's window as a parent isn't done there).
+- Wayland: the buttons go only from title bars KompozR draws (its own frame, its title bar where the compositor
+  draws none); a frame the compositor draws (KDE's server-side decorations) keeps its own Minimize and Maximize, as
+  xdg-shell can't take them out. A minimize or maximize of the user's that reaches the app (a title bar's double
+  click, its buttons) does nothing; the compositor's own (its shortcuts, its frame's buttons) isn't the app's to
+  refuse.
+- X11: the Motif hints take Minimize and Maximize out of the function and decoration hints (Mutter, xfwm4 and
+  Openbox follow both); KWin reads only their move, resize and close functions and keeps both in its own frame and
+  `_NET_WM_ALLOWED_ACTIONS`.
+- macOS: Minimize goes (the window isn't miniaturizable) and the zoom button is disabled, the user's zoom refused
+  (`windowShouldZoom:toFrame:`); the app's own `WindowState.placement` still zooms it.
+- `application { }` ends once no window is open and no effect's coroutine is running (Compose Desktop's active
+  composition: `LaunchedEffect`'s, and those launched from `rememberCoroutineScope`'s scope while they run).
+  Compose also counts a `rememberCoroutineScope` with nothing running (its job is active while the composition
+  holds it); KompozR doesn't: such a scope keeps nothing running. `singleWindowApplication` and `App::run` end with
+  their window, as before.
 
 ## The platform's own context menus
 

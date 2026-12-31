@@ -94,6 +94,12 @@ const CHAPTERS: &[(&str, &str, &str, &str)] = &[
         "Kimlik doğrulama istemi ve güvenli pencereler",
     ),
     ("haptics", "10-platform-services.md", "Haptics", "Titreşim"),
+    (
+        "window-frame",
+        "10-platform-services.md",
+        "The desktop's own frame: Yurt",
+        "Masaüstünün istediği kendi çerçeve: Yurt",
+    ),
     ("camera", "10-platform-services.md", "QR codes and the camera", "QR kodları ve kamera"),
     ("qr", "10-platform-services.md", "QR codes and the camera", "QR kodları ve kamera"),
     ("single-instance", "10-platform-services.md", "A single instance", "Tek örnek"),

@@ -4,7 +4,7 @@
 
 KompozR'ın bütün oluşturulabilir işlevleri, değiştiricileri ve durum işlevleri; Compose'daki gibi gruplanmış, paket ve modüle göre. Adlar Kotlin'deki gibi, Compose'un belgelerinde yazıldığı gibidir; Rust'ta işlev adı aynıdır, parametre, yöntem ve değiştirici adları ise alt çizgilidir (`fillMaxSize` → `fill_max_size`). Bu dosyayı `cargo xtask components-list` API dizininden yazar (sürekli tümleştirme denetler), yani paketlerde ne varsa odur. English: [components.md](components.md).
 
-Toplam: 348 oluşturulabilirler, 263 değiştiriciler, 190 durum ve etkiler.
+Toplam: 350 oluşturulabilirler, 263 değiştiriciler, 190 durum ve etkiler.
 
 ## runtime
 
@@ -36,7 +36,7 @@ Toplam: 348 oluşturulabilirler, 263 değiştiriciler, 190 durum ve etkiler.
 - *layout*: `Layout`, `LookaheadScope`, `MultiMeasureLayout`, `SubcomposeLayout`
 - *platform_text_input*: `InterceptPlatformTextInput`
 - *single_instance*: `SecondInstanceHandler`
-- *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Window`
+- *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Window`, `WindowFrameTheme`
 
 **Değiştiriciler**
 
@@ -512,6 +512,14 @@ Toplam: 348 oluşturulabilirler, 263 değiştiriciler, 190 durum ve etkiler.
 
 - *indicators*: `DotsProgressIndicator`, `GradientCircularProgressIndicator`, `PulsingLinearProgressIndicator`, `SegmentedLinearProgressIndicator`, `StripedLinearProgressIndicator`
 - *thumbs*: `HaloThumb`, `MorphThumb`, `SunThumb`
+
+## window frame
+
+### kompoz-window-frame — KompozR'ın kendi
+
+**Oluşturulabilirler**
+
+- *(kök)*: `WindowTitleBar`
 
 ## services
 

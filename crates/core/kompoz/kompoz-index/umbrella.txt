@@ -98,6 +98,7 @@ library	kompoz_vico	vico	vico	1
 library	kompoz_video	video	video	1
 library	kompoz_wallpaper_color_scheme	wallpaper-color-scheme	wallpaper-color-scheme	1
 library	kompoz_webview	webview	webview	1
+library	kompoz_window_frame	window-frame	window-frame	1
 library	kompoz_zoomable	zoomable	zoomable	1
 pick	Alignment	kompoz_ui
 pick	AudioFormat	kompoz_audio
@@ -1208,6 +1209,7 @@ catalog	D55	kompoz_graphics
 catalog	D60	kompoz_graphics
 catalog	D65	kompoz_graphics
 catalog	D75	kompoz_graphics
+catalog	DARK_THEME_SETTING_DESKTOPS	kompoz_ui
 catalog	DASH_MIME_TYPE	kompoz_media_dash
 catalog	DEFAULT_ARGS_KEY	kompoz_lifecycle
 catalog	DEFAULT_CHANNEL_ID	kompoz_notifications
@@ -1701,6 +1703,7 @@ catalog	EditedMediaItemSequenceBuilder	kompoz_media_transformer
 catalog	EditingBuffer	kompoz_text
 catalog	Effect	kompoz_haptics
 catalog	Effect	kompoz_media_effect
+catalog	EffectJobs	kompoz_coroutines
 catalog	Effects	kompoz_media_transformer
 catalog	EffectsProcessor	kompoz_media_engine
 catalog	Egg	kompoz_material_icons_extended
@@ -2140,6 +2143,7 @@ catalog	ForegroundJobScope	kompoz_notifications
 catalog	ForegroundJobState	kompoz_notifications
 catalog	ForegroundScope	kompoz_foundation
 catalog	ForegroundServiceType	kompoz_notifications
+catalog	ForeignParent	kompoz_ui
 catalog	Forest	kompoz_material_icons_extended
 catalog	ForgetfulRetainedValuesStore	kompoz_runtime
 catalog	ForkLeft	kompoz_material_icons_extended
@@ -2811,11 +2815,14 @@ catalog	LastPage	kompoz_material_icons_extended
 catalog	Launch	kompoz_material_icons_extended
 catalog	LaunchedEffect	kompoz_coroutines
 catalog	Layer	kompoz_media_transformer
+catalog	LayerAnchor	kompoz_ui
 catalog	LayerBlock	kompoz_ui
 catalog	LayerBlockNode	kompoz_ui
 catalog	LayerContent	kompoz_ui
 catalog	LayerDraw	kompoz_video
 catalog	LayerDrawer	kompoz_video
+catalog	LayerKeyboard	kompoz_ui
+catalog	LayerLevel	kompoz_ui
 catalog	LayerOutsets	kompoz_ui
 catalog	LayerPlacement	kompoz_media_transformer
 catalog	LayerScratch	kompoz_video
@@ -3113,6 +3120,7 @@ catalog	LocalViewModelStoreOwnerLocal	kompoz_lifecycle
 catalog	LocalWallpaperTonalPalette	kompoz_ui
 catalog	LocalWindowBackdrop	kompoz_ui
 catalog	LocalWindowBehavior	kompoz_ui
+catalog	LocalWindowFrame	kompoz_ui
 catalog	LocalWindowFullscreen	kompoz_ui
 catalog	LocalWindowInfo	kompoz_ui
 catalog	LocalWindowRegistry	kompoz_ui
@@ -3713,6 +3721,10 @@ catalog	NumberFieldValue	kompoz_material3
 catalog	Numbers	kompoz_material_icons_extended
 catalog	OCTET_STREAM	kompoz_mime
 catalog	ONGOING	kompoz_notifications
+catalog	OWN_FRAME_CORNER_RADIUS	kompoz_ui
+catalog	OWN_FRAME_DESKTOP	kompoz_ui
+catalog	OWN_FRAME_ENV	kompoz_ui
+catalog	OWN_TITLE_BAR_HEIGHT	kompoz_ui
 catalog	ObserverHandle	kompoz_runtime
 catalog	ObserverModifierNode	kompoz_ui
 catalog	OfflineBolt	kompoz_material_icons_extended
@@ -3811,6 +3823,7 @@ catalog	OverzoomEffect	kompoz_zoomable
 catalog	P010	kompoz_graphics
 catalog	P012	kompoz_graphics
 catalog	P016	kompoz_graphics
+catalog	PALETTE_FILE_VERSION	kompoz_wallpaper_color_scheme
 catalog	PART_SIZE	kompoz_http
 catalog	PASSWORD_MANAGER_HINT	kompoz_ui
 catalog	POSITION_TICK_MS	kompoz_media_engine
@@ -3839,6 +3852,7 @@ catalog	PainterNode	kompoz_ui
 catalog	PaintingStyle	kompoz_ui
 catalog	Palette	kompoz_material_icons_extended
 catalog	PaletteContentScale	kompoz_colorpicker
+catalog	PaletteSource	kompoz_wallpaper_color_scheme
 catalog	PaletteWork	kompoz_wallpaper_color_scheme
 catalog	PanDirection	kompoz_zoomable
 catalog	PanTool	kompoz_material_icons_extended
@@ -6006,7 +6020,9 @@ catalog	VpnKeyOff	kompoz_material_icons_extended
 catalog	VpnLock	kompoz_material_icons_extended
 catalog	Vrpano	kompoz_material_icons_extended
 catalog	WAIT_VARIABLE	kompoz_updater
+catalog	WALLPAPER_COLOR_SETTING_DESKTOPS	kompoz_wallpaper_color_scheme
 catalog	WHITE_POINT_D65	kompoz_graphics
+catalog	WINDOW_TITLE_BAR_BUTTON	kompoz_window_frame
 catalog	WaitingHook	kompoz_media_engine
 catalog	WallClock	kompoz_media_engine
 catalog	Wallet	kompoz_material_icons_extended
@@ -6014,6 +6030,7 @@ catalog	Wallpaper	kompoz_material_icons_extended
 catalog	WallpaperColorScheme	kompoz_wallpaper_color_scheme
 catalog	WallpaperColors	kompoz_graphics
 catalog	WallpaperOptions	kompoz_wallpaper_color_scheme
+catalog	WallpaperPalette	kompoz_wallpaper_color_scheme
 catalog	WallpaperSource	kompoz_wallpaper_color_scheme
 catalog	Warehouse	kompoz_material_icons_extended
 catalog	Warning	kompoz_material_icons_core
@@ -6117,7 +6134,9 @@ catalog	WindowContent	kompoz_ui
 catalog	WindowControlNode	kompoz_ui
 catalog	WindowDraggableArea	kompoz_foundation
 catalog	WindowFacts	kompoz_ui
+catalog	WindowFrameInfo	kompoz_ui
 catalog	WindowFrameStyle	kompoz_ui
+catalog	WindowFrameTheme	kompoz_ui
 catalog	WindowFullscreen	kompoz_ui
 catalog	WindowHeightSizeClass	kompoz_material3
 catalog	WindowHeightSizeClass	kompoz_material3_adaptive
@@ -6129,6 +6148,7 @@ catalog	WindowInsetsAnimation	kompoz_ui
 catalog	WindowInsetsRulers	kompoz_ui
 catalog	WindowInsetsSides	kompoz_foundation
 catalog	WindowKeyHandlers	kompoz_ui
+catalog	WindowLayer	kompoz_ui
 catalog	WindowManager	kompoz_ui
 catalog	WindowMinSize	kompoz_scaling
 catalog	WindowPlacement	kompoz_ui
@@ -6144,6 +6164,8 @@ catalog	WindowSizeClass	kompoz_material3
 catalog	WindowSizeClass	kompoz_material3_adaptive
 catalog	WindowSizeClassSelectors	kompoz_material3_adaptive
 catalog	WindowState	kompoz_ui
+catalog	WindowTitleBar	kompoz_window_frame
+catalog	WindowTitleBarDefaults	kompoz_window_frame
 catalog	WindowWidthSizeClass	kompoz_material3
 catalog	WindowWidthSizeClass	kompoz_material3_adaptive
 catalog	WineBar	kompoz_material_icons_extended
@@ -7071,6 +7093,8 @@ catalog	canGoForward	kompoz_webview
 catalog	canHandle	kompoz_webview
 catalog	canIncreaseListLevel	kompoz_richtext
 catalog	canInstall	kompoz_updater
+catalog	canMaximize	kompoz_ui
+catalog	canMinimize	kompoz_ui
 catalog	canMorph	kompoz_graphics
 catalog	canNavigateBack	kompoz_material3_adaptive
 catalog	canNavigateBackWith	kompoz_material3_adaptive
@@ -7771,6 +7795,7 @@ catalog	currentValueOf	kompoz_ui
 catalog	currentVersion	kompoz_updater
 catalog	currentVideo	kompoz_media_engine
 catalog	currentVolume	kompoz_audio_player
+catalog	currentWallpaperPalette	kompoz_wallpaper_color_scheme
 catalog	currentWindowAdaptiveInfo	kompoz_material3_adaptive
 catalog	currentWindowAdaptiveInfoV2	kompoz_material3_adaptive
 catalog	currentWindowDpSize	kompoz_material3_adaptive
@@ -8017,6 +8042,8 @@ catalog	deserialize	kompoz_json
 catalog	deserialize	kompoz_navigation3
 catalog	deserialize	kompoz_runtime
 catalog	design	kompoz_text
+catalog	desktopKeepsDarkTheme	kompoz_ui
+catalog	desktopKeepsWallpaperColor	kompoz_wallpaper_color_scheme
 catalog	desktopScrollType	kompoz_foundation
 catalog	destination	kompoz_graphics
 catalog	destination	kompoz_navigation
@@ -9676,6 +9703,7 @@ catalog	install	kompoz_media_engine
 catalog	install	kompoz_media_session
 catalog	install	kompoz_secrets
 catalog	install	kompoz_storage_volumes
+catalog	install	kompoz_window_frame
 catalog	installKind	kompoz_updater
 catalog	installMediaControl	kompoz_media_control
 catalog	installedIcon	kompoz_notifications
@@ -9765,6 +9793,7 @@ catalog	isActive	kompoz_media_engine
 catalog	isActive	kompoz_media_player
 catalog	isActive	kompoz_media_transformer
 catalog	isActive	kompoz_notifications
+catalog	isActive	kompoz_ui
 catalog	isAfterPunctuation	kompoz_text
 catalog	isAlive	kompoz_graphics
 catalog	isAlive	kompoz_runtime
@@ -9854,6 +9883,7 @@ catalog	isCurve	kompoz_graphics
 catalog	isCutAllowed	kompoz_foundation
 catalog	isCutout	kompoz_material3
 catalog	isDark	kompoz_ui
+catalog	isDarkThemeSystemSetting	kompoz_ui
 catalog	isDashUri	kompoz_media_dash
 catalog	isDataDifferential	kompoz_ui
 catalog	isDeactivated	kompoz_runtime
@@ -10030,6 +10060,7 @@ catalog	isLooping	kompoz_haptics
 catalog	isLooping	kompoz_media_transformer
 catalog	isLtr	kompoz_vico
 catalog	isMatchFound	kompoz_animation
+catalog	isMaximized	kompoz_ui
 catalog	isMeasurementApproachInProgress	kompoz_ui
 catalog	isMediaPlaylist	kompoz_media_hls
 catalog	isMergingSemanticsOfDescendants	kompoz_ui
@@ -10225,6 +10256,8 @@ catalog	isTextChanged	kompoz_foundation
 catalog	isTextFieldFocused	kompoz_chiptextfield
 catalog	isTimeout	kompoz_http
 catalog	isTintable	kompoz_graphics
+catalog	isTitleBarPlacedByContent	kompoz_ui
+catalog	isTitleBarShown	kompoz_ui
 catalog	isToggleable	kompoz_test
 catalog	isTopResumed	kompoz_lifecycle
 catalog	isTopResumedActivity	kompoz_lifecycle
@@ -10256,6 +10289,7 @@ catalog	isVisible	kompoz_foundation
 catalog	isVisible	kompoz_material3
 catalog	isVisible	kompoz_ui
 catalog	isWallpaperColorAvailable	kompoz_material3
+catalog	isWallpaperColorSystemSetting	kompoz_wallpaper_color_scheme
 catalog	isWebsocket	kompoz_http
 catalog	isWeightOn	kompoz_text
 catalog	isWellKnownName	kompoz_media_control
@@ -11554,6 +11588,9 @@ catalog	overlineContentColor	kompoz_material3
 catalog	overrideDescendants	kompoz_ui
 catalog	overscroll	kompoz_foundation
 catalog	overwriteWith	kompoz_lifecycle
+catalog	ownFrameApplied	kompoz_ui
+catalog	ownFrameWanted	kompoz_ui
+catalog	ownFrameWantedHere	kompoz_ui
 catalog	owners	kompoz_lifecycle
 catalog	packFloats	kompoz_ui
 catalog	packInts	kompoz_ui
@@ -11597,6 +11634,8 @@ catalog	pairs	kompoz_http
 catalog	palette	kompoz_graphics
 catalog	palette	kompoz_wallpaper_color_scheme
 catalog	paletteBitmap	kompoz_colorpicker
+catalog	paletteFileText	kompoz_wallpaper_color_scheme
+catalog	paletteFromFileText	kompoz_wallpaper_color_scheme
 catalog	paletteImageBitmap	kompoz_colorpicker
 catalog	paletteOf	kompoz_wallpaper_color_scheme
 catalog	paletteOfBytes	kompoz_wallpaper_color_scheme
@@ -12237,6 +12276,7 @@ catalog	readIccProfile	kompoz_graphics
 catalog	readImage	kompoz_ui
 catalog	readOnly	kompoz_foundation
 catalog	readOnly	kompoz_runtime
+catalog	readPaletteFile	kompoz_wallpaper_color_scheme
 catalog	readPart	kompoz_resources
 catalog	readPixels	kompoz_graphics
 catalog	readPlainText	kompoz_ui
@@ -14437,6 +14477,7 @@ catalog	title	kompoz_audio_tags
 catalog	title	kompoz_lifecycle
 catalog	title	kompoz_notifications
 catalog	title	kompoz_ui
+catalog	titleBarHeight	kompoz_ui
 catalog	titleChanged	kompoz_webview
 catalog	titleContentColor	kompoz_material3
 catalog	titleOr	kompoz_filekit
@@ -15001,6 +15042,7 @@ catalog	waker	kompoz_ui
 catalog	wallpaperDarkColorScheme	kompoz_material3
 catalog	wallpaperLightColorScheme	kompoz_material3
 catalog	wallpaperPalette	kompoz_wallpaper_color_scheme
+catalog	wallpaperPaletteSource	kompoz_wallpaper_color_scheme
 catalog	wallpaperTonalPalette	kompoz_ui
 catalog	wants	kompoz_media_engine
 catalog	wantsBack	kompoz_ui
@@ -15056,6 +15098,7 @@ catalog	widthWithHyphens	kompoz_text
 catalog	window	kompoz_lifecycle
 catalog	window	kompoz_ui
 catalog	windowAction	kompoz_ui
+catalog	windowButtonAction	kompoz_window_frame
 catalog	windowCaptionButton	kompoz_foundation
 catalog	windowColorMode	kompoz_ui
 catalog	windowFocused	kompoz_ui
@@ -15079,6 +15122,11 @@ catalog	windowShadowInsets	kompoz_ui
 catalog	windowSize	kompoz_audio_spectrum
 catalog	windowSize	kompoz_lifecycle
 catalog	windowState	kompoz_ui
+catalog	windowTitleBarButtonColors	kompoz_window_frame
+catalog	windowTitleBarButtonTag	kompoz_window_frame
+catalog	windowTitleBarButtons	kompoz_window_frame
+catalog	windowTitleBarContentColor	kompoz_window_frame
+catalog	windowTitleBarGlyph	kompoz_window_frame
 catalog	windowToLocal	kompoz_ui
 catalog	windowTransform	kompoz_ui
 catalog	windowWidth	kompoz_ui
@@ -15196,6 +15244,7 @@ catalog	writeAudio	kompoz_media_engine
 catalog	writeBlocking	kompoz_http
 catalog	writeMpd	kompoz_media_dash
 catalog	writeNow	kompoz_http
+catalog	writePaletteFile	kompoz_wallpaper_color_scheme
 catalog	writeSample	kompoz_media_engine
 catalog	writeString	kompoz_filekit
 catalog	writeTo	kompoz_datastore
@@ -15222,6 +15271,7 @@ catalog	ycbcrToRgbConverted	kompoz_video
 catalog	year	kompoz_audio_tags
 catalog	yearRange	kompoz_material3
 catalog	yield	kompoz_coroutines
+catalog	yurtPaletteFile	kompoz_wallpaper_color_scheme
 catalog	yuv420ToRgba	kompoz_camera
 catalog	yuyvToRgba	kompoz_camera
 catalog	z	kompoz_graphics

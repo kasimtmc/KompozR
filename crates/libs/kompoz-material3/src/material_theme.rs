@@ -17,13 +17,15 @@ use kompoz_foundation::scrollbar::{LocalScrollbarStyle, ScrollbarStyle};
 use kompoz_foundation::text::selection::{LocalTextSelectionColors, TextSelectionColors};
 use kompoz_graphics::Color;
 use kompoz_runtime::{KompozitionLocal, KompozitionLocalProvider, kompozable, named_args, remember_keyed};
+use kompoz_ui::window::{LocalWindowFrameThemed, WindowFrameTheme};
 use std::fmt;
 
 /// The theme the components read (Compose's `MaterialTheme(colorScheme, motionScheme, shapes, typography,
 /// content)`): `content` composed with `color_scheme`, `motion_scheme`, `shapes` and `typography` (each the theme
 /// around's unless given), the bounded [`ripple`] as `LocalIndication`, text selections in the primary color (its
 /// handles, 40% of it behind the text), the scrollbars in its `on_surface`, and `typography.body_large` as the text
-/// style ([`ProvideTextStyle`]).
+/// style ([`ProvideTextStyle`]). Where the window draws its own frame (KompozR's `Window(ownFrame = true)`), the
+/// window's outermost `MaterialTheme` gives the frame's title bar and edge its `on_surface` and `surface`.
 #[kompozable]
 pub fn MaterialTheme(
     #[default(MaterialTheme::color_scheme())] color_scheme: ColorScheme,
@@ -38,7 +40,10 @@ pub fn MaterialTheme(
     let selection_colors = remember_text_selection_colors(&color_scheme);
     let scrollbar_style = scrollbar_style(&color_scheme);
     let content = Rc::new(content);
+    // (stage 20) The window's own frame (KompozR's own) in the app's colors: its outermost theme's.
+    WindowFrameTheme(color_scheme.on_surface, color_scheme.surface);
     let values = [
+        LocalWindowFrameThemed.provides(true),
         LocalMaterialTheme.provides(theme),
         LocalIndication.provides_unequal(ripple_indication),
         LocalTextSelectionColors.provides(selection_colors),

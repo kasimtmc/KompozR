@@ -80,6 +80,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`wallpaper-color-scheme`](#wallpaper-color-scheme) | 0.6.0 | `kompoz-wallpaper-color-scheme` | `kompoz::wallpaper_color_scheme` | `dev.kompozr.wallpaper.color.scheme` |  |
 | [`pip`](#pip) | 0.6.0 | `kompoz-pip` | `kompoz::pip` | `dev.kompozr.pip` |  |
 | [`gles`](#gles) | 0.6.0 | `kompoz-gpu-gles` | `kompoz::gles` |  |  |
+| [`window-frame`](#window-frame) | 0.6.0 | `kompoz-window-frame` | `kompoz::window_frame` | `dev.kompozr.window.frame` |  |
 
 ## Çekirdek
 
@@ -1201,7 +1202,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 #### kompoz-wallpaper-color-scheme
 
-*The wallpaper's own colors as Material palettes (what Material 3's wallpaper color schemes read), a KompozR library installing its own backends: Android's WallpaperManager, the Linux desktops' wallpaper (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) and Windows' (each monitor's), followed as they change*
+*The wallpaper's own colors as Material palettes (what Material 3's wallpaper color schemes read), a KompozR library installing its own backends: Android's WallpaperManager, the Linux desktops' wallpaper (KDE Plasma, GNOME, Cinnamon, MATE, Xfce, Yurt) and Windows' (each monitor's), followed as they change*
 
 - Rust `kompoz::wallpaper_color_scheme` · Kotlin `dev.kompozr.wallpaper.color.scheme`
 - **Karşılığı:** yok, KompozR'ın kendi
@@ -1235,6 +1236,18 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Web:** JavaScript modülü `src/web/webgl.js`
 - **Sistem kütüphaneleri:**
   - OpenGL ES (Linux, Android; gerekli): OpenGL ES 3.0 through EGL
+
+### `window-frame`
+
+- **Rehber:** [10. Platform hizmetleri: Masaüstünün istediği kendi çerçeve: Yurt](guide/tr/10-platform-services.md#masaüstünün-istediği-kendi-çerçeve-yurt)
+
+#### kompoz-window-frame
+
+*A window's own frame where the desktop asks apps for one (`Window(ownFrame = true)`, the Yurt desktop's): KompozR's title bar above the content or `WindowTitleBar` placed by it (part of the window's glass, Minimize, Maximize and Close), the window's edge, a KompozR library giving the core its drawing*
+
+- Rust `kompoz::window_frame` · Kotlin `dev.kompozr.window.frame`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** kendi ön yüklemesi, `kompoz_window_frame::prelude`
 
 ## Bunların altındaki paketler
 

@@ -291,6 +291,43 @@ fn field_under_a_box(
 // ---------------------------------------------------------------------------------------------------------------
 // Selecting in fields by touch, mouse and keys
 
+/// (stage 20) A field focused by the app with a range already selected, as a desktop window opens: no touch
+/// handles, the window starting in keyboard mode (Compose Desktop's start; Android's, touch mode, shows them); a
+/// finger's tap then puts the window in touch mode and its cursor handle shows.
+fn a_field_focused_by_the_app_shows_no_handles_on_the_desktop() {
+    let state = TextFieldState::new("merhaba dünya");
+    state.edit(|b| b.set_selection(TextRange::new(0, 7)));
+    let toolbar = Rc::new(RecordingToolbar::default());
+    let requester = kompoz_ui::focus::FocusRequester::new();
+    let (s, t, rq) = (state.clone(), toolbar.clone(), requester.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let (s, rq) = (s.clone(), rq.clone());
+            Steady(t.clone(), move || {
+                BasicTextField(
+                    s.clone(),
+                    modifier = Modifier.fill_max_width().focus_requester(&rq).test_tag("field"),
+                    text_style = style16(),
+                    line_limits = TextFieldLineLimits::SingleLine,
+                );
+            });
+        }),
+        IntSize::new(400, 200),
+    );
+    rule.wait_for_idle();
+    assert!(requester.request_focus());
+    rule.wait_for_idle();
+    assert!(is_focused(&rule, "field"));
+    assert_eq!(state.selection(), TextRange::new(0, 7), "its range kept");
+    if cfg!(any(target_os = "android", target_os = "ios")) {
+        assert!(!handles(&rule).is_empty(), "touch mode's handles");
+        return;
+    }
+    assert!(handles(&rule).is_empty(), "no touch handles: {:?}", handles(&rule));
+    tap(&rule, char_at(&rule, "field", 10, 0));
+    assert!(handle(&rule, Handle::Cursor).is_some(), "a finger's tap shows its handle");
+}
+
 /// A long press selects a word, felt, with handles and the toolbar (cut, copy, select all) over it; copy
 /// collapses it; the end handle dragged extends it, a tick a step; select all and cut from the toolbar; typing
 /// ends it (Compose: a press elsewhere doesn't — the field keeps its focus and selection).
@@ -746,6 +783,7 @@ fn selection_handles_point_at_their_end_and_hold_its_line_by_the_middle() {
 
 tests!(
     default_key_mapping;
+    a_field_focused_by_the_app_shows_no_handles_on_the_desktop,
     long_press_selects_a_word_with_handles_and_a_toolbar,
     caret_handle_for_fingers_double_click_for_the_mouse,
     a_double_click_takes_letters_digits_underscores_and_what_is_beyond_ascii,

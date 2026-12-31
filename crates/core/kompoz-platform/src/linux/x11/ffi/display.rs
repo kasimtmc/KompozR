@@ -540,6 +540,53 @@ impl Display {
         self.randr_event.is_some_and(|base| e.kind() == base + RR_SCREEN_CHANGE_NOTIFY || e.kind() == base + RR_NOTIFY)
     }
 
+    /// The primary output's CRTC (XRandR's `XRRGetOutputPrimary`, its output's CRTC); none without XRandR, with no
+    /// primary set or with one showing nothing.
+    pub fn primary_crtc(&self) -> Option<Crtc> {
+        let (Some(rr), Some(_)) = (&self.x.randr, self.randr_event) else { return None };
+        // SAFETY: the display is open, XRandR on it; the root window is its.
+        let primary = unsafe { (rr.get_output_primary)(self.raw, self.root) };
+        if primary == NONE {
+            return None;
+        }
+        // SAFETY: as above.
+        let resources = unsafe { (rr.get_screen_resources_current)(self.raw, self.root) };
+        if resources.is_null() {
+            return None;
+        }
+        // SAFETY: the resources and an output id of the server's; the info is freed below.
+        let output = unsafe { (rr.get_output_info)(self.raw, resources, primary) };
+        let mut crtc_id = NONE;
+        if !output.is_null() {
+            // SAFETY: libXrandr's info, alive until freed.
+            crtc_id = unsafe { (*output).crtc };
+            // SAFETY: freed once, not used after.
+            unsafe { (rr.free_output_info)(output) };
+        }
+        let mut found = None;
+        if crtc_id != NONE {
+            // SAFETY: the resources are alive; the info is freed below.
+            let info = unsafe { (rr.get_crtc_info)(self.raw, resources, crtc_id) };
+            if !info.is_null() {
+                // SAFETY: libXrandr's info, alive until freed.
+                let c = unsafe { &*info };
+                let mode = (c.mode != NONE).then_some((0, 0, 0, 0));
+                found = Some(Crtc { x: c.x, y: c.y, width: c.width, height: c.height, mode });
+                // SAFETY: freed once, not used after.
+                unsafe { (rr.free_crtc_info)(info) };
+            }
+        }
+        // SAFETY: as above.
+        unsafe { (rr.free_screen_resources)(resources) };
+        found
+    }
+
+    /// `window` moved and resized (its parent's pixels), without mapping or raising it.
+    pub fn move_resize(&self, window: Window, x: i32, y: i32, width: u32, height: u32) {
+        // SAFETY: the display is open.
+        unsafe { (self.x.x.move_resize_window)(self.raw, window, x, y, width.max(1), height.max(1)) };
+    }
+
     /// The screen's CRTCs (XRandR's; none without it).
     pub fn crtcs(&self) -> Vec<Crtc> {
         let (Some(rr), Some(_)) = (&self.x.randr, self.randr_event) else { return Vec::new() };

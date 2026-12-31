@@ -11,7 +11,7 @@
 
 use super::Event;
 use kompoz_gpu::device::{Backend, Surface};
-use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize, Rect};
+use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize, LayoutDirection, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::context_menu::PlatformContextMenuStyle;
@@ -20,7 +20,8 @@ use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::PlatformCallbacks;
 use kompoz_ui::window::{
-    MenuItemKind, MenuItemPlacement, MenuItemRole, WindowBackdrop, WindowId, WindowPlacement, WindowPopup,
+    ForeignParent, LayerAnchor, LayerKeyboard, LayerLevel, MenuItemKind, MenuItemPlacement, MenuItemRole,
+    WindowBackdrop, WindowId, WindowLayer, WindowPlacement, WindowPopup,
 };
 use std::rc::Rc;
 
@@ -59,8 +60,15 @@ pub struct WindowSpec {
     pub always_on_top: bool,
     /// A tray icon's panel (`Window`'s `popup`): no title bar, above the others, out of the taskbar, placed at its
     /// anchor (a Wayland layer surface, an X11 utility window, a Windows `WS_POPUP` tool window, a macOS window at the
-    /// pop-up menus' level); keyboard focus taken on hover where it says. Read as it opens.
+    /// pop-up menus' level); keyboard focus taken on hover where it says. Read as it opens: a window given, losing or
+    /// changing its popup or layer is opened again (one rule for the roles).
     pub popup: Option<WindowPopup>,
+    /// A layer of the desktop (`Window`'s `layer`: a panel, a launcher, an overlay), where the platform has layers:
+    /// where it is attached (its anchor resolved by its content's layout direction: [`LayerSpec`]), at what level,
+    /// whether it takes the keyboard and keeps other windows out of its thickness. Read as it opens: a window given,
+    /// losing or changing its popup or layer is opened again (one rule for the roles); its resolved anchor changing
+    /// alone (the layout direction's) moves it ([`Platform::place_layer`]). Never with `popup`.
+    pub layer: Option<LayerSpec>,
     /// The app's name (its cache directory's, its window class's): the app's title, whichever window this is.
     pub app_title: String,
     /// (stage 19) The window opened as the activity's picture-in-picture (where the platform makes it anew for it:
@@ -70,6 +78,183 @@ pub struct WindowSpec {
     /// (stage 20) What the system draws behind the window (`Window`'s `backdrop`, KompozR's; none where it isn't
     /// `transparent`), applied as it opens; changed later by [`Platform::set_backdrop`].
     pub backdrop: WindowBackdrop,
+    /// (stage 20, KompozR's own) Whether the user minimizes it (a Minimize button, the window manager's own ways): false
+    /// for a dialog's Close alone (`Window(minimizable = false)`). Applied as it opens; changed later by
+    /// [`Platform::set_window_buttons`].
+    pub minimizable: bool,
+    /// (stage 20, KompozR's own) Whether the user maximizes it (a Maximize button, the title bar's double click, the
+    /// window manager's own ways), as `minimizable`.
+    pub maximizable: bool,
+    /// (stage 20, KompozR's own) The window of another process's it opens over as its child (`Window(foreign_parent)`:
+    /// a desktop portal's dialog's parent): applied as it opens, before it is shown; changed later by
+    /// [`Platform::set_foreign_parent`]. Only a toplevel's (none for a popup or a layer).
+    pub foreign_parent: Option<ForeignParent>,
+}
+
+/// A layer window's anchor as the platform places it: an edge or corner of the screen, never a side named by the layout
+/// direction (its [`LayerAnchor`] resolved by [`resolve_anchor`]). `Top`, `Bottom`, `Left` and `Right` stretch along
+/// that edge; the corners and `Center` keep the window's size; `Fill` is the whole screen (macOS: its visible frame,
+/// below the menu bar and beside the Dock). The layer's margin keeps it off every edge it is attached to (a corner's
+/// two, `Fill`'s four, `Center`'s none). Exhaustive on purpose: every backend places each anchor, so a variant added is
+/// a breaking change for any code matching on it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PhysicalAnchor {
+    Top,
+    Bottom,
+    Left,
+    Right,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+    Center,
+    Fill,
+}
+
+/// Which of a layer window's sizes is its thickness, the one across the edge it is attached to
+/// (`PhysicalAnchor::thickness`). For the platforms' own code, not the API's.
+#[doc(hidden)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LayerThickness {
+    Height,
+    Width,
+}
+
+impl PhysicalAnchor {
+    /// The size across the edge it is attached to: `Height` for `Top` and `Bottom`, `Width` for `Left` and `Right`,
+    /// none for the others (which cannot reserve space).
+    #[doc(hidden)]
+    pub fn thickness(self) -> Option<LayerThickness> {
+        match self {
+            PhysicalAnchor::Top | PhysicalAnchor::Bottom => Some(LayerThickness::Height),
+            PhysicalAnchor::Left | PhysicalAnchor::Right => Some(LayerThickness::Width),
+            _ => None,
+        }
+    }
+}
+
+/// `anchor` in a layout of `direction`: a relative one's start the left left to right, the right right to left (`End`
+/// the other); the physical ones and those on no side as they are.
+pub fn resolve_anchor(anchor: LayerAnchor, direction: LayoutDirection) -> PhysicalAnchor {
+    use PhysicalAnchor as P;
+    let rtl = direction == LayoutDirection::Rtl;
+    let (start, end) = if rtl { (P::Right, P::Left) } else { (P::Left, P::Right) };
+    let (top_start, top_end) = if rtl { (P::TopRight, P::TopLeft) } else { (P::TopLeft, P::TopRight) };
+    let (bottom_start, bottom_end) =
+        if rtl { (P::BottomRight, P::BottomLeft) } else { (P::BottomLeft, P::BottomRight) };
+    match anchor {
+        LayerAnchor::Top => P::Top,
+        LayerAnchor::Bottom => P::Bottom,
+        LayerAnchor::Center => P::Center,
+        LayerAnchor::Fill => P::Fill,
+        LayerAnchor::Start => start,
+        LayerAnchor::End => end,
+        LayerAnchor::TopStart => top_start,
+        LayerAnchor::TopEnd => top_end,
+        LayerAnchor::BottomStart => bottom_start,
+        LayerAnchor::BottomEnd => bottom_end,
+        LayerAnchor::Left => P::Left,
+        LayerAnchor::Right => P::Right,
+        LayerAnchor::TopLeft => P::TopLeft,
+        LayerAnchor::TopRight => P::TopRight,
+        LayerAnchor::BottomLeft => P::BottomLeft,
+        LayerAnchor::BottomRight => P::BottomRight,
+        // (an anchor kompoz-ui adds later: where a panel goes by default)
+        _ => P::Top,
+    }
+}
+
+/// A [`WindowLayer`] as the platform is given it ([`WindowSpec::layer`]): its anchor resolved by its content's
+/// layout direction, the rest as the app asked.
+#[derive(Clone, Copy, PartialEq, Debug)]
+#[non_exhaustive]
+pub struct LayerSpec {
+    pub anchor: PhysicalAnchor,
+    pub level: LayerLevel,
+    pub keyboard: LayerKeyboard,
+    /// Only for an edge anchor: keeps the other windows out of the window's thickness.
+    pub reserve_space: bool,
+    /// The distance from every edge it is attached to (dp).
+    pub margin: Dp,
+}
+
+impl LayerSpec {
+    /// `layer` for a window whose content is laid out in `direction`.
+    pub fn resolved(layer: &WindowLayer, direction: LayoutDirection) -> LayerSpec {
+        LayerSpec {
+            anchor: resolve_anchor(layer.anchor, direction),
+            level: layer.level,
+            keyboard: layer.keyboard,
+            reserve_space: layer.reserve_space,
+            margin: layer.margin,
+        }
+    }
+
+    /// (stage 21) The layer of a window that is `focusable` or not: one that isn't takes no keyboard, whatever the
+    /// layer asks (`LayerKeyboard::None`: `focusable = false` wins on every platform). The app core gives the
+    /// platforms their layers so; each backend reads a [`WindowSpec`]'s through [`WindowSpec::layer_shown`] as well.
+    pub fn of_focusable(self, focusable: bool) -> LayerSpec {
+        let keyboard = if focusable { self.keyboard } else { LayerKeyboard::None };
+        LayerSpec { keyboard, ..self }
+    }
+
+    /// Its thickness (`PhysicalAnchor::thickness`).
+    #[doc(hidden)]
+    pub fn thickness(&self) -> Option<LayerThickness> {
+        self.anchor.thickness()
+    }
+
+    /// (stage 21) The edges it is attached to (left, top, right, bottom): an edge anchor's three, a corner's two,
+    /// `Fill`'s four, `Center`'s none (wlr-layer-shell's anchors, what its margin keeps it off).
+    #[doc(hidden)]
+    pub fn attached_edges(&self) -> [bool; 4] {
+        use PhysicalAnchor as P;
+        let (left, top, right, bottom) = match self.anchor {
+            P::Top => (true, true, true, false),
+            P::Bottom => (true, false, true, true),
+            P::Left => (true, true, false, true),
+            P::Right => (false, true, true, true),
+            P::TopLeft => (true, true, false, false),
+            P::TopRight => (false, true, true, false),
+            P::BottomLeft => (true, false, false, true),
+            P::BottomRight => (false, false, true, true),
+            P::Center => (false, false, false, false),
+            P::Fill => (true, true, true, true),
+        };
+        [left, top, right, bottom]
+    }
+
+    /// (stage 21) The room a layer window keeps around itself for its shadow where the platform's window holds it
+    /// (left, top, right, bottom), for its shadow's `insets` and its `margin`, both in the platform's units: the
+    /// shadow's own on an edge it isn't attached to; on one it is, no more than the margin there (the window itself
+    /// stays `margin` from that edge, the shadow cut at the screen's edge: never moved over it); along an axis it is
+    /// attached on neither side of (`Center`'s), the larger side's on both, so that the window stays centered.
+    #[doc(hidden)]
+    pub fn shadow_room(&self, insets: [i32; 4], margin: i32) -> [i32; 4] {
+        let (m, attached) = (margin.max(0), self.attached_edges());
+        let mut room = [0; 4];
+        for i in 0..4 {
+            let inset = insets[i].max(0);
+            room[i] = if attached[i] { inset.min(m) } else { inset };
+        }
+        // (an axis free on both sides: the larger side's on both, centered)
+        for (a, b) in [(0, 2), (1, 3)] {
+            if !attached[a] && !attached[b] {
+                let larger = room[a].max(room[b]);
+                (room[a], room[b]) = (larger, larger);
+            }
+        }
+        room
+    }
+
+    /// (stage 21) Its margin from each edge (left, top, right, bottom) for its window with `room` around it
+    /// ([`shadow_room`](Self::shadow_room)'s): `margin` less the room on an edge it is attached to (the window
+    /// itself still `margin` away), `margin` on the others (where no margin applies).
+    #[doc(hidden)]
+    pub fn margins_with_room(&self, room: [i32; 4], margin: i32) -> [i32; 4] {
+        let (m, attached) = (margin.max(0), self.attached_edges());
+        std::array::from_fn(|i| if attached[i] { (m - room[i]).max(0) } else { m })
+    }
 }
 
 /// (stage 19) The window as the activity's picture-in-picture on a desktop (Android's small window in a corner of
@@ -104,6 +289,12 @@ pub enum PipChange {
 pub use kompoz_ui::window::{ResizeEdge, WindowAction, WindowButton};
 
 impl WindowSpec {
+    /// (stage 21) Its layer as the platform shows it: taking no keyboard where the window isn't `focusable`
+    /// ([`LayerSpec::of_focusable`]).
+    pub fn layer_shown(&self) -> Option<LayerSpec> {
+        self.layer.map(|l| l.of_focusable(self.focusable))
+    }
+
     /// The main window of the app titled `title`, `width` by `height` dp.
     pub fn main(title: &str, width: Dp, height: Dp) -> WindowSpec {
         WindowSpec {
@@ -123,9 +314,13 @@ impl WindowSpec {
             focusable: true,
             always_on_top: false,
             popup: None,
+            layer: None,
             app_title: title.to_string(),
             picture_in_picture: None,
             backdrop: WindowBackdrop::None,
+            minimizable: true,
+            maximizable: true,
+            foreign_parent: None,
         }
     }
 }
@@ -304,6 +499,12 @@ pub trait Platform {
     /// (Windows', which has no setting).
     fn caption_double_click(&self) -> Option<WindowAction> {
         Some(WindowAction::ToggleMaximize)
+    }
+    /// (stage 20) Whether the window manager minimizes and maximizes the window (Wayland's
+    /// `xdg_toplevel.wm_capabilities`, where the compositor tells them): what a window's own title bar shows buttons
+    /// for. By default both.
+    fn window_capabilities(&self) -> (bool, bool) {
+        (true, true)
     }
     /// (stage 20) What the parts of the window's own chrome are to the window system, where each is (px in the
     /// drawable): an undecorated window's title bar buttons and resize handles
@@ -509,6 +710,25 @@ pub trait Platform {
     fn set_always_on_top(&mut self, on_top: bool) {
         let _ = on_top;
     }
+    /// (stage 20) Whether the user minimizes and maximizes it ([`WindowSpec::minimizable`], `maximizable`): the
+    /// buttons of the frame the system draws, and what its window manager does on the user's request, where the
+    /// platform can say (the title bar KompozR draws follows the app core's [`Platform::window_capabilities`] and
+    /// these together).
+    fn set_window_buttons(&mut self, minimizable: bool, maximizable: bool) {
+        let _ = (minimizable, maximizable);
+    }
+    /// (stage 20) The window of another process's it is the child of ([`WindowSpec::foreign_parent`]; none: no
+    /// parent), where the platform has such parents (Wayland's xdg-foreign, X11's `WM_TRANSIENT_FOR`). One it can't
+    /// use leaves the window unparented.
+    fn set_foreign_parent(&mut self, parent: Option<&ForeignParent>) {
+        let _ = parent;
+    }
+    /// A layer window ([`WindowSpec::layer`]) placed again as `layer` says, the window kept: its anchor resolved anew
+    /// as its content's layout direction changed (Wayland's anchor set and committed, X11's place and strut, Windows'
+    /// place and appbar edge, macOS's frame). Nothing for a window that isn't a layer.
+    fn place_layer(&mut self, layer: &LayerSpec) {
+        let _ = layer;
+    }
     /// (stage 20) What the system draws behind the transparent window as its `Window` asks now (KompozR's
     /// [`WindowBackdrop`]; [`WindowBackdrop::None`]: nothing): told as it changes after the window opened (as it opens:
     /// [`WindowSpec::backdrop`]). The platform keeps its region as the window's size and placement change (its corners
@@ -617,6 +837,95 @@ pub trait Platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_edge_anchors_have_a_thickness() {
+        assert_eq!(PhysicalAnchor::Top.thickness(), Some(LayerThickness::Height));
+        assert_eq!(PhysicalAnchor::Bottom.thickness(), Some(LayerThickness::Height));
+        assert_eq!(PhysicalAnchor::Left.thickness(), Some(LayerThickness::Width));
+        assert_eq!(PhysicalAnchor::Right.thickness(), Some(LayerThickness::Width));
+        for corner in
+            [PhysicalAnchor::TopLeft, PhysicalAnchor::BottomRight, PhysicalAnchor::Center, PhysicalAnchor::Fill]
+        {
+            assert_eq!(corner.thickness(), None, "{corner:?}");
+        }
+        // (a relative edge resolves to an edge in both directions: it keeps its thickness)
+        for direction in [LayoutDirection::Ltr, LayoutDirection::Rtl] {
+            assert_eq!(resolve_anchor(LayerAnchor::Start, direction).thickness(), Some(LayerThickness::Width));
+            assert_eq!(resolve_anchor(LayerAnchor::End, direction).thickness(), Some(LayerThickness::Width));
+        }
+    }
+
+    fn layer(anchor: PhysicalAnchor) -> LayerSpec {
+        let asked = kompoz_ui::window::WindowLayer();
+        LayerSpec { anchor, ..LayerSpec::resolved(&asked, LayoutDirection::Ltr) }
+    }
+
+    /// (stage 21) A window that isn't focusable shows its layer taking no keyboard, whatever it asks; a focusable one
+    /// as it asks.
+    #[test]
+    fn a_layer_of_a_window_that_isnt_focusable_takes_no_keyboard() {
+        for keyboard in [LayerKeyboard::None, LayerKeyboard::OnDemand, LayerKeyboard::Exclusive] {
+            let asked = LayerSpec { keyboard, ..layer(PhysicalAnchor::Top) };
+            assert_eq!(asked.of_focusable(false).keyboard, LayerKeyboard::None, "{keyboard:?}");
+            assert_eq!(asked.of_focusable(true), asked, "{keyboard:?}");
+            let mut spec = WindowSpec::main("Layer", kompoz_graphics::Dp(10.0), kompoz_graphics::Dp(10.0));
+            spec.layer = Some(asked);
+            spec.focusable = false;
+            assert_eq!(spec.layer_shown().map(|l| l.keyboard), Some(LayerKeyboard::None));
+        }
+    }
+
+    /// (stage 21) The margin keeps a layer off the edges it is attached to: an edge's three, a corner's two, `Fill`'s
+    /// four, `Center`'s none.
+    #[test]
+    fn a_layer_is_attached_to_its_anchors_edges() {
+        use PhysicalAnchor as P;
+        for (anchor, edges) in [
+            (P::Top, [true, true, true, false]),
+            (P::Bottom, [true, false, true, true]),
+            (P::Left, [true, true, false, true]),
+            (P::Right, [false, true, true, true]),
+            (P::TopLeft, [true, true, false, false]),
+            (P::BottomRight, [false, false, true, true]),
+            (P::Center, [false; 4]),
+            (P::Fill, [true; 4]),
+        ] {
+            assert_eq!(layer(anchor).attached_edges(), edges, "{anchor:?}");
+        }
+    }
+
+    /// (stage 21) A layer's room for its shadow: its shadow's own where it isn't attached, cut to its margin where it
+    /// is (the window stays at its margin, the shadow cut at the screen's edge), the larger side's on both sides of an
+    /// axis it isn't attached on at all (kept centered); its margins to the window system the margin less that room.
+    #[test]
+    fn a_layers_shadow_room_keeps_it_at_its_margin() {
+        use PhysicalAnchor as P;
+        // (a shadow 12 round, 4 down: 12 left and right, 8 above, 16 below)
+        let insets = [12, 8, 12, 16];
+        // A top panel without a margin: no room above it, left or right (the screen's edges), all of it below.
+        let top = layer(P::Top);
+        assert_eq!(top.shadow_room(insets, 0), [0, 0, 0, 16]);
+        assert_eq!(top.margins_with_room([0, 0, 0, 16], 0), [0, 0, 0, 0]);
+        // 10 from the edges: the room above it 8 (its shadow's), beside it 10 (cut), the margins what is left.
+        assert_eq!(top.shadow_room(insets, 10), [10, 8, 10, 16]);
+        assert_eq!(top.margins_with_room([10, 8, 10, 16], 10), [0, 2, 0, 10]);
+        // A bottom panel 20 up: its shadow's room on every side, the margins 8 left and right, 4 below.
+        let bottom = layer(P::Bottom);
+        assert_eq!(bottom.shadow_room(insets, 20), insets);
+        assert_eq!(bottom.margins_with_room(insets, 20), [8, 20, 8, 4]);
+        // A corner: cut on its two edges only.
+        assert_eq!(layer(P::BottomRight).shadow_room(insets, 4), [12, 8, 4, 4]);
+        // `Center`: the larger side's on both sides of each axis, the window kept in the middle.
+        assert_eq!(layer(P::Center).shadow_room(insets, 0), [12, 16, 12, 16]);
+        // `Fill`: cut on all four.
+        assert_eq!(layer(P::Fill).shadow_room(insets, 6), [6, 6, 6, 6]);
+        // (no shadow: no room, the margin as it is)
+        assert_eq!(top.shadow_room([0; 4], 10), [0; 4]);
+        assert_eq!(top.margins_with_room([0; 4], 10), [10, 10, 10, 10]);
+        // (a negative margin is none)
+        assert_eq!(top.shadow_room(insets, -5), [0, 0, 0, 16]);
+    }
 
     /// A panel at the anchor's monitor's work area's edge nearer the anchor, centered on it along that edge, kept in
     /// it: a taskbar below (Windows'), a panel above (KDE's), two monitors.

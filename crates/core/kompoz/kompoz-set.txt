@@ -119,6 +119,7 @@ crate	kompoz-vpx	0.6.0	library	-	0.6.0
 crate	kompoz-wallpaper-color-scheme	0.6.0	library	wallpaper-color-scheme	0.6.0
 crate	kompoz-web	0.6.0	core	-	-
 crate	kompoz-webview	0.6.0	library	webview	0.6.0
+crate	kompoz-window-frame	0.6.0	library	window-frame	0.6.0
 crate	kompoz-zoomable	0.6.0	library	zoomable	0.6.0
 android	kompoz-authentication	android	dev.kompozr.authentication	29	36	0
 android	kompoz-broadcast	android	dev.kompozr.broadcast	29	36	0

@@ -27,8 +27,11 @@ guide-examples/tools kompozable CountsPreview r docs/guide/examples/rs/tools/pre
 guide-examples/platform kompozable DrawnWith - docs/guide/examples/rs/platform/gpu_backend.rs
 guide-examples/graphics_animation kompozable ExpandingCard - docs/guide/examples/rs/graphics_animation/expand.rs
 guide-examples/platform kompozable FileActions r docs/guide/examples/rs/platform/context_menu.rs
+guide-examples/platform kompozable FileChooserPortal r docs/guide/examples/rs/platform/portal_dialogs.rs
 guide-examples/platform kompozable FileRow r docs/guide/examples/rs/platform/file_types.rs
 guide-examples/resources kompozable FileRow rrr docs/guide/examples/rs/resources/dates.rs
+guide-examples/platform kompozable Files r docs/guide/examples/rs/platform/own_frame.rs
+guide-examples/platform kompozable FilesContent - docs/guide/examples/rs/platform/own_frame.rs
 guide-examples/platform kompozable FlingAnswer r docs/guide/examples/rs/platform/broadcast.rs
 guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform/dragdrop.rs
 guide-examples/graphics_animation kompozable GalleryPhoto rd docs/guide/examples/rs/graphics_animation/photo.rs
@@ -59,12 +62,14 @@ guide-examples/platform kompozable Pairing r docs/guide/examples/rs/platform/qr.
 guide-examples/platform kompozable PdfPages r docs/guide/examples/rs/platform/pdf_pages.rs
 guide-examples/platform kompozable PhotoButton - docs/guide/examples/rs/platform/permissions.rs
 guide-examples/layout kompozable PhotoStrip r docs/guide/examples/rs/layout/mouse_scroll.rs
+guide-examples/platform kompozable Player r docs/guide/examples/rs/platform/own_frame.rs
 guide-examples/layout kompozable ProfileRow rr docs/guide/examples/rs/layout/profile.rs
 guide-examples/charts kompozable SalesChart d docs/guide/examples/rs/charts/sales.rs
 guide-examples/platform kompozable SettingsScreen r docs/guide/examples/rs/platform/datastore.rs
 guide-examples/updates kompozable SettingsScreen r docs/guide/examples/rs/updates/settings.rs
 guide-examples/platform kompozable ShareCode r docs/guide/examples/rs/platform/clipboard.rs
 guide-examples/getting_started kompozable Shelf - docs/guide/examples/rs/getting_started/names.rs
+guide-examples/platform kompozable Shell r docs/guide/examples/rs/platform/layer_window.rs
 guide-examples/platform kompozable ShowInGallery r docs/guide/examples/rs/platform/open_app.rs
 guide-examples/platform lambdas ShowInGallery 1/0:send:F0 docs/guide/examples/rs/platform/open_app.rs
 guide-examples/layout kompozable SmoothShell r docs/guide/examples/rs/layout/smooth_shell.rs

@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-wallpaper-color-scheme"
-description = "The wallpaper's own colors as Material palettes (what Material 3's wallpaper color schemes read), a KompozR library installing its own backends: Android's WallpaperManager, the Linux desktops' wallpaper (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) and Windows' (each monitor's), followed as they change"
+description = "The wallpaper's own colors as Material palettes (what Material 3's wallpaper color schemes read), a KompozR library installing its own backends: Android's WallpaperManager, the Linux desktops' wallpaper (KDE Plasma, GNOME, Cinnamon, MATE, Xfce, Yurt) and Windows' (each monitor's), followed as they change"
 version = "0.6.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -55,8 +55,8 @@ features = [
 [dev-dependencies]
 kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
-# The wallpaper's colors on Linux: KDE's config read, changes followed by inotify, stopping while a palette is worked
-# out.
+# The wallpaper's colors on Linux: KDE's config read, changes followed by inotify (KDE's and Yurt's Kilim's settings),
+# stopping while a palette is worked out.
 [[test]]
 name = "wallpaper"
 harness = false

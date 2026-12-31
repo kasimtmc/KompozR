@@ -72,6 +72,10 @@ pub enum Event {
     /// The user closes the window (its title bar's ×, the window manager's close, Alt+F4): the main window's ends
     /// the app, a `Window`'s calls its `on_close_request`.
     CloseRequest,
+    /// (stage 21) The platform took the window away without anyone closing it (Wayland: a layer surface closed by the
+    /// compositor, its output gone), told once it can be shown again (an output there): the window opened again as
+    /// it is asked for, its content kept (its composition goes on), its `on_close_request` not called.
+    ReopenRequest,
     FocusGained,
     FocusLost,
     Shown,
@@ -370,6 +374,7 @@ impl Event {
             Event::FocusGained
                 | Event::FocusLost
                 | Event::CloseRequest
+                | Event::ReopenRequest
                 | Event::Shown
                 | Event::Hidden
                 | Event::Minimized

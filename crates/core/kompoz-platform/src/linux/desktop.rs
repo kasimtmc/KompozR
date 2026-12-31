@@ -69,6 +69,15 @@ use std::time::Duration;
 /// [`event_loop::Waker`](super::event_loop::Waker)'s [`as_fn`](super::event_loop::Waker::as_fn)).
 pub type Notify = Arc<dyn Fn() + Send + Sync>;
 
+/// (stage 20) Tells kompoz-ui, as a Linux desktop platform (Wayland, X11) starts (`started`) or stops, whether the
+/// desktop keeps the dark or light theme as a setting of its own (`XDG_CURRENT_DESKTOP` naming Yurt:
+/// `kompoz_ui::platform::is_dark_theme_system_setting`); false again once it stopped.
+pub(crate) fn tell_system_settings(started: bool) {
+    let desktops = std::env::var("XDG_CURRENT_DESKTOP").ok();
+    let keeps = started && kompoz_ui::platform::desktop_keeps_dark_theme(desktops.as_deref());
+    kompoz_ui::platform::set_dark_theme_system_setting(keeps);
+}
+
 /// The title bar's buttons as GNOME's `button-layout` lays them out ("appmenu:minimize,maximize,close": those
 /// before the colon at the start, those after it at the end; what the window manager can't do left out).
 pub fn title_bar_from_layout(layout: &str, maximized: bool, can_minimize: bool, can_maximize: bool) -> TitleBar {
