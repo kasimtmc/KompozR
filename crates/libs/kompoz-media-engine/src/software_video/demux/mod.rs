@@ -106,6 +106,41 @@ impl Container {
     }
 }
 
+/// (stage 21) The sound-only container KompozR's demuxer reads of a file of these first bytes (16 or more of them;
+/// empty when unknown, as a URL's) and `extension` (none: no extension), of those the platforms' own engines mostly
+/// don't read — AIFF and AIFF-C, CAF, WavPack, Monkey's Audio, DSF, DSDIFF —; the players play them on KompozR's
+/// own engine where their platform's doesn't. Without the bytes, or before a Monkey's Audio file's ID3v2 tag (an MP3
+/// starts so too), its extension says it.
+pub fn sound_container(head: &[u8], extension: &str) -> Option<Container> {
+    if head.len() >= 16 && !head.starts_with(b"ID3") {
+        return if head.starts_with(b"FORM") && matches!(&head[8..12], b"AIFF" | b"AIFC") {
+            Some(Container::Aiff)
+        } else if head.starts_with(b"caff") {
+            Some(Container::Caf)
+        } else if head.starts_with(b"wvpk") {
+            Some(Container::WavPack)
+        } else if head.starts_with(b"MAC ") {
+            Some(Container::Ape)
+        } else if head.starts_with(b"DSD ") {
+            Some(Container::Dsf)
+        } else if head.starts_with(b"FRM8") && &head[12..16] == b"DSD " {
+            Some(Container::Dff)
+        } else {
+            None
+        };
+    }
+    let by_extension = match extension.to_ascii_lowercase().as_str() {
+        "aif" | "aiff" | "aifc" => Container::Aiff,
+        "caf" => Container::Caf,
+        "wv" => Container::WavPack,
+        "ape" => Container::Ape,
+        "dsf" => Container::Dsf,
+        "dff" => Container::Dff,
+        _ => return None,
+    };
+    (!head.starts_with(b"ID3") || by_extension == Container::Ape).then_some(by_extension)
+}
+
 /// A track as the container lists it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DemuxedTrack {

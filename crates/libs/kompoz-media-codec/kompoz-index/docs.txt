@@ -4,11 +4,15 @@ kompoz-docs-index 1.1
 crate	kompoz_media_codec
 doc	video	VideoCodec	ALL	Every codec, whether this build decodes it or not.
 doc	sound	PcmFormat	ALaw	G.711 A-law.
+doc	sound	SoundCodec	Alac	(stage 21) Apple Lossless.
+doc	sound	SoundCodec	Ape	(stage 21) Monkey's Audio (APE: its packets each a frame, as the engine's demuxer frames them — the blocks it holds and the bytes before it to skip, then its bytes).
+doc	sound	SoundCodec	Dsd	(stage 21) DSD, 1-bit audio (DSF's, DSDIFF's), converted to PCM: its packets the bits, bytes of eight with the earliest bit the most significant, interleaved byte by byte across the channels; its rate the bits'.
 doc	sound	PcmFormat	Float	IEEE floats of 32 or 64 bits.
 doc	sound	PcmFormat	Int	Integers of `bits` (8, 16, 24, 32; 8-bit WAV is unsigned), stored in `bytes` each (a 24-bit sample may be stored in 4).
 doc	sound	SoundCodec	Mpeg	MPEG-1, -2 and -2.5 audio, Layers I, II and III (the layer is read from each frame).
 doc	sound	PcmFormat	MuLaw	G.711 µ-law.
 doc	registry	CodecLibrary	NONE	A library of no codec: what a library's fields default to (`..CodecLibrary.NONE`).
+doc	sound	SoundCodec	WavPack	(stage 21) WavPack 4 and 5 (its packets each a sample range's blocks, every one with its whole header).
 doc	registry		add	Adds a codec library explicitly (a crate's `KOMPOZ_CODECS`): where the program has no linked section (a static library handed to another linker, a target with none of the object formats), or a test's. One of a name already there is left out. Any thread.
 doc	video	StreamLayout	bit_depth	8, 10 or 12.
 doc	sound	PcmFormat	bytes	The bytes one sample takes.
@@ -17,7 +21,7 @@ doc	sound		conceal	A lost packet of `frames` sample frames, concealed into `out`
 doc	sound		decode	One packet (or, of a decoder of a stream's bytes, a piece of them): its samples appended to `out`; the number of sample frames.
 doc	video		decode	Decodes a coded frame shown at `ptsUs`; the frames it gives (none, one; a decoder on threads gives them a few frames later, each with its own coded frame's time) appended to `out`.
 doc			decoder_threads	How many threads a decoder of `threads` runs (0: chosen from the machine): what the codec libraries of decoders on threads (AV1's, VP9's) use.
-doc	sound	SoundCodec	decodes	Whether the program decodes it: PCM always (the engine's own), the others where a codec library of theirs is linked or added (`kompoz-media-codec-opus`, `-vorbis`, `-flac`, `-mp3`; `decodesSound`).
+doc	sound	SoundCodec	decodes	Whether the program decodes it: PCM always (the engine's own), the others where a codec library of theirs is linked or added (`kompoz-media-codec-opus`, `-vorbis`, `-flac`, `-mp3`, `-alac`, `-wavpack`, `-ape`, `-dsd`; `decodesSound`).
 doc	video	VideoCodec	decodes	Whether the program decodes it: whether a codec library of it is linked or added (`kompoz-media-codec-av1` for AV1, `-vpx` for VP8 and VP9, `-theora` for Theora; `decodesVideo`).
 doc	registry		decodes_sound	Whether a codec library of the program decodes a sound codec (PCM is the engine's own: none does).
 doc	registry		decodes_video	Whether a codec library of the program decodes a video codec.
@@ -45,7 +49,7 @@ doc	video		reset	Forgets the stream so far (a seek): the next coded frame given 
 doc	video	StreamLayout	rgb	G, B, R planes (VP9's sRGB colour space, AV1's identity matrix), not Y'CbCr.
 doc	registry	CodecLibrary	sound	Whether it decodes a sound codec.
 doc	registry		sound_decoder	A decoder of a sound stream (`CodecLibrary.soundDecoder`'s) by the first library of its codec.
-doc	registry	CodecLibrary	sound_decoder	A decoder of a sound stream of one of its codecs: `config` its configuration (Opus: `OpusHead`; Vorbis: its three headers Xiph-laced; FLAC: `fLaC` and its metadata blocks; MPEG audio: nothing), `rate` and `channels` as the container says.
+doc	registry	CodecLibrary	sound_decoder	A decoder of a sound stream of one of its codecs: `config` its configuration (Opus: `OpusHead`; Vorbis: its three headers Xiph-laced; FLAC: `fLaC` and its metadata blocks; MPEG audio: nothing; (stage 21) ALAC: its magic cookie; WavPack and DSD: nothing; Monkey's Audio: the file's descriptor and header, from its `MAC`), `rate` and `channels` as the container says (DSD's rate the bits', each channel's).
 doc	registry		sound_stream	A decoder of a sound stream's bytes as they come (`CodecLibrary.soundStream`'s); none where its codec's library has none (or no library has its codec).
 doc	registry	CodecLibrary	sound_stream	A decoder of a sound stream's bytes as a platform hands them over, not one frame a packet (Windows' FLAC and MP3 sources); none for a codec whose packets are always framed (its `soundDecoder` serves).
 doc	registry		stream_headers	A video stream's layout and colours from its headers, by a library of its codec (none: none reads them).

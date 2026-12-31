@@ -427,6 +427,30 @@ fn dsd_plays_as_pcm() {
     }
 }
 
+/// (stage 21) The containers the players hand to KompozR's own engine are told by their first bytes as the demuxer
+/// reads them, or by their extension.
+#[test]
+fn sound_containers_are_told_by_their_head() {
+    use super::super::demux::{Container, sound_container};
+    for (path, _) in files() {
+        let bytes = std::fs::read(&path).unwrap();
+        let container = VideoDemuxer::open_file(&path).unwrap().info().container;
+        let extension = path.extension().unwrap().to_string_lossy().into_owned();
+        let told = sound_container(&bytes[..16], "");
+        if matches!(container, Container::Aiff | Container::Caf | Container::WavPack | Container::Ape) {
+            assert_eq!(told, Some(container), "{}", path.display());
+            assert_eq!(sound_container(&[], &extension), Some(container), "{}", path.display());
+        } else {
+            assert_eq!(told, None, "{}", path.display());
+        }
+    }
+    assert_eq!(sound_container(b"ID3\x04\0\0\0\0\0\x10..........", "APE"), Some(Container::Ape));
+    assert_eq!(sound_container(b"ID3\x04\0\0\0\0\0\x10..........", "wv"), None);
+    assert_eq!(sound_container(b"DSD \x1c\0\0\0\0\0\0\0........", ""), Some(Container::Dsf));
+    assert_eq!(sound_container(b"FRM8\0\0\0\0\0\0\0\0DSD ", ""), Some(Container::Dff));
+    assert_eq!(sound_container(b"", "mp3"), None);
+}
+
 /// (stage 21) The new sound files' readers on damaged files: cut anywhere, bytes changed anywhere — read to their
 /// end, sought, decoded — never panic and never run on (a reader that finds nothing it can read ends).
 #[test]

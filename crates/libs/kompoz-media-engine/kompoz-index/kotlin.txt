@@ -13,8 +13,10 @@ item	Aac	Aac	Variant	sound::frames	Coding		None	Coding
 item	Ac3	Ac3	Variant	mp4	Codec		None	Codec	REACHABLE
 param	config	config	Vec<u8>	none		0
 item	Ac3	Ac3	Variant	sound::frames	Coding		None	Coding	
+item	Aiff	Aiff	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Android	Android	Variant	engine	NativeVideoSurface		None	NativeVideoSurface	REACHABLE
 param	surface	surface	usize	none		0
+item	Ape	Ape	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	AppKit	AppKit	Variant	engine	NativeVideoSurface		None	NativeVideoSurface	REACHABLE
 param	layer	layer	usize	none		0
 item	Audio	Audio	Variant	sound::ts	Kind		None	Kind	
@@ -38,6 +40,7 @@ item	COMPLETED	COMPLETED	Variant	downloads	DownloadState		None	DownloadState	REA
 item	CacheConfig	CacheConfig	Function	types			None	CacheConfig	NAMED
 param	enabled	enabled	bool	rust	false	0
 param	max_cache_size_bytes	maxCacheSizeBytes	i64	rust	100*1024*1024	0
+item	Caf	Caf	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Cleared	Cleared	Variant	engine	OutputChange		None	OutputChange	REACHABLE
 item	ClockedEngine	new	Function	clocked	ClockedEngine		None	Rc<ClockedEngine>	REACHABLE
 item	Codec	Codec	Variant	engine	SessionErrorKind		None	SessionErrorKind	REACHABLE
@@ -54,6 +57,7 @@ item	DEBUG	DEBUG	Variant	util	MediaPlayerLoggingLevel		None	MediaPlayerLoggingLe
 item	DEFAULT_FRAGMENT_DURATION_US	DEFAULT_FRAGMENT_DURATION_US	Constant	fragmented_mp4	FragmentedMp4Muxer		None	i64	REACHABLE
 item	DOWNLOADING	DOWNLOADING	Variant	downloads	DownloadState		None	DownloadState	REACHABLE
 item	DTS_EXPRESS	DTS_EXPRESS	Value	sound			None	&str	REACHABLE
+item	Dff	Dff	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	DirectComposition	DirectComposition	Variant	engine	NativeVideoSurface		None	NativeVideoSurface	REACHABLE
 param	device	device	usize	none		0
 param	visual	visual	usize	none		0
@@ -63,6 +67,7 @@ item	DoNotMix	DoNotMix	Variant	types	InterruptionMode		None	InterruptionMode
 item	DolbyVision	DolbyVision	Variant	probe	DynamicRange		None	DynamicRange	REACHABLE
 param	profile	profile	i32	none		0
 param	compatibility_id	compatibilityId	i32	none		0
+item	Dsf	Dsf	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Dts	Dts	Variant	sound::frames	Coding		None	Coding	
 item	DuckOthers	DuckOthers	Variant	types	InterruptionMode		None	InterruptionMode	
 item	EQUALIZER_Q	EQUALIZER_Q	Value	audio			None	f64	REACHABLE
@@ -359,6 +364,7 @@ param	1	1	i32	none		0
 item	WARN	WARN	Variant	util	MediaPlayerLoggingLevel		None	MediaPlayerLoggingLevel	
 item	WallClock	new	Function	software_video::presenter	WallClock		None	WallClock	
 item	Wav	Wav	Variant	software_video::demux	Container		None	Container	REACHABLE
+item	WavPack	WavPack	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Wayland	Wayland	Variant	engine	NativeVideoSurface		None	NativeVideoSurface	REACHABLE
 param	display	display	usize	none		0
 param	surface	surface	usize	none		0
@@ -1747,6 +1753,9 @@ param	input	input	&mut Input	none		0
 item	sound	sound	Function	probe::mp4			None	Option<Vec<SoundTrack>>	
 param	input	input	&mut Input	none		0
 field	sound	sound	software_video::demux	Demuxed	Vec<SoundStream>
+item	soundContainer	sound_container	Function	software_video::demux			None	Option<Container>	REACHABLE
+param	head	head	&[u8]	none		0
+param	extension	extension	&str	none		0
 item	soundDeviceOpener	sound_device_opener	Function	software_video::sound::output			None	Option<Arc<dyn Fn(SoundFormat, Arc<SoundFeed>) -> Result<Box<dyn SoundDevice>, String> + Send + Sync>>	REACHABLE
 item	soundMime	sound_mime	Method	software_video::demux	Container		Value	&'static str	REACHABLE
 param	webm	webm	bool	none		0
@@ -2800,6 +2809,7 @@ package	skipsSilence
 package	sliderPos
 package	solidFrameDecoder
 package	sound
+package	soundContainer
 package	soundDeviceOpener
 package	soundMime
 package	speed
@@ -3113,6 +3123,7 @@ outside	set_platform_playback_engine_factory	engine
 outside	set_playback_engine_factory	engine
 outside	set_sound_device_opener	software_video::sound::output
 outside	solid_frame_decoder	test_engine
+outside	sound_container	software_video::demux
 outside	sound_device_opener	software_video::sound::output
 outside	stored_uri	downloads
 outside	stream_color	software_video

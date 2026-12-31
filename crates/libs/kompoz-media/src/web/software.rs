@@ -190,12 +190,22 @@ pub(crate) fn element_types(container: Container, webm: bool, codec: VideoCodec,
         Container::Mp4 => vec![with("video/mp4")],
         Container::Ogg => vec![with("video/ogg")],
         // (sound-only containers: no video to ask about)
-        Container::Ivf | Container::Flac | Container::Mpa | Container::Wav => Vec::new(),
+        Container::Ivf
+        | Container::Flac
+        | Container::Mpa
+        | Container::Wav
+        | Container::Aiff
+        | Container::Caf
+        | Container::WavPack
+        | Container::Ape
+        | Container::Dsf
+        | Container::Dff => Vec::new(),
     }
 }
 
 /// (stage 18) The types an element of the page's is asked about (`canPlayType`) for a sound of `codec` in `container`
-/// (the file's sound alone): any it plays, it plays the sound. None: no browser plays that container (IVF).
+/// (the file's sound alone): any it plays, it plays the sound. None: no browser plays that container (IVF; (stage 21)
+/// WavPack's, Monkey's Audio's, DSF, DSDIFF: KompozR's own engine plays them).
 pub(crate) fn sound_types(container: Container, webm: bool, codec: SoundCodec) -> Vec<String> {
     let name = match codec {
         SoundCodec::Opus => "opus",
@@ -203,6 +213,10 @@ pub(crate) fn sound_types(container: Container, webm: bool, codec: SoundCodec) -
         SoundCodec::Flac => "flac",
         SoundCodec::Mpeg { .. } => "mp3",
         SoundCodec::Pcm(_) => "1",
+        SoundCodec::Alac => "alac",
+        SoundCodec::WavPack => "wavpack",
+        SoundCodec::Ape => "ape",
+        SoundCodec::Dsd => "dsd",
     };
     let with = |mime: &str, codecs: &str| format!("{mime}; codecs=\"{codecs}\"");
     match container {
@@ -220,7 +234,10 @@ pub(crate) fn sound_types(container: Container, webm: bool, codec: SoundCodec) -
         Container::Flac => vec!["audio/flac".into()],
         Container::Mpa => vec!["audio/mpeg".into()],
         Container::Wav => vec![with("audio/wav", name)],
-        Container::Ivf => Vec::new(),
+        // (stage 21: Safari's; AIFF's PCM, CAF's PCM or ALAC)
+        Container::Aiff => vec!["audio/aiff".into()],
+        Container::Caf => vec![with("audio/x-caf", name)],
+        Container::Ivf | Container::WavPack | Container::Ape | Container::Dsf | Container::Dff => Vec::new(),
     }
 }
 
