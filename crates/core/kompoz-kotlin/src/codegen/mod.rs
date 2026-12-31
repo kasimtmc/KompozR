@@ -301,6 +301,7 @@ pub fn generate(
                     let mut f = crate::parser::parse(&tokens, &mut d);
                     crate::refine::state_collections(&mut f);
                     crate::refine::inherited_sams(&mut f);
+                    crate::refine::nested_names(&mut f);
                     f
                 })
                 .collect()
@@ -526,6 +527,10 @@ pub(crate) struct Gen<'a, 'd> {
     pub ranges: Vec<Loc>,
     /// The declaration being written (where its parameters can be named).
     pub decl_range: Option<Loc>,
+    /// (updater) The scopes of the user's class being written, where its one-segment names are looked up first
+    /// (`Gen::enter_class_scope`): Kotlin's qualified names of it, of its supertypes, then of the classes around it,
+    /// innermost first. Empty outside a class.
+    pub class_scope: Vec<String>,
     /// The name of the call being resolved (`f` of `f(x)`, `g` of `a.g()`): where what it calls is recorded.
     pub callee_loc: Option<Loc>,
     /// (stage 14 WPB) What functions and control flow need: jumps out of closures, the composable calls written,
@@ -580,6 +585,7 @@ impl<'a, 'd> Gen<'a, 'd> {
             quiet_depth: 0,
             ranges: Vec::new(),
             decl_range: None,
+            class_scope: Vec::new(),
             callee_loc: None,
             control: Default::default(),
             outer_generics: Vec::new(),
@@ -642,8 +648,13 @@ impl<'a, 'd> Gen<'a, 'd> {
     /// (stage 20) An API type the prelude doesn't bring into scope by its path (`::kompoz::ui::platform::
     /// ClipboardManager`), Kotlin naming it bare as Compose code does: `krate`'s, or the one crate's of the name (none:
     /// the prelude has it, the file declares or binds the name, or several crates have it outside the prelude).
+    /// ((updater) a nested class's own name hides it only where Kotlin's scopes see that class, `type_user_class`;
+    /// one the file imports by name is the import's at the file's level though a scope inside binds the name too —
+    /// what binds it there is read before this, a nested class `Bookcase.Entry` in its class beside `import
+    /// dev.kompozr.archive.Entry`)
     pub(crate) fn outside_path(&self, name: &str, krate: Option<&str>, span: Span) -> Option<TokenStream> {
-        if self.file.bound.contains(name) || self.user_class(name).is_some() {
+        let imported = self.file.crate_imports.contains_key(name) || self.file.outside_imports.contains_key(name);
+        if (self.file.bound.contains(name) && !imported) || self.type_user_class(name).is_some() {
             return None;
         }
         let imports = Imports { crates: &self.file.crate_imports, outside: &self.file.outside_imports };

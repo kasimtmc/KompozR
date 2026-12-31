@@ -28,7 +28,15 @@ impl Gen<'_, '_> {
         out
     }
 
+    /// A class-like declaration written, its names read in its scope (`class_scope`).
     pub(super) fn write_class(&mut self, d: &ClassDecl) -> TokenStream {
+        let outer = self.enter_class_scope(d);
+        let out = self.write_class_in(d);
+        self.class_scope = outer;
+        out
+    }
+
+    fn write_class_in(&mut self, d: &ClassDecl) -> TokenStream {
         use hierarchy::Inherit;
         // ((stage 16) an `expect` class or object: its `actual` one is the class, elsewhere — nothing written)
         let modifiers = match &d.ast {

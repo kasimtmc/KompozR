@@ -157,6 +157,7 @@ pub fn translate(text: &str, base: Pos, spans: &dyn SpanMap, opts: &Options) -> 
     let mut file = parser::parse(&tokens, &mut diags);
     refine::state_collections(&mut file);
     refine::inherited_sams(&mut file);
+    refine::nested_names(&mut file);
     let cx = codegen::Context {
         spans,
         paths: &opts.paths,

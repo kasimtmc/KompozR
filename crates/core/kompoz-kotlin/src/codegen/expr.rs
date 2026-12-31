@@ -1988,7 +1988,7 @@ impl Gen<'_, '_> {
                     );
                     let t = if standard {
                         let written = Type {
-                            kind: TypeKind::Named(vec![TypeSegment { name: n.clone(), args: Vec::new() }]),
+                            kind: TypeKind::Named(vec![TypeSegment::new(n.clone(), Vec::new())]),
                             nullable: false,
                             annotations: Vec::new(),
                             loc: n.loc,

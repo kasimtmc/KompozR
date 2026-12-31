@@ -402,7 +402,7 @@ impl Parser<'_, '_> {
             loop {
                 let id = self.ident(if segments.is_empty() { "a name" } else { "a name after `.`" })?;
                 let args = if self.is_op("<") { self.with_newlines(false, |p| p.type_args())? } else { Vec::new() };
-                segments.push(TypeSegment { name: id, args });
+                segments.push(TypeSegment::new(id, args));
                 // (a `.` and a name the receiver goes on after; the last name is the declaration's)
                 if self.is_op(".") && is_name(self.peek(1)) && self.continues_receiver(2) {
                     self.take();
@@ -1076,7 +1076,7 @@ impl Parser<'_, '_> {
             } else {
                 Vec::new()
             };
-            segments.push(TypeSegment { name, args });
+            segments.push(TypeSegment::new(name, args));
             if self.is_op(".") && !self.nl_before() && is_name(self.peek(1)) {
                 self.take();
                 continue;

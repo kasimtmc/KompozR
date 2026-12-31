@@ -74,6 +74,15 @@ pub(crate) enum RefKind {
     Function,
 }
 
+/// (updater) The user's nested class a one-segment type names where it is written, by Kotlin's scopes
+/// ([`TypeSegment::nested`]): its qualified name, which the generator reads in place of the name as written.
+pub(crate) fn one_segment_name(segs: &[TypeSegment]) -> Option<&str> {
+    match segs {
+        [s] => s.nested.as_deref(),
+        _ => None,
+    }
+}
+
 /// (stage 17 K11) Kotlin's reflection type of a callable reference's value — `KProperty0<V>`, `KProperty1<T, V>`,
 /// `KMutableProperty1<T, V>`, `KFunction2<T, A, R>` —: what it names, and its parameter count (receivers and
 /// parameters before the last type argument).
@@ -130,9 +139,7 @@ impl Gen<'_, '_> {
         let base = match &t.kind {
             TypeKind::Named(segs)
                 if segs.len() > 1
-                    && let Some(rust) = crate::index::rust_type(
-                        &segs.iter().map(|s| s.name.name.as_str()).collect::<Vec<_>>().join("."),
-                    ) =>
+                    && let Some(rust) = crate::index::rust_type(&scoped_path(segs)) =>
             {
                 // ((stage 16 K5) of its type arguments: a user's generic nested or inner class, `Outer.Inner<Animal>`)
                 let args = segs
@@ -160,7 +167,8 @@ impl Gen<'_, '_> {
                     })
                     .collect();
                 let first = || args.first().cloned().unwrap_or(Ty::Unknown);
-                match last.name.name.as_str() {
+                // ((updater) a nested class's own name where it is written: that class, `Catalog.Entry`)
+                match one_segment_name(segs).unwrap_or(&last.name.name) {
                     "Int" => Ty::Int,
                     "Long" => Ty::Long,
                     "Float" => Ty::Float,
@@ -347,7 +355,9 @@ impl Gen<'_, '_> {
     pub(crate) fn lent_scope(&self, t: &Type) -> bool {
         match &t.kind {
             TypeKind::Named(segs) => {
-                segs.len() == 1 && segs[0].args.is_empty() && self.lent_scope_name(&segs[0].name.name)
+                segs.len() == 1
+                    && segs[0].args.is_empty()
+                    && self.lent_scope_name(one_segment_name(segs).unwrap_or(&segs[0].name.name))
             }
             _ => false,
         }
@@ -380,7 +390,7 @@ impl Gen<'_, '_> {
                 segs.len() == 1
                     && segs[0].args.is_empty()
                     && lent_mut_type(&segs[0].name.name)
-                    && self.user_class(&segs[0].name.name).is_none()
+                    && self.user_class(one_segment_name(segs).unwrap_or(&segs[0].name.name)).is_none()
             }
             _ => false,
         }
@@ -390,7 +400,7 @@ impl Gen<'_, '_> {
         let span = self.span(loc);
         if segs.len() > 1 && !segs[..segs.len() - 1].iter().all(|s| s.name.name.starts_with(char::is_lowercase)) {
             // (a nested type Rust names otherwise, by its doc line: `Arrangement.Vertical` → `VerticalArrangement`)
-            let kotlin = segs.iter().map(|s| s.name.name.as_str()).collect::<Vec<_>>().join(".");
+            let kotlin = scoped_path(segs);
             // ((stage 16) Kotlin's map entry: what a read-only map's iteration gives, `(K, V)` (its `key`/`value` the
             // kt shims'); (K4) a mutable map's `kt::MutableEntry<K, V>`)
             if matches!(kotlin.as_str(), "Map.Entry" | "MutableMap.MutableEntry")
@@ -488,7 +498,8 @@ impl Gen<'_, '_> {
         }
         let a = |k: usize| args.get(k).cloned().unwrap_or_else(|| quote_spanned!(span=> _));
         let kt = self.kt(span);
-        let name = last.name.name.as_str();
+        // ((updater) a nested class's own name where it is written: that class, `Catalog.Entry`)
+        let name = one_segment_name(segs).unwrap_or(&last.name.name);
         // (the UI's drawing objects, by their paths: the prelude has their module, not their names; a user's class of
         // one of their names is its own)
         if let Some((_, lifetimes)) = LENT_MUT_TYPES.iter().find(|(n, _)| *n == name)

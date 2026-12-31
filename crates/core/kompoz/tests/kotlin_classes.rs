@@ -1,7 +1,7 @@
 //! (stage 14 WP0) Kotlin-syntax tests of classes (`data_classes`, `objects_with_members`, `companion_objects`,
-//! `type_aliases`, `nested_declarations`, `objects_and_spans`, and `kotlin_in_cpp_namespaces`: Kotlin in Rust modules):
-//! Kotlin through `kompoz!` and `kompoz_file!`, the lines it prints checked. Kotlin's declarations of another block or
-//! file of the crate are seen as a package's (the module table), the classes Rust calls as Rust types.
+//! `type_aliases`, `nested_declarations`, `nested_scopes`, `objects_and_spans`, and `kotlin_in_cpp_namespaces`: Kotlin
+//! in Rust modules): Kotlin through `kompoz!` and `kompoz_file!`, the lines it prints checked. Kotlin's declarations of
+//! another block or file of the crate are seen as a package's (the module table), the classes Rust calls as Rust types.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -216,6 +216,72 @@ fn nested_declarations() {
         .assert_text_equals(&["iç 1 2 Entry(title=d, kind=FILM) 5 2 false 2"]);
 }
 
+// ---- nested_scopes -----------------------------------------------------------------------------------------------
+
+kompoz! {
+    import dev.kompozr.archive.Entry
+
+    // (updater) A nested class's own name hides a library's type of that name (kompoz-archive's `Entry`, imported
+    // here) in its outer class and what that holds, by Kotlin's scopes — an interface's members, a nested class's, a
+    // function's signature, a property's type —, as written there: an object expression's overrides and a subclass
+    // outside read them so. Another class's nested `Entry` is its own inside it; outside both, `Entry` is the
+    // library's.
+    class Bookcase {
+        data class Entry(val title: String)
+        interface Picker {
+            fun pick(e: Entry): Boolean
+            val first: Entry
+        }
+        class Row(val entries: List<Entry>) {
+            fun top(): Entry = entries[0]
+            var last: Entry? = null
+        }
+        val sample: Entry = Entry("örnek")
+        fun named(e: Entry): String = e.title
+        fun row() = Row(listOf(sample, Entry("ikinci")))
+    }
+
+    class Depot {
+        data class Entry(val count: Int)
+        interface Maker {
+            fun make(n: Int): Entry = Entry(n)
+        }
+    }
+
+    class Picky : Bookcase.Picker {
+        override fun pick(e: Bookcase.Entry) = e.title.length >= 5
+        override val first = Bookcase.Entry("ilk")
+    }
+
+    class Factory : Depot.Maker
+
+    fun archiveEntryPath(e: Entry): String = e.path
+
+    @Kompozable
+    fun NestedScopes() {
+        val bookcase = remember { Bookcase() }
+        val row = bookcase.row()
+        row.last = Bookcase.Entry("son")
+        val any = object : Bookcase.Picker {
+            override fun pick(e: Bookcase.Entry) = true
+            override val first = Bookcase.Entry("bir")
+        }
+        Text("kapsam " + bookcase.named(bookcase.sample) + " " + row.top().title + " " + row.last?.title + " " +
+            any.pick(bookcase.sample) + " " + any.first.title + " " + Picky().pick(bookcase.sample) + " " +
+            Picky().first.title + " " + Factory().make(3).count)
+    }
+}
+
+fn nested_scopes() {
+    // (the library's type where no nested class hides it)
+    let path: fn(kompoz::archive::Entry) -> String = archive_entry_path;
+    let _ = path;
+    let rule = KompozTestRule::new(NestedScopes);
+    rule.wait_for_idle();
+    rule.on_node_with(kompoz::test::has_text("kapsam", true, false), false)
+        .assert_text_equals(&["kapsam örnek örnek son true bir true ilk 3"]);
+}
+
 // ---- objects_and_spans -------------------------------------------------------------------------------------------
 
 kompoz! {
@@ -356,6 +422,7 @@ fn main() {
         ("companion_objects", companion_objects),
         ("type_aliases", type_aliases),
         ("nested_declarations", nested_declarations),
+        ("nested_scopes", nested_scopes),
         ("objects_and_spans", objects_and_spans),
         ("kotlin_in_cpp_namespaces", kotlin_in_cpp_namespaces),
     ]);

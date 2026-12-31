@@ -157,6 +157,19 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Breaking: the export's `FrameRenderer::render` takes a `Picture` (its layers, the composition's effects) instead
   of one frame; `GpuFrames::render_frame` draws one frame as `render` did.
 
+### The Kotlin syntax: nested classes' names by Kotlin's scopes (stage 20, updater ktscope)
+
+- A nested class's own name hides every other type of that name in its outer class and in what that holds, as
+  Kotlin's scopes order them (a type parameter, then the class's nested classes and its supertypes', then each outer
+  class's, before the file's top level and every import): `interface Filter { fun keep(e: Entry): Boolean }` in
+  `class Catalog { data class Entry(…) }` takes a `Catalog.Entry` though kompoz-archive's index has an `Entry`.
+  The names of signatures are bound where they are written, so an object expression's override and a subclass
+  elsewhere in the file read them the same (`object : Catalog.Filter { override fun keep(e: Catalog.Entry) … }`
+  no longer met the library's `Entry` in the interface's signature and failed to compile). The innermost class's
+  nested name is the one taken: two classes nesting an `Entry` each see their own, in types and in calls
+  (`Entry(n)`), no longer whichever was declared first. Outside its classes `Entry` stays the imported library's.
+  kompoz-kotlin's `ast::TypeSegment` has the nested class a name is bound to (`nested`, `TypeSegment::new`).
+
 ### `cargo xtask tool install` offline (stage 20, updater toolinst)
 
 - `cargo xtask tool install | test` take the pinned kompoz tool from a local clone of its repository with no

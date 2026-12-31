@@ -1,0 +1,51 @@
+// (updater) Nested classes' names by Kotlin's scopes: a nested class's own name hides a library's type of that name
+// (kompoz-archive's `Entry`, imported) in its outer class and what that holds, read where it is written (an object
+// expression's overrides, a subclass outside); another class's nested `Entry` is its own in it; outside both, the
+// library's.
+
+import dev.kompozr.archive.Entry
+
+class Bookcase {
+    data class Entry(val title: String)
+    interface Picker {
+        fun pick(e: Entry): Boolean
+        val first: Entry
+    }
+    class Row(val entries: List<Entry>) {
+        fun top(): Entry = entries[0]
+        var last: Entry? = null
+    }
+    val sample: Entry = Entry("örnek")
+    fun named(e: Entry): String = e.title
+    fun row() = Row(listOf(sample, Entry("ikinci")))
+}
+
+class Depot {
+    data class Entry(val count: Int)
+    interface Maker {
+        fun make(n: Int): Entry = Entry(n)
+    }
+}
+
+class Picky : Bookcase.Picker {
+    override fun pick(e: Bookcase.Entry) = e.title.length >= 5
+    override val first = Bookcase.Entry("ilk")
+}
+
+class Factory : Depot.Maker
+
+fun archiveEntryPath(e: Entry): String = e.path
+
+@Kompozable
+fun NestedScopes() {
+    val bookcase = remember { Bookcase() }
+    val row = bookcase.row()
+    row.last = Bookcase.Entry("son")
+    val any = object : Bookcase.Picker {
+        override fun pick(e: Bookcase.Entry) = true
+        override val first = Bookcase.Entry("bir")
+    }
+    Text("kapsam " + bookcase.named(bookcase.sample) + " " + row.top().title + " " + row.last?.title + " " +
+        any.pick(bookcase.sample) + " " + any.first.title + " " + Picky().pick(bookcase.sample) + " " +
+        Picky().first.title + " " + Factory().make(3).count)
+}
