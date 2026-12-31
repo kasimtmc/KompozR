@@ -9,26 +9,26 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [lints]
 workspace = true
 
 [dependencies]
 # (a file's type: the icon of its MIME type)
-kompoz-mime = { path = "../kompoz-mime", version = "0.6.0" }
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.1" }
 # (an icon theme's properties in Kotlin's syntax)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 # Linux: the desktop's types (the shared MIME database: a type's parents), its settings (the portal's GSettings over
 # D-Bus, the X11 platform's XSETTINGS).
 [target.'cfg(target_os = "linux")'.dependencies]
-kompoz-mime = { path = "../kompoz-mime", version = "0.6.0", features = ["shared-mime-info"] }
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.1", features = ["shared-mime-info"] }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 
 # Windows: the shell's icon of a file or a type (SHGetFileInfo, its system image lists), drawn in pixels.
 [target.'cfg(windows)'.dependencies]
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
 features = [

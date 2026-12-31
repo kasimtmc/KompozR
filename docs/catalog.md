@@ -10,71 +10,71 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 
 | Feature | Version | Crates | Rust | Kotlin | Turns on |
 |---|---|---|---|---|---|
-| [`test`](#test) | 0.6.0 | `kompoz-test` | `kompoz::test` | `dev.kompozr.test` |  |
-| [`material3`](#material3) | 0.6.0 | `kompoz-material3`, `kompoz-material3-ripple` | `kompoz::material3`, `kompoz::material3_ripple` | `dev.kompozr.material3`, `dev.kompozr.material3.ripple` | `material-ripple` |
-| [`material-ripple`](#material-ripple) | 0.6.0 | `kompoz-material-ripple` | `kompoz::material_ripple` | `dev.kompozr.material.ripple` |  |
-| [`icons`](#icons) | 0.6.0 | `kompoz-material-icons-core`, `kompoz-material-icons-extended` | `kompoz::material_icons_core`, `kompoz::material_icons_extended` | `dev.kompozr.material.icons.core`, `dev.kompozr.material.icons.extended` |  |
-| [`material3-adaptive`](#material3-adaptive) | 0.6.0 | `kompoz-material3-adaptive`, `kompoz-material3-adaptive-navigation-suite` | `kompoz::material3_adaptive`, `kompoz::material3_adaptive_navigation_suite` | `dev.kompozr.material3.adaptive`, `dev.kompozr.material3.adaptive.navigation.suite` | `material3` |
-| [`navigation`](#navigation) | 0.6.0 | `kompoz-navigation` | `kompoz::navigation` | `dev.kompozr.navigation` |  |
-| [`navigation3`](#navigation3) | 0.6.0 | `kompoz-navigation3` | `kompoz::navigation3` | `dev.kompozr.navigation3` |  |
-| [`resources`](#resources) | 0.6.0 | `kompoz-resources`, `kompoz-animation-graphics` | `kompoz::resources`, `kompoz::animation_graphics` | `dev.kompozr.resources`, `dev.kompozr.animation.graphics` |  |
-| [`coil`](#coil) | 0.6.0 | `kompoz-coil` | `kompoz::coil` | `dev.kompozr.coil` |  |
-| [`vico`](#vico) | 0.6.0 | `kompoz-vico` | `kompoz::vico` | `dev.kompozr.vico` | `material3` |
-| [`markdown`](#markdown) | 0.6.0 | `kompoz-markdown` | `kompoz::markdown` | `dev.kompozr.markdown` | `coil`, `material3` |
-| [`richtext`](#richtext) | 0.6.0 | `kompoz-richtext` | `kompoz::richtext` | `dev.kompozr.richtext` | `markdown`, `material3` |
-| [`chiptextfield`](#chiptextfield) | 0.6.0 | `kompoz-chiptextfield` | `kompoz::chiptextfield` | `dev.kompozr.chiptextfield` | `material3`, `icons` |
-| [`placeholder`](#placeholder) | 0.6.0 | `kompoz-placeholder` | `kompoz::placeholder` | `dev.kompozr.placeholder` | `material3` |
-| [`shimmer`](#shimmer) | 0.6.0 | `kompoz-shimmer` | `kompoz::shimmer` | `dev.kompozr.shimmer` |  |
-| [`sonner`](#sonner) | 0.6.0 | `kompoz-sonner` | `kompoz::sonner` | `dev.kompozr.sonner` | `material3`, `icons` |
-| [`unstyled`](#unstyled) | 0.6.0 | `kompoz-unstyled` | `kompoz::unstyled` | `dev.kompozr.unstyled` |  |
-| [`reorderable`](#reorderable) | 0.6.0 | `kompoz-reorderable` | `kompoz::reorderable` | `dev.kompozr.reorderable` |  |
-| [`splitpane`](#splitpane) | 0.6.0 | `kompoz-splitpane` | `kompoz::splitpane` | `dev.kompozr.splitpane` | `material3` |
-| [`jewel`](#jewel) | 0.6.0 | `kompoz-jewel` | `kompoz::jewel` | `dev.kompozr.jewel` | `material3`, `icons` |
-| [`datatable`](#datatable) | 0.6.0 | `kompoz-datatable` | `kompoz::datatable` | `dev.kompozr.datatable` | `material3`, `icons` |
-| [`zoomable`](#zoomable) | 0.6.0 | `kompoz-zoomable` | `kompoz::zoomable` | `dev.kompozr.zoomable` |  |
-| [`ratingbar`](#ratingbar) | 0.6.0 | `kompoz-ratingbar` | `kompoz::ratingbar` | `dev.kompozr.ratingbar` |  |
-| [`kotstep`](#kotstep) | 0.6.0 | `kompoz-kotstep` | `kompoz::kotstep` | `dev.kompozr.kotstep` | `material3`, `icons` |
-| [`fluent`](#fluent) | 0.6.0 | `kompoz-fluent` | `kompoz::fluent` | `dev.kompozr.fluent` | `material3`, `icons` |
-| [`colorpicker`](#colorpicker) | 0.6.0 | `kompoz-colorpicker` | `kompoz::colorpicker` | `dev.kompozr.colorpicker` |  |
-| [`qr`](#qr) | 0.6.0 | `kompoz-qr` | `kompoz::qr` | `dev.kompozr.qr` | `camera`, `material3`, `icons` |
-| [`scaling`](#scaling) | 0.6.0 | `kompoz-scaling` | `kompoz::scaling` | `dev.kompozr.scaling` | `material3`, `material3-adaptive`, `icons` |
-| [`motion`](#motion) | 0.6.0 | `kompoz-motion` | `kompoz::motion` | `dev.kompozr.motion` | `material3` |
-| [`webview`](#webview) | 0.6.0 | `kompoz-webview` | `kompoz::webview` | `dev.kompozr.webview` | `json` |
-| [`filekit`](#filekit) | 0.6.0 | `kompoz-filekit` | `kompoz::filekit` | `dev.kompozr.filekit` | `mime` |
-| [`mime`](#mime) | 0.6.0 | `kompoz-mime` | `kompoz::mime` | `dev.kompozr.mime` |  |
-| [`file-icons`](#file-icons) | 0.6.0 | `kompoz-file-icons` | `kompoz::file_icons` | `dev.kompozr.file.icons` | `mime`, `icons` |
-| [`textviewer`](#textviewer) | 0.6.0 | `kompoz-textviewer` | `kompoz::textviewer` | `dev.kompozr.textviewer` | `material3` |
-| [`pdf`](#pdf) | 0.6.0 | `kompoz-pdf` | `kompoz::pdf` | `dev.kompozr.pdf` |  |
-| [`audio-tags`](#audio-tags) | 0.6.0 | `kompoz-audio-tags` | `kompoz::audio_tags` | `dev.kompozr.audio.tags` |  |
-| [`audio-spectrum`](#audio-spectrum) | 0.6.0 | `kompoz-audio-spectrum` | `kompoz::audio_spectrum` | `dev.kompozr.audio.spectrum` | `media` |
-| [`hyphenation-patterns`](#hyphenation-patterns) | 0.6.0 | `kompoz-hyphenation-patterns` | `kompoz::hyphenation_patterns` |  |  |
-| [`preview`](#preview) | 0.6.0 | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
-| [`mpv`](#mpv) | 0.6.0 | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
-| [`video`](#video) | 0.6.0 | `kompoz-video` | `kompoz::video` | `dev.kompozr.video` |  |
-| [`media`](#media) | 0.6.0 | `kompoz-media`, `kompoz-media-engine`, `kompoz-media-codec`, `kompoz-media-player`, `kompoz-audio-player`, `kompoz-media-effect`, `kompoz-media-transformer` | `kompoz::media`, `kompoz::media_engine`, `kompoz::media_codec`, `kompoz::media_player`, `kompoz::audio_player`, `kompoz::media_effect`, `kompoz::media_transformer` | `dev.kompozr.media.engine`, `dev.kompozr.media.codec`, `dev.kompozr.media.player`, `dev.kompozr.audio.player`, `dev.kompozr.media.effect`, `dev.kompozr.media.transformer` | `video`, `audio` |
-| [`media-codecs-av1`](#media-codecs-av1) | 0.6.0 | `kompoz-media-codec-av1` | `kompoz::media_codec_av1` |  | `media` |
-| [`media-codecs-vpx`](#media-codecs-vpx) | 0.6.0 | `kompoz-media-codec-vpx` | `kompoz::media_codec_vpx` |  | `media` |
-| [`media-codecs-theora`](#media-codecs-theora) | 0.6.0 | `kompoz-media-codec-theora` | `kompoz::media_codec_theora` |  | `media` |
-| [`media-codecs-opus`](#media-codecs-opus) | 0.6.0 | `kompoz-media-codec-opus` | `kompoz::media_codec_opus` |  | `media` |
-| [`media-codecs-vorbis`](#media-codecs-vorbis) | 0.6.0 | `kompoz-media-codec-vorbis` | `kompoz::media_codec_vorbis` |  | `media` |
-| [`media-codecs-flac`](#media-codecs-flac) | 0.6.0 | `kompoz-media-codec-flac` | `kompoz::media_codec_flac` |  | `media` |
-| [`media-codecs-mp3`](#media-codecs-mp3) | 0.6.0 | `kompoz-media-codec-mp3` | `kompoz::media_codec_mp3` |  | `media` |
+| [`test`](#test) | 0.7.0 | `kompoz-test` | `kompoz::test` | `dev.kompozr.test` |  |
+| [`material3`](#material3) | 0.6.1 | `kompoz-material3`, `kompoz-material3-ripple` | `kompoz::material3`, `kompoz::material3_ripple` | `dev.kompozr.material3`, `dev.kompozr.material3.ripple` | `material-ripple` |
+| [`material-ripple`](#material-ripple) | 0.6.1 | `kompoz-material-ripple` | `kompoz::material_ripple` | `dev.kompozr.material.ripple` |  |
+| [`icons`](#icons) | 0.6.1 | `kompoz-material-icons-core`, `kompoz-material-icons-extended` | `kompoz::material_icons_core`, `kompoz::material_icons_extended` | `dev.kompozr.material.icons.core`, `dev.kompozr.material.icons.extended` |  |
+| [`material3-adaptive`](#material3-adaptive) | 0.6.1 | `kompoz-material3-adaptive`, `kompoz-material3-adaptive-navigation-suite` | `kompoz::material3_adaptive`, `kompoz::material3_adaptive_navigation_suite` | `dev.kompozr.material3.adaptive`, `dev.kompozr.material3.adaptive.navigation.suite` | `material3` |
+| [`navigation`](#navigation) | 0.6.1 | `kompoz-navigation` | `kompoz::navigation` | `dev.kompozr.navigation` |  |
+| [`navigation3`](#navigation3) | 0.6.1 | `kompoz-navigation3` | `kompoz::navigation3` | `dev.kompozr.navigation3` |  |
+| [`resources`](#resources) | 0.6.1 | `kompoz-resources`, `kompoz-animation-graphics` | `kompoz::resources`, `kompoz::animation_graphics` | `dev.kompozr.resources`, `dev.kompozr.animation.graphics` |  |
+| [`coil`](#coil) | 0.6.1 | `kompoz-coil` | `kompoz::coil` | `dev.kompozr.coil` |  |
+| [`vico`](#vico) | 0.6.1 | `kompoz-vico` | `kompoz::vico` | `dev.kompozr.vico` | `material3` |
+| [`markdown`](#markdown) | 0.6.1 | `kompoz-markdown` | `kompoz::markdown` | `dev.kompozr.markdown` | `coil`, `material3` |
+| [`richtext`](#richtext) | 0.6.1 | `kompoz-richtext` | `kompoz::richtext` | `dev.kompozr.richtext` | `markdown`, `material3` |
+| [`chiptextfield`](#chiptextfield) | 0.6.1 | `kompoz-chiptextfield` | `kompoz::chiptextfield` | `dev.kompozr.chiptextfield` | `material3`, `icons` |
+| [`placeholder`](#placeholder) | 0.6.1 | `kompoz-placeholder` | `kompoz::placeholder` | `dev.kompozr.placeholder` | `material3` |
+| [`shimmer`](#shimmer) | 0.6.1 | `kompoz-shimmer` | `kompoz::shimmer` | `dev.kompozr.shimmer` |  |
+| [`sonner`](#sonner) | 0.6.1 | `kompoz-sonner` | `kompoz::sonner` | `dev.kompozr.sonner` | `material3`, `icons` |
+| [`unstyled`](#unstyled) | 0.6.1 | `kompoz-unstyled` | `kompoz::unstyled` | `dev.kompozr.unstyled` |  |
+| [`reorderable`](#reorderable) | 0.6.1 | `kompoz-reorderable` | `kompoz::reorderable` | `dev.kompozr.reorderable` |  |
+| [`splitpane`](#splitpane) | 0.6.1 | `kompoz-splitpane` | `kompoz::splitpane` | `dev.kompozr.splitpane` | `material3` |
+| [`jewel`](#jewel) | 0.6.1 | `kompoz-jewel` | `kompoz::jewel` | `dev.kompozr.jewel` | `material3`, `icons` |
+| [`datatable`](#datatable) | 0.6.1 | `kompoz-datatable` | `kompoz::datatable` | `dev.kompozr.datatable` | `material3`, `icons` |
+| [`zoomable`](#zoomable) | 0.6.1 | `kompoz-zoomable` | `kompoz::zoomable` | `dev.kompozr.zoomable` |  |
+| [`ratingbar`](#ratingbar) | 0.6.1 | `kompoz-ratingbar` | `kompoz::ratingbar` | `dev.kompozr.ratingbar` |  |
+| [`kotstep`](#kotstep) | 0.6.1 | `kompoz-kotstep` | `kompoz::kotstep` | `dev.kompozr.kotstep` | `material3`, `icons` |
+| [`fluent`](#fluent) | 0.6.1 | `kompoz-fluent` | `kompoz::fluent` | `dev.kompozr.fluent` | `material3`, `icons` |
+| [`colorpicker`](#colorpicker) | 0.6.1 | `kompoz-colorpicker` | `kompoz::colorpicker` | `dev.kompozr.colorpicker` |  |
+| [`qr`](#qr) | 0.6.1 | `kompoz-qr` | `kompoz::qr` | `dev.kompozr.qr` | `camera`, `material3`, `icons` |
+| [`scaling`](#scaling) | 0.6.1 | `kompoz-scaling` | `kompoz::scaling` | `dev.kompozr.scaling` | `material3`, `material3-adaptive`, `icons` |
+| [`motion`](#motion) | 0.6.1 | `kompoz-motion` | `kompoz::motion` | `dev.kompozr.motion` | `material3` |
+| [`webview`](#webview) | 0.6.1 | `kompoz-webview` | `kompoz::webview` | `dev.kompozr.webview` | `json` |
+| [`filekit`](#filekit) | 0.7.0 | `kompoz-filekit` | `kompoz::filekit` | `dev.kompozr.filekit` | `mime` |
+| [`mime`](#mime) | 0.6.1 | `kompoz-mime` | `kompoz::mime` | `dev.kompozr.mime` |  |
+| [`file-icons`](#file-icons) | 0.6.1 | `kompoz-file-icons` | `kompoz::file_icons` | `dev.kompozr.file.icons` | `mime`, `icons` |
+| [`textviewer`](#textviewer) | 0.6.1 | `kompoz-textviewer` | `kompoz::textviewer` | `dev.kompozr.textviewer` | `material3` |
+| [`pdf`](#pdf) | 0.6.1 | `kompoz-pdf` | `kompoz::pdf` | `dev.kompozr.pdf` |  |
+| [`audio-tags`](#audio-tags) | 0.7.0 | `kompoz-audio-tags` | `kompoz::audio_tags` | `dev.kompozr.audio.tags` |  |
+| [`audio-spectrum`](#audio-spectrum) | 0.7.0 | `kompoz-audio-spectrum` | `kompoz::audio_spectrum` | `dev.kompozr.audio.spectrum` | `media` |
+| [`hyphenation-patterns`](#hyphenation-patterns) | 0.6.1 | `kompoz-hyphenation-patterns` | `kompoz::hyphenation_patterns` |  |  |
+| [`preview`](#preview) | 0.6.1 | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
+| [`mpv`](#mpv) | 0.6.1 | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
+| [`video`](#video) | 0.6.1 | `kompoz-video` | `kompoz::video` | `dev.kompozr.video` |  |
+| [`media`](#media) | 0.7.0 | `kompoz-media`, `kompoz-media-engine`, `kompoz-media-codec`, `kompoz-media-player`, `kompoz-audio-player`, `kompoz-media-effect`, `kompoz-media-transformer` | `kompoz::media`, `kompoz::media_engine`, `kompoz::media_codec`, `kompoz::media_player`, `kompoz::audio_player`, `kompoz::media_effect`, `kompoz::media_transformer` | `dev.kompozr.media.engine`, `dev.kompozr.media.codec`, `dev.kompozr.media.player`, `dev.kompozr.audio.player`, `dev.kompozr.media.effect`, `dev.kompozr.media.transformer` | `video`, `audio` |
+| [`media-codecs-av1`](#media-codecs-av1) | 0.7.0 | `kompoz-media-codec-av1` | `kompoz::media_codec_av1` |  | `media` |
+| [`media-codecs-vpx`](#media-codecs-vpx) | 0.7.0 | `kompoz-media-codec-vpx` | `kompoz::media_codec_vpx` |  | `media` |
+| [`media-codecs-theora`](#media-codecs-theora) | 0.7.0 | `kompoz-media-codec-theora` | `kompoz::media_codec_theora` |  | `media` |
+| [`media-codecs-opus`](#media-codecs-opus) | 0.7.0 | `kompoz-media-codec-opus` | `kompoz::media_codec_opus` |  | `media` |
+| [`media-codecs-vorbis`](#media-codecs-vorbis) | 0.7.0 | `kompoz-media-codec-vorbis` | `kompoz::media_codec_vorbis` |  | `media` |
+| [`media-codecs-flac`](#media-codecs-flac) | 0.7.0 | `kompoz-media-codec-flac` | `kompoz::media_codec_flac` |  | `media` |
+| [`media-codecs-mp3`](#media-codecs-mp3) | 0.7.0 | `kompoz-media-codec-mp3` | `kompoz::media_codec_mp3` |  | `media` |
 | [`media-codecs-alac`](#media-codecs-alac) | 0.6.0 | `kompoz-media-codec-alac` | `kompoz::media_codec_alac` |  | `media` |
 | [`media-codecs-wavpack`](#media-codecs-wavpack) | 0.6.0 | `kompoz-media-codec-wavpack` | `kompoz::media_codec_wavpack` |  | `media` |
 | [`media-codecs-ape`](#media-codecs-ape) | 0.6.0 | `kompoz-media-codec-ape` | `kompoz::media_codec_ape` |  | `media` |
 | [`media-codecs-dsd`](#media-codecs-dsd) | 0.6.0 | `kompoz-media-codec-dsd` | `kompoz::media_codec_dsd` |  | `media` |
-| [`media-exoplayer`](#media-exoplayer) | 0.6.0 | `kompoz-media-exoplayer` | `kompoz::media_exoplayer` |  | `media` |
-| [`media-streaming`](#media-streaming) | 0.6.0 | `kompoz-media-hls`, `kompoz-media-dash`, `kompoz-media-smoothstreaming` | `kompoz::media_hls`, `kompoz::media_dash`, `kompoz::media_smoothstreaming` | `dev.kompozr.media.hls`, `dev.kompozr.media.dash`, `dev.kompozr.media.smoothstreaming` | `media`, `media-exoplayer` |
-| [`media-control`](#media-control) | 0.6.0 | `kompoz-media-control`, `kompoz-media-session` | `kompoz::media_control`, `kompoz::media_session` | `dev.kompozr.media.control`, `dev.kompozr.media.session` | `media` |
+| [`media-exoplayer`](#media-exoplayer) | 0.7.0 | `kompoz-media-exoplayer` | `kompoz::media_exoplayer` |  | `media` |
+| [`media-streaming`](#media-streaming) | 0.7.0 | `kompoz-media-hls`, `kompoz-media-dash`, `kompoz-media-smoothstreaming` | `kompoz::media_hls`, `kompoz::media_dash`, `kompoz::media_smoothstreaming` | `dev.kompozr.media.hls`, `dev.kompozr.media.dash`, `dev.kompozr.media.smoothstreaming` | `media`, `media-exoplayer` |
+| [`media-control`](#media-control) | 0.7.0 | `kompoz-media-control`, `kompoz-media-session` | `kompoz::media_control`, `kompoz::media_session` | `dev.kompozr.media.control`, `dev.kompozr.media.session` | `media` |
 | [`media-session-media3`](#media-session-media3) | 0.6.0 | `kompoz-media-session-media3` |  |  | `media-control` |
-| [`secrets`](#secrets) | 0.6.0 | `kompoz-secrets` | `kompoz::secrets` | `dev.kompozr.secrets` |  |
-| [`datastore`](#datastore) | 0.6.0 | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
-| [`json`](#json) | 0.6.0 | `kompoz-json` | `kompoz::json` | `dev.kompozr.json` |  |
+| [`secrets`](#secrets) | 0.6.1 | `kompoz-secrets` | `kompoz::secrets` | `dev.kompozr.secrets` |  |
+| [`datastore`](#datastore) | 0.6.1 | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
+| [`json`](#json) | 0.6.1 | `kompoz-json` | `kompoz::json` | `dev.kompozr.json` |  |
 | [`http`](#http) | 0.6.0 | `kompoz-http` | `kompoz::http` | `dev.kompozr.http` | `json` |
 | [`updater`](#updater) | 0.6.0 | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `installer`, `http`, `json`, `datastore`, `archive` |
-| [`folder-watch`](#folder-watch) | 0.6.0 | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
-| [`archive`](#archive) | 0.6.0 | `kompoz-archive` | `kompoz::archive` | `dev.kompozr.archive` |  |
-| [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
+| [`folder-watch`](#folder-watch) | 0.6.1 | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
+| [`archive`](#archive) | 0.7.0 | `kompoz-archive` | `kompoz::archive` | `dev.kompozr.archive` |  |
+| [`storage-volumes`](#storage-volumes) | 0.7.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`open-with`](#open-with) | 0.6.0 | `kompoz-open-with` | `kompoz::open_with` | `dev.kompozr.open.with` | `mime` |
 | [`share`](#share) | 0.6.0 | `kompoz-share` | `kompoz::share` | `dev.kompozr.share` | `mime` |
 | [`trash`](#trash) | 0.6.0 | `kompoz-trash` | `kompoz::trash` | `dev.kompozr.trash` |  |
@@ -92,25 +92,25 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`recent-files`](#recent-files) | 0.6.0 | `kompoz-recent-files` | `kompoz::recent_files` | `dev.kompozr.recent.files` | `mime` |
 | [`file-permissions`](#file-permissions) | 0.6.0 | `kompoz-file-permissions` | `kompoz::file_permissions` | `dev.kompozr.file.permissions` |  |
 | [`file-links`](#file-links) | 0.6.0 | `kompoz-file-links` | `kompoz::file_links` | `dev.kompozr.file.links` |  |
-| [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` | `intent` |
+| [`broadcast`](#broadcast) | 0.6.1 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` | `intent` |
 | [`intent`](#intent) | 0.6.0 | `kompoz-intent` | `kompoz::intent` | `dev.kompozr.intent` |  |
-| [`authentication`](#authentication) | 0.6.0 | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
-| [`haptics`](#haptics) | 0.6.0 | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
-| [`audio`](#audio) | 0.6.0 | `kompoz-audio` | `kompoz::audio` | `dev.kompozr.audio` |  |
-| [`camera`](#camera) | 0.6.0 | `kompoz-camera` | `kompoz::camera` | `dev.kompozr.camera` |  |
-| [`single-instance`](#single-instance) | 0.6.0 | `kompoz-single-instance` | `kompoz::single_instance` | `dev.kompozr.single.instance` |  |
-| [`notifications`](#notifications) | 0.6.0 | `kompoz-notifications` | `kompoz::notifications` | `dev.kompozr.notifications` |  |
-| [`tray`](#tray) | 0.6.0 | `kompoz-tray` | `kompoz::tray` | `dev.kompozr.tray` | `notifications` |
-| [`wallpaper-color-scheme`](#wallpaper-color-scheme) | 0.6.0 | `kompoz-wallpaper-color-scheme` | `kompoz::wallpaper_color_scheme` | `dev.kompozr.wallpaper.color.scheme` |  |
-| [`pip`](#pip) | 0.6.0 | `kompoz-pip` | `kompoz::pip` | `dev.kompozr.pip` |  |
-| [`gles`](#gles) | 0.6.0 | `kompoz-gpu-gles` | `kompoz::gles` |  |  |
+| [`authentication`](#authentication) | 0.6.1 | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
+| [`haptics`](#haptics) | 0.6.1 | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
+| [`audio`](#audio) | 0.7.0 | `kompoz-audio` | `kompoz::audio` | `dev.kompozr.audio` |  |
+| [`camera`](#camera) | 0.6.1 | `kompoz-camera` | `kompoz::camera` | `dev.kompozr.camera` |  |
+| [`single-instance`](#single-instance) | 0.6.1 | `kompoz-single-instance` | `kompoz::single_instance` | `dev.kompozr.single.instance` |  |
+| [`notifications`](#notifications) | 0.6.1 | `kompoz-notifications` | `kompoz::notifications` | `dev.kompozr.notifications` |  |
+| [`tray`](#tray) | 0.6.1 | `kompoz-tray` | `kompoz::tray` | `dev.kompozr.tray` | `notifications` |
+| [`wallpaper-color-scheme`](#wallpaper-color-scheme) | 0.6.1 | `kompoz-wallpaper-color-scheme` | `kompoz::wallpaper_color_scheme` | `dev.kompozr.wallpaper.color.scheme` |  |
+| [`pip`](#pip) | 0.6.1 | `kompoz-pip` | `kompoz::pip` | `dev.kompozr.pip` |  |
+| [`gles`](#gles) | 0.6.1 | `kompoz-gpu-gles` | `kompoz::gles` |  |  |
 | [`window-frame`](#window-frame) | 0.6.0 | `kompoz-window-frame` | `kompoz::window_frame` | `dev.kompozr.window.frame` |  |
 
 ## The core
 
 `kompoz` with no feature: these crates, always there (in KompozR's repository under `crates/core/`). The macros' crates have no module of the umbrella: an app uses their attributes and macros (`#[kompozable]`, `kompoz!`, `kompoz_file!`, `app_id!`) from `kompoz` and its prelude.
 
-The core's version, every crate's of it: `0.6.0`. The set's, `kompoz`'s: `0.6.0` — the release's, its tag `v<version>`; like Compose's BOM it moves with every release, by the largest step of what the release changed. A library has a version of its own (the table above, its crates' one), and the core its own, each given anew only by a release that changed it; the tested set, `crates/core/kompoz/kompoz-set.txt` (published with `kompoz`), has every package's version of the release.
+The core's version, every crate's of it: `0.7.0`. The set's, `kompoz`'s: `0.7.0` — the release's, its tag `v<version>`; like Compose's BOM it moves with every release, by the largest step of what the release changed. A library has a version of its own (the table above, its crates' one), and the core its own, each given anew only by a release that changed it; the tested set, `crates/core/kompoz/kompoz-set.txt` (published with `kompoz`), has every package's version of the release.
 
 ### kompoz-runtime
 

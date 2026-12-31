@@ -9,16 +9,16 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [lints]
 workspace = true
 
 [dependencies]
 # (its installer; the app's id; Linux's D-Bus: polkit's authority on the system bus)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 # (a helper's output's properties in Kotlin's syntax)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 [dev-dependencies]
 # (the app's policy file, as its package installs it: its action ids are the library's)

@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [package.metadata.kompoz.android]
 module = "android"
@@ -23,9 +23,9 @@ workspace = true
 
 [dependencies]
 # (its installer; the app's name, the log; Linux's D-Bus client (logind, the portal); Android's JNI)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 # (Kotlin's toString() of its enums)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 # Windows' backend: a power request (PowerCreateRequest, PowerSetRequest of PowerRequestSystemRequired), its reason
 # the one `powercfg /requests` shows.

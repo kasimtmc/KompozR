@@ -42,9 +42,9 @@ websocket = ["dep:kompoz-crypto", "dep:libc", "dep:kompoz-net-websocket"]
 [dependencies]
 # (the log, the app's identity; dlopen, poll, JNI and the process's VM, the Win32 helpers; the libraries' registry,
 # which this crate registers in: the image loader's client given to the core, KompozHttp found as the library loads)
-kompoz-platform-sys = { path = "../kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../kompoz-platform-sys", version = "0.7.0" }
 # (feature websocket: the handshake's SHA-1 and base64, its key's and its masks' randomness)
-kompoz-crypto = { path = "../kompoz-crypto", version = "0.6.0", features = ["random"], optional = true }
+kompoz-crypto = { path = "../kompoz-crypto", version = "0.7.0", features = ["random"], optional = true }
 
 # (Linux, feature websocket: libcurl's raw connection shut down as a WebSocket is aborted)
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -52,7 +52,7 @@ libc = { version = "0.2", optional = true }
 
 # (Android, feature websocket: KompozWebSocket's Gradle module, which the app's build includes with this crate; no Rust)
 [target.'cfg(target_os = "android")'.dependencies]
-kompoz-net-websocket = { path = "../kompoz-net-websocket", version = "0.6.0", optional = true }
+kompoz-net-websocket = { path = "../kompoz-net-websocket", version = "0.7.0", optional = true }
 
 # (Windows: WinHTTP, its requests and its WebSockets)
 [target.'cfg(windows)'.dependencies.windows]

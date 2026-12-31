@@ -9,16 +9,16 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [lints]
 workspace = true
 
 [dependencies]
 # (its installer; the log)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 # (a terminal's properties in Kotlin's syntax; Kotlin's toString() of its enums)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 [dev-dependencies]
 kompoz-test-runner = { path = "../../core/kompoz-test-runner" }

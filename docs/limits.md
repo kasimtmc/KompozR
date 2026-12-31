@@ -2437,7 +2437,7 @@ tests run in CI, not tried by hand.
   phone (Xiaomi 14 Ultra; its resources checked, its media page played).
 - (stage 20) Android without Gradle is for an app with no Kotlin or Java of its own (its activities extending
   KompozActivity with nothing in them): any other app is built with Gradle. The prebuilt bridges must be of the
-  KompozR the app links, and the published ones (`kompozr-android-bridges`) are a release's (0.6.0's): an app on
+  KompozR the app links, and the published ones (`kompozr-android-bridges`) are a release's (0.7.0's): an app on
   another KompozR (a path, a Git revision after it) is built with Gradle, or with bridges made from that KompozR's
   checkout (`cargo xtask android bridges`, which needs Gradle and a JDK).
 - (stage 20) The prebuilt packages there are: GStreamer 1.28 in five packages and WPE WebKit 2.54 for Linux on

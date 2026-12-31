@@ -5,6 +5,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
 ### The kompoz tool packages privileged helpers, D-Bus services and the queries' intents (stage 21, rel07-toolpin)
 
 - The kompoz tool (pinned at its `rel07-tool` branch) now writes `linux.privileged_helpers` and

@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [package.metadata.kompoz.android]
 module = "android"
@@ -30,16 +30,16 @@ icon-theme = ["dep:kompoz-icon-theme"]
 # (feature icon-theme: an app's named icon found in the desktop's icon theme)
 kompoz-icon-theme = { path = "../kompoz-icon-theme", version = "0.6.0", optional = true }
 # (a file's type: what its apps are looked for by)
-kompoz-mime = { path = "../kompoz-mime", version = "0.6.0" }
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.1" }
 # (its installer; Linux's D-Bus (the portal, D-Bus activation); Windows' wide strings; Android's JNI)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 # (an app's properties in Kotlin's syntax)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 # Linux's apps are looked for by the desktop's types and their parents (a C source is text too): the shared MIME
 # database's.
 [target.'cfg(target_os = "linux")'.dependencies]
-kompoz-mime = { path = "../kompoz-mime", version = "0.6.0", features = ["shared-mime-info"] }
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.1", features = ["shared-mime-info"] }
 
 # Windows' backend: the shell's association handlers, its "Open with" dialog, an app's icon in pixels.
 [target.'cfg(windows)'.dependencies.windows]

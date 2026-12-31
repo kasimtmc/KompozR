@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-audio"
 description = "KompozR's sound output (Android's AudioTrack in streaming mode, AudioFormat, AudioAttributes: PCM played as it is written, from any thread; AudioManager's output devices, their changes and Android 14's mixer attributes for hi-res and bit-perfect output), a KompozR library with each platform's output and devices: PulseAudio or PipeWire through libpulse (loaded at run time) on Linux, WASAPI on Windows, Core Audio on macOS, AAudio on Android, an AudioContext on the web, a recorder headless"
-version = "0.6.0"
+version = "0.7.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [package.metadata.kompoz.android]
 module = "android"
@@ -39,11 +39,11 @@ workspace = true
 
 [dependencies]
 # (stage 21: an AudioDeviceCallback's changes carried to the UI thread, the outputs' state to a composable)
-kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.7.0" }
 # (its installer; the app's name, the log; libpulse loaded at run time)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 # (the monotonic clock, the web's too; thread-locals)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 # Windows' output: WASAPI's shared-mode stream (COM), its session's name and the stream's category; (stage 21) its
 # exclusive mode, the render endpoints listed (their names and form factors: the property store) and their changes
@@ -61,7 +61,7 @@ features = [
 
 # (the web's: the page through the web glue, as the core's)
 [target.'cfg(target_family = "wasm")'.dependencies]
-kompoz-web = { path = "../../core/kompoz-web", version = "0.6.0" }
+kompoz-web = { path = "../../core/kompoz-web", version = "0.7.0" }
 
 # (the tests' runner: each test under a deadline)
 [dev-dependencies]

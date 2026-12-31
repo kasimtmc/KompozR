@@ -19,7 +19,7 @@ workspace = true
 media-foundation = ["windows/Win32_Media_MediaFoundation"]
 
 [dependencies]
-kompoz-runtime = { path = "../kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.7.0" }
 
 # (Linux and Android: eventfds, timerfds, poll, dlopen; Linux's memfds, signals, D-Bus's socket; the NDK's log)
 [target.'cfg(unix)'.dependencies]

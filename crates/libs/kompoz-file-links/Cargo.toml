@@ -9,14 +9,14 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [lints]
 workspace = true
 
 [dependencies]
 # (a shortcut's properties in Kotlin's syntax)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 # Windows: CreateSymbolicLinkW, a junction's reparse point (DeviceIoControl), Developer Mode's registry value and the
 # process's privileges, the shell's links (IShellLinkW, IPersistFile through COM).

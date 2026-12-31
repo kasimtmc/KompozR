@@ -80,7 +80,7 @@ Hiçbiri olmayan bir yerel ayarda sözcükler yalnızca tirelerinden ve yumuşak
 
 ```toml
 [dependencies]
-kompoz = { version = "0.6", features = ["material3"] }
+kompoz = { version = "0.7", features = ["material3"] }
 # Yalnızca Türkçe ve Amerikan İngilizcesi (şemsiyenin `hyphenation-patterns` özelliği her dili getirirdi)
 kompoz-hyphenation-patterns = { version = "0.6", default-features = false, features = ["tr", "en-us"] }
 ```

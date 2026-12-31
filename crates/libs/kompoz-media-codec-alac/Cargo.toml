@@ -9,11 +9,11 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [lints]
 workspace = true
 
 [dependencies]
-kompoz-media-codec = { path = "../kompoz-media-codec", version = "0.6.0" }
+kompoz-media-codec = { path = "../kompoz-media-codec", version = "0.7.0" }
 kompoz-alac = { path = "../kompoz-alac", version = "0.6.0" }

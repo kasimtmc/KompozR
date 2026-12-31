@@ -14,7 +14,7 @@ part = "core"
 workspace = true
 
 [dependencies]
-kompoz-runtime = { path = "../kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../kompoz-runtime", version = "0.7.0" }
 parking_lot.workspace = true
 
 [dev-dependencies]

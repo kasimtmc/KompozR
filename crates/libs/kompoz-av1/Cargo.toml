@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-av1"
 description = "KompozR's AV1 software decoder: a port of rav1d (itself a Rust port of dav1d) kept and maintained in KompozR, with a Rust API whose frames are planar YUV for the GPU"
-version = "0.6.0"
+version = "0.6.1"
 # (2021, not the workspace's 2024: the ported code is written to 2021's rules, e.g. its `extern` blocks and macros.)
 edition = "2021"
 rust-version.workspace = true
@@ -12,7 +12,7 @@ build = "build.rs"
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [lints]
 workspace = true
@@ -30,7 +30,7 @@ bitdepth_16 = []
 [dependencies]
 bitflags = "2.4"
 cfg-if = "1"
-kompoz-thread = { path = "../kompoz-thread", version = "0.6.0" }
+kompoz-thread = { path = "../kompoz-thread", version = "0.6.1" }
 parking_lot = { workspace = true }
 paste = "1.0.14"
 static_assertions = "1.1"
@@ -39,7 +39,7 @@ zerocopy = { version = "0.8", features = ["derive"] }
 
 # (the fast cores' count outside the web, where kompoz-thread counts the worker pool's threads)
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-kompoz-cpus = { path = "../../core/kompoz-cpus", version = "0.6.0" }
+kompoz-cpus = { path = "../../core/kompoz-cpus", version = "0.7.0" }
 
 # (stage 18) The web's threaded decoding module (wasm32 with shared memory, `kompoz web build --threads`), where the
 # decoder runs on kompoz-thread's workers: parking_lot's threads park as the module's do, with wasm's atomic wait (its

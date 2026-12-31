@@ -24,7 +24,7 @@ updates = ["kompoz-api-index/crypto"]
 
 [dependencies]
 # (stage 20 WP-IDX: the index fragments of the packages a crate depends on)
-kompoz-api-index = { path = "../kompoz-api-index", version = "0.6.0" }
+kompoz-api-index = { path = "../kompoz-api-index", version = "0.7.0" }
 proc-macro-crate = "3"
 proc-macro2.workspace = true
 quote.workspace = true

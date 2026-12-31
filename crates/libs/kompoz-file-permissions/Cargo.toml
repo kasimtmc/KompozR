@@ -9,16 +9,16 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [lints]
 workspace = true
 
 [dependencies]
 # (a tree's change on a worker thread, its progress told on the coroutine's)
-kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.7.0" }
 # (Kotlin's syntax of its types)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 # (the users' and groups' names: getpwuid_r, getgrgid_r, getpwnam_r, getgrnam_r)
 [target.'cfg(unix)'.dependencies]

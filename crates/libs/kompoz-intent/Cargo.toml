@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [package.metadata.kompoz.android]
 module = "android"
@@ -23,9 +23,9 @@ workspace = true
 
 [dependencies]
 # (an intent's extras: Android's Bundle, the saved state)
-kompoz-lifecycle = { path = "../../core/kompoz-lifecycle", version = "0.6.0" }
+kompoz-lifecycle = { path = "../../core/kompoz-lifecycle", version = "0.7.0" }
 # (its installer, the log; Android's JNI; the format of what crosses it)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 # (Android's Context: LocalContext's)
-kompoz-ui = { path = "../../core/kompoz-ui", version = "0.6.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.7.0" }

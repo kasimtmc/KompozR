@@ -32,13 +32,13 @@ keywords = ["kompozr", "compose", "gui"]
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6"                    # onunla derlenip test edildiği çekirdek sürümleri
+core = "0.7"                    # onunla derlenip test edildiği çekirdek sürümleri
 
 [dependencies]
-kompoz = { version = "0.6", default-features = false, features = ["material3"] }
+kompoz = { version = "0.7", default-features = false, features = ["material3"] }
 
 [dev-dependencies]
-kompoz = { version = "0.6", features = ["material3", "test"] }
+kompoz = { version = "0.7", features = ["material3", "test"] }
 ```
 
 - **`core`**, kütüphaneyi onunla derleyip test ettiğiniz çekirdek sürümleridir, Cargo'nun gereksinim sözdizimiyle; `kompoz` bağımlılığınız o çekirdeklerin test edilmiş kümelerini ister. 0.6.0'a dek bir kümenin numarası çekirdeğininkiydi; 0.7.0'dan beri `kompoz`'un sürümü kümenin kendi numarasıdır, her kümenin hangi çekirdeği taşıdığını kataloğun başlığı ve küme (`kompoz-set.txt`) söyler. Çekirdeğini almadığı bir uygulama ilk makrosunda başarısız olur ve kütüphanenizin hangi sürümünün o çekirdeği aldığını söyler (rehberin 1. bölümü, "Sürümler ve uyumluluk"). Onu yalnızca test ettiğiniz bir çekirdek için genişletin.

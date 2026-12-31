@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-media-engine"
 description = "KompozR's media playback without UI (Nucleus's media-engine: MediaPlaybackState, playlists, tracks, seeks, live windows, errors, metadata) over each platform's own engine (kompoz-platform's: GStreamer, Media Foundation, AVFoundation, ExoPlayer or MediaCodec, the web's <video>), and the engine contract a platform implements"
-version = "0.6.0"
+version = "0.7.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [lints]
 workspace = true
@@ -27,18 +27,18 @@ filekit = ["dep:kompoz-filekit"]
 # libraries the program links, each a crate of its own an app adds (kompoz-media-codec-av1, -vpx, -theora, -opus,
 # -vorbis, -flac, -mp3; (stage 21) -alac, -wavpack, -ape, -dsd; the umbrella's `media-codecs-<family>` features),
 # found through their contract.
-kompoz-media-codec = { path = "../kompoz-media-codec", version = "0.6.0" }
+kompoz-media-codec = { path = "../kompoz-media-codec", version = "0.7.0" }
 # (stage 21) The output devices a player's sound is sent to (`set_preferred_audio_device`: kompoz-audio's
 # AudioDeviceInfo, the media library's own sound output already).
-kompoz-audio = { path = "../kompoz-audio", version = "0.6.0" }
-kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
-kompoz-filekit = { path = "../kompoz-filekit", version = "0.6.0", optional = true }
-kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.6.0" }
-kompoz-video = { path = "../kompoz-video", version = "0.6.0" }
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-audio = { path = "../kompoz-audio", version = "0.7.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.7.0" }
+kompoz-filekit = { path = "../kompoz-filekit", version = "0.7.0", optional = true }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.7.0" }
+kompoz-video = { path = "../kompoz-video", version = "0.6.1" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 # (stage 20) Whether a platform started (an engine missing there is the media library's absence, never stood in for)
 # and its log.
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 parking_lot = { workspace = true }
 
 # (the unit tests decode with every one of KompozR's own decoders: the codec libraries, linked by the tests'

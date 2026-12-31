@@ -80,7 +80,7 @@ A locale with none of them is broken after its hyphens and soft hyphens only.
 
 ```toml
 [dependencies]
-kompoz = { version = "0.6", features = ["material3"] }
+kompoz = { version = "0.7", features = ["material3"] }
 # Turkish and American English only (the umbrella's `hyphenation-patterns` would bring every language)
 kompoz-hyphenation-patterns = { version = "0.6", default-features = false, features = ["tr", "en-us"] }
 ```

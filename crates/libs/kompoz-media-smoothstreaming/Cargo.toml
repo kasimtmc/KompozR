@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-media-smoothstreaming"
 description = "KompozR's Microsoft Smooth Streaming (Nucleus's media-smoothstreaming): the client manifest read into kompoz-media-engine's adaptive stream description, its tracks' initialization segments made from their codec data and its fragments given their decode times (what Media Source Extensions and HLS need), stored for offline playback; Android's half is Media3's Smooth Streaming module (the :kompoz-media-smoothstreaming Gradle module)"
-version = "0.6.0"
+version = "0.7.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [package.metadata.kompoz.android]
 module = "android"
@@ -22,12 +22,12 @@ maven = ["androidx.media3:media3-exoplayer-smoothstreaming:1.11.1"]
 workspace = true
 
 [dependencies]
-kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.6.0" }
+kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.7.0" }
 # (stage 20: a KompozR library, registered as it is linked)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 roxmltree = "0.21"
 
 # (stage 20) Android plays Smooth Streaming through Media3's module (this crate's `android/` Gradle module) in ExoPlayer: its
 # engine comes with it (kompoz-media's own MediaCodec engine plays no adaptive stream)
 [target.'cfg(target_os = "android")'.dependencies]
-kompoz-media-exoplayer = { path = "../kompoz-media-exoplayer", version = "0.6.0" }
+kompoz-media-exoplayer = { path = "../kompoz-media-exoplayer", version = "0.7.0" }

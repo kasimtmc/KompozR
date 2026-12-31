@@ -9,20 +9,20 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [lints]
 workspace = true
 
 [dependencies]
 # (the bar's row, buttons and glyphs; the draggable area's gestures, the caption buttons Windows is told of)
-kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.6.0" }
-kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.6.0" }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.7.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.7.0" }
 # (its installer: the drawing given to the core as the platform starts)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 # (the core's hook: kompoz_ui::window::set_own_frame_drawing, LocalWindowFrame)
-kompoz-ui = { path = "../../core/kompoz-ui", version = "0.6.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.7.0" }
 
 [dev-dependencies]
 kompoz-test = { path = "../../core/kompoz-test" }

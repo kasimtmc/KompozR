@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [package.metadata.kompoz.android]
 module = "android"
@@ -23,9 +23,9 @@ workspace = true
 
 [dependencies]
 # (its installer; Windows' wide strings; Android's JNI)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 # (an item's properties in Kotlin's syntax)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 # Linux's trash: the deletion dates' local time (localtime_r, mktime), the user's id.
 [target.'cfg(target_os = "linux")'.dependencies]

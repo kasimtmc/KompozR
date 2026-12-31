@@ -9,24 +9,24 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [lints]
 workspace = true
 
 [dependencies]
 # (each call on a worker thread)
-kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.7.0" }
 # (a file's type as noted)
-kompoz-mime = { path = "../kompoz-mime", version = "0.6.0" }
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.1" }
 # (its installer; the program's name; Android's JNI)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 # (Kotlin's syntax of its types; the environment's XDG_DATA_HOME)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 # Linux's list notes a file's type as GTK's apps do: the shared MIME database's.
 [target.'cfg(target_os = "linux")'.dependencies]
-kompoz-mime = { path = "../kompoz-mime", version = "0.6.0", features = ["shared-mime-info"] }
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.1", features = ["shared-mime-info"] }
 
 # Windows' backend: SHAddToRecentDocs, the Recent folder (SHGetKnownFolderPath), its shortcuts' targets (IShellLinkW,
 # IPersistFile through COM).

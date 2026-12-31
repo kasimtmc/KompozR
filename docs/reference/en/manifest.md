@@ -20,7 +20,7 @@ homepage = "https://example.com/notes"
 edition = "2024"
 
 [dependencies]
-kompoz = { version = "0.6", features = ["material3", "icons"] }
+kompoz = { version = "0.7", features = ["material3", "icons"] }
 
 [package.metadata.kompoz]
 id = "com.example.notes"
@@ -162,7 +162,7 @@ The framework's own crates, the add-on libraries (KompozR's under `crates/libs`,
 ```toml
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [package.metadata.kompoz.android]
 module = "android"

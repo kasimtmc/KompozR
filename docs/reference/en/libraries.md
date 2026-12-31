@@ -32,13 +32,13 @@ keywords = ["kompozr", "compose", "gui"]
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6"                    # the core releases it is built and tested with
+core = "0.7"                    # the core releases it is built and tested with
 
 [dependencies]
-kompoz = { version = "0.6", default-features = false, features = ["material3"] }
+kompoz = { version = "0.7", default-features = false, features = ["material3"] }
 
 [dev-dependencies]
-kompoz = { version = "0.6", features = ["material3", "test"] }
+kompoz = { version = "0.7", features = ["material3", "test"] }
 ```
 
 - **`core`** is the core releases you built and tested the library with, in Cargo's requirement syntax; your dependency on `kompoz` asks for the tested sets of those cores. Up to 0.6.0 a set's number was its core's; from 0.7.0 `kompoz`'s version is the set's own number, and the catalog's heading and the set (`kompoz-set.txt`) say which core each set has. An app whose core it doesn't take fails at its first macro, saying which version of your library takes its core (the guide's part 1, "Versions and compatibility"). Widen it only for a core you tested.

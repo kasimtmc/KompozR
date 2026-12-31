@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [package.metadata.kompoz.android]
 module = "android"
@@ -23,9 +23,9 @@ workspace = true
 
 [dependencies]
 # (its installer; the log; Linux's D-Bus client (the portal, Plasma's shell); Windows' wide strings; Android's JNI)
-kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.7.0" }
 # (Kotlin's toString() of its enums)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 # Windows' backend: the desktop's wallpaper (IDesktopWallpaper, every monitor's), the lock screen's
 # (UserProfilePersonalizationSettings, else LockScreen, a StorageFile of the picture).

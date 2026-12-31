@@ -1,7 +1,7 @@
 [package]
 name = "kompoz-audio-tags"
 description = "KompozR's audio tags: a music file's tags read and written (title, artist, album, track and disc, date, genre, comment, composer, ReplayGain, embedded cover pictures, every other tag raw) in FLAC, MP3 (ID3v2.2/2.3/2.4, ID3v1, APEv2), MP4/M4A, Ogg Vorbis and Opus, WAV and AIFF; only the changed fields written, the rest and the audio kept byte for byte, in place within the file's padding or by a safe rewrite; over a path, a file descriptor or any Read + Write + Seek"
-version = "0.6.0"
+version = "0.7.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.kompoz]
 part = "library"
-core = "0.6.0"
+core = "0.7.0"
 
 [lints]
 workspace = true
@@ -18,7 +18,7 @@ workspace = true
 # (an ID3v2 frame's zlib compression, read: its one dependency besides the core's runtime, pure Rust)
 miniz_oxide = "0.9"
 # (its enums' Kotlin text: kotlin_names.rs)
-kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.7.0" }
 
 # Every format's round trip on the committed samples (tests/data, made by tests/data/make-samples.sh) and on files
 # built in the tests; unknown tags kept byte for byte, padding used in place, growth, interrupted writes.
