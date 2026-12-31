@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-archive"
-description = "KompozR's archives: zip (Unix modes, symbolic links, zip64), gzip and tar (ustar, GNU long names, pax) read and unpacked with every path kept under its target, and with the `write` feature the reproducible zip and tar.gz writers of the kompoz tool's packages"
+description = "KompozR's archives, each format a feature of its own: zip (Unix modes, symbolic links, zip64), tar (ustar, GNU, pax), gzip, xz and Zstandard (KompozR's own decoder and encoder); an archive listed like a folder, entries unpacked (one, a selection, all) and archives made from files and folders with progress, cancelling, retry/skip/abort on an entry's error, a part file renamed when whole and a free \"name (2)\"; every path kept under its target, links that would leave it and zip bombs refused; and the reproducible zip and tar.gz writers of the kompoz tool's packages"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,14 +13,30 @@ part = "core"
 [lints]
 workspace = true
 
+# Each format is a feature of its own, off by default: a program builds only the formats it reads or writes (an
+# app's updater: `tar` and `gz` on Linux, `zip` on Windows and macOS). `write` adds the writers of the formats on.
 [features]
-# The writers (`write`): the zip and tar.gz of the kompoz tool's packages, the same bytes on every host. Off for a
-# program that only reads (an app's updater).
-write = []
+# zip archives (stored and deflated entries; deflate is miniz_oxide's).
+zip = ["dep:miniz_oxide"]
+# tar archives (ustar, GNU's long names, pax).
+tar = []
+# gzip streams (RFC 1952; a `.tar.gz` with `tar`).
+gz = ["dep:miniz_oxide"]
+# xz streams (the .xz container KompozR's own, LZMA2 and the BCJ and delta filters lzma-rust2's, pure Rust; its
+# SHA-256 check kompoz-crypto's; a `.tar.xz` with `tar`).
+xz = ["dep:lzma-rust2", "dep:kompoz-crypto"]
+# Zstandard streams (RFC 8878, KompozR's own decoder and encoder; a `.tar.zst` with `tar`).
+zst = []
+# The writers: archives made from files and folders (`create`), the encoders of the formats on (lzma-rust2's LZMA2
+# encoder with `xz`), and the kompoz tool's reproducible package writers (`write::zip`, `write::tar`,
+# `write::gzip`). Off for a program that only reads (an app's updater).
+write = ["lzma-rust2?/encoder"]
 
 [dependencies]
-miniz_oxide = "0.9"
+miniz_oxide = { version = "0.9", optional = true }
+lzma-rust2 = { version = "0.15.8", default-features = false, features = ["std"], optional = true }
+kompoz-crypto = { path = "../kompoz-crypto", version = "0.6.0", optional = true }
 
 [dev-dependencies]
-# (the tests read what the writers write)
-kompoz-archive = { path = ".", features = ["write"] }
+# (the tests read what the writers write, of every format)
+kompoz-archive = { path = ".", features = ["zip", "tar", "gz", "xz", "zst", "write"] }

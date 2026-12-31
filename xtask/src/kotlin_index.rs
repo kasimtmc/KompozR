@@ -139,6 +139,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
     "kompoz-open-with",
+    // (stage 21: archives listed, unpacked and made)
+    "kompoz-archive",
     // (stage 20: Android's broadcast receivers)
     "kompoz-broadcast",
     // (stage 20: kotlinx.serialization.json's elements)
@@ -3952,6 +3954,12 @@ fn package_names(
 /// `mod kotlin_names;`).
 const KOTLIN_NAMES: &str = "kotlin_names.rs";
 
+/// (stage 21) The API crates the runtime itself is built on (kompoz-runtime → kompoz-macros → kompoz-api-index →
+/// kompoz-archive): they can't depend on kompoz-runtime, so they have no `kotlin_names.rs`. Their enums' Kotlin
+/// text is their `Display` (the entry's name), which a string template takes (`"$format"`); a list of them in a
+/// template (`formats.joinToString()`) has none, and the guide's limits say so. None of their types is renamed.
+const BELOW_RUNTIME: &[&str] = &["kompoz-archive"];
+
 /// (stage 17 K10) Each API crate's `src/kotlin_names.rs`: `KtToString` (Kotlin's `toString()`) of its public enums
 /// whose entries are all plain — Kotlin's enum classes, value classes and sealed interfaces of data objects, whose
 /// `toString()` is the entry's name (`RepeatMode.ALL` → `ALL`; the doc line's name where Kotlin names it otherwise:
@@ -3981,6 +3989,12 @@ fn kotlin_names(
     }
     for p in packages.iter().filter(|p| API_CRATES.contains(&p.name.as_str())) {
         let Some(lib) = p.targets.iter().find(|t| t.lib) else { continue };
+        if BELOW_RUNTIME.contains(&p.name.as_str()) {
+            if renamed.iter().any(|(krate, rust, kotlin)| *krate == lib.krate && rust != kotlin) {
+                return Err(format!("{}: a crate below the runtime, whose types Kotlin can't rename", p.name));
+            }
+            continue;
+        }
         // (not the file this writes)
         let mut sources = sources(lib)?;
         sources.retain(|s| s.module != [KOTLIN_NAMES.trim_end_matches(".rs")]);

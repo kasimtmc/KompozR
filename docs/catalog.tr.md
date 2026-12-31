@@ -66,8 +66,9 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`datastore`](#datastore) | 0.6.0 | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`json`](#json) | 0.6.0 | `kompoz-json` | `kompoz::json` | `dev.kompozr.json` |  |
 | [`http`](#http) | 0.6.0 | `kompoz-http` | `kompoz::http` | `dev.kompozr.http` | `json` |
-| [`updater`](#updater) | 0.6.0 | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `http`, `json`, `datastore` |
+| [`updater`](#updater) | 0.6.0 | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `http`, `json`, `datastore`, `archive` |
 | [`folder-watch`](#folder-watch) | 0.6.0 | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
+| [`archive`](#archive) | 0.6.0 | `kompoz-archive` | `kompoz::archive` | `dev.kompozr.archive` |  |
 | [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`open-with`](#open-with) | 0.6.0 | `kompoz-open-with` | `kompoz::open_with` | `dev.kompozr.open.with` | `mime` |
 | [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
@@ -207,7 +208,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 ## `full`
 
-`full` bir kütüphane değil, bir topluluktur: `test` dışındaki bütün kütüphaneleri ve şu ek özellikleri açar: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`, `mime-shared-mime-info`.
+`full` bir kütüphane değil, bir topluluktur: `test` dışındaki bütün kütüphaneleri ve şu ek özellikleri açar: `archive-gz`, `archive-tar`, `archive-write`, `archive-xz`, `archive-zip`, `archive-zst`, `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`, `mime-shared-mime-info`.
 
 ## Kütüphaneler
 
@@ -1053,7 +1054,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 ### `updater`
 
-- **Açtıkları:** `http`, `json`, `datastore`
+- **Açtıkları:** `http`, `json`, `datastore`, `archive`
 
 #### kompoz-updater
 
@@ -1075,6 +1076,24 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - Rust `kompoz::folder_watch` (ayrıca `kompoz::ui::folder_watch`) · Kotlin `dev.kompozr.folder.watch`
 - **Karşılığı:** yok, KompozR'ın kendi
 - **`kompoz::prelude` içinde:** şu adlar: `FolderEvent`, `FolderWatchEffect`, `FolderWatchError`, `FolderWatchOptions`, `FolderWatcher`
+
+### `archive`
+
+- **Ek özellikleri:**
+  - `archive-gz`: `kompoz-archive` paketinin `gz` özelliğini açar; `archive` özelliğini açar
+  - `archive-tar`: `kompoz-archive` paketinin `tar` özelliğini açar; `archive` özelliğini açar
+  - `archive-write`: `kompoz-archive` paketinin `write` özelliğini açar; `archive` özelliğini açar
+  - `archive-xz`: `kompoz-archive` paketinin `xz` özelliğini açar; `archive` özelliğini açar
+  - `archive-zip`: `kompoz-archive` paketinin `zip` özelliğini açar; `archive` özelliğini açar
+  - `archive-zst`: `kompoz-archive` paketinin `zst` özelliğini açar; `archive` özelliğini açar
+
+#### kompoz-archive
+
+*KompozR's archives, each format a feature of its own: zip (Unix modes, symbolic links, zip64), tar (ustar, GNU, pax), gzip, xz and Zstandard (KompozR's own decoder and encoder); an archive listed like a folder, entries unpacked (one, a selection, all) and archives made from files and folders with progress, cancelling, retry/skip/abort on an entry's error, a part file renamed when whole and a free "name (2)"; every path kept under its target, links that would leave it and zip bombs refused; and the reproducible zip and tar.gz writers of the kompoz tool's packages*
+
+- Rust `kompoz::archive` · Kotlin `dev.kompozr.archive`
+- **`kompoz::prelude` içinde:** şu adlar: `Archive`
+- **Herkese açık alt modülleri:** `gzip` (`kompoz::archive::gzip`, `dev.kompozr.archive.gzip`; yalnızca şu koşulda: `feature = "gz"`); `ops` (`kompoz::archive::ops`, `dev.kompozr.archive.ops`); `tar` (`kompoz::archive::tar`, `dev.kompozr.archive.tar`; yalnızca şu koşulda: `feature = "tar"`); `write` (`kompoz::archive::write`, `dev.kompozr.archive.write`; yalnızca şu koşulda: `all(feature = "write", any(feature = "zip", feature = "tar"))`); `xz` (`kompoz::archive::xz`, `dev.kompozr.archive.xz`; yalnızca şu koşulda: `feature = "xz"`); `zip` (`kompoz::archive::zip`, `dev.kompozr.archive.zip`; yalnızca şu koşulda: `feature = "zip"`); `zstd` (`kompoz::archive::zstd`, `dev.kompozr.archive.zstd`; yalnızca şu koşulda: `feature = "zst"`)
 
 ### `storage-volumes`
 
@@ -1258,7 +1277,6 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 Çekirdeğin ve kütüphanelerin üstüne kurulduğu, uygulamanın kendisinin adını anmadığı KompozR paketleri:
 
 - `kompoz-api-index`: KompozR's per-library API index: the format of the index fragment each library ships (kompoz-index/), how the macros and the Kotlin front end find the fragments of the crates a crate depends on; and the versions each package declares (the core it works with), the tested version set and the compatibility matrix (`compat`); and the one model and parser of the files of KompozR other programs read: the umbrella's table of libraries (`libraries`), the crates of an app's build (`linked`), the prebuilt Android bridges' index (`bridges`), each with its format's version (`format`); and the readers KompozR's programs share: JSON (`json`), XML (`xml`), and with the `archives` feature PNG pictures (`png`; zip archives are kompoz-archive's, its `jar` deprecated)
-- `kompoz-archive`: KompozR's archives: zip (Unix modes, symbolic links, zip64), gzip and tar (ustar, GNU long names, pax) read and unpacked with every path kept under its target, and with the `write` feature the reproducible zip and tar.gz writers of the kompoz tool's packages
 - `kompoz-av1`: KompozR's AV1 software decoder: a port of rav1d (itself a Rust port of dav1d) kept and maintained in KompozR, with a Rust API whose frames are planar YUV for the GPU
 - `kompoz-cpus`: KompozR's count of the cores a process may run on: all of them, and the fast ones of a big.LITTLE / hybrid CPU (Linux and Android sysfs, Apple's performance levels, Windows' efficiency classes), for the threads of work that waits on itself, such as a video decoder's
 - `kompoz-crypto`: KompozR's own cryptography, with no dependency: SHA-256 and SHA-512 (FIPS 180-4), Ed25519 (RFC 8032) with strict verification, and OpenBSD signify's key and signature formats, what an app's updater checks its releases with; SHA-1 and MD5 for the protocols that name them (the WebSocket handshake, HTTP Digest); with the `sign` feature, signing and key generation in constant time

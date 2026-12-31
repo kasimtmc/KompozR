@@ -1,0 +1,456 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_archive's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_archive
+item	ALL	ALL	Constant	format	Format		None	[Format; 8]	
+item	Abort	Abort	Variant	ops	ErrorAnswer		None	ErrorAnswer	REACHABLE
+item	Bytes	Bytes	Variant	write	Kind		None	Kind	REACHABLE
+param	mode	mode	u32	none		0
+param	data	data	Vec<u8>	none		0
+item	Cancelled	Cancelled	Variant	ops	Failure		None	Failure	REACHABLE
+item	CreateOptions	CreateOptions	Function	create			None	CreateOptions	
+item	DEFAULT_DICTIONARY_LIMIT	DEFAULT_DICTIONARY_LIMIT	Value	xz			None	u64	REACHABLE
+item	DEFAULT_WINDOW_LIMIT	DEFAULT_WINDOW_LIMIT	Value	zstd::decode			None	u64	
+item	Dir	Dir	Variant	write	Kind		None	Kind	REACHABLE
+item	Directory	Directory	Variant		EntryKind		None	EntryKind	REACHABLE
+item	ExtractOptions	ExtractOptions	Function	archive			None	ExtractOptions	
+item	Failed	Failed	Variant	ops	Failure		None	Failure	REACHABLE
+param	path	path	PathBuf	none		0
+param	error	error	Error	none		0
+item	File	File	Variant		EntryKind		None	EntryKind	REACHABLE
+item	File	File	Variant	write	Kind		None	Kind	REACHABLE
+param	mode	mode	u32	none		0
+param	source	source	PathBuf	none		0
+item	Gz	Gz	Variant	format	Format		None	Format	
+item	GzDecoder	new	Function	gzip	GzDecoder		None	GzDecoder<R>	REACHABLE
+param	input	input	R	none		0
+item	GzEncoder	new	Function	gzip	GzEncoder		None	io::Result<GzEncoder<W>>	REACHABLE
+param	out	out	W	none		0
+param	level	level	u32	none		0
+item	HardLink	HardLink	Variant		EntryKind		None	EntryKind	REACHABLE
+param	0	0	String	none		0
+item	Io	Io	Variant		Error		None	Error	REACHABLE
+param	0	0	String	none		0
+item	KeepBoth	KeepBoth	Variant	ops	Answer		None	Answer	REACHABLE
+item	Limits	Limits	Function	archive			None	Limits	
+item	Malformed	Malformed	Variant		Error		None	Error	REACHABLE
+param	0	0	String	none		0
+item	Merge	Merge	Variant	ops	Answer		None	Answer	REACHABLE
+item	Replace	Replace	Variant	ops	Answer		None	Answer	REACHABLE
+item	Retry	Retry	Variant	ops	ErrorAnswer		None	ErrorAnswer	REACHABLE
+item	Skip	Skip	Variant	ops	Answer		None	Answer	REACHABLE
+item	Skip	Skip	Variant	ops	ErrorAnswer		None	ErrorAnswer	REACHABLE
+item	Special	Special	Variant		EntryKind		None	EntryKind	REACHABLE
+item	Symlink	Symlink	Variant		EntryKind		None	EntryKind	REACHABLE
+param	0	0	String	none		0
+item	Symlink	Symlink	Variant	write	Kind		None	Kind	REACHABLE
+param	0	0	String	none		0
+item	Tar	Tar	Variant	format	Format		None	Format	
+item	TarGz	TarGz	Variant	format	Format		None	Format	
+item	TarReader	new	Function	tar	TarReader		None	Result<TarReader, Error>	REACHABLE
+param	bytes	bytes	Vec<u8>	none		0
+item	TarStream	new	Function	tar	TarStream		None	TarStream<R>	REACHABLE
+param	input	input	R	none		0
+item	TarXz	TarXz	Variant	format	Format		None	Format	
+item	TarZst	TarZst	Variant	format	Format		None	Format	
+item	TooLarge	TooLarge	Variant		Error		None	Error	REACHABLE
+param	0	0	String	none		0
+item	UnsafePath	UnsafePath	Variant		Error		None	Error	REACHABLE
+param	0	0	String	none		0
+item	Unsupported	Unsupported	Variant		Error		None	Error	REACHABLE
+param	0	0	String	none		0
+item	Xz	Xz	Variant	format	Format		None	Format	
+item	XzDecoder	new	Function	xz	XzDecoder		None	XzDecoder<R>	REACHABLE
+param	input	input	R	none		0
+item	XzEncoder	new	Function	xz	XzEncoder		None	io::Result<XzEncoder<W>>	REACHABLE
+param	out	out	W	none		0
+param	preset	preset	u32	none		0
+item	Zip	Zip	Variant	format	Format		None	Format	
+item	ZipReader	new	Function	zip	ZipReader		None	Result<ZipReader, Error>	REACHABLE
+param	bytes	bytes	Vec<u8>	none		0
+item	Zst	Zst	Variant	format	Format		None	Format	
+item	ZstdDecoder	new	Function	zstd::decode	ZstdDecoder		None	ZstdDecoder<R>	
+param	input	input	R	none		0
+item	ZstdEncoder	new	Function	zstd::encode	ZstdEncoder		None	ZstdEncoder<W>	
+param	out	out	W	none		0
+param	level	level	u32	none		0
+item	allNames	all_names	Method	zip	ZipReader		Ref	Vec<String>	REACHABLE
+field	answer	answer	ops	Decision	Answer
+item	bytes	bytes	Method	zip	ZipReader		Ref	Result<Vec<u8>, Error>	REACHABLE
+param	name	name	&str	none		0
+field	bytesDone	bytes_done	ops	Progress	u64
+field	bytesTotal	bytes_total	ops	Progress	u64
+item	canCreate	can_create	Method	format	Format		Value	bool	
+item	cancelled	cancelled	Method	ops		Observer	Ref	bool	REACHABLE
+item	compress	compress	Function	xz			None	Vec<u8>	REACHABLE
+param	data	data	&[u8]	none		0
+param	preset	preset	u32	none		0
+item	compress	compress	Function	zstd::encode			None	Vec<u8>	
+param	data	data	&[u8]	none		0
+param	level	level	u32	none		0
+item	conflict	conflict	Method	ops		Observer	Ref	Decision	REACHABLE
+param	conflict	conflict	&Conflict	none		0
+item	copyFile	copy_file	Method	archive	Archive		Ref	Result<u64, Error>	
+param	path	path	&str	none		0
+param	out	out	&mut dyn io::Write	none		0
+item	corpus	corpus	Function	testdata			None	Vec<u8>	
+param	n	n	usize	none		0
+param	seed	seed	u64	none		0
+item	crc32	crc32	Function				None	u32	REACHABLE
+param	data	data	&[u8]	none		0
+item	create	create	Function	create			None	Result<Report, Failure>	
+param	sources	sources	&[impl AsRef<Path>]	none		0
+param	target	target	impl AsRef<Path>	none		0
+param	format	format	Format	none		0
+param	options	options	&CreateOptions	none		0
+param	observer	observer	&dyn Observer	none		0
+field	current	current	ops	Progress	Option<PathBuf>
+item	data	data	Method	tar	TarReader		Ref	&[u8]	REACHABLE
+param	index	index	usize	none		0
+item	data	data	Method	zip	ZipReader		Ref	Result<Vec<u8>, Error>	REACHABLE
+param	index	index	usize	none		0
+item	decompress	decompress	Function	gzip			None	Result<Vec<u8>, Error>	REACHABLE
+param	data	data	&[u8]	none		0
+param	limit	limit	usize	none		0
+item	decompress	decompress	Function	xz			None	Result<Vec<u8>, Error>	REACHABLE
+param	data	data	&[u8]	none		0
+param	limit	limit	usize	none		0
+item	decompress	decompress	Function	zstd::decode			None	Result<Vec<u8>, Error>	
+param	data	data	&[u8]	none		0
+param	limit	limit	usize	none		0
+item	deflated	deflated	Method	zip	ZipReader		Ref	bool	REACHABLE
+param	name	name	&str	none		0
+item	dictionaryLimit	dictionary_limit	Method	xz	XzDecoder		Value	XzDecoder<R>	REACHABLE
+param	bytes	bytes	u64	none		0
+item	entries	entries	Method	archive	Archive		Ref	&[Entry]	
+item	entries	entries	Method	tar	TarReader		Ref	&[Entry]	REACHABLE
+item	entries	entries	Method	zip	ZipReader		Ref	&[Entry]	REACHABLE
+item	entriesOf	entries_of	Function	write			None	Result<Vec<Entry>, Error>	REACHABLE
+param	dir	dir	&Path	none		0
+param	prefix	prefix	&str	none		0
+item	entry	entry	Method	archive	Archive		Ref	Option<&Entry>	
+param	path	path	&str	none		0
+item	error	error	Method	ops		Observer	Ref	ErrorAnswer	REACHABLE
+param	path	path	&Path	none		0
+param	error	error	&Error	none		0
+field	existing	existing	ops	Conflict	PathBuf
+item	extension	extension	Method	format	Format		Value	&'static str	
+item	extract	extract	Method	archive	Archive		Ref	Result<Report, Failure>	
+param	selection	selection	&[impl AsRef<str>]	none		0
+param	into	into	impl AsRef<Path>	none		0
+param	options	options	&ExtractOptions	none		0
+param	observer	observer	&dyn Observer	none		0
+item	extract	extract	Method	tar	TarReader		Ref	Result<(), Error>	REACHABLE
+param	dir	dir	&Path	none		0
+item	extract	extract	Method	zip	ZipReader		Ref	Result<(), Error>	REACHABLE
+param	dir	dir	&Path	none		0
+item	extractAll	extract_all	Method	archive	Archive		Ref	Result<Report, Failure>	
+param	into	into	impl AsRef<Path>	none		0
+param	options	options	&ExtractOptions	none		0
+param	observer	observer	&dyn Observer	none		0
+item	file	file	Method	tar	TarReader		Ref	Result<&[u8], Error>	REACHABLE
+param	path	path	&str	none		0
+item	finish	finish	Method	gzip	GzEncoder		Value	io::Result<W>	REACHABLE
+item	finish	finish	Method	xz	XzEncoder		Value	io::Result<W>	REACHABLE
+item	finish	finish	Method	zstd::encode	ZstdEncoder		Value	io::Result<W>	
+item	fixture	fixture	Function	testdata			None	Vec<u8>	
+param	path	path	&str	none		0
+field	folders	folders	ops	Conflict	bool
+field	forAll	for_all	ops	Decision	bool
+item	forName	for_name	Function	format	Format		None	Option<Format>	
+param	path	path	&Path	none		0
+item	format	format	Method	archive	Archive		Ref	Format	
+item	freeName	free_name	Function	ops			None	PathBuf	REACHABLE
+param	path	path	&Path	none		0
+item	fromGzip	from_gzip	Function	tar	TarReader		None	Result<TarReader, Error>	REACHABLE
+param	data	data	&[u8]	none		0
+param	limit	limit	usize	none		0
+item	fromIo	from_io	Function				None	Error	REACHABLE
+param	e	e	std::io::Error	none		0
+field	fullPaths	full_paths	archive	ExtractOptions	bool
+item	gzip	gzip	Function	write			None	Vec<u8>	REACHABLE
+param	data	data	&[u8]	none		0
+item	gzipAt	gzip_at	Function	write			None	Vec<u8>	REACHABLE
+param	data	data	&[u8]	none		0
+param	time	time	u64	none		0
+item	input	input	Function	testdata			None	Vec<u8>	
+param	name	name	&str	none		0
+item	intoInner	into_inner	Method	gzip	GzDecoder		Value	R	REACHABLE
+item	intoInner	into_inner	Method	tar	TarStream		Value	R	REACHABLE
+item	intoInner	into_inner	Method	zstd::decode	ZstdDecoder		Value	R	
+item	isAvailable	is_available	Method	format	Format		Value	bool	
+item	isGzip	is_gzip	Function	gzip			None	bool	REACHABLE
+param	data	data	&[u8]	none		0
+item	isXz	is_xz	Function	xz			None	bool	REACHABLE
+param	data	data	&[u8]	none		0
+item	isZstd	is_zstd	Function	zstd			None	bool	REACHABLE
+param	data	data	&[u8]	none		0
+field	itemsDone	items_done	ops	Progress	u64
+field	itemsTotal	items_total	ops	Progress	u64
+field	kind	kind		Entry	EntryKind
+field	kind	kind	write	Entry	Kind
+field	level	level	create	CreateOptions	Option<u32>
+item	list	list	Method	archive	Archive		Ref	Vec<&Entry>	
+param	folder	folder	&str	none		0
+field	maxEntries	max_entries	archive	Limits	u64
+field	maxSize	max_size	archive	Limits	u64
+field	maxWindow	max_window	archive	Limits	u64
+field	mode	mode		Entry	u32
+field	mtime	mtime		Entry	u64
+item	names	names	Method	zip	ZipReader		Ref	Vec<String>	REACHABLE
+param	prefix	prefix	&str	none		0
+param	suffix	suffix	&str	none		0
+item	nextEntry	next_entry	Method	tar	TarStream		RefMut	Result<Option<Entry>, Error>	REACHABLE
+item	noise	noise	Function	testdata			None	Vec<u8>	
+param	n	n	usize	none		0
+param	seed	seed	u64	none		0
+item	open	open	Function	archive	Archive		None	Result<Archive, Error>	
+param	path	path	impl AsRef<Path>	none		0
+item	open	open	Function	tar	TarReader		None	Result<TarReader, Error>	REACHABLE
+param	path	path	&Path	none		0
+param	limit	limit	usize	none		0
+item	open	open	Function	zip	ZipReader		None	Result<ZipReader, Error>	REACHABLE
+param	path	path	&Path	none		0
+item	openWith	open_with	Function	archive	Archive		None	Result<Archive, Failure>	
+param	path	path	impl AsRef<Path>	none		0
+param	limits	limits	Limits	none		0
+param	observer	observer	&dyn Observer	none		0
+item	partName	part_name	Function	ops			None	PathBuf	REACHABLE
+param	dest	dest	&Path	none		0
+param	suffix	suffix	&str	none		0
+field	partSuffix	part_suffix	archive	ExtractOptions	String
+field	partSuffix	part_suffix	create	CreateOptions	String
+field	path	path		Entry	String
+item	path	path	Method	archive	Archive		Ref	&Path	
+field	path	path	write	Entry	String
+field	placed	placed	ops	Report	Vec<PathBuf>
+item	position	position	Method	tar	TarStream		Ref	u64	REACHABLE
+item	progress	progress	Method	ops		Observer	Ref	()	REACHABLE
+param	progress	progress	&Progress	none		0
+item	readFile	read_file	Method	archive	Archive		Ref	Result<Vec<u8>, Error>	
+param	path	path	&str	none		0
+item	reader	reader	Method	zip	ZipReader		Ref	Result<EntryReader<'_>, Error>	REACHABLE
+param	index	index	usize	none		0
+item	run	run	Function	testdata			None	Vec<u8>	
+param	tool	tool	&Path	none		0
+param	args	args	&[&str]	none		0
+param	input	input	&[u8]	none		0
+field	size	size		Entry	u64
+item	sizeOf	size_of	Method	archive	Archive		Ref	u64	
+param	path	path	&str	none		0
+field	skipped	skipped	ops	Report	u64
+field	source	source	ops	Conflict	PathBuf
+item	sourceDateEpoch	source_date_epoch	Function	write			None	u64	REACHABLE
+item	tar	tar	Function	write			None	Result<Vec<u8>, Error>	REACHABLE
+param	entries	entries	&[Entry]	none		0
+item	tarAt	tar_at	Function	write			None	Result<Vec<u8>, Error>	REACHABLE
+param	entries	entries	&[Entry]	none		0
+param	time	time	u64	none		0
+item	text	text	Method	zip	ZipReader		Ref	Result<String, Error>	REACHABLE
+param	name	name	&str	none		0
+item	tool	tool	Function	testdata			None	Option<PathBuf>	
+param	tool	tool	&str	none		0
+item	windowLimit	window_limit	Method	zstd::decode	ZstdDecoder		Value	ZstdDecoder<R>	
+param	bytes	bytes	u64	none		0
+item	withFullPaths	with_full_paths	Method	archive	ExtractOptions		Value	ExtractOptions	
+param	full_paths	fullPaths	bool	none		0
+item	withLevel	with_level	Method	create	CreateOptions		Value	CreateOptions	
+param	level	level	u32	none		0
+item	withMaxEntries	with_max_entries	Method	archive	Limits		Value	Limits	
+param	max_entries	maxEntries	u64	none		0
+item	withMaxSize	with_max_size	Method	archive	Limits		Value	Limits	
+param	max_size	maxSize	u64	none		0
+item	withMaxWindow	with_max_window	Method	archive	Limits		Value	Limits	
+param	max_window	maxWindow	u64	none		0
+item	withPartSuffix	with_part_suffix	Method	archive	ExtractOptions		Value	ExtractOptions	
+param	part_suffix	partSuffix	String	none		0
+item	withPartSuffix	with_part_suffix	Method	create	CreateOptions		Value	CreateOptions	
+param	part_suffix	partSuffix	String	none		0
+item	withSize	with_size	Function	zstd::encode	ZstdEncoder		None	ZstdEncoder<W>	
+param	out	out	W	none		0
+param	level	level	u32	none		0
+param	size	size	Option<u64>	none		0
+item	writeTarGz	write_tar_gz	Function	write			None	Result<(), Error>	REACHABLE
+param	dir	dir	&Path	none		0
+param	prefix	prefix	&str	none		0
+param	out	out	&Path	none		0
+item	writeZip	write_zip	Function	write			None	Result<(), Error>	REACHABLE
+param	dir	dir	&Path	none		0
+param	prefix	prefix	&str	none		0
+param	out	out	&Path	none		0
+item	zip	zip	Function	write			None	Result<Vec<u8>, Error>	REACHABLE
+param	entries	entries	&[Entry]	none		0
+item	zipAt	zip_at	Function	write			None	Result<Vec<u8>, Error>	REACHABLE
+param	entries	entries	&[Entry]	none		0
+param	time	time	u64	none		0
+deref	Arc	Observer
+deref	Rc	Observer
+deref	Silent	Observer
+generics	GzDecoder	1	R
+generics	GzEncoder	1	W
+generics	TarStream	1	R
+generics	XzDecoder	1	R
+generics	XzEncoder	1	W
+generics	ZstdDecoder	1	R
+generics	ZstdEncoder	1	W
+param-bounds	Chain	1	1	Read
+param-bounds	Deflate	1	1	Write
+param-bounds	GzDecoder	1	1	Read
+param-bounds	GzEncoder	1	1	Write
+param-bounds	Inflate	1	1	Read
+param-bounds	TarStream	1	1	Read
+param-bounds	XzDecoder	1	1	Read
+param-bounds	XzEncoder	1	1	Write
+param-bounds	ZstdDecoder	1	1	Read
+param-bounds	ZstdEncoder	1	1	Write
+copy	Answer
+copy	Decision
+copy	ErrorAnswer
+copy	Format
+copy	Limits
+package	Answer
+package	Archive
+package	Conflict
+package	CreateOptions
+package	DEFAULT_DICTIONARY_LIMIT
+package	DEFAULT_WINDOW_LIMIT
+package	Decision
+package	Entry
+package	EntryKind
+package	EntryReader
+package	Error
+package	ErrorAnswer
+package	ExtractOptions
+package	Failure
+package	Format
+package	GzDecoder
+package	GzEncoder
+package	Kind
+package	Limits
+package	Observer
+package	Progress
+package	Report
+package	Silent
+package	TarReader
+package	TarStream
+package	XzDecoder
+package	XzEncoder
+package	ZipReader
+package	ZstdDecoder
+package	ZstdEncoder
+package	allNames
+package	bytes
+package	canCreate
+package	cancelled
+package	compress
+package	conflict
+package	copyFile
+package	corpus
+package	crc32
+package	create
+package	data
+package	decompress
+package	deflated
+package	dictionaryLimit
+package	entries
+package	entriesOf
+package	entry
+package	error
+package	extension
+package	extract
+package	extractAll
+package	file
+package	finish
+package	fixture
+package	format
+package	freeName
+package	fromIo
+package	gzip
+package	gzipAt
+package	input
+package	intoInner
+package	isAvailable
+package	isGzip
+package	isXz
+package	isZstd
+package	list
+package	names
+package	nextEntry
+package	noise
+package	partName
+package	path
+package	position
+package	progress
+package	readFile
+package	reader
+package	run
+package	sizeOf
+package	sourceDateEpoch
+package	tar
+package	tarAt
+package	text
+package	tool
+package	windowLimit
+package	withFullPaths
+package	withLevel
+package	withMaxEntries
+package	withMaxSize
+package	withMaxWindow
+package	withPartSuffix
+package	writeTarGz
+package	writeZip
+package	zip
+package	zipAt
+outside	Answer	ops
+outside	Conflict	ops
+outside	CreateOptions	
+outside	DEFAULT_DICTIONARY_LIMIT	xz
+outside	DEFAULT_WINDOW_LIMIT	zstd
+outside	Decision	ops
+outside	Entry	
+outside	Entry	write
+outside	EntryKind	
+outside	EntryReader	zip
+outside	Error	
+outside	ErrorAnswer	ops
+outside	ExtractOptions	
+outside	Format	
+outside	GzDecoder	gzip
+outside	GzEncoder	gzip
+outside	Kind	write
+outside	Limits	
+outside	Observer	ops
+outside	Progress	ops
+outside	Report	ops
+outside	Silent	ops
+outside	TarReader	tar
+outside	TarStream	tar
+outside	XzDecoder	xz
+outside	XzEncoder	xz
+outside	ZipReader	zip
+outside	ZstdDecoder	zstd
+outside	ZstdEncoder	zstd
+outside	compress	xz
+outside	compress	zstd
+outside	crc32	
+outside	create	
+outside	decompress	gzip
+outside	decompress	xz
+outside	decompress	zstd
+outside	entries_of	write
+outside	free_name	ops
+outside	from_io	
+outside	gzip	write
+outside	gzip_at	write
+outside	is_gzip	gzip
+outside	is_xz	xz
+outside	is_zstd	zstd
+outside	part_name	ops
+outside	source_date_epoch	write
+outside	tar	write
+outside	tar_at	write
+outside	write_tar_gz	write
+outside	write_zip	write
+outside	zip	write
+outside	zip_at	write
+module	Failure	ops

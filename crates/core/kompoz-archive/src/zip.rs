@@ -6,15 +6,18 @@
 //! where it has one). Encrypted entries, other compression methods and split archives are refused as
 //! [`Error::Unsupported`].
 
+use std::fs::File;
+use std::io::{self, Read};
 use std::path::Path;
 
-use crate::{Entry, EntryKind, Error, checked_path, crc32, inflate};
+use crate::deflate::Inflate;
+use crate::{Crc32, Entry, EntryKind, Error, checked_path, crc32, to_io};
 
-/// A zip's entries, read from its bytes. Every entry's path was checked when it was opened (the crate's
-/// documentation).
+/// A zip's entries, read from its file (as each one is asked for, never loaded whole) or its bytes. Every entry's
+/// path was checked when it was opened (the crate's documentation).
 pub struct ZipReader {
     label: String,
-    bytes: Vec<u8>,
+    source: Source,
     entries: Vec<Entry>,
     stored: Vec<Stored>,
 }
@@ -37,25 +40,156 @@ const END64_LOCATOR: u32 = 0x0706_4b50;
 /// The longest symbolic link target read (Linux's `PATH_MAX`).
 const LONGEST_LINK: u64 = 4096;
 
+/// A zip's bytes: in memory, or in its file (read where asked, from any thread's place: `pread`, `ReadFile` at an
+/// offset).
+enum Source {
+    Bytes(Vec<u8>),
+    File { file: FileAt, len: u64 },
+}
+
+/// A file read at offsets.
+struct FileAt(#[cfg(any(unix, windows))] File, #[cfg(not(any(unix, windows)))] std::sync::Mutex<File>);
+
+impl FileAt {
+    fn new(file: File) -> FileAt {
+        #[cfg(any(unix, windows))]
+        return FileAt(file);
+        #[cfg(not(any(unix, windows)))]
+        return FileAt(std::sync::Mutex::new(file));
+    }
+
+    fn read_exact_at(&self, mut buf: &mut [u8], mut offset: u64) -> io::Result<()> {
+        while !buf.is_empty() {
+            #[cfg(unix)]
+            let n = std::os::unix::fs::FileExt::read_at(&self.0, buf, offset)?;
+            #[cfg(windows)]
+            let n = std::os::windows::fs::FileExt::seek_read(&self.0, buf, offset)?;
+            #[cfg(not(any(unix, windows)))]
+            let n = {
+                use std::io::{Seek, SeekFrom};
+                let mut file = self.0.lock().unwrap_or_else(|e| e.into_inner());
+                file.seek(SeekFrom::Start(offset))?;
+                file.read(buf)?
+            };
+            if n == 0 {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+            buf = &mut buf[n..];
+            offset += n as u64;
+        }
+        Ok(())
+    }
+}
+
+impl Source {
+    fn len(&self) -> u64 {
+        match self {
+            Source::Bytes(b) => b.len() as u64,
+            Source::File { len, .. } => *len,
+        }
+    }
+
+    /// `len` bytes at `offset`, which the zip must have.
+    fn read(&self, offset: u64, len: usize) -> Result<Vec<u8>, Error> {
+        let short = || Error::Malformed("its data is past the file's end".into());
+        let end = offset.checked_add(len as u64).filter(|&e| e <= self.len()).ok_or_else(short)?;
+        match self {
+            Source::Bytes(b) => Ok(b[offset as usize..end as usize].to_vec()),
+            Source::File { file, .. } => {
+                let mut buf = vec![0u8; len];
+                file.read_exact_at(&mut buf, offset).map_err(|e| Error::Io(e.to_string()))?;
+                Ok(buf)
+            }
+        }
+    }
+}
+
+/// The bytes `[at, end)` of a zip, read as a stream.
+struct Span<'a> {
+    source: &'a Source,
+    at: u64,
+    end: u64,
+}
+
+impl Read for Span<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = (buf.len() as u64).min(self.end - self.at).min(1 << 20) as usize;
+        if n == 0 {
+            return Ok(0);
+        }
+        match self.source {
+            Source::Bytes(b) => buf[..n].copy_from_slice(&b[self.at as usize..self.at as usize + n]),
+            Source::File { file, .. } => file.read_exact_at(&mut buf[..n], self.at)?,
+        }
+        self.at += n as u64;
+        Ok(n)
+    }
+}
+
+/// An entry's data as it is read: inflated (or stored), at most its size, its CRC-32 and size checked at its end.
+pub struct EntryReader<'a> {
+    inner: Body<'a>,
+    crc: Crc32,
+    expected_crc: u32,
+    left: u64,
+    size: u64,
+    label: String,
+}
+
+enum Body<'a> {
+    Stored(Span<'a>),
+    Deflated(Box<Inflate<Span<'a>>>),
+}
+
+impl Read for EntryReader<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        // (one byte more than its size asked for: an entry inflating past it is found)
+        let want = buf.len().min(self.left.saturating_add(1).min(usize::MAX as u64) as usize);
+        let n = match &mut self.inner {
+            Body::Stored(s) => s.read(&mut buf[..want])?,
+            Body::Deflated(d) => d.read(&mut buf[..want])?,
+        };
+        let fail = |e: Error| to_io(e.within(&self.label));
+        if n as u64 > self.left {
+            return Err(fail(Error::TooLarge(format!("it inflates past its size ({} bytes)", self.size))));
+        }
+        self.left -= n as u64;
+        self.crc.update(&buf[..n]);
+        if n == 0 {
+            if self.left != 0 {
+                return Err(fail(Error::Malformed(format!("{} bytes, not its {}", self.size - self.left, self.size))));
+            }
+            if self.crc.value() != self.expected_crc {
+                return Err(fail(Error::Malformed("its CRC-32 is wrong".into())));
+            }
+        }
+        Ok(n)
+    }
+}
+
 impl ZipReader {
-    /// The zip in the file at `path`.
+    /// The zip in the file at `path`, read from it as its entries are asked for.
     pub fn open(path: &Path) -> Result<ZipReader, Error> {
         let label = path.display().to_string();
-        let bytes = std::fs::read(path).map_err(|e| Error::Io(format!("{label}: {e}")))?;
-        ZipReader::read(bytes, label)
+        let file = File::open(path).map_err(|e| Error::Io(format!("{label}: {e}")))?;
+        let len = file.metadata().map_err(|e| Error::Io(format!("{label}: {e}")))?.len();
+        ZipReader::read(Source::File { file: FileAt::new(file), len }, label)
     }
 
     /// The zip `bytes` are.
     pub fn new(bytes: Vec<u8>) -> Result<ZipReader, Error> {
-        ZipReader::read(bytes, "zip".into())
+        ZipReader::read(Source::Bytes(bytes), "zip".into())
     }
 
-    fn read(bytes: Vec<u8>, label: String) -> Result<ZipReader, Error> {
-        let (entries, stored) = match central_directory(&bytes) {
+    fn read(source: Source, label: String) -> Result<ZipReader, Error> {
+        let (entries, stored) = match central_directory(&source) {
             Ok(found) => found,
             Err(e) => return Err(e.within(&label)),
         };
-        let mut zip = ZipReader { label, bytes, entries, stored };
+        let mut zip = ZipReader { label, source, entries, stored };
         // (a link's target is its data: read now, so that the list says it)
         for i in 0..zip.entries.len() {
             if zip.entries[i].kind == EntryKind::Symlink(String::new()) {
@@ -115,39 +249,41 @@ impl ZipReader {
     /// The bytes of the entry at `index` of [`ZipReader::entries`], inflated and checked against its CRC-32 and
     /// size (a folder's are none, a link's its target).
     pub fn data(&self, index: usize) -> Result<Vec<u8>, Error> {
+        let size = usize::try_from(self.entries[index].size).map_err(|_| {
+            Error::TooLarge("over this machine's memory".into())
+                .within(&format!("{}: entry {}", self.label, self.stored[index].name))
+        })?;
+        let mut reader = self.reader(index)?;
+        let mut out = Vec::with_capacity(size.min(64 << 20));
+        reader.read_to_end(&mut out).map_err(crate::from_io)?;
+        Ok(out)
+    }
+
+    /// The entry at `index` of [`ZipReader::entries`] as a stream: inflated as it is read, checked against its size
+    /// and CRC-32 at its end (an error of kind `InvalidData` holding the [`Error`]: [`crate::from_io`]).
+    pub fn reader(&self, index: usize) -> Result<EntryReader<'_>, Error> {
         let (entry, s) = (&self.entries[index], &self.stored[index]);
-        let fail = |e: Error| e.within(&format!("{}: entry {}", self.label, s.name));
+        let label = format!("{}: entry {}", self.label, s.name);
+        let fail = |e: Error| e.within(&label);
         let bad = || fail(Error::Malformed("its data can't be read".into()));
         if s.flags & 1 != 0 {
             return Err(fail(Error::Unsupported("it is encrypted".into())));
         }
-        let h = usize::try_from(s.local_header).map_err(|_| bad())?;
-        if u32_at(&self.bytes, h) != Some(LOCAL) {
+        let header = self.source.read(s.local_header, 30).map_err(|_| bad())?;
+        if u32_at(&header, 0) != Some(LOCAL) {
             return Err(bad());
         }
-        let name_len = usize::from(u16_at(&self.bytes, h + 26).ok_or_else(bad)?);
-        let extra_len = usize::from(u16_at(&self.bytes, h + 28).ok_or_else(bad)?);
-        let start = h + 30 + name_len + extra_len;
-        let length = usize::try_from(s.compressed_size).map_err(|_| bad())?;
-        let data = self.bytes.get(start..start.checked_add(length).ok_or_else(bad)?).ok_or_else(bad)?;
-        let size =
-            usize::try_from(entry.size).map_err(|_| fail(Error::TooLarge("over this machine's memory".into())))?;
-        let raw = match s.method {
-            0 => data.to_vec(),
-            8 => match inflate(data, size, size.min(data.len().saturating_mul(4))) {
-                Ok((raw, _)) => raw,
-                Err(None) => return Err(fail(Error::TooLarge(format!("it inflates past its size ({size} bytes)")))),
-                Err(Some(why)) => return Err(fail(Error::Malformed(why))),
-            },
+        let name_len = u64::from(u16_at(&header, 26).ok_or_else(bad)?);
+        let extra_len = u64::from(u16_at(&header, 28).ok_or_else(bad)?);
+        let start = s.local_header + 30 + name_len + extra_len;
+        let end = start.checked_add(s.compressed_size).filter(|&e| e <= self.source.len()).ok_or_else(bad)?;
+        let span = Span { source: &self.source, at: start, end };
+        let inner = match s.method {
+            0 => Body::Stored(span),
+            8 => Body::Deflated(Box::new(Inflate::new(span, "zip"))),
             m => return Err(fail(Error::Unsupported(format!("it is compressed by method {m}")))),
         };
-        if raw.len() != size {
-            return Err(fail(Error::Malformed(format!("{} bytes, not its {size}", raw.len()))));
-        }
-        if crc32(&raw) != s.crc {
-            return Err(fail(Error::Malformed("its CRC-32 is wrong".into())));
-        }
-        Ok(raw)
+        Ok(EntryReader { inner, crc: Crc32::new(), expected_crc: s.crc, left: entry.size, size: entry.size, label })
     }
 
     /// Every entry unpacked into `dir` (made where it isn't; new or empty), kept under it (the crate's
@@ -159,7 +295,7 @@ impl ZipReader {
         crate::extract::extract(&self.entries, data, dir).map_err(|e| if of_data { e } else { e.within(&self.label) })
     }
 
-    fn index(&self, name: &str) -> Option<usize> {
+    pub(crate) fn index(&self, name: &str) -> Option<usize> {
         self.stored.iter().position(|s| s.name == name).or_else(|| self.entries.iter().position(|e| e.path == name))
     }
 }
@@ -177,47 +313,61 @@ fn u64_at(b: &[u8], at: usize) -> Option<u64> {
 }
 
 /// Where the central directory is and how many entries it has: the end record's, or zip64's where it has one.
-fn directory_place(b: &[u8]) -> Result<(u64, u64, usize), Error> {
+fn directory_place(source: &Source) -> Result<(u64, u64, usize), Error> {
     let not_zip = || Error::Malformed("not a zip file (no end of central directory record)".into());
-    // (the record is 22 bytes and a comment of up to 64 KiB)
+    // (the record is 22 bytes and a comment of up to 64 KiB, with zip64's locator of 20 before it)
+    let len = source.len();
+    let tail_len = len.min(22 + 0xFFFF + 20);
+    let tail_start = len - tail_len;
+    let b = source.read(tail_start, tail_len as usize)?;
     let last = b.len().checked_sub(22).ok_or_else(not_zip)?;
     let lowest = last.saturating_sub(0xFFFF);
-    let eocd = (lowest..=last).rev().find(|&i| u32_at(b, i) == Some(END)).ok_or_else(not_zip)?;
+    let eocd = (lowest..=last).rev().find(|&i| u32_at(&b, i) == Some(END)).ok_or_else(not_zip)?;
     let short = || Error::Malformed("the end of central directory record is cut short".into());
-    let (disk, directory_disk) = (u16_at(b, eocd + 4).ok_or_else(short)?, u16_at(b, eocd + 6).ok_or_else(short)?);
-    let mut count = u64::from(u16_at(b, eocd + 10).ok_or_else(short)?);
-    let mut size = u64::from(u32_at(b, eocd + 12).ok_or_else(short)?);
-    let mut offset = u64::from(u32_at(b, eocd + 16).ok_or_else(short)?);
-    let zip64 = eocd.checked_sub(20).filter(|&l| u32_at(b, l) == Some(END64_LOCATOR));
+    let (disk, directory_disk) = (u16_at(&b, eocd + 4).ok_or_else(short)?, u16_at(&b, eocd + 6).ok_or_else(short)?);
+    let mut count = u64::from(u16_at(&b, eocd + 10).ok_or_else(short)?);
+    let mut size = u64::from(u32_at(&b, eocd + 12).ok_or_else(short)?);
+    let mut offset = u64::from(u32_at(&b, eocd + 16).ok_or_else(short)?);
+    let zip64 = eocd.checked_sub(20).filter(|&l| u32_at(&b, l) == Some(END64_LOCATOR));
     if let Some(locator) = zip64 {
         let bad = || Error::Malformed("the zip64 end of central directory record is damaged".into());
-        let at = usize::try_from(u64_at(b, locator + 8).ok_or_else(bad)?).map_err(|_| bad())?;
-        if u32_at(b, at) != Some(END64) {
+        let at = u64_at(&b, locator + 8).ok_or_else(bad)?;
+        let record = source.read(at, 56).map_err(|_| bad())?;
+        if u32_at(&record, 0) != Some(END64) {
             return Err(bad());
         }
-        if u32_at(b, locator + 16) != Some(1) || u32_at(b, at + 16) != Some(0) || u32_at(b, at + 20) != Some(0) {
+        if u32_at(&b, locator + 16) != Some(1) || u32_at(&record, 16) != Some(0) || u32_at(&record, 20) != Some(0) {
             return Err(Error::Unsupported("a zip split over several disks".into()));
         }
-        count = u64_at(b, at + 32).ok_or_else(bad)?;
-        size = u64_at(b, at + 40).ok_or_else(bad)?;
-        offset = u64_at(b, at + 48).ok_or_else(bad)?;
+        count = u64_at(&record, 32).ok_or_else(bad)?;
+        size = u64_at(&record, 40).ok_or_else(bad)?;
+        offset = u64_at(&record, 48).ok_or_else(bad)?;
     } else if disk != 0 || directory_disk != 0 {
         return Err(Error::Unsupported("a zip split over several disks".into()));
     }
     // (a count no directory of that size can hold: a damaged record, not a reason to allocate)
-    if count.saturating_mul(46) > size || offset.saturating_add(size) > b.len() as u64 {
+    if count.saturating_mul(46) > size || offset.saturating_add(size) > len {
         return Err(Error::Malformed("the central directory is past the file's end".into()));
     }
     Ok((offset, size, count as usize))
 }
 
-/// The entries the central directory lists, each one's path checked.
-fn central_directory(b: &[u8]) -> Result<(Vec<Entry>, Vec<Stored>), Error> {
-    let (offset, _, count) = directory_place(b)?;
-    let mut at = offset as usize;
+/// The entries the central directory lists, each one's path checked, none sharing its data with another (the
+/// overlapping zip bomb's way).
+fn central_directory(source: &Source) -> Result<(Vec<Entry>, Vec<Stored>), Error> {
+    let (offset, size, count) = directory_place(source)?;
+    let b = source.read(
+        offset,
+        usize::try_from(size).map_err(|_| Error::TooLarge("a central directory over this machine's memory".into()))?,
+    )?;
+    let mut at = 0usize;
     let (mut entries, mut stored) = (Vec::with_capacity(count), Vec::with_capacity(count));
+    // (each entry's data: where its local header is, and where its data ends at the least: its header's fixed part
+    // and its compressed size after it)
+    let mut spans = Vec::with_capacity(count);
     for n in 0..count {
         let bad = || Error::Malformed(format!("the central directory's entry {n} is damaged"));
+        let b = &b[..];
         if u32_at(b, at) != Some(CENTRAL) {
             return Err(bad());
         }
@@ -308,6 +458,11 @@ fn central_directory(b: &[u8]) -> Result<(Vec<Entry>, Vec<Stored>), Error> {
         let size = if kind == EntryKind::Directory { 0 } else { size };
         entries.push(Entry { path, kind, mode, size, mtime });
         stored.push(Stored { name, flags, method, crc, compressed_size, local_header });
+        spans.push((local_header, local_header.saturating_add(30).saturating_add(compressed_size)));
+    }
+    spans.sort_unstable();
+    if spans.windows(2).any(|w| w[0].1 > w[1].0) {
+        return Err(Error::Malformed("entries that share their data (a zip bomb's way)".into()));
     }
     Ok((entries, stored))
 }

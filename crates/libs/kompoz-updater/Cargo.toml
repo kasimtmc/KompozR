@@ -57,10 +57,13 @@ kompoz-material3 = { path = "../kompoz-material3", version = "0.6.0", optional =
 kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.6.0", optional = true }
 kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.6.0", optional = true }
 
-# (the tar install's .tar.gz, the Windows zip and the macOS app unpacked, every path kept under its folder; Android
-# installs the APK whole and the web has no updater, so neither builds it)
-[target.'cfg(any(target_os = "linux", target_os = "macos", windows))'.dependencies]
-kompoz-archive = { path = "../../core/kompoz-archive", version = "0.6.0" }
+# (the tar install's .tar.gz, the Windows zip and the macOS app unpacked, every path kept under its folder: each
+# platform only the formats it reads, no writer; Android installs the APK whole and the web has no updater, so
+# neither builds it)
+[target.'cfg(target_os = "linux")'.dependencies]
+kompoz-archive = { path = "../../core/kompoz-archive", version = "0.6.0", features = ["tar", "gz"] }
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+kompoz-archive = { path = "../../core/kompoz-archive", version = "0.6.0", features = ["zip"] }
 
 # Windows: whether the app runs packaged (an MSIX's updates are its store's: GetCurrentPackageFullName), the
 # restart's wait for the old process (OpenProcess, WaitForSingleObject), and the zip's swap re-run elevated through
@@ -76,6 +79,6 @@ features = [
 # (the tests' own signify keys and signatures)
 kompoz-crypto = { path = "../../core/kompoz-crypto", features = ["sign"] }
 # (the installs' tests' own archives)
-kompoz-archive = { path = "../../core/kompoz-archive", features = ["write"] }
+kompoz-archive = { path = "../../core/kompoz-archive", features = ["zip", "tar", "gz", "write"] }
 # (the card's tests: headless, on the tests' UI thread)
 kompoz-test = { path = "../../core/kompoz-test" }

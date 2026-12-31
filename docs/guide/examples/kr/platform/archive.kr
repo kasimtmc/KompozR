@@ -1,0 +1,43 @@
+package guide.platform
+
+import dev.kompozr.archive.*
+import dev.kompozr.archive.ops.Observer
+import dev.kompozr.archive.ops.Progress
+
+// A folder of an archive as a file manager lists it: each entry's name and size, a folder's with a slash.
+fun archiveListing(path: String, folder: String): String {
+    val archive = Archive.open(path).getOrThrow()
+    return archive.list(folder).map { entry ->
+        val name = entry.path.substringAfterLast('/')
+        if (archive.list(entry.path).isNotEmpty()) "$name/" else "$name ${entry.size}"
+    }.joinToString(", ")
+}
+
+// One file of it read.
+fun archiveText(path: String, file: String): String =
+    Archive.open(path).getOrThrow().readFile(file).getOrThrow().decodeToString()
+
+// What a progress bar shows: the bytes written of all.
+class ArchiveProgress : Observer {
+    var done = 0UL
+    var total = 0UL
+    override fun progress(progress: Progress) {
+        done = progress.bytesDone
+        total = progress.bytesTotal
+    }
+}
+
+// A folder of it unpacked under its own name, a name taken kept beside ("share (2)").
+fun unpackArchiveFolder(path: String, folder: String, into: String): String {
+    val archive = Archive.open(path).getOrThrow()
+    val bar = ArchiveProgress()
+    val report = archive.extract(listOf(folder), into, ExtractOptions(), bar).getOrThrow()
+    return "${report.placed.size} placed, ${bar.done} of ${bar.total} bytes"
+}
+
+// A folder packed into a .tar.zst where this build writes one.
+fun packFolder(folder: String, target: String): String {
+    if (!Format.TarZst.canCreate()) return "no .tar.zst here"
+    val report = create(listOf(folder), target, Format.TarZst, CreateOptions().withLevel(9u), object : Observer {})
+    return "${report.getOrThrow().placed.size} made"
+}

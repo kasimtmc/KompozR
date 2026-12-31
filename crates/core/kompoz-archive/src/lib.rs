@@ -1,15 +1,26 @@
-//! KompozR's archives: zip, gzip and tar read, listed and unpacked, and (feature `write`) the zip and tar.gz of the
-//! kompoz tool's packages written. One dependency, miniz_oxide's deflate.
+//! KompozR's archives: zip, tar, gzip, xz and Zstandard read, listed like a folder and unpacked, and archives made
+//! from files and folders; each format a feature of its own, so a program builds only the formats it reads or
+//! writes (nobody builds what they didn't add).
 //!
-//! - [`zip::ZipReader`]: a zip's entries from its central directory (zip64 too), stored or deflated ones read with
-//!   their CRC-32 checked, each entry's Unix mode and symbolic link where the zip was made on Unix (Info-ZIP's,
-//!   bsdtar's and the kompoz tool's way: the mode in the external attributes' upper half).
-//! - [`gzip`]: RFC 1952's members (one or several, as `gzip -d` reads them), each one's CRC-32 and length checked.
-//! - [`tar::TarReader`]: POSIX ustar (its name and prefix fields), GNU's long names and links (`././@LongLink`, as
-//!   GNU tar and bsdtar write a path that doesn't fit), GNU's base-256 sizes, and pax extended headers' `path`,
-//!   `linkpath`, `size` and `mtime`; a `.tar.gz` through [`tar::TarReader::from_gzip`].
-//! - [`write`] (feature `write`): the reproducible writers, the entries of a folder in a fixed order with one time
-//!   (`SOURCE_DATE_EPOCH` where it is set), so a package is the same bytes on every host.
+//! | feature | what it adds |
+//! |---|---|
+//! | `zip` | [`zip::ZipReader`]: a zip's entries from its central directory (zip64 too), stored or deflated ones read with their CRC-32 checked, each entry's Unix mode and symbolic link where the zip was made on Unix (Info-ZIP's, bsdtar's and 7-Zip's way: the mode in the external attributes' upper half); read from the file as needed, never loaded whole |
+//! | `tar` | [`tar::TarReader`] and [`tar::TarStream`]: POSIX ustar (its name and prefix fields), GNU's long names and links (`././@LongLink`), GNU's base-256 sizes, pax extended headers' `path`, `linkpath`, `size` and `mtime`; a stream read as it comes |
+//! | `gz` | [`gzip`]: RFC 1952's members (one or several, as `gzip -d` reads them), each one's CRC-32 and length checked, decoded in memory or as a stream ([`gzip::GzDecoder`]) |
+//! | `xz` | [`xz`]: the .xz container (its streams, blocks, index and checks: CRC-32, CRC-64, SHA-256) KompozR's own, LZMA2 and the BCJ and delta filters lzma-rust2's (pure Rust); the dictionary limited |
+//! | `zst` | [`zstd`]: Zstandard (RFC 8878), KompozR's own decoder (and encoder); the window limited |
+//! | `write` | the writers of the formats on: [`create`] (an archive of files and folders), the encoders ([`gzip::GzEncoder`], [`xz::XzEncoder`], [`zstd::ZstdEncoder`]), and [`write`]'s reproducible package writers of the kompoz tool |
+//!
+//! With `zip` or `tar` on, [`Archive`] opens any of them by its first bytes (`.zip`, `.tar`, `.tar.gz`, `.tar.xz`,
+//! `.tar.zst`, and a single `.gz`, `.xz` or `.zst` file as an archive of one file), lists it like a folder
+//! ([`Archive::list`]: each folder's entries, with their sizes, modes, times and links; the folders an archive
+//! implies but doesn't list among them), reads one file of it, and unpacks one entry, a selection or all of it
+//! ([`Archive::extract`]) as a file manager does: its [`ops::Progress`] told, cancelled when asked, an entry's error
+//! answered retry / skip / abort, a name taken answered replace / skip / keep both / merge, each file written under
+//! a hidden part name and renamed when whole. [`create`] makes a zip, a tar or a `.tar.gz` / `.tar.xz` / `.tar.zst`
+//! of files and folders the same way, the archive taking the first free name ("name (2).zip") where its own was
+//! taken meanwhile; each entry's mode and time go with it, a link as a link (in a zip too: Info-ZIP's way).
+//! [`Format::is_available`] says which formats this build reads, [`Format::can_create`] which it writes.
 //!
 //! # Paths, and what is refused
 //!
@@ -20,32 +31,55 @@
 //! `.` components, empty ones or a trailing `/` (a tar's `./bin/app` is `bin/app`; the folder `./` itself is no
 //! entry).
 //!
-//! Unpacking ([`zip::ZipReader::extract`], [`tar::TarReader::extract`]) is into a new or empty folder and keeps
-//! everything under it:
+//! Unpacking keeps everything under the target folder:
 //!
 //! - A symbolic link's target must be relative, its `..` components only at its start and no more of them than the
-//!   link's own folder is deep (`lib/a -> ../share/a`, never `../../x` from `lib/`, `/usr/x` or `b/../../x`): every
-//!   `..` is then taken from a real folder of the target, so no chain of links leads out of it. The links are made
-//!   last, after every file, so nothing is written through one (on Windows, where the user may make links:
-//!   Developer Mode, or an administrator; else unpacking one fails).
+//!   link's own folder is deep where it is unpacked (`lib/a -> ../share/a`, never `../../x` from `lib/`, `/usr/x`
+//!   or `b/../../x`): every `..` is then taken from a real folder of the target, so no chain of links leads out of
+//!   it. The links are made last, after every file, so nothing is written through one (on Windows, where the user
+//!   may make links: Developer Mode, or an administrator; else unpacking one fails).
 //! - Nothing is written under a link or a file: an entry whose folder is a link or a file of the archive, or a link
 //!   already in the target, is refused; a file is created anew, never opened through an existing link.
 //! - A hard link (tar) must name a file the archive had before it, and becomes a copy of that file.
 //! - Device files and FIFOs are refused; so is one path twice (but for folders).
 //! - Modes keep their permission bits (`0o777`): setuid, setgid and sticky bits are dropped.
 //!
-//! Sizes are checked as entries are read: a zip entry inflating past its declared size, a gzip past the limit its
-//! caller gives ([`gzip::decompress`]), a tar entry past the archive's end are refused ([`Error::TooLarge`],
-//! [`Error::Malformed`]).
+//! # Zip bombs
+//!
+//! Sizes are checked as entries are read: a zip entry inflating past its declared size, a stream past the limit its
+//! caller gives, a tar entry past the archive's end are refused ([`Error::TooLarge`], [`Error::Malformed`]); a zip
+//! whose entries share their data (the overlapping "non-recursive" bomb) is refused when opened. [`Limits`] bound
+//! what [`Archive`] takes on: the bytes all its entries unpack to (declared and decoded), how many entries it has,
+//! and the memory a zstd window or an xz dictionary may ask for. Archives inside archives are never opened by
+//! themselves.
 
 use std::fmt;
 
+mod archive;
+mod create;
+#[cfg(any(feature = "zip", feature = "gz"))]
+mod deflate;
 mod extract;
+mod format;
+#[cfg(feature = "gz")]
 pub mod gzip;
+pub mod ops;
+#[cfg(feature = "tar")]
 pub mod tar;
-#[cfg(feature = "write")]
+#[cfg(test)]
+mod testdata;
+#[cfg(all(feature = "write", any(feature = "zip", feature = "tar")))]
 pub mod write;
+#[cfg(feature = "xz")]
+pub mod xz;
+#[cfg(feature = "zip")]
 pub mod zip;
+#[cfg(feature = "zst")]
+pub mod zstd;
+
+pub use archive::{Archive, ExtractOptions, Limits};
+pub use create::{CreateOptions, create};
+pub use format::Format;
 
 /// Why an archive couldn't be read or unpacked.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -95,7 +129,22 @@ impl Error {
     }
 }
 
-/// An entry of an archive, as [`zip::ZipReader::entries`] and [`tar::TarReader::entries`] list them.
+/// The [`Error`] an I/O error is: the one a decoding stream ([`zstd::ZstdDecoder`], [`xz::XzDecoder`],
+/// [`gzip::GzDecoder`]) carried in it, else [`Error::Io`].
+pub fn from_io(e: std::io::Error) -> Error {
+    match e.get_ref().and_then(|inner| inner.downcast_ref::<Error>()) {
+        Some(inner) => inner.clone(),
+        None => Error::Io(e.to_string()),
+    }
+}
+
+/// An I/O error carrying `e` (what [`from_io`] gives back).
+pub(crate) fn to_io(e: Error) -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::InvalidData, e)
+}
+
+/// An entry of an archive, as [`Archive::entries`], [`zip::ZipReader::entries`] and [`tar::TarReader::entries`]
+/// list them.
 #[derive(Clone, PartialEq, Eq, Debug)]
 #[non_exhaustive]
 pub struct Entry {
@@ -128,22 +177,43 @@ pub enum EntryKind {
 
 /// The CRC-32 of `data` (ISO 3309, as zip, gzip and PNG use it).
 pub fn crc32(data: &[u8]) -> u32 {
-    const TABLE: [u32; 256] = {
-        let mut table = [0u32; 256];
-        let mut n = 0;
-        while n < 256 {
-            let mut c = n as u32;
-            let mut k = 0;
-            while k < 8 {
-                c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
-                k += 1;
-            }
-            table[n] = c;
-            n += 1;
+    let mut crc = Crc32::new();
+    crc.update(data);
+    crc.value()
+}
+
+/// A CRC-32 taken a piece at a time.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Crc32(u32);
+
+const CRC_TABLE: [u32; 256] = {
+    let mut table = [0u32; 256];
+    let mut n = 0;
+    while n < 256 {
+        let mut c = n as u32;
+        let mut k = 0;
+        while k < 8 {
+            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+            k += 1;
         }
-        table
-    };
-    !data.iter().fold(!0u32, |c, &b| TABLE[((c ^ u32::from(b)) & 0xFF) as usize] ^ (c >> 8))
+        table[n] = c;
+        n += 1;
+    }
+    table
+};
+
+impl Crc32 {
+    pub(crate) fn new() -> Crc32 {
+        Crc32(!0)
+    }
+
+    pub(crate) fn update(&mut self, data: &[u8]) {
+        self.0 = data.iter().fold(self.0, |c, &b| CRC_TABLE[((c ^ u32::from(b)) & 0xFF) as usize] ^ (c >> 8));
+    }
+
+    pub(crate) fn value(&self) -> u32 {
+        !self.0
+    }
 }
 
 /// `raw` as an entry's path (the crate's documentation): `/`-separated, relative, without `.` or empty components;
@@ -208,6 +278,7 @@ pub(crate) fn check_link(path: &str, target: &str) -> Result<(), Error> {
     Ok(())
 }
 
+#[cfg(feature = "gz")]
 /// `input`'s raw deflate stream inflated, at most `limit` bytes (`Err(None)` past it), and how many bytes of
 /// `input` it took (a gzip member's trailer follows).
 pub(crate) fn inflate(input: &[u8], limit: usize, hint: usize) -> Result<(Vec<u8>, usize), Option<String>> {
@@ -293,6 +364,7 @@ mod tests {
         }
     }
 
+    #[cfg(any(feature = "zip", feature = "gz"))]
     #[test]
     fn inflate_stops_at_its_limit_and_tells_what_it_took() {
         let data = vec![7u8; 100_000];

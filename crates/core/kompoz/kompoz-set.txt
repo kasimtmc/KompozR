@@ -8,7 +8,7 @@ crate	kompoz	0.6.0	umbrella	-	-
 crate	kompoz-animation	0.6.0	core	-	-
 crate	kompoz-animation-graphics	0.6.0	library	resources	0.6.0
 crate	kompoz-api-index	0.6.0	core	-	-
-crate	kompoz-archive	0.6.0	core	-	-
+crate	kompoz-archive	0.6.0	core	archive	-
 crate	kompoz-audio	0.6.0	library	audio	0.6.0
 crate	kompoz-audio-player	0.6.0	library	media	0.6.0
 crate	kompoz-audio-spectrum	0.6.0	library	audio-spectrum	0.6.0

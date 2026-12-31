@@ -4,6 +4,21 @@
 //! error without it (an icon theme's feature's too: `__kompoz_feature_icons_outlined!("Icons.Outlined.Search")`);
 //! and the placeholders the prelude has for a gated library's picks without its feature.
 
+#[cfg(feature = "archive")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_archive {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "archive"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_archive {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `archive` library (feature `archive` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "audio")]
 #[doc(hidden)]
 #[macro_export]
@@ -1148,6 +1163,9 @@ macro_rules! __kompoz_feature_zoomable {
 /// crate (the name means nothing else), deprecated with what to enable.
 #[doc(hidden)]
 pub mod __unavailable {
+    #[deprecated(note = "`Archive` needs the `archive` library (feature `archive` of `kompoz`)")]
+    #[allow(non_camel_case_types)]
+    pub struct Archive;
     #[deprecated(note = "`AudioFormat` needs the `audio` library (feature `audio` of `kompoz`)")]
     #[allow(non_camel_case_types)]
     pub struct AudioFormat;

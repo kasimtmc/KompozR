@@ -320,6 +320,9 @@ pub use kompoz_updater as updater;
 // (folders watched)
 #[cfg(feature = "folder-watch")]
 pub use kompoz_folder_watch as folder_watch;
+// (stage 21: archives listed, unpacked and made; each format its own `archive-*` feature)
+#[cfg(feature = "archive")]
+pub use kompoz_archive as archive;
 // (the storage volumes)
 #[cfg(feature = "storage-volumes")]
 pub use kompoz_storage_volumes as storage_volumes;

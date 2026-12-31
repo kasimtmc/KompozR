@@ -16,7 +16,7 @@ workspace = true
 # `updates.public_key` checked)
 kompoz-api-index = { path = "../crates/core/kompoz-api-index", features = ["archives", "crypto"] }
 # (the jars and AARs the generators read, the prebuilt Android bridges' archives)
-kompoz-archive = { path = "../crates/core/kompoz-archive" }
+kompoz-archive = { path = "../crates/core/kompoz-archive", features = ["zip"] }
 # (SHA-256: the shaders' versions)
 kompoz-crypto = { path = "../crates/core/kompoz-crypto" }
 # (gzipping the web's modules; the web test's PNG pictures)

@@ -59,6 +59,33 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - New on every platform: `mime_type_parents`, `is_mime_type_a` (transitive, a pattern taken, the specification's
   `text/plain` and `application/octet-stream` rules where there is no database) and `uses_shared_mime_info`.
 
+### Archives: listed like a folder, unpacked by a selection, made from files; xz and KompozR's own Zstandard (stage 21, s21-archive)
+
+- kompoz-archive's formats are features of their own, off by default: `zip`, `tar`, `gz`, `xz`, `zst`, and `write`
+  the writers; the umbrella's library `archive` (`archive-zip`, `archive-tar`, `archive-gz`, `archive-xz`,
+  `archive-zst`, `archive-write`). `Format::is_available` / `can_create` say what a build reads and writes. The updater
+  builds `tar` and `gz` on Linux, `zip` on Windows and macOS, nothing else.
+- `Archive::open` opens a zip, a tar, a `.tar.gz` / `.tar.xz` / `.tar.zst` or a single `.gz` / `.xz` / `.zst` by its
+  first bytes; `entries`, `list(folder)` (the folders its paths imply added), `entry`, `size_of`, `read_file`,
+  `copy_file`. `extract(selection, into, options, observer)` unpacks one entry, a selection or all of it: a selected
+  entry under its own name (or its whole path), each name taken asked about (`Replace`, `Skip`, `KeepBoth` under a
+  free "name (2)", `Merge`, for one or for all), each entry's error answered `Retry`, `Skip` or `Abort`, progress
+  told and cancelling asked between pieces, a file written under a hidden part name and renamed when whole.
+- `create(sources, target, format, options, observer)` makes a zip (Unix modes, links, Info-ZIP's times, zip64 where
+  needed), a tar (ustar, pax), a `.tar.gz` / `.tar.xz` / `.tar.zst` or a single compressed file from files and
+  folders, the same way: part file, free name where the target was taken, retry/skip/abort on a file that can't be
+  read. The `ops` types (`Progress`, `Conflict`, `Answer`, `Decision`, `ErrorAnswer`, `Observer`, `Failure`,
+  `Report`, `free_name`, `part_name`) are Raf's.
+- xz: KompozR's own container (checks, index, padding, a dictionary limit) over lzma-rust2's LZMA2, delta and BCJ
+  filters (pure Rust); its SHA-256 kompoz-crypto's. Zstandard: KompozR's own decoder and encoder (RFC 8878), its
+  levels 1 to 9 within about 6 % of the reference zstd at 1 and 3 and smaller than `zstd -9` at 9. Both have fuzz
+  targets (`cargo xtask fuzz run --group archive`).
+- Safety: the zip reader reads from the file (positional reads) and refuses entries that share their data; `Limits`
+  holds the size unpacked, the entries and the window or dictionary; a link is checked where it lands when a
+  selection is unpacked.
+- Breaking: `kompoz-archive` has no format without its feature (a dependent names `zip`, `tar`, `gz`…); `ZipReader`
+  reads from its file (`ZipReader::open`), `ZipReader::reader` streams an entry. Kotlin: `import dev.kompozr.archive.*`.
+
 ### The media transformer: several video tracks, gaps, transitions and fades (stage 20, s21 multitrack part 1)
 
 - Every video sequence of a `Composition` is a layer of the exported picture: sequence 0 on top, as Media3's

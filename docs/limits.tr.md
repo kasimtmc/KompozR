@@ -1272,6 +1272,31 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 - Yazılan dosyalar burada ffprobe/FFmpeg, `flac -t` ve `metaflac` ile denetlendi; henüz foobar2000, Mp3tag, iTunes ya da
   bir cihazda Android'in `MediaMetadataRetriever`'ı ile değil.
 
+## Arşivler (kompoz-archive)
+
+- Okunmayanlar: şifrelenmiş ya da saklanmış veya deflate dışında sıkıştırılmış zip girdileri (Deflate64, bzip2, LZMA,
+  zip içinde Zstandard), bölünmüş ya da yayılmış zip'ler, GNU tar'ın seyrek dosyaları (her biri `Error::Unsupported`
+  ile geri çevrilir); bir sözlükle yapılmış Zstandard çerçeveleri; `.lzma` (xz'den önceki yalın LZMA), `.bz2`, `.7z` ve
+  `.rar` dosyaları.
+- Yazılmayanlar: şifrelenmiş zip'ler, bir zip'in NTFS zamanları ya da Windows öznitelikleri (bir klasörünki dışında),
+  tar'ın kullanıcı ve grup adları, genişletilmiş öznitelikler ve ACL'ler; bir sabit bağ dosyasının ikinci bir kopyası
+  olarak yazılır. xz kodlayıcısı tek iş parçacığında tek blok yazar; Zstandard kodlayıcısının en iyi ayrıştırıcısı
+  (zstd'nin 16 ve üstü düzeyleri), uzak eşleşmesi ya da sözlükleri yoktur ve tek iş parçacıklıdır (zstd'ninkinin
+  yanında oranı: [arşivler başvurusu](reference/tr/archives.md)).
+- Açmak bir dosyanın değişme zamanını ve kipini, bir klasörün kipini koyar, hiçbir zaman sahibini; bir klasörün zamanı
+  açmanın bıraktığı gibi kalır. Windows'ta kipler konmaz ve sembolik bir bağ yalnızca kullanıcının bağ yapabildiği
+  yerde yapılır (Geliştirici Modu ya da bir yönetici): başka yerde girdinin hatası sorulur (yeniden dene, atla, dur).
+- Sıkıştırılmış bir tar bir akış olarak okunur: listelemek onu baştan sona çözer ve her `extract` onu yeniden başından
+  okur (bir zip'in girdileri bulundukları yerde okunur).
+- Gözlemci işlemin kendi iş parçacığında çağrılır ve hiçbir şey eşzamansız değildir: bir program işlemi bir işçi iş
+  parçacığında çalıştırır.
+- Kotlin sözdiziminde arşivin numaralandırmalarının (`Format`, `Answer`, `ErrorAnswer`) metni yalnızca bir dizgi
+  şablonunda vardır (`"$format"`), bir listeninkinde değil (`formats.joinToString()`): kompoz-archive, öbür
+  kütüphanelerin numaralandırmalarına Kotlin metnini veren çalışma zamanının altında derlenir.
+- Zip64, bsdtar'ın ve Python'un arşivlerinden okunur ve gerektiği yerde yazılır; 4 GiB'ı geçen bir arşiv sınamalarda
+  yapılmadı ya da okunmadı (boyutları küçük kalır). Sınamaların yapıldığı makinede Info-ZIP'in `zip`'i yoktu; onun
+  yolu, makinede olan bsdtar'ın ve 7-Zip'inkidir.
+
 ## Çalan sesin spektrumu
 
 - mpv'nin istemci API'si örnek vermez: bir `MpvPlayer`'ın spektrumu yoktur (`lavfi` süzgeçleri ölçebilirdi, ama aynı
