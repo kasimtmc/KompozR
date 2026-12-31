@@ -71,7 +71,7 @@ internal object KompozAudioDevices {
                 d.id.toString(),
                 d.productName?.toString() ?: "",
                 d.type.toString(),
-                d.address ?: "",
+                d.address,
                 d.sampleRates.joinToString(","),
                 d.channelCounts.joinToString(","),
                 d.encodings.joinToString(","),
