@@ -293,7 +293,7 @@ fn composition_effects_draw_over_the_composited_picture_once_and_a_shared_lut_is
     assert!(bright && near(nv12_at(&yuv, &layout, 2, 2), RED, 4), "no caption drawn");
     // One LUT (an inversion, from its values) shared by two layers: both through it (red becomes cyan), its table
     // one.
-    let values = (0..8).map(|i| [1.0 - (i & 1) as f32, 1.0 - ((i >> 1) & 1) as f32, 1.0 - (i >> 2) as f32]).collect();
+    let values = (0..8).flat_map(|i| [1.0 - (i & 1) as f32, 1.0 - ((i >> 1) & 1) as f32, 1.0 - (i >> 2) as f32]).collect();
     let invert = SingleColorLut::from_values(2, values).unwrap();
     let (a, b) = (VideoEffects::new(vec![invert.clone().into()]), VideoEffects::new(vec![invert.into()]));
     let shared = [

@@ -971,9 +971,24 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Bir öğenin renk efektleri (`RgbMatrix`, `HslAdjustment`, `SingleColorLut`) tek bir tabloya pişirilir: zamanla
   değişemezler (matrisi zamana bağlı bir `RgbMatrix` 0 anındaki haliyle alınır) ve bindirme listenin neresinde olursa
   olsun yalnızca kareyi boyarlar, bindirmeleri asla (Media3 bir renk efektinden önce çizilen bindirmeyi boyar).
-- Çıktının kare hızı ilk video öğesininkidir (en çok 60); sonraki, daha yüksek hızlı bir öğenin kareleri ona göre
-  atılır. Boyutu ilk öğenin efektlerinden sonraki boyutudur (çift sayıya yuvarlanır); öteki öğeler ortalanarak içine
-  sığdırılır.
+- (20. aşama) Boşluksuz ve geçişsiz tek bir video dizisi kaynağının karelerini korur: çıktının kare hızı ilk
+  öğesininkidir (en çok 60; `set_frame_rate` onu yeniden örneklemez), sonraki, daha yüksek hızlı bir öğenin kareleri
+  ona göre atılır. Birkaç video dizisi, bir boşluk ya da bir geçiş kompozisyonun saatiyle çizilir (`set_frame_rate`,
+  yoksa ilk videonun hızı, en çok 60): her katman her tıkta o ana dek gelmiş son karesini gösterir (kareler
+  yinelenir ya da atılır, hiçbir zaman aralarında harmanlanmaz). Birleştirilmiş görüntünün boyutu birleştirici
+  ayarlarınındır (Media3'ün varsayılanı: ilk video girdisinin efektlerinden sonraki boyutu, çift sayıya yuvarlanır);
+  başka boyutta bir öğe ortalanarak katmanına sığdırılır.
+- (20. aşama) `VideoCompositorSettings`'teki `input_id` ve `TrackLayout`'un izleri yalnız video dizilerini sayar
+  (Media3'te dizinin bütün diziler arasındaki sırasıdır): bir müzik dizisi ondan sonraki izleri kaydırmaz. Media3'ün
+  `DefaultVideoCompositor`'ı ikincil bir girdinin, birincilinkine zamanca en yakın karesini seçer; KompozR her
+  katmanın tıktaki ya da ondan önceki karesini gösterir. Bir katmanın 1'den küçük saydamlığı tek bir grup olarak
+  çizilir (öğesinin bindirmeleri de onunla soluklaşır).
+- (20. aşama) Geçişler KompozR'ındır (Media3'ün Transformer'ında yok): çapraz geçiş, siyaha geçiş, sola ve sağa
+  kaydırma, 0,2 ile 2 s arası, öğe başına (`set_transition_in` / `set_transition_out`); silme, yakınlaştırma ya da
+  kendi gölgelendiricisiyle bir geçiş yok.
+- (20. aşama) Rengi ya da geometrisi olan bir kompozisyon efekti birleştirilmiş görüntüyü ikinci kez çizer (görüntü
+  GPU'dan geri okunur ve efektlerden geçirilerek çizilir: kare başına bir kopya daha); yalnız bindirmeler aynı
+  geçişte çizilir.
 - Çıktının sesi ilk ses öğesinin örnekleme hızında (8 ile 48 kHz arası), tek ya da çift kanallı AAC'dir (aygıtta
   AAC kodlayıcısı yoksa ya da `set_audio_mime_type` isterse Opus; daha çok kanal aşağı karıştırılır). Kompozisyonun kendi ses işlemcilerine akışın sonu söylenmez: örnekleri geride tutan
   biri (bir gecikme, bir zaman uzatma) son örneklerini yitirir.

@@ -127,4 +127,6 @@ pub use crate::__unavailable::Surface;
 #[allow(deprecated)]
 pub use kompoz_text::TextGranularity;
 #[allow(deprecated)]
+pub use kompoz_animation::Transition;
+#[allow(deprecated)]
 pub use kompoz_ui::window::Window;

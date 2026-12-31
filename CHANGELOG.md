@@ -5,6 +5,28 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The media transformer: several video tracks, gaps, transitions and fades (stage 20, s21 multitrack part 1)
+
+- Every video sequence of a `Composition` is a layer of the exported picture: sequence 0 on top, as Media3's
+  `DefaultVideoCompositor` draws them. `Composition::Builder::set_video_compositor_settings` takes Media3's
+  `VideoCompositorSettings` (`output_size`, `overlay_settings` giving a `StaticOverlaySettings`), the default
+  Media3's; KompozR's `TrackLayout` / `TrackPlacement` place each track in a rectangle of the picture (fit or crop,
+  clipped, an alpha, hidden). `input_id` counts the video sequences only; a hidden track opens no video decoder.
+  Each item's decoder is opened only while the item is on screen.
+- Gaps (`EditedMediaItemSequence::Builder::add_gap`, Media3's), `EditedMediaItemSequence::from_timeline` (starts in
+  the output's time, about one frame of tolerance), transitions (`EditedMediaItem::Builder::set_transition_in` /
+  `set_transition_out`: crossfade, fade to black, slides left and right; between the items of a track, or against
+  the layers under one after a gap), the sound crossfaded with equal power.
+- `Composition::Builder::set_frame_rate`: several tracks, a gap or a transition are drawn on the composition's
+  clock (by default the first video's rate, 60 at most); one plain video sequence keeps its source's frames and
+  times as before. The composition's effects are drawn once over the composited picture.
+- Audio: Media3's `GainProcessor` with `DefaultGainProvider` (`addFadeAt`, the linear and equal-power fades, an
+  app's `FadeProvider`), `AudioProcessor.StreamMetadata` and `flush(streamMetadata)`;
+  `EditedMediaItemSequence::Builder::set_audio_fade_out_at_end` fades a looping sequence out at the composition's
+  end. `SingleColorLut::from_values` makes a LUT from its colours; a LUT's clones share one table and one texture.
+- Breaking: the export's `FrameRenderer::render` takes a `Picture` (its layers, the composition's effects) instead
+  of one frame; `GpuFrames::render_frame` draws one frame as `render` did.
+
 ### `cargo xtask tool install` offline (stage 20, updater toolinst)
 
 - `cargo xtask tool install | test` take the pinned kompoz tool from a local clone of its repository with no

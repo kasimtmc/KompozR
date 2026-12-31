@@ -8,6 +8,7 @@ item	AudioFormat	new	Function	audio	AudioFormat		None	AudioFormat	REACHABLE
 param	sample_rate	sampleRate	i32	none		0
 param	channel_count	channelCount	i32	none		0
 param	encoding	encoding	i32	none		0
+item	AudioProcessor.StreamMetadata.Builder	Builder	Function	audio	StreamMetadata		None	StreamMetadataBuilder	REACHABLE
 item	Available	Available	Variant	transformer	ProgressState		None	ProgressState	REACHABLE
 item	Builder	Builder	Function	transformer	Transformer		None	TransformerBuilder	REACHABLE
 item	ChannelMixingAudioProcessor	new	Function	audio	ChannelMixingAudioProcessor		None	ChannelMixingAudioProcessor	REACHABLE
@@ -20,7 +21,12 @@ param	input_channel_count	inputChannelCount	usize	none		0
 param	output_channel_count	outputChannelCount	usize	none		0
 item	Composition.Builder	Builder	Function	composition	Composition		None	CompositionBuilder	REACHABLE
 param	sequences	sequences	Vec<EditedMediaItemSequence>	none		0
+item	Crossfade	Crossfade	Variant	composition	TransitionKind		None	TransitionKind	REACHABLE
+item	DEFAULT	DEFAULT	Constant	audio	StreamMetadata		None	StreamMetadata	REACHABLE
+item	DEFAULT	DEFAULT	Constant	compositor	dyn VideoCompositorSettings		None	DefaultVideoCompositorSettings	REACHABLE
 item	DEFAULT_FRAGMENT_DURATION_MS	DEFAULT_FRAGMENT_DURATION_MS	Constant	muxer	InAppFragmentedMp4Muxer		None	i64	REACHABLE
+item	DefaultGainProvider.Builder	Builder	Function	gain	DefaultGainProvider		None	DefaultGainProviderBuilder	REACHABLE
+param	default_gain	defaultGain	f32	none		0
 item	ENCODING_PCM_FLOAT	ENCODING_PCM_FLOAT	Value	audio			None	i32	REACHABLE
 item	ERROR_CODE_AUDIO_PROCESSING_FAILED	ERROR_CODE_AUDIO_PROCESSING_FAILED	Constant	transformer	ExportException		None	i32	REACHABLE
 item	ERROR_CODE_DECODER_INIT_FAILED	ERROR_CODE_DECODER_INIT_FAILED	Constant	transformer	ExportException		None	i32	REACHABLE
@@ -49,6 +55,16 @@ item	ExperimentalForceInterpretHdrAsSdr	ExperimentalForceInterpretHdrAsSdr	Varia
 item	ExportException	new	Function	transformer	ExportException		None	ExportException	REACHABLE
 param	error_code	errorCode	i32	none		0
 param	message	message	impl Into<String>	none		0
+item	FADE_IN_EQUAL_POWER	FADE_IN_EQUAL_POWER	Constant	gain	DefaultGainProvider		None	fn(i64, i64) -> f32	REACHABLE
+item	FADE_IN_LINEAR	FADE_IN_LINEAR	Constant	gain	DefaultGainProvider		None	fn(i64, i64) -> f32	REACHABLE
+item	FADE_OUT_EQUAL_POWER	FADE_OUT_EQUAL_POWER	Constant	gain	DefaultGainProvider		None	fn(i64, i64) -> f32	REACHABLE
+item	FADE_OUT_LINEAR	FADE_OUT_LINEAR	Constant	gain	DefaultGainProvider		None	fn(i64, i64) -> f32	REACHABLE
+item	FadeProvider	FadeProvider	FunInterface	gain			None	FadeProvider	REACHABLE
+param	block	block	impl FadeProvider	none		0	Fn	2	i64	i64	f32		0	0
+item	FadeToBlack	FadeToBlack	Variant	composition	TransitionKind		None	TransitionKind	REACHABLE
+item	GAP_MEDIA_ID	GAP_MEDIA_ID	Constant	composition	EditedMediaItem		None	&'static str	REACHABLE
+item	GainProcessor	new	Function	gain	GainProcessor		None	GainProcessor	REACHABLE
+param	gain_provider	gainProvider	impl GainProvider + 'static	none		0
 item	GpuFrames	new	Function	gpu	GpuFrames		None	Result<GpuFrames, String>	REACHABLE
 param	width	width	i32	none		0
 param	height	height	i32	none		0
@@ -61,7 +77,9 @@ item	InAppFragmentedMp4Muxer.Factory	Factory	Function	muxer	InAppFragmentedMp4Mu
 param	fragment_duration_ms	fragmentDurationMs	i64	kotlin	TIME_UNSET	0
 item	InAppMp4Muxer.Factory	Factory	Function	muxer	InAppMp4Muxer		None	InAppMp4MuxerFactory	REACHABLE
 item	KeepHdr	KeepHdr	Variant	composition	HdrMode		None	HdrMode	REACHABLE
+item	MAX_DURATION_US	MAX_DURATION_US	Constant	composition	Transition		None	i64	REACHABLE
 item	MAX_SPEED	MAX_SPEED	Value	speed			None	f32	REACHABLE
+item	MIN_DURATION_US	MIN_DURATION_US	Constant	composition	Transition		None	i64	REACHABLE
 item	MIN_SPEED	MIN_SPEED	Value	speed			None	f32	REACHABLE
 item	MediaItem.Builder	Builder	Function	composition	MediaItem		None	MediaItemBuilder	REACHABLE
 item	MediaItem.ClippingConfiguration.Builder	Builder	Function	composition	ClippingConfiguration		None	ClippingConfigurationBuilder	REACHABLE
@@ -69,12 +87,15 @@ item	MediaItem.fromUri	from_uri	Function	composition	MediaItem		None	MediaItem	R
 param	uri	uri	impl Into<String>	none		0
 item	NOT_SET	NOT_SET	Constant	audio	AudioFormat		None	AudioFormat	REACHABLE
 item	NotStarted	NotStarted	Variant	transformer	ProgressState		None	ProgressState	REACHABLE
+item	PLAIN	PLAIN	Constant	timeline	SpanLook		None	SpanLook	
 item	Resampler	new	Function	audio	Resampler		None	Resampler	REACHABLE
 param	channels	channels	usize	none		0
 param	from	from	u32	none		0
 param	to	to	u32	none		0
 item	SegmentSpeedProvider	new	Function	speed	SegmentSpeedProvider		None	SegmentSpeedProvider	REACHABLE
 param	segments	segments	Vec<(i64, f32)>	none		0
+item	SlideLeft	SlideLeft	Variant	composition	TransitionKind		None	TransitionKind	REACHABLE
+item	SlideRight	SlideRight	Variant	composition	TransitionKind		None	TransitionKind	REACHABLE
 item	SonicAudioProcessor	new	Function	audio	SonicAudioProcessor		None	SonicAudioProcessor	REACHABLE
 item	TIME_END_OF_SOURCE	TIME_END_OF_SOURCE	Value	composition			None	i64	REACHABLE
 item	TIME_UNSET	TIME_UNSET	Value	speed			None	i64	REACHABLE
@@ -83,37 +104,64 @@ param	provider	provider	Option<&dyn SpeedProvider>	none		0
 param	input_duration_us	inputDurationUs	i64	none		0
 item	ToneMapHdrToSdrUsingMediaCodec	ToneMapHdrToSdrUsingMediaCodec	Variant	composition	HdrMode		None	HdrMode	REACHABLE
 item	ToneMapHdrToSdrUsingOpenGl	ToneMapHdrToSdrUsingOpenGl	Variant	composition	HdrMode		None	HdrMode	REACHABLE
+item	TrackLayout	new	Function	compositor	TrackLayout		None	TrackLayout	REACHABLE
+param	output_size	outputSize	(i32, i32)	none		0
+param	tracks	tracks	Vec<TrackPlacement>	none		0
+item	TrackPlacement	new	Function	compositor	TrackPlacement		None	TrackPlacement	REACHABLE
+param	rect	rect	Rect	none		0
+item	Transition	new	Function	composition	Transition		None	Result<Transition, String>	REACHABLE
+param	kind	kind	TransitionKind	none		0
+param	duration_us	durationUs	i64	none		0
 item	UNSET	UNSET	Constant	composition	ClippingConfiguration		None	ClippingConfiguration	REACHABLE
 item	Unavailable	Unavailable	Variant	transformer	ProgressState		None	ProgressState	REACHABLE
 item	VIDEO_H264	VIDEO_H264	Value	transformer			None	&str	REACHABLE
 item	VIDEO_H265	VIDEO_H265	Value	transformer			None	&str	REACHABLE
 item	WaitingForAvailability	WaitingForAvailability	Variant	transformer	ProgressState		None	ProgressState	REACHABLE
+item	addFadeAt	add_fade_at	Method	gain	DefaultGainProviderBuilder		Value	Self	REACHABLE
+param	position_us	positionUs	i64	none		0
+param	duration_us	durationUs	i64	none		0
+param	shape	shape	impl FadeProvider + 'static	none		0	Fn	2	i64	i64	f32		0	0
+item	addGap	add_gap	Method	composition	EditedMediaItemSequenceBuilder		Value	Self	REACHABLE
+param	duration_us	durationUs	i64	none		0
 item	addItem	add_item	Method	composition	EditedMediaItemSequenceBuilder		Value	Self	REACHABLE
 param	item	item	EditedMediaItem	none		0
+item	addItems	add_items	Method	composition	EditedMediaItemSequenceBuilder		Value	Self	REACHABLE
+param	items	items	Vec<EditedMediaItem>	none		0
 item	addListener	add_listener	Method	transformer	Transformer		Ref	()	REACHABLE
 param	listener	listener	Rc<dyn Listener>	none		0
 item	addListener	add_listener	Method	transformer	TransformerBuilder		Value	Self	REACHABLE
 param	listener	listener	Rc<dyn Listener>	none		0
+field	alpha	alpha	compositor	LayerPlacement	f32
+field	alpha	alpha	compositor	TrackPlacement	f32
+field	alpha	alpha	timeline	SpanLook	f32
 field	audioEncoderName	audio_encoder_name	transformer	ExportResult	Option<String>
+field	audioFadeOutAtEnd	audio_fade_out_at_end	composition	EditedMediaItemSequence	Option<EndFade>
 field	audioMime	audio_mime	pipeline	Job	Option<String>
 field	audioMimeType	audio_mime_type	transformer	ExportResult	Option<String>
 field	audioProcessors	audio_processors	composition	Effects	Vec<Arc<Mutex<dyn AudioProcessor>>>
 field	averageAudioBitrate	average_audio_bitrate	transformer	ExportResult	Option<i32>
 field	averageVideoBitrate	average_video_bitrate	transformer	ExportResult	Option<i32>
+field	black	black	pipeline	Layer	f32
+field	black	black	timeline	SpanLook	f32
+item	build	build	Method	audio	StreamMetadataBuilder		Value	StreamMetadata	REACHABLE
 item	build	build	Method	composition	ClippingConfigurationBuilder		Value	ClippingConfiguration	REACHABLE
 item	build	build	Method	composition	CompositionBuilder		Value	Composition	REACHABLE
 item	build	build	Method	composition	EditedMediaItemBuilder		Value	EditedMediaItem	REACHABLE
 item	build	build	Method	composition	EditedMediaItemSequenceBuilder		Value	EditedMediaItemSequence	REACHABLE
 item	build	build	Method	composition	MediaItemBuilder		Value	MediaItem	REACHABLE
+item	build	build	Method	gain	DefaultGainProviderBuilder		Value	DefaultGainProvider	REACHABLE
 item	build	build	Method	transformer	TransformerBuilder		Value	Transformer	REACHABLE
 item	buildUpon	build_upon	Method	composition	Composition		Ref	CompositionBuilder	REACHABLE
 item	buildUpon	build_upon	Method	composition	EditedMediaItem		Ref	EditedMediaItemBuilder	REACHABLE
+item	buildUpon	build_upon	Method	composition	EditedMediaItemSequence		Ref	EditedMediaItemSequenceBuilder	REACHABLE
 item	buildUpon	build_upon	Method	composition	MediaItem		Ref	MediaItemBuilder	REACHABLE
 field	cancel	cancel	pipeline	Job	Arc<AtomicBool>
 item	cancel	cancel	Method	transformer	Transformer		Ref	()	REACHABLE
 field	channelCount	channel_count	audio	AudioFormat	i32
 field	channelCount	channel_count	transformer	ExportResult	i32
+item	check	check	Method	composition	Transition		Ref	Result<(), String>	REACHABLE
 item	clear	clear	Method	audio	Resampler		RefMut	()	REACHABLE
+field	clip	clip	compositor	LayerPlacement	Option<Rect>
 field	clippingConfiguration	clipping_configuration	composition	MediaItem	ClippingConfiguration
 field	coefficients	coefficients	audio	ChannelMixingMatrix	Vec<f32>
 field	composition	composition	pipeline	Job	Composition
@@ -122,37 +170,72 @@ param	input_audio_format	inputAudioFormat	AudioFormat	none		0
 item	drain	drain	Method	audio	Resampler		RefMut	()	REACHABLE
 param	out	out	&mut Vec<f32>	none		0
 field	durationMs	duration_ms	transformer	ExportResult	i64
+field	durationUs	duration_us	composition	EditedMediaItem	i64
+field	durationUs	duration_us	composition	EndFade	i64
+field	durationUs	duration_us	composition	Transition	i64
+field	durationUs	duration_us	timeline	Placed	i64
 field	editedMediaItems	edited_media_items	composition	EditedMediaItemSequence	Vec<EditedMediaItem>
 field	effects	effects	composition	Composition	Effects
 field	effects	effects	composition	EditedMediaItem	Effects
+field	effects	effects	pipeline	Layer	VideoEffects
+field	effects	effects	pipeline	Picture	&'a VideoEffects
 item	empty	empty	Function	composition	Effects		None	Effects	REACHABLE
 field	encoding	encoding	audio	AudioFormat	i32
 field	endPositionMs	end_position_ms	composition	ClippingConfiguration	i64
 item	endUs	end_us	Method	composition	ClippingConfiguration		Ref	Option<i64>	REACHABLE
+item	endUs	end_us	Method	timeline	Span		Ref	i64	
+field	entry	entry	timeline	Span	usize
 field	errorCode	error_code	transformer	ExportException	i32
 item	f32ToHalf	f32_to_half	Function	yuv			None	u16	REACHABLE
 param	v	v	f32	none		0
 field	fallbacks	fallbacks	pipeline	Job	Arc<Mutex<Vec<String>>>
 field	fileSizeBytes	file_size_bytes	transformer	ExportResult	i64
+field	fit	fit	compositor	TrackPlacement	ContentScale
 item	fit	fit	Function	gpu			None	Affine	REACHABLE
 param	plan	plan	&FramePlan	none		0
 param	w	w	f32	none		0
 param	h	h	f32	none		0
+item	fitCentred	fit_centred	Function	compositor			None	Affine	REACHABLE
+param	frame	frame	(f32, f32)	none		0
+param	into	into	(f32, f32)	none		0
 field	flattenForSlowMotion	flatten_for_slow_motion	composition	EditedMediaItem	bool
 item	float	float	Function	audio	AudioFormat		None	AudioFormat	REACHABLE
 param	sample_rate	sampleRate	i32	none		0
 param	channel_count	channelCount	i32	none		0
 item	flush	flush	Method	audio		AudioProcessor	RefMut	()	REACHABLE
+item	flush	flush_with	Method	audio		AudioProcessor	RefMut	()	REACHABLE
+param	stream_metadata	streamMetadata	&StreamMetadata	none		0
 field	fragmentDurationMs	fragment_duration_ms	muxer	InAppFragmentedMp4MuxerFactory	i64
 item	fragmentDurationUs	fragment_duration_us	Method	muxer		MuxerFactory	Ref	Option<i64>	REACHABLE
 field	fragmentDurationUs	fragment_duration_us	pipeline	Job	Option<i64>
+field	frame	frame	pipeline	Layer	Arc<GpuVideoFrame>
+field	frameRate	frame_rate	composition	Composition	Option<f32>
+item	fromTimeline	from_timeline	Function	composition	EditedMediaItemSequence		None	Result<EditedMediaItemSequence, String>	REACHABLE
+param	items	items	Vec<(i64, EditedMediaItem)>	none		0
+item	fullScreen	full_screen	Function	compositor	TrackPlacement		None	TrackPlacement	REACHABLE
+item	gainAt	gain_at	Method	timeline	Span		Ref	f32	
+param	t_us	tUs	i64	none		0
+param	next	next	Option<&Span>	none		0
+item	gap	gap	Function	composition	EditedMediaItem		None	EditedMediaItem	REACHABLE
+param	duration_us	durationUs	i64	none		0
 item	getErrorCodeName	get_error_code_name	Method	transformer	ExportException		Ref	&'static str	REACHABLE
+item	getGainFactorAt	get_gain_factor_at	Method	gain		FadeProvider	Ref	f32	REACHABLE
+param	index	index	i64	none		0
+param	duration	duration	i64	none		0
+item	getGainFactorAtSamplePosition	get_gain_factor_at_sample_position	Method	gain		GainProvider	Ref	f32	REACHABLE
+param	sample_position	samplePosition	i64	none		0
+param	sample_rate	sampleRate	i32	none		0
 item	getMixingCoefficient	get_mixing_coefficient	Method	audio	ChannelMixingMatrix		Ref	f32	REACHABLE
 param	input_channel	inputChannel	usize	none		0
 param	output_channel	outputChannel	usize	none		0
 item	getNextSpeedChangeTimeUs	get_next_speed_change_time_us	Method	speed		SpeedProvider	Ref	i64	REACHABLE
 param	time_us	timeUs	i64	none		0
 item	getOutput	get_output	Method	audio		AudioProcessor	RefMut	Vec<f32>	REACHABLE
+item	getOutputSize	output_size	Method	compositor		VideoCompositorSettings	Ref	(i32, i32)	REACHABLE
+param	input_sizes	inputSizes	&[(i32, i32)]	none		0
+item	getOverlaySettings	overlay_settings	Method	compositor		VideoCompositorSettings	Ref	StaticOverlaySettings	REACHABLE
+param	input_id	inputId	usize	none		0
+param	presentation_time_us	presentationTimeUs	i64	none		0
 item	getProgress	get_progress	Method	transformer	Transformer		Ref	ProgressState	REACHABLE
 param	progress_holder	progressHolder	&mut ProgressHolder	none		0
 item	getSpeed	get_speed	Method	speed		SpeedProvider	Ref	f32	REACHABLE
@@ -167,6 +250,7 @@ param	h	h	u16	none		0
 field	hdrMode	hdr_mode	composition	Composition	HdrMode
 field	hdrTransfer	hdr_transfer	transformer	ExportResult	Option<ColorTransfer>
 field	height	height	transformer	ExportResult	i32
+item	hidden	hidden	Function	compositor	TrackPlacement		None	TrackPlacement	REACHABLE
 item	importsHardwareBuffers	imports_hardware_buffers	Method	gpu	GpuFrames		Ref	bool	REACHABLE
 item	importsHardwareBuffers	imports_hardware_buffers	Method	pipeline		FrameRenderer	Ref	bool	REACHABLE
 field	inputAudioFormat	input_audio_format	audio	UnhandledAudioFormatException	AudioFormat
@@ -175,13 +259,30 @@ field	inputDurationUs	input_duration_us	speed	TimeMap	i64
 field	inputUs	input_us	speed	SpeedSegment	i64
 item	isActive	is_active	Method	audio		AudioProcessor	Ref	bool	REACHABLE
 item	isEnded	is_ended	Method	audio		AudioProcessor	Ref	bool	REACHABLE
+item	isGap	is_gap	Method	composition	EditedMediaItem		Ref	bool	REACHABLE
 item	isHdrOutputSupported	is_hdr_output_supported	Function	transformer	Transformer		None	bool	REACHABLE
 item	isIdentity	is_identity	Method	audio	ChannelMixingMatrix		Ref	bool	REACHABLE
 item	isIdentity	is_identity	Method	speed	TimeMap		Ref	bool	REACHABLE
 field	isLooping	is_looping	composition	EditedMediaItemSequence	bool
+item	isOn	is_on	Method	timeline	Span		Ref	bool	
+param	t_us	tUs	i64	none		0
+item	isPlain	is_plain	Method	timeline	Placed		Ref	bool	
 item	isRunning	is_running	Method	transformer	Transformer		Ref	bool	REACHABLE
 item	isSupported	is_supported	Function	transformer	Transformer		None	bool	REACHABLE
+item	isUnityUntil	is_unity_until	Method	gain		GainProvider	Ref	i64	REACHABLE
+param	sample_position	samplePosition	i64	none		0
+param	sample_rate	sampleRate	i32	none		0
+field	kind	kind	composition	Transition	TransitionKind
+item	knownOutputDurationUs	known_output_duration_us	Method	composition	EditedMediaItem		Ref	Option<i64>	REACHABLE
+field	layers	layers	pipeline	Picture	&'a[Layer]
+field	lenUs	len_us	timeline	Span	i64
+field	look	look	pipeline	Layer	Option<VideoLook>
+field	look	look	pipeline	Picture	Option<&'a VideoLook>
+item	lookAt	look_at	Method	timeline	Span		Ref	Option<SpanLook>	
+param	t_us	tUs	i64	none		0
+param	next	next	Option<&Span>	none		0
 item	lookHdr	look_hdr	Method	composition	HdrMode		Value	LookHdr	REACHABLE
+field	mediaId	media_id	composition	MediaItem	String
 field	mediaItem	media_item	composition	EditedMediaItem	MediaItem
 field	message	message	audio	UnhandledAudioFormatException	String
 field	message	message	transformer	ExportException	String
@@ -208,12 +309,26 @@ param	_reason	reason	&str	none		0
 field	onFallbackApplied	on_fallback_applied	transformer	ListenerFns	Option<Box<dyn Fn(&Composition, &str)>>
 field	outputChannelCount	output_channel_count	audio	ChannelMixingMatrix	usize
 item	outputDurationUs	output_duration_us	Method	speed	TimeMap		Ref	i64	REACHABLE
+field	outputSize	output_size	compositor	TrackLayout	(i32, i32)
 field	outputStream	output_stream	pipeline	Job	Mutex<Option<Box<dyn std::io::Write + Send>>>
 field	outputUs	output_us	speed	SpeedSegment	f64
 item	outputUs	output_us	Method	speed	TimeMap		Ref	i64	REACHABLE
 param	input_us	inputUs	i64	none		0
+field	overPrevious	over_previous	timeline	Span	bool
 field	path	path	pipeline	Job	Option<String>
+item	place	place	Function	timeline			None	Result<Placed, String>	
+param	items	items	&[EditedMediaItem]	none		0
+param	lengths	lengths	&[Option<i64>]	none		0
+param	tolerance_us	toleranceUs	i64	none		0
+item	placement	placement	Method	compositor		VideoCompositorSettings	Ref	LayerPlacement	REACHABLE
+param	input_id	inputId	usize	none		0
+param	presentation_time_us	presentationTimeUs	i64	none		0
+param	frame_size	frameSize	(f32, f32)	none		0
+param	input_size	inputSize	(f32, f32)	none		0
+param	output_size	outputSize	(f32, f32)	none		0
+field	placement	placement	pipeline	Layer	LayerPlacement
 field	platform	platform	pipeline	Job	Arc<dyn ExportPlatform>
+field	positionOffsetUs	position_offset_us	audio	StreamMetadata	i64
 item	process	process	Method	audio	Resampler		RefMut	()	REACHABLE
 param	samples	samples	&[f32]	none		0
 param	out	out	&mut Vec<f32>	none		0
@@ -226,19 +341,22 @@ param	matrix	matrix	ChannelMixingMatrix	none		0
 item	queueEndOfStream	queue_end_of_stream	Method	audio		AudioProcessor	RefMut	()	REACHABLE
 item	queueInput	queue_input	Method	audio		AudioProcessor	RefMut	()	REACHABLE
 param	samples	inputBuffer	&[f32]	none		0
+field	rect	rect	compositor	TrackPlacement	Rect
+item	rectIn	rect_in	Method	compositor	TrackPlacement		Ref	Rect	REACHABLE
+param	output	output	(f32, f32)	none		0
 item	removeAllListeners	remove_all_listeners	Method	transformer	Transformer		Ref	()	REACHABLE
 field	removeAudio	remove_audio	composition	EditedMediaItem	bool
 item	removeListener	remove_listener	Method	transformer	Transformer		Ref	()	REACHABLE
 param	listener	listener	&Rc<dyn Listener>	none		0
 field	removeVideo	remove_video	composition	EditedMediaItem	bool
 item	render	render	Method	gpu	GpuFrames		RefMut	Result<Vec<u8>, String>	REACHABLE
-param	frame	frame	GpuVideoFrame	none		0
-param	effects	effects	&VideoEffects	none		0
-param	look	look	Option<&VideoLook>	none		0
-param	t_out_us	tOutUs	i64	none		0
+param	picture	picture	&Picture<'_>	none		0
 param	layout	layout	&YuvLayout	none		0
 item	render	render	Method	pipeline		FrameRenderer	RefMut	Result<Vec<u8>, String>	REACHABLE
-param	frame	frame	kompoz_video::GpuVideoFrame	none		0
+param	picture	picture	&Picture<'_>	none		0
+param	layout	layout	&YuvLayout	none		0
+item	renderFrame	render_frame	Method	gpu	GpuFrames		RefMut	Result<Vec<u8>, String>	REACHABLE
+param	frame	frame	GpuVideoFrame	none		0
 param	effects	effects	&VideoEffects	none		0
 param	look	look	Option<&VideoLook>	none		0
 param	t_out_us	tOutUs	i64	none		0
@@ -257,10 +375,15 @@ param	scale	scale	f32	none		0
 field	segments	segments	speed	SegmentSpeedProvider	Vec<(i64, f32)>
 field	segments	segments	speed	TimeMap	Vec<SpeedSegment>
 field	sequences	sequences	composition	Composition	Vec<EditedMediaItemSequence>
+item	setAudioFadeOutAtEnd	set_audio_fade_out_at_end	Method	composition	EditedMediaItemSequenceBuilder		Value	Self	REACHABLE
+param	duration_us	durationUs	i64	none		0
+param	shape	shape	impl FadeProvider + 'static	none		0	Fn	2	i64	i64	f32		0	0
 item	setAudioMimeType	set_audio_mime_type	Method	transformer	TransformerBuilder		Value	Self	REACHABLE
 param	audio_mime_type	audioMimeType	impl Into<String>	none		0
 item	setClippingConfiguration	set_clipping_configuration	Method	composition	MediaItemBuilder		Value	Self	REACHABLE
 param	clipping_configuration	clippingConfiguration	ClippingConfiguration	none		0
+item	setDurationUs	set_duration_us	Method	composition	EditedMediaItemBuilder		Value	Self	REACHABLE
+param	duration_us	durationUs	i64	none		0
 item	setEffects	set_effects	Method	composition	CompositionBuilder		Value	Self	REACHABLE
 param	effects	effects	Effects	none		0
 item	setEffects	set_effects	Method	composition	EditedMediaItemBuilder		Value	Self	REACHABLE
@@ -271,18 +394,24 @@ item	setExportPlatform	set_export_platform	Method	transformer	TransformerBuilder
 param	platform	platform	Arc<dyn ExportPlatform>	none		0
 item	setFlattenForSlowMotion	set_flatten_for_slow_motion	Method	composition	EditedMediaItemBuilder		Value	Self	REACHABLE
 param	flatten_for_slow_motion	flattenForSlowMotion	bool	none		0
+item	setFrameRate	set_frame_rate	Method	composition	CompositionBuilder		Value	Self	REACHABLE
+param	frames_per_second	framesPerSecond	f32	none		0
 item	setFrameRenderer	set_frame_renderer	Method	transformer	TransformerBuilder		Value	Self	REACHABLE
 param	renderer	renderer	Arc<dyn Fn(i32, i32, Option<ColorTransfer>) -> Result<Box<dyn FrameRenderer>, String> + Send + Sync>	none		0	Fn	3	i32	i32	Option<ColorTransfer>	Result<Box<dyn FrameRenderer>, String>		0	0
 item	setHdrMode	set_hdr_mode	Method	composition	CompositionBuilder		Value	Self	REACHABLE
 param	hdr_mode	hdrMode	HdrMode	none		0
 item	setIsLooping	set_is_looping	Method	composition	EditedMediaItemSequenceBuilder		Value	Self	REACHABLE
 param	is_looping	isLooping	bool	none		0
+item	setMediaId	set_media_id	Method	composition	MediaItemBuilder		Value	Self	REACHABLE
+param	media_id	mediaId	impl Into<String>	none		0
 item	setMuxerFactory	set_muxer_factory	Method	transformer	TransformerBuilder		Value	Self	REACHABLE
 param	muxer_factory	muxerFactory	impl MuxerFactory + 'static	none		0
 item	setOutputSampleRateHz	set_output_sample_rate_hz	Method	audio	SonicAudioProcessor		RefMut	()	REACHABLE
 param	sample_rate_hz	sampleRateHz	i32	none		0
 item	setPitch	set_pitch	Method	audio	SonicAudioProcessor		RefMut	()	REACHABLE
 param	pitch	pitch	f32	none		0
+item	setPositionOffsetUs	set_position_offset_us	Method	audio	StreamMetadataBuilder		Value	Self	REACHABLE
+param	position_offset_us	positionOffsetUs	i64	none		0
 item	setRemoveAudio	set_remove_audio	Method	composition	EditedMediaItemBuilder		Value	Self	REACHABLE
 param	remove_audio	removeAudio	bool	none		0
 item	setRemoveVideo	set_remove_video	Method	composition	EditedMediaItemBuilder		Value	Self	REACHABLE
@@ -293,14 +422,27 @@ item	setSpeed	set_speed	Method	composition	EditedMediaItemBuilder		Value	Self	RE
 param	provider	provider	impl SpeedProvider + 'static	none		0
 item	setStartPositionMs	set_start_position_ms	Method	composition	ClippingConfigurationBuilder		Value	Self	REACHABLE
 param	start_position_ms	startPositionMs	i64	none		0
+item	setTransitionIn	set_transition_in	Method	composition	EditedMediaItemBuilder		Value	Self	REACHABLE
+param	transition	transition	Transition	none		0
+item	setTransitionOut	set_transition_out	Method	composition	EditedMediaItemBuilder		Value	Self	REACHABLE
+param	transition	transition	Transition	none		0
 item	setTransmuxAudio	set_transmux_audio	Method	composition	CompositionBuilder		Value	Self	REACHABLE
 param	transmux_audio	transmuxAudio	bool	none		0
 item	setTransmuxVideo	set_transmux_video	Method	composition	CompositionBuilder		Value	Self	REACHABLE
 param	transmux_video	transmuxVideo	bool	none		0
 item	setUri	set_uri	Method	composition	MediaItemBuilder		Value	Self	REACHABLE
 param	uri	uri	impl Into<String>	none		0
+item	setVideoCompositorSettings	set_video_compositor_settings	Method	composition	CompositionBuilder		Value	Self	REACHABLE
+param	settings	videoCompositorSettings	impl VideoCompositorSettings + 'static	none		0
 item	setVideoMimeType	set_video_mime_type	Method	transformer	TransformerBuilder		Value	Self	REACHABLE
 param	video_mime_type	videoMimeType	impl Into<String>	none		0
+field	shape	shape	composition	EndFade	Arc<dyn FadeProvider>
+item	shows	shows	Method	compositor	TrackPlacement		Ref	bool	REACHABLE
+item	showsInput	shows_input	Method	compositor		VideoCompositorSettings	Ref	bool	REACHABLE
+param	_input_id	inputId	usize	none		0
+field	size	size	pipeline	Picture	(i32, i32)
+field	slide	slide	timeline	SpanLook	f32
+field	spans	spans	timeline	Placed	Vec<Span>
 field	speed	speed	speed	SpeedSegment	f32
 item	speedAt	speed_at	Method	speed	TimeMap		Ref	f32	REACHABLE
 param	input_us	inputUs	i64	none		0
@@ -320,46 +462,78 @@ item	startToStream	start_to_stream	Method	transformer	Transformer		Ref	()	REACHA
 param	composition	composition	Composition	none		0
 param	output_stream	outputStream	impl std::io::Write + Send + 'static	none		0
 item	startUs	start_us	Method	composition	ClippingConfiguration		Ref	i64	REACHABLE
+field	startUs	start_us	timeline	Span	i64
 item	supportedOutputMimeTypes	supported_output_mime_types	Function	transformer	Transformer		None	Vec<String>	REACHABLE
+field	tUs	t_us	pipeline	Picture	i64
+field	timelineStartUs	timeline_start_us	composition	EditedMediaItem	Option<i64>
+item	track	track	Method	compositor	TrackLayout		Ref	TrackPlacement	REACHABLE
+param	input_id	inputId	usize	none		0
+field	tracks	tracks	compositor	TrackLayout	Vec<TrackPlacement>
+field	transform	transform	compositor	LayerPlacement	Affine
+field	transitionIn	transition_in	composition	EditedMediaItem	Option<Transition>
+field	transitionIn	transition_in	timeline	Span	Option<Transition>
+field	transitionOut	transition_out	composition	EditedMediaItem	Option<Transition>
+field	transitionOut	transition_out	timeline	Span	Option<Transition>
 field	transmuxAudio	transmux_audio	composition	Composition	bool
 field	transmuxVideo	transmux_video	composition	Composition	bool
 field	uri	uri	composition	MediaItem	String
+field	videoCompositorSettings	video_compositor_settings	composition	Composition	Arc<dyn VideoCompositorSettings>
 field	videoEffects	video_effects	composition	Effects	Vec<Effect>
 field	videoEncoderName	video_encoder_name	transformer	ExportResult	Option<String>
 field	videoFrameCount	video_frame_count	transformer	ExportResult	i64
 field	videoMime	video_mime	pipeline	Job	Option<String>
 field	videoMimeType	video_mime_type	transformer	ExportResult	Option<String>
+field	visible	visible	compositor	TrackPlacement	bool
 item	waitForCompletion	wait_for_completion	Method	transformer	Transformer		Ref	()	REACHABLE
 field	width	width	transformer	ExportResult	i32
+item	withAlpha	with_alpha	Method	compositor	TrackPlacement		Value	TrackPlacement	REACHABLE
+param	alpha	alpha	f32	none		0
+item	withFit	with_fit	Method	compositor	TrackPlacement		Value	TrackPlacement	REACHABLE
+param	fit	fit	ContentScale	none		0
 deref	ChannelMixingAudioProcessor	AudioProcessor
 deref	ConstantSpeedProvider	SpeedProvider
+deref	DefaultGainProvider	GainProvider
+deref	DefaultVideoCompositorSettings	VideoCompositorSettings
 deref	FakeAudio	AudioDecoder
 deref	FakePlatform	ExportPlatform
 deref	FakeSink	MediaSink
 deref	FakeVideo	VideoDecoder
+deref	GainProcessor	AudioProcessor
 deref	GpuFrames	FrameRenderer
 deref	InAppFragmentedMp4MuxerFactory	MuxerFactory
 deref	InAppMp4MuxerFactory	MuxerFactory
+deref	Keeping	FrameRenderer
 deref	ListenerFns	Listener
 deref	NoGpu	FrameRenderer
 deref	Recording	Listener
 deref	SegmentSpeedProvider	SpeedProvider
 deref	SonicAudioProcessor	AudioProcessor
+deref	TrackLayout	VideoCompositorSettings
 alias	RendererFactory	Arc<dyn Fn(i32, i32, Option<ColorTransfer>) -> Result<Box<dyn FrameRenderer>, String> + Send + Sync>
 thread-safe	AudioProcessor
+thread-safe	FadeProvider
+thread-safe	GainProvider
 thread-safe	SpeedProvider
+thread-safe	VideoCompositorSettings
 copy	AudioFormat
 copy	ClippingConfiguration
 copy	ClippingConfigurationBuilder
 copy	ConstantSpeedProvider
+copy	DefaultVideoCompositorSettings
 copy	HdrMode
 copy	InAppFragmentedMp4Muxer
 copy	InAppFragmentedMp4MuxerFactory
 copy	InAppMp4Muxer
 copy	InAppMp4MuxerFactory
+copy	LayerPlacement
 copy	ProgressHolder
 copy	ProgressState
+copy	Span
+copy	SpanLook
 copy	SpeedSegment
+copy	StreamMetadata
+copy	StreamMetadataBuilder
+copy	TransitionKind
 package	AUDIO_AAC
 package	AUDIO_OPUS
 package	AudioFormat
@@ -371,15 +545,22 @@ package	ClippingConfigurationBuilder
 package	Composition
 package	CompositionBuilder
 package	ConstantSpeedProvider
+package	DefaultGainProvider
+package	DefaultGainProviderBuilder
+package	DefaultVideoCompositorSettings
 package	ENCODING_PCM_FLOAT
 package	EditedMediaItem
 package	EditedMediaItemBuilder
 package	EditedMediaItemSequence
 package	EditedMediaItemSequenceBuilder
 package	Effects
+package	EndFade
 package	ExportException
 package	ExportResult
+package	FadeProvider
 package	FrameRenderer
+package	GainProcessor
+package	GainProvider
 package	GpuFrames
 package	HdrMode
 package	InAppFragmentedMp4Muxer
@@ -387,6 +568,8 @@ package	InAppFragmentedMp4MuxerFactory
 package	InAppMp4Muxer
 package	InAppMp4MuxerFactory
 package	Job
+package	Layer
+package	LayerPlacement
 package	Listener
 package	ListenerFns
 package	MAX_SPEED
@@ -394,6 +577,8 @@ package	MIN_SPEED
 package	MediaItem
 package	MediaItemBuilder
 package	MuxerFactory
+package	Picture
+package	Placed
 package	ProgressHolder
 package	ProgressState
 package	RendererFactory
@@ -401,40 +586,62 @@ package	Resampler
 package	Sealed
 package	SegmentSpeedProvider
 package	SonicAudioProcessor
+package	Span
+package	SpanLook
 package	SpeedProvider
 package	SpeedSegment
+package	StreamMetadata
+package	StreamMetadataBuilder
 package	TIME_END_OF_SOURCE
 package	TIME_UNSET
 package	TimeMap
+package	TrackLayout
+package	TrackPlacement
 package	Transformer
 package	TransformerBuilder
+package	Transition
+package	TransitionKind
 package	UnhandledAudioFormatException
 package	VIDEO_H264
 package	VIDEO_H265
+package	VideoCompositorSettings
+package	addFadeAt
+package	addGap
 package	addItem
+package	addItems
 package	addListener
+package	audioFadeOutAtEnd
 package	audioMimeType
 package	build
 package	buildUpon
 package	cancel
+package	check
 package	clear
 package	clippingConfiguration
 package	configure
 package	drain
+package	durationUs
 package	effects
 package	endPositionMs
 package	endUs
 package	exportPlatform
 package	f32ToHalf
 package	fit
+package	fitCentred
 package	flattenForSlowMotion
 package	flush
 package	fragmentDurationUs
+package	frameRate
 package	frameRenderer
+package	gainAt
 package	getErrorCodeName
+package	getGainFactorAt
+package	getGainFactorAtSamplePosition
 package	getMixingCoefficient
 package	getNextSpeedChangeTimeUs
 package	getOutput
+package	getOutputSize
+package	getOverlaySettings
 package	getProgress
 package	getSpeed
 package	gpuRenderer
@@ -444,10 +651,17 @@ package	hdrMode
 package	importsHardwareBuffers
 package	isActive
 package	isEnded
+package	isGap
 package	isIdentity
 package	isLooping
+package	isOn
+package	isPlain
 package	isRunning
+package	isUnityUntil
+package	knownOutputDurationUs
+package	lookAt
 package	lookHdr
+package	mediaId
 package	mix
 package	mixInto
 package	muxerFactory
@@ -458,39 +672,54 @@ package	outputDurationUs
 package	outputSampleRateHz
 package	outputUs
 package	pitch
+package	place
+package	placement
+package	positionOffsetUs
 package	process
 package	putChannelMixingMatrix
 package	queueEndOfStream
 package	queueInput
+package	rectIn
 package	removeAllListeners
 package	removeAudio
 package	removeListener
 package	removeVideo
 package	render
+package	renderFrame
 package	reset
 package	rgba8ToNv12
 package	run
 package	scaleBy
+package	setAudioFadeOutAtEnd
 package	setAudioMimeType
 package	setClippingConfiguration
+package	setDurationUs
 package	setEffects
 package	setEndPositionMs
 package	setExportPlatform
 package	setFlattenForSlowMotion
+package	setFrameRate
 package	setFrameRenderer
 package	setHdrMode
 package	setIsLooping
+package	setMediaId
 package	setMuxerFactory
 package	setOutputSampleRateHz
 package	setPitch
+package	setPositionOffsetUs
 package	setRemoveAudio
 package	setRemoveVideo
 package	setSpeed
 package	setStartPositionMs
+package	setTransitionIn
+package	setTransitionOut
 package	setTransmuxAudio
 package	setTransmuxVideo
 package	setUri
+package	setVideoCompositorSettings
 package	setVideoMimeType
+package	shows
+package	showsInput
 package	speed
 package	speedAt
 package	start
@@ -498,23 +727,36 @@ package	startPositionMs
 package	startToFileAndStream
 package	startToStream
 package	startUs
+package	track
+package	transitionIn
+package	transitionOut
 package	transmuxAudio
 package	transmuxVideo
 package	uri
+package	videoCompositorSettings
 package	videoMimeType
 package	waitForCompletion
+package	withAlpha
+package	withFit
 outside	AUDIO_AAC	transformer
 outside	AUDIO_OPUS	transformer
 outside	ClippingConfigurationBuilder	composition
 outside	CompositionBuilder	composition
+outside	DefaultGainProviderBuilder	gain
+outside	DefaultVideoCompositorSettings	compositor
 outside	ENCODING_PCM_FLOAT	audio
 outside	EditedMediaItemBuilder	composition
 outside	EditedMediaItemSequenceBuilder	composition
+outside	EndFade	composition
+outside	FadeProvider	gain
 outside	FrameRenderer	pipeline
+outside	GainProvider	gain
 outside	GpuFrames	gpu
 outside	HdrMode	composition
 outside	InAppFragmentedMp4MuxerFactory	muxer
 outside	InAppMp4MuxerFactory	muxer
+outside	Layer	pipeline
+outside	LayerPlacement	compositor
 outside	Listener	transformer
 outside	ListenerFns	transformer
 outside	MAX_SPEED	speed
@@ -525,6 +767,8 @@ outside	RendererFactory	pipeline
 outside	Resampler	audio
 outside	SegmentSpeedProvider	speed
 outside	SpeedSegment	speed
+outside	StreamMetadata	audio
+outside	StreamMetadataBuilder	audio
 outside	TIME_END_OF_SOURCE	composition
 outside	TIME_UNSET	speed
 outside	TimeMap	speed
@@ -534,6 +778,7 @@ outside	VIDEO_H264	transformer
 outside	VIDEO_H265	transformer
 outside	f32_to_half	yuv
 outside	fit	gpu
+outside	fit_centred	compositor
 outside	gpu_renderer	pipeline
 outside	half_floats_to_p010	yuv
 outside	half_to_f32	yuv
@@ -546,11 +791,13 @@ module	ChannelMixingMatrix	audio
 module	ClippingConfiguration	composition
 module	Composition	composition
 module	ConstantSpeedProvider	speed
+module	DefaultGainProvider	gain
 module	EditedMediaItem	composition
 module	EditedMediaItemSequence	composition
 module	Effects	composition
 module	ExportException	transformer
 module	ExportResult	transformer
+module	GainProcessor	gain
 module	InAppFragmentedMp4Muxer	muxer
 module	InAppMp4Muxer	muxer
 module	Job	pipeline
@@ -559,4 +806,9 @@ module	MuxerFactory	muxer
 module	ProgressHolder	transformer
 module	SonicAudioProcessor	audio
 module	SpeedProvider	speed
+module	TrackLayout	compositor
+module	TrackPlacement	compositor
 module	Transformer	transformer
+module	Transition	composition
+module	TransitionKind	composition
+module	VideoCompositorSettings	compositor

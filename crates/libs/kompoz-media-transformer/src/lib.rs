@@ -70,7 +70,7 @@ pub mod gpu;
 pub mod muxer;
 pub mod pipeline;
 pub mod speed;
-pub mod timeline;
+mod timeline;
 pub mod transformer;
 pub mod yuv;
 
