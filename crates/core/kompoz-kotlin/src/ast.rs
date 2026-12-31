@@ -270,6 +270,18 @@ pub enum TypeKind {
 pub struct TypeSegment {
     pub name: Ident,
     pub args: Vec<TypeArg>,
+    /// (updater) The user's nested class a type's first segment names where the type is written, by Kotlin's
+    /// scopes: its qualified name (`Catalog.Entry` of `Entry` written in `Catalog`, or in a class nested in it), which
+    /// hides any other type of that name there (an imported or a library's one). Set before the file is translated
+    /// (`refine::nested_names`); None: the name as written.
+    pub nested: Option<String>,
+}
+
+impl TypeSegment {
+    /// A segment of a name and type arguments, as written (no nested class bound to it).
+    pub fn new(name: Ident, args: Vec<TypeArg>) -> TypeSegment {
+        TypeSegment { name, args, nested: None }
+    }
 }
 
 /// `[suspend] [Receiver.](A, b: B) -> R`.
@@ -310,6 +322,15 @@ impl Type {
         }
     }
 
+    /// (updater) Its name as Kotlin's scopes resolve it where it is written: a nested class's own name its qualified
+    /// one ([`TypeSegment::nested`]: `Entry` in `Catalog` is `Catalog.Entry`), else [`simple_name`](Self::simple_name).
+    pub fn scoped_name(&self) -> Option<String> {
+        match &self.kind {
+            TypeKind::Named(segs) => Some(scoped_path(segs)),
+            _ => None,
+        }
+    }
+
     /// A composable function type (`@Kompozable () -> Unit`).
     pub fn is_kompozable(&self) -> bool {
         matches!(self.kind, TypeKind::Function(_)) && has_kompozable(&self.annotations)
@@ -321,6 +342,22 @@ impl Type {
             _ => None,
         }
     }
+}
+
+/// (updater) A named type's segments dotted, the first one's nested class ([`TypeSegment::nested`]) in place of its
+/// name: `Entry` in `Catalog` is `Catalog.Entry`, `Entry.Part` there `Catalog.Entry.Part`.
+pub fn scoped_path(segs: &[TypeSegment]) -> String {
+    let mut out = String::new();
+    for (k, s) in segs.iter().enumerate() {
+        if k > 0 {
+            out.push('.');
+        }
+        match (&s.nested, k) {
+            (Some(q), 0) => out.push_str(q),
+            _ => out.push_str(&s.name.name),
+        }
+    }
+    out
 }
 
 /// `<T, out R : Bound, reified E>` on a function, class, interface, type alias or property.

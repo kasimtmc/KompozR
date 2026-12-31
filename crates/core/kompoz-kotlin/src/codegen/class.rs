@@ -517,8 +517,79 @@ impl Gen<'_, '_> {
         if let Some(rust) = overlay::local_class(kotlin) {
             return self.classes.classes.get(rust);
         }
+        // ((updater) a class nested in the class being written, or in one around it: Kotlin's scopes, the innermost
+        // first — `Entry` in `Rack` is `Rack.Entry` though `Catalog.Entry` has that name too)
+        if !kotlin.contains('.')
+            && let Some(c) = self.scoped_nested(kotlin)
+        {
+            return Some(c);
+        }
         let rust = self.classes.names.get(kotlin)?;
         self.classes.classes.get(rust)
+    }
+
+    /// (updater) The user's nested class a one-segment name is in the class being written ([`Gen::class_scope`]).
+    fn scoped_nested(&self, name: &str) -> Option<&UserClass> {
+        self.class_scope.iter().find_map(|q| {
+            let rust = self.classes.names.get(&format!("{q}.{name}"))?;
+            self.classes.classes.get(rust)
+        })
+    }
+
+    /// (updater) Puts the scopes of the user's class `d` in [`Gen::class_scope`] (what was there returned, to be put
+    /// back): Kotlin's qualified names of the class, of its supertypes the user declares (theirs too, upward), then
+    /// of each class around it and its supertypes, the innermost first — where a one-segment name is a nested
+    /// class before it is any other type of that name.
+    pub(crate) fn enter_class_scope(&mut self, d: &ClassDecl) -> Vec<String> {
+        let decl = |rust: &str| self.classes.decls.iter().find(|d| d.info.rust == rust);
+        let mut scopes: Vec<String> = Vec::new();
+        let mut at = Some(d);
+        while let Some(d) = at {
+            if !scopes.contains(&d.info.kotlin) {
+                scopes.push(d.info.kotlin.clone());
+            }
+            let mut supers = vec![d];
+            while let Some(s) = supers.pop() {
+                for q in self.declared_supers(s) {
+                    if !scopes.contains(&q.info.kotlin) {
+                        scopes.push(q.info.kotlin.clone());
+                        supers.push(q);
+                    }
+                }
+            }
+            at = d.outer.as_deref().and_then(decl);
+        }
+        std::mem::replace(&mut self.class_scope, scopes)
+    }
+
+    /// (updater) The user's classes a declaration's supertypes are, by their names as written where it is (the
+    /// classes around it, then the top level): not through [`Gen::user_class`], which reads the scopes these make.
+    fn declared_supers(&self, d: &ClassDecl) -> Vec<&ClassDecl> {
+        let supers = match &d.ast {
+            ClassAst::Class(c) => &c.supers,
+            ClassAst::Object(o) => &o.supers,
+        };
+        let outers: Vec<&str> = {
+            let mut v = Vec::new();
+            let mut k = d.info.kotlin.as_str();
+            while let Some((o, _)) = k.rsplit_once('.') {
+                v.push(o);
+                k = o;
+            }
+            v
+        };
+        supers
+            .iter()
+            .filter_map(|s| {
+                let path = s.ty.scoped_name()?;
+                let rust = outers
+                    .iter()
+                    .map(|o| format!("{o}.{path}"))
+                    .chain(std::iter::once(path.clone()))
+                    .find_map(|q| self.classes.names.get(&q))?;
+                self.classes.decls.iter().find(|d| d.info.rust == *rust)
+            })
+            .collect()
     }
 
     /// (stage 16) Whether a nested class's own name is seen where the generator is: in its outer class (and what that
@@ -526,6 +597,11 @@ impl Gen<'_, '_> {
     /// `RatingStyle.Stroke`'s (a type of that name outside stays the nested one,
     /// as the generator read Kotlin's names before).
     pub(crate) fn nested_seen(&self, c: &UserClass) -> bool {
+        // ((updater) in the class being written's scopes: nested in it, a supertype of it or a class around it)
+        let short = c.kotlin.rsplit('.').next().unwrap_or(&c.kotlin);
+        if self.scoped_nested(short).is_some_and(|s| s.rust == c.rust) {
+            return true;
+        }
         let Some(range) = self.decl_range else { return true };
         // (its outermost class)
         // ((stage 16 K3) the text's own declaration first: the module's other copy of it isn't where it is written)
@@ -558,7 +634,6 @@ impl Gen<'_, '_> {
             return true;
         }
         // (imported by its outer's name: `import ….RatingStyle.Stroke`)
-        let short = c.kotlin.rsplit('.').next().unwrap_or(&c.kotlin);
         let outer_kotlin = c.kotlin.rsplit_once('.').map_or("", |(o, _)| o);
         let outer_name = outer_kotlin.rsplit('.').next().unwrap_or(outer_kotlin);
         if self.file.imports.get(short).is_some_and(|(q, _)| q.last().is_some_and(|l| l.name == outer_name)) {

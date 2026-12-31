@@ -763,10 +763,10 @@ fn with_params(g_decl: &TokenStream, extra: &[String], span: Span) -> TokenStrea
 /// A named type of a name alone (`T`).
 pub(crate) fn named_type(name: &str, loc: Loc) -> Type {
     Type {
-        kind: TypeKind::Named(vec![TypeSegment {
-            name: Ident { name: name.to_string(), backticked: false, loc },
-            args: Vec::new(),
-        }]),
+        kind: TypeKind::Named(vec![TypeSegment::new(
+            Ident { name: name.to_string(), backticked: false, loc },
+            Vec::new(),
+        )]),
         nullable: false,
         annotations: Vec::new(),
         loc,

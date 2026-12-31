@@ -256,7 +256,7 @@ impl Gen<'_, '_> {
                     Some(_) if is_static => (vec![None; arity], None, Some(r.clone())),
                     Some(t) => {
                         let ty = Type {
-                            kind: TypeKind::Named(vec![TypeSegment { name: t.clone(), args: Vec::new() }]),
+                            kind: TypeKind::Named(vec![TypeSegment::new(t.clone(), Vec::new())]),
                             nullable: false,
                             annotations: Vec::new(),
                             loc,
