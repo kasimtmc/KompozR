@@ -49,6 +49,30 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Breaking: `ContentFiles` gains the `open`, `rename`, `copy`, `move_to` and `parent` hooks (and `Default`).
 - xtask: `@Sample` names an object's function as Kotlin does (`FileKit.scanFiles`).
 
+### kompoz-trash: the trash — files moved there, listed, restored, deleted for good; files cut on the clipboard (stage 21, s21-trash)
+
+- A new library (the umbrella's `trash`): `move_to_trash(paths)`, `trashed_items()` (each a `TrashItem`: name,
+  original path, deletion time, size, whether a folder), `restore_from_trash(item)` (`TrashError::AlreadyExists` where
+  the place is taken, the item kept), `restore_from_trash_to(item, path)`, `delete_permanently(items)`,
+  `empty_trash()`; Kotlin's `moveToTrash`, `trashedItems`, `restoreFromTrash`, `restoreFromTrashTo`,
+  `deletePermanently`, `emptyTrash`. `is_trash_available(TrashFeature)` says which this platform does. Each suspends
+  on a thread of its own and gives a `Result` of `TrashError`; a `TrashBackend` of an app's own (or a test's) answers
+  them instead.
+- Linux: the freedesktop.org Trash specification, as Raf's file manager has it: the home trash, a disk's
+  `$topdir/.Trash/$uid` (its sticky bit and no link checked) or `$topdir/.Trash-$uid`, the percent-encoded
+  `.trashinfo`, the `directorysizes` cache; public as `trash::freedesktop` (`FreedesktopTrash`, `trashes`,
+  `move_to_trash`, `list`, `restore`, `restore_to`, `erase`, `empty`, `mount_points`). Windows: the Recycle Bin
+  (`IFileOperation` with `FOFX_RECYCLEONDELETE`, the bin's folder and its `$I` files, `SHEmptyRecycleBinW`). macOS:
+  `NSFileManager.trashItemAtURL` and `~/.Trash` (no "put back": `Restore` unavailable). Android: MediaStore's trashed
+  media (Android 11 and later), each change confirmed by the user.
+- Clipboard (kompoz-ui, kompoz-platform): files cut or copied — `ClipEntry::with_cut(true)` / Kotlin's
+  `withCut(true)` marks an entry's files cut, `is_cut()` / `isCut` reads the app's or another app's mark: GNOME's
+  `x-special/gnome-copied-files` `cut` and KDE's `application/x-kde-cutselection` on Linux, the Explorer's
+  `Preferred DropEffect` on Windows (`GNOME_COPIED_FILES`, `KDE_CUT_SELECTION`, `PREFERRED_DROP_EFFECT`). macOS and
+  Android have no such mark.
+- kompoz-platform: `transfer::gnome_files(uris, cut)`, GNOME's list of files cut or copied (`gnome_copied_files`
+  the copied one, as before).
+
 ### kompoz-open-with: "Open with" — the apps for a file, opening with one, the system's chooser, make default (stage 21, s21-openwith)
 
 - A new library (the umbrella's `open-with`): `apps_for(path)` / `apps_for_mime_type(mime)` (Kotlin's `appsFor`,

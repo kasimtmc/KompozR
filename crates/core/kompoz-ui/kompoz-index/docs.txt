@@ -269,6 +269,7 @@ doc	window::fullscreen		FullscreenEffect	Holds the window full screen while it i
 sample	FullscreenEffectSample	var presenting by remember { mutableStateOf(false) }\n// The window is full screen while the slides are presented, and back as it was afterwards.\nif (presenting) {\n    FullscreenEffect()\n    Box(modifier = Modifier.fillMaxSize().background(Color.Black).clickable { presenting = false }, contentAlignment = Alignment.Center) {\n        Text("Slide 1", color = Color.White, style = MaterialTheme.typography.displayLarge)\n    }\n} else {\n    Button(onClick = { presenting = true }) { Text("Present") }\n}
 doc	input::key	Key	Function	Android's `KEYCODE_FUNCTION`.
 doc	input::key	Key	G	Android's `KEYCODE_G`.
+doc	clipboard		GNOME_COPIED_FILES	(stage 20) Files as GNOME's file manager and GTK's apps copy them (Nautilus pastes these, not a uri-list alone): `copy` — (stage 21) `cut` for files cut —, then a `file:` URI a line.
 doc	semantics::properties	ContentType	Gender	The `gender` autofill hint.
 doc	semantics::properties	SemanticsActions	GetScrollViewportLength	Hands out the length of a scrollable's viewport.
 doc	semantics::properties	SemanticsActions	GetTextLayoutResult	Hands out its text layouts: the action adds them to the list it is given (Compose's GetTextLayoutResult).
@@ -328,6 +329,7 @@ doc	window::menu	MenuScope	Item	An item (Compose Desktop's `MenuScope.Item`): `o
 param	placement	(KompozR's own): where it goes in Android's floating toolbar, the platform's own context menu there (`MenuItemPlacement`)
 doc	input::key	Key	J	Android's `KEYCODE_J`.
 doc	input::key	Key	K	Android's `KEYCODE_K`.
+doc	clipboard		KDE_CUT_SELECTION	(stage 21) KDE's mark of files cut (Dolphin's and KIO's): `1` when they were cut, `0` (or no mark) when copied.
 doc	input::key	Key	Kana	Android's `KEYCODE_KANA`.
 doc	input::key	Key	KatakanaHiragana	Android's `KEYCODE_KATAKANA_HIRAGANA`.
 doc	graphics_context	LayerContent	Kept	Nothing: the canvas has the pixels already.
@@ -519,6 +521,7 @@ doc	window::menu	MenuItemPlacement	Overflow	Behind the floating toolbar's overfl
 doc	input::key	Key	P	Android's `KEYCODE_P`.
 doc	clipboard		PASSWORD_MANAGER_HINT	The type a Linux password manager (KeePassXC, Klipper's, …) offers beside a password it copies, asking that it be kept out of clipboard histories and syncs ("secret").
 doc	permissions	ManifestPermission	POST_NOTIFICATIONS	The notifications (Android 13; granted before it, where the app's notifications are on).
+doc	clipboard		PREFERRED_DROP_EFFECT	(stage 21) Windows' mark of files cut or copied (the Explorer's "Preferred DropEffect" clipboard format, by its name): a little-endian DWORD of drop effects, `DROPEFFECT_MOVE` (2) when they were cut, `DROPEFFECT_COPY | DROPEFFECT_LINK` (5) when copied.
 doc	input::key	Key	PageDown	Android's `KEYCODE_PAGE_DOWN`.
 doc	input::key	Key	PageUp	Android's `KEYCODE_PAGE_UP`.
 doc	draw::canvas		Paint	Compose's `Paint()`.
@@ -1478,6 +1481,7 @@ doc	layout::subcompose	PausedPrecomposition	is_complete	Whether nothing is left 
 doc	input::pointer	PointerInputChange	is_consumed	Whether a handler took it (Compose's `isConsumed`).
 doc	platform	ImeController	is_controlling	Whether the keyboard is being moved by hand.
 doc	input::hover_icon	HoverIconModifierNode	is_cursor_in_bounds	Whether the pointer is over it.
+doc	clipboard	ClipEntry	is_cut	(stage 21) Whether its files were cut (to be moved where they are pasted) rather than copied: the app's own mark (`withCut`), or another app's as the platform's clipboard holds it — KDE's `KDE_CUT_SELECTION` of `1`, GNOME's `GNOME_COPIED_FILES` whose first line is `cut`, Windows' `PREFERRED_DROP_EFFECT` with `DROPEFFECT_MOVE` (each read when asked, once). False where there is no mark (macOS, Android, an entry of no files).
 doc	night_mode	NightMode	is_dark	Whether the app is dark in this night mode, the system's theme dark or not (`systemDark`).
 doc	platform		is_dark_theme_system_setting	(stage 20) Whether the dark or light theme is a system setting on this desktop, the same for every app (KompozR's own): true on Yurt, whose Kilim keeps it; an app hides its own theme setting (light, dark, the system's) then and follows the system's (`isSystemInDarkTheme`). False on the other Linux desktops, Windows, macOS, Android, the web and the headless platform (the app's own setting kept), and before a platform started. Known as Linux's desktop platform (Wayland, X11) starts, from its `XDG_CURRENT_DESKTOP` (`desktopKeepsDarkTheme`); never changes while it runs. The wallpaper-color-scheme library's `isWallpaperColorSystemSetting` is the wallpaper's color's.
 doc	node::layout_node	LayoutNode	is_deactivated	Whether its composition deactivated it (kept for reuse; Compose's `isDeactivated`).
@@ -2603,6 +2607,7 @@ doc	clipboard	ClipEntry	with_annotated_string	Styled text: plain text to other a
 doc	clipboard	ClipItem	with_annotated_string	Styled text (`text/plain`, its styles kept within the app: Compose desktop's AnnotatedString flavor).
 doc	permissions	Permissions	with_backend	These permissions decided by `backend` (a test's), not the platform's.
 doc	input::key	KeyEvent	with_code_point	An event with the character the platform says it types.
+doc	clipboard	ClipEntry	with_cut	(stage 21) The same entry, its files marked as cut (`true`: a file manager's "Cut", the files to be moved where they are pasted) or copied (`false`, as every entry is made): the clipboard offers them so on Linux (`GNOME_COPIED_FILES`' `cut`, `KDE_CUT_SELECTION`'s `1`) and Windows (`PREFERRED_DROP_EFFECT`'s `DROPEFFECT_MOVE`). macOS and Android have no such mark (no file manager of theirs cuts files to the clipboard): another app pastes them there as copied.\n\n```text\nclipboard.setClipEntry(ClipEntry.withFiles(listOf("/home/me/a.txt")).withCut(true))\n```
 doc	host	KompozHost	with_effect_coroutine_context	The same, the composition's effects and the modifier nodes' coroutines running with `effectCoroutineContext` (Compose's `Recomposer(effectCoroutineContext)`: a test rule's has its `InfiniteAnimationPolicy`, a window's its `MotionDurationScale`).
 doc	window::menu	MenuItem	with_enabled	(stage 20, KompozR's own; Compose has none) The same, enabled or not.
 doc	clipboard	ClipItem	with_file	A local file: its `file://` URI (`fileUri`: a relative path taken from the working directory).

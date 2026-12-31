@@ -1,0 +1,64 @@
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.trash.*
+import dev.kompozr.ui.*
+
+// A file manager's trash: a file moved there, what the trash holds, an item put back (beside its place, under
+// another name, where that is taken now), an item deleted for good, and the trash emptied.
+@Kompozable
+fun TrashPlace(file: String) {
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf(listOf<TrashItem>()) }
+    var listed by remember { mutableStateOf(0) }
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(listed) { items = trashedItems().getOrNull() ?: listOf() }
+    Column {
+        if (isTrashAvailable(TrashFeature.MoveToTrash)) {
+            Button(onClick = {
+                scope.launch {
+                    val moved = moveToTrash(listOf(file))
+                    status = if (moved.isSuccess) "Moved to the trash" else "Not moved: ${moved.exceptionOrNull()}"
+                    listed += 1
+                }
+            }) { Text("Move to Trash") }
+        }
+        for (item in items) {
+            Button(onClick = {
+                scope.launch {
+                    val restored = restoreFromTrash(item)
+                    status = if (restored.isSuccess) {
+                        "Restored ${item.name}"
+                    } else {
+                        val other = "$file (restored)"
+                        if (restoreFromTrashTo(item, other).isSuccess) {
+                            "Restored as $other"
+                        } else {
+                            "Not restored: ${restored.exceptionOrNull()}"
+                        }
+                    }
+                    listed += 1
+                }
+            }) { Text("Restore ${item.name}") }
+            Button(onClick = {
+                scope.launch {
+                    val deleted = deletePermanently(listOf(item))
+                    status = if (deleted.isSuccess) "Deleted ${item.name}" else "Not deleted: ${deleted.exceptionOrNull()}"
+                    listed += 1
+                }
+            }) { Text("Delete ${item.name}") }
+        }
+        if (items.isNotEmpty() && isTrashAvailable(TrashFeature.Empty)) {
+            Button(onClick = {
+                scope.launch {
+                    status = if (emptyTrash().isSuccess) "Emptied" else "Not emptied"
+                    listed += 1
+                }
+            }) { Text("Empty Trash") }
+        }
+        Text(status)
+    }
+}

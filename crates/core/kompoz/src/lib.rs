@@ -332,6 +332,9 @@ pub use kompoz_open_with as open_with;
 // (stage 21: sharing)
 #[cfg(feature = "share")]
 pub use kompoz_share as share;
+// (stage 21: the trash)
+#[cfg(feature = "trash")]
+pub use kompoz_trash as trash;
 // (Android's broadcast receivers)
 #[cfg(feature = "broadcast")]
 pub use kompoz_broadcast as broadcast;
@@ -432,6 +435,8 @@ kompoz_platform::link_libraries!(kompoz_storage_volumes);
 kompoz_platform::link_libraries!(kompoz_open_with);
 #[cfg(feature = "share")]
 kompoz_platform::link_libraries!(kompoz_share);
+#[cfg(feature = "trash")]
+kompoz_platform::link_libraries!(kompoz_trash);
 #[cfg(feature = "broadcast")]
 kompoz_platform::link_libraries!(kompoz_broadcast);
 #[cfg(feature = "authentication")]
@@ -962,6 +967,12 @@ pub mod prelude {
     // (stage 21: sharing, the KompozR library kompoz-share)
     #[cfg(feature = "share")]
     pub use kompoz_share::{ShareError, ShareItem, is_share_available, share, share_files, share_text};
+    // (stage 21: the trash, the KompozR library kompoz-trash)
+    #[cfg(feature = "trash")]
+    pub use kompoz_trash::{
+        TrashError, TrashFeature, TrashItem, delete_permanently, empty_trash, is_trash_available, move_to_trash,
+        restore_from_trash, restore_from_trash_to, trashed_items,
+    };
     // (stage 20: Android's broadcast receivers, an ordered broadcast answered while the screen is resumed)
     #[cfg(feature = "broadcast")]
     pub use kompoz_broadcast::{

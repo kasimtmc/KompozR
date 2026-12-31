@@ -72,6 +72,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`open-with`](#open-with) | 0.6.0 | `kompoz-open-with` | `kompoz::open_with` | `dev.kompozr.open.with` | `mime` |
 | [`share`](#share) | 0.6.0 | `kompoz-share` | `kompoz::share` | `dev.kompozr.share` | `mime` |
+| [`trash`](#trash) | 0.6.0 | `kompoz-trash` | `kompoz::trash` | `dev.kompozr.trash` |  |
 | [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
 | [`authentication`](#authentication) | 0.6.0 | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | 0.6.0 | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
@@ -1136,6 +1137,18 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Karşılığı:** yok, KompozR'ın kendi
 - **`kompoz::prelude` içinde:** şu adlar: `ShareError`, `ShareItem`, `is_share_available`, `share`, `share_files`, `share_text`
 - **Android:** Gradle modülü `:kompoz-share` (`android/`); ad alanı `dev.kompozr.share`; en düşük SDK 29; derlendiği SDK 36
+
+### `trash`
+
+#### kompoz-trash
+
+*KompozR's trash: files moved to the system's trash, what it holds listed (where each was, when, its size), an item restored (another name asked for where its place is taken), deleted for good, the trash emptied, a KompozR library installing its own backends: the freedesktop.org Trash specification on Linux, the Recycle Bin (IFileOperation) on Windows, NSFileManager's trash on macOS, MediaStore's trash on Android*
+
+- Rust `kompoz::trash` · Kotlin `dev.kompozr.trash`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `TrashError`, `TrashFeature`, `TrashItem`, `delete_permanently`, `empty_trash`, `is_trash_available`, `move_to_trash`, `restore_from_trash`, `restore_from_trash_to`, `trashed_items`
+- **Herkese açık alt modülleri:** `freedesktop` (`kompoz::trash::freedesktop`, `dev.kompozr.trash.freedesktop`; yalnızca şu koşulda: `target_os = "linux"`)
+- **Android:** Gradle modülü `:kompoz-trash` (`android/`); ad alanı `dev.kompozr.trash`; en düşük SDK 29; derlendiği SDK 36
 
 ### `broadcast`
 

@@ -1,0 +1,210 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_trash's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_trash
+item	AlreadyExists	AlreadyExists	Variant		TrashError		None	TrashError	REACHABLE
+param	0	0	PathBuf	none		0
+item	Cancelled	Cancelled	Variant		TrashError		None	TrashError	REACHABLE
+item	DeletePermanently	DeletePermanently	Variant		TrashFeature		None	TrashFeature	REACHABLE
+item	Empty	Empty	Variant		TrashFeature		None	TrashFeature	REACHABLE
+item	Failed	Failed	Variant		TrashError		None	TrashError	REACHABLE
+param	0	0	String	none		0
+item	ITEM_FIELDS	ITEM_FIELDS	Value	android			None	usize	
+item	KEPT_MILLIS	KEPT_MILLIS	Value	android			None	i64	
+item	List	List	Variant		TrashFeature		None	TrashFeature	REACHABLE
+item	MoveToTrash	MoveToTrash	Variant		TrashFeature		None	TrashFeature	REACHABLE
+item	NoSuchItem	NoSuchItem	Variant		TrashError		None	TrashError	REACHABLE
+param	0	0	String	none		0
+item	NoTrash	NoTrash	Variant		TrashError		None	TrashError	REACHABLE
+param	0	0	PathBuf	none		0
+item	NotFound	NotFound	Variant		TrashError		None	TrashError	REACHABLE
+param	0	0	PathBuf	none		0
+item	Restore	Restore	Variant		TrashFeature		None	TrashFeature	REACHABLE
+item	RestoreTo	RestoreTo	Variant		TrashFeature		None	TrashFeature	REACHABLE
+item	Unsupported	Unsupported	Variant		TrashError		None	TrashError	REACHABLE
+item	answerOf	answer_of	Function	android			None	Result<(), TrashError>	
+param	text	text	&str	none		0
+item	at	at	Function	freedesktop	FreedesktopTrash		None	FreedesktopTrash	REACHABLE
+param	home	home	Trash	none		0
+param	mounts	mounts	Vec<PathBuf>	none		0
+item	at	at	Function	freedesktop	Trash		None	Trash	REACHABLE
+param	dir	dir	PathBuf	none		0
+item	decodeItems	decode_items	Function	android			None	Vec<TrashItem>	
+param	bytes	bytes	&[u8]	none		0
+item	deletePermanently	delete_permanently	Function				None	Result<(), TrashError>	REACHABLE|SUSPEND
+param	items	items	impl IntoIterator<Item = TrashItem>	none		0
+item	deletePermanently	delete_permanently	Method			TrashBackend	Ref	Result<(), TrashError>	REACHABLE
+param	items	items	&[TrashItem]	none		0
+field	deleted	deleted	freedesktop	Trashed	String
+item	deletedAt	deleted_at	Property		TrashItem		Ref	Option<i64>	REACHABLE
+field	deletedAt	deleted_at	recycle_info	RecycleInfo	i64
+item	deletionMillis	deletion_millis	Function	freedesktop			None	Option<i64>	REACHABLE
+param	deleted	deleted	&str	none		0
+field	dir	dir	freedesktop	Trash	PathBuf
+item	empty	empty	Method			TrashBackend	Ref	Result<(), TrashError>	REACHABLE
+item	empty	empty	Function	freedesktop			None	io::Result<()>	REACHABLE
+param	trashes	trashes	&[Trash]	none		0
+item	emptyTrash	empty_trash	Function				None	Result<(), TrashError>	REACHABLE|SUSPEND
+item	erase	erase	Function	freedesktop			None	io::Result<()>	REACHABLE
+param	item	item	&Trashed	none		0
+item	file	file	Method	freedesktop	Trashed		Ref	PathBuf	REACHABLE
+item	files	files	Method	freedesktop	Trash		Ref	PathBuf	REACHABLE
+item	find	find	Function	freedesktop			None	Option<Trashed>	REACHABLE
+param	trashes	trashes	&[Trash]	none		0
+param	file	file	&Path	none		0
+item	home	home	Function	freedesktop	Trash		None	Option<Trash>	REACHABLE
+item	id	id	Property		TrashItem		Ref	String	REACHABLE
+item	infoNameOf	info_name_of	Function	recycle_info			None	Option<String>	
+param	recycled	recycled	&str	none		0
+item	isAvailable	is_available	Method			TrashBackend	Ref	bool	REACHABLE
+param	feature	feature	TrashFeature	none		0
+field	isDir	is_dir	freedesktop	Trashed	bool
+item	isDirectory	is_directory	Property		TrashItem		Ref	bool	REACHABLE
+item	isTrashAvailable	is_trash_available	Function				None	bool	REACHABLE
+param	feature	feature	TrashFeature	none		0
+item	itemOf	item_of	Function	freedesktop			None	crate::TrashItem	REACHABLE
+param	t	t	&Trashed	none		0
+item	items	items	Method			TrashBackend	Ref	Result<Vec<TrashItem>, TrashError>	REACHABLE
+item	joined	joined	Function	android			None	Vec<u8>	
+param	texts	texts	&[S]	none		0
+item	list	list	Function	freedesktop			None	Vec<Trashed>	REACHABLE
+param	trashes	trashes	&[Trash]	none		0
+item	millisOfFiletime	millis_of_filetime	Function	recycle_info			None	i64	
+param	filetime	filetime	u64	none		0
+item	mountPoints	mount_points	Function	freedesktop			None	Vec<PathBuf>	REACHABLE
+item	mountPointsIn	mount_points_in	Function	freedesktop			None	Vec<PathBuf>	REACHABLE
+param	mountinfo	mountinfo	&str	none		0
+item	moveToTrash	move_to_trash	Function				None	Result<(), TrashError>	REACHABLE|SUSPEND
+param	paths	paths	impl IntoIterator<Item = P>	none		0
+item	moveToTrash	move_to_trash	Method			TrashBackend	Ref	Result<(), TrashError>	REACHABLE
+param	paths	paths	&[PathBuf]	none		0
+item	moveToTrash	move_to_trash	Function	freedesktop			None	io::Result<PathBuf>	REACHABLE
+param	path	path	&Path	none		0
+param	home	home	&Trash	none		0
+param	deleted	deleted	&str	none		0
+item	moveToTrashAmong	move_to_trash_among	Function	freedesktop			None	io::Result<PathBuf>	REACHABLE
+param	path	path	&Path	none		0
+param	home	home	&Trash	none		0
+param	deleted	deleted	&str	none		0
+param	mounts	mounts	&[PathBuf]	none		0
+item	name	name	Property		TrashItem		Ref	String	REACHABLE
+field	name	name	freedesktop	Trashed	String
+item	name	name	Method	recycle_info	RecycleInfo		Ref	&str	
+item	new	new	Function	tests	TrashScratch		None	TrashScratch	
+param	name	name	&str	none		0
+item	now	now	Function	freedesktop			None	String	REACHABLE
+field	original	original	freedesktop	Trashed	PathBuf
+field	original	original	recycle_info	RecycleInfo	String
+item	originalName	original_name	Function	android			None	&str	
+param	trashed	trashed	&str	none		0
+item	originalPath	original_path	Property		TrashItem		Ref	Option<PathBuf>	REACHABLE
+item	parse	parse	Function	recycle_info			None	Option<RecycleInfo>	
+param	bytes	bytes	&[u8]	none		0
+item	restore	restore	Method			TrashBackend	Ref	Result<PathBuf, TrashError>	REACHABLE
+param	item	item	&TrashItem	none		0
+param	to	to	Option<&Path>	none		0
+item	restore	restore	Function	freedesktop			None	io::Result<PathBuf>	REACHABLE
+param	item	item	&Trashed	none		0
+item	restoreFromTrash	restore_from_trash	Function				None	Result<PathBuf, TrashError>	REACHABLE|SUSPEND
+param	item	item	TrashItem	none		0
+item	restoreFromTrashTo	restore_from_trash_to	Function				None	Result<PathBuf, TrashError>	REACHABLE|SUSPEND
+param	item	item	TrashItem	none		0
+param	path	path	impl Into<PathBuf>	none		0
+item	restoreTo	restore_to	Function	freedesktop			None	io::Result<PathBuf>	REACHABLE
+param	item	item	&Trashed	none		0
+param	path	path	&Path	none		0
+item	session	session	Function	freedesktop	FreedesktopTrash		None	Option<FreedesktopTrash>	REACHABLE
+item	setTrashBackend	set_trash_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn TrashBackend>>	none		0
+item	size	size	Property		TrashItem		Ref	Option<u64>	REACHABLE
+field	size	size	freedesktop	Trashed	Option<u64>
+field	size	size	recycle_info	RecycleInfo	u64
+item	top	top	Method	freedesktop	Trash		Ref	Option<&Path>	REACHABLE
+field	trash	trash	freedesktop	Trashed	Trash
+item	trashBackend	trash_backend	Function				None	Option<Arc<dyn TrashBackend>>	REACHABLE
+item	trashedItems	trashed_items	Function				None	Result<Vec<TrashItem>, TrashError>	REACHABLE|SUSPEND
+item	trashes	trashes	Function	freedesktop			None	Vec<Trash>	REACHABLE
+param	home	home	&Trash	none		0
+param	mounts	mounts	&[PathBuf]	none		0
+item	write	write	Method	tests	TrashScratch		Ref	PathBuf	
+param	rel	rel	&str	none		0
+param	text	text	&str	none		0
+deref	FinderTrash	TrashBackend
+deref	FreedesktopTrash	TrashBackend
+deref	MediaStoreTrash	TrashBackend
+deref	RecycleBin	TrashBackend
+type	TrashError	TrashError
+type	TrashFeature	TrashFeature
+fn-bounds	android		joined	1	S	AsRef<str>
+fn-bounds			move_to_trash	1	P	Into<PathBuf>
+thread-safe	TrashBackend
+copy	TrashFeature
+package	FreedesktopTrash
+package	ITEM_FIELDS
+package	KEPT_MILLIS
+package	NoTrashOn
+package	RecycleInfo
+package	Trash
+package	TrashBackend
+package	TrashError
+package	TrashFeature
+package	TrashItem
+package	TrashScratch
+package	Trashed
+package	answerOf
+package	decodeItems
+package	deletePermanently
+package	deletionMillis
+package	empty
+package	emptyTrash
+package	erase
+package	file
+package	files
+package	find
+package	infoNameOf
+package	isAvailable
+package	isTrashAvailable
+package	itemOf
+package	items
+package	joined
+package	list
+package	millisOfFiletime
+package	mountPoints
+package	mountPointsIn
+package	moveToTrash
+package	moveToTrashAmong
+package	name
+package	now
+package	originalName
+package	parse
+package	restore
+package	restoreFromTrash
+package	restoreFromTrashTo
+package	restoreTo
+package	setTrashBackend
+package	top
+package	trashBackend
+package	trashedItems
+package	trashes
+package	write
+outside	FreedesktopTrash	freedesktop
+outside	NoTrashOn	freedesktop
+outside	Trash	freedesktop
+outside	TrashBackend	
+outside	Trashed	freedesktop
+outside	deletion_millis	freedesktop
+outside	empty	freedesktop
+outside	erase	freedesktop
+outside	find	freedesktop
+outside	item_of	freedesktop
+outside	list	freedesktop
+outside	mount_points	freedesktop
+outside	mount_points_in	freedesktop
+outside	move_to_trash_among	freedesktop
+outside	now	freedesktop
+outside	restore	freedesktop
+outside	restore_to	freedesktop
+outside	set_trash_backend	
+outside	trash_backend	
+outside	trashes	freedesktop
+module	move_to_trash	freedesktop

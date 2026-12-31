@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's trash (kompoz-trash): its component, merged into the app's manifest. No permission of its own: the app
+     sees the media of other apps in MediaStore's trash only with the media permissions it asks for itself
+     (READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_AUDIO; READ_EXTERNAL_STORAGE before Android 13). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- The system's question about another app's media (MediaStore's trash and delete requests): a transparent
+             activity starting the request, its result its own. -->
+        <activity
+            android:name="dev.kompozr.trash.KompozTrashRequest"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

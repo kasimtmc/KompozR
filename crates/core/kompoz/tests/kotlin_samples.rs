@@ -317,6 +317,11 @@ mod textviewer {
     kompoz_file!("../../libs/kompoz-textviewer/samples/text_viewer.kr");
 }
 
+mod trash {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-trash/samples/trash.kr");
+}
+
 mod tray {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-tray/samples/tray.kr");

@@ -139,6 +139,7 @@ const API_CRATES: &[&str] = &[
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
     "kompoz-open-with",
+    "kompoz-trash",
     // (stage 21: archives listed, unpacked and made)
     "kompoz-archive",
     // (stage 21: sharing)

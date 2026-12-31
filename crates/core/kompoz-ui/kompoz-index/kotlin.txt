@@ -570,6 +570,7 @@ param	enabled	enabled	bool	rust	true	0
 item	Function	Function	Constant	input::key	Key		None	Key	
 item	Function	Function	Constant	input::pointer	PointerKeyboardModifiers		None	u32	
 item	G	G	Constant	input::key	Key		None	Key	
+item	GNOME_COPIED_FILES	GNOME_COPIED_FILES	Value	clipboard			None	&str	REACHABLE
 item	Gender	Gender	Function	semantics::properties	ContentType		None	ContentType	
 item	GestureEnd	GestureEnd	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	GestureThresholdActivate	GestureThresholdActivate	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
@@ -708,6 +709,7 @@ param	placement	placement	MenuItemPlacement	rust	MenuItemPlacement::Action	0
 param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	J	J	Constant	input::key	Key		None	Key	
 item	K	K	Constant	input::key	Key		None	Key	
+item	KDE_CUT_SELECTION	KDE_CUT_SELECTION	Value	clipboard			None	&str	REACHABLE
 item	KEYBOARDHIDDEN_NO	KEYBOARDHIDDEN_NO	Constant	configuration	Configuration		None	i32	REACHABLE
 item	KEYBOARDHIDDEN_UNDEFINED	KEYBOARDHIDDEN_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	KEYBOARDHIDDEN_YES	KEYBOARDHIDDEN_YES	Constant	configuration	Configuration		None	i32	REACHABLE
@@ -1038,6 +1040,7 @@ item	Overlay	Overlay	Variant	window::application	LayerLevel		None	LayerLevel	REA
 item	P	P	Constant	input::key	Key		None	Key	
 item	PASSWORD_MANAGER_HINT	PASSWORD_MANAGER_HINT	Value	clipboard			None	&str	REACHABLE
 item	POST_NOTIFICATIONS	POST_NOTIFICATIONS	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
+item	PREFERRED_DROP_EFFECT	PREFERRED_DROP_EFFECT	Value	clipboard			None	&str	REACHABLE
 item	Page	Page	Variant	platform	WheelScrollAmount		None	WheelScrollAmount	REACHABLE
 item	PageDown	PageDown	Constant	input::key	Key		None	Key	
 item	PageDown	PageDown	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
@@ -3660,6 +3663,7 @@ item	isControlling	is_controlling	Method	platform	ImeController		Ref	bool	REACHA
 item	isCtrlPressed	is_ctrl_pressed	Method	input::key	KeyEvent		Ref	bool	
 item	isCtrlPressed	is_ctrl_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isCursorInBounds	is_cursor_in_bounds	Method	input::hover_icon	HoverIconModifierNode		Ref	bool	
+item	isCut	is_cut	Method	clipboard	ClipEntry		Ref	bool	REACHABLE
 item	isDark	is_dark	Method	night_mode	NightMode		Value	bool	REACHABLE
 param	system_dark	systemDark	bool	none		0
 item	isDarkThemeSystemSetting	is_dark_theme_system_setting	Function	platform			None	bool	REACHABLE
@@ -6491,6 +6495,8 @@ param	key	key	Key	none		0
 param	type	type	KeyEventType	none		0
 param	utf16_code_point	utf16CodePoint	i32	none		0
 param	modifiers	modifiers	KeyModifiers	none		0
+item	withCut	with_cut	Method	clipboard	ClipEntry		Ref	ClipEntry	REACHABLE
+param	cut	cut	bool	none		0
 item	withEffectCoroutineContext	with_effect_coroutine_context	Function	host	KompozHost		None	KompozHost	REACHABLE
 param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
 param	effect_coroutine_context	effectCoroutineContext	CoroutineContext	none		0
@@ -7254,6 +7260,7 @@ package	FrameRateCategory
 package	FrameRateNode
 package	FrameWindowScope
 package	FullscreenEffect
+package	GNOME_COPIED_FILES
 package	GestureExclusionNode
 package	GlobalPositionAwareModifierNode
 package	GraphicsContext
@@ -7298,6 +7305,7 @@ package	IntrinsicMeasurable
 package	IntrinsicMeasureScope
 package	IsRulerProvided
 package	Item
+package	KDE_CUT_SELECTION
 package	KeepScreenOnNode
 package	Key
 package	KeyEvent
@@ -7436,6 +7444,7 @@ package	OnVisibilityChangedNode
 package	OpenAppResult
 package	Overlays
 package	PASSWORD_MANAGER_HINT
+package	PREFERRED_DROP_EFFECT
 package	Paint
 package	Painter
 package	PainterNode
@@ -8183,6 +8192,7 @@ package	isContainer
 package	isControlling
 package	isCtrlPressed
 package	isCursorInBounds
+package	isCut
 package	isDark
 package	isDarkThemeSystemSetting
 package	isDataDifferential
@@ -9130,6 +9140,7 @@ package	windowWidth
 package	windows
 package	with
 package	withBackend
+package	withCut
 package	withEnabled
 package	withHistorical
 package	withIcon
@@ -9258,6 +9269,7 @@ outside	FoldingFeatureType	window_layout
 outside	FrameRate	platform
 outside	FrameRateCategory	platform
 outside	FrameRateNode	platform
+outside	GNOME_COPIED_FILES	clipboard
 outside	GestureExclusionNode	platform
 outside	GlobalPositionAwareModifierNode	layout
 outside	GraphicsContext	graphics_context
@@ -9290,6 +9302,7 @@ outside	InsetsKind	platform
 outside	InterceptPlatformTextInput	platform_text_input
 outside	InterceptedKeyInputNode	input
 outside	IsRulerProvided	layout
+outside	KDE_CUT_SELECTION	clipboard
 outside	KeepScreenOnNode	platform
 outside	KeyHandler	input
 outside	KeyInputModifierNode	input
@@ -9355,6 +9368,7 @@ outside	OnStartTransfer	draganddrop
 outside	OnVisibilityChangedNode	layout
 outside	Overlays	window
 outside	PASSWORD_MANAGER_HINT	clipboard
+outside	PREFERRED_DROP_EFFECT	clipboard
 outside	PainterNode	draw::painter
 outside	ParentDataModifierNode	layout
 outside	PausedPrecomposition	layout

@@ -1054,6 +1054,21 @@ macro_rules! __kompoz_feature_textviewer {
     };
 }
 
+#[cfg(feature = "trash")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_trash {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "trash"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_trash {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `trash` library (feature `trash` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "tray")]
 #[doc(hidden)]
 #[macro_export]

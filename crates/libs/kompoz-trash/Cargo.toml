@@ -1,0 +1,51 @@
+[package]
+name = "kompoz-trash"
+description = "KompozR's trash: files moved to the system's trash, what it holds listed (where each was, when, its size), an item restored (another name asked for where its place is taken), deleted for good, the trash emptied, a KompozR library installing its own backends: the freedesktop.org Trash specification on Linux, the Recycle Bin (IFileOperation) on Windows, NSFileManager's trash on macOS, MediaStore's trash on Android"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.trash"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+[lints]
+workspace = true
+
+[dependencies]
+# (its installer; Windows' wide strings; Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+# (an item's properties in Kotlin's syntax)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+
+# Linux's trash: the deletion dates' local time (localtime_r, mktime), the user's id.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+# Windows' backend: IFileOperation, the shell's Recycle Bin folder and its items' properties.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_SystemServices",
+    "Win32_System_Variant",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+]
+
+# macOS's backend: NSFileManager's trash, what ~/.Trash holds.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"

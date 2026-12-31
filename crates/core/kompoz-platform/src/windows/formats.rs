@@ -8,8 +8,10 @@
 //! one itself); HTML as "HTML Format" (CF_HTML: a header saying where the fragment is, in UTF-8); an image as "PNG"
 //! (browsers, Office, the Snipping Tool) and device-independent bitmaps (32 bits with alpha: `CF_DIBV5`, its alpha
 //! said by a mask, for a drag — the clipboard makes it of `CF_DIB` — and `CF_DIB`); files as `CF_HDROP` (a
-//! DROPFILES), and from another app also as virtual files ("FileGroupDescriptorW" with their names, "FileContents"
-//! with each one's bytes: an e-mail's attachments, a zip's entries — written out where the app can read them); a URL
+//! DROPFILES; on the clipboard with "Preferred DropEffect", `DROPEFFECT_MOVE` for files cut and `DROPEFFECT_COPY |
+//! DROPEFFECT_LINK` for files copied, as the Explorer writes it and reads another app's), and from another app also
+//! as virtual files ("FileGroupDescriptorW" with their names, "FileContents" with each one's bytes: an e-mail's
+//! attachments, a zip's entries — written out where the app can read them); a URL
 //! alone as "UniformResourceLocatorW"; the uri-list itself by its MIME name (every URI, for KompozR apps); every other
 //! type the app gives as a format registered by its MIME type's name (what another KompozR app reads it back by). A
 //! sensitive entry (a password) goes with "ExcludeClipboardContentFromMonitorProcessing" and with clipboard history
@@ -22,7 +24,7 @@ use crate::transfer::Payload;
 use kompoz_graphics::{decode_to_image_bitmap, encode_png};
 use kompoz_ui::clipboard::{
     MIMETYPE_IMAGE_PNG, MIMETYPE_TEXT_HTML, MIMETYPE_TEXT_PLAIN, MIMETYPE_TEXT_URILIST, PASSWORD_MANAGER_HINT,
-    file_path_of_uri, file_uri, uris_in_uri_list,
+    PREFERRED_DROP_EFFECT, file_path_of_uri, file_uri, uris_in_uri_list,
 };
 use kompoz_ui::draganddrop::DragAndDropTransferAction;
 
@@ -68,6 +70,8 @@ pub struct Formats {
     pub file_contents: u32,
     /// What a target that moved files itself says it did ("Performed DropEffect": Explorer's optimized move).
     pub performed_effect: u32,
+    /// (stage 21) Files on the clipboard cut or copied ("Preferred DropEffect": the Explorer's paste moves files cut).
+    pub preferred_effect: u32,
     pub exclude_monitor: u32,
     pub history: u32,
     pub cloud: u32,
@@ -104,6 +108,7 @@ impl Formats {
             file_group: system.register("FileGroupDescriptorW"),
             file_contents: system.register("FileContents"),
             performed_effect: system.register("Performed DropEffect"),
+            preferred_effect: system.register(PREFERRED_DROP_EFFECT),
             exclude_monitor: system.register("ExcludeClipboardContentFromMonitorProcessing"),
             history: system.register("CanIncludeInClipboardHistory"),
             cloud: system.register("CanUploadToCloudClipboard"),
@@ -129,6 +134,8 @@ impl Formats {
                 _ if f == self.html => add(MIMETYPE_TEXT_HTML),
                 _ if f == self.url || f == self.file_group => add(MIMETYPE_TEXT_URILIST),
                 _ if f == self.exclude_monitor => add(PASSWORD_MANAGER_HINT),
+                // (stage 21: read by its name, as ClipEntry::is_cut reads it)
+                _ if f == self.preferred_effect => add(PREFERRED_DROP_EFFECT),
                 _ => {
                     // (A type registered by its MIME name: another KompozR app's own, its uri-list.)
                     if let Some(name) = system.name(f).filter(|n| is_mime_type(n)) {
@@ -210,6 +217,13 @@ impl Formats {
                     let mut v = Vec::new();
                     if !entry.files().is_empty() {
                         v.push(CF_HDROP);
+                        // (stage 21) On the clipboard, whether they were cut (the Explorer's paste moves them) or
+                        // copied, as the Explorer marks its own: a drag's actions are its drop effects instead.
+                        if medium == Medium::Clipboard {
+                            let effect =
+                                if entry.is_cut() { DROPEFFECT_MOVE } else { DROPEFFECT_COPY | DROPEFFECT_LINK };
+                            offered.given.push((self.preferred_effect, effect.to_le_bytes().to_vec()));
+                        }
                     } else if entry.uris().len() == 1 {
                         v.push(self.url);
                     }
@@ -809,6 +823,35 @@ mod tests {
         assert_eq!(offered.promised, [(CF_HDROP, "text/uri-list".into()), (f.uri_list, "text/uri-list".into())]);
         let drop_files = f.render(&payload, CF_HDROP, "text/uri-list", &t).unwrap();
         assert_eq!(paths_of_drop_files(&drop_files), [path.replace('/', "\\")]);
+        // (stage 21) On the clipboard the files say they were copied or cut (the Explorer's Preferred DropEffect); a
+        // drag's actions are its own.
+        assert!(offered.given.is_empty());
+        let effect = |entry: &ClipEntry| f.offered(&Payload::of_entry(entry), Medium::Clipboard, &t).given;
+        let copied = ClipEntry::with_files(vec![path.into()]);
+        assert_eq!(effect(&copied), [(f.preferred_effect, 5u32.to_le_bytes().to_vec())]);
+        assert_eq!(effect(&copied.with_cut(true)), [(f.preferred_effect, 2u32.to_le_bytes().to_vec())]);
+        // Read back as another app's clipboard gives it: its mark read by its name, the cut seen.
+        assert_eq!(f.mime_types(&[CF_HDROP, f.preferred_effect], &t), ["text/uri-list", PREFERRED_DROP_EFFECT]);
+        let mut data = Data::default();
+        data.0.insert(CF_HDROP, drop_files.clone());
+        data.0.insert(f.preferred_effect, vec![2, 0, 0, 0, 0, 0, 0, 0]); // (global memory: rounded up)
+        assert_eq!(f.read(&data, PREFERRED_DROP_EFFECT, &t).unwrap()[..4], 2u32.to_le_bytes());
+        // (the clipboard's reader: each type read from its format, as clipboard.rs reads them)
+        struct Reader(Vec<(String, Vec<u8>)>);
+        impl kompoz_ui::clipboard::ClipDataReader for Reader {
+            fn read(&self, mime_type: &str) -> Option<Vec<u8>> {
+                self.0.iter().find(|(m, _)| m == mime_type).map(|(_, b)| b.clone())
+            }
+        }
+        let types = f.mime_types(&[CF_HDROP, f.preferred_effect], &t);
+        let theirs = |data: &Data| {
+            let read = types.iter().filter_map(|m| Some((m.clone(), f.read(data, m, &t)?))).collect();
+            ClipEntry::new(vec![ClipItem::from_reader(types.clone(), Rc::new(Reader(read)))])
+        };
+        assert!(theirs(&data).is_cut());
+        assert_eq!(theirs(&data).files().len(), 1);
+        data.0.insert(f.preferred_effect, 5u32.to_le_bytes().to_vec());
+        assert!(!theirs(&data).is_cut());
         let payload = Payload::of_entry(&ClipEntry::with_uris(vec!["https://kompoz.dev/".into()]));
         let offered = f.offered(&payload, Medium::Clipboard, &t);
         assert_eq!(offered.promised[..2], [(f.url, "text/uri-list".into()), (f.uri_list, "text/uri-list".into())]);

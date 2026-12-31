@@ -9,8 +9,8 @@
 
 use kompoz_graphics::ImageBitmap;
 use kompoz_ui::clipboard::{
-    ClipEntry, ClipValue, MIMETYPE_IMAGE_PNG, MIMETYPE_TEXT_HTML, MIMETYPE_TEXT_URILIST, PASSWORD_MANAGER_HINT,
-    encode_text, is_plain_text_type,
+    ClipEntry, ClipValue, KDE_CUT_SELECTION, MIMETYPE_IMAGE_PNG, MIMETYPE_TEXT_HTML, MIMETYPE_TEXT_URILIST,
+    PASSWORD_MANAGER_HINT, encode_text, is_plain_text_type,
 };
 use kompoz_ui::draganddrop::{DragAndDropTransferAction, DragAndDropTransferData};
 use std::cell::RefCell;
@@ -24,8 +24,8 @@ pub const X11_TEXT_TYPES: &[&str] = &["text/plain;charset=utf-8", "UTF8_STRING",
 /// Files and URIs.
 pub const URI_LIST: &str = MIMETYPE_TEXT_URILIST;
 /// (stage 20) Files as GNOME's file manager and GTK's apps copy them (Nautilus pastes these, not a uri-list alone):
-/// `copy`, then a `file:` URI a line.
-pub const GNOME_COPIED_FILES: &str = "x-special/gnome-copied-files";
+/// `copy` (`cut`: files cut), then a `file:` URI a line. (stage 21: kompoz-ui's, beside KDE's and Windows' marks)
+pub const GNOME_COPIED_FILES: &str = kompoz_ui::clipboard::GNOME_COPIED_FILES;
 
 /// Where a type's bytes come from.
 #[derive(Clone, Debug)]
@@ -38,6 +38,8 @@ enum Source {
     Paths,
     /// (stage 20) The files as [`GNOME_COPIED_FILES`].
     GnomeCopiedFiles,
+    /// (stage 21) KDE's mark of files cut ([`KDE_CUT_SELECTION`]: `1`).
+    KdeCut,
     /// The first item's HTML that has some.
     Html,
     /// The first image an item holds, as PNG.
@@ -110,8 +112,10 @@ impl Payload {
     }
 
     /// (stage 20) What `entry` holds as the Linux clipboard offers it (Wayland's, X11's): [`of_entry`]'s types, and
-    /// for local files also [`GNOME_COPIED_FILES`] (Nautilus' and GTK's apps' paste) and, where the entry has no
-    /// text of its own, their paths as its text (a terminal's or an editor's paste, as the file managers offer them).
+    /// for local files also [`GNOME_COPIED_FILES`] (Nautilus' and GTK's apps' paste: `copy`, or (stage 21) `cut` for
+    /// files cut, [`ClipEntry::is_cut`]), KDE's [`KDE_CUT_SELECTION`] (`1`) for files cut (Dolphin's paste moves
+    /// them) and, where the entry has no text of its own, their paths as its text (a terminal's or an editor's paste,
+    /// as the file managers offer them). Those marks are the clipboard's: an item's own of their names gives way.
     ///
     /// [`of_entry`]: Payload::of_entry
     pub fn for_linux_clipboard(entry: &ClipEntry) -> Payload {
@@ -119,11 +123,19 @@ impl Payload {
         if payload.entry.files().is_empty() {
             return payload;
         }
+        let cut = payload.entry.is_cut();
+        payload
+            .sources
+            .retain(|(n, s)| !(matches!(s, Source::Item(..)) && (n == GNOME_COPIED_FILES || n == KDE_CUT_SELECTION)));
         let after_uris = payload.sources.iter().position(|(_, s)| matches!(s, Source::UriList)).map_or(0, |i| i + 1);
-        payload.sources.insert(after_uris, (GNOME_COPIED_FILES.into(), Source::GnomeCopiedFiles));
-        if !payload.sources.iter().any(|(_, s)| matches!(s, Source::Text)) {
-            payload.sources.insert(after_uris + 1, ("text".into(), Source::Paths));
+        let mut marks = vec![(GNOME_COPIED_FILES.to_string(), Source::GnomeCopiedFiles)];
+        if cut {
+            marks.push((KDE_CUT_SELECTION.into(), Source::KdeCut));
         }
+        if !payload.sources.iter().any(|(_, s)| matches!(s, Source::Text)) {
+            marks.push(("text".into(), Source::Paths));
+        }
+        payload.sources.splice(after_uris..after_uris, marks);
         payload
     }
 
@@ -167,7 +179,8 @@ impl Payload {
             }
             Source::Text => encode_text(&self.entry.read_plain_text().unwrap_or_default(), mime_type).into(),
             Source::Paths => encode_text(&self.entry.files().join("\n"), mime_type).into(),
-            Source::GnomeCopiedFiles => gnome_copied_files(&self.entry.uris()).into_bytes().into(),
+            Source::GnomeCopiedFiles => gnome_files(&self.entry.uris(), self.entry.is_cut()).into_bytes().into(),
+            Source::KdeCut => b"1".as_slice().into(),
             Source::Html => {
                 let html: Vec<String> = self.entry.items().iter().filter_map(|i| i.html_text()).collect();
                 html.join("\n").into_bytes().into()
@@ -201,11 +214,18 @@ impl Payload {
     }
 }
 
-/// (stage 20) `uris`' local files as [`GNOME_COPIED_FILES`] holds them: `copy`, then each `file:` URI on a line of
-/// its own (`\n`, none after the last: Nautilus' own).
+/// (stage 20) `uris`' local files as [`GNOME_COPIED_FILES`] holds them for files copied: `copy`, then each `file:`
+/// URI on a line of its own (`\n`, none after the last: Nautilus' own). (stage 21) Files cut: [`gnome_files`].
 pub fn gnome_copied_files(uris: &[String]) -> String {
+    gnome_files(uris, false)
+}
+
+/// (stage 21) `uris`' local files as [`GNOME_COPIED_FILES`] holds them: `cut` where they were cut (to be moved where
+/// they are pasted), else `copy`, then each `file:` URI on a line of its own (`\n`, none after the last).
+pub fn gnome_files(uris: &[String], cut: bool) -> String {
     let files = uris.iter().filter(|u| u.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("file://")));
-    std::iter::once("copy").chain(files.map(String::as_str)).collect::<Vec<_>>().join("\n")
+    let action = if cut { "cut" } else { "copy" };
+    std::iter::once(action).chain(files.map(String::as_str)).collect::<Vec<_>>().join("\n")
 }
 
 /// An icon's pixels (an image of straight RGBA) as premultiplied ARGB words (what `wl_shm`'s ARGB8888 and an X
@@ -296,6 +316,59 @@ mod tests {
         assert!(!generic.offered(WAYLAND_TEXT_TYPES).iter().any(|t| t == GNOME_COPIED_FILES));
     }
 
+    /// (stage 21) Files cut: GNOME's list says `cut` and KDE's mark `1` (Raf's files_clip, Dolphin's and Nautilus'
+    /// own); copied: `copy` and no mark. Read back as another app's clipboard gives them, the mark round-trips.
+    #[test]
+    fn files_cut_on_the_linux_clipboard_carry_gnomes_and_kdes_marks() {
+        use kompoz_ui::clipboard::{ClipDataReader, ClipItem};
+        let a = abs("/home/kasim/Belgeler/a b.txt");
+        let ua = format!("{}/home/kasim/Belgeler/a%20b.txt", file_scheme());
+        let cut = Payload::for_linux_clipboard(&ClipEntry::with_files(vec![a.clone()]).with_cut(true));
+        assert_eq!(
+            p_types(&cut),
+            [
+                "text/uri-list",
+                GNOME_COPIED_FILES,
+                KDE_CUT_SELECTION,
+                "text/plain;charset=utf-8",
+                "text/plain",
+                "UTF8_STRING"
+            ]
+        );
+        assert_eq!(bytes(&cut, GNOME_COPIED_FILES, WAYLAND_TEXT_TYPES).unwrap(), format!("cut\n{ua}").as_bytes());
+        assert_eq!(bytes(&cut, KDE_CUT_SELECTION, WAYLAND_TEXT_TYPES).unwrap(), b"1");
+        assert_eq!(cut.offered(X11_TEXT_TYPES)[2], KDE_CUT_SELECTION);
+        let copied = Payload::for_linux_clipboard(&ClipEntry::with_files(vec![a.clone()]));
+        assert!(!p_types(&copied).iter().any(|t| t == KDE_CUT_SELECTION));
+        assert_eq!(bytes(&copied, GNOME_COPIED_FILES, WAYLAND_TEXT_TYPES).unwrap(), format!("copy\n{ua}").as_bytes());
+        // An item's own marks (Raf's before: GNOME's `cut` and KDE's mark as its types) are the clipboard's once.
+        let own = ClipEntry::new(vec![ClipItem::of(vec![
+            ("text/uri-list".into(), ClipValue::Text(ua.clone())),
+            (GNOME_COPIED_FILES.into(), ClipValue::Text(format!("cut\n{ua}"))),
+            (KDE_CUT_SELECTION.into(), ClipValue::Bytes(Rc::from(&b"1"[..]))),
+        ])]);
+        let own = Payload::for_linux_clipboard(&own);
+        assert_eq!(p_types(&own).iter().filter(|t| *t == GNOME_COPIED_FILES || *t == KDE_CUT_SELECTION).count(), 2);
+        assert_eq!(bytes(&own, GNOME_COPIED_FILES, WAYLAND_TEXT_TYPES).unwrap(), format!("cut\n{ua}").as_bytes());
+        // The round trip: what the clipboard offers read as another app reads it, the cut seen there.
+        struct Offer(Payload);
+        impl ClipDataReader for Offer {
+            fn read(&self, mime_type: &str) -> Option<Vec<u8>> {
+                self.0.bytes(mime_type, WAYLAND_TEXT_TYPES).map(|b| b.to_vec())
+            }
+        }
+        for (payload, was_cut) in [(cut, true), (copied, false)] {
+            let types = p_types(&payload);
+            let back = ClipEntry::new(vec![ClipItem::from_reader(types, Rc::new(Offer(payload)))]);
+            assert_eq!(back.is_cut(), was_cut);
+            assert_eq!(back.files(), std::slice::from_ref(&a));
+        }
+    }
+
+    fn p_types(p: &Payload) -> Vec<String> {
+        p.offered(WAYLAND_TEXT_TYPES)
+    }
+
     #[test]
     fn files_with_text_of_their_own_keep_it_and_uris_are_no_files() {
         let entry = ClipEntry::new(vec![ClipItem::with_file(&abs("/a")), ClipItem::with_text("iki")]);
@@ -310,6 +383,8 @@ mod tests {
         assert!(!p.offered(WAYLAND_TEXT_TYPES).iter().any(|t| t == GNOME_COPIED_FILES));
         assert_eq!(gnome_copied_files(&["https://kompoz.dev/".into(), "FILE:///x".into()]), "copy\nFILE:///x");
         assert_eq!(gnome_copied_files(&[]), "copy");
+        assert_eq!(gnome_files(&["file:///x".into()], true), "cut\nfile:///x");
+        assert_eq!(gnome_files(&["file:///x".into()], false), gnome_copied_files(&["file:///x".into()]));
         // Text alone: as before.
         let p = Payload::for_linux_clipboard(&ClipEntry::with_plain_text("metin"));
         assert_eq!(p.offered(WAYLAND_TEXT_TYPES), WAYLAND_TEXT_TYPES);

@@ -528,6 +528,7 @@ tested	kompoz-thread	0.4.0	0.5.0
 tested	kompoz-thread	0.5.0	0.5.0
 tested	kompoz-thread	0.5.0	0.6.0
 tested	kompoz-thread	0.6.0	0.6.0
+tested	kompoz-trash	0.6.0	0.6.0
 tested	kompoz-tray	0.3.0	0.3.0
 tested	kompoz-tray	0.3.0	0.4.0
 tested	kompoz-tray	0.4.0	0.4.0

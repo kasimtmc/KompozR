@@ -1564,6 +1564,10 @@ Android telefon).
     değişiklik olarak görünür (panodaki içeriğin tanımının zaman damgasından bulunur, Android 8 ve sonrası, içerik
     okunmadan; bu arada boşaltıldıysa hiç görünmez).
   - Web'de olay yok; panoyu bir hareket olmadan okumak kullanıcıya sorar: `Unsupported`.
+- (aşama 21) Kesilen dosyalar (`withCut(true)`): Linux GNOME'un ve KDE'nin işaretlerini yazar ve okur, Windows
+  Gezgin'in `Preferred DropEffect`'ini; macOS'ta ve Android'de bir sistem işareti yoktur, bu yüzden kesilen dosyalar
+  uygulamadan kopyalanmış olarak çıkar (onları taşımak uygulamanın kendi işidir). İşaretler testlerde denetlendi
+  (sunulan ve geri okunan girdiler); Windows'unki henüz Gezgin'le denenmedi.
 - Pano değişiklikleri testlerde X11'de, Wayland'de (data-control ile ve onsuz) ve başsız çalıştı; Windows'unki ve
   macOS'unki sürekli tümleştirme için derlenir ama henüz bir masaüstünde denenmedi, Android'inki henüz bir telefonda
   denenmedi.
@@ -2024,6 +2028,32 @@ Android telefon).
   o sağlayıcının işidir. `FileKit.scanFiles` tarayıcıyı en çok 60 sn bekler.
 - Gerçek sağlayıcılar ve medya tarayıcısı yalnızca bir aygıtta çalışır; burada testlerin kendi sağlayıcısı ve tarayıcısı
   çalıştı.
+
+## Çöp kutusu (kompoz-trash)
+
+- Linux, Raf'ın dosya yöneticisi gibi freedesktop.org Çöp Kutusu belirtimi 1.0'ı izler: evin diskindeki bir dosya ev
+  çöp kutusuna, başka bir diskteki o diskinkine gider (`.Trash` yapışkan bir klasörse ve bağlantı değilse
+  `$topdir/.Trash/$uid`, yoksa 0700 kipiyle yapılan `$topdir/.Trash-$uid`); ikisinin de yapılamadığı bir diskin çöp
+  kutusu yoktur (`TrashError.NoTrash`), bu arada ayrılmış disklerin çöp kutuları da listelenmez. Korumalı alandaki bir
+  uygulama (Flatpak, Snap) Çöp Kutusu portalından geçirilmez: alanın içinden izinlerinin eriştiği ev çöp kutusuna
+  ulaşır, ya da hiçbirine.
+- Linux klasörlerin boyutlarını `directorysizes`'ta tutar (bir klasör çöpe atıldığında ve çöp kutusu listelendiğinde
+  yazılır); başka bir uygulamanın bu önbellek olmadan çöpe attığı bir klasörün boyutu ilk listelenişinde sayılır.
+- Windows: Geri Dönüşüm Kutusu'na sığmayan (ya da kutusu olmayan bir diskteki) bir dosya için kabuk temelli silinsin
+  mi diye sorar; "hayır" `TrashError.NoTrash` verir, "evet" siler. Kutunun öğeleri `$I` dosyalarından okunur (özgün yol,
+  silinme zamanı, boyut); kabuğun göstermediği bir diskin kutusu listelenmez.
+- macOS'ta uygulamalar için "geri koy" yoktur: `Restore` yoktur (`restoreFromTrashTo` bir öğeyi uygulamanın söylediği
+  yere taşır), bir öğenin `originalPath`'i bilinmez. Yalnızca evdeki `~/.Trash` listelenir (öteki birimlerin
+  `.Trashes`'ı değil) ve onu okumak macOS 10.15 ve sonrasında Tam Disk Erişimi ister (yoksa `trashedItems` sistemin
+  sözleriyle başarısız olur).
+- Android'de yalnızca medya için bir çöp kutusu vardır (MediaStore, Android 11 ve sonrası; öncesinde yoktur): fotoğraf,
+  video ya da ses olmayan bir dosyanın çöp kutusu yoktur (`TrashError.NoTrash`). Her taşıma, geri koyma ve silme
+  kullanıcıya sistemin penceresinde sorar (hayır derse `Cancelled`); bir öğe yalnızca kendi yerine geri döner
+  (`RestoreTo` yoktur), silinme zamanı sistemin son kullanma zamanından 30 gün eksiğidir.
+- Windows, macOS ve Android burada derlendi (çapraz clippy), çalıştırılmadı; Android tarafının Kotlin'ini yalnızca CI
+  derledi. Linux arka ucu testlerde geçici evlerde ve kendi topdir çöp kutusuyla ikinci bir diskte (derleme
+  klasörününkü) çalıştı, masaüstünün kendi çöp kutusunda hiç çalışmadı.
+- Web'de yoktur (`isTrashAvailable` her özellik için false).
 
 ## Pencere arka planları
 
