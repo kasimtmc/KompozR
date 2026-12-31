@@ -172,7 +172,7 @@ How the copy was installed decides the file and the install (`installKind`; `KOM
 | A store's (Play, F-Droid, an MSIX) | none | the store's: no automatic check |
 | A cargo build, the web | none | the release page; on the web the card shows nothing |
 
-A store flavor is built without the `updater` feature: Google Play restricts `REQUEST_INSTALL_PACKAGES` and F-Droid forbids self-updates. An Android app's Gradle flavor and its cargo features go side by side (the store's without `updater`).
+A store flavor is built without the `updater` feature: Google Play restricts `REQUEST_INSTALL_PACKAGES` and F-Droid forbids self-updates. The permission and PackageInstaller's session are `kompoz-installer`'s (`:kompoz-installer`, feature `installer`, which `updater` turns on; part 10, "APKs, another app's request for a file"): an app with neither feature doesn't declare it. An Android app's Gradle flavor and its cargo features go side by side (the store's without `updater`).
 
 ## Restarting
 

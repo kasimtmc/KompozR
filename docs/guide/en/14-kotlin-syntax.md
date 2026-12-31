@@ -197,6 +197,7 @@ The Kotlin syntax uses KompozR's own names, not Compose's.
   | kompoz-media-player, kompoz-media-engine | `dev.kompozr.media.player`, `dev.kompozr.media.engine` | `import dev.kompozr.media.player.VideoPlayerSurface` |
   | kompoz-media-session, kompoz-media-control, kompoz-audio-player | `dev.kompozr.media.session`, `dev.kompozr.media.control`, `dev.kompozr.audio.player` | `import dev.kompozr.media.session.MediaSessionEffect` |
   | kompoz-media-hls, kompoz-media-dash, kompoz-media-smoothstreaming | `dev.kompozr.media.hls`, `dev.kompozr.media.dash`, `dev.kompozr.media.smoothstreaming` | `import dev.kompozr.media.hls.HlsFormat` |
+  | kompoz-open-with, kompoz-trash, kompoz-storage-volumes, kompoz-archive, … | `dev.kompozr.open.with`, `dev.kompozr.trash`, `dev.kompozr.storage.volumes`, `dev.kompozr.archive`, … | `import dev.kompozr.archive.*` |
   | kompoz-vico | `dev.kompozr.vico` | `import dev.kompozr.vico.CartesianChartHost` |
   | kompoz-test | `dev.kompozr.test` | `import dev.kompozr.test.createKompozRule` |
 

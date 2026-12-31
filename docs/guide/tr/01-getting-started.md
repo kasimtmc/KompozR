@@ -81,26 +81,47 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `motion` | KompozR'ın hareket bileşenleri | `material3`'ü açar |
 | `webview` | WebView | `json`'ı açar |
 | `filekit` | FileKit: dosya pencereleri, `PlatformFile` | `mime`'ı açar |
-| `mime` | Dosyaların MIME türleri: Android'in `MimeTypeMap`'i, ada ve dosyanın ilk baytlarına göre tahmin | |
+| `mime` | Dosyaların MIME türleri: Android'in `MimeTypeMap`'i, ada ve dosyanın ilk baytlarına göre tahmin, bir türün üst türleri | `mime-shared-mime-info`: Linux'ta masaüstünün paylaşılan MIME veritabanı önce yanıtlar; `mime`'ı açar |
 | `file-icons` | Bir MIME türünün, bir adın ya da bir dosyanın baytlarının dosya türü (`FileType`) ve onun Material simgesi | `mime`'ı ve `icons`'ı açar; her `icons-<tema>` o temanın simgelerini ekler |
+| `open-with` | "Birlikte aç": bir dosyayı ya da türü açan uygulamalar, biriyle açmak, sistemin seçicisi, varsayılan uygulama | `mime`'ı açar |
+| `share` | Dosyaları ve metinleri sistemin paylaşım sayfasına vermek (Android, Windows, macOS) | `mime`'ı açar |
+| `trash` | Çöp kutusu: dosyaları oraya taşımak, listelemek, geri yüklemek, kalıcı olarak silmek | |
+| `recent-files` | Masaüstünün paylaştığı son kullanılan dosyalar listesi (Android'de uygulamanın kendi listesi) | `mime`'ı açar |
+| `file-permissions` | Dosyaların kiplerini ve sahiplerini okumak ve değiştirmek (bir klasörün ağacı, ilerlemesiyle) | |
+| `file-links` | Her yerde sembolik bağlantılar; Windows'un bağlantı noktaları (junction) ve `.lnk` kısayolları | |
+| `shortcuts` | Başlatıcıya ya da masaüstüne iğnelenen bir kısayol (Android, Linux, Windows) | `file-links`'i açar |
+| `thumbnails` | Linux masaüstlerinin paylaşılan küçük resim önbelleği | |
+| `icon-theme` | Linux'ta masaüstünün simge teması; Linux'ta, Windows'ta ve macOS'ta bir dosyanın ya da türün simgesi | `mime`'ı açar |
+| `archive` | Arşivler: zip, tar, `.tar.gz` / `.tar.xz` / `.tar.zst`, `.gz`, `.xz`, `.zst` listelemek, açmak ve yapmak | `archive-zip`, `archive-tar`, `archive-gz`, `archive-xz`, `archive-zst`: her biçim (özelliği olmadan hiçbiri yoktur); `archive-write`: yazıcılar; her biri `archive`'ı açar |
+| `privileged` | Uygulamanın bir yardımcısını polkit ile root olarak çalıştırmak (Linux) | |
+| `file-manager-service` | D-Bus üzerinden masaüstünün dosya yöneticisi olan uygulama (`org.freedesktop.FileManager1`, Linux) | |
+| `terminal` | Bir klasörde açılan uçbirim (Linux, Windows, macOS) | |
+| `wallpaper` | Masaüstünün ya da kilit ekranının duvar kâğıdını ayarlamak | |
+| `wake-lock` | Aygıtı uyanık tutmak | |
 | `textviewer` | Büyük bir metin ya da kod dosyasını görüntüleme: parça parça okuma, satır numaraları, sözdizimi renkleri, arama | `material3`'ü açar |
 | `pdf` | PDF sayfalarını çizme: Android'in `PdfRenderer` API'si, masaüstlerinde çalışma anında yüklenen PDFium ya da Poppler | |
-| `audio-tags` | Bir müzik dosyasının etiketlerini okuma ve yazma (FLAC, MP3, MP4, Ogg Vorbis ve Opus, WAV, AIFF): alanlar, ReplayGain, kapaklar, öbür her etiket ham olarak | |
+| `audio-tags` | Bir müzik dosyasının etiketlerini okuma ve yazma (FLAC, MP3, MP4, Ogg Vorbis ve Opus, WAV, AIFF, WavPack, Monkey's Audio, DSF, DSDIFF; CAF'ınkiler yalnızca okunur): alanlar, ReplayGain, kapaklar, öbür her etiket ham olarak | |
 | `hyphenation-patterns` | `Hyphens.Auto` için heceleme örüntüleri: Android'in dilleri ve hyph-utf8'in izin veren lisanslı diğer dilleri, her platformda aynı (her dil kompoz-hyphenation-patterns paketinin bir özelliği) | |
 | `preview` | Önizlemeler (`#[preview]`, `@Preview`) | |
 | `video` | Video kareleri ve çizimleri | |
 | `mpv` | Pencerede mpv (libmpv çalışma zamanında yüklenir) | `video`'yu açar |
 | `media` | Her platformun kendi motoru üzerindeki ortam motoru (Android'de KompozR'ın MediaCodec üzerindeki kendi motoru: AndroidX yok, Media3 yok), oynatıcı, ses oynatıcısı, efektler, dönüştürücü; `filekit` ile oynatıcının `open_file(PlatformFile)`'ı | `video`'yu, `audio`'yu açar |
-| `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3` | KompozR'ın kendi çözücüleri, her kodek ailesi kendi başına bir kütüphane (AV1; VP8 ve VP9; Theora; Opus; Vorbis; FLAC; MPEG sesi): platformun çözücüsü olmayan yerde oynatıcı o kodeği kendisi çözer (AV1'in derlenmesi nasm ister) | `media-codecs` hepsi; her biri `media`'yı açar |
+| `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`, `-alac`, `-wavpack`, `-ape`, `-dsd` | KompozR'ın kendi çözücüleri, her kodek ailesi kendi başına bir kütüphane (AV1; VP8 ve VP9; Theora; Opus; Vorbis; FLAC; MPEG sesi; ALAC; WavPack; Monkey's Audio; DSD): platformun çözücüsü olmayan yerde oynatıcı o kodeği kendisi çözer (AV1'in derlenmesi nasm ister) | `media-codecs` hepsi; her biri `media`'yı açar |
 | `audio-spectrum` | Bir oynatıcının çaldığı sesin spektrumu, kare kare: logaritmik aralıklı bantlar, düzey, vuruşlar, FFT, dalga biçimi | `media`'yı açar |
 | `media-exoplayer` | Android'in ortam motoru olarak Media3'ün ExoPlayer'ı: uyarlamalı akışlar, çevrimdışı indirmeler, disk önbelleği (başka yerde bir şey yapmaz) | `media`'yı açar |
 | `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | `media`'yı, `media-exoplayer`'ı açar |
-| `media-control` | Sistemin ortam denetimleri, bir oynatmanın ortam oturumu (Android'de Media3'ün oturum kitaplığı) | `media`'yı açar |
+| `media-control` | Sistemin ortam denetimleri, bir oynatmanın ortam oturumu (Android'de Android'in kendi `MediaSession`'ı: AndroidX'siz) | `media-session-media3`: Android'de Media3'ün oturumu ve gezilebilir kitaplığı (Android Auto, Wear OS); `media-exoplayer` onu `media-control` ile getirir; `media-control`'ü açar. `media-control` `media`'yı açar |
 | `secrets` | Gizli bilgi deposu | |
 | `folder-watch` | Klasörleri izlemek | |
-| `storage-volumes` | Depolama birimleri | |
-| `broadcast` | Android'in yayın alıcıları: ekrandayken uygulamanın durumundan yanıtlanan sıralı bir yayın (masaüstlerinde ve web'de bir şey yapmaz) | |
+| `storage-volumes` | Depolama birimleri: listelemek, bağlamak, ayırmak, çıkarmak ve kilidini açmak | |
+| `broadcast` | Android'in yayın alıcıları: ekrandayken uygulamanın durumundan yanıtlanan sıralı bir yayın (masaüstlerinde ve web'de bir şey yapmaz) | `intent`'i açar |
+| `intent` | Android'in `Intent`'i: başka bir uygulamanın etkinliğini başlatmak ya da başlatmadan çözmek (masaüstlerinde ve web'de bir şey yapmaz) | |
+| `installer` | Android'in PackageInstaller'ıyla bir APK kurmak | |
+| `apk` | Bir APK'nın paket adı, etiketi, sürümü, izinleri ve simgesi (Android); `installer` ile `install_apk` | |
+| `content-picker` | Başka uygulamaların dosya isteklerini yanıtlayan uygulama (`GET_CONTENT`, `OPEN_DOCUMENT`, Android) | |
 | `datastore` | Dosyalarda tutulan uygulama ayarları ve verileri: Jetpack DataStore (Preferences DataStore, türlü bir `DataStore<T>`) | `datastore-serde`: serde türleri için JSON dönüştürücüsü; `datastore`'u açar |
+| `http` | Ktor'un HTTP istemcisi: eklentileri, çerezler ve kimlik doğrulama, WebSocket'ler, sunucunun gönderdiği olaylar (16. bölüm) | `json`'ı açar |
+| `updater` | Uygulamanın kendini GitHub sürümlerinden güncellemesi (17. bölüm; `material3` ile `AppUpdateCard`) | `installer`'ı, `http`'yi, `json`'ı, `datastore`'u, `archive`'ı açar |
 | `json` | JSON: kotlinx.serialization.json'un ögeleri ve türlü dönüştürmesi (`#[derive(Serializable)]`, `Json.encodeToString`), `json_of!` | `json-serde`: bir ögeyi serde değerine ve geri çevirme; `json`'ı açar |
 | `authentication` | Kimlik doğrulama istemi | |
 | `haptics` | Dokunsal geri bildirim | |

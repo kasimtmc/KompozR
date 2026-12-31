@@ -81,26 +81,47 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `motion` | KompozR's motion components | enables `material3` |
 | `webview` | The WebView | enables `json` |
 | `filekit` | FileKit: file dialogs, `PlatformFile` | enables `mime` |
-| `mime` | Files' MIME types: Android's `MimeTypeMap`, guesses by name and by a file's first bytes | |
+| `mime` | Files' MIME types: Android's `MimeTypeMap`, guesses by name and by a file's first bytes, a type's parents | `mime-shared-mime-info`: the desktop's shared MIME database answers first on Linux; enables `mime` |
 | `file-icons` | A file type (`FileType`) of a MIME type, a name or a file's bytes, and its Material icon | enables `mime`, `icons`; each `icons-<theme>` adds that theme's icons |
+| `open-with` | "Open with": the apps that open a file or a type, opening with one, the system's chooser, the default app | enables `mime` |
+| `share` | Files and texts handed to the system's share sheet (Android, Windows, macOS) | enables `mime` |
+| `trash` | The trash: files moved there, listed, restored, deleted for good | |
+| `recent-files` | The recent files list the desktop shares (and the app's own on Android) | enables `mime` |
+| `file-permissions` | Files' modes and owners, read and changed (a folder's tree with its progress) | |
+| `file-links` | Symbolic links everywhere; Windows' junctions and `.lnk` shortcuts | |
+| `shortcuts` | A shortcut pinned to the launcher or the desktop (Android, Linux, Windows) | enables `file-links` |
+| `thumbnails` | The shared thumbnail cache of the Linux desktops | |
+| `icon-theme` | The desktop's icon theme on Linux; a file's or a type's icon on Linux, Windows and macOS | enables `mime` |
+| `archive` | Archives: zip, tar, `.tar.gz` / `.tar.xz` / `.tar.zst`, `.gz`, `.xz`, `.zst` listed, unpacked and made | `archive-zip`, `archive-tar`, `archive-gz`, `archive-xz`, `archive-zst`: each format (none without its feature); `archive-write`: the writers; each enables `archive` |
+| `privileged` | A helper of the app's run as root through polkit (Linux) | |
+| `file-manager-service` | The app as the desktop's file manager over D-Bus (`org.freedesktop.FileManager1`, Linux) | |
+| `terminal` | A terminal opened in a folder (Linux, Windows, macOS) | |
+| `wallpaper` | The wallpaper set, of the desktop or the lock screen | |
+| `wake-lock` | The device kept awake | |
 | `textviewer` | A huge text or code file viewed: read in pieces, line numbers, syntax colors, search | enables `material3` |
 | `pdf` | PDF pages rendered: Android's `PdfRenderer` API, PDFium or Poppler loaded at run time on the desktops | |
-| `audio-tags` | A music file's tags read and written (FLAC, MP3, MP4, Ogg Vorbis and Opus, WAV, AIFF): fields, ReplayGain, covers, every other tag raw | |
+| `audio-tags` | A music file's tags read and written (FLAC, MP3, MP4, Ogg Vorbis and Opus, WAV, AIFF, WavPack, Monkey's Audio, DSF, DSDIFF; CAF's read): fields, ReplayGain, covers, every other tag raw | |
 | `hyphenation-patterns` | Hyphenation patterns for `Hyphens.Auto`: Android's languages and hyph-utf8's permissively licensed others, the same on every platform (each language a feature of crate kompoz-hyphenation-patterns) | |
 | `preview` | Previews (`#[preview]`, `@Preview`) | |
 | `video` | Video frames and their drawing | |
 | `mpv` | mpv in the window (libmpv loaded at run time) | enables `video` |
 | `media` | The media engine over each platform's own (on Android KompozR's own on MediaCodec: no AndroidX, no Media3), the player, the audio player, effects, the transformer; with `filekit`, the player's `open_file(PlatformFile)` | enables `video`, `audio` |
-| `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3` | KompozR's own decoders, each codec family a library of its own (AV1; VP8 and VP9; Theora; Opus; Vorbis; FLAC; MPEG audio): the player decodes that codec itself where the platform has no decoder (AV1 needs nasm to build) | `media-codecs` all of them; each enables `media` |
+| `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`, `-alac`, `-wavpack`, `-ape`, `-dsd` | KompozR's own decoders, each codec family a library of its own (AV1; VP8 and VP9; Theora; Opus; Vorbis; FLAC; MPEG audio; ALAC; WavPack; Monkey's Audio; DSD): the player decodes that codec itself where the platform has no decoder (AV1 needs nasm to build) | `media-codecs` all of them; each enables `media` |
 | `audio-spectrum` | The spectrum of the sound a player plays, frame by frame: log-spaced bands, level, beats, FFT, waveform | enables `media` |
 | `media-exoplayer` | Media3's ExoPlayer as Android's media engine: adaptive streams, offline downloads, a disk cache (nothing elsewhere) | enables `media` |
 | `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | enables `media`, `media-exoplayer` |
-| `media-control` | The system's media controls, a playback's media session (on Android Media3's session library) | enables `media` |
+| `media-control` | The system's media controls, a playback's media session (on Android the framework's `MediaSession`: no AndroidX) | `media-session-media3`: Media3's session and its browsable library on Android (Android Auto, Wear OS), which `media-exoplayer` brings with `media-control`; enables `media-control`. `media-control` enables `media` |
 | `secrets` | The secret store | |
 | `folder-watch` | Watching folders | |
-| `storage-volumes` | Storage volumes | |
-| `broadcast` | Android's broadcast receivers: an ordered broadcast answered from the app's state while it is on screen (nothing on the desktops and the web) | |
+| `storage-volumes` | Storage volumes: listed, mounted, unmounted, ejected and unlocked | |
+| `broadcast` | Android's broadcast receivers: an ordered broadcast answered from the app's state while it is on screen (nothing on the desktops and the web) | enables `intent` |
+| `intent` | Android's `Intent`: another app's activity started, or resolved without starting it (nothing on the desktops and the web) | |
+| `installer` | An APK installed through Android's PackageInstaller | |
+| `apk` | An APK's package name, label, version, permissions and icon (Android); with `installer`, `install_apk` | |
+| `content-picker` | The app answering other apps' requests for a file (`GET_CONTENT`, `OPEN_DOCUMENT`, Android) | |
 | `datastore` | The app's settings and data kept in files: Jetpack DataStore (Preferences DataStore, a typed `DataStore<T>`) | `datastore-serde`: its JSON serializer of serde's types; enables `datastore` |
+| `http` | Ktor's HTTP client: its plugins, cookies and authentication, WebSockets, server-sent events (part 16) | enables `json` |
+| `updater` | The app updating itself from its GitHub releases (part 17; with `material3`, `AppUpdateCard`) | enables `installer`, `http`, `json`, `datastore`, `archive` |
 | `json` | JSON: kotlinx.serialization.json's elements and its typed serialization (`#[derive(Serializable)]`, `Json.encodeToString`), `json_of!` | `json-serde`: an element as a serde value and back; enables `json` |
 | `authentication` | The authentication prompt | |
 | `haptics` | Haptics | |
