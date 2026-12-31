@@ -4,8 +4,9 @@
 platformunda kendi AV1 çözücüsü olmayan cihazlar için yazılımla çözer. Video oynatıcı, platformun bir AV1 videoyu çözemediği yerde onu kullanır ([yazılım video çözücüleri](software-video-decoders.md#video-oynatıcıda)).
 
 - Her platformda kararlı Rust'tır. x86-64'te (nasm ile derlenen) ve Arm'da (C derleyicisiyle derlenen) dav1d'nin elle
-  yazılmış assembly kodunu kullanır. Assembler yoksa ve wasm32'de Rust kodunu kullanır; wasm32'de tek iş parçacığında
-  çözer.
+  yazılmış assembly kodunu kullanır. Assembler yoksa ve wasm32'de Rust kodunu kullanır. Web'de iş parçacıklı çözme
+  modülünde (`kompoz web build --threads`, çapraz köken yalıtımlı bir sayfa) birkaç iş parçacığında, paylaşılan belleği
+  olmayan uygulamanın kendi modülünde tek iş parçacığında çözer.
 - Kareleri kendi arabelleğinde düzlemli YUV olarak verir: 8, 10 ya da 12 bit; 4:2:0, 4:2:2, 4:4:4 ya da tek renk.
   Renk tanımını (PQ ve HLG dahil), HDR10 meta verisini ve olduğu gibi aktarılan HDR10+ meta verisini de verir. Kareler, GPU'nun
   onları işlemcide dönüştürmeden, olduğu gibi alabileceği biçimde düzenlenmiştir: `kompoz-media-codec-av1` kodek

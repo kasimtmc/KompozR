@@ -39,7 +39,7 @@ olan kazanır, hâlâ aynı olan iki dosya `BadRelease`'dir (asla tahmin edilmez
 
 | Tür (`InstallKind`) | Nasıl anlaşılır | Dosya | Kurulum |
 |---|---|---|---|
-| `Android` | kayıtlı yükleyici yok, sistemin paket yükleyicisi, kabuk ya da uygulamanın kendisi | `Build.SUPPORTED_ABIS` sırasıyla `-android-<abi>.apk` (`arm64-v8a` `arm64` olarak da, `armeabi-v7a` `armv7`/`arm` olarak da), yoksa `-android.apk` | bir PackageInstaller oturumu |
+| `Android` | kayıtlı yükleyici yok, sistemin paket yükleyicisi, kabuk ya da uygulamanın kendisi | `Build.SUPPORTED_ABIS` sırasıyla `-android-<abi>.apk` (`arm64-v8a` `arm64` olarak da, `armeabi-v7a` `armv7`/`arm` olarak da), yoksa `-android.apk` | bir PackageInstaller oturumu (kompoz-installer'ın `install_package`'ı; `REQUEST_INSTALL_PACKAGES`'ı o getirir) |
 | `Store(installer)` | başka her kayıtlı yükleyici; bir MSIX (`GetCurrentPackageFullName`) | — | mağazasının sayfası |
 | `Flatpak` | `$FLATPAK_ID` ve `/.flatpak-info` | uzak deposu varsa yok, yoksa `-linux-<arch>.flatpak` | portalın `UpdateMonitor.Update()`'i; bir paket yazılım merkeziyle açılır |
 | `AppImage` | var olan bir dosyaya `$APPIMAGE` | `-linux-<arch>.AppImage` | yanına `.<ad>.new` olarak yazılır ve üstüne yeniden adlandırılır: yolu korunur |

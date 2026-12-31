@@ -82,7 +82,7 @@ Kotlin yazımında bunlar Ktor'un istisnaları olarak fırlatılır (`catch (e: 
 
 | Motor | Nerede | Nedir |
 |---|---|---|
-| platformunki | her yerel platform (`HttpClient { … }`) | çekirdek HTTP katmanı: libcurl (Linux), WinHTTP (Windows), `NSURLSession` (macOS), Cronet'in `HttpEngine`'i ya da `HttpURLConnection` (Android); WebSocket'ler her birinin kendi istemcisinde |
+| platformunki | her yerel platform (`HttpClient { … }`) | çekirdek HTTP katmanı (`kompoz-net`, yalnızca ağdan bir şey alan bir uygulamanın derlediği bir çekirdek paketi): libcurl (Linux), WinHTTP (Windows), `NSURLSession` (macOS), Cronet'in `HttpEngine`'i ya da `HttpURLConnection` (Android); WebSocket'ler her birinin kendi istemcisinde |
 | web'inki | web | kütüphanenin JS modülü: bir `AbortController` ile `fetch`, tarayıcının `WebSocket`'i |
 | `MockEngine` | her yerde, testler için | Ktor'unki: `MockEngine { request -> respond(…) }`, `respondOk`, `respondError`, `respondBadRequest`, `requestHistory`, `responseHistory`; KompozR'ın `MockEngine::web_socket`'i |
 | uygulamanın kendisi | her yerde | `HttpClientEngine`: `execute(request)`, `web_socket(request)`, `capabilities()`, `close()` |

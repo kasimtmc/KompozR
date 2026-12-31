@@ -4,8 +4,9 @@
 for devices whose platform has no AV1 decoder of its own. The video player uses it where the platform can't decode an AV1 video ([software video decoders](software-video-decoders.md#in-the-video-player)).
 
 - It is stable Rust, on every platform. It uses dav1d's hand-written assembly on x86-64 (built with nasm) and on Arm
-  (built with the C compiler), and Rust code where there is no assembler and on wasm32, where it decodes on one
-  thread.
+  (built with the C compiler), and Rust code where there is no assembler and on wasm32. On the web it decodes on threads in the threaded
+  decoding module (`kompoz web build --threads`, a cross-origin isolated page) and on one thread in the app's own
+  module, which has no shared memory.
 - It gives frames as planar YUV in its own buffer: 8, 10 or 12 bits; 4:2:0, 4:2:2, 4:4:4 or monochrome. It also gives
   the colour description (with PQ and HLG), HDR10's metadata, and HDR10+'s, passed through. The frames are laid out
   for the GPU to take as they are, with no conversion on the CPU: the codec library `kompoz-media-codec-av1`
