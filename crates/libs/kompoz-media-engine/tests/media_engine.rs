@@ -287,6 +287,24 @@ fn volume_is_clamped_applied_and_kept_across_sources() {
     });
 }
 
+fn the_preferred_audio_device_reaches_the_engine_and_is_kept_across_sources() {
+    contract(|c| {
+        let p = &c.player;
+        let dac = kompoz_audio::AudioDeviceInfo::output("alsa_output.usb-dac", "USB DAC", 11);
+        p.set_preferred_audio_device(Some(dac.clone()));
+        let s = c.open_ready(PLAY, 10_000);
+        assert!(s.commands().contains(&"audioDevice:alsa_output.usb-dac".to_string()), "{:?}", s.commands());
+        assert!(p.is_audio_device_routed());
+        assert_eq!(p.preferred_audio_device(), Some(dac));
+        p.set_preferred_audio_device(None);
+        c.run_current();
+        assert_eq!(s.commands().last().unwrap(), "audioDevice:default");
+        assert!(!p.is_audio_device_routed());
+        let s2 = c.open_ready(PLAY, 10_000);
+        assert!(!s2.commands().iter().any(|c| c.starts_with("audioDevice:")), "the default: nothing to tell");
+    });
+}
+
 fn speed_is_clamped_to_the_supported_range() {
     contract(|c| {
         let p = &c.player;
@@ -1454,6 +1472,10 @@ fn main() {
         ("play_and_pause_update_the_state_synchronously", play_and_pause_update_the_state_synchronously),
         ("a_storm_of_calls_collapses_to_the_last_intent", a_storm_of_calls_collapses_to_the_last_intent),
         ("volume_is_clamped_applied_and_kept_across_sources", volume_is_clamped_applied_and_kept_across_sources),
+        (
+            "the_preferred_audio_device_reaches_the_engine_and_is_kept_across_sources",
+            the_preferred_audio_device_reaches_the_engine_and_is_kept_across_sources,
+        ),
         ("speed_is_clamped_to_the_supported_range", speed_is_clamped_to_the_supported_range),
         (
             "audio_effects_reach_the_engine_clamped_and_only_when_changed",

@@ -50,6 +50,8 @@ pub enum Command {
         exact: bool,
     },
     Volume(f32),
+    /// (stage 21) The output device (an `AudioDeviceInfo` id; 0: the media route).
+    AudioDevice(i32),
     Rate {
         rate: f32,
         keep_pitch: bool,
@@ -304,6 +306,8 @@ pub struct Player {
     rate: f32,
     keep_pitch: bool,
     volume: f32,
+    /// (stage 21) The output device the sound plays to (an `AudioDeviceInfo` id; 0: the media route).
+    audio_device: i32,
     duck: bool,
     skip_silence: bool,
     skipper: Arc<SilenceSkipper>,
@@ -466,6 +470,7 @@ impl Player {
             rate: 1.0,
             keep_pitch: true,
             volume: 1.0,
+            audio_device: 0,
             duck: false,
             skip_silence: false,
             skipper: SilenceSkipper::new(),
@@ -871,7 +876,7 @@ impl Player {
     ) -> Result<(), (SessionErrorKind, String)> {
         let channels = format.channels.unwrap_or(2).clamp(1, 8) as usize;
         let rate = format.sample_rate.unwrap_or(48_000).max(8000) as u32;
-        let out = AudioOut::open(rate, channels);
+        let out = AudioOut::open(rate, channels, self.audio_device);
         if out.is_none() {
             super::super::log_error("kompoz: MediaCodec engine: AAudio couldn't open a stream");
         }
@@ -1059,6 +1064,12 @@ impl Player {
             }
             Command::Pause => self.pause(),
             Command::Seek { position_ms, exact } => self.seek(position_ms * 1000, exact),
+            Command::AudioDevice(id) => {
+                self.audio_device = id;
+                if let Some(out) = self.audio.as_mut().and_then(|a| a.out.as_mut()) {
+                    out.set_device(id);
+                }
+            }
             Command::Volume(v) => {
                 self.volume = v;
                 let gain = self.gain();
@@ -1477,7 +1488,7 @@ impl Player {
                     if channels != a.channels || rate != a.rate {
                         a.channels = channels;
                         a.rate = rate;
-                        a.out = AudioOut::open(rate, channels);
+                        a.out = AudioOut::open(rate, channels, self.audio_device);
                         if let Some(out) = &mut a.out {
                             out.set_volume(self.volume * if self.duck { 0.2 } else { 1.0 });
                             if self.playing {

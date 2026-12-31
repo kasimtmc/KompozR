@@ -142,6 +142,9 @@ pub struct SoundFeed {
     running: AtomicBool,
     /// Set to wake a writer waiting for space (a seek, a release).
     interrupt: AtomicBool,
+    /// (stage 21) The output device the sound is to be heard on (its address; none: the default): a device opened
+    /// on another is lost (opened again on it).
+    device: Mutex<Option<String>>,
 }
 
 impl SoundFeed {
@@ -164,7 +167,18 @@ impl SoundFeed {
             latency_us: AtomicI64::new(0),
             running: AtomicBool::new(false),
             interrupt: AtomicBool::new(false),
+            device: Mutex::new(None),
         })
+    }
+
+    /// (stage 21) The output device the sound is to be heard on (its address; none: the default).
+    pub fn device(&self) -> Option<String> {
+        self.device.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Sets it ([`device`](Self::device)): an opener's device on another is lost, opened again.
+    pub fn set_device(&self, device: Option<String>) {
+        *self.device.lock().unwrap_or_else(|e| e.into_inner()) = device;
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Ring> {

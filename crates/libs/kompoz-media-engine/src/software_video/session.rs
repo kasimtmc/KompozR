@@ -389,6 +389,8 @@ struct Shared {
     volume: f32,
     rate: f32,
     keep_pitch: bool,
+    /// (stage 21) The output device the sound is heard on (its address; none: the default).
+    audio_device: Option<String>,
 }
 
 /// A session of the engine of KompozR's own.
@@ -442,11 +444,12 @@ fn start_sound(
         let stream = s.info.as_ref()?.sound.iter().find(|t| t.id == id)?.clone();
         // (the player's settings from the sound's first sample: its decoding starts at once)
         let settings = SoundSettings { volume: s.volume, speed: s.rate, keep_pitch: s.keep_pitch };
+        let device = s.audio_device.clone();
         // (stage 20: a stream read as it arrives is read again on its connection, not asked of its server anew)
         let same = s.stream.as_ref().map(|k| k.another_reader());
-        (opener, uri, headers, (stream, s.output.clone(), settings), same)
+        (opener, uri, headers, (stream, s.output.clone(), settings, device), same)
     };
-    let (stream, output, settings) = stream;
+    let (stream, output, settings, device) = stream;
     let codec = stream.codec.filter(|c| c.decodes())?;
     let source = match same {
         Some(reader) => reader?,
@@ -506,6 +509,10 @@ fn start_sound(
         settings,
         Box::new(events),
     ));
+    // (its device paused yet: opened again on the one preferred before it plays)
+    if device.is_some() {
+        sound.set_preferred_device(device);
+    }
     if at_us > 0 {
         sound.seek(at_us);
     }
@@ -983,6 +990,17 @@ impl PlaybackSession for SoftwareSession {
         if let Some(a) = &s.sound {
             a.set_volume(volume);
         }
+    }
+
+    fn set_preferred_audio_device(&self, device: Option<&kompoz_audio::AudioDeviceInfo>) -> bool {
+        // (the platform's output opened on it: kompoz-media's opener follows the feed's device)
+        let address = device.map(kompoz_audio::AudioDeviceInfo::output_address);
+        let mut s = lock(&self.shared);
+        s.audio_device = address.clone();
+        if let Some(a) = &s.sound {
+            a.set_preferred_device(address);
+        }
+        true
     }
 
     fn set_rate(&self, rate: f32) {

@@ -1458,6 +1458,13 @@ mod page {
             self.effects.set_tap(tap);
         }
 
+        /// (stage 21) The output device of the sound KompozR plays (its deviceId; none: the default).
+        pub(crate) fn set_audio_device(&self, device: Option<String>) {
+            if let Some(own) = self.own.borrow().as_ref() {
+                own.sound.set_preferred_device(device);
+            }
+        }
+
         /// (stage 18) The volume of the sound KompozR plays (the element's is set by the session).
         pub(crate) fn set_volume(&self, volume: f32) {
             self.volume.set(volume);

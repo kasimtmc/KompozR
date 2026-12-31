@@ -233,9 +233,10 @@ impl AudioDeviceInfo {
         self.default
     }
 
-    /// The platform's name of where to open an output on it: its address, or (Android, whose addresses are mostly
-    /// empty) its id.
-    pub(crate) fn output_address(&self) -> String {
+    /// (KompozR's) The platform's name of where to open an output on it
+    /// ([`OutputConfig::device`](crate::device::OutputConfig::device)): its address, or (Android, whose addresses are
+    /// mostly empty) its id.
+    pub fn output_address(&self) -> String {
         if cfg!(target_os = "android") || self.address.is_empty() { self.id.to_string() } else { self.address.clone() }
     }
 }

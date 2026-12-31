@@ -774,6 +774,12 @@ pub trait PlaybackSession {
     }
     /// Output gain, `0..1`, clamped already.
     fn set_volume(&self, volume: f32);
+    /// (stage 21) The sound sent to `device` (none: the platform's default, followed as it changes); whether the
+    /// engine plays there (an engine that can't choose: false, its sound on the default).
+    fn set_preferred_audio_device(&self, device: Option<&kompoz_audio::AudioDeviceInfo>) -> bool {
+        let _ = device;
+        false
+    }
     /// Playback rate, clamped to the supported range already.
     fn set_rate(&self, rate: f32);
     /// Whether a rate other than 1 keeps the pitch (time-stretched) or shifts it with the speed.

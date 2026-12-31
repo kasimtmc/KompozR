@@ -399,6 +399,17 @@ class WebMedia {
         else m.v.currentTime = ms / 1000;
     }
 
+    // (stage 21) The element's sound sent to the output device `sink` (its deviceId; empty: the default), where the
+    // browser lets it (setSinkId); its WebAudio graph's context too, where it plays through one (the effects').
+    mediaSink(handle, sink) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        m.sink = sink;
+        const fail = (e) => this.glue.log(1, `kompoz: media: the output device couldn't be chosen (${e && e.message})`);
+        if (typeof m.v.setSinkId === "function") m.v.setSinkId(sink).catch(fail);
+        if (m.graph && typeof m.graph.ctx.setSinkId === "function") m.graph.ctx.setSinkId(sink).catch(fail);
+    }
+
     mediaSet(handle, what, value) {
         const m = this.media.get(handle);
         if (!m) return;
@@ -492,6 +503,7 @@ class WebMedia {
             g.input.fftSize = 512;
             g.gain.connect(g.output);
             g.output.connect(ctx.destination);
+            if (m.sink && typeof ctx.setSinkId === "function") ctx.setSinkId(m.sink).catch(() => {});
             // (made outside a user's gesture, the context starts suspended: playing resumes it)
             const resume = () => {
                 if (ctx.state !== "running") ctx.resume().catch(() => {});
@@ -1742,6 +1754,7 @@ class WebMedia {
             web_media_pause: (h) => this.mediaPause(h),
             web_media_seek: (h, ms, fast) => this.mediaSeek(h, ms, fast),
             web_media_set: (h, what, value) => this.mediaSet(h, what, value),
+            web_media_sink: (h, p, length) => this.mediaSink(h, length > 0 ? this.glue.string(p, length) : ""),
             web_media_select: (h, p, l) => this.mediaSelect(h, s(p, l)),
             web_media_clear: (h, kind) => this.mediaClear(h, kind),
             web_media_time: (h) => {

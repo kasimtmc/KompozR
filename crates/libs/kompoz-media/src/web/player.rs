@@ -1632,6 +1632,17 @@ pub(super) mod page {
         fn seeks_to_key_frames(&self) -> bool {
             self.soft().is_some() || self.silent_picture().is_some() || self.element().is_some_and(sys::media_fast_seek)
         }
+        fn set_preferred_audio_device(&self, device: Option<&kompoz_media_engine::AudioDeviceInfo>) -> bool {
+            let sink = device.map(kompoz_media_engine::AudioDeviceInfo::output_address).filter(|s| s != "default");
+            if let Some(h) = self.element() {
+                sys::media_sink(h, sink.as_deref().unwrap_or(""));
+            }
+            // (the sound KompozR plays where the element plays none: its context opened again on it)
+            if let Some(soft) = self.soft() {
+                soft.set_audio_device(sink);
+            }
+            true
+        }
         fn set_volume(&self, volume: f32) {
             self.ours.volume.set(volume);
             if let Some(h) = self.sound() {

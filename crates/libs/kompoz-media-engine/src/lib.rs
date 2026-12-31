@@ -59,6 +59,8 @@ pub use engine::{
     has_playback_engine, has_playback_engine_factory, make_playback_engine, media_http_client, set_media_http_client,
     set_platform_playback_engine_factory, set_playback_engine_factory, unplayable_sound,
 };
+// (stage 21) The output devices a player's sound is sent to (kompoz-audio's: Android's `android.media.AudioDeviceInfo`)
+pub use kompoz_audio::AudioDeviceInfo;
 pub use kompoz_video::{
     ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform, DmaBufPlane, DolbyVisionConfig,
     DolbyVisionPlayback, DynamicHdr, GpuVideoFrame, Hdr10Plus, HdrMetadata, LogCurve, LogView, Lut3d, LutStage,

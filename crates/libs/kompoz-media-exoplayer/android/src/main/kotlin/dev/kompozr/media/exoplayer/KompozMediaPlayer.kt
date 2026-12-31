@@ -708,6 +708,15 @@ internal class KompozMediaPlayer private constructor(
 
     fun setVolume(volume: Float) = handover.run { player.volume = volume }
 
+    /**
+     * (stage 21) The sound sent to the output device `id` (an AudioDeviceInfo's id; 0: Android's media route), Media3's
+     * `setPreferredAudioDevice`.
+     */
+    fun setPreferredAudioDevice(id: Int) = handover.run {
+        val device = if (id == 0) null else audio?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.firstOrNull { it.id == id }
+        player.setPreferredAudioDevice(device)
+    }
+
     fun setPlayback(rate: Float, pitch: Float) = handover.run { player.playbackParameters = PlaybackParameters(rate, pitch) }
 
     fun setSkipSilence(skip: Boolean) = handover.run { player.skipSilenceEnabled = skip }

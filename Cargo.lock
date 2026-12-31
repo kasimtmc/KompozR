@@ -1603,6 +1603,7 @@ dependencies = [
 name = "kompoz-media-engine"
 version = "0.6.0"
 dependencies = [
+ "kompoz-audio",
  "kompoz-coroutines",
  "kompoz-filekit",
  "kompoz-flac",

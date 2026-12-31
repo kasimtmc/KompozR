@@ -328,6 +328,10 @@ impl PlaybackSession for TestSession {
     fn set_volume(&self, volume: f32) {
         self.record(format!("volume:{}", kotlin_float(volume)));
     }
+    fn set_preferred_audio_device(&self, device: Option<&kompoz_audio::AudioDeviceInfo>) -> bool {
+        self.record(format!("audioDevice:{}", device.map_or("default".to_string(), |d| d.output_address())));
+        true
+    }
     fn set_rate(&self, rate: f32) {
         self.record(format!("rate:{}", kotlin_float(rate)));
     }
