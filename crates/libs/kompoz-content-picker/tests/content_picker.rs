@@ -46,7 +46,7 @@ impl ContentPickerBackend for Fake {
 fn a_request_is_answered_through_the_platforms_backend() {
     assert!(!is_content_picker_available());
     assert_eq!(content_request(), None);
-    assert_eq!(finish_content_request(&[]), Err(ContentPickerError::Unsupported));
+    assert_eq!(finish_content_request::<PathBuf>(&[]), Err(ContentPickerError::Unsupported));
     assert_eq!(cancel_content_request(), Err(ContentPickerError::Unsupported));
 
     let fake = Arc::new(Fake(Mutex::new(Vec::new())));

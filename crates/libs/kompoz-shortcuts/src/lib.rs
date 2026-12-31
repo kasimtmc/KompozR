@@ -89,7 +89,7 @@ pub struct ShortcutInfo {
 
 /// A shortcut with its id, label and link (no long label, the app's icon).
 ///
-/// Kotlin: `ShortcutInfo(id: String, shortLabel: String, link: String, longLabel: String? = null, icon: String? = null)`
+/// Kotlin: `ShortcutInfo(id: String, shortLabel: String, link: String)`
 #[allow(non_snake_case)]
 pub fn ShortcutInfo(id: impl Into<String>, short_label: impl Into<String>, link: impl Into<String>) -> ShortcutInfo {
     ShortcutInfo { id: id.into(), short_label: short_label.into(), long_label: None, icon: None, link: link.into() }

@@ -335,6 +335,27 @@ pub use kompoz_share as share;
 // (stage 21: the trash)
 #[cfg(feature = "trash")]
 pub use kompoz_trash as trash;
+// (stage 21: the desktop's icon theme)
+#[cfg(feature = "icon-theme")]
+pub use kompoz_icon_theme as icon_theme;
+// (stage 21: the shared thumbnail cache)
+#[cfg(feature = "thumbnails")]
+pub use kompoz_thumbnails as thumbnails;
+// (stage 21: a helper of the app's run as root through polkit)
+#[cfg(feature = "privileged")]
+pub use kompoz_privileged as privileged;
+// (stage 21: an APK installed through Android's PackageInstaller session)
+#[cfg(feature = "installer")]
+pub use kompoz_installer as installer;
+// (stage 21: an APK's details read on Android; with `installer` too, `install_apk` installs it)
+#[cfg(feature = "apk")]
+pub use kompoz_apk as apk;
+// (stage 21: the app answering other apps' GET_CONTENT and OPEN_DOCUMENT requests on Android)
+#[cfg(feature = "content-picker")]
+pub use kompoz_content_picker as content_picker;
+// (stage 21: a shortcut to one of the app's places pinned on the home screen or the desktop)
+#[cfg(feature = "shortcuts")]
+pub use kompoz_shortcuts as shortcuts;
 // (stage 21: the desktop shell's pieces)
 #[cfg(feature = "file-manager-service")]
 pub use kompoz_file_manager_service as file_manager_service;
@@ -449,6 +470,16 @@ kompoz_platform::link_libraries!(kompoz_open_with);
 kompoz_platform::link_libraries!(kompoz_share);
 #[cfg(feature = "trash")]
 kompoz_platform::link_libraries!(kompoz_trash);
+#[cfg(feature = "privileged")]
+kompoz_platform::link_libraries!(kompoz_privileged);
+#[cfg(feature = "installer")]
+kompoz_platform::link_libraries!(kompoz_installer);
+#[cfg(feature = "apk")]
+kompoz_platform::link_libraries!(kompoz_apk);
+#[cfg(feature = "content-picker")]
+kompoz_platform::link_libraries!(kompoz_content_picker);
+#[cfg(feature = "shortcuts")]
+kompoz_platform::link_libraries!(kompoz_shortcuts);
 #[cfg(feature = "file-manager-service")]
 kompoz_platform::link_libraries!(kompoz_file_manager_service);
 #[cfg(feature = "terminal")]
@@ -989,6 +1020,45 @@ pub mod prelude {
     // (stage 21: sharing, the KompozR library kompoz-share)
     #[cfg(feature = "share")]
     pub use kompoz_share::{ShareError, ShareItem, is_share_available, share, share_files, share_text};
+    // (stage 21: the desktop's icon theme, the KompozR library kompoz-icon-theme)
+    #[cfg(feature = "icon-theme")]
+    pub use kompoz_icon_theme::{
+        IconImage, IconThemeFeature, IconThemeInfo, current_icon_theme, file_type_icon, installed_icon_themes,
+        is_icon_theme_available, lookup_first_icon, lookup_icon, mime_type_icon, reload_icon_themes,
+    };
+    // (stage 21: the shared thumbnail cache, the KompozR library kompoz-thumbnails)
+    #[cfg(feature = "thumbnails")]
+    pub use kompoz_thumbnails::{
+        Thumbnail, ThumbnailDetails, ThumbnailError, ThumbnailImage, ThumbnailSize, delete_thumbnails, find_thumbnail,
+        has_thumbnail_failed, is_thumbnail_cache_available, move_thumbnails, record_thumbnail_failure, save_thumbnail,
+    };
+    // (stage 21: a privileged helper, the KompozR library kompoz-privileged)
+    #[cfg(feature = "privileged")]
+    pub use kompoz_privileged::{
+        Authorization, HelperOutput, PrivilegedError, PrivilegedFeature, check_privileged_authorization,
+        helper_action_id, helper_path, is_privileged_available, run_privileged, run_privileged_helper,
+    };
+    // (stage 21: an APK installed, the KompozR library kompoz-installer)
+    #[cfg(feature = "installer")]
+    pub use kompoz_installer::{
+        InstallError, InstallOptions, InstallState, can_request_package_installs, install_package,
+        is_package_installer_available,
+    };
+    // (stage 21: an APK's details, the KompozR library kompoz-apk)
+    #[cfg(feature = "apk")]
+    pub use kompoz_apk::{ApkError, ApkInfo, apk_info, is_apk_available};
+    // (`install_apk`, with `installer` too, is `kompoz::apk`'s: Kotlin's `import dev.kompozr.apk.*`)
+    // (stage 21: other apps' requests for files answered, the KompozR library kompoz-content-picker)
+    #[cfg(feature = "content-picker")]
+    pub use kompoz_content_picker::{
+        ContentPickerError, ContentRequest, ContentRequestKind, cancel_content_request, content_request,
+        finish_content_request, is_content_picker_available,
+    };
+    // (stage 21: pinned shortcuts, the KompozR library kompoz-shortcuts)
+    #[cfg(feature = "shortcuts")]
+    pub use kompoz_shortcuts::{
+        ShortcutError, ShortcutInfo, is_request_pin_shortcut_supported, remove_shortcut, request_pin_shortcut,
+    };
     // (stage 21: the trash, the KompozR library kompoz-trash)
     #[cfg(feature = "trash")]
     pub use kompoz_trash::{

@@ -4,6 +4,18 @@
 //! types Kotlin names otherwise than Rust, what a value's `::class` names (`kt::KtRenamed`).
 
 const _: () = {
+    use crate::PrivilegedFeature;
+    impl ::kompoz_runtime::kt::KtToString for PrivilegedFeature {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::RunHelper => "RunHelper",
+                Self::CheckAuthorization => "CheckAuthorization",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::Authorization;
     impl ::kompoz_runtime::kt::KtToString for Authorization {
         fn kt_write(&self, out: &mut String) {
@@ -11,18 +23,6 @@ const _: () = {
                 Self::Authorized => "Authorized",
                 Self::AuthenticationRequired => "AuthenticationRequired",
                 Self::NotAuthorized => "NotAuthorized",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::PrivilegedFeature;
-    impl ::kompoz_runtime::kt::KtToString for PrivilegedFeature {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::RunHelper => "RunHelper",
-                Self::CheckAuthorization => "CheckAuthorization",
             });
         }
     }

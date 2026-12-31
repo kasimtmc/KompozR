@@ -42,7 +42,7 @@ mod kotlin_names;
 
 use kompoz_runtime::KotlinProperties;
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
 // (stage 21) The library's installer: on Android KompozContentPicker found as the natives load, the backend set then.
@@ -166,12 +166,13 @@ pub fn content_request() -> Option<ContentRequest> {
 /// closes).
 ///
 /// Kotlin: `finishContentRequest(files: List<String>): Result<Unit>`
-pub fn finish_content_request(files: &[PathBuf]) -> Result<(), ContentPickerError> {
+pub fn finish_content_request<P: AsRef<Path>>(files: &[P]) -> Result<(), ContentPickerError> {
     let backend = content_picker_backend().ok_or(ContentPickerError::Unsupported)?;
+    let files: Vec<PathBuf> = files.iter().map(|f| f.as_ref().to_path_buf()).collect();
     if let Some(missing) = files.iter().find(|f| !f.is_file()) {
         return Err(ContentPickerError::NotFound(missing.clone()));
     }
-    backend.finish(files)
+    backend.finish(&files)
 }
 
 /// The request ended without files (the user dismissed the picker).

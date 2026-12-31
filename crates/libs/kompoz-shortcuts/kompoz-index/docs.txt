@@ -1,0 +1,40 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_shortcuts's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_shortcuts
+doc		ShortcutError	Failed	What the system said went wrong otherwise, in its words.
+doc		ShortcutError	Invalid	The shortcut can't be one: an empty id, label or link, or an id that isn't a file name's part.
+doc		ShortcutError	NotFound	No shortcut of that id is there.
+doc			ShortcutInfo	A shortcut with its id, label and link (no long label, the app's icon).
+doc		ShortcutError	Unsupported	This platform places no shortcut (`isRequestPinShortcutSupported`), or the launcher doesn't take any.
+doc			answer_of	KompozShortcuts' answer: `ok`, `unsupported`, `not found`, or what failed.
+doc	desktop_entry	DesktopShortcuts	app_id	The app's id (each file's name's first part).
+doc		ShortcutInfo	check	Whether it can be one: an id of letters, digits, `-`, `` and `.` (a file's name's part), a label and a link.
+doc	desktop_entry	DesktopShortcuts	dir	Where they are (the user's Desktop).
+doc			encode_shortcut	The shortcut's fields as they cross JNI to KompozShortcuts: texts each ended by a NUL — its id, short label, long label (empty: none), icon's path (empty: none), link.
+doc	desktop_entry	DesktopShortcuts	entry	The desktop entry of `shortcut`.
+doc	desktop_entry		exec_argument	An `Exec` argument as the Desktop Entry Specification quotes it: as it is where it has none of the reserved characters, else in double quotes with `"`, `````, `$` and `\\` escaped; `%` doubled either way (a field code otherwise).
+doc		ShortcutInfo	icon	Its icon: a PNG (Android, Linux) or an `.ico` (Windows) file; none: the app's own.
+doc	desktop_entry	DesktopShortcuts	icon_name	The icon's name without an icon of its own (the app's, as its desktop entry names it).
+doc		ShortcutInfo	id	Its id, the app's own (`downloads`): the same id replaces the shortcut, `removeShortcut` takes it away.
+doc			is_request_pin_shortcut_supported	Whether this platform places shortcuts now (module docs): what an app shows its "add to home screen" item by.
+doc			is_supported	Whether it places shortcuts now (Android: the launcher takes them).
+doc		ShortcutInfo	link	The deep link the app is opened with (`raf://folder/Downloads`).
+doc		ShortcutInfo	long_label	A longer label where there is room (a tooltip, the desktop entry's `Comment`).
+doc	desktop_entry	DesktopShortcuts	path_of	The file of the shortcut `id`.
+doc	desktop_entry	DesktopShortcuts	program	What starts the app: its program and the arguments before the link (`flatpak run <id>` in a Flatpak).
+doc			remove	The shortcut `id` taken away.
+doc			remove_shortcut	The app's shortcut `id` taken away (Android: disabled, greyed out until the user removes it).
+doc			request_pin	`shortcut` placed (asked of the launcher on Android); one of the same id replaced.
+param	shortcut	placed (asked of the launcher on Android)
+doc			request_pin_shortcut	`shortcut` placed on the home screen (Android: the launcher asks the user) or the desktop; one of the same id replaced.
+param	shortcut	placed on the home screen (Android: the launcher asks the user) or the desktop
+sample	RequestPinShortcutSample	var status by remember { mutableStateOf("") }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isRequestPinShortcutSupported()) {\n        Button(onClick = {\n            val shortcut = ShortcutInfo("downloads", "Downloads", "raf://folder/Downloads")\n            status = requestPinShortcut(shortcut).exceptionOrNull() ?: "Pinned"\n        }) { Text("Add to home screen") }\n    }\n    Text(status)\n}
+doc	desktop_entry	DesktopShortcuts	session	The user's: the Desktop folder (XDG's user-dirs.dirs), the app's id, its program as it runs — a Flatpak's `flatpak run <id>`, an AppImage's file (`$APPIMAGE`), else the program itself. None without a Desktop folder.
+doc			set_shortcuts_backend	The platform's shortcuts from now on (set as the platform starts; a test's; none: there are none).
+doc		ShortcutInfo	short_label	What it is labelled with (the launcher's, the desktop's).
+doc			shortcuts_backend	The platform's shortcuts, if it has them.
+type		ShortcutError	Why it couldn't be done.
+type		ShortcutInfo	A shortcut to one of the app's places (Android's `ShortcutInfo`, in its names).
+type		ShortcutsBackend	The platform's shortcuts (`setShortcutsBackend`; a test's).
+type	desktop_entry	DesktopShortcuts	The desktop entries of the app's shortcuts in a folder.

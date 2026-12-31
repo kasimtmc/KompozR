@@ -1,0 +1,28 @@
+// Samples of kompoz-installer: an APK installed through Android's package installer.
+package dev.kompozr.installer.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.installer.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(installPackage)
+@Kompozable
+fun InstallPackageSample() {
+    val apk = "/storage/emulated/0/Download/notes.apk"
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isPackageInstallerAvailable()) {
+            Button(onClick = {
+                scope.launch {
+                    val installed = installPackage(apk, InstallOptions(), { state -> status = "$state" })
+                    status = installed.exceptionOrNull() ?: "Installed"
+                }
+            }) { Text("Install") }
+        }
+        Text(status)
+    }
+}

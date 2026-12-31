@@ -33,6 +33,7 @@ full = [
     "file-icons", "textviewer", "pdf", "hyphenation-patterns", "broadcast", "intent", "audio-tags", "audio-spectrum",
     "json", "http", "updater", "window-frame", "archive", "archive-zip", "archive-tar", "archive-gz", "archive-xz",
     "archive-zst", "archive-write", "trash", "file-manager-service", "terminal", "wallpaper", "wake-lock",
+    "icon-theme", "thumbnails", "privileged", "installer", "apk", "content-picker", "shortcuts",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -156,6 +157,22 @@ open-with = ["dep:kompoz-open-with", "mime"]
 share = ["dep:kompoz-share", "mime"]
 # (stage 21) The trash: files moved to it, listed, restored, deleted for good, emptied
 trash = ["dep:kompoz-trash"]
+# (stage 21) The desktop's icon theme: a named icon looked up (freedesktop.org's Icon Theme specification), a file
+# type's icon on Linux, Windows and macOS; with `open-with`, AppIcon::resolved
+icon-theme = ["dep:kompoz-icon-theme", "mime", "kompoz-open-with?/icon-theme"]
+# (stage 21) The shared thumbnail cache: a file's thumbnail found, written, its failures noted (freedesktop.org's
+# Thumbnail Managing Standard on Linux)
+thumbnails = ["dep:kompoz-thumbnails"]
+# (stage 21) A helper of the app's run as root through polkit (pkexec, CheckAuthorization) on Linux
+privileged = ["dep:kompoz-privileged"]
+# (stage 21) An APK installed through Android's PackageInstaller session (the updater's too)
+installer = ["dep:kompoz-installer", "kompoz-apk?/install"]
+# (stage 21) An APK's details read on Android; with `installer` too, `install_apk` installs it
+apk = ["dep:kompoz-apk"]
+# (stage 21) The app answering other apps' GET_CONTENT and OPEN_DOCUMENT requests on Android
+content-picker = ["dep:kompoz-content-picker"]
+# (stage 21) A shortcut to one of the app's places pinned on the home screen or the desktop (Android, Linux, Windows)
+shortcuts = ["dep:kompoz-shortcuts"]
 # (stage 21) The desktop shell's pieces: the desktop's file manager (org.freedesktop.FileManager1 served), "open
 # terminal here", "set as wallpaper", the device kept awake for a long job
 file-manager-service = ["dep:kompoz-file-manager-service"]
@@ -184,7 +201,7 @@ http = ["dep:kompoz-http", "json"]
 # (stage 20 U2) The app updating itself from its GitHub releases (Play's in-app update API's names: AppUpdateManager,
 # startUpdate, completeUpdate; `kompoz::app_updates!()` the manifest's [package.metadata.kompoz.updates]); a store
 # flavor builds without it; with `material3` too, its AppUpdateCard
-updater = ["dep:kompoz-updater", "http", "json", "datastore", "archive", "kompoz-macros/updates"]
+updater = ["dep:kompoz-updater", "installer", "http", "json", "datastore", "archive", "kompoz-macros/updates"]
 # (stage 21) Archives (kompoz-archive): listed like a folder, unpacked (one entry, a selection, all) and made from
 # files and folders, with progress, cancelling and the answers to errors and names taken; each format a feature of
 # its own (`archive` alone has none: `Format::is_available` says which are on): zip, tar, gzip, xz, Zstandard, and
@@ -336,6 +353,13 @@ kompoz-storage-volumes = { path = "../../libs/kompoz-storage-volumes", version =
 kompoz-open-with = { path = "../../libs/kompoz-open-with", version = "0.6.0", optional = true }
 kompoz-share = { path = "../../libs/kompoz-share", version = "0.6.0", optional = true }
 kompoz-trash = { path = "../../libs/kompoz-trash", version = "0.6.0", optional = true }
+kompoz-icon-theme = { path = "../../libs/kompoz-icon-theme", version = "0.6.0", optional = true }
+kompoz-thumbnails = { path = "../../libs/kompoz-thumbnails", version = "0.6.0", optional = true }
+kompoz-privileged = { path = "../../libs/kompoz-privileged", version = "0.6.0", optional = true }
+kompoz-installer = { path = "../../libs/kompoz-installer", version = "0.6.0", optional = true }
+kompoz-apk = { path = "../../libs/kompoz-apk", version = "0.6.0", optional = true }
+kompoz-content-picker = { path = "../../libs/kompoz-content-picker", version = "0.6.0", optional = true }
+kompoz-shortcuts = { path = "../../libs/kompoz-shortcuts", version = "0.6.0", optional = true }
 kompoz-file-manager-service = { path = "../../libs/kompoz-file-manager-service", version = "0.6.0", optional = true }
 kompoz-terminal = { path = "../../libs/kompoz-terminal", version = "0.6.0", optional = true }
 kompoz-wallpaper = { path = "../../libs/kompoz-wallpaper", version = "0.6.0", optional = true }

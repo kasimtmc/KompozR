@@ -262,3 +262,27 @@ fn uris_are_glibs_own() {
         assert_eq!(file_uri(Path::new(p)), String::from_utf8(out.stdout).unwrap().trim(), "{p}");
     }
 }
+
+/// The calls' cache set to the test's (the only test here that sets it): written, found, failed, moved, deleted.
+#[test]
+fn the_calls_use_the_cache_set() {
+    let s = Scratch::new("set");
+    let photo = s.file("Pictures/dune.jpg", b"photo");
+    kompoz_thumbnails::set_thumbnail_cache(Some(s.cache()));
+    assert!(kompoz_thumbnails::is_thumbnail_cache_available());
+    assert!(kompoz_thumbnails::find_thumbnail(&photo, ThumbnailSize::Normal).is_none());
+    let saved =
+        kompoz_thumbnails::save_thumbnail(&photo, ThumbnailSize::Normal, &red(4, 4), &ThumbnailDetails::default())
+            .unwrap();
+    assert!(saved.path.starts_with(s.cache().root()));
+    assert_eq!(kompoz_thumbnails::find_thumbnail(&photo, ThumbnailSize::Normal).unwrap().path, saved.path);
+    kompoz_thumbnails::record_thumbnail_failure(&photo, "test-1").unwrap();
+    assert!(kompoz_thumbnails::has_thumbnail_failed(&photo, "test-1"));
+    let moved = s.0.join("Pictures/dune-2.jpg");
+    std::fs::rename(&photo, &moved).unwrap();
+    kompoz_thumbnails::move_thumbnails(&photo, &moved).unwrap();
+    assert!(kompoz_thumbnails::find_thumbnail(&moved, ThumbnailSize::Normal).is_some());
+    kompoz_thumbnails::delete_thumbnails(&moved);
+    assert!(kompoz_thumbnails::find_thumbnail(&moved, ThumbnailSize::Normal).is_none());
+    kompoz_thumbnails::set_thumbnail_cache(None);
+}

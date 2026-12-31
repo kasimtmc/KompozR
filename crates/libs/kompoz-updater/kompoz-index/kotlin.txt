@@ -190,6 +190,7 @@ item	update	update	Method	state	AppUpdateManager		Ref	()
 item	update	update	Method	ui::state	AppUpdateCardState		Ref	()	
 field	updateAvailability	update_availability	state	AppUpdateInfo	UpdateAvailability
 field	url	url	state	ReleaseAsset	String
+deref	FakeInstaller	PackageInstallerBackend
 type	AppUpdateCardState	AppUpdateCardState
 type	AppUpdateInfo	AppUpdateInfo
 type	AppUpdateManager	AppUpdateManager

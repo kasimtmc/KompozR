@@ -89,7 +89,7 @@ fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
 }
 
 // (the APK's install: the package installer, its Android module and its backend, linked with the updater)
-kompoz_platform_sys::link_libraries!(kompoz_package_installer);
+kompoz_platform_sys::link_libraries!(kompoz_installer);
 
 #[cfg(target_os = "android")]
 kompoz_platform_sys::library!(

@@ -1,5 +1,5 @@
 //! KompozContentPicker's native side (the library's `android/` module's Kotlin object
-//! `dev.kompozr.contentpicker.KompozContentPicker`): found as the app's library loads (JNI_OnLoad, where the app's
+//! `dev.kompozr.content.picker.KompozContentPicker`): found as the app's library loads (JNI_OnLoad, where the app's
 //! classes are), the backend set then; called from any thread.
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
@@ -30,7 +30,7 @@ static JAVA: OnceLock<Java> = OnceLock::new();
 /// KompozContentPicker found (JNI_OnLoad); the backend set.
 pub(crate) fn load(env: &Env<'_>) {
     let found = (|| {
-        let class = env.find_class(c"dev/kompozr/contentpicker/KompozContentPicker")?;
+        let class = env.find_class(c"dev/kompozr/content/picker/KompozContentPicker")?;
         Some(Java {
             request: env.static_method(&class, c"request", c"()[B")?,
             finish: env.static_method(&class, c"finish", c"([B)[B")?,

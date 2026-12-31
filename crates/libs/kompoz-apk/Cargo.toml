@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-apk"
-description = "KompozR's APK files on Android: an APK's package name, label, version, SDK levels, permissions and icon read before it is installed (PackageManager's getPackageArchiveInfo), and with the feature `install` the APK installed (kompoz-package-installer's session), with a query of whether this platform can, a KompozR library"
+description = "KompozR's APK files on Android: an APK's package name, label, version, SDK levels, permissions and icon read before it is installed (PackageManager's getPackageArchiveInfo), and with the feature `install` the APK installed (kompoz-installer's session), with a query of whether this platform can, a KompozR library"
 version = "0.6.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -23,9 +23,9 @@ workspace = true
 
 [features]
 default = []
-# install_apk: the APK installed through the system's PackageInstaller (kompoz-package-installer, whose Android module
+# install_apk: the APK installed through the system's PackageInstaller (kompoz-installer, whose Android module
 # brings REQUEST_INSTALL_PACKAGES, which Google Play restricts: an app that only reads APKs carries none of it).
-install = ["dep:kompoz-package-installer"]
+install = ["dep:kompoz-installer"]
 
 [dependencies]
 # (its installer; Android's JNI)
@@ -33,4 +33,4 @@ kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.
 # (an APK's details' properties in Kotlin's syntax)
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
 # (feature install: the system's PackageInstaller session)
-kompoz-package-installer = { path = "../kompoz-package-installer", version = "0.6.0", optional = true }
+kompoz-installer = { path = "../kompoz-installer", version = "0.6.0", optional = true }

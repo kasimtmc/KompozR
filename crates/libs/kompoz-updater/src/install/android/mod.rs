@@ -1,5 +1,5 @@
 //! The Android install (updater.md section 6.1): the verified APK handed to the system's PackageInstaller through
-//! kompoz-package-installer (the library the updater shares with kompoz-apk: its `KompozPackageInstaller`, the
+//! kompoz-installer (the library the updater shares with kompoz-apk: its `KompozPackageInstaller`, the
 //! permission's page, the session, the receiver):
 //!
 //! 1. "Install unknown apps" not allowed for the app: the system's page for it opened, the state
@@ -26,7 +26,7 @@ use crate::install::{InstallEvents, InstallJob, Installed, Installer};
 use crate::kind::{Detected, InstallKind};
 use crate::state::{AppUpdateState, UpdateError};
 use kompoz_http::LocalBoxFuture;
-use kompoz_package_installer::{InstallError, InstallOptions, InstallState, PackageInstallerBackend};
+use kompoz_installer::{InstallError, InstallOptions, InstallState, PackageInstallerBackend};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -49,7 +49,7 @@ pub(crate) fn installer_with(
 /// updates are the release page's then).
 #[cfg(target_os = "android")]
 pub(crate) fn installer_for(detected: &Detected) -> Option<Rc<dyn Installer>> {
-    installer_with(kompoz_package_installer::package_installer_backend()?, detected)
+    installer_with(kompoz_installer::package_installer_backend()?, detected)
 }
 
 /// A store's copy (`detected`'s kind [`InstallKind::Store`]): that store's page of the app opened. False for another
@@ -106,9 +106,7 @@ impl Installer for ApkInstaller {
                     InstallState::PendingUserAction => AppUpdateState::PendingUserAction(info.clone()),
                 })
             };
-            kompoz_package_installer::install_package_with(backend, apk, options, on_state)
-                .await
-                .map_err(update_error)?;
+            kompoz_installer::install_package_with(backend, apk, options, on_state).await.map_err(update_error)?;
             Ok(Installed::BySystem)
         })
     }
@@ -118,7 +116,7 @@ impl Installer for ApkInstaller {
 mod tests {
     use super::*;
     use crate::install::tests::{block_on, events, job};
-    use kompoz_package_installer::session::{
+    use kompoz_installer::session::{
         Event, STATUS_FAILURE, STATUS_FAILURE_ABORTED, STATUS_FAILURE_CONFLICT, STATUS_PENDING_USER_ACTION,
         STATUS_SUCCESS, deliver,
     };

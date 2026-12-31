@@ -616,6 +616,7 @@ dependencies = [
  "kompoz",
  "kompoz-animation",
  "kompoz-animation-graphics",
+ "kompoz-apk",
  "kompoz-archive",
  "kompoz-audio",
  "kompoz-audio-player",
@@ -627,6 +628,7 @@ dependencies = [
  "kompoz-chiptextfield",
  "kompoz-coil",
  "kompoz-colorpicker",
+ "kompoz-content-picker",
  "kompoz-coroutines",
  "kompoz-datastore",
  "kompoz-datatable",
@@ -642,6 +644,8 @@ dependencies = [
  "kompoz-haptics",
  "kompoz-http",
  "kompoz-hyphenation-patterns",
+ "kompoz-icon-theme",
+ "kompoz-installer",
  "kompoz-intent",
  "kompoz-jewel",
  "kompoz-json",
@@ -689,6 +693,7 @@ dependencies = [
  "kompoz-placeholder",
  "kompoz-platform",
  "kompoz-preview",
+ "kompoz-privileged",
  "kompoz-qr",
  "kompoz-ratingbar",
  "kompoz-reorderable",
@@ -699,6 +704,7 @@ dependencies = [
  "kompoz-secrets",
  "kompoz-share",
  "kompoz-shimmer",
+ "kompoz-shortcuts",
  "kompoz-single-instance",
  "kompoz-sonner",
  "kompoz-splitpane",
@@ -708,6 +714,7 @@ dependencies = [
  "kompoz-test-runner",
  "kompoz-text",
  "kompoz-textviewer",
+ "kompoz-thumbnails",
  "kompoz-trash",
  "kompoz-tray",
  "kompoz-ui",
@@ -766,7 +773,7 @@ dependencies = [
 name = "kompoz-apk"
 version = "0.6.0"
 dependencies = [
- "kompoz-package-installer",
+ "kompoz-installer",
  "kompoz-platform-sys",
  "kompoz-runtime",
 ]
@@ -1165,6 +1172,14 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "windows",
+]
+
+[[package]]
+name = "kompoz-installer"
+version = "0.6.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
 ]
 
 [[package]]
@@ -1817,14 +1832,6 @@ name = "kompoz-opus"
 version = "0.6.0"
 
 [[package]]
-name = "kompoz-package-installer"
-version = "0.6.0"
-dependencies = [
- "kompoz-platform-sys",
- "kompoz-runtime",
-]
-
-[[package]]
 name = "kompoz-pdf"
 version = "0.6.0"
 dependencies = [
@@ -2342,10 +2349,10 @@ dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
  "kompoz-http",
+ "kompoz-installer",
  "kompoz-json",
  "kompoz-macros",
  "kompoz-material3",
- "kompoz-package-installer",
  "kompoz-platform-sys",
  "kompoz-resources",
  "kompoz-runtime",

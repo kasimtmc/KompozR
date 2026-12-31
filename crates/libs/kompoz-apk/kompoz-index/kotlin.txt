@@ -1,0 +1,52 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_apk's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_apk
+item	Failed	Failed	Variant		ApkError		None	ApkError	REACHABLE
+param	0	0	String	none		0
+item	Invalid	Invalid	Variant		ApkError		None	ApkError	REACHABLE
+item	NotFound	NotFound	Variant		ApkError		None	ApkError	REACHABLE
+param	0	0	PathBuf	none		0
+item	Unsupported	Unsupported	Variant		ApkError		None	ApkError	REACHABLE
+item	apkBackend	apk_backend	Function				None	Option<Arc<dyn ApkBackend>>	REACHABLE
+item	apkInfo	apk_info	Function				None	Result<ApkInfo, ApkError>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+param	icon_size	iconSize	Option<u32>	kotlin	96	0
+item	decodeInfo	decode_info	Function	decode			None	Result<ApkInfo, ApkError>	
+param	bytes	bytes	&[u8]	none		0
+param	icon	icon	Vec<u8>	none		0
+item	icon	icon	Property		ApkInfo		Ref	Option<Vec<u8>>	REACHABLE
+item	info	info	Method			ApkBackend	Ref	Result<ApkInfo, ApkError>	REACHABLE
+param	path	path	&Path	none		0
+param	icon_size	iconSize	Option<u32>	none		0
+item	installApk	install_apk	Function				None	Result<(), InstallError>	REACHABLE|SUSPEND
+param	path	path	impl AsRef<Path>	none		0
+param	on_state	onState	impl FnMut(InstallState)	kotlin	{ }	0	FnMut	1	InstallState	()		0	0
+item	isApkAvailable	is_apk_available	Function				None	bool	REACHABLE
+item	label	label	Property		ApkInfo		Ref	String	REACHABLE
+item	minSdk	min_sdk	Property		ApkInfo		Ref	i32	REACHABLE
+item	packageName	package_name	Property		ApkInfo		Ref	String	REACHABLE
+item	permissions	permissions	Property		ApkInfo		Ref	Vec<String>	REACHABLE
+item	setApkBackend	set_apk_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn ApkBackend>>	none		0
+item	targetSdk	target_sdk	Property		ApkInfo		Ref	i32	REACHABLE
+item	versionCode	version_code	Property		ApkInfo		Ref	i64	REACHABLE
+item	versionName	version_name	Property		ApkInfo		Ref	Option<String>	REACHABLE
+deref	PackageManagerApk	ApkBackend
+type	ApkError	ApkError
+thread-safe	ApkBackend
+package	ApkBackend
+package	ApkError
+package	ApkInfo
+package	apkBackend
+package	apkInfo
+package	decodeInfo
+package	info
+package	installApk
+package	isApkAvailable
+package	setApkBackend
+outside	ApkBackend	
+outside	apk_backend	
+outside	decode_info	
+outside	install_apk	
+outside	set_apk_backend	

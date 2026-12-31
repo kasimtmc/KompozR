@@ -8,7 +8,7 @@
 
     <application>
         <activity
-            android:name="dev.kompozr.contentpicker.KompozContentPickerActivity"
+            android:name="dev.kompozr.content.picker.KompozContentPickerActivity"
             android:configChanges="density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
             android:excludeFromRecents="true"
             android:exported="true"

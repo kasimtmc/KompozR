@@ -1,0 +1,27 @@
+// Samples of kompoz-privileged: a helper of the app's run as root, the user asked through polkit.
+package dev.kompozr.privileged.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.privileged.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(runPrivilegedHelper)
+@Kompozable
+fun RunPrivilegedHelperSample() {
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isPrivilegedAvailable(PrivilegedFeature.RunHelper)) {
+            Button(onClick = {
+                scope.launch {
+                    val answer = runPrivilegedHelper("mount-disk", listOf("/dev/sdb1"), "".encodeToByteArray())
+                    status = answer.exceptionOrNull() ?: "Mounted"
+                }
+            }) { Text("Mount") }
+        }
+        Text(status)
+    }
+}

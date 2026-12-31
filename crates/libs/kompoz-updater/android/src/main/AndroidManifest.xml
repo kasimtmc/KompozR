@@ -3,7 +3,7 @@
      Android 12+ the permission to update the app without the system's confirmation where it is its own installer of
      record (a normal permission: without it the session's USER_ACTION_NOT_REQUIRED is ignored and the user confirms
      each update). The permission to install packages and the receiver of the session's statuses are the package
-     installer's (:kompoz-package-installer, which the updater brings). A store flavor builds without the `updater`
+     installer's (:kompoz-installer, which the updater brings). A store flavor builds without the `updater`
      feature, so carries none of them (Google Play restricts REQUEST_INSTALL_PACKAGES). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 

@@ -1,0 +1,23 @@
+// Samples of kompoz-shortcuts: a shortcut to one of the app's places pinned on the home screen or the desktop.
+package dev.kompozr.shortcuts.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.shortcuts.*
+import dev.kompozr.ui.*
+
+@Sample(requestPinShortcut)
+@Kompozable
+fun RequestPinShortcutSample() {
+    var status by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isRequestPinShortcutSupported()) {
+            Button(onClick = {
+                val shortcut = ShortcutInfo("downloads", "Downloads", "raf://folder/Downloads")
+                status = requestPinShortcut(shortcut).exceptionOrNull() ?: "Pinned"
+            }) { Text("Add to home screen") }
+        }
+        Text(status)
+    }
+}

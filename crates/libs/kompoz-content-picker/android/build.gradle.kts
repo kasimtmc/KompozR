@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.kompozr.contentpicker"
+    namespace = "dev.kompozr.content.picker"
     compileSdk {
         version = release(36)
     }

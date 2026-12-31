@@ -66,13 +66,20 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`datastore`](#datastore) | 0.6.0 | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`json`](#json) | 0.6.0 | `kompoz-json` | `kompoz::json` | `dev.kompozr.json` |  |
 | [`http`](#http) | 0.6.0 | `kompoz-http` | `kompoz::http` | `dev.kompozr.http` | `json` |
-| [`updater`](#updater) | 0.6.0 | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `http`, `json`, `datastore`, `archive` |
+| [`updater`](#updater) | 0.6.0 | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `installer`, `http`, `json`, `datastore`, `archive` |
 | [`folder-watch`](#folder-watch) | 0.6.0 | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`archive`](#archive) | 0.6.0 | `kompoz-archive` | `kompoz::archive` | `dev.kompozr.archive` |  |
 | [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`open-with`](#open-with) | 0.6.0 | `kompoz-open-with` | `kompoz::open_with` | `dev.kompozr.open.with` | `mime` |
 | [`share`](#share) | 0.6.0 | `kompoz-share` | `kompoz::share` | `dev.kompozr.share` | `mime` |
 | [`trash`](#trash) | 0.6.0 | `kompoz-trash` | `kompoz::trash` | `dev.kompozr.trash` |  |
+| [`icon-theme`](#icon-theme) | 0.6.0 | `kompoz-icon-theme` | `kompoz::icon_theme` | `dev.kompozr.icon.theme` | `mime` |
+| [`thumbnails`](#thumbnails) | 0.6.0 | `kompoz-thumbnails` | `kompoz::thumbnails` | `dev.kompozr.thumbnails` |  |
+| [`privileged`](#privileged) | 0.6.0 | `kompoz-privileged` | `kompoz::privileged` | `dev.kompozr.privileged` |  |
+| [`installer`](#installer) | 0.6.0 | `kompoz-installer` | `kompoz::installer` | `dev.kompozr.installer` |  |
+| [`apk`](#apk) | 0.6.0 | `kompoz-apk` | `kompoz::apk` | `dev.kompozr.apk` |  |
+| [`content-picker`](#content-picker) | 0.6.0 | `kompoz-content-picker` | `kompoz::content_picker` | `dev.kompozr.content.picker` |  |
+| [`shortcuts`](#shortcuts) | 0.6.0 | `kompoz-shortcuts` | `kompoz::shortcuts` | `dev.kompozr.shortcuts` |  |
 | [`file-manager-service`](#file-manager-service) | 0.6.0 | `kompoz-file-manager-service` | `kompoz::file_manager_service` | `dev.kompozr.file.manager.service` |  |
 | [`terminal`](#terminal) | 0.6.0 | `kompoz-terminal` | `kompoz::terminal` | `dev.kompozr.terminal` |  |
 | [`wallpaper`](#wallpaper) | 0.6.0 | `kompoz-wallpaper` | `kompoz::wallpaper` | `dev.kompozr.wallpaper` |  |
@@ -1062,7 +1069,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 ### `updater`
 
-- **Turns on:** `http`, `json`, `datastore`, `archive`
+- **Turns on:** `installer`, `http`, `json`, `datastore`, `archive`
 
 #### kompoz-updater
 
@@ -1071,7 +1078,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - Rust `kompoz::updater` · Kotlin `dev.kompozr.updater`
 - **Counterpart:** Play's in-app updates
 - **In `kompoz::prelude`:** these names: `AppUpdateCardState`, `AppUpdateConfig`, `AppUpdateInfo`, `AppUpdateManager`, `AppUpdateManagerFactory`, `AppUpdateResult`, `AppUpdateState`, `InstallKind`, `LocalAppUpdateManager`, `ReleaseAsset`, `UpdateAvailability`, `UpdateError`, `remember_app_update_state`
-- **Android:** Gradle module `:kompoz-updater` (`android/`); namespace `dev.kompozr.updater`; lowest SDK 29; compiled against SDK 36; permissions `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`
+- **Android:** Gradle module `:kompoz-updater` (`android/`); namespace `dev.kompozr.updater`; lowest SDK 29; compiled against SDK 36; permissions `UPDATE_PACKAGES_WITHOUT_USER_ACTION`
 
 ### `folder-watch`
 
@@ -1154,6 +1161,87 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **In `kompoz::prelude`:** these names: `TrashError`, `TrashFeature`, `TrashItem`, `delete_permanently`, `empty_trash`, `is_trash_available`, `move_to_trash`, `restore_from_trash`, `restore_from_trash_to`, `trashed_items`
 - **Public submodules:** `freedesktop` (`kompoz::trash::freedesktop`, `dev.kompozr.trash.freedesktop`; only where `target_os = "linux"`)
 - **Android:** Gradle module `:kompoz-trash` (`android/`); namespace `dev.kompozr.trash`; lowest SDK 29; compiled against SDK 36
+
+### `icon-theme`
+
+- **Turns on:** `mime`
+
+#### kompoz-icon-theme
+
+*KompozR's icon themes: a named icon looked up in the desktop's icon theme at the size and scale wanted (the freedesktop.org Icon Theme specification: index.theme, Inherits, sizes, scales, Fixed, Scalable and Threshold directories, the hicolor fallback, cached), the current theme read from KDE's kdeglobals, GNOME's settings, XSETTINGS or GTK's settings.ini, and a file type's icon on every desktop (the MIME type's icon names on Linux, SHGetFileInfo on Windows, NSWorkspace on macOS), a KompozR library*
+
+- Rust `kompoz::icon_theme` · Kotlin `dev.kompozr.icon.theme`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `IconImage`, `IconThemeFeature`, `IconThemeInfo`, `current_icon_theme`, `file_type_icon`, `installed_icon_themes`, `is_icon_theme_available`, `lookup_first_icon`, `lookup_icon`, `mime_type_icon`, `reload_icon_themes`
+- **Public submodules:** `current` (`kompoz::icon_theme::current`, `dev.kompozr.icon.theme.current`; only where `target_os = "linux"`); `freedesktop` (`kompoz::icon_theme::freedesktop`, `dev.kompozr.icon.theme.freedesktop`; only where `any(target_os = "linux", test)`)
+
+### `thumbnails`
+
+#### kompoz-thumbnails
+
+*KompozR's shared thumbnail cache: the freedesktop.org Thumbnail Managing Standard on Linux — a file's thumbnail found in ~/.cache/thumbnails (normal, large, x-large, xx-large; the MD5 of its URI; valid while its Thumb::URI, Thumb::MTime and Thumb::Size say so; a removable disk's shared .sh_thumbnails read too), the thumbnails other apps made read, one written as a PNG with its tEXt keys atomically and privately, a failure noted under fail/, the thumbnails of a file moved or deleted kept in step, a KompozR library*
+
+- Rust `kompoz::thumbnails` · Kotlin `dev.kompozr.thumbnails`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `Thumbnail`, `ThumbnailDetails`, `ThumbnailError`, `ThumbnailImage`, `ThumbnailSize`, `delete_thumbnails`, `find_thumbnail`, `has_thumbnail_failed`, `is_thumbnail_cache_available`, `move_thumbnails`, `record_thumbnail_failure`, `save_thumbnail`
+- **Public submodules:** `freedesktop` (`kompoz::thumbnails::freedesktop`, `dev.kompozr.thumbnails.freedesktop`)
+
+### `privileged`
+
+#### kompoz-privileged
+
+*KompozR's privileged helper on Linux: one program the app's package installs run as the administrator through polkit's pkexec (the app's own polkit action asking the user in the desktop's prompt, its output given back), and polkit asked beforehand whether the user may (CheckAuthorization), with a query of whether this platform can; the action file made from the app's manifest (`linux.privileged_helpers`), a KompozR library*
+
+- Rust `kompoz::privileged` · Kotlin `dev.kompozr.privileged`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `Authorization`, `HelperOutput`, `PrivilegedError`, `PrivilegedFeature`, `check_privileged_authorization`, `helper_action_id`, `helper_path`, `is_privileged_available`, `run_privileged`, `run_privileged_helper`
+- **Public submodules:** `polkit` (`kompoz::privileged::polkit`, `dev.kompozr.privileged.polkit`; only where `target_os = "linux"`)
+
+### `installer`
+
+#### kompoz-installer
+
+*KompozR's package installer on Android: an APK installed through the system's PackageInstaller session ("install unknown apps" asked for first where the app may not, the system's confirmation shown where it asks, its statuses as the install's states and errors), with a query of whether this platform can; shared by the updater (the app's own update) and kompoz-apk (any APK), a KompozR library*
+
+- Rust `kompoz::installer` · Kotlin `dev.kompozr.installer`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `InstallError`, `InstallOptions`, `InstallState`, `can_request_package_installs`, `install_package`, `is_package_installer_available`
+- **Public submodules:** `session` (`kompoz::installer::session`, `dev.kompozr.installer.session`)
+- **Android:** Gradle module `:kompoz-installer` (`android/`); namespace `dev.kompozr.installer`; lowest SDK 29; compiled against SDK 36; permissions `REQUEST_INSTALL_PACKAGES`
+
+### `apk`
+
+#### kompoz-apk
+
+*KompozR's APK files on Android: an APK's package name, label, version, SDK levels, permissions and icon read before it is installed (PackageManager's getPackageArchiveInfo), and with the feature `install` the APK installed (kompoz-installer's session), with a query of whether this platform can, a KompozR library*
+
+- Rust `kompoz::apk` · Kotlin `dev.kompozr.apk`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `ApkError`, `ApkInfo`, `apk_info`, `is_apk_available`
+- **Android:** Gradle module `:kompoz-apk` (`android/`); namespace `dev.kompozr.apk`; lowest SDK 29; compiled against SDK 36
+
+### `content-picker`
+
+#### kompoz-content-picker
+
+*KompozR's content picker on Android: the app offered to other apps as a place to pick files from (their GET_CONTENT and OPEN_DOCUMENT requests: an activity of the library's in a process of its own), the request read (its MIME types, one file or several, local ones only), the files the user chose given back as content URIs readable by the asking app, or the request cancelled; with a query of whether this platform can, a KompozR library*
+
+- Rust `kompoz::content_picker` · Kotlin `dev.kompozr.content.picker`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `ContentPickerError`, `ContentRequest`, `ContentRequestKind`, `cancel_content_request`, `content_request`, `finish_content_request`, `is_content_picker_available`
+- **Android:** Gradle module `:kompoz-content-picker` (`android/`); namespace `dev.kompozr.content.picker`; lowest SDK 29; compiled against SDK 36
+
+### `shortcuts`
+
+#### kompoz-shortcuts
+
+*KompozR's pinned shortcuts: a shortcut to one of the app's places (a deep link) put on the home screen or the desktop — Android's ShortcutManager.requestPinShortcut (the launcher asking the user), a desktop entry on the Linux desktop, a .lnk on the Windows desktop — and taken away again, with a query of whether this platform can, a KompozR library*
+
+- Rust `kompoz::shortcuts` · Kotlin `dev.kompozr.shortcuts`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `ShortcutError`, `ShortcutInfo`, `is_request_pin_shortcut_supported`, `remove_shortcut`, `request_pin_shortcut`
+- **Public submodules:** `desktop_entry` (`kompoz::shortcuts::desktop_entry`, `dev.kompozr.shortcuts.desktop_entry`)
+- **Android:** Gradle module `:kompoz-shortcuts` (`android/`); namespace `dev.kompozr.shortcuts`; lowest SDK 29; compiled against SDK 36
 
 ### `file-manager-service`
 

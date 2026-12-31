@@ -14,6 +14,7 @@ tested	kompoz-animation-graphics	0.4.0	0.5.0
 tested	kompoz-animation-graphics	0.5.0	0.5.0
 tested	kompoz-animation-graphics	0.5.0	0.6.0
 tested	kompoz-animation-graphics	0.6.0	0.6.0
+tested	kompoz-apk	0.6.0	0.6.0
 tested	kompoz-audio	0.4.0	0.4.0
 tested	kompoz-audio	0.4.0	0.5.0
 tested	kompoz-audio	0.5.0	0.5.0
@@ -83,6 +84,7 @@ tested	kompoz-colorpicker	0.4.0	0.5.0
 tested	kompoz-colorpicker	0.5.0	0.5.0
 tested	kompoz-colorpicker	0.5.0	0.6.0
 tested	kompoz-colorpicker	0.6.0	0.6.0
+tested	kompoz-content-picker	0.6.0	0.6.0
 tested	kompoz-datastore	0.4.0	0.4.0
 tested	kompoz-datastore	0.4.0	0.5.0
 tested	kompoz-datastore	0.5.0	0.5.0
@@ -149,6 +151,8 @@ tested	kompoz-hyphenation-patterns	0.4.0	0.5.0
 tested	kompoz-hyphenation-patterns	0.5.0	0.5.0
 tested	kompoz-hyphenation-patterns	0.5.0	0.6.0
 tested	kompoz-hyphenation-patterns	0.6.0	0.6.0
+tested	kompoz-icon-theme	0.6.0	0.6.0
+tested	kompoz-installer	0.6.0	0.6.0
 tested	kompoz-intent	0.6.0	0.6.0
 tested	kompoz-jewel	0.3.0	0.3.0
 tested	kompoz-jewel	0.3.0	0.4.0
@@ -426,6 +430,7 @@ tested	kompoz-preview	0.4.0	0.5.0
 tested	kompoz-preview	0.5.0	0.5.0
 tested	kompoz-preview	0.5.0	0.6.0
 tested	kompoz-preview	0.6.0	0.6.0
+tested	kompoz-privileged	0.6.0	0.6.0
 tested	kompoz-qr	0.3.0	0.3.0
 tested	kompoz-qr	0.3.0	0.4.0
 tested	kompoz-qr	0.4.0	0.4.0
@@ -483,6 +488,7 @@ tested	kompoz-shimmer	0.4.0	0.5.0
 tested	kompoz-shimmer	0.5.0	0.5.0
 tested	kompoz-shimmer	0.5.0	0.6.0
 tested	kompoz-shimmer	0.6.0	0.6.0
+tested	kompoz-shortcuts	0.6.0	0.6.0
 tested	kompoz-single-instance	0.3.0	0.3.0
 tested	kompoz-single-instance	0.3.0	0.4.0
 tested	kompoz-single-instance	0.4.0	0.4.0
@@ -531,6 +537,7 @@ tested	kompoz-thread	0.4.0	0.5.0
 tested	kompoz-thread	0.5.0	0.5.0
 tested	kompoz-thread	0.5.0	0.6.0
 tested	kompoz-thread	0.6.0	0.6.0
+tested	kompoz-thumbnails	0.6.0	0.6.0
 tested	kompoz-trash	0.6.0	0.6.0
 tested	kompoz-tray	0.3.0	0.3.0
 tested	kompoz-tray	0.3.0	0.4.0

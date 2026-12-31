@@ -8,6 +8,7 @@ crate	kompoz	0.6.0	umbrella	-	-
 crate	kompoz-animation	0.6.0	core	-	-
 crate	kompoz-animation-graphics	0.6.0	library	resources	0.6.0
 crate	kompoz-api-index	0.6.0	core	-	-
+crate	kompoz-apk	0.6.0	library	apk	0.6.0
 crate	kompoz-archive	0.6.0	core	archive	-
 crate	kompoz-audio	0.6.0	library	audio	0.6.0
 crate	kompoz-audio-player	0.6.0	library	media	0.6.0
@@ -20,6 +21,7 @@ crate	kompoz-camera	0.6.0	library	camera	0.6.0
 crate	kompoz-chiptextfield	0.6.0	library	chiptextfield	0.6.0
 crate	kompoz-coil	0.6.0	library	coil	0.6.0
 crate	kompoz-colorpicker	0.6.0	library	colorpicker	0.6.0
+crate	kompoz-content-picker	0.6.0	library	content-picker	0.6.0
 crate	kompoz-coroutines	0.6.0	core	-	-
 crate	kompoz-cpus	0.6.0	core	-	-
 crate	kompoz-crypto	0.6.0	core	-	-
@@ -38,6 +40,8 @@ crate	kompoz-graphics	0.6.0	core	-	-
 crate	kompoz-haptics	0.6.0	library	haptics	0.6.0
 crate	kompoz-http	0.6.0	library	http	0.6.0
 crate	kompoz-hyphenation-patterns	0.6.0	library	hyphenation-patterns	0.6.0
+crate	kompoz-icon-theme	0.6.0	library	icon-theme	0.6.0
+crate	kompoz-installer	0.6.0	library	installer	0.6.0
 crate	kompoz-intent	0.6.0	library	intent	0.6.0
 crate	kompoz-jewel	0.6.0	library	jewel	0.6.0
 crate	kompoz-json	0.6.0	library	json	0.6.0
@@ -92,6 +96,7 @@ crate	kompoz-placeholder	0.6.0	library	placeholder	0.6.0
 crate	kompoz-platform	0.6.0	core	-	-
 crate	kompoz-platform-sys	0.6.0	core	-	-
 crate	kompoz-preview	0.6.0	library	preview	0.6.0
+crate	kompoz-privileged	0.6.0	library	privileged	0.6.0
 crate	kompoz-qr	0.6.0	library	qr	0.6.0
 crate	kompoz-ratingbar	0.6.0	library	ratingbar	0.6.0
 crate	kompoz-reorderable	0.6.0	library	reorderable	0.6.0
@@ -102,6 +107,7 @@ crate	kompoz-scaling	0.6.0	library	scaling	0.6.0
 crate	kompoz-secrets	0.6.0	library	secrets	0.6.0
 crate	kompoz-share	0.6.0	library	share	0.6.0
 crate	kompoz-shimmer	0.6.0	library	shimmer	0.6.0
+crate	kompoz-shortcuts	0.6.0	library	shortcuts	0.6.0
 crate	kompoz-single-instance	0.6.0	library	single-instance	0.6.0
 crate	kompoz-sonner	0.6.0	library	sonner	0.6.0
 crate	kompoz-splitpane	0.6.0	library	splitpane	0.6.0
@@ -113,6 +119,7 @@ crate	kompoz-text	0.6.0	core	-	-
 crate	kompoz-textviewer	0.6.0	library	textviewer	0.6.0
 crate	kompoz-theora	0.6.0	library	-	0.6.0
 crate	kompoz-thread	0.6.0	library	-	0.6.0
+crate	kompoz-thumbnails	0.6.0	library	thumbnails	0.6.0
 crate	kompoz-trash	0.6.0	library	trash	0.6.0
 crate	kompoz-tray	0.6.0	library	tray	0.6.0
 crate	kompoz-ui	0.6.0	core	-	-
@@ -129,11 +136,14 @@ crate	kompoz-web	0.6.0	core	-	-
 crate	kompoz-webview	0.6.0	library	webview	0.6.0
 crate	kompoz-window-frame	0.6.0	library	window-frame	0.6.0
 crate	kompoz-zoomable	0.6.0	library	zoomable	0.6.0
+android	kompoz-apk	android	dev.kompozr.apk	29	36	0
 android	kompoz-authentication	android	dev.kompozr.authentication	29	36	0
 android	kompoz-broadcast	android	dev.kompozr.broadcast	29	36	0
 android	kompoz-camera	android	dev.kompozr.camera	29	36	0
+android	kompoz-content-picker	android	dev.kompozr.content.picker	29	36	0
 android	kompoz-filekit	android	dev.kompozr.filekit	29	36	0
 android	kompoz-haptics	android	dev.kompozr.haptics	29	36	0
+android	kompoz-installer	android	dev.kompozr.installer	29	36	0
 android	kompoz-intent	android	dev.kompozr.intent	29	36	0
 android	kompoz-media	android	dev.kompozr.media	29	36	0
 android	kompoz-media-dash	android	dev.kompozr.media.dash	29	36	1	androidx.media3:media3-exoplayer-dash:1.11.1
@@ -150,6 +160,7 @@ android	kompoz-pip	android	dev.kompozr.pip	29	36	0
 android	kompoz-platform	android	dev.kompozr	29	36	0
 android	kompoz-secrets	android	dev.kompozr.secrets	29	36	0
 android	kompoz-share	android	dev.kompozr.share	29	36	0
+android	kompoz-shortcuts	android	dev.kompozr.shortcuts	29	36	0
 android	kompoz-storage-volumes	android	dev.kompozr.storage.volumes	29	36	0
 android	kompoz-trash	android	dev.kompozr.trash	29	36	0
 android	kompoz-updater	android	dev.kompozr.updater	29	36	0

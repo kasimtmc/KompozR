@@ -13,7 +13,7 @@
 //! - **Android** (`KompozApk`, a Kotlin object of the library's `android/` module): PackageManager's
 //!   `getPackageArchiveInfo` with `GET_PERMISSIONS`, the archive's `sourceDir` and `publicSourceDir` set to the file so
 //!   that `loadLabel` and `loadIcon` read its own resources; the icon drawn into a bitmap of the asked size, a PNG.
-//!   [`install_apk`] is kompoz-package-installer's session, the APK's own package name given (the system refuses
+//!   [`install_apk`] is kompoz-installer's session, the APK's own package name given (the system refuses
 //!   another package's APK under it); its Android module brings `REQUEST_INSTALL_PACKAGES`, so an app that only
 //!   reads APKs leaves the feature out.
 //! - Linux, Windows, macOS, the web and the headless platform read no APK: [`ApkError::Unsupported`]. (An APK is a
@@ -22,8 +22,8 @@
 //! [`apk_info`] reads the file on the calling thread: an app listing a folder of APKs does it off the UI thread. How
 //! the details cross JNI is plain Rust, tested on every host.
 //!
-//! (stage 21) A KompozR library: the umbrella `kompoz` links it (`kompoz::apk`, feature `apk`; `apk-install` with the
-//! install); an app on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_apk);`.
+//! (stage 21) A KompozR library: the umbrella `kompoz` links it (`kompoz::apk`, feature `apk`; with `installer` too,
+//! the install); an app on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_apk);`.
 
 #![deny(unsafe_code)]
 
@@ -38,7 +38,7 @@ use std::sync::{Arc, RwLock};
 
 pub use decode::decode_info;
 #[cfg(feature = "install")]
-pub use kompoz_package_installer::{InstallError, InstallState};
+pub use kompoz_installer::{InstallError, InstallState};
 
 // (stage 21) The library's installer: on Android KompozApk found as the natives load, the backend set then.
 fn start(_: &kompoz_platform_sys::library::Start) {}
@@ -56,7 +56,7 @@ kompoz_platform_sys::library!(
 kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-apk").on_start(start));
 
 #[cfg(feature = "install")]
-kompoz_platform_sys::link_libraries!(kompoz_package_installer);
+kompoz_platform_sys::link_libraries!(kompoz_installer);
 
 /// What an APK is (PackageManager's `PackageInfo` of the archive, in its names).
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default, KotlinProperties)]
@@ -152,6 +152,6 @@ pub fn apk_info(path: impl AsRef<Path>, icon_size: Option<u32>) -> Result<ApkInf
 pub async fn install_apk(path: impl AsRef<Path>, on_state: impl FnMut(InstallState)) -> Result<(), InstallError> {
     let path = path.as_ref().to_path_buf();
     let package_name = apk_info(&path, None).ok().map(|i| i.package_name).filter(|n| !n.is_empty());
-    let options = kompoz_package_installer::InstallOptions { package_name, require_user_action: true };
-    kompoz_package_installer::install_package(path, options, on_state).await
+    let options = kompoz_installer::InstallOptions { package_name, require_user_action: true };
+    kompoz_installer::install_package(path, options, on_state).await
 }

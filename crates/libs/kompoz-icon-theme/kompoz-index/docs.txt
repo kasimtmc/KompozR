@@ -1,0 +1,60 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_icon_theme's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_icon_theme
+doc		IconImage	File	An image file of the theme's (PNG, SVG or XPM).
+doc		IconThemeFeature	FileTypeIcons	A file's or a type's icon: `fileTypeIcon`, `mimeTypeIcon` (Linux, Windows, macOS).
+doc	freedesktop	DirectoryType	Fixed	Its size only.
+doc	freedesktop		HICOLOR	The theme every theme falls back to.
+doc		IconThemeFeature	NamedIcons	Icons looked up by name in the desktop's icon theme: `lookupIcon`, `currentIconTheme` (Linux).
+doc		IconImage	Pixels	Its pixels (Windows', macOS's): `width` × `height`, 4 bytes each — red, green, blue and alpha, not premultiplied —, row by row from the top.
+doc	freedesktop	DirectoryType	Scalable	Any size from its minimum to its maximum (vector icons).
+doc	freedesktop	DirectoryType	Threshold	Its size give or take its threshold.
+doc	freedesktop	IconThemes	at	The themes of `baseDirs` (in their order, the first the strongest), the unthemed icons of `fallbackDirs`.
+doc	freedesktop	MimeIcons	at	Read from the `mime` directories `dirs`, the strongest first.
+doc	freedesktop	IconThemes	base_dirs	Its base directories, the strongest first.
+doc	freedesktop	ThemeDirectory	context	Its `android.content.Context` (`Applications`, `MimeTypes` …), where it says.
+doc	current		current	`read`, kept for a few seconds.
+doc			current_icon_theme	The desktop's icon theme now (KDE's, the X11 desktop's, GNOME's, GTK's: the module's docs), where it is installed; `hicolor`'s where the desktop names none. None where there are no icon themes.
+doc	freedesktop	ThemeDirectory	distance	The specification's `DirectorySizeDistance` (a `Threshold` directory's range its size give or take its threshold, as GTK's): how far its icons are from `size` at `scale`, in pixels.
+doc		IconThemeInfo	example	The icon that shows it best (its `Example`: `folder`).
+doc			file_type_icon	The icon of the file at `path` (its type's; on Windows and macOS the file's own where it has one: a program's), at `size` points and `scale`; none where there is none (or this platform has none: `isIconThemeAvailable`).
+doc	current		forget	What `current` kept forgotten.
+doc	freedesktop	IconThemes	from_env	The specification's base directories as the environment has them: `$HOME/.icons`, `$XDG_DATA_HOME/icons`, each of `$XDG_DATA_DIRS`' `icons` (`/usr/local/share:/usr/share` where it is unset); `/usr/share/pixmaps` for the unthemed icons.
+doc	freedesktop		generic_fallbacks	`name`'s generic fallbacks, as GTK's (`GTK_ICON_LOOKUP_GENERIC_FALLBACK`): the name, then each shorter one its dashes make (`text-x-python` → `text-x-python`, `text-x`, `text`).
+param	name	's generic fallbacks, as GTK's (`GTK_ICON_LOOKUP_GENERIC_FALLBACK`): the name, then each shorter one its dashes make (`text-x-python` → `text-x-python`, `text-x`, `text`)
+doc	current		gtk_theme	GTK's theme: `settings.ini`'s `gtk-icon-theme-name` (gtk-4.0's, then gtk-3.0's) in `dirs`.
+doc		IconThemeInfo	id	What it is named by: its folder's name (`breeze-dark`, `Adwaita`, `Papirus`).
+doc	freedesktop	ThemeIndex	id	Its folder's name (what a theme is named by: `Adwaita`, `breeze-dark`).
+doc		IconThemeInfo	inherits	The themes it falls back to, in their order (`hicolor` comes after them all).
+doc	current		ini_value	The value of `key` in the group `group` of an ini text (`[group]`, `key=value`; the first one).
+doc	freedesktop	IconThemes	installed	The themes installed (those not hidden: what a settings page offers), by their names.
+doc			installed_icon_themes	The icon themes installed, by their names (those a theme's settings page offers; none hidden).
+doc			is_icon_theme_available	Whether this platform can do `feature`: what an app shows the desktop's icons by (else its own).
+doc	current		kde_theme	KDE's theme: kdeglobals' `[Icons] Theme` in `dirs` (the strongest first).
+doc	freedesktop	IconThemes	lookup	The first of `names` found in the theme `theme` at `size` (in points) and `scale` (pixels a point), as the specification's `FindBestIcon`: each name tried in a theme, then in the themes it inherits, then `hicolor`, then (unthemed) in the base and fallback directories. None where no name is anywhere.
+doc			lookup_first_icon	The file of the first of `names` the desktop's icon theme has (an icon and its fallbacks, each tried in a theme before the themes it inherits), as `lookupIcon`.
+doc			lookup_icon	The file of the icon `name` (`org.kde.okular`, `folder-documents`) in the desktop's icon theme, nearest to `size` points at `scale` pixels a point (`lookupIcon("folder", 24, 2)`: a 48-pixel icon, or the theme's scalable one): the theme's, a theme's it inherits, `hicolor`'s, an unthemed one's. None where there is none (or no icon themes).
+sample	LookupIconSample	val theme = remember { currentIconTheme() }\nval folder = remember { lookupIcon("folder-documents", 48, 1) }\nval pdf = remember { mimeTypeIcon("application/pdf", 48, 1) }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isIconThemeAvailable(IconThemeFeature.NamedIcons)) {\n        Text("Theme: ${theme?.name ?: "none"}")\n        Text(if (folder != null) "Documents' icon found" else "Documents' icon not found")\n    }\n    if (pdf != null) Text("PDF files have an icon")\n}
+doc	freedesktop	ThemeDirectory	matches	The specification's `DirectoryMatchesSize`.
+doc			mime_type_icon	The icon of files of `mimeType` (`application/pdf`; a folder's `inode/directory`), as `fileTypeIcon`.
+doc		IconThemeInfo	name	Its name as the user sees it, in the user's language where it has one.
+doc	freedesktop	ThemeIndex	name	Its `Name` (in the user's language where it has one).
+doc	freedesktop	MimeIcons	names	The names a type's icon is looked up by, as GIO's `gContentTypeGetIcon` gives them: the database's icon of the type, the type with `-` for `/` (`application/pdf` → `application-pdf`), then (as GIO's generic ones) the database's generic icon, the generic icon of each of `parents` (the type's, nearest first) and `<media>-x-generic`.
+doc	freedesktop	ThemeIndex	parse	The `index.theme` text of the theme `id`; none where it has no `[Icon Theme]` group.
+doc	freedesktop	ThemeDirectory	path	Its path under the theme's folder (`48x48/apps`, `scalable/mimetypes`).
+doc	current		portal_theme	GNOME's theme through the settings portal on the bus at `address` (`ReadOne`, else the older `Read`).
+doc	current		read	The theme's name as the desktop has it now (steps 1–4 of the module's; none: hicolor's).
+doc	freedesktop	IconThemes	reload	Everything read forgotten: read again as it is next asked for (the user chose another theme, installed one).
+doc			reload_icon_themes	Everything read of the themes forgotten (and the desktop's theme read again): after the user chose another theme or installed one, the next lookups read them anew.
+doc	freedesktop	IconThemes	session	The session's (the environment's base directories, read once).
+doc	freedesktop	MimeIcons	session	The session's (the XDG data directories', read once).
+doc	freedesktop	IconThemes	theme	The theme `id`, where it is installed.
+type		IconImage	An icon, as the platform gives it.
+type		IconThemeFeature	What `isIconThemeAvailable` is asked about.
+type		IconThemeInfo	An installed icon theme.
+type	freedesktop	DirectoryType	How a theme directory's icons fit sizes.
+type	freedesktop	IconThemes	The icon themes of a set of base directories (the session's: `IconThemes.session`), what is read of them kept.
+type	freedesktop	MimeIcons	The shared MIME database's icon names (its `icons` and `generic-icons` files, `type:icon` a line, each directory's of `$XDG_DATA_HOME/mime` and `$XDG_DATA_DIRS`' `mime`, the strongest first): a type's own and its generic one.
+type	freedesktop	ThemeDirectory	A directory of a theme, as its `index.theme` says.
+type	freedesktop	ThemeIndex	A theme's `index.theme`, read.

@@ -1,7 +1,7 @@
 //! KompozUpdater's native side (the library's `android/` module's Kotlin object `dev.kompozr.updater.KompozUpdater`):
 //! found as the app's library loads (JNI_OnLoad, on the UI thread: the app's class loader), then called from any
 //! thread (the install kind's detection runs on a worker: attached to the VM). The install itself is
-//! kompoz-package-installer's.
+//! kompoz-installer's.
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
 

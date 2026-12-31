@@ -14,3 +14,17 @@ const _: () = {
         }
     }
 };
+
+#[cfg(any(target_os = "linux", test))]
+const _: () = {
+    use crate::freedesktop::DirectoryType;
+    impl ::kompoz_runtime::kt::KtToString for DirectoryType {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Fixed => "Fixed",
+                Self::Scalable => "Scalable",
+                Self::Threshold => "Threshold",
+            });
+        }
+    }
+};

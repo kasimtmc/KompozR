@@ -4,6 +4,21 @@
 //! error without it (an icon theme's feature's too: `__kompoz_feature_icons_outlined!("Icons.Outlined.Search")`);
 //! and the placeholders the prelude has for a gated library's picks without its feature.
 
+#[cfg(feature = "apk")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_apk {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "apk"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_apk {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `apk` library (feature `apk` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "archive")]
 #[doc(hidden)]
 #[macro_export]
@@ -151,6 +166,21 @@ macro_rules! __kompoz_feature_colorpicker {
 macro_rules! __kompoz_feature_colorpicker {
     ($name:literal) => {
         ::core::compile_error!(::core::concat!("`", $name, "` needs the `colorpicker` library (feature `colorpicker` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "content-picker")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_content_picker {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "content-picker"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_content_picker {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `content-picker` library (feature `content-picker` of `kompoz`)"));
     };
 }
 
@@ -319,6 +349,21 @@ macro_rules! __kompoz_feature_hyphenation_patterns {
     };
 }
 
+#[cfg(feature = "icon-theme")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_icon_theme {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "icon-theme"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_icon_theme {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `icon-theme` library (feature `icon-theme` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "icons")]
 #[doc(hidden)]
 #[macro_export]
@@ -406,6 +451,21 @@ macro_rules! __kompoz_feature_icons_twotone {
 macro_rules! __kompoz_feature_icons_twotone {
     ($name:literal) => {
         ::core::compile_error!(::core::concat!("`", $name, "` needs the `icons-twotone` library (feature `icons-twotone` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "installer")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_installer {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "installer"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_installer {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `installer` library (feature `installer` of `kompoz`)"));
     };
 }
 
@@ -859,6 +919,21 @@ macro_rules! __kompoz_feature_preview {
     };
 }
 
+#[cfg(feature = "privileged")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_privileged {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "privileged"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_privileged {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `privileged` library (feature `privileged` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "qr")]
 #[doc(hidden)]
 #[macro_export]
@@ -994,6 +1069,21 @@ macro_rules! __kompoz_feature_shimmer {
     };
 }
 
+#[cfg(feature = "shortcuts")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_shortcuts {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "shortcuts"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_shortcuts {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `shortcuts` library (feature `shortcuts` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "single-instance")]
 #[doc(hidden)]
 #[macro_export]
@@ -1096,6 +1186,21 @@ macro_rules! __kompoz_feature_textviewer {
 macro_rules! __kompoz_feature_textviewer {
     ($name:literal) => {
         ::core::compile_error!(::core::concat!("`", $name, "` needs the `textviewer` library (feature `textviewer` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "thumbnails")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_thumbnails {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "thumbnails"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_thumbnails {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `thumbnails` library (feature `thumbnails` of `kompoz`)"));
     };
 }
 

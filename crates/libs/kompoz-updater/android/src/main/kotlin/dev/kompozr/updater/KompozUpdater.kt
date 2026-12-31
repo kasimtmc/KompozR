@@ -11,7 +11,7 @@ import dev.kompozr.KompozRuntime
 
 /**
  * What KompozR's app updater (kompoz-updater, its install/android the native side) asks of Android besides the APK's
- * install, which is the package installer's (`:kompoz-package-installer`'s KompozPackageInstaller, the updater's
+ * install, which is the package installer's (`:kompoz-installer`'s KompozPackageInstaller, the updater's
  * dependency):
  *
  * - [installer], [abis]: the app's installer of record (a store's copy updates from its store: [openStore]) and the

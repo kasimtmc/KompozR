@@ -18,7 +18,8 @@
 //!   file of its own then renamed, readable by the user alone; a removable disk's `.sh_thumbnails` read too).
 //! - Windows, macOS, Android, the web and the headless platform keep no cache an app can share (Windows' thumbcache
 //!   and macOS's QuickLook cache are the system's own): none ([`ThumbnailError::Unsupported`]); an app keeps its own
-//!   there. A test uses [`freedesktop::ThumbnailCache`] over a folder of its own (on any platform).
+//!   there. A test uses [`freedesktop::ThumbnailCache`] over a folder of its own (on any platform), or makes it
+//!   the calls' with [`set_thumbnail_cache`].
 //!
 //! The calls read and write small files: an app looking up a folder's thumbnails does it off the UI thread (a
 //! worker). See docs/limits.md.
@@ -200,8 +201,20 @@ impl fmt::Display for ThumbnailError {
 
 impl std::error::Error for ThumbnailError {}
 
-/// The user's cache, where this platform shares one.
+/// The cache set by [`set_thumbnail_cache`] (`None`: the platform's).
+static CACHE: std::sync::RwLock<Option<freedesktop::ThumbnailCache>> = std::sync::RwLock::new(None);
+
+/// The cache the calls use from now on: `Some` one of your own (a test's folder, a platform's), `None` the
+/// platform's again (the user's on Linux, none elsewhere).
+pub fn set_thumbnail_cache(cache: Option<freedesktop::ThumbnailCache>) {
+    *CACHE.write().unwrap_or_else(|e| e.into_inner()) = cache;
+}
+
+/// The cache the calls use: the one set, else the user's where this platform shares one.
 fn session() -> Option<freedesktop::ThumbnailCache> {
+    if let Some(set) = CACHE.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        return Some(set.clone());
+    }
     if cfg!(target_os = "linux") { freedesktop::ThumbnailCache::session() } else { None }
 }
 

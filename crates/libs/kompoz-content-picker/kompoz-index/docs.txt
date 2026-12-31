@@ -1,0 +1,31 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_content_picker's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_content_picker
+doc		ContentPickerError	Failed	What the system said went wrong otherwise, in its words.
+doc		ContentRequestKind	GetContent	`ACTION_GET_CONTENT`: a copy of the content to read now.
+doc		ContentPickerError	NoRequest	The app wasn't opened by another app's request (or it was answered already).
+doc		ContentPickerError	NotFound	A file given back isn't there.
+doc		ContentRequestKind	OpenDocument	`ACTION_OPEN_DOCUMENT`: a document to open (the system's Files is its usual answer).
+doc		ContentPickerError	Unsupported	This platform has no such request (`isContentPickerAvailable`).
+doc		ContentRequest	accepts	Whether it takes a file of the MIME type `mimeType` (`image/png` taken by `image/*` and `*/*`; case ignored).
+doc		ContentRequest	allow_multiple	Whether it takes several files (`EXTRA_ALLOW_MULTIPLE`).
+doc			cancel	The request ended without files.
+doc			cancel_content_request	The request ended without files (the user dismissed the picker).
+doc			content_picker_backend	The platform's requests, if it has them.
+doc			content_request	The request of the app that opened this one to pick files; none where the app was opened as itself.
+sample	ContentRequestSample	val request = remember { contentRequest() }\nval file = "/storage/emulated/0/Pictures/dune.jpg"\nvar status by remember { mutableStateOf("") }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isContentPickerAvailable() && request != null) {\n        if (request.accepts("image/jpeg")) {\n            Button(onClick = {\n                status = finishContentRequest(listOf(file)).exceptionOrNull() ?: "Given"\n            }) { Text("Give dune.jpg") }\n        }\n        TextButton(onClick = { status = cancelContentRequest().exceptionOrNull() ?: "Cancelled" }) { Text("Cancel") }\n    }\n    Text(status)\n}
+doc			decode_request	KompozContentPicker's request, as it crosses JNI: texts each ended by a NUL — `get` or `open`, whether it takes several (`1`), whether only local ones (`1`), then each MIME type (none: `*/*`) —; empty: no request.
+doc			finish	`files` given back to the asking app, the request ended.
+param	files	given back to the asking app, the request ended
+doc			finish_content_request	`files` given back to the app that asked (each readable by it), the request ended (on Android its activity closes).
+param	files	given back to the app that asked (each readable by it), the request ended (on Android its activity closes)
+doc			is_content_picker_available	Whether other apps can ask this app for files on this platform (Android, with the library's module in the app).
+doc		ContentRequest	local_only	Whether it takes only files on the device (`EXTRA_LOCAL_ONLY`).
+doc		ContentRequest	mime_types	The MIME types it takes (`image/*`, `application/pdf`; `*/*` any), in its order.
+doc			request	The request the app was opened with, if it was.
+doc			set_content_picker_backend	The platform's requests from now on (set as the app's library loads on Android; a test's).
+type		ContentPickerBackend	The platform's requests (`setContentPickerBackend`; KompozContentPicker on Android, a test's).
+type		ContentPickerError	Why it couldn't be done.
+type		ContentRequest	Another app's request for files.
+type		ContentRequestKind	What the asking app asked for.

@@ -1,6 +1,6 @@
 // KompozR's APK files on Android (kompoz-apk's Android half): KompozApk, an APK's details read through
 // PackageManager. A module of its own beside the crate (no permission of its own; the install's is
-// :kompoz-package-installer's, with the crate's feature `install`): an app's Gradle project includes it as
+// :kompoz-installer's, with the crate's feature `install`): an app's Gradle project includes it as
 // `:kompoz-apk` where its build has the crate.
 
 plugins {

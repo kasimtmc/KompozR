@@ -1,0 +1,26 @@
+// Samples of kompoz-thumbnails: a file's thumbnail found in the shared cache, or noted as one that failed.
+package dev.kompozr.thumbnails.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.thumbnails.*
+import dev.kompozr.ui.*
+
+@Sample(findThumbnail)
+@Kompozable
+fun FindThumbnailSample() {
+    val path = "/home/me/Pictures/dune.jpg"
+    val thumbnail = remember { findThumbnail(path, ThumbnailSize.Large) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isThumbnailCacheAvailable()) {
+            if (thumbnail != null) {
+                Text("Thumbnail: ${thumbnail.path}")
+            } else if (hasThumbnailFailed(path, "raf-files")) {
+                Text("No thumbnail can be made")
+            } else {
+                Text("Not made yet")
+            }
+        }
+    }
+}

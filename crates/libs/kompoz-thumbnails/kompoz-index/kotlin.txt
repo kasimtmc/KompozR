@@ -1,0 +1,130 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_thumbnails's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_thumbnails
+item	ALL	ALL	Constant		ThumbnailSize		None	[ThumbnailSize; 4]	REACHABLE
+item	Failed	Failed	Variant		ThumbnailError		None	ThumbnailError	REACHABLE
+param	0	0	String	none		0
+item	InvalidImage	InvalidImage	Variant		ThumbnailError		None	ThumbnailError	REACHABLE
+item	Large	Large	Variant		ThumbnailSize		None	ThumbnailSize	REACHABLE
+item	Normal	Normal	Variant		ThumbnailSize		None	ThumbnailSize	REACHABLE
+item	NotFound	NotFound	Variant		ThumbnailError		None	ThumbnailError	REACHABLE
+param	0	0	PathBuf	none		0
+item	ThumbnailSize.forPixels	for_pixels	Function		ThumbnailSize		None	ThumbnailSize	REACHABLE
+param	pixels	pixels	u32	none		0
+item	Unsupported	Unsupported	Variant		ThumbnailError		None	ThumbnailError	REACHABLE
+item	XLarge	XLarge	Variant		ThumbnailSize		None	ThumbnailSize	REACHABLE
+item	XxLarge	XxLarge	Variant		ThumbnailSize		None	ThumbnailSize	REACHABLE
+item	at	at	Function	freedesktop	ThumbnailCache		None	ThumbnailCache	REACHABLE
+param	root	root	impl Into<PathBuf>	none		0
+item	delete	delete	Method	freedesktop	ThumbnailCache		Ref	()	REACHABLE
+param	path	path	&Path	none		0
+item	deleteThumbnails	delete_thumbnails	Function				None	()	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+item	fileUri	file_uri	Function	freedesktop			None	String	REACHABLE
+param	path	path	&Path	none		0
+item	find	find	Method	freedesktop	ThumbnailCache		Ref	Option<Thumbnail>	REACHABLE
+param	path	path	&Path	none		0
+param	size	size	ThumbnailSize	none		0
+item	findThumbnail	find_thumbnail	Function				None	Option<Thumbnail>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+param	size	size	ThumbnailSize	none		0
+item	hasFailed	has_failed	Method	freedesktop	ThumbnailCache		Ref	bool	REACHABLE
+param	path	path	&Path	none		0
+param	program	program	&str	none		0
+item	hasThumbnailFailed	has_thumbnail_failed	Function				None	bool	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+param	program	program	&str	none		0
+item	height	height	Property		ThumbnailImage		Ref	u32	REACHABLE
+item	image	image	Method		Thumbnail		Ref	Result<ThumbnailImage, ThumbnailError>	REACHABLE
+item	imageHeight	image_height	Property		Thumbnail		Ref	Option<u32>	REACHABLE
+item	imageHeight	image_height	Property		ThumbnailDetails		Ref	Option<u32>	REACHABLE
+item	imageWidth	image_width	Property		Thumbnail		Ref	Option<u32>	REACHABLE
+item	imageWidth	image_width	Property		ThumbnailDetails		Ref	Option<u32>	REACHABLE
+item	isThumbnailCacheAvailable	is_thumbnail_cache_available	Function				None	bool	REACHABLE
+item	md5Hex	md5_hex	Function	freedesktop			None	String	REACHABLE
+param	bytes	bytes	&[u8]	none		0
+item	mimeType	mime_type	Property		Thumbnail		Ref	Option<String>	REACHABLE
+item	mimeType	mime_type	Property		ThumbnailDetails		Ref	Option<String>	REACHABLE
+item	moveThumbnails	move_thumbnails	Function				None	Result<(), ThumbnailError>	REACHABLE
+param	from	from	impl AsRef<Path>	none		0
+param	to	to	impl AsRef<Path>	none		0
+item	moved	moved	Method	freedesktop	ThumbnailCache		Ref	Result<(), ThumbnailError>	REACHABLE
+param	from	from	&Path	none		0
+param	to	to	&Path	none		0
+item	movieLength	movie_length	Property		ThumbnailDetails		Ref	Option<u32>	REACHABLE
+item	pages	pages	Property		ThumbnailDetails		Ref	Option<u32>	REACHABLE
+item	path	path	Property		Thumbnail		Ref	PathBuf	REACHABLE
+item	pathFor	path_for	Method	freedesktop	ThumbnailCache		Ref	PathBuf	REACHABLE
+param	path	path	&Path	none		0
+param	size	size	ThumbnailSize	none		0
+item	pixels	pixels	Method		ThumbnailSize		Value	u32	REACHABLE
+item	recordFailure	record_failure	Method	freedesktop	ThumbnailCache		Ref	Result<(), ThumbnailError>	REACHABLE
+param	path	path	&Path	none		0
+param	program	program	&str	none		0
+item	recordThumbnailFailure	record_thumbnail_failure	Function				None	Result<(), ThumbnailError>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+param	program	program	&str	none		0
+item	rgba	rgba	Property		ThumbnailImage		Ref	Vec<u8>	REACHABLE
+item	root	root	Method	freedesktop	ThumbnailCache		Ref	&Path	REACHABLE
+item	save	save	Method	freedesktop	ThumbnailCache		Ref	Result<Thumbnail, ThumbnailError>	REACHABLE
+param	path	path	&Path	none		0
+param	size	size	ThumbnailSize	none		0
+param	image	image	&ThumbnailImage	none		0
+param	details	details	&ThumbnailDetails	none		0
+item	saveThumbnail	save_thumbnail	Function				None	Result<Thumbnail, ThumbnailError>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+param	size	size	ThumbnailSize	none		0
+param	image	image	&ThumbnailImage	none		0
+param	details	details	&ThumbnailDetails	none		0
+item	session	session	Function	freedesktop	ThumbnailCache		None	Option<ThumbnailCache>	REACHABLE
+item	setThumbnailCache	set_thumbnail_cache	Function				None	()	REACHABLE
+param	cache	cache	Option<freedesktop::ThumbnailCache>	none		0
+item	size	size	Property		Thumbnail		Ref	ThumbnailSize	REACHABLE
+item	software	software	Property		ThumbnailDetails		Ref	Option<String>	REACHABLE
+item	textChunk	text_chunk	Function	png_text			None	Vec<u8>	
+param	key	key	&str	none		0
+param	text	text	&str	none		0
+item	texts	texts	Function	png_text			None	Option<Vec<(String, String)>>	
+param	bytes	bytes	&[u8]	none		0
+item	uri	uri	Property		Thumbnail		Ref	String	REACHABLE
+item	width	width	Property		ThumbnailImage		Ref	u32	REACHABLE
+item	withTexts	with_texts	Function	png_text			None	Option<Vec<u8>>	
+param	bytes	bytes	&[u8]	none		0
+param	changes	changes	&[(&str, &str)]	none		0
+type	ThumbnailError	ThumbnailError
+type	ThumbnailSize	ThumbnailSize
+copy	ThumbnailSize
+package	Thumbnail
+package	ThumbnailCache
+package	ThumbnailDetails
+package	ThumbnailError
+package	ThumbnailImage
+package	ThumbnailSize
+package	delete
+package	deleteThumbnails
+package	fileUri
+package	find
+package	findThumbnail
+package	hasFailed
+package	hasThumbnailFailed
+package	image
+package	isThumbnailCacheAvailable
+package	md5Hex
+package	moveThumbnails
+package	moved
+package	pathFor
+package	pixels
+package	recordFailure
+package	recordThumbnailFailure
+package	root
+package	save
+package	saveThumbnail
+package	setThumbnailCache
+package	textChunk
+package	texts
+package	withTexts
+outside	ThumbnailCache	freedesktop
+outside	file_uri	freedesktop
+outside	md5_hex	freedesktop
+outside	set_thumbnail_cache	

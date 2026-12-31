@@ -1,0 +1,22 @@
+// Samples of kompoz-apk: an APK file's details read.
+package dev.kompozr.apk.samples
+
+import dev.kompozr.apk.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(apkInfo)
+@Kompozable
+fun ApkInfoSample() {
+    val apk = "/storage/emulated/0/Download/notes.apk"
+    val info = remember { apkInfo(apk, 96).getOrNull() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isApkAvailable() && info != null) {
+            Text("${info.label} ${info.versionName}")
+            Text(info.packageName)
+            for (permission in info.permissions) Text(permission)
+        }
+    }
+}
