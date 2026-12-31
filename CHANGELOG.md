@@ -7,9 +7,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [0.7.0] - 2026-12-31
 
-### The kompoz tool packages privileged helpers, D-Bus services and the queries' intents (stage 21, rel07-toolpin)
+### The kompoz tool packages privileged helpers, D-Bus services and the queries' intents (stage 21)
 
-- The kompoz tool (pinned at its `rel07-tool` branch) now writes `linux.privileged_helpers` and
+- The kompoz tool (at the revision `xtask/kompoz-tool.toml` names) now writes `linux.privileged_helpers` and
   `linux.dbus_services` into its Linux packages: the helpers and one polkit policy in the .deb and .rpm
   (`/usr/libexec/<id>/`), the AUR package (`/usr/lib/<id>/`, Arch having no libexec) and the .tar.gz (`libexec/<id>/`,
   its policy made for `/usr/local`); the D-Bus service files in the same four, the Flatpak's of its own id's names
