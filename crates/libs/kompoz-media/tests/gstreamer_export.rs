@@ -19,6 +19,10 @@ kompoz_media_codec::link_codecs!(
     kompoz_media_codec_vorbis,
     kompoz_media_codec_flac,
     kompoz_media_codec_mp3,
+    kompoz_media_codec_alac,
+    kompoz_media_codec_wavpack,
+    kompoz_media_codec_ape,
+    kompoz_media_codec_dsd,
 );
 
 #[cfg(target_os = "linux")]
