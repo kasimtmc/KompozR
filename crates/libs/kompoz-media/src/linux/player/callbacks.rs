@@ -508,6 +508,28 @@ unsafe extern "C" fn on_decoder_input(pad: Ptr, info: *mut ProbeInfo, data: Ptr)
 }
 
 /// The source element as playbin3 makes it: the item's headers on its HTTP requests.
+/// (stage 21) playbin3 is about to finish the current stream (on a streaming thread): the next item queued, if any,
+/// becomes its URI, played on without a gap.
+pub(super) unsafe extern "C" fn on_about_to_finish(pipeline: Ptr, data: Ptr) {
+    // SAFETY: the session's (see above); the pipeline is the playbin3 the signal is of.
+    unsafe {
+        let s = shared(data);
+        let next = {
+            let mut st = lock(&s.state);
+            let next = st.next_uri.take();
+            if next.is_some() {
+                st.item_switch = true;
+                st.item_uri = next.clone();
+            }
+            next
+        };
+        if let Some(uri) = next.and_then(|u| CString::new(u).ok()) {
+            media_log(|| format!("about to finish: {} next", uri.to_string_lossy()));
+            (s.f().g_object_set)(pipeline, c"uri".as_ptr(), uri.as_ptr(), std::ptr::null::<c_char>());
+        }
+    }
+}
+
 pub(super) unsafe extern "C" fn on_source_setup(_: Ptr, source: Ptr, data: Ptr) {
     // SAFETY: the session's; the source is alive while the signal runs; the structure made is freed after the
     // property (which copies it) is set.

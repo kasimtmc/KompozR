@@ -934,6 +934,26 @@ impl PlaybackSession for GstSession {
         true
     }
 
+    /// (stage 21) A media of sound alone (no picture seen), not live, goes on into the next one in its playbin3.
+    fn queues_next(&self) -> bool {
+        let s = lock(&self.shared.state);
+        s.ready
+            && !s.live
+            && s.reported_width == 0
+            && kompoz_media_engine::streaming::streaming_format_for(&self.shared.uri).is_none()
+    }
+
+    fn queue_next(&self, uri: &str) {
+        let playable = kompoz_media_engine::downloads::playable_uri(uri);
+        // (a sound file of KompozR's own engine isn't GStreamer's: opened at the end in a session of its own)
+        let next = (!super::own_sound_file(&playable)).then(|| super::engine_uri(self.shared.f(), &playable).0);
+        lock(&self.shared.state).next_uri = next;
+    }
+
+    fn clear_next(&self) {
+        lock(&self.shared.state).next_uri = None;
+    }
+
     fn set_looping(&self, looping: bool) {
         lock(&self.shared.state).looping = looping;
     }
