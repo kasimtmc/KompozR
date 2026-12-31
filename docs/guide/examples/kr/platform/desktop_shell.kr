@@ -1,0 +1,58 @@
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.file.manager.service.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.terminal.*
+import dev.kompozr.ui.*
+import dev.kompozr.wake.lock.*
+import dev.kompozr.wallpaper.*
+
+// A file manager's desktop pieces: it is the desktop's file manager (another app's "show in folder" shown here),
+// opens the user's terminal in the folder, makes a picture the wallpaper where the system lets it, and keeps the
+// device awake while a copy runs.
+@Kompozable
+fun ShellActions(folder: String, picture: String) {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    var lock by remember { mutableStateOf<WakeLock?>(null) }
+    FileManagerService(onRequest = { request ->
+        status = "Asked to show ${request.paths().joinToString(", ")}"
+    })
+    Column {
+        if (isTerminalAvailable()) {
+            Button(onClick = {
+                val opened = openTerminal(folder)
+                status = if (opened.isSuccess) "Terminal opened" else "No terminal: ${opened.exceptionOrNull()}"
+            }) { Text("Open ${defaultTerminal()?.name ?: "terminal"} here") }
+        }
+        for (target in listOf(WallpaperTarget.Desktop, WallpaperTarget.LockScreen, WallpaperTarget.Both)) {
+            if (isWallpaperTargetSupported(target)) {
+                Button(onClick = {
+                    scope.launch {
+                        val set = setWallpaper(picture, target)
+                        status = if (set.isSuccess) "Wallpaper set: $target" else "Not set: ${set.exceptionOrNull()}"
+                    }
+                }) { Text("Set as wallpaper: $target") }
+            }
+        }
+        if (isWakeLockAvailable()) {
+            val held = lock
+            if (held == null) {
+                Button(onClick = {
+                    lock = acquireWakeLock("Copying the photos").getOrNull()
+                    status = if (lock != null) "Kept awake" else "Not kept awake"
+                }) { Text("Keep awake while copying") }
+            } else {
+                Button(onClick = {
+                    held.release()
+                    lock = null
+                    status = "Copy done"
+                }) { Text("Done copying") }
+            }
+        }
+        Text(status)
+    }
+}

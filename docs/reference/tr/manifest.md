@@ -40,6 +40,7 @@ packages = ["com.example.gallery"]  # açtığı diğer uygulamalar (Android 11+
 
 [package.metadata.kompoz.linux]
 appimage_update = "gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync"  # AppImage'ının güncellemelerinin yeri
+dbus_services = ["org.freedesktop.FileManager1"]  # veri yolunun onu başlattığı D-Bus adları
 
 [package.metadata.kompoz.updates]
 github = "example/notes"          # kendini sürümlerinden güncellediği depo
@@ -81,8 +82,9 @@ KompozR'ın kendi deposundaki bir uygulama için her anahtar isteğe bağlıdır
 | `android` | tablo | yok | Android paketinin kütüphanelerininkinin ötesinde söyledikleri: Android manifestinin uygulamanın kendi parçası (aşağıda) |
 | `android.queries` | tablo | yok | Android 11 ve sonrasında gördüğü diğer uygulamalar: manifestinin `<queries>` öğesi |
 | `android.queries.packages` | metinler | yok | Açtığı ya da sorduğu uygulamaların paket adları (`com.example.gallery`; iki ya da daha çok parça, harfler, rakamlar ve `_`, her biri bir kez): her biri `<queries>` içinde bir `<package android:name="…" />`. `open_app` adını vermediği bir uygulamayı bulamaz. Asla bütün uygulamalar değil (`QUERY_ALL_PACKAGES`: Play onu yalnızca birkaç tür uygulamaya tanır) |
-| `linux` | tablo | yok | Linux paketlerinin yukarıdaki anahtarların ötesinde söyledikleri: AppImage'ın güncelleme bilgisi (aşağıda) |
+| `linux` | tablo | yok | Linux paketlerinin yukarıdaki anahtarların ötesinde söyledikleri: AppImage'ın güncelleme bilgisi, veri yolunun onu başlattığı D-Bus adları (aşağıda) |
 | `linux.appimage_update` | metin | `updates.github`'tan türetilir (aşağıda); o yoksa yok (güncelleme yok, `.zsync` yok) | AppImage'ın güncelleme bilgisi, AppImage belirtimininki: `gh-releases-zsync\|<sahip>\|<depo>\|<sürüm>\|<dosya>.zsync` (bir GitHub sürümünün dosyası, `latest` ya da bir etiket, `*` herhangi bir metin), `zsync\|<http(s) URL>` ya da `pling-v1-zsync\|<ürün kimliği>\|<dosya>.zsync`; boşluksuz yazdırılabilir ASCII, en çok 1023 bayt. AppImage'a gömülür, `.zsync` dosyası yanına yazılır; AppImageUpdate onu böyle günceller |
+| `linux.dbus_services` | metinler | yok (hizmet dosyası yok) | Uygulamanın sunduğu ve oturum veri yolunun onun için uygulamayı başlattığı D-Bus adları (`org.freedesktop.FileManager1`: masaüstünün dosya yöneticisi, kompoz-file-manager-service): her biri bir D-Bus adı (iki parça ya da daha çok; harfler, rakamlar, `_` ve `-`; hiçbir parça rakamla başlamaz; en çok 255 bayt), her biri bir kez. Paketleri her biri için bir hizmet dosyası kurar (aşağıda) |
 | `updates` | tablo | yok (kendini güncellemez) | Uygulamanın güncelleyici kütüphaneyle kendini nereden güncellediği: GitHub sürümleri (aşağıda). `kompoz::app_updates!()` onu derleme anında okur |
 | `updates.github` | metin | (`updates` içinde zorunlu) | Sürümlerinin GitHub deposu, `sahip/depo` (`example/notes`; sahibinde harfler, rakamlar ve `-`, deponunkinde ayrıca `_` ve `.`) |
 | `updates.prereleases` | true ya da false | `false` | Ön sürümlere de güncellenip güncellenmediği (GitHub'ın öyle işaretlediği bir sürüm; SemVer'in sırası, `1.1.0-beta.2` `1.1.0`'dan önce) |
@@ -107,6 +109,10 @@ Android 11'den bu yana bir uygulama yalnızca bildirdiği diğer uygulamaları g
 ### AppImage güncellemeleri (Linux)
 
 Bir AppImage kendini güncelleme bilgisinin söylediği yerden günceller (AppImageUpdate ve onu kullanan başlatıcılar): yalnızca değişen bloklar indirilir; AppImage'ın yanında yayımlanan bir `.zsync` dosyası onları tanımlar. AppImage'ını GitHub'ın sürümlerinde yayımlayan bir uygulama, sürümü ve dosyayı `[package.metadata.kompoz.linux]` tablosunun `appimage_update` anahtarında adlandırır: `gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync`; sürüm `*` bırakılır, mimari açıkça yazılır (başka mimarinin AppImage'ı kendini bunun dosyasından güncellememelidir). `kompoz package linux` bunu gömer (appimagetool'un `--updateinformation` seçeneği: AppImage'ın `.upd_info` bölümü) ve AppImage'ın yanına `notes-<sürüm>-linux-x86_64.AppImage.zsync` dosyasını yazar (appimagetool'un kendi zsyncmake'i); AppImage'ın `.zsync` dosyasına uymayan bir dosya kalıbı paketlemeyi derlemeden önce durdurur. AppImage'ın değeri taşıdığı geri okunarak denetlenir, `.zsync` da onun olmalıdır (adı ve uzunluğu; `--check`: SHA-1'i). İkisini de sürümde yayımlayın. KompozR'ın vitrin uygulaması bu anahtarı kullanır, sürümü de `.zsync` dosyasını ekler.
+
+### Veri yolunun başlatması (Linux)
+
+Masaüstü için bir D-Bus adı sunan bir uygulama (masaüstünün dosya yöneticisi, `org.freedesktop.FileManager1`, kompoz-file-manager-service ile), paketleri o ad için bir D-Bus hizmet dosyası taşıyorsa, ada bir istek geldiğinde ve onu kimse sunmuyorken oturum veri yolu tarafından başlatılır. `[package.metadata.kompoz.linux]` tablosunun `dbus_services` anahtarı bu adları sayar; bir paket her biri için `share/dbus-1/services/<kimlik>.<adın son parçası>.service` dosyasını kurar (`dev.example.Files.FileManager1.service`: uygulamanın kendi dosyası, aynı ad için başka uygulamalarınkinin yanında; `[D-BUS Service]`, `Name=` ad, `Exec=` kurulu uygulama), kompoz-api-index'in `manifest::dbus_service_file` işlevinin yazdığı gibi. Birkaç dosya yöneticisinden hangisini başlatacağı veri yolunun seçimidir (okuduğu ilk hizmet dosyası); kullanıcının seçtiği, çalışanıdır. Bir Flatpak uygulama kimliğinin dışında bir adı dışa açamaz, bu yüzden bir Flatpak `org.freedesktop.FileManager1` için başlatılamaz (çalışırken onu sunar); bir AppImage dosya kurmaz, kullanıcı hizmet dosyasını kurana dek onun için de aynısı geçerlidir. Hizmet dosyalarını kompoz aracının paketlerine nereye yazacağı aracın işidir: o yazana dek anahtar standardındır ve denetlenir (`kompoz check`, `cargo xtask manifests --check`), dosyayı uygulamanın kendi paketlemesi kurar.
 
 ### Sürümlerinden güncellemeler
 

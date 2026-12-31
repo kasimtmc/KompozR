@@ -4409,3 +4409,194 @@ Rust'taki adları: `apps_for` (herhangi bir `Into<PathBuf>`), `apps_for_mime_typ
 bunları `kompoz::open_with::set_open_with_backend`'e verilen bir `OpenWithBackend` ile yanıtlar; Linux'un arka ucu da
 herkese açıktır (`open_with::linux::DesktopApps`, `desktop_entry` ve `mimeapps` okuyucularıyla), kendi başlatıcınız ya
 da dosya yöneticiniz için.
+
+## Masaüstünün dosya yöneticisi, bir uçbirim, duvar kâğıdı, uyanık tutulan aygıt
+
+Bir dosya yöneticisinin, bir fotoğraf görüntüleyicinin ya da uzun bir işin masaüstünden istediği şeyler için dört
+küçük kütüphane; her biri kendi özelliğidir (bir uygulama yalnızca eklediğini derler) ve her biri önce bu sistemde
+olup olmadığını söyler, böylece bir menü yalnızca çalışanı gösterir.
+
+`kompoz-file-manager-service` (`file-manager-service` özelliği) uygulamayı masaüstünün dosya yöneticisi yapar:
+`FileManagerService(onRequest = …)` oluşturulmuşken (uygulamanın kökünde) uygulama oturum veri yolunda
+`org.freedesktop.FileManager1` adını sunar; böylece her uygulamanın "Klasörde göster" isteği — bir tarayıcının
+indirmeleri, bir düzenleyicininki, masaüstünün kendisininki — ona arayüz iş parçacığında bir `FileManagerRequest`
+olarak gelir: `kind` (`ShowFolders`, `ShowItems`: dosyalar klasörlerinde seçili, `ShowItemProperties`), verildiği
+gibi `uris` ve yerel olanları `paths()`, bir de çağıranın `activationToken` değeri (Wayland'de pencerenin odağı
+almasını sağlayan). Adı yalnızca bir uygulama sunar: başka bir dosya yöneticisi onu tutuyorsa hizmet nedenini günlüğe
+yazar ve bir şey sunmaz (`replaceExisting = true`, o yönetici izin veriyorsa adı alır);
+`serveFileManager(replaceExisting, onRequest)` aynısıdır, oluşturulabilir işlev olmadan (istekler hizmetin kendi iş
+parçacığında). Uygulama çalışmıyorken veri yolunun onu başlatması için paketleri bir hizmet dosyası taşır
+([manifestte](../../reference/tr/manifest.md#veri-yolunun-başlatması-linux) `linux.dbus_services`). Yalnızca Linux:
+`isFileManagerServiceAvailable()` başka yerde false'tur (Windows'ta, macOS'ta ve Android'de sunulacak böyle bir ad
+yoktur).
+
+`kompoz-terminal` (`terminal` özelliği) "Uçbirimi burada aç"tır: `openTerminal(folder)` kullanıcının uçbirimini
+klasörde başlatır, `defaultTerminal()` bunun hangisi olduğunu söyler (bir `TerminalApp`: `name`, `program`),
+`isTerminalAvailable()` de hiç olup olmadığını. Linux'ta kuruluysa `xdg-terminal-exec`, yoksa `$TERMINAL`, yoksa
+masaüstünün kendi ayarıdır (KDE'nin `TerminalApplication` değeri, GNOME'un, Cinnamon'ın ve MATE'in GSettings'i,
+COSMIC'inki, Xfce'nin yardımcıları), yoksa `x-terminal-emulator`; Windows, Windows Terminal'i (`wt -d`), yoksa konsolu
+başlatır; macOS Terminal.app'i. Android'de ve webde yoktur (`TerminalError.Unsupported`); bulunamayan uçbirim
+`TerminalError.NoTerminal` olur.
+
+`kompoz-wallpaper` (`wallpaper` özelliği) "Duvar kâğıdı yap"tır: `setWallpaper(path, target)` bir resmi
+`WallpaperTarget.Desktop`, `LockScreen` ya da `Both` hedefinin duvar kâğıdı yapar ve sistem onu alana dek askıda
+kalır (portal kullanıcıya sorabilir: reddederse `WallpaperError.Cancelled`). `isWallpaperTargetSupported(target)`
+bu sistemin bir uygulamaya hangi hedefleri ayarlattığını söyler: KDE Plasma (kabuğu, kilit ekranının
+`kscreenlockerrc` dosyası), Windows (IDesktopWallpaper, kilit ekranının kişiselleştirme ayarları) ve Android
+(WallpaperManager; `SET_WALLPAPER` izni kütüphaneyle gelir) her birini ayarlar; GNOME'un, Cinnamon'ın, MATE'in,
+COSMIC'in ve macOS'un kendine ait bir kilit ekranı resmi yoktur (onlarınki masaüstününkidir), bu yüzden tek başına
+`LockScreen` sunulmaz ve `Both` masaüstününkidir; korumalı alandaki bir uygulama (Flatpak) masaüstü portalına sorar.
+
+`kompoz-wake-lock` (`wake-lock` özelliği) uzun bir iş sürerken (bir kopyalama, bir yedekleme, bir dışa aktarma)
+aygıtı uyanık tutar: `acquireWakeLock(reason)` bir `WakeLock` verir — sistem uyumaz, ekran yine de kapanabilir,
+Android'in kısmi uyanık tutma kilidi gibi — ta ki `release()` çağrılana (ya da bırakılana) dek; `isHeld` hâlâ tutulup
+tutulmadığını söyler, neden de sistemin gösterdiğidir (KDE'nin ve GNOME'un güç uygulamacıkları,
+`powercfg /requests`, `pmset -g assertions`). Linux logind'e sorar (`Inhibit("sleep")`), korumalı alandaki bir
+uygulama portala; Windows bir güç isteği koyar, macOS bir IOKit güç iddiası, Android bir `PARTIAL_WAKE_LOCK`
+(`WAKE_LOCK` izni kütüphaneyle gelir). Webde yoktur (`isWakeLockAvailable()` false).
+
+<!-- example: kr/platform/desktop_shell.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.file.manager.service.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.terminal.*
+import dev.kompozr.ui.*
+import dev.kompozr.wake.lock.*
+import dev.kompozr.wallpaper.*
+
+// A file manager's desktop pieces: it is the desktop's file manager (another app's "show in folder" shown here),
+// opens the user's terminal in the folder, makes a picture the wallpaper where the system lets it, and keeps the
+// device awake while a copy runs.
+@Kompozable
+fun ShellActions(folder: String, picture: String) {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    var lock by remember { mutableStateOf<WakeLock?>(null) }
+    FileManagerService(onRequest = { request ->
+        status = "Asked to show ${request.paths().joinToString(", ")}"
+    })
+    Column {
+        if (isTerminalAvailable()) {
+            Button(onClick = {
+                val opened = openTerminal(folder)
+                status = if (opened.isSuccess) "Terminal opened" else "No terminal: ${opened.exceptionOrNull()}"
+            }) { Text("Open ${defaultTerminal()?.name ?: "terminal"} here") }
+        }
+        for (target in listOf(WallpaperTarget.Desktop, WallpaperTarget.LockScreen, WallpaperTarget.Both)) {
+            if (isWallpaperTargetSupported(target)) {
+                Button(onClick = {
+                    scope.launch {
+                        val set = setWallpaper(picture, target)
+                        status = if (set.isSuccess) "Wallpaper set: $target" else "Not set: ${set.exceptionOrNull()}"
+                    }
+                }) { Text("Set as wallpaper: $target") }
+            }
+        }
+        if (isWakeLockAvailable()) {
+            val held = lock
+            if (held == null) {
+                Button(onClick = {
+                    lock = acquireWakeLock("Copying the photos").getOrNull()
+                    status = if (lock != null) "Kept awake" else "Not kept awake"
+                }) { Text("Keep awake while copying") }
+            } else {
+                Button(onClick = {
+                    held.release()
+                    lock = null
+                    status = "Copy done"
+                }) { Text("Done copying") }
+            }
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/desktop_shell.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's desktop pieces: it is the desktop's file manager (another app's "show in folder" shown here),
+// opens the user's terminal in the folder, makes a picture the wallpaper where the system lets it, and keeps the
+// device awake while a copy runs.
+#[kompozable]
+pub fn ShellActions(folder: String, picture: String) {
+    let scope = remember_coroutine_scope();
+    let mut status = remember(mutable_state_of(String::new()));
+    let mut lock = remember(mutable_state_of(None::<WakeLock>));
+    FileManagerService(
+        on_request = |request: FileManagerRequest| {
+            let shown: Vec<String> = request.paths().iter().map(|p| p.display().to_string()).collect();
+            status = format!("Asked to show {}", shown.join(", "));
+        },
+    );
+    Column(
+        content = {
+            if is_terminal_available() {
+                let name = default_terminal().map(|t| t.name).unwrap_or_else(|| "terminal".to_string());
+                Button(
+                    on_click = {
+                        status = match open_terminal(&folder) {
+                            Ok(()) => "Terminal opened".to_string(),
+                            Err(e) => format!("No terminal: {e}"),
+                        };
+                    },
+                    content = { Text(format!("Open {name} here")) },
+                );
+            }
+            for target in [WallpaperTarget::Desktop, WallpaperTarget::LockScreen, WallpaperTarget::Both] {
+                if is_wallpaper_target_supported(target) {
+                    Button(
+                        on_click = {
+                            let picture = picture.clone();
+                            scope.launch({
+                                status = match set_wallpaper(picture, target).await {
+                                    Ok(()) => format!("Wallpaper set: {target:?}"),
+                                    Err(e) => format!("Not set: {e}"),
+                                };
+                            });
+                        },
+                        content = { Text(format!("Set as wallpaper: {target:?}")) },
+                    );
+                }
+            }
+            if is_wake_lock_available() {
+                match lock.clone() {
+                    None => Button(
+                        on_click = {
+                            lock = acquire_wake_lock("Copying the photos").ok();
+                            status = if lock.is_some() { "Kept awake" } else { "Not kept awake" }.to_string();
+                        },
+                        content = { Text("Keep awake while copying") },
+                    ),
+                    Some(held) => Button(
+                        on_click = {
+                            held.release();
+                            lock = None;
+                            status = "Copy done".to_string();
+                        },
+                        content = { Text("Done copying") },
+                    ),
+                }
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Rust'taki adları: `FileManagerService` (ve `serve_file_manager`, `FileManagerServer`: bırakılınca ad geri verilir),
+`FileManagerRequest`, `FileManagerRequestKind`, `is_file_manager_service_available`; `open_terminal` (herhangi bir
+`AsRef<Path>`), `default_terminal`, `is_terminal_available`, `TerminalApp`, `TerminalError`; `set_wallpaper`
+(herhangi bir `Into<PathBuf>`), `is_wallpaper_target_supported`, `WallpaperTarget`, `WallpaperError`;
+`acquire_wake_lock`, `is_wake_lock_available`, `WakeLock` (bir kopyası aynı kilittir), `WakeLockError`. Her kütüphane
+kendi platformunuzun (ya da bir testin) koyduğu bir arka uçla yanıtlar: `set_file_manager_service_backend`,
+`set_terminal_backend`, `set_wallpaper_backend`, `set_wake_lock_backend` (`kompoz::wake_lock::FakeWakeLocks`
+kilitleri not eder); Linux arka uçları da herkese açıktır (`file_manager_service::linux::SessionBus`,
+`terminal::linux::DesktopTerminal`, `wallpaper::linux::DesktopWallpaper`, `wake_lock::linux::SleepInhibitor`), her
+biri kendi veri yolunuzda ya da klasörlerinizde.
