@@ -40,13 +40,14 @@ impl Scratch {
         p
     }
 
-    /// A shell script that writes its arguments, one a line, to `out` (appended: each start).
+    /// A shell script that writes its arguments, one a line, then `---`, to `out` (appended: each start). A start is
+    /// written apart, then appended by one `cat` (one write), so two starts at once (`%f`) don't interleave.
     fn script(&self, rel: &str, out: &Path) -> PathBuf {
         let p = self.write(
             rel,
             &format!(
-                "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done >> '{}'\necho --- >> '{}'\n",
-                out.display(),
+                "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > '{0}.'$$\necho --- >> '{0}.'$$\n\
+                 cat '{0}.'$$ >> '{0}'\nrm '{0}.'$$\n",
                 out.display()
             ),
         );
@@ -134,7 +135,8 @@ fn apps_are_listed_started_with_the_files_and_made_default() {
     let text = starts(&out, 2);
     assert!(
         text.contains(&format!("--one={}\n---\n", a.display()))
-            && text.contains(&format!("--one={}\n---\n", b.display()))
+            && text.contains(&format!("--one={}\n---\n", b.display())),
+        "one start per file: {text:?}"
     );
     std::fs::remove_file(&out).unwrap();
     backend.open_with("term.desktop", std::slice::from_ref(&a), &[]).unwrap();
