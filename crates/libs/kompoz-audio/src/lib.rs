@@ -43,10 +43,11 @@
 
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 // (Android's names: `AudioTrack.Builder()` is `AudioTrackBuilder()`)
-#![allow(non_snake_case)]
+#![allow(non_snake_case, non_upper_case_globals)]
 
 mod attributes;
 pub mod device;
+mod devices;
 mod format;
 mod track;
 
@@ -54,7 +55,13 @@ mod track;
 mod kotlin_names;
 
 pub use attributes::{AudioAttributes, AudioAttributesBuilder};
-pub use format::{AudioFormat, AudioFormatBuilder};
+pub use devices::{
+    AudioDeviceCallback, AudioDeviceCallbackImpl, AudioDeviceChanges, AudioDeviceInfo, AudioDevicesChanged,
+    AudioDevicesListener, AudioDevicesWatch, AudioManager, AudioMixerAttributes, AudioMixerAttributesBuilder,
+    AudioOutputFeature, FakeAudioDevices, LocalAudioManager, PlatformAudioDevices, audio_device_changes,
+    audio_devices_backend, listen_audio_devices, remember_audio_output_devices, set_audio_devices_backend,
+};
+pub use format::{AudioFormat, AudioFormatBuilder, encode_samples};
 pub use track::{AudioData, AudioTimestamp, AudioTrack, AudioTrackBuilder, AudioTrackError};
 
 /// The library's installer: the headless platform's outputs record what they play (at real time); the platform's
@@ -62,12 +69,17 @@ pub use track::{AudioData, AudioTimestamp, AudioTrack, AudioTrackBuilder, AudioT
 fn start(start: &kompoz_platform_sys::library::Start) {
     if start.platform == kompoz_platform_sys::library::PlatformKind::Headless {
         device::set_default_output_backend(Some(std::sync::Arc::new(device::RecordingOutput::real_time())));
+    } else {
+        // (stage 21) the platform's devices (connected to as they are first asked for)
+        devices::set_platform_audio_devices(device::platform_audio_devices());
     }
 }
 
 fn stop(stop: &kompoz_platform_sys::library::Stop) {
     if stop.platform == kompoz_platform_sys::library::PlatformKind::Headless {
         device::set_default_output_backend(None);
+    } else {
+        devices::set_platform_audio_devices(None);
     }
 }
 

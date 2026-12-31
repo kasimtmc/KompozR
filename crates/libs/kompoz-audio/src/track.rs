@@ -4,10 +4,10 @@
 
 use crate::device::{self, OutputConfig, OutputDevice, Render};
 use crate::format::decode_bytes;
-use crate::{AudioAttributes, AudioFormat};
+use crate::{AudioAttributes, AudioDeviceInfo, AudioFormat};
 use std::collections::VecDeque;
 use std::fmt;
-use std::sync::atomic::{AtomicI32, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -187,6 +187,14 @@ struct Writer {
     samples: Vec<f32>,
 }
 
+/// (stage 21) The device the app chose, and what follows its coming back.
+#[derive(Default)]
+struct Preferred {
+    device: Option<AudioDeviceInfo>,
+    /// Told the outputs' changes while a device is chosen: a change sets `reroute`.
+    listener: Option<crate::AudioDevicesListener>,
+}
+
 struct Inner {
     format: AudioFormat,
     channels: usize,
@@ -197,17 +205,31 @@ struct Inner {
     shared: Arc<Shared>,
     control: Mutex<Control>,
     writer: Mutex<Writer>,
+    preferred: Mutex<Preferred>,
+    /// (stage 21) The output is to be opened again where it plays next (another device chosen; the chosen one came
+    /// back, or the default changed while the chosen one is away).
+    reroute: Arc<AtomicBool>,
 }
 
 impl Inner {
     fn config(&self) -> OutputConfig {
-        OutputConfig {
-            sample_rate: self.format.sample_rate() as u32,
-            channels: self.channels.min(2),
-            name: self.stream_name.clone(),
-            usage: self.attributes.usage(),
-            content_type: self.attributes.content_type(),
-            performance_mode: self.performance_mode,
+        let mut config = OutputConfig::new(self.format.sample_rate() as u32, self.channels.min(2));
+        config.name = self.stream_name.clone();
+        config.usage = self.attributes.usage();
+        config.content_type = self.attributes.content_type();
+        config.performance_mode = self.performance_mode;
+        config.device = lock(&self.preferred).device.as_ref().map(AudioDeviceInfo::output_address);
+        config.encoding = self.format.encoding();
+        config
+    }
+
+    /// (stage 21) The device an output opened now plays to: the chosen one where it is there (or the platform lists
+    /// none), else the default.
+    fn wanted_device(&self) -> Option<String> {
+        let address = lock(&self.preferred).device.as_ref().map(AudioDeviceInfo::output_address)?;
+        match crate::audio_devices_backend() {
+            Some(b) if !b.output_devices().iter().any(|d| d.output_address() == address) => None,
+            _ => Some(address),
         }
     }
 
@@ -220,9 +242,13 @@ impl Inner {
 
     /// The control's device, opened again where it went (the default output changed); whether there is one.
     fn ensure_device(&self, c: &mut Control) -> bool {
-        if c.device.as_ref().is_some_and(|d| !d.lost()) {
+        if let Some(d) = c.device.as_ref()
+            && !d.lost()
+            && (!self.reroute.swap(false, Ordering::Relaxed) || d.format().device == self.wanted_device())
+        {
             return true;
         }
+        // (closed before the next opens: an exclusive device is free again)
         c.device = None;
         match self.open_device() {
             Ok(mut device) => {
@@ -549,7 +575,8 @@ impl AudioTrack {
                 return Err(AudioTrack::ERROR_INVALID_OPERATION);
             }
             self.inner.settle(&mut c);
-            if c.device.as_ref().is_some_and(|d| d.lost()) && !self.inner.ensure_device(&mut c) {
+            let reopen = c.device.as_ref().is_some_and(|d| d.lost()) || self.inner.reroute.load(Ordering::Relaxed);
+            if reopen && !self.inner.ensure_device(&mut c) {
                 return Err(AudioTrack::ERROR_DEAD_OBJECT);
             }
         }
@@ -693,6 +720,56 @@ impl AudioTrack {
     /// The stream's name on the desktop (empty: the app's).
     pub fn stream_name(&self) -> String {
         self.inner.stream_name.clone()
+    }
+
+    /// (stage 21) Plays to `device_info` from now on (Android's `setPreferredDevice`; none: the system's default
+    /// again): the output opened on it at once. While it isn't there (unplugged) the track plays to the default
+    /// output, and goes back to it as it comes back. False for a device that isn't an output.
+    pub fn set_preferred_device(&self, device_info: Option<AudioDeviceInfo>) -> bool {
+        if device_info.as_ref().is_some_and(|d| !d.is_sink()) {
+            return false;
+        }
+        {
+            let mut p = lock(&self.inner.preferred);
+            p.listener = device_info.as_ref().map(|_| {
+                let reroute = Arc::clone(&self.inner.reroute);
+                crate::listen_audio_devices(move |changes| {
+                    if !changes.added.is_empty() || !changes.removed.is_empty() || changes.default_changed.is_some() {
+                        reroute.store(true, Ordering::Relaxed);
+                    }
+                })
+            });
+            p.device = device_info;
+        }
+        self.inner.reroute.store(true, Ordering::Relaxed);
+        let mut c = lock(&self.inner.control);
+        if c.state == AudioTrack::STATE_INITIALIZED {
+            self.inner.ensure_device(&mut c);
+        }
+        true
+    }
+
+    /// (stage 21) The device chosen ([`set_preferred_device`](Self::set_preferred_device)); none: the default.
+    pub fn preferred_device(&self) -> Option<AudioDeviceInfo> {
+        lock(&self.inner.preferred).device.clone()
+    }
+
+    /// (stage 21) The device it plays to now (Android's `getRoutedDevice`): the chosen one where it opened there,
+    /// else the system's default output; none where the platform lists no devices.
+    pub fn routed_device(&self) -> Option<AudioDeviceInfo> {
+        let opened = lock(&self.inner.control).device.as_ref().map(|d| d.format().device);
+        let manager = crate::AudioManager::default();
+        let devices = manager.get_devices(crate::AudioManager::GET_DEVICES_OUTPUTS);
+        match opened.flatten() {
+            Some(address) => devices.into_iter().find(|d| d.output_address() == address),
+            None => devices.into_iter().find(AudioDeviceInfo::is_default),
+        }
+    }
+
+    /// (stage 21) How its output plays (the rate the device runs at, what it is given, exclusive, bit-perfect):
+    /// what a player shows as "bit-perfect, 96 kHz / 24-bit"; none while it has no output.
+    pub fn output_format(&self) -> Option<crate::device::OutputFormat> {
+        lock(&self.inner.control).device.as_ref().map(|d| d.format())
     }
 }
 
@@ -865,6 +942,8 @@ impl AudioTrackBuilder {
                 state: AudioTrack::STATE_INITIALIZED,
             }),
             writer: Mutex::new(Writer::default()),
+            preferred: Mutex::new(Preferred::default()),
+            reroute: Arc::new(AtomicBool::new(false)),
         });
         let device = inner.open_device().map_err(AudioTrackError::NoOutput)?;
         lock(&inner.control).device = Some(device);

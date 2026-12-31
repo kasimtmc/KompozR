@@ -28,6 +28,8 @@ note = "PulseAudio's client library, the sound server's (PulseAudio, or PipeWire
 workspace = true
 
 [dependencies]
+# (stage 21: an AudioDeviceCallback's changes carried to the UI thread, the outputs' state to a composable)
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
 # (its installer; the app's name, the log; libpulse loaded at run time)
 kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
 # (the monotonic clock, the web's too; thread-locals)
@@ -60,4 +62,11 @@ harness = false
 # unless KOMPOZ_AUDIO_REQUIRED=1; KOMPOZ_AUDIO_SINK names the PulseAudio sink played to: CI's null sink).
 [[test]]
 name = "audio_device"
+harness = false
+
+# (stage 21) The platform's devices for real: listed, watched, a track sent to one and moved as it goes, a device
+# asked for the stream's rate. Linux: only against a sound server of the test's own (KOMPOZ_PRIVATE_PULSE=1: its
+# null sinks made, chosen and taken away with pactl), never the desktop's; elsewhere listed and watched only.
+[[test]]
+name = "audio_devices"
 harness = false

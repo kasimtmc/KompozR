@@ -791,6 +791,7 @@ dependencies = [
 name = "kompoz-audio"
 version = "0.6.0"
 dependencies = [
+ "kompoz-coroutines",
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test-runner",

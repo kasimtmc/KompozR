@@ -56,7 +56,7 @@ fn writes_play_in_order_and_an_underrun_is_silence() {
     let out = rec.last().expect("an output");
     assert_eq!(out.config.name, "Telefon medya sesi");
     assert_eq!(out.config.media_role(), Some("video"));
-    assert_eq!(out.format, OutputFormat { sample_rate: 48_000, channels: 1 });
+    assert_eq!(out.format, OutputFormat::new(48_000, 1));
     assert_eq!((track.state(), track.play_state()), (AudioTrack::STATE_INITIALIZED, AudioTrack::PLAYSTATE_STOPPED));
     assert_eq!((track.buffer_capacity_in_frames(), track.buffer_size_in_frames()), (28_800, 28_800));
     // (written before it plays: kept)

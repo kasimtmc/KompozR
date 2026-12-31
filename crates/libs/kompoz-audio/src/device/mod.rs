@@ -49,6 +49,23 @@ pub struct OutputConfig {
     pub content_type: i32,
     /// [`AudioTrack`](crate::AudioTrack)'s `PERFORMANCE_MODE_*`: how much the device buffers.
     pub performance_mode: i32,
+    /// (stage 21) The device played to: an [`AudioDeviceInfo`](crate::AudioDeviceInfo)'s output address (PulseAudio's
+    /// sink name, Windows' endpoint id, Core Audio's device UID, Android's device id, the web's sink id); none: the
+    /// system's default, followed as it changes. A device that isn't there (any more) is the default's.
+    pub device: Option<String>,
+    /// (stage 21) What the stream's samples are (`AudioFormat.ENCODING_*`: an [`AudioTrack`](crate::AudioTrack)'s,
+    /// a file's bit depth): what a device given its samples as they are is opened with. Floats by default.
+    pub encoding: i32,
+    /// (stage 21) The rate the device is asked to run at (the stream's own: not resampled); none: the device's
+    /// own. PipeWire's `node.rate`, Core Audio's nominal rate, an exclusive WASAPI stream's, AAudio's mixer
+    /// (Android 14).
+    pub device_rate: Option<u32>,
+    /// (stage 21) The device the output's alone while it plays: WASAPI's exclusive mode, Core Audio's hog mode,
+    /// AAudio's exclusive sharing.
+    pub exclusive: bool,
+    /// (stage 21) The samples played as they are: the stream's rate and [`encoding`](Self::encoding) given to the
+    /// device, nothing mixed in (exclusive), nothing converted.
+    pub bit_perfect: bool,
 }
 
 impl OutputConfig {
@@ -61,7 +78,48 @@ impl OutputConfig {
             usage: crate::AudioAttributes::USAGE_MEDIA,
             content_type: crate::AudioAttributes::CONTENT_TYPE_UNKNOWN,
             performance_mode: crate::AudioTrack::PERFORMANCE_MODE_NONE,
+            device: None,
+            encoding: crate::AudioFormat::ENCODING_PCM_FLOAT,
+            device_rate: None,
+            exclusive: false,
+            bit_perfect: false,
         }
+    }
+
+    /// (stage 21) It with what the app prefers for its usage on its device (the default device's where it names
+    /// none): the mixer attributes set by
+    /// [`AudioManager::set_preferred_mixer_attributes`](crate::AudioManager::set_preferred_mixer_attributes) — their
+    /// rate asked of the device (unspecified: the stream's own), their encoding (invalid: the stream's own), and
+    /// bit-perfect's exclusive mode. What [`open_output`] opens.
+    pub fn with_preferences(&self) -> OutputConfig {
+        let mut config = self.clone();
+        let address = config.device.clone().or_else(crate::devices::default_output_address);
+        let Some(mixer) = address.and_then(|a| crate::devices::preferred_mixer_for(config.usage, &a)) else {
+            return config;
+        };
+        let format = mixer.format();
+        config.device_rate =
+            Some(if format.sample_rate() > 0 { format.sample_rate() as u32 } else { config.sample_rate });
+        if format.encoding() != crate::AudioFormat::ENCODING_INVALID {
+            config.encoding = format.encoding();
+        }
+        if mixer.is_bit_perfect() {
+            config.exclusive = true;
+            config.bit_perfect = true;
+        }
+        config
+    }
+
+    /// (stage 21) Whether the device is to be given integers (16, 24 or 32 bits: a bit-perfect output's, or an
+    /// exclusive one's of an integer stream), not floats.
+    pub fn integer_samples(&self) -> bool {
+        (self.bit_perfect || self.exclusive)
+            && matches!(
+                self.encoding,
+                crate::AudioFormat::ENCODING_PCM_16BIT
+                    | crate::AudioFormat::ENCODING_PCM_24BIT_PACKED
+                    | crate::AudioFormat::ENCODING_PCM_32BIT
+            )
     }
 
     /// The stream's name, the app's where none was given.
@@ -129,11 +187,44 @@ impl OutputConfig {
     }
 }
 
-/// The samples an output was opened with.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The samples an output was opened with, and (stage 21) how the device plays them.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputFormat {
+    /// The render's frames a second.
     pub sample_rate: u32,
+    /// The render's channels.
     pub channels: usize,
+    /// (stage 21) What the device is given (`AudioFormat.ENCODING_*`; the render's floats converted to it).
+    pub encoding: i32,
+    /// (stage 21) The rate the device runs at, where the platform says (0: not known); the render's rate: not
+    /// resampled.
+    pub device_rate: u32,
+    /// (stage 21) The device it plays to (its output address); none: the system's default.
+    pub device: Option<String>,
+    /// (stage 21) The device the output's alone.
+    pub exclusive: bool,
+    /// (stage 21) Played bit-perfect: the device at the render's rate, given its samples as they are, alone.
+    pub bit_perfect: bool,
+}
+
+impl OutputFormat {
+    /// `channels` × `sample_rate` of floats, on the default device, how it plays them not known.
+    pub fn new(sample_rate: u32, channels: usize) -> OutputFormat {
+        OutputFormat {
+            sample_rate,
+            channels,
+            encoding: crate::AudioFormat::ENCODING_PCM_FLOAT,
+            device_rate: 0,
+            device: None,
+            exclusive: false,
+            bit_perfect: false,
+        }
+    }
+
+    /// (stage 21) Whether the device runs at the render's rate (as far as the platform says).
+    pub fn is_native_rate(&self) -> bool {
+        self.device_rate == self.sample_rate
+    }
 }
 
 /// What an output pulls with: fills its first argument (interleaved `f32` frames of the output's
@@ -195,20 +286,45 @@ pub fn output_backend() -> Option<Arc<dyn OutputBackend>> {
         .or_else(|| DEFAULT_BACKEND.lock().unwrap_or_else(|e| e.into_inner()).clone())
 }
 
-/// Opens an output for `config` pulling from `render`: this thread's or the process's backend
-/// ([`output_backend`]), else the platform's ([`open_system_output`]).
+/// Opens an output for `config` (stage 21: [with the app's preferences](OutputConfig::with_preferences)) pulling
+/// from `render`: this thread's or the process's backend ([`output_backend`]), else the platform's
+/// ([`open_system_output`]).
 pub fn open_output(config: &OutputConfig, render: Render) -> Result<Box<dyn OutputDevice>, String> {
+    let config = config.with_preferences();
     match output_backend() {
-        Some(backend) => backend.open(config, render),
-        None => open_system_output(config, render),
+        Some(backend) => backend.open(&config, render),
+        None => open_system_output(&config, render),
     }
 }
 
-/// Opens the platform's own output for `config` (the module's table), whatever backend is set; why it can't.
+/// Opens the platform's own output for `config` (the module's table), whatever backend is set; why it can't. (stage
+/// 21) A device named that the platform doesn't list (any more) is the default's.
 pub fn open_system_output(config: &OutputConfig, render: Render) -> Result<Box<dyn OutputDevice>, String> {
     if config.sample_rate == 0 || config.channels == 0 {
         return Err(format!("no output of {} Hz × {} channels", config.sample_rate, config.channels));
     }
+    let gone = config.device.as_ref().is_some_and(|address| {
+        crate::devices::audio_devices_backend()
+            .is_some_and(|b| !b.output_devices().iter().any(|d| d.output_address() == *address))
+    });
+    if gone {
+        let mut config = config.clone();
+        config.device = None;
+        return open_platform(&config, render);
+    }
+    open_platform(config, render)
+}
+
+/// (stage 21) The platform's own devices (this library's installer sets them as the platform starts); none where it
+/// lists none.
+pub fn platform_audio_devices() -> Option<Arc<dyn crate::PlatformAudioDevices>> {
+    #[cfg(target_os = "linux")]
+    return Some(Arc::new(pulse::PulseDevices::new()));
+    #[allow(unreachable_code)]
+    None
+}
+
+fn open_platform(config: &OutputConfig, render: Render) -> Result<Box<dyn OutputDevice>, String> {
     #[cfg(target_os = "linux")]
     return pulse::open(config, render);
     #[cfg(windows)]
