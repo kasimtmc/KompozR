@@ -27,7 +27,8 @@ It is a port of [rav1d](https://github.com/memorysafety/rav1d), itself a Rust po
     PC-relative relocations against them.
   - The build never fails for want of an assembler. Without nasm (x86), or a C compiler able to assemble (Arm), or
     with `KOMPOZ_AV1_NO_ASM=1` or the `asm` feature off, it builds the Rust code alone. wasm32 always uses the Rust
-    code and decodes on the calling thread.
+    code; it decodes on threads where the module has shared memory (the web's threaded decoding module, `kompoz web
+    build --threads`), else on the calling thread.
 
 ## License
 

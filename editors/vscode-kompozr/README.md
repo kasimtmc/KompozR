@@ -89,7 +89,8 @@ A `Cargo.toml` that names a KompozR package (`kompoz`, `kompoz-camera` …) is k
 The quick fixes (Ctrl+.) edit `Cargo.toml` only, its comments and layout kept: **Use kompoz-camera 0.3.1, the newest
 one tested with core 0.3.0** (preferred: the version `kompoz add` would write) and, where the library's version is
 for a newer core, **Use KompozR's core 0.4.0, which kompoz-camera 0.4.0 works with**, which names the app's other
-libraries it moves with it. A dependency by `workspace = true` is marked on its line and fixed where the version is
+libraries it moves with it and sets `kompoz` to the tested set of that core (from 0.7.0 the umbrella's version is the
+set's number, not the core's: the server reads which core a `kompoz` version has from the set and the matrix). A dependency by `workspace = true` is marked on its line and fixed where the version is
 (the workspace's root manifest); one by `path` or `git` is reported from the resolved graph only and has no version
 to fix.
 

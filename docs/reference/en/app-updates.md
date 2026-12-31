@@ -39,7 +39,7 @@ with the release's version wins, and two still alike are `BadRelease` (never a g
 
 | Kind (`InstallKind`) | How it is told | File | Install |
 |---|---|---|---|
-| `Android` | the installer of record is none, the system's package installer, the shell or the app | `-android-<abi>.apk` in `Build.SUPPORTED_ABIS`' order (`arm64-v8a` also `arm64`, `armeabi-v7a` also `armv7`/`arm`), else `-android.apk` | a PackageInstaller session |
+| `Android` | the installer of record is none, the system's package installer, the shell or the app | `-android-<abi>.apk` in `Build.SUPPORTED_ABIS`' order (`arm64-v8a` also `arm64`, `armeabi-v7a` also `armv7`/`arm`), else `-android.apk` | a PackageInstaller session (kompoz-installer's `install_package`, which brings `REQUEST_INSTALL_PACKAGES`) |
 | `Store(installer)` | any other installer of record; an MSIX (`GetCurrentPackageFullName`) | — | its store's page |
 | `Flatpak` | `$FLATPAK_ID` and `/.flatpak-info` | none with a remote, else `-linux-<arch>.flatpak` | the portal's `UpdateMonitor.Update()`; a bundle opened with the software center |
 | `AppImage` | `$APPIMAGE`, an existing file | `-linux-<arch>.AppImage` | written beside it as `.<name>.new` and renamed over it: its path kept |

@@ -82,7 +82,7 @@ In Kotlin's syntax these are thrown as Ktor's exceptions (`catch (e: ClientReque
 
 | Engine | Where | What it is |
 |---|---|---|
-| the platform's | every native platform (`HttpClient { … }`) | the core HTTP layer: libcurl (Linux), WinHTTP (Windows), `NSURLSession` (macOS), Cronet's `HttpEngine` or `HttpURLConnection` (Android); WebSockets on each one's own client |
+| the platform's | every native platform (`HttpClient { … }`) | the core HTTP layer (`kompoz-net`, a core crate only an app that fetches builds): libcurl (Linux), WinHTTP (Windows), `NSURLSession` (macOS), Cronet's `HttpEngine` or `HttpURLConnection` (Android); WebSockets on each one's own client |
 | the web's | the web | the library's JS module: `fetch` with an `AbortController`, the browser's `WebSocket` |
 | `MockEngine` | everywhere, for tests | Ktor's: `MockEngine { request -> respond(…) }`, `respondOk`, `respondError`, `respondBadRequest`, `requestHistory`, `responseHistory`; KompozR's `MockEngine::web_socket` |
 | the app's own | anywhere | `HttpClientEngine`: `execute(request)`, `web_socket(request)`, `capabilities()`, `close()` |
