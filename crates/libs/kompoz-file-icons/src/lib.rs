@@ -231,7 +231,13 @@ impl FileType {
         if mime == MIME_TYPE_DIR || mime == ANDROID_MIME_TYPE_DIR {
             return FileType::Folder;
         }
-        if let Some((_, t)) = BY_NAME.iter().find(|(m, _)| *m == mime) {
+        // (the table's names compared by their main names too: the desktop's database may name a type otherwise —
+        // shared MIME info 2.4's `application/vnd.efi.iso` for `application/x-iso9660-image`)
+        if let Some((_, t)) = BY_NAME.iter().find(|(m, _)| *m == mime).or_else(|| {
+            kompoz_mime::uses_shared_mime_info()
+                .then(|| BY_NAME.iter().find(|(m, _)| kompoz_mime::canonical_mime_type(m) == mime))
+                .flatten()
+        }) {
             return *t;
         }
         let (top, sub) = mime.split_once('/').unwrap_or((mime.as_str(), ""));

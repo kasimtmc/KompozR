@@ -7,6 +7,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [0.7.0] - 2026-12-31
 
+### kompoz-file-icons: a disk image keeps its kind where the desktop's MIME database names it otherwise
+
+- With kompoz-mime's `shared-mime-info` on, a type the desktop's database names otherwise than KompozR's table
+  (shared MIME info 2.4's `application/vnd.efi.iso` for `application/x-iso9660-image`, `vnd.efi.img` for raw disk
+  images) was `FileType::Unknown`: the table's names are now compared by their main names too.
+
 ### kompoz-archive builds on the web and 32-bit targets; `yield()` suspends again in Kotlin's syntax
 
 - kompoz-archive's zstd decoder read a literals section's five-byte header (literals of 16 KiB and more) into a
