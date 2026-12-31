@@ -5,6 +5,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### `cargo xtask tool install` offline (stage 20, updater toolinst)
+
+- `cargo xtask tool install | test` take the pinned kompoz tool from a local clone of its repository with no
+  network: `--from <checkout>`, or offline (`--offline`, cargo's `CARGO_NET_OFFLINE=true`) the tool's source
+  checkout (`KOMPOZ_TOOL_SOURCE`, else `kompoz-tool` beside KompozR's main checkout). The pinned revision is fetched
+  from it into `target/kompoz-tool-source`, the clone's working tree left alone, and installed (`cargo install
+  --path`) or tested from there. Offline with no clone, or one without the revision, is an error saying what to
+  give; online without `--from` both work as before.
+
 ### Small fixes: macOS's upload progress, Java hex floats, alignments' biases, the semantics sort (stage 20, updater small2)
 
 - kompoz-net on macOS: a body's upload progress ends at the whole body when the answer's head comes, as on the other
