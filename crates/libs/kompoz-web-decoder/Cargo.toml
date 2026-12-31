@@ -29,4 +29,8 @@ kompoz-media-codec-opus = { path = "../kompoz-media-codec-opus", optional = true
 kompoz-media-codec-vorbis = { path = "../kompoz-media-codec-vorbis", optional = true }
 kompoz-media-codec-flac = { path = "../kompoz-media-codec-flac", optional = true }
 kompoz-media-codec-mp3 = { path = "../kompoz-media-codec-mp3", optional = true }
+kompoz-media-codec-alac = { path = "../kompoz-media-codec-alac", optional = true }
+kompoz-media-codec-wavpack = { path = "../kompoz-media-codec-wavpack", optional = true }
+kompoz-media-codec-ape = { path = "../kompoz-media-codec-ape", optional = true }
+kompoz-media-codec-dsd = { path = "../kompoz-media-codec-dsd", optional = true }
 kompoz-thread = { path = "../kompoz-thread" }

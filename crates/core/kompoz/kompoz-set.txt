@@ -5,8 +5,10 @@ kompoz-set 2
 set	0.6.0
 core	0.6.0
 crate	kompoz	0.6.0	umbrella	-	-
+crate	kompoz-alac	0.6.0	library	-	0.6.0
 crate	kompoz-animation	0.6.0	core	-	-
 crate	kompoz-animation-graphics	0.6.0	library	resources	0.6.0
+crate	kompoz-ape	0.6.0	library	-	0.6.0
 crate	kompoz-api-index	0.6.0	core	-	-
 crate	kompoz-archive	0.6.0	core	archive	-
 crate	kompoz-audio	0.6.0	library	audio	0.6.0
@@ -25,6 +27,7 @@ crate	kompoz-cpus	0.6.0	core	-	-
 crate	kompoz-crypto	0.6.0	core	-	-
 crate	kompoz-datastore	0.6.0	library	datastore	0.6.0
 crate	kompoz-datatable	0.6.0	library	datatable	0.6.0
+crate	kompoz-dsd	0.6.0	library	-	0.6.0
 crate	kompoz-file-icons	0.6.0	library	file-icons	0.6.0
 crate	kompoz-filekit	0.6.0	library	filekit	0.6.0
 crate	kompoz-flac	0.6.0	library	-	0.6.0
@@ -55,13 +58,17 @@ crate	kompoz-material3-adaptive-navigation-suite	0.6.0	library	material3-adaptiv
 crate	kompoz-material3-ripple	0.6.0	library	material3	0.6.0
 crate	kompoz-media	0.6.0	library	media	0.6.0
 crate	kompoz-media-codec	0.6.0	library	media	0.6.0
+crate	kompoz-media-codec-alac	0.6.0	library	media-codecs-alac	0.6.0
+crate	kompoz-media-codec-ape	0.6.0	library	media-codecs-ape	0.6.0
 crate	kompoz-media-codec-av1	0.6.0	library	media-codecs-av1	0.6.0
+crate	kompoz-media-codec-dsd	0.6.0	library	media-codecs-dsd	0.6.0
 crate	kompoz-media-codec-flac	0.6.0	library	media-codecs-flac	0.6.0
 crate	kompoz-media-codec-mp3	0.6.0	library	media-codecs-mp3	0.6.0
 crate	kompoz-media-codec-opus	0.6.0	library	media-codecs-opus	0.6.0
 crate	kompoz-media-codec-theora	0.6.0	library	media-codecs-theora	0.6.0
 crate	kompoz-media-codec-vorbis	0.6.0	library	media-codecs-vorbis	0.6.0
 crate	kompoz-media-codec-vpx	0.6.0	library	media-codecs-vpx	0.6.0
+crate	kompoz-media-codec-wavpack	0.6.0	library	media-codecs-wavpack	0.6.0
 crate	kompoz-media-control	0.6.0	library	media-control	0.6.0
 crate	kompoz-media-dash	0.6.0	library	media-streaming	0.6.0
 crate	kompoz-media-effect	0.6.0	library	media	0.6.0
@@ -120,6 +127,7 @@ crate	kompoz-video	0.6.0	library	video	0.6.0
 crate	kompoz-vorbis	0.6.0	library	-	0.6.0
 crate	kompoz-vpx	0.6.0	library	-	0.6.0
 crate	kompoz-wallpaper-color-scheme	0.6.0	library	wallpaper-color-scheme	0.6.0
+crate	kompoz-wavpack	0.6.0	library	-	0.6.0
 crate	kompoz-web	0.6.0	core	-	-
 crate	kompoz-webview	0.6.0	library	webview	0.6.0
 crate	kompoz-window-frame	0.6.0	library	window-frame	0.6.0

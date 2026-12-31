@@ -46,13 +46,17 @@ library	kompoz_material_icons_extended	icons	icons	1
 library	kompoz_material_ripple	material-ripple	material-ripple	1
 library	kompoz_media	media	media	1
 library	kompoz_media_codec	media	media	1
+library	kompoz_media_codec_alac	media-codecs-alac	media-codecs-alac	1
+library	kompoz_media_codec_ape	media-codecs-ape	media-codecs-ape	1
 library	kompoz_media_codec_av1	media-codecs-av1	media-codecs-av1	1
+library	kompoz_media_codec_dsd	media-codecs-dsd	media-codecs-dsd	1
 library	kompoz_media_codec_flac	media-codecs-flac	media-codecs-flac	1
 library	kompoz_media_codec_mp3	media-codecs-mp3	media-codecs-mp3	1
 library	kompoz_media_codec_opus	media-codecs-opus	media-codecs-opus	1
 library	kompoz_media_codec_theora	media-codecs-theora	media-codecs-theora	1
 library	kompoz_media_codec_vorbis	media-codecs-vorbis	media-codecs-vorbis	1
 library	kompoz_media_codec_vpx	media-codecs-vpx	media-codecs-vpx	1
+library	kompoz_media_codec_wavpack	media-codecs-wavpack	media-codecs-wavpack	1
 library	kompoz_media_control	media-control	media-control	1
 library	kompoz_media_dash	media-streaming	media-streaming	1
 library	kompoz_media_effect	media	media	1

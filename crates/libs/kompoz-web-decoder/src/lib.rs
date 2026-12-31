@@ -32,3 +32,11 @@ kompoz_media_codec::link_codecs!(kompoz_media_codec_vorbis);
 kompoz_media_codec::link_codecs!(kompoz_media_codec_flac);
 #[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-mp3"))]
 kompoz_media_codec::link_codecs!(kompoz_media_codec_mp3);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-alac"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_alac);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-wavpack"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_wavpack);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-ape"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_ape);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-dsd"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_dsd);

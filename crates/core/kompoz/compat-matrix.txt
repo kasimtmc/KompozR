@@ -7,6 +7,7 @@ kompoz-compat-matrix 1
 tested	kompoz	0.4.0	0.4.0
 tested	kompoz	0.5.0	0.5.0
 tested	kompoz	0.6.0	0.6.0
+tested	kompoz-alac	0.6.0	0.6.0
 tested	kompoz-animation-graphics	0.3.0	0.3.0
 tested	kompoz-animation-graphics	0.3.0	0.4.0
 tested	kompoz-animation-graphics	0.4.0	0.4.0
@@ -14,6 +15,7 @@ tested	kompoz-animation-graphics	0.4.0	0.5.0
 tested	kompoz-animation-graphics	0.5.0	0.5.0
 tested	kompoz-animation-graphics	0.5.0	0.6.0
 tested	kompoz-animation-graphics	0.6.0	0.6.0
+tested	kompoz-ape	0.6.0	0.6.0
 tested	kompoz-audio	0.4.0	0.4.0
 tested	kompoz-audio	0.4.0	0.5.0
 tested	kompoz-audio	0.5.0	0.5.0
@@ -95,6 +97,7 @@ tested	kompoz-datatable	0.4.0	0.5.0
 tested	kompoz-datatable	0.5.0	0.5.0
 tested	kompoz-datatable	0.5.0	0.6.0
 tested	kompoz-datatable	0.6.0	0.6.0
+tested	kompoz-dsd	0.6.0	0.6.0
 tested	kompoz-file-icons	0.4.0	0.4.0
 tested	kompoz-file-icons	0.4.0	0.5.0
 tested	kompoz-file-icons	0.5.0	0.5.0
@@ -242,11 +245,14 @@ tested	kompoz-media-codec	0.4.0	0.5.0
 tested	kompoz-media-codec	0.5.0	0.5.0
 tested	kompoz-media-codec	0.5.0	0.6.0
 tested	kompoz-media-codec	0.6.0	0.6.0
+tested	kompoz-media-codec-alac	0.6.0	0.6.0
+tested	kompoz-media-codec-ape	0.6.0	0.6.0
 tested	kompoz-media-codec-av1	0.4.0	0.4.0
 tested	kompoz-media-codec-av1	0.4.0	0.5.0
 tested	kompoz-media-codec-av1	0.5.0	0.5.0
 tested	kompoz-media-codec-av1	0.5.0	0.6.0
 tested	kompoz-media-codec-av1	0.6.0	0.6.0
+tested	kompoz-media-codec-dsd	0.6.0	0.6.0
 tested	kompoz-media-codec-flac	0.4.0	0.4.0
 tested	kompoz-media-codec-flac	0.4.0	0.5.0
 tested	kompoz-media-codec-flac	0.5.0	0.5.0
@@ -277,6 +283,7 @@ tested	kompoz-media-codec-vpx	0.4.0	0.5.0
 tested	kompoz-media-codec-vpx	0.5.0	0.5.0
 tested	kompoz-media-codec-vpx	0.5.0	0.6.0
 tested	kompoz-media-codec-vpx	0.6.0	0.6.0
+tested	kompoz-media-codec-wavpack	0.6.0	0.6.0
 tested	kompoz-media-control	0.3.0	0.3.0
 tested	kompoz-media-control	0.3.0	0.4.0
 tested	kompoz-media-control	0.4.0	0.4.0
@@ -577,6 +584,7 @@ tested	kompoz-wallpaper-color-scheme	0.4.0	0.5.0
 tested	kompoz-wallpaper-color-scheme	0.5.0	0.5.0
 tested	kompoz-wallpaper-color-scheme	0.5.0	0.6.0
 tested	kompoz-wallpaper-color-scheme	0.6.0	0.6.0
+tested	kompoz-wavpack	0.6.0	0.6.0
 tested	kompoz-webview	0.3.0	0.3.0
 tested	kompoz-webview	0.3.0	0.4.0
 tested	kompoz-webview	0.4.0	0.4.0
