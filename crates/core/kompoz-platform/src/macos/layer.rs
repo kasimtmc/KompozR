@@ -124,9 +124,9 @@ mod tests {
         // (stage 21) `Top` above the app windows, always-on-top ones too, below the Dock and the menu bar; `Overlay`
         // above them.
         let top = layer_window_level(LayerLevel::Top);
-        assert!(FLOATING_WINDOW_LEVEL < top && top < DOCK_WINDOW_LEVEL && top < MAIN_MENU_WINDOW_LEVEL);
+        assert!(FLOATING_WINDOW_LEVEL < top && top < DOCK_WINDOW_LEVEL.min(MAIN_MENU_WINDOW_LEVEL));
         let overlay = layer_window_level(LayerLevel::Overlay);
-        assert!(overlay > DOCK_WINDOW_LEVEL && overlay > MAIN_MENU_WINDOW_LEVEL);
+        assert!(overlay > DOCK_WINDOW_LEVEL.max(MAIN_MENU_WINDOW_LEVEL));
     }
 
     #[test]
