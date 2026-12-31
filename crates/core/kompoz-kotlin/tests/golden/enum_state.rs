@@ -9,7 +9,10 @@
     :: core :: cmp :: PartialOrd,
     :: core :: cmp :: Ord,
     :: core :: fmt :: Debug,
+    :: kompoz :: __KotlinSerializable,
 )]
+#[serial_name("Light")]
+#[allow(non_camel_case_types)]
 pub enum Light {
     RED,
     BLUE,
@@ -304,7 +307,10 @@ impl Light {
     :: core :: cmp :: PartialOrd,
     :: core :: cmp :: Ord,
     :: core :: fmt :: Debug,
+    :: kompoz :: __KotlinSerializable,
 )]
+#[serial_name("Speed")]
+#[allow(non_camel_case_types)]
 pub enum Speed {
     SLOW,
     FAST,
@@ -506,7 +512,10 @@ impl Speed {
     :: core :: cmp :: PartialOrd,
     :: core :: cmp :: Ord,
     :: core :: fmt :: Debug,
+    :: kompoz :: __KotlinSerializable,
 )]
+#[serial_name("Shape")]
+#[allow(non_camel_case_types)]
 pub enum Shape {
     SQUARE,
     TRIANGLE,

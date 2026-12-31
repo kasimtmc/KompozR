@@ -204,6 +204,9 @@ item	jsonNull	json_null	Method	element	JsonElement		Ref	JsonPrimitive
 item	jsonObject	json_object	Method	element	JsonElement		Ref	JsonObject	
 item	jsonPrimitive	json_primitive	Method	element	JsonElement		Ref	JsonPrimitive	
 item	keys	keys	Method	element	JsonObject		Ref	Vec<String>	
+item	kotlinFloats	kotlin_floats	Function	serial::derive			None	R	
+param	encoder	encoder	&mut JsonEncoder<'a>	none		0
+param	f	f	impl FnOnce(&mut JsonEncoder<'a>) -> R	none		0	FnOnce	1	&mut JsonEncoder<'a>	R		0	0
 item	len	len	Method	element	JsonArray		Ref	usize	
 item	len	len	Method	element	JsonObject		Ref	usize	
 item	len	len	Method	mutable	MutableJsonObject		Ref	usize	
@@ -315,6 +318,11 @@ deref	HashMap	Serializable
 deref	HashSet	Serializable
 deref	JsonArray	[JsonElement]
 deref	JsonElement	Serializable
+deref	KtMap	Serializable
+deref	KtSet	Serializable
+deref	MutableList	Serializable
+deref	MutableMap	Serializable
+deref	MutableSet	Serializable
 deref	Option	Serializable
 deref	PathBuf	Serializable
 deref	String	Serializable
@@ -474,6 +482,7 @@ package	jsonNull
 package	jsonObject
 package	jsonPrimitive
 package	keys
+package	kotlinFloats
 package	kotlinx
 package	len
 package	long
@@ -524,5 +533,6 @@ outside	begin_structure	__private
 outside	decode_enum	__private
 outside	end_polymorphic	__private
 outside	enum_coerces	__private
+outside	kotlin_floats	__private
 outside	quote	
 outside	string	__private

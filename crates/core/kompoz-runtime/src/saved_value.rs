@@ -531,10 +531,61 @@ impl<T: Saveable> Saveable for Option<T> {
         }
     }
 }
+/// (stage 20) Kotlin's `Set` (`setOf`): its elements in their order, a list.
+impl<T: Saveable + PartialEq> Saveable for crate::kt::KtSet<T> {
+    fn descriptor() -> SerialDescriptor {
+        SerialDescriptor {
+            serial_name: "kotlin.collections.LinkedHashSet".into(),
+            kind: SerialKind::List,
+            nullable: false,
+            elements: vec![SerialElement::of::<T>("0", false)],
+        }
+    }
+    fn save(&self) -> SavedValue {
+        SavedValue::list(self.into_iter().map(T::save))
+    }
+    fn restore(saved: &SavedValue) -> Option<Self> {
+        saved.as_list()?.iter().map(T::restore).collect()
+    }
+}
+
+/// (stage 20) Kotlin's `Map` (`mapOf`): its keys and values in their order, one after the other in a list (kotlinx's
+/// map elements: key, value, key, value…).
+impl<K: Saveable + PartialEq, V: Saveable> Saveable for crate::kt::KtMap<K, V> {
+    fn descriptor() -> SerialDescriptor {
+        SerialDescriptor {
+            serial_name: "kotlin.collections.LinkedHashMap".into(),
+            kind: SerialKind::Map,
+            nullable: false,
+            elements: vec![SerialElement::of::<K>("0", false), SerialElement::of::<V>("1", false)],
+        }
+    }
+    fn save(&self) -> SavedValue {
+        SavedValue::list(self.as_slice().iter().flat_map(|(k, v)| [k.save(), v.save()]))
+    }
+    fn restore(saved: &SavedValue) -> Option<Self> {
+        let items = saved.as_list()?;
+        if items.len() % 2 != 0 {
+            return None;
+        }
+        items.chunks(2).map(|kv| Some((K::restore(&kv[0])?, V::restore(&kv[1])?))).collect()
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kotlins_sets_and_maps_are_saved_in_their_order() {
+        use crate::kt::{KtMap, KtSet};
+        let set: KtSet<String> = ["b".to_string(), "a".to_string()].into_iter().collect();
+        assert_eq!(KtSet::<String>::restore(&set.save()), Some(set));
+        let map: KtMap<String, i32> = [("z".to_string(), 1), ("a".to_string(), 2)].into_iter().collect();
+        let saved = map.save();
+        assert_eq!(saved.as_list().map(<[SavedValue]>::len), Some(4));
+        assert_eq!(KtMap::<String, i32>::restore(&saved).map(|m| m.as_slice().to_vec()), Some(map.as_slice().to_vec()));
+    }
 
     #[test]
     fn saved_values_encode_and_decode() {

@@ -49,6 +49,8 @@ mod decl;
 mod enum_class;
 mod enum_state;
 pub(crate) mod ext_property;
+// (stage 20) `@Serializable` classes as kompoz-json's typed JSON
+mod json;
 mod members;
 mod object;
 mod plain;

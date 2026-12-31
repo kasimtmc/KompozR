@@ -814,6 +814,12 @@ harness = false
 name = "kotlin_k12"
 harness = false
 
+# (stage 20) Kotlin-syntax tests of kotlinx.serialization's `@Serializable` classes on kompoz-json's typed JSON: data,
+# enum, sealed and plain classes, objects, `Json { … }`, each text the one kotlinx writes.
+[[test]]
+name = "kotlin_serializable"
+harness = false
+
 # (stage 20) Kotlin-syntax gaps the samples found closed: SAM constructors and anonymous objects of types outside the
 # prelude, struct fields as properties, Kotlin's operator precedence, collections' plus and minus, constructors by
 # parameter name, the Compose names of types whose Rust names collide.

@@ -194,11 +194,12 @@ impl Gen<'_, '_> {
                 }
                 (
                     quote_spanned!(span=> #rt::SavedValue::map::<&str>([#(#saves),*])),
-                    quote_spanned!(span=> let __kz_map = __kz_saved.as_map()?; ::core::option::Option::Some(#name(#(#restores),*))),
+                    quote_spanned!(span=> let __kz_map = __kz_saved.as_map()?; ::core::option::Option::Some(#name::__kz_new(#(#restores),*))),
                     quote_spanned!(span=> #rt::SerialDescriptor::class(::core::any::type_name::<Self>(), ::std::vec![#(#elements),*])),
                 )
             }
-            (_, Inherit::Sealed) if c.type_params.is_empty() && d.info.shape != Shape::Interface => {
+            // ((stage 20) a sealed interface's too)
+            (_, Inherit::Sealed) if c.type_params.is_empty() => {
                 let cases = self.sealed_cases(&d.info.rust);
                 let vs: Vec<proc_macro2::Ident> = cases.iter().map(|(v, _)| ident(v, span)).collect();
                 let names: Vec<String> = cases.iter().map(|(v, _)| v.clone()).collect();
@@ -282,7 +283,17 @@ impl Gen<'_, '_> {
         if params.iter().any(|p| p.property.is_none() || p.param.ty.is_none()) {
             return quote!();
         }
-        if params.iter().any(|p| custom_serializer(&p.param)) {
+        // ((stage 20) or a default value — its constructor function takes the others — or a type a route's argument
+        // can't be, other than a class of the crate's (its NavType the typeMap's): a map, a set, an enum class)
+        let argument = |me: &Self, t: &Type| {
+            me.route_argument_type(t)
+                || t.simple_name().and_then(|n| me.user_class(&n).cloned()).is_some_and(|u| u.shape != Shape::Enum)
+        };
+        if params.iter().any(|p| {
+            custom_serializer(&p.param)
+                || p.param.default.is_some()
+                || !p.param.ty.as_ref().is_some_and(|t| argument(self, t))
+        }) {
             let (_, value) = self.route_derives(span);
             return quote_spanned!(span=> #[derive(#value)]);
         }
@@ -310,6 +321,31 @@ impl Gen<'_, '_> {
                 (quote_spanned!(span=> #u::__KotlinRoute), quote_spanned!(span=> #u::__KotlinRouteValue))
             }
             None => (quote_spanned!(span=> Route), quote_spanned!(span=> RouteValue)),
+        }
+    }
+
+    /// (stage 20) Whether a typed route's argument can be of type `t` (navigation's `RouteValue`s): a number,
+    /// `Boolean`, `Char`, `String`, `UUID`, a list or array of them, a nullable one.
+    pub(super) fn route_argument_type(&self, t: &Type) -> bool {
+        let TypeKind::Named(segs) = &t.kind else { return false };
+        let name = segs.iter().map(|s| s.name.name.as_str()).collect::<Vec<_>>().join(".");
+        if self.user_class(&name).is_some() {
+            return false;
+        }
+        let args: Vec<&Type> = segs
+            .iter()
+            .flat_map(|s| &s.args)
+            .filter_map(|a| match a {
+                TypeArg::Type { ty, .. } => Some(ty),
+                TypeArg::Star(_) => None,
+            })
+            .collect();
+        match (name.as_str(), args.as_slice()) {
+            ("Int" | "Long" | "Short" | "Byte" | "Float" | "Double" | "Boolean" | "Char" | "String" | "UUID", []) => {
+                true
+            }
+            ("List" | "Array", [a]) => self.route_argument_type(a),
+            _ => false,
         }
     }
 
@@ -351,82 +387,6 @@ impl Gen<'_, '_> {
                     #rt::serializer::<Self>()
                 }
             }
-        }
-    }
-
-    /// (stage 20 K1) kompoz-json's `#[derive(Serializable)]` of a data class [`Self::json_derivable`] (none: another
-    /// class, or Rust outside the umbrella crate), its `@SerialName` the type's: the umbrella's
-    /// `__KotlinSerializable`, the derive with the `json` feature, nothing without it (its attributes taken).
-    pub(super) fn json_derive(&self, c: &Class, span: Span) -> TokenStream {
-        let Some(umbrella) = self.cx.paths.umbrella.as_ref().filter(|_| self.json_derivable(c)) else {
-            return quote!();
-        };
-        let umbrella = respan(umbrella.clone(), span);
-        let named = serial_name(&c.annotations).map(|n| quote_spanned!(span=> #[serial_name(#n)]));
-        quote_spanned!(span=> #[derive(#umbrella::__KotlinSerializable)] #named)
-    }
-
-    /// (stage 20 K1) Whether a `@Serializable` data class is kompoz-json's typed JSON too, `#[derive(Serializable)]`
-    /// (Ktor's `response.body<Release>()`, `setBody(value)`, `Json.encodeToString(value)`): one whose value is its
-    /// constructor's `val`s alone (no `var` — a shared cell —, no stored property of its body, no base class), each
-    /// of a type kompoz-json writes — a number, `Boolean`, `Char`, `String`, a list of them, another such class, one
-    /// of them nullable —, none with a serializer of its own (`@Serializable(with = …)`). Another class keeps what
-    /// `@Serializable` gives it otherwise (a route, `Saveable`): rustc names what `body<T>()` lacks.
-    pub(super) fn json_derivable(&self, c: &Class) -> bool {
-        self.json_class(c, &mut Vec::new())
-    }
-
-    fn json_class(&self, c: &Class, seen: &mut Vec<String>) -> bool {
-        if !c.annotations.iter().any(|a| a.name.last().name == "Serializable")
-            || !c.is_data()
-            || !c.type_params.is_empty()
-            || c.supers.iter().any(|s| s.constructor_args.is_some() || s.delegate.is_some())
-            || seen.contains(&c.name.name)
-        {
-            return false;
-        }
-        let stored = c.body.members.iter().any(|m| match m {
-            Member::Decl(Decl::Property(p)) => !(p.getter.is_some() && matches!(p.init, PropertyInit::None)),
-            _ => false,
-        });
-        if stored {
-            return false;
-        }
-        seen.push(c.name.name.clone());
-        let ok = c.primary_constructor.iter().flat_map(|p| &p.params).all(|p| {
-            p.property == Some(Mutability::Val)
-                && !super::custom_serializer(&p.param)
-                && p.param.ty.as_ref().is_some_and(|t| self.json_type(t, seen))
-        });
-        seen.pop();
-        ok
-    }
-
-    /// A type kompoz-json writes, of [`Self::json_derivable`]'s.
-    fn json_type(&self, t: &Type, seen: &mut Vec<String>) -> bool {
-        let TypeKind::Named(segs) = &t.kind else { return false };
-        if !t.annotations.is_empty() {
-            return false;
-        }
-        let name = segs.iter().map(|s| s.name.name.as_str()).collect::<Vec<_>>().join(".");
-        let args: Vec<&Type> = segs
-            .iter()
-            .flat_map(|s| &s.args)
-            .filter_map(|a| match a {
-                TypeArg::Type { ty, .. } => Some(ty),
-                TypeArg::Star(_) => None,
-            })
-            .collect();
-        let user = self.classes.decls.iter().find(|d| d.info.kotlin == name);
-        match (name.as_str(), args.as_slice(), user) {
-            (_, _, Some(d)) => match &d.ast {
-                ClassAst::Class(c) => args.is_empty() && self.json_class(c, seen),
-                ClassAst::Object(_) => false,
-            },
-            ("Int" | "Long" | "Short" | "Byte" | "Float" | "Double" | "Boolean" | "Char" | "String", [], _) => true,
-            ("IntArray" | "LongArray" | "ByteArray", [], _) => true,
-            ("List" | "Collection" | "Iterable" | "Array", [a], _) => self.json_type(a, seen),
-            _ => false,
         }
     }
 }

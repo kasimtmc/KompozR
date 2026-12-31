@@ -1599,16 +1599,26 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   (`#[derive(Serializable)]`, `Json.encodeToString(value)`, `Json.decodeFromString<T>(text)`: the
   [typed JSON reference](reference/en/json-serialization.md)). Not there: `SerializersModule` (contextual
   serializers, open polymorphism: a sealed enum is the polymorphism, `#[default_deserializer]` its default),
-  `JsonTransformingSerializer`, `JsonContentPolymorphicSerializer`, other formats than JSON, tuples. The Kotlin
-  syntax's `@Serializable` classes are savedstate's (`Saveable`): `Json.encodeToString(value)` of one isn't translated
-  to the typed path. `Json { … }` has `prettyPrint`, `prettyPrintIndent`, `allowSpecialFloatingPointValues`,
+  `JsonTransformingSerializer`, `JsonContentPolymorphicSerializer`, other formats than JSON, tuples. `Json { … }` has `prettyPrint`, `prettyPrintIndent`, `allowSpecialFloatingPointValues`,
   `encodeDefaults`, `explicitNulls`, `ignoreUnknownKeys`, `classDiscriminator`, `coerceInputValues`,
   `useAlternativeNames` and `decodeEnumsCaseInsensitive`; `isLenient`, `allowComments`, `allowTrailingComma`,
   `allowStructuredMapKeys`, `useArrayPolymorphism`, `classDiscriminatorMode` and the naming strategies (a type's
   `#[serial_names]` instead) aren't, nor `JsonUnquotedLiteral` and the streams' `decodeFromStream` /
   `encodeToStream`.
-- A `@Serializable` value's float is written as serde_json writes it (`1e+16`, `0.1`), an element's made from a
-  `Double` as Kotlin writes it (`1.0E16`); a `NaN` is refused (serde_json writes `null`).
+- The Kotlin syntax's `@Serializable` classes are the typed JSON's (guide part 14), but not one with: a property of
+  its body with a backing field (kotlinx writes it; a `@Transient` one is fine), a base class with state (`sealed
+  class Msg(val id: Int)`, an `init` block), type parameters (`Page<T>`), a property of its own serializer
+  (`@Serializable(with = …)`) or `@Contextual`; nor an open or abstract class (open polymorphism needs a
+  `SerializersModule`, which kompoz-json lacks: a module in `Json { serializersModule = … }`, its subclasses'
+  serializers by serial name and Rust type, and a `Serializable` of a Kotlin interface's or open class's shared
+  object that looks its class up there), nor a sealed class's case that is itself sealed. `X.serializer()` is
+  savedstate's `Saver`: `Json.encodeToString(X.serializer(), x)` and `ListSerializer(…)` aren't the typed path (the
+  reified `Json.encodeToString(x)` is). A default value is read without the constructor's other parameters (`val b:
+  Int = a * 2` doesn't build).
+- A Rust type's float is written as serde_json writes it (`1e+16`, `0.1`), a Kotlin-syntax class's
+  (`#[kotlin_floats]`) and an element's made from a `Double` as Kotlin writes it (`1.0E16`); a list of floats encoded
+  as it is (`Json.encodeToString(listOf(1e16))`) is serde_json's text. A `NaN` is refused (serde_json writes
+  `null`).
 - Reading is strict RFC 8259 always. A document may nest 512 arrays and objects deep; a deeper one is refused (a
   `SerializationException`), where kotlinx goes on until the stack runs out. A key twice in an object keeps its
   first place and its last value, as kotlinx's map does.

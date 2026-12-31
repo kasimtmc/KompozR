@@ -17,17 +17,12 @@
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[derive(
-    :: core :: clone :: Clone,
-    :: core :: cmp :: PartialEq,
-    :: kompoz :: __KotlinRoute,
-    :: kompoz :: runtime :: Saveable,
-    :: kompoz :: __KotlinSerializable,
+    :: core :: clone :: Clone, :: core :: cmp :: PartialEq, :: kompoz :: __KotlinRoute, :: kompoz :: runtime :: Saveable,
 )]
 pub struct Detail {
     pub id: i32,
     # [route (default = :: core :: option :: Option :: None)]
     # [saveable (default = :: core :: option :: Option :: None)]
-    #[default_value(::core::option::Option::None)]
     pub tab: ::core::option::Option<::std::string::String>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -134,6 +129,7 @@ impl ::core::fmt::Debug for Detail {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("com.example.navigation.compose.samples.Detail")] # [kotlin_floats] struct __KzDetailJson { # [serial_name ("id")] __kz_0 : i32 , # [serial_name ("tab")] # [default_value (:: core :: option :: Option :: None)] __kz_1 : :: core :: option :: Option < :: std :: string :: String > } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for Detail { const IS_NULLABLE : bool = < __KzDetailJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzDetailJson { __kz_0 : self . id () , __kz_1 : self . tab () } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzDetailJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (Detail :: __kz_new (__kz_v . __kz_0 , __kz_v . __kz_1)) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzDetailJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[doc(hidden)]
@@ -227,6 +223,7 @@ impl ::core::fmt::Debug for Start {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("com.example.navigation.compose.samples.Start")] # [kotlin_floats] struct __KzStartJson { } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for Start { const IS_NULLABLE : bool = < __KzStartJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzStartJson { } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzStartJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (Start :: __kz_object ()) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzStartJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable(types(Detail(rd)))]
 pub fn Navigator(nav: NavController) {
@@ -450,6 +447,7 @@ impl ::core::fmt::Debug for Shell {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("com.example.navigation.compose.samples.Shell")] # [kotlin_floats] struct __KzShellJson { } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for Shell { const IS_NULLABLE : bool = < __KzShellJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzShellJson { } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzShellJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (Shell :: __kz_object ()) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzShellJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[doc(hidden)]
@@ -543,14 +541,11 @@ impl ::core::fmt::Debug for AccountGraph {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("com.example.navigation.compose.samples.AccountGraph")] # [kotlin_floats] struct __KzAccountGraphJson { } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for AccountGraph { const IS_NULLABLE : bool = < __KzAccountGraphJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzAccountGraphJson { } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzAccountGraphJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (AccountGraph :: __kz_object ()) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzAccountGraphJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[derive(
-    :: core :: clone :: Clone,
-    :: core :: cmp :: PartialEq,
-    :: kompoz :: __KotlinRoute,
-    :: kompoz :: runtime :: Saveable,
-    :: kompoz :: __KotlinSerializable,
+    :: core :: clone :: Clone, :: core :: cmp :: PartialEq, :: kompoz :: __KotlinRoute, :: kompoz :: runtime :: Saveable,
 )]
 pub struct Member {
     pub n: i32,
@@ -641,6 +636,7 @@ impl ::core::fmt::Debug for Member {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("com.example.navigation.compose.samples.Member")] # [kotlin_floats] struct __KzMemberJson { # [serial_name ("n")] __kz_0 : i32 } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for Member { const IS_NULLABLE : bool = < __KzMemberJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzMemberJson { __kz_0 : self . n () } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzMemberJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (Member :: __kz_new (__kz_v . __kz_0)) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzMemberJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable(types(Member(r)))]
 pub fn AppShellForms(nav: NavController) {
@@ -882,6 +878,7 @@ impl ::core::fmt::Debug for Profile {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("com.example.navigation.compose.samples.Profile")] # [kotlin_floats] struct __KzProfileJson { } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for Profile { const IS_NULLABLE : bool = < __KzProfileJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzProfileJson { } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzProfileJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (Profile :: __kz_object ()) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzProfileJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[doc(hidden)]
@@ -984,6 +981,7 @@ impl ::core::fmt::Debug for Scrollable {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("com.example.navigation.compose.samples.Scrollable")] # [kotlin_floats] struct __KzScrollableJson { } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for Scrollable { const IS_NULLABLE : bool = < __KzScrollableJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzScrollableJson { } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzScrollableJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (Scrollable :: __kz_object ()) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzScrollableJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[doc(hidden)]
@@ -1086,21 +1084,16 @@ impl ::core::fmt::Debug for Dialog {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("com.example.navigation.compose.samples.Dialog")] # [kotlin_floats] struct __KzDialogJson { } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for Dialog { const IS_NULLABLE : bool = < __KzDialogJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzDialogJson { } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzDialogJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (Dialog :: __kz_object ()) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzDialogJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[derive(
-    :: core :: clone :: Clone,
-    :: core :: cmp :: PartialEq,
-    :: kompoz :: __KotlinRoute,
-    :: kompoz :: runtime :: Saveable,
-    :: kompoz :: __KotlinSerializable,
+    :: core :: clone :: Clone, :: core :: cmp :: PartialEq, :: kompoz :: __KotlinRoute, :: kompoz :: runtime :: Saveable,
 )]
 pub struct Dashboard {
     # [route (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("no value given")))]
     # [saveable (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("no value given")))]
     #[saveable(name = "userId")]
-    #[default_value(::core::option::Option::Some(::std::string::String::from("no value given")))]
-    #[serial_name("userId")]
     pub user_id: ::core::option::Option<::std::string::String>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -1199,6 +1192,7 @@ impl ::core::fmt::Debug for Dashboard {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("com.example.navigation.compose.samples.Dashboard")] # [kotlin_floats] struct __KzDashboardJson { # [serial_name ("userId")] # [default_value (:: core :: option :: Option :: Some (:: std :: string :: String :: from ("no value given")))] __kz_0 : :: core :: option :: Option < :: std :: string :: String > } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for Dashboard { const IS_NULLABLE : bool = < __KzDashboardJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzDashboardJson { __kz_0 : self . user_id () } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzDashboardJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (Dashboard :: __kz_new (__kz_v . __kz_0)) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzDashboardJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[doc(hidden)]
@@ -1385,21 +1379,16 @@ impl ::core::fmt::Debug for Nested {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("com.example.navigation.compose.samples.Nested")] # [kotlin_floats] struct __KzNestedJson { } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for Nested { const IS_NULLABLE : bool = < __KzNestedJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzNestedJson { } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzNestedJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (Nested :: __kz_object ()) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzNestedJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[derive(
-    :: core :: clone :: Clone,
-    :: core :: cmp :: PartialEq,
-    :: kompoz :: __KotlinRoute,
-    :: kompoz :: runtime :: Saveable,
-    :: kompoz :: __KotlinSerializable,
+    :: core :: clone :: Clone, :: core :: cmp :: PartialEq, :: kompoz :: __KotlinRoute, :: kompoz :: runtime :: Saveable,
 )]
 pub struct NestedWithArg {
     # [route (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("default nested arg")))]
     # [saveable (default = :: core :: option :: Option :: Some (:: std :: string :: String :: from ("default nested arg")))]
     #[saveable(name = "userId")]
-    #[default_value(::core::option::Option::Some(::std::string::String::from("default nested arg")))]
-    #[serial_name("userId")]
     pub user_id: ::core::option::Option<::std::string::String>,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -1496,6 +1485,7 @@ impl ::core::fmt::Debug for NestedWithArg {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("com.example.navigation.compose.samples.NestedWithArg")] # [kotlin_floats] struct __KzNestedWithArgJson { # [serial_name ("userId")] # [default_value (:: core :: option :: Option :: Some (:: std :: string :: String :: from ("default nested arg")))] __kz_0 : :: core :: option :: Option < :: std :: string :: String > } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for NestedWithArg { const IS_NULLABLE : bool = < __KzNestedWithArgJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzNestedWithArgJson { __kz_0 : self . user_id () } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzNestedWithArgJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (NestedWithArg :: __kz_new (__kz_v . __kz_0)) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzNestedWithArgJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable(types(Dashboard(d)))]
 pub fn BasicNav() {
@@ -2218,7 +2208,9 @@ impl ::kompoz::runtime::Saveable for User {
     #[allow(unused_variables, clippy::question_mark)]
     fn restore(__kz_saved: &::kompoz::runtime::SavedValue) -> ::core::option::Option<Self> {
         let __kz_map = __kz_saved.as_map()?;
-        ::core::option::Option::Some(User(<WrappedUUID as ::kompoz::runtime::Saveable>::restore(__kz_map.get("id")?)?))
+        ::core::option::Option::Some(User::__kz_new(<WrappedUUID as ::kompoz::runtime::Saveable>::restore(
+            __kz_map.get("id")?,
+        )?))
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -2349,7 +2341,7 @@ impl ::kompoz::runtime::Saveable for WrappedUUID {
     #[allow(unused_variables, clippy::question_mark)]
     fn restore(__kz_saved: &::kompoz::runtime::SavedValue) -> ::core::option::Option<Self> {
         let __kz_map = __kz_saved.as_map()?;
-        ::core::option::Option::Some(WrappedUUID(
+        ::core::option::Option::Some(WrappedUUID::__kz_new(
             ::kompoz::runtime::IntoSaver::<UUID>::into_saver(<KSerializer<UUID> as ::core::convert::From<
                 UUIDSerializer,
             >>::from(UUIDSerializer::__kz_object()))

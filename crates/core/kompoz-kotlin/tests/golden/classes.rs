@@ -521,7 +521,10 @@ impl ::core::fmt::Debug for LedgerCompanion {
     :: core :: cmp :: PartialOrd,
     :: core :: cmp :: Ord,
     :: core :: fmt :: Debug,
+    :: kompoz :: __KotlinSerializable,
 )]
+#[serial_name("Rack")]
+#[allow(non_camel_case_types)]
 pub enum Rack {
     Top,
     Bottom,
@@ -609,7 +612,10 @@ impl ::kompoz::runtime::Saveable for Rack {
     :: core :: cmp :: PartialOrd,
     :: core :: cmp :: Ord,
     :: core :: fmt :: Debug,
+    :: kompoz :: __KotlinSerializable,
 )]
+#[serial_name("Tier")]
+#[allow(non_camel_case_types)]
 pub enum Tier {
     FREE,
     PAID,
@@ -946,7 +952,10 @@ impl ::core::fmt::Debug for CatalogEntry {
     :: core :: cmp :: PartialOrd,
     :: core :: cmp :: Ord,
     :: core :: fmt :: Debug,
+    :: kompoz :: __KotlinSerializable,
 )]
+#[serial_name("Catalog.Kind")]
+#[allow(non_camel_case_types)]
 pub enum CatalogKind {
     BOOK,
     FILM,

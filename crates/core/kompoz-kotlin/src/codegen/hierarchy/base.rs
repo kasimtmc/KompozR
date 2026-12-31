@@ -13,6 +13,18 @@ impl Gen<'_, '_> {
         place: Place,
         span: Span,
     ) -> Option<(TokenStream, TokenStream)> {
+        let (field, empty) = self.super_parts(d, place, span)?;
+        Some((field, quote_spanned!(span=> __kz_super: #empty)))
+    }
+
+    /// The field of the base class's part a class holds and the value it is made empty with (see
+    /// [`Self::super_field`]).
+    pub(crate) fn super_parts(
+        &mut self,
+        d: &ClassDecl,
+        place: Place,
+        span: Span,
+    ) -> Option<(TokenStream, TokenStream)> {
         let s = self.superclass(d)?;
         let kt = self.kt(span);
         match &s.kind {
@@ -31,12 +43,12 @@ impl Gen<'_, '_> {
                 Some(if place == Place::Data {
                     (
                         quote_spanned!(span=> #[doc(hidden)] pub __kz_super: ::std::rc::Rc<#base #g>),
-                        quote_spanned!(span=> __kz_super: ::std::rc::Rc::new(#base::__kz_empty())),
+                        quote_spanned!(span=> ::std::rc::Rc::new(#base::__kz_empty())),
                     )
                 } else {
                     (
                         quote_spanned!(span=> #[doc(hidden)] pub __kz_super: #base #g),
-                        quote_spanned!(span=> __kz_super: #base::__kz_empty()),
+                        quote_spanned!(span=> #base::__kz_empty()),
                     )
                 })
             }
@@ -46,12 +58,12 @@ impl Gen<'_, '_> {
                 Some(if place == Place::Data {
                     (
                         quote_spanned!(span=> #[doc(hidden)] pub __kz_super: ::std::rc::Rc<#kt::KtVal<#st>>),
-                        quote_spanned!(span=> __kz_super: ::std::rc::Rc::new(#kt::KtVal::new())),
+                        quote_spanned!(span=> ::std::rc::Rc::new(#kt::KtVal::new())),
                     )
                 } else {
                     (
                         quote_spanned!(span=> #[doc(hidden)] pub __kz_super: #kt::KtVal<#st>),
-                        quote_spanned!(span=> __kz_super: #kt::KtVal::new()),
+                        quote_spanned!(span=> #kt::KtVal::new()),
                     )
                 })
             }

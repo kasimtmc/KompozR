@@ -78,8 +78,8 @@ doc	serial	JsonEncoder	encode	`value`'s element (kotlinx's `encodeSerializableVa
 param	value	's element (kotlinx's `encodeSerializableValue`)
 doc	format	JsonBuilder	encode_defaults	Whether a `@Serializable` value's property equal to its default value (`#[default_value]`) is written (kotlinx's `encodeDefaults`; false: it is left out, as kotlinx leaves it; `#[encode_default]` on the property overrides it).
 doc	format	JsonConfiguration	encode_defaults	Kotlin's `encodeDefaults`.
-doc	serial	JsonEncoder	encode_double	A `Double`'s element: its shortest text (`1`, `1e20`); `NaN` and the infinities where the format allows them (`allowSpecialFloatingPointValues`), an error otherwise.
-doc	serial	JsonEncoder	encode_float	A `Float`'s element: its own shortest text (`0.1`, not the `Double`'s `0.10000000149011612`).
+doc	serial	JsonEncoder	encode_double	A `Double`'s element: its shortest text (`1`, `1e20`; inside a `#[kotlin_floats]` type's value as Kotlin writes it, `1.0E20`); `NaN` and the infinities where the format allows them (`allowSpecialFloatingPointValues`), an error otherwise.
+doc	serial	JsonEncoder	encode_float	A `Float`'s element: its own shortest text (`0.1`, not the `Double`'s `0.10000000149011612`; inside a `#[kotlin_floats]` type's value as Kotlin writes it, `1.0E10`).
 doc	serial	Json	encode_to_json_element	`value` as an element (kotlinx's `Json.encodeToJsonElement(value)`).\n\n**Panics**\n\nAs `encodeToString`.
 param	value	as an element (kotlinx's `Json.encodeToJsonElement(value)`)
 doc	format	Json	encode_element_to_string	An element written as JSON (kotlinx's reified `encodeToString(element)`; the same as `encodeToString` of it).\n\n**Panics**\n\nAs `encodeToStringWith`.
@@ -134,6 +134,7 @@ doc	element	JsonElement	json_null	It as JSON's null (kotlinx's `jsonNull`).\n\n*
 doc	element	JsonElement	json_object	It as an object (kotlinx's `jsonObject`).\n\n**Panics**\n\n`IllegalArgumentException` where it isn't one (kotlinx's: "Element class … is not a JsonObject").
 doc	element	JsonElement	json_primitive	It as a primitive (kotlinx's `jsonPrimitive`: a string, a number, a boolean or null).\n\n**Panics**\n\n`IllegalArgumentException` where it is an object or an array.
 doc	element	JsonObject	keys	Its keys, in order (Kotlin's `keys`).
+doc	serial::derive		kotlin_floats	A `#[kotlin_floats]` type's value written by `f`: its floats as Kotlin writes them (`1.0E16`), the encoder's way back after it.
 doc	element	JsonArray	len	How many elements it has.
 doc	element	JsonObject	len	How many members it has.
 doc	mutable	MutableJsonObject	len	How many members it has.

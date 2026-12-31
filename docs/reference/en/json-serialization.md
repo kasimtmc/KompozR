@@ -100,6 +100,7 @@ KompozR's own, where kotlinx has a module's setting or a strategy instead:
 | `#[serial_names("snake_case")]` on a type | `@SerialName` on each, `JsonNamingStrategy` | the variants' (an enum's) or fields' (a struct's) serial names made from their Rust names: `lowercase`, `UPPERCASE`, `PascalCase`, `camelCase`, `snake_case`, `SCREAMING_SNAKE_CASE`, `kebab-case`, `SCREAMING-KEBAB-CASE` (serde's rules); `#[serial_name]` overrides it |
 | `#[default_deserializer]` on a variant | a module's `polymorphicDefaultDeserializer` | what an unknown subclass, a missing discriminator or an unknown entry reads as; its unknown keys are skipped |
 | `#[sealed]` on an enum of unit variants | — | a sealed class of objects (`{"type":"ack"}`), not an enum class |
+| `#[kotlin_floats]` on a type | — | its value's floats written as Kotlin writes them (`1.0E16`, `1.0E-5`), as kotlinx on the JVM does: what the Kotlin syntax's classes have |
 
 A field with a default value is `PartialEq` (it is compared with its default, as kotlinx's generated code does); a
 generic parameter is bound by `Serializable`.
@@ -179,5 +180,5 @@ its object, an unknown key at its value. One read from an element has no place i
   `JsonContentPolymorphicSerializer`, the streams' `encodeToStream` / `decodeFromStream`.
 - Other formats (CBOR, ProtoBuf, Properties): a `Serializable` type is JSON's.
 - Tuples and tuple structs of more than one field.
-- The Kotlin syntax's `@Serializable` classes are still savedstate's (`Saveable`): `Json.encodeToString(value)` of
-  one isn't translated to this yet.
+- Of the Kotlin syntax's `@Serializable` classes (written as kotlinx writes them: the guide's part 14), the ones the
+  [known limits](../../limits.md#json) name.

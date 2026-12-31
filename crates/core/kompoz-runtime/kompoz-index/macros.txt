@@ -76,10 +76,12 @@ kompoz-runtime/macros lambdas KeywordNamed 2/1:move:F1 crates/core/kompoz-runtim
 * super KtList - KtIterable
 * super KtListOfLists - KtIterable
 * super KtListOfNullable - KtIterable
+* super KtMap - Saveable
 * super KtMapExt - KtMapLike
 * super KtMutableDelegate - KtDelegate
 * super KtMutableList - KtIterable
 * super KtObject - KtClassOf
+* super KtSet - Saveable
 * super KtSetExt - KtIterable
 * super KtShared - Saveable
 * super KtStep - KtRangeBound

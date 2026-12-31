@@ -36,6 +36,8 @@ impl Gen<'_, '_> {
         // ((stage 16) the cases of other type arguments, `Many<T> : Outcome<List<T>>`, `Extra<T, U> : Outcome<T>`: held
         // as the sealed class's shared objects (`Rc<dyn OutcomeOpen<X>>`), `is`/`as` their class by a downcast)
         let mut dyn_cases: Vec<String> = Vec::new();
+        // ((stage 20) kompoz-json's typed JSON: a `@Serializable` one's, each case under its serial name)
+        let (json, mut json_cases) = self.json_enum_attrs(d, span).unwrap_or_default();
         for ((v, case), m) in cases.iter().zip(&maps) {
             let vi = ident(v, span);
             let Some(m) = m else {
@@ -131,7 +133,8 @@ impl Gen<'_, '_> {
                 let decl = if decl.is_empty() { quote!() } else { quote_spanned!(span=> <#(#decl),*>) };
                 (decl, quote_spanned!(span=> #name<#(#target),*>))
             };
-            variants.push(quote_spanned!(span=> #vi(#ci)));
+            let named = json_cases.remove(v);
+            variants.push(quote_spanned!(span=> #named #vi(#ci)));
             writes.push(quote_spanned!(span=> #name::#vi(v) => #kt::KtToString::kt_write(v, __kz_out)));
             impls.push(quote_spanned! {span=>
                 #allow
@@ -375,6 +378,7 @@ impl Gen<'_, '_> {
         quote_spanned! {span=>
             #allow
             #derive
+            #json
             #vis enum #name #g_use { #(#variants),* }
             #eq
             #(#impls)*

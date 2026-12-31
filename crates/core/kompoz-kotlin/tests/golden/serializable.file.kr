@@ -1,0 +1,52 @@
+package golden
+
+import kotlinx.serialization.*
+import kotlinx.serialization.json.*
+
+@Serializable
+enum class Status { ACTIVE, @SerialName("on_hold") ON_HOLD }
+
+@Serializable
+data class User(
+    val id: Long,
+    val name: String,
+    @SerialName("e_mail") val email: String? = null,
+    val tags: List<String> = emptyList(),
+    val status: Status = Status.ACTIVE,
+    @Transient val cached: Int = 0,
+    var visits: Int = 0,
+)
+
+@Serializable
+sealed class Shape {
+    @Serializable @SerialName("circle") data class Circle(val radius: Double) : Shape()
+    @Serializable data class Rect(val w: Int, val h: Int) : Shape()
+    @Serializable data object Empty : Shape()
+}
+
+@Serializable
+data class Box(val shapes: List<Shape>, val scores: Map<String, Int> = emptyMap())
+
+val lenient = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+fun encodeUser(u: User): String = Json.encodeToString(u)
+fun decodeUser(s: String): User = Json.decodeFromString<User>(s)
+fun encodeBox(b: Box): String = lenient.encodeToString(b)
+fun decodeBox(s: String): Box = lenient.decodeFromString<Box>(s)
+
+@Serializable
+class Account(val owner: String, var balance: Long = 0)
+
+@Serializable
+enum class Tier(val price: Int) { FREE(0), @SerialName("paid") PAID(5) }
+
+@Serializable
+sealed interface Event {
+    @Serializable data class Click(val x: Int) : Event
+    @Serializable object Close : Event
+}
+
+@Serializable @JsonClassDiscriminator("kind")
+sealed class Msg(val id: Int)
+
+@Serializable data class Note(val text: String) : Msg(1)
