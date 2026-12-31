@@ -1227,6 +1227,8 @@ pub struct GstEngine {
     audio_only: bool,
     audio_sink: Option<String>,
     mode: ExtensionRendererMode,
+    /// (stage 21) What KompozR's own engine plays with (the sound files GStreamer doesn't read: [`own_sound_file`]).
+    config: EngineConfig,
 }
 
 impl GstEngine {
@@ -1234,15 +1236,50 @@ impl GstEngine {
     /// desktop's, `autoaudiosink`'s choice) — what a test without a sound device plays through (`fakeaudiosink`) —,
     /// without their picture when `audio_only`.
     pub fn new(audio_only: bool, audio_sink: Option<&str>) -> GstEngine {
-        GstEngine { audio_only, audio_sink: audio_sink.map(str::to_string), mode: ExtensionRendererMode::ON }
+        GstEngine {
+            audio_only,
+            audio_sink: audio_sink.map(str::to_string),
+            mode: ExtensionRendererMode::ON,
+            config: EngineConfig { audio_only, ..EngineConfig::default() },
+        }
+    }
+
+    /// (stage 21) The engine of `config` (its picture or not, its mode; what KompozR's own engine plays with).
+    pub fn with_config(mut self, config: &EngineConfig) -> GstEngine {
+        self.config = *config;
+        self.audio_only = config.audio_only;
+        self.mode = config.extension_renderer_mode;
+        self
     }
 
     /// (stage 18) Whether its sessions decode video with KompozR's decoders (AV1, VP9, VP8, Theora): where GStreamer
     /// has none for the stream (ON, the default), before GStreamer's (PREFER), or never (OFF).
     pub fn with_mode(mut self, mode: ExtensionRendererMode) -> GstEngine {
         self.mode = mode;
+        self.config.extension_renderer_mode = mode;
         self
     }
+}
+
+/// (stage 21) Whether `uri` is a sound file of a container KompozR's own engine plays and GStreamer mostly doesn't
+/// read (or reads only with plug-ins few machines have: AIFF, CAF, WavPack, Monkey's Audio, DSF, DSDIFF —
+/// [`sound_container`](kompoz_media_engine::software_video::demux::sound_container)): a local file by its first
+/// bytes, a URL by its extension.
+fn own_sound_file(uri: &str) -> bool {
+    let head = match kompoz_media_engine::http::local_path(uri) {
+        Some(path) => {
+            use std::io::Read;
+            let mut head = [0u8; 16];
+            let n = std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+            head[..n].to_vec()
+        }
+        None if uri.starts_with("http://") || uri.starts_with("https://") => Vec::new(),
+        None => return false,
+    };
+    let path = uri.split(['?', '#']).next().unwrap_or(uri);
+    let extension = path.rsplit_once('.').map_or("", |(_, e)| e);
+    let extension = if extension.contains('/') { "" } else { extension };
+    kompoz_media_engine::software_video::demux::sound_container(&head, extension).is_some()
 }
 
 impl PlaybackEngine for GstEngine {
@@ -1261,6 +1298,14 @@ impl PlaybackEngine for GstEngine {
         };
         // (stage 17 V6a) A stored download plays from the device.
         let playable = kompoz_media_engine::downloads::playable_uri(uri);
+        // (stage 21) AIFF, CAF, WavPack, Monkey's Audio, DSD: KompozR's own engine, its sound on kompoz-audio's
+        // output (PulseAudio or PipeWire) — unless KompozR's decoders are left out (OFF)
+        if self.mode != ExtensionRendererMode::OFF && own_sound_file(&playable) {
+            media_log(|| format!("open {playable}: KompozR's own engine"));
+            return kompoz_media_engine::software_video::SoftwareEngine::new(&self.config)
+                .with_sound_output(crate::sound_output::opener())
+                .open(&playable, listener, headers);
+        }
         match open_session(lib, &playable, listener, headers, self.audio_only, self.audio_sink.as_deref(), self.mode) {
             Ok(session) => {
                 session.shared.read_manifest(playable);
@@ -1440,8 +1485,7 @@ pub fn install_media_engine() {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
                 as Rc<dyn PlaybackEngine>;
         }
-        Rc::new(GstEngine::new(config.audio_only, sink.as_deref()).with_mode(config.extension_renderer_mode))
-            as Rc<dyn PlaybackEngine>
+        Rc::new(GstEngine::new(config.audio_only, sink.as_deref()).with_config(config)) as Rc<dyn PlaybackEngine>
     })));
 }
 

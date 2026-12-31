@@ -1,0 +1,19 @@
+[package]
+name = "kompoz-dsd"
+description = "KompozR's own pure-Rust DSD to PCM conversion: DSD64 to DSD512 (of 44.1 and 48 kHz) decimated to 176.4 / 192 kHz or 88.2 / 96 kHz by a linear-phase multistage FIR filter (Kaiser-windowed, flat to 40 or 30 kHz, 120 dB down wherever anything would fold into what is kept)"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]

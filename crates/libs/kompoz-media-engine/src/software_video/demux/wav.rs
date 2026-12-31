@@ -21,6 +21,13 @@ pub(super) struct Wav {
 }
 
 impl Wav {
+    /// (stage 21) A reader of PCM — or of any bytes in frames of `frame` bytes at `rate` frames a second: DSDIFF's
+    /// bits, a byte of each channel a frame — from `data` to `end`, in pieces of about 20 ms (AIFF's, CAF's).
+    pub(super) fn pieces(data: u64, end: u64, frame: u64, rate: u32) -> Wav {
+        let piece = u64::from(rate / 50).max(1);
+        Wav { data, end: end.max(data), frame: frame.max(1), piece, rate, at: data, compressed: false }
+    }
+
     pub(super) fn open(source: &mut Source) -> Option<(Wav, Demuxed)> {
         let rf64 = source.read(0, 4) == b"RF64";
         let mut at = 12u64;

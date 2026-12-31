@@ -35,8 +35,16 @@ use kompoz_media_engine::software_video::sound::SoundCodec;
 use kompoz_video::container::ByteSource;
 
 /// Whether a file of these first bytes (a local file's; empty when unknown) and extension is one AVFoundation
-/// doesn't open and KompozR's own engine does: Matroska / WebM (EBML), Ogg, IVF.
+/// doesn't open and KompozR's own engine does: Matroska / WebM (EBML), Ogg, IVF; (stage 21) WavPack's, Monkey's
+/// Audio's, DSF and DSDIFF (AIFF and CAF are AVFoundation's own).
 pub(crate) fn foreign_container(head: &[u8], extension: &str) -> bool {
+    use kompoz_media_engine::software_video::demux::{Container, sound_container};
+    if matches!(
+        sound_container(head, extension),
+        Some(Container::WavPack | Container::Ape | Container::Dsf | Container::Dff)
+    ) {
+        return true;
+    }
     if head.len() >= 4 {
         return head.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) || head.starts_with(b"OggS") || head.starts_with(b"DKIF");
     }
@@ -229,6 +237,10 @@ mod tests {
         assert!(foreign_container(b"", "ogv"));
         assert!(!foreign_container(b"", "mp4"));
         assert!(!foreign_container(b"", "m3u8"));
+        // (stage 21)
+        assert!(foreign_container(b"wvpk\x20\0\0\0\x10\x04\0\0\0\0\0\0", ""));
+        assert!(foreign_container(b"ID3\x04\0\0\0\0\0\x10", "ape") && foreign_container(b"", "dsf"));
+        assert!(!foreign_container(b"FORM\0\0\0\0AIFFCOMM", "aiff") && !foreign_container(b"", "caf"));
     }
 
     #[test]

@@ -265,6 +265,16 @@ pub enum AudioFormat {
     Wav,
     /// AIFF and AIFF-C: an `ID3 ` chunk, its `NAME`, `AUTH`, `ANNO` and `(c) ` chunks.
     Aiff,
+    /// (stage 21) WavPack (`.wv`): APEv2 at its end (an ID3v1 after it).
+    WavPack,
+    /// (stage 21) Monkey's Audio (`.ape`): APEv2 at its end (an ID3v1 after it; an ID3v2 before it, read).
+    MonkeysAudio,
+    /// (stage 21) DSF: an ID3v2 tag at its end.
+    Dsf,
+    /// (stage 21) DSDIFF (`.dff`): an `ID3 ` chunk; its `DIIN` chunk's title and artist, read.
+    Dff,
+    /// (stage 21) Apple's Core Audio Format (`.caf`): its `info` chunk, read (not written).
+    Caf,
 }
 
 /// The kind of tag a raw tag is in.
@@ -287,6 +297,8 @@ pub enum TagFormat {
     RiffInfo,
     /// An AIFF text chunk (`NAME`, `AUTH`, `ANNO`, `(c) `).
     AiffText,
+    /// (stage 21) A CAF `info` chunk's string (its key as written: `title`, `track number`).
+    CafInfo,
 }
 
 /// A tag as the file has it: its kind, key, values as text (none for a binary one) and bytes (a frame's, an

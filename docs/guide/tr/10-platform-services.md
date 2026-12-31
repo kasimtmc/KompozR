@@ -3839,6 +3839,16 @@ başlıkları). Neleri çözdükleri, nasıl denetlendikleri ve lisansları:
 [yazılım ses çözücüleri](../../reference/tr/software-sound-decoders.md). Video çözücüleri gibi her biri ayrı bir
 kütüphanedir: `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`.
 
+(aşama 21) Bir müzik arşivinin kayıpsız ve DSD biçimlerinin de KompozR'ın kendi çözücüleri vardır, her biri ayrı bir
+kütüphane: ALAC (`media-codecs-alac`), WavPack (`media-codecs-wavpack`: kayıpsız ve hibrit bir dosyanın kayıplı
+kısmı), Monkey's Audio (`media-codecs-ape`: 3.95 ile 3.99 sürümleri) ve DSD (`media-codecs-dsd`: DSF ve DSDIFF,
+DSD64'ten DSD512'ye, 120 dB'lik doğrusal evreli Kaiser pencereli bir FIR ile 176,4 kHz'lik PCM'e —
+`set_pcm_rate(PcmRate::Standard)` ile 88,2 kHz'e — çevrilir). KompozR'ın ayırıcısı AIFF ve AIFF-C, CAF, `.wv`, `.ape`,
+`.dsf` ve `.dff` dosyalarını, MP4 ve Matroska'daki ALAC'ı okur; platformun motorunun çalamadığı her yerde KompozR'ın
+kendi motoru çalar (Linux'ta da, sesi PulseAudio ya da PipeWire'da). Kayıpsızlar ffmpeg'in ve `wvunpack`'in verdiği
+örnekleri bit bit verir. Her birinin neyi çözüp neyi dışarıda bıraktığı, süzgecin ölçüleri:
+[kayıpsız ve DSD ses](../../reference/tr/lossless-sound-decoders.md).
+
 KompozR'ın kendi motoru Matroska ve WebM, Ogg, MP4 ve QuickTime, FLAC, MP3 ve WAV dosyalarının sesini okur ve
 platformun ses çıkışında çalar — macOS'ta Core Audio, Windows'ta WASAPI, webde bir `AudioContext` —; görüntü, duyulan
 sese uyar (ExoPlayer'daki gibi). Oturumlarında öbür motorlardakiler vardır: tam atlamalar, ses düzeyi, perdesi korunan

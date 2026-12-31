@@ -76,6 +76,10 @@ library media-codecs-opus media-codecs-opus kompoz_media_codec_opus
 library media-codecs-vorbis media-codecs-vorbis kompoz_media_codec_vorbis
 library media-codecs-flac media-codecs-flac kompoz_media_codec_flac
 library media-codecs-mp3 media-codecs-mp3 kompoz_media_codec_mp3
+library media-codecs-alac media-codecs-alac kompoz_media_codec_alac
+library media-codecs-wavpack media-codecs-wavpack kompoz_media_codec_wavpack
+library media-codecs-ape media-codecs-ape kompoz_media_codec_ape
+library media-codecs-dsd media-codecs-dsd kompoz_media_codec_dsd
 library media-exoplayer media-exoplayer kompoz_media_exoplayer
 library media-streaming media-streaming kompoz_media_hls kompoz_media_dash kompoz_media_smoothstreaming
 library media-control media-control kompoz_media_control kompoz_media_session

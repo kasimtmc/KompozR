@@ -4,7 +4,10 @@ kompoz-kotlin-index 1.3
 crate	kompoz_media_codec
 item	ALL	ALL	Constant	video	VideoCodec		None	[VideoCodec; 4]	
 item	ALaw	ALaw	Variant	sound	PcmFormat		None	PcmFormat	
+item	Alac	Alac	Variant	sound	SoundCodec		None	SoundCodec	
+item	Ape	Ape	Variant	sound	SoundCodec		None	SoundCodec	
 item	Av1	Av1	Variant	video	VideoCodec		None	VideoCodec	
+item	Dsd	Dsd	Variant	sound	SoundCodec		None	SoundCodec	
 item	Flac	Flac	Variant	sound	SoundCodec		None	SoundCodec	
 item	Float	Float	Variant	sound	PcmFormat		None	PcmFormat	
 param	bits	bits	u8	none		0
@@ -25,6 +28,7 @@ item	Theora	Theora	Variant	video	VideoCodec		None	VideoCodec
 item	Vorbis	Vorbis	Variant	sound	SoundCodec		None	SoundCodec	
 item	Vp8	Vp8	Variant	video	VideoCodec		None	VideoCodec	
 item	Vp9	Vp9	Variant	video	VideoCodec		None	VideoCodec	
+item	WavPack	WavPack	Variant	sound	SoundCodec		None	SoundCodec	
 item	add	add	Function	registry			None	()	
 param	library	library	&'static CodecLibrary	none		0
 field	bitDepth	bit_depth	video	StreamLayout	u8

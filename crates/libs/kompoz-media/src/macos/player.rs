@@ -297,19 +297,22 @@ unsafe extern "C" {
 }
 
 /// (stage 18) Whether AudioToolbox has a decoder of `codec` (`kAudioFormatProperty_Decoders` of its format ID; no
-/// Vorbis decoder is Apple's), asked once per codec.
+/// Vorbis decoder is Apple's; (stage 21) ALAC is Apple's own, WavPack, Monkey's Audio and DSD no decoder of Apple's
+/// takes), asked once per codec.
 fn system_sound(codec: SoundCodec) -> bool {
-    static FOUND: std::sync::OnceLock<[bool; 5]> = std::sync::OnceLock::new();
+    static FOUND: std::sync::OnceLock<[bool; 6]> = std::sync::OnceLock::new();
     let index = match codec {
         SoundCodec::Opus => 0,
         SoundCodec::Vorbis => 1,
         SoundCodec::Flac => 2,
         SoundCodec::Mpeg { layer: 3 } => 3,
         SoundCodec::Mpeg { .. } => 4,
+        SoundCodec::Alac => 5,
         SoundCodec::Pcm(_) => return true,
+        SoundCodec::WavPack | SoundCodec::Ape | SoundCodec::Dsd => return false,
     };
     let found = FOUND.get_or_init(|| {
-        [*b"opus", *b"vorb", *b"flac", *b".mp3", *b".mp2"].map(|id| {
+        [*b"opus", *b"vorb", *b"flac", *b".mp3", *b".mp2", *b"alac"].map(|id| {
             let format = u32::from_be_bytes(id);
             let mut size = 0u32;
             // SAFETY: a query of the system's decoders of a format ID (a u32 specifier), the answer's size written.

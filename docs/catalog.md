@@ -59,6 +59,10 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`media-codecs-vorbis`](#media-codecs-vorbis) | 0.6.0 | `kompoz-media-codec-vorbis` | `kompoz::media_codec_vorbis` |  | `media` |
 | [`media-codecs-flac`](#media-codecs-flac) | 0.6.0 | `kompoz-media-codec-flac` | `kompoz::media_codec_flac` |  | `media` |
 | [`media-codecs-mp3`](#media-codecs-mp3) | 0.6.0 | `kompoz-media-codec-mp3` | `kompoz::media_codec_mp3` |  | `media` |
+| [`media-codecs-alac`](#media-codecs-alac) | 0.6.0 | `kompoz-media-codec-alac` | `kompoz::media_codec_alac` |  | `media` |
+| [`media-codecs-wavpack`](#media-codecs-wavpack) | 0.6.0 | `kompoz-media-codec-wavpack` | `kompoz::media_codec_wavpack` |  | `media` |
+| [`media-codecs-ape`](#media-codecs-ape) | 0.6.0 | `kompoz-media-codec-ape` | `kompoz::media_codec_ape` |  | `media` |
+| [`media-codecs-dsd`](#media-codecs-dsd) | 0.6.0 | `kompoz-media-codec-dsd` | `kompoz::media_codec_dsd` |  | `media` |
 | [`media-exoplayer`](#media-exoplayer) | 0.6.0 | `kompoz-media-exoplayer` | `kompoz::media_exoplayer` |  | `media` |
 | [`media-streaming`](#media-streaming) | 0.6.0 | `kompoz-media-hls`, `kompoz-media-dash`, `kompoz-media-smoothstreaming` | `kompoz::media_hls`, `kompoz::media_dash`, `kompoz::media_smoothstreaming` | `dev.kompozr.media.hls`, `dev.kompozr.media.dash`, `dev.kompozr.media.smoothstreaming` | `media`, `media-exoplayer` |
 | [`media-control`](#media-control) | 0.6.0 | `kompoz-media-control`, `kompoz-media-session` | `kompoz::media_control`, `kompoz::media_session` | `dev.kompozr.media.control`, `dev.kompozr.media.session` | `media` |
@@ -814,7 +818,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec
 
-*KompozR's media codecs' contract (stage 20, the media-codecs unit): the video and sound codecs KompozR decodes itself, the decoder a codec library gives the media engine, and the codec libraries a program links (kompoz-media-codec-av1, -vpx, -theora, -opus, -vorbis, -flac, -mp3: each adds its codecs by being linked)*
+*KompozR's media codecs' contract (stage 20, the media-codecs unit): the video and sound codecs KompozR decodes itself, the decoder a codec library gives the media engine, and the codec libraries a program links (kompoz-media-codec-av1, -vpx, -theora, -opus, -vorbis, -flac, -mp3, -alac, -wavpack, -ape, -dsd: each adds its codecs by being linked)*
 
 - Rust `kompoz::media_codec` · Kotlin `dev.kompozr.media.codec`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -857,7 +861,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 - **Turns on:** `media`
 - **Its extra features:**
-  - `media-codecs`: turns on `media-codecs-av1`, `media-codecs-vpx`, `media-codecs-theora`, `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`
+  - `media-codecs`: turns on `media-codecs-av1`, `media-codecs-vpx`, `media-codecs-theora`, `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`, `media-codecs-alac`, `media-codecs-wavpack`, `media-codecs-ape`, `media-codecs-dsd`
 
 #### kompoz-media-codec-av1
 
@@ -930,6 +934,50 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 *KompozR's MPEG audio Layers I, II and III (kompoz-mp3) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode MPEG audio themselves where the platform doesn't*
 
 - Rust `kompoz::media_codec_mp3`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `media-codecs-alac`
+
+- **Turns on:** `media`
+
+#### kompoz-media-codec-alac
+
+*KompozR's ALAC (kompoz-alac) as a codec library of the media engine (stage 21): linked into a program, its players decode Apple Lossless themselves where the platform doesn't (or reads no container of the file)*
+
+- Rust `kompoz::media_codec_alac`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `media-codecs-wavpack`
+
+- **Turns on:** `media`
+
+#### kompoz-media-codec-wavpack
+
+*KompozR's WavPack (kompoz-wavpack) as a codec library of the media engine (stage 21): linked into a program, its players decode WavPack themselves on every platform*
+
+- Rust `kompoz::media_codec_wavpack`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `media-codecs-ape`
+
+- **Turns on:** `media`
+
+#### kompoz-media-codec-ape
+
+*KompozR's Monkey's Audio (kompoz-ape) as a codec library of the media engine (stage 21): linked into a program, its players decode APE themselves on every platform*
+
+- Rust `kompoz::media_codec_ape`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `media-codecs-dsd`
+
+- **Turns on:** `media`
+
+#### kompoz-media-codec-dsd
+
+*KompozR's DSD to PCM conversion (kompoz-dsd) as a codec library of the media engine (stage 21): linked into a program, its players play DSF and DSDIFF themselves on every platform, as PCM of 176.4 / 192 kHz (or 88.2 / 96 kHz)*
+
+- Rust `kompoz::media_codec_dsd`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
 
 ### `media-exoplayer`
@@ -1414,10 +1462,13 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 KompozR's crates the core and the libraries build on, which an app doesn't name itself:
 
+- `kompoz-alac`: KompozR's own pure-Rust ALAC (Apple Lossless) decoder: 16, 20, 24 and 32 bits, 1 to 8 channels in WAVE's order, every element, predictor and escape the format has, bit-exact with ffmpeg's, from MP4's, CAF's and Matroska's magic cookies
+- `kompoz-ape`: KompozR's own pure-Rust Monkey's Audio (APE) decoder: file versions 3.95 to 3.99 (3950 to 3990, the one every Monkey's Audio since 3.99 writes), every compression level from fast to insane, 8, 16 and 24 bits, mono and stereo, each frame's CRC checked; bit-exact
 - `kompoz-api-index`: KompozR's per-library API index: the format of the index fragment each library ships (kompoz-index/), how the macros and the Kotlin front end find the fragments of the crates a crate depends on; and the versions each package declares (the core it works with), the tested version set and the compatibility matrix (`compat`); and the one model and parser of the files of KompozR other programs read: the umbrella's table of libraries (`libraries`), the crates of an app's build (`linked`), the prebuilt Android bridges' index (`bridges`), each with its format's version (`format`); and the readers KompozR's programs share: JSON (`json`), XML (`xml`), and with the `archives` feature PNG pictures (`png`; zip archives are kompoz-archive's, its `jar` deprecated)
 - `kompoz-av1`: KompozR's AV1 software decoder: a port of rav1d (itself a Rust port of dav1d) kept and maintained in KompozR, with a Rust API whose frames are planar YUV for the GPU
 - `kompoz-cpus`: KompozR's count of the cores a process may run on: all of them, and the fast ones of a big.LITTLE / hybrid CPU (Linux and Android sysfs, Apple's performance levels, Windows' efficiency classes), for the threads of work that waits on itself, such as a video decoder's
 - `kompoz-crypto`: KompozR's own cryptography, with no dependency: SHA-256 and SHA-512 (FIPS 180-4), Ed25519 (RFC 8032) with strict verification, and OpenBSD signify's key and signature formats, what an app's updater checks its releases with; SHA-1 and MD5 for the protocols that name them (the WebSocket handshake, HTTP Digest); with the `sign` feature, signing and key generation in constant time
+- `kompoz-dsd`: KompozR's own pure-Rust DSD to PCM conversion: DSD64 to DSD512 (of 44.1 and 48 kHz) decimated to 176.4 / 192 kHz or 88.2 / 96 kHz by a linear-phase multistage FIR filter (Kaiser-windowed, flat to 40 or 30 kHz, 120 dB down wherever anything would fold into what is kept)
 - `kompoz-flac`: KompozR's own pure-Rust FLAC decoder (RFC 9639): every subframe type, channel assignment, block size, sample rate and 4 to 32 bits per sample, bit-exact with libFLAC, plus the metadata of native, Ogg, Matroska and MP4 FLAC
 - `kompoz-kotlin`: KompozR's Kotlin front end: Kotlin's syntax read into a syntax tree and turned into the Rust that #[kompozable] takes (what kompoz! and kompoz_file! expand to)
 - `kompoz-mp3`: KompozR's own pure-Rust MPEG audio decoder: MPEG-1, MPEG-2 and MPEG-2.5 Layer I, II and III (MP3), with the Xing/LAME and VBRI headers' duration, seek table and gapless delays
@@ -1430,4 +1481,5 @@ KompozR's crates the core and the libraries build on, which an app doesn't name 
 - `kompoz-thread`: KompozR's decoders' threads: std's, and on the web's threaded module (wasm32 with shared memory) threads of workers the page started, behind the same API
 - `kompoz-vorbis`: KompozR's own Vorbis I audio decoder in safe Rust (written from the Vorbis I specification): the three headers, every codebook lookup type, floors 0 and 1, residues 0, 1 and 2, coupling, both block sizes and a fast inverse MDCT; interleaved f32 samples in WAVE channel order
 - `kompoz-vpx`: KompozR's own pure-Rust software decoders for VP8 (RFC 6386) and VP9 (profiles 0-3): planar YUV frames a GPU video frame takes as they are
+- `kompoz-wavpack`: KompozR's own pure-Rust WavPack decoder (WavPack 4 and 5 streams): lossless and hybrid (lossy) blocks, every decorrelation term, joint and false stereo, 8 to 32-bit integers and 32-bit floats, multichannel and any sample rate, each block's checksums checked, bit-exact with libwavpack
 - `kompoz-web`: KompozR's JavaScript glue on the web: the page's objects as handles, strings and bytes through the wasm memory, the loader every web part's imports join (the WebGPU device's, the web platform's)

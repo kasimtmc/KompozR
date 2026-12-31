@@ -1,6 +1,7 @@
 //! A media file's coded video frames and sound packets for KompozR's own decoders, where the platform hands none
 //! over: Matroska and WebM, MP4 and QuickTime (fragmented too), Ogg (Theora, Vorbis, Opus, FLAC), IVF, and the sound
-//! files FLAC, MP3 (MPEG audio) and WAV. Plain Rust over a [`ByteSource`] (a file, a fetched file's bytes): the
+//! files FLAC, MP3 (MPEG audio) and WAV; (stage 21) AIFF and AIFF-C, CAF, WavPack, Monkey's Audio, DSF and DSDIFF.
+//! Plain Rust over a [`ByteSource`] (a file, a fetched file's bytes): the
 //! tracks it lists (subtitles' too, for the track list), the video track KompozR decodes and its frames one by one
 //! with their times and key frames, seeks to the key frame before a time; a sound track's packets the same way
 //! ([`VideoDemuxer::open_sound`]: a second reader of the same file, as Android's players read a file's sound and
@@ -15,6 +16,10 @@
 //! Files may be damaged or hostile: nothing here panics, every read is bounded, a size a file says is checked
 //! before anything is allocated for it, and a reader that finds nothing it can read ends.
 
+mod aiff;
+mod ape;
+mod caf;
+mod dsd;
 mod flac;
 mod ivf;
 mod matroska;
@@ -23,6 +28,7 @@ mod mpa;
 mod ogg;
 mod ogg_sound;
 mod wav;
+mod wv;
 
 use super::presenter::{CodedSource, SourceNext};
 use super::sound::SoundCodec;
@@ -53,6 +59,18 @@ pub enum Container {
     /// MPEG audio frames one after another (an `.mp3`, `.mp2` file).
     Mpa,
     Wav,
+    /// (stage 21) AIFF and AIFF-C.
+    Aiff,
+    /// (stage 21) Apple's Core Audio Format.
+    Caf,
+    /// (stage 21) WavPack's own files (`.wv`).
+    WavPack,
+    /// (stage 21) Monkey's Audio's (`.ape`).
+    Ape,
+    /// (stage 21) DSD Stream File (`.dsf`).
+    Dsf,
+    /// (stage 21) DSDIFF (`.dff`).
+    Dff,
 }
 
 impl Container {
@@ -67,6 +85,12 @@ impl Container {
             Container::Flac => "audio/flac",
             Container::Mpa => "audio/mpeg",
             Container::Wav => "audio/wav",
+            Container::Aiff => "audio/aiff",
+            Container::Caf => "audio/x-caf",
+            Container::WavPack => "audio/x-wavpack",
+            Container::Ape => "audio/x-ape",
+            Container::Dsf => "audio/x-dsf",
+            Container::Dff => "audio/x-dff",
         }
     }
 
@@ -80,6 +104,41 @@ impl Container {
             other => other.mime(webm),
         }
     }
+}
+
+/// (stage 21) The sound-only container KompozR's demuxer reads of a file of these first bytes (16 or more of them;
+/// empty when unknown, as a URL's) and `extension` (none: no extension), of those the platforms' own engines mostly
+/// don't read — AIFF and AIFF-C, CAF, WavPack, Monkey's Audio, DSF, DSDIFF —; the players play them on KompozR's
+/// own engine where their platform's doesn't. Without the bytes, or before a Monkey's Audio file's ID3v2 tag (an MP3
+/// starts so too), its extension says it.
+pub fn sound_container(head: &[u8], extension: &str) -> Option<Container> {
+    if head.len() >= 16 && !head.starts_with(b"ID3") {
+        return if head.starts_with(b"FORM") && matches!(&head[8..12], b"AIFF" | b"AIFC") {
+            Some(Container::Aiff)
+        } else if head.starts_with(b"caff") {
+            Some(Container::Caf)
+        } else if head.starts_with(b"wvpk") {
+            Some(Container::WavPack)
+        } else if head.starts_with(b"MAC ") {
+            Some(Container::Ape)
+        } else if head.starts_with(b"DSD ") {
+            Some(Container::Dsf)
+        } else if head.starts_with(b"FRM8") && &head[12..16] == b"DSD " {
+            Some(Container::Dff)
+        } else {
+            None
+        };
+    }
+    let by_extension = match extension.to_ascii_lowercase().as_str() {
+        "aif" | "aiff" | "aifc" => Container::Aiff,
+        "caf" => Container::Caf,
+        "wv" => Container::WavPack,
+        "ape" => Container::Ape,
+        "dsf" => Container::Dsf,
+        "dff" => Container::Dff,
+        _ => return None,
+    };
+    (!head.starts_with(b"ID3") || by_extension == Container::Ape).then_some(by_extension)
 }
 
 /// A track as the container lists it.
@@ -164,6 +223,26 @@ pub struct Demuxed {
     pub sound: Vec<SoundStream>,
     /// How long it lasts in microseconds, 0 when the file doesn't say.
     pub duration_us: i64,
+}
+
+/// (stage 21) What a sound file of one track lists: the track, its stream, its length.
+fn sound_file(container: Container, stream: SoundStream, duration_us: i64) -> Demuxed {
+    let track = DemuxedTrack {
+        id: stream.id,
+        kind: TrackType::AUDIO,
+        mime: Some(stream.codec.map_or("audio/unknown", SoundCodec::mime).into()),
+        language: None,
+        label: None,
+        width: 0,
+        height: 0,
+        default: true,
+    };
+    Demuxed { container, webm: false, tracks: vec![track], video: None, sound: vec![stream], duration_us }
+}
+
+/// (stage 21) `samples` at `rate` in µs (0 at no rate).
+fn samples_us(samples: u64, rate: u64) -> i64 {
+    if rate == 0 { 0 } else { i64::try_from(u128::from(samples) * 1_000_000 / u128::from(rate)).unwrap_or(i64::MAX) }
 }
 
 /// What reads one kind of container.
@@ -273,6 +352,21 @@ impl VideoDemuxer {
             (Box::new(r), i)
         } else if (head.starts_with(b"RIFF") || head.starts_with(b"RF64")) && head.get(8..12) == Some(b"WAVE") {
             let (r, i) = wav::Wav::open(&mut source)?;
+            (Box::new(r), i)
+        } else if head.starts_with(b"FORM") && matches!(head.get(8..12), Some(b"AIFF" | b"AIFC")) {
+            let (r, i) = aiff::Aiff::open(&mut source)?;
+            (Box::new(r), i)
+        } else if head.starts_with(b"caff") {
+            let (r, i) = caf::Caf::open(&mut source)?;
+            (Box::new(r), i)
+        } else if head.starts_with(b"wvpk") {
+            let (r, i) = wv::WavPack::open(&mut source)?;
+            (Box::new(r), i)
+        } else if ape::starts(&mut source) {
+            let (r, i) = ape::Ape::open(&mut source)?;
+            (Box::new(r), i)
+        } else if head.starts_with(b"DSD ") || (head.starts_with(b"FRM8") && head.get(12..16) == Some(b"DSD ")) {
+            let (r, i) = dsd::Dsd::open(&mut source)?;
             (Box::new(r), i)
         } else if let Some((r, i)) = mpa::Mpa::open(&mut source) {
             (Box::new(r), i)

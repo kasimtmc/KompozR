@@ -251,8 +251,18 @@ impl Tag {
     /// The raw items set (as text) or removed, for a file whose own tag APEv2 is not (an MP3's: the edits go to
     /// its ID3v2; an item of the same key here would be read first by some players).
     pub(crate) fn apply_raw(&mut self, edits: &Edits) {
+        self.apply_raw_items(edits, false);
+    }
+
+    /// (stage 21) The raw items set (as text) or removed, for a file whose own tag APEv2 is (WavPack's, Monkey's
+    /// Audio's): a new key's item added.
+    pub(crate) fn apply_raw_own(&mut self, edits: &Edits) {
+        self.apply_raw_items(edits, true);
+    }
+
+    fn apply_raw_items(&mut self, edits: &Edits, own: bool) {
         for (key, values) in edits.raw_last() {
-            if self.items.iter().any(|i| i.key.eq_ignore_ascii_case(&key)) {
+            if own || self.items.iter().any(|i| i.key.eq_ignore_ascii_case(&key)) {
                 self.set(&[&key], &key, &values);
             }
         }
@@ -265,7 +275,7 @@ fn keys(key: TagKey) -> Vec<&'static str> {
         TagKey::Title => vec!["Title"],
         TagKey::Artist => vec!["Artist"],
         TagKey::Album => vec!["Album"],
-        TagKey::AlbumArtist => vec!["Album Artist", "AlbumArtist"],
+        TagKey::AlbumArtist => vec!["Album Artist", "AlbumArtist", "album_artist"],
         TagKey::Date => vec!["Year", "Date"],
         TagKey::Genre => vec!["Genre"],
         TagKey::Comment => vec!["Comment"],

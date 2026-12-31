@@ -1,5 +1,6 @@
-//! (stage 18) KompozR's sound decoders (Opus, Vorbis, FLAC, MPEG audio: kompoz-media-engine's `SoundDecoder`) as
-//! GStreamer elements of this process — `kompozopusdec`, `kompozvorbisdec`, `kompozflacdec`, `kompozmpadec`,
+//! (stage 18) KompozR's sound decoders (Opus, Vorbis, FLAC, MPEG audio; stage 21: ALAC, WavPack — kompoz-media-engine's
+//! `SoundDecoder`) as GStreamer elements of this process — `kompozopusdec`, `kompozvorbisdec`, `kompozflacdec`,
+//! `kompozmpadec`, `kompozalacdec`, `kompozwavpackdec`,
 //! `GstAudioDecoder` subclasses registered as GStreamer starts, beside the video ones (`software_decoder`) — so
 //! playbin3 plays a sound whose decoder the machine lacks with everything else as it is.
 //!
@@ -9,7 +10,9 @@
 //!
 //! The decoders are made from the caps' `streamheader` (Vorbis's three headers, Opus's `OpusHead`, FLAC's `fLaC` and
 //! metadata blocks, as oggdemux, matroskademux and flacparse give them) or, without it, from the headers in the
-//! stream, or (Opus from MP4) from the caps' fields. Their samples go downstream as interleaved F32LE in the WAVE
+//! stream, or (Opus from MP4) from the caps' fields, or (ALAC) from the caps' `codec_data` (its magic cookie, as
+//! qtdemux and matroskademux give it); WavPack's blocks (whole, as wavpackparse and matroskademux give them) need
+//! none. (AIFF, CAF, WavPack's and Monkey's Audio's own files and DSD play on KompozR's own engine, not here.) Their samples go downstream as interleaved F32LE in the WAVE
 //! order of channels — GStreamer's own order for every layout of 1 to 8 channels —; Opus's pre-skip is dropped at
 //! the stream's start, as opusdec drops it.
 
@@ -27,7 +30,7 @@ const STREAM_ERROR_DECODE: c_int = 7;
 const MAX_ERRORS: u32 = 25;
 
 /// The elements: the codec, the element's name, its type's name, its sink caps.
-const ELEMENTS: [(SoundCodec, &CStr, &str, &CStr); 4] = [
+const ELEMENTS: [(SoundCodec, &CStr, &str, &CStr); 6] = [
     (SoundCodec::Opus, c"kompozopusdec", "KompozOpusDec", c"audio/x-opus"),
     (SoundCodec::Vorbis, c"kompozvorbisdec", "KompozVorbisDec", c"audio/x-vorbis"),
     (SoundCodec::Flac, c"kompozflacdec", "KompozFlacDec", c"audio/x-flac, framed=(boolean)true"),
@@ -37,6 +40,8 @@ const ELEMENTS: [(SoundCodec, &CStr, &str, &CStr); 4] = [
         "KompozMpegAudioDec",
         c"audio/mpeg, mpegversion=(int)1, parsed=(boolean)true",
     ),
+    (SoundCodec::Alac, c"kompozalacdec", "KompozAlacDec", c"audio/x-alac"),
+    (SoundCodec::WavPack, c"kompozwavpackdec", "KompozWavPackDec", c"audio/x-wavpack, framed=(boolean)true"),
 ];
 
 /// What the elements give.
@@ -338,7 +343,27 @@ fn config_of(codec: SoundCodec, headers: &[Vec<u8>]) -> Option<Vec<u8>> {
             // (STREAMINFO, the first block, is all the decoder needs)
             (config.len() >= 4 + 4 + 34).then_some(config)
         }
-        SoundCodec::Mpeg { .. } | SoundCodec::Pcm(_) => Some(Vec::new()),
+        // (the magic cookie, the caps' codec_data)
+        SoundCodec::Alac => headers.first().filter(|h| !h.is_empty()).cloned(),
+        SoundCodec::Mpeg { .. } | SoundCodec::Pcm(_) | SoundCodec::WavPack => Some(Vec::new()),
+        // (no element of theirs: KompozR's own engine plays them)
+        SoundCodec::Ape | SoundCodec::Dsd => None,
+    }
+}
+
+/// (stage 21) The caps' `codec_data` buffer (none: no such field).
+///
+/// # Safety
+/// `st` is a live structure.
+unsafe fn codec_data(f: &Functions, st: Ptr) -> Option<Vec<u8>> {
+    // SAFETY: the caller's structure; its buffer value borrowed and read.
+    unsafe {
+        let value = (f.gst_structure_get_value)(st, c"codec_data".as_ptr());
+        if value.is_null() {
+            return None;
+        }
+        let buffer = (f.g_value_get_boxed)(value);
+        (!buffer.is_null()).then(|| bytes_of(f, buffer))
     }
 }
 
@@ -371,6 +396,9 @@ unsafe extern "C" fn set_format(element: Ptr, caps: Ptr) -> Gboolean {
         d.rate = rate.max(0) as u32;
         d.channels = channels.max(0) as usize;
         let mut headers = stream_headers(f, caps);
+        if d.codec == SoundCodec::Alac && headers.is_empty() {
+            headers.extend(codec_data(f, st));
+        }
         if d.codec == SoundCodec::Opus && !headers.iter().any(|h| h.starts_with(b"OpusHead")) {
             headers = vec![opus_head_of(f, st, d.rate.max(48_000), d.channels.max(1))];
         }
@@ -391,7 +419,12 @@ fn is_header(codec: SoundCodec, data: &[u8]) -> bool {
         SoundCodec::Opus => data.starts_with(b"OpusHead") || data.starts_with(b"OpusTags"),
         // (a frame starts with its sync code, 0xFFF8 or 0xFFF9; anything else is metadata)
         SoundCodec::Flac => data.first() != Some(&0xFF),
-        SoundCodec::Mpeg { .. } | SoundCodec::Pcm(_) => false,
+        SoundCodec::Mpeg { .. }
+        | SoundCodec::Pcm(_)
+        | SoundCodec::Alac
+        | SoundCodec::WavPack
+        | SoundCodec::Ape
+        | SoundCodec::Dsd => false,
     }
 }
 
@@ -413,7 +446,7 @@ unsafe extern "C" fn handle_frame(element: Ptr, buffer: Ptr) -> c_int {
             }
             return (f.gst_audio_decoder_finish_frame)(element, std::ptr::null_mut(), 1);
         }
-        if d.decoder.is_none() && matches!(d.codec, SoundCodec::Mpeg { .. }) {
+        if d.decoder.is_none() && matches!(d.codec, SoundCodec::Mpeg { .. } | SoundCodec::WavPack) {
             make_decoder(d);
         }
         let Some(decoder) = d.decoder.as_mut() else {

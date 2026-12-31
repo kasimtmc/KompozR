@@ -45,3 +45,13 @@ semver:constructible_struct_adds_field kompoz_platform::headless::HeadlessWindow
 semver:constructible_struct_adds_field kompoz_broadcast::IntentData::* Android's intents moved to kompoz-intent (stage 21, s21-intent): `IntentData` (re-exported by kompoz-broadcast) holds the data's type and the component (`mime_type`, `component`), fields added to a struct built with its fields (`..Default::default()` keeps building it)
 semver:constructible_struct_adds_field kompoz_broadcast::IntentFilterData::* Android's intents moved to kompoz-intent (stage 21, s21-intent): `IntentFilterData` (re-exported by kompoz-broadcast) holds the data types it takes (`types`), a field added to a struct built with its fields (`..Default::default()` keeps building it)
 semver:constructible_struct_adds_field kompoz_api_index::manifest::App::* an app's queried intents and providers (stage 21, s21-intent): the manifest standard's `android.queries.intents` and `android.queries.providers`, read into `App::android_query_intents` and `App::android_query_providers`, fields added to a struct built with its fields
+changed kompoz::prelude::AudioFormat new codec libraries (stage 21, s21-decoders): the umbrella's features media-codecs-alac, -wavpack, -ape and -dsd are new, so v0.6.0 has no build of them alone to compare with; with one of them alone (media, not audio-tags) the prelude's name is its placeholder, as with media-codecs-mp3 alone
+changed kompoz::prelude::Contrast the same: a placeholder with a new media-codecs-* feature alone (media-transformer not on)
+changed kompoz::prelude::Effect the same
+changed kompoz::prelude::MediaItem the same
+changed kompoz::prelude::MediaPlaybackState the same
+changed kompoz::prelude::Presentation the same
+semver:enum_variant_added kompoz_audio_tags::AudioFormat::* our own lossless and DSD sound's tags (stage 21, s21-decoders): AudioFormat::WavPack, MonkeysAudio, Dsf, Dff and Caf, variants added to a format matched exhaustively
+semver:enum_variant_added kompoz_audio_tags::TagFormat::* the same: TagFormat::CafInfo, a CAF info chunk's strings
+semver:enum_variant_added **::SoundCodec::* our own ALAC, WavPack, Monkey's Audio and DSD decoders (stage 21, s21-decoders): SoundCodec::Alac, WavPack, Ape and Dsd
+semver:enum_variant_added **::demux::Container::* the same: the demuxer's AIFF, CAF, WavPack, Monkey's Audio, DSF and DSDIFF files, Container::Aiff, Caf, WavPack, Ape, Dsf and Dff

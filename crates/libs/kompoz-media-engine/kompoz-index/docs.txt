@@ -11,7 +11,9 @@ doc	mp4	Codec	Aac	AAC: its `AudioSpecificConfig`.
 doc	sound::frames	Coding	Aac	AAC: in ADTS where it is a stream of its own.
 doc	mp4	Codec	Ac3	AC-3: its `dac3` box's three bytes.
 doc	sound::frames	Coding	Ac3	AC-3 and E-AC-3.
+doc	software_video::demux	Container	Aiff	(stage 21) AIFF and AIFF-C.
 doc	engine	NativeVideoSurface	Android	Android's `android.view.Surface` (a SurfaceView's: the raw `jobject` of a reference).
+doc	software_video::demux	Container	Ape	(stage 21) Monkey's Audio's (`.ape`).
 doc	engine	NativeVideoSurface	AppKit	A Core Animation layer (`CALayer *`): the video's layer added to it, filling it.
 doc	types		AudioMode	An audio mode (Kotlin's constructor).
 doc	mp4	Codec	Avc	H.264: its `AVCDecoderConfigurationRecord` (`avcC`).
@@ -20,14 +22,17 @@ doc	offline		CHUNK	How much of a file one request fetches.
 doc	types	SeekMode	CLOSEST_SYNC	The key frame closest to the target, which shows without decoding the frames before it: the fast seek of a scrubbing slider. The position moves to where the seek landed.
 doc	downloads	DownloadState	COMPLETED	Stored whole: opening its URI plays it from the device, network or not.
 doc	types		CacheConfig	A cache configuration (Kotlin's constructor).
+doc	software_video::demux	Container	Caf	(stage 21) Apple's Core Audio Format.
 doc	engine	OutputChange	Cleared	No picture any more (the session released).
 doc	types	VideoPlayerError	CodecError	The codec or format of the media is not supported.
 doc	fragmented_mp4	FragmentedMp4Muxer	DEFAULT_FRAGMENT_DURATION_US	Media3's `FragmentedMp4Muxer.DEFAULT_FRAGMENT_DURATION_MS`, in µs.
 doc	downloads	DownloadState	DOWNLOADING	Being fetched.
 doc	sound		DTS_EXPRESS	DTS Express, as Media3 names it: DTS-HD without the core a plain DTS decoder plays.
+doc	software_video::demux	Container	Dff	(stage 21) DSDIFF (`.dff`).
 doc	engine	NativeVideoSurface	DirectComposition	A DirectComposition visual (`IDCompositionVisual2 *`, committed by the `IDCompositionDesktopDevice *`), `width` × `height` px: its content a swapchain of the engine's the video is presented into, filling it.
 doc	types	InterruptionMode	DoNotMix	Exclusive audio focus: other apps' audio is paused.
 doc	probe	DynamicRange	DolbyVision	Dolby Vision: its profile (5, 7, 8, 9, 10…) and what its base layer is to a decoder that isn't Dolby's (0: nothing, 1: HDR10, 2: SDR, 4: HLG, 6: Blu-ray's HDR10).
+doc	software_video::demux	Container	Dsf	(stage 21) DSD Stream File (`.dsf`).
 doc	types	InterruptionMode	DuckOthers	Other apps' audio is lowered while this player plays.
 doc	audio		EQUALIZER_Q	The peaking filters' Q: about an octave (Nucleus's, the web's `BiquadFilterNode` gets the same).
 doc	types	SeekMode	EXACT	The frame containing the target, decoded from the key frame before it (the default).
@@ -148,6 +153,7 @@ doc	types	TrackType	VIDEO	Picture: one of an adaptive stream's variants (its siz
 doc	engine	OutputChange	Video	A decoder's frame the renderer converts on the GPU (its buffer imported where it is: `GpuVideoFrame`): the normal way of every platform's engine; `Frame`'s pixels are only a fallback's.
 doc	engine	VideoFrame	new	A picture of square pixels.
 doc	metadata		VideoMetadata	Metadata of these fields (Kotlin's constructor, every field defaulting to null).
+doc	software_video::demux	Container	WavPack	(stage 21) WavPack's own files (`.wv`).
 doc	engine	NativeVideoSurface	Wayland	A Wayland surface (libwayland's display, the `wl_surface *`), `width` × `height` points: the video drawn in its own subsurfaces of it, filling it. (stage 18) The surface is cut to the part of the picture that shows (a subsurface isn't cut by its parent): `part` says which, the rest of the picture cut away before it shows.
 doc	engine	NativeVideoSurface	Web	An element of the web page (its id in the glue): the video element shown in it, filling it.
 doc	streaming	Container	WebM	WebM (DASH's VP8/VP9/Opus profiles).
@@ -273,7 +279,7 @@ doc	software_video::sound::codec	SoundDecoder	decoded	(stage 18) A decoder of `c
 doc	software_video::sound::player	SoftwareSound	decoded	Packets decoded so far.
 doc	software_video::sound::codec		decoded_packet	(stage 18) A packet of samples decoded elsewhere, as `SoundDecoder.decoded` takes it: the rate and the channels (u32 each, little-endian), then the interleaved samples (f32, little-endian).
 doc	probe::codec		decoder_config	The configuration a decoder is given as its codec's own units (Android's `csd-0`): H.264's and HEVC's parameter sets with start codes, AV1's `av1C`.
-doc	software_video::sound::codec		decoder_config	`SoundDecoder`'s configuration of `codec` from what a platform's description of a stream keeps of it — `blobs`: Media Foundation's `MF_MT_USER_DATA` alone, Media3's `Format.initializationData` (Vorbis's identification and setup headers apart, its comment header left out), a container's codec private data — and its rate and channels; none: it can't be made. Opus: its `OpusHead` (else one made of the rate and channels, one or two of them); Vorbis: its headers Xiph-laced, one after another or two of three; FLAC: `fLaC` and its metadata blocks, or STREAMINFO alone (its block header added); MPEG audio and PCM: nothing.
+doc	software_video::sound::codec		decoder_config	`SoundDecoder`'s configuration of `codec` from what a platform's description of a stream keeps of it — `blobs`: Media Foundation's `MF_MT_USER_DATA` alone, Media3's `Format.initializationData` (Vorbis's identification and setup headers apart, its comment header left out), a container's codec private data — and its rate and channels; none: it can't be made. Opus: its `OpusHead` (else one made of the rate and channels, one or two of them); Vorbis: its headers Xiph-laced, one after another or two of three; FLAC: `fLaC` and its metadata blocks, or STREAMINFO alone (its block header added); MPEG audio and PCM: nothing; (stage 21) ALAC: its magic cookie; Monkey's Audio: the file's header from its `MAC`; WavPack and DSD: nothing.
 doc	software_video		decodes_mime	Whether KompozR decodes a video of a MIME type itself (a track's `playable` where the platform doesn't).
 doc	software_video::sound::codec		decodes_sound_mime	Whether KompozR decodes a sound of a MIME type itself (a sound track's `playable` where the platform doesn't).
 doc	software_video::demux	DemuxedTrack	default	Whether the container marks it as the one played unless another is chosen.
@@ -816,6 +822,7 @@ doc	test_engine		solid_frame_decoder	A frame decoder for tests: every frame `wid
 doc	probe::matroska		sound	A Matroska file's sound tracks, and where its blocks are.
 doc	probe::mp4		sound	An MP4 file's sound tracks (its `moov`'s; none without one).
 doc	software_video::demux	Demuxed	sound	The sound tracks, in the file's order (those KompozR doesn't decode too, `codec` none).
+doc	software_video::demux		sound_container	(stage 21) The sound-only container KompozR's demuxer reads of a file of these first bytes (16 or more of them; empty when unknown, as a URL's) and `extension` (none: no extension), of those the platforms' own engines mostly don't read — AIFF and AIFF-C, CAF, WavPack, Monkey's Audio, DSF, DSDIFF —; the players play them on KompozR's own engine where their platform's doesn't. Without the bytes, or before a Monkey's Audio file's ID3v2 tag (an MP3 starts so too), its extension says it.
 doc	software_video::sound::output		sound_device_opener	The platform's sound output, if it has set one.
 doc	software_video::demux	Container	sound_mime	The MIME type of a file of this kind with no picture.
 doc	time_stretch	TimeStretch	speed	The speed.

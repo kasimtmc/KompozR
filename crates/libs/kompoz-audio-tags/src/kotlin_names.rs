@@ -72,6 +72,11 @@ const _: () = {
                 Self::OggOpus => "OggOpus",
                 Self::Wav => "Wav",
                 Self::Aiff => "Aiff",
+                Self::WavPack => "WavPack",
+                Self::MonkeysAudio => "MonkeysAudio",
+                Self::Dsf => "Dsf",
+                Self::Dff => "Dff",
+                Self::Caf => "Caf",
             });
         }
     }
@@ -89,6 +94,7 @@ const _: () = {
                 Self::Mp4 => "Mp4",
                 Self::RiffInfo => "RiffInfo",
                 Self::AiffText => "AiffText",
+                Self::CafInfo => "CafInfo",
             });
         }
     }

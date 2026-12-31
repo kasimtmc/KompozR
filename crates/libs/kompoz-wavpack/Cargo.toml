@@ -1,0 +1,19 @@
+[package]
+name = "kompoz-wavpack"
+description = "KompozR's own pure-Rust WavPack decoder (WavPack 4 and 5 streams): lossless and hybrid (lossy) blocks, every decorrelation term, joint and false stereo, 8 to 32-bit integers and 32-bit floats, multichannel and any sample rate, each block's checksums checked, bit-exact with libwavpack"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]

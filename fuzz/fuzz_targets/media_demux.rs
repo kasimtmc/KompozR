@@ -1,6 +1,7 @@
 //! KompozR's own demuxers (what its software video and sound play from: MP4, Matroska/WebM, Ogg, IVF, FLAC, MPEG
-//! audio, WAV), read frame by frame, then sought to the middle and read on; and the sound tracks of MP4, Matroska and
-//! MPEG-TS files as the platform's players read them beside their own: any bytes, never a panic.
+//! audio, WAV; stage 21: AIFF, CAF, WavPack, Monkey's Audio, DSF, DSDIFF), read frame by frame, then sought to the
+//! middle and read on; and the sound tracks of MP4, Matroska and MPEG-TS files as the platform's players read them
+//! beside their own: any bytes, never a panic.
 #![no_main]
 
 use kompoz_fuzz::MAX_PACKETS;

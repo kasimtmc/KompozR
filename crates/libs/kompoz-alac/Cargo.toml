@@ -1,0 +1,19 @@
+[package]
+name = "kompoz-alac"
+description = "KompozR's own pure-Rust ALAC (Apple Lossless) decoder: 16, 20, 24 and 32 bits, 1 to 8 channels in WAVE's order, every element, predictor and escape the format has, bit-exact with ffmpeg's, from MP4's, CAF's and Matroska's magic cookies"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]

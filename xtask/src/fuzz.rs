@@ -68,7 +68,7 @@ const CONTAINERS: &[Seeds] = &[Seeds {
     dir: MEDIA,
     suffixes: &[
         ".mp4", ".mkv", ".webm", ".m4s", ".ts", ".mpg", ".flv", ".wmv", ".avi", ".ogg", ".ogv", ".wav", ".flac",
-        ".mp3", ".ivf",
+        ".mp3", ".ivf", ".ape",
     ],
     max: 64 << 10,
 }];
@@ -117,6 +117,16 @@ pub(crate) const TARGETS: &[Target] = &[
     Target { name: "vorbis", group: "codecs", seeds: &[Seeds { dir: MEDIA, suffixes: &[".ogg"], max: 64 << 10 }] },
     Target { name: "mp3", group: "codecs", seeds: &[Seeds { dir: MEDIA, suffixes: &[".mp3"], max: 64 << 10 }] },
     Target { name: "flac", group: "codecs", seeds: &[Seeds { dir: MEDIA, suffixes: &[".flac"], max: 64 << 10 }] },
+    // (stage 21) ALAC, WavPack, Monkey's Audio, DSD: no seed files of their raw packets (the fuzzer builds them from
+    // the targets' own layout); the containers' files seed media_demux
+    Target { name: "alac", group: "codecs", seeds: &[] },
+    Target {
+        name: "wavpack",
+        group: "codecs",
+        seeds: &[Seeds { dir: "crates/libs/kompoz-audio-tags/tests/data", suffixes: &[".wv"], max: 64 << 10 }],
+    },
+    Target { name: "ape", group: "codecs", seeds: &[] },
+    Target { name: "dsd", group: "codecs", seeds: &[] },
     Target { name: "media_probe", group: "media", seeds: CONTAINERS },
     Target { name: "media_demux", group: "media", seeds: CONTAINERS },
     // (stage 20) A music file's tags read, changed and written: the tag reader's samples, the media's sound files.
@@ -126,7 +136,7 @@ pub(crate) const TARGETS: &[Target] = &[
         seeds: &[
             Seeds {
                 dir: "crates/libs/kompoz-audio-tags/tests/data",
-                suffixes: &[".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aiff"],
+                suffixes: &[".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aiff", ".wv", ".caf"],
                 max: 64 << 10,
             },
             Seeds { dir: MEDIA, suffixes: &[".mp3", ".flac", ".ogg", ".wav", ".mp4"], max: 64 << 10 },

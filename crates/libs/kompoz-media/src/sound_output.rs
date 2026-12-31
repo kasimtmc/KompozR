@@ -1,5 +1,6 @@
-//! (stage 18; stage 20: through kompoz-audio) Where KompozR's own engine plays its sound on Windows and macOS: the
-//! platform's sound output of kompoz-audio (WASAPI's shared-mode stream, Core Audio's default output unit), pulling
+//! (stage 18; stage 20: through kompoz-audio) Where KompozR's own engine plays its sound on Windows and macOS (stage
+//! 21: and Linux, the sound files GStreamer doesn't read): the platform's sound output of kompoz-audio (WASAPI's
+//! shared-mode stream, Core Audio's default output unit, PulseAudio's or PipeWire's stream), pulling
 //! from the engine's [`SoundFeed`] on the output's own thread or callback (the feed never waits: it hands out silence
 //! when it can't). Streams of more than two channels are mixed into two by the engine (the output opens one or two;
 //! macOS's two, mono mixed into both). The latency told to the feed is the output's: the frame being heard. An output

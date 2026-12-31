@@ -47,8 +47,8 @@ impl OwnSound {
                 let comment = b"\x03vorbis\0\0\0\0\0\0\0\0\x01".to_vec();
                 xiph_lace(&[ident, comment, setup])
             }
-            // (OpusHead; "fLaC" and the metadata blocks)
-            SoundCodec::Opus | SoundCodec::Flac => csd(c"csd-0"),
+            // (OpusHead; "fLaC" and the metadata blocks; (stage 21) ALAC's magic cookie)
+            SoundCodec::Opus | SoundCodec::Flac | SoundCodec::Alac => csd(c"csd-0"),
             _ => Vec::new(),
         };
         OwnSound::with_config(mime, &config, rate, channels)

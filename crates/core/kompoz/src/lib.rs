@@ -228,6 +228,13 @@ pub use kompoz_media_codec_av1 as media_codec_av1;
 pub use kompoz_media_codec_flac as media_codec_flac;
 #[cfg(feature = "media-codecs-mp3")]
 pub use kompoz_media_codec_mp3 as media_codec_mp3;
+// (stage 21: ALAC, WavPack, Monkey's Audio, DSD)
+#[cfg(feature = "media-codecs-alac")]
+pub use kompoz_media_codec_alac as media_codec_alac;
+#[cfg(feature = "media-codecs-ape")]
+pub use kompoz_media_codec_ape as media_codec_ape;
+#[cfg(feature = "media-codecs-dsd")]
+pub use kompoz_media_codec_dsd as media_codec_dsd;
 #[cfg(feature = "media-codecs-opus")]
 pub use kompoz_media_codec_opus as media_codec_opus;
 #[cfg(feature = "media-codecs-theora")]
@@ -236,6 +243,8 @@ pub use kompoz_media_codec_theora as media_codec_theora;
 pub use kompoz_media_codec_vorbis as media_codec_vorbis;
 #[cfg(feature = "media-codecs-vpx")]
 pub use kompoz_media_codec_vpx as media_codec_vpx;
+#[cfg(feature = "media-codecs-wavpack")]
+pub use kompoz_media_codec_wavpack as media_codec_wavpack;
 // (stage 18: Media3's Transformer — editing and exporting video to MP4 — and its effects, a player's too)
 #[cfg(feature = "media")]
 pub use kompoz_media_effect as media_effect;
@@ -417,6 +426,14 @@ kompoz_media_codec::link_codecs!(kompoz_media_codec_vorbis);
 kompoz_media_codec::link_codecs!(kompoz_media_codec_flac);
 #[cfg(feature = "media-codecs-mp3")]
 kompoz_media_codec::link_codecs!(kompoz_media_codec_mp3);
+#[cfg(feature = "media-codecs-alac")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_alac);
+#[cfg(feature = "media-codecs-wavpack")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_wavpack);
+#[cfg(feature = "media-codecs-ape")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_ape);
+#[cfg(feature = "media-codecs-dsd")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_dsd);
 #[cfg(feature = "media-control")]
 kompoz_platform::link_libraries!(kompoz_media_control);
 #[cfg(feature = "media-control")]

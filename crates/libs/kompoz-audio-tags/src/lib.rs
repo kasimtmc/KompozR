@@ -1,7 +1,8 @@
 //! KompozR's audio tags, a KompozR library (stage 20): a music file's tags read and written — title, artist, album,
 //! album artist, track and disc numbers and totals, date, genre, comment, composer, ReplayGain, embedded pictures
 //! (covers), its length, and every other tag raw — in FLAC, MP3 (ID3v2.2/2.3/2.4, ID3v1, APEv2), MP4 (M4A, M4B:
-//! AAC, ALAC), Ogg Vorbis and Opus, WAV and AIFF:
+//! AAC, ALAC), Ogg Vorbis and Opus, WAV and AIFF; (stage 21) WavPack and Monkey's Audio (APEv2), DSF and DSDIFF
+//! (ID3v2); CAF's `info` chunk, read only:
 //!
 //! ```text
 //! val tags = AudioTags.read("/music/song.flac").getOrThrow()
@@ -28,6 +29,10 @@
 #![deny(unsafe_code)]
 
 mod ape;
+// (stage 21) WavPack's and Monkey's Audio's files
+mod apefile;
+mod caf;
+mod dsd;
 mod error;
 mod flac;
 mod id3v1;
@@ -113,6 +118,10 @@ enum Container {
     Mp4,
     Ogg,
     Riff,
+    /// (stage 21) WavPack's and Monkey's Audio's.
+    Ape,
+    Dsd,
+    Caf,
 }
 
 fn container(src: &mut Src<'_>) -> error::Result<Container> {
@@ -129,9 +138,25 @@ fn container(src: &mut Src<'_>) -> error::Result<Container> {
     if mp4::sniff(&head) {
         return Ok(Container::Mp4);
     }
+    if apefile::sniff(&head).is_some() {
+        return Ok(Container::Ape);
+    }
+    if dsd::sniff(&head).is_some() {
+        return Ok(Container::Dsd);
+    }
+    if caf::sniff(&head) {
+        return Ok(Container::Caf);
+    }
     if id3v2::tag_len(&head).is_some() {
         let after = id3v2::skip_front(src)?;
-        return Ok(if src.read_up_to(after, 4)? == b"fLaC" { Container::Flac } else { Container::Mpeg });
+        let next = src.read_up_to(after, 4)?;
+        return Ok(if next == b"fLaC" {
+            Container::Flac
+        } else if next == b"MAC " {
+            Container::Ape
+        } else {
+            Container::Mpeg
+        });
     }
     if mpeg::sniff(&head) {
         return Ok(Container::Mpeg);
@@ -147,6 +172,9 @@ fn parse(r: &mut dyn io::ReadSeek) -> error::Result<Parsed> {
         Container::Mp4 => mp4::read(&mut src),
         Container::Ogg => ogg::read(&mut src),
         Container::Riff => riff::read(&mut src),
+        Container::Ape => apefile::read(&mut src),
+        Container::Dsd => dsd::read(&mut src),
+        Container::Caf => caf::read(&mut src),
     }
 }
 
@@ -157,6 +185,9 @@ fn plan(src: &mut Src<'_>, edits: &Edits, mode: Mode) -> error::Result<Plan> {
         Container::Mp4 => mp4::plan(src, edits, mode),
         Container::Ogg => ogg::plan(src, edits, mode),
         Container::Riff => riff::plan(src, edits, mode),
+        Container::Ape => apefile::plan(src, edits, mode),
+        Container::Dsd => dsd::plan(src, edits, mode),
+        Container::Caf => Err(TagError::unsupported("writing a CAF file's tags")),
     }
 }
 

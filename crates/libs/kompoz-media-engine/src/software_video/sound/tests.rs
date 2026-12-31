@@ -258,8 +258,29 @@ fn files() -> Vec<(PathBuf, bool)> {
         ("opus.opus", &["-c:a", "libopus", "-b:a", "96k"], false),
         ("opus.webm", &["-c:a", "libopus", "-b:a", "96k"], false),
         ("opus.mp4", &["-c:a", "libopus", "-b:a", "96k"], false),
+        // (stage 21) ALAC in MP4, CAF and Matroska; WavPack's own files and in Matroska; AIFF and AIFF-C (its
+        // little-endian integers, floats, µ-law); PCM in CAF
+        ("alac.m4a", &["-c:a", "alac"], true),
+        ("alac.caf", &["-c:a", "alac"], true),
+        ("alac.mka", &["-c:a", "alac"], true),
+        ("alac-24.m4a", &["-c:a", "alac", "-sample_fmt", "s32p"], true),
+        ("wavpack.wv", &["-c:a", "wavpack"], true),
+        ("wavpack-s16.wv", &["-c:a", "wavpack", "-sample_fmt", "s16p"], true),
+        ("wavpack.mka", &["-c:a", "wavpack", "-sample_fmt", "s16p"], true),
+        ("s16.aiff", &["-c:a", "pcm_s16be"], true),
+        ("s24.aiff", &["-c:a", "pcm_s24be"], true),
+        ("s16le.aifc", &["-c:a", "pcm_s16le", "-f", "aiff"], true),
+        ("f32.aifc", &["-c:a", "pcm_f32be", "-f", "aiff"], true),
+        ("mulaw.aifc", &["-c:a", "pcm_mulaw", "-f", "aiff"], true),
+        ("s16.caf", &["-c:a", "pcm_s16le"], true),
+        ("f32.caf", &["-c:a", "pcm_f32be"], true),
     ];
-    list.iter().filter_map(|(name, args, lossless)| Some((made(name, &[TONE], args)?, *lossless))).collect()
+    let mut files: Vec<(PathBuf, bool)> =
+        list.iter().filter_map(|(name, args, lossless)| Some((made(name, &[TONE], args)?, *lossless))).collect();
+    // (stage 21) Monkey's Audio: no encoder here; the tone as kompoz-ape's tests' encoder wrote it (its files
+    // checked by ffmpeg's decoder there), 16 bits
+    files.push((PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/tone.ape")), true));
+    files
 }
 
 /// Correlation of two signals (1: the same sound).
@@ -303,7 +324,9 @@ fn every_container_and_codec_decodes_as_ffmpeg_does() {
         // (lossless: FFmpeg's samples; lossy: the source's length and sound (its encoder's delay and padding left
         // out, as gapless players do), or FFmpeg's where the file doesn't say them (MPEG audio Layer II))
         let ok = if lossless {
-            n == m && diff == 0.0
+            // (the source's length — FFmpeg's CAF reader drops an ALAC file's last frames — and FFmpeg's samples;
+            // 16-bit files of the tone are the source rounded: the same sound)
+            n == source.len() / 2 && diff == 0.0 && source_corr > 0.9999
         } else {
             (n == source.len() / 2 && source_corr > 0.99) || (n == m && corr > 0.9999)
         };
@@ -325,8 +348,20 @@ fn seeks_land_on_the_sample_of_their_time() {
         ("ramp.oga", &["-c:a", "flac", "-sample_fmt", "s32", "-f", "ogg"][..]),
         ("ramp.mka", &["-c:a", "flac", "-sample_fmt", "s32"][..]),
         ("ramp-s16.mov", &["-c:a", "pcm_s16be"][..]),
+        // (stage 21)
+        ("ramp.aiff", &["-c:a", "pcm_s24be"][..]),
+        ("ramp.caf", &["-c:a", "alac", "-sample_fmt", "s32p"][..]),
+        ("ramp.m4a", &["-c:a", "alac", "-sample_fmt", "s32p"][..]),
+        ("ramp.wv", &["-c:a", "wavpack", "-sample_fmt", "s32p"][..]),
+        ("ramp-s16.ape", &[][..]),
     ] {
-        let Some(path) = made(name, &[RAMP], args) else { continue };
+        let path = if name.ends_with(".ape") {
+            // (kompoz-ape's tests' encoder's: no encoder here)
+            Some(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/ramp-s16.ape")))
+        } else {
+            made(name, &[RAMP], args)
+        };
+        let Some(path) = path else { continue };
         for at_ms in [0i64, 750, 1333, 2500] {
             let heard = play(&path, false, at_ms * 1000, SoundSettings::default()).samples();
             let first = heard.first().copied().unwrap_or(f32::NAN);
@@ -346,6 +381,141 @@ fn frequency(samples: &[f32], channels: usize, rate: f64) -> f64 {
     let s: Vec<f32> = samples.iter().step_by(channels).copied().collect();
     let crossings = s.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
     crossings as f64 * rate / s.len().max(1) as f64
+}
+
+/// (stage 21) DSD (DSF and DSDIFF, made by SoX's `sdm` modulator from the tone; skipped without SoX with DSD) plays
+/// as PCM of 176.4 kHz: its length the file's, each channel its tone at its level (SoX takes PCM's full scale as
+/// SACD's 0 dB, half the 1-bit signal's: −6 dB), sought to its time.
+#[test]
+fn dsd_plays_as_pcm() {
+    let Some(tone) = made("tone-s24.wav", &[TONE], &["-c:a", "pcm_s24le"]) else { return };
+    for name in ["tone.dsf", "tone.dff"] {
+        let path = dir().join(name);
+        if !path.exists() {
+            let made = Command::new("sox")
+                .arg(&tone)
+                .args(["-r", "2822400"])
+                .arg(&path)
+                .args(["rate", "-v", "2822400", "sdm"])
+                .status()
+                .is_ok_and(|s| s.success());
+            if !made {
+                eprintln!("  ({name}: no SoX with DSD here; skipped)");
+                return;
+            }
+        }
+        let info = VideoDemuxer::open_file(&path).expect("a DSD file").info().clone();
+        assert_eq!(info.sound[0].codec, Some(super::SoundCodec::Dsd), "{name}");
+        assert!((info.duration_us - 1_000_000).abs() < 2_000, "{name}: {} µs", info.duration_us);
+        let heard = play(&path, false, 0, SoundSettings::default());
+        let format = heard.format.lock().unwrap().unwrap();
+        assert_eq!((format.rate, format.channels), (176_400, 2), "{name}");
+        let samples = heard.samples();
+        let frames = samples.len() / 2;
+        assert!(frames.abs_diff(176_400) < 400, "{name}: {frames} frames");
+        let middle = &samples[2 * 20_000..2 * 150_000];
+        for (channel, hz, level) in [(0, 440.0, 0.2f64), (1, 660.0, 0.15)] {
+            let s: Vec<f32> = middle.iter().skip(channel).step_by(2).copied().collect();
+            let f = frequency(&s, 1, 176_400.0);
+            let rms = (s.iter().map(|x| f64::from(*x).powi(2)).sum::<f64>() / s.len() as f64).sqrt();
+            assert!((f - hz).abs() < 2.0, "{name} channel {channel}: {f} Hz");
+            assert!((rms / (level / 2f64.sqrt()) - 1.0).abs() < 0.01, "{name} channel {channel}: rms {rms}");
+        }
+        // (from half a second on: the rest, its first frame the tone's at that time)
+        let heard = play(&path, false, 500_000, SoundSettings::default()).samples();
+        assert!((heard.len() / 2).abs_diff(88_200) < 4_200, "{name}: {} frames from 0.5 s", heard.len() / 2);
+    }
+}
+
+/// (stage 21) The containers the players hand to KompozR's own engine are told by their first bytes as the demuxer
+/// reads them, or by their extension.
+#[test]
+fn sound_containers_are_told_by_their_head() {
+    use super::super::demux::{Container, sound_container};
+    for (path, _) in files() {
+        let bytes = std::fs::read(&path).unwrap();
+        let container = VideoDemuxer::open_file(&path).unwrap().info().container;
+        let extension = path.extension().unwrap().to_string_lossy().into_owned();
+        let told = sound_container(&bytes[..16], "");
+        if matches!(container, Container::Aiff | Container::Caf | Container::WavPack | Container::Ape) {
+            assert_eq!(told, Some(container), "{}", path.display());
+            assert_eq!(sound_container(&[], &extension), Some(container), "{}", path.display());
+        } else {
+            assert_eq!(told, None, "{}", path.display());
+        }
+    }
+    assert_eq!(sound_container(b"ID3\x04\0\0\0\0\0\x10..........", "APE"), Some(Container::Ape));
+    assert_eq!(sound_container(b"ID3\x04\0\0\0\0\0\x10..........", "wv"), None);
+    assert_eq!(sound_container(b"DSD \x1c\0\0\0\0\0\0\0........", ""), Some(Container::Dsf));
+    assert_eq!(sound_container(b"FRM8\0\0\0\0\0\0\0\0DSD ", ""), Some(Container::Dff));
+    assert_eq!(sound_container(b"", "mp3"), None);
+}
+
+/// (stage 21) The new sound files' readers on damaged files: cut anywhere, bytes changed anywhere — read to their
+/// end, sought, decoded — never panic and never run on (a reader that finds nothing it can read ends).
+#[test]
+fn damaged_sound_files_never_panic() {
+    use super::super::presenter::{CodedSource, SourceNext};
+    let mut files: Vec<PathBuf> = files()
+        .into_iter()
+        .map(|f| f.0)
+        .filter(|p| {
+            p.extension().is_some_and(|e| ["m4a", "caf", "wv", "aiff", "aifc", "ape"].contains(&&*e.to_string_lossy()))
+        })
+        .collect();
+    files.extend(["tone.dsf", "tone.dff"].map(|n| dir().join(n)).into_iter().filter(|p| p.exists()));
+    let mut x = 0x2545_F491_4F6C_DD1Du64;
+    let mut random = move || {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        x
+    };
+    for path in files {
+        let bytes = std::fs::read(&path).unwrap();
+        let mut variants = Vec::new();
+        for i in 1..12 {
+            variants.push(bytes[..bytes.len() * i / 12].to_vec());
+        }
+        for _ in 0..16 {
+            let mut b = bytes.clone();
+            for _ in 0..1 + random() % 8 {
+                let at = (random() % b.len() as u64) as usize;
+                // (most changes in the headers, where the readers look)
+                let at = if random() % 2 == 0 { at % 256.min(b.len()) } else { at };
+                b[at] = random() as u8;
+            }
+            variants.push(b);
+        }
+        for v in variants {
+            let Some(mut d) = VideoDemuxer::open_bytes(v) else { continue };
+            let info = d.info().clone();
+            let mut decoder = info
+                .sound
+                .first()
+                .and_then(|s| s.codec.and_then(|c| SoundDecoder::new(c, &s.config, s.rate, s.channels).ok()));
+            let mut out = Vec::new();
+            for round in 0..2 {
+                // (a damaged reader that runs on past its file's frames is held to them: a second's worth)
+                for i in 0..400 {
+                    match d.next() {
+                        SourceNext::Frame(f) => {
+                            // (the first few decoded: the decoders' own tests take them apart)
+                            if let Some(dec) = decoder.as_mut().filter(|_| i < 8) {
+                                out.clear();
+                                let _ = dec.decode(&f.data, &mut out);
+                            }
+                        }
+                        SourceNext::End => break,
+                        _ => break,
+                    }
+                }
+                if round == 0 {
+                    d.seek(info.duration_us / 2);
+                }
+            }
+        }
+    }
 }
 
 #[test]

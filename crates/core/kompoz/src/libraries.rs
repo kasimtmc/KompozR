@@ -574,6 +574,36 @@ macro_rules! __kompoz_feature_media {
     };
 }
 
+#[cfg(feature = "media-codecs-alac")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_alac {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-codecs-alac"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_alac {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-alac` library (feature `media-codecs-alac` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "media-codecs-ape")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_ape {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-codecs-ape"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_ape {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-ape` library (feature `media-codecs-ape` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "media-codecs-av1")]
 #[doc(hidden)]
 #[macro_export]
@@ -586,6 +616,21 @@ macro_rules! __kompoz_feature_media_codecs_av1 {
 macro_rules! __kompoz_feature_media_codecs_av1 {
     ($name:literal) => {
         ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-av1` library (feature `media-codecs-av1` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "media-codecs-dsd")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_dsd {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-codecs-dsd"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_dsd {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-dsd` library (feature `media-codecs-dsd` of `kompoz`)"));
     };
 }
 
@@ -676,6 +721,21 @@ macro_rules! __kompoz_feature_media_codecs_vpx {
 macro_rules! __kompoz_feature_media_codecs_vpx {
     ($name:literal) => {
         ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-vpx` library (feature `media-codecs-vpx` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "media-codecs-wavpack")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_wavpack {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-codecs-wavpack"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_wavpack {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-wavpack` library (feature `media-codecs-wavpack` of `kompoz`)"));
     };
 }
 

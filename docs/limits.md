@@ -678,6 +678,21 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   index of the file beside them (local files; its clusters walked as playback reaches them; over HTTP those two
   engines' frames have none); Dolby Vision profile 10 plays its AV1 base (10.1 as HDR10, 10.4 as HLG), 10.0 refused
   with a codec error.
+- (stage 21) ALAC, WavPack, Monkey's Audio and DSD decoded by KompozR itself (`kompoz-alac`, `kompoz-wavpack`,
+  `kompoz-ape`, `kompoz-dsd`, with their codec libraries `media-codecs-alac`, `-wavpack`, `-ape`, `-dsd`); AIFF and
+  AIFF-C, CAF, WavPack's, Monkey's Audio's, DSF and DSDIFF files read by KompozR's demuxer and played by KompozR's
+  own engine wherever the platform's can't (Linux and Windows: all of them; macOS: WavPack, Monkey's Audio and DSD;
+  Android: what MediaExtractor doesn't read; the web: what the browser can't play), a local file by its first bytes, a
+  URL by its extension. Not decoded: ALAC's CCE and PCE elements; WavPack's correction files (`.wvc`: a hybrid file
+  plays lossy), its DSD blocks, WavPack 3 and older, blocks of more than 2²⁰ samples; Monkey's Audio before 3.95,
+  its 32-bit and multichannel files; DST-compressed DSDIFF (listed, not playable). DSD plays as PCM only (176.4 or
+  192 kHz, or 88.2 or 96 kHz with `set_pcm_rate(PcmRate::Standard)`), never as DSD over DoP or ASIO; SACD's 0 dB is
+  −6 dBFS (nothing clipped); the conversion's 0.2–0.35 ms delay isn't taken off the timeline. CAF's ALAC priming
+  frames aren't dropped, and a CAF's edit count is passed over. WavPack and ALAC in Matroska are played by KompozR's
+  engine only where Linux's GStreamer reads the file (its `kompozalacdec` and `kompozwavpackdec` elements) or on
+  KompozR's own engine; Media Foundation and AVFoundation don't open a Matroska. On Linux KompozR's own engine plays
+  these files on PulseAudio (or PipeWire's pulse server) through kompoz-audio, not through GStreamer's sink: a
+  player's `KOMPOZ_MEDIA_AUDIO_SINK` doesn't apply to them.
 - (stage 18) Opus, Vorbis, FLAC, MPEG audio and PCM decoded by KompozR itself (`kompoz-opus`, `kompoz-vorbis`,
   `kompoz-flac`, `kompoz-mp3`; stage 20: Opus, Vorbis, FLAC and MPEG audio only with their codec libraries,
   `media-codecs-opus`, `-vorbis`, `-flac`, `-mp3`) where the platform can't, under the same extension renderer mode
@@ -1244,8 +1259,11 @@ legends, decorations, fading edges and animated changes of the data. What differ
 ## Audio tags
 
 - `kompoz-audio-tags` doesn't read or write: Ogg FLAC (refused), an Ogg file of several streams interleaved (read,
-  not written), RF64 (WAVs over 4 GiB), Matroska/WebM, WMA/ASF, DSF/DFF, WavPack and Monkey's Audio files, Lyrics3
-  and an ID3v2 tag appended at an MP3's end (left as they are), MP4 chapters. A fragmented MP4 is written only where
+  not written), RF64 (WAVs over 4 GiB), Matroska/WebM, WMA/ASF, Lyrics3 and an ID3v2 tag appended at an MP3's end
+  (left as they are), MP4 chapters. (stage 21) A CAF file's `info` chunk is read, not written (a save says it isn't
+  supported); a DSDIFF file's `DIIN` title and artist are read, not written (its `ID3 ` chunk is what is written); a
+  DSDIFF file whose `ID3 ` chunk comes before its DST index isn't written (the index's places would move); WavPack's
+  and Monkey's Audio's APEv2 tag has no padding, so a change of its length over a path writes a new file. A fragmented MP4 is written only where
   its `moov` keeps its size or shrinks.
 - An MP3's ID3v2 tag is written in its own version (a new one: 2.4), without unsynchronisation, the extended header
   (its CRC would be wrong) or a footer, which a tag that had them loses; ID3v1 and APEv2 are updated where the file

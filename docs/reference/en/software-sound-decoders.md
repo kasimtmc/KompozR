@@ -68,4 +68,5 @@ Opus, Vorbis and FLAC are royalty-free formats; the MPEG audio Layer III patents
 ## See also
 
 - [Software video decoders](software-video-decoders.md)
+- [Lossless and DSD sound](lossless-sound-decoders.md) (stage 21: ALAC, WavPack, Monkey's Audio, DSD)
 - [The AV1 decoder](av1-decoder.md)

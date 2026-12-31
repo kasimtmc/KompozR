@@ -1046,7 +1046,9 @@ impl MfEngine {
 /// first bytes IVF's (`DKIF`), or Ogg's (`OggS`) Media Foundation can't read (Windows has no Ogg source without the
 /// Web Media Extensions: a file's asked of the source resolver itself, an HTTP(S) Ogg of `MFGetSupportedMimeTypes`).
 /// Files are sniffed; HTTP(S) URLs only when their path ends in an Ogg or IVF extension (a range request of their
-/// first bytes), every other URL left to Media Foundation.
+/// first bytes), every other URL left to Media Foundation. (stage 21) The sound files Media Foundation reads none of
+/// — AIFF, CAF, WavPack, Monkey's Audio, DSF, DSDIFF
+/// ([`sound_container`](kompoz_media_engine::software_video::demux::sound_container)) — are KompozR's engine's too.
 ///
 /// `engine`: whether the media engine plays it, not a source reader (a thumbnail's). The media engine reads Ogg
 /// files the source resolver doesn't open (the Web Media Extensions' Ogg source, which a Windows 11 with them
@@ -1073,7 +1075,9 @@ fn own_container_of(
         file = Some(path);
     } else if uri.starts_with("http://") || uri.starts_with("https://") {
         let path = uri.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
-        if ![".ivf", ".ogv", ".ogg", ".oga", ".ogx", ".opus"].iter().any(|e| path.ends_with(e)) {
+        let own = [".ivf", ".ogv", ".ogg", ".oga", ".ogx", ".opus"];
+        let sound = [".aif", ".aiff", ".aifc", ".caf", ".wv", ".ape", ".dsf", ".dff"];
+        if !own.iter().chain(&sound).any(|e| path.ends_with(e)) {
             return None;
         }
         let client = kompoz_media_engine::http::media_http()?;
@@ -1083,6 +1087,13 @@ fn own_container_of(
         head.truncate(HEAD);
     } else {
         return None;
+    }
+    // (stage 21) the sound files: by their first bytes, or (a Monkey's Audio file's ID3v2 tag before them) the
+    // extension
+    let extension = uri.split(['?', '#']).next().unwrap_or("").rsplit_once('.').map_or("", |(_, e)| e);
+    let extension = if extension.contains(['/', '\\']) { "" } else { extension };
+    if kompoz_media_engine::software_video::demux::sound_container(&head, extension).is_some() {
+        return Some(());
     }
     if head.len() < 4 || !decoder_pack::own_container(&head) {
         return None;
@@ -1665,9 +1676,16 @@ mod tests {
         let ivf = file("a.ivf", b"DKIF\0\0 \0VP90");
         let ogg = file("a.ogv", b"OggS\0\x02");
         let webm = file("a.webm", b"\x1aE\xdf\xa3");
+        // (stage 21)
+        let wv = file("a.wv", b"wvpk\x20\0\0\0\x10\x04\0\0\0\0\0\0");
+        let ape = file("a.ape", b"ID3\x04\0\0\0\0\0\x10");
+        let aiff = file("a.aiff", b"FORM\0\0\0\x20AIFFCOMM");
         for engine in [true, false] {
             for mode in [ExtensionRendererMode::ON, ExtensionRendererMode::PREFER] {
                 assert!(own_container_of(&ivf, &none, engine, mode).is_some());
+                for sound in [&wv, &ape, &aiff] {
+                    assert!(own_container_of(sound, &none, engine, mode).is_some(), "{sound}");
+                }
                 assert!(own_container_of(&webm, &none, engine, mode).is_none());
                 let missing = dir.join("missing.ivf").display().to_string();
                 assert!(own_container_of(&missing, &none, engine, mode).is_none());

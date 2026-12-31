@@ -661,13 +661,17 @@ dependencies = [
  "kompoz-material3-ripple",
  "kompoz-media",
  "kompoz-media-codec",
+ "kompoz-media-codec-alac",
+ "kompoz-media-codec-ape",
  "kompoz-media-codec-av1",
+ "kompoz-media-codec-dsd",
  "kompoz-media-codec-flac",
  "kompoz-media-codec-mp3",
  "kompoz-media-codec-opus",
  "kompoz-media-codec-theora",
  "kompoz-media-codec-vorbis",
  "kompoz-media-codec-vpx",
+ "kompoz-media-codec-wavpack",
  "kompoz-media-control",
  "kompoz-media-dash",
  "kompoz-media-effect",
@@ -728,6 +732,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-alac"
+version = "0.6.0"
+
+[[package]]
 name = "kompoz-animation"
 version = "0.6.0"
 dependencies = [
@@ -754,6 +762,10 @@ dependencies = [
  "kompoz-test-runner",
  "kompoz-ui",
 ]
+
+[[package]]
+name = "kompoz-ape"
+version = "0.6.0"
 
 [[package]]
 name = "kompoz-api-index"
@@ -970,6 +982,10 @@ dependencies = [
  "kompoz-test-runner",
  "kompoz-ui",
 ]
+
+[[package]]
+name = "kompoz-dsd"
+version = "0.6.0"
 
 [[package]]
 name = "kompoz-file-icons"
@@ -1454,12 +1470,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-media-codec-alac"
+version = "0.6.0"
+dependencies = [
+ "kompoz-alac",
+ "kompoz-media-codec",
+]
+
+[[package]]
+name = "kompoz-media-codec-ape"
+version = "0.6.0"
+dependencies = [
+ "kompoz-ape",
+ "kompoz-media-codec",
+]
+
+[[package]]
 name = "kompoz-media-codec-av1"
 version = "0.6.0"
 dependencies = [
  "kompoz-av1",
  "kompoz-media-codec",
  "kompoz-video",
+]
+
+[[package]]
+name = "kompoz-media-codec-dsd"
+version = "0.6.0"
+dependencies = [
+ "kompoz-dsd",
+ "kompoz-media-codec",
 ]
 
 [[package]]
@@ -1513,6 +1553,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-media-codec-wavpack"
+version = "0.6.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-wavpack",
+]
+
+[[package]]
 name = "kompoz-media-control"
 version = "0.6.0"
 dependencies = [
@@ -1558,13 +1606,17 @@ dependencies = [
  "kompoz-flac",
  "kompoz-graphics",
  "kompoz-media-codec",
+ "kompoz-media-codec-alac",
+ "kompoz-media-codec-ape",
  "kompoz-media-codec-av1",
+ "kompoz-media-codec-dsd",
  "kompoz-media-codec-flac",
  "kompoz-media-codec-mp3",
  "kompoz-media-codec-opus",
  "kompoz-media-codec-theora",
  "kompoz-media-codec-vorbis",
  "kompoz-media-codec-vpx",
+ "kompoz-media-codec-wavpack",
  "kompoz-media-engine",
  "kompoz-platform-sys",
  "kompoz-runtime",
@@ -2407,6 +2459,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-wavpack"
+version = "0.6.0"
+
+[[package]]
 name = "kompoz-web"
 version = "0.6.0"
 dependencies = [
@@ -2419,13 +2475,17 @@ version = "0.6.0"
 dependencies = [
  "kompoz-media",
  "kompoz-media-codec",
+ "kompoz-media-codec-alac",
+ "kompoz-media-codec-ape",
  "kompoz-media-codec-av1",
+ "kompoz-media-codec-dsd",
  "kompoz-media-codec-flac",
  "kompoz-media-codec-mp3",
  "kompoz-media-codec-opus",
  "kompoz-media-codec-theora",
  "kompoz-media-codec-vorbis",
  "kompoz-media-codec-vpx",
+ "kompoz-media-codec-wavpack",
  "kompoz-media-engine",
  "kompoz-thread",
 ]

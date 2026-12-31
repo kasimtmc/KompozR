@@ -26,6 +26,25 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The manifest standard (kompoz-api-index): `linux.dbus_services`, the D-Bus names the bus starts an app for, checked
   as bus names, `App::linux_dbus_services` and `manifest::dbus_service_file`.
 
+### Our own lossless and DSD sound: ALAC, WavPack, Monkey's Audio, DSD; AIFF, CAF and their tags (stage 21, s21-decoders)
+
+- KompozR's own decoders, in Rust, each a library of its own: `kompoz-alac` (16 to 32 bits, 1 to 8 channels),
+  `kompoz-wavpack` (WavPack 4 and 5: every lossless mode, floats, a hybrid file's lossy part), `kompoz-ape` (Monkey's
+  Audio 3.95 to 3.99, every level, 8 to 24 bits) and `kompoz-dsd` (DSD64 to DSD512 to PCM of 176.4/192 kHz or
+  88.2/96 kHz through a linear-phase Kaiser-windowed multistage FIR of 120 dB, flat to ±0.001 dB); their codec
+  libraries `kompoz-media-codec-alac`, `-wavpack`, `-ape`, `-dsd` (umbrella features `media-codecs-alac`,
+  `-wavpack`, `-ape`, `-dsd`, in `media-codecs`). The lossless ones are bit-exact against ffmpeg's and `wvunpack`'s
+  decodes.
+- `SoundCodec::Alac`, `WavPack`, `Ape` and `Dsd`; KompozR's demuxer reads AIFF and AIFF-C (PCM, `sowt`, floats,
+  μ-law, A-law), CAF (PCM, ALAC), WavPack's `.wv`, Monkey's Audio's `.ape`, DSF and DSDIFF files, ALAC in MP4 and
+  Matroska, WavPack in Matroska (`Container::Aiff`, `Caf`, `WavPack`, `Ape`, `Dsf`, `Dff`;
+  `demux::sound_container`). They play on KompozR's own engine wherever the platform's can't: Linux (its sound on
+  kompoz-audio's PulseAudio output; ALAC and WavPack also as GStreamer elements), Windows, macOS, Android, the web.
+- `kompoz-audio-tags` reads and writes WavPack's and Monkey's Audio's APEv2 tags, DSF's ID3v2 tag and DSDIFF's `ID3 `
+  chunk (its `DIIN` title and artist read), and reads CAF's `info` chunk (`AudioFormat::WavPack`, `MonkeysAudio`,
+  `Dsf`, `Dff`, `Caf`; `TagFormat::CafInfo`), with each format's length, rate, bits, channels and bitrate.
+- Fuzz targets `alac`, `wavpack`, `ape` and `dsd` in the weekly `codecs` group.
+
 ### The composition player: a multitrack edit previewed as it is exported (stage 20, s21 multitrack part 2)
 
 - `CompositionPlayer` (Media3's, with its `Builder`, `set_composition` / `set_composition_from`, `prepare`,

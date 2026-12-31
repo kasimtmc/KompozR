@@ -25,7 +25,8 @@ filekit = ["dep:kompoz-filekit"]
 # (stage 18) KompozR's own decoders, played where the platform has none for a picture or a sound, or reads no
 # container of the media (`software_video`, `ExtensionRendererMode`): (stage 20, the media-codecs unit) the codec
 # libraries the program links, each a crate of its own an app adds (kompoz-media-codec-av1, -vpx, -theora, -opus,
-# -vorbis, -flac, -mp3; the umbrella's `media-codecs-<family>` features), found through their contract.
+# -vorbis, -flac, -mp3; (stage 21) -alac, -wavpack, -ape, -dsd; the umbrella's `media-codecs-<family>` features),
+# found through their contract.
 kompoz-media-codec = { path = "../kompoz-media-codec", version = "0.6.0" }
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
 kompoz-filekit = { path = "../kompoz-filekit", version = "0.6.0", optional = true }
@@ -48,6 +49,10 @@ kompoz-media-codec-opus = { path = "../kompoz-media-codec-opus" }
 kompoz-media-codec-vorbis = { path = "../kompoz-media-codec-vorbis" }
 kompoz-media-codec-flac = { path = "../kompoz-media-codec-flac" }
 kompoz-media-codec-mp3 = { path = "../kompoz-media-codec-mp3" }
+kompoz-media-codec-alac = { path = "../kompoz-media-codec-alac" }
+kompoz-media-codec-wavpack = { path = "../kompoz-media-codec-wavpack" }
+kompoz-media-codec-ape = { path = "../kompoz-media-codec-ape" }
+kompoz-media-codec-dsd = { path = "../kompoz-media-codec-dsd" }
 # (tests that read a stream's own metadata to check what the engine made of it)
 kompoz-flac = { path = "../kompoz-flac" }
 kompoz-test-runner = { path = "../../core/kompoz-test-runner" }

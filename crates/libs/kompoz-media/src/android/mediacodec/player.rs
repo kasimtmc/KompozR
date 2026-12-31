@@ -416,6 +416,8 @@ impl Player {
             // (a file with nothing but sound it doesn't know, or with a picture KompozR reads itself: Theora's)
             Err(_) if sound.as_ref().is_some_and(|s| s.tracks.iter().any(|t| t.coding.is_some())) => {}
             Err(_) if own_video_format(&source).is_some() => {}
+            // (stage 21) (an AIFF, CAF, WavPack, Monkey's Audio or DSD file: KompozR's to read)
+            Err(_) if !own_sounds(&source, &OWN_SOUND_CONTAINERS[1..]).is_empty() => {}
             Err((kind, message)) => {
                 // (what KompozR's own reader finds there too, logged: an Ogg Theora file only it reads, failing once
                 // on CI's emulator, says why)
@@ -495,14 +497,15 @@ impl Player {
             && player.sounds.iter().all(|(_, f)| f.mime == "audio/raw")
             && kompoz_media_engine::software_video::sound::uses_ours_for_sound(player.mode, "audio/flac", true);
         if flac_ours
-            && let sounds = own_sounds(&player.source, Container::Flac)
+            && let sounds = own_sounds(&player.source, &[Container::Flac])
             && !sounds.is_empty()
         {
             player.sounds = sounds;
             audio_index = player.default_sound();
         }
         if player.sounds.is_empty() {
-            player.sounds = own_sounds(&player.source, Container::Ogg);
+            // (stage 21: and the sound files MediaExtractor doesn't read — AIFF, CAF, WavPack, Monkey's Audio, DSD)
+            player.sounds = own_sounds(&player.source, &OWN_SOUND_CONTAINERS);
             audio_index = player.default_sound();
             // (`OFF`: neither its picture nor its sound KompozR's; said as the picture's, as for a Matroska's Theora)
             if let Some(format) = &player.own_video
@@ -1835,13 +1838,26 @@ fn open_demuxer(source: &Source) -> Option<VideoDemuxer> {
     VideoDemuxer::open(Box::new(Seekable(reader, len)))
 }
 
-/// (stage 18) The sound tracks of a `container` file KompozR's demuxer reads (MediaExtractor reads none of an Ogg
-/// whose picture is Theora's, and gives a FLAC file's decoded), numbered from [`OWN_SOUND`]: their formats, each decoder's configuration
-/// as KompozR's demuxer gives it.
-fn own_sounds(source: &Source, container: Container) -> Vec<(usize, TrackFormat)> {
+/// The containers whose sound KompozR's demuxer reads where MediaExtractor reads none: an Ogg's beside Theora's
+/// picture; (stage 21) AIFF, CAF, WavPack, Monkey's Audio, DSF, DSDIFF.
+const OWN_SOUND_CONTAINERS: [Container; 7] = [
+    Container::Ogg,
+    Container::Aiff,
+    Container::Caf,
+    Container::WavPack,
+    Container::Ape,
+    Container::Dsf,
+    Container::Dff,
+];
+
+/// (stage 18) The sound tracks of a file of one of `containers` KompozR's demuxer reads (MediaExtractor reads none of
+/// an Ogg whose picture is Theora's, gives a FLAC file's decoded, and (stage 21) reads no AIFF, CAF, WavPack, Monkey's
+/// Audio or DSD file), numbered from [`OWN_SOUND`]: their formats, each decoder's configuration as KompozR's demuxer
+/// gives it.
+fn own_sounds(source: &Source, containers: &[Container]) -> Vec<(usize, TrackFormat)> {
     let Some(demuxer) = open_demuxer(source) else { return Vec::new() };
     let info = demuxer.info();
-    if info.container != container {
+    if !containers.contains(&info.container) {
         return Vec::new();
     }
     let duration_us = Some(info.duration_us).filter(|us| *us > 0);

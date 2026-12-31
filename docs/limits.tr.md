@@ -726,6 +726,21 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   GStreamer'ın ile Media Foundation'ın ayırıcılarının onu düşürdüğü yerde — yanlarında KompozR'ın dosyanın kabı dizini
   okur (yerel dosyalar; kümeleri oynatma oraya vardıkça yürünür; HTTP üzerinden bu iki motorun karelerinde yoktur);
   Dolby Vision profil 10 AV1 tabanını oynatır (10.1 HDR10, 10.4 HLG olarak), 10.0 bir çözücü hatasıyla reddedilir.
+- (aşama 21) ALAC, WavPack, Monkey's Audio ve DSD'yi KompozR kendisi çözer (`kompoz-alac`, `kompoz-wavpack`,
+  `kompoz-ape`, `kompoz-dsd`; kodek kütüphaneleri `media-codecs-alac`, `-wavpack`, `-ape`, `-dsd`); AIFF ve AIFF-C,
+  CAF, WavPack'in, Monkey's Audio'nun, DSF ve DSDIFF dosyalarını KompozR'ın ayırıcısı okur ve platformunkinin
+  çalamadığı her yerde KompozR'ın kendi motoru çalar (Linux ve Windows: hepsi; macOS: WavPack, Monkey's Audio ve DSD;
+  Android: MediaExtractor'ın okumadıkları; web: tarayıcının çalamadıkları); yerel bir dosya ilk baytlarından, bir URL
+  uzantısından tanınır. Çözülmeyen: ALAC'ın CCE ve PCE öğeleri; WavPack'in düzeltme dosyaları (`.wvc`: hibrit bir
+  dosya kayıplı çalar), DSD blokları, WavPack 3 ve öncesi, 2²⁰ örnekten uzun bloklar; 3.95'ten eski Monkey's Audio,
+  32 bitlik ve çok kanallı dosyaları; DST ile sıkıştırılmış DSDIFF (listelenir, çalınamaz). DSD yalnızca PCM olarak
+  çalar (176,4 ya da 192 kHz; `set_pcm_rate(PcmRate::Standard)` ile 88,2 ya da 96 kHz), hiçbir zaman DoP ya da ASIO
+  üzerinden DSD olarak değil; SACD'nin 0 dB'si −6 dBFS'dir (hiçbir şey kırpılmaz); dönüşümün 0,2–0,35 ms gecikmesi
+  zaman çizelgesinden düşülmez. CAF'ın ALAC hazırlık çerçeveleri atılmaz, bir CAF'ın düzenleme sayısı atlanır.
+  Matroska'daki WavPack ve ALAC'ı KompozR yalnızca Linux'un GStreamer'ı dosyayı okuduğunda (`kompozalacdec` ve
+  `kompozwavpackdec` öğeleri) ya da kendi motorunda çalar; Media Foundation ve AVFoundation Matroska açmaz. Linux'ta
+  KompozR'ın kendi motoru bu dosyaları GStreamer'ın çıkışıyla değil, kompoz-audio üzerinden PulseAudio'da (ya da
+  PipeWire'ın pulse sunucusunda) çalar: bir oynatıcının `KOMPOZ_MEDIA_AUDIO_SINK`'i onlara uygulanmaz.
 - (aşama 18) Opus, Vorbis, FLAC, MPEG sesi ve PCM, platformun çözemediği yerde KompozR'ın kendi çözücüleriyle
   (`kompoz-opus`, `kompoz-vorbis`, `kompoz-flac`, `kompoz-mp3`; aşama 20: Opus, Vorbis, FLAC ve MPEG sesi yalnızca
   kodek kütüphaneleriyle, `media-codecs-opus`, `-vorbis`, `-flac`, `-mp3`) çözülür; kural videolardaki eklenti
@@ -1315,8 +1330,12 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 ## Ses etiketleri
 
 - `kompoz-audio-tags` şunları okumaz ve yazmaz: Ogg FLAC (reddedilir), birkaç akışı iç içe geçmiş bir Ogg dosyası
-  (okunur, yazılmaz), RF64 (4 GiB'tan büyük WAV'lar), Matroska/WebM, WMA/ASF, DSF/DFF, WavPack ve Monkey's Audio
-  dosyaları, Lyrics3 ve bir MP3'ün sonuna eklenmiş bir ID3v2 etiketi (oldukları gibi kalırlar), MP4 bölümleri. Parçalı
+  (okunur, yazılmaz), RF64 (4 GiB'tan büyük WAV'lar), Matroska/WebM, WMA/ASF, Lyrics3 ve bir MP3'ün sonuna eklenmiş
+  bir ID3v2 etiketi (oldukları gibi kalırlar), MP4 bölümleri. (aşama 21) Bir CAF dosyasının `info` parçası okunur,
+  yazılmaz (kaydetme desteklenmediğini söyler); bir DSDIFF dosyasının `DIIN` başlığı ve sanatçısı okunur, yazılmaz
+  (yazılan onun `ID3 ` parçasıdır); `ID3 ` parçası DST dizininden önce gelen bir DSDIFF dosyası yazılmaz (dizinin
+  yerleri kayardı); WavPack'in ve Monkey's Audio'nun APEv2 etiketinde dolgu yoktur, bu yüzden bir yol üzerinden
+  uzunluğu değişen bir kaydetme yeni bir dosya yazar. Parçalı
   (fragmented) bir MP4 yalnızca `moov`'u boyutunu koruyor ya da küçülüyorsa yazılır.
 - Bir MP3'ün ID3v2 etiketi kendi sürümünde yazılır (yenisi: 2.4), eşzamansızlaştırmasız, genişletilmiş başlıksız (CRC'si
   yanlış olurdu) ve altbilgisiz; bunlara sahip bir etiket onları yitirir. ID3v1 ve APEv2 dosyada varsa güncellenir,

@@ -624,6 +624,11 @@ fn sound_stream(t: &Track) -> SoundStream {
             stream.config = [b"fLaC".as_slice(), blocks].concat();
             SoundCodec::Flac
         }),
+        // (stage 21) ALAC: its magic cookie, the `alac` box inside the entry (or QuickTime's `wave`)
+        b"alac" => find(b"alac").map(|cookie| {
+            stream.config = cookie.to_vec();
+            SoundCodec::Alac
+        }),
         b".mp3" => Some(SoundCodec::Mpeg { layer: 3 }),
         b"mp4a" => match find(b"esds").and_then(object_type) {
             Some(0x69 | 0x6B) => Some(SoundCodec::Mpeg { layer: 3 }),
