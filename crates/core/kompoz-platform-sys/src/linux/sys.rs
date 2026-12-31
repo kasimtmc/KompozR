@@ -2,7 +2,8 @@
 //! ([`crate::unix::sys`], re-exported here: eventfds, timerfds, `poll`, the monotonic clock, pipes, `dlopen`), as safe
 //! functions over libc (with that one, the only modules of the crate with `unsafe` code besides the FFI modules):
 //! memfds and mappings (shared memory for the compositor, a keymap handed over), V4L2's capability query (a camera
-//! looked for), SIGINT and SIGTERM turned into a quit. (inotify, which Android shares, is `unix::sys`'s.)
+//! looked for), SIGINT and SIGTERM turned into a quit, file descriptors passed over Unix sockets (D-Bus's). (inotify,
+//! which Android shares, is `unix::sys`'s.)
 //!
 //! Every `unsafe` block says why it holds.
 
@@ -200,4 +201,103 @@ pub fn wait_priority(fd: BorrowedFd<'_>, wake: BorrowedFd<'_>) -> io::Result<boo
         return if e.kind() == io::ErrorKind::Interrupted { Ok(false) } else { Err(e) };
     }
     Ok(raw[0].revents & (libc::POLLPRI | libc::POLLERR) != 0)
+}
+
+// ---- File descriptors over Unix sockets ---------------------------------------------------------------------------
+
+/// (stage 21) The most file descriptors one call of [`send_with_fds`] passes, and [`recv_with_fds`] takes (the
+/// kernel's `SCM_MAX_FD`).
+pub const MAX_PASSED_FDS: usize = 253;
+
+/// (stage 21) `bytes` written to the Unix socket `socket` with `fds` passed alongside them (`sendmsg`, `SCM_RIGHTS`:
+/// the peer receives its own copies with the first of these bytes): how many bytes went (the rest is the caller's to
+/// write, without the descriptors again).
+pub fn send_with_fds(socket: BorrowedFd<'_>, bytes: &[u8], fds: &[BorrowedFd<'_>]) -> io::Result<usize> {
+    if fds.len() > MAX_PASSED_FDS {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "too many file descriptors for one message"));
+    }
+    let raw: Vec<libc::c_int> = fds.iter().map(|f| f.as_raw_fd()).collect();
+    let data_len = std::mem::size_of_val(raw.as_slice());
+    // SAFETY: CMSG_SPACE only computes a size.
+    let space = unsafe { libc::CMSG_SPACE(data_len as u32) } as usize;
+    // (u64s: the control buffer aligned as a cmsghdr wants)
+    let mut control = vec![0u64; space.div_ceil(8).max(1)];
+    let mut iov = libc::iovec { iov_base: bytes.as_ptr() as *mut c_void, iov_len: bytes.len() };
+    // SAFETY: a zeroed msghdr is a valid empty one.
+    let mut msg: libc::msghdr = unsafe { std::mem::zeroed() };
+    msg.msg_iov = &mut iov;
+    msg.msg_iovlen = 1;
+    if !raw.is_empty() {
+        msg.msg_control = control.as_mut_ptr() as *mut c_void;
+        msg.msg_controllen = space as _;
+        // SAFETY: `msg` has a control buffer of `space` bytes: room for one header and `data_len` bytes of data.
+        let header = unsafe { libc::CMSG_FIRSTHDR(&msg) };
+        // SAFETY: `header` points into `control` (CMSG_FIRSTHDR of a buffer big enough is never null), and its data
+        // has room for `raw` (CMSG_SPACE of its length).
+        unsafe {
+            (*header).cmsg_level = libc::SOL_SOCKET;
+            (*header).cmsg_type = libc::SCM_RIGHTS;
+            (*header).cmsg_len = libc::CMSG_LEN(data_len as u32) as _;
+            std::ptr::copy_nonoverlapping(raw.as_ptr() as *const u8, libc::CMSG_DATA(header), data_len);
+        }
+    }
+    loop {
+        // SAFETY: `msg` points at `iov` (the caller's bytes, only read) and `control`, both alive for the call.
+        let n = unsafe { libc::sendmsg(socket.as_raw_fd(), &msg, libc::MSG_NOSIGNAL) };
+        if n >= 0 {
+            return Ok(n as usize);
+        }
+        let e = io::Error::last_os_error();
+        if e.kind() != io::ErrorKind::Interrupted {
+            return Err(e);
+        }
+    }
+}
+
+/// (stage 21) What is there on the Unix socket `socket`, read into `buf` (`recvmsg`): how many bytes (0: the peer
+/// closed it); the file descriptors passed with them appended to `fds` (close on exec).
+pub fn recv_with_fds(socket: BorrowedFd<'_>, buf: &mut [u8], fds: &mut Vec<OwnedFd>) -> io::Result<usize> {
+    let data_len = MAX_PASSED_FDS * std::mem::size_of::<libc::c_int>();
+    // SAFETY: CMSG_SPACE only computes a size.
+    let space = unsafe { libc::CMSG_SPACE(data_len as u32) } as usize;
+    let mut control = vec![0u64; space.div_ceil(8)];
+    let mut iov = libc::iovec { iov_base: buf.as_mut_ptr() as *mut c_void, iov_len: buf.len() };
+    // SAFETY: a zeroed msghdr is a valid empty one.
+    let mut msg: libc::msghdr = unsafe { std::mem::zeroed() };
+    msg.msg_iov = &mut iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = control.as_mut_ptr() as *mut c_void;
+    msg.msg_controllen = space as _;
+    let n = loop {
+        // SAFETY: `msg` points at `buf` and `control`, both writable and alive for the call.
+        let n = unsafe { libc::recvmsg(socket.as_raw_fd(), &mut msg, libc::MSG_CMSG_CLOEXEC) };
+        if n >= 0 {
+            break n as usize;
+        }
+        let e = io::Error::last_os_error();
+        if e.kind() != io::ErrorKind::Interrupted {
+            return Err(e);
+        }
+    };
+    // SAFETY: `msg`'s control buffer was filled by recvmsg (its msg_controllen says how much of it).
+    let mut header = unsafe { libc::CMSG_FIRSTHDR(&msg) };
+    while !header.is_null() {
+        // SAFETY: a header CMSG_FIRSTHDR or CMSG_NXTHDR gave is within the filled control buffer.
+        let (level, kind, len) = unsafe { ((*header).cmsg_level, (*header).cmsg_type, (*header).cmsg_len as usize) };
+        if level == libc::SOL_SOCKET && kind == libc::SCM_RIGHTS {
+            // SAFETY: as above; CMSG_LEN only computes a size.
+            let (data, start) = unsafe { (libc::CMSG_DATA(header), libc::CMSG_LEN(0) as usize) };
+            let count = len.saturating_sub(start) / std::mem::size_of::<libc::c_int>();
+            for i in 0..count {
+                // SAFETY: the data holds `count` ints (the header's length says so), perhaps unaligned.
+                let fd = unsafe { std::ptr::read_unaligned((data as *const libc::c_int).add(i)) };
+                if let Ok(fd) = owned(fd) {
+                    fds.push(fd);
+                }
+            }
+        }
+        // SAFETY: `header` is a header of `msg`'s control buffer.
+        header = unsafe { libc::CMSG_NXTHDR(&msg, header) };
+    }
+    Ok(n)
 }

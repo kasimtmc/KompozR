@@ -143,6 +143,12 @@ impl Message {
 
     /// Its bytes, sent as `serial` (little endian).
     pub fn encode(&self, serial: u32) -> Result<Vec<u8>, Error> {
+        self.encode_passing(serial, 0)
+    }
+
+    /// (stage 21) Its bytes, sent as `serial` with `unix_fds` file descriptors passed alongside (its header's
+    /// `UNIX_FDS` field: a `UnixFd` value of its body is an index into them).
+    pub(crate) fn encode_passing(&self, serial: u32, unix_fds: u32) -> Result<Vec<u8>, Error> {
         let missing = |what: &str| Error::Protocol(format!("a {:?} without {what}", self.kind));
         match self.kind {
             MessageType::MethodCall if self.path.is_none() || self.member.is_none() => {
@@ -191,6 +197,9 @@ impl Message {
         if !signature.is_empty() {
             field(8, Value::Signature(signature));
         }
+        if unix_fds > 0 {
+            field(9, Value::Uint32(unix_fds));
+        }
         let mut header = Encoder::new();
         header.buf.extend_from_slice(&[b'l', self.kind as u8, self.flags, 1]);
         header.buf.extend_from_slice(&(body.buf.len() as u32).to_le_bytes());
@@ -228,8 +237,17 @@ impl Message {
         Some(Ok(total))
     }
 
-    /// The message `bytes` are (all of them, as [`length`](Message::length) measured).
+    /// The message `bytes` are (all of them, as [`length`](Message::length) measured); one carrying file descriptors
+    /// is refused (a connection takes those: [`Connection::take_fds`](super::Connection::take_fds)).
     pub fn decode(bytes: &[u8]) -> Result<Message, Error> {
+        match Message::decode_passing(bytes)? {
+            (m, 0) => Ok(m),
+            _ => Err(Error::Protocol("a message carrying file descriptors (never negotiated)".into())),
+        }
+    }
+
+    /// (stage 21) The message `bytes` are, and how many file descriptors came with it (its `UNIX_FDS` field).
+    pub(crate) fn decode_passing(bytes: &[u8]) -> Result<(Message, u32), Error> {
         let bad = |why: &str| Error::Protocol(why.to_string());
         let total = Message::length(bytes).ok_or_else(|| bad("a message cut short"))??;
         if bytes.len() != total {
@@ -279,9 +297,6 @@ impl Message {
                 _ => {} // (unknown fields are ignored, as the specification asks)
             }
         }
-        if unix_fds > 0 {
-            return Err(bad("a message carrying file descriptors (never negotiated)"));
-        }
         let ok = match kind {
             MessageType::MethodCall => m.path.is_some() && m.member.is_some(),
             MessageType::Signal => m.path.is_some() && m.interface.is_some() && m.member.is_some(),
@@ -298,7 +313,7 @@ impl Message {
         if body_start + body.pos != total {
             return Err(bad("a body longer than its signature says"));
         }
-        Ok(m)
+        Ok((m, unix_fds))
     }
 }
 

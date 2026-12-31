@@ -12,8 +12,11 @@
 //! while let Some(m) = bus.read(None, Some(wake.as_fd()))? { … }   // signals, calls to serve
 //! ```
 //!
-//! Not done: file descriptors passed with messages (never negotiated: nothing KompozR asks for carries any), and
-//! transports other than Unix sockets (a desktop's buses are on those).
+//! (stage 21) File descriptors pass with messages where the bus agrees (`NEGOTIATE_UNIX_FD`, asked as every
+//! connection authenticates): [`Connection::send_with_fds`] and [`Connection::call_with_fds`] (a portal's `OpenFile`
+//! takes the file so), [`Connection::take_fds`] those that came with a message read.
+//!
+//! Not done: transports other than Unix sockets (a desktop's buses are on those).
 
 pub mod address;
 pub mod connection;
