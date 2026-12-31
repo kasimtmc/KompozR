@@ -44,6 +44,12 @@ const _: () = {
                 Self::Flac => "Flac",
                 Self::Mpa => "Mpa",
                 Self::Wav => "Wav",
+                Self::Aiff => "Aiff",
+                Self::Caf => "Caf",
+                Self::WavPack => "WavPack",
+                Self::Ape => "Ape",
+                Self::Dsf => "Dsf",
+                Self::Dff => "Dff",
             });
         }
     }

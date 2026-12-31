@@ -66,7 +66,8 @@ const EMPTY_VORBIS_COMMENT: &[u8] = b"\x03vorbis\0\0\0\0\0\0\0\0\x01";
 /// identification and setup headers apart, its comment header left out), a container's codec private data — and its
 /// rate and channels; none: it can't be made. Opus: its `OpusHead` (else one made of the rate and channels, one or two
 /// of them); Vorbis: its headers Xiph-laced, one after another or two of three; FLAC: `fLaC` and its metadata blocks,
-/// or STREAMINFO alone (its block header added); MPEG audio and PCM: nothing.
+/// or STREAMINFO alone (its block header added); MPEG audio and PCM: nothing; (stage 21) ALAC: its magic cookie;
+/// Monkey's Audio: the file's header from its `MAC `; WavPack and DSD: nothing.
 pub fn decoder_config(codec: SoundCodec, blobs: &[&[u8]], rate: u32, channels: usize) -> Option<Vec<u8>> {
     let first = blobs.first().copied().unwrap_or(&[]);
     let find = |data: &[u8], needle: &[u8]| data.windows(needle.len()).position(|w| w == needle);
@@ -103,6 +104,11 @@ pub fn decoder_config(codec: SoundCodec, blobs: &[&[u8]], rate: u32, channels: u
             Some(config)
         }
         SoundCodec::Mpeg { .. } | SoundCodec::Pcm(_) => Some(Vec::new()),
+        // (stage 21) ALAC: its magic cookie (whatever wraps it: the decoder finds it); Monkey's Audio: the file's
+        // header; WavPack and DSD: nothing
+        SoundCodec::Alac => (!first.is_empty()).then(|| first.to_vec()),
+        SoundCodec::Ape => find(first, b"MAC ").map(|at| first[at..].to_vec()),
+        SoundCodec::WavPack | SoundCodec::Dsd => Some(Vec::new()),
     }
 }
 
