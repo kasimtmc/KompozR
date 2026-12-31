@@ -1,0 +1,41 @@
+// Samples of kompoz-file-links: a link made where the platform can make one, a Windows shortcut made and read.
+package dev.kompozr.file.links.samples
+
+import dev.kompozr.file.links.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(createSymbolicLink, isLinkAvailable)
+@Kompozable
+fun CreateSymbolicLinkSample() {
+    var status by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isLinkAvailable(LinkFeature.SymbolicLink)) {
+            Button(onClick = {
+                val made = createSymbolicLink("/home/me/Desktop/Photos", "/home/me/Pictures/2026")
+                status = made.exceptionOrNull() ?: "Link made"
+            }) { Text("Link on the desktop") }
+        } else {
+            Text("Turn Developer Mode on to make links")
+        }
+        Text(status)
+    }
+}
+
+@Sample(createShortcut, readShortcut, Shortcut)
+@Kompozable
+fun ShortcutSample() {
+    val at = "C:\\Users\\me\\Desktop\\Notes.lnk"
+    var target by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isLinkAvailable(LinkFeature.Shortcut)) {
+            Button(onClick = {
+                createShortcut(at, Shortcut("C:\\Tools\\notes.exe").withArguments("--new-window").withDescription("Notes"))
+                target = readShortcut(at).getOrNull()?.let { "${it.target} ${it.arguments}" } ?: ""
+            }) { Text("Shortcut on the desktop") }
+        }
+        Text(target)
+    }
+}

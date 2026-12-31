@@ -2118,6 +2118,67 @@ Android telefon).
   kendisi.
 - Webde hiçbiri yoktur (her kullanılabilirlik sorgusu false).
 
+## Son kullanılan dosyalar (kompoz-recent-files)
+
+- Linux: liste `recently-used.xbel`'dir (GNOME'un, KDE'nin, Xfce'nin ve dosya iletişim kutularının okuduğu, GTK'nınki),
+  GLib'in yazdığı gibi yazılır (yer imlerinin zamanları mikrosaniye, uygulamaların exec satırları GLib'in tırnakladığı
+  gibi), dosyanın özel kilidi altında, bütün olarak yerine taşınır; öbür uygulamaların girdileri, verileri ve
+  açıklamaları değiştirilmedikleri yerde bayt bayt korunur. Ayrıştırılamayan ya da 32 MiB'tan büyük bir listenin
+  üstüne yazılmaz (`Failed`). En çok 1000 dosya tutulur (en uzun süredir kullanılmayanlar gider); kilidi 30 sn'den uzun tutan
+  bir yazar değişikliği başarısız kılar. GTK'nın kendi yazarları kilidi almaz, bu yüzden tam bizimkiyle aynı anda
+  onlardan birinin yaptığı bir değişiklik kaybolabilir (onunki ya da bizimki).
+- Windows: `SHAddToRecentDocs` neyi tutacağına kendisi karar verir (hiçbir uygulamanın kayıtlı olmadığı türden bir
+  dosya atlama listelerinin dışında kalabilir); liste Recent klasörünün `.lnk` kısayollarından okunur, bu yüzden bir
+  dosyanın MIME türü adından tahmin edilir, zamanları kısayolunkilerdir, grupları ve uygulamaları yoktur. Bir dosya
+  kısayolları silinerek çıkarılır; `clearRecentFiles` bütün listeyi (her uygulamanınkini) temizler, Windows'un burada
+  uygulama başına bir listesi yoktur. Atlama listelerinin kendi kategorileri (`ICustomDestinationList`) yazılmaz.
+- macOS: liste uygulamanın kendisinindir (`NSDocumentController`'ın "Son Kullanılanı Aç"ı ve Dock menüsü, kullanıcının
+  ayarının tuttuğu kadar dosya): öbür uygulamalar ve Finder'ın Son Kullanılanlar'ı onu görmez, ve tek bir dosya
+  çıkarılamaz (`isRecentFilesAvailable(Remove)` false'tur), yalnızca hepsi. Zamanlar tutulmaz; MIME türleri
+  dosyalardan tahmin edilir.
+- Android'in bir sistem listesi yoktur: liste uygulamanın kendisinindir, özel dosyalarında Linux'unki gibi bir XBEL
+  dosyası.
+- Web'de ve ekransız platformda yoktur.
+- Linux'un listesi, kilitlemesi ve başka süreçlerle paylaşılması (aynı anda birkaç yazar) burada testlerin kendi
+  listelerinde sınandı, GLib'in `GBookmarkFile`'ına karşı denetlendi; Windows'unki wine altında (yalnızca Recent
+  klasörü, Gezgin'in atlama listeleri değil); macOS'unki ve Android'inki derlendi (çapraz clippy), çalıştırılmadı.
+
+## Dosyaların kipleri ve sahipleri (kompoz-file-permissions)
+
+- Windows'ta Unix kipi yoktur: `setMode` ve bir ağacın kip değişikliği salt okunur özniteliğini ayarlar (sahibin yazma
+  bitine göre), `permissionsOf` `0o444`/`0o666` verir (bir klasör için `0o111` eklenir); ACL'ler okunmaz ve
+  değiştirilmez. Sahip güvenlik tanımlayıcısınınkidir; yalnızca hesap adıyla değiştirilir (`Account.Id`
+  `Unsupported`'tır), ve yalnızca geri yükleme ya da sahipliği alma ayrıcalığı olan bir süreçle (yükseltilmiş bir
+  yöneticininki); `isPermissionsAvailable(ChangeOwner)` bu sürecin buna sahip olup olmadığını söyler. Windows'ta
+  değiştirilecek bir dosya grubu yoktur (`ChangeGroup` false'tur).
+- Linux ve macOS: bir dosya başka bir kullanıcıya yalnızca root tarafından verilir; bir gruba, sahibi o gruptaysa
+  sahibi tarafından. Adlar sistemin hesap veritabanından aranır (`getpwnam_r` ve benzerleri: NSS, LDAP de) ve süreç
+  boyunca tutulur.
+- Android: kipler uygulamanın kendi depolamasında ayarlanır (paylaşılan depolamanın FUSE'u onları yok sayar); sahipler
+  değiştirilemez.
+- Bir ağacın değişikliği bağlantıları izlemez ve kiplerini değiştirmez (Linux'ta yoktur), yalnızca sahiplerini
+  (`lchown`); sabit bağlantılar her yol için bir kez değiştirilir. İlerleme, ağacın listesi bilindiğinde girdileri
+  sayar; okunamayan bir klasörün kendisi değiştirilir, içindekiler
+  görülmez (sayılmaz da).
+- Linux'unkiler burada testlerin kendi klasörlerinde sınandı (root'un sahip adları okundu, değiştirilmedi);
+  Windows'unkiler wine altında; macOS'unkiler ve Android'inkiler yalnızca derlendi.
+
+## Bağlantılar ve kısayollar (kompoz-file-links)
+
+- Windows simgesel bağlantıları bir yönetici için ya da Geliştirici Modu açıkken yapar (Windows 10 1703 ve sonrası);
+  onlarsız `NeedsDeveloperMode`. Yapıp yapamayacağı Geliştirici Modu'nun ayarına ve sürecin ayrıcalığına sorulur,
+  sonra geçici klasörde bir kez denenir. Bir bağlantının hedefi verildiği gibi yazılır (göreli bir hedef göreli kalır).
+- Junction'lar: yalnızca Windows, yerel bir sürücüdeki bir klasöre, mutlak bir yolla (ağ paylaşımları yok, dosyalar
+  yok).
+- Kısayollar: `IShellLinkW` ile Windows'un `.lnk` dosyaları; bir hedefin yolu verildiği gibi tutulur (okunurken ortam
+  değişkenleri açılmaz). Bir `.lnk` dosyası başka yerde sıradan bir dosyadır: `linkKind` yalnızca adına bakarak
+  `Shortcut` der, okumak `Unsupported`'tır. Freedesktop `.desktop` başlatıcıları ve macOS takma adları yapılmaz ya da
+  okunmaz.
+- Android'in paylaşılan depolaması simgesel bağlantıları tutmaz (FUSE'u onları reddeder); uygulamanın kendi depolaması
+  tutar.
+- Linux'unkiler burada geçici klasörlerde sınandı; Windows'un bağlantıları, junction'ları ve kısayolları wine altında;
+  macOS'unkiler ve Android'inkiler yalnızca derlendi.
+
 ## Pencere arka planları
 
 `Window(backdrop = …)` KompozR'ın kendisinindir (Compose for Desktop'ta yoktur). `transparent` bir pencere ister;

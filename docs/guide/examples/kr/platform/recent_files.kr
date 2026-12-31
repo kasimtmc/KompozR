@@ -1,0 +1,41 @@
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.recent.files.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A note's "Save": the file noted in the system's recent files list (the file manager's "Recent", the taskbar's and
+// the dock's lists), the list read back below the button, and a file of it forgotten.
+@Kompozable
+fun SaveAndRemember(note: String) {
+    val scope = rememberCoroutineScope()
+    var recent by remember { mutableStateOf(listOf<RecentFile>()) }
+    var status by remember { mutableStateOf("") }
+    Column {
+        if (isRecentFilesAvailable(RecentFilesFeature.Add)) {
+            Button(onClick = {
+                scope.launch {
+                    val noted = addRecentFile(note, RecentFileOptions().withGroups(listOf("notes")))
+                    status = if (noted.isSuccess) "Saved" else "Not noted: ${noted.exceptionOrNull()}"
+                    recent = recentFiles().getOrNull() ?: listOf()
+                }
+            }) { Text("Save") }
+        }
+        for (file in recent) {
+            Text("${file.path} (${file.mimeType})")
+        }
+        if (recent.isNotEmpty() && isRecentFilesAvailable(RecentFilesFeature.Remove)) {
+            Button(onClick = {
+                scope.launch {
+                    val removed = removeRecentFile(note)
+                    recent = recentFiles().getOrNull() ?: listOf()
+                    status = if (removed.isSuccess) "Forgotten" else "Not forgotten: ${removed.exceptionOrNull()}"
+                }
+            }) { Text("Forget it") }
+        }
+        Text(status)
+    }
+}

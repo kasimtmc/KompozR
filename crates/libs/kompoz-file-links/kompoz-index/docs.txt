@@ -1,0 +1,47 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_file_links's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_file_links
+doc		LinkError	AlreadyExists	Something is at the link's path already.
+doc		LinkError	Failed	What the system said went wrong otherwise, in its words.
+doc		LinkFeature	Junction	Windows' folder junctions made: `createJunction`.
+doc		LinkKind	Junction	A Windows junction (a folder's mount point).
+doc		LinkError	NeedsDeveloperMode	Windows makes symbolic links only with Developer Mode on (Settings, "For developers") or for an administrator.
+doc		LinkError	NotALink	The path isn't a link of the kind asked (a file that isn't a symbolic link or a junction, a file that isn't a shortcut, a junction's target that isn't a local folder).
+doc		LinkError	NotFound	The path (a link to read, a junction's target) isn't there.
+doc		LinkError	PermissionDenied	The system refused (rights: the folder isn't writable).
+doc			Shortcut	A shortcut to `target`, nothing else said: `Shortcut`'s constructor as Kotlin writes it.
+sample	ShortcutSample	val at = "C:\\\\Users\\\\me\\\\Desktop\\\\Notes.lnk"\nvar target by remember { mutableStateOf("") }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isLinkAvailable(LinkFeature.Shortcut)) {\n        Button(onClick = {\n            createShortcut(at, Shortcut("C:\\\\Tools\\\\notes.exe").withArguments("--new-window").withDescription("Notes"))\n            target = readShortcut(at).getOrNull()?.let { "${it.target} ${it.arguments}" } ?: ""\n        }) { Text("Shortcut on the desktop") }\n    }\n    Text(target)\n}
+doc		LinkFeature	Shortcut	Windows' `.lnk` shortcuts made and read: `createShortcut`, `readShortcut`.
+doc		LinkKind	Shortcut	A Windows shell shortcut: a file named `*.lnk` (on every platform: what its name says; read on Windows).
+doc			ShortcutIcon	`ShortcutIcon` as Kotlin writes it: `ShortcutIcon(path, index)`.
+doc		LinkFeature	SymbolicLink	Symbolic links made: `createSymbolicLink` (read everywhere: `readLink`).
+doc		LinkKind	SymbolicLink	A symbolic link (to a file or a folder, there or not).
+doc		LinkError	Unsupported	This platform can't do it (`isLinkAvailable` says so).
+doc		Shortcut	arguments	What the target is started with (a program's command line after its name), empty for none.
+doc			create_junction	Makes a Windows junction at `link` (a new folder) to the folder `target` (there; a local folder: Windows' junctions are to the machine's own disks, a relative path taken from the working folder). No rights are needed, as for Explorer's `mklink /J`. Elsewhere `LinkError.Unsupported` (a symbolic link is what those systems have).
+doc			create_shortcut	Makes a Windows shortcut at `at` (a `.lnk` file; one there already is replaced, as the shell's save does) to `shortcut`'s target, with its arguments, working folder, icon and description. A relative target is taken from the working folder (the shell keeps an absolute one). Elsewhere `LinkError.Unsupported`.\n\n```text\ncreateShortcut("C:\\\\Users\\\\me\\\\Desktop\\\\Notes.lnk", Shortcut("C:\\\\Tools\\\\notes.exe").withArguments("--new"))\n```
+sample	ShortcutSample	val at = "C:\\\\Users\\\\me\\\\Desktop\\\\Notes.lnk"\nvar target by remember { mutableStateOf("") }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isLinkAvailable(LinkFeature.Shortcut)) {\n        Button(onClick = {\n            createShortcut(at, Shortcut("C:\\\\Tools\\\\notes.exe").withArguments("--new-window").withDescription("Notes"))\n            target = readShortcut(at).getOrNull()?.let { "${it.target} ${it.arguments}" } ?: ""\n        }) { Text("Shortcut on the desktop") }\n    }\n    Text(target)\n}
+doc			create_symbolic_link	Makes a symbolic link at `link` to `target` (absolute, or relative to the link's folder, there or not yet). Something at `link` already is `LinkError.AlreadyExists`. On Windows a link to a folder is made as a folder's link (by what `target` is now; a target that isn't there yet makes a file's link), and without Developer Mode or the right to make links it is `LinkError.NeedsDeveloperMode`.\n\n```text\ncreateSymbolicLink("/home/me/Desktop/Photos", "../Pictures/2026")\n```
+sample	CreateSymbolicLinkSample	var status by remember { mutableStateOf("") }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isLinkAvailable(LinkFeature.SymbolicLink)) {\n        Button(onClick = {\n            val made = createSymbolicLink("/home/me/Desktop/Photos", "/home/me/Pictures/2026")\n            status = made.exceptionOrNull() ?: "Link made"\n        }) { Text("Link on the desktop") }\n    } else {\n        Text("Turn Developer Mode on to make links")\n    }\n    Text(status)\n}
+doc		Shortcut	description	Its comment: the tooltip Explorer shows, empty for none.
+doc		Shortcut	icon	Its icon, where it has one of its own (the target's otherwise).
+doc		ShortcutIcon	index	Which of the file's icons (0 the first; a negative one is a resource's id, as Windows takes it).
+doc			is_link_available	Whether this platform can make `feature` (module docs): what a file manager shows its "Make link" items by. Windows' symbolic links are available with Developer Mode on or with the right to make them (an elevated administrator's), as the process is now.
+sample	CreateSymbolicLinkSample	var status by remember { mutableStateOf("") }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isLinkAvailable(LinkFeature.SymbolicLink)) {\n        Button(onClick = {\n            val made = createSymbolicLink("/home/me/Desktop/Photos", "/home/me/Pictures/2026")\n            status = made.exceptionOrNull() ?: "Link made"\n        }) { Text("Link on the desktop") }\n    } else {\n        Text("Turn Developer Mode on to make links")\n    }\n    Text(status)\n}
+doc			link_kind	What the path is as a link: a symbolic link, a Windows junction, a shortcut (a file named `*.lnk`), or none of them (`null`: a file, a folder, nothing there). A link isn't followed.
+doc		Shortcut	new	A shortcut to `target`, nothing else said.
+doc			read_link	Where the symbolic link or the junction at `link` points, as it was made (a relative target stays relative); `LinkError.NotALink` for a path that is neither.
+doc			read_shortcut	The Windows shortcut at `at` (a `.lnk` file): its target, arguments, working folder, icon and description, as saved (not resolved: a target moved since is where it was). A file that isn't a shortcut is `LinkError.NotALink`. Elsewhere `LinkError.Unsupported`.
+sample	ShortcutSample	val at = "C:\\\\Users\\\\me\\\\Desktop\\\\Notes.lnk"\nvar target by remember { mutableStateOf("") }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isLinkAvailable(LinkFeature.Shortcut)) {\n        Button(onClick = {\n            createShortcut(at, Shortcut("C:\\\\Tools\\\\notes.exe").withArguments("--new-window").withDescription("Notes"))\n            target = readShortcut(at).getOrNull()?.let { "${it.target} ${it.arguments}" } ?: ""\n        }) { Text("Shortcut on the desktop") }\n    }\n    Text(target)\n}
+doc		Shortcut	target	The file or folder it opens (empty for a shortcut read whose target isn't a file: a Control Panel item's).
+doc		Shortcut	with_arguments	This shortcut with `Shortcut.arguments` set.
+doc		Shortcut	with_description	This shortcut with `Shortcut.description` set.
+doc		Shortcut	with_icon	This shortcut with `Shortcut.icon` set.
+doc		Shortcut	with_working_directory	This shortcut with `Shortcut.workingDirectory` set.
+doc		Shortcut	working_directory	The folder the target is started in, if it says.
+type		LinkError	Why it couldn't be done.
+type		LinkFeature	What `isLinkAvailable` is asked about.
+type		LinkKind	What a path is, as a link: `linkKind`.
+type		Shortcut	A Windows shell shortcut (a `.lnk` file): what it opens and how (`createShortcut`, `readShortcut`).\n\nKotlin: `Shortcut(target: String)`, changed as `Shortcut(target).withArguments("--new-window")`.
+type		ShortcutIcon	A shortcut's icon: an icon in a file (an `.ico`, or one of an `.exe`'s or a `.dll`'s by its index).

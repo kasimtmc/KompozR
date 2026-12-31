@@ -1,0 +1,38 @@
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.file.permissions.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A folder's "Properties": its mode as `ls -l` writes it and its owner, and a button that keeps the folder's tree to
+// its owner (chmod's `go-rwx` on every file and folder in it), its progress shown as it goes.
+@Kompozable
+fun FolderProperties(folder: String) {
+    val scope = rememberCoroutineScope()
+    var mode by remember { mutableStateOf(permissionsOf(folder).getOrNull()?.mode ?: 0u) }
+    var progress by remember { mutableStateOf(0f) }
+    var status by remember { mutableStateOf("") }
+    val owner = ownerOf(folder).getOrNull()
+    Column {
+        if (isPermissionsAvailable(PermissionsFeature.Mode)) Text(modeToString(mode))
+        if (owner != null) Text("Owner: ${owner.user ?: "${owner.userId}"}")
+        Button(onClick = {
+            scope.launch {
+                val change = PermissionChange().withMode(ModeEdit.parse("go-rwx").getOrThrow()).withRecursive(true)
+                val changed = changePermissions(folder, change) { p ->
+                    progress = p.done.toFloat() / p.total
+                    true
+                }
+                val report = changed.getOrNull()
+                status = if (report == null) "Not changed: ${changed.exceptionOrNull()}"
+                    else "${report.changed} changed, ${report.failures.size} refused"
+                mode = permissionsOf(folder).getOrNull()?.mode ?: 0u
+            }
+        }) { Text("Only for me") }
+        LinearProgressIndicator(progress = { progress })
+        Text(status)
+    }
+}

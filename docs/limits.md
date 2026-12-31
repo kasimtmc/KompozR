@@ -2001,6 +2001,60 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   and `gsettings` (the keyfile backend) in folders of the test's, terminals of the test's; never the desktop's own.
 - The web has none of them (each availability query false).
 
+## Recent files (kompoz-recent-files)
+
+- Linux: the list is `recently-used.xbel` (GTK's, which GNOME, KDE, Xfce and the file dialogs read), written as GLib
+  writes it (bookmark times in microseconds, the applications' exec lines quoted as GLib quotes them) under the file's
+  exclusive lock, renamed into place whole; other apps' entries, metadata and comments are kept byte for byte where
+  they weren't changed. A list that doesn't parse, or larger than 32 MiB, isn't written over (`Failed`). At most 1000
+  files are kept (the least recently used go); a writer that holds the lock longer than 30 s fails the change. GTK's own
+  writers don't take the lock, so a change made by one at the very moment of ours may be lost (theirs or ours).
+- Windows: `SHAddToRecentDocs` decides itself what it keeps (a file of a type no app is registered for may be left
+  out of jump lists); the list is read from the Recent folder's `.lnk` shortcuts, so a file's MIME type is guessed
+  from its name, its times are the shortcut's, and it has no groups or applications. A file is taken out by deleting
+  its shortcuts; `clearRecentFiles` clears the whole list (every app's), as Windows has no per-app list here. Jump
+  lists' own categories (`ICustomDestinationList`) aren't written.
+- macOS: the list is the app's own (`NSDocumentController`'s "Open Recent" and Dock menu, as many files as the user's
+  setting keeps): other apps and the Finder's Recents don't see it, and one file can't be taken out
+  (`isRecentFilesAvailable(Remove)` is false), only all. Times aren't kept; MIME types are guessed
+  from the files.
+- Android has no system list: the list is the app's own, an XBEL file in its private files, as Linux's.
+- The web and the headless platform have none.
+- Linux's list, its locking and its sharing with other processes (several writers at once) were tested here on lists
+  of the tests' own, checked against GLib's `GBookmarkFile`; Windows' under wine (its Recent folder only, not
+  Explorer's jump lists); macOS's and Android's were compiled (cross clippy) and not run.
+
+## Files' modes and owners (kompoz-file-permissions)
+
+- Windows has no Unix mode: `setMode` and a tree's mode change set the read-only attribute (by the owner's write bit),
+  `permissionsOf` gives `0o444`/`0o666` (`0o111` added for a folder); ACLs aren't read or changed. The owner is the
+  security descriptor's; it is changed only by account name (`Account.Id` is `Unsupported`), and only by a process
+  with the restore or take-ownership privilege (an elevated administrator's); `isPermissionsAvailable(ChangeOwner)`
+  says whether this process has it. Windows has no file group to change (`ChangeGroup` is false).
+- Linux and macOS: another user is given a file by root only; a group by its owner when they are in it. Names are
+  looked up through the system's account database (`getpwnam_r` and friends: NSS, LDAP included) and kept for the
+  process's life.
+- Android: modes are set in the app's own storage (the shared storage's FUSE ignores them); owners can't be changed.
+- A tree's change doesn't follow links and doesn't change their modes (Linux has none), only their owner (`lchown`);
+  hard links are changed once per path. The progress counts entries once the tree's listing is known; a folder that
+  can't be read is changed itself, what it holds
+  isn't seen (nor counted).
+- Linux's were tested here on the tests' own folders (root's owner names read, not changed); Windows' under wine;
+  macOS's and Android's compiled only.
+
+## Links and shortcuts (kompoz-file-links)
+
+- Windows makes symbolic links for an administrator or with Developer Mode on (Windows 10 1703 and later); without
+  them `NeedsDeveloperMode`. Whether it may is asked of Developer Mode's setting and the process's privilege, then
+  tried once in the temporary folder. A link's target is written as given (a relative one stays relative).
+- Junctions: Windows only, to a folder on a local drive given by an absolute path (no network shares, no files).
+- Shortcuts: Windows' `.lnk` files through `IShellLinkW`; a target's path is kept as given (environment variables
+  aren't expanded when read). A `.lnk` file is a plain file elsewhere: `linkKind` says `Shortcut` for one by its name
+  only, and reading it is `Unsupported`. Freedesktop `.desktop` launchers and macOS aliases aren't made or read.
+- Android's shared storage doesn't keep symbolic links (its FUSE refuses them); the app's own storage does.
+- Linux's were tested here on temporary folders; Windows' links, junctions and shortcuts under wine; macOS's and
+  Android's compiled only.
+
 ## Window backdrops
 
 `Window(backdrop = …)` is KompozR's own (Compose for Desktop has none). It needs a `transparent` window; an opaque

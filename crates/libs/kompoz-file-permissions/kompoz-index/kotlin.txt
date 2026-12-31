@@ -1,0 +1,140 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_file_permissions's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_file_permissions
+item	ChangeGroup	ChangeGroup	Variant		PermissionsFeature		None	PermissionsFeature	REACHABLE
+item	ChangeOwner	ChangeOwner	Variant		PermissionsFeature		None	PermissionsFeature	REACHABLE
+item	Failed	Failed	Variant		PermissionsError		None	PermissionsError	REACHABLE
+param	0	0	String	none		0
+item	Id	Id	Variant		Account		None	Account	REACHABLE
+param	0	0	u32	none		0
+item	InvalidMode	InvalidMode	Variant		PermissionsError		None	PermissionsError	REACHABLE
+param	0	0	String	none		0
+item	Mode	Mode	Variant		PermissionsFeature		None	PermissionsFeature	REACHABLE
+item	Name	Name	Variant		Account		None	Account	REACHABLE
+param	0	0	String	none		0
+item	NoSuchGroup	NoSuchGroup	Variant		PermissionsError		None	PermissionsError	REACHABLE
+param	0	0	String	none		0
+item	NoSuchUser	NoSuchUser	Variant		PermissionsError		None	PermissionsError	REACHABLE
+param	0	0	String	none		0
+item	NotFound	NotFound	Variant		PermissionsError		None	PermissionsError	REACHABLE
+param	0	0	PathBuf	none		0
+item	Owner	Owner	Variant		PermissionsFeature		None	PermissionsFeature	REACHABLE
+item	PermissionChange	PermissionChange	Function	tree			None	PermissionChange	
+item	PermissionDenied	PermissionDenied	Variant		PermissionsError		None	PermissionsError	REACHABLE
+param	0	0	PathBuf	none		0
+item	ReadOnly	ReadOnly	Variant		PermissionsFeature		None	PermissionsFeature	REACHABLE
+item	Unsupported	Unsupported	Variant		PermissionsError		None	PermissionsError	REACHABLE
+item	add	add	Function	mode	ModeEdit		None	ModeEdit	
+param	bits	bits	u32	none		0
+item	apply	apply	Method	mode	ModeEdit		Ref	u32	
+param	mode	mode	u32	none		0
+param	is_folder	isFolder	bool	none		0
+item	cancelled	cancelled	Property	tree	ChangeReport		Ref	bool	
+item	changePermissions	change_permissions	Function	tree			None	Result<ChangeReport, PermissionsError>	SUSPEND
+param	path	path	impl Into<PathBuf>	none		0
+param	change	change	PermissionChange	none		0
+param	on_progress	onProgress	impl FnMut(ChangeProgress) -> bool	none		0	FnMut	1	ChangeProgress	bool		0	0
+item	changed	changed	Property	tree	ChangeReport		Ref	u64	
+item	done	done	Property	tree	ChangeProgress		Ref	u64	
+item	error	error	Property	tree	ChangeFailure		Ref	PermissionsError	
+item	failures	failures	Property	tree	ChangeReport		Ref	Vec<ChangeFailure>	
+item	files	files	Property	tree	PermissionChange		Ref	ModeEdit	
+item	folders	folders	Property	tree	PermissionChange		Ref	ModeEdit	
+item	group	group	Property		FileOwner		Ref	Option<String>	REACHABLE
+item	group	group	Property	tree	PermissionChange		Ref	Option<Account>	
+item	groupId	group_id	Function				None	Option<u32>	REACHABLE
+param	name	name	&str	none		0
+item	groupId	group_id	Property		FileOwner		Ref	Option<u32>	REACHABLE
+item	groupId	group_id	Property		FilePermissions		Ref	Option<u32>	REACHABLE
+item	groupName	group_name	Function				None	Option<String>	REACHABLE
+param	gid	gid	u32	none		0
+item	groupSid	group_sid	Property		FileOwner		Ref	Option<String>	REACHABLE
+item	isPermissionsAvailable	is_permissions_available	Function				None	bool	REACHABLE
+param	feature	feature	PermissionsFeature	none		0
+item	isReadOnly	is_read_only	Property		FilePermissions		Ref	bool	REACHABLE
+item	isUnchanged	is_unchanged	Method	mode	ModeEdit		Ref	bool	
+item	mode	mode	Property		FilePermissions		Ref	u32	REACHABLE
+item	modeToString	mode_to_string	Function	mode			None	String	
+param	mode	mode	u32	none		0
+item	ownerOf	owner_of	Function				None	Result<FileOwner, PermissionsError>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+item	parse	parse	Function	mode	ModeEdit		None	Result<ModeEdit, PermissionsError>	
+param	text	text	&str	none		0
+item	path	path	Property	tree	ChangeFailure		Ref	PathBuf	
+item	path	path	Property	tree	ChangeProgress		Ref	PathBuf	
+item	permissionsOf	permissions_of	Function				None	Result<FilePermissions, PermissionsError>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+item	recursive	recursive	Property	tree	PermissionChange		Ref	bool	
+item	remove	remove	Function	mode	ModeEdit		None	ModeEdit	
+param	bits	bits	u32	none		0
+item	set	set	Function	mode	ModeEdit		None	ModeEdit	
+param	mode	mode	u32	none		0
+item	setMode	set_mode	Function				None	Result<(), PermissionsError>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+param	mode	mode	u32	none		0
+item	setOwner	set_owner	Function				None	Result<(), PermissionsError>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+param	user	user	Option<Account>	none		0
+param	group	group	Option<Account>	kotlin	null	0
+item	setReadOnly	set_read_only	Function				None	Result<(), PermissionsError>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+param	read_only	readOnly	bool	none		0
+item	total	total	Property	tree	ChangeProgress		Ref	u64	
+item	unchanged	unchanged	Function	mode	ModeEdit		None	ModeEdit	
+item	user	user	Property		FileOwner		Ref	Option<String>	REACHABLE
+item	user	user	Property	tree	PermissionChange		Ref	Option<Account>	
+item	userId	user_id	Function				None	Option<u32>	REACHABLE
+param	name	name	&str	none		0
+item	userId	user_id	Property		FileOwner		Ref	Option<u32>	REACHABLE
+item	userId	user_id	Property		FilePermissions		Ref	Option<u32>	REACHABLE
+item	userName	user_name	Function				None	Option<String>	REACHABLE
+param	uid	uid	u32	none		0
+item	userSid	user_sid	Property		FileOwner		Ref	Option<String>	REACHABLE
+item	withFileMode	with_file_mode	Method	tree	PermissionChange		Value	PermissionChange	
+param	files	files	ModeEdit	none		0
+item	withFolderMode	with_folder_mode	Method	tree	PermissionChange		Value	PermissionChange	
+param	folders	folders	ModeEdit	none		0
+item	withGroup	with_group	Method	tree	PermissionChange		Value	PermissionChange	
+param	group	group	Account	none		0
+item	withMode	with_mode	Method	tree	PermissionChange		Value	PermissionChange	
+param	edit	edit	ModeEdit	none		0
+item	withRecursive	with_recursive	Method	tree	PermissionChange		Value	PermissionChange	
+param	recursive	recursive	bool	none		0
+item	withUser	with_user	Method	tree	PermissionChange		Value	PermissionChange	
+param	user	user	Account	none		0
+type	Account	Account
+type	PermissionsError	PermissionsError
+type	PermissionsFeature	PermissionsFeature
+copy	FilePermissions
+copy	PermissionsFeature
+package	Account
+package	ChangeFailure
+package	ChangeProgress
+package	ChangeReport
+package	FileOwner
+package	FilePermissions
+package	ModeEdit
+package	PermissionChange
+package	PermissionsError
+package	PermissionsFeature
+package	apply
+package	changePermissions
+package	groupId
+package	groupName
+package	isPermissionsAvailable
+package	isUnchanged
+package	modeToString
+package	ownerOf
+package	permissionsOf
+package	setMode
+package	setOwner
+package	setReadOnly
+package	userId
+package	userName
+package	withFileMode
+package	withFolderMode
+package	withGroup
+package	withMode
+package	withRecursive
+package	withUser

@@ -100,7 +100,9 @@ tested	kompoz-file-icons	0.4.0	0.5.0
 tested	kompoz-file-icons	0.5.0	0.5.0
 tested	kompoz-file-icons	0.5.0	0.6.0
 tested	kompoz-file-icons	0.6.0	0.6.0
+tested	kompoz-file-links	0.6.0	0.6.0
 tested	kompoz-file-manager-service	0.6.0	0.6.0
+tested	kompoz-file-permissions	0.6.0	0.6.0
 tested	kompoz-filekit	0.3.0	0.3.0
 tested	kompoz-filekit	0.3.0	0.4.0
 tested	kompoz-filekit	0.4.0	0.4.0
@@ -440,6 +442,7 @@ tested	kompoz-ratingbar	0.4.0	0.5.0
 tested	kompoz-ratingbar	0.5.0	0.5.0
 tested	kompoz-ratingbar	0.5.0	0.6.0
 tested	kompoz-ratingbar	0.6.0	0.6.0
+tested	kompoz-recent-files	0.6.0	0.6.0
 tested	kompoz-reorderable	0.3.0	0.3.0
 tested	kompoz-reorderable	0.3.0	0.4.0
 tested	kompoz-reorderable	0.4.0	0.4.0

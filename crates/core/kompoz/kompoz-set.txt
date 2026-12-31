@@ -26,7 +26,9 @@ crate	kompoz-crypto	0.6.0	core	-	-
 crate	kompoz-datastore	0.6.0	library	datastore	0.6.0
 crate	kompoz-datatable	0.6.0	library	datatable	0.6.0
 crate	kompoz-file-icons	0.6.0	library	file-icons	0.6.0
+crate	kompoz-file-links	0.6.0	library	file-links	0.6.0
 crate	kompoz-file-manager-service	0.6.0	library	file-manager-service	0.6.0
+crate	kompoz-file-permissions	0.6.0	library	file-permissions	0.6.0
 crate	kompoz-filekit	0.6.0	library	filekit	0.6.0
 crate	kompoz-flac	0.6.0	library	-	0.6.0
 crate	kompoz-fluent	0.6.0	library	fluent	0.6.0
@@ -94,6 +96,7 @@ crate	kompoz-platform-sys	0.6.0	core	-	-
 crate	kompoz-preview	0.6.0	library	preview	0.6.0
 crate	kompoz-qr	0.6.0	library	qr	0.6.0
 crate	kompoz-ratingbar	0.6.0	library	ratingbar	0.6.0
+crate	kompoz-recent-files	0.6.0	library	recent-files	0.6.0
 crate	kompoz-reorderable	0.6.0	library	reorderable	0.6.0
 crate	kompoz-resources	0.6.0	library	resources	0.6.0
 crate	kompoz-richtext	0.6.0	library	richtext	0.6.0
