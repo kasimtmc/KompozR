@@ -7,7 +7,7 @@
 
 use super::VM;
 use super::guard;
-use super::jni::{Env, JNIEnv, JObject, native};
+use super::jni::{Env, JNIEnv, JObject, Local, native};
 use super::log_line;
 use kompoz_net::http::{HttpError, HttpExchange, HttpHead, HttpRequest, http_execute, stopping};
 use std::ffi::c_void;
@@ -20,16 +20,23 @@ use std::time::Duration;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 /// KompozArtworkProvider's native registered (JNI_OnLoad, where the app's classes are); without the provider (no
-/// `:kompoz-media-session` in the app) nothing.
+/// `:kompoz-media-session-media3` in the app) nothing.
 pub(crate) fn load(env: &Env<'_>) {
-    let Some(class) = env.find_class(c"dev/kompozr/media/session/KompozArtworkProvider") else { return };
+    if let Some(class) = env.find_class(c"dev/kompozr/media/session/KompozArtworkProvider") {
+        register(env, &class);
+    }
+}
+
+/// `nativeDownload` registered on `class` (the provider's; stage 21: the framework session's, KompozPlatformMediaSession,
+/// which reads a URL's artwork itself).
+pub(crate) fn register(env: &Env<'_>, class: &Local<'_>) {
     let natives = [native(
         c"nativeDownload",
         c"(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
         native_download as *mut c_void,
     )];
-    if !env.register_natives(&class, &natives) {
-        log_line("kompoz: KompozArtworkProvider's native not registered: a URL's artwork can't be downloaded");
+    if !env.register_natives(class, &natives) {
+        log_line("kompoz: the media session's artwork native not registered: a URL's artwork can't be downloaded");
     }
 }
 
@@ -76,8 +83,8 @@ fn download(url: &str, path: &str) -> Result<(), String> {
     exchange.file.sync_all().map_err(|e| format!("{path}: {e}"))
 }
 
-/// `KompozArtworkProvider.nativeDownload(url, path)`: null once the file is whole, else why it isn't (the
-/// provider's binder thread, which it blocks until then, as its own client did).
+/// `KompozArtworkProvider.nativeDownload(url, path)` (and KompozPlatformMediaSession's): null once the file is whole,
+/// else why it isn't (the provider's binder thread, the session's artwork thread, which it blocks until then).
 extern "system" fn native_download(_: *mut JNIEnv, _: JObject, url: JObject, path: JObject) -> JObject {
     guard("KompozArtworkProvider.nativeDownload", JObject::null(), || {
         let Some(env) = VM.get().and_then(|vm| vm.env()) else { return JObject::null() };

@@ -156,6 +156,15 @@ pub fn set_platform_media_session_factory(factory: Option<PlatformMediaSessionFa
     FACTORY.with(|f| *f.borrow_mut() = factory);
 }
 
+/// (stage 21) Whether the platform shows a media session: a session's of the platform's own set (Android's — Media3's
+/// or the framework's —, the web's), else the desktop's media center where it has one (kompoz-media-control's
+/// service: an MPRIS bus on Linux, SMTC, Now Playing). False: [`platform_media_session`]'s shows nothing.
+///
+/// Kotlin: `isMediaSessionAvailable(): Boolean`
+pub fn is_media_session_available() -> bool {
+    FACTORY.with(|f| f.borrow().is_some()) || crate::desktop::available()
+}
+
 /// The platform's media session (Nucleus's `platformMediaSession()`): one per app where the platform has a single
 /// one (the desktop's media center, the browser's), the latest binding's.
 ///

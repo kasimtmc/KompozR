@@ -839,7 +839,7 @@ mod linux {
             );
             let t = common::Player::new(Rc::new(GstEngine::new(true, Some(&sink))) as Rc<dyn PlaybackEngine>);
             let p = &t.player;
-            let items = parts.iter().map(|f| MediaItem::new(&f.display().to_string())).collect::<Vec<_>>();
+            let items = parts.iter().map(|f| MediaItem::new(f.display().to_string())).collect::<Vec<_>>();
             let changed = Rc::new(Cell::new(0));
             let c = changed.clone();
             p.set_on_item_changed(Some(Rc::new(move |_| c.set(c.get() + 1))));

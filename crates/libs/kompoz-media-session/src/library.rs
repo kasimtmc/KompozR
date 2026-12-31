@@ -277,6 +277,16 @@ pub fn set_platform_media_library_factory(factory: Option<PlatformMediaLibraryFa
     FACTORY.with(|f| *f.borrow_mut() = factory);
 }
 
+/// (stage 21) Whether the platform shows a browsable media library: Android with Media3's session (the `media3`
+/// feature: `:kompoz-media-session-media3`), where Android Auto, Wear OS and the system's other media browsers browse
+/// it. False — the framework's own session on Android, the desktop, the web —: [`platform_media_library`]'s is
+/// [`NoMediaLibrary`], which shows nothing.
+///
+/// Kotlin: `isMediaLibraryAvailable(): Boolean`
+pub fn is_media_library_available() -> bool {
+    FACTORY.with(|f| f.borrow().is_some())
+}
+
 /// The platform's media library.
 ///
 /// Kotlin: `platformMediaLibrary(): PlatformMediaLibrary`
