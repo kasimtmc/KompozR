@@ -284,7 +284,8 @@ mod tests {
             .build();
         let lengths = [Some(2_000_000), None, Some(1_000_000), Some(3_000_000)];
         let p = place(&seq.edited_media_items, &lengths, 33_333).unwrap();
-        let at: Vec<(usize, i64, i64, bool)> = p.spans.iter().map(|s| (s.entry, s.start_us, s.len_us, s.over_previous)).collect();
+        let at: Vec<(usize, i64, i64, bool)> =
+            p.spans.iter().map(|s| (s.entry, s.start_us, s.len_us, s.over_previous)).collect();
         // a from 0; b after the gap (its transition over the layers below: nothing of its sequence before it); c over
         // b's last 0.5 s.
         assert_eq!(at, [(0, 0, 2_000_000, false), (2, 2_500_000, 1_000_000, false), (3, 3_000_000, 3_000_000, true)]);
@@ -333,8 +334,22 @@ mod tests {
     #[test]
     fn transitions_show_and_sound_as_their_kind_says() {
         let tr = |kind| Some(fade(kind, 1_000_000));
-        let a = Span { entry: 0, start_us: 0, len_us: 3_000_000, transition_in: None, over_previous: false, transition_out: None };
-        let b = |kind| Span { entry: 1, start_us: 2_000_000, len_us: 3_000_000, transition_in: tr(kind), over_previous: true, transition_out: None };
+        let a = Span {
+            entry: 0,
+            start_us: 0,
+            len_us: 3_000_000,
+            transition_in: None,
+            over_previous: false,
+            transition_out: None,
+        };
+        let b = |kind| Span {
+            entry: 1,
+            start_us: 2_000_000,
+            len_us: 3_000_000,
+            transition_in: tr(kind),
+            over_previous: true,
+            transition_out: None,
+        };
         // Crossfade: b's alpha up through the overlap, a's untouched under it; equal power sound.
         let x = b(TransitionKind::Crossfade);
         assert_eq!(x.look_at(2_250_000, None).unwrap().alpha, 0.25);
@@ -355,7 +370,12 @@ mod tests {
         assert_eq!(a.look_at(2_250_000, Some(&s)).unwrap().slide, -0.25);
         assert_eq!(s.look_at(2_250_000, None).unwrap().slide, 0.75);
         // Over the layers below: in from transparent, out to black.
-        let alone = Span { transition_in: tr(TransitionKind::Crossfade), over_previous: false, transition_out: tr(TransitionKind::FadeToBlack), ..a };
+        let alone = Span {
+            transition_in: tr(TransitionKind::Crossfade),
+            over_previous: false,
+            transition_out: tr(TransitionKind::FadeToBlack),
+            ..a
+        };
         assert_eq!(alone.look_at(500_000, None).unwrap().alpha, 0.5);
         assert_eq!(alone.look_at(2_500_000, None).unwrap().black, 0.5);
         assert_eq!(alone.look_at(3_000_000, None), None);

@@ -117,7 +117,8 @@ impl GpuFrames {
             black: 0.0,
         };
         let none = VideoEffects::default();
-        let picture = Picture { size, layers: std::slice::from_ref(&layer), effects: &none, look: None, t_us: t_out_us };
+        let picture =
+            Picture { size, layers: std::slice::from_ref(&layer), effects: &none, look: None, t_us: t_out_us };
         self.render(&picture, layout)
     }
 
@@ -205,7 +206,12 @@ impl GpuFrames {
     }
 
     /// The composited picture drawn through the composition's effects into the output, read back.
-    fn draw_composited(&mut self, frame: GpuVideoFrame, picture: &Picture<'_>, plan: &FramePlan) -> Result<Vec<u8>, String> {
+    fn draw_composited(
+        &mut self,
+        frame: GpuVideoFrame,
+        picture: &Picture<'_>,
+        plan: &FramePlan,
+    ) -> Result<Vec<u8>, String> {
         let peak = frame.content_peak(1000.0);
         frame.set_lut(self.lut_for(frame.color.transfer, picture.look, peak));
         let (cw, ch) = (frame.width, frame.height);
@@ -278,7 +284,11 @@ impl GpuFrames {
         if layer.black > 0.0 {
             let (ow, oh) = plan.output_size();
             r.push_transform(&p.transform.to_matrix());
-            r.fill_round_rect(Rect::new(0.0, 0.0, ow, oh), Default::default(), Color::new(0.0, 0.0, 0.0, layer.black.min(1.0)));
+            r.fill_round_rect(
+                Rect::new(0.0, 0.0, ow, oh),
+                Default::default(),
+                Color::new(0.0, 0.0, 0.0, layer.black.min(1.0)),
+            );
             r.pop_transform();
         }
         if group {

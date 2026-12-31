@@ -140,7 +140,12 @@ impl TrackPlacement {
 
     /// Its rectangle in a picture of `output` (px).
     pub fn rect_in(&self, output: (f32, f32)) -> Rect {
-        Rect::new(self.rect.left * output.0, self.rect.top * output.1, self.rect.right * output.0, self.rect.bottom * output.1)
+        Rect::new(
+            self.rect.left * output.0,
+            self.rect.top * output.1,
+            self.rect.right * output.0,
+            self.rect.bottom * output.1,
+        )
     }
 }
 
@@ -248,7 +253,9 @@ mod tests {
         let p = layout.placement(1, 0, (1920.0, 1080.0), (1920.0, 1080.0), (1080.0, 1920.0));
         let (x0, y0) = p.transform.map((0.0, 0.0));
         let (x1, y1) = p.transform.map((1920.0, 1080.0));
-        assert!((x0, x1) == (0.0, 1080.0) && (y0 - (1920.0 - 607.5) / 2.0).abs() < 1e-3 && (y1 - y0 - 607.5).abs() < 1e-3);
+        assert!(
+            (x0, x1) == (0.0, 1080.0) && (y0 - (1920.0 - 607.5) / 2.0).abs() < 1e-3 && (y1 - y0 - 607.5).abs() < 1e-3
+        );
         // Its overlay settings: anchored at the rectangle's centre, scaled by its share.
         let o = layout.overlay_settings(0, 0);
         assert_eq!((o.background_frame_anchor, o.scale, o.alpha_scale), ((0.5, -0.5), (0.5, 0.5), 0.5));

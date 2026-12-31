@@ -31,7 +31,10 @@ fn the_edit_is_built_as_written() {
     assert!(music.is_looping);
     assert_eq!(music.audio_fade_out_at_end.as_ref().map(|f| f.duration_us), Some(2_000_000));
     let timed = timeline();
-    assert_eq!(timed.edited_media_items.iter().map(|i| i.timeline_start_us).collect::<Vec<_>>(), [Some(0), Some(3_000_000)]);
+    assert_eq!(
+        timed.edited_media_items.iter().map(|i| i.timeline_start_us).collect::<Vec<_>>(),
+        [Some(0), Some(3_000_000)]
+    );
     let _ = inverted();
 }
 

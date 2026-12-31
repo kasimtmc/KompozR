@@ -204,8 +204,10 @@ fn probe(job: &Job) -> Result<Vec<Sequence>, ExportException> {
                 false => job.platform.open_audio(uri).map_err(|e| decoder_init_error(uri, e))?,
             };
             let clip = edited.media_item.clipping_configuration;
-            let mut duration =
-                video.as_ref().and_then(|v| v.info().duration_us).or_else(|| audio.as_ref().and_then(|a| a.duration_us()));
+            let mut duration = video
+                .as_ref()
+                .and_then(|v| v.info().duration_us)
+                .or_else(|| audio.as_ref().and_then(|a| a.duration_us()));
             if duration.is_none() && clip.end_us().is_none() && !edited.remove_video && !shown {
                 // (a hidden layer's item whose length nothing else says: its video asked, once)
                 duration = job
@@ -357,10 +359,17 @@ impl Drawing<'_> {
                 let (l, t, r, b) = input.transform.bounds(input_size.0, input_size.1);
                 Rect::new(l, t, r, b)
             });
-            placement.transform = placement.transform.then(Affine::translate(look.slide * (place.right - place.left), 0.0));
+            placement.transform =
+                placement.transform.then(Affine::translate(look.slide * (place.right - place.left), 0.0));
             placement.clip = Some(place);
         }
-        Some(Layer { frame, effects: item.effects.clone(), look: item.effects.look(self.look_hdr), placement, black: look.black })
+        Some(Layer {
+            frame,
+            effects: item.effects.clone(),
+            look: item.effects.look(self.look_hdr),
+            placement,
+            black: look.black,
+        })
     }
 
     fn render(
@@ -415,7 +424,12 @@ impl OnScreen {
     }
 
     /// The frame shown at `t_us` of the output: the last at or before it (before the item's first: its first).
-    fn frame_at(&mut self, t_us: i64, item: &Item, drawing: &Drawing<'_>) -> Result<Option<Arc<GpuVideoFrame>>, ExportException> {
+    fn frame_at(
+        &mut self,
+        t_us: i64,
+        item: &Item,
+        drawing: &Drawing<'_>,
+    ) -> Result<Option<Arc<GpuVideoFrame>>, ExportException> {
         loop {
             self.read(item, drawing)?;
             match &self.next {
@@ -693,7 +707,12 @@ impl SequenceAudio {
     }
 
     /// The next `frames` of the sequence's sound.
-    fn pull(&mut self, seq: &Sequence, frames: usize, platform: &dyn ExportPlatform) -> Result<Vec<f32>, ExportException> {
+    fn pull(
+        &mut self,
+        seq: &Sequence,
+        frames: usize,
+        platform: &dyn ExportPlatform,
+    ) -> Result<Vec<f32>, ExportException> {
         let c = self.channels;
         let (g0, g1) = (self.given, self.given + frames as i64);
         // The spans starting before this piece's end, started.
@@ -738,7 +757,8 @@ impl SequenceAudio {
             }
             let part = self.take(st, item, (hi - lo) as usize)?;
             let next = spans.get(st.span + 1);
-            let faded = span.transition_in.is_some() || span.transition_out.is_some() || next.is_some_and(|n| n.over_previous);
+            let faded =
+                span.transition_in.is_some() || span.transition_out.is_some() || next.is_some_and(|n| n.over_previous);
             for (j, frame) in part.chunks_exact(c).enumerate() {
                 let f = lo + j as i64;
                 let mut gain = 1.0;
@@ -762,7 +782,9 @@ impl SequenceAudio {
     /// The composition's end fade's gain at output frame `f`.
     fn end_gain(&self, f: i64) -> f32 {
         match &self.end_fade {
-            Some((start, len, shape)) if f >= *start => shape.get_gain_factor_at((f - start).min(*len), *len).clamp(0.0, 1.0),
+            Some((start, len, shape)) if f >= *start => {
+                shape.get_gain_factor_at((f - start).min(*len), *len).clamp(0.0, 1.0)
+            }
             _ => 1.0,
         }
     }
@@ -888,7 +910,8 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         configured: false,
     };
     if let Some(a) = &audio_encoding {
-        writer.sequences = sequences.iter().map(|s| SequenceAudio::new(a.sample_rate, a.channels, s, total_us)).collect();
+        writer.sequences =
+            sequences.iter().map(|s| SequenceAudio::new(a.sample_rate, a.channels, s, total_us)).collect();
     }
     let platform = job.platform.as_ref();
     let drawing = Drawing {
@@ -906,7 +929,8 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
                 sink.video_layout().unwrap_or_else(|| YuvLayout::packed(enc.width, enc.height, enc.hdr.is_some()));
             let shown: Vec<usize> = (0..sequences.len()).filter(|&k| sequences[k].draws()).collect();
             let mut emit = |t: i64, yuv: Vec<u8>, writer: &mut Writer| -> Result<(), ExportException> {
-                sink.write_video(&yuv, t).map_err(|e| ExportException::new(ExportException::ERROR_CODE_ENCODING_FAILED, e))?;
+                sink.write_video(&yuv, t)
+                    .map_err(|e| ExportException::new(ExportException::ERROR_CODE_ENCODING_FAILED, e))?;
                 frames += 1;
                 writer.write_until(&sequences, platform, sink.as_mut(), t)?;
                 job.progress.store(((t * 100) / total_us).clamp(0, 99) as i32, Ordering::Relaxed);
@@ -955,7 +979,14 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
                                 if last.is_some_and(|l| t < l + min_gap) {
                                     continue;
                                 }
-                                let layer = drawing.layer(item, input, input_size, drawing.frame(frame), t, timeline::SpanLook::PLAIN);
+                                let layer = drawing.layer(
+                                    item,
+                                    input,
+                                    input_size,
+                                    drawing.frame(frame),
+                                    t,
+                                    timeline::SpanLook::PLAIN,
+                                );
                                 let yuv = drawing.render(r.as_mut(), layer.as_slice(), t, &layout)?;
                                 emit(t, yuv, &mut writer)?;
                                 last = Some(t);

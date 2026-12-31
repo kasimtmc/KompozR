@@ -80,7 +80,7 @@ impl FrameRenderer for CpuRenderer {
 
     fn render(&mut self, picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
         let Some(layer) = picture.layers.last() else {
-            let black = vec![0, 0, 0, 255].repeat((layout.width * layout.height) as usize);
+            let black = [0, 0, 0, 255].repeat((layout.width * layout.height) as usize);
             return Ok(kompoz_media_transformer::yuv::rgba8_to_nv12(&black, layout));
         };
         let (fw, fh, rgba) =

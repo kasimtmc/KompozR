@@ -376,10 +376,8 @@ impl EditedMediaItemSequence {
         if let Some(w) = items.windows(2).find(|w| w[0].0 == w[1].0) {
             return Err(format!("two items start at {} µs", w[0].0));
         }
-        let items: Vec<EditedMediaItem> = items
-            .into_iter()
-            .map(|(start, item)| EditedMediaItem { timeline_start_us: Some(start), ..item })
-            .collect();
+        let items: Vec<EditedMediaItem> =
+            items.into_iter().map(|(start, item)| EditedMediaItem { timeline_start_us: Some(start), ..item }).collect();
         let lengths: Vec<Option<i64>> = items.iter().map(EditedMediaItem::known_output_duration_us).collect();
         crate::timeline::place(&items, &lengths, 1_000_000 / 60)?;
         Ok(EditedMediaItemSequence::new(items, false))

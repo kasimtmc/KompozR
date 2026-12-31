@@ -110,7 +110,10 @@ fn video_sequences_are_layers_sequence_0_on_top_placed_by_the_track_layout() {
     // wide in a 64 × 36 place, its top and bottom cut), clipped to it; then a alone.
     let first = &pics[0].layers;
     assert_eq!(first.iter().map(|l| l.size).collect::<Vec<_>>(), [(64, 36), (32, 32)]);
-    assert_eq!((first[0].origin, first[0].scale, first[0].clip), ((0.0, 0.0), 2.0, Some(Rect::new(0.0, 0.0, 128.0, 72.0))));
+    assert_eq!(
+        (first[0].origin, first[0].scale, first[0].clip),
+        ((0.0, 0.0), 2.0, Some(Rect::new(0.0, 0.0, 128.0, 72.0)))
+    );
     assert_eq!(first[1].clip, Some(Rect::new(64.0, 36.0, 128.0, 72.0)));
     assert!((first[1].scale - 2.0).abs() < 1e-6 && first[1].origin == (64.0, 36.0 - 14.0), "{:?}", first[1]);
     assert!(pics.iter().filter(|p| p.t >= 1_000_000).all(|p| p.layers.len() == 1 && p.layers[0].size == (64, 36)));

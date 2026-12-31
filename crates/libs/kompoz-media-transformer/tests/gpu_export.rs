@@ -12,11 +12,11 @@ use kompoz_media_engine::export::YuvLayout;
 use kompoz_media_transformer::LayerPlacement;
 use kompoz_media_transformer::gpu::GpuFrames;
 use kompoz_media_transformer::pipeline::{Layer, Picture};
-use std::sync::Arc;
 use kompoz_text::TextStyle;
 use kompoz_video::{
     ColorPrimaries, ColorTransfer, GpuVideoFrame, LookHdr, PlaneLayout, VideoColor, VideoPixelFormat, YCbCrMatrix,
 };
+use std::sync::Arc;
 
 /// The renderer for `w` × `h` pictures, none (the test skipped) where no device can be made and none is required.
 fn frames(w: i32, h: i32, hdr: Option<ColorTransfer>) -> Option<GpuFrames> {
@@ -173,7 +173,8 @@ fn hdr_frames_stay_hdr() {
     let layout = YuvLayout::packed(64, 32, true);
     let picture = Picture { size: (32, 16), layers: &layers, effects: &effects, look: None, t_us: 0 };
     let out = gpu.render(&picture, &layout).expect("a picture");
-    let code = |x: usize| u16::from_le_bytes([out[x * 2 + 16 * layout.stride], out[x * 2 + 1 + 16 * layout.stride]]) >> 6;
+    let code =
+        |x: usize| u16::from_le_bytes([out[x * 2 + 16 * layout.stride], out[x * 2 + 1 + 16 * layout.stride]]) >> 6;
     assert!((code(8) as i32 - 572).abs() <= 10, "SDR white composited: {}", code(8));
     assert!((code(56) as i32 - 723).abs() <= 10, "1000 cd/m² composited: {}", code(56));
     // Tone mapped to SDR instead: an 8-bit picture whose white is (near) the top.
@@ -293,7 +294,8 @@ fn composition_effects_draw_over_the_composited_picture_once_and_a_shared_lut_is
     assert!(bright && near(nv12_at(&yuv, &layout, 2, 2), RED, 4), "no caption drawn");
     // One LUT (an inversion, from its values) shared by two layers: both through it (red becomes cyan), its table
     // one.
-    let values = (0..8).flat_map(|i| [1.0 - (i & 1) as f32, 1.0 - ((i >> 1) & 1) as f32, 1.0 - (i >> 2) as f32]).collect();
+    let values =
+        (0..8).flat_map(|i| [1.0 - (i & 1) as f32, 1.0 - ((i >> 1) & 1) as f32, 1.0 - (i >> 2) as f32]).collect();
     let invert = SingleColorLut::from_values(2, values).unwrap();
     let (a, b) = (VideoEffects::new(vec![invert.clone().into()]), VideoEffects::new(vec![invert.into()]));
     let shared = [

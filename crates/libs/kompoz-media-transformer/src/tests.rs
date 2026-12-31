@@ -27,13 +27,22 @@ struct Fake {
 }
 
 fn fakes() -> std::collections::HashMap<&'static str, Fake> {
-    let dc = |duration_us, video, level| Fake { duration_us, video, audio: Some((48_000, 1)), gappy: false, dc: Some(level) };
+    let dc = |duration_us, video, level| Fake {
+        duration_us,
+        video,
+        audio: Some((48_000, 1)),
+        gappy: false,
+        dc: Some(level),
+    };
     [
         // (stage 20) Video with a constant for its sound: x at 0.5, y at 0.25; music at 0.2.
         ("x.mp4", dc(2_000_000, Some((64, 36)), 0.5)),
         ("y.mp4", dc(2_000_000, Some((32, 32)), 0.25)),
         ("dc-music.m4a", dc(700_000, None, 0.2)),
-        ("a.mp4", Fake { duration_us: 2_000_000, video: Some((64, 36)), audio: Some((48_000, 2)), gappy: false, dc: None }),
+        (
+            "a.mp4",
+            Fake { duration_us: 2_000_000, video: Some((64, 36)), audio: Some((48_000, 2)), gappy: false, dc: None },
+        ),
         ("b.mp4", Fake { duration_us: 1_000_000, video: Some((32, 32)), audio: None, gappy: false, dc: None }),
         ("music.m4a", Fake { duration_us: 700_000, video: None, audio: Some((44_100, 1)), gappy: false, dc: None }),
         ("gappy.m4a", Fake { duration_us: 2_000_000, video: None, audio: Some((48_000, 1)), gappy: true, dc: None }),

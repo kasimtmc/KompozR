@@ -285,7 +285,9 @@ mod tests {
         // (a default of 0.5: never unity)
         assert_eq!(g.is_unity_until(500, 1000), TIME_UNSET);
         // A default of 1: unity until the next fade, then to the end.
-        let g = DefaultGainProvider::Builder(1.0).add_fade_at(500_000, 100_000, DefaultGainProvider::FADE_OUT_LINEAR).build();
+        let g = DefaultGainProvider::Builder(1.0)
+            .add_fade_at(500_000, 100_000, DefaultGainProvider::FADE_OUT_LINEAR)
+            .build();
         assert_eq!(g.is_unity_until(0, 1000), 500);
         assert_eq!(g.is_unity_until(550, 1000), TIME_UNSET);
         assert_eq!(g.is_unity_until(600, 1000), TIME_END_OF_SOURCE);
@@ -301,7 +303,8 @@ mod tests {
 
     #[test]
     fn the_processor_counts_from_where_it_is_flushed() {
-        let g = DefaultGainProvider::Builder(1.0).add_fade_at(0, 1_000_000, DefaultGainProvider::FADE_IN_LINEAR).build();
+        let g =
+            DefaultGainProvider::Builder(1.0).add_fade_at(0, 1_000_000, DefaultGainProvider::FADE_IN_LINEAR).build();
         let mut p = GainProcessor::new(g);
         assert!(!p.is_active());
         p.configure(AudioFormat::float(1000, 2)).unwrap();

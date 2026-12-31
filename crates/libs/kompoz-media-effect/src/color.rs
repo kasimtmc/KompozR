@@ -261,7 +261,7 @@ impl SingleColorLut {
         if !(2..=256).contains(&size) || values.len() != n * 3 {
             return Err(format!("a LUT of side {size} has {n} colours (3 values each), not {} values", values.len()));
         }
-        let table = values.chunks_exact(3).map(|c| [c[0], c[1], c[2]].map(|v| v.clamp(0.0, 1.0))).collect();
+        let table = values.as_chunks::<3>().0.iter().map(|c| c.map(|v| v.clamp(0.0, 1.0))).collect();
         let size = size as usize;
         Ok(SingleColorLut { lut: Arc::new(Lut3d { size, domain: ([0.0; 3], [1.0; 3]), table }) })
     }
