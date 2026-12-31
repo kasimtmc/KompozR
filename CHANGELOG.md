@@ -23,7 +23,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (CheckAuthorization on the system bus), `helper_action_id`; none inside a sandbox.
 - `kompoz-shortcuts` (`shortcuts`): `request_pin_shortcut(ShortcutInfo)` and `remove_shortcut` — Android's
   ShortcutManager (a VIEW intent of the link to the launcher activity), a desktop entry on the Linux Desktop (the
-  AppImage's or Flatpak's start where the app is one), a `.lnk` on the Windows Desktop (IShellLinkW); none on macOS.
+  AppImage's or Flatpak's start where the app is one), a `.lnk` on the Windows Desktop (kompoz-file-links'
+  `create_shortcut`); none on macOS.
 - `kompoz-installer` (`installer`): `install_package(apk, InstallOptions, on_state)` through
   Android's PackageInstaller session (the install permission asked first, the system's confirmation, its statuses as
   `InstallState`s and `InstallError`s), `can_request_package_installs`. kompoz-updater's APK install is this library's

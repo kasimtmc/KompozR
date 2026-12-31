@@ -79,7 +79,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`installer`](#installer) | 0.6.0 | `kompoz-installer` | `kompoz::installer` | `dev.kompozr.installer` |  |
 | [`apk`](#apk) | 0.6.0 | `kompoz-apk` | `kompoz::apk` | `dev.kompozr.apk` |  |
 | [`content-picker`](#content-picker) | 0.6.0 | `kompoz-content-picker` | `kompoz::content_picker` | `dev.kompozr.content.picker` |  |
-| [`shortcuts`](#shortcuts) | 0.6.0 | `kompoz-shortcuts` | `kompoz::shortcuts` | `dev.kompozr.shortcuts` |  |
+| [`shortcuts`](#shortcuts) | 0.6.0 | `kompoz-shortcuts` | `kompoz::shortcuts` | `dev.kompozr.shortcuts` | `file-links` |
 | [`file-manager-service`](#file-manager-service) | 0.6.0 | `kompoz-file-manager-service` | `kompoz::file_manager_service` | `dev.kompozr.file.manager.service` |  |
 | [`terminal`](#terminal) | 0.6.0 | `kompoz-terminal` | `kompoz::terminal` | `dev.kompozr.terminal` |  |
 | [`wallpaper`](#wallpaper) | 0.6.0 | `kompoz-wallpaper` | `kompoz::wallpaper` | `dev.kompozr.wallpaper` |  |
@@ -1235,6 +1235,8 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Android:** Gradle modülü `:kompoz-content-picker` (`android/`); ad alanı `dev.kompozr.content.picker`; en düşük SDK 29; derlendiği SDK 36
 
 ### `shortcuts`
+
+- **Açtıkları:** `file-links`
 
 #### kompoz-shortcuts
 

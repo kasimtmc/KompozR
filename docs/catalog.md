@@ -79,7 +79,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`installer`](#installer) | 0.6.0 | `kompoz-installer` | `kompoz::installer` | `dev.kompozr.installer` |  |
 | [`apk`](#apk) | 0.6.0 | `kompoz-apk` | `kompoz::apk` | `dev.kompozr.apk` |  |
 | [`content-picker`](#content-picker) | 0.6.0 | `kompoz-content-picker` | `kompoz::content_picker` | `dev.kompozr.content.picker` |  |
-| [`shortcuts`](#shortcuts) | 0.6.0 | `kompoz-shortcuts` | `kompoz::shortcuts` | `dev.kompozr.shortcuts` |  |
+| [`shortcuts`](#shortcuts) | 0.6.0 | `kompoz-shortcuts` | `kompoz::shortcuts` | `dev.kompozr.shortcuts` | `file-links` |
 | [`file-manager-service`](#file-manager-service) | 0.6.0 | `kompoz-file-manager-service` | `kompoz::file_manager_service` | `dev.kompozr.file.manager.service` |  |
 | [`terminal`](#terminal) | 0.6.0 | `kompoz-terminal` | `kompoz::terminal` | `dev.kompozr.terminal` |  |
 | [`wallpaper`](#wallpaper) | 0.6.0 | `kompoz-wallpaper` | `kompoz::wallpaper` | `dev.kompozr.wallpaper` |  |
@@ -1235,6 +1235,8 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Android:** Gradle module `:kompoz-content-picker` (`android/`); namespace `dev.kompozr.content.picker`; lowest SDK 29; compiled against SDK 36
 
 ### `shortcuts`
+
+- **Turns on:** `file-links`
 
 #### kompoz-shortcuts
 

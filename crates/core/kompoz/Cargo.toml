@@ -173,7 +173,7 @@ apk = ["dep:kompoz-apk"]
 # (stage 21) The app answering other apps' GET_CONTENT and OPEN_DOCUMENT requests on Android
 content-picker = ["dep:kompoz-content-picker"]
 # (stage 21) A shortcut to one of the app's places pinned on the home screen or the desktop (Android, Linux, Windows)
-shortcuts = ["dep:kompoz-shortcuts"]
+shortcuts = ["dep:kompoz-shortcuts", "file-links"]
 # (stage 21) The desktop shell's pieces: the desktop's file manager (org.freedesktop.FileManager1 served), "open
 # terminal here", "set as wallpaper", the device kept awake for a long job
 file-manager-service = ["dep:kompoz-file-manager-service"]

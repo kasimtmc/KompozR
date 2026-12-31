@@ -1,45 +1,14 @@
 //! (Windows) Shortcuts as shell links on the user's Desktop ([`DesktopLinks`]): `<label>.lnk` (the characters a
 //! file's name can't have left out), its target the app's program, its arguments the link (quoted as Windows'
-//! command lines are), its icon the `.ico` given or the program's, its description the long label; saved through
-//! IShellLinkW and IPersistFile.
-//!
-//! An FFI module: each `unsafe` block says why it holds.
-
-#![allow(unsafe_code)]
+//! command lines are), its icon the `.ico` given or the program's, its description the long label; made by
+//! kompoz-file-links' `create_shortcut` (IShellLinkW and IPersistFile).
 
 use crate::{ShortcutError, ShortcutInfo, ShortcutsBackend};
+use kompoz_file_links::{LinkError, Shortcut, ShortcutIcon, create_shortcut};
 use std::path::{Path, PathBuf};
-use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
-    CoUninitialize, IPersistFile,
-};
-use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
-use windows::core::{Interface, PCWSTR};
 
-/// COM started on this thread while it lives.
-struct Com;
-
-impl Com {
-    fn start() -> Com {
-        // SAFETY: COM started on this thread, once; matched by the guard's CoUninitialize.
-        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
-        Com
-    }
-}
-
-impl Drop for Com {
-    fn drop(&mut self) {
-        // SAFETY: the CoInitializeEx of this guard's start, on this thread.
-        unsafe { CoUninitialize() };
-    }
-}
-
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(std::iter::once(0)).collect()
-}
-
-fn failed(e: windows::core::Error) -> ShortcutError {
-    ShortcutError::Failed(e.message())
+fn failed(e: LinkError) -> ShortcutError {
+    ShortcutError::Failed(e.to_string())
 }
 
 /// A label as a file's name: the characters Windows' names can't have, and those at its end it drops, left out.
@@ -110,23 +79,14 @@ impl DesktopLinks {
     }
 
     fn save(at: &Path, shortcut: &ShortcutInfo) -> Result<(), ShortcutError> {
-        let _com = Com::start();
         let program = std::env::current_exe().map_err(|e| ShortcutError::Failed(e.to_string()))?;
-        let (target, args) = (wide(&program.to_string_lossy()), wide(&quoted(&shortcut.link)));
-        let description = wide(shortcut.long_label.as_deref().unwrap_or(&shortcut.short_label));
-        let at_w = wide(&at.to_string_lossy());
-        // SAFETY: COM is started on this thread; every string is NUL-terminated and outlives its call.
-        unsafe {
-            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).map_err(failed)?;
-            link.SetPath(PCWSTR(target.as_ptr())).map_err(failed)?;
-            link.SetArguments(PCWSTR(args.as_ptr())).map_err(failed)?;
-            link.SetDescription(PCWSTR(description.as_ptr())).map_err(failed)?;
-            let icon = shortcut.icon.as_ref().map(|p| p.to_string_lossy().into_owned());
-            let icon_w = wide(icon.as_deref().unwrap_or(&program.to_string_lossy()));
-            link.SetIconLocation(PCWSTR(icon_w.as_ptr()), 0).map_err(failed)?;
-            let file: IPersistFile = link.cast().map_err(failed)?;
-            file.Save(PCWSTR(at_w.as_ptr()), true).map_err(failed)
+        let mut link = Shortcut::new(&program)
+            .with_arguments(quoted(&shortcut.link))
+            .with_description(shortcut.long_label.as_deref().unwrap_or(&shortcut.short_label));
+        if let Some(icon) = &shortcut.icon {
+            link = link.with_icon(ShortcutIcon(icon, 0));
         }
+        create_shortcut(at, &link).map_err(failed)
     }
 }
 

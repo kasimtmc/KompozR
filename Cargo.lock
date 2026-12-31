@@ -2167,10 +2167,10 @@ dependencies = [
 name = "kompoz-shortcuts"
 version = "0.6.0"
 dependencies = [
+ "kompoz-file-links",
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-ui",
- "windows",
 ]
 
 [[package]]
