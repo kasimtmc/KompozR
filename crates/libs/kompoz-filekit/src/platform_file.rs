@@ -1214,7 +1214,7 @@ mod tests {
         let (seen, wait) = mpsc::channel::<()>();
         let told: Rc<RefCell<Vec<(i64, i64)>>> = Rc::default();
         let t = told.clone();
-        let mut job = Box::pin(with_progress(
+        let mut job = std::pin::pin!(with_progress(
             move |copied, total| {
                 t.borrow_mut().push((copied, total));
                 if copied > 0 && copied < total {

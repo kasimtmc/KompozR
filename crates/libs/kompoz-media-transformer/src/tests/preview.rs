@@ -312,12 +312,15 @@ fn a_composition_player_plays_pauses_seeks_and_redraws_an_edit_without_reopening
     let full = volume(1.0);
     r.player.set_composition(edit(0.0, corner(), &full, 1.0));
     let state: &dyn VideoPlayerState = &r.player;
-    r.until("open", |r| r.player.has_media() && r.drawn() > 0);
+    // (a picture is drawn before the output is handed it, on the player's looper: waited for as well)
+    let shown = |r: &Running| {
+        let output = (&r.player as &dyn VideoPlayerState).playback().video_output();
+        output.is_some_and(|o| o.current_video().is_some_and(|(_, f)| f.display_size == (64, 36)))
+    };
+    r.until("open, its first frame shown", |r| r.player.has_media() && r.drawn() > 0 && shown(r));
     assert_eq!(r.player.get_duration(), 2_000);
     assert_eq!(state.playback().video_width(), 64);
     assert!(!state.is_playing(), "opened paused, its first frame shown");
-    let output = state.playback().video_output().expect("a video output");
-    assert!(output.current_video().is_some_and(|(_, f)| f.display_size == (64, 36)));
     // Played: the clock runs, pictures drawn as it goes (at 30 fps; fewer where the machine is slow, those dropped:
     // ten of the 2 s clip's 60 drawn at some point).
     state.play();

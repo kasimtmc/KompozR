@@ -39,6 +39,10 @@ fn faster_than_real_time() {
         }
         let factor = seconds as f64 / best;
         eprintln!("{name}: {seconds} s of stereo converted in {:.1} ms: {factor:.0}x real time", best * 1000.0);
-        assert!(factor > 1.0, "{name}: slower than real time");
+        // (only an optimized build's figure is the decoder's: a debug build on a busy runner may be slower than
+        // real time and still right)
+        if !cfg!(debug_assertions) {
+            assert!(factor > 1.0, "{name}: slower than real time");
+        }
     }
 }
