@@ -978,12 +978,14 @@ mod linux {
         assert!(t.until(Duration::from_secs(10), |p| p.is_playing() && on("kompoz_gapless_b")), "the first item on b");
         assert!(p.is_audio_device_routed());
         assert!(t.until(Duration::from_secs(10), |_| changed.get() >= 1), "the second item");
-        assert!(on("kompoz_gapless_b"), "the item joined plays on the device chosen: {:?}", sink_of_stream());
+        // (asked of the server as it plays: the stream listed again, as it goes on into the next item)
+        let still = |sink: &str| t.until(Duration::from_secs(3), |_| on(sink));
+        assert!(still("kompoz_gapless_b"), "the item joined plays on the device chosen: {:?}", sink_of_stream());
         // (another device chosen while the second plays: the stream moves, the third still joins it)
         p.set_preferred_audio_device(Some(a.clone()));
         assert!(t.until(Duration::from_secs(5), |_| on("kompoz_gapless_a")), "moved to a: {:?}", sink_of_stream());
         assert!(t.until(Duration::from_secs(10), |_| changed.get() >= 2), "the third item");
-        assert!(on("kompoz_gapless_a"), "the third item on a: {:?}", sink_of_stream());
+        assert!(still("kompoz_gapless_a"), "the third item on a: {:?}", sink_of_stream());
         assert!(t.until(Duration::from_secs(10), |p| ended.get() || p.error().is_some()), "the end");
         assert_eq!(p.error(), None);
         assert_eq!(changed.get(), 2, "both joins told");
