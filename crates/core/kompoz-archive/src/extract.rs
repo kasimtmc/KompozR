@@ -3,6 +3,7 @@
 //! name taken asked about, a file written under its part name and renamed when whole, its mode and time set; the
 //! links made last, the folders' modes set last (the deepest first); the observer told and asked throughout.
 
+#[cfg(any(feature = "zip", feature = "tar"))]
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -419,8 +420,12 @@ impl Engine<'_> {
             run.observer.progress(&self.progress);
         }
         let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(entry.mtime);
-        file.set_modified(time).map_err(|e| io_error(at, e))?;
-        drop(file);
+        // (the file closed before its mode is set and it is renamed)
+        {
+            let file = file;
+            file.set_modified(time)
+        }
+        .map_err(|e| io_error(at, e))?;
         set_mode(&part.0, entry.mode)?;
         // (a name taken meanwhile isn't written over: the file takes a free one)
         let to = if !replace && fs::symlink_metadata(at).is_ok() { free_name(at) } else { at.to_path_buf() };
@@ -485,6 +490,7 @@ fn symlink(target: &str, at: &Path) -> Result<(), Error> {
     Err(Error::Unsupported(format!("{}: a symbolic link (to {target}) isn't unpacked here", at.display())))
 }
 
+#[cfg(any(feature = "zip", feature = "tar"))]
 /// The archive's own checks before anything is written (the readers' own `extract`, which refuses an archive with
 /// one entry it wouldn't unpack): what [`check`] refuses, and a hard link to no file before it.
 fn plan(entries: &[Entry]) -> Result<(), Error> {
@@ -525,6 +531,7 @@ fn plan(entries: &[Entry]) -> Result<(), Error> {
     Ok(())
 }
 
+#[cfg(any(feature = "zip", feature = "tar"))]
 /// The readers' own `extract`: `entries` unpacked into `dir` (made where it isn't; new or empty), `data(i)` the
 /// bytes of entry `i` (a file's); the whole archive refused before anything is written where one entry would be.
 pub(crate) fn extract<'a>(

@@ -55,13 +55,10 @@
 
 use std::fmt;
 
-#[cfg(any(feature = "zip", feature = "tar"))]
 mod archive;
-#[cfg(all(feature = "write", any(feature = "zip", feature = "tar")))]
 mod create;
 #[cfg(any(feature = "zip", feature = "gz"))]
 mod deflate;
-#[cfg(any(feature = "zip", feature = "tar"))]
 mod extract;
 mod format;
 #[cfg(feature = "gz")]
@@ -80,9 +77,7 @@ pub mod zip;
 #[cfg(feature = "zst")]
 pub mod zstd;
 
-#[cfg(any(feature = "zip", feature = "tar"))]
 pub use archive::{Archive, ExtractOptions, Limits};
-#[cfg(all(feature = "write", any(feature = "zip", feature = "tar")))]
 pub use create::{CreateOptions, create};
 pub use format::Format;
 
@@ -121,7 +116,6 @@ impl From<Error> for String {
 }
 
 impl Error {
-    #[cfg(any(feature = "zip", feature = "tar"))]
     /// The same error, its message after `context: ` (the archive's file).
     pub(crate) fn within(self, context: &str) -> Error {
         let with = |m: String| format!("{context}: {m}");
@@ -144,7 +138,6 @@ pub fn from_io(e: std::io::Error) -> Error {
     }
 }
 
-#[cfg(any(feature = "zip", feature = "tar", feature = "gz", feature = "xz"))]
 /// An I/O error carrying `e` (what [`from_io`] gives back).
 pub(crate) fn to_io(e: Error) -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::InvalidData, e)
@@ -223,7 +216,6 @@ impl Crc32 {
     }
 }
 
-#[cfg(any(feature = "zip", feature = "tar"))]
 /// `raw` as an entry's path (the crate's documentation): `/`-separated, relative, without `.` or empty components;
 /// empty for the archive's top folder itself (`./`).
 pub(crate) fn checked_path(raw: &str) -> Result<String, Error> {
@@ -251,14 +243,12 @@ pub(crate) fn checked_path(raw: &str) -> Result<String, Error> {
     Ok(parts.join("/"))
 }
 
-#[cfg(any(feature = "zip", feature = "tar"))]
 /// Whether a path starts with a Windows drive (`C:`).
 fn has_drive(path: &str) -> bool {
     let b = path.as_bytes();
     b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':'
 }
 
-#[cfg(any(feature = "zip", feature = "tar"))]
 /// Whether the symbolic link at `path` (checked) with `target` stays in the folder it is unpacked into: a relative
 /// target whose `..` components are all at its start, no more of them than `path`'s folder is deep.
 pub(crate) fn check_link(path: &str, target: &str) -> Result<(), Error> {

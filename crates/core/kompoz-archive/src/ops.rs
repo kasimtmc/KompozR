@@ -68,14 +68,18 @@ pub enum ErrorAnswer {
 /// progress shown, a name taken kept beside ("keep both"), an error stops the operation, never cancelled.
 pub trait Observer {
     /// How far it is: after each entry, and as a file's bytes are read or written.
-    fn progress(&self, _progress: &Progress) {}
+    fn progress(&self, progress: &Progress) {
+        let _ = progress;
+    }
     /// What to do with a name taken.
-    fn conflict(&self, _conflict: &Conflict) -> Decision {
+    fn conflict(&self, conflict: &Conflict) -> Decision {
+        let _ = conflict;
         Decision { answer: Answer::KeepBoth, for_all: false }
     }
     /// What to do with an entry that can't be read or written (`path`: the entry's path in the archive when
     /// unpacking, the file's on disk when making one).
-    fn error(&self, _path: &Path, _error: &Error) -> ErrorAnswer {
+    fn error(&self, path: &Path, error: &Error) -> ErrorAnswer {
+        let _ = (path, error);
         ErrorAnswer::Abort
     }
     /// Whether to stop; asked between entries and between a file's pieces.
@@ -88,6 +92,52 @@ pub trait Observer {
 pub struct Silent;
 
 impl Observer for Silent {}
+
+/// A shared observer is one (Kotlin's `object : Observer { … }` and a class's instance are shared).
+impl<T: Observer + ?Sized> Observer for std::rc::Rc<T> {
+    fn progress(&self, progress: &Progress) {
+        (**self).progress(progress);
+    }
+    fn conflict(&self, conflict: &Conflict) -> Decision {
+        (**self).conflict(conflict)
+    }
+    fn error(&self, path: &Path, error: &Error) -> ErrorAnswer {
+        (**self).error(path, error)
+    }
+    fn cancelled(&self) -> bool {
+        (**self).cancelled()
+    }
+}
+
+/// An observer shared between threads is one.
+impl<T: Observer + ?Sized> Observer for std::sync::Arc<T> {
+    fn progress(&self, progress: &Progress) {
+        (**self).progress(progress);
+    }
+    fn conflict(&self, conflict: &Conflict) -> Decision {
+        (**self).conflict(conflict)
+    }
+    fn error(&self, path: &Path, error: &Error) -> ErrorAnswer {
+        (**self).error(path, error)
+    }
+    fn cancelled(&self) -> bool {
+        (**self).cancelled()
+    }
+}
+
+/// Its name, as Kotlin writes the entry (`"$answer"`: `KeepBoth`).
+impl fmt::Display for Answer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}
+
+/// Its name, as Kotlin writes the entry (`"$answer"`: `Retry`).
+impl fmt::Display for ErrorAnswer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}
 
 /// How an operation ended short.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,7 +162,6 @@ impl fmt::Display for Failure {
 impl std::error::Error for Failure {}
 
 impl Failure {
-    #[cfg(any(feature = "zip", feature = "tar"))]
     pub(crate) fn of(path: impl Into<PathBuf>, error: Error) -> Failure {
         Failure::Failed { path: path.into(), error }
     }
@@ -161,11 +210,9 @@ pub fn part_name(dest: &Path, suffix: &str) -> PathBuf {
     dest.with_file_name(format!(".{name}.{suffix}"))
 }
 
-#[cfg(any(feature = "zip", feature = "tar"))]
 /// The part file being written, removed unless it was given its name.
 pub(crate) struct Part(pub PathBuf);
 
-#[cfg(any(feature = "zip", feature = "tar"))]
 impl Part {
     /// Renamed to `to` (replacing a file there): it is whole.
     pub(crate) fn finish(self, to: &Path) -> std::io::Result<()> {
@@ -175,7 +222,6 @@ impl Part {
     }
 }
 
-#[cfg(any(feature = "zip", feature = "tar"))]
 impl Drop for Part {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.0);

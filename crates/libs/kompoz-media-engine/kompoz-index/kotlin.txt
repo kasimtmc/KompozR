@@ -2125,7 +2125,6 @@ copy	ExtensionRendererMode
 copy	Header
 copy	InitialPlayerState
 copy	InterruptionMode
-copy	Kind
 copy	Layout
 copy	Map
 copy	MediaDownloads

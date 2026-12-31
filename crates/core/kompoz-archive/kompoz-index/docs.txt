@@ -1,0 +1,172 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_archive's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_archive
+doc	format	Format	ALL	Every format.
+doc	ops	ErrorAnswer	Abort	Stop the operation.
+doc	write	Kind	Bytes	A file's bytes given here.
+doc	ops	Failure	Cancelled	The observer stopped it.
+doc	create		CreateOptions	`CreateOptions.default` as Kotlin writes it: `CreateOptions()`.
+doc	xz		DEFAULT_DICTIONARY_LIMIT	The dictionary's default limit: a block asking for more is refused.
+doc	zstd::decode		DEFAULT_WINDOW_LIMIT	The window's default limit: zstd's own (`--memory=128MB`); a frame asking for more is refused.
+doc	archive		ExtractOptions	`ExtractOptions.default` as Kotlin writes it: `ExtractOptions()`.
+doc	ops	Failure	Failed	Something couldn't be read or written, and the observer said to stop (or the archive itself can't be read): the entry's or the file's path, and why.
+doc	write	Kind	File	A file: its Unix mode (0o755 for a program) and where its bytes are.
+doc	format	Format	Gz	One file in gzip (`.gz`): read as an archive of that file.
+doc	gzip	GzEncoder	new	The member at `level` (0, stored, to 9; 6 gzip's default).
+doc		EntryKind	HardLink	(tar) Another name of a file the archive had before: that file's path.
+doc		Error	Io	A file that couldn't be read or written.
+doc	ops	Answer	KeepBoth	The entry goes under a free name ("name (2)").
+doc	archive		Limits	`Limits.default` as Kotlin writes it: `Limits()`.
+doc		Error	Malformed	Not an archive of its kind, or a damaged one: what is wrong.
+doc	ops	Answer	Merge	(folders) The entry's contents go into the folder there, each name taken asked about in its turn.
+doc	ops	Answer	Replace	What is there goes, the entry takes its place.
+doc	ops	ErrorAnswer	Retry	Try it again.
+doc	ops	Answer	Skip	The entry (and what is under it) isn't unpacked.
+doc	ops	ErrorAnswer	Skip	Leave it, go on with the others.
+doc		EntryKind	Special	(tar, a zip made on Unix) A device file or a FIFO: listed, never unpacked.
+doc		EntryKind	Symlink	A symbolic link and its target, as written.
+doc	write	Kind	Symlink	A symbolic link and its target.
+doc	format	Format	Tar	A tar, uncompressed (`.tar`).
+doc	format	Format	TarGz	A tar in gzip (`.tar.gz`, `.tgz`).
+doc	tar	TarReader	new	The tar `bytes` are (not compressed).
+doc	format	Format	TarXz	A tar in xz (`.tar.xz`, `.txz`).
+doc	format	Format	TarZst	A tar in Zstandard (`.tar.zst`, `.tzst`).
+doc		Error	TooLarge	An entry or a stream past its size or limit.
+doc		Error	UnsafePath	An entry whose path or link target could leave the folder it is unpacked into, a device file, or a path that two entries have.
+doc		Error	Unsupported	What this reader doesn't read: an encrypted zip entry, a compression method other than deflate, a split zip, a GNU sparse file.
+doc	format	Format	Xz	One file in xz (`.xz`).
+doc	xz	XzDecoder	new	The decoder of `input`, the dictionary limited to `DEFAULT_DICTIONARY_LIMIT`.
+doc	xz	XzEncoder	new	The stream at `preset` (0 to 9; 6 xz's default).
+doc	format	Format	Zip	A zip (`.zip`; a `.jar`, an `.apk` are zips too).
+doc	zip	ZipReader	new	The zip `bytes` are.
+doc	format	Format	Zst	One file in Zstandard (`.zst`).
+doc	zstd::decode	ZstdDecoder	new	The decoder of `input`, the window limited to `DEFAULT_WINDOW_LIMIT`.
+doc	zstd::encode	ZstdEncoder	new	The encoder writing to `out` at `level` (1, the fastest, to 9, the smallest; 3 zstd's default).
+doc	zip	ZipReader	all_names	Every entry's name as the archive has it, in the archive's order.
+doc	zip	ZipReader	bytes	The entry `name`'s (its name in the archive, or its path) bytes, inflated.
+doc	format	Format	can_create	Whether `create` writes it here: it is read here, `write` is on, and it holds files and folders (a single `.gz`, `.xz` or `.zst` file is the encoders' to write: `GzEncoder` …).
+doc	ops		cancelled	Whether to stop; asked between entries and between a file's pieces.
+doc	xz		compress	`data` as one xz stream at `preset` (0 to 9).
+doc	zstd::encode		compress	`data` as one zstd frame at `level` (1 to 9), its size in its header.
+doc	ops		conflict	What to do with a name taken.
+doc	archive	Archive	copy_file	The file at `path` written to `out` as it is read; how many bytes it was.
+doc	testdata		corpus	Words and numbers, `n` bytes of them: text that compresses well.
+doc			crc32	The CRC-32 of `data` (ISO 3309, as zip, gzip and PNG use it).
+doc	create		create	`sources` (files, folders, links: each with all it holds, under its own name) made into the archive `target`, of `format` (`Format.canCreate`; a single `.gz`, `.xz` or `.zst` of one file), `observer` told and asked throughout. `Report.placed` is the archive's path (a free one where `target` was taken).
+doc	ops	Progress	current	The entry it is at: its path in the archive (unpacking) or on disk (making one).
+doc	tar	TarReader	data	The data of the entry at `index` of `TarReader.entries` (a file's; none for other entries).
+doc	zip	ZipReader	data	The bytes of the entry at `index` of `ZipReader.entries`, inflated and checked against its CRC-32 and size (a folder's are none, a link's its target).
+doc	gzip		decompress	`data`'s members decompressed, one after the other; at most `limit` bytes (`Error.TooLarge` past it, the guard against a small file that inflates without end).
+param	data	's members decompressed, one after the other
+doc	xz		decompress	`data` (xz streams) decoded: at most `limit` bytes (`Error.TooLarge` past it), the dictionary limited to `DEFAULT_DICTIONARY_LIMIT`.
+doc	zstd::decode		decompress	`data` (frames, one after the other) decoded: at most `limit` bytes (`Error.TooLarge` past it), the window limited to `DEFAULT_WINDOW_LIMIT`.
+doc	zip	ZipReader	deflated	Whether the entry `name` (its name in the archive, or its path) is compressed in the archive.
+doc	xz	XzDecoder	dictionary_limit	The largest dictionary a block may ask for (what decoding it holds in memory).
+doc	archive	Archive	entries	Every entry: the archive's, in its order, then the folders its paths imply but it doesn't list.
+doc	tar	TarReader	entries	Its entries, in the archive's order (its top folder itself, `./`, left out).
+doc	zip	ZipReader	entries	Its entries, in the archive's order (its top folder itself, `./`, left out).
+doc	write		entries_of	The entries of the tree at `dir` under `prefix` (`name/`, or empty): its folders, files and links, sorted by path (a folder before what is in it).
+doc	archive	Archive	entry	The entry at `path` (a folder's too, implied or not).
+doc	ops		error	What to do with an entry that can't be read or written (`path`: the entry's path in the archive when unpacking, the file's on disk when making one).
+doc	format	Format	extension	Its usual extension, with its dot (`.tar.gz`).
+doc	archive	Archive	extract	The entries at `selection` (each with what is under it; `""` or none: all of them) unpacked into `into` (made where it isn't) as `options` place them, `observer` told and asked throughout (the `ops` module's). `Report.placed` lists where each selected entry went.
+doc	tar	TarReader	extract	Every entry unpacked into `dir` (made where it isn't; new or empty), kept under it (the crate's documentation).
+doc	zip	ZipReader	extract	Every entry unpacked into `dir` (made where it isn't; new or empty), kept under it (the crate's documentation).
+doc	archive	Archive	extract_all	Every entry unpacked into `into` under its whole path: `Archive.extract` of the whole archive.
+doc	tar	TarReader	file	The data of the file `path`.
+doc	gzip	GzEncoder	finish	The member closed (its CRC-32 and length) and `W` given back.
+doc	xz	XzEncoder	finish	The stream closed (the block's padding and check, the index, the footer) and `W` given back.
+doc	zstd::encode	ZstdEncoder	finish	The frame closed (its last block, its checksum) and `W` given back.
+doc	format	Format	for_name	The format a file's name says (its extension, any case): what `create` is asked for by a name.
+doc	archive	Archive	format	Its format.
+doc	ops		free_name	The first free name beside `path` (which is taken): "name (2).ext", "name (3).ext" …, a folder's without an extension, an archive's double extension kept whole ("backup (2).tar.gz").
+doc	tar	TarReader	from_gzip	The tar in the gzip stream `data` (a `.tar.gz`), decompressed to `limit` bytes at most.
+doc			from_io	The `Error` an I/O error is: the one a decoding stream (`ZstdDecoder`, `XzDecoder`, `GzDecoder`) carried in it, else `Error.Io`.
+doc	archive	ExtractOptions	full_paths	Each selected entry under its own name in the target (`false`, as a file manager drags it out: `a/b/c` selected is `c`), or under its whole path in the archive (`true`: `a/b/c`).
+doc	write		gzip	`data` gzipped (one member, no name), its time `sourceDateEpoch`.
+param	data	gzipped (one member, no name), its time `sourceDateEpoch`
+doc	write		gzip_at	`data` gzipped (one member, no name), its time `time` (0: none, as `gzip -n` writes a file in a package).
+doc	testdata		input	The input named `name` (the fixtures' file names' first part).
+doc	gzip	GzDecoder	into_inner	The stream it reads.
+doc	tar	TarStream	into_inner	The stream it reads.
+doc	zstd::decode	ZstdDecoder	into_inner	The stream it reads.
+doc	format	Format	is_available	Whether this build reads it (its features are on: `zip`; `tar`; `tar` and `gz`; …; `gz` for a single `.gz` file, but an `Archive` needs `zip` or `tar` on to open any).
+doc	gzip		is_gzip	Whether `data` starts as a gzip member does (`1f 8b`, deflate).
+doc	xz		is_xz	Whether `data` starts as an xz stream does.
+doc	zstd		is_zstd	Whether `data` starts as a zstd frame does (or a skippable frame).
+doc	create	CreateOptions	level	The compression's level: deflate's and gzip's 0 to 9 (6 by default), xz's preset 0 to 9 (6), Zstandard's 1 to 9 (3); `null` each one's default.
+doc	archive	Archive	list	What the folder `folder` holds ("" the archive's top), by name; empty for a path that is no folder.
+doc	archive	Limits	max_entries	How many entries it has.
+doc	archive	Limits	max_size	The bytes all its entries unpack to (their sizes declared, and what decoding a compressed tar gives).
+doc	archive	Limits	max_window	The memory a Zstandard window or an xz dictionary may ask for.
+doc		Entry	mode	Its Unix permission bits (`0o755` for a program): the archive's, else `0o755` for a folder and `0o644` for a file (a zip made on Windows has none).
+doc		Entry	mtime	When it was last modified, in seconds since 1970 (UTC; a zip without an extended or NTFS timestamp keeps a local time without its zone, read as UTC).
+doc	zip	ZipReader	names	The names (as the archive has them: a folder's ends in `/`) of its entries under `prefix` ending in `suffix`, sorted.
+doc	tar	TarStream	next_entry	The next entry (what is left of the one before skipped), its path checked; `null` at the archive's end.
+doc	testdata		noise	`n` bytes that don't compress.
+param	n	bytes that don't compress
+doc	archive	Archive	open	The archive at `path`, of any format this build reads (by its first bytes), with the default `Limits`.
+doc	tar	TarReader	open	The tar in the file at `path`, compressed (gzip, xz, Zstandard: told by its first bytes, each with its feature on) or not; a compressed one decompressed to `limit` bytes at most.
+doc	zip	ZipReader	open	The zip in the file at `path`, read from it as its entries are asked for.
+doc	archive	Archive	open_with	The same with `limits`; a compressed tar's listing (it is decoded through to list it) told to `observer` as progress (the archive file's bytes read of all), and cancelled when it says.
+doc	ops		part_name	The hidden name a file is written under beside `dest` until it is whole: `.<name>.<suffix>`.
+doc	archive	ExtractOptions	part_suffix	The suffix of the hidden part name a file is written under until it is whole (`.<name>.<suffix>`).
+doc	create	CreateOptions	part_suffix	The suffix of the hidden part name the archive is written under until it is whole (`.<name>.<suffix>`).
+doc		Entry	path	Its path: relative, `/`-separated, checked (the crate's documentation), without a trailing `/`.
+doc	archive	Archive	path	Its file.
+doc	tar	TarStream	position	How far into the archive it has read.
+doc	ops		progress	How far it is: after each entry, and as a file's bytes are read or written.
+doc	archive	Archive	read_file	The file at `path`'s bytes (at most the limits' size).
+doc	zip	ZipReader	reader	The entry at `index` of `ZipReader.entries` as a stream: inflated as it is read, checked against its size and CRC-32 at its end (an error of kind `InvalidData` holding the `Error`: `fromIo`).
+doc	testdata		run	`input` through `tool args` (its standard input and output).
+param	input	through `tool args` (its standard input and output)
+doc		Entry	size	Its data's length (a file's; a link's and a folder's 0).
+doc	archive	Archive	size_of	The bytes the entry at `path` unpacks to: a file's size, a folder's files' under it (all of them, "").
+doc	write		source_date_epoch	The time the entries carry: `SOURCE_DATE_EPOCH` (seconds) where it is set, else now.
+doc	write		tar	The entries as a tar archive (uncompressed), their time `sourceDateEpoch`.
+doc	write		tar_at	The entries as a tar archive (uncompressed), their time `time` (seconds since 1970).
+doc	zip	ZipReader	text	The entry `name`'s (its name in the archive, or its path) text (UTF-8).
+doc	testdata		tool	The system's `tool` where it is installed (the tests that need it say so and pass otherwise).
+doc	zstd::decode	ZstdDecoder	window_limit	The largest window a frame may ask for (what decoding it holds in memory).
+doc	archive	ExtractOptions	with_full_paths	These options with `ExtractOptions.fullPaths` set.
+doc	create	CreateOptions	with_level	These options with `CreateOptions.level` set.
+doc	archive	Limits	with_max_entries	These limits with `Limits.maxEntries` set.
+doc	archive	Limits	with_max_size	These limits with `Limits.maxSize` set.
+doc	archive	Limits	with_max_window	These limits with `Limits.maxWindow` set.
+doc	archive	ExtractOptions	with_part_suffix	These options with `ExtractOptions.partSuffix` set.
+doc	create	CreateOptions	with_part_suffix	These options with `CreateOptions.partSuffix` set.
+doc	zstd::encode	ZstdEncoder	with_size	The same, the content's size known before (`Some`: written in the frame's header, the window no larger than it, so a decoder holds less; the content must then be that size).
+doc	write		write_tar_gz	The tree at `dir` as `<out>` (`.tar.gz`), its entries under `prefix`.
+doc	write		write_zip	The tree at `dir` as `<out>` (`.zip`), its entries under `prefix`.
+doc	write		zip	The entries as a zip archive, their time `sourceDateEpoch`.
+doc	write		zip_at	The entries as a zip archive, their time `time` (seconds since 1970).
+type		Entry	An entry of an archive, as `Archive.entries`, `ZipReader.entries` and `TarReader.entries` list them.
+type		EntryKind	What an `Entry` is.
+type		Error	Why an archive couldn't be read or unpacked.
+type	archive	Archive	An archive opened: its entries (and the folders they imply), and where its data is read from.
+type	archive	ExtractOptions	How `Archive.extract` places what it unpacks.\n\nKotlin: `ExtractOptions()`, changed as `ExtractOptions().withFullPaths(true)`.
+type	archive	Limits	What an `Archive` takes on at most: the guard against an archive (a zip bomb) that unpacks to far more than it is, or asks for more memory than it should.\n\nKotlin: `Limits()`, changed as `Limits().withMaxSize(…)`.
+type	create	CreateOptions	How `create` writes.\n\nKotlin: `CreateOptions()`, changed as `CreateOptions().withLevel(9u)`.
+type	format	Format	An archive's format.
+type	gzip	GzDecoder	A gzip stream decoded as it is read: its members one after the other, each one's CRC-32 and length checked (a damaged one an error of kind `InvalidData` holding the `Error`: `fromIo` gives it back).
+type	gzip	GzEncoder	(feature `write`) A gzip member written to `W` as its data comes (no name, the time 0, as `gzip -n` writes), closed by `GzEncoder.finish`.
+type	ops	Answer	What to do with a name taken.
+type	ops	Conflict	A name taken where an entry goes: the entry (its path in the archive), what is there already, and whether both are folders (then they can be merged).
+type	ops	Decision	An `Answer`, and whether it is the answer to every conflict of its kind (files, folders) from now on.
+type	ops	ErrorAnswer	What to do when an entry can't be read or written.
+type	ops	Failure	How an operation ended short.
+type	ops	Observer	What an operation tells and asks while it runs (on the thread that runs it). Every method has a default: no progress shown, a name taken kept beside ("keep both"), an error stops the operation, never cancelled.
+type	ops	Progress	How far an operation is: entries (files, folders, links) and bytes done of all, and the entry it is at.
+type	ops	Report	What an operation did: where each entry it was given went (those skipped aside; the archive it made), and how many entries it skipped.
+type	ops	Silent	The observer of every default (`Observer`'s): no progress, conflicts kept beside, the first error stops.
+type	tar	TarReader	A tar's entries, read from its bytes. Every entry's path was checked when it was opened (the crate's documentation).
+type	tar	TarStream	A tar read as it comes from `R`: its entries one after the other (`TarStream.nextEntry`), the file each one is read from the stream itself (its `Read`) until the next entry is asked for.
+type	write	Entry	An entry of an archive: its path in it (`/`-separated, relative) and what it is.
+type	write	Kind	What an `Entry` is.
+type	xz	XzDecoder	An xz stream (or several) decoded as it is read (a damaged one an error of kind `InvalidData` holding the `Error`: `fromIo` gives it back).
+type	xz	XzEncoder	(feature `write`) An xz stream written to `W` as its data comes: one block of LZMA2 at a preset's settings (`xz -0` to `-9`), its check CRC-64; closed by `XzEncoder.finish`.
+type	zip	EntryReader	An entry's data as it is read: inflated (or stored), at most its size, its CRC-32 and size checked at its end.
+type	zip	ZipReader	A zip's entries, read from its file (as each one is asked for, never loaded whole) or its bytes. Every entry's path was checked when it was opened (the crate's documentation).
+type	zstd::decode	ZstdDecoder	A zstd stream decoded as it is read: `R`'s frames, one after the other (a damaged one an error of kind `InvalidData` holding the `Error`: `fromIo` gives it back).
+type	zstd::encode	ZstdEncoder	A zstd frame written to `W` as what is written to it comes: blocks of 128 KiB, the frame closed (its last block and checksum) by `ZstdEncoder.finish`.

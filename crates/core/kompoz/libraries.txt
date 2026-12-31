@@ -85,6 +85,7 @@ library json json kompoz_json
 library http http kompoz_http
 library updater updater kompoz_updater
 library folder-watch folder-watch kompoz_folder_watch
+library archive archive kompoz_archive
 library storage-volumes storage-volumes kompoz_storage_volumes
 library broadcast broadcast kompoz_broadcast
 library authentication authentication kompoz_authentication
@@ -108,6 +109,8 @@ library gles gles kompoz_gpu_gles
 # line. `cargo xtask kotlin-index --check` fails on a name left undecided)
 # (Compose's `androidx.compose.ui.Alignment`; text's is `LineHeightStyle.Alignment`, Kotlin's nested name)
 pick Alignment kompoz_ui Alignment
+# (stage 21: KompozR's archive, kompoz-archive's; Material's icon is named by its theme, `Icons.Filled.Archive`)
+pick Archive kompoz_archive Archive
 # (Android's `android.media.AudioFormat`, kompoz-audio's; media-transformer's is Media3's
 # `AudioProcessor.AudioFormat`, Kotlin's nested name)
 pick AudioFormat kompoz_audio AudioFormat
@@ -124,6 +127,9 @@ pick Cookie kompoz_webview Cookie
 pick DecorationBox kompoz_foundation prelude::DecorationBox
 # (Media3's `androidx.media3.common.Effect`; haptics' is its Android vibration effect's, a private module's)
 pick Effect kompoz_media_effect Effect
+# (stage 21: the coroutines' failure, the core's, as the prelude had it; an archive operation's,
+# kompoz-archive's `ops::Failure`, by `import dev.kompozr.archive.ops.Failure`)
+pick Failure kompoz_coroutines Failure
 pick Fill kompoz_graphics Fill
 pick Font kompoz_text Font
 pick Group kompoz_ui draw::vector::Group
@@ -221,6 +227,9 @@ by-import HttpResponse
 by-import PcmFormat
 by-import SoundDecoder
 by-import VideoDecoder
+# (stage 21: what an entry of the kompoz tool's packages is, kompoz-archive's `write::Kind`; the media engine's is a
+# private module's; Compose has neither: by `import dev.kompozr.archive.write.Kind`)
+by-import Kind
 # (`WallpaperColors` needs no line: Android's `android.app.WallpaperColors`, graphics'
 # `material_color::wallpaper::WallpaperColors`, is the one item of that name, written bare as on Android; the
 # wallpaper-color-scheme library's Linux watch is `linux::WallpaperColorScheme`, stage 20)

@@ -179,7 +179,7 @@ fn archives_made_of_a_tree_are_read_back_whole() {
         assert_eq!(archive.read_file("project/docs/deep/er/note.txt").unwrap(), b"deep\n");
 
         let into = dir.join(format!("x-{ext}"));
-        let report = archive.extract(&[], &into, &ExtractOptions::default(), &Silent).unwrap();
+        let report = archive.extract_all(&into, &ExtractOptions::default(), &Silent).unwrap();
         assert_eq!(report.placed, [into.join("project")], "{ext}");
         check_tree(&into, ext);
     }
@@ -201,7 +201,7 @@ fn single_compressed_files_are_made_and_read() {
         // (a folder, or two files: refused)
         let refused = create(
             std::slice::from_ref(&dir),
-            &dir.join(format!("no.{ext}")),
+            dir.join(format!("no.{ext}")),
             format,
             &CreateOptions::default(),
             &Silent,
@@ -260,7 +260,7 @@ fn the_systems_tools_read_what_is_made() {
 fn the_fixtures_open_whatever_they_are_compressed_with() {
     for name in ["gnu.tar.gz", "gnu.tar.xz", "gnu.tar.zst", "bsdtar.tar.gz", "bsdtar.zip", "7z.zip", "bsdtar-zip64.zip"]
     {
-        let archive = Archive::open(&fixture(name)).unwrap();
+        let archive = Archive::open(fixture(name)).unwrap();
         assert_eq!(archive.read_file("app/share/doc/README.txt").unwrap(), b"hello\n", "{name}");
         assert!(archive.list("app").iter().any(|e| e.path == "app/lib"), "{name}");
         let into = scratch(&format!("fixture-{name}"));
@@ -299,12 +299,12 @@ fn names_taken_are_asked_about() {
     create(&[top], &target, Format::TarZst, &CreateOptions::default(), &Silent).unwrap();
     let archive = Archive::open(&target).unwrap();
     let into = dir.join("into");
-    archive.extract(&[], &into, &ExtractOptions::default(), &Silent).unwrap();
+    archive.extract_all(&into, &ExtractOptions::default(), &Silent).unwrap();
     fs::write(into.join("project/docs/readme.txt"), "mine\n").unwrap();
 
     // (keep both: the folder goes beside, under its free name)
     let observer = Recorder::default();
-    let report = archive.extract(&[], &into, &ExtractOptions::default(), &observer).unwrap();
+    let report = archive.extract_all(&into, &ExtractOptions::default(), &observer).unwrap();
     assert_eq!(report.placed, [into.join("project (2)")]);
     assert_eq!(observer.conflicts.borrow().len(), 1);
     assert!(observer.conflicts.borrow()[0].folders);
@@ -313,7 +313,7 @@ fn names_taken_are_asked_about() {
     // (merge the folders, replace every file)
     let observer = Recorder::default();
     observer.answer.set(Some(Decision { answer: Answer::Merge, for_all: false }));
-    let merged = archive.extract(&["project/docs"], &into.join("project"), &ExtractOptions::default(), &observer);
+    let merged = archive.extract(&["project/docs"], into.join("project"), &ExtractOptions::default(), &observer);
     assert!(merged.is_ok());
     // (merge said of a file: kept beside)
     assert_eq!(fs::read(into.join("project/docs/readme.txt")).unwrap(), b"mine\n");
@@ -322,7 +322,7 @@ fn names_taken_are_asked_about() {
     let observer = Recorder::default();
     observer.answer.set(Some(Decision { answer: Answer::Replace, for_all: true }));
     archive
-        .extract(&["project/docs/readme.txt"], &into.join("project/docs"), &ExtractOptions::default(), &observer)
+        .extract(&["project/docs/readme.txt"], into.join("project/docs"), &ExtractOptions::default(), &observer)
         .unwrap();
     assert_eq!(fs::read(into.join("project/docs/readme.txt")).unwrap(), b"hello\n");
     assert_eq!(observer.conflicts.borrow().len(), 1);
@@ -332,7 +332,7 @@ fn names_taken_are_asked_about() {
     let observer = Recorder::default();
     observer.answer.set(Some(Decision { answer: Answer::Skip, for_all: true }));
     let report = archive
-        .extract(&["project/docs/readme.txt"], &into.join("project/docs"), &ExtractOptions::default(), &observer)
+        .extract(&["project/docs/readme.txt"], into.join("project/docs"), &ExtractOptions::default(), &observer)
         .unwrap();
     assert_eq!((report.placed.len(), report.skipped), (0, 1));
     assert_eq!(fs::read(into.join("project/docs/readme.txt")).unwrap(), b"mine\n");
@@ -367,7 +367,7 @@ fn cancelling_stops_and_leaves_no_part_file() {
     let into = dir.join("into");
     let observer = Recorder::default();
     observer.cancel_after.set(Some(4));
-    assert_eq!(archive.extract(&[], &into, &ExtractOptions::default(), &observer), Err(Failure::Cancelled));
+    assert_eq!(archive.extract_all(&into, &ExtractOptions::default(), &observer), Err(Failure::Cancelled));
     for entry in walk(&into) {
         assert!(!entry.to_string_lossy().ends_with(".part"), "{}", entry.display());
     }
@@ -407,18 +407,18 @@ fn errors_are_answered_retry_skip_or_abort() {
 #[test]
 fn links_and_paths_that_leave_are_refused() {
     for name in ["traversal.tar", "traversal.zip"] {
-        assert!(matches!(Archive::open(&fixture(name)), Err(Error::UnsafePath(_))), "{name}");
+        assert!(matches!(Archive::open(fixture(name)), Err(Error::UnsafePath(_))), "{name}");
     }
     for name in ["link-up.tar", "link-up.zip", "link-absolute.tar"] {
-        let archive = Archive::open(&fixture(name)).unwrap();
+        let archive = Archive::open(fixture(name)).unwrap();
         let into = scratch(&format!("refused-{name}"));
         let observer = Recorder::default();
-        let failed = archive.extract(&[], &into, &ExtractOptions::default(), &observer);
+        let failed = archive.extract_all(&into, &ExtractOptions::default(), &observer);
         assert!(matches!(failed, Err(Failure::Failed { error: Error::UnsafePath(_), .. })), "{name}: {failed:?}");
         // (skipped when the observer says so: the rest unpacked, the link not)
         let observer = Recorder::default();
         observer.on_error.set(Some(ErrorAnswer::Skip));
-        let report = archive.extract(&[], &into, &ExtractOptions::default(), &observer).unwrap();
+        let report = archive.extract_all(&into, &ExtractOptions::default(), &observer).unwrap();
         assert!(report.skipped >= 1, "{name}");
     }
 }
@@ -497,7 +497,7 @@ fn progress_counts_up_to_its_totals() {
     let opened = observer.progress.borrow().last().cloned().unwrap();
     assert_eq!(opened.bytes_done, fs::metadata(&target).unwrap().len());
     let observer = Recorder::default();
-    archive.extract(&[], &dir.join("into"), &ExtractOptions::default(), &observer).unwrap();
+    archive.extract_all(dir.join("into"), &ExtractOptions::default(), &observer).unwrap();
     let all = observer.progress.borrow();
     assert!(all.windows(2).all(|w| w[0].bytes_done <= w[1].bytes_done && w[0].items_done <= w[1].items_done));
     let last = all.last().unwrap();

@@ -1,4 +1,4 @@
-//! (feature `write`, with `zip` or `tar`) [`create`]: an archive made of files and folders as a file manager makes
+//! [`create`] (feature `write`, and each format's own): an archive made of files and folders as a file manager makes
 //! one — each source with all it holds under its own name, its entries' modes and times with them, a link as a
 //! link; the observer told and asked throughout; the archive written under a hidden part name and given its name
 //! only when whole (the first free one, "name (2).zip", where its own was taken meanwhile).
@@ -13,7 +13,7 @@
 
 use std::fs::{self, File, Metadata};
 use std::io::{self, BufWriter, Read, Write};
-#[cfg(feature = "zip")]
+#[cfg(all(feature = "write", feature = "zip"))]
 use std::io::{Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
@@ -22,6 +22,8 @@ use crate::ops::{ErrorAnswer, Failure, Observer, Part, Progress, Report, free_na
 use crate::{Error, Format};
 
 /// How [`create`] writes.
+///
+/// Kotlin: `CreateOptions()`, changed as `CreateOptions().withLevel(9u)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CreateOptions {
     /// The compression's level: deflate's and gzip's 0 to 9 (6 by default), xz's preset 0 to 9 (6), Zstandard's 1
@@ -35,6 +37,24 @@ impl Default for CreateOptions {
     fn default() -> CreateOptions {
         CreateOptions { level: None, part_suffix: "part".into() }
     }
+}
+
+impl CreateOptions {
+    /// These options with [`CreateOptions::level`] set.
+    pub fn with_level(self, level: u32) -> CreateOptions {
+        CreateOptions { level: Some(level), ..self }
+    }
+
+    /// These options with [`CreateOptions::part_suffix`] set.
+    pub fn with_part_suffix(self, part_suffix: String) -> CreateOptions {
+        CreateOptions { part_suffix, ..self }
+    }
+}
+
+/// [`CreateOptions::default`] as Kotlin writes it: `CreateOptions()`.
+#[allow(non_snake_case)]
+pub fn CreateOptions() -> CreateOptions {
+    CreateOptions::default()
 }
 
 /// How big the read pieces of a file are.
@@ -52,12 +72,13 @@ struct Item {
 /// of `format` ([`Format::can_create`]; a single `.gz`, `.xz` or `.zst` of one file), `observer` told and asked
 /// throughout. [`Report::placed`] is the archive's path (a free one where `target` was taken).
 pub fn create(
-    sources: &[PathBuf],
-    target: &Path,
+    sources: &[impl AsRef<Path>],
+    target: impl AsRef<Path>,
     format: Format,
     options: &CreateOptions,
     observer: &dyn Observer,
 ) -> Result<Report, Failure> {
+    let target = target.as_ref();
     let single = matches!(format, Format::Gz | Format::Xz | Format::Zst);
     if !format.is_available() || !cfg!(feature = "write") {
         return Err(Failure::of(
@@ -86,14 +107,13 @@ pub fn create(
     let archive_error = |e: io::Error| Failure::of(target, crate::from_io(e));
     let out = BufWriter::new(file);
     let file = match format {
-        #[cfg(feature = "zip")]
+        #[cfg(all(feature = "write", feature = "zip"))]
         Format::Zip => packer.zip(out, &items, options.level.unwrap_or(6))?,
         _ if single => packer.single(out, &items[0], format.compression(), options.level)?,
         _ => packer.tar(out, &items, format.compression(), options.level)?,
     };
-    let file = file.into_inner().map_err(|e| archive_error(e.into_error()))?;
-    file.sync_all().map_err(archive_error)?;
-    drop(file);
+    // (the file closed before it is renamed)
+    file.into_inner().map_err(|e| archive_error(e.into_error()))?.sync_all().map_err(archive_error)?;
     // (a name taken meanwhile: kept, the archive under a free one)
     let target = if fs::symlink_metadata(target).is_ok() { free_name(target) } else { target.to_path_buf() };
     part.finish(&target).map_err(|e| Failure::of(&target, Error::Io(e.to_string())))?;
@@ -110,13 +130,13 @@ struct Packer<'a> {
 }
 
 /// Where the archive is written: its bytes counted (a zip's offsets).
-#[cfg(feature = "zip")]
+#[cfg(all(feature = "write", feature = "zip"))]
 struct Counted<W> {
     inner: W,
     at: u64,
 }
 
-#[cfg(feature = "zip")]
+#[cfg(all(feature = "write", feature = "zip"))]
 impl<W: Write> Write for Counted<W> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let n = self.inner.write(buf)?;
@@ -184,9 +204,10 @@ impl Packer<'_> {
     }
 
     /// Every entry of `sources`, a folder before what it holds (in name order).
-    fn gather(&mut self, sources: &[PathBuf]) -> Result<Vec<Item>, Failure> {
+    fn gather(&mut self, sources: &[impl AsRef<Path>]) -> Result<Vec<Item>, Failure> {
         let mut items = Vec::new();
         for source in sources {
+            let source = source.as_ref();
             let Some(name) = source.file_name() else { continue };
             self.walk(source, name.to_string_lossy().into_owned(), &mut items)?;
         }
@@ -296,7 +317,7 @@ impl Packer<'_> {
 
     // ---- zip -------------------------------------------------------------------------------------------------------
 
-    #[cfg(feature = "zip")]
+    #[cfg(all(feature = "write", feature = "zip"))]
     fn zip(&mut self, out: BufWriter<File>, items: &[Item], level: u32) -> Result<BufWriter<File>, Failure> {
         let mut out = Counted { inner: out, at: 0 };
         let mut central = Vec::new();
@@ -385,7 +406,7 @@ impl Packer<'_> {
     }
 
     /// One entry's local header and data, its CRC-32 and sizes written back into the header once known.
-    #[cfg(feature = "zip")]
+    #[cfg(all(feature = "write", feature = "zip"))]
     fn zip_entry(
         &mut self,
         out: &mut Counted<BufWriter<File>>,
@@ -548,7 +569,7 @@ impl Packer<'_> {
 }
 
 /// What a zip entry holds.
-#[cfg(feature = "zip")]
+#[cfg(all(feature = "write", feature = "zip"))]
 enum ZipData {
     None,
     Bytes(Vec<u8>),
@@ -556,7 +577,7 @@ enum ZipData {
 }
 
 /// A zip entry written: what its central directory record says of it.
-#[cfg(feature = "zip")]
+#[cfg(all(feature = "write", feature = "zip"))]
 struct ZipEntry {
     offset: u64,
     size: u64,
@@ -569,7 +590,7 @@ struct ZipEntry {
 
 /// Info-ZIP's extended timestamp (`UT`): the modification time (the central directory's the same, without the
 /// others).
-#[cfg(feature = "zip")]
+#[cfg(all(feature = "write", feature = "zip"))]
 fn ut_field(mtime: i64, _local: bool) -> Vec<u8> {
     let mut f = 0x5455u16.to_le_bytes().to_vec();
     f.extend_from_slice(&5u16.to_le_bytes());
@@ -579,7 +600,7 @@ fn ut_field(mtime: i64, _local: bool) -> Vec<u8> {
 }
 
 /// MS-DOS's date and time of `secs` (UTC), as zip's headers keep them (1980 to 2107).
-#[cfg(feature = "zip")]
+#[cfg(all(feature = "write", feature = "zip"))]
 fn dos_time(secs: i64) -> (u16, u16) {
     let secs = secs.clamp(315_532_800, 4_354_819_199);
     let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
@@ -600,11 +621,11 @@ fn dos_time(secs: i64) -> (u16, u16) {
 /// The tar's stream: written as is, or through a compressor.
 enum Encoder {
     None(BufWriter<File>),
-    #[cfg(feature = "gz")]
+    #[cfg(all(feature = "write", feature = "gz"))]
     Gz(crate::gzip::GzEncoder<BufWriter<File>>),
-    #[cfg(feature = "xz")]
+    #[cfg(all(feature = "write", feature = "xz"))]
     Xz(Box<crate::xz::XzEncoder<BufWriter<File>>>),
-    #[cfg(feature = "zst")]
+    #[cfg(all(feature = "write", feature = "zst"))]
     Zst(Box<crate::zstd::ZstdEncoder<BufWriter<File>>>),
 }
 
@@ -613,11 +634,11 @@ impl Encoder {
         let _ = level;
         Ok(match compression {
             Compression::None => Encoder::None(out),
-            #[cfg(feature = "gz")]
+            #[cfg(all(feature = "write", feature = "gz"))]
             Compression::Gz => Encoder::Gz(crate::gzip::GzEncoder::new(out, level.unwrap_or(6))?),
-            #[cfg(feature = "xz")]
+            #[cfg(all(feature = "write", feature = "xz"))]
             Compression::Xz => Encoder::Xz(Box::new(crate::xz::XzEncoder::new(out, level.unwrap_or(6))?)),
-            #[cfg(feature = "zst")]
+            #[cfg(all(feature = "write", feature = "zst"))]
             Compression::Zst => Encoder::Zst(Box::new(crate::zstd::ZstdEncoder::new(out, level.unwrap_or(3)))),
             #[allow(unreachable_patterns)]
             other => {
@@ -631,11 +652,11 @@ impl Encoder {
     fn finish(self) -> io::Result<BufWriter<File>> {
         match self {
             Encoder::None(w) => Ok(w),
-            #[cfg(feature = "gz")]
+            #[cfg(all(feature = "write", feature = "gz"))]
             Encoder::Gz(e) => e.finish(),
-            #[cfg(feature = "xz")]
+            #[cfg(all(feature = "write", feature = "xz"))]
             Encoder::Xz(e) => e.finish(),
-            #[cfg(feature = "zst")]
+            #[cfg(all(feature = "write", feature = "zst"))]
             Encoder::Zst(e) => e.finish(),
         }
     }
@@ -645,11 +666,11 @@ impl Write for Encoder {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         match self {
             Encoder::None(w) => w.write(buf),
-            #[cfg(feature = "gz")]
+            #[cfg(all(feature = "write", feature = "gz"))]
             Encoder::Gz(e) => e.write(buf),
-            #[cfg(feature = "xz")]
+            #[cfg(all(feature = "write", feature = "xz"))]
             Encoder::Xz(e) => e.write(buf),
-            #[cfg(feature = "zst")]
+            #[cfg(all(feature = "write", feature = "zst"))]
             Encoder::Zst(e) => e.write(buf),
         }
     }
@@ -657,11 +678,11 @@ impl Write for Encoder {
     fn flush(&mut self) -> io::Result<()> {
         match self {
             Encoder::None(w) => w.flush(),
-            #[cfg(feature = "gz")]
+            #[cfg(all(feature = "write", feature = "gz"))]
             Encoder::Gz(e) => e.flush(),
-            #[cfg(feature = "xz")]
+            #[cfg(all(feature = "write", feature = "xz"))]
             Encoder::Xz(e) => e.flush(),
-            #[cfg(feature = "zst")]
+            #[cfg(all(feature = "write", feature = "zst"))]
             Encoder::Zst(e) => e.flush(),
         }
     }
@@ -805,7 +826,7 @@ mod tests {
         assert_eq!(r.len(), r.split(' ').next().unwrap().parse::<usize>().unwrap());
     }
 
-    #[cfg(feature = "zip")]
+    #[cfg(all(feature = "write", feature = "zip"))]
     #[test]
     fn dos_times_are_clamped_to_their_range() {
         assert_eq!(dos_time(0), (0, (1 << 5) | 1));

@@ -27,12 +27,18 @@ pub enum Format {
 
 /// What a stream's first bytes are compressed with, if anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg(any(feature = "zip", feature = "tar"))]
 pub(crate) enum Compression {
     None,
     Gz,
     Xz,
     Zst,
+}
+
+/// Its name, as Kotlin writes the entry (`"$format"`: `TarGz`).
+impl std::fmt::Display for Format {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(self, f)
+    }
 }
 
 impl Format {
@@ -102,7 +108,6 @@ impl Format {
         })
     }
 
-    #[cfg(any(feature = "zip", feature = "tar"))]
     /// The tar in `compression`, or the single file.
     pub(crate) fn of(compression: Compression, tar: bool) -> Format {
         match (compression, tar) {
@@ -116,7 +121,6 @@ impl Format {
         }
     }
 
-    #[cfg(any(feature = "zip", feature = "tar"))]
     /// Its compression.
     pub(crate) fn compression(self) -> Compression {
         match self {
@@ -128,7 +132,6 @@ impl Format {
     }
 }
 
-#[cfg(any(feature = "zip", feature = "tar"))]
 /// What a stream starting with `head` is compressed with (by its magic number).
 pub(crate) fn compression_of(head: &[u8]) -> Compression {
     if head.starts_with(&[0x1f, 0x8b]) {
@@ -144,7 +147,6 @@ pub(crate) fn compression_of(head: &[u8]) -> Compression {
     }
 }
 
-#[cfg(any(feature = "zip", feature = "tar"))]
 /// Whether `head` starts as a zip does (a local header, or an empty zip's end record).
 pub(crate) fn is_zip(head: &[u8]) -> bool {
     head.starts_with(b"PK\x03\x04") || head.starts_with(b"PK\x05\x06") || head.starts_with(b"PK\x07\x08")

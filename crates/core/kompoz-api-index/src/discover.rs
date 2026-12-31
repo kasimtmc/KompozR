@@ -1848,15 +1848,17 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
 
-    /// The workspace's own resolve: kompoz-api-index is a package of it, its closure itself only (no dependency of
-    /// it ships fragments).
+    /// The workspace's own resolve: kompoz-api-index is a package of it, its closure kompoz-archive (the one
+    /// dependency of it with a Kotlin syntax, for its zip reader) and itself.
     #[test]
     fn this_workspace() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let graph = Graph::load(dir).unwrap();
         assert!(graph.packages.iter().any(|p| p.name == "kompoz-api-index"));
         let found = graph.closure(dir);
-        assert!(found.iter().all(|f| f.package == "kompoz-api-index"), "{found:?}");
+        assert!(found.iter().any(|f| f.package == "kompoz-archive"), "{found:?}");
+        let ours = ["kompoz-api-index", "kompoz-archive"];
+        assert!(found.iter().all(|f| ours.contains(&f.package.as_str())), "{found:?}");
     }
 
     const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";

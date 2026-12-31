@@ -4,6 +4,12 @@
 // a feature is off.
 #[allow(deprecated)]
 pub use kompoz_ui::Alignment;
+#[cfg(feature = "archive")]
+#[allow(deprecated)]
+pub use kompoz_archive::Archive;
+#[cfg(not(feature = "archive"))]
+#[allow(deprecated)]
+pub use crate::__unavailable::Archive;
 #[cfg(feature = "audio")]
 #[allow(deprecated)]
 pub use kompoz_audio::AudioFormat;
@@ -38,6 +44,8 @@ pub use kompoz_media_effect::Effect;
 #[cfg(not(feature = "media"))]
 #[allow(deprecated)]
 pub use crate::__unavailable::Effect;
+#[allow(deprecated)]
+pub use kompoz_coroutines::Failure;
 #[allow(deprecated)]
 pub use kompoz_graphics::Fill;
 #[allow(deprecated)]

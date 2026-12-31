@@ -1,5 +1,6 @@
-//! (features `zip` or `tar`) [`Archive`]: any archive this build reads, opened by its first bytes, listed like a
-//! folder, one file of it read, and one entry, a selection or all of it unpacked as a file manager does.
+//! [`Archive`]: any archive this build reads (none without a format's feature: [`Format::is_available`] says),
+//! opened by its first bytes, listed like a folder, one file of it read, and one entry, a selection or all of it
+//! unpacked as a file manager does.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs::File;
@@ -13,6 +14,8 @@ use crate::{Entry, EntryKind, Error, Format};
 
 /// What an [`Archive`] takes on at most: the guard against an archive (a zip bomb) that unpacks to far more than
 /// it is, or asks for more memory than it should.
+///
+/// Kotlin: `Limits()`, changed as `Limits().withMaxSize(…)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// The bytes all its entries unpack to (their sizes declared, and what decoding a compressed tar gives).
@@ -31,6 +34,8 @@ impl Default for Limits {
 }
 
 /// How [`Archive::extract`] places what it unpacks.
+///
+/// Kotlin: `ExtractOptions()`, changed as `ExtractOptions().withFullPaths(true)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExtractOptions {
     /// Each selected entry under its own name in the target (`false`, as a file manager drags it out: `a/b/c`
@@ -44,6 +49,47 @@ impl Default for ExtractOptions {
     fn default() -> ExtractOptions {
         ExtractOptions { full_paths: false, part_suffix: "part".into() }
     }
+}
+
+impl ExtractOptions {
+    /// These options with [`ExtractOptions::full_paths`] set.
+    pub fn with_full_paths(self, full_paths: bool) -> ExtractOptions {
+        ExtractOptions { full_paths, ..self }
+    }
+
+    /// These options with [`ExtractOptions::part_suffix`] set.
+    pub fn with_part_suffix(self, part_suffix: String) -> ExtractOptions {
+        ExtractOptions { part_suffix, ..self }
+    }
+}
+
+impl Limits {
+    /// These limits with [`Limits::max_size`] set.
+    pub fn with_max_size(self, max_size: u64) -> Limits {
+        Limits { max_size, ..self }
+    }
+
+    /// These limits with [`Limits::max_entries`] set.
+    pub fn with_max_entries(self, max_entries: u64) -> Limits {
+        Limits { max_entries, ..self }
+    }
+
+    /// These limits with [`Limits::max_window`] set.
+    pub fn with_max_window(self, max_window: u64) -> Limits {
+        Limits { max_window, ..self }
+    }
+}
+
+/// [`ExtractOptions::default`] as Kotlin writes it: `ExtractOptions()`.
+#[allow(non_snake_case)]
+pub fn ExtractOptions() -> ExtractOptions {
+    ExtractOptions::default()
+}
+
+/// [`Limits::default`] as Kotlin writes it: `Limits()`.
+#[allow(non_snake_case)]
+pub fn Limits() -> Limits {
+    Limits::default()
 }
 
 /// An archive opened: its entries (and the folders they imply), and where its data is read from.
@@ -153,7 +199,7 @@ fn io_failure(path: &Path, e: io::Error, observer: &dyn Observer) -> Failure {
 
 impl Archive {
     /// The archive at `path`, of any format this build reads (by its first bytes), with the default [`Limits`].
-    pub fn open(path: &Path) -> Result<Archive, Error> {
+    pub fn open(path: impl AsRef<Path>) -> Result<Archive, Error> {
         match Archive::open_with(path, Limits::default(), &Silent) {
             Ok(archive) => Ok(archive),
             Err(Failure::Failed { error, .. }) => Err(error),
@@ -163,28 +209,31 @@ impl Archive {
 
     /// The same with `limits`; a compressed tar's listing (it is decoded through to list it) told to `observer`
     /// as progress (the archive file's bytes read of all), and cancelled when it says.
-    pub fn open_with(path: &Path, limits: Limits, observer: &dyn Observer) -> Result<Archive, Failure> {
+    pub fn open_with(path: impl AsRef<Path>, limits: Limits, observer: &dyn Observer) -> Result<Archive, Failure> {
+        let path = path.as_ref();
         let fail = |e: Error| Failure::of(path, e);
         let label = path.display().to_string();
-        let mut file = File::open(path).map_err(|e| fail(Error::Io(e.to_string())))?;
-        let len = file.metadata().map_err(|e| fail(Error::Io(e.to_string())))?.len();
-        let mut head = [0u8; 1024];
-        let mut got = 0;
-        while got < head.len() {
-            match file.read(&mut head[got..]) {
-                Ok(0) => break,
-                Ok(n) => got += n,
-                Err(e) => return Err(fail(Error::Io(e.to_string()))),
+        // (the file closed before it is opened again as what it is)
+        let (len, head, got, mtime) = {
+            let mut file = File::open(path).map_err(|e| fail(Error::Io(e.to_string())))?;
+            let metadata = file.metadata().map_err(|e| fail(Error::Io(e.to_string())))?;
+            let mtime = metadata
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_secs());
+            let mut head = [0u8; 1024];
+            let mut got = 0;
+            while got < head.len() {
+                match file.read(&mut head[got..]) {
+                    Ok(0) => break,
+                    Ok(n) => got += n,
+                    Err(e) => return Err(fail(Error::Io(e.to_string()))),
+                }
             }
-        }
+            (metadata.len(), head, got, mtime)
+        };
         let head = &head[..got];
-        let mtime = file
-            .metadata()
-            .ok()
-            .and_then(|m| m.modified().ok())
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0, |d| d.as_secs());
-        drop(file);
         if crate::format::is_zip(head) {
             #[cfg(feature = "zip")]
             {
@@ -408,20 +457,31 @@ impl Archive {
         Box::new(Stream { archive: self, observer, stream: None, next: 0 })
     }
 
-    /// The entries at `selection` (each with what is under it; none: all of them) unpacked into `into` (made where
-    /// it isn't) as `options` place them, `observer` told and asked throughout (the [`crate::ops`] module's).
-    /// [`Report::placed`] lists where each selected entry went.
-    pub fn extract(
+    /// Every entry unpacked into `into` under its whole path: [`Archive::extract`] of the whole archive.
+    pub fn extract_all(
         &self,
-        selection: &[&str],
-        into: &Path,
+        into: impl AsRef<Path>,
         options: &ExtractOptions,
         observer: &dyn Observer,
     ) -> Result<Report, Failure> {
+        self.extract(&[""], into, options, observer)
+    }
+
+    /// The entries at `selection` (each with what is under it; `""` or none: all of them) unpacked into `into`
+    /// (made where it isn't) as `options` place them, `observer` told and asked throughout (the [`crate::ops`]
+    /// module's). [`Report::placed`] lists where each selected entry went.
+    pub fn extract(
+        &self,
+        selection: &[impl AsRef<str>],
+        into: impl AsRef<Path>,
+        options: &ExtractOptions,
+        observer: &dyn Observer,
+    ) -> Result<Report, Failure> {
+        let into = into.as_ref();
         let mut items = Vec::new();
         let mut roots = HashSet::new();
         let mut taken = HashSet::new();
-        let selection: Vec<String> = selection.iter().map(|s| s.trim_matches('/').to_string()).collect();
+        let selection: Vec<String> = selection.iter().map(|s| s.as_ref().trim_matches('/').to_string()).collect();
         for s in &selection {
             if !s.is_empty() && self.entry(s).is_none() {
                 return Err(Failure::of(s, Error::Malformed(format!("{}: no entry {s}", self.path.display()))));
