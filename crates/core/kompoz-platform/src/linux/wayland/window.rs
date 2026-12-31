@@ -5,7 +5,7 @@
 //! edges, [`decorations`](super::decorations), kept as it is).
 
 use super::generated::*;
-use super::{OutputObject, Role, WaylandPlatform, Window};
+use super::{LayerGone, OutputObject, Role, WaylandPlatform, Window};
 use crate::app::{Event, LayerSpec, LayerThickness, PhysicalAnchor, TitleBar, WindowAction, WindowSpec};
 use crate::linux::wayland::ffi::{CommitGate, Object, ObjectId};
 use kompoz_graphics::{IntOffset, IntRect};
@@ -162,13 +162,25 @@ pub(super) fn layer_level(level: LayerLevel) -> ZwlrLayerShellV1Layer {
     }
 }
 
-/// The keyboard interactivity for a layer's `keyboard` on a layer surface of `version`: on demand from version 4, all
-/// of it before (which knows only all or none); never for `None`.
+/// The keyboard interactivity for a layer's `keyboard` on a layer surface of `version`: on demand from version 4;
+/// before it (which knows only all or none) none for `OnDemand` — never all of it, which would take the keyboard from
+/// every other window as the layer opens —; never for `None`.
 pub(super) fn layer_keyboard(keyboard: LayerKeyboard, version: u32) -> ZwlrLayerSurfaceV1KeyboardInteractivity {
     match keyboard {
         LayerKeyboard::None => ZwlrLayerSurfaceV1KeyboardInteractivity::NONE,
         LayerKeyboard::OnDemand if version >= 4 => ZwlrLayerSurfaceV1KeyboardInteractivity::ON_DEMAND,
-        LayerKeyboard::OnDemand | LayerKeyboard::Exclusive => ZwlrLayerSurfaceV1KeyboardInteractivity::EXCLUSIVE,
+        LayerKeyboard::OnDemand => ZwlrLayerSurfaceV1KeyboardInteractivity::NONE,
+        LayerKeyboard::Exclusive => ZwlrLayerSurfaceV1KeyboardInteractivity::EXCLUSIVE,
+    }
+}
+
+/// A tray icon's panel's keyboard interactivity on a layer surface of `version`: on demand from version 4, all of it
+/// before (a panel closes as it loses the keyboard: it must have it to be closed by a click elsewhere).
+pub(super) fn popup_keyboard(version: u32) -> ZwlrLayerSurfaceV1KeyboardInteractivity {
+    if version >= 4 {
+        ZwlrLayerSurfaceV1KeyboardInteractivity::ON_DEMAND
+    } else {
+        ZwlrLayerSurfaceV1KeyboardInteractivity::EXCLUSIVE
     }
 }
 
@@ -268,6 +280,7 @@ impl WaylandPlatform {
         self.win.height = (app.height.0.round() as i32).max(1);
         self.win.popup = app.popup;
         self.win.layer = app.layer;
+        self.win.layer_gone = LayerGone::No; // (a layer taken away by the compositor: this is its opening again)
         self.win.backdrop = app.backdrop;
         self.win.minimizable = app.minimizable;
         self.win.maximizable = app.maximizable;
@@ -439,7 +452,7 @@ impl WaylandPlatform {
         layer.set_keyboard_interactivity(match (self.win.layer, pip) {
             (Some(l), _) => layer_keyboard(l.keyboard, layer.version()),
             (None, true) => ZwlrLayerSurfaceV1KeyboardInteractivity::NONE,
-            (None, false) => layer_keyboard(LayerKeyboard::OnDemand, layer.version()),
+            (None, false) => popup_keyboard(layer.version()),
         });
         self.win.own_decorations = false;
         self.win.window = Some(Window {
@@ -464,10 +477,15 @@ impl WaylandPlatform {
             w.commit(self.win.presenting.as_ref());
         }
         for _ in 0..1000 {
-            if self.win.configured || self.win.window.as_ref().is_none_or(|w| w.layer().is_none()) {
+            let gone = self.win.layer_gone != LayerGone::No;
+            if self.win.configured || gone || self.win.window.as_ref().is_none_or(|w| w.layer().is_none()) {
                 break;
             }
             self.roundtrip_for(id).map_err(|why| format!("the compositor didn't configure the panel ({why})"))?;
+        }
+        if self.win.layer_gone != LayerGone::No {
+            // (no output for it: opened again by its core as one comes — `layer_gone` kept through the closing)
+            return Err("the compositor has no output for the layer: opened again as one comes".into());
         }
         if !self.win.configured {
             return Err("the compositor didn't configure the panel".into());
@@ -530,8 +548,10 @@ impl WaylandPlatform {
         w.commit(self.win.presenting.as_ref());
     }
 
-    /// A panel's layer surface's events: a configure acknowledged, its size taken (the
-    /// first one's shows it); closed (its output gone) as the user closing it.
+    /// A panel's layer surface's events: a configure acknowledged, its size taken (the first one's shows it); closed
+    /// (its output gone): a tray icon's panel as the user closing it; (stage 21) a layer of the desktop's opened again
+    /// by its core as soon as the compositor has an output for it ([`LayerGone`]: never closed by it, its content
+    /// kept — a panel's monitor unplugged, the panel on another).
     pub(super) fn on_layer_surface(&mut self, e: ZwlrLayerSurfaceV1Event) {
         match e {
             ZwlrLayerSurfaceV1Event::Configure { serial, width, height } => {
@@ -559,6 +579,9 @@ impl WaylandPlatform {
             // (A picture-in-picture's, its output gone: out of it — the window opened again as it was.)
             ZwlrLayerSurfaceV1Event::Closed if self.win.pip.is_some() => {
                 self.win.events.push_back(Event::PictureInPictureModeChanged { in_picture_in_picture: false });
+            }
+            ZwlrLayerSurfaceV1Event::Closed if self.win.layer.is_some() => {
+                self.win.layer_gone = LayerGone::closed(self.win.configured);
             }
             ZwlrLayerSurfaceV1Event::Closed => self.win.events.push_back(Event::CloseRequest),
         }
@@ -1191,7 +1214,38 @@ mod tests {
             assert_eq!(layer_keyboard(LayerKeyboard::Exclusive, version), K::EXCLUSIVE, "v{version}");
         }
         assert_eq!(layer_keyboard(LayerKeyboard::OnDemand, 4), K::ON_DEMAND);
-        assert_eq!(layer_keyboard(LayerKeyboard::OnDemand, 3), K::EXCLUSIVE);
+        assert_eq!(layer_keyboard(LayerKeyboard::OnDemand, 5), K::ON_DEMAND);
+    }
+
+    /// (stage 21) Before layer-shell 4 (no on demand) an `OnDemand` layer takes no keyboard rather than all of it
+    /// (which would take it from every other window as the layer opens, until it closes); a tray icon's panel, which
+    /// closes as it loses the keyboard, still takes all of it there.
+    #[test]
+    fn on_demand_before_version_4_takes_no_keyboard() {
+        use ZwlrLayerSurfaceV1KeyboardInteractivity as K;
+        for version in 1..=3 {
+            assert_eq!(layer_keyboard(LayerKeyboard::OnDemand, version), K::NONE, "v{version}");
+            assert_eq!(popup_keyboard(version), K::EXCLUSIVE, "a popup, v{version}");
+        }
+        assert_eq!(popup_keyboard(4), K::ON_DEMAND);
+    }
+
+    /// (stage 21) A layer's surface taken away by the compositor waits for an output: one shown before is opened again
+    /// as soon as any output is there (the compositor's choice of it); one closed before it was ever shown (no output
+    /// for it) only once a new output comes — never at once again, which the compositor would close as well.
+    #[test]
+    fn a_closed_layer_is_opened_again_once_an_output_is_there() {
+        let shown = LayerGone::closed(true);
+        assert_eq!(shown, LayerGone::Closed);
+        assert!(shown.reopen_now(1), "another output left: at once");
+        assert!(!shown.reopen_now(0), "none left: waiting");
+        assert_eq!(shown.output_came(), LayerGone::Closed);
+        let never = LayerGone::closed(false);
+        assert_eq!(never, LayerGone::NoOutput);
+        assert!(!never.reopen_now(2), "the outputs there had none for it");
+        let came = never.output_came();
+        assert!(came.reopen_now(1), "a new output: tried again");
+        assert!(!LayerGone::No.reopen_now(1) && LayerGone::No.output_came() == LayerGone::No, "a layer shown");
     }
 
     #[test]

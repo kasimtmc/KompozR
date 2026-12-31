@@ -14,7 +14,8 @@
 //! on it with `focus_on_hover` —, or a plain undecorated toplevel where the compositor has no layer-shell (GNOME's);
 //! a layer of the desktop (`Window(layer = …)`: a panel, a launcher) a wlr-layer-shell surface too, on the
 //! compositor's choice of output, anchored, at its level, its keyboard and exclusive zone as it asks, its size along
-//! an edge the compositor's (configured anew as the output changes), or a plain undecorated toplevel of its own size
+//! an edge the compositor's (configured anew as the output changes; taken away with its output, opened again on the
+//! compositor's choice as soon as there is one: [`LayerGone`]), or a plain undecorated toplevel of its own size
 //! where there is no layer-shell; its scale fractional (fractional-scale + viewporter) or whole (the surface's
 //! preferred buffer scale, else its outputs'); the compositor's decorations (xdg-decoration) or, without them,
 //! KompozR's own (the title bar in the metrics, the window's actions; edges around the window with shadows, resizing
@@ -548,6 +549,37 @@ impl PlatformCallbacks for WaylandCallbacks {
     }
 }
 
+/// (stage 21) Whether a layer of the desktop's surface was taken away by the compositor (wlr-layer-shell's `closed`:
+/// its output gone, or no output for it), and what its window waits for to be opened again (by its core, asked with
+/// `Event::ReopenRequest`: the window's content kept, never closed by it).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum LayerGone {
+    /// Shown, or never a layer.
+    No,
+    /// Taken away while it was shown: opened again as soon as the compositor has an output (the compositor's choice
+    /// of output, which may be another than the one that went).
+    Closed,
+    /// Taken away before it was ever shown (no output for it): opened again only once a new output comes.
+    NoOutput,
+}
+
+impl LayerGone {
+    /// What it is once `closed` comes, for a surface `configured` (shown) or not yet.
+    pub(super) fn closed(configured: bool) -> LayerGone {
+        if configured { LayerGone::Closed } else { LayerGone::NoOutput }
+    }
+
+    /// What it is as a new output comes: a window that found no output tries again.
+    pub(super) fn output_came(self) -> LayerGone {
+        if self == LayerGone::NoOutput { LayerGone::Closed } else { self }
+    }
+
+    /// Whether its window is to be opened again now, with `outputs` outputs there.
+    pub(super) fn reopen_now(self, outputs: usize) -> bool {
+        self == LayerGone::Closed && outputs > 0
+    }
+}
+
 /// A window's state on the connection (the main window's, a `Window`'s, the app's composition's without a surface):
 /// its objects, size, scale, configure and frame callbacks, the outputs it is on, its events for its core. The one
 /// the platform works on is its `win`; the others are parked ([`WaylandPlatform::select`]).
@@ -614,6 +646,9 @@ pub(crate) struct WindowData {
     layer: Option<crate::app::LayerSpec>,
     /// The output its layer surface is on (its global's name; none: the compositor's choice).
     layer_output: Option<u32>,
+    /// (stage 21) Its layer surface taken away by the compositor (`closed`: its output gone): opened again by its
+    /// core as soon as an output is there ([`LayerGone`]).
+    layer_gone: LayerGone,
     /// Its icon, as its `Window` gives it (given again to a window shown again).
     icon: Option<TrayImage>,
     /// Minimized by the app or its title bar (Wayland tells a client nothing of its minimizing): until the
@@ -731,6 +766,7 @@ impl WindowData {
             popup: None,
             layer: None,
             layer_output: None,
+            layer_gone: LayerGone::No,
             icon: None,
             minimized: false,
             edge_x: 0.0,
@@ -997,6 +1033,15 @@ impl WaylandPlatform {
         // (stage 19) The app's own copy, without data-control: a change it tells itself.
         if std::mem::take(&mut self.shared.clipboard.borrow_mut().changed) {
             self.routed.push_back((Route::App, Event::ClipboardChanged));
+        }
+        // (stage 21) A layer whose surface the compositor took away: opened again by its core once an output is there
+        // (all the protocol's events of the moment read first: an output going is told after its layers' `closed`).
+        let outputs = self.outputs.len();
+        for w in std::iter::once(&mut self.win).chain(self.parked.iter_mut()) {
+            if w.layer_gone.reopen_now(outputs) {
+                w.layer_gone = LayerGone::No;
+                w.events.push_back(Event::ReopenRequest);
+            }
         }
         let mut out = Vec::new();
         let ids = self.window_ids();
@@ -1488,6 +1533,10 @@ impl WaylandPlatform {
                                 info: Output::default(),
                                 place: OutputPlace::default(),
                             });
+                            // (stage 21) A layer that found no output tries again on this one.
+                            for w in std::iter::once(&mut self.win).chain(self.parked.iter_mut()) {
+                                w.layer_gone = w.layer_gone.output_came();
+                            }
                         }
                     }
                     _ => {}
