@@ -23,7 +23,7 @@ kompoz_media_codec::link_codecs!(
 );
 
 use kompoz_media_engine::export::{ExportPlatform, YuvLayout};
-use kompoz_media_transformer::pipeline::{FrameRenderer, RendererFactory};
+use kompoz_media_transformer::pipeline::{FrameRenderer, Picture, RendererFactory};
 use kompoz_media_transformer::{
     AUDIO_AAC, AUDIO_OPUS, ClippingConfiguration, Composition, EditedMediaItem, ExportException, ExportResult,
     InAppFragmentedMp4Muxer, Listener, MediaItem, Transformer, VIDEO_H264, VIDEO_H265,
@@ -69,7 +69,8 @@ fn platform() -> Option<(Arc<dyn ExportPlatform>, String)> {
     None
 }
 
-/// A plain conversion of a frame into the encoder's picture on the CPU (no effects: the test asks for none).
+/// A plain conversion of a picture's one layer into the encoder's picture on the CPU (no effects nor compositing:
+/// the test asks for none).
 struct CpuRenderer;
 
 impl FrameRenderer for CpuRenderer {
@@ -77,16 +78,13 @@ impl FrameRenderer for CpuRenderer {
         false
     }
 
-    fn render(
-        &mut self,
-        frame: kompoz_video::GpuVideoFrame,
-        _effects: &kompoz_media_transformer::effect::VideoEffects,
-        _look: Option<&kompoz_video::VideoLook>,
-        _t_out_us: i64,
-        layout: &YuvLayout,
-    ) -> Result<Vec<u8>, String> {
+    fn render(&mut self, picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
+        let Some(layer) = picture.layers.last() else {
+            let black = vec![0, 0, 0, 255].repeat((layout.width * layout.height) as usize);
+            return Ok(kompoz_media_transformer::yuv::rgba8_to_nv12(&black, layout));
+        };
         let (fw, fh, rgba) =
-            kompoz_video::cpu::to_rgba(&frame, Default::default()).ok_or("the frame couldn't be read")?;
+            kompoz_video::cpu::to_rgba(&layer.frame, Default::default()).ok_or("the frame couldn't be read")?;
         let (w, h) = (layout.width as usize, layout.height as usize);
         // (nearest pixels, where the frame isn't the output's size)
         let mut fitted = vec![0u8; w * h * 4];
