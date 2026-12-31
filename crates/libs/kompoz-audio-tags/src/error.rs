@@ -10,7 +10,8 @@ pub enum TagError {
     /// The file couldn't be opened, read or written: the system's words. A write that failed so left the file as
     /// [`AudioTags::save`](crate::AudioTags::save)'s guarantees say.
     Io(String),
-    /// The file is none of the formats this reads (FLAC, MP3, MP4, Ogg Vorbis or Opus, WAV, AIFF).
+    /// The file is none of the formats this reads (FLAC, MP3, MP4, Ogg Vorbis or Opus, WAV, AIFF, WavPack, Monkey's
+    /// Audio, DSF, DSDIFF, CAF).
     UnknownFormat,
     /// The file is of a known format but its structure is broken where the tags are (what is wrong, in words):
     /// nothing is written to such a file.

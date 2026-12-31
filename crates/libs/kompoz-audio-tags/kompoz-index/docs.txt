@@ -38,7 +38,7 @@ doc	model	SaveOutcome	Shifted	The audio was moved within the file to make room (
 doc	model	TagKey	TrackNumber	The track's number on its disc (its first number: `3` of `3/12`). A number 0 means none: it is read as none and never written (the same for the other three numbers).
 doc	model	TagKey	TrackTotal	How many tracks the disc has (`12` of `3/12`).
 doc	model	SaveOutcome	Unchanged	Nothing differed from what the file has: nothing was written.
-doc	error	TagError	UnknownFormat	The file is none of the formats this reads (FLAC, MP3, MP4, Ogg Vorbis or Opus, WAV, AIFF).
+doc	error	TagError	UnknownFormat	The file is none of the formats this reads (FLAC, MP3, MP4, Ogg Vorbis or Opus, WAV, AIFF, WavPack, Monkey's Audio, DSF, DSDIFF, CAF).
 doc	error	TagError	Unsupported	What was asked can't be done to this file (why, in words): a tag the format can't hold, a structure this doesn't rewrite (a fragmented MP4 that would have to grow, an Ogg FLAC stream). The file is untouched.
 doc	model	TagFormat	VorbisComment	A Vorbis comment (its field name as written).
 doc	model	AudioFormat	Wav	WAV (RIFF WAVE): an `id3` chunk, a `LIST` `INFO` chunk.
