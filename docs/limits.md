@@ -1194,6 +1194,29 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - Written files were checked with ffprobe/FFmpeg, `flac -t` and `metaflac` here; not yet against foobar2000, Mp3tag,
   iTunes or Android's `MediaMetadataRetriever` on a device.
 
+## Archives (kompoz-archive)
+
+- Not read: zip entries encrypted or compressed otherwise than stored or deflated (Deflate64, bzip2, LZMA, Zstandard
+  in a zip), split or spanned zips, GNU tar's sparse files (each refused with `Error::Unsupported`); Zstandard frames
+  made with a dictionary; `.lzma` (LZMA alone, before xz), `.bz2`, `.7z` and `.rar` files.
+- Not written: encrypted zips, a zip's NTFS times or Windows attributes (a folder's aside), tar's user and group names,
+  extended attributes and ACLs; a hard link is written as a second copy of its file. The xz encoder writes one block on
+  one thread; the Zstandard encoder has no optimal parser (zstd's levels 16 and up), long-distance matching or
+  dictionaries, and is single-threaded (its ratio beside zstd's: [the archives reference](reference/en/archives.md)).
+- Unpacking sets a file's modification time and mode, a folder's mode, never an owner; a folder's time is left as
+  unpacking made it. On Windows modes aren't set and a symbolic link is made only where the user may make them
+  (Developer Mode, or an administrator): elsewhere the entry's error is asked about (retry, skip, abort).
+- A compressed tar is read as a stream: listing it decodes it through, and each `extract` of it reads it again from
+  its start (a zip's entries are read where they are).
+- The observer is called on the operation's own thread, and nothing is asynchronous: a program runs the operation on a
+  worker thread.
+- In Kotlin's syntax the archive's enums (`Format`, `Answer`, `ErrorAnswer`) have their text in a string template
+  (`"$format"`) only, not in a list's (`formats.joinToString()`): kompoz-archive is built below the runtime, which
+  gives the other libraries' enums their Kotlin text.
+- Zip64 is read from bsdtar's and Python's archives and written where it is needed; an archive past 4 GiB wasn't made
+  or read by the tests (their sizes stay small). Info-ZIP's `zip` wasn't on the machine the tests were made on; its
+  way is bsdtar's and 7-Zip's, which are.
+
 ## The spectrum of the sound playing
 
 - mpv's client API gives no samples: an `MpvPlayer` has no spectrum (its `lavfi` filters could measure, but not the

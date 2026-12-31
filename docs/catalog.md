@@ -66,8 +66,9 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`datastore`](#datastore) | 0.6.0 | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`json`](#json) | 0.6.0 | `kompoz-json` | `kompoz::json` | `dev.kompozr.json` |  |
 | [`http`](#http) | 0.6.0 | `kompoz-http` | `kompoz::http` | `dev.kompozr.http` | `json` |
-| [`updater`](#updater) | 0.6.0 | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `http`, `json`, `datastore` |
+| [`updater`](#updater) | 0.6.0 | `kompoz-updater` | `kompoz::updater` | `dev.kompozr.updater` | `http`, `json`, `datastore`, `archive` |
 | [`folder-watch`](#folder-watch) | 0.6.0 | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
+| [`archive`](#archive) | 0.6.0 | `kompoz-archive` | `kompoz::archive` | `dev.kompozr.archive` |  |
 | [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
 | [`authentication`](#authentication) | 0.6.0 | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
@@ -206,7 +207,7 @@ The core's version, every crate's of it: `0.6.0`. The set's, `kompoz`'s: `0.6.0`
 
 ## `full`
 
-`full` is a group, not a library: it turns on every library but `test`, and these extra features: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`.
+`full` is a group, not a library: it turns on every library but `test`, and these extra features: `archive-gz`, `archive-tar`, `archive-write`, `archive-xz`, `archive-zip`, `archive-zst`, `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`.
 
 ## The libraries
 
@@ -1050,7 +1051,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 ### `updater`
 
-- **Turns on:** `http`, `json`, `datastore`
+- **Turns on:** `http`, `json`, `datastore`, `archive`
 
 #### kompoz-updater
 
@@ -1072,6 +1073,24 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - Rust `kompoz::folder_watch` (also `kompoz::ui::folder_watch`) · Kotlin `dev.kompozr.folder.watch`
 - **Counterpart:** none, KompozR's own
 - **In `kompoz::prelude`:** these names: `FolderEvent`, `FolderWatchEffect`, `FolderWatchError`, `FolderWatchOptions`, `FolderWatcher`
+
+### `archive`
+
+- **Its extra features:**
+  - `archive-gz`: turns on `kompoz-archive`'s feature `gz`; turns on `archive`
+  - `archive-tar`: turns on `kompoz-archive`'s feature `tar`; turns on `archive`
+  - `archive-write`: turns on `kompoz-archive`'s feature `write`; turns on `archive`
+  - `archive-xz`: turns on `kompoz-archive`'s feature `xz`; turns on `archive`
+  - `archive-zip`: turns on `kompoz-archive`'s feature `zip`; turns on `archive`
+  - `archive-zst`: turns on `kompoz-archive`'s feature `zst`; turns on `archive`
+
+#### kompoz-archive
+
+*KompozR's archives, each format a feature of its own: zip (Unix modes, symbolic links, zip64), tar (ustar, GNU, pax), gzip, xz and Zstandard (KompozR's own decoder and encoder); an archive listed like a folder, entries unpacked (one, a selection, all) and archives made from files and folders with progress, cancelling, retry/skip/abort on an entry's error, a part file renamed when whole and a free "name (2)"; every path kept under its target, links that would leave it and zip bombs refused; and the reproducible zip and tar.gz writers of the kompoz tool's packages*
+
+- Rust `kompoz::archive` · Kotlin `dev.kompozr.archive`
+- **In `kompoz::prelude`:** these names: `Archive`
+- **Public submodules:** `gzip` (`kompoz::archive::gzip`, `dev.kompozr.archive.gzip`; only where `feature = "gz"`); `ops` (`kompoz::archive::ops`, `dev.kompozr.archive.ops`); `tar` (`kompoz::archive::tar`, `dev.kompozr.archive.tar`; only where `feature = "tar"`); `write` (`kompoz::archive::write`, `dev.kompozr.archive.write`; only where `all(feature = "write", any(feature = "zip", feature = "tar"))`); `xz` (`kompoz::archive::xz`, `dev.kompozr.archive.xz`; only where `feature = "xz"`); `zip` (`kompoz::archive::zip`, `dev.kompozr.archive.zip`; only where `feature = "zip"`); `zstd` (`kompoz::archive::zstd`, `dev.kompozr.archive.zstd`; only where `feature = "zst"`)
 
 ### `storage-volumes`
 
@@ -1241,7 +1260,6 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 KompozR's crates the core and the libraries build on, which an app doesn't name itself:
 
 - `kompoz-api-index`: KompozR's per-library API index: the format of the index fragment each library ships (kompoz-index/), how the macros and the Kotlin front end find the fragments of the crates a crate depends on; and the versions each package declares (the core it works with), the tested version set and the compatibility matrix (`compat`); and the one model and parser of the files of KompozR other programs read: the umbrella's table of libraries (`libraries`), the crates of an app's build (`linked`), the prebuilt Android bridges' index (`bridges`), each with its format's version (`format`); and the readers KompozR's programs share: JSON (`json`), XML (`xml`), and with the `archives` feature PNG pictures (`png`; zip archives are kompoz-archive's, its `jar` deprecated)
-- `kompoz-archive`: KompozR's archives: zip (Unix modes, symbolic links, zip64), gzip and tar (ustar, GNU long names, pax) read and unpacked with every path kept under its target, and with the `write` feature the reproducible zip and tar.gz writers of the kompoz tool's packages
 - `kompoz-av1`: KompozR's AV1 software decoder: a port of rav1d (itself a Rust port of dav1d) kept and maintained in KompozR, with a Rust API whose frames are planar YUV for the GPU
 - `kompoz-cpus`: KompozR's count of the cores a process may run on: all of them, and the fast ones of a big.LITTLE / hybrid CPU (Linux and Android sysfs, Apple's performance levels, Windows' efficiency classes), for the threads of work that waits on itself, such as a video decoder's
 - `kompoz-crypto`: KompozR's own cryptography, with no dependency: SHA-256 and SHA-512 (FIPS 180-4), Ed25519 (RFC 8032) with strict verification, and OpenBSD signify's key and signature formats, what an app's updater checks its releases with; SHA-1 and MD5 for the protocols that name them (the WebSocket handshake, HTTP Digest); with the `sign` feature, signing and key generation in constant time

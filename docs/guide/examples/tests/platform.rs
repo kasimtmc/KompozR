@@ -65,6 +65,7 @@ mod kotlin {
     kompoz_file!("kr/platform/mpv.kr");
     kompoz_file!("kr/platform/desktop_services.kr");
     kompoz_file!("kr/platform/open_app.kr");
+    kompoz_file!("kr/platform/archive.kr");
 }
 
 #[path = "../rs/platform/audio_spectrum.rs"]
@@ -115,6 +116,8 @@ mod night_mode;
 mod notifications;
 #[path = "../rs/platform/open_app.rs"]
 mod open_app;
+#[path = "../rs/platform/archive.rs"]
+mod archive;
 #[path = "../rs/platform/pdf_pages.rs"]
 mod pdf_pages;
 #[path = "../rs/platform/permissions.rs"]
@@ -1780,6 +1783,53 @@ fn open_app_rust() {
     show_in_gallery(false);
 }
 
+/// The archives: kompoz-archive's fixtures (made by GNU tar, bsdtar and the system's xz and zstd) listed, a file of
+/// each read, a folder of each unpacked twice (the second beside the first), a folder packed and read back.
+fn archives(kotlin: bool) {
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../crates/core/kompoz-archive/tests/fixtures");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("guide-archive-{kotlin}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("notes")).unwrap();
+    for name in ["gnu.tar.gz", "gnu.tar.xz", "gnu.tar.zst", "bsdtar.zip"] {
+        let path = fixtures.join(name).to_string_lossy().into_owned();
+        let into = dir.join(name).to_string_lossy().into_owned();
+        let (listed, text, first, second) = if kotlin {
+            (
+                kotlin::archive_listing(path.clone(), "app/share/doc"),
+                kotlin::archive_text(path.clone(), "app/share/doc/README.txt"),
+                kotlin::unpack_archive_folder(path.clone(), "app/share", into.clone()),
+                kotlin::unpack_archive_folder(path.clone(), "app/share", into.clone()),
+            )
+        } else {
+            (
+                archive::archive_listing(&path, "app/share/doc"),
+                archive::archive_text(&path, "app/share/doc/README.txt"),
+                archive::unpack_archive_folder(&path, "app/share", &into),
+                archive::unpack_archive_folder(&path, "app/share", &into),
+            )
+        };
+        assert_eq!(listed, "README.txt 6", "{name}");
+        assert_eq!(text, "hello\n", "{name}");
+        assert!(first.starts_with("1 placed, ") && second.starts_with("1 placed, "), "{first} {second}");
+        assert_eq!(std::fs::read(dir.join(name).join("share/doc/README.txt")).unwrap(), b"hello\n");
+        assert_eq!(std::fs::read(dir.join(name).join("share (2)/doc/README.txt")).unwrap(), b"hello\n");
+    }
+    std::fs::write(dir.join("notes/a.txt"), "a").unwrap();
+    let (folder, target) = (dir.join("notes").to_string_lossy().into_owned(), dir.join("notes.tar.zst"));
+    let target_text = target.to_string_lossy().into_owned();
+    let made = if kotlin { kotlin::pack_folder(folder, target_text) } else { archive::pack_folder(&folder, &target_text) };
+    assert_eq!(made, "1 made");
+    assert_eq!(kompoz::archive::Archive::open(&target).unwrap().read_file("notes/a.txt").unwrap(), b"a");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn archive_kotlin() {
+    archives(true);
+}
+fn archive_rust() {
+    archives(false);
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -1857,4 +1907,6 @@ guide_examples::checks!(
     desktop_services_rust,
     open_app_kotlin,
     open_app_rust,
+    archive_kotlin,
+    archive_rust,
 );

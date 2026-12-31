@@ -3969,6 +3969,127 @@ Rust's names: `FolderWatchEffect`, `FolderWatcher::start`, `FolderEvent` (its va
 `open_uri_for_result`, `LocalWindowFullscreen`, `FullscreenEffect`. A platform of your own gives its backends with
 `set_folder_watch_backend`, `set_user_dirs_backend` and `set_shell_backend`.
 
+## Archives
+
+The `archive` library (features `archive-zip`, `archive-tar`, `archive-gz`, `archive-xz`, `archive-zst`, and
+`archive-write` for making them: each format only where the app names it) opens an archive and lists it like a
+folder, reads a file of it, unpacks one entry, a selection or all of it, and makes zips and compressed tars of files
+and folders. `Archive.open(path)` takes a zip, a tar, a `.tar.gz` / `.tar.xz` / `.tar.zst` or a single compressed
+file by its first bytes; `list(folder)` gives what a folder holds (the folders its paths imply too), `readFile(path)`
+a file's bytes. `extract(selection, into, options, observer)` puts each selected entry under its own name, as a file
+manager drags it out, and asks the observer what to do with a name taken (keep both by default: "share (2)") and with
+an entry that fails (retry, skip or abort), telling it the progress and asking it whether to cancel. Each file is
+written under a hidden part name and renamed when whole. `create(sources, target, format, options, observer)` makes
+an archive the same way. The observer is called on the operation's thread: an app runs it on a worker thread.
+
+<!-- example: kr/platform/archive.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.archive.*
+import dev.kompozr.archive.ops.Observer
+import dev.kompozr.archive.ops.Progress
+
+// A folder of an archive as a file manager lists it: each entry's name and size, a folder's with a slash.
+fun archiveListing(path: String, folder: String): String {
+    val archive = Archive.open(path).getOrThrow()
+    return archive.list(folder).map { entry ->
+        val name = entry.path.substringAfterLast('/')
+        if (archive.list(entry.path).isNotEmpty()) "$name/" else "$name ${entry.size}"
+    }.joinToString(", ")
+}
+
+// One file of it read.
+fun archiveText(path: String, file: String): String =
+    Archive.open(path).getOrThrow().readFile(file).getOrThrow().decodeToString()
+
+// What a progress bar shows: the bytes written of all.
+class ArchiveProgress : Observer {
+    var done = 0UL
+    var total = 0UL
+    override fun progress(progress: Progress) {
+        done = progress.bytesDone
+        total = progress.bytesTotal
+    }
+}
+
+// A folder of it unpacked under its own name, a name taken kept beside ("share (2)").
+fun unpackArchiveFolder(path: String, folder: String, into: String): String {
+    val archive = Archive.open(path).getOrThrow()
+    val bar = ArchiveProgress()
+    val report = archive.extract(listOf(folder), into, ExtractOptions(), bar).getOrThrow()
+    return "${report.placed.size} placed, ${bar.done} of ${bar.total} bytes"
+}
+
+// A folder packed into a .tar.zst where this build writes one.
+fun packFolder(folder: String, target: String): String {
+    if (!Format.TarZst.canCreate()) return "no .tar.zst here"
+    val report = create(listOf(folder), target, Format.TarZst, CreateOptions().withLevel(9u), object : Observer {})
+    return "${report.getOrThrow().placed.size} made"
+}
+```
+
+<!-- example: rs/platform/archive.rs -->
+```rust
+use kompoz::archive::ops::{Observer, Progress, Silent};
+use kompoz::archive::{Archive, CreateOptions, ExtractOptions, Format, create};
+use std::cell::Cell;
+
+// A folder of an archive as a file manager lists it: each entry's name and size, a folder's with a slash.
+pub fn archive_listing(path: &str, folder: &str) -> String {
+    let archive = Archive::open(path).unwrap();
+    let names: Vec<String> = archive
+        .list(folder)
+        .iter()
+        .map(|entry| {
+            let name = entry.path.rsplit('/').next().unwrap_or_default();
+            if archive.list(&entry.path).is_empty() { format!("{name} {}", entry.size) } else { format!("{name}/") }
+        })
+        .collect();
+    names.join(", ")
+}
+
+// One file of it read.
+pub fn archive_text(path: &str, file: &str) -> String {
+    String::from_utf8(Archive::open(path).unwrap().read_file(file).unwrap()).unwrap()
+}
+
+// What a progress bar shows: the bytes written of all.
+#[derive(Default)]
+pub struct ArchiveProgress {
+    pub done: Cell<u64>,
+    pub total: Cell<u64>,
+}
+
+impl Observer for ArchiveProgress {
+    fn progress(&self, progress: &Progress) {
+        self.done.set(progress.bytes_done);
+        self.total.set(progress.bytes_total);
+    }
+}
+
+// A folder of it unpacked under its own name, a name taken kept beside ("share (2)").
+pub fn unpack_archive_folder(path: &str, folder: &str, into: &str) -> String {
+    let archive = Archive::open(path).unwrap();
+    let bar = ArchiveProgress::default();
+    let report = archive.extract(&[folder], into, &ExtractOptions::default(), &bar).unwrap();
+    format!("{} placed, {} of {} bytes", report.placed.len(), bar.done.get(), bar.total.get())
+}
+
+// A folder packed into a .tar.zst where this build writes one.
+pub fn pack_folder(folder: &str, target: &str) -> String {
+    if !Format::TarZst.can_create() {
+        return "no .tar.zst here".to_string();
+    }
+    let report = create(&[folder], target, Format::TarZst, &CreateOptions::default().with_level(9), &Silent);
+    format!("{} made", report.unwrap().placed.len())
+}
+```
+
+`Format.TarZst.isAvailable()` and `canCreate()` say what this build reads and writes. Paths leaving the folder, links
+pointing out of it and archives unpacking to more than their `Limits` are refused. The formats, the Zstandard
+encoder's ratio and the safety rules: [the archives reference](../../reference/en/archives.md).
+
 ## Another app opened
 
 `openApp(packageName)` opens another installed app the way the launcher does — Android's
