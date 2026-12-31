@@ -39,7 +39,7 @@ struct Pending {
 
 static PENDING: Mutex<Option<Pending>> = Mutex::new(None);
 
-thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The windows (by their HWND) whose `DataRequested` is listened to, their managers kept.
     static LISTENING: RefCell<HashMap<isize, DataTransferManager>> = RefCell::new(HashMap::new());
 }

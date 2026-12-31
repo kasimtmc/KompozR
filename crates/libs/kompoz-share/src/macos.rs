@@ -20,7 +20,7 @@ use std::cell::RefCell;
 
 pub(crate) struct SharingServicePicker;
 
-thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The picker shown last (kept while it may show).
     static SHOWN: RefCell<Option<Retained<NSSharingServicePicker>>> = const { RefCell::new(None) };
 }
