@@ -179,7 +179,8 @@ fn copy_as_another_app(text: &str, seconds: u64) -> bool {
 const CLIP_FILES: [&str; 2] = ["/tmp/kompoz pano/a b.txt", "/tmp/kompoz pano/çay.txt"];
 
 /// (stage 20) An app with no window open (`application { }` kept running as a tray icon keeps it) copying files,
-/// sensitive, through its `LocalClipboard`: what a global shortcut of an app in the tray does.
+/// sensitive, through its `LocalClipboard`: what a global shortcut of an app in the tray does. (stage 21) Cut, not
+/// copied, where `KOMPOZ_TEST_CLIP_CUT` is set: a file manager's "Cut".
 fn clip_writer(_: &kompoz_ui::window::ApplicationScope) {
     kompozable_block!({
         let registry = kompoz_ui::window::LocalWindowRegistry.current().expect("the app's registry");
@@ -188,7 +189,9 @@ fn clip_writer(_: &kompoz_ui::window::ApplicationScope) {
             registry.hold_keep_alive(1);
             let items = CLIP_FILES.iter().map(|f| kompoz_ui::clipboard::ClipItem::with_file(f)).collect();
             let metadata = kompoz_ui::clipboard::ClipMetadata::new(vec!["text/uri-list".into()]).with_sensitive(true);
-            clipboard.set_clip_entry_now(Some(kompoz_ui::clipboard::ClipEntry::with_metadata(items, metadata)));
+            let entry = kompoz_ui::clipboard::ClipEntry::with_metadata(items, metadata)
+                .with_cut(std::env::var_os("KOMPOZ_TEST_CLIP_CUT").is_some());
+            clipboard.set_clip_entry_now(Some(entry));
             eprintln!("kompoz-test: copied with no window");
             on_dispose(move || registry.release_keep_alive(1))
         });
@@ -317,9 +320,9 @@ fn run_with_reader(compositor: &Compositor, work: &Path, env: &[(&str, &str)]) -
 /// (stage 20) Copied with no window open: through data-control, the files offered as a uri-list (RFC 2483: CRLF,
 /// percent-encoded), as GNOME's copied files and as their paths, and with the password managers' hint; served while
 /// the app lives. Where the compositor has no data-control (Weston), the app says it can't (no window has the
-/// keyboard, or no seat to copy on) and goes on.
+/// keyboard, or no seat to copy on) and goes on. (stage 21) Files cut: GNOME's `cut` and KDE's mark.
 #[cfg(target_os = "linux")]
-fn check_clip_write(out: &str, read: Option<String>, wlr_only: bool) {
+fn check_clip_write(out: &str, read: Option<String>, wlr_only: bool, cut: bool) {
     assert!(out.contains("kompoz-test: copied with no window"), "no copy made:\n{out}");
     if wlr_only && read.as_deref().is_some_and(|r| r.contains("reader: ext true, wlr false")) {
         println!("  (no wlr-data-control on this compositor: skipped)");
@@ -333,12 +336,18 @@ fn check_clip_write(out: &str, read: Option<String>, wlr_only: bool) {
     println!("{read}");
     assert!(!out.contains("no window of the app has the keyboard"), "data-control unused:\n{out}");
     let (a, b) = ("file:///tmp/kompoz%20pano/a%20b.txt", "file:///tmp/kompoz%20pano/%C3%A7ay.txt");
-    let want = [
+    let verb = if cut { "cut" } else { "copy" };
+    let mut want = vec![
         format!("text/uri-list: {a}\\r\\n{b}\\r\\n"),
-        format!("x-special/gnome-copied-files: copy\\n{a}\\n{b}"),
+        format!("x-special/gnome-copied-files: {verb}\\n{a}\\n{b}"),
         format!("text/plain;charset=utf-8: {}\\n{}", CLIP_FILES[0], "/tmp/kompoz pano/\\xc3\\xa7ay.txt"),
         "x-kde-passwordManagerHint: secret".to_string(),
     ];
+    if cut {
+        want.push("application/x-kde-cutselection: 1".to_string());
+    } else {
+        assert!(!read.contains("application/x-kde-cutselection"), "copied files marked cut:\n{read}");
+    }
     for line in want {
         assert!(read.lines().any(|l| l == line), "{line:?} not read:\n{read}");
     }
@@ -346,7 +355,7 @@ fn check_clip_write(out: &str, read: Option<String>, wlr_only: bool) {
         for t in ["text/uri-list", "x-special/gnome-copied-files", "x-kde-passwordManagerHint"] {
             assert!(types.split(' ').any(|x| x == t), "wl-paste didn't list {t}: {types}");
         }
-        let gnome = format!("wl-paste gnome: copy\\n{a}\\n{b}");
+        let gnome = format!("wl-paste gnome: {verb}\\n{a}\\n{b}");
         assert!(read.lines().any(|l| l == gnome), "{gnome:?} not read by wl-paste:\n{read}");
     }
 }
@@ -1859,6 +1868,8 @@ fn main() -> ExitCode {
             Drive::ClipWrite,
             vec![("KOMPOZ_WAYLAND_IGNORE", "ext_data_control_manager_v1")],
         ));
+        // (stage 21) Files cut, not copied: GNOME's and KDE's marks.
+        runs.push(("clipwrite: no window, files cut", Drive::ClipWrite, vec![("KOMPOZ_TEST_CLIP_CUT", "1")]));
     }
     // (stage 20) An undecorated transparent window's rounded corners and shadow, read back from what kwin shows.
     for (name, shadow) in [("rounded: lavapipe, its shadow KompozR's", true), ("rounded: lavapipe, no shadow", false)] {
@@ -1975,7 +1986,8 @@ fn main() -> ExitCode {
                 #[cfg(target_os = "linux")]
                 Drive::ClipWrite => {
                     let (out, read) = run_with_reader(&compositor, &work, &env);
-                    check_clip_write(&out, read, env.iter().any(|(k, _)| *k == "KOMPOZ_WAYLAND_IGNORE"));
+                    let has = |key: &str| env.iter().any(|(k, _)| *k == key);
+                    check_clip_write(&out, read, has("KOMPOZ_WAYLAND_IGNORE"), has("KOMPOZ_TEST_CLIP_CUT"));
                 }
                 #[cfg(target_os = "linux")]
                 Drive::Clipboard => {

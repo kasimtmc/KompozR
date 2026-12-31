@@ -355,7 +355,7 @@ mod tests {
             let types = p_types(&payload);
             let back = ClipEntry::new(vec![ClipItem::from_reader(types, Rc::new(Offer(payload)))]);
             assert_eq!(back.is_cut(), was_cut);
-            assert_eq!(back.files(), [a.clone()]);
+            assert_eq!(back.files(), std::slice::from_ref(&a));
         }
     }
 
