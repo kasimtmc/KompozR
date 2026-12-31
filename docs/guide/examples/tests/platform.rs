@@ -63,6 +63,7 @@ mod kotlin {
     kompoz_file!("kr/platform/webview.kr");
     kompoz_file!("kr/platform/video.kr");
     kompoz_file!("kr/platform/media_engine.kr");
+    kompoz_file!("kr/platform/crossfade.kr");
     kompoz_file!("kr/platform/media_probe.kr");
     kompoz_file!("kr/platform/video_cover.kr");
     kompoz_file!("kr/platform/software_decoders.kr");
@@ -101,6 +102,8 @@ mod clipboard;
 mod clipboard_watch;
 #[path = "../rs/platform/context_menu.rs"]
 mod context_menu;
+#[path = "../rs/platform/crossfade.rs"]
+mod crossfade;
 #[path = "../rs/platform/datastore.rs"]
 mod datastore;
 #[path = "../rs/platform/desktop_services.rs"]
@@ -1525,6 +1528,24 @@ fn media_engine_rust() {
     engine_choice(media_engine::use_own_engine, media_engine::stream_player);
 }
 
+/// (stage 21) A playlist's crossfade set from a setting's seconds, and taken off (0: gapless, back to back).
+fn crossfade_setting(set: fn(kompoz::media_engine::MediaPlaybackState, i64)) {
+    use kompoz::media_engine::{CrossfadeCurve, create_media_playback_state};
+    let player = kompoz::named_args!(create_media_playback_state());
+    set(player.clone(), 4);
+    let crossfade = player.crossfade().expect("a crossfade");
+    assert_eq!((crossfade.duration_ms, crossfade.curve), (4000, CrossfadeCurve::EQUAL_POWER));
+    set(player.clone(), 0);
+    assert_eq!(player.crossfade(), None);
+}
+
+fn crossfade_kotlin() {
+    crossfade_setting(kotlin::set_crossfade);
+}
+fn crossfade_rust() {
+    crossfade_setting(crossfade::set_crossfade);
+}
+
 /// (stage 18) A player that asks for KompozR's own decoders: the engine is made with that mode.
 fn decoder_choice(library_player: fn() -> kompoz::media_engine::MediaPlaybackState) {
     use kompoz::media_engine::ExtensionRendererMode;
@@ -2818,6 +2839,8 @@ guide_examples::checks!(
     video_rust,
     media_engine_kotlin,
     media_engine_rust,
+    crossfade_kotlin,
+    crossfade_rust,
     media_probe_kotlin,
     media_probe_rust,
     video_cover_kotlin,

@@ -862,7 +862,7 @@ pub trait PlaybackSession {
     /// (stage 21) The crossfade into the source [`queue_next`](Self::queue_next) queues (none: back to back): true
     /// where the engine overlaps the two itself, mixing their samples along its curve; false where it can't (the
     /// player then overlaps two sessions of its own, their volumes faded).
-    fn set_crossfade(&self, crossfade: Option<crate::types::Crossfade>) -> bool {
+    fn set_crossfade(&self, crossfade: Option<crate::types::MediaCrossfade>) -> bool {
         crossfade.is_none()
     }
     /// Plays the track `id` of [`SessionListener::on_tracks`]: that audio language, that video variant (no longer

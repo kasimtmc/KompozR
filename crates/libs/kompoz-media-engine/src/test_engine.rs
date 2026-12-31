@@ -383,7 +383,7 @@ impl PlaybackSession for TestSession {
     fn clear_next(&self) {
         self.record("clearNext".into());
     }
-    fn set_crossfade(&self, crossfade: Option<crate::Crossfade>) -> bool {
+    fn set_crossfade(&self, crossfade: Option<crate::MediaCrossfade>) -> bool {
         match crossfade {
             Some(c) => {
                 self.record(format!("crossfade:{}:{:?}", c.duration_ms, c.curve));

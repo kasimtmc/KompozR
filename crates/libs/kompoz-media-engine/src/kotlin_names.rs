@@ -202,6 +202,18 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::types::CrossfadeCurve;
+    impl ::kompoz_runtime::kt::KtToString for CrossfadeCurve {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::EQUAL_POWER => "EQUAL_POWER",
+                Self::LINEAR => "LINEAR",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::util::MediaPlayerLoggingLevel;
     impl ::kompoz_runtime::kt::KtToString for MediaPlayerLoggingLevel {
         fn kt_write(&self, out: &mut String) {

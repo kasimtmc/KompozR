@@ -841,6 +841,21 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   motoru da baytları beklenirken arabelleğe almayı bildirmez (MediaCodec motoru bildirir). Bağlantısı çekirdek HTTP
   katmanının soket süresi boyunca (her platformda 20 sn) hiç bayt gelmezse başarısız olur; hiçbir şey onu yeniden
   bağlamaz.
+- (21. aşama) Boşluksuz çalma listeleri ve çapraz geçişler. Bir çalma listesinin ses öğelerinin örneği örneğine
+  birleştirilmesi (her öğenin kodlayıcı gecikmesi ve dolgusu atılarak) KompozR'ın kendi motorunun (ayırıcılarının
+  okuduğu her biçim: LAME'in ve Xing'in başlığı, bir MP4'ün düzenleme listesi, Ogg'un pre-skip'i ve son granülü,
+  FLAC ve WAV oldukları gibi), Android'in MediaCodec motorunun (MediaExtractor'ın bildirdiği gecikme ve dolgu —
+  `encoder-delay`, `encoder-padding`: LAME/Xing, iTunSMPB, düzenleme listesi —, yoksa KompozR'ın ayırıcısının okuduğu
+  son; MediaExtractor ile okunan bir Ogg dosyası son sayfasının dolgusunu korur; yalnızca yerel öğeler: bir http(s)
+  öğesi sona gelinirken kendi oturumunda açılır ve bir anlık boşlukla yerine geçer; aygıtta değil, ana makinedeki
+  birim sınamalarıyla denendi) ve Linux'ta GStreamer'ınkidir (playbin3'ü sonraki öğeyi kuyruğa alır: kayıpsız
+  biçimler tam birleşir; Vorbis ve AAC bir örnek yakınlığında; MP3 LAME gecikmesini ve dolgusunu korur, çünkü
+  mpegaudioparse onları okumaz — KompozR'ın kendi motoru atar). Resmi olan öğeler hiç birleştirilmez (her biri eskisi
+  gibi açılır). Çapraz geçiş (`MediaPlaybackState.crossfade`) eğrisi boyunca örnek örnek yalnızca KompozR'ın kendi
+  motorunda karıştırılır; başka yerlerde oynatıcı kendine ait iki oturumu üst üste bindirir, ses düzeyleri 20 ms'de
+  bir adım adım değişir (örneği örneğine bir bindirme değil: sonraki öğe, oturumu hazır olunca, bindirmenin
+  başlangıcından bir an sonra başlar) ve bindirmeden kısa bir öğe kendi uzunluğu boyunca geçer. Bindirme en çok 12
+  sn'dir (`MAX_CROSSFADE_MS`); sırasında yapılan bir sarma onu hemen bitirir.
 - Windows: ortam motoru bir seferde tek kaynak oynatır, bu yüzden bir çalma listesinin sonraki öğesi sonda yerine
   geçer (önceden açılır ama boşluksuz değildir; macOS'un kuyruk oynatıcısı boşluksuz sürer); başka bir hızda perde
   motorundur (`preservesPitch` görmezden gelinir); ortamın kendi altyazılarını KompozR kabın içinden okur (Media
@@ -890,8 +905,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   bulunur) ExoPlayer, yoksa MediaCodec'tir; o olmadan ExoPlayer istemek neyin ekleneceğini söyleyen bir hatayla biter.
   Yalnızca ExoPlayer'ın yaptıkları: HLS, DASH ve Smooth Streaming (MediaCodec motorunda açılınca bir kaynak hatası
   ExoPlayer'ın olduklarını söyler), çevrimdışı indirmeler (o olmadan reddedilir, günlük bunu söyler), disk önbelleği
-  (`CacheConfig`), boşluksuz oynatma listeleri (MediaCodec'te sonraki öğe önceden açılır ve sonda yerine geçer,
-  Windows'taki gibi), TTML altyazıları, zamanlı üst veri (ID3/EMSG). MediaCodec motoru aygıtın MediaExtractor'ının
+  (`CacheConfig`), TTML altyazıları, zamanlı üst veri (ID3/EMSG); (21. aşama) boşluksuz çalma listeleri iki motorda da
+  vardır (MediaCodec'te: yukarıdaki gibi yerel ses öğeleri). MediaCodec motoru aygıtın MediaExtractor'ının
   okuduğunu (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV, AAC, AMR, 3GP) ve çözücülerinin çözdüğünü oynatır:
   dosyalardan ve `file:` URI'lerinden, `fd:N`'den (başka bir uygulamanın verdiği bir tanımlayıcı: "birlikte aç"),
   `content://` URI'lerinden (sağlayıcıları açar), APK'nın varlıklarından ve http(s) URL'lerinden (çekirdek HTTP
@@ -1204,9 +1219,20 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - macOS: Now Playing ve uzak komut merkezi; yalnızca sürekli tümleştirmenin macOS çalıştırıcısında denendi
   (`tests/now_playing.rs`); uygulamanın adı ve simgesi paketininkidir (paket dışında çalışan bir program kendi
   çalıştırılabilir dosyası olarak görünür); uygulamaya ait ses düzeyi yoktur.
-- Android: Nucleus'taki gibi `:kompoz-media-session`'ın (aşama 20: `media-control` kütüphanesinin kendi modülü; iki
-  motorun oynatmasını da gösterir, hizmetin kendi oynatmayı sürdürmesi kendine ait bir ExoPlayer ile çalar) bir
-  `MediaLibraryService`'inde Media3'ün oturumu (media3-session 1.11.1, oynatıcının sürümü): Media3'ün kendi ortam
+- Android (21. aşama): Media3 olmadan oturum, `:kompoz-media-session`'ın (`media-control` kütüphanesinin modülü,
+  AndroidX'siz) çerçevenin kendi `android.media.session.MediaSession`'ıdır: kilit ekranının ve hızlı ayarların
+  denetimleri, oturum sistemin en sonuncusuyken kulaklıkların ve Bluetooth'un tuşları, KompozR'ın okuduğu kapak
+  resmi (bir URL'ninki çekirdek HTTP katmanıyla indirilir), çalarken `mediaPlayback` türünde bir ön plan hizmetinin
+  gösterdiği, duraklatılınca düz bir bildirim olarak kalan bir `Notification.MediaStyle` bildirimi (küçük simgesi
+  uygulamanın simgesi; önceki, oynat ya da duraklat, sonraki). Yapmadıkları: uygulamanın süreci yokken bir çalma tuşu
+  (oynatmayı sürdürme yok), gezilebilir kitaplık (`is_media_library_available` false: Android Auto, Wear OS),
+  Android ön plan hizmetini arka planda reddettiğinde ön plan (Android 12 ve sonrası: bildirim onsuz gösterilir,
+  arka planda oynatmayı sistem durdurabilir). Aygıtta değil, yalnızca derlenerek ve kurallarının ana makinedeki
+  sınamalarıyla denendi. Media3'ün oturumu (`media-session-media3`, ya da `media-control` ile `media-exoplayer`)
+  aşağıdaki gibidir.
+- Media3 ile Android: Nucleus'taki gibi `:kompoz-media-session-media3`'ün (kompoz-media-session-media3'ün modülü, 21.
+  aşama; 20. aşama: `:kompoz-media-session`; iki motorun oynatmasını da gösterir, hizmetin kendi oynatmayı sürdürmesi
+  kendine ait bir ExoPlayer ile çalar) bir `MediaLibraryService`'inde Media3'ün oturumu (media3-session 1.11.1, oynatıcının sürümü): Media3'ün kendi ortam
   bildirimi (küçük simgesi Media3'ünkü, kanalının adı Media3'ün metinlerinden) ve oturum ilk çaldığında başlatılan ön plan hizmeti; hizmetin arka plandan başlatılmasını Android
   reddedebilir (oturumun denetimleri bildirimsiz de çalışır). Uygulamanın süreci yokken bir kulaklığın ya da
   arabanın çalma tuşu, Media3'ün `MediaButtonReceiver`'ı (modülün bildirgesinde) üzerinden çalmayı sürdürür:
@@ -1215,8 +1241,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   listesinde yaptığı değişiklikler (öğe ekleme, taşıma, silme) alınmaz: çalma listesi uygulamanındır. Yalnızca API
   34 öykünücüsünde denendi (`cargo xtask android media-check`, çalma tuşuna `adb shell input keyevent` ile
   basılarak).
-- Ortam kitaplığı (`MediaLibraryEffect`, `MediaLibraryBinding`: `LibraryItem`'lardan bir ağaç) yalnızca Android'de
-  gezilir — Android Auto, Android Automotive, Wear OS ve sistemin çalmayı sürdürmesi, aynı hizmet üzerinden
+- Ortam kitaplığı (`MediaLibraryEffect`, `MediaLibraryBinding`: `LibraryItem`'lardan bir ağaç) yalnızca Android'de,
+  Media3'ün oturumuyla gezilir (21. aşama: `is_media_library_available`) — Android Auto, Android Automotive, Wear OS ve sistemin çalmayı sürdürmesi, aynı hizmet üzerinden
   (dışa açık, çerçevenin ve Media3'ün tarayıcı eylemleriyle); masaüstünde ve webde bir uygulamanın ortamını gezen bir
   sistem tarayıcısı yoktur (orada hiçbir yerde gösterilmez). Uygulama başına bir kitaplık, en son bağınki. Android
   Auto bir uygulamayı ancak bildirgesi böyle dediğinde listeler; uygulamanın kendi bildirgesinde bir satır (kitaplığı
@@ -1229,7 +1255,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   gider (klasörünün çalınabilir öğeleri, ondan başlayarak: Android Auto'nun yolu) ve tarayıcının çalarken gördüğü,
   oturumda gösterilen (`MediaSessionEffect`) uygulamanın oynatıcısıdır. Arama (Android Auto'nun arama kutusu ve
   sesli komutu) çalınabilir öğeleri, sorgunun her sözcüğü başlıklarında, sanatçılarında ya da albümlerinde geçenler
-  olarak bulur. Kapak resimleri diğer uygulamalara `:kompoz-media-session`'ın salt okunur sağlayıcısının `content:`
+  olarak bulur. Kapak resimleri diğer uygulamalara `:kompoz-media-session-media3`'ün salt okunur sağlayıcısının `content:`
   adresleri olarak verilir (yalnızca uygulamanın kapak yaptığı adresler; bir URL'nin resmi uygulamanın önbelleğine bir
   kez, bir ortamın URL'si gibi çekirdek HTTP katmanından indirilir). Öğeler HTTP başlığı almaz (uygulamanın `onPlay`'i
   ekleyebilir; hizmetin kendi oynatıcısı onlarsız çalar). Vitrinin ortam denetiminde hizmete bağlanan çerçevenin ve

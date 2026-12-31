@@ -3918,8 +3918,13 @@ Eklendiğinde bağlanırken kendini kaydeder ve `AndroidEngine::Auto` (varsayıl
 MediaCodec'tir, ExoPlayer'ı istemek neyin ekleneceğini söyleyerek başarısız olur, MediaCodec motorunda açılan bir
 uyarlamalı akış ExoPlayer'ın olduğunu söyleyen bir kaynak hatasıyla başarısız olur, bir indirme de günlükte bunu
 söyleyerek reddedilir. `set_default_android_engine` motoru bütün uygulama için,
-`create_media_playback_state(android_engine = …)` tek bir oynatıcı için söyler. Sistemin medya oturumu ve Android Auto
-`media-control`'ündür (`:kompoz-media-session`, Media3'ün oturum kitaplığı) ve iki motorun oynatmasını da gösterir.
+`create_media_playback_state(android_engine = …)` tek bir oynatıcı için söyler. Sistemin medya oturumu
+`media-control`'ündür ve iki motorun oynatmasını da gösterir: (21. aşama) MediaStyle bildirimi ve `mediaPlayback` ön
+plan hizmetiyle çerçevenin kendi `android.media.session.MediaSession`'ı (`:kompoz-media-session`, AndroidX'siz: kilit
+ekranı, hızlı ayarlar, kulaklıkların ve Bluetooth'un tuşları) ya da Android Auto, Wear OS ve oynatmayı sürdürme için
+gezilebilir kitaplığıyla Media3'ün oturumu (`:kompoz-media-session-media3`: `media-control` ile birlikte
+`media-exoplayer`'ın da açtığı `media-session-media3`). Platformun ne gösterdiğini `is_media_session_available()` ve
+`is_media_library_available()` söyler.
 
 Hiçbir motor bir oynatıcı açılırken ya da giderken arayüz iş parçacığını bekletmez: görünüme kaydırılıp yeniden
 çıkarılan bir video bölümü kaydırmayı akıcı bırakır. ExoPlayer'ın oynatıcısı kendine ait bir iş parçacığında kurulur
@@ -3967,6 +3972,51 @@ pub fn use_own_engine() {
 // One player on ExoPlayer (`media-exoplayer`) whatever the app's default: an HLS stream, only ExoPlayer plays it.
 pub fn stream_player() -> MediaPlaybackState {
     kompoz::named_args!(create_media_playback_state(android_engine = AndroidEngine::ExoPlayer))
+}
+```
+
+## Boşluksuz çalma listeleri ve çapraz geçişler
+
+(21. aşama) Bir çalma listesinin ses öğeleri aralarında hiçbir şey olmadan art arda çalar: sonraki öğe önceden
+açılır ve sesi öncekinin sesini örneği örneğine izler, her dosyanın kodlayıcı gecikmesi ve dolgusu atılarak — bir
+MP3 kodlayıcısının ilk örnekten önce ve son örnekten sonra koyduğu sessizlik (ne kadar olduğunu LAME'in ya da
+Xing'in başlığı söyler), bir MP4'ün düzenleme listesi ya da iTunSMPB'si, Ogg'un pre-skip'i ve son granülü —; böylece
+tek parça kaydedilmiş bir albüm tek parça çalar. KompozR'ın kendi motoru bunu ayırıcılarının okuduğu her biçimde,
+Android'in MediaCodec motoru yerel öğelerde aynı AAudio akışında (MediaExtractor'ın `encoder-delay`'i ve
+`encoder-padding`'i), Linux'ta GStreamer'ın playbin3'ü kendi kırpmasıyla yapar; Windows'un Media Foundation'ı
+sonraki öğeyi sonda yerine koyar, resmi olan bir öğe ise her zaman eskisi gibi açılır (hangisinin neyi kırptığını
+docs/limits.md söyler).
+
+`MediaPlaybackState.crossfade` öğeleri bunun yerine üst üste bindirir: `duration_ms` uzunluğunda (en çok
+`MAX_CROSSFADE_MS`, 12 sn) bir `MediaCrossfade` ve bir `CrossfadeCurve` — `EQUAL_POWER` (varsayılan: müzik
+oynatıcılarının yaptığı gibi ses yüksekliği eşit kalır) ya da `LINEAR`. Hiçbiri, yani varsayılan, boşluksuzdur.
+KompozR'ın kendi motoru iki öğenin örneklerini eğri boyunca karıştırır; başka yerlerde oynatıcı sonraki öğeyi kendi
+oturumunda, geçerli öğenin sonunun üstünde çalar, ses düzeyleri geçişle değişir. Öğe (`current_index`,
+`on_item_changed`) sonrakinin duyulmaya başladığı anda değişir.
+
+<!-- example: kr/platform/crossfade.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.media.engine.*
+
+// A music player's playlist: its songs joined gaplessly (each file's encoder delay and padding left out: an album
+// recorded as one plays as one), or, as the listener asks in the settings, overlapped over their last seconds.
+fun setCrossfade(player: MediaPlaybackState, seconds: Long) {
+    player.crossfade = if (seconds > 0) MediaCrossfade(durationMs = seconds * 1000, curve = CrossfadeCurve.EQUAL_POWER) else null
+}
+```
+
+<!-- example: rs/platform/crossfade.rs -->
+```rust
+use kompoz::media_engine::{CrossfadeCurve, MediaCrossfade, MediaPlaybackState};
+
+// A music player's playlist: its songs joined gaplessly (each file's encoder delay and padding left out: an album
+// recorded as one plays as one), or, as the listener asks in the settings, overlapped over their last seconds.
+pub fn set_crossfade(player: MediaPlaybackState, seconds: i64) {
+    let crossfade =
+        (seconds > 0).then_some(MediaCrossfade { duration_ms: seconds * 1000, curve: CrossfadeCurve::EQUAL_POWER });
+    player.set_crossfade(crossfade);
 }
 ```
 

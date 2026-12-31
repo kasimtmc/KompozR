@@ -1299,7 +1299,7 @@ fn an_engine_that_queues_continues_into_the_next_item_in_its_own_session() {
 fn an_engine_that_crossfades_is_told_and_queues_the_next_item_earlier() {
     contract(|c| {
         let p = &c.player;
-        p.set_crossfade(Some(Crossfade { duration_ms: 2_000, curve: CrossfadeCurve::LINEAR }));
+        p.set_crossfade(Some(MediaCrossfade { duration_ms: 2_000, curve: CrossfadeCurve::LINEAR }));
         assert_eq!(p.crossfade().map(|f| f.duration_ms), Some(2_000));
         playlist(p, items(), 0, PLAY);
         c.run_current();
@@ -1315,7 +1315,7 @@ fn an_engine_that_crossfades_is_told_and_queues_the_next_item_earlier() {
         assert!(a.commands().contains(&"queue:b.mp4".to_string()), "{:?}", a.commands());
         assert_eq!(c.engine.sessions().len(), 1, "no second session");
         // (none: off again, told as no crossfade)
-        p.set_crossfade(Some(Crossfade { duration_ms: 0, curve: CrossfadeCurve::LINEAR }));
+        p.set_crossfade(Some(MediaCrossfade { duration_ms: 0, curve: CrossfadeCurve::LINEAR }));
         assert_eq!(p.crossfade(), None, "an overlap of nothing is no crossfade");
     });
 }
@@ -1325,7 +1325,7 @@ fn an_engine_that_crossfades_is_told_and_queues_the_next_item_earlier() {
 fn the_player_crossfades_two_sessions_where_the_engine_cannot() {
     traced(|c| {
         let p = &c.player;
-        p.set_crossfade(Some(Crossfade { duration_ms: 1_000, curve: CrossfadeCurve::LINEAR }));
+        p.set_crossfade(Some(MediaCrossfade { duration_ms: 1_000, curve: CrossfadeCurve::LINEAR }));
         playlist(p, items(), 0, PLAY);
         c.run_current();
         let a = c.last();

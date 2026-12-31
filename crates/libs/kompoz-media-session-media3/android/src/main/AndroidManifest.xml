@@ -25,7 +25,7 @@
             tools:node="remove" />
 
         <service
-            android:name="dev.kompozr.media.session.KompozPlaybackService"
+            android:name="dev.kompozr.media.session.media3.KompozPlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
@@ -46,7 +46,7 @@
         </receiver>
 
         <provider
-            android:name="dev.kompozr.media.session.KompozArtworkProvider"
+            android:name="dev.kompozr.media.session.media3.KompozArtworkProvider"
             android:authorities="${applicationId}.kompozr.artwork"
             android:exported="true" />
     </application>

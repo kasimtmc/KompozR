@@ -35,6 +35,7 @@ doc	probe	DynamicRange	DolbyVision	Dolby Vision: its profile (5, 7, 8, 9, 10…)
 doc	software_video::demux	Container	Dsf	(stage 21) DSD Stream File (`.dsf`).
 doc	types	InterruptionMode	DuckOthers	Other apps' audio is lowered while this player plays.
 doc	audio		EQUALIZER_Q	The peaking filters' Q: about an octave (Nucleus's, the web's `BiquadFilterNode` gets the same).
+doc	types	CrossfadeCurve	EQUAL_POWER	Equal power (the default): the ending item's gain `cos(x·π/2)`, the next one's `sin(x·π/2)` at `x` of the way through, so the loudness of two unrelated songs stays even through the overlap.
 doc	types	SeekMode	EXACT	The frame containing the target, decoded from the key frame before it (the default).
 doc	mp4	Codec	Eac3	Enhanced AC-3: its `dec3` box's body.
 doc	software_video::presenter	PresenterEvent	Ended	Every frame of the stream has been shown.
@@ -59,8 +60,10 @@ doc	mp4		ID3_EMSG_SCHEME	The scheme of timed ID3 carried in `emsg` boxes (AOM's,
 doc	types		ID3_SCHEME	`TimedMetadata.schemeIdUri` of an ID3 frame (timed ID3 in HLS).
 doc	types	PlayerTrace	ItemChanged	The playlist moved on to item `index` at the end of the previous one.
 doc	probe	ProbeOutcome	Known	What it is.
+doc	types	CrossfadeCurve	LINEAR	Straight lines: `1 − x` and `x` (equal gain: what suits two takes of the same sound, whose sum stays as loud).
 doc	probe::input	Budget	LOCAL	A file on the disk or in memory.
 doc	progressive		MARGIN	How far behind the slowest reader's last read bytes are kept (a demuxer reads a fragment's header, then its samples, a little back and forth).
+doc	types		MAX_CROSSFADE_MS	(stage 21) The longest `MediaCrossfade`: 12 s (what music players offer at most).
 doc	types		MAX_EQUALIZER_GAIN_DB	The widest boost or cut of an `EqualizerBand`, in dB (wider gains are clamped).
 doc	types		MAX_LOUDNESS_GAIN_DB	The largest `loudnessGainDb`, in dB.
 doc	state		MAX_PLAYBACK_SPEED	Fastest supported `playbackSpeed`. The player's interface's companion has it too (Nucleus's `VideoPlayerState.MAX_PLAYBACK_SPEED`).
@@ -72,6 +75,7 @@ doc	probe::flv		MIME	As Media3 names the container.
 doc	probe::ps		MIME	As Media3 names the container.
 doc	probe::ts		MIME	As Android names the container.
 doc	state		MIN_PLAYBACK_SPEED	Slowest supported `playbackSpeed`. The player's interface's companion has it too (Nucleus's `VideoPlayerState.MIN_PLAYBACK_SPEED`).
+doc	types		MediaCrossfade	A crossfade (Kotlin's constructor).
 doc	downloads		MediaDownload	A download (Kotlin's constructor).
 doc	engine	MediaInfo	new	A media of `durationMs` and a picture of `width` × `height` (none: 0 × 0), with sound, nothing else known.
 doc	engine	SessionEvent	MediaInfoChanged	(stage 20) The media changed as it plays (an edit previewed: its length, its picture's size).
@@ -86,6 +90,7 @@ doc	sound::frames	Coding	Mpeg	MPEG-1 and 2 audio, layers 1 to 3.
 doc	engine		NO_MEDIA_LIBRARY	Why a started platform has no engine: the media library (which sets the platform's) isn't in the app.
 doc	engine		NO_PLATFORM_ENGINE	Why a thread before the platform started has no engine.
 doc	types	VideoPlayerError	NetworkError	The media could not be fetched over the network.
+doc	software_video::sound::player	SoundEvent	Next	(stage 21) The first sound of the item `queueNext` numbered is being heard (its crossfade's start, with one): the clock is its time from now on.
 doc	types	ExtensionRendererMode	OFF	Only the platform's decoders.
 doc	types	RepeatMode	OFF	The next item plays; the playlist stops after the last one.
 doc	types	ExtensionRendererMode	ON	KompozR's decoders where the platform has none for the video.
@@ -96,7 +101,7 @@ doc	downloads	DownloadState	PAUSED	Stopped by `MediaDownloads.pause` (or by the 
 doc	types	InitialPlayerState	PLAY	Plays as soon as the media is open.
 doc	state		POSITION_TICK_MS	How often the position is read from the engine while a media is open, in milliseconds.
 doc	types	ExtensionRendererMode	PREFER	KompozR's decoders first.
-doc	state		PRELOAD_MS	How long before the end of an item the next one is opened, for a near-gapless switch.
+doc	state		PRELOAD_MS	How long before the end of an item the next one is opened (and, with a `MediaCrossfade`, before its overlap starts): queued in the engine's session for a gapless join where it queues, else opened in a session of its own for a near-gapless switch.
 doc	state		PREVIOUS_RESTARTS_AFTER_MS	`MediaPlaybackState.previous` goes to the previous item within this much of the current one.
 doc	streaming	Container	PackedAudio	Raw AAC (ADTS) or MP3 frames (HLS's packed audio).
 doc	software_video::presenter	SourceNext	Pending	Nothing yet (a stream still loading): asked again a little later.
@@ -259,6 +264,7 @@ param	audioOnly	: the sound of any media without decoding its picture (an audio 
 param	androidEngine	: which engine plays on Android (`AndroidEngine`: ExoPlayer or KompozR's own MediaCodec engine; ignored elsewhere)
 param	extensionRendererMode	: whether KompozR's own video decoders (AV1, VP9, VP8, Theora) play a picture (`ExtensionRendererMode`: where the platform has no decoder for it, the default; never; or first, as Media3's extension renderer modes)
 doc	export		create_sink	A sink writing `settings.output`: an MP4 file, or fragmented MP4 into its output as it is made (where a platform's muxer can't, an error saying so).
+doc	state	MediaPlaybackState	crossfade	(stage 21) Whether a playlist's items overlap (`MediaCrossfade`: the next one fading in over the current one's last `durationMs`, along its curve) — none, the default: they are joined back to back, gaplessly where the engine can. KompozR's own engine (KompozR's decoders') mixes the two items' samples itself; elsewhere (Android's engines, GStreamer, Media Foundation, AVFoundation) the player overlaps two sessions, their volumes faded every 20 ms. The item changes (`currentIndex`, `onItemChanged`) as the next one starts to be heard: at the overlap's start. Kept across opens.
 doc	mp4	BoxWriter	cstr	A NUL-terminated string.
 doc	state	MediaPlaybackState	cues	The text of the selected subtitle track (`TrackType.TEXT`) showing now; empty otherwise.
 doc	state	MediaPlaybackState	current_index	Index in the playlist of the item playing, or -1 with no playlist.
@@ -318,6 +324,7 @@ doc	clocked	ClockedMedia	duration_ms	Its length in ms (0: unbounded, a live stre
 doc	engine	MediaInfo	duration_ms	Duration in milliseconds; 0 when unknown or unbounded (live streams).
 doc	probe	MediaProbe	duration_ms	Its length in milliseconds; none when unknown or unbounded (a live stream).
 doc	state	MediaPlaybackState	duration_ms	The duration in milliseconds; 0 until the media is open, or when unknown (live streams).
+doc	types	MediaCrossfade	duration_ms	How long the items overlap (clamped to `MAX_CROSSFADE_MS`; 0 or less: no crossfade).
 doc	types	TimedMetadata	duration_ms	How long it lasts, 0 when unknown.
 doc	state	MediaPlaybackState	duration_text	The duration as a player writes it.
 doc	export	VideoTrackInfo	duration_us	None: not known.
@@ -762,6 +769,8 @@ doc	engine		set_audio_tap	(stage 20) The player's tap (`AudioTap`), told once as
 doc	software_video::sound::output	SoundFeed	set_channels	The channels of each frame (the device's, as it opens): what the ring held is dropped.
 doc	engine	VideoOutput	set_color_transform	(stage 17 V8) The colour transform applied to the decoder's frames from now on (log footage made viewable, a LUT: `ColorTransform`), the frame showing now converted again.
 doc	state	MediaPlaybackState	set_color_transform	(stage 17 V8) Converts the video's colours on every platform (the renderer's LUT stage): log footage made viewable (`ColorTransform.ToDisplay`: the curve said or the one detected from the media's metadata), a `.cube` LUT, or both; `ColorTransform.None`: as the video's colour tags say (log footage shown as log). This session and the next ones.
+doc	engine		set_crossfade	(stage 21) The crossfade into the source `queueNext` queues (none: back to back): true where the engine overlaps the two itself, mixing their samples along its curve; false where it can't (the player then overlaps two sessions of its own, their volumes faded).
+doc	test_engine	TestSession	set_crossfades	(stage 21) Whether it says it overlaps two items itself (a crossfade told is recorded as `crossfade:<ms>:<curve>`; none isn't).
 doc	types		set_default_android_engine	The engine `AndroidEngine.Auto` means from now on, for the whole app (`Auto`: the one the app's Gradle project carries, ExoPlayer first).
 doc	downloads		set_downloads_backend	Sets the platform's downloads (as it starts; a test's own).
 doc	audio	SilenceSkipper	set_enabled	Turns skipping on or off (what was seen is forgotten either way).
@@ -1095,10 +1104,12 @@ type	time_stretch	TimeStretch	A speed changer for one stream (see the module).
 type	types	AndroidEngine	Which engine plays media on Android (KompozR's; Nucleus has one, ExoPlayer): ignored on the other platforms.\n\n- `ExoPlayer`: Media3's ExoPlayer (stage 20: the `media-exoplayer` library, kompoz-media-exoplayer, its `:kompoz-media-exoplayer` Gradle module and its AndroidX libraries): adaptive streams (HLS, DASH, Smooth Streaming), offline downloads, a disk cache, every format Media3 extracts. Asked for without that library, a player fails saying what to add.\n- `MediaCodec`: KompozR's own engine on the NDK's MediaExtractor, MediaCodec and AAudio (the `media` library's) — no Google or AndroidX library in the app: progressive media (MP4/MOV, Matroska/WebM, …) from files, `content://` and `fd:` sources, assets and HTTP(S); see the guide's media chapter for what each supports.\n- `Auto` (the default): the one `setDefaultAndroidEngine` set, else ExoPlayer when the app has kompoz-media-exoplayer (its engine registered as it is linked), else MediaCodec.
 type	types	AudioMode	How the player meets the system's audio session (Nucleus's `AudioMode`): iOS's AVAudioSession category and options, Android's audio attributes and focus; the desktop and the web have no such session and ignore it.
 type	types	CacheConfig	On-disk caching of streamed media (Nucleus's `CacheConfig`): what was downloaded once is read from the device the next time, shared by every player with the same configuration (a pager of players). Only for `openUri`'s URLs; Android's and iOS's engines cache, the others accept it and ignore it.
+type	types	CrossfadeCurve	(stage 21) How a `MediaCrossfade`'s two items' volumes go: the one ending down from 1 to 0 as the next one comes up from 0 to 1.
 type	types	EqualizerBand	One band of `equalizer`: a peaking filter centred on `frequencyHz` (about an octave wide) raising or lowering it by `gainDb`.
 type	types	ExtensionRendererMode	(stage 18) Whether KompozR's own video decoders play a media's picture (`kompoz-av1`'s AV1, `kompoz-vpx`'s VP8 and VP9, `kompoz-theora`'s Theora), named as Media3's `DefaultRenderersFactory.EXTENSION_RENDERER_MODE_*` name its extension renderers' (the decoders an app brings beside the platform's):\n\n- `OFF`: never; only the platform's decoders (a picture none of them decodes isn't shown).\n- `ON` (the default): where the platform has no decoder for the video's codec, profile or bit depth (VP9 on a device without one, AV1 10-bit on a phone whose decoder is 8-bit only, VP9 4:4:4, Theora nearly everywhere).\n- `PREFER`: first, the platform's decoder only for what they don't decode (H.264, HEVC…).\n\nMedia3's default is `OFF` (its extensions are separate libraries an app adds); KompozR's decoders are part of it, so its default is `ON`.
 type	types	InitialPlayerState	The state of the player after opening a media (Nucleus's `InitialPlayerState`).
 type	types	InterruptionMode	How the player's audio mixes with other apps' (Nucleus's `InterruptionMode`).
+type	types	MediaCrossfade	(stage 21) A playlist's items overlapping (`crossfade`): the next item starts `durationMs` before the current one ends, the current one fading out over that time as the next one fades in along `curve`. Off by default: then the items are joined back to back, gaplessly.
 type	types	MediaItem	One entry of a playlist (`MediaPlaybackState.setPlaylist`): what to open, and what the system's media controls show while it plays. `headers` go with every HTTP request for `uri` (and, for HLS / DASH, its playlists and segments): `Authorization`, `Cookie`, `User-Agent`, …
 type	types	MediaTrack	One track of the media (`tracks`): an audio language, a video variant, a subtitle track. Select it with `selectTrack`.
 type	types	PlaybackStats	What playback costs and how far ahead it is, since the media opened (`stats`).

@@ -30,6 +30,9 @@ pub fn run(root: &Path) -> Result<(), String> {
     let table = crate::libraries::table(root)?;
     let mut errors = Vec::new();
     let mut classes = BTreeSet::new();
+    // (stage 21) Another module's classes a manifest removes from the app's (`tools:node="remove"`): checked once
+    // every module's classes are known.
+    let mut removed = Vec::new();
     let mut modules = 0;
 
     for dir in crate::crate_dirs(root)? {
@@ -73,7 +76,8 @@ pub fn run(root: &Path) -> Result<(), String> {
         }
         let manifest = android.join("src/main/AndroidManifest.xml");
         if manifest.is_file() {
-            for value in attribute_values(&read(&manifest)?, "android:name=\"") {
+            let (kept, gone) = removed_elements(&read(&manifest)?);
+            for value in attribute_values(&kept, "android:name=\"") {
                 let last = value.rsplit('.').next().unwrap_or("");
                 if value.starts_with(&format!("{ROOT}."))
                     && last.starts_with(|c: char| c.is_ascii_uppercase())
@@ -82,6 +86,7 @@ pub fn run(root: &Path) -> Result<(), String> {
                     errors.push(format!("{shown}/src/main/AndroidManifest.xml: {value} isn't a class of the module"));
                 }
             }
+            removed.extend(attribute_values(&gone, "android:name=\"").into_iter().map(|v| (shown.clone(), v)));
         }
         for rules in ["consumer-rules.pro", "proguard-rules.pro"].map(|f| android.join(f)) {
             if !rules.is_file() {
@@ -105,6 +110,11 @@ pub fn run(root: &Path) -> Result<(), String> {
     }
     if modules == 0 {
         return Err("android-packages: no crates/{core,libs}/*/android module found".into());
+    }
+    for (shown, value) in removed {
+        if value.starts_with(&format!("{ROOT}.")) && !classes.contains(&value) {
+            errors.push(format!("{shown}/src/main/AndroidManifest.xml: removes {value}, which is no module's class"));
+        }
     }
     // (the examples' apps: classes the Rust side may name too)
     let mut examples: Vec<PathBuf> = read_dir(&root.join("examples"))?.into_iter().filter(|d| d.is_dir()).collect();
@@ -233,6 +243,20 @@ fn declared_classes(text: &str) -> Vec<String> {
 }
 
 /// The values after `prefix` up to a closing `"` (or the line's end).
+/// A manifest split into what it declares and the elements it removes from the app's (`tools:node="remove"`: another
+/// module's, merged below it).
+fn removed_elements(text: &str) -> (String, String) {
+    let (mut kept, mut gone) = (String::new(), String::new());
+    for (i, element) in text.split('<').enumerate() {
+        let to = if element.contains("tools:node=\"remove\"") { &mut gone } else { &mut kept };
+        if i > 0 {
+            to.push('<');
+        }
+        to.push_str(element);
+    }
+    (kept, gone)
+}
+
 fn attribute_values(text: &str, prefix: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in text.lines() {
@@ -359,6 +383,14 @@ fn file_name(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_removed_element_is_told_apart() {
+        let manifest = "<manifest>\n<service android:name=\"dev.kompozr.a.Own\" />\n<service\n    android:name=\"dev.kompozr.b.Other\"\n    tools:node=\"remove\" />\n</manifest>";
+        let (kept, gone) = removed_elements(manifest);
+        assert_eq!(attribute_values(&kept, "android:name=\""), ["dev.kompozr.a.Own"]);
+        assert_eq!(attribute_values(&gone, "android:name=\""), ["dev.kompozr.b.Other"]);
+    }
+
     use super::*;
 
     fn table() -> Table {

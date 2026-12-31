@@ -1052,7 +1052,7 @@ fn sweep_part(i: usize, extension: &str, args: &[&str]) -> Option<PathBuf> {
 
 /// The engine of our own on a playlist of `parts` (each queued as the one before it plays), with `crossfade`: what
 /// was heard, and the items' transitions told.
-fn play_playlist(parts: &[PathBuf], crossfade: Option<crate::Crossfade>) -> (Vec<f32>, usize) {
+fn play_playlist(parts: &[PathBuf], crossfade: Option<crate::MediaCrossfade>) -> (Vec<f32>, usize) {
     let heard = Arc::new(Heard::default());
     let mut s = Session::open_on(&parts[0], test_output(&heard, false));
     s.wait("ready", |e| matches!(e, SessionEvent::Ready(_)));
@@ -1143,7 +1143,7 @@ fn a_gapless_playlist_plays_its_items_back_to_back() {
 
 #[test]
 fn a_crossfade_mixes_the_items_along_its_curve() {
-    use crate::{Crossfade, CrossfadeCurve};
+    use crate::{CrossfadeCurve, MediaCrossfade};
     let a = "aevalsrc=0.4*sin(2*PI*440*t):s=48000:d=1.5";
     let b = "aevalsrc=0.4*sin(2*PI*660*t):s=48000:d=1.5";
     let (Some(pa), Some(pb)) =
@@ -1153,7 +1153,7 @@ fn a_crossfade_mixes_the_items_along_its_curve() {
     };
     let (Some(sa), Some(sb)) = (reference(&pa), reference(&pb)) else { return };
     for curve in [CrossfadeCurve::LINEAR, CrossfadeCurve::EQUAL_POWER] {
-        let fade = Crossfade { duration_ms: 500, curve };
+        let fade = MediaCrossfade { duration_ms: 500, curve };
         let (heard, transitions) = play_playlist(&[pa.clone(), pb.clone(), pa.clone()], Some(fade));
         // (two overlaps of 24 000 samples: a, a × b, b, b × a, a)
         let overlap = 24_000usize;

@@ -18,6 +18,11 @@ min-sdk = 29
 compile-sdk = 36
 maven = ["androidx.media3:media3-exoplayer:1.11.1", "androidx.media3:media3-session:1.11.1"]
 
+# (stage 21) A crate for its Gradle module alone: an app's Android build includes a crate's module where the crate is
+# in its graph (kompoz-api-index's `linked`, the showcase's settings.gradle.kts, what `kompoz new --android` writes),
+# and kompoz-media-session depends on this one on Android only with its `media3` feature. Its Rust side,
+# kompoz-media-session's android/session.rs, finds the classes as kompoz-media-session loads.
+
 [lints]
 workspace = true
 

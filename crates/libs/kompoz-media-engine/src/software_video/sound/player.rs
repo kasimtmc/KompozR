@@ -10,7 +10,7 @@
 //! list or iTunes' `iTunSMPB`, Ogg's pre-skip and last granule, Matroska's `CodecDelay` and `DiscardPadding`), so the
 //! samples heard are the two streams' own, one after the other, with nothing between them and nothing left out. Its
 //! frames are written into the same feed as the item they are of ([`SoundFeed::set_item`]): the clock tells the next
-//! item's time once its first sample is heard, and [`SoundEvent::Next`] says so. With a [`Crossfade`] the next item
+//! item's time once its first sample is heard, and [`SoundEvent::Next`] says so. With a [`MediaCrossfade`] the next item
 //! starts that long before the current one's end, the two mixed sample by sample along its curve.
 
 use super::codec::SoundDecoder;
@@ -21,7 +21,7 @@ use crate::audio::{AudioEffects, EffectsProcessor, SilenceSkipper};
 use crate::software_video::demux::UNKNOWN_US;
 use crate::software_video::presenter::{CodedSource, SourceNext};
 use crate::time_stretch::TimeStretch;
-use crate::types::Crossfade;
+use crate::types::MediaCrossfade;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
@@ -49,7 +49,7 @@ pub enum SoundEvent {
 
 /// (stage 21) The next item of a gapless playlist, opened ahead: its packets, its decoder (made: its first packet is
 /// decoded as the current item's last one is), and what it needs besides.
-pub struct NextSound {
+pub(crate) struct NextSound {
     pub source: Box<dyn CodedSource>,
     pub decoder: SoundDecoder,
     pub timing: SoundTiming,
@@ -124,7 +124,7 @@ struct Shared {
     /// (stage 21) The next item queued, its number; the last number given; the crossfade between items.
     next: Mutex<Option<(u64, NextSound)>>,
     items: AtomicU64,
-    crossfade: Mutex<Option<Crossfade>>,
+    crossfade: Mutex<Option<MediaCrossfade>>,
 }
 
 /// One stream decoded: its packets, its decoder, and its samples placed in its time, those before its start (or a
@@ -437,7 +437,7 @@ impl SoftwareSound {
 
     /// (stage 21) Plays `next` after this stream's last sample, without a gap (module docs); its number, which
     /// [`SoundEvent::Next`] tells as its first sound is heard. Replaces a next one queued before that hasn't started.
-    pub fn queue_next(&self, next: NextSound) -> u64 {
+    pub(crate) fn queue_next(&self, next: NextSound) -> u64 {
         let n = self.shared.items.fetch_add(1, Ordering::Relaxed) + 1;
         *lock(&self.shared.next) = Some((n, next));
         // (a stream that had ended goes on into it)
@@ -447,17 +447,12 @@ impl SoftwareSound {
     }
 
     /// (stage 21) Forgets the next item queued, if it hasn't started (a crossfade under way goes on).
-    pub fn clear_next(&self) {
+    pub(crate) fn clear_next(&self) {
         lock(&self.shared.next).take();
     }
 
-    /// (stage 21) Whether the next item queued is still waiting (not started, not cleared).
-    pub fn has_next(&self) -> bool {
-        lock(&self.shared.next).is_some()
-    }
-
     /// (stage 21) The crossfade between this stream and the next one queued (none: back to back, gaplessly).
-    pub fn set_crossfade(&self, crossfade: Option<Crossfade>) {
+    pub(crate) fn set_crossfade(&self, crossfade: Option<MediaCrossfade>) {
         *lock(&self.shared.crossfade) = crossfade.filter(|c| c.overlap_us().is_some());
     }
 

@@ -330,7 +330,7 @@ pub fn CacheConfig(
     CacheConfig { enabled, max_cache_size_bytes }
 }
 
-/// (stage 21) How a [`Crossfade`]'s two items' volumes go: the one ending down from 1 to 0 as the next one comes up
+/// (stage 21) How a [`MediaCrossfade`]'s two items' volumes go: the one ending down from 1 to 0 as the next one comes up
 /// from 0 to 1.
 ///
 /// Kotlin: `CrossfadeCurve`
@@ -347,7 +347,7 @@ pub enum CrossfadeCurve {
 
 impl CrossfadeCurve {
     /// The ending item's gain and the next one's at `x` (0 to 1) of the way through the overlap.
-    pub fn gains(self, x: f64) -> (f32, f32) {
+    pub(crate) fn gains(self, x: f64) -> (f32, f32) {
         let x = x.clamp(0.0, 1.0);
         match self {
             CrossfadeCurve::EQUAL_POWER => {
@@ -363,26 +363,29 @@ impl CrossfadeCurve {
 /// starts `duration_ms` before the current one ends, the current one fading out over that time as the next one
 /// fades in along `curve`. Off by default: then the items are joined back to back, gaplessly.
 ///
-/// Kotlin: `Crossfade(durationMs: Long, curve: CrossfadeCurve = CrossfadeCurve.EQUAL_POWER)`
+/// Kotlin: `MediaCrossfade(durationMs: Long, curve: CrossfadeCurve = CrossfadeCurve.EQUAL_POWER)`
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KotlinProperties)]
-pub struct Crossfade {
+pub struct MediaCrossfade {
     /// How long the items overlap (clamped to [`MAX_CROSSFADE_MS`]; 0 or less: no crossfade).
     pub duration_ms: i64,
     pub curve: CrossfadeCurve,
 }
 
-/// (stage 21) The longest [`Crossfade`]: 12 s (what music players offer at most).
+/// (stage 21) The longest [`MediaCrossfade`]: 12 s (what music players offer at most).
 pub const MAX_CROSSFADE_MS: i64 = 12_000;
 
 /// A crossfade (Kotlin's constructor).
 #[kompoz_runtime::named(type)]
-pub fn Crossfade(duration_ms: i64, #[default(CrossfadeCurve::EQUAL_POWER)] curve: CrossfadeCurve) -> Crossfade {
-    Crossfade { duration_ms, curve }
+pub fn MediaCrossfade(
+    duration_ms: i64,
+    #[default(CrossfadeCurve::EQUAL_POWER)] curve: CrossfadeCurve,
+) -> MediaCrossfade {
+    MediaCrossfade { duration_ms, curve }
 }
 
-impl Crossfade {
+impl MediaCrossfade {
     /// Its overlap in µs, within its bounds (none: no crossfade).
-    pub fn overlap_us(&self) -> Option<i64> {
+    pub(crate) fn overlap_us(&self) -> Option<i64> {
         let ms = self.duration_ms.min(MAX_CROSSFADE_MS);
         (ms > 0).then_some(ms * 1000)
     }

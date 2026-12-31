@@ -15,7 +15,9 @@ use crate::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     VideoFrame, VideoOutput, unplayable_sound,
 };
-use crate::types::{Crossfade, EqualizerBand, ExtensionRendererMode, MediaTrack, PlaybackStats, SeekMode, TrackType};
+use crate::types::{
+    EqualizerBand, ExtensionRendererMode, MediaCrossfade, MediaTrack, PlaybackStats, SeekMode, TrackType,
+};
 use kompoz_video::container::ByteSource;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -393,7 +395,7 @@ struct Shared {
     /// one's opening is dropped), and the one queued in the sound, by the sound's number for it.
     next_request: u64,
     queued: Option<(u64, QueuedItem)>,
-    crossfade: Option<Crossfade>,
+    crossfade: Option<MediaCrossfade>,
 }
 
 /// (stage 21) What the session becomes as the next item queued starts being heard.
@@ -1120,7 +1122,7 @@ impl PlaybackSession for SoftwareSession {
     }
 
     /// (stage 21) The items overlap in the sound itself, mixed sample by sample.
-    fn set_crossfade(&self, crossfade: Option<Crossfade>) -> bool {
+    fn set_crossfade(&self, crossfade: Option<MediaCrossfade>) -> bool {
         let mut s = lock(&self.shared);
         s.crossfade = crossfade;
         if let Some(a) = &s.sound {

@@ -20,7 +20,8 @@ pub use output::{
     MediaClock, NullDevice, SoundDevice, SoundDeviceOpener, SoundFeed, SoundFormat, mix_to_stereo, open_sound_device,
     set_sound_device_opener, sound_device_opener,
 };
-pub use player::{NextSound, SoftwareSound, SoundEvent, SoundOutput, SoundSettings, SoundTiming};
+pub(crate) use player::NextSound;
+pub use player::{SoftwareSound, SoundEvent, SoundOutput, SoundSettings, SoundTiming};
 
 #[cfg(test)]
 mod tests;

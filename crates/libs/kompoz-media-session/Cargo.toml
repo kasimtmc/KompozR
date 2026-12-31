@@ -11,13 +11,15 @@ repository.workspace = true
 part = "library"
 core = "0.6.0"
 
-# (stage 21) The framework's own session (android.media.session.MediaSession, no AndroidX); Media3's is the
-# `media3` feature's module (kompoz-media-session-media3's)
 [package.metadata.kompoz.android]
 module = "android"
 namespace = "dev.kompozr.media.session"
 min-sdk = 29
 compile-sdk = 36
+maven = []
+
+# (stage 21) The framework's own session (android.media.session.MediaSession, no AndroidX); Media3's is the
+# `media3` feature's module (kompoz-media-session-media3's)
 
 # (stage 20) Its JavaScript on the web: a part of the page's glue, loaded as the library is linked (`cargo xtask web`).
 [package.metadata.kompoz.web]

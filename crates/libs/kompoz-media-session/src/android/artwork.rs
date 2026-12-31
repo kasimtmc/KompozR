@@ -22,7 +22,7 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 /// KompozArtworkProvider's native registered (JNI_OnLoad, where the app's classes are); without the provider (no
 /// `:kompoz-media-session-media3` in the app) nothing.
 pub(crate) fn load(env: &Env<'_>) {
-    if let Some(class) = env.find_class(c"dev/kompozr/media/session/KompozArtworkProvider") {
+    if let Some(class) = env.find_class(c"dev/kompozr/media/session/media3/KompozArtworkProvider") {
         register(env, &class);
     }
 }

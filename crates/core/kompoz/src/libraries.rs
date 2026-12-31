@@ -769,6 +769,21 @@ macro_rules! __kompoz_feature_media_exoplayer {
     };
 }
 
+#[cfg(feature = "media-session-media3")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_session_media3 {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-session-media3"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_session_media3 {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-session-media3` library (feature `media-session-media3` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "media-streaming")]
 #[doc(hidden)]
 #[macro_export]

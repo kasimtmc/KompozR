@@ -19,6 +19,7 @@
 * super Input - ByteSource
 * super LoopbackHttp - MediaHttp
 * super MediaClock - PresentationClock
+* fn MediaCrossfade rd crates/libs/kompoz-media-engine/src/types.rs
 * fn MediaDownload rrddd crates/libs/kompoz-media-engine/src/downloads.rs
 * fn MediaItem rdddd crates/libs/kompoz-media-engine/src/types.rs
 * fn MediaTrack rrdddddddd crates/libs/kompoz-media-engine/src/types.rs

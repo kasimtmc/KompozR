@@ -158,7 +158,7 @@ media-streaming = [
 media-control = ["dep:kompoz-media-control", "dep:kompoz-media-session", "media"]
 # (stage 21) Android's media session through Media3 (its notification, the browsable library for Android Auto, Wear OS
 # and the system's playback resumption) where KompozR's own engine plays; nothing elsewhere
-media-session-media3 = ["media-control", "kompoz-media-session/media3"]
+media-session-media3 = ["media-control", "dep:kompoz-media-session-media3", "kompoz-media-session?/media3"]
 # The system services
 secrets = ["dep:kompoz-secrets"]
 folder-watch = ["dep:kompoz-folder-watch"]
@@ -338,6 +338,9 @@ kompoz-media-exoplayer = { path = "../../libs/kompoz-media-exoplayer", version =
 kompoz-audio-player = { path = "../../libs/kompoz-audio-player", version = "0.6.0", optional = true }
 kompoz-media-control = { path = "../../libs/kompoz-media-control", version = "0.6.0", optional = true }
 kompoz-media-session = { path = "../../libs/kompoz-media-session", version = "0.6.0", optional = true }
+# (stage 21: Android's media session through Media3, a crate for its Gradle module alone; kompoz-media-session's
+# `media3` feature)
+kompoz-media-session-media3 = { path = "../../libs/kompoz-media-session-media3", version = "0.6.0", optional = true }
 # (stage 17 V6a: Nucleus's media-hls, media-dash and media-smoothstreaming — HLS, MPEG-DASH, Smooth Streaming)
 kompoz-media-dash = { path = "../../libs/kompoz-media-dash", version = "0.6.0", optional = true }
 kompoz-media-hls = { path = "../../libs/kompoz-media-hls", version = "0.6.0", optional = true }

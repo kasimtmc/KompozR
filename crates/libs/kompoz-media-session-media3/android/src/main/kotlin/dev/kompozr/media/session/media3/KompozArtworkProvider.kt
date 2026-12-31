@@ -1,4 +1,4 @@
-package dev.kompozr.media.session
+package dev.kompozr.media.session.media3
 
 import android.content.ContentProvider
 import android.content.ContentResolver

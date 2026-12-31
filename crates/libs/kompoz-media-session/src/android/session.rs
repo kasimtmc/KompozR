@@ -98,11 +98,11 @@ pub(crate) fn load(env: &Env<'_>) {
     };
     let media3 = (|| {
         let (_, mut java) = session(
-            c"dev/kompozr/media/session/KompozMediaSession",
-            c"(J)Ldev/kompozr/media/session/KompozMediaSession;",
+            c"dev/kompozr/media/session/media3/KompozMediaSession",
+            c"(J)Ldev/kompozr/media/session/media3/KompozMediaSession;",
         )?;
-        let library = env.find_class(c"dev/kompozr/media/session/KompozMediaLibrary")?;
-        let check = env.find_class(c"dev/kompozr/media/session/KompozMediaLibraryCheck")?;
+        let library = env.find_class(c"dev/kompozr/media/session/media3/KompozMediaLibrary")?;
+        let check = env.find_class(c"dev/kompozr/media/session/media3/KompozMediaLibraryCheck")?;
         java.library = Some(LibraryJava {
             set_library: env.static_method(&library, c"setLibrary", c"([B)V")?,
             clear_library: env.static_method(&library, c"clearLibrary", c"()V")?,

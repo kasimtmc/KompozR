@@ -3904,8 +3904,12 @@ registers itself as it is linked and `AndroidEngine::Auto` (the default) picks i
 asking for ExoPlayer fails saying what to add, an adaptive stream opened on the MediaCodec engine fails with a source
 error saying it is ExoPlayer's, and a download is refused, saying so in the log. `set_default_android_engine` says the
 engine for the whole app and `create_media_playback_state(android_engine = …)` for one player. The system's media
-session and Android Auto are `media-control`'s (`:kompoz-media-session`, Media3's session library) and show either
-engine's playback.
+session is `media-control`'s and shows either engine's playback: (stage 21) the framework's own
+`android.media.session.MediaSession` with a MediaStyle notification and a `mediaPlayback` foreground service
+(`:kompoz-media-session`, no AndroidX: the lock screen, the quick settings, headsets' and Bluetooth's buttons), or
+Media3's session with the browsable library for Android Auto, Wear OS and the playback resumption
+(`:kompoz-media-session-media3`: `media-session-media3`, which `media-exoplayer` turns on with `media-control`).
+`is_media_session_available()` and `is_media_library_available()` say what the platform shows.
 
 Neither engine holds the UI thread while a player opens or goes: a video section scrolled into view and out of it
 again keeps the scroll smooth. ExoPlayer's player is built on a thread of its own and handed over to the UI thread
@@ -3953,6 +3957,49 @@ pub fn use_own_engine() {
 // One player on ExoPlayer (`media-exoplayer`) whatever the app's default: an HLS stream, only ExoPlayer plays it.
 pub fn stream_player() -> MediaPlaybackState {
     kompoz::named_args!(create_media_playback_state(android_engine = AndroidEngine::ExoPlayer))
+}
+```
+
+## Gapless playlists and crossfades
+
+(stage 21) A playlist's sound items play back to back with nothing between them: the next one is opened ahead and
+its sound follows the last one's sample for sample, each file's encoder delay and padding left out — the silence an
+MP3 encoder puts before the first sample and after the last (LAME's or Xing's header says how much), an MP4's edit
+list or iTunSMPB, Ogg's pre-skip and last granule —, so an album recorded as one plays as one. KompozR's own engine
+does so for every format its demuxers read, Android's MediaCodec engine for local items in the same AAudio stream
+(MediaExtractor's `encoder-delay` and `encoder-padding`), GStreamer's playbin3 on Linux with its own trimming;
+Windows' Media Foundation swaps the next item in at the end, and an item with a picture is always opened as before
+(docs/limits.md says what each one trims).
+
+`MediaPlaybackState.crossfade` overlaps the items instead: a `MediaCrossfade` of `duration_ms` (at most
+`MAX_CROSSFADE_MS`, 12 s) and a `CrossfadeCurve` — `EQUAL_POWER` (the default: the loudness stays even, as music
+players do) or `LINEAR`. None, the default, is gapless. KompozR's own engine mixes the two items' samples along the
+curve; elsewhere the player plays the next item in a session of its own over the end of the current one, their
+volumes faded. The item changes (`current_index`, `on_item_changed`) as the next one starts to be heard.
+
+<!-- example: kr/platform/crossfade.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.media.engine.*
+
+// A music player's playlist: its songs joined gaplessly (each file's encoder delay and padding left out: an album
+// recorded as one plays as one), or, as the listener asks in the settings, overlapped over their last seconds.
+fun setCrossfade(player: MediaPlaybackState, seconds: Long) {
+    player.crossfade = if (seconds > 0) MediaCrossfade(durationMs = seconds * 1000, curve = CrossfadeCurve.EQUAL_POWER) else null
+}
+```
+
+<!-- example: rs/platform/crossfade.rs -->
+```rust
+use kompoz::media_engine::{CrossfadeCurve, MediaCrossfade, MediaPlaybackState};
+
+// A music player's playlist: its songs joined gaplessly (each file's encoder delay and padding left out: an album
+// recorded as one plays as one), or, as the listener asks in the settings, overlapped over their last seconds.
+pub fn set_crossfade(player: MediaPlaybackState, seconds: i64) {
+    let crossfade =
+        (seconds > 0).then_some(MediaCrossfade { duration_ms: seconds * 1000, curve: CrossfadeCurve::EQUAL_POWER });
+    player.set_crossfade(crossfade);
 }
 ```
 

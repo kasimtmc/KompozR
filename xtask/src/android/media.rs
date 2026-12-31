@@ -41,7 +41,7 @@ use std::time::{Duration, Instant};
 
 const PACKAGE: &str = "dev.kompozr.showcase";
 /// The playback service (`:kompoz-media-session`'s), as the device names it.
-const SERVICE: &str = "dev.kompozr.showcase/dev.kompozr.media.session.KompozPlaybackService";
+const SERVICE: &str = "dev.kompozr.showcase/dev.kompozr.media.session.media3.KompozPlaybackService";
 /// The browsers' actions it answers.
 const BROWSER_ACTIONS: [&str; 2] =
     ["android.media.browse.MediaBrowserService", "androidx.media3.session.MediaLibraryService"];
@@ -884,10 +884,10 @@ mod tests {
     #[test]
     fn the_service_is_found_by_its_component() {
         let output =
-            "dev.kompozr.other/.Player\ndev.kompozr.showcase/dev.kompozr.media.session.KompozPlaybackService\n";
+            "dev.kompozr.other/.Player\ndev.kompozr.showcase/dev.kompozr.media.session.media3.KompozPlaybackService\n";
         assert!(lists(output, SERVICE));
         assert!(!lists("No services found\n", SERVICE));
-        assert!(!lists("dev.kompozr.showcase/dev.kompozr.media.session.KompozPlaybackServiceX\n", SERVICE));
+        assert!(!lists("dev.kompozr.showcase/dev.kompozr.media.session.media3.KompozPlaybackServiceX\n", SERVICE));
     }
 
     #[test]

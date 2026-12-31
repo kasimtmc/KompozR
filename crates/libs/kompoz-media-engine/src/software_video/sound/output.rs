@@ -325,7 +325,7 @@ impl SoundFeed {
     }
 
     /// (stage 21) More is written after all (the next item of a gapless playlist queued after the end was).
-    pub fn go_on(&self) {
+    pub(crate) fn go_on(&self) {
         self.lock().finished = false;
     }
 
@@ -348,13 +348,13 @@ impl SoundFeed {
     }
 
     /// (stage 21) Which item of a gapless playlist is being heard now (none before anything was written).
-    pub fn heard_item(&self) -> Option<u64> {
+    pub(crate) fn heard_item(&self) -> Option<u64> {
         self.now().map(|(_, item)| item)
     }
 
     /// (stage 21) The frames written from now on are of item `item` of a gapless playlist: their media time starts
     /// anew (the item's own), and the time heard is theirs once the first of them is heard.
-    pub fn set_item(&self, item: u64) {
+    pub(crate) fn set_item(&self, item: u64) {
         self.lock().item = item;
     }
 

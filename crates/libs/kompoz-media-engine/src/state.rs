@@ -17,8 +17,8 @@ use crate::engine::{
 use crate::metadata::VideoMetadata;
 use crate::play_order::PlayOrder;
 use crate::types::{
-    AndroidEngine, AudioMode, CacheConfig, Crossfade, CrossfadeCurve, EqualizerBand, ExtensionRendererMode,
-    InitialPlayerState, MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace,
+    AndroidEngine, AudioMode, CacheConfig, CrossfadeCurve, EqualizerBand, ExtensionRendererMode, InitialPlayerState,
+    MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaCrossfade, MediaItem, MediaTrack, PlaybackStats, PlayerTrace,
     RepeatMode, SeekMode, TimedMetadata, TrackType, VideoPlayerError,
 };
 #[cfg(feature = "filekit")]
@@ -38,7 +38,7 @@ const LOG: TaggedLogger = TaggedLogger::new("VideoPlayer");
 /// How often the position is read from the engine while a media is open, in milliseconds.
 pub const POSITION_TICK_MS: i64 = 100;
 
-/// How long before the end of an item the next one is opened (and, with a [`Crossfade`], before its overlap
+/// How long before the end of an item the next one is opened (and, with a [`MediaCrossfade`], before its overlap
 /// starts): queued in the engine's session for a gapless join where it queues, else opened in a session of its own
 /// for a near-gapless switch.
 pub const PRELOAD_MS: i64 = 3_000;
@@ -146,7 +146,7 @@ struct Inner {
     applied_looping: Cell<bool>,
     /// (stage 21) The crossfade the session was told (none: not yet), whether it overlaps the items itself, the
     /// item fading out where the player does it, and the gain of the one fading in.
-    applied_crossfade: Cell<Option<Option<Crossfade>>>,
+    applied_crossfade: Cell<Option<Option<MediaCrossfade>>>,
     engine_crossfades: Cell<bool>,
     fading_out: RefCell<Option<FadingOut>>,
     fade_in_gain: Cell<f32>,
@@ -196,7 +196,7 @@ struct Inner {
     speed: MutableState<f32>,
     preserves_pitch: MutableState<bool>,
     skip_silence: MutableState<bool>,
-    crossfade: MutableState<Option<Crossfade>>,
+    crossfade: MutableState<Option<MediaCrossfade>>,
     loudness: MutableState<f32>,
     equalizer: MutableState<Vec<EqualizerBand>>,
     seek_mode: MutableState<SeekMode>,
@@ -612,19 +612,20 @@ impl MediaPlaybackState {
         self.0.skip_silence.set(value);
         self.0.request_reconcile();
     }
-    /// (stage 21) Whether a playlist's items overlap ([`Crossfade`]: the next one fading in over the current one's
+    /// (stage 21) Whether a playlist's items overlap ([`MediaCrossfade`]: the next one fading in over the current one's
     /// last `duration_ms`, along its curve) — none, the default: they are joined back to back, gaplessly where the
-    /// engine can. KompozR's own engines (the MediaCodec engine, KompozR's decoders' engine) mix the two items' samples
-    /// themselves; elsewhere the player overlaps two sessions, their volumes faded every 20 ms. The item changes
+    /// engine can. KompozR's own engine (KompozR's decoders') mixes the two items' samples itself; elsewhere (Android's
+    /// engines, GStreamer, Media Foundation, AVFoundation) the player overlaps two sessions, their volumes faded every
+    /// 20 ms. The item changes
     /// ([`current_index`](Self::current_index), `on_item_changed`) as the next one starts to be heard: at the
     /// overlap's start. Kept across opens.
     ///
     /// Kotlin: `crossfade`
-    pub fn crossfade(&self) -> Option<Crossfade> {
+    pub fn crossfade(&self) -> Option<MediaCrossfade> {
         self.0.crossfade.get()
     }
     /// Kotlin: `crossfade = value`
-    pub fn set_crossfade(&self, value: Option<Crossfade>) {
+    pub fn set_crossfade(&self, value: Option<MediaCrossfade>) {
         self.0.crossfade.set(value.filter(|c| c.overlap_us().is_some()));
         self.0.post(|i| i.drop_prepared());
         self.0.request_reconcile();

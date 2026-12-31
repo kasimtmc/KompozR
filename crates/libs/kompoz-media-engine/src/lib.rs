@@ -74,10 +74,10 @@ pub use state::{
     PREVIOUS_RESTARTS_AFTER_MS, create_media_playback_state,
 };
 pub use types::{
-    AndroidEngine, AudioMode, CacheConfig, Crossfade, CrossfadeCurve, EqualizerBand, ExtensionRendererMode, ID3_SCHEME,
-    InitialPlayerState, InterruptionMode, MAX_CROSSFADE_MS, MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaItem,
-    MediaTrack, PlaybackStats, PlayerTrace, RepeatMode, SeekMode, TimedMetadata, TrackType, VideoPlayerError,
-    VideoPlayerErrorCodecError, VideoPlayerErrorNetworkError, VideoPlayerErrorSourceError,
+    AndroidEngine, AudioMode, CacheConfig, CrossfadeCurve, EqualizerBand, ExtensionRendererMode, ID3_SCHEME,
+    InitialPlayerState, InterruptionMode, MAX_CROSSFADE_MS, MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB,
+    MediaCrossfade, MediaItem, MediaTrack, PlaybackStats, PlayerTrace, RepeatMode, SeekMode, TimedMetadata, TrackType,
+    VideoPlayerError, VideoPlayerErrorCodecError, VideoPlayerErrorNetworkError, VideoPlayerErrorSourceError,
     VideoPlayerErrorUnknownError, default_android_engine, set_default_android_engine,
 };
 pub use util::{
@@ -88,12 +88,12 @@ pub use util::{
 /// What an app writes with (the engine contract left out).
 pub mod prelude {
     pub use crate::{
-        AndroidEngine, AudioMode, CacheConfig, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform, Crossfade,
+        AndroidEngine, AudioMode, CacheConfig, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform,
         CrossfadeCurve, DownloadState, DynamicRange, DynamicRangeDolbyVision, EqualizerBand, ExtensionRendererMode,
         InitialPlayerState, InterruptionMode, LogCurve, LogView, Lut3d, LutStage, MAX_PLAYBACK_SPEED,
-        MIN_PLAYBACK_SPEED, MediaDownload, MediaDownloads, MediaItem, MediaPlaybackState, MediaProbe, MediaTrack,
-        PlatformFileUri, PlaybackStats, ProbedAudioTrack, ProbedSubtitleTrack, ProbedVideo, RepeatMode, SeekMode,
-        TimedMetadata, TrackType, VideoColor, VideoMetadata, VideoPlayerError, YCbCrMatrix,
+        MIN_PLAYBACK_SPEED, MediaCrossfade, MediaDownload, MediaDownloads, MediaItem, MediaPlaybackState, MediaProbe,
+        MediaTrack, PlatformFileUri, PlaybackStats, ProbedAudioTrack, ProbedSubtitleTrack, ProbedVideo, RepeatMode,
+        SeekMode, TimedMetadata, TrackType, VideoColor, VideoMetadata, VideoPlayerError, YCbCrMatrix,
         create_media_playback_state, default_android_engine, probe_media, set_default_android_engine,
     };
 }

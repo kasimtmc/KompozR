@@ -81,6 +81,7 @@ crate	kompoz-media-exoplayer	0.6.0	library	media-exoplayer	0.6.0
 crate	kompoz-media-hls	0.6.0	library	media-streaming	0.6.0
 crate	kompoz-media-player	0.6.0	library	media	0.6.0
 crate	kompoz-media-session	0.6.0	library	media-control	0.6.0
+crate	kompoz-media-session-media3	0.6.0	library	media-session-media3	0.6.0
 crate	kompoz-media-smoothstreaming	0.6.0	library	media-streaming	0.6.0
 crate	kompoz-media-transformer	0.6.0	library	media	0.6.0
 crate	kompoz-mime	0.6.0	library	mime	0.6.0
@@ -150,7 +151,8 @@ android	kompoz-media	android	dev.kompozr.media	29	36	0
 android	kompoz-media-dash	android	dev.kompozr.media.dash	29	36	1	androidx.media3:media3-exoplayer-dash:1.11.1
 android	kompoz-media-exoplayer	android	dev.kompozr.media.exoplayer	29	36	3	androidx.media3:media3-database:1.11.1	androidx.media3:media3-datasource:1.11.1	androidx.media3:media3-exoplayer:1.11.1
 android	kompoz-media-hls	android	dev.kompozr.media.hls	29	36	1	androidx.media3:media3-exoplayer-hls:1.11.1
-android	kompoz-media-session	android	dev.kompozr.media.session	29	36	2	androidx.media3:media3-exoplayer:1.11.1	androidx.media3:media3-session:1.11.1
+android	kompoz-media-session	android	dev.kompozr.media.session	29	36	0
+android	kompoz-media-session-media3	android	dev.kompozr.media.session.media3	29	36	2	androidx.media3:media3-exoplayer:1.11.1	androidx.media3:media3-session:1.11.1
 android	kompoz-media-smoothstreaming	android	dev.kompozr.media.smoothstreaming	29	36	1	androidx.media3:media3-exoplayer-smoothstreaming:1.11.1
 android	kompoz-net	android	dev.kompozr.net	29	36	0
 android	kompoz-net-websocket	android	dev.kompozr.net.websocket	29	36	0
