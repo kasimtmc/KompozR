@@ -722,7 +722,7 @@ impl Pipeline {
         let before = (((from_us - self.pending_us) as f64 / per).round().max(0.0) as usize).min(frames);
         if before > 0 {
             let rest = self.decoded.split_off(before * c);
-            self.carry = (!rest.is_empty()).then(|| (rest, (self.pending_us as f64 + before as f64 * per) as i64));
+            self.carry = (!rest.is_empty()).then_some((rest, (self.pending_us as f64 + before as f64 * per) as i64));
             let settings = *lock(&shared.settings);
             self.process(shared, settings, false);
             self.decoded.clear();

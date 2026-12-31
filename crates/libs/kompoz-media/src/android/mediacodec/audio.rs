@@ -26,11 +26,14 @@ struct Shared {
 #[derive(Default)]
 struct Ring {
     samples: VecDeque<f32>,
-    /// What the queued samples are: (media µs of the first frame, frames, media µs per frame), in order.
-    pieces: VecDeque<(i64, i64, f64)>,
+    /// What the queued samples are: (media µs of the first frame, frames, media µs per frame, (stage 21) the
+    /// playlist's item, counted from the first joined: [`AudioOut::set_item`]), in order.
+    pieces: VecDeque<(i64, i64, f64, u64)>,
     timeline: AudioTimeline,
     /// The media time the last frame handed out ended at (silence holds it).
     last_end_us: i64,
+    /// The item the last frame handed out was of.
+    last_item: u64,
 }
 
 /// An AAudio output stream.
@@ -44,6 +47,8 @@ pub struct AudioOut {
     playing: bool,
     /// What of what was written hasn't been heard (from AAudio's counts and timestamps).
     unheard: Mutex<UnheardAudio>,
+    /// (stage 21) The item what is pushed is of.
+    item: u64,
 }
 
 // SAFETY: the stream is driven by its player thread alone; the callback reaches only `shared` (synchronized).
@@ -71,6 +76,7 @@ impl AudioOut {
             heard: channels,
             playing: false,
             unheard: Mutex::new(UnheardAudio::default()),
+            item: 0,
         };
         out.make_stream().then_some(out)
     }
@@ -204,6 +210,7 @@ impl AudioOut {
             ring.pieces.clear();
             ring.timeline.clear();
             ring.last_end_us = -1;
+            ring.last_item = self.item;
         }
         if was {
             self.play();
@@ -228,8 +235,27 @@ impl AudioOut {
         let samples = if self.heard != self.channels { &mixed[..] } else { samples };
         if let Ok(mut ring) = self.shared.ring.lock() {
             ring.samples.extend(samples.iter().copied());
-            ring.pieces.push_back((media_us, frames, us_per_frame));
+            ring.pieces.push_back((media_us, frames, us_per_frame, self.item));
         }
+    }
+
+    /// (stage 21) What is pushed from now on is of the playlist's item `item` (a gapless join: the next item's
+    /// sound in the same stream, after the last one's), told apart as it is heard ([`heard_item`](Self::heard_item)).
+    pub fn set_item(&mut self, item: u64) {
+        self.item = item;
+        if let Ok(mut ring) = self.shared.ring.lock()
+            && ring.pieces.is_empty()
+            && ring.timeline.handed() == 0
+        {
+            ring.last_item = item;
+        }
+    }
+
+    /// (stage 21) The item being heard now: the last one handed to AAudio until something was.
+    pub fn heard_item(&self) -> u64 {
+        let frame = self.heard_frame();
+        let Ok(ring) = self.shared.ring.lock() else { return self.item };
+        frame.and_then(|f| ring.timeline.item(f)).unwrap_or(ring.last_item)
     }
 
     /// How much is queued and not yet handed to AAudio, in µs of output.
@@ -240,6 +266,12 @@ impl AudioOut {
 
     /// The media time being heard now (none before anything was heard since the last flush).
     pub fn position_us(&self) -> Option<i64> {
+        let frame = self.heard_frame()?;
+        self.shared.ring.lock().ok()?.timeline.media_us(frame)
+    }
+
+    /// The running index of the frame being heard now.
+    fn heard_frame(&self) -> Option<i64> {
         let handed = self.shared.ring.lock().ok()?.timeline.handed();
         // The frames AAudio has but hasn't presented: by its timestamp (moved on to now while playing), else by
         // what it has read (`UnheardAudio`).
@@ -257,8 +289,7 @@ impl AudioOut {
                 .lock()
                 .map_or(0, |mut u| u.frames(written, read, timestamp, monotonic_ns(), self.playing, self.rate))
         };
-        let ring = self.shared.ring.lock().ok()?;
-        ring.timeline.media_us((handed - latency).max(0))
+        Some((handed - latency).max(0))
     }
 
     /// Whether everything queued was handed to AAudio (which may not have played it all yet).
@@ -327,29 +358,30 @@ unsafe extern "C" fn fill<const C: usize>(
     let mut at = 0usize;
     let wanted = frames.max(0) as usize;
     while at < wanted {
-        let Some(&mut (media, count, per)) = ring.pieces.front_mut() else { break };
+        let Some(&mut (media, count, per, item)) = ring.pieces.front_mut() else { break };
         let take = (count as usize).min(wanted - at);
         for (i, s) in ring.samples.drain(..take * C).enumerate() {
             out[at * C + i] = s * volume;
         }
-        ring.timeline.hand(take as i64, media, per);
+        ring.timeline.hand_of(take as i64, media, per, item);
         let end = media + (take as f64 * per) as i64;
         ring.last_end_us = end;
+        ring.last_item = item;
         if take as i64 == count {
             ring.pieces.pop_front();
         } else if let Some(front) = ring.pieces.front_mut() {
-            *front = (end, count - take as i64, per);
+            *front = (end, count - take as i64, per, item);
         }
         at += take;
     }
     if at < wanted {
         out[at * C..].fill(0.0);
-        let end = ring.last_end_us;
+        let (end, item) = (ring.last_end_us, ring.last_item);
         // (silence before anything of the media since a flush: no media time yet)
         if end < 0 {
             ring.timeline.skip((wanted - at) as i64)
         } else {
-            ring.timeline.hand((wanted - at) as i64, end, 0.0)
+            ring.timeline.hand_of((wanted - at) as i64, end, 0.0, item)
         }
     }
     AAUDIO_CALLBACK_RESULT_CONTINUE

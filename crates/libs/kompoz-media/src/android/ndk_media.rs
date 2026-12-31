@@ -621,31 +621,40 @@ pub fn cue_text(mime: &str, sample: &[u8]) -> Option<String> {
 
 /// Which media time the audio output is playing: the frames handed to the output (by their running count since the
 /// stream started) mapped back to media times, piece by piece as they were handed — a piece of decoded audio at
-/// its speed, or silence (the media time standing still).
+/// its speed, or silence (the media time standing still) — and (stage 21) to the playlist's item they are of (a
+/// gapless join: the next item's frames follow the last one's in the same stream).
 #[derive(Debug, Default)]
 pub struct AudioTimeline {
-    /// (first frame's running index, its media time in µs, frames, media µs per frame: 0 for silence)
-    pieces: VecDeque<(i64, i64, i64, f64)>,
+    /// (first frame's running index, its media time in µs, frames, media µs per frame: 0 for silence, its item)
+    pieces: VecDeque<(i64, i64, i64, f64, u64)>,
     handed: i64,
 }
 
 impl AudioTimeline {
     /// `frames` handed to the output, the first being media time `media_us`, each covering `us_per_frame` of media
-    /// (`speed / rate`; 0: silence, nothing of the media).
+    /// (`speed / rate`; 0: silence, nothing of the media), of the first item.
     pub fn hand(&mut self, frames: i64, media_us: i64, us_per_frame: f64) {
+        self.hand_of(frames, media_us, us_per_frame, 0);
+    }
+
+    /// (stage 21) As [`hand`](Self::hand), the frames of `item` (the output's count of items joined).
+    pub fn hand_of(&mut self, frames: i64, media_us: i64, us_per_frame: f64, item: u64) {
         if frames <= 0 {
             return;
         }
         if let Some(last) = self.pieces.back_mut() {
             // (continuing the last piece: one piece)
             let end = last.1 + (last.2 as f64 * last.3) as i64;
-            if (last.3 - us_per_frame).abs() < 1e-9 && (us_per_frame == 0.0 || (end - media_us).abs() <= 1) {
+            if last.4 == item
+                && (last.3 - us_per_frame).abs() < 1e-9
+                && (us_per_frame == 0.0 || (end - media_us).abs() <= 1)
+            {
                 last.2 += frames;
                 self.handed += frames;
                 return;
             }
         }
-        self.pieces.push_back((self.handed, media_us, frames, us_per_frame));
+        self.pieces.push_back((self.handed, media_us, frames, us_per_frame, item));
         self.handed += frames;
         while self.pieces.len() > 256 {
             self.pieces.pop_front();
@@ -674,9 +683,90 @@ impl AudioTimeline {
         Some(piece.1 + (into as f64 * piece.3) as i64)
     }
 
+    /// (stage 21) The item the frame of running index `frame` is of (none before anything was handed).
+    pub fn item(&self, frame: i64) -> Option<u64> {
+        let first = self.pieces.front()?;
+        Some(self.pieces.iter().rev().find(|p| p.0 <= frame).unwrap_or(first).4)
+    }
+
     /// Everything forgotten (a seek, a flush); the running count goes on.
     pub fn clear(&mut self) {
         self.pieces.clear();
+    }
+}
+
+/// (stage 21) What of a sound track's decoded samples is its sound, sample-exactly: its encoder's delay (the frames
+/// before its first, as the file says — LAME's or Xing's header, MP4's iTunSMPB or edit list, as MediaExtractor
+/// reads them: `encoder-delay`) dropped as it is decoded from its start, its padding (`encoder-padding`: the frames
+/// after its last) held back until the end comes and dropped then, and what is past the time its container says it
+/// ends (Ogg's last granule, as KompozR's demuxer reads it) dropped — what a gapless join of a playlist's items needs
+/// (the decoders are given neither key: they would drop them too).
+#[derive(Debug, Default)]
+pub struct GaplessTrim {
+    delay: u64,
+    /// Frames still to drop (from the track's start only).
+    skip: u64,
+    /// Frames held back (the padding).
+    pad: usize,
+    end_us: Option<i64>,
+    held: Vec<f32>,
+    /// The media time of the first frame held.
+    held_us: i64,
+}
+
+impl GaplessTrim {
+    /// A track's trim: its encoder delay and padding (frames), where its sound ends (µs), if known.
+    pub fn new(delay: u64, padding: u64, end_us: Option<i64>) -> GaplessTrim {
+        GaplessTrim { delay, skip: delay, pad: padding as usize, end_us, held: Vec::new(), held_us: 0 }
+    }
+
+    /// Whether it drops anything at the start (the delay is the frames there, by count, rather than a seek's target
+    /// by time).
+    pub fn skips(&self) -> bool {
+        self.skip > 0
+    }
+
+    /// Played again from the start (`from_start`: the delay before what is decoded again) or from elsewhere (a seek:
+    /// none); what was held dropped.
+    pub fn restart(&mut self, from_start: bool) {
+        self.skip = if from_start { self.delay } else { 0 };
+        self.held.clear();
+    }
+
+    /// `samples` decoded (`channels` a frame, the first at media time `pts`, `rate` a second) become what of them
+    /// is heard now, returned with the time of its first frame.
+    pub fn take(&mut self, samples: &mut Vec<f32>, pts: i64, channels: usize, rate: u32) -> i64 {
+        let c = channels.max(1);
+        let us = |frames: usize| (frames as f64 * 1_000_000.0 / f64::from(rate.max(1))) as i64;
+        let mut pts = pts;
+        if self.skip > 0 {
+            let n = (self.skip as usize).min(samples.len() / c);
+            samples.drain(..n * c);
+            self.skip -= n as u64;
+            pts += us(n);
+        }
+        if self.pad > 0 {
+            // (the frames held go first; the last `pad` of all are held again)
+            if !self.held.is_empty() {
+                let mut all = std::mem::take(&mut self.held);
+                all.append(samples);
+                *samples = all;
+                pts = self.held_us;
+            }
+            let keep = (samples.len() / c).saturating_sub(self.pad);
+            self.held = samples.split_off(keep * c);
+            self.held_us = pts + us(keep);
+        }
+        if let Some(end) = self.end_us {
+            let frames = samples.len() / c;
+            let left = if end <= pts {
+                0
+            } else {
+                (((end - pts) as f64 * f64::from(rate) / 1e6).round() as usize).min(frames)
+            };
+            samples.truncate(left * c);
+        }
+        pts
     }
 }
 
@@ -1045,6 +1135,61 @@ mod tests {
         t.clear();
         t.hand(10, 5_000_000, per);
         assert_eq!(t.media_us(10_080), Some(5_000_000));
+    }
+
+    #[test]
+    fn the_audio_timeline_tells_which_item_is_heard() {
+        let mut t = AudioTimeline::default();
+        assert_eq!(t.item(0), None);
+        let per = 1_000_000.0 / 48_000.0;
+        t.hand_of(4800, 9_900_000, per, 0);
+        // (the next item's frames from its start: a piece of their own, though the time goes on from no end)
+        t.hand_of(4800, 0, per, 1);
+        assert_eq!(t.item(4799), Some(0));
+        assert_eq!(t.item(4800), Some(1));
+        assert_eq!(t.media_us(4800 + 480), Some(10_000));
+        t.hand_of(10, 100_000, 0.0, 1);
+        assert_eq!(t.item(20_000), Some(1));
+    }
+
+    #[test]
+    fn a_tracks_delay_and_padding_are_dropped_sample_exactly() {
+        // (stereo at 1 kHz: a frame a millisecond; 3 frames of delay, 2 of padding, decoded 4 frames at a time)
+        let mut trim = GaplessTrim::new(3, 2, None);
+        assert!(trim.skips());
+        let frames = |from: i32, n: i32| (from..from + n).flat_map(|f| [f as f32, -f as f32]).collect::<Vec<f32>>();
+        let mut heard = Vec::new();
+        let mut times = Vec::new();
+        for i in 0..3 {
+            let mut s = frames(i * 4, 4);
+            let pts = trim.take(&mut s, i64::from(i) * 4000, 2, 1000);
+            if !s.is_empty() {
+                times.push(pts);
+            }
+            heard.extend(s);
+        }
+        // (12 frames decoded: 3 dropped first, 2 held at the end — the track's 7 frames, 3 to 9)
+        assert_eq!(heard, frames(3, 7));
+        assert_eq!(times, vec![3000, 6000]);
+        // A seek: no delay before what follows, the padding still held.
+        trim.restart(false);
+        assert!(!trim.skips());
+        let mut s = frames(20, 4);
+        assert_eq!(trim.take(&mut s, 20_000, 2, 1000), 20_000);
+        assert_eq!(s, frames(20, 2));
+        // From the start again: the delay dropped again.
+        trim.restart(true);
+        let mut s = frames(0, 6);
+        assert_eq!(trim.take(&mut s, 0, 2, 1000), 3000);
+        assert_eq!(s, frames(3, 1));
+        // Where the container says the sound ends: nothing past it.
+        let mut trim = GaplessTrim::new(0, 0, Some(5_500));
+        let mut s = frames(0, 8);
+        assert_eq!(trim.take(&mut s, 0, 2, 1000), 0);
+        assert_eq!(s, frames(0, 6));
+        let mut s = frames(8, 4);
+        trim.take(&mut s, 8000, 2, 1000);
+        assert!(s.is_empty());
     }
 
     // (stage 18) Which decoder a video KompozR decodes gets, by the mode and what the device's decoders list.

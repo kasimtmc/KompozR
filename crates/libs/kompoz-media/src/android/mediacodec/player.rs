@@ -17,7 +17,9 @@ use super::frames;
 use super::own_sound::{AudioCodec, OwnSound};
 use super::software::{ExtractorSource, SoftVideo};
 use super::source::{Source, SourceReader};
-use crate::android::ndk_media::{self, CONTAINER_TRACK, SoundDecoder, TrackFormat, VideoDecoderChoice, VideoPath};
+use crate::android::ndk_media::{
+    self, CONTAINER_TRACK, GaplessTrim, SoundDecoder, TrackFormat, VideoDecoderChoice, VideoPath,
+};
 use crate::android::wire::VideoDescription;
 use kompoz_media_engine::audio::{EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{SessionErrorKind, SessionListener, VideoOutput, unplayable_sound};
@@ -27,7 +29,9 @@ use kompoz_media_engine::software_video::demux::{Container, VideoDemuxer};
 use kompoz_media_engine::software_video::{CodedFrame, CodedSource, SoftwareVideoDecoder, SourceNext, VideoCodec};
 use kompoz_media_engine::sound::{ContainerSound, SoundContainer, SoundNext, SoundReader, container_sound, dts_core};
 use kompoz_media_engine::time_stretch::TimeStretch;
-use kompoz_media_engine::{ColorTransfer, DynamicHdr, ExtensionRendererMode, LogCurve, MediaTrack, TrackType};
+use kompoz_media_engine::{
+    ColorTransfer, DynamicHdr, ExtensionRendererMode, LogCurve, MediaInfo, MediaTrack, TrackType,
+};
 use kompoz_video::container::Seekable;
 use kompoz_video::dynamic::{SampleCodec, hdr10plus_in_sample};
 use std::collections::BTreeMap;
@@ -63,6 +67,9 @@ pub enum Command {
     Surface(Option<Window>),
     /// The audio focus or the route: 0 lost, 1 lost for a while, 2 duck, 3 back, 4 headphones unplugged.
     Interruption(i32),
+    /// (stage 21) The playlist's next item, played after this one in the same sound stream (a gapless join).
+    QueueNext(String),
+    ClearNext,
     Release,
 }
 
@@ -86,6 +93,9 @@ pub struct Status {
     /// (stage 20) The stream the media is read through as it arrives (an http(s) live stream's), closed as the
     /// session is released: what waits for its bytes on the player's thread ends at once.
     pub stream: Mutex<Option<Arc<ProgressiveStream>>>,
+    /// (stage 21) The media is sound alone (or its picture isn't played), read whole (not as it arrives): the next
+    /// item of a playlist joins it gaplessly ([`Command::QueueNext`]).
+    pub joins: AtomicBool,
 }
 
 impl Status {
@@ -250,6 +260,8 @@ struct Audio {
     last_pts: i64,
     /// The media time the sound given to the output ends at, µs.
     out_end_us: f64,
+    /// (stage 21) Its encoder's delay and padding, dropped sample-exactly.
+    trim: GaplessTrim,
     scratch: Vec<f32>,
     stretched: Vec<f32>,
 }
@@ -320,6 +332,17 @@ pub struct Player {
     /// (stage 20) What it was opened with (a source read as it arrives is opened anew from its start: a seek in it).
     uri: String,
     headers: Vec<u8>,
+    /// (stage 21) Opened as a playlist's next item ([`Command::QueueNext`]): its failures logged, not told; what it
+    /// would tell as it gets ready kept for when it is heard (`opened`); no sound stream of its own.
+    queued: bool,
+    opened: Option<(Vec<MediaTrack>, MediaInfo)>,
+    /// The next item queued, open, its sound decoder started, waiting for this one's sound to end.
+    next: Option<Box<Player>>,
+    /// The next item whose sound is being given to the stream behind this one's, until it is heard: then it is the
+    /// player's media (`adopt_joined`), told as the item's transition.
+    joined: Option<Box<Player>>,
+    /// The items joined so far (what the sound stream's samples are told apart by).
+    item: u64,
 }
 
 /// A track's format read.
@@ -372,6 +395,8 @@ pub struct Opening {
     pub interruption_mode: i32,
     /// (stage 18) Which decoders a video KompozR decodes gets.
     pub extension_renderer_mode: ExtensionRendererMode,
+    /// (stage 21) A playlist's next item, opened ahead ([`Player::queued`]).
+    pub queued: bool,
 }
 
 impl Player {
@@ -383,10 +408,12 @@ impl Player {
         status: Arc<Status>,
         opening: Opening,
     ) -> Option<Player> {
-        let Opening { headers, audio_only, session, interruption_mode, extension_renderer_mode } = opening;
+        let Opening { headers, audio_only, session, interruption_mode, extension_renderer_mode, queued } = opening;
         let fail = |kind: SessionErrorKind, message: String| {
             super::super::log_error(&format!("kompoz: MediaCodec engine: {message}"));
-            listener.on_error(kind, message);
+            if !queued {
+                listener.on_error(kind, message);
+            }
         };
         let source = match Source::open(uri, &headers) {
             Ok(s) => s,
@@ -478,6 +505,11 @@ impl Player {
             interruption_mode,
             uri: uri.to_string(),
             headers,
+            queued,
+            opened: None,
+            next: None,
+            joined: None,
+            item: 0,
         };
         let pick = |kind: TrackType| {
             let of_kind: Vec<usize> = (0..player.formats.len())
@@ -577,6 +609,13 @@ impl Player {
         // its readers' waits for its bytes are the engine's buffering)
         info.seekable = player.source.stream().is_none();
         player.watch_stream();
+        // (stage 21: sound alone, read whole: a playlist's next item may join it)
+        let joins = player.audio.is_some() && player.video.is_none() && player.soft.is_none() && info.seekable;
+        player.status.joins.store(joins, Ordering::Relaxed);
+        if queued {
+            player.opened = Some((player.tracks(), info));
+            return Some(player);
+        }
         // The tracks first, then ready, as ExoPlayer's onTracksChanged comes before STATE_READY: a player ready knows
         // them (queued together: the UI thread never sees it ready without them).
         listener.on_tracks_and_ready(player.tracks(), info);
@@ -817,7 +856,11 @@ impl Player {
             let mut input = own_sound_input(&self.source, index - OWN_SOUND).ok_or_else(no_track)?;
             input.seek(at_us);
             let own = OwnSound::with_config(&mime, &config, rate, channels).ok_or_else(no_decoder)?;
-            return self.start_audio_with(index, input, core_only, AudioCodec::Ours(Box::new(own)), at_us, format);
+            // (stage 21: its delay before its first packet's time — the demuxer's times start below 0 —, its end
+            // where the container says)
+            let trim = GaplessTrim::new(0, 0, own_sound_end(&self.source, index - OWN_SOUND));
+            let codec = AudioCodec::Ours(Box::new(own));
+            return self.start_audio_with(index, input, core_only, codec, at_us, format, trim);
         }
         let (mut input, listed) = if index >= CONTAINER_TRACK {
             (self.container_input(index).ok_or_else(no_track)?, None)
@@ -827,13 +870,23 @@ impl Player {
             let listed = extractor.track_format(index);
             (SoundInput::Extractor(extractor), listed)
         };
+        // (stage 21) The encoder's delay and padding, as MediaExtractor reads them (LAME's or Xing's header, MP4's
+        // iTunSMPB or edit list), dropped here sample-exactly — the decoder told neither, not to drop them too
+        let gapless =
+            |key: &std::ffi::CStr| listed.as_ref().and_then(|f| f.int(key)).filter(|n| *n > 0).unwrap_or(0) as u64;
+        let trim = GaplessTrim::new(gapless(c"encoder-delay"), gapless(c"encoder-padding"), None);
+        if let Some(f) = &listed {
+            f.set_int(c"encoder-delay", 0);
+            f.set_int(c"encoder-padding", 0);
+        }
         input.seek(at_us);
         let channels = format.channels.unwrap_or(2).clamp(1, 8) as usize;
         let rate = format.sample_rate.unwrap_or(48_000).max(8000) as u32;
         let ours = self.sound_is_ours(index, &mime);
         if ours {
             let own = OwnSound::new(&mime, listed.as_ref(), rate, channels).ok_or_else(no_decoder)?;
-            return self.start_audio_with(index, input, core_only, AudioCodec::Ours(Box::new(own)), at_us, format);
+            let codec = AudioCodec::Ours(Box::new(own));
+            return self.start_audio_with(index, input, core_only, codec, at_us, format, trim);
         }
         let codec = Codec::decoder(&mime).ok_or_else(no_decoder)?;
         // (the extractor's format where it names the codec rightly; what else is in one that doesn't is wrong too)
@@ -856,10 +909,12 @@ impl Player {
         if !codec.start(&track_format, std::ptr::null_mut()) {
             return Err((SessionErrorKind::Codec, format!("the {mime} decoder refused the stream")));
         }
-        self.start_audio_with(index, input, core_only, AudioCodec::Platform(codec), at_us, format)
+        self.start_audio_with(index, input, core_only, AudioCodec::Platform(codec), at_us, format, trim)
     }
 
-    /// The sound track `index` played from `input` through `codec` from `at_us`.
+    /// The sound track `index` played from `input` through `codec` from `at_us`, `trim` dropping its encoder's delay
+    /// and padding.
+    #[allow(clippy::too_many_arguments)]
     fn start_audio_with(
         &mut self,
         index: usize,
@@ -868,13 +923,19 @@ impl Player {
         codec: AudioCodec,
         at_us: i64,
         format: TrackFormat,
+        mut trim: GaplessTrim,
     ) -> Result<(), (SessionErrorKind, String)> {
         let channels = format.channels.unwrap_or(2).clamp(1, 8) as usize;
         let rate = format.sample_rate.unwrap_or(48_000).max(8000) as u32;
-        let out = AudioOut::open(rate, channels);
-        if out.is_none() {
+        // (a playlist's next item opened ahead: its sound goes to the stream of the item before, not one of its own)
+        let out = if self.queued { None } else { AudioOut::open(rate, channels) };
+        if out.is_none() && !self.queued {
             super::super::log_error("kompoz: MediaCodec engine: AAudio couldn't open a stream");
         }
+        // (from the start: the delay dropped by its frames, not by their times — which MediaExtractor gives with an
+        // edit list's shift or without —; from elsewhere: by the seek's target)
+        trim.restart(at_us == 0);
+        let trim_before = if at_us == 0 && trim.skips() { None } else { Some(at_us) };
         let mut stretch = TimeStretch::new(channels, rate);
         stretch.set(self.rate, self.keep_pitch);
         // (the samples as the decoder gives them: 16 bits unless it says floats — none is asked for floats: WAV's raw
@@ -892,9 +953,10 @@ impl Player {
             float,
             input_done: false,
             output_done: false,
-            trim_before: Some(at_us),
+            trim_before,
             last_pts: at_us,
             out_end_us: at_us as f64,
+            trim,
             scratch: Vec::new(),
             stretched: Vec::new(),
         };
@@ -1101,7 +1163,109 @@ impl Player {
                     }
                 }
             },
+            Command::QueueNext(uri) => self.queue_next(&uri),
+            Command::ClearNext => self.next = None,
             Command::Release => {}
+        }
+    }
+
+    /// (stage 21) Opens `uri` as the next item, its sound decoder started, to follow this one's sound in the same
+    /// stream; none where it can't join: a remote source (its opening would hold this thread while the sound plays:
+    /// the player opens it in a session of its own), one with a picture played, one of no sound decoded.
+    fn queue_next(&mut self, uri: &str) {
+        self.next = None;
+        if uri.starts_with("http://") || uri.starts_with("https://") {
+            return;
+        }
+        let opening = Opening {
+            headers: self.headers.clone(),
+            audio_only: true,
+            session: self.session,
+            interruption_mode: self.interruption_mode,
+            extension_renderer_mode: self.mode,
+            queued: true,
+        };
+        let Some(next) = Player::open(uri, self.listener.clone(), None, Arc::new(Status::default()), opening) else {
+            return;
+        };
+        let picture = next.formats.iter().any(|f| ndk_media::track_kind(&f.mime) == Some(TrackType::VIDEO))
+            || own_video_format(&next.source).is_some();
+        if next.audio.is_some() && (self.audio_only || !picture) {
+            self.next = Some(Box::new(next));
+        }
+    }
+
+    /// (stage 21) This item's sound all given to the stream: the next one's decoder goes on into it (a stream of
+    /// another rate or channels opened once this one's is heard out).
+    fn join_next(&mut self) {
+        if self.looping || self.next.is_none() || !self.audio.as_ref().is_some_and(|a| a.output_done) {
+            return;
+        }
+        let mut out = self.audio.as_mut().and_then(|a| a.out.take());
+        let shape = self.next.as_ref().and_then(|n| n.audio.as_ref()).map(|a| (a.rate, a.channels));
+        if let (Some(o), Some((rate, channels))) = (&out, shape)
+            && (o.rate != rate || o.channels != channels)
+        {
+            if !o.heard() {
+                if let Some(a) = &mut self.audio {
+                    a.out = out;
+                }
+                return;
+            }
+            out = None;
+        }
+        let Some(mut next) = self.next.take() else { return };
+        let Some(mut audio) = next.audio.take() else { return };
+        self.item += 1;
+        if out.is_none() {
+            out = AudioOut::open(audio.rate, audio.channels);
+            if let Some(o) = &mut out {
+                o.set_volume(self.gain());
+                if self.playing {
+                    o.play();
+                }
+            }
+        }
+        if let Some(o) = &mut out {
+            o.set_item(self.item);
+        }
+        audio.out = out;
+        audio.stretch = TimeStretch::new(audio.channels, audio.rate);
+        audio.stretch.set(self.rate, self.keep_pitch);
+        if let Some(e) = &self.effects {
+            e.lock().unwrap_or_else(|e| e.into_inner()).set_format(audio.channels, audio.rate);
+        }
+        self.audio = Some(audio);
+        self.joined = Some(next);
+    }
+
+    /// (stage 21) The next item joined is heard: the player's media from now on, told as the item's transition
+    /// (then its tracks).
+    fn heard_joined(&mut self) {
+        let heard = self.audio.as_ref().and_then(|a| a.out.as_ref()).is_none_or(|o| o.heard_item() == self.item);
+        if self.joined.is_some() && heard {
+            self.adopt_joined();
+        }
+    }
+
+    fn adopt_joined(&mut self) {
+        let Some(mut next) = self.joined.take() else { return };
+        std::mem::swap(&mut self.source, &mut next.source);
+        self.formats = std::mem::take(&mut next.formats);
+        self.sounds = std::mem::take(&mut next.sounds);
+        self.sound = next.sound.take();
+        self.clock_zero = next.clock_zero;
+        self.container_mime = next.container_mime.take();
+        self.own_video = None;
+        self.container_text = std::mem::take(&mut next.container_text);
+        self.selected_audio = next.selected_audio;
+        self.text = next.text.take();
+        self.uri = std::mem::take(&mut next.uri);
+        self.audio_clock_done = false;
+        self.skipper.discontinuity();
+        if let Some((tracks, info)) = next.opened.take() {
+            self.listener.on_item_transition(info);
+            self.listener.on_tracks(tracks);
         }
     }
 
@@ -1191,6 +1355,9 @@ impl Player {
     }
 
     fn seek(&mut self, target_us: i64, exact: bool) {
+        // (stage 21: the next item's sound already following this one's in the stream, not heard yet: it is the media
+        // sought in — what is left of this one is no more than the stream holds)
+        self.adopt_joined();
         // (stage 20: a source read as it arrives: from its start again, asked of its server anew)
         if self.source.stream().is_some() {
             return self.restart();
@@ -1231,7 +1398,8 @@ impl Player {
             a.input.seek(landed);
             a.input_done = false;
             a.output_done = false;
-            a.trim_before = Some(landed);
+            a.trim.restart(landed == 0);
+            a.trim_before = if landed == 0 && a.trim.skips() { None } else { Some(landed) };
             a.last_pts = landed;
             a.out_end_us = landed as f64;
             a.stretch.clear();
@@ -1386,6 +1554,8 @@ impl Player {
             out.reopen_if_disconnected();
         }
         self.pump_audio();
+        self.join_next();
+        self.heard_joined();
         self.pump_video();
         self.pump_images();
         self.pump_soft();
@@ -1513,6 +1683,8 @@ impl Player {
             let mut pts = info.presentation_time_us;
             a.last_pts = pts;
             let c = a.channels;
+            // (stage 21: the encoder's delay and padding out — the padding held back until the end, then dropped)
+            pts = a.trim.take(&mut a.scratch, pts, c, a.rate);
             // (before a seek's target: dropped)
             if let Some(trim) = a.trim_before {
                 let frames = (a.scratch.len() / c) as i64;
@@ -1800,7 +1972,8 @@ impl Player {
     }
 
     fn check_end(&mut self) {
-        if self.ended || !self.playing {
+        // (stage 21: a next item queued goes on from this one's end: `join_next`)
+        if self.ended || !self.playing || (self.next.is_some() && !self.looping) {
             return;
         }
         let video_done = self.video.as_ref().is_none_or(|v| v.output_done && v.held.is_none())
@@ -1880,6 +2053,12 @@ fn own_sounds(source: &Source, containers: &[Container]) -> Vec<(usize, TrackFor
 }
 
 /// The source's `n`th sound stream, read by KompozR's demuxer.
+/// (stage 21) Where the sound of KompozR's demuxer's sound track `n` ends, where its container says (Ogg's last
+/// granule, MP3's encoder padding, an MP4's edit list, a FLAC file's samples).
+fn own_sound_end(source: &Source, n: usize) -> Option<i64> {
+    open_demuxer(source)?.info().sound.get(n)?.end_us
+}
+
 fn own_sound_input(source: &Source, n: usize) -> Option<SoundInput> {
     let id = open_demuxer(source)?.info().sound.get(n)?.id;
     let reader = source.reader()?;
