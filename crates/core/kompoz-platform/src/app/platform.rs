@@ -189,6 +189,14 @@ impl LayerSpec {
         }
     }
 
+    /// (stage 21) The layer of a window that is `focusable` or not: one that isn't takes no keyboard, whatever the
+    /// layer asks (`LayerKeyboard::None`: `focusable = false` wins on every platform). The app core gives the
+    /// platforms their layers so; each backend reads a [`WindowSpec`]'s through [`WindowSpec::layer_shown`] as well.
+    pub fn of_focusable(self, focusable: bool) -> LayerSpec {
+        let keyboard = if focusable { self.keyboard } else { LayerKeyboard::None };
+        LayerSpec { keyboard, ..self }
+    }
+
     /// Its thickness (`PhysicalAnchor::thickness`).
     #[doc(hidden)]
     pub fn thickness(&self) -> Option<LayerThickness> {
@@ -280,6 +288,12 @@ pub enum PipChange {
 pub use kompoz_ui::window::{ResizeEdge, WindowAction, WindowButton};
 
 impl WindowSpec {
+    /// (stage 21) Its layer as the platform shows it: taking no keyboard where the window isn't `focusable`
+    /// ([`LayerSpec::of_focusable`]).
+    pub fn layer_shown(&self) -> Option<LayerSpec> {
+        self.layer.map(|l| l.of_focusable(self.focusable))
+    }
+
     /// The main window of the app titled `title`, `width` by `height` dp.
     pub fn main(title: &str, width: Dp, height: Dp) -> WindowSpec {
         WindowSpec {
@@ -844,6 +858,21 @@ mod tests {
     fn layer(anchor: PhysicalAnchor) -> LayerSpec {
         let asked = kompoz_ui::window::WindowLayer();
         LayerSpec { anchor, ..LayerSpec::resolved(&asked, LayoutDirection::Ltr) }
+    }
+
+    /// (stage 21) A window that isn't focusable shows its layer taking no keyboard, whatever it asks; a focusable one
+    /// as it asks.
+    #[test]
+    fn a_layer_of_a_window_that_isnt_focusable_takes_no_keyboard() {
+        for keyboard in [LayerKeyboard::None, LayerKeyboard::OnDemand, LayerKeyboard::Exclusive] {
+            let asked = LayerSpec { keyboard, ..layer(PhysicalAnchor::Top) };
+            assert_eq!(asked.of_focusable(false).keyboard, LayerKeyboard::None, "{keyboard:?}");
+            assert_eq!(asked.of_focusable(true), asked, "{keyboard:?}");
+            let mut spec = WindowSpec::main("Layer", kompoz_graphics::Dp(10.0), kompoz_graphics::Dp(10.0));
+            spec.layer = Some(asked);
+            spec.focusable = false;
+            assert_eq!(spec.layer_shown().map(|l| l.keyboard), Some(LayerKeyboard::None));
+        }
     }
 
     /// (stage 21) The margin keeps a layer off the edges it is attached to: an edge's three, a corner's two, `Fill`'s

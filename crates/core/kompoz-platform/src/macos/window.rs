@@ -1398,7 +1398,7 @@ impl Platform for MacWindow {
             *self.shared.app_title.borrow_mut() = spec.app_title.clone();
         }
         state.popup.set(spec.popup);
-        state.layer.set(spec.layer);
+        state.layer.set(spec.layer_shown()); // (stage 21: no keyboard where it isn't focusable)
         let mut style = if spec.popup.is_some() || spec.layer.is_some() {
             NSWindowStyleMask::Borderless // (a panel: no frame, nothing to minimize it to)
         } else if spec.undecorated {

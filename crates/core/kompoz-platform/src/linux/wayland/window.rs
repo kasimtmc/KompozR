@@ -279,7 +279,7 @@ impl WaylandPlatform {
         self.win.width = (app.width.0.round() as i32).max(1);
         self.win.height = (app.height.0.round() as i32).max(1);
         self.win.popup = app.popup;
-        self.win.layer = app.layer;
+        self.win.layer = app.layer_shown(); // (stage 21: no keyboard where it isn't focusable)
         self.win.layer_gone = LayerGone::No; // (a layer taken away by the compositor: this is its opening again)
         self.win.backdrop = app.backdrop;
         self.win.minimizable = app.minimizable;

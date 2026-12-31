@@ -2263,7 +2263,7 @@ impl Platform for Win32Window {
         state.drawn.borrow_mut().take();
         state.through.set(false);
         state.panel.set(spec.popup);
-        state.layer.set(spec.layer);
+        state.layer.set(spec.layer_shown()); // (stage 21: no keyboard where it isn't focusable)
         state.appbar.set(None);
         state.foreground_before.set(None);
         state.resizable.set(spec.resizable);
@@ -2387,7 +2387,7 @@ impl Platform for Win32Window {
             (false, WindowPlacement::Maximized) => wm::SW_SHOWMAXIMIZED,
             _ if !spec.focusable => wm::SW_SHOWNOACTIVATE,
             // (A layer takes the keyboard as it is clicked, not as it appears; `Exclusive` at once.)
-            _ if spec.layer.is_some_and(|l| l.keyboard != LayerKeyboard::Exclusive) => wm::SW_SHOWNOACTIVATE,
+            _ if spec.layer_shown().is_some_and(|l| l.keyboard != LayerKeyboard::Exclusive) => wm::SW_SHOWNOACTIVATE,
             _ => wm::SW_SHOWNORMAL,
         };
         hwnd.show(show);
@@ -2398,7 +2398,7 @@ impl Platform for Win32Window {
         if spec.popup.is_some() && spec.focusable {
             hwnd.set_foreground(); // (the keyboard's: it closes as it loses it)
         }
-        if spec.layer.is_some_and(|l| l.keyboard == LayerKeyboard::Exclusive) {
+        if spec.layer_shown().is_some_and(|l| l.keyboard == LayerKeyboard::Exclusive) {
             state.foreground_taken(hwnd);
             hwnd.set_foreground(); // (the keyboard's from the start)
         }

@@ -2260,7 +2260,7 @@ impl Platform for X11Platform {
         // (a layer window: its place and size on the primary monitor, along its edge the monitor's whole length;
         // (stage 21) the room for its shadow round it, cut to its margin on its edges: `shadow_margin`)
         // (its margin and size kept in dp, turned into pixels at each placing: `layer_in_pixels`)
-        self.win.layer = app.layer.map(|l| (l, (app.width.0 as f64, app.height.0 as f64)));
+        self.win.layer = app.layer_shown().map(|l| (l, (app.width.0 as f64, app.height.0 as f64)));
         let layer = self.layer_in_pixels().map(|(l, _)| l);
         let [ml, mt, mr, mb] = self.shadow_margin();
         let (mut width, mut height) = (asked.0 + ml + mr, asked.1 + mt + mb);

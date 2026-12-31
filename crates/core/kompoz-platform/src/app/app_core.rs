@@ -1136,13 +1136,7 @@ impl<P: Platform> AppCore<P> {
     /// keyboard `None` where the window isn't `focusable`, whatever the layer asks (one rule for every platform:
     /// `focusable = false` wins).
     fn layer_spec(&self, layer: Option<WindowLayer>, focusable: bool) -> Option<LayerSpec> {
-        layer.map(|l| {
-            let mut layer = LayerSpec::resolved(&l, self.content_direction());
-            if !focusable {
-                layer.keyboard = LayerKeyboard::None;
-            }
-            layer
-        })
+        layer.map(|l| LayerSpec::resolved(&l, self.content_direction()).of_focusable(focusable))
     }
 
     /// A popup's focus lost or an Escape unused: as the user closing it, its `Window`'s `on_close_request`.
