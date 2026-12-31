@@ -1532,8 +1532,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - A result's and an intent's extras are KompozR's `Bundle` (the saved state's values): a whole number crosses as an
   `Int` when it fits and a `Long` when not, a float as a `Double` (a `Float` Android gives comes as its decimal
   value), a `Char` as a `String`; a list of mixed types and a `Parcelable` other than a `Bundle` (a `Uri` comes as
-  its text) aren't carried. An intent's `data` is its text (`dataString`); its component, type, clip data and
-  selector aren't read.
+  its text) aren't carried. An intent's `data` is its text (`dataString`); (stage 21) its type and component are
+  read too (kompoz-intent's `Intent`), its clip data and selector aren't.
 - Desktops and the web have no broadcasts: registering does nothing and no receiver is called. Tried on Android only
   in the emulator (CI's broadcast check: an ordered broadcast from `am broadcast`, its priorities, permissions and
   result extras, the receiver gone once the app pauses); not yet with Konrul on a real phone.
@@ -1787,6 +1787,25 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   Windows were not tried by hand. Headless a window full screen or maximized fills the headless screen
   (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default; it has no panels) and has its size back as it floats again; no
   key does it there by itself (F11 is the app's, as on a desktop: a script's `key F11` reaches the app's handling).
+
+## Intents (kompoz-intent)
+
+- (stage 21) Another app's activity is started and resolved on Android alone: the desktops and the web have no apps
+  by intent, so `startActivity` answers `StartActivityResult.Unsupported`, `resolveActivity` `IntentResolution.None`
+  and `queryIntentActivities` an empty list (`isStartActivityAvailable()` is false there).
+- An activity is started for no result: `startActivityForResult` and the Activity Result API's contracts aren't
+  there; neither are `Intent.createChooser` (the system's chooser comes by itself where several apps take an intent
+  and none is the default), `ClipData`, a selector, an extra's `Parcelable` other than a `Bundle` (a `Uri` goes as
+  its text), nor starting a service or sending a broadcast with it.
+- Every start is in a task of its own (`FLAG_ACTIVITY_NEW_TASK` added, as `openApp` and `openUri` start theirs);
+  Android's limits on starting activities from the background hold (start one while the app is in front). A `file:`
+  URI as its data goes as a `content:` URI of KompozR's file provider with read permission; its extras' file URIs
+  aren't changed.
+- From Android 11 on `resolveActivity` and `queryIntentActivities` see only the apps the app's
+  `[package.metadata.kompoz.android.queries]` names (`intents`, `packages`, `providers`; never `QUERY_ALL_PACKAGES`).
+  A queried intent's `<data>` is one scheme, host and type: an intent filter's paths and ports aren't keys of it.
+- Tried on Android's JVM tests (the wire's records) and headless with a test's apps; not yet on a phone or in the
+  emulator (no device check of its own yet).
 
 ## Open with (kompoz-open-with)
 

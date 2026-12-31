@@ -1618,8 +1618,8 @@ Android telefon).
 - Bir sonucun ve bir intent'in ekleri KompozR'ın `Bundle`'ıdır (kaydedilen durumun değerleri): bir tam sayı sığıyorsa
   `Int`, sığmıyorsa `Long` olarak, bir kayan noktalı sayı `Double` olarak (Android'in verdiği bir `Float` ondalık
   değeriyle gelir), bir `Char` `String` olarak geçer; türleri karışık bir liste ve `Bundle` dışındaki bir `Parcelable`
-  (bir `Uri` metni olarak gelir) taşınmaz. Bir intent'in `data`'sı metnidir (`dataString`); bileşeni, türü, klip
-  verisi ve seçicisi okunmaz.
+  (bir `Uri` metni olarak gelir) taşınmaz. Bir intent'in `data`'sı metnidir (`dataString`); (aşama 21) türü ve
+  bileşeni de okunur (kompoz-intent'in `Intent`'i), klip verisi ve seçicisi okunmaz.
 - Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Android'de yalnızca öykünücüde
   denendi (CI'ın yayın denetimi: `am broadcast`'ten sıralı bir yayın, öncelikleri, izinleri ve sonucun ekleri,
   uygulama duraklayınca alıcının gitmesi); henüz gerçek bir telefonda Konrul ile denenmedi.
@@ -1884,6 +1884,27 @@ Android telefon).
   elle denenmedi. Başsız tam ekran ya da büyütülmüş bir pencere başsız ekranı kaplar (`KOMPOZ_HEADLESS_SCREEN`,
   varsayılanı 1920x1080; panelleri yoktur) ve yeniden serbest kalınca kendi boyutuna döner; orada bunu kendiliğinden
   yapan bir tuş yoktur (F11 masaüstündeki gibi uygulamanındır: bir betiğin `key F11`'i uygulamanın işleyişine ulaşır).
+
+## Niyetler (kompoz-intent)
+
+- (aşama 21) Başka bir uygulamanın etkinliği yalnızca Android'de başlatılır ve çözümlenir: masaüstlerinde ve web'de
+  uygulamalar niyetle bilinmez, bu yüzden `startActivity` `StartActivityResult.Unsupported`, `resolveActivity`
+  `IntentResolution.None`, `queryIntentActivities` boş bir liste yanıtlar (`isStartActivityAvailable()` orada
+  yanlıştır).
+- Bir etkinlik sonuç beklenmeden başlatılır: `startActivityForResult` ve Activity Result API'sinin sözleşmeleri
+  yoktur; `Intent.createChooser` (birkaç uygulama bir niyeti alıp hiçbiri varsayılan olmadığında sistemin seçicisi
+  kendiliğinden gelir), `ClipData`, bir seçici, ek verilerde `Bundle` dışındaki bir `Parcelable` (bir `Uri` metni
+  olarak gider) ve onunla bir hizmet başlatmak ya da yayın göndermek de yoktur.
+- Her başlatma kendi görevindedir (`openApp` ile `openUri`'nin başlattıkları gibi `FLAG_ACTIVITY_NEW_TASK` eklenir);
+  Android'in arka plandan etkinlik başlatma sınırları geçerlidir (uygulama öndeyken başlatın). Verisi olan bir
+  `file:` URI'si, okuma izniyle KompozR'ın dosya sağlayıcısının bir `content:` URI'si olarak gider; ek verilerdeki
+  dosya URI'leri değiştirilmez.
+- Android 11'den bu yana `resolveActivity` ve `queryIntentActivities` yalnızca uygulamanın
+  `[package.metadata.kompoz.android.queries]` tablosunun adlandırdığı uygulamaları görür (`intents`, `packages`,
+  `providers`; asla `QUERY_ALL_PACKAGES` değil). Sorulan bir niyetin `<data>`'sı tek bir şema, ana makine ve türdür:
+  bir niyet süzgecinin yolları ve bağlantı noktaları onun anahtarları değildir.
+- Android'in JVM testlerinde (JNI kayıtları) ve bir testin uygulamalarıyla başsız denendi; henüz bir telefonda ya da
+  öykünücüde denenmedi (kendine ait bir cihaz denetimi henüz yok).
 
 ## Birlikte aç (kompoz-open-with)
 

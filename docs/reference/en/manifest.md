@@ -37,6 +37,7 @@ licenses = ["fonts/OFL.txt"]
 
 [package.metadata.kompoz.android.queries]
 packages = ["com.example.gallery"]  # the other apps it opens (Android 11+'s package visibility)
+intents = [{ action = "android.intent.action.VIEW", scheme = "geo" }]  # the intents whose apps it lists
 
 [package.metadata.kompoz.linux]
 appimage_update = "gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync"  # where its AppImage's updates are
@@ -81,6 +82,13 @@ Every key is optional for an app of KompozR's own repository; outside it, `id` i
 | `android` | table | none | What its Android package says beyond its libraries': the app's own part of its Android manifest (below) |
 | `android.queries` | table | none | The other apps it sees on Android 11 and later: its manifest's `<queries>` |
 | `android.queries.packages` | texts | none | The package names of the apps it opens or asks about (`com.example.gallery`; two parts or more, letters, digits and `_`, each once): a `<package android:name="…" />` each in `<queries>`. `open_app` finds no app it doesn't name. Never all apps (`QUERY_ALL_PACKAGES`: Play allows it only to a few kinds of app) |
+| `android.queries.intents` | tables | none | (stage 21) The intents whose apps it resolves or lists (`resolve_activity`, `query_intent_activities`): an `<intent>` each in `<queries>` (its `<action>`, a `<category>` each, a `<data>` of the scheme, host and type given), each intent once |
+| `android.queries.intents.action` | text | (required) | The intent's action (`android.intent.action.VIEW`; parts of letters, digits and `_` split by `.`) |
+| `android.queries.intents.scheme` | text | none | Its data's URI scheme (`geo`, `https`, `mailto`: a letter, then letters, digits, `+`, `-`, `.`) |
+| `android.queries.intents.host` | text | none | Its data's host (`maps.example.com`, `*.example.com`), with `scheme` only |
+| `android.queries.intents.mime_type` | text | none | Its data's MIME type (`image/*`, `text/plain`, `*/*`) |
+| `android.queries.intents.categories` | texts | none | Its categories (`android.intent.category.BROWSABLE`) |
+| `android.queries.providers` | texts | none | (stage 21) The authorities of the other apps' content providers it calls (`com.example.notes.provider`: parts of letters, digits, `_` and `-` split by `.`, each once): a `<provider android:authorities="…" />` each in `<queries>` |
 | `linux` | table | none | What its Linux packages say beyond the keys above: the AppImage's update information (below) |
 | `linux.appimage_update` | text | derived from `updates.github` (below); without it none (no updates, no `.zsync`) | The AppImage's update information, the AppImage specification's: `gh-releases-zsync\|<owner>\|<repo>\|<release>\|<file>.zsync` (a GitHub release's file, `latest` or a tag, `*` any text), `zsync\|<http(s) URL>` or `pling-v1-zsync\|<product id>\|<file>.zsync`; printable ASCII without spaces, at most 1023 bytes. Embedded in the AppImage, its `.zsync` written beside it, so AppImageUpdate updates it |
 | `updates` | table | none (it doesn't update itself) | Where the app updates itself from, with the updater library: its GitHub releases (below). `kompoz::app_updates!()` reads it at build time |
@@ -103,6 +111,8 @@ An app declares no permission of a KompozR library: each library brings its own,
 ### Other apps it opens (Android)
 
 From Android 11 on, an app sees only the other apps it declares (package visibility): `PackageManager` answers as if the others weren't installed. An app that opens another one by its package name (`open_app("com.example.gallery")`, the guide's part 10) names that package in `[package.metadata.kompoz.android.queries]`'s `packages`. The kompoz tool turns the key into the app's manifest's `<queries>` (`<package android:name="com.example.gallery" />` each), merged with its own and its libraries' manifests, with Gradle or without it (`kompoz package android`, `kompoz dev android`; `--check` says where the APK's manifest lacks one); KompozR's showcase gets it the same way (`cargo xtask android build`). An app with its own `android/` project can also write `<queries>` in its `app/src/main/AndroidManifest.xml` by hand; both are merged. A package it doesn't name is `OpenAppResult::NotFound`, as one that isn't installed.
+
+(stage 21) An app that asks which apps take an intent (kompoz-intent's `resolve_activity` and `query_intent_activities`, the guide's part 10) names the intent in `intents`: an action, and as the intent has them its data's `scheme`, `host` and `mime_type` and its `categories` — `{ action = "android.intent.action.VIEW", scheme = "geo" }` for the maps apps, `{ action = "android.intent.action.SEND", mime_type = "text/plain" }` for those that take text. Starting an implicit intent needs none of it (the system finds every app that takes it). An app that calls another app's content provider names its authority in `providers`. Both are written into the same `<queries>` as `packages`, with Gradle and without it; the checks are the same in both builds (a host without a scheme, a type without its subtype, an intent named twice stop the build).
 
 ### AppImage updates (Linux)
 
