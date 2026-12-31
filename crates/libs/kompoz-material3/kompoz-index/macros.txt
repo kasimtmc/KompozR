@@ -145,7 +145,6 @@ kompoz-material3/containers kompozable ChipGroupSingleLineSample r crates/libs/k
 * lambdas CircularWavyProgressIndicator 10/0:progress:V0 crates/libs/kompoz-material3/src/wavy_progress_indicator.rs
 * super CircularWavyProgressNode - ModifierNode
 kompoz-material3/search_bar kompozable CityRows rr crates/libs/kompoz-material3/tests/search_bar.rs
-* super ClickableAppBarItem - AppBarItem
 * kompozable ClickableButtonGroupItemContent rrrrrr crates/libs/kompoz-material3/src/button_group.rs
 * kompozable ClickableCard rdddddddr crates/libs/kompoz-material3/src/card.rs
 * lambdas ClickableCard 9/0:on_click:F0,8:content:F0 crates/libs/kompoz-material3/src/card.rs
@@ -192,7 +191,6 @@ kompoz-material3/containers kompozable ClickableOutlinedCardSample - crates/libs
 * lambdas ContentSegmentedListItem 12/11:content:F0 crates/libs/kompoz-material3/src/list_item.rs
 * method CornerSizeTrack rrddddddd crates/libs/kompoz-material3/src/slider/defaults.rs SliderDefaults
 * method-lambdas Custom 2/0:x_candidates:V1,1:y_candidates:V1 crates/libs/kompoz-material3/src/menu.rs MenuAnchorPosition
-* super CustomAppBarItem - AppBarItem
 kompoz-material3/top_app_bars kompozable CustomTwoRowsTopAppBar - crates/libs/kompoz-material3/tests/top_app_bars.rs
 * kompozable CutoutTextFieldLayout rrrrrrrrrrrrrrrrrr crates/libs/kompoz-material3/src/internal/text_field_impl.rs
 * kompozable DataSnackbar rdddddddd crates/libs/kompoz-material3/src/snackbar.rs
@@ -1117,7 +1115,6 @@ kompoz-material3/icon_buttons lambdas Tipped 1/0:content:F0 crates/libs/kompoz-m
 * lambdas ToggleTimeInput 5/2:toggle:F0 crates/libs/kompoz-material3/src/time_picker.rs
 * kompozable ToggleTimeScroll rrrdd:2 crates/libs/kompoz-material3/src/time_picker.rs
 * lambdas ToggleTimeScroll 5/2:toggle:F0 crates/libs/kompoz-material3/src/time_picker.rs
-* super ToggleableAppBarItem - AppBarItem
 * kompozable ToggleableButtonGroupItemContent rrrrrrr crates/libs/kompoz-material3/src/button_group.rs
 * kompozable ToggleableListItem rrddddddddddddddr crates/libs/kompoz-material3/src/list_item.rs
 * lambdas ToggleableListItem 17/1:on_checked_change:F1,16:content:F0 crates/libs/kompoz-material3/src/list_item.rs

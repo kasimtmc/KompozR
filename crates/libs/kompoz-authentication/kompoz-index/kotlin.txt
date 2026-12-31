@@ -45,12 +45,6 @@ param	request	request	AuthenticationRequest	none		0
 item	authenticate	authenticate	Function	linux			None	Option<Box<dyn FnOnce()>>	REACHABLE
 param	request	request	&AuthenticationRequest	none		0
 param	answer	answer	AuthenticationAnswer<AuthenticationResult>	none		0
-item	authenticate	authenticate	Function	macos			None	Option<Box<dyn FnOnce()>>	
-param	request	request	&AuthenticationRequest	none		0
-param	answer	answer	AuthenticationAnswer<AuthenticationResult>	none		0
-item	authenticate	authenticate	Function	windows			None	Option<Box<dyn FnOnce()>>	
-param	request	request	&AuthenticationRequest	none		0
-param	answer	answer	AuthenticationAnswer<AuthenticationResult>	none		0
 item	authenticateAt	authenticate_at	Function	linux			None	Option<Box<dyn FnOnce()>>	REACHABLE
 param	address	address	String	none		0
 param	action	action	String	none		0
@@ -65,18 +59,11 @@ param	allowed_authenticators	allowedAuthenticators	AllowedAuthenticators	none		0
 item	availability	availability	Function	linux			None	()	REACHABLE
 param	allowed	allowed	AllowedAuthenticators	none		0
 param	answer	answer	AuthenticationAnswer<AuthenticationAvailability>	none		0
-item	availability	availability	Function	macos			None	AuthenticationAvailability	
-param	allowed	allowed	AllowedAuthenticators	none		0
-item	availability	availability	Function	windows			None	()	
-param	allowed	allowed	AllowedAuthenticators	none		0
-param	answer	answer	AuthenticationAnswer<AuthenticationAvailability>	none		0
 item	availabilityAt	availability_at	Function	linux			None	()	REACHABLE
 param	address	address	String	none		0
 param	action	action	String	none		0
 param	allowed	allowed	AllowedAuthenticators	none		0
 param	answer	answer	AuthenticationAnswer<AuthenticationAvailability>	none		0
-item	availabilityOf	availability_of	Function	android			None	AuthenticationAvailability	
-param	code	code	i32	none		0
 field	confirmationRequired	confirmation_required		AuthenticationRequest	bool
 field	description	description		AuthenticationRequest	Option<String>
 item	failed	failed	Function		AuthenticationResult		None	AuthenticationResult	REACHABLE
@@ -91,9 +78,6 @@ item	message	message	Method		AuthenticationRequest		Ref	String	REACHABLE
 item	message	message	Method		AuthenticationResultFailed		Ref	String	REACHABLE
 field	negativeButtonText	negative_button_text		AuthenticationRequest	Option<String>
 item	reason	reason	Method		AuthenticationResultFailed		Ref	AuthenticationFailure	REACHABLE
-item	resultOf	result_of	Function	android			None	AuthenticationResult	
-param	code	code	i32	none		0
-param	message	message	String	none		0
 item	setAuthenticationBackend	set_authentication_backend	Function				None	()	REACHABLE
 param	backend	backend	Option<Arc<dyn PlatformAuthentication>>	none		0
 field	subtitle	subtitle		AuthenticationRequest	Option<String>
@@ -125,14 +109,12 @@ package	authenticateAt
 package	authenticationBackend
 package	availability
 package	availabilityAt
-package	availabilityOf
 package	give
 package	isAvailable
 package	isEnrolled
 package	isSucceeded
 package	message
 package	reason
-package	resultOf
 package	setAuthenticationBackend
 package	systemBusAddress
 outside	AuthenticationAnswer	

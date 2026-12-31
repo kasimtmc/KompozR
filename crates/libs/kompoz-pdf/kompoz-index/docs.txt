@@ -16,12 +16,10 @@ doc			current_pdf_engine	The engine documents are opened with here, if there is 
 doc			engine	Which engine it is.
 doc		PdfRenderer	engine	The engine that opened it.
 doc	compose	PdfDocumentState	error	Why the document couldn't be opened.
-doc	android		error_of	The error of KompozPdf.open's negative `code`, with the exception's message it gave.
 doc		PdfPage	height	Its height in points.
 doc		PdfPage	index	Its index (Android's `getIndex()`).
 doc	compose	PdfDocumentState	is_loading	Whether it is being opened.
 doc			is_pdf_rendering_available	Whether PDF documents can be opened here.
-doc	android		mode_code	KompozPdf.render's mode of a `PdfRenderMode`: PdfRenderer's `RENDER_MODE_FOR_DISPLAY` (1) or `RENDER_MODE_FOR_PRINT` (2).
 doc	compose	PdfDocumentState	new	A state with no document (opened by `open`).
 doc			open	Opens the document at `source` (a path; on Android a `content://` URI too), with its password if it has one.
 doc		PdfRenderer	open	Opens the document at `source` (a path; on Android a `content://` URI too). Blocking: off the UI thread.
@@ -36,7 +34,6 @@ doc	compose	PdfDocumentState	page_size	Page `index`'s size in points (1/72 inch)
 doc		PdfRenderer	page_sizes	Every page's size in points, in their order.
 doc			pdf_backend	The process's engine: the one set, else the platform's (loaded the first time it is asked for); why there is none.
 doc			pdf_unavailable_reason	Why PDF documents can't be opened here (none: they can).
-doc	tests::sample_pdf		pixel	The RGBA of pixel (`x`, `y`) of a bitmap's straight RGBA rows `width` wide.
 doc	compose		remember_pdf_document	The PDF document at `source` (a path; on Android a `content://` URI too), opened off the UI thread as this enters the composition and again when `source` or `password` change, closed when it leaves.
 sample	PdfPagesSample	val document = rememberPdfDocument("/sdcard/Download/manual.pdf")\nval error = document.error()\nif (error != null) {\n    Text("Can't show it: $error")\n} else {\n    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n        items(document.pageCount()) { index ->\n            PdfPageImage(\n                document,\n                index,\n                modifier = Modifier.fillMaxWidth(),\n                contentDescription = "Page ${index + 1}",\n            )\n        }\n    }\n}
 doc	compose		remember_pdf_page	Page `pageIndex` of `document` rendered off the UI thread to `width` pixels wide (its aspect ratio kept): none until it is (or while the document opens, or where it can't be), rendered again when the page, the width or the mode change.
@@ -45,8 +42,6 @@ doc			render	Page `index` drawn to `width` x `height` pixels, white behind it: s
 doc		PdfPage	render	It drawn into a bitmap of `width` x `height` pixels (stretched to it: keep its aspect ratio for it unstretched), white behind it (Android's `render(bitmap, null, null, mode)` into a bitmap filled white). Blocking: off the UI thread.
 doc		PdfPage	render_scaled	It drawn at `scale` pixels a point (2: 144 dots an inch), its aspect ratio kept.
 doc	compose	PdfDocumentState	renderer	Its renderer, once the document is open.
-doc	tests::sample_pdf		sample_pdf	The document's bytes, its cross-reference table's offsets right.
-doc	tests::sample_pdf		sample_pdf_file	The document written to a file of the temporary folder named after `name`; its path.
 doc			set_pdf_backend	Sets the process's engine (an app's own, a test's); none: the platform's again.
 doc		PdfPage	size_at_width	Its size in pixels at `width` pixels wide, its aspect ratio kept.
 doc		PdfPage	width	Its width in points, 1/72 inch (Android's `getWidth()`).

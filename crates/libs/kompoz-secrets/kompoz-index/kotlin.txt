@@ -4,11 +4,7 @@ kompoz-kotlin-index 1.3
 crate	kompoz_secrets
 item	InvalidKey	InvalidKey	Variant		SecretStoreError		None	SecretStoreError	REACHABLE
 param	0	0	String	none		0
-item	LegacyServiceMigration	new	Function	android	LegacyServiceMigration		None	LegacyServiceMigration	
-param	inner	inner	Arc<dyn SecretBackend>	none		0
-param	legacy	legacy	Option<String>	none		0
 item	Locked	Locked	Variant		SecretStoreError		None	SecretStoreError	REACHABLE
-item	MAX_SIZE	MAX_SIZE	Value	windows			None	usize	
 item	MemorySecretBackend	new	Function		MemorySecretBackend		None	MemorySecretBackend	REACHABLE
 item	Platform	Platform	Variant		SecretStoreError		None	SecretStoreError	REACHABLE
 param	0	0	String	none		0
@@ -22,8 +18,6 @@ param	max	max	usize	none		0
 item	Unavailable	Unavailable	Variant		SecretStoreError		None	SecretStoreError	REACHABLE
 param	0	0	String	none		0
 item	UserCanceled	UserCanceled	Variant		SecretStoreError		None	SecretStoreError	REACHABLE
-item	answerOf	answer_of	Function	android			None	Result<Option<Vec<u8>>, SecretStoreError>	
-param	answer	answer	Option<Vec<u8>>	none		0
 item	at	at	Function	linux	SecretService		None	SecretService	REACHABLE
 param	address	address	impl Into<String>	none		0
 item	attributes	attributes	Function	linux			None	Value	REACHABLE
@@ -37,9 +31,6 @@ param	key	key	&str	none		0
 param	cancel	cancel	&SecretCancel	none		0
 item	delete	delete	Method		SecretStore		Ref	Result<bool, SecretStoreError>	REACHABLE|SUSPEND
 param	key	key	&str	none		0
-item	errorOf	error_of	Function	macos			None	SecretStoreError	
-param	status	status	OSStatus	none		0
-param	message	message	impl FnOnce(OSStatus) -> String	none		0	FnOnce	1	OSStatus	String		0	0
 item	get	get	Method			SecretBackend	Ref	Result<Option<Vec<u8>>, SecretStoreError>	REACHABLE
 param	service	service	&str	none		0
 param	key	key	&str	none		0
@@ -49,8 +40,6 @@ param	key	key	&str	none		0
 item	getString	get_string	Method		SecretStore		Ref	Result<Option<String>, SecretStoreError>	REACHABLE|SUSPEND
 param	key	key	&str	none		0
 item	install	install	Function	linux			None	()	REACHABLE
-item	install	install	Function	macos			None	()	
-item	install	install	Function	windows			None	()	
 item	isCancelled	is_cancelled	Method		SecretCancel		Ref	bool	REACHABLE
 item	isEmpty	is_empty	Method		MemorySecretBackend		Ref	bool	REACHABLE
 item	isSupported	is_supported	Method		SecretStore		Ref	bool	REACHABLE
@@ -59,6 +48,9 @@ item	isUserCanceled	is_user_canceled	Method		SecretStoreError		Ref	bool	REACHABL
 item	len	len	Method		MemorySecretBackend		Ref	usize	REACHABLE
 item	maxSize	max_size	Method			SecretBackend	Ref	Option<usize>	REACHABLE
 item	new	new	Function		SecretStore		None	SecretStore	REACHABLE
+item	new	new	Function	android	LegacyServiceMigration		None	LegacyServiceMigration	
+param	inner	inner	Arc<dyn SecretBackend>	none		0
+param	legacy	legacy	Option<String>	none		0
 item	onCancel	on_cancel	Method		SecretCancel		Ref	()	REACHABLE
 param	f	f	impl FnOnce() + Send + 'static	none		0	FnOnce	0	()		0	0
 item	secretBackend	secret_backend	Function				None	Option<Arc<dyn SecretBackend>>	REACHABLE
@@ -77,9 +69,6 @@ param	backend	backend	Option<Arc<dyn SecretBackend>>	none		0
 item	setString	set_string	Method		SecretStore		Ref	Result<(), SecretStoreError>	REACHABLE|SUSPEND
 param	key	key	&str	none		0
 param	value	value	&str	none		0
-item	targetName	target_name	Function	windows			None	String	
-param	service	service	&str	none		0
-param	key	key	&str	none		0
 item	withBackend	with_backend	Method		SecretStore		Value	SecretStore	REACHABLE
 param	backend	backend	Arc<dyn SecretBackend>	none		0
 item	withDefaultService	with_default_service	Method		MemorySecretBackend		Value	MemorySecretBackend	REACHABLE
@@ -97,10 +86,6 @@ deref	LegacyServiceMigration	SecretBackend
 deref	MemorySecretBackend	SecretBackend
 deref	SecretService	SecretBackend
 thread-safe	SecretBackend
-package	CredentialManager
-package	Keychain
-package	LegacyServiceMigration
-package	MAX_SIZE
 package	MemorySecretBackend
 package	SCHEMA
 package	SecretBackend
@@ -108,12 +93,10 @@ package	SecretCancel
 package	SecretService
 package	SecretStore
 package	SecretStoreError
-package	answerOf
 package	attributes
 package	cancel
 package	defaultService
 package	delete
-package	errorOf
 package	get
 package	getString
 package	install
@@ -131,7 +114,6 @@ package	set
 package	setSecretBackend
 package	setString
 package	string
-package	targetName
 package	withBackend
 package	withDefaultService
 package	withMaxSize

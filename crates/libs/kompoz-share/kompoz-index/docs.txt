@@ -7,11 +7,9 @@ doc		ShareItem	File	A file at a path (or, on Android, a `content://` URI the sys
 doc		ShareError	NotFound	The file isn't there (or is a folder: files only are shared).
 doc		ShareItem	Text	A text (a link is one: the app chosen may show its page).
 doc		ShareError	Unsupported	This platform has no share sheet (`isShareAvailable` says so), or no backend was set.
-doc	android		answer_of	KompozShare's answer (UTF-8): `ok`, else what failed.
 doc			common_mime_type	The one type several items are shared as (Android's intent's): theirs where they all have it (`image/png`), their family's where they share one (`image/*`), any (`*/*`) otherwise; `text/plain` for texts alone. An item of no known type (empty) is any.
 doc			is_available	Whether this platform has a share sheet (asked on any thread, quickly).
 doc			is_share_available	Whether this platform has a share sheet (module docs): what an app shows its "Share" item by. Android, Windows 10 and later, and macOS have one; Linux, the web and the headless platform don't.
-doc	android		joined	Texts joined for KompozShare, each ended by a NUL.
 doc			set_share_backend	The platform's share sheet from now on (set as it starts; a test's; none: there is none).
 doc			share	Shows the sheet of `request` (called on the UI thread, the coroutine's); `done` called once it shows, or with why it can't.
 sample	ShareSample	val photo = "/home/me/Pictures/cat.png"\nvar status by remember { mutableStateOf("") }\nval scope = rememberCoroutineScope()\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isShareAvailable()) {\n        Button(onClick = {\n            scope.launch {\n                val shared = share(listOf(ShareItem.File(photo), ShareItem.Text("Look at this cat")), "Share the cat")\n                status = shared.exceptionOrNull() ?: "Shared"\n            }\n        }) { Text("Share the photo") }\n        TextButton(onClick = { scope.launch { shareText("https://example.com/cats") } }) { Text("Share the link") }\n    } else {\n        Text("There is no share sheet here")\n    }\n    Text(status)\n}
@@ -21,7 +19,6 @@ sample	ShareFilesSample	val scope = rememberCoroutineScope()\nval photos = listO
 doc			share_text	Shares a text (a link, a note) through the system's share sheet: `share` of it.
 doc		ShareRequest	title	The sheet's title (Android's chooser's, Windows' sheet's), where one was given.
 doc		ShareRequest	window	The window the sheet is shown over: the coroutine's composition's, where it has one.
-doc	android		wire	What KompozShare is given for `request`: the files' paths (or URIs), their types (empty for a `content://` URI: KompozShare asks its provider), the texts, the title (empty: the chooser's own). The intent's one type is KompozShare's, once every file's is known, by `commonMimeType`'s rule.
 type		ShareBackend	A platform's share sheet (`setShareBackend`).
 type		ShareDone	What a backend calls once the sheet shows (on any thread): done, or why not.
 type		ShareError	Why it couldn't be shared.

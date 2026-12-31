@@ -5,6 +5,17 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The Kotlin index: only what a path from outside a crate reaches is its API (stage 21, upd-ktunreach)
+
+- `cargo xtask kotlin-index` no longer writes a private module's `pub` items that nothing re-exports (a platform
+  backend's, a test module's) as names of the API: no free function, value, trait, type, constructor or package name
+  of them is a candidate of the Kotlin syntax's names. kompoz-trash's private `recycle_info::parse` had made a bare
+  `parse("# Notes…")` call it instead of kompoz-markdown's `parser::parse` (rustc's "cannot find function `parse`").
+  What a crate exports is read from its sources (`pub use`s by name, renamed or by a glob, re-exported modules,
+  through any chain of `use`s); a value of a type nothing names (a future a public function gives) keeps its
+  members. The umbrella's table lost the picks and lines only those items had needed (`Effect`, `Layout`,
+  `LocalFuture`, `MAX_SIZE`, `Sealed`, `Element`, `Kind`).
+
 ### The desktop's file manager, "open terminal here", "set as wallpaper", the device kept awake (stage 21, s21-shell)
 
 - Four new libraries, each its own feature of the umbrella and each with an availability query:

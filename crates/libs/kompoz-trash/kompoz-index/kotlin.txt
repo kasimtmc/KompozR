@@ -9,8 +9,6 @@ item	DeletePermanently	DeletePermanently	Variant		TrashFeature		None	TrashFeatur
 item	Empty	Empty	Variant		TrashFeature		None	TrashFeature	REACHABLE
 item	Failed	Failed	Variant		TrashError		None	TrashError	REACHABLE
 param	0	0	String	none		0
-item	ITEM_FIELDS	ITEM_FIELDS	Value	android			None	usize	
-item	KEPT_MILLIS	KEPT_MILLIS	Value	android			None	i64	
 item	List	List	Variant		TrashFeature		None	TrashFeature	REACHABLE
 item	MoveToTrash	MoveToTrash	Variant		TrashFeature		None	TrashFeature	REACHABLE
 item	NoSuchItem	NoSuchItem	Variant		TrashError		None	TrashError	REACHABLE
@@ -22,15 +20,11 @@ param	0	0	PathBuf	none		0
 item	Restore	Restore	Variant		TrashFeature		None	TrashFeature	REACHABLE
 item	RestoreTo	RestoreTo	Variant		TrashFeature		None	TrashFeature	REACHABLE
 item	Unsupported	Unsupported	Variant		TrashError		None	TrashError	REACHABLE
-item	answerOf	answer_of	Function	android			None	Result<(), TrashError>	
-param	text	text	&str	none		0
 item	at	at	Function	freedesktop	FreedesktopTrash		None	FreedesktopTrash	REACHABLE
 param	home	home	Trash	none		0
 param	mounts	mounts	Vec<PathBuf>	none		0
 item	at	at	Function	freedesktop	Trash		None	Trash	REACHABLE
 param	dir	dir	PathBuf	none		0
-item	decodeItems	decode_items	Function	android			None	Vec<TrashItem>	
-param	bytes	bytes	&[u8]	none		0
 item	deletePermanently	delete_permanently	Function				None	Result<(), TrashError>	REACHABLE|SUSPEND
 param	items	items	impl IntoIterator<Item = TrashItem>	none		0
 item	deletePermanently	delete_permanently	Method			TrashBackend	Ref	Result<(), TrashError>	REACHABLE
@@ -54,8 +48,6 @@ param	trashes	trashes	&[Trash]	none		0
 param	file	file	&Path	none		0
 item	home	home	Function	freedesktop	Trash		None	Option<Trash>	REACHABLE
 item	id	id	Property		TrashItem		Ref	String	REACHABLE
-item	infoNameOf	info_name_of	Function	recycle_info			None	Option<String>	
-param	recycled	recycled	&str	none		0
 item	isAvailable	is_available	Method			TrashBackend	Ref	bool	REACHABLE
 param	feature	feature	TrashFeature	none		0
 field	isDir	is_dir	freedesktop	Trashed	bool
@@ -65,12 +57,8 @@ param	feature	feature	TrashFeature	none		0
 item	itemOf	item_of	Function	freedesktop			None	crate::TrashItem	REACHABLE
 param	t	t	&Trashed	none		0
 item	items	items	Method			TrashBackend	Ref	Result<Vec<TrashItem>, TrashError>	REACHABLE
-item	joined	joined	Function	android			None	Vec<u8>	
-param	texts	texts	&[S]	none		0
 item	list	list	Function	freedesktop			None	Vec<Trashed>	REACHABLE
 param	trashes	trashes	&[Trash]	none		0
-item	millisOfFiletime	millis_of_filetime	Function	recycle_info			None	i64	
-param	filetime	filetime	u64	none		0
 item	mountPoints	mount_points	Function	freedesktop			None	Vec<PathBuf>	REACHABLE
 item	mountPointsIn	mount_points_in	Function	freedesktop			None	Vec<PathBuf>	REACHABLE
 param	mountinfo	mountinfo	&str	none		0
@@ -95,11 +83,7 @@ param	name	name	&str	none		0
 item	now	now	Function	freedesktop			None	String	REACHABLE
 field	original	original	freedesktop	Trashed	PathBuf
 field	original	original	recycle_info	RecycleInfo	String
-item	originalName	original_name	Function	android			None	&str	
-param	trashed	trashed	&str	none		0
 item	originalPath	original_path	Property		TrashItem		Ref	Option<PathBuf>	REACHABLE
-item	parse	parse	Function	recycle_info			None	Option<RecycleInfo>	
-param	bytes	bytes	&[u8]	none		0
 item	restore	restore	Method			TrashBackend	Ref	Result<PathBuf, TrashError>	REACHABLE
 param	item	item	&TrashItem	none		0
 param	to	to	Option<&Path>	none		0
@@ -135,24 +119,17 @@ deref	MediaStoreTrash	TrashBackend
 deref	RecycleBin	TrashBackend
 type	TrashError	TrashError
 type	TrashFeature	TrashFeature
-fn-bounds	android		joined	1	S	AsRef<str>
 fn-bounds			move_to_trash	1	P	Into<PathBuf>
 thread-safe	TrashBackend
 copy	TrashFeature
 package	FreedesktopTrash
-package	ITEM_FIELDS
-package	KEPT_MILLIS
 package	NoTrashOn
-package	RecycleInfo
 package	Trash
 package	TrashBackend
 package	TrashError
 package	TrashFeature
 package	TrashItem
-package	TrashScratch
 package	Trashed
-package	answerOf
-package	decodeItems
 package	deletePermanently
 package	deletionMillis
 package	empty
@@ -161,22 +138,16 @@ package	erase
 package	file
 package	files
 package	find
-package	infoNameOf
 package	isAvailable
 package	isTrashAvailable
 package	itemOf
 package	items
-package	joined
 package	list
-package	millisOfFiletime
 package	mountPoints
 package	mountPointsIn
 package	moveToTrash
 package	moveToTrashAmong
-package	name
 package	now
-package	originalName
-package	parse
 package	restore
 package	restoreFromTrash
 package	restoreFromTrashTo
@@ -186,7 +157,6 @@ package	top
 package	trashBackend
 package	trashedItems
 package	trashes
-package	write
 outside	FreedesktopTrash	freedesktop
 outside	NoTrashOn	freedesktop
 outside	Trash	freedesktop

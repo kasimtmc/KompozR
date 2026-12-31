@@ -26,17 +26,12 @@ doc	linux		action_id	The app's action (polkit's ids are lower case letters, digi
 doc			authenticate	The prompt shown over the app's window: what came of it given once, from any thread (after the prompt was taken away too). What it returns takes the prompt away.
 doc		Authenticator	authenticate	Shows the prompt and waits for what comes of it. Cancelling the coroutine takes the prompt away; while one is up, another fails (`Busy`). On Android the app's merged manifest has `android.permission.USE_BIOMETRIC` (this library's module declares it); without it: `MissingPermission`.
 doc	linux		authenticate	`authenticateAt` of the app's own action, on the system bus (its texts are the action's, not the request's).
-doc	macos		authenticate	The system's prompt; what it returns takes it away (and keeps it: a context let go ends its prompt).
-doc	windows		authenticate	Hello's prompt over the app's active window (asked for on the UI thread: its active window is the app's); what it returns takes it away.
 doc	linux		authenticate_at	The prompt, waited for on a thread of its own; what it returns takes it away.
 doc			authentication_backend	The platform's prompt, if it has one.
 doc			availability	Whether the prompt can be shown for `allowed`, and whether something is enrolled: the answer given once, from any thread.
 doc		Authenticator	availability	Whether the user can be asked for `allowedAuthenticators`, and whether something is enrolled (androidx's `BiometricManager.canAuthenticate`). On Android the app's merged manifest has `android.permission.USE_BIOMETRIC` (this library's module declares it); without it: `MissingPermission`.
 doc	linux		availability	`availabilityAt` of the app's own action, on the system bus.
-doc	macos		availability	Whether the user can be asked.
-doc	windows		availability	Whether Hello can be asked.
 doc	linux		availability_at	Whether the user can be asked, on a thread of its own.
-doc	android		availability_of	What KompozAuthentication's `availability` says.
 doc		AuthenticationRequest	confirmation_required	Whether a passive biometric (a face) is confirmed by a button (Android's `setConfirmationRequired`).
 doc		AuthenticationAnswer	give	The answer.
 doc		AuthenticationAvailability	is_enrolled	Whether there is something enrolled to ask for (a locked sensor's is).
@@ -45,7 +40,6 @@ doc		AuthenticationRequest	message	Its texts in one, a line each (the platforms 
 doc		AuthenticationResultFailed	message	The system's own text for it (may be empty).
 doc		AuthenticationRequest	negative_button_text	The button that cancels a prompt for a `Biometric` alone; none: the system's "Cancel".
 doc		AuthenticationResultFailed	reason	Why.
-doc	android		result_of	What came of a prompt that answered `code`, with the system's text.
 doc			set_authentication_backend	The platform's prompt (set as it starts; a test's).
 doc	linux		system_bus_address	The system bus's address (the core's: `systemBusAddress`).
 doc		AuthenticationRequest	title	The prompt's title; on Windows and macOS, whose prompts have their own, the first line of its message.

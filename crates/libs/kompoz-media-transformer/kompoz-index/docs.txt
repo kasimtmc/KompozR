@@ -112,7 +112,6 @@ doc	compositor	TrackLayout	output_size	The picture's size (px; even); (0, 0): th
 doc	pipeline	Job	output_stream	(stage 20) The app's stream the fragmented MP4 is written to too (taken as the sink is made).
 doc	speed	TimeMap	output_us	Where `inputUs` of the item is in the output (µs from the item's start there).
 doc	pipeline	Job	path	The file written (none: the stream alone).
-doc	timeline		place	The items placed: `lengths` their output lengths (none: not known yet, what that leaves unchecked unchecked), starts within `toleranceUs` of where they would be snapped there. The spans of items whose start isn't known are left out (`fromTimeline`'s checks, before the media are opened); an error says which item is wrong.
 doc	compositor		placement	Where a frame of `frameSize` (an item's, after its effects) of input `inputId` goes at `presentationTimeUs`, in a picture of `outputSize`. By default (Media3's): the frame fitted, centred, into the input's size (its first item's: an item of another size than the sequence's first is letterboxed, as a single sequence's are), then placed by `overlaySettings`. KompozR's.
 doc	audio	StreamMetadata	position_offset_us	The input's position from the stream's start, µs (the item's, after its speed is applied).
 doc	player	CompositionPlayer	prepare	Opens the composition set, where it isn't open (Media3's: `setComposition` already does).
@@ -224,9 +223,6 @@ type	speed	SegmentSpeedProvider	Speeds from times on: `[(0, 1.0), (2000000, 0.5)
 type	speed	SpeedProvider	Media3's `SpeedProvider`: the speed at each time of the item (µs from its clipped start).
 type	speed	SpeedSegment	A stretch of an item at one speed: from `inputUs` (of the item) and `outputUs` (from the item's start in the output) on.
 type	speed	TimeMap	An item's times (from its clipped start) to the output's (from the item's start in it).
-type	timeline	Placed	A sequence's spans and length.
-type	timeline	Span	An item's place in its sequence (µs of the sequence's output).
-type	timeline	SpanLook	How a span shows at a time: its alpha, the black drawn over it (0..1), and how far it is slid (a share of its place's width, to the right where positive).
 type	transformer	ExportException	Media3's `ExportException`: why an export failed, by Media3's error codes.
 type	transformer	ExportResult	Media3's `ExportResult`: what an export wrote.
 type	transformer	Listener	Media3's `Transformer.Listener`: an export's end (on the UI thread).

@@ -1,5 +1,5 @@
+::kompoz::__kompoz_feature_http!("install");
 ::kompoz::__kompoz_feature_json!("Json");
-::kompoz::__kompoz_feature_http!("header");
 ::kompoz::__kompoz_feature_json!("buildJsonObject");
 ::kompoz::__kompoz_feature_http!("formData");
 ::kompoz::__kompoz_feature_http!("headers");

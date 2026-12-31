@@ -1400,9 +1400,6 @@ pub mod __unavailable {
     #[deprecated(note = "`Cookie` needs the `webview` library (feature `webview` of `kompoz`)")]
     #[allow(non_camel_case_types)]
     pub struct Cookie;
-    #[deprecated(note = "`Effect` needs the `media` library (feature `media` of `kompoz`)")]
-    #[allow(non_camel_case_types)]
-    pub struct Effect;
     #[deprecated(note = "`Icon` needs the `material3` library (feature `material3` of `kompoz`)")]
     #[allow(non_camel_case_types)]
     pub struct Icon;

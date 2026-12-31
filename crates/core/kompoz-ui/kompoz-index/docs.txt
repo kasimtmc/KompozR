@@ -2732,7 +2732,6 @@ type	draw::painter	Painter	Something drawn into whatever size it is given (Compo
 type	draw::painter	PainterNode	The node of `Modifier.paint` (Compose's PainterNode).
 type	draw::painter	VectorPainter	A vector drawn into the size it is given (Compose's VectorPainter): through a bitmap it was drawn into and kept (for each size and config), as a mask in its one color where it paints in one, tinted by a color filter, else by its own tint; mirrored right to left if it says so. Its intrinsic size its default size in px. A painter of a vector given is equal to another when the vectors are; one of composable content (`rememberVectorPainter`) draws the vector its content made last (read as it draws: a new one draws again, nothing composed) and is equal to the painters of that content.
 type	draw::picture	Picture	What was drawn into it, in order; replayed into any context (`replay`), whose light, translations and clips it draws under then (an elevation shadow is cast from the light of the context replayed into, as a RenderNode's is). It rejects nothing.
-type	draw::recompose_highlighter	RecomposeHighlighterNode	The highlighter's node: it draws the content, then the border of its layout's composition count.
 type	draw::scope	DrawContext	What a draw scope draws with and in (Compose's DrawContext): its canvas, size, density and layout direction.
 type	draw::scope	DrawTransform	What `withTransform` does before the drawing, in order, each inside the one before (Compose's DrawTransform): `d.withTransform(|t| { t.translate(10.0, 0.0); t.rotate(45.0) }, |d| …)`. Its size is the scope's as the steps so far leave it (an inset makes it smaller); a pivot left out is its middle then.
 type	draw::style	PointMode	What drawPoints draws (Compose's PointMode): each point a dot (round with a round cap, else square), every two a line, or all of them one line.
@@ -2824,7 +2823,6 @@ type	input::pointer	PointerInputChange	One pointer in an event (Compose's Pointe
 type	input::pointer	PointerKeyboardModifiers	The keyboard modifiers held while a pointer event happened (Compose's PointerKeyboardModifiers): the bits of `KeyModifiers`, and the lock and other keys above them.
 type	input::pointer	PointerType	What kind of pointer it is (Compose's PointerType).
 type	input::processor	ProcessResult	What processing an event came to (Compose's ProcessResult).
-type	input::suspending	AwaitPointerEvent	The next event in a pass: `.await` it (`AwaitPointerEventScope.awaitPointerEvent`).
 type	input::suspending	AwaitPointerEventScope	Where a pointer input block awaits events (Compose's AwaitPointerEventScope). A cheap handle.
 type	input::suspending	PointerEventTimeoutCancellation	The time given to `AwaitPointerEventScope.withTimeout` ran out (Compose's PointerEventTimeoutCancellationException).
 type	input::suspending	PointerInputScope	What a pointer input block gets (Compose's PointerInputScope): its node's size, density and view configuration, and `awaitPointerEventScope` to await events. A cheap handle: clone it into what the block launches.

@@ -13,7 +13,6 @@ doc		YCbCrMatrix	ChromaticityDerivedConstant	(stage 18) Kr and Kb derived from t
 doc		MatrixStep	ConstantLuminance	Y' and the colour differences to linear R, B and luminance, G from them, encoded again.
 doc	grading	LutStage	Display	On what the frame shows, display-referred (SDR: its BT.709 values as shown; HDR targets: the values brought into 0..1 by the display's headroom first, scaled back after).
 doc	dynamic	DolbyVisionPlayback	DolbyVisionDecoder	By the device's Dolby Vision decoder (`video/dolby-vision`): its output's colours as it says them.
-doc	shaders::generated		ENTRY_POINTS	Every entry point above (what the crate's tests check each form of).
 doc	draw	VideoPassUniforms	FIELDS	Its members' names in the shader, in order.
 doc		YCbCrMatrix	Fcc	(stage 18) The FCC's (H.273 4): Kr 0.30, Kb 0.11.
 doc		GpuVideoFrame	new	A frame of `buffer`, shown whole and upright at its coded size until its fields say otherwise; `release` (if any) runs when the frame is dropped — when the last renderer that sampled it is done with it — and gives the buffer back to the decoder.
@@ -41,12 +40,6 @@ doc	grading	ColorTransform	ToDisplay	Log footage made viewable: `curve` (none: t
 doc	grading	ColorTransform	ToDisplayThenLut	A log conversion to SDR, then a creative LUT on its display-referred output (one table).
 doc	grading	LookHdr	ToneMapToSdr	HDR video is tone mapped to SDR (BT.2390's EETF from its mastering peak, `HLG_PEAK` for HLG, to SDR white) before the look: the result is SDR BT.709.
 doc	dynamic	DolbyVisionPlayback	Unsupported	Not playable here without a Dolby Vision decoder: the base isn't a picture any other decoder shows right (profile 5's IPT-PQ-c2, or no base layer).
-doc	shaders::generated		VERSION	All the shaders above in eight bytes (their versions folded): pipelines made from other code aren't these.
-doc	shaders::generated		VIDEO_FS	video.slang's fragment entry point `fs`.
-doc	shaders::generated		VIDEO_FS_NAMES	What video.slang's `fs` called its interface in the SPIR-V's debug names (stripped from it).
-doc	shaders::generated		VIDEO_VERSION	What video.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V, MSL, WGSL, HLSL and GLSL ES, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
-doc	shaders::generated		VIDEO_VS	video.slang's vertex entry point `vs`.
-doc	shaders::generated		VIDEO_VS_NAMES	What video.slang's `vs` called its interface in the SPIR-V's debug names (stripped from it).
 doc		YCbCrMatrix	YCgCo	(stage 18) YCgCo (H.273 8): Cg in the Cb plane, Co in the Cr plane.
 doc		MatrixStep	YCgCoR	The lossless lifting of H.273's equations 62 to 65 on the rounded codes.
 doc		YCbCrMatrix	YCgCoRe	(stage 18) YCgCo-R, "even" (H.273 16): RGB of the coded depth less 2, lifted losslessly.

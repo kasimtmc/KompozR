@@ -3,10 +3,6 @@ kompoz-kotlin-index 1.3
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_pdf
 item	Android	Android	Variant		PdfEngine		None	PdfEngine	REACHABLE
-item	ERROR_IO	ERROR_IO	Value	android			None	i64	
-item	ERROR_NOT_PDF	ERROR_NOT_PDF	Value	android			None	i64	
-item	ERROR_PASSWORD	ERROR_PASSWORD	Value	android			None	i64	
-item	ERROR_UNSUPPORTED	ERROR_UNSUPPORTED	Value	android			None	i64	
 item	ForDisplay	ForDisplay	Variant		PdfRenderMode		None	PdfRenderMode	REACHABLE
 item	ForPrint	ForPrint	Variant		PdfRenderMode		None	PdfRenderMode	REACHABLE
 item	Io	Io	Variant		PdfError		None	PdfError	REACHABLE
@@ -35,15 +31,10 @@ item	currentPdfEngine	current_pdf_engine	Function				None	Option<PdfEngine>	REAC
 item	engine	engine	Method			PdfBackend	Ref	PdfEngine	REACHABLE
 item	engine	engine	Method		PdfRenderer		Ref	PdfEngine	REACHABLE
 item	error	error	Method	compose	PdfDocumentState		Ref	Option<PdfError>	
-item	errorOf	error_of	Function	android			None	PdfError	
-param	code	code	i64	none		0
-param	message	message	String	none		0
 item	height	height	Method		PdfPage		Ref	f32	REACHABLE
 item	index	index	Method		PdfPage		Ref	i32	REACHABLE
 item	isLoading	is_loading	Method	compose	PdfDocumentState		Ref	bool	
 item	isPdfRenderingAvailable	is_pdf_rendering_available	Function				None	bool	REACHABLE
-item	modeCode	mode_code	Function	android			None	i32	
-param	mode	mode	crate::PdfRenderMode	none		0
 item	new	new	Function	compose	PdfDocumentState		None	PdfDocumentState	
 item	open	open	Method			PdfBackend	Ref	Result<Box<dyn PdfBackendDocument>, PdfError>	REACHABLE
 param	source	source	&str	none		0
@@ -68,11 +59,6 @@ param	index	index	i32	none		0
 item	pageSizes	page_sizes	Method		PdfRenderer		Ref	Result<Vec<(f32, f32)>, PdfError>	REACHABLE
 item	pdfBackend	pdf_backend	Function				None	Result<Arc<dyn PdfBackend>, String>	REACHABLE
 item	pdfUnavailableReason	pdf_unavailable_reason	Function				None	Option<String>	REACHABLE
-item	pixel	pixel	Function	tests::sample_pdf			None	[u8; 4]	
-param	rgba	rgba	&[u8]	none		0
-param	width	width	i32	none		0
-param	x	x	i32	none		0
-param	y	y	i32	none		0
 item	rememberPdfDocument	remember_pdf_document	Function	compose			None	PdfDocumentState	KOMPOZABLE|NAMED
 param	source	source	String	none		0
 param	password	password	Option<String>	rust	None	0
@@ -94,9 +80,6 @@ item	renderScaled	render_scaled	Method		PdfPage		Ref	Result<ImageBitmap, PdfErro
 param	scale	scale	f32	none		0
 param	mode	mode	PdfRenderMode	none		0
 item	renderer	renderer	Method	compose	PdfDocumentState		Ref	Option<PdfRenderer>	
-item	samplePdf	sample_pdf	Function	tests::sample_pdf			None	Vec<u8>	
-item	samplePdfFile	sample_pdf_file	Function	tests::sample_pdf			None	String	
-param	name	name	&str	none		0
 item	setPdfBackend	set_pdf_backend	Function				None	()	REACHABLE
 param	backend	backend	Option<Arc<dyn PdfBackend>>	none		0
 item	sizeAtWidth	size_at_width	Method		PdfPage		Ref	(i32, i32)	REACHABLE
@@ -118,10 +101,6 @@ thread-safe	PdfBackend
 thread-safe	PdfBackendDocument
 copy	PdfEngine
 copy	PdfRenderMode
-package	ERROR_IO
-package	ERROR_NOT_PDF
-package	ERROR_PASSWORD
-package	ERROR_UNSUPPORTED
 package	PdfBackend
 package	PdfBackendDocument
 package	PdfDocumentState
@@ -135,12 +114,10 @@ package	close
 package	currentPdfEngine
 package	engine
 package	error
-package	errorOf
 package	height
 package	index
 package	isLoading
 package	isPdfRenderingAvailable
-package	modeCode
 package	open
 package	openPage
 package	pageCount
@@ -148,14 +125,11 @@ package	pageSize
 package	pageSizes
 package	pdfBackend
 package	pdfUnavailableReason
-package	pixel
 package	rememberPdfDocument
 package	rememberPdfPage
 package	render
 package	renderScaled
 package	renderer
-package	samplePdf
-package	samplePdfFile
 package	setPdfBackend
 package	sizeAtWidth
 package	width

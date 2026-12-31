@@ -172,7 +172,6 @@ package	DynamicZoomSpecInputs
 package	EnabledZoomGestures
 package	HardwareShortcutDetector
 package	HardwareShortcutsSpec
-package	OnDoubleClick
 package	OverzoomEffect
 package	PanDirection
 package	ShortcutEvent

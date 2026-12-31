@@ -333,7 +333,6 @@ param	block	block	impl FnOnce(CoroutineScope) -> Fut	none		0	FnOnce	1	CoroutineS
 item	withTimeoutOrNull	with_timeout_or_null	Function	scope			None	Option<T>	SUSPEND
 param	limit	limit	std::time::Duration	none		0
 param	block	block	impl FnOnce(CoroutineScope) -> Fut	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
-item	yield	yield	Function	executor			None	()	SUSPEND
 deref	Duration	DelayTime
 deref	Flow	AsFlow
 deref	MutableSharedFlow	AsFlow
@@ -404,7 +403,6 @@ package	AwaitFrameEnd
 package	Background
 package	BackgroundDispatcher
 package	BackgroundWork
-package	BoxFuture
 package	BufferOverflow
 package	Cancelled
 package	Channel
@@ -568,6 +566,5 @@ package	withFrameNanos
 package	withLock
 package	withTimeout
 package	withTimeoutOrNull
-package	yield
 outside	Mutex	sync
 outside	MutexOwner	sync

@@ -17,14 +17,9 @@ doc		CameraPermission	NotDetermined	The user wasn't asked yet: `Camera.requestPe
 doc		CameraError	PermissionDenied	The app may not use it (`CameraPermission`).
 doc		CameraPermission	Unavailable	There is no camera here (or the platform has none for the app).
 doc			bgra_to_rgba	Straight BGRA (a desktop camera's) as RGBA in place, and its luminance.
-doc	linux		camera	The cameras, where there are capture devices at all.
-doc	macos		camera	The cameras (AVFoundation's, where there is one).
-doc	windows		camera	The cameras (Media Foundation's, where it is there).
 doc			camera_backend	The cameras of this thread: a test's, else the platform's.
 doc			camera_permission	A permission's status as a camera's permission.
 doc			camera_status	A camera's permission as a permission's status.
-doc	android		error_of	What KompozCamera's `nativeOnError` says, with its text.
-doc	android		facing_code	A camera facing's code for KompozCamera's `start`.
 doc		CameraFrame	image	The frame to show (none: a platform that gives the luminance alone).
 doc		Camera	is_available	Whether the platform has cameras for the app at all.
 doc		CameraFrame	luminance	Each pixel's luminance, row by row (`width` bytes a row): what a decoder reads.
@@ -57,4 +52,3 @@ type		CameraRequest	What a camera is asked for.
 type		CameraSession	A camera giving frames; dropped, it stops (and its sink is called no more once `drop` returns).
 type		CameraSink	Where a camera's events go, called on the camera's own thread (one at a time; slow work there drops frames, never queues them).
 type		PlatformCamera	A platform's cameras, on the UI thread.
-type	linux	LinuxCamera	Linux's cameras.

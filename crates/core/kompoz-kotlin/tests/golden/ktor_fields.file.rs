@@ -1,4 +1,5 @@
 ::kompoz::__kompoz_feature_http!("Cookie");
+::kompoz::__kompoz_feature_http!("install");
 ::kompoz::__kompoz_feature_http!("sendWithoutRequest");
 ::kompoz::__kompoz_feature_http!("parameters");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]

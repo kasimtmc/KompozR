@@ -123,11 +123,6 @@ param	store_producer	storeProducer	impl Fn() -> ViewModelStore + 'static	none		0
 param	factory_producer	factoryProducer	impl Fn() -> Rc<dyn ViewModelProviderFactory> + 'static	none		0	Fn	0	Rc<dyn ViewModelProviderFactory>		0	0
 param	extras_producer	extrasProducer	impl Fn() -> CreationExtras + 'static	kotlin	{ CreationExtras.Empty }	0	Fn	0	CreationExtras		0	0
 item	ViewModelStore	new	Function	viewmodel::store	ViewModelStore		None	ViewModelStore	
-item	ViewModelStoreOwner	ViewModelStoreOwner	Function	viewmodel::store_provider			None	Rc<dyn ViewModelStoreOwner>	NAMED
-param	view_model_store	viewModelStore	ViewModelStore	none		0
-param	default_args	defaultArgs	SavedState	rust	SavedState::new()	0
-param	default_creation_extras	defaultCreationExtras	CreationExtras	rust	CreationExtras::Empty	0
-param	default_factory	defaultFactory	Rc<dyn ViewModelProviderFactory>	rust	saved_state_view_model_factory()	0
 item	ViewModelStoreOwner	ViewModelStoreOwner_of	Function	viewmodel::store_provider			None	Rc<dyn ViewModelStoreOwner>	NAMED
 param	view_model_store	viewModelStore	ViewModelStore	none		0
 param	saved_state_registry_owner	savedStateRegistryOwner	&dyn SavedStateRegistryOwner	none		0
@@ -1174,7 +1169,6 @@ package	LifecycleStartEffect
 package	LifecycleStartStopEffectScope
 package	LifecycleStopOrDisposeEffectResult
 package	LocalActivity
-package	LocalFuture
 package	LocalLifecycleOwner
 package	LocalSavedStateRegistryOwner
 package	LocalViewModelStoreOwner

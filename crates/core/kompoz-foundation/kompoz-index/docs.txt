@@ -2214,8 +2214,6 @@ type	interaction	MutableInteractionSource	An `InteractionSource` that can be emi
 type	interaction::drag::DragInteraction	Cancel	It was cancelled (taken by another gesture, the component went).
 type	interaction::drag::DragInteraction	Start	A drag started.
 type	interaction::drag::DragInteraction	Stop	It stopped: the pointer was let go.
-type	interaction::drag_and_drop_hover::DragAndDropHoverInteraction	Enter	A drag came over the field.
-type	interaction::drag_and_drop_hover::DragAndDropHoverInteraction	Exit	The drag that entered left it (or ended).
 type	interaction::focus::FocusInteraction	Focus	The component took the focus.
 type	interaction::focus::FocusInteraction	Unfocus	It lost the focus it took.
 type	interaction::hover::HoverInteraction	Enter	A pointer came over the component.
@@ -2541,7 +2539,6 @@ type	text::modifiers::selection_modifier	DefaultMouseSelectionObserver	A mouse's
 type	text::modifiers::selection_modifier	LayoutCoordinatesProvider	Where a selectable is now: none before it is placed.
 type	text::modifiers::selection_modifier	SelectionModifierNode	The node of a selectable's gestures (Compose's SelectionModifierNode): it delegates to a pointer input node awaiting the selection gestures, its observers asking for the latest id and coordinates.
 type	text::modifiers::text_annotated_string	OnTextLayout	What a text calls when it is laid out anew (Compose's `onTextLayout`).
-type	text::modifiers::text_annotated_string	TextSubstitutionValue	A text substitution of an annotated string's (Compose's TextAnnotatedStringNode.TextSubstitutionValue): the text it stands for, what it shows instead, whether it shows it, and its own layout.
 type	text::selection::adjustment	SelectionAdjustment	How the raw selection of a gesture is adjusted (Compose's SelectionAdjustment): a long press dragged on selects by word, a handle dragged by character (words while growing), a mouse's double click by word and its triple click by paragraph.
 type	text::selection::colors	TextSelectionColors	The colors of text selection (Compose's TextSelectionColors): the handles', and the background behind the selected text (with some transparency, about 40 %, to keep the text legible).
 type	text::selection::delegate	MultiWidgetSelectionDelegate	A text as a selectable (Compose's MultiWidgetSelectionDelegate): where it is and how it is laid out come from its callbacks (its node's latest).

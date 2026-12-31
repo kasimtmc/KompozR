@@ -179,7 +179,6 @@ doc	time		with_frame_nanos	Compose's `withFrameNanos { time -> … }`: waits for
 doc	sync	Mutex	with_lock	Runs `action` holding the mutex: locks it (suspending while it is locked), runs it, and unlocks it however it ends — done, failed or cancelled (kotlinx's `Mutex.withLock(owner: Any? = null, action)`).
 doc	scope		with_timeout	`coroutineScope` with a time limit (Kotlin's withTimeout): when it runs out, all of it is cancelled and this gives `Err(TimeoutCancellation)`.
 doc	scope		with_timeout_or_null	The same, giving `null` when the time runs out (Kotlin's withTimeoutOrNull).
-doc	executor		yield	Lets what else is ready run first (Kotlin's `yield()`): the coroutine goes on when its dispatcher next runs what is ready, after what is queued before it. A coroutine cancelled meanwhile goes no further.
 type	background	BackgroundDispatcher	Kotlin's `Dispatchers.IO` / `Dispatchers.Default`: the workers' (a few threads taking work in turn; on the web, which has one thread, the UI thread's, as Kotlin/JS's `Default` is its event loop).
 type	background	BackgroundWork	(stage 20) Work a thread of its own does that counts as background work while this lasts (`backgroundWorkInFlight`), as the workers' does: a media opened, its first picture decoded. A test's `waitForIdle` and a headless script's frames wait for it in real time, so what it brings is there at the same frame however long the machine takes. Begun with `BackgroundWork.begin`, done when dropped. Only for work that ends by itself: what runs for as long as something plays is not waited for.
 type	background	Dispatchers	Kotlin's `Dispatchers`, as `withContext` is given them: `IO` and `Default` run the block — a suspending one, as Kotlin's is — on a worker thread (`withContext`), `Main` runs it here (`withContext`: a KompozR coroutine runs on the UI thread already).
@@ -202,7 +201,6 @@ type	executor	Dispatcher	Runs coroutines on the UI thread: polls what is woken, 
 type	executor	DisposableHandle	What takes a handler back (Kotlin's DisposableHandle): `CoroutineScope.invokeOnCompletion`'s, `Job.invokeOnCompletion`'s.
 type	executor	Failure	What a failed coroutine panicked with.
 type	executor	Job	A launched coroutine (Kotlin's Job): cancel it, ask how it is, or await `join` for it to end.
-type	flow	BoxFuture	A flow's collection, a boxed future (`pub`: the Kotlin index's boxed futures, its `collect` suspends; WP5).
 type	flow	Flow	A cold stream of values (Kotlin's Flow). Clones are the same flow.
 type	flow	FlowCollector	What a flow's producer emits to: `emit.emit(value).await` carries on once the collector took the value.
 type	hot	AsFlow	What a flow's operators take, for a hot flow's values too (through its `asFlow`).

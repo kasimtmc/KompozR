@@ -93,9 +93,6 @@ param	conflict	conflict	&Conflict	none		0
 item	copyFile	copy_file	Method	archive	Archive		Ref	Result<u64, Error>	
 param	path	path	&str	none		0
 param	out	out	&mut dyn io::Write	none		0
-item	corpus	corpus	Function	testdata			None	Vec<u8>	
-param	n	n	usize	none		0
-param	seed	seed	u64	none		0
 item	crc32	crc32	Function				None	u32	REACHABLE
 param	data	data	&[u8]	none		0
 item	create	create	Function	create			None	Result<Report, Failure>	
@@ -153,8 +150,6 @@ param	path	path	&str	none		0
 item	finish	finish	Method	gzip	GzEncoder		Value	io::Result<W>	REACHABLE
 item	finish	finish	Method	xz	XzEncoder		Value	io::Result<W>	REACHABLE
 item	finish	finish	Method	zstd::encode	ZstdEncoder		Value	io::Result<W>	
-item	fixture	fixture	Function	testdata			None	Vec<u8>	
-param	path	path	&str	none		0
 field	folders	folders	ops	Conflict	bool
 field	forAll	for_all	ops	Decision	bool
 item	forName	for_name	Function	format	Format		None	Option<Format>	
@@ -173,8 +168,6 @@ param	data	data	&[u8]	none		0
 item	gzipAt	gzip_at	Function	write			None	Vec<u8>	REACHABLE
 param	data	data	&[u8]	none		0
 param	time	time	u64	none		0
-item	input	input	Function	testdata			None	Vec<u8>	
-param	name	name	&str	none		0
 item	intoInner	into_inner	Method	gzip	GzDecoder		Value	R	REACHABLE
 item	intoInner	into_inner	Method	tar	TarStream		Value	R	REACHABLE
 item	intoInner	into_inner	Method	zstd::decode	ZstdDecoder		Value	R	
@@ -201,9 +194,6 @@ item	names	names	Method	zip	ZipReader		Ref	Vec<String>	REACHABLE
 param	prefix	prefix	&str	none		0
 param	suffix	suffix	&str	none		0
 item	nextEntry	next_entry	Method	tar	TarStream		RefMut	Result<Option<Entry>, Error>	REACHABLE
-item	noise	noise	Function	testdata			None	Vec<u8>	
-param	n	n	usize	none		0
-param	seed	seed	u64	none		0
 item	open	open	Function	archive	Archive		None	Result<Archive, Error>	
 param	path	path	impl AsRef<Path>	none		0
 item	open	open	Function	tar	TarReader		None	Result<TarReader, Error>	REACHABLE
@@ -231,10 +221,6 @@ item	readFile	read_file	Method	archive	Archive		Ref	Result<Vec<u8>, Error>
 param	path	path	&str	none		0
 item	reader	reader	Method	zip	ZipReader		Ref	Result<EntryReader<'_>, Error>	REACHABLE
 param	index	index	usize	none		0
-item	run	run	Function	testdata			None	Vec<u8>	
-param	tool	tool	&Path	none		0
-param	args	args	&[&str]	none		0
-param	input	input	&[u8]	none		0
 field	size	size		Entry	u64
 item	sizeOf	size_of	Method	archive	Archive		Ref	u64	
 param	path	path	&str	none		0
@@ -248,8 +234,6 @@ param	entries	entries	&[Entry]	none		0
 param	time	time	u64	none		0
 item	text	text	Method	zip	ZipReader		Ref	Result<String, Error>	REACHABLE
 param	name	name	&str	none		0
-item	tool	tool	Function	testdata			None	Option<PathBuf>	
-param	tool	tool	&str	none		0
 item	windowLimit	window_limit	Method	zstd::decode	ZstdDecoder		Value	ZstdDecoder<R>	
 param	bytes	bytes	u64	none		0
 item	withFullPaths	with_full_paths	Method	archive	ExtractOptions		Value	ExtractOptions	
@@ -345,7 +329,6 @@ package	cancelled
 package	compress
 package	conflict
 package	copyFile
-package	corpus
 package	crc32
 package	create
 package	data
@@ -361,13 +344,11 @@ package	extract
 package	extractAll
 package	file
 package	finish
-package	fixture
 package	format
 package	freeName
 package	fromIo
 package	gzip
 package	gzipAt
-package	input
 package	intoInner
 package	isAvailable
 package	isGzip
@@ -376,20 +357,17 @@ package	isZstd
 package	list
 package	names
 package	nextEntry
-package	noise
 package	partName
 package	path
 package	position
 package	progress
 package	readFile
 package	reader
-package	run
 package	sizeOf
 package	sourceDateEpoch
 package	tar
 package	tarAt
 package	text
-package	tool
 package	windowLimit
 package	withFullPaths
 package	withLevel

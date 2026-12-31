@@ -1386,6 +1386,9 @@ fn camel(name: &str) -> String {
 #[derive(Default)]
 struct Scan {
     items: Vec<KItem>,
+    /// (stage 21) The `pub` items of the crates' private modules that nothing re-exports, (crate, module, name)
+    /// ([`unexported`]): not the API, never a name of it.
+    unexported: BTreeSet<(String, String, String)>,
     /// The types that are futures (`impl Future for Delay`): a function giving one suspends.
     futures: BTreeSet<String>,
     /// (stage 20) Those futures' outputs, by name: the impl's type parameters in the type's order and its `type Output`
@@ -1621,7 +1624,20 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
     let only = |name: &str| API_MODULES.iter().find(|(c, _)| *c == name).map(|(_, m)| *m);
     for p in packages.iter().filter(|p| API_CRATES.contains(&p.name.as_str()) || only(&p.name).is_some()) {
         if let Some(lib) = p.targets.iter().find(|t| t.lib) {
-            for mut s in sources(lib)? {
+            let mut all = sources(lib)?;
+            for s in &mut all {
+                expand_local_macros(&mut s.file.items);
+            }
+            // ((stage 21) only what a path from outside the crate reaches is its API: a private module's `pub` items
+            // that nothing re-exports aren't names of it)
+            let mut exports = crate::reachable::Exports::default();
+            for s in &all {
+                exports.add_file(&s.module, s.public, &s.file.items);
+            }
+            for s in &all {
+                unexported(&exports, &lib.krate, &s.module, s.public, &s.file.items, &mut scan.unexported);
+            }
+            for s in all {
                 if let Some(modules) = only(&p.name)
                     && !modules.contains(&s.module.join("::").as_str())
                 {
@@ -1630,7 +1646,6 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
                 if s.module.first().is_some_and(|top| is_backend(&p.name, top)) {
                     continue;
                 }
-                expand_local_macros(&mut s.file.items);
                 files.push((lib.krate.clone(), s));
             }
         }
@@ -1658,7 +1673,7 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
     items.sort();
     items.dedup();
     interface_supertypes(&items, &scan.trait_impls, &mut scan.derefs);
-    let names = package_names(&items, &scan.declared, &scan.type_crates, root)?;
+    let names = package_names(&items, &scan.declared, &scan.type_crates, &unnamed_types(&scan), root)?;
     // ((stage 20) the free functions and values, by Rust's names: those the prelude doesn't bring into scope are
     // `outside` records too)
     let free: BTreeSet<(String, String, String)> = items
@@ -1932,6 +1947,48 @@ const NOT_KOTLIN: &[(&str, &str, &str)] = &[
     ("kompoz_foundation", "Arrangement", "aligned"),
     ("kompoz_foundation", "AbsoluteArrangement", "spaced_by_aligned"),
 ];
+
+/// (stage 21) The `pub` items of the module `module` of `krate` (`public`: it and every module on the way public; its
+/// inline modules' too) that a path from outside the crate doesn't reach ([`crate::reachable::Exports`]): a private
+/// module's items nothing re-exports, a test module's. Not the crate's API, they are no names of the Kotlin index:
+/// no free function, value, trait, type or package name of them is a candidate of the Kotlin syntax's names
+/// (kompoz-trash's `recycle_info::parse`, which nothing exports, isn't what a bare `parse(…)` calls). A type's
+/// members stay: a value of a type nothing names (a future a public function gives, `AwaitPointerEvent`) has them.
+fn unexported(
+    exports: &crate::reachable::Exports,
+    krate: &str,
+    module: &[String],
+    public: bool,
+    items: &[Item],
+    out: &mut BTreeSet<(String, String, String)>,
+) {
+    for item in items {
+        let ident = match item {
+            Item::Struct(i) => &i.ident,
+            Item::Enum(i) => &i.ident,
+            Item::Trait(i) => &i.ident,
+            Item::Type(i) => &i.ident,
+            Item::Union(i) => &i.ident,
+            Item::Fn(i) => &i.sig.ident,
+            Item::Const(i) => &i.ident,
+            Item::Static(i) => &i.ident,
+            Item::Mod(m) => {
+                if let Some((_, inner)) = &m.content {
+                    let mut path = module.to_vec();
+                    path.push(unraw(&m.ident));
+                    unexported(exports, krate, &path, public && is_pub(&m.vis), inner, out);
+                }
+                continue;
+            }
+            _ => continue,
+        };
+        // (a public module's items are what their own visibility says; `collect` reads only the `pub` ones)
+        let name = unraw(ident);
+        if !public && !exports.exported(module, &name) {
+            out.insert((krate.to_string(), module.join("::"), name));
+        }
+    }
+}
 
 /// Expands, in place, the invocations of a file's own `macro_rules!` that make items from types' names: a macro of
 /// one arm taking `$name:ident`s and `$flag:literal`s, comma-separated (`transforms!(DrawScope);`, the transforms of
@@ -2424,6 +2481,24 @@ fn is_pub(v: &Visibility) -> bool {
     matches!(v, Visibility::Public(_))
 }
 
+/// (stage 21) The types nothing exports, (crate, Rust's name): of [`Scan::unexported`], those no type of the crate
+/// of the name that a path reaches is.
+fn unnamed_types(scan: &Scan) -> BTreeSet<(String, String)> {
+    let named: BTreeSet<(&str, &str)> =
+        scan.bare_types.union(&scan.renamed_types).map(|(name, krate, _)| (krate.as_str(), name.as_str())).collect();
+    scan.unexported
+        .iter()
+        .filter(|(krate, _, name)| !named.contains(&(krate.as_str(), name.as_str())))
+        .map(|(krate, _, name)| (krate.clone(), name.clone()))
+        .collect()
+}
+
+/// (stage 21) Whether the item `ident` of the module of `cx` is one a path from outside its crate doesn't reach
+/// ([`Scan::unexported`]): no name of the API.
+fn unnamed(cx: &Cx, ident: &syn::Ident, scan: &Scan) -> bool {
+    scan.unexported.contains(&(cx.krate.to_string(), cx.module.to_string(), unraw(ident)))
+}
+
 fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
     let twins = async_twins(items.iter().filter_map(|i| match i {
         Item::Fn(f) => Some((f.attrs.as_slice(), &f.sig)),
@@ -2431,13 +2506,13 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
     }));
     for item in items {
         match item {
-            Item::Fn(f) if is_pub(&f.vis) && !hidden(&f.attrs) => {
+            Item::Fn(f) if is_pub(&f.vis) && !hidden(&f.attrs) && !unnamed(cx, &f.sig.ident, scan) => {
                 let mut it = function(cx, &f.attrs, &f.sig, "", "", scan);
                 mark_twins(&mut it, &f.sig, &twins, scan);
                 note_docs(scan, &f.attrs, &it);
                 scan.items.extend(it);
             }
-            Item::Const(c) if is_pub(&c.vis) && !hidden(&c.attrs) => {
+            Item::Const(c) if is_pub(&c.vis) && !hidden(&c.attrs) && !unnamed(cx, &c.ident, scan) => {
                 let it = value(cx, &c.ident, &c.ty, "Value", "");
                 note_docs(scan, &c.attrs, std::slice::from_ref(&it));
                 scan.items.push(it);
@@ -2449,12 +2524,12 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                     scan.items.push(it);
                 }
             }
-            Item::Static(s) if is_pub(&s.vis) && !hidden(&s.attrs) => {
+            Item::Static(s) if is_pub(&s.vis) && !hidden(&s.attrs) && !unnamed(cx, &s.ident, scan) => {
                 let it = value(cx, &s.ident, &s.ty, "Value", "");
                 note_docs(scan, &s.attrs, std::slice::from_ref(&it));
                 scan.items.push(it);
             }
-            Item::Enum(e) if is_pub(&e.vis) && !hidden(&e.attrs) => {
+            Item::Enum(e) if is_pub(&e.vis) && !hidden(&e.attrs) && !unnamed(cx, &e.ident, scan) => {
                 declare(cx, &e.attrs, &e.ident, scan);
                 let owner = e.ident.to_string();
                 // (WP7: carousel) an enum's doc line names it as Kotlin does too (`Path.Direction`), as a struct's
@@ -2520,7 +2595,7 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                 }
                 properties(cx, s, scan)
             }
-            Item::Trait(t) if is_pub(&t.vis) && !hidden(&t.attrs) => {
+            Item::Trait(t) if is_pub(&t.vis) && !hidden(&t.attrs) && !unnamed(cx, &t.ident, scan) => {
                 declare(cx, &t.attrs, &t.ident, scan);
                 let via = t.ident.to_string();
                 // (an abstract or open class of the API, Kotlin's base of a user's class: its trait's required
@@ -2752,6 +2827,10 @@ fn default_constructors(items: &mut [KItem], types: &BTreeSet<(String, String, S
 /// (stage 16 KN) A public type of the crate, by Kotlin's name, in [`Scan::declared`]; the kt shims' types
 /// (`kompoz_runtime::kt`: Kotlin's, Java's and Android's own classes) aren't KompozR's package's.
 fn declare(cx: &Cx, attrs: &[Attribute], ident: &syn::Ident, scan: &mut Scan) {
+    // ((stage 21) one nothing exports has no name: a value of it has its members)
+    if unnamed(cx, ident, scan) {
+        return;
+    }
     let text = doc_text(attrs);
     if !text.trim().is_empty() {
         scan.type_docs.entry((cx.krate.to_string(), cx.module.to_string(), unraw(ident))).or_insert(text);
@@ -3894,12 +3973,18 @@ fn package_names(
     items: &[KItem],
     declared: &BTreeSet<(String, String)>,
     types: &BTreeSet<(String, String, String)>,
+    unnamed: &BTreeSet<(String, String)>,
     root: &Path,
 ) -> Result<BTreeSet<(String, String)>, String> {
     let mut names: BTreeSet<(String, String)> = declared.clone();
     for it in items {
         let delegate = it.krate == "kompoz_runtime" && matches!(it.kotlin.as_str(), "getValue" | "setValue");
         if kt_shim(&it.krate, &it.module) && !delegate {
+            continue;
+        }
+        // ((stage 21) a member of a type nothing exports, which a value of it has (`AwaitPointerEvent`'s), names
+        // nothing: neither the type nor an extension)
+        if !it.owner.is_empty() && unnamed.contains(&(it.krate.clone(), it.owner.clone())) {
             continue;
         }
         // (a method may be Kotlin's extension, imported by its name: `padding`, NavGraphBuilder's `kompozable`; a
@@ -4341,6 +4426,54 @@ mod tests {
         assert_eq!(build.ret, "Parameters");
         assert_eq!(simple_args("A, B, false".parse().unwrap()).map(|a| a.len()), Some(3));
         assert!(simple_args("A::B".parse().unwrap()).is_none());
+    }
+
+    #[test]
+    fn a_private_modules_items_nothing_re_exports_are_no_names_of_the_api() {
+        // (stage 21: kompoz-trash's private `mod recycle_info;` had a `pub fn parse`, which a bare `parse(…)` of
+        // Kotlin then called instead of kompoz-markdown's `parser::parse`, the one a path reaches)
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let trash: syn::File = syn::parse_str(
+            "mod recycle_info {
+                 pub fn parse(bytes: &[u8]) -> Option<RecycleInfo> { None }
+                 pub struct RecycleInfo { pub size: u64 }
+                 impl RecycleInfo { pub fn name(&self) -> &str { \"\" } }
+             }
+             mod model { pub struct TrashItem; impl TrashItem { pub fn restore(&self) {} } }
+             pub use model::TrashItem;
+             #[cfg(test)]
+             mod tests { use super::*; pub fn helper() {} }",
+        )
+        .unwrap();
+        let markdown: syn::File =
+            syn::parse_str("pub mod parser { pub fn parse(text: &str) -> Vec<String> { vec![] } }").unwrap();
+        let mut scan = Scan::default();
+        for (krate, file) in [("trash", &trash), ("markdown", &markdown)] {
+            let mut exports = crate::reachable::Exports::default();
+            exports.add_file(&[], true, &file.items);
+            unexported(&exports, krate, &[], true, &file.items, &mut scan.unexported);
+            scan.krate = krate.to_string();
+            prescan(&file.items, &mut scan);
+            collect(&file.items, &Cx { krate, module: "", public: true }, &mut scan);
+        }
+        let parses: Vec<_> =
+            scan.items.iter().filter(|i| i.kotlin == "parse").map(|i| (i.krate.as_str(), i.module.as_str())).collect();
+        assert_eq!(parses, [("markdown", "parser")]);
+        assert!(!scan.items.iter().any(|i| i.kotlin == "helper"));
+        // (a type nothing exports has its members, which a value of it has, but no name, nor do they)
+        assert!(scan.items.iter().any(|i| i.owner == "RecycleInfo" && i.kotlin == "name"));
+        let unnamed = unnamed_types(&scan);
+        assert!(unnamed.contains(&("trash".to_string(), "RecycleInfo".to_string())));
+        assert!(!unnamed.iter().any(|(_, name)| name == "TrashItem"));
+        let names = package_names(&scan.items, &scan.declared, &scan.type_crates, &unnamed, root).unwrap();
+        let has = |name: &str, krate: &str| names.contains(&(name.to_string(), krate.to_string()));
+        assert!(has("parse", "markdown"));
+        assert!(!has("parse", "trash"));
+        assert!(!has("RecycleInfo", "trash"));
+        assert!(!has("name", "trash"));
+        // (a private module's type its root re-exports is the API, its members too)
+        assert!(has("TrashItem", "trash"));
+        assert!(has("restore", "trash"));
     }
 
     #[test]

@@ -292,8 +292,6 @@ doc	channel	ByteReadChannel	discard	Up to `max` bytes read and dropped (Ktor's `
 doc	channel	ByteReadChannel	empty	An empty one, closed (Ktor's `ByteReadChannel.Empty`).
 doc	headers	Headers	empty	None.
 doc	headers	Parameters	empty	None.
-doc	base64		encode	`bytes` in Base64 (Ktor's `encodeBase64()`).
-param	bytes	in Base64 (Ktor's `encodeBase64()`)
 doc	plugins::cookies::cookie		encode_cookie_value	`value` written as `encoding` says (Ktor's `encodeCookieValue`).
 doc	content	TypedBody	encode_json	Its JSON text, written by `json`.
 doc	url		encode_url_parameter	`text` encoded as a URL's parameter (Ktor's `encodeURLParameter`): letters, digits and `-._~` kept, a space a `+` where `spaceToPlus` says so, every other byte of its UTF-8 `%XX`.
