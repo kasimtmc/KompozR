@@ -2,6 +2,8 @@
 //! workers before its host is made): one of them is the UI thread all the same, the others read under the lock — none
 //! reads a global snapshot's view another frees. (Every thread counted as the UI thread once: a read crashed on a view
 //! freed meanwhile, now and then.) And a second thread made the UI thread: ignored, said, a panic in debug builds.
+//! And a thread's apply whose writes another thread's `send_apply_notifications` took returns only once their
+//! observers know them.
 
 use kompoz_runtime::*;
 use std::sync::Arc;
@@ -70,4 +72,35 @@ fn a_second_ui_thread_is_refused_and_said() {
     })
     .join()
     .unwrap();
+}
+
+#[test]
+fn writes_another_thread_took_are_told_before_this_threads_apply_returns() {
+    // (Stage 18's flakes of kompoz-material3's parallel lib tests: a parallel test's frame took this thread's global
+    // write and told the observers after the lock was let go, so this thread's frame went on without it and composed
+    // it late.) Another thread takes the write and is slow telling it: this thread's apply, called meanwhile, returns
+    // only after the observers know it. (The other thread's sleep only makes a missing wait certain to show: with the
+    // wait, this passes however the threads run.)
+    let state = mutable_state_of(0);
+    let key = state.key();
+    let this = std::thread::current().id();
+    let (taken, told) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+    let (ta, to) = (taken.clone(), told.clone());
+    let _observer = Snapshot::register_apply_observer(move |keys| {
+        if keys.contains(&key) && std::thread::current().id() != this {
+            ta.store(true, Ordering::Release);
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            to.store(true, Ordering::Release);
+        }
+    });
+    state.set(1);
+    let taker = std::thread::spawn(Snapshot::send_apply_notifications);
+    let start = std::time::Instant::now();
+    while !taken.load(Ordering::Acquire) {
+        assert!(start.elapsed().as_secs() < 20, "the other thread never took the write");
+        std::thread::yield_now();
+    }
+    Snapshot::send_apply_notifications();
+    assert!(told.load(Ordering::Acquire), "this thread's apply returned before its write was told");
+    taker.join().unwrap();
 }
