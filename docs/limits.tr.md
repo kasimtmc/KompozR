@@ -1682,15 +1682,26 @@ Android telefon).
   (`#[derive(Serializable)]`, `Json.encodeToString(value)`, `Json.decodeFromString<T>(text)`:
   [türlü JSON başvurusu](reference/tr/json-serialization.md)). Olmayanlar: `SerializersModule` (bağlamsal
   serileştiriciler, açık çok biçimlilik: çok biçimlilik mühürlü bir enum'dur, varsayılanı `#[default_deserializer]`),
-  `JsonTransformingSerializer`, `JsonContentPolymorphicSerializer`, JSON'dan başka biçimler, demetler. Kotlin
-  sözdiziminin `@Serializable` sınıfları savedstate'indir (`Saveable`): onlardan birinin `Json.encodeToString(value)`'ı
-  türlü yola çevrilmez. `Json { … }` içinde `prettyPrint`, `prettyPrintIndent`, `allowSpecialFloatingPointValues`,
+  `JsonTransformingSerializer`, `JsonContentPolymorphicSerializer`, JSON'dan başka biçimler, demetler. `Json { … }`
+  içinde `prettyPrint`, `prettyPrintIndent`, `allowSpecialFloatingPointValues`,
   `encodeDefaults`, `explicitNulls`, `ignoreUnknownKeys`, `classDiscriminator`, `coerceInputValues`,
   `useAlternativeNames` ve `decodeEnumsCaseInsensitive` var; `isLenient`, `allowComments`, `allowTrailingComma`,
   `allowStructuredMapKeys`, `useArrayPolymorphism`, `classDiscriminatorMode` ve adlandırma stratejileri (yerine bir
   türün `#[serial_names]`'i) yok; `JsonUnquotedLiteral` ve akışların `decodeFromStream` / `encodeToStream`'i de yok.
-- Bir `@Serializable` değerin kayan noktalı sayısı serde_json'ın yazdığı gibi yazılır (`1e+16`, `0.1`), bir
-  `Double`'dan yapılan öğeninki Kotlin'in yazdığı gibi (`1.0E16`); bir `NaN` reddedilir (serde_json `null` yazar).
+- Kotlin sözdiziminin `@Serializable` sınıfları türlü JSON'undur (kılavuzun 14. bölümü), ama şunlardan biri olanlar
+  değil: gövdesinde destek alanı olan bir özellik (kotlinx onu yazar; `@Transient` olanı sorun değil), durum tutan bir
+  taban sınıf (`sealed class Msg(val id: Int)`, bir `init` bloğu), tür parametreleri (`Page<T>`), kendi
+  serileştiricisi olan (`@Serializable(with = …)`) ya da `@Contextual` bir özellik; açık ya da soyut bir sınıf da değil
+  (açık çok biçimlilik bir `SerializersModule` ister, kompoz-json'da yok: `Json { serializersModule = … }` içinde bir
+  modül, alt sınıfların serileştiricileri seri adlarıyla ve Rust türleriyle, ve bir Kotlin arayüzünün ya da açık
+  sınıfının paylaşılan nesnesinin sınıfını orada arayan bir `Serializable`), kendisi de sealed olan bir sealed sınıf
+  durumu da değil. `X.serializer()` savedstate'in `Saver`'ıdır: `Json.encodeToString(X.serializer(), x)` ve
+  `ListSerializer(…)` türlü yol değildir (somutlaştırılmış `Json.encodeToString(x)` öyledir). Varsayılan bir değer
+  yapıcının öteki parametreleri olmadan okunur (`val b: Int = a * 2` derlenmez).
+- Bir Rust türünün kayan noktalı sayısı serde_json'ın yazdığı gibi yazılır (`1e+16`, `0.1`), bir Kotlin sözdizimi
+  sınıfınınki (`#[kotlin_floats]`) ve bir `Double`'dan yapılan öğeninki Kotlin'in yazdığı gibi (`1.0E16`); olduğu gibi
+  kodlanan bir sayı listesi (`Json.encodeToString(listOf(1e16))`) serde_json'ın metnidir. Bir `NaN` reddedilir
+  (serde_json `null` yazar).
 - Okuma her zaman katı RFC 8259'dur. Bir belge 512 düzey iç içe dizi ve nesne içerebilir; daha derini reddedilir (bir
   `SerializationException`), kotlinx ise yığın bitene kadar sürer. Bir nesnede iki kez geçen bir anahtar ilk yerini
   ve son değerini korur, kotlinx'in eşlemi gibi.

@@ -41,7 +41,9 @@ impl Gen<'_, '_> {
         let _locals = self.enter_locals_of(&d.info.rust);
         let serializable = self.serializable_class(d);
         let parcelable = self.parcelable_class(d);
-        let serializable = quote!(#serializable #parcelable);
+        // ((stage 20) kompoz-json's typed JSON of it, where kotlinx writes it)
+        let json = self.json_impl(d);
+        let serializable = quote!(#serializable #parcelable #json);
         // ((stage 16 K3) a local class's captures: their struct, `captures`)
         let env = self.env_struct(&d.info.rust, self.span(class_loc(&d.ast)));
         let serializable = quote!(#env #serializable);

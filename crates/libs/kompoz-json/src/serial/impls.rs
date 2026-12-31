@@ -1,12 +1,13 @@
 //! The serializers kotlinx has built in (`Int.serializer()`, `String.serializer()`, `ListSerializer`, `MapSerializer`,
 //! the elements' …) as Rust's types have them: the numbers (an integer as written; a float as its shortest text),
-//! `bool`, `char`, `String`, `Option` (nullable: `None` is `null`), the boxes, the lists and sets (arrays), the maps
-//! (objects: a key is a primitive's text), the elements (as they are), and as their text the paths and socket
-//! addresses (as serde writes them).
+//! `bool`, `char`, `String`, `Option` (nullable: `None` is `null`), the boxes, the lists and sets (arrays; the Kotlin
+//! syntax's `KtSet` and mutable collections too), the maps (objects: a key is a primitive's text; `KtMap` too), the
+//! elements (as they are), and as their text the paths and socket addresses (as serde writes them).
 
 use super::{JsonDecoder, JsonEncoder, Serializable, SerializationException, literal};
 use crate::element::{JsonArray, JsonElement, JsonObject, JsonPrimitive, Members};
 use crate::number;
+use kompoz_runtime::kt::{KtMap, KtSet, MutableList, MutableMap, MutableSet};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher, Hash};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4, SocketAddrV6};
@@ -298,6 +299,74 @@ impl<K: Serializable + Ord, V: Serializable> Serializable for BTreeMap<K, V> {
         decoder: &mut JsonDecoder<'_>,
         element: &JsonElement,
     ) -> Result<BTreeMap<K, V>, SerializationException> {
+        Ok(decode_entries(decoder, element)?.into_iter().collect())
+    }
+}
+
+// ---- the Kotlin syntax's collections (kompoz-runtime's) ----
+
+/// Kotlin's `Set` (`setOf`): an array, its elements in their order.
+impl<T: Serializable + PartialEq> Serializable for KtSet<T> {
+    fn serialize(&self, encoder: &mut JsonEncoder<'_>) -> Result<JsonElement, SerializationException> {
+        encode_items(encoder, self)
+    }
+    fn deserialize(decoder: &mut JsonDecoder<'_>, element: &JsonElement) -> Result<KtSet<T>, SerializationException> {
+        Ok(decode_items(decoder, element, "a set")?.into_iter().collect())
+    }
+}
+
+/// Kotlin's `Map` (`mapOf`): an object, its entries in their order.
+impl<K: Serializable + PartialEq, V: Serializable> Serializable for KtMap<K, V> {
+    fn serialize(&self, encoder: &mut JsonEncoder<'_>) -> Result<JsonElement, SerializationException> {
+        encode_entries(encoder, self.as_slice().iter().map(|(k, v)| (k, v)))
+    }
+    fn deserialize(
+        decoder: &mut JsonDecoder<'_>,
+        element: &JsonElement,
+    ) -> Result<KtMap<K, V>, SerializationException> {
+        Ok(decode_entries(decoder, element)?.into_iter().collect())
+    }
+}
+
+/// Kotlin's `MutableList` (`mutableListOf`): an array; read back as a list of its own.
+impl<T: Serializable + Clone + 'static> Serializable for MutableList<T> {
+    fn serialize(&self, encoder: &mut JsonEncoder<'_>) -> Result<JsonElement, SerializationException> {
+        encode_items(encoder, &self.to_vec())
+    }
+    fn deserialize(
+        decoder: &mut JsonDecoder<'_>,
+        element: &JsonElement,
+    ) -> Result<MutableList<T>, SerializationException> {
+        Ok(decode_items(decoder, element, "a list")?.into())
+    }
+}
+
+/// Kotlin's `MutableSet` (`mutableSetOf`): an array, its elements in their order.
+impl<T: Serializable + PartialEq + Clone + 'static> Serializable for MutableSet<T> {
+    fn serialize(&self, encoder: &mut JsonEncoder<'_>) -> Result<JsonElement, SerializationException> {
+        let items: Vec<T> = self.into_iter().collect();
+        encode_items(encoder, &items)
+    }
+    fn deserialize(
+        decoder: &mut JsonDecoder<'_>,
+        element: &JsonElement,
+    ) -> Result<MutableSet<T>, SerializationException> {
+        Ok(decode_items(decoder, element, "a set")?.into_iter().collect())
+    }
+}
+
+/// Kotlin's `MutableMap` (`mutableMapOf`): an object, its entries in their order.
+impl<K: Serializable + PartialEq + Clone + 'static, V: Serializable + Clone + 'static> Serializable
+    for MutableMap<K, V>
+{
+    fn serialize(&self, encoder: &mut JsonEncoder<'_>) -> Result<JsonElement, SerializationException> {
+        let entries: Vec<(K, V)> = self.into_iter().collect();
+        encode_entries(encoder, entries.iter().map(|(k, v)| (k, v)))
+    }
+    fn deserialize(
+        decoder: &mut JsonDecoder<'_>,
+        element: &JsonElement,
+    ) -> Result<MutableMap<K, V>, SerializationException> {
         Ok(decode_entries(decoder, element)?.into_iter().collect())
     }
 }

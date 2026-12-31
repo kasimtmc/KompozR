@@ -279,14 +279,30 @@ pub use kompoz_datastore as datastore;
 // (JSON: kotlinx.serialization.json's elements)
 #[cfg(feature = "json")]
 pub use kompoz_json as json;
-/// (stage 20 K1) What the Kotlin syntax's `@Serializable` data class derives for the typed JSON: kompoz-json's
-/// `Serializable` with the `json` feature, nothing without it.
+/// (stage 20 K1) What the Kotlin syntax's enum classes and `@Serializable` sealed classes derive for the typed JSON:
+/// kompoz-json's `Serializable` with the `json` feature, nothing without it.
 #[cfg(feature = "json")]
 #[doc(hidden)]
 pub use kompoz_json::Serializable as __KotlinSerializable;
 #[cfg(not(feature = "json"))]
 #[doc(hidden)]
 pub use kompoz_macros::NoSerializable as __KotlinSerializable;
+/// (stage 20) What the Kotlin syntax writes of a `@Serializable` class for the typed JSON (its `Serializable`, the
+/// hidden class of what kotlinx writes): the items given with the `json` feature, nothing without it.
+#[cfg(feature = "json")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kotlin_json {
+    ($($item:item)*) => {
+        $($item)*
+    };
+}
+#[cfg(not(feature = "json"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kotlin_json {
+    ($($item:item)*) => {};
+}
 #[cfg(not(feature = "navigation"))]
 #[doc(hidden)]
 pub use kompoz_macros::{NoRoute as __KotlinRoute, NoRoute as __KotlinRouteValue};

@@ -5,6 +5,32 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The Kotlin syntax's `@Serializable` classes on kompoz-json's typed JSON (stage 20, updater serial)
+
+- A `@Serializable` data class, plain final class or value class, an `object` or `data object`, a sealed class or
+  interface, and every enum class are kompoz-json's `Serializable`, written as kotlinx writes them: `Json.encodeToString
+  (value)`, `Json.decodeFromString<T>(text)`, `Json { … }`'s settings and Ktor's `body<T>()` give kotlinx's text byte
+  for byte (each property under its Kotlin name or `@SerialName`, defaults left out unless `encodeDefaults` or
+  `@EncodeDefault`, `@Transient` not written, `@JsonNames`, `@JsonIgnoreUnknownKeys`, a sealed case's discriminator
+  its `@SerialName` or qualified name, `@JsonClassDiscriminator`, floats as Kotlin writes them), and a value read back
+  is made by its constructor. A class is written through a hidden class of its constructor's properties in the
+  umbrella crate's `__kotlin_json!` (nothing without `json`); an enum and a sealed class derive it on their enum.
+  The data classes' derive of K1 (fields' attributes on the struct itself) is gone. `Saveable` stays what
+  `rememberSaveable` and the typed routes take; a `@Transient` property isn't saved either
+  (`#[saveable(skip, default = …)]` reads it as its default). A data class whose properties a route's argument can't
+  be (a map, a set, an enum class, a class of the crate's, a `var`, a base class's part) is `Saveable` without a typed
+  route, as a plain class with a default value is a route's value only; a sealed interface is `Saveable` as a sealed
+  class is, a plain class is read back through its constructor with every property given, and kompoz-runtime's
+  `KtSet` and `KtMap` are `Saveable` (in their order).
+- kompoz-json: `#[kotlin_floats]` on a type writes its value's floats as Kotlin does (`1.0E16`); Kotlin's `KtSet`,
+  `KtMap`, `MutableList`, `MutableSet` and `MutableMap` are `Serializable` (in their order).
+- `Json.decodeFromString<User>(text)` is kompoz-json's method, no longer typed as kompoz-webview's function of that
+  name.
+- Tested with a Kotlin file compiled and run (`kotlin_serializable`), each text the one kotlinx.serialization-json
+  1.11.0 writes for the same file on the JVM, and a golden (`serializable.file`). The limits keep what isn't there:
+  `SerializersModule` (open polymorphism, contextual serializers), a body's stored properties, a base class with
+  state, generic classes, `X.serializer()` as a JSON serializer.
+
 ### Small fixes from the 0.6.0 docs sweep and CI (stage 20, updater)
 
 - A library's or a tool's manifest without `core` is told to declare the core it works with as the current core's

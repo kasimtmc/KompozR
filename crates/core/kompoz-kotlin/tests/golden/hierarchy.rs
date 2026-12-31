@@ -2199,7 +2199,10 @@ impl<T: ::core::clone::Clone + 'static> ::std::vec::Vec<T> {
     :: core :: cmp :: PartialOrd,
     :: core :: cmp :: Ord,
     :: core :: fmt :: Debug,
+    :: kompoz :: __KotlinSerializable,
 )]
+#[serial_name("Calc")]
+#[allow(non_camel_case_types)]
 pub enum Calc {
     PLUS,
     TIMES,

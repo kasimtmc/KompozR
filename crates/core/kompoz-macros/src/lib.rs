@@ -303,7 +303,8 @@ pub fn saveable(item: TokenStream) -> TokenStream {
         json_class_discriminator,
         json_ignore_unknown_keys,
         default_deserializer,
-        sealed
+        sealed,
+        kotlin_floats
     )
 )]
 pub fn derive_serializable(item: TokenStream) -> TokenStream {
@@ -326,7 +327,8 @@ pub fn derive_serializable(item: TokenStream) -> TokenStream {
         json_class_discriminator,
         json_ignore_unknown_keys,
         default_deserializer,
-        sealed
+        sealed,
+        kotlin_floats
     )
 )]
 pub fn no_serializable(_item: TokenStream) -> TokenStream {

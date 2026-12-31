@@ -65,9 +65,14 @@ impl Gen<'_, '_> {
         let mut variants = Vec::new();
         let mut names = Vec::new();
         let mut parse = Vec::new();
+        // ((stage 20) kompoz-json's typed JSON: every enum class's, an entry its name or `@SerialName`)
+        let (json, mut json_entries) = self.json_enum_attrs(d, span).unwrap_or_default();
+        let mut declared = Vec::new();
         for e in &c.enum_entries {
             let v = self.name_ident(&e.name.name, e.name.loc);
             let text = &e.name.name;
+            let named = json_entries.remove(&e.name.name);
+            declared.push(quote!(#named #v));
             variants.push(quote!(#v));
             names.push(quote_spanned!(span=> #name::#v => #text));
             parse.push(quote_spanned!(span=> #text => #name::#v));
@@ -378,7 +383,10 @@ impl Gen<'_, '_> {
         quote_spanned! {span=>
             #allow
             #[derive(::core::clone::Clone, ::core::marker::Copy, ::core::cmp::PartialEq, ::core::cmp::Eq, ::core::hash::Hash, ::core::cmp::PartialOrd, ::core::cmp::Ord, ::core::fmt::Debug)]
-            #vis enum #name { #(#variants),* }
+            #json
+            // ((stage 20) its entries named as Kotlin's, `ON_HOLD`)
+            #[allow(non_camel_case_types)]
+            #vis enum #name { #(#declared),* }
 
             #allow
             impl #name {

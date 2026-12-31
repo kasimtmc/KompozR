@@ -337,6 +337,15 @@ impl Gen<'_, '_> {
             ExprKind::Member { name, .. } => name.name.as_str(),
             _ => "",
         };
+        // ((stage 20) a method's own type argument, `Json.decodeFromString<User>(text)`: its turbofish types the call —
+        // a function of that name elsewhere, kompoz-webview's `decodeFromString<T>(json)`, isn't it)
+        if matches!(callee.kind, ExprKind::Member { .. })
+            && crate::index::lookup(name)
+                .iter()
+                .any(|i| i.kind == crate::index::Kind::Method && i.has(crate::index::flags::TURBOFISH))
+        {
+            return out;
+        }
         let args: Vec<TokenStream> = type_args
             .iter()
             .map(|a| match a {

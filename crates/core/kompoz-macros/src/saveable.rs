@@ -10,7 +10,7 @@
 //! - `#[saveable(object = expr)]` on a struct without fields (the Kotlin syntax's `object`): read back as `expr`'s
 //!   value (its one object, as Kotlin's reference to it is — made by its first reference);
 //! - `#[saveable(default)]` on a field: missing (or unreadable) when read back, it is `Default::default()` (Kotlin's
-//!   property with a default value; `#[saveable(default = expr)]`: that value, the Kotlin syntax's data classes'); `#[saveable(skip)]`: not written, read back as `Default::default()` (Kotlin's
+//!   property with a default value; `#[saveable(default = expr)]`: that value, the Kotlin syntax's data classes'); `#[saveable(skip)]`: not written, read back as `Default::default()` (`#[saveable(skip, default = expr)]`: as `expr`; Kotlin's
 //!   `@Transient`).
 //!
 //! Each field's type is `Saveable` (numbers, strings, bools, vectors, options, states, other derived types); a
@@ -79,8 +79,12 @@ fn fields_code(rt: &Ts, fields: &Fields, access: impl Fn(&Member) -> Ts, as_map:
         });
         let value = access(&member);
         let read = if as_map { quote!(__kz_map.get(#key)) } else { quote!(__kz_list.get(#i)) };
+        // (a skipped field: its default value, `default = …`'s where it has one — Kotlin's `@Transient val x = 7`)
         let restored = if o.skip {
-            quote!(::core::default::Default::default())
+            match &o.default_value {
+                Some(value) => quote!(#value),
+                None => quote!(::core::default::Default::default()),
+            }
         } else if let Some(value) = &o.default_value {
             quote!(#read.and_then(|v| <#ty as #rt::Saveable>::restore(v)).unwrap_or_else(|| #value))
         } else if o.default {

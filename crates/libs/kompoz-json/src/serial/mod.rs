@@ -131,6 +131,9 @@ impl std::error::Error for SerializationException {}
 /// Kotlin: `kotlinx.serialization.json.JsonEncoder`
 pub struct JsonEncoder<'a> {
     json: &'a Json,
+    /// Whether a float is written as Kotlin writes it (`1.0E16`): inside a value of a type of the Kotlin syntax's
+    /// (`#[kotlin_floats]`), as kotlinx on the JVM writes its numbers.
+    kotlin_floats: bool,
 }
 
 impl<'a> JsonEncoder<'a> {
@@ -144,19 +147,33 @@ impl<'a> JsonEncoder<'a> {
         value.serialize(self)
     }
 
-    /// A `Double`'s element: its shortest text (`1.0`, `1e20`); `NaN` and the infinities where the format allows them
+    /// A `Double`'s element: its shortest text (`1.0`, `1e20`; inside a `#[kotlin_floats]` type's value as Kotlin
+    /// writes it, `1.0E20`); `NaN` and the infinities where the format allows them
     /// (`allowSpecialFloatingPointValues`), an error otherwise.
     ///
     /// Kotlin: `encodeDouble(value: Double)`
     pub fn encode_double(&mut self, value: f64) -> Result<JsonElement, SerializationException> {
-        if value.is_finite() { Ok(literal(float::f64_text(value))) } else { self.special(value.is_nan(), value < 0.0) }
+        if !value.is_finite() {
+            self.special(value.is_nan(), value < 0.0)
+        } else if self.kotlin_floats {
+            Ok(literal(kompoz_runtime::kt::KtToString::kt_to_string(&value)))
+        } else {
+            Ok(literal(float::f64_text(value)))
+        }
     }
 
-    /// A `Float`'s element: its own shortest text (`0.1`, not the `Double`'s `0.10000000149011612`).
+    /// A `Float`'s element: its own shortest text (`0.1`, not the `Double`'s `0.10000000149011612`; inside a
+    /// `#[kotlin_floats]` type's value as Kotlin writes it, `1.0E10`).
     ///
     /// Kotlin: `encodeFloat(value: Float)`
     pub fn encode_float(&mut self, value: f32) -> Result<JsonElement, SerializationException> {
-        if value.is_finite() { Ok(literal(float::f32_text(value))) } else { self.special(value.is_nan(), value < 0.0) }
+        if !value.is_finite() {
+            self.special(value.is_nan(), value < 0.0)
+        } else if self.kotlin_floats {
+            Ok(literal(kompoz_runtime::kt::KtToString::kt_to_string(&value)))
+        } else {
+            Ok(literal(float::f32_text(value)))
+        }
     }
 
     fn special(&self, nan: bool, negative: bool) -> Result<JsonElement, SerializationException> {
@@ -324,7 +341,9 @@ impl Json {
 
     /// [`encode_to_json_element`](Self::encode_to_json_element), what can't be written an error.
     pub fn try_encode_to_json_element<T: Serializable>(&self, value: &T) -> Result<JsonElement, JsonEncodingException> {
-        value.serialize(&mut JsonEncoder { json: self }).map_err(|e| JsonEncodingException(e.message))
+        value
+            .serialize(&mut JsonEncoder { json: self, kotlin_floats: false })
+            .map_err(|e| JsonEncodingException(e.message))
     }
 
     /// `string` read as JSON and as a `T` (kotlinx's `Json.decodeFromString<T>(string)`).
@@ -401,6 +420,15 @@ pub(crate) mod derive {
     pub enum EncodeDefault {
         Always,
         Never,
+    }
+
+    /// A `#[kotlin_floats]` type's value written by `f`: its floats as Kotlin writes them (`1.0E16`), the encoder's
+    /// way back after it.
+    pub fn kotlin_floats<'a, R>(encoder: &mut JsonEncoder<'a>, f: impl FnOnce(&mut JsonEncoder<'a>) -> R) -> R {
+        let was = std::mem::replace(&mut encoder.kotlin_floats, true);
+        let r = f(encoder);
+        encoder.kotlin_floats = was;
+        r
     }
 
     /// A string's element (an enum entry's name).

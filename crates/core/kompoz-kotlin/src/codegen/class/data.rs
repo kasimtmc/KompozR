@@ -23,24 +23,23 @@ impl Gen<'_, '_> {
         let allow = class_allow(span);
         let mut route = self.route_derive(&c.annotations, span);
         // ((stage 14 WPD) a property of its own serializer, `@Serializable(with = ProductSerializer::class) val
-        // product: Product`, or of a class of the crate's, `val name: Name` (a navigation key's: a deep link's
-        // arguments): saved, no typed route of it — a route's arguments are primitives, enums and lists of them)
-        let class_typed = |me: &Self, p: &Param| {
-            p.ty.as_ref()
-                .and_then(|t| t.simple_name())
-                .and_then(|n| me.user_class(&n).cloned())
-                .is_some_and(|u| u.shape != Shape::Enum)
-        };
-        if !route.is_empty()
-            && c.primary_constructor
-                .iter()
-                .flat_map(|p| &p.params)
-                .any(|p| custom_serializer(&p.param) || class_typed(self, &p.param))
+        // product: Product`, or of a type a route's argument can't be (a class of the crate's, `val name: Name` — a
+        // navigation key's: a deep link's arguments —, (stage 20) an enum class, a map, a set, a `var`): saved, no typed
+        // route of it — a route's arguments are numbers, `Boolean`, `Char`, `String`, `UUID`, lists of them, nullable ones)
+        let mut typed_route = !route.is_empty();
+        // ((stage 20) or of a base class: its part isn't a route's argument either)
+        let has_base = self.superclass(d).is_some();
+        if typed_route
+            && (has_base
+                || c.primary_constructor.iter().flat_map(|p| &p.params).any(|p| {
+                    custom_serializer(&p.param)
+                        || p.property == Some(Mutability::Var)
+                        || !p.param.ty.as_ref().is_some_and(|t| self.route_argument_type(t))
+                }))
         {
             route = quote_spanned!(span=> #[derive(#rt::Saveable)]);
+            typed_route = false;
         }
-        // ((stage 20 K1) kompoz-json's typed JSON too, where it writes the class)
-        let json = self.json_derive(c, span);
         let (g_decl, g_use, g_struct) = self.class_generics(d, span);
         let cx = MemberCx {
             owner: info.rust.clone(),
@@ -101,8 +100,20 @@ impl Gen<'_, '_> {
                     let nullable = cp.param.ty.as_ref().is_some_and(|t| t.nullable);
                     let v = self.value_want(d, expr::Want { some: nullable, ..Default::default() });
                     self.scopes = saved;
-                    // (kotlinx's too: a key the JSON lacks keeps the value, `processParams<T>`'s)
-                    quote_spanned!(pspan=> #[route(default = #v)] #[saveable(default = #v)])
+                    // ((stage 20) a `var`'s field is its cell)
+                    let v = if cp.property == Some(Mutability::Var) {
+                        quote_spanned!(pspan=> #kt::KtShared::new(#v))
+                    } else {
+                        v
+                    };
+                    // (kotlinx's too: a key the JSON lacks keeps the value, `processParams<T>`'s; (stage 20) a
+                    // `@Transient` one isn't saved, as kotlinx doesn't write it)
+                    let routed = if typed_route { quote_spanned!(pspan=> #[route(default = #v)]) } else { quote!() };
+                    if cp.param.annotations.iter().any(|a| a.name.last().name == "Transient") {
+                        quote_spanned!(pspan=> #routed #[saveable(skip, default = #v)])
+                    } else {
+                        quote_spanned!(pspan=> #routed #[saveable(default = #v)])
+                    }
                 }
                 _ => quote!(),
             };
@@ -112,23 +123,6 @@ impl Gen<'_, '_> {
                 quote_spanned!(pspan=> #route_default #[saveable(name = #kotlin_name)])
             } else {
                 route_default
-            };
-            // ((stage 20 K1) kompoz-json's of its default and its Kotlin name, the typed JSON's key)
-            let route_default = if json.is_empty() {
-                route_default
-            } else {
-                let default = cp.param.default.as_ref().map(|d| {
-                    let saved = std::mem::take(&mut self.scopes);
-                    self.scopes = vec![HashMap::new()];
-                    let nullable = cp.param.ty.as_ref().is_some_and(|t| t.nullable);
-                    let v = self.value_want(d, expr::Want { some: nullable, ..Default::default() });
-                    self.scopes = saved;
-                    quote_spanned!(pspan=> #[default_value(#v)])
-                });
-                let key = super::serial::serial_name(&cp.param.annotations)
-                    .or_else(|| (snake(kotlin_name) != *kotlin_name).then(|| kotlin_name.clone()))
-                    .map(|n| quote_spanned!(pspan=> #[serial_name(#n)]));
-                quote_spanned!(pspan=> #route_default #default #key)
             };
             route_attrs.push(route_default.clone());
             compared.push(i.clone());
@@ -171,9 +165,11 @@ impl Gen<'_, '_> {
         }
         // (its base class's part: shared by the copies, made anew by `copy()`)
         let mut own_fields = false;
-        if let Some((f, e)) = self.super_field(d, Place::Data, span) {
-            fields.push(f);
-            field_values.push(e);
+        if let Some((f, e)) = self.super_parts(d, Place::Data, span) {
+            // ((stage 20) not saved: made empty where the value is restored)
+            let skip = if route.is_empty() { quote!() } else { quote_spanned!(span=> #[saveable(skip, default = #e)]) };
+            fields.push(quote_spanned!(span=> #skip #f));
+            field_values.push(quote_spanned!(span=> __kz_super: #e));
             own_fields = true;
         }
         for (f, e) in self.delegate_fields(d, span) {
@@ -640,7 +636,6 @@ impl Gen<'_, '_> {
             #allow
             #[derive(::core::clone::Clone #derive_eq)]
             #route
-            #json
             #vis struct #name #g_struct { #(#fields),* }
 
             #serializer

@@ -10336,6 +10336,7 @@ catalog	kompozitionLocalOf	kompoz_runtime
 catalog	kompozitionLocalWithComputedDefaultOf	kompoz_runtime
 catalog	kotlinClass	kompoz_datastore
 catalog	kotlinClass	kompoz_http
+catalog	kotlinFloats	kompoz_json
 catalog	kotlinSimpleName	kompoz_lifecycle
 catalog	kotlinx	kompoz_json
 catalog	krKb	kompoz_video

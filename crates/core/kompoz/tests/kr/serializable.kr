@@ -1,0 +1,174 @@
+// (stage 20) kotlinx.serialization's `@Serializable` classes on kompoz-json's typed JSON: data classes (defaults,
+// nullable, `@SerialName`, `@Transient`, a `var`, lists, sets, maps, enums, other classes), enum classes, sealed
+// classes and interfaces (data classes, objects, `@JsonClassDiscriminator`), a plain class, objects, Kotlin's float
+// text, `Json { … }`'s settings, `catch (e: SerializationException)`. The file is Kotlin as kotlinc compiles it:
+// every text the tests expect is what kotlinx.serialization-json 1.11.0 wrote for it on the JVM.
+
+import kotlinx.serialization.*
+import kotlinx.serialization.json.*
+
+@Serializable
+enum class Status { ACTIVE, @SerialName("on_hold") ON_HOLD }
+
+@Serializable
+enum class Tier(val price: Int) { FREE(0), @SerialName("paid") PAID(5) }
+
+@Serializable
+data class User(
+    val id: Long,
+    val name: String,
+    @SerialName("e_mail") val email: String? = null,
+    val tags: List<String> = emptyList(),
+    val status: Status = Status.ACTIVE,
+    @Transient val cached: Int = 7,
+    var visits: Int = 0,
+    val ratio: Double = 0.5,
+    val scores: Map<String, Int> = emptyMap(),
+    val roles: Set<String> = emptySet(),
+)
+
+@Serializable
+sealed class Shape {
+    @Serializable
+    @SerialName("circle")
+    data class Circle(val radius: Double) : Shape()
+
+    @Serializable
+    data class Rect(val w: Int, val h: Int) : Shape()
+
+    @Serializable
+    data object Empty : Shape()
+}
+
+@Serializable
+sealed interface Event {
+    @Serializable
+    data class Click(val x: Int, val y: Int = 0) : Event
+
+    @Serializable
+    object Close : Event
+}
+
+@Serializable
+@JsonClassDiscriminator("kind")
+sealed class Command {
+    @Serializable
+    data class Go(val to: String) : Command()
+
+    @Serializable
+    data object Stop : Command()
+}
+
+@Serializable
+data class Drawing(val title: String, val shapes: List<Shape>, val last: Event? = null, val tier: Tier = Tier.FREE)
+
+@Serializable
+data class Wide(val big: Double, val small: Double, val f: Float, val n: Double?)
+
+@Serializable
+class Account(val owner: String, var balance: Long = 0) {
+    override fun toString(): String = "Account($owner, $balance)"
+}
+
+@Serializable
+data object Ping
+
+val lenient = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+val pretty = Json { prettyPrint = true }
+val quiet = Json { explicitNulls = false }
+val coercing = Json { coerceInputValues = true }
+
+fun users(): String {
+    val u = User(1, "Ada", tags = listOf("a", "b"), visits = 3, scores = mapOf("x" to 1, "y" to 2), roles = setOf("admin"))
+    val text = Json.encodeToString(u)
+    val back = Json.decodeFromString<User>(text)
+    val min = Json.decodeFromString<User>("""{"id":2,"name":"Bob"}""")
+    val other = User(3, "Cy", email = "c@x", status = Status.ON_HOLD, ratio = 2.0)
+    return listOf(
+        text,
+        (back == u).toString(),
+        back.visits.toString(),
+        min.toString(),
+        lenient.encodeToString(min),
+        quiet.encodeToString(min),
+        Json.encodeToString(other),
+        Json.encodeToString(listOf(min, other)),
+    ).joinToString("\n")
+}
+
+fun shapes(): String {
+    val d = Drawing("d", listOf(Shape.Circle(1.5), Shape.Rect(2, 3), Shape.Empty), Event.Click(4), Tier.PAID)
+    val text = Json.encodeToString(d)
+    val back = Json.decodeFromString<Drawing>(text)
+    val s: Shape = Shape.Rect(1, 2)
+    val read = Json.decodeFromString<Shape>("""{"type":"circle","radius":2.0}""")
+    val c: Command = Command.Go("home")
+    val stop: Command = Command.Stop
+    val e: Event = Event.Close
+    return listOf(
+        text,
+        (back == d).toString(),
+        Json.encodeToString(s),
+        read.toString(),
+        Json.encodeToString(c),
+        Json.encodeToString(stop),
+        Json.decodeFromString<Command>("""{"kind":"Command.Go","to":"x"}""").toString(),
+        Json.encodeToString(e),
+        lenient.encodeToString(Drawing("e", emptyList())),
+        pretty.encodeToString(Drawing("p", listOf(Shape.Empty), Event.Click(1, 2))),
+    ).joinToString("\n")
+}
+
+fun floats(): String {
+    val a = Wide(1e16, 0.00001, 0.1f, null)
+    val b = Wide(123456789.0, 0.001, 1e10f, 2.5)
+    val text = Json.encodeToString(a)
+    return listOf(
+        text,
+        Json.encodeToString(b),
+        (Json.decodeFromString<Wide>(text) == a).toString(),
+        Json.decodeFromString<Wide>("""{"big":1e2,"small":-0.0,"f":3,"n":null}""").toString(),
+    ).joinToString("\n")
+}
+
+fun others(): String {
+    val a = Account("Ada", 5)
+    val text = Json.encodeToString(a)
+    val back = Json.decodeFromString<Account>("""{"owner":"Bob"}""")
+    return listOf(
+        text,
+        Json.decodeFromString<Account>(text).toString(),
+        back.toString(),
+        Json.encodeToString(Account("Cy")),
+        Json.encodeToString(Ping),
+        Json.encodeToString(Status.ON_HOLD),
+        Json.decodeFromString<Tier>("\"paid\"").toString(),
+        Json.encodeToString(listOf(Tier.FREE, Tier.PAID)),
+    ).joinToString("\n")
+}
+
+fun failures(): String {
+    val unknown = """{"id":1,"name":"a","x":2}"""
+    val first = try {
+        Json.decodeFromString<User>(unknown).name
+    } catch (e: SerializationException) {
+        "unknown key"
+    }
+    val missing = try {
+        Json.decodeFromString<User>("""{"id":1}""").name
+    } catch (e: SerializationException) {
+        "missing name"
+    }
+    val subclass = try {
+        Json.decodeFromString<Shape>("""{"type":"star"}""").toString()
+    } catch (e: SerializationException) {
+        "no star"
+    }
+    return listOf(
+        first,
+        lenient.decodeFromString<User>(unknown).name,
+        missing,
+        coercing.decodeFromString<User>("""{"id":1,"name":"a","status":"gone","ratio":null}""").toString(),
+        subclass,
+    ).joinToString("\n")
+}

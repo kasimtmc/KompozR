@@ -31,7 +31,9 @@
 //! - `#[default_deserializer]` on a variant: what an unknown subclass (or a missing discriminator) or entry reads as
 //!   (kotlinx's `polymorphicDefaultDeserializer` of a module; serde's `#[serde(other)]`); unknown keys are skipped
 //!   in it;
-//! - `#[sealed]` on an enum of unit variants: a sealed class of objects (`{"type":"ack"}`), not an enum class.
+//! - `#[sealed]` on an enum of unit variants: a sealed class of objects (`{"type":"ack"}`), not an enum class;
+//! - `#[kotlin_floats]` on a type: the floats of its value written as Kotlin writes them (`1.0E16`, `1.0E-5`), as
+//!   kotlinx on the JVM does — what the Kotlin syntax's `@Serializable` classes derive.
 //!
 //! A field's type is `Serializable`; a generic parameter is bound by it; a field with a default is `PartialEq`.
 
@@ -172,6 +174,7 @@ struct Attrs {
     ignore_unknown_keys: bool,
     default_deserializer: bool,
     sealed: bool,
+    kotlin_floats: bool,
 }
 
 /// Where an attribute is: what it may be.
@@ -245,6 +248,10 @@ fn attrs(list: &[Attribute], place: Place) -> Result<Attrs> {
                 attr.meta.require_path_only()?;
                 a.sealed = true;
             }
+            "kotlin_floats" if matches!(place, Place::Struct | Place::Enum) => {
+                attr.meta.require_path_only()?;
+                a.kotlin_floats = true;
+            }
             "json_names"
             | "transient"
             | "default_value"
@@ -253,7 +260,8 @@ fn attrs(list: &[Attribute], place: Place) -> Result<Attrs> {
             | "json_class_discriminator"
             | "json_ignore_unknown_keys"
             | "default_deserializer"
-            | "sealed" => {
+            | "sealed"
+            | "kotlin_floats" => {
                 let place = match place {
                     Place::Struct => "a struct",
                     Place::Enum => "an enum",
@@ -396,6 +404,12 @@ pub(crate) fn derive(input: DeriveInput) -> Result<Ts> {
     }
     let (impl_g, ty_g, where_g) = generics.split_for_impl();
     let Body { serialize, deserialize, extra, .. } = body;
+    // (`#[kotlin_floats]`: its value's floats as Kotlin writes them, a Kotlin-syntax type's)
+    let serialize = if top.kotlin_floats {
+        quote!(#json::__private::kotlin_floats(__encoder, |__encoder| { #serialize }))
+    } else {
+        serialize
+    };
     Ok(quote! {
         #[automatically_derived]
         impl #impl_g #json::Serializable for #name #ty_g #where_g {

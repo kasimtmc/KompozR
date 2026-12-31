@@ -6,21 +6,15 @@
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[derive(
-    :: core :: clone :: Clone,
-    :: core :: cmp :: PartialEq,
-    :: kompoz :: __KotlinRoute,
-    :: kompoz :: runtime :: Saveable,
-    :: kompoz :: __KotlinSerializable,
+    :: core :: clone :: Clone, :: core :: cmp :: PartialEq, :: kompoz :: __KotlinRoute, :: kompoz :: runtime :: Saveable,
 )]
 pub struct Release {
     pub tag_name: ::std::string::String,
     # [route (default = :: std :: string :: String :: from (""))]
     # [saveable (default = :: std :: string :: String :: from (""))]
-    #[default_value(::std::string::String::from(""))]
     pub body: ::std::string::String,
     #[route(default = false)]
     #[saveable(default = false)]
-    #[default_value(false)]
     pub draft: bool,
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -137,6 +131,7 @@ impl ::core::fmt::Debug for Release {
         f.write_str(&::kompoz::runtime::kt::KtToString::kt_to_string(self))
     }
 }
+::kompoz::__kotlin_json! { # [doc (hidden)] # [allow (non_camel_case_types , dead_code)] # [derive (:: kompoz :: json :: Serializable)] # [serial_name ("golden.Release")] # [kotlin_floats] struct __KzReleaseJson { # [serial_name ("tag_name")] __kz_0 : :: std :: string :: String , # [serial_name ("body")] # [default_value (:: std :: string :: String :: from (""))] __kz_1 : :: std :: string :: String , # [serial_name ("draft")] # [default_value (false)] __kz_2 : bool } # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [allow (dead_code)] impl :: kompoz :: json :: Serializable for Release { const IS_NULLABLE : bool = < __KzReleaseJson as :: kompoz :: json :: Serializable > :: IS_NULLABLE ; fn serialize (& self , __kz_encoder : & mut :: kompoz :: json :: JsonEncoder < '_ > ,) -> :: core :: result :: Result < :: kompoz :: json :: JsonElement , :: kompoz :: json :: SerializationException > { :: kompoz :: json :: Serializable :: serialize (& __KzReleaseJson { __kz_0 : self . tag_name () , __kz_1 : self . body () , __kz_2 : self . draft () } , __kz_encoder) } # [allow (unused_variables)] fn deserialize (__kz_decoder : & mut :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement ,) -> :: core :: result :: Result < Self , :: kompoz :: json :: SerializationException > { let __kz_v = < __KzReleaseJson as :: kompoz :: json :: Serializable > :: deserialize (__kz_decoder , __kz_element) ? ; :: core :: result :: Result :: Ok (Release :: __kz_new (__kz_v . __kz_0 , __kz_v . __kz_1 , __kz_v . __kz_2)) } fn coerces (__kz_decoder : & :: kompoz :: json :: JsonDecoder < '_ > , __kz_element : & :: kompoz :: json :: JsonElement) -> bool { < __KzReleaseJson as :: kompoz :: json :: Serializable > :: coerces (__kz_decoder , __kz_element) } } }
 ::kompoz::runtime::kt::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static progress : :: kompoz :: runtime :: kt :: Ref < f32 > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (:: kompoz :: runtime :: kt :: Ref :: new (0_f32)) } ; }
 ::kompoz::runtime::kt::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static client : :: kompoz :: http :: HttpClient = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (:: kompoz :: http :: HttpClient :: new (| this | { this . set_expect_success (true) ; this . install (:: kompoz :: http :: plugins :: timeout :: HttpTimeout , | this1 | { this1 . set_request_timeout_millis (:: core :: option :: Option :: Some (30000)) ; this1 . set_connect_timeout_millis (:: core :: option :: Option :: Some (15000)) ; this1 . set_socket_timeout_millis (:: core :: option :: Option :: Some (20000)) ; }) ; this . install (:: kompoz :: http :: plugins :: content_negotiation :: ContentNegotiation , | this1 | { this1 . json (Json :: new (| this2 | { this2 . set_ignore_unknown_keys (true) ; })) ; }) ; this . install (:: kompoz :: http :: plugins :: user_agent :: UserAgent , | this1 | { this1 . set_agent (:: std :: string :: String :: from ("Raf/0.1.0")) ; }) ; this . default_request (move | this1 | { this1 . url ("https://api.github.com/") ; this1 . header (:: kompoz :: http :: HttpHeaders :: Accept , :: std :: string :: String :: from ("application/vnd.github+json")) ; }) ; })) } ; }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]

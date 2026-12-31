@@ -2578,10 +2578,12 @@ deref	KSerializerImpl	KtClassOf
 deref	KtList	KtIterable
 deref	KtListOfLists	KtIterable
 deref	KtListOfNullable	KtIterable
+deref	KtMap	Saveable
 deref	KtMapExt	KtMapLike
 deref	KtMutableDelegate	KtDelegate
 deref	KtMutableList	KtIterable
 deref	KtObject	KtClassOf
+deref	KtSet	Saveable
 deref	KtSetExt	KtIterable
 deref	KtShared	Saveable
 deref	KtStep	KtRangeBound

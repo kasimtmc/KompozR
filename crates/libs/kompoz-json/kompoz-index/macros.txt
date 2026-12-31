@@ -8,6 +8,11 @@
 * super HashMap - Serializable
 * super HashSet - Serializable
 * super JsonElement - Serializable
+* super KtMap - Serializable
+* super KtSet - Serializable
+* super MutableList - Serializable
+* super MutableMap - Serializable
+* super MutableSet - Serializable
 * super Option - Serializable
 * super PathBuf - Serializable
 * super String - Serializable
@@ -21,6 +26,7 @@
 * super char - Serializable
 * super f32 - Serializable
 * super f64 - Serializable
+* lambdas kotlin_floats 2/1:f:v1 crates/libs/kompoz-json/src/serial/mod.rs
 * method-lambdas new 1/0:builder_action:f1 crates/libs/kompoz-json/src/format.rs Json
 * method-lambdas property_or 4/3:default:v0 crates/libs/kompoz-json/src/serial/mod.rs StructureDecoder
 * method-lambdas property_with_default 5/4:default:v0 crates/libs/kompoz-json/src/serial/mod.rs StructureEncoder

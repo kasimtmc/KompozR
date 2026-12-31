@@ -533,3 +533,53 @@ fn a_serializer_of_ones_own_is_given_the_place() {
 fn decoding_panics_with_kotlinxs_exception() {
     Json.decode_from_string::<Project>("{}");
 }
+
+/// (stage 20) A Kotlin-syntax type's floats (`#[kotlin_floats]`): as Kotlin writes them, kotlinx on the JVM, in its
+/// lists and nested values too; a type without it inside one keeps serde_json's.
+#[derive(Serializable, Debug, Clone, PartialEq)]
+#[kotlin_floats]
+struct Reading {
+    big: f64,
+    small: f64,
+    f: f32,
+    list: Vec<f64>,
+    inner: Plain,
+}
+
+#[derive(Serializable, Debug, Clone, PartialEq)]
+struct Plain {
+    x: f64,
+}
+
+#[test]
+fn a_kotlin_types_floats_are_kotlins_text() {
+    let r = Reading { big: 1e16, small: 0.00001, f: 1e10, list: vec![123456789.0, 0.5], inner: Plain { x: 1e16 } };
+    let text = Json.encode_to_string(&r);
+    assert_eq!(text, r#"{"big":1.0E16,"small":1.0E-5,"f":1.0E10,"list":[1.23456789E8,0.5],"inner":{"x":1.0E16}}"#);
+    assert_eq!(Json.decode_from_string::<Reading>(&text), r);
+    // (outside it, serde_json's)
+    assert_eq!(Json.encode_to_string(&Plain { x: 1e16 }), r#"{"x":1e+16}"#);
+    assert_eq!(Json.encode_to_string(&(vec![r.clone()], 1e16).1), "1e+16");
+}
+
+/// (stage 20) The Kotlin syntax's collections: `setOf`, `mapOf`, `mutableListOf`, `mutableSetOf`, `mutableMapOf`, in
+/// their order.
+#[test]
+fn kotlins_collections_are_arrays_and_objects_in_their_order() {
+    use kompoz_runtime::kt::{KtMap, KtSet, MutableList, MutableMap, MutableSet};
+    let set: KtSet<String> = ["b", "a"].into_iter().map(String::from).collect();
+    assert_eq!(Json.encode_to_string(&set), r#"["b","a"]"#);
+    assert_eq!(Json.decode_from_string::<KtSet<String>>(r#"["b","a","b"]"#), set);
+    let map: KtMap<String, i32> = [("z".to_string(), 1), ("a".to_string(), 2)].into_iter().collect();
+    assert_eq!(Json.encode_to_string(&map), r#"{"z":1,"a":2}"#);
+    assert_eq!(Json.decode_from_string::<KtMap<String, i32>>(r#"{"z":1,"a":2}"#), map);
+    let list: MutableList<i32> = vec![3, 1].into();
+    assert_eq!(Json.encode_to_string(&list), "[3,1]");
+    assert_eq!(Json.decode_from_string::<MutableList<i32>>("[3,1]"), list);
+    let mset: MutableSet<i32> = [2, 1].into_iter().collect();
+    assert_eq!(Json.encode_to_string(&mset), "[2,1]");
+    assert_eq!(Json.decode_from_string::<MutableSet<i32>>("[2,1]"), mset);
+    let mmap: MutableMap<i32, bool> = [(2, true), (1, false)].into_iter().collect();
+    assert_eq!(Json.encode_to_string(&mmap), r#"{"2":true,"1":false}"#);
+    assert_eq!(Json.decode_from_string::<MutableMap<i32, bool>>(r#"{"2":true,"1":false}"#), mmap);
+}

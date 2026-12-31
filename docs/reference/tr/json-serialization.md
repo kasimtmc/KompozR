@@ -101,6 +101,7 @@ KompozR'ın kendi nitelikleri, kotlinx'te bunların yerine bir modül ayarı ya 
 | bir türde `#[serial_names("snake_case")]` | her birinde `@SerialName`, `JsonNamingStrategy` | değişkenlerin (bir enum'un) ya da alanların (bir yapının) seri adları Rust adlarından yapılır: `lowercase`, `UPPERCASE`, `PascalCase`, `camelCase`, `snake_case`, `SCREAMING_SNAKE_CASE`, `kebab-case`, `SCREAMING-KEBAB-CASE` (serde'nin kuralları); `#[serial_name]` onu geçersiz kılar |
 | bir değişkende `#[default_deserializer]` | bir modülün `polymorphicDefaultDeserializer`'ı | bilinmeyen bir alt sınıfın, eksik bir ayırıcının ya da bilinmeyen bir girdinin okunduğu değişken; bilinmeyen anahtarları atlanır |
 | yalnız birim değişkenli bir enum'da `#[sealed]` | — | bir enum sınıfı değil, nesnelerden bir mühürlü sınıf (`{"type":"ack"}`) |
+| bir türde `#[kotlin_floats]` | — | değerinin kayan noktalı sayıları Kotlin'in yazdığı gibi yazılır (`1.0E16`, `1.0E-5`), JVM'deki kotlinx'in yaptığı gibi: Kotlin sözdiziminin sınıflarında olan |
 
 Varsayılan değeri olan bir alan `PartialEq`'dur (kotlinx'in üretilen kodu gibi varsayılanıyla karşılaştırılır); bir
 genel parametre `Serializable` ile sınırlanır.
@@ -183,5 +184,5 @@ yerinde, bilinmeyen bir anahtar değerinin yerinde gösterilir. Bir öğeden oku
   `JsonContentPolymorphicSerializer`, akışların `encodeToStream` / `decodeFromStream`'i.
 - Başka biçimler (CBOR, ProtoBuf, Properties): bir `Serializable` tür JSON'ındır.
 - Demetler ve birden çok alanlı demet yapıları.
-- Kotlin sözdiziminin `@Serializable` sınıfları hâlâ savedstate'indir (`Saveable`): onlardan birinin
-  `Json.encodeToString(value)`'ı henüz buna çevrilmez.
+- Kotlin sözdiziminin `@Serializable` sınıflarından (kotlinx'in yazdığı gibi yazılırlar: kılavuzun 14. bölümü)
+  [bilinen sınırların](../../limits.tr.md#json) adını verdikleri.
