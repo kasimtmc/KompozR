@@ -70,6 +70,7 @@ mod kotlin {
     kompoz_file!("kr/platform/desktop_services.kr");
     kompoz_file!("kr/platform/open_app.kr");
     kompoz_file!("kr/platform/open_with.kr");
+    kompoz_file!("kr/platform/desktop_shell.kr");
     kompoz_file!("kr/platform/archive.kr");
     kompoz_file!("kr/platform/share.kr");
     kompoz_file!("kr/platform/file_operations.kr");
@@ -100,6 +101,8 @@ mod context_menu;
 mod datastore;
 #[path = "../rs/platform/desktop_services.rs"]
 mod desktop_services;
+#[path = "../rs/platform/desktop_shell.rs"]
+mod desktop_shell;
 #[path = "../rs/platform/dragdrop.rs"]
 mod dragdrop;
 #[path = "../rs/platform/file_operations.rs"]
@@ -2230,6 +2233,129 @@ fn open_with_rust() {
     open_with_list(false);
 }
 
+/// The desktop's pieces, as backends of the test's answer: Konsole the terminal, the desktop's wallpaper settable
+/// (not the lock screen's alone), the wake locks written down, the file manager's requests sent by the test.
+#[derive(Default)]
+struct Shell {
+    opened: std::sync::Mutex<Vec<std::path::PathBuf>>,
+    wallpapers: std::sync::Mutex<Vec<(std::path::PathBuf, WallpaperTarget)>>,
+    on_request: std::sync::Mutex<Option<kompoz::file_manager_service::FileManagerRequestHandler>>,
+}
+
+impl kompoz::terminal::TerminalBackend for Shell {
+    fn is_available(&self) -> bool {
+        true
+    }
+    fn terminal(&self) -> Option<TerminalApp> {
+        Some(TerminalApp { name: "Konsole".into(), program: "konsole".into() })
+    }
+    fn open(&self, directory: &std::path::Path) -> Result<(), TerminalError> {
+        self.opened.lock().unwrap().push(directory.to_path_buf());
+        Ok(())
+    }
+}
+
+impl kompoz::wallpaper::WallpaperBackend for Shell {
+    fn supports(&self, target: WallpaperTarget) -> bool {
+        target != WallpaperTarget::LockScreen
+    }
+    fn set(&self, path: &std::path::Path, target: WallpaperTarget) -> Result<(), WallpaperError> {
+        self.wallpapers.lock().unwrap().push((path.to_path_buf(), target));
+        Ok(())
+    }
+}
+
+/// The file manager's name held while the service is (the test's: nothing on a bus).
+struct Served;
+
+impl kompoz::file_manager_service::ServedFileManager for Served {
+    fn is_serving(&self) -> bool {
+        true
+    }
+}
+
+impl kompoz::file_manager_service::FileManagerServiceBackend for Shell {
+    fn is_available(&self) -> bool {
+        true
+    }
+    fn serve(
+        &self,
+        _: bool,
+        on_request: kompoz::file_manager_service::FileManagerRequestHandler,
+    ) -> Result<Box<dyn kompoz::file_manager_service::ServedFileManager>, FileManagerServiceError> {
+        *self.on_request.lock().unwrap() = Some(on_request);
+        Ok(Box::new(Served))
+    }
+}
+
+fn shell_actions(kotlin: bool) {
+    let shell = std::sync::Arc::new(Shell::default());
+    let locks = std::sync::Arc::new(kompoz::wake_lock::FakeWakeLocks::new());
+    kompoz::terminal::set_terminal_backend(Some(shell.clone()));
+    kompoz::wallpaper::set_wallpaper_backend(Some(shell.clone()));
+    kompoz::wake_lock::set_wake_lock_backend(Some(locks.clone()));
+    kompoz::file_manager_service::set_file_manager_service_backend(Some(shell.clone()));
+    let dir = std::env::temp_dir().join(format!("kompozr-guide-shell-{}-{kotlin}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let picture = dir.join("dune.jpg");
+    std::fs::write(&picture, b"\xff\xd8\xff").unwrap();
+    let (folder, file) = (dir.to_string_lossy().into_owned(), picture.to_string_lossy().into_owned());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if kotlin {
+            kotlin::ShellActions(folder.clone(), file.clone());
+        } else {
+            desktop_shell::ShellActions(folder.clone(), file.clone());
+        }
+    }));
+    let shows = |text: &str| {
+        for _ in 0..5 {
+            let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == text))
+            }));
+            if waited.is_ok() {
+                return;
+            }
+        }
+        panic!("{text:?} isn't shown; drawn: {:?}", rule.drawn_texts());
+    };
+    rule.on_node_with_text("Open Konsole here").perform_click();
+    shows("Terminal opened");
+    assert_eq!(*shell.opened.lock().unwrap(), std::slice::from_ref(&dir));
+    // (the lock screen alone not offered: this desktop doesn't let an app set it)
+    rule.on_node_with_text("Set as wallpaper: Desktop").assert_exists();
+    assert!(!rule.drawn_texts().iter().any(|t| t == "Set as wallpaper: LockScreen"));
+    rule.on_node_with_text("Set as wallpaper: Both").perform_click();
+    shows("Wallpaper set: Both");
+    assert_eq!(*shell.wallpapers.lock().unwrap(), [(picture.clone(), WallpaperTarget::Both)]);
+    rule.on_node_with_text("Keep awake while copying").perform_click();
+    shows("Kept awake");
+    assert_eq!(locks.held(), ["Copying the photos"]);
+    rule.on_node_with_text("Done copying").perform_click();
+    shows("Copy done");
+    assert!(locks.held().is_empty());
+    // (another app's "show in folder", as the desktop's bus would give it)
+    let request = FileManagerRequest {
+        kind: FileManagerRequestKind::ShowItems,
+        uris: vec!["file:///home/me/My%20Photos/dune.jpg".into()],
+        activation_token: None,
+    };
+    (shell.on_request.lock().unwrap().as_ref().expect("served"))(request);
+    shows("Asked to show /home/me/My Photos/dune.jpg");
+    drop(rule);
+    kompoz::terminal::set_terminal_backend(None);
+    kompoz::wallpaper::set_wallpaper_backend(None);
+    kompoz::wake_lock::set_wake_lock_backend(None);
+    kompoz::file_manager_service::set_file_manager_service_backend(None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn desktop_shell_kotlin() {
+    shell_actions(true);
+}
+fn desktop_shell_rust() {
+    shell_actions(false);
+}
+
 /// The archives: kompoz-archive's fixtures (made by GNU tar, bsdtar and the system's xz and zstd) listed, a file of
 /// each read, a folder of each unpacked twice (the second beside the first), a folder packed and read back.
 fn archives(kotlin: bool) {
@@ -2455,6 +2581,8 @@ guide_examples::checks!(
     open_app_rust,
     open_with_kotlin,
     open_with_rust,
+    desktop_shell_kotlin,
+    desktop_shell_rust,
     archive_kotlin,
     archive_rust,
     share_kotlin,

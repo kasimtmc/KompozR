@@ -5326,3 +5326,190 @@ Rust's names: `move_to_trash` (any iterable of `Into<PathBuf>`), `trashed_items`
 answers them with a `TrashBackend` given to `kompoz::trash::set_trash_backend`; Linux's is public too
 (`trash::freedesktop`: `FreedesktopTrash`, and the specification's `Trash`, `Trashed`, `trashes`, `move_to_trash`,
 `list`, `restore`, `erase`, `empty`), for a file manager's own trash view.
+
+## The desktop's file manager, a terminal, the wallpaper, the device kept awake
+
+Four small libraries for what a file manager, a photo viewer or a long job asks of the desktop, each its own feature
+(an app builds only what it adds) and each saying first whether this system has it, so a menu shows only what works.
+
+`kompoz-file-manager-service` (feature `file-manager-service`) makes the app the desktop's file manager: while
+`FileManagerService(onRequest = …)` is composed (at the app's root) the app serves `org.freedesktop.FileManager1`
+on the session bus, so every app's "Show in folder" — a browser's downloads, an editor's, the desktop's own — comes
+to it as a `FileManagerRequest` on the UI thread: its `kind` (`ShowFolders`, `ShowItems`: the files selected in
+their folders, `ShowItemProperties`), its `uris` as given and `paths()` the local ones, and the caller's
+`activationToken` (what lets the window take the focus on Wayland). Only one app serves the name: where another file
+manager has it the service logs why and serves nothing (`replaceExisting = true` takes it where that manager allows
+it); `serveFileManager(replaceExisting, onRequest)` is the same without a composable (the requests on the service's
+own thread). For the bus to start the app when it isn't running, its packages carry a service file
+(`linux.dbus_services` in the [manifest](../../reference/en/manifest.md#started-by-the-bus-linux)). Linux only:
+`isFileManagerServiceAvailable()` is false elsewhere (Windows, macOS and Android have no such name to serve).
+
+`kompoz-terminal` (feature `terminal`) is "Open terminal here": `openTerminal(folder)` starts the user's terminal in
+the folder, `defaultTerminal()` says which one that is (a `TerminalApp`: its `name`, `program`), and
+`isTerminalAvailable()` whether there is one at all. On Linux it is `xdg-terminal-exec` where installed, else
+`$TERMINAL`, else the desktop's own setting (KDE's `TerminalApplication`, GNOME's, Cinnamon's and MATE's GSettings,
+COSMIC's, Xfce's helpers), else `x-terminal-emulator`; Windows starts Windows Terminal (`wt -d`), else the console;
+macOS Terminal.app. Android and the web have none (`TerminalError.Unsupported`); no terminal found is
+`TerminalError.NoTerminal`.
+
+`kompoz-wallpaper` (feature `wallpaper`) is "Set as wallpaper": `setWallpaper(path, target)` makes a picture the
+wallpaper of `WallpaperTarget.Desktop`, `LockScreen` or `Both`, suspending until the system has it (the portal may
+ask the user: `WallpaperError.Cancelled` if they refuse). `isWallpaperTargetSupported(target)` says which targets
+this system lets an app set: KDE Plasma (its shell, the lock screen's `kscreenlockerrc`), Windows
+(IDesktopWallpaper, the lock screen's personalization settings) and Android (WallpaperManager; the
+`SET_WALLPAPER` permission comes with the library) set each; GNOME, Cinnamon, MATE, COSMIC and macOS have no lock
+screen picture of its own (theirs is the desktop's), so `LockScreen` alone isn't offered and `Both` is the desktop's;
+a sandboxed app (Flatpak) asks the desktop portal.
+
+`kompoz-wake-lock` (feature `wake-lock`) keeps the device awake while a long job runs (a copy, a backup, an export):
+`acquireWakeLock(reason)` gives a `WakeLock` — the system doesn't sleep, the screen may still turn off, as Android's
+partial wake lock — until `release()` (or until it is dropped); `isHeld` says whether it still is, and the reason
+is what the system shows (KDE's and GNOME's power applets, `powercfg /requests`, `pmset -g assertions`). Linux asks
+logind (`Inhibit("sleep")`), a sandboxed app the portal; Windows sets a power request, macOS an IOKit power
+assertion, Android a `PARTIAL_WAKE_LOCK` (the `WAKE_LOCK` permission comes with the library). The web has none
+(`isWakeLockAvailable()` false).
+
+<!-- example: kr/platform/desktop_shell.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.file.manager.service.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.terminal.*
+import dev.kompozr.ui.*
+import dev.kompozr.wake.lock.*
+import dev.kompozr.wallpaper.*
+
+// A file manager's desktop pieces: it is the desktop's file manager (another app's "show in folder" shown here),
+// opens the user's terminal in the folder, makes a picture the wallpaper where the system lets it, and keeps the
+// device awake while a copy runs.
+@Kompozable
+fun ShellActions(folder: String, picture: String) {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    var lock by remember { mutableStateOf<WakeLock?>(null) }
+    FileManagerService(onRequest = { request ->
+        status = "Asked to show ${request.paths().joinToString(", ")}"
+    })
+    Column {
+        if (isTerminalAvailable()) {
+            Button(onClick = {
+                val opened = openTerminal(folder)
+                status = if (opened.isSuccess) "Terminal opened" else "No terminal: ${opened.exceptionOrNull()}"
+            }) { Text("Open ${defaultTerminal()?.name ?: "terminal"} here") }
+        }
+        for (target in listOf(WallpaperTarget.Desktop, WallpaperTarget.LockScreen, WallpaperTarget.Both)) {
+            if (isWallpaperTargetSupported(target)) {
+                Button(onClick = {
+                    scope.launch {
+                        val set = setWallpaper(picture, target)
+                        status = if (set.isSuccess) "Wallpaper set: $target" else "Not set: ${set.exceptionOrNull()}"
+                    }
+                }) { Text("Set as wallpaper: $target") }
+            }
+        }
+        if (isWakeLockAvailable()) {
+            val held = lock
+            if (held == null) {
+                Button(onClick = {
+                    lock = acquireWakeLock("Copying the photos").getOrNull()
+                    status = if (lock != null) "Kept awake" else "Not kept awake"
+                }) { Text("Keep awake while copying") }
+            } else {
+                Button(onClick = {
+                    held.release()
+                    lock = null
+                    status = "Copy done"
+                }) { Text("Done copying") }
+            }
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/desktop_shell.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's desktop pieces: it is the desktop's file manager (another app's "show in folder" shown here),
+// opens the user's terminal in the folder, makes a picture the wallpaper where the system lets it, and keeps the
+// device awake while a copy runs.
+#[kompozable]
+pub fn ShellActions(folder: String, picture: String) {
+    let scope = remember_coroutine_scope();
+    let mut status = remember(mutable_state_of(String::new()));
+    let mut lock = remember(mutable_state_of(None::<WakeLock>));
+    FileManagerService(
+        on_request = |request: FileManagerRequest| {
+            let shown: Vec<String> = request.paths().iter().map(|p| p.display().to_string()).collect();
+            status = format!("Asked to show {}", shown.join(", "));
+        },
+    );
+    Column(
+        content = {
+            if is_terminal_available() {
+                let name = default_terminal().map(|t| t.name).unwrap_or_else(|| "terminal".to_string());
+                Button(
+                    on_click = {
+                        status = match open_terminal(&folder) {
+                            Ok(()) => "Terminal opened".to_string(),
+                            Err(e) => format!("No terminal: {e}"),
+                        };
+                    },
+                    content = { Text(format!("Open {name} here")) },
+                );
+            }
+            for target in [WallpaperTarget::Desktop, WallpaperTarget::LockScreen, WallpaperTarget::Both] {
+                if is_wallpaper_target_supported(target) {
+                    Button(
+                        on_click = {
+                            let picture = picture.clone();
+                            scope.launch({
+                                status = match set_wallpaper(picture, target).await {
+                                    Ok(()) => format!("Wallpaper set: {target:?}"),
+                                    Err(e) => format!("Not set: {e}"),
+                                };
+                            });
+                        },
+                        content = { Text(format!("Set as wallpaper: {target:?}")) },
+                    );
+                }
+            }
+            if is_wake_lock_available() {
+                match lock.clone() {
+                    None => Button(
+                        on_click = {
+                            lock = acquire_wake_lock("Copying the photos").ok();
+                            status = if lock.is_some() { "Kept awake" } else { "Not kept awake" }.to_string();
+                        },
+                        content = { Text("Keep awake while copying") },
+                    ),
+                    Some(held) => Button(
+                        on_click = {
+                            held.release();
+                            lock = None;
+                            status = "Copy done".to_string();
+                        },
+                        content = { Text("Done copying") },
+                    ),
+                }
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Rust's names: `FileManagerService` (and `serve_file_manager`, `FileManagerServer`: dropped, the name given back),
+`FileManagerRequest`, `FileManagerRequestKind`, `is_file_manager_service_available`; `open_terminal` (any
+`AsRef<Path>`), `default_terminal`, `is_terminal_available`, `TerminalApp`, `TerminalError`; `set_wallpaper` (any
+`Into<PathBuf>`), `is_wallpaper_target_supported`, `WallpaperTarget`, `WallpaperError`; `acquire_wake_lock`,
+`is_wake_lock_available`, `WakeLock` (a clone is the same lock), `WakeLockError`. Each library answers through a
+backend a platform of your own (or a test) sets: `set_file_manager_service_backend`, `set_terminal_backend`,
+`set_wallpaper_backend`, `set_wake_lock_backend` (`kompoz::wake_lock::FakeWakeLocks` writes the locks down); the
+Linux backends are public too (`file_manager_service::linux::SessionBus`, `terminal::linux::DesktopTerminal`,
+`wallpaper::linux::DesktopWallpaper`, `wake_lock::linux::SleepInhibitor`), each at a bus or folders of your own.

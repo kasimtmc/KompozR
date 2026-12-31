@@ -32,7 +32,7 @@ full = [
     "gles", "audio", "datastore", "datastore-serde", "json-serde", "mime", "mime-shared-mime-info", "share",
     "file-icons", "textviewer", "pdf", "hyphenation-patterns", "broadcast", "audio-tags", "audio-spectrum", "json",
     "http", "updater", "window-frame", "archive", "archive-zip", "archive-tar", "archive-gz", "archive-xz",
-    "archive-zst", "archive-write", "trash",
+    "archive-zst", "archive-write", "trash", "file-manager-service", "terminal", "wallpaper", "wake-lock",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -156,6 +156,12 @@ open-with = ["dep:kompoz-open-with", "mime"]
 share = ["dep:kompoz-share", "mime"]
 # (stage 21) The trash: files moved to it, listed, restored, deleted for good, emptied
 trash = ["dep:kompoz-trash"]
+# (stage 21) The desktop shell's pieces: the desktop's file manager (org.freedesktop.FileManager1 served), "open
+# terminal here", "set as wallpaper", the device kept awake for a long job
+file-manager-service = ["dep:kompoz-file-manager-service"]
+terminal = ["dep:kompoz-terminal"]
+wallpaper = ["dep:kompoz-wallpaper"]
+wake-lock = ["dep:kompoz-wake-lock"]
 # (stage 20) Android's broadcast receivers: an ordered broadcast answered from the app's state while it is on screen
 broadcast = ["dep:kompoz-broadcast"]
 authentication = ["dep:kompoz-authentication"]
@@ -328,6 +334,10 @@ kompoz-storage-volumes = { path = "../../libs/kompoz-storage-volumes", version =
 kompoz-open-with = { path = "../../libs/kompoz-open-with", version = "0.6.0", optional = true }
 kompoz-share = { path = "../../libs/kompoz-share", version = "0.6.0", optional = true }
 kompoz-trash = { path = "../../libs/kompoz-trash", version = "0.6.0", optional = true }
+kompoz-file-manager-service = { path = "../../libs/kompoz-file-manager-service", version = "0.6.0", optional = true }
+kompoz-terminal = { path = "../../libs/kompoz-terminal", version = "0.6.0", optional = true }
+kompoz-wallpaper = { path = "../../libs/kompoz-wallpaper", version = "0.6.0", optional = true }
+kompoz-wake-lock = { path = "../../libs/kompoz-wake-lock", version = "0.6.0", optional = true }
 kompoz-broadcast = { path = "../../libs/kompoz-broadcast", version = "0.6.0", optional = true }
 kompoz-authentication = { path = "../../libs/kompoz-authentication", version = "0.6.0", optional = true }
 kompoz-haptics = { path = "../../libs/kompoz-haptics", version = "0.6.0", optional = true }

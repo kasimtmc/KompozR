@@ -199,6 +199,21 @@ macro_rules! __kompoz_feature_file_icons {
     };
 }
 
+#[cfg(feature = "file-manager-service")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_file_manager_service {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "file-manager-service"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_file_manager_service {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `file-manager-service` library (feature `file-manager-service` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "filekit")]
 #[doc(hidden)]
 #[macro_export]
@@ -1024,6 +1039,21 @@ macro_rules! __kompoz_feature_storage_volumes {
     };
 }
 
+#[cfg(feature = "terminal")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_terminal {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "terminal"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_terminal {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `terminal` library (feature `terminal` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "test")]
 #[doc(hidden)]
 #[macro_export]
@@ -1141,6 +1171,36 @@ macro_rules! __kompoz_feature_video {
 macro_rules! __kompoz_feature_video {
     ($name:literal) => {
         ::core::compile_error!(::core::concat!("`", $name, "` needs the `video` library (feature `video` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "wake-lock")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_wake_lock {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "wake-lock"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_wake_lock {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `wake-lock` library (feature `wake-lock` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "wallpaper")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_wallpaper {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "wallpaper"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_wallpaper {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `wallpaper` library (feature `wallpaper` of `kompoz`)"));
     };
 }
 

@@ -74,6 +74,7 @@ guide-examples/platform kompozable ShareCode r docs/guide/examples/rs/platform/c
 guide-examples/platform kompozable SharePhoto r docs/guide/examples/rs/platform/share.rs
 guide-examples/getting_started kompozable Shelf - docs/guide/examples/rs/getting_started/names.rs
 guide-examples/platform kompozable Shell r docs/guide/examples/rs/platform/layer_window.rs
+guide-examples/platform kompozable ShellActions rr docs/guide/examples/rs/platform/desktop_shell.rs
 guide-examples/platform kompozable ShowInGallery r docs/guide/examples/rs/platform/open_app.rs
 guide-examples/platform lambdas ShowInGallery 1/0:send:F0 docs/guide/examples/rs/platform/open_app.rs
 guide-examples/layout kompozable SmoothShell r docs/guide/examples/rs/layout/smooth_shell.rs

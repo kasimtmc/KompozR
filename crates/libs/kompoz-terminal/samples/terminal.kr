@@ -1,0 +1,23 @@
+// Samples of kompoz-terminal: "Open terminal here".
+package dev.kompozr.terminal.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.terminal.*
+import dev.kompozr.ui.*
+
+@Sample(openTerminal)
+@Kompozable
+fun OpenTerminalSample() {
+    val folder = "/home/me/Projects"
+    var status by remember { mutableStateOf("") }
+    if (isTerminalAvailable()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { status = openTerminal(folder).exceptionOrNull() ?: "" }) {
+                Text("Open ${defaultTerminal()?.name ?: "terminal"} here")
+            }
+            Text(status)
+        }
+    }
+}

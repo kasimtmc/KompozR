@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's wake lock (KompozWakeLock), merged into the app's manifest: PowerManager's wake locks' permission (a
+     normal one: nothing is asked of the user; an app that includes this module may keep the device awake). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+</manifest>

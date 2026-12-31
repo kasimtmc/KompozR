@@ -1,0 +1,37 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_file_manager_service's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_file_manager_service
+doc			FILE_MANAGER_NAME	The well-known name served, and its object and interface.
+doc		FileManagerServiceError	Failed	What the bus said went wrong, in its words.
+doc			FileManagerService	The app is the desktop's file manager while this is composed (and `enabled`): `org.freedesktop.FileManager1` served (`serveFileManager`), each request given to `onRequest` on the UI thread (the latest `onRequest` given). Composed at the app's root, it serves as long as the app runs; where the name can't be had (another file manager keeps it, not Linux) it says why in the log and serves nothing.
+sample	FileManagerServiceSample	var shown by remember { mutableStateOf("") }\nFileManagerService(onRequest = { request ->\n    shown = "${request.kind}: ${request.uris.joinToString(", ")}"\n})\nText(if (isFileManagerServiceAvailable()) shown else "Not on this platform")
+doc		FileManagerServiceError	NameTaken	Another file manager owns the name (and doesn't let it be taken, or `replaceExisting` wasn't asked).
+doc		FileManagerRequestKind	ShowFolders	The folders shown (`ShowFolders`): each its own window or tab.
+doc		FileManagerRequestKind	ShowItemProperties	The files' properties shown (`ShowItemProperties`).
+doc		FileManagerRequestKind	ShowItems	The files shown selected in their folders (`ShowItems`: "show in folder").
+doc		FileManagerServiceError	Unsupported	This platform has no such service (not Linux, or no session bus).
+doc		FileManagerRequest	activation_token	What lets the app take the focus for it (the caller's xdg-activation token or startup notification id, as a second instance's), none where the caller gave none.
+doc			dbus_service_file	The D-Bus service file that has the bus start the app (`exec`: its program and arguments, as `Exec=` takes them) when a request comes and nobody owns the name.
+doc			file_manager_service_backend	The platform's file manager service, if it has one.
+doc			is_available	Whether it can serve (asked on any thread, quickly).
+doc			is_file_manager_service_available	Whether this platform has the service (Linux's desktops, with a session bus): what an app shows its "Make this the default file manager" by.
+doc			is_serving	Whether it still owns the name (another file manager may have taken it).
+doc		FileManagerServer	is_serving	Whether it still owns the name (another file manager may have taken it).
+doc			path_of_uri	A `file://` URI's path (percent-decoded; a host other than `localhost` or none isn't local: none).
+doc		FileManagerRequest	paths	The local files of its URIs (`file://` ones, percent-decoded), in their order; the others left out.
+doc			serve	The service served until what this gives is dropped, each request given to `onRequest` on a thread of its own; `replaceExisting` as `serveFileManager` says.
+param	replaceExisting	as `serveFileManager` says
+doc			serve_file_manager	Serves `org.freedesktop.FileManager1` on the session bus until what this gives is dropped: each request given to `onRequest` on the service's own thread (answered to its caller first: a caller never waits for the app). `replaceExisting` takes the name from a file manager that owns it and allows that; without it a name owned is `FileManagerServiceError.NameTaken`.
+param	replaceExisting	takes the name from a file manager that owns it and allows that
+doc			service_file_name	The name of the D-Bus service file an app installs for the name (`<app id>.FileManager1.service`: its own, beside other file managers').
+doc			set_file_manager_service_backend	The platform's file manager service from now on (set as it starts; a test's; none: there is none). A service served goes on.
+doc		FileManagerServer	stop	The name given back, the service ended (as it is dropped).
+doc		FileManagerRequest	uris	The URIs it is about, as given (`file:///home/me/a.txt`; other schemes, `smb://…`, as a file manager may show them too).
+type		FileManagerRequest	A request the desktop or another app made of the file manager.
+type		FileManagerRequestHandler	What hears the requests: called on the service's thread.
+type		FileManagerRequestKind	What a request asks.
+type		FileManagerServer	The service served (`serveFileManager`): until it is dropped or `stop`ped, or another file manager takes the name.
+type		FileManagerServiceBackend	A platform's file manager service (`setFileManagerServiceBackend`).
+type		FileManagerServiceError	Why the service couldn't be served.
+type		ServedFileManager	What a backend holds while it serves: dropped, the name is given back and the service ends.

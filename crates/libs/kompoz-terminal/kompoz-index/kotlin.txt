@@ -1,0 +1,42 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_terminal's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_terminal
+item	Failed	Failed	Variant		TerminalError		None	TerminalError	REACHABLE
+param	0	0	String	none		0
+item	NoTerminal	NoTerminal	Variant		TerminalError		None	TerminalError	REACHABLE
+item	NotFound	NotFound	Variant		TerminalError		None	TerminalError	REACHABLE
+param	0	0	PathBuf	none		0
+item	Unsupported	Unsupported	Variant		TerminalError		None	TerminalError	REACHABLE
+item	defaultTerminal	default_terminal	Function				None	Option<TerminalApp>	REACHABLE
+item	isAvailable	is_available	Method			TerminalBackend	Ref	bool	REACHABLE
+item	isTerminalAvailable	is_terminal_available	Function				None	bool	REACHABLE
+item	name	name	Property		TerminalApp		Ref	String	REACHABLE
+item	open	open	Method			TerminalBackend	Ref	Result<(), TerminalError>	REACHABLE
+param	directory	directory	&Path	none		0
+item	openTerminal	open_terminal	Function				None	Result<(), TerminalError>	REACHABLE
+param	directory	directory	impl AsRef<Path>	none		0
+item	program	program	Property		TerminalApp		Ref	String	REACHABLE
+item	setTerminalBackend	set_terminal_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn TerminalBackend>>	none		0
+item	terminal	terminal	Method			TerminalBackend	Ref	Option<TerminalApp>	REACHABLE
+item	terminalBackend	terminal_backend	Function				None	Option<Arc<dyn TerminalBackend>>	REACHABLE
+deref	AppleTerminal	TerminalBackend
+deref	Fake	TerminalBackend
+deref	WindowsTerminal	TerminalBackend
+type	TerminalError	TerminalError
+thread-safe	TerminalBackend
+package	TerminalApp
+package	TerminalBackend
+package	TerminalError
+package	defaultTerminal
+package	isAvailable
+package	isTerminalAvailable
+package	open
+package	openTerminal
+package	setTerminalBackend
+package	terminal
+package	terminalBackend
+outside	TerminalBackend	
+outside	set_terminal_backend	
+outside	terminal_backend	

@@ -1,0 +1,50 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_wallpaper's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_wallpaper
+item	Both	Both	Variant		WallpaperTarget		None	WallpaperTarget	REACHABLE
+item	Cancelled	Cancelled	Variant		WallpaperError		None	WallpaperError	REACHABLE
+item	Desktop	Desktop	Variant		WallpaperTarget		None	WallpaperTarget	REACHABLE
+item	Failed	Failed	Variant		WallpaperError		None	WallpaperError	REACHABLE
+param	0	0	String	none		0
+item	LockScreen	LockScreen	Variant		WallpaperTarget		None	WallpaperTarget	REACHABLE
+item	NotFound	NotFound	Variant		WallpaperError		None	WallpaperError	REACHABLE
+param	0	0	PathBuf	none		0
+item	Unsupported	Unsupported	Variant		WallpaperError		None	WallpaperError	REACHABLE
+item	fileUri	file_uri	Function				None	String	REACHABLE
+param	path	path	&Path	none		0
+item	isWallpaperTargetSupported	is_wallpaper_target_supported	Function				None	bool	REACHABLE
+param	target	target	WallpaperTarget	none		0
+item	set	set	Method			WallpaperBackend	Ref	Result<(), WallpaperError>	REACHABLE
+param	path	path	&Path	none		0
+param	target	target	WallpaperTarget	none		0
+item	setWallpaper	set_wallpaper	Function				None	Result<(), WallpaperError>	REACHABLE|SUSPEND
+param	path	path	impl Into<PathBuf>	none		0
+param	target	target	WallpaperTarget	none		0
+item	setWallpaperBackend	set_wallpaper_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn WallpaperBackend>>	none		0
+item	supports	supports	Method			WallpaperBackend	Ref	bool	REACHABLE
+param	target	target	WallpaperTarget	none		0
+item	wallpaperBackend	wallpaper_backend	Function				None	Option<Arc<dyn WallpaperBackend>>	REACHABLE
+deref	DesktopPicture	WallpaperBackend
+deref	Fake	WallpaperBackend
+deref	Personalization	WallpaperBackend
+deref	WallpaperManager	WallpaperBackend
+type	WallpaperError	WallpaperError
+type	WallpaperTarget	WallpaperTarget
+thread-safe	WallpaperBackend
+copy	WallpaperTarget
+package	WallpaperBackend
+package	WallpaperError
+package	WallpaperTarget
+package	fileUri
+package	isWallpaperTargetSupported
+package	set
+package	setWallpaper
+package	setWallpaperBackend
+package	supports
+package	wallpaperBackend
+outside	WallpaperBackend	
+outside	file_uri	
+outside	set_wallpaper_backend	
+outside	wallpaper_backend	

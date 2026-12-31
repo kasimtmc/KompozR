@@ -100,6 +100,7 @@ tested	kompoz-file-icons	0.4.0	0.5.0
 tested	kompoz-file-icons	0.5.0	0.5.0
 tested	kompoz-file-icons	0.5.0	0.6.0
 tested	kompoz-file-icons	0.6.0	0.6.0
+tested	kompoz-file-manager-service	0.6.0	0.6.0
 tested	kompoz-filekit	0.3.0	0.3.0
 tested	kompoz-filekit	0.3.0	0.4.0
 tested	kompoz-filekit	0.4.0	0.4.0
@@ -509,6 +510,7 @@ tested	kompoz-storage-volumes	0.4.0	0.5.0
 tested	kompoz-storage-volumes	0.5.0	0.5.0
 tested	kompoz-storage-volumes	0.5.0	0.6.0
 tested	kompoz-storage-volumes	0.6.0	0.6.0
+tested	kompoz-terminal	0.6.0	0.6.0
 tested	kompoz-textviewer	0.4.0	0.4.0
 tested	kompoz-textviewer	0.4.0	0.5.0
 tested	kompoz-textviewer	0.5.0	0.5.0
@@ -572,6 +574,8 @@ tested	kompoz-vpx	0.4.0	0.5.0
 tested	kompoz-vpx	0.5.0	0.5.0
 tested	kompoz-vpx	0.5.0	0.6.0
 tested	kompoz-vpx	0.6.0	0.6.0
+tested	kompoz-wake-lock	0.6.0	0.6.0
+tested	kompoz-wallpaper	0.6.0	0.6.0
 tested	kompoz-wallpaper-color-scheme	0.4.0	0.4.0
 tested	kompoz-wallpaper-color-scheme	0.4.0	0.5.0
 tested	kompoz-wallpaper-color-scheme	0.5.0	0.5.0

@@ -265,6 +265,12 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-net-websocket", &[Android]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-open-with", &[Linux, Windows, Macos, Android]),
+    // (stage 21: the desktop shell's pieces; the file manager service is Linux's session bus alone, its URIs' paths
+    // Unix's bytes; the terminal spawns a Unix process group)
+    ("kompoz-file-manager-service", &[Linux, Macos, Android]),
+    ("kompoz-terminal", &[Linux, Windows, Macos, Android]),
+    ("kompoz-wallpaper", &[Linux, Windows, Macos, Android]),
+    ("kompoz-wake-lock", &[Linux, Windows, Macos, Android]),
     ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-scaling", &[Macos, Android, Web]),
@@ -390,6 +396,9 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-open-with",
     "kompoz-share",
     "kompoz-trash",
+    "kompoz-terminal",
+    "kompoz-wallpaper",
+    "kompoz-wake-lock",
     "kompoz-broadcast",
     "kompoz-authentication",
     "kompoz-haptics",

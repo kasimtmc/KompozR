@@ -40,6 +40,7 @@ packages = ["com.example.gallery"]  # the other apps it opens (Android 11+'s pac
 
 [package.metadata.kompoz.linux]
 appimage_update = "gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync"  # where its AppImage's updates are
+dbus_services = ["org.freedesktop.FileManager1"]  # the D-Bus names the bus starts it for
 
 [package.metadata.kompoz.updates]
 github = "example/notes"          # the repository whose releases it updates itself from
@@ -81,8 +82,9 @@ Every key is optional for an app of KompozR's own repository; outside it, `id` i
 | `android` | table | none | What its Android package says beyond its libraries': the app's own part of its Android manifest (below) |
 | `android.queries` | table | none | The other apps it sees on Android 11 and later: its manifest's `<queries>` |
 | `android.queries.packages` | texts | none | The package names of the apps it opens or asks about (`com.example.gallery`; two parts or more, letters, digits and `_`, each once): a `<package android:name="…" />` each in `<queries>`. `open_app` finds no app it doesn't name. Never all apps (`QUERY_ALL_PACKAGES`: Play allows it only to a few kinds of app) |
-| `linux` | table | none | What its Linux packages say beyond the keys above: the AppImage's update information (below) |
+| `linux` | table | none | What its Linux packages say beyond the keys above: the AppImage's update information, the D-Bus names the bus starts it for (below) |
 | `linux.appimage_update` | text | derived from `updates.github` (below); without it none (no updates, no `.zsync`) | The AppImage's update information, the AppImage specification's: `gh-releases-zsync\|<owner>\|<repo>\|<release>\|<file>.zsync` (a GitHub release's file, `latest` or a tag, `*` any text), `zsync\|<http(s) URL>` or `pling-v1-zsync\|<product id>\|<file>.zsync`; printable ASCII without spaces, at most 1023 bytes. Embedded in the AppImage, its `.zsync` written beside it, so AppImageUpdate updates it |
+| `linux.dbus_services` | texts | none (no service file) | The D-Bus names the app serves that the session bus starts it for (`org.freedesktop.FileManager1`: the desktop's file manager, kompoz-file-manager-service): a D-Bus name each (two parts or more, letters, digits, `_` and `-`, no part starting with a digit, at most 255 bytes), each once. Its packages install a service file each (below) |
 | `updates` | table | none (it doesn't update itself) | Where the app updates itself from, with the updater library: its GitHub releases (below). `kompoz::app_updates!()` reads it at build time |
 | `updates.github` | text | (required in `updates`) | The GitHub repository of its releases, `owner/repo` (`example/notes`; the owner's letters, digits and `-`, the repository's also `_` and `.`) |
 | `updates.prereleases` | true or false | `false` | Whether it also updates to pre-releases (a release GitHub marks so; SemVer's order, `1.1.0-beta.2` before `1.1.0`) |
@@ -107,6 +109,10 @@ From Android 11 on, an app sees only the other apps it declares (package visibil
 ### AppImage updates (Linux)
 
 An AppImage updates itself from where its update information says (AppImageUpdate, and the launchers that use it): only the blocks that changed are downloaded, as a `.zsync` file published beside the AppImage describes them. An app that publishes its AppImage in GitHub's releases names the release and the file in `[package.metadata.kompoz.linux]`'s `appimage_update`: `gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync`, the version left as `*`, the arch written out (an AppImage of another arch must not update itself from this one's). `kompoz package linux` embeds it (appimagetool's `--updateinformation`: the AppImage's `.upd_info` section) and writes `notes-<version>-linux-x86_64.AppImage.zsync` beside the AppImage (appimagetool's own zsyncmake); a file pattern that doesn't match the AppImage's `.zsync` stops packaging before the build. The AppImage is read back to carry the value, and the `.zsync` must be its own (its name and length; `--check`: its SHA-1). Publish both in the release. KompozR's showcase sets it, and its release attaches the `.zsync`.
+
+### Started by the bus (Linux)
+
+An app that serves a D-Bus name for the desktop (the desktop's file manager, `org.freedesktop.FileManager1`, with kompoz-file-manager-service) is started by the session bus when a request comes to the name and nothing serves it, if its packages carry a D-Bus service file for the name. `[package.metadata.kompoz.linux]`'s `dbus_services` names them; a package installs `share/dbus-1/services/<id>.<the name's last part>.service` for each (`dev.example.Files.FileManager1.service`: the app's own file, beside other apps' for the same name; `[D-BUS Service]`, `Name=` the name, `Exec=` the installed app), as kompoz-api-index's `manifest::dbus_service_file` writes it. Which of several file managers the bus starts is the bus's choice (the first service file it reads); the one the user chose is the one running. A Flatpak may not export a name outside its app id's, so a Flatpak can't be started for `org.freedesktop.FileManager1` (it serves it while it runs); an AppImage installs no files, so the same holds for it until the user installs the service file. Where the kompoz tool writes the service files into its packages is the tool's: until it does, the key is the standard's and checked (`kompoz check`, `cargo xtask manifests --check`), and an app's own packaging installs the file.
 
 ### Updates from its releases
 

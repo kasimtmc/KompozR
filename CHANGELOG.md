@@ -5,6 +5,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The desktop's file manager, "open terminal here", "set as wallpaper", the device kept awake (stage 21, s21-shell)
+
+- Four new libraries, each its own feature of the umbrella and each with an availability query:
+  `kompoz-file-manager-service` (`file-manager-service`): `FileManagerService(on_request)` (Kotlin's
+  `FileManagerService(onRequest = …)`) and `serve_file_manager` serve `org.freedesktop.FileManager1` (`ShowFolders`,
+  `ShowItems`, `ShowItemProperties`, Introspect, Ping) on the session bus, the requests heard on the UI thread as
+  `FileManagerRequest`s; the name shared fairly (`replace_existing`, the service ending as another takes it); the
+  D-Bus service file the bus starts the app by (`dbus_service_file`). Linux only.
+- `kompoz-terminal` (`terminal`): `open_terminal(dir)`, `default_terminal()`, `is_terminal_available()`: Linux's
+  xdg-terminal-exec, `$TERMINAL`, KDE's, GNOME's, Cinnamon's, MATE's, COSMIC's and Xfce's choice,
+  `x-terminal-emulator`; Windows Terminal (`wt -d`) else the console; macOS Terminal.app.
+- `kompoz-wallpaper` (`wallpaper`): `set_wallpaper(path, WallpaperTarget)` (`Desktop`, `LockScreen`, `Both`) and
+  `is_wallpaper_target_supported(target)`: the desktop portal's `SetWallpaperFile`, Plasma's shell scripting and
+  `kscreenlockerrc`, GSettings (GNOME, Cinnamon, MATE), COSMIC's configuration; IDesktopWallpaper and the lock
+  screen's personalization settings on Windows; NSWorkspace on macOS; WallpaperManager on Android (`SET_WALLPAPER`).
+- `kompoz-wake-lock` (`wake-lock`): `acquire_wake_lock(reason)` gives a `WakeLock` (released by `release()` or as it
+  is dropped; a clone is the same lock), `is_wake_lock_available()`: logind's `Inhibit("sleep")` or the portal's
+  `Inhibit`, a Windows power request, an IOKit assertion, Android's `PARTIAL_WAKE_LOCK` (`WAKE_LOCK`).
+- The manifest standard (kompoz-api-index): `linux.dbus_services`, the D-Bus names the bus starts an app for, checked
+  as bus names, `App::linux_dbus_services` and `manifest::dbus_service_file`.
+
 ### The composition player: a multitrack edit previewed as it is exported (stage 20, s21 multitrack part 2)
 
 - `CompositionPlayer` (Media3's, with its `Builder`, `set_composition` / `set_composition_from`, `prepare`,

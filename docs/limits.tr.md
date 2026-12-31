@@ -2055,6 +2055,48 @@ Android telefon).
   klasörününkü) çalıştı, masaüstünün kendi çöp kutusunda hiç çalışmadı.
 - Web'de yoktur (`isTrashAvailable` her özellik için false).
 
+## Masaüstünün dosya yöneticisi, uçbirim, duvar kâğıdı, uyanık tutma (kompoz-file-manager-service, kompoz-terminal, kompoz-wallpaper, kompoz-wake-lock)
+
+- Dosya yöneticisi hizmeti: yalnızca Linux (`org.freedesktop.FileManager1` freedesktop masaüstlerinindir; Windows'un
+  Gezgin'inin, macOS'un Finder'ının ve Android'in Dosyalar'ının başka bir uygulamanın sunabileceği bir adı yoktur).
+  Adı ilk alan uygulama sunar; `replaceExisting` onu yalnızca izin veren bir yöneticiden alır (KDE'nin Dolphin'i ve
+  GNOME'un Nautilus'u çalışırken onu tutar). Bir Flatpak adı dışa açamaz (uygulama kimliğinin dışında), bu yüzden
+  korumalı alandaki bir uygulama onu çalışırken sunar, onun için başlatılmaz. Veri yolunun hizmet dosyası
+  uygulamanın paketlerinden gelir (manifest standardında `linux.dbus_services`; onu paketlere yazmak kompoz aracının
+  işidir, henüz yapılmadı). `ShowItems` çağıranın başlatma kimliğini `activationToken` olarak verir; pencereyi onunla
+  öne getirmek uygulamanındır.
+- Uçbirim: Linux yalnızca masaüstlerinin seçimlerini tuttuğu yerlere bakar (xdg-terminal-exec, `$TERMINAL`, KDE'nin
+  `kdeglobals`'ı, GNOME'un, Cinnamon'ın ve MATE'in `gsettings` ile GSettings'i, COSMIC'in `system_actions`'ı, Xfce'nin
+  `helpers.rc`'si, `x-terminal-emulator`), ayarı bir şey söylemiyorsa her masaüstünün kendi uçbirimi; bunların hiçbiri
+  olmayan başka bir masaüstü uçbirim bulamaz. Klasör uçbirimin çalışma dizinidir, bilinen uçbirimler için de (Konsole,
+  GNOME Terminal, Ptyxis, Console, Xfce'ninki, MATE'inki, Tilix, Terminator, LXTerminal, foot, Alacritty, kitty,
+  QTerminal, WezTerm) kendi seçeneği; sunucu olan başka bir uçbirim (pencerelerini çalışan bir süreçte açan) kendi
+  klasöründe açılabilir. Korumalı alanda (Flatpak) ana sistemin uçbirimleri görünmez: hiçbiri bulunmaz.
+  Windows Terminal `wt.exe` takma adıyla; macOS'ta yalnızca Terminal.app (kullanıcının yeğlediği başka bir uçbirim
+  uygulamasına sorulmaz).
+- Duvar kâğıdı: tek başına kilit ekranı yalnızca KDE Plasma'da, Windows'ta ve Android'de; GNOME'un, Cinnamon'ın,
+  MATE'in, COSMIC'in ve macOS'un kendine ait bir kilit ekranı resmi yoktur (`Both` masaüstününkini ayarlar).
+  Plasma'nın masaüstü `plasmashell`'in betikleriyle (her masaüstünün resim eklentisi ayarlanır), kilit ekranı
+  `kwriteconfig6`/`kwriteconfig5` ile (`kscreenlockerrc`). Windows'un kilit ekranı: destekleniyorsa
+  `UserProfilePersonalizationSettings`, yoksa `LockScreen.SetImageFileAsync`; paketlenmemiş bir uygulama
+  reddedilebilir (Windows'un hatası aktarılır) ve Grup İlkesi onu kilitleyebilir. macOS her ekranın masaüstünü ayarlar
+  (her biri kendi ölçekleme seçeneklerini korur); o anki dışındaki bir Space kendi resmini korur. Portal (korumalı
+  alandaki uygulamalar ve yukarıda adı geçmeyen masaüstleri) kendi önizlemesini gösterip sorabilir; reddedilirse
+  `Cancelled`. Android: `SET_WALLPAPER` (olağan izin, kurulumda verilir); bunu yasaklayan bir aygıt ya da iş profili
+  `isWallpaperTargetSupported` false'tur.
+- Uyanık tutma: Linux uykuyu logind ile engeller (`Inhibit("sleep", …, "block")`; tutulan kilit logind'in dosya
+  tanımlayıcısıdır), korumalı alandaki bir uygulama portalın `Inhibit`'i ile (askıya alma); ekranı açık tutmaz,
+  boşta kilitlenmeyi de durdurmaz. Windows, bir iş parçacığının olan ve onunla biten `SetThreadExecutionState` yerine
+  bir güç isteği kullanır (`PowerSetRequest(PowerRequestSystemRequired)`, nedenini `powercfg /requests` gösterir);
+  macOS bir IOKit iddiası (`PreventUserIdleSystemSleep`). Android'in `PARTIAL_WAKE_LOCK`'u `WAKE_LOCK` ister (olağan,
+  kurulumda verilir); Doze yine de uygulamanın ağını durdurur, uzun süren bir iş ön plan hizmetinde olmalıdır.
+- Windows, macOS ve Android burada derlendi (çapraz clippy), çalıştırılmadı; Android modüllerinin Kotlin tarafını
+  yalnızca CI derledi. Linux arka uçları testlerin kendi sahtelerine karşı çalıştı: testin bir D-Bus'ı (logind,
+  portal, Plasma'nın kabuğu, dosya yöneticisini çağıran biri, uygulamayı hizmet dosyasıyla başlatan veri yolu),
+  testin klasörlerinde `kwriteconfig6` ve `gsettings` (keyfile arka ucu), testin uçbirimleri; asla masaüstünün
+  kendisi.
+- Webde hiçbiri yoktur (her kullanılabilirlik sorgusu false).
+
 ## Pencere arka planları
 
 `Window(backdrop = …)` KompozR'ın kendisinindir (Compose for Desktop'ta yoktur). `transparent` bir pencere ister;
