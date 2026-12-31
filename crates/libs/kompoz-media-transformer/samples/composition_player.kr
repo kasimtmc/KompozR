@@ -1,0 +1,31 @@
+// Samples of kompoz-media-transformer: a composition previewed as it is exported, the edit set again as it changes.
+package dev.kompozr.media.transformer.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.media.effect.*
+import dev.kompozr.media.player.*
+import dev.kompozr.media.transformer.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberCompositionPlayer)
+@Kompozable
+fun CompositionPlayerSample() {
+    val player = rememberCompositionPlayer { CompositionPlayer.Builder().setMaxHeight(720) }
+    var brightness by remember { mutableStateOf(0f) }
+    // Each edit set again: the position and the item's decoder kept, the paused frame drawn again.
+    SideEffect {
+        val item = EditedMediaItem.Builder(MediaItem.fromUri("clip.mp4"))
+            .setEffects(Effects(listOf(), listOf(Brightness(brightness))))
+            .build()
+        player.setComposition(Composition.Builder(listOf(EditedMediaItemSequence.Builder(listOf(item)).build())).build())
+    }
+    Column {
+        VideoPlayerSurface(playerState = player, modifier = Modifier.fillMaxWidth())
+        Button(onClick = { if (player.isPlaying) player.pause() else player.play() }) {
+            Text(if (player.isPlaying) "Pause" else "Play")
+        }
+        Button(onClick = { brightness += 0.1f }) { Text("Brighter") }
+    }
+}

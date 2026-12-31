@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 pub const TIME_END_OF_SOURCE: i64 = i64::MIN;
 
 /// Media3's `MediaItem.ClippingConfiguration`: the part of a media exported (ms).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ClippingConfiguration {
     pub start_position_ms: i64,
     /// [`TIME_END_OF_SOURCE`]: to its end.

@@ -1528,6 +1528,12 @@ impl Inner {
             }
             _ if !self.is_current(listener, generation) => {}
             SessionEvent::ItemTransition(info) => self.item_transition(&info),
+            SessionEvent::MediaInfoChanged(info) => {
+                if self.ready.get() {
+                    self.apply_info(&info);
+                    self.publish_position((self.current_time.peek() * MILLIS).round() as i64);
+                }
+            }
             SessionEvent::Tracks(tracks) => self.tracks.set(tracks),
             SessionEvent::Cues(cues) => self.cues.set(cues),
             SessionEvent::TimedMetadata(metadata) => {

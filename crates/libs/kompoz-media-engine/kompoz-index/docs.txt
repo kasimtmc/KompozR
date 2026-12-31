@@ -69,6 +69,7 @@ doc	probe::ts		MIME	As Android names the container.
 doc	state		MIN_PLAYBACK_SPEED	Slowest supported `playbackSpeed`. The player's interface's companion has it too (Nucleus's `VideoPlayerState.MIN_PLAYBACK_SPEED`).
 doc	downloads		MediaDownload	A download (Kotlin's constructor).
 doc	engine	MediaInfo	new	A media of `durationMs` and a picture of `width` × `height` (none: 0 × 0), with sound, nothing else known.
+doc	engine	SessionEvent	MediaInfoChanged	(stage 20) The media changed as it plays (an edit previewed: its length, its picture's size).
 doc	types		MediaItem	A playlist's item (Kotlin's constructor: `MediaItem("a.mp4", title = "A", headers = mapOf("Cookie" to "…"))`; its headers Kotlin's map, kept in the item's `BTreeMap`).
 doc	types		MediaTrack	A track (Kotlin's constructor).
 doc	types	InterruptionMode	MixWithOthers	Mixes with other apps' audio; no audio focus asked for.
@@ -558,6 +559,7 @@ doc	state	MediaPlaybackState	on_error	Called with each `error` once it is set (w
 doc	state	MediaPlaybackState	on_item_changed	Called with `currentIndex` when another item of the playlist starts, on the UI thread.
 doc	engine	SessionListener	on_item_transition	The source `PlaybackSession.queueNext` queued started, described by `info`.
 doc	engine	SessionListener	on_looped	A native loop wrapped back to the start (see `PlaybackSession.loopsNatively`).
+doc	engine	SessionListener	on_media_info_changed	(stage 20) The media itself changed while it is open, its position kept (Media3's `onTimelineChanged` of a timeline edited: a composition previewed by a `CompositionPlayer` set anew, its length or its picture's size another): the state's duration, size and metadata follow, its position clamped to the new length.
 doc	engine	SessionListener	on_paused_by_engine	The engine paused on its own (audio focus lost, headphones unplugged), not for a pause asked of it nor at the end of the media.
 doc	engine	SessionListener	on_picture_in_picture	(stage 19) The system's picture-in-picture of the video opened or closed (see `PlaybackSession.setPictureInPicture`), by the app or by the user.
 doc	state	MediaPlaybackState	on_playback_ended	Called when the end of the media is reached without looping, on the UI thread.

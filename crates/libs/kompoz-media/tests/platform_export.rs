@@ -79,24 +79,32 @@ impl FrameRenderer for CpuRenderer {
     }
 
     fn render(&mut self, picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
-        let Some(layer) = picture.layers.last() else {
-            let black = [0, 0, 0, 255].repeat((layout.width * layout.height) as usize);
-            return Ok(kompoz_media_transformer::yuv::rgba8_to_nv12(&black, layout));
-        };
-        let (fw, fh, rgba) =
-            kompoz_video::cpu::to_rgba(&layer.frame, Default::default()).ok_or("the frame couldn't be read")?;
-        let (w, h) = (layout.width as usize, layout.height as usize);
-        // (nearest pixels, where the frame isn't the output's size)
-        let mut fitted = vec![0u8; w * h * 4];
-        for y in 0..h {
-            for x in 0..w {
-                let (sx, sy) = (x * fw as usize / w, y * fh as usize / h);
-                let s = (sy * fw as usize + sx) * 4;
-                fitted[(y * w + x) * 4..(y * w + x) * 4 + 4].copy_from_slice(&rgba[s..s + 4]);
-            }
-        }
+        let fitted = rgba_of(picture, (layout.width, layout.height))?;
         Ok(kompoz_media_transformer::yuv::rgba8_to_nv12(&fitted, layout))
     }
+
+    fn render_rgba(&mut self, picture: &Picture<'_>) -> Result<Vec<u8>, String> {
+        rgba_of(picture, picture.drawn_size())
+    }
+}
+
+/// The picture's top layer as RGBA of `size` (nearest pixels, where the frame isn't that size; none: black).
+fn rgba_of(picture: &Picture<'_>, (w, h): (i32, i32)) -> Result<Vec<u8>, String> {
+    let Some(layer) = picture.layers.last() else {
+        return Ok([0, 0, 0, 255].repeat((w * h) as usize));
+    };
+    let (fw, fh, rgba) =
+        kompoz_video::cpu::to_rgba(&layer.frame, Default::default()).ok_or("the frame couldn't be read")?;
+    let (w, h) = (w as usize, h as usize);
+    let mut fitted = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            let (sx, sy) = (x * fw as usize / w, y * fh as usize / h);
+            let s = (sy * fw as usize + sx) * 4;
+            fitted[(y * w + x) * 4..(y * w + x) * 4 + 4].copy_from_slice(&rgba[s..s + 4]);
+        }
+    }
+    Ok(fitted)
 }
 
 /// The GPU's renderer, else the CPU's.
