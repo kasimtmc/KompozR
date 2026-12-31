@@ -171,7 +171,7 @@ fn hdr_frames_stay_hdr() {
     }];
     let effects = VideoEffects::new(vec![Presentation::create_for_height(32).into()]);
     let layout = YuvLayout::packed(64, 32, true);
-    let picture = Picture { size: (32, 16), layers: &layers, effects: &effects, look: None, t_us: 0 };
+    let picture = Picture { size: (32, 16), layers: &layers, effects: &effects, look: None, t_us: 0, scale: 1.0 };
     let out = gpu.render(&picture, &layout).expect("a picture");
     let code =
         |x: usize| u16::from_le_bytes([out[x * 2 + 16 * layout.stride], out[x * 2 + 1 + 16 * layout.stride]]) >> 6;
@@ -221,7 +221,7 @@ fn layer(
 fn composite(gpu: &mut GpuFrames, layers: &[Layer], name: &str) -> (Vec<u8>, YuvLayout) {
     let layout = YuvLayout::packed(64, 36, false);
     let none = VideoEffects::default();
-    let picture = Picture { size: (64, 36), layers, effects: &none, look: None, t_us: 0 };
+    let picture = Picture { size: (64, 36), layers, effects: &none, look: None, t_us: 0, scale: 1.0 };
     let yuv = gpu.render(&picture, &layout).expect("a picture");
     save(name, &nv12_to_rgba(&yuv, &layout), 64, 36);
     (yuv, layout)
@@ -275,7 +275,8 @@ fn composition_effects_draw_over_the_composited_picture_once_and_a_shared_lut_is
     ]);
     let look = effects.look(LookHdr::KeepHdr);
     let layout = YuvLayout::packed(128, 72, false);
-    let picture = Picture { size: (64, 36), layers: &layers, effects: &effects, look: look.as_ref(), t_us: 0 };
+    let picture =
+        Picture { size: (64, 36), layers: &layers, effects: &effects, look: look.as_ref(), t_us: 0, scale: 1.0 };
     let yuv = gpu.render(&picture, &layout).expect("a picture");
     save("composition-effects.png", &nv12_to_rgba(&yuv, &layout), 128, 72);
     let was_red = nv12_at(&yuv, &layout, 16, 16);
@@ -287,7 +288,7 @@ fn composition_effects_draw_over_the_composited_picture_once_and_a_shared_lut_is
     let overlay = VideoEffects::new(vec![OverlayEffect::new(vec![TextureOverlay::from(caption)]).into()]);
     let Some(mut gpu) = frames(64, 36, None) else { return };
     let layout = YuvLayout::packed(64, 36, false);
-    let picture = Picture { size: (64, 36), layers: &layers[..1], effects: &overlay, look: None, t_us: 0 };
+    let picture = Picture { size: (64, 36), layers: &layers[..1], effects: &overlay, look: None, t_us: 0, scale: 1.0 };
     let yuv = gpu.render(&picture, &layout).expect("a picture");
     save("composition-overlay.png", &nv12_to_rgba(&yuv, &layout), 64, 36);
     let bright = (6..30).flat_map(|y| (16..48).map(move |x| (x, y))).any(|(x, y)| nv12_at(&yuv, &layout, x, y).0 > 200);

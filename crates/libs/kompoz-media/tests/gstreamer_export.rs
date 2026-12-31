@@ -130,6 +130,24 @@ mod linux {
             }
             Ok(out)
         }
+        fn render_rgba(&mut self, picture: &Picture<'_>) -> Result<Vec<u8>, String> {
+            // (the top layer, filling the picture, nearest pixels; none: black)
+            let (w, h) = picture.drawn_size();
+            let (w, h) = (w as usize, h as usize);
+            let Some(frame) = picture.layers.last().map(|l| &l.frame) else {
+                return Ok([0, 0, 0, 255].repeat(w * h));
+            };
+            let (fw, fh, rgba) =
+                kompoz_video::cpu::to_rgba(frame, Default::default()).ok_or("the frame couldn't be read")?;
+            let mut out = vec![0u8; w * h * 4];
+            for y in 0..h {
+                for x in 0..w {
+                    let s = ((y * fh as usize / h) * fw as usize + x * fw as usize / w) * 4;
+                    out[(y * w + x) * 4..(y * w + x) * 4 + 4].copy_from_slice(&rgba[s..s + 4]);
+                }
+            }
+            Ok(out)
+        }
     }
 
     /// The GPU's renderer where there is a device, else the CPU's.

@@ -306,6 +306,10 @@ impl FrameRenderer for NoGpu {
     fn render(&mut self, _picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
         Ok(vec![0; layout.len()])
     }
+    fn render_rgba(&mut self, picture: &Picture<'_>) -> Result<Vec<u8>, String> {
+        let (w, h) = picture.drawn_size();
+        Ok(vec![0; (w * h * 4) as usize])
+    }
 }
 
 fn no_gpu() -> RendererFactory {

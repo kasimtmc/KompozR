@@ -9,33 +9,30 @@ use kompoz_graphics::image::ContentScale;
 /// A layer as the renderer was given it: its frame's size, alpha, black, where its frame's origin went, its
 /// horizontal scale, its clip, its item's effects.
 #[derive(Clone, Debug)]
-struct Drawn {
+pub(super) struct Drawn {
     size: (i32, i32),
-    alpha: f32,
-    black: f32,
+    pub(super) alpha: f32,
+    pub(super) black: f32,
     origin: (f32, f32),
-    scale: f32,
+    pub(super) scale: f32,
     clip: Option<Rect>,
     item_effects: usize,
 }
 
 /// A picture as the renderer was given it.
 #[derive(Clone, Debug)]
-struct Pic {
-    t: i64,
-    size: (i32, i32),
-    effects: usize,
-    layers: Vec<Drawn>,
+pub(super) struct Pic {
+    pub(super) t: i64,
+    pub(super) size: (i32, i32),
+    pub(super) effects: usize,
+    pub(super) layers: Vec<Drawn>,
 }
 
-/// A renderer drawing nothing, keeping what it was given.
-struct Keeping(Arc<Mutex<Vec<Pic>>>);
+/// A renderer drawing nothing, keeping what it was given (its pictures' size: its output's).
+pub(super) struct Keeping(pub(super) Arc<Mutex<Vec<Pic>>>, pub(super) (i32, i32));
 
-impl FrameRenderer for Keeping {
-    fn imports_hardware_buffers(&self) -> bool {
-        false
-    }
-    fn render(&mut self, picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
+impl Keeping {
+    fn keep(&mut self, picture: &Picture<'_>) {
         let layers = picture
             .layers
             .iter()
@@ -51,7 +48,20 @@ impl FrameRenderer for Keeping {
             .collect();
         let effects = picture.effects.effects().len();
         self.0.lock().unwrap().push(Pic { t: picture.t_us, size: picture.size, effects, layers });
+    }
+}
+
+impl FrameRenderer for Keeping {
+    fn imports_hardware_buffers(&self) -> bool {
+        false
+    }
+    fn render(&mut self, picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
+        self.keep(picture);
         Ok(vec![0; layout.len()])
+    }
+    fn render_rgba(&mut self, picture: &Picture<'_>) -> Result<Vec<u8>, String> {
+        self.keep(picture);
+        Ok(vec![0; (self.1.0 * self.1.1 * 4) as usize])
     }
 }
 
@@ -60,7 +70,7 @@ fn export_kept(composition: Composition) -> (Arc<Mutex<Recorded>>, Rc<RefCell<He
     let pics: Arc<Mutex<Vec<Pic>>> = Arc::default();
     let kept = pics.clone();
     let renderer: RendererFactory =
-        Arc::new(move |_, _, _| Ok(Box::new(Keeping(kept.clone())) as Box<dyn FrameRenderer>));
+        Arc::new(move |w, h, _| Ok(Box::new(Keeping(kept.clone(), (w, h))) as Box<dyn FrameRenderer>));
     let (rec, heard) = export_on(composition, false, false, renderer);
     let pics = pics.lock().unwrap().clone();
     (rec, heard, pics)

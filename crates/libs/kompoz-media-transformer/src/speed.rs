@@ -106,6 +106,15 @@ impl TimeMap {
         (s.output_us + (input_us.max(0) - s.input_us) as f64 / s.speed as f64).round() as i64
     }
 
+    /// (stage 20) Where `output_us` of the output (µs from the item's start there) is in the item: what
+    /// [`output_us`](Self::output_us) undoes (a preview seeking into an item).
+    pub fn input_us(&self, output_us: i64) -> i64 {
+        let out = output_us.max(0) as f64;
+        let i = self.segments.partition_point(|s| s.output_us <= out);
+        let s = &self.segments[i.saturating_sub(1)];
+        ((s.input_us as f64 + (out - s.output_us) * s.speed as f64).round() as i64).min(self.input_duration_us)
+    }
+
     /// The speed at `input_us`.
     pub fn speed_at(&self, input_us: i64) -> f32 {
         self.segment(input_us).speed
@@ -144,6 +153,12 @@ mod tests {
         assert_eq!(m.output_us(4_000_000), 6_000_000);
         assert_eq!(m.output_duration_us(), 7_500_000);
         assert_eq!(m.speed_at(3_999_999), 0.5);
+        // (stage 20) And back: the output's times to the item's.
+        for input in [0, 1_000_000, 2_000_000, 3_000_000, 4_000_000, 7_000_000, 10_000_000] {
+            assert_eq!(m.input_us(m.output_us(input)), input);
+        }
+        assert_eq!(fast.input_us(2_500_000), 5_000_000);
+        assert_eq!(m.input_us(99_000_000), 10_000_000);
         // Clamped to 0.25..4.
         let slow = TimeMap::new(Some(&ConstantSpeedProvider(0.01)), 1_000_000);
         assert_eq!(slow.output_duration_us(), 4_000_000);

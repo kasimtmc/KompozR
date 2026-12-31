@@ -855,6 +855,30 @@ fn video_size_changes_update_the_video_size() {
     });
 }
 
+/// (stage 20) A media changed as it plays (an edit previewed): its length and size follow, its position kept,
+/// clamped to a shorter length.
+fn a_media_changed_while_open_keeps_its_position() {
+    contract(|c| {
+        let p = &c.player;
+        let s = c.open_ready(PAUSE, 10_000);
+        p.seek_to_millis(4_000);
+        c.run_current();
+        s.listener().on_seek_completed(4_000);
+        c.run_current();
+        s.listener().on_media_info_changed(MediaInfo::new(12_000, 1280, 720));
+        c.run_current();
+        assert_eq!(p.duration_ms(), 12_000);
+        assert_eq!((p.video_width(), p.video_height()), (1280, 720));
+        assert_eq!(p.position_ms(), 4_000);
+        assert!(p.has_media() && !p.is_playing());
+        s.listener().on_media_info_changed(MediaInfo::new(3_000, 1280, 720));
+        c.run_current();
+        assert_eq!(p.duration_ms(), 3_000);
+        assert_eq!(p.position_ms(), 3_000);
+        assert!((p.slider_pos() - 1000.0).abs() < 1e-3, "{}", p.slider_pos());
+    });
+}
+
 fn audio_only_media_has_no_video_size() {
     contract(|c| {
         let p = &c.player;
@@ -1480,6 +1504,7 @@ fn main() {
         ("a_live_stream_seeks_within_its_window", a_live_stream_seeks_within_its_window),
         ("an_error_during_playback_drops_the_media", an_error_during_playback_drops_the_media),
         ("video_size_changes_update_the_video_size", video_size_changes_update_the_video_size),
+        ("a_media_changed_while_open_keeps_its_position", a_media_changed_while_open_keeps_its_position),
         ("audio_only_media_has_no_video_size", audio_only_media_has_no_video_size),
         ("dispose_releases_once_and_silences_everything", dispose_releases_once_and_silences_everything),
         (
