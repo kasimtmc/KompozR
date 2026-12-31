@@ -81,8 +81,12 @@ Every key is optional for an app of KompozR's own repository; outside it, `id` i
 | `android` | table | none | What its Android package says beyond its libraries': the app's own part of its Android manifest (below) |
 | `android.queries` | table | none | The other apps it sees on Android 11 and later: its manifest's `<queries>` |
 | `android.queries.packages` | texts | none | The package names of the apps it opens or asks about (`com.example.gallery`; two parts or more, letters, digits and `_`, each once): a `<package android:name="…" />` each in `<queries>`. `open_app` finds no app it doesn't name. Never all apps (`QUERY_ALL_PACKAGES`: Play allows it only to a few kinds of app) |
-| `linux` | table | none | What its Linux packages say beyond the keys above: the AppImage's update information (below) |
+| `linux` | table | none | What its Linux packages say beyond the keys above: the AppImage's update information, its privileged helpers (below) |
 | `linux.appimage_update` | text | derived from `updates.github` (below); without it none (no updates, no `.zsync`) | The AppImage's update information, the AppImage specification's: `gh-releases-zsync\|<owner>\|<repo>\|<release>\|<file>.zsync` (a GitHub release's file, `latest` or a tag, `*` any text), `zsync\|<http(s) URL>` or `pling-v1-zsync\|<product id>\|<file>.zsync`; printable ASCII without spaces, at most 1023 bytes. Embedded in the AppImage, its `.zsync` written beside it, so AppImageUpdate updates it |
+| `linux.privileged_helpers` | array of tables | none | (stage 21) Each small program of the app's own its Linux packages install to run as root through polkit (the privileged library's `run_privileged_helper`, below) |
+| `linux.privileged_helpers.name` | text | (required in each) | The helper's name: its program's (a binary of the app's package of that name, or a file beside the manifest), installed at `<prefix>/libexec/<id>/<name>`, and its polkit action's last part, `<id>.<name>` (the id in lower case, `_` as `-`); a lower-case letter, then lower-case letters, digits and `-`, each name once |
+| `linux.privileged_helpers.message` | text | (required in each) | What the desktop's authentication prompt says (polkit's `<message>`: `Authentication is required to change a file's owner`) |
+| `linux.privileged_helpers.allow` | text | `auth_admin_keep` | Who may run it in the user's active session, polkit's `allow_active`: `auth_admin_keep` (an administrator's password, kept a few minutes), `auth_admin`, `auth_self_keep`, `auth_self` (the user's own password), `yes`, `no`; outside the active session it is always an administrator's password |
 | `updates` | table | none (it doesn't update itself) | Where the app updates itself from, with the updater library: its GitHub releases (below). `kompoz::app_updates!()` reads it at build time |
 | `updates.github` | text | (required in `updates`) | The GitHub repository of its releases, `owner/repo` (`example/notes`; the owner's letters, digits and `-`, the repository's also `_` and `.`) |
 | `updates.prereleases` | true or false | `false` | Whether it also updates to pre-releases (a release GitHub marks so; SemVer's order, `1.1.0-beta.2` before `1.1.0`) |
@@ -107,6 +111,19 @@ From Android 11 on, an app sees only the other apps it declares (package visibil
 ### AppImage updates (Linux)
 
 An AppImage updates itself from where its update information says (AppImageUpdate, and the launchers that use it): only the blocks that changed are downloaded, as a `.zsync` file published beside the AppImage describes them. An app that publishes its AppImage in GitHub's releases names the release and the file in `[package.metadata.kompoz.linux]`'s `appimage_update`: `gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync`, the version left as `*`, the arch written out (an AppImage of another arch must not update itself from this one's). `kompoz package linux` embeds it (appimagetool's `--updateinformation`: the AppImage's `.upd_info` section) and writes `notes-<version>-linux-x86_64.AppImage.zsync` beside the AppImage (appimagetool's own zsyncmake); a file pattern that doesn't match the AppImage's `.zsync` stops packaging before the build. The AppImage is read back to carry the value, and the `.zsync` must be its own (its name and length; `--check`: its SHA-1). Publish both in the release. KompozR's showcase sets it, and its release attaches the `.zsync`.
+
+### Privileged helpers (Linux)
+
+An app that must do one thing as root (a file manager changing a file's owner, a disk tool formatting a disk) ships that one thing as a small program of its own and runs it with the privileged library (`kompoz-privileged`, the umbrella's `privileged` feature): `run_privileged_helper("chown-helper", args, input)`. The app itself never runs as root. Each helper is named in `[[package.metadata.kompoz.linux.privileged_helpers]]`:
+
+```toml
+[[package.metadata.kompoz.linux.privileged_helpers]]
+name = "chown-helper"
+message = "Authentication is required to change a file's owner"
+allow = "auth_admin_keep"
+```
+
+The app's Linux packages install the program at `<prefix>/libexec/<id>/chown-helper` (`/usr/libexec/com.example.notes/chown-helper`) and a polkit policy file, `/usr/share/polkit-1/actions/<id>.policy`, with an action `<id>.chown-helper` whose `org.freedesktop.policykit.exec.path` is the program: `pkexec` takes that action for it and the desktop's authentication agent asks the user with its message. kompoz-api-index's `App::polkit_policy(prefix)` makes the file from the table (the kompoz tool's packages install it). The helper gets its arguments without a shell and `pkexec`'s clean environment: it must check what it is given, as every program run as root must. The Flatpak and the Snap have no helper (nothing in a sandbox runs as root): `is_privileged_available` says so.
 
 ### Updates from its releases
 

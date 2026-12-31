@@ -1,0 +1,25 @@
+[package]
+name = "kompoz-privileged"
+description = "KompozR's privileged helper on Linux: one program the app's package installs run as the administrator through polkit's pkexec (the app's own polkit action asking the user in the desktop's prompt, its output given back), and polkit asked beforehand whether the user may (CheckAuthorization), with a query of whether this platform can; the action file made from the app's manifest (`linux.privileged_helpers`), a KompozR library"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (its installer; the app's id; Linux's D-Bus: polkit's authority on the system bus)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+# (a helper's output's properties in Kotlin's syntax)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+
+[dev-dependencies]
+# (the app's policy file, as its package installs it: its action ids are the library's)
+kompoz-api-index = { path = "../../core/kompoz-api-index" }

@@ -81,8 +81,12 @@ KompozR'ın kendi deposundaki bir uygulama için her anahtar isteğe bağlıdır
 | `android` | tablo | yok | Android paketinin kütüphanelerininkinin ötesinde söyledikleri: Android manifestinin uygulamanın kendi parçası (aşağıda) |
 | `android.queries` | tablo | yok | Android 11 ve sonrasında gördüğü diğer uygulamalar: manifestinin `<queries>` öğesi |
 | `android.queries.packages` | metinler | yok | Açtığı ya da sorduğu uygulamaların paket adları (`com.example.gallery`; iki ya da daha çok parça, harfler, rakamlar ve `_`, her biri bir kez): her biri `<queries>` içinde bir `<package android:name="…" />`. `open_app` adını vermediği bir uygulamayı bulamaz. Asla bütün uygulamalar değil (`QUERY_ALL_PACKAGES`: Play onu yalnızca birkaç tür uygulamaya tanır) |
-| `linux` | tablo | yok | Linux paketlerinin yukarıdaki anahtarların ötesinde söyledikleri: AppImage'ın güncelleme bilgisi (aşağıda) |
+| `linux` | tablo | yok | Linux paketlerinin yukarıdaki anahtarların ötesinde söyledikleri: AppImage'ın güncelleme bilgisi, ayrıcalıklı yardımcıları (aşağıda) |
 | `linux.appimage_update` | metin | `updates.github`'tan türetilir (aşağıda); o yoksa yok (güncelleme yok, `.zsync` yok) | AppImage'ın güncelleme bilgisi, AppImage belirtimininki: `gh-releases-zsync\|<sahip>\|<depo>\|<sürüm>\|<dosya>.zsync` (bir GitHub sürümünün dosyası, `latest` ya da bir etiket, `*` herhangi bir metin), `zsync\|<http(s) URL>` ya da `pling-v1-zsync\|<ürün kimliği>\|<dosya>.zsync`; boşluksuz yazdırılabilir ASCII, en çok 1023 bayt. AppImage'a gömülür, `.zsync` dosyası yanına yazılır; AppImageUpdate onu böyle günceller |
+| `linux.privileged_helpers` | tablo dizisi | yok | (aşama 21) Uygulamanın Linux paketlerinin polkit üzerinden root olarak çalıştırmak için kurduğu, uygulamanın kendine ait her küçük program (ayrıcalıklı kütüphanenin `run_privileged_helper` işlevi, aşağıda) |
+| `linux.privileged_helpers.name` | metin | (her birinde gerekli) | Yardımcının adı: programının adı (uygulama paketinin bu adlı bir ikili dosyası ya da bildirimin yanındaki bir dosya), `<önek>/libexec/<kimlik>/<ad>` yoluna kurulur; polkit eyleminin son parçasıdır, `<kimlik>.<ad>` (kimlik küçük harfle, `_` yerine `-`); bir küçük harf, ardından küçük harfler, rakamlar ve `-`; her ad bir kez |
+| `linux.privileged_helpers.message` | metin | (her birinde gerekli) | Masaüstünün kimlik doğrulama isteminin söylediği (polkit'in `<message>` öğesi: `Bir dosyanın sahibini değiştirmek için kimlik doğrulaması gerekiyor`) |
+| `linux.privileged_helpers.allow` | metin | `auth_admin_keep` | Kullanıcının etkin oturumunda kimin çalıştırabileceği, polkit'in `allow_active` değeri: `auth_admin_keep` (bir yöneticinin parolası, birkaç dakika saklanır), `auth_admin`, `auth_self_keep`, `auth_self` (kullanıcının kendi parolası), `yes`, `no`; etkin oturumun dışında her zaman bir yöneticinin parolası istenir |
 | `updates` | tablo | yok (kendini güncellemez) | Uygulamanın güncelleyici kütüphaneyle kendini nereden güncellediği: GitHub sürümleri (aşağıda). `kompoz::app_updates!()` onu derleme anında okur |
 | `updates.github` | metin | (`updates` içinde zorunlu) | Sürümlerinin GitHub deposu, `sahip/depo` (`example/notes`; sahibinde harfler, rakamlar ve `-`, deponunkinde ayrıca `_` ve `.`) |
 | `updates.prereleases` | true ya da false | `false` | Ön sürümlere de güncellenip güncellenmediği (GitHub'ın öyle işaretlediği bir sürüm; SemVer'in sırası, `1.1.0-beta.2` `1.1.0`'dan önce) |
@@ -107,6 +111,19 @@ Android 11'den bu yana bir uygulama yalnızca bildirdiği diğer uygulamaları g
 ### AppImage güncellemeleri (Linux)
 
 Bir AppImage kendini güncelleme bilgisinin söylediği yerden günceller (AppImageUpdate ve onu kullanan başlatıcılar): yalnızca değişen bloklar indirilir; AppImage'ın yanında yayımlanan bir `.zsync` dosyası onları tanımlar. AppImage'ını GitHub'ın sürümlerinde yayımlayan bir uygulama, sürümü ve dosyayı `[package.metadata.kompoz.linux]` tablosunun `appimage_update` anahtarında adlandırır: `gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync`; sürüm `*` bırakılır, mimari açıkça yazılır (başka mimarinin AppImage'ı kendini bunun dosyasından güncellememelidir). `kompoz package linux` bunu gömer (appimagetool'un `--updateinformation` seçeneği: AppImage'ın `.upd_info` bölümü) ve AppImage'ın yanına `notes-<sürüm>-linux-x86_64.AppImage.zsync` dosyasını yazar (appimagetool'un kendi zsyncmake'i); AppImage'ın `.zsync` dosyasına uymayan bir dosya kalıbı paketlemeyi derlemeden önce durdurur. AppImage'ın değeri taşıdığı geri okunarak denetlenir, `.zsync` da onun olmalıdır (adı ve uzunluğu; `--check`: SHA-1'i). İkisini de sürümde yayımlayın. KompozR'ın vitrin uygulaması bu anahtarı kullanır, sürümü de `.zsync` dosyasını ekler.
+
+### Ayrıcalıklı yardımcılar (Linux)
+
+Bir işi root olarak yapması gereken bir uygulama (bir dosyanın sahibini değiştiren bir dosya yöneticisi, bir diski biçimlendiren bir disk aracı) o tek işi kendine ait küçük bir program olarak dağıtır ve ayrıcalıklı kütüphaneyle çalıştırır (`kompoz-privileged`, şemsiyenin `privileged` özelliği): `run_privileged_helper("chown-helper", args, input)`. Uygulamanın kendisi hiçbir zaman root olarak çalışmaz. Her yardımcı `[[package.metadata.kompoz.linux.privileged_helpers]]` içinde adlandırılır:
+
+```toml
+[[package.metadata.kompoz.linux.privileged_helpers]]
+name = "chown-helper"
+message = "Bir dosyanın sahibini değiştirmek için kimlik doğrulaması gerekiyor"
+allow = "auth_admin_keep"
+```
+
+Uygulamanın Linux paketleri programı `<önek>/libexec/<kimlik>/chown-helper` yoluna (`/usr/libexec/com.example.notes/chown-helper`) ve bir polkit ilke dosyasını `/usr/share/polkit-1/actions/<kimlik>.policy` yoluna kurar; dosyada `org.freedesktop.policykit.exec.path` değeri bu program olan bir `<kimlik>.chown-helper` eylemi vardır: `pkexec` program için bu eylemi alır, masaüstünün kimlik doğrulama aracısı da kullanıcıya eylemin iletisiyle sorar. Dosyayı tablodan kompoz-api-index'in `App::polkit_policy(prefix)` işlevi yapar (kompoz aracının paketleri onu kurar). Yardımcı argümanlarını kabuk olmadan ve `pkexec`'in temiz ortamıyla alır: root olarak çalışan her program gibi kendisine verileni denetlemelidir. Flatpak'te ve Snap'te yardımcı yoktur (korumalı alanda hiçbir şey root olarak çalışmaz): `is_privileged_available` bunu söyler.
 
 ### Sürümlerinden güncellemeler
 

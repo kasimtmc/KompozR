@@ -117,7 +117,11 @@ pub const APP: &[Key] = &[
         "the package names of the apps it opens or asks about (`com.example.gallery`: `<package android:name>` each; \
          `open_app` finds no app it doesn't name); never all of them (QUERY_ALL_PACKAGES)",
     ),
-    key("linux", Type::Table, "what its Linux packages say beyond the keys above (the AppImage's update information)"),
+    key(
+        "linux",
+        Type::Table,
+        "what its Linux packages say beyond the keys above (the AppImage's update information, its privileged helpers)",
+    ),
     key(
         "linux.appimage_update",
         Type::Text,
@@ -126,6 +130,28 @@ pub const APP: &[Key] = &[
          AppImage (its `.upd_info` section), its `.zsync` written beside it, so AppImageUpdate updates it; none and \
          `updates.github` given: that repository's releases' (`gh-releases-zsync|owner|repo|latest|<package>-*-linux-\
          <arch>.AppImage.zsync`)",
+    ),
+    key(
+        "linux.privileged_helpers",
+        Type::Tables,
+        "(stage 21) each small program of the app's own its Linux packages install to run as root through polkit          (the privileged library's `run_privileged_helper`): the program at `<prefix>/libexec/<id>/<name>`, and a          polkit action `<id>.<name>` for it in `/usr/share/polkit-1/actions/<id>.policy` (`App::polkit_policy`)",
+    ),
+    Key {
+        path: "linux.privileged_helpers.name",
+        ty: Type::Text,
+        required: true,
+        doc: "the helper's name: its program's (a binary of the app's package of that name, or a file beside the               manifest) and its action's last part; lower-case letters, digits and `-`",
+    },
+    Key {
+        path: "linux.privileged_helpers.message",
+        ty: Type::Text,
+        required: true,
+        doc: "what the desktop's prompt says (polkit's `<message>`: `Authentication is required to change a file's               owner`)",
+    },
+    key(
+        "linux.privileged_helpers.allow",
+        Type::Text,
+        "who may run it in the user's active session, polkit's `allow_active`: `auth_admin_keep` (default: an          administrator's password, kept a few minutes), `auth_admin`, `auth_self_keep`, `auth_self`, `yes`, `no`",
     ),
     key(
         "updates",
@@ -372,9 +398,44 @@ fn values_of_app(name: &str, m: &Json, problems: &mut Vec<String>) {
     {
         problems.push(format!("{name}: {e}"));
     }
+    if let Err(e) = privileged_helpers(m.get("linux").get("privileged_helpers")) {
+        problems.push(format!("{name}: {e}"));
+    }
     if let Err(e) = updates(m.get("updates")) {
         problems.push(format!("{name}: {e}"));
     }
+}
+
+/// polkit's answers an action's `allow_active` takes.
+const POLKIT_ALLOW: &[&str] = &["auth_admin_keep", "auth_admin", "auth_self_keep", "auth_self", "yes", "no"];
+
+/// (stage 21) `linux.privileged_helpers`' entries read and checked (their keys' types are [`check`]'s): each name
+/// lower-case letters, digits and `-` (a program's name and an action id's part), once; `allow` one of polkit's.
+fn privileged_helpers(entries: &Json) -> Result<Vec<PrivilegedHelper>, String> {
+    let mut helpers: Vec<PrivilegedHelper> = Vec::new();
+    for e in entries.as_array() {
+        let (Some(name), Some(message)) = (e.get("name").as_str(), e.get("message").as_str()) else { continue };
+        let first = name.chars().next();
+        if !first.is_some_and(|c| c.is_ascii_lowercase())
+            || !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        {
+            return Err(format!(
+                "`linux.privileged_helpers`: the name {name:?} isn't a helper's (a lower-case letter, then lower-case                  letters, digits and -: chown-helper)"
+            ));
+        }
+        if helpers.iter().any(|h| h.name == name) {
+            return Err(format!("`linux.privileged_helpers`: {name:?} is named twice"));
+        }
+        let allow = e.get("allow").as_str().unwrap_or("auth_admin_keep");
+        if !POLKIT_ALLOW.contains(&allow) {
+            return Err(format!(
+                "`linux.privileged_helpers`: {name:?}'s `allow` = {allow:?}: one of {}",
+                POLKIT_ALLOW.join(", ")
+            ));
+        }
+        helpers.push(PrivilegedHelper { name: name.into(), message: message.into(), allow: allow.into() });
+    }
+    Ok(helpers)
 }
 
 /// `updates`' values read and checked (its keys' types are [`check`]'s): none where the table has no `updates`.
@@ -543,8 +604,23 @@ pub struct App {
     /// `linux.appimage_update`: the AppImage's update information ([`appimage_update`]'s forms; none: the AppImage
     /// has none, and no `.zsync` is made).
     pub linux_appimage_update: Option<String>,
+    /// `linux.privileged_helpers`: the programs its Linux packages install to run as root through polkit
+    /// ([`App::polkit_policy`]).
+    pub linux_privileged_helpers: Vec<PrivilegedHelper>,
     /// `updates`: where the app updates itself from; none where the table has no `updates`.
     pub updates: Option<Updates>,
+}
+
+/// (stage 21) A `[[package.metadata.kompoz.linux.privileged_helpers]]` entry: a program of the app's run as root
+/// through polkit (the privileged library's `run_privileged_helper`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PrivilegedHelper {
+    /// Its name: its program's, installed at `<prefix>/libexec/<id>/<name>`, and its action's last part.
+    pub name: String,
+    /// What the desktop's prompt says.
+    pub message: String,
+    /// polkit's `allow_active` of its action (`auth_admin_keep` where the table says nothing).
+    pub allow: String,
 }
 
 /// (stage 20) `[package.metadata.kompoz.updates]`: the releases an app updates itself from (the updater library;
@@ -592,6 +668,8 @@ impl App {
             mpv_codecs_left_out: table.get("mpv").get("codecs_left_out").strings(),
             android_query_packages: table.get("android").get("queries").get("packages").strings(),
             linux_appimage_update: table.get("linux").get("appimage_update").as_str().map(String::from),
+            linux_privileged_helpers: privileged_helpers(table.get("linux").get("privileged_helpers"))
+                .map_err(|e| format!("{name}: {e}"))?,
             updates: updates(table.get("updates")).map_err(|e| format!("{name}: {e}"))?,
         };
         if let Some(id) = &app.id {
@@ -622,6 +700,51 @@ impl App {
         let (owner, repo) = updates.github.split_once('/')?;
         let release = if updates.prereleases { "latest-all" } else { "latest" };
         Some(format!("gh-releases-zsync|{owner}|{repo}|{release}|{package}-*-linux-{arch}.AppImage.zsync"))
+    }
+
+    /// (stage 21) The polkit action id of the app's helper `name`: the app's id in lower case (`_` as `-`, polkit's
+    /// ids' characters) and the helper's name, `<id>.<name>` — what the privileged library's `helper_action_id`
+    /// says at run time.
+    pub fn polkit_action_id(id: &str, name: &str) -> String {
+        format!("{}.{name}", id.to_ascii_lowercase().replace('_', "-"))
+    }
+
+    /// (stage 21) The polkit policy file its Linux packages install as `/usr/share/polkit-1/actions/<id>.policy`
+    /// (where `prefix` is `/usr`; `<prefix>/share/polkit-1/actions` otherwise, which polkit reads only where the
+    /// system's is a link to it): an action of each of `linux.privileged_helpers`, `pkexec` running the program
+    /// `<prefix>/libexec/<id>/<name>` (`org.freedesktop.policykit.exec.path`) and the desktop's prompt saying its
+    /// message; an administrator's password asked outside the active session. None where it names no helper or
+    /// has no id.
+    pub fn polkit_policy(&self, prefix: &str) -> Option<String> {
+        let id = self.id.as_deref()?;
+        if self.linux_privileged_helpers.is_empty() {
+            return None;
+        }
+        let escaped =
+            |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
+        let vendor = self.developer.clone().or_else(|| self.name.clone()).unwrap_or_else(|| id.to_string());
+        let mut xml = String::from(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE policyconfig PUBLIC \"-//freedesktop//DTD polkit \
+             Policy Configuration 1.0//EN\"\n  \"http://www.freedesktop.org/software/polkit/policyconfig-1.dtd\">\n\
+             <!-- Made from [package.metadata.kompoz.linux] of the app's Cargo.toml. -->\n<policyconfig>\n",
+        );
+        xml.push_str(&format!("  <vendor>{}</vendor>\n", escaped(&vendor)));
+        let prefix = prefix.trim_end_matches('/');
+        for h in &self.linux_privileged_helpers {
+            // (the id and the name are checked as the table was read: nothing in them to escape)
+            xml.push_str(&format!(
+                "  <action id=\"{}\">\n    <message>{}</message>\n    <defaults>\n      \
+                 <allow_any>auth_admin</allow_any>\n      <allow_inactive>auth_admin</allow_inactive>\n      \
+                 <allow_active>{}</allow_active>\n    </defaults>\n    <annotate \
+                 key=\"org.freedesktop.policykit.exec.path\">{prefix}/libexec/{id}/{}</annotate>\n  </action>\n",
+                App::polkit_action_id(id, &h.name),
+                escaped(&h.message),
+                h.allow,
+                h.name,
+            ));
+        }
+        xml.push_str("</policyconfig>\n");
+        Some(xml)
     }
 
     /// (stage 20) The app's own part of its Android manifest that its table says (`android.*`), merged into the
@@ -812,6 +935,10 @@ mod tests {
             "android.queries.packages",
             "linux",
             "linux.appimage_update",
+            "linux.privileged_helpers",
+            "linux.privileged_helpers.name",
+            "linux.privileged_helpers.message",
+            "linux.privileged_helpers.allow",
             "updates",
             "updates.github",
             "updates.prereleases",
@@ -1008,6 +1135,49 @@ mod tests {
         assert_eq!(app.appimage_update("raf", "x86_64").as_deref(), Some("zsync|https://a.b/c.zsync"));
         // Neither: none (no update information, no `.zsync`).
         assert_eq!(read("{}").appimage_update("raf", "x86_64"), None);
+    }
+
+    #[test]
+    fn an_apps_privileged_helpers_make_its_polkit_policy() {
+        let table = parse(
+            r#"{"id":"com.plyg.my_raf","developer":"Plyg & co","linux":{"privileged_helpers":[
+                {"name":"chown-helper","message":"Change a file's <owner>"},
+                {"name":"mount2","message":"Mount a disk","allow":"auth_self"}]}}"#,
+        )
+        .unwrap();
+        assert!(check("raf", &table).is_empty(), "{:?}", check("raf", &table));
+        let app = App::read("raf", &table).unwrap();
+        assert_eq!(app.linux_privileged_helpers.len(), 2);
+        assert_eq!(app.linux_privileged_helpers[0].allow, "auth_admin_keep");
+        assert_eq!(App::polkit_action_id("com.plyg.my_raf", "mount2"), "com.plyg.my-raf.mount2");
+        let xml = app.polkit_policy("/usr/").unwrap();
+        let parsed = crate::xml::parse(&xml).unwrap();
+        let vendor = parsed.elements().find(|e| e.name == "vendor").unwrap();
+        assert_eq!(vendor.text(), "Plyg & co");
+        let actions: Vec<_> = parsed.elements().filter(|e| e.name == "action").collect();
+        let ids: Vec<&str> = actions.iter().filter_map(|a| a.attribute("id")).collect();
+        assert_eq!(ids, ["com.plyg.my-raf.chown-helper", "com.plyg.my-raf.mount2"]);
+        let child = |a: &crate::xml::Element, name: &str| a.elements().find(|e| e.name == name).unwrap().text();
+        assert_eq!(child(actions[0], "message"), "Change a file's <owner>");
+        assert_eq!(child(actions[0], "annotate"), "/usr/libexec/com.plyg.my_raf/chown-helper");
+        let defaults = actions[1].elements().find(|e| e.name == "defaults").unwrap();
+        assert_eq!(child(defaults, "allow_active"), "auth_self");
+        assert_eq!(child(defaults, "allow_any"), "auth_admin");
+        // Nothing named, nothing made.
+        assert_eq!(App::read("raf", &parse(r#"{"id":"a.b.c"}"#).unwrap()).unwrap().polkit_policy("/usr"), None);
+        // What the table can get wrong.
+        for (bad, why) in [
+            (r#"[{"name":"Chown","message":"m"}]"#, "isn't a helper's"),
+            (r#"[{"name":"a","message":"m"},{"name":"a","message":"n"}]"#, "named twice"),
+            (r#"[{"name":"a","message":"m","allow":"always"}]"#, "one of auth_admin_keep"),
+        ] {
+            let t = parse(&format!(r#"{{"linux":{{"privileged_helpers":{bad}}}}}"#)).unwrap();
+            let p = check("raf", &t).join("\n");
+            assert!(p.contains(why), "{bad}: {p}");
+            assert!(App::read("raf", &t).unwrap_err().contains(why));
+        }
+        let t = parse(r#"{"linux":{"privileged_helpers":[{"name":"a"}]}}"#).unwrap();
+        assert!(check("raf", &t).join("\n").contains("entry has no `message`"), "{:?}", check("raf", &t));
     }
 
     #[test]

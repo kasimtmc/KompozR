@@ -1908,6 +1908,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-privileged"
+version = "0.6.0"
+dependencies = [
+ "kompoz-api-index",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+]
+
+[[package]]
 name = "kompoz-qr"
 version = "0.6.0"
 dependencies = [
