@@ -1407,6 +1407,10 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
     back (found by the clip's description's time stamp, Android 8 and later, without reading the clip; none if it
     was emptied meanwhile).
   - The web has no event, and reading the clipboard without a gesture asks the user: `Unsupported`.
+- (stage 21) Files cut (`withCut(true)`): Linux writes and reads GNOME's and KDE's marks, Windows the Explorer's
+  `Preferred DropEffect`; macOS and Android have no system mark, so cut files leave the app as copied ones (the app
+  moving them is the app's own doing). The marks were checked in the tests (the entries offered and read back);
+  Windows' wasn't tried with the Explorer yet.
 - Clipboard changes run on X11, Wayland (with and without data-control) and headless in the tests; Windows' and macOS's
   are built for CI but not tried on a desktop yet, Android's not yet on a phone.
 - `watchSupport()` is read as the content composes: it doesn't follow the platform's callbacks changing afterwards.
@@ -1807,6 +1811,30 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - Windows, macOS and Android were compiled here (cross clippy) and not run by hand; the Linux backend ran on a desktop
   of the tests' own (XDG folders of a temporary directory, a D-Bus of the test's, a portal of the test's).
 - The web has none of it (`isOpenWithAvailable` false for every feature).
+
+## The trash (kompoz-trash)
+
+- Linux follows the freedesktop.org Trash specification 1.0 as Raf's file manager does: a file of the home's disk goes
+  to the home trash, one of another disk to that disk's (`$topdir/.Trash/$uid` when `.Trash` is a sticky folder and
+  not a link, else `$topdir/.Trash-$uid`, made with mode 0700); a disk where neither can be made has no trash
+  (`TrashError.NoTrash`), nor are the trashes of disks unmounted meanwhile listed. A sandboxed app (Flatpak, Snap)
+  isn't sent through the Trash portal: inside the sandbox it reaches the home trash its permissions allow, or none.
+- Linux keeps folders' sizes in `directorysizes` (written when a folder is trashed and when the trash is listed); the
+  size of a folder trashed by another app without that cache is counted when it is listed, the first time.
+- Windows: a file too big for the Recycle Bin (or on a disk without one) makes the shell ask whether to delete it for
+  good; "no" gives `TrashError.NoTrash`, "yes" deletes it. The bin's items are read from their `$I` files (the
+  original path, the deletion time, the size), so a bin of a disk the shell doesn't show isn't listed.
+- macOS has no "put back" for apps: `Restore` is unavailable (`restoreFromTrashTo` moves an item where the app says),
+  and an item's `originalPath` is unknown. Only the home's `~/.Trash` is listed (not the `.Trashes` of other volumes),
+  and reading it needs Full Disk Access on macOS 10.15 and later (else `trashedItems` fails with the system's words).
+- Android has a trash for media alone (MediaStore, Android 11 and later; unavailable before): a file that isn't a
+  photo, a video or a sound has none (`TrashError.NoTrash`). Each move, restore and delete asks the user in the
+  system's dialog (`Cancelled` if they say no); an item goes back only to its own place (`RestoreTo` unavailable), its
+  deletion time is the system's expiry less 30 days.
+- Windows, macOS and Android were compiled here (cross clippy) and not run; the Kotlin of the Android side was
+  compiled by CI only. The Linux backend ran in the tests on temporary homes and on a second disk (the build folder's)
+  with its own topdir trash, never on the desktop's own trash.
+- The web has none (`isTrashAvailable` false for every feature).
 
 ## Window backdrops
 

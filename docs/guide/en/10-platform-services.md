@@ -760,6 +760,14 @@ histories that read the same hint (cliphist on wlroots, for one) leave it out; G
 honour it. Windows marks it with `ExcludeClipboardContentFromMonitorProcessing`, macOS with
 `org.nspasteboard.ConcealedType`.
 
+A file manager's "Cut" is the same entry marked: `entry.withCut(true)` says the files are to be moved where they are
+pasted, `entry.isCut` reads the mark back, the app's own or another app's (an entry is copied, `false`, unless marked).
+On Linux the mark is GNOME's `cut` as the first line of `x-special/gnome-copied-files` and KDE's
+`application/x-kde-cutselection` holding `1` (what Dolphin writes and reads); Windows writes the Explorer's
+`Preferred DropEffect` (a move, `DROPEFFECT_MOVE`, for cut files; copy and link for copied ones) and reads the same
+from another app's files. macOS and Android have no system mark for cut files (Finder decides a move when the user
+pastes, with ⌥⌘V): there no mark reaches the system's clipboard, and the files are pasted as copied.
+
 ### Following the clipboard
 
 `ClipboardChangedEffect` runs its block each time the clipboard changes — another app copied, or this one — while it is composed (KompozR's: Compose has none; Android's `OnPrimaryClipChangedListener` as a composable). `Clipboard`'s `addPrimaryClipChangedListener` and `removePrimaryClipChangedListener` are the same without a composable. The platform is told to follow the clipboard only while someone listens. What it can tell is `watchSupport()`, read from the platform as the content composes:
@@ -4378,3 +4386,186 @@ paths), `choose_app_for`, `set_default_app`, `mime_type_of` (any `AsRef<Path>`),
 `OpenWithBackend` given to `kompoz::open_with::set_open_with_backend`; Linux's backend is public too
 (`open_with::linux::DesktopApps`, with the `desktop_entry` and `mimeapps` readers), for a launcher or file manager of
 your own.
+
+## The trash
+
+The `kompoz-trash` library (feature `trash`) is the system's trash, as a file manager uses it.
+`moveToTrash(paths)` moves files and folders there (all of them, or none past the first that fails),
+`trashedItems()` lists what the trash holds — each a `TrashItem`: its `name`, `originalPath` (where it was),
+`deletedAt` (milliseconds since 1970), `size` (a folder's whole), `isDirectory` and an `id` of the system's —, the
+latest first. `restoreFromTrash(item)` puts an item back where it was and gives the path; where something is there now
+it fails with `TrashError.AlreadyExists` (the place taken) and leaves the item in the trash, so the app asks the user
+and calls `restoreFromTrashTo(item, path)` with another place (or with the same, once the other file is out of the
+way). `deletePermanently(items)` deletes items for good, `emptyTrash()` all of them. Each gives a `Result`:
+`TrashError.NotFound` (no such file), `NoTrash` (the file's disk has no trash: delete it for good instead, after
+asking), `NoSuchItem` (the item is gone from the trash meanwhile), `Cancelled` (the user said no to the system's
+question), `Unsupported`, `Failed` with the system's words.
+
+`isTrashAvailable(TrashFeature.Restore)` (`MoveToTrash`, `List`, `Restore`, `RestoreTo`, `DeletePermanently`,
+`Empty`) says what this system does. On Linux the trash is the freedesktop.org Trash specification's, as GNOME's,
+KDE's and other file managers share it: the home trash (`$XDG_DATA_HOME/Trash`) for the files of the home's disk, and
+on another disk the disk's own (`$topdir/.Trash/$uid` where the administrator made a sticky `.Trash`, else
+`$topdir/.Trash-$uid`), each item a file in `files/` and its `.trashinfo` in `info/` (the original path
+percent-encoded, the deletion time), folders' sizes kept in `directorysizes`. Windows uses the Recycle Bin (the shell's
+own move, the Explorer's undo included), macOS the Finder's trash (which doesn't tell where an item was: there
+`Restore` is unavailable and `restoreFromTrashTo` puts an item where the app says). Android has a trash for media alone (Android 11 and
+later): MediaStore's trashed photos, videos and sounds, which the system deletes after 30 days; each move, restore or
+delete asks the user first. The web has none.
+
+<!-- example: kr/platform/trash.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.trash.*
+import dev.kompozr.ui.*
+
+// A file manager's trash: a file moved there, what the trash holds, an item put back (beside its place, under
+// another name, where that is taken now), an item deleted for good, and the trash emptied.
+@Kompozable
+fun TrashPlace(file: String) {
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf(listOf<TrashItem>()) }
+    var listed by remember { mutableStateOf(0) }
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(listed) { items = trashedItems().getOrNull() ?: listOf() }
+    Column {
+        if (isTrashAvailable(TrashFeature.MoveToTrash)) {
+            Button(onClick = {
+                scope.launch {
+                    val moved = moveToTrash(listOf(file))
+                    status = if (moved.isSuccess) "Moved to the trash" else "Not moved: ${moved.exceptionOrNull()}"
+                    listed += 1
+                }
+            }) { Text("Move to Trash") }
+        }
+        for (item in items) {
+            Button(onClick = {
+                scope.launch {
+                    val restored = restoreFromTrash(item)
+                    status = if (restored.isSuccess) {
+                        "Restored ${item.name}"
+                    } else {
+                        val other = "$file (restored)"
+                        if (restoreFromTrashTo(item, other).isSuccess) {
+                            "Restored as $other"
+                        } else {
+                            "Not restored: ${restored.exceptionOrNull()}"
+                        }
+                    }
+                    listed += 1
+                }
+            }) { Text("Restore ${item.name}") }
+            Button(onClick = {
+                scope.launch {
+                    val deleted = deletePermanently(listOf(item))
+                    status = if (deleted.isSuccess) "Deleted ${item.name}" else "Not deleted: ${deleted.exceptionOrNull()}"
+                    listed += 1
+                }
+            }) { Text("Delete ${item.name}") }
+        }
+        if (items.isNotEmpty() && isTrashAvailable(TrashFeature.Empty)) {
+            Button(onClick = {
+                scope.launch {
+                    status = if (emptyTrash().isSuccess) "Emptied" else "Not emptied"
+                    listed += 1
+                }
+            }) { Text("Empty Trash") }
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/trash.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's trash: a file moved there, what the trash holds, an item put back (beside its place, under
+// another name, where that is taken now), an item deleted for good, and the trash emptied.
+#[kompozable]
+pub fn TrashPlace(file: String) {
+    let scope = remember_coroutine_scope();
+    let mut items = remember(mutable_state_of(Vec::<TrashItem>::new()));
+    let mut listed = remember(mutable_state_of(0));
+    let mut status = remember(mutable_state_of(String::new()));
+    LaunchedEffect(listed, {
+        items = trashed_items().await.unwrap_or_default();
+    });
+    Column(
+        content = {
+            if is_trash_available(TrashFeature::MoveToTrash) {
+                Button(
+                    on_click = {
+                        let file = file.clone();
+                        scope.launch({
+                            status = match move_to_trash([&file]).await {
+                                Ok(()) => "Moved to the trash".to_string(),
+                                Err(e) => format!("Not moved: {e}"),
+                            };
+                            listed += 1;
+                        });
+                    },
+                    content = { Text("Move to Trash") },
+                );
+            }
+            for item in items.clone() {
+                Button(
+                    on_click = {
+                        let (item, file) = (item.clone(), file.clone());
+                        scope.launch({
+                            status = match restore_from_trash(item.clone()).await {
+                                Ok(_) => format!("Restored {}", item.name),
+                                Err(e) => {
+                                    let other = format!("{file} (restored)");
+                                    match restore_from_trash_to(item, &other).await {
+                                        Ok(_) => format!("Restored as {other}"),
+                                        Err(_) => format!("Not restored: {e}"),
+                                    }
+                                }
+                            };
+                            listed += 1;
+                        });
+                    },
+                    content = { Text(format!("Restore {}", item.name)) },
+                );
+                Button(
+                    on_click = {
+                        let item = item.clone();
+                        scope.launch({
+                            status = match delete_permanently([item.clone()]).await {
+                                Ok(()) => format!("Deleted {}", item.name),
+                                Err(e) => format!("Not deleted: {e}"),
+                            };
+                            listed += 1;
+                        });
+                    },
+                    content = { Text(format!("Delete {}", item.name)) },
+                );
+            }
+            if !items.is_empty() && is_trash_available(TrashFeature::Empty) {
+                Button(
+                    on_click = {
+                        scope.launch({
+                            status = if empty_trash().await.is_ok() { "Emptied" } else { "Not emptied" }.to_string();
+                            listed += 1;
+                        });
+                    },
+                    content = { Text("Empty Trash") },
+                );
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Rust's names: `move_to_trash` (any iterable of `Into<PathBuf>`), `trashed_items`, `restore_from_trash`,
+`restore_from_trash_to(item, path)` (any `Into<PathBuf>`), `delete_permanently` (any iterable of items),
+`empty_trash`, `is_trash_available`, `TrashItem`, `TrashFeature`, `TrashError`. A platform of your own (or a test)
+answers them with a `TrashBackend` given to `kompoz::trash::set_trash_backend`; Linux's is public too
+(`trash::freedesktop`: `FreedesktopTrash`, and the specification's `Trash`, `Trashed`, `trashes`, `move_to_trash`,
+`list`, `restore`, `erase`, `empty`), for a file manager's own trash view.

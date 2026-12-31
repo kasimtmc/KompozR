@@ -90,6 +90,7 @@ guide-examples/material3 kompozable ThemedButton - docs/guide/examples/rs/materi
 guide-examples/platform kompozable TitleBar rrr docs/guide/examples/rs/platform/title_bar.rs
 guide-examples/platform kompozable TokenBox - docs/guide/examples/rs/platform/secrets.rs
 guide-examples/platform kompozable TrackRow rr docs/guide/examples/rs/platform/audio_tags.rs
+guide-examples/platform kompozable TrashPlace r docs/guide/examples/rs/platform/trash.rs
 guide-examples/updates kompozable UpdatesRow r docs/guide/examples/rs/updates/own_card.rs
 guide-examples/material3 kompozable UploadScreen r docs/guide/examples/rs/material3/motion.rs
 guide-examples/platform kompozable VideoCaption r docs/guide/examples/rs/platform/media_probe.rs

@@ -766,6 +766,15 @@ olmasın: KDE'nin Klipper'ı ve aynı ipucuna bakan pano geçmişleri (örneğin
 GNOME'un buna uyacak kendi geçmişi yoktur. Windows onu `ExcludeClipboardContentFromMonitorProcessing` ile, macOS
 `org.nspasteboard.ConcealedType` ile işaretler.
 
+Bir dosya yöneticisinin "Kes"i aynı girdinin işaretlenmişidir: `entry.withCut(true)` dosyaların yapıştırıldıkları
+yere taşınacağını söyler, `entry.isCut` işareti geri okur, uygulamanın kendisininkini ya da başka bir uygulamanınkini
+(bir girdi işaretlenmedikçe kopyalanmıştır, `false`). Linux'ta işaret, GNOME'un `x-special/gnome-copied-files`'ın
+ilk satırındaki `cut`'ı ve KDE'nin içinde `1` yazan `application/x-kde-cutselection`'ıdır (Dolphin'in yazıp
+okuduğu); Windows Gezgin'in `Preferred DropEffect`'ini yazar (kesilen dosyalar için bir taşıma, `DROPEFFECT_MOVE`;
+kopyalananlar için kopya ve bağlantı) ve başka bir uygulamanın dosyalarından da aynısını okur. macOS'ta ve
+Android'de kesilen dosyalar için bir sistem işareti yoktur (Finder taşımaya kullanıcı yapıştırırken, ⌥⌘V ile karar
+verir): orada sistemin panosuna bir işaret ulaşmaz, dosyalar kopyalanmış olarak yapıştırılır.
+
 ### Panoyu izlemek
 
 `ClipboardChangedEffect`, oluşturulduğu sürece pano her değiştiğinde (başka bir uygulama ya da bu uygulama kopyalayınca) bloğunu çalıştırır (KompozR'ın: Compose'da yok; Android'in `OnPrimaryClipChangedListener`'ı bir oluşturulabilir olarak). `Clipboard`'un `addPrimaryClipChangedListener` ve `removePrimaryClipChangedListener`'ı oluşturulabilir olmadan aynısıdır. Platform panoyu yalnız dinleyen varken izler. Neyi bildirebildiğini `watchSupport()` söyler, içerik oluşturulurken platformdan okunur:
@@ -4409,3 +4418,187 @@ Rust'taki adları: `apps_for` (herhangi bir `Into<PathBuf>`), `apps_for_mime_typ
 bunları `kompoz::open_with::set_open_with_backend`'e verilen bir `OpenWithBackend` ile yanıtlar; Linux'un arka ucu da
 herkese açıktır (`open_with::linux::DesktopApps`, `desktop_entry` ve `mimeapps` okuyucularıyla), kendi başlatıcınız ya
 da dosya yöneticiniz için.
+
+## Çöp kutusu
+
+`kompoz-trash` kütüphanesi (`trash` özelliği), bir dosya yöneticisinin kullandığı gibi sistemin çöp kutusudur.
+`moveToTrash(paths)` dosyaları ve klasörleri oraya taşır (hepsini, ya da başarısız olan ilkinden sonrakilerin
+hiçbirini), `trashedItems()` çöp kutusunda olanları listeler — her biri bir `TrashItem`: `name`'i, `originalPath`'i
+(nerede olduğu), `deletedAt`'ı (1970'ten beri milisaniye), `size`'ı (bir klasörün tamamı), `isDirectory`'si ve
+sistemin bir `id`'si —, en son atılan en başta. `restoreFromTrash(item)` bir öğeyi olduğu yere geri koyar ve yolunu
+verir; orada şimdi başka bir şey varsa `TrashError.AlreadyExists` (dolu yer) ile başarısız olur ve öğeyi çöp kutusunda
+bırakır; böylece uygulama kullanıcıya sorar ve `restoreFromTrashTo(item, path)`'i başka bir yerle (ya da öteki dosya
+yoldan çekildiyse aynısıyla) çağırır. `deletePermanently(items)` öğeleri temelli siler, `emptyTrash()` hepsini. Her
+biri bir `Result` verir: `TrashError.NotFound` (böyle bir dosya yok), `NoTrash` (dosyanın diskinde çöp kutusu yok:
+sorduktan sonra temelli silin), `NoSuchItem` (öğe bu arada çöp kutusundan gitmiş), `Cancelled` (kullanıcı sistemin
+sorusuna hayır dedi), `Unsupported`, sistemin sözleriyle `Failed`.
+
+`isTrashAvailable(TrashFeature.Restore)` (`MoveToTrash`, `List`, `Restore`, `RestoreTo`, `DeletePermanently`,
+`Empty`) bu sistemin ne yaptığını söyler. Linux'ta çöp kutusu, GNOME'un, KDE'nin ve öteki dosya yöneticilerinin
+paylaştığı freedesktop.org Çöp Kutusu belirtiminindir: evin diskindeki dosyalar için ev çöp kutusu
+(`$XDG_DATA_HOME/Trash`), başka bir diskte o diskin kendisininki (yönetici yapışkan bir `.Trash` yaptıysa
+`$topdir/.Trash/$uid`, yoksa `$topdir/.Trash-$uid`); her öğe `files/` içinde bir dosya ve `info/` içinde onun
+`.trashinfo`'su (yüzde kodlamalı özgün yol, silinme zamanı), klasörlerin boyutları `directorysizes`'ta tutulur.
+Windows Geri Dönüşüm Kutusu'nu (kabuğun kendi taşıması, Gezgin'in geri alması da) kullanır, macOS Finder'ın çöp
+kutusunu (bir öğenin nerede olduğunu söylemez: orada `Restore` yoktur, `restoreFromTrashTo` öğeyi uygulamanın
+söylediği yere koyar). Android'de yalnızca medya için bir çöp kutusu vardır (Android 11 ve sonrası): MediaStore'un çöpe atılmış
+fotoğrafları, videoları ve sesleri; sistem bunları 30 gün sonra siler; her taşıma, geri koyma ya da silme önce
+kullanıcıya sorar. Web'de yoktur.
+
+<!-- example: kr/platform/trash.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.trash.*
+import dev.kompozr.ui.*
+
+// A file manager's trash: a file moved there, what the trash holds, an item put back (beside its place, under
+// another name, where that is taken now), an item deleted for good, and the trash emptied.
+@Kompozable
+fun TrashPlace(file: String) {
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf(listOf<TrashItem>()) }
+    var listed by remember { mutableStateOf(0) }
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(listed) { items = trashedItems().getOrNull() ?: listOf() }
+    Column {
+        if (isTrashAvailable(TrashFeature.MoveToTrash)) {
+            Button(onClick = {
+                scope.launch {
+                    val moved = moveToTrash(listOf(file))
+                    status = if (moved.isSuccess) "Moved to the trash" else "Not moved: ${moved.exceptionOrNull()}"
+                    listed += 1
+                }
+            }) { Text("Move to Trash") }
+        }
+        for (item in items) {
+            Button(onClick = {
+                scope.launch {
+                    val restored = restoreFromTrash(item)
+                    status = if (restored.isSuccess) {
+                        "Restored ${item.name}"
+                    } else {
+                        val other = "$file (restored)"
+                        if (restoreFromTrashTo(item, other).isSuccess) {
+                            "Restored as $other"
+                        } else {
+                            "Not restored: ${restored.exceptionOrNull()}"
+                        }
+                    }
+                    listed += 1
+                }
+            }) { Text("Restore ${item.name}") }
+            Button(onClick = {
+                scope.launch {
+                    val deleted = deletePermanently(listOf(item))
+                    status = if (deleted.isSuccess) "Deleted ${item.name}" else "Not deleted: ${deleted.exceptionOrNull()}"
+                    listed += 1
+                }
+            }) { Text("Delete ${item.name}") }
+        }
+        if (items.isNotEmpty() && isTrashAvailable(TrashFeature.Empty)) {
+            Button(onClick = {
+                scope.launch {
+                    status = if (emptyTrash().isSuccess) "Emptied" else "Not emptied"
+                    listed += 1
+                }
+            }) { Text("Empty Trash") }
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/trash.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's trash: a file moved there, what the trash holds, an item put back (beside its place, under
+// another name, where that is taken now), an item deleted for good, and the trash emptied.
+#[kompozable]
+pub fn TrashPlace(file: String) {
+    let scope = remember_coroutine_scope();
+    let mut items = remember(mutable_state_of(Vec::<TrashItem>::new()));
+    let mut listed = remember(mutable_state_of(0));
+    let mut status = remember(mutable_state_of(String::new()));
+    LaunchedEffect(listed, {
+        items = trashed_items().await.unwrap_or_default();
+    });
+    Column(
+        content = {
+            if is_trash_available(TrashFeature::MoveToTrash) {
+                Button(
+                    on_click = {
+                        let file = file.clone();
+                        scope.launch({
+                            status = match move_to_trash([&file]).await {
+                                Ok(()) => "Moved to the trash".to_string(),
+                                Err(e) => format!("Not moved: {e}"),
+                            };
+                            listed += 1;
+                        });
+                    },
+                    content = { Text("Move to Trash") },
+                );
+            }
+            for item in items.clone() {
+                Button(
+                    on_click = {
+                        let (item, file) = (item.clone(), file.clone());
+                        scope.launch({
+                            status = match restore_from_trash(item.clone()).await {
+                                Ok(_) => format!("Restored {}", item.name),
+                                Err(e) => {
+                                    let other = format!("{file} (restored)");
+                                    match restore_from_trash_to(item, &other).await {
+                                        Ok(_) => format!("Restored as {other}"),
+                                        Err(_) => format!("Not restored: {e}"),
+                                    }
+                                }
+                            };
+                            listed += 1;
+                        });
+                    },
+                    content = { Text(format!("Restore {}", item.name)) },
+                );
+                Button(
+                    on_click = {
+                        let item = item.clone();
+                        scope.launch({
+                            status = match delete_permanently([item.clone()]).await {
+                                Ok(()) => format!("Deleted {}", item.name),
+                                Err(e) => format!("Not deleted: {e}"),
+                            };
+                            listed += 1;
+                        });
+                    },
+                    content = { Text(format!("Delete {}", item.name)) },
+                );
+            }
+            if !items.is_empty() && is_trash_available(TrashFeature::Empty) {
+                Button(
+                    on_click = {
+                        scope.launch({
+                            status = if empty_trash().await.is_ok() { "Emptied" } else { "Not emptied" }.to_string();
+                            listed += 1;
+                        });
+                    },
+                    content = { Text("Empty Trash") },
+                );
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Rust'taki adları: `move_to_trash` (herhangi bir `Into<PathBuf>` yinelenebiliri), `trashed_items`, `restore_from_trash`,
+`restore_from_trash_to(item, path)` (herhangi bir `Into<PathBuf>`), `delete_permanently` (öğelerin herhangi bir
+yinelenebiliri), `empty_trash`, `is_trash_available`, `TrashItem`, `TrashFeature`, `TrashError`. Kendi platformunuz (ya
+da bir test) bunları `kompoz::trash::set_trash_backend`'e verilen bir `TrashBackend` ile yanıtlar; Linux'unki de
+herkese açıktır (`trash::freedesktop`: `FreedesktopTrash` ve belirtimin `Trash`, `Trashed`, `trashes`,
+`move_to_trash`, `list`, `restore`, `erase`, `empty`'si), bir dosya yöneticisinin kendi çöp kutusu görünümü için.

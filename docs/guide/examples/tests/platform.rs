@@ -67,6 +67,7 @@ mod kotlin {
     kompoz_file!("kr/platform/open_app.kr");
     kompoz_file!("kr/platform/open_with.kr");
     kompoz_file!("kr/platform/archive.kr");
+    kompoz_file!("kr/platform/trash.kr");
 }
 
 #[path = "../rs/platform/archive.rs"]
@@ -141,6 +142,8 @@ mod storage_volumes;
 mod text_viewer;
 #[path = "../rs/platform/title_bar.rs"]
 mod title_bar;
+#[path = "../rs/platform/trash.rs"]
+mod trash;
 #[path = "../rs/platform/video.rs"]
 mod video;
 #[path = "../rs/platform/video_cover.rs"]
@@ -1868,6 +1871,134 @@ fn open_with_list(kotlin: bool) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// (stage 21) The system's trash, as a backend of the test's keeps it: the files it is given moved into a folder of
+/// its own, put back (or refused where their place is taken), deleted, emptied.
+#[derive(Default)]
+struct TestTrash {
+    /// Each item, and its file in the test's trash folder.
+    items: std::sync::Mutex<Vec<(TrashItem, std::path::PathBuf)>>,
+    folder: std::path::PathBuf,
+}
+
+impl kompoz::trash::TrashBackend for TestTrash {
+    fn is_available(&self, _: TrashFeature) -> bool {
+        true
+    }
+    fn move_to_trash(&self, paths: &[std::path::PathBuf]) -> Result<(), TrashError> {
+        let mut items = self.items.lock().unwrap();
+        for path in paths {
+            let kept = self.folder.join(items.len().to_string());
+            std::fs::rename(path, &kept).map_err(|e| TrashError::Failed(e.to_string()))?;
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            let item = TrashItem {
+                id: kept.to_string_lossy().into_owned(),
+                name,
+                original_path: Some(path.clone()),
+                deleted_at: Some(items.len() as i64),
+                size: None,
+                is_directory: false,
+            };
+            items.insert(0, (item, kept));
+        }
+        Ok(())
+    }
+    fn items(&self) -> Result<Vec<TrashItem>, TrashError> {
+        Ok(self.items.lock().unwrap().iter().map(|(i, _)| i.clone()).collect())
+    }
+    fn restore(&self, item: &TrashItem, to: Option<&std::path::Path>) -> Result<std::path::PathBuf, TrashError> {
+        let mut items = self.items.lock().unwrap();
+        let at = items.iter().position(|(i, _)| i.id == item.id).ok_or(TrashError::NoSuchItem(item.id.clone()))?;
+        let to = to.map(|p| p.to_path_buf()).or_else(|| item.original_path.clone()).unwrap();
+        if to.exists() {
+            return Err(TrashError::AlreadyExists(to));
+        }
+        let (_, kept) = items.remove(at);
+        std::fs::rename(kept, &to).unwrap();
+        Ok(to)
+    }
+    fn delete_permanently(&self, gone: &[TrashItem]) -> Result<(), TrashError> {
+        let mut items = self.items.lock().unwrap();
+        for item in gone {
+            let at = items.iter().position(|(i, _)| i.id == item.id).ok_or(TrashError::NoSuchItem(item.id.clone()))?;
+            std::fs::remove_file(items.remove(at).1).unwrap();
+        }
+        Ok(())
+    }
+    fn empty(&self) -> Result<(), TrashError> {
+        for (_, kept) in self.items.lock().unwrap().drain(..) {
+            std::fs::remove_file(kept).unwrap();
+        }
+        Ok(())
+    }
+}
+
+fn trash_place(kotlin: bool) {
+    let dir = std::env::temp_dir().join(format!("kompozr-guide-trash-{}-{kotlin}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("trash")).unwrap();
+    let trash = std::sync::Arc::new(TestTrash { folder: dir.join("trash"), ..TestTrash::default() });
+    kompoz::trash::set_trash_backend(Some(trash.clone()));
+    let file = dir.join("notes.txt");
+    std::fs::write(&file, "first").unwrap();
+    let path = file.to_string_lossy().into_owned();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if kotlin {
+            kotlin::TrashPlace(path.clone());
+        } else {
+            trash::TrashPlace(path.clone());
+        }
+    }));
+    // (a long status wraps: its lines joined)
+    let shows = |text: &str| {
+        for _ in 0..5 {
+            let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                rule.wait_until(|| {
+                    let drawn = rule.drawn_texts();
+                    (0..drawn.len()).any(|i| (i + 1..=drawn.len()).any(|j| drawn[i..j].concat() == text))
+                })
+            }));
+            if waited.is_ok() {
+                return;
+            }
+        }
+        panic!("{text:?} isn't shown; drawn: {:?}", rule.drawn_texts());
+    };
+    rule.on_node_with_text("Move to Trash").perform_click();
+    shows("Moved to the trash");
+    shows("Restore notes.txt");
+    assert!(!file.exists());
+    // Its place taken meanwhile: put back beside it, under another name.
+    std::fs::write(&file, "second").unwrap();
+    rule.on_node_with_text("Restore notes.txt").perform_click();
+    let other = format!("{} (restored)", file.display());
+    shows(&format!("Restored as {other}"));
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), "first");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "second");
+    // Deleted for good; then emptied.
+    rule.on_node_with_text("Move to Trash").perform_click();
+    shows("Delete notes.txt");
+    rule.on_node_with_text("Delete notes.txt").perform_click();
+    shows("Deleted notes.txt");
+    assert!(trash.items.lock().unwrap().is_empty());
+    std::fs::rename(&other, &file).unwrap();
+    rule.on_node_with_text("Move to Trash").perform_click();
+    shows("Empty Trash");
+    rule.on_node_with_text("Empty Trash").perform_click();
+    shows("Emptied");
+    assert!(trash.items.lock().unwrap().is_empty());
+    assert_eq!(std::fs::read_dir(dir.join("trash")).unwrap().count(), 0);
+    drop(rule);
+    kompoz::trash::set_trash_backend(None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn trash_kotlin() {
+    trash_place(true);
+}
+fn trash_rust() {
+    trash_place(false);
+}
+
 fn open_with_kotlin() {
     open_with_list(true);
 }
@@ -2005,4 +2136,6 @@ guide_examples::checks!(
     open_with_rust,
     archive_kotlin,
     archive_rust,
+    trash_kotlin,
+    trash_rust,
 );
