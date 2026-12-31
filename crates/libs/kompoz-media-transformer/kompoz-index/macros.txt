@@ -4,6 +4,9 @@
 # :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
 * super ChannelMixingAudioProcessor - AudioProcessor
+* super CompositionEngine - PlaybackEngine
+* super CompositionPlayer - VideoPlayerState
+* super CompositionSession - PlaybackSession
 * super ConstantSpeedProvider - SpeedProvider
 * super DefaultGainProvider - GainProvider
 * super DefaultVideoCompositorSettings - VideoCompositorSettings
@@ -20,7 +23,11 @@
 * super NoGpu - FrameRenderer
 * super Recording - Listener
 * super SegmentSpeedProvider - SpeedProvider
+* super Slow - FrameRenderer
 * super SonicAudioProcessor - AudioProcessor
+* super Telling - CompositionPlayerListener
 * super TrackLayout - VideoCompositorSettings
 * method-lambdas add_fade_at 3/2:shape:V2 crates/libs/kompoz-media-transformer/src/gain.rs DefaultGainProviderBuilder
+* kompozable remember_composition_player r crates/libs/kompoz-media-transformer/src/player.rs
+* lambdas remember_composition_player 1/0:builder:v0 crates/libs/kompoz-media-transformer/src/player.rs
 * method-lambdas set_audio_fade_out_at_end 2/1:shape:V2 crates/libs/kompoz-media-transformer/src/composition.rs EditedMediaItemSequenceBuilder

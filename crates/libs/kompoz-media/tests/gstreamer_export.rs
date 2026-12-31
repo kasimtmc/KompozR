@@ -5,7 +5,8 @@
 //! fragmented MP4 piece by piece while it is exported (fragments handed on before its last picture, the file the
 //! same bytes, read back), Opus and a turned picture in fragments, a clip 8.5 s into a video decoded from the key
 //! frame before it (not from 0), (stage 20) two tracks composited (a picture in picture over a crossfade, read back
-//! pixel by pixel). The pictures are drawn by the GPU renderer where there is a device, else converted
+//! pixel by pixel), (stage 20) the composition player previewing two tracks (played, paused, the paused frame's
+//! pixels, a brightness changed redrawn with no decoder reopened, a seek). The pictures are drawn by the GPU renderer where there is a device, else converted
 //! on the CPU here (the export's platform side is what is tested). Skipped where GStreamer, an H.264 decoder or
 //! encoder, an AAC encoder or mp4mux is missing, unless `KOMPOZ_GSTREAMER_REQUIRED=1`.
 
@@ -764,5 +765,120 @@ mod linux {
         assert!((50..80).contains(&seen[1].2) && (seen[1].1 - seen[1].2).abs() <= 4, "{seen:?}");
         assert!((80..160).contains(&seen[2].2), "{seen:?}");
         assert!(bright(seen[3].1) && bright(seen[3].2), "{seen:?}");
+    }
+
+    /// (stage 20) The decoders opened.
+    struct Opening(Arc<AtomicUsize>);
+
+    impl ExportPlatform for Opening {
+        fn open_video(&self, uri: &str, hardware: bool) -> Result<Option<Box<dyn VideoDecoder>>, String> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            LinuxExport.open_video(uri, hardware)
+        }
+        fn open_audio(&self, uri: &str) -> Result<Option<Box<dyn AudioDecoder>>, String> {
+            LinuxExport.open_audio(uri)
+        }
+        fn can_encode(&self, mime: &str, hdr: bool) -> bool {
+            LinuxExport.can_encode(mime, hdr)
+        }
+        fn create_sink(&self, settings: &SinkSettings) -> Result<Box<dyn MediaSink>, String> {
+            LinuxExport.create_sink(settings)
+        }
+    }
+
+    #[test]
+    fn a_composition_is_previewed_and_an_edit_redrawn_without_reopening_its_decoders() {
+        use kompoz_coroutines::Dispatcher;
+        use kompoz_graphics::Rect;
+        use kompoz_media_engine::software_video::sound::{NullDevice, SoundDevice};
+        use kompoz_media_player::VideoPlayerState;
+        use kompoz_media_transformer::effect::{Brightness, Effect};
+        use kompoz_media_transformer::{
+            CompositionPlayer, EditedMediaItemSequence, Effects, TrackLayout, TrackPlacement,
+        };
+        use std::time::{Duration, Instant};
+        if !runnable(&LinuxExport) {
+            return;
+        }
+        let (dark, bright) = (grey_video("preview-dark.mp4", 40, 2), grey_video("preview-bright.mp4", 200, 2));
+        // Bright in the top left quarter over dark, the dark one's brightness the edit.
+        let edit = |brightness: f32| {
+            let item = |uri: &str| EditedMediaItem::Builder(MediaItem::from_uri(uri));
+            let effects = Effects::new(vec![], vec![Effect::from(Brightness(brightness))]);
+            let layout = TrackLayout::new(
+                (128, 96),
+                vec![TrackPlacement::new(Rect::new(0.0, 0.0, 0.5, 0.5)), TrackPlacement::full_screen()],
+            );
+            Composition::Builder(vec![
+                EditedMediaItemSequence::new(vec![item(&bright).build()], false),
+                EditedMediaItemSequence::new(vec![item(&dark).set_effects(effects).build()], false),
+            ])
+            .set_video_compositor_settings(layout)
+            .build()
+        };
+        let gpu = kompoz_media_transformer::gpu::GpuFrames::new(128, 96, None).is_ok();
+        let opens = Arc::new(AtomicUsize::new(0));
+        let dispatcher = Dispatcher::new();
+        let player = CompositionPlayer::Builder()
+            .set_looper(&dispatcher)
+            .set_export_platform(Arc::new(Opening(opens.clone())))
+            .set_frame_renderer(renderer())
+            .set_sound_output(Arc::new(|format, feed| {
+                Ok(Box::new(NullDevice::new(format, feed)) as Box<dyn SoundDevice>)
+            }))
+            .build();
+        let start = Instant::now();
+        let until = |what: &str, done: &dyn Fn() -> bool| {
+            let end = Instant::now() + Duration::from_secs(20);
+            while !done() {
+                let now = start.elapsed().as_nanos() as i64;
+                while let Some(due) = dispatcher.next_deadline().filter(|&d| d <= now) {
+                    dispatcher.run_timers(due);
+                }
+                dispatcher.run_timers(now);
+                dispatcher.run_ready();
+                assert!(Instant::now() < end, "never: {what}");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        let output = || player.playback().video_output().and_then(|o| o.current_video());
+        let generation = || output().map_or(0, |(g, _)| g);
+        player.set_composition(edit(0.0));
+        until("open", &|| player.has_media() && output().is_some());
+        assert_eq!(player.get_duration(), 2_000);
+        // Played half a second, paused: the paused frame the composited picture, 128 × 96 (under 720 high).
+        player.play();
+        until("played", &|| player.get_current_position() >= 500);
+        player.pause();
+        until("paused", &|| !player.is_playing());
+        std::thread::sleep(Duration::from_millis(100));
+        let (_, frame) = output().unwrap();
+        assert_eq!(frame.display_size, (128, 96));
+        let luma = |frame: &GpuVideoFrame, x: usize, y: usize| {
+            let (w, _, rgba) = kompoz_video::cpu::to_rgba(frame, Default::default()).expect("its pixels");
+            rgba[(y * w as usize + x) * 4] as i32
+        };
+        if gpu {
+            assert!(luma(&frame, 24, 20) > 180 && luma(&frame, 100, 70) < 60, "the picture in picture over dark");
+        }
+        // The dark track made brighter: the paused frame drawn again, no decoder opened.
+        let opened = opens.load(Ordering::SeqCst);
+        let seen = generation();
+        player.set_composition(edit(0.3));
+        until("redrawn", &|| generation() > seen);
+        assert_eq!(opens.load(Ordering::SeqCst), opened, "no decoder reopened");
+        let (_, edited) = output().unwrap();
+        if gpu {
+            assert!(luma(&edited, 100, 70) > luma(&frame, 100, 70) + 30, "brighter");
+            assert!(luma(&edited, 24, 20) > 180, "the top track as it was");
+        }
+        // A seek to 1.5 s: the frame there, no decoder opened.
+        let seen = generation();
+        player.seek_to_millis(1_500);
+        until("sought", &|| player.get_current_position() == 1_500 && generation() > seen);
+        assert_eq!(opens.load(Ordering::SeqCst), opened);
+        assert!(player.playback().error().is_none());
+        player.release();
+        dispatcher.run_ready();
     }
 }

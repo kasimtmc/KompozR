@@ -5,6 +5,7 @@ crate	kompoz_media_transformer
 doc	transformer		AUDIO_AAC	Media3's `MimeTypes.AUDIO_AAC`.
 doc	transformer		AUDIO_OPUS	Media3's `MimeTypes.AUDIO_OPUS` (Opus in MP4: where the device has no AAC encoder, or asked for).
 doc	transformer	ProgressState	Available	Running, its progress in the holder.
+doc	player	CompositionPlayer	Builder	Kotlin: `CompositionPlayer.Builder(context: android.content.Context)` (no context: KompozR's platform is the app's).
 doc	transformer	Transformer	Builder	Kotlin: `Transformer.Builder(context: android.content.Context)` (no context: KompozR's platform is the app's).
 doc	audio	ChannelMixingMatrix	create	Media3's defaults: the same count as it is; mono to stereo both sides at full; stereo to mono half of each; otherwise each output channel the input channel of its index (the rest left out, or silent).
 doc	muxer	InAppFragmentedMp4Muxer	DEFAULT_FRAGMENT_DURATION_MS	Media3's `FragmentedMp4Muxer.DEFAULT_FRAGMENT_DURATION_MS`: what a factory without a duration takes.
@@ -42,15 +43,19 @@ doc	transformer	ProgressState	WaitingForAvailability	Running, its progress not k
 doc	gain	DefaultGainProviderBuilder	add_fade_at	A fade of `shape` over `positionUs`..`position_us + duration_us` (over what an earlier fade had there).\n\n**Panics**\n\nWhere `positionUs` is negative or `durationUs` under 2 (Media3's IllegalArgumentException).
 doc	composition	EditedMediaItemSequenceBuilder	add_gap	A gap of `durationUs`: nothing on the sequence's layer (the layers below show; black where there are none), no sound.
 doc	composition	EditedMediaItemSequence	audio_fade_out_at_end	(stage 20) Its sound faded out at the composition's end (a looping one's music cut there). KompozR's.
+doc	player	CompositionPlayerBuilder	build	The player, its state's calls and events on the dispatcher set (the UI thread's by default).
 doc	transformer	Transformer	cancel	Stops the running export (its file deleted); no listener hears of it.
 doc	composition	Transition	check	Whether its duration is one a transition can have (an error saying it isn't).
 doc	compositor	LayerPlacement	clip	Left, top, right, bottom in the picture's pixels.
 doc	audio	ChannelMixingMatrix	coefficients	Row by input channel: `coefficients[input * output_channel_count + output]`.
+doc	player	CompositionPlayer	composition	The composition set (none before one is).
 doc	audio	Resampler	drain	The input's end: what is left given out (silence after it).
+doc	pipeline	Picture	drawn_size	The size it is drawn at (`size` times `scale`, at least 1 × 1).
 doc	composition	EditedMediaItem	duration_us	Media3's `durationUs`: a gap's length (`TIME_UNSET` for a media item, whose length is its media's).
 doc	composition	Effects	empty	None (Media3's `Effects.EMPTY`).
 doc	composition	ClippingConfiguration	end_us	The end in µs, none: the media's end.
 doc	timeline	Span	entry	Its index in the sequence's items.
+doc	player	CompositionPlayer	experimental_redraw_last_frame	Draws the frame showing again (Media3's experimental call; `setComposition` already does).
 doc	yuv		f32_to_half	An `f32` (≥ 0) as a half float's bits (truncated; past its range: its largest).
 doc	pipeline	Job	fallbacks	What fell back (said to the listener).
 doc	gpu		fit	The transform putting `plan`'s output into a `w` × `h` frame: as it is where it is that size, else fitted and centred (an item of another size than the export's first one).
@@ -67,6 +72,8 @@ doc	composition	EditedMediaItemSequence	from_timeline	(stage 20) Items each at i
 doc	compositor	TrackPlacement	full_screen	All of the picture, fitted.
 doc	timeline	Span	gain_at	Its sound's gain at `tUs` (of the sequence; `next`: the span after it): equal power in and out over its transitions; through black, out over the first half and in over the second.
 doc	composition	EditedMediaItem	gap	A gap of `durationUs` (what `addGap` adds): nothing on its layer, no sound.
+doc	player	CompositionPlayer	get_current_position	The position, ms.
+doc	player	CompositionPlayer	get_duration	The composition's length, ms (0 before it is open).
 doc	gain		get_gain_factor_at_sample_position	The gain at `samplePosition` of a stream at `sampleRate`. The same for the same arguments, always.
 doc	speed		get_next_speed_change_time_us	The next time after `timeUs` the speed changes; `TIME_UNSET`: never.
 doc	audio		get_output	What it has given since it was last asked.
@@ -79,6 +86,7 @@ doc	yuv		half_to_f32	A half float's bits as an `f32`.
 doc	transformer	ExportResult	hdr_transfer	The output's HDR transfer (PQ or HLG), none: SDR.
 doc	compositor	TrackPlacement	hidden	Not drawn (no decoder opened for it).
 doc	gpu	GpuFrames	imports_hardware_buffers	Whether the device takes decoders' hardware buffers (else frames come in memory).
+doc	speed	TimeMap	input_us	(stage 20) Where `outputUs` of the output (µs from the item's start there) is in the item: what `outputUs` undoes (a preview seeking into an item).
 doc	audio		is_active	Whether it changes anything (an inactive one is passed by).
 doc	composition	EditedMediaItem	is_gap	Whether it is a gap (Media3's `isGap()`).
 doc	transformer	Transformer	is_hdr_output_supported	Whether this device can keep HDR in an export (HEVC Main 10, PQ or HLG): where it can't, HDR is tone mapped to SDR (`onFallbackApplied` says so). KompozR's, as `isSupported`.
@@ -95,7 +103,10 @@ doc	composition	MediaItem	media_id	Media3's `mediaId` (a gap's is `EditedMediaIt
 doc	audio	ChannelMixingMatrix	mix	`samples` (interleaved, its input channels) mixed into `out` (its output channels).
 doc	audio		mix_into	`samples` added into `into` (from its start; what is longer extends it), clipped to −1..1 where they overlap.
 doc	composition	Composition	of_item	One item alone (what `Transformer.start(editedMediaItem, path)` exports).
+doc	player		on_dropped_video_frames	Pictures were dropped (drawn too late for their time: the device can't keep up — a lower frame rate, fewer layers): `droppedFrames` over the last `elapsedMs` (told about each second while it drops, and as it pauses or ends).
 doc	transformer		on_fallback_applied	Something asked for couldn't be done and something else was (HDR tone mapped where the device can't encode it, another encoder's format): before the end.
+doc	player		on_media_left_out	A media of the composition couldn't be opened (its file gone, its decoder refused: a device out of hardware decoders) and is left out — its items show nothing and are silent —; the preview goes on.
+doc	player		on_player_error	A composition set couldn't be previewed (its timeline wrong: two items overlapping without a transition), or the preview failed: the composition before it is kept (none: the state's error says it too).
 doc	speed	TimeMap	output_duration_us	How long the item is in the output.
 doc	compositor	TrackLayout	output_size	The picture's size (px; even); (0, 0): the first shown input's.
 doc	pipeline	Job	output_stream	(stage 20) The app's stream the fragmented MP4 is written to too (taken as the sink is made).
@@ -104,21 +115,36 @@ doc	pipeline	Job	path	The file written (none: the stream alone).
 doc	timeline		place	The items placed: `lengths` their output lengths (none: not known yet, what that leaves unchecked unchecked), starts within `toleranceUs` of where they would be snapped there. The spans of items whose start isn't known are left out (`fromTimeline`'s checks, before the media are opened); an error says which item is wrong.
 doc	compositor		placement	Where a frame of `frameSize` (an item's, after its effects) of input `inputId` goes at `presentationTimeUs`, in a picture of `outputSize`. By default (Media3's): the frame fitted, centred, into the input's size (its first item's: an item of another size than the sequence's first is letterboxed, as a single sequence's are), then placed by `overlaySettings`. KompozR's.
 doc	audio	StreamMetadata	position_offset_us	The input's position from the stream's start, µs (the item's, after its speed is applied).
+doc	player	CompositionPlayer	prepare	Opens the composition set, where it isn't open (Media3's: `setComposition` already does).
 doc	composition	Effects	processor	An audio processor as `Effects` takes it (Kotlin's `listOf(processor)`'s element).
 doc	pipeline	Job	progress	0..100, −1 until known.
 doc	transformer	ProgressHolder	progress	0..100.
 doc	audio	ChannelMixingAudioProcessor	put_channel_mixing_matrix	The matrix used for inputs of its input channel count.
 doc	compositor	TrackPlacement	rect_in	Its rectangle in a picture of `output` (px).
+doc	player	CompositionPlayer	release	Releases the preview (its thread, decoders, renderer, sound): the player mustn't be used afterwards.
+doc	player		remember_composition_player	Makes and remembers a `CompositionPlayer` (`build` makes its builder, once), released as the composition goes. KompozR's (Media3 has no composables).
+sample	CompositionPlayerSample	val player = rememberCompositionPlayer { CompositionPlayer.Builder().setMaxHeight(720) }\nvar brightness by remember { mutableStateOf(0f) }\n// Each edit set again: the position and the item's decoder kept, the paused frame drawn again.\nSideEffect {\n    val item = EditedMediaItem.Builder(MediaItem.fromUri("clip.mp4"))\n        .setEffects(Effects(listOf(), listOf(Brightness(brightness))))\n        .build()\n    player.setComposition(Composition.Builder(listOf(EditedMediaItemSequence.Builder(listOf(item)).build())).build())\n}\nColumn {\n    VideoPlayerSurface(playerState = player, modifier = Modifier.fillMaxWidth())\n    Button(onClick = { if (player.isPlaying) player.pause() else player.play() }) {\n        Text(if (player.isPlaying) "Pause" else "Play")\n    }\n    Button(onClick = { brightness += 0.1f }) { Text("Brighter") }\n}
 doc	gpu	GpuFrames	render	`picture` drawn (its layers bottom first, then the composition's effects over them), made `layout`'s YCbCr.
 doc	pipeline		render	`picture` drawn, fitted into the output, made `layout`'s YCbCr.
 doc	gpu	GpuFrames	render_frame	One frame alone: `frame` drawn through `effects` (geometry and overlays at `tOutUs` of the output; its colours by `look`), fitted into the output, made `layout`'s YCbCr.
+doc	gpu	GpuFrames	render_rgba	(stage 20) `picture` drawn as `render` draws it, as straight RGBA, 8 bits a channel (a preview's frame); an HDR renderer's: an error (a preview draws SDR).
+doc	pipeline		render_rgba	(stage 20) `picture` drawn, fitted into the output, as straight RGBA of 8 bits a channel, rows of the output's width (an SDR renderer's: what a `CompositionPlayer` shows).
 doc	yuv		rgba8_to_nv12	An SDR frame's RGBA (opaque, 8 bits, BT.709 BT.1886-encoded) as NV12 in `layout`.
-doc	pipeline		run	Runs an export to its end (or its cancel, or an error).
+doc	player	CompositionPlayer	seek_to_millis	Seeks to `positionMs` of the composition (Media3's `seekTo(positionMs)`; the state's `seekTo` takes the slider's position).
 doc	composition	EditedMediaItemSequenceBuilder	set_audio_fade_out_at_end	(stage 20) Its sound faded out over the composition's last `durationUs`, of `shape` (`DefaultGainProvider.FADE_OUT_LINEAR`, …): looping music ending with the video instead of being cut. KompozR's.
+doc	player	CompositionPlayer	set_composition	The composition to play, from its start; set again as it is edited: the position kept, the decoders of the items whose media and clipping stayed kept, the paused frame drawn again (none set before: it opens, paused).
+doc	player	CompositionPlayer	set_composition_from	The composition to play from `startPositionMs` (the position moved there, the composition set as `setComposition` sets it).
+doc	player	CompositionPlayerBuilder	set_export_platform	The platform's decoders the preview opens (the platform's export backend by default; a test's). KompozR's.
 doc	transformer	TransformerBuilder	set_export_platform	The platform's side to export with (KompozR's: the app's platform's by default; a test's own).
 doc	composition	CompositionBuilder	set_frame_rate	(stage 20) The output's frame rate where the export draws on a clock of its own (several video sequences, gaps or transitions): each layer shows its frame at or before each tick. KompozR's (Media3 ticks on the first sequence's frames). One video sequence without gaps or transitions keeps its source's frames.
+doc	player	CompositionPlayerBuilder	set_frame_rate	The pictures drawn a second (30 by default; 15 on a weak device: fewer pictures to make, the rest dropped). KompozR's.
+doc	player	CompositionPlayerBuilder	set_frame_renderer	What draws the pictures (KompozR's GPU renderer by default; a test's). KompozR's.
 doc	transformer	TransformerBuilder	set_frame_renderer	What draws the pictures (KompozR's: the GPU's by default; a test's own).
+doc	player	CompositionPlayerBuilder	set_looper	The dispatcher its state's calls and events run on (Media3's application `Looper`): the UI thread's by default.
+doc	player	CompositionPlayerBuilder	set_max_height	How high the pictures are drawn at most (720 by default; the composition's layout kept, drawn smaller). KompozR's.
 doc	transformer	TransformerBuilder	set_muxer_factory	What writes the export: `InAppMp4Muxer.Factory`, an MP4 file (the default), or `InAppFragmentedMp4Muxer.Factory(…)`, fragmented MP4 written as the export goes.
+doc	player	CompositionPlayer	set_scrubbing_mode_enabled	Optimized for scrubbing (many seeks, a slider dragged): playback held while it is on, each seek showing the key frame at or before its time; off, the exact frame at the position, playing again where it played.
+doc	player	CompositionPlayerBuilder	set_sound_output	Where the sound goes (the platform's sound output by default; a test's, or none heard). Media3's `setAudioSink`.
 doc	composition	EditedMediaItemBuilder	set_transition_in	(stage 20) How it comes in (KompozR's; see `EditedMediaItem.transitionIn`).
 doc	composition	EditedMediaItemBuilder	set_transition_out	(stage 20) How it goes out over the layers below (KompozR's; see `EditedMediaItem.transitionOut`).
 doc	composition	CompositionBuilder	set_video_compositor_settings	The picture's size and where each layer goes (sequence 0 on top): Media3's settings, or a `TrackLayout`.
@@ -185,11 +211,14 @@ type	muxer	InAppFragmentedMp4MuxerFactory	Media3's `InAppFragmentedMp4Muxer.Fact
 type	muxer	InAppMp4Muxer	Media3's `InAppMp4Muxer`: an MP4 file, its index written as the export ends (the default; the platform's muxer writes it: Android's MediaMuxer, GStreamer's mp4mux, Media Foundation's MP4 sink, AVAssetWriter).
 type	muxer	InAppMp4MuxerFactory	Media3's `InAppMp4Muxer.Factory`.
 type	muxer	MuxerFactory	Media3's `Muxer.Factory`: what an export is written by, given to `setMuxerFactory` (`InAppMp4Muxer.Factory`, `InAppFragmentedMp4Muxer.Factory`; KompozR's muxers are the platform's: an app doesn't make one).
-type	pipeline	FrameRenderer	What draws the export's pictures into the encoder's (the GPU's, or a test's).
+type	pipeline	FrameRenderer	What draws the export's pictures into the encoder's, and (stage 20) a preview's into its frames (the GPU's, or a test's).
 type	pipeline	Job	What an export runs with.
 type	pipeline	Layer	One layer of a picture: a decoded frame, its item's effects and look, where it goes, and the black over it (0..1: a fade through black).
-type	pipeline	Picture	A picture to draw: its layers (bottom first) composited into `size` (on black), then the composition's `effects` (its colours by `look`) over it, at `tUs` of the output.
+type	pipeline	Picture	A picture to draw: its layers (bottom first) composited into `size` (on black), then the composition's `effects` (its colours by `look`) over it, at `tUs` of the output. (stage 20) `scale`: the drawn picture's pixels for each of `size`'s (1: an export's; a preview's smaller picture, under 1: the layers placed, the overlays sized in `size`'s pixels, all of it drawn that much smaller).
 type	pipeline	RendererFactory	Makes the renderer for an export of `width` × `height`, HDR in a transfer where given.
+type	player	CompositionPlayer	Media3's `CompositionPlayer` (see the module): a composition previewed as it is exported, a `VideoPlayerState` a `VideoPlayerSurface` shows. A class: clones are the same player. Release it when done (`release`); `rememberCompositionPlayer` does as its composition goes.
+type	player	CompositionPlayerBuilder	Media3's `CompositionPlayer.Builder`.
+type	player	CompositionPlayerListener	What a `CompositionPlayer` tells the app (on the UI thread). KompozR's (Media3 tells the dropped frames through an `AnalyticsListener`, the errors through `Player.Listener`).
 type	speed	ConstantSpeedProvider	One speed all through.
 type	speed	SegmentSpeedProvider	Speeds from times on: `[(0, 1.0), (2000000, 0.5), (4000000, 1.0)]` (µs of the item, each speed until the next one's time).
 type	speed	SpeedProvider	Media3's `SpeedProvider`: the speed at each time of the item (µs from its clipped start).

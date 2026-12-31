@@ -213,6 +213,11 @@ mod media_session {
     kompoz_file!("../../libs/kompoz-media-session/samples/media_session.kr");
 }
 
+mod media_transformer {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-media-transformer/samples/composition_player.kr");
+}
+
 mod motion {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-motion/samples/progress_indicators.kr");

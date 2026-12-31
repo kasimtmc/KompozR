@@ -1,7 +1,8 @@
 //! An export's pictures drawn on the GPU as the export draws them (a renderer of its own drawing into a texture, read
 //! back, made NV12 or P010): a decoded frame's colours kept, effects' geometry, look and overlays applied, HDR kept.
-//! Skipped where the system has no GPU device (lavapipe counts) unless `KOMPOZ_GPU_REQUIRED` is set. The pictures
-//! are written to `target/one-transformer/` (before.png, after.png).
+//! (Stage 20) A composition player's picture: drawn smaller, as RGBA. Skipped where the system has no GPU device
+//! (lavapipe counts) unless `KOMPOZ_GPU_REQUIRED` is set. The pictures are written to `target/one-transformer/`
+//! (before.png, after.png).
 
 use kompoz_graphics::{Rect, UnitExt};
 use kompoz_media_effect::{
@@ -310,4 +311,33 @@ fn composition_effects_draw_over_the_composited_picture_once_and_a_shared_lut_is
         let (_, cb, cr) = nv12_at(&yuv, &l, x, y);
         assert!(cr < 100 && cb > 128, "not inverted at {x},{y}: {:?}", nv12_at(&yuv, &l, x, y));
     }
+}
+
+#[test]
+fn a_preview_s_picture_is_the_export_s_drawn_smaller_as_rgba() {
+    // (stage 20) The composition player's pictures: the same layers laid out at the export's 64 × 36, drawn at
+    // half its size (32 × 18) as RGBA — the picture in picture where the export has it, its colours (BT.709's red
+    // and grey) in full range.
+    let Some(mut preview) = frames(32, 18, None) else { return };
+    let none = VideoEffects::default();
+    let full = Some(Rect::new(0.0, 0.0, 64.0, 36.0));
+    let quarter = Some(Rect::new(32.0, 18.0, 64.0, 36.0));
+    let layers = [
+        layer(solid(64, 36, RED), &none, Affine::IDENTITY, full, 1.0, 0.0),
+        layer(solid(32, 18, GREY), &none, Affine::translate(32.0, 18.0), quarter, 1.0, 0.0),
+    ];
+    let picture = Picture { size: (64, 36), layers: &layers, effects: &none, look: None, t_us: 0, scale: 0.5 };
+    assert_eq!(picture.drawn_size(), (32, 18));
+    let rgba = preview.render_rgba(&picture).expect("a picture");
+    assert_eq!(rgba.len(), 32 * 18 * 4);
+    save("preview.png", &rgba, 32, 18);
+    let at = |x: usize, y: usize| {
+        let p = &rgba[(y * 32 + x) * 4..];
+        (p[0] as i32, p[1] as i32, p[2] as i32)
+    };
+    let (red, grey) = ((255, 0, 0), (128, 128, 128));
+    assert!(near(at(4, 4), red, 8), "{:?}", at(4, 4));
+    assert!(near(at(14, 13), red, 8), "{:?}", at(14, 13));
+    assert!(near(at(24, 13), grey, 6), "{:?}", at(24, 13));
+    assert!(rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 255), "opaque");
 }

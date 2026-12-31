@@ -158,6 +158,8 @@ item	MediaInfo	new	Function	engine	MediaInfo		None	MediaInfo	REACHABLE
 param	duration_ms	durationMs	i64	none		0
 param	width	width	i32	none		0
 param	height	height	i32	none		0
+item	MediaInfoChanged	MediaInfoChanged	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
+param	0	0	MediaInfo	none		0
 item	MediaItem	MediaItem	Function	types			None	MediaItem	NAMED
 param	uri	uri	impl Into<String>	none		0
 param	title	title	Option<String>	rust	None	0
@@ -1177,6 +1179,8 @@ item	onItemChanged	on_item_changed	Method	state	MediaPlaybackState		Ref	Option<R
 item	onItemTransition	on_item_transition	Method	engine	SessionListener		Ref	()	REACHABLE
 param	info	info	MediaInfo	none		0
 item	onLooped	on_looped	Method	engine	SessionListener		Ref	()	REACHABLE
+item	onMediaInfoChanged	on_media_info_changed	Method	engine	SessionListener		Ref	()	REACHABLE
+param	info	info	MediaInfo	none		0
 item	onPausedByEngine	on_paused_by_engine	Method	engine	SessionListener		Ref	()	REACHABLE
 item	onPictureInPicture	on_picture_in_picture	Method	engine	SessionListener		Ref	()	REACHABLE
 param	active	active	bool	none		0
@@ -2602,6 +2606,7 @@ package	onError
 package	onItemChanged
 package	onItemTransition
 package	onLooped
+package	onMediaInfoChanged
 package	onPausedByEngine
 package	onPictureInPicture
 package	onPlaybackEnded

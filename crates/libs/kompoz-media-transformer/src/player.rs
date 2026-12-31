@@ -397,7 +397,9 @@ impl Worker {
         match command {
             Command::SetComposition(c) => {
                 let at = self.now_us();
-                let change = match self.preview.set_composition(c, at) {
+                let set = self.preview.set_composition(c, at);
+                self.tell_left_out();
+                let change = match set {
                     Ok(change) => change,
                     Err(e) if self.ready => {
                         // (the composition before it kept)
@@ -406,7 +408,6 @@ impl Worker {
                     }
                     Err(e) => return Err(e),
                 };
-                self.tell_left_out();
                 let total = self.preview.duration_us();
                 let at = at.min(total);
                 self.position_us = at;
@@ -717,9 +718,8 @@ impl CompositionPlayer {
         }
     }
 
-    /// Seeks to `position_ms` of the composition.
-    ///
-    /// Kotlin: `seekTo(positionMs: Long)`
+    /// Seeks to `position_ms` of the composition (Media3's `seekTo(positionMs)`; the state's
+    /// [`seek_to`](VideoPlayerState::seek_to) takes the slider's position).
     pub fn seek_to_millis(&self, position_ms: i64) {
         self.0.state.playback().seek_to_millis(position_ms);
     }
@@ -806,12 +806,16 @@ impl CompositionPlayerBuilder {
     }
     /// How high the pictures are drawn at most (720 by default; the composition's layout kept, drawn smaller).
     /// KompozR's.
+    ///
+    /// Kotlin: `setMaxHeight(maxHeight: Int)`
     pub fn set_max_height(mut self, max_height: i32) -> Self {
         self.config.max_height = max_height.max(16);
         self
     }
     /// The pictures drawn a second (30 by default; 15 on a weak device: fewer pictures to make, the rest dropped).
     /// KompozR's.
+    ///
+    /// Kotlin: `setFrameRate(framesPerSecond: Float)`
     pub fn set_frame_rate(mut self, frames_per_second: f32) -> Self {
         self.config.frame_rate = frames_per_second.clamp(1.0, 60.0);
         self
@@ -833,6 +837,9 @@ impl CompositionPlayerBuilder {
         self
     }
 
+    /// The player, its state's calls and events on the dispatcher set (the UI thread's by default).
+    ///
+    /// Kotlin: `build(): CompositionPlayer`
     pub fn build(self) -> CompositionPlayer {
         let dispatcher = self.dispatcher.unwrap_or_else(Dispatcher::main);
         let composition: Rc<RefCell<Option<Composition>>> = Rc::default();

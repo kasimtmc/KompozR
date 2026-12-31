@@ -420,7 +420,7 @@ impl Preview {
         let mut sequences = pipeline::probe(&composition, &mut self.media)?;
         let has_audio = sequences.iter().any(|s| s.items.iter().any(|i| i.audio.is_some()));
         let first_video = pipeline::first_video(&sequences);
-        if !has_audio && first_video.is_none() && self.media.failed.is_empty() {
+        if !has_audio && first_video.is_none() {
             return Err(ExportException::new(
                 ExportException::ERROR_CODE_IO_UNSPECIFIED,
                 "the composition has neither video nor sound",

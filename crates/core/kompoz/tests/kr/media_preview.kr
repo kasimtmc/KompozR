@@ -1,0 +1,28 @@
+// (stage 20) A multitrack edit previewed in Kotlin's syntax, as Media3's CompositionPlayer plays it: a player made
+// small and slow for a weak device, the edit set and set again (its position kept), a scrub to a time (key frames
+// while it is dragged, the exact frame as it ends), a brightness slider's value.
+import dev.kompozr.media.effect.Brightness
+import dev.kompozr.media.transformer.Composition
+import dev.kompozr.media.transformer.CompositionPlayer
+import dev.kompozr.media.transformer.EditedMediaItem
+import dev.kompozr.media.transformer.EditedMediaItemSequence
+import dev.kompozr.media.transformer.Effects
+import dev.kompozr.media.transformer.MediaItem
+
+fun weakDevicePlayer(): CompositionPlayer = CompositionPlayer.Builder().setMaxHeight(360).setFrameRate(15f).build()
+
+fun brightened(uri: String, brightness: Float): Composition {
+    val item = EditedMediaItem.Builder(MediaItem.fromUri(uri))
+        .setEffects(Effects(listOf(), listOf(Brightness(brightness))))
+        .build()
+    return Composition.Builder(listOf(EditedMediaItemSequence.Builder(listOf(item)).build())).build()
+}
+
+fun edit(player: CompositionPlayer, brightness: Float) {
+    player.setComposition(brightened("a.mp4", brightness))
+}
+
+fun scrub(player: CompositionPlayer, positionMs: Long, done: Boolean) {
+    player.setScrubbingModeEnabled(!done)
+    if (!done) player.seekToMillis(positionMs)
+}

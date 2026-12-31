@@ -3699,6 +3699,56 @@ fn stream_from(uri: &str, position_ms: i64, response_body: impl std::io::Write +
   aynı efektlerle çizer, HDR'ı HDR tutarak — `VideoPlayerSurface`'in doku kipinde (varsayılan) ve KompozR'ın içine
   çizdiği yerel katmanında (Windows; Android'de KompozR'ın çözücülerinin kareleri); platformun çözücüsünün karelerini
   kendisinin gösterdiği yerde değil.
+- **Bir kompozisyonun önizlemesi.** `CompositionPlayer` (Media3'ünkü) bir `Composition`'ı dışa aktarmanın çizdiği
+  gibi oynatır — her iz bir katman, geçişler, boşluklar, öğelerin ve kompozisyonun efektleri, her dizinin sesi
+  kazançları ve geçişleriyle karıştırılmış — dışa aktarmanın kendi hattından (platformun çözücüleri, KompozR'ın GPU
+  çizicisi). Bir `VideoPlayerState`'tir: `VideoPlayerSurface` onu gösterir; konumu, oynatma, duraklatma, atlamalar,
+  döngü ve ses düzeyi durumunkilerdir. `remember_composition_player(|| CompositionPlayer::Builder())` kompozisyon
+  onu tuttukça yaşayan birini yapar (birinin dışında `CompositionPlayer::Builder()…build()` ve `release()`).
+  - `set_composition(c)` kompozisyonu açar, ilk karesinde duraklatılmış; her düzenlemede yeniden verildiğinde konumu
+    ve ortamı ile kırpması aynı kalan öğelerin her çözücüsünü tutar: bir öğenin efektleri, hızı, ses düzeyi, yeri ya
+    da geçişleri değişince hiçbiri yeniden açılmaz (bir renk kaydırıcısını sürüklemek duraklatılmış kareyi yeniden
+    çizer, hiçbir şey çözülmez). Ses yalnız değiştiği yerde konumdan yeniden karıştırılır.
+    `set_composition_from(c, ms)` bir konumdan başlar.
+  - Duraklatılınca son kare gösterilmeye devam eder. Bir atlama, gösterilen karenin biraz ötesine düşüyorsa ileri
+    doğru çözer, yoksa çözücüyü atlatır. Bir kaydırıcı sürüklenirken `set_scrubbing_mode_enabled(true)`
+    (Media3'ünkü): oynatma bekletilir, her atlama zamanındaki ya da önceki anahtar kareyi gösterir; `false` tam kareyi
+    gösterir ve oynuyorduysa yeniden oynatır.
+  - `Builder().set_max_height(720)` (varsayılan; kompozisyon kendi boyutunda yerleştirilip daha küçük çizilir) ve
+    `set_frame_rate(30.0)` (zayıf bir aygıtta 15): resimler her zaman SDR'dır (HDR video ton eşlenir — dışa aktarma
+    onu HDR tutar). Zamanına geç çizilen bir resim düşürülür, `stats().dropped_frames`'te sayılır ve düştükçe
+    aşağı yukarı her saniye `CompositionPlayerListener::on_dropped_video_frames(count, elapsed_ms)` (Media3'ün
+    `AnalyticsListener`'ınınki) ile söylenir: uygulama hızı ya da katmanları azaltabilir.
+  - Çözücüsü açılamayan bir ortam (gitmiş bir dosya, donanım çözücüleri tükenmiş bir aygıt) dışarıda bırakılır —
+    öğeleri hiçbir şey göstermez ve sessizdir — ve `on_media_left_out(uri, message)` ile söylenir; önizleme sürer.
+    Hiç önizlenemeyen bir kompozisyon (zaman çizelgesi yanlış) `on_player_error`'dır, öncekisi tutulur.
+
+```rust
+use kompoz::media_player::{VideoPlayerState, VideoPlayerSurface};
+use kompoz::media_transformer::*;
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// Bir düzenleyicinin önizlemesi: kompozisyon her düzenlemede yeniden verilir (bir parlaklık kaydırıcısını sürüklemek
+// duraklatılmış kareyi yeniden çizer, hiçbir çözücü yeniden açılmaz), bir sarma çubuğu sürüklenirken anahtar karelere
+// atlar.
+#[kompozable]
+fn Preview(composition: Composition) {
+    let player = remember_composition_player(|| CompositionPlayer::Builder().set_max_height(720));
+    let edited = player.clone();
+    SideEffect(move || edited.set_composition(composition));
+    VideoPlayerSurface(Rc::new(player.clone()), modifier = Modifier.fill_max_width());
+    let (scrub, done) = (player.clone(), player.clone());
+    Slider(
+        player.slider_pos() / 1000.0,
+        move |v: f32| {
+            scrub.set_scrubbing_mode_enabled(true);
+            scrub.seek_to_millis((v * scrub.get_duration() as f32) as i64);
+        },
+        on_value_change_finished = Some(Rc::new(move || done.set_scrubbing_mode_enabled(false))),
+    );
+}
+```
 
 Dışa aktarma Android'de (MediaCodec ve MediaMuxer), Linux'ta (GStreamer), Windows'ta (Media Foundation'ın kaynak
 okuyucusu, kodlayıcıları ve hedef yazıcısı) ve macOS'ta (AVFoundation'ın AVAssetReader'ı ve AVAssetWriter'ı,
