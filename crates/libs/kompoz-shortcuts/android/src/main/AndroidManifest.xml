@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's pinned shortcuts (kompoz-shortcuts), merged into the app's manifest. No permission or component of its
+     own: a pinned shortcut needs none (the launcher asks the user), and it opens the app's own launcher activity. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
