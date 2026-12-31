@@ -170,6 +170,9 @@ pick ShadowScope kompoz_foundation prelude::ShadowScope
 pick Surface kompoz_material3 Surface
 # (Compose's `androidx.compose.ui.text.TextGranularity`; the UI's is its platform text layout's)
 pick TextGranularity kompoz_text TextGranularity
+# (Compose's `androidx.compose.animation.core.Transition`; the media transformer's (stage 20, KompozR's, a video
+# edit's transition between items) by `import dev.kompozr.media.transformer.Transition`)
+pick Transition kompoz_animation Transition
 pick Window kompoz_ui window::Window
 
 # none <name>

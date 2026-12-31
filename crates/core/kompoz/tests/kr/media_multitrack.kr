@@ -1,0 +1,58 @@
+// (stage 20) A video edit of several tracks in Kotlin's syntax, as Media3's Transformer takes it: two video sequences
+// (the first on top, a picture in picture), a gap, transitions, music looping under them faded out at the end, a
+// fade in by a GainProcessor, a timeline's starts, a LUT made from its values and shared.
+import dev.kompozr.media.effect.SingleColorLut
+import dev.kompozr.media.transformer.Composition
+import dev.kompozr.media.transformer.DefaultGainProvider
+import dev.kompozr.media.transformer.EditedMediaItem
+import dev.kompozr.media.transformer.EditedMediaItemSequence
+import dev.kompozr.media.transformer.Effects
+import dev.kompozr.media.transformer.GainProcessor
+import dev.kompozr.media.transformer.MediaItem
+import dev.kompozr.media.transformer.TrackLayout
+import dev.kompozr.media.transformer.TrackPlacement
+import dev.kompozr.media.transformer.Transition
+import dev.kompozr.media.transformer.TransitionKind
+
+fun item(uri: String): EditedMediaItem = EditedMediaItem.Builder(MediaItem.fromUri(uri)).build()
+
+fun edit(): Composition {
+    val crossfade = Transition(TransitionKind.Crossfade, 500_000L).getOrThrow()
+    val fadeIn = DefaultGainProvider.Builder(1f)
+        .addFadeAt(0L, 1_000_000L, DefaultGainProvider.FADE_IN_LINEAR)
+        .build()
+    val first = EditedMediaItem.Builder(MediaItem.fromUri("a.mp4"))
+        .setEffects(Effects(listOf(Effects.processor(GainProcessor(fadeIn))), listOf()))
+        .build()
+    val second = EditedMediaItem.Builder(MediaItem.fromUri("b.mp4")).setTransitionIn(crossfade).build()
+    val main = EditedMediaItemSequence.Builder(listOf(first))
+        .addGap(250_000L)
+        .addItem(second)
+        .build()
+    val pip = EditedMediaItemSequence.Builder(listOf(item("face.mp4"))).build()
+    val music = EditedMediaItemSequence.Builder(listOf(item("music.m4a")))
+        .setIsLooping(true)
+        .setAudioFadeOutAtEnd(2_000_000L, DefaultGainProvider.FADE_OUT_EQUAL_POWER)
+        .build()
+    val layout = TrackLayout(
+        Pair(1280, 720),
+        listOf(TrackPlacement(Rect(0.7f, 0.05f, 0.95f, 0.3f)), TrackPlacement.fullScreen()),
+    )
+    return Composition.Builder(listOf(pip, main, music))
+        .setVideoCompositorSettings(layout)
+        .setFrameRate(30f)
+        .build()
+}
+
+// (a timeline's starts, in the output's time)
+fun timeline(): EditedMediaItemSequence =
+    EditedMediaItemSequence.fromTimeline(listOf(Pair(0L, item("a.mp4")), Pair(3_000_000L, item("b.mp4")))).getOrThrow()
+
+// (one table from its values, three a colour, red fastest: an inversion)
+fun inverted(): SingleColorLut {
+    val values = floatArrayOf(
+        1f, 1f, 1f, 0f, 1f, 1f, 1f, 0f, 1f, 0f, 0f, 1f,
+        1f, 1f, 0f, 0f, 1f, 0f, 1f, 0f, 0f, 0f, 0f, 0f,
+    )
+    return SingleColorLut.fromValues(2, values).getOrThrow()
+}

@@ -921,8 +921,24 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The colour effects of an item (`RgbMatrix`, `HslAdjustment`, `SingleColorLut`) are baked into one table: they can't
   change over time (an `RgbMatrix` whose matrix depends on the time is taken at 0), and they colour the frame only,
   never the overlays, wherever the overlay is in the list (Media3 colours an overlay drawn before a colour effect).
-- The output's frame rate is the first video item's (60 at most); a later item of a higher rate has frames dropped
-  to it. Its size is the first item's after its effects (made even); other items are fitted into it, centred.
+- (stage 20) One video sequence without gaps or transitions keeps its source's frames: the output's frame rate is
+  its first item's (60 at most; `set_frame_rate` doesn't resample it), a later item of a higher rate has frames
+  dropped to it. Several video sequences, a gap or a transition are drawn on the composition's clock
+  (`set_frame_rate`, else the first video's rate, 60 at most): each layer shows its frame at or before each tick
+  (frames repeated or dropped, never blended between). The composited picture's size is the compositor settings'
+  (Media3's default: the first video input's after its effects, made even); an item of another size is fitted into
+  its layer, centred.
+- (stage 20) `input_id` in `VideoCompositorSettings` and `TrackLayout`'s tracks count the video sequences only (in
+  Media3 it is the sequence's index among all of them): a music sequence doesn't move the tracks after it. Media3's
+  `DefaultVideoCompositor` picks a secondary input's frame closest in time to the primary's; KompozR shows each
+  layer's frame at or before the tick. A layer's alpha below 1 is drawn as one group (its item's overlays fade with
+  it).
+- (stage 20) Transitions are KompozR's (Media3's Transformer has none): crossfade, fade to black and slides left and
+  right, 0.2 to 2 s, decided per item (`set_transition_in` / `set_transition_out`); no wipe, zoom or custom shader
+  transition.
+- (stage 20) A composition effect of colour or geometry draws the composited picture a second time (it is read
+  back from the GPU and drawn through the effects: one more copy a picture); overlays alone are drawn in the same
+  pass.
 - The output's sound is AAC (Opus where the device has no AAC encoder, or `set_audio_mime_type` asks for it) at
   the first sound item's rate (8 to 48 kHz), mono or stereo (more channels mixed down).
   The composition's own audio processors aren't told the end of the stream: one that holds samples back (a delay, a

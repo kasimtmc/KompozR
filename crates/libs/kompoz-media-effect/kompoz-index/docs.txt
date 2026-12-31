@@ -33,6 +33,7 @@ doc	color	SingleColorLut	create_from_cube_file	From a `.cube` file.
 doc	color	SingleColorLut	create_from_cube_text	From a `.cube` file's text (Adobe/Resolve: `LUT_3D_SIZE`, red fastest; a 1D table made a 3D one).
 doc		VideoEffects	draw	Draws `frame` (the input, shown at `plan.input`'s size) through `plan`'s geometry and the overlays showing at `tUs` into `ctx`, the output's pixels mapped by `place` (the identity: the output's own pixels from 0, 0). The output's frame is filled black first where `background` (what the frame doesn't cover: Presentation's bars).
 doc	color	SingleColorLut	from_lut	A table already read.
+doc	color	SingleColorLut	from_values	(stage 20) A table of `size`³ R'G'B' colours (0..1) given as values, three a colour (`r, g, b, r, g, b…`), red fastest, then green, then blue (a `.cube` file's order): an app's own look (a filter's strength blended in as a slider moves) made without writing `.cube` text to read again. KompozR's; Kotlin: `fromValues(size: Int, values: FloatArray)`. An error where there aren't `size`³ × 3 values, or `size` is under 2 or over 256.\n\nA `SingleColorLut` is shared, not copied: its clones hold the same table, and the items whose only colour effect is one of them are drawn through one table on the GPU (one texture).
 doc		Effect	geometry	The geometry step it makes of a `w` × `h` frame at `tUs`, if it moves pixels.
 doc		VideoEffects	has_overlays_at	Whether any overlay shows at `tUs`.
 doc	color		hsl_to_rgb	Hue (0..1), saturation and lightness to RGB.

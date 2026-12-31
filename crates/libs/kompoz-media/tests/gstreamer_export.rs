@@ -4,7 +4,8 @@
 //! picture read back turned; a file that isn't media refused with GStreamer's words; (stage 20) the clip streamed as
 //! fragmented MP4 piece by piece while it is exported (fragments handed on before its last picture, the file the
 //! same bytes, read back), Opus and a turned picture in fragments, a clip 8.5 s into a video decoded from the key
-//! frame before it (not from 0). The pictures are drawn by the GPU renderer where there is a device, else converted
+//! frame before it (not from 0), (stage 20) two tracks composited (a picture in picture over a crossfade, read back
+//! pixel by pixel). The pictures are drawn by the GPU renderer where there is a device, else converted
 //! on the CPU here (the export's platform side is what is tested). Skipped where GStreamer, an H.264 decoder or
 //! encoder, an AAC encoder or mp4mux is missing, unless `KOMPOZ_GSTREAMER_REQUIRED=1`.
 
@@ -28,12 +29,12 @@ mod linux {
         VideoDecoder, VideoEncoding, VideoTrackInfo, YuvLayout, set_export_platform,
     };
     use kompoz_media_engine::mp4;
-    use kompoz_media_transformer::pipeline::{FrameRenderer, RendererFactory, gpu_renderer};
+    use kompoz_media_transformer::pipeline::{FrameRenderer, Picture, RendererFactory, gpu_renderer};
     use kompoz_media_transformer::{
         AUDIO_AAC, AUDIO_OPUS, ClippingConfiguration, Composition, EditedMediaItem, ExportException, ExportResult,
         InAppFragmentedMp4Muxer, Listener, MediaItem, Transformer, VIDEO_H264, VIDEO_H265,
     };
-    use kompoz_video::{ColorTransfer, GpuVideoFrame, VideoBuffer, VideoLook, VideoPixelFormat};
+    use kompoz_video::{ColorTransfer, GpuVideoFrame, VideoBuffer, VideoPixelFormat};
     use std::cell::RefCell;
     use std::io::Write;
     use std::path::PathBuf;
@@ -90,14 +91,13 @@ mod linux {
         fn imports_hardware_buffers(&self) -> bool {
             false
         }
-        fn render(
-            &mut self,
-            frame: GpuVideoFrame,
-            _effects: &kompoz_media_transformer::effect::VideoEffects,
-            _look: Option<&VideoLook>,
-            _t: i64,
-            layout: &YuvLayout,
-        ) -> Result<Vec<u8>, String> {
+        fn render(&mut self, picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
+            // (the top layer, filling the picture; none: black)
+            let Some(frame) = picture.layers.last().map(|l| &l.frame) else {
+                let mut out = vec![16u8; layout.len()];
+                out[layout.stride * layout.slice_height..].fill(128);
+                return Ok(out);
+            };
             let VideoBuffer::Planes { data, planes } = &frame.buffer else { return Err("not in memory".into()) };
             let bytes: &[u8] = (**data).as_ref();
             let (fw, fh) = (frame.width as usize, frame.height as usize);
@@ -651,5 +651,100 @@ mod linux {
         assert!((written.load(Ordering::SeqCst) as i64 - 45).abs() <= 2);
         // (the 15 from 8 s to 8.5 s, a few more where the encoder reordered pictures; from 0: 300)
         assert!((45..=75).contains(&decoded), "{decoded} pictures decoded for 45 written");
+    }
+
+    /// (stage 20) `seconds` of grey `level` (Y), 64 × 48 H.264 at 30 fps, written by the platform's sink.
+    fn grey_video(name: &str, level: u8, seconds: i64) -> String {
+        let path = out_dir().join(name).to_string_lossy().to_string();
+        let settings = SinkSettings {
+            output: SinkOutput::Mp4(path.clone()),
+            video: Some(VideoEncoding {
+                mime: VIDEO_H264.into(),
+                width: 64,
+                height: 48,
+                frame_rate: 30.0,
+                bitrate: None,
+                hdr: None,
+            }),
+            audio: None,
+            orientation_degrees: 0,
+        };
+        let mut sink = LinuxExport.create_sink(&settings).unwrap();
+        let layout = sink.video_layout().unwrap();
+        for i in 0..seconds * 30 {
+            let mut yuv = vec![128u8; layout.len()];
+            yuv[..layout.stride * layout.slice_height].fill(level);
+            sink.write_video(&yuv, i * 33_333).unwrap();
+        }
+        sink.finish().unwrap();
+        path
+    }
+
+    #[test]
+    fn two_tracks_are_composited_a_picture_in_picture_over_a_crossfade() {
+        use kompoz_graphics::Rect;
+        use kompoz_media_transformer::{
+            EditedMediaItemSequence, TrackLayout, TrackPlacement, Transition, TransitionKind,
+        };
+        if !runnable(&LinuxExport) {
+            return;
+        }
+        let (dark, bright) = (grey_video("dark.mp4", 40, 2), grey_video("bright.mp4", 200, 2));
+        let item = |uri: &str, end_ms: i64| {
+            let clip = ClippingConfiguration::Builder().set_end_position_ms(end_ms).build();
+            EditedMediaItem::Builder(MediaItem::Builder().set_uri(uri).set_clipping_configuration(clip).build())
+        };
+        // Track 0 (on top): bright for 1 s in the top left quarter. Track 1: dark for 2 s, then bright coming in
+        // over its last second (3 s).
+        let crossfade = Transition::new(TransitionKind::Crossfade, 1_000_000).unwrap();
+        let top = EditedMediaItemSequence::new(vec![item(&bright, 1_000).build()], false);
+        let bottom = EditedMediaItemSequence::new(
+            vec![item(&dark, 2_000).build(), item(&bright, 2_000).set_transition_in(crossfade).build()],
+            false,
+        );
+        let layout = TrackLayout::new(
+            (128, 96),
+            vec![TrackPlacement::new(Rect::new(0.0, 0.0, 0.5, 0.5)), TrackPlacement::full_screen()],
+        );
+        let composition = Composition::Builder(vec![top, bottom]).set_video_compositor_settings(layout).build();
+        let out = out_dir().join("two-tracks.mp4").to_string_lossy().to_string();
+        let _ = std::fs::remove_file(&out);
+        let gpu = kompoz_media_transformer::gpu::GpuFrames::new(128, 96, None).is_ok();
+        let heard = Rc::new(RefCell::new(Heard::default()));
+        let t = Transformer::Builder()
+            .set_export_platform(Arc::new(LinuxExport))
+            .set_frame_renderer(renderer())
+            .add_listener(Rc::new(Recording(heard.clone())))
+            .build();
+        t.start(composition, out.clone());
+        t.wait_for_completion();
+        let heard = heard.borrow();
+        let result = heard.completed.as_ref().unwrap_or_else(|| panic!("the export failed: {:?}", heard.error));
+        assert_eq!((result.width, result.height, result.duration_ms), (128, 96, 3_000));
+        assert!((result.video_frame_count - 90).abs() <= 1, "{}", result.video_frame_count);
+        let (frames, _) = frames_of(&LinuxExport, &out);
+        assert!((frames as i64 - 90).abs() <= 2, "{frames} frames");
+        if !gpu {
+            eprintln!("no GPU device: the pictures not composited, not looked at");
+            return;
+        }
+        // Read back: the picture in picture over the dark track; then (the top track ended) the crossfade a fifth in,
+        // at its middle; the bright one alone (luma near 40 and 200 where they are, H.264's loss allowed).
+        let mut video = LinuxExport.open_video(&out, false).unwrap().expect("a video track");
+        video.seek(0).unwrap();
+        let mut seen = Vec::new();
+        while let Some((t, frame)) = video.next_frame().unwrap() {
+            if [500_000, 1_200_000, 1_500_000, 2_700_000].iter().any(|at| (t - at).abs() < 16_667) {
+                let (w, _, rgba) = kompoz_video::cpu::to_rgba(&frame, Default::default()).expect("its pixels");
+                let at = |x: usize, y: usize| rgba[(y * w as usize + x) * 4] as i32;
+                seen.push((t, at(24, 20), at(100, 70)));
+            }
+        }
+        assert_eq!(seen.len(), 4, "{seen:?}");
+        let (bright, dark) = (|v: i32| v > 180, |v: i32| v < 50);
+        assert!(bright(seen[0].1) && dark(seen[0].2), "{seen:?}");
+        assert!((50..80).contains(&seen[1].2) && (seen[1].1 - seen[1].2).abs() <= 4, "{seen:?}");
+        assert!((80..160).contains(&seen[2].2), "{seen:?}");
+        assert!(bright(seen[3].1) && bright(seen[3].2), "{seen:?}");
     }
 }

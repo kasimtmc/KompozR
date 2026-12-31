@@ -4,6 +4,20 @@
 //! types Kotlin names otherwise than Rust, what a value's `::class` names (`kt::KtRenamed`).
 
 const _: () = {
+    use crate::composition::TransitionKind;
+    impl ::kompoz_runtime::kt::KtToString for TransitionKind {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Crossfade => "Crossfade",
+                Self::FadeToBlack => "FadeToBlack",
+                Self::SlideLeft => "SlideLeft",
+                Self::SlideRight => "SlideRight",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::composition::HdrMode;
     impl ::kompoz_runtime::kt::KtToString for HdrMode {
         fn kt_write(&self, out: &mut String) {

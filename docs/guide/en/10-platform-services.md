@@ -3556,9 +3556,41 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
 
 - **Timeline.** The items of a sequence follow one another, each clipped (`ClippingConfiguration`) and at its speed
   (`ConstantSpeedProvider`, or a `SpeedProvider` changing it over time: 0.25× to 4×, the sound stretched with its
-  pitch kept). The first sequence with video gives the picture; every sequence's sound is mixed. A looping sequence
-  (background music) repeats until the longest one that doesn't loop ends. `set_remove_audio` / `set_remove_video`
-  leave a track out.
+  pitch kept). Every sequence with video is a layer of the picture (below); every sequence's sound is mixed. A
+  looping sequence (background music) repeats until the longest one that doesn't loop ends;
+  `set_audio_fade_out_at_end(duration_us, DefaultGainProvider::FADE_OUT_LINEAR)` fades it out over the
+  composition's end. `set_remove_audio` / `set_remove_video` leave a track out.
+- **Gaps and a timeline's starts.** `EditedMediaItemSequence::Builder(…).add_gap(duration_us)` (Media3's `addGap`)
+  leaves its layer empty (black where nothing is under it) and its sound silent for that long.
+  `EditedMediaItemSequence::from_timeline(vec![(start_us, item), …])` (KompozR's) places each item at its start in
+  the output's time (after its speed): a gap where it starts after the item before ends, within about one output
+  frame taken as touching it; starting before it ends is the export's error (`ERROR_CODE_FAILED_RUNTIME_CHECK`)
+  unless the item comes in with a transition at least that long.
+- **Several tracks.** The video sequences are layers: sequence 0 on top, each later one under the ones before
+  (Media3's `DefaultVideoCompositor` order), on black. `Composition::Builder(…).set_video_compositor_settings(s)`
+  (Media3's `VideoCompositorSettings`: `output_size(input_sizes)`, `overlay_settings(input_id, t)` giving a
+  `StaticOverlaySettings` — anchors, scale, rotation, alpha) places them; the default is Media3's (the first input's
+  size, every input centred at its own size). `TrackLayout::new(output_size, vec![TrackPlacement::new(rect)…])`
+  (KompozR's) is the usual editor's: each track in a rectangle of fractions of the picture (`0..1`), its frame fitted
+  (`ContentScale::Fit`, `Crop`…) after the item's own effects (crop, rotation), clipped to it, with an alpha;
+  `TrackPlacement::hidden()` hides one. `input_id` and `TrackLayout`'s `tracks[i]` count the video sequences only
+  (a sequence with no video item — music — is no input); a track without a placement is full screen, an extra
+  placement unused. A hidden track (or one of alpha 0) opens no video decoder: its sound still plays.
+- **Transitions.** `EditedMediaItem::Builder(…).set_transition_in(Transition::new(kind, duration_us)?)` (and
+  `set_transition_out`; KompozR's, Media3 has none) with `TransitionKind::Crossfade`, `FadeToBlack`, `SlideLeft` or
+  `SlideRight`, 0.2 s to 2 s. Between two items of a sequence the incoming one starts that long before the other
+  ends: a crossfade dissolves (the sound crossfaded with equal power, over each item's own volume), a fade to black
+  takes the first to black over the first half and the second from it over the second (the sound out, then in), a
+  slide pushes the first out as the second comes in, both clipped to the track. An item coming in after a gap or
+  going out before one transitions against the layers under it (a crossfade fades it in over them, a fade to black
+  touches that layer only, a picture in picture slides inside its rectangle).
+- **Frame rate.** One video sequence without gaps or transitions keeps its source's frames and their times, as
+  before. Otherwise the export draws on its own clock: `Composition::Builder(…).set_frame_rate(fps)`, by default the
+  first video's rate (at most 60), each layer showing its frame at or before each tick. Only the items on screen
+  have a decoder open.
+- **Composition effects.** `Composition::Builder(…).set_effects(effects)` are drawn once over the composited
+  picture (a `Presentation` there sizes the output, a colour effect or an overlay covers every layer); an item's own
+  effects are drawn on its layer before it is placed.
 - **Video effects.** `ScaleAndRotateTransformation`, `Presentation` (a size, an aspect ratio, fit, crop or stretch),
   `Crop`, `MatrixTransformation`, `RgbMatrix` (`RgbAdjustment`, `RgbFilter`, `Contrast`, `Brightness`),
   `HslAdjustment`, `SingleColorLut` (a `.cube` file, 33³ or any size) and `OverlayEffect` with `TextOverlay` and
@@ -3574,8 +3606,38 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   (or `…_USING_MEDIACODEC`) tone maps to SDR. Where the device can't encode HEVC Main 10 the export tone maps and
   says so in `Listener::on_fallback_applied`.
 - **Audio.** `Effects`' audio processors run on each item's sound (`ChannelMixingAudioProcessor` with a
-  `ChannelMixingMatrix`, `SonicAudioProcessor`, or one of the app's own `AudioProcessor`); the composition's on the
-  mix. The output is AAC at the first item's rate, mono or stereo.
+  `ChannelMixingMatrix`, `SonicAudioProcessor`, `GainProcessor` with a `DefaultGainProvider` — Media3's, fades in
+  and out at given times, `FADE_IN_LINEAR`, `FADE_OUT_EQUAL_POWER`… or the app's own `FadeProvider` —, or one of the
+  app's own `AudioProcessor`); the composition's on the mix. The output is AAC at the first item's rate, mono or
+  stereo.
+- **Shared looks.** A `SingleColorLut` is shared, not copied: its clones (one look on many items) are one table and
+  one texture on the GPU. `SingleColorLut::from_values(size, values)` (KompozR's) makes one from its colours
+  (`r, g, b` each, red fastest) without writing `.cube` text.
+
+```rust
+use kompoz::graphics::Rect;
+use kompoz::media_transformer::*;
+
+// A face in the top right corner over two clips crossfading, a pause between them and the next, music faded out.
+let item = |uri: &str| EditedMediaItem::Builder(MediaItem::from_uri(uri)).build();
+let crossfade = Transition::new(TransitionKind::Crossfade, 500_000)?;
+let main = EditedMediaItemSequence::Builder(vec![item("a.mp4")])
+    .add_item(EditedMediaItem::Builder(MediaItem::from_uri("b.mp4")).set_transition_in(crossfade).build())
+    .add_gap(1_000_000)
+    .add_item(item("c.mp4"))
+    .build();
+let face = EditedMediaItemSequence::new(vec![item("face.mp4")], false);
+let music = EditedMediaItemSequence::Builder(vec![item("music.m4a")])
+    .set_is_looping(true)
+    .set_audio_fade_out_at_end(2_000_000, DefaultGainProvider::FADE_OUT_LINEAR)
+    .build();
+let layout = TrackLayout::new(
+    (1920, 1080),
+    vec![TrackPlacement::new(Rect::new(0.7, 0.05, 0.95, 0.3)), TrackPlacement::full_screen()],
+);
+let composition =
+    Composition::Builder(vec![face, main, music]).set_video_compositor_settings(layout).build();
+```
 - **Output.** MP4 with H.264 (`VIDEO_H264`, the default) or HEVC (`set_video_mime_type(VIDEO_H265)`), by the
   device's encoders (hardware ones where it has them; another format when the one asked for has none, said in
   `on_fallback_applied`). The listeners are told on the UI thread; without one (a tool, a test)

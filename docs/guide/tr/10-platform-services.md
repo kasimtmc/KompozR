@@ -3574,9 +3574,41 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
 
 - **Zaman çizelgesi.** Bir dizinin öğeleri birbirini izler; her biri kırpılmış (`ClippingConfiguration`) ve kendi
   hızındadır (`ConstantSpeedProvider` ya da hızı zamanla değiştiren bir `SpeedProvider`: 0,25× ile 4× arası, ses
-  perdesi korunarak uzatılır). Görüntüyü videosu olan ilk dizi verir; her dizinin sesi karıştırılır. Döngülü bir dizi
-  (arka plan müziği), döngülü olmayan en uzun dizi bitene dek yinelenir. `set_remove_audio` / `set_remove_video` bir
-  izi dışarıda bırakır.
+  perdesi korunarak uzatılır). Videosu olan her dizi görüntünün bir katmanıdır (aşağıda); her dizinin sesi
+  karıştırılır. Döngülü bir dizi (arka plan müziği), döngülü olmayan en uzun dizi bitene dek yinelenir;
+  `set_audio_fade_out_at_end(duration_us, DefaultGainProvider::FADE_OUT_LINEAR)` onu kompozisyonun sonunda kısarak
+  susturur. `set_remove_audio` / `set_remove_video` bir izi dışarıda bırakır.
+- **Boşluklar ve bir zaman çizelgesinin başlangıçları.** `EditedMediaItemSequence::Builder(…).add_gap(duration_us)`
+  (Media3'ün `addGap`'i) o süre boyunca katmanını boş (altında bir şey yoksa siyah), sesini sessiz bırakır.
+  `EditedMediaItemSequence::from_timeline(vec![(start_us, item), …])` (KompozR'ın) her öğeyi çıktının zamanında (hızı
+  uygulandıktan sonra) kendi başlangıcına koyar: önceki öğe bittikten sonra başlıyorsa arada bir boşluk kalır, yaklaşık
+  bir çıktı karesi içindeyse ona bitişik sayılır; önceki bitmeden başlaması, öğe en az o kadar uzun bir geçişle
+  girmiyorsa dışa aktarmanın hatasıdır (`ERROR_CODE_FAILED_RUNTIME_CHECK`).
+- **Birkaç iz.** Video dizileri katmanlardır: 0. dizi en üstte, sonraki her biri öncekilerin altında (Media3'ün
+  `DefaultVideoCompositor` sırası), siyahın üstünde. `Composition::Builder(…).set_video_compositor_settings(s)`
+  (Media3'ün `VideoCompositorSettings`'i: `output_size(input_sizes)`, bir `StaticOverlaySettings` — çapalar, ölçek,
+  döndürme, saydamlık — veren `overlay_settings(input_id, t)`) onları yerleştirir; varsayılan Media3'ünkidir (ilk
+  girdinin boyutu, her girdi kendi boyutunda ortada). `TrackLayout::new(output_size, vec![TrackPlacement::new(rect)…])`
+  (KompozR'ın) alışılmış düzenleyicininkidir: her iz görüntünün kesirleriyle (`0..1`) verilen bir dikdörtgende, karesi
+  öğenin kendi efektlerinden (kırpma, döndürme) sonra sığdırılmış (`ContentScale::Fit`, `Crop`…), ona kırpılmış, bir
+  saydamlıkla; `TrackPlacement::hidden()` birini gizler. `input_id` ve `TrackLayout`'un `tracks[i]`'si yalnız video
+  dizilerini sayar (video öğesi olmayan bir dizi — müzik — girdi değildir); yerleşimi olmayan bir iz tam ekrandır,
+  fazla bir yerleşim kullanılmaz. Gizli bir iz (ya da saydamlığı 0 olan) video kod çözücüsü açmaz: sesi yine çalar.
+- **Geçişler.** `EditedMediaItem::Builder(…).set_transition_in(Transition::new(kind, duration_us)?)` (ve
+  `set_transition_out`; KompozR'ın, Media3'te yok) `TransitionKind::Crossfade`, `FadeToBlack`, `SlideLeft` ya da
+  `SlideRight` ile, 0,2 s ile 2 s arası. Bir dizinin iki öğesi arasında gelen öğe, öteki bitmeden o kadar önce başlar:
+  çapraz geçiş birini ötekine eritir (ses, her öğenin kendi ses düzeyi üstünde eşit güçle çapraz geçer), siyaha geçiş
+  ilkini ilk yarıda siyaha, ikincisini ikinci yarıda siyahtan getirir (ses önce kısılır, sonra açılır), kaydırma ikinci
+  girerken ilkini dışarı iter, ikisi de ize kırpılır. Bir boşluktan sonra giren ya da birinden önce çıkan öğe altındaki
+  katmanlara karşı geçer (çapraz geçiş onu üstlerinde belirginleştirir, siyaha geçiş yalnız o katmana dokunur, resim
+  içinde resim kendi dikdörtgeninde kayar).
+- **Kare hızı.** Boşluksuz ve geçişsiz tek bir video dizisi, eskisi gibi kaynağının karelerini ve zamanlarını korur.
+  Yoksa dışa aktarma kendi saatiyle çizer: `Composition::Builder(…).set_frame_rate(fps)`, varsayılanı ilk videonun hızı
+  (en çok 60); her katman her tıkta o ana dek gelmiş son karesini gösterir. Yalnız ekrandaki öğelerin kod çözücüsü
+  açıktır.
+- **Kompozisyon efektleri.** `Composition::Builder(…).set_effects(effects)` birleştirilmiş görüntünün üstüne bir kez
+  çizilir (oradaki bir `Presentation` çıktının boyutunu verir, bir renk efekti ya da bindirme bütün katmanları kaplar);
+  bir öğenin kendi efektleri, yerleştirilmeden önce kendi katmanına çizilir.
 - **Video efektleri.** `ScaleAndRotateTransformation`, `Presentation` (bir boyut, bir en-boy oranı; sığdır, kırp ya
   da ger), `Crop`, `MatrixTransformation`, `RgbMatrix` (`RgbAdjustment`, `RgbFilter`, `Contrast`, `Brightness`),
   `HslAdjustment`, `SingleColorLut` (bir `.cube` dosyası, 33³ ya da her boyut) ve `TextOverlay` ile `BitmapOverlay`
@@ -3593,8 +3625,38 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   `HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL` (ya da `…_USING_MEDIACODEC`) SDR'a ton eşler. Aygıt HEVC Main 10
   kodlayamıyorsa dışa aktarma ton eşler ve bunu `Listener::on_fallback_applied` ile söyler.
 - **Ses.** `Effects`'in ses işlemcileri her öğenin sesinde çalışır (bir `ChannelMixingMatrix` ile
-  `ChannelMixingAudioProcessor`, `SonicAudioProcessor` ya da uygulamanın kendi `AudioProcessor`'ı); kompozisyonunkiler
-  karışımda. Çıktı, ilk öğenin örnekleme hızında, tek ya da çift kanallı AAC'dir.
+  `ChannelMixingAudioProcessor`, `SonicAudioProcessor`, bir `DefaultGainProvider` ile `GainProcessor` — Media3'ün;
+  verilen zamanlarda açılıp kısılan sesler, `FADE_IN_LINEAR`, `FADE_OUT_EQUAL_POWER`… ya da uygulamanın kendi
+  `FadeProvider`'ı — ya da uygulamanın kendi `AudioProcessor`'ı); kompozisyonunkiler karışımda. Çıktı, ilk öğenin
+  örnekleme hızında, tek ya da çift kanallı AAC'dir.
+- **Paylaşılan görünümler.** Bir `SingleColorLut` kopyalanmaz, paylaşılır: kopyaları (birçok öğede tek görünüm)
+  GPU'da tek tablo ve tek dokudur. `SingleColorLut::from_values(size, values)` (KompozR'ın) `.cube` metni yazmadan
+  renklerinden (her biri `r, g, b`, kırmızı en hızlı değişen) bir tane yapar.
+
+```rust
+use kompoz::graphics::Rect;
+use kompoz::media_transformer::*;
+
+// Çapraz geçen iki klibin üstünde sağ üst köşede bir yüz, onlarla sonraki arasında bir ara, kısılarak biten müzik.
+let item = |uri: &str| EditedMediaItem::Builder(MediaItem::from_uri(uri)).build();
+let crossfade = Transition::new(TransitionKind::Crossfade, 500_000)?;
+let main = EditedMediaItemSequence::Builder(vec![item("a.mp4")])
+    .add_item(EditedMediaItem::Builder(MediaItem::from_uri("b.mp4")).set_transition_in(crossfade).build())
+    .add_gap(1_000_000)
+    .add_item(item("c.mp4"))
+    .build();
+let face = EditedMediaItemSequence::new(vec![item("face.mp4")], false);
+let music = EditedMediaItemSequence::Builder(vec![item("music.m4a")])
+    .set_is_looping(true)
+    .set_audio_fade_out_at_end(2_000_000, DefaultGainProvider::FADE_OUT_LINEAR)
+    .build();
+let layout = TrackLayout::new(
+    (1920, 1080),
+    vec![TrackPlacement::new(Rect::new(0.7, 0.05, 0.95, 0.3)), TrackPlacement::full_screen()],
+);
+let composition =
+    Composition::Builder(vec![face, main, music]).set_video_compositor_settings(layout).build();
+```
 - **Çıktı.** H.264 (`VIDEO_H264`, varsayılan) ya da HEVC (`set_video_mime_type(VIDEO_H265)`) ile MP4; aygıtın
   kodlayıcılarıyla (varsa donanım kodlayıcıları; istenen biçimin kodlayıcısı yoksa başka biçim, `on_fallback_applied`
   ile söylenir). Dinleyicilere arayüz iş parçacığında söylenir; arayüz iş parçacığı yoksa (bir araç, bir sınama)

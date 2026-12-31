@@ -2,14 +2,16 @@
 //! and a renderer that draws nothing: the timeline, speed, sequences, mixing, cancel and errors.
 
 use super::*;
-use crate::pipeline::{FrameRenderer, RendererFactory};
+use crate::pipeline::{FrameRenderer, Picture, RendererFactory};
 use crate::transformer::{exports, output_mime_types};
-use kompoz_media_effect::{Presentation, VideoEffects};
+use kompoz_media_effect::Presentation;
 use kompoz_media_engine::export::*;
-use kompoz_video::{ColorTransfer, GpuVideoFrame, PlaneLayout, VideoColor, VideoLook, VideoPixelFormat};
+use kompoz_video::{ColorTransfer, GpuVideoFrame, PlaneLayout, VideoColor, VideoPixelFormat};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
+
+mod multitrack;
 
 /// A media of the test: `duration_us` of video at 30 fps (`w` × `h`) and/or a 440 Hz tone at `rate`.
 #[derive(Clone, Copy)]
@@ -20,16 +22,32 @@ struct Fake {
     /// Its sound as some decoders give it: a seek landing 5 ms after where it was asked, every buffer 256 frames
     /// shorter than the time to the next (the buffers' times right, the gaps' samples missing).
     gappy: bool,
+    /// (stage 20) Its sound a constant of this instead of the tone (what a gain makes of it is read at a glance).
+    dc: Option<f32>,
 }
 
 fn fakes() -> std::collections::HashMap<&'static str, Fake> {
+    let dc = |duration_us, video, level| Fake {
+        duration_us,
+        video,
+        audio: Some((48_000, 1)),
+        gappy: false,
+        dc: Some(level),
+    };
     [
-        ("a.mp4", Fake { duration_us: 2_000_000, video: Some((64, 36)), audio: Some((48_000, 2)), gappy: false }),
-        ("b.mp4", Fake { duration_us: 1_000_000, video: Some((32, 32)), audio: None, gappy: false }),
-        ("music.m4a", Fake { duration_us: 700_000, video: None, audio: Some((44_100, 1)), gappy: false }),
-        ("gappy.m4a", Fake { duration_us: 2_000_000, video: None, audio: Some((48_000, 1)), gappy: true }),
+        // (stage 20) Video with a constant for its sound: x at 0.5, y at 0.25; music at 0.2.
+        ("x.mp4", dc(2_000_000, Some((64, 36)), 0.5)),
+        ("y.mp4", dc(2_000_000, Some((32, 32)), 0.25)),
+        ("dc-music.m4a", dc(700_000, None, 0.2)),
+        (
+            "a.mp4",
+            Fake { duration_us: 2_000_000, video: Some((64, 36)), audio: Some((48_000, 2)), gappy: false, dc: None },
+        ),
+        ("b.mp4", Fake { duration_us: 1_000_000, video: Some((32, 32)), audio: None, gappy: false, dc: None }),
+        ("music.m4a", Fake { duration_us: 700_000, video: None, audio: Some((44_100, 1)), gappy: false, dc: None }),
+        ("gappy.m4a", Fake { duration_us: 2_000_000, video: None, audio: Some((48_000, 1)), gappy: true, dc: None }),
         // (HDR10: its video PQ)
-        ("pq.mp4", Fake { duration_us: 1_000_000, video: Some((64, 36)), audio: None, gappy: false }),
+        ("pq.mp4", Fake { duration_us: 1_000_000, video: Some((64, 36)), audio: None, gappy: false, dc: None }),
     ]
     .into_iter()
     .collect()
@@ -72,6 +90,12 @@ impl VideoDecoder for FakeVideo {
     }
 }
 
+impl Drop for FakeVideo {
+    fn drop(&mut self) {
+        self.recorded.lock().unwrap().live_video -= 1;
+    }
+}
+
 /// The test's tone at frame `n` of a media of `rate`.
 fn tone(n: i64, rate: i64) -> f32 {
     (n as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 0.25
@@ -87,6 +111,7 @@ struct FakeAudio {
     jumped: bool,
     duration: i64,
     gappy: bool,
+    dc: Option<f32>,
 }
 
 impl AudioDecoder for FakeAudio {
@@ -121,8 +146,9 @@ impl AudioDecoder for FakeAudio {
         self.next += frames as i64;
         self.label += 1024;
         self.fresh = false;
+        let value = |n: i64| self.dc.unwrap_or_else(|| tone(n, rate));
         let samples =
-            (0..frames).flat_map(|i| std::iter::repeat_n(tone(first + i as i64, rate), self.format.channels)).collect();
+            (0..frames).flat_map(|i| std::iter::repeat_n(value(first + i as i64), self.format.channels)).collect();
         Ok(Some((t, samples)))
     }
 }
@@ -140,6 +166,10 @@ struct Recorded {
     /// (stage 20) The video decoders' seeks and the pictures they decoded (their times).
     video_seeks: Vec<i64>,
     decoded: Vec<i64>,
+    /// (stage 20) The media whose video decoders were opened (in order), how many are open, at most how many were.
+    video_opens: Vec<String>,
+    live_video: i32,
+    max_live_video: i32,
 }
 
 struct FakeSink {
@@ -211,6 +241,11 @@ impl ExportPlatform for FakePlatform {
     fn open_video(&self, uri: &str, _hardware: bool) -> Result<Option<Box<dyn VideoDecoder>>, String> {
         let f = *fakes().get(uri).ok_or_else(|| format!("no {uri}"))?;
         Ok(f.video.map(|(w, h)| {
+            let mut r = self.recorded.lock().unwrap();
+            r.video_opens.push(uri.to_string());
+            r.live_video += 1;
+            r.max_live_video = r.max_live_video.max(r.live_video);
+            drop(r);
             Box::new(FakeVideo {
                 info: VideoTrackInfo {
                     display_size: (w, h),
@@ -237,6 +272,7 @@ impl ExportPlatform for FakePlatform {
                 next: 0,
                 duration: f.duration_us,
                 gappy: f.gappy,
+                dc: f.dc,
                 label: 0,
                 fresh: false,
                 jumped: false,
@@ -267,14 +303,7 @@ impl FrameRenderer for NoGpu {
     fn imports_hardware_buffers(&self) -> bool {
         false
     }
-    fn render(
-        &mut self,
-        _frame: GpuVideoFrame,
-        _effects: &VideoEffects,
-        _look: Option<&VideoLook>,
-        _t: i64,
-        layout: &YuvLayout,
-    ) -> Result<Vec<u8>, String> {
+    fn render(&mut self, _picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
         Ok(vec![0; layout.len()])
     }
 }

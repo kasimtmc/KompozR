@@ -150,6 +150,9 @@ param	text	text	&OverlayText	none		0
 item	effects	effects	Method		VideoEffects		Ref	&[Effect]	REACHABLE
 item	fromLut	from_lut	Function	color	SingleColorLut		None	SingleColorLut	REACHABLE
 param	lut	lut	Arc<Lut3d>	none		0
+item	fromValues	from_values	Function	color	SingleColorLut		None	Result<SingleColorLut, String>	REACHABLE
+param	size	size	i32	none		0
+param	values	values	Vec<f32>	none		0
 item	geometry	geometry	Method		Effect		Ref	Option<GeometryStep>	REACHABLE
 param	w	w	f32	none		0
 param	h	h	f32	none		0

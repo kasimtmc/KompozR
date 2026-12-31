@@ -750,6 +750,11 @@ harness = false
 name = "kotlin_media_effects"
 harness = false
 
+# (stage 20) A video edit of several tracks in Kotlin's syntax (a TrackLayout, gaps, transitions, fades, a timeline).
+[[test]]
+name = "kotlin_media_multitrack"
+harness = false
+
 # (stage 17 V6b) Nucleus's audio-player, media-session and media-control in Kotlin's syntax (an audio player's live
 # state, its controls, MediaSessionEffect's commands; MediaControlService configured, told and heard), over the media
 # engine's test engine, a session and a media-control backend of the test's.

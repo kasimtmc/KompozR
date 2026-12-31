@@ -5,15 +5,22 @@
 # <scope> <kind> <name> <parameters> <owner>
 * super ChannelMixingAudioProcessor - AudioProcessor
 * super ConstantSpeedProvider - SpeedProvider
+* super DefaultGainProvider - GainProvider
+* super DefaultVideoCompositorSettings - VideoCompositorSettings
 * super FakeAudio - AudioDecoder
 * super FakePlatform - ExportPlatform
 * super FakeSink - MediaSink
 * super FakeVideo - VideoDecoder
+* super GainProcessor - AudioProcessor
 * super GpuFrames - FrameRenderer
 * super InAppFragmentedMp4MuxerFactory - MuxerFactory
 * super InAppMp4MuxerFactory - MuxerFactory
+* super Keeping - FrameRenderer
 * super ListenerFns - Listener
 * super NoGpu - FrameRenderer
 * super Recording - Listener
 * super SegmentSpeedProvider - SpeedProvider
 * super SonicAudioProcessor - AudioProcessor
+* super TrackLayout - VideoCompositorSettings
+* method-lambdas add_fade_at 3/2:shape:V2 crates/libs/kompoz-media-transformer/src/gain.rs DefaultGainProviderBuilder
+* method-lambdas set_audio_fade_out_at_end 2/1:shape:V2 crates/libs/kompoz-media-transformer/src/composition.rs EditedMediaItemSequenceBuilder

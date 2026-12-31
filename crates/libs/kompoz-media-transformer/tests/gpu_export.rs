@@ -3,16 +3,20 @@
 //! Skipped where the system has no GPU device (lavapipe counts) unless `KOMPOZ_GPU_REQUIRED` is set. The pictures
 //! are written to `target/one-transformer/` (before.png, after.png).
 
-use kompoz_graphics::UnitExt;
+use kompoz_graphics::{Rect, UnitExt};
 use kompoz_media_effect::{
-    HslAdjustment, OverlayEffect, Presentation, StaticOverlaySettings, TextOverlay, TextureOverlay, VideoEffects,
+    Affine, HslAdjustment, OverlayEffect, Presentation, SingleColorLut, StaticOverlaySettings, TextOverlay,
+    TextureOverlay, VideoEffects,
 };
 use kompoz_media_engine::export::YuvLayout;
+use kompoz_media_transformer::LayerPlacement;
 use kompoz_media_transformer::gpu::GpuFrames;
+use kompoz_media_transformer::pipeline::{Layer, Picture};
 use kompoz_text::TextStyle;
 use kompoz_video::{
     ColorPrimaries, ColorTransfer, GpuVideoFrame, LookHdr, PlaneLayout, VideoColor, VideoPixelFormat, YCbCrMatrix,
 };
+use std::sync::Arc;
 
 /// The renderer for `w` × `h` pictures, none (the test skipped) where no device can be made and none is required.
 fn frames(w: i32, h: i32, hdr: Option<ColorTransfer>) -> Option<GpuFrames> {
@@ -89,7 +93,7 @@ fn sdr_frames_keep_their_colours_and_take_the_effects() {
     let Some(mut gpu) = frames(64, 36, None) else { return };
     let layout = YuvLayout::packed(64, 36, false);
     let none = VideoEffects::default();
-    let before = gpu.render(sdr_frame(), &none, None, 0, &layout).expect("a picture");
+    let before = gpu.render_frame(sdr_frame(), &none, None, 0, &layout).expect("a picture");
     save("before.png", &nv12_to_rgba(&before, &layout), 64, 36);
     let red = nv12_at(&before, &layout, 8, 18);
     let grey = nv12_at(&before, &layout, 56, 18);
@@ -111,7 +115,7 @@ fn sdr_frames_keep_their_colours_and_take_the_effects() {
     assert!(look.is_some());
     let Some(mut gpu) = frames(128, 72, None) else { return };
     let layout = YuvLayout::packed(128, 72, false);
-    let after = gpu.render(sdr_frame(), &effects, look.as_ref(), 0, &layout).expect("a picture");
+    let after = gpu.render_frame(sdr_frame(), &effects, look.as_ref(), 0, &layout).expect("a picture");
     save("after.png", &nv12_to_rgba(&after, &layout), 128, 72);
     // The red half grey now (its chroma neutral), at the scaled place.
     let was_red = nv12_at(&after, &layout, 16, 20);
@@ -151,15 +155,158 @@ fn hdr_frames_stay_hdr() {
         || GpuVideoFrame::from_planes(w as i32, h as i32, VideoPixelFormat::P010, color, data.clone(), planes.clone());
     let Some(mut gpu) = frames(32, 16, Some(ColorTransfer::Pq)) else { return };
     let layout = YuvLayout::packed(32, 16, true);
-    let out = gpu.render(frame(), &VideoEffects::default(), None, 0, &layout).expect("a picture");
+    let out = gpu.render_frame(frame(), &VideoEffects::default(), None, 0, &layout).expect("a picture");
     let code = |x: usize| u16::from_le_bytes([out[x * 2 + 8 * layout.stride], out[x * 2 + 1 + 8 * layout.stride]]) >> 6;
     assert!((code(4) as i32 - 572).abs() <= 8, "SDR white: {}", code(4));
     assert!((code(28) as i32 - 723).abs() <= 8, "1000 cd/m²: {}", code(28));
+    // (stage 20) Composited, then through the composition's geometry (made 32 high: the composited picture read
+    // back as P010 and drawn again): still HDR, the same codes.
+    let Some(mut gpu) = frames(64, 32, Some(ColorTransfer::Pq)) else { return };
+    let layers = [Layer {
+        frame: Arc::new(frame()),
+        effects: VideoEffects::default(),
+        look: None,
+        placement: LayerPlacement { transform: Affine::IDENTITY, clip: None, alpha: 1.0 },
+        black: 0.0,
+    }];
+    let effects = VideoEffects::new(vec![Presentation::create_for_height(32).into()]);
+    let layout = YuvLayout::packed(64, 32, true);
+    let picture = Picture { size: (32, 16), layers: &layers, effects: &effects, look: None, t_us: 0 };
+    let out = gpu.render(&picture, &layout).expect("a picture");
+    let code =
+        |x: usize| u16::from_le_bytes([out[x * 2 + 16 * layout.stride], out[x * 2 + 1 + 16 * layout.stride]]) >> 6;
+    assert!((code(8) as i32 - 572).abs() <= 10, "SDR white composited: {}", code(8));
+    assert!((code(56) as i32 - 723).abs() <= 10, "1000 cd/m² composited: {}", code(56));
     // Tone mapped to SDR instead: an 8-bit picture whose white is (near) the top.
     let Some(mut gpu) = frames(32, 16, None) else { return };
     let look = kompoz_video::VideoLook { lut: None, hdr: LookHdr::ToneMapToSdr };
     let layout = YuvLayout::packed(32, 16, false);
-    let sdr = gpu.render(frame(), &VideoEffects::default(), Some(&look), 0, &layout).expect("a picture");
+    let sdr = gpu.render_frame(frame(), &VideoEffects::default(), Some(&look), 0, &layout).expect("a picture");
     let (white, bright) = (nv12_at(&sdr, &layout, 4, 8).0, nv12_at(&sdr, &layout, 28, 8).0);
     assert!(white > 150 && bright >= white, "{white} {bright}");
+}
+
+/// (stage 20) A `w` × `h` BT.709 frame of one colour (Y, Cb, Cr codes).
+fn solid(w: usize, h: usize, (y, cb, cr): (i32, i32, i32)) -> Arc<GpuVideoFrame> {
+    let (cw, ch) = (w / 2, h / 2);
+    let mut data = vec![y as u8; w * h];
+    data.extend(std::iter::repeat_n(cb as u8, cw * ch));
+    data.extend(std::iter::repeat_n(cr as u8, cw * ch));
+    let planes = vec![
+        PlaneLayout { offset: 0, stride: w },
+        PlaneLayout { offset: w * h, stride: cw },
+        PlaneLayout { offset: w * h + cw * ch, stride: cw },
+    ];
+    Arc::new(GpuVideoFrame::from_planes(w as i32, h as i32, VideoPixelFormat::I420, VideoColor::BT709, data, planes))
+}
+
+const RED: (i32, i32, i32) = (63, 102, 240);
+const GREY: (i32, i32, i32) = (126, 128, 128);
+const BLACK: (i32, i32, i32) = (16, 128, 128);
+
+/// (stage 20) A layer of `frame` through `effects`, at `transform`, clipped to `clip`, its alpha and black.
+fn layer(
+    frame: Arc<GpuVideoFrame>,
+    effects: &VideoEffects,
+    transform: Affine,
+    clip: Option<Rect>,
+    alpha: f32,
+    black: f32,
+) -> Layer {
+    let placement = LayerPlacement { transform, clip, alpha };
+    Layer { frame, effects: effects.clone(), look: effects.look(LookHdr::KeepHdr), placement, black }
+}
+
+/// (stage 20) `layers` composited into 64 × 36 (no composition effects), as NV12, saved as `name`.
+fn composite(gpu: &mut GpuFrames, layers: &[Layer], name: &str) -> (Vec<u8>, YuvLayout) {
+    let layout = YuvLayout::packed(64, 36, false);
+    let none = VideoEffects::default();
+    let picture = Picture { size: (64, 36), layers, effects: &none, look: None, t_us: 0 };
+    let yuv = gpu.render(&picture, &layout).expect("a picture");
+    save(name, &nv12_to_rgba(&yuv, &layout), 64, 36);
+    (yuv, layout)
+}
+
+#[test]
+fn layers_are_composited_in_their_places_faded_through_alpha_and_black_and_clipped() {
+    let Some(mut gpu) = frames(64, 36, None) else { return };
+    let none = VideoEffects::default();
+    let full = Some(Rect::new(0.0, 0.0, 64.0, 36.0));
+    let bottom = || layer(solid(64, 36, RED), &none, Affine::IDENTITY, full, 1.0, 0.0);
+    let quarter = Some(Rect::new(32.0, 18.0, 64.0, 36.0));
+    let grey = |transform, alpha, black| layer(solid(32, 18, GREY), &none, transform, quarter, alpha, black);
+    // A picture in picture: grey, 32 × 18, in the bottom right quarter over red.
+    let (yuv, l) = composite(&mut gpu, &[bottom(), grey(Affine::translate(32.0, 18.0), 1.0, 0.0)], "pip.png");
+    assert!(near(nv12_at(&yuv, &l, 8, 8), RED, 4), "{:?}", nv12_at(&yuv, &l, 8, 8));
+    assert!(near(nv12_at(&yuv, &l, 48, 26), GREY, 3), "{:?}", nv12_at(&yuv, &l, 48, 26));
+    assert!(near(nv12_at(&yuv, &l, 28, 26), RED, 4));
+    // Half faded in (a crossfade's middle): between the two.
+    let (yuv, l) = composite(&mut gpu, &[bottom(), grey(Affine::translate(32.0, 18.0), 0.5, 0.0)], "crossfade.png");
+    let (y, cb, cr) = nv12_at(&yuv, &l, 48, 26);
+    assert!(y > RED.0 + 15 && y < GREY.0 - 15 && cr > 140 && cr < 230 && cb > 105, "{:?}", (y, cb, cr));
+    // Half through black (a fade to black's middle), the black on that layer only.
+    let (yuv, l) = composite(&mut gpu, &[bottom(), grey(Affine::translate(32.0, 18.0), 1.0, 0.5)], "fade-to-black.png");
+    let (y, cb, cr) = nv12_at(&yuv, &l, 48, 26);
+    assert!(y > BLACK.0 + 15 && y < GREY.0 - 15 && (cb - 128).abs() <= 3 && (cr - 128).abs() <= 3, "{:?}", (y, cb, cr));
+    assert!(near(nv12_at(&yuv, &l, 8, 8), RED, 4));
+    // Sliding in from the right of its place: half of it in, the rest clipped away.
+    let (yuv, l) = composite(&mut gpu, &[bottom(), grey(Affine::translate(48.0, 18.0), 1.0, 0.0)], "slide.png");
+    assert!(near(nv12_at(&yuv, &l, 40, 26), RED, 4), "{:?}", nv12_at(&yuv, &l, 40, 26));
+    assert!(near(nv12_at(&yuv, &l, 56, 26), GREY, 3), "{:?}", nv12_at(&yuv, &l, 56, 26));
+    let (yuv, l) = composite(&mut gpu, &[grey(Affine::translate(56.0, 18.0), 1.0, 0.0)], "slide-out.png");
+    assert!(near(nv12_at(&yuv, &l, 60, 26), GREY, 3) && near(nv12_at(&yuv, &l, 8, 8), BLACK, 2));
+    // Nothing: black.
+    let (yuv, l) = composite(&mut gpu, &[], "empty.png");
+    assert!(near(nv12_at(&yuv, &l, 32, 18), BLACK, 2));
+}
+
+#[test]
+fn composition_effects_draw_over_the_composited_picture_once_and_a_shared_lut_is_one_table() {
+    // Its colours and size: the layers composited at 64 × 36, then desaturated and made 72 high (128 × 72).
+    let Some(mut gpu) = frames(128, 72, None) else { return };
+    let none = VideoEffects::default();
+    let layers = [
+        layer(solid(64, 36, RED), &none, Affine::IDENTITY, None, 1.0, 0.0),
+        layer(solid(32, 18, GREY), &none, Affine::translate(32.0, 18.0), None, 1.0, 0.0),
+    ];
+    let effects = VideoEffects::new(vec![
+        Presentation::create_for_height(72).into(),
+        HslAdjustment::Builder().adjust_saturation(-100.0).build().into(),
+    ]);
+    let look = effects.look(LookHdr::KeepHdr);
+    let layout = YuvLayout::packed(128, 72, false);
+    let picture = Picture { size: (64, 36), layers: &layers, effects: &effects, look: look.as_ref(), t_us: 0 };
+    let yuv = gpu.render(&picture, &layout).expect("a picture");
+    save("composition-effects.png", &nv12_to_rgba(&yuv, &layout), 128, 72);
+    let was_red = nv12_at(&yuv, &layout, 16, 16);
+    assert!((was_red.1 - 128).abs() <= 3 && (was_red.2 - 128).abs() <= 3 && was_red.0 > 40, "{was_red:?}");
+    assert!(near(nv12_at(&yuv, &layout, 100, 56), GREY, 4), "{:?}", nv12_at(&yuv, &layout, 100, 56));
+    // An overlay alone: drawn over the layers in the same pass, at the picture's size.
+    let caption = TextOverlay::create_static_text_overlay("K", StaticOverlaySettings::Builder().build())
+        .with_style(TextStyle { font_size: 20.sp(), ..TextStyle::default() });
+    let overlay = VideoEffects::new(vec![OverlayEffect::new(vec![TextureOverlay::from(caption)]).into()]);
+    let Some(mut gpu) = frames(64, 36, None) else { return };
+    let layout = YuvLayout::packed(64, 36, false);
+    let picture = Picture { size: (64, 36), layers: &layers[..1], effects: &overlay, look: None, t_us: 0 };
+    let yuv = gpu.render(&picture, &layout).expect("a picture");
+    save("composition-overlay.png", &nv12_to_rgba(&yuv, &layout), 64, 36);
+    let bright = (6..30).flat_map(|y| (16..48).map(move |x| (x, y))).any(|(x, y)| nv12_at(&yuv, &layout, x, y).0 > 200);
+    assert!(bright && near(nv12_at(&yuv, &layout, 2, 2), RED, 4), "no caption drawn");
+    // One LUT (an inversion, from its values) shared by two layers: both through it (red becomes cyan), its table
+    // one.
+    let values =
+        (0..8).flat_map(|i| [1.0 - (i & 1) as f32, 1.0 - ((i >> 1) & 1) as f32, 1.0 - (i >> 2) as f32]).collect();
+    let invert = SingleColorLut::from_values(2, values).unwrap();
+    let (a, b) = (VideoEffects::new(vec![invert.clone().into()]), VideoEffects::new(vec![invert.into()]));
+    let shared = [
+        layer(solid(64, 36, RED), &a, Affine::IDENTITY, None, 1.0, 0.0),
+        layer(solid(32, 18, RED), &b, Affine::translate(32.0, 18.0), None, 1.0, 0.0),
+    ];
+    let table = |l: &Layer| l.look.as_ref().and_then(|k| k.lut.clone()).expect("a table");
+    assert!(Arc::ptr_eq(&table(&shared[0]), &table(&shared[1])));
+    let (yuv, l) = composite(&mut gpu, &shared, "shared-lut.png");
+    for (x, y) in [(8, 8), (48, 26)] {
+        let (_, cb, cr) = nv12_at(&yuv, &l, x, y);
+        assert!(cr < 100 && cb > 128, "not inverted at {x},{y}: {:?}", nv12_at(&yuv, &l, x, y));
+    }
 }
