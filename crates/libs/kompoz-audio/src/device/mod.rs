@@ -17,8 +17,13 @@
 
 #[cfg(target_os = "android")]
 mod aaudio;
+#[cfg(any(target_os = "android", test))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) mod android;
 #[cfg(target_os = "macos")]
 mod coreaudio;
+#[cfg(target_os = "macos")]
+mod coreaudio_devices;
 #[cfg(target_os = "linux")]
 mod pulse;
 mod recording;
@@ -324,6 +329,12 @@ pub fn platform_audio_devices() -> Option<Arc<dyn crate::PlatformAudioDevices>> 
     return Some(Arc::new(pulse::PulseDevices::new()));
     #[cfg(windows)]
     return Some(Arc::new(wasapi_devices::WasapiDevices));
+    #[cfg(target_os = "macos")]
+    return Some(Arc::new(coreaudio_devices::CoreAudioDevices));
+    #[cfg(target_os = "android")]
+    return android::platform();
+    #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+    return Some(Arc::new(web::WebDevices));
     #[allow(unreachable_code)]
     None
 }

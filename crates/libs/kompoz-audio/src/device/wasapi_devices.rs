@@ -261,9 +261,9 @@ impl PlatformAudioDevices for WasapiDevices {
     }
 
     fn supports(&self, feature: AudioOutputFeature) -> bool {
-        // (every feature: exclusive mode runs an endpoint at the stream's rate and bit depth, bit-perfect)
-        let _ = feature;
-        true
+        // (every feature but a picker: exclusive mode runs an endpoint at the stream's rate and bit depth,
+        // bit-perfect)
+        feature != AudioOutputFeature::OutputPicker
     }
 
     fn supported_mixer_attributes(&self, device: &AudioDeviceInfo) -> Vec<AudioMixerAttributes> {

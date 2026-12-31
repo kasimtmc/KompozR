@@ -959,7 +959,7 @@ impl crate::PlatformAudioDevices for PulseDevices {
                 }
                 self.pipewire.load(Ordering::Relaxed)
             }
-            F::HighBitDepth | F::ExclusiveMode | F::BitPerfect => false,
+            F::HighBitDepth | F::ExclusiveMode | F::BitPerfect | F::OutputPicker => false,
         }
     }
 }

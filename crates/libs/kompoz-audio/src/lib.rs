@@ -83,4 +83,15 @@ fn stop(stop: &kompoz_platform_sys::library::Stop) {
     }
 }
 
+// (stage 21) Android's devices: KompozAudioDevices found as the app's natives load (its classes are found then)
+#[cfg(target_os = "android")]
+fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
+    device::android::load(&load.env());
+}
+
+#[cfg(target_os = "android")]
+kompoz_platform_sys::library!(
+    kompoz_platform_sys::library::Library::new("kompoz-audio").on_jni_load(jni_load).on_start(start).on_stop(stop)
+);
+#[cfg(not(target_os = "android"))]
 kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-audio").on_start(start).on_stop(stop));

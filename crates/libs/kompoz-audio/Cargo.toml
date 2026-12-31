@@ -11,6 +11,15 @@ repository.workspace = true
 part = "library"
 core = "0.6.0"
 
+# (stage 21) Android's output devices, their changes and the preferred mixer attributes: KompozAudioDevices
+# (AudioManager, an AudioDeviceCallback), this crate's Gradle module; the sound itself is AAudio's, from Rust.
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.audio"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
 # (its JavaScript on the web: the AudioContexts the samples are scheduled on, a part of the page's glue loaded as the
 # library is linked)
 [package.metadata.kompoz.web]

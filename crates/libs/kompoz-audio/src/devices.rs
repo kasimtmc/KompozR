@@ -264,6 +264,9 @@ pub enum AudioOutputFeature {
     /// The samples played as they are, unchanged by any mixer
     /// ([`AudioMixerAttributes::MIXER_BEHAVIOR_BIT_PERFECT`]).
     BitPerfect,
+    /// The platform's own output picker shown to the app's user ([`AudioManager::select_audio_output`]: the web's
+    /// `selectAudioOutput`, where the browser has it).
+    OutputPicker,
 }
 
 // ---- The mixer's attributes ----
@@ -395,6 +398,11 @@ pub trait PlatformAudioDevices: Send + Sync {
     ) -> bool {
         let _ = (usage, device, mixer_attributes);
         true
+    }
+    /// The platform's own output picker shown (the device chosen is listed as the list is read again); whether the
+    /// platform has one.
+    fn select_audio_output(&self) -> bool {
+        false
     }
     /// The devices a sound of `usage` plays to now (Android's routing; elsewhere the default output).
     fn devices_for_usage(&self, usage: i32) -> Vec<AudioDeviceInfo> {
@@ -716,6 +724,13 @@ impl AudioManager {
     /// switch by).
     pub fn supports(&self, feature: AudioOutputFeature) -> bool {
         self.backend().is_some_and(|b| b.supports(feature))
+    }
+
+    /// (KompozR's) The platform's own output picker shown to the app's user (the web's `selectAudioOutput`, in a
+    /// gesture's handler: a click's), the device chosen then listed — with its name — as the list changes; whether
+    /// the platform has one ([`AudioOutputFeature::OutputPicker`]).
+    pub fn select_audio_output(&self) -> bool {
+        self.backend().is_some_and(|b| b.supports(AudioOutputFeature::OutputPicker) && b.select_audio_output())
     }
 
     /// `callback` told the outputs' changes on the UI thread (the one this is called on, a host's: Android's main

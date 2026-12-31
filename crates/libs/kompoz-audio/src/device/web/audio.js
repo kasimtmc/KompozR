@@ -18,7 +18,7 @@ class WebAudioOutputs {
     // turns come from a worker's timer (a worker's aren't slowed; its messages reach the page as they come), and the
     // sound is scheduled further ahead (soundTarget), so a late turn doesn't leave a gap.
 
-    soundOpen(rate, channels, interactive) {
+    soundOpen(rate, channels, interactive, sink) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         if (!Ctx) return 0;
         const latencyHint = interactive ? "interactive" : "playback";
@@ -32,6 +32,12 @@ class WebAudioOutputs {
                 this.glue.log(1, `kompoz: no AudioContext (${e2 && e2.message}): no sound`);
                 return 0;
             }
+        }
+        // (stage 21) a chosen output device (its deviceId), where the browser lets a context choose (setSinkId)
+        if (sink && typeof ctx.setSinkId === "function") {
+            ctx.setSinkId(sink).catch((e) =>
+                this.glue.log(1, `kompoz: audio: the output device couldn't be chosen (${e && e.message}): the default`),
+            );
         }
         const id = (this.nextSound = (this.nextSound || 0) + 1);
         const s = {
@@ -173,10 +179,78 @@ class WebAudioOutputs {
         this.soundTicker();
     }
 
+    // ---- The output devices (stage 21) ----
+    //
+    // The page's audio outputs (enumerateDevices' "audiooutput" ones), read again as they change (devicechange): kept
+    // here, as the reads are promises, and given to the module as text (per device its deviceId, label and whether it
+    // is the default, each ended by a NUL), a generation counting the changes. Their labels are the browser's to give:
+    // empty until the page may (a microphone's permission, or a device chosen in selectAudioOutput's picker).
+
+    soundDevicesRead() {
+        const media = navigator.mediaDevices;
+        if (!media || typeof media.enumerateDevices !== "function") return;
+        if (!this.soundDevicesWatched && typeof media.addEventListener === "function") {
+            this.soundDevicesWatched = true;
+            media.addEventListener("devicechange", () => this.soundDevicesRead());
+        }
+        media
+            .enumerateDevices()
+            .then((all) => {
+                const outputs = all.filter((d) => d.kind === "audiooutput" && d.deviceId !== "communications");
+                const text = outputs
+                    .map((d) => `${d.deviceId}\0${d.label}\0${d.deviceId === "default" || d.deviceId === "" ? 1 : 0}\0`)
+                    .join("");
+                if (text !== this.soundDevicesText) {
+                    this.soundDevicesText = text;
+                    this.soundDevicesGeneration = (this.soundDevicesGeneration || 0) + 1;
+                }
+            })
+            .catch((e) => this.glue.log(1, `kompoz: audio: the output devices couldn't be read (${e && e.message})`));
+    }
+
+    // The outputs as last read (the first ask reads them: none until then).
+    soundDevices() {
+        if (this.soundDevicesText === undefined) {
+            this.soundDevicesText = "";
+            this.soundDevicesRead();
+        }
+        return this.glue.hold(this.soundDevicesText);
+    }
+
+    soundDevicesGenerationNow() {
+        if (this.soundDevicesText === undefined) this.soundDevices();
+        return this.soundDevicesGeneration || 0;
+    }
+
+    // What the browser has: 1 the list, 2 a context's device chosen (setSinkId), 4 the list's changes, 8 its
+    // output picker (selectAudioOutput).
+    soundFeatures() {
+        const media = navigator.mediaDevices;
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        let f = 0;
+        if (media && typeof media.enumerateDevices === "function") f |= 1 | 4;
+        if (Ctx && typeof Ctx.prototype.setSinkId === "function") f |= 2;
+        if (media && typeof media.selectAudioOutput === "function") f |= 8;
+        return f;
+    }
+
+    // The browser's output picker shown (it needs the page's user's gesture): the device chosen is listed, with its
+    // label, as the list is read again. 0 where the browser has none.
+    soundSelectOutput() {
+        const media = navigator.mediaDevices;
+        if (!media || typeof media.selectAudioOutput !== "function") return 0;
+        media
+            .selectAudioOutput()
+            .then(() => this.soundDevicesRead())
+            .catch((e) => this.glue.log(0, `kompoz: audio: no output device chosen (${e && e.message})`));
+        return 1;
+    }
+
     // The library's imports.
     webAudioImports() {
         return {
-            web_sound_open: (rate, channels, interactive) => this.soundOpen(rate, channels, interactive),
+            web_sound_open: (rate, channels, interactive, sink, length) =>
+                this.soundOpen(rate, channels, interactive, length > 0 ? this.glue.string(sink, length) : ""),
             web_sound_queue: (id, p, frames) => this.soundQueue(id, p, frames),
             web_sound_ahead: (id) => this.soundAhead(id),
             web_sound_time: (id) => this.soundTime(id),
@@ -185,6 +259,10 @@ class WebAudioOutputs {
             web_sound_latency: (id) => this.soundLatency(id),
             web_sound_close: (id) => this.soundClose(id),
             web_sound_target: () => this.soundTarget(),
+            web_sound_devices: () => this.soundDevices(),
+            web_sound_devices_generation: () => this.soundDevicesGenerationNow(),
+            web_sound_features: () => this.soundFeatures(),
+            web_sound_select_output: () => this.soundSelectOutput(),
         };
     }
 }
