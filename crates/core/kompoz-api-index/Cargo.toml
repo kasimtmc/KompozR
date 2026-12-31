@@ -15,7 +15,8 @@ workspace = true
 
 [features]
 # (stage 20) The reader of PNG pictures (`png`) the xtask and the kompoz tool share, with the dependencies it needs
-# (miniz_oxide: deflate; kompoz-archive: CRC-32), and the zip reader's deprecated `jar` (kompoz-archive's `zip` now);
+# (miniz_oxide: deflate; kompoz-archive: CRC-32 and, its feature `zip`, the zip reader), and the zip reader's
+# deprecated `jar` (kompoz-archive's `zip` now);
 # off for the macros and the language server, which read neither.
 archives = ["dep:miniz_oxide", "dep:kompoz-archive"]
 # (stage 20) kompoz-crypto's SHA-256 and signify: the prebuilt Android bridges' index (`bridges`, its sources' hash),
@@ -25,7 +26,7 @@ archives = ["dep:miniz_oxide", "dep:kompoz-archive"]
 crypto = ["dep:kompoz-crypto"]
 
 [dependencies]
-kompoz-archive = { path = "../kompoz-archive", version = "0.6.0", optional = true }
+kompoz-archive = { path = "../kompoz-archive", version = "0.6.0", features = ["zip"], optional = true }
 # (feature crypto: SHA-256, the bridges' sources' hash and the deprecated `sha256` re-export; signify's public key)
 kompoz-crypto = { path = "../kompoz-crypto", version = "0.6.0", optional = true }
 miniz_oxide = { version = "0.9", optional = true }

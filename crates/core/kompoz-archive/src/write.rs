@@ -14,7 +14,9 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::{Error, check_link, checked_path, crc32};
+#[cfg(any(feature = "zip", feature = "gz"))]
+use crate::crc32;
+use crate::{Error, check_link, checked_path};
 
 /// An entry of an archive: its path in it (`/`-separated, relative) and what it is.
 #[derive(Debug, Clone, PartialEq)]
@@ -123,6 +125,7 @@ fn check(entry: &Entry) -> Result<(), Error> {
 
 // ---- tar ---------------------------------------------------------------------------------------------------------
 
+#[cfg(feature = "tar")]
 /// A field of a header: `value` in octal, `len - 1` digits and a NUL.
 fn octal(field: &mut [u8], value: u64) {
     let digits = field.len() - 1;
@@ -131,6 +134,7 @@ fn octal(field: &mut [u8], value: u64) {
     field[digits] = 0;
 }
 
+#[cfg(feature = "tar")]
 /// A ustar header (512 bytes).
 fn tar_header(name: &[u8], prefix: &[u8], mode: u32, size: u64, mtime: u64, flag: u8, link: &[u8]) -> [u8; 512] {
     let mut h = [0u8; 512];
@@ -155,6 +159,7 @@ fn tar_header(name: &[u8], prefix: &[u8], mode: u32, size: u64, mtime: u64, flag
     h
 }
 
+#[cfg(feature = "tar")]
 /// `path` as ustar's name and prefix fields, where it fits them.
 fn split_path(path: &str) -> Option<(&str, &str)> {
     if path.len() <= 100 {
@@ -167,6 +172,7 @@ fn split_path(path: &str) -> Option<(&str, &str)> {
         .next()
 }
 
+#[cfg(feature = "tar")]
 fn pad(out: &mut Vec<u8>) {
     let rest = out.len() % 512;
     if rest != 0 {
@@ -174,11 +180,13 @@ fn pad(out: &mut Vec<u8>) {
     }
 }
 
+#[cfg(feature = "tar")]
 /// The entries as a tar archive (uncompressed), their time [`source_date_epoch`].
 pub fn tar(entries: &[Entry]) -> Result<Vec<u8>, Error> {
     tar_at(entries, source_date_epoch())
 }
 
+#[cfg(feature = "tar")]
 /// The entries as a tar archive (uncompressed), their time `time` (seconds since 1970).
 pub fn tar_at(entries: &[Entry], time: u64) -> Result<Vec<u8>, Error> {
     let mut out = Vec::new();
@@ -224,11 +232,13 @@ pub fn tar_at(entries: &[Entry], time: u64) -> Result<Vec<u8>, Error> {
     Ok(out)
 }
 
+#[cfg(feature = "gz")]
 /// `data` gzipped (one member, no name), its time [`source_date_epoch`].
 pub fn gzip(data: &[u8]) -> Vec<u8> {
     gzip_at(data, source_date_epoch())
 }
 
+#[cfg(feature = "gz")]
 /// `data` gzipped (one member, no name), its time `time` (0: none, as `gzip -n` writes a file in a package).
 pub fn gzip_at(data: &[u8], time: u64) -> Vec<u8> {
     let mut out = vec![0x1f, 0x8b, 8, 0];
@@ -241,6 +251,7 @@ pub fn gzip_at(data: &[u8], time: u64) -> Vec<u8> {
     out
 }
 
+#[cfg(all(feature = "tar", feature = "gz"))]
 /// The tree at `dir` as `<out>` (`.tar.gz`), its entries under `prefix`.
 pub fn write_tar_gz(dir: &Path, prefix: &str, out: &Path) -> Result<(), Error> {
     let tar = tar(&entries_of(dir, prefix)?)?;
@@ -249,6 +260,7 @@ pub fn write_tar_gz(dir: &Path, prefix: &str, out: &Path) -> Result<(), Error> {
 
 // ---- zip ---------------------------------------------------------------------------------------------------------
 
+#[cfg(feature = "zip")]
 /// MS-DOS's date and time of `secs` (UTC), as zip's headers keep them (1980 at the earliest).
 fn dos_time(secs: u64) -> (u16, u16) {
     let days = (secs / 86400) as i64;
@@ -262,6 +274,7 @@ fn dos_time(secs: u64) -> (u16, u16) {
     (time, date)
 }
 
+#[cfg(feature = "zip")]
 /// The civil date (year, month, day) of a day count since 1970-01-01 (Howard Hinnant's algorithm).
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
@@ -275,11 +288,13 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
+#[cfg(feature = "zip")]
 /// The entries as a zip archive, their time [`source_date_epoch`].
 pub fn zip(entries: &[Entry]) -> Result<Vec<u8>, Error> {
     zip_at(entries, source_date_epoch())
 }
 
+#[cfg(feature = "zip")]
 /// The entries as a zip archive, their time `time` (seconds since 1970).
 pub fn zip_at(entries: &[Entry], time: u64) -> Result<Vec<u8>, Error> {
     let (time, date) = dos_time(time);
@@ -344,6 +359,7 @@ pub fn zip_at(entries: &[Entry], time: u64) -> Result<Vec<u8>, Error> {
     Ok(out)
 }
 
+#[cfg(feature = "zip")]
 /// The tree at `dir` as `<out>` (`.zip`), its entries under `prefix`.
 pub fn write_zip(dir: &Path, prefix: &str, out: &Path) -> Result<(), Error> {
     let zip = zip(&entries_of(dir, prefix)?)?;

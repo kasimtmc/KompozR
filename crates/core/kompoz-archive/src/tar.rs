@@ -3,10 +3,14 @@
 //! extended headers (`x`: `path`, `linkpath`, `size`, `mtime`; global ones, `g`, read and left aside). Each header's
 //! checksum is checked. GNU's sparse files and multi-volume archives are refused as [`Error::Unsupported`]; a type
 //! this doesn't know is too, rather than unpacked as something it may not be.
+//!
+//! [`TarStream`] reads a tar as it comes (a `.tar.xz` decoded as it is read: one entry's data at a time);
+//! [`TarReader`] holds one in memory, its entries' data at hand.
 
+use std::io::{self, Read};
 use std::path::Path;
 
-use crate::{Entry, EntryKind, Error, checked_path, gzip};
+use crate::{Entry, EntryKind, Error, checked_path};
 
 /// A tar's entries, read from its bytes. Every entry's path was checked when it was opened (the crate's
 /// documentation).
@@ -22,28 +26,33 @@ pub struct TarReader {
 const LONGEST_RECORD: u64 = 1 << 20;
 
 impl TarReader {
-    /// The tar in the file at `path`, gzipped (`.tar.gz`, told by its first bytes) or not; a gzipped one
-    /// decompressed to `limit` bytes at most.
+    /// The tar in the file at `path`, compressed (gzip, xz, Zstandard: told by its first bytes, each with its
+    /// feature on) or not; a compressed one decompressed to `limit` bytes at most.
     pub fn open(path: &Path, limit: usize) -> Result<TarReader, Error> {
         let label = path.display().to_string();
         let bytes = std::fs::read(path).map_err(|e| Error::Io(format!("{label}: {e}")))?;
-        let bytes =
-            if gzip::is_gzip(&bytes) { gzip::decompress(&bytes, limit).map_err(|e| e.within(&label))? } else { bytes };
+        let bytes = decompressed(bytes, limit).map_err(|e| e.within(&label))?;
         TarReader::read(bytes, label)
     }
 
-    /// The tar `bytes` are (not gzipped).
+    /// The tar `bytes` are (not compressed).
     pub fn new(bytes: Vec<u8>) -> Result<TarReader, Error> {
         TarReader::read(bytes, "tar".into())
     }
 
     /// The tar in the gzip stream `data` (a `.tar.gz`), decompressed to `limit` bytes at most.
+    #[cfg(feature = "gz")]
     pub fn from_gzip(data: &[u8], limit: usize) -> Result<TarReader, Error> {
-        TarReader::read(gzip::decompress(data, limit)?, "tar.gz".into())
+        TarReader::read(crate::gzip::decompress(data, limit)?, "tar.gz".into())
     }
 
     fn read(bytes: Vec<u8>, label: String) -> Result<TarReader, Error> {
-        let (entries, starts) = headers(&bytes).map_err(|e| e.within(&label))?;
+        let (mut entries, mut starts) = (Vec::new(), Vec::new());
+        let mut stream = TarStream::new(&bytes[..]);
+        while let Some(entry) = stream.next_entry().map_err(|e| e.within(&label))? {
+            starts.push(stream.at as usize);
+            entries.push(entry);
+        }
         Ok(TarReader { label, bytes, entries, starts })
     }
 
@@ -78,6 +87,23 @@ impl TarReader {
     }
 }
 
+/// `bytes` decompressed where they are compressed (by their first bytes), to `limit` bytes at most.
+fn decompressed(bytes: Vec<u8>, limit: usize) -> Result<Vec<u8>, Error> {
+    use crate::format::{Compression, compression_of};
+    let _ = limit;
+    match compression_of(&bytes) {
+        Compression::None => Ok(bytes),
+        #[cfg(feature = "gz")]
+        Compression::Gz => crate::gzip::decompress(&bytes, limit),
+        #[cfg(feature = "xz")]
+        Compression::Xz => crate::xz::decompress(&bytes, limit),
+        #[cfg(feature = "zst")]
+        Compression::Zst => crate::zstd::decompress(&bytes, limit),
+        #[allow(unreachable_patterns)]
+        other => Err(Error::Unsupported(format!("a tar in {other:?}, whose feature isn't on"))),
+    }
+}
+
 /// What a pax header or GNU's long records say of the entry after them.
 #[derive(Default)]
 struct Pending {
@@ -87,96 +113,188 @@ struct Pending {
     mtime: Option<u64>,
 }
 
-/// The entries of a tar, and where each one's data starts.
-fn headers(b: &[u8]) -> Result<(Vec<Entry>, Vec<usize>), Error> {
-    let (mut entries, mut starts) = (Vec::new(), Vec::new());
-    let mut pending = Pending::default();
-    let mut at = 0;
-    loop {
-        // (the end: a zero block, usually two; or the end of the bytes after a whole entry)
-        let Some(block) = b.get(at..at + 512) else {
-            if at == b.len() && !entries.is_empty() {
-                break;
+/// A tar read as it comes from `R`: its entries one after the other ([`TarStream::next_entry`]), the file each one
+/// is read from the stream itself (its [`Read`]) until the next entry is asked for.
+pub struct TarStream<R: Read> {
+    input: R,
+    /// The place in the archive: of the next header, or of the entry's data being read.
+    at: u64,
+    /// The entry's data left to read, and the padding after it.
+    left: u64,
+    padding: u64,
+    /// The entry being read is a file (its data is given out; others' is skipped).
+    file: bool,
+    ended: bool,
+    any: bool,
+}
+
+fn input_error(e: io::Error) -> Error {
+    crate::from_io(e)
+}
+
+impl<R: Read> TarStream<R> {
+    pub fn new(input: R) -> TarStream<R> {
+        TarStream { input, at: 0, left: 0, padding: 0, file: false, ended: false, any: false }
+    }
+
+    /// The stream it reads.
+    pub fn into_inner(self) -> R {
+        self.input
+    }
+
+    /// How far into the archive it has read.
+    pub fn position(&self) -> u64 {
+        self.at
+    }
+
+    /// Reads up to `buf.len()` bytes; how many there were (fewer only at the input's end).
+    fn fill(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
+        let mut got = 0;
+        while got < buf.len() {
+            match self.input.read(&mut buf[got..]) {
+                Ok(0) => break,
+                Ok(n) => got += n,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(input_error(e)),
             }
-            return Err(Error::Malformed(format!("cut short at byte {at}")));
-        };
-        if block.iter().all(|&c| c == 0) {
-            break;
         }
-        check_sum(block, at)?;
-        let flag = block[156];
-        let size = match pending.size.take() {
-            Some(size) if !matches!(flag, b'x' | b'g' | b'L' | b'K') => size,
-            other => {
-                pending.size = other;
-                number(&block[124..136], "size", at)?
+        Ok(got)
+    }
+
+    /// `n` bytes passed over.
+    fn skip(&mut self, n: u64, header_at: u64) -> Result<(), Error> {
+        let skipped = io::copy(&mut (&mut self.input).take(n), &mut io::sink()).map_err(input_error)?;
+        self.at += skipped;
+        if skipped != n {
+            return Err(Error::Malformed(format!("the entry at byte {header_at}: its data past the archive's end")));
+        }
+        Ok(())
+    }
+
+    /// The next entry (what is left of the one before skipped), its path checked; `None` at the archive's end.
+    pub fn next_entry(&mut self) -> Result<Option<Entry>, Error> {
+        if self.ended {
+            return Ok(None);
+        }
+        let here = self.at;
+        self.skip(self.left + self.padding, here)?;
+        (self.left, self.padding, self.file) = (0, 0, false);
+        let mut pending = Pending::default();
+        loop {
+            let at = self.at;
+            let mut block = [0u8; 512];
+            let got = self.fill(&mut block)?;
+            self.at += got as u64;
+            // (the end: a zero block, usually two; or the input's end after a whole entry)
+            if got < 512 {
+                if got == 0 && self.any {
+                    self.ended = true;
+                    return Ok(None);
+                }
+                return Err(Error::Malformed(format!("cut short at byte {}", at + got as u64)));
             }
-        };
-        let start = at + 512;
-        let end = u64::try_from(start).ok().and_then(|s| s.checked_add(size)).filter(|&e| e <= b.len() as u64);
-        let Some(end) = end else {
-            return Err(Error::Malformed(format!("the entry at byte {at}: its data past the archive's end")));
-        };
-        let end = end as usize;
-        let next = end.div_ceil(512) * 512;
-        let record = || -> Result<&[u8], Error> {
-            if size > LONGEST_RECORD {
-                return Err(Error::TooLarge(format!("the entry at byte {at}: a name or pax record over 1 MiB")));
+            if block.iter().all(|&c| c == 0) {
+                self.ended = true;
+                return Ok(None);
             }
-            Ok(&b[start..end])
-        };
-        match flag {
-            b'L' => pending.path = Some(text(until_nul(record()?))),
-            b'K' => pending.link = Some(text(until_nul(record()?))),
-            b'x' => pax(record()?, &mut pending, at)?,
-            b'g' => pax(record()?, &mut Pending::default(), at)?,
-            // (a GNU volume label: no entry)
-            b'V' => {}
-            b'S' => return Err(Error::Unsupported(format!("the entry at byte {at}: a GNU sparse file"))),
-            b'M' | b'N' => return Err(Error::Unsupported(format!("the entry at byte {at}: a multi-volume archive"))),
-            b'0' | 0 | b'7' | b'1' | b'2' | b'3' | b'4' | b'5' | b'6' | b'D' => {
-                let pending = std::mem::take(&mut pending);
-                let raw_name = pending.path.unwrap_or_else(|| ustar_name(block));
-                let link = pending.link.unwrap_or_else(|| text(until_nul(&block[157..257])));
-                let kind = match flag {
-                    b'0' | 0 | b'7' if raw_name.ends_with('/') => EntryKind::Directory,
-                    b'0' | 0 | b'7' => EntryKind::File,
-                    b'1' => EntryKind::HardLink(checked_path(&link)?),
-                    b'2' => EntryKind::Symlink(link),
-                    b'5' | b'D' => EntryKind::Directory,
-                    _ => EntryKind::Special,
-                };
-                let path = checked_path(&raw_name)?;
-                let mtime = match pending.mtime {
-                    Some(mtime) => mtime,
-                    None => number(&block[136..148], "mtime", at)?,
-                };
-                let mode = (number(&block[100..108], "mode", at)? & 0o7777) as u32;
-                if path.is_empty() {
-                    if kind != EntryKind::Directory {
-                        return Err(Error::Malformed(format!("the entry at byte {at}: a file without a name")));
+            check_sum(&block, at)?;
+            let flag = block[156];
+            let size = match pending.size.take() {
+                Some(size) if !matches!(flag, b'x' | b'g' | b'L' | b'K') => size,
+                other => {
+                    pending.size = other;
+                    number(&block[124..136], "size", at)?
+                }
+            };
+            let padding = size.next_multiple_of(512) - size;
+            let mut record = || -> Result<Vec<u8>, Error> {
+                if size > LONGEST_RECORD {
+                    return Err(Error::TooLarge(format!("the entry at byte {at}: a name or pax record over 1 MiB")));
+                }
+                let mut data = vec![0u8; size as usize];
+                let got = self.fill(&mut data)?;
+                self.at += got as u64;
+                if got as u64 != size {
+                    return Err(Error::Malformed(format!("the entry at byte {at}: its data past the archive's end")));
+                }
+                self.skip(padding, at)?;
+                Ok(data)
+            };
+            match flag {
+                b'L' => pending.path = Some(text(until_nul(&record()?))),
+                b'K' => pending.link = Some(text(until_nul(&record()?))),
+                b'x' => pax(&record()?, &mut pending, at)?,
+                b'g' => pax(&record()?, &mut Pending::default(), at)?,
+                // (a GNU volume label: no entry)
+                b'V' => self.skip(size + padding, at)?,
+                b'S' => return Err(Error::Unsupported(format!("the entry at byte {at}: a GNU sparse file"))),
+                b'M' | b'N' => {
+                    return Err(Error::Unsupported(format!("the entry at byte {at}: a multi-volume archive")));
+                }
+                b'0' | 0 | b'7' | b'1' | b'2' | b'3' | b'4' | b'5' | b'6' | b'D' => {
+                    let pending = std::mem::take(&mut pending);
+                    let raw_name = pending.path.unwrap_or_else(|| ustar_name(&block));
+                    let link = pending.link.unwrap_or_else(|| text(until_nul(&block[157..257])));
+                    let kind = match flag {
+                        b'0' | 0 | b'7' if raw_name.ends_with('/') => EntryKind::Directory,
+                        b'0' | 0 | b'7' => EntryKind::File,
+                        b'1' => EntryKind::HardLink(checked_path(&link)?),
+                        b'2' => EntryKind::Symlink(link),
+                        b'5' | b'D' => EntryKind::Directory,
+                        _ => EntryKind::Special,
+                    };
+                    let path = checked_path(&raw_name)?;
+                    let mtime = match pending.mtime {
+                        Some(mtime) => mtime,
+                        None => number(&block[136..148], "mtime", at)?,
+                    };
+                    let mode = (number(&block[100..108], "mode", at)? & 0o7777) as u32;
+                    if path.is_empty() {
+                        if kind != EntryKind::Directory {
+                            return Err(Error::Malformed(format!("the entry at byte {at}: a file without a name")));
+                        }
+                        self.skip(size + padding, at)?;
+                        continue;
                     }
-                } else {
+                    self.any = true;
+                    (self.left, self.padding, self.file) = (size, padding, kind == EntryKind::File);
                     let size = if kind == EntryKind::File { size } else { 0 };
-                    entries.push(Entry { path, kind, mode, size, mtime });
-                    starts.push(start);
+                    return Ok(Some(Entry { path, kind, mode, size, mtime }));
+                }
+                other => {
+                    return Err(Error::Unsupported(format!(
+                        "the entry at byte {at}: a type this doesn't read ({:?})",
+                        char::from(other)
+                    )));
                 }
             }
-            other => {
-                return Err(Error::Unsupported(format!(
-                    "the entry at byte {at}: a type this doesn't read ({:?})",
-                    char::from(other)
-                )));
-            }
         }
-        at = next;
     }
-    Ok((entries, starts))
+}
+
+impl<R: Read> Read for TarStream<R> {
+    /// The current entry's data (a file's; nothing for others), 0 at its end.
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if !self.file || self.left == 0 {
+            return Ok(0);
+        }
+        let n = buf.len().min(self.left.min(usize::MAX as u64) as usize);
+        let got = self.input.read(&mut buf[..n])?;
+        if got == 0 && n > 0 {
+            return Err(crate::to_io(Error::Malformed(format!(
+                "a file's data past the archive's end (at byte {})",
+                self.at
+            ))));
+        }
+        self.left -= got as u64;
+        self.at += got as u64;
+        Ok(got)
+    }
 }
 
 /// A header's checksum checked: its bytes summed with its own field as spaces (unsigned, as POSIX says; signed too,
 /// as some old tars summed).
-fn check_sum(block: &[u8], at: usize) -> Result<(), Error> {
+fn check_sum(block: &[u8], at: u64) -> Result<(), Error> {
     let stored = number(&block[148..156], "checksum", at)?;
     let (mut unsigned, mut signed) = (0u64, 0i64);
     for (i, &c) in block.iter().enumerate() {
@@ -192,7 +310,7 @@ fn check_sum(block: &[u8], at: usize) -> Result<(), Error> {
 
 /// A numeric field: octal digits (leading spaces and NULs allowed, ended by a space or a NUL), or GNU's base-256
 /// (its first byte's high bit set).
-fn number(field: &[u8], what: &str, at: usize) -> Result<u64, Error> {
+fn number(field: &[u8], what: &str, at: u64) -> Result<u64, Error> {
     let bad = || Error::Malformed(format!("the header at byte {at}: its {what} isn't a number"));
     if field[0] & 0x80 != 0 {
         if field[0] == 0xFF {
@@ -236,7 +354,7 @@ fn ustar_name(block: &[u8]) -> String {
 }
 
 /// A pax header's records (`<length> <key>=<value>\n`), the ones read kept in `pending`.
-fn pax(data: &[u8], pending: &mut Pending, at: usize) -> Result<(), Error> {
+fn pax(data: &[u8], pending: &mut Pending, at: u64) -> Result<(), Error> {
     let bad = || Error::Malformed(format!("the pax header at byte {at} is damaged"));
     let mut rest = data;
     while !rest.is_empty() {
