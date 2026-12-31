@@ -143,6 +143,10 @@ const API_CRATES: &[&str] = &[
     "kompoz-archive",
     // (stage 21: sharing)
     "kompoz-share",
+    // (stage 21: recent files, files' modes and owners, file links)
+    "kompoz-recent-files",
+    "kompoz-file-permissions",
+    "kompoz-file-links",
     // (stage 20: Android's broadcast receivers)
     "kompoz-broadcast",
     // (stage 20: kotlinx.serialization.json's elements)

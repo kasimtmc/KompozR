@@ -32,6 +32,7 @@ guide-examples/platform kompozable FileActions r docs/guide/examples/rs/platform
 guide-examples/platform kompozable FileRow r docs/guide/examples/rs/platform/file_types.rs
 guide-examples/resources kompozable FileRow rrr docs/guide/examples/rs/resources/dates.rs
 guide-examples/platform kompozable FlingAnswer r docs/guide/examples/rs/platform/broadcast.rs
+guide-examples/platform kompozable FolderProperties r docs/guide/examples/rs/platform/file_permissions.rs
 guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform/dragdrop.rs
 guide-examples/graphics_animation kompozable GalleryPhoto rd docs/guide/examples/rs/graphics_animation/photo.rs
 guide-examples/graphics_animation kompozable Gauge r docs/guide/examples/rs/graphics_animation/gauge.rs
@@ -46,6 +47,7 @@ guide-examples/layout kompozable KioskScrolling r docs/guide/examples/rs/layout/
 guide-examples/layout lambdas KioskScrolling 1/0:content:F0 docs/guide/examples/rs/layout/mouse_scroll.rs
 guide-examples/platform kompozable KonrulStatus - docs/guide/examples/rs/platform/provider_call.rs
 guide-examples/testing kompozable Likes - docs/guide/examples/rs/testing/likes.rs
+guide-examples/platform kompozable LinkFolder rr docs/guide/examples/rs/platform/file_links.rs
 guide-examples/platform kompozable LockedNote r docs/guide/examples/rs/platform/authentication.rs
 guide-examples/platform kompozable LogViewer r docs/guide/examples/rs/platform/text_viewer.rs
 guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/preview.rs
@@ -64,6 +66,7 @@ guide-examples/platform kompozable PhotoButton - docs/guide/examples/rs/platform
 guide-examples/layout kompozable PhotoStrip r docs/guide/examples/rs/layout/mouse_scroll.rs
 guide-examples/layout kompozable ProfileRow rr docs/guide/examples/rs/layout/profile.rs
 guide-examples/charts kompozable SalesChart d docs/guide/examples/rs/charts/sales.rs
+guide-examples/platform kompozable SaveAndRemember r docs/guide/examples/rs/platform/recent_files.rs
 guide-examples/platform kompozable SettingsScreen r docs/guide/examples/rs/platform/datastore.rs
 guide-examples/updates kompozable SettingsScreen r docs/guide/examples/rs/updates/settings.rs
 guide-examples/platform kompozable ShareCode r docs/guide/examples/rs/platform/clipboard.rs

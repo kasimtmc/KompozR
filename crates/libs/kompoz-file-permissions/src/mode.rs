@@ -40,19 +40,19 @@ enum Edit {
 /// chmod's symbolic clauses ([`ModeEdit::parse`]); applied by [`ModeEdit::apply`] to a mode, for a file or a folder
 /// (`X` gives execute to folders).
 ///
-/// Kotlin: `ModeEdit.parse("u+rwX,go-w")`, `ModeEdit.set(420u)`, `ModeEdit.add(73u)`, `ModeEdit.keep()`.
+/// Kotlin: `ModeEdit.parse("u+rwX,go-w")`, `ModeEdit.set(420u)`, `ModeEdit.add(73u)`, `ModeEdit.unchanged()`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ModeEdit(Edit);
 
 impl Default for ModeEdit {
     fn default() -> ModeEdit {
-        ModeEdit::keep()
+        ModeEdit::unchanged()
     }
 }
 
 impl ModeEdit {
     /// No change.
-    pub fn keep() -> ModeEdit {
+    pub fn unchanged() -> ModeEdit {
         ModeEdit(Edit::Keep)
     }
 
@@ -140,7 +140,7 @@ impl ModeEdit {
     }
 
     /// Whether it changes nothing.
-    pub fn is_keep(&self) -> bool {
+    pub fn is_unchanged(&self) -> bool {
         self.0 == Edit::Keep
     }
 
@@ -267,8 +267,8 @@ mod tests {
         assert_eq!(ModeEdit::add(0o111).apply(0o644, false), 0o755);
         assert_eq!(ModeEdit::remove(0o022).apply(0o777, false), 0o755);
         assert_eq!(ModeEdit::set(0o100640).apply(0o777, false), 0o640, "only the permission bits are set");
-        assert_eq!(ModeEdit::keep().apply(0o100640, false), 0o100640);
-        assert!(ModeEdit::default().is_keep());
+        assert_eq!(ModeEdit::unchanged().apply(0o100640, false), 0o100640);
+        assert!(ModeEdit::default().is_unchanged());
     }
 
     #[test]

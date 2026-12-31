@@ -332,6 +332,13 @@ pub use kompoz_open_with as open_with;
 // (stage 21: sharing)
 #[cfg(feature = "share")]
 pub use kompoz_share as share;
+// (stage 21: recent files, files' modes and owners, file links)
+#[cfg(feature = "file-links")]
+pub use kompoz_file_links as file_links;
+#[cfg(feature = "file-permissions")]
+pub use kompoz_file_permissions as file_permissions;
+#[cfg(feature = "recent-files")]
+pub use kompoz_recent_files as recent_files;
 // (Android's broadcast receivers)
 #[cfg(feature = "broadcast")]
 pub use kompoz_broadcast as broadcast;
@@ -429,6 +436,9 @@ kompoz_platform::link_libraries!(kompoz_storage_volumes);
 kompoz_platform::link_libraries!(kompoz_open_with);
 #[cfg(feature = "share")]
 kompoz_platform::link_libraries!(kompoz_share);
+// (kompoz-file-permissions and kompoz-file-links have no installer: nothing to link)
+#[cfg(feature = "recent-files")]
+kompoz_platform::link_libraries!(kompoz_recent_files);
 #[cfg(feature = "broadcast")]
 kompoz_platform::link_libraries!(kompoz_broadcast);
 #[cfg(feature = "authentication")]
@@ -954,6 +964,27 @@ pub mod prelude {
     // (stage 21: sharing, the KompozR library kompoz-share)
     #[cfg(feature = "share")]
     pub use kompoz_share::{ShareError, ShareItem, is_share_available, share, share_files, share_text};
+    // (stage 21: recent files, the KompozR library kompoz-recent-files)
+    #[cfg(feature = "recent-files")]
+    pub use kompoz_recent_files::{
+        RecentApplication, RecentFile, RecentFileOptions, RecentFilesError, RecentFilesFeature, add_recent_file,
+        add_recent_file_with, clear_recent_files, is_recent_files_available, recent_files, recently_used_xbel_path,
+        remove_recent_file,
+    };
+    // (stage 21: files' modes and owners, the KompozR library kompoz-file-permissions)
+    #[cfg(feature = "file-permissions")]
+    pub use kompoz_file_permissions::{
+        Account, ChangeFailure, ChangeProgress, ChangeReport, FileOwner, FilePermissions, PermissionChange,
+        PermissionsError, PermissionsFeature, change_permissions, group_id, group_name, is_permissions_available,
+        mode_to_string, owner_of, permissions_of, set_mode, set_owner, set_read_only, user_id, user_name,
+    };
+    // (stage 21: file links, the KompozR library kompoz-file-links)
+    #[cfg(feature = "file-links")]
+    pub use kompoz_file_links::{
+        LinkError, LinkFeature, LinkKind, ShortcutIcon, create_junction, create_shortcut, create_symbolic_link,
+        is_link_available, link_kind, read_link, read_shortcut,
+    };
+    // (`ModeEdit` and `Shortcut`, which Material's icons have too: the table's picks, prelude_picks.rs)
     // (stage 20: Android's broadcast receivers, an ordered broadcast answered while the screen is resumed)
     #[cfg(feature = "broadcast")]
     pub use kompoz_broadcast::{

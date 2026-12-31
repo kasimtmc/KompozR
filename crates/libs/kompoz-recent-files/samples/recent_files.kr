@@ -1,0 +1,52 @@
+// Samples of kompoz-recent-files: a file saved noted in the system's recent files list, the list shown, a file taken
+// out of it.
+package dev.kompozr.recent.files.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.recent.files.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(addRecentFile)
+@Kompozable
+fun AddRecentFileSample() {
+    val saved = "/home/me/Documents/report.odt"
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Button(onClick = {
+        scope.launch {
+            val noted = addRecentFile(saved, RecentFileOptions().withGroups(listOf("reports")))
+            status = noted.exceptionOrNull() ?: "Saved, and in the recent files"
+        }
+    }, enabled = isRecentFilesAvailable(RecentFilesFeature.Add)) {
+        Text("Save")
+    }
+    Text(status)
+}
+
+@Sample(recentFiles, removeRecentFile)
+@Kompozable
+fun RecentFilesSample() {
+    var files by remember { mutableStateOf(listOf<RecentFile>()) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { files = recentFiles().getOrNull() ?: listOf() }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (files.isEmpty()) Text("Nothing opened lately")
+        for (file in files.take(10)) {
+            Row {
+                Text("${file.path} (${file.mimeType})", style = MaterialTheme.typography.bodySmall)
+                if (isRecentFilesAvailable(RecentFilesFeature.Remove)) {
+                    TextButton(onClick = {
+                        scope.launch {
+                            if (removeRecentFile("${file.path}").isSuccess) {
+                                files = recentFiles().getOrNull() ?: listOf()
+                            }
+                        }
+                    }) { Text("Forget") }
+                }
+            }
+        }
+    }
+}

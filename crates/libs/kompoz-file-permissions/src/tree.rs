@@ -135,7 +135,7 @@ fn entries(top: &Path, recursive: bool) -> Result<Vec<Entry>, PermissionsError> 
 fn apply(entry: &Entry, change: &PermissionChange, owner: &Owner) -> Result<(), PermissionsError> {
     let edit = if entry.is_folder { &change.folders } else { &change.files };
     // (a link's own mode has no meaning: chmod -R leaves links as they are; its owner is its own, lchown's)
-    if !edit.is_keep() && !entry.is_link {
+    if !edit.is_unchanged() && !entry.is_link {
         let meta = std::fs::metadata(&entry.path).map_err(|e| PermissionsError::of_io(&e, &entry.path))?;
         #[cfg(unix)]
         let mode = std::os::unix::fs::MetadataExt::mode(&meta);

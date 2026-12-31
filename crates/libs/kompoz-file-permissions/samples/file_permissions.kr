@@ -1,0 +1,51 @@
+// Samples of kompoz-file-permissions: a file's mode and owner shown as a file manager's "Properties" does, a folder's
+// tree changed with its progress and a cancel.
+package dev.kompozr.file.permissions.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.file.permissions.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(permissionsOf, ownerOf, modeToString)
+@Kompozable
+fun PermissionsOfSample() {
+    val path = "/home/me/bin/backup.sh"
+    val permissions = permissionsOf(path).getOrNull()
+    val owner = ownerOf(path).getOrNull()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (permissions != null) {
+            if (isPermissionsAvailable(PermissionsFeature.Mode)) Text("Mode: ${modeToString(permissions.mode)}")
+            Text(if (permissions.isReadOnly) "Read-only" else "Writable")
+        }
+        if (owner != null) Text("Owner: ${owner.user ?: "${owner.userId}"}, group: ${owner.group ?: "${owner.groupId}"}")
+    }
+}
+
+@Sample(changePermissions, PermissionChange, ModeEdit.parse)
+@Kompozable
+fun ChangePermissionsSample() {
+    val folder = "/home/me/Shared"
+    var progress by remember { mutableStateOf(0f) }
+    var cancelled by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = {
+            scope.launch {
+                val edit = ModeEdit.parse("go+rX").getOrThrow()
+                val change = PermissionChange().withMode(edit).withRecursive(true)
+                val report = changePermissions(folder, change) { p ->
+                    progress = p.done.toFloat() / p.total
+                    !cancelled
+                }.getOrNull()
+                status = if (report == null) "Couldn't change it" else "${report.changed} changed, ${report.failures.size} refused"
+            }
+        }) { Text("Share with everyone") }
+        LinearProgressIndicator(progress = { progress })
+        TextButton(onClick = { cancelled = true }) { Text("Stop") }
+        Text(status)
+    }
+}

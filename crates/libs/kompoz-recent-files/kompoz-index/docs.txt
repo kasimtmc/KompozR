@@ -1,0 +1,63 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_recent_files's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_recent_files
+doc		RecentFilesFeature	Add	A file noted in the list: `addRecentFile`.
+doc		RecentFilesFeature	Clear	The list cleared: `clearRecentFiles`.
+doc		RecentFilesError	Failed	What went wrong otherwise (the list's file couldn't be read or written, isn't a list), in its words.
+doc		RecentFilesFeature	List	The list read: `recentFiles`.
+doc		RecentFilesError	NotFound	The file to note isn't there.
+doc			RecentFileOptions	`RecentFileOptions.default` as Kotlin writes it: `RecentFileOptions()`.
+doc		RecentFilesFeature	Remove	A file taken out of the list: `removeRecentFile`.
+doc		RecentFilesError	Unsupported	This platform can't do it (`isRecentFilesAvailable` says so), or no backend was set.
+doc			add	`entry` noted: its file added, or made the latest used where it is in the list already.
+param	entry	noted: its file added, or made the latest used where it is in the list already
+doc			add_recent_file	Notes the file (or folder) at `path` in the system's recent files list (module docs), its type, this app and now said; suspends until it is. A file that isn't there is `RecentFilesError.NotFound`.\n\n```text\naddRecentFile("/home/me/Documents/report.odt")\n```
+sample	AddRecentFileSample	val saved = "/home/me/Documents/report.odt"\nvar status by remember { mutableStateOf("") }\nval scope = rememberCoroutineScope()\nButton(onClick = {\n    scope.launch {\n        val noted = addRecentFile(saved, RecentFileOptions().withGroups(listOf("reports")))\n        status = noted.exceptionOrNull() ?: "Saved, and in the recent files"\n    }\n}, enabled = isRecentFilesAvailable(RecentFilesFeature.Add)) {\n    Text("Save")\n}\nText(status)
+doc			add_recent_file_with	`addRecentFile` as `options` say: its type, the app's name and command, its groups, whether it is private (where the platform's list keeps them: Linux's and Android's).
+sample	AddRecentFileSample	val saved = "/home/me/Documents/report.odt"\nvar status by remember { mutableStateOf("") }\nval scope = rememberCoroutineScope()\nButton(onClick = {\n    scope.launch {\n        val noted = addRecentFile(saved, RecentFileOptions().withGroups(listOf("reports")))\n        status = noted.exceptionOrNull() ?: "Saved, and in the recent files"\n    }\n}, enabled = isRecentFilesAvailable(RecentFilesFeature.Add)) {\n    Text("Save")\n}\nText(status)
+doc		RecentFile	added	When it was first noted, last changed and last visited (milliseconds since the epoch), as far as the list says.
+doc		RecentFileOptions	app_exec	The command that starts the app on a file (none: the program's name and `%u`).
+doc		RecentFileOptions	app_name	The app's name (none: the program's, as GTK's `gGetPrgname`).
+doc		RecentFile	applications	The apps that used it (Linux and Android; empty elsewhere).
+doc	xbel	XbelFile	at	The list in the file `path` (made at the first change where it isn't there), at most 1000 bookmarks.
+doc			clear	Every file taken out of the list.
+doc			clear_recent_files	Clears the recent files list: on Linux the user's list for every app, on Windows the user's whole list, on macOS and Android the app's own.
+doc		RecentApplication	count	How many times it noted the file.
+doc		RecentApplication	exec	The command it is started with (`okular %u`: the file's URI in place of `%u`).
+doc		RecentFile	groups	The groups it is in (`graphics`, an app's own).
+doc		RecentFileOptions	groups	The groups it is put in.
+doc			is_available	Whether it can do `feature` (asked on any thread, quickly).
+doc		RecentFile	is_private	Whether it is private: only the apps that noted it should show it.
+doc		RecentFileOptions	is_private	Whether only the apps that noted it should show it.
+doc			is_recent_files_available	Whether this platform can do `feature` (module docs): what an app shows its "Recent" items by.
+doc		RecentFile	last_used	When it was last used: changed or visited, the latest (or added), none where the list doesn't say.
+doc			list	The list's files, the latest used first, each once.
+doc		RecentFile	mime_type	Its MIME type as noted, empty where the list doesn't say.
+doc		RecentFileOptions	mime_type	Its MIME type (none: the file's, as kompoz-mime tells: on Linux the shared MIME database's).
+doc		RecentApplication	modified	When it last did (milliseconds since the epoch), if the list says.
+doc		RecentApplication	name	Its name (GTK's: the program's name).
+doc	xbel	XbelFile	path	The file it is in.
+doc			recent_files	The system's recent files list (module docs): its files, the latest used first, each once. A file may be gone since it was noted.
+sample	RecentFilesSample	var files by remember { mutableStateOf(listOf<RecentFile>()) }\nval scope = rememberCoroutineScope()\nLaunchedEffect(Unit) { files = recentFiles().getOrNull() ?: listOf() }\nColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {\n    if (files.isEmpty()) Text("Nothing opened lately")\n    for (file in files.take(10)) {\n        Row {\n            Text("${file.path} (${file.mimeType})", style = MaterialTheme.typography.bodySmall)\n            if (isRecentFilesAvailable(RecentFilesFeature.Remove)) {\n                TextButton(onClick = {\n                    scope.launch {\n                        if (removeRecentFile("${file.path}").isSuccess) {\n                            files = recentFiles().getOrNull() ?: listOf()\n                        }\n                    }\n                }) { Text("Forget") }\n            }\n        }\n    }\n}
+doc			recent_files_backend	The platform's recent files list, if it has one.
+doc			recently_used_xbel_path	Where Linux's desktops keep the user's recent files list: `$XDG_DATA_HOME/recently-used.xbel` (an absolute `XDG_DATA_HOME`), else `~/.local/share/recently-used.xbel`; none without a home.
+doc			remove	`path` (absolute) taken out of the list; nothing where it isn't in it.
+param	path	(absolute) taken out of the list
+doc			remove_recent_file	Takes the file at `path` out of the recent files list (nothing where it isn't in it).
+sample	RecentFilesSample	var files by remember { mutableStateOf(listOf<RecentFile>()) }\nval scope = rememberCoroutineScope()\nLaunchedEffect(Unit) { files = recentFiles().getOrNull() ?: listOf() }\nColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {\n    if (files.isEmpty()) Text("Nothing opened lately")\n    for (file in files.take(10)) {\n        Row {\n            Text("${file.path} (${file.mimeType})", style = MaterialTheme.typography.bodySmall)\n            if (isRecentFilesAvailable(RecentFilesFeature.Remove)) {\n                TextButton(onClick = {\n                    scope.launch {\n                        if (removeRecentFile("${file.path}").isSuccess) {\n                            files = recentFiles().getOrNull() ?: listOf()\n                        }\n                    }\n                }) { Text("Forget") }\n            }\n        }\n    }\n}
+doc			set_recent_files_backend	The platform's recent files list from now on (set as it starts; a test's; none: there is none).
+doc		RecentFileOptions	with_app_exec	These options with `RecentFileOptions.appExec` set.
+doc		RecentFileOptions	with_app_name	These options with `RecentFileOptions.appName` set.
+doc		RecentFileOptions	with_groups	These options with `RecentFileOptions.groups` set.
+doc	xbel	XbelFile	with_max_items	This list keeping at most `maxItems` bookmarks (at least one), the least lately used dropped as a change is written.
+doc		RecentFileOptions	with_mime_type	These options with `RecentFileOptions.mimeType` set.
+doc		RecentFileOptions	with_private	These options with `RecentFileOptions.isPrivate` set.
+type		RecentApplication	An app that used a recent file, as the list says (Linux's and Android's).
+type		RecentEntry	A file to note, all said (`RecentFilesBackend.add`): its absolute path, its type, the app's name and command.
+type		RecentFile	A file of the list (`recentFiles`). It may be gone since it was noted: check before showing it.
+type		RecentFileOptions	How `addRecentFile` notes a file: its type, the app that used it, its groups, whether it is private.\n\nKotlin: `RecentFileOptions()`, changed as `RecentFileOptions().withGroups(listOf("raf"))`.
+type		RecentFilesBackend	A platform's recent files list (`setRecentFilesBackend`): each call made on a worker thread (blocking as long as it takes: a lock, the disk), never on the UI thread.
+type		RecentFilesError	Why it couldn't be done.
+type		RecentFilesFeature	What `isRecentFilesAvailable` is asked about.
+type	xbel	XbelFile	A recent files list in an XBEL file: Linux's the user's (`recently-used.xbel` in `$XDG_DATA_HOME`), Android's the app's own (module docs).

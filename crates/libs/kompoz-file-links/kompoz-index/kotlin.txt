@@ -1,0 +1,82 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_file_links's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_file_links
+item	AlreadyExists	AlreadyExists	Variant		LinkError		None	LinkError	REACHABLE
+param	0	0	PathBuf	none		0
+item	Failed	Failed	Variant		LinkError		None	LinkError	REACHABLE
+param	0	0	String	none		0
+item	Junction	Junction	Variant		LinkFeature		None	LinkFeature	REACHABLE
+item	Junction	Junction	Variant		LinkKind		None	LinkKind	REACHABLE
+item	NeedsDeveloperMode	NeedsDeveloperMode	Variant		LinkError		None	LinkError	REACHABLE
+item	NotALink	NotALink	Variant		LinkError		None	LinkError	REACHABLE
+param	0	0	PathBuf	none		0
+item	NotFound	NotFound	Variant		LinkError		None	LinkError	REACHABLE
+param	0	0	PathBuf	none		0
+item	PermissionDenied	PermissionDenied	Variant		LinkError		None	LinkError	REACHABLE
+param	0	0	PathBuf	none		0
+item	Shortcut	Shortcut	Function				None	Shortcut	REACHABLE
+param	target	target	impl Into<PathBuf>	none		0
+item	Shortcut	Shortcut	Variant		LinkFeature		None	LinkFeature	REACHABLE
+item	Shortcut	Shortcut	Variant		LinkKind		None	LinkKind	REACHABLE
+item	ShortcutIcon	ShortcutIcon	Function				None	ShortcutIcon	REACHABLE
+param	path	path	impl Into<PathBuf>	none		0
+param	index	index	i32	none		0
+item	SymbolicLink	SymbolicLink	Variant		LinkFeature		None	LinkFeature	REACHABLE
+item	SymbolicLink	SymbolicLink	Variant		LinkKind		None	LinkKind	REACHABLE
+item	Unsupported	Unsupported	Variant		LinkError		None	LinkError	REACHABLE
+item	arguments	arguments	Property		Shortcut		Ref	String	REACHABLE
+item	createJunction	create_junction	Function				None	Result<(), LinkError>	REACHABLE
+param	link	link	impl AsRef<Path>	none		0
+param	target	target	impl AsRef<Path>	none		0
+item	createShortcut	create_shortcut	Function				None	Result<(), LinkError>	REACHABLE
+param	at	at	impl AsRef<Path>	none		0
+param	shortcut	shortcut	&Shortcut	none		0
+item	createSymbolicLink	create_symbolic_link	Function				None	Result<(), LinkError>	REACHABLE
+param	link	link	impl AsRef<Path>	none		0
+param	target	target	impl AsRef<Path>	none		0
+item	description	description	Property		Shortcut		Ref	String	REACHABLE
+item	icon	icon	Property		Shortcut		Ref	Option<ShortcutIcon>	REACHABLE
+item	index	index	Property		ShortcutIcon		Ref	i32	REACHABLE
+item	isLinkAvailable	is_link_available	Function				None	bool	REACHABLE
+param	feature	feature	LinkFeature	none		0
+item	linkKind	link_kind	Function				None	Option<LinkKind>	REACHABLE
+param	path	path	impl AsRef<Path>	none		0
+item	new	new	Function		Shortcut		None	Shortcut	REACHABLE
+param	target	target	impl Into<PathBuf>	none		0
+item	path	path	Property		ShortcutIcon		Ref	PathBuf	REACHABLE
+item	readLink	read_link	Function				None	Result<PathBuf, LinkError>	REACHABLE
+param	link	link	impl AsRef<Path>	none		0
+item	readShortcut	read_shortcut	Function				None	Result<Shortcut, LinkError>	REACHABLE
+param	at	at	impl AsRef<Path>	none		0
+item	target	target	Property		Shortcut		Ref	PathBuf	REACHABLE
+item	withArguments	with_arguments	Method		Shortcut		Value	Shortcut	REACHABLE
+param	arguments	arguments	impl Into<String>	none		0
+item	withDescription	with_description	Method		Shortcut		Value	Shortcut	REACHABLE
+param	description	description	impl Into<String>	none		0
+item	withIcon	with_icon	Method		Shortcut		Value	Shortcut	REACHABLE
+param	icon	icon	ShortcutIcon	none		0
+item	withWorkingDirectory	with_working_directory	Method		Shortcut		Value	Shortcut	REACHABLE
+param	working_directory	workingDirectory	impl Into<PathBuf>	none		0
+item	workingDirectory	working_directory	Property		Shortcut		Ref	Option<PathBuf>	REACHABLE
+type	LinkError	LinkError
+type	LinkFeature	LinkFeature
+type	LinkKind	LinkKind
+copy	LinkFeature
+copy	LinkKind
+package	LinkError
+package	LinkFeature
+package	LinkKind
+package	Shortcut
+package	ShortcutIcon
+package	createJunction
+package	createShortcut
+package	createSymbolicLink
+package	isLinkAvailable
+package	linkKind
+package	readLink
+package	readShortcut
+package	withArguments
+package	withDescription
+package	withIcon
+package	withWorkingDirectory

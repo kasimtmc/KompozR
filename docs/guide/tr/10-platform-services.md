@@ -4704,3 +4704,361 @@ pub fn SharePhoto(photo: String) {
 Rust'taki adlar: `share(items, title)` (`title` bir `Option<String>`), `share_files` (yolların herhangi bir
 yinelenebiliri), `share_text`, `is_share_available`, `ShareItem`, `ShareError`. Kendi platformunuz (ya da bir test)
 bunları `kompoz::share::set_share_backend`'e verilen bir `ShareBackend` ile yanıtlar.
+
+## Son kullanılan dosyalar
+
+`kompoz-recent-files` kütüphanesi (`recent-files` özelliği) bir dosyayı sistemin son kullanılan dosyalar listesine,
+dosya yöneticisinin "Son kullanılanlar"ının, görev çubuğunun atlama listelerinin ve Dock'un menülerinin gösterdiği
+listeye yazar ve o listeyi okur. `addRecentFile(path)` açılan ya da kaydedilen bir dosyayı yazar (`RecentFileOptions()`
+ile `addRecentFile(path, options)`: MIME türü, yoksa adından ve içeriğinden tahmin edilir; uygulamanın adı ve onu
+yeniden açan komut, yoksa bu programınki; gruplar; özel, yalnızca bu uygulama için). `recentFiles()` listeyi en son
+kullanılan başta verir: her `RecentFile` kendi `path`, `mimeType`, `added`, `modified` ve `visited` değerleriyle
+(1970'ten beri milisaniye, sistemin tuttuğu yerde), onu kullanan `applications`, `groups` ve `isPrivate` ile.
+`removeRecentFile(path)` bir dosyayı çıkarır, `clearRecentFiles()` listeyi boşaltır. Her biri bir arka plan
+iş parçacığında çalışır ve bir `Result` verir: `Unsupported`, `NotFound`, nedeniyle `Failed`.
+
+`isRecentFilesAvailable(feature)` bu platformun ne yaptığını söyler (`RecentFilesFeature.Add`, `List`, `Remove`,
+`Clear`). Linux'ta liste freedesktop.org'un `recently-used.xbel` dosyasıdır (`$XDG_DATA_HOME`, yoksa
+`~/.local/share`), GLib'in yazdığı gibi yazılır; böylece GNOME'un, KDE'nin ve öbür masaüstlerinin uygulamaları dosyayı
+görür ve yazdıklarını korur: her değişiklik dosyanın kilidi altında yapılır ve liste bütün olarak yerine taşınır,
+öbür uygulamaların girdileri ve verileri olduğu gibi kalır, en çok 1000 dosya (en eskiler gider). Okunamayan bir
+listenin üstüne yazılmaz. Windows'ta `SHAddToRecentDocs` dosyayı yazar ve liste Recent klasörünün kısayollarından
+okunur; temizlemek bütün listeyi temizler, Windows'un başkası yoktur. macOS'ta liste uygulamanın kendisinindir
+(`NSDocumentController`'ınki, Dock menüsünün ve "Son Kullanılanı Aç"ın): sistemin öbür uygulamaları onu görmez ve bir
+dosya tek başına çıkarılamaz. Android'de liste uygulamanın kendisinindir, özel depolamasında bir dosya, aynı XBEL.
+Web'de ve ekransız platformda yoktur.
+
+<!-- example: kr/platform/recent_files.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.recent.files.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A note's "Save": the file noted in the system's recent files list (the file manager's "Recent", the taskbar's and
+// the dock's lists), the list read back below the button, and a file of it forgotten.
+@Kompozable
+fun SaveAndRemember(note: String) {
+    val scope = rememberCoroutineScope()
+    var recent by remember { mutableStateOf(listOf<RecentFile>()) }
+    var status by remember { mutableStateOf("") }
+    Column {
+        if (isRecentFilesAvailable(RecentFilesFeature.Add)) {
+            Button(onClick = {
+                scope.launch {
+                    val noted = addRecentFile(note, RecentFileOptions().withGroups(listOf("notes")))
+                    status = if (noted.isSuccess) "Saved" else "Not noted: ${noted.exceptionOrNull()}"
+                    recent = recentFiles().getOrNull() ?: listOf()
+                }
+            }) { Text("Save") }
+        }
+        for (file in recent) {
+            Text("${file.path} (${file.mimeType})")
+        }
+        if (recent.isNotEmpty() && isRecentFilesAvailable(RecentFilesFeature.Remove)) {
+            Button(onClick = {
+                scope.launch {
+                    val removed = removeRecentFile(note)
+                    recent = recentFiles().getOrNull() ?: listOf()
+                    status = if (removed.isSuccess) "Forgotten" else "Not forgotten: ${removed.exceptionOrNull()}"
+                }
+            }) { Text("Forget it") }
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/recent_files.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A note's "Save": the file noted in the system's recent files list (the file manager's "Recent", the taskbar's and
+// the dock's lists), the list read back below the button, and a file of it forgotten.
+#[kompozable]
+pub fn SaveAndRemember(note: String) {
+    let scope = remember_coroutine_scope();
+    let mut recent = remember(mutable_state_of(Vec::<RecentFile>::new()));
+    let mut status = remember(mutable_state_of(String::new()));
+    Column(
+        content = {
+            if is_recent_files_available(RecentFilesFeature::Add) {
+                Button(
+                    on_click = {
+                        let note = note.clone();
+                        scope.launch({
+                            let options = RecentFileOptions().with_groups(vec!["notes".to_string()]);
+                            status = match add_recent_file_with(note, options).await {
+                                Ok(()) => "Saved".to_string(),
+                                Err(e) => format!("Not noted: {e}"),
+                            };
+                            recent = recent_files().await.unwrap_or_default();
+                        });
+                    },
+                    content = { Text("Save") },
+                );
+            }
+            for file in recent.clone() {
+                Text(format!("{} ({})", file.path.display(), file.mime_type));
+            }
+            if !recent.is_empty() && is_recent_files_available(RecentFilesFeature::Remove) {
+                Button(
+                    on_click = {
+                        let note = note.clone();
+                        scope.launch({
+                            let _ = remove_recent_file(note).await;
+                            recent = recent_files().await.unwrap_or_default();
+                            status = "Forgotten".to_string();
+                        });
+                    },
+                    content = { Text("Forget it") },
+                );
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Rust'taki adlar: `add_recent_file(path)`, `add_recent_file_with(path, options)`, `recent_files`,
+`remove_recent_file`, `clear_recent_files`, `is_recent_files_available`, `RecentFile`, `RecentFileOptions`,
+`RecentFilesError`. Kendi platformunuz (ya da bir test) `kompoz::recent_files::set_recent_files_backend`'e bir
+`RecentFilesBackend` verir; bir `XbelFile::at(path)` da öyledir, kendi dosyasında bir liste.
+
+## Dosyaların kipleri ve sahipleri
+
+`kompoz-file-permissions` kütüphanesi (`file-permissions` özelliği) bir dosyayı kimin okuyup yazabileceğini ve
+çalıştırabileceğini, ve sahibinin kim olduğunu okur ve değiştirir. `permissionsOf(path)` bir `FilePermissions` verir
+(`mode`, Unix izin bitleri; `isReadOnly`, salt okunur mu; `userId` ve `groupId`), `ownerOf(path)` bir `FileOwner`
+(sahibin ve grubun adları ve kimlikleri; Windows'ta SID'leri). `modeToString(mode)` bir kipi `ls -l` gibi yazar
+(`rwxr-xr-x`). `setMode(path, mode)` bitleri ayarlar, `setReadOnly(path, readOnly)` bir dosyayı salt okunur ya da
+yeniden yazılabilir yapar, `setOwner(path, user, group)` onu bir `Account.Id(id)`'ye ya da bir `Account.Name(name)`'e
+verir; `userName(id)`, `groupName(id)`, `userId(name)` ve `groupId(name)` hesapları arar. Bir bağlantı izlenir: bunlar
+gösterdiği dosyayı okur ve değiştirir.
+
+`ModeEdit.parse(text)` bir değişikliği chmod gibi okur: sekizlik bir kip (`755`) ya da simgesel tümceler (`u+x`,
+`go-w`, `a=rX`, `u=rw,go=r`); `X` klasörler ve birinin zaten çalıştırabildiği dosyalar için çalıştırmadır.
+`changePermissions(path, change, onProgress)` bir dosyayı, ya da `PermissionChange().withRecursive(true)` ile bir
+klasörün bütün ağacını bir arka plan iş parçacığında değiştirir: kipi (`withMode`, ya da ayrı ayrı `withFileMode` ve
+`withFolderMode`), sahibi (`withUser`) ve grubu (`withGroup`). `onProgress`'e değiştirilen her girdi bildirilir
+(`total`'ın `done`'ı, `path`'i) ve false vererek değişikliği durdurur; `ChangeReport` kaçının değiştirildiğini,
+hangilerinin değiştirilemediğini ve nedenini (öbürleri yine değiştirilir, `chmod -R`'nin sürdüğü gibi) ve durdurulup
+durdurulmadığını söyler. Ağaçtaki bağlantılar ne izlenir ne değiştirilir, yalnızca kendi sahipleri.
+
+`isPermissionsAvailable(feature)` bu platformda neyin olduğunu söyler. Linux'ta ve macOS'ta hepsi vardır; bir
+dosyanın sahibini değiştirmek orada root ister, grubunu değiştirmek kullanıcının gruplarından birini. Windows'ta kip
+yoktur: `setMode` bir dosyayı sahibinin yazma biti (`0o200`) ile salt okunur yapar ya da yapmaz, `permissionsOf`
+`0o444` ya da `0o666` verir (bir klasör için `0o111` ile); sahip dosyanın güvenlik tanımlayıcısından okunur ve
+yalnızca adıyla, izni olan bir süreçle değiştirilir (bir yöneticininki, "geri yükleme" ya da "sahipliği alma"
+ayrıcalığıyla). Android'de kip uygulamanın kendi depolamasında ayarlanır, sahibi değiştirilemez. Web'de yoktur.
+
+<!-- example: kr/platform/file_permissions.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.file.permissions.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A folder's "Properties": its mode as `ls -l` writes it and its owner, and a button that keeps the folder's tree to
+// its owner (chmod's `go-rwx` on every file and folder in it), its progress shown as it goes.
+@Kompozable
+fun FolderProperties(folder: String) {
+    val scope = rememberCoroutineScope()
+    var mode by remember { mutableStateOf(permissionsOf(folder).getOrNull()?.mode ?: 0u) }
+    var progress by remember { mutableStateOf(0f) }
+    var status by remember { mutableStateOf("") }
+    val owner = ownerOf(folder).getOrNull()
+    Column {
+        if (isPermissionsAvailable(PermissionsFeature.Mode)) Text(modeToString(mode))
+        if (owner != null) Text("Owner: ${owner.user ?: "${owner.userId}"}")
+        Button(onClick = {
+            scope.launch {
+                val change = PermissionChange().withMode(ModeEdit.parse("go-rwx").getOrThrow()).withRecursive(true)
+                val changed = changePermissions(folder, change) { p ->
+                    progress = p.done.toFloat() / p.total
+                    true
+                }
+                val report = changed.getOrNull()
+                status = if (report == null) "Not changed: ${changed.exceptionOrNull()}"
+                    else "${report.changed} changed, ${report.failures.size} refused"
+                mode = permissionsOf(folder).getOrNull()?.mode ?: 0u
+            }
+        }) { Text("Only for me") }
+        LinearProgressIndicator(progress = { progress })
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/file_permissions.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A folder's "Properties": its mode as `ls -l` writes it and its owner, and a button that keeps the folder's tree to
+// its owner (chmod's `go-rwx` on every file and folder in it), its progress shown as it goes.
+#[kompozable]
+pub fn FolderProperties(folder: String) {
+    let scope = remember_coroutine_scope();
+    let mut mode = remember(mutable_state_of(permissions_of(&folder).map_or(0, |p| p.mode)));
+    let mut progress = remember(mutable_state_of(0.0f32));
+    let mut status = remember(mutable_state_of(String::new()));
+    let owner = owner_of(&folder).ok();
+    Column(
+        content = {
+            if is_permissions_available(PermissionsFeature::Mode) {
+                Text(mode_to_string(mode));
+            }
+            if let Some(owner) = &owner {
+                let user = owner.user.clone().or_else(|| owner.user_id.map(|id| id.to_string()));
+                Text(format!("Owner: {}", user.unwrap_or_default()));
+            }
+            Button(
+                on_click = {
+                    let folder = folder.clone();
+                    scope.launch({
+                        let edit = ModeEdit::parse("go-rwx").expect("a mode's clauses");
+                        let change = PermissionChange().with_mode(edit).with_recursive(true);
+                        let changed = change_permissions(folder.clone(), change, |p| {
+                            progress = p.done as f32 / p.total as f32;
+                            true
+                        })
+                        .await;
+                        status = match changed {
+                            Ok(report) => format!("{} changed, {} refused", report.changed, report.failures.len()),
+                            Err(e) => format!("Not changed: {e}"),
+                        };
+                        mode = permissions_of(&folder).map_or(0, |p| p.mode);
+                    });
+                },
+                content = { Text("Only for me") },
+            );
+            LinearProgressIndicator(progress = { progress });
+            Text(status);
+        },
+    );
+}
+```
+
+Rust'taki adlar: `permissions_of`, `owner_of`, `set_mode` (bir `u32`), `set_read_only`, `set_owner(path, user,
+group)` (her biri bir `Option<Account>`), `mode_to_string`, `ModeEdit::parse`, `change_permissions(path, change,
+on_progress)` (bir `async fn`; `on_progress` bir `FnMut(ChangeProgress) -> bool`), `PermissionChange()`,
+`ChangeReport`, `PermissionsError`.
+
+## Bağlantılar ve kısayollar
+
+`kompoz-file-links` kütüphanesi (`file-links` özelliği) bağlantılar yapar ve okur. `createSymbolicLink(link, target)`
+bir dosyaya ya da klasöre simgesel bağlantı yapar, `readLink(link)` birinin nereyi gösterdiğini söyler,
+`linkKind(path)` bir yolun ne olduğunu (`LinkKind.SymbolicLink`, `Junction`, `Shortcut`, ya da bir dosya ya da klasör
+için null). Windows'ta `createJunction(link, target)` bir bağlantı noktası (junction) yapar (yerel bir sürücüdeki bir
+klasör, ayrıcalık istemez), `createShortcut(at, shortcut)` bir Gezgin kısayolu, bir `.lnk` dosyası: `withArguments`,
+`withWorkingDirectory`, `withIcon` (`ShortcutIcon(path, index)`) ve `withDescription` ile bir `Shortcut(target)`;
+`readShortcut(at)` birini geri okur. Her biri bir `Result` verir: `LinkError.Unsupported`, `NeedsDeveloperMode`,
+`NotFound`, `AlreadyExists`, `NotALink`, `PermissionDenied`, `Failed`.
+
+`isLinkAvailable(feature)` bu platformun neyi yaptığını söyler (`LinkFeature.SymbolicLink`, `Junction`, `Shortcut`).
+Linux, macOS ve Android simgesel bağlantı yapar (Android'in paylaşılan depolaması onları tutmaz: uygulamanın kendi
+depolaması tutar). Windows onları bir yönetici için, ya da Geliştirici Modu açık herkes için yapar (Windows 10
+1703 ve sonrasının "ayrıcalıksız" bayrağı); onsuz `createSymbolicLink` `NeedsDeveloperMode` verir ve
+`isLinkAvailable` false'tur, böylece bir uygulama onun yerine bir kısayol ya da bir junction gösterir. Junction'lar ve
+kısayollar yalnızca Windows'undur; bir `.lnk` dosyası başka yerde sıradan bir dosyadır. Web'de yoktur.
+
+<!-- example: kr/platform/file_links.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.file.links.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A folder put on another place: a symbolic link where the platform makes one (Windows' needs Developer Mode), a
+// shortcut on Windows, and where the link made points.
+@Kompozable
+fun LinkFolder(folder: String, at: String) {
+    var status by remember { mutableStateOf("") }
+    Column {
+        if (isLinkAvailable(LinkFeature.SymbolicLink)) {
+            Button(onClick = {
+                val made = createSymbolicLink(at, folder)
+                status = if (made.isFailure) "Not linked: ${made.exceptionOrNull()}"
+                    else if (linkKind(at) == LinkKind.SymbolicLink) "Linked to ${readLink(at).getOrNull()}"
+                    else "Not a link"
+            }) { Text("Link") }
+        } else {
+            Text("Links need Developer Mode")
+        }
+        if (isLinkAvailable(LinkFeature.Shortcut)) {
+            Button(onClick = {
+                val shortcut = Shortcut(folder).withDescription("My folder")
+                val made = createShortcut("$at.lnk", shortcut)
+                status = if (made.isSuccess) "Shortcut to ${readShortcut("$at.lnk").getOrNull()?.target}"
+                    else "No shortcut: ${made.exceptionOrNull()}"
+            }) { Text("Shortcut") }
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/file_links.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A folder put on another place: a symbolic link where the platform makes one (Windows' needs Developer Mode), a
+// shortcut on Windows, and where the link made points.
+#[kompozable]
+pub fn LinkFolder(folder: String, at: String) {
+    let mut status = remember(mutable_state_of(String::new()));
+    Column(
+        content = {
+            if is_link_available(LinkFeature::SymbolicLink) {
+                Button(
+                    on_click = {
+                        status = match create_symbolic_link(&at, &folder) {
+                            Err(e) => format!("Not linked: {e}"),
+                            Ok(()) if link_kind(&at) == Some(LinkKind::SymbolicLink) => format!(
+                                "Linked to {}",
+                                read_link(&at).map(|t| t.display().to_string()).unwrap_or_default(),
+                            ),
+                            Ok(()) => "Not a link".to_string(),
+                        };
+                    },
+                    content = { Text("Link") },
+                );
+            } else {
+                Text("Links need Developer Mode");
+            }
+            if is_link_available(LinkFeature::Shortcut) {
+                Button(
+                    on_click = {
+                        let shortcut = Shortcut(&folder).with_description("My folder");
+                        let lnk = format!("{at}.lnk");
+                        status = match create_shortcut(&lnk, &shortcut) {
+                            Ok(()) => format!(
+                                "Shortcut to {}",
+                                read_shortcut(&lnk).map(|s| s.target.display().to_string()).unwrap_or_default(),
+                            ),
+                            Err(e) => format!("No shortcut: {e}"),
+                        };
+                    },
+                    content = { Text("Shortcut") },
+                );
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Rust'taki adlar: `create_symbolic_link(link, target)`, `read_link`, `link_kind` (bir `Option<LinkKind>`),
+`create_junction`, `create_shortcut(at, &shortcut)`, `read_shortcut`, `Shortcut::new(target)` (ya da
+`Shortcut(target)`), `ShortcutIcon`, `is_link_available`, `LinkError`.

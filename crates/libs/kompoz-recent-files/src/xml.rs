@@ -15,9 +15,9 @@ pub(crate) enum Node {
 /// An element: its qualified name (`bookmark:application`), its attributes (their values read), what it holds.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub(crate) struct Element {
-    pub name: String,
-    pub attributes: Vec<(String, String)>,
-    pub children: Vec<Node>,
+    pub(crate) name: String,
+    pub(crate) attributes: Vec<(String, String)>,
+    pub(crate) children: Vec<Node>,
     /// Its start tag as it was read, up to its `>` or `/>` (none once an attribute changed): written back as it was.
     raw_start: Option<String>,
     /// Whether it was read as `<a/>`.
@@ -25,15 +25,15 @@ pub(crate) struct Element {
 }
 
 impl Element {
-    pub fn new(name: &str) -> Element {
+    pub(crate) fn new(name: &str) -> Element {
         Element { name: name.to_string(), ..Element::default() }
     }
 
-    pub fn attribute(&self, name: &str) -> Option<&str> {
+    pub(crate) fn attribute(&self, name: &str) -> Option<&str> {
         self.attributes.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
     }
 
-    pub fn set_attribute(&mut self, name: &str, value: impl Into<String>) {
+    pub(crate) fn set_attribute(&mut self, name: &str, value: impl Into<String>) {
         let value = value.into();
         if self.attribute(name) == Some(value.as_str()) {
             return;
@@ -45,20 +45,20 @@ impl Element {
         }
     }
 
-    pub fn elements(&self) -> impl Iterator<Item = &Element> {
+    pub(crate) fn elements(&self) -> impl Iterator<Item = &Element> {
         self.children.iter().filter_map(|n| if let Node::Element(e) = n { Some(e) } else { None })
     }
 
-    pub fn elements_mut(&mut self) -> impl Iterator<Item = &mut Element> {
+    pub(crate) fn elements_mut(&mut self) -> impl Iterator<Item = &mut Element> {
         self.children.iter_mut().filter_map(|n| if let Node::Element(e) = n { Some(e) } else { None })
     }
 
-    pub fn child(&self, name: &str) -> Option<&Element> {
+    pub(crate) fn child(&self, name: &str) -> Option<&Element> {
         self.elements().find(|e| e.name == name)
     }
 
     /// The child `name`, made (at the end) where there is none.
-    pub fn child_or_new(&mut self, name: &str) -> &mut Element {
+    pub(crate) fn child_or_new(&mut self, name: &str) -> &mut Element {
         let at = match self.children.iter().position(|n| matches!(n, Node::Element(e) if e.name == name)) {
             Some(at) => at,
             None => {
@@ -73,7 +73,7 @@ impl Element {
     }
 
     /// Its text (its texts' entities read).
-    pub fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         let mut out = String::new();
         for n in &self.children {
             if let Node::Text(t) = n {
@@ -87,9 +87,9 @@ impl Element {
 /// A document: what comes before its root element, the root, what comes after.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct Document {
-    pub before: Vec<Node>,
-    pub root: Element,
-    pub after: Vec<Node>,
+    pub(crate) before: Vec<Node>,
+    pub(crate) root: Element,
+    pub(crate) after: Vec<Node>,
 }
 
 /// The entities of a text or an attribute's value read: the five XML's own and character references.

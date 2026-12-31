@@ -89,6 +89,9 @@ library archive archive kompoz_archive
 library storage-volumes storage-volumes kompoz_storage_volumes
 library open-with open-with kompoz_open_with
 library share share kompoz_share
+library recent-files recent-files kompoz_recent_files
+library file-permissions file-permissions kompoz_file_permissions
+library file-links file-links kompoz_file_links
 library broadcast broadcast kompoz_broadcast
 library authentication authentication kompoz_authentication
 library haptics haptics kompoz_haptics
@@ -155,6 +158,8 @@ pick LocalFuture kompoz_foundation prelude::LocalFuture
 # transformer's by `import dev.kompozr.media.transformer.MediaItem`)
 pick MediaItem kompoz_media_engine MediaItem
 pick MediaPlaybackState kompoz_media_engine MediaPlaybackState
+# (stage 21: a mode's edit, kompoz-file-permissions'; Material's icon is named by its theme, `Icons.Filled.ModeEdit`)
+pick ModeEdit kompoz_file_permissions ModeEdit
 pick NavigationBackHandler kompoz_navigationevent NavigationBackHandler
 pick Node kompoz_runtime Node
 pick Path kompoz_ui draw::vector::Path
@@ -175,6 +180,9 @@ pick SemanticsProperties kompoz_material3_adaptive prelude::SemanticsProperties
 # (Compose's foundation.style `ShadowScope`, foundation over ui; ui's is the drop shadow block's receiver,
 # which Compose code doesn't name: the block's lambda gives it)
 pick ShadowScope kompoz_foundation prelude::ShadowScope
+# (stage 21: a Windows shell shortcut, kompoz-file-links'; Material's icon is named by its theme,
+# `Icons.Filled.Shortcut`)
+pick Shortcut kompoz_file_links Shortcut
 pick Surface kompoz_material3 Surface
 # (Compose's `androidx.compose.ui.text.TextGranularity`; the UI's is its platform text layout's)
 pick TextGranularity kompoz_text TextGranularity

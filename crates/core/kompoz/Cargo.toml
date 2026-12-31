@@ -30,6 +30,7 @@ full = [
     "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes", "open-with",
     "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-color-scheme", "pip",
     "gles", "audio", "datastore", "datastore-serde", "json-serde", "mime", "mime-shared-mime-info", "share",
+    "recent-files", "file-permissions", "file-links",
     "file-icons", "textviewer", "pdf", "hyphenation-patterns", "broadcast", "audio-tags", "audio-spectrum", "json",
     "http", "updater", "archive", "archive-zip", "archive-tar", "archive-gz", "archive-xz", "archive-zst",
     "archive-write",
@@ -154,6 +155,12 @@ storage-volumes = ["dep:kompoz-storage-volumes"]
 open-with = ["dep:kompoz-open-with", "mime"]
 # (stage 21) Sharing: files and texts handed to the system's share sheet (Android, Windows, macOS)
 share = ["dep:kompoz-share", "mime"]
+# (stage 21) Recent files: a file noted in the system's recently used list, the list read, a file taken out, cleared
+recent-files = ["dep:kompoz-recent-files", "mime"]
+# (stage 21) Files' modes and owners: read and changed (chmod's clauses too), a folder's tree with its progress
+file-permissions = ["dep:kompoz-file-permissions"]
+# (stage 21) File links: symbolic links everywhere, Windows' junctions and .lnk shortcuts
+file-links = ["dep:kompoz-file-links"]
 # (stage 20) Android's broadcast receivers: an ordered broadcast answered from the app's state while it is on screen
 broadcast = ["dep:kompoz-broadcast"]
 authentication = ["dep:kompoz-authentication"]
@@ -322,6 +329,9 @@ kompoz-archive = { path = "../kompoz-archive", version = "0.6.0", optional = tru
 kompoz-storage-volumes = { path = "../../libs/kompoz-storage-volumes", version = "0.6.0", optional = true }
 kompoz-open-with = { path = "../../libs/kompoz-open-with", version = "0.6.0", optional = true }
 kompoz-share = { path = "../../libs/kompoz-share", version = "0.6.0", optional = true }
+kompoz-recent-files = { path = "../../libs/kompoz-recent-files", version = "0.6.0", optional = true }
+kompoz-file-permissions = { path = "../../libs/kompoz-file-permissions", version = "0.6.0", optional = true }
+kompoz-file-links = { path = "../../libs/kompoz-file-links", version = "0.6.0", optional = true }
 kompoz-broadcast = { path = "../../libs/kompoz-broadcast", version = "0.6.0", optional = true }
 kompoz-authentication = { path = "../../libs/kompoz-authentication", version = "0.6.0", optional = true }
 kompoz-haptics = { path = "../../libs/kompoz-haptics", version = "0.6.0", optional = true }

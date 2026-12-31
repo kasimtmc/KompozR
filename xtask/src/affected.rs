@@ -232,6 +232,10 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-crypto", &[Linux, Windows, Macos, Android]),
     ("kompoz-datastore", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-filekit", &[Linux, Windows, Macos, Android, Web]),
+    // (stage 21: Unix's symbolic links, Windows' links, junctions and shortcuts)
+    ("kompoz-file-links", &[Linux, Windows, Macos, Android]),
+    // (stage 21: Unix's modes and owners, Windows' attribute and security descriptor)
+    ("kompoz-file-permissions", &[Linux, Windows, Macos, Android]),
     ("kompoz-folder-watch", &[Linux, Windows, Macos, Android]),
     ("kompoz-gpu-gles", &[Linux, Android, Web]),
     ("kompoz-haptics", &[Linux, Macos, Android, Web]),
@@ -266,6 +270,8 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-open-with", &[Linux, Windows, Macos, Android]),
     ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
+    // (stage 21: the XBEL list's code everywhere, its backends Linux's, Windows', macOS's and Android's)
+    ("kompoz-recent-files", &[Linux, Windows, Macos, Android]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-scaling", &[Macos, Android, Web]),
     ("kompoz-secrets", &[Linux, Windows, Macos, Android, Web]),
@@ -376,6 +382,9 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-storage-volumes",
     "kompoz-open-with",
     "kompoz-share",
+    "kompoz-recent-files",
+    "kompoz-file-permissions",
+    "kompoz-file-links",
     "kompoz-broadcast",
     "kompoz-authentication",
     "kompoz-haptics",

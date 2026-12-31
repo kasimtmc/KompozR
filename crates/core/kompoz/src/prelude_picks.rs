@@ -86,6 +86,12 @@ pub use kompoz_media_engine::MediaPlaybackState;
 #[cfg(not(feature = "media"))]
 #[allow(deprecated)]
 pub use crate::__unavailable::MediaPlaybackState;
+#[cfg(feature = "file-permissions")]
+#[allow(deprecated)]
+pub use kompoz_file_permissions::ModeEdit;
+#[cfg(not(feature = "file-permissions"))]
+#[allow(deprecated)]
+pub use crate::__unavailable::ModeEdit;
 #[allow(deprecated)]
 pub use kompoz_navigationevent::NavigationBackHandler;
 #[allow(deprecated)]
@@ -126,6 +132,12 @@ pub use kompoz_material3_adaptive::prelude::SemanticsProperties;
 pub use crate::__unavailable::SemanticsProperties;
 #[allow(deprecated)]
 pub use kompoz_foundation::prelude::ShadowScope;
+#[cfg(feature = "file-links")]
+#[allow(deprecated)]
+pub use kompoz_file_links::Shortcut;
+#[cfg(not(feature = "file-links"))]
+#[allow(deprecated)]
+pub use crate::__unavailable::Shortcut;
 #[cfg(feature = "material3")]
 #[allow(deprecated)]
 pub use kompoz_material3::Surface;

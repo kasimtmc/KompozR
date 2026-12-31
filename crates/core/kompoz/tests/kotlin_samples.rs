@@ -108,6 +108,16 @@ mod datatable {
     kompoz_file!("../../libs/kompoz-datatable/samples/data_table.kr");
 }
 
+mod file_links {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-file-links/samples/file_links.kr");
+}
+
+mod file_permissions {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-file-permissions/samples/file_permissions.kr");
+}
+
 mod filekit {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-filekit/samples/file_operations.kr");
@@ -264,6 +274,11 @@ mod qr {
 mod ratingbar {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-ratingbar/samples/rating_bar.kr");
+}
+
+mod recent_files {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-recent-files/samples/recent_files.kr");
 }
 
 mod reorderable {

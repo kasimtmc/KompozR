@@ -72,6 +72,9 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`open-with`](#open-with) | 0.6.0 | `kompoz-open-with` | `kompoz::open_with` | `dev.kompozr.open.with` | `mime` |
 | [`share`](#share) | 0.6.0 | `kompoz-share` | `kompoz::share` | `dev.kompozr.share` | `mime` |
+| [`recent-files`](#recent-files) | 0.6.0 | `kompoz-recent-files` | `kompoz::recent_files` | `dev.kompozr.recent.files` | `mime` |
+| [`file-permissions`](#file-permissions) | 0.6.0 | `kompoz-file-permissions` | `kompoz::file_permissions` | `dev.kompozr.file.permissions` |  |
+| [`file-links`](#file-links) | 0.6.0 | `kompoz-file-links` | `kompoz::file_links` | `dev.kompozr.file.links` |  |
 | [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
 | [`authentication`](#authentication) | 0.6.0 | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | 0.6.0 | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
@@ -1135,6 +1138,38 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Counterpart:** none, KompozR's own
 - **In `kompoz::prelude`:** these names: `ShareError`, `ShareItem`, `is_share_available`, `share`, `share_files`, `share_text`
 - **Android:** Gradle module `:kompoz-share` (`android/`); namespace `dev.kompozr.share`; lowest SDK 29; compiled against SDK 36
+
+### `recent-files`
+
+- **Turns on:** `mime`
+
+#### kompoz-recent-files
+
+*KompozR's recent files: a file noted in the system's list of recently used files, the list read (the latest first), a file taken out and the list cleared, with a query of what this platform can do, a KompozR library installing its own backends: freedesktop.org's recently-used.xbel on Linux (GTK's and KDE's, written as GLib does under a lock), SHAddToRecentDocs and the Recent folder on Windows, NSDocumentController's app list on macOS, the app's own list on Android*
+
+- Rust `kompoz::recent_files` · Kotlin `dev.kompozr.recent.files`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `RecentApplication`, `RecentFile`, `RecentFileOptions`, `RecentFilesError`, `RecentFilesFeature`, `add_recent_file`, `add_recent_file_with`, `clear_recent_files`, `is_recent_files_available`, `recent_files`, `recently_used_xbel_path`, `remove_recent_file`
+
+### `file-permissions`
+
+#### kompoz-file-permissions
+
+*KompozR's file permissions and owners: mode bits read and changed (octal or chmod's symbolic u+x,go-w), a folder's whole tree changed with its progress and a cancel, the owner and group read (their names too) and changed by id or by name, with a query of what this platform can do: Unix's modes and owners on Linux and macOS, the app's own storage on Android, the read-only attribute and the security descriptor's owner on Windows*
+
+- Rust `kompoz::file_permissions` · Kotlin `dev.kompozr.file.permissions`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `Account`, `ChangeFailure`, `ChangeProgress`, `ChangeReport`, `FileOwner`, `FilePermissions`, `ModeEdit`, `PermissionChange`, `PermissionsError`, `PermissionsFeature`, `change_permissions`, `group_id`, `group_name`, `is_permissions_available`, `mode_to_string`, `owner_of`, `permissions_of`, `set_mode`, `set_owner`, `set_read_only`, `user_id`, `user_name`
+
+### `file-links`
+
+#### kompoz-file-links
+
+*KompozR's file links: symbolic links made and read on every platform (Windows' without administrator rights where Developer Mode allows it, a clear error where it doesn't), Windows' folder junctions, and Windows' .lnk shortcuts made and read (target, arguments, working folder, icon, description), with a query of what this platform can make*
+
+- Rust `kompoz::file_links` · Kotlin `dev.kompozr.file.links`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `LinkError`, `LinkFeature`, `LinkKind`, `Shortcut`, `ShortcutIcon`, `create_junction`, `create_shortcut`, `create_symbolic_link`, `is_link_available`, `link_kind`, `read_link`, `read_shortcut`
 
 ### `broadcast`
 
