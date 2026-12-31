@@ -758,6 +758,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-apk"
+version = "0.6.0"
+dependencies = [
+ "kompoz-package-installer",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+]
+
+[[package]]
 name = "kompoz-archive"
 version = "0.6.0"
 dependencies = [
@@ -915,6 +924,14 @@ dependencies = [
  "kompoz-test",
  "kompoz-test-runner",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-content-picker"
+version = "0.6.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
 ]
 
 [[package]]
@@ -1774,6 +1791,14 @@ name = "kompoz-opus"
 version = "0.6.0"
 
 [[package]]
+name = "kompoz-package-installer"
+version = "0.6.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+]
+
+[[package]]
 name = "kompoz-pdf"
 version = "0.6.0"
 dependencies = [
@@ -2275,6 +2300,7 @@ dependencies = [
  "kompoz-json",
  "kompoz-macros",
  "kompoz-material3",
+ "kompoz-package-installer",
  "kompoz-platform-sys",
  "kompoz-resources",
  "kompoz-runtime",

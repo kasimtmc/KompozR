@@ -1,18 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- KompozR's app updater (KompozUpdater), merged into the app's manifest only when the app has the updater: the
-     permission to install packages (the user allows it as "install unknown apps": the updater opens that page), on
-     Android 12+ the one to update the app without the system's confirmation where it is its own installer of record
-     (a normal permission: without it the session's USER_ACTION_NOT_REQUIRED is ignored and the user confirms each
-     update), and the receiver of PackageInstaller's statuses (an explicit broadcast from the system: not exported). A store
-     flavor builds without the `updater` feature, so carries neither (Google Play restricts REQUEST_INSTALL_PACKAGES). -->
+<!-- KompozR's app updater (KompozUpdater), merged into the app's manifest only when the app has the updater: on
+     Android 12+ the permission to update the app without the system's confirmation where it is its own installer of
+     record (a normal permission: without it the session's USER_ACTION_NOT_REQUIRED is ignored and the user confirms
+     each update). The permission to install packages and the receiver of the session's statuses are the package
+     installer's (:kompoz-package-installer, which the updater brings). A store flavor builds without the `updater`
+     feature, so carries none of them (Google Play restricts REQUEST_INSTALL_PACKAGES). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-
-    <application>
-        <receiver
-            android:name="dev.kompozr.updater.KompozUpdater$Receiver"
-            android:exported="false" />
-    </application>
 </manifest>
