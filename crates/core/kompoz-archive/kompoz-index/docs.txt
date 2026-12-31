@@ -51,7 +51,6 @@ doc	xz		compress	`data` as one xz stream at `preset` (0 to 9).
 doc	zstd::encode		compress	`data` as one zstd frame at `level` (1 to 9), its size in its header.
 doc	ops		conflict	What to do with a name taken.
 doc	archive	Archive	copy_file	The file at `path` written to `out` as it is read; how many bytes it was.
-doc	testdata		corpus	Words and numbers, `n` bytes of them: text that compresses well.
 doc			crc32	The CRC-32 of `data` (ISO 3309, as zip, gzip and PNG use it).
 doc	create		create	`sources` (files, folders, links: each with all it holds, under its own name) made into the archive `target`, of `format` (`Format.canCreate`; a single `.gz`, `.xz` or `.zst` of one file), `observer` told and asked throughout. `Report.placed` is the archive's path (a free one where `target` was taken).
 doc	ops	Progress	current	The entry it is at: its path in the archive (unpacking) or on disk (making one).
@@ -87,7 +86,6 @@ doc	archive	ExtractOptions	full_paths	Each selected entry under its own name in 
 doc	write		gzip	`data` gzipped (one member, no name), its time `sourceDateEpoch`.
 param	data	gzipped (one member, no name), its time `sourceDateEpoch`
 doc	write		gzip_at	`data` gzipped (one member, no name), its time `time` (0: none, as `gzip -n` writes a file in a package).
-doc	testdata		input	The input named `name` (the fixtures' file names' first part).
 doc	gzip	GzDecoder	into_inner	The stream it reads.
 doc	tar	TarStream	into_inner	The stream it reads.
 doc	zstd::decode	ZstdDecoder	into_inner	The stream it reads.
@@ -104,8 +102,6 @@ doc		Entry	mode	Its Unix permission bits (`0o755` for a program): the archive's,
 doc		Entry	mtime	When it was last modified, in seconds since 1970 (UTC; a zip without an extended or NTFS timestamp keeps a local time without its zone, read as UTC).
 doc	zip	ZipReader	names	The names (as the archive has them: a folder's ends in `/`) of its entries under `prefix` ending in `suffix`, sorted.
 doc	tar	TarStream	next_entry	The next entry (what is left of the one before skipped), its path checked; `null` at the archive's end.
-doc	testdata		noise	`n` bytes that don't compress.
-param	n	bytes that don't compress
 doc	archive	Archive	open	The archive at `path`, of any format this build reads (by its first bytes), with the default `Limits`.
 doc	tar	TarReader	open	The tar in the file at `path`, compressed (gzip, xz, Zstandard: told by its first bytes, each with its feature on) or not; a compressed one decompressed to `limit` bytes at most.
 doc	zip	ZipReader	open	The zip in the file at `path`, read from it as its entries are asked for.
@@ -119,15 +115,12 @@ doc	tar	TarStream	position	How far into the archive it has read.
 doc	ops		progress	How far it is: after each entry, and as a file's bytes are read or written.
 doc	archive	Archive	read_file	The file at `path`'s bytes (at most the limits' size).
 doc	zip	ZipReader	reader	The entry at `index` of `ZipReader.entries` as a stream: inflated as it is read, checked against its size and CRC-32 at its end (an error of kind `InvalidData` holding the `Error`: `fromIo`).
-doc	testdata		run	`input` through `tool args` (its standard input and output).
-param	input	through `tool args` (its standard input and output)
 doc		Entry	size	Its data's length (a file's; a link's and a folder's 0).
 doc	archive	Archive	size_of	The bytes the entry at `path` unpacks to: a file's size, a folder's files' under it (all of them, "").
 doc	write		source_date_epoch	The time the entries carry: `SOURCE_DATE_EPOCH` (seconds) where it is set, else now.
 doc	write		tar	The entries as a tar archive (uncompressed), their time `sourceDateEpoch`.
 doc	write		tar_at	The entries as a tar archive (uncompressed), their time `time` (seconds since 1970).
 doc	zip	ZipReader	text	The entry `name`'s (its name in the archive, or its path) text (UTF-8).
-doc	testdata		tool	The system's `tool` where it is installed (the tests that need it say so and pass otherwise).
 doc	zstd::decode	ZstdDecoder	window_limit	The largest window a frame may ask for (what decoding it holds in memory).
 doc	archive	ExtractOptions	with_full_paths	These options with `ExtractOptions.fullPaths` set.
 doc	create	CreateOptions	with_level	These options with `CreateOptions.level` set.

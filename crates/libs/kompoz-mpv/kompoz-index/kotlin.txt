@@ -43,8 +43,6 @@ item	PropertyChange	PropertyChange	Variant	client	MpvEventKind		None	MpvEventKin
 item	QueueOverflow	QueueOverflow	Variant	client	MpvEventKind		None	MpvEventKind	
 item	Quit	Quit	Variant	client	MpvEndFileReason		None	MpvEndFileReason	
 item	Redirect	Redirect	Variant	client	MpvEndFileReason		None	MpvEndFileReason	
-item	SHIPPED_FOLDER	SHIPPED_FOLDER	Value	ffi			None	&str	
-item	SHIPPED_LIST	SHIPPED_LIST	Value	ffi			None	&str	
 item	Seek	Seek	Variant	client	MpvEventKind		None	MpvEventKind	
 item	Shutdown	Shutdown	Variant	client	MpvEventKind		None	MpvEventKind	
 item	StartFile	StartFile	Variant	client	MpvEventKind		None	MpvEventKind	
@@ -189,7 +187,6 @@ copy	MpvEndFileReason
 copy	MpvEventKind
 copy	MpvSurfaceType
 package	DEFAULT_OPTIONS
-package	Library
 package	Mpv
 package	MpvEndFileReason
 package	MpvError
@@ -199,8 +196,6 @@ package	MpvNode
 package	MpvPlayer
 package	MpvPlayerState
 package	MpvSurfaceType
-package	SHIPPED_FOLDER
-package	SHIPPED_LIST
 package	append
 package	asBoolean
 package	asDouble

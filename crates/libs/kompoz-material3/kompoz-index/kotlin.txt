@@ -77,7 +77,6 @@ param	search_bar_colors	searchBarColors	SearchBarColors	none		0
 param	app_bar_container_color	appBarContainerColor	Color	none		0
 param	app_bar_navigation_icon_color	appBarNavigationIconColor	Color	none		0
 param	app_bar_action_icon_color	appBarActionIconColor	Color	none		0
-item	AppbarContent	AppbarContent	Method	app_bar_dsl::sealed		AppBarItem	Ref	()	
 item	AssistChip	AssistChip	Function	chip			None	()	KOMPOZABLE|NAMED
 param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
 param	label	label	impl Fn() + 'static	none		0	Fn	0	()		0	0
@@ -2146,8 +2145,6 @@ item	MediumTrailingButtonIconSize	MediumTrailingButtonIconSize	Constant	split_bu
 item	MenuAnchorPosition.Custom	Custom	Function	menu	MenuAnchorPosition		None	MenuAnchorPosition	
 param	x_candidates	xCandidates	impl Fn(&MenuPositionScope) -> Vec<i32> + 'static	none		0	Fn	1	&MenuPositionScope	Vec<i32>	MenuPositionScope	0	0
 param	y_candidates	yCandidates	impl Fn(&MenuPositionScope) -> Vec<i32> + 'static	none		0	Fn	1	&MenuPositionScope	Vec<i32>	MenuPositionScope	0	0
-item	MenuContent	MenuContent	Method	app_bar_dsl::sealed		AppBarItem	Ref	()	
-param	state	state	AppBarMenuState	none		0
 item	MenuGroupShapes	MenuGroupShapes	Function	menu			None	MenuGroupShapes	
 param	shape	shape	Arc<dyn Shape>	none		0
 param	inactive_shape	inactiveShape	Arc<dyn Shape>	none		0
@@ -4120,13 +4117,10 @@ item	activeContentColor	active_content_color	Property	segmented_button	Segmented
 item	activeRange	active_range	Method	slider::state	SliderPositions		Ref	RangeInclusive<f32>	
 item	activeTickColor	active_tick_color	Property	slider::defaults	SliderColors		Ref	Color	
 item	activeTrackColor	active_track_color	Property	slider::defaults	SliderColors		Ref	Color	
-item	addItem	add_item	Method	app_bar_dsl::sealed		Sealed	Ref	()	
-param	item	item	Rc<dyn AppBarItem>	none		0
 item	align	align	Method	button_group	ButtonGroupScope		Ref	Modifier	NAMED
 param	modifier	modifier	Modifier	none		0
 param	alignment	alignment	VerticalAlignment	none		0
 item	anchorBounds	anchor_bounds	Property	menu	MenuPositionScope		Ref	IntRect	
-item	anchorBoundsGetter	anchor_bounds_getter	Method	tooltip::sealed		Sealed	Ref	Rc<dyn Fn() -> Option<LayoutCoordinates>>	
 item	animateFloatingActionButton	animate_floating_action_button	Method	floating_action_button	Modifier	FloatingActionButtonModifiers	Value	Modifier	NAMED
 param	visible	visible	bool	none		0
 param	alignment	alignment	Alignment	none		0
@@ -7489,7 +7483,6 @@ deref	ChildSemanticsNode	SemanticsModifierNode
 deref	ChildSemanticsNodeElement	ModifierNodeElement
 deref	CircularWavyProgressElement	ModifierNodeElement
 deref	CircularWavyProgressNode	ModifierNode
-deref	ClickableAppBarItem	AppBarItem
 deref	ClipShape	Shape
 deref	ClockDialModifier	ModifierNodeElement
 deref	ClockDialNode	LayoutAwareModifierNode
@@ -7498,7 +7491,6 @@ deref	ClockFaceSizeModifier	LayoutModifierNode
 deref	ClockFaceSizeModifier	ModifierNode
 deref	ClockFaceSizeModifier	ModifierNodeElement
 deref	ConsumeSwipeWithinBottomSheetBoundsNestedScrollConnection	NestedScrollConnection
-deref	CustomAppBarItem	AppBarItem
 deref	DateInputTransformation	TransformInput
 deref	DatePickerFormatter	KtClassOf
 deref	DatePickerFormatterImpl	DatePickerFormatter
@@ -7642,7 +7634,6 @@ deref	TimeInputTransformation	TransformInput
 deref	TimePickerState	KtClassOf
 deref	TimePickerStateExt	TimePickerState
 deref	TimePickerStateImpl	TimePickerState
-deref	ToggleableAppBarItem	AppBarItem
 deref	TooltipCaretShape	Shape
 deref	TooltipPositionProviderImpl	PopupPositionProvider
 deref	TooltipScopeImpl	TooltipScope
@@ -7811,7 +7802,6 @@ package	AnyTypeAnimationSpec
 package	AnyTypeSpec
 package	AppBarColumn
 package	AppBarColumnScope
-package	AppBarItem
 package	AppBarMenuState
 package	AppBarOverflowIndicator
 package	AppBarRow
@@ -7819,7 +7809,6 @@ package	AppBarRowScope
 package	AppBarScope
 package	AppBarWithSearch
 package	AppBarWithSearchColors
-package	AppbarContent
 package	AssistChip
 package	AssistChipDefaults
 package	AssistChipWithChipBorder
@@ -8019,7 +8008,6 @@ package	MediumFlexibleTopAppBar
 package	MediumFloatingActionButton
 package	MediumTopAppBar
 package	MenuAnchorPosition
-package	MenuContent
 package	MenuDefaults
 package	MenuGroupShapes
 package	MenuItemColors
@@ -8102,7 +8090,6 @@ package	ScrollFieldColors
 package	ScrollFieldDefaults
 package	ScrollFieldState
 package	ScrollableTabRow
-package	Sealed
 package	SearchBar
 package	SearchBarColors
 package	SearchBarDefaults
@@ -8246,9 +8233,7 @@ package	WindowSizeClass
 package	WindowWidthSizeClass
 package	actionLabel
 package	activeRange
-package	addItem
 package	align
-package	anchorBoundsGetter
 package	animateFloatingActionButton
 package	animateFloatingActionButtonWith
 package	animateIcon

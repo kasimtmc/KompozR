@@ -1708,7 +1708,6 @@ package	PlaceholderSize
 package	PlatformFlingScrollFriction
 package	RepeatMode
 package	RepeatableSpec
-package	Sealed
 package	SeekableTransitionState
 package	SeekingAnimationState
 package	SharedContentConfig

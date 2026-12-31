@@ -27,10 +27,6 @@ item	Bottom	Bottom	Variant	layout::drag_to_resize_state	DockedEdge		None	DockedE
 item	COMPACT	COMPACT	Constant	window_core	WindowHeightSizeClass		None	WindowHeightSizeClass	REACHABLE
 item	COMPACT	COMPACT	Constant	window_core	WindowWidthSizeClass		None	WindowWidthSizeClass	REACHABLE
 item	Color	Color	Constant	layout::levitated_pane_scrim	LevitatedPaneScrimDefaults		None	Color	
-item	Compact	Compact	Value	layout::pane_scaffold_directive::height_size_classes			None	Dp	
-item	Compact	Compact	Value	layout::pane_scaffold_directive::width_size_classes			None	Dp	
-item	Compact	Compact	Value	window_adaptive_info::dp_height_size_classes			None	Dp	
-item	Compact	Compact	Value	window_adaptive_info::dp_width_size_classes			None	Dp	
 item	Default	Default	Variant	layout::pane_expansion_state	PaneExpansionStateKey		None	PaneExpansionStateKey	
 item	Default	Default	Function	layout::pane_scaffold_directive	PaneScaffoldDirective		None	PaneScaffoldDirective	NAMED
 item	DelayedAnimationSpec	DelayedAnimationSpec	Function	layout::pane_motion	PaneMotionDefaults		None	Arc<dyn FiniteAnimationSpec<IntRect>>	
@@ -56,14 +52,8 @@ item	ExitWithShrink	ExitWithShrink	Constant	layout::pane_motion	PaneMotion		None
 item	Exiting	Exiting	Constant	layout::pane_motion	PaneMotionType		None	PaneMotionType	
 item	ExitingModal	ExitingModal	Constant	layout::pane_motion	PaneMotionType		None	PaneMotionType	
 item	Expanded	Expanded	Variant	layout::pane_adapted_value	PaneAdaptedValue		None	PaneAdaptedValue	
-item	Expanded	Expanded	Value	layout::pane_scaffold_directive::height_size_classes			None	Dp	
-item	Expanded	Expanded	Value	layout::pane_scaffold_directive::width_size_classes			None	Dp	
-item	Expanded	Expanded	Value	window_adaptive_info::dp_height_size_classes			None	Dp	
-item	Expanded	Expanded	Value	window_adaptive_info::dp_width_size_classes			None	Dp	
 item	Extra	Extra	Constant	layout::list_detail_pane_scaffold	ListDetailPaneScaffoldRole		None	ThreePaneScaffoldRole	
 item	Extra	Extra	Constant	layout::list_detail_pane_scaffold	SupportingPaneScaffoldRole		None	ThreePaneScaffoldRole	
-item	ExtraLarge	ExtraLarge	Value	layout::pane_scaffold_directive::width_size_classes			None	Dp	
-item	ExtraLarge	ExtraLarge	Value	window_adaptive_info::dp_width_size_classes			None	Dp	
 item	FromEnd	FromEnd	Constant	layout::pane_expansion_state	PaneExpansionAnchorOffsetDirection		None	PaneExpansionAnchorOffsetDirection	
 item	FromStart	FromStart	Constant	layout::pane_expansion_state	PaneExpansionAnchorOffsetDirection		None	PaneExpansionAnchorOffsetDirection	
 item	HEIGHT_DP_EXPANDED_LOWER_BOUND	HEIGHT_DP_EXPANDED_LOWER_BOUND	Constant	window_core	WindowSizeClass		None	i32	REACHABLE
@@ -77,8 +67,6 @@ param	is_flat	isFlat	bool	none		0
 param	is_vertical	isVertical	bool	none		0
 param	is_separating	isSeparating	bool	none		0
 param	is_occluding	isOccluding	bool	none		0
-item	Large	Large	Value	layout::pane_scaffold_directive::width_size_classes			None	Dp	
-item	Large	Large	Value	window_adaptive_info::dp_width_size_classes			None	Dp	
 item	Levitate	Levitate	Variant	layout::pane_adapted_value	AdaptStrategy		None	AdaptStrategy	
 param	alignment	alignment	Alignment	none		0
 param	scrim	scrim	PaneScrim	none		0
@@ -113,10 +101,6 @@ param	pane_expansion_state	paneExpansionState	Option<PaneExpansionState>	rust	No
 item	MEDIUM	MEDIUM	Constant	window_core	WindowHeightSizeClass		None	WindowHeightSizeClass	REACHABLE
 item	MEDIUM	MEDIUM	Constant	window_core	WindowWidthSizeClass		None	WindowWidthSizeClass	REACHABLE
 item	Main	Main	Constant	layout::list_detail_pane_scaffold	SupportingPaneScaffoldRole		None	ThreePaneScaffoldRole	
-item	Medium	Medium	Value	layout::pane_scaffold_directive::height_size_classes			None	Dp	
-item	Medium	Medium	Value	layout::pane_scaffold_directive::width_size_classes			None	Dp	
-item	Medium	Medium	Value	window_adaptive_info::dp_height_size_classes			None	Dp	
-item	Medium	Medium	Value	window_adaptive_info::dp_width_size_classes			None	Dp	
 item	MutableThreePaneScaffoldState	MutableThreePaneScaffoldState	Function	layout::three_pane_scaffold_state			None	MutableThreePaneScaffoldState	
 param	initial_scaffold_value	initialScaffoldValue	ThreePaneScaffoldValue	none		0
 item	NavigableListDetailPaneScaffold	NavigableListDetailPaneScaffold	Function	navigation::navigable_scaffolds			None	()	KOMPOZABLE|NAMED
@@ -648,22 +632,17 @@ package	AdaptStrategy
 package	AnimatedPane
 package	AnimatedPaneScope
 package	BackNavigationBehavior
-package	Compact
 package	DockedEdge
 package	DragToResizeState
 package	DynPaneScaffoldRole
 package	DynThreePaneScaffoldNavigator
-package	Expanded
-package	ExtraLarge
 package	HingeInfo
 package	HingePolicy
-package	Large
 package	LevitatedPaneScrim
 package	LevitatedPaneScrimDefaults
 package	ListDetailPaneScaffold
 package	ListDetailPaneScaffoldDefaults
 package	ListDetailPaneScaffoldRole
-package	Medium
 package	MutableThreePaneScaffoldState
 package	NavigableListDetailPaneScaffold
 package	NavigableSupportingPaneScaffold
@@ -702,7 +681,6 @@ package	ThreePanePane
 package	ThreePaneScaffoldAdaptStrategies
 package	ThreePaneScaffoldDestinationItem
 package	ThreePaneScaffoldHorizontalOrder
-package	ThreePaneScaffoldMotionDataProvider
 package	ThreePaneScaffoldNavigator
 package	ThreePaneScaffoldPaneScope
 package	ThreePaneScaffoldPredictiveBackHandler

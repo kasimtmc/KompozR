@@ -277,11 +277,8 @@ package	forwardInfo
 package	forwardProgressed
 package	forwardStarted
 package	history
-package	info
 package	is
-package	isBackEnabled
 package	isEnabled
-package	isForwardEnabled
 package	isIdle
 package	isInProgress
 package	latestEvent
@@ -304,10 +301,6 @@ package	onRemoved
 package	provides
 package	rememberNavigationEventDispatcherOwner
 package	rememberNavigationEventState
-package	remove
 package	removeInput
-package	setInfo
-package	setIsBackEnabled
 package	setIsEnabled
-package	setIsForwardEnabled
 package	transitionState

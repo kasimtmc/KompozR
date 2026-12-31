@@ -137,8 +137,6 @@ pick Contrast kompoz_media_effect Contrast
 # Ktor's `io.ktor.http.Cookie`, kompoz-http's, by its import, `import io.ktor.http.*`)
 pick Cookie kompoz_webview Cookie
 pick DecorationBox kompoz_foundation prelude::DecorationBox
-# (Media3's `androidx.media3.common.Effect`; haptics' is its Android vibration effect's, a private module's)
-pick Effect kompoz_media_effect Effect
 # (stage 21: the coroutines' failure, the core's, as the prelude had it; an archive operation's,
 # kompoz-archive's `ops::Failure`, by `import dev.kompozr.archive.ops.Failure`)
 pick Failure kompoz_coroutines Failure
@@ -156,11 +154,6 @@ pick Interaction kompoz_foundation prelude::Interaction
 pick Interval kompoz_graphics Interval
 pick Job kompoz_coroutines Job
 pick Key kompoz_ui input::Key
-# (Compose's `androidx.compose.ui.layout.Layout`; the media engine's is its MPEG-TS reader's, a private module's)
-pick Layout kompoz_ui Layout
-# (no Kotlin name, Rust's boxed future: foundation's, generic over its lifetime, as the prelude had it;
-# lifecycle's is foundation's `LocalFuture<'static, T>`)
-pick LocalFuture kompoz_foundation prelude::LocalFuture
 # (Media3's `androidx.media3.common.MediaItem` as Nucleus's player takes it, the player's prelude's; the
 # transformer's by `import dev.kompozr.media.transformer.MediaItem`)
 pick MediaItem kompoz_media_engine MediaItem
@@ -200,13 +193,9 @@ pick Window kompoz_ui window::Window
 
 # none <name>
 # (a name several crates' packages have that no crate's prelude has as an item: a method's or a variant's —
-# `MenuScope::Item`, `MenuItemKind::Item` —, a private module's sealed trait)
+# `MenuScope::Item`, `MenuItemKind::Item` —; a private module's item nothing re-exports isn't a package's name)
 none Insets
 none Item
-# (the notifications' icon size limit and the secrets' Windows credential limit, both private modules': no
-# Compose name, neither reachable)
-none MAX_SIZE
-none Sealed
 
 # only <name> <crate>
 # (a name several crates' packages have that only this crate's prelude has as a Rust item of that name: the others'
@@ -227,9 +216,6 @@ only WindowWidthSizeClass kompoz_material3_adaptive
 # demuxer's containers, by `import dev.kompozr.media.engine.streaming.Container` and
 # `import dev.kompozr.media.engine.software_video.demux.Container`)
 by-import Container
-# (Compose Multiplatform resources' XML element, internal there; the media engine's Matroska element is a private
-# module's: bare, the resources')
-by-import Element
 # (Coil's `AsyncImagePainter.Input`, a nested name; the media engine's probe input is a private module's: bare,
 # Coil's)
 by-import Input
@@ -244,9 +230,6 @@ by-import HttpResponse
 by-import PcmFormat
 by-import SoundDecoder
 by-import VideoDecoder
-# (stage 21: what an entry of the kompoz tool's packages is, kompoz-archive's `write::Kind`; the media engine's is a
-# private module's; Compose has neither: by `import dev.kompozr.archive.write.Kind`)
-by-import Kind
 # (`WallpaperColors` needs no line: Android's `android.app.WallpaperColors`, graphics'
 # `material_color::wallpaper::WallpaperColors`, is the one item of that name, written bare as on Android; the
 # wallpaper-color-scheme library's Linux watch is `linux::WallpaperColorScheme`, stage 20)

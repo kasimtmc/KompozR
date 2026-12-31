@@ -108,8 +108,8 @@ pub struct Table {
     /// Material's icon themes (`icon-theme`).
     pub icon_themes: Vec<IconTheme>,
     pub picks: Vec<Pick>,
-    /// The names the packages' catalogs have that no crate's prelude has as an item (a method's, a variant's, a
-    /// private module's): never the prelude's (`none`).
+    /// The names the packages' catalogs have that no crate's prelude has as an item (a method's, a variant's):
+    /// never the prelude's (`none`).
     pub nones: Vec<String>,
     pub onlys: Vec<Only>,
     /// The names several crates' packages have that the prelude has none of and that have no Compose default

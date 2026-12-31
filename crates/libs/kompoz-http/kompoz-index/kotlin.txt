@@ -528,8 +528,6 @@ field	domain	domain	plugins::cookies::cookie	Cookie	Option<String>
 item	empty	empty	Function	channel	ByteReadChannel		None	ByteReadChannel	
 item	empty	empty	Function	headers	Headers		None	Headers	
 item	empty	empty	Function	headers	Parameters		None	Parameters	
-item	encode	encode	Function	base64			None	String	
-param	bytes	bytes	&[u8]	none		0
 item	encodeCookieValue	encode_cookie_value	Function	plugins::cookies::cookie			None	String	
 param	value	value	&str	none		0
 param	encoding	encoding	CookieEncoding	none		0
@@ -1503,7 +1501,6 @@ package	ByteReadChannel
 package	ByteWriter
 package	CancelToken
 package	ClientSSESession
-package	CloseHook
 package	CloseReason
 package	CloseReasonCell
 package	ConstantCookiesStorage
@@ -1528,7 +1525,6 @@ package	EngineCapabilities
 package	EngineWebSocket
 package	FETCH_CREDENTIALS
 package	FRAME_CHANNEL_CAPACITY
-package	FailureHook
 package	FormBuilder
 package	FormDataContent
 package	FormValue
@@ -1598,16 +1594,10 @@ package	ProgressListener
 package	RETRY
 package	ReadOpener
 package	RefreshTokensParams
-package	RequestBodyHook
 package	RequestCredentials
-package	RequestDataHook
-package	RequestHook
 package	RequestPhase
-package	ResponseBodyHook
-package	ResponseHook
 package	SSE
 package	SSEConfig
-package	SendHook
 package	Sender
 package	ServerSentEvent
 package	SimpleLogger
@@ -1710,7 +1700,6 @@ package	description
 package	deserialize
 package	digest
 package	discard
-package	encode
 package	encodeCookieValue
 package	encodeJson
 package	encodeUrlParameter

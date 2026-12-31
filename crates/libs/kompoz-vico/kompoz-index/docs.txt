@@ -565,7 +565,6 @@ type	common::legend	LegendItem	A legend's item (Vico's `LegendItem`): an icon an
 type	common::legend	VerticalLegend	Its items one under another (Vico's `VerticalLegend`).
 type	common::marker_shape	MarkerCornerBasedShape	`base` with a tick `tickSize` long on one side (Vico's `MarkerCornerBasedShape`): a `DefaultCartesianMarker`'s label in a shape component of it points at the values, the tick at `tickX` from its middle, on the side `tickPosition` says (the marker sets both as it draws).
 type	common::marker_shape	MarkerTickPosition	Which side of the shape its tick is on (Vico's `MarkerCornerBasedShape.MarkerTickPosition`).
-type	common::same_value	SameValue	How the values of Vico's interfaces compare: the built-in ones by type and value (Kotlin's data classes), an app's own only with themselves. (No name outside the crate: the interfaces' hidden members only.)
 type	common::text_component	MinWidth	The least width of a `TextComponent` (Vico's `TextComponent.MinWidth`): `TextComponent.MinWidth.fixed`, as wide as a text (`TextComponent.MinWidth.text`), or an app's own.
 type	common::text_component	TextComponent	Text drawn beside a point (Vico's `TextComponent`): its style, lines, overflow, margins, padding and background.
 type	common::theme	CandlestickCartesianLayerColors	The colors of a candlestick layer's candles (Vico's `VicoTheme.CandlestickCartesianLayerColors`).

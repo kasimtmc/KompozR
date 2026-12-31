@@ -51,9 +51,6 @@ doc	viewmodel::handle		VIEW_MODEL_STORE_OWNER_KEY	The `ViewModelStoreOwner` of t
 doc	viewmodel	ViewModelImpl	new	Kotlin's `ViewModel()`.
 doc	viewmodel::provider	ViewModelInitializer	new	`initializer` makes the `clazz`es (Compose's `ViewModelInitializer(clazz, initializer)`).
 doc	viewmodel::store	ViewModelStore	new	An empty store (Compose's `ViewModelStore()`).
-doc	viewmodel::store_provider		ViewModelStoreOwner	An owner of `viewModelStore` (Compose's `ViewModelStoreOwner(viewModelStore, defaultArgs, defaultCreationExtras, defaultFactory)`): its ViewModels made by `defaultFactory`, given `defaultCreationExtras` with `defaultArgs` and the owner (by default: no arguments, no extras, a `SavedStateViewModelFactory`). Named as the trait, its builder is the trait object's (`#[named(dyn)]`).
-default	defaultArgs	savedState()
-default	defaultFactory	SavedStateViewModelFactory()
 doc	viewmodel::store_provider		ViewModelStoreOwner_of	An owner of `viewModelStore` saving its ViewModels' handles with `savedStateRegistryOwner`'s state (Compose's `ViewModelStoreOwner(viewModelStore, savedStateRegistryOwner, …)`).
 default	defaultArgs	savedState()
 default	defaultFactory	SavedStateViewModelFactory()
@@ -470,7 +467,6 @@ type	lifecycle	LifecycleObserver	An observer is told apart from another by its i
 type	lifecycle	LifecycleOwner	What has a `Lifecycle` (Compose's `LifecycleOwner`): the host's (the app's, following its window), a navigation entry's, `rememberLifecycleOwner`'s. Shared as `Rc<dyn LifecycleOwner>` (`LocalLifecycleOwner`), told apart by identity.
 type	lifecycle	LifecycleOwnerExtensions	What lifecycle-runtime adds to an owner (Compose's `LifecycleOwner` extensions): its lifecycle's scope, and the suspending calls of its lifecycle (`repeatOnLifecycle`, `withStarted`, …) on the owner.
 type	lifecycle	LifecycleState	A lifecycle's state (Compose's `Lifecycle.State`): the nodes of its graph, ordered — a state is "at least" those before it (`isAtLeast`, `>=`).
-type	lifecycle	LocalFuture	A future of the UI thread, boxed (what an owner's suspending calls give: a trait's own can't be named).
 type	picture_in_picture	ActivityInfo	An activity's screen orientations (Android's `android.content.pm.ActivityInfo`'s `SCREEN_ORIENTATION_*`): what `setRequestedOrientation` and kompoz-ui's `Modifier.screenOrientation` take; and its window's color modes (`COLOR_MODE_*`): what `Modifier.windowColorMode` takes.
 type	picture_in_picture	ActivityWindow	What an activity's window does for it (the host's, over its platform: Android's KompozActivity, a desktop's or the web's window). Set on the activity's base part (`ComponentActivityImpl.setWindow`).
 type	picture_in_picture	PictureInPictureModeChangedInfo	What a picture-in-picture listener is told (androidx.core's `androidx.core.app.PictureInPictureModeChangedInfo`).

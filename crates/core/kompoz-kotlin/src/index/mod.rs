@@ -280,7 +280,7 @@ pub fn gated_feature(name: &str) -> Option<&'static str> {
 
 /// (stage 20 K1) The features of the gated libraries whose types have a method or property `name`: where a text uses
 /// one of those libraries, a bare `name` may be its member on an implicit receiver (`install(HttpTimeout) { … }` in
-/// an `HttpClient { … }` block is kompoz-http's `HttpClientConfig.install`, not folder-watch's free `install`).
+/// an `HttpClient { … }` block is kompoz-http's `HttpClientConfig.install`, not another library's free `install`).
 pub fn gated_member_features(name: &str) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = lookup(name)
         .iter()

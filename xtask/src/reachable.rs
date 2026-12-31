@@ -8,7 +8,7 @@
 //! generated Rust finds it through the prelude: a type of a crate's Kotlin package that the prelude doesn't bring is
 //! "cannot find type" in rustc. `cargo xtask kotlin-index` checks that every type of the packages is reachable so.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -224,9 +224,274 @@ pub(crate) fn prelude_names(root: &Path, lib: &str) -> Result<BTreeSet<String>, 
     Ok(out)
 }
 
+// ---- What a crate exports: the items a path from outside it reaches ----
+
+/// A `use` leaf of a module: the path before it and, for a name, (the name it imports, the name it is imported as);
+/// none for a glob.
+struct UseLeaf {
+    public: bool,
+    prefix: Vec<String>,
+    name: Option<(String, String)>,
+}
+
+/// A module of a crate, as [`Exports`] reads it.
+#[derive(Default)]
+struct ModuleItems {
+    /// Whether it and every module on the way to it is public.
+    public: bool,
+    /// The items it defines (types, traits, functions, constants, statics), by name: whether one of them is `pub`.
+    defs: BTreeMap<String, bool>,
+    uses: Vec<UseLeaf>,
+    children: BTreeSet<String>,
+}
+
+/// (stage 21) What a crate's sources export: the items a path from outside the crate reaches — defined `pub` in a
+/// public module (every module on the way public), or re-exported by a public module's `pub use` (by name or by a
+/// glob, through any chain of `use`s within the crate). A `pub` item of a private module that nothing re-exports
+/// (kompoz-trash's `mod recycle_info;` and its `pub fn parse`, a test module's helpers) isn't the crate's API, and
+/// the Kotlin syntax mustn't name it. Read from the sources the Kotlin index reads; items behind any `#[cfg]` count.
+#[derive(Default)]
+pub(crate) struct Exports {
+    modules: BTreeMap<Vec<String>, ModuleItems>,
+}
+
+impl Exports {
+    /// A file module of the crate: its path (the root's empty), whether it is public all the way, its items (its
+    /// inline modules read too).
+    pub(crate) fn add_file(&mut self, module: &[String], public: bool, items: &[syn::Item]) {
+        if let Some((name, parent)) = module.split_last() {
+            self.modules.entry(parent.to_vec()).or_default().children.insert(name.clone());
+        }
+        self.add(module.to_vec(), public, items);
+    }
+
+    fn add(&mut self, module: Vec<String>, public: bool, items: &[syn::Item]) {
+        let is_pub = |v: &syn::Visibility| matches!(v, syn::Visibility::Public(_));
+        let mut inline = Vec::new();
+        let m = self.modules.entry(module.clone()).or_default();
+        m.public = public;
+        for item in items {
+            let def = match item {
+                syn::Item::Struct(i) => Some((&i.ident, &i.vis)),
+                syn::Item::Enum(i) => Some((&i.ident, &i.vis)),
+                syn::Item::Trait(i) => Some((&i.ident, &i.vis)),
+                syn::Item::Type(i) => Some((&i.ident, &i.vis)),
+                syn::Item::Union(i) => Some((&i.ident, &i.vis)),
+                syn::Item::Fn(i) => Some((&i.sig.ident, &i.vis)),
+                syn::Item::Const(i) => Some((&i.ident, &i.vis)),
+                syn::Item::Static(i) => Some((&i.ident, &i.vis)),
+                syn::Item::Use(u) => {
+                    let mut leaves = Vec::new();
+                    use_leaves(&u.tree, &mut Vec::new(), &mut leaves);
+                    for (prefix, name) in leaves {
+                        m.uses.push(UseLeaf { public: is_pub(&u.vis), prefix, name });
+                    }
+                    None
+                }
+                syn::Item::Mod(md) => {
+                    let name = unraw(&md.ident);
+                    m.children.insert(name.clone());
+                    // (a module is an item too: a `pub use` re-exports one, `pub use press::PressInteraction`)
+                    *m.defs.entry(name.clone()).or_default() |= is_pub(&md.vis);
+                    if let Some((_, inner)) = &md.content {
+                        inline.push((name, is_pub(&md.vis), inner));
+                    }
+                    None
+                }
+                _ => None,
+            };
+            if let Some((ident, vis)) = def {
+                *m.defs.entry(unraw(ident)).or_default() |= is_pub(vis);
+            }
+        }
+        for (name, is_pub, inner) in inline {
+            let mut path = module.clone();
+            path.push(name);
+            self.add(path, public && is_pub, inner);
+        }
+    }
+
+    /// The module a `use` path's module part names from the module `from` (`crate::a`, `self::a`, `super::a`, a
+    /// child's `a`); none for another crate's (or a type's: an enum's variants).
+    fn resolve(&self, from: &[String], prefix: &[String]) -> Option<Vec<String>> {
+        let mut at: Vec<String> = from.to_vec();
+        for (i, seg) in prefix.iter().enumerate() {
+            let leading = prefix[..i].iter().all(|s| s == "super" || s == "self");
+            match seg.as_str() {
+                "crate" if i == 0 => at.clear(),
+                "self" if i == 0 => {}
+                "super" if leading => {
+                    at.pop()?;
+                }
+                _ if self.modules.get(&at).is_some_and(|m| m.children.contains(seg)) => at.push(seg.clone()),
+                // (a module a `use` of the module names: `use crate::model;`, or a glob of an ancestor's)
+                _ if i == 0 => at = self.imported_module(from, seg)?,
+                _ => return None,
+            }
+        }
+        Some(at)
+    }
+
+    /// The module of the crate that a `use` of the module `from` names `name` by (`use crate::a::model;`, `use
+    /// super::*` of a parent with a child `name`).
+    fn imported_module(&self, from: &[String], name: &str) -> Option<Vec<String>> {
+        let m = self.modules.get(from)?;
+        m.uses.iter().find_map(|u| {
+            // (a `use` path starting at the crate or above the module, never at the module itself: no cycle)
+            let anchored = matches!(u.prefix.first().map(String::as_str), Some("crate" | "super"));
+            match &u.name {
+                Some((source, alias)) if alias == name && anchored => {
+                    let mut path = u.prefix.clone();
+                    path.push(source.clone());
+                    self.resolve(from, &path)
+                }
+                None if anchored => {
+                    let target = self.resolve(from, &u.prefix)?;
+                    let child = self.modules.get(&target)?.children.contains(name);
+                    child.then(|| [target, vec![name.to_string()]].concat())
+                }
+                _ => None,
+            }
+        })
+    }
+
+    /// The module defining the item the name `name` names in the module `from` (by its definition, a `use`, a glob),
+    /// within the crate; `public`: only by what the module makes public.
+    fn defining(
+        &self,
+        from: &[String],
+        name: &str,
+        public: bool,
+        seen: &mut BTreeSet<(Vec<String>, String, bool)>,
+    ) -> Option<(Vec<String>, String)> {
+        if !seen.insert((from.to_vec(), name.to_string(), public)) {
+            return None;
+        }
+        let m = self.modules.get(from)?;
+        if m.defs.get(name).is_some_and(|p| *p || !public) {
+            return Some((from.to_vec(), name.to_string()));
+        }
+        for u in m.uses.iter().filter(|u| u.public || !public) {
+            let Some(target) = self.resolve(from, &u.prefix) else { continue };
+            let found = match &u.name {
+                Some((source, alias)) if alias == name => self.defining(&target, source, false, seen),
+                Some(_) => None,
+                // (a glob brings what the module makes public; an ancestor's, `use super::*`, every name of it)
+                None => self.defining(&target, name, !from.starts_with(&target), seen),
+            };
+            if found.is_some() {
+                return found;
+            }
+        }
+        None
+    }
+
+    /// Whether a path from outside the crate reaches the item `name` defined in the module `module` (by its name, or
+    /// by a name a `use … as` gives it).
+    pub(crate) fn exported(&self, module: &[String], name: &str) -> bool {
+        if self.modules.get(module).is_some_and(|m| m.defs.get(name) == Some(&true)) && self.reached(module) {
+            return true;
+        }
+        let mut names = BTreeSet::from([name.to_string()]);
+        loop {
+            let renames: Vec<String> = self
+                .modules
+                .values()
+                .flat_map(|m| &m.uses)
+                .filter_map(|u| u.name.as_ref())
+                .filter(|(source, alias)| names.contains(source) && !names.contains(alias))
+                .map(|(_, alias)| alias.clone())
+                .collect();
+            if renames.is_empty() {
+                break;
+            }
+            names.extend(renames);
+        }
+        let target = (module.to_vec(), name.to_string());
+        self.modules.iter().filter(|(_, m)| m.public).any(|(path, _)| {
+            names.iter().any(|n| self.defining(path, n, true, &mut BTreeSet::new()).as_ref() == Some(&target))
+        })
+    }
+
+    /// Whether a path from outside the crate reaches the module `module`: public all the way, or re-exported (an
+    /// item of its parent's that is exported).
+    fn reached(&self, module: &[String]) -> bool {
+        self.modules.get(module).is_some_and(|m| m.public)
+            || module.split_last().is_some_and(|(name, parent)| self.exported(parent, name))
+    }
+}
+
+fn unraw(ident: &syn::Ident) -> String {
+    ident.to_string().trim_start_matches("r#").to_string()
+}
+
+/// A `use` tree's leaves: (the path before it, (the name imported, the name it is imported as) or none for a glob).
+fn use_leaves(tree: &syn::UseTree, prefix: &mut Vec<String>, out: &mut Vec<(Vec<String>, Option<(String, String)>)>) {
+    match tree {
+        syn::UseTree::Path(p) => {
+            prefix.push(p.ident.to_string());
+            use_leaves(&p.tree, prefix, out);
+            prefix.pop();
+        }
+        syn::UseTree::Name(n) => out.push((prefix.clone(), Some((n.ident.to_string(), n.ident.to_string())))),
+        syn::UseTree::Rename(r) => out.push((prefix.clone(), Some((r.ident.to_string(), r.rename.to_string())))),
+        syn::UseTree::Glob(_) => out.push((prefix.clone(), None)),
+        syn::UseTree::Group(g) => g.items.iter().for_each(|t| use_leaves(t, prefix, out)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The exports of a crate of inline modules (`lib.rs`'s text).
+    fn exports_of(lib: &str) -> Exports {
+        let mut e = Exports::default();
+        e.add_file(&[], true, &syn::parse_file(lib).unwrap().items);
+        e
+    }
+
+    fn m(path: &str) -> Vec<String> {
+        path.split("::").filter(|s| !s.is_empty()).map(String::from).collect()
+    }
+
+    #[test]
+    fn a_private_modules_item_is_exported_only_when_a_public_module_re_exports_it() {
+        let e = exports_of(
+            "mod recycle_info { pub fn parse() {} pub struct RecycleInfo; }
+             mod tests { use super::*; pub fn helper() {} }
+             mod model { pub struct Block; pub fn render() {} pub fn inner() {} }
+             mod deep { pub mod a { pub fn deep_fn() {} } }
+             mod globbed { pub fn by_glob() {} fn private_one() {} }
+             mod press { pub mod PressInteraction { pub struct Press; } pub mod Hidden { pub struct Gone; } }
+             pub mod interaction { pub use crate::press::PressInteraction; }
+             pub mod parser { pub fn parse() {} }
+             pub mod facade { pub use crate::deep::a::deep_fn as renamed; }
+             pub use model::{Block, render};
+             pub use self::globbed::*;
+             pub fn root_fn() {}
+             pub(crate) fn crate_only() {}",
+        );
+        // (a private module's item nothing re-exports, a test module's: not exported; the public module's of the
+        // same name is)
+        assert!(!e.exported(&m("recycle_info"), "parse"));
+        assert!(!e.exported(&m("recycle_info"), "RecycleInfo"));
+        assert!(!e.exported(&m("tests"), "helper"));
+        assert!(e.exported(&m("parser"), "parse"));
+        // (re-exported by name, by a rename in a public module, by a glob; not what the glob doesn't reach)
+        assert!(e.exported(&m("model"), "Block"));
+        assert!(e.exported(&m("model"), "render"));
+        assert!(!e.exported(&m("model"), "inner"));
+        assert!(e.exported(&m("deep::a"), "deep_fn"));
+        assert!(e.exported(&m("globbed"), "by_glob"));
+        assert!(!e.exported(&m("globbed"), "private_one"));
+        // (a private module's module re-exported, and its items with it; not one nothing re-exports)
+        assert!(e.exported(&m("press"), "PressInteraction"));
+        assert!(e.exported(&m("press::PressInteraction"), "Press"));
+        assert!(!e.exported(&m("press::Hidden"), "Gone"));
+        assert!(e.exported(&m(""), "root_fn"));
+        assert!(!e.exported(&m(""), "crate_only"));
+    }
 
     #[test]
     fn the_preludes_names_are_followed_through_its_globs() {

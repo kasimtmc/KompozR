@@ -58,8 +58,6 @@ param	path	path	String	none		0
 param	done	done	impl Fn() + Send + Sync + 'static	none		0	Fn	0	()		0	0
 item	take	take	Method	palette	PaletteWork		Ref	Option<Option<DynamicTonalPalette>>	REACHABLE
 item	wallpaperPalette	wallpaper_palette	Method			WallpaperSource	Ref	Option<WallpaperPalette>	REACHABLE
-item	wallpaperPalette	wallpaper_palette	Function	android			None	Option<DynamicTonalPalette>	
-param	colors	colors	&[i32]	none		0
 item	wallpaperPalette	wallpaper_palette	Method	linux	WallpaperColorScheme		Ref	Option<WallpaperPalette>	REACHABLE
 item	wallpaperPaletteSource	wallpaper_palette_source	Function				None	Option<PaletteSource>	REACHABLE
 item	writePaletteFile	write_palette_file	Function	palette			None	std::io::Result<()>	REACHABLE

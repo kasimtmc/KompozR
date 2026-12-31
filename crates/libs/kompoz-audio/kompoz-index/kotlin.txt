@@ -181,7 +181,6 @@ package	AudioFormat
 package	AudioTimestamp
 package	AudioTrack
 package	AudioTrackError
-package	Sealed
 package	audioAttributes
 package	audioFormat
 package	bufferCapacityInFrames

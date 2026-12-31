@@ -3766,7 +3766,6 @@ package	CompositeShader
 package	CompositeShaderBrush
 package	CompressFormat
 package	ComputeScaleFactor
-package	Conic
 package	Connector
 package	Constraints
 package	ContentScale
@@ -3956,7 +3955,6 @@ package	Shape
 package	ShapeEq
 package	ShapeShadow
 package	Size
-package	SkConic
 package	SmpteC
 package	SolidColor
 package	SpecVersion
@@ -4045,12 +4043,10 @@ package	asCubics
 package	asDyn
 package	asRgb
 package	astar
-package	at
 package	autoMirror
 package	aw
 package	axisAligned
 package	background
-package	between
 package	blend
 package	blendMode
 package	blue
@@ -4079,10 +4075,6 @@ package	centerRight
 package	centerX
 package	centerY
 package	changes
-package	chop
-package	chopAt
-package	chopAtYExtrema
-package	chopIntoQuadsPow2
 package	chroma
 package	chromaMultiplier
 package	chromaShift
@@ -4188,7 +4180,6 @@ package	error
 package	errorContainer
 package	errorDim
 package	errorPaletteKeyColor
-package	evalAt
 package	evaluateCubic
 package	evaluateY
 package	exactImageSize
@@ -4205,7 +4196,6 @@ package	findFirstCubicRoot
 package	findFirstOverlap
 package	findFirstRoot
 package	findOverlaps
-package	findYExtrema
 package	finish
 package	finishVersion
 package	fits
@@ -4460,7 +4450,6 @@ package	projectPolylines
 package	put
 package	putFloats
 package	q
-package	quadPow2
 package	quadTo
 package	quadToRelative
 package	quadraticTo
@@ -4588,7 +4577,6 @@ package	surfaceTint
 package	surfaceVariant
 package	swapsSides
 package	takeOrElse
-package	tangent
 package	tertiary
 package	tertiaryColor
 package	tertiaryContainer

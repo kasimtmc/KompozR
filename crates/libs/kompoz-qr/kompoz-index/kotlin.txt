@@ -430,12 +430,9 @@ copy	QrLogoPadding
 copy	QrMaskPattern
 copy	QrMode
 package	Accurate
-package	BitImage
 package	Natural
 package	Neighbors
-package	Perspective
 package	PixelType
-package	Point
 package	QrBackground
 package	QrBackgroundBuilderScope
 package	QrBallShape
@@ -480,7 +477,6 @@ package	data
 package	decodeQrCode
 package	decodeQrCodes
 package	decodeQrCodesLuminance
-package	distance
 package	error
 package	errorCorrection
 package	errorCorrectionLevel
@@ -495,14 +491,12 @@ package	hasAny
 package	hexagon
 package	horizontalLines
 package	image
-package	inverted
 package	isSpecified
 package	isUnspecified
 package	light
 package	lightPixel
 package	logo
 package	luminanceOfRgba
-package	map
 package	mask
 package	matrix
 package	mode

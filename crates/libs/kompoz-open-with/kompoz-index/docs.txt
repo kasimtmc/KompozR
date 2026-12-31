@@ -2,13 +2,11 @@ kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_open_with's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_open_with
-doc	android		APP_FIELDS	KompozOpenWith's texts per app: id, name, whether it is the default (`1`).
 doc		OpenWithFeature	AppsFor	The apps that open a file or a type: `appsFor`, `appsForMimeType`.
 doc		OpenWithError	Cancelled	The user closed the dialog without choosing.
 doc		OpenWithFeature	ChooseApp	The system's "choose another app" dialog: `chooseAppFor`.
 doc		OpenWithError	Failed	What the system said went wrong otherwise, in its words.
 doc		AppIcon	File	An image file (a Linux `.desktop` file's `Icon=/opt/app/icon.png`: PNG, SVG or XPM).
-doc	android		ICON_SIZE	The icon size asked for, pixels (Android's launcher icons' 48 dp at xxxhdpi).
 doc		AppIcon	Named	A name in the desktop's icon theme (a Linux `.desktop` file's `Icon=org.kde.okular`), to look up in the theme at the size wanted.
 doc		OpenWithError	NoSuchApp	No such app (not installed, or not one that opens such files), by its id.
 doc		OpenWithError	NotFound	The file isn't there.
@@ -16,7 +14,6 @@ doc		OpenWithFeature	OpenWith	Files opened with an app of those: `openWith`.
 doc		AppIcon	Pixels	Its pixels (Windows', macOS's and Android's): `width` × `height`, 4 bytes each — red, green, blue and alpha, not premultiplied —, row by row from the top.
 doc		OpenWithFeature	SetDefault	An app made the default of a type: `setDefaultApp`.
 doc		OpenWithError	Unsupported	This platform can't do it (`isOpenWithAvailable` says so), or no backend was set.
-doc	android		answer_of	KompozOpenWith's answer to a start (UTF-8): `ok`, `no such app`, else what failed.
 doc	mimeapps	XdgDirs	application_dirs	The `applications` directories, the first the strongest (the user's, then the data directories').
 doc			apps_for	The apps that open files of `mimeType` (normalized, never empty) — `path`'s, where one is asked about —, the default first.
 sample	AppsForSample	val path = "/home/me/Pictures/cat.png"\nvar apps by remember { mutableStateOf(listOf<AppInfo>()) }\nvar status by remember { mutableStateOf("") }\nval scope = rememberCoroutineScope()\nLaunchedEffect(path) { apps = appsFor(path).getOrNull() ?: listOf() }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    for (app in apps) {\n        TextButton(onClick = {\n            scope.launch { status = openWith(app.id, listOf(path)).exceptionOrNull() ?: "Opened with ${app.name}" }\n        }) {\n            Text(if (app.isDefault) "${app.name} (default)" else app.name)\n        }\n    }\n    if (isOpenWithAvailable(OpenWithFeature.ChooseApp)) {\n        Button(onClick = { scope.launch { chooseAppFor(path) } }) { Text("Choose another app") }\n    }\n    Text(status)\n}
@@ -30,8 +27,6 @@ doc	mimeapps	XdgDirs	config_home	`XDG_CONFIG_HOME` (`~/.config`): the user's `mi
 doc	mimeapps	XdgDirs	data_dirs	`XDG_DATA_DIRS` (`/usr/local/share:/usr/share`).
 doc	mimeapps	XdgDirs	data_home	`XDG_DATA_HOME` (`~/.local/share`): the user's apps.
 doc	desktop_entry	DesktopEntry	declares	Whether it opens files of `mimeType` by its own `MimeType` key.
-doc	android		decode_apps	KompozOpenWith's list (per app `APP_FIELDS` texts, each ended by a NUL), without icons.
-doc	android		decode_icon	An icon as KompozOpenWith draws it: its width, its height, then its pixels (`Bitmap.getPixels`' ARGB, not premultiplied) — RGBA bytes; none where it isn't one.
 doc	mimeapps	XdgDirs	desktops	`XDG_CURRENT_DESKTOP`'s names, as written (`KDE`; `ubuntu:GNOME` two).
 doc	desktop_entry		env_path	The directories of `PATH`.
 doc	desktop_entry		file_uri	A path's `file://` URI (its bytes other than the unreserved ones and `/` percent-encoded, RFC 3986).
@@ -48,7 +43,6 @@ doc		AppInfo	is_default	Whether it is the one the system opens such files with (
 doc			is_open_with_available	Whether this platform can do `feature` (module docs): what an app shows its "Open with" menu's items by.
 doc	linux		is_sandboxed	Whether this process runs in a Flatpak or a Snap sandbox.
 doc	desktop_entry	DesktopEntry	is_shown_in	Whether it is one to show on a desktop of these names (`XDG_CURRENT_DESKTOP`'s, as written: `KDE`, `GNOME`, `ubuntu:GNOME` split): not `Hidden` (a deleted entry), its `OnlyShowIn` naming one of them where it has one, its `NotShowIn` none.
-doc	android		joined	Texts joined for KompozOpenWith, each ended by a NUL.
 doc	desktop_entry		list	A list value (`a;b;c;`, `\\;` a `;` of an item) split.
 doc	desktop_entry	DesktopEntry	list	A list key's items.
 doc	desktop_entry	DesktopEntry	localized	A localized key's value in `locale`'s best language there is, else its own.

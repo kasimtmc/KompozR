@@ -187,7 +187,6 @@ package	Preferences
 package	PreferencesSerializer
 package	PreferencesValue
 package	ReplaceFileCorruptionHandler
-package	Sealed
 package	Serializer
 package	asMap
 package	booleanPreferencesKey

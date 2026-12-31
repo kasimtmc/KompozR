@@ -26,20 +26,12 @@ item	Unavailable	Unavailable	Variant		CameraPermission		None	CameraPermission	RE
 item	bgraToRgba	bgra_to_rgba	Function				None	()	REACHABLE
 param	pixels	pixels	&mut [u8]	none		0
 param	luminance	luminance	&mut [u8]	none		0
-item	camera	camera	Function	linux			None	Option<Rc<dyn PlatformCamera>>	
-item	camera	camera	Function	macos			None	Option<Rc<dyn PlatformCamera>>	
-item	camera	camera	Function	windows			None	Option<Rc<dyn PlatformCamera>>	
 item	cameraBackend	camera_backend	Function				None	Option<Rc<dyn PlatformCamera>>	REACHABLE
 item	cameraPermission	camera_permission	Function				None	CameraPermission	REACHABLE
 param	status	status	PermissionStatus	none		0
 item	cameraStatus	camera_status	Function				None	PermissionStatus	REACHABLE
 param	permission	permission	CameraPermission	none		0
-item	errorOf	error_of	Function	android			None	CameraError	
-param	code	code	i32	none		0
-param	message	message	String	none		0
 field	facing	facing		CameraRequest	CameraFacing
-item	facingCode	facing_code	Function	android			None	i32	
-param	facing	facing	crate::CameraFacing	none		0
 field	height	height		CameraFrame	i32
 field	height	height		CameraRequest	i32
 field	image	image		CameraFrame	Option<ImageBitmap>
@@ -106,17 +98,12 @@ package	CameraPermission
 package	CameraRequest
 package	CameraSession
 package	CameraSink
-package	DelegateIvars
-package	LinuxCamera
 package	LocalCamera
 package	PlatformCamera
 package	bgraToRgba
-package	camera
 package	cameraBackend
 package	cameraPermission
 package	cameraStatus
-package	errorOf
-package	facingCode
 package	isAvailable
 package	isGranted
 package	openSettings

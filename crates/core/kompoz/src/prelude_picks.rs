@@ -38,12 +38,6 @@ pub use kompoz_webview::Cookie;
 pub use crate::__unavailable::Cookie;
 #[allow(deprecated)]
 pub use kompoz_foundation::prelude::DecorationBox;
-#[cfg(feature = "media")]
-#[allow(deprecated)]
-pub use kompoz_media_effect::Effect;
-#[cfg(not(feature = "media"))]
-#[allow(deprecated)]
-pub use crate::__unavailable::Effect;
 #[allow(deprecated)]
 pub use kompoz_coroutines::Failure;
 #[allow(deprecated)]
@@ -70,10 +64,6 @@ pub use kompoz_graphics::Interval;
 pub use kompoz_coroutines::Job;
 #[allow(deprecated)]
 pub use kompoz_ui::input::Key;
-#[allow(deprecated)]
-pub use kompoz_ui::Layout;
-#[allow(deprecated)]
-pub use kompoz_foundation::prelude::LocalFuture;
 #[cfg(feature = "media")]
 #[allow(deprecated)]
 pub use kompoz_media_engine::MediaItem;

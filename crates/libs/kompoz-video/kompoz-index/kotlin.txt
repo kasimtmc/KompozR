@@ -22,7 +22,6 @@ item	ConstantLuminance	ConstantLuminance	Variant		MatrixStep		None	MatrixStep	RE
 param	0	0	StepCurve	none		0
 item	Display	Display	Variant	grading	LutStage		None	LutStage	REACHABLE
 item	DolbyVisionDecoder	DolbyVisionDecoder	Variant	dynamic	DolbyVisionPlayback		None	DolbyVisionPlayback	REACHABLE
-item	ENTRY_POINTS	ENTRY_POINTS	Value	shaders::generated			None	[ShaderSource; 2]	
 item	FIELDS	FIELDS	Constant	draw	VideoPassUniforms		None	[&'static str; 8]	REACHABLE
 item	Fcc	Fcc	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
 item	Full	Full	Variant		ColorRange		None	ColorRange	REACHABLE
@@ -72,12 +71,6 @@ param	lut	lut	Arc<Lut3d>	none		0
 item	ToneMapToSdr	ToneMapToSdr	Variant	grading	LookHdr		None	LookHdr	REACHABLE
 item	Unsupported	Unsupported	Variant	dynamic	DolbyVisionPlayback		None	DolbyVisionPlayback	REACHABLE
 param	0	0	&'static str	none		0
-item	VERSION	VERSION	Value	shaders::generated			None	u64	
-item	VIDEO_FS	VIDEO_FS	Value	shaders::generated			None	ShaderSource	
-item	VIDEO_FS_NAMES	VIDEO_FS_NAMES	Value	shaders::generated			None	InterfaceNames	
-item	VIDEO_VERSION	VIDEO_VERSION	Value	shaders::generated			None	u64	
-item	VIDEO_VS	VIDEO_VS	Value	shaders::generated			None	ShaderSource	
-item	VIDEO_VS_NAMES	VIDEO_VS_NAMES	Value	shaders::generated			None	InterfaceNames	
 item	VideoLut	new	Function	grading	VideoLut		None	VideoLut	REACHABLE
 param	lut	lut	Lut3d	none		0
 param	stage	stage	LutStage	none		0
@@ -422,7 +415,6 @@ package	ContainerColor
 package	DolbyVisionConfig
 package	DolbyVisionPlayback
 package	DynamicHdr
-package	ENTRY_POINTS
 package	GpuVideoFrame
 package	HDR_LOOK_EXPORT_SIZE
 package	HLG_PEAK
@@ -446,12 +438,6 @@ package	Seekable
 package	SharedVideoFrame
 package	StepCurve
 package	StreamHints
-package	VERSION
-package	VIDEO_FS
-package	VIDEO_FS_NAMES
-package	VIDEO_VERSION
-package	VIDEO_VS
-package	VIDEO_VS_NAMES
 package	VideoBitmap
 package	VideoColor
 package	VideoLayerRenderer

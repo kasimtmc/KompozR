@@ -336,10 +336,6 @@ item	outputUs	output_us	Method	speed	TimeMap		Ref	i64	REACHABLE
 param	input_us	inputUs	i64	none		0
 field	overPrevious	over_previous	timeline	Span	bool
 field	path	path	pipeline	Job	Option<String>
-item	place	place	Function	timeline			None	Result<Placed, String>	
-param	items	items	&[EditedMediaItem]	none		0
-param	lengths	lengths	&[Option<i64>]	none		0
-param	tolerance_us	toleranceUs	i64	none		0
 item	placement	placement	Method	compositor		VideoCompositorSettings	Ref	LayerPlacement	REACHABLE
 param	input_id	inputId	usize	none		0
 param	presentation_time_us	presentationTimeUs	i64	none		0
@@ -639,16 +635,12 @@ package	MediaItem
 package	MediaItemBuilder
 package	MuxerFactory
 package	Picture
-package	Placed
 package	ProgressHolder
 package	ProgressState
 package	RendererFactory
 package	Resampler
-package	Sealed
 package	SegmentSpeedProvider
 package	SonicAudioProcessor
-package	Span
-package	SpanLook
 package	SpeedProvider
 package	SpeedSegment
 package	StreamMetadata
@@ -697,7 +689,6 @@ package	flush
 package	fragmentDurationUs
 package	frameRate
 package	frameRenderer
-package	gainAt
 package	getCurrentPosition
 package	getDuration
 package	getErrorCodeName
@@ -721,13 +712,10 @@ package	isEnded
 package	isGap
 package	isIdentity
 package	isLooping
-package	isOn
-package	isPlain
 package	isRunning
 package	isScrubbingModeEnabled
 package	isUnityUntil
 package	knownOutputDurationUs
-package	lookAt
 package	lookHdr
 package	looper
 package	maxHeight
@@ -745,7 +733,6 @@ package	outputDurationUs
 package	outputSampleRateHz
 package	outputUs
 package	pitch
-package	place
 package	placement
 package	positionOffsetUs
 package	prepare

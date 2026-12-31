@@ -7134,7 +7134,6 @@ package	ApproachLayoutModifierNodeImpl
 package	ApproachMeasureBlock
 package	ApproachMeasureScope
 package	AutofillManager
-package	AwaitPointerEvent
 package	AwaitPointerEventScope
 package	BackEventCompat
 package	BackHandler
@@ -7508,7 +7507,6 @@ package	ProcessTextAction
 package	ProgressBarRangeInfo
 package	RESIZER_THICKNESS
 package	RadioButtonItem
-package	RecomposeHighlighterNode
 package	RecordedFrame
 package	RectRulers
 package	RegistrationHandle

@@ -59,7 +59,6 @@ type	spec	DynamicZoomSpecInputs	What a dynamic zoom spec is computed from (telep
 type	spec	EnabledZoomGestures	The gestures zoomable answers (telephoto's `EnabledZoomGestures`): zoom (pinch and quick zoom) and pan (with one finger: with two it pans as it zooms either way).
 type	spec	HardwareShortcutDetector	Keys and the mouse wheel as zoom and pan (telephoto's `HardwareShortcutDetector`): `Default`'s, or one's own `detectKey` and `detectScroll`. Equal only to a clone.
 type	spec	HardwareShortcutsSpec	Whether zoomable takes keys and the wheel (telephoto's `HardwareShortcutsSpec`): enabled, it is focusable, and takes them while it has the focus.
-type	spec	OnDoubleClick	What a double click's listener does: a coroutine given the state and where it was clicked.
 type	spec	OverzoomEffect	What zooming past a limit does (telephoto's `OverzoomEffect`): stretches a little and springs back (`RubberBanding`), goes on until the gesture ends and springs back then (`NoLimits`), or stops there (`Disabled`).
 type	spec	PanDirection	Which way a shortcut pans.
 type	spec	ShortcutEvent	A shortcut's effect (telephoto's `HardwareShortcutDetector.ShortcutEvent`): zoom in or out by 1 ± `zoomFactor` around `centroid` (unspecified: the viewport's center), or pan by `panOffset` px that way.

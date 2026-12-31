@@ -36,9 +36,6 @@ field	debounceMs	debounce_ms		FolderWatchOptions	u64
 item	detached	detached	Function		FolderEventSink		None	FolderEventSink	REACHABLE
 item	folderWatchBackend	folder_watch_backend	Function				None	Option<Arc<dyn FolderWatchBackend>>	REACHABLE
 item	from	from	Method		FolderEvent		Ref	String	REACHABLE
-item	install	install	Function	inotify			None	()	
-item	install	install	Function	macos			None	()	
-item	install	install	Function	windows			None	()	
 item	isStopped	is_stopped	Method		FolderEventSink		Ref	bool	REACHABLE
 item	ofIo	of_io	Function		FolderWatchError		None	FolderWatchError	REACHABLE
 param	e	e	&std::io::Error	none		0
@@ -70,7 +67,6 @@ thread-safe	FolderWatchBackend
 thread-safe	FolderWatchHandle
 copy	FolderWatchOptions
 supertraits-only	FolderWatchHandle
-package	DirectoryChanges
 package	FolderEvent
 package	FolderEventSink
 package	FolderWatchBackend
@@ -79,12 +75,9 @@ package	FolderWatchError
 package	FolderWatchHandle
 package	FolderWatchOptions
 package	FolderWatcher
-package	FsEvents
-package	InotifyBackend
 package	coalesce
 package	folderWatchBackend
 package	from
-package	install
 package	isStopped
 package	path
 package	pathRef

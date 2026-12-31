@@ -4,11 +4,6 @@ kompoz-kotlin-index 1.3
 crate	kompoz_haptics
 item	ALL	ALL	Constant		HapticPrimitive		None	[HapticPrimitive; 8]	REACHABLE
 item	Click	Click	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
-item	Composition	Composition	Variant	android	Effect		None	Effect	
-param	0	0	Vec<Played>	none		0
-item	Envelope	Envelope	Variant	android	Effect		None	Effect	
-param	initial_sharpness	initialSharpness	f32	none		0
-param	points	points	Vec<(f32, f32, i32)>	none		0
 item	Error	Error	Variant		HapticEffect		None	HapticEffect	REACHABLE
 item	FeedbackdHaptics	new	Function	linux	FeedbackdHaptics		None	FeedbackdHaptics	REACHABLE
 param	address	address	Option<String>	none		0
@@ -49,19 +44,13 @@ item	QuickFall	QuickFall	Variant		HapticPrimitive		None	HapticPrimitive	REACHABL
 item	QuickRise	QuickRise	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	Selection	Selection	Variant		HapticEffect		None	HapticEffect	REACHABLE
 item	Sharpness	Sharpness	Variant		HapticParameter		None	HapticParameter	REACHABLE
-item	Silence	Silence	Variant	android	Effect		None	Effect	
 item	SlowRise	SlowRise	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	Spin	Spin	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	Success	Success	Variant		HapticEffect		None	HapticEffect	REACHABLE
 item	Thud	Thud	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	Tick	Tick	Variant		HapticPrimitive		None	HapticPrimitive	REACHABLE
 item	Warning	Warning	Variant		HapticEffect		None	HapticEffect	REACHABLE
-item	Waveform	Waveform	Variant	android	Effect		None	Effect	
-param	timings	timings	Vec<i32>	none		0
-param	amplitudes	amplitudes	Vec<i32>	none		0
-param	repeat	repeat	i32	none		0
 field	at	at	shared	Tap	i32
-item	canVibrate	can_vibrate	Function	web::sys			None	bool	
 item	cancel	cancel	Method			PlatformHaptics	Ref	()	REACHABLE
 item	capabilities	capabilities	Method			PlatformHaptics	Ref	HapticCapabilities	REACHABLE
 item	capabilities	capabilities	Method		HapticEngine		Ref	HapticCapabilities	NAMED|REACHABLE
@@ -81,7 +70,6 @@ field	envelope	envelope	android	Vibrator	Option<Envelope>
 item	events	events	Method		HapticPattern		Ref	Vec<HapticEvent>	REACHABLE
 field	fromMillis	from_millis		HapticStretch	i32
 item	haptics	haptics	Function	linux			None	Option<Rc<dyn PlatformHaptics>>	REACHABLE
-item	haptics	haptics	Function	macos			None	Option<Rc<dyn PlatformHaptics>>	
 item	hapticsBackend	haptics_backend	Function				None	Option<Rc<dyn PlatformHaptics>>	REACHABLE
 item	hasAmplitudeControl	has_amplitude_control	Property		HapticCapabilities		Ref	bool	REACHABLE
 field	hasAmplitudeControl	has_amplitude_control	android	Vibrator	bool
@@ -129,8 +117,6 @@ item	play	play	Method		HapticEngine		Ref	HapticPlayer	NAMED|REACHABLE
 param	pattern	pattern	HapticPattern	none		0
 field	play	play		PreparedHaptic	Box<dyn Fn() -> bool>
 item	points	points	Property		HapticParameterCurve		Ref	Vec<HapticCurvePoint>	REACHABLE
-item	predefined	predefined	Function	android			None	Option<i32>	
-param	effect	effect	HapticEffect	none		0
 item	prepare	prepare	Method			PlatformHaptics	Ref	PreparedHaptic	REACHABLE
 param	stretch	stretch	&HapticStretch	none		0
 item	prepare	prepare	Method		HapticEngine		Ref	HapticPlayer	NAMED|REACHABLE
@@ -146,8 +132,6 @@ item	pulseMillis	pulse_millis	Method	shared	Tap		Ref	i32
 item	rememberHapticPlayer	remember_haptic_player	Function				None	HapticPlayer	KOMPOZABLE|NAMED|REACHABLE
 param	pattern	pattern	HapticPattern	none		0
 param	is_looping	isLooping	bool	rust	false	0
-item	render	render	Function	shared			None	Rendered	
-param	stretch	stretch	&HapticStretch	none		0
 field	scale	scale	android	Played	f32
 item	setHapticsBackend	set_haptics_backend	Function				None	()	REACHABLE
 param	backend	backend	Option<Rc<dyn PlatformHaptics>>	none		0
@@ -164,29 +148,16 @@ item	sharpnessAt	sharpness_at	Method	shared	Piece		Ref	f32
 param	at	at	f32	none		0
 item	start	start	Method		HapticPlayer		Ref	bool	REACHABLE
 field	start	start	shared	Piece	i32
-item	steps	steps	Function	shared			None	Vec<(i32, i32)>	
-param	rendered	rendered	&Rendered	none		0
 item	stop	stop	Method		HapticPlayer		Ref	()	REACHABLE
 item	supports	supports	Method		HapticCapabilities		Ref	bool	REACHABLE
 param	primitive	primitive	HapticPrimitive	none		0
-item	switched	switched	Function	shared			None	Vec<(i32, i32)>	
-param	rendered	rendered	&Rendered	none		0
 field	taps	taps	shared	Rendered	Vec<Tap>
 item	timeMillis	time_millis	Property		HapticCurvePoint		Ref	i32	REACHABLE
 item	timeMillis	time_millis	Property		HapticEvent		Ref	i32	REACHABLE
 item	timeMillis	time_millis	Property		HapticParameterCurve		Ref	i32	REACHABLE
-item	trackpadFeedback	trackpad_feedback	Function	shared			None	isize	
-param	effect	effect	HapticEffect	none		0
-item	translate	translate	Function	android			None	(Effect, Option<i32>)	
-param	stretch	stretch	&HapticStretch	none		0
-param	vibrator	vibrator	&Vibrator	none		0
 field	untilMillis	until_millis		PreparedHaptic	Option<i32>
 item	value	value	Property		HapticCurvePoint		Ref	f32	REACHABLE
-item	vibratePattern	vibrate_pattern	Function	web::sys			None	bool	
-param	numbers	numbers	&[i32]	none		0
 item	vibration	vibration	Function	linux			None	(Steps, i32)	REACHABLE
-param	stretch	stretch	&HapticStretch	none		0
-item	vibration	vibration	Function	web			None	(Vec<i32>, i32)	
 param	stretch	stretch	&HapticStretch	none		0
 item	withDispatcher	with_dispatcher	Function		HapticEngine		None	HapticEngine	REACHABLE
 param	dispatcher	dispatcher	Dispatcher	none		0
@@ -203,8 +174,6 @@ copy	HapticPrimitive
 copy	Piece
 copy	Played
 copy	Tap
-package	Effect
-package	Envelope
 package	FeedbackdHaptics
 package	HAPTIC_MAX_CONTINUOUS_MILLIS
 package	HAPTIC_TRANSIENT_MILLIS
@@ -223,14 +192,8 @@ package	HapticPrimitive
 package	HapticStretch
 package	HapticTransient
 package	LocalHapticEngine
-package	Piece
 package	PlatformHaptics
-package	Played
 package	PreparedHaptic
-package	Rendered
-package	Tap
-package	Vibrator
-package	canVibrate
 package	cancel
 package	capabilities
 package	curves
@@ -239,35 +202,24 @@ package	events
 package	haptics
 package	hapticsBackend
 package	intensity
-package	intensityAt
 package	isLooping
 package	isPlaying
-package	isSilent
 package	isTransient
 package	notPlayed
 package	pattern
 package	perform
 package	performWith
 package	play
-package	predefined
 package	prepare
 package	prepareWith
-package	pulseMillis
 package	rememberHapticPlayer
-package	render
 package	setHapticsBackend
 package	setIntensity
 package	setSharpness
 package	sharpness
-package	sharpnessAt
 package	start
-package	steps
 package	stop
 package	supports
-package	switched
-package	trackpadFeedback
-package	translate
-package	vibratePattern
 package	vibration
 outside	FeedbackdHaptics	linux
 outside	HAPTIC_MAX_CONTINUOUS_MILLIS	

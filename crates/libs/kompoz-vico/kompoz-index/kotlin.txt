@@ -1327,11 +1327,8 @@ item	runTransaction	run_transaction	Method	cartesian::data::producer	CartesianCh
 param	block	block	impl FnOnce(&mut CartesianChartModelTransaction)	none		0	FnOnce	1	&mut CartesianChartModelTransaction	()	CartesianChartModelTransaction	0	0
 item	runTransaction	run_transaction	Method	pie::model	PieChartModelProducer		Ref	()	SUSPEND
 param	block	block	impl FnOnce(&mut PieChartModelTransaction)	none		0	FnOnce	1	&mut PieChartModelTransaction	()	PieChartModelTransaction	0	0
-item	sameAsAny	same_as_any	Method	common::same_value		SameValue	Ref	&dyn Any	
 item	sameModel	same_model	Method	cartesian::data::model		CartesianLayerModel	Ref	bool	
 param	other	other	&dyn CartesianLayerModel	none		0
-item	sameValue	same_value	Method	common::same_value		SameValue	Ref	bool	
-param	other	other	&dyn Any	none		0
 item	scalableEnd	scalable_end	Property	cartesian::context	CartesianLayerPadding		Ref	Dp	
 item	scalableEndPadding	scalable_end_padding	Property	cartesian::context	CartesianLayerDimensions		Ref	f32	
 item	scalablePadding	scalable_padding	Method	cartesian::context	CartesianLayerDimensions		Ref	f32	
@@ -1781,9 +1778,7 @@ package	PieSize
 package	PieValueFormatter
 package	Position
 package	ProvideVicoTheme
-package	PxInsets
 package	RelativeScroll
-package	SameValue
 package	Scroll
 package	SeriesKey
 package	SeriesModelScope
@@ -1951,9 +1946,7 @@ package	rememberVicoScrollState
 package	rememberVicoZoomState
 package	remove
 package	runTransaction
-package	sameAsAny
 package	sameModel
-package	sameValue
 package	scalablePadding
 package	scroll
 package	scrollEnabled

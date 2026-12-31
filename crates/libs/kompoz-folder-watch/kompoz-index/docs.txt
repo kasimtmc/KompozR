@@ -21,9 +21,6 @@ doc		FolderWatchOptions	debounce_ms	How long after an event the burst it starts 
 doc		FolderEventSink	detached	A sink of its own, with what is sent to it read back by `take` (a backend's tests).
 doc			folder_watch_backend	The platform's folder watching, if it set one.
 doc		FolderEvent	from	Where a rename came from, as text (Kotlin's `event.from`; another event's path).
-doc	inotify		install	Sets the folder watching of the platform: inotify.
-doc	macos		install	Sets the folder watching of the platform: FSEvents.
-doc	windows		install	Sets the folder watching of the platform: ReadDirectoryChangesW.
 doc		FolderEventSink	is_stopped	Whether the watch was stopped (a backend's thread ends on it).
 doc		FolderWatchError	of_io	The error an I/O error on `path` is.
 doc		FolderEvent	path	The path it is about as text, as Kotlin's `event.path` reads it (a rename's new one; empty for an overflow).
@@ -44,6 +41,3 @@ type		FolderWatchError	Why a folder can't be watched.
 type		FolderWatchHandle	A watch a backend started: dropping it stops it (its thread ends, its system handles are closed).
 type		FolderWatchOptions	How a folder is watched.
 type		FolderWatcher	A folder watched from code (a view model's): `onEvents` runs on the UI thread with each burst, until `stop` or the watcher is dropped.
-type	inotify	InotifyBackend	The inotify backend.
-type	macos	FsEvents	FSEvents' folder watching.
-type	windows	DirectoryChanges	`ReadDirectoryChangesW`'s folder watching.

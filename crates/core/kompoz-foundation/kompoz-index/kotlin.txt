@@ -6655,7 +6655,6 @@ package	ScrollableState
 package	ScrollbarAdapter
 package	ScrollbarAdapterSource
 package	ScrollbarStyle
-package	Sealed
 package	Selectable
 package	SelectableInfo
 package	Selection
@@ -6780,7 +6779,6 @@ package	TextSelectionColors
 package	TextStyleBuffer
 package	TextStyleScope
 package	TextStyleStyleScope
-package	TextSubstitutionValue
 package	TextToolbarHandler
 package	TextToolbarState
 package	TextTransition
