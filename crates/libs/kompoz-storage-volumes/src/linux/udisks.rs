@@ -9,7 +9,7 @@
 //! UDisks2 of a test's own on a private bus (never the system's, never a real disk).
 
 use super::processes::processes_using;
-use crate::{StorageVolume, StorageVolumeAction, StorageVolumeError, StorageVolumeKind, StorageVolumeState};
+use crate::{StorageVolume, StorageVolumeAction, StorageVolumeError, StorageVolumeKind, StorageVolumeState, size_text};
 use kompoz_platform_sys::linux::dbus::message::ALLOW_INTERACTIVE_AUTHORIZATION;
 use kompoz_platform_sys::linux::dbus::{self, Connection, Message, Type, Value};
 use std::time::Duration;
@@ -142,21 +142,6 @@ pub fn parse_objects(managed: &Value) -> Objects {
         }
     }
     objects
-}
-
-/// A size as GIO writes it for a volume without a name ("15.9 GB").
-pub fn size_text(bytes: u64) -> String {
-    if bytes < 1000 {
-        return format!("{bytes} bytes");
-    }
-    let mut size = bytes as f64 / 1000.0;
-    for unit in ["kB", "MB", "GB", "TB", "PB"] {
-        if size < 1000.0 || unit == "PB" {
-            return format!("{size:.1} {unit}");
-        }
-        size /= 1000.0;
-    }
-    unreachable!()
 }
 
 impl Objects {
@@ -739,8 +724,6 @@ mod tests {
         // (a drive that would power off, holding the root: the system's, not ejected)
         let nvme = Drive { can_power_off: true, ..objects.drives[0].clone() };
         assert!(!objects.ejectable(&nvme) && objects.ejectable(&objects.drives[1]));
-        assert_eq!(size_text(999), "999 bytes");
-        assert_eq!(size_text(1_500_000), "1.5 MB");
     }
 
     #[test]

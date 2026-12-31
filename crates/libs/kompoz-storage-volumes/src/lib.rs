@@ -42,6 +42,9 @@ mod android;
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(any(target_os = "macos", test))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod macos_rules;
 #[cfg(any(windows, test))]
 #[cfg_attr(not(windows), allow(dead_code))]
 mod windows;
@@ -305,6 +308,22 @@ impl fmt::Display for StorageVolumeError {
 }
 
 impl std::error::Error for StorageVolumeError {}
+
+/// A size as the file managers write it for a volume without a name ("15.9 GB": GIO's, the Finder's units).
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+pub(crate) fn size_text(bytes: u64) -> String {
+    if bytes < 1000 {
+        return format!("{bytes} bytes");
+    }
+    let mut size = bytes as f64 / 1000.0;
+    for unit in ["kB", "MB", "GB", "TB"] {
+        if size < 1000.0 {
+            return format!("{size:.1} {unit}");
+        }
+        size /= 1000.0;
+    }
+    format!("{size:.1} PB")
+}
 
 /// What changed from `before` to `after` (by id; their sizes aside).
 pub fn volume_changes(before: &[StorageVolume], after: &[StorageVolume]) -> Vec<StorageVolumeChange> {
@@ -905,6 +924,14 @@ mod tests {
         let mut fuller = a.clone();
         fuller.free_bytes = 5;
         assert!(volume_changes(&[a], &[fuller]).is_empty());
+    }
+
+    #[test]
+    fn sizes_are_written_as_file_managers_do() {
+        assert_eq!(size_text(999), "999 bytes");
+        assert_eq!(size_text(1_500_000), "1.5 MB");
+        assert_eq!(size_text(16_000_000_000), "16.0 GB");
+        assert_eq!(size_text(2_000_000_000_000_000), "2.0 PB");
     }
 
     #[test]

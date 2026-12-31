@@ -29,10 +29,12 @@ kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
 kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
 
-# Windows' backend: the logical drives, their volumes' information, a fixed drive's bus (DeviceIoControl).
+# Windows' backend: the logical drives, their volumes' information, a fixed drive's bus (DeviceIoControl); a
+# removable drive's volume unmounted and its device ejected (SetupAPI's disk interfaces, the configuration manager's eject).
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
 features = [
+    "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Storage_FileSystem",
