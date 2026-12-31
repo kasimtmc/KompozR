@@ -53,6 +53,8 @@ pub mod macos;
 pub mod single_instance;
 #[cfg(feature = "platform")]
 pub mod system;
+#[cfg(test)]
+mod test_dir;
 #[cfg(all(
     feature = "platform",
     any(target_os = "linux", windows, target_os = "macos", all(target_family = "wasm", target_os = "unknown"))

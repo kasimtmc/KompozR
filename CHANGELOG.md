@@ -20,6 +20,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `Alignment`, `Trim` and `Mode` are Compose's `toString()` (`LineHeightStyle.Alignment(topPercentage = 0.25)`,
   `LineHeightStyle.Mode.Fixed`), both as `Debug` and as the Kotlin syntax's text (`"$mode"`).
 
+### Linux: stable file-watch tests (stage 20, updater linux)
+
+- kompoz-platform's library tests no longer flake under load: the time zone's and kdeglobals' watch tests wait on
+  the change they are told of (a channel, bounded at a minute) instead of polling for 5 s, and every test that
+  writes files has a directory of its own, unique within a run and across runs and removed when it ends, also when
+  it fails (pid-named directories are gone).
+- Wayland: a stylus (and a tablet's mouse or finger) moves a window by KompozR's title bar, and the resizes and the
+  window menu the window asks for go by it too: its touch's serial (tablet-v2's down) is the press
+  `xdg_toplevel.move` goes by, as the pointer's button's and a finger's are, and the app is told it was lifted as
+  the window manager takes it. Tested on
+  a fake compositor of the test's own (the protocol's tablet events, the move's request read back); the limit is
+  gone.
+- The Kotlin Counter (examples/counter-kotlin) has an X11 display test, as the Rust Counter's: in a real window
+  (Xvfb in CI), clicked, resized and quit by the script, no validation errors, its shots before and after the click
+  the Rust Counter's drawn headless on the same device, pixel for pixel.
+- A window hidden to the tray and shown again (`Window(visible = …)` driven by a kompoz-tray icon's menu) is tested
+  on real X11 and Wayland displays: the test plays the desktop's tray on a D-Bus of its own (the
+  StatusNotifierWatcher, and the host clicking the menu's items over dbusmenu) and hides and shows the window three
+  times — its X window or Wayland toplevel gone, then back with a frame of it presented (green on the screen where
+  ImageMagick's `import` can read it back), its content's state kept — and ends the app from the menu.
+
 ### Small fixes from the 0.6.0 docs sweep and CI (stage 20, updater)
 
 - A library's or a tool's manifest without `core` is told to declare the core it works with as the current core's

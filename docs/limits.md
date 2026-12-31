@@ -34,7 +34,6 @@ does; a difference that isn't listed is a bug worth reporting.
 - (stage 20) Without ext-data-control or wlr-data-control (GNOME's Mutter, Weston) the app can copy only while a window
   of its own has the keyboard: wl_data_device's selection is taken from the focused client alone. With either (KDE
   Plasma, wlroots compositors) it copies in the background and with no window open too.
-- A stylus can't move a window by its title bar: its press isn't given to the compositor as the move's serial.
 - (stage 20) An undecorated window's shadow (`Window(shadow = …)`) and rounded corners were read back from what KDE
   Plasma's kwin shows (its own run in the display tests); GNOME's Mutter, Sway and Weston were not looked at. Its
   input region is set as the shadow's room and the rounded corners need; a click through them to the window behind

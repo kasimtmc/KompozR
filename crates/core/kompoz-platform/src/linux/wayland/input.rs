@@ -6,9 +6,9 @@
 //! typing, where it is, what it takes, its text around the caret and why that changed, each change committed and
 //! the commits counted against its `done`s).
 
-use super::WaylandPlatform;
 use super::ffi::Object;
 use super::generated::*;
+use super::{Press, WaylandPlatform};
 use crate::app::{Event, MouseButton};
 use crate::linux::sys::{self, Mmap};
 use kompoz_ui::platform::{ImeOptions, KeyboardCapitalization, KeyboardType, TextEditState};
@@ -553,7 +553,7 @@ impl WaylandPlatform {
                 }
                 if pressed {
                     self.press_serial = serial;
-                    self.press_touch = None;
+                    self.press = Press::Pointer;
                 }
                 // (stage 19) A picture-in-picture layer surface's drag ends with the button's release.
                 if self.win.layer_drag.is_some() {
@@ -687,12 +687,12 @@ impl WaylandPlatform {
                     return;
                 }
                 self.press_serial = serial;
-                self.press_touch = Some(id);
+                self.press = Press::Touch(id);
                 self.touches.insert(id, (x, y));
                 self.win.events.push_back(Event::TouchDown { pointer: id as i64, x: x as f32, y: y as f32, time });
             }
             WlTouchEvent::Up { id, .. } => {
-                if self.outgoing.is_some() && self.press_touch == Some(id) {
+                if self.outgoing.is_some() && self.press == Press::Touch(id) {
                     self.drag_press_released(); // (as a release: some compositors pass the lift on after the drag)
                 }
                 // (Not one of the window's (an edge's), or one let go for a move.)

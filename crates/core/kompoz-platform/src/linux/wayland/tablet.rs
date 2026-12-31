@@ -8,11 +8,11 @@
 //! stylus's hover icon (Compose's `stylusHoverIcon`, else the arrow), a tablet mouse the pointer's, a finger none;
 //! by shape (cursor-shape-v1), else from the cursor theme on a surface of its own (animated as the pointer's).
 
-use super::WaylandPlatform;
 use super::cursor::{shape_of, theme_names, theme_size};
 use super::ffi::{Connection, CursorTheme, Object, ObjectId};
 use super::generated::*;
 use super::input::mouse_button;
+use super::{Press, WaylandPlatform};
 use crate::app::{Event, MouseButton};
 use crate::linux::sys;
 use kompoz_ui::input::{Key, KeyModifiers};
@@ -136,8 +136,24 @@ impl ToolInput {
     }
 
     pub fn up(&mut self) {
+        // (a contact is lost once: an up may follow its lift for the window manager's move)
+        if self.down {
+            self.down = false;
+            self.contacts.push(false);
+        }
+    }
+
+    /// Its contact lost now, between the compositor's frames, as the window manager took it: what that is to the
+    /// app (where it was, as it was). Nothing if it isn't touching.
+    pub fn lift(&mut self, modifiers: KeyModifiers, time: i64) -> Vec<Event> {
+        if !self.down {
+            return Vec::new();
+        }
         self.down = false;
-        self.contacts.push(false);
+        let mut lifted = ToolInput { contacts: vec![false], ..ToolInput::new(self.pointer) };
+        (lifted.kind, lifted.near, lifted.x, lifted.y) = (self.kind, self.near, self.x, self.y);
+        (lifted.pressure, lifted.buttons) = (self.pressure, self.buttons);
+        lifted.frame(modifiers, time)
     }
 
     pub fn motion(&mut self, x: f64, y: f64) {
@@ -408,6 +424,14 @@ impl Tablets {
             (cursor.image_count() > 1 && duration > 0).then(|| (start, now + i64::from(duration) * 1_000_000));
     }
 
+    /// Tool `tool` lifted as the window manager took its press (to move or resize the window: no up comes to the
+    /// window after it), at `time` with the keys `modifiers` held: what that is to the app (a stylus's lift, a
+    /// tablet mouse's left button let go, a finger's up). Nothing if it isn't touching.
+    pub fn lift(&mut self, tool: ObjectId, modifiers: KeyModifiers, time: i64) -> Vec<Event> {
+        let Some(tool) = self.tools.iter_mut().find(|t| t.tool.id() == tool) else { return Vec::new() };
+        tool.input.lift(modifiers, time)
+    }
+
     /// When the next frame of a tool's animated cursor is due (monotonic ns).
     pub fn next_frame_at(&self) -> Option<i64> {
         self.tools.iter().filter_map(|t| t.animation.map(|(_, next)| next)).min()
@@ -461,6 +485,7 @@ impl WaylandPlatform {
         let mut tablets = self.shared.tablet.borrow_mut();
         let Some(i) = tablets.tools.iter().position(|t| t.tool.id() == sender) else { return };
         let tool = &mut tablets.tools[i];
+        let mut released = false;
         let events = match e {
             E::Type { tool_type } => {
                 tool.input.kind = ToolKind::of(tool_type);
@@ -480,11 +505,18 @@ impl WaylandPlatform {
                 tool.animation = None;
                 Vec::new()
             }
-            E::Down { .. } => {
+            E::Down { serial } => {
+                // (touching the window: the press a title bar's drag moves it by, as the pointer's button's)
+                if tool.input.near {
+                    self.press_serial = serial;
+                    self.press = Press::Tool(sender);
+                }
                 tool.input.down();
                 Vec::new()
             }
             E::Up => {
+                // (its lift ends the press a drag of the app's started from, as the pointer's release does)
+                released = self.outgoing.is_some() && self.press == Press::Tool(sender);
                 tool.input.up();
                 Vec::new()
             }
@@ -522,6 +554,9 @@ impl WaylandPlatform {
             | E::Slider { .. } => Vec::new(),
         };
         drop(tablets);
+        if released {
+            self.drag_press_released();
+        }
         self.win.events.extend(events);
     }
 
@@ -703,6 +738,156 @@ mod tests {
         assert_eq!(f.frame(NONE, 7), [Event::TouchMove { pointer: 60, x: 3.0, y: 2.0, time: 7 }]);
         f.proximity_out(); // (gone while down: lifted)
         assert_eq!(f.frame(NONE, 7), [Event::TouchUp { pointer: 60, x: 3.0, y: 2.0, time: 7 }]);
+    }
+
+    #[test]
+    fn a_tool_let_go_for_the_window_manager_is_lifted_once() {
+        let mut t = ToolInput::new(40);
+        assert_eq!(t.lift(NONE, 7), [], "not touching");
+        t.proximity_in();
+        t.motion(10.0, 20.0);
+        t.down();
+        t.pressure(32768);
+        t.button(BTN_STYLUS, true);
+        let half = 32768.0 / 65535.0;
+        assert_eq!(t.frame(NONE, 7), [stylus(40, false, 10.0, 20.0, true, half, 1)]);
+        // Lifted where it was, as it was; the up the compositor may send after the move is nothing more.
+        assert_eq!(t.lift(NONE, 7), [stylus(40, false, 10.0, 20.0, false, half, 1)]);
+        assert_eq!(t.lift(NONE, 7), []);
+        t.up();
+        assert_eq!(t.frame(NONE, 7), []);
+        // Touching again: told as before.
+        t.down();
+        assert_eq!(t.frame(NONE, 7), [stylus(40, false, 10.0, 20.0, true, half, 1)]);
+        // A tablet's mouse: its left button let go; a finger: its up.
+        let mut m = ToolInput { kind: ToolKind::Mouse, ..ToolInput::new(50) };
+        m.proximity_in();
+        m.motion(5.0, 6.0);
+        m.down();
+        assert_eq!(m.frame(NONE, 7).len(), 2);
+        let up = Event::MouseUp { x: 5.0, y: 6.0, button: MouseButton::Left, modifiers: NONE, time: 7 };
+        assert_eq!(m.lift(NONE, 7), [up]);
+        let mut f = ToolInput { kind: ToolKind::Finger, ..ToolInput::new(60) };
+        f.proximity_in();
+        f.motion(1.0, 2.0);
+        f.down();
+        assert_eq!(f.frame(NONE, 7).len(), 1);
+        assert_eq!(f.lift(NONE, 7), [Event::TouchUp { pointer: 60, x: 1.0, y: 2.0, time: 7 }]);
+    }
+
+    /// A stylus pressed on the window (a fake compositor's tablet: the protocol's events as tablet-v2 sends them),
+    /// and KompozR's title bar dragged by it: the window is moved by the stylus's press (`xdg_toplevel.move` with
+    /// its down's serial, which the compositor takes as the stylus's), the app told it was lifted (the compositor's
+    /// move takes it: its up, if one comes, is nothing more). A press of another surface's isn't the window's.
+    #[test]
+    fn a_stylus_press_moves_the_window_by_its_serial() {
+        use super::super::fake_compositor::{Arg, FakeCompositor, request_opcode};
+        use crate::app::WindowAction;
+        if !super::super::ffi::available() || crate::linux::xkb::Context::new().is_err() {
+            return; // (no libwayland-client or libxkbcommon here)
+        }
+        let (mut fake, connection) = FakeCompositor::new(&[
+            (&WL_COMPOSITOR_INTERFACE, 6),
+            (&WL_SHM_INTERFACE, 1),
+            (&XDG_WM_BASE_INTERFACE, 6),
+            (&WL_SUBCOMPOSITOR_INTERFACE, 1),
+            (&WL_SEAT_INTERFACE, 8),
+            (&ZWP_TABLET_MANAGER_V2_INTERFACE, 1),
+            (&WP_CURSOR_SHAPE_MANAGER_V1_INTERFACE, 1),
+        ]);
+        let mut p = WaylandPlatform::connect_with(connection).expect("connected to the fake compositor");
+        // The window: a toplevel of its own surface (made here: no buffers).
+        let g = &p.globals;
+        let surface = g.compositor.as_ref().unwrap().create_surface().unwrap();
+        let xdg_surface = g.wm_base.as_ref().unwrap().get_xdg_surface(&surface).unwrap();
+        let toplevel = xdg_surface.get_toplevel().unwrap();
+        p.win.window = Some(super::super::Window {
+            icon: None,
+            appmenu: None,
+            edges: Default::default(),
+            input_shape: None,
+            frame_callback: None,
+            inhibitor: None,
+            exported: None,
+            blur: None,
+            blur_applied: None,
+            role: super::super::Role::Toplevel { decoration: None, toplevel, xdg_surface },
+            viewport: None,
+            _fractional: None,
+            commits: super::super::ffi::CommitGate::new(&p.connection, &surface),
+            surface: Rc::new(surface),
+        });
+        p.roundtrip().unwrap();
+        // (the objects' ids on the wire, from the requests that made them)
+        let compositor = fake.bound(&WL_COMPOSITOR_INTERFACE);
+        let create_surface = request_opcode(&WL_COMPOSITOR_INTERFACE, "create_surface");
+        let surface = fake.made_by(compositor, create_surface, 0);
+        let wm_base = fake.bound(&XDG_WM_BASE_INTERFACE);
+        let xdg_surface = fake.made_by(wm_base, request_opcode(&XDG_WM_BASE_INTERFACE, "get_xdg_surface"), 0);
+        let toplevel = fake.made_by(xdg_surface, request_opcode(&XDG_SURFACE_INTERFACE, "get_toplevel"), 0);
+        let seat = fake.bound(&WL_SEAT_INTERFACE);
+        let manager = fake.bound(&ZWP_TABLET_MANAGER_V2_INTERFACE);
+        let tablet_seat = fake.made_by(manager, request_opcode(&ZWP_TABLET_MANAGER_V2_INTERFACE, "get_tablet_seat"), 0);
+        // A tablet and its pen.
+        let (tablet, pen) = (fake.new_id(), fake.new_id());
+        let seat_events = &ZWP_TABLET_SEAT_V2_INTERFACE;
+        fake.send(tablet_seat, seat_events, "tablet_added", &[Arg::Uint(tablet)]);
+        fake.send(tablet, &ZWP_TABLET_V2_INTERFACE, "done", &[]);
+        fake.send(tablet_seat, seat_events, "tool_added", &[Arg::Uint(pen)]);
+        let tool = &ZWP_TABLET_TOOL_V2_INTERFACE;
+        fake.send(pen, tool, "type", &[Arg::Uint(ZwpTabletToolV2Type::PEN.0)]);
+        fake.send(pen, tool, "done", &[]);
+        // Near the window, over its title bar, touching it.
+        fake.send(pen, tool, "proximity_in", &[Arg::Uint(41), Arg::Uint(tablet), Arg::Uint(surface)]);
+        fake.send(pen, tool, "motion", &[Arg::Fixed(120.0), Arg::Fixed(12.0)]);
+        fake.send(pen, tool, "frame", &[Arg::Uint(1000)]);
+        fake.send(pen, tool, "down", &[Arg::Uint(42)]);
+        fake.send(pen, tool, "pressure", &[Arg::Uint(65535)]);
+        fake.send(pen, tool, "frame", &[Arg::Uint(1010)]);
+        p.roundtrip().unwrap();
+        // (the last stylus report: touching or not, its pressure, where)
+        fn stylus(events: &std::collections::VecDeque<Event>) -> Option<(bool, f32, f32, f32)> {
+            events.iter().rev().find_map(|e| match *e {
+                Event::Stylus { down, pressure, x, y, .. } => Some((down, pressure, x, y)),
+                _ => None,
+            })
+        }
+        assert_eq!(stylus(&p.win.events), Some((true, 1.0, 120.0, 12.0)), "touching: {:?}", p.win.events);
+        assert_eq!((p.press_serial, p.press), (42, Press::Tool(p.shared.tablet.borrow().tools[0].tool.id())));
+        // KompozR's title bar dragged by it: moved by its press, the stylus lifted for the app.
+        p.win.events.clear();
+        p.act(WindowAction::Move, 120.0, 12.0);
+        p.roundtrip().unwrap();
+        let move_ = request_opcode(&XDG_TOPLEVEL_INTERFACE, "move");
+        let moves: Vec<_> = fake.requests().into_iter().filter(|r| r.object == toplevel && r.opcode == move_).collect();
+        assert_eq!(moves.len(), 1);
+        assert_eq!(moves[0].args, [seat, 42], "the seat and the stylus's down's serial");
+        assert_eq!(stylus(&p.win.events), Some((false, 1.0, 120.0, 12.0)), "lifted: {:?}", p.win.events);
+        let lifts = p.win.events.iter().filter(|e| matches!(e, Event::Stylus { down: false, .. })).count();
+        // The compositor's up after its move: nothing more.
+        fake.send(pen, tool, "up", &[]);
+        fake.send(pen, tool, "frame", &[Arg::Uint(1500)]);
+        p.roundtrip().unwrap();
+        let after = p.win.events.iter().filter(|e| matches!(e, Event::Stylus { down: false, .. })).count();
+        assert_eq!((lifts, after), (1, 1), "{:?}", p.win.events);
+        // Gone, then touching another surface (not the window's): not the press a move goes by.
+        fake.send(pen, tool, "proximity_out", &[]);
+        fake.send(pen, tool, "frame", &[Arg::Uint(1600)]);
+        p.roundtrip().unwrap();
+        p.press_serial = 7;
+        p.press = Press::Pointer;
+        let other = p.globals.compositor.as_ref().unwrap().create_surface().unwrap();
+        p.roundtrip().unwrap();
+        let mut others = fake.requests().into_iter().filter(|r| r.object == compositor && r.opcode == create_surface);
+        let other_id = others.next_back().unwrap().args[0];
+        fake.send(pen, tool, "proximity_in", &[Arg::Uint(50), Arg::Uint(tablet), Arg::Uint(other_id)]);
+        fake.send(pen, tool, "down", &[Arg::Uint(51)]);
+        fake.send(pen, tool, "frame", &[Arg::Uint(1700)]);
+        p.roundtrip().unwrap();
+        assert_eq!((p.press_serial, p.press), (7, Press::Pointer));
+        drop(other);
+        drop(p);
+        drop(fake);
     }
 
     #[test]

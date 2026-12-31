@@ -10,7 +10,10 @@
 //! rounded corners as rectangles. And an undecorated transparent window with rounded corners and a shadow of
 //! KompozR's: its X window the window and 12 px of room round it for the shadow (`_GTK_FRAME_EXTENTS` telling the
 //! window manager so, where there is one), the shadow drawn there following the rounded corners, nothing of the window
-//! outside them. Run in a process of its own (this test run again).
+//! outside them. And a window hidden to the tray and shown again from the tray's menu, three times
+//! (support/hide_to_tray.rs: the test the desktop's tray on a D-Bus of its own): its X window gone, then back at its
+//! size with a frame of it presented (green on the screen, read back where ImageMagick's `import` is), its state kept.
+//! Run in a process of its own (this test run again).
 
 #![allow(non_snake_case)]
 
@@ -20,6 +23,13 @@ use kompoz_platform::App;
 
 // (stage 20 U2: the activity's picture-in-picture is the kompoz-pip library's, started with the app)
 kompoz_platform::link_libraries!(kompoz_pip);
+// (stage 20) The tray is the KompozR library kompoz-tray's: linked, its start picks the platform's backend.
+#[cfg(target_os = "linux")]
+kompoz_platform::link_libraries!(kompoz_tray);
+
+#[cfg(target_os = "linux")]
+#[path = "support/hide_to_tray.rs"]
+mod hide_to_tray;
 use kompoz_runtime::*;
 use kompoz_ui::Modifier;
 use kompoz_ui::input::Key;
@@ -741,8 +751,80 @@ fn shaped_on_x11() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// (stage 20) Hidden to the tray and shown again (support/hide_to_tray.rs) on X11: the X window (found by its
+/// `_NET_WM_NAME` in the window tree, on a connection of the test's own) gone as it is hidden, back as it is shown —
+/// shown (mapped) at its size, a frame of it presented, and that frame green on the screen (read back by
+/// ImageMagick's `import` where there is one: CI's Xvfb has none) — three times; the app ended from the tray.
+#[cfg(target_os = "linux")]
+fn hide_to_tray_on_x11() {
+    use hide_to_tray::*;
+    use kompoz_platform::linux::x11::ffi::{Display, Window as XWindow};
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("x11-hide-to-tray");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut tray = TrayHost::start();
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command
+        .env(CHILD, "tray")
+        .env("KOMPOZ_ATSPI", "0")
+        .env("KOMPOZ_PLATFORM", "x11")
+        .env("KOMPOZ_GPU_VALIDATION", "1")
+        .env("KOMPOZ_SCALE", "1")
+        .env("KOMPOZ_FRAME_TIMES", "1")
+        .env("VK_DRIVER_FILES", lavapipe_icd())
+        .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
+        .env("DBUS_SESSION_BUS_ADDRESS", tray.address()) // (the desktop's tray: the test's)
+        .env_remove("KOMPOZ_HEADLESS")
+        .env_remove("KOMPOZ_SCRIPT")
+        .env_remove("WAYLAND_DISPLAY");
+    let app = AppRun::start(command, &dir);
+    let display = Display::open().expect("the X display");
+    let net_wm_name = display.intern_atom("_NET_WM_NAME");
+    // (the window titled so, anywhere in the tree: a window manager puts it in a frame of its own)
+    let find = || -> Option<XWindow> {
+        let mut windows = vec![display.root()];
+        while let Some(w) = windows.pop() {
+            if display.property(w, net_wm_name, false).is_some_and(|p| p.bytes == TITLE.as_bytes()) {
+                return Some(w);
+            }
+            windows.extend(display.children(w));
+        }
+        None
+    };
+    let import = Command::new("import").arg("-version").output().is_ok_and(|o| o.status.success());
+    if !import {
+        println!("  (no ImageMagick `import`: the window's pixels not read back)");
+    }
+    let green_on_screen = |window: XWindow| {
+        let file = dir.join("window.png");
+        let _ = std::fs::remove_file(&file);
+        let taken = Command::new("import").args(["-window", &window.to_string()]).arg(&file).status();
+        if !taken.is_ok_and(|s| s.success()) {
+            return false;
+        }
+        let image = shot(&dir, "window.png");
+        let (w, h) = (image.width, image.height);
+        [(w / 2, h / 2), (5, 5), (w - 5, h - 5)].into_iter().all(|(x, y)| pixel(&image, x, y) == [0, 255, 0, 255])
+    };
+    let back = |_round: usize| {
+        let Some(window) = find() else { return false };
+        let shown = display.geometry(window).is_some_and(|g| g.viewable && (g.width, g.height) == SIZE);
+        shown && (!import || green_on_screen(window))
+    };
+    let gone = |_round: usize| find().is_none();
+    let out = drive(&mut tray, app, &dir, back, gone);
+    println!("  hidden and shown {ROUNDS} times; {} frames presented", frames_shown(&out));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn main() -> ExitCode {
     if let Some(child) = std::env::var_os(CHILD) {
+        #[cfg(target_os = "linux")]
+        if child == "tray" {
+            let app =
+                kompozable_lambda!(|app: &kompoz_ui::window::ApplicationScope| hide_to_tray::HideToTray(app.clone()));
+            return App::new("Tepsi testi").application(app);
+        }
         if child == "shaped" {
             return App::new("Gölge X11").size(360.dp(), 480.dp()).run(Shaped);
         }
@@ -764,6 +846,8 @@ fn main() -> ExitCode {
     assert!(std::env::var_os("DISPLAY").is_some(), "KOMPOZ_DISPLAY_TESTS=1 but DISPLAY isn't set");
     #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut tests: Vec<(&str, fn())> = vec![("windows_on_x11", windows_on_x11)];
+    #[cfg(target_os = "linux")]
+    tests.push(("hide_to_tray_on_x11", hide_to_tray_on_x11));
     #[cfg(target_os = "linux")]
     tests.push(("extras_on_x11", extras_on_x11));
     #[cfg(target_os = "linux")]
