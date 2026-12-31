@@ -30,6 +30,11 @@ codecs = [
     "dep:kompoz-vorbis",
     "dep:kompoz-mp3",
     "dep:kompoz-flac",
+    # (stage 21)
+    "dep:kompoz-alac",
+    "dep:kompoz-wavpack",
+    "dep:kompoz-ape",
+    "dep:kompoz-dsd",
 ]
 # (stage 21) The archives' Zstandard and xz readers (and the Zstandard encoder, whose frames are decoded again).
 archive = ["dep:kompoz-archive"]
@@ -64,6 +69,10 @@ kompoz-opus = { path = "../crates/libs/kompoz-opus", optional = true }
 kompoz-vorbis = { path = "../crates/libs/kompoz-vorbis", optional = true }
 kompoz-mp3 = { path = "../crates/libs/kompoz-mp3", optional = true }
 kompoz-flac = { path = "../crates/libs/kompoz-flac", optional = true }
+kompoz-alac = { path = "../crates/libs/kompoz-alac", optional = true }
+kompoz-wavpack = { path = "../crates/libs/kompoz-wavpack", optional = true }
+kompoz-ape = { path = "../crates/libs/kompoz-ape", optional = true }
+kompoz-dsd = { path = "../crates/libs/kompoz-dsd", optional = true }
 kompoz-media-engine = { path = "../crates/libs/kompoz-media-engine", optional = true }
 # (stage 20: a music file's tags read and written)
 kompoz-audio-tags = { path = "../crates/libs/kompoz-audio-tags", optional = true }
@@ -237,6 +246,38 @@ bench = false
 name = "media_probe"
 path = "fuzz_targets/media_probe.rs"
 required-features = ["media"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "alac"
+path = "fuzz_targets/alac.rs"
+required-features = ["codecs"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wavpack"
+path = "fuzz_targets/wavpack.rs"
+required-features = ["codecs"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ape"
+path = "fuzz_targets/ape.rs"
+required-features = ["codecs"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dsd"
+path = "fuzz_targets/dsd.rs"
+required-features = ["codecs"]
 test = false
 doc = false
 bench = false
