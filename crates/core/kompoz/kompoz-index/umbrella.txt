@@ -73,6 +73,7 @@ library	kompoz_media_exoplayer	media-exoplayer	media-exoplayer	1
 library	kompoz_media_hls	media-streaming	media-streaming	1
 library	kompoz_media_player	media	media	1
 library	kompoz_media_session	media-control	media-control	1
+library	kompoz_media_session_media3	media-session-media3	media-session-media3	1
 library	kompoz_media_smoothstreaming	media-streaming	media-streaming	1
 library	kompoz_media_transformer	media	media	1
 library	kompoz_mime	mime	mime	1
@@ -1204,6 +1205,7 @@ catalog	CropRotate	kompoz_material_icons_extended
 catalog	CropSquare	kompoz_material_icons_extended
 catalog	CrossStatus	kompoz_foundation
 catalog	Crossfade	kompoz_animation
+catalog	CrossfadeCurve	kompoz_media_engine
 catalog	CrossfadePainter	kompoz_coil
 catalog	CrueltyFree	kompoz_material_icons_extended
 catalog	Css	kompoz_material_icons_extended
@@ -3228,6 +3230,7 @@ catalog	MARGIN	kompoz_media_engine
 catalog	MAX_BANDS	kompoz_audio_spectrum
 catalog	MAX_BITMAP_DIMENSION	kompoz_graphics
 catalog	MAX_BITMAP_PIXELS	kompoz_graphics
+catalog	MAX_CROSSFADE_MS	kompoz_media_engine
 catalog	MAX_DEPTH	kompoz_json
 catalog	MAX_EQUALIZER_GAIN_DB	kompoz_media_engine
 catalog	MAX_FFT_SIZE	kompoz_audio_spectrum
@@ -3329,6 +3332,7 @@ catalog	MediaClock	kompoz_media_engine
 catalog	MediaControlBackend	kompoz_media_control
 catalog	MediaControlEvent	kompoz_media_control
 catalog	MediaControlService	kompoz_media_control
+catalog	MediaCrossfade	kompoz_media_engine
 catalog	MediaDownload	kompoz_media_engine
 catalog	MediaDownloads	kompoz_media_engine
 catalog	MediaHttp	kompoz_media_engine
@@ -7822,6 +7826,8 @@ catalog	created	kompoz_foundation
 catalog	credentials	kompoz_http
 catalog	crossStatus	kompoz_foundation
 catalog	crossfade	kompoz_coil
+catalog	crossfade	kompoz_media_engine
+catalog	crossfades	kompoz_media_engine
 catalog	cstr	kompoz_media_engine
 catalog	cubicTo	kompoz_graphics
 catalog	cubics	kompoz_graphics
@@ -10243,7 +10249,9 @@ catalog	isLtr	kompoz_vico
 catalog	isMatchFound	kompoz_animation
 catalog	isMaximized	kompoz_ui
 catalog	isMeasurementApproachInProgress	kompoz_ui
+catalog	isMediaLibraryAvailable	kompoz_media_session
 catalog	isMediaPlaylist	kompoz_media_hls
+catalog	isMediaSessionAvailable	kompoz_media_session
 catalog	isMergingSemanticsOfDescendants	kompoz_ui
 catalog	isMetaDown	kompoz_test
 catalog	isMetaPressed	kompoz_ui
@@ -13573,6 +13581,8 @@ catalog	setCoreNodeCoordinates	kompoz_foundation
 catalog	setCoroutineScope	kompoz_foundation
 catalog	setCovered	kompoz_ui
 catalog	setCovered	kompoz_webview
+catalog	setCrossfade	kompoz_media_engine
+catalog	setCrossfades	kompoz_media_engine
 catalog	setCudaTargetForget	kompoz_graphics
 catalog	setCurrentState	kompoz_lifecycle
 catalog	setCurrentSubtitleTrack	kompoz_media_player

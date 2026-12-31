@@ -7,7 +7,7 @@
 use super::demux::{Demuxed, VideoDemuxer};
 use super::presenter::{PresentationClock, PresenterEvent, SoftwareVideo};
 use super::sound::{
-    MediaClock, SoftwareSound, SoundCodec, SoundDecoder, SoundEvent, SoundOutput, SoundSettings, SoundTiming,
+    MediaClock, NextSound, SoftwareSound, SoundCodec, SoundDecoder, SoundEvent, SoundOutput, SoundSettings, SoundTiming,
 };
 use super::{SoftwareVideoDecoder, VideoCodec};
 use crate::audio::{AudioEffects, AudioTap, SilenceSkipper};
@@ -15,7 +15,9 @@ use crate::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     VideoFrame, VideoOutput, unplayable_sound,
 };
-use crate::types::{EqualizerBand, ExtensionRendererMode, MediaTrack, PlaybackStats, SeekMode, TrackType};
+use crate::types::{
+    EqualizerBand, ExtensionRendererMode, MediaCrossfade, MediaTrack, PlaybackStats, SeekMode, TrackType,
+};
 use kompoz_video::container::ByteSource;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -389,6 +391,19 @@ struct Shared {
     volume: f32,
     rate: f32,
     keep_pitch: bool,
+    /// (stage 21) The next item of a gapless playlist being opened (the number of the latest request: an older
+    /// one's opening is dropped), and the one queued in the sound, by the sound's number for it.
+    next_request: u64,
+    queued: Option<(u64, QueuedItem)>,
+    crossfade: Option<MediaCrossfade>,
+}
+
+/// (stage 21) What the session becomes as the next item queued starts being heard.
+struct QueuedItem {
+    info: Demuxed,
+    uri: String,
+    sound_id: u64,
+    media: MediaInfo,
 }
 
 /// A session of the engine of KompozR's own.
@@ -493,6 +508,10 @@ fn start_sound(
                 crate::util::TaggedLogger::new("SoftwareSound").w(|| format!("decoder: {e}"));
                 let _ = (&effects, &skipper);
             }
+            SoundEvent::Next(n) => {
+                let mut s = lock(&shared);
+                next_heard(&mut s, &clock, n);
+            }
         }
     };
     let sound = Arc::new(SoftwareSound::start(
@@ -506,10 +525,77 @@ fn start_sound(
         settings,
         Box::new(events),
     ));
+    // (stage 21) The crossfade into a next item queued.
+    sound.set_crossfade(lock(shared).crossfade);
     if at_us > 0 {
         sound.seek(at_us);
     }
     Some(sound)
+}
+
+/// (stage 21) The next item queued (the sound's number `n`) is being heard: the session is its from now on.
+fn next_heard(s: &mut Shared, clock: &MediaClock, n: u64) {
+    let Some((_, item)) = s.queued.take_if(|(m, _)| *m == n) else { return };
+    if s.released {
+        return;
+    }
+    clock.set_end_us((item.info.duration_us > 0).then_some(item.info.duration_us));
+    s.duration_us = item.info.duration_us;
+    if let Some(reopen) = s.reopen.as_mut() {
+        reopen.1 = item.uri;
+    }
+    s.sound_track = Some(item.sound_id);
+    s.chosen_sound = None;
+    s.sound_ended = false;
+    s.sound_seek = None;
+    let tracks = tracks_of(&item.info, s.sound_track);
+    s.info = Some(item.info);
+    if let Some(l) = &s.listener {
+        l.on_item_transition(item.media);
+        l.on_tracks(tracks);
+    }
+}
+
+/// (stage 21) Opens `uri` as the next item of a gapless playlist (in the background) and queues its sound after the
+/// current one's: where it is sound alone that KompozR decodes (a picture to show isn't joined: the state opens it
+/// at the end as it would).
+fn open_next(shared: &Arc<Mutex<Shared>>, request: u64, uri: String) {
+    let log = crate::util::TaggedLogger::new("SoftwareSound");
+    let Some((opener, _, headers)) = lock(shared).reopen.clone() else { return };
+    let audio_only = lock(shared).audio_only;
+    let Ok(source) = opener(&uri, &headers) else { return log.w(|| format!("next item {uri}: not opened")) };
+    let Some(demuxer) = VideoDemuxer::open(source) else {
+        return log.w(|| format!("next item {uri}: not a container KompozR reads"));
+    };
+    let info = demuxer.info().clone();
+    drop(demuxer);
+    if !audio_only && info.video.as_ref().and_then(|v| v.codec).is_some_and(VideoCodec::decodes) {
+        return log.d(|| format!("next item {uri}: a picture, opened at the end"));
+    }
+    let Some(id) = default_sound(&info) else { return log.w(|| format!("next item {uri}: no sound decoded")) };
+    let Some(stream) = info.sound.iter().find(|t| t.id == id).cloned() else { return };
+    let Some(codec) = stream.codec.filter(|c| c.decodes()) else { return };
+    let Ok(source) = opener(&uri, &headers) else { return };
+    let Some(sound_demuxer) = VideoDemuxer::open_sound(source, id) else { return };
+    let decoder = match SoundDecoder::new(codec, &stream.config, stream.rate, stream.channels) {
+        Ok(d) => d,
+        Err(e) => return log.w(|| format!("next item {uri}: decoder: {e}")),
+    };
+    let next = NextSound {
+        source: Box::new(sound_demuxer),
+        decoder,
+        timing: SoundTiming { preroll_us: codec.preroll_us(), end_us: stream.end_us },
+    };
+    let mut media = MediaInfo::new(info.duration_us / 1000, 0, 0);
+    media.mime_type = Some(info.container.sound_mime(info.webm).into());
+    media.has_audio = true;
+    let mut s = lock(shared);
+    if s.released || s.next_request != request {
+        return;
+    }
+    let Some(sound) = s.sound.clone() else { return };
+    let n = sound.queue_next(next);
+    s.queued = Some((n, QueuedItem { info, uri, sound_id: id, media }));
 }
 
 /// The media has ended: told once, the clock stopped at its end.
@@ -995,6 +1081,54 @@ impl PlaybackSession for SoftwareSession {
         if let Some(v) = &s.video {
             v.wake();
         }
+    }
+
+    /// (stage 21) A media of sound alone, not read as it arrives, goes on into the next one gaplessly.
+    fn queues_next(&self) -> bool {
+        let s = lock(&self.shared);
+        s.ready && s.video.is_none() && s.sound.is_some() && s.stream.is_none()
+    }
+
+    fn queue_next(&self, uri: &str) {
+        let request = {
+            let mut s = lock(&self.shared);
+            s.next_request += 1;
+            s.queued = None;
+            if let Some(a) = &s.sound {
+                a.clear_next();
+            }
+            s.next_request
+        };
+        let (shared, uri) = (Arc::clone(&self.shared), uri.to_string());
+        if cfg!(target_family = "wasm") {
+            open_next(&shared, request, uri);
+        } else {
+            let opening = kompoz_coroutines::BackgroundWork::begin();
+            let work = move || {
+                open_next(&shared, request, uri);
+                drop(opening);
+            };
+            std::thread::Builder::new().name("kompoz-next-open".into()).spawn(work).ok();
+        }
+    }
+
+    fn clear_next(&self) {
+        let mut s = lock(&self.shared);
+        s.next_request += 1;
+        s.queued = None;
+        if let Some(a) = &s.sound {
+            a.clear_next();
+        }
+    }
+
+    /// (stage 21) The items overlap in the sound itself, mixed sample by sample.
+    fn set_crossfade(&self, crossfade: Option<MediaCrossfade>) -> bool {
+        let mut s = lock(&self.shared);
+        s.crossfade = crossfade;
+        if let Some(a) = &s.sound {
+            a.set_crossfade(crossfade);
+        }
+        true
     }
 
     fn set_preserves_pitch(&self, preserves: bool) {

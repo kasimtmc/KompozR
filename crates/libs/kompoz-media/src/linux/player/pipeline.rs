@@ -579,6 +579,11 @@ impl Shared {
     // ---- Readiness ----
 
     fn report_ready(&self) {
+        self.report_media(false);
+    }
+
+    /// The media's info, reported as it is ready — or (stage 21) as the next item queued starts (`next`).
+    fn report_media(&self, next: bool) {
         let f = self.f();
         let mut duration: i64 = -1;
         // SAFETY: the pipeline.
@@ -680,7 +685,7 @@ impl Shared {
             has_video,
             has_audio,
             title: None,
-            mime_type: mime_for(&self.uri).map(str::to_string),
+            mime_type: mime_for(lock(&self.state).item_uri.as_deref().unwrap_or(&self.uri)).map(str::to_string),
             bitrate: (bitrate > 0).then_some(bitrate),
             frame_rate: fps,
             audio_channels: channels,
@@ -691,9 +696,15 @@ impl Shared {
         };
         // The tracks first, as ExoPlayer's onTracksChanged comes before STATE_READY: a player ready knows them (the
         // UI thread could take the two apart, ready with no tracks yet); queued together, nothing comes between.
-        match self.changed_tracks() {
-            Some(tracks) => self.report(|l| l.on_tracks_and_ready(tracks, info)),
-            None => self.report(|l| l.on_ready(info)),
+        match (next, self.changed_tracks()) {
+            (true, tracks) => {
+                self.report(|l| l.on_item_transition(info));
+                if let Some(tracks) = tracks {
+                    self.report(|l| l.on_tracks(tracks));
+                }
+            }
+            (false, Some(tracks)) => self.report(|l| l.on_tracks_and_ready(tracks, info)),
+            (false, None) => self.report(|l| l.on_ready(info)),
         }
         self.flush_outbox();
     }
@@ -890,6 +901,20 @@ impl Shared {
                 self.handle_async_done(seqnum);
             }
             MESSAGE_EOS => self.handle_eos(),
+            // (stage 21) The next item queued has started: the session is its now.
+            MESSAGE_STREAM_START if src == self.pipeline => {
+                let switched = {
+                    let mut s = lock(&self.state);
+                    let switched = std::mem::take(&mut s.item_switch);
+                    if switched {
+                        s.ended = false;
+                    }
+                    switched
+                };
+                if switched {
+                    self.report_media(true);
+                }
+            }
             MESSAGE_BUFFERING => {
                 let mut percent: c_int = 100;
                 // SAFETY: a buffering message, its percentage read.

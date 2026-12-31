@@ -1,14 +1,18 @@
 //! The media session and the media library on Android (kompoz-media-session's platform session and library;
-//! Nucleus's AndroidMediaSession): Media3's `MediaLibrarySession` of `:kompoz-media-session` (this library's own
-//! Gradle module, stage 20; whichever engine plays) — KompozMediaSession showing a binding's playback in it,
-//! KompozMediaLibrary its browsable tree (sent as android/library.rs's JSON), KompozPlaybackService publishing it
-//! (Media3's media notification, background playback, Android Auto's and the system's other browsers). The calls are
+//! Nucleus's AndroidMediaSession), whichever engine plays: with the `media3` feature, Media3's `MediaLibrarySession`
+//! of `:kompoz-media-session-media3` (kompoz-media-session-media3's Gradle module) — KompozMediaSession showing a
+//! binding's playback in it, KompozMediaLibrary its browsable tree (sent as android/library.rs's JSON),
+//! KompozPlaybackService publishing it (Media3's media notification, background playback, Android Auto's and the
+//! system's other browsers); (stage 21) else the framework's own `android.media.session.MediaSession` of
+//! `:kompoz-media-session` (this library's own Gradle module, no AndroidX) — KompozPlatformMediaSession with the same
+//! methods, KompozMediaPlaybackService's MediaStyle notification and background playback, no browsable library (the
+//! library's platform side is none: [`crate::media_library_available`] false). The calls are
 //! made on the UI thread (Java's main thread); the callbacks come back as `nativeCommand` with the session's id and
 //! `nativePlay` with the items' numbers, on the main looper too, and reach the binding through a queue its dispatcher
 //! reads (so they run in the loop's turn, as every event).
 //!
-//! Without `:kompoz-media-session` in the app the platform's session is the desktop's (kompoz-media-control's), which
-//! has no backend here, and the library is none: nothing is shown, as Nucleus without its service.
+//! Without either module in the app the platform's session is the desktop's (kompoz-media-control's), which has no
+//! backend here, and the library is none: nothing is shown, as Nucleus without its service.
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
 
@@ -32,7 +36,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-/// KompozMediaSession's class and its methods, KompozMediaLibrary's and its check's.
+/// The session's class and its methods (Media3's KompozMediaSession's, or the framework's KompozPlatformMediaSession:
+/// the same), KompozMediaLibrary's and its check's (Media3's only).
 struct Java {
     class: Global,
     attach: MethodId,
@@ -40,6 +45,11 @@ struct Java {
     show: MethodId,
     release: MethodId,
     control: MethodId,
+    library: Option<LibraryJava>,
+}
+
+/// KompozMediaLibrary and its check (`:kompoz-media-session-media3`'s).
+struct LibraryJava {
     library: Global,
     set_library: MethodId,
     clear_library: MethodId,
@@ -65,47 +75,70 @@ fn senders<R>(f: impl FnOnce(&mut HashMap<jlong, UiSender<SessionCommand>>) -> R
     f(s.get_or_insert_with(HashMap::new))
 }
 
-/// KompozMediaSession found and its native registered (JNI_OnLoad, where the app's classes are), the platform's
-/// session set; without it (no `:kompoz-media-session` in the app) nothing.
+/// The session's class found and its natives registered (JNI_OnLoad, where the app's classes are), the platform's
+/// session set: Media3's (`:kompoz-media-session-media3`, the `media3` feature) with its library, else (stage 21) the
+/// framework's (`:kompoz-media-session`) without one; without either module in the app nothing.
 pub(crate) fn load(env: &Env<'_>) {
     super::artwork::load(env);
-    let found = (|| {
-        let class = env.find_class(c"dev/kompozr/media/session/KompozMediaSession")?;
+    let session = |name: &CStr, created: &CStr| -> Option<(Local<'_>, Java)> {
+        let class = env.find_class(name)?;
         let m = |name: &CStr, signature: &CStr| env.method(&class, name, signature);
         let s = |name: &CStr, signature: &CStr| env.static_method(&class, name, signature);
-        let library = env.find_class(c"dev/kompozr/media/session/KompozMediaLibrary")?;
-        let check = env.find_class(c"dev/kompozr/media/session/KompozMediaLibraryCheck")?;
         let java = Java {
             attach: s(c"attach", c"(Landroid/content/Context;)V")?,
-            create: s(c"create", c"(J)Ldev/kompozr/media/session/KompozMediaSession;")?,
+            create: s(c"create", created)?,
             show: m(c"show", c"([B[B[BZJJZZ)V")?,
             release: m(c"release", c"()V")?,
             control: m(c"control", c"(IJ)[B")?,
             class: env.new_global(class.object())?,
+            library: None,
+        };
+        let natives = [native(c"nativeCommand", c"(JIJ)V", native_command as *mut c_void)];
+        env.register_natives(&class, &natives).then_some((class, java))
+    };
+    let media3 = (|| {
+        let (_, mut java) = session(
+            c"dev/kompozr/media/session/media3/KompozMediaSession",
+            c"(J)Ldev/kompozr/media/session/media3/KompozMediaSession;",
+        )?;
+        let library = env.find_class(c"dev/kompozr/media/session/media3/KompozMediaLibrary")?;
+        let check = env.find_class(c"dev/kompozr/media/session/media3/KompozMediaLibraryCheck")?;
+        java.library = Some(LibraryJava {
             set_library: env.static_method(&library, c"setLibrary", c"([B)V")?,
             clear_library: env.static_method(&library, c"clearLibrary", c"()V")?,
             library: env.new_global(library.object())?,
             check_start: env.static_method(&check, c"start", c"(Z[B[B)V")?,
             check_result: env.static_method(&check, c"result", c"()[B")?,
             check: env.new_global(check.object())?,
-        };
-        let natives = [native(c"nativeCommand", c"(JIJ)V", native_command as *mut c_void)];
+        });
         let library_natives = [native(c"nativePlay", c"([II)V", native_play as *mut c_void)];
-        (env.register_natives(&class, &natives) && env.register_natives(&library, &library_natives)).then_some(java)
+        env.register_natives(&library, &library_natives).then_some(java)
     })();
+    let found = media3.or_else(|| {
+        let (class, java) = session(
+            c"dev/kompozr/media/session/KompozPlatformMediaSession",
+            c"(J)Ldev/kompozr/media/session/KompozPlatformMediaSession;",
+        )?;
+        // (its artwork's downloads, as Media3's provider's: the core HTTP layer)
+        super::artwork::register(env, &class);
+        Some(java)
+    });
     let Some(java) = found else {
         log_line(
-            "kompoz: no KompozMediaSession (no :kompoz-media-session in the app): the system's media controls are off",
+            "kompoz: no KompozR media session (no :kompoz-media-session in the app): the system's media controls are off",
         );
         return;
     };
+    let library = java.library.is_some();
     let _ = JAVA.set(java);
     set_platform_media_session_factory(Some(Rc::new(|| {
         Rc::new(AndroidMediaSession { state: RefCell::new(None) }) as Rc<dyn PlatformMediaSession>
     })));
-    set_platform_media_library_factory(Some(Rc::new(|| {
-        Rc::new(AndroidMediaLibrary { queue: RefCell::new(None) }) as Rc<dyn PlatformMediaLibrary>
-    })));
+    if library {
+        set_platform_media_library_factory(Some(Rc::new(|| {
+            Rc::new(AndroidMediaLibrary { queue: RefCell::new(None) }) as Rc<dyn PlatformMediaLibrary>
+        })));
+    }
 }
 
 /// The sessions' context: the activity's application.
@@ -216,9 +249,10 @@ struct AndroidMediaLibrary {
 impl PlatformMediaLibrary for AndroidMediaLibrary {
     fn show(&self, root: &LibraryItem) {
         let Some((env, java)) = java() else { return };
+        let Some(l) = &java.library else { return };
         let Some(json) = env.new_bytes(library::to_json(root).as_bytes()) else { return };
         LIBRARY.with(|l| *l.borrow_mut() = Some(root.clone()));
-        env.call_static_void(java.library.object(), java.set_library, &[json.object().into()]);
+        env.call_static_void(l.library.object(), l.set_library, &[json.object().into()]);
     }
 
     fn start(&self, on_play: Rc<dyn Fn(LibraryPlayRequest)>) {
@@ -233,8 +267,10 @@ impl PlatformMediaLibrary for AndroidMediaLibrary {
         }
         PLAYS.with(|p| *p.borrow_mut() = None);
         LIBRARY.with(|l| *l.borrow_mut() = None);
-        if let Some((env, java)) = java() {
-            env.call_static_void(java.library.object(), java.clear_library, &[]);
+        if let Some((env, java)) = java()
+            && let Some(l) = &java.library
+        {
+            env.call_static_void(l.library.object(), l.clear_library, &[]);
         }
     }
 }
@@ -289,6 +325,7 @@ pub fn control(command: Option<SessionCommand>) -> Option<String> {
 /// library taken back first). Its lines come from [`library_check_result`].
 pub fn library_check(own: bool, play: &str, search: &str) -> bool {
     let Some((env, java)) = java() else { return false };
+    let Some(java) = &java.library else { return false };
     let (Some(play), Some(search)) = (env.new_bytes(play.as_bytes()), env.new_bytes(search.as_bytes())) else {
         return false;
     };
@@ -303,6 +340,7 @@ pub fn library_check(own: bool, play: &str, search: &str) -> bool {
 /// `search`, `media3`, `playing`, `paused`, `stopped`, or `failed` and why).
 pub fn library_check_result() -> Option<String> {
     let (env, java) = java()?;
+    let java = java.library.as_ref()?;
     let lines = env.call_static_object(java.check.object(), java.check_result, &[])?;
     env.utf8(lines.object())
 }

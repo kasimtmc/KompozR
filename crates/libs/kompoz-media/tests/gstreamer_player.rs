@@ -793,6 +793,104 @@ mod linux {
                 .is_ok_and(|s| s.success())
     }
 
+    /// (stage 21) A gapless playlist on GStreamer: a sweep cut into three files at samples no codec's frame lines up
+    /// with, each encoded by FFmpeg (LAME's header in the MP3s, an edit list in the MP4s, Ogg's pre-skip and last
+    /// granule), queued in one playbin3 and played into a file of raw samples: lossless ones give each item's own
+    /// samples, one after the other, nothing between them; lossy ones are GStreamer's own trimming (Vorbis and AAC
+    /// within a sample of each item's length; MP3's LAME header not read by mpegaudioparse, so its delay and padding
+    /// are heard: see docs/limits.md). The lossy counts are checked against what GStreamer does.
+    pub fn a_gapless_playlist_plays_back_to_back(dir: &Path) {
+        let sweep = "aevalsrc=0.4*sin(2*PI*(200+150*t)*t):s=44100:d=3";
+        let cuts = [0u64, 37_777, 89_011, 132_300];
+        let decode = |file: &Path| -> Option<Vec<f32>> {
+            let out = std::process::Command::new("ffmpeg")
+                .args(["-v", "error", "-i"])
+                .arg(file)
+                .args(["-f", "f32le", "-ac", "1", "-"])
+                .output()
+                .ok()?;
+            out.status.success().then(|| out.stdout.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect())
+        };
+        let mut failures = Vec::new();
+        for (extension, args, lossless) in [
+            ("flac", &["-c:a", "flac"][..], true),
+            ("wav", &["-c:a", "pcm_s16le"][..], true),
+            ("mp3", &["-c:a", "libmp3lame", "-b:a", "192k"][..], false),
+            ("ogg", &["-c:a", "libvorbis", "-q:a", "6"][..], false),
+            ("m4a", &["-c:a", "aac", "-b:a", "192k"][..], false),
+        ] {
+            let parts: Vec<PathBuf> = (0..3).map(|i| dir.join(format!("gapless-{i}.{extension}"))).collect();
+            let made = parts.iter().enumerate().all(|(i, part)| {
+                let trim = format!("atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS", cuts[i], cuts[i + 1]);
+                let mut all = vec!["-af", trim.as_str()];
+                all.extend_from_slice(args);
+                ffmpeg_made(part, sweep, &all)
+            });
+            let Some(decoded) = made.then(|| parts.iter().map(|p| decode(p)).collect::<Option<Vec<_>>>()).flatten()
+            else {
+                eprintln!("  ({extension}: no ffmpeg or its encoder here; skipped)");
+                continue;
+            };
+            let heard = dir.join(format!("gapless-heard-{extension}.f32"));
+            let _ = std::fs::remove_file(&heard);
+            let sink = format!(
+                "audioconvert ! audio/x-raw,format=F32LE,channels=1 ! filesink append=true location={}",
+                heard.display()
+            );
+            let t = common::Player::new(Rc::new(GstEngine::new(true, Some(&sink))) as Rc<dyn PlaybackEngine>);
+            let p = &t.player;
+            let items = parts.iter().map(|f| MediaItem::new(f.display().to_string())).collect::<Vec<_>>();
+            let changed = Rc::new(Cell::new(0));
+            let c = changed.clone();
+            p.set_on_item_changed(Some(Rc::new(move |_| c.set(c.get() + 1))));
+            let ended = Rc::new(Cell::new(false));
+            let e = ended.clone();
+            p.set_on_playback_ended(Some(Rc::new(move || e.set(true))));
+            kompoz_runtime::named_args!(p.set_playlist(
+                items,
+                start_index = 0,
+                initializeplayer_state = InitialPlayerState::PLAY
+            ));
+            assert!(t.until(Duration::from_secs(30), |p| ended.get() || p.error().is_some()), "{extension}: the end");
+            assert_eq!(p.error(), None, "{extension}");
+            p.dispose();
+            t.wait(Duration::from_millis(300));
+            // (the samples written, raw floats)
+            let bytes = std::fs::read(&heard).unwrap_or_default();
+            let samples: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
+            let whole: Vec<f32> = decoded.concat();
+            let n = samples.len();
+            let diff = samples.iter().zip(&whole).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
+            let corr = {
+                let (mut ab, mut aa, mut bb) = (0f64, 0f64, 0f64);
+                for (x, y) in samples.iter().zip(&whole) {
+                    ab += f64::from(*x) * f64::from(*y);
+                    aa += f64::from(*x).powi(2);
+                    bb += f64::from(*y).powi(2);
+                }
+                ab / (aa * bb).sqrt().max(1e-30)
+            };
+            eprintln!(
+                "  {extension}: {n} samples (the items' {}), {} item changes, max difference {diff:.2e}, correlation \
+                 {corr:.6}",
+                whole.len(),
+                changed.get()
+            );
+            // (each item's frames whole: at most its last frame's padding and its codec's delay more than its sound)
+            let source = 132_300usize;
+            let ok = changed.get() == 2
+                && if lossless { n == whole.len() && diff < 1e-6 } else { n >= source && n <= source + 3 * 2 * 1152 };
+            if !ok {
+                failures.push(format!(
+                    "{extension}: {n} of {} samples, {} changes, {diff}, {corr}",
+                    whole.len(),
+                    changed.get()
+                ));
+            }
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
+    }
+
     /// (stage 18) KompozR's decoders' frames are shown in their own colours where GStreamer has no name for them
     /// (its colorimetry: unknown): YCgCo, ICtCp, SMPTE ST 2085, the chromaticity-derived matrices, SMPTE 240M with
     /// film primaries and BT.1361's curve — their colours carried beside the buffers in KompozR's meta. A lossless
@@ -1080,6 +1178,13 @@ fn main() {
                 Box::new({
                     let dir = dir.clone();
                     move || linux::kompoz_sound_decoders_play_and_seek(&dir)
+                }),
+            ),
+            (
+                "a_gapless_playlist_plays_back_to_back",
+                Box::new({
+                    let dir = dir.clone();
+                    move || linux::a_gapless_playlist_plays_back_to_back(&dir)
                 }),
             ),
             (

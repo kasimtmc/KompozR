@@ -330,6 +330,67 @@ pub fn CacheConfig(
     CacheConfig { enabled, max_cache_size_bytes }
 }
 
+/// (stage 21) How a [`MediaCrossfade`]'s two items' volumes go: the one ending down from 1 to 0 as the next one comes up
+/// from 0 to 1.
+///
+/// Kotlin: `CrossfadeCurve`
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[allow(non_camel_case_types, clippy::upper_case_acronyms)]
+pub enum CrossfadeCurve {
+    /// Equal power (the default): the ending item's gain `cos(x·π/2)`, the next one's `sin(x·π/2)` at `x` of the
+    /// way through, so the loudness of two unrelated songs stays even through the overlap.
+    #[default]
+    EQUAL_POWER,
+    /// Straight lines: `1 − x` and `x` (equal gain: what suits two takes of the same sound, whose sum stays as loud).
+    LINEAR,
+}
+
+impl CrossfadeCurve {
+    /// The ending item's gain and the next one's at `x` (0 to 1) of the way through the overlap.
+    pub(crate) fn gains(self, x: f64) -> (f32, f32) {
+        let x = x.clamp(0.0, 1.0);
+        match self {
+            CrossfadeCurve::EQUAL_POWER => {
+                let a = x * std::f64::consts::FRAC_PI_2;
+                (a.cos() as f32, a.sin() as f32)
+            }
+            CrossfadeCurve::LINEAR => ((1.0 - x) as f32, x as f32),
+        }
+    }
+}
+
+/// (stage 21) A playlist's items overlapping ([`crossfade`](crate::MediaPlaybackState::crossfade)): the next item
+/// starts `duration_ms` before the current one ends, the current one fading out over that time as the next one
+/// fades in along `curve`. Off by default: then the items are joined back to back, gaplessly.
+///
+/// Kotlin: `MediaCrossfade(durationMs: Long, curve: CrossfadeCurve = CrossfadeCurve.EQUAL_POWER)`
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KotlinProperties)]
+pub struct MediaCrossfade {
+    /// How long the items overlap (clamped to [`MAX_CROSSFADE_MS`]; 0 or less: no crossfade).
+    pub duration_ms: i64,
+    pub curve: CrossfadeCurve,
+}
+
+/// (stage 21) The longest [`MediaCrossfade`]: 12 s (what music players offer at most).
+pub const MAX_CROSSFADE_MS: i64 = 12_000;
+
+/// A crossfade (Kotlin's constructor).
+#[kompoz_runtime::named(type)]
+pub fn MediaCrossfade(
+    duration_ms: i64,
+    #[default(CrossfadeCurve::EQUAL_POWER)] curve: CrossfadeCurve,
+) -> MediaCrossfade {
+    MediaCrossfade { duration_ms, curve }
+}
+
+impl MediaCrossfade {
+    /// Its overlap in µs, within its bounds (none: no crossfade).
+    pub(crate) fn overlap_us(&self) -> Option<i64> {
+        let ms = self.duration_ms.min(MAX_CROSSFADE_MS);
+        (ms > 0).then_some(ms * 1000)
+    }
+}
+
 /// One band of [`equalizer`](crate::MediaPlaybackState::equalizer): a peaking filter centred on `frequency_hz`
 /// (about an octave wide) raising or lowering it by `gain_db`.
 ///

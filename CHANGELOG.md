@@ -48,6 +48,29 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The manifest standard (kompoz-api-index): `linux.privileged_helpers` (`name`, `message`, `allow`), checked, with
   `App::linux_privileged_helpers`, `App::polkit_action_id` and `App::polkit_policy` (the polkit policy file).
 
+### Gapless playlists, crossfades, Android's media session without AndroidX (stage 21, s21-gapless)
+
+- A playlist's sound items join sample-exactly, each file's encoder delay and padding left out (LAME's and Xing's
+  headers, MP4's edit lists and iTunSMPB, Ogg's pre-skip and last granule): on KompozR's own engine for every format
+  its demuxers read (its sound feed goes on into the next item queued ahead; tested on FLAC, WAV, MP3, Ogg Vorbis,
+  Opus, MP4 and Matroska files cut at samples no frame lines up with), on Android's MediaCodec engine for local
+  items in one AAudio stream (MediaExtractor's `encoder-delay` and `encoder-padding`, dropped by KompozR rather than
+  the decoder), and on Linux in GStreamer's playbin3 (`about-to-finish`; the item transition at its stream start).
+  `GstEngine::new`'s audio sink may be a pipeline's description.
+- `MediaPlaybackState.crossfade` (Kotlin's `crossfade`): `MediaCrossfade { duration_ms, curve }` (Kotlin's
+  `MediaCrossfade(durationMs, curve = CrossfadeCurve.EQUAL_POWER)`), `CrossfadeCurve::EQUAL_POWER` and `LINEAR`,
+  `MAX_CROSSFADE_MS`; off by default (gapless). KompozR's own engine mixes the two items' samples along the curve;
+  elsewhere the player overlaps two sessions, their volumes faded. `PlaybackSession::set_crossfade` tells an engine.
+- Android's media session without AndroidX: kompoz-media-session's own `:kompoz-media-session` module is now the
+  framework's `android.media.session.MediaSession` with a `Notification.MediaStyle` notification, a `mediaPlayback`
+  foreground service, headsets' and Bluetooth's buttons, the lock screen, metadata and artwork. Media3's session and
+  browsable library move to `kompoz-media-session-media3` (`:kompoz-media-session-media3`), the `media3` feature of
+  kompoz-media-session (the umbrella's `media-session-media3`; `media-exoplayer` turns it on with `media-control`).
+  `is_media_session_available()` and `is_media_library_available()` say what the platform shows.
+- Breaking: an app with `media-control` and without `media-exoplayer` gets the framework's session on Android, with
+  no browsable library (Android Auto, Wear OS): it adds `media-session-media3` to keep Media3's. `PlaybackSession`
+  gains `set_crossfade` (with a default).
+
 ### The desktop's file manager, "open terminal here", "set as wallpaper", the device kept awake (stage 21, s21-shell)
 
 - Four new libraries, each its own feature of the umbrella and each with an availability query:

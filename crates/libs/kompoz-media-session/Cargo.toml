@@ -16,7 +16,10 @@ module = "android"
 namespace = "dev.kompozr.media.session"
 min-sdk = 29
 compile-sdk = 36
-maven = ["androidx.media3:media3-exoplayer:1.11.1", "androidx.media3:media3-session:1.11.1"]
+maven = []
+
+# (stage 21) The framework's own session (android.media.session.MediaSession, no AndroidX); Media3's is the
+# `media3` feature's module (kompoz-media-session-media3's)
 
 # (stage 20) Its JavaScript on the web: a part of the page's glue, loaded as the library is linked (`cargo xtask web`).
 [package.metadata.kompoz.web]
@@ -35,9 +38,17 @@ kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.
 kompoz-platform = { path = "../../core/kompoz-platform", version = "0.6.0", default-features = false }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
 
-# (Android: the core HTTP layer, the artwork's downloads, KompozArtworkProvider's)
+# (Android: the core HTTP layer, the artwork's downloads, KompozArtworkProvider's and the framework session's; stage
+# 21: Media3's session and library, the `media3` feature's Gradle module)
 [target.'cfg(target_os = "android")'.dependencies]
 kompoz-net = { path = "../../core/kompoz-net", version = "0.6.0" }
+kompoz-media-session-media3 = { path = "../kompoz-media-session-media3", version = "0.6.0", optional = true }
+
+[features]
+# (stage 21) Media3's session on Android (`:kompoz-media-session-media3`: Media3's MediaLibrarySession, its
+# notification, the browsable library for Android Auto, Wear OS and the system's playback resumption) instead of the
+# framework's own, AndroidX-free one. Nothing elsewhere.
+media3 = ["dep:kompoz-media-session-media3"]
 
 # (the web's session: the page through the web glue)
 [target.'cfg(target_family = "wasm")'.dependencies]

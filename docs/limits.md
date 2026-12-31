@@ -796,6 +796,20 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   the software engine reports no buffering while its bytes are awaited (the MediaCodec engine does). Its connection
   fails once no byte comes for 20 s (the core HTTP layer's socket timeout, every platform's); nothing reconnects
   it.
+- (stage 21) Gapless playlists and crossfades. Sample-exact joins of a playlist's sound items (each item's encoder
+  delay and padding dropped) are KompozR's own engine's (every format its demuxers read: LAME's and Xing's header,
+  an MP4's edit list, Ogg's pre-skip and last granule, FLAC and WAV as they are), Android's MediaCodec engine's (the
+  delay and padding MediaExtractor reports — `encoder-delay`, `encoder-padding`: LAME/Xing, iTunSMPB, an edit list —,
+  else the end KompozR's demuxer reads; an Ogg file read through MediaExtractor keeps its last page's padding; a local
+  item only: an http(s) one is opened in a session of its own as the end comes and swapped in, with a moment's gap;
+  tested by host unit tests, not on a device) and GStreamer's on Linux (its playbin3 queues the next item: lossless
+  formats join exactly; Vorbis and AAC within a sample; MP3 keeps its LAME delay and padding, which mpegaudioparse
+  doesn't read — KompozR's own engine trims them). Items with a picture are never joined (each opens as before).
+  A crossfade (`MediaPlaybackState.crossfade`) is mixed sample by sample along its curve by KompozR's own engine
+  only; elsewhere the player overlaps two sessions of its own, their volumes stepped every 20 ms (no sample-exact
+  overlap: the next item starts when its session is ready, a moment after the overlap's start), and an item shorter
+  than the overlap fades over its own length. The overlap is at most 12 s (`MAX_CROSSFADE_MS`); a seek during it
+  ends it at once.
 - Windows: the media engine plays one source at a time, so a playlist's next item is swapped in at the end (opened
   ahead, but not gapless; macOS's queue player goes on without a gap); the pitch at another speed is the engine's
   (`preservesPitch` is ignored); the media's own subtitles are read from the container by KompozR (Media Foundation's
@@ -842,8 +856,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   default) is ExoPlayer when the app has `media-exoplayer` (its engine registered as it is linked and its module found),
   else MediaCodec; asking for ExoPlayer without it fails with an error saying what to add. What only ExoPlayer does:
   HLS, DASH and Smooth Streaming (opened on the MediaCodec engine, a source error says they are ExoPlayer's), offline
-  downloads (refused without it, the log saying so), the disk cache (`CacheConfig`), gapless playlists (MediaCodec's
-  next item is opened ahead and swapped in at the end, as on Windows), TTML subtitles, timed metadata (ID3/EMSG). The
+  downloads (refused without it, the log saying so), the disk cache (`CacheConfig`), TTML subtitles, timed metadata
+  (ID3/EMSG); (stage 21) gapless playlists are both engines' (MediaCodec's: local sound items, as above). The
   MediaCodec engine plays what the device's MediaExtractor reads (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV,
   AAC, AMR, 3GP) and its decoders decode, from files and `file:` URIs, `fd:N` (a descriptor another app passed: an "open
   with"), `content://` URIs (opened by their provider), the APK's assets and http(s) URLs (read range by range through
@@ -1139,9 +1153,21 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   volume.
 - macOS: Now Playing and the remote command center, tested on CI's macOS runner only (`tests/now_playing.rs`); the
   app's name and icon are its bundle's (a program run outside a bundle shows as its executable); no app's volume.
-- Android: Media3's session (media3-session 1.11.1, the player's version) in a `MediaLibraryService` of
-  `:kompoz-media-session`'s (the `media-control` library's own module, stage 20; it shows either engine's playback,
-  the service's own playback resumption plays through an ExoPlayer of its own), as Nucleus's: Media3's own media
+- Android (stage 21): without Media3 the session is the framework's own `android.media.session.MediaSession` of
+  `:kompoz-media-session` (the `media-control` library's module, no AndroidX): the lock screen's and the quick
+  settings' controls, headsets' and Bluetooth's buttons while the session is the system's latest, its artwork read
+  by KompozR (a URL's downloaded through the core HTTP layer), a `Notification.MediaStyle` notification (the app's
+  icon as its small icon; previous, play or pause, next) posted by a `mediaPlayback` foreground service while it
+  plays and left as a plain notification while it is paused. What it doesn't do: a play key with the app's process
+  gone (no playback resumption), the browsable library (`is_media_library_available` false: Android Auto, Wear OS),
+  a notification when Android refuses the foreground service from the background (Android 12 and later: the
+  notification is posted without it, and playback in the background may be stopped by the system). Tested by
+  compiling it and its rules' host tests only, not on a device. Media3's session (`media-session-media3`, or
+  `media-exoplayer` with `media-control`) is as follows.
+- Android with Media3: Media3's session (media3-session 1.11.1, the player's version) in a `MediaLibraryService` of
+  `:kompoz-media-session-media3`'s (kompoz-media-session-media3's module, stage 21; stage 20: `:kompoz-media-session`;
+  it shows either engine's playback, the service's own playback resumption plays through an ExoPlayer of its own), as
+  Nucleus's: Media3's own media
   notification (its small icon Media3's, its channel named by Media3's strings) and foreground service, started as the session first plays; starting it from the background can
   be refused by Android (the session's controls still work, without the notification). A headset's or a car's play
   key with the app's process gone resumes playback through Media3's `MediaButtonReceiver` (declared by the module):
@@ -1150,7 +1176,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   moving, removing items) are not taken: the playlist is the app's. Tested on the API 34 emulator only (`cargo
   xtask android media-check`, the play key pressed with `adb shell input keyevent`).
 - The media library (`MediaLibraryEffect`, `MediaLibraryBinding`: a tree of `LibraryItem`s) is browsed on Android
-  alone — Android Auto, Android Automotive, Wear OS and the system's playback resumption, through the same service
+  alone, with Media3's session (stage 21: `is_media_library_available`) — Android Auto, Android Automotive, Wear OS and the system's playback resumption, through the same service
   (exported, with the framework's and Media3's browser actions); the desktop and the web have no system browser of an
   app's media (there it is shown nowhere). One library per app, the latest binding's. Android Auto lists an app once
   its manifest says so, one line of its own (an app without a library mustn't show in the car):
@@ -1162,7 +1188,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   goes to the app's `onPlay` (its folder's playable items from it on, Android Auto's way), and the app's player shown
   in the session (`MediaSessionEffect`) is what the browser sees play. Searching (Android Auto's search box and voice)
   finds playable items by every word of the query in their title, artist or album. Artwork is handed to other apps as
-  `content:` URIs of `:kompoz-media-session`'s read-only provider (only the URIs the app made artwork; a URL's picture
+  `content:` URIs of `:kompoz-media-session-media3`'s read-only provider (only the URIs the app made artwork; a URL's picture
   downloaded once into the app's cache, through the core HTTP layer as a media's URL is). Items take no HTTP headers (an
   app's `onPlay` can add them; the service's own player plays without them). Checked with the framework's and Media3's
   browsers bound to the service in the showcase's media check on the API 34 emulator, not in a car or the Desktop Head

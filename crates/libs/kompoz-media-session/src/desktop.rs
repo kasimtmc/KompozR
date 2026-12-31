@@ -8,6 +8,11 @@ use kompoz_media_control::{
 use std::cell::RefCell;
 use std::rc::Rc;
 
+/// Whether the desktop has a media center (kompoz-media-control's service, where it has a backend).
+pub(crate) fn available() -> bool {
+    MediaControlService::is_available()
+}
+
 /// The desktop's media center as a session: one per app on every desktop OS, the latest binding's.
 ///
 /// Kotlin: `DesktopMediaSession`

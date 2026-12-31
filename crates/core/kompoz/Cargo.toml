@@ -28,7 +28,8 @@ full = [
     "filekit", "preview", "video", "mpv", "media", "media-codecs-av1", "media-codecs-vpx", "media-codecs-theora",
     "media-codecs-opus", "media-codecs-vorbis", "media-codecs-flac", "media-codecs-mp3",
     "media-codecs-alac", "media-codecs-wavpack", "media-codecs-ape", "media-codecs-dsd", "media-codecs",
-    "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes", "open-with",
+    "media-exoplayer", "media-streaming", "media-control", "media-session-media3", "secrets", "folder-watch",
+    "storage-volumes", "open-with",
     "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-color-scheme", "pip",
     "gles", "audio", "datastore", "datastore-serde", "json-serde", "mime", "mime-shared-mime-info", "share",
     "recent-files", "file-permissions", "file-links",
@@ -147,14 +148,18 @@ media-codecs-wavpack = ["dep:kompoz-media-codec-wavpack", "media"]
 media-codecs-ape = ["dep:kompoz-media-codec-ape", "media"]
 media-codecs-dsd = ["dep:kompoz-media-codec-dsd", "media"]
 # Media3's ExoPlayer as Android's media engine (stage 20: out of `media`; its adaptive streams, downloads and disk
-# cache), registered over KompozR's own MediaCodec engine; nothing elsewhere
-media-exoplayer = ["dep:kompoz-media-exoplayer", "media"]
+# cache), registered over KompozR's own MediaCodec engine; nothing elsewhere. (stage 21: with `media-control`, the
+# media session Media3's too: `media-session-media3`)
+media-exoplayer = ["dep:kompoz-media-exoplayer", "media", "kompoz-media-session?/media3"]
 # Streaming: HLS, MPEG-DASH, Smooth Streaming (Android plays them through Media3's modules: ExoPlayer's)
 media-streaming = [
     "dep:kompoz-media-hls", "dep:kompoz-media-dash", "dep:kompoz-media-smoothstreaming", "media", "media-exoplayer",
 ]
-# The system's media controls: the media center, a playback's session
+# The system's media controls: the media center, a playback's session (on Android the framework's own, no AndroidX)
 media-control = ["dep:kompoz-media-control", "dep:kompoz-media-session", "media"]
+# (stage 21) Android's media session through Media3 (its notification, the browsable library for Android Auto, Wear OS
+# and the system's playback resumption) where KompozR's own engine plays; nothing elsewhere
+media-session-media3 = ["media-control", "dep:kompoz-media-session-media3", "kompoz-media-session?/media3"]
 # The system services
 secrets = ["dep:kompoz-secrets"]
 folder-watch = ["dep:kompoz-folder-watch"]
@@ -350,6 +355,9 @@ kompoz-media-exoplayer = { path = "../../libs/kompoz-media-exoplayer", version =
 kompoz-audio-player = { path = "../../libs/kompoz-audio-player", version = "0.6.0", optional = true }
 kompoz-media-control = { path = "../../libs/kompoz-media-control", version = "0.6.0", optional = true }
 kompoz-media-session = { path = "../../libs/kompoz-media-session", version = "0.6.0", optional = true }
+# (stage 21: Android's media session through Media3, a crate for its Gradle module alone; kompoz-media-session's
+# `media3` feature)
+kompoz-media-session-media3 = { path = "../../libs/kompoz-media-session-media3", version = "0.6.0", optional = true }
 # (stage 17 V6a: Nucleus's media-hls, media-dash and media-smoothstreaming — HLS, MPEG-DASH, Smooth Streaming)
 kompoz-media-dash = { path = "../../libs/kompoz-media-dash", version = "0.6.0", optional = true }
 kompoz-media-hls = { path = "../../libs/kompoz-media-hls", version = "0.6.0", optional = true }

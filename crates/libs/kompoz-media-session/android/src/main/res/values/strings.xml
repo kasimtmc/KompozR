@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The media notification's buttons (KompozMediaPlaybackService), as the system reads them out. -->
+<resources>
+    <string name="kompoz_media_play">Play</string>
+    <string name="kompoz_media_pause">Pause</string>
+    <string name="kompoz_media_previous">Previous</string>
+    <string name="kompoz_media_next">Next</string>
+</resources>

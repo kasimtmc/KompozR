@@ -1,0 +1,9 @@
+package guide.platform
+
+import dev.kompozr.media.engine.*
+
+// A music player's playlist: its songs joined gaplessly (each file's encoder delay and padding left out: an album
+// recorded as one plays as one), or, as the listener asks in the settings, overlapped over their last seconds.
+fun setCrossfade(player: MediaPlaybackState, seconds: Long) {
+    player.crossfade = if (seconds > 0) MediaCrossfade(durationMs = seconds * 1000, curve = CrossfadeCurve.EQUAL_POWER) else null
+}

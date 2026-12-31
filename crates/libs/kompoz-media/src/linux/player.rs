@@ -34,6 +34,12 @@
 //! crosses them. A live stream's window runs to what the demuxer has loaded past its edge. A stored download plays
 //! from the device ([`kompoz_media_engine::downloads::playable_uri`]: its file, or the loopback server's URL).
 //!
+//! (stage 21) A playlist's next item of sound alone is queued in the session's playbin3 (its `uri` set as the current
+//! one is about to finish: GStreamer's gapless playback), each stream trimmed by GStreamer's own parsers and decoders
+//! (mpegaudioparse's LAME/Xing delay and padding, qtdemux's edit lists, Ogg's pre-skip and granules); the next item is
+//! reported as its stream starts (STREAM_START). The engine doesn't overlap two items: a crossfade is the player's
+//! (two sessions, their volumes faded).
+//!
 //! The only `unsafe` code of the engine is here, each block saying why it holds.
 
 #![allow(unsafe_code)]
@@ -207,6 +213,7 @@ const MESSAGE_BUFFERING: c_uint = 32;
 const MESSAGE_APPLICATION: c_uint = 16384;
 const MESSAGE_ELEMENT: c_uint = 32768;
 const MESSAGE_ASYNC_DONE: c_uint = 2097152;
+const MESSAGE_STREAM_START: c_uint = 4194304;
 const MESSAGE_QOS: c_uint = 16777216;
 const MESSAGE_STREAM_COLLECTION: c_uint = 2147483652;
 const MESSAGE_STREAMS_SELECTED: c_uint = 2147483653;
@@ -705,6 +712,11 @@ struct State {
     buffering_paused: bool,
     buffering: bool,
     looping: bool,
+    /// (stage 21) The next item queued (its GStreamer URI), set as playbin3's `uri` when it is about to finish; an
+    /// item switched to whose stream hasn't started yet; the URI of the item playing, once it isn't the first.
+    next_uri: Option<String>,
+    item_switch: bool,
+    item_uri: Option<String>,
     closest_sync: bool,
     preserves_pitch: bool,
     rate: f64,
@@ -1051,8 +1063,13 @@ fn open_session(
             (f.g_object_set)(pipeline, c"audio-filter".as_ptr(), audio_bin, std::ptr::null::<c_char>());
             tempo_parts = (queue as usize, tempo as usize, output as usize);
         }
-        if let Some(sink) = audio_sink.and_then(|s| CString::new(s).ok()) {
-            let sink = (f.gst_element_factory_make)(sink.as_ptr(), std::ptr::null());
+        if let Some(name) = audio_sink.and_then(|s| CString::new(s).ok()) {
+            // (stage 21: a pipeline's description — `a ! b` — is a bin of its own, as gst-launch's)
+            let sink = if name.to_bytes().contains(&b'!') {
+                parse_bin(f, &name)
+            } else {
+                (f.gst_element_factory_make)(name.as_ptr(), std::ptr::null())
+            };
             if !sink.is_null() {
                 if has_property(f, sink, c"sync") {
                     (f.g_object_set)(sink, c"sync".as_ptr(), 1 as c_int, std::ptr::null::<c_char>());
@@ -1097,6 +1114,9 @@ fn open_session(
                 buffering_paused: false,
                 buffering: false,
                 looping: false,
+                next_uri: None,
+                item_switch: false,
+                item_uri: None,
                 closest_sync: false,
                 preserves_pitch: true,
                 rate: 1.0,
@@ -1204,6 +1224,16 @@ fn open_session(
             std::ptr::null_mut(),
             0,
         );
+        // (stage 21) The next item queued goes on gaplessly.
+        let finishing: unsafe extern "C" fn(Ptr, Ptr) = on_about_to_finish;
+        (f.g_signal_connect_data)(
+            pipeline,
+            c"about-to-finish".as_ptr(),
+            finishing as *const c_void,
+            data,
+            std::ptr::null_mut(),
+            0,
+        );
         let bus_shared = shared.clone();
         let thread = std::thread::Builder::new().name("kompoz-media-bus".into()).spawn(move || bus_shared.bus_loop());
         let session = GstSession { shared, bus_thread: Mutex::new(thread.ok()) };
@@ -1232,8 +1262,9 @@ pub struct GstEngine {
 }
 
 impl GstEngine {
-    /// An engine whose sessions play the sound through `audio_sink` (a GStreamer element's name; none: the
-    /// desktop's, `autoaudiosink`'s choice) — what a test without a sound device plays through (`fakeaudiosink`) —,
+    /// An engine whose sessions play the sound through `audio_sink` (a GStreamer element's name, or (stage 21) a
+    /// pipeline's description as gst-launch-1.0 takes it, `a ! b`; none: the desktop's, `autoaudiosink`'s choice) —
+    /// what a test without a sound device plays through (`fakeaudiosink`, or a file it reads back) —,
     /// without their picture when `audio_only`.
     pub fn new(audio_only: bool, audio_sink: Option<&str>) -> GstEngine {
         GstEngine {

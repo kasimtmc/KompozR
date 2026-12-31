@@ -83,6 +83,7 @@ library media-codecs-dsd media-codecs-dsd kompoz_media_codec_dsd
 library media-exoplayer media-exoplayer kompoz_media_exoplayer
 library media-streaming media-streaming kompoz_media_hls kompoz_media_dash kompoz_media_smoothstreaming
 library media-control media-control kompoz_media_control kompoz_media_session
+library media-session-media3 media-session-media3 kompoz_media_session_media3
 library secrets secrets kompoz_secrets
 library datastore datastore kompoz_datastore
 library json json kompoz_json

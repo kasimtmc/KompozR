@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kompoz_media_play">Oynat</string>
+    <string name="kompoz_media_pause">Duraklat</string>
+    <string name="kompoz_media_previous">Önceki</string>
+    <string name="kompoz_media_next">Sonraki</string>
+</resources>

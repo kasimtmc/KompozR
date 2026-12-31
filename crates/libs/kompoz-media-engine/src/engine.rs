@@ -859,6 +859,12 @@ pub trait PlaybackSession {
     }
     /// Forgets the source [`queue_next`](Self::queue_next) queued, if it hasn't started.
     fn clear_next(&self) {}
+    /// (stage 21) The crossfade into the source [`queue_next`](Self::queue_next) queues (none: back to back): true
+    /// where the engine overlaps the two itself, mixing their samples along its curve; false where it can't (the
+    /// player then overlaps two sessions of its own, their volumes faded).
+    fn set_crossfade(&self, crossfade: Option<crate::types::MediaCrossfade>) -> bool {
+        crossfade.is_none()
+    }
     /// Plays the track `id` of [`SessionListener::on_tracks`]: that audio language, that video variant (no longer
     /// adaptive), those subtitles (their cues reported through [`SessionListener::on_cues`]).
     fn select_track(&self, id: &str) {

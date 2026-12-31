@@ -14,10 +14,13 @@
 //! binding.close();
 //! ```
 //!
-//! Each platform's own session ([`platform_media_session`]): on the desktop kompoz-media-control's service (MPRIS on
-//! Linux, System Media Transport Controls on Windows, Now Playing on macOS: one per app, the latest binding's); on
-//! Android Media3's `MediaSession` with its media notification (this library's own, through its `:kompoz-media-session`
-//! Gradle module, stage 20; it shows any engine's playback); on the web the browser's `navigator.mediaSession`. This
+//! Each platform's own session ([`platform_media_session`], [`is_media_session_available`]): on the desktop
+//! kompoz-media-control's service (MPRIS on Linux, System Media Transport Controls on Windows, Now Playing on macOS: one
+//! per app, the latest binding's); on Android (it shows any engine's playback) the framework's own
+//! `android.media.session.MediaSession` with a MediaStyle notification and a `mediaPlayback` foreground service, no
+//! AndroidX (stage 21: this library's `:kompoz-media-session` Gradle module), or with the `media3` feature Media3's
+//! `MediaLibrarySession` with its notification and the browsable library (`:kompoz-media-session-media3`, the umbrella's
+//! `media-exoplayer` or `media-session-media3` turning it on); on the web the browser's `navigator.mediaSession`. This
 //! library sets Android's and the web's as the platform starts (its hooks: it registers itself as it is linked);
 //! elsewhere the desktop's is used.
 //!
@@ -26,7 +29,7 @@
 //! app's `MediaSession`).
 //!
 //! Beside the player, a browsable library of the app's media ([`MediaLibraryEffect`], [`library`]'s): what Android
-//! Auto and the system's other media browsers show and play.
+//! Auto and the system's other media browsers show and play (Media3's session only: [`is_media_library_available`]).
 
 #![allow(non_snake_case)]
 
@@ -45,11 +48,12 @@ pub use binding::{MediaSessionBinding, MediaSessionEffect, state_of};
 pub use desktop::DesktopMediaSession;
 pub use library::{
     LibraryContentStyle, LibraryItem, LibraryPlayRequest, MediaLibraryBinding, MediaLibraryEffect, NoMediaLibrary,
-    PlatformMediaLibrary, PlatformMediaLibraryFactory, platform_media_library, set_platform_media_library_factory,
+    PlatformMediaLibrary, PlatformMediaLibraryFactory, is_media_library_available, platform_media_library,
+    set_platform_media_library_factory,
 };
 pub use session::{
     PlatformMediaSession, PlatformMediaSessionFactory, SessionCommand, SessionCommandSeekBy, SessionCommandSeekTo,
-    SessionState, platform_media_session, set_platform_media_session_factory,
+    SessionState, is_media_session_available, platform_media_session, set_platform_media_session_factory,
 };
 
 // (the playback a session shows: media-engine's, as Nucleus's media-session's API names it)
@@ -60,7 +64,8 @@ pub mod prelude {
     pub use crate::{
         LibraryContentStyle, LibraryItem, LibraryPlayRequest, MediaLibraryBinding, MediaLibraryEffect,
         MediaSessionBinding, MediaSessionEffect, PlatformMediaLibrary, PlatformMediaSession, SessionCommand,
-        SessionState, platform_media_library, platform_media_session,
+        SessionState, is_media_library_available, is_media_session_available, platform_media_library,
+        platform_media_session,
     };
 }
 

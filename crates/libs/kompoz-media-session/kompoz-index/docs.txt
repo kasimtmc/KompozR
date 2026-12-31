@@ -33,6 +33,8 @@ doc	library	LibraryItem	group_title	The heading this item is shown under among i
 doc	active	ActiveMediaSession	has_next	Whether it has a next item (`SessionCommand.Next` goes somewhere).
 doc	active	ActiveMediaSession	has_previous	Whether it has a previous item (as `SessionState.hasPrevious` tells the system's controls).
 doc	library	LibraryItem	is_browsable	Whether it is browsed (no `uri`, or children).
+doc	library		is_media_library_available	(stage 21) Whether the platform shows a browsable media library: Android with Media3's session (the `media3` feature: `:kompoz-media-session-media3`), where Android Auto, Wear OS and the system's other media browsers browse it. False — the framework's own session on Android, the desktop, the web —: `platformMediaLibrary`'s is `NoMediaLibrary`, which shows nothing.
+doc	session		is_media_session_available	(stage 21) Whether the platform shows a media session: a session's of the platform's own set (Android's — Media3's or the framework's —, the web's), else the desktop's media center where it has one (kompoz-media-control's service: an MPRIS bus on Linux, SMTC, Now Playing). False: `platformMediaSession`'s shows nothing.
 doc	library	LibraryItem	is_playable	Whether it plays (it has a `uri`).
 doc	active	ActiveMediaSession	is_playing	Whether it plays (the play/pause button's icon).
 doc	library	LibraryPlayRequest	item	The item it starts at.

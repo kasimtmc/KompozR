@@ -340,6 +340,7 @@ impl PlaybackEngine for MediaCodecEngine {
             session: id,
             interruption_mode: mode,
             extension_renderer_mode: self.config.extension_renderer_mode,
+            queued: false,
         };
         let spawned = std::thread::Builder::new().name("kompoz-mediacodec".into()).spawn(move || {
             // (attached to the VM for the thread's life: MediaExtractor's HTTP and the Java calls need it)
@@ -445,6 +446,20 @@ impl PlaybackSession for MediaCodecSession {
 
     fn set_skip_silence(&self, skip: bool) {
         self.send(Command::SkipSilence(skip));
+    }
+
+    /// (stage 21) A sound read whole: the next item joins it in the same AAudio stream, sample-exactly (each item's
+    /// encoder delay and padding dropped).
+    fn queues_next(&self) -> bool {
+        self.status.joins.load(Ordering::Relaxed)
+    }
+
+    fn queue_next(&self, uri: &str) {
+        self.send(Command::QueueNext(uri.to_string()));
+    }
+
+    fn clear_next(&self) {
+        self.send(Command::ClearNext);
     }
 
     fn skips_silence(&self) -> bool {

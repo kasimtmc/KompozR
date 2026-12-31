@@ -260,6 +260,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     // (its video_surface test through OpenGL ES: kompoz-gpu-gles, a dev-dependency on Linux and Android)
     ("kompoz-media-player", &[Linux, Android]),
     ("kompoz-media-session", &[Android, Web]),
+    ("kompoz-media-session-media3", &[Android]),
     ("kompoz-media-smoothstreaming", &[Android]),
     // (stage 21: its `shared-mime-info` feature reads Linux's desktop database; the table everywhere)
     ("kompoz-mime", &[Linux]),

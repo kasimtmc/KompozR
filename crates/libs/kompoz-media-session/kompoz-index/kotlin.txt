@@ -82,6 +82,8 @@ item	hasPrevious	has_previous	Method	active	ActiveMediaSession		Ref	bool
 item	hasPrevious	has_previous	Property	session	SessionState		Ref	bool	
 item	id	id	Property	library	LibraryItem		Ref	String	REACHABLE
 item	isBrowsable	is_browsable	Method	library	LibraryItem		Ref	bool	REACHABLE
+item	isMediaLibraryAvailable	is_media_library_available	Function	library			None	bool	REACHABLE
+item	isMediaSessionAvailable	is_media_session_available	Function	session			None	bool	
 item	isPlayable	is_playable	Method	library	LibraryItem		Ref	bool	REACHABLE
 item	isPlaying	is_playing	Method	active	ActiveMediaSession		Ref	bool	
 item	item	item	Method	library	LibraryPlayRequest		Ref	Option<&LibraryItem>	REACHABLE
@@ -195,6 +197,8 @@ package	find
 package	hasNext
 package	hasPrevious
 package	isBrowsable
+package	isMediaLibraryAvailable
+package	isMediaSessionAvailable
 package	isPlayable
 package	isPlaying
 package	item
@@ -242,4 +246,5 @@ module	LibraryPlayRequest	library
 module	MediaLibraryBinding	library
 module	MediaLibraryEffect	library
 module	PlatformMediaLibrary	library
+module	is_media_library_available	library
 module	platform_media_library	library

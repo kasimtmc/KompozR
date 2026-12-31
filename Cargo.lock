@@ -684,6 +684,7 @@ dependencies = [
  "kompoz-media-hls",
  "kompoz-media-player",
  "kompoz-media-session",
+ "kompoz-media-session-media3",
  "kompoz-media-smoothstreaming",
  "kompoz-media-transformer",
  "kompoz-mime",
@@ -1723,6 +1724,7 @@ dependencies = [
  "kompoz-lifecycle",
  "kompoz-media-control",
  "kompoz-media-engine",
+ "kompoz-media-session-media3",
  "kompoz-net",
  "kompoz-platform",
  "kompoz-platform-sys",
@@ -1732,6 +1734,10 @@ dependencies = [
  "kompoz-ui",
  "kompoz-web",
 ]
+
+[[package]]
+name = "kompoz-media-session-media3"
+version = "0.6.0"
 
 [[package]]
 name = "kompoz-media-smoothstreaming"

@@ -66,6 +66,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`media-exoplayer`](#media-exoplayer) | 0.6.0 | `kompoz-media-exoplayer` | `kompoz::media_exoplayer` |  | `media` |
 | [`media-streaming`](#media-streaming) | 0.6.0 | `kompoz-media-hls`, `kompoz-media-dash`, `kompoz-media-smoothstreaming` | `kompoz::media_hls`, `kompoz::media_dash`, `kompoz::media_smoothstreaming` | `dev.kompozr.media.hls`, `dev.kompozr.media.dash`, `dev.kompozr.media.smoothstreaming` | `media`, `media-exoplayer` |
 | [`media-control`](#media-control) | 0.6.0 | `kompoz-media-control`, `kompoz-media-session` | `kompoz::media_control`, `kompoz::media_session` | `dev.kompozr.media.control`, `dev.kompozr.media.session` | `media` |
+| [`media-session-media3`](#media-session-media3) | 0.6.0 | `kompoz-media-session-media3` |  |  | `media-control` |
 | [`secrets`](#secrets) | 0.6.0 | `kompoz-secrets` | `kompoz::secrets` | `dev.kompozr.secrets` |  |
 | [`datastore`](#datastore) | 0.6.0 | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`json`](#json) | 0.6.0 | `kompoz-json` | `kompoz::json` | `dev.kompozr.json` |  |
@@ -1058,8 +1059,20 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Karşılığı:** Nucleus's media-session
 - **`kompoz::prelude` içinde:** kendi ön yüklemesi, `kompoz_media_session::prelude`
 - **Herkese açık alt modülleri:** `android` (`kompoz::media_session::android`, `dev.kompozr.media.session.android`); `library` (`kompoz::media_session::library`, `dev.kompozr.media.session.library`); `web` (`kompoz::media_session::web`, `dev.kompozr.media.session.web`; yalnızca şu koşulda: `all(target_family = "wasm", target_os = "unknown")`)
-- **Android:** Gradle modülü `:kompoz-media-session` (`android/`); ad alanı `dev.kompozr.media.session`; en düşük SDK 29; derlendiği SDK 36; izinleri `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`; Maven paketleri `androidx.media3:media3-exoplayer:1.11.1`, `androidx.media3:media3-session:1.11.1`
+- **Android:** Gradle modülü `:kompoz-media-session` (`android/`); ad alanı `dev.kompozr.media.session`; en düşük SDK 29; derlendiği SDK 36; izinleri `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`
 - **Web:** JavaScript modülü `src/web/session.js`
+
+### `media-session-media3`
+
+- **Açtıkları:** `media-control`
+
+#### kompoz-media-session-media3
+
+*KompozR's media session on Android through Media3 (kompoz-media-session's `media3` feature: the :kompoz-media-session-media3 Gradle module — Media3's MediaLibrarySession and its notification, the app's browsable library for Android Auto, Wear OS and the system's playback resumption, its artwork provider); without it the session is the framework's own, AndroidX-free*
+
+- Rust `kompoz_media_session_media3` (şemsiyede modülü yok)
+- **`kompoz::prelude` içinde:** adlarından hiçbiri (yollarıyla anılır)
+- **Android:** Gradle modülü `:kompoz-media-session-media3` (`android/`); ad alanı `dev.kompozr.media.session.media3`; en düşük SDK 29; derlendiği SDK 36; izinleri `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`; Maven paketleri `androidx.media3:media3-exoplayer:1.11.1`, `androidx.media3:media3-session:1.11.1`
 
 ### `secrets`
 

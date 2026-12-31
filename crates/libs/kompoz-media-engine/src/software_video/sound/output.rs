@@ -80,37 +80,60 @@ pub fn open_sound_device(
 /// Frames handed to the device and what media time they are.
 #[derive(Debug, Default)]
 struct Timeline {
-    /// (running index of the first frame, its media µs, frames, media µs a frame)
-    pieces: VecDeque<(i64, i64, i64, f64)>,
+    pieces: VecDeque<Piece>,
+}
+
+/// A run of frames handed to the device: the running index of its first frame, its media µs, how many, the media
+/// µs of each, and (stage 21) which item of a gapless playlist they are of ([`SoundFeed::set_item`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Piece {
+    first: i64,
+    media_us: i64,
+    frames: i64,
+    per: f64,
+    item: u64,
+}
+
+impl Piece {
+    fn end_us(&self) -> i64 {
+        self.media_us + (self.frames as f64 * self.per).round() as i64
+    }
 }
 
 impl Timeline {
-    fn add(&mut self, first: i64, media_us: i64, frames: i64, per: f64) {
-        if let Some(last) = self.pieces.back_mut() {
-            let end = last.1 + (last.2 as f64 * last.3).round() as i64;
-            if last.0 + last.2 == first && (last.3 - per).abs() < 1e-9 && (end - media_us).abs() <= 1 {
-                last.2 += frames;
-                return;
-            }
+    fn add(&mut self, piece: Piece) {
+        if let Some(last) = self.pieces.back_mut()
+            && last.first + last.frames == piece.first
+            && (last.per - piece.per).abs() < 1e-9
+            && (last.end_us() - piece.media_us).abs() <= 1
+            && last.item == piece.item
+        {
+            last.frames += piece.frames;
+            return;
         }
-        self.pieces.push_back((first, media_us, frames, per));
+        self.pieces.push_back(piece);
         while self.pieces.len() > 512 {
             self.pieces.pop_front();
         }
     }
 
-    fn media_us(&self, frame: i64) -> Option<i64> {
+    /// The piece `frame` is in (the first one before them all).
+    fn piece(&self, frame: i64) -> Option<&Piece> {
         let first = self.pieces.front()?;
-        if frame < first.0 {
-            return Some(first.1);
+        if frame < first.first {
+            return Some(first);
         }
-        let p = self.pieces.iter().rev().find(|p| p.0 <= frame)?;
-        let into = (frame - p.0).min(p.2);
-        Some(p.1 + (into as f64 * p.3).round() as i64)
+        self.pieces.iter().rev().find(|p| p.first <= frame)
     }
 
-    fn end_us(&self) -> Option<i64> {
-        self.pieces.back().map(|p| p.1 + (p.2 as f64 * p.3).round() as i64)
+    /// The media time of `frame`, and its item; never past what was written of that item (an underrun holds the
+    /// time).
+    fn media_us(&self, frame: i64) -> Option<(i64, u64)> {
+        let p = self.piece(frame)?;
+        let into = if frame < p.first { 0 } else { (frame - p.first).min(p.frames) };
+        let at = p.media_us + (into as f64 * p.per).round() as i64;
+        let end = self.pieces.iter().rev().find(|q| q.item == p.item).map_or(at, Piece::end_us);
+        Some((at.min(end), p.item))
     }
 }
 
@@ -130,6 +153,8 @@ struct Ring {
     finished: bool,
     /// The most frames held.
     capacity: usize,
+    /// (stage 21) The item of a gapless playlist the frames written now are of.
+    item: u64,
 }
 
 /// The ring between the decoding side and a device (module docs).
@@ -159,6 +184,7 @@ impl SoundFeed {
                 last_pull: None,
                 finished: false,
                 capacity,
+                item: 0,
             }),
             space: Condvar::new(),
             latency_us: AtomicI64::new(0),
@@ -252,7 +278,8 @@ impl SoundFeed {
         let first = r.written;
         r.samples.extend(&samples[..frames * c]);
         r.written += frames as i64;
-        r.timeline.add(first, media_us, frames as i64, per_frame_us);
+        let item = r.item;
+        r.timeline.add(Piece { first, media_us, frames: frames as i64, per: per_frame_us, item });
         frames
     }
 
@@ -285,7 +312,8 @@ impl SoundFeed {
         r.written = r.taken;
         let first = r.written;
         // (a zero-length piece: the time stands at the seek's until the first frame is heard)
-        r.timeline.pieces.push_back((first, media_us, 0, 0.0));
+        let item = r.item;
+        r.timeline.pieces.push_back(Piece { first, media_us, frames: 0, per: 0.0, item });
         r.finished = false;
         r.last_pull = None;
         self.interrupt.store(false, Ordering::Relaxed);
@@ -294,6 +322,11 @@ impl SoundFeed {
     /// The decoding side has written the stream's end.
     pub fn finish(&self) {
         self.lock().finished = true;
+    }
+
+    /// (stage 21) More is written after all (the next item of a gapless playlist queued after the end was).
+    pub(crate) fn go_on(&self) {
+        self.lock().finished = false;
     }
 
     /// Whether the stream's last frame has been heard.
@@ -311,6 +344,21 @@ impl SoundFeed {
 
     /// The media time being heard now (none before anything was written since the start).
     pub fn now_us(&self) -> Option<i64> {
+        self.now().map(|(us, _)| us)
+    }
+
+    /// (stage 21) Which item of a gapless playlist is being heard now (none before anything was written).
+    pub(crate) fn heard_item(&self) -> Option<u64> {
+        self.now().map(|(_, item)| item)
+    }
+
+    /// (stage 21) The frames written from now on are of item `item` of a gapless playlist: their media time starts
+    /// anew (the item's own), and the time heard is theirs once the first of them is heard.
+    pub(crate) fn set_item(&self, item: u64) {
+        self.lock().item = item;
+    }
+
+    fn now(&self) -> Option<(i64, u64)> {
         let r = self.lock();
         let rate = i64::from(r.rate);
         let latency_frames = self.latency_us.load(Ordering::Relaxed) * rate / 1_000_000;
@@ -323,9 +371,7 @@ impl SoundFeed {
             let moved = (t.elapsed().as_micros() as i64 * rate / 1_000_000).min(frames);
             heard += moved - frames;
         }
-        let at = r.timeline.media_us(heard)?;
-        // (never past what was written: an underrun holds the time)
-        Some(r.timeline.end_us().map_or(at, |end| at.min(end)))
+        r.timeline.media_us(heard)
     }
 }
 

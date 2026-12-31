@@ -64,6 +64,7 @@ item	Dsf	Dsf	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Dts	Dts	Variant	sound::frames	Coding		None	Coding	
 item	DuckOthers	DuckOthers	Variant	types	InterruptionMode		None	InterruptionMode	
 item	EQUALIZER_Q	EQUALIZER_Q	Value	audio			None	f64	REACHABLE
+item	EQUAL_POWER	EQUAL_POWER	Variant	types	CrossfadeCurve		None	CrossfadeCurve	
 item	ERROR	ERROR	Variant	util	MediaPlayerLoggingLevel		None	MediaPlayerLoggingLevel	
 item	EXACT	EXACT	Variant	types	SeekMode		None	SeekMode	
 item	Eac3	Eac3	Variant	mp4	Codec		None	Codec	REACHABLE
@@ -119,9 +120,11 @@ param	0	0	MediaInfo	none		0
 item	Ivf	Ivf	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Known	Known	Variant	probe	ProbeOutcome		None	ProbeOutcome	REACHABLE
 param	0	0	MediaProbe	none		0
+item	LINEAR	LINEAR	Variant	types	CrossfadeCurve		None	CrossfadeCurve	
 item	LOCAL	LOCAL	Constant	probe::input	Budget		None	Budget	
 item	Looped	Looped	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 item	MARGIN	MARGIN	Value	progressive			None	u64	REACHABLE
+item	MAX_CROSSFADE_MS	MAX_CROSSFADE_MS	Value	types			None	i64	
 item	MAX_EQUALIZER_GAIN_DB	MAX_EQUALIZER_GAIN_DB	Value	types			None	f32	
 item	MAX_LOUDNESS_GAIN_DB	MAX_LOUDNESS_GAIN_DB	Value	types			None	f32	
 item	MAX_PLAYBACK_SPEED	MAX_PLAYBACK_SPEED	Value	state			None	f32	
@@ -132,6 +135,9 @@ item	Matroska	Matroska	Variant	software_video::demux	Container		None	Container	R
 item	Matroska	Matroska	Variant	sound	SoundContainer		None	SoundContainer	REACHABLE
 item	MediaClock	new	Function	software_video::sound::output	MediaClock		None	MediaClock	REACHABLE
 item	MediaCodec	MediaCodec	Variant	types	AndroidEngine		None	AndroidEngine	
+item	MediaCrossfade	MediaCrossfade	Function	types			None	MediaCrossfade	NAMED
+param	duration_ms	durationMs	i64	none		0
+param	curve	curve	CrossfadeCurve	rust	CrossfadeCurve::EQUAL_POWER	0
 item	MediaDownload	MediaDownload	Function	downloads			None	MediaDownload	NAMED|REACHABLE
 param	uri	uri	impl Into<String>	none		0
 param	state	state	DownloadState	none		0
@@ -176,6 +182,8 @@ item	NO_PLATFORM_ENGINE	NO_PLATFORM_ENGINE	Value	engine			None	&str	REACHABLE
 item	Network	Network	Variant	engine	SessionErrorKind		None	SessionErrorKind	REACHABLE
 item	NetworkError	NetworkError	Variant	types	VideoPlayerError		None	VideoPlayerError	
 param	message	message	String	none		0
+item	Next	Next	Variant	software_video::sound::player	SoundEvent		None	SoundEvent	
+param	0	0	u64	none		0
 item	NullDevice	new	Function	software_video::sound::output	NullDevice		None	NullDevice	REACHABLE
 param	format	format	SoundFormat	none		0
 param	feed	feed	Arc<SoundFeed>	none		0
@@ -543,6 +551,7 @@ param	android_engine	androidEngine	AndroidEngine	rust	AndroidEngine::Auto	0
 param	extension_renderer_mode	extensionRendererMode	ExtensionRendererMode	rust	ExtensionRendererMode::ON	0
 item	createSink	create_sink	Method	export		ExportPlatform	Ref	Result<Box<dyn MediaSink>, String>	REACHABLE
 param	settings	settings	&SinkSettings	none		0
+item	crossfade	crossfade	Method	state	MediaPlaybackState		Ref	Option<MediaCrossfade>	
 item	cstr	cstr	Method	mp4	BoxWriter		RefMut	()	REACHABLE
 param	s	s	&str	none		0
 field	cues	cues	sound::matroska	Map	Option<u64>
@@ -550,6 +559,7 @@ item	cues	cues	Method	state	MediaPlaybackState		Ref	Vec<String>
 item	currentIndex	current_index	Method	state	MediaPlaybackState		Ref	i32	
 item	currentTime	current_time	Method	state	MediaPlaybackState		Ref	f64	
 item	currentVideo	current_video	Method	engine	VideoOutput		Ref	Option<(u64, Arc<GpuVideoFrame>)>	REACHABLE
+item	curve	curve	Property	types	MediaCrossfade		Ref	CrossfadeCurve	
 item	cutOf	cut_of	Method	engine	PicturePart		Ref	(i32, i32, i32, i32)	REACHABLE
 param	stored_width	storedWidth	i32	none		0
 param	stored_height	storedHeight	i32	none		0
@@ -656,6 +666,7 @@ field	durationMs	duration_ms	clocked	ClockedMedia	i64
 field	durationMs	duration_ms	engine	MediaInfo	i64
 item	durationMs	duration_ms	Property	probe	MediaProbe		Ref	Option<i64>	REACHABLE
 item	durationMs	duration_ms	Method	state	MediaPlaybackState		Ref	i64	
+item	durationMs	duration_ms	Property	types	MediaCrossfade		Ref	i64	
 item	durationMs	duration_ms	Property	types	TimedMetadata		Ref	i64	
 item	durationText	duration_text	Method	state	MediaPlaybackState		Ref	String	
 item	durationUs	duration_us	Method	export		AudioDecoder	Ref	Option<i64>	REACHABLE
@@ -1488,6 +1499,12 @@ item	setColorTransform	set_color_transform	Method	engine	VideoOutput		Ref	()	REA
 param	transform	transform	kompoz_video::ColorTransform	none		0
 item	setColorTransform	set_color_transform	Method	state	MediaPlaybackState		Ref	()	
 param	transform	transform	kompoz_video::ColorTransform	none		0
+item	setCrossfade	set_crossfade	Method	engine		PlaybackSession	Ref	bool	REACHABLE
+param	crossfade	crossfade	Option<crate::types::MediaCrossfade>	none		0
+item	setCrossfade	set_crossfade	Method	state	MediaPlaybackState		Ref	()	
+param	value	value	Option<MediaCrossfade>	none		0
+item	setCrossfades	set_crossfades	Method	test_engine	TestSession		Ref	()	REACHABLE
+param	crossfades	crossfades	bool	none		0
 item	setDefaultAndroidEngine	set_default_android_engine	Function	types			None	()	
 param	engine	engine	AndroidEngine	none		0
 item	setDisplayedFrameMs	set_displayed_frame_ms	Method	test_engine	TestSession		Ref	()	REACHABLE
@@ -1964,6 +1981,7 @@ deref	UnavailableEngine	PlaybackEngine
 deref	VideoDemuxer	CodedSource
 deref	WallClock	PresentationClock
 type	AndroidEngine	AndroidEngine
+type	CrossfadeCurve	CrossfadeCurve
 type	DownloadState	DownloadState
 type	DynamicRange	DynamicRange
 type	DynamicRange.DolbyVision	DynamicRangeDolbyVision
@@ -2016,6 +2034,7 @@ copy	CacheConfig
 copy	Codes
 copy	Coding
 copy	Container
+copy	CrossfadeCurve
 copy	DownloadState
 copy	DynamicRange
 copy	DynamicRangeDolbyVision
@@ -2027,6 +2046,7 @@ copy	InitialPlayerState
 copy	InterruptionMode
 copy	Layout
 copy	Map
+copy	MediaCrossfade
 copy	MediaDownloads
 copy	MediaPlayerLoggingLevel
 copy	MediaPlaylistInfo
@@ -2071,6 +2091,7 @@ package	CodedSource
 package	Coding
 package	Container
 package	ContainerSound
+package	CrossfadeCurve
 package	DTS_EXPRESS
 package	Demuxed
 package	DemuxedTrack
@@ -2108,6 +2129,7 @@ package	LoopbackRequest
 package	LoopbackResponse
 package	LoopbackRoute
 package	MARGIN
+package	MAX_CROSSFADE_MS
 package	MAX_EQUALIZER_GAIN_DB
 package	MAX_LOUDNESS_GAIN_DB
 package	MAX_PLAYBACK_SPEED
@@ -2115,6 +2137,7 @@ package	MAX_RATE
 package	MAX_SEGMENTS
 package	MIN_PLAYBACK_SPEED
 package	MediaClock
+package	MediaCrossfade
 package	MediaDownload
 package	MediaDownloads
 package	MediaHttp
@@ -2282,6 +2305,8 @@ package	contentTypeOf
 package	copy
 package	createMediaPlaybackState
 package	createSink
+package	crossfade
+package	crossfades
 package	cstr
 package	cues
 package	currentIndex
@@ -2582,6 +2607,8 @@ package	setAudioEffects
 package	setAudioTap
 package	setChannels
 package	setColorTransform
+package	setCrossfade
+package	setCrossfades
 package	setDefaultAndroidEngine
 package	setDisplayedFrameMs
 package	setDownloadsBackend
@@ -2767,6 +2794,7 @@ outside	LoopbackRequest	loopback
 outside	LoopbackResponse	loopback
 outside	LoopbackRoute	loopback
 outside	MARGIN	progressive
+outside	MAX_CROSSFADE_MS	
 outside	MAX_EQUALIZER_GAIN_DB	
 outside	MAX_LOUDNESS_GAIN_DB	
 outside	MAX_RATE	audio::tap
