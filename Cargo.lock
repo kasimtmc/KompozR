@@ -633,7 +633,9 @@ dependencies = [
  "kompoz-datastore",
  "kompoz-datatable",
  "kompoz-file-icons",
+ "kompoz-file-links",
  "kompoz-file-manager-service",
+ "kompoz-file-permissions",
  "kompoz-filekit",
  "kompoz-fluent",
  "kompoz-folder-watch",
@@ -696,6 +698,7 @@ dependencies = [
  "kompoz-privileged",
  "kompoz-qr",
  "kompoz-ratingbar",
+ "kompoz-recent-files",
  "kompoz-reorderable",
  "kompoz-resources",
  "kompoz-richtext",
@@ -1003,6 +1006,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-file-links"
+version = "0.6.0"
+dependencies = [
+ "kompoz-runtime",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-file-manager-service"
 version = "0.6.0"
 dependencies = [
@@ -1010,6 +1021,16 @@ dependencies = [
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test-runner",
+]
+
+[[package]]
+name = "kompoz-file-permissions"
+version = "0.6.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-runtime",
+ "libc",
+ "windows",
 ]
 
 [[package]]
@@ -2003,6 +2024,21 @@ dependencies = [
  "kompoz-test",
  "kompoz-test-runner",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-recent-files"
+version = "0.6.0"
+dependencies = [
+ "dispatch2",
+ "kompoz-coroutines",
+ "kompoz-mime",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]

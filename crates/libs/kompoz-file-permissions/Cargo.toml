@@ -1,0 +1,36 @@
+[package]
+name = "kompoz-file-permissions"
+description = "KompozR's file permissions and owners: mode bits read and changed (octal or chmod's symbolic u+x,go-w), a folder's whole tree changed with its progress and a cancel, the owner and group read (their names too) and changed by id or by name, with a query of what this platform can do: Unix's modes and owners on Linux and macOS, the app's own storage on Android, the read-only attribute and the security descriptor's owner on Windows"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (a tree's change on a worker thread, its progress told on the coroutine's)
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
+# (Kotlin's syntax of its types)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+
+# (the users' and groups' names: getpwuid_r, getgrgid_r, getpwnam_r, getgrnam_r)
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Windows: the owner and group of a file's security descriptor (GetNamedSecurityInfoW, SetNamedSecurityInfoW), their
+# accounts' names (LookupAccountSidW, LookupAccountNameW), the privileges an owner's change needs.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_System_Threading",
+]

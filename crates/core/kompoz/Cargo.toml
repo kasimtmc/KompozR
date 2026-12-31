@@ -30,6 +30,7 @@ full = [
     "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes", "open-with",
     "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-color-scheme", "pip",
     "gles", "audio", "datastore", "datastore-serde", "json-serde", "mime", "mime-shared-mime-info", "share",
+    "recent-files", "file-permissions", "file-links",
     "file-icons", "textviewer", "pdf", "hyphenation-patterns", "broadcast", "intent", "audio-tags", "audio-spectrum",
     "json", "http", "updater", "window-frame", "archive", "archive-zip", "archive-tar", "archive-gz", "archive-xz",
     "archive-zst", "archive-write", "trash", "file-manager-service", "terminal", "wallpaper", "wake-lock",
@@ -179,6 +180,12 @@ file-manager-service = ["dep:kompoz-file-manager-service"]
 terminal = ["dep:kompoz-terminal"]
 wallpaper = ["dep:kompoz-wallpaper"]
 wake-lock = ["dep:kompoz-wake-lock"]
+# (stage 21) Recent files: a file noted in the system's recently used list, the list read, a file taken out, cleared
+recent-files = ["dep:kompoz-recent-files", "mime"]
+# (stage 21) Files' modes and owners: read and changed (chmod's clauses too), a folder's tree with its progress
+file-permissions = ["dep:kompoz-file-permissions"]
+# (stage 21) File links: symbolic links everywhere, Windows' junctions and .lnk shortcuts
+file-links = ["dep:kompoz-file-links"]
 # (stage 20) Android's broadcast receivers: an ordered broadcast answered from the app's state while it is on screen
 broadcast = ["dep:kompoz-broadcast", "intent"]
 # (stage 21) Android's intents: another app's activity started by one, or resolved without starting it
@@ -364,6 +371,9 @@ kompoz-file-manager-service = { path = "../../libs/kompoz-file-manager-service",
 kompoz-terminal = { path = "../../libs/kompoz-terminal", version = "0.6.0", optional = true }
 kompoz-wallpaper = { path = "../../libs/kompoz-wallpaper", version = "0.6.0", optional = true }
 kompoz-wake-lock = { path = "../../libs/kompoz-wake-lock", version = "0.6.0", optional = true }
+kompoz-recent-files = { path = "../../libs/kompoz-recent-files", version = "0.6.0", optional = true }
+kompoz-file-permissions = { path = "../../libs/kompoz-file-permissions", version = "0.6.0", optional = true }
+kompoz-file-links = { path = "../../libs/kompoz-file-links", version = "0.6.0", optional = true }
 kompoz-broadcast = { path = "../../libs/kompoz-broadcast", version = "0.6.0", optional = true }
 kompoz-intent = { path = "../../libs/kompoz-intent", version = "0.6.0", optional = true }
 kompoz-authentication = { path = "../../libs/kompoz-authentication", version = "0.6.0", optional = true }

@@ -76,6 +76,29 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Breaking: `FrameRenderer` gains `render_rgba` (a picture as RGBA, for the preview) and `Picture` a `scale` (drawn
   smaller than its layout); `SessionEvent` gains `MediaInfoChanged`.
 
+### Recent files, files' modes and owners, links and shortcuts (stage 21, s21-fileextras)
+
+- kompoz-recent-files, a new library (the umbrella's `recent-files`): `add_recent_file(path)` /
+  `add_recent_file_with(path, RecentFileOptions)` (Kotlin's `addRecentFile`: MIME type, app name and exec, groups,
+  private), `recent_files()` (`RecentFile`: path, MIME type, added/modified/visited, applications, groups),
+  `remove_recent_file`, `clear_recent_files`, `is_recent_files_available(RecentFilesFeature)`; a
+  `RecentFilesBackend` for `set_recent_files_backend`, `XbelFile` one. Linux: freedesktop.org's
+  `recently-used.xbel`, written as GLib writes it, under the file's lock and renamed whole, other apps' data kept,
+  at most 1000 files. Windows: `SHAddToRecentDocs` and the Recent folder. macOS: `NSDocumentController`'s list (the
+  app's own). Android: the app's own XBEL list.
+- kompoz-file-permissions, a new library (`file-permissions`): `permissions_of`, `owner_of` (names and ids; Windows'
+  SIDs), `set_mode`, `set_read_only`, `set_owner(path, user, group)` by `Account::Id` or `Account::Name`,
+  `user_name` / `group_name` / `user_id` / `group_id`, `mode_to_string`; `ModeEdit::parse` reads chmod's octal modes
+  and symbolic clauses (`go-w`, `a+rX`); `change_permissions(path, PermissionChange, on_progress)` changes a file or
+  a folder's tree on a background thread with its progress and a cancel, links not followed, a `ChangeReport` of
+  what couldn't be. Windows: the read-only attribute for the mode, the security descriptor's owner.
+- kompoz-file-links, a new library (`file-links`): `create_symbolic_link`, `read_link`, `link_kind` everywhere
+  (Windows' unprivileged links under Developer Mode, `LinkError::NeedsDeveloperMode` without), Windows' junctions
+  (`create_junction`) and `.lnk` shortcuts (`create_shortcut`, `read_shortcut`: target, arguments, working folder,
+  icon, description), `is_link_available(LinkFeature)`.
+- The prelude takes kompoz-file-permissions' `ModeEdit` and kompoz-file-links' `Shortcut` over Material's icons of
+  those names (theirs are `Icons.Filled.ModeEdit`, `Icons.Filled.Shortcut`).
+
 ### kompoz-share: files and texts handed to the system's share sheet (stage 21, s21-share)
 
 - A new library (the umbrella's `share`): `share(items, title)` (Kotlin's `share(items: List<ShareItem>, title:
@@ -263,6 +286,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   end. `SingleColorLut::from_values` makes a LUT from its colours; a LUT's clones share one table and one texture.
 - Breaking: the export's `FrameRenderer::render` takes a `Picture` (its layers, the composition's effects) instead
   of one frame; `GpuFrames::render_frame` draws one frame as `render` did.
+
+### The Kotlin syntax: nested classes' names by Kotlin's scopes (stage 20, updater ktscope)
+
+- A nested class's own name hides every other type of that name in its outer class and in what that holds, as
+  Kotlin's scopes order them (a type parameter, then the class's nested classes and its supertypes', then each outer
+  class's, before the file's top level and every import): `interface Filter { fun keep(e: Entry): Boolean }` in
+  `class Catalog { data class Entry(…) }` takes a `Catalog.Entry` though kompoz-archive's index has an `Entry`.
+  The names of signatures are bound where they are written, so an object expression's override and a subclass
+  elsewhere in the file read them the same (`object : Catalog.Filter { override fun keep(e: Catalog.Entry) … }`
+  no longer met the library's `Entry` in the interface's signature and failed to compile). The innermost class's
+  nested name is the one taken: two classes nesting an `Entry` each see their own, in types and in calls
+  (`Entry(n)`), no longer whichever was declared first. Outside its classes `Entry` is the imported library's, by
+  its path (`::kompoz::archive::Entry`), no longer the bare name a nested class of the file held back.
+  kompoz-kotlin's `ast::TypeSegment` has the nested class a name is bound to (`nested`, `TypeSegment::new`).
 
 ### `cargo xtask tool install` offline (stage 20, updater toolinst)
 

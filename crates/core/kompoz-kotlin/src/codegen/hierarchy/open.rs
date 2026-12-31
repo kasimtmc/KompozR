@@ -415,14 +415,13 @@ impl Gen<'_, '_> {
             })
             .collect();
         let self_ty = Type {
-            kind: TypeKind::Named(vec![TypeSegment {
-                name: c.name.clone(),
-                args: c
-                    .type_params
+            kind: TypeKind::Named(vec![TypeSegment::new(
+                c.name.clone(),
+                c.type_params
                     .iter()
                     .map(|t| TypeArg::Type { variance: None, ty: named_type(&t.name.name, t.loc) })
                     .collect(),
-            }]),
+            )]),
             nullable: false,
             annotations: Vec::new(),
             loc: c.name.loc,

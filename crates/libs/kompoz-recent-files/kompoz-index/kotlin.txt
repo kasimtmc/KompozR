@@ -1,0 +1,117 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_recent_files's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_recent_files
+item	Add	Add	Variant		RecentFilesFeature		None	RecentFilesFeature	REACHABLE
+item	Clear	Clear	Variant		RecentFilesFeature		None	RecentFilesFeature	REACHABLE
+item	Failed	Failed	Variant		RecentFilesError		None	RecentFilesError	REACHABLE
+param	0	0	String	none		0
+item	List	List	Variant		RecentFilesFeature		None	RecentFilesFeature	REACHABLE
+item	NotFound	NotFound	Variant		RecentFilesError		None	RecentFilesError	REACHABLE
+param	0	0	PathBuf	none		0
+item	RecentFileOptions	RecentFileOptions	Function				None	RecentFileOptions	REACHABLE
+item	Remove	Remove	Variant		RecentFilesFeature		None	RecentFilesFeature	REACHABLE
+item	Unsupported	Unsupported	Variant		RecentFilesError		None	RecentFilesError	REACHABLE
+item	add	add	Method			RecentFilesBackend	Ref	Result<(), RecentFilesError>	REACHABLE
+param	entry	entry	&RecentEntry	none		0
+item	addRecentFile	add_recent_file	Function				None	Result<(), RecentFilesError>	REACHABLE|SUSPEND
+param	path	path	impl Into<PathBuf>	none		0
+item	addRecentFile	add_recent_file_with	Function				None	Result<(), RecentFilesError>	REACHABLE|SUSPEND
+param	path	path	impl Into<PathBuf>	none		0
+param	options	options	RecentFileOptions	none		0
+item	added	added	Property		RecentFile		Ref	Option<i64>	REACHABLE
+field	appExec	app_exec		RecentEntry	String
+item	appExec	app_exec	Property		RecentFileOptions		Ref	Option<String>	REACHABLE
+field	appName	app_name		RecentEntry	String
+item	appName	app_name	Property		RecentFileOptions		Ref	Option<String>	REACHABLE
+item	applications	applications	Property		RecentFile		Ref	Vec<RecentApplication>	REACHABLE
+item	at	at	Function	xbel	XbelFile		None	XbelFile	
+param	path	path	impl Into<PathBuf>	none		0
+item	clear	clear	Method			RecentFilesBackend	Ref	Result<(), RecentFilesError>	REACHABLE
+item	clearRecentFiles	clear_recent_files	Function				None	Result<(), RecentFilesError>	REACHABLE|SUSPEND
+item	count	count	Property		RecentApplication		Ref	u32	REACHABLE
+item	exec	exec	Property		RecentApplication		Ref	String	REACHABLE
+field	groups	groups		RecentEntry	Vec<String>
+item	groups	groups	Property		RecentFile		Ref	Vec<String>	REACHABLE
+item	groups	groups	Property		RecentFileOptions		Ref	Vec<String>	REACHABLE
+item	isAvailable	is_available	Method			RecentFilesBackend	Ref	bool	REACHABLE
+param	feature	feature	RecentFilesFeature	none		0
+field	isPrivate	is_private		RecentEntry	bool
+item	isPrivate	is_private	Property		RecentFile		Ref	bool	REACHABLE
+item	isPrivate	is_private	Property		RecentFileOptions		Ref	bool	REACHABLE
+item	isRecentFilesAvailable	is_recent_files_available	Function				None	bool	REACHABLE
+param	feature	feature	RecentFilesFeature	none		0
+item	lastUsed	last_used	Method		RecentFile		Ref	Option<i64>	REACHABLE
+item	list	list	Method			RecentFilesBackend	Ref	Result<Vec<RecentFile>, RecentFilesError>	REACHABLE
+field	mimeType	mime_type		RecentEntry	String
+item	mimeType	mime_type	Property		RecentFile		Ref	String	REACHABLE
+item	mimeType	mime_type	Property		RecentFileOptions		Ref	Option<String>	REACHABLE
+item	modified	modified	Property		RecentApplication		Ref	Option<i64>	REACHABLE
+item	modified	modified	Property		RecentFile		Ref	Option<i64>	REACHABLE
+item	name	name	Property		RecentApplication		Ref	String	REACHABLE
+field	path	path		RecentEntry	PathBuf
+item	path	path	Property		RecentFile		Ref	PathBuf	REACHABLE
+item	path	path	Method	xbel	XbelFile		Ref	&Path	
+item	recentFiles	recent_files	Function				None	Result<Vec<RecentFile>, RecentFilesError>	REACHABLE|SUSPEND
+item	recentFilesBackend	recent_files_backend	Function				None	Option<Arc<dyn RecentFilesBackend>>	REACHABLE
+item	recentlyUsedXbelPath	recently_used_xbel_path	Function				None	Option<PathBuf>	REACHABLE
+item	remove	remove	Method			RecentFilesBackend	Ref	Result<(), RecentFilesError>	REACHABLE
+param	path	path	&Path	none		0
+item	removeRecentFile	remove_recent_file	Function				None	Result<(), RecentFilesError>	REACHABLE|SUSPEND
+param	path	path	impl Into<PathBuf>	none		0
+item	setRecentFilesBackend	set_recent_files_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn RecentFilesBackend>>	none		0
+item	visited	visited	Property		RecentFile		Ref	Option<i64>	REACHABLE
+item	withAppExec	with_app_exec	Method		RecentFileOptions		Value	RecentFileOptions	REACHABLE
+param	app_exec	appExec	impl Into<String>	none		0
+item	withAppName	with_app_name	Method		RecentFileOptions		Value	RecentFileOptions	REACHABLE
+param	app_name	appName	impl Into<String>	none		0
+item	withGroups	with_groups	Method		RecentFileOptions		Value	RecentFileOptions	REACHABLE
+param	groups	groups	Vec<String>	none		0
+item	withMaxItems	with_max_items	Method	xbel	XbelFile		Value	XbelFile	
+param	max_items	maxItems	usize	none		0
+item	withMimeType	with_mime_type	Method		RecentFileOptions		Value	RecentFileOptions	REACHABLE
+param	mime_type	mimeType	impl Into<String>	none		0
+item	withPrivate	with_private	Method		RecentFileOptions		Value	RecentFileOptions	REACHABLE
+param	is_private	isPrivate	bool	none		0
+deref	DocumentController	RecentFilesBackend
+deref	ShellRecent	RecentFilesBackend
+deref	XbelFile	RecentFilesBackend
+type	RecentFilesError	RecentFilesError
+type	RecentFilesFeature	RecentFilesFeature
+thread-safe	RecentFilesBackend
+copy	RecentFilesFeature
+package	RecentApplication
+package	RecentEntry
+package	RecentFile
+package	RecentFileOptions
+package	RecentFilesBackend
+package	RecentFilesError
+package	RecentFilesFeature
+package	XbelFile
+package	add
+package	addRecentFile
+package	clear
+package	clearRecentFiles
+package	isAvailable
+package	isRecentFilesAvailable
+package	lastUsed
+package	list
+package	path
+package	recentFiles
+package	recentFilesBackend
+package	recentlyUsedXbelPath
+package	remove
+package	removeRecentFile
+package	setRecentFilesBackend
+package	withAppExec
+package	withAppName
+package	withGroups
+package	withMaxItems
+package	withMimeType
+package	withPrivate
+outside	RecentEntry	
+outside	RecentFilesBackend	
+outside	XbelFile	
+outside	recent_files_backend	
+outside	set_recent_files_backend	

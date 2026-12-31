@@ -229,6 +229,21 @@ macro_rules! __kompoz_feature_file_icons {
     };
 }
 
+#[cfg(feature = "file-links")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_file_links {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "file-links"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_file_links {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `file-links` library (feature `file-links` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "file-manager-service")]
 #[doc(hidden)]
 #[macro_export]
@@ -241,6 +256,21 @@ macro_rules! __kompoz_feature_file_manager_service {
 macro_rules! __kompoz_feature_file_manager_service {
     ($name:literal) => {
         ::core::compile_error!(::core::concat!("`", $name, "` needs the `file-manager-service` library (feature `file-manager-service` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "file-permissions")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_file_permissions {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "file-permissions"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_file_permissions {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `file-permissions` library (feature `file-permissions` of `kompoz`)"));
     };
 }
 
@@ -964,6 +994,21 @@ macro_rules! __kompoz_feature_ratingbar {
     };
 }
 
+#[cfg(feature = "recent-files")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_recent_files {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "recent-files"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_recent_files {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `recent-files` library (feature `recent-files` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "reorderable")]
 #[doc(hidden)]
 #[macro_export]
@@ -1412,6 +1457,9 @@ pub mod __unavailable {
     #[deprecated(note = "`MediaPlaybackState` needs the `media` library (feature `media` of `kompoz`)")]
     #[allow(non_camel_case_types)]
     pub struct MediaPlaybackState;
+    #[deprecated(note = "`ModeEdit` needs the `file-permissions` library (feature `file-permissions` of `kompoz`)")]
+    #[allow(non_camel_case_types)]
+    pub struct ModeEdit;
     #[deprecated(note = "`Posture` needs the `material3-adaptive` library (feature `material3-adaptive` of `kompoz`)")]
     #[allow(non_camel_case_types)]
     pub struct Posture;
@@ -1424,6 +1472,9 @@ pub mod __unavailable {
     #[deprecated(note = "`SemanticsProperties` needs the `material3-adaptive` library (feature `material3-adaptive` of `kompoz`)")]
     #[allow(non_camel_case_types)]
     pub struct SemanticsProperties;
+    #[deprecated(note = "`Shortcut` needs the `file-links` library (feature `file-links` of `kompoz`)")]
+    #[allow(non_camel_case_types)]
+    pub struct Shortcut;
     #[deprecated(note = "`Surface` needs the `material3` library (feature `material3` of `kompoz`)")]
     #[allow(non_camel_case_types)]
     pub struct Surface;

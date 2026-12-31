@@ -1,0 +1,77 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_file_permissions's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_file_permissions
+doc		PermissionsFeature	ChangeGroup	A file given to another group (`setOwner` with a group).
+doc		PermissionsFeature	ChangeOwner	A file given to another user (`setOwner` with a user).
+doc		PermissionsError	Failed	What the system said went wrong otherwise, in its words.
+doc		PermissionsError	InvalidMode	A mode `ModeEdit.parse` doesn't take, as it was given.
+doc		PermissionsFeature	Mode	Unix's mode bits read and set as they are (`FilePermissions.mode`, `setMode`).
+doc		PermissionsError	NoSuchGroup	No group of that name or id.
+doc		PermissionsError	NoSuchUser	No user of that name or id.
+doc		PermissionsError	NotFound	The file isn't there.
+doc		PermissionsFeature	Owner	A file's owner and group read, with their names (`ownerOf`).
+doc	tree		PermissionChange	`PermissionChange.default` as Kotlin writes it: `PermissionChange()`, nothing changed.
+sample	ChangePermissionsSample	val folder = "/home/me/Shared"\nvar progress by remember { mutableStateOf(0f) }\nvar cancelled by remember { mutableStateOf(false) }\nvar status by remember { mutableStateOf("") }\nval scope = rememberCoroutineScope()\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Button(onClick = {\n        scope.launch {\n            val edit = ModeEdit.parse("go+rX").getOrThrow()\n            val change = PermissionChange().withMode(edit).withRecursive(true)\n            val report = changePermissions(folder, change) { p ->\n                progress = p.done.toFloat() / p.total\n                !cancelled\n            }.getOrNull()\n            status = if (report == null) "Couldn't change it" else "${report.changed} changed, ${report.failures.size} refused"\n        }\n    }) { Text("Share with everyone") }\n    LinearProgressIndicator(progress = { progress })\n    TextButton(onClick = { cancelled = true }) { Text("Stop") }\n    Text(status)\n}
+doc		PermissionsError	PermissionDenied	The system refused: the file isn't the user's, or another owner needs root (an administrator's right on Windows).
+doc		PermissionsFeature	ReadOnly	The read-only flag read and set (`FilePermissions.isReadOnly`, `setReadOnly`).
+doc		PermissionsError	Unsupported	This platform can't do it (`isPermissionsAvailable` says so).
+doc	mode	ModeEdit	add	The bits `bits` added (`0o111`: everyone may execute).
+doc	mode	ModeEdit	apply	The mode `mode` changed by this edit, for a folder where `isFolder` (the file-type bits of `mode` are kept).
+doc	tree	ChangeReport	cancelled	Whether the progress's callback stopped it before the end (what was changed until then stays so).
+doc	tree		change_permissions	Changes the modes and owners of the file or folder at `path` as `change` says — a folder's whole tree where it is recursive (the top followed where it is a link; links inside not followed: their targets keep their modes, the links themselves are given the owner) — on a worker thread; `onProgress` told on the coroutine's thread how far it is (the latest as they come: not every entry is told), the change stopped where it gives `false`. An entry that can't be changed is in the report's failures and the others are changed still; a single file's error is the call's. Nothing to change is done at once.\n\n```text\nval report = changePermissions(folder, PermissionChange().withMode(ModeEdit.parse("go-w").getOrThrow()).withRecursive(true)) {\n    progress = it.done.toFloat() / it.total\n    !cancelled\n}.getOrThrow()\n```
+param	onProgress	told on the coroutine's thread how far it is (the latest as they come: not every entry is told), the change stopped where it gives `false`
+sample	ChangePermissionsSample	val folder = "/home/me/Shared"\nvar progress by remember { mutableStateOf(0f) }\nvar cancelled by remember { mutableStateOf(false) }\nvar status by remember { mutableStateOf("") }\nval scope = rememberCoroutineScope()\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Button(onClick = {\n        scope.launch {\n            val edit = ModeEdit.parse("go+rX").getOrThrow()\n            val change = PermissionChange().withMode(edit).withRecursive(true)\n            val report = changePermissions(folder, change) { p ->\n                progress = p.done.toFloat() / p.total\n                !cancelled\n            }.getOrNull()\n            status = if (report == null) "Couldn't change it" else "${report.changed} changed, ${report.failures.size} refused"\n        }\n    }) { Text("Share with everyone") }\n    LinearProgressIndicator(progress = { progress })\n    TextButton(onClick = { cancelled = true }) { Text("Stop") }\n    Text(status)\n}
+doc	tree	ChangeReport	changed	How many entries were changed (all asked of them).
+doc	tree	ChangeReport	failures	Those that couldn't be, each with why (the others were changed still, as `chmod -R` goes on).
+doc	tree	PermissionChange	files	The edit of files' modes (and of anything not a folder).
+doc	tree	PermissionChange	folders	The edit of folders' modes.
+doc		FileOwner	group	The group's name, likewise.
+doc	tree	PermissionChange	group	The group given, if any.
+doc			group_id	The gid of the group named `name`, likewise.
+doc		FileOwner	group_id	The group's gid (Unix).
+doc		FilePermissions	group_id	Its group's gid (Unix; none on Windows).
+doc			group_name	The name of the group `gid`, likewise.
+doc		FileOwner	group_sid	The group's SID (Windows).
+doc			is_permissions_available	Whether this platform can do `feature` (module docs): what a file manager's "Properties" shows its controls by.
+doc		FilePermissions	is_read_only	Whether no one may write it: no write bit at all on Unix, the read-only attribute on Windows.
+doc	mode	ModeEdit	is_unchanged	Whether it changes nothing.
+doc		FilePermissions	mode	Its permission bits, setuid, setgid and sticky (`0o7777` of Unix's `stMode`; on Windows made of its read-only attribute: module docs).
+doc	mode		mode_to_string	A mode's permission bits as `ls -l` writes them, nine letters: `rwxr-xr-x`; setuid and setgid an `s` in the owner's or the group's execute place (`S` where that class can't execute), the sticky bit a `t` in the others' (`T`).
+sample	PermissionsOfSample	val path = "/home/me/bin/backup.sh"\nval permissions = permissionsOf(path).getOrNull()\nval owner = ownerOf(path).getOrNull()\nColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {\n    if (permissions != null) {\n        if (isPermissionsAvailable(PermissionsFeature.Mode)) Text("Mode: ${modeToString(permissions.mode)}")\n        Text(if (permissions.isReadOnly) "Read-only" else "Writable")\n    }\n    if (owner != null) Text("Owner: ${owner.user ?: "${owner.userId}"}, group: ${owner.group ?: "${owner.groupId}"}")\n}
+doc			owner_of	The owner and group of the file or folder at `path` (a link followed), with their names.
+sample	PermissionsOfSample	val path = "/home/me/bin/backup.sh"\nval permissions = permissionsOf(path).getOrNull()\nval owner = ownerOf(path).getOrNull()\nColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {\n    if (permissions != null) {\n        if (isPermissionsAvailable(PermissionsFeature.Mode)) Text("Mode: ${modeToString(permissions.mode)}")\n        Text(if (permissions.isReadOnly) "Read-only" else "Writable")\n    }\n    if (owner != null) Text("Owner: ${owner.user ?: "${owner.userId}"}, group: ${owner.group ?: "${owner.groupId}"}")\n}
+doc	mode	ModeEdit	parse	A mode as `chmod` takes it: octal (`755`, `0644`, `4755`) or symbolic clauses separated by commas, each `[ugoa]*` then operations `+`, `-` or `=` with `rwxXst` or one of `ugo` (that class's bits copied): `u+x`, `go-w`, `a=rX`, `g=u`, `+t`. A clause without `ugoa` is of all (as `a`: the umask isn't applied). Anything else is `PermissionsError.InvalidMode`.
+sample	ChangePermissionsSample	val folder = "/home/me/Shared"\nvar progress by remember { mutableStateOf(0f) }\nvar cancelled by remember { mutableStateOf(false) }\nvar status by remember { mutableStateOf("") }\nval scope = rememberCoroutineScope()\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Button(onClick = {\n        scope.launch {\n            val edit = ModeEdit.parse("go+rX").getOrThrow()\n            val change = PermissionChange().withMode(edit).withRecursive(true)\n            val report = changePermissions(folder, change) { p ->\n                progress = p.done.toFloat() / p.total\n                !cancelled\n            }.getOrNull()\n            status = if (report == null) "Couldn't change it" else "${report.changed} changed, ${report.failures.size} refused"\n        }\n    }) { Text("Share with everyone") }\n    LinearProgressIndicator(progress = { progress })\n    TextButton(onClick = { cancelled = true }) { Text("Stop") }\n    Text(status)\n}
+doc			permissions_of	The mode and owner ids of the file or folder at `path` (a link followed).
+sample	PermissionsOfSample	val path = "/home/me/bin/backup.sh"\nval permissions = permissionsOf(path).getOrNull()\nval owner = ownerOf(path).getOrNull()\nColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {\n    if (permissions != null) {\n        if (isPermissionsAvailable(PermissionsFeature.Mode)) Text("Mode: ${modeToString(permissions.mode)}")\n        Text(if (permissions.isReadOnly) "Read-only" else "Writable")\n    }\n    if (owner != null) Text("Owner: ${owner.user ?: "${owner.userId}"}, group: ${owner.group ?: "${owner.groupId}"}")\n}
+doc	tree	PermissionChange	recursive	Whether a folder's whole tree is changed, not the folder alone.
+doc	mode	ModeEdit	remove	The bits `bits` taken away (`0o022`: no one but the owner may write).
+doc	mode	ModeEdit	set	The mode set to `mode` (its permission bits, setuid, setgid and sticky: `0o7777` of it).
+doc			set_mode	Sets the mode of the file or folder at `path` (a link followed) to `mode` (`0o7777` of it); on Windows its read-only attribute by the owner's write bit (`0o200`).
+doc			set_owner	Gives the file or folder at `path` (a link followed) to `user` and/or `group` (none: left as it is), by id or by name. Another user needs root on Unix (an administrator's right on Windows, by name only): else `PermissionsError.PermissionDenied`. An unknown name is `PermissionsError.NoSuchUser` or `PermissionsError.NoSuchGroup`.
+doc			set_read_only	Makes the file or folder at `path` read-only, or writable again: on Unix every write bit taken away, or the owner's given back (the group's and the others' left as they are, as a file manager's "read-only" box does); on Windows its read-only attribute.
+doc	mode	ModeEdit	unchanged	No change.
+doc		FileOwner	user	The owner's name (`ali`; on Windows `DOMAIN\\name`), none where no account has its id.
+doc	tree	PermissionChange	user	The owner given, if any.
+doc			user_id	The uid of the user named `name`, none where there is none (and on Windows).
+doc		FileOwner	user_id	The owner's uid (Unix).
+doc		FilePermissions	user_id	Its owner's uid (Unix; none on Windows).
+doc			user_name	The name of the user `uid` (Unix's user database; kept for the process once looked up), none where no user has it (and on Windows, which has no uids).
+doc		FileOwner	user_sid	The owner's SID (Windows: `S-1-5-21-…`).
+doc	tree	PermissionChange	with_file_mode	This change with `PermissionChange.files` set.
+doc	tree	PermissionChange	with_folder_mode	This change with `PermissionChange.folders` set.
+doc	tree	PermissionChange	with_group	This change with `PermissionChange.group` set.
+doc	tree	PermissionChange	with_mode	This change with `edit` for files and folders alike.
+doc	tree	PermissionChange	with_recursive	This change with `PermissionChange.recursive` set.
+doc	tree	PermissionChange	with_user	This change with `PermissionChange.user` set.
+type		Account	A user or a group, by its id (Unix's uid or gid) or by its name (`ali`, `wheel`; on Windows an account's, `DOMAIN\\name` or `name`).
+type		FileOwner	A file's owner and group with their names (`ownerOf`).
+type		FilePermissions	A file's mode and owner as its metadata has them (`permissionsOf`): quick, no names looked up.
+type		PermissionsError	Why it couldn't be done.
+type		PermissionsFeature	What `isPermissionsAvailable` is asked about.
+type	mode	ModeEdit	A change of a file's mode bits, as `chmod` makes it: a mode set whole (`0o644`), bits added or taken away, or chmod's symbolic clauses (`ModeEdit.parse`); applied by `ModeEdit.apply` to a mode, for a file or a folder (`X` gives execute to folders).\n\nKotlin: `ModeEdit.parse("u+rwX,go-w")`, `ModeEdit.set(420u)`, `ModeEdit.add(73u)`, `ModeEdit.unchanged()`.
+type	tree	ChangeFailure	An entry `changePermissions` couldn't change, and why.
+type	tree	ChangeProgress	How far `changePermissions` is: `done` of `total` entries, `path` the last one changed.
+type	tree	ChangeReport	What `changePermissions` did.
+type	tree	PermissionChange	What `changePermissions` changes: the mode of files and of folders (each its own edit: `a+rX` for both, or `644` for files and `755` for folders, as a file manager's "apply to enclosed files" does), the owner and the group, and whether a folder's tree is changed (its own entries, theirs, and so on) or the folder alone.\n\nKotlin: `PermissionChange()`, changed as `PermissionChange().withMode(ModeEdit.parse("a+rX").getOrThrow())`.

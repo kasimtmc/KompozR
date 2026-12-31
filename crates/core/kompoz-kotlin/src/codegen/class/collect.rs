@@ -359,8 +359,15 @@ impl Gen<'_, '_> {
         self.classes.local_objects.get(&loc.start.offset).cloned()
     }
 
-    /// The overlay's items of a declaration: what a use of it finds.
+    /// The overlay's items of a declaration: what a use of it finds (its names read in its scope, `class_scope`).
     pub(super) fn class_items(&mut self, d: &ClassDecl) -> Vec<index::Item> {
+        let outer = self.enter_class_scope(d);
+        let out = self.class_items_in(d);
+        self.class_scope = outer;
+        out
+    }
+
+    fn class_items_in(&mut self, d: &ClassDecl) -> Vec<index::Item> {
         let _locals = self.enter_locals_of(&d.info.rust);
         let mut out = Vec::new();
         let c = &d.info;

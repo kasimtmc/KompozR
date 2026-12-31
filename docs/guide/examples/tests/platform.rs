@@ -78,6 +78,9 @@ mod kotlin {
     kompoz_file!("kr/platform/trash.kr");
     kompoz_file!("kr/platform/file_extras.kr");
     kompoz_file!("kr/platform/apk_picker.kr");
+    kompoz_file!("kr/platform/recent_files.kr");
+    kompoz_file!("kr/platform/file_permissions.kr");
+    kompoz_file!("kr/platform/file_links.kr");
 }
 
 #[path = "../rs/platform/apk_picker.rs"]
@@ -112,8 +115,12 @@ mod desktop_shell;
 mod dragdrop;
 #[path = "../rs/platform/file_extras.rs"]
 mod file_extras;
+#[path = "../rs/platform/file_links.rs"]
+mod file_links;
 #[path = "../rs/platform/file_operations.rs"]
 mod file_operations;
+#[path = "../rs/platform/file_permissions.rs"]
+mod file_permissions;
 #[path = "../rs/platform/file_types.rs"]
 mod file_types;
 #[path = "../rs/platform/files.rs"]
@@ -154,6 +161,8 @@ mod portal_dialogs;
 mod provider_call;
 #[path = "../rs/platform/qr.rs"]
 mod qr;
+#[path = "../rs/platform/recent_files.rs"]
+mod recent_files;
 #[path = "../rs/platform/secrets.rs"]
 mod secrets;
 #[path = "../rs/platform/share.rs"]
@@ -2765,6 +2774,149 @@ fn start_activity_rust() {
     place_actions(false);
 }
 
+/// A note saved and noted in the recent files list: the list a file of the test's own (an XBEL list as Linux's
+/// desktops keep theirs), never the user's.
+fn save_and_remember(kotlin: bool) {
+    use kompoz::recent_files::{XbelFile, set_recent_files_backend};
+    let dir = std::env::temp_dir().join(format!("kompozr-guide-recent-{}-{kotlin}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let note = dir.join("note.txt");
+    std::fs::write(&note, "milk, eggs").unwrap();
+    let path = note.to_string_lossy().into_owned();
+    let composed = move || {
+        let path = path.clone();
+        kompozable_lambda!(move || {
+            if kotlin {
+                kotlin::SaveAndRemember(path.clone());
+            } else {
+                recent_files::SaveAndRemember(path.clone());
+            }
+        })
+    };
+    // No list (the headless platform's): no button.
+    set_recent_files_backend(None);
+    let rule = KompozTestRule::new(composed());
+    assert!(!rule.drawn_texts().iter().any(|t| t == "Save"));
+    drop(rule);
+    set_recent_files_backend(Some(std::sync::Arc::new(XbelFile::at(dir.join("recently-used.xbel")))));
+    let rule = KompozTestRule::new(composed());
+    // (a long line is drawn wrapped, in pieces: the texts read together)
+    let drawn = || rule.drawn_texts().concat();
+    let shows = |text: &str| {
+        for _ in 0..10 {
+            let waited =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| rule.wait_until(|| drawn().contains(text))));
+            if waited.is_ok() {
+                return;
+            }
+        }
+        panic!("{text:?} isn't shown; drawn: {:?}", rule.drawn_texts());
+    };
+    rule.on_node_with_text("Save").perform_click();
+    let line = format!("{} (text/plain)", note.display());
+    shows(&line);
+    shows("Saved");
+    let xbel = std::fs::read_to_string(dir.join("recently-used.xbel")).unwrap();
+    assert!(xbel.contains("<bookmark:group>notes</bookmark:group>"), "{xbel}");
+    rule.on_node_with_text("Forget it").perform_click();
+    shows("Forgotten");
+    assert!(!drawn().contains(&line));
+    drop(rule);
+    set_recent_files_backend(None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn recent_files_kotlin() {
+    save_and_remember(true);
+}
+fn recent_files_rust() {
+    save_and_remember(false);
+}
+
+/// A folder of the test's own: its mode and owner shown, its tree kept to its owner.
+fn folder_properties(kotlin: bool) {
+    let dir = std::env::temp_dir().join(format!("kompozr-guide-modes-{}-{kotlin}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("photos")).unwrap();
+    std::fs::write(dir.join("photos/a.jpg"), "a").unwrap();
+    std::fs::write(dir.join("photos/b.jpg"), "b").unwrap();
+    let folder = dir.join("photos");
+    let path = folder.to_string_lossy().into_owned();
+    if !cfg!(unix) {
+        // (Windows has no mode: the example shows its owner only, the button changes nothing a mode would)
+        let _ = std::fs::remove_dir_all(&dir);
+        return;
+    }
+    kompoz::file_permissions::set_mode(&folder, 0o755).unwrap();
+    kompoz::file_permissions::set_mode(folder.join("a.jpg"), 0o644).unwrap();
+    kompoz::file_permissions::set_mode(folder.join("b.jpg"), 0o644).unwrap();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if kotlin {
+            kotlin::FolderProperties(path.clone());
+        } else {
+            file_permissions::FolderProperties(path.clone());
+        }
+    }));
+    rule.on_node_with_text("rwxr-xr-x").assert_exists();
+    let owner = kompoz::file_permissions::owner_of(&folder).unwrap();
+    let user = owner.user.clone().unwrap_or_else(|| owner.user_id.unwrap().to_string());
+    rule.on_node_with_text(&format!("Owner: {user}")).assert_exists();
+    rule.on_node_with_text("Only for me").perform_click();
+    rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == "3 changed, 0 refused"));
+    rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == "rwx------"));
+    let mode_of = |p: std::path::PathBuf| kompoz::file_permissions::permissions_of(p).unwrap().mode & 0o7777;
+    assert_eq!(mode_of(folder.join("a.jpg")), 0o600);
+    assert_eq!(mode_of(folder.join("b.jpg")), 0o600);
+    drop(rule);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn file_permissions_kotlin() {
+    folder_properties(true);
+}
+fn file_permissions_rust() {
+    folder_properties(false);
+}
+
+/// A folder of the test's own linked beside it (a symbolic link on Linux and macOS; Windows' wants Developer Mode,
+/// or a shortcut).
+fn link_folder(kotlin: bool) {
+    let dir = std::env::temp_dir().join(format!("kompozr-guide-links-{}-{kotlin}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("music")).unwrap();
+    let (folder, at) = (dir.join("music"), dir.join("Music link"));
+    let (folder_text, at_text) = (folder.to_string_lossy().into_owned(), at.to_string_lossy().into_owned());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if kotlin {
+            kotlin::LinkFolder(folder_text.clone(), at_text.clone());
+        } else {
+            file_links::LinkFolder(folder_text.clone(), at_text.clone());
+        }
+    }));
+    if kompoz::file_links::is_link_available(kompoz::file_links::LinkFeature::SymbolicLink) {
+        rule.on_node_with_text("Link").perform_click();
+        let linked = format!("Linked to {}", folder.display());
+        rule.wait_until(|| rule.drawn_texts().contains(&linked));
+        assert!(at.join(".").is_dir(), "the link leads to the folder");
+    } else {
+        rule.on_node_with_text("Links need Developer Mode").assert_exists();
+    }
+    assert_eq!(
+        rule.drawn_texts().iter().any(|t| t == "Shortcut"),
+        kompoz::file_links::is_link_available(kompoz::file_links::LinkFeature::Shortcut)
+    );
+    drop(rule);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn file_links_kotlin() {
+    link_folder(true);
+}
+fn file_links_rust() {
+    link_folder(false);
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -2868,4 +3020,10 @@ guide_examples::checks!(
     apk_picker_rust,
     start_activity_kotlin,
     start_activity_rust,
+    recent_files_kotlin,
+    recent_files_rust,
+    file_permissions_kotlin,
+    file_permissions_rust,
+    file_links_kotlin,
+    file_links_rust,
 );
