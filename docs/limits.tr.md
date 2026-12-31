@@ -39,11 +39,14 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   kadar büyüktür (gölgesinin payı, bağlı olduğu kenarlarda kenar boşluğuna kırpılır): birleştiriciye kenar boşluğu bu
   pay kadar eksik, münhasır alan bu pay kadar fazla verilir, böylece ayrılan yer aynı kalır; yeter ki birleştirici kenar
   boşluğunu münhasır alana eklesin (wlroots, Smithay ve KWin ekler; eklemeyen bir birleştiricide öbür pencereler
-  yalnızca kalınlık ve pay kadar uzak durur). Gölge ve payı tıklama almaz.
-- (aşama 21) Bir katman penceresinin `LayerKeyboard::OnDemand`'i wlr-layer-shell'in 4. sürümünü ister: daha eski bir
-  birleştiricide münhasır (exclusive) olarak istenir, yani `Top` ya da `Overlay` bir katman klavyeyi açılırken alır ve
-  kapanana dek tutar (öbür pencereler o arada tuş almaz). Varsayılan `WindowLayer()` `OnDemand`'dir: böyle bir panele
-  `LayerKeyboard::None` verin.
+  yalnızca kalınlık ve pay kadar uzak durur). Gölge ve payı tıklama almaz. Çıktısı giden bir katman (birleştiricinin
+  `closed`'ı) birleştiricinin seçtiği çıktıda, içeriği korunarak yeniden açılır: iki sanal çıktısı sırayla kapatılan
+  bir kwin'de denendi; KWin bütün çıktıları kapatmaz, bu yüzden hiç çıktı kalmadığında birinin geri gelmesini bekleme
+  yalnızca birim testleriyle sınandı.
+- (aşama 21) Bir katman penceresinin `LayerKeyboard::OnDemand`'i wlr-layer-shell'in 4. sürümünü ister: klavyenin ya
+  hepsini ya hiçbirini bilen daha eski bir birleştiricide hiç klavye almaz (açılırken klavyenin hepsini alıp kapanana
+  dek öbür pencerelerden almak yerine), yani böyle bir katmana yazı yazılamaz; orada tuşları alması gereken bir katman
+  `Exclusive` olmalıdır.
 - (aşama 21) `LayerKeyboard::Exclusive` klavyeyi katman kapanana dek yalnızca `Top` ve `Overlay` katmanlarında tutar
   (protokolün kuralı); `Bottom` ve `Background`'da birleştirici odağı öbür pencerelerdeki gibi taşıyabilir.
 - Bir `MenuBar` masaüstünün genel menüsüne yalnızca KDE Plasma'da (onun appmenu protokolüyle) gider, başka
@@ -82,8 +85,11 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   `_NET_WM_STATE_ABOVE`, `Background` ve `Bottom` ikisi de `_NET_WM_STATE_BELOW`'dur. Klavye: `Exclusive` açılırken
   etkinleştirilir (`_NET_ACTIVE_WINDOW`), `OnDemand` eşlenirken odak almaz (`_NET_WM_USER_TIME` 0), `None` hiç almaz
   (WM_HINTS'te giriş kapalı); yine de bir pencere yöneticisi bir dock'a odağı vermeyebilir ve kullanıcı başka bir
-  pencereye tıklayarak odağı `Exclusive` bir katmandan alabilir. Pencere yöneticisinin strut'ı, düzeyleri ve odağı
-  nasıl ele aldığına yalnızca XWayland altında bakıldı, Xorg'da elle bakılmadı.
+  pencereye tıklayarak odağı `Exclusive` bir katmandan alabilir. İki monitörün arasındaki bir kenarda (soldakinin sağ
+  kenarı, alttakinin üst kenarı) yer ayıran bir katman hiç yer ayırmaz: EWMH'nin strut'ları ekranın kenarından sayılır,
+  orada `_NET_WM_STRUT_PARTIAL` komşu monitörün de bütün genişliğini ya da yüksekliğini alırdı. Kenar boşluğu ve boyutu
+  dp'dir, `Xft.dpi` değişince piksel olarak yeniden yerleştirilir (görüntü testlerinde). Pencere yöneticisinin
+  strut'ı, düzeyleri ve odağı nasıl ele aldığına yalnızca XWayland altında bakıldı, Xorg'da elle bakılmadı.
 
 ## Windows
 
@@ -126,7 +132,8 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
   odak yardımı, ekran başına DPI değişimleri ve çok ekranlı çalışma alanları elle denenmedi.
 - Yanında gönderilen lavapipe'ın yetkili bir süreçte doğrudan yüklenmesi yalnızca sürekli tümleştirmede çalıştı.
 - (aşama 21) Bir katman penceresi (`Window(layer = …)`) `WS_EX_TOOLWINDOW` bir penceredir; yer ayırdığı yerde bir
-  AppBar'dır (`ABM_NEW`, `ABM_SETPOS`, `ABM_REMOVE`), birincil monitördedir. `Background` ve `Bottom` ikisi de
+  AppBar'dır (`ABM_NEW`, `ABM_SETPOS`, `ABM_ACTIVATE`, `ABM_WINDOWPOSCHANGED`, `ABM_REMOVE`, `WM_DESTROY`'da da),
+  birincil monitördedir. `Background` ve `Bottom` ikisi de
   `HWND_BOTTOM`'dadır (Windows'ta masaüstü simgeleriyle pencereler arasında bir katman yoktur), `Overlay` yalnızca en
   üstte (topmost) olur: görev çubuğununkinin üstünde bir düzey yoktur. Yer ayıran (AppBar olan) bir `Top` katmanı kendi
   monitöründe tam ekran bir uygulama açıkken onun hemen arkasına geçer (`ABN_FULLSCREENAPP`, o zaman öndeki pencere;
@@ -175,16 +182,17 @@ hiç çalışmadı.
 - (aşama 20) Çift tıklama süresi (`NSEvent.doubleClickInterval`) ölçüler güncellenirken okunur: AppKit onun
   değiştiğini bildirmez, Sistem Ayarları'ndaki bir değişiklik açık bir pencereye sonraki ölçü değişikliğiyle ulaşır.
 - (aşama 21) Bir katman penceresi (`Window(layer = …)`) bir pencere düzeyinde durur (`Background` masaüstü resminin
-  hemen üstünde, simgelerinin altında, `Bottom` sıradan pencerelerin hemen altında, `Top` durum öğelerinin düzeyinde,
-  `Overlay` Dock'un ve menü çubuğunun üstünde), her çalışma alanında, birincil ekranın görünür alanındadır (menü
-  çubuğunun altı, Dock'un yanı; `Fill` o alandır). `reserve_space` hiçbir şey ayırmaz: macOS'ta bir pencerenin öbür
-  uygulamaları kenarından uzak tutması için bir API yoktur, bu yüzden büyütülmüş pencereler panelin alanını örtebilir
-  (`Top` düzeyindeki panel onların üstünde kalır ama onlar küçültülmez). `Background` ya da `Bottom` bir katman uygulama
-  pencerelerinin altındadır ve onların altında kalabilir; `LayerKeyboard::None` olan bir pencere hiç anahtar pencere
-  olmaz; `Exclusive` olan açılırken anahtar penceredir, ama kullanıcı başka bir pencereye tıklayarak bunu alabilir.
-  Ekranlar değişince (çözünürlük, Dock boyutu) katman yeniden yerleştirilir, ama kendini gizleyip gösteren bir Dock geç
-  izlenebilir. Başka bir uygulamanın tam ekran çalışma alanında gösterilmez (`FullScreenAuxiliary` yok); `Overlay` tam
-  ekran bir uygulamanın üstünde görünmeyebilir. Gerçek bir Mac'te hiç çalıştırılmadı.
+  hemen üstünde, simgelerinin altında, `Bottom` sıradan pencerelerin hemen altında, `Top` yardımcı panellerin düzeyinde,
+  uygulama pencerelerinin önünde ama Dock'un ve menü çubuğunun arkasında, `Overlay` Dock'un ve menü çubuğunun üstünde),
+  her çalışma alanında, birincil ekranın görünür alanındadır (menü çubuğunun altı, Dock'un yanı; `Fill` o alandır).
+  `reserve_space` hiçbir şey ayırmaz: macOS'ta bir pencerenin öbür uygulamaları kenarından uzak tutması için bir API
+  yoktur, bu yüzden büyütülmüş pencereler panelin alanını örtebilir (`Top` düzeyindeki panel onların üstünde kalır ama
+  onlar küçültülmez). `Background` ya da `Bottom` bir katman uygulama pencerelerinin altındadır ve onların altında
+  kalabilir; `LayerKeyboard::None` olan bir pencere hiç anahtar pencere olmaz; `Exclusive` olan açılırken anahtar
+  penceredir, ama kullanıcı başka bir pencereye tıklayarak bunu alabilir. Ekranlar değişince (çözünürlük, Dock boyutu)
+  katman yeniden yerleştirilir, ama kendini gizleyip gösteren bir Dock geç izlenebilir. Başka bir uygulamanın tam ekran
+  çalışma alanında gösterilmez (`FullScreenAuxiliary` yok); `Overlay` tam ekran bir uygulamanın üstünde görünmeyebilir.
+  Gerçek bir Mac'te hiç çalıştırılmadı.
 
 ## Android
 

@@ -1753,8 +1753,9 @@ impl<P: Platform> AppCore<P> {
                 Kind::Window(r) => r.clone().close_requested(),
                 Kind::Application => {}
             },
-            // (stage 21) The platform took the window away (a Wayland layer's output gone) and can show it again: opened
-            // again as it is, its composition kept; nothing closes (where it can't be, a later request tries again).
+            // (stage 21) The platform took the window away (a Wayland layer's output gone) and can show it again:
+            // opened again as it is, its composition kept; nothing closes (where it can't be, a later request tries
+            // again).
             Event::ReopenRequest if self.shown && !self.is_application() => {
                 self.reopen_window(None);
             }

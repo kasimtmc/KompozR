@@ -38,10 +38,12 @@ does; a difference that isn't listed is a bug worth reporting.
   for its shadow, cut to the margin on its edges): the compositor is given the margin less that room and the zone
   plus it, so the room kept is the same, as long as the compositor adds its margin to the zone (wlroots, Smithay and
   KWin do; one that doesn't keeps out of the thickness and the room alone). The shadow and its room take no clicks.
-- (stage 21) A layer window's `LayerKeyboard::OnDemand` needs wlr-layer-shell version 4: on an older compositor it is
-  asked for as exclusive, so a `Top` or `Overlay` layer takes the keyboard as it opens and keeps it until it closes
-  (the other windows get no keys meanwhile). The default `WindowLayer()` is `OnDemand`: give such a panel
-  `LayerKeyboard::None`.
+  A layer whose output goes (the compositor's `closed`) is opened again on the output the compositor picks, its
+  content kept: tried on a kwin of two virtual outputs turned off in turn; KWin won't turn every output off, so the
+  wait for one to come back where none is left has had unit tests only.
+- (stage 21) A layer window's `LayerKeyboard::OnDemand` needs wlr-layer-shell version 4: on an older compositor, which
+  knows only all of the keyboard or none, it takes none (rather than all of it as it opens, from every other window
+  until it closes), so such a layer is never typed into; one that must take the keys there is `Exclusive`.
 - (stage 21) `LayerKeyboard::Exclusive` keeps the keyboard until the layer closes only on the `Top` and `Overlay`
   layers (the protocol's rule); on `Bottom` and `Background` the compositor may move the focus as for other windows.
 - A `MenuBar` goes to the desktop's global menu only on KDE Plasma (its appmenu protocol), not on other desktops.
@@ -77,8 +79,11 @@ does; a difference that isn't listed is a bug worth reporting.
   `Background` and `Bottom` both `_NET_WM_STATE_BELOW`. The keyboard: `Exclusive` is activated as it opens
   (`_NET_ACTIVE_WINDOW`), `OnDemand` is not focused as it maps (`_NET_WM_USER_TIME` 0), `None` never (WM_HINTS'
   input off); a window manager may still refuse a dock the focus, and the user can click another window away from an
-  `Exclusive` one. How a window manager treats the strut, the levels and the focus was checked under XWayland only,
-  not by hand on Xorg.
+  `Exclusive` one. A reserving layer on an edge between two monitors (the left one's right edge, the lower one's top
+  edge) reserves nothing: EWMH's struts are counted from the screen's edge, so `_NET_WM_STRUT_PARTIAL` there would
+  take the neighbouring monitor's whole width or height too. Its margin and size are dp, placed in pixels again as
+  `Xft.dpi` changes (the display tests'). How a window manager treats the strut, the levels and the focus was checked
+  under XWayland only, not by hand on Xorg.
 
 ## Windows
 
@@ -119,7 +124,8 @@ Narrator and NVDA. The rest below has not been tried by hand.
   per-monitor DPI changes and multi-monitor work areas have not been tried by hand.
 - Loading the shipped lavapipe directly in an elevated process is only exercised on CI.
 - (stage 21) A layer window (`Window(layer = …)`) is a `WS_EX_TOOLWINDOW` window, an AppBar (`ABM_NEW`, `ABM_SETPOS`,
-  `ABM_REMOVE`) where it reserves space, on the primary monitor. `Background` and `Bottom` are both `HWND_BOTTOM`
+  `ABM_ACTIVATE`, `ABM_WINDOWPOSCHANGED`, `ABM_REMOVE`, also on `WM_DESTROY`) where it reserves space, on the primary
+  monitor. `Background` and `Bottom` are both `HWND_BOTTOM`
   (Windows has no layer between the desktop's icons and the windows), and `Overlay` is only topmost: there is no level
   above the taskbar's. A `Top` layer that reserves space (an AppBar) goes right behind a full-screen app on its own
   monitor while one is up (`ABN_FULLSCREENAPP`, the foreground window then; still above the ordinary windows) and is
@@ -164,15 +170,15 @@ macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), 
 - (stage 20) The double click time (`NSEvent.doubleClickInterval`) is read as the metrics are updated: AppKit tells no
   change of it, so a change in System Settings reaches an open window with its next metrics change.
 - (stage 21) A layer window (`Window(layer = …)`) sits at a window level (`Background` just above the desktop picture,
-  below its icons, `Bottom` just below the normal windows, `Top` at the status items', `Overlay` above the Dock and the
-  menu bar) on every space, on the primary screen's visible area (below the menu bar, beside the Dock; `Fill` is that
-  area). `reserve_space` reserves nothing: macOS has no API for a window to make the other apps keep off its edge, so
-  maximized windows can cover the panel's area (a `Top` panel stays above them, but they are not shrunk). A `Background`
-  or `Bottom` layer sits below the app windows and can be hidden under them; a window with `LayerKeyboard::None` never
-  becomes key, and an `Exclusive` one is key as it opens but the user can click another window and take it. The layer is
-  placed again as the screens change (resolution, Dock size), but a Dock that hides and shows itself may be followed
-  late. It is not shown over another app's full-screen space (no `FullScreenAuxiliary`), and `Overlay` may not show over
-  a full-screen app. Never run on a real Mac.
+  below its icons, `Bottom` just below the normal windows, `Top` at the utility panels' level, above the app windows but
+  below the Dock and the menu bar, `Overlay` above the Dock and the menu bar) on every space, on the primary screen's
+  visible area (below the menu bar, beside the Dock; `Fill` is that area). `reserve_space` reserves nothing: macOS has
+  no API for a window to make the other apps keep off its edge, so maximized windows can cover the panel's area (a `Top`
+  panel stays above them, but they are not shrunk). A `Background` or `Bottom` layer sits below the app windows and can
+  be hidden under them; a window with `LayerKeyboard::None` never becomes key, and an `Exclusive` one is key as it opens
+  but the user can click another window and take it. The layer is placed again as the screens change (resolution, Dock
+  size), but a Dock that hides and shows itself may be followed late. It is not shown over another app's full-screen
+  space (no `FullScreenAuxiliary`), and `Overlay` may not show over a full-screen app. Never run on a real Mac.
 
 ## Android
 

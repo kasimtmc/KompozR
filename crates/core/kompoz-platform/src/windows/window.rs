@@ -1635,8 +1635,8 @@ impl WindowHandler for WindowState {
                 }
                 Some(0)
             }
-            // (stage 21) An appbar destroyed by other means than its closing (which removes it first): its room given back
-            // to the other windows.
+            // (stage 21) An appbar destroyed by other means than its closing (which removes it first): its room given
+            // back to the other windows.
             wm::WM_DESTROY if self.appbar.get().is_some() => {
                 self.appbar.set(None);
                 layer::remove(hwnd);
@@ -4114,9 +4114,9 @@ mod tests {
     }
 
     /// (stage 21) A reserving layer is an appbar (`ABM_NEW`) that tells the shell of its activations and moves
-    /// (`ABM_ACTIVATE`, `ABM_WINDOWPOSCHANGED`: no return to see) and is no appbar once its window is destroyed — by its
-    /// closing (`ABM_REMOVE` first) or by other means (its `WM_DESTROY`): its room the other windows' again. Where the
-    /// shell takes no appbar (none to ask), said so.
+    /// (`ABM_ACTIVATE`, `ABM_WINDOWPOSCHANGED`: no return to see) and is no appbar once its window is destroyed — by
+    /// its closing (`ABM_REMOVE` first) or by other means (its `WM_DESTROY`): its room the other windows' again. Where
+    /// the shell takes no appbar (none to ask), said so.
     #[test]
     fn a_destroyed_appbar_gives_its_room_back() {
         use kompoz_graphics::LayoutDirection;

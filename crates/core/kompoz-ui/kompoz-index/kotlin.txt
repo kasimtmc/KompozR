@@ -1640,6 +1640,7 @@ param	level	level	LayerLevel	rust	LayerLevel::Top	0
 param	keyboard	keyboard	LayerKeyboard	rust	LayerKeyboard::OnDemand	0
 param	reserve_space	reserveSpace	bool	rust	false	0
 param	margin	margin	Dp	rust	Dp(0.0)	0
+param	close_on_escape	closeOnEscape	bool	rust	false	0
 item	WindowPopup	WindowPopup	Function	window::application			None	WindowPopup	NAMED|REACHABLE
 param	anchor	anchor	Option<IntOffset>	rust	None	0
 param	dismiss_on_focus_loss	dismissOnFocusLoss	bool	rust	true	0
@@ -2219,6 +2220,7 @@ item	clipboardWatchSupport	clipboard_watch_support	Method	platform		PlatformCall
 field	clippingEnabled	clipping_enabled	window::popup	PopupProperties	bool
 field	close	close	strings	Strings	String
 field	closeMenu	close_menu	strings	Strings	String
+field	closeOnEscape	close_on_escape	window::application	WindowLayer	bool
 item	closeRequested	close_requested	Method	window::application	WindowRequest		Ref	()	REACHABLE
 item	closed	closed	Method	context_menu	PlatformContextMenu		Ref	()	REACHABLE
 param	id	id	u64	none		0

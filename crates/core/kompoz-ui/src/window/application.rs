@@ -256,21 +256,22 @@ pub enum LayerKeyboard {
 ///
 /// Wayland: a wlr-layer-shell surface (the layers' levels, anchors, margins, exclusive zone and keyboard interactivity
 /// as the protocol has them); where the compositor has no layer-shell (GNOME) a plain undecorated window of its own
-/// size, which cannot reserve space or keep in front. X11: an undecorated window of the dock type on an edge whether
-/// or not it reserves (a `Fill`, `Center` or corner one of the utility type), kept above or below the others as
-/// `level` says, with a strut for `reserve_space`. Windows: a `WS_POPUP` tool window, an appbar (`SHAppBarMessage`)
-/// for `reserve_space`, topmost for the levels above `Bottom` (a `Top` appbar behind a full-screen app while one is
-/// up). macOS: a borderless window at a window level as `level` says (`Top` above the app windows, below the Dock and
-/// the menu bar; `Overlay` above them), out of the Dock and Mission Control; `reserve_space` has no system to ask and
-/// is ignored. Wayland's compositor can take a layer surface away (its output gone): the window is opened again on
-/// the output the compositor picks (as soon as there is one), its content kept, never closed by it. Read as the window opens (given, taken
-/// away or changed, the window is opened again, as for a popup; a change of the layout direction at the `Window(…)`
-/// call, which a relative anchor follows, only moves it: [`LayerAnchor`]). It is not closed as the focus goes
-/// elsewhere (a popup's). A window can't be both a popup and a layer: `Window` panics given both. Undecorated and
-/// transparent, its corners and shadow follow the `Window`'s `corner_radius` and `shadow` on every platform (its
-/// content clipped, its backdrop rounded; the shadow outside it, the clicks there going to what is behind it), the
-/// layer itself where `margin` says and reserving its own thickness alone; on an edge it is attached to the shadow
-/// reaches no farther than `margin` (none beyond the screen's edge).
+/// size, which cannot reserve space or keep in front. X11: an undecorated window of the dock type on an edge whether or
+/// not it reserves (a `Fill`, `Center` or corner one of the utility type), kept above or below the others as `level`
+/// says, with a strut for `reserve_space` (none on an edge between two monitors, which EWMH cannot reserve alone), its
+/// margin and size in pixels at the desktop's scale as it is now (`Xft.dpi` followed). Windows: a `WS_POPUP` tool
+/// window, an appbar (`SHAppBarMessage`) for `reserve_space`, topmost for the levels above `Bottom` (a `Top` appbar
+/// behind a full-screen app while one is up). macOS: a borderless window at a window level as `level` says (`Top` above
+/// the app windows, below the Dock and the menu bar; `Overlay` above them), out of the Dock and Mission Control;
+/// `reserve_space` has no system to ask and is ignored. Wayland's compositor can take a layer surface away (its output
+/// gone): the window is opened again on the output the compositor picks (as soon as there is one), its content kept,
+/// never closed by it. Read as the window opens (given, taken away or changed, the window is opened again, as for a
+/// popup; a change of the layout direction at the `Window(…)` call, which a relative anchor follows, only moves it:
+/// [`LayerAnchor`]). It is not closed as the focus goes elsewhere (a popup's). A window can't be both a popup and a
+/// layer: `Window` panics given both. Undecorated and transparent, its corners and shadow follow the `Window`'s
+/// `corner_radius` and `shadow` on every platform (its content clipped, its backdrop rounded; the shadow outside it,
+/// the clicks there going to what is behind it), the layer itself where `margin` says and reserving its own thickness
+/// alone; on an edge it is attached to the shadow reaches no farther than `margin` (none beyond the screen's edge).
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[non_exhaustive]
 pub struct WindowLayer {

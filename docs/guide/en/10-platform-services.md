@@ -749,7 +749,12 @@ fun ApplicationScope.Shell() {
         Window(
             onCloseRequest = { launcher = false },
             title = "Launcher",
-            layer = WindowLayer(anchor = LayerAnchor.Center, level = LayerLevel.Overlay, keyboard = LayerKeyboard.OnDemand),
+            layer = WindowLayer(
+                anchor = LayerAnchor.Center,
+                level = LayerLevel.Overlay,
+                keyboard = LayerKeyboard.OnDemand,
+                closeOnEscape = true,
+            ),
             state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
         ) {
             Column(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
@@ -797,7 +802,8 @@ pub fn Shell(app: ApplicationScope) {
             layer = Some(named_args!(WindowLayer(
                 anchor = LayerAnchor::Center,
                 level = LayerLevel::Overlay,
-                keyboard = LayerKeyboard::OnDemand
+                keyboard = LayerKeyboard::OnDemand,
+                close_on_escape = true
             ))),
             state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
             content = |_: &FrameWindowScope| {
@@ -811,7 +817,7 @@ pub fn Shell(app: ApplicationScope) {
 }
 ```
 
-A window can be a layer or a popup (`Window(popup = …)`, the tray icon's panel), not both: `Window` panics given both. Given, taken away or changed, either one makes the window open again (a layer's direction changing only moves it, below); the window is not closed as the focus goes elsewhere (a popup's is). Escape closes a layer that takes the keyboard when nothing in it used the key: its `on_close_request` runs.
+A window can be a layer or a popup (`Window(popup = …)`, the tray icon's panel), not both: `Window` panics given both. Given, taken away or changed, either one makes the window open again (a layer's direction changing only moves it, below); the window is not closed as the focus goes elsewhere (a popup's is). Escape closes a layer only where it asks for that, `close_on_escape = true` (a launcher's, a menu's), and takes the keyboard: when nothing in it used the key, its `on_close_request` runs. Without it (the default: a panel) Escape is its content's alone. A `Window` that isn't `focusable` takes no keyboard as a layer, whatever its `keyboard` says, on every platform.
 
 An undecorated transparent layer (`undecorated = true, transparent = true`) takes the `Window`'s `corner_radius` and `shadow` as a floating window does: its content is clipped to the rounded corners, its backdrop's blur follows them, and the shadow lies outside it, the clicks there going to the window behind. The layer itself stays where `margin` says and reserves only its own thickness; on an edge it is attached to, the shadow reaches no farther than `margin` (a panel flush with the top of the screen has its shadow below it alone).
 
@@ -819,7 +825,7 @@ An undecorated transparent layer (`undecorated = true, transparent = true`) take
 
 `LayerAnchor` has three sets of names, as Compose's `Alignment` and `AbsoluteAlignment` have two:
 
-- On no side: `Top` and `Bottom` stretch along that edge (the window's own size across it, its thickness), `Center` keeps the window's own size in the middle, `Fill` is the whole screen.
+- On no side: `Top` and `Bottom` stretch along that edge (the window's own size across it, its thickness), `Center` keeps the window's own size in the middle, `Fill` is the whole screen (on macOS its visible frame: below the menu bar, beside the Dock).
 - Relative, flipped by the layout direction: `Start` and `End` stretch along the side edge where a line of text starts and ends, and `TopStart`, `TopEnd`, `BottomStart` and `BottomEnd` are the corners. Left to right, `Start` is the left edge and `TopEnd` the top right corner; right to left, `Start` is the right edge and `TopEnd` the top left.
 - Physical, never flipped: `Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`. A panel that must stay on the left of the screen in every language is `Left`; one that follows the reader, such as a sidebar, is `Start`.
 
@@ -831,14 +837,14 @@ The direction is the one at the `Window(…)` call, as Compose Desktop's window 
 
 `LayerLevel` orders the layers as the desktop's own are: `Background` (a wallpaper) behind the windows' icons, `Bottom` behind the windows, `Top` (a panel) above them and `Overlay` (a launcher) above all of it, full-screen windows too.
 
-`LayerKeyboard` says when the layer takes the keyboard: `None` never (a panel that is only clicked), `OnDemand` as it is clicked (a launcher's search field), `Exclusive` as it opens (a lock screen). Only `Exclusive` takes the keyboard as the window opens (on a Wayland compositor with wlr-layer-shell older than version 4, `OnDemand` too: docs/limits.md). Only Wayland's `Top` and `Overlay` layers keep it until the layer closes; on its lower layers, X11, Windows and macOS the user can click another window and take it. A panel that is only clicked is `LayerKeyboard::None` (the default, `OnDemand`, closes it on an unused Escape once it is clicked).
+`LayerKeyboard` says when the layer takes the keyboard: `None` never (a panel that is only clicked), `OnDemand` as it is clicked (a launcher's search field), `Exclusive` as it opens (a lock screen). Only `Exclusive` takes the keyboard as the window opens (on a Wayland compositor with wlr-layer-shell older than version 4, which has no on demand, an `OnDemand` layer takes none at all rather than all of it: docs/limits.md). Only Wayland's `Top` and `Overlay` layers keep it until the layer closes; on its lower layers, X11, Windows and macOS the user can click another window and take it. A panel that is only clicked is `LayerKeyboard::None` (with the default, `OnDemand`, a click gives it the keys; an unused Escape closes it only with `close_on_escape`).
 
 ### What each platform does
 
-- Wayland: a wlr-layer-shell surface, its layer, anchors, margins, exclusive zone and keyboard interactivity as the protocol has them (KDE Plasma, Sway, Hyprland, cosmic-comp). The compositor picks the output, and a size along an edge is the compositor's, configured anew as the output changes (a resolution change gives the panel the new width). Where the compositor has no layer-shell (GNOME) the window opens as a plain undecorated window of its own size: it cannot reserve space, keep in front or take an edge, but it does not crash.
-- X11: an undecorated dock window on an edge, whether or not it reserves space (with `_NET_WM_STRUT_PARTIAL` where it does); a corner, `Center` or `Fill` one is an undecorated utility window. `Top` and `Overlay` are both above the others, `Background` and `Bottom` both below. It is on the primary monitor (RandR), placed against the whole monitor rather than the work area, so it overlaps a desktop's own panel on the same edge; it follows the screen changing.
-- Windows: a `WS_EX_TOOLWINDOW` window, out of the taskbar and Alt+Tab; an AppBar (`SHAppBarMessage`) where it reserves space, so the work area shrinks and a maximized window stops at the panel's edge. `Background` and `Bottom` both sit at `HWND_BOTTOM`; `Overlay` is only topmost. A reserving `Top` panel goes behind a full-screen app while one is up; one that doesn't reserve stays above it. A layer that took the keyboard gives the foreground back as it closes to the window it took it from; a `None` layer is never activated, by a click or by Windows. The primary monitor.
-- macOS: a borderless window at a window level on every space; `Fill` is the screen's visible area. It reserves no space: macOS has no way for a window to keep the others away from an edge, so `reserve_space` has no effect there.
+- Wayland: a wlr-layer-shell surface, its layer, anchors, margins, exclusive zone and keyboard interactivity as the protocol has them (KDE Plasma, Sway, Hyprland, cosmic-comp). The compositor picks the output, and a size along an edge is the compositor's, configured anew as the output changes (a resolution change gives the panel the new width). When the output goes (a monitor unplugged or turned off), the compositor takes the layer away: KompozR opens the window again on the output the compositor picks next, or as soon as one comes back, its content kept; it is never closed by it (no `on_close_request`). Where the compositor has no layer-shell (GNOME) the window opens as a plain undecorated window of its own size: it cannot reserve space, keep in front or take an edge, but it does not crash.
+- X11: an undecorated dock window on an edge, whether or not it reserves space (with `_NET_WM_STRUT_PARTIAL` where it does); a corner, `Center` or `Fill` one is an undecorated utility window. `Top` and `Overlay` are both above the others, `Background` and `Bottom` both below. It is on the primary monitor (RandR), placed against the whole monitor rather than the work area, so it overlaps a desktop's own panel on the same edge; it follows the screen changing, its size asked anew (its window state's) and the desktop's scale (`Xft.dpi`: its margin and size are dp). On an edge between two monitors (the right edge of the left one) it reserves nothing: EWMH's struts are counted from the screen's edge, so one there would take the neighbouring monitor too (docs/limits.md).
+- Windows: a `WS_EX_TOOLWINDOW` window, out of the taskbar and Alt+Tab; an AppBar (`SHAppBarMessage`) where it reserves space, so the work area shrinks and a maximized window stops at the panel's edge; it tells the shell as it is activated and moved, and gives its room back as it goes. `Background` and `Bottom` both sit at `HWND_BOTTOM`; `Overlay` is only topmost. A reserving `Top` panel goes behind a full-screen app while one is up; one that doesn't reserve stays above it. A layer that took the keyboard gives the foreground back as it closes to the window it took it from; a `None` layer is never activated, by a click or by Windows. The primary monitor.
+- macOS: a borderless window at a window level on every space: `Top` above the app windows but below the Dock and the menu bar, `Overlay` above them; `Fill` is the screen's visible area. It reserves no space: macOS has no way for a window to keep the others away from an edge, so `reserve_space` has no effect there.
 
 `examples/layer-panel` is a panel and a launcher whose anchor, level, keyboard, reserve and margin are set from the environment (its README says how to try each case on each platform).
 

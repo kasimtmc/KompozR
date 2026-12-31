@@ -749,7 +749,12 @@ fun ApplicationScope.Shell() {
         Window(
             onCloseRequest = { launcher = false },
             title = "Launcher",
-            layer = WindowLayer(anchor = LayerAnchor.Center, level = LayerLevel.Overlay, keyboard = LayerKeyboard.OnDemand),
+            layer = WindowLayer(
+                anchor = LayerAnchor.Center,
+                level = LayerLevel.Overlay,
+                keyboard = LayerKeyboard.OnDemand,
+                closeOnEscape = true,
+            ),
             state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
         ) {
             Column(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
@@ -797,7 +802,8 @@ pub fn Shell(app: ApplicationScope) {
             layer = Some(named_args!(WindowLayer(
                 anchor = LayerAnchor::Center,
                 level = LayerLevel::Overlay,
-                keyboard = LayerKeyboard::OnDemand
+                keyboard = LayerKeyboard::OnDemand,
+                close_on_escape = true
             ))),
             state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
             content = |_: &FrameWindowScope| {
@@ -811,7 +817,7 @@ pub fn Shell(app: ApplicationScope) {
 }
 ```
 
-Bir pencere ya katman ya da açılır pencere (popup: `Window(popup = …)`, tepsi simgesinin paneli) olabilir, ikisi birden olamaz: ikisi birlikte verilirse `Window` panik eder. İkisinden biri verilince, kaldırılınca ya da değişince pencere yeniden açılır (katmanın yönü değişince yalnızca yer değiştirir, aşağıda); odak başka yere gidince pencere kapanmaz (açılır pencerenin kapanır). Klavyeyi alan bir katmanda Esc'yi içindeki hiçbir şey kullanmazsa katman kapanır: `on_close_request` çalışır.
+Bir pencere ya katman ya da açılır pencere (popup: `Window(popup = …)`, tepsi simgesinin paneli) olabilir, ikisi birden olamaz: ikisi birlikte verilirse `Window` panik eder. İkisinden biri verilince, kaldırılınca ya da değişince pencere yeniden açılır (katmanın yönü değişince yalnızca yer değiştirir, aşağıda); odak başka yere gidince pencere kapanmaz (açılır pencerenin kapanır). Esc bir katmanı yalnızca katman bunu istiyorsa, `close_on_escape = true` (bir başlatıcınınki, bir menününkü), ve klavyeyi alıyorsa kapatır: içindeki hiçbir şey tuşu kullanmazsa `on_close_request` çalışır. Bu olmadan (varsayılan: bir panel) Esc yalnızca içeriğinindir. `focusable` olmayan bir `Window`, `keyboard` ne derse desin, katman olarak her platformda hiç klavye almaz.
 
 Kenarlıksız ve saydam bir katman (`undecorated = true, transparent = true`), `Window`'un `corner_radius`'unu ve `shadow`'unu yüzen bir pencere gibi alır: içeriği yuvarlak köşelere kırpılır, arka planının bulanıklığı onları izler, gölgesi dışında kalır ve oraya yapılan tıklamalar arkadaki pencereye gider. Katmanın kendisi `margin`'in dediği yerde durur ve yalnızca kendi kalınlığını ayırır; bağlı olduğu bir kenarda gölge `margin`'den öteye uzanmaz (ekranın tepesine yaslanmış bir panelin gölgesi yalnızca altındadır).
 
@@ -819,7 +825,7 @@ Kenarlıksız ve saydam bir katman (`undecorated = true, transparent = true`), `
 
 `LayerAnchor`'ın üç ad takımı vardır; Compose'un `Alignment` ve `AbsoluteAlignment`'ı iki takım kullanır:
 
-- Hiçbir yana bağlı olmayanlar: `Top` ve `Bottom` o kenar boyunca uzanır (pencerenin kenarı kesen boyutu, yani kalınlığı kendisinindir), `Center` pencerenin kendi boyutunu ortada tutar, `Fill` bütün ekrandır.
+- Hiçbir yana bağlı olmayanlar: `Top` ve `Bottom` o kenar boyunca uzanır (pencerenin kenarı kesen boyutu, yani kalınlığı kendisinindir), `Center` pencerenin kendi boyutunu ortada tutar, `Fill` bütün ekrandır (macOS'ta görünür çerçevesi: menü çubuğunun altı, Dock'un yanı).
 - Göreli olanlar, yerleşim yönüyle çevrilir: `Start` ve `End`, bir metin satırının başladığı ve bittiği yan kenar boyunca uzanır; `TopStart`, `TopEnd`, `BottomStart` ve `BottomEnd` köşelerdir. Soldan sağa yazılan bir yerleşimde `Start` sol kenar, `TopEnd` sağ üst köşedir; sağdan sola yazılanda `Start` sağ kenar, `TopEnd` sol üst köşedir.
 - Fiziksel olanlar, hiç çevrilmez: `Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`. Her dilde ekranın solunda kalması gereken panel `Left` olur; okuyucuyu izleyen, örneğin bir kenar çubuğu, `Start` olur.
 
@@ -831,14 +837,14 @@ Yön, `Window(…)` çağrısının bulunduğu yerdeki yöndür (Compose Desktop
 
 `LayerLevel` katmanları masaüstünün kendi katmanları gibi sıralar: `Background` (duvar kâğıdı) pencerelerin simgelerinin arkasında, `Bottom` pencerelerin arkasında, `Top` (panel) pencerelerin önünde, `Overlay` (başlatıcı) her şeyin, tam ekran pencerelerin de önündedir.
 
-`LayerKeyboard` katmanın klavyeyi ne zaman aldığını söyler: `None` hiçbir zaman (yalnızca tıklanan bir panel), `OnDemand` tıklanınca (bir başlatıcının arama alanı), `Exclusive` açılırken (bir kilit ekranı). Pencere açılırken klavyeyi yalnızca `Exclusive` alır (wlr-layer-shell'i 4. sürümden eski bir Wayland birleştiricisinde `OnDemand` de alır: docs/limits.md). Klavyeyi katman kapanana dek yalnızca Wayland'in `Top` ve `Overlay` katmanları tutar; onun alt katmanlarında, X11'de, Windows'ta ve macOS'ta kullanıcı başka bir pencereye tıklayarak onu alabilir. Yalnızca tıklanan bir panel `LayerKeyboard::None`'dır (varsayılan `OnDemand`, tıklandıktan sonra kullanılmayan bir Escape ile onu kapatır).
+`LayerKeyboard` katmanın klavyeyi ne zaman aldığını söyler: `None` hiçbir zaman (yalnızca tıklanan bir panel), `OnDemand` tıklanınca (bir başlatıcının arama alanı), `Exclusive` açılırken (bir kilit ekranı). Pencere açılırken klavyeyi yalnızca `Exclusive` alır (wlr-layer-shell'i 4. sürümden eski, isteğe bağlı klavyesi olmayan bir Wayland birleştiricisinde `OnDemand` bir katman klavyenin hepsini almak yerine hiç almaz: docs/limits.md). Klavyeyi katman kapanana dek yalnızca Wayland'in `Top` ve `Overlay` katmanları tutar; onun alt katmanlarında, X11'de, Windows'ta ve macOS'ta kullanıcı başka bir pencereye tıklayarak onu alabilir. Yalnızca tıklanan bir panel `LayerKeyboard::None`'dır (varsayılan `OnDemand` ile bir tıklama tuşları ona verir; kullanılmayan bir Esc onu yalnızca `close_on_escape` ile kapatır).
 
 ### Her platform ne yapar
 
-- Wayland: bir wlr-layer-shell yüzeyi; katmanı, bağları, kenar boşlukları, ayrılan bölge ve klavye etkileşimi protokoldeki gibidir (KDE Plasma, Sway, Hyprland, cosmic-comp). Çıktıyı birleştirici seçer; bir kenar boyunca uzanan boyutu da birleştiricinindir ve çıktı değişince yeniden bildirilir (çözünürlük değişince panel yeni genişliği alır). Birleştiricide layer-shell yoksa (GNOME) pencere kendi boyutunda sıradan, süssüz bir pencere olarak açılır: yer ayıramaz, öne alınmış kalamaz, bir kenara yapışamaz, ama çökmez.
-- X11: bir kenarda, yer ayırsın ayırmasın süssüz bir dock penceresi (ayırdığı yerde `_NET_WM_STRUT_PARTIAL` ile); köşedeki, `Center` ya da `Fill` olan süssüz bir yardımcı (utility) pencere. `Top` ve `Overlay` ikisi de öbürlerinin önünde, `Background` ve `Bottom` ikisi de arkasındadır. Birincil monitördedir (RandR), çalışma alanına değil bütün monitöre göre yerleşir, bu yüzden aynı kenardaki masaüstü panelinin üstüne biner; ekran değişince onu izler.
-- Windows: `WS_EX_TOOLWINDOW` bir pencere; görev çubuğunda ve Alt+Tab'da görünmez; yer ayırdığı yerde bir AppBar'dır (`SHAppBarMessage`): çalışma alanı küçülür ve büyütülmüş bir pencere panelin kenarında durur. `Background` ve `Bottom` ikisi de `HWND_BOTTOM`'dadır; `Overlay` yalnızca en üstte (topmost) olur. Yer ayıran bir `Top` paneli tam ekran bir uygulama açıkken onun arkasına geçer; yer ayırmayan onun üstünde kalır. Klavyeyi almış bir katman kapanırken öndeki pencere olmayı (foreground) aldığı pencereye geri verir; bir `None` katmanı ne bir tıklamayla ne de Windows'ça etkinleştirilir. Birincil monitör.
-- macOS: her çalışma alanında bir pencere düzeyinde çerçevesiz bir pencere; `Fill` ekranın görünür alanıdır. Yer ayırmaz: macOS'ta bir pencerenin öbürlerini bir kenardan uzak tutmasının yolu yoktur, bu yüzden orada `reserve_space`'in etkisi yoktur.
+- Wayland: bir wlr-layer-shell yüzeyi; katmanı, bağları, kenar boşlukları, ayrılan bölge ve klavye etkileşimi protokoldeki gibidir (KDE Plasma, Sway, Hyprland, cosmic-comp). Çıktıyı birleştirici seçer; bir kenar boyunca uzanan boyutu da birleştiricinindir ve çıktı değişince yeniden bildirilir (çözünürlük değişince panel yeni genişliği alır). Çıktı gidince (bir monitör çıkarılınca ya da kapatılınca) birleştirici katmanı kaldırır: KompozR pencereyi birleştiricinin sonra seçtiği çıktıda, ya da bir çıktı geri gelir gelmez, içeriği korunarak yeniden açar; pencere bu yüzden hiç kapanmaz (`on_close_request` çağrılmaz). Birleştiricide layer-shell yoksa (GNOME) pencere kendi boyutunda sıradan, süssüz bir pencere olarak açılır: yer ayıramaz, öne alınmış kalamaz, bir kenara yapışamaz, ama çökmez.
+- X11: bir kenarda, yer ayırsın ayırmasın süssüz bir dock penceresi (ayırdığı yerde `_NET_WM_STRUT_PARTIAL` ile); köşedeki, `Center` ya da `Fill` olan süssüz bir yardımcı (utility) pencere. `Top` ve `Overlay` ikisi de öbürlerinin önünde, `Background` ve `Bottom` ikisi de arkasındadır. Birincil monitördedir (RandR), çalışma alanına değil bütün monitöre göre yerleşir, bu yüzden aynı kenardaki masaüstü panelinin üstüne biner; ekran değişince, boyutu yeniden istenince (pencere durumunun) ve masaüstünün ölçeği değişince (`Xft.dpi`: kenar boşluğu ve boyutu dp'dir) onu izler. İki monitörün arasındaki bir kenarda (soldakinin sağ kenarı) hiç yer ayırmaz: EWMH'nin strut'ları ekranın kenarından sayılır, orada biri komşu monitörü de alırdı (docs/limits.md).
+- Windows: `WS_EX_TOOLWINDOW` bir pencere; görev çubuğunda ve Alt+Tab'da görünmez; yer ayırdığı yerde bir AppBar'dır (`SHAppBarMessage`): çalışma alanı küçülür ve büyütülmüş bir pencere panelin kenarında durur; etkinleştirilince ve taşınınca kabuğa bildirir, giderken yerini geri verir. `Background` ve `Bottom` ikisi de `HWND_BOTTOM`'dadır; `Overlay` yalnızca en üstte (topmost) olur. Yer ayıran bir `Top` paneli tam ekran bir uygulama açıkken onun arkasına geçer; yer ayırmayan onun üstünde kalır. Klavyeyi almış bir katman kapanırken öndeki pencere olmayı (foreground) aldığı pencereye geri verir; bir `None` katmanı ne bir tıklamayla ne de Windows'ça etkinleştirilir. Birincil monitör.
+- macOS: her çalışma alanında bir pencere düzeyinde çerçevesiz bir pencere: `Top` uygulama pencerelerinin önünde ama Dock'un ve menü çubuğunun arkasında, `Overlay` onların da önünde; `Fill` ekranın görünür alanıdır. Yer ayırmaz: macOS'ta bir pencerenin öbürlerini bir kenardan uzak tutmasının yolu yoktur, bu yüzden orada `reserve_space`'in etkisi yoktur.
 
 `examples/layer-panel`, anchor, level, klavye, yer ayırma ve kenar boşluğu ortam değişkenlerinden verilen bir panel ve bir başlatıcıdır (README'si her durumu her platformda nasıl deneyeceğinizi anlatır).
 

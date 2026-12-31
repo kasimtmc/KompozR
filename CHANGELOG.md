@@ -120,9 +120,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - A window can be a layer of the desktop: a panel along an edge that keeps the other windows out of its thickness, a
   launcher in the middle, an overlay. `Window` has a new `layer: Option<WindowLayer>` (Kotlin: `layer = WindowLayer(…)`,
   the same named type) of an `anchor` (`LayerAnchor`), a `level` (`LayerLevel`: `Background`, `Bottom`, `Top`,
-  `Overlay`), a `keyboard` (`LayerKeyboard`: `None`, `OnDemand`, `Exclusive`), `reserve_space` and a `margin`. A
-  window cannot be both a layer and a popup (`Window` panics given both); given, taken away or changed, either one
-  opens the window again, and Escape, unused in a layer that takes the keyboard, calls its `on_close_request`.
+  `Overlay`), a `keyboard` (`LayerKeyboard`: `None`, `OnDemand`, `Exclusive`), `reserve_space`, a `margin` and
+  `close_on_escape` (Kotlin `closeOnEscape`). A window cannot be both a layer and a popup (`Window` panics given both);
+  given, taken away or changed, either one opens the window again. Escape, unused in a layer that takes the keyboard,
+  calls its `on_close_request` only with `close_on_escape` (a launcher's; off by default: a panel's Escape is its
+  content's). A `Window` that isn't `focusable` takes no keyboard as a layer, whatever `keyboard` says, on every
+  platform.
 - The anchors are named in three sets, as Compose's `Alignment` and `AbsoluteAlignment` are: on no side (`Top`,
   `Bottom`, `Center`, `Fill`), relative to the layout direction (`Start`, `End`, `TopStart`, `TopEnd`, `BottomStart`,
   `BottomEnd`: flipped right to left), and physical (`Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`,
@@ -130,11 +133,16 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   without opening again. The `margin` applies from every edge the layer is anchored to (a top panel of 8 dp is 8 dp in
   from the top, left and right).
 - Wayland: a wlr-layer-shell surface (a plain undecorated window where the compositor has none, GNOME's), its
-  exclusive zone the thickness (the compositor adds the margin); X11: a dock window on an edge (with
-  `_NET_WM_STRUT_PARTIAL` where it reserves space), a utility window in a corner, the middle or `Fill`; Windows: a tool
-  window, an AppBar where it reserves space (`Background` and `Bottom` are both `HWND_BOTTOM`, `Overlay` only topmost,
-  a reserving `Top` panel behind a full-screen app, the foreground given back as a layer that took it closes, never to
-  a `None` layer); macOS: a window level on every space, no space reserved. Only
+  exclusive zone the thickness (the compositor adds the margin); a layer whose output goes (the compositor's `closed`)
+  is opened again on the output the compositor picks, or as soon as one comes, its content kept and the app never
+  closed by it; before layer-shell 4 an `OnDemand` layer takes no keyboard (rather than all of it). X11: a dock window
+  on an edge (with `_NET_WM_STRUT_PARTIAL` where it reserves space, none on an edge between two monitors, which a strut
+  counted from the screen's edge would take whole), a utility window in a corner, the middle or `Fill`, placed again
+  as its size is asked anew and as `Xft.dpi` changes (its margin and size dp); Windows: a tool window, an AppBar where
+  it reserves space (telling the shell of its activations and moves, removed as it is destroyed; `Background` and
+  `Bottom` are both `HWND_BOTTOM`, `Overlay` only topmost, a reserving `Top` panel behind a full-screen app, the
+  foreground given back as a layer that took it closes, never to a `None` layer); macOS: a window level on every space
+  (`Top` above the app windows, below the Dock and the menu bar; `Overlay` above them), no space reserved. Only
   `Exclusive` takes the keyboard as the layer opens, and only Wayland's top and overlay layers keep it until it
   closes. The platforms' limits are in docs/limits.md; the guide's part 10 has
   the section "Layer windows: panels and launchers". `examples/layer-panel` is a panel and a launcher, Rust and
@@ -148,7 +156,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   zone includes the margin, and the margin given is that room less, so thickness + margin is kept as before. On X11
   the dock's `_GTK_FRAME_EXTENTS` (the shadow's room) has not been tried on KWin or xfwm4 yet.
 - `kompoz_platform`: `WindowSpec::layer` (`LayerSpec`, `PhysicalAnchor`, `resolve_anchor`), `Platform::place_layer`,
-  the headless window's `layer` and `layer_placed`; `WindowSpec::corner_radius` and `shadow` given to a shaped layer
+  `Event::ReopenRequest` (the platform's ask to open a window again on its core, its content kept: Wayland's layer
+  taken away), `LayerSpec::of_focusable` and `WindowSpec::layer_shown` (no keyboard where the window isn't focusable),
+  the headless window's `layer` and `layer_placed`, `HeadlessShared::opens`; `WindowSpec::corner_radius` and `shadow` given to a shaped layer
   (the headless window records them).
 ## [0.6.0] - 2026-12-29
 
