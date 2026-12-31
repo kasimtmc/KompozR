@@ -117,21 +117,52 @@ impl GpuFrames {
             black: 0.0,
         };
         let none = VideoEffects::default();
-        let picture =
-            Picture { size, layers: std::slice::from_ref(&layer), effects: &none, look: None, t_us: t_out_us };
+        let picture = Picture {
+            size,
+            layers: std::slice::from_ref(&layer),
+            effects: &none,
+            look: None,
+            t_us: t_out_us,
+            scale: 1.0,
+        };
         self.render(&picture, layout)
     }
 
     /// `picture` drawn (its layers bottom first, then the composition's effects over them), made `layout`'s YCbCr.
     pub fn render(&mut self, picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
+        let pixels = self.draw(picture)?;
+        Ok(match self.hdr {
+            Some(t) => yuv::half_floats_to_p010(&pixels, layout, t),
+            None => yuv::rgba8_to_nv12(&pixels, layout),
+        })
+    }
+
+    /// (stage 20) `picture` drawn as [`render`](Self::render) draws it, as straight RGBA, 8 bits a channel (a
+    /// preview's frame); an HDR renderer's: an error (a preview draws SDR).
+    pub fn render_rgba(&mut self, picture: &Picture<'_>) -> Result<Vec<u8>, String> {
+        if self.hdr.is_some() {
+            return Err("an HDR renderer draws half floats, not RGBA".into());
+        }
+        self.draw(picture)
+    }
+
+    /// `picture` drawn into the target, read back (its pixels: RGBA8, or half floats for HDR).
+    fn draw(&mut self, picture: &Picture<'_>) -> Result<Vec<u8>, String> {
         let (cw, ch) = (picture.size.0.max(1), picture.size.1.max(1));
+        // (stage 20: a preview's picture drawn smaller, its layers and overlays placed in `size`'s pixels, scaled)
+        let (sw, sh) = picture.drawn_size();
+        let scale = sw as f32 / cw as f32;
         let (w, h) = (self.target.width(), self.target.height());
         let comp_plan = picture.effects.plan(cw as f32, ch as f32, picture.t_us);
         // (the composition's colour or geometry: the composited picture drawn again through them)
-        let again = picture.look.is_some() || !comp_plan.steps.is_empty() || (cw, ch) != (w, h);
-        let target = if again { self.composite_target(cw, ch)? } else { self.target.id() };
+        let again = picture.look.is_some() || !comp_plan.steps.is_empty() || (sw, sh) != (w, h);
+        let target = if again { self.composite_target(sw, sh)? } else { self.target.id() };
         self.renderer.device_mut().begin_frame();
         self.renderer.begin_target(target, Some(ClearColor::new(0.0, 0.0, 0.0, 1.0)));
+        let scaled = (scale - 1.0).abs() > 1e-6;
+        if scaled {
+            self.renderer.push_transform(&Affine::scale(scale, scale).to_matrix());
+        }
         for (i, layer) in picture.layers.iter().enumerate() {
             self.draw_layer(i, layer, picture.t_us, (cw as f32, ch as f32))?;
         }
@@ -139,28 +170,28 @@ impl GpuFrames {
             let plan = FramePlan::identity(cw as f32, ch as f32);
             picture.effects.draw(&mut self.renderer, None, &plan, Affine::IDENTITY, picture.t_us, false, &self.text);
         }
+        if scaled {
+            self.renderer.pop_transform();
+        }
         self.renderer.end_target();
         self.renderer.flush();
-        let mut pixels = self.renderer.device_mut().read_pixels(target, IRect::new(0, 0, cw, ch));
+        let mut pixels = self.renderer.device_mut().read_pixels(target, IRect::new(0, 0, sw, sh));
         self.renderer.device_mut().end_frame(false);
         self.renderer.end_frame();
         // (the frames shown go back to their decoders: no layer keeps one past its picture)
         self.bitmaps.truncate(picture.layers.len());
         let bytes = if self.hdr.is_some() { 8 } else { 4 };
-        if pixels.len() < (cw * ch) as usize * bytes {
+        if pixels.len() < (sw * sh) as usize * bytes {
             return Err("the GPU's picture couldn't be read back".into());
         }
         if again {
-            let frame = self.as_frame(pixels, cw, ch);
+            let frame = self.as_frame(pixels, sw, sh);
             pixels = self.draw_composited(frame, picture, &comp_plan)?;
         }
         if pixels.len() < (w * h) as usize * bytes {
             return Err("the GPU's picture couldn't be read back".into());
         }
-        Ok(match self.hdr {
-            Some(t) => yuv::half_floats_to_p010(&pixels, layout, t),
-            None => yuv::rgba8_to_nv12(&pixels, layout),
-        })
+        Ok(pixels)
     }
 
     /// The texture the composited picture is drawn into, `w` × `h` (made again where the size changes).

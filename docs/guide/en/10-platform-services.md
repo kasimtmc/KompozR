@@ -4144,13 +4144,62 @@ fn stream_from(uri: &str, position_ms: i64, response_body: impl std::io::Write +
   through the same effects, HDR kept HDR — in `VideoPlayerSurface`'s texture mode (the default), and in its native
   layer where KompozR draws into it (Windows; on Android the frames of KompozR's decoders), not where the platform's
   decoder shows its frames itself.
+- **Previewing a composition.** `CompositionPlayer` (Media3's) plays a `Composition` as the export draws it — every
+  track a layer, the transitions, gaps, the items' and the composition's effects, every sequence's sound mixed with
+  its gains and fades — through the export's own pipeline (the platform's decoders, KompozR's GPU renderer). It is a
+  `VideoPlayerState`: `VideoPlayerSurface` shows it, and its position, play, pause, seeks, loop and volume are the
+  state's. `remember_composition_player(|| CompositionPlayer::Builder())` makes one for as long as the composition
+  holds it (`CompositionPlayer::Builder()…build()` and `release()` outside one).
+  - `set_composition(c)` opens the composition, paused on its first frame; set again with each edit, it keeps the
+    position and every decoder of the items whose media and clipping stayed the same: an item's effects, speed,
+    volume, place or transitions changed reopen none (a colour slider's drag draws the paused frame again, nothing
+    decoded). The sound is mixed again from the position only where it changed. `set_composition_from(c, ms)`
+    starts at a position.
+  - Paused, the last frame stays shown. A seek decodes forward where it lands a little after the frame showing,
+    else seeks the decoder. `set_scrubbing_mode_enabled(true)` (Media3's) while a slider is dragged: playback held,
+    each seek showing the key frame at or before it; `false` shows the exact frame and plays again if it played.
+  - `Builder().set_max_height(720)` (the default; the composition laid out at its size and drawn smaller) and
+    `set_frame_rate(30.0)` (15 on a weak device): the pictures are always SDR (HDR video tone mapped — the export
+    keeps it HDR). A picture drawn too late for its time is dropped, counted in `stats().dropped_frames` and told by
+    `CompositionPlayerListener::on_dropped_video_frames(count, elapsed_ms)` (Media3's `AnalyticsListener`'s) about
+    each second while it drops: the app can lower the rate or the layers.
+  - A media whose decoder can't be opened (a file gone, a device out of hardware decoders) is left out — its items
+    show nothing and are silent — and told by `on_media_left_out(uri, message)`; the preview goes on. A composition
+    that can't be previewed at all (its timeline wrong) is `on_player_error`, the one before it kept.
+
+```rust
+use kompoz::media_player::{VideoPlayerState, VideoPlayerSurface};
+use kompoz::media_transformer::*;
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// An editor's preview: the composition set again at each edit (a brightness slider's drag redraws the paused frame,
+// no decoder reopened), a scrub bar seeking key frames while it is dragged.
+#[kompozable]
+fn Preview(composition: Composition) {
+    let player = remember_composition_player(|| CompositionPlayer::Builder().set_max_height(720));
+    let edited = player.clone();
+    SideEffect(move || edited.set_composition(composition));
+    VideoPlayerSurface(Rc::new(player.clone()), modifier = Modifier.fill_max_width());
+    let (scrub, done) = (player.clone(), player.clone());
+    Slider(
+        player.slider_pos() / 1000.0,
+        move |v: f32| {
+            scrub.set_scrubbing_mode_enabled(true);
+            scrub.seek_to_millis((v * scrub.get_duration() as f32) as i64);
+        },
+        on_value_change_finished = Some(Rc::new(move || done.set_scrubbing_mode_enabled(false))),
+    );
+}
+```
 
 The export runs on Android (MediaCodec and MediaMuxer), Linux (GStreamer), Windows (Media Foundation's source reader,
 encoders and sink writer) and macOS (AVFoundation's AVAssetReader and AVAssetWriter, VideoToolbox's and AudioToolbox's
 encoders); other platforms tell the listener's `on_error` it isn't supported there yet (see the limits). Fragmented
 MP4 is KompozR's own muxer's on Android and Linux (MediaMuxer and GStreamer's `mp4mux` write no fragments an app
 can have as they are made), Media Foundation's fragmented MP4 sink on Windows and AVAssetWriter's segments on macOS
-11 and later; the [fragmented MP4 reference](../../reference/en/fragmented-mp4.md) says what each writes.
+11 and later; the [fragmented MP4 reference](../../reference/en/fragmented-mp4.md) says what each writes. The
+composition player previews on the same platforms, through the same decoders.
 
 ## mpv in the window
 

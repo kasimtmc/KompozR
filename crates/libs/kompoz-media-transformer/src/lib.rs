@@ -69,6 +69,8 @@ pub mod gain;
 pub mod gpu;
 pub mod muxer;
 pub mod pipeline;
+pub mod player;
+mod preview;
 pub mod speed;
 mod timeline;
 pub mod transformer;
@@ -93,6 +95,7 @@ pub use kompoz_media_effect as effect;
 pub use muxer::{
     InAppFragmentedMp4Muxer, InAppFragmentedMp4MuxerFactory, InAppMp4Muxer, InAppMp4MuxerFactory, MuxerFactory,
 };
+pub use player::{CompositionPlayer, CompositionPlayerBuilder, CompositionPlayerListener, remember_composition_player};
 pub use speed::{ConstantSpeedProvider, SegmentSpeedProvider, SpeedProvider, TIME_UNSET, TimeMap};
 pub use transformer::{
     AUDIO_AAC, AUDIO_OPUS, ExportException, ExportResult, Listener, ListenerFns, ProgressHolder, ProgressState,
@@ -106,10 +109,11 @@ pub use transformer::{
 /// `dev.kompozr.media.transformer.Composition`.
 pub mod prelude {
     pub use crate::{
-        AudioProcessor, ChannelMixingAudioProcessor, ChannelMixingMatrix, ClippingConfiguration, ConstantSpeedProvider,
-        DefaultGainProvider, EditedMediaItem, EditedMediaItemSequence, Effects, ExportException, ExportResult,
-        GainProcessor, InAppFragmentedMp4Muxer, InAppMp4Muxer, MuxerFactory, ProgressHolder, SonicAudioProcessor,
-        SpeedProvider, TrackLayout, TrackPlacement, Transformer, TransitionKind, VideoCompositorSettings,
+        AudioProcessor, ChannelMixingAudioProcessor, ChannelMixingMatrix, ClippingConfiguration, CompositionPlayer,
+        CompositionPlayerListener, ConstantSpeedProvider, DefaultGainProvider, EditedMediaItem,
+        EditedMediaItemSequence, Effects, ExportException, ExportResult, GainProcessor, InAppFragmentedMp4Muxer,
+        InAppMp4Muxer, MuxerFactory, ProgressHolder, SonicAudioProcessor, SpeedProvider, TrackLayout, TrackPlacement,
+        Transformer, TransitionKind, VideoCompositorSettings, remember_composition_player,
     };
 }
 

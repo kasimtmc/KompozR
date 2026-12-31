@@ -1067,6 +1067,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   (`on_fallback_applied` ile söylenir).
 - Önizleme (`VideoPlayerState::set_video_effects`) bindirmeleri ortamın konumuna göre zamanlar (bir kompozisyonun
   kırpması ve hızı oynatıcınınki değildir) ve `VideoSurfaceType::NativeLayer`'ın sistemin kendi yüzeyinde çizilmez.
+- (aşama 20) `CompositionPlayer` her resmi GPU'da çizip geri okur (`VideoPlayerSurface`'in göstermesi için resim
+  başına bir RGBA kopyası, en çok `set_max_height` yüksekliğinde: varsayılan 720); yalnız 1 hızında oynatır
+  (durumun `playback_speed`'i onu değiştirmez), vekil dosyalar olmadan (dışa aktarmadaki gibi her öğenin kendi ortamı
+  çözülür), her zaman SDR olarak ve platformun dışa aktarma arka ucundan (Android, Linux, Windows, macOS; başka
+  yerde açılınca platformun dışa aktarması olmadığını söyler). Açılamayan bir ortam, dışa aktarmanın onda başarısız
+  olduğu yerde önizlemenin dışında bırakılır. Bir ortam oynatıcısında olup bir kompozisyonda olmayanlar (URI'ler,
+  çalma listeleri, izler, altyazılar) onda hiçbir şey yapmaz.
 
 ## Android'in dış yüzeyleri ve bir videonun penceresi
 

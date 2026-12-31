@@ -38,20 +38,35 @@ pub struct Layer {
 }
 
 /// A picture to draw: its layers (bottom first) composited into `size` (on black), then the composition's
-/// `effects` (its colours by `look`) over it, at `t_us` of the output.
+/// `effects` (its colours by `look`) over it, at `t_us` of the output. (stage 20) `scale`: the drawn picture's pixels
+/// for each of `size`'s (1: an export's; a preview's smaller picture, under 1: the layers placed, the overlays sized
+/// in `size`'s pixels, all of it drawn that much smaller).
 pub struct Picture<'a> {
     pub size: (i32, i32),
     pub layers: &'a [Layer],
     pub effects: &'a VideoEffects,
     pub look: Option<&'a VideoLook>,
     pub t_us: i64,
+    pub scale: f32,
 }
 
-/// What draws the export's pictures into the encoder's (the GPU's, or a test's).
+impl Picture<'_> {
+    /// The size it is drawn at (`size` times `scale`, at least 1 × 1).
+    pub fn drawn_size(&self) -> (i32, i32) {
+        let s = if self.scale > 0.0 { self.scale.min(1.0) } else { 1.0 };
+        (((self.size.0 as f32 * s).round() as i32).max(1), ((self.size.1 as f32 * s).round() as i32).max(1))
+    }
+}
+
+/// What draws the export's pictures into the encoder's, and (stage 20) a preview's into its frames (the GPU's, or a
+/// test's).
 pub trait FrameRenderer {
     fn imports_hardware_buffers(&self) -> bool;
     /// `picture` drawn, fitted into the output, made `layout`'s YCbCr.
     fn render(&mut self, picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String>;
+    /// (stage 20) `picture` drawn, fitted into the output, as straight RGBA of 8 bits a channel, rows of the
+    /// output's width (an SDR renderer's: what a [`CompositionPlayer`](crate::CompositionPlayer) shows).
+    fn render_rgba(&mut self, picture: &Picture<'_>) -> Result<Vec<u8>, String>;
 }
 
 impl FrameRenderer for crate::gpu::GpuFrames {
@@ -60,6 +75,9 @@ impl FrameRenderer for crate::gpu::GpuFrames {
     }
     fn render(&mut self, picture: &Picture<'_>, layout: &YuvLayout) -> Result<Vec<u8>, String> {
         crate::gpu::GpuFrames::render(self, picture, layout)
+    }
+    fn render_rgba(&mut self, picture: &Picture<'_>) -> Result<Vec<u8>, String> {
+        crate::gpu::GpuFrames::render_rgba(self, picture)
     }
 }
 
@@ -93,50 +111,63 @@ pub struct Job {
 }
 
 /// One item as probed: what it has, its part of its media, how it is timed and drawn.
-struct Item {
-    edited: EditedMediaItem,
+pub(crate) struct Item {
+    pub(crate) edited: EditedMediaItem,
     /// Its video track (none: none, removed, a gap's, or its layer not shown).
-    video: Option<VideoTrackInfo>,
+    pub(crate) video: Option<VideoTrackInfo>,
     /// Its sound's format (none: none, removed, a gap's).
-    audio: Option<PcmFormat>,
-    start_us: i64,
-    end_us: i64,
-    map: TimeMap,
-    effects: VideoEffects,
+    pub(crate) audio: Option<PcmFormat>,
+    pub(crate) start_us: i64,
+    pub(crate) end_us: i64,
+    pub(crate) map: TimeMap,
+    pub(crate) effects: VideoEffects,
     /// Its frames' size after its effects (px).
-    size: (f32, f32),
+    pub(crate) size: (f32, f32),
 }
 
 impl Item {
     fn output_us(&self) -> i64 {
         self.map.output_duration_us()
     }
+
+    /// (stage 20) What it is decoded from: its media and its part of it (a preview keeps an item's decoders while
+    /// these stay, whatever else of it changes).
+    pub(crate) fn key(&self) -> ItemKey {
+        ItemKey { uri: self.edited.media_item.uri.clone(), clipping: self.edited.media_item.clipping_configuration }
+    }
 }
 
-struct Sequence {
-    items: Vec<Item>,
-    placed: Placed,
-    looping: bool,
-    end_fade: Option<(i64, Arc<dyn FadeProvider>)>,
+/// (stage 20) An item's identity for its decoders: its URI and its clipping.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub(crate) struct ItemKey {
+    pub(crate) uri: String,
+    pub(crate) clipping: crate::composition::ClippingConfiguration,
+}
+
+pub(crate) struct Sequence {
+    pub(crate) items: Vec<Item>,
+    pub(crate) placed: Placed,
+    pub(crate) looping: bool,
+    pub(crate) end_fade: Option<(i64, Arc<dyn FadeProvider>)>,
     /// Its input id where it is a layer (an item of it may have video), and whether that is shown.
-    input: Option<usize>,
-    shown: bool,
+    pub(crate) input: Option<usize>,
+    pub(crate) shown: bool,
 }
 
 impl Sequence {
-    fn duration_us(&self) -> i64 {
+    pub(crate) fn duration_us(&self) -> i64 {
         self.placed.duration_us
     }
     /// Whether it draws anything: shown, with an item of video.
-    fn draws(&self) -> bool {
+    pub(crate) fn draws(&self) -> bool {
         self.shown && self.items.iter().any(|i| i.video.is_some())
     }
     /// Its layer's size: its first video item's, after its effects.
-    fn input_size(&self) -> (f32, f32) {
+    pub(crate) fn input_size(&self) -> (f32, f32) {
         self.items.iter().find(|i| i.video.is_some()).map_or((0.0, 0.0), |i| i.size)
     }
     /// The round and the time in it that `t_us` of the output is (none: past its end, it not looping).
-    fn local(&self, t_us: i64) -> Option<(i64, i64)> {
+    pub(crate) fn local(&self, t_us: i64) -> Option<(i64, i64)> {
         let d = self.duration_us();
         match self.looping && d > 0 {
             true => Some((t_us / d, t_us % d)),
@@ -149,21 +180,67 @@ fn io_error(message: String) -> ExportException {
     ExportException::new(ExportException::ERROR_CODE_IO_UNSPECIFIED, message)
 }
 
-fn decoding_error(message: String) -> ExportException {
+pub(crate) fn decoding_error(message: String) -> ExportException {
     ExportException::new(ExportException::ERROR_CODE_DECODING_FAILED, message)
 }
 
-fn decoder_init_error(uri: &str, e: String) -> ExportException {
+pub(crate) fn decoder_init_error(uri: &str, e: String) -> ExportException {
     ExportException::new(ExportException::ERROR_CODE_DECODER_INIT_FAILED, format!("{uri}: {e}"))
 }
 
-/// The composition's items probed (each decoder opened for its track's description and closed again; a layer not
-/// shown opens no video decoder), not yet placed.
-fn probe(job: &Job) -> Result<Vec<Sequence>, ExportException> {
-    let settings = &job.composition.video_compositor_settings;
+/// What the items' media are asked as they are probed: their tracks' descriptions. An export's opens a decoder for
+/// each and closes it again; (stage 20) a preview's keeps what it opened for the items' pictures and sound, and leaves
+/// out (and reports) a media it can't open instead of failing.
+pub(crate) trait Probe {
+    /// Whether `uri` can be there at all (an export: a file that isn't is an error).
+    fn check(&mut self, uri: &str) -> Result<(), ExportException> {
+        let _ = uri;
+        Ok(())
+    }
+    /// `uri`'s video track (`shown`: its layer is drawn, its decoder giving the renderer's frames), none where it has
+    /// none.
+    fn video(&mut self, uri: &str, shown: bool) -> Result<Option<VideoTrackInfo>, ExportException>;
+    /// `uri`'s sound's format and duration, none where it has none.
+    fn audio(&mut self, uri: &str) -> Result<Option<(PcmFormat, Option<i64>)>, ExportException>;
+    /// Whether `uri` couldn't be opened and is left out (a preview's: its item shows nothing and is silent, in its
+    /// place where its clipping says how long it is, else not placed at all).
+    fn left_out(&mut self, uri: &str) -> bool {
+        let _ = uri;
+        false
+    }
+}
+
+/// An export's probe: each decoder opened for its track's description and closed again.
+struct ExportProbe<'a>(&'a dyn ExportPlatform);
+
+/// A media's file that isn't there (a path, a `file://` URI): an error saying so.
+fn check_file(uri: &str) -> Result<(), ExportException> {
+    match local_path(uri) {
+        Some(path) if !path.is_file() => {
+            Err(ExportException::new(ExportException::ERROR_CODE_IO_FILE_NOT_FOUND, format!("{uri}: no such file")))
+        }
+        _ => Ok(()),
+    }
+}
+
+impl Probe for ExportProbe<'_> {
+    fn check(&mut self, uri: &str) -> Result<(), ExportException> {
+        check_file(uri)
+    }
+    fn video(&mut self, uri: &str, shown: bool) -> Result<Option<VideoTrackInfo>, ExportException> {
+        Ok(self.0.open_video(uri, shown).map_err(|e| decoder_init_error(uri, e))?.map(|v| v.info().clone()))
+    }
+    fn audio(&mut self, uri: &str) -> Result<Option<(PcmFormat, Option<i64>)>, ExportException> {
+        Ok(self.0.open_audio(uri).map_err(|e| decoder_init_error(uri, e))?.map(|a| (a.format(), a.duration_us())))
+    }
+}
+
+/// The composition's items probed through `media` (a layer not shown opens no video decoder), not yet placed.
+pub(crate) fn probe(composition: &Composition, media: &mut dyn Probe) -> Result<Vec<Sequence>, ExportException> {
+    let settings = &composition.video_compositor_settings;
     let mut sequences = Vec::new();
     let mut next_input = 0;
-    for seq in &job.composition.sequences {
+    for seq in &composition.sequences {
         let is_input = seq.edited_media_items.iter().any(|i| !i.is_gap() && !i.remove_video);
         let input = is_input.then(|| {
             next_input += 1;
@@ -187,34 +264,35 @@ fn probe(job: &Job) -> Result<Vec<Sequence>, ExportException> {
                 continue;
             }
             let uri = &edited.media_item.uri;
-            if let Some(path) = local_path(uri)
-                && !path.is_file()
-            {
-                return Err(ExportException::new(
-                    ExportException::ERROR_CODE_IO_FILE_NOT_FOUND,
-                    format!("{uri}: no such file"),
-                ));
-            }
+            media.check(uri)?;
             let video = match !edited.remove_video && shown {
-                true => job.platform.open_video(uri, true).map_err(|e| decoder_init_error(uri, e))?,
+                true => media.video(uri, true)?,
                 false => None,
             };
             let audio = match edited.remove_audio {
                 true => None,
-                false => job.platform.open_audio(uri).map_err(|e| decoder_init_error(uri, e))?,
+                false => media.audio(uri)?,
             };
             let clip = edited.media_item.clipping_configuration;
-            let mut duration = video
-                .as_ref()
-                .and_then(|v| v.info().duration_us)
-                .or_else(|| audio.as_ref().and_then(|a| a.duration_us()));
+            if media.left_out(uri) {
+                let Some(end_us) = clip.end_us().filter(|e| *e > clip.start_us()) else { continue };
+                let start_us = clip.start_us();
+                items.push(Item {
+                    edited: edited.clone(),
+                    video: None,
+                    audio: None,
+                    start_us,
+                    end_us,
+                    map: TimeMap::new(edited.speed_provider.as_deref(), end_us - start_us),
+                    effects: VideoEffects::default(),
+                    size: (0.0, 0.0),
+                });
+                continue;
+            }
+            let mut duration = video.as_ref().and_then(|v| v.duration_us).or_else(|| audio.as_ref().and_then(|a| a.1));
             if duration.is_none() && clip.end_us().is_none() && !edited.remove_video && !shown {
                 // (a hidden layer's item whose length nothing else says: its video asked, once)
-                duration = job
-                    .platform
-                    .open_video(uri, false)
-                    .map_err(|e| decoder_init_error(uri, e))?
-                    .and_then(|v| v.info().duration_us);
+                duration = media.video(uri, false)?.and_then(|v| v.duration_us);
             }
             let start_us = clip.start_us();
             let end_us = match (clip.end_us(), duration) {
@@ -228,15 +306,14 @@ fn probe(job: &Job) -> Result<Vec<Sequence>, ExportException> {
             }
             let map = TimeMap::new(edited.speed_provider.as_deref(), end_us - start_us);
             let effects = VideoEffects::new(edited.effects.video_effects.clone());
-            let info = video.as_ref().map(|v| v.info().clone());
-            let size = info.as_ref().map_or((0.0, 0.0), |i| {
+            let size = video.as_ref().map_or((0.0, 0.0), |i| {
                 let (dw, dh) = i.display_size;
                 effects.plan(dw as f32, dh as f32, 0).output_size()
             });
             items.push(Item {
                 edited: edited.clone(),
-                video: info,
-                audio: audio.as_ref().map(|a| a.format()),
+                video,
+                audio: audio.map(|a| a.0),
                 start_us,
                 end_us,
                 map,
@@ -257,11 +334,11 @@ fn probe(job: &Job) -> Result<Vec<Sequence>, ExportException> {
 }
 
 /// Each sequence's items placed, starts snapped within `tolerance_us` (an output frame).
-fn place(sequences: &mut [Sequence], composition: &Composition, tolerance_us: i64) -> Result<(), ExportException> {
+pub(crate) fn place(sequences: &mut [Sequence], tolerance_us: i64) -> Result<(), ExportException> {
     for (k, seq) in sequences.iter_mut().enumerate() {
-        let edited = &composition.sequences[k].edited_media_items;
+        let edited: Vec<EditedMediaItem> = seq.items.iter().map(|i| i.edited.clone()).collect();
         let lengths: Vec<Option<i64>> = seq.items.iter().map(|i| Some(i.output_us())).collect();
-        seq.placed = timeline::place(edited, &lengths, tolerance_us).map_err(|e| {
+        seq.placed = timeline::place(&edited, &lengths, tolerance_us).map_err(|e| {
             ExportException::new(ExportException::ERROR_CODE_FAILED_RUNTIME_CHECK, format!("sequence {k}: {e}"))
         })?;
     }
@@ -321,22 +398,24 @@ fn even(v: f32) -> i32 {
     ((v.round() as i32) & !1).max(2)
 }
 
-/// What every picture of the export is drawn with.
-struct Drawing<'a> {
-    settings: &'a dyn VideoCompositorSettings,
+/// What every picture of the export (or (stage 20) a preview) is drawn with.
+pub(crate) struct Drawing<'a> {
+    pub(crate) settings: &'a dyn VideoCompositorSettings,
     /// The composited picture's size.
-    size: (i32, i32),
-    effects: VideoEffects,
-    look: Option<VideoLook>,
+    pub(crate) size: (i32, i32),
+    pub(crate) effects: VideoEffects,
+    pub(crate) look: Option<VideoLook>,
     /// The items' looks' HDR handling.
-    look_hdr: LookHdr,
-    force_sdr: bool,
+    pub(crate) look_hdr: LookHdr,
+    pub(crate) force_sdr: bool,
+    /// (stage 20) The drawn picture's pixels for each of `size`'s (1: an export's; a preview's smaller picture).
+    pub(crate) scale: f32,
 }
 
 impl Drawing<'_> {
     /// The layer of `item`'s `frame` (input `input`, its size `input_size`) at `t_us` of the output, as `look` shows
     /// it; none where it shows nothing.
-    fn layer(
+    pub(crate) fn layer(
         &self,
         item: &Item,
         input: usize,
@@ -372,6 +451,10 @@ impl Drawing<'_> {
         })
     }
 
+    fn picture<'p>(&'p self, layers: &'p [Layer], t_us: i64) -> Picture<'p> {
+        Picture { size: self.size, layers, effects: &self.effects, look: self.look.as_ref(), t_us, scale: self.scale }
+    }
+
     fn render(
         &self,
         renderer: &mut dyn FrameRenderer,
@@ -379,14 +462,25 @@ impl Drawing<'_> {
         t_us: i64,
         layout: &YuvLayout,
     ) -> Result<Vec<u8>, ExportException> {
-        let picture = Picture { size: self.size, layers, effects: &self.effects, look: self.look.as_ref(), t_us };
         renderer
-            .render(&picture, layout)
+            .render(&self.picture(layers, t_us), layout)
+            .map_err(|e| ExportException::new(ExportException::ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED, e))
+    }
+
+    /// (stage 20) `layers` at `t_us` drawn as straight RGBA (a preview's frame).
+    pub(crate) fn render_rgba(
+        &self,
+        renderer: &mut dyn FrameRenderer,
+        layers: &[Layer],
+        t_us: i64,
+    ) -> Result<Vec<u8>, ExportException> {
+        renderer
+            .render_rgba(&self.picture(layers, t_us))
             .map_err(|e| ExportException::new(ExportException::ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED, e))
     }
 
     /// A decoded frame as drawn (HDR taken as SDR where the mode says so).
-    fn frame(&self, mut frame: GpuVideoFrame) -> Arc<GpuVideoFrame> {
+    pub(crate) fn frame(&self, mut frame: GpuVideoFrame) -> Arc<GpuVideoFrame> {
         if self.force_sdr {
             frame.color.transfer = ColorTransfer::Sdr;
         }
@@ -394,19 +488,41 @@ impl Drawing<'_> {
     }
 }
 
-/// An item of a layer on screen: its decoder, the frame shown and the next one (their output times).
-struct OnScreen {
-    round: i64,
-    span: usize,
-    /// The output time its span starts at.
-    base_us: i64,
-    decoder: Box<dyn VideoDecoder>,
-    done: bool,
-    current: Option<(i64, Arc<GpuVideoFrame>)>,
-    next: Option<(i64, Arc<GpuVideoFrame>)>,
+/// (stage 20) An item's video being decoded: its decoder, the frame shown and the next one (their media times).
+pub(crate) struct Decoding {
+    pub(crate) key: ItemKey,
+    pub(crate) decoder: Box<dyn VideoDecoder>,
+    pub(crate) done: bool,
+    pub(crate) current: Option<(i64, Arc<GpuVideoFrame>)>,
+    pub(crate) next: Option<(i64, Arc<GpuVideoFrame>)>,
+    /// Shows the first frame after its seek, whatever time is asked (a preview's scrubbing: the key frame at or
+    /// before the time, nothing decoded past it).
+    pub(crate) key_frame: bool,
+    /// Where it was last sought (µs of the media).
+    pub(crate) sought_us: Option<i64>,
 }
 
-impl OnScreen {
+impl Decoding {
+    /// A decoder of `item`'s, just opened or sought.
+    pub(crate) fn new(item: &Item, decoder: Box<dyn VideoDecoder>) -> Decoding {
+        Decoding { key: item.key(), decoder, done: false, current: None, next: None, key_frame: false, sought_us: None }
+    }
+
+    /// Sought to `source_us` (µs of the media): what it held forgotten.
+    pub(crate) fn seek(&mut self, source_us: i64) -> Result<(), ExportException> {
+        self.decoder.seek(source_us).map_err(decoding_error)?;
+        self.sought_us = Some(source_us);
+        self.done = false;
+        self.current = None;
+        self.next = None;
+        Ok(())
+    }
+
+    /// The media time of the frame it shows (the next one where none yet).
+    pub(crate) fn shown_us(&self) -> Option<i64> {
+        self.current.as_ref().or(self.next.as_ref()).map(|(t, _)| *t)
+    }
+
     /// The decoder's next frame of the item into `next` (none at the item's end).
     fn read(&mut self, item: &Item, drawing: &Drawing<'_>) -> Result<(), ExportException> {
         while self.next.is_none() && !self.done {
@@ -414,72 +530,135 @@ impl OnScreen {
                 None => self.done = true,
                 Some((pts, _)) if pts < item.start_us => {}
                 Some((pts, _)) if pts >= item.end_us => self.done = true,
-                Some((pts, frame)) => {
-                    let t = self.base_us + item.map.output_us(pts - item.start_us);
-                    self.next = Some((t, drawing.frame(frame)));
-                }
+                Some((pts, frame)) => self.next = Some((pts, drawing.frame(frame))),
             }
         }
         Ok(())
     }
+}
 
-    /// The frame shown at `t_us` of the output: the last at or before it (before the item's first: its first).
+/// An item of a layer on screen: its decoding, of which round and span.
+pub(crate) struct OnScreen {
+    round: i64,
+    span: usize,
+    /// The output time its span starts at.
+    base_us: i64,
+    pub(crate) d: Decoding,
+}
+
+impl OnScreen {
+    /// The frame shown at `t_us` of the output: the last at or before it (before the item's first: its first); a
+    /// key frame's decoding: the first after its seek.
     fn frame_at(
         &mut self,
         t_us: i64,
         item: &Item,
         drawing: &Drawing<'_>,
     ) -> Result<Option<Arc<GpuVideoFrame>>, ExportException> {
+        let d = &mut self.d;
+        if d.key_frame {
+            if d.current.is_none() {
+                d.read(item, drawing)?;
+                d.current = d.next.take();
+            }
+            return Ok(d.current.as_ref().map(|(_, f)| f.clone()));
+        }
         loop {
-            self.read(item, drawing)?;
-            match &self.next {
-                Some((t, _)) if *t <= t_us => self.current = self.next.take(),
+            d.read(item, drawing)?;
+            match &d.next {
+                Some((pts, _)) if self.base_us + item.map.output_us(pts - item.start_us) <= t_us => {
+                    d.current = d.next.take()
+                }
                 _ => break,
             }
         }
-        Ok(self.current.as_ref().or(self.next.as_ref()).map(|(_, f)| f.clone()))
+        Ok(d.current.as_ref().or(d.next.as_ref()).map(|(_, f)| f.clone()))
+    }
+}
+
+/// (stage 20) Where a layer's items' decodings come from and go back to: an export's opened as each item comes on
+/// screen and closed as it goes; a preview's kept by item and sought.
+pub(crate) trait VideoSource {
+    /// A decoding of `item` (of input `input`) whose next frames are its media's from `source_us` on (the first at
+    /// or before it); none where it shows nothing (no video, or left out).
+    fn acquire(&mut self, item: &Item, input: usize, source_us: i64) -> Result<Option<Decoding>, ExportException>;
+    /// `decoding` off screen.
+    fn release(&mut self, decoding: Decoding) {
+        drop(decoding);
+    }
+}
+
+/// An export's decoders: each opened as its item comes on screen, from the item's start (the clock reaches each
+/// item at its start), closed as it goes.
+struct ExportVideo<'a> {
+    platform: &'a dyn ExportPlatform,
+    hardware: bool,
+}
+
+impl VideoSource for ExportVideo<'_> {
+    fn acquire(&mut self, item: &Item, _input: usize, _source_us: i64) -> Result<Option<Decoding>, ExportException> {
+        let uri = &item.edited.media_item.uri;
+        let Some(decoder) = self.platform.open_video(uri, self.hardware).map_err(|e| decoder_init_error(uri, e))?
+        else {
+            return Ok(None);
+        };
+        let mut d = Decoding::new(item, decoder);
+        d.seek(item.start_us)?;
+        Ok(Some(d))
     }
 }
 
 /// A layer's items on screen as the clock goes.
-struct LayerState {
-    seq: usize,
-    input: usize,
-    on: Vec<OnScreen>,
+pub(crate) struct LayerState {
+    pub(crate) seq: usize,
+    pub(crate) input: usize,
+    pub(crate) on: Vec<OnScreen>,
 }
 
 impl LayerState {
-    /// The layer's pictures at `t_us` of the output into `layers` (its items' decoders opened as they come on
-    /// screen and closed as they go).
-    fn layers_at(
+    pub(crate) fn new(seq: usize, input: usize) -> LayerState {
+        LayerState { seq, input, on: Vec::new() }
+    }
+
+    /// Every item it has on screen given back to `source`.
+    pub(crate) fn release_all(&mut self, source: &mut dyn VideoSource) {
+        for o in self.on.drain(..) {
+            source.release(o.d);
+        }
+    }
+
+    /// The layer's pictures at `t_us` of the output into `layers` (its items' decodings taken from `source` as they
+    /// come on screen, sought to where they are, and given back as they go).
+    pub(crate) fn layers_at(
         &mut self,
         t_us: i64,
         seq: &Sequence,
-        platform: &dyn ExportPlatform,
-        hardware: bool,
+        source: &mut dyn VideoSource,
         drawing: &Drawing<'_>,
         layers: &mut Vec<Layer>,
     ) -> Result<(), ExportException> {
         let Some((round, local)) = seq.local(t_us) else {
-            self.on.clear();
+            self.release_all(source);
             return Ok(());
         };
         let spans = &seq.placed.spans;
         let on: Vec<usize> =
             (0..spans.len()).filter(|&k| spans[k].is_on(local) && seq.items[spans[k].entry].video.is_some()).collect();
-        self.on.retain(|o| o.round == round && on.contains(&o.span));
+        let (kept, gone): (Vec<OnScreen>, Vec<OnScreen>) =
+            std::mem::take(&mut self.on).into_iter().partition(|o| o.round == round && on.contains(&o.span));
+        self.on = kept;
+        for o in gone {
+            source.release(o.d);
+        }
         for &k in &on {
             if self.on.iter().any(|o| o.span == k) {
                 continue;
             }
             let item = &seq.items[spans[k].entry];
-            let uri = &item.edited.media_item.uri;
-            let Some(mut decoder) = platform.open_video(uri, hardware).map_err(|e| decoder_init_error(uri, e))? else {
-                continue;
-            };
-            decoder.seek(item.start_us).map_err(decoding_error)?;
+            let source_us = item.start_us + item.map.input_us(local - spans[k].start_us);
+            let Some(d) = source.acquire(item, self.input, source_us)? else { continue };
             let base_us = round * seq.duration_us() + spans[k].start_us;
-            self.on.push(OnScreen { round, span: k, base_us, decoder, done: false, current: None, next: None });
+            self.on.push(OnScreen { round, span: k, base_us, d });
         }
         self.on.sort_by_key(|o| o.span);
         let input_size = seq.input_size();
@@ -494,12 +673,35 @@ impl LayerState {
     }
 }
 
+/// (stage 20) Where a sequence's items' sound decoders come from and go back to: an export's opened as each item
+/// starts and closed at its end; a preview's kept by item.
+pub(crate) trait AudioSource {
+    /// A sound decoder of `item`'s media (to be sought), none where it has none (or it is left out).
+    fn acquire(&mut self, item: &Item) -> Result<Option<Box<dyn AudioDecoder>>, ExportException>;
+    /// `decoder`, of `key`'s media, no longer playing.
+    fn release(&mut self, key: ItemKey, decoder: Box<dyn AudioDecoder>) {
+        let _ = (key, decoder);
+    }
+}
+
+/// An export's sound decoders: opened as each item starts, closed at its end.
+pub(crate) struct ExportAudio<'a>(pub(crate) &'a dyn ExportPlatform);
+
+impl AudioSource for ExportAudio<'_> {
+    fn acquire(&mut self, item: &Item) -> Result<Option<Box<dyn AudioDecoder>>, ExportException> {
+        let uri = &item.edited.media_item.uri;
+        self.0.open_audio(uri).map_err(|e| decoder_init_error(uri, e))
+    }
+}
+
 /// One item's sound being made: its decoder, what it has placed, its processing.
 struct ItemSound {
     decoder: Box<dyn AudioDecoder>,
     decoder_done: bool,
     /// The decoder's frames placed so far, from the item's start (where its next samples belong).
     placed_frames: i64,
+    /// Whether it has placed none yet since it was sought (its first buffer placed by its time exactly).
+    fresh: bool,
     stretch: Option<TimeStretch>,
     format: PcmFormat,
     processors: Vec<Arc<Mutex<dyn AudioProcessor>>>,
@@ -509,6 +711,7 @@ struct ItemSound {
 
 /// An item's sound in the output: its span (of which round), its output frames, what it gave and wasn't taken.
 struct SoundStream {
+    key: ItemKey,
     span: usize,
     round_start_us: i64,
     start_frame: i64,
@@ -522,7 +725,7 @@ struct SoundStream {
 /// A sequence's sound in the output's format, pulled as the export goes: its items where they are (silence in its
 /// gaps, and for one without sound or with it removed), each exactly as long as it is in the output, faded over
 /// its transitions; looping if it loops; faded out at the composition's end where it says so.
-struct SequenceAudio {
+pub(crate) struct SequenceAudio {
     rate: u32,
     channels: usize,
     total_frames: i64,
@@ -537,7 +740,7 @@ struct SequenceAudio {
 }
 
 impl SequenceAudio {
-    fn new(rate: u32, channels: usize, seq: &Sequence, total_us: i64) -> SequenceAudio {
+    pub(crate) fn new(rate: u32, channels: usize, seq: &Sequence, total_us: i64) -> SequenceAudio {
         let frames_at = |us: i64| (us as i128 * rate as i128 / 1_000_000) as i64;
         let total_frames = frames_at(total_us);
         let end_fade = seq.end_fade.as_ref().filter(|(d, _)| *d > 0).map(|(d, shape)| {
@@ -560,51 +763,60 @@ impl SequenceAudio {
         (us as i128 * self.rate as i128 / 1_000_000) as i64
     }
 
-    /// Item `span`'s sound of round `round` started (its decoder opened and sought to its start, its processors
-    /// configured); none where it has none.
+    /// Item `span`'s sound of round `round` started at output frame `from` (its start, or (stage 20) a preview's
+    /// seek into it): its decoder taken from `source` and sought there, its processors configured and told where it
+    /// is; none where it has none.
     fn start(
         &self,
         seq: &Sequence,
         span: usize,
         round: i64,
-        platform: &dyn ExportPlatform,
+        from: i64,
+        source: &mut dyn AudioSource,
     ) -> Result<Option<SoundStream>, ExportException> {
         let s = seq.placed.spans[span];
         let item = &seq.items[s.entry];
         if item.audio.is_none() {
             return Ok(None);
         }
-        let uri = &item.edited.media_item.uri;
-        let Some(mut decoder) = platform.open_audio(uri).map_err(|e| decoder_init_error(uri, e))? else {
+        let Some(mut decoder) = source.acquire(item)? else {
             return Ok(None);
         };
-        decoder.seek(item.start_us).map_err(decoding_error)?;
+        let round_start_us = round * seq.duration_us();
+        let start_frame = self.frames_at(round_start_us + s.start_us);
+        // (where in the item it starts: its output's µs, its media's)
+        let into = (from - start_frame).max(0);
+        let into_us = (into as i128 * 1_000_000 / self.rate as i128) as i64;
+        let source_us = item.map.input_us(into_us);
+        decoder.seek(item.start_us + source_us).map_err(decoding_error)?;
         let format = decoder.format();
         let stretch = (!item.map.is_identity()).then(|| TimeStretch::new(format.channels, format.sample_rate));
         let processors = item.edited.effects.audio_processors.clone();
         let mut f = AudioFormat::float(format.sample_rate as i32, format.channels as i32);
+        let at = StreamMetadata { position_offset_us: into_us };
         for p in &processors {
             let mut p = p.lock().unwrap_or_else(|e| e.into_inner());
             f = p.configure(f).map_err(|e| {
                 ExportException::new(ExportException::ERROR_CODE_AUDIO_PROCESSING_FAILED, e.to_string())
             })?;
-            p.flush_with(&StreamMetadata::DEFAULT);
+            p.flush_with(&at);
         }
         let (ch, rate) = (f.channel_count.max(1) as usize, f.sample_rate.max(1) as u32);
         let mix = (ch != self.channels).then(|| ChannelMixingMatrix::create(ch, self.channels));
         let resampler = (rate != self.rate).then(|| Resampler::new(self.channels, rate, self.rate));
-        let round_start_us = round * seq.duration_us();
         Ok(Some(SoundStream {
+            key: item.key(),
             span,
             round_start_us,
-            start_frame: self.frames_at(round_start_us + s.start_us),
+            start_frame,
             end_frame: self.frames_at(round_start_us + s.end_us()),
-            taken: 0,
+            taken: into,
             pending: Vec::new(),
             sound: ItemSound {
                 decoder,
                 decoder_done: false,
-                placed_frames: 0,
+                placed_frames: source_us * format.sample_rate.max(1) as i64 / 1_000_000,
+                fresh: true,
                 stretch,
                 format,
                 processors,
@@ -635,7 +847,7 @@ impl SequenceAudio {
                 let at = item.start_us + s.placed_frames * 1_000_000 / rate;
                 // (rounded: times are whole µs, a frame isn't)
                 let gap = ((t - at) as f64 * rate as f64 / 1e6).round() as i64;
-                let slack = if s.placed_frames == 0 { 0 } else { rate / 5 };
+                let slack = if s.fresh { 0 } else { rate / 5 };
                 if gap > slack {
                     let mut filled = vec![0.0; gap as usize * channels];
                     filled.append(&mut samples);
@@ -650,6 +862,7 @@ impl SequenceAudio {
                     end = true;
                 }
                 s.placed_frames += (samples.len() / channels) as i64;
+                s.fresh &= samples.is_empty();
                 if let Some(st) = &mut s.stretch {
                     st.set(item.map.speed_at(t0 - item.start_us), true);
                     st.process(&samples, &mut raw);
@@ -706,12 +919,32 @@ impl SequenceAudio {
         Ok(out)
     }
 
+    /// (stage 20) Its sound from `t_us` of the output on (a preview's seek): what it played given back to `source`,
+    /// the items there started into them as it is pulled again.
+    pub(crate) fn seek(&mut self, seq: &Sequence, t_us: i64, source: &mut dyn AudioSource) {
+        self.release_all(source);
+        self.given = self.frames_at(t_us.max(0)).min(self.total_frames);
+        let round = match seq.looping && seq.duration_us() > 0 {
+            true => t_us.max(0) / seq.duration_us(),
+            false => 0,
+        };
+        self.next = (round, 0);
+        self.scheduled = false;
+    }
+
+    /// Every stream's decoder given back to `source`.
+    pub(crate) fn release_all(&mut self, source: &mut dyn AudioSource) {
+        for st in self.streams.drain(..) {
+            source.release(st.key, st.sound.decoder);
+        }
+    }
+
     /// The next `frames` of the sequence's sound.
-    fn pull(
+    pub(crate) fn pull(
         &mut self,
         seq: &Sequence,
         frames: usize,
-        platform: &dyn ExportPlatform,
+        source: &mut dyn AudioSource,
     ) -> Result<Vec<f32>, ExportException> {
         let c = self.channels;
         let (g0, g1) = (self.given, self.given + frames as i64);
@@ -736,7 +969,11 @@ impl SequenceAudio {
                 break;
             }
             self.next = (round, k + 1);
-            if let Some(s) = self.start(seq, k, round, platform)? {
+            // (one over before this piece: a preview sought past it)
+            if self.frames_at(round * seq.duration_us() + spans[k].end_us()) <= g0 {
+                continue;
+            }
+            if let Some(s) = self.start(seq, k, round, g0.max(start), source)? {
                 self.streams.push(s);
             }
         }
@@ -773,7 +1010,9 @@ impl SequenceAudio {
                 }
             }
         }
-        streams.retain(|s| s.end_frame > g1);
+        for st in streams.extract_if(.., |s| s.end_frame <= g1) {
+            source.release(st.key, st.sound.decoder);
+        }
         self.streams = streams;
         self.given = g1;
         Ok(out)
@@ -791,23 +1030,21 @@ impl SequenceAudio {
 }
 
 /// Runs an export to its end (or its cancel, or an error).
-pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
-    let cancelled = || job.cancel.load(Ordering::Relaxed);
-    let mut sequences = probe(job)?;
-    let has_audio = sequences.iter().any(|s| s.items.iter().any(|i| i.audio.is_some()));
-    // The first video: the first shown layer's first item with video (what gives the frame rate and HDR).
-    let first_video = sequences.iter().filter(|s| s.draws()).find_map(|s| s.items.iter().find_map(|i| i.video.clone()));
-    if !has_audio && first_video.is_none() {
-        return Err(io_error("the composition has neither video nor sound".into()));
-    }
-    let frame_rate = job
-        .composition
+/// The first video: the first shown layer's first item with video (what gives the frame rate and HDR).
+pub(crate) fn first_video(sequences: &[Sequence]) -> Option<VideoTrackInfo> {
+    sequences.iter().filter(|s| s.draws()).find_map(|s| s.items.iter().find_map(|i| i.video.clone()))
+}
+
+/// (stage 20) The probed sequences placed on the composition's clock: its frame rate (the composition's, else the
+/// first video's, 60 at most) and its length — its longest sequence that doesn't loop (all of them looping: the
+/// longest).
+pub(crate) fn timing(composition: &Composition, sequences: &mut [Sequence]) -> Result<(f32, i64), ExportException> {
+    let frame_rate = composition
         .frame_rate
-        .or_else(|| first_video.as_ref().and_then(|v| v.frame_rate).filter(|f| *f > 0.0))
+        .or_else(|| first_video(sequences).and_then(|v| v.frame_rate).filter(|f| *f > 0.0))
         .unwrap_or(30.0)
         .min(60.0);
-    place(&mut sequences, &job.composition, (1_000_000.0 / frame_rate as f64) as i64)?;
-    // The composition's length: its longest sequence that doesn't loop (all of them looping: the longest).
+    place(sequences, (1_000_000.0 / frame_rate as f64) as i64)?;
     let total_us = sequences
         .iter()
         .filter(|s| !s.looping)
@@ -815,6 +1052,30 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         .max()
         .unwrap_or_else(|| sequences.iter().map(Sequence::duration_us).max().unwrap_or(0))
         .max(1);
+    Ok((frame_rate, total_us))
+}
+
+/// (stage 20) The composited picture's size: the settings' from the inputs' sizes, made even.
+pub(crate) fn composited_size(settings: &dyn VideoCompositorSettings, sequences: &[Sequence]) -> (i32, i32) {
+    let inputs = sequences.iter().filter(|s| s.input.is_some()).count();
+    let mut input_sizes = vec![(0, 0); inputs];
+    for s in sequences.iter().filter(|s| s.draws()) {
+        let (w, h) = s.input_size();
+        input_sizes[s.input.unwrap()] = (w.round() as i32, h.round() as i32);
+    }
+    let (w, h) = settings.output_size(&input_sizes);
+    (even(w as f32), even(h as f32))
+}
+
+pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
+    let cancelled = || job.cancel.load(Ordering::Relaxed);
+    let mut sequences = probe(&job.composition, &mut ExportProbe(job.platform.as_ref()))?;
+    let has_audio = sequences.iter().any(|s| s.items.iter().any(|i| i.audio.is_some()));
+    let first_video = first_video(&sequences);
+    if !has_audio && first_video.is_none() {
+        return Err(io_error("the composition has neither video nor sound".into()));
+    }
+    let (frame_rate, total_us) = timing(&job.composition, &mut sequences)?;
 
     // The output's video: the layers composited at the settings' size, then through the composition's effects; HDR
     // kept where asked and possible.
@@ -824,14 +1085,7 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
     let mut look_hdr = job.composition.hdr_mode.look_hdr();
     let mut size = (0, 0);
     if let Some(info) = &first_video {
-        let inputs = sequences.iter().filter(|s| s.input.is_some()).count();
-        let mut input_sizes = vec![(0, 0); inputs];
-        for s in sequences.iter().filter(|s| s.draws()) {
-            let (w, h) = s.input_size();
-            input_sizes[s.input.unwrap()] = (w.round() as i32, h.round() as i32);
-        }
-        let (w, h) = settings.output_size(&input_sizes);
-        size = (even(w as f32), even(h as f32));
+        size = composited_size(settings.as_ref(), &sequences);
         let (ow, oh) = comp_effects.plan(size.0 as f32, size.1 as f32, 0).output_size();
         let mut hdr = match (job.composition.hdr_mode, info.color.transfer) {
             (HdrMode::KeepHdr, t @ (ColorTransfer::Pq | ColorTransfer::Hlg)) => Some(t),
@@ -921,7 +1175,9 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         effects: comp_effects.clone(),
         look_hdr,
         force_sdr: job.composition.hdr_mode == HdrMode::ExperimentalForceInterpretHdrAsSdr,
+        scale: 1.0,
     };
+    let mut audio_source = ExportAudio(platform);
     let result = (|| -> Result<i64, ExportException> {
         let mut frames = 0i64;
         if let (Some(enc), Some(r)) = (&video_encoding, renderer.as_mut()) {
@@ -932,7 +1188,7 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
                 sink.write_video(&yuv, t)
                     .map_err(|e| ExportException::new(ExportException::ERROR_CODE_ENCODING_FAILED, e))?;
                 frames += 1;
-                writer.write_until(&sequences, platform, sink.as_mut(), t)?;
+                writer.write_until(&sequences, &mut ExportAudio(platform), sink.as_mut(), t)?;
                 job.progress.store(((t * 100) / total_us).clamp(0, 99) as i32, Ordering::Relaxed);
                 Ok(())
             };
@@ -1000,10 +1256,9 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
                 }
                 // Otherwise on the composition's clock: each shown layer's frame at or before each tick.
                 _ => {
-                    let mut states: Vec<LayerState> = shown
-                        .iter()
-                        .map(|&k| LayerState { seq: k, input: sequences[k].input.unwrap(), on: Vec::new() })
-                        .collect();
+                    let mut states: Vec<LayerState> =
+                        shown.iter().map(|&k| LayerState::new(k, sequences[k].input.unwrap())).collect();
+                    let mut source = ExportVideo { platform, hardware };
                     // (bottom first: the last input under the others)
                     states.sort_by_key(|s| std::cmp::Reverse(s.input));
                     let mut layers = Vec::new();
@@ -1017,7 +1272,7 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
                         }
                         layers.clear();
                         for s in &mut states {
-                            s.layers_at(t, &sequences[s.seq], platform, hardware, &drawing, &mut layers)?;
+                            s.layers_at(t, &sequences[s.seq], &mut source, &drawing, &mut layers)?;
                         }
                         let yuv = drawing.render(r.as_mut(), &layers, t, &layout)?;
                         emit(t, yuv, &mut writer)?;
@@ -1033,7 +1288,7 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
                 return Err(ExportException::cancelled());
             }
             t = (t + step).min(total_us);
-            writer.write_until(&sequences, platform, sink.as_mut(), t)?;
+            writer.write_until(&sequences, &mut audio_source, sink.as_mut(), t)?;
             job.progress.store(((t * 100) / total_us).clamp(0, 99) as i32, Ordering::Relaxed);
         }
         Ok(frames)
@@ -1098,7 +1353,7 @@ impl Writer {
     fn write_until(
         &mut self,
         seqs: &[Sequence],
-        platform: &dyn ExportPlatform,
+        source: &mut dyn AudioSource,
         sink: &mut dyn MediaSink,
         t_us: i64,
     ) -> Result<(), ExportException> {
@@ -1119,7 +1374,7 @@ impl Writer {
             let n = ((target - self.written_frames) as usize).min(a.sample_rate as usize / 10).max(1);
             let mut mixed = vec![0.0f32; n * a.channels];
             for (s, seq) in self.sequences.iter_mut().zip(seqs.iter()) {
-                let part = s.pull(seq, n, platform)?;
+                let part = s.pull(seq, n, source)?;
                 mix_into(&mut mixed, &part);
             }
             for p in &self.processors {

@@ -1,7 +1,8 @@
 //! An export's pictures drawn on the GPU as the export draws them (a renderer of its own drawing into a texture, read
 //! back, made NV12 or P010): a decoded frame's colours kept, effects' geometry, look and overlays applied, HDR kept.
-//! Skipped where the system has no GPU device (lavapipe counts) unless `KOMPOZ_GPU_REQUIRED` is set. The pictures
-//! are written to `target/one-transformer/` (before.png, after.png).
+//! (Stage 20) A composition player's picture: drawn smaller, as RGBA. Skipped where the system has no GPU device
+//! (lavapipe counts) unless `KOMPOZ_GPU_REQUIRED` is set. The pictures are written to `target/one-transformer/`
+//! (before.png, after.png).
 
 use kompoz_graphics::{Rect, UnitExt};
 use kompoz_media_effect::{
@@ -171,7 +172,7 @@ fn hdr_frames_stay_hdr() {
     }];
     let effects = VideoEffects::new(vec![Presentation::create_for_height(32).into()]);
     let layout = YuvLayout::packed(64, 32, true);
-    let picture = Picture { size: (32, 16), layers: &layers, effects: &effects, look: None, t_us: 0 };
+    let picture = Picture { size: (32, 16), layers: &layers, effects: &effects, look: None, t_us: 0, scale: 1.0 };
     let out = gpu.render(&picture, &layout).expect("a picture");
     let code =
         |x: usize| u16::from_le_bytes([out[x * 2 + 16 * layout.stride], out[x * 2 + 1 + 16 * layout.stride]]) >> 6;
@@ -221,7 +222,7 @@ fn layer(
 fn composite(gpu: &mut GpuFrames, layers: &[Layer], name: &str) -> (Vec<u8>, YuvLayout) {
     let layout = YuvLayout::packed(64, 36, false);
     let none = VideoEffects::default();
-    let picture = Picture { size: (64, 36), layers, effects: &none, look: None, t_us: 0 };
+    let picture = Picture { size: (64, 36), layers, effects: &none, look: None, t_us: 0, scale: 1.0 };
     let yuv = gpu.render(&picture, &layout).expect("a picture");
     save(name, &nv12_to_rgba(&yuv, &layout), 64, 36);
     (yuv, layout)
@@ -275,7 +276,8 @@ fn composition_effects_draw_over_the_composited_picture_once_and_a_shared_lut_is
     ]);
     let look = effects.look(LookHdr::KeepHdr);
     let layout = YuvLayout::packed(128, 72, false);
-    let picture = Picture { size: (64, 36), layers: &layers, effects: &effects, look: look.as_ref(), t_us: 0 };
+    let picture =
+        Picture { size: (64, 36), layers: &layers, effects: &effects, look: look.as_ref(), t_us: 0, scale: 1.0 };
     let yuv = gpu.render(&picture, &layout).expect("a picture");
     save("composition-effects.png", &nv12_to_rgba(&yuv, &layout), 128, 72);
     let was_red = nv12_at(&yuv, &layout, 16, 16);
@@ -287,7 +289,7 @@ fn composition_effects_draw_over_the_composited_picture_once_and_a_shared_lut_is
     let overlay = VideoEffects::new(vec![OverlayEffect::new(vec![TextureOverlay::from(caption)]).into()]);
     let Some(mut gpu) = frames(64, 36, None) else { return };
     let layout = YuvLayout::packed(64, 36, false);
-    let picture = Picture { size: (64, 36), layers: &layers[..1], effects: &overlay, look: None, t_us: 0 };
+    let picture = Picture { size: (64, 36), layers: &layers[..1], effects: &overlay, look: None, t_us: 0, scale: 1.0 };
     let yuv = gpu.render(&picture, &layout).expect("a picture");
     save("composition-overlay.png", &nv12_to_rgba(&yuv, &layout), 64, 36);
     let bright = (6..30).flat_map(|y| (16..48).map(move |x| (x, y))).any(|(x, y)| nv12_at(&yuv, &layout, x, y).0 > 200);
@@ -309,4 +311,33 @@ fn composition_effects_draw_over_the_composited_picture_once_and_a_shared_lut_is
         let (_, cb, cr) = nv12_at(&yuv, &l, x, y);
         assert!(cr < 100 && cb > 128, "not inverted at {x},{y}: {:?}", nv12_at(&yuv, &l, x, y));
     }
+}
+
+#[test]
+fn a_preview_s_picture_is_the_export_s_drawn_smaller_as_rgba() {
+    // (stage 20) The composition player's pictures: the same layers laid out at the export's 64 × 36, drawn at
+    // half its size (32 × 18) as RGBA — the picture in picture where the export has it, its colours (BT.709's red
+    // and grey) in full range.
+    let Some(mut preview) = frames(32, 18, None) else { return };
+    let none = VideoEffects::default();
+    let full = Some(Rect::new(0.0, 0.0, 64.0, 36.0));
+    let quarter = Some(Rect::new(32.0, 18.0, 64.0, 36.0));
+    let layers = [
+        layer(solid(64, 36, RED), &none, Affine::IDENTITY, full, 1.0, 0.0),
+        layer(solid(32, 18, GREY), &none, Affine::translate(32.0, 18.0), quarter, 1.0, 0.0),
+    ];
+    let picture = Picture { size: (64, 36), layers: &layers, effects: &none, look: None, t_us: 0, scale: 0.5 };
+    assert_eq!(picture.drawn_size(), (32, 18));
+    let rgba = preview.render_rgba(&picture).expect("a picture");
+    assert_eq!(rgba.len(), 32 * 18 * 4);
+    save("preview.png", &rgba, 32, 18);
+    let at = |x: usize, y: usize| {
+        let p = &rgba[(y * 32 + x) * 4..];
+        (p[0] as i32, p[1] as i32, p[2] as i32)
+    };
+    let (red, grey) = ((255, 0, 0), (128, 128, 128));
+    assert!(near(at(4, 4), red, 8), "{:?}", at(4, 4));
+    assert!(near(at(14, 13), red, 8), "{:?}", at(14, 13));
+    assert!(near(at(24, 13), grey, 6), "{:?}", at(24, 13));
+    assert!(rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 255), "opaque");
 }

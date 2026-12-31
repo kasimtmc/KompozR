@@ -1012,6 +1012,12 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The preview (`VideoPlayerState::set_video_effects`) times overlays by the media's position (a composition's
   clipping and speed aren't the player's), and isn't drawn in `VideoSurfaceType::NativeLayer`'s surface of the
   system's own.
+- (stage 20) `CompositionPlayer` draws each picture on the GPU and reads it back (an RGBA copy a picture, at most
+  `set_max_height` high: 720 by default) for `VideoPlayerSurface` to show; it plays at speed 1 only (the state's
+  `playback_speed` doesn't change it), without proxies (each item's own media decoded, as the export does), always
+  SDR, and from the platform's export backend (Android, Linux, Windows, macOS; elsewhere opening it says the
+  platform has no export). A media that can't be opened is left out of the preview where the export fails on it.
+  What a media player has and a composition doesn't (URIs, playlists, tracks, subtitles) does nothing on it.
 
 ## Android's external surfaces and a video's window
 

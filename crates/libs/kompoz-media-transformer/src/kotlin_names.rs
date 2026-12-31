@@ -44,3 +44,8 @@ const _: () = {
         }
     }
 };
+
+// The crate's types Kotlin names otherwise than Rust: what a value's `::class` names.
+::kompoz_runtime::kt_renamed!(
+    "CompositionPlayerListener" => "CompositionPlayer.Listener",
+);

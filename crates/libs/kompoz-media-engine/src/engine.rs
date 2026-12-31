@@ -119,6 +119,8 @@ pub enum SessionEvent {
     SeekCompleted(i64),
     Ended,
     ItemTransition(MediaInfo),
+    /// (stage 20) The media changed as it plays (an edit previewed: its length, its picture's size).
+    MediaInfoChanged(MediaInfo),
     Tracks(Vec<MediaTrack>),
     Cues(Vec<String>),
     TimedMetadata(TimedMetadata),
@@ -245,6 +247,12 @@ impl SessionListener {
     /// The source [`PlaybackSession::queue_next`] queued started, described by `info`.
     pub fn on_item_transition(&self, info: MediaInfo) {
         self.send(SessionEvent::ItemTransition(info));
+    }
+    /// (stage 20) The media itself changed while it is open, its position kept (Media3's `onTimelineChanged` of a
+    /// timeline edited: a composition previewed by a `CompositionPlayer` set anew, its length or its picture's size
+    /// another): the state's duration, size and metadata follow, its position clamped to the new length.
+    pub fn on_media_info_changed(&self, info: MediaInfo) {
+        self.send(SessionEvent::MediaInfoChanged(info));
     }
     /// The media's tracks, or which of them play, changed.
     pub fn on_tracks(&self, tracks: Vec<MediaTrack>) {

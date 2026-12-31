@@ -5,6 +5,25 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The composition player: a multitrack edit previewed as it is exported (stage 20, s21 multitrack part 2)
+
+- `CompositionPlayer` (Media3's, with its `Builder`, `set_composition` / `set_composition_from`, `prepare`,
+  `seek_to_millis`, `set_scrubbing_mode_enabled`, `experimental_redraw_last_frame`, `release`) plays a
+  `Composition` through the export's own pipeline — its placement, layers, transitions, effects and sound mixing,
+  the platform's decoders — and is a `VideoPlayerState` that `VideoPlayerSurface` shows;
+  `remember_composition_player` keeps one for a composable. Android, Linux (GStreamer), Windows and macOS.
+- A composition set again after an edit keeps the position and every decoder of the items that are the same media
+  and clipping: effects, speed, volume, placement or transitions changed reopen none, and a colour change only
+  draws the paused frame again. The sound is mixed again from the position where it changed.
+- Pictures at most 720 high by default (`set_max_height`) at 30 fps (`set_frame_rate`, 15 on weak devices), always
+  SDR; scrubbing shows key frames, its end the exact frame; the paused frame stays shown. Dropped pictures are
+  counted in `stats()` and told by `CompositionPlayerListener::on_dropped_video_frames`; a media whose decoder can't
+  be opened is left out and told by `on_media_left_out`, the preview going on.
+- kompoz-media-engine: `SessionListener::on_media_info_changed` (`SessionEvent::MediaInfoChanged`) tells a state an
+  open media's length or size changed, its position kept.
+- Breaking: `FrameRenderer` gains `render_rgba` (a picture as RGBA, for the preview) and `Picture` a `scale` (drawn
+  smaller than its layout); `SessionEvent` gains `MediaInfoChanged`.
+
 ### The media transformer: several video tracks, gaps, transitions and fades (stage 20, s21 multitrack part 1)
 
 - Every video sequence of a `Composition` is a layer of the exported picture: sequence 0 on top, as Media3's
