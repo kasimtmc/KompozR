@@ -1,0 +1,41 @@
+// Samples of kompoz-trash: a file moved to the trash, what the trash holds listed, an item restored or deleted.
+package dev.kompozr.trash.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.trash.*
+import dev.kompozr.ui.*
+
+@Sample(trashedItems)
+@Kompozable
+fun TrashSample() {
+    val path = "/home/me/Documents/old-report.txt"
+    var items by remember { mutableStateOf(listOf<TrashItem>()) }
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { items = trashedItems().getOrNull() ?: listOf() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isTrashAvailable(TrashFeature.MoveToTrash)) {
+            Button(onClick = {
+                scope.launch {
+                    status = moveToTrash(listOf(path)).exceptionOrNull() ?: "Moved to the trash"
+                    items = trashedItems().getOrNull() ?: listOf()
+                }
+            }) { Text("Move to Trash") }
+        }
+        for (item in items) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(item.name)
+                TextButton(onClick = {
+                    scope.launch { status = restoreFromTrash(item).exceptionOrNull() ?: "Restored ${item.name}" }
+                }) { Text("Restore") }
+                TextButton(onClick = {
+                    scope.launch { status = deletePermanently(listOf(item)).exceptionOrNull() ?: "Deleted ${item.name}" }
+                }) { Text("Delete") }
+            }
+        }
+        Text(status)
+    }
+}

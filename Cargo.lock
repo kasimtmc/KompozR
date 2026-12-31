@@ -704,6 +704,7 @@ dependencies = [
  "kompoz-test-runner",
  "kompoz-text",
  "kompoz-textviewer",
+ "kompoz-trash",
  "kompoz-tray",
  "kompoz-ui",
  "kompoz-unstyled",
@@ -2140,6 +2141,18 @@ version = "0.6.0"
 [[package]]
 name = "kompoz-thread"
 version = "0.6.0"
+
+[[package]]
+name = "kompoz-trash"
+version = "0.6.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "libc",
+ "objc2",
+ "objc2-foundation",
+ "windows",
+]
 
 [[package]]
 name = "kompoz-tray"

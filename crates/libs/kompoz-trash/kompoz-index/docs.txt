@@ -1,0 +1,88 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_trash's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_trash
+doc		TrashError	AlreadyExists	Something is at the place an item is restored to: nothing was moved (the app asks the user for another name: `restoreFromTrashTo`, or to remove what is there).
+doc		TrashError	Cancelled	The user said no to the system's question (Android's, Windows').
+doc		TrashFeature	DeletePermanently	Items deleted for good: `deletePermanently`.
+doc		TrashFeature	Empty	Everything in the trash deleted for good: `emptyTrash`.
+doc		TrashError	Failed	What the system said went wrong otherwise, in its words.
+doc	android		ITEM_FIELDS	KompozTrash's texts per item: its URI, its file's path in the trash (MediaStore's `DATA`), when MediaStore will delete it (`DATE_EXPIRES`, seconds since 1970; or empty), its size (or empty).
+doc	android		KEPT_MILLIS	MediaStore's trash keeps an item this long before it deletes it (`DATE_EXPIRES` minus it: when it was put there).
+doc		TrashFeature	List	What the trash holds: `trashedItems`.
+doc		TrashFeature	MoveToTrash	Files and folders moved to the trash: `moveToTrash`.
+doc		TrashError	NoSuchItem	No such item in the trash (restored or deleted meanwhile, by this app or another), by its id.
+doc		TrashError	NoTrash	The file can't go to a trash: its file system has none the user can make (read-only, a trash folder of another user's), it is too big for the Recycle Bin and the user didn't want it deleted, it isn't media on Android. The app may offer to delete it instead.
+doc		TrashError	NotFound	The file isn't there.
+doc		TrashFeature	Restore	An item put back where it was: `restoreFromTrash` (not on macOS, which keeps no item's place for apps).
+doc		TrashFeature	RestoreTo	An item put back at a place the app gives: `restoreFromTrashTo`.
+doc		TrashError	Unsupported	This platform can't do it (`isTrashAvailable` says so), or no backend was set.
+doc	android		answer_of	KompozTrash's answer (UTF-8): `ok`; `cancelled` (the user said no); `unsupported`; `no trash`, `not found` or `no such item`, then a NUL and the path or URI; else what failed.
+doc	freedesktop	FreedesktopTrash	at	A test's: this home trash, these tops of file systems.
+doc	freedesktop	Trash	at	The home trash at `dir` (a test's own).
+doc	android		decode_items	KompozTrash's list (per item `ITEM_FIELDS` texts, each ended by a NUL): each one's name and place as they were (its file's name without MediaStore's `.trashed-<time>-`), when it was put there (`KEPT_MILLIS` before it goes).
+doc			delete_permanently	`items` (one at least) deleted for good.
+param	items	(one at least) deleted for good
+doc	freedesktop	Trashed	deleted	When it was put there, as the info writes it (`2026-12-26T14:32:05`, the local time).
+doc		TrashItem	deleted_at	When it was put there, milliseconds since 1970 (UTC); none where it isn't known. (Linux keeps the local time to the second; Android only when the system will empty it: thirty days after, as it says.)
+doc	recycle_info	RecycleInfo	deleted_at	When it was deleted, milliseconds since 1970 (UTC).
+doc	freedesktop		deletion_millis	(stage 21) An info's `DeletionDate` (`YYYY-MM-DDThh:mm:ss`, the local time) as milliseconds since 1970 (UTC); none where it isn't one.
+doc			empty	Everything in the trash deleted for good.
+doc	freedesktop		empty	(stage 21) Empties `trashes`: every entry removed for good with its info, and what a trash holds besides (an entry without its info, an info without its entry, the `directorysizes` cache) too.
+doc			empty_trash	Deletes everything in the trash for good ("Empty Trash"); suspends until it is empty.
+doc	freedesktop		erase	Removes `item` for good, the entry and its info.
+doc	freedesktop	Trashed	file	The entry itself, under the trash's `files/`.
+doc	freedesktop	Trash	files	The `files/` folder: what a list of the trash shows.
+doc	freedesktop		find	The entry of `file` (a path under a trash's `files/`) in `trashes`, if it is one.
+doc	freedesktop	Trash	home	The home trash: `$XDG_DATA_HOME/Trash`, or `~/.local/share/Trash`. Made when something is put in it.
+doc		TrashItem	id	What tells it from the others, for `restoreFromTrash` and `deletePermanently`: its place in the trash (Linux: its file under a trash's `files/`, percent-encoded; Windows: its Recycle Bin item's parsing name; macOS: its path in the trash; Android: its MediaStore `content://` URI).
+doc	recycle_info		info_name_of	The `$I` file's name of an item's `$R` file (`$RAB12CD.txt` → `$IAB12CD.txt`); none for another name.
+doc			is_available	Whether it can do `feature` (asked on any thread, quickly).
+doc	freedesktop	Trashed	is_dir	(stage 21) Whether it is a folder (not a link to one).
+doc			is_trash_available	Whether this platform can do `feature` (module docs): what an app shows its trash's menu items by.
+doc	freedesktop		item_of	An entry as the API lists it.
+doc			items	What the trash holds, the latest first.
+doc	android		joined	Texts joined for KompozTrash, each ended by a NUL.
+doc	freedesktop		list	What is in `trashes`, each entry with where it was and when it was put there (an entry without its info, or an info without its entry, left out); the latest first. (stage 21) Each with its size: a folder's from the trash's `directorysizes`, which is brought up to date (a folder's size counted where its line is missing or older than its info, the lines of folders no longer there dropped).
+doc	recycle_info		millis_of_filetime	A FILETIME (100 ns since 1601) as milliseconds since 1970.
+doc	freedesktop		mount_points	(stage 21) The mount points of this process's file systems (`/proc/self/mountinfo`'s, their `\\040` escapes read), the root first; none where it can't be read.
+doc	freedesktop		mount_points_in	The mount points a `mountinfo` lists (its fifth field), each once.
+doc			move_to_trash	`paths` (there, absolute; one at least) moved to the trash, in their order: the first that can't stops it (those before it are in the trash).
+param	paths	(there, absolute; one at least) moved to the trash, in their order: the first that can't stops it (those before it are in the trash)
+doc	freedesktop		move_to_trash	Puts `path` in the trash for its file system (the home trash for the home folder's, the one at its top for another's), its info saying it was there and put there `deleted` (`YYYY-MM-DDThh:mm:ss`, the local time); its place in the trash.
+doc	freedesktop		move_to_trash_among	(stage 21) `moveToTrash` with the file systems' tops known: a path's top the deepest of `mounts` (the mount points: `mountPoints`) above it on its file system, else (none of them is) its highest folder still on its file system.
+doc		TrashItem	name	Its name as it was (what a list shows; Windows' and Android's own name it otherwise in the trash).
+doc	freedesktop	Trashed	name	Its name in the trash (its file under `files/`, its info `info/NAME.trashinfo`).
+doc	recycle_info	RecycleInfo	name	Its name as it was: its path's last part.
+doc	freedesktop		now	(stage 21) Now in the local time as an info writes it (`2026-12-26T14:32:05`).
+doc	freedesktop	Trashed	original	Where it was.
+doc	recycle_info	RecycleInfo	original	Where it was: its whole path, as Windows writes it (`C:\\Users\\me\\a.txt`).
+doc	android		original_name	A trashed file's name as it was: MediaStore names it `.trashed-<when it goes>-<its name>` while in the trash.
+doc		TrashItem	original_path	Where it was (its whole path, its own name last); none where the platform keeps no such thing (macOS).
+doc	recycle_info		parse	An `$I` file's bytes read; none where they are neither layout.
+doc		TrashError	path	The path it is about, as text (Kotlin's `error.path`): the file of `TrashError.NotFound` and `TrashError.NoTrash`, the place taken of `TrashError.AlreadyExists`; empty for the others.
+doc			restore	`item` put back where it was (`to` none) or at `to` (absolute): `TrashError.AlreadyExists` where something is there. Where it is now.
+doc	freedesktop		restore	Puts `item` back where it was (its folders made again if they are gone); fails with `AlreadyExists` when something of its name is there now, leaving both as they are. Where it is.
+doc			restore_from_trash	Puts `item` back where it was (its folders made again if they are gone); suspends until it is there. Where its place is taken now, nothing is moved: `TrashError.AlreadyExists` with the place, the app asking the user for another name (`restoreFromTrashTo`) or to remove what is there. Where it is.
+doc			restore_from_trash_to	Puts `item` back at `path` instead (another name, another folder), as `restoreFromTrash` does: `TrashError.AlreadyExists` where something is at `path`. Where it is.
+doc	freedesktop		restore_to	(stage 21) Puts `item` at `path` instead (another name the user chose where its own is taken; its folders made if they aren't there), as `restore` does: `AlreadyExists` when something is at `path`. Where it is.
+doc	freedesktop	FreedesktopTrash	session	The session's: the home trash `Trash.home` (none without `$XDG_DATA_HOME` and `$HOME`), every file system mounted.
+doc			set_trash_backend	The platform's trash from now on (set as it starts; a test's; none: there is none).
+doc		TrashItem	size	Its size in bytes, a folder's of all it holds; none where it isn't known.
+doc	freedesktop	Trashed	size	(stage 21) Its size in bytes: a file's, a folder's of all it holds (the trash's `directorysizes`); none where it couldn't be read.
+doc	recycle_info	RecycleInfo	size	Its size in bytes (a folder's, of all it held).
+doc	freedesktop	Trash	top	(stage 21) The top of the file system it is at; none for the home trash.
+doc	freedesktop	Trashed	trash	The trash it is in.
+doc			trash_backend	The platform's trash, if it has one.
+doc			trashed_items	What the trash holds (every trash of the user's: on Linux each file system's), the latest first; suspends until it is listed (a folder's size may be counted then).
+sample	TrashSample	val path = "/home/me/Documents/old-report.txt"\nvar items by remember { mutableStateOf(listOf<TrashItem>()) }\nvar status by remember { mutableStateOf("") }\nval scope = rememberCoroutineScope()\nLaunchedEffect(Unit) { items = trashedItems().getOrNull() ?: listOf() }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isTrashAvailable(TrashFeature.MoveToTrash)) {\n        Button(onClick = {\n            scope.launch {\n                status = moveToTrash(listOf(path)).exceptionOrNull() ?: "Moved to the trash"\n                items = trashedItems().getOrNull() ?: listOf()\n            }\n        }) { Text("Move to Trash") }\n    }\n    for (item in items) {\n        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n            Text(item.name)\n            TextButton(onClick = {\n                scope.launch { status = restoreFromTrash(item).exceptionOrNull() ?: "Restored ${item.name}" }\n            }) { Text("Restore") }\n            TextButton(onClick = {\n                scope.launch { status = deletePermanently(listOf(item)).exceptionOrNull() ?: "Deleted ${item.name}" }\n            }) { Text("Delete") }\n        }\n    }\n    Text(status)\n}
+doc	freedesktop		trashes	The trashes there are: `home`, and the ones at the tops of the file systems mounted at `mounts` that exist (`.Trash/$uid`, `.Trash-$uid`).
+type		TrashBackend	A platform's trash (`setTrashBackend`): each call made on a thread of `kompozTrash`'s own (blocking it as long as it takes: a folder moved across, its size counted, a dialog until it closes), never on the UI thread.
+type		TrashError	Why it couldn't be done.
+type		TrashFeature	What `isTrashAvailable` is asked about.
+type		TrashItem	What the trash holds: an item put there, as the platform lists it.
+type	freedesktop	FreedesktopTrash	(stage 21) The Linux backend of `crate`'s API: the user's home trash and the trashes at the tops of the file systems mounted (as the process sees them now, read each time), each item's id its file in its trash, percent-encoded (`encode`).
+type	freedesktop	NoTrashOn	(stage 21) Why a move to the trash failed when the file system has no trash the user can use (inside the `PermissionDenied` error, as Raf's had it: "no trash on /media/k/USB"): the top of that file system.
+type	freedesktop	Trash	A trash folder: `files/` and `info/` in it.
+type	freedesktop	Trashed	An entry in a trash.
+type	recycle_info	RecycleInfo	What an `$I` file says.
