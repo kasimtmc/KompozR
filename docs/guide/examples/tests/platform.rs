@@ -2261,13 +2261,16 @@ fn trash_place(kotlin: bool) {
             trash::TrashPlace(path.clone());
         }
     }));
-    // (a long status wraps: its lines joined)
+    // (a long status wraps — where depends on the temporary path's length — and a line broken at a space drops it:
+    // its lines joined, the spaces left out of the comparison)
+    let bare = |t: &str| t.chars().filter(|c| !c.is_whitespace()).collect::<String>();
     let shows = |text: &str| {
+        let want = bare(text);
         for _ in 0..5 {
             let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 rule.wait_until(|| {
                     let drawn = rule.drawn_texts();
-                    (0..drawn.len()).any(|i| (i + 1..=drawn.len()).any(|j| drawn[i..j].concat() == text))
+                    (0..drawn.len()).any(|i| (i + 1..=drawn.len()).any(|j| bare(&drawn[i..j].concat()) == want))
                 })
             }));
             if waited.is_ok() {
