@@ -15691,6 +15691,7 @@ catalog	ycbcrToRgb	kompoz_video
 catalog	ycbcrToRgbConverted	kompoz_video
 catalog	year	kompoz_audio_tags
 catalog	yearRange	kompoz_material3
+catalog	yield	kompoz_coroutines
 catalog	yurtPaletteFile	kompoz_wallpaper_color_scheme
 catalog	yuv420ToRgba	kompoz_camera
 catalog	yuyvToRgba	kompoz_camera

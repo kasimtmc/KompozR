@@ -44,7 +44,7 @@ fn module(src: &Path, path: &[String]) -> Result<Option<ModuleFile>, String> {
     let mut m = ModuleFile { items: parse(&src.join("lib.rs"))?, dir: src.to_path_buf() };
     for seg in path {
         let Some(found) = m.items.iter().find_map(|i| match i {
-            syn::Item::Mod(md) if md.ident == seg => Some(md.clone()),
+            syn::Item::Mod(md) if unraw(&md.ident) == *seg => Some(md.clone()),
             _ => None,
         }) else {
             return Ok(None);
@@ -122,7 +122,7 @@ fn module_names(
             _ => None,
         };
         if let Some(i) = ident {
-            out.insert(i.to_string());
+            out.insert(unraw(i));
         }
     }
     Ok(())
@@ -132,12 +132,12 @@ fn module_names(
 fn use_tree(tree: &syn::UseTree, prefix: &mut Vec<String>, out: &mut Vec<(Vec<String>, Option<String>)>) {
     match tree {
         syn::UseTree::Path(p) => {
-            prefix.push(p.ident.to_string());
+            prefix.push(unraw(&p.ident));
             use_tree(&p.tree, prefix, out);
             prefix.pop();
         }
-        syn::UseTree::Name(n) => out.push((prefix.clone(), Some(n.ident.to_string()))),
-        syn::UseTree::Rename(r) => out.push((prefix.clone(), Some(r.rename.to_string()))),
+        syn::UseTree::Name(n) => out.push((prefix.clone(), Some(unraw(&n.ident)))),
+        syn::UseTree::Rename(r) => out.push((prefix.clone(), Some(unraw(&r.rename)))),
         syn::UseTree::Glob(_) => out.push((prefix.clone(), None)),
         syn::UseTree::Group(g) => g.items.iter().for_each(|t| use_tree(t, prefix, out)),
     }
@@ -170,7 +170,7 @@ fn walk_public(
         if let syn::Item::Mod(md) = item
             && matches!(md.vis, syn::Visibility::Public(_))
         {
-            path.push(md.ident.to_string());
+            path.push(unraw(&md.ident));
             walk_public(root, krate, path, out)?;
             path.pop();
         }
@@ -429,12 +429,12 @@ fn unraw(ident: &syn::Ident) -> String {
 fn use_leaves(tree: &syn::UseTree, prefix: &mut Vec<String>, out: &mut Vec<(Vec<String>, Option<(String, String)>)>) {
     match tree {
         syn::UseTree::Path(p) => {
-            prefix.push(p.ident.to_string());
+            prefix.push(unraw(&p.ident));
             use_leaves(&p.tree, prefix, out);
             prefix.pop();
         }
-        syn::UseTree::Name(n) => out.push((prefix.clone(), Some((n.ident.to_string(), n.ident.to_string())))),
-        syn::UseTree::Rename(r) => out.push((prefix.clone(), Some((r.ident.to_string(), r.rename.to_string())))),
+        syn::UseTree::Name(n) => out.push((prefix.clone(), Some((unraw(&n.ident), unraw(&n.ident))))),
+        syn::UseTree::Rename(r) => out.push((prefix.clone(), Some((unraw(&r.ident), unraw(&r.rename))))),
         syn::UseTree::Glob(_) => out.push((prefix.clone(), None)),
         syn::UseTree::Group(g) => g.items.iter().for_each(|t| use_leaves(t, prefix, out)),
     }
@@ -463,12 +463,14 @@ mod tests {
              mod model { pub struct Block; pub fn render() {} pub fn inner() {} }
              mod deep { pub mod a { pub fn deep_fn() {} } }
              mod globbed { pub fn by_glob() {} fn private_one() {} }
+             mod executor { pub async fn r#yield() {} pub fn r#type() {} }
              mod press { pub mod PressInteraction { pub struct Press; } pub mod Hidden { pub struct Gone; } }
              pub mod interaction { pub use crate::press::PressInteraction; }
              pub mod parser { pub fn parse() {} }
              pub mod facade { pub use crate::deep::a::deep_fn as renamed; }
              pub use model::{Block, render};
              pub use self::globbed::*;
+             pub use executor::r#yield;
              pub fn root_fn() {}
              pub(crate) fn crate_only() {}",
         );
@@ -485,6 +487,9 @@ mod tests {
         assert!(e.exported(&m("deep::a"), "deep_fn"));
         assert!(e.exported(&m("globbed"), "by_glob"));
         assert!(!e.exported(&m("globbed"), "private_one"));
+        // (a raw identifier re-exported: by its name, as its definition is — not one nothing re-exports)
+        assert!(e.exported(&m("executor"), "yield"));
+        assert!(!e.exported(&m("executor"), "type"));
         // (a private module's module re-exported, and its items with it; not one nothing re-exports)
         assert!(e.exported(&m("press"), "PressInteraction"));
         assert!(e.exported(&m("press::PressInteraction"), "Press"));
