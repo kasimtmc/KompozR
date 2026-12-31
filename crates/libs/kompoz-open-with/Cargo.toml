@@ -1,0 +1,56 @@
+[package]
+name = "kompoz-open-with"
+description = "KompozR's \"open with\": the apps that open a file or a MIME type (name, icon, id, the default), a file opened with the app chosen, the system's \"choose another app\" dialog and \"make default\", a KompozR library installing its own backends: mimeapps.list and the .desktop files (the desktop portal's OpenURI when sandboxed) on Linux, SHAssocEnumHandlers and SHOpenWithDialog on Windows, NSWorkspace on macOS, queryIntentActivities and createChooser on Android"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.open.with"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+[lints]
+workspace = true
+
+[dependencies]
+# (a file's type: what its apps are looked for by)
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.0" }
+# (its installer; Linux's D-Bus (the portal, D-Bus activation); Windows' wide strings; Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+# (an app's properties in Kotlin's syntax)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+
+# Linux's apps are looked for by the desktop's types and their parents (a C source is text too): the shared MIME
+# database's.
+[target.'cfg(target_os = "linux")'.dependencies]
+kompoz-mime = { path = "../kompoz-mime", version = "0.6.0", features = ["shared-mime-info"] }
+
+# Windows' backend: the shell's association handlers, its "Open with" dialog, an app's icon in pixels.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Registry",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+# macOS's backend: NSWorkspace's apps for a file or a type, their icons, an open panel of apps.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-foundation", "NSApplication", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSPanel", "NSResponder", "NSRunningApplication", "NSSavePanel", "NSOpenPanel", "NSView", "NSWindow", "NSWorkspace"] }

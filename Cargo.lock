@@ -1730,6 +1730,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-open-with"
+version = "0.6.0"
+dependencies = [
+ "block2",
+ "dispatch2",
+ "kompoz-mime",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-opus"
 version = "0.6.0"
 
