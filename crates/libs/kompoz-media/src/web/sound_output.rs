@@ -91,6 +91,8 @@ mod device {
         hearing: Hearing,
         /// What the turns' times are told from.
         epoch: kompoz_runtime::clock::Instant,
+        /// (stage 21) The device it was opened on (none: the default): another preferred since, it is lost.
+        device: Option<String>,
     }
 
     impl WebSoundDevice {
@@ -119,6 +121,10 @@ mod device {
     }
 
     impl SoundDevice for WebSoundDevice {
+        fn lost(&self) -> bool {
+            self.feed.device() != self.device
+        }
+
         fn set_running(&mut self, running: bool) {
             if running == self.running {
                 return;
@@ -192,7 +198,9 @@ mod device {
     pub(in crate::web) fn opener() -> SoundDeviceOpener {
         Arc::new(|format: SoundFormat, feed: Arc<SoundFeed>| {
             let format = SoundFormat { rate: format.rate, channels: format.channels.clamp(1, 2) };
-            let sound = WebSound::open(format.rate, format.channels, false).ok_or("no AudioContext")?;
+            let device = feed.device();
+            let sound = WebSound::open_on(format.rate, format.channels, false, device.as_deref().unwrap_or(""))
+                .ok_or("no AudioContext")?;
             Ok(Box::new(WebSoundDevice {
                 sound,
                 feed,
@@ -201,6 +209,7 @@ mod device {
                 samples: Vec::new(),
                 hearing: Hearing::default(),
                 epoch: kompoz_runtime::clock::Instant::now(),
+                device,
             }) as Box<dyn SoundDevice>)
         })
     }

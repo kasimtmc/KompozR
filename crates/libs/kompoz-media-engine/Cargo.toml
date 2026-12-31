@@ -28,6 +28,9 @@ filekit = ["dep:kompoz-filekit"]
 # -vorbis, -flac, -mp3; (stage 21) -alac, -wavpack, -ape, -dsd; the umbrella's `media-codecs-<family>` features),
 # found through their contract.
 kompoz-media-codec = { path = "../kompoz-media-codec", version = "0.6.0" }
+# (stage 21) The output devices a player's sound is sent to (`set_preferred_audio_device`: kompoz-audio's
+# AudioDeviceInfo, the media library's own sound output already).
+kompoz-audio = { path = "../kompoz-audio", version = "0.6.0" }
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
 kompoz-filekit = { path = "../kompoz-filekit", version = "0.6.0", optional = true }
 kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.6.0" }

@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-audio"
-description = "KompozR's sound output (Android's AudioTrack in streaming mode, AudioFormat, AudioAttributes: PCM played as it is written, from any thread), a KompozR library with each platform's output: PulseAudio or PipeWire through libpulse (loaded at run time) on Linux, WASAPI on Windows, Core Audio on macOS, AAudio on Android, an AudioContext on the web, a recorder headless"
+description = "KompozR's sound output (Android's AudioTrack in streaming mode, AudioFormat, AudioAttributes: PCM played as it is written, from any thread; AudioManager's output devices, their changes and Android 14's mixer attributes for hi-res and bit-perfect output), a KompozR library with each platform's output and devices: PulseAudio or PipeWire through libpulse (loaded at run time) on Linux, WASAPI on Windows, Core Audio on macOS, AAudio on Android, an AudioContext on the web, a recorder headless"
 version = "0.6.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +10,16 @@ repository.workspace = true
 [package.metadata.kompoz]
 part = "library"
 core = "0.6.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.audio"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+# (stage 21) Android's output devices, their changes and the preferred mixer attributes: KompozAudioDevices
+# (AudioManager, an AudioDeviceCallback), this crate's Gradle module; the sound itself is AAudio's, from Rust.
 
 # (its JavaScript on the web: the AudioContexts the samples are scheduled on, a part of the page's glue loaded as the
 # library is linked)
@@ -28,17 +38,25 @@ note = "PulseAudio's client library, the sound server's (PulseAudio, or PipeWire
 workspace = true
 
 [dependencies]
+# (stage 21: an AudioDeviceCallback's changes carried to the UI thread, the outputs' state to a composable)
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
 # (its installer; the app's name, the log; libpulse loaded at run time)
 kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
 # (the monotonic clock, the web's too; thread-locals)
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
 
-# Windows' output: WASAPI's shared-mode stream (COM), its session's name and the stream's category.
+# Windows' output: WASAPI's shared-mode stream (COM), its session's name and the stream's category; (stage 21) its
+# exclusive mode, the render endpoints listed (their names and form factors: the property store) and their changes
+# heard (an IMMNotificationClient: `windows-core`'s `#[implement]`).
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62.2"
+
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
 features = [
-    "Win32_Foundation", "Win32_Media_Audio", "Win32_Security", "Win32_System_Com", "Win32_System_Com_StructuredStorage",
-    "Win32_System_Threading", "Win32_System_Variant",
+    "Win32_Devices_FunctionDiscovery", "Win32_Foundation", "Win32_Media_Audio", "Win32_Security", "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage", "Win32_System_Threading", "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
 ]
 
 # (the web's: the page through the web glue, as the core's)
@@ -60,4 +78,11 @@ harness = false
 # unless KOMPOZ_AUDIO_REQUIRED=1; KOMPOZ_AUDIO_SINK names the PulseAudio sink played to: CI's null sink).
 [[test]]
 name = "audio_device"
+harness = false
+
+# (stage 21) The platform's devices for real: listed, watched, a track sent to one and moved as it goes, a device
+# asked for the stream's rate. Linux: only against a sound server of the test's own (KOMPOZ_PRIVATE_PULSE=1: its
+# null sinks made, chosen and taken away with pactl), never the desktop's; elsewhere listed and watched only.
+[[test]]
+name = "audio_devices"
 harness = false

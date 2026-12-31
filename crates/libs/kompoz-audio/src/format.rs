@@ -221,9 +221,72 @@ pub(crate) fn decode_bytes(bytes: &[u8], encoding: i32, out: &mut Vec<f32>) -> u
     whole
 }
 
+/// (stage 21) `samples` (-1 to 1) as `encoding`'s bytes (little-endian) into `out`, which holds as many samples of
+/// it: what a device given integers is written. A float of a 16 or 24-bit sample ([`decode_bytes`]', a decoder's)
+/// is that sample again, exactly: bit-perfect; 32-bit samples keep a float's 24 bits.
+pub fn encode_samples(samples: &[f32], encoding: i32, out: &mut [u8]) {
+    fn int(s: f32, bits: u32) -> i64 {
+        let scale = (1i64 << (bits - 1)) as f64;
+        ((f64::from(s) * scale).round() as i64).clamp(-(1i64 << (bits - 1)), (1i64 << (bits - 1)) - 1)
+    }
+    match encoding {
+        AudioFormat::ENCODING_PCM_16BIT | AudioFormat::ENCODING_DEFAULT => {
+            for (s, o) in samples.iter().zip(out.as_chunks_mut::<2>().0) {
+                o.copy_from_slice(&(int(*s, 16) as i16).to_le_bytes());
+            }
+        }
+        AudioFormat::ENCODING_PCM_24BIT_PACKED => {
+            for (s, o) in samples.iter().zip(out.as_chunks_mut::<3>().0) {
+                o.copy_from_slice(&(int(*s, 24) as i32).to_le_bytes()[..3]);
+            }
+        }
+        AudioFormat::ENCODING_PCM_32BIT => {
+            for (s, o) in samples.iter().zip(out.as_chunks_mut::<4>().0) {
+                o.copy_from_slice(&(int(*s, 32) as i32).to_le_bytes());
+            }
+        }
+        AudioFormat::ENCODING_PCM_8BIT => {
+            for (s, o) in samples.iter().zip(out.iter_mut()) {
+                *o = (int(*s, 8) + 128) as u8;
+            }
+        }
+        _ => {
+            for (s, o) in samples.iter().zip(out.as_chunks_mut::<4>().0) {
+                o.copy_from_slice(&s.to_le_bytes());
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn integer_samples_come_back_as_they_were() {
+        // (every 24-bit value's float is that value again: bit-perfect)
+        let ints: Vec<i32> = vec![-8_388_608, -1, 0, 1, 1234567, 8_388_607];
+        let bytes: Vec<u8> = ints.iter().flat_map(|v| v.to_le_bytes()[..3].to_vec()).collect();
+        let mut floats = Vec::new();
+        decode_bytes(&bytes, AudioFormat::ENCODING_PCM_24BIT_PACKED, &mut floats);
+        let mut back = vec![0u8; bytes.len()];
+        encode_samples(&floats, AudioFormat::ENCODING_PCM_24BIT_PACKED, &mut back);
+        assert_eq!(back, bytes);
+        let shorts: Vec<u8> = [-32768i16, -5, 0, 7, 32767].iter().flat_map(|v| v.to_le_bytes()).collect();
+        floats.clear();
+        decode_bytes(&shorts, AudioFormat::ENCODING_PCM_16BIT, &mut floats);
+        let mut back = vec![0u8; shorts.len()];
+        encode_samples(&floats, AudioFormat::ENCODING_PCM_16BIT, &mut back);
+        assert_eq!(back, shorts);
+        // (a 24-bit value in 32 bits: its 24 bits, shifted)
+        let mut out = [0u8; 4];
+        encode_samples(&[1.0], AudioFormat::ENCODING_PCM_32BIT, &mut out);
+        assert_eq!(i32::from_le_bytes(out), i32::MAX);
+        encode_samples(&[-0.5], AudioFormat::ENCODING_PCM_32BIT, &mut out);
+        assert_eq!(i32::from_le_bytes(out), -(1 << 30));
+        encode_samples(&[0.25], AudioFormat::ENCODING_PCM_FLOAT, &mut out);
+        assert_eq!(f32::from_le_bytes(out), 0.25);
+    }
 
     #[test]
     fn a_built_format_has_what_was_set() {

@@ -2319,6 +2319,116 @@ bir Android öykünücüsünde `cargo xtask android audio-check --wav <dosya>` o
 öykünücünün sesinde bulur; ses, QEMU'nun wav sürücüsüyle dosyaya yazılır (öykünücü başlarken
 `QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<dosya>` verilir, `-noaudio` verilmez).
 
+### Çıkış aygıtları ve yüksek çözünürlüklü çıkış
+
+`AudioManager` çıkışları Android'in adlarıyla listeler: `getDevices(GET_DEVICES_OUTPUTS)` her biri için bir
+`AudioDeviceInfo` verir — `id`, `productName`, `type` (`TYPE_BUILTIN_SPEAKER`, `TYPE_WIRED_HEADPHONES`,
+`TYPE_BLUETOOTH_A2DP`, `TYPE_USB_DEVICE`, `TYPE_HDMI` …), `address`, `sampleRates`, `channelCounts` ve `encodings` —,
+sistemin varsayılanı başta (`isDefault`, KompozR'ın). `registerAudioDeviceCallback` ile kaydedilen bir
+`AudioDeviceCallback` gelen ve giden çıkışları (takılan kulaklık, bir Bluetooth hoparlör, bir USB DAC) arayüz iş
+parçacığında duyar — Android'deki gibi önce hepsini —, varsayılan değişince de KompozR'ın
+`onDefaultAudioDeviceChanged`'ini; `rememberAudioOutputDevices()` listeyi bir durum olarak verir, `LocalAudioManager` de
+bir bileşenin okuduğu yöneticidir. `AudioTrack.setPreferredDevice(device)` bir izi bir çıkışa gönderir (`null`:
+değiştikçe izlenen varsayılan; `getRoutedDevice` nerede çaldığını söyler); bir medya oynatıcının
+`setPreferredAudioDevice`'ı (Media3'ün adı; `MediaPlaybackState` ve `AudioPlayer` üzerinde) aynısını onun sesi için yapar —
+boşluksuz bir çalma listesinin sıradaki öğesi ve bir geçişin (crossfade) iki öğesi de dahil; liste çalarken seçilen başka
+bir aygıt, sıraya alınmış öğeyi çalanın ardına bağlı tutar.
+
+Yüksek çözünürlüklü çalma Android 14'ün tercih edilen karıştırıcı özellikleridir: `USAGE_MEDIA` ile
+`setPreferredMixerAttributes(attributes, device, AudioMixerAttributes)` aygıttan bir biçimde — örnekleme hızı ve
+kodlaması (16, 24, 32 bit tamsayı ya da kayan noktalı) — çalışmasını, `MIXER_BEHAVIOR_BIT_PERFECT` ile de örnekleri hiçbir
+karıştırıcı değiştirmeden çalmasını ister; `getSupportedMixerAttributes(device)` aldıklarını listeler. Hızı verilmemiş
+bir biçim (KompozR'ın) her akışın kendi hızı demektir: her dosya kendi hızında, yeniden örneklenmeden çalar.
+`supports(AudioOutputFeature)` her platformda bir uygulamanın neyi sunabileceğini söyler (`DeviceList`,
+`DeviceSelection`, `DeviceChanges`, `NativeSampleRate`, `HighBitDepth`, `ExclusiveMode`, `BitPerfect`, `OutputPicker`):
+bir ayarlar sayfası "bit-perfect" düğmesini yalnızca bir anlamı olduğu yerde gösterir.
+
+<!-- example: kr/platform/audio_devices.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.*
+
+// The USB DAC among the outputs, if one is plugged in.
+fun usbDac(manager: AudioManager): AudioDeviceInfo? =
+    manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
+        it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+    }
+
+// A track sent to the DAC, bit-perfect at each stream's own rate where the platform can (else mixed): whether it is.
+fun playOnDac(manager: AudioManager, track: AudioTrack): Boolean {
+    val dac = usbDac(manager) ?: return false
+    track.setPreferredDevice(dac)
+    if (!manager.supports(AudioOutputFeature.BitPerfect)) return false
+    // (no rate set: the stream's own, each file's)
+    val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_24BIT_PACKED).build()
+    val mixer = AudioMixerAttributes.Builder(format)
+        .setMixerBehavior(AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT)
+        .build()
+    val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+    return manager.setPreferredMixerAttributes(media, dac, mixer)
+}
+```
+
+<!-- example: rs/platform/audio_devices.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The USB DAC among the outputs, if one is plugged in.
+pub fn usb_dac(manager: &AudioManager) -> Option<AudioDeviceInfo> {
+    manager
+        .get_devices(AudioManager::GET_DEVICES_OUTPUTS)
+        .into_iter()
+        .find(|d| d.r#type() == AudioDeviceInfo::TYPE_USB_DEVICE || d.r#type() == AudioDeviceInfo::TYPE_USB_HEADSET)
+}
+
+// A track sent to the DAC, bit-perfect at each stream's own rate where the platform can (else mixed): whether it is.
+pub fn play_on_dac(manager: &AudioManager, track: &AudioTrack) -> bool {
+    let Some(dac) = usb_dac(manager) else { return false };
+    track.set_preferred_device(Some(dac.clone()));
+    if !manager.supports(AudioOutputFeature::BitPerfect) {
+        return false;
+    }
+    // (no rate set: the stream's own, each file's)
+    let format = AudioFormatBuilder().set_encoding(AudioFormat::ENCODING_PCM_24BIT_PACKED).build();
+    let mixer = AudioMixerAttributesBuilder(format)
+        .set_mixer_behavior(AudioMixerAttributes::MIXER_BEHAVIOR_BIT_PERFECT)
+        .build();
+    let media = AudioAttributesBuilder().set_usage(AudioAttributes::USAGE_MEDIA).build();
+    manager.set_preferred_mixer_attributes(media, dac, mixer)
+}
+```
+
+Her platformda:
+
+- **Linux** (PulseAudio, PipeWire'ın pulse sunucusu): sink'ler, değişiklikleri (sunucunun aboneliği) ve varsayılan;
+  bir iz ya da oynatıcı bir sink'e adıyla gönderilir (GStreamer'ın `pulsesink`'i, aygıt değişince taşınır). PipeWire'da
+  bir akış kendi hızını ister (`node.rate`): `default.clock.allowed-rates` içinde varsa grafik dosyanın hızında çalışır
+  (`NativeSampleRate`). PulseAudio ve PipeWire'ın pulse sunucusu kayan noktalı karıştırır: orada özel ya da bit-perfect
+  akış yoktur.
+- **Windows** (WASAPI): etkin çıkış uç noktaları, bildirimleri (`IMMNotificationClient`) ve varsayılan; bir iz bir uç
+  noktaya kimliğiyle gönderilir. Özel kip (`ExclusiveMode`, `BitPerfect`) uç noktayı akışın hızında ve bit
+  derinliğinde açar (aldığı ilk 16, 24 ya da 32 bit tamsayı), Windows'un karıştırıcısı ve ses düzeyi aradan çıkar: 16
+  ya da 24 bitlik bir dosyanın örnekleri DAC'a değişmeden varır. Windows'un Media Foundation oynatıcısı aygıt seçemez
+  (sesi varsayılanda kalır: `isAudioDeviceRouted` false); Media Foundation'ın çalmadıklarını çalan KompozR'ın kendi
+  motoru seçebilir.
+- **macOS** (Core Audio): çıkış aygıtları (UID'leri), aygıt listesinin ve varsayılanın dinleyicileri; bir iz bir
+  aygıta bir HAL çıkış birimiyle, AVPlayer'ın sesi `audioOutputDeviceUniqueID` ile gönderilir. İstenen aygıt hızı iz
+  çalarken aygıtın nominal hızı yapılır (öncekisi geri verilir); özel kip aygıtı hog kipinde alır ve fiziksel biçimini
+  akışın tamsayılarına ayarlar: aygıtın kendi ses düzeyinde bit-perfect.
+- **Android**: AudioManager'ın kendi aygıtları ve geri çağrısı (`:kompoz-audio` Gradle modülü); seçilen aygıtta
+  (`setDeviceId`), akışın kodlamasında (24 ve 32 bit Android 12'den) AAudio akışı, aygıtta varsa özel (MMAP);
+  dosyanın hızındaki karıştırıcı ve USB DAC'a bit-perfect çalma için `setPreferredMixerAttributes` (Android 14);
+  ExoPlayer'ın `setPreferredAudioDevice`'ı.
+- **Web**: `enumerateDevices`'ın ses çıkışları ve `devicechange`'leri; tarayıcıda olduğu yerde bir izin ya da medya
+  öğesinin sesi `setSinkId` ile birine gönderilir (Chromium tabanlı tarayıcılar; medya öğeleri için Firefox);
+  tarayıcının kendi seçicisi `selectAudioOutput` (`AudioManager.selectAudioOutput`, KompozR'ın: Firefox), aygıtlara
+  adlarını da verir. Sayfanın bağlamı tarayıcının hızında çalışır: yüksek çözünürlüklü ya da bit-perfect çıkış yoktur.
+
+Aygıtların sınamaları: sınamanın kendi ses sunucusunda `crates/libs/kompoz-audio/tests/audio_devices.rs` (boş sink'li özel
+bir PipeWire: `KOMPOZ_PRIVATE_PULSE=1`; kullanıcının varsayılanına ya da hızlarına asla dokunmaz), `FakeAudioDevices`
+ile birim sınamaları.
+
 ## QR kodları ve kamera
 
 `kompoz-qr` QR kodlarını alexzhirkevich'in qrose'u gibi çizer (Compose'un kendisinde yoktur): `rememberQrCodePainter(data) { … }` kodun bir `Painter`'ıdır; seçenekleri qrose'daki gibi kurulur — `shapes { }` (koyu ve açık pikseller, gözlerin topları ve çerçeveleri, kodun kendi dış çizgisi), `colors { }` (düz, kurulan, rastgele ve resimli fırçalar), `logo { }` (ortada bir painter; çevresi tam temizlenir ya da değdiği pikseller bırakılır), `background { }`, hata düzeltme düzeyi (`Auto` logo varken onu yükseltir) ve dört göz. KompozR kodun çevresine bir sessiz bölge ekler (`quietZone`, standardın istediği gibi varsayılanı 4 modül): böylece her okuyucu onu her arka planda okur.

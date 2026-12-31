@@ -269,6 +269,7 @@ unsafe extern "C" {
     pub fn AAudioStreamBuilder_setFormat(b: *mut AAudioStreamBuilder, format: i32);
     pub fn AAudioStreamBuilder_setPerformanceMode(b: *mut AAudioStreamBuilder, mode: i32);
     pub fn AAudioStreamBuilder_setSharingMode(b: *mut AAudioStreamBuilder, mode: i32);
+    pub fn AAudioStreamBuilder_setDeviceId(b: *mut AAudioStreamBuilder, id: i32);
     pub fn AAudioStreamBuilder_setUsage(b: *mut AAudioStreamBuilder, usage: i32);
     pub fn AAudioStreamBuilder_setContentType(b: *mut AAudioStreamBuilder, content: i32);
     pub fn AAudioStreamBuilder_setDataCallback(b: *mut AAudioStreamBuilder, f: AAudioDataCallback, user: *mut c_void);

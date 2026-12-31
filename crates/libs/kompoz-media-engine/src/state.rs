@@ -138,6 +138,10 @@ struct Inner {
     ended: Cell<bool>,
     applied_playing: Cell<bool>,
     applied_volume: Cell<f32>,
+    /// (stage 21) The device the session was told of (a session starts on the default: `Some(None)`), and whether
+    /// it plays there.
+    applied_audio_device: RefCell<Option<Option<kompoz_audio::AudioDeviceInfo>>>,
+    audio_device_routed: Cell<bool>,
     applied_rate: Cell<f32>,
     applied_seek_mode: Cell<Option<SeekMode>>,
     applied_preserves_pitch: Cell<Option<bool>>,
@@ -193,6 +197,8 @@ struct Inner {
     tracks: MutableState<Vec<MediaTrack>>,
     cues: MutableState<Vec<String>>,
     volume: MutableState<f32>,
+    /// (stage 21) The output device the app prefers (Media3's `setPreferredAudioDevice`).
+    preferred_audio_device: MutableState<Option<kompoz_audio::AudioDeviceInfo>>,
     speed: MutableState<f32>,
     preserves_pitch: MutableState<bool>,
     skip_silence: MutableState<bool>,
@@ -305,6 +311,8 @@ impl MediaPlaybackState {
             ended: Cell::new(false),
             applied_playing: Cell::new(false),
             applied_volume: Cell::new(UNSET),
+            applied_audio_device: RefCell::new(Some(None)),
+            audio_device_routed: Cell::new(false),
             applied_rate: Cell::new(UNSET),
             applied_seek_mode: Cell::new(None),
             applied_preserves_pitch: Cell::new(None),
@@ -345,6 +353,7 @@ impl MediaPlaybackState {
             tracks: mutable_state_of(Vec::new()),
             cues: mutable_state_of(Vec::new()),
             volume: mutable_state_of(1.0),
+            preferred_audio_device: mutable_state_of(None),
             speed: mutable_state_of(1.0),
             preserves_pitch: mutable_state_of(true),
             skip_silence: mutable_state_of(false),
@@ -583,6 +592,24 @@ impl MediaPlaybackState {
     pub fn set_volume(&self, value: f32) {
         self.0.volume.set(value.clamp(0.0, 1.0));
         self.0.request_reconcile();
+    }
+    /// (stage 21) The output device the sound is sent to (Media3's `setPreferredAudioDevice`; none: the platform's
+    /// default, followed as it changes — the default). Kept across opens. A device that goes (unplugged) leaves the
+    /// sound on the default until it is back. Where an engine can't choose a device (Windows' Media Foundation
+    /// engine: docs/limits.md), the sound stays on the default: [`is_audio_device_routed`](Self::is_audio_device_routed)
+    /// says so.
+    pub fn set_preferred_audio_device(&self, device: Option<kompoz_audio::AudioDeviceInfo>) {
+        self.0.preferred_audio_device.set(device);
+        self.0.request_reconcile();
+    }
+    /// The output device preferred ([`set_preferred_audio_device`](Self::set_preferred_audio_device)).
+    pub fn preferred_audio_device(&self) -> Option<kompoz_audio::AudioDeviceInfo> {
+        self.0.preferred_audio_device.get()
+    }
+    /// (KompozR's) Whether the session plays to the preferred device (false: none is preferred, or the engine can't
+    /// choose one).
+    pub fn is_audio_device_routed(&self) -> bool {
+        self.0.audio_device_routed.get()
     }
     /// The playback rate.
     pub fn playback_speed(&self) -> f32 {
@@ -1333,6 +1360,10 @@ impl Inner {
         match opened {
             Ok(session) => {
                 session.set_audio_tap(self.audio_tap.clone());
+                // (stage 21) Its sound opened on the device preferred, as the item before it is heard on
+                if let Some(device) = self.preferred_audio_device.peek() {
+                    session.set_preferred_audio_device(Some(&device));
+                }
                 *self.prepared.borrow_mut() =
                     Some(Prepared { index: next, session, listener: id, queued: false, info: None, tracks: None });
             }
@@ -1507,6 +1538,8 @@ impl Inner {
         self.ended.set(false);
         self.applied_playing.set(false);
         self.applied_volume.set(UNSET);
+        *self.applied_audio_device.borrow_mut() = Some(None);
+        self.audio_device_routed.set(false);
         self.applied_rate.set(UNSET);
         self.applied_seek_mode.set(None);
         self.applied_preserves_pitch.set(None);
@@ -1554,6 +1587,16 @@ impl Inner {
         if self.applied_volume.get() != volume {
             s.set_volume(volume);
             self.applied_volume.set(volume);
+        }
+        let device = self.preferred_audio_device.peek();
+        if self.applied_audio_device.borrow().as_ref() != Some(&device) {
+            let routed = s.set_preferred_audio_device(device.as_ref());
+            self.audio_device_routed.set(routed && device.is_some());
+            // (stage 21: the item fading out of a crossfade of the player's own moves with it)
+            if let Some(f) = self.fading_out.borrow().as_ref() {
+                f.session.set_preferred_audio_device(device.as_ref());
+            }
+            *self.applied_audio_device.borrow_mut() = Some(device);
         }
         let rate = self.speed.peek();
         if self.applied_rate.get() != rate {

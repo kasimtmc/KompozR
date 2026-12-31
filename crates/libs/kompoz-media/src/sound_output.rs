@@ -14,6 +14,8 @@ use std::sync::Arc;
 struct Output {
     output: Box<dyn OutputDevice>,
     feed: Arc<SoundFeed>,
+    /// (stage 21) The device it was opened on (none: the default): another preferred since, it is lost.
+    device: Option<String>,
 }
 
 impl SoundDevice for Output {
@@ -36,16 +38,19 @@ impl SoundDevice for Output {
     }
 
     fn lost(&self) -> bool {
-        self.output.lost()
+        self.output.lost() || self.feed.device() != self.device
     }
 }
 
 /// The sound output of KompozR's own engine: the platform's (media's usage, named for the app).
 pub(crate) fn opener() -> SoundDeviceOpener {
     Arc::new(|format: SoundFormat, feed: Arc<SoundFeed>| {
-        let config = OutputConfig::new(format.rate, format.channels.clamp(1, 2));
+        let mut config = OutputConfig::new(format.rate, format.channels.clamp(1, 2));
+        // (stage 21) the device preferred (the media player's), its mixer preferences followed as kompoz-audio opens
+        let device = feed.device();
+        config.device = device.clone();
         let pull = Arc::clone(&feed);
         let output = open_system_output(&config, Box::new(move |out: &mut [f32], _latency| pull.pull(out)))?;
-        Ok(Box::new(Output { output, feed }) as Box<dyn SoundDevice>)
+        Ok(Box::new(Output { output, feed, device }) as Box<dyn SoundDevice>)
     })
 }

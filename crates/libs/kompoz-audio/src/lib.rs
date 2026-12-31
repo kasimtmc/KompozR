@@ -34,8 +34,15 @@
 //!   Audio's output unit on macOS, AAudio on Android, an `AudioContext` on the web, a [`device::RecordingOutput`] on
 //!   the headless platform and in tests.
 //!
+//! - (stage 21) The output devices, as Android names them: [`AudioManager`] ([`get_devices`](AudioManager::get_devices),
+//!   [`register_audio_device_callback`](AudioManager::register_audio_device_callback) with an
+//!   [`AudioDeviceCallback`]), [`AudioDeviceInfo`], [`remember_audio_output_devices`], [`LocalAudioManager`]; a
+//!   track sent to one ([`AudioTrack::set_preferred_device`]); hi-res and bit-perfect output by Android 14's
+//!   [`AudioMixerAttributes`] ([`AudioManager::set_preferred_mixer_attributes`]); what each platform can do
+//!   ([`AudioManager::supports`], [`AudioOutputFeature`]).
+//!
 //! What isn't there: `MODE_STATIC` (a builder of it fails), Android's `ByteBuffer` writes, loop points, markers and
-//! listeners. See docs/limits.md.
+//! listeners; input devices. See docs/limits.md.
 //!
 //! (stage 20 U2) A KompozR library: the umbrella `kompoz` links it (`kompoz::audio`, its names in the prelude); an app
 //! on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_audio);` (only for the headless
@@ -43,10 +50,11 @@
 
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 // (Android's names: `AudioTrack.Builder()` is `AudioTrackBuilder()`)
-#![allow(non_snake_case)]
+#![allow(non_snake_case, non_upper_case_globals)]
 
 mod attributes;
 pub mod device;
+mod devices;
 mod format;
 mod track;
 
@@ -54,7 +62,13 @@ mod track;
 mod kotlin_names;
 
 pub use attributes::{AudioAttributes, AudioAttributesBuilder};
-pub use format::{AudioFormat, AudioFormatBuilder};
+pub use devices::{
+    AudioDeviceCallback, AudioDeviceCallbackImpl, AudioDeviceChanges, AudioDeviceInfo, AudioDevicesChanged,
+    AudioDevicesListener, AudioDevicesWatch, AudioManager, AudioMixerAttributes, AudioMixerAttributesBuilder,
+    AudioOutputFeature, FakeAudioDevices, LocalAudioManager, PlatformAudioDevices, audio_device_changes,
+    audio_devices_backend, listen_audio_devices, remember_audio_output_devices, set_audio_devices_backend,
+};
+pub use format::{AudioFormat, AudioFormatBuilder, encode_samples};
 pub use track::{AudioData, AudioTimestamp, AudioTrack, AudioTrackBuilder, AudioTrackError};
 
 /// The library's installer: the headless platform's outputs record what they play (at real time); the platform's
@@ -62,13 +76,29 @@ pub use track::{AudioData, AudioTimestamp, AudioTrack, AudioTrackBuilder, AudioT
 fn start(start: &kompoz_platform_sys::library::Start) {
     if start.platform == kompoz_platform_sys::library::PlatformKind::Headless {
         device::set_default_output_backend(Some(std::sync::Arc::new(device::RecordingOutput::real_time())));
+    } else {
+        // (stage 21) the platform's devices (connected to as they are first asked for)
+        devices::set_platform_audio_devices(device::platform_audio_devices());
     }
 }
 
 fn stop(stop: &kompoz_platform_sys::library::Stop) {
     if stop.platform == kompoz_platform_sys::library::PlatformKind::Headless {
         device::set_default_output_backend(None);
+    } else {
+        devices::set_platform_audio_devices(None);
     }
 }
 
+// (stage 21) Android's devices: KompozAudioDevices found as the app's natives load (its classes are found then)
+#[cfg(target_os = "android")]
+fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
+    device::android::load(&load.env());
+}
+
+#[cfg(target_os = "android")]
+kompoz_platform_sys::library!(
+    kompoz_platform_sys::library::Library::new("kompoz-audio").on_jni_load(jni_load).on_start(start).on_stop(stop)
+);
+#[cfg(not(target_os = "android"))]
 kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-audio").on_start(start).on_stop(stop));

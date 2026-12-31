@@ -30,6 +30,7 @@ mod imports {
         pub(super) fn web_media_pause(media: u32);
         pub(super) fn web_media_seek(media: u32, ms: f64, fast: u32);
         pub(super) fn web_media_set(media: u32, what: u32, value: f64);
+        pub(super) fn web_media_sink(media: u32, sink: *const u8, length: u32);
         pub(super) fn web_media_select(media: u32, id: *const u8, length: usize);
         pub(super) fn web_media_clear(media: u32, kind: u32);
         pub(super) fn web_media_time(media: u32) -> f64;
@@ -228,6 +229,12 @@ pub fn media_heard(media: u32, out: &mut [f32]) -> Option<u32> {
 pub fn media_set(media: u32, what: u32, value: f64) {
     // SAFETY: numbers.
     unsafe { imports::web_media_set(media, what, value) }
+}
+
+/// (stage 21) The element's sound sent to the output device `sink` (its deviceId; empty: the default).
+pub fn media_sink(media: u32, sink: &str) {
+    // SAFETY: a number, and the sink's bytes read before the import returns.
+    unsafe { imports::web_media_sink(media, sink.as_ptr(), sink.len() as u32) }
 }
 
 /// Plays the track `id` (`t:<i>`, `a:<i>`, `v:<i>` of the element's lists).

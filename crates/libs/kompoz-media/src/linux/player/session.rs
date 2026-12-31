@@ -853,6 +853,19 @@ impl PlaybackSession for GstSession {
         };
     }
 
+    fn set_preferred_audio_device(&self, device: Option<&kompoz_audio::AudioDeviceInfo>) -> bool {
+        let sh = &self.shared;
+        if sh.audio_output.is_null() {
+            return false;
+        }
+        // (pulsesink moves its stream to the sink named: the server's; none: the default, followed)
+        let name = device.and_then(|d| CString::new(d.output_address()).ok());
+        let pointer = name.as_ref().map_or(std::ptr::null(), |n| n.as_ptr());
+        // SAFETY: the sink (owned by the session); `device` a string property (null: unset), copied by the call.
+        unsafe { (sh.f().g_object_set)(sh.audio_output, c"device".as_ptr(), pointer, std::ptr::null::<c_char>()) };
+        true
+    }
+
     fn set_rate(&self, rate: f32) {
         let rate = rate as f64;
         let sh = &self.shared;
@@ -1163,6 +1176,9 @@ impl Drop for Shared {
             }
             if !self.video_bin.is_null() {
                 (f.gst_object_unref)(self.video_bin);
+            }
+            if !self.audio_output.is_null() {
+                (f.gst_object_unref)(self.audio_output);
             }
             if let Some(native) = self.native.get_mut().unwrap_or_else(|e| e.into_inner()).take() {
                 (f.gst_object_unref)(native.sink);

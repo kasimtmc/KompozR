@@ -1181,3 +1181,167 @@ fn a_crossfade_mixes_the_items_along_its_curve() {
         assert!(diff < 1e-5, "{curve:?}: {diff}");
     }
 }
+
+/// A WAV file of 16-bit mono samples at 44.1 kHz, written here (no FFmpeg needed).
+fn wav_file(name: &str, samples: &[i16]) -> PathBuf {
+    let path = dir().join(name);
+    let data = (samples.len() * 2) as u32;
+    let mut bytes = Vec::with_capacity(44 + data as usize);
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + data).to_le_bytes());
+    bytes.extend_from_slice(b"WAVEfmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&44_100u32.to_le_bytes());
+    bytes.extend_from_slice(&(44_100u32 * 2).to_le_bytes());
+    bytes.extend_from_slice(&2u16.to_le_bytes());
+    bytes.extend_from_slice(&16u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&data.to_le_bytes());
+    for s in samples {
+        bytes.extend_from_slice(&s.to_le_bytes());
+    }
+    std::fs::write(&path, bytes).unwrap();
+    path
+}
+
+/// Output devices by address, as a platform's are: each opened on the feed's device, lost (and so opened again) once
+/// the feed is told another; what each took, in the order taken, and the devices opened.
+#[derive(Default)]
+struct Routed {
+    pulls: Mutex<Vec<(Option<String>, Vec<f32>)>>,
+    opened: Mutex<Vec<Option<String>>>,
+}
+
+struct RoutedDevice {
+    format: SoundFormat,
+    feed: Arc<SoundFeed>,
+    device: Option<String>,
+    running: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl SoundDevice for RoutedDevice {
+    fn set_running(&mut self, running: bool) {
+        self.running.store(running, Ordering::Relaxed);
+    }
+
+    fn latency_us(&self) -> i64 {
+        0
+    }
+
+    fn format(&self) -> SoundFormat {
+        self.format
+    }
+
+    fn lost(&self) -> bool {
+        self.feed.device() != self.device
+    }
+}
+
+impl Drop for RoutedDevice {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            t.join().unwrap();
+        }
+    }
+}
+
+fn routed_output(routed: &Arc<Routed>) -> SoundDeviceOpener {
+    let routed = Arc::clone(routed);
+    Arc::new(move |format: SoundFormat, feed: Arc<SoundFeed>| {
+        let device = feed.device();
+        routed.opened.lock().unwrap().push(device.clone());
+        let (running, stop) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+        let (r, s, h, f, d) =
+            (Arc::clone(&running), Arc::clone(&stop), Arc::clone(&routed), Arc::clone(&feed), device.clone());
+        let thread = std::thread::spawn(move || {
+            // (5 ms at a time, at real time: the playlist lasts long enough for a device chosen as it plays)
+            let mut buf = vec![0f32; (format.rate / 200) as usize * format.channels];
+            let mut next = Instant::now();
+            while !s.load(Ordering::Relaxed) {
+                // (a device the stream left takes nothing more; what it takes is recorded as it takes it)
+                let n = {
+                    let mut pulls = h.pulls.lock().unwrap();
+                    if !r.load(Ordering::Relaxed) || f.device() != d {
+                        0
+                    } else {
+                        f.set_running(true);
+                        let n = f.pull(&mut buf);
+                        if n > 0 {
+                            pulls.push((d.clone(), buf[..n * format.channels].to_vec()));
+                        }
+                        n
+                    }
+                };
+                if n == 0 {
+                    std::thread::sleep(Duration::from_micros(200));
+                    next = Instant::now();
+                } else {
+                    next += Duration::from_millis(5);
+                    if let Some(wait) = next.checked_duration_since(Instant::now()) {
+                        std::thread::sleep(wait);
+                    }
+                }
+            }
+        });
+        Ok(Box::new(RoutedDevice { format, feed, device, running, stop, thread: Some(thread) }) as Box<dyn SoundDevice>)
+    })
+}
+
+/// (stage 21) A gapless playlist on the preferred output device: the next items queued are heard on it, sample-exact,
+/// and a device chosen mid-playlist moves the stream without dropping the item queued or a sample at the join.
+#[test]
+fn a_gapless_playlist_plays_on_the_preferred_device_and_follows_a_new_one() {
+    let parts: Vec<Vec<i16>> =
+        (0..3).map(|p| (0..22_050).map(|i| ((i * 7 + p * 1000) % 20_000 - 10_000) as i16).collect()).collect();
+    let files: Vec<PathBuf> = parts.iter().enumerate().map(|(i, s)| wav_file(&format!("routed-{i}.wav"), s)).collect();
+    let whole: Vec<f32> = parts.concat().iter().map(|&s| f32::from(s) / 32_768.0).collect();
+    let routed = Arc::new(Routed::default());
+    let mut s = Session::open_on(&files[0], routed_output(&routed));
+    s.wait("ready", |e| matches!(e, SessionEvent::Ready(_)));
+    assert!(s.session.queues_next());
+    let dac = kompoz_audio::AudioDeviceInfo::output("alsa_output.usb-dac", "USB DAC", 11);
+    let speakers = kompoz_audio::AudioDeviceInfo::output("alsa_output.speakers", "Speakers", 2);
+    assert!(s.session.set_preferred_audio_device(Some(&dac)));
+    let settle = || {
+        let start = Instant::now();
+        while kompoz_coroutines::background_work_in_flight() > 0 && start.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    };
+    s.session.queue_next(files[1].to_str().unwrap());
+    settle();
+    s.session.play();
+    s.wait("the next item", |e| matches!(e, SessionEvent::ItemTransition(_)));
+    // (the third item queued, the device changed while the second plays: the third still joins it)
+    s.session.queue_next(files[2].to_str().unwrap());
+    settle();
+    assert!(s.session.set_preferred_audio_device(Some(&speakers)));
+    s.wait("the end", |e| *e == SessionEvent::Ended);
+    let transitions = s.events.iter().filter(|e| matches!(e, SessionEvent::ItemTransition(_))).count();
+    s.session.release();
+    let pulls = std::mem::take(&mut *routed.pulls.lock().unwrap());
+    let opened = routed.opened.lock().unwrap().clone();
+    let (dac, speakers) = (Some(dac.output_address()), Some(speakers.output_address()));
+    let heard: Vec<f32> = pulls.iter().flat_map(|p| p.1.iter().copied()).collect();
+    let heard_on = |device: &Option<String>| pulls.iter().filter(|p| &p.0 == device).map(|p| p.1.len()).sum::<usize>();
+    eprintln!(
+        "  opened {opened:?}; {} samples on the DAC, {} on the speakers, {} elsewhere",
+        heard_on(&dac),
+        heard_on(&speakers),
+        heard.len() - heard_on(&dac) - heard_on(&speakers)
+    );
+    assert_eq!(transitions, 2, "both joins told");
+    assert_eq!(heard.len(), whole.len(), "every sample, nothing between the items");
+    assert!(heard == whole, "the items' own samples, one after the other");
+    assert_eq!(heard_on(&dac) + heard_on(&speakers), whole.len(), "nothing heard on the default");
+    assert!(heard_on(&dac) > parts[0].len(), "the first item and the queued one began on the DAC");
+    assert!(heard_on(&speakers) > 0, "the rest moved to the speakers");
+    let first_speakers = pulls.iter().position(|p| p.0 == speakers).unwrap();
+    assert!(pulls[first_speakers..].iter().all(|p| p.0 == speakers), "no sample on the DAC after the move");
+    assert_eq!(opened.last(), Some(&speakers));
+}

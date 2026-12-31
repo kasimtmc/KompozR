@@ -125,6 +125,8 @@ struct Shared {
     next: Mutex<Option<(u64, NextSound)>>,
     items: AtomicU64,
     crossfade: Mutex<Option<MediaCrossfade>>,
+    /// (stage 21) The output device to be heard on (each feed made told of it).
+    preferred: Mutex<Option<String>>,
 }
 
 /// One stream decoded: its packets, its decoder, and its samples placed in its time, those before its start (or a
@@ -329,6 +331,7 @@ impl SoftwareSound {
             next: Mutex::new(None),
             items: AtomicU64::new(0),
             crossfade: Mutex::new(None),
+            preferred: Mutex::new(None),
         });
         let pipeline = Pipeline {
             stream: Stream::new(source, decoder, timing),
@@ -426,6 +429,13 @@ impl SoftwareSound {
 
     pub fn set_volume(&self, volume: f32) {
         lock(&self.shared.settings).volume = volume.clamp(0.0, 1.0);
+    }
+
+    /// (stage 21) The output device to be heard on (its address; none: the default): the device is opened again on
+    /// it (where the opener follows [`SoundFeed::device`]).
+    pub fn set_preferred_device(&self, device: Option<String>) {
+        *lock(&self.shared.preferred) = device.clone();
+        lock(&self.shared.feed).set_device(device);
     }
 
     /// The speed, and whether the pitch stays as it is (else it follows the speed, as a tape played faster).
@@ -803,6 +813,7 @@ impl Pipeline {
         // (a device for the new format; the clock follows its feed from where the old one was)
         let at = shared.clock.position_us();
         let new = SoundFeed::new(format, FEED_MS);
+        new.set_device(lock(&shared.preferred).clone());
         new.flush(at);
         new.set_running(feed.is_running());
         let mut device = open_sound_device(format, &new, shared.output.0.as_ref());

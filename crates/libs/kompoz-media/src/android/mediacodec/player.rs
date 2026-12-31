@@ -54,6 +54,8 @@ pub enum Command {
         exact: bool,
     },
     Volume(f32),
+    /// (stage 21) The output device (an `AudioDeviceInfo` id; 0: the media route).
+    AudioDevice(i32),
     Rate {
         rate: f32,
         keep_pitch: bool,
@@ -316,6 +318,8 @@ pub struct Player {
     rate: f32,
     keep_pitch: bool,
     volume: f32,
+    /// (stage 21) The output device the sound plays to (an `AudioDeviceInfo` id; 0: the media route).
+    audio_device: i32,
     duck: bool,
     skip_silence: bool,
     skipper: Arc<SilenceSkipper>,
@@ -493,6 +497,7 @@ impl Player {
             rate: 1.0,
             keep_pitch: true,
             volume: 1.0,
+            audio_device: 0,
             duck: false,
             skip_silence: false,
             skipper: SilenceSkipper::new(),
@@ -928,7 +933,7 @@ impl Player {
         let channels = format.channels.unwrap_or(2).clamp(1, 8) as usize;
         let rate = format.sample_rate.unwrap_or(48_000).max(8000) as u32;
         // (a playlist's next item opened ahead: its sound goes to the stream of the item before, not one of its own)
-        let out = if self.queued { None } else { AudioOut::open(rate, channels) };
+        let out = if self.queued { None } else { AudioOut::open(rate, channels, self.audio_device) };
         if out.is_none() && !self.queued {
             super::super::log_error("kompoz: MediaCodec engine: AAudio couldn't open a stream");
         }
@@ -1121,6 +1126,12 @@ impl Player {
             }
             Command::Pause => self.pause(),
             Command::Seek { position_ms, exact } => self.seek(position_ms * 1000, exact),
+            Command::AudioDevice(id) => {
+                self.audio_device = id;
+                if let Some(out) = self.audio.as_mut().and_then(|a| a.out.as_mut()) {
+                    out.set_device(id);
+                }
+            }
             Command::Volume(v) => {
                 self.volume = v;
                 let gain = self.gain();
@@ -1218,7 +1229,8 @@ impl Player {
         let Some(mut audio) = next.audio.take() else { return };
         self.item += 1;
         if out.is_none() {
-            out = AudioOut::open(audio.rate, audio.channels);
+            // (the device the player was told of: a playlist's next item is heard where the one before was)
+            out = AudioOut::open(audio.rate, audio.channels, self.audio_device);
             if let Some(o) = &mut out {
                 o.set_volume(self.gain());
                 if self.playing {
@@ -1647,8 +1659,10 @@ impl Player {
                     if channels != a.channels || rate != a.rate {
                         a.channels = channels;
                         a.rate = rate;
-                        a.out = AudioOut::open(rate, channels);
+                        a.out = AudioOut::open(rate, channels, self.audio_device);
                         if let Some(out) = &mut a.out {
+                            // (stage 21: still the playlist's item it was, as heard)
+                            out.set_item(self.item);
                             out.set_volume(self.volume * if self.duck { 0.2 } else { 1.0 });
                             if self.playing {
                                 out.play();

@@ -434,6 +434,12 @@ impl PlaybackSession for MediaCodecSession {
         self.send(Command::Volume(volume));
     }
 
+    fn set_preferred_audio_device(&self, device: Option<&kompoz_audio::AudioDeviceInfo>) -> bool {
+        // (AAudio's `setDeviceId`: the stream opened again on it)
+        self.send(Command::AudioDevice(device.map_or(0, kompoz_audio::AudioDeviceInfo::id)));
+        true
+    }
+
     fn set_rate(&self, rate: f32) {
         self.rate.set(rate);
         self.send_rate();

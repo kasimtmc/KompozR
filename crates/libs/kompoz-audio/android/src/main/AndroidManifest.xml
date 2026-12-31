@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's sound output (KompozAudioDevices): no component and no permission of its own (AudioManager's output
+     devices, their callback and the preferred mixer attributes need none). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

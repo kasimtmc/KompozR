@@ -117,7 +117,7 @@ impl RecordingOutput {
                 let s = lock(&o.state);
                 RecordedOutput {
                     config: o.config.clone(),
-                    format: o.format,
+                    format: o.format.clone(),
                     running: s.running,
                     closed: s.closed,
                     samples: s.samples.clone(),
@@ -143,7 +143,13 @@ impl RecordingOutput {
 
 impl OutputBackend for RecordingOutput {
     fn open(&self, config: &OutputConfig, render: Render) -> Result<Box<dyn OutputDevice>, String> {
-        let format = OutputFormat { sample_rate: config.sample_rate, channels: config.channels.clamp(1, 2) };
+        let mut format = OutputFormat::new(config.sample_rate, config.channels.clamp(1, 2));
+        // (stage 21) what a device would be asked for: the test sees it
+        format.device = config.device.clone();
+        format.encoding = if config.integer_samples() { config.encoding } else { format.encoding };
+        format.device_rate = config.device_rate.unwrap_or(0);
+        format.exclusive = config.exclusive;
+        format.bit_perfect = config.bit_perfect;
         let recorded = Arc::new(Recorded {
             config: config.clone(),
             format,
@@ -228,7 +234,7 @@ impl OutputDevice for RecordingDevice {
     }
 
     fn format(&self) -> OutputFormat {
-        self.recorded.format
+        self.recorded.format.clone()
     }
 
     fn service(&mut self) {
@@ -273,7 +279,7 @@ mod tests {
         let mut config = OutputConfig::new(1000, 1);
         config.name = "test".into();
         let mut device = rec.open(&config, render).unwrap();
-        assert_eq!(device.format(), OutputFormat { sample_rate: 1000, channels: 1 });
+        assert_eq!(device.format(), OutputFormat::new(1000, 1));
         rec.advance(3);
         assert!(rec.last().unwrap().samples.is_empty());
         device.set_running(true);

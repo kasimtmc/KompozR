@@ -625,6 +625,7 @@ item	defaultDownloadsDir	default_downloads_dir	Function	offline			None	Option<Pa
 param	app_id	appId	&str	none		0
 item	describe	describe	Method	export	SinkOutput		Ref	String	REACHABLE
 item	detectedLogCurve	detected_log_curve	Method	state	MediaPlaybackState		Ref	Option<kompoz_video::LogCurve>	
+item	device	device	Method	software_video::sound::output	SoundFeed		Ref	Option<String>	REACHABLE
 item	directoryOf	directory_of	Method	offline	FileDownloads		Ref	PathBuf	REACHABLE
 param	uri	uri	&str	none		0
 item	discardUs	discard_us	Method	software_video::presenter		CodedSource	Ref	i64	
@@ -915,6 +916,7 @@ item	interruptionMode	interruption_mode	Property	types	AudioMode		Ref	Interrupti
 item	isActive	is_active	Method	audio	AudioEffects		Ref	bool	REACHABLE
 item	isActive	is_active	Method	audio	EffectsProcessor		Ref	bool	REACHABLE
 item	isAllNull	is_all_null	Method	metadata	VideoMetadata		Ref	bool	NAMED
+item	isAudioDeviceRouted	is_audio_device_routed	Method	state	MediaPlaybackState		Ref	bool	
 item	isClosed	is_closed	Method	progressive	ProgressiveStream		Ref	bool	REACHABLE
 item	isDefault	is_default	Property	probe	ProbedAudioTrack		Ref	bool	REACHABLE
 item	isDefault	is_default	Property	probe	ProbedSubtitleTrack		Ref	bool	REACHABLE
@@ -1283,6 +1285,7 @@ item	positionMs	position_ms	Method	state	MediaPlaybackState		Ref	i64
 item	positionText	position_text	Method	state	MediaPlaybackState		Ref	String	
 item	positionUs	position_us	Method	software_video::presenter	WallClock		Ref	i64	
 item	positionUs	position_us	Method	software_video::sound::output	MediaClock		Ref	i64	REACHABLE
+item	preferredAudioDevice	preferred_audio_device	Method	state	MediaPlaybackState		Ref	Option<kompoz_audio::AudioDeviceInfo>	
 field	prerollUs	preroll_us	software_video::sound::player	SoundTiming	i64
 field	presentationTime	presentation_time	mp4	Emsg	u64
 item	presentationTimeMs	presentation_time_ms	Property	types	TimedMetadata		Ref	i64	
@@ -1507,6 +1510,8 @@ item	setCrossfades	set_crossfades	Method	test_engine	TestSession		Ref	()	REACHAB
 param	crossfades	crossfades	bool	none		0
 item	setDefaultAndroidEngine	set_default_android_engine	Function	types			None	()	
 param	engine	engine	AndroidEngine	none		0
+item	setDevice	set_device	Method	software_video::sound::output	SoundFeed		Ref	()	REACHABLE
+param	device	device	Option<String>	none		0
 item	setDisplayedFrameMs	set_displayed_frame_ms	Method	test_engine	TestSession		Ref	()	REACHABLE
 param	frame	frame	Option<i64>	none		0
 item	setDownloadsBackend	set_downloads_backend	Function	downloads			None	()	REACHABLE
@@ -1592,6 +1597,12 @@ item	setPositionUs	set_position_us	Method	software_video::presenter	WallClock		R
 param	us	us	i64	none		0
 item	setPositionUs	set_position_us	Method	software_video::sound::output	MediaClock		Ref	()	REACHABLE
 param	us	us	i64	none		0
+item	setPreferredAudioDevice	set_preferred_audio_device	Method	engine		PlaybackSession	Ref	bool	REACHABLE
+param	device	device	Option<&kompoz_audio::AudioDeviceInfo>	none		0
+item	setPreferredAudioDevice	set_preferred_audio_device	Method	state	MediaPlaybackState		Ref	()	
+param	device	device	Option<kompoz_audio::AudioDeviceInfo>	none		0
+item	setPreferredDevice	set_preferred_device	Method	software_video::sound::player	SoftwareSound		Ref	()	
+param	device	device	Option<String>	none		0
 item	setPreservesPitch	set_preserves_pitch	Method	engine		PlaybackSession	Ref	()	REACHABLE
 param	preserves	preserves	bool	none		0
 item	setPreservesPitch	set_preserves_pitch	Method	state	MediaPlaybackState		Ref	()	
@@ -2330,6 +2341,7 @@ package	defaultAndroidEngine
 package	defaultDownloadsDir
 package	describe
 package	detectedLogCurve
+package	device
 package	directoryOf
 package	discardUs
 package	discontinuity
@@ -2412,6 +2424,7 @@ package	install
 package	interrupt
 package	isActive
 package	isAllNull
+package	isAudioDeviceRouted
 package	isClosed
 package	isEmpty
 package	isEnabled
@@ -2536,6 +2549,8 @@ package	port
 package	positionMs
 package	positionText
 package	positionUs
+package	preferredAudioDevice
+package	preferredDevice
 package	preservesPitch
 package	previous
 package	probeHttp
@@ -2610,6 +2625,7 @@ package	setColorTransform
 package	setCrossfade
 package	setCrossfades
 package	setDefaultAndroidEngine
+package	setDevice
 package	setDisplayedFrameMs
 package	setDownloadsBackend
 package	setEnabled
@@ -2647,6 +2663,8 @@ package	setPlaying
 package	setPlaylist
 package	setPositionMs
 package	setPositionUs
+package	setPreferredAudioDevice
+package	setPreferredDevice
 package	setPreservesPitch
 package	setQueuesNext
 package	setRate

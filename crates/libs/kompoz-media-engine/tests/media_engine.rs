@@ -287,6 +287,24 @@ fn volume_is_clamped_applied_and_kept_across_sources() {
     });
 }
 
+fn the_preferred_audio_device_reaches_the_engine_and_is_kept_across_sources() {
+    contract(|c| {
+        let p = &c.player;
+        let dac = kompoz_audio::AudioDeviceInfo::output("alsa_output.usb-dac", "USB DAC", 11);
+        p.set_preferred_audio_device(Some(dac.clone()));
+        let s = c.open_ready(PLAY, 10_000);
+        assert!(s.commands().contains(&"audioDevice:alsa_output.usb-dac".to_string()), "{:?}", s.commands());
+        assert!(p.is_audio_device_routed());
+        assert_eq!(p.preferred_audio_device(), Some(dac));
+        p.set_preferred_audio_device(None);
+        c.run_current();
+        assert_eq!(s.commands().last().unwrap(), "audioDevice:default");
+        assert!(!p.is_audio_device_routed());
+        let s2 = c.open_ready(PLAY, 10_000);
+        assert!(!s2.commands().iter().any(|c| c.starts_with("audioDevice:")), "the default: nothing to tell");
+    });
+}
+
 fn speed_is_clamped_to_the_supported_range() {
     contract(|c| {
         let p = &c.player;
@@ -1369,6 +1387,70 @@ fn the_player_crossfades_two_sessions_where_the_engine_cannot() {
     });
 }
 
+/// (stage 21) The preferred output device goes on with a gapless playlist: the next item queued in the session plays on
+/// it, and a device chosen mid-playlist moves the session without dropping what was queued.
+fn a_queued_next_item_plays_on_the_preferred_device_and_a_new_device_keeps_it_queued() {
+    contract(|c| {
+        let p = &c.player;
+        let dac = kompoz_audio::AudioDeviceInfo::output("alsa_output.usb-dac", "USB DAC", 11);
+        let speakers = kompoz_audio::AudioDeviceInfo::output("alsa_output.speakers", "Speakers", 2);
+        p.set_preferred_audio_device(Some(dac));
+        playlist(p, items(), 0, PLAY);
+        c.run_current();
+        let a = c.last();
+        a.set_queues_next(true);
+        a.ready_default();
+        c.run_current();
+        assert!(a.commands().contains(&"audioDevice:alsa_output.usb-dac".to_string()), "{:?}", a.commands());
+        c.near_end(&a, 10_000);
+        assert!(a.commands().contains(&"queue:b.mp4".to_string()), "{:?}", a.commands());
+        p.set_preferred_audio_device(Some(speakers));
+        c.run_current();
+        assert_eq!(a.commands().last().map(String::as_str), Some("audioDevice:alsa_output.speakers"));
+        assert!(!a.commands().contains(&"clearNext".to_string()), "still queued: {:?}", a.commands());
+        a.listener().on_item_transition(MediaInfo::new(4_000, 320, 240));
+        c.run_current();
+        assert_eq!(p.current_index(), 1);
+        assert_eq!(c.engine.sessions().len(), 1, "the next item in the same session, on its device");
+        assert!(p.is_audio_device_routed());
+    });
+}
+
+/// (stage 21) The player's own crossfade: the next item's session opens on the preferred device, and a device chosen
+/// during the overlap moves both items.
+fn a_crossfade_of_the_players_own_plays_both_items_on_the_preferred_device() {
+    contract(|c| {
+        let p = &c.player;
+        let dac = kompoz_audio::AudioDeviceInfo::output("alsa_output.usb-dac", "USB DAC", 11);
+        let speakers = kompoz_audio::AudioDeviceInfo::output("alsa_output.speakers", "Speakers", 2);
+        p.set_preferred_audio_device(Some(dac));
+        p.set_crossfade(Some(MediaCrossfade { duration_ms: 1_000, curve: CrossfadeCurve::LINEAR }));
+        playlist(p, items(), 0, PLAY);
+        c.run_current();
+        let a = c.last();
+        a.ready_default();
+        c.run_current();
+        a.set_position_ms(10_000 - PRELOAD_MS - 1_000 + 1);
+        c.advance_time_by(POSITION_TICK_MS + 1);
+        c.run_current();
+        let b = c.last();
+        assert_eq!(b.uri(), "b.mp4");
+        assert!(b.commands().contains(&"audioDevice:alsa_output.usb-dac".to_string()), "{:?}", b.commands());
+        b.ready_default();
+        c.run_current();
+        a.set_position_ms(9_000);
+        c.advance_time_by(POSITION_TICK_MS + 1);
+        c.run_current();
+        assert_eq!(p.current_index(), 1, "the overlap under way");
+        assert!(!a.released());
+        p.set_preferred_audio_device(Some(speakers));
+        c.run_current();
+        let moved = "audioDevice:alsa_output.speakers".to_string();
+        assert!(a.commands().contains(&moved), "the item fading out moves: {:?}", a.commands());
+        assert!(b.commands().contains(&moved), "the item fading in moves: {:?}", b.commands());
+    });
+}
+
 fn open_uri_is_a_one_item_playlist() {
     contract(|c| {
         let p = &c.player;
@@ -1529,6 +1611,10 @@ fn main() {
         ("play_and_pause_update_the_state_synchronously", play_and_pause_update_the_state_synchronously),
         ("a_storm_of_calls_collapses_to_the_last_intent", a_storm_of_calls_collapses_to_the_last_intent),
         ("volume_is_clamped_applied_and_kept_across_sources", volume_is_clamped_applied_and_kept_across_sources),
+        (
+            "the_preferred_audio_device_reaches_the_engine_and_is_kept_across_sources",
+            the_preferred_audio_device_reaches_the_engine_and_is_kept_across_sources,
+        ),
         ("speed_is_clamped_to_the_supported_range", speed_is_clamped_to_the_supported_range),
         (
             "audio_effects_reach_the_engine_clamped_and_only_when_changed",
@@ -1617,6 +1703,14 @@ fn main() {
         (
             "the_player_crossfades_two_sessions_where_the_engine_cannot",
             the_player_crossfades_two_sessions_where_the_engine_cannot,
+        ),
+        (
+            "a_queued_next_item_plays_on_the_preferred_device_and_a_new_device_keeps_it_queued",
+            a_queued_next_item_plays_on_the_preferred_device_and_a_new_device_keeps_it_queued,
+        ),
+        (
+            "a_crossfade_of_the_players_own_plays_both_items_on_the_preferred_device",
+            a_crossfade_of_the_players_own_plays_both_items_on_the_preferred_device,
         ),
         ("open_uri_is_a_one_item_playlist", open_uri_is_a_one_item_playlist),
         (

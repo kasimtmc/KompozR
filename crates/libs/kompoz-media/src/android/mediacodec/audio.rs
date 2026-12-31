@@ -49,6 +49,8 @@ pub struct AudioOut {
     unheard: Mutex<UnheardAudio>,
     /// (stage 21) The item what is pushed is of.
     item: u64,
+    /// (stage 21) The output device the stream plays to (its `AudioDeviceInfo` id; 0: Android's media route).
+    device: i32,
 }
 
 // SAFETY: the stream is driven by its player thread alone; the callback reaches only `shared` (synchronized).
@@ -62,7 +64,7 @@ unsafe extern "C" fn error_callback(_: *mut AAudioStream, user: *mut c_void, _er
 
 impl AudioOut {
     /// A stream of `channels` × `rate` Hz (paused), none if AAudio can't open one.
-    pub fn open(rate: u32, channels: usize) -> Option<AudioOut> {
+    pub fn open(rate: u32, channels: usize, device: i32) -> Option<AudioOut> {
         let shared = Box::new(Shared {
             ring: Mutex::new(Ring { last_end_us: -1, ..Ring::default() }),
             volume: AtomicU32::new(1f32.to_bits()),
@@ -77,6 +79,7 @@ impl AudioOut {
             playing: false,
             unheard: Mutex::new(UnheardAudio::default()),
             item: 0,
+            device,
         };
         out.make_stream().then_some(out)
     }
@@ -115,6 +118,9 @@ impl AudioOut {
             }
             AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_FLOAT);
             AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
+            if self.device > 0 {
+                AAudioStreamBuilder_setDeviceId(builder, self.device);
+            }
             AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_POWER_SAVING);
             AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_MEDIA);
             AAudioStreamBuilder_setContentType(builder, AAUDIO_CONTENT_TYPE_MOVIE);
@@ -129,6 +135,15 @@ impl AudioOut {
             self.stream = stream;
         }
         true
+    }
+
+    /// (stage 21) The stream sent to the device `id` (0: the media route): opened again there (the ring kept).
+    pub fn set_device(&mut self, id: i32) {
+        if id != self.device {
+            self.device = id;
+            self.shared.disconnected.store(true, Ordering::Relaxed);
+            self.reopen_if_disconnected();
+        }
     }
 
     /// Opens the stream again after its device went (the ring kept), playing again if it was.

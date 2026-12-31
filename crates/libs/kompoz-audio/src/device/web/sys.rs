@@ -7,7 +7,7 @@
 mod imports {
     #[link(wasm_import_module = "kompoz")]
     unsafe extern "C" {
-        pub(super) fn web_sound_open(rate: u32, channels: u32, interactive: u32) -> u32;
+        pub(super) fn web_sound_open(rate: u32, channels: u32, interactive: u32, sink: *const u8, length: u32) -> u32;
         pub(super) fn web_sound_queue(sound: u32, samples: *const f32, frames: u32);
         pub(super) fn web_sound_ahead(sound: u32) -> f64;
         pub(super) fn web_sound_time(sound: u32) -> f64;
@@ -16,14 +16,43 @@ mod imports {
         pub(super) fn web_sound_latency(sound: u32) -> f64;
         pub(super) fn web_sound_close(sound: u32);
         pub(super) fn web_sound_target() -> f64;
+        pub(super) fn web_sound_devices() -> i32;
+        pub(super) fn web_sound_devices_generation() -> u32;
+        pub(super) fn web_sound_features() -> u32;
+        pub(super) fn web_sound_select_output() -> u32;
     }
 }
 
-/// An `AudioContext` of `rate` Hz for `channels` channels' frames (`interactive`: the least latency): its handle (0:
-/// none could be made).
-pub(super) fn sound_open(rate: u32, channels: u32, interactive: bool) -> u32 {
-    // SAFETY: numbers.
-    unsafe { imports::web_sound_open(rate, channels, interactive as u32) }
+/// An `AudioContext` of `rate` Hz for `channels` channels' frames (`interactive`: the least latency), on the output
+/// device `sink` (its deviceId; empty: the default): its handle (0: none could be made).
+pub(super) fn sound_open(rate: u32, channels: u32, interactive: bool, sink: &str) -> u32 {
+    // SAFETY: numbers, and the sink's bytes read before the import returns.
+    unsafe { imports::web_sound_open(rate, channels, interactive as u32, sink.as_ptr(), sink.len() as u32) }
+}
+
+/// (stage 21) The page's audio outputs as last read (per device its deviceId, label and default flag, each ended by
+/// a NUL).
+pub(super) fn sound_devices() -> String {
+    // SAFETY: an import of no arguments; what it held taken at once.
+    kompoz_web::take_string(unsafe { imports::web_sound_devices() }).unwrap_or_default()
+}
+
+/// How many times the outputs' list changed.
+pub(super) fn sound_devices_generation() -> u32 {
+    // SAFETY: an import of no arguments.
+    unsafe { imports::web_sound_devices_generation() }
+}
+
+/// What the browser has (audio.js's `soundFeatures` bits).
+pub(super) fn sound_features() -> u32 {
+    // SAFETY: an import of no arguments.
+    unsafe { imports::web_sound_features() }
+}
+
+/// The browser's output picker shown; whether it has one.
+pub(super) fn sound_select_output() -> bool {
+    // SAFETY: an import of no arguments.
+    unsafe { imports::web_sound_select_output() != 0 }
 }
 
 /// `samples` (interleaved, the context's channels) played after what is scheduled.

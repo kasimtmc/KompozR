@@ -1445,12 +1445,13 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 #### kompoz-audio
 
-*KompozR's sound output (Android's AudioTrack in streaming mode, AudioFormat, AudioAttributes: PCM played as it is written, from any thread), a KompozR library with each platform's output: PulseAudio or PipeWire through libpulse (loaded at run time) on Linux, WASAPI on Windows, Core Audio on macOS, AAudio on Android, an AudioContext on the web, a recorder headless*
+*KompozR's sound output (Android's AudioTrack in streaming mode, AudioFormat, AudioAttributes: PCM played as it is written, from any thread; AudioManager's output devices, their changes and Android 14's mixer attributes for hi-res and bit-perfect output), a KompozR library with each platform's output and devices: PulseAudio or PipeWire through libpulse (loaded at run time) on Linux, WASAPI on Windows, Core Audio on macOS, AAudio on Android, an AudioContext on the web, a recorder headless*
 
 - Rust `kompoz::audio` · Kotlin `dev.kompozr.audio`
 - **Karşılığı:** yok, KompozR'ın kendi
-- **`kompoz::prelude` içinde:** şu adlar: `AudioAttributes`, `AudioAttributesBuilder`, `AudioData`, `AudioFormat`, `AudioFormatBuilder`, `AudioTimestamp`, `AudioTrack`, `AudioTrackBuilder`, `AudioTrackError`
+- **`kompoz::prelude` içinde:** şu adlar: `AudioAttributes`, `AudioAttributesBuilder`, `AudioData`, `AudioDeviceCallback`, `AudioDeviceCallbackImpl`, `AudioDeviceInfo`, `AudioFormat`, `AudioFormatBuilder`, `AudioManager`, `AudioMixerAttributes`, `AudioMixerAttributesBuilder`, `AudioOutputFeature`, `AudioTimestamp`, `AudioTrack`, `AudioTrackBuilder`, `AudioTrackError`, `LocalAudioManager`, `remember_audio_output_devices`
 - **Herkese açık alt modülleri:** `device` (`kompoz::audio::device`, Kotlin'de adları paketin adlarıdır)
+- **Android:** Gradle modülü `:kompoz-audio` (`android/`); ad alanı `dev.kompozr.audio`; en düşük SDK 29; derlendiği SDK 36
 - **Web:** JavaScript modülü `src/device/web/audio.js`
 - **Sistem kütüphaneleri:**
   - libpulse (Linux; isteğe bağlı): PulseAudio's client library, the sound server's (PulseAudio, or PipeWire's pulse server): without it, or without a server, no AudioTrack can be made there

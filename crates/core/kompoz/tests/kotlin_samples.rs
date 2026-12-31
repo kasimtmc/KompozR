@@ -83,6 +83,11 @@ mod apk {
     kompoz_file!("../../libs/kompoz-apk/samples/apk.kr");
 }
 
+mod audio {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-audio/samples/audio_devices.kr");
+}
+
 mod audio_player {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-audio-player/samples/audio_player.kr");

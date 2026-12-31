@@ -62,6 +62,7 @@ struct Java {
     set_seek_mode: MethodId,
     frame_rate: MethodId,
     set_volume: MethodId,
+    set_preferred_audio_device: MethodId,
     set_playback: MethodId,
     set_skip_silence: MethodId,
     set_looping: MethodId,
@@ -158,6 +159,7 @@ pub(super) fn load(env: &Env<'_>) -> bool {
             set_seek_mode: m(c"setSeekMode", c"(Z)V")?,
             frame_rate: m(c"frameRate", c"()F")?,
             set_volume: m(c"setVolume", c"(F)V")?,
+            set_preferred_audio_device: m(c"setPreferredAudioDevice", c"(I)V")?,
             set_playback: m(c"setPlayback", c"(FF)V")?,
             set_skip_silence: m(c"setSkipSilence", c"(Z)V")?,
             set_looping: m(c"setLooping", c"(Z)V")?,
@@ -505,6 +507,13 @@ impl PlaybackSession for AndroidSession {
 
     fn set_volume(&self, volume: f32) {
         self.call(|j| j.set_volume, &[volume.into()]);
+    }
+
+    fn set_preferred_audio_device(&self, device: Option<&kompoz_media_engine::AudioDeviceInfo>) -> bool {
+        // (stage 21) Media3's `setPreferredAudioDevice`, the device found by its id
+        let id = device.map_or(0, kompoz_media_engine::AudioDeviceInfo::id);
+        self.call(|j| j.set_preferred_audio_device, &[id.into()]);
+        true
     }
 
     fn set_rate(&self, rate: f32) {

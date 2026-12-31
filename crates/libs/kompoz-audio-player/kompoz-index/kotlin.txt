@@ -42,6 +42,7 @@ item	player	player	Property		ComposeAudioPlayerLiveState		Ref	AudioPlayer	REACHA
 item	playlist	playlist	Method		AudioPlayer		Ref	Vec<MediaItem>	REACHABLE
 item	position	position	Property		ComposeAudioPlayerLiveState		Ref	i64	REACHABLE
 item	positionMs	position_ms	Method		AudioPlayer		Ref	i64	REACHABLE
+item	preferredAudioDevice	preferred_audio_device	Method		AudioPlayer		Ref	Option<kompoz_media_engine::AudioDeviceInfo>	REACHABLE
 item	previous	previous	Method		AudioPlayer		Ref	()	REACHABLE
 item	rate	rate	Method		AudioPlayer		Ref	f32	REACHABLE
 item	release	release	Method		AudioPlayer		Ref	()	REACHABLE
@@ -59,6 +60,8 @@ item	setOnErrorListener	set_on_error_listener	Method		AudioPlayer		Ref	()	REACHA
 param	listener	listener	Option<Rc<dyn ErrorListener>>	none		0	Fn	1	Option<String>	()		0	0
 item	setOnItemChanged	set_on_item_changed	Method		AudioPlayer		Ref	()	REACHABLE
 param	value	value	Option<Rc<dyn Fn(i32)>>	none		0	Fn	1	i32	()		0	0
+item	setPreferredAudioDevice	set_preferred_audio_device	Method		AudioPlayer		Ref	()	REACHABLE
+param	device	device	Option<kompoz_media_engine::AudioDeviceInfo>	none		0
 item	setRate	set_rate	Method		AudioPlayer		Ref	()	REACHABLE
 param	rate	rate	f32	none		0
 item	setRepeatMode	set_repeat_mode	Method		AudioPlayer		Ref	()	REACHABLE
@@ -105,6 +108,7 @@ package	play
 package	playback
 package	playlist
 package	positionMs
+package	preferredAudioDevice
 package	previous
 package	rate
 package	release
@@ -115,6 +119,7 @@ package	selectTrack
 package	setLoop
 package	setOnErrorListener
 package	setOnItemChanged
+package	setPreferredAudioDevice
 package	setRate
 package	setRepeatMode
 package	setShuffle

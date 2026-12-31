@@ -2307,6 +2307,114 @@ Android emulator `cargo xtask android audio-check --wav <file>` runs that test o
 emulator's sound, written to the file by QEMU's wav driver (`QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<file>` set as the
 emulator starts, without `-noaudio`).
 
+### Output devices and hi-res output
+
+`AudioManager` lists the outputs as Android names them: `getDevices(GET_DEVICES_OUTPUTS)` gives an `AudioDeviceInfo`
+for each — its `id`, `productName`, `type` (`TYPE_BUILTIN_SPEAKER`, `TYPE_WIRED_HEADPHONES`, `TYPE_BLUETOOTH_A2DP`,
+`TYPE_USB_DEVICE`, `TYPE_HDMI` …), `address`, `sampleRates`, `channelCounts` and `encodings` — the system's default
+first (`isDefault`, KompozR's). An `AudioDeviceCallback` registered with `registerAudioDeviceCallback` is told the
+outputs that come and go (headphones plugged in, a Bluetooth speaker, a USB DAC) on the UI thread, first all of them
+as Android does, and KompozR's `onDefaultAudioDeviceChanged` as the default changes; `rememberAudioOutputDevices()` is
+the list as a state, and `LocalAudioManager` the manager a composable reads. `AudioTrack.setPreferredDevice(device)`
+sends a track to an output (`null`: the default, followed as it changes; `getRoutedDevice` says where it plays), and a
+media player's `setPreferredAudioDevice` (Media3's name, on `MediaPlaybackState` and `AudioPlayer`) does the same for
+its sound — a gapless playlist's next item and a crossfade's included, and a device chosen mid-playlist keeps the item
+queued joined to the one playing.
+
+Hi-res playback is Android 14's preferred mixer attributes: `setPreferredMixerAttributes(attributes, device,
+AudioMixerAttributes)` with `USAGE_MEDIA` asks the device to run at a format — its rate and encoding (16, 24, 32-bit
+integers or floats) — and, with `MIXER_BEHAVIOR_BIT_PERFECT`, to play the samples unchanged by any mixer;
+`getSupportedMixerAttributes(device)` lists what it takes. A format with no rate set (KompozR's) means each stream's
+own: every file plays at its rate, unresampled. `supports(AudioOutputFeature)` says, per platform, what an app can
+offer (`DeviceList`, `DeviceSelection`, `DeviceChanges`, `NativeSampleRate`, `HighBitDepth`, `ExclusiveMode`,
+`BitPerfect`, `OutputPicker`): a settings page shows a "bit-perfect" switch only where it means something.
+
+<!-- example: kr/platform/audio_devices.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.*
+
+// The USB DAC among the outputs, if one is plugged in.
+fun usbDac(manager: AudioManager): AudioDeviceInfo? =
+    manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
+        it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+    }
+
+// A track sent to the DAC, bit-perfect at each stream's own rate where the platform can (else mixed): whether it is.
+fun playOnDac(manager: AudioManager, track: AudioTrack): Boolean {
+    val dac = usbDac(manager) ?: return false
+    track.setPreferredDevice(dac)
+    if (!manager.supports(AudioOutputFeature.BitPerfect)) return false
+    // (no rate set: the stream's own, each file's)
+    val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_24BIT_PACKED).build()
+    val mixer = AudioMixerAttributes.Builder(format)
+        .setMixerBehavior(AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT)
+        .build()
+    val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+    return manager.setPreferredMixerAttributes(media, dac, mixer)
+}
+```
+
+<!-- example: rs/platform/audio_devices.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The USB DAC among the outputs, if one is plugged in.
+pub fn usb_dac(manager: &AudioManager) -> Option<AudioDeviceInfo> {
+    manager
+        .get_devices(AudioManager::GET_DEVICES_OUTPUTS)
+        .into_iter()
+        .find(|d| d.r#type() == AudioDeviceInfo::TYPE_USB_DEVICE || d.r#type() == AudioDeviceInfo::TYPE_USB_HEADSET)
+}
+
+// A track sent to the DAC, bit-perfect at each stream's own rate where the platform can (else mixed): whether it is.
+pub fn play_on_dac(manager: &AudioManager, track: &AudioTrack) -> bool {
+    let Some(dac) = usb_dac(manager) else { return false };
+    track.set_preferred_device(Some(dac.clone()));
+    if !manager.supports(AudioOutputFeature::BitPerfect) {
+        return false;
+    }
+    // (no rate set: the stream's own, each file's)
+    let format = AudioFormatBuilder().set_encoding(AudioFormat::ENCODING_PCM_24BIT_PACKED).build();
+    let mixer = AudioMixerAttributesBuilder(format)
+        .set_mixer_behavior(AudioMixerAttributes::MIXER_BEHAVIOR_BIT_PERFECT)
+        .build();
+    let media = AudioAttributesBuilder().set_usage(AudioAttributes::USAGE_MEDIA).build();
+    manager.set_preferred_mixer_attributes(media, dac, mixer)
+}
+```
+
+On each platform:
+
+- **Linux** (PulseAudio, PipeWire's pulse server): the sinks, their changes (the server's subscription) and the
+  default; a track or a player sent to a sink by name (GStreamer's `pulsesink`, moved as the device changes). On
+  PipeWire a stream asks for its own rate (`node.rate`): the graph runs at the file's rate where
+  `default.clock.allowed-rates` has it (`NativeSampleRate`). PulseAudio and PipeWire's pulse server mix in floats:
+  no exclusive or bit-perfect stream there.
+- **Windows** (WASAPI): the active render endpoints, their notifications (`IMMNotificationClient`) and the default;
+  a track sent to an endpoint by its id. The exclusive mode (`ExclusiveMode`, `BitPerfect`) opens the endpoint at the
+  stream's rate and bit depth (16, 24 or 32-bit integers, the first it takes), Windows' mixer and volume out of the
+  way: a 16 or 24-bit file's samples reach the DAC unchanged. Windows' Media Foundation player can't choose a device
+  (its sound stays on the default: `isAudioDeviceRouted` false); KompozR's own engine, which plays what Media
+  Foundation doesn't, can.
+- **macOS** (Core Audio): the output devices (their UIDs), the device list's and the default's listeners; a track
+  sent to a device by a HAL output unit, AVPlayer's sound by `audioOutputDeviceUniqueID`. A device rate asked for is
+  set as the device's nominal rate while the track plays (the former one given back); the exclusive mode takes the
+  device in hog mode and sets its physical format to the stream's integers: bit-perfect at the device's own volume.
+- **Android**: AudioManager's own devices and callback (the `:kompoz-audio` Gradle module); AAudio's stream on the
+  device chosen (`setDeviceId`), in the stream's encoding (24 and 32-bit from Android 12), exclusive (MMAP) where the
+  device has it; `setPreferredMixerAttributes` (Android 14) for the mixer at the file's rate and bit-perfect playback
+  to a USB DAC; ExoPlayer's `setPreferredAudioDevice`.
+- **Web**: `enumerateDevices`' audio outputs and their `devicechange`; a track's or a media element's sound sent to
+  one by `setSinkId` where the browser has it (Chromium-based browsers; Firefox for media elements); `selectAudioOutput`,
+  the browser's own picker (`AudioManager.selectAudioOutput`, KompozR's: Firefox), which also gives the devices their
+  names. The page's context runs at the browser's rate: no hi-res or bit-perfect output.
+
+The devices' tests: `crates/libs/kompoz-audio/tests/audio_devices.rs` on a sound server of the test's own (a private
+PipeWire with null sinks: `KOMPOZ_PRIVATE_PULSE=1`; never the user's default or rates), the unit tests with
+`FakeAudioDevices`.
+
 ## QR codes and the camera
 
 `kompoz-qr` draws QR codes as alexzhirkevich's qrose does (Compose has none of its own): `rememberQrCodePainter(data) { … }` is a `Painter` of the code, its options built as qrose builds them — `shapes { }` (the dark and light pixels, the eyes' balls and frames, the code's own outline), `colors { }` (solid, built, random and image brushes), `logo { }` (a painter in the middle, its padding cleared or left out), `background { }`, the error correction level (`Auto` raises it for a logo) and four eyes. KompozR adds a quiet zone around it (`quietZone`, 4 modules by default, as the standard asks) so that any scanner reads it on any background.

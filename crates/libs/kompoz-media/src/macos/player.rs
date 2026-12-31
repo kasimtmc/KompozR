@@ -1533,6 +1533,20 @@ impl PlaybackSession for AvSession {
         });
     }
 
+    fn set_preferred_audio_device(&self, device: Option<&kompoz_audio::AudioDeviceInfo>) -> bool {
+        // (stage 21) AVPlayer's `audioOutputDeviceUniqueID`: a Core Audio device's UID (none: the default, followed)
+        let uid = device.map(kompoz_audio::AudioDeviceInfo::output_address);
+        self.shared.on_queue(move |s, core| {
+            if let Some(player) = s.player(core) {
+                let uid = uid.as_deref().map(NSString::from_str);
+                let uid: *const NSString = uid.as_deref().map_or(std::ptr::null(), |u| u as *const NSString);
+                // SAFETY: AVPlayer's `setAudioOutputDeviceUniqueID:` (an NSString, or nil), copied by the player.
+                let _: () = unsafe { msg_send![player, setAudioOutputDeviceUniqueID: uid] };
+            }
+        });
+        true
+    }
+
     fn set_rate(&self, rate: f32) {
         self.shared.on_queue(move |s, core| s.set_rate(core, rate));
     }

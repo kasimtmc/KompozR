@@ -891,6 +891,109 @@ mod linux {
         assert!(failures.is_empty(), "{failures:#?}");
     }
 
+    /// `pactl` on the test's own sound server; its output.
+    fn pactl(args: &[&str]) -> String {
+        let out = std::process::Command::new("pactl").args(args).output().expect("pactl");
+        assert!(out.status.success(), "pactl {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    /// The sink the test's one playing stream plays to.
+    fn sink_of_stream() -> Option<String> {
+        let inputs = pactl(&["list", "short", "sink-inputs"]);
+        let index = inputs.lines().next()?.split_whitespace().nth(1)?.to_string();
+        pactl(&["list", "short", "sinks"])
+            .lines()
+            .find(|l| l.split_whitespace().next() == Some(index.as_str()))
+            .and_then(|l| l.split_whitespace().nth(1).map(str::to_string))
+    }
+
+    /// (stage 21) A gapless playlist on the output device chosen: GStreamer's own pulsesink (no sink given) plays the
+    /// first item and the next ones playbin3 goes on into on the device preferred, and a device chosen mid-playlist
+    /// moves the stream, the next item still joined. Only against a sound server of the test's own
+    /// (`KOMPOZ_PRIVATE_PULSE=1`: a private PipeWire and its pulse server, whose null sinks the test makes and takes
+    /// away) — never the desktop's.
+    pub fn a_gapless_playlist_plays_on_the_chosen_device(dir: &Path) {
+        if std::env::var_os("KOMPOZ_PRIVATE_PULSE").is_none_or(|v| v != "1") {
+            println!("  (no sound server of the test's own (KOMPOZ_PRIVATE_PULSE=1): left out)");
+            return;
+        }
+        kompoz_audio::set_audio_devices_backend(kompoz_audio::device::platform_audio_devices());
+        let module = |name: &str| {
+            pactl(&[
+                "load-module",
+                "module-null-sink",
+                &format!("sink_name={name}"),
+                &format!("sink_properties=device.description={name}"),
+            ])
+        };
+        let modules = [module("kompoz_gapless_a"), module("kompoz_gapless_b")];
+        pactl(&["set-default-sink", "kompoz_gapless_a"]);
+        let devices = kompoz_audio::AudioManager::default();
+        let find = |address: &str| {
+            let start = Instant::now();
+            loop {
+                let list = devices.get_devices(kompoz_audio::AudioManager::GET_DEVICES_OUTPUTS);
+                if let Some(d) = list.into_iter().find(|d| d.address() == address) {
+                    return d;
+                }
+                assert!(start.elapsed() < Duration::from_secs(5), "{address} listed");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        let (a, b) = (find("kompoz_gapless_a"), find("kompoz_gapless_b"));
+        // (three items of 1.2 s of a quiet tone, 44.1 kHz WAV)
+        let parts: Vec<PathBuf> = (0..3)
+            .map(|i| {
+                let path = dir.join(format!("routed-{i}.wav"));
+                let samples: Vec<i16> =
+                    (0..52_920).map(|n| ((n as f32 * (0.02 + i as f32 * 0.01)).sin() * 300.0) as i16).collect();
+                let data = (samples.len() * 2) as u32;
+                let mut bytes = Vec::new();
+                bytes.extend_from_slice(b"RIFF");
+                bytes.extend_from_slice(&(36 + data).to_le_bytes());
+                bytes.extend_from_slice(b"WAVEfmt ");
+                for v in [16u32, 1 | (1 << 16), 44_100, 88_200, 2 | (16 << 16)] {
+                    bytes.extend_from_slice(&v.to_le_bytes());
+                }
+                bytes.extend_from_slice(b"data");
+                bytes.extend_from_slice(&data.to_le_bytes());
+                samples.iter().for_each(|s| bytes.extend_from_slice(&s.to_le_bytes()));
+                std::fs::write(&path, bytes).unwrap();
+                path
+            })
+            .collect();
+        let t = common::Player::new(Rc::new(GstEngine::new(true, None)) as Rc<dyn PlaybackEngine>);
+        let p = &t.player;
+        let changed = Rc::new(Cell::new(0));
+        let c = changed.clone();
+        p.set_on_item_changed(Some(Rc::new(move |_| c.set(c.get() + 1))));
+        let ended = Rc::new(Cell::new(false));
+        let e = ended.clone();
+        p.set_on_playback_ended(Some(Rc::new(move || e.set(true))));
+        p.set_preferred_audio_device(Some(b.clone()));
+        let items = parts.iter().map(|f| MediaItem::new(f.display().to_string())).collect::<Vec<_>>();
+        kompoz_runtime::named_args!(p.set_playlist(items, start_index = 0, initializeplayer_state = PLAY));
+        let on = |sink: &str| sink_of_stream().as_deref() == Some(sink);
+        assert!(t.until(Duration::from_secs(10), |p| p.is_playing() && on("kompoz_gapless_b")), "the first item on b");
+        assert!(p.is_audio_device_routed());
+        assert!(t.until(Duration::from_secs(10), |_| changed.get() >= 1), "the second item");
+        assert!(on("kompoz_gapless_b"), "the item joined plays on the device chosen: {:?}", sink_of_stream());
+        // (another device chosen while the second plays: the stream moves, the third still joins it)
+        p.set_preferred_audio_device(Some(a.clone()));
+        assert!(t.until(Duration::from_secs(5), |_| on("kompoz_gapless_a")), "moved to a: {:?}", sink_of_stream());
+        assert!(t.until(Duration::from_secs(10), |_| changed.get() >= 2), "the third item");
+        assert!(on("kompoz_gapless_a"), "the third item on a: {:?}", sink_of_stream());
+        assert!(t.until(Duration::from_secs(10), |p| ended.get() || p.error().is_some()), "the end");
+        assert_eq!(p.error(), None);
+        assert_eq!(changed.get(), 2, "both joins told");
+        p.dispose();
+        t.wait(Duration::from_millis(200));
+        for m in modules {
+            pactl(&["unload-module", &m]);
+        }
+    }
+
     /// (stage 18) KompozR's decoders' frames are shown in their own colours where GStreamer has no name for them
     /// (its colorimetry: unknown): YCgCo, ICtCp, SMPTE ST 2085, the chromaticity-derived matrices, SMPTE 240M with
     /// film primaries and BT.1361's curve — their colours carried beside the buffers in KompozR's meta. A lossless
@@ -1185,6 +1288,13 @@ fn main() {
                 Box::new({
                     let dir = dir.clone();
                     move || linux::a_gapless_playlist_plays_back_to_back(&dir)
+                }),
+            ),
+            (
+                "a_gapless_playlist_plays_on_the_chosen_device",
+                Box::new({
+                    let dir = dir.clone();
+                    move || linux::a_gapless_playlist_plays_on_the_chosen_device(&dir)
                 }),
             ),
             (

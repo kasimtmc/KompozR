@@ -273,6 +273,17 @@ impl AudioPlayer {
         self.playback.set_volume(volume);
     }
 
+    /// (stage 21) Sends the sound to `device` (none: the system's default, followed as it changes), Media3's
+    /// `setPreferredAudioDevice`; the devices are kompoz-audio's `AudioManager.getDevices`.
+    pub fn set_preferred_audio_device(&self, device: Option<kompoz_media_engine::AudioDeviceInfo>) {
+        self.playback.set_preferred_audio_device(device);
+    }
+
+    /// The output device preferred, if one is.
+    pub fn preferred_audio_device(&self) -> Option<kompoz_media_engine::AudioDeviceInfo> {
+        self.playback.preferred_audio_device()
+    }
+
     /// Sets the playback rate, clamped to `0.25..=2`.
     pub fn set_rate(&self, rate: f32) {
         self.playback.set_playback_speed(rate);

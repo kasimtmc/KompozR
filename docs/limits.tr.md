@@ -1565,6 +1565,37 @@ bulunur — yerelde API 36 öykünücüsünde denendi; sürekli tümleştirmenin
 - Web'de `WRITE_BLOCKING` bekleyemez (sayfanın tek iş parçacığı vardır): `WRITE_NON_BLOCKING` gibi sığanı alır.
   Tarayıcı bir `AudioContext`'i ancak kullanıcı sayfaya dokunduktan sonra başlatabilir.
 - Ses düzeyi (`setVolume`) örneklere uygulanır; sistemin akış ses düzeyi kullanıcınındır.
+- (aşama 21) Çıkış aygıtları: özel bir PipeWire'da (boş sink'ler, sınamanın kendi sunucusu: listelendi, eklenen,
+  kaldırılan ve varsayılan yapılan bir sink duyuldu, bir iz seçilen sink'e taşındı, grafik 96 kHz'lik bir akışın
+  hızına geçti), Windows'un listesi Wine altında (uç noktaları aynı özel sunucu üzerinden) ve `FakeAudioDevices` ile
+  sınandı; macOS'un, Android'in ve web'in aygıt kodu derlendi, henüz gerçek bir aygıtta çalıştırılmadı; gerçek bir USB
+  DAC'ta henüz yüksek çözünürlüklü ya da bit-perfect çıkış duyulmadı.
+- Her özellik nerede (`AudioManager.supports`): liste, aygıt seçimi ve değişiklikler bir ses sunucusunun ya da
+  tarayıcının sunduğu her yerde (Linux'ta libpulse ve bir sunucu, web'de `mediaDevices` gerekir); aygıt hızının akışın
+  hızını izlemesi PipeWire'da (`default.clock.allowed-rates` içinde), Windows'ta (özel kip), macOS'ta (nominal hız) ve
+  Android 14'te (karıştırıcı özellikleri); bit-perfect yalnızca Windows'ta (özel kip), macOS'ta (hog kipi ve tamsayı
+  fiziksel biçim) ve Android 14'te bit-perfect bir karıştırıcı özelliği listeleyen bir aygıta (USB). PulseAudio ve
+  PipeWire'ın pulse sunucusu her zaman kayan noktalı karıştırır: Linux'ta özel ya da bit-perfect akış yoktur
+  (PipeWire'ın kendi özel düğümlerine libpulse üzerinden ulaşılmaz).
+- Bit-perfect, ses düzeyi 1'de ve hiçbir etki olmadan akışın kendi örnekleri demektir: 16 ya da 24 bitlik bir
+  dosyanın örnekleri KompozR'ın kayan noktalı işlemesinden tam geçer; 32 bitlik tamsayı dosyalar en alt 8 bitlerini
+  yitirir. Bir izin ses düzeyi, bir oynatıcının ekolayzırı, ses yüksekliği ya da 1'den başka hızı örnekleri değiştirir.
+- Windows: özel bir akış uç noktayı tutar (başka bir uygulamanın sesi bekler; uç noktayı başka bir uygulama tutuyorsa
+  akış paylaşımlı olana döner); Media Foundation'ın oynatıcısı aygıt seçemez (`isAudioDeviceRouted` false: sesi
+  varsayılanda kalır; Media Foundation'ın çalmadıklarını çalan KompozR'ın kendi motoru seçebilir).
+- macOS: ayarlanan nominal hız iz çalarken aygıtı her uygulama için değiştirir (iz kapanınca geri verilir); hog kipi
+  bu arada başka uygulamaların sesini aygıttan uzak tutar.
+- Android: varsayılan medya yoludur (`getAudioDevicesForAttributes`, Android 13; öncesinde Android'in yönlendirme
+  sırası tahmin edilir: Bluetooth, USB, kablolu, HDMI, hoparlör); karıştırıcı özellikleri Android 14 ister (öncesinde
+  `supports` false), akışa bırakılan bir hız her iz açılırken ayarlanır. Uygulamanın Gradle projesi `:kompoz-audio`'yu
+  içerir (`cargo xtask new --android`'in yazdığı).
+- Web: bir AudioContext'te `setSinkId` Chromium'undur (Chrome, Edge 110 ve sonrası), bir medya öğesinde Chromium'un ve
+  Firefox'un (116 ve sonrası); Safari'de ikisi de yoktur (ses varsayılanda kalır). Aygıt adları sayfa onları görebilene
+  dek boştur (bir mikrofon izni ya da Firefox'un seçicisi `selectAudioOutput`: `OutputPicker`). Aygıtın türü adından
+  tahmin edilir. Yüksek çözünürlüklü, özel ya da bit-perfect çıkış yoktur.
+- Aygıt türleri Android'inkilerdir; bir masaüstü daha az tür adlandırır (sistemin mikrofonu olduğunu söylemediği bir
+  USB kulaklık `TYPE_USB_DEVICE`'tır, bir DisplayPort çıkışı `TYPE_HDMI`'dır). Giriş aygıtları listelenmez
+  (`GET_DEVICES_INPUTS` hiçbir şey vermez).
 
 ## QR kodları ve kamera
 

@@ -796,6 +796,9 @@ struct Shared {
     /// watched as the audio enters the queue (ahead of what is heard by as much as it holds), the effects run as it
     /// leaves the stretcher (so a change is heard at once).
     audio_bin: Ptr,
+    /// (stage 21) The audio sink whose `device` sends the sound to a chosen one (owned; null: autoaudiosink's
+    /// choice, which can't be moved).
+    audio_output: Ptr,
     /// The elements around the time stretcher (the queue, the output converter) and the stretcher when it is in
     /// (owned elements of the bin).
     tempo: Mutex<(usize, usize, usize)>,
@@ -1063,7 +1066,22 @@ fn open_session(
             (f.g_object_set)(pipeline, c"audio-filter".as_ptr(), audio_bin, std::ptr::null::<c_char>());
             tempo_parts = (queue as usize, tempo as usize, output as usize);
         }
-        if let Some(name) = audio_sink.and_then(|s| CString::new(s).ok()) {
+        // (stage 21) where the desktop's sound server lists its sinks (kompoz-audio's devices), its own sink made
+        // here — `pulsesink`, autoaudiosink's choice there —, so that a device chosen later moves its stream (its
+        // `device`); elsewhere autoaudiosink's
+        let pulsesink = (f.gst_element_factory_find)(c"pulsesink".as_ptr());
+        if !pulsesink.is_null() {
+            (f.gst_object_unref)(pulsesink);
+        }
+        let own_sink = audio_sink.is_none()
+            && !pulsesink.is_null()
+            && kompoz_audio::AudioManager::default().supports(kompoz_audio::AudioOutputFeature::DeviceSelection)
+            && !kompoz_audio::AudioManager::default()
+                .get_devices(kompoz_audio::AudioManager::GET_DEVICES_OUTPUTS)
+                .is_empty();
+        let sink_name = audio_sink.map(str::to_string).or_else(|| own_sink.then(|| "pulsesink".to_string()));
+        let mut audio_output: Ptr = std::ptr::null_mut();
+        if let Some(name) = sink_name.and_then(|s| CString::new(s).ok()) {
             // (stage 21: a pipeline's description — `a ! b` — is a bin of its own, as gst-launch's)
             let sink = if name.to_bytes().contains(&b'!') {
                 parse_bin(f, &name)
@@ -1073,6 +1091,9 @@ fn open_session(
             if !sink.is_null() {
                 if has_property(f, sink, c"sync") {
                     (f.g_object_set)(sink, c"sync".as_ptr(), 1 as c_int, std::ptr::null::<c_char>());
+                }
+                if has_property(f, sink, c"device") {
+                    audio_output = (f.gst_object_ref)(sink);
                 }
                 (f.g_object_set)(pipeline, c"audio-sink".as_ptr(), sink, std::ptr::null::<c_char>());
             }
@@ -1090,6 +1111,7 @@ fn open_session(
             native_frames: AtomicI64::new(0),
             native_crop: Mutex::new(NativeCrop::default()),
             audio_bin: if tempo_parts.0 == 0 { std::ptr::null_mut() } else { audio_bin },
+            audio_output,
             tempo: Mutex::new(tempo_parts),
             effects: effects.clone(),
             effects_processor: Mutex::new(effects.processor()),
