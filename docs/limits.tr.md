@@ -2140,8 +2140,8 @@ Android telefon).
   çöp kutusuna, başka bir diskteki o diskinkine gider (`.Trash` yapışkan bir klasörse ve bağlantı değilse
   `$topdir/.Trash/$uid`, yoksa 0700 kipiyle yapılan `$topdir/.Trash-$uid`); ikisinin de yapılamadığı bir diskin çöp
   kutusu yoktur (`TrashError.NoTrash`), bu arada ayrılmış disklerin çöp kutuları da listelenmez. Korumalı alandaki bir
-  uygulama (Flatpak, Snap) Çöp Kutusu portalından geçirilmez: alanın içinden izinlerinin eriştiği ev çöp kutusuna
-  ulaşır, ya da hiçbirine.
+  uygulama (Flatpak, Snap) Çöp Kutusu portalından geçirilmez: bir Flatpak'in içinde ev çöp kutusu korumalı alanın
+  kendisininkidir (`$XDG_DATA_HOME/Trash`, `~/.var/app/<kimlik>/data/Trash`), masaüstü onu göstermez.
 - Linux klasörlerin boyutlarını `directorysizes`'ta tutar (bir klasör çöpe atıldığında ve çöp kutusu listelendiğinde
   yazılır); başka bir uygulamanın bu önbellek olmadan çöpe attığı bir klasörün boyutu ilk listelenişinde sayılır.
 - Windows: Geri Dönüşüm Kutusu'na sığmayan (ya da kutusu olmayan bir diskteki) bir dosya için kabuk temelli silinsin
@@ -2166,10 +2166,11 @@ Android telefon).
   Gezgin'inin, macOS'un Finder'ının ve Android'in Dosyalar'ının başka bir uygulamanın sunabileceği bir adı yoktur).
   Adı ilk alan uygulama sunar; `replaceExisting` onu yalnızca izin veren bir yöneticiden alır (KDE'nin Dolphin'i ve
   GNOME'un Nautilus'u çalışırken onu tutar). Bir Flatpak adı dışa açamaz (uygulama kimliğinin dışında), bu yüzden
-  korumalı alandaki bir uygulama onu çalışırken sunar, onun için başlatılmaz. Veri yolunun hizmet dosyası
-  uygulamanın paketlerinden gelir (manifest standardında `linux.dbus_services`; onu paketlere yazmak kompoz aracının
-  işidir, henüz yapılmadı). `ShowItems` çağıranın başlatma kimliğini `activationToken` olarak verir; pencereyi onunla
-  öne getirmek uygulamanındır.
+  korumalı alandaki bir uygulama onu çalışırken sunar (kompoz aracının Flatpak'i `--own-name=org.freedesktop.FileManager1`
+  ister), onun için başlatılmaz; bir AppImage'ın hizmet dosyası yoktur (veri yolunun başlatacağı sabit bir yol yok).
+  Veri yolunun hizmet dosyası uygulamanın paketlerinden gelir (manifest standardında `linux.dbus_services`:
+  `kompoz package linux` onu .deb'e, .rpm'e, AUR paketine ve .tar.gz'ye yazar). `ShowItems` çağıranın başlatma
+  kimliğini `activationToken` olarak verir; pencereyi onunla öne getirmek uygulamanındır.
 - Uçbirim: Linux yalnızca masaüstlerinin seçimlerini tuttuğu yerlere bakar (xdg-terminal-exec, `$TERMINAL`, KDE'nin
   `kdeglobals`'ı, GNOME'un, Cinnamon'ın ve MATE'in `gsettings` ile GSettings'i, COSMIC'in `system_actions`'ı, Xfce'nin
   `helpers.rc`'si, `x-terminal-emulator`), ayarı bir şey söylemiyorsa her masaüstünün kendi uçbirimi; bunların hiçbiri
@@ -2286,10 +2287,18 @@ Android telefon).
   Yardımcı temiz bir ortam alır (pkexec'in: `DISPLAY` yok, kullanıcının `HOME`'u yok) ve root olarak çalışır:
   argümanlarıyla yaptığını güvenli kılmak uygulamanındır. 126 (izin yok ya da pencere kapatıldı) ve 127 (kimlik
   doğrulama aracısı yok) çıkış kodları pkexec'inki olarak okunur; bu yüzden bir yardımcı onlarla çıkmamalıdır. polkit
-  ilkesini ve yardımcıyı uygulamanın paketleri kurar: ilkeyi manifest standardı ve `App::polkit_policy` yapar, ama onu
-  paketlere yazmak kompoz aracınındır ve henüz yapılmadı. Etkileşimli bir denetim kullanıcıyı en çok 30 dakika bekler.
-  Testlerin kendi pkexec'ine ve polkit'ine karşı denendi (testin bir betiği ve bir D-Bus'ı), hiç sistemin polkit'ine
-  karşı değil; hiçbir masaüstünün aracısı gösterilmedi.
+  ilkesini ve yardımcıyı uygulamanın paketleri kurar (`kompoz package linux`: .deb'in ve .rpm'in
+  `/usr/libexec/<kimlik>/` klasörü, AUR paketinin `/usr/lib/<kimlik>/` klasörü, .tar.gz'nin `libexec/<kimlik>/`
+  klasörü ve `/usr/local` için yapılan, kullanıcısının `/usr/share/polkit-1/actions` içine kopyaladığı ilkesi);
+  Flatpak'te ve AppImage'da yoktur (polkit bir AppImage'ın içinden ilke okumaz). Etkileşimli bir denetim kullanıcıyı
+  en çok 30 dakika bekler. Testlerin kendi pkexec'ine ve polkit'ine karşı denendi (testin bir betiği ve bir D-Bus'ı),
+  hiç sistemin polkit'ine karşı değil; hiçbir masaüstünün aracısı gösterilmedi, hiçbir paketin yardımcısı sistemin
+  pkexec'iyle çalıştırılmadı (dosyaları paketlerde denetlenir).
+- Bir Flatpak'te son dosyalar, küçük resimler ve ev çöp kutusu korumalı alanın kendisinindir: kütüphaneler
+  `$XDG_DATA_HOME` ve `$XDG_CACHE_HOME` değerlerini okur, bir Flatpak onları `~/.var/app/<kimlik>` içine yöneltir; bu
+  yüzden masaüstünün listesi, önbelleği ve çöp kutusu görülmez ve değişmez (kompoz aracının Flatpak'inin hiçbir izni
+  bunu değiştirmez); KDE'nin simge teması (`kdeglobals`) da korumalı alanın kendi yapılandırmasından okunur (GNOME'unki
+  ayarlar portalından gelir).
 - Kısayollar: başlatıcının sabitlemeyi desteklediği Android'de (`isRequestPinShortcutSupported`); başlatıcı kendi
   onayını gösterir ve çağrı kullanıcı ekleyince değil, sorulunca döner. Kaldırılan bir kısayol devre dışı bırakılır,
   ana ekrandan alınmaz (Android bunu yalnızca kullanıcıya bırakır). Simgesi verilen PNG'dir (bütünüyle çözülür: küçük

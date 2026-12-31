@@ -5,6 +5,28 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The kompoz tool packages privileged helpers, D-Bus services and the queries' intents (stage 21, rel07-toolpin)
+
+- The kompoz tool (pinned at its `rel07-tool` branch) now writes `linux.privileged_helpers` and
+  `linux.dbus_services` into its Linux packages: the helpers and one polkit policy in the .deb and .rpm
+  (`/usr/libexec/<id>/`), the AUR package (`/usr/lib/<id>/`, Arch having no libexec) and the .tar.gz (`libexec/<id>/`,
+  its policy made for `/usr/local`); the D-Bus service files in the same four, the Flatpak's of its own id's names
+  (others owned with `--own-name`); none of either in the AppImage, and no helper in the Flatpak (said as they are
+  made). Its `kompoz new --android` settings template has the showcase's `<queries>` block with `intents` and
+  `providers`, and `package android --check` compares them too. Its Flatpak also asks for the sound server (`audio`,
+  `media`, `mpv`), UDisks2 and `/run/media`, `/media` (`storage-volumes`) and the file manager's name
+  (`file-manager-service`).
+- kompoz-privileged's `helper_path` finds the program's prefix from `<prefix>/bin/<program>` and from the tool's
+  `<prefix>/lib/<package>/<program>` (the program a link's target there), and the helper at
+  `<prefix>/libexec/<id>/<name>` or, where only it is there, `<prefix>/lib/<id>/<name>`. kompoz-api-index's
+  `App::polkit_policy_in(dir)` makes the policy for helpers in a folder of a distribution's own
+  (`App::polkit_policy(prefix)` is it with `<prefix>/libexec/<id>`).
+- Docs: the manifest reference, the guide's parts 10 and 13 and the limits say what each package gets and what is
+  refused; the limits say that in a Flatpak the recent files, thumbnails and home trash are the sandbox's own and KDE's
+  icon theme is read from the sandbox's configuration.
+- Tests: `helper_path` at both prefixes and both folders, the policy at Arch's folder; the tool's own (package
+  contents in temporary folders).
+
 ### A zip's MS-DOS times are local times (stage 21, s21-zipdostime)
 
 - kompoz-archive's zip reader read an entry's MS-DOS date and time as UTC; APPNOTE keeps it in local time, so a zip

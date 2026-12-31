@@ -5700,9 +5700,11 @@ gibi `uris` ve yerel olanları `paths()`, bir de çağıranın `activationToken`
 almasını sağlayan). Adı yalnızca bir uygulama sunar: başka bir dosya yöneticisi onu tutuyorsa hizmet nedenini günlüğe
 yazar ve bir şey sunmaz (`replaceExisting = true`, o yönetici izin veriyorsa adı alır);
 `serveFileManager(replaceExisting, onRequest)` aynısıdır, oluşturulabilir işlev olmadan (istekler hizmetin kendi iş
-parçacığında). Uygulama çalışmıyorken veri yolunun onu başlatması için paketlerinin bir hizmet dosyası taşıması gerekir
-([manifestte](../../reference/tr/manifest.md#veri-yolunun-başlatması-linux) `linux.dbus_services`; kompoz aracı onu
-henüz paketlere yazmıyor, bkz. sınırlar). Yalnızca Linux:
+parçacığında). Uygulama çalışmıyorken veri yolunun onu başlatması için paketleri bir hizmet dosyası taşır:
+`org.freedesktop.FileManager1` adını `linux.dbus_services` içinde adlandırın
+([manifest](../../reference/tr/manifest.md#veri-yolunun-başlatması-linux)), `kompoz package linux` onu .deb'e, .rpm'e,
+AUR paketine ve .tar.gz'ye yazar. Bir Flatpak çalışırken adı sunar (aracınki bunu ister) ama onun için başlatılmaz,
+bir AppImage'ın hizmet dosyası yoktur (bkz. sınırlar). Yalnızca Linux:
 `isFileManagerServiceAvailable()` başka yerde false'tur (Windows'ta, macOS'ta ve Android'de sunulacak böyle bir ad
 yoktur).
 
@@ -6263,17 +6265,18 @@ aramaları yaptığını söyler: adı verilen simgeler Linux'ta, bir türün si
 
 `kompoz-privileged` (`privileged` özelliği) uygulamanın bir yardımcısını root olarak çalıştırır; kullanıcıya önce
 masaüstünün kendi istemi (polkit) sorar: `runPrivilegedHelper(name, args, input)` uygulamanın paketinin kurduğu
-yardımcıyı (`helperPath(name)`: `<önek>/libexec/<uygulama kimliği>/<ad>`) çalıştırır ve `HelperOutput` değerini
+yardımcıyı (`helperPath(name)`: `<önek>/libexec/<uygulama kimliği>/<ad>`, Arch'ta `<önek>/lib/<uygulama kimliği>/<ad>`) çalıştırır ve `HelperOutput` değerini
 (`exitCode`, `stdout`, `stderr`) verir; `runPrivileged(program, args, input)` aynısını mutlak bir yol için yapar.
 `checkPrivilegedAuthorization(actionId, interactive)` bir şey çalıştırmadan kullanıcının buna izni olup olmadığını
 polkit'e sorar (bir `Authorization`: `Authorized`, `AuthenticationRequired`, `NotAuthorized`). Kullanıcının hayır
 demesi `PrivilegedError.NotAuthorized`, istem aracısının olmaması `NoAgent`'tır. Her yardımcı
 [manifestte](../../reference/tr/manifest.md#ayrıcalıklı-yardımcılar-linux) bildirilir (`linux.privileged_helpers`:
-`name`, istemin gösterdiği `message`, kimin çalıştırabileceği) ve paketlerinin ondan yapılan polkit ilkesini
-ve yardımcıyı taşıması gerekir (`helperActionId(name)` onun eylemidir; kompoz aracı bunları henüz paketlere yazmıyor,
-bkz. sınırlar). Yardımcı küçük tek bir iş yapmalı ve argümanlarını denetlemelidir: root
+`name`, istemin gösterdiği `message`, kimin çalıştırabileceği) ve paketleri ondan yapılan polkit ilkesini
+ve yardımcıyı taşır (`helperActionId(name)` onun eylemidir): `kompoz package linux` ikisini de .deb'e, .rpm'e, AUR
+paketine ve .tar.gz'ye koyar; yardımcı uygulamanın paketinin o adlı programıdır (ya da `Cargo.toml`'un yanındaki o
+adlı dosya); Flatpak'te ve AppImage'da yoktur (bkz. sınırlar). Yardımcı küçük tek bir iş yapmalı ve argümanlarını denetlemelidir: root
 olarak çalışır. Yalnızca Linux'ta ve bir kum havuzunun (Flatpak, Snap) dışında: `isPrivilegedAvailable(feature)`
-orada ve başka yerlerde false'tur.
+orada ve başka yerlerde false'tur (yardımcı taşımayan bir AppImage'da `runPrivilegedHelper` `NotFound` verir).
 
 `kompoz-shortcuts` (`shortcuts` özelliği) uygulamanın bir yerine (derin bağlantısına) giden bir kısayolu kullanıcının
 uygulamaları başlattığı yere sabitler: `requestPinShortcut(ShortcutInfo(id, shortLabel, link))` (ve `longLabel`'ı,

@@ -2028,7 +2028,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   to the home trash, one of another disk to that disk's (`$topdir/.Trash/$uid` when `.Trash` is a sticky folder and
   not a link, else `$topdir/.Trash-$uid`, made with mode 0700); a disk where neither can be made has no trash
   (`TrashError.NoTrash`), nor are the trashes of disks unmounted meanwhile listed. A sandboxed app (Flatpak, Snap)
-  isn't sent through the Trash portal: inside the sandbox it reaches the home trash its permissions allow, or none.
+  isn't sent through the Trash portal: inside a Flatpak its home trash is the sandbox's own
+  (`$XDG_DATA_HOME/Trash`, `~/.var/app/<id>/data/Trash`), which the desktop doesn't show.
 - Linux keeps folders' sizes in `directorysizes` (written when a folder is trashed and when the trash is listed); the
   size of a folder trashed by another app without that cache is counted when it is listed, the first time.
 - Windows: a file too big for the Recycle Bin (or on a disk without one) makes the shell ask whether to delete it for
@@ -2051,10 +2052,12 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - File manager service: Linux alone (`org.freedesktop.FileManager1` is the freedesktop desktops'; Windows' Explorer,
   macOS' Finder and Android's Files have no name another app may serve). The first app to own the name serves it;
   `replaceExisting` takes it only from a manager that allows it (KDE's Dolphin and GNOME's Nautilus own it while they
-  run). A Flatpak can't export the name (outside its app id), so a sandboxed app serves it while it runs and isn't
-  started for it. The bus's service file comes from the app's packages (`linux.dbus_services` in the manifest
-  standard; writing it into the packages is the kompoz tool's, not yet done). `ShowItems` passes the caller's startup
-  id as `activationToken`; raising the window with it is the app's.
+  run). A Flatpak can't export the name (outside its app id), so a sandboxed app serves it while it runs (the kompoz
+  tool's Flatpak asks for `--own-name=org.freedesktop.FileManager1`) and isn't started for it; an AppImage has no
+  service file (no fixed path for the bus to start). The bus's service file comes from the app's packages
+  (`linux.dbus_services` in the manifest standard: `kompoz package linux` writes it into the .deb, the .rpm, the AUR
+  package and the .tar.gz). `ShowItems` passes the caller's startup id as `activationToken`; raising the window
+  with it is the app's.
 - Terminal: Linux looks only where the desktops keep their choice (xdg-terminal-exec, `$TERMINAL`, KDE's
   `kdeglobals`, GNOME's, Cinnamon's and MATE's GSettings through `gsettings`, COSMIC's `system_actions`, Xfce's
   `helpers.rc`, `x-terminal-emulator`), each desktop's own terminal where its setting names none; another desktop
@@ -2159,10 +2162,16 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   environment (pkexec's: no `DISPLAY`, no `HOME` of the user's) and runs as root: what it does with its arguments is
   the app's to make safe. Exit codes 126 (not authorized, or the dialog dismissed) and 127 (no authentication agent)
   are read as pkexec's, so a helper shouldn't exit with them. The polkit policy and the helper are installed by the
-  app's packages: the manifest standard and `App::polkit_policy` make the policy, but writing it into the packages is
-  the kompoz tool's, not yet done. An interactive check waits for the user up to 30 minutes. Tested against a pkexec
-  and a polkit of the tests' own (a script and a D-Bus of the test's), never the system's polkit; no desktop's agent
-  was shown.
+  app's packages (`kompoz package linux`: the .deb's and .rpm's `/usr/libexec/<id>/`, the AUR package's
+  `/usr/lib/<id>/`, the .tar.gz's `libexec/<id>/` with its policy made for `/usr/local`, which its user copies into
+  `/usr/share/polkit-1/actions`); the Flatpak and the AppImage have none (polkit reads no policy from inside an
+  AppImage). An interactive check waits for the user up to 30 minutes. Tested against a pkexec and a polkit of the
+  tests' own (a script and a D-Bus of the test's), never the system's polkit; no desktop's agent was shown, and no
+  package's helper was run through the system's pkexec (its files are checked in the packages).
+- In a Flatpak the recent files, the thumbnails and the home trash are the sandbox's own: the libraries read
+  `$XDG_DATA_HOME` and `$XDG_CACHE_HOME`, which a Flatpak points into `~/.var/app/<id>`, so the desktop's list,
+  cache and trash aren't seen or changed (no permission of the kompoz tool's Flatpak changes it); KDE's icon theme
+  (`kdeglobals`) is read from the sandbox's own configuration too (GNOME's comes through the settings portal).
 - Shortcuts: Android where the launcher supports pinning (`isRequestPinShortcutSupported`); the launcher shows its own
   confirmation, and the call returns once it was asked, not once the user added it. A removed shortcut is disabled,
   not taken off the home screen (Android lets only the user do that). Its icon is the PNG given (decoded whole: keep

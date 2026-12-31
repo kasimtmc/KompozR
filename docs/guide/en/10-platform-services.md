@@ -5656,9 +5656,11 @@ their folders, `ShowItemProperties`), its `uris` as given and `paths()` the loca
 `activationToken` (what lets the window take the focus on Wayland). Only one app serves the name: where another file
 manager has it the service logs why and serves nothing (`replaceExisting = true` takes it where that manager allows
 it); `serveFileManager(replaceExisting, onRequest)` is the same without a composable (the requests on the service's
-own thread). For the bus to start the app when it isn't running, its packages are to carry a service file
-(`linux.dbus_services` in the [manifest](../../reference/en/manifest.md#started-by-the-bus-linux); the kompoz tool
-doesn't write it into them yet, see the limits). Linux only:
+own thread). For the bus to start the app when it isn't running, its packages carry a service file: name
+`org.freedesktop.FileManager1` in `linux.dbus_services` ([manifest](../../reference/en/manifest.md#started-by-the-bus-linux))
+and `kompoz package linux` writes it into the .deb, the .rpm, the AUR package and the .tar.gz. A Flatpak serves the
+name while it runs (the tool's asks for it) but isn't started for it, an AppImage has no service file (see the
+limits). Linux only:
 `isFileManagerServiceAvailable()` is false elsewhere (Windows, macOS and Android have no such name to serve).
 
 `kompoz-terminal` (feature `terminal`) is "Open terminal here": `openTerminal(folder)` starts the user's terminal in
@@ -6214,16 +6216,17 @@ Windows and macOS.
 
 `kompoz-privileged` (feature `privileged`) runs a helper of the app's as root, the user asked first by the desktop's
 own prompt (polkit): `runPrivilegedHelper(name, args, input)` runs the helper the app's package installed
-(`helperPath(name)`: `<prefix>/libexec/<app id>/<name>`) and gives its `HelperOutput` (`exitCode`, `stdout`,
+(`helperPath(name)`: `<prefix>/libexec/<app id>/<name>`, Arch's `<prefix>/lib/<app id>/<name>`) and gives its `HelperOutput` (`exitCode`, `stdout`,
 `stderr`); `runPrivileged(program, args, input)` the same for an absolute path. `checkPrivilegedAuthorization(actionId,
 interactive)` asks polkit whether the user may (an `Authorization`: `Authorized`, `AuthenticationRequired`,
 `NotAuthorized`) without running anything. The user saying no is `PrivilegedError.NotAuthorized`, no prompt agent
 `NoAgent`. Each helper is declared in the [manifest](../../reference/en/manifest.md#privileged-helpers-linux)
-(`linux.privileged_helpers`: its `name`, the `message` the prompt shows, who may run it) and its packages are to carry
-the polkit policy made from it and the helper (`helperActionId(name)` is its action; the kompoz tool doesn't write
-them into the packages yet, see the limits). The helper should do one small job and check its
+(`linux.privileged_helpers`: its `name`, the `message` the prompt shows, who may run it) and its packages carry
+the polkit policy made from it and the helper (`helperActionId(name)` is its action): `kompoz package linux` puts
+both in the .deb, the .rpm, the AUR package and the .tar.gz, the helper being the app's package's program of that
+name (or a file of that name beside its `Cargo.toml`); the Flatpak and the AppImage have none (see the limits). The helper should do one small job and check its
 arguments: it runs as root. Linux only, and not inside a sandbox (Flatpak, Snap): `isPrivilegedAvailable(feature)` is
-false there and elsewhere.
+false there and elsewhere (in an AppImage, which carries no helper, `runPrivilegedHelper` gives `NotFound`).
 
 `kompoz-shortcuts` (feature `shortcuts`) pins a shortcut to one of the app's places (its deep link) where the user
 starts apps: `requestPinShortcut(ShortcutInfo(id, shortLabel, link))` (and its `longLabel`, an `icon` PNG) asks
