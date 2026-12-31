@@ -1035,3 +1035,149 @@ fn ogg_sound_is_sought_without_being_read_whole() {
         eprintln!("  {name}: {size} bytes, a seek to 150 s read {read} of them");
     }
 }
+
+/// (stage 21) A sweep of 3 s at 44.1 kHz, mono: what a gapless playlist is cut from.
+const SWEEP: &str = "aevalsrc=0.4*sin(2*PI*(200+150*t)*t):s=44100:d=3";
+/// Where it is cut: at samples no codec's frame lines up with.
+const CUTS: [u64; 4] = [0, 37_777, 89_011, 132_300];
+
+/// The sweep's part `i` in a file of `extension` encoded with `args`.
+fn sweep_part(i: usize, extension: &str, args: &[&str]) -> Option<PathBuf> {
+    let trim = format!("atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS", CUTS[i], CUTS[i + 1]);
+    let tag = args.join("").replace([' ', ':', '-'], "");
+    let mut all: Vec<&str> = vec!["-af", &trim];
+    all.extend_from_slice(args);
+    made(&format!("sweep-{i}-{tag}.{extension}"), &[SWEEP], &all)
+}
+
+/// The engine of our own on a playlist of `parts` (each queued as the one before it plays), with `crossfade`: what
+/// was heard, and the items' transitions told.
+fn play_playlist(parts: &[PathBuf], crossfade: Option<crate::Crossfade>) -> (Vec<f32>, usize) {
+    let heard = Arc::new(Heard::default());
+    let mut s = Session::open_on(&parts[0], test_output(&heard, false));
+    s.wait("ready", |e| matches!(e, SessionEvent::Ready(_)));
+    assert!(s.session.set_crossfade(crossfade), "the engine of our own crossfades itself");
+    assert!(s.session.queues_next(), "a sound alone is queued");
+    let settle = || {
+        let start = Instant::now();
+        while kompoz_coroutines::background_work_in_flight() > 0 && start.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    };
+    s.session.queue_next(parts[1].to_str().unwrap());
+    settle();
+    s.session.play();
+    let mut transitions = 0;
+    for next in &parts[2..] {
+        let before = transitions;
+        s.wait("the next item", |e| matches!(e, SessionEvent::ItemTransition(_)));
+        transitions = s.events.iter().filter(|e| matches!(e, SessionEvent::ItemTransition(_))).count();
+        assert!(transitions > before);
+        s.session.queue_next(next.to_str().unwrap());
+        settle();
+    }
+    s.wait("the end", |e| *e == SessionEvent::Ended);
+    let transitions = s.events.iter().filter(|e| matches!(e, SessionEvent::ItemTransition(_))).count();
+    s.session.release();
+    (heard.samples(), transitions)
+}
+
+#[test]
+fn a_gapless_playlist_plays_its_items_back_to_back() {
+    let mut failures = Vec::new();
+    for (extension, args, lossless) in [
+        ("flac", &["-c:a", "flac"][..], true),
+        ("wav", &["-c:a", "pcm_s16le"][..], true),
+        ("mp3", &["-c:a", "libmp3lame", "-b:a", "192k"][..], false),
+        ("ogg", &["-c:a", "libvorbis", "-q:a", "6"][..], false),
+        ("opus", &["-c:a", "libopus", "-b:a", "128k"][..], false),
+        ("mp4", &["-c:a", "libmp3lame", "-b:a", "192k"][..], false),
+        ("mka", &["-c:a", "libopus", "-b:a", "128k"][..], false),
+    ] {
+        let Some(parts) = (0..3).map(|i| sweep_part(i, extension, args)).collect::<Option<Vec<_>>>() else {
+            continue;
+        };
+        let info = VideoDemuxer::open_file(&parts[0]).map(|d| d.info().clone());
+        if !info.as_ref().and_then(|i| i.sound.first()).and_then(|s| s.codec).is_some_and(|c| c.decodes()) {
+            continue;
+        }
+        // (the items' samples, one after the other: each as FFmpeg decodes it, its delay and padding left out —
+        // the source's where FFmpeg's decode isn't of its length (its Vorbis decoder's start), at the source's rate)
+        let Some(mut decoded) = parts.iter().map(|p| reference(p)).collect::<Option<Vec<_>>>() else { continue };
+        let rate = info.as_ref().and_then(|i| i.sound.first()).map_or(0, |s| s.rate);
+        if rate == 44_100 && decoded.iter().zip(CUTS.windows(2)).any(|(d, c)| d.len() as u64 != c[1] - c[0]) {
+            let Some(source) = made("sweep.wav", &[SWEEP], &["-c:a", "pcm_f32le"]).and_then(|p| reference(&p)) else {
+                continue;
+            };
+            decoded = CUTS.windows(2).map(|c| source[c[0] as usize..c[1] as usize].to_vec()).collect();
+        }
+        let whole: Vec<f32> = decoded.concat();
+        let (heard, transitions) = play_playlist(&parts, None);
+        let n = heard.len();
+        let mut cut = 0;
+        let worst_join = decoded[..2]
+            .iter()
+            .map(|d| {
+                cut += d.len();
+                let (a, b) = (cut - 2000, (cut + 2000).min(whole.len()));
+                correlation(&heard[a.min(n)..b.min(n)], &whole[a..b])
+            })
+            .fold(1f64, f64::min);
+        let diff = heard.iter().zip(&whole).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
+        eprintln!(
+            "  {extension}: {n} samples (the sweep {}), {transitions} transitions, the joins' correlation \
+             {worst_join:.6}, max difference {diff:.2e}",
+            whole.len()
+        );
+        // (every sample of every item, nothing between them: the sweep's length; its samples where lossless, its
+        // sound through the joins where not)
+        let ok = n == whole.len()
+            && transitions == 2
+            && if lossless { diff == 0.0 } else { worst_join > 0.995 && correlation(&heard, &whole) > 0.995 };
+        if !ok {
+            failures.push(format!("{extension}: {n} samples, {transitions} transitions, joins {worst_join}, {diff}"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn a_crossfade_mixes_the_items_along_its_curve() {
+    use crate::{Crossfade, CrossfadeCurve};
+    let a = "aevalsrc=0.4*sin(2*PI*440*t):s=48000:d=1.5";
+    let b = "aevalsrc=0.4*sin(2*PI*660*t):s=48000:d=1.5";
+    let (Some(pa), Some(pb)) =
+        (made("fade-a.flac", &[a], &["-c:a", "flac"]), made("fade-b.flac", &[b], &["-c:a", "flac"]))
+    else {
+        return;
+    };
+    let (Some(sa), Some(sb)) = (reference(&pa), reference(&pb)) else { return };
+    for curve in [CrossfadeCurve::LINEAR, CrossfadeCurve::EQUAL_POWER] {
+        let fade = Crossfade { duration_ms: 500, curve };
+        let (heard, transitions) = play_playlist(&[pa.clone(), pb.clone(), pa.clone()], Some(fade));
+        // (two overlaps of 24 000 samples: a, a × b, b, b × a, a)
+        let overlap = 24_000usize;
+        let mut expected = Vec::new();
+        let mix = |out: &mut Vec<f32>, from: &[f32], to: &[f32]| {
+            let start = from.len() - overlap;
+            for i in 0..overlap {
+                let (g_out, g_in) = curve.gains(i as f64 / overlap as f64);
+                out.push(from[start + i] * g_out + to[i] * g_in);
+            }
+        };
+        expected.extend_from_slice(&sa[..sa.len() - overlap]);
+        mix(&mut expected, &sa, &sb);
+        expected.extend_from_slice(&sb[overlap..sb.len() - overlap]);
+        mix(&mut expected, &sb, &sa);
+        expected.extend_from_slice(&sa[overlap..]);
+        let diff = heard.iter().zip(&expected).map(|(x, y)| (x - y).abs()).fold(0f32, f32::max);
+        eprintln!(
+            "  {curve:?}: {} samples (expected {}), {transitions} transitions, max difference {diff:.2e}",
+            heard.len(),
+            expected.len()
+        );
+        assert_eq!(heard.len(), expected.len(), "{curve:?}");
+        assert_eq!(transitions, 2, "{curve:?}");
+        assert!(diff < 1e-5, "{curve:?}: {diff}");
+    }
+}

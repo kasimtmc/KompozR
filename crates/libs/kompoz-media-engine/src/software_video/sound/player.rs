@@ -4,6 +4,14 @@
 //! end dropped, silences watched for skipping, the equalizer and loudness gain, the speed (the pitch kept by
 //! [`TimeStretch`], or following it), the volume, surround mixed into what the device has — into the device's
 //! [`SoundFeed`]. The feed's clock ([`MediaClock`]) is what the picture follows.
+//!
+//! (stage 21) A gapless playlist: the next item's stream, opened ahead ([`SoftwareSound::queue_next`]), goes on from
+//! the current one's last sample — each trimmed as its container says (MP3's LAME/Xing delay and padding, MP4's edit
+//! list or iTunes' `iTunSMPB`, Ogg's pre-skip and last granule, Matroska's `CodecDelay` and `DiscardPadding`), so the
+//! samples heard are the two streams' own, one after the other, with nothing between them and nothing left out. Its
+//! frames are written into the same feed as the item they are of ([`SoundFeed::set_item`]): the clock tells the next
+//! item's time once its first sample is heard, and [`SoundEvent::Next`] says so. With a [`Crossfade`] the next item
+//! starts that long before the current one's end, the two mixed sample by sample along its curve.
 
 use super::codec::SoundDecoder;
 use super::output::{
@@ -13,6 +21,7 @@ use crate::audio::{AudioEffects, EffectsProcessor, SilenceSkipper};
 use crate::software_video::demux::UNKNOWN_US;
 use crate::software_video::presenter::{CodedSource, SourceNext};
 use crate::time_stretch::TimeStretch;
+use crate::types::Crossfade;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
@@ -33,6 +42,23 @@ pub enum SoundEvent {
     Skip(i64),
     /// The decoder refused a packet (passed over).
     Error(String),
+    /// (stage 21) The first sound of the item [`queue_next`](SoftwareSound::queue_next) numbered is being heard (its
+    /// crossfade's start, with one): the clock is its time from now on.
+    Next(u64),
+}
+
+/// (stage 21) The next item of a gapless playlist, opened ahead: its packets, its decoder (made: its first packet is
+/// decoded as the current item's last one is), and what it needs besides.
+pub struct NextSound {
+    pub source: Box<dyn CodedSource>,
+    pub decoder: SoundDecoder,
+    pub timing: SoundTiming,
+}
+
+impl std::fmt::Debug for NextSound {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "NextSound({:?})", self.timing)
+    }
 }
 
 /// What the stream needs besides its packets.
@@ -95,13 +121,128 @@ struct Shared {
     ended: AtomicBool,
     decoded: AtomicU64,
     output: SoundOutput,
+    /// (stage 21) The next item queued, its number; the last number given; the crossfade between items.
+    next: Mutex<Option<(u64, NextSound)>>,
+    items: AtomicU64,
+    crossfade: Mutex<Option<Crossfade>>,
+}
+
+/// One stream decoded: its packets, its decoder, and its samples placed in its time, those before its start (or a
+/// seek's target) and after its end dropped.
+struct Stream {
+    source: Box<dyn CodedSource>,
+    decoder: SoundDecoder,
+    timing: SoundTiming,
+    /// Where the next decoded sample is, in media µs (none: not known yet).
+    next_us: Option<f64>,
+    /// Samples before this are dropped (a seek's target; the stream's start).
+    from_us: i64,
+}
+
+/// What a [`Stream`] decoded.
+enum Decoded {
+    /// Samples (possibly none: all trimmed), the first one's media time.
+    Samples(i64),
+    Pending,
+    End,
+    Error(String),
+}
+
+impl Stream {
+    fn new(source: Box<dyn CodedSource>, decoder: SoundDecoder, timing: SoundTiming) -> Stream {
+        Stream { source, decoder, timing, next_us: None, from_us: 0 }
+    }
+
+    fn format(&self) -> SoundFormat {
+        SoundFormat { rate: self.decoder.sample_rate(), channels: self.decoder.channels() }
+    }
+
+    fn seek(&mut self, us: i64) {
+        self.source.seek((us - self.timing.preroll_us).max(0));
+        self.decoder.reset();
+        self.next_us = None;
+        self.from_us = us;
+    }
+
+    /// The next packet decoded into `out` (interleaved, the decoder's format), trimmed.
+    fn decode(&mut self, out: &mut Vec<f32>) -> Decoded {
+        match self.source.next() {
+            SourceNext::Frame(f) => {
+                out.clear();
+                let frames = match self.decoder.decode(&f.data, out) {
+                    Ok(n) => n,
+                    Err(e) => return Decoded::Error(e),
+                };
+                let format = self.format();
+                // (padding at the packet's end, dropped)
+                let discard =
+                    ((self.source.discard_us() * i64::from(format.rate) + 500_000) / 1_000_000).clamp(0, frames as i64);
+                let frames = frames - discard as usize;
+                out.truncate(frames * format.channels.max(1));
+                Decoded::Samples(self.place(f.pts_us, frames, out))
+            }
+            SourceNext::Pending => Decoded::Pending,
+            SourceNext::End => Decoded::End,
+        }
+    }
+
+    /// Where the samples just decoded are in time; those before the start (or the seek's target) and after the
+    /// stream's end dropped: the time of the first one kept.
+    fn place(&mut self, pts_us: i64, frames: usize, out: &mut Vec<f32>) -> i64 {
+        let format = self.format();
+        let rate = i64::from(format.rate.max(1));
+        // (the time counted on in samples (exactly, not in whole µs) from the last time taken from a packet)
+        if pts_us != UNKNOWN_US
+            && frames > 0
+            && self.next_us.is_none_or(|n| (n - pts_us as f64).abs() > RESYNC_US as f64)
+        {
+            self.next_us = Some(pts_us as f64);
+        }
+        let Some(start) = self.next_us else {
+            // (no time known yet: the decoder warms up, nothing heard)
+            out.clear();
+            return 0;
+        };
+        let us_per_frame = 1_000_000.0 / rate as f64;
+        self.next_us = Some(start + frames as f64 * us_per_frame);
+        let c = format.channels.max(1);
+        let mut keep_from = 0usize;
+        // (times to the nearest sample: a container's µs are a sample's time rounded)
+        if start < self.from_us as f64 {
+            keep_from = ((self.from_us as f64 - start) / us_per_frame).round() as usize;
+        }
+        let mut keep_to = frames;
+        if let Some(end) = self.timing.end_us
+            && start + frames as f64 * us_per_frame > end as f64
+        {
+            keep_to = ((end as f64 - start).max(0.0) / us_per_frame).round() as usize;
+        }
+        let keep_from = keep_from.min(frames);
+        let keep_to = keep_to.clamp(keep_from, frames);
+        out.truncate(keep_to * c);
+        out.drain(..keep_from * c);
+        (start + keep_from as f64 * us_per_frame).round() as i64
+    }
+}
+
+/// (stage 21) The next item fading in over the current one's end.
+struct Fade {
+    item: u64,
+    stream: Stream,
+    /// Where in the current item it starts, how long it lasts (µs of the current item), its curve.
+    from_us: i64,
+    len_us: i64,
+    curve: crate::types::CrossfadeCurve,
+    /// The next item's samples decoded and not mixed yet, and the media time of the first of them.
+    held: Vec<f32>,
+    held_us: Option<i64>,
+    /// Its stream ended (or failed) before the overlap did: silence for the rest.
+    done: bool,
 }
 
 /// The decoding side's state.
 struct Pipeline {
-    source: Box<dyn CodedSource>,
-    decoder: SoundDecoder,
-    timing: SoundTiming,
+    stream: Stream,
     events: Box<dyn Fn(SoundEvent) + Send>,
     /// The format sound is processed in (the decoder's), and the device's.
     format: SoundFormat,
@@ -109,17 +250,22 @@ struct Pipeline {
     processor: EffectsProcessor,
     stretch: TimeStretch,
     applied: (f32, bool),
-    /// Where the next decoded sample is, in media µs (none: not known yet).
-    next_us: Option<f64>,
-    /// Samples before this are dropped (a seek's target; the stream's start).
-    from_us: i64,
     decoded: Vec<f32>,
     stretched: Vec<f32>,
     out: Vec<f32>,
-    /// Sound processed and not yet taken by the feed: its samples, first frame's time, media µs a frame.
+    /// Sound processed and not yet taken by the feed: its samples, first frame's time, media µs a frame, and (stage
+    /// 21) the item of a gapless playlist it is of.
     pending: Vec<f32>,
     pending_us: i64,
     pending_per: f64,
+    pending_item: u64,
+    /// (stage 21) The item decoded now, and the one last heard (told by [`SoundEvent::Next`]).
+    item: u64,
+    heard_item: u64,
+    /// (stage 21) The next item fading in, and decoded sound of the current one waiting to be mixed with it (its
+    /// samples, its time): a packet the overlap starts within.
+    fade: Option<Fade>,
+    carry: Option<(Vec<f32>, i64)>,
     /// The source has ended (the stretcher drained, the feed told).
     finished: bool,
     ended_told: bool,
@@ -180,25 +326,29 @@ impl SoftwareSound {
             ended: AtomicBool::new(false),
             decoded: AtomicU64::new(0),
             output,
+            next: Mutex::new(None),
+            items: AtomicU64::new(0),
+            crossfade: Mutex::new(None),
         });
         let pipeline = Pipeline {
-            source,
-            decoder,
-            timing,
+            stream: Stream::new(source, decoder, timing),
             events,
             format,
             device_format,
             processor,
             stretch: TimeStretch::new(format.channels, format.rate),
             applied: (1.0, true),
-            next_us: None,
-            from_us: 0,
             decoded: Vec::new(),
             stretched: Vec::new(),
             out: Vec::new(),
             pending: Vec::new(),
             pending_us: 0,
             pending_per: 0.0,
+            pending_item: 0,
+            item: 0,
+            heard_item: 0,
+            fade: None,
+            carry: None,
             finished: false,
             ended_told: false,
             seek_told: None,
@@ -283,6 +433,32 @@ impl SoftwareSound {
         let mut s = lock(&self.shared.settings);
         s.speed = speed.clamp(0.25, 4.0);
         s.keep_pitch = keep_pitch;
+    }
+
+    /// (stage 21) Plays `next` after this stream's last sample, without a gap (module docs); its number, which
+    /// [`SoundEvent::Next`] tells as its first sound is heard. Replaces a next one queued before that hasn't started.
+    pub fn queue_next(&self, next: NextSound) -> u64 {
+        let n = self.shared.items.fetch_add(1, Ordering::Relaxed) + 1;
+        *lock(&self.shared.next) = Some((n, next));
+        // (a stream that had ended goes on into it)
+        self.shared.ended.store(false, Ordering::Relaxed);
+        self.shared.wake.notify_all();
+        n
+    }
+
+    /// (stage 21) Forgets the next item queued, if it hasn't started (a crossfade under way goes on).
+    pub fn clear_next(&self) {
+        lock(&self.shared.next).take();
+    }
+
+    /// (stage 21) Whether the next item queued is still waiting (not started, not cleared).
+    pub fn has_next(&self) -> bool {
+        lock(&self.shared.next).is_some()
+    }
+
+    /// (stage 21) The crossfade between this stream and the next one queued (none: back to back, gaplessly).
+    pub fn set_crossfade(&self, crossfade: Option<Crossfade>) {
+        *lock(&self.shared.crossfade) = crossfade.filter(|c| c.overlap_us().is_some());
     }
 
     /// Whether the stream's last sound has been heard.
@@ -371,6 +547,15 @@ fn step(shared: &Shared, p: &mut Pipeline) -> Option<Duration> {
     {
         (p.events)(SoundEvent::Skip(to * 1000));
     }
+    // (stage 21: the next item heard from now on)
+    if let Some(item) = feed.heard_item()
+        && item != p.heard_item
+    {
+        p.heard_item = item;
+        if item != 0 {
+            (p.events)(SoundEvent::Next(item));
+        }
+    }
     if !p.pending.is_empty() {
         let c = p.format_out();
         // (never once a seek is asked for: the seek flushes the feed as it is asked, and what is pending is media
@@ -381,6 +566,7 @@ fn step(shared: &Shared, p: &mut Pipeline) -> Option<Duration> {
             if control.seek.is_some() || control.stop {
                 return Some(Duration::ZERO);
             }
+            feed.set_item(p.pending_item);
             feed.write(&p.pending, p.pending_us, p.pending_per)
         };
         p.pending.drain(..n * c);
@@ -391,6 +577,17 @@ fn step(shared: &Shared, p: &mut Pipeline) -> Option<Duration> {
         return Some(if p.pending.is_empty() { Duration::ZERO } else { Duration::from_millis(10) });
     }
     if p.finished {
+        // (stage 21: a next item queued only after this one's last sound was decoded, before it was heard: it goes on
+        // from there)
+        if !p.ended_told {
+            let next = lock(&shared.next).take();
+            if let Some((item, next)) = next {
+                p.finished = false;
+                feed.go_on();
+                p.switch_to(shared, &feed, item, Stream::new(next.source, next.decoder, next.timing), None);
+                return Some(Duration::ZERO);
+            }
+        }
         if feed.ended() && !p.ended_told {
             p.ended_told = true;
             shared.ended.store(true, Ordering::Relaxed);
@@ -399,29 +596,48 @@ fn step(shared: &Shared, p: &mut Pipeline) -> Option<Duration> {
         return Some(Duration::from_millis(if p.ended_told { 50 } else { 5 }));
     }
     let settings = *lock(&shared.settings);
-    match p.source.next() {
-        SourceNext::Frame(f) => {
+    // (stage 21: the rest of a packet an overlap started within, mixed now)
+    if let Some((samples, at_us)) = p.carry.take() {
+        p.decoded = samples;
+        p.pending_us = at_us;
+        p.cross(shared, settings);
+        return Some(Duration::ZERO);
+    }
+    let mut decoded = std::mem::take(&mut p.decoded);
+    let next = p.stream.decode(&mut decoded);
+    p.decoded = decoded;
+    match next {
+        Decoded::Samples(at_us) => {
             shared.decoded.fetch_add(1, Ordering::Relaxed);
-            p.decoded.clear();
-            let frames = match p.decoder.decode(&f.data, &mut p.decoded) {
-                Ok(n) => n,
-                Err(e) => {
-                    (p.events)(SoundEvent::Error(e));
-                    return Some(Duration::ZERO);
-                }
-            };
             p.reformat(shared, &feed);
-            // (padding at the packet's end, dropped)
-            let discard =
-                ((p.source.discard_us() * i64::from(p.format.rate) + 500_000) / 1_000_000).clamp(0, frames as i64);
-            let frames = frames - discard as usize;
-            p.decoded.truncate(frames * p.format.channels.max(1));
-            p.place(f.pts_us, frames);
-            p.process(shared, settings, false);
+            p.pending_us = at_us;
+            // (stage 21: a crossfade starting within this packet: what is before it played now, the rest next turn)
+            if p.fade.is_none() && p.start_fade(shared) {
+            } else if p.fade.is_some() {
+                p.cross(shared, settings);
+            } else {
+                p.process(shared, settings, false);
+            }
         }
-        SourceNext::Pending => return Some(Duration::from_millis(10)),
-        SourceNext::End => {
+        Decoded::Error(e) => {
+            shared.decoded.fetch_add(1, Ordering::Relaxed);
+            (p.events)(SoundEvent::Error(e));
+            return Some(Duration::ZERO);
+        }
+        Decoded::Pending => return Some(Duration::from_millis(10)),
+        Decoded::End => {
             p.decoded.clear();
+            // (stage 21: the next item goes on from here, in the same feed — a crossfade's mixed in already)
+            if let Some(fade) = p.fade.take() {
+                p.switch_to(shared, &feed, fade.item, fade.stream, Some((fade.held, fade.held_us)));
+                return Some(Duration::ZERO);
+            }
+            let next = lock(&shared.next).take();
+            if let Some((item, next)) = next {
+                let stream = Stream::new(next.source, next.decoder, next.timing);
+                p.switch_to(shared, &feed, item, stream, None);
+                return Some(Duration::ZERO);
+            }
             p.process(shared, settings, true);
             p.finished = true;
             if p.pending.is_empty() {
@@ -438,22 +654,147 @@ impl Pipeline {
     }
 
     fn seek(&mut self, us: i64, n: u64) {
-        self.source.seek((us - self.timing.preroll_us).max(0));
-        self.decoder.reset();
+        // (stage 21: a seek during a crossfade is one in the item fading in, the one heard: the ending one dropped)
+        if let Some(fade) = self.fade.take() {
+            self.stream = fade.stream;
+            self.item = fade.item;
+        }
+        self.carry = None;
+        self.stream.seek(us);
         self.processor.reset();
         self.stretch.clear();
-        self.next_us = None;
-        self.from_us = us;
         self.pending.clear();
+        self.pending_item = self.item;
         self.finished = false;
         self.ended_told = false;
         self.seek_told = Some(n);
     }
 
-    /// The decoder's format changed (MPEG audio's first frame, a chained stream): the processing and the device
-    /// follow.
+    /// (stage 21) Goes on into item `item`'s `stream` from the end of the current one, in the same feed: nothing
+    /// heard between them; `held` the samples a crossfade decoded of it and didn't mix (its overlap shorter than they
+    /// are), and their time.
+    fn switch_to(
+        &mut self,
+        shared: &Shared,
+        feed: &Arc<SoundFeed>,
+        item: u64,
+        stream: Stream,
+        held: Option<(Vec<f32>, Option<i64>)>,
+    ) {
+        self.stream = stream;
+        self.item = item;
+        self.pending_item = item;
+        if let Some((samples, Some(at_us))) = held.filter(|h| !h.0.is_empty()) {
+            self.reformat(shared, feed);
+            self.decoded = samples;
+            self.pending_us = at_us;
+            let settings = *lock(&shared.settings);
+            self.process(shared, settings, false);
+        }
+    }
+
+    /// (stage 21) Starts the next item's crossfade when the current one's sound just decoded reaches its overlap:
+    /// what comes before it played as it is, the rest kept to be mixed ([`carry`](Self::carry)) — then true.
+    fn start_fade(&mut self, shared: &Shared) -> bool {
+        let Some(len_us) = lock(&shared.crossfade).and_then(|c| c.overlap_us()) else { return false };
+        let Some(end_us) = self.stream.timing.end_us.filter(|e| *e > 0) else { return false };
+        let c = self.format.channels.max(1);
+        let per = 1_000_000.0 / f64::from(self.format.rate.max(1));
+        let frames = self.decoded.len() / c;
+        let from_us = (end_us - len_us).max(0);
+        if (self.pending_us as f64 + frames as f64 * per) <= from_us as f64 {
+            return false;
+        }
+        let Some((item, next)) = lock(&shared.next).take() else { return false };
+        let curve = lock(&shared.crossfade).map(|c| c.curve).unwrap_or_default();
+        let fade = Fade {
+            item,
+            stream: Stream::new(next.source, next.decoder, next.timing),
+            from_us,
+            len_us: end_us - from_us,
+            curve,
+            held: Vec::new(),
+            held_us: None,
+            done: false,
+        };
+        self.fade = Some(fade);
+        // (the part of the packet before the overlap: the current item's, as it is)
+        let before = (((from_us - self.pending_us) as f64 / per).round().max(0.0) as usize).min(frames);
+        if before > 0 {
+            let rest = self.decoded.split_off(before * c);
+            self.carry = (!rest.is_empty()).then(|| (rest, (self.pending_us as f64 + before as f64 * per) as i64));
+            let settings = *lock(&shared.settings);
+            self.process(shared, settings, false);
+            self.decoded.clear();
+            return true;
+        }
+        false
+    }
+
+    /// (stage 21) The current item's sound just decoded (`decoded`, at `pending_us`), within the overlap: mixed with
+    /// the next item's, which is what is heard from now on (its time, its item).
+    fn cross(&mut self, shared: &Shared, settings: SoundSettings) {
+        let Some(fade) = self.fade.as_mut() else {
+            return self.process(shared, settings, false);
+        };
+        let c = self.format.channels.max(1);
+        let rate = self.format.rate.max(1);
+        let frames = self.decoded.len() / c;
+        // (the next item's samples, as many as these: decoded as needed)
+        while !fade.done && fade.held.len() / c < frames {
+            let mut more = Vec::new();
+            match fade.stream.decode(&mut more) {
+                Decoded::Samples(at_us) => {
+                    // (one of another format isn't mixed: it starts after the current one instead)
+                    if fade.stream.format() != self.format {
+                        fade.done = true;
+                        break;
+                    }
+                    if fade.held_us.is_none() && !more.is_empty() {
+                        fade.held_us = Some(at_us);
+                    }
+                    fade.held.extend_from_slice(&more);
+                }
+                Decoded::Pending => break,
+                Decoded::End => fade.done = true,
+                Decoded::Error(e) => (self.events)(SoundEvent::Error(e)),
+            }
+        }
+        if fade.stream.format() != self.format && fade.stream.next_us.is_some() {
+            // (another format: no overlap — the next item from its start once this one has ended)
+            let fade = self.fade.take().expect("a fade");
+            let mut stream = fade.stream;
+            stream.seek(0);
+            *lock(&shared.next) =
+                Some((fade.item, NextSound { source: stream.source, decoder: stream.decoder, timing: stream.timing }));
+            return self.process(shared, settings, false);
+        }
+        let per = 1_000_000.0 / f64::from(rate);
+        let start_us = self.pending_us;
+        for i in 0..frames {
+            let t = start_us as f64 + i as f64 * per;
+            let x = (t - fade.from_us as f64) / fade.len_us.max(1) as f64;
+            let (out_gain, in_gain) = fade.curve.gains(x);
+            for k in 0..c {
+                let a = self.decoded[i * c + k] * out_gain;
+                let b = fade.held.get(i * c + k).copied().unwrap_or(0.0) * in_gain;
+                self.decoded[i * c + k] = a + b;
+            }
+        }
+        let taken = frames.min(fade.held.len() / c);
+        fade.held.drain(..taken * c);
+        // (heard as the next item's: its time, its number)
+        let held_us = fade.held_us.unwrap_or(0);
+        self.pending_us = held_us;
+        fade.held_us = Some(held_us + (taken as f64 * per).round() as i64);
+        self.pending_item = fade.item;
+        self.process(shared, settings, false);
+    }
+
+    /// The decoder's format changed (MPEG audio's first frame, a chained stream, (stage 21) the next item's of a
+    /// gapless playlist): the processing and the device follow.
     fn reformat(&mut self, shared: &Shared, feed: &Arc<SoundFeed>) {
-        let format = SoundFormat { rate: self.decoder.sample_rate(), channels: self.decoder.channels() };
+        let format = self.stream.format();
         if format == self.format || format.rate == 0 {
             return;
         }
@@ -478,43 +819,6 @@ impl Pipeline {
         shared.clock.set_feed(Some(new));
     }
 
-    /// Where the samples just decoded are in time; those before the start (or the seek's target) and after the
-    /// stream's end dropped.
-    fn place(&mut self, pts_us: i64, frames: usize) {
-        let rate = i64::from(self.format.rate.max(1));
-        // (the time counted on in samples (exactly, not in whole µs) from the last time taken from a packet)
-        if pts_us != UNKNOWN_US
-            && frames > 0
-            && self.next_us.is_none_or(|n| (n - pts_us as f64).abs() > RESYNC_US as f64)
-        {
-            self.next_us = Some(pts_us as f64);
-        }
-        let Some(start) = self.next_us else {
-            // (no time known yet: the decoder warms up, nothing heard)
-            self.decoded.clear();
-            return;
-        };
-        let us_per_frame = 1_000_000.0 / rate as f64;
-        self.next_us = Some(start + frames as f64 * us_per_frame);
-        let c = self.format.channels.max(1);
-        let mut keep_from = 0usize;
-        // (times to the nearest sample: a container's µs are a sample's time rounded)
-        if start < self.from_us as f64 {
-            keep_from = ((self.from_us as f64 - start) / us_per_frame).round() as usize;
-        }
-        let mut keep_to = frames;
-        if let Some(end) = self.timing.end_us
-            && start + frames as f64 * us_per_frame > end as f64
-        {
-            keep_to = ((end as f64 - start).max(0.0) / us_per_frame).round() as usize;
-        }
-        let keep_from = keep_from.min(frames);
-        let keep_to = keep_to.clamp(keep_from, frames);
-        self.decoded.truncate(keep_to * c);
-        self.decoded.drain(..keep_from * c);
-        self.pending_us = (start + keep_from as f64 * us_per_frame).round() as i64;
-    }
-
     /// The samples kept through the effects, the speed, the volume and the device's channels, into `pending`.
     fn process(&mut self, shared: &Shared, settings: SoundSettings, end: bool) {
         let c = self.format.channels.max(1);
@@ -537,7 +841,7 @@ impl Pipeline {
             // (what the stretcher held, from where its output got to)
             let held = self.stretch.latency_frames();
             self.stretch.drain(&mut self.stretched);
-            (self.next_us.unwrap_or(start_us as f64) - held * 1_000_000.0 / rate) as i64
+            (self.stream.next_us.unwrap_or(start_us as f64) - held * 1_000_000.0 / rate) as i64
         } else {
             self.stretch.process(&self.decoded, &mut self.stretched);
             let in_end = start_us as f64 + (self.decoded.len() / c) as f64 * 1_000_000.0 / rate;
