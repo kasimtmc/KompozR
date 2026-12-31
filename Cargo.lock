@@ -2082,6 +2082,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-terminal"
+version = "0.6.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test-runner",
+]
+
+[[package]]
 name = "kompoz-test"
 version = "0.6.0"
 dependencies = [
@@ -2260,6 +2269,17 @@ version = "0.6.0"
 dependencies = [
  "kompoz-cpus",
  "kompoz-thread",
+]
+
+[[package]]
+name = "kompoz-wake-lock"
+version = "0.6.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test-runner",
+ "objc2-core-foundation",
+ "windows",
 ]
 
 [[package]]
