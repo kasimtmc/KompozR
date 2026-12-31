@@ -345,8 +345,10 @@ fn read_literals(frame: &mut Frame, data: &[u8], literals: &mut Vec<u8>, max: us
             (true, 4, (v >> 4) & 0x3FFF, (v >> 18) & 0x3FFF)
         }
         _ => {
-            let v = usize::from(b0) | byte(1)? << 8 | byte(2)? << 16 | byte(3)? << 24 | byte(4)? << 32;
-            (true, 5, (v >> 4) & 0x3FFFF, (v >> 22) & 0x3FFFF)
+            // (40 bits: read as a u64, wider than a 32-bit target's usize — wasm32's; each size is 18 bits)
+            let wide = |i: usize| data.get(i).copied().map(u64::from).ok_or_else(short);
+            let v = u64::from(b0) | wide(1)? << 8 | wide(2)? << 16 | wide(3)? << 24 | wide(4)? << 32;
+            (true, 5, ((v >> 4) & 0x3FFFF) as usize, ((v >> 22) & 0x3FFFF) as usize)
         }
     };
     if regenerated > max {

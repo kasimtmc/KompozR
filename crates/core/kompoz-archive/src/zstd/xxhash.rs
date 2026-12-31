@@ -34,8 +34,8 @@ impl Xxh64 {
     }
 
     fn stripe(&mut self, s: &[u8]) {
-        for i in 0..4 {
-            self.lanes[i] = round(self.lanes[i], u64_at(s, i * 8));
+        for (i, lane) in self.lanes.iter_mut().enumerate() {
+            *lane = round(*lane, u64_at(s, i * 8));
         }
     }
 
