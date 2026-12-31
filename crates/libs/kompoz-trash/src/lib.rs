@@ -184,21 +184,6 @@ impl fmt::Display for TrashError {
 
 impl std::error::Error for TrashError {}
 
-impl TrashError {
-    /// The path it is about, as text (Kotlin's `error.path`): the file of [`TrashError::NotFound`] and
-    /// [`TrashError::NoTrash`], the place taken of [`TrashError::AlreadyExists`]; empty for the others.
-    ///
-    /// Kotlin: `path`
-    pub fn path(&self) -> String {
-        match self {
-            TrashError::NotFound(p) | TrashError::NoTrash(p) | TrashError::AlreadyExists(p) => {
-                p.to_string_lossy().into_owned()
-            }
-            _ => String::new(),
-        }
-    }
-}
-
 /// A platform's trash ([`set_trash_backend`]): each call made on a thread of [`kompoz_trash`]'s own (blocking it as
 /// long as it takes: a folder moved across, its size counted, a dialog until it closes), never on the UI thread.
 ///

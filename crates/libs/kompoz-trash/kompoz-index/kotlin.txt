@@ -100,7 +100,6 @@ param	trashed	trashed	&str	none		0
 item	originalPath	original_path	Property		TrashItem		Ref	Option<PathBuf>	REACHABLE
 item	parse	parse	Function	recycle_info			None	Option<RecycleInfo>	
 param	bytes	bytes	&[u8]	none		0
-item	path	path	Method		TrashError		Ref	String	REACHABLE
 item	restore	restore	Method			TrashBackend	Ref	Result<PathBuf, TrashError>	REACHABLE
 param	item	item	&TrashItem	none		0
 param	to	to	Option<&Path>	none		0
@@ -178,7 +177,6 @@ package	name
 package	now
 package	originalName
 package	parse
-package	path
 package	restore
 package	restoreFromTrash
 package	restoreFromTrashTo

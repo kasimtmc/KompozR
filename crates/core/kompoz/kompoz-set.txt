@@ -109,6 +109,7 @@ crate	kompoz-text	0.6.0	core	-	-
 crate	kompoz-textviewer	0.6.0	library	textviewer	0.6.0
 crate	kompoz-theora	0.6.0	library	-	0.6.0
 crate	kompoz-thread	0.6.0	library	-	0.6.0
+crate	kompoz-trash	0.6.0	library	trash	0.6.0
 crate	kompoz-tray	0.6.0	library	tray	0.6.0
 crate	kompoz-ui	0.6.0	core	-	-
 crate	kompoz-unstyled	0.6.0	library	unstyled	0.6.0
@@ -141,6 +142,7 @@ android	kompoz-pip	android	dev.kompozr.pip	29	36	0
 android	kompoz-platform	android	dev.kompozr	29	36	0
 android	kompoz-secrets	android	dev.kompozr.secrets	29	36	0
 android	kompoz-storage-volumes	android	dev.kompozr.storage.volumes	29	36	0
+android	kompoz-trash	android	dev.kompozr.trash	29	36	0
 android	kompoz-updater	android	dev.kompozr.updater	29	36	0
 android	kompoz-wallpaper-color-scheme	android	dev.kompozr.wallpaper.color.scheme	29	36	0
 android	kompoz-webview	android	dev.kompozr.webview	29	36	0

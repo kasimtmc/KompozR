@@ -276,6 +276,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     // on the web)
     ("kompoz-test-runner", &[Linux, Macos, Android, Web]),
     ("kompoz-thread", &[Web]),
+    ("kompoz-trash", &[Linux, Windows, Macos, Android]),
     ("kompoz-tray", &[Linux, Windows, Macos]),
     ("kompoz-wallpaper-color-scheme", &[Linux, Windows, Android]),
     ("kompoz-pip", &[Android, Web]),
@@ -373,6 +374,7 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
     "kompoz-open-with",
+    "kompoz-trash",
     "kompoz-broadcast",
     "kompoz-authentication",
     "kompoz-haptics",

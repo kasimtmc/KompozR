@@ -71,6 +71,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`archive`](#archive) | 0.6.0 | `kompoz-archive` | `kompoz::archive` | `dev.kompozr.archive` |  |
 | [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`open-with`](#open-with) | 0.6.0 | `kompoz-open-with` | `kompoz::open_with` | `dev.kompozr.open.with` | `mime` |
+| [`trash`](#trash) | 0.6.0 | `kompoz-trash` | `kompoz::trash` | `dev.kompozr.trash` |  |
 | [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
 | [`authentication`](#authentication) | 0.6.0 | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | 0.6.0 | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
@@ -1121,6 +1122,18 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **`kompoz::prelude` içinde:** şu adlar: `AppIcon`, `AppInfo`, `OpenWithError`, `OpenWithFeature`, `apps_for`, `apps_for_mime_type`, `choose_app_for`, `is_open_with_available`, `mime_type_of`, `open_with`, `set_default_app`
 - **Herkese açık alt modülleri:** `desktop_entry` (`kompoz::open_with::desktop_entry`, `dev.kompozr.open.with.desktop_entry`; yalnızca şu koşulda: `any(target_os = "linux", test)`); `linux` (`kompoz::open_with::linux`, `dev.kompozr.open.with.linux`; yalnızca şu koşulda: `target_os = "linux"`); `mimeapps` (`kompoz::open_with::mimeapps`, `dev.kompozr.open.with.mimeapps`; yalnızca şu koşulda: `any(target_os = "linux", test)`)
 - **Android:** Gradle modülü `:kompoz-open-with` (`android/`); ad alanı `dev.kompozr.open.with`; en düşük SDK 29; derlendiği SDK 36
+
+### `trash`
+
+#### kompoz-trash
+
+*KompozR's trash: files moved to the system's trash, what it holds listed (where each was, when, its size), an item restored (another name asked for where its place is taken), deleted for good, the trash emptied, a KompozR library installing its own backends: the freedesktop.org Trash specification on Linux, the Recycle Bin (IFileOperation) on Windows, NSFileManager's trash on macOS, MediaStore's trash on Android*
+
+- Rust `kompoz::trash` · Kotlin `dev.kompozr.trash`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `TrashError`, `TrashFeature`, `TrashItem`, `delete_permanently`, `empty_trash`, `is_trash_available`, `move_to_trash`, `restore_from_trash`, `restore_from_trash_to`, `trashed_items`
+- **Herkese açık alt modülleri:** `freedesktop` (`kompoz::trash::freedesktop`, `dev.kompozr.trash.freedesktop`; yalnızca şu koşulda: `target_os = "linux"`)
+- **Android:** Gradle modülü `:kompoz-trash` (`android/`); ad alanı `dev.kompozr.trash`; en düşük SDK 29; derlendiği SDK 36
 
 ### `broadcast`
 

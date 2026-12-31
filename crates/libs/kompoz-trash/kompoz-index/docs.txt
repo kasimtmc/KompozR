@@ -60,7 +60,6 @@ doc	recycle_info	RecycleInfo	original	Where it was: its whole path, as Windows w
 doc	android		original_name	A trashed file's name as it was: MediaStore names it `.trashed-<when it goes>-<its name>` while in the trash.
 doc		TrashItem	original_path	Where it was (its whole path, its own name last); none where the platform keeps no such thing (macOS).
 doc	recycle_info		parse	An `$I` file's bytes read; none where they are neither layout.
-doc		TrashError	path	The path it is about, as text (Kotlin's `error.path`): the file of `TrashError.NotFound` and `TrashError.NoTrash`, the place taken of `TrashError.AlreadyExists`; empty for the others.
 doc			restore	`item` put back where it was (`to` none) or at `to` (absolute): `TrashError.AlreadyExists` where something is there. Where it is now.
 doc	freedesktop		restore	Puts `item` back where it was (its folders made again if they are gone); fails with `AlreadyExists` when something of its name is there now, leaving both as they are. Where it is.
 doc			restore_from_trash	Puts `item` back where it was (its folders made again if they are gone); suspends until it is there. Where its place is taken now, nothing is moved: `TrashError.AlreadyExists` with the place, the app asking the user for another name (`restoreFromTrashTo`) or to remove what is there. Where it is.

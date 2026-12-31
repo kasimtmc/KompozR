@@ -329,6 +329,9 @@ pub use kompoz_storage_volumes as storage_volumes;
 // (stage 21: "open with")
 #[cfg(feature = "open-with")]
 pub use kompoz_open_with as open_with;
+// (stage 21: the trash)
+#[cfg(feature = "trash")]
+pub use kompoz_trash as trash;
 // (Android's broadcast receivers)
 #[cfg(feature = "broadcast")]
 pub use kompoz_broadcast as broadcast;
@@ -424,6 +427,8 @@ kompoz_platform::link_libraries!(kompoz_folder_watch);
 kompoz_platform::link_libraries!(kompoz_storage_volumes);
 #[cfg(feature = "open-with")]
 kompoz_platform::link_libraries!(kompoz_open_with);
+#[cfg(feature = "trash")]
+kompoz_platform::link_libraries!(kompoz_trash);
 #[cfg(feature = "broadcast")]
 kompoz_platform::link_libraries!(kompoz_broadcast);
 #[cfg(feature = "authentication")]
@@ -944,6 +949,12 @@ pub mod prelude {
     pub use kompoz_open_with::{
         AppIcon, AppInfo, OpenWithError, OpenWithFeature, apps_for, apps_for_mime_type, choose_app_for,
         is_open_with_available, mime_type_of, open_with, set_default_app,
+    };
+    // (stage 21: the trash, the KompozR library kompoz-trash)
+    #[cfg(feature = "trash")]
+    pub use kompoz_trash::{
+        TrashError, TrashFeature, TrashItem, delete_permanently, empty_trash, is_trash_available, move_to_trash,
+        restore_from_trash, restore_from_trash_to, trashed_items,
     };
     // (stage 20: Android's broadcast receivers, an ordered broadcast answered while the screen is resumed)
     #[cfg(feature = "broadcast")]
