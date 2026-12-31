@@ -90,7 +90,12 @@ library storage-volumes storage-volumes kompoz_storage_volumes
 library open-with open-with kompoz_open_with
 library share share kompoz_share
 library trash trash kompoz_trash
+library file-manager-service file-manager-service kompoz_file_manager_service
+library terminal terminal kompoz_terminal
+library wallpaper wallpaper kompoz_wallpaper
+library wake-lock wake-lock kompoz_wake_lock
 library broadcast broadcast kompoz_broadcast
+library intent intent kompoz_intent
 library authentication authentication kompoz_authentication
 library haptics haptics kompoz_haptics
 library audio audio kompoz_audio

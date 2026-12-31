@@ -37,9 +37,11 @@ licenses = ["fonts/OFL.txt"]
 
 [package.metadata.kompoz.android.queries]
 packages = ["com.example.gallery"]  # the other apps it opens (Android 11+'s package visibility)
+intents = [{ action = "android.intent.action.VIEW", scheme = "geo" }]  # the intents whose apps it lists
 
 [package.metadata.kompoz.linux]
 appimage_update = "gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync"  # where its AppImage's updates are
+dbus_services = ["org.freedesktop.FileManager1"]  # the D-Bus names the bus starts it for
 
 [package.metadata.kompoz.updates]
 github = "example/notes"          # the repository whose releases it updates itself from
@@ -81,8 +83,16 @@ Every key is optional for an app of KompozR's own repository; outside it, `id` i
 | `android` | table | none | What its Android package says beyond its libraries': the app's own part of its Android manifest (below) |
 | `android.queries` | table | none | The other apps it sees on Android 11 and later: its manifest's `<queries>` |
 | `android.queries.packages` | texts | none | The package names of the apps it opens or asks about (`com.example.gallery`; two parts or more, letters, digits and `_`, each once): a `<package android:name="…" />` each in `<queries>`. `open_app` finds no app it doesn't name. Never all apps (`QUERY_ALL_PACKAGES`: Play allows it only to a few kinds of app) |
-| `linux` | table | none | What its Linux packages say beyond the keys above: the AppImage's update information, its privileged helpers (below) |
+| `android.queries.intents` | tables | none | (stage 21) The intents whose apps it resolves or lists (`resolve_activity`, `query_intent_activities`): an `<intent>` each in `<queries>` (its `<action>`, a `<category>` each, a `<data>` of the scheme, host and type given), each intent once |
+| `android.queries.intents.action` | text | (required) | The intent's action (`android.intent.action.VIEW`; parts of letters, digits and `_` split by `.`) |
+| `android.queries.intents.scheme` | text | none | Its data's URI scheme (`geo`, `https`, `mailto`: a letter, then letters, digits, `+`, `-`, `.`) |
+| `android.queries.intents.host` | text | none | Its data's host (`maps.example.com`, `*.example.com`), with `scheme` only |
+| `android.queries.intents.mime_type` | text | none | Its data's MIME type (`image/*`, `text/plain`, `*/*`) |
+| `android.queries.intents.categories` | texts | none | Its categories (`android.intent.category.BROWSABLE`) |
+| `android.queries.providers` | texts | none | (stage 21) The authorities of the other apps' content providers it calls (`com.example.notes.provider`: parts of letters, digits, `_` and `-` split by `.`, each once): a `<provider android:authorities="…" />` each in `<queries>` |
+| `linux` | table | none | What its Linux packages say beyond the keys above: the AppImage's update information, the D-Bus names the bus starts it for, its privileged helpers (below) |
 | `linux.appimage_update` | text | derived from `updates.github` (below); without it none (no updates, no `.zsync`) | The AppImage's update information, the AppImage specification's: `gh-releases-zsync\|<owner>\|<repo>\|<release>\|<file>.zsync` (a GitHub release's file, `latest` or a tag, `*` any text), `zsync\|<http(s) URL>` or `pling-v1-zsync\|<product id>\|<file>.zsync`; printable ASCII without spaces, at most 1023 bytes. Embedded in the AppImage, its `.zsync` written beside it, so AppImageUpdate updates it |
+| `linux.dbus_services` | texts | none (no service file) | The D-Bus names the app serves that the session bus starts it for (`org.freedesktop.FileManager1`: the desktop's file manager, kompoz-file-manager-service): a D-Bus name each (two parts or more, letters, digits, `_` and `-`, no part starting with a digit, at most 255 bytes), each once. Its packages install a service file each (below) |
 | `linux.privileged_helpers` | array of tables | none | (stage 21) Each small program of the app's own its Linux packages install to run as root through polkit (the privileged library's `run_privileged_helper`, below) |
 | `linux.privileged_helpers.name` | text | (required in each) | The helper's name: its program's (a binary of the app's package of that name, or a file beside the manifest), installed at `<prefix>/libexec/<id>/<name>`, and its polkit action's last part, `<id>.<name>` (the id in lower case, `_` as `-`); a lower-case letter, then lower-case letters, digits and `-`, each name once |
 | `linux.privileged_helpers.message` | text | (required in each) | What the desktop's authentication prompt says (polkit's `<message>`: `Authentication is required to change a file's owner`) |
@@ -108,6 +118,8 @@ An app declares no permission of a KompozR library: each library brings its own,
 
 From Android 11 on, an app sees only the other apps it declares (package visibility): `PackageManager` answers as if the others weren't installed. An app that opens another one by its package name (`open_app("com.example.gallery")`, the guide's part 10) names that package in `[package.metadata.kompoz.android.queries]`'s `packages`. The kompoz tool turns the key into the app's manifest's `<queries>` (`<package android:name="com.example.gallery" />` each), merged with its own and its libraries' manifests, with Gradle or without it (`kompoz package android`, `kompoz dev android`; `--check` says where the APK's manifest lacks one); KompozR's showcase gets it the same way (`cargo xtask android build`). An app with its own `android/` project can also write `<queries>` in its `app/src/main/AndroidManifest.xml` by hand; both are merged. A package it doesn't name is `OpenAppResult::NotFound`, as one that isn't installed.
 
+(stage 21) An app that asks which apps take an intent (kompoz-intent's `resolve_activity` and `query_intent_activities`, the guide's part 10) names the intent in `intents`: an action, and as the intent has them its data's `scheme`, `host` and `mime_type` and its `categories` — `{ action = "android.intent.action.VIEW", scheme = "geo" }` for the maps apps, `{ action = "android.intent.action.SEND", mime_type = "text/plain" }` for those that take text. Starting an implicit intent needs none of it (the system finds every app that takes it). An app that calls another app's content provider names its authority in `providers`. Both are written into the same `<queries>` as `packages`, with Gradle and without it; the checks are the same in both builds (a host without a scheme, a type without its subtype, an intent named twice stop the build).
+
 ### AppImage updates (Linux)
 
 An AppImage updates itself from where its update information says (AppImageUpdate, and the launchers that use it): only the blocks that changed are downloaded, as a `.zsync` file published beside the AppImage describes them. An app that publishes its AppImage in GitHub's releases names the release and the file in `[package.metadata.kompoz.linux]`'s `appimage_update`: `gh-releases-zsync|example|notes|latest|notes-*-linux-x86_64.AppImage.zsync`, the version left as `*`, the arch written out (an AppImage of another arch must not update itself from this one's). `kompoz package linux` embeds it (appimagetool's `--updateinformation`: the AppImage's `.upd_info` section) and writes `notes-<version>-linux-x86_64.AppImage.zsync` beside the AppImage (appimagetool's own zsyncmake); a file pattern that doesn't match the AppImage's `.zsync` stops packaging before the build. The AppImage is read back to carry the value, and the `.zsync` must be its own (its name and length; `--check`: its SHA-1). Publish both in the release. KompozR's showcase sets it, and its release attaches the `.zsync`.
@@ -124,6 +136,10 @@ allow = "auth_admin_keep"
 ```
 
 The app's Linux packages install the program at `<prefix>/libexec/<id>/chown-helper` (`/usr/libexec/com.example.notes/chown-helper`) and a polkit policy file, `/usr/share/polkit-1/actions/<id>.policy`, with an action `<id>.chown-helper` whose `org.freedesktop.policykit.exec.path` is the program: `pkexec` takes that action for it and the desktop's authentication agent asks the user with its message. kompoz-api-index's `App::polkit_policy(prefix)` makes the file from the table (the kompoz tool's packages install it). The helper gets its arguments without a shell and `pkexec`'s clean environment: it must check what it is given, as every program run as root must. The Flatpak and the Snap have no helper (nothing in a sandbox runs as root): `is_privileged_available` says so.
+
+### Started by the bus (Linux)
+
+An app that serves a D-Bus name for the desktop (the desktop's file manager, `org.freedesktop.FileManager1`, with kompoz-file-manager-service) is started by the session bus when a request comes to the name and nothing serves it, if its packages carry a D-Bus service file for the name. `[package.metadata.kompoz.linux]`'s `dbus_services` names them; a package installs `share/dbus-1/services/<id>.<the name's last part>.service` for each (`dev.example.Files.FileManager1.service`: the app's own file, beside other apps' for the same name; `[D-BUS Service]`, `Name=` the name, `Exec=` the installed app), as kompoz-api-index's `manifest::dbus_service_file` writes it. Which of several file managers the bus starts is the bus's choice (the first service file it reads); the one the user chose is the one running. A Flatpak may not export a name outside its app id's, so a Flatpak can't be started for `org.freedesktop.FileManager1` (it serves it while it runs); an AppImage installs no files, so the same holds for it until the user installs the service file. Where the kompoz tool writes the service files into its packages is the tool's: until it does, the key is the standard's and checked (`kompoz check`, `cargo xtask manifests --check`), and an app's own packaging installs the file.
 
 ### Updates from its releases
 

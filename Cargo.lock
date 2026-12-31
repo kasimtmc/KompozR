@@ -631,6 +631,7 @@ dependencies = [
  "kompoz-datastore",
  "kompoz-datatable",
  "kompoz-file-icons",
+ "kompoz-file-manager-service",
  "kompoz-filekit",
  "kompoz-fluent",
  "kompoz-folder-watch",
@@ -641,6 +642,7 @@ dependencies = [
  "kompoz-haptics",
  "kompoz-http",
  "kompoz-hyphenation-patterns",
+ "kompoz-intent",
  "kompoz-jewel",
  "kompoz-json",
  "kompoz-kotlin-macro",
@@ -701,6 +703,7 @@ dependencies = [
  "kompoz-sonner",
  "kompoz-splitpane",
  "kompoz-storage-volumes",
+ "kompoz-terminal",
  "kompoz-test",
  "kompoz-test-runner",
  "kompoz-text",
@@ -712,6 +715,8 @@ dependencies = [
  "kompoz-updater",
  "kompoz-vico",
  "kompoz-video",
+ "kompoz-wake-lock",
+ "kompoz-wallpaper",
  "kompoz-wallpaper-color-scheme",
  "kompoz-webview",
  "kompoz-window-frame",
@@ -856,6 +861,7 @@ dependencies = [
 name = "kompoz-broadcast"
 version = "0.6.0"
 dependencies = [
+ "kompoz-intent",
  "kompoz-lifecycle",
  "kompoz-platform-sys",
  "kompoz-runtime",
@@ -987,6 +993,16 @@ dependencies = [
  "kompoz-material-icons-extended",
  "kompoz-mime",
  "kompoz-runtime",
+]
+
+[[package]]
+name = "kompoz-file-manager-service"
+version = "0.6.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test-runner",
 ]
 
 [[package]]
@@ -1149,6 +1165,16 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "windows",
+]
+
+[[package]]
+name = "kompoz-intent"
+version = "0.6.0"
+dependencies = [
+ "kompoz-lifecycle",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
 ]
 
 [[package]]
@@ -2152,6 +2178,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-terminal"
+version = "0.6.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test-runner",
+]
+
+[[package]]
 name = "kompoz-test"
 version = "0.6.0"
 dependencies = [
@@ -2353,6 +2388,30 @@ version = "0.6.0"
 dependencies = [
  "kompoz-cpus",
  "kompoz-thread",
+]
+
+[[package]]
+name = "kompoz-wake-lock"
+version = "0.6.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test-runner",
+ "objc2-core-foundation",
+ "windows",
+]
+
+[[package]]
+name = "kompoz-wallpaper"
+version = "0.6.0"
+dependencies = [
+ "dispatch2",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test-runner",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]

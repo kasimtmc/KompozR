@@ -1607,8 +1607,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - A result's and an intent's extras are KompozR's `Bundle` (the saved state's values): a whole number crosses as an
   `Int` when it fits and a `Long` when not, a float as a `Double` (a `Float` Android gives comes as its decimal
   value), a `Char` as a `String`; a list of mixed types and a `Parcelable` other than a `Bundle` (a `Uri` comes as
-  its text) aren't carried. An intent's `data` is its text (`dataString`); its component, type, clip data and
-  selector aren't read.
+  its text) aren't carried. An intent's `data` is its text (`dataString`); (stage 21) its type and component are
+  read too (kompoz-intent's `Intent`), its clip data and selector aren't.
 - Desktops and the web have no broadcasts: registering does nothing and no receiver is called. Tried on Android only
   in the emulator (CI's broadcast check: an ordered broadcast from `am broadcast`, its priorities, permissions and
   result extras, the receiver gone once the app pauses); not yet with Konrul on a real phone.
@@ -1863,6 +1863,25 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default; it has no panels) and has its size back as it floats again; no
   key does it there by itself (F11 is the app's, as on a desktop: a script's `key F11` reaches the app's handling).
 
+## Intents (kompoz-intent)
+
+- (stage 21) Another app's activity is started and resolved on Android alone: the desktops and the web have no apps
+  by intent, so `startActivity` answers `StartActivityResult.Unsupported`, `resolveActivity` `IntentResolution.None`
+  and `queryIntentActivities` an empty list (`isStartActivityAvailable()` is false there).
+- An activity is started for no result: `startActivityForResult` and the Activity Result API's contracts aren't
+  there; neither are `Intent.createChooser` (the system's chooser comes by itself where several apps take an intent
+  and none is the default), `ClipData`, a selector, an extra's `Parcelable` other than a `Bundle` (a `Uri` goes as
+  its text), nor starting a service or sending a broadcast with it.
+- Every start is in a task of its own (`FLAG_ACTIVITY_NEW_TASK` added, as `openApp` and `openUri` start theirs);
+  Android's limits on starting activities from the background hold (start one while the app is in front). A `file:`
+  URI as its data goes as a `content:` URI of KompozR's file provider with read permission; its extras' file URIs
+  aren't changed.
+- From Android 11 on `resolveActivity` and `queryIntentActivities` see only the apps the app's
+  `[package.metadata.kompoz.android.queries]` names (`intents`, `packages`, `providers`; never `QUERY_ALL_PACKAGES`).
+  A queried intent's `<data>` is one scheme, host and type: an intent filter's paths and ports aren't keys of it.
+- Tried on Android's JVM tests (the wire's records) and headless with a test's apps; not yet on a phone or in the
+  emulator (no device check of its own yet).
+
 ## Open with (kompoz-open-with)
 
 - Make default: Linux alone writes it (the user's `mimeapps.list`, as GLib's `set_as_default_for_type`). Windows
@@ -1943,6 +1962,44 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   compiled by CI only. The Linux backend ran in the tests on temporary homes and on a second disk (the build folder's)
   with its own topdir trash, never on the desktop's own trash.
 - The web has none (`isTrashAvailable` false for every feature).
+
+## The desktop's file manager, terminal, wallpaper, wake lock (kompoz-file-manager-service, kompoz-terminal, kompoz-wallpaper, kompoz-wake-lock)
+
+- File manager service: Linux alone (`org.freedesktop.FileManager1` is the freedesktop desktops'; Windows' Explorer,
+  macOS' Finder and Android's Files have no name another app may serve). The first app to own the name serves it;
+  `replaceExisting` takes it only from a manager that allows it (KDE's Dolphin and GNOME's Nautilus own it while they
+  run). A Flatpak can't export the name (outside its app id), so a sandboxed app serves it while it runs and isn't
+  started for it. The bus's service file comes from the app's packages (`linux.dbus_services` in the manifest
+  standard; writing it into the packages is the kompoz tool's, not yet done). `ShowItems` passes the caller's startup
+  id as `activationToken`; raising the window with it is the app's.
+- Terminal: Linux looks only where the desktops keep their choice (xdg-terminal-exec, `$TERMINAL`, KDE's
+  `kdeglobals`, GNOME's, Cinnamon's and MATE's GSettings through `gsettings`, COSMIC's `system_actions`, Xfce's
+  `helpers.rc`, `x-terminal-emulator`), each desktop's own terminal where its setting names none; another desktop
+  with none of these finds no terminal. The folder is the terminal's working directory and, for the terminals known
+  (Konsole, GNOME Terminal, Ptyxis, Console, Xfce's, MATE's, Tilix, Terminator, LXTerminal, foot, Alacritty, kitty,
+  QTerminal, WezTerm), its own flag; another terminal that is a server (it opens its windows in a running process)
+  may open in its own folder. Sandboxed (Flatpak) the host's terminals aren't visible: none is found. Windows
+  Terminal through its alias `wt.exe`; macOS Terminal.app only (another terminal app the user prefers isn't asked).
+- Wallpaper: the lock screen alone only on KDE Plasma, Windows and Android; GNOME, Cinnamon, MATE, COSMIC and macOS
+  have none of their own (`Both` sets the desktop's). Plasma's desktop goes through `plasmashell`'s scripting (every
+  desktop's image plugin set), its lock screen through `kwriteconfig6`/`kwriteconfig5` (`kscreenlockerrc`). Windows'
+  lock screen: `UserProfilePersonalizationSettings` where supported, else `LockScreen.SetImageFileAsync`; an
+  unpackaged app may be refused (Windows' error is passed on) and Group Policy may lock it. macOS sets every screen's
+  desktop (each keeps its own scaling options); a Space other than the current one keeps its own picture. The portal
+  (sandboxed apps, and desktops not named above) may show its own preview and ask; `Cancelled` if refused.
+  Android: `SET_WALLPAPER` (normal permission, granted at install); a device or work profile that forbids it is
+  `isWallpaperTargetSupported` false.
+- Wake lock: Linux blocks sleep through logind (`Inhibit("sleep", …, "block")`; the lock held is logind's file
+  descriptor), a sandboxed app through the portal's `Inhibit` (suspend); it doesn't keep the screen on, nor stop an
+  idle lock. Windows uses a power request (`PowerSetRequest(PowerRequestSystemRequired)`, its reason shown by
+  `powercfg /requests`) instead of `SetThreadExecutionState`, which is a thread's and would end with it; macOS an IOKit
+  assertion (`PreventUserIdleSystemSleep`). Android's `PARTIAL_WAKE_LOCK` needs `WAKE_LOCK` (normal, granted at
+  install); Doze still stops the app's network, and a job running for long belongs in a foreground service.
+- Windows, macOS and Android were compiled here (cross clippy) and not run; the Kotlin side of the Android modules was
+  compiled by CI only. The Linux backends ran against fakes of the tests' own: a D-Bus of the test's (logind, the
+  portal, Plasma's shell, a caller of the file manager, the bus starting the app by its service file), `kwriteconfig6`
+  and `gsettings` (the keyfile backend) in folders of the test's, terminals of the test's; never the desktop's own.
+- The web has none of them (each availability query false).
 
 ## Window backdrops
 

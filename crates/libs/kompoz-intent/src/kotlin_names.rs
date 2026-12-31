@@ -5,6 +5,7 @@
 
 // The crate's types Kotlin names otherwise than Rust: what a value's `::class` names.
 ::kompoz_runtime::kt_renamed!(
+    "ComponentName" => "android.content.ComponentName",
     "Intent" => "android.content.Intent",
     "IntentFilter" => "android.content.IntentFilter",
 );

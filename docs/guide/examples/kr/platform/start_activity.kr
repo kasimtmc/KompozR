@@ -1,0 +1,36 @@
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.intent.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A place shown in the user's maps app (whichever views a geo: URI; the button only where one does), and a note
+// sent to an app the user picks; the apps that view the place listed.
+@Kompozable
+fun PlaceActions(place: String, note: String) {
+    val context = LocalContext.current
+    val view = remember(place) { Intent(Intent.ACTION_VIEW, "geo:0,0?q=$place") }
+    val apps = remember(view) { queryIntentActivities(view) }
+    var status by remember { mutableStateOf("") }
+    Column {
+        if (!isStartActivityAvailable()) {
+            Text("Open a map yourself")
+        } else if (resolveActivity(view) != IntentResolution.None) {
+            Button(onClick = {
+                status = when (val started = context.startActivity(view)) {
+                    StartActivityResult.Started -> ""
+                    StartActivityResult.NoActivity -> "No maps app"
+                    else -> "The map didn't open: $started"
+                }
+            }) { Text("Show on the map") }
+            Button(onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, note)
+                context.startActivity(send)
+            }) { Text("Send the note") }
+        }
+        for (app in apps) Text(if (app.isDefault) "${app.label} (default)" else app.label)
+        if (status.isNotEmpty()) Text(status)
+    }
+}

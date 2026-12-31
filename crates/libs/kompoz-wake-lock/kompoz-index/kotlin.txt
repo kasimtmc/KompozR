@@ -1,0 +1,50 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_wake_lock's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_wake_lock
+item	Failed	Failed	Variant		WakeLockError		None	WakeLockError	REACHABLE
+param	0	0	String	none		0
+item	FakeWakeLocks	new	Function		FakeWakeLocks		None	FakeWakeLocks	REACHABLE
+item	Unsupported	Unsupported	Variant		WakeLockError		None	WakeLockError	REACHABLE
+item	acquire	acquire	Method			WakeLockBackend	Ref	Result<Box<dyn HeldWakeLock>, WakeLockError>	REACHABLE
+param	reason	reason	&str	none		0
+item	acquireWakeLock	acquire_wake_lock	Function				None	Result<WakeLock, WakeLockError>	REACHABLE
+param	reason	reason	impl AsRef<str>	none		0
+item	held	held	Method		FakeWakeLocks		Ref	Vec<String>	REACHABLE
+item	isAvailable	is_available	Method			WakeLockBackend	Ref	bool	REACHABLE
+item	isHeld	is_held	Method		WakeLock		Ref	bool	REACHABLE
+item	isWakeLockAvailable	is_wake_lock_available	Function				None	bool	REACHABLE
+item	reason	reason	Method		WakeLock		Ref	&str	REACHABLE
+item	release	release	Method		WakeLock		Ref	()	REACHABLE
+item	setWakeLockBackend	set_wake_lock_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn WakeLockBackend>>	none		0
+item	wakeLockBackend	wake_lock_backend	Function				None	Option<Arc<dyn WakeLockBackend>>	REACHABLE
+deref	FakeWakeLocks	WakeLockBackend
+deref	PowerAssertions	WakeLockBackend
+deref	PowerManagerLocks	WakeLockBackend
+deref	PowerRequests	WakeLockBackend
+type	WakeLock	WakeLock
+type	WakeLockError	WakeLockError
+thread-safe	HeldWakeLock
+thread-safe	WakeLockBackend
+supertraits-only	HeldWakeLock
+package	FakeWakeLocks
+package	HeldWakeLock
+package	WakeLock
+package	WakeLockBackend
+package	WakeLockError
+package	acquire
+package	acquireWakeLock
+package	held
+package	isAvailable
+package	isHeld
+package	isWakeLockAvailable
+package	reason
+package	release
+package	setWakeLockBackend
+package	wakeLockBackend
+outside	FakeWakeLocks	
+outside	HeldWakeLock	
+outside	WakeLockBackend	
+outside	set_wake_lock_backend	
+outside	wake_lock_backend	

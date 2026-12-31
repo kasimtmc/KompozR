@@ -1,7 +1,7 @@
 //! A test's broadcasts: the receivers registered as a list, broadcasts sent to them as Android sends them.
 
-use crate::intent::{Intent, IntentFilterData};
 use crate::receiver::{BroadcastResult, PlatformBroadcastReceivers, deliver_broadcast};
+use kompoz_intent::{Intent, IntentFilterData};
 use kompoz_lifecycle::Bundle;
 use std::sync::{Arc, Mutex, MutexGuard};
 

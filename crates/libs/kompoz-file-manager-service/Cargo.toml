@@ -1,0 +1,32 @@
+[package]
+name = "kompoz-file-manager-service"
+description = "KompozR's file manager service: an app serving org.freedesktop.FileManager1 (ShowFolders, ShowItems, ShowItemProperties) so that it is the desktop's file manager — every app's \"show in folder\" opens it —, the requests heard on the UI thread, a KompozR library on the session bus of Linux's desktops"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (the requests to a composable: its coroutine)
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.6.0" }
+# (its registration; the log; Linux's D-Bus client and eventfds)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+# (a request's properties in Kotlin's syntax; the composable)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
+# The service on a D-Bus of the test's own, where the test plays the desktop's apps ("show in folder"), another file
+# manager and a later start of the app (Linux; skipped without dbus-daemon unless KOMPOZ_DBUS_REQUIRED=1).
+[[test]]
+name = "service"
+harness = false

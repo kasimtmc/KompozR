@@ -1,0 +1,47 @@
+[package]
+name = "kompoz-wake-lock"
+description = "KompozR's wake lock: the device kept awake (not asleep, its screen free to turn off) while a long job runs, as Android's PARTIAL_WAKE_LOCK, released by its guard, a KompozR library installing its own backends: logind's or the desktop portal's inhibitor on Linux, a power request on Windows, an IOKit power assertion on macOS, PowerManager on Android"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.wake.lock"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+[lints]
+workspace = true
+
+[dependencies]
+# (its installer; the app's name, the log; Linux's D-Bus client (logind, the portal); Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+# (Kotlin's toString() of its enums)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+
+# Windows' backend: a power request (PowerCreateRequest, PowerSetRequest of PowerRequestSystemRequired), its reason
+# the one `powercfg /requests` shows.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = ["Win32_Foundation", "Win32_System_Power", "Win32_System_SystemServices", "Win32_System_Threading"]
+
+# macOS's backend: IOKit's power assertion (IOPMAssertionCreateWithName), its name a CFString.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFString"] }
+
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
+# The Linux backend on a D-Bus of the test's own (logind's Manager and the desktop portal's Inhibit played by the
+# test; skipped without dbus-daemon unless KOMPOZ_DBUS_REQUIRED=1).
+[[test]]
+name = "inhibit"
+harness = false

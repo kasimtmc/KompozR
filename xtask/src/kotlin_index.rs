@@ -140,12 +140,18 @@ const API_CRATES: &[&str] = &[
     "kompoz-storage-volumes",
     "kompoz-open-with",
     "kompoz-trash",
+    "kompoz-file-manager-service",
+    "kompoz-terminal",
+    "kompoz-wallpaper",
+    "kompoz-wake-lock",
     // (stage 21: archives listed, unpacked and made)
     "kompoz-archive",
     // (stage 21: sharing)
     "kompoz-share",
     // (stage 20: Android's broadcast receivers)
     "kompoz-broadcast",
+    // (stage 21: Android's intents, another app's activity started or resolved)
+    "kompoz-intent",
     // (stage 20: kotlinx.serialization.json's elements)
     "kompoz-json",
     // (stage 20 H2: Ktor's HTTP client)
@@ -183,6 +189,11 @@ const BACKEND_MODULES: &[(&str, &[&str])] = &[
     ("kompoz-filekit", &["android", "linux", "macos", "web", "windows", "windows_file_filters_tested_here"]),
     // (stage 20: the sound outputs, under its `device` module: the platforms' and the recorder)
     ("kompoz-audio", &["device"]),
+    // (stage 21: the desktop shell's pieces, their Linux backends public for their tests' buses and folders)
+    ("kompoz-file-manager-service", &["linux"]),
+    ("kompoz-terminal", &["linux"]),
+    ("kompoz-wallpaper", &["linux"]),
+    ("kompoz-wake-lock", &["linux"]),
 ];
 
 /// Whether `module` (a top-level module of crate `package`) is one of its platform backends ([`BACKEND_MODULES`]).

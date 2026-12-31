@@ -1,0 +1,29 @@
+// Samples of kompoz-wallpaper: "Set as wallpaper", for the desktop, the lock screen or both.
+package dev.kompozr.wallpaper.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.wallpaper.*
+
+@Sample(setWallpaper)
+@Kompozable
+fun SetWallpaperSample() {
+    val picture = "/home/me/Pictures/dune.jpg"
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (target in listOf(WallpaperTarget.Desktop, WallpaperTarget.LockScreen, WallpaperTarget.Both)) {
+            if (isWallpaperTargetSupported(target)) {
+                TextButton(onClick = {
+                    scope.launch { status = setWallpaper(picture, target).exceptionOrNull() ?: "Set" }
+                }) {
+                    Text("Set as wallpaper: $target")
+                }
+            }
+        }
+        Text(status)
+    }
+}

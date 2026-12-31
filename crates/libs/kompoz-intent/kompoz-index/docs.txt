@@ -1,0 +1,159 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_intent's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_intent
+doc	intent	Intent	ACTION_DIAL	Dials the data's number, the user calling (`android.intent.action.DIAL`: `tel:`).
+doc	intent	Intent	ACTION_EDIT	Edits the data (`android.intent.action.EDIT`).
+doc	intent	Intent	ACTION_MAIN	An app's entry point (`android.intent.action.MAIN`).
+doc	intent	Intent	ACTION_SEND	Sends the extras' content to someone (`android.intent.action.SEND`: `EXTRA_TEXT`, `EXTRA_SUBJECT` …).
+doc	intent	Intent	ACTION_SENDTO	Sends a message to the data's address (`android.intent.action.SENDTO`: `mailto:`, `sms:`).
+doc	intent	Intent	ACTION_VIEW	Shows the data to the user (`android.intent.action.VIEW`): a web page, a map's place, a file.
+doc	intent	Intent	ACTION_WEB_SEARCH	The web searched for `SearchManager.QUERY`'s extra (`android.intent.action.WEB_SEARCH`).
+doc	intent	Intent	CATEGORY_BROWSABLE	Opened from a browser's link (`android.intent.category.BROWSABLE`).
+doc	intent	Intent	CATEGORY_DEFAULT	What an implicit intent started as an activity has (`android.intent.category.DEFAULT`; Android adds it).
+doc	intent	Intent	CATEGORY_HOME	An app's home screen (`android.intent.category.HOME`).
+doc	intent	Intent	CATEGORY_LAUNCHER	Listed in the launcher (`android.intent.category.LAUNCHER`).
+doc	activities	IntentResolution	Chooser	Several apps take it and none is the default: the system would ask the user which (its chooser).
+doc	intent	ComponentName	new	The component of the class `cls` in the package `pkg` (Android's `android.content.ComponentName(String, String)`). A class written as `.ViewerActivity` is the package's (`com.example.viewer.ViewerActivity`), as Android's manifests write it.
+doc	intent	ComponentName	unflatten_from_string	The component `str` names, as `flattenToString` or `flattenToShortString` writes it (Android's `unflattenFromString`); none where it isn't `package/class`.
+doc	intent	Intent	EXTRA_EMAIL	A message's addresses (`android.intent.extra.EMAIL`: an array of strings).
+doc	intent	Intent	EXTRA_SUBJECT	A message's subject (`android.intent.extra.SUBJECT`).
+doc	intent	Intent	EXTRA_TEXT	The text `ACTION_SEND` sends (`android.intent.extra.TEXT`).
+doc	intent	Intent	EXTRA_TITLE	A chooser's or a message's title (`android.intent.extra.TITLE`).
+doc	intent	Intent	FLAG_ACTIVITY_CLEAR_TASK	Its task emptied first (`FLAG_ACTIVITY_CLEAR_TASK`, with `NEW_TASK`).
+doc	intent	Intent	FLAG_ACTIVITY_CLEAR_TOP	The task's activities above it are closed (`FLAG_ACTIVITY_CLEAR_TOP`).
+doc	intent	Intent	FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS	Out of the recent apps (`FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS`).
+doc	intent	Intent	FLAG_ACTIVITY_MULTIPLE_TASK	A new task even where one of it is there (`FLAG_ACTIVITY_MULTIPLE_TASK`, with `NEW_TASK`).
+doc	intent	Intent	FLAG_ACTIVITY_NEW_TASK	The activity starts a task of its own (`FLAG_ACTIVITY_NEW_TASK`; `startActivity` always adds it).
+doc	intent	Intent	FLAG_ACTIVITY_NO_HISTORY	Kept out of the task's history (`FLAG_ACTIVITY_NO_HISTORY`).
+doc	intent	Intent	FLAG_ACTIVITY_REQUIRE_DEFAULT	Only the one app that handles it, never a chooser, else nothing starts (`FLAG_ACTIVITY_REQUIRE_DEFAULT`, Android 11+).
+doc	intent	Intent	FLAG_ACTIVITY_REQUIRE_NON_BROWSER	Only an app that isn't a browser handles it, else nothing starts (`FLAG_ACTIVITY_REQUIRE_NON_BROWSER`, Android 11+).
+doc	intent	Intent	FLAG_ACTIVITY_SINGLE_TOP	Not started again where it is already on top (`FLAG_ACTIVITY_SINGLE_TOP`).
+doc	intent	Intent	FLAG_GRANT_READ_URI_PERMISSION	The app started may read the data's `content://` URI (`FLAG_GRANT_READ_URI_PERMISSION`).
+doc	intent	Intent	FLAG_GRANT_WRITE_URI_PERMISSION	The app started may write the data's `content://` URI (`FLAG_GRANT_WRITE_URI_PERMISSION`).
+doc	activities	StartActivityResult	Failed	The system refused it, in its words (a `SecurityException`: an activity not exported, a permission the app hasn't).
+doc	fake	FakeActivity	new	An exported activity, visible, not a default, taking what `filters` take.
+doc	intent	Intent	new	An empty intent (Android's `android.content.Intent()`).
+sample	SendTextSample	val context = LocalContext.current\nval text = "Meet at six"\nButton(onClick = {\n    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)\n        .putExtra("com.example.extra.COUNT", 3)\n    context.startActivity(send)\n}) { Text("Send") }
+doc	intent	Intent	with_action	An intent of `action` (Android's `android.content.Intent(String action)`).
+sample	SendTextSample	val context = LocalContext.current\nval text = "Meet at six"\nButton(onClick = {\n    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)\n        .putExtra("com.example.extra.COUNT", 3)\n    context.startActivity(send)\n}) { Text("Send") }
+doc	intent	Intent	with_action_and_data	An intent of `action` on the data `uri` (Android's `android.content.Intent(String action, android.net.Uri uri)`).
+sample	SendTextSample	val context = LocalContext.current\nval text = "Meet at six"\nButton(onClick = {\n    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)\n        .putExtra("com.example.extra.COUNT", 3)\n    context.startActivity(send)\n}) { Text("Send") }
+doc	intent	IntentFilter	new	A filter taking nothing yet (Android's `android.content.IntentFilter()`).
+doc	intent	IntentFilter	with_action	A filter of `action` (Android's `android.content.IntentFilter(String action)`).
+doc	activities	StartActivityResult	NoActivity	No activity takes the intent: no app installed handles it, or the explicit component isn't there (Android's `ActivityNotFoundException`).
+doc	activities	IntentResolution	None	Nothing would start: no app the app may see takes it (or this platform has none).
+doc	activities	IntentResolution	Package	The one activity it would start: the only one that takes it, the default the user chose among several, or the explicit component (its app: `android.content.ComponentName.packageName`).
+doc	activities	StartActivityResult	Started	The activity was started (an app that was running brought to the front as its flags say).
+doc	activities	StartActivityResult	Unsupported	This platform starts no other app's activity (`isStartActivityAvailable` is false): the desktops and the web.
+doc	intent	Intent	action	Its action (Android's `getAction()`).
+doc	activities		activities_backend	The platform's activities, if it has them.
+doc	intent	IntentFilter	add_action	Adds `action` (Android's `addAction`).
+doc	intent	Intent	add_category	Adds `category` (Android's `addCategory`).
+doc	intent	IntentFilter	add_category	Adds `category` (Android's `addCategory`).
+doc	intent	IntentFilter	add_data_scheme	Adds the data scheme `scheme` (Android's `addDataScheme`: `file`, `content`, `package`).
+doc	intent	IntentFilter	add_data_type	Adds the data type `mimeType` (Android's `addDataType`: `image/png`, `image/*`, `*/*`).\n\n**Panics**\n\n`mimeType` isn't `type/subtype` (Android's `MalformedMimeTypeException`).
+param	mimeType	isn't `type/subtype` (Android's `MalformedMimeTypeException`)
+doc	intent	Intent	add_flags	Adds `flags` to its own (Android's `addFlags`).
+doc	intent	Intent	categories	Its categories (Android's `getCategories()`: none when it has none).
+doc	intent	ComponentName	class_name	Its class's full name (Android's `getClassName()`).
+doc	activities	ResolvedActivity	component	The activity: its app's package and its class.
+doc	intent	Intent	component	The component it is for (Android's `getComponent()`): none for an implicit intent, which the system resolves by its action, data and categories.
+doc	intent	IntentData	component	The component it is for, which makes it explicit (Android's `getComponent()`).
+doc	intent	IntentFilter	count_actions	How many actions it has (Android's `countActions`).
+doc	intent	IntentFilter	count_categories	How many categories it has (Android's `countCategories`).
+doc	intent	IntentFilter	count_data_schemes	How many data schemes it has (Android's `countDataSchemes`).
+doc	intent	IntentFilter	count_data_types	How many data types it has (Android's `countDataTypes`).
+doc	intent	IntentData	data	Its data's URI as text (Android's `getDataString()`).
+doc	intent	Intent	data_string	Its data's URI as text (Android's `getDataString()`).
+doc	fake	FakeActivity	exported	Whether other apps may start it (its manifest's `android:exported`).
+doc	intent	Intent	extras	Its extras (Android's `getExtras()`: a copy; none when it has none).
+doc	fake	FakeActivity	filters	The intents it takes (its manifest's `<intent-filter>`s); an implicit intent reaches it only through a filter with `CATEGORY_DEFAULT`, as Android starts one.
+doc	intent	Intent	flags	Its flags (Android's `getFlags()`).
+doc	intent	ComponentName	flatten_to_short_string	`package/.Class` where the class is in the package, else `package/class` (Android's `flattenToShortString()`).
+doc	intent	ComponentName	flatten_to_string	`package/class` (Android's `flattenToString()`).
+doc	intent	Intent	for_component	An explicit intent for `component` alone (Android's `android.content.Intent().setComponent(component)`).
+doc	intent	Intent	from_data	An intent of what `data` holds (a backend's).
+doc	intent	IntentFilter	from_data	A filter of what `data` holds (a backend's).
+doc	intent	IntentFilter	get_action	Its action `index` (Android's `getAction`).\n\n**Panics**\n\n`index` not one of its actions' (Java's IndexOutOfBoundsException).
+param	index	not one of its actions' (Java's IndexOutOfBoundsException)
+doc	intent	Intent	get_boolean_extra	The boolean `name`, else `defaultValue` (Android's `getBooleanExtra`).
+doc	intent	Intent	get_bundle_extra	The bundle `name` (Android's `getBundleExtra`: a copy).
+doc	intent	Intent	get_double_extra	The number `name`, else `defaultValue` (Android's `getDoubleExtra`).
+doc	intent	Intent	get_float_extra	The number `name`, else `defaultValue` (Android's `getFloatExtra`).
+doc	intent	Intent	get_int_extra	The number `name`, else `defaultValue` (Android's `getIntExtra`).
+doc	intent	Intent	get_long_extra	The number `name`, else `defaultValue` (Android's `getLongExtra`).
+doc	intent	Intent	get_package	The package it is limited to (Android's `getPackage()`).
+doc	intent	Intent	get_string_array_extra	The array of strings `name` (Android's `getStringArrayExtra`).
+doc	intent	Intent	get_string_array_list_extra	The list of strings `name` (Android's `getStringArrayListExtra`).
+doc	intent	Intent	get_string_extra	The string extra `name` (Android's `getStringExtra`).
+doc	intent	Intent	get_type	Its data's MIME type (Android's `getType()`).
+doc	intent	IntentFilter	has_action	Whether it has `action` (Android's `hasAction`).
+doc	intent	Intent	has_category	Whether it has `category` (Android's `hasCategory`).
+doc	intent	IntentFilter	has_category	Whether it has `category` (Android's `hasCategory`).
+doc	intent	IntentFilter	has_data_scheme	Whether it has the data scheme `scheme` (Android's `hasDataScheme`).
+doc	intent	IntentFilter	has_data_type	Whether it has the data type `mimeType` (Android's `hasDataType`: `image/*` has `image/png`).
+doc	intent	Intent	has_extra	Whether it has the extra `name` (Android's `hasExtra`).
+doc	fake	FakeActivities	install	Installs `activity` (one of the same component replaced).
+doc	wire		intent_bytes	An intent's bytes.
+doc	activities	ResolvedActivity	is_default	Whether it is the one the intent starts without asking (the default the user chose, or the only one).
+doc	fake	FakeActivity	is_default	Whether the user made it the default among those that take an intent.
+doc	activities		is_start_activity_available	(stage 21) Whether this platform starts and resolves other apps' activities: Android's; not the desktops and the web, which have no apps by intent (an app shows or hides what starts one by it).
+doc	activities	ResolvedActivity	label	Its name as the user knows it (its label, in the user's language where the app has it).
+doc	intent	IntentFilter	match_action	Whether an intent of `action` passes its actions (Android's `matchAction`).
+doc	intent	IntentFilter	matches	Whether `intent` passes it (see `IntentFilterData.matches`).
+doc	intent	IntentFilterData	matches	Whether `intent` passes it, as Android's `android.content.IntentFilter.match` has it: its action one of the filter's; its data as the filter's schemes and types take it (a filter of neither takes an intent of neither; a filter of schemes an intent of one of them; a filter of types without schemes an intent of one of those types without data or of a `content:` or `file:` URI; `image/*` and `*/*` match a type's subtypes); each of its categories one of the filter's.
+doc	intent	IntentData	mime_type	Its data's MIME type (Android's `getType()`).
+doc	intent	ComponentName	package_name	Its package (Android's `getPackageName()`).
+doc	intent	IntentFilter	priority	Its priority among an ordered broadcast's receivers (Android's `getPriority`: the higher first; 0 unless set).
+doc	intent	Intent	put_extra	Puts the extra `name` (Android's `putExtra(String, …)`: a string, an `Int`, a `Long`, a `Boolean`, a `Double`, an array of strings, a bundle).\n\n```text\nIntent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Hello").putExtra("count", 3)\n```
+doc	intent	Intent	put_extras	Adds `extras`' values to its own (Android's `putExtras(Bundle)`).
+doc	intent		put_in	Puts it in `extras` as `name`.
+doc	intent	Intent	put_string_array_list_extra	Puts a list of strings (Android's `putStringArrayListExtra`).
+doc	intent	Intent	put_string_extra	Puts a string extra (Android's `putExtra(String, String)`; none: the extra is null).
+doc	activities		query_intent_activities	The activities that take `intent` (those that would start without the user's choice, or that a chooser would offer), the default first.
+doc	wire		read_bundle	Reads a bundle (none: broken bytes; `null`: a null bundle).
+doc	wire		read_filter	Reads a filter.
+doc	wire		read_intent	Reads an intent (none: broken bytes, or a component that isn't `package/class`).
+doc	wire		read_resolution	A resolution and its activities as KompozIntents writes them (none: broken bytes).
+doc	intent	Intent	remove_category	Takes `category` away (Android's `removeCategory`).
+doc	intent	Intent	remove_extra	Takes the extra `name` away (Android's `removeExtra`).
+doc	intent	Intent	remove_flags	Takes `flags` away from its own (Android's `removeFlags`).
+doc	wire		resolution_bytes	A resolution's and its activities' bytes (what KompozIntents writes; the tests').
+doc	activities		resolve_activity	What starting `intent` would do.
+doc	intent	Intent	scheme	The scheme of its data's URI (Android's `getScheme()`: what is before the first `:`).
+doc	intent	Intent	set_action	Sets its action (Android's `setAction`).
+doc	activities		set_activities_backend	Sets the platform's activities (as it starts: Android's as the app's library loads; a test's).
+doc	intent	Intent	set_class_name	Makes it for the class `className` of the app `packageName` (Android's `setClassName(String, String)`).
+doc	intent	Intent	set_component	Makes it for the component `component` alone (Android's `setComponent`: an explicit intent).
+doc	intent	Intent	set_data_and_type	Sets its data's URI and its MIME type (Android's `setDataAndType(android.net.Uri.parse(uri), type)`).
+doc	intent	Intent	set_data_string	Sets its data's URI, its type taken away (Android's `setData(android.net.Uri.parse(uri))`, which clears the type: use `setDataAndType` for both).
+doc	intent	Intent	set_flags	Sets its flags (Android's `setFlags`).
+doc	intent	Intent	set_package	Limits it to the app `package` (Android's `setPackage`).
+doc	intent	IntentFilter	set_priority	Sets its priority (Android's `setPriority`).
+doc	intent	Intent	set_type	Sets its data's MIME type, its data taken away (Android's `setType`, which clears the data: use `setDataAndType` for both).
+doc	intent	ComponentName	short_class_name	Its class's name short where it is in the package: `.ViewerActivity` (Android's `getShortClassName()`).
+doc	activities		start_activity	Starts the activity `intent` resolves to (its flags have `FLAG_ACTIVITY_NEW_TASK`).
+sample	StartActivitySample	val intent = remember { Intent(Intent.ACTION_VIEW, "geo:0,0?q=Galata+Kulesi") }\nval apps = remember(intent) { queryIntentActivities(intent) }\nvar status by remember { mutableStateOf("") }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isStartActivityAvailable() && resolveActivity(intent) != IntentResolution.None) {\n        Button(onClick = {\n            status = when (val started = startActivity(intent)) {\n                StartActivityResult.Started -> ""\n                StartActivityResult.NoActivity -> "No maps app"\n                else -> "The map didn't open: $started"\n            }\n        }) { Text("Show on the map") }\n    }\n    for (app in apps) Text(if (app.isDefault) "${app.label} (default)" else app.label)\n    Text(status)\n}
+doc	fake	FakeActivities	started	The intents started, in their order (as the backend was given them: `FLAG_ACTIVITY_NEW_TASK` added).
+doc	intent	Intent	to_data	What it holds now (a copy; a backend's).
+doc	intent	IntentFilter	to_data	What it holds now (a copy; a backend's).
+doc	intent	IntentFilterData	types	The MIME types of the data it takes (`image/png`, `image/*`, `*/*`).
+doc	fake	FakeActivities	uninstall	Takes the app `packageName`'s activities away.
+doc	fake	FakeActivity	visible	Whether the app may see it (Android 11+'s package visibility: its manifest's `<queries>`): resolving and querying find only those it may see, starting finds every one.
+doc	wire		write_bundle	Writes `b` (KompozR's bundle: the saved state's values) as the format's bundle.
+doc	wire		write_filter	Writes the filter `f`.
+doc	wire		write_intent	Writes the intent `i`.
+type	activities	ContextActivities	Android's `android.content.Context.startActivity` on KompozR's `android.content.Context` (`LocalContext.current`'s), as Compose code calls it.
+type	activities	IntentResolution	What starting an intent would do (`resolveActivity`), without starting it.
+type	activities	PlatformActivities	A platform's activities (`setActivitiesBackend`): called on the thread `startActivity` and the others are called on (the UI thread, from a click or an effect), answering at once.
+type	activities	ResolvedActivity	An activity that takes an intent (`queryIntentActivities`).
+type	activities	StartActivityResult	What `startActivity` did.
+type	fake	FakeActivities	Activities a test installs (the process's backend while it is set: `setActivitiesBackend` (crate::set_activities_backend)): what takes an intent as Android has it — an explicit intent its component alone, an implicit one each activity with a filter that takes it with `CATEGORY_DEFAULT`, limited to its package where it names one —, the one it starts the default or the only one (else the system's chooser), the intents started kept in order (`started`).
+type	fake	FakeActivity	An activity of an app a `FakeActivities` has installed.
+type	intent	ComponentName	An app's component — an activity, a service, a receiver — by its package and its class (Android's `android.content.ComponentName`). The class is its full name (`com.example.viewer.ViewerActivity`).
+type	intent	Intent	A message to an app (Android's `android.content.Intent`): its action, its data's URI and type, the package or the component it is limited to, its categories, its flags and its extras. What a broadcast carries (kompoz-broadcast's receivers get one) and what starts another app's activity (`startActivity` (crate::start_activity)). A clone is the same object (Kotlin's reference).
+type	intent	IntentData	What an intent holds (a backend's: what crosses to and from the platform).
+type	intent	IntentExtra	A value an intent's extra can be (`android.content.Intent.putExtra`, Android's `putExtra(String, …)` overloads): a string, a whole number of 32 or 64 bits, a boolean, a number of 64 bits, a list of strings.
+type	intent	IntentFilter	What a broadcast receiver or an activity takes (Android's `android.content.IntentFilter`): the actions, the categories, the data schemes and the data types of the intents it takes, and its priority among the receivers of an ordered broadcast (the higher first). A clone is the same object (Kotlin's reference).
+type	intent	IntentFilterData	What an intent filter holds (a backend's: what crosses to the platform).

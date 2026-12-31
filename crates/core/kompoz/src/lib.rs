@@ -335,9 +335,21 @@ pub use kompoz_share as share;
 // (stage 21: the trash)
 #[cfg(feature = "trash")]
 pub use kompoz_trash as trash;
+// (stage 21: the desktop shell's pieces)
+#[cfg(feature = "file-manager-service")]
+pub use kompoz_file_manager_service as file_manager_service;
+#[cfg(feature = "terminal")]
+pub use kompoz_terminal as terminal;
+#[cfg(feature = "wake-lock")]
+pub use kompoz_wake_lock as wake_lock;
+#[cfg(feature = "wallpaper")]
+pub use kompoz_wallpaper as wallpaper;
 // (Android's broadcast receivers)
 #[cfg(feature = "broadcast")]
 pub use kompoz_broadcast as broadcast;
+// (stage 21: Android's intents, another app's activity started or resolved)
+#[cfg(feature = "intent")]
+pub use kompoz_intent as intent;
 // (the authentication prompt)
 #[cfg(feature = "authentication")]
 pub use kompoz_authentication as authentication;
@@ -437,8 +449,18 @@ kompoz_platform::link_libraries!(kompoz_open_with);
 kompoz_platform::link_libraries!(kompoz_share);
 #[cfg(feature = "trash")]
 kompoz_platform::link_libraries!(kompoz_trash);
+#[cfg(feature = "file-manager-service")]
+kompoz_platform::link_libraries!(kompoz_file_manager_service);
+#[cfg(feature = "terminal")]
+kompoz_platform::link_libraries!(kompoz_terminal);
+#[cfg(feature = "wallpaper")]
+kompoz_platform::link_libraries!(kompoz_wallpaper);
+#[cfg(feature = "wake-lock")]
+kompoz_platform::link_libraries!(kompoz_wake_lock);
 #[cfg(feature = "broadcast")]
 kompoz_platform::link_libraries!(kompoz_broadcast);
+#[cfg(feature = "intent")]
+kompoz_platform::link_libraries!(kompoz_intent);
 #[cfg(feature = "authentication")]
 kompoz_platform::link_libraries!(kompoz_authentication);
 #[cfg(feature = "haptics")]
@@ -973,11 +995,31 @@ pub mod prelude {
         TrashError, TrashFeature, TrashItem, delete_permanently, empty_trash, is_trash_available, move_to_trash,
         restore_from_trash, restore_from_trash_to, trashed_items,
     };
+    // (stage 21: the desktop's file manager, the KompozR library kompoz-file-manager-service)
+    #[cfg(feature = "file-manager-service")]
+    pub use kompoz_file_manager_service::{
+        FileManagerRequest, FileManagerRequestKind, FileManagerServer, FileManagerService, FileManagerServiceError,
+        is_file_manager_service_available, serve_file_manager,
+    };
+    // (stage 21: "open terminal here", the KompozR library kompoz-terminal)
+    #[cfg(feature = "terminal")]
+    pub use kompoz_terminal::{TerminalApp, TerminalError, default_terminal, is_terminal_available, open_terminal};
+    // (stage 21: "set as wallpaper", the KompozR library kompoz-wallpaper)
+    #[cfg(feature = "wallpaper")]
+    pub use kompoz_wallpaper::{WallpaperError, WallpaperTarget, is_wallpaper_target_supported, set_wallpaper};
+    // (stage 21: the device kept awake, the KompozR library kompoz-wake-lock)
+    #[cfg(feature = "wake-lock")]
+    pub use kompoz_wake_lock::{WakeLock, WakeLockError, acquire_wake_lock, is_wake_lock_available};
     // (stage 20: Android's broadcast receivers, an ordered broadcast answered while the screen is resumed)
     #[cfg(feature = "broadcast")]
     pub use kompoz_broadcast::{
-        BroadcastReceiver, BroadcastReceiverCallbacks, ContextCompat, ContextReceivers, Handler, Intent, IntentFilter,
-        Looper,
+        BroadcastReceiver, BroadcastReceiverCallbacks, ContextCompat, ContextReceivers, Handler, Looper,
+    };
+    // (stage 21: Android's intents — kompoz-broadcast's too —, another app's activity started by one or resolved)
+    #[cfg(feature = "intent")]
+    pub use kompoz_intent::{
+        ComponentName, ContextActivities, Intent, IntentFilter, IntentResolution, ResolvedActivity,
+        StartActivityResult, is_start_activity_available, query_intent_activities, resolve_activity, start_activity,
     };
     // (the clipboard's entries, Compose's androidx.compose.ui.platform.ClipEntry & co.)
     pub use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};

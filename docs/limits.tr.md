@@ -1700,8 +1700,8 @@ Android telefon).
 - Bir sonucun ve bir intent'in ekleri KompozR'ın `Bundle`'ıdır (kaydedilen durumun değerleri): bir tam sayı sığıyorsa
   `Int`, sığmıyorsa `Long` olarak, bir kayan noktalı sayı `Double` olarak (Android'in verdiği bir `Float` ondalık
   değeriyle gelir), bir `Char` `String` olarak geçer; türleri karışık bir liste ve `Bundle` dışındaki bir `Parcelable`
-  (bir `Uri` metni olarak gelir) taşınmaz. Bir intent'in `data`'sı metnidir (`dataString`); bileşeni, türü, klip
-  verisi ve seçicisi okunmaz.
+  (bir `Uri` metni olarak gelir) taşınmaz. Bir intent'in `data`'sı metnidir (`dataString`); (aşama 21) türü ve
+  bileşeni de okunur (kompoz-intent'in `Intent`'i), klip verisi ve seçicisi okunmaz.
 - Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Android'de yalnızca öykünücüde
   denendi (CI'ın yayın denetimi: `am broadcast`'ten sıralı bir yayın, öncelikleri, izinleri ve sonucun ekleri,
   uygulama duraklayınca alıcının gitmesi); henüz gerçek bir telefonda Konrul ile denenmedi.
@@ -1967,6 +1967,27 @@ Android telefon).
   varsayılanı 1920x1080; panelleri yoktur) ve yeniden serbest kalınca kendi boyutuna döner; orada bunu kendiliğinden
   yapan bir tuş yoktur (F11 masaüstündeki gibi uygulamanındır: bir betiğin `key F11`'i uygulamanın işleyişine ulaşır).
 
+## Niyetler (kompoz-intent)
+
+- (aşama 21) Başka bir uygulamanın etkinliği yalnızca Android'de başlatılır ve çözümlenir: masaüstlerinde ve web'de
+  uygulamalar niyetle bilinmez, bu yüzden `startActivity` `StartActivityResult.Unsupported`, `resolveActivity`
+  `IntentResolution.None`, `queryIntentActivities` boş bir liste yanıtlar (`isStartActivityAvailable()` orada
+  yanlıştır).
+- Bir etkinlik sonuç beklenmeden başlatılır: `startActivityForResult` ve Activity Result API'sinin sözleşmeleri
+  yoktur; `Intent.createChooser` (birkaç uygulama bir niyeti alıp hiçbiri varsayılan olmadığında sistemin seçicisi
+  kendiliğinden gelir), `ClipData`, bir seçici, ek verilerde `Bundle` dışındaki bir `Parcelable` (bir `Uri` metni
+  olarak gider) ve onunla bir hizmet başlatmak ya da yayın göndermek de yoktur.
+- Her başlatma kendi görevindedir (`openApp` ile `openUri`'nin başlattıkları gibi `FLAG_ACTIVITY_NEW_TASK` eklenir);
+  Android'in arka plandan etkinlik başlatma sınırları geçerlidir (uygulama öndeyken başlatın). Verisi olan bir
+  `file:` URI'si, okuma izniyle KompozR'ın dosya sağlayıcısının bir `content:` URI'si olarak gider; ek verilerdeki
+  dosya URI'leri değiştirilmez.
+- Android 11'den bu yana `resolveActivity` ve `queryIntentActivities` yalnızca uygulamanın
+  `[package.metadata.kompoz.android.queries]` tablosunun adlandırdığı uygulamaları görür (`intents`, `packages`,
+  `providers`; asla `QUERY_ALL_PACKAGES` değil). Sorulan bir niyetin `<data>`'sı tek bir şema, ana makine ve türdür:
+  bir niyet süzgecinin yolları ve bağlantı noktaları onun anahtarları değildir.
+- Android'in JVM testlerinde (JNI kayıtları) ve bir testin uygulamalarıyla başsız denendi; henüz bir telefonda ya da
+  öykünücüde denenmedi (kendine ait bir cihaz denetimi henüz yok).
+
 ## Birlikte aç (kompoz-open-with)
 
 - Varsayılan yapmak: bunu yalnızca Linux yazar (kullanıcının `mimeapps.list`'i, GLib'in `set_as_default_for_type`'ı
@@ -2054,6 +2075,48 @@ Android telefon).
   derledi. Linux arka ucu testlerde geçici evlerde ve kendi topdir çöp kutusuyla ikinci bir diskte (derleme
   klasörününkü) çalıştı, masaüstünün kendi çöp kutusunda hiç çalışmadı.
 - Web'de yoktur (`isTrashAvailable` her özellik için false).
+
+## Masaüstünün dosya yöneticisi, uçbirim, duvar kâğıdı, uyanık tutma (kompoz-file-manager-service, kompoz-terminal, kompoz-wallpaper, kompoz-wake-lock)
+
+- Dosya yöneticisi hizmeti: yalnızca Linux (`org.freedesktop.FileManager1` freedesktop masaüstlerinindir; Windows'un
+  Gezgin'inin, macOS'un Finder'ının ve Android'in Dosyalar'ının başka bir uygulamanın sunabileceği bir adı yoktur).
+  Adı ilk alan uygulama sunar; `replaceExisting` onu yalnızca izin veren bir yöneticiden alır (KDE'nin Dolphin'i ve
+  GNOME'un Nautilus'u çalışırken onu tutar). Bir Flatpak adı dışa açamaz (uygulama kimliğinin dışında), bu yüzden
+  korumalı alandaki bir uygulama onu çalışırken sunar, onun için başlatılmaz. Veri yolunun hizmet dosyası
+  uygulamanın paketlerinden gelir (manifest standardında `linux.dbus_services`; onu paketlere yazmak kompoz aracının
+  işidir, henüz yapılmadı). `ShowItems` çağıranın başlatma kimliğini `activationToken` olarak verir; pencereyi onunla
+  öne getirmek uygulamanındır.
+- Uçbirim: Linux yalnızca masaüstlerinin seçimlerini tuttuğu yerlere bakar (xdg-terminal-exec, `$TERMINAL`, KDE'nin
+  `kdeglobals`'ı, GNOME'un, Cinnamon'ın ve MATE'in `gsettings` ile GSettings'i, COSMIC'in `system_actions`'ı, Xfce'nin
+  `helpers.rc`'si, `x-terminal-emulator`), ayarı bir şey söylemiyorsa her masaüstünün kendi uçbirimi; bunların hiçbiri
+  olmayan başka bir masaüstü uçbirim bulamaz. Klasör uçbirimin çalışma dizinidir, bilinen uçbirimler için de (Konsole,
+  GNOME Terminal, Ptyxis, Console, Xfce'ninki, MATE'inki, Tilix, Terminator, LXTerminal, foot, Alacritty, kitty,
+  QTerminal, WezTerm) kendi seçeneği; sunucu olan başka bir uçbirim (pencerelerini çalışan bir süreçte açan) kendi
+  klasöründe açılabilir. Korumalı alanda (Flatpak) ana sistemin uçbirimleri görünmez: hiçbiri bulunmaz.
+  Windows Terminal `wt.exe` takma adıyla; macOS'ta yalnızca Terminal.app (kullanıcının yeğlediği başka bir uçbirim
+  uygulamasına sorulmaz).
+- Duvar kâğıdı: tek başına kilit ekranı yalnızca KDE Plasma'da, Windows'ta ve Android'de; GNOME'un, Cinnamon'ın,
+  MATE'in, COSMIC'in ve macOS'un kendine ait bir kilit ekranı resmi yoktur (`Both` masaüstününkini ayarlar).
+  Plasma'nın masaüstü `plasmashell`'in betikleriyle (her masaüstünün resim eklentisi ayarlanır), kilit ekranı
+  `kwriteconfig6`/`kwriteconfig5` ile (`kscreenlockerrc`). Windows'un kilit ekranı: destekleniyorsa
+  `UserProfilePersonalizationSettings`, yoksa `LockScreen.SetImageFileAsync`; paketlenmemiş bir uygulama
+  reddedilebilir (Windows'un hatası aktarılır) ve Grup İlkesi onu kilitleyebilir. macOS her ekranın masaüstünü ayarlar
+  (her biri kendi ölçekleme seçeneklerini korur); o anki dışındaki bir Space kendi resmini korur. Portal (korumalı
+  alandaki uygulamalar ve yukarıda adı geçmeyen masaüstleri) kendi önizlemesini gösterip sorabilir; reddedilirse
+  `Cancelled`. Android: `SET_WALLPAPER` (olağan izin, kurulumda verilir); bunu yasaklayan bir aygıt ya da iş profili
+  `isWallpaperTargetSupported` false'tur.
+- Uyanık tutma: Linux uykuyu logind ile engeller (`Inhibit("sleep", …, "block")`; tutulan kilit logind'in dosya
+  tanımlayıcısıdır), korumalı alandaki bir uygulama portalın `Inhibit`'i ile (askıya alma); ekranı açık tutmaz,
+  boşta kilitlenmeyi de durdurmaz. Windows, bir iş parçacığının olan ve onunla biten `SetThreadExecutionState` yerine
+  bir güç isteği kullanır (`PowerSetRequest(PowerRequestSystemRequired)`, nedenini `powercfg /requests` gösterir);
+  macOS bir IOKit iddiası (`PreventUserIdleSystemSleep`). Android'in `PARTIAL_WAKE_LOCK`'u `WAKE_LOCK` ister (olağan,
+  kurulumda verilir); Doze yine de uygulamanın ağını durdurur, uzun süren bir iş ön plan hizmetinde olmalıdır.
+- Windows, macOS ve Android burada derlendi (çapraz clippy), çalıştırılmadı; Android modüllerinin Kotlin tarafını
+  yalnızca CI derledi. Linux arka uçları testlerin kendi sahtelerine karşı çalıştı: testin bir D-Bus'ı (logind,
+  portal, Plasma'nın kabuğu, dosya yöneticisini çağıran biri, uygulamayı hizmet dosyasıyla başlatan veri yolu),
+  testin klasörlerinde `kwriteconfig6` ve `gsettings` (keyfile arka ucu), testin uçbirimleri; asla masaüstünün
+  kendisi.
+- Webde hiçbiri yoktur (her kullanılabilirlik sorgusu false).
 
 ## Pencere arka planları
 

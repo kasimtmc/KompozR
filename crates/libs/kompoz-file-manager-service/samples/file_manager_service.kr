@@ -1,0 +1,18 @@
+// Samples of kompoz-file-manager-service: the app as the desktop's file manager ("show in folder" from other apps).
+package dev.kompozr.file.manager.service.samples
+
+import dev.kompozr.file.manager.service.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(FileManagerService)
+@Kompozable
+fun FileManagerServiceSample() {
+    var shown by remember { mutableStateOf("") }
+    FileManagerService(onRequest = { request ->
+        shown = "${request.kind}: ${request.uris.joinToString(", ")}"
+    })
+    Text(if (isFileManagerServiceAvailable()) shown else "Not on this platform")
+}

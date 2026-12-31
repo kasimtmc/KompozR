@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's intents (KompozIntents): no component and no permission of their own. The other apps an app resolves
+     intents to are the app's to declare (its Cargo.toml's [package.metadata.kompoz.android.queries], which the kompoz
+     tool writes into its manifest's <queries>): starting an implicit intent needs none of it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

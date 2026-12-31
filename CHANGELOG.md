@@ -5,6 +5,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The desktop's file manager, "open terminal here", "set as wallpaper", the device kept awake (stage 21, s21-shell)
+
+- Four new libraries, each its own feature of the umbrella and each with an availability query:
+  `kompoz-file-manager-service` (`file-manager-service`): `FileManagerService(on_request)` (Kotlin's
+  `FileManagerService(onRequest = …)`) and `serve_file_manager` serve `org.freedesktop.FileManager1` (`ShowFolders`,
+  `ShowItems`, `ShowItemProperties`, Introspect, Ping) on the session bus, the requests heard on the UI thread as
+  `FileManagerRequest`s; the name shared fairly (`replace_existing`, the service ending as another takes it); the
+  D-Bus service file the bus starts the app by (`dbus_service_file`). Linux only.
+- `kompoz-terminal` (`terminal`): `open_terminal(dir)`, `default_terminal()`, `is_terminal_available()`: Linux's
+  xdg-terminal-exec, `$TERMINAL`, KDE's, GNOME's, Cinnamon's, MATE's, COSMIC's and Xfce's choice,
+  `x-terminal-emulator`; Windows Terminal (`wt -d`) else the console; macOS Terminal.app.
+- `kompoz-wallpaper` (`wallpaper`): `set_wallpaper(path, WallpaperTarget)` (`Desktop`, `LockScreen`, `Both`) and
+  `is_wallpaper_target_supported(target)`: the desktop portal's `SetWallpaperFile`, Plasma's shell scripting and
+  `kscreenlockerrc`, GSettings (GNOME, Cinnamon, MATE), COSMIC's configuration; IDesktopWallpaper and the lock
+  screen's personalization settings on Windows; NSWorkspace on macOS; WallpaperManager on Android (`SET_WALLPAPER`).
+- `kompoz-wake-lock` (`wake-lock`): `acquire_wake_lock(reason)` gives a `WakeLock` (released by `release()` or as it
+  is dropped; a clone is the same lock), `is_wake_lock_available()`: logind's `Inhibit("sleep")` or the portal's
+  `Inhibit`, a Windows power request, an IOKit assertion, Android's `PARTIAL_WAKE_LOCK` (`WAKE_LOCK`).
+- The manifest standard (kompoz-api-index): `linux.dbus_services`, the D-Bus names the bus starts an app for, checked
+  as bus names, `App::linux_dbus_services` and `manifest::dbus_service_file`.
+
 ### The composition player: a multitrack edit previewed as it is exported (stage 20, s21 multitrack part 2)
 
 - `CompositionPlayer` (Media3's, with its `Builder`, `set_composition` / `set_composition_from`, `prepare`,
@@ -72,6 +93,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   Android have no such mark.
 - kompoz-platform: `transfer::gnome_files(uris, cut)`, GNOME's list of files cut or copied (`gnome_copied_files`
   the copied one, as before).
+
+### kompoz-intent: another app's activity started by an intent, or resolved without starting it (stage 21, s21-intent)
+
+- A new library (the umbrella's `intent`; `broadcast` now brings it): Android's `Intent` moved here from
+  kompoz-broadcast, which re-exports it with `IntentFilter` (its API kept: `kompoz_broadcast::Intent` is this one).
+  The intent gains its data's type (`set_type`, `get_type`, `set_data_and_type`; `set_data_string` and `set_type`
+  clear each other as Android's do), its component (`ComponentName`: `new`, `flatten_to_short_string`,
+  `unflatten_from_string`; `set_component`, `set_class_name`, `for_component`), `Intent(action, uri)`
+  (`with_action_and_data`), `add_flags` / `remove_flags`, `remove_category`, `put_extra(name, value)` of a string,
+  `Int`, `Long`, `Boolean`, `Double`, an array of strings or a bundle (`IntentExtra`), and Android's common
+  `ACTION_*`, `CATEGORY_*`, `EXTRA_*` and `FLAG_ACTIVITY_*` / `FLAG_GRANT_*` constants. `IntentFilter` gains data types
+  (`add_data_type`, `has_data_type`, `count_data_types`), matched as Android's `IntentFilter.match` does.
+- `start_activity(intent)` (and `context.start_activity(intent)`: `ContextActivities`) answers `StartActivityResult`
+  (`Started`, `NoActivity`, `Unsupported`, `Failed`); `resolve_activity(intent)` answers `IntentResolution`
+  (`Package(ComponentName)`, `Chooser`, `None`); `query_intent_activities(intent)` lists the `ResolvedActivity`s
+  (component, label, default first); `is_start_activity_available()` is false on the desktops and the web. Android:
+  `Context.startActivity` with `FLAG_ACTIVITY_NEW_TASK` (as `openUri` does), a `file:` URI given as a
+  `KompozFileProvider` URI with read permission; `PackageManager.resolveActivity` / `queryIntentActivities` with
+  `MATCH_DEFAULT_ONLY`, the chooser told from the default by whether the resolved activity is among those listed.
+  The `:kompoz-intent` Gradle module (KompozIntents, KompozIntentWire) carries the intent's and the filter's records;
+  `:kompoz-broadcast` builds on it, its intents now crossing with their type and component and its filters with
+  their types. A test installs apps with `FakeActivities` / `FakeActivity`.
+- The manifest standard's `[package.metadata.kompoz.android.queries]` gains `intents` (tables: `action` required,
+  `scheme`, `host`, `mime_type`, `categories`) and `providers` (authorities), checked (`cargo xtask manifests
+  --check`, `kompoz check`) and written by `manifest::App::android_manifest` into `<queries>` as `<intent>` and
+  `<provider>` entries beside the `<package>`s; the showcase's Gradle settings write the same part with the same
+  checks. The kompoz tool's own settings template (`kompoz new --android`) has the older block until its repository
+  follows.
+- Tests: the intent, its component and the filters' matching (unit), the wire against the Kotlin half's bytes
+  (JUnit on the JVM, both modules), the guide's part 10 example ("Another app's screen started", Kotlin and Rust)
+  over a test's apps, a Kotlin sample. Docs: the guide (EN, TR), the manifest reference, docs/limits.md (EN, TR).
 
 ### kompoz-open-with: "Open with" — the apps for a file, opening with one, the system's chooser, make default (stage 21, s21-openwith)
 

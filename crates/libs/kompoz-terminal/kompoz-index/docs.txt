@@ -1,0 +1,22 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_terminal's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_terminal
+doc		TerminalError	Failed	It couldn't be started, in the system's words.
+doc		TerminalError	NoTerminal	No terminal was found (Linux: none of the places the module docs list names one that is installed).
+doc		TerminalError	NotFound	The folder isn't there (or isn't a folder).
+doc		TerminalError	Unsupported	This platform has none (`isTerminalAvailable` says so), or no backend was set.
+doc			default_terminal	The terminal `openTerminal` would open (its name for a menu: "Open in Konsole"), if one is found.
+doc			is_available	Whether it has terminals at all (quickly: the platform, not a search).
+doc			is_terminal_available	Whether this platform opens terminals (module docs): what an app shows its "Open terminal here" by. Linux, Windows and macOS do (where no terminal is installed, `openTerminal` says so); Android, the web and the headless platform don't.
+doc		TerminalApp	name	Its name as the user knows it (`Konsole`, `GNOME Terminal`, `Windows Terminal`, `Terminal`).
+doc			open	The terminal started in `directory` (there, absolute, a folder).
+doc			open_terminal	Opens the user's terminal in the folder `directory` ("open terminal here"); it runs on its own, the app doesn't wait for it. A folder that isn't there is `TerminalError.NotFound`.\n\n```text\nopenTerminal("/home/me/Projects").onFailure { status = "No terminal: $it" }\n```
+sample	OpenTerminalSample	val folder = "/home/me/Projects"\nvar status by remember { mutableStateOf("") }\nif (isTerminalAvailable()) {\n    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n        Button(onClick = { status = openTerminal(folder).exceptionOrNull() ?: "" }) {\n            Text("Open ${defaultTerminal()?.name ?: "terminal"} here")\n        }\n        Text(status)\n    }\n}
+doc		TerminalApp	program	The program started (`konsole`, `/usr/bin/ptyxis`, `wt.exe`, `open`).
+doc			set_terminal_backend	The platform's terminal from now on (set as it starts; a test's; none: there is none).
+doc			terminal	The terminal `open` would start, if one is found.
+doc			terminal_backend	The platform's terminal, if it has one.
+type		TerminalApp	A terminal app: what `openTerminal` opens.
+type		TerminalBackend	A platform's terminal (`setTerminalBackend`): asked on the caller's thread (quickly: it starts the terminal and doesn't wait for it).
+type		TerminalError	Why no terminal was opened.

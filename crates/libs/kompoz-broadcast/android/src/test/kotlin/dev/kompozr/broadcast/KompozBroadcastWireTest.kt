@@ -1,5 +1,6 @@
 package dev.kompozr.broadcast
 
+import dev.kompozr.intent.KompozIntentWire
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,14 +52,16 @@ class KompozBroadcastWireTest {
             "ints" to intArrayOf(1, -2), "strings" to arrayOf("a", "b"), "inner" to mapOf("k" to 1),
             "bundles" to listOf(mapOf("x" to "y")), "intList" to arrayListOf(4, 5), "c" to 'z',
         )
-        val i = KompozBroadcastWire.IntentFields(
-            "com.plyg.airlink.action.FLUNG", "file:///sdcard/a.txt", null, 0x10,
-            listOf("android.intent.category.DEFAULT"), extras,
+        val i = KompozIntentWire.IntentFields(
+            "com.plyg.airlink.action.FLUNG", "file:///sdcard/a.txt", "text/plain", null, "com.plyg.raf/com.plyg.raf.Main",
+            0x10, listOf("android.intent.category.DEFAULT"), extras,
         )
         val back = KompozBroadcastWire.readIntent(KompozBroadcastWire.intent(i))
         assertEquals(i.action, back.action)
         assertEquals(i.data, back.data)
+        assertEquals(i.type, back.type)
         assertNull(back.pkg)
+        assertEquals(i.component, back.component)
         assertEquals(0x10, back.flags)
         assertEquals(i.categories, back.categories)
         val e = back.extras!!
@@ -78,12 +81,13 @@ class KompozBroadcastWireTest {
 
     @Test
     fun aFilterIsReadAsRustWritesIt() {
-        val f = KompozBroadcastWire.FilterFields(-3, listOf("a", "b"), listOf("c"), listOf("file"))
-        val back = KompozBroadcastWire.readFilter(KompozBroadcastWire.filter(f))
+        val f = KompozIntentWire.FilterFields(-3, listOf("a", "b"), listOf("c"), listOf("file"), listOf("text/*"))
+        val back = KompozBroadcastWire.readFilter(KompozIntentWire.filter(f))
         assertEquals(-3, back.priority)
         assertEquals(f.actions, back.actions)
         assertEquals(f.categories, back.categories)
         assertEquals(f.schemes, back.schemes)
+        assertEquals(f.types, back.types)
     }
 
     @Test

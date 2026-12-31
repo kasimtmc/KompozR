@@ -224,6 +224,8 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-audio-tags", &[Linux, Macos, Android]),
     ("kompoz-av1", &[Linux, Windows, Android, Web]),
     ("kompoz-broadcast", &[Android]),
+    // (stage 21: an intent started or resolved: Android's; the desktops and the web say they have none)
+    ("kompoz-intent", &[Android]),
     ("kompoz-camera", &[Linux, Windows, Macos, Android, Web]),
     // (stage 20: the core HTTP layer brought in for its network images everywhere but the web, whose browser fetches)
     ("kompoz-coil", &[Web]),
@@ -265,6 +267,12 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-net-websocket", &[Android]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-open-with", &[Linux, Windows, Macos, Android]),
+    // (stage 21: the desktop shell's pieces; the file manager service is Linux's session bus alone, its URIs' paths
+    // Unix's bytes; the terminal spawns a Unix process group)
+    ("kompoz-file-manager-service", &[Linux, Macos, Android]),
+    ("kompoz-terminal", &[Linux, Windows, Macos, Android]),
+    ("kompoz-wallpaper", &[Linux, Windows, Macos, Android]),
+    ("kompoz-wake-lock", &[Linux, Windows, Macos, Android]),
     ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-scaling", &[Macos, Android, Web]),
@@ -390,7 +398,11 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-open-with",
     "kompoz-share",
     "kompoz-trash",
+    "kompoz-terminal",
+    "kompoz-wallpaper",
+    "kompoz-wake-lock",
     "kompoz-broadcast",
+    "kompoz-intent",
     "kompoz-authentication",
     "kompoz-haptics",
     "kompoz-camera",
