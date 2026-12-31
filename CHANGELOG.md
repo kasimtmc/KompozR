@@ -7,6 +7,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [0.7.0] - 2026-12-31
 
+### kompoz-archive builds on the web and 32-bit targets; `yield()` suspends again in Kotlin's syntax
+
+- kompoz-archive's zstd decoder read a literals section's five-byte header (literals of 16 KiB and more) into a
+  `usize` shifted by 32, which doesn't build where `usize` is 32 bits (wasm32: every web build with an archive
+  library); it is read as a `u64` now. Its xxHash's stripe loop is the lanes' iterator (clippy's
+  `needless_range_loop` on Rust 1.101).
+- The Kotlin index left kotlinx's `yield()` (`kompoz_coroutines::r#yield`) out since it was cut to what a path from
+  outside a crate reaches: a re-export of a raw identifier (`pub use executor::r#yield`) wasn't matched with its
+  definition, so `yield()` in a coroutine was a plain call to a future never awaited. Raw identifiers are now read
+  by their names in every `use`, and the index has `yield` again.
+- `Cargo.lock` lists the codec libraries kompoz-media links (CI builds `--locked`); `xtask/api-breaks.txt`
+  acknowledges the breaks cargo-semver-checks finds against 0.6.0 (fields, variants, a trait method, `Copy` and a
+  discriminant) and drops the lines that acknowledged nothing.
+
 ### kompoz-media on Linux no longer panics when the ALAC or WavPack decoder is linked
 
 - With `media-codecs-alac` or `media-codecs-wavpack` added, the Linux player panicked as GStreamer started ("index out
