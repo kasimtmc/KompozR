@@ -34,6 +34,8 @@ kompoz-platform/win32_windows kompozable Focus rr crates/core/kompoz-platform/te
 * kompozable FramedContent rrrrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 kompoz-platform/app_core kompozable Framer r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/wayland_display kompozable HiddenPointer - crates/core/kompoz-platform/tests/wayland_display.rs
+kompoz-platform/wayland_display kompozable HideToTray r crates/core/kompoz-platform/tests/support/hide_to_tray.rs
+kompoz-platform/x11_windows kompozable HideToTray r crates/core/kompoz-platform/tests/support/hide_to_tray.rs
 kompoz-platform/windows kompozable LastWindow r crates/core/kompoz-platform/tests/windows.rs
 kompoz-platform/app_core kompozable ListRow r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/windows kompozable Listed - crates/core/kompoz-platform/tests/windows.rs
@@ -61,6 +63,7 @@ kompoz-platform/x11_windows kompozable Shaped - crates/core/kompoz-platform/test
 * kompozable ShapedWindowFrame rrrrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 kompoz-platform/macos_display kompozable States - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/win32_windows kompozable States - crates/core/kompoz-platform/tests/win32_windows.rs
+* super TestDir - Path
 kompoz-platform/macos_display kompozable TitledBackdrop - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/macos_display kompozable TrayIcons - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/win32_windows kompozable TrayIcons - crates/core/kompoz-platform/tests/win32_windows.rs

@@ -5,3 +5,4 @@
 # <scope> <kind> <name> <parameters> <owner>
 counter-kotlin/headless kompozable Counter - examples/counter/src/counter.rs
 counter-kotlin/windows kompozable Counter - examples/counter/src/counter.rs
+counter-kotlin/x11 kompozable Counter - examples/counter/src/counter.rs

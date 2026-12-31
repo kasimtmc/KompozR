@@ -440,12 +440,12 @@ pub(crate) const JOBS: &[Job] = &[
     // guide's headings).
     Job { name: "docs", covers: &[Covers::AnyPackage, Covers::Docs] },
     Job { name: "linux-wpe", covers: &[Covers::Packages(Linux, &["kompoz-webview"])] },
-    // (the Counter on Weston and Xvfb, the showcase's native video layer, the platform's display tests)
+    // (the Counter and the Kotlin Counter on Weston and Xvfb, the showcase's native video layer, the platform's display tests)
     Job {
         name: "linux-display",
         covers: &[
             Covers::Carries(Linux),
-            Covers::Packages(Linux, &["counter", "showcase", "kompoz-platform"]),
+            Covers::Packages(Linux, &["counter", "counter-kotlin", "showcase", "kompoz-platform"]),
             Covers::Files(&[NATIVE_LAYER_SCRIPT]),
         ],
     },
