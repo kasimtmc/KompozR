@@ -12,6 +12,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 mod multitrack;
+mod preview;
 
 /// A media of the test: `duration_us` of video at 30 fps (`w` × `h`) and/or a 440 Hz tone at `rate`.
 #[derive(Clone, Copy)]
@@ -168,6 +169,8 @@ struct Recorded {
     decoded: Vec<i64>,
     /// (stage 20) The media whose video decoders were opened (in order), how many are open, at most how many were.
     video_opens: Vec<String>,
+    /// (stage 20) The media whose sound decoders were opened (in order).
+    audio_opens: Vec<String>,
     live_video: i32,
     max_live_video: i32,
 }
@@ -267,6 +270,7 @@ impl ExportPlatform for FakePlatform {
     fn open_audio(&self, uri: &str) -> Result<Option<Box<dyn AudioDecoder>>, String> {
         let f = *fakes().get(uri).ok_or_else(|| format!("no {uri}"))?;
         Ok(f.audio.map(|(rate, channels)| {
+            self.recorded.lock().unwrap().audio_opens.push(uri.to_string());
             Box::new(FakeAudio {
                 format: PcmFormat { sample_rate: rate, channels },
                 next: 0,

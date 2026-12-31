@@ -76,7 +76,7 @@ fn export_kept(composition: Composition) -> (Arc<Mutex<Recorded>>, Rc<RefCell<He
     (rec, heard, pics)
 }
 
-fn clipped(uri: &str, start_ms: i64, end_ms: i64) -> EditedMediaItemBuilder {
+pub(super) fn clipped(uri: &str, start_ms: i64, end_ms: i64) -> EditedMediaItemBuilder {
     let clip = ClippingConfiguration::Builder().set_start_position_ms(start_ms).set_end_position_ms(end_ms).build();
     EditedMediaItem::Builder(MediaItem::Builder().set_uri(uri).set_clipping_configuration(clip).build())
 }

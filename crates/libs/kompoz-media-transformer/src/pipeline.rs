@@ -202,6 +202,12 @@ pub(crate) trait Probe {
     fn video(&mut self, uri: &str, shown: bool) -> Result<Option<VideoTrackInfo>, ExportException>;
     /// `uri`'s sound's format and duration, none where it has none.
     fn audio(&mut self, uri: &str) -> Result<Option<(PcmFormat, Option<i64>)>, ExportException>;
+    /// Whether `uri` couldn't be opened and is left out (a preview's: its item shows nothing and is silent, in its
+    /// place where its clipping says how long it is, else not placed at all).
+    fn left_out(&mut self, uri: &str) -> bool {
+        let _ = uri;
+        false
+    }
 }
 
 /// An export's probe: each decoder opened for its track's description and closed again.
@@ -268,6 +274,21 @@ pub(crate) fn probe(composition: &Composition, media: &mut dyn Probe) -> Result<
                 false => media.audio(uri)?,
             };
             let clip = edited.media_item.clipping_configuration;
+            if media.left_out(uri) {
+                let Some(end_us) = clip.end_us().filter(|e| *e > clip.start_us()) else { continue };
+                let start_us = clip.start_us();
+                items.push(Item {
+                    edited: edited.clone(),
+                    video: None,
+                    audio: None,
+                    start_us,
+                    end_us,
+                    map: TimeMap::new(edited.speed_provider.as_deref(), end_us - start_us),
+                    effects: VideoEffects::default(),
+                    size: (0.0, 0.0),
+                });
+                continue;
+            }
             let mut duration = video.as_ref().and_then(|v| v.duration_us).or_else(|| audio.as_ref().and_then(|a| a.1));
             if duration.is_none() && clip.end_us().is_none() && !edited.remove_video && !shown {
                 // (a hidden layer's item whose length nothing else says: its video asked, once)
@@ -313,15 +334,11 @@ pub(crate) fn probe(composition: &Composition, media: &mut dyn Probe) -> Result<
 }
 
 /// Each sequence's items placed, starts snapped within `tolerance_us` (an output frame).
-pub(crate) fn place(
-    sequences: &mut [Sequence],
-    composition: &Composition,
-    tolerance_us: i64,
-) -> Result<(), ExportException> {
+pub(crate) fn place(sequences: &mut [Sequence], tolerance_us: i64) -> Result<(), ExportException> {
     for (k, seq) in sequences.iter_mut().enumerate() {
-        let edited = &composition.sequences[k].edited_media_items;
+        let edited: Vec<EditedMediaItem> = seq.items.iter().map(|i| i.edited.clone()).collect();
         let lengths: Vec<Option<i64>> = seq.items.iter().map(|i| Some(i.output_us())).collect();
-        seq.placed = timeline::place(edited, &lengths, tolerance_us).map_err(|e| {
+        seq.placed = timeline::place(&edited, &lengths, tolerance_us).map_err(|e| {
             ExportException::new(ExportException::ERROR_CODE_FAILED_RUNTIME_CHECK, format!("sequence {k}: {e}"))
         })?;
     }
@@ -481,17 +498,20 @@ pub(crate) struct Decoding {
     /// Shows the first frame after its seek, whatever time is asked (a preview's scrubbing: the key frame at or
     /// before the time, nothing decoded past it).
     pub(crate) key_frame: bool,
+    /// Where it was last sought (µs of the media).
+    pub(crate) sought_us: Option<i64>,
 }
 
 impl Decoding {
     /// A decoder of `item`'s, just opened or sought.
     pub(crate) fn new(item: &Item, decoder: Box<dyn VideoDecoder>) -> Decoding {
-        Decoding { key: item.key(), decoder, done: false, current: None, next: None, key_frame: false }
+        Decoding { key: item.key(), decoder, done: false, current: None, next: None, key_frame: false, sought_us: None }
     }
 
     /// Sought to `source_us` (µs of the media): what it held forgotten.
     pub(crate) fn seek(&mut self, source_us: i64) -> Result<(), ExportException> {
         self.decoder.seek(source_us).map_err(decoding_error)?;
+        self.sought_us = Some(source_us);
         self.done = false;
         self.current = None;
         self.next = None;
@@ -1024,7 +1044,7 @@ pub(crate) fn timing(composition: &Composition, sequences: &mut [Sequence]) -> R
         .or_else(|| first_video(sequences).and_then(|v| v.frame_rate).filter(|f| *f > 0.0))
         .unwrap_or(30.0)
         .min(60.0);
-    place(sequences, composition, (1_000_000.0 / frame_rate as f64) as i64)?;
+    place(sequences, (1_000_000.0 / frame_rate as f64) as i64)?;
     let total_us = sequences
         .iter()
         .filter(|s| !s.looping)
