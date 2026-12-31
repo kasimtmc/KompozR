@@ -1122,6 +1122,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-icon-theme"
+version = "0.6.0"
+dependencies = [
+ "kompoz-mime",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-jewel"
 version = "0.6.0"
 dependencies = [
@@ -1746,6 +1759,7 @@ version = "0.6.0"
 dependencies = [
  "block2",
  "dispatch2",
+ "kompoz-icon-theme",
  "kompoz-mime",
  "kompoz-platform-sys",
  "kompoz-runtime",

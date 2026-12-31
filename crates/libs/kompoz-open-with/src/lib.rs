@@ -123,13 +123,29 @@ pub enum OpenWithFeature {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum AppIcon {
     /// A name in the desktop's icon theme (a Linux `.desktop` file's `Icon=org.kde.okular`), to look up in the theme
-    /// at the size wanted.
+    /// at the size wanted ([`AppIcon::resolved`] with the feature `icon-theme`).
     Named(String),
     /// An image file (a Linux `.desktop` file's `Icon=/opt/app/icon.png`: PNG, SVG or XPM).
     File(PathBuf),
     /// Its pixels (Windows', macOS's and Android's): `width` × `height`, 4 bytes each — red, green, blue and alpha,
     /// not premultiplied —, row by row from the top.
     Pixels { width: u32, height: u32, rgba: Vec<u8> },
+}
+
+#[cfg(feature = "icon-theme")]
+impl AppIcon {
+    /// (stage 21, feature `icon-theme`) The icon as an app draws it at `size` points and `scale` pixels a point: a
+    /// [`Named`](AppIcon::Named) one looked up in the desktop's icon theme (kompoz-icon-theme's `lookup_icon`: the
+    /// theme's file of the size nearest, a theme's it inherits, hicolor's) as a [`File`](AppIcon::File), none where
+    /// the theme has none; a file's and pixels as they are.
+    ///
+    /// Kotlin: `resolved(size: Int, scale: Int): AppIcon?`
+    pub fn resolved(&self, size: u32, scale: u32) -> Option<AppIcon> {
+        match self {
+            AppIcon::Named(name) => kompoz_icon_theme::lookup_icon(name, size, scale).map(AppIcon::File),
+            other => Some(other.clone()),
+        }
+    }
 }
 
 /// An app that opens a file or a type.

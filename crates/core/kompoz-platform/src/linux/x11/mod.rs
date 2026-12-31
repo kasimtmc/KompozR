@@ -1348,12 +1348,14 @@ impl X11Platform {
         self.read_xsettings()
     }
 
-    /// The XSETTINGS manager's settings read again: whether its mouse settings changed.
+    /// The XSETTINGS manager's settings read again: whether its mouse settings changed. (stage 21) The property is
+    /// kept for the libraries (kompoz-platform-sys's `linux::xsettings`: the icon theme's name).
     fn read_xsettings(&mut self) -> bool {
-        let read = (self.xsettings_owner != NONE)
+        let property = (self.xsettings_owner != NONE)
             .then(|| self.display().property(self.xsettings_owner, self.shared.atoms._XSETTINGS_SETTINGS, false))
-            .flatten()
-            .and_then(|p| pointer_settings::parse_xsettings(&p.bytes));
+            .flatten();
+        kompoz_platform_sys::linux::xsettings::set_property(property.as_ref().map(|p| &p.bytes[..]));
+        let read = property.and_then(|p| pointer_settings::parse_xsettings(&p.bytes));
         self.desktop.set_xsettings(read)
     }
 
