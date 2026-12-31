@@ -179,7 +179,7 @@ impl Payload {
             }
             Source::Text => encode_text(&self.entry.read_plain_text().unwrap_or_default(), mime_type).into(),
             Source::Paths => encode_text(&self.entry.files().join("\n"), mime_type).into(),
-            Source::GnomeCopiedFiles => gnome_copied_files(&self.entry.uris(), self.entry.is_cut()).into_bytes().into(),
+            Source::GnomeCopiedFiles => gnome_files(&self.entry.uris(), self.entry.is_cut()).into_bytes().into(),
             Source::KdeCut => b"1".as_slice().into(),
             Source::Html => {
                 let html: Vec<String> = self.entry.items().iter().filter_map(|i| i.html_text()).collect();
@@ -214,9 +214,15 @@ impl Payload {
     }
 }
 
-/// (stage 20) `uris`' local files as [`GNOME_COPIED_FILES`] holds them: `copy` — (stage 21) `cut` where they were
-/// `cut` —, then each `file:` URI on a line of its own (`\n`, none after the last: Nautilus' own).
-pub fn gnome_copied_files(uris: &[String], cut: bool) -> String {
+/// (stage 20) `uris`' local files as [`GNOME_COPIED_FILES`] holds them for files copied: `copy`, then each `file:`
+/// URI on a line of its own (`\n`, none after the last: Nautilus' own). (stage 21) Files cut: [`gnome_files`].
+pub fn gnome_copied_files(uris: &[String]) -> String {
+    gnome_files(uris, false)
+}
+
+/// (stage 21) `uris`' local files as [`GNOME_COPIED_FILES`] holds them: `cut` where they were cut (to be moved where
+/// they are pasted), else `copy`, then each `file:` URI on a line of its own (`\n`, none after the last).
+pub fn gnome_files(uris: &[String], cut: bool) -> String {
     let files = uris.iter().filter(|u| u.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("file://")));
     let action = if cut { "cut" } else { "copy" };
     std::iter::once(action).chain(files.map(String::as_str)).collect::<Vec<_>>().join("\n")
@@ -375,9 +381,10 @@ mod tests {
         // A web address is no file: no GNOME files, its uri-list alone.
         let p = Payload::for_linux_clipboard(&ClipEntry::with_uris(vec!["https://kompoz.dev/".into()]));
         assert!(!p.offered(WAYLAND_TEXT_TYPES).iter().any(|t| t == GNOME_COPIED_FILES));
-        assert_eq!(gnome_copied_files(&["https://kompoz.dev/".into(), "FILE:///x".into()], false), "copy\nFILE:///x");
-        assert_eq!(gnome_copied_files(&[], false), "copy");
-        assert_eq!(gnome_copied_files(&["file:///x".into()], true), "cut\nfile:///x");
+        assert_eq!(gnome_copied_files(&["https://kompoz.dev/".into(), "FILE:///x".into()]), "copy\nFILE:///x");
+        assert_eq!(gnome_copied_files(&[]), "copy");
+        assert_eq!(gnome_files(&["file:///x".into()], true), "cut\nfile:///x");
+        assert_eq!(gnome_files(&["file:///x".into()], false), gnome_copied_files(&["file:///x".into()]));
         // Text alone: as before.
         let p = Payload::for_linux_clipboard(&ClipEntry::with_plain_text("metin"));
         assert_eq!(p.offered(WAYLAND_TEXT_TYPES), WAYLAND_TEXT_TYPES);

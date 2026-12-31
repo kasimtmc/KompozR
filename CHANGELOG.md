@@ -45,7 +45,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `x-special/gnome-copied-files` `cut` and KDE's `application/x-kde-cutselection` on Linux, the Explorer's
   `Preferred DropEffect` on Windows (`GNOME_COPIED_FILES`, `KDE_CUT_SELECTION`, `PREFERRED_DROP_EFFECT`). macOS and
   Android have no such mark.
-- Breaking (kompoz-platform): `transfer::gnome_copied_files(uris, cut)` takes whether the files were cut.
+- kompoz-platform: `transfer::gnome_files(uris, cut)`, GNOME's list of files cut or copied (`gnome_copied_files`
+  the copied one, as before).
 
 ### kompoz-open-with: "Open with" — the apps for a file, opening with one, the system's chooser, make default (stage 21, s21-openwith)
 
