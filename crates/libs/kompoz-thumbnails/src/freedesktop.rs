@@ -13,7 +13,8 @@
 //!
 //! A file's URI is GLib's (`g_filename_to_uri`): `file://` and its absolute path, every byte that isn't a letter, a
 //! digit or one of `!$&'()*+,-./:=@_~` percent-encoded (upper-case hex) — so GNOME's, KDE's and KompozR's apps name
-//! a file's thumbnail alike.
+//! a file's thumbnail alike. On Windows it is GLib's there: the backslashes slashes, a slash before the drive letter
+//! (`C:\a b.png` is `file:///C:/a%20b.png`).
 
 use crate::{Thumbnail, ThumbnailDetails, ThumbnailError, ThumbnailImage, ThumbnailSize, png_text};
 use std::path::{Path, PathBuf};
@@ -34,11 +35,15 @@ const MOVIE_LENGTH: &str = "Thumb::Movie::Length";
 /// The characters a file's URI keeps as they are (GLib's for a path; besides letters and digits).
 const KEPT: &[u8] = b"!$&'()*+,-./:=@_~";
 
-/// `path`'s `file://` URI, as GLib makes it (the path made absolute, its links not followed).
+/// `path`'s `file://` URI, as GLib makes it (the path made absolute, its links not followed; on Windows its
+/// backslashes slashes and a slash before its drive letter).
 pub fn file_uri(path: &Path) -> String {
     let full = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-    let mut uri = String::from("file://");
-    for &b in full.as_os_str().as_encoded_bytes() {
+    // (GLib's g_escape_file_uri: Windows' separators made slashes, then a slash first where the path has none)
+    let slashed = |&b: &u8| if cfg!(windows) && b == b'\\' { b'/' } else { b };
+    let bytes: Vec<u8> = full.as_os_str().as_encoded_bytes().iter().map(slashed).collect();
+    let mut uri = String::from(if bytes.first() == Some(&b'/') { "file://" } else { "file:///" });
+    for b in bytes {
         if b.is_ascii_alphanumeric() || KEPT.contains(&b) {
             uri.push(b as char);
         } else {
@@ -355,8 +360,18 @@ mod tests {
 
     #[test]
     fn uris_are_glibs() {
-        assert_eq!(file_uri(Path::new("/home/me/a b/ç#%?.png")), "file:///home/me/a%20b/%C3%A7%23%25%3F.png");
-        assert_eq!(file_uri(Path::new("/x/!$&'()*+,-.:=@_~;[]")), "file:///x/!$&'()*+,-.:=@_~%3B%5B%5D");
+        #[cfg(not(windows))]
+        {
+            assert_eq!(file_uri(Path::new("/home/me/a b/ç#%?.png")), "file:///home/me/a%20b/%C3%A7%23%25%3F.png");
+            assert_eq!(file_uri(Path::new("/x/!$&'()*+,-.:=@_~;[]")), "file:///x/!$&'()*+,-.:=@_~%3B%5B%5D");
+        }
+        // GLib's on Windows: the backslashes slashes, a slash before the drive letter (a share's path after four).
+        #[cfg(windows)]
+        {
+            assert_eq!(file_uri(Path::new(r"C:\home\me\a b\ç#%?.png")), "file:///C:/home/me/a%20b/%C3%A7%23%25%3F.png");
+            assert_eq!(file_uri(Path::new(r"D:\x\!$&'()*+,-.=@_~;[]")), "file:///D:/x/!$&'()*+,-.=@_~%3B%5B%5D");
+            assert_eq!(file_uri(Path::new(r"\\server\share\a.png")), "file:////server/share/a.png");
+        }
         // The standard's own example: file:///home/jens/photos/me.png's MD5.
         assert_eq!(md5_hex(b"file:///home/jens/photos/me.png"), "c6ee772d9e49320e97ec29a7eb5b1697");
     }

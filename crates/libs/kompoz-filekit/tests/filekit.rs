@@ -435,7 +435,10 @@ fn scanned(told: &Arc<Mutex<Vec<String>>>, root: &std::path::Path) -> Vec<String
     }
     let mut out: Vec<String> = std::mem::take(&mut *told.lock().unwrap())
         .into_iter()
-        .map(|p| p.strip_prefix(&*root.to_string_lossy()).unwrap_or(&p).trim_start_matches('/').to_string())
+        .map(|p| {
+            let rel = p.strip_prefix(&*root.to_string_lossy()).unwrap_or(&p);
+            rel.trim_start_matches(['/', std::path::MAIN_SEPARATOR]).to_string()
+        })
         .collect();
     out.sort();
     out.dedup();
@@ -523,7 +526,9 @@ fn platform_file_streams_copies_moves_and_renames_paths() {
     );
     let steps = steps.borrow();
     let total = bytes.len() as i64;
-    assert!(steps.len() >= 2, "{steps:?}"); // (told as it went, not only at the end)
+    // (the latest each time the coroutine runs: a copy done before it runs again is told once, at its end, as on a
+    // fast disk; that it is told as it goes is platform_file's progress_is_told_as_the_work_goes)
+    assert!(!steps.is_empty(), "{steps:?}");
     assert!(steps.windows(2).all(|w| w[0].0 <= w[1].0) && steps.iter().all(|s| s.1 == total));
     assert_eq!(*steps.last().unwrap(), (total, total));
     assert_eq!(std::fs::read(root.join("copies/big.bin")).unwrap(), bytes);

@@ -1195,4 +1195,50 @@ mod tests {
         assert_eq!(f.name(), "a.txt");
         assert!(f.is_absolute() && f.parent().is_none());
     }
+
+    /// The progress a worker counts is told here while it still works, not only at its end: the work below waits
+    /// (10 s at most) until a part of it has been told before it goes on.
+    #[test]
+    fn progress_is_told_as_the_work_goes() {
+        use std::cell::RefCell;
+        use std::future::Future;
+        use std::rc::Rc;
+        use std::sync::mpsc;
+        use std::task::{Context, Poll, Wake, Waker};
+        struct Unpark(std::thread::Thread);
+        impl Wake for Unpark {
+            fn wake(self: Arc<Self>) {
+                self.0.unpark();
+            }
+        }
+        let (seen, wait) = mpsc::channel::<()>();
+        let told: Rc<RefCell<Vec<(i64, i64)>>> = Rc::default();
+        let t = told.clone();
+        let mut job = Box::pin(with_progress(
+            move |copied, total| {
+                t.borrow_mut().push((copied, total));
+                if copied > 0 && copied < total {
+                    let _ = seen.send(());
+                }
+            },
+            move |p| {
+                p.set_total(10);
+                p.add(4);
+                let waited = wait.recv_timeout(Duration::from_secs(10)).is_ok();
+                p.add(6);
+                Ok(waited)
+            },
+        ));
+        let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
+        let mut cx = Context::from_waker(&waker);
+        let waited = loop {
+            match job.as_mut().poll(&mut cx) {
+                Poll::Ready(done) => break done.unwrap(),
+                Poll::Pending => std::thread::park_timeout(Duration::from_millis(50)),
+            }
+        };
+        assert!(waited, "nothing was told before the work's end: {:?}", told.borrow());
+        let told = told.borrow();
+        assert!(told.contains(&(4, 10)) && told.last() == Some(&(10, 10)), "{told:?}");
+    }
 }

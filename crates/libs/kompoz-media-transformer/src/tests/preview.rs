@@ -318,9 +318,10 @@ fn a_composition_player_plays_pauses_seeks_and_redraws_an_edit_without_reopening
     assert!(!state.is_playing(), "opened paused, its first frame shown");
     let output = state.playback().video_output().expect("a video output");
     assert!(output.current_video().is_some_and(|(_, f)| f.display_size == (64, 36)));
-    // Played: the clock runs, pictures drawn at 30 fps.
+    // Played: the clock runs, pictures drawn as it goes (at 30 fps; fewer where the machine is slow, those dropped:
+    // ten of the 2 s clip's 60 drawn at some point).
     state.play();
-    r.until("playing past 0.5 s", |r| r.player.get_current_position() >= 500);
+    r.until("playing past 0.5 s, 10 pictures drawn", |r| r.player.get_current_position() >= 500 && r.drawn() >= 10);
     state.pause();
     r.wait(100);
     let paused_at = r.player.get_current_position();

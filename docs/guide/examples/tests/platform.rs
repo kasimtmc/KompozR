@@ -2968,7 +2968,13 @@ fn link_folder(kotlin: bool) {
     if kompoz::file_links::is_link_available(kompoz::file_links::LinkFeature::SymbolicLink) {
         rule.on_node_with_text("Link").perform_click();
         let linked = format!("Linked to {}", folder.display());
-        rule.wait_until(|| rule.drawn_texts().contains(&linked));
+        // (a long line is drawn wrapped, in pieces — a temporary folder's path on macOS and Windows: the texts read
+        // together, a space it was wrapped at left out)
+        let unspaced = |s: &str| s.split_whitespace().collect::<String>();
+        let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            rule.wait_until(|| unspaced(&rule.drawn_texts().concat()).contains(&unspaced(&linked)))
+        }));
+        assert!(waited.is_ok(), "{linked:?} isn't shown; drawn: {:?}", rule.drawn_texts());
         assert!(at.join(".").is_dir(), "the link leads to the folder");
     } else {
         rule.on_node_with_text("Links need Developer Mode").assert_exists();

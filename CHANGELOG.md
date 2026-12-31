@@ -7,6 +7,23 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [0.7.0] - 2026-12-31
 
+### Windows paths in the thumbnail cache, the recent files list and the open-with lists (stage 21)
+
+- kompoz-thumbnails' `file_uri` writes a Windows path as GLib does there (`C:\a b.png` is `file:///C:/a%20b.png`,
+  its backslashes slashes): a thumbnail cache used on Windows names its thumbnails as GLib's apps would. It wrote
+  `file://C:%5Ca%20b.png` before.
+- kompoz-recent-files' XBEL list reads a Windows file URI back as its path (`file:///C:/a` is `C:\a`), where it gave
+  `/C:/a`.
+- kompoz-open-with names a desktop file in a subfolder by its path's parts, whatever the separator (`kde/kate.desktop`
+  is `kde-kate.desktop` in its tests on Windows too).
+- `read_shortcut` says that a shortcut's target, there when it was saved, comes back in its long names (the shell
+  keeps it so: `RUNNER~1` comes back as `runneradmin`), and its Windows test expects that.
+- The tests that assumed Linux's paths or a slow machine no longer do: filekit's path test reads Windows' separators,
+  and its copy's progress is no longer expected to be told twice (a fast disk copies 3 MiB before the coroutine runs
+  again; a unit test now shows deterministically that progress is told while the work goes on); the guide's file
+  links example test reads a long line drawn wrapped; the composition player test plays until ten pictures are
+  drawn, not for half a second.
+
 ### kompoz-media on Linux no longer panics when the ALAC or WavPack decoder is linked
 
 - With `media-codecs-alac` or `media-codecs-wavpack` added, the Linux player panicked as GStreamer started ("index out

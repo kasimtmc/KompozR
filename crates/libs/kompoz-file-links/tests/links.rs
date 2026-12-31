@@ -122,7 +122,11 @@ fn shortcuts_are_saved_and_read_back() {
     create_shortcut(s.path("Notes.lnk"), &made).unwrap();
     assert_eq!(link_kind(s.path("Notes.lnk")), Some(LinkKind::Shortcut));
     let read = read_shortcut(s.path("Notes.lnk")).unwrap();
-    assert_eq!(read, made);
+    // (the shell keeps an existing target by its item: its long names, `RUNNER~1` in a temporary folder's path
+    // `runneradmin`; the rest as saved)
+    let long = std::fs::canonicalize(&made.target).unwrap();
+    let long = PathBuf::from(long.to_string_lossy().trim_start_matches(r"\\?\"));
+    assert_eq!(read, Shortcut { target: long, ..made.clone() });
     // (a shortcut saved again over one is replaced)
     create_shortcut(s.path("Notes.lnk"), &Shortcut(s.path("notes.exe"))).unwrap();
     let read = read_shortcut(s.path("Notes.lnk")).unwrap();
