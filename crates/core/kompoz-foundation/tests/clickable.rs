@@ -405,6 +405,66 @@ fn a_touchpads_double_tap_held_back_by_libinput_is_a_double_click() {
     }
 }
 
+/// (stage 20) A file manager's row (Raf's): a click selects it, a double click opens it — its look following its
+/// press and its selection, so it is composed again as it is pressed, released and selected, with new callbacks each
+/// time (`combined_clickable_with` called anew). Its double tap's state lives in its node, updated rather than made
+/// again (as Compose's modifier node is): two mouse clicks 100 ms apart are a double click, the first before any
+/// selection and again on the selected row; one alone selects it.
+fn a_row_composed_again_as_it_is_clicked_keeps_its_double_click() {
+    let log = new_log();
+    let selected = mutable_state_of(false);
+    let (l, s) = (log.clone(), selected.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let source = remember(MutableInteractionSource::new);
+        let pressed = source.collect_is_pressed_as_state().get();
+        let (select, open) = (s.clone(), l.clone());
+        push(&l, format!("composed pressed={pressed} selected={}", s.get()));
+        let color = if pressed || s.get() { Color::Red } else { Color::White };
+        Box(modifier = Modifier.size(100.dp()).background(color).combined_clickable_with(
+            true,
+            None,
+            None,
+            None,
+            None,
+            Some(Rc::new(move || push(&open, "open")) as Callback),
+            true,
+            Some(source),
+            move || select.set(true),
+        ));
+    }));
+    let p = at(50.0, 50.0);
+    let click = |rule: &KompozTestRule| {
+        let now = rule.main_clock().current_time() * 1_000_000;
+        rule.host().mouse_button(p, now, PointerButton::Primary, true);
+        rule.main_clock().advance_time_by(16);
+        let now = rule.main_clock().current_time() * 1_000_000;
+        rule.host().mouse_button(p, now, PointerButton::Primary, false);
+        rule.main_clock().advance_time_by(16);
+    };
+    let opened = |log: &Log| taken(log).iter().filter(|e| *e == "open").count();
+    rule.wait_for_idle();
+    taken(&log);
+    click(&rule);
+    rule.main_clock().advance_time_by(100);
+    click(&rule);
+    rule.main_clock().advance_time_by(500);
+    let seen = taken(&log);
+    assert!(seen.iter().any(|e| e == "composed pressed=true selected=false"), "composed as pressed: {seen:?}");
+    assert_eq!(seen.iter().filter(|e| *e == "open").count(), 1, "{seen:?}");
+    assert!(!selected.get(), "a double click doesn't select");
+    // One click alone: selected after the double tap's timeout (composed again as selected).
+    click(&rule);
+    rule.main_clock().advance_time_by(500);
+    assert!(selected.get());
+    assert!(taken(&log).iter().any(|e| e == "composed pressed=false selected=true"));
+    // The selected row double-clicked.
+    click(&rule);
+    rule.main_clock().advance_time_by(100);
+    click(&rule);
+    rule.main_clock().advance_time_by(500);
+    assert_eq!(opened(&log), 1);
+}
+
 fn combined_clickable_without_a_double_click_clicks_at_once_and_keys_long_click() {
     // No double click: a click comes with the release. A key held for the long press timeout is a long click (no
     // click); two key clicks in time are a double click; accessibility has a long click action with its label.
@@ -2113,6 +2173,7 @@ tests!(
     a_press_taken_in_the_final_pass_is_cancelled,
     combined_clickable_long_and_double_clicks,
     a_touchpads_double_tap_held_back_by_libinput_is_a_double_click,
+    a_row_composed_again_as_it_is_clicked_keeps_its_double_click,
     combined_clickable_without_a_double_click_clicks_at_once_and_keys_long_click,
     platform_services_open_links_and_long_clicks_are_felt,
     the_view_configuration_times_a_long_click,

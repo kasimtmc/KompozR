@@ -24,6 +24,12 @@ does; a difference that isn't listed is a bug worth reporting.
 - Input methods (text-input-v3, XIM) have not been tried by hand with a real fcitx5 or IBus.
 - Not tried by hand on a real window: hovering and dragging scrollbars, moving through menus with the keyboard,
   drag icons across outputs of different scales, touch drags on X11.
+- (stage 20) In a virtual machine whose mouse is the host's passed on (QEMU's GTK window with `virtio-tablet` or
+  `usb-tablet`, and likewise a remote desktop), a host touchpad's tap-to-click double tap is a click, the third tap
+  the double click: the host's libinput holds the first tap's release back and sends it with the second press right
+  behind it, and the guest times them as they arrive, so the second press is under Compose's 40 ms double tap
+  minimum time (the taps' own times are lost before the guest's compositor). A mouse's double click, a touchpad's
+  physical click and a touchpad given to the guest itself (QEMU's `virtio-input-host-pci`) are double clicks.
 
 ## Linux (Wayland)
 

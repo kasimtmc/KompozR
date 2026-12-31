@@ -781,7 +781,7 @@ mod tests {
     /// move takes it: its up, if one comes, is nothing more). A press of another surface's isn't the window's.
     #[test]
     fn a_stylus_press_moves_the_window_by_its_serial() {
-        use super::super::fake_compositor::{Arg, FakeCompositor, request_opcode};
+        use super::super::fake_compositor::{Arg, FakeCompositor, request_opcode, window_of};
         use crate::app::WindowAction;
         if !super::super::ffi::available() || crate::linux::xkb::Context::new().is_err() {
             return; // (no libwayland-client or libxkbcommon here)
@@ -876,34 +876,13 @@ mod tests {
         drop(fake);
     }
 
-    /// The window of `role` on `surface`, made here (no buffers, nothing committed).
-    fn window_of(p: &WaylandPlatform, surface: WlSurface, role: super::super::Role) -> super::super::Window {
-        super::super::Window {
-            icon: None,
-            appmenu: None,
-            edges: Default::default(),
-            input_shape: None,
-            frame_callback: None,
-            inhibitor: None,
-            exported: None,
-            imported: None,
-            blur: None,
-            blur_applied: None,
-            role,
-            viewport: None,
-            _fractional: None,
-            commits: super::super::ffi::CommitGate::new(&p.connection, &surface),
-            surface: Rc::new(surface),
-        }
-    }
-
     /// A stylus pressed on a layer window (stage 21's `Window(layer = …)`: a panel's layer surface, no toplevel) and
     /// its title bar or drag area asking to move it: the press stays the app's (no `xdg_toplevel.move` to give it to,
     /// the stylus not lifted for the app), its up the app's as any. The same on picture-in-picture's layer surface,
     /// whose drag (KompozR's own, by the pointer's motion) a stylus doesn't start.
     #[test]
     fn a_stylus_press_on_a_layer_window_stays_the_apps() {
-        use super::super::fake_compositor::{Arg, FakeCompositor, request_opcode};
+        use super::super::fake_compositor::{Arg, FakeCompositor, request_opcode, window_of};
         use crate::app::{LayerSpec, PipWindow, WindowAction};
         if !super::super::ffi::available() || crate::linux::xkb::Context::new().is_err() {
             return; // (no libwayland-client or libxkbcommon here)

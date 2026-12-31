@@ -13,12 +13,28 @@
 //! clock, in milliseconds), so a time is placed by the smallest delay seen between an event's time and when it was
 //! read — the events' own spacing kept, never later than read —, its wrap (49.7 days) followed; and the times given
 //! never go back (an event without a time of its own, a pointer's entering, is at the time it was read).
+//!
+//! A clock that doesn't keep up with ours isn't followed: an event timed 0 (a compositor's time for an event it made
+//! up), or timed as the last one but read [`STUCK_NS`] or more after it (a clock that doesn't move: a double click's
+//! two clicks at one time, the second under the double tap's minimum time), is at the time it was read; one read
+//! [`REBASE_NS`] or more later than the smallest delay seen places it (the compositor's clock gone back, or ahead
+//! once and back: every event after it would be at that one's time, never going back) places the rest from it on.
+
+/// How long after the last event one timed as it is must be read for the window system's clock to be one that
+/// doesn't move (ns): input of one millisecond is sent together (libinput's held taps are timed as far apart as the
+/// fingers were).
+pub(crate) const STUCK_NS: i64 = 50_000_000;
+
+/// How much later than the smallest delay seen an event must be read for the window system's clock to be placed
+/// again from it (ns): more than any holding back of events (libinput's tap-and-drag time, 180 ms; a busy
+/// compositor's frames).
+pub(crate) const REBASE_NS: i64 = 1_000_000_000;
 
 /// The window system's input times turned to the platform's clock, for one stream of events (a connection's).
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct EventClock {
-    /// The last time seen (its milliseconds as sent, and as counted without the wrap).
-    last_stamp: Option<(u32, i64)>,
+    /// The last time seen (its milliseconds as sent, and as counted without the wrap) and when it was read (ns).
+    last_stamp: Option<(u32, i64, i64)>,
     /// The smallest delay seen: the platform's time less the event's (ns).
     offset: Option<i64>,
     /// The last time given (ns on the platform's clock).
@@ -26,16 +42,28 @@ pub(crate) struct EventClock {
 }
 
 impl EventClock {
-    /// An event the window system timed `stamp_ms`, read at `now` (ns on the platform's clock): its time there.
+    /// An event the window system timed `stamp_ms`, read at `now` (ns on the platform's clock): its time there (as
+    /// read where the window system's time isn't one to follow: see the module's).
     pub fn stamped(&mut self, stamp_ms: u32, now: i64) -> i64 {
-        let ms = match self.last_stamp {
+        if stamp_ms == 0 {
+            return self.unstamped(now);
+        }
+        let ms = match &mut self.last_stamp {
+            Some((last, _, read)) if *last == stamp_ms && now - *read >= STUCK_NS => {
+                *read = now; // (the clock not moving: as read, until it moves on)
+                return self.unstamped(now);
+            }
             // (its distance from the last, either way, within half the wrap)
-            Some((last, counted)) => counted + i64::from(stamp_ms.wrapping_sub(last) as i32),
+            Some((last, counted, _)) => *counted + i64::from(stamp_ms.wrapping_sub(*last) as i32),
             None => i64::from(stamp_ms),
         };
-        self.last_stamp = Some((stamp_ms, ms));
+        self.last_stamp = Some((stamp_ms, ms, now));
         let ns = ms.saturating_mul(1_000_000);
-        let offset = self.offset.map_or(now - ns, |o| o.min(now - ns));
+        let delay = now - ns;
+        let offset = match self.offset {
+            Some(o) if delay - o < REBASE_NS => o.min(delay),
+            _ => delay,
+        };
         self.offset = Some(offset);
         self.give(ns + offset)
     }
@@ -96,6 +124,50 @@ mod tests {
         // A group's closing (the wheel's frame): at the last one's time.
         assert_eq!(c.latest(1_190 * MS), 1_180 * MS);
         assert_eq!(EventClock::default().latest(7), 7);
+    }
+
+    #[test]
+    fn a_time_of_zero_is_as_read() {
+        let mut c = EventClock::default();
+        assert_eq!(c.stamped(0, 1_000 * MS), 1_000 * MS);
+        assert_eq!(c.stamped(0, 1_250 * MS), 1_250 * MS, "two clicks 250 ms apart, not at one time");
+        // A compositor whose clock runs, some events of its own making timed 0 among them: those as read, the rest
+        // at their own times.
+        assert_eq!(c.stamped(5_000, 1_300 * MS), 1_300 * MS);
+        assert_eq!(c.stamped(0, 1_320 * MS), 1_320 * MS);
+        assert_eq!(c.stamped(5_100, 1_402 * MS), 1_400 * MS);
+    }
+
+    #[test]
+    fn a_clock_that_doesnt_move_is_as_read() {
+        let mut c = EventClock::default();
+        // A double click's press and release, then the second press and release, all timed alike but read as far
+        // apart as they were made: as read (at one time, the second press would be under the double tap's minimum).
+        let press = c.stamped(7_000, 2_000 * MS);
+        let release = c.stamped(7_000, 2_080 * MS);
+        let second = c.stamped(7_000, 2_330 * MS);
+        assert_eq!((press, release, second), (2_000 * MS, 2_080 * MS, 2_330 * MS));
+        // Events of that millisecond read right after it (a motion and a button sent at once): its time.
+        assert_eq!(c.stamped(7_000, 2_340 * MS), 2_330 * MS);
+        assert_eq!(c.stamped(7_000, 2_341 * MS), 2_330 * MS);
+        // The clock moving again: its times followed (never before what was given).
+        assert_eq!(c.stamped(7_400, 2_402 * MS), 2_400 * MS);
+        assert_eq!(c.stamped(7_450, 2_452 * MS), 2_450 * MS);
+    }
+
+    #[test]
+    fn a_clock_gone_back_or_ahead_once_is_placed_again() {
+        let mut c = EventClock::default();
+        assert_eq!(c.stamped(10_000, 3_000 * MS), 3_000 * MS);
+        // One event timed 5 s ahead (another clock's): at most as read, then the rest no longer all at its time.
+        assert_eq!(c.stamped(15_100, 3_100 * MS), 3_100 * MS);
+        assert_eq!(c.stamped(10_200, 3_200 * MS), 3_200 * MS, "placed again from it");
+        assert_eq!(c.stamped(10_450, 3_450 * MS), 3_450 * MS);
+        // The compositor's clock gone back 10 s: placed again, the events' spacing kept from there.
+        assert_eq!(c.stamped(500, 3_500 * MS), 3_500 * MS);
+        assert_eq!(c.stamped(750, 3_750 * MS), 3_750 * MS);
+        // A tap held back 180 ms (libinput's): still its own time, not as read.
+        assert_eq!(c.stamped(800, 3_980 * MS), 3_800 * MS);
     }
 
     #[test]

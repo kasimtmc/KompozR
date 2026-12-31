@@ -5,6 +5,26 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Linux: input times and double click times a desktop gets wrong aren't followed (stage 21, upd-dblclick)
+
+- Raf on Yurt in QEMU opened a folder on the third click: the host's touchpad taps reach the guest through QEMU's
+  `virtio-tablet` timed as they arrive, the first tap's release (held back by the host's libinput) right before the
+  second press, under Compose's 40 ms double tap minimum time. That time is lost before the guest's compositor, so
+  it stays a limit (docs/limits.md, Linux); a mouse, a touchpad's physical click or a touchpad given to the guest
+  are double clicks. Checked with Raf itself, headless on the Yurt desktop's settings (its own frame, no portal):
+  its double clicks open folders.
+- The Wayland and X11 platforms' clock for the window system's times (`EventClock`) no longer follows a clock that
+  doesn't keep up: an event timed 0 (a compositor's for one it made up), or timed as the last one but read 50 ms
+  or more after it (a clock that doesn't move: a double click's clicks at one time), is at the time it was read; one
+  read a second or more later than the smallest delay seen (a clock gone back, or ahead once) places the rest from
+  it, instead of every later event being held at one time.
+- A desktop's double click time under 100 ms (no desktop's setting goes lower: a value misread) is taken as none
+  told — the next source's (XSETTINGS, GSettings through the portal), else 400 ms; over 5 s it is 5 s.
+- Tests: the clock's zero, stuck and jumping times; the pointer's buttons on the test's own compositor at its times
+  or as read; the Yurt desktop's settings (not KDE, GSettings', a 4 ms value left out); a double click handed over
+  late through the app core; a row composed again as it is pressed and selected (new callbacks each time) keeping
+  its double click.
+
 ### A zip's MS-DOS times are local times (stage 21, s21-zipdostime)
 
 - kompoz-archive's zip reader read an entry's MS-DOS date and time as UTC; APPNOTE keeps it in local time, so a zip

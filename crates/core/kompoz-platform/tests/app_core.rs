@@ -1657,6 +1657,63 @@ fn a_scripts_clicks_on_a_double_clickable() {
     assert_eq!(double_clicks(script, Some(400)), ["double"], "the system's 400 ms");
 }
 
+/// (stage 20) A double click the window system hands over late (a compositor busy drawing — cosmic-comp in a
+/// virtual machine on a software renderer —: each click's press and release read together, `late_ms` after the
+/// release's own time): still a double click, the double tap's timeout counting from when the first click is handled
+/// (the gesture's coroutine runs at the frame after it, Compose's `delay` from its dispatcher's now), not from the
+/// release's own time; the clicks' own times what the double tap's minimum time is measured on. The app idle before
+/// it (its frame clock seconds behind), as a file manager waits for a click.
+fn a_double_click_handed_over_late_is_a_double_click() {
+    let clicks = |late_ms: u64, apart_ms: u64| {
+        let log = new_log();
+        let l = log.clone();
+        let content = kompozable_lambda!(move || DoubleClickable(l.clone()));
+        let mut platform = TestPlatform::new(&[]);
+        platform.double_click_ms = Some(400);
+        let shared = platform.inner.shared();
+        shared.hold_clock();
+        let mut core = started(platform, 200.0, 200.0, content);
+        let ms = |v: u64| std::time::Duration::from_millis(v);
+        for _ in 0..3 {
+            core.frame(None);
+            shared.advance_clock(ms(17));
+        }
+        // Idle: no frames for two seconds.
+        shared.advance_clock(ms(2000));
+        let none = KeyModifiers::None;
+        let start = core.platform().now();
+        let at = |t: u64| start + (t * 1_000_000) as i64;
+        // A click pressed at `own` (its own time), released 80 ms later, both read `late_ms` after the release; frames
+        // where the app would draw before it (its timers due among them) and after it.
+        let click = |core: &mut AppCore<TestPlatform>, own: u64| {
+            let read = at(own + 80 + late_ms);
+            while core.platform().now() + 17_000_000 <= read {
+                shared.advance_clock(ms(17));
+                core.frame(None);
+            }
+            shared.advance_clock(std::time::Duration::from_nanos((read - core.platform().now()) as u64));
+            let (x, y, button, modifiers) = (70.0, 70.0, MouseButton::Left, none);
+            core.handle(&Event::MouseDown { x, y, button, modifiers, time: at(own) });
+            core.handle(&Event::MouseUp { x, y, button, modifiers, time: at(own + 80) });
+            core.frame(None);
+        };
+        click(&mut core, 0);
+        click(&mut core, 80 + apart_ms);
+        for _ in 0..60 {
+            shared.advance_clock(ms(17));
+            core.frame(None);
+        }
+        drop(core);
+        taken(&log)
+    };
+    assert_eq!(clicks(0, 250), ["double"], "read at once");
+    assert_eq!(clicks(200, 250), ["double"], "read 200 ms late");
+    assert_eq!(clicks(350, 250), ["double"], "read 350 ms late");
+    assert_eq!(clicks(200, 500), ["click", "click"], "500 ms apart: two clicks, read late or not");
+    assert_eq!(clicks(0, 500), ["click", "click"]);
+    assert_eq!(clicks(200, 20), ["click"], "20 ms apart (their own times): under the minimum, one click");
+}
+
 /// (stage 20) Raf's list row in a script: the mouse rests over a `TooltipArea` in a clickable row until the tooltip
 /// shows (16 dp below the cursor), then `mdown` and `mup` where it is — with frames between them and without —
 /// hide the tooltip and click the row once each (the tooltip's popup isn't focusable: a press outside it goes on to
@@ -2860,6 +2917,7 @@ fn main() {
         ("a_scripts_mouse_holds_its_modifiers", a_scripts_mouse_holds_its_modifiers),
         ("a_scripts_mouse_drags_a_command_at_a_time", a_scripts_mouse_drags_a_command_at_a_time),
         ("a_scripts_clicks_on_a_double_clickable", a_scripts_clicks_on_a_double_clickable),
+        ("a_double_click_handed_over_late_is_a_double_click", a_double_click_handed_over_late_is_a_double_click),
         (
             "a_scripts_click_while_a_tooltip_shows_reaches_the_row",
             a_scripts_click_while_a_tooltip_shows_reaches_the_row,
