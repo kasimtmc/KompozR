@@ -117,7 +117,12 @@ pub const APP: &[Key] = &[
         "the package names of the apps it opens or asks about (`com.example.gallery`: `<package android:name>` each; \
          `open_app` finds no app it doesn't name); never all of them (QUERY_ALL_PACKAGES)",
     ),
-    key("linux", Type::Table, "what its Linux packages say beyond the keys above (the AppImage's update information)"),
+    key(
+        "linux",
+        Type::Table,
+        "what its Linux packages say beyond the keys above (the AppImage's update information, the D-Bus names the \
+         bus starts it for)",
+    ),
     key(
         "linux.appimage_update",
         Type::Text,
@@ -126,6 +131,15 @@ pub const APP: &[Key] = &[
          AppImage (its `.upd_info` section), its `.zsync` written beside it, so AppImageUpdate updates it; none and \
          `updates.github` given: that repository's releases' (`gh-releases-zsync|owner|repo|latest|<package>-*-linux-\
          <arch>.AppImage.zsync`)",
+    ),
+    key(
+        "linux.dbus_services",
+        Type::Texts,
+        "the D-Bus names the app serves that the session bus starts it for (`[\"org.freedesktop.FileManager1\"]`: \
+         the desktop's file manager, kompoz-file-manager-service): a service file each in its packages \
+         (`share/dbus-1/services/<id>.<the name's last part>.service`, `Name=` the name, `Exec=` the app), so a \
+         request to the name starts it where it isn't running; a bus name each (two parts or more, letters, digits, \
+         `_` and `-`, no part starting with a digit, at most 255 bytes), each once",
     ),
     key(
         "updates",
@@ -372,6 +386,9 @@ fn values_of_app(name: &str, m: &Json, problems: &mut Vec<String>) {
     {
         problems.push(format!("{name}: {e}"));
     }
+    if let Err(e) = dbus_services(&m.get("linux").get("dbus_services").strings()) {
+        problems.push(format!("{name}: {e}"));
+    }
     if let Err(e) = updates(m.get("updates")) {
         problems.push(format!("{name}: {e}"));
     }
@@ -421,6 +438,36 @@ fn query_packages(names: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// (stage 21) `linux.dbus_services`' names: D-Bus well-known names (the D-Bus specification's: two elements or more
+/// of letters, digits, `_` and `-`, none empty or starting with a digit, at most 255 bytes), each once.
+pub fn dbus_services(names: &[String]) -> Result<(), String> {
+    for (i, n) in names.iter().enumerate() {
+        let element = |e: &str| {
+            !e.is_empty()
+                && !e.starts_with(|c: char| c.is_ascii_digit())
+                && e.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        };
+        if n.len() > 255 || !(n.contains('.') && n.split('.').all(element)) {
+            return Err(format!(
+                "`linux.dbus_services`: {n:?} isn't a D-Bus name (two parts or more, letters, digits, _ and -, no \
+                 part starting with a digit, at most 255 bytes: org.freedesktop.FileManager1)"
+            ));
+        }
+        if names[..i].contains(n) {
+            return Err(format!("`linux.dbus_services`: {n:?} is named twice"));
+        }
+    }
+    Ok(())
+}
+
+/// (stage 21) The D-Bus service file a Linux package installs for one of `linux.dbus_services`' names: its file
+/// name in `share/dbus-1/services/` (`<app id>.<the name's last part>.service`: the app's own, beside other apps'
+/// for the same name) and its text, the bus starting `exec` for the name.
+pub fn dbus_service_file(app_id: &str, name: &str, exec: &str) -> (String, String) {
+    let last = name.rsplit('.').next().unwrap_or(name);
+    (format!("{app_id}.{last}.service"), format!("[D-BUS Service]\nName={name}\nExec={exec}\n"))
 }
 
 /// `mpv.codecs_left_out`'s names: FFmpeg's codec names (lowercase letters, digits and `_`: `hevc`, `vvc`), each
@@ -543,6 +590,9 @@ pub struct App {
     /// `linux.appimage_update`: the AppImage's update information ([`appimage_update`]'s forms; none: the AppImage
     /// has none, and no `.zsync` is made).
     pub linux_appimage_update: Option<String>,
+    /// (stage 21) `linux.dbus_services`: the D-Bus names the session bus starts the app for ([`dbus_service_file`]
+    /// each in its packages); none: it has no service file.
+    pub linux_dbus_services: Vec<String>,
     /// `updates`: where the app updates itself from; none where the table has no `updates`.
     pub updates: Option<Updates>,
 }
@@ -592,6 +642,7 @@ impl App {
             mpv_codecs_left_out: table.get("mpv").get("codecs_left_out").strings(),
             android_query_packages: table.get("android").get("queries").get("packages").strings(),
             linux_appimage_update: table.get("linux").get("appimage_update").as_str().map(String::from),
+            linux_dbus_services: table.get("linux").get("dbus_services").strings(),
             updates: updates(table.get("updates")).map_err(|e| format!("{name}: {e}"))?,
         };
         if let Some(id) = &app.id {
@@ -605,6 +656,7 @@ impl App {
         if let Some(info) = &app.linux_appimage_update {
             appimage_update(info).map_err(|e| format!("{name}: {e}"))?;
         }
+        dbus_services(&app.linux_dbus_services).map_err(|e| format!("{name}: {e}"))?;
         Ok(app)
     }
 
@@ -812,6 +864,7 @@ mod tests {
             "android.queries.packages",
             "linux",
             "linux.appimage_update",
+            "linux.dbus_services",
             "updates",
             "updates.github",
             "updates.prereleases",
@@ -853,6 +906,38 @@ mod tests {
         ] {
             assert!(App::read("notes", &parse(bad).unwrap()).unwrap_err().starts_with("notes: "), "{bad}");
         }
+    }
+
+    #[test]
+    fn an_apps_dbus_services_are_bus_names_with_service_files() {
+        let table =
+            parse(r#"{"id":"dev.kompozr.Raf","linux":{"dbus_services":["org.freedesktop.FileManager1"]}}"#).unwrap();
+        let app = App::read("raf", &table).unwrap();
+        assert_eq!(app.linux_dbus_services, ["org.freedesktop.FileManager1"]);
+        assert!(check("raf", &table).is_empty());
+        assert!(App::read("raf", &Json::Null).unwrap().linux_dbus_services.is_empty());
+        assert_eq!(
+            dbus_service_file("dev.kompozr.Raf", "org.freedesktop.FileManager1", "/usr/bin/raf"),
+            (
+                "dev.kompozr.Raf.FileManager1.service".to_string(),
+                "[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=/usr/bin/raf\n".to_string()
+            )
+        );
+        for good in ["org.freedesktop.FileManager1", "com.example.my-app_2.Service", "a.b"] {
+            assert_eq!(dbus_services(&[good.to_string()]), Ok(()), "{good}");
+        }
+        for bad in ["FileManager1", "org..x", "org.1x", "org.free desktop.x", ".org.x", "org.x."] {
+            let e = dbus_services(&[bad.to_string()]).unwrap_err();
+            assert!(e.contains("isn't a D-Bus name"), "{bad}: {e}");
+        }
+        assert!(dbus_services(&[format!("org.{}", "x".repeat(260))]).is_err());
+        let twice = ["a.b".to_string(), "a.b".to_string()];
+        assert!(dbus_services(&twice).unwrap_err().contains("named twice"));
+        let p = check("raf", &parse(r#"{"linux":{"dbus_services":["FileManager1"]}}"#).unwrap()).join("\n");
+        assert!(p.contains("raf: `linux.dbus_services`: \"FileManager1\" isn't a D-Bus name"), "{p}");
+        let p = check("raf", &parse(r#"{"linux":{"dbus_services":"org.x.Y"}}"#).unwrap()).join("\n");
+        assert!(p.contains("`linux.dbus_services`"), "{p}");
+        assert!(App::read("raf", &parse(r#"{"linux":{"dbus_services":["x"]}}"#).unwrap()).is_err());
     }
 
     #[test]

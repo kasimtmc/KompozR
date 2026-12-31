@@ -1,0 +1,9 @@
+# KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
+# Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
+# :N where a trailing closure goes to the parameter N, one before the last.
+# <scope> <kind> <name> <parameters> <owner>
+* super ComposedServer - RememberObserver
+* kompozable FileManagerService ddr crates/libs/kompoz-file-manager-service/src/lib.rs
+* lambdas FileManagerService 3/2:on_request:F1 crates/libs/kompoz-file-manager-service/src/lib.rs
+* lambdas serve_file_manager 2/1:on_request:F1 crates/libs/kompoz-file-manager-service/src/lib.rs

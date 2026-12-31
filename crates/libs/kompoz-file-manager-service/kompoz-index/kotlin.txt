@@ -1,0 +1,83 @@
+kompoz-kotlin-index 1.3
+# KompozR's API index for the Kotlin front end: kompoz_file_manager_service's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_file_manager_service
+item	FILE_MANAGER_INTERFACE	FILE_MANAGER_INTERFACE	Value				None	&str	REACHABLE
+item	FILE_MANAGER_NAME	FILE_MANAGER_NAME	Value				None	&str	REACHABLE
+item	FILE_MANAGER_PATH	FILE_MANAGER_PATH	Value				None	&str	REACHABLE
+item	Failed	Failed	Variant		FileManagerServiceError		None	FileManagerServiceError	REACHABLE
+param	0	0	String	none		0
+item	FileManagerService	FileManagerService	Function				None	()	KOMPOZABLE|NAMED|REACHABLE
+param	enabled	enabled	bool	rust	true	0
+param	replace_existing	replaceExisting	bool	rust	false	0
+param	on_request	onRequest	impl Fn(FileManagerRequest) + 'static	none		0	Fn	1	FileManagerRequest	()		0	0
+item	NameTaken	NameTaken	Variant		FileManagerServiceError		None	FileManagerServiceError	REACHABLE
+item	ShowFolders	ShowFolders	Variant		FileManagerRequestKind		None	FileManagerRequestKind	REACHABLE
+item	ShowItemProperties	ShowItemProperties	Variant		FileManagerRequestKind		None	FileManagerRequestKind	REACHABLE
+item	ShowItems	ShowItems	Variant		FileManagerRequestKind		None	FileManagerRequestKind	REACHABLE
+item	Unsupported	Unsupported	Variant		FileManagerServiceError		None	FileManagerServiceError	REACHABLE
+item	activationToken	activation_token	Property		FileManagerRequest		Ref	Option<String>	REACHABLE
+item	dbusServiceFile	dbus_service_file	Function				None	String	REACHABLE
+param	exec	exec	&str	none		0
+item	fileManagerServiceBackend	file_manager_service_backend	Function				None	Option<Arc<dyn FileManagerServiceBackend>>	REACHABLE
+item	isAvailable	is_available	Method			FileManagerServiceBackend	Ref	bool	REACHABLE
+item	isFileManagerServiceAvailable	is_file_manager_service_available	Function				None	bool	REACHABLE
+item	isServing	is_serving	Method			ServedFileManager	Ref	bool	REACHABLE
+item	isServing	is_serving	Method		FileManagerServer		Ref	bool	REACHABLE
+item	kind	kind	Property		FileManagerRequest		Ref	FileManagerRequestKind	REACHABLE
+item	pathOfUri	path_of_uri	Function				None	Option<PathBuf>	REACHABLE
+param	uri	uri	&str	none		0
+item	paths	paths	Method		FileManagerRequest		Ref	Vec<PathBuf>	REACHABLE
+item	serve	serve	Method			FileManagerServiceBackend	Ref	Result<Box<dyn ServedFileManager>, FileManagerServiceError>	REACHABLE
+param	replace_existing	replaceExisting	bool	none		0
+param	on_request	onRequest	Box<dyn Fn(FileManagerRequest) + Send + 'static>	none		0	Fn	1	FileManagerRequest	()		0	0
+item	serveFileManager	serve_file_manager	Function				None	Result<FileManagerServer, FileManagerServiceError>	REACHABLE
+param	replace_existing	replaceExisting	bool	none		0
+param	on_request	onRequest	impl Fn(FileManagerRequest) + Send + 'static	none		0	Fn	1	FileManagerRequest	()		0	0
+item	serviceFileName	service_file_name	Function				None	String	REACHABLE
+param	app_id	appId	&str	none		0
+item	setFileManagerServiceBackend	set_file_manager_service_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn FileManagerServiceBackend>>	none		0
+item	stop	stop	Method		FileManagerServer		Value	()	REACHABLE
+item	uris	uris	Property		FileManagerRequest		Ref	Vec<String>	REACHABLE
+deref	ComposedServer	RememberObserver
+type	FileManagerRequestKind	FileManagerRequestKind
+type	FileManagerServiceError	FileManagerServiceError
+alias	FileManagerRequestHandler	Box<dyn Fn(FileManagerRequest) + Send + 'static>
+thread-safe	FileManagerServiceBackend
+thread-safe	ServedFileManager
+copy	FileManagerRequestKind
+package	FILE_MANAGER_INTERFACE
+package	FILE_MANAGER_NAME
+package	FILE_MANAGER_PATH
+package	FileManagerRequest
+package	FileManagerRequestHandler
+package	FileManagerRequestKind
+package	FileManagerServer
+package	FileManagerService
+package	FileManagerServiceBackend
+package	FileManagerServiceError
+package	ServedFileManager
+package	dbusServiceFile
+package	fileManagerServiceBackend
+package	isAvailable
+package	isFileManagerServiceAvailable
+package	isServing
+package	pathOfUri
+package	paths
+package	serve
+package	serveFileManager
+package	serviceFileName
+package	setFileManagerServiceBackend
+package	stop
+outside	FILE_MANAGER_INTERFACE	
+outside	FILE_MANAGER_NAME	
+outside	FILE_MANAGER_PATH	
+outside	FileManagerRequestHandler	
+outside	FileManagerServiceBackend	
+outside	ServedFileManager	
+outside	dbus_service_file	
+outside	file_manager_service_backend	
+outside	path_of_uri	
+outside	service_file_name	
+outside	set_file_manager_service_backend	

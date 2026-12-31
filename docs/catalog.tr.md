@@ -71,6 +71,10 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`archive`](#archive) | 0.6.0 | `kompoz-archive` | `kompoz::archive` | `dev.kompozr.archive` |  |
 | [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`open-with`](#open-with) | 0.6.0 | `kompoz-open-with` | `kompoz::open_with` | `dev.kompozr.open.with` | `mime` |
+| [`file-manager-service`](#file-manager-service) | 0.6.0 | `kompoz-file-manager-service` | `kompoz::file_manager_service` | `dev.kompozr.file.manager.service` |  |
+| [`terminal`](#terminal) | 0.6.0 | `kompoz-terminal` | `kompoz::terminal` | `dev.kompozr.terminal` |  |
+| [`wallpaper`](#wallpaper) | 0.6.0 | `kompoz-wallpaper` | `kompoz::wallpaper` | `dev.kompozr.wallpaper` |  |
+| [`wake-lock`](#wake-lock) | 0.6.0 | `kompoz-wake-lock` | `kompoz::wake_lock` | `dev.kompozr.wake.lock` |  |
 | [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
 | [`authentication`](#authentication) | 0.6.0 | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | 0.6.0 | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
@@ -1121,6 +1125,52 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **`kompoz::prelude` içinde:** şu adlar: `AppIcon`, `AppInfo`, `OpenWithError`, `OpenWithFeature`, `apps_for`, `apps_for_mime_type`, `choose_app_for`, `is_open_with_available`, `mime_type_of`, `open_with`, `set_default_app`
 - **Herkese açık alt modülleri:** `desktop_entry` (`kompoz::open_with::desktop_entry`, `dev.kompozr.open.with.desktop_entry`; yalnızca şu koşulda: `any(target_os = "linux", test)`); `linux` (`kompoz::open_with::linux`, `dev.kompozr.open.with.linux`; yalnızca şu koşulda: `target_os = "linux"`); `mimeapps` (`kompoz::open_with::mimeapps`, `dev.kompozr.open.with.mimeapps`; yalnızca şu koşulda: `any(target_os = "linux", test)`)
 - **Android:** Gradle modülü `:kompoz-open-with` (`android/`); ad alanı `dev.kompozr.open.with`; en düşük SDK 29; derlendiği SDK 36
+
+### `file-manager-service`
+
+#### kompoz-file-manager-service
+
+*KompozR's file manager service: an app serving org.freedesktop.FileManager1 (ShowFolders, ShowItems, ShowItemProperties) so that it is the desktop's file manager — every app's "show in folder" opens it —, the requests heard on the UI thread, a KompozR library on the session bus of Linux's desktops*
+
+- Rust `kompoz::file_manager_service` · Kotlin `dev.kompozr.file.manager.service`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `FileManagerRequest`, `FileManagerRequestKind`, `FileManagerServer`, `FileManagerService`, `FileManagerServiceError`, `is_file_manager_service_available`, `serve_file_manager`
+- **Herkese açık alt modülleri:** `linux` (`kompoz::file_manager_service::linux`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `target_os = "linux"`)
+
+### `terminal`
+
+#### kompoz-terminal
+
+*KompozR's "open terminal here": the user's terminal opened in a folder, and which one that is, a KompozR library installing its own backends: xdg-terminal-exec, $TERMINAL or the desktop's own (KDE's, GNOME's, COSMIC's, Xfce's …) on Linux, Windows Terminal or the console on Windows, Terminal.app on macOS*
+
+- Rust `kompoz::terminal` · Kotlin `dev.kompozr.terminal`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `TerminalApp`, `TerminalError`, `default_terminal`, `is_terminal_available`, `open_terminal`
+- **Herkese açık alt modülleri:** `linux` (`kompoz::terminal::linux`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `target_os = "linux"`)
+
+### `wallpaper`
+
+#### kompoz-wallpaper
+
+*KompozR's "set as wallpaper": a picture made the desktop's wallpaper, the lock screen's or both, and which of those this system lets an app set, a KompozR library installing its own backends: the desktop portal, KDE Plasma, GNOME, Cinnamon, MATE and COSMIC on Linux, IDesktopWallpaper and the lock screen's personalization settings on Windows, NSWorkspace on macOS, WallpaperManager on Android*
+
+- Rust `kompoz::wallpaper` · Kotlin `dev.kompozr.wallpaper`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `WallpaperError`, `WallpaperTarget`, `is_wallpaper_target_supported`, `set_wallpaper`
+- **Herkese açık alt modülleri:** `linux` (`kompoz::wallpaper::linux`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `target_os = "linux"`)
+- **Android:** Gradle modülü `:kompoz-wallpaper` (`android/`); ad alanı `dev.kompozr.wallpaper`; en düşük SDK 29; derlendiği SDK 36; izinleri `SET_WALLPAPER`
+
+### `wake-lock`
+
+#### kompoz-wake-lock
+
+*KompozR's wake lock: the device kept awake (not asleep, its screen free to turn off) while a long job runs, as Android's PARTIAL_WAKE_LOCK, released by its guard, a KompozR library installing its own backends: logind's or the desktop portal's inhibitor on Linux, a power request on Windows, an IOKit power assertion on macOS, PowerManager on Android*
+
+- Rust `kompoz::wake_lock` · Kotlin `dev.kompozr.wake.lock`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `WakeLock`, `WakeLockError`, `acquire_wake_lock`, `is_wake_lock_available`
+- **Herkese açık alt modülleri:** `linux` (`kompoz::wake_lock::linux`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `target_os = "linux"`)
+- **Android:** Gradle modülü `:kompoz-wake-lock` (`android/`); ad alanı `dev.kompozr.wake.lock`; en düşük SDK 29; derlendiği SDK 36; izinleri `WAKE_LOCK`
 
 ### `broadcast`
 

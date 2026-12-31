@@ -20,6 +20,7 @@ library	kompoz_coroutines	core	-	0
 library	kompoz_datastore	datastore	datastore	1
 library	kompoz_datatable	datatable	datatable	1
 library	kompoz_file_icons	file-icons	file-icons	1
+library	kompoz_file_manager_service	file-manager-service	file-manager-service	1
 library	kompoz_filekit	filekit	filekit	1
 library	kompoz_fluent	fluent	fluent	1
 library	kompoz_folder_watch	folder-watch	folder-watch	1
@@ -89,6 +90,7 @@ library	kompoz_single_instance	single-instance	single-instance	1
 library	kompoz_sonner	sonner	sonner	1
 library	kompoz_splitpane	splitpane	splitpane	1
 library	kompoz_storage_volumes	storage-volumes	storage-volumes	1
+library	kompoz_terminal	terminal	terminal	1
 library	kompoz_test	test	test	1
 library	kompoz_text	core	-	0
 library	kompoz_textviewer	textviewer	textviewer	1
@@ -98,6 +100,8 @@ library	kompoz_unstyled	unstyled	unstyled	1
 library	kompoz_updater	updater	updater	1
 library	kompoz_vico	vico	vico	1
 library	kompoz_video	video	video	1
+library	kompoz_wake_lock	wake-lock	wake-lock	1
+library	kompoz_wallpaper	wallpaper	wallpaper	1
 library	kompoz_wallpaper_color_scheme	wallpaper-color-scheme	wallpaper-color-scheme	1
 library	kompoz_webview	webview	webview	1
 library	kompoz_zoomable	zoomable	zoomable	1
@@ -1878,6 +1882,9 @@ catalog	ExtraStore	kompoz_vico
 catalog	ExtractOptions	kompoz_archive
 catalog	FETCH_CREDENTIALS	kompoz_http
 catalog	FIELDS	kompoz_storage_volumes
+catalog	FILE_MANAGER_INTERFACE	kompoz_file_manager_service
+catalog	FILE_MANAGER_NAME	kompoz_file_manager_service
+catalog	FILE_MANAGER_PATH	kompoz_file_manager_service
 catalog	FIRST_CHECK_DELAY	kompoz_updater
 catalog	FOREGROUND_JOB_CANCEL_ACTION	kompoz_notifications
 catalog	FRAME_CHANNEL_CAPACITY	kompoz_http
@@ -1911,6 +1918,7 @@ catalog	FakeProvider	kompoz_ui
 catalog	FakeProviderCall	kompoz_ui
 catalog	FakeRegistration	kompoz_broadcast
 catalog	FakeStorageVolumes	kompoz_storage_volumes
+catalog	FakeWakeLocks	kompoz_wake_lock
 catalog	FamilyRestroom	kompoz_material_icons_extended
 catalog	FastForward	kompoz_material_icons_extended
 catalog	FastOutLinearInEasing	kompoz_animation
@@ -1955,6 +1963,13 @@ catalog	FileKitMode	kompoz_filekit
 catalog	FileKitPickerState	kompoz_filekit
 catalog	FileKitType	kompoz_filekit
 catalog	FileKitTypeKind	kompoz_filekit
+catalog	FileManagerRequest	kompoz_file_manager_service
+catalog	FileManagerRequestHandler	kompoz_file_manager_service
+catalog	FileManagerRequestKind	kompoz_file_manager_service
+catalog	FileManagerServer	kompoz_file_manager_service
+catalog	FileManagerService	kompoz_file_manager_service
+catalog	FileManagerServiceBackend	kompoz_file_manager_service
+catalog	FileManagerServiceError	kompoz_file_manager_service
 catalog	FileOpen	kompoz_material_icons_extended
 catalog	FilePresent	kompoz_material_icons_extended
 catalog	FileType	kompoz_file_icons
@@ -2406,6 +2421,7 @@ catalog	HeartBroken	kompoz_material_icons_extended
 catalog	HeatPump	kompoz_material_icons_extended
 catalog	HeifThumbnail	kompoz_graphics
 catalog	Height	kompoz_material_icons_extended
+catalog	HeldWakeLock	kompoz_wake_lock
 catalog	Help	kompoz_material_icons_extended
 catalog	HelpCenter	kompoz_material_icons_extended
 catalog	HelpOutline	kompoz_material_icons_extended
@@ -4880,6 +4896,7 @@ catalog	SerializersModuleBuilder	kompoz_lifecycle
 catalog	SeriesKey	kompoz_vico
 catalog	SeriesModelScope	kompoz_vico
 catalog	SeriesValue	kompoz_vico
+catalog	ServedFileManager	kompoz_file_manager_service
 catalog	Server	kompoz_notifications
 catalog	ServerSentEvent	kompoz_http
 catalog	SessionCommand	kompoz_media_session
@@ -5466,6 +5483,9 @@ catalog	TemperatureCache	kompoz_graphics
 catalog	TempleBuddhist	kompoz_material_icons_extended
 catalog	TempleHindu	kompoz_material_icons_extended
 catalog	Terminal	kompoz_material_icons_extended
+catalog	TerminalApp	kompoz_terminal
+catalog	TerminalBackend	kompoz_terminal
+catalog	TerminalError	kompoz_terminal
 catalog	Terrain	kompoz_material_icons_extended
 catalog	TestEngine	kompoz_media_engine
 catalog	TestSession	kompoz_media_engine
@@ -6053,13 +6073,19 @@ catalog	Vrpano	kompoz_material_icons_extended
 catalog	WAIT_VARIABLE	kompoz_updater
 catalog	WHITE_POINT_D65	kompoz_graphics
 catalog	WaitingHook	kompoz_media_engine
+catalog	WakeLock	kompoz_wake_lock
+catalog	WakeLockBackend	kompoz_wake_lock
+catalog	WakeLockError	kompoz_wake_lock
 catalog	WallClock	kompoz_media_engine
 catalog	Wallet	kompoz_material_icons_extended
 catalog	Wallpaper	kompoz_material_icons_extended
+catalog	WallpaperBackend	kompoz_wallpaper
 catalog	WallpaperColorScheme	kompoz_wallpaper_color_scheme
 catalog	WallpaperColors	kompoz_graphics
+catalog	WallpaperError	kompoz_wallpaper
 catalog	WallpaperOptions	kompoz_wallpaper_color_scheme
 catalog	WallpaperSource	kompoz_wallpaper_color_scheme
+catalog	WallpaperTarget	kompoz_wallpaper
 catalog	Warehouse	kompoz_material_icons_extended
 catalog	Warning	kompoz_material_icons_core
 catalog	WarningAmber	kompoz_material_icons_extended
@@ -6264,7 +6290,9 @@ catalog	acceptsLongPress	kompoz_vico
 catalog	accessibilityNodes	kompoz_ui
 catalog	accessibilityServices	kompoz_ui
 catalog	accessibilityTree	kompoz_ui
+catalog	acquire	kompoz_wake_lock
 catalog	acquireToken	kompoz_lifecycle
+catalog	acquireWakeLock	kompoz_wake_lock
 catalog	act	kompoz_media_session
 catalog	action	kompoz_broadcast
 catalog	action	kompoz_lifecycle
@@ -7893,6 +7921,7 @@ catalog	dataUrl	kompoz_notifications
 catalog	date	kompoz_audio_tags
 catalog	dateFormatter	kompoz_material3
 catalog	dateValue	kompoz_ui
+catalog	dbusServiceFile	kompoz_file_manager_service
 catalog	deactivate	kompoz_runtime
 catalog	debounce	kompoz_coroutines
 catalog	debounceDuration	kompoz_colorpicker
@@ -8017,6 +8046,7 @@ catalog	defaultSpatial	kompoz_material3
 catalog	defaultSpatialSpec	kompoz_material3
 catalog	defaultSpringSpec	kompoz_animation
 catalog	defaultStatus	kompoz_ui
+catalog	defaultTerminal	kompoz_terminal
 catalog	defaultTransform	kompoz_coil
 catalog	defaultTransitionSpec	kompoz_navigation3
 catalog	defaultValue	kompoz_datastore
@@ -8637,11 +8667,13 @@ catalog	fetcher	kompoz_media_engine
 catalog	fft	kompoz_audio_spectrum
 catalog	file	kompoz_archive
 catalog	fileDialogs	kompoz_filekit
+catalog	fileManagerServiceBackend	kompoz_file_manager_service
 catalog	filePathOfUri	kompoz_ui
 catalog	filePickerLauncher	kompoz_filekit
 catalog	fileUri	kompoz_notifications
 catalog	fileUri	kompoz_open_with
 catalog	fileUri	kompoz_ui
+catalog	fileUri	kompoz_wallpaper
 catalog	files	kompoz_ui
 catalog	filesInUriList	kompoz_ui
 catalog	fill	kompoz_qr
@@ -9546,6 +9578,7 @@ catalog	heightOffset	kompoz_material3
 catalog	heightOffsetLimit	kompoz_material3
 catalog	heightPixels	kompoz_ui
 catalog	heightSizeClass	kompoz_material3
+catalog	held	kompoz_wake_lock
 catalog	hevc	kompoz_media_engine
 catalog	hevcConfig	kompoz_media_engine
 catalog	hexCode	kompoz_colorpicker
@@ -9899,10 +9932,13 @@ catalog	isAutoEnterEnabled	kompoz_lifecycle
 catalog	isAvailable	kompoz_archive
 catalog	isAvailable	kompoz_authentication
 catalog	isAvailable	kompoz_camera
+catalog	isAvailable	kompoz_file_manager_service
 catalog	isAvailable	kompoz_mpv
 catalog	isAvailable	kompoz_notifications
 catalog	isAvailable	kompoz_open_with
 catalog	isAvailable	kompoz_storage_volumes
+catalog	isAvailable	kompoz_terminal
+catalog	isAvailable	kompoz_wake_lock
 catalog	isAxisAligned	kompoz_media_effect
 catalog	isBackEnabled	kompoz_navigationevent
 catalog	isBackPressed	kompoz_ui
@@ -10031,6 +10067,7 @@ catalog	isExtendedPictographic	kompoz_text
 catalog	isExternalStorageManager	kompoz_ui
 catalog	isFailure	kompoz_coroutines
 catalog	isFake	kompoz_ui
+catalog	isFileManagerServiceAvailable	kompoz_file_manager_service
 catalog	isFinished	kompoz_animation
 catalog	isFinished	kompoz_webview
 catalog	isFinishedFromNanos	kompoz_animation
@@ -10066,6 +10103,7 @@ catalog	isHdr	kompoz_ui
 catalog	isHdr	kompoz_video
 catalog	isHeading	kompoz_test
 catalog	isHeightAtLeastBreakpoint	kompoz_material3_adaptive
+catalog	isHeld	kompoz_wake_lock
 catalog	isHidden	kompoz_ui
 catalog	isHiddenFromAccessibility	kompoz_test
 catalog	isHierarchical	kompoz_navigation3
@@ -10294,6 +10332,7 @@ catalog	isSelectionHandleInVisibleBound	kompoz_foundation
 catalog	isSensitive	kompoz_ui
 catalog	isSensitiveData	kompoz_ui
 catalog	isSeparating	kompoz_ui
+catalog	isServing	kompoz_file_manager_service
 catalog	isShiftDown	kompoz_test
 catalog	isShiftPressed	kompoz_ui
 catalog	isShowing	kompoz_material3
@@ -10334,6 +10373,7 @@ catalog	isSupported	kompoz_updater
 catalog	isSupportingPane	kompoz_navigation
 catalog	isSymPressed	kompoz_ui
 catalog	isSystemInDarkTheme	kompoz_ui
+catalog	isTerminalAvailable	kompoz_terminal
 catalog	isTertiaryPressed	kompoz_ui
 catalog	isTextChanged	kompoz_foundation
 catalog	isTextFieldFocused	kompoz_chiptextfield
@@ -10369,7 +10409,9 @@ catalog	isVariationSelector	kompoz_text
 catalog	isVisible	kompoz_foundation
 catalog	isVisible	kompoz_material3
 catalog	isVisible	kompoz_ui
+catalog	isWakeLockAvailable	kompoz_wake_lock
 catalog	isWallpaperColorAvailable	kompoz_material3
+catalog	isWallpaperTargetSupported	kompoz_wallpaper
 catalog	isWebsocket	kompoz_http
 catalog	isWeightOn	kompoz_text
 catalog	isWellKnownName	kompoz_media_control
@@ -11592,6 +11634,7 @@ catalog	opcode	kompoz_http
 catalog	open	kompoz_material3
 catalog	open	kompoz_media_engine
 catalog	open	kompoz_pdf
+catalog	open	kompoz_terminal
 catalog	open	kompoz_textviewer
 catalog	open	kompoz_ui
 catalog	openApp	kompoz_ui
@@ -11611,6 +11654,7 @@ catalog	openReleasePage	kompoz_updater
 catalog	openSettings	kompoz_camera
 catalog	openSettings	kompoz_ui
 catalog	openSoundDevice	kompoz_media_engine
+catalog	openTerminal	kompoz_terminal
 catalog	openUri	kompoz_media_engine
 catalog	openUri	kompoz_media_player
 catalog	openUri	kompoz_ui
@@ -11821,12 +11865,14 @@ catalog	pathAtResScale	kompoz_graphics
 catalog	pathEffected	kompoz_graphics
 catalog	pathOf	kompoz_graphics
 catalog	pathOf	kompoz_media_engine
+catalog	pathOfUri	kompoz_file_manager_service
 catalog	pathOutline	kompoz_ui
 catalog	pathRef	kompoz_folder_watch
 catalog	pathSegments	kompoz_http
 catalog	pathStr	kompoz_filekit
 catalog	pathStringToNodes	kompoz_graphics
 catalog	pathStroke	kompoz_graphics
+catalog	paths	kompoz_file_manager_service
 catalog	pattern	kompoz_haptics
 catalog	pattern	kompoz_qr
 catalog	pausableContent	kompoz_runtime
@@ -12396,6 +12442,7 @@ catalog	readyDefault	kompoz_media_engine
 catalog	readyTurned	kompoz_media_engine
 catalog	realm	kompoz_http
 catalog	reason	kompoz_authentication
+catalog	reason	kompoz_wake_lock
 catalog	recalculateWindowInsets	kompoz_foundation
 catalog	receive	kompoz_coroutines
 catalog	receiveAsFlow	kompoz_coroutines
@@ -12469,6 +12516,7 @@ catalog	release	kompoz_media_session
 catalog	release	kompoz_media_transformer
 catalog	release	kompoz_test
 catalog	release	kompoz_ui
+catalog	release	kompoz_wake_lock
 catalog	releaseButton	kompoz_test
 catalog	releaseFocus	kompoz_ui
 catalog	releaseKeepAlive	kompoz_ui
@@ -13272,8 +13320,11 @@ catalog	serializer	kompoz_runtime
 catalog	serializersModule	kompoz_lifecycle
 catalog	series	kompoz_vico
 catalog	seriesKeys	kompoz_vico
+catalog	serve	kompoz_file_manager_service
+catalog	serveFileManager	kompoz_file_manager_service
 catalog	service	kompoz_media_engine
 catalog	service	kompoz_secrets
+catalog	serviceFileName	kompoz_file_manager_service
 catalog	session	kompoz_ui
 catalog	sessionAct	kompoz_media_session
 catalog	sessionClear	kompoz_media_session
@@ -13302,6 +13353,7 @@ catalog	set	kompoz_storage_volumes
 catalog	set	kompoz_ui
 catalog	set	kompoz_updater
 catalog	set	kompoz_vico
+catalog	set	kompoz_wallpaper
 catalog	set	kompoz_webview
 catalog	setAccessibilityServices	kompoz_ui
 catalog	setAction	kompoz_broadcast
@@ -13481,6 +13533,7 @@ catalog	setExternalSurfaceFactory	kompoz_foundation
 catalog	setFallbackFamilies	kompoz_text
 catalog	setFeed	kompoz_media_engine
 catalog	setFileDialogs	kompoz_filekit
+catalog	setFileManagerServiceBackend	kompoz_file_manager_service
 catalog	setFill	kompoz_qr
 catalog	setFillableData	kompoz_ui
 catalog	setFirstPaneProportion	kompoz_material3_adaptive
@@ -13882,6 +13935,7 @@ catalog	setTargetContentZIndex	kompoz_animation
 catalog	setTargetState	kompoz_animation
 catalog	setTargetValue	kompoz_animation
 catalog	setTempDir	kompoz_runtime
+catalog	setTerminalBackend	kompoz_terminal
 catalog	setTestTag	kompoz_ui
 catalog	setText	kompoz_chiptextfield
 catalog	setText	kompoz_richtext
@@ -13968,6 +14022,9 @@ catalog	setVolume	kompoz_media_player
 catalog	setVolume	kompoz_mpv
 catalog	setWaitingHook	kompoz_media_engine
 catalog	setWake	kompoz_ui
+catalog	setWakeLockBackend	kompoz_wake_lock
+catalog	setWallpaper	kompoz_wallpaper
+catalog	setWallpaperBackend	kompoz_wallpaper
 catalog	setWallpaperTonalPalette	kompoz_ui
 catalog	setWebCookieStore	kompoz_webview
 catalog	setWebEngineFactory	kompoz_webview
@@ -14305,6 +14362,7 @@ catalog	stickyHeader	kompoz_foundation
 catalog	stop	kompoz_animation
 catalog	stop	kompoz_audio
 catalog	stop	kompoz_audio_player
+catalog	stop	kompoz_file_manager_service
 catalog	stop	kompoz_folder_watch
 catalog	stop	kompoz_haptics
 catalog	stop	kompoz_media_control
@@ -14399,6 +14457,7 @@ catalog	supported	kompoz_tray
 catalog	supportingContentColor	kompoz_material3
 catalog	supportingTextColor	kompoz_material3
 catalog	supports	kompoz_haptics
+catalog	supports	kompoz_wallpaper
 catalog	suppressed	kompoz_datastore
 catalog	surface	kompoz_graphics
 catalog	surfaceBright	kompoz_graphics
@@ -14496,6 +14555,8 @@ catalog	targetValue	kompoz_foundation
 catalog	targetValue	kompoz_material3
 catalog	targetValue	kompoz_material3_adaptive_navigation_suite
 catalog	tempDir	kompoz_runtime
+catalog	terminal	kompoz_terminal
+catalog	terminalBackend	kompoz_terminal
 catalog	tertiary	kompoz_graphics
 catalog	tertiaryColor	kompoz_graphics
 catalog	tertiaryContainer	kompoz_graphics
@@ -15167,7 +15228,9 @@ catalog	waitUntil	kompoz_test
 catalog	waitingHook	kompoz_media_engine
 catalog	wake	kompoz_media_engine
 catalog	wake	kompoz_ui
+catalog	wakeLockBackend	kompoz_wake_lock
 catalog	waker	kompoz_ui
+catalog	wallpaperBackend	kompoz_wallpaper
 catalog	wallpaperDarkColorScheme	kompoz_material3
 catalog	wallpaperLightColorScheme	kompoz_material3
 catalog	wallpaperPalette	kompoz_wallpaper_color_scheme

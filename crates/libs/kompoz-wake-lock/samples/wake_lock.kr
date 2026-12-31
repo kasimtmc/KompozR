@@ -1,0 +1,30 @@
+// Samples of kompoz-wake-lock: the device kept awake while a long job runs.
+package dev.kompozr.wake.lock.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.wake.lock.*
+
+@Sample(acquireWakeLock)
+@Kompozable
+fun WakeLockSample() {
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(enabled = isWakeLockAvailable(), onClick = {
+            scope.launch {
+                val lock = acquireWakeLock("Copying 2,400 photos").getOrNull()
+                status = "Copying…"
+                delay(1000)
+                lock?.release()
+                status = "Copied"
+            }
+        }) {
+            Text("Copy, keeping the device awake")
+        }
+        Text(status)
+    }
+}

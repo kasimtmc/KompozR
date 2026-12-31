@@ -108,6 +108,11 @@ mod datatable {
     kompoz_file!("../../libs/kompoz-datatable/samples/data_table.kr");
 }
 
+mod file_manager_service {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-file-manager-service/samples/file_manager_service.kr");
+}
+
 mod filekit {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-filekit/samples/pickers.kr");
@@ -306,6 +311,11 @@ mod storage_volumes {
     kompoz_file!("../../libs/kompoz-storage-volumes/samples/storage_volumes.kr");
 }
 
+mod terminal {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-terminal/samples/terminal.kr");
+}
+
 mod textviewer {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-textviewer/samples/text_viewer.kr");
@@ -334,6 +344,16 @@ mod vico {
     kompoz_file!("../../libs/kompoz-vico/samples/markers_legends.kr");
     kompoz_file!("../../libs/kompoz-vico/samples/pie_charts.kr");
     kompoz_file!("../../libs/kompoz-vico/samples/theme.kr");
+}
+
+mod wake_lock {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-wake-lock/samples/wake_lock.kr");
+}
+
+mod wallpaper {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-wallpaper/samples/wallpaper.kr");
 }
 
 mod webview {

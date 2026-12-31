@@ -149,16 +149,18 @@ pub fn acquire_wake_lock(reason: impl AsRef<str>) -> Result<WakeLock, WakeLockEr
     let reason = if reason.is_empty() { kompoz_platform_sys::system::app_name() } else { reason.to_string() };
     let backend = wake_lock_backend().ok_or(WakeLockError::Unsupported)?;
     let held = backend.acquire(&reason)?;
-    Ok(WakeLock { reason, held: Mutex::new(Some(held)) })
+    Ok(WakeLock { reason: reason.into(), held: Arc::new(Mutex::new(Some(held))) })
 }
 
 /// A wake lock held ([`acquire_wake_lock`]): the device kept awake until [`release`](WakeLock::release) or until
-/// it is dropped (Android's `PowerManager.WakeLock`, acquired once).
+/// it is dropped (Android's `PowerManager.WakeLock`, acquired once). A clone is the same lock (as a Kotlin
+/// reference is): released by any of them, or as the last is dropped.
 ///
 /// Kotlin: `WakeLock`
+#[derive(Clone)]
 pub struct WakeLock {
-    reason: String,
-    held: Mutex<Option<Box<dyn HeldWakeLock>>>,
+    reason: Arc<str>,
+    held: Arc<Mutex<Option<Box<dyn HeldWakeLock>>>>,
 }
 
 impl WakeLock {
@@ -180,6 +182,15 @@ impl WakeLock {
         drop(held);
     }
 }
+
+/// The same lock (a clone of it), as Kotlin's references are equal.
+impl PartialEq for WakeLock {
+    fn eq(&self, other: &WakeLock) -> bool {
+        Arc::ptr_eq(&self.held, &other.held)
+    }
+}
+
+impl Eq for WakeLock {}
 
 impl fmt::Debug for WakeLock {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -255,6 +266,15 @@ mod tests {
         drop(pack);
         assert!(fake.held().is_empty());
         drop(copy);
+        // (a clone is the same lock: held while any is, released by any)
+        let job = acquire_wake_lock("Job").unwrap();
+        let shown = job.clone();
+        assert_eq!(job, shown);
+        assert_ne!(job, acquire_wake_lock("Other").unwrap());
+        drop(job);
+        assert_eq!(fake.held(), ["Job"]);
+        shown.clone().release();
+        assert!(!shown.is_held() && fake.held().is_empty());
         set_wake_lock_backend(None);
     }
 

@@ -2,3 +2,33 @@
 //! an entry's name, as Kotlin writes an enum class's (`RepeatMode.ALL` → `ALL`), for what takes a value's
 //! Kotlin text (`modes.joinToString()`, `listOf(mode).toString()`, `"$mode"`) —, and the names of its
 //! types Kotlin names otherwise than Rust, what a value's `::class` names (`kt::KtRenamed`).
+
+const _: () = {
+    use crate::WallpaperTarget;
+    impl ::kompoz_runtime::kt::KtToString for WallpaperTarget {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Desktop => "Desktop",
+                Self::LockScreen => "LockScreen",
+                Self::Both => "Both",
+            });
+        }
+    }
+};
+
+#[cfg(target_os = "linux")]
+const _: () = {
+    use crate::linux::WallpaperDesktop;
+    impl ::kompoz_runtime::kt::KtToString for WallpaperDesktop {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Plasma => "Plasma",
+                Self::Gnome => "Gnome",
+                Self::Cinnamon => "Cinnamon",
+                Self::Mate => "Mate",
+                Self::Cosmic => "Cosmic",
+                Self::Portal => "Portal",
+            });
+        }
+    }
+};

@@ -329,6 +329,15 @@ pub use kompoz_storage_volumes as storage_volumes;
 // (stage 21: "open with")
 #[cfg(feature = "open-with")]
 pub use kompoz_open_with as open_with;
+// (stage 21: the desktop shell's pieces)
+#[cfg(feature = "file-manager-service")]
+pub use kompoz_file_manager_service as file_manager_service;
+#[cfg(feature = "terminal")]
+pub use kompoz_terminal as terminal;
+#[cfg(feature = "wake-lock")]
+pub use kompoz_wake_lock as wake_lock;
+#[cfg(feature = "wallpaper")]
+pub use kompoz_wallpaper as wallpaper;
 // (Android's broadcast receivers)
 #[cfg(feature = "broadcast")]
 pub use kompoz_broadcast as broadcast;
@@ -424,6 +433,14 @@ kompoz_platform::link_libraries!(kompoz_folder_watch);
 kompoz_platform::link_libraries!(kompoz_storage_volumes);
 #[cfg(feature = "open-with")]
 kompoz_platform::link_libraries!(kompoz_open_with);
+#[cfg(feature = "file-manager-service")]
+kompoz_platform::link_libraries!(kompoz_file_manager_service);
+#[cfg(feature = "terminal")]
+kompoz_platform::link_libraries!(kompoz_terminal);
+#[cfg(feature = "wallpaper")]
+kompoz_platform::link_libraries!(kompoz_wallpaper);
+#[cfg(feature = "wake-lock")]
+kompoz_platform::link_libraries!(kompoz_wake_lock);
 #[cfg(feature = "broadcast")]
 kompoz_platform::link_libraries!(kompoz_broadcast);
 #[cfg(feature = "authentication")]
@@ -945,6 +962,21 @@ pub mod prelude {
         AppIcon, AppInfo, OpenWithError, OpenWithFeature, apps_for, apps_for_mime_type, choose_app_for,
         is_open_with_available, mime_type_of, open_with, set_default_app,
     };
+    // (stage 21: the desktop's file manager, the KompozR library kompoz-file-manager-service)
+    #[cfg(feature = "file-manager-service")]
+    pub use kompoz_file_manager_service::{
+        FileManagerRequest, FileManagerRequestKind, FileManagerServer, FileManagerService, FileManagerServiceError,
+        is_file_manager_service_available, serve_file_manager,
+    };
+    // (stage 21: "open terminal here", the KompozR library kompoz-terminal)
+    #[cfg(feature = "terminal")]
+    pub use kompoz_terminal::{TerminalApp, TerminalError, default_terminal, is_terminal_available, open_terminal};
+    // (stage 21: "set as wallpaper", the KompozR library kompoz-wallpaper)
+    #[cfg(feature = "wallpaper")]
+    pub use kompoz_wallpaper::{WallpaperError, WallpaperTarget, is_wallpaper_target_supported, set_wallpaper};
+    // (stage 21: the device kept awake, the KompozR library kompoz-wake-lock)
+    #[cfg(feature = "wake-lock")]
+    pub use kompoz_wake_lock::{WakeLock, WakeLockError, acquire_wake_lock, is_wake_lock_available};
     // (stage 20: Android's broadcast receivers, an ordered broadcast answered while the screen is resumed)
     #[cfg(feature = "broadcast")]
     pub use kompoz_broadcast::{
