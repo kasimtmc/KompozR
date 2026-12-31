@@ -231,17 +231,17 @@ pub fn encode_samples(samples: &[f32], encoding: i32, out: &mut [u8]) {
     }
     match encoding {
         AudioFormat::ENCODING_PCM_16BIT | AudioFormat::ENCODING_DEFAULT => {
-            for (s, o) in samples.iter().zip(out.chunks_exact_mut(2)) {
+            for (s, o) in samples.iter().zip(out.as_chunks_mut::<2>().0) {
                 o.copy_from_slice(&(int(*s, 16) as i16).to_le_bytes());
             }
         }
         AudioFormat::ENCODING_PCM_24BIT_PACKED => {
-            for (s, o) in samples.iter().zip(out.chunks_exact_mut(3)) {
+            for (s, o) in samples.iter().zip(out.as_chunks_mut::<3>().0) {
                 o.copy_from_slice(&(int(*s, 24) as i32).to_le_bytes()[..3]);
             }
         }
         AudioFormat::ENCODING_PCM_32BIT => {
-            for (s, o) in samples.iter().zip(out.chunks_exact_mut(4)) {
+            for (s, o) in samples.iter().zip(out.as_chunks_mut::<4>().0) {
                 o.copy_from_slice(&(int(*s, 32) as i32).to_le_bytes());
             }
         }
@@ -251,7 +251,7 @@ pub fn encode_samples(samples: &[f32], encoding: i32, out: &mut [u8]) {
             }
         }
         _ => {
-            for (s, o) in samples.iter().zip(out.chunks_exact_mut(4)) {
+            for (s, o) in samples.iter().zip(out.as_chunks_mut::<4>().0) {
                 o.copy_from_slice(&s.to_le_bytes());
             }
         }

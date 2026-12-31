@@ -24,6 +24,8 @@ mod pulse;
 mod recording;
 #[cfg(windows)]
 mod wasapi;
+#[cfg(windows)]
+mod wasapi_devices;
 #[cfg(any(target_family = "wasm", test))]
 #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
 pub mod web;
@@ -320,6 +322,8 @@ pub fn open_system_output(config: &OutputConfig, render: Render) -> Result<Box<d
 pub fn platform_audio_devices() -> Option<Arc<dyn crate::PlatformAudioDevices>> {
     #[cfg(target_os = "linux")]
     return Some(Arc::new(pulse::PulseDevices::new()));
+    #[cfg(windows)]
+    return Some(Arc::new(wasapi_devices::WasapiDevices));
     #[allow(unreachable_code)]
     None
 }

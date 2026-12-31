@@ -35,12 +35,18 @@ kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.
 # (the monotonic clock, the web's too; thread-locals)
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
 
-# Windows' output: WASAPI's shared-mode stream (COM), its session's name and the stream's category.
+# Windows' output: WASAPI's shared-mode stream (COM), its session's name and the stream's category; (stage 21) its
+# exclusive mode, the render endpoints listed (their names and form factors: the property store) and their changes
+# heard (an IMMNotificationClient: `windows-core`'s `#[implement]`).
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62.2"
+
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
 features = [
-    "Win32_Foundation", "Win32_Media_Audio", "Win32_Security", "Win32_System_Com", "Win32_System_Com_StructuredStorage",
-    "Win32_System_Threading", "Win32_System_Variant",
+    "Win32_Devices_FunctionDiscovery", "Win32_Foundation", "Win32_Media_Audio", "Win32_Security", "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage", "Win32_System_Threading", "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
 ]
 
 # (the web's: the page through the web glue, as the core's)

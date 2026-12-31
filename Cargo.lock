@@ -797,6 +797,7 @@ dependencies = [
  "kompoz-test-runner",
  "kompoz-web",
  "windows",
+ "windows-core",
 ]
 
 [[package]]
