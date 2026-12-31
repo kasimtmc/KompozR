@@ -68,6 +68,8 @@ mod kotlin {
     kompoz_file!("kr/platform/archive.kr");
 }
 
+#[path = "../rs/platform/archive.rs"]
+mod archive;
 #[path = "../rs/platform/audio_spectrum.rs"]
 mod audio_spectrum;
 #[path = "../rs/platform/audio_tags.rs"]
@@ -116,8 +118,6 @@ mod night_mode;
 mod notifications;
 #[path = "../rs/platform/open_app.rs"]
 mod open_app;
-#[path = "../rs/platform/archive.rs"]
-mod archive;
 #[path = "../rs/platform/pdf_pages.rs"]
 mod pdf_pages;
 #[path = "../rs/platform/permissions.rs"]
@@ -1786,7 +1786,8 @@ fn open_app_rust() {
 /// The archives: kompoz-archive's fixtures (made by GNU tar, bsdtar and the system's xz and zstd) listed, a file of
 /// each read, a folder of each unpacked twice (the second beside the first), a folder packed and read back.
 fn archives(kotlin: bool) {
-    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../crates/core/kompoz-archive/tests/fixtures");
+    let fixtures =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../crates/core/kompoz-archive/tests/fixtures");
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("guide-archive-{kotlin}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("notes")).unwrap();
@@ -1817,7 +1818,8 @@ fn archives(kotlin: bool) {
     std::fs::write(dir.join("notes/a.txt"), "a").unwrap();
     let (folder, target) = (dir.join("notes").to_string_lossy().into_owned(), dir.join("notes.tar.zst"));
     let target_text = target.to_string_lossy().into_owned();
-    let made = if kotlin { kotlin::pack_folder(folder, target_text) } else { archive::pack_folder(&folder, &target_text) };
+    let made =
+        if kotlin { kotlin::pack_folder(folder, target_text) } else { archive::pack_folder(&folder, &target_text) };
     assert_eq!(made, "1 made");
     assert_eq!(kompoz::archive::Archive::open(&target).unwrap().read_file("notes/a.txt").unwrap(), b"a");
     let _ = std::fs::remove_dir_all(&dir);
