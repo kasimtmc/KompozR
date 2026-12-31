@@ -2178,6 +2178,16 @@ name = "kompoz-thread"
 version = "0.6.0"
 
 [[package]]
+name = "kompoz-thumbnails"
+version = "0.6.0"
+dependencies = [
+ "crc32fast",
+ "kompoz-crypto",
+ "kompoz-runtime",
+ "png",
+]
+
+[[package]]
 name = "kompoz-trash"
 version = "0.6.0"
 dependencies = [

@@ -1,0 +1,25 @@
+[package]
+name = "kompoz-thumbnails"
+description = "KompozR's shared thumbnail cache: the freedesktop.org Thumbnail Managing Standard on Linux — a file's thumbnail found in ~/.cache/thumbnails (normal, large, x-large, xx-large; the MD5 of its URI; valid while its Thumb::URI, Thumb::MTime and Thumb::Size say so; a removable disk's shared .sh_thumbnails read too), the thumbnails other apps made read, one written as a PNG with its tEXt keys atomically and privately, a failure noted under fail/, the thumbnails of a file moved or deleted kept in step, a KompozR library"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (a thumbnail's file name: the MD5 of its file's URI)
+kompoz-crypto = { path = "../../core/kompoz-crypto", version = "0.6.0" }
+# (a thumbnail's properties in Kotlin's syntax)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+# (a thumbnail written and its pixels read: pure Rust, the PNG decoder kompoz-graphics has already)
+png = "0.18"
+# (a moved file's thumbnail's tEXt chunk written again: its CRC)
+crc32fast = "1.5"
