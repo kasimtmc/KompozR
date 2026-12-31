@@ -187,7 +187,9 @@ fn desktop_files(dir: &Path) -> Vec<(String, PathBuf)> {
             } else if path.extension().is_some_and(|x| x == "desktop")
                 && let Ok(rel) = path.strip_prefix(root)
             {
-                let id = rel.to_string_lossy().replace('/', "-");
+                // (its parts joined, whatever separator the paths here have)
+                let parts: Vec<_> = rel.iter().map(|p| p.to_string_lossy()).collect();
+                let id = parts.join("-");
                 out.push((id, path));
             }
         }

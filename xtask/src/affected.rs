@@ -296,9 +296,9 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-trash", &[Linux, Windows, Macos, Android]),
     // (stage 21: the icon theme's lookups on Linux, a file type's icon on Windows and macOS too)
     ("kompoz-icon-theme", &[Linux, Windows, Macos]),
-    // (stage 21: the shared thumbnail cache, Linux's, with code of macOS's and Android's saying they have none; the
-    // privileged helper, Linux's)
-    ("kompoz-thumbnails", &[Linux, Macos, Android]),
+    // (stage 21: the shared thumbnail cache, Linux's, with code of macOS's and Android's saying they have none and
+    // Windows' file URIs as GLib writes them there; the privileged helper, Linux's)
+    ("kompoz-thumbnails", &[Linux, Windows, Macos, Android]),
     ("kompoz-privileged", &[Linux]),
     // (stage 21: Android's package installer, APK files and content requests)
     ("kompoz-installer", &[Android]),

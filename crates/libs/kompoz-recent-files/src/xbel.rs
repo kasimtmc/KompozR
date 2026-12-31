@@ -158,7 +158,16 @@ pub(crate) fn path_of_uri(uri: &str) -> Option<PathBuf> {
     #[cfg(unix)]
     return Some(PathBuf::from(<std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(out)));
     #[cfg(not(unix))]
-    Some(PathBuf::from(String::from_utf8_lossy(&out).into_owned()))
+    let path = String::from_utf8_lossy(&out).into_owned();
+    // (Windows: as GLib's g_filename_from_uri there, `/C:/a` is `C:\a`)
+    #[cfg(windows)]
+    let path = {
+        let b = path.as_bytes();
+        let drive = b.len() >= 3 && b[1].is_ascii_alphabetic() && b[2] == b':';
+        path[usize::from(drive)..].replace('/', "\\")
+    };
+    #[cfg(not(unix))]
+    Some(PathBuf::from(path))
 }
 
 // ---- The list ----------------------------------------------------------------------------------------------------
@@ -680,13 +689,22 @@ mod tests {
         assert_eq!(path_of_uri("file://localhost/etc/x"), Some(PathBuf::from("/etc/x")));
         assert_eq!(path_of_uri("https://example.org/x"), None);
         assert_eq!(path_of_uri("file://host/x"), None, "another machine's");
+        // GLib's on Windows: backslashes slashes, a slash before the drive letter, and back
+        #[cfg(windows)]
+        {
+            let path = Path::new(r"C:\Users\ali\Rapor son.pdf");
+            assert_eq!(file_uri(path), "file:///C:/Users/ali/Rapor%20son.pdf");
+            assert_eq!(path_of_uri("file:///C:/Users/ali/Rapor%20son.pdf").as_deref(), Some(path));
+        }
     }
 
     #[test]
     fn local_files_are_listed_the_latest_first_with_their_metadata() {
         let files = files_of(&read_list(LIST).unwrap());
-        let paths: Vec<_> = files.iter().map(|f| f.path.to_str().unwrap()).collect();
-        assert_eq!(paths, ["/home/ali/Müzik/a&b.mp3", "/home/ali/Belgeler/Rapor son.pdf", "/home/ali/notlar.txt"]);
+        // (as paths: on Windows their separators are backslashes)
+        let paths: Vec<_> = files.iter().map(|f| f.path.as_path()).collect();
+        let listed = ["/home/ali/Müzik/a&b.mp3", "/home/ali/Belgeler/Rapor son.pdf", "/home/ali/notlar.txt"];
+        assert_eq!(paths, listed.map(Path::new));
         let pdf = &files[1];
         assert_eq!(pdf.mime_type, "application/pdf");
         assert_eq!(pdf.groups, ["okular"]);

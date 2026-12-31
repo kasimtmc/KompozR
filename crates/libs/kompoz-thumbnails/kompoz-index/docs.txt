@@ -15,8 +15,8 @@ doc		ThumbnailSize	XxLarge	1024 pixels (`xx-large/`).
 doc	freedesktop	ThumbnailCache	at	The thumbnails under `root` (its `normal/`, `large/` … `fail/`).
 doc	freedesktop	ThumbnailCache	delete	Every thumbnail of the file `path` was (of every size, every program's failures) deleted: the file is gone.
 doc			delete_thumbnails	The thumbnails of the file that was at `path` deleted (it is gone: a file manager deleting it says so).
-doc	freedesktop		file_uri	`path`'s `file://` URI, as GLib makes it (the path made absolute, its links not followed).
-param	path	's `file://` URI, as GLib makes it (the path made absolute, its links not followed)
+doc	freedesktop		file_uri	`path`'s `file://` URI, as GLib makes it (the path made absolute, its links not followed; on Windows its backslashes slashes and a slash before its drive letter).
+param	path	's `file://` URI, as GLib makes it (the path made absolute, its links not followed; on Windows its backslashes slashes and a slash before its drive letter)
 doc	freedesktop	ThumbnailCache	find	The thumbnail of `size` of the file at `path` that is still its own (made of it as it is now), or a bigger one's (the next size up first) where there is none of that size; a removable disk's shared thumbnails first. None where there is none (or the file isn't there).
 doc			find_thumbnail	The thumbnail of `size` of the file at `path` (made by any app), checked that it is still of the file as it is now; a bigger one where there is none of that size. None where there is none (or no cache).
 sample	FindThumbnailSample	val path = "/home/me/Pictures/dune.jpg"\nval thumbnail = remember { findThumbnail(path, ThumbnailSize.Large) }\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    if (isThumbnailCacheAvailable()) {\n        if (thumbnail != null) {\n            Text("Thumbnail: ${thumbnail.path}")\n        } else if (hasThumbnailFailed(path, "raf-files")) {\n            Text("No thumbnail can be made")\n        } else {\n            Text("Not made yet")\n        }\n    }\n}

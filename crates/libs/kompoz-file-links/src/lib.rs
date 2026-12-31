@@ -306,7 +306,9 @@ pub fn create_shortcut(at: impl AsRef<Path>, shortcut: &Shortcut) -> Result<(), 
 }
 
 /// The Windows shortcut at `at` (a `.lnk` file): its target, arguments, working folder, icon and description, as
-/// saved (not resolved: a target moved since is where it was). A file that isn't a shortcut is
+/// saved (not resolved: a target moved since is where it was; a target that was there when it was saved is in its
+/// long names, as the shell keeps it: `C:\Users\RUNNER~1\a.exe` read back as `C:\Users\runneradmin\a.exe`). A file
+/// that isn't a shortcut is
 /// [`LinkError::NotALink`]. Elsewhere [`LinkError::Unsupported`].
 ///
 /// Kotlin: `readShortcut(at: String): Result<Shortcut>`
