@@ -70,6 +70,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`folder-watch`](#folder-watch) | 0.6.0 | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`storage-volumes`](#storage-volumes) | 0.6.0 | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`open-with`](#open-with) | 0.6.0 | `kompoz-open-with` | `kompoz::open_with` | `dev.kompozr.open.with` | `mime` |
+| [`share`](#share) | 0.6.0 | `kompoz-share` | `kompoz::share` | `dev.kompozr.share` | `mime` |
 | [`broadcast`](#broadcast) | 0.6.0 | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
 | [`authentication`](#authentication) | 0.6.0 | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | 0.6.0 | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
@@ -1102,6 +1103,19 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **In `kompoz::prelude`:** these names: `AppIcon`, `AppInfo`, `OpenWithError`, `OpenWithFeature`, `apps_for`, `apps_for_mime_type`, `choose_app_for`, `is_open_with_available`, `mime_type_of`, `open_with`, `set_default_app`
 - **Public submodules:** `desktop_entry` (`kompoz::open_with::desktop_entry`, `dev.kompozr.open.with.desktop_entry`; only where `any(target_os = "linux", test)`); `linux` (`kompoz::open_with::linux`, `dev.kompozr.open.with.linux`; only where `target_os = "linux"`); `mimeapps` (`kompoz::open_with::mimeapps`, `dev.kompozr.open.with.mimeapps`; only where `any(target_os = "linux", test)`)
 - **Android:** Gradle module `:kompoz-open-with` (`android/`); namespace `dev.kompozr.open.with`; lowest SDK 29; compiled against SDK 36
+
+### `share`
+
+- **Turns on:** `mime`
+
+#### kompoz-share
+
+*KompozR's "share": one or several files and texts handed to the system's share sheet, with a query of whether the platform has one, a KompozR library installing its own backends: ACTION_SEND and ACTION_SEND_MULTIPLE through KompozR's file provider (read permission granted) and the chooser on Android, DataTransferManager's share sheet on Windows, NSSharingServicePicker on macOS; Linux has no common share sheet*
+
+- Rust `kompoz::share` · Kotlin `dev.kompozr.share`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `ShareError`, `ShareItem`, `is_share_available`, `share`, `share_files`, `share_text`
+- **Android:** Gradle module `:kompoz-share` (`android/`); namespace `dev.kompozr.share`; lowest SDK 29; compiled against SDK 36
 
 ### `broadcast`
 

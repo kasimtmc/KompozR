@@ -110,6 +110,7 @@ mod datatable {
 
 mod filekit {
     use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-filekit/samples/file_operations.kr");
     kompoz_file!("../../libs/kompoz-filekit/samples/pickers.kr");
 }
 
@@ -284,6 +285,11 @@ mod richtext {
 mod scaling {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-scaling/samples/smooth_scaling.kr");
+}
+
+mod share {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-share/samples/share.kr");
 }
 
 mod shimmer {

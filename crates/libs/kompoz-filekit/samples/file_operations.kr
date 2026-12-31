@@ -1,0 +1,56 @@
+// Samples of kompoz-filekit's file operations: a picked file copied into a picked folder with its progress, moved
+// and renamed there, and the media scanner told of a file written otherwise.
+package dev.kompozr.filekit.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.filekit.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(PlatformFile.copyTo, PlatformFile.moveTo, PlatformFile.rename)
+@Kompozable
+fun FileOperationsSample() {
+    var file by remember { mutableStateOf<PlatformFile?>(null) }
+    var progress by remember { mutableStateOf(0f) }
+    var status by remember { mutableStateOf("Pick a file, then a folder") }
+    val scope = rememberCoroutineScope()
+    val folderPicker = rememberDirectoryPickerLauncher { folder ->
+        val picked = file
+        if (folder != null && picked != null) scope.launch {
+            val copy = picked.copyTo(folder) { copied, total ->
+                if (total > 0) progress = copied.toFloat() / total
+            }
+            val copies = folder / "Copies"
+            copies.createDirectories()
+            val moved = copy.moveTo(copies)
+            status = "Copied as ${moved.rename("copy-of-" + picked.name).name}"
+        }
+    }
+    val filePicker = rememberFilePickerLauncher { picked ->
+        file = picked
+        if (picked != null) folderPicker.launch()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { filePicker.launch() }) { Text("Copy a file") }
+        LinearProgressIndicator(progress = { progress })
+        Text(status)
+    }
+}
+
+@Sample(FileKit.scanFiles, FileKit.isMediaScannerAvailable)
+@Kompozable
+fun ScanFilesSample() {
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    if (FileKit.isMediaScannerAvailable()) {
+        Button(onClick = {
+            scope.launch {
+                val uris = FileKit.scanFiles(listOf(PlatformFile("/sdcard/Pictures/drawing.png")))
+                status = uris[0] ?: "Not media"
+            }
+        }) { Text("Show the drawing in the gallery") }
+        Text(status)
+    }
+}

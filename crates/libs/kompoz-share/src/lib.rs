@@ -92,7 +92,7 @@ kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz
 pub enum ShareItem {
     /// A file at a path (or, on Android, a `content://` URI the system's picker gave): its bytes, under its name, of
     /// its type (kompoz-mime's, by its name and its first bytes).
-    File(PathBuf),
+    File(std::path::PathBuf),
     /// A text (a link is one: the app chosen may show its page).
     Text(String),
 }

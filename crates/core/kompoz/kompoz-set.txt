@@ -98,6 +98,7 @@ crate	kompoz-richtext	0.6.0	library	richtext	0.6.0
 crate	kompoz-runtime	0.6.0	core	-	-
 crate	kompoz-scaling	0.6.0	library	scaling	0.6.0
 crate	kompoz-secrets	0.6.0	library	secrets	0.6.0
+crate	kompoz-share	0.6.0	library	share	0.6.0
 crate	kompoz-shimmer	0.6.0	library	shimmer	0.6.0
 crate	kompoz-single-instance	0.6.0	library	single-instance	0.6.0
 crate	kompoz-sonner	0.6.0	library	sonner	0.6.0
@@ -140,6 +141,7 @@ android	kompoz-pdf	android	dev.kompozr.pdf	29	36	0
 android	kompoz-pip	android	dev.kompozr.pip	29	36	0
 android	kompoz-platform	android	dev.kompozr	29	36	0
 android	kompoz-secrets	android	dev.kompozr.secrets	29	36	0
+android	kompoz-share	android	dev.kompozr.share	29	36	0
 android	kompoz-storage-volumes	android	dev.kompozr.storage.volumes	29	36	0
 android	kompoz-updater	android	dev.kompozr.updater	29	36	0
 android	kompoz-wallpaper-color-scheme	android	dev.kompozr.wallpaper.color.scheme	29	36	0

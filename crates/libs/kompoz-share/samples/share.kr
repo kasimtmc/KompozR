@@ -1,0 +1,41 @@
+// Samples of kompoz-share: files and a text handed to the system's share sheet, its button shown where there is one.
+package dev.kompozr.share.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.share.*
+import dev.kompozr.ui.*
+
+@Sample(share)
+@Kompozable
+fun ShareSample() {
+    val photo = "/home/me/Pictures/cat.png"
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isShareAvailable()) {
+            Button(onClick = {
+                scope.launch {
+                    val shared = share(listOf(ShareItem.File(photo), ShareItem.Text("Look at this cat")), "Share the cat")
+                    status = shared.exceptionOrNull() ?: "Shared"
+                }
+            }) { Text("Share the photo") }
+            TextButton(onClick = { scope.launch { shareText("https://example.com/cats") } }) { Text("Share the link") }
+        } else {
+            Text("There is no share sheet here")
+        }
+        Text(status)
+    }
+}
+
+@Sample(shareFiles)
+@Kompozable
+fun ShareFilesSample() {
+    val scope = rememberCoroutineScope()
+    val photos = listOf("/home/me/Pictures/a.jpg", "/home/me/Pictures/b.jpg")
+    Button(onClick = { scope.launch { shareFiles(photos) } }, enabled = isShareAvailable()) {
+        Text("Share ${photos.size} photos")
+    }
+}
