@@ -1,0 +1,58 @@
+[package]
+name = "kompoz-wallpaper"
+description = "KompozR's \"set as wallpaper\": a picture made the desktop's wallpaper, the lock screen's or both, and which of those this system lets an app set, a KompozR library installing its own backends: the desktop portal, KDE Plasma, GNOME, Cinnamon, MATE and COSMIC on Linux, IDesktopWallpaper and the lock screen's personalization settings on Windows, NSWorkspace on macOS, WallpaperManager on Android"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.wallpaper"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+[lints]
+workspace = true
+
+[dependencies]
+# (its installer; the log; Linux's D-Bus client (the portal, Plasma's shell); Windows' wide strings; Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.6.0" }
+# (Kotlin's toString() of its enums)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.6.0" }
+
+# Windows' backend: the desktop's wallpaper (IDesktopWallpaper, every monitor's), the lock screen's
+# (UserProfilePersonalizationSettings, else LockScreen, a StorageFile of the picture).
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Foundation",
+    "Storage",
+    "System_UserProfile",
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+]
+
+# macOS's backend: NSWorkspace's desktop picture of each screen.
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3.1"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSDictionary", "NSError", "NSString", "NSURL", "NSArray"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSScreen", "NSWorkspace"] }
+
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
+# The Linux backends on what the test sets up of its own: the desktop portal and Plasma's shell on a D-Bus of the
+# test's (skipped without dbus-daemon unless KOMPOZ_DBUS_REQUIRED=1), GSettings' keyfile and KDE's kwriteconfig in a
+# configuration folder of the test's (where they are installed), COSMIC's configuration files. The user's own
+# wallpaper and settings are never touched.
+[[test]]
+name = "desktops"
+harness = false

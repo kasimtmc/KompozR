@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's "set as wallpaper" (KompozWallpaper), merged into the app's manifest: WallpaperManager's permission to
+     set the wallpaper (a normal one: nothing is asked of the user; an app that includes this module may set it). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+</manifest>

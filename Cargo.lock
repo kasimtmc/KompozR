@@ -2283,6 +2283,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-wallpaper"
+version = "0.6.0"
+dependencies = [
+ "dispatch2",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test-runner",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-wallpaper-color-scheme"
 version = "0.6.0"
 dependencies = [
