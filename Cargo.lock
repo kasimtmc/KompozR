@@ -720,6 +720,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-alac"
+version = "0.6.0"
+
+[[package]]
 name = "kompoz-animation"
 version = "0.6.0"
 dependencies = [
@@ -746,6 +750,10 @@ dependencies = [
  "kompoz-test-runner",
  "kompoz-ui",
 ]
+
+[[package]]
+name = "kompoz-ape"
+version = "0.6.0"
 
 [[package]]
 name = "kompoz-api-index"
@@ -2310,6 +2318,10 @@ dependencies = [
  "libc",
  "windows",
 ]
+
+[[package]]
+name = "kompoz-wavpack"
+version = "0.6.0"
 
 [[package]]
 name = "kompoz-web"

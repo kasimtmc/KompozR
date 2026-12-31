@@ -1,0 +1,19 @@
+[package]
+name = "kompoz-ape"
+description = "KompozR's own pure-Rust Monkey's Audio (APE) decoder: file versions 3.95 to 3.99 (3950 to 3990, the one every Monkey's Audio since 3.99 writes), every compression level from fast to insane, 8, 16 and 24 bits, mono and stereo, each frame's CRC checked; bit-exact"
+version = "0.6.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.6.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
