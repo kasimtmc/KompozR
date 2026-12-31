@@ -47,7 +47,7 @@ doc		AuthenticationRequest	negative_button_text	The button that cancels a prompt
 doc		AuthenticationResultFailed	reason	Why.
 doc	android		result_of	What came of a prompt that answered `code`, with the system's text.
 doc			set_authentication_backend	The platform's prompt (set as it starts; a test's).
-doc	linux		system_bus_address	The system bus's address.
+doc	linux		system_bus_address	The system bus's address (the core's: `systemBusAddress`).
 doc		AuthenticationRequest	title	The prompt's title; on Windows and macOS, whose prompts have their own, the first line of its message.
 doc		Authenticator	with_backend	This prompt asked of `backend` (a test's), not the platform's.
 type		AllowedAuthenticators	What the user may authenticate with (androidx.biometric's `setAllowedAuthenticators`).

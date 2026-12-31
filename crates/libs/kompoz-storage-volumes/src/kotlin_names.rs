@@ -38,3 +38,17 @@ const _: () = {
         }
     }
 };
+
+const _: () = {
+    use crate::StorageVolumeAction;
+    impl ::kompoz_runtime::kt::KtToString for StorageVolumeAction {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Mount => "Mount",
+                Self::Unmount => "Unmount",
+                Self::Eject => "Eject",
+                Self::Unlock => "Unlock",
+            });
+        }
+    }
+};

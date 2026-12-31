@@ -1,7 +1,7 @@
 //! The platform-services part: windows, a tray icon and a notification; a window's backdrop; the clipboard, its changes followed; a single
 //! instance's later launches; drag and drop; the file dialog; the authentication prompt; the secret store (a memory
-//! backend of the test's); haptics; a sound output (a recorder of the test's); QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
-//! test's own); an ordered broadcast answered; JSON lines built and read; another app's content provider called (a
+//! backend of the test's); haptics; a sound output (a recorder of the test's); QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes, a drive
+//! mounted and ejected (the test's own); an ordered broadcast answered; JSON lines built and read; another app's content provider called (a
 //! fake of the test's); a music file's tags (a sample copied into the test's folder); the spectrum of the sound a player
 //! plays (the test engine's); the WebView;
 //! a video's window on Android; a video's cover; another app opened by its package name (a platform of the
@@ -48,6 +48,7 @@ mod kotlin {
     kompoz_file!("kr/platform/notifications.kr");
     kompoz_file!("kr/platform/permissions.kr");
     kompoz_file!("kr/platform/storage_volumes.kr");
+    kompoz_file!("kr/platform/storage_drives.kr");
     kompoz_file!("kr/platform/broadcast.kr");
     kompoz_file!("kr/platform/json.kr");
     kompoz_file!("kr/platform/provider_call.kr");
@@ -129,6 +130,8 @@ mod secrets;
 mod single_instance;
 #[path = "../rs/platform/software_decoders.rs"]
 mod software_decoders;
+#[path = "../rs/platform/storage_drives.rs"]
+mod storage_drives;
 #[path = "../rs/platform/storage_volumes.rs"]
 mod storage_volumes;
 #[path = "../rs/platform/text_viewer.rs"]
@@ -581,6 +584,41 @@ fn backup_targets(content: impl Content + 'static) {
     rule.on_node_with_text("Plug in a drive").assert_exists();
     drop(rule);
     set_storage_volumes_backend(None);
+}
+
+/// A drive mounted, then made safe to remove (busy the first time); the volumes a test's own.
+fn drives(content: impl Content + 'static) {
+    use kompoz::storage_volumes::{
+        FakeStorageVolumes, StorageVolumeAction, StorageVolumeError, StorageVolumeProcess, set_storage_volumes_backend,
+    };
+    let mut stick = drive("stick", "Stick", true);
+    (stick.state, stick.directory) = (StorageVolumeState::Unmounted, None);
+    stick.actions = vec![StorageVolumeAction::Mount, StorageVolumeAction::Eject];
+    let fake = std::sync::Arc::new(FakeStorageVolumes::new(vec![drive("disk", "System", false), stick]));
+    set_storage_volumes_backend(Some(fake.clone()));
+    let rule = KompozTestRule::new(content);
+    let step = |button: &str, then: &str| {
+        rule.on_node_with_text(button).perform_click();
+        rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == then));
+    };
+    rule.on_node_with_text("Stick").assert_exists();
+    rule.on_node_with_text("System").assert_does_not_exist();
+    step("Mount", "Mounted at /media/stick");
+    rule.on_node_with_text("Mount").assert_does_not_exist();
+    let player = StorageVolumeProcess { pid: 7, name: "player".into(), command_line: "player song.ogg".into() };
+    fake.fail_next(StorageVolumeError::Busy(vec![player]));
+    step("Eject", "Not ejected: the volume is in use by player (7)");
+    step("Eject", "Safe to remove");
+    rule.on_node_with_text("Stick").assert_does_not_exist();
+    assert_eq!(fake.actions_done().len(), 2);
+    set_storage_volumes_backend(None);
+}
+
+fn storage_drives_kotlin() {
+    drives(kompozable_lambda!(|| kotlin::Drives()));
+}
+fn storage_drives_rust() {
+    drives(kompozable_lambda!(|| storage_drives::Drives()));
 }
 
 fn storage_volumes_kotlin() {
@@ -1814,6 +1852,8 @@ guide_examples::checks!(
     permissions_rust,
     storage_volumes_kotlin,
     storage_volumes_rust,
+    storage_drives_kotlin,
+    storage_drives_rust,
     broadcast_kotlin,
     broadcast_rust,
     json_kotlin,

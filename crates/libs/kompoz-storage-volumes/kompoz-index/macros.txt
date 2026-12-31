@@ -14,4 +14,4 @@
 * lambdas listen_storage_volumes 1/0:listener:F1 crates/libs/kompoz-storage-volumes/src/lib.rs
 * kompozable remember_listener r crates/libs/kompoz-storage-volumes/src/lib.rs
 * kompozable remember_storage_volumes - crates/libs/kompoz-storage-volumes/src/lib.rs
-* lambdas volumes_of 4/1:info:v1,2:space:v1 crates/libs/kompoz-storage-volumes/src/linux.rs
+* lambdas volumes_of 4/1:info:v1,2:space:v1 crates/libs/kompoz-storage-volumes/src/linux/mod.rs

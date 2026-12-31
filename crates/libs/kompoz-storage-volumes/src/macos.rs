@@ -231,10 +231,10 @@ mod ffi {
     }
 
     /// `kCFStringEncodingUTF8`, `kCFNumberSInt64Type`.
-    pub const UTF8: u32 = 0x0800_0100;
-    pub const SINT64: isize = 4;
+    pub(crate) const UTF8: u32 = 0x0800_0100;
+    pub(crate) const SINT64: isize = 4;
     /// `kDADiskUnmountOptionWhole`.
-    pub const UNMOUNT_WHOLE: u32 = 0x1;
+    pub(crate) const UNMOUNT_WHOLE: u32 = 0x1;
 }
 
 /// How long an action is waited for (the user may be asked meanwhile), and the disks' listing.

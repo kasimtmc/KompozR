@@ -6,7 +6,7 @@ use crate::{StorageVolumeAction, StorageVolumeError, StorageVolumeKind, StorageV
 
 /// What can be done to a mounted volume: nothing to the startup volume; a share, a removable or external one
 /// unmounted and ejected (the Finder's eject); another internal one (a second APFS volume) unmounted.
-pub fn actions_of(root: bool, local: bool, removable: bool, internal: bool) -> Vec<StorageVolumeAction> {
+pub(crate) fn actions_of(root: bool, local: bool, removable: bool, internal: bool) -> Vec<StorageVolumeAction> {
     use StorageVolumeAction::*;
     match () {
         _ if root => Vec::new(),
@@ -17,7 +17,7 @@ pub fn actions_of(root: bool, local: bool, removable: bool, internal: bool) -> V
 
 /// What DiskArbitration says of a disk.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct Disk {
+pub(crate) struct Disk {
     /// Its BSD name (`disk4s1`).
     pub bsd_name: String,
     /// Where it is mounted (none: it isn't).
@@ -38,12 +38,12 @@ pub struct Disk {
 
 /// Whether an unmounted disk is offered to mount: a mountable file system not mounted, not the system's own (the
 /// internal disk's other volumes: Recovery, VM, Preboot) nor a share.
-pub fn offered(disk: &Disk) -> bool {
+pub(crate) fn offered(disk: &Disk) -> bool {
     disk.mountable && disk.path.is_none() && !disk.network && (!disk.internal || disk.removable)
 }
 
 /// The kind of an unmounted disk's volume, and whether it can be taken out.
-pub fn kind_of(disk: &Disk) -> (StorageVolumeKind, bool) {
+pub(crate) fn kind_of(disk: &Disk) -> (StorageVolumeKind, bool) {
     let removable = disk.removable || disk.ejectable || !disk.internal;
     let kind = match () {
         _ if disk.kind == "cd9660" || disk.kind == "udf" => StorageVolumeKind::Optical,
@@ -56,15 +56,15 @@ pub fn kind_of(disk: &Disk) -> (StorageVolumeKind, bool) {
 }
 
 /// DiskArbitration's statuses (`kDAReturn…`).
-pub const DA_BUSY: u32 = 0xF8DA_0002;
-pub const DA_NOT_FOUND: u32 = 0xF8DA_0006;
-pub const DA_NOT_MOUNTED: u32 = 0xF8DA_0007;
-pub const DA_NOT_PERMITTED: u32 = 0xF8DA_0008;
-pub const DA_NOT_PRIVILEGED: u32 = 0xF8DA_0009;
-pub const DA_UNSUPPORTED: u32 = 0xF8DA_000C;
+pub(crate) const DA_BUSY: u32 = 0xF8DA_0002;
+pub(crate) const DA_NOT_FOUND: u32 = 0xF8DA_0006;
+pub(crate) const DA_NOT_MOUNTED: u32 = 0xF8DA_0007;
+pub(crate) const DA_NOT_PERMITTED: u32 = 0xF8DA_0008;
+pub(crate) const DA_NOT_PRIVILEGED: u32 = 0xF8DA_0009;
+pub(crate) const DA_UNSUPPORTED: u32 = 0xF8DA_000C;
 
 /// What a dissenter of a DiskArbitration action means (`text` its status string, empty where it has none).
-pub fn dissenter_error(status: u32, text: &str) -> StorageVolumeError {
+pub(crate) fn dissenter_error(status: u32, text: &str) -> StorageVolumeError {
     match status {
         DA_BUSY => StorageVolumeError::Busy(Vec::new()),
         DA_NOT_PERMITTED | DA_NOT_PRIVILEGED => StorageVolumeError::NotAuthorized(text.to_string()),
@@ -76,17 +76,17 @@ pub fn dissenter_error(status: u32, text: &str) -> StorageVolumeError {
 }
 
 /// Foundation's error codes an unmount answers with.
-pub const COCOA_DOMAIN: &str = "NSCocoaErrorDomain";
-pub const POSIX_DOMAIN: &str = "NSPOSIXErrorDomain";
-pub const NO_SUCH_FILE: isize = 4;
-pub const USER_CANCELLED: isize = 3072;
-pub const WRITE_NO_PERMISSION: isize = 513;
+pub(crate) const COCOA_DOMAIN: &str = "NSCocoaErrorDomain";
+pub(crate) const POSIX_DOMAIN: &str = "NSPOSIXErrorDomain";
+pub(crate) const NO_SUCH_FILE: isize = 4;
+pub(crate) const USER_CANCELLED: isize = 3072;
+pub(crate) const WRITE_NO_PERMISSION: isize = 513;
 /// `EBUSY`.
-pub const BUSY: isize = 16;
+pub(crate) const BUSY: isize = 16;
 
 /// What NSFileManager's unmount error means: `dissenter` the process macOS names as keeping it busy (its pid and
 /// name), `domain` and `code` the error's (or its underlying error's, where that is POSIX's).
-pub fn unmount_error(
+pub(crate) fn unmount_error(
     dissenter: Option<(u32, String)>,
     domain: &str,
     code: isize,

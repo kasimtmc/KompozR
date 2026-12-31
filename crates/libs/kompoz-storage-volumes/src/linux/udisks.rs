@@ -14,13 +14,13 @@ use kompoz_platform_sys::linux::dbus::message::ALLOW_INTERACTIVE_AUTHORIZATION;
 use kompoz_platform_sys::linux::dbus::{self, Connection, Message, Type, Value};
 use std::time::Duration;
 
-pub const UDISKS: &str = "org.freedesktop.UDisks2";
-pub const ROOT: &str = "/org/freedesktop/UDisks2";
-pub const OBJECT_MANAGER: &str = "org.freedesktop.DBus.ObjectManager";
-pub const BLOCK: &str = "org.freedesktop.UDisks2.Block";
-pub const FILESYSTEM: &str = "org.freedesktop.UDisks2.Filesystem";
-pub const ENCRYPTED: &str = "org.freedesktop.UDisks2.Encrypted";
-pub const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
+pub(crate) const UDISKS: &str = "org.freedesktop.UDisks2";
+pub(crate) const ROOT: &str = "/org/freedesktop/UDisks2";
+pub(crate) const OBJECT_MANAGER: &str = "org.freedesktop.DBus.ObjectManager";
+pub(crate) const BLOCK: &str = "org.freedesktop.UDisks2.Block";
+pub(crate) const FILESYSTEM: &str = "org.freedesktop.UDisks2.Filesystem";
+pub(crate) const ENCRYPTED: &str = "org.freedesktop.UDisks2.Encrypted";
+pub(crate) const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
 /// How long UDisks2 may take to list its objects (it is started as it is first asked).
 const LIST_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long an action is waited for: the user's authentication with it, as long as they take.
@@ -28,7 +28,7 @@ const ACTION_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
 /// A block device (`org.freedesktop.UDisks2.Block`, with its `Filesystem` and `Encrypted` parts).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct Block {
+pub(crate) struct Block {
     pub path: String,
     /// Its device file (`/dev/sdb1`).
     pub device: String,
@@ -57,7 +57,7 @@ pub struct Block {
 
 /// A drive (`org.freedesktop.UDisks2.Drive`).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct Drive {
+pub(crate) struct Drive {
     pub path: String,
     pub removable: bool,
     pub media_removable: bool,
@@ -72,7 +72,7 @@ pub struct Drive {
 
 /// UDisks2's objects.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct Objects {
+pub(crate) struct Objects {
     pub blocks: Vec<Block>,
     pub drives: Vec<Drive>,
 }
@@ -101,7 +101,7 @@ fn byte_strings(props: &Value, name: &str) -> Vec<String> {
 }
 
 /// The objects of `GetManagedObjects`' reply (`a{oa{sa{sv}}}`).
-pub fn parse_objects(managed: &Value) -> Objects {
+pub(crate) fn parse_objects(managed: &Value) -> Objects {
     let mut objects = Objects::default();
     for (path, interfaces) in managed.items().unwrap_or_default().iter().filter_map(Value::entry) {
         let Some(path) = path.as_str() else { continue };
@@ -145,12 +145,12 @@ pub fn parse_objects(managed: &Value) -> Objects {
 }
 
 impl Objects {
-    pub fn block(&self, path: &str) -> Option<&Block> {
+    pub(crate) fn block(&self, path: &str) -> Option<&Block> {
         self.blocks.iter().find(|b| b.path == path)
     }
 
     /// The drive a block is on (a cleartext device's: its encrypted block's).
-    pub fn drive_of(&self, block: &Block) -> Option<&Drive> {
+    pub(crate) fn drive_of(&self, block: &Block) -> Option<&Drive> {
         if block.drive != "/"
             && let Some(d) = self.drives.iter().find(|d| d.path == block.drive)
         {
@@ -167,7 +167,7 @@ impl Objects {
 
     /// The block a volume is: the file system mounted at its directory, else the one of its UUID, else of its
     /// device (its id).
-    pub fn find(&self, v: &StorageVolume) -> Option<&Block> {
+    pub(crate) fn find(&self, v: &StorageVolume) -> Option<&Block> {
         let at = |b: &&Block| {
             v.directory.as_ref().is_some_and(|d| b.filesystem.as_ref().is_some_and(|points| points.contains(d)))
         };
@@ -184,7 +184,7 @@ impl Objects {
 
     /// Whether a drive can be made safe to take out: it ejects or powers off, and it holds none of the system's
     /// mounted file systems (the root, one UDisks2 hints is the system's).
-    pub fn ejectable(&self, drive: &Drive) -> bool {
+    pub(crate) fn ejectable(&self, drive: &Drive) -> bool {
         let on_drive = |b: &&Block| self.drive_of(b).is_some_and(|d| d.path == drive.path);
         let system = |b: &Block| {
             b.filesystem
@@ -214,7 +214,7 @@ impl Objects {
     }
 
     /// The volume of a block that isn't mounted (a file system, or an encrypted block locked), as offered.
-    pub fn volume_of(&self, block: &Block) -> StorageVolume {
+    pub(crate) fn volume_of(&self, block: &Block) -> StorageVolume {
         let locked = block.cleartext.as_deref() == Some("/");
         let backing = self.block(&block.crypto_backing);
         let (kind, is_removable) = self.kind(block);
@@ -261,7 +261,7 @@ impl Objects {
 
 /// The mounted `volumes` (`/proc/self/mountinfo`'s) with what UDisks2 can do to each, and the volumes it offers to
 /// mount or unlock added; mounted first (the primary first), then the others by name.
-pub fn merge(volumes: &mut Vec<StorageVolume>, objects: &Objects) {
+pub(crate) fn merge(volumes: &mut Vec<StorageVolume>, objects: &Objects) {
     for v in volumes.iter_mut() {
         let Some(dir) = v.directory.as_deref() else { continue };
         let Some(b) = objects.blocks.iter().find(|b| b.filesystem.as_ref().is_some_and(|p| p.iter().any(|p| p == dir)))
@@ -296,7 +296,7 @@ fn options() -> Value {
 
 /// What a call's error means; `busy` the mount point whose users a busy one tells, `unlocking` whether a failure
 /// may be a wrong passphrase.
-pub fn error_of(e: dbus::Error, busy: Option<&str>, unlocking: bool) -> StorageVolumeError {
+pub(crate) fn error_of(e: dbus::Error, busy: Option<&str>, unlocking: bool) -> StorageVolumeError {
     let (name, message) = match e {
         dbus::Error::Remote { name, message } => (name, message),
         e => return StorageVolumeError::Failed(e.to_string()),
@@ -337,20 +337,20 @@ fn is(e: &dbus::Error, short: &str) -> bool {
 }
 
 /// A connection to UDisks2 on a bus.
-pub struct Client {
+pub(crate) struct Client {
     bus: Connection,
 }
 
 impl Client {
     /// UDisks2 on the bus at `address`.
-    pub fn open(address: &str) -> Result<Client, StorageVolumeError> {
+    pub(crate) fn open(address: &str) -> Result<Client, StorageVolumeError> {
         Connection::open(address)
             .map(|bus| Client { bus })
             .map_err(|e| StorageVolumeError::NotSupported(format!("no system bus: {e}")))
     }
 
     /// Whether UDisks2 is there (running, or started as it is asked).
-    pub fn is_there(&mut self) -> bool {
+    pub(crate) fn is_there(&mut self) -> bool {
         let ask = |bus: &mut Connection, member: &str, args: Vec<Value>| {
             bus.call_method(
                 "org.freedesktop.DBus",
@@ -370,7 +370,7 @@ impl Client {
     }
 
     /// Its objects now.
-    pub fn objects(&mut self) -> Result<Objects, StorageVolumeError> {
+    pub(crate) fn objects(&mut self) -> Result<Objects, StorageVolumeError> {
         let body = self
             .bus
             .call_method(UDISKS, ROOT, OBJECT_MANAGER, "GetManagedObjects", vec![], LIST_TIMEOUT)
@@ -401,7 +401,7 @@ impl Client {
     }
 
     /// `volume` mounted: where.
-    pub fn mount(&mut self, volume: &StorageVolume) -> Result<String, StorageVolumeError> {
+    pub(crate) fn mount(&mut self, volume: &StorageVolume) -> Result<String, StorageVolumeError> {
         let (objects, block) = self.find(volume)?;
         let block = match block.cleartext.as_deref() {
             Some("/") => return Err(StorageVolumeError::Locked),
@@ -445,7 +445,7 @@ impl Client {
     }
 
     /// `volume` unmounted; a cleartext one's encrypted block locked after it (as GIO does: the key isn't left open).
-    pub fn unmount(&mut self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
+    pub(crate) fn unmount(&mut self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
         let (objects, block) = self.find(volume)?;
         let block = objects.cleartext_of(&block).cloned().unwrap_or(block);
         if block.filesystem.is_none() {
@@ -460,7 +460,7 @@ impl Client {
 
     /// `volume`'s drive made safe to take out: each of its file systems unmounted (a cleartext one's first), each
     /// encrypted block locked, then its medium ejected and the drive powered off, as it can.
-    pub fn eject(&mut self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
+    pub(crate) fn eject(&mut self, volume: &StorageVolume) -> Result<(), StorageVolumeError> {
         let (objects, block) = self.find(volume)?;
         let Some(drive) = objects.drive_of(&block).cloned() else {
             return Err(StorageVolumeError::NotSupported(format!("{} is on no drive to eject", block.device)));
@@ -492,7 +492,11 @@ impl Client {
     }
 
     /// `volume` unlocked with `passphrase`: its cleartext volume.
-    pub fn unlock(&mut self, volume: &StorageVolume, passphrase: &str) -> Result<StorageVolume, StorageVolumeError> {
+    pub(crate) fn unlock(
+        &mut self,
+        volume: &StorageVolume,
+        passphrase: &str,
+    ) -> Result<StorageVolume, StorageVolumeError> {
         let (objects, block) = self.find(volume)?;
         let Some(clear) = block.cleartext.clone() else {
             return Err(StorageVolumeError::NotSupported(format!("{} isn't encrypted", block.device)));

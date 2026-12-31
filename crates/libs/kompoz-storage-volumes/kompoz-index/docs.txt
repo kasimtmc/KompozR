@@ -4,30 +4,51 @@ kompoz-docs-index 1.1
 crate	kompoz_storage_volumes
 doc	windows		BUS_USB	`STORAGE_BUS_TYPE`'s USB, SD and MMC.
 doc		StorageVolumeState	BadRemoval	It was taken out without being unmounted first.
+doc		StorageVolumeError	Busy	Its files are in use: the processes using them where they can be told (Linux: the user's own, read from `/proc`; macOS: the one the system names; none on Windows and where the platform doesn't say).
+doc		StorageVolumeError	Cancelled	The user dismissed the system's authentication prompt.
 doc		StorageVolumeChange	Changed	Its state or name changed otherwise (mounted read-only, checked).
 doc		StorageVolumeState	Checking	Being checked before it is mounted.
+doc		StorageVolumeAction	Eject	Its drive made safe to take out: every volume on it unmounted (and locked), then the medium ejected or the drive powered off (`StorageManager.eject`; "safely remove").
 doc		StorageVolumeState	Ejecting	Being taken out (unmounted for it).
 doc	android		FIELDS	KompozStorageVolumes' texts per volume.
+doc		StorageVolumeError	Failed	Anything else, with the platform's text.
 doc		StorageVolumeKind	Internal	The device's own (a phone's shared storage, a desktop's system disk and its other fixed disks).
 doc			LocalStorageManager	The device's storage volumes.
+doc		StorageVolumeError	Locked	It is encrypted and locked: `StorageManager.unlock` it first.
+doc		StorageVolumeState	Locked	(stage 21) It is encrypted and its key wasn't given: `StorageManager.unlock` it with its passphrase, then mount what that gives (a LUKS volume on Linux).
+doc		StorageVolumeAction	Mount	Its file system mounted, where the platform chooses (`StorageManager.mount`).
 doc		StorageVolumeChange	Mounted	It was mounted (a drive plugged in, a share connected): as it is now.
 doc		StorageVolumeState	Mounted	Its files can be read and written.
 doc		StorageVolumeState	MountedReadOnly	Its files can be read only.
 doc		StorageVolumeKind	Network	A share on the network (NFS, SMB, SSHFS, WebDAV).
+doc		StorageVolumeError	NotAuthorized	The user or the system's policy didn't allow it (polkit's answer, an administrator's right asked for), with the platform's text.
+doc		StorageVolumeError	NotFound	It isn't there any more.
+doc		StorageVolumeError	NotSupported	The platform can't do this (to this volume: a network share, the system's own; or at all: Android's, a mount on Windows), with why.
 doc		StorageVolumeKind	Optical	A CD, DVD or Blu-ray disc.
 doc		StorageVolumeKind	Other	Anything else (a RAM disk, a disk image).
 doc		StorageVolumeState	Removed	It was taken out.
 doc		StorageVolumeKind	SdCard	An SD card.
 doc			StorageVolumeChangeHandler	The volumes' changes as they come (a drive mounted, unmounted: what Sergi's "mount notifications" tell), given to `onChange` on the UI thread while this is composed.
 sample	StorageVolumeChangeHandlerSample	var last by remember { mutableStateOf("Insert a USB drive or an SD card") }\nStorageVolumeChangeHandler { change ->\n    last = when (change) {\n        is StorageVolumeChange.Mounted -> "${change.volume.description} is ready"\n        is StorageVolumeChange.Unmounted -> "${change.volume.description} was removed"\n        is StorageVolumeChange.Changed -> "${change.volume.description} changed"\n    }\n}\nText(last)
+doc		StorageVolumeAction	Unlock	Its encryption opened with a passphrase (`StorageManager.unlock`).
+doc		StorageVolumeAction	Unmount	Its file system unmounted, the drive left in (`StorageManager.unmount`).
 doc		StorageVolumeState	Unmountable	Its file system can't be mounted (blank, or damaged).
 doc		StorageVolumeChange	Unmounted	It was unmounted or taken out: as it was last (its state now unmounted, removed or bad removal).
 doc		StorageVolumeState	Unmounted	It is there, not mounted.
 doc		StorageVolumeKind	Usb	A USB drive (Android's USB OTG, a desktop's USB stick or disk).
+doc		StorageVolumeError	WrongPassphrase	The passphrase didn't open it.
+doc		StorageVolume	actions	(stage 21) What the platform can do to it now (`StorageManager.mount`, `unmount`, `eject`, `unlock`): none for the system's own volumes, a network share, a platform that can't (`StorageManager.supports`).
+doc		FakeStorageVolumes	actions_done	(stage 21) The actions done (those that didn't fail), in order, each with its volume's id.
+doc		StorageVolume	can	(stage 21) Whether the platform can do `action` to it now (it is in its `actions`).
+doc		StorageVolumeProcess	command_line	Its command line, its arguments separated by spaces (empty where it can't be read).
 doc	android		decode	KompozStorageVolumes' list (per volume `FIELDS` texts, each ended by a NUL), the primary first.
 doc		StorageVolume	description	Its name as the user knows it (its label; Android's `getDescription()`: "Internal shared storage", "SanDisk SD card").
 doc	windows		description_of	A drive's name as Explorer shows it without its letter: its label, else its kind's.
+doc	linux	DeviceInfo	device	Its device file, links followed (`/dev/sdb1`, `/dev/dm-0`).
 doc		StorageVolume	directory	Where its files are (Android's `getDirectory()`, from Android 11; a desktop's mount point, a drive's root); none where the app can't reach them by a path.
+doc			eject	(stage 21) `volume`'s drive made safe to take out, waited for.
+doc		StorageManager	eject	(stage 21) `volume`'s drive made safe to take out ("safely remove"): every volume on it unmounted (and locked), then its medium ejected (a disc, a card) or the drive powered off (a USB drive).
+doc		FakeStorageVolumes	fail_next	(stage 21) The next action fails with `error` (what a test of a busy drive, a dismissed prompt sets).
 doc		StorageVolume	file_system	Its file system (`ext4`, `vfat`, `ntfs`, `apfs`; empty where the platform doesn't say).
 doc		StorageVolume	free_bytes	How much of it is free for the app, bytes.
 doc		StorageVolume	id	What tells it from the others for as long as it is there (its UUID where it has one, else where it is): what a change names it by.
@@ -45,6 +66,9 @@ doc	windows		kind_of	What a drive is: its kind and whether it can be taken out, 
 doc			listen_storage_volumes	`listener` told the volumes' changes, from the platform's thread, until what this returns is dropped.
 param	listener	told the volumes' changes, from the platform's thread, until what this returns is dropped
 doc	linux	DeviceInfo	mmc	Its disk is an MMC/SD card.
+doc			mount	(stage 21) `volume` mounted, waited for (the system may ask the user to authenticate meanwhile): where its files are now. Already mounted, where it is.
+doc		StorageManager	mount	(stage 21) `volume` mounted (its `can` `Mount`), the system asking the user to authenticate where its policy wants it: where its files are now.
+doc		StorageVolumeProcess	name	Its name (Linux's `comm`, a program's file name).
 doc	linux	DeviceInfo	optical	Its disk is an optical drive (`sr*`).
 doc	linux		parse_mountinfo	The mounts of a `mountinfo` file, in its order (lines it can't read left out).
 doc		StorageManager	primary_storage_volume	The primary volume (Android's `getPrimaryStorageVolume()`).
@@ -53,11 +77,19 @@ sample	RememberStorageVolumesSample	val volumes by rememberStorageVolumes()\nCol
 doc	linux	DeviceInfo	removable	Its disk says it is removable (`/sys/block/<disk>/removable`).
 doc	linux	Mount	root	The folder of its file system that is mounted (`/` but for a bind mount of a folder).
 doc		FakeStorageVolumes	set	The volumes now: the watch told.
+doc		FakeStorageVolumes	set_passphrase	(stage 21) What opens its locked volumes.
 doc			set_storage_volumes_backend	The platform's storage volumes (set as it starts; a test's).
 doc		StorageManager	storage_volume_of	The volume that holds `path` (Android's `getStorageVolume(File)`): the one whose directory is the longest that contains it.
 doc		StorageManager	storage_volumes	The volumes now, the primary first (Android's `getStorageVolumes()`): their sizes read as they are now.
 doc			storage_volumes_backend	The platform's storage volumes, if it has them.
+doc			supports	(stage 21) Whether the platform can do `action` at all (to some volume; `StorageVolume.can` says for one).
+doc		StorageManager	supports	(stage 21) Whether the platform can do `action` to its volumes (Linux: all four, through UDisks2; Windows: unmount and eject; macOS: all but unlock; Android and the web: none, the system mounts).
+doc	linux	LinuxVolumes	system	UDisks2's on the system bus.
 doc		StorageVolume	total_bytes	How big it is, bytes (0: not known, where it can't be read).
+doc			unlock	(stage 21) `volume`'s encryption opened with `passphrase`, waited for: the volume it opens (unmounted). Not locked, that volume.
+doc		StorageManager	unlock	(stage 21) A `Locked` volume opened with the `passphrase` the app asked the user for: the volume it opens, unmounted (`mount` it next).
+doc			unmount	(stage 21) `volume` unmounted, waited for. Not mounted, nothing done.
+doc		StorageManager	unmount	(stage 21) `volume` unmounted, its drive left in; `StorageVolumeError.Busy` with the processes using it where it is in use.
 doc	linux	DeviceInfo	usb	Its disk is on a USB bus.
 doc		StorageVolume	used_bytes	How much of it is used, bytes.
 doc		StorageVolume	uuid	Its file system's UUID (Android's `getUuid()`: none for the primary storage; a desktop's volume serial, its GUID path on Windows).
@@ -69,16 +101,20 @@ doc			watch	`changed` called as volumes are mounted, unmounted or change, until 
 param	changed	called as volumes are mounted, unmounted or change, until what it returns is dropped
 doc		FakeStorageVolumes	watching	How many watches are on.
 doc		StorageManager	with_backend	These volumes read from `backend` (a test's), not the platform's.
-type		FakeStorageVolumes	Volumes a test sets (`set`), each change told to the watch.
+type		FakeStorageVolumes	Volumes a test sets (`set`), each change told to the watch; their actions done as a platform would (stage 21: a volume that `can` it mounted at its directory, else `/media/<id>`; unmounted; ejected, gone; unlocked with the passphrase), or failing as the test says (`failNext`).
 type		PlatformStorageVolumes	A platform's storage volumes: the process's, from any thread.
 type		StorageManager	The device's storage volumes (`LocalStorageManager`'s; Android's `StorageManager`).
 type		StorageVolume	A storage volume (Android's `StorageVolume`, with its size and free space).
+type		StorageVolumeAction	(stage 21) What can be done to a volume: what `StorageVolume.can` and `StorageManager.supports` are asked of.
 type		StorageVolumeChange	A volume came, went or changed.
+type		StorageVolumeError	(stage 21) Why a volume's action failed.
 type		StorageVolumeKind	What kind of storage a volume is.
+type		StorageVolumeProcess	(stage 21) A process that has files open on a volume (what keeps it busy), as the platform tells it.
 type		StorageVolumeState	Where a volume is (Android's `Environment.MEDIA_*`, what `StorageVolume.getState()` says).
 type		StorageVolumesListener	A listener of the volumes' changes; dropped, it stops listening (the platform's watch stops with the last).
 type		VolumeWatch	A platform's watch on its volumes: dropped, it stops.
 type		VolumesChanged	Where a platform tells that its volumes changed (from any thread; the volumes are read again).
 type	linux	DeviceInfo	What the system says of a mount's device.
-type	linux	LinuxVolumes	The mounts as the process's storage volumes.
+type	linux	LinuxVolumes	The mounts as the process's storage volumes, with what UDisks2 on the bus at `bus` (the system bus's) adds.
 type	linux	Mount	A line of `/proc/self/mountinfo`.
+type	macos::ffi	Ref	A CoreFoundation object (a session, a disk, a dissenter, a dictionary, a string, a URL, a number).

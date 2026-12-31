@@ -50,7 +50,12 @@ pub fn kind_of(drive_type: u32, bus: Option<u32>) -> (StorageVolumeKind, bool) {
 
 /// (stage 21) What can be done to a drive of `kind`: a removable one's volume unmounted (its medium ejected) and
 /// its drive ejected; a disc's tray ejected; nothing to the others (the system's disks, a network drive, a RAM disk).
-pub fn actions_of(kind: StorageVolumeKind, removable: bool, mounted: bool, primary: bool) -> Vec<StorageVolumeAction> {
+pub(crate) fn actions_of(
+    kind: StorageVolumeKind,
+    removable: bool,
+    mounted: bool,
+    primary: bool,
+) -> Vec<StorageVolumeAction> {
     match kind {
         _ if primary => Vec::new(),
         StorageVolumeKind::Optical => vec![StorageVolumeAction::Eject],
@@ -63,17 +68,17 @@ pub fn actions_of(kind: StorageVolumeKind, removable: bool, mounted: bool, prima
 }
 
 /// `PNP_VETO_TYPE`s.
-pub const VETO_NONE: i32 = 0;
-pub const VETO_PENDING_CLOSE: i32 = 2;
-pub const VETO_WINDOWS_APP: i32 = 3;
-pub const VETO_WINDOWS_SERVICE: i32 = 4;
-pub const VETO_OUTSTANDING_OPEN: i32 = 5;
-pub const VETO_NON_DISABLEABLE: i32 = 10;
-pub const VETO_INSUFFICIENT_RIGHTS: i32 = 12;
-pub const VETO_ALREADY_REMOVED: i32 = 13;
+pub(crate) const VETO_NONE: i32 = 0;
+pub(crate) const VETO_PENDING_CLOSE: i32 = 2;
+pub(crate) const VETO_WINDOWS_APP: i32 = 3;
+pub(crate) const VETO_WINDOWS_SERVICE: i32 = 4;
+pub(crate) const VETO_OUTSTANDING_OPEN: i32 = 5;
+pub(crate) const VETO_NON_DISABLEABLE: i32 = 10;
+pub(crate) const VETO_INSUFFICIENT_RIGHTS: i32 = 12;
+pub(crate) const VETO_ALREADY_REMOVED: i32 = 13;
 
 /// (stage 21) What a veto of an eject means (`name` what Windows named with it: a program's, a device's).
-pub fn veto_error(veto: i32, name: &str) -> StorageVolumeError {
+pub(crate) fn veto_error(veto: i32, name: &str) -> StorageVolumeError {
     match veto {
         VETO_WINDOWS_APP | VETO_WINDOWS_SERVICE if !name.is_empty() => {
             // (a program's module: its name, no pid told)

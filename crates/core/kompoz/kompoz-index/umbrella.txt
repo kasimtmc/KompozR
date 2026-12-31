@@ -363,6 +363,7 @@ catalog	AppUpdateManagerFactory	kompoz_updater
 catalog	AppUpdateResult	kompoz_updater
 catalog	AppUpdateState	kompoz_updater
 catalog	AppbarContent	kompoz_material3
+catalog	Appeared	kompoz_storage_volumes
 catalog	ApplicationControl	kompoz_ui
 catalog	ApplicationScope	kompoz_ui
 catalog	AppliedPaint	kompoz_ui
@@ -1517,6 +1518,7 @@ catalog	DomainAdd	kompoz_material_icons_extended
 catalog	DomainDisabled	kompoz_material_icons_extended
 catalog	DomainVerification	kompoz_material_icons_extended
 catalog	Done	kompoz_material_icons_core
+catalog	Done	kompoz_storage_volumes
 catalog	DoneAll	kompoz_material_icons_extended
 catalog	DoneOutline	kompoz_material_icons_extended
 catalog	DonutLarge	kompoz_material_icons_extended
@@ -2514,6 +2516,7 @@ catalog	IconToggleButtonColors	kompoz_material3
 catalog	IconToggleButtonShapes	kompoz_material3
 catalog	Icons	kompoz_material_icons_core
 catalog	IdKey	kompoz_runtime
+catalog	Idle	kompoz_storage_volumes
 catalog	IdleScope	kompoz_ui
 catalog	IdleTask	kompoz_ui
 catalog	IdleWorkQueue	kompoz_ui
@@ -4390,6 +4393,7 @@ catalog	Recycling	kompoz_material_icons_extended
 catalog	Redeem	kompoz_material_icons_extended
 catalog	Redo	kompoz_material_icons_extended
 catalog	ReduceCapacity	kompoz_material_icons_extended
+catalog	Ref	kompoz_storage_volumes
 catalog	Reference	kompoz_media_hls
 catalog	ReferenceToken	kompoz_lifecycle
 catalog	Refresh	kompoz_material_icons_core
@@ -5221,9 +5225,12 @@ catalog	StopScreenShare	kompoz_material_icons_extended
 catalog	Storage	kompoz_material_icons_extended
 catalog	StorageManager	kompoz_storage_volumes
 catalog	StorageVolume	kompoz_storage_volumes
+catalog	StorageVolumeAction	kompoz_storage_volumes
 catalog	StorageVolumeChange	kompoz_storage_volumes
 catalog	StorageVolumeChangeHandler	kompoz_storage_volumes
+catalog	StorageVolumeError	kompoz_storage_volumes
 catalog	StorageVolumeKind	kompoz_storage_volumes
+catalog	StorageVolumeProcess	kompoz_storage_volumes
 catalog	StorageVolumeState	kompoz_storage_volumes
 catalog	StorageVolumesListener	kompoz_storage_volumes
 catalog	Store	kompoz_material_icons_extended
@@ -6155,6 +6162,7 @@ catalog	WordKind	kompoz_text
 catalog	WordSegment	kompoz_text
 catalog	WordSegmentFinder	kompoz_text
 catalog	Work	kompoz_material_icons_extended
+catalog	Work	kompoz_storage_volumes
 catalog	WorkHistory	kompoz_material_icons_extended
 catalog	WorkOff	kompoz_material_icons_extended
 catalog	WorkOutline	kompoz_material_icons_extended
@@ -6225,6 +6233,7 @@ catalog	actionLabel	kompoz_material3
 catalog	actionOnSingleClick	kompoz_tray
 catalog	actionSlot	kompoz_sonner
 catalog	actions	kompoz_lifecycle
+catalog	actionsDone	kompoz_storage_volumes
 catalog	activeColor	kompoz_ratingbar
 catalog	activeFocus	kompoz_ui
 catalog	activeGpuName	kompoz_platform
@@ -7060,6 +7069,7 @@ catalog	cameraBackend	kompoz_camera
 catalog	cameraDistance	kompoz_ui
 catalog	cameraPermission	kompoz_camera
 catalog	cameraStatus	kompoz_camera
+catalog	can	kompoz_storage_volumes
 catalog	canBeSaved	kompoz_runtime
 catalog	canControlIme	kompoz_ui
 catalog	canCopy	kompoz_foundation
@@ -8282,6 +8292,7 @@ catalog	effectiveItalic	kompoz_text
 catalog	effectiveWeight	kompoz_text
 catalog	effects	kompoz_media_effect
 catalog	effects	kompoz_media_transformer
+catalog	eject	kompoz_storage_volumes
 catalog	elapsed	kompoz_runtime
 catalog	element	kompoz_media_engine
 catalog	elementDescriptor	kompoz_runtime
@@ -8522,6 +8533,7 @@ catalog	faded	kompoz_graphics
 catalog	fadingEdges	kompoz_vico
 catalog	fail	kompoz_http
 catalog	fail	kompoz_media_engine
+catalog	failNext	kompoz_storage_volumes
 catalog	failure	kompoz_media_engine
 catalog	fakeBoldStrength	kompoz_text
 catalog	fakeResolver	kompoz_ui
@@ -10929,6 +10941,7 @@ catalog	morphMatch	kompoz_graphics
 catalog	motion	kompoz_material3_adaptive
 catalog	motionDataProvider	kompoz_material3_adaptive
 catalog	motionProgress	kompoz_material3_adaptive
+catalog	mount	kompoz_storage_volumes
 catalog	mouseButton	kompoz_ui
 catalog	mouseButtons	kompoz_ui
 catalog	mousePosition	kompoz_ui
@@ -11668,6 +11681,7 @@ catalog	parseValueWith	kompoz_navigation
 catalog	parseXml	kompoz_resources
 catalog	parseXmlBytes	kompoz_resources
 catalog	partialExpand	kompoz_material3
+catalog	passphrase	kompoz_storage_volumes
 catalog	password	kompoz_ui
 catalog	passwordMask	kompoz_text
 catalog	paste	kompoz_foundation
@@ -13534,6 +13548,7 @@ catalog	setPainter	kompoz_qr
 catalog	setPaletteImageBitmap	kompoz_colorpicker
 catalog	setPaneTitle	kompoz_ui
 catalog	setParagraphStyle	kompoz_foundation
+catalog	setPassphrase	kompoz_storage_volumes
 catalog	setPath	kompoz_graphics
 catalog	setPathAtResScale	kompoz_graphics
 catalog	setPathOutline	kompoz_ui
@@ -14237,6 +14252,7 @@ catalog	supported	kompoz_tray
 catalog	supportingContentColor	kompoz_material3
 catalog	supportingTextColor	kompoz_material3
 catalog	supports	kompoz_haptics
+catalog	supports	kompoz_storage_volumes
 catalog	suppressed	kompoz_datastore
 catalog	surface	kompoz_graphics
 catalog	surfaceBright	kompoz_graphics
@@ -14753,8 +14769,10 @@ catalog	union	kompoz_graphics
 catalog	unitType	kompoz_graphics
 catalog	unixTime	kompoz_runtime
 catalog	unlock	kompoz_coroutines
+catalog	unlock	kompoz_storage_volumes
 catalog	unmergedConfig	kompoz_ui
 catalog	unmergedRootSemanticsNode	kompoz_ui
+catalog	unmount	kompoz_storage_volumes
 catalog	unpackAbsFloat1	kompoz_ui
 catalog	unpackAbsFloat2	kompoz_ui
 catalog	unpackFloat1	kompoz_ui

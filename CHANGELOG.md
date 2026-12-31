@@ -5,6 +5,30 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Storage volumes: mount, unmount, eject and unlock (stage 21, s21-udisks)
+
+- `StorageManager` (kompoz-storage-volumes) mounts, unmounts, ejects and unlocks: `mount(volume)` gives where its
+  files are, `unmount(volume)`, `eject(volume)` ("safely remove": every volume on the drive unmounted, an encrypted
+  one locked, then the medium ejected or the drive powered off) and `unlock(volume, passphrase)` giving the volume
+  it opens; suspend functions, each on a thread of its own (the user's authentication may take a while). Their
+  `StorageVolumeError` tells the failures apart: `Busy` with its `StorageVolumeProcess`es (pid, name, command line),
+  `NotAuthorized`, `Cancelled`, `NotSupported`, `Locked`, `WrongPassphrase`, `NotFound`, `Failed`. A volume's
+  `actions` (`can(StorageVolumeAction)`) say what can be done to it now, `supports(action)` what the platform can do;
+  `StorageVolumeState::Locked` is an encrypted volume not unlocked. `FakeStorageVolumes` does the actions as a
+  platform would (`set_passphrase`, `fail_next`, `actions_done`).
+- Linux: through UDisks2 on the system bus (`Filesystem.Mount`/`Unmount`, `Encrypted.Unlock`/`Lock`,
+  `Drive.Eject`/`PowerOff`, polkit's interactive authentication allowed: the message's flag and
+  `auth.no_user_interaction` false); the drives not mounted and the locked encrypted volumes are listed, UDisks2's
+  signals heard as changes; a busy volume's processes read from `/proc` as GIO does; a mounted volume without a UUID
+  is named by its device (as UDisks2's unmounted one is). The core's D-Bus client has the system bus
+  (`system_bus_address`, `Connection::system`; kompoz-authentication uses it). Tested against a UDisks2 of the
+  test's own on a private dbus-daemon.
+- Windows: a removable drive's volume unmounted (locked, dismounted, its medium ejected) and its device ejected
+  (`CM_Request_Device_EjectW`, its veto told apart); a disc's tray ejected. macOS: unmount and eject through
+  NSFileManager (the dissenting process named), mount of the disks DiskArbitration has that aren't mounted. Android:
+  not supported (the system mounts). Compiled for both targets here, not tried on a real PC or Mac.
+- Breaking: `StorageVolume` has the field `actions`, `StorageVolumeState` the variant `Locked`.
+
 ### The media transformer: several video tracks, gaps, transitions and fades (stage 20, s21 multitrack part 1)
 
 - Every video sequence of a `Composition` is a layer of the exported picture: sequence 0 on top, as Media3's

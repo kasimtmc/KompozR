@@ -1079,11 +1079,11 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-storage-volumes
 
-*KompozR's storage volumes (StorageManager: the internal storage, SD cards, USB drives, a desktop's disks and network shares, and their changes), a KompozR library installing its own backends: the mount table on Linux, the logical drives on Windows, the mounted volumes on macOS, StorageManager's volumes on Android*
+*KompozR's storage volumes (StorageManager: the internal storage, SD cards, USB drives, a desktop's disks and network shares, their changes, and their mount, unmount, eject and unlock), a KompozR library installing its own backends: the mount table and UDisks2 on Linux, the logical drives and the eject of removable ones on Windows, the volumes and DiskArbitration on macOS, StorageManager's volumes on Android*
 
 - Rust `kompoz::storage_volumes` (also `kompoz::ui::storage_volumes`) · Kotlin `dev.kompozr.storage.volumes`
 - **Counterpart:** none, KompozR's own
-- **In `kompoz::prelude`:** these names: `LocalStorageManager`, `StorageManager`, `StorageVolume`, `StorageVolumeChange`, `StorageVolumeChangeHandler`, `StorageVolumeKind`, `StorageVolumeState`, `remember_storage_volumes`
+- **In `kompoz::prelude`:** these names: `LocalStorageManager`, `StorageManager`, `StorageVolume`, `StorageVolumeAction`, `StorageVolumeChange`, `StorageVolumeChangeHandler`, `StorageVolumeError`, `StorageVolumeKind`, `StorageVolumeProcess`, `StorageVolumeState`, `remember_storage_volumes`
 - **Android:** Gradle module `:kompoz-storage-volumes` (`android/`); namespace `dev.kompozr.storage.volumes`; lowest SDK 29; compiled against SDK 36
 
 ### `broadcast`

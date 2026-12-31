@@ -2139,6 +2139,124 @@ pub fn BackupTargets() {
 
 Android'de bunlar StorageManager'ın birimleridir (bir kartın ya da USB sürücünün yolundan okumak tüm dosyalara erişim ister); Android 11 ve sonrasında `StorageVolumeCallback`'i (öncesinde ortam yayınları) değişiklikleri söyler. Linux'ta bir dosya yöneticisinin gösterdiği bağlamalardır (GIO'nun kuralları: kök, `/media`, `/run/media`, `/mnt` ve ev klasörü altına bağlananlar, çıkarılabilir ortamlar ve ağ paylaşımları), `/proc/self/mountinfo` üzerinden izlenir; Windows'ta harfi olan sürücüler, `WM_DEVICECHANGE` ile izlenir; macOS'ta NSFileManager'ın bağlı birimleri, NSWorkspace'in bildirimleriyle izlenir. Web'de hiç yok (`isAvailable()` yanlış). Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
+### Bağlama, ayırma ve çıkarma
+
+Bir dosya yöneticisi onları listelemekle kalmaz: `storage.mount(volume)` bir birimi bağlar (dosyalarının artık
+nerede olduğunu verir), `unmount(volume)` onu ayırır ve sürücüyü takılı bırakır, `eject(volume)` sürücüsünü
+çıkarmaya hazırlar ("güvenle kaldır": sürücüdeki her birim ayrılır, şifreli olan kilitlenir, sonra ortam çıkarılır ya
+da sürücünün gücü kesilir), `unlock(volume, passphrase)` da `Locked` (şifreli) bir birimi uygulamanın kullanıcıya
+sorduğu parolayla açar ve açtığı birimi verir, sıradaki iş onu bağlamaktır. Her biri bitene dek askıya alınır (sistem
+bu arada kullanıcıdan kimlik doğrulaması isteyebilir) ve hatası neden olmadığını söyleyen bir `Result` verir:
+`StorageVolumeError.Busy` (platform söyleyebiliyorsa onu meşgul tutan süreçlerle: bir `StorageVolumeProcess`'in
+`pid`'i, `name`'i ve `commandLine`'ı), `NotAuthorized`, `Cancelled` (istem kapatıldı), `NotSupported`, `Locked`,
+`WrongPassphrase`, `NotFound` ya da `Failed`. Bir birime şimdi ne yapılabileceği onun `actions`'ıdır
+(`volume.can(StorageVolumeAction.Eject)`: sistemin kendi birimleri için hiçbir şey); platformun genel olarak ne
+yapabildiği `storage.supports(StorageVolumeAction.Mount)`'tur.
+
+<!-- example: kr/platform/storage_drives.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.storage.volumes.*
+import dev.kompozr.ui.*
+
+// A file manager's drives: each one something can be done to, with the buttons its state offers. An eject is "safely
+// remove" (every volume on the drive unmounted first); a busy drive says who keeps it so.
+@Kompozable
+fun Drives() {
+    val volumes by rememberStorageVolumes()
+    val storage = LocalStorageManager.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    Column {
+        for (volume in volumes.filter { it.actions.isNotEmpty() }) {
+            Text(volume.description)
+            if (volume.can(StorageVolumeAction.Mount)) {
+                Button(onClick = {
+                    scope.launch {
+                        val mounted = storage.mount(volume)
+                        status = if (mounted.isSuccess) "Mounted at ${mounted.getOrThrow()}" else "Not mounted: ${mounted.exceptionOrNull()}"
+                    }
+                }) { Text("Mount") }
+            }
+            if (volume.can(StorageVolumeAction.Eject)) {
+                Button(onClick = {
+                    scope.launch {
+                        val ejected = storage.eject(volume)
+                        status = if (ejected.isSuccess) "Safe to remove" else "Not ejected: ${ejected.exceptionOrNull()}"
+                    }
+                }) { Text("Eject") }
+            }
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/storage_drives.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's drives: each one something can be done to, with the buttons its state offers. An eject is "safely
+// remove" (every volume on the drive unmounted first); a busy drive says who keeps it so.
+#[kompozable]
+pub fn Drives() {
+    let volumes = remember_storage_volumes();
+    let storage = LocalStorageManager.current();
+    let scope = remember_coroutine_scope();
+    let mut status = remember(mutable_state_of(String::new()));
+    Column(
+        content = {
+            for volume in volumes.get().into_iter().filter(|v| !v.actions.is_empty()) {
+                Text(volume.description.clone());
+                if volume.can(StorageVolumeAction::Mount) {
+                    Button(
+                        on_click = {
+                            let (storage, volume) = (storage.clone(), volume.clone());
+                            scope.launch({
+                                status = match storage.mount(&volume).await {
+                                    Ok(directory) => format!("Mounted at {directory}"),
+                                    Err(e) => format!("Not mounted: {e}"),
+                                };
+                            });
+                        },
+                        content = { Text("Mount") },
+                    );
+                }
+                if volume.can(StorageVolumeAction::Eject) {
+                    Button(
+                        on_click = {
+                            let (storage, volume) = (storage.clone(), volume.clone());
+                            scope.launch({
+                                status = match storage.eject(&volume).await {
+                                    Ok(()) => "Safe to remove".to_string(),
+                                    Err(e) => format!("Not ejected: {e}"),
+                                };
+                            });
+                        },
+                        content = { Text("Eject") },
+                    );
+                }
+            }
+            Text(status);
+        },
+    );
+}
+```
+
+Linux bunu sistem veriyolundaki UDisks2 ile yapar (GNOME'un ve KDE'nin dosya yöneticileri gibi): takılı ama bağlı
+olmayan sürücüler ve kilitli şifreli birimler de listelenir (`Unmounted`, `Locked`), sistemin ilkesi istiyorsa polkit
+kullanıcıya sorar, meşgul bir birimin süreçleri de altında dosya açık tutan, kullanıcının kendi süreçleridir. Windows
+her birimi kendisi bağlar: çıkarılabilir bir sürücünün birimi Explorer'ın "Çıkar"ı gibi ayrılır (ortamı çıkarılır),
+sürücüsü de "Donanımı Güvenle Kaldır" gibi çıkarılır; hiçbir şey bağlanmaz ya da kilidi açılmaz. macOS Finder gibi
+ayırır ve çıkarır (NSFileManager: birimi meşgul tutan süreç adıyla söylenir) ve DiskArbitration'ın bildiği bağlı
+olmayan diskleri bağlar; şifreli bir birimin kilidi açılmaz. Android birimlerini kendisi bağlar: orada da web'de
+olduğu gibi her işlem için `supports` yanlıştır.
+
 ## Ekrandayken bir yayını yanıtlamak
 
 Başka bir uygulama, sizinki ekrandayken ona bir şey sorabilir: hemen yanıtlanmasını beklediği sıralı bir yayınla (örneğin bir paylaşım uygulamasının bir dosya yöneticisine seçili dosyaları sorması). `kompoz-broadcast` kütüphanesi (`broadcast` özelliği) Android'in alıcılarını Compose kodunun kaydettiği gibi sunar: `object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) { … } }`, bir `LifecycleResumeEffect` içinde `ContextCompat.registerReceiver(context, receiver, IntentFilter(action), permission, null, ContextCompat.RECEIVER_EXPORTED)` (ya da `context.registerReceiver(receiver, filter, flags)`) ile kaydedilir ve `onPauseOrDispose { context.unregisterReceiver(receiver) }` içinde kaydı silinir; bağlam `LocalContext.current`'tır. `onReceive` içinde alıcı `Intent`'i okur (`action`, `getStringExtra`, `getStringArrayListExtra`, `extras` …) ve sonucu Android'in alıcıları gibi verir: `resultCode = Activity.RESULT_OK`, `resultData`, `setResultExtras(bundleOf(anahtar to değer, …))`, `getResultExtras(true)`, `setResult(code, data, extras)`, `abortBroadcast()`. Bir `IntentFilter`'ın eylemleri, kategorileri, veri şemaları ve `priority`'si vardır; verilen izin, gönderenin alıcıya ulaşmak için sahip olması gereken izindir.

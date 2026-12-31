@@ -23,6 +23,20 @@
 //! notifications. The web and the headless platform have none. A test sets a [`FakeStorageVolumes`]. See
 //! docs/limits.md.
 //!
+//! (stage 21) And what a file manager does to them: [`StorageManager::mount`], `unmount`, `eject` ("safely remove")
+//! and `unlock` (an encrypted volume's passphrase), each suspending until it is done, their failures told apart
+//! ([`StorageVolumeError`]: busy with the processes using it, not authorized, dismissed, not supported…); what can
+//! be done to a volume now is its [`actions`](StorageVolume::actions), what the platform can do
+//! [`StorageManager::supports`]. Linux: UDisks2 on the system bus (the volumes it knows that aren't mounted listed
+//! too, polkit asking the user where the system's policy wants it). Windows: a removable drive unmounted and ejected
+//! (no mount: Windows mounts every volume itself). macOS: NSFileManager's unmount and eject, DiskArbitration's mount.
+//! Android: none (the system mounts).
+//!
+//! ```text
+//! val result = LocalStorageManager.current.eject(volume)   // in a coroutine
+//! if (result.isFailure) status = "Not ejected: ${result.exceptionOrNull()}"   // "the volume is in use by vlc (4242)"
+//! ```
+//!
 //! The all files access a file manager asks for (`MANAGE_EXTERNAL_STORAGE`, macOS's Full Disk Access) is the core's
 //! run-time permissions' (`LocalPermissions`), not this library's.
 //!

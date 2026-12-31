@@ -13,8 +13,8 @@
 //! unlock); its signals tell those changes too, heard on a thread of their own. Without UDisks2 (a container, a
 //! minimal system) the mounts are listed as before and the actions aren't supported.
 
-pub mod processes;
-pub mod udisks;
+pub(crate) mod processes;
+pub(crate) mod udisks;
 
 use crate::{
     PlatformStorageVolumes, StorageVolume, StorageVolumeAction, StorageVolumeError, StorageVolumeKind,

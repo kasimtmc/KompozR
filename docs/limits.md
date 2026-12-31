@@ -1473,10 +1473,18 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   permission (the microphone, the location, contacts…) reads granted, the system asking, where it does, as it is
   used. macOS's Full Disk Access is read by trying to open the TCC database (a sandboxed app is told no).
   `openAppSettings` opens the camera's privacy settings where the platform has such a page, else nothing.
-- Storage volumes: Linux lists only what is mounted (GIO's rules for which mounts a user sees; an unmounted drive
-  udisks knows isn't listed) and doesn't mount or eject. Windows lists the drives with letters (volumes mounted in a
-  folder aren't); a network drive's sizes are the share's. macOS: the hidden volumes are left out. The web has no
-  volumes (`isAvailable` is false). No platform ejects a volume through KompozR.
+- Storage volumes: Linux lists the mounts by GIO's rules for which a user sees, and through UDisks2 the drives and
+  encrypted volumes it knows that aren't mounted; without UDisks2 (a container, a minimal system) only the mounts,
+  and nothing is mounted, unmounted, ejected or unlocked. A network share isn't unmounted on Linux (UDisks2 mounts
+  block devices only). A busy volume's processes are those of the user `/proc` lets the app read (another user's
+  aren't named). Windows lists the drives with letters (volumes mounted in a folder aren't); a network drive's sizes
+  are the share's; it mounts every volume itself (no mount, no BitLocker unlock), unmounts and ejects removable
+  drives only (a USB hard disk's unmounted volume is mounted again as it is next used), and names no process that
+  keeps a drive busy but the program its eject's veto names (its pid not told). macOS: the hidden volumes are left
+  out; an encrypted APFS volume isn't unlocked; the disks that aren't mounted are listed from DiskArbitration but
+  their coming and going is told only as NSWorkspace tells mounts. The web has no volumes (`isAvailable` is false);
+  Android mounts its own (no action is supported there). The Windows and macOS actions are compiled for their
+  targets here but not yet tried on a real PC or Mac.
 - Desktop popups and dialogs are layers of their window (not windows of their own): their `LocalWindowInfo` is the
   window's.
 

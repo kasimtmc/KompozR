@@ -6,6 +6,8 @@
 # one, and either by `any` or a line for the lint alone, `semver:<lint> <path pattern> <why>` (the api check leaves
 # those lines to it).
 base v0.6.0
+semver:constructible_struct_adds_field kompoz_storage_volumes::StorageVolume::* a volume's actions (stage 21, s21-udisks): what can be done to it now (mount, unmount, eject, unlock), `StorageVolume::actions`, a field added to a struct built with its fields (`..Default::default()` keeps building it)
+semver:enum_variant_added kompoz_storage_volumes::StorageVolumeState::* an encrypted volume not unlocked (stage 21, s21-udisks): `StorageVolumeState::Locked`, a variant added to a state matched exhaustively
 semver:constructible_struct_adds_field kompoz_api_index::manifest::App::* an app's updates (stage 20, U1): the manifest standard's `linux.appimage_update` and `updates`, read into `App::linux_appimage_update` and `App::updates`, fields added to a struct built with its fields
 removed **::linux::curl::* the core HTTP layer (stage 20, H1): libcurl's own GET, request and stream calls and their responses gave way to kompoz_platform_sys::http::http_execute (and http_collect), every platform's one entry; linux::curl keeps load() and features()
 removed **::media::downloads::CurlHttp the core HTTP layer (stage 20, H1): the media modules' MediaHttp is kompoz_media::downloads::PlatformHttp on every platform, over http_execute

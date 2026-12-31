@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-storage-volumes"
-description = "KompozR's storage volumes (StorageManager: the internal storage, SD cards, USB drives, a desktop's disks and network shares, and their changes), a KompozR library installing its own backends: the mount table on Linux, the logical drives on Windows, the mounted volumes on macOS, StorageManager's volumes on Android"
+description = "KompozR's storage volumes (StorageManager: the internal storage, SD cards, USB drives, a desktop's disks and network shares, their changes, and their mount, unmount, eject and unlock), a KompozR library installing its own backends: the mount table and UDisks2 on Linux, the logical drives and the eject of removable ones on Windows, the volumes and DiskArbitration on macOS, StorageManager's volumes on Android"
 version = "0.6.0"
 edition.workspace = true
 rust-version.workspace = true

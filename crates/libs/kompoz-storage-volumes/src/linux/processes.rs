@@ -46,7 +46,7 @@ fn process(proc: &Path, pid: u32) -> StorageVolumeProcess {
 }
 
 /// The processes using what is under `mount_point`, by pid (those that can be read: the user's own).
-pub fn processes_using(mount_point: &str) -> Vec<StorageVolumeProcess> {
+pub(crate) fn processes_using(mount_point: &str) -> Vec<StorageVolumeProcess> {
     let dir = Path::new(mount_point);
     let Ok(procs) = std::fs::read_dir("/proc") else { return Vec::new() };
     let mut found: Vec<StorageVolumeProcess> = procs
