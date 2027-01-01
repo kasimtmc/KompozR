@@ -2991,6 +2991,10 @@ impl Platform for Win32Window {
 /// rendered as another window asks).
 #[cfg(test)]
 mod tests {
+    /// (The primary monitor's work area, which an appbar's test shrinks while it runs: the tests that read it and the
+    /// one that changes it take turns, the test threads running them side by side otherwise.)
+    static WORK_AREA: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     use super::*;
     use ::windows::Win32::UI::Input::Pointer::{POINTER_INFO, POINTER_PEN_INFO, POINTER_TOUCH_INFO};
     use kompoz_graphics::{Dp, ImageBitmap, IntOffset};
@@ -4047,6 +4051,7 @@ mod tests {
     /// the taskbar; a window's icons made at the sizes Windows shows at its DPI.
     #[test]
     fn windows_in_the_work_area_followed_on_the_taskbar() {
+        let _work_area = WORK_AREA.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let shared = Shared::connect(WindowId::MAIN).expect("the platform");
         let unopened = Win32Window::new(&shared, WindowId(3));
         let work = sys::primary_monitor().expect("a monitor").work;
@@ -4083,6 +4088,7 @@ mod tests {
     #[test]
     fn a_tray_panel_is_a_topmost_tool_window_at_its_anchor() {
         use kompoz_ui::window::WindowPopup;
+        let _work_area = WORK_AREA.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let shared = Shared::connect(WindowId::MAIN).expect("the platform");
         let monitor = sys::primary_monitor().expect("a monitor");
         let rect = |r: sys::Rect| IntRect::new(r.left, r.top, r.right, r.bottom);
@@ -4121,6 +4127,7 @@ mod tests {
     fn a_destroyed_appbar_gives_its_room_back() {
         use kompoz_graphics::LayoutDirection;
         use kompoz_ui::window::WindowLayer;
+        let _work_area = WORK_AREA.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let shared = Shared::connect(WindowId::MAIN).expect("the platform");
         let mut asked = WindowLayer::default();
         asked.reserve_space = true;
@@ -4148,6 +4155,7 @@ mod tests {
     fn a_layer_is_a_tool_window_along_its_anchor() {
         use kompoz_graphics::LayoutDirection;
         use kompoz_ui::window::{LayerAnchor, WindowLayer};
+        let _work_area = WORK_AREA.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let shared = Shared::connect(WindowId::MAIN).expect("the platform");
         let monitor = sys::primary_monitor().expect("a monitor");
         let mut asked = WindowLayer::default();
