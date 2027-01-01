@@ -246,11 +246,13 @@ fn hexadecimal_floats_from_text_as_java_reads_them() {
     assert_eq!("0x1.0000010000000000000001p0".to_float(), 1.0 + 1.0 / two_to(23) as f32);
     assert_eq!("0x100000000000000000000p0".to_double(), two_to(80));
     // Exponents past a double's range that the digits bring back: 300 000 zeros after the point (2^-1 200 004) and
-    // a million digits before it.
-    let tiny = format!("0x0.{}1p1200004", "0".repeat(300_000));
+    // a million digits before it, past the exponent's old cap of 2^20 (under Miri, whose interpreter would take
+    // minutes over a million digits, 300 and 1 000 of them: still past a double's range).
+    let (zeros, digits) = if cfg!(miri) { (300, 1_000) } else { (300_000, 1_000_000) };
+    let tiny = format!("0x0.{}1p{}", "0".repeat(zeros), 4 * zeros + 4);
     assert_eq!(tiny.to_double(), 1.0);
     assert_eq!(tiny.to_float(), 1.0);
-    let huge = format!("0x1{}p-4000000", "0".repeat(1_000_000));
+    let huge = format!("0x1{}p-{}", "0".repeat(digits), 4 * digits);
     assert_eq!(huge.to_double(), 1.0);
     // Not numbers: no binary exponent, no digits, anything after it, a second sign.
     for s in ["0x1.8", "0xp1", "0x.p1", "0x1.8p", "0x1.8p1x", "0x", "0x1.8pf", "0x1g", "+-1", "--0x1p0", "0x1p1.5"] {
