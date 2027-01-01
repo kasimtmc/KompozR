@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-media-exoplayer"
-description = "KompozR's ExoPlayer engine on Android (stage 20, out of kompoz-media): Media3's ExoPlayer behind kompoz-media-engine's contract — progressive media, the adaptive streams' modules beside it (HLS, DASH, Smooth Streaming), KompozR's own decoders as its renderers, a disk cache and the offline downloads —, registered with kompoz-media as it is linked; without it Android plays through KompozR's own MediaCodec engine, with no AndroidX and no Media3 in the app"
+description = "KompozR's ExoPlayer engine on Android: Media3's ExoPlayer behind kompoz-media-engine's contract — progressive media, the adaptive streams' modules beside it (HLS, DASH, Smooth Streaming), KompozR's own decoders as its renderers, a disk cache and the offline downloads —, registered with kompoz-media as it is linked; without it Android plays through KompozR's own MediaCodec engine, with no AndroidX and no Media3 in the app"
 version = "0.7.0"
 edition.workspace = true
 rust-version.workspace = true

@@ -49,7 +49,7 @@ Every decoder gives interleaved `f32` samples (FLAC also as `i32`: `decode_i32`)
 
 ## In the player
 
-KompozR's own engine (`kompoz-media-engine`'s `software_video`) reads the sound of Matroska and WebM, Ogg, MP4 and QuickTime, native FLAC, MP3 and WAV (RIFF and RF64) files (and, stage 21, AIFF, CAF, WavPack, Monkey's Audio, DSF and DSDIFF: [lossless and DSD sound](lossless-sound-decoders.md)), decodes it on a thread of its own (on the web, in the decoding worker, which reads the file by ranges, its samples sent to the page), applies the session's effects (the equalizer, the loudness, the speed with the pitch kept or following it, the volume, the silences skipped) and plays it on the platform's output: Core Audio's default output unit on macOS, WASAPI's shared stream on Windows, kompoz-audio's PulseAudio output on Linux (PipeWire's pulse server too), the MediaCodec engine's output on Android, an `AudioContext` on the web; on the output device the app chose (`setPreferredAudioDevice`), the next item of a playlist joined to it gaplessly or crossfaded ([gapless playback and crossfades](gapless-playback.md)). The sound is the clock: the picture follows the frame being heard, as ExoPlayer's does, and a seek lands on the sample of its time.
+KompozR's own engine (`kompoz-media-engine`'s `software_video`) reads the sound of Matroska and WebM, Ogg, MP4 and QuickTime, native FLAC, MP3 and WAV (RIFF and RF64) files (and AIFF, CAF, WavPack, Monkey's Audio, DSF and DSDIFF: [lossless and DSD sound](lossless-sound-decoders.md)), decodes it on a thread of its own (on the web, in the decoding worker, which reads the file by ranges, its samples sent to the page), applies the session's effects (the equalizer, the loudness, the speed with the pitch kept or following it, the volume, the silences skipped) and plays it on the platform's output: Core Audio's default output unit on macOS, WASAPI's shared stream on Windows, kompoz-audio's PulseAudio output on Linux (PipeWire's pulse server too), the MediaCodec engine's output on Android, an `AudioContext` on the web; on the output device the app chose (`setPreferredAudioDevice`), the next item of a playlist joined to it gaplessly or crossfaded ([gapless playback and crossfades](gapless-playback.md)). The sound is the clock: the picture follows the frame being heard, as ExoPlayer's does, and a seek lands on the sample of its time.
 
 The platforms' own engines run the same decoders inside them: as GStreamer elements (`kompozopusdec`, `kompozvorbisdec`, `kompozflacdec`, `kompozmpadec`), as a Media Foundation audio decoder transform, as ExoPlayer's `KompozAudioRenderer` (a Media3 extension renderer); AVFoundation, which takes no decoder, leaves a file whose sound AudioToolbox doesn't decode to KompozR's own engine where that engine plays all of it.
 
@@ -68,6 +68,6 @@ Opus, Vorbis and FLAC are royalty-free formats; the MPEG audio Layer III patents
 ## See also
 
 - [Software video decoders](software-video-decoders.md)
-- [Lossless and DSD sound](lossless-sound-decoders.md) (stage 21: ALAC, WavPack, Monkey's Audio, DSD)
-- [Gapless playback and crossfades](gapless-playback.md) (stage 21)
+- [Lossless and DSD sound](lossless-sound-decoders.md) (ALAC, WavPack, Monkey's Audio, DSD)
+- [Gapless playback and crossfades](gapless-playback.md)
 - [The AV1 decoder](av1-decoder.md)

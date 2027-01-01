@@ -1,4 +1,4 @@
-# Lossless and DSD sound: ALAC, WavPack, Monkey's Audio, DSD (stage 21)
+# Lossless and DSD sound: ALAC, WavPack, Monkey's Audio, DSD
 
 The music formats of a library that no platform plays everywhere have decoders of KompozR's own, in Rust, with no C code; they build with `cargo` alone on every platform KompozR runs on, the web included:
 

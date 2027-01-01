@@ -1,4 +1,4 @@
-# Kayıpsız ve DSD ses: ALAC, WavPack, Monkey's Audio, DSD (aşama 21)
+# Kayıpsız ve DSD ses: ALAC, WavPack, Monkey's Audio, DSD
 
 Hiçbir platformun her yerde çalmadığı müzik biçimlerinin KompozR'ın kendi çözücüleri vardır; Rust ile yazılmıştır, içlerinde C kodu yoktur ve KompozR'ın çalıştığı her platformda, web de dahil, yalnızca `cargo` ile derlenir:
 

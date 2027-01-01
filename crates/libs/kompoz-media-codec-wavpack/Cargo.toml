@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-media-codec-wavpack"
-description = "KompozR's WavPack (kompoz-wavpack) as a codec library of the media engine (stage 21): linked into a program, its players decode WavPack themselves on every platform"
+description = "KompozR's WavPack (kompoz-wavpack) as a codec library of the media engine: linked into a program, its players decode WavPack themselves on every platform"
 version = "0.6.0"
 edition.workspace = true
 rust-version.workspace = true

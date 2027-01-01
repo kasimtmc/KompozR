@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-hyphenation-patterns"
-description = "KompozR's hyphenation patterns (stage 20): each language's TeX patterns as the minikin .hyb file Hyphens.Auto reads, Android's languages from Android's own files and the other languages of hyph-utf8 whose licences are permissive, a feature a language"
+description = "KompozR's hyphenation patterns: each language's TeX patterns as the minikin .hyb file Hyphens.Auto reads, Android's languages from Android's own files and the other languages of hyph-utf8 whose licences are permissive, a feature a language"
 version = "0.6.1"
 edition.workspace = true
 rust-version.workspace = true

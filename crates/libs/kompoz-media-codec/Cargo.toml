@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-media-codec"
-description = "KompozR's media codecs' contract (stage 20, the media-codecs unit): the video and sound codecs KompozR decodes itself, the decoder a codec library gives the media engine, and the codec libraries a program links (kompoz-media-codec-av1, -vpx, -theora, -opus, -vorbis, -flac, -mp3, -alac, -wavpack, -ape, -dsd: each adds its codecs by being linked)"
+description = "KompozR's media codecs' contract: the video and sound codecs KompozR decodes itself, the decoder a codec library gives the media engine, and the codec libraries a program links (kompoz-media-codec-av1, -vpx, -theora, -opus, -vorbis, -flac, -mp3, -alac, -wavpack, -ape, -dsd: each adds its codecs by being linked)"
 version = "0.7.0"
 edition.workspace = true
 rust-version.workspace = true

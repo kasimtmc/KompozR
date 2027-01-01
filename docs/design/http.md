@@ -1,16 +1,17 @@
 # Design: `kompoz-http`, Ktor's client for KompozR apps, and the core HTTP layer under it
 
-Status: **design, decisions taken**. The user: a public HTTP library comes now with the updater, and with it
-cookies, authentication, WebSockets and server-sent events. The lead: Cronet's HttpEngine on Android. Nothing is
-implemented yet. The updater's design is [updater.md](updater.md); the work packages of both are in its section 12.
+Status: **implemented** (`kompoz-http`, the umbrella's `http` feature; the core layer in `kompoz-net`). This page is
+the design record: the decisions and why they were taken. What the library does is in [the HTTP client
+reference](../reference/en/http-client.md), the guide and the [limits](../limits.md); where the code and those
+pages differ from a detail here, they are right. The updater's design is [updater.md](updater.md).
 
-(Since the updater's CI: the core HTTP layer and the WebSockets below are the core crate `kompoz-net`
-(`kompoz_net::http`, `kompoz_net::websocket`, the Gradle module `:kompoz-net` with KompozHttp, and KompozWebSocket in
-`:kompoz-net-websocket`, kompoz-net-websocket's, which only the `websocket` feature brings),
-not kompoz-platform-sys: an app that fetches nothing builds and ships none of it — the Counter's APK carried 48 KB of
-its Rust and 50 KB of its classes. kompoz-platform-sys keeps the image loader's client hook (`http_get`,
-`set_http_client`, `stopping`), which kompoz-net fills as it registers; kompoz-coil brings it for network images.
-Where this page says `kompoz_platform_sys::http` or `websocket`, read `kompoz_net`'s.)
+The core HTTP layer and the WebSockets below are the core crate `kompoz-net` (`kompoz_net::http`,
+`kompoz_net::websocket`, the Gradle module `:kompoz-net` with KompozHttp, and KompozWebSocket in
+`:kompoz-net-websocket`, kompoz-net-websocket's, which only the `websocket` feature brings), not kompoz-platform-sys:
+an app that fetches nothing builds and ships none of it — the Counter's APK carried 48 KB of its Rust and 50 KB of
+its classes. kompoz-platform-sys keeps the image loader's client hook (`http_get`, `set_http_client`, `stopping`),
+which kompoz-net fills as it registers; kompoz-coil brings it for network images. Where this page says
+`kompoz_platform_sys::http` or `websocket`, read `kompoz_net`'s.
 
 ## 1. Split
 

@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-media-codec-av1"
-description = "KompozR's AV1 (kompoz-av1, dav1d's decoder in Rust: its assembly built with nasm on x86) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode AV1 themselves where the platform doesn't"
+description = "KompozR's AV1 (kompoz-av1, dav1d's decoder in Rust: its assembly built with nasm on x86) as a codec library of the media engine: linked into a program, its players decode AV1 themselves where the platform doesn't"
 version = "0.7.0"
 edition.workspace = true
 rust-version.workspace = true

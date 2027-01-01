@@ -1,6 +1,13 @@
 # Design: an app updating itself from its GitHub releases
 
-Status: **design, decisions taken** (phase 1: research, design, API and the work plan; nothing implemented).
+Status: **implemented** (`kompoz-updater`, the umbrella's `updater` feature). This page is the design record: the
+decisions and why they were taken. What the library does is in [the app updates reference](../reference/en/app-updates.md),
+the guide's "App updates" part and the [limits](../limits.md#app-updates-kompoz-updater); where the code and
+those pages differ from a detail here, they are right. Differences worth knowing: the card's texts are the library's
+string resources (`kompozResources/values*/strings.xml`, Compose Multiplatform's way), not a `Strings` table;
+Android's install is kompoz-installer's PackageInstaller session (`install_package`); the core HTTP layer is the core
+crate `kompoz-net` ([http.md](http.md)).
+
 Asked for by the downstream app Raf, whose Settings card should read like Konrul's: "Raf 0.1.0 / Raf güncel", a
 "Denetle" button, a "Güncellemeleri kendiliğinden denetle" switch, and "Güncelle" once a release is out.
 
@@ -11,21 +18,20 @@ the `airlink-update` crate under it), KompozR's HTTP layer (`kompoz-platform-sys
 KompozR's release workflow, the libraries table, the manifest standard, kompoz-json, kompoz-datastore,
 kompoz-notifications (an Android module with a receiver and permissions) and kompoz-material3's translated texts.
 
-The public HTTP library that comes with this is designed in [http.md](http.md). Section 12 below is the
-implementation plan for both.
+The public HTTP library that came with it is designed in [http.md](http.md).
 
 ## 1. Summary and decisions
 
 | # | Decision |
 |---|---|
-| 1 | A public **`kompoz-http`** (Ktor's client API) comes now; the updater uses it ([http.md](http.md)) |
-| 2 | **Ed25519-signed SHA256SUMS** now. The public key is in `[package.metadata.kompoz.updates]`; a signed release is required whenever the manifest has a key. Ed25519 is in-house: verification at run time, signing in kompoz-tool, one shared crate (`kompoz-crypto`, section 8) |
+| 1 | A public **`kompoz-http`** (Ktor's client API), which the updater uses ([http.md](http.md)) |
+| 2 | **Ed25519-signed SHA256SUMS**. The public key is in `[package.metadata.kompoz.updates]`; a signed release is required whenever the manifest has a key. Ed25519 is in-house: verification at run time, signing in kompoz-tool, one shared crate (`kompoz-crypto`, section 8) |
 | 3 | `kompoz package` writes `SHA256SUMS`, and its signature when there is a key (section 9) |
 | 4 | The updater's settings are kept in **kompoz-datastore** |
 | 5 | SHA-256 and the zip reader leave kompoz-api-index for core crates of their own (`kompoz-crypto`, `kompoz-archive`); kompoz-api-index uses them from there; no run-time dependency on a build-tools crate |
 | 6 | The rpm is trusted through SHA256SUMS and its signature: the unsigned-package flags are passed for that one file; a generic pkexec prompt, no per-app polkit action |
 | 7 | No background check while the app isn't running |
-| 8 | zsync deltas later; the AppImage keeps its path |
+| 8 | The updater downloads the whole AppImage (no zsync delta; the release's `.zsync` is AppImageUpdate's); the AppImage keeps its path |
 | 9 | `appimage_update` is derived from `updates.github` when not given |
 | 10 | tar in a prefix the user can't write: copied with pkexec; the packager writes an installed-files list |
 | 11 | Windows folder needing elevation: the install step re-run elevated (UAC) |
@@ -34,7 +40,7 @@ implementation plan for both.
 | 14 | A store flavor builds without the `updater` feature; the docs say so |
 | 15 | (Raf) **Restart is the app's decision**: after a desktop install the library never restarts by itself (a file manager may be copying); the state becomes `RestartRequired`, the app calls `restart()`, `AppUpdateCard` shows a "Restart" button. Android's PackageInstaller flow is unchanged |
 | 16 | (Raf) Kind detection and asset choice checked against Raf's working rules (section 5, section 6) |
-| 17 | (user) The card's texts ship in English and Turkish only; other languages fall back to English until the translations stage |
+| 17 | (user) The card's texts ship in English and Turkish only; other languages fall back to English |
 | 18 | (user) kompoz-http comes with cookies (`HttpCookies`: `AcceptAllCookiesStorage`, `ConstantCookiesStorage`, a persistent storage), `Auth` (Bearer with refresh, Basic; Digest too), WebSockets (each platform's own client) and SSE (on the streaming body) ([http.md](http.md) sections 4 to 7) |
 | 19 | (lead) Android's HTTP is Cronet's `HttpEngine` where present (Android 11+ with SDK extension 7); without it HttpURLConnection, where PATCH fails with `UnsupportedMethod` ([http.md](http.md) section 2) |
 
@@ -269,10 +275,11 @@ A Material 3 `Card` (`OutlinedCard` look, the card's default colors) laid out as
 └───────────────────────────────────────────────────────┘
 ```
 
-The texts are the library's own `Strings` (kompoz-material3's way: ids, a translation table per locale, the UI's
-locale through `LocalStrings`' locale chain, English last), with the app's name and versions as arguments.
-They ship in English and Turkish only (the user's decision); other languages fall back to English until the
-translations stage adds them to the same table:
+The texts are the library's own string resources (`kompozResources/values/strings.xml` and `values-tr/`, Compose
+Multiplatform's way: ids, a file per locale, the UI's locale through `LocalStrings`' locale chain, its region's
+translation, else its language's, else English), with the app's name and versions as arguments. They ship in
+English and Turkish (the user's decision); other languages fall back to English. The main ones (the library has
+more: `downloaded`, `confirm_install`, `finish_in_software_center`, `restarting`, `installed`, an `error_…` each):
 
 | Id | English | Türkçe |
 |---|---|---|
@@ -458,10 +465,10 @@ Never by the library itself after an install: `complete_update()` ends in `Resta
 (`/usr/bin/<prog>`, `$APPIMAGE`, the tar's program, the new `.exe`) directly with `KOMPOZ_UPDATE_WAIT=<old pid>` and
 the original arguments; the library's `on_register` waits up to 10 s for that pid
 to end before the app's single-instance claim (the core registers the libraries before the claim and starts them
-after it: checked in work package U2). The wait: on Windows the process's handle; on unix whether the
+after it: kompoz-platform's `tests/libraries.rs` checks the order). The wait: on Windows the process's handle; on unix whether the
 old process is still the new one's parent, and on Linux `/proc/<pid>` (not there, or a zombie: ended). macOS's
 `open -n` runs once the old process ended (nothing to wait for); Flatpak's `Spawn` starts the new one in another
-sandbox, whose pid namespace isn't the old one's: its install (U3) passes what to wait for its own way. The old process then calls `exit_application()` (the app's normal quit: its windows close, its state is saved as on
+sandbox, whose pid namespace isn't the old one's: its install passes what to wait for its own way (`KOMPOZ_UPDATE_WAIT_LOCK`: the lock file the old version holds). The old process then calls `exit_application()` (the app's normal quit: its windows close, its state is saved as on
 any quit). Flatpak's through the portal's `Spawn`, macOS's through `open -n` once this process ends. On Windows the
 elevated swap's helper only swaps; `restart()` is still the unelevated app's. Android is unchanged: the system
 replaces the process as PackageInstaller finishes.
@@ -566,65 +573,3 @@ conflicting signature); AppImage, pacman (CachyOS), deb and rpm with a real polk
 a Flatpak from a test remote; the Windows zip on the Windows PC, in a folder needing UAC too; and one signed
 release of Raf end to end.
 
-## 12. Implementation plan
-
-Work packages for separate agents. "Needs" is what must be merged first. Packages that need nothing from each
-other run in parallel:
-
-```
-round 1:  C1 crypto   C2 archive   H1 core HTTP   U1 manifest keys
-round 2:  T1 tool (C1, C2)   H2 kompoz-http (H1, C1)   W1 core WebSockets (H1, C1)
-round 3:  H3 cookies + auth (H2)   H4 WebSockets API (H2, W1)   H5 SSE (H2)   U2 updater core (C1, H2, U1)
-round 4:  U3 Linux (U2, C2)   U4 Android (U2)   U5 Windows + macOS (U2, C2)   U6 card (U2)
-round 5:  U7 docs and wiring (all)
-```
-
-| WP | What | Files | Needs | Tests |
-|---|---|---|---|---|
-| **C1** kompoz-crypto | The crate: SHA-256 moved, SHA-512, SHA-1, MD5, Ed25519 verify, the `sign` feature, the signify formats. kompoz-api-index and xtask moved onto it (re-export, deprecated) | `crates/core/kompoz-crypto/**`, `crates/core/kompoz-api-index/src/{lib,sha256}.rs`, `xtask/src/shaders.rs`, workspace `Cargo.toml`, `xtask/api-breaks.txt` | — | 8.1; SHA-1 and MD5 by RFC 3174's and RFC 1321's examples |
-| **C2** kompoz-archive | The crate: zip reader moved and extended, gzip and tar readers, the `write` feature with the writers ported from kompoz-tool. kompoz-api-index and xtask moved onto it | `crates/core/kompoz-archive/**`, `crates/core/kompoz-api-index/src/{lib,jar}.rs`, `xtask/src/{compose_l10n,material_icons,material3_strings,compose_ui_strings}.rs` | — | 8.2 |
-| **H1** core HTTP | `http_execute` and its types: curl, WinHTTP, NSURLSession moved in. Android: **Cronet's HttpEngine where present** and HttpURLConnection otherwise (Kotlin + JNI), `platformHttpFeatures()`. Each platform's own cookie jar off. `http_get` and the media modules' `MediaHttp` over it, their own clients removed | `crates/core/kompoz-platform-sys/src/{http.rs,linux/curl/*,windows/http.rs,macos/http.rs,android/content.rs}`, `crates/core/kompoz-platform/android/.../KompozContent.kt` (+ `KompozHttpEngine.kt`), `crates/libs/kompoz-media/src/{downloads.rs,macos/http.rs,windows/proxy.rs,…}` | — | http.md §9 (core, Android's two paths); the image and media tests still pass |
-| **W1** core WebSockets | `kompoz_platform_sys::websocket`: `ws_connect`, the RFC 6455 frame codec and handshake. libcurl's API with the CONNECT_ONLY fallback, WinHTTP's WebSocket, `NSURLSessionWebSocketTask`, Android's SSLSocket path (Kotlin + JNI). In files of its own beside H1's | `crates/core/kompoz-platform-sys/src/websocket/{mod,frame,handshake}.rs`, `linux/curl/ws.rs` (+ the ws symbols in `ffi.rs`), `windows/websocket.rs`, `macos/websocket.rs`, `android/websocket.rs`, `KompozWebSocket.kt` | H1 (the curl table and the moved NSURLSession), C1 (SHA-1) | http.md §9 (WebSockets, core) |
-| **H2** kompoz-http | The library: client, config, `HttpTimeout`/`ContentNegotiation`/`UserAgent`/`DefaultRequest`/`HttpRequestRetry`/`HttpRedirect`/`Logging`, builders, response, channel, forms, multipart, exceptions, the platform engine, the web engine (JS), `MockEngine`. Kotlin index, `.kr` samples | `crates/libs/kompoz-http/**`, `crates/core/kompoz/{Cargo.toml,libraries.txt,src/…}`, `xtask/src/kotlin_index.rs` | H1, C1 | http.md §9 (client) |
-| **H3** cookies and auth | `HttpCookies` (RFC 6265, the three storages, the `persistent-cookies` feature, the web's `credentials`), `Auth` (bearer with refresh, basic, digest) | `crates/libs/kompoz-http/src/plugins/{cookies,auth}/**`, the web JS's part, samples | H2 | http.md §9 (cookies, auth) |
-| **H4** WebSockets API | `WebSockets` plugin, sessions, frames, the converter, the web's `WebSocket` in the JS module, `MockEngine`'s WebSocket | `crates/libs/kompoz-http/src/websocket/**`, the web JS's part, samples | H2, W1 | http.md §9 (WebSockets, API and web) |
-| **H5** SSE | `SSE` plugin, the WHATWG parser, reconnection, typed events | `crates/libs/kompoz-http/src/sse/**`, samples | H2 | http.md §9 (SSE) |
-| **T1** kompoz-tool | SHA256SUMS in `package`, `release sign`/`verify`, `keys generate`, the installed-files list, `appimage_update` derived, writers from kompoz-archive. In the kompoz-tool repo; KompozR's `xtask/kompoz-tool.toml` pin moved after | kompoz-tool `crates/kompoz-tool-core/src/package/{mod,linux,archive,system}.rs`, a new `release.rs`, `keys.rs`, the CLI | C1, C2 | §11 (kompoz-tool) |
-| **U1** manifest keys | `updates.*` in the manifest standard, `app_updates!()` | `crates/core/kompoz-api-index/src/manifest.rs`, `crates/core/kompoz-macros/src/app_updates.rs`, `docs/reference/{en,tr}/manifest.md` | — | the manifest checks; the macro's expansion |
-| **U2** updater core | The crate's skeleton, config, SemVer, the release client (on kompoz-http), SHA256SUMS and its signature, asset matching, kind detection (every kind), download and verify, the state (`RestartRequired`), DataStore persistence, `restart()` and its wait; the hooks' order with the single-instance claim checked | `crates/libs/kompoz-updater/src/{lib,config,version,release,sums,assets,kind,download,state,store,restart}.rs` | C1, H2, U1 | §11 (all but the installs) |
-| **U3** Linux installs | AppImage, deb, rpm, pacman, tar (with pkexec), the Flatpak portal | `src/install/{appimage,packages,tar,flatpak}.rs` | U2, C2 | §11 (Linux) |
-| **U4** Android | The Gradle module, `KompozUpdater.kt`, its manifest, JNI, the permission resume, store detection | `crates/libs/kompoz-updater/android/**`, `src/android.rs` | U2 | §11 (Android) |
-| **U5** Windows and macOS | The zip swap, the UAC step, the `.app` swap and its signature check | `src/install/{windows,macos}.rs` | U2, C2 | §11 (Windows, macOS) |
-| **U6** the card | `remember_app_update_state`, `AppUpdateCard` with its "Restart" button, `Strings` in English and Turkish, the umbrella's weak feature | `src/card.rs`, `src/strings*.rs`, `samples/*.kr`, `crates/core/kompoz/Cargo.toml` | U2 | §11 (card) |
-| **U7** docs and wiring | The guide's sections en+tr (updates; HTTP with cookies, auth, WebSockets, SSE), the reference pages, limits en+tr (PATCH without HttpEngine, the web's uploads, cookies and WebSocket headers, no per-message deflate on Android and the curl fallback, no public suffix list, zsync later), CHANGELOG, the catalog and components lists, the showcase's Settings card, notes for Raf's release workflow | `docs/**`, `CHANGELOG.md`, `examples/showcase/…` | every other WP | `xtask docs/catalog/components-list/features/kotlin-index --check` |
-
-- **Rounds.** Round 1 runs four agents at once. Round 2 runs three. Round 3 runs four: H3, H4 and H5 touch
-  separate modules of kompoz-http, and U2 is in another crate. Round 4 runs four.
-- **Checks.** Each package runs its own crate's tests, clippy, fmt and the xtask checks locally.
-- **CI.** The lead runs one combined CI round at the end.
-
-## 13. Cost estimate
-
-| Part | Lines (approx., tests included) |
-|---|---|
-| C1 kompoz-crypto (SHA-512, SHA-1, MD5, Ed25519 field/group/scalar, verify, sign, signify, vectors) | 1,900 |
-| C2 kompoz-archive (readers new and moved, writers moved) | 1,100 (≈600 moved) |
-| H1 core HTTP (four clients, NSURLSession moved, Android's HttpEngine and HttpURLConnection paths, wrappers) | 2,400 (≈400 moved) |
-| W1 core WebSockets (codec and handshake, libcurl's API and fallback, WinHTTP, NSURLSession, Android SSLSocket) | 2,300 |
-| H2 kompoz-http (API, plugins, forms, multipart, engines, MockEngine, web JS, Kotlin index, samples) | 3,000 |
-| H3 cookies and auth | 1,600 |
-| H4 WebSockets API, web's WebSocket, mock | 900 |
-| H5 SSE | 600 |
-| T1 kompoz-tool | 700 |
-| U1 manifest keys and macro | 250 |
-| U2 updater core | 1,800 |
-| U3 Linux installs and the Flatpak portal | 1,300 |
-| U4 Android | 500 |
-| U5 Windows and macOS | 800 |
-| U6 card and texts | 600 |
-| U7 docs (en+tr), CHANGELOG, showcase | 1,200 |
-| **Total** | **≈ 21,000** (≈1,000 of it moved) |
-
-## 14. Questions left
-
-None. Every question was decided by the user or the lead (section 1).

@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-media-codec-alac"
-description = "KompozR's ALAC (kompoz-alac) as a codec library of the media engine (stage 21): linked into a program, its players decode Apple Lossless themselves where the platform doesn't (or reads no container of the file)"
+description = "KompozR's ALAC (kompoz-alac) as a codec library of the media engine: linked into a program, its players decode Apple Lossless themselves where the platform doesn't (or reads no container of the file)"
 version = "0.6.0"
 edition.workspace = true
 rust-version.workspace = true

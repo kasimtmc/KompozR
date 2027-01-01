@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-media-codec-dsd"
-description = "KompozR's DSD to PCM conversion (kompoz-dsd) as a codec library of the media engine (stage 21): linked into a program, its players play DSF and DSDIFF themselves on every platform, as PCM of 176.4 / 192 kHz (or 88.2 / 96 kHz)"
+description = "KompozR's DSD to PCM conversion (kompoz-dsd) as a codec library of the media engine: linked into a program, its players play DSF and DSDIFF themselves on every platform, as PCM of 176.4 / 192 kHz (or 88.2 / 96 kHz)"
 version = "0.6.0"
 edition.workspace = true
 rust-version.workspace = true
